@@ -526,6 +526,11 @@ public:
     {
         return this->apply([&](T& p) { p.setBrush(brush); });
     }
+    //! Chains \ref QCPPlottable::setSelectable.
+    Ret setSelectable(QCP::SelectionType selectable)
+    {
+        return this->apply([&](T& p) { p.setSelectable(selectable); });
+    }
     // By role, on the plottable's current axis rect: survives the axes being replaced.
     Ret setAxes(QCPAxis::AxisType keyType, QCPAxis::AxisType valueType)
     {

@@ -2893,6 +2893,9 @@ void TestQCPAxisRect::aPlottableTakesItsAxesAsHandles()
     QVERIFY(graph);
     QCOMPARE(graph->keyAxis(), left.get());
     QCOMPARE(graph->valueAxis(), bottom.get());
+    const auto selectable = ar->add<QCPGraph>(left, bottom).setSelectable(QCP::stSingleData);
+    QCOMPARE(selectable->selectable(), QCP::stSingleData);
+
     const auto styled = ar->add<QCPGraph>(left, bottom)
                             .setLineStyle(QCPGraph::lsStepLeft)
                             .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCross, 4));
