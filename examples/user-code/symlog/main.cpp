@@ -34,15 +34,13 @@ int main(int argc, char** argv)
     ax0->yAxis()->setLabel("symlogx");
 
     ax1->line(y, x, { .pen = blue });
-    ax1->yAxis()->setScale(QCPScale::symlog());
-    ax1->yAxis()->setLabel("symlogy");
+    ax1->yAxis().setScale(QCPScale::symlog()).setLabel("symlogy");
     ax1->xAxis()->grid()->setVisible(false);
     ax1->yAxis()->grid()->setVisible(false);
 
     ax2->line(x, wave, { .pen = blue });
     ax2->xAxis()->setScale(QCPScale::symlog());
-    ax2->yAxis()->setScale(QCPScale::symlog(0.015));
-    ax2->yAxis()->setLabel("symlog both");
+    ax2->yAxis().setScale(QCPScale::symlog(0.015)).setLabel("symlog both");
 
     plot.setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
     plot.rescaleAxes();

@@ -12,7 +12,7 @@ using namespace QCP::Literals;
 const QCP::Data point { 0.3, 0.2 }, label { 0.8, 0.6 };
 const QColor blue(31, 119, 180), grey(128, 128, 128);
 
-void showPanel(QCPAxisRect* ax)
+void showPanel(const QCPHandle<QCPAxisRect>& ax)
 {
     ax->line(std::array { point.x, label.x }, std::array { point.y, label.y },
              { .pen = Qt::NoPen, .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, blue, 5) });
@@ -26,7 +26,7 @@ void showPanel(QCPAxisRect* ax)
     }
 }
 
-void demoConnector(QCPAxisRect* ax, const QCPConnector& connector, const QString& name)
+void demoConnector(const QCPHandle<QCPAxisRect>& ax, const QCPConnector& connector, const QString& name)
 {
     showPanel(ax);
     ax->annotation(point, label, "",

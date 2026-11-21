@@ -213,8 +213,7 @@ int main(int argc, char** argv)
 
     auto ax = plot.axisRect();
     ax->xAxis().setRange(0, Game::width).setVisible(false);
-    ax->yAxis()->setRange(0, Game::height);
-    ax->yAxis()->setVisible(false);
+    ax->yAxis().setRange(0, Game::height).setVisible(false);
     auto rocks = ax->add<Sprites>(rockOutline, QColor(200, 200, 200));
     auto bullets = ax->add<Sprites>(bulletOutline, QColor(255, 220, 90));
     auto ship = ax->add<Sprites>(shipOutline, QColor(120, 220, 255));

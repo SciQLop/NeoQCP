@@ -47,8 +47,8 @@ int main(int argc, char** argv)
     auto lollipops = ax->add<QCPLollipop>(month, rainfall)
                          .setName("rainfall (mm)")
                          .setPen(QPen(blue))
-                         .setBrush(blue);
-    lollipops->setSelectable(QCP::stSingleData);
+                         .setBrush(blue)
+                         .setSelectable(QCP::stSingleData);
 
     plot.setInteractions(QCP::iSelectPlottables);
     plot.legend->setVisible(true);

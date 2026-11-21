@@ -72,11 +72,10 @@ int main(int argc, char** argv)
 
     spectrum->colorMap(s.time, s.frequency, s.power,
                        { .gradient = QCPColorGradient::gpViridis, .dataScale = QCPScale::log() });
-    spectrum->yAxis()->setScale(QCPScale::log());
-    spectrum->yAxis()->setLabel("Frequency (Hz)");
+    spectrum->yAxis().setScale(QCPScale::log()).setLabel("Frequency (Hz)");
     spectrum->colorScale()->setLabel("power (1/Hz)");
 
-    signal->line(t, x, { .pen = QPen(QColor(31, 119, 180)) });
+    signal->line(t, x);
     signal->xAxis()->setLabel("Time (s)");
     signal->yAxis()->setLabel("Signal");
 
