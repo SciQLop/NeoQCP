@@ -32,10 +32,8 @@
 **                                                                                                         **
 **  In order to see a demo in action, call the respective "setup(...)Demo" function inside the             **
 **  MainWindow constructor. Alternatively you may call setupDemo(i) where i is the index of the demo       **
-**  you want (for those, see MainWindow constructor comments). All other functions here are merely a       **
-**  way to easily create screenshots of all demos for the website. I.e. a timer is set to successively     **
-**  setup all the demos and make a screenshot of the window area and save it in the ./screenshots          **
-**  directory.                                                                                             **
+**  you want (for those, see MainWindow constructor comments). To write every demo to a PNG for the        **
+**  website, run the program with --shots <directory>.                                                     **
 **                                                                                                         **
 *************************************************************************************************************/
 
@@ -82,19 +80,26 @@ public:
   void setupPolarPlotDemo(QCustomPlot *customPlot);
   
   void setupPlayground(QCustomPlot *customPlot);
-  
+
+  [[nodiscard]] bool shots(const QString &directory);
+
 private slots:
   void realtimeDataSlot();
   void bracketDataSlot();
-  void screenShot();
-  void allScreenShots();
-  
+
 private:
+  void setupAnyDemo(int index);
+  void settleDemo();
+  [[nodiscard]] bool saveShot(int index, const QString &directory);
+  void resetPlot();
+  [[nodiscard]] QString shotName(int index) const;
+
+  static constexpr int demoCount = 21;
+
   Ui::MainWindow *ui;
   QString demoName;
   QTimer dataTimer;
-  QCPItemTracer *itemDemoPhaseTracer;
-  int currentDemoIndex;
+  QCPItemTracer *itemDemoPhaseTracer = nullptr;
 };
 
 #endif // MAINWINDOW_H

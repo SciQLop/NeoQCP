@@ -28,12 +28,20 @@
 
 int main(int argc, char *argv[])
 {
-#if QT_VERSION < QT_VERSION_CHECK(5, 0, 0)
-  QApplication::setGraphicsSystem("raster");
-#endif
   QApplication a(argc, argv);
+  const QStringList arguments = QCoreApplication::arguments();
+  const int shotsAt = arguments.indexOf("--shots");
   MainWindow w;
+  if (shotsAt >= 0)
+  {
+    if (shotsAt + 1 >= arguments.size())
+    {
+      qWarning("--shots needs a directory");
+      return 1;
+    }
+    return w.shots(arguments.at(shotsAt + 1)) ? 0 : 1;
+  }
   w.show();
-  
+
   return a.exec();
 }

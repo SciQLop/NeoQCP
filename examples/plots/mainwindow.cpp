@@ -32,20 +32,17 @@
 **                                                                                                         **
 **  In order to see a demo in action, call the respective "setup(...)Demo" function inside the             **
 **  MainWindow constructor. Alternatively you may call setupDemo(i) where i is the index of the demo       **
-**  you want (for those, see MainWindow constructor comments). All other functions here are merely a       **
-**  way to easily create screenshots of all demos for the website. I.e. a timer is set to successively     **
-**  setup all the demos and make a screenshot of the window area and save it in the ./screenshots          **
-**  directory.                                                                                             **
+**  you want (for those, see MainWindow constructor comments). Run with --shots <directory> to write       **
+**  every demo to a PNG for the website.                                                                   **
 **                                                                                                         **
 *************************************************************************************************************/
 
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
+#include <QCoreApplication>
 #include <QDebug>
-#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-#  include <QDesktopWidget>
-#endif
-#include <QScreen>
+#include <QDir>
+#include <QElapsedTimer>
 #include <QMessageBox>
 #include <QMetaEnum>
 
@@ -92,9 +89,6 @@ MainWindow::MainWindow(QWidget *parent) :
   // 19: setupFinancialDemo(ui->customPlot);
   // 20: setupPolarPlotDemo(ui->customPlot);
     
-  // for making screenshots of the current demo or all demos (for website screenshots):
-  //QTimer::singleShot(1500, this, SLOT(allScreenShots()));
-  //QTimer::singleShot(4000, this, SLOT(screenShot()));
 }
 
 void MainWindow::setupDemo(int demoIndex)
@@ -125,7 +119,6 @@ void MainWindow::setupDemo(int demoIndex)
   }
   setWindowTitle("QCustomPlot: "+demoName);
   statusBar()->clearMessage();
-  currentDemoIndex = demoIndex;
   ui->customPlot->replot();
 }
 
@@ -1394,6 +1387,7 @@ void MainWindow::setupFinancialDemo(QCustomPlot *customPlot)
 void MainWindow::setupPolarPlotDemo(QCustomPlot *customPlot)
 {
   // Warning: Polar plots are a still a tech preview
+  demoName = "Polar Plot Demo";
   
   customPlot->plotLayout()->clear();
   QCPPolarArea *area = new QCPPolarArea(customPlot);
@@ -1503,6 +1497,69 @@ void MainWindow::bracketDataSlot()
   }
 }
 
+bool MainWindow::shots(const QString &directory)
+{
+  QDir().mkpath(directory);
+  resize(800, 600);
+  show();
+  QCoreApplication::processEvents();
+  bool written = true;
+  for (int index = 0; index <= demoCount; ++index)
+  {
+    resetPlot();
+    setupAnyDemo(index);
+    written = saveShot(index, directory) && written;
+  }
+  return written;
+}
+
+void MainWindow::setupAnyDemo(int index)
+{
+  if (index < demoCount)
+  {
+    setupDemo(index);
+    return;
+  }
+  demoName = "Playground";
+  setupPlayground(ui->customPlot);
+}
+
+void MainWindow::settleDemo()
+{
+  if (!dataTimer.isActive())
+    return;
+  QElapsedTimer clock;
+  clock.start();
+  while (clock.elapsed() < 2000)
+    QCoreApplication::processEvents();
+  dataTimer.stop();
+}
+
+bool MainWindow::saveShot(int index, const QString &directory)
+{
+  settleDemo();
+  ui->customPlot->replot();
+  return ui->customPlot->savePng(QDir(directory).filePath(shotName(index)), 800, 600);
+}
+
+void MainWindow::resetPlot()
+{
+  dataTimer.stop();
+  dataTimer.disconnect();
+  delete ui->customPlot;
+  ui->customPlot = new QCustomPlot(ui->centralWidget);
+  ui->verticalLayout->addWidget(ui->customPlot);
+  ui->customPlot->resize(800, 600);
+  itemDemoPhaseTracer = nullptr;
+}
+
+QString MainWindow::shotName(int index) const
+{
+  QString name = demoName.toLower();
+  name.replace(' ', '-');
+  return QString("%1-%2.png").arg(index, 2, 10, QLatin1Char('0')).arg(name);
+}
+
 void MainWindow::setupPlayground(QCustomPlot *customPlot)
 {
   Q_UNUSED(customPlot)
@@ -1512,96 +1569,3 @@ MainWindow::~MainWindow()
 {
   delete ui;
 }
-
-void MainWindow::screenShot()
-{
-#if QT_VERSION < QT_VERSION_CHECK(5, 0, 0)
-  QPixmap pm = QPixmap::grabWindow(qApp->desktop()->winId(), this->x()+2, this->y()+2, this->frameGeometry().width()-4, this->frameGeometry().height()-4);
-#elif QT_VERSION < QT_VERSION_CHECK(5, 5, 0)
-  QPixmap pm = qApp->primaryScreen()->grabWindow(qApp->desktop()->winId(), this->x()+2, this->y()+2, this->frameGeometry().width()-4, this->frameGeometry().height()-4);
-#elif QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-  QPixmap pm = qApp->primaryScreen()->grabWindow(qApp->desktop()->winId(), this->x()-7, this->y()-7, this->frameGeometry().width()+14, this->frameGeometry().height()+14);
-#else
-  QPixmap pm = qApp->primaryScreen()->grabWindow(0, this->x()-7, this->y()-7, this->frameGeometry().width()+14, this->frameGeometry().height()+14);
-#endif
-  QString fileName = demoName.toLower()+".png";
-  fileName.replace(" ", "");
-  pm.save("./screenshots/"+fileName);
-  qApp->quit();
-}
-
-void MainWindow::allScreenShots()
-{
-#if QT_VERSION < QT_VERSION_CHECK(5, 0, 0)
-  QPixmap pm = QPixmap::grabWindow(qApp->desktop()->winId(), this->x()+2, this->y()+2, this->frameGeometry().width()-4, this->frameGeometry().height()-4);
-#elif QT_VERSION < QT_VERSION_CHECK(5, 5, 0)
-  QPixmap pm = qApp->primaryScreen()->grabWindow(qApp->desktop()->winId(), this->x()+2, this->y()+2, this->frameGeometry().width()-4, this->frameGeometry().height()-4);
-#elif QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
-  QPixmap pm = qApp->primaryScreen()->grabWindow(qApp->desktop()->winId(), this->x()-7, this->y()-7, this->frameGeometry().width()+14, this->frameGeometry().height()+14);
-#else
-  QPixmap pm = qApp->primaryScreen()->grabWindow(0, this->x()-7, this->y()-7, this->frameGeometry().width()+14, this->frameGeometry().height()+14);
-#endif
-  QString fileName = demoName.toLower()+".png";
-  fileName.replace(" ", "");
-  pm.save("./screenshots/"+fileName);
-  
-  if (currentDemoIndex < 19)
-  {
-    if (dataTimer.isActive())
-      dataTimer.stop();
-    dataTimer.disconnect();
-    delete ui->customPlot;
-    ui->customPlot = new QCustomPlot(ui->centralWidget);
-    ui->verticalLayout->addWidget(ui->customPlot);
-    setupDemo(currentDemoIndex+1);
-    // setup delay for demos that need time to develop proper look:
-    int delay = 250;
-    if (currentDemoIndex == 10) // Next is Realtime data demo
-      delay = 12000;
-    else if (currentDemoIndex == 15) // Next is Item demo
-      delay = 5000;
-    QTimer::singleShot(delay, this, SLOT(allScreenShots()));
-  } else
-  {
-    qApp->quit();
-  }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
