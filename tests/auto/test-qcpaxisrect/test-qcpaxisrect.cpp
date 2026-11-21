@@ -2783,11 +2783,11 @@ void TestQCPAxisRect::aPlottableTakesItsAxesAsHandles()
     QCPAxisRect *ar = mPlot->axisRect();
     const auto bottom = ar->xAxis();
     const auto left = ar->axis(QCPAxis::atLeft);
-    const auto graph = ar->add<QCPGraph>(bottom, left);
+    const auto graph = ar->add<QCPGraph>(left, bottom);
     QVERIFY(graph);
-    QCOMPARE(graph->keyAxis(), bottom.get());
-    QCOMPARE(graph->valueAxis(), left.get());
-    const auto styled = ar->add<QCPGraph>(bottom, left)
+    QCOMPARE(graph->keyAxis(), left.get());
+    QCOMPARE(graph->valueAxis(), bottom.get());
+    const auto styled = ar->add<QCPGraph>(left, bottom)
                             .setLineStyle(QCPGraph::lsStepLeft)
                             .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCross, 4));
     QCOMPARE(styled->lineStyle(), QCPGraph::lsStepLeft);
