@@ -26,6 +26,8 @@
 
 #include "scatterstyle.h"
 
+#include <cmath>
+
 #include "painting/painter.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -357,6 +359,9 @@ void QCPScatterStyle::drawShape(QCPPainter* painter, const QPointF& pos) const
 */
 void QCPScatterStyle::drawShape(QCPPainter* painter, double x, double y) const
 {
+    // Qt asserts on a NaN handed to its arc code: a point the transform could not place is not drawn.
+    if (!std::isfinite(x) || !std::isfinite(y))
+        return;
     double w = mSize / 2.0;
     switch (mShape)
     {

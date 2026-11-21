@@ -131,7 +131,40 @@ void countDebug(QtMsgType type, const QMessageLogContext&, const QString&)
   if (type == QtDebugMsg)
     ++gDebugMessages;
 }
+int gWarnings = 0;
+QtMessageHandler gPreviousHandler = nullptr;
+void countWarning(QtMsgType type, const QMessageLogContext& context, const QString& message)
+{
+  if (message.contains(QLatin1String("NaN")))
+    ++gWarnings;
+  if (gPreviousHandler)
+    gPreviousHandler(type, context, message);
+}
 } // namespace
+
+// A shape handed a non-finite position reached Qt's arc code, which warns: a plottable drawn on an
+// axis rect that has no size yet produced 282 such warnings in the demo screenshots.
+void TestQCPGraph::aShapeAtANonFinitePositionSaysNothing()
+{
+  QImage image(64, 64, QImage::Format_ARGB32_Premultiplied);
+  image.fill(Qt::transparent);
+  QCPPainter painter(&image);
+  painter.setRenderHint(QPainter::Antialiasing);
+
+  const QPointF positions[] = { QPointF(qQNaN(), 32.0), QPointF(32.0, qInf()),
+                                QPointF(qQNaN(), qQNaN()) };
+  gWarnings = 0;
+  gPreviousHandler = qInstallMessageHandler(countWarning);
+  for (const QCPScatterStyle::ScatterShape shape :
+       { QCPScatterStyle::ssDisc, QCPScatterStyle::ssCircle, QCPScatterStyle::ssSquare,
+         QCPScatterStyle::ssDiamond, QCPScatterStyle::ssStar })
+    for (const QPointF& position : positions)
+      QCPScatterStyle(shape, 10.0).drawShape(&painter, position);
+  qInstallMessageHandler(gPreviousHandler);
+  gPreviousHandler = nullptr;
+
+  QCOMPARE(gWarnings, 0);
+}
 
 // A bracket that follows the data's tangent printed the number of points it averaged, once per
 // bracket per draw: a stray debug line kept from 2.x.

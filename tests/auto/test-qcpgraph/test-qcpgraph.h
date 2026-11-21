@@ -17,6 +17,7 @@ private slots:
   void anImpulseGraphOnALogAxisFitsItsData();
   void aComponentDrawingImpulsesFitsItsBaseline();
   void aGraphWhoseVisibleComponentsDrawLinesTakesNoBaseline();
+  void aShapeAtANonFinitePositionSaysNothing();
   
 private:
   QCustomPlot *mPlot;
