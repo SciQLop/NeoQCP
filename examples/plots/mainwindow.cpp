@@ -1009,14 +1009,8 @@ void MainWindow::setupStyledDemo(QCustomPlot *customPlot)
   ax->yAxis()->grid()->setLayer("belowmain");
 
   // set some pens, brushes and backgrounds:
-  ax->xAxis()->setBasePen(QPen(Qt::white, 1));
-  ax->yAxis()->setBasePen(QPen(Qt::white, 1));
-  ax->xAxis()->setTickPen(QPen(Qt::white, 1));
-  ax->yAxis()->setTickPen(QPen(Qt::white, 1));
-  ax->xAxis()->setSubTickPen(QPen(Qt::white, 1));
-  ax->yAxis()->setSubTickPen(QPen(Qt::white, 1));
-  ax->xAxis()->setTickLabelColor(Qt::white);
-  ax->yAxis()->setTickLabelColor(Qt::white);
+  ax->xAxis().setColor(Qt::white);
+  ax->yAxis().setColor(Qt::white);
   ax->xAxis()->grid()->setPen(QPen(QColor(140, 140, 140), 1, Qt::DotLine));
   ax->yAxis()->grid()->setPen(QPen(QColor(140, 140, 140), 1, Qt::DotLine));
   ax->xAxis()->grid()->setSubGridPen(QPen(QColor(80, 80, 80), 1, Qt::DotLine));
@@ -1025,7 +1019,7 @@ void MainWindow::setupStyledDemo(QCustomPlot *customPlot)
   ax->yAxis()->grid()->setSubGridVisible(true);
   ax->xAxis()->grid()->setZeroLinePen(Qt::NoPen);
   ax->yAxis()->grid()->setZeroLinePen(Qt::NoPen);
-  ax->xAxis()->setUpperEnding(QCPLineEnding::esSpikeArrow);
+  ax->xAxis().setUpperEnding(QCPLineEnding::esSpikeArrow);
   ax->yAxis()->setUpperEnding(QCPLineEnding::esSpikeArrow);
   QLinearGradient plotGradient;
   plotGradient.setStart(0, 0);
@@ -1076,14 +1070,12 @@ void MainWindow::setupAdvancedAxesDemo(QCustomPlot *customPlot)
   QCPAlignmentGroup::create({subRectLeft, wideAxisRect}, QCP::msLeft);
   QCPAlignmentGroup::create({subRectRight, wideAxisRect}, QCP::msRight);
   // move newly created axes on "axes" layer and grids on "grid" layer:
-  foreach (QCPAxisRect *rect, customPlot->axisRects())
-  {
-    foreach (QCPAxis *axis, rect->axes())
+  for (const auto &rect : customPlot->axisRects())
+    for (const auto &axis : rect->axes())
     {
       axis->setLayer("axes");
       axis->grid()->setLayer("grid");
     }
-  }
   
   // prepare data:
   QVector<double> cosKeys(21), cosValues(21), gaussKeys(50), gaussValues(50);
@@ -1114,7 +1106,7 @@ void MainWindow::setupAdvancedAxesDemo(QCustomPlot *customPlot)
   mainGraphCos->rescaleKeyAxis();
   mainGraphCos->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, QPen(Qt::black), QBrush(Qt::white), 6));
   mainGraphCos->setPen(QPen(QColor(120, 120, 120), 2));
-  auto mainGraphGauss = wideAxisRect->add<QCPGraph>(wideAxisRect->axis(QCPAxis::atBottom),
+  auto mainGraphGauss = wideAxisRect->add<QCPGraph>(wideAxisRect->xAxis(),
                                                     wideAxisRect->axis(QCPAxis::atLeft, 1));
   mainGraphGauss->setData(gaussKeys, gaussValues);
   mainGraphGauss->setPen(QPen(QColor("#8070B8"), 2));
@@ -1176,8 +1168,8 @@ void MainWindow::setupColorMapDemo(QCustomPlot *customPlot)
     }
   }
 
-  auto colorMap = ax->colorMap(keys, values, field, { .gradient = QCPColorGradient::gpPolar,
-                                                      .name = QStringLiteral("Magnetic Field Strength") });
+  ax->colorMap(keys, values, field, { .gradient = QCPColorGradient::gpPolar,
+                                      .name = QStringLiteral("Magnetic Field Strength") });
   ax->colorScale()->axis()->setLabel("Magnetic Field Strength");
 
   // rescale the key (x) and value (y) axes so the whole color map is visible:
@@ -1188,6 +1180,15 @@ void MainWindow::setupFinancialDemo(QCustomPlot *customPlot)
 {
   demoName = "Financial Charts Demo";
   customPlot->legend->setVisible(true);
+
+  customPlot->setAxisRectGrid(2, 1, { .shareX = true, .rowStretch = { 1, 0.35 } });
+  auto ax = customPlot->axisRect(0, 0);
+  auto volumeAxisRect = customPlot->axisRect(1, 0);
+  volumeAxisRect->axis(QCPAxis::atBottom)->setLayer("axes");
+  volumeAxisRect->axis(QCPAxis::atBottom)->grid()->setLayer("grid");
+  customPlot->plotLayout()->setRowSpacing(0);
+  volumeAxisRect->setAutoMargins(QCP::msLeft|QCP::msRight|QCP::msBottom);
+  volumeAxisRect->setMargins(QMargins(0, 0, 0, 0));
   
   // generate two sets of random walk data (one for candlestick and one for ohlc chart):
   int n = 500;
@@ -1208,7 +1209,7 @@ void MainWindow::setupFinancialDemo(QCustomPlot *customPlot)
   }
   
   // create candlestick chart:
-  auto candlesticks = customPlot->add<QCPFinancial>();
+  auto candlesticks = ax->add<QCPFinancial>();
   candlesticks->setName("Candlestick");
   candlesticks->setChartStyle(QCPFinancial::csCandlestick);
   candlesticks->data()->set(QCPFinancial::timeSeriesToOhlc(time, value1, binSize, startTime));
@@ -1220,23 +1221,13 @@ void MainWindow::setupFinancialDemo(QCustomPlot *customPlot)
   candlesticks->setPenNegative(QPen(QColor(0, 0, 0)));
   
   // create ohlc chart:
-  auto ohlc = customPlot->add<QCPFinancial>();
+  auto ohlc = ax->add<QCPFinancial>();
   ohlc->setName("OHLC");
   ohlc->setChartStyle(QCPFinancial::csOhlc);
   ohlc->data()->set(QCPFinancial::timeSeriesToOhlc(time, value2, binSize/3.0, startTime)); // divide binSize by 3 just to make the ohlc bars a bit denser
   ohlc->setWidth(binSize*0.2);
   ohlc->setTwoColored(true);
   
-  // create bottom axis rect for volume bar chart:
-  QCPAxisRect *volumeAxisRect = new QCPAxisRect(customPlot);
-  customPlot->plotLayout()->addElement(1, 0, volumeAxisRect);
-  volumeAxisRect->setMaximumSize(QSize(QWIDGETSIZE_MAX, 100));
-  volumeAxisRect->axis(QCPAxis::atBottom)->setLayer("axes");
-  volumeAxisRect->axis(QCPAxis::atBottom)->grid()->setLayer("grid");
-  // bring bottom and main axis rect closer together:
-  customPlot->plotLayout()->setRowSpacing(0);
-  volumeAxisRect->setAutoMargins(QCP::msLeft|QCP::msRight|QCP::msBottom);
-  volumeAxisRect->setMargins(QMargins(0, 0, 0, 0));
   // create two bar plottables, for positive (green) and negative (red) volume bars:
   customPlot->setAutoAddPlottableToLegend(false);
   auto volumePos = volumeAxisRect->add<QCPBars>();
@@ -1253,9 +1244,6 @@ void MainWindow::setupFinancialDemo(QCustomPlot *customPlot)
   volumeNeg->setPen(Qt::NoPen);
   volumeNeg->setBrush(QColor(180, 90, 90));
   
-  // interconnect x axis ranges of main and bottom axis rects:
-  auto ax = customPlot->axisRect();
-  ax->xAxis().linkTo(volumeAxisRect->axis(QCPAxis::atBottom).get());
   // configure axes of both main and bottom axis rect:
   auto dateTimeTicker = QSharedPointer<QCPAxisTickerDateTime>::create();
   dateTimeTicker->setDateTimeSpec(Qt::UTC);
@@ -1269,9 +1257,6 @@ void MainWindow::setupFinancialDemo(QCustomPlot *customPlot)
   customPlot->rescaleAxes();
   ax->xAxis()->scaleRange(1.025, ax->xAxis()->range().center());
   ax->yAxis()->scaleRange(1.1, ax->yAxis()->range().center());
-  
-  // make axis rects' left side line up:
-  QCPAlignmentGroup::create({customPlot->axisRect(), volumeAxisRect}, QCP::msLeft|QCP::msRight);
 }
 
 void MainWindow::setupPolarPlotDemo(QCustomPlot *customPlot)
