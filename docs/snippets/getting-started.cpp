@@ -12,10 +12,10 @@ DOC_SNIPPET(first_plot, 600, 360)
         y[i] = x[i] * x[i];
     }
     customPlot->add<QCPGraph>(x, y);
-    customPlot->xAxis->setLabel("x");
-    customPlot->yAxis->setLabel("y");
-    customPlot->xAxis->setRange(-1, 1);
-    customPlot->yAxis->setRange(0, 1);
+    customPlot->axisRect()->xAxis()->setLabel("x");
+    customPlot->axisRect()->yAxis()->setLabel("y");
+    customPlot->axisRect()->xAxis()->setRange(-1, 1);
+    customPlot->axisRect()->yAxis()->setRange(0, 1);
     // [/first_plot]
 }
 

@@ -36,8 +36,8 @@ DOC_SNIPPET(graphs_line_styles, 600, 400)
             .setPen(QPen(colors[s], 1.5))
             .setName(styles[s].second);
     }
-    customPlot->xAxis->setRange(-0.5, 20);
-    customPlot->yAxis->setRange(-1.5, 14);
+    customPlot->axisRect()->xAxis()->setRange(-0.5, 20);
+    customPlot->axisRect()->yAxis()->setRange(-1.5, 14);
     customPlot->legend->setVisible(true);
     // [/graphs_line_styles]
 }
@@ -87,10 +87,10 @@ DOC_SNIPPET(graphs_fill_under, 600, 360)
         .setData(f, power)
         .setPen(QPen(QColor(31, 119, 180), 1.5));
     spectrum->setBrush(QColor(31, 119, 180, 70));   // a brush fills down to value 0
-    customPlot->xAxis->setLabel("frequency (Hz)");
-    customPlot->yAxis->setLabel("power");
-    customPlot->xAxis->setRange(0, 100);
-    customPlot->yAxis->setRange(0, 1.2);
+    customPlot->axisRect()->xAxis()->setLabel("frequency (Hz)");
+    customPlot->axisRect()->yAxis()->setLabel("power");
+    customPlot->axisRect()->xAxis()->setRange(0, 100);
+    customPlot->axisRect()->yAxis()->setRange(0, 1.2);
     // [/graphs_fill_under]
 }
 
@@ -140,7 +140,7 @@ DOC_CODE(fill_between_lines)
     ax->fillBetween(first, second,
                     { .brush = QColor(44, 160, 44, 76), // first line above second
                       .belowBrush = QColor(214, 39, 40, 76) });
-    customPlot->yAxis->setRange(-0.1, 1.1);
+    customPlot->axisRect()->yAxis()->setRange(-0.1, 1.1);
     // [/fill_between_lines]
 }
 
@@ -164,8 +164,8 @@ DOC_SNIPPET(graphs_owning, 600, 360)
     auto graph = customPlot->add<QCPGraph>();
     graph->setData(std::move(time), std::move(columns));   // moved in, not copied
     graph->setPen(QPen(QColor(31, 119, 180), 1));
-    customPlot->xAxis->setLabel("time (s)");
-    customPlot->yAxis->setLabel("counts");
+    customPlot->axisRect()->xAxis()->setLabel("time (s)");
+    customPlot->axisRect()->yAxis()->setLabel("counts");
     customPlot->rescaleAxes();
     // [/graphs_owning]
 }
@@ -270,7 +270,7 @@ DOC_SNIPPET(graphs_columns, 600, 360)
     b->setComponentNames({ "Bx", "By", "Bz" });
     b->setComponentPens({ QPen(QColor(31, 119, 180), 1.5), QPen(QColor(44, 160, 44), 1.5),
                           QPen(QColor(214, 39, 40), 1.5) });
-    customPlot->xAxis->setLabel("time (s)");
+    customPlot->axisRect()->xAxis()->setLabel("time (s)");
     customPlot->rescaleAxes();
     customPlot->legend->setVisible(true);
     // [/graphs_columns]
@@ -296,7 +296,7 @@ DOC_SNIPPET(graphs_component_fill, 600, 300)
     graph->setComponentFill(0, 0.0);   // down to 0, in the pen colour, see-through
     graph->setComponentFill(1, 0.0, QBrush(QColor(255, 127, 14, 40)));
     customPlot->rescaleAxes();
-    customPlot->yAxis->setRangeLower(0);
+    customPlot->axisRect()->yAxis()->setRangeLower(0);
     customPlot->legend->setVisible(true);
     // [/graphs_component_fill]
 }
@@ -353,8 +353,8 @@ DOC_SNIPPET(graphs_error_bars, 600, 300)
     measured->setComponentErrorBars(0, 1, 2);   // also takes "lower" and "upper" out of the legend
     measured->setComponentVisible(1, false);     // draw the bounds as bars only, not as lines
     measured->setComponentVisible(2, false);
-    customPlot->xAxis->setRange(-1, n);
-    customPlot->yAxis->setRange(-0.6, 1.6);
+    customPlot->axisRect()->xAxis()->setRange(-1, n);
+    customPlot->axisRect()->yAxis()->setRange(-0.6, 1.6);
     customPlot->legend->setVisible(true);
     // [/graphs_error_bars]
 }
@@ -401,7 +401,7 @@ DOC_SNIPPET(graphs_fill_to_graph, 600, 320)
     customPlot->axisRect()->fillBetween(curve, reference,
                                         { .brush = QColor(214, 39, 40, 60),
                                           .name = QStringLiteral("band") });
-    customPlot->xAxis->setLabel("time (s)");
+    customPlot->axisRect()->xAxis()->setLabel("time (s)");
     customPlot->rescaleAxes();
     customPlot->legend->setVisible(true);
     // [/graphs_fill_to_graph]
@@ -431,8 +431,8 @@ DOC_SNIPPET(graphs_gaps, 600, 360)
         .setData(keys, values)
         .setPen(QPen(QColor(214, 39, 40), 2))
         .setName("QCPGraph, missing keys");
-    customPlot->xAxis->setRange(0, 10);
-    customPlot->yAxis->setRange(-1.5, 5);
+    customPlot->axisRect()->xAxis()->setRange(0, 10);
+    customPlot->axisRect()->yAxis()->setRange(-1.5, 5);
     customPlot->legend->setVisible(true);
     // [/graphs_gaps]
 }

@@ -26,9 +26,9 @@ DOC_SNIPPET(performance_million_points, 600, 360)
     auto graph = customPlot->add<QCPGraph>();
     graph->setData(std::move(t), std::move(columns)); // moved in, never copied
     graph->setPen(QPen(QColor(31, 119, 180)));
-    customPlot->xAxis->setLabel("time (s)");
-    customPlot->xAxis->setRange(0, 5000);
-    customPlot->yAxis->setRange(-1.5, 4);
+    customPlot->axisRect()->xAxis()->setLabel("time (s)");
+    customPlot->axisRect()->xAxis()->setRange(0, 5000);
+    customPlot->axisRect()->yAxis()->setRange(-1.5, 4);
     // [/performance_million_points]
 }
 
@@ -50,8 +50,8 @@ DOC_SNIPPET(performance_columns, 600, 360)
     field->setData(std::move(t), std::move(b)); // one key column, three value columns
     field->setComponentNames({ "Bx", "By", "Bz" });
     field->setComponentColors({ QColor(31, 119, 180), QColor(255, 127, 14), QColor(44, 160, 44) });
-    customPlot->xAxis->setLabel("time (s)");
-    customPlot->yAxis->setLabel("B (nT)");
+    customPlot->axisRect()->xAxis()->setLabel("time (s)");
+    customPlot->axisRect()->yAxis()->setLabel("B (nT)");
     customPlot->legend->setVisible(true);
     customPlot->rescaleAxes();
     // [/performance_columns]
@@ -89,8 +89,8 @@ DOC_SNIPPET(performance_shared_source, 600, 420)
     detail->setDataSource(source); // the same samples, no second copy
     detail->setPen(QPen(QColor(214, 39, 40)));
 
-    customPlot->xAxis->setRange(0, 1000);
-    customPlot->yAxis->setRange(-1.3, 1.3);
+    customPlot->axisRect()->xAxis()->setRange(0, 1000);
+    customPlot->axisRect()->yAxis()->setRange(-1.3, 1.3);
     detailRect->axis(QCPAxis::atBottom)->setRange(300, 320);
     detailRect->axis(QCPAxis::atLeft)->setRange(-1.3, 1.3);
     // [/performance_shared_source]
@@ -104,9 +104,9 @@ DOC_SNIPPET(performance_cursor_layer, 600, 360)
         x[i] = i / 100.0;
         y[i] = std::sin(x[i]) * std::cos(3.1 * x[i]);
     }
-    customPlot->addGraph()->setData(x, y);
-    customPlot->xAxis->setRange(0, 20);
-    customPlot->yAxis->setRange(-1.1, 1.1);
+    customPlot->axisRect()->line(x, y);
+    customPlot->axisRect()->xAxis()->setRange(0, 20);
+    customPlot->axisRect()->yAxis()->setRange(-1.1, 1.1);
     // [performance_cursor_layer]
     if (customPlot->addLayer("cursor"))
         customPlot->layer("cursor")->setMode(QCPLayer::lmBuffered);
@@ -119,7 +119,7 @@ DOC_SNIPPET(performance_cursor_layer, 600, 360)
 
     QObject::connect(customPlot, &QCustomPlot::mouseMove, cursor.get(),
                      [customPlot, cursor](QMouseEvent* event) {
-                         const double key = customPlot->xAxis->pixelToCoord(event->position().x());
+                         const double key = customPlot->axisRect()->xAxis()->pixelToCoord(event->position().x());
                          cursor->point1->setCoords(key, 0);
                          cursor->point2->setCoords(key, 1);
                          customPlot->layer("cursor")->replot(); // only this layer is redrawn

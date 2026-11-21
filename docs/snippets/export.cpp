@@ -16,8 +16,8 @@ DOC_SNIPPET(export_png, 600, 360)
     auto graph = customPlot->add<QCPGraph>()
         .setData(x, y)
         .setPen(QPen(QColor(31, 119, 180), 2));
-    customPlot->xAxis->setLabel("x");
-    customPlot->yAxis->setLabel("sin(x) / x");
+    customPlot->axisRect()->xAxis()->setLabel("x");
+    customPlot->axisRect()->yAxis()->setLabel("sin(x) / x");
     customPlot->rescaleAxes();
 
     QTemporaryDir dir;
@@ -36,13 +36,13 @@ DOC_SNIPPET(export_pdf, 600, 360)
         f[i] = 0.1 * std::pow(10.0, i / 100.0);
         power[i] = 1 / (1 + std::pow(f[i] / 3, 5.0 / 3.0 * 2));
     }
-    customPlot->addGraph()->setData(f, power);
-    customPlot->xAxis->setScale(QCPScale::log());
-    customPlot->yAxis->setScale(QCPScale::log());
-    customPlot->xAxis->setTicker(QSharedPointer<QCPAxisTickerLog>(new QCPAxisTickerLog));
-    customPlot->yAxis->setTicker(QSharedPointer<QCPAxisTickerLog>(new QCPAxisTickerLog));
-    customPlot->xAxis->setLabel("frequency (Hz)");
-    customPlot->yAxis->setLabel("power");
+    customPlot->axisRect()->line(f, power);
+    customPlot->axisRect()->xAxis()->setScale(QCPScale::log());
+    customPlot->axisRect()->yAxis()->setScale(QCPScale::log());
+    customPlot->axisRect()->xAxis()->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
+    customPlot->axisRect()->yAxis()->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
+    customPlot->axisRect()->xAxis()->setLabel("frequency (Hz)");
+    customPlot->axisRect()->yAxis()->setLabel("power");
     customPlot->rescaleAxes();
 
     QTemporaryDir dir;
@@ -86,7 +86,7 @@ DOC_CODE(export_pixmap)
         t[i] = i / 30.0;
         v[i] = std::cos(t[i]) * std::exp(-t[i] / 5);
     }
-    customPlot->addGraph()->setData(t, v);
+    customPlot->axisRect()->line(t, v);
     customPlot->rescaleAxes();
 
     const QPixmap thumbnail = customPlot->toPixmap(300, 180);    // 300 x 180 pixels
@@ -107,7 +107,7 @@ DOC_CODE(export_to_painter)
         t[i] = i / 100.0;
         v[i] = std::sin(t[i]) + 0.2 * std::sin(25 * t[i]);
     }
-    customPlot->addGraph()->setData(t, v);
+    customPlot->axisRect()->line(t, v);
     customPlot->rescaleAxes();
 
     QImage figure(1200, 360, QImage::Format_ARGB32_Premultiplied);
@@ -115,7 +115,7 @@ DOC_CODE(export_to_painter)
     QCPPainter painter(&figure);
     customPlot->toPainter(&painter, 600, 360); // left panel: everything
     painter.translate(600, 0);
-    customPlot->xAxis->setRange(4, 6);
+    customPlot->axisRect()->xAxis()->setRange(4, 6);
     customPlot->toPainter(&painter, 600, 360); // right panel: a zoom
     painter.end();
 
@@ -127,7 +127,7 @@ DOC_CODE(export_to_painter)
 
 DOC_CODE(export_transparent)
 {
-    customPlot->addGraph()->setData(QVector<double> { 0, 1, 2 }, QVector<double> { 1, 0, 1 });
+    customPlot->axisRect()->line(QVector<double> { 0, 1, 2 }, QVector<double> { 1, 0, 1 });
     customPlot->rescaleAxes();
     QTemporaryDir dir;
     const QString file = dir.filePath("transparent.png");

@@ -13,9 +13,9 @@ DOC_SNIPPET(items_annotations, 600, 360)
         x[i] = i / 40.0;
         y[i] = std::exp(-(x[i] - 3) * (x[i] - 3)) + 0.5 * std::exp(-2 * (x[i] - 7) * (x[i] - 7));
     }
-    customPlot->addGraph()->setData(x, y);
-    customPlot->xAxis->setRange(0, 10);
-    customPlot->yAxis->setRange(-0.1, 1.3);
+    customPlot->axisRect()->line(x, y);
+    customPlot->axisRect()->xAxis()->setRange(0, 10);
+    customPlot->axisRect()->yAxis()->setRange(-0.1, 1.3);
 
     auto label = customPlot->add<QCPItemText>();
     label->position->setCoords(5.2, 1.1); // plot coordinates
@@ -76,8 +76,8 @@ DOC_SNIPPET(items_tracer_bracket, 600, 360)
         y[i] = std::exp(-(x[i] - 10) * (x[i] - 10) / 8) * std::cos(3 * x[i]);
     }
     auto graph = customPlot->add<QCPGraph>().setData(x, y);
-    customPlot->xAxis->setRange(0, 20);
-    customPlot->yAxis->setRange(-1.3, 1.9);
+    customPlot->axisRect()->xAxis()->setRange(0, 20);
+    customPlot->axisRect()->yAxis()->setRange(-1.3, 1.9);
 
     auto tracer = customPlot->add<QCPItemTracer>();
     tracer->setGraph(graph.get());
@@ -119,8 +119,8 @@ DOC_SNIPPET(items_shapes, 600, 360)
         .setData(x, y)
         .setLineStyle(QCPGraph::lsNone)
         .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
-    customPlot->xAxis->setRange(-0.5, 10.5);
-    customPlot->yAxis->setRange(-1, 11);
+    customPlot->axisRect()->xAxis()->setRange(-0.5, 10.5);
+    customPlot->axisRect()->yAxis()->setRange(-1, 11);
 
     auto trend = customPlot->add<QCPItemStraightLine>();
     trend->point1->setCoords(0, 1);
@@ -149,9 +149,9 @@ DOC_SNIPPET(items_rich_text_pixmap, 600, 360)
         x[i] = i / 20.0;
         y[i] = 0.5 * x[i] + 1 + 0.3 * std::sin(3 * x[i]);
     }
-    customPlot->addGraph()->setData(x, y);
-    customPlot->xAxis->setRange(0, 10);
-    customPlot->yAxis->setRange(0, 7.5);
+    customPlot->axisRect()->line(x, y);
+    customPlot->axisRect()->xAxis()->setRange(0, 10);
+    customPlot->axisRect()->yAxis()->setRange(0, 7.5);
 
     auto summary = customPlot->add<QCPItemRichText>();
     summary->position->setType(QCPItemPosition::ptAxisRectRatio);
@@ -183,10 +183,10 @@ DOC_SNIPPET(items_positions, 600, 380)
         x[i] = i / 20.0;
         y[i] = std::sin(x[i]);
     }
-    customPlot->addGraph()->setData(x, y);
-    customPlot->xAxis->setRange(0, 10);
-    customPlot->yAxis->setRange(-1.5, 1.5);
-    customPlot->xAxis->setLabel("time (s)");
+    customPlot->axisRect()->line(x, y);
+    customPlot->axisRect()->xAxis()->setRange(0, 10);
+    customPlot->axisRect()->yAxis()->setRange(-1.5, 1.5);
+    customPlot->axisRect()->xAxis()->setLabel("time (s)");
 
     auto event = customPlot->add<QCPItemStraightLine>();
     event->point1->setCoords(6, 0);
@@ -224,9 +224,9 @@ DOC_SNIPPET(items_spans, 600, 360)
         t[i] = i / 10.0;
         v[i] = std::sin(t[i] / 8) + 0.3 * std::sin(0.9 * t[i]);
     }
-    customPlot->addGraph()->setData(t, v);
-    customPlot->xAxis->setRange(0, 100);
-    customPlot->yAxis->setRange(-2, 2);
+    customPlot->axisRect()->line(t, v);
+    customPlot->axisRect()->xAxis()->setRange(0, 100);
+    customPlot->axisRect()->yAxis()->setRange(-2, 2);
 
     auto event = customPlot->add<QCPItemSpan>(Qt::Vertical);
     event->setRange(QCPRange(20, 35));
@@ -253,8 +253,8 @@ DOC_SNIPPET(items_spans, 600, 360)
 DOC_SNIPPET(items_creation, 600, 360)
 {
     // [items_creation]
-    customPlot->xAxis->setRange(0, 100);
-    customPlot->yAxis->setRange(-2, 2);
+    customPlot->axisRect()->xAxis()->setRange(0, 100);
+    customPlot->axisRect()->yAxis()->setRange(-2, 2);
 
     customPlot->setItemCreator([](QCustomPlot* plot, QCPAxis*, QCPAxis*) -> QCPItem*
     {
@@ -328,8 +328,8 @@ DOC_CODE(items_mouse)
         QCPItemPosition* const mAt;
     };
 
-    customPlot->xAxis->setRange(0, 10);
-    customPlot->yAxis->setRange(0, 10);
+    customPlot->axisRect()->xAxis()->setRange(0, 10);
+    customPlot->axisRect()->yAxis()->setRange(0, 10);
     auto marker = customPlot->add<Marker>();
     QObject::connect(marker.get(), &QCPItem::changed, customPlot,
                      [m = marker.get()] { qDebug() << "marker now at" << m->dataRect(); });
@@ -339,8 +339,8 @@ DOC_CODE(items_mouse)
 DOC_CODE(items_overlay)
 {
     // [items_overlay]
-    customPlot->xAxis->setRange(0, 100);
-    customPlot->yAxis->setRange(-2, 2);
+    customPlot->axisRect()->xAxis()->setRange(0, 100);
+    customPlot->axisRect()->yAxis()->setRange(-2, 2);
 
     QCPOverlay* overlay = customPlot->overlay(); // created on first use
     overlay->setCollapsible(true);

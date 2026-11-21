@@ -20,8 +20,8 @@ DOC_SNIPPET(styling_dark_theme, 600, 360)
         .setData(t, b)
         .setName("cosine")
         .setPen(QPen(QColor(255, 159, 67), 2));
-    customPlot->xAxis->setLabel("time (s)");
-    customPlot->yAxis->setLabel("amplitude");
+    customPlot->axisRect()->xAxis()->setLabel("time (s)");
+    customPlot->axisRect()->yAxis()->setLabel("amplitude");
     customPlot->rescaleAxes();
     customPlot->legend->setVisible(true);
 
@@ -99,9 +99,9 @@ DOC_SNIPPET(styling_scatter_gallery, 600, 360)
                               "ssDisc",     "ssSquare",      "ssDiamond",    "ssStar",
                               "ssTriangle", "ssTriangleInverted", "ssCrossSquare", "ssPlusSquare",
                               "ssCrossCircle", "ssPlusCircle", "ssPeace" };
-    customPlot->xAxis->setRange(0, 5);
-    customPlot->yAxis->setRange(0, 3);
-    for (QCPAxis* axis : { customPlot->xAxis, customPlot->yAxis })
+    customPlot->axisRect()->xAxis()->setRange(0, 5);
+    customPlot->axisRect()->yAxis()->setRange(0, 3);
+    for (const auto &axis : { customPlot->axisRect()->xAxis(), customPlot->axisRect()->yAxis() })
     {
         axis->setVisible(false);
         axis->grid()->setVisible(false);
@@ -133,9 +133,9 @@ DOC_SNIPPET(styling_line_endings, 600, 360)
     const QStringList names { "esNone",    "esFlatArrow", "esSpikeArrow", "esLineArrow",
                               "esDisc",    "esSquare",    "esDiamond",    "esBar",
                               "esHalfBar", "esSkewedBar" };
-    customPlot->xAxis->setRange(0, 10);
-    customPlot->yAxis->setRange(-0.7, styles.size() - 0.3);
-    for (QCPAxis* axis : { customPlot->xAxis, customPlot->yAxis })
+    customPlot->axisRect()->xAxis()->setRange(0, 10);
+    customPlot->axisRect()->yAxis()->setRange(-0.7, styles.size() - 0.3);
+    for (const auto &axis : { customPlot->axisRect()->xAxis(), customPlot->axisRect()->yAxis() })
     {
         axis->setVisible(false);
         axis->grid()->setVisible(false);
@@ -174,7 +174,7 @@ DOC_SNIPPET(styling_legend, 600, 360)
             .setName(QString("phase %1").arg(k));
     }
     customPlot->rescaleAxes();
-    customPlot->yAxis->setRange(-1.6, 1.2);
+    customPlot->axisRect()->yAxis()->setRange(-1.6, 1.2);
 
     QCPLegend* legend = customPlot->legend;
     legend->setVisible(true);
@@ -220,7 +220,7 @@ DOC_SNIPPET(styling_legend_group, 600, 360)
 
     customPlot->legend->setVisible(true);
     customPlot->rescaleAxes();
-    customPlot->yAxis->setRange(-1.6, 2.1);
+    customPlot->axisRect()->yAxis()->setRange(-1.6, 2.1);
     // [/styling_legend_group]
 }
 
@@ -255,14 +255,14 @@ DOC_SNIPPET(styling_axes_grid, 600, 360)
         x[i] = -5 + i / 20.0;
         y[i] = x[i] * std::exp(-x[i] * x[i] / 4);
     }
-    customPlot->addGraph()->setData(x, y);
-    customPlot->xAxis->setRange(-5, 5);
-    customPlot->yAxis->setRange(-1, 1);
-    customPlot->xAxis->setLabel("x");
-    customPlot->yAxis->setLabel("x·exp(-x²/4)");
+    customPlot->axisRect()->line(x, y);
+    customPlot->axisRect()->xAxis()->setRange(-5, 5);
+    customPlot->axisRect()->yAxis()->setRange(-1, 1);
+    customPlot->axisRect()->xAxis()->setLabel("x");
+    customPlot->axisRect()->yAxis()->setLabel("x·exp(-x²/4)");
 
     const QColor ink(70, 70, 70);
-    for (QCPAxis* axis : { customPlot->xAxis, customPlot->yAxis })
+    for (const auto &axis : { customPlot->axisRect()->xAxis(), customPlot->axisRect()->yAxis() })
     {
         axis->setBasePen(QPen(ink, 1.5));
         axis->setTickPen(QPen(ink, 1.5));

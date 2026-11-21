@@ -15,7 +15,7 @@ DOC_SNIPPET(interactions_drag_zoom, 600, 360)
         t[i] = i * 0.05;
         v[i] = std::sin(t[i]) + 0.3 * std::sin(5.3 * t[i]);
     }
-    customPlot->addGraph()->setData(t, v);
+    customPlot->axisRect()->line(t, v);
     customPlot->rescaleAxes();
     customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
     QCPAxisRect* rect = customPlot->axisRect();
@@ -35,21 +35,21 @@ DOC_SNIPPET(interactions_drag_axes, 600, 360)
         temperature[i] = 20 + 5 * std::sin(t[i] / 3);
         pressure[i] = 1013 + 8 * std::cos(t[i] / 2);
     }
-    customPlot->yAxis2->setVisible(true);
-    auto temp = customPlot->add<QCPGraph>().setAxes(customPlot->xAxis, customPlot->yAxis);
-    auto pres = customPlot->add<QCPGraph>().setAxes(customPlot->xAxis, customPlot->yAxis2);
+    customPlot->axisRect()->axis(QCPAxis::atRight)->setVisible(true);
+    auto temp = customPlot->add<QCPGraph>().setAxes(customPlot->axisRect()->xAxis().get(), customPlot->axisRect()->yAxis());
+    auto pres = customPlot->add<QCPGraph>().setAxes(customPlot->axisRect()->xAxis().get(), customPlot->axisRect()->axis(QCPAxis::atRight));
     temp->setData(t, temperature);
     pres->setData(t, pressure);
     temp->setPen(QPen(QColor(214, 39, 40), 2));
     pres->setPen(QPen(QColor(31, 119, 180), 2));
-    customPlot->yAxis->setLabel("temperature (°C)");
-    customPlot->yAxis2->setLabel("pressure (hPa)");
+    customPlot->axisRect()->yAxis()->setLabel("temperature (°C)");
+    customPlot->axisRect()->axis(QCPAxis::atRight)->setLabel("pressure (hPa)");
     temp->rescaleAxes();
     pres->rescaleAxes();
 
     customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
-    const QList<QCPAxis*> horizontal { customPlot->xAxis };
-    const QList<QCPAxis*> vertical { customPlot->yAxis, customPlot->yAxis2 };
+    const QList<QCPAxis*> horizontal { customPlot->axisRect()->xAxis() };
+    const QList<QCPAxis*> vertical { customPlot->axisRect()->yAxis(), customPlot->axisRect()->axis(QCPAxis::atRight) };
     customPlot->axisRect()->setRangeDragAxes(horizontal, vertical);
     customPlot->axisRect()->setRangeZoomAxes(horizontal, vertical);
     // [/interactions_drag_axes]
@@ -80,7 +80,7 @@ DOC_SNIPPET(interactions_select, 600, 360)
     customPlot->setMultiSelectModifier(Qt::ShiftModifier);
     // What a click on the first graph, then a shift-click on the x axis, leaves selected:
     first->setSelection(QCPDataSelection(QCPDataRange(0, first->dataCount())));
-    customPlot->xAxis->setSelectedParts(QCPAxis::spAxis | QCPAxis::spTickLabels);
+    customPlot->axisRect()->xAxis()->setSelectedParts(QCPAxis::spAxis | QCPAxis::spTickLabels);
     // [/interactions_select]
 }
 
@@ -252,9 +252,9 @@ DOC_CODE(interactions_rect_mode_switch)
 
 DOC_CODE(interactions_signals)
 {
-    customPlot->addGraph()->setData(QVector<double> { 0, 1, 2 }, QVector<double> { 1, 0, 1 });
+    customPlot->axisRect()->line(QVector<double> { 0, 1, 2 }, QVector<double> { 1, 0, 1 });
     // [interactions_signals]
-    QObject::connect(customPlot->xAxis, &QCPAxis::rangeChanged,
+    QObject::connect(customPlot->axisRect()->xAxis().get(), &QCPAxis::rangeChanged,
                      [](const QCPRange& range) { qDebug() << "x now spans" << range.lower << range.upper; });
 
     QObject::connect(customPlot, &QCustomPlot::plottableClick,
@@ -267,14 +267,14 @@ DOC_CODE(interactions_signals)
             qDebug() << graph->name() << "has" << graph->selection().dataPointCount() << "selected points";
     });
     // [/interactions_signals]
-    customPlot->xAxis->setRange(0, 2);
+    customPlot->axisRect()->xAxis()->setRange(0, 2);
 }
 
 DOC_CODE(interactions_locate_on_move)
 {
     auto graph = customPlot->add<QCPGraph>().setData(QVector<double> { 0, 1, 2 }, QVector<double> { 0, 1, 0 });
-    customPlot->xAxis->setRange(-1, 3);
-    customPlot->yAxis->setRange(-1, 2);
+    customPlot->axisRect()->xAxis()->setRange(-1, 3);
+    customPlot->axisRect()->yAxis()->setRange(-1, 2);
     auto* statusBar = new QStatusBar(customPlot);
     // [interactions_locate_on_move]
     auto locator = std::make_shared<QCPDataLocator>();
@@ -285,7 +285,7 @@ DOC_CODE(interactions_locate_on_move)
     });
     // [/interactions_locate_on_move]
     customPlot->replot();   // lays out the axes, so coordToPixel below is exact
-    const QPointF pos(customPlot->xAxis->coordToPixel(1), customPlot->yAxis->coordToPixel(1));
+    const QPointF pos(customPlot->axisRect()->xAxis()->coordToPixel(1), customPlot->axisRect()->yAxis()->coordToPixel(1));
     QMouseEvent move(QEvent::MouseMove, pos, pos, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
     QApplication::sendEvent(customPlot, &move);
     if (statusBar->currentMessage() != "t = 1, v = 1")
