@@ -161,7 +161,6 @@ DOC_CODE(layout_alignment_group)
     auto top = customPlot->add<QCPAxisRect>(0, 0);
     auto right = customPlot->add<QCPAxisRect>(1, 1);
 
-    // main lines up its left and right edges with top, its top and bottom edges with right.
     QCPAlignmentGroup::create({ main, top }, QCP::msLeft | QCP::msRight);
     QCPAlignmentGroup::create({ main, right }, QCP::msTop | QCP::msBottom);
     // [/layout_alignment_group]

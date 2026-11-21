@@ -133,8 +133,9 @@ DOC_SNIPPET(gallery_ten_million_points, 800, 520)
     auto overview = customPlot->add<QCPGraph>();
     overview->setDataSource(source);
     overview->setPen(QPen(QColor(31, 119, 180), 1));
-    customPlot->axisRect()->xAxis().setRange(0, 10000);
-    customPlot->axisRect()->yAxis().setRange(-2, 4.5);
+    auto ax = customPlot->axisRect();
+    ax->xAxis().setRange(0, 10000);
+    ax->yAxis().setRange(-2, 4.5);
 
     auto detailRect = customPlot->add<QCPAxisRect>(1, 0);
     auto detail = detailRect->add<QCPGraph>();
@@ -155,7 +156,7 @@ DOC_SNIPPET(gallery_ten_million_points, 800, 520)
     note->setPositionAlignment(Qt::AlignLeft | Qt::AlignTop);
     note->setText("10 000 000 samples, plotted from the caller's vectors without a copy");
 
-    QCPAlignmentGroup::create({ customPlot->axisRect(), detailRect }, QCP::msLeft | QCP::msRight);
+    QCPAlignmentGroup::create({ ax, detailRect }, QCP::msLeft | QCP::msRight);
     // [/gallery_ten_million_points]
 }
 
@@ -335,12 +336,13 @@ DOC_SNIPPET(gallery_contours, 640, 500)
     map->setAutoContourLevels(16);
     map->setContourPen(QPen(QColor(255, 255, 255, 170), 1));
 
-    customPlot->axisRect()->colorScale()->setLabel("potential");   // the bar in the rect's margin
+    auto ax = customPlot->axisRect();
+    ax->colorScale().setLabel("potential");   // the bar in the rect's margin
     map->setGradient(QCPColorGradient::gpCoolwarm);   // the map's gradient is the bar's
     map->setDataRange(QCPRange(-3, 3));   // symmetric, so zero is the neutral colour
 
-    customPlot->axisRect()->xAxis()->setLabel("x");
-    customPlot->axisRect()->yAxis()->setLabel("y");
+    ax->xAxis().setLabel("x");
+    ax->yAxis().setLabel("y");
     customPlot->rescaleAxes();
     // [/gallery_contours]
 }
@@ -399,22 +401,22 @@ DOC_SNIPPET(gallery_stock_chart, 800, 520)
     for (auto [keys, values, color] : { std::tuple { upDays, volumeUp, QColor(38, 166, 154, 160) },
                                         std::tuple { downDays, volumeDown, QColor(239, 83, 80, 160) } })
     {
-        auto bars = volumeRect->add<QCPBars>(keys, values);
-        bars->setWidth(0.7 * day);
-        bars->setPen(Qt::NoPen);
-        bars->setBrush(color);
+        auto bars = volumeRect->add<QCPBars>(keys, values)
+                        .setWidth(0.7 * day)
+                        .setPen(Qt::NoPen)
+                        .setBrush(color);
         bars->removeFromLegend();
     }
-    volumeRect->yAxis()->setLabel("volume [M]");
+    volumeRect->yAxis().setLabel("volume [M]");
 
     auto dates = QSharedPointer<QCPAxisTickerDateTime>::create();
     dates->setDateTimeFormat("MMM d");
     dates->setTimeZone(QTimeZone(QTimeZone::UTC));
     auto ax = customPlot->axisRect(0, 0);
-    ax->xAxis()->setTicker(dates);   // both panels tick on the dates, the grid hides the upper labels
+    ax->xAxis().setTicker(dates);   // both panels tick on the dates, the grid hides the upper labels
     volumeRect->xAxis()->setTicker(dates);
 
-    ax->yAxis()->setLabel("price");
+    ax->yAxis().setLabel("price");
     customPlot->legend->setVisible(true);
     ax->insetLayout()->setInsetAlignment(customPlot->legend, Qt::AlignTop | Qt::AlignLeft);
     customPlot->rescaleAxes();

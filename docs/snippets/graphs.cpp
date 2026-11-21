@@ -257,7 +257,8 @@ DOC_SNIPPET(graphs_columns, 600, 360)
         .setComponentNames({ "Bx", "By", "Bz" })
         .setComponentPens({ QPen(QColor(31, 119, 180), 1.5), QPen(QColor(44, 160, 44), 1.5),
                             QPen(QColor(214, 39, 40), 1.5) });
-    customPlot->axisRect()->xAxis().setLabel("time (s)");
+    auto ax = customPlot->axisRect();
+    ax->xAxis().setLabel("time (s)");
     customPlot->rescaleAxes();
     customPlot->legend->setVisible(true);
     // [/graphs_columns]
@@ -283,7 +284,8 @@ DOC_SNIPPET(graphs_component_fill, 600, 300)
     graph->setComponentFill(0, 0.0);   // down to 0, in the pen colour, see-through
     graph->setComponentFill(1, 0.0, QBrush(QColor(255, 127, 14, 40)));
     customPlot->rescaleAxes();
-    customPlot->axisRect()->yAxis()->setRangeLower(0);
+    auto ax = customPlot->axisRect();
+    ax->yAxis()->setRangeLower(0);
     customPlot->legend->setVisible(true);
     // [/graphs_component_fill]
 }

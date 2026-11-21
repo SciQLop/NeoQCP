@@ -151,7 +151,7 @@ DOC_SNIPPET(axes_long_label, 600, 300)
     }
     auto ax = customPlot->axisRect();
     ax->line(t, b);
-    ax->yAxis()->setLabel("magnetic field magnitude, fluxgate magnetometer, GSE frame, burst mode [nT]");
+    ax->yAxis().setLabel("magnetic field magnitude, fluxgate magnetometer, GSE frame, burst mode [nT]");
     ax->xAxis().setLabel("time [s]");
     customPlot->rescaleAxes();
     // [/axes_long_label]
@@ -166,7 +166,6 @@ DOC_SNIPPET(axes_linked, 600, 400)
     // One x axis for both rects: whichever one moves, the other follows.
     lower->xAxis().linkTo(ax->xAxis());
 
-    // Line the two axis rects up on the left and right.
     QCPAlignmentGroup::create({ ax, lower }, QCP::msLeft | QCP::msRight);
 
     QVector<double> t(500), position(500), speed(500);

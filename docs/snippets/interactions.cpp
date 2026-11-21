@@ -89,8 +89,8 @@ DOC_SNIPPET(interactions_selection_types, 600, 360)
         x[i] = i;
         y[i] = 10 * std::sin(i / 6.0);
     }
-    auto graph = customPlot->axisRect()->line(x, y, { .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle, 5) });
-    graph.setSelectable(QCP::stDataRange);
+    auto graph = customPlot->axisRect()->line(x, y, { .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle, 5) })
+                     .setSelectable(QCP::stDataRange);
 
     auto* decorator = new QCPSelectionDecoratorBracket;
     decorator->setPen(QPen(QColor(214, 39, 40), 2.5));
@@ -117,8 +117,7 @@ DOC_SNIPPET(interactions_selection_mean, 600, 360)
         x[i] = i * 0.05;
         y[i] = std::sin(x[i]) + 0.2 * std::sin(7 * x[i]);
     }
-    auto graph = customPlot->axisRect()->line(x, y);
-    graph.setSelectable(QCP::stMultipleDataRanges);
+    auto graph = customPlot->axisRect()->line(x, y).setSelectable(QCP::stMultipleDataRanges);
     graph->setSelection(QCPDataSelection(QCPDataRange(10, 50))
                         + QCPDataSelection(QCPDataRange(120, 150)));
     customPlot->rescaleAxes();

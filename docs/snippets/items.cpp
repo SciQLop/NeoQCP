@@ -256,8 +256,9 @@ DOC_SNIPPET(items_spans, 600, 360)
 DOC_SNIPPET(items_creation, 600, 360)
 {
     // [items_creation]
-    customPlot->axisRect()->xAxis().setRange(0, 100);
-    customPlot->axisRect()->yAxis().setRange(-2, 2);
+    auto ax = customPlot->axisRect();
+    ax->xAxis().setRange(0, 100);
+    ax->yAxis().setRange(-2, 2);
 
     customPlot->setItemCreator([](QCustomPlot* plot, QCPAxis*, QCPAxis*) -> QCPItem*
     {
@@ -331,8 +332,9 @@ DOC_CODE(items_mouse)
         QCPItemPosition* const mAt;
     };
 
-    customPlot->axisRect()->xAxis()->setRange(0, 10);
-    customPlot->axisRect()->yAxis()->setRange(0, 10);
+    auto ax = customPlot->axisRect();
+    ax->xAxis().setRange(0, 10);
+    ax->yAxis().setRange(0, 10);
     auto marker = customPlot->add<Marker>();
     QObject::connect(marker, &QCPItem::changed, customPlot,
                      [m = marker] { qDebug() << "marker now at" << m->dataRect(); });
@@ -342,8 +344,9 @@ DOC_CODE(items_mouse)
 DOC_CODE(items_overlay)
 {
     // [items_overlay]
-    customPlot->axisRect()->xAxis().setRange(0, 100);
-    customPlot->axisRect()->yAxis().setRange(-2, 2);
+    auto ax = customPlot->axisRect();
+    ax->xAxis().setRange(0, 100);
+    ax->yAxis().setRange(-2, 2);
 
     QCPOverlay* overlay = customPlot->overlay(); // created on first use
     overlay->setCollapsible(true);

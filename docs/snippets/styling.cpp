@@ -176,6 +176,7 @@ DOC_SNIPPET(styling_legend, 600, 360)
 DOC_SNIPPET(styling_legend_group, 600, 360)
 {
     // [styling_legend_group]
+    auto ax = customPlot->axisRect();
     auto curve = [&](double offset, Qt::PenStyle style, const QString& name)
     {
         QVector<double> x(200), y(200);
@@ -195,7 +196,7 @@ DOC_SNIPPET(styling_legend_group, 600, 360)
     model->addMember(curve(-0.3, Qt::DashLine, "min"));
     model->addMember(curve(0.3, Qt::DashLine, "max"));
 
-    auto zero = customPlot->axisRect()->line(
+    auto zero = ax->line(
         QVector<double> { 0, 10 }, QVector<double> { 0, 0 },
         { .pen = QPen(QColor(150, 150, 150), 1, Qt::DotLine) });
     zero->setWantsLegend(false); // context, not data: no row
@@ -206,7 +207,7 @@ DOC_SNIPPET(styling_legend_group, 600, 360)
 
     customPlot->legend->setVisible(true);
     customPlot->rescaleAxes();
-    customPlot->axisRect()->yAxis().setRange(-1.6, 2.1);
+    ax->yAxis().setRange(-1.6, 2.1);
     // [/styling_legend_group]
 }
 

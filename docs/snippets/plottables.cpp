@@ -18,7 +18,7 @@ DOC_SNIPPET(plottables_curve, 480, 420)
         y[i] = std::sin(4 * t[i]);
     }
     auto lissajous = customPlot->add<QCPCurve>();
-    lissajous->setData(t, x, y);   // drawn in the order of t, not of x
+    lissajous->setData(t, x, y);
     lissajous->setPen(QPen(QColor(148, 103, 189), 2));
     auto ax = customPlot->axisRect();
     ax->xAxis().setRange(-1.2, 1.2);
@@ -40,7 +40,7 @@ DOC_SNIPPET(plottables_bars_grouped, 600, 360)
     {
         customPlot->add<QCPBars>()
             .setData(keys, values[s])
-            .setWidth(0.25)   // in key units: three bars fill 0.75 of each slot
+            .setWidth(0.25)
             .setBarsGroup(group)
             .setPen(Qt::NoPen)
             .setBrush(colors[s])
@@ -92,7 +92,7 @@ DOC_SNIPPET(plottables_financial, 600, 360)
     double p = 100;
     for (int i = 0; i < time.size(); ++i)
     {
-        time[i] = i / 24.0;   // hourly samples over 30 days
+        time[i] = i / 24.0;
         p += step(rng);
         price[i] = p;
     }
@@ -129,7 +129,8 @@ DOC_SNIPPET(plottables_error_bars, 600, 360)
     errors->setData(error);   // error[i] belongs to point i, the same above and below
     errors->setPen(QPen(QColor(31, 119, 180)));
     customPlot->rescaleAxes();   // includes the error bars
-    customPlot->axisRect()->xAxis().setRange(0, 13);
+    auto ax = customPlot->axisRect();
+    ax->xAxis().setRange(0, 13);
     // [/plottables_error_bars]
 }
 
