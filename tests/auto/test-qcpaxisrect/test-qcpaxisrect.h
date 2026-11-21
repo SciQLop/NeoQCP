@@ -14,6 +14,7 @@ private slots:
   void xAxisAndYAxisAreEmptyOnceTheAxisIsRemoved();
   void lineTakesDataAndOptions();
   void lineWithNoPenDrawsMarkersOnly();
+  void aLineWithNoOptionsKeepsTheGraphsOwnColour();
   void colorMapInOneCall();
   void colorMapFromColumns();
   void raggedColumnsAreRefused();

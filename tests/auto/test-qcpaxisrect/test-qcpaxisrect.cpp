@@ -1,5 +1,7 @@
 #include "test-qcpaxisrect.h"
 
+#include "plottables/plottable-draw-utils.h"
+
 #include <QTemporaryDir>
 #include "../expect-debug.h"
 #include "../keep-images.h"
@@ -2317,6 +2319,17 @@ void TestQCPAxisRect::aLinkedScaledAxisDragMovesItsSourceLinearly()
                             .arg(mPlot->xAxis->range().upper)
                             .arg(expected.lower)
                             .arg(expected.upper)));
+}
+
+void TestQCPAxisRect::aLineWithNoOptionsKeepsTheGraphsOwnColour()
+{
+  QCPAxisRect *ar = mPlot->axisRect();
+  const QCPHandle<QCPGraph> plain
+      = ar->line(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
+  QVERIFY(plain);
+  QCOMPARE(plain->component(0).pen.color(), qcp::defaultPlottableColor(0));
+  QCOMPARE(plain->component(0).pen.width(), 0);
+  QVERIFY(plain->name().isEmpty());
 }
 
 void TestQCPAxisRect::colorMapInOneCall()

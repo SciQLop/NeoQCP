@@ -81,7 +81,9 @@ class QCPAxisRectOps;
 /*!
   How QCPAxisRect::line() styles the graph it makes: the three graph setters a one-call line needs.
   Each field is named after the setter it feeds, so a designated initialiser list reads as the
-  setters it replaces. \a pen with \c Qt::NoPen draws the markers of \a scatterStyle only.
+  setters it replaces. A field left at its default leaves the graph's own: no pen keeps the
+  plottable colour a new graph takes, no name an unnamed graph, no scatter style a plain line.
+  \a pen with \c Qt::NoPen draws the markers of \a scatterStyle only.
 */
 struct QCPLineOptions
 {

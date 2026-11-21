@@ -498,8 +498,9 @@ An axis rect makes the three common annotations without an add and a chain of se
 feeds, so a designated initialiser list reads as the calls it replaces. `QCPShapeOptions` is `{ QPen pen; QBrush
 brush; }`. The positions are the `QCP::Position` spaces (`QCP::Data`, `QCP::Pixels`, `QCP::AxisRatio`, ...), so an
 ellipse corner in data coordinates and the other in pixels is two arguments, and a text anchor is wherever it
-should sit. A text style field left at its default leaves the item's own (its alignment, and the colour the plot
-themes), so `ax->text(at, "t")` is a plain annotation.
+should sit. A style field left at its default leaves the object's own: an unset text style keeps the item's
+alignment and the colour the plot themes, so `ax->text(at, "t")` is a plain annotation, and an unset line pen keeps
+the plottable colour a new graph takes, so `ax->line(x, y)` draws the colour the next graph in that rect would.
 
 ## A position can carry a pixel offset
 
