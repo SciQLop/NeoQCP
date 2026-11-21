@@ -43,8 +43,9 @@ MainWindow::MainWindow(QWidget *parent) :
   ax->yAxis()->setTickLabels(false);
   ax->axis(QCPAxis::atRight).setVisible(true);
   const auto innerRight = ax->axis(QCPAxis::atRight, 0);
-  connect(innerRight.get(), qOverload<const QCPRange&>(&QCPAxis::rangeChanged), ax->yAxis().get(),
-          qOverload<const QCPRange&>(&QCPAxis::setRange)); // left axis only mirrors inner right axis
+  // left axis only mirrors inner right axis
+  connect(innerRight.get(), &QCPAxis::rangeChanged, ax->yAxis().get(),
+          [left = ax->yAxis()](const QCPRange &range, const QCPRange &) { left->setRange(range); });
   ax->addAxis(QCPAxis::atRight);
   ax->axis(QCPAxis::atRight, 0)->setPadding(30); // add some padding to have space for tags
   ax->axis(QCPAxis::atRight, 1)->setPadding(30); // add some padding to have space for tags
