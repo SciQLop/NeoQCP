@@ -121,6 +121,11 @@ public:
     {
         return this->apply([&](T& l) { qcp::ops::setLayer(l, layerName); });
     }
+    //! Chains \ref QCPLayerable::setAntialiased.
+    Ret setAntialiased(bool enabled)
+    {
+        return this->apply([&](T& l) { l.setAntialiased(enabled); });
+    }
 };
 
 #endif // QCP_HANDLE_OPS_H

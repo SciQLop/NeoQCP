@@ -2777,3 +2777,37 @@ void TestQCPAxisRect::shortcutsChainTheirSetters()
     QVERIFY(label);
     QVERIFY2(!label->visible(), "a text item chains its visibility");
 }
+
+void TestQCPAxisRect::aPlottableTakesItsAxesAsHandles()
+{
+    QCPAxisRect *ar = mPlot->axisRect();
+    const auto bottom = ar->xAxis();
+    const auto left = ar->axis(QCPAxis::atLeft);
+    const auto graph = ar->add<QCPGraph>(bottom, left);
+    QVERIFY(graph);
+    QCOMPARE(graph->keyAxis(), bottom.get());
+    QCOMPARE(graph->valueAxis(), left.get());
+    const auto styled = ar->add<QCPGraph>(bottom, left)
+                            .setLineStyle(QCPGraph::lsStepLeft)
+                            .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCross, 4));
+    QCOMPARE(styled->lineStyle(), QCPGraph::lsStepLeft);
+    QCOMPARE(styled->scatterStyle().shape(), QCPScatterStyle::ssCross);
+}
+void TestQCPAxisRect::aBarStacksFromItsHandles()
+{
+    QCPAxisRect *ar = mPlot->axisRect();
+    const auto lower = ar->add<QCPBars>(std::vector<double> { 0, 1 }, std::vector<double> { 1, 1 })
+                           .setName(QStringLiteral("lower"))
+                           .setAntialiased(false)
+                           .setStackingGap(1);
+    const auto upper = ar->add<QCPBars>(std::vector<double> { 0, 1 }, std::vector<double> { 2, 2 })
+                           .setName(QStringLiteral("upper"))
+                           .setAntialiased(false)
+                           .setStackingGap(1);
+    QVERIFY(lower);
+    QVERIFY(upper);
+    QVERIFY2(!lower->antialiased(), "a bar chains its antialiasing off");
+    upper->moveAbove(lower);
+    QCOMPARE(upper->barBelow().get(), lower.get());
+    QCOMPARE(lower->barAbove().get(), upper.get());
+}

@@ -36,6 +36,8 @@ private slots:
   void aTitleKeepsTheStyleItWasGiven();
   void axesChainTheirSetters();
   void shortcutsChainTheirSetters();
+  void aPlottableTakesItsAxesAsHandles();
+  void aBarStacksFromItsHandles();
   void aCentredTextIsHitWhereItIsDrawn();
   void titlesInARowAlign();
   void anInsetSitsInTheParentsAxisRatio();
