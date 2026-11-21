@@ -264,7 +264,7 @@ DOC_SNIPPET(items_creation, 600, 360)
         auto span = plot->add<QCPItemSpan>(Qt::Vertical);
         span->setBrush(QColor(255, 127, 14, 50));
         span->setBorderPen(QPen(QColor(255, 127, 14), 2));
-        return span.get();
+        return span;
     });
     customPlot->setItemPositioner([](QCPItem* item, double anchorKey, double,
                                      double currentKey, double)
@@ -334,8 +334,8 @@ DOC_CODE(items_mouse)
     customPlot->axisRect()->xAxis()->setRange(0, 10);
     customPlot->axisRect()->yAxis()->setRange(0, 10);
     auto marker = customPlot->add<Marker>();
-    QObject::connect(marker.get(), &QCPItem::changed, customPlot,
-                     [m = marker.get()] { qDebug() << "marker now at" << m->dataRect(); });
+    QObject::connect(marker, &QCPItem::changed, customPlot,
+                     [m = marker] { qDebug() << "marker now at" << m->dataRect(); });
     // [/items_mouse]
 }
 
