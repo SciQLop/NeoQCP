@@ -2332,6 +2332,17 @@ void TestQCPAxisRect::aLineWithNoOptionsKeepsTheGraphsOwnColour()
   QVERIFY(plain->name().isEmpty());
 }
 
+void TestQCPAxisRect::aLineWithABlackPenDrawsBlack()
+{
+  QCPAxisRect *ar = mPlot->axisRect();
+  const QCPHandle<QCPGraph> black = ar->line(std::vector<double> { 0, 1 },
+                                            std::vector<double> { 0, 1 },
+                                            { .pen = QPen(Qt::black) });
+  QVERIFY(black);
+  QCOMPARE(black->component(0).pen.color(), QColor(Qt::black));
+  QCOMPARE(black->component(0).pen.width(), 1);
+}
+
 void TestQCPAxisRect::colorMapInOneCall()
 {
     QCPAxisRect *ar = mPlot->axisRect();

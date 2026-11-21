@@ -15,6 +15,7 @@ private slots:
   void lineTakesDataAndOptions();
   void lineWithNoPenDrawsMarkersOnly();
   void aLineWithNoOptionsKeepsTheGraphsOwnColour();
+  void aLineWithABlackPenDrawsBlack();
   void colorMapInOneCall();
   void colorMapFromColumns();
   void raggedColumnsAreRefused();

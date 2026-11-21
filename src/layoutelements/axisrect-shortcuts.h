@@ -30,7 +30,7 @@
 
   A field of \a options left at its default leaves the graph's own: no pen keeps the plottable
   colour the rect gives a new graph, no name leaves an unnamed graph, no scatter style leaves a
-  plain line.
+  plain line. A pen that is set is used as it is, a plain black one included.
 
   Returns an empty handle when the rect has no such axis pair or the system refuses the graph, as
   add<QCPGraph>() does.
@@ -41,8 +41,8 @@ QCPHandle<QCPGraph> QCPAxisRect::line(const K& keys, const V& values, const QCPL
     const QCPHandle<QCPGraph> graph = add<QCPGraph>(keys, values);
     if (!graph)
         return graph;
-    if (options.pen != QPen())
-        graph->setPen(options.pen);
+    if (options.pen)
+        graph->setPen(*options.pen);
     if (!options.name.isEmpty())
         graph->setName(options.name);
     if (options.scatterStyle.shape() != QCPScatterStyle::ssNone)
