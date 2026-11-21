@@ -746,8 +746,10 @@ void MainWindow::setupBarChartDemo(QCustomPlot *customPlot)
   auto xAxis = ax->xAxis();
   auto textTicker = QSharedPointer<QCPAxisTickerText>::create();
   textTicker->addTicks(ticks, labels);
-  xAxis.setTicker(textTicker).setRange(0, 8).setSubTicks(false);
-  xAxis->setTickLabelRotation(60);
+  xAxis.setTicker(textTicker)
+        .setRange(0, 8)
+        .setSubTicks(false)
+        .setTickLabelRotation(60);
   xAxis->setTickLength(0, 4);
   xAxis->setBasePen(QPen(Qt::white));
   xAxis->setTickPen(QPen(Qt::white));
@@ -797,8 +799,7 @@ void MainWindow::setupStatisticalDemo(QCustomPlot *customPlot)
 
   // prepare manual x axis labels:
   auto xAxis = ax->xAxis();
-  xAxis.setSubTicks(false);
-  xAxis->setTickLabelRotation(20);
+  xAxis.setSubTicks(false).setTickLabelRotation(20);
   xAxis->setTickLength(0, 4);
   auto textTicker = QSharedPointer<QCPAxisTickerText>::create();
   textTicker->addTick(1, "Sample 1");
