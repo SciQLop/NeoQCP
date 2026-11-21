@@ -494,8 +494,9 @@ An axis rect makes the three common annotations without an add and a chain of se
 | `add<QCPItemText>()` + `position->set(...)` + `setText()` + setters | `ax->text(at, "t", style)` |
 | `add<QCPItemEllipse>()` + `topLeft->set(...)` + `bottomRight->set(...)` + `setPen()`/`setBrush()` | `ax->ellipse(a, b, { .pen = p, .brush = b })` |
 
-`QCPLineOptions` is `{ QPen pen; QString name; QCPScatterStyle scatterStyle; }`, field for field the setters it
-feeds, so a designated initialiser list reads as the calls it replaces. `QCPShapeOptions` is `{ QPen pen; QBrush
+`QCPLineOptions` is `{ std::optional<QPen> pen; QString name; QCPScatterStyle scatterStyle; }`, field for field
+the setters it feeds, so a designated initialiser list reads as the calls it replaces; an empty `pen` means the
+graph keeps its own. `QCPShapeOptions` is `{ QPen pen; QBrush
 brush; }`. The positions are the `QCP::Position` spaces (`QCP::Data`, `QCP::Pixels`, `QCP::AxisRatio`, ...), so an
 ellipse corner in data coordinates and the other in pixels is two arguments, and a text anchor is wherever it
 should sit. A style field left at its default leaves the object's own: an unset text style keeps the item's

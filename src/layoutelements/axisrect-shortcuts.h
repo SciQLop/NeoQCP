@@ -36,9 +36,10 @@
   add<QCPGraph>() does.
 */
 template <QCPNumberRange K, QCPNumbersOnly V>
-QCPHandle<QCPGraph> QCPAxisRect::line(const K& keys, const V& values, const QCPLineOptions& options)
+qcp::HandleFor<QCPGraph> QCPAxisRect::line(const K& keys, const V& values,
+                                          const QCPLineOptions& options)
 {
-    const QCPHandle<QCPGraph> graph = add<QCPGraph>(keys, values);
+    const qcp::HandleFor<QCPGraph> graph = add<QCPGraph>(keys, values);
     if (!graph)
         return graph;
     if (options.pen)
@@ -103,9 +104,9 @@ inline void QCPAxisRect::placeBelowTheLowerLine(QCPFillBetween& fill, const QCPG
   components, and a component a line does not have is refused too. Anything else is misuse,
   reported once, and gives an empty handle.
 */
-inline QCPHandle<QCPFillBetween> QCPAxisRect::fillBetween(const QCPHandle<QCPGraph>& first,
-                                                          const QCPHandle<QCPGraph>& second,
-                                                          const QCPFillOptions& options)
+inline qcp::HandleFor<QCPFillBetween> QCPAxisRect::fillBetween(const QCPHandle<QCPGraph>& first,
+                                                               const QCPHandle<QCPGraph>& second,
+                                                               const QCPFillOptions& options)
 {
     QCP_CHECK_OR_RETURN(first && second, "a fill needs two lines", { });
     QCP_CHECK_OR_RETURN(first.get() != second.get()
@@ -128,7 +129,7 @@ inline QCPHandle<QCPFillBetween> QCPAxisRect::fillBetween(const QCPHandle<QCPGra
                             && namesAColumn(*second, options.secondComponent),
                         "the fill's component does not name a column of its line", { });
 
-    const QCPHandle<QCPFillBetween> fill
+    const qcp::HandleFor<QCPFillBetween> fill
         = add<QCPFillBetween>(frame->keyAxis, frame->valueAxis);
     if (!fill)
         return fill;
@@ -162,19 +163,19 @@ inline QCPHandle<QCPFillBetween> QCPAxisRect::fillBetween(const QCPHandle<QCPGra
   scale first: it must not restyle a bar it does not show.
 */
 template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly Z>
-QCPHandle<QCPColorMap2> QCPAxisRect::colorMap(const X& x, const Y& y, const Z& z,
-                                              const QCPColorMapOptions& options)
+qcp::HandleFor<QCPColorMap2> QCPAxisRect::colorMap(const X& x, const Y& y, const Z& z,
+                                                   const QCPColorMapOptions& options)
 {
     std::vector<double> keys = qcp::toDoubles(x);
     std::vector<double> values = qcp::toDoubles(y);
     std::vector<double> numbers = qcp::toDoubles(z);
     QCP_CHECK_OR_RETURN(!keys.empty() && !values.empty(),
                         "x and y need at least one value each: a colour map is a grid",
-                        QCPHandle<QCPColorMap2> { });
+                        qcp::HandleFor<QCPColorMap2> { });
     QCP_CHECK_OR_RETURN(numbers.size() == keys.size() * values.size(),
                         "z needs one value per grid point: x.size() * y.size() values",
-                        QCPHandle<QCPColorMap2> { });
-    const QCPHandle<QCPColorMap2> map
+                        qcp::HandleFor<QCPColorMap2> { });
+    const qcp::HandleFor<QCPColorMap2> map
         = add<QCPColorMap2>(std::move(keys), std::move(values), std::move(numbers));
     if (!map)
         return map;
@@ -198,8 +199,8 @@ QCPHandle<QCPColorMap2> QCPAxisRect::colorMap(const X& x, const Y& y, const Z& z
   an empty handle.
 */
 template <QCPNumberRange X, QCPNumberRange Y, QCPColumns Z>
-QCPHandle<QCPColorMap2> QCPAxisRect::colorMap(const X& x, const Y& y, const Z& z,
-                                              const QCPColorMapOptions& options)
+qcp::HandleFor<QCPColorMap2> QCPAxisRect::colorMap(const X& x, const Y& y, const Z& z,
+                                                   const QCPColorMapOptions& options)
 {
     std::vector<double> keys = qcp::toDoubles(x);
     std::vector<double> values = qcp::toDoubles(y);
@@ -212,16 +213,16 @@ QCPHandle<QCPColorMap2> QCPAxisRect::colorMap(const X& x, const Y& y, const Z& z
         QCP_CHECK_OR_RETURN(first || numbers.size() == rows,
                             "the columns of z are ragged: every one needs the same number of "
                             "values",
-                            QCPHandle<QCPColorMap2> { });
+                            qcp::HandleFor<QCPColorMap2> { });
         rows = first ? numbers.size() : rows;
         first = false;
         QCP_CHECK_OR_RETURN(numbers.size() == values.size(),
                             "each column of z needs one value per y value",
-                            QCPHandle<QCPColorMap2> { });
+                            qcp::HandleFor<QCPColorMap2> { });
         flat.insert(flat.end(), numbers.begin(), numbers.end());
     }
     QCP_CHECK_OR_RETURN(flat.size() == keys.size() * rows,
-                        "the columns of z are one per x value", QCPHandle<QCPColorMap2> { });
+                        "the columns of z are one per x value", qcp::HandleFor<QCPColorMap2> { });
     return colorMap(keys, values, flat, options);
 }
 
@@ -234,10 +235,10 @@ QCPHandle<QCPColorMap2> QCPAxisRect::colorMap(const X& x, const Y& y, const Z& z
   item built on its own measures and draws through the label renderer. A style colour that is not
   valid leaves the item's own, which is the colour the plot's theme gives a plain annotation.
 */
-inline QCPHandle<QCPItemText> QCPAxisRect::text(QCP::Position at, const QString& text,
+inline qcp::HandleFor<QCPItemText> QCPAxisRect::text(QCP::Position at, const QString& text,
                                                 const QCPTextStyle& style)
 {
-    const QCPHandle<QCPItemText> item = add<QCPItemText>();
+    const qcp::HandleFor<QCPItemText> item = add<QCPItemText>();
     if (!item)
         return item;
     item->setPosition(at);
@@ -265,11 +266,11 @@ inline QCPHandle<QCPItemText> QCPAxisRect::text(QCP::Position at, const QString&
   of both ends, and \a options.head turns along the path at the target. A text with no box starts at
   \a at, and a target inside the box draws no connector while the text still draws.
 */
-inline QCPHandle<QCPItemAnnotation>
+inline qcp::HandleFor<QCPItemAnnotation>
 QCPAxisRect::annotation(QCP::Position target, QCP::Position at, const QString& text,
                         const QCPAnnotationOptions& options)
 {
-    const QCPHandle<QCPItemAnnotation> item = add<QCPItemAnnotation>();
+    const qcp::HandleFor<QCPItemAnnotation> item = add<QCPItemAnnotation>();
     if (!item)
         return item;
     item->position->set(at);
@@ -288,10 +289,10 @@ QCPAxisRect::annotation(QCP::Position target, QCP::Position at, const QString& t
   and a pixel corner is a shape that follows the data on one side and the widget on the other. An
   anchored corner (QCPItemAnchor plus a pixel offset) keeps following its anchor.
 */
-inline QCPHandle<QCPItemEllipse> QCPAxisRect::ellipse(QCP::Position a, QCP::Position b,
+inline qcp::HandleFor<QCPItemEllipse> QCPAxisRect::ellipse(QCP::Position a, QCP::Position b,
                                                       const QCPShapeOptions& options)
 {
-    const QCPHandle<QCPItemEllipse> item = add<QCPItemEllipse>();
+    const qcp::HandleFor<QCPItemEllipse> item = add<QCPItemEllipse>();
     if (!item)
         return item;
     item->topLeft->set(a);
@@ -309,11 +310,11 @@ inline QCPHandle<QCPItemEllipse> QCPAxisRect::ellipse(QCP::Position a, QCP::Posi
   rect or plot), are misuse: one report and an empty handle. The report for the rect comes from
   setInset(), which is the rule's only home. An item may be given no inset later with setInset(nullptr).
 */
-inline QCPHandle<QCPItemZoomIndicator>
+inline qcp::HandleFor<QCPItemZoomIndicator>
 QCPAxisRect::zoomIndicator(const QCPHandle<QCPAxisRect>& inset, const QCPShapeOptions& options)
 {
     QCP_CHECK_OR_RETURN(inset, "a zoom indicator needs an inset", { });
-    const QCPHandle<QCPItemZoomIndicator> item = add<QCPItemZoomIndicator>();
+    const qcp::HandleFor<QCPItemZoomIndicator> item = add<QCPItemZoomIndicator>();
     if (!item)
         return item;
     item->setPen(options.pen);
@@ -322,7 +323,7 @@ QCPAxisRect::zoomIndicator(const QCPHandle<QCPAxisRect>& inset, const QCPShapeOp
     if (!item->inset())
     {
         item.remove();
-        return QCPHandle<QCPItemZoomIndicator>();
+        return qcp::HandleFor<QCPItemZoomIndicator>();
     }
     return item;
 }

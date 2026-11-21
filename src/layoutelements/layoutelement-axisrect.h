@@ -65,6 +65,18 @@ class QCPItemZoomIndicator;
 
 template <typename T, typename Self = void>
 class QCPColorScaleOps;
+template <typename T, typename Self>
+class QCPPlottableOps;
+template <typename T, typename Self>
+class QCPGraphOps;
+template <typename T, typename Self>
+class QCPColorMap2Ops;
+template <typename T, typename Self>
+class QCPItemOps;
+template <typename T, typename Self>
+class QCPItemTextOps;
+template <typename T, typename Self>
+class QCPItemEllipseOps;
 
 namespace qcp::detail
 {
@@ -242,31 +254,32 @@ public:
     // graph's data constructor, and \a options feeds its pen, name and scatter style. Defined in
     // axisrect-shortcuts.h, after the graph and the items exist.
     template <QCPNumberRange K, QCPNumbersOnly V>
-    QCPHandle<QCPGraph> line(const K& keys, const V& values, const QCPLineOptions& options = { });
+    QCPGraphOps<QCPGraph, void> line(const K& keys, const V& values,
+                               const QCPLineOptions& options = { });
     // The area between \a first and \a second, in one call: the fill draws under both lines and
     // takes \a options' brushes, components and name. Lines on another rect's axes, or on systems
     // that cannot fill to each other, are misuse: one report and an empty handle. Defined in
     // axisrect-shortcuts.h, after the fill exists.
-    QCPHandle<QCPFillBetween> fillBetween(const QCPHandle<QCPGraph>& first,
-                                          const QCPHandle<QCPGraph>& second,
-                                          const QCPFillOptions& options = { });
+    QCPPlottableOps<QCPFillBetween, void> fillBetween(const QCPHandle<QCPGraph>& first,
+                                                const QCPHandle<QCPGraph>& second,
+                                                const QCPFillOptions& options = { });
     // A text item at \a at, in whatever space \a at names, carrying \a text and \a style.
-    QCPHandle<QCPItemText> text(QCP::Position at, const QString& text,
-                                const QCPTextStyle& style = { });
+    QCPItemTextOps<QCPItemText, void> text(QCP::Position at, const QString& text,
+                                     const QCPTextStyle& style = { });
     // The text at \a at joined to \a target by a connector, each end in its own space: one
     // annotation item, styled by \a options. Defined in axisrect-shortcuts.h, after the item
     // exists.
-    QCPHandle<QCPItemAnnotation> annotation(QCP::Position target, QCP::Position at,
-                                            const QString& text,
-                                            const QCPAnnotationOptions& options = { });
+    QCPItemOps<QCPItemAnnotation, void> annotation(QCP::Position target, QCP::Position at,
+                                             const QString& text,
+                                             const QCPAnnotationOptions& options = { });
     // The built-in ellipse item between the corners \a a and \a b, each in its own space.
-    QCPHandle<QCPItemEllipse> ellipse(QCP::Position a, QCP::Position b,
-                                      const QCPShapeOptions& options = { });
+    QCPItemEllipseOps<QCPItemEllipse, void> ellipse(QCP::Position a, QCP::Position b,
+                                              const QCPShapeOptions& options = { });
     // The zoom indicator of \a inset: the box its ranges cover in this rect, and the connectors that
     // join the box to the inset's corners. A rect that is not an inset of this one is misuse: one
     // report and an empty handle. Defined in axisrect-shortcuts.h.
-    QCPHandle<QCPItemZoomIndicator> zoomIndicator(const QCPHandle<QCPAxisRect>& inset,
-                                                  const QCPShapeOptions& options = { });
+    QCPItemOps<QCPItemZoomIndicator, void> zoomIndicator(const QCPHandle<QCPAxisRect>& inset,
+                                                   const QCPShapeOptions& options = { });
 
     // A colour map of \a z over the grid of \a x and \a y, in one call: the ranges go through
     // qcp::toDoubles into the map's own storage, and \a options feeds its gradient, data scale,
@@ -275,14 +288,14 @@ public:
     // x and y need a value each and z exactly that many, or the call is misuse: one report and an
     // empty handle. Defined in axisrect-shortcuts.h, after the map exists.
     template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly Z>
-    QCPHandle<QCPColorMap2> colorMap(const X& x, const Y& y, const Z& z,
-                                     const QCPColorMapOptions& options = { });
+    QCPColorMap2Ops<QCPColorMap2, void> colorMap(const X& x, const Y& y, const Z& z,
+                                           const QCPColorMapOptions& options = { });
     // The columns form of colorMap(): one column of \a z per \a x value, each of y.size() values,
     // flattened x-major. Ragged columns, a column length other than y.size(), or a count other than
     // x.size(), are misuse: one report and an empty handle.
     template <QCPNumberRange X, QCPNumberRange Y, QCPColumns Z>
-    QCPHandle<QCPColorMap2> colorMap(const X& x, const Y& y, const Z& z,
-                                     const QCPColorMapOptions& options = { });
+    QCPColorMap2Ops<QCPColorMap2, void> colorMap(const X& x, const Y& y, const Z& z,
+                                           const QCPColorMapOptions& options = { });
 
     QCPHandle<QCPAxis> addAxis(QCPAxis::AxisType type, QCPAxis* axis = nullptr);
     QList<QCPHandle<QCPAxis>> addAxes(QCPAxis::AxisTypes types);
@@ -306,7 +319,8 @@ public:
     //! title takes no room.
     void setTitle(const QString& title);
     //! The same title, drawn with \a style: its font and colour are the ones given, the rest of the
-    //! layout stays the rect's, and fields left unset keep the themed default.
+    //! layout stays the rect's, and fields left unset keep the themed default. An empty style,
+    //! \c QCPTextStyle \c { }, gives the title back to the themed default.
     void setTitle(const QString& title, const QCPTextStyle& style);
     [[nodiscard]] QString title() const;
     //! The style the title draws with; fields left unset are the themed default.

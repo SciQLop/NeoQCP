@@ -35,6 +35,7 @@ private slots:
   void aTitleTakesTheTopAxisLabelColour();
   void aTitleKeepsTheStyleItWasGiven();
   void axesChainTheirSetters();
+  void shortcutsChainTheirSetters();
   void aCentredTextIsHitWhereItIsDrawn();
   void titlesInARowAlign();
   void anInsetSitsInTheParentsAxisRatio();

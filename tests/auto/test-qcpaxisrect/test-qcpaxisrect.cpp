@@ -2747,3 +2747,30 @@ void TestQCPAxisRect::aRemovedInsetTakesItsDataWithIt()
     qcp::setMisuseHandler(previous);
     QCOMPARE(gMisuses, 0);
 }
+void TestQCPAxisRect::shortcutsChainTheirSetters()
+{
+    QCPAxisRect *ar = mPlot->axisRect();
+    const std::vector<double> keys { 0, 1 };
+    const auto line = ar->line(keys, std::vector<double> { 0, 1 })
+                          .setBrush(QBrush(Qt::red))
+                          .setName(QStringLiteral("red"));
+    QVERIFY(line);
+    QCOMPARE(line->brush().color(), QColor(Qt::red));
+    QCOMPARE(line->name(), QStringLiteral("red"));
+
+    const auto lower = ar->line(keys, std::vector<double> { 0, 0 });
+    const auto upper = ar->line(keys, std::vector<double> { 1, 1 });
+    const auto band = ar->fillBetween(lower, upper).setName(QStringLiteral("band"));
+    QVERIFY(band);
+    QCOMPARE(band->name(), QStringLiteral("band"));
+
+    const auto map = ar->colorMap(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 },
+                                  std::vector<double> { 0, 1, 2, 3 })
+                         .setName(QStringLiteral("map"));
+    QVERIFY(map);
+    QCOMPARE(map->name(), QStringLiteral("map"));
+
+    const auto label = ar->text(QCP::Data { 0.5, 0.5 }, QStringLiteral("text")).setVisible(false);
+    QVERIFY(label);
+    QVERIFY2(!label->visible(), "a text item chains its visibility");
+}
