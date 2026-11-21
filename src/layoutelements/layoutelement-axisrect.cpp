@@ -455,12 +455,12 @@ int QCPAxisRect::axisCount(QCPAxis::AxisType type) const
 
   \see axisCount, axes
 */
-QCPHandle<QCPAxis> QCPAxisRect::axis(QCPAxis::AxisType type, int index) const
+qcp::HandleFor<QCPAxis> QCPAxisRect::axis(QCPAxis::AxisType type, int index) const
 {
     const QList<QCPAxis*> ax(mAxes.value(type));
     if (index >= 0 && index < ax.size())
     {
-        return QCPHandle<QCPAxis>(ax.at(index));
+        return qcp::HandleFor<QCPAxis>(ax.at(index));
     }
     else
     {
@@ -475,9 +475,9 @@ QCPHandle<QCPAxis> QCPAxisRect::axis(QCPAxis::AxisType type, int index) const
 
   \see yAxis, axis
 */
-QCPHandle<QCPAxis> QCPAxisRect::xAxis() const
+qcp::HandleFor<QCPAxis> QCPAxisRect::xAxis() const
 {
-    return QCPHandle<QCPAxis>(mAxes.value(QCPAxis::atBottom).value(0));
+    return qcp::HandleFor<QCPAxis>(mAxes.value(QCPAxis::atBottom).value(0));
 }
 
 /*!
@@ -486,9 +486,9 @@ QCPHandle<QCPAxis> QCPAxisRect::xAxis() const
 
   \see xAxis, axis
 */
-QCPHandle<QCPAxis> QCPAxisRect::yAxis() const
+qcp::HandleFor<QCPAxis> QCPAxisRect::yAxis() const
 {
-    return QCPHandle<QCPAxis>(mAxes.value(QCPAxis::atLeft).value(0));
+    return qcp::HandleFor<QCPAxis>(mAxes.value(QCPAxis::atLeft).value(0));
 }
 
 /*!

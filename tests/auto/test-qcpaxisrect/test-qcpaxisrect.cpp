@@ -433,6 +433,25 @@ void TestQCPAxisRect::aTitleTakesTheTopAxisLabelColour()
     QVERIFY2(red, "the title is drawn in the top axis' label colour");
 }
 
+void TestQCPAxisRect::axesChainTheirSetters()
+{
+  QCPAxisRect *ar = mPlot->axisRect();
+  ar->xAxis().setLabel(QStringLiteral("x")).setRange(-1, 1).setTicks(false);
+  QCOMPARE(ar->xAxis()->label(), QStringLiteral("x"));
+  QCOMPARE(ar->xAxis()->range().lower, -1.0);
+  QVERIFY(!ar->xAxis()->ticks());
+
+  ar->axis(QCPAxis::atTop)
+      .setVisible(true)
+      .setTicks(false)
+      .setSubTicks(false)
+      .setTickLabels(false);
+  QVERIFY(ar->axis(QCPAxis::atTop)->visible());
+  QVERIFY(!ar->axis(QCPAxis::atTop)->ticks());
+  QVERIFY(!ar->axis(QCPAxis::atTop)->subTicks());
+  QVERIFY(!ar->axis(QCPAxis::atTop)->tickLabels());
+}
+
 void TestQCPAxisRect::aTitleKeepsTheStyleItWasGiven()
 {
     const auto redIn = [](const QImage& image, const QCPAxisRect* rect, int top, int bottom) {

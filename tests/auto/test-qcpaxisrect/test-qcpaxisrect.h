@@ -34,6 +34,7 @@ private slots:
   void aColourBarSpansTheDataArea();
   void aTitleTakesTheTopAxisLabelColour();
   void aTitleKeepsTheStyleItWasGiven();
+  void axesChainTheirSetters();
   void aCentredTextIsHitWhereItIsDrawn();
   void titlesInARowAlign();
   void anInsetSitsInTheParentsAxisRatio();

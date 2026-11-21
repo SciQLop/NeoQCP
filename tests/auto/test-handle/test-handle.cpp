@@ -570,7 +570,10 @@ void TestHandle::theLayoutHandsOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().rangeZoomAxes(Qt::Horizontal)),
                                  QList<QCPHandle<QCPAxis>>>);
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().axis(QCPAxis::atLeft)),
-                                 QCPHandle<QCPAxis>>);
+                                 qcp::HandleFor<QCPAxis>>);
+    static_assert(std::is_same_v<decltype(std::declval<Rect&>().xAxis()), qcp::HandleFor<QCPAxis>>);
+    static_assert(std::is_same_v<decltype(std::declval<Rect&>().yAxis()), qcp::HandleFor<QCPAxis>>);
+    static_assert(std::is_base_of_v<QCPHandle<QCPAxis>, qcp::HandleFor<QCPAxis>>);
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().axes()),
                                  QList<QCPHandle<QCPAxis>>>);
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().axes(QCPAxis::atLeft)),

@@ -675,6 +675,18 @@ public:
     {
         return this->apply([&](T& a) { a.setTicker(ticker); });
     }
+    Ret setTicks(bool show)
+    {
+        return this->apply([&](T& a) { a.setTicks(show); });
+    }
+    Ret setSubTicks(bool show)
+    {
+        return this->apply([&](T& a) { a.setSubTicks(show); });
+    }
+    Ret setTickLabels(bool show)
+    {
+        return this->apply([&](T& a) { a.setTickLabels(show); });
+    }
     Ret setRangeReversed(bool reversed)
     {
         return this->apply([&](T& a) { a.setRangeReversed(reversed); });
