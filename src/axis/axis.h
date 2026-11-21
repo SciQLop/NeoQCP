@@ -687,6 +687,12 @@ public:
     {
         return this->apply([&](T& a) { a.setTickLabels(show); });
     }
+
+    //! Sets the rotation of the tick labels, in degrees. \since 3.0
+    Ret setTickLabelRotation(double degrees)
+    {
+        return this->apply([&](T& a) { a.setTickLabelRotation(degrees); });
+    }
     Ret setRangeReversed(bool reversed)
     {
         return this->apply([&](T& a) { a.setRangeReversed(reversed); });

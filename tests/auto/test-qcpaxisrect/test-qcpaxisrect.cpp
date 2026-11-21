@@ -450,6 +450,9 @@ void TestQCPAxisRect::axesChainTheirSetters()
   QVERIFY(!ar->axis(QCPAxis::atTop)->ticks());
   QVERIFY(!ar->axis(QCPAxis::atTop)->subTicks());
   QVERIFY(!ar->axis(QCPAxis::atTop)->tickLabels());
+
+  ar->xAxis().setTickLabelRotation(45);
+  QCOMPARE(ar->xAxis()->tickLabelRotation(), 45.0);
 }
 
 void TestQCPAxisRect::aTitleKeepsTheStyleItWasGiven()
