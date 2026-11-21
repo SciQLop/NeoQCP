@@ -36,6 +36,8 @@ private slots:
   void aTitleKeepsTheStyleItWasGiven();
   void axesChainTheirSetters();
   void aLinkToADeadHandleIsReported();
+  void aTitleElementIsTheOneTheTitleMade();
+  void anInsetTakesItsElementToAlign();
   void shortcutsChainTheirSetters();
   void aPlottableTakesItsAxesAsHandles();
   void aBarStacksFromItsHandles();

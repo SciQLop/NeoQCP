@@ -1235,11 +1235,21 @@ void QCPAxisRect::setTitle(const QString& title)
         mTitle->setParentLayerable(this); // hidden with the rect, as its axes are
         if (QCPLayer* layer = decorationLayer())
             mTitle->setLayer(layer);
+        connect(mTitle, &QCPTextElement::textChanged, this,
+                [this](const QString&) {
+                    markLayoutAppearanceDirty();
+                    qcpEmitCurrent(this, mParentPlot, &QCPAxisRect::titleChanged,
+                                   [this] { return this->title(); });
+                });
     }
     mTitle->setText(title);
     mTitle->setVisible(!title.isEmpty());
     markLayoutAppearanceDirty();
-    qcpEmitCurrent(this, mParentPlot, &QCPAxisRect::titleChanged, [this] { return this->title(); });
+}
+
+QCPHandle<QCPTextElement> QCPAxisRect::titleElement() const
+{
+    return QCPHandle<QCPTextElement>(mTitle.data());
 }
 
 /*!

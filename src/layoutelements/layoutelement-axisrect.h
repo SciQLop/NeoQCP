@@ -324,6 +324,10 @@ public:
     //! \c QCPTextStyle \c { }, gives the title back to the themed default.
     void setTitle(const QString& title, const QCPTextStyle& style);
     [[nodiscard]] QString title() const;
+    //! The element the title draws in, empty while the rect has no title.
+    /*! Writing to its text is the same as calling \ref setTitle: the rect follows it, and
+        \ref titleChanged is emitted. */
+    [[nodiscard]] QCPHandle<QCPTextElement> titleElement() const;
     //! The style the title draws with; fields left unset are the themed default.
     [[nodiscard]] QCPTextStyle titleStyle() const;
     //! A new rect drawn inside this one, its data rect placed at \a axisRatio of this rect's data

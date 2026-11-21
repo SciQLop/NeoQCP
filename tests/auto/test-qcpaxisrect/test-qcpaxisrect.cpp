@@ -2793,11 +2793,9 @@ void TestQCPAxisRect::aLinkToADeadHandleIsReported()
   ar->axis(QCPAxis::atRight).linkTo(ar->yAxis());
   QCOMPARE(ar->axis(QCPAxis::atRight)->linkSource(), ar->yAxis().get());
 
-  QCPHandle<QCPAxis> dead;
-  {
-    QCustomPlot other;
-    dead = other.axisRect()->xAxis();
-  }
+  auto dead = ar->addAxis(QCPAxis::atRight);
+  ar->removeAxis(dead.get());
+  QVERIFY(!dead);
   const auto previous = qcp::setMisuseHandler(countMisuse);
   gMisuses = 0;
   ar->axis(QCPAxis::atRight).linkTo(dead);
@@ -2805,6 +2803,40 @@ void TestQCPAxisRect::aLinkToADeadHandleIsReported()
 
   QCOMPARE(gMisuses, 1);
   QCOMPARE(ar->axis(QCPAxis::atRight)->linkSource(), ar->yAxis().get());
+}
+
+void TestQCPAxisRect::anInsetTakesItsElementToAlign()
+{
+  QCPAxisRect *ar = mPlot->axisRect();
+  QCPLayoutInset *insets = ar->insetLayout();
+  const auto legend = mPlot->legend;
+  QVERIFY(insets->elementCount() > 0);
+  insets->setInsetAlignment(legend.get(), Qt::AlignBottom | Qt::AlignRight);
+  QCOMPARE(insets->insetAlignment(0), Qt::AlignBottom | Qt::AlignRight);
+
+  const auto previous = qcp::setMisuseHandler(countMisuse);
+  gMisuses = 0;
+  QCPLayoutInset other;
+  insets->setInsetAlignment(&other, Qt::AlignTop);
+  qcp::setMisuseHandler(previous);
+  QCOMPARE(gMisuses, 1);
+  QCOMPARE(insets->insetAlignment(0), Qt::AlignBottom | Qt::AlignRight);
+}
+
+void TestQCPAxisRect::aTitleElementIsTheOneTheTitleMade()
+{
+  QCPAxisRect *ar = mPlot->axisRect();
+  QVERIFY(!ar->titleElement());
+
+  ar->setTitle(QStringLiteral("Hello"));
+  const auto title = ar->titleElement();
+  QVERIFY(title);
+  QCOMPARE(title->text(), QStringLiteral("Hello"));
+
+  QSignalSpy changed(ar, &QCPAxisRect::titleChanged);
+  title->setText(QStringLiteral("Changed"));
+  QCOMPARE(ar->title(), QStringLiteral("Changed"));
+  QCOMPARE(changed.count(), 1);
 }
 
 void TestQCPAxisRect::aPlottableTakesItsAxesAsHandles()

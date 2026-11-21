@@ -2156,6 +2156,17 @@ void QCPLayoutInset::setInsetAlignment(int index, Qt::Alignment alignment)
     mInsetAlignment[index] = alignment;
 }
 
+void QCPLayoutInset::setInsetAlignment(const QCPLayoutElement* element, Qt::Alignment alignment)
+{
+    for (int i = 0; i < elementCount(); ++i)
+        if (elementAt(i).get() == element)
+        {
+            setInsetAlignment(i, alignment);
+            return;
+        }
+    qcp::reportMisuse(Q_FUNC_INFO, "the element is not in this inset layout");
+}
+
 /*!
   If the inset placement (\ref setInsetPlacement) is \ref ipFree, this function is used to set the
   position and size of the element with the specified \a index to \a rect.
