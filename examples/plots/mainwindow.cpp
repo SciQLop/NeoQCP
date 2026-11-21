@@ -462,61 +462,22 @@ void MainWindow::setupMultiAxisDemo(QCustomPlot *customPlot)
 {
   customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
   demoName = "Multi Axis Demo";
-  
+
   customPlot->setLocale(QLocale(QLocale::English, QLocale::UnitedKingdom)); // period as decimal separator and comma as thousand separator
   customPlot->legend->setVisible(true);
   QFont legendFont = font();  // start out with MainWindow's font..
   legendFont.setPointSize(9); // and make a bit smaller for legend
   customPlot->legend->setFont(legendFont);
   customPlot->legend->setBrush(QBrush(QColor(255,255,255,230)));
+
+  auto ax = customPlot->axisRect();
   // by default, the legend is in the inset layout of the main axis rect. So this is how we access it to change legend placement:
-  customPlot->axisRect()->insetLayout()->setInsetAlignment(0, Qt::AlignBottom|Qt::AlignRight);
-  
-  // setup for graph 0: key axis left, value axis bottom
-  // will contain left maxwell-like function
-  customPlot->addGraph(customPlot->yAxis, customPlot->xAxis);
-  customPlot->graph(0)->setPen(QPen(QColor(255, 100, 0)));
-  customPlot->graph(0)->setBrush(QBrush(QPixmap(demoImage("balboa.jpg")))); // fill with texture of specified image
-  customPlot->graph(0)->setLineStyle(QCPGraph::lsLine);
-  customPlot->graph(0)->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5));
-  customPlot->graph(0)->setName("Left maxwell function");
-  
-  // setup for graph 1: key axis bottom, value axis left (those are the default axes)
-  // will contain bottom maxwell-like function with error bars
-  customPlot->add<QCPGraph>();
-  customPlot->graph(1)->setPen(QPen(Qt::red));
-  customPlot->graph(1)->setBrush(QBrush(QPixmap(demoImage("balboa.jpg")))); // same fill as we used for graph 0
-  customPlot->graph(1)->setLineStyle(QCPGraph::lsStepCenter);
-  customPlot->graph(1)->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::red, Qt::white, 7));
-  customPlot->graph(1)->setName("Bottom maxwell function");
-  auto errorBars = customPlot->add<QCPErrorBars>();
-  errorBars->removeFromLegend();
-  errorBars->setDataPlottable(customPlot->graph(1));
-  
-  // setup for graph 2: key axis top, value axis right
-  // will contain high frequency sine with low frequency beating:
-  customPlot->addGraph(customPlot->xAxis2, customPlot->yAxis2);
-  customPlot->graph(2)->setPen(QPen(Qt::blue));
-  customPlot->graph(2)->setName("High frequency sine");
-  
-  // setup for graph 3: same axes as graph 2
-  // will contain low frequency beating envelope of graph 2
-  customPlot->addGraph(customPlot->xAxis2, customPlot->yAxis2);
-  QPen blueDotPen;
-  blueDotPen.setColor(QColor(30, 40, 255, 150));
-  blueDotPen.setStyle(Qt::DotLine);
-  blueDotPen.setWidthF(4);
-  customPlot->graph(3)->setPen(blueDotPen);
-  customPlot->graph(3)->setName("Sine envelope");
-  
-  // setup for graph 4: key axis right, value axis top
-  // will contain parabolically distributed data points with some random perturbance
-  customPlot->addGraph(customPlot->yAxis2, customPlot->xAxis2);
-  customPlot->graph(4)->setPen(QColor(50, 50, 50, 255));
-  customPlot->graph(4)->setLineStyle(QCPGraph::lsNone);
-  customPlot->graph(4)->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, 4));
-  customPlot->graph(4)->setName("Some random data around\na quadratic function");
-  
+  ax->insetLayout()->setInsetAlignment(0, Qt::AlignBottom|Qt::AlignRight);
+  auto bottom = ax->xAxis();
+  auto left = ax->yAxis();
+  auto top = ax->axis(QCPAxis::atTop);
+  auto right = ax->axis(QCPAxis::atRight);
+
   // generate data, just playing with numbers, not much to learn here:
   QVector<double> x0(25), y0(25);
   QVector<double> x1(15), y1(15), y1err(15);
@@ -530,7 +491,7 @@ void MainWindow::setupMultiAxisDemo(QCustomPlot *customPlot)
   }
   for (int i=0; i<15; ++i) // data for graph 1
   {
-    x1[i] = 3*i/15.0;;
+    x1[i] = 3*i/15.0;
     y1[i] = qExp(-x1[i]*x1[i])*(x1[i]*x1[i])*2.6;
     y1err[i] = y1[i]*0.25;
   }
@@ -543,160 +504,171 @@ void MainWindow::setupMultiAxisDemo(QCustomPlot *customPlot)
     y3[i] = qCos(x3[i])*10;
     y4[i] = 0.01*x4[i]*x4[i] + 1.5*(rand()/(double)RAND_MAX-0.5) + 1.5*M_PI;
   }
-  
-  // pass data points to graphs:
-  customPlot->graph(0)->setData(x0, y0);
-  customPlot->graph(1)->setData(x1, y1);
+
+  // graph 0: key axis left, value axis bottom, a maxwell-like function
+  auto leftMaxwell = ax->add<QCPGraph>(left.get(), bottom.get());
+  leftMaxwell.setData(x0, y0)
+      .setPen(QPen(QColor(255, 100, 0)))
+      .setBrush(QBrush(QPixmap(demoImage("balboa.jpg")))) // fill with texture of specified image
+      .setName("Left maxwell function");
+  leftMaxwell->setLineStyle(QCPGraph::lsLine);
+  leftMaxwell->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5));
+
+  // graph 1: key axis bottom, value axis left (those are the default axes), same fill, with error bars
+  auto bottomMaxwell = ax->add<QCPGraph>(bottom.get(), left.get());
+  bottomMaxwell.setData(x1, y1)
+      .setPen(QPen(Qt::red))
+      .setBrush(QBrush(QPixmap(demoImage("balboa.jpg"))))
+      .setName("Bottom maxwell function");
+  bottomMaxwell->setLineStyle(QCPGraph::lsStepCenter);
+  bottomMaxwell->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::red, Qt::white, 7));
+  auto errorBars = ax->add<QCPErrorBars>().setDataPlottable(bottomMaxwell);
+  errorBars->removeFromLegend();
   errorBars->setData(y1err);
-  customPlot->graph(2)->setData(x2, y2);
-  customPlot->graph(3)->setData(x3, y3);
-  customPlot->graph(4)->setData(x4, y4);
-  // activate top and right axes, which are invisible by default:
-  customPlot->xAxis2->setVisible(true);
-  customPlot->yAxis2->setVisible(true);
-  // set ranges appropriate to show data:
-  customPlot->xAxis->setRange(0, 2.7);
-  customPlot->yAxis->setRange(0, 2.6);
-  customPlot->xAxis2->setRange(0, 3.0*M_PI);
-  customPlot->yAxis2->setRange(-70, 35);
-  // set pi ticks on top axis:
-  customPlot->xAxis2->setTicker(QSharedPointer<QCPAxisTickerPi>(new QCPAxisTickerPi));
-  // add title layout element:
-  customPlot->plotLayout()->insertRow(0);
-  customPlot->plotLayout()->addElement(0, 0, new QCPTextElement(customPlot, "Way too many graphs in one plot", QFont("sans", 12, QFont::Bold)));
-  // set labels:
-  customPlot->xAxis->setLabel("Bottom axis with outward ticks");
-  customPlot->yAxis->setLabel("Left axis label");
-  customPlot->xAxis2->setLabel("Top axis label");
-  customPlot->yAxis2->setLabel("Right axis label");
+
+  // graph 2: key axis top, value axis right, high frequency sine with low frequency beating
+  ax->add<QCPGraph>(top.get(), right.get())
+      .setData(x2, y2)
+      .setPen(QPen(Qt::blue))
+      .setName("High frequency sine");
+
+  // graph 3: same axes as graph 2, the beating envelope
+  QPen blueDotPen(QColor(30, 40, 255, 150));
+  blueDotPen.setStyle(Qt::DotLine);
+  blueDotPen.setWidthF(4);
+  ax->add<QCPGraph>(top.get(), right.get())
+      .setData(x3, y3)
+      .setPen(blueDotPen)
+      .setName("Sine envelope");
+
+  // graph 4: key axis right, value axis top, points around a quadratic function
+  auto scattered = ax->add<QCPGraph>(right.get(), top.get());
+  scattered.setData(x4, y4)
+      .setPen(QColor(50, 50, 50, 255))
+      .setName("Some random data around\na quadratic function");
+  scattered->setLineStyle(QCPGraph::lsNone);
+  scattered->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, 4));
+
+  top.setVisible(true)
+     .setRange(0, 3.0*M_PI)
+     .setTicker(QSharedPointer<QCPAxisTickerPi>::create())
+     .setLabel("Top axis label");
+  right.setVisible(true).setRange(-70, 35).setLabel("Right axis label");
+  bottom.setRange(0, 2.7).setLabel("Bottom axis with outward ticks");
+  left.setRange(0, 2.6).setLabel("Left axis label");
+  ax->setTitle("Way too many graphs in one plot", QCPTextStyle { .font = QFont("sans", 12, QFont::Bold) });
   // make ticks on bottom axis go outward:
-  customPlot->xAxis->setTickLength(0, 5);
-  customPlot->xAxis->setSubTickLength(0, 3);
+  bottom->setTickLength(0, 5);
+  bottom->setSubTickLength(0, 3);
   // make ticks on right axis go inward and outward:
-  customPlot->yAxis2->setTickLength(3, 3);
-  customPlot->yAxis2->setSubTickLength(1, 1);
+  right->setTickLength(3, 3);
+  right->setSubTickLength(1, 1);
 }
 
 void MainWindow::setupLogarithmicDemo(QCustomPlot *customPlot)
 {
   demoName = "Logarithmic Demo";
   customPlot->setNoAntialiasingOnDrag(true); // more performance/responsiveness during dragging
-  customPlot->add<QCPGraph>();
-  QPen pen;
-  pen.setColor(QColor(255,170,100));
-  pen.setWidth(2);
-  pen.setStyle(Qt::DotLine);
-  customPlot->graph(0)->setPen(pen);
-  customPlot->graph(0)->setName("x");
-  
-  customPlot->add<QCPGraph>();
-  customPlot->graph(1)->setPen(QPen(Qt::red));
-  customPlot->graph(1)->setBrush(QBrush(QColor(255, 0, 0, 20)));
-  customPlot->graph(1)->setName("-sin(x)exp(x)");
-  
-  customPlot->add<QCPGraph>();
-  customPlot->graph(2)->setPen(QPen(Qt::blue));
-  customPlot->graph(2)->setBrush(QBrush(QColor(0, 0, 255, 20)));
-  customPlot->graph(2)->setName(" sin(x)exp(x)");
-  
-  customPlot->add<QCPGraph>();
-  pen.setColor(QColor(0,0,0));
-  pen.setWidth(1);
-  pen.setStyle(Qt::DashLine);
-  customPlot->graph(3)->setPen(pen);
-  customPlot->graph(3)->setBrush(QBrush(QColor(0,0,0,15)));
-  customPlot->graph(3)->setLineStyle(QCPGraph::lsStepCenter);
-  customPlot->graph(3)->setName("x!");
-  
+  auto ax = customPlot->axisRect();
+
   const int dataCount = 200;
   const int dataFactorialCount = 21;
-  QVector<QCPGraphData> dataLinear(dataCount), dataMinusSinExp(dataCount), dataPlusSinExp(dataCount), dataFactorial(dataFactorialCount);
+  QVector<double> keys(dataCount), linear(dataCount), minusSinExp(dataCount), plusSinExp(dataCount);
+  QVector<double> factorialKeys(dataFactorialCount), factorial(dataFactorialCount);
   for (int i=0; i<dataCount; ++i)
   {
-    dataLinear[i].key = i/10.0;
-    dataLinear[i].value = dataLinear[i].key;
-    dataMinusSinExp[i].key = i/10.0;
-    dataMinusSinExp[i].value = -qSin(dataMinusSinExp[i].key)*qExp(dataMinusSinExp[i].key);
-    dataPlusSinExp[i].key = i/10.0;
-    dataPlusSinExp[i].value = qSin(dataPlusSinExp[i].key)*qExp(dataPlusSinExp[i].key);
+    keys[i] = i/10.0;
+    linear[i] = keys[i];
+    minusSinExp[i] = -qSin(keys[i])*qExp(keys[i]);
+    plusSinExp[i] = qSin(keys[i])*qExp(keys[i]);
   }
   for (int i=0; i<dataFactorialCount; ++i)
   {
-    dataFactorial[i].key = i;
-    dataFactorial[i].value = 1.0;
-    for (int k=1; k<=i; ++k) dataFactorial[i].value *= k; // factorial
+    factorialKeys[i] = i;
+    factorial[i] = 1.0;
+    for (int k=1; k<=i; ++k) factorial[i] *= k; // factorial
   }
-  setGraphPoints(customPlot->graph(0), dataLinear);
-  setGraphPoints(customPlot->graph(1), dataMinusSinExp);
-  setGraphPoints(customPlot->graph(2), dataPlusSinExp);
-  setGraphPoints(customPlot->graph(3), dataFactorial);
 
-  customPlot->yAxis->grid()->setSubGridVisible(true);
-  customPlot->xAxis->grid()->setSubGridVisible(true);
-  customPlot->yAxis->setScale(QCPScale::log());
-  customPlot->yAxis2->setScale(QCPScale::log());
-  QSharedPointer<QCPAxisTickerLog> logTicker(new QCPAxisTickerLog);
-  customPlot->yAxis->setTicker(logTicker);
-  customPlot->yAxis2->setTicker(logTicker);
-  customPlot->yAxis->setNumberFormat("eb"); // e = exponential, b = beautiful decimal powers
-  customPlot->yAxis->setNumberPrecision(0); // makes sure "1*10^4" is displayed only as "10^4"
-  customPlot->xAxis->setRange(0, 19.9);
-  customPlot->yAxis->setRange(1e-2, 1e10);
+  QPen linearPen(QColor(255, 170, 100));
+  linearPen.setWidth(2);
+  linearPen.setStyle(Qt::DotLine);
+  ax->line(keys, linear, { .pen = linearPen, .name = "x" });
+  ax->line(keys, minusSinExp, { .pen = QPen(Qt::red) })
+      .setBrush(QBrush(QColor(255, 0, 0, 20)))
+      .setName("-sin(x)exp(x)");
+  ax->line(keys, plusSinExp, { .pen = QPen(Qt::blue) })
+      .setBrush(QBrush(QColor(0, 0, 255, 20)))
+      .setName(" sin(x)exp(x)");
+  QPen factorialPen(QColor(0, 0, 0), 1, Qt::DashLine);
+  auto factorialGraph = ax->line(factorialKeys, factorial, { .pen = factorialPen, .name = "x!" });
+  factorialGraph.setBrush(QBrush(QColor(0, 0, 0, 15)));
+  factorialGraph->setLineStyle(QCPGraph::lsStepCenter);
+
+  auto xAxis = ax->xAxis();
+  auto yAxis = ax->yAxis();
+  auto rightAxis = ax->axis(QCPAxis::atRight);
+  yAxis->grid()->setSubGridVisible(true);
+  xAxis->grid()->setSubGridVisible(true);
+  yAxis.setScale(QCPScale::log());
+  rightAxis.setScale(QCPScale::log());
+  auto logTicker = QSharedPointer<QCPAxisTickerLog>::create();
+  yAxis.setTicker(logTicker);
+  rightAxis.setTicker(logTicker);
+  yAxis->setNumberFormat("eb"); // e = exponential, b = beautiful decimal powers
+  yAxis->setNumberPrecision(0); // makes sure "1*10^4" is displayed only as "10^4"
+  xAxis.setRange(0, 19.9);
+  yAxis.setRange(1e-2, 1e10);
   // make range draggable and zoomable:
   customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
-  
-  // make top right axes clones of bottom left axes:
-  customPlot->axisRect()->setupFullAxesBox();
-  // connect signals so top and right axes move in sync with bottom and left axes:
-  connect(customPlot->xAxis, SIGNAL(rangeChanged(QCPRange, QCPRange)), customPlot->xAxis2, SLOT(setRange(QCPRange)));
-  connect(customPlot->yAxis, SIGNAL(rangeChanged(QCPRange, QCPRange)), customPlot->yAxis2, SLOT(setRange(QCPRange)));
-  
+
+  // make top right axes clones of bottom left axes, sharing their ranges:
+  ax->setupFullAxesBox(true);
+
   customPlot->legend->setVisible(true);
   customPlot->legend->setBrush(QBrush(QColor(255,255,255,150)));
-  customPlot->axisRect()->insetLayout()->setInsetAlignment(0, Qt::AlignLeft|Qt::AlignTop); // make legend align in top left corner or axis rect
+  ax->insetLayout()->setInsetAlignment(0, Qt::AlignLeft|Qt::AlignTop); // make legend align in top left corner or axis rect
 }
 
 void MainWindow::setupRealtimeDataDemo(QCustomPlot *customPlot)
 {
   demoName = "Real Time Data Demo";
-  
+  auto ax = customPlot->axisRect();
+
   // include this section to fully disable antialiasing for higher performance:
   /*
   customPlot->setNotAntialiasedElements(QCP::aeAll);
   QFont font;
   font.setStyleStrategy(QFont::NoAntialias);
-  customPlot->xAxis->setTickLabelFont(font);
-  customPlot->yAxis->setTickLabelFont(font);
+  ax->xAxis()->setTickLabelFont(font);
+  ax->yAxis()->setTickLabelFont(font);
   customPlot->legend->setFont(font);
   */
-  customPlot->add<QCPGraph>(); // blue line
-  customPlot->graph(0)->setPen(QPen(QColor(40, 110, 255)));
-  customPlot->add<QCPGraph>(); // red line
-  customPlot->graph(1)->setPen(QPen(QColor(255, 110, 40)));
 
-  QSharedPointer<QCPAxisTickerTime> timeTicker(new QCPAxisTickerTime);
+  realtimeBlueGraph = ax->add<QCPGraph>().setPen(QPen(QColor(40, 110, 255))); // blue line
+  realtimeRedGraph = ax->add<QCPGraph>().setPen(QPen(QColor(255, 110, 40))); // red line
+
+  auto timeTicker = QSharedPointer<QCPAxisTickerTime>::create();
   timeTicker->setTimeFormat("%h:%m:%s");
-  customPlot->xAxis->setTicker(timeTicker);
-  customPlot->axisRect()->setupFullAxesBox();
-  customPlot->yAxis->setRange(-1.2, 1.2);
-  
+  realtimeKeyAxis = ax->xAxis();
+  realtimeKeyAxis.setTicker(timeTicker);
   // make left and bottom axes transfer their ranges to right and top axes:
-  connect(customPlot->xAxis, SIGNAL(rangeChanged(QCPRange, QCPRange)), customPlot->xAxis2, SLOT(setRange(QCPRange)));
-  connect(customPlot->yAxis, SIGNAL(rangeChanged(QCPRange, QCPRange)), customPlot->yAxis2, SLOT(setRange(QCPRange)));
-  
+  ax->setupFullAxesBox(true);
+  ax->yAxis().setRange(-1.2, 1.2);
+
   // setup a timer that repeatedly calls MainWindow::realtimeDataSlot:
-  connect(&dataTimer, SIGNAL(timeout()), this, SLOT(realtimeDataSlot()));
+  connect(&dataTimer, &QTimer::timeout, this, &MainWindow::realtimeDataSlot);
   dataTimer.start(0); // Interval 0 means to refresh as fast as possible
 }
 
 void MainWindow::setupParametricCurveDemo(QCustomPlot *customPlot)
 {
   demoName = "Parametric Curves Demo";
-  
+  auto ax = customPlot->axisRect();
+
   // create empty curve objects:
-  auto fermatSpiral1 = customPlot->add<QCPCurve>();
-  auto fermatSpiral2 = customPlot->add<QCPCurve>();
-  auto deltoidRadial = customPlot->add<QCPCurve>();
+  auto fermatSpiral1 = ax->add<QCPCurve>();
+  auto fermatSpiral2 = ax->add<QCPCurve>();
+  auto deltoidRadial = ax->add<QCPCurve>();
   // generate the curve data points:
   const int pointCount = 500;
   QVector<QCPCurveData> dataSpiral1(pointCount), dataSpiral2(pointCount), dataDeltoid(pointCount);
@@ -713,19 +685,16 @@ void MainWindow::setupParametricCurveDemo(QCustomPlot *customPlot)
   fermatSpiral2->data()->set(dataSpiral2, true);
   deltoidRadial->data()->set(dataDeltoid, true);
   // color the curves:
-  fermatSpiral1->setPen(QPen(Qt::blue));
-  fermatSpiral1->setBrush(QBrush(QColor(0, 0, 255, 20)));
-  fermatSpiral2->setPen(QPen(QColor(255, 120, 0)));
-  fermatSpiral2->setBrush(QBrush(QColor(255, 120, 0, 30)));
+  fermatSpiral1.setPen(QPen(Qt::blue)).setBrush(QBrush(QColor(0, 0, 255, 20)));
+  fermatSpiral2.setPen(QPen(QColor(255, 120, 0))).setBrush(QBrush(QColor(255, 120, 0, 30)));
   QRadialGradient radialGrad(QPointF(310, 180), 200);
   radialGrad.setColorAt(0, QColor(170, 20, 240, 100));
   radialGrad.setColorAt(0.5, QColor(20, 10, 255, 40));
   radialGrad.setColorAt(1,QColor(120, 20, 240, 10));
-  deltoidRadial->setPen(QPen(QColor(170, 20, 240)));
-  deltoidRadial->setBrush(QBrush(radialGrad));
+  deltoidRadial.setPen(QPen(QColor(170, 20, 240))).setBrush(QBrush(radialGrad));
   // set some basic customPlot config:
   customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom | QCP::iSelectPlottables);
-  customPlot->axisRect()->setupFullAxesBox();
+  ax->setupFullAxesBox();
   customPlot->rescaleAxes();
 }
 
@@ -738,75 +707,72 @@ void MainWindow::setupBarChartDemo(QCustomPlot *customPlot)
   gradient.setColorAt(0.38, QColor(105, 105, 105));
   gradient.setColorAt(1, QColor(70, 70, 70));
   customPlot->setBackground(QBrush(gradient));
-  
-  // create empty bar chart objects:
-  auto regen = customPlot->add<QCPBars>();
-  auto nuclear = customPlot->add<QCPBars>();
-  auto fossil = customPlot->add<QCPBars>();
-  regen->setAntialiased(false); // gives more crisp, pixel aligned bar borders
-  nuclear->setAntialiased(false);
-  fossil->setAntialiased(false);
-  regen->setStackingGap(1);
-  nuclear->setStackingGap(1);
-  fossil->setStackingGap(1);
-  // set names and colors:
-  fossil->setName("Fossil fuels");
-  fossil->setPen(QPen(QColor(111, 9, 176).lighter(170)));
-  fossil->setBrush(QColor(111, 9, 176));
-  nuclear->setName("Nuclear");
-  nuclear->setPen(QPen(QColor(250, 170, 20).lighter(150)));
-  nuclear->setBrush(QColor(250, 170, 20));
-  regen->setName("Regenerative");
-  regen->setPen(QPen(QColor(0, 168, 140).lighter(130)));
-  regen->setBrush(QColor(0, 168, 140));
-  // stack bars on top of each other:
-  nuclear->moveAbove(fossil.get());
-  regen->moveAbove(nuclear.get());
-  
+  auto ax = customPlot->axisRect();
+
   // prepare x axis with country labels:
   QVector<double> ticks;
   QVector<QString> labels;
   ticks << 1 << 2 << 3 << 4 << 5 << 6 << 7;
   labels << "USA" << "Japan" << "Germany" << "France" << "UK" << "Italy" << "Canada";
-  QSharedPointer<QCPAxisTickerText> textTicker(new QCPAxisTickerText);
-  textTicker->addTicks(ticks, labels);
-  customPlot->xAxis->setTicker(textTicker);
-  customPlot->xAxis->setTickLabelRotation(60);
-  customPlot->xAxis->setSubTicks(false);
-  customPlot->xAxis->setTickLength(0, 4);
-  customPlot->xAxis->setRange(0, 8);
-  customPlot->xAxis->setBasePen(QPen(Qt::white));
-  customPlot->xAxis->setTickPen(QPen(Qt::white));
-  customPlot->xAxis->grid()->setVisible(true);
-  customPlot->xAxis->grid()->setPen(QPen(QColor(130, 130, 130), 0, Qt::DotLine));
-  customPlot->xAxis->setTickLabelColor(Qt::white);
-  customPlot->xAxis->setLabelColor(Qt::white);
-  
-  // prepare y axis:
-  customPlot->yAxis->setRange(0, 12.1);
-  customPlot->yAxis->setPadding(5); // a bit more space to the left border
-  customPlot->yAxis->setLabel("Power Consumption in\nKilowatts per Capita (2007)");
-  customPlot->yAxis->setBasePen(QPen(Qt::white));
-  customPlot->yAxis->setTickPen(QPen(Qt::white));
-  customPlot->yAxis->setSubTickPen(QPen(Qt::white));
-  customPlot->yAxis->grid()->setSubGridVisible(true);
-  customPlot->yAxis->setTickLabelColor(Qt::white);
-  customPlot->yAxis->setLabelColor(Qt::white);
-  customPlot->yAxis->grid()->setPen(QPen(QColor(130, 130, 130), 0, Qt::SolidLine));
-  customPlot->yAxis->grid()->setSubGridPen(QPen(QColor(130, 130, 130), 0, Qt::DotLine));
-  
+
   // Add data:
   QVector<double> fossilData, nuclearData, regenData;
   fossilData  << 0.86*10.5 << 0.83*5.5 << 0.84*5.5 << 0.52*5.8 << 0.89*5.2 << 0.90*4.2 << 0.67*11.2;
   nuclearData << 0.08*10.5 << 0.12*5.5 << 0.12*5.5 << 0.40*5.8 << 0.09*5.2 << 0.00*4.2 << 0.07*11.2;
   regenData   << 0.06*10.5 << 0.05*5.5 << 0.04*5.5 << 0.06*5.8 << 0.02*5.2 << 0.07*4.2 << 0.25*11.2;
-  fossil->setData(ticks, fossilData);
-  nuclear->setData(ticks, nuclearData);
-  regen->setData(ticks, regenData);
-  
+
+  // create the bar charts, set names and colors:
+  auto fossil = ax->add<QCPBars>(ticks, fossilData);
+  fossil.setName("Fossil fuels")
+        .setPen(QPen(QColor(111, 9, 176).lighter(170)))
+        .setBrush(QColor(111, 9, 176));
+  auto nuclear = ax->add<QCPBars>(ticks, nuclearData);
+  nuclear.setName("Nuclear")
+         .setPen(QPen(QColor(250, 170, 20).lighter(150)))
+         .setBrush(QColor(250, 170, 20));
+  auto regen = ax->add<QCPBars>(ticks, regenData);
+  regen.setName("Regenerative")
+       .setPen(QPen(QColor(0, 168, 140).lighter(130)))
+       .setBrush(QColor(0, 168, 140));
+  for (const auto &bars : { fossil.get(), nuclear.get(), regen.get() })
+  {
+    bars->setAntialiased(false); // gives more crisp, pixel aligned bar borders
+    bars->setStackingGap(1);
+  }
+  // stack bars on top of each other:
+  nuclear->moveAbove(fossil.get());
+  regen->moveAbove(nuclear.get());
+
+  auto xAxis = ax->xAxis();
+  auto textTicker = QSharedPointer<QCPAxisTickerText>::create();
+  textTicker->addTicks(ticks, labels);
+  xAxis.setTicker(textTicker).setRange(0, 8).setSubTicks(false);
+  xAxis->setTickLabelRotation(60);
+  xAxis->setTickLength(0, 4);
+  xAxis->setBasePen(QPen(Qt::white));
+  xAxis->setTickPen(QPen(Qt::white));
+  xAxis->grid()->setVisible(true);
+  xAxis->grid()->setPen(QPen(QColor(130, 130, 130), 0, Qt::DotLine));
+  xAxis->setTickLabelColor(Qt::white);
+  xAxis->setLabelColor(Qt::white);
+
+  // prepare y axis:
+  auto yAxis = ax->yAxis();
+  yAxis.setRange(0, 12.1);
+  yAxis->setPadding(5); // a bit more space to the left border
+  yAxis->setLabel("Power Consumption in\nKilowatts per Capita (2007)");
+  yAxis->setBasePen(QPen(Qt::white));
+  yAxis->setTickPen(QPen(Qt::white));
+  yAxis->setSubTickPen(QPen(Qt::white));
+  yAxis->grid()->setSubGridVisible(true);
+  yAxis->setTickLabelColor(Qt::white);
+  yAxis->setLabelColor(Qt::white);
+  yAxis->grid()->setPen(QPen(QColor(130, 130, 130), 0, Qt::SolidLine));
+  yAxis->grid()->setSubGridPen(QPen(QColor(130, 130, 130), 0, Qt::DotLine));
+
   // setup legend:
   customPlot->legend->setVisible(true);
-  customPlot->axisRect()->insetLayout()->setInsetAlignment(0, Qt::AlignTop|Qt::AlignHCenter);
+  ax->insetLayout()->setInsetAlignment(0, Qt::AlignTop|Qt::AlignHCenter);
   customPlot->legend->setBrush(QColor(255, 255, 255, 100));
   customPlot->legend->setBorderPen(Qt::NoPen);
   QFont legendFont = font();
@@ -818,31 +784,34 @@ void MainWindow::setupBarChartDemo(QCustomPlot *customPlot)
 void MainWindow::setupStatisticalDemo(QCustomPlot *customPlot)
 {
   demoName = "Statistical Demo";
-  auto statistical = customPlot->add<QCPStatisticalBox>();
+  auto ax = customPlot->axisRect();
+  auto statistical = ax->add<QCPStatisticalBox>();
   QBrush boxBrush(QColor(60, 60, 255, 100));
   boxBrush.setStyle(Qt::Dense6Pattern); // make it look oldschool
   statistical->setBrush(boxBrush);
-  
+
   // specify data:
   statistical->addData(1, 1.1, 1.9, 2.25, 2.7, 4.2);
   statistical->addData(2, 0.8, 1.6, 2.2, 3.2, 4.9, QVector<double>() << 0.7 << 0.34 << 0.45 << 6.2 << 5.84); // provide some outliers as QVector
   statistical->addData(3, 0.2, 0.7, 1.1, 1.6, 2.9);
-  
+
   // prepare manual x axis labels:
-  customPlot->xAxis->setSubTicks(false);
-  customPlot->xAxis->setTickLength(0, 4);
-  customPlot->xAxis->setTickLabelRotation(20);
-  QSharedPointer<QCPAxisTickerText> textTicker(new QCPAxisTickerText);
+  auto xAxis = ax->xAxis();
+  xAxis.setSubTicks(false);
+  xAxis->setTickLabelRotation(20);
+  xAxis->setTickLength(0, 4);
+  auto textTicker = QSharedPointer<QCPAxisTickerText>::create();
   textTicker->addTick(1, "Sample 1");
   textTicker->addTick(2, "Sample 2");
   textTicker->addTick(3, "Control Group");
-  customPlot->xAxis->setTicker(textTicker);
-  
+  xAxis.setTicker(textTicker);
+
   // prepare axes:
-  customPlot->yAxis->setLabel(QString::fromUtf8("O₂ Absorption [mg]"));
+  auto yAxis = ax->yAxis();
+  yAxis->setLabel(QString::fromUtf8("O₂ Absorption [mg]"));
   customPlot->rescaleAxes();
-  customPlot->xAxis->scaleRange(1.7, customPlot->xAxis->range().center());
-  customPlot->yAxis->setRange(0, 7);
+  xAxis->scaleRange(1.7, xAxis->range().center());
+  yAxis.setRange(0, 7);
   customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
 }
 
@@ -850,18 +819,16 @@ void MainWindow::setupSimpleItemDemo(QCustomPlot *customPlot)
 {
   demoName = "Simple Item Demo";
   customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
-  
+  auto ax = customPlot->axisRect();
+
   // add the text label at the top:
-  auto textLabel = customPlot->add<QCPItemText>();
-  textLabel->setPositionAlignment(Qt::AlignTop|Qt::AlignHCenter);
-  textLabel->position->setType(QCPItemPosition::ptAxisRectRatio);
-  textLabel->position->setCoords(0.5, 0); // place position at center/top of axis rect
-  textLabel->setText("Text Item Demo");
-  textLabel->setFont(QFont(font().family(), 16)); // make font a bit larger
-  textLabel->setPen(QPen(Qt::black)); // show black border around text
-  
+  auto textLabel = ax->text(QCP::AxisRatio { 0.5, 0 }, "Text Item Demo",
+                            QCPTextStyle { .font = QFont(font().family(), 16),
+                                           .pen = QPen(Qt::black) }); // show black border around text
+  textLabel->setPositionAlignment(Qt::AlignTop|Qt::AlignHCenter); // place position at center/top of axis rect
+
   // add the arrow:
-  auto arrow = customPlot->add<QCPItemLine>();
+  auto arrow = ax->add<QCPItemLine>();
   arrow->start->setParentAnchor(textLabel->bottom);
   arrow->end->setCoords(4, 1.6); // point to (4, 1.6) in x-y-plot coordinates
   arrow->setHead(QCPLineEnding::esSpikeArrow);
@@ -1377,15 +1344,15 @@ void MainWindow::realtimeDataSlot()
   if (key-lastPointKey > 0.002) // at most add point every 2 ms
   {
     // add data to lines:
-    ui->customPlot->graph(0)->addData(key, qSin(key)+std::rand()/(double)RAND_MAX*1*qSin(key/0.3843));
-    ui->customPlot->graph(1)->addData(key, qCos(key)+std::rand()/(double)RAND_MAX*0.5*qSin(key/0.4364));
+    realtimeBlueGraph->addData(key, qSin(key)+std::rand()/(double)RAND_MAX*1*qSin(key/0.3843));
+    realtimeRedGraph->addData(key, qCos(key)+std::rand()/(double)RAND_MAX*0.5*qSin(key/0.4364));
     // rescale value (vertical) axis to fit the current data:
-    //ui->customPlot->graph(0)->rescaleValueAxis();
-    //ui->customPlot->graph(1)->rescaleValueAxis(true);
+    //realtimeBlueGraph->rescaleValueAxis();
+    //realtimeRedGraph->rescaleValueAxis(true);
     lastPointKey = key;
   }
   // make key axis range scroll with the data (at a constant range size of 8):
-  ui->customPlot->xAxis->setRange(key, 8, Qt::AlignRight);
+  realtimeKeyAxis->setRange(key, 8, Qt::AlignRight);
   ui->customPlot->replot();
   
   // calculate frames per second:
@@ -1397,7 +1364,7 @@ void MainWindow::realtimeDataSlot()
     ui->statusBar->showMessage(
           QString("%1 FPS, Total Data points: %2")
           .arg(frameCount/(key-lastFpsKey), 0, 'f', 0)
-          .arg(ui->customPlot->graph(0)->dataCount()+ui->customPlot->graph(1)->dataCount())
+          .arg(realtimeBlueGraph->dataCount()+realtimeRedGraph->dataCount())
           , 0);
     lastFpsKey = key;
     frameCount = 0;
