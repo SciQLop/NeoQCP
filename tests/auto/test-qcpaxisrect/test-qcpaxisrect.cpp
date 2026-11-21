@@ -433,6 +433,47 @@ void TestQCPAxisRect::aTitleTakesTheTopAxisLabelColour()
     QVERIFY2(red, "the title is drawn in the top axis' label colour");
 }
 
+void TestQCPAxisRect::aTitleKeepsTheStyleItWasGiven()
+{
+    const auto redIn = [](const QImage& image, const QCPAxisRect* rect, int top, int bottom) {
+        for (int y = std::max(0, top); y < std::min(image.height(), bottom); ++y)
+            for (int x = rect->rect().left() + 1; x < rect->rect().right(); ++x)
+            {
+                const QColor c = image.pixelColor(x, y);
+                if (c.red() > 150 && c.green() < 80 && c.blue() < 80)
+                    return true;
+            }
+        return false;
+    };
+
+    QCustomPlot styled;
+    styled.resize(400, 300);
+    QCPAxisRect* rect = styled.axisRect().get();
+    rect->setTitle(QStringLiteral("Regenerative Energies"),
+                   QCPTextStyle { .font = QFont(QStringLiteral("sans"), 20, QFont::Bold),
+                                  .color = QColor(Qt::red) });
+    const QImage titled = exported(styled);
+    const QRect styledInk = inkBox(titled, rect, rect->outerRect().top(), rect->rect().top() - 2);
+    QVERIFY2(redIn(titled, rect, rect->outerRect().top(), rect->rect().top() - 2),
+             "the title draws in the colour it was given");
+    const int styledBand = rect->rect().top() - rect->outerRect().top();
+
+    QCustomPlot plain;
+    plain.resize(400, 300);
+    QCPAxisRect* plainRect = plain.axisRect().get();
+    plainRect->setTitle(QStringLiteral("Regenerative Energies"));
+    const QImage plainImage = exported(plain);
+    const QRect plainInk
+        = inkBox(plainImage, plainRect, plainRect->outerRect().top(), plainRect->rect().top() - 2);
+    QVERIFY2(styledInk.height() > plainInk.height(), "the title draws at the font it was given");
+
+    styled.setTheme(QCPTheme::dark());
+    const QImage rethemed = exported(styled);
+    QVERIFY2(redIn(rethemed, rect, rect->outerRect().top(), rect->rect().top() - 2),
+             "the title keeps the colour it was given across a theme change");
+    QCOMPARE(rect->rect().top() - rect->outerRect().top(), styledBand);
+}
+
 void TestQCPAxisRect::aCentredTextIsHitWhereItIsDrawn()
 {
     // A text element's hit box is the drawn text, wherever its flags put it in the element's rect.

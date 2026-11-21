@@ -305,7 +305,12 @@ public:
     //! A line of text centred above the rect, in its top margin, as QGroupBox::setTitle. An empty
     //! title takes no room.
     void setTitle(const QString& title);
+    //! The same title, drawn with \a style: its font and colour are the ones given, the rest of the
+    //! layout stays the rect's, and fields left unset keep the themed default.
+    void setTitle(const QString& title, const QCPTextStyle& style);
     [[nodiscard]] QString title() const;
+    //! The style the title draws with; fields left unset are the themed default.
+    [[nodiscard]] QCPTextStyle titleStyle() const;
     //! A new rect drawn inside this one, its data rect placed at \a axisRatio of this rect's data
     //! rect ((0, 0) top left), with its own four axes, drawn above everything of this rect. It
     //! follows this rect and goes with it.
@@ -372,6 +377,7 @@ protected:
     QHash<QCPAxis::AxisType, QList<QCPAxis*>> mAxes;
     QPointer<QCPColorScale> mColorScale;
     QPointer<QCPTextElement> mTitle;
+    QCPTextStyle mTitleStyle;
     // Kept apart from mOwnLayers, which a user's removeLayer() empties: whether a rect is an inset
     // stays true while its layers can still be made again or its background still follows the plot.
     bool mIsInset = false;

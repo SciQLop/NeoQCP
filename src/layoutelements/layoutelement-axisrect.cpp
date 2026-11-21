@@ -1242,9 +1242,32 @@ void QCPAxisRect::setTitle(const QString& title)
     qcpEmitCurrent(this, mParentPlot, &QCPAxisRect::titleChanged, [this] { return this->title(); });
 }
 
+/*!
+  Sets the title and the style it draws with. Its \a style.font and \a style.color are the ones
+  used; unset, they are the top axis' label font at 1.2 times its point size and that axis' label
+  colour, so a theme reaches the rest. The style is kept until another call replaces it, through
+  every relayout and theme change. The rest of \a style is not used: the title is centred over the
+  rect, not rotated.
+*/
+void QCPAxisRect::setTitle(const QString& title, const QCPTextStyle& style)
+{
+    mTitleStyle = style;
+    if (title == this->title())
+    {
+        markLayoutAppearanceDirty();
+        return;
+    }
+    setTitle(title);
+}
+
 QString QCPAxisRect::title() const
 {
     return mTitle ? mTitle->text() : QString();
+}
+
+QCPTextStyle QCPAxisRect::titleStyle() const
+{
+    return mTitleStyle;
 }
 
 /*!
@@ -1404,17 +1427,22 @@ int QCPAxisRect::titleExtent() const
 
 /*! \internal
 
-  Gives the title the top axis' label font, 1.2 times larger, and its label colour.
+  Gives the title the top axis' label font, 1.2 times larger, and its label colour, except where
+  the style given to setTitle() names its own font or colour.
 */
 void QCPAxisRect::styleTitle()
 {
     const QCPAxis* top = mAxes.value(QCPAxis::atTop).value(0);
     QFont font = top ? top->labelFont() : mParentPlot->font();
-    if (font.pointSizeF() > 0)
+    if (mTitleStyle.font != QFont())
+        font = mTitleStyle.font;
+    else if (font.pointSizeF() > 0)
         font.setPointSizeF(font.pointSizeF() * 1.2);
     else
         font.setPixelSize(qRound(font.pixelSize() * 1.2));
-    const QColor color = top ? top->labelColor() : QColor(Qt::black);
+    const QColor color = mTitleStyle.color.isValid()
+                             ? mTitleStyle.color
+                             : (top ? top->labelColor() : QColor(Qt::black));
     if (mTitle->font() != font)
         mTitle->setFont(font);
     if (mTitle->textColor() != color)
