@@ -48,8 +48,8 @@ private slots:
 private:
   Ui::MainWindow *ui;
   QCustomPlot *mPlot;
-  QPointer<QCPGraph> mGraph1;
-  QPointer<QCPGraph> mGraph2;
+  qcp::HandleFor<QCPGraph> mGraph1;
+  qcp::HandleFor<QCPGraph> mGraph2;
   AxisTag *mTag1;
   AxisTag *mTag2;
   QTimer mDataTimer;

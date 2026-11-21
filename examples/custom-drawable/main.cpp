@@ -10,8 +10,8 @@ int main(int argc, char** argv)
     QApplication app(argc, argv);
     QCustomPlot plot;
     plot.resize(640, 360);
-    plot.xAxis->setLabel(QStringLiteral("key"));
-    plot.yAxis->setLabel(QStringLiteral("value"));
+    plot.axisRect()->xAxis()->setLabel(QStringLiteral("key"));
+    plot.axisRect()->yAxis()->setLabel(QStringLiteral("value"));
 
     auto band = plot.add<RangeBand>();
     QVector<double> keys, lower, upper;

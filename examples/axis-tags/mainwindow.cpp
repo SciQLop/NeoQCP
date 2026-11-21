@@ -39,18 +39,21 @@ MainWindow::MainWindow(QWidget *parent) :
   setCentralWidget(mPlot);
   
   // configure plot to have two right axes:
-  mPlot->yAxis->setTickLabels(false);
-  connect(mPlot->yAxis2, SIGNAL(rangeChanged(QCPRange, QCPRange)), mPlot->yAxis, SLOT(setRange(QCPRange))); // left axis only mirrors inner right axis
-  mPlot->yAxis2->setVisible(true);
-  mPlot->axisRect()->addAxis(QCPAxis::atRight);
-  mPlot->axisRect()->axis(QCPAxis::atRight, 0)->setPadding(30); // add some padding to have space for tags
-  mPlot->axisRect()->axis(QCPAxis::atRight, 1)->setPadding(30); // add some padding to have space for tags
-  
+  auto ax = mPlot->axisRect();
+  ax->yAxis()->setTickLabels(false);
+  ax->axis(QCPAxis::atRight).setVisible(true);
+  const auto innerRight = ax->axis(QCPAxis::atRight, 0);
+  connect(innerRight.get(), qOverload<const QCPRange&>(&QCPAxis::rangeChanged), ax->yAxis().get(),
+          qOverload<const QCPRange&>(&QCPAxis::setRange)); // left axis only mirrors inner right axis
+  ax->addAxis(QCPAxis::atRight);
+  ax->axis(QCPAxis::atRight, 0)->setPadding(30); // add some padding to have space for tags
+  ax->axis(QCPAxis::atRight, 1)->setPadding(30); // add some padding to have space for tags
+
   // create graphs:
-  mGraph1 = mPlot->add<QCPGraph>().setAxes(mPlot->xAxis, mPlot->axisRect()->axis(QCPAxis::atRight, 0)).get();
-  mGraph2 = mPlot->add<QCPGraph>().setAxes(mPlot->xAxis, mPlot->axisRect()->axis(QCPAxis::atRight, 1)).get();
-  mGraph1->setPen(QPen(QColor(250, 120, 0)));
-  mGraph2->setPen(QPen(QColor(0, 180, 60)));
+  mGraph1 = ax->add<QCPGraph>(ax->xAxis(), ax->axis(QCPAxis::atRight, 0));
+  mGraph2 = ax->add<QCPGraph>(ax->xAxis(), ax->axis(QCPAxis::atRight, 1));
+  mGraph1.setPen(QPen(QColor(250, 120, 0)));
+  mGraph2.setPen(QPen(QColor(0, 180, 60)));
   
   // create tags with newly introduced AxisTag class (see axistag.h/.cpp):
   mTag1 = new AxisTag(mGraph1->valueAxis());
@@ -74,10 +77,11 @@ void MainWindow::timerSlot()
   mGraph2->addData(mGraph2->dataCount(), qCos(mGraph2->dataCount()/50.0)+qSin(mGraph2->dataCount()/50.0/0.4364)*0.15);
 
   // make key axis range scroll with the data:
-  mPlot->xAxis->rescale();
+  auto keyAxis = mPlot->axisRect()->xAxis();
+  keyAxis->rescale();
   mGraph1->rescaleValueAxis(false, true);
   mGraph2->rescaleValueAxis(false, true);
-  mPlot->xAxis->setRange(mPlot->xAxis->range().upper, 100, Qt::AlignRight);
+  keyAxis->setRange(keyAxis->range().upper, 100, Qt::AlignRight);
   
   // update the vertical axis tag positions and texts to match the rightmost data point of the graphs:
   double graph1Value = mGraph1->dataMainValue(mGraph1->dataCount()-1);

@@ -51,9 +51,9 @@ public:
   
 protected:
   QCPAxis *mAxis;
-  QPointer<QCPItemTracer> mDummyTracer;
-  QPointer<QCPItemLine> mArrow;
-  QPointer<QCPItemText> mLabel;
+  qcp::HandleFor<QCPItemTracer> mDummyTracer;
+  qcp::HandleFor<QCPItemLine> mArrow;
+  qcp::HandleFor<QCPItemText> mLabel;
 };
 
 
