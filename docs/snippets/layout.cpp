@@ -30,7 +30,7 @@ DOC_CODE(layout_grid)
     auto residuals = customPlot->axisRect(1, 0);
     signal->line(std::vector<double> { 0, 1, 2, 3 }, std::vector<double> { 1, 3, 2, 4 });
     residuals->line(std::vector<double> { 0, 1, 2, 3 }, std::vector<double> { 0.1, -0.2, 0.1, 0 });
-    residuals->xAxis()->setLabel("time (s)");
+    residuals->xAxis().setLabel("time (s)");
     customPlot->rescaleAxes(); // the shared x fits both panels' data
     // [/layout_grid]
 }
@@ -77,13 +77,14 @@ DOC_SNIPPET(layout_legend_inside, 600, 360)
         s[i] = std::sin(x[i]);
         c[i] = std::cos(x[i]);
     }
-    customPlot->axisRect()->line(x, s, { .pen = QPen(QColor(31, 119, 180), 2), .name = "sin(x)" });
-    customPlot->axisRect()->line(x, c, { .pen = QPen(QColor(255, 127, 14), 2), .name = "cos(x)" });
-    customPlot->axisRect()->xAxis()->setRange(0, 2 * std::numbers::pi);
-    customPlot->axisRect()->yAxis()->setRange(-1.2, 1.2);
+    auto ax = customPlot->axisRect();
+    ax->line(x, s, { .pen = QPen(QColor(31, 119, 180), 2), .name = "sin(x)" });
+    ax->line(x, c, { .pen = QPen(QColor(255, 127, 14), 2), .name = "cos(x)" });
+    ax->xAxis().setRange(0, 2 * std::numbers::pi);
+    ax->yAxis().setRange(-1.2, 1.2);
 
     customPlot->legend->setVisible(true);
-    customPlot->axisRect()->insetLayout()->setInsetAlignment(0, Qt::AlignBottom | Qt::AlignLeft);
+    ax->insetLayout()->setInsetAlignment(customPlot->legend, Qt::AlignBottom | Qt::AlignLeft);
 
     customPlot->legend->insertRow(0);
     auto* legendTitle = new QCPTextElement(customPlot, "Signals", QFont("sans", 9, QFont::Bold));
@@ -104,7 +105,7 @@ DOC_SNIPPET(layout_legend_outside, 600, 400)
             x[i] = i / 20.0;
             y[i] = std::sin(x[i] + g) * std::exp(-x[i] / (4 + 3 * g));
         }
-        auto graph = customPlot->add<QCPGraph>()
+        customPlot->add<QCPGraph>()
             .setData(x, y)
             .setName(QString("channel %1").arg(g + 1))
             .setPen(QPen(colors[g], 2));
@@ -157,10 +158,8 @@ DOC_CODE(layout_alignment_group)
     // [layout_alignment_group]
     QCPAxisRect* main = customPlot->axisRect();
     customPlot->plotLayout()->insertRow(0);
-    auto* top = new QCPAxisRect(customPlot);
-    auto* right = new QCPAxisRect(customPlot);
-    customPlot->plotLayout()->addElement(0, 0, top);
-    customPlot->plotLayout()->addElement(1, 1, right);
+    auto top = customPlot->add<QCPAxisRect>(0, 0);
+    auto right = customPlot->add<QCPAxisRect>(1, 1);
 
     // main lines up its left and right edges with top, its top and bottom edges with right.
     QCPAlignmentGroup::create({ main, top }, QCP::msLeft | QCP::msRight);
@@ -171,8 +170,9 @@ DOC_CODE(layout_alignment_group)
 DOC_SNIPPET(layout_stacked_rects, 600, 460)
 {
     // [layout_stacked_rects]
-    auto* lower = new QCPAxisRect(customPlot);
-    customPlot->plotLayout()->addElement(1, 0, lower);
+    customPlot->setAxisRectGrid(2, 1, { .shareX = true });
+    auto main = customPlot->axisRect(0, 0);
+    auto lower = customPlot->axisRect(1, 0);
 
     QVector<double> t(300), ratio(300), counts(300);
     for (int i = 0; i < 300; ++i)
@@ -181,15 +181,9 @@ DOC_SNIPPET(layout_stacked_rects, 600, 460)
         ratio[i] = std::sin(t[i]);
         counts[i] = 40000 * (1 + std::cos(0.7 * t[i]));
     }
-    customPlot->axisRect()->line(t, ratio);
-    auto lowerGraph = lower->add<QCPGraph>(t, counts);
-    lowerGraph->setPen(QPen(QColor(255, 127, 14)));
+    main->line(t, ratio);
+    lower->add<QCPGraph>(t, counts).setPen(QPen(QColor(255, 127, 14)));
     customPlot->rescaleAxes();
-
-    QCPAlignmentGroup::create({ customPlot->axisRect(), lower }, QCP::msLeft | QCP::msRight);
-
-    QObject::connect(customPlot->axisRect()->xAxis(), &QCPAxis::rangeChanged,
-                     lower->axis(QCPAxis::atBottom), qOverload<const QCPRange&>(&QCPAxis::setRange));
     // [/layout_stacked_rects]
 }
 
@@ -222,7 +216,8 @@ DOC_SNIPPET(layout_color_scale, 640, 440)
 DOC_CODE(layout_fixed_margins)
 {
     // [layout_fixed_margins]
-    customPlot->axisRect()->setAutoMargins(QCP::msNone);
-    customPlot->axisRect()->setMargins(QMargins(60, 10, 10, 40));
+    auto ax = customPlot->axisRect();
+    ax->setAutoMargins(QCP::msNone);
+    ax->setMargins(QMargins(60, 10, 10, 40));
     // [/layout_fixed_margins]
 }

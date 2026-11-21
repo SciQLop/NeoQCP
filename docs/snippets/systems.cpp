@@ -105,10 +105,8 @@ DOC_SNIPPET(systems_shear, 600, 420)
     customPlot->plotLayout()->clear();   // drop the default axis rect
     auto* rect = new ShearRect(customPlot);
     customPlot->plotLayout()->addElement(0, 0, rect);
-    QCPAxis* x = rect->axis(QCPAxis::atBottom);
-    QCPAxis* y = rect->axis(QCPAxis::atLeft);
-    x->setRange(0, 10);
-    y->setRange(-1.2, 1.2);
+    rect->xAxis().setRange(0, 10);
+    rect->yAxis().setRange(-1.2, 1.2);
 
     QVector<double> key(101), value(101);
     for (int i = 0; i <= 100; ++i)
@@ -116,14 +114,14 @@ DOC_SNIPPET(systems_shear, 600, 420)
         key[i] = i * 0.1;
         value[i] = std::sin(key[i] * std::numbers::pi / 2.5);
     }
-    auto wave = customPlot->axisRect()->add<QCPGraph>();   // a QCPGraph: it joins the shear system
-    wave->setData(key, value);
-    wave->setPen(QPen(QColor(31, 119, 180), 2));
-    wave->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, 5));
+    rect->add<QCPGraph>()   // a QCPGraph: it joins the shear system
+        .setData(key, value)
+        .setPen(QPen(QColor(31, 119, 180), 2))
+        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, 5));
 
-    auto steps = customPlot->axisRect()->add<QCPGraph>();
-    steps->setData({ 1, 3, 5, 7, 9 }, { -0.8, -0.2, -0.6, 0.1, -0.4 });
-    steps->setLineStyle(QCPGraph::lsStepLeft);
-    steps->setPen(QPen(QColor(214, 39, 40), 2));
+    rect->add<QCPGraph>()
+        .setData({ 1, 3, 5, 7, 9 }, { -0.8, -0.2, -0.6, 0.1, -0.4 })
+        .setLineStyle(QCPGraph::lsStepLeft)
+        .setPen(QPen(QColor(214, 39, 40), 2));
     // [/systems_shear]
 }
