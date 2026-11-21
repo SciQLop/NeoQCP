@@ -31,8 +31,8 @@ MainWindow::MainWindow(QWidget *parent) :
   ui(new Ui::MainWindow)
 {
   ui->setupUi(this);
-  connect(ui->cbUseCurrentSize, SIGNAL(toggled(bool)), ui->sbWidth, SLOT(setDisabled(bool)));
-  connect(ui->cbUseCurrentSize, SIGNAL(toggled(bool)), ui->sbHeight, SLOT(setDisabled(bool)));
+  connect(ui->cbUseCurrentSize, &QCheckBox::toggled, ui->sbWidth, &QSpinBox::setDisabled);
+  connect(ui->cbUseCurrentSize, &QCheckBox::toggled, ui->sbHeight, &QSpinBox::setDisabled);
   
   ui->plot->axisRect()->setMinimumSize(300, 180);
   setupPlot();
@@ -58,16 +58,15 @@ void MainWindow::setupPlot()
     y1[i] = qExp(-i/150.0); // exponential envelope
   }
   auto ax = ui->plot->axisRect();
-  auto decaying = ax->line(x, y0, { .pen = QPen(Qt::blue) }); // line color blue for first graph
-  decaying->setBrush(QBrush(QColor(0, 0, 255, 20))); // first graph will be filled with translucent blue
-  auto envelope = ax->line(x, y1, { .pen = QPen(Qt::red) }); // line color red for second graph
+  auto decaying = ax->line(x, y0, { .pen = QPen(Qt::blue) });
+  decaying->setBrush(QBrush(QColor(0, 0, 255, 20))); // the decaying cosine is filled with translucent blue
+  auto envelope = ax->line(x, y1, { .pen = QPen(Qt::red) });
   // show ticks on the right and top axes, but no labels, and keep their ranges in step:
   ax->setupFullAxesBox(true);
-  // let the ranges scale themselves so graph 0 fits perfectly in the visible area:
+  // let the ranges scale themselves so the cosine fits perfectly in the visible area:
   decaying->rescaleAxes();
-  // same thing for graph 1, but only enlarge ranges (in case graph 1 is smaller than graph 0):
+  // the envelope only enlarges the ranges, in case it is smaller than the cosine:
   envelope->rescaleAxes(true);
-  // Note: we could have also just called customPlot->rescaleAxes(); instead
   // Allow user to drag axis ranges with mouse, zoom with mouse wheel and select graphs by clicking:
   ui->plot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom | QCP::iSelectPlottables);
 }

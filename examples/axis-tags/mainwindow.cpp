@@ -29,9 +29,9 @@
 MainWindow::MainWindow(QWidget *parent) :
   QMainWindow(parent),
   ui(new Ui::MainWindow),
-  mPlot(0),
-  mTag1(0),
-  mTag2(0)
+  mPlot(nullptr),
+  mTag1(nullptr),
+  mTag2(nullptr)
 {
   ui->setupUi(this);
   
@@ -41,18 +41,17 @@ MainWindow::MainWindow(QWidget *parent) :
   // configure plot to have two right axes:
   auto ax = mPlot->axisRect();
   ax->yAxis()->setTickLabels(false);
-  ax->axis(QCPAxis::atRight).setVisible(true);
-  const auto innerRight = ax->axis(QCPAxis::atRight, 0);
+  auto innerRight = ax->axis(QCPAxis::atRight);
+  innerRight.setVisible(true);
   // left axis only mirrors inner right axis
-  connect(innerRight.get(), &QCPAxis::rangeChanged, ax->yAxis().get(),
-          [left = ax->yAxis()](const QCPRange &range, const QCPRange &) { left->setRange(range); });
-  ax->addAxis(QCPAxis::atRight);
-  ax->axis(QCPAxis::atRight, 0)->setPadding(30); // add some padding to have space for tags
-  ax->axis(QCPAxis::atRight, 1)->setPadding(30); // add some padding to have space for tags
+  ax->yAxis().linkTo(innerRight);
+  auto outerRight = ax->addAxis(QCPAxis::atRight);
+  innerRight->setPadding(30); // add some padding to have space for tags
+  outerRight->setPadding(30); // add some padding to have space for tags
 
   // create graphs:
-  mGraph1 = ax->add<QCPGraph>(ax->xAxis(), ax->axis(QCPAxis::atRight, 0));
-  mGraph2 = ax->add<QCPGraph>(ax->xAxis(), ax->axis(QCPAxis::atRight, 1));
+  mGraph1 = ax->add<QCPGraph>(ax->xAxis(), innerRight);
+  mGraph2 = ax->add<QCPGraph>(ax->xAxis(), outerRight);
   mGraph1.setPen(QPen(QColor(250, 120, 0)));
   mGraph2.setPen(QPen(QColor(0, 180, 60)));
   
@@ -62,7 +61,7 @@ MainWindow::MainWindow(QWidget *parent) :
   mTag2 = new AxisTag(mGraph2->valueAxis());
   mTag2->setPen(mGraph2->pen());
   
-  connect(&mDataTimer, SIGNAL(timeout()), this, SLOT(timerSlot()));
+  connect(&mDataTimer, &QTimer::timeout, this, &MainWindow::timerSlot);
   mDataTimer.start(40);
 }
 

@@ -45,10 +45,8 @@ MainWindow::MainWindow(QWidget *parent) :
   auto ax = ui->plot->axisRect();
   connect(ui->horizontalScrollBar, &QScrollBar::valueChanged, this, &MainWindow::horzScrollBarChanged);
   connect(ui->verticalScrollBar, &QScrollBar::valueChanged, this, &MainWindow::vertScrollBarChanged);
-  connect(ax->xAxis().get(), &QCPAxis::rangeChanged, this,
-          [this](const QCPRange &range, const QCPRange &) { xAxisChanged(range); });
-  connect(ax->yAxis().get(), &QCPAxis::rangeChanged, this,
-          [this](const QCPRange &range, const QCPRange &) { yAxisChanged(range); });
+  connect(ax->xAxis(), &QCPAxis::rangeChanged, this, &MainWindow::xAxisChanged);
+  connect(ax->yAxis(), &QCPAxis::rangeChanged, this, &MainWindow::yAxisChanged);
   
   // initialize axis range (and scroll bar positions via signals we just connected):
   ax->xAxis()->setRange(0, 6, Qt::AlignCenter);
