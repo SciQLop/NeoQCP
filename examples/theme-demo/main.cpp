@@ -30,10 +30,8 @@ static void populatePlot(QCustomPlot* plot)
     plot->legend->setVisible(true);
     plot->legend->setSelectableParts(QCPLegend::spItems | QCPLegend::spLegendBox);
 
-    auto* title = new QCPTextElement(plot, "Click to select elements");
-    title->setSelectable(QCP::stWhole);
-    plot->plotLayout()->insertRow(0);
-    plot->plotLayout()->addElement(0, 0, title);
+    ax->setTitle(QStringLiteral("Click to select elements"));
+    ax->titleElement()->setSelectable(QCP::stWhole);
 
     // One text keeps the colour it is given, the other follows the theme it is drawn in.
     auto chosen = ax->text(QCP::AxisRatio { 0.05, 0.35 }, "Colour I chose",

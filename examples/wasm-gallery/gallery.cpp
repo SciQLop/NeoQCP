@@ -8,6 +8,7 @@
 #include <QUrlQuery>
 
 #include <algorithm>
+#include <memory>
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/val.h>
@@ -51,8 +52,8 @@ public:
         // An empty plot before the first show, so the window composites through QRhi from the
         // start: switching a shown window to QRhi loses the WebGL context. The real plot comes
         // once the window has its real size, which some plots (the orbit's 1:1 axes) depend on.
-        mPlot = new QCustomPlot;
-        layout->addWidget(mPlot);
+        mPlot = std::make_unique<QCustomPlot>();
+        layout->addWidget(mPlot.get());
         const int row = int(std::max<qsizetype>(0, names.indexOf(requested_plot())));
         QTimer::singleShot(0, this, [this, row] { mList->setCurrentRow(row); });
     }
@@ -60,14 +61,13 @@ public:
 private:
     void show_snippet(const QString& name)
     {
-        delete mPlot;
-        mPlot = new QCustomPlot;
-        layout()->addWidget(mPlot);
+        mPlot = std::make_unique<QCustomPlot>();
+        layout()->addWidget(mPlot.get());
         layout()->activate();
         mPlot->setViewport(mPlot->rect());   // its resize event only comes once shown
         for (const auto& snippet : doc_snippets())
             if (name == QLatin1String(snippet.name))
-                snippet.draw(mPlot);
+                snippet.draw(mPlot.get());
         // The guide only needs pictures, so most snippets set no interactions; here every
         // plot can be explored, with trackpad and touch gestures. Snippets that set their own
         // keep them.
@@ -77,7 +77,7 @@ private:
     }
 
     QListWidget* mList = nullptr;
-    QCustomPlot* mPlot = nullptr;
+    std::unique_ptr<QCustomPlot> mPlot;
 };
 
 int main(int argc, char** argv)

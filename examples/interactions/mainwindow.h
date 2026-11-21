@@ -21,15 +21,12 @@ protected:
   bool eventFilter(QObject *watched, QEvent *event) override;
 
 private slots:
-  void titleDoubleClick(QMouseEvent *event);
   void axisLabelDoubleClick(QCPAxis* axis, QCPAxis::SelectablePart part);
-  void legendDoubleClick(QCPLegend* legend, QCPLegendItem* item);
   void selectionChanged();
   void addRandomGraph();
   void removeSelectedGraph();
   void removeAllGraphs();
   void contextMenuRequest(QPoint pos);
-  void moveLegend();
   void graphClicked(QCPPlottable *plottable, int dataIndex);
   
 private:

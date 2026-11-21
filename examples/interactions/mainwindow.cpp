@@ -15,9 +15,8 @@ MainWindow::MainWindow(QWidget *parent) :
   ax->yAxis()->setRange(-5, 5);
   ax->setupFullAxesBox(true);
   
-  ui->customPlot->plotLayout()->insertRow(0);
-  QCPTextElement *title = new QCPTextElement(ui->customPlot, "Interaction Example", QFont("sans", 17, QFont::Bold));
-  ui->customPlot->plotLayout()->addElement(0, 0, title);
+  ax->setTitle("Interaction Example", QCPTextStyle { .font = QFont("sans", 17, QFont::Bold) });
+  const auto title = ax->titleElement();
   
   ax->xAxis()->setLabel("x Axis");
   ax->yAxis()->setLabel("y Axis");
@@ -42,8 +41,30 @@ MainWindow::MainWindow(QWidget *parent) :
     
   // connect some interaction slots:
   connect(ui->customPlot, SIGNAL(axisDoubleClick(QCPAxis*,QCPAxis::SelectablePart,QMouseEvent*)), this, SLOT(axisLabelDoubleClick(QCPAxis*,QCPAxis::SelectablePart)));
-  connect(ui->customPlot, SIGNAL(legendDoubleClick(QCPLegend*,QCPLegendItem*,QMouseEvent*)), this, SLOT(legendDoubleClick(QCPLegend*,QCPLegendItem*)));
-  connect(title, SIGNAL(doubleClicked(QMouseEvent*)), this, SLOT(titleDoubleClick(QMouseEvent*)));
+  connect(ui->customPlot, &QCustomPlot::legendDoubleClick, this,
+          [this](QCPLegend*, QCPLegendItem* item, QMouseEvent*) {
+            auto plItem = qobject_cast<QCPPlottableLegendItem*>(item);
+            if (!plItem)
+              return;
+            bool ok = false;
+            const QString newName = QInputDialog::getText(this, "QCustomPlot example", "New graph name:",
+                                                          QLineEdit::Normal, plItem->plottable()->name(), &ok);
+            if (ok)
+            {
+              plItem->plottable()->setName(newName);
+              ui->customPlot->replot();
+            }
+          });
+  connect(title.get(), &QCPTextElement::doubleClicked, this, [this, title](QMouseEvent*) {
+    bool ok = false;
+    const QString newTitle = QInputDialog::getText(this, "QCustomPlot example", "New plot title:",
+                                                   QLineEdit::Normal, title->text(), &ok);
+    if (ok)
+    {
+      title->setText(newTitle);
+      ui->customPlot->replot();
+    }
+  });
   
   // connect slot that shows a message in the status bar when a graph is clicked:
   connect(ui->customPlot, SIGNAL(plottableClick(QCPPlottable*,int,QMouseEvent*)), this, SLOT(graphClicked(QCPPlottable*,int)));
@@ -58,21 +79,6 @@ MainWindow::~MainWindow()
   delete ui;
 }
 
-void MainWindow::titleDoubleClick(QMouseEvent* event)
-{
-  Q_UNUSED(event)
-  if (QCPTextElement *title = qobject_cast<QCPTextElement*>(sender()))
-  {
-    // Set the plot title by double clicking on it
-    bool ok;
-    QString newTitle = QInputDialog::getText(this, "QCustomPlot example", "New plot title:", QLineEdit::Normal, title->text(), &ok);
-    if (ok)
-    {
-      title->setText(newTitle);
-      ui->customPlot->replot();
-    }
-  }
-}
 
 void MainWindow::axisLabelDoubleClick(QCPAxis *axis, QCPAxis::SelectablePart part)
 {
@@ -89,22 +95,6 @@ void MainWindow::axisLabelDoubleClick(QCPAxis *axis, QCPAxis::SelectablePart par
   }
 }
 
-void MainWindow::legendDoubleClick(QCPLegend *legend, QCPLegendItem *item)
-{
-  // Rename a graph by double clicking on its legend item
-  Q_UNUSED(legend)
-  if (item) // only react if item was clicked (user could have clicked on border padding of legend where there is no item, then item is 0)
-  {
-    QCPPlottableLegendItem *plItem = qobject_cast<QCPPlottableLegendItem*>(item);
-    bool ok;
-    QString newName = QInputDialog::getText(this, "QCustomPlot example", "New graph name:", QLineEdit::Normal, plItem->plottable()->name(), &ok);
-    if (ok)
-    {
-      plItem->plottable()->setName(newName);
-      ui->customPlot->replot();
-    }
-  }
-}
 
 void MainWindow::selectionChanged()
 {
@@ -163,28 +153,30 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 
 void MainWindow::limitDragToSelectedAxis()
 {
+  auto ax = ui->customPlot->axisRect();
   // if an axis is selected, only allow the direction of that axis to be dragged
   // if no axis is selected, both directions may be dragged
   
-  if (ui->customPlot->axisRect()->xAxis()->selectedParts().testFlag(QCPAxis::spAxis))
-    ui->customPlot->axisRect()->setRangeDrag(ui->customPlot->axisRect()->xAxis()->orientation());
-  else if (ui->customPlot->axisRect()->yAxis()->selectedParts().testFlag(QCPAxis::spAxis))
-    ui->customPlot->axisRect()->setRangeDrag(ui->customPlot->axisRect()->yAxis()->orientation());
+  if (ax->xAxis()->selectedParts().testFlag(QCPAxis::spAxis))
+    ax->setRangeDrag(Qt::Horizontal);
+  else if (ax->yAxis()->selectedParts().testFlag(QCPAxis::spAxis))
+    ax->setRangeDrag(ax->yAxis()->orientation());
   else
-    ui->customPlot->axisRect()->setRangeDrag(Qt::Horizontal|Qt::Vertical);
+    ax->setRangeDrag(Qt::Horizontal|Qt::Vertical);
 }
 
 void MainWindow::limitZoomToSelectedAxis()
 {
+  auto ax = ui->customPlot->axisRect();
   // if an axis is selected, only allow the direction of that axis to be zoomed
   // if no axis is selected, both directions may be zoomed
   
-  if (ui->customPlot->axisRect()->xAxis()->selectedParts().testFlag(QCPAxis::spAxis))
-    ui->customPlot->axisRect()->setRangeZoom(ui->customPlot->axisRect()->xAxis()->orientation());
-  else if (ui->customPlot->axisRect()->yAxis()->selectedParts().testFlag(QCPAxis::spAxis))
-    ui->customPlot->axisRect()->setRangeZoom(ui->customPlot->axisRect()->yAxis()->orientation());
+  if (ax->xAxis()->selectedParts().testFlag(QCPAxis::spAxis))
+    ax->setRangeZoom(Qt::Horizontal);
+  else if (ax->yAxis()->selectedParts().testFlag(QCPAxis::spAxis))
+    ax->setRangeZoom(ax->yAxis()->orientation());
   else
-    ui->customPlot->axisRect()->setRangeZoom(Qt::Horizontal|Qt::Vertical);
+    ax->setRangeZoom(Qt::Horizontal|Qt::Vertical);
 }
 
 void MainWindow::addRandomGraph()
@@ -206,7 +198,7 @@ void MainWindow::addRandomGraph()
   }
   
   auto graph = ui->customPlot->axisRect()->add<QCPGraph>();
-  graph.setName(QString("New graph %1").arg(ui->customPlot->graphCount()-1));
+  graph.setName(QString("New graph %1").arg(ui->customPlot->axisRect()->graphs().size()-1));
   graph.setData(x, y);
   graph->setLineStyle((QCPGraph::LineStyle)(std::rand()%5+1));
   if (std::rand()%100 > 50)
@@ -222,7 +214,7 @@ void MainWindow::removeSelectedGraph()
 {
   if (ui->customPlot->selectedGraphs().size() > 0)
   {
-    ui->customPlot->removeGraph(ui->customPlot->selectedGraphs().first());
+    ui->customPlot->selectedGraphs().first().remove();
     ui->customPlot->replot();
   }
 }
@@ -240,36 +232,29 @@ void MainWindow::contextMenuRequest(QPoint pos)
   
   if (ui->customPlot->legend->selectTest(pos, false) >= 0) // context menu on legend requested
   {
-    menu->addAction("Move to top left", this, SLOT(moveLegend()))->setData((int)(Qt::AlignTop|Qt::AlignLeft));
-    menu->addAction("Move to top center", this, SLOT(moveLegend()))->setData((int)(Qt::AlignTop|Qt::AlignHCenter));
-    menu->addAction("Move to top right", this, SLOT(moveLegend()))->setData((int)(Qt::AlignTop|Qt::AlignRight));
-    menu->addAction("Move to bottom right", this, SLOT(moveLegend()))->setData((int)(Qt::AlignBottom|Qt::AlignRight));
-    menu->addAction("Move to bottom left", this, SLOT(moveLegend()))->setData((int)(Qt::AlignBottom|Qt::AlignLeft));
+    const auto moveLegend = [this](Qt::Alignment alignment) {
+      return [this, alignment] {
+        ui->customPlot->axisRect()->insetLayout()->setInsetAlignment(ui->customPlot->legend.get(), alignment);
+        ui->customPlot->replot();
+      };
+    };
+    menu->addAction("Move to top left", this, moveLegend(Qt::AlignTop | Qt::AlignLeft));
+    menu->addAction("Move to top center", this, moveLegend(Qt::AlignTop | Qt::AlignHCenter));
+    menu->addAction("Move to top right", this, moveLegend(Qt::AlignTop | Qt::AlignRight));
+    menu->addAction("Move to bottom right", this, moveLegend(Qt::AlignBottom | Qt::AlignRight));
+    menu->addAction("Move to bottom left", this, moveLegend(Qt::AlignBottom | Qt::AlignLeft));
   } else  // general context menu on graphs requested
   {
     menu->addAction("Add random graph", this, SLOT(addRandomGraph()));
     if (ui->customPlot->selectedGraphs().size() > 0)
       menu->addAction("Remove selected graph", this, SLOT(removeSelectedGraph()));
-    if (ui->customPlot->graphCount() > 0)
+    if (ui->customPlot->axisRect()->graphs().size() > 0)
       menu->addAction("Remove all graphs", this, SLOT(removeAllGraphs()));
   }
   
   menu->popup(ui->customPlot->mapToGlobal(pos));
 }
 
-void MainWindow::moveLegend()
-{
-  if (QAction* contextAction = qobject_cast<QAction*>(sender())) // make sure this slot is really called by a context menu action, so it carries the data we need
-  {
-    bool ok;
-    int dataInt = contextAction->data().toInt(&ok);
-    if (ok)
-    {
-      ui->customPlot->axisRect()->insetLayout()->setInsetAlignment(0, (Qt::Alignment)dataInt);
-      ui->customPlot->replot();
-    }
-  }
-}
 
 void MainWindow::graphClicked(QCPPlottable *plottable, int dataIndex)
 {
