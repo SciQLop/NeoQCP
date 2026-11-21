@@ -366,6 +366,26 @@ public:
     {
         return this->apply([&](T& p) { p.setStackingGap(pixels); });
     }
+    //! Chains \ref QCPBars::moveAbove.
+    Ret moveAbove(const QCPHandle<QCPBars>& bars)
+    {
+        return this->apply(
+            [&](T& p)
+            {
+                QCP_CHECK_OR_RETURN(bars, "the bar handle is dead");
+                p.moveAbove(bars.get());
+            });
+    }
+    //! Chains \ref QCPBars::moveBelow.
+    Ret moveBelow(const QCPHandle<QCPBars>& bars)
+    {
+        return this->apply(
+            [&](T& p)
+            {
+                QCP_CHECK_OR_RETURN(bars, "the bar handle is dead");
+                p.moveBelow(bars.get());
+            });
+    }
 
     // A dead group handle is refused with one misuse; use with() and a null group to ungroup.
     Ret setBarsGroup(const QCPHandle<QCPBarsGroup>& group)

@@ -453,6 +453,13 @@ void TestQCPAxisRect::axesChainTheirSetters()
 
   ar->xAxis().setTickLabelRotation(45);
   QCOMPARE(ar->xAxis()->tickLabelRotation(), 45.0);
+
+  ar->xAxis().setUpperEnding(QCPLineEnding::esSpikeArrow);
+  QCOMPARE(ar->xAxis()->upperEnding().style(), QCPLineEnding::esSpikeArrow);
+
+  auto top = ar->axis(QCPAxis::atTop);
+  top.linkTo(ar->xAxis());
+  QCOMPARE(top->range(), ar->xAxis()->range());
 }
 
 void TestQCPAxisRect::aTitleKeepsTheStyleItWasGiven()
@@ -2800,14 +2807,14 @@ void TestQCPAxisRect::aBarStacksFromItsHandles()
                            .setName(QStringLiteral("lower"))
                            .setAntialiased(false)
                            .setStackingGap(1);
-    const auto upper = ar->add<QCPBars>(std::vector<double> { 0, 1 }, std::vector<double> { 2, 2 })
+    auto upper = ar->add<QCPBars>(std::vector<double> { 0, 1 }, std::vector<double> { 2, 2 })
                            .setName(QStringLiteral("upper"))
                            .setAntialiased(false)
                            .setStackingGap(1);
     QVERIFY(lower);
     QVERIFY(upper);
     QVERIFY2(!lower->antialiased(), "a bar chains its antialiasing off");
-    upper->moveAbove(lower);
+    upper.moveAbove(lower);
     QCOMPARE(upper->barBelow().get(), lower.get());
     QCOMPARE(lower->barAbove().get(), upper.get());
 }

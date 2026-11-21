@@ -688,6 +688,12 @@ public:
         return this->apply([&](T& a) { a.setTickLabels(show); });
     }
 
+    //! Chains \ref QCPAxis::setUpperEnding.
+    Ret setUpperEnding(const QCPLineEnding& ending)
+    {
+        return this->apply([&](T& a) { a.setUpperEnding(ending); });
+    }
+
     //! Sets the rotation of the tick labels, in degrees. \since 3.0
     Ret setTickLabelRotation(double degrees)
     {
