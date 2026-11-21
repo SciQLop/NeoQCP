@@ -9,43 +9,41 @@ static void populatePlot(QCustomPlot* plot)
                           | QCP::iSelectAxes | QCP::iSelectLegend | QCP::iSelectItems
                           | QCP::iMultiSelect);
 
-    auto graph1 = plot->add<QCPGraph>();
-    auto graph2 = plot->add<QCPGraph>();
-    graph1->setPen(QPen(QColor("#e74c3c"), 2));
-    graph2->setPen(QPen(QColor("#3498db"), 2));
-    graph1->setSelectable(QCP::stWhole);
-    graph2->setSelectable(QCP::stWhole);
-
     QVector<double> x(200), y1(200), y2(200);
     for (int i = 0; i < 200; ++i) {
         x[i] = i / 25.0 - 4;
         y1[i] = qExp(-x[i] * x[i] / 2.0) * qSin(5 * x[i]);
         y2[i] = qExp(-x[i] * x[i] / 4.0) * qCos(3 * x[i]);
     }
-    graph1->setData(x, y1);
-    graph2->setData(x, y2);
 
-    plot->xAxis->setLabel("x");
-    plot->yAxis->setLabel("y");
-    plot->xAxis->setSelectableParts(QCPAxis::spAxis | QCPAxis::spTickLabels | QCPAxis::spAxisLabel);
-    plot->yAxis->setSelectableParts(QCPAxis::spAxis | QCPAxis::spTickLabels | QCPAxis::spAxisLabel);
+    auto ax = plot->axisRect();
+    auto graph1 = ax->line(x, y1, { .pen = QPen(QColor("#e74c3c"), 2), .name = QStringLiteral("exp\u00B7sin") });
+    auto graph2 = ax->line(x, y2, { .pen = QPen(QColor("#3498db"), 2), .name = QStringLiteral("exp\u00B7cos") });
+    graph1->setSelectable(QCP::stWhole);
+    graph2->setSelectable(QCP::stWhole);
+
+    ax->xAxis()->setLabel("x");
+    ax->yAxis()->setLabel("y");
+    ax->xAxis()->setSelectableParts(QCPAxis::spAxis | QCPAxis::spTickLabels | QCPAxis::spAxisLabel);
+    ax->yAxis()->setSelectableParts(QCPAxis::spAxis | QCPAxis::spTickLabels | QCPAxis::spAxisLabel);
 
     plot->legend->setVisible(true);
     plot->legend->setSelectableParts(QCPLegend::spItems | QCPLegend::spLegendBox);
-    graph1->setName("exp\u00B7sin");
-    graph2->setName("exp\u00B7cos");
 
     auto* title = new QCPTextElement(plot, "Click to select elements");
     title->setSelectable(QCP::stWhole);
     plot->plotLayout()->insertRow(0);
     plot->plotLayout()->addElement(0, 0, title);
 
-    auto textItem = plot->add<QCPItemText>();
-    textItem->position->setCoords(0, 0.5);
-    textItem->setText("Selectable\nAnnotation");
-    textItem->setSelectable(QCP::stWhole);
-    textItem->setPen(QPen(Qt::gray));
-    textItem->setPadding(QMargins(4, 4, 4, 4));
+    // One text keeps the colour it is given, the other follows the theme it is drawn in.
+    auto chosen = ax->text(QCP::AxisRatio { 0.05, 0.35 }, "Colour I chose",
+                           QCPTextStyle { .color = QColor("#e67e22") });
+    chosen->setSelectable(QCP::stWhole);
+    chosen->setPadding(QMargins(4, 4, 4, 4));
+
+    auto themed = ax->text(QCP::AxisRatio { 0.05, 0.6 }, "Colour from the theme");
+    themed->setSelectable(QCP::stWhole);
+    themed->setPadding(QMargins(4, 4, 4, 4));
 
     plot->rescaleAxes();
 }

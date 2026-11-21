@@ -10,16 +10,17 @@ MainWindow::MainWindow(QWidget *parent) :
   
   ui->customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom | QCP::iSelectAxes |
                                   QCP::iSelectLegend | QCP::iSelectPlottables);
-  ui->customPlot->xAxis->setRange(-8, 8);
-  ui->customPlot->yAxis->setRange(-5, 5);
-  ui->customPlot->axisRect()->setupFullAxesBox();
+  auto ax = ui->customPlot->axisRect();
+  ax->xAxis()->setRange(-8, 8);
+  ax->yAxis()->setRange(-5, 5);
+  ax->setupFullAxesBox(true);
   
   ui->customPlot->plotLayout()->insertRow(0);
   QCPTextElement *title = new QCPTextElement(ui->customPlot, "Interaction Example", QFont("sans", 17, QFont::Bold));
   ui->customPlot->plotLayout()->addElement(0, 0, title);
   
-  ui->customPlot->xAxis->setLabel("x Axis");
-  ui->customPlot->yAxis->setLabel("y Axis");
+  ax->xAxis()->setLabel("x Axis");
+  ax->yAxis()->setLabel("y Axis");
   ui->customPlot->legend->setVisible(true);
   QFont legendFont = font();
   legendFont.setPointSize(10);
@@ -38,11 +39,7 @@ MainWindow::MainWindow(QWidget *parent) :
   // when an axis is selected, only that direction can be dragged and zoomed. An event filter sees the
   // press and the wheel before the plot does; the mousePress and mouseWheel signals come after it:
   ui->customPlot->installEventFilter(this);
-  
-  // make bottom and left axes transfer their ranges to top and right axes:
-  connect(ui->customPlot->xAxis, SIGNAL(rangeChanged(QCPRange, QCPRange)), ui->customPlot->xAxis2, SLOT(setRange(QCPRange)));
-  connect(ui->customPlot->yAxis, SIGNAL(rangeChanged(QCPRange, QCPRange)), ui->customPlot->yAxis2, SLOT(setRange(QCPRange)));
-  
+    
   // connect some interaction slots:
   connect(ui->customPlot, SIGNAL(axisDoubleClick(QCPAxis*,QCPAxis::SelectablePart,QMouseEvent*)), this, SLOT(axisLabelDoubleClick(QCPAxis*,QCPAxis::SelectablePart)));
   connect(ui->customPlot, SIGNAL(legendDoubleClick(QCPLegend*,QCPLegendItem*,QMouseEvent*)), this, SLOT(legendDoubleClick(QCPLegend*,QCPLegendItem*)));
@@ -125,25 +122,28 @@ void MainWindow::selectionChanged()
   */
   
   // make top and bottom axes be selected synchronously, and handle axis and tick labels as one selectable object:
-  if (ui->customPlot->xAxis->selectedParts().testFlag(QCPAxis::spAxis) || ui->customPlot->xAxis->selectedParts().testFlag(QCPAxis::spTickLabels) ||
-      ui->customPlot->xAxis2->selectedParts().testFlag(QCPAxis::spAxis) || ui->customPlot->xAxis2->selectedParts().testFlag(QCPAxis::spTickLabels))
+  auto ax = ui->customPlot->axisRect();
+  auto top = ax->axis(QCPAxis::atTop);
+  auto right = ax->axis(QCPAxis::atRight);
+  if (ax->xAxis()->selectedParts().testFlag(QCPAxis::spAxis) || ax->xAxis()->selectedParts().testFlag(QCPAxis::spTickLabels) ||
+      top->selectedParts().testFlag(QCPAxis::spAxis) || top->selectedParts().testFlag(QCPAxis::spTickLabels))
   {
-    ui->customPlot->xAxis2->setSelectedParts(QCPAxis::spAxis|QCPAxis::spTickLabels);
-    ui->customPlot->xAxis->setSelectedParts(QCPAxis::spAxis|QCPAxis::spTickLabels);
+    top->setSelectedParts(QCPAxis::spAxis|QCPAxis::spTickLabels);
+    ax->xAxis()->setSelectedParts(QCPAxis::spAxis|QCPAxis::spTickLabels);
   }
   // make left and right axes be selected synchronously, and handle axis and tick labels as one selectable object:
-  if (ui->customPlot->yAxis->selectedParts().testFlag(QCPAxis::spAxis) || ui->customPlot->yAxis->selectedParts().testFlag(QCPAxis::spTickLabels) ||
-      ui->customPlot->yAxis2->selectedParts().testFlag(QCPAxis::spAxis) || ui->customPlot->yAxis2->selectedParts().testFlag(QCPAxis::spTickLabels))
+  if (ax->yAxis()->selectedParts().testFlag(QCPAxis::spAxis) || ax->yAxis()->selectedParts().testFlag(QCPAxis::spTickLabels) ||
+      right->selectedParts().testFlag(QCPAxis::spAxis) || right->selectedParts().testFlag(QCPAxis::spTickLabels))
   {
-    ui->customPlot->yAxis2->setSelectedParts(QCPAxis::spAxis|QCPAxis::spTickLabels);
-    ui->customPlot->yAxis->setSelectedParts(QCPAxis::spAxis|QCPAxis::spTickLabels);
+    right->setSelectedParts(QCPAxis::spAxis|QCPAxis::spTickLabels);
+    ax->yAxis()->setSelectedParts(QCPAxis::spAxis|QCPAxis::spTickLabels);
   }
   
   // synchronize selection of graphs with selection of corresponding legend items:
-  for (int i=0; i<ui->customPlot->graphCount(); ++i)
+  const auto graphs = ax->graphs();
+  for (const auto &graph : graphs)
   {
-    QCPGraph *graph = ui->customPlot->graph(i);
-    QCPPlottableLegendItem *item = ui->customPlot->legend->itemWithPlottable(graph);
+    QCPPlottableLegendItem *item = ui->customPlot->legend->itemWithPlottable(graph.get());
     if (item->selected() || graph->selected())
     {
       item->setSelected(true);
@@ -166,10 +166,10 @@ void MainWindow::limitDragToSelectedAxis()
   // if an axis is selected, only allow the direction of that axis to be dragged
   // if no axis is selected, both directions may be dragged
   
-  if (ui->customPlot->xAxis->selectedParts().testFlag(QCPAxis::spAxis))
-    ui->customPlot->axisRect()->setRangeDrag(ui->customPlot->xAxis->orientation());
-  else if (ui->customPlot->yAxis->selectedParts().testFlag(QCPAxis::spAxis))
-    ui->customPlot->axisRect()->setRangeDrag(ui->customPlot->yAxis->orientation());
+  if (ui->customPlot->axisRect()->xAxis()->selectedParts().testFlag(QCPAxis::spAxis))
+    ui->customPlot->axisRect()->setRangeDrag(ui->customPlot->axisRect()->xAxis()->orientation());
+  else if (ui->customPlot->axisRect()->yAxis()->selectedParts().testFlag(QCPAxis::spAxis))
+    ui->customPlot->axisRect()->setRangeDrag(ui->customPlot->axisRect()->yAxis()->orientation());
   else
     ui->customPlot->axisRect()->setRangeDrag(Qt::Horizontal|Qt::Vertical);
 }
@@ -179,10 +179,10 @@ void MainWindow::limitZoomToSelectedAxis()
   // if an axis is selected, only allow the direction of that axis to be zoomed
   // if no axis is selected, both directions may be zoomed
   
-  if (ui->customPlot->xAxis->selectedParts().testFlag(QCPAxis::spAxis))
-    ui->customPlot->axisRect()->setRangeZoom(ui->customPlot->xAxis->orientation());
-  else if (ui->customPlot->yAxis->selectedParts().testFlag(QCPAxis::spAxis))
-    ui->customPlot->axisRect()->setRangeZoom(ui->customPlot->yAxis->orientation());
+  if (ui->customPlot->axisRect()->xAxis()->selectedParts().testFlag(QCPAxis::spAxis))
+    ui->customPlot->axisRect()->setRangeZoom(ui->customPlot->axisRect()->xAxis()->orientation());
+  else if (ui->customPlot->axisRect()->yAxis()->selectedParts().testFlag(QCPAxis::spAxis))
+    ui->customPlot->axisRect()->setRangeZoom(ui->customPlot->axisRect()->yAxis()->orientation());
   else
     ui->customPlot->axisRect()->setRangeZoom(Qt::Horizontal|Qt::Vertical);
 }
@@ -205,16 +205,16 @@ void MainWindow::addRandomGraph()
     y[i] = (qSin(x[i]*r1*5)*qSin(qCos(x[i]*r2)*r4*3)+r3*qCos(qSin(x[i])*r4*2))*yScale + yOffset;
   }
   
-  ui->customPlot->add<QCPGraph>();
-  ui->customPlot->graph()->setName(QString("New graph %1").arg(ui->customPlot->graphCount()-1));
-  ui->customPlot->graph()->setData(x, y);
-  ui->customPlot->graph()->setLineStyle((QCPGraph::LineStyle)(std::rand()%5+1));
+  auto graph = ui->customPlot->axisRect()->add<QCPGraph>();
+  graph.setName(QString("New graph %1").arg(ui->customPlot->graphCount()-1));
+  graph.setData(x, y);
+  graph->setLineStyle((QCPGraph::LineStyle)(std::rand()%5+1));
   if (std::rand()%100 > 50)
-    ui->customPlot->graph()->setScatterStyle(QCPScatterStyle((QCPScatterStyle::ScatterShape)(std::rand()%14+1)));
+    graph->setScatterStyle(QCPScatterStyle((QCPScatterStyle::ScatterShape)(std::rand()%14+1)));
   QPen graphPen;
   graphPen.setColor(QColor(std::rand()%245+10, std::rand()%245+10, std::rand()%245+10));
   graphPen.setWidthF(std::rand()/(double)RAND_MAX*2+1);
-  ui->customPlot->graph()->setPen(graphPen);
+  graph->setPen(graphPen);
   ui->customPlot->replot();
 }
 

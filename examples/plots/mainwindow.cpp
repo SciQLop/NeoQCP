@@ -1009,8 +1009,8 @@ void MainWindow::setupStyledDemo(QCustomPlot *customPlot)
   ax->yAxis()->grid()->setLayer("belowmain");
 
   // set some pens, brushes and backgrounds:
-  ax->xAxis().setColor(Qt::white);
-  ax->yAxis().setColor(Qt::white);
+  ax->xAxis().setColor(Qt::white).setUpperEnding(QCPLineEnding::esSpikeArrow);
+  ax->yAxis().setColor(Qt::white).setUpperEnding(QCPLineEnding::esSpikeArrow);
   ax->xAxis()->grid()->setPen(QPen(QColor(140, 140, 140), 1, Qt::DotLine));
   ax->yAxis()->grid()->setPen(QPen(QColor(140, 140, 140), 1, Qt::DotLine));
   ax->xAxis()->grid()->setSubGridPen(QPen(QColor(80, 80, 80), 1, Qt::DotLine));
@@ -1019,8 +1019,6 @@ void MainWindow::setupStyledDemo(QCustomPlot *customPlot)
   ax->yAxis()->grid()->setSubGridVisible(true);
   ax->xAxis()->grid()->setZeroLinePen(Qt::NoPen);
   ax->yAxis()->grid()->setZeroLinePen(Qt::NoPen);
-  ax->xAxis().setUpperEnding(QCPLineEnding::esSpikeArrow);
-  ax->yAxis()->setUpperEnding(QCPLineEnding::esSpikeArrow);
   QLinearGradient plotGradient;
   plotGradient.setStart(0, 0);
   plotGradient.setFinalStop(0, 350);
@@ -1168,8 +1166,7 @@ void MainWindow::setupColorMapDemo(QCustomPlot *customPlot)
     }
   }
 
-  ax->colorMap(keys, values, field, { .gradient = QCPColorGradient::gpPolar,
-                                      .name = QStringLiteral("Magnetic Field Strength") });
+  ax->colorMap(keys, values, field, { .gradient = QCPColorGradient::gpPolar });
   ax->colorScale()->axis()->setLabel("Magnetic Field Strength");
 
   // rescale the key (x) and value (y) axes so the whole color map is visible:

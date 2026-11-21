@@ -35,6 +35,7 @@ private slots:
   void aTitleTakesTheTopAxisLabelColour();
   void aTitleKeepsTheStyleItWasGiven();
   void axesChainTheirSetters();
+  void aLinkToADeadHandleIsReported();
   void shortcutsChainTheirSetters();
   void aPlottableTakesItsAxesAsHandles();
   void aBarStacksFromItsHandles();

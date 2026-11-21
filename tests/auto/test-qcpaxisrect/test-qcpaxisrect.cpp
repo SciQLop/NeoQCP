@@ -1,5 +1,7 @@
 #include "test-qcpaxisrect.h"
 
+#include "misuse.h"
+
 #include "plottables/plottable-draw-utils.h"
 
 #include <QTemporaryDir>
@@ -2785,6 +2787,26 @@ void TestQCPAxisRect::shortcutsChainTheirSetters()
     QVERIFY2(!label->visible(), "a text item chains its visibility");
 }
 
+void TestQCPAxisRect::aLinkToADeadHandleIsReported()
+{
+  QCPAxisRect *ar = mPlot->axisRect();
+  ar->axis(QCPAxis::atRight).linkTo(ar->yAxis());
+  QCOMPARE(ar->axis(QCPAxis::atRight)->linkSource(), ar->yAxis().get());
+
+  QCPHandle<QCPAxis> dead;
+  {
+    QCustomPlot other;
+    dead = other.axisRect()->xAxis();
+  }
+  const auto previous = qcp::setMisuseHandler(countMisuse);
+  gMisuses = 0;
+  ar->axis(QCPAxis::atRight).linkTo(dead);
+  qcp::setMisuseHandler(previous);
+
+  QCOMPARE(gMisuses, 1);
+  QCOMPARE(ar->axis(QCPAxis::atRight)->linkSource(), ar->yAxis().get());
+}
+
 void TestQCPAxisRect::aPlottableTakesItsAxesAsHandles()
 {
     QCPAxisRect *ar = mPlot->axisRect();
@@ -2817,4 +2839,10 @@ void TestQCPAxisRect::aBarStacksFromItsHandles()
     upper.moveAbove(lower);
     QCOMPARE(upper->barBelow().get(), lower.get());
     QCOMPARE(lower->barAbove().get(), upper.get());
+
+    auto bottom = ar->add<QCPBars>(std::vector<double> { 0, 1 }, std::vector<double> { 3, 3 })
+                          .setName(QStringLiteral("bottom"));
+    bottom.moveBelow(lower);
+    QCOMPARE(bottom->barAbove().get(), lower.get());
+    QCOMPARE(lower->barBelow().get(), bottom.get());
 }
