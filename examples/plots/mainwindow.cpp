@@ -57,7 +57,7 @@ static QString demoImage(const char *name)
 }
 
 // The demos build (key, value) points; a graph takes the keys and the values as two columns.
-static void setGraphPoints(QCPGraph *graph, const QVector<QCPGraphData> &points)
+static void setGraphPoints(const QCPHandle<QCPGraph> &graph, const QVector<QCPGraphData> &points)
 {
   QVector<double> keys, values;
   for (const QCPGraphData &point : points)
@@ -506,7 +506,7 @@ void MainWindow::setupMultiAxisDemo(QCustomPlot *customPlot)
   }
 
   // graph 0: key axis left, value axis bottom, a maxwell-like function
-  auto leftMaxwell = ax->add<QCPGraph>(left.get(), bottom.get());
+  auto leftMaxwell = ax->add<QCPGraph>(left, bottom);
   leftMaxwell.setData(x0, y0)
       .setPen(QPen(QColor(255, 100, 0)))
       .setBrush(QBrush(QPixmap(demoImage("balboa.jpg")))) // fill with texture of specified image
@@ -515,7 +515,7 @@ void MainWindow::setupMultiAxisDemo(QCustomPlot *customPlot)
       .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5));
 
   // graph 1: key axis bottom, value axis left (those are the default axes), same fill, with error bars
-  auto bottomMaxwell = ax->add<QCPGraph>(bottom.get(), left.get());
+  auto bottomMaxwell = ax->add<QCPGraph>(bottom, left);
   bottomMaxwell.setData(x1, y1)
       .setPen(QPen(Qt::red))
       .setBrush(QBrush(QPixmap(demoImage("balboa.jpg"))))
@@ -527,7 +527,7 @@ void MainWindow::setupMultiAxisDemo(QCustomPlot *customPlot)
   errorBars->setData(y1err);
 
   // graph 2: key axis top, value axis right, high frequency sine with low frequency beating
-  ax->add<QCPGraph>(top.get(), right.get())
+  ax->add<QCPGraph>(top, right)
       .setData(x2, y2)
       .setPen(QPen(Qt::blue))
       .setName("High frequency sine");
@@ -536,13 +536,13 @@ void MainWindow::setupMultiAxisDemo(QCustomPlot *customPlot)
   QPen blueDotPen(QColor(30, 40, 255, 150));
   blueDotPen.setStyle(Qt::DotLine);
   blueDotPen.setWidthF(4);
-  ax->add<QCPGraph>(top.get(), right.get())
+  ax->add<QCPGraph>(top, right)
       .setData(x3, y3)
       .setPen(blueDotPen)
       .setName("Sine envelope");
 
   // graph 4: key axis right, value axis top, points around a quadratic function
-  auto scattered = ax->add<QCPGraph>(right.get(), top.get());
+  auto scattered = ax->add<QCPGraph>(right, top);
   scattered.setData(x4, y4)
       .setPen(QColor(50, 50, 50, 255))
       .setName("Some random data around\na quadratic function")
@@ -839,9 +839,9 @@ void MainWindow::setupSimpleItemDemo(QCustomPlot *customPlot)
 void MainWindow::setupItemDemo(QCustomPlot *customPlot)
 {
   demoName = "Item Demo";
-  
+  auto ax = customPlot->axisRect();
+
   customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
-  auto graph = customPlot->add<QCPGraph>();
   int n = 500;
   double phase = 0;
   double k = 3;
@@ -851,20 +851,20 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
     x[i] = i/(double)(n-1)*34 - 17;
     y[i] = qExp(-x[i]*x[i]/20.0)*qSin(k*x[i]+phase);
   }
-  graph->setData(x, y);
-  graph->setPen(QPen(Qt::blue));
+  auto graph = ax->line(x, y, { .pen = QPen(Qt::blue) });
+  itemDemoGraph = graph;
   graph->rescaleKeyAxis();
-  customPlot->yAxis->setRange(-1.45, 1.65);
-  customPlot->xAxis->grid()->setZeroLinePen(Qt::NoPen);
+  ax->yAxis()->setRange(-1.45, 1.65);
+  ax->xAxis()->grid()->setZeroLinePen(Qt::NoPen);
   
   // add the bracket at the top:
-  auto bracket = customPlot->add<QCPItemBracket>();
+  auto bracket = ax->add<QCPItemBracket>();
   bracket->left->setCoords(-8, 1.1);
   bracket->right->setCoords(8, 1.1);
   bracket->setLength(13);
   
   // add the text label at the top:
-  auto wavePacketText = customPlot->add<QCPItemText>();
+  auto wavePacketText = ax->add<QCPItemText>();
   wavePacketText->position->setParentAnchor(bracket->center);
   wavePacketText->position->setCoords(0, -10); // move 10 pixels to the top from bracket center anchor
   wavePacketText->setPositionAlignment(Qt::AlignBottom|Qt::AlignHCenter);
@@ -872,9 +872,9 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
   wavePacketText->setFont(QFont(font().family(), 10));
   
   // add the phase tracer (red circle) which sticks to the graph data (and gets updated in bracketDataSlot by timer event):
-  auto phaseTracer = customPlot->add<QCPItemTracer>();
-  itemDemoPhaseTracer = phaseTracer.get(); // so we can access it later in the bracketDataSlot for animation
-  phaseTracer->setGraph(graph.get());
+  auto phaseTracer = ax->add<QCPItemTracer>();
+  itemDemoPhaseTracer = phaseTracer; // so we can access it later in the bracketDataSlot for animation
+  phaseTracer.setGraph(graph);
   phaseTracer->setGraphKey((M_PI*1.5-phase)/k);
   phaseTracer->setInterpolating(true);
   phaseTracer->setStyle(QCPItemTracer::tsCircle);
@@ -883,7 +883,7 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
   phaseTracer->setSize(7);
   
   // add label for phase tracer:
-  auto phaseTracerText = customPlot->add<QCPItemText>();
+  auto phaseTracerText = ax->add<QCPItemText>();
   phaseTracerText->position->setType(QCPItemPosition::ptAxisRectRatio);
   phaseTracerText->setPositionAlignment(Qt::AlignRight|Qt::AlignBottom);
   phaseTracerText->position->setCoords(1.0, 0.95); // lower right corner of axis rect
@@ -893,7 +893,7 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
   phaseTracerText->setPadding(QMargins(8, 0, 0, 0));
   
   // add arrow pointing at phase tracer, coming from label:
-  auto phaseTracerArrow = customPlot->add<QCPItemCurve>();
+  auto phaseTracerArrow = ax->add<QCPItemCurve>();
   phaseTracerArrow->start->setParentAnchor(phaseTracerText->left);
   phaseTracerArrow->startDir->setParentAnchor(phaseTracerArrow->start);
   phaseTracerArrow->startDir->setCoords(-40, 0); // direction 30 pixels to the left of parent anchor (tracerArrow->start)
@@ -905,8 +905,8 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
   phaseTracerArrow->setTail(QCPLineEnding(QCPLineEnding::esBar, (phaseTracerText->bottom->pixelPosition().y()-phaseTracerText->top->pixelPosition().y())*0.85));
   
   // add the group velocity tracer (green circle):
-  auto groupTracer = customPlot->add<QCPItemTracer>();
-  groupTracer->setGraph(graph.get());
+  auto groupTracer = ax->add<QCPItemTracer>();
+  groupTracer.setGraph(graph);
   groupTracer->setGraphKey(5.5);
   groupTracer->setInterpolating(true);
   groupTracer->setStyle(QCPItemTracer::tsCircle);
@@ -915,7 +915,7 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
   groupTracer->setSize(7);
   
   // add label for group tracer:
-  auto groupTracerText = customPlot->add<QCPItemText>();
+  auto groupTracerText = ax->add<QCPItemText>();
   groupTracerText->position->setType(QCPItemPosition::ptAxisRectRatio);
   groupTracerText->setPositionAlignment(Qt::AlignRight|Qt::AlignTop);
   groupTracerText->position->setCoords(1.0, 0.20); // lower right corner of axis rect
@@ -925,7 +925,7 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
   groupTracerText->setPadding(QMargins(8, 0, 0, 0));
   
   // add arrow pointing at group tracer, coming from label:
-  auto groupTracerArrow = customPlot->add<QCPItemCurve>();
+  auto groupTracerArrow = ax->add<QCPItemCurve>();
   groupTracerArrow->start->setParentAnchor(groupTracerText->left);
   groupTracerArrow->startDir->setParentAnchor(groupTracerArrow->start);
   groupTracerArrow->startDir->setCoords(-40, 0); // direction 30 pixels to the left of parent anchor (tracerArrow->start)
@@ -936,7 +936,7 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
   groupTracerArrow->setTail(QCPLineEnding(QCPLineEnding::esBar, (groupTracerText->bottom->pixelPosition().y()-groupTracerText->top->pixelPosition().y())*0.85));
   
   // add dispersion arrow:
-  auto arrow = customPlot->add<QCPItemCurve>();
+  auto arrow = ax->add<QCPItemCurve>();
   arrow->start->setCoords(1, -1.1);
   arrow->startDir->setCoords(-1, -1.3);
   arrow->endDir->setCoords(-5, -0.3);
@@ -944,7 +944,7 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
   arrow->setHead(QCPLineEnding::esSpikeArrow);
   
   // add the dispersion arrow label:
-  auto dispersionText = customPlot->add<QCPItemText>();
+  auto dispersionText = ax->add<QCPItemText>();
   dispersionText->position->setCoords(-6, -0.9);
   dispersionText->setRotation(40);
   dispersionText->setText("Dispersion with\nvp < vg");
@@ -958,6 +958,7 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
 void MainWindow::setupStyledDemo(QCustomPlot *customPlot)
 {
   demoName = "Styled Demo";
+  auto ax = customPlot->axisRect();
   
   // prepare data:
   QVector<double> x1(20), y1(20);
@@ -986,56 +987,46 @@ void MainWindow::setupStyledDemo(QCustomPlot *customPlot)
   }
   
   // create and configure plottables:
-  auto graph1 = customPlot->add<QCPGraph>();
-  graph1->setData(x1, y1);
-  graph1->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, QPen(Qt::black, 1.5), QBrush(Qt::white), 9));
-  graph1->setPen(QPen(QColor(120, 120, 120), 2));
+  auto graph1 = ax->line(x1, y1, { .pen = QPen(QColor(120, 120, 120), 2),
+                                   .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle, QPen(Qt::black, 1.5),
+                                                                   QBrush(Qt::white), 9) });
 
-  auto graph2 = customPlot->add<QCPGraph>();
-  graph2->setData(x2, y2);
-  graph2->setPen(Qt::NoPen);
-  customPlot->axisRect()->fillBetween(graph2, graph1,
-                                      { .brush = QColor(200, 200, 200, 20) });
-  
-  auto bars1 = customPlot->add<QCPBars>();
-  bars1->setWidth(9/(double)x3.size());
-  bars1->setData(x3, y3);
-  bars1->setPen(Qt::NoPen);
-  bars1->setBrush(QColor(10, 140, 70, 160));
-  
-  auto bars2 = customPlot->add<QCPBars>();
-  bars2->setWidth(9/(double)x4.size());
-  bars2->setData(x4, y4);
-  bars2->setPen(Qt::NoPen);
-  bars2->setBrush(QColor(10, 100, 50, 70));
-  bars2->moveAbove(bars1.get());
+  auto graph2 = ax->line(x2, y2, { .pen = QPen(Qt::NoPen) });
+  ax->fillBetween(graph2, graph1, { .brush = QColor(200, 200, 200, 20) });
+
+  auto bars1 = ax->add<QCPBars>();
+  bars1.setWidth(9/(double)x3.size()).setData(x3, y3).setPen(QPen(Qt::NoPen)).setBrush(QColor(10, 140, 70, 160));
+
+  auto bars2 = ax->add<QCPBars>();
+  bars2.setWidth(9/(double)x4.size()).setData(x4, y4).setPen(QPen(Qt::NoPen)).setBrush(QColor(10, 100, 50, 70));
+  bars2->moveAbove(bars1);
   
   // move bars above graphs and grid below bars:
   customPlot->addLayer("abovemain", customPlot->layer("main"), QCustomPlot::limAbove);
   customPlot->addLayer("belowmain", customPlot->layer("main"), QCustomPlot::limBelow);
   graph1->setLayer("abovemain");
-  customPlot->xAxis->grid()->setLayer("belowmain");
-  customPlot->yAxis->grid()->setLayer("belowmain");
+  ax->xAxis()->grid()->setLayer("belowmain");
+  ax->yAxis()->grid()->setLayer("belowmain");
 
   // set some pens, brushes and backgrounds:
-  customPlot->xAxis->setBasePen(QPen(Qt::white, 1));
-  customPlot->yAxis->setBasePen(QPen(Qt::white, 1));
-  customPlot->xAxis->setTickPen(QPen(Qt::white, 1));
-  customPlot->yAxis->setTickPen(QPen(Qt::white, 1));
-  customPlot->xAxis->setSubTickPen(QPen(Qt::white, 1));
-  customPlot->yAxis->setSubTickPen(QPen(Qt::white, 1));
-  customPlot->xAxis->setTickLabelColor(Qt::white);
-  customPlot->yAxis->setTickLabelColor(Qt::white);
-  customPlot->xAxis->grid()->setPen(QPen(QColor(140, 140, 140), 1, Qt::DotLine));
-  customPlot->yAxis->grid()->setPen(QPen(QColor(140, 140, 140), 1, Qt::DotLine));
-  customPlot->xAxis->grid()->setSubGridPen(QPen(QColor(80, 80, 80), 1, Qt::DotLine));
-  customPlot->yAxis->grid()->setSubGridPen(QPen(QColor(80, 80, 80), 1, Qt::DotLine));
-  customPlot->xAxis->grid()->setSubGridVisible(true);
-  customPlot->yAxis->grid()->setSubGridVisible(true);
-  customPlot->xAxis->grid()->setZeroLinePen(Qt::NoPen);
-  customPlot->yAxis->grid()->setZeroLinePen(Qt::NoPen);
-  customPlot->xAxis->setUpperEnding(QCPLineEnding::esSpikeArrow);
-  customPlot->yAxis->setUpperEnding(QCPLineEnding::esSpikeArrow);
+  ax->xAxis()->setBasePen(QPen(Qt::white, 1));
+  ax->yAxis()->setBasePen(QPen(Qt::white, 1));
+  ax->xAxis()->setTickPen(QPen(Qt::white, 1));
+  ax->yAxis()->setTickPen(QPen(Qt::white, 1));
+  ax->xAxis()->setSubTickPen(QPen(Qt::white, 1));
+  ax->yAxis()->setSubTickPen(QPen(Qt::white, 1));
+  ax->xAxis()->setTickLabelColor(Qt::white);
+  ax->yAxis()->setTickLabelColor(Qt::white);
+  ax->xAxis()->grid()->setPen(QPen(QColor(140, 140, 140), 1, Qt::DotLine));
+  ax->yAxis()->grid()->setPen(QPen(QColor(140, 140, 140), 1, Qt::DotLine));
+  ax->xAxis()->grid()->setSubGridPen(QPen(QColor(80, 80, 80), 1, Qt::DotLine));
+  ax->yAxis()->grid()->setSubGridPen(QPen(QColor(80, 80, 80), 1, Qt::DotLine));
+  ax->xAxis()->grid()->setSubGridVisible(true);
+  ax->yAxis()->grid()->setSubGridVisible(true);
+  ax->xAxis()->grid()->setZeroLinePen(Qt::NoPen);
+  ax->yAxis()->grid()->setZeroLinePen(Qt::NoPen);
+  ax->xAxis()->setUpperEnding(QCPLineEnding::esSpikeArrow);
+  ax->yAxis()->setUpperEnding(QCPLineEnding::esSpikeArrow);
   QLinearGradient plotGradient;
   plotGradient.setStart(0, 0);
   plotGradient.setFinalStop(0, 350);
@@ -1047,10 +1038,10 @@ void MainWindow::setupStyledDemo(QCustomPlot *customPlot)
   axisRectGradient.setFinalStop(0, 350);
   axisRectGradient.setColorAt(0, QColor(80, 80, 80));
   axisRectGradient.setColorAt(1, QColor(30, 30, 30));
-  customPlot->axisRect()->setBackground(axisRectGradient);
+  ax->setBackground(axisRectGradient);
   
   customPlot->rescaleAxes();
-  customPlot->yAxis->setRange(0, 2);
+  ax->yAxis()->setRange(0, 2);
 }
 
 void MainWindow::setupAdvancedAxesDemo(QCustomPlot *customPlot)
@@ -1118,13 +1109,13 @@ void MainWindow::setupAdvancedAxesDemo(QCustomPlot *customPlot)
   y3 << 2 << 2.5 << 4 << 1.5;
   
   // create and configure plottables:
-  auto mainGraphCos = customPlot->add<QCPGraph>().setAxes(wideAxisRect->axis(QCPAxis::atBottom), wideAxisRect->axis(QCPAxis::atLeft));
-  mainGraphCos->setData(cosKeys, cosValues);
+  auto mainGraphCos = wideAxisRect->line(cosKeys, cosValues);
   mainGraphCos->valueAxis()->setRange(-1, 1);
   mainGraphCos->rescaleKeyAxis();
   mainGraphCos->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, QPen(Qt::black), QBrush(Qt::white), 6));
   mainGraphCos->setPen(QPen(QColor(120, 120, 120), 2));
-  auto mainGraphGauss = customPlot->add<QCPGraph>().setAxes(wideAxisRect->axis(QCPAxis::atBottom), wideAxisRect->axis(QCPAxis::atLeft, 1));
+  auto mainGraphGauss = wideAxisRect->add<QCPGraph>(wideAxisRect->axis(QCPAxis::atBottom),
+                                                    wideAxisRect->axis(QCPAxis::atLeft, 1));
   mainGraphGauss->setData(gaussKeys, gaussValues);
   mainGraphGauss->setPen(QPen(QColor("#8070B8"), 2));
   mainGraphGauss->setBrush(QColor(110, 170, 110, 30));
@@ -1133,8 +1124,9 @@ void MainWindow::setupAdvancedAxesDemo(QCustomPlot *customPlot)
   mainGraphGauss->valueAxis()->setRange(0, 1000);
   mainGraphGauss->rescaleKeyAxis();
   
-  auto subGraphRandom = customPlot->add<QCPGraph>().setAxes(subRectLeft->axis(QCPAxis::atBottom), subRectLeft->axis(QCPAxis::atLeft));
-  setGraphPoints(subGraphRandom.get(), dataRandom);
+  auto subGraphRandom = subRectLeft->add<QCPGraph>(subRectLeft->axis(QCPAxis::atBottom),
+                                                   subRectLeft->axis(QCPAxis::atLeft));
+  setGraphPoints(subGraphRandom, dataRandom);
   subGraphRandom->setLineStyle(QCPGraph::lsImpulse);
   subGraphRandom->setPen(QPen(QColor("#FFA100"), 1.5));
   subGraphRandom->rescaleAxes();
@@ -1150,7 +1142,7 @@ void MainWindow::setupAdvancedAxesDemo(QCustomPlot *customPlot)
   subBars->keyAxis()->setSubTicks(false);
   subBars->rescaleAxes();
   // setup a ticker for subBars key axis that only gives integer ticks:
-  QSharedPointer<QCPAxisTickerFixed> intTicker(new QCPAxisTickerFixed);
+  auto intTicker = QSharedPointer<QCPAxisTickerFixed>::create();
   intTicker->setTickStep(1.0);
   intTicker->setScaleStrategy(QCPAxisTickerFixed::ssMultiples);
   subBars->keyAxis()->setTicker(intTicker);
@@ -1159,50 +1151,35 @@ void MainWindow::setupAdvancedAxesDemo(QCustomPlot *customPlot)
 void MainWindow::setupColorMapDemo(QCustomPlot *customPlot)
 {
   demoName = "Color Map Demo";
-  
-  // configure axis rect:
-  customPlot->setInteractions(QCP::iRangeDrag|QCP::iRangeZoom); // this will also allow rescaling the color scale by dragging/zooming
-  customPlot->axisRect()->setupFullAxesBox(true);
-  customPlot->xAxis->setLabel("x");
-  customPlot->yAxis->setLabel("y");
+  auto ax = customPlot->axisRect();
 
-  // set up the QCPColorMap:
-  auto colorMap = customPlot->add<QCPColorMap>();
-  int nx = 200;
-  int ny = 200;
-  colorMap->data()->setSize(nx, ny); // we want the color map to have nx * ny data points
-  colorMap->data()->setRange(QCPRange(-4, 4), QCPRange(-4, 4)); // and span the coordinate range -4..4 in both key (x) and value (y) dimensions
-  // now we assign some data, by accessing the QCPColorMapData instance of the color map:
-  double x, y, z;
-  for (int xIndex=0; xIndex<nx; ++xIndex)
+  customPlot->setInteractions(QCP::iRangeDrag|QCP::iRangeZoom); // this will also allow rescaling the color scale by dragging/zooming
+  ax->setupFullAxesBox(true);
+  ax->xAxis()->setLabel("x");
+  ax->yAxis()->setLabel("y");
+
+  const int nx = 200;
+  const int ny = 200;
+  std::vector<double> keys(nx), values(ny), field(nx * ny);
+  for (int i = 0; i < nx; ++i)
+    keys[i] = -4 + 8.0 * i / (nx - 1);
+  for (int j = 0; j < ny; ++j)
+    values[j] = -4 + 8.0 * j / (ny - 1);
+  for (int i = 0; i < nx; ++i)
   {
-    for (int yIndex=0; yIndex<ny; ++yIndex)
+    for (int j = 0; j < ny; ++j)
     {
-      colorMap->data()->cellToCoord(xIndex, yIndex, &x, &y);
-      double r = 3*qSqrt(x*x+y*y)+1e-2;
-      z = 2*x*(qCos(r+2)/r-qSin(r+2)/r); // the B field strength of dipole radiation (modulo physical constants)
-      colorMap->data()->setCell(xIndex, yIndex, z);
+      const double x = keys[i];
+      const double y = values[j];
+      const double r = 3*qSqrt(x*x+y*y)+1e-2;
+      field[i * ny + j] = 2*x*(qCos(r+2)/r-qSin(r+2)/r); // the B field strength of dipole radiation (modulo physical constants)
     }
   }
-  
-  // add a color scale:
-  QCPColorScale *colorScale = new QCPColorScale(customPlot);
-  customPlot->plotLayout()->addElement(0, 1, colorScale); // add it to the right of the main axis rect
-  colorScale->setType(QCPAxis::atRight); // scale shall be vertical bar with tick/axis labels right (actually atRight is already the default)
-  colorMap->setColorScale(colorScale); // associate the color map with the color scale
-  colorScale->axis()->setLabel("Magnetic Field Strength");
-  
-  // set the color gradient of the color map to one of the presets:
-  colorMap->setGradient(QCPColorGradient::gpPolar);
-  // we could have also created a QCPColorGradient instance and added own colors to
-  // the gradient, see the documentation of QCPColorGradient for what's possible.
-  
-  // rescale the data dimension (color) such that all data points lie in the span visualized by the color gradient:
-  colorMap->rescaleDataRange();
-  
-  // make sure the axis rect and color scale line up their bottom and top edges:
-  QCPAlignmentGroup::create({customPlot->axisRect(), colorScale}, QCP::msBottom|QCP::msTop);
-  
+
+  auto colorMap = ax->colorMap(keys, values, field, { .gradient = QCPColorGradient::gpPolar,
+                                                      .name = QStringLiteral("Magnetic Field Strength") });
+  ax->colorScale()->axis()->setLabel("Magnetic Field Strength");
+
   // rescale the key (x) and value (y) axes so the whole color map is visible:
   customPlot->rescaleAxes();
 }
@@ -1277,21 +1254,21 @@ void MainWindow::setupFinancialDemo(QCustomPlot *customPlot)
   volumeNeg->setBrush(QColor(180, 90, 90));
   
   // interconnect x axis ranges of main and bottom axis rects:
-  connect(customPlot->xAxis, SIGNAL(rangeChanged(QCPRange, QCPRange)), volumeAxisRect->axis(QCPAxis::atBottom), SLOT(setRange(QCPRange)));
-  connect(volumeAxisRect->axis(QCPAxis::atBottom), SIGNAL(rangeChanged(QCPRange, QCPRange)), customPlot->xAxis, SLOT(setRange(QCPRange)));
+  auto ax = customPlot->axisRect();
+  ax->xAxis().linkTo(volumeAxisRect->axis(QCPAxis::atBottom).get());
   // configure axes of both main and bottom axis rect:
-  QSharedPointer<QCPAxisTickerDateTime> dateTimeTicker(new QCPAxisTickerDateTime);
+  auto dateTimeTicker = QSharedPointer<QCPAxisTickerDateTime>::create();
   dateTimeTicker->setDateTimeSpec(Qt::UTC);
   dateTimeTicker->setDateTimeFormat("dd. MMMM");
   volumeAxisRect->axis(QCPAxis::atBottom)->setTicker(dateTimeTicker);
   volumeAxisRect->axis(QCPAxis::atBottom)->setTickLabelRotation(15);
-  customPlot->xAxis->setBasePen(Qt::NoPen);
-  customPlot->xAxis->setTickLabels(false);
-  customPlot->xAxis->setTicks(false); // only want vertical grid in main axis rect, so hide xAxis backbone, ticks, and labels
-  customPlot->xAxis->setTicker(dateTimeTicker);
+  ax->xAxis()->setBasePen(Qt::NoPen);
+  ax->xAxis()->setTickLabels(false);
+  ax->xAxis()->setTicks(false); // only want vertical grid in main axis rect, so hide xAxis backbone, ticks, and labels
+  ax->xAxis()->setTicker(dateTimeTicker);
   customPlot->rescaleAxes();
-  customPlot->xAxis->scaleRange(1.025, customPlot->xAxis->range().center());
-  customPlot->yAxis->scaleRange(1.1, customPlot->yAxis->range().center());
+  ax->xAxis()->scaleRange(1.025, ax->xAxis()->range().center());
+  ax->yAxis()->scaleRange(1.1, ax->yAxis()->range().center());
   
   // make axis rects' left side line up:
   QCPAlignmentGroup::create({customPlot->axisRect(), volumeAxisRect}, QCP::msLeft|QCP::msRight);
@@ -1307,7 +1284,7 @@ void MainWindow::setupPolarPlotDemo(QCustomPlot *customPlot)
   customPlot->plotLayout()->addElement(0, 0, area);
   QCPPolarAxisAngular *angularAxis = area->angularAxis();
   /* This is how we could set the angular axis to show pi symbols instead of degree numbers:
-  QSharedPointer<QCPAxisTickerPi> ticker(new QCPAxisTickerPi);
+  auto ticker = QSharedPointer<QCPAxisTickerPi>::create();
   ticker->setPiValue(180);
   ticker->setTickCount(8);
   polarAxis->setTicker(ticker);
@@ -1387,7 +1364,7 @@ void MainWindow::bracketDataSlot()
     x[i] = i/(double)(n-1)*34 - 17;
     y[i] = qExp(-x[i]*x[i]/20.0)*qSin(k*x[i]+phase);
   }
-  ui->customPlot->graph()->setData(x, y);
+  itemDemoGraph->setData(x, y);
   
   itemDemoPhaseTracer->setGraphKey((8*M_PI+fmod(M_PI*1.5-phase, 6*M_PI))/k);
   
@@ -1403,7 +1380,7 @@ void MainWindow::bracketDataSlot()
     ui->statusBar->showMessage(
           QString("%1 FPS, Total Data points: %2")
           .arg(frameCount/(key-lastFpsKey), 0, 'f', 0)
-          .arg(ui->customPlot->graph(0)->dataCount())
+          .arg(itemDemoGraph->dataCount())
           , 0);
     lastFpsKey = key;
     frameCount = 0;
@@ -1461,7 +1438,8 @@ void MainWindow::resetPlot()
   delete ui->customPlot;
   ui->customPlot = new QCustomPlot(ui->centralWidget);
   ui->verticalLayout->addWidget(ui->customPlot);
-  itemDemoPhaseTracer = nullptr;
+  itemDemoPhaseTracer = { };
+  itemDemoGraph = { };
 }
 
 QString MainWindow::shotName(int index) const

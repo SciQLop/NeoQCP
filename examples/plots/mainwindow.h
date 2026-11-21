@@ -99,7 +99,8 @@ private:
   Ui::MainWindow *ui;
   QString demoName;
   QTimer dataTimer;
-  QCPItemTracer *itemDemoPhaseTracer = nullptr;
+  qcp::HandleFor<QCPGraph> itemDemoGraph;
+  qcp::HandleFor<QCPItemTracer> itemDemoPhaseTracer;
   // The realtime demo keeps its graphs and key axis here, the slot adds to them:
   qcp::HandleFor<QCPGraph> realtimeBlueGraph;
   qcp::HandleFor<QCPGraph> realtimeRedGraph;
