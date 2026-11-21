@@ -140,9 +140,8 @@ int main(int argc, char** argv)
 
     Breakout game;
     auto ax = plot.axisRect();
-    ax->xAxis()->setRange(0, 100);
+    ax->xAxis().setRange(0, 100).setVisible(false);
     ax->yAxis()->setRange(0, 60);
-    ax->xAxis()->setVisible(false);
     ax->yAxis()->setVisible(false);
     QList<QCPHandle<Brick>> bricks;
     for (int row = 0; row < 6; ++row)

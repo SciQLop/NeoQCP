@@ -77,8 +77,8 @@ int main(int argc, char** argv)
     spectrum->colorScale()->setLabel("power (1/Hz)");
 
     signal->line(t, x, { .pen = QPen(QColor(31, 119, 180)) });
-    signal->yAxis()->setLabel("Signal");
     signal->xAxis()->setLabel("Time (s)");
+    signal->yAxis()->setLabel("Signal");
 
     plot.setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
     plot.rescaleAxes();

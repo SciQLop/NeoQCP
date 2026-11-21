@@ -14,10 +14,9 @@ int main(int argc, char** argv)
         y[i] = x[i] * x[i];
     }
     customPlot.add<QCPGraph>(x, y);
-    customPlot.xAxis->setLabel("x");
-    customPlot.yAxis->setLabel("y");
-    customPlot.xAxis->setRange(-1, 1);
-    customPlot.yAxis->setRange(0, 1);
+    auto ax = customPlot.axisRect();
+    ax->xAxis().setLabel("x").setRange(-1, 1);
+    ax->yAxis().setLabel("y").setRange(0, 1);
 
     customPlot.show();
     return app.exec();

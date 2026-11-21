@@ -51,9 +51,8 @@ int main(int argc, char** argv)
 
     auto inset = ax->addInset(QRectF(0.5, 0.03, 0.47, 0.47));
     inset->colorMap(x, y, z, look);
-    inset->xAxis()->setRange(-1.5, -0.9);
+    inset->xAxis().setRange(-1.5, -0.9).setTickLabels(false);
     inset->yAxis()->setRange(-2.5, -1.9);
-    inset->xAxis()->setTickLabels(false);
     inset->yAxis()->setTickLabels(false);
 
     ax->zoomIndicator(inset, { .pen = QPen(Qt::black) });

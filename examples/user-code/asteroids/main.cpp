@@ -212,9 +212,8 @@ int main(int argc, char** argv)
     const QPolygonF bulletOutline { { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 } };
 
     auto ax = plot.axisRect();
-    ax->xAxis()->setRange(0, Game::width);
+    ax->xAxis().setRange(0, Game::width).setVisible(false);
     ax->yAxis()->setRange(0, Game::height);
-    ax->xAxis()->setVisible(false);
     ax->yAxis()->setVisible(false);
     auto rocks = ax->add<Sprites>(rockOutline, QColor(200, 200, 200));
     auto bullets = ax->add<Sprites>(bulletOutline, QColor(255, 220, 90));
