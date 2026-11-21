@@ -23,12 +23,12 @@ DOC_SNIPPET(performance_million_points, 600, 360)
     }
     std::vector<std::vector<float>> columns(1);
     columns[0] = std::move(signal);
-    auto graph = customPlot->add<QCPGraph>();
-    graph->setData(std::move(t), std::move(columns)); // moved in, never copied
-    graph->setPen(QPen(QColor(31, 119, 180)));
-    customPlot->axisRect()->xAxis()->setLabel("time (s)");
-    customPlot->axisRect()->xAxis()->setRange(0, 5000);
-    customPlot->axisRect()->yAxis()->setRange(-1.5, 4);
+    auto ax = customPlot->axisRect();
+    customPlot->add<QCPGraph>()
+        .setData(std::move(t), std::move(columns)) // moved in, never copied
+        .setPen(QPen(QColor(31, 119, 180)));
+    ax->xAxis().setLabel("time (s)").setRange(0, 5000);
+    ax->yAxis().setRange(-1.5, 4);
     // [/performance_million_points]
 }
 
@@ -46,12 +46,13 @@ DOC_SNIPPET(performance_columns, 600, 360)
         b[1][i] = float(10 * std::sin(phase) + std::sin(0.53 * t[i]));
         b[2][i] = float(3 * std::sin(5 * phase) + std::sin(0.71 * t[i]));
     }
-    auto field = customPlot->add<QCPGraph>();
-    field->setData(std::move(t), std::move(b)); // one key column, three value columns
-    field->setComponentNames({ "Bx", "By", "Bz" });
-    field->setComponentColors({ QColor(31, 119, 180), QColor(255, 127, 14), QColor(44, 160, 44) });
-    customPlot->axisRect()->xAxis()->setLabel("time (s)");
-    customPlot->axisRect()->yAxis()->setLabel("B (nT)");
+    auto ax = customPlot->axisRect();
+    customPlot->add<QCPGraph>()
+        .setData(std::move(t), std::move(b)) // one key column, three value columns
+        .setComponentNames({ "Bx", "By", "Bz" })
+        .setComponentColors({ QColor(31, 119, 180), QColor(255, 127, 14), QColor(44, 160, 44) });
+    ax->xAxis().setLabel("time (s)");
+    ax->yAxis().setLabel("B (nT)");
     customPlot->legend->setVisible(true);
     customPlot->rescaleAxes();
     // [/performance_columns]
@@ -73,11 +74,9 @@ DOC_SNIPPET(performance_shared_source, 600, 420)
     auto source = std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<float>>>(
         std::move(t), std::move(columns));
 
-    auto overview = customPlot->add<QCPGraph>();
-    overview->setDataSource(source);
+    customPlot->add<QCPGraph>()->setDataSource(source);
 
-    auto* detailRect = new QCPAxisRect(customPlot);
-    customPlot->plotLayout()->addElement(1, 0, detailRect);
+    auto detailRect = customPlot->add<QCPAxisRect>(1, 0);
     // A new axis rect lands on the "main" layer: move it, so a pan can translate "main".
     detailRect->setLayer("background");
     for (QCPAxis* axis : detailRect->axes())
@@ -87,12 +86,13 @@ DOC_SNIPPET(performance_shared_source, 600, 420)
     }
     auto detail = detailRect->add<QCPGraph>();
     detail->setDataSource(source); // the same samples, no second copy
-    detail->setPen(QPen(QColor(214, 39, 40)));
+    detail.setPen(QPen(QColor(214, 39, 40)));
 
-    customPlot->axisRect()->xAxis()->setRange(0, 1000);
-    customPlot->axisRect()->yAxis()->setRange(-1.3, 1.3);
-    detailRect->axis(QCPAxis::atBottom)->setRange(300, 320);
-    detailRect->axis(QCPAxis::atLeft)->setRange(-1.3, 1.3);
+    auto ax = customPlot->axisRect();
+    ax->xAxis().setRange(0, 1000);
+    ax->yAxis().setRange(-1.3, 1.3);
+    detailRect->xAxis().setRange(300, 320);
+    detailRect->yAxis().setRange(-1.3, 1.3);
     // [/performance_shared_source]
 }
 
@@ -104,9 +104,10 @@ DOC_SNIPPET(performance_cursor_layer, 600, 360)
         x[i] = i / 100.0;
         y[i] = std::sin(x[i]) * std::cos(3.1 * x[i]);
     }
-    customPlot->axisRect()->line(x, y);
-    customPlot->axisRect()->xAxis()->setRange(0, 20);
-    customPlot->axisRect()->yAxis()->setRange(-1.1, 1.1);
+    auto ax = customPlot->axisRect();
+    ax->line(x, y);
+    ax->xAxis().setRange(0, 20);
+    ax->yAxis().setRange(-1.1, 1.1);
     // [performance_cursor_layer]
     if (customPlot->addLayer("cursor"))
         customPlot->layer("cursor")->setMode(QCPLayer::lmBuffered);
@@ -117,7 +118,7 @@ DOC_SNIPPET(performance_cursor_layer, 600, 360)
     cursor->point1->setCoords(7.5, 0);
     cursor->point2->setCoords(7.5, 1);
 
-    QObject::connect(customPlot, &QCustomPlot::mouseMove, cursor.get(),
+    QObject::connect(customPlot, &QCustomPlot::mouseMove, cursor,
                      [customPlot, cursor](QMouseEvent* event) {
                          const double key = customPlot->axisRect()->xAxis()->pixelToCoord(event->position().x());
                          cursor->point1->setCoords(key, 0);
@@ -141,8 +142,8 @@ DOC_CODE(performance_rescale_when_ready)
     customPlot->replot();
     std::vector<double> keys { 0, 10 }, values { -5, 5 };
     // [performance_rescale_when_ready]
-    graph->setData(std::move(keys), std::move(values));
-    QObject::connect(graph.get(), &QCPPlottable::busyChanged, customPlot,
+    graph.setData(std::move(keys), std::move(values));
+    QObject::connect(graph, &QCPPlottable::busyChanged, customPlot,
                      [customPlot](bool busy) {
                          if (!busy)
                          {
@@ -155,7 +156,7 @@ DOC_CODE(performance_rescale_when_ready)
 DOC_CODE(performance_axis_rect_layers)
 {
     // [performance_axis_rect_layers]
-    auto* rect = new QCPAxisRect(customPlot);
+    auto rect = customPlot->add<QCPAxisRect>(1, 0);
     rect->setLayer("background");
     for (QCPAxis* axis : rect->axes())
     {
@@ -163,5 +164,4 @@ DOC_CODE(performance_axis_rect_layers)
         axis->grid()->setLayer("grid");
     }
     // [/performance_axis_rect_layers]
-    customPlot->plotLayout()->addElement(1, 0, rect);
 }

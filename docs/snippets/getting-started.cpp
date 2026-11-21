@@ -11,11 +11,10 @@ DOC_SNIPPET(first_plot, 600, 360)
         x[i] = i / 50.0 - 1;   // -1 to 1
         y[i] = x[i] * x[i];
     }
-    customPlot->add<QCPGraph>(x, y);
-    customPlot->axisRect()->xAxis()->setLabel("x");
-    customPlot->axisRect()->yAxis()->setLabel("y");
-    customPlot->axisRect()->xAxis()->setRange(-1, 1);
-    customPlot->axisRect()->yAxis()->setRange(0, 1);
+    auto ax = customPlot->axisRect();
+    ax->line(x, y);
+    ax->xAxis().setLabel("x").setRange(-1, 1);
+    ax->yAxis().setLabel("y").setRange(0, 1);
     // [/first_plot]
 }
 
@@ -28,7 +27,7 @@ DOC_SNIPPET(first_plot_interactive, 600, 360)
         t[i] = i / 50.0;
         signal[i] = std::sin(t[i]) * std::exp(-t[i] / 5);
     }
-    auto graph = customPlot->add<QCPGraph>()
+    customPlot->add<QCPGraph>()
         .setData(t, signal)
         .setName("damped sine")
         .setPen(QPen(QColor(31, 119, 180), 2));

@@ -24,20 +24,20 @@ DOC_SNIPPET(graphs_line_styles, 600, 400)
         { QCPGraph::lsStepCenter, "lsStepCenter" } };
     const QList<QColor> colors { QColor(31, 119, 180), QColor(255, 127, 14), QColor(44, 160, 44),
                                  QColor(214, 39, 40), QColor(148, 103, 189) };
+    auto ax = customPlot->axisRect();
     for (int s = 0; s < styles.size(); ++s)
     {
         QVector<double> shifted = y;
         for (double& v : shifted)
             v += 3 * s;   // stack the graphs; impulses (s = 0) start from value 0
-        auto graph = customPlot->add<QCPGraph>()
-            .setData(x, shifted)
-            .setLineStyle(styles[s].first)
-            .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, 5))
-            .setPen(QPen(colors[s], 1.5))
-            .setName(styles[s].second);
+        ax->line(x, shifted,
+                 { .pen = QPen(colors[s], 1.5),
+                   .name = styles[s].second,
+                   .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle, 5) })
+            .setLineStyle(styles[s].first);
     }
-    customPlot->axisRect()->xAxis()->setRange(-0.5, 20);
-    customPlot->axisRect()->yAxis()->setRange(-1.5, 14);
+    ax->xAxis().setRange(-0.5, 20);
+    ax->yAxis().setRange(-1.5, 14);
     customPlot->legend->setVisible(true);
     // [/graphs_line_styles]
 }
@@ -58,16 +58,13 @@ DOC_SNIPPET(graphs_scatter, 600, 360)
         modelX[i] = i / 30.0;
         model[i] = std::exp(-modelX[i] / 4) * std::cos(modelX[i]);
     }
-    auto points = customPlot->add<QCPGraph>()
-        .setData(x, measured)
+    auto ax = customPlot->axisRect();
+    ax->line(x, measured,
+             { .name = "measurement",
+               .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle, QColor(31, 119, 180),
+                                               QColor(31, 119, 180, 60), 7) })
         .setLineStyle(QCPGraph::lsNone);
-    points->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, QColor(31, 119, 180),
-                                            QColor(31, 119, 180, 60), 7));
-    points->setName("measurement");
-    auto fit = customPlot->add<QCPGraph>()
-        .setData(modelX, model)
-        .setPen(QPen(QColor(214, 39, 40), 2))
-        .setName("model");
+    ax->line(modelX, model, { .pen = QPen(QColor(214, 39, 40), 2), .name = "model" });
     customPlot->rescaleAxes();
     customPlot->legend->setVisible(true);
     // [/graphs_scatter]
@@ -83,14 +80,11 @@ DOC_SNIPPET(graphs_fill_under, 600, 360)
         power[i] = std::exp(-std::pow((f[i] - 30) / 6, 2))
                    + 0.5 * std::exp(-std::pow((f[i] - 65) / 10, 2));
     }
-    auto spectrum = customPlot->add<QCPGraph>()
-        .setData(f, power)
-        .setPen(QPen(QColor(31, 119, 180), 1.5));
-    spectrum->setBrush(QColor(31, 119, 180, 70));   // a brush fills down to value 0
-    customPlot->axisRect()->xAxis()->setLabel("frequency (Hz)");
-    customPlot->axisRect()->yAxis()->setLabel("power");
-    customPlot->axisRect()->xAxis()->setRange(0, 100);
-    customPlot->axisRect()->yAxis()->setRange(0, 1.2);
+    auto ax = customPlot->axisRect();
+    ax->line(f, power, { .pen = QPen(QColor(31, 119, 180), 1.5) })
+        .setBrush(QColor(31, 119, 180, 70));   // a brush fills down to value 0
+    ax->xAxis().setLabel("frequency (Hz)").setRange(0, 100);
+    ax->yAxis().setLabel("power").setRange(0, 1.2);
     // [/graphs_fill_under]
 }
 
@@ -106,21 +100,15 @@ DOC_SNIPPET(graphs_channel_fill, 600, 360)
         upper[i] = mean[i] + spread;
         lower[i] = mean[i] - spread;
     }
-    auto low = customPlot->add<QCPGraph>()
-        .setData(t, lower)
-        .setPen(Qt::NoPen);
+    auto ax = customPlot->axisRect();
+    auto low = ax->line(t, lower, { .pen = QPen(Qt::NoPen) });
     low->removeFromLegend();
-    auto high = customPlot->add<QCPGraph>()
-        .setData(t, upper)
-        .setPen(Qt::NoPen);
+    auto high = ax->line(t, upper, { .pen = QPen(Qt::NoPen) });
     high->removeFromLegend();   // the band is the legend row, not its upper edge
-    customPlot->axisRect()->fillBetween(high, low,
-                                        { .brush = QColor(255, 127, 14, 70), // high over low
-                                          .name = QStringLiteral("±1σ") });
-    auto centre = customPlot->add<QCPGraph>()
-        .setData(t, mean)
-        .setPen(QPen(QColor(255, 127, 14), 2))
-        .setName("mean");
+    ax->fillBetween(high, low,
+                    { .brush = QColor(255, 127, 14, 70), // high over low
+                      .name = QStringLiteral("±1σ") });
+    ax->line(t, mean, { .pen = QPen(QColor(255, 127, 14), 2), .name = "mean" });
     customPlot->rescaleAxes();
     customPlot->legend->setVisible(true);
     // [/graphs_channel_fill]
@@ -140,7 +128,7 @@ DOC_CODE(fill_between_lines)
     ax->fillBetween(first, second,
                     { .brush = QColor(44, 160, 44, 76), // first line above second
                       .belowBrush = QColor(214, 39, 40, 76) });
-    customPlot->axisRect()->yAxis()->setRange(-0.1, 1.1);
+    ax->yAxis().setRange(-0.1, 1.1);
     // [/fill_between_lines]
 }
 
@@ -161,11 +149,12 @@ DOC_SNIPPET(graphs_owning, 600, 360)
     }
     std::vector<std::vector<std::int16_t>> columns(1);
     columns[0] = std::move(counts);
-    auto graph = customPlot->add<QCPGraph>();
-    graph->setData(std::move(time), std::move(columns));   // moved in, not copied
-    graph->setPen(QPen(QColor(31, 119, 180), 1));
-    customPlot->axisRect()->xAxis()->setLabel("time (s)");
-    customPlot->axisRect()->yAxis()->setLabel("counts");
+    customPlot->add<QCPGraph>()
+        .setData(std::move(time), std::move(columns))   // moved in, not copied
+        .setPen(QPen(QColor(31, 119, 180), 1));
+    auto ax = customPlot->axisRect();
+    ax->xAxis().setLabel("time (s)");
+    ax->yAxis().setLabel("counts");
     customPlot->rescaleAxes();
     // [/graphs_owning]
 }
@@ -212,16 +201,14 @@ DOC_SNIPPET(graphs_shared, 600, 420)
     auto overview = customPlot->add<QCPGraph>();
     overview->setDataSource(source);
 
-    auto* detailRect = new QCPAxisRect(customPlot);
-    customPlot->plotLayout()->addElement(1, 0, detailRect);
-    QCPAxis* detailX = detailRect->axis(QCPAxis::atBottom);
+    auto detailRect = customPlot->add<QCPAxisRect>(1, 0);
     auto detail = detailRect->add<QCPGraph>();
     detail->setDataSource(source);   // same points, no second copy
 
     overview->setPen(QPen(QColor(31, 119, 180), 1));
     detail->setPen(QPen(QColor(214, 39, 40), 1.5));
     customPlot->rescaleAxes();
-    detailX->setRange(40, 45);
+    detailRect->xAxis().setRange(40, 45);
     detail->rescaleValueAxis(false, true);
     // [/graphs_shared]
 }
@@ -241,12 +228,12 @@ DOC_SNIPPET(graphs_scatter_color, 600, 360)
         v[i] = std::sin(t[i]) * 3 + residual;
         color[i] = std::min(1.0, std::abs(residual) / 2.5);   // 0..1
     }
-    auto graph = customPlot->add<QCPGraph>()
+    customPlot->add<QCPGraph>()
         .setData(t, v)
-        .setLineStyle(QCPGraph::lsNone);
-    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5));
-    graph->setColorValues(std::move(color));
-    graph->setGradient(QCPColorGradient::gpViridis);
+        .setLineStyle(QCPGraph::lsNone)
+        .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5))
+        .setColorValues(std::move(color))
+        .setGradient(QCPColorGradient::gpViridis);
     customPlot->rescaleAxes();
     // [/graphs_scatter_color]
 }
@@ -264,13 +251,13 @@ DOC_SNIPPET(graphs_columns, 600, 360)
         field[1][i] = static_cast<float>(4 * std::cos(time[i] / 3));
         field[2][i] = static_cast<float>(1.5 * std::sin(time[i] * 2));
     }
-    auto b = customPlot->add<QCPGraph>();
-    b->setData(std::move(time), std::move(field));   // one column per component
-    b->setName("B (nT)");
-    b->setComponentNames({ "Bx", "By", "Bz" });
-    b->setComponentPens({ QPen(QColor(31, 119, 180), 1.5), QPen(QColor(44, 160, 44), 1.5),
-                          QPen(QColor(214, 39, 40), 1.5) });
-    customPlot->axisRect()->xAxis()->setLabel("time (s)");
+    customPlot->add<QCPGraph>()
+        .setData(std::move(time), std::move(field))   // one column per component
+        .setName("B (nT)")
+        .setComponentNames({ "Bx", "By", "Bz" })
+        .setComponentPens({ QPen(QColor(31, 119, 180), 1.5), QPen(QColor(44, 160, 44), 1.5),
+                            QPen(QColor(214, 39, 40), 1.5) });
+    customPlot->axisRect()->xAxis().setLabel("time (s)");
     customPlot->rescaleAxes();
     customPlot->legend->setVisible(true);
     // [/graphs_columns]
@@ -290,9 +277,9 @@ DOC_SNIPPET(graphs_component_fill, 600, 300)
     }
     auto graph = customPlot->add<QCPGraph>()
         .setData(std::move(time), std::move(rates))
-        .setName("count rate");
-    graph->setComponentNames({ "protons", "electrons" });
-    graph->setComponentPens({ QPen(QColor(31, 119, 180), 1.5), QPen(QColor(255, 127, 14), 1.5) });
+        .setName("count rate")
+        .setComponentNames({ "protons", "electrons" })
+        .setComponentPens({ QPen(QColor(31, 119, 180), 1.5), QPen(QColor(255, 127, 14), 1.5) });
     graph->setComponentFill(0, 0.0);   // down to 0, in the pen colour, see-through
     graph->setComponentFill(1, 0.0, QBrush(QColor(255, 127, 14, 40)));
     customPlot->rescaleAxes();
@@ -315,14 +302,16 @@ DOC_SNIPPET(graphs_component_band, 600, 300)
         columns[1][i] = columns[0][i] - spread;
         columns[2][i] = columns[0][i] + spread;
     }
-    auto model = customPlot->add<QCPGraph>().setData(std::move(time), std::move(columns));
-    model->setComponentNames({ "model", "low", "high" });
     const QColor blue(31, 119, 180);
-    model->setComponentPens({ QPen(blue, 2), QPen(blue.lighter(150), 0.5), QPen(blue.lighter(150), 0.5) });
-    customPlot->axisRect()->fillBetween(model, model,
-                                        { .brush = QColor(31, 119, 180, 60),
-                                          .firstComponent = 1, .secondComponent = 2,
-                                          .name = QStringLiteral("±spread") }); // low up to high
+    auto model = customPlot->add<QCPGraph>()
+        .setData(std::move(time), std::move(columns))
+        .setComponentNames({ "model", "low", "high" })
+        .setComponentPens({ QPen(blue, 2), QPen(blue.lighter(150), 0.5), QPen(blue.lighter(150), 0.5) });
+    auto ax = customPlot->axisRect();
+    ax->fillBetween(model, model,
+                    { .brush = QColor(31, 119, 180, 60),
+                      .firstComponent = 1, .secondComponent = 2,
+                      .name = QStringLiteral("±spread") }); // low up to high
     model->setComponentInLegend(1, false);  // the edges still draw, but have no legend row
     model->setComponentInLegend(2, false);
     customPlot->rescaleAxes();
@@ -346,15 +335,17 @@ DOC_SNIPPET(graphs_error_bars, 600, 300)
         columns[1][i] = columns[0][i] - error;   // the bounds, not the error sizes
         columns[2][i] = columns[0][i] + error;
     }
-    auto measured = customPlot->add<QCPGraph>().setData(std::move(x), std::move(columns));
-    measured->setComponentNames({ "measured", "lower", "upper" });
-    measured->setComponentLineStyle(0, QCPGraph::lsNone);
+    auto measured = customPlot->add<QCPGraph>()
+        .setData(std::move(x), std::move(columns))
+        .setComponentNames({ "measured", "lower", "upper" })
+        .setComponentLineStyle(0, QCPGraph::lsNone);
     measured->component(0).scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, 6);
     measured->setComponentErrorBars(0, 1, 2);   // also takes "lower" and "upper" out of the legend
     measured->setComponentVisible(1, false);     // draw the bounds as bars only, not as lines
     measured->setComponentVisible(2, false);
-    customPlot->axisRect()->xAxis()->setRange(-1, n);
-    customPlot->axisRect()->yAxis()->setRange(-0.6, 1.6);
+    auto ax = customPlot->axisRect();
+    ax->xAxis().setRange(-1, n);
+    ax->yAxis().setRange(-0.6, 1.6);
     customPlot->legend->setVisible(true);
     // [/graphs_error_bars]
 }
@@ -362,15 +353,15 @@ DOC_SNIPPET(graphs_error_bars, 600, 300)
 DOC_CODE(graphs_add_data)
 {
     // [graphs_add_data]
-    auto stream = customPlot->add<QCPGraph>()
-        .setData(std::vector<double>{ 0.0, 1.0 },
-                 std::vector<std::vector<double>>{ { 10.0, 11.0 }, { 4.0, 5.0 } });
-    // Appends rows to the source setData() built (double values only). Keys out of order are merged.
-    stream->addData(QVector<double>{ 3.0, 2.0 },
-                    std::vector<QVector<double>>{ { 13.0, 12.0 }, { 6.0, 7.0 } });
-    // One row, one value per component.
     const double row[] = { 14.0, 8.0 };
-    stream->addData(4.0, std::span<const double>(row, 2));
+    customPlot->add<QCPGraph>()
+        .setData(std::vector<double>{ 0.0, 1.0 },
+                 std::vector<std::vector<double>>{ { 10.0, 11.0 }, { 4.0, 5.0 } })
+        // Appends rows to the source setData() built (double values only). Keys out of order are merged.
+        .addData(QVector<double>{ 3.0, 2.0 },
+                 std::vector<QVector<double>>{ { 13.0, 12.0 }, { 6.0, 7.0 } })
+        // One row, one value per component.
+        .addData(4.0, std::span<const double>(row, 2));
     // [/graphs_add_data]
 }
 
@@ -385,23 +376,24 @@ DOC_SNIPPET(graphs_fill_to_graph, 600, 320)
         time[i] = i / 24.0;
         model[0][i] = 2.0 + std::sin(time[i]);
     }
-    auto curve = customPlot->add<QCPGraph>().setData(std::move(time), std::move(model));
-    curve->setName("model");
-    curve->setComponentPens({ QPen(QColor(31, 119, 180), 2) });
+    auto curve = customPlot->add<QCPGraph>()
+        .setData(std::move(time), std::move(model))
+        .setName("model")
+        .setComponentPens({ QPen(QColor(31, 119, 180), 2) });
 
     // The reference has its own, coarser grid and stops at key 9.
     std::vector<double> referenceKeys { 0.0, 1.5, 3.0, 4.5, 6.0, 7.5, 9.0 };
     std::vector<double> referenceValues { 3.4, 2.7, 3.6, 3.0, 3.5, 4.0, 3.2 };
     auto reference = customPlot->add<QCPGraph>()
-        .setData(referenceKeys, std::vector<std::vector<double>>{ referenceValues });
-    reference->setName("reference");
-    reference->setComponentPens({ QPen(QColor(214, 39, 40), 1.5) });
+        .setData(referenceKeys, std::vector<std::vector<double>>{ referenceValues })
+        .setName("reference")
+        .setComponentPens({ QPen(QColor(214, 39, 40), 1.5) });
 
     // The band is cropped to 0..9 and the reference is interpolated onto the model's keys.
-    customPlot->axisRect()->fillBetween(curve, reference,
-                                        { .brush = QColor(214, 39, 40, 60),
-                                          .name = QStringLiteral("band") });
-    customPlot->axisRect()->xAxis()->setLabel("time (s)");
+    auto ax = customPlot->axisRect();
+    ax->fillBetween(curve, reference,
+                    { .brush = QColor(214, 39, 40, 60), .name = QStringLiteral("band") });
+    ax->xAxis().setLabel("time (s)");
     customPlot->rescaleAxes();
     customPlot->legend->setVisible(true);
     // [/graphs_fill_to_graph]
@@ -431,8 +423,9 @@ DOC_SNIPPET(graphs_gaps, 600, 360)
         .setData(keys, values)
         .setPen(QPen(QColor(214, 39, 40), 2))
         .setName("QCPGraph, missing keys");
-    customPlot->axisRect()->xAxis()->setRange(0, 10);
-    customPlot->axisRect()->yAxis()->setRange(-1.5, 5);
+    auto ax = customPlot->axisRect();
+    ax->xAxis().setRange(0, 10);
+    ax->yAxis().setRange(-1.5, 5);
     customPlot->legend->setVisible(true);
     // [/graphs_gaps]
 }

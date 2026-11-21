@@ -13,11 +13,10 @@ DOC_SNIPPET(export_png, 600, 360)
         x[i] = (i - 200) / 10.0;
         y[i] = x[i] == 0 ? 1 : std::sin(x[i]) / x[i];
     }
-    auto graph = customPlot->add<QCPGraph>()
-        .setData(x, y)
-        .setPen(QPen(QColor(31, 119, 180), 2));
-    customPlot->axisRect()->xAxis()->setLabel("x");
-    customPlot->axisRect()->yAxis()->setLabel("sin(x) / x");
+    auto ax = customPlot->axisRect();
+    ax->line(x, y, { .pen = QPen(QColor(31, 119, 180), 2) });
+    ax->xAxis().setLabel("x");
+    ax->yAxis().setLabel("sin(x) / x");
     customPlot->rescaleAxes();
 
     QTemporaryDir dir;
@@ -36,13 +35,16 @@ DOC_SNIPPET(export_pdf, 600, 360)
         f[i] = 0.1 * std::pow(10.0, i / 100.0);
         power[i] = 1 / (1 + std::pow(f[i] / 3, 5.0 / 3.0 * 2));
     }
-    customPlot->axisRect()->line(f, power);
-    customPlot->axisRect()->xAxis()->setScale(QCPScale::log());
-    customPlot->axisRect()->yAxis()->setScale(QCPScale::log());
-    customPlot->axisRect()->xAxis()->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
-    customPlot->axisRect()->yAxis()->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
-    customPlot->axisRect()->xAxis()->setLabel("frequency (Hz)");
-    customPlot->axisRect()->yAxis()->setLabel("power");
+    auto ax = customPlot->axisRect();
+    ax->line(f, power);
+    ax->xAxis()
+        .setScale(QCPScale::log())
+        .setTicker(QSharedPointer<QCPAxisTickerLog>::create())
+        .setLabel("frequency (Hz)");
+    ax->yAxis()
+        .setScale(QCPScale::log())
+        .setTicker(QSharedPointer<QCPAxisTickerLog>::create())
+        .setLabel("power");
     customPlot->rescaleAxes();
 
     QTemporaryDir dir;
@@ -61,7 +63,7 @@ DOC_CODE(export_formats)
         x[i] = i;
         y[i] = std::sqrt(i) * std::sin(i / 8.0);
     }
-    auto graph = customPlot->add<QCPGraph>()
+    customPlot->add<QCPGraph>()
         .setData(x, y)
         .setLineStyle(QCPGraph::lsStepCenter)
         .setBrush(QColor(31, 119, 180, 50));
@@ -107,7 +109,8 @@ DOC_CODE(export_to_painter)
         t[i] = i / 100.0;
         v[i] = std::sin(t[i]) + 0.2 * std::sin(25 * t[i]);
     }
-    customPlot->axisRect()->line(t, v);
+    auto ax = customPlot->axisRect();
+    ax->line(t, v);
     customPlot->rescaleAxes();
 
     QImage figure(1200, 360, QImage::Format_ARGB32_Premultiplied);
@@ -115,7 +118,7 @@ DOC_CODE(export_to_painter)
     QCPPainter painter(&figure);
     customPlot->toPainter(&painter, 600, 360); // left panel: everything
     painter.translate(600, 0);
-    customPlot->axisRect()->xAxis()->setRange(4, 6);
+    ax->xAxis().setRange(4, 6);
     customPlot->toPainter(&painter, 600, 360); // right panel: a zoom
     painter.end();
 
