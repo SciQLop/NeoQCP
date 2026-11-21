@@ -224,7 +224,7 @@ DOC_SNIPPET(colormaps_gradients, 600, 560)
     yAxis.setTicker(names)
         .setRange(-0.6, presets.keyCount() - 0.4)
         .setRangeReversed(true);   // first preset on top
-    yAxis->setTickLength(0, 0);   // setTicks(false) would hide the names too
+    yAxis->setTickLength(0, 0);
     yAxis.setSubTicks(false);
     yAxis->grid()->setVisible(false);
     auto xAxis = ax->xAxis();

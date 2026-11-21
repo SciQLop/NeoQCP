@@ -42,6 +42,7 @@ DOC_SNIPPET(gallery_space_weather, 800, 560)
     field->setComponentNames({ "Bx", "By", "Bz", "|B|" });
     field->setComponentPens({ QPen(QColor(77, 166, 255), 1), QPen(QColor(102, 204, 102), 1),
                               QPen(QColor(255, 107, 107), 1), QPen(QColor(230, 230, 230), 1.5) });
+    auto fieldRect = customPlot->axisRect();
 
     // Ion energy spectrogram at 1 min: a cold 1 keV beam, then a hot, broad sheath.
     auto spectraRect = customPlot->add<QCPAxisRect>(1, 0);
@@ -79,14 +80,14 @@ DOC_SNIPPET(gallery_space_weather, 800, 560)
     auto dates = QSharedPointer<QCPAxisTickerDateTime>::create();
     dates->setDateTimeFormat("HH:mm");
     dates->setTimeZone(QTimeZone(QTimeZone::UTC));
-    auto fieldTime = customPlot->axisRect()->xAxis();
+    auto fieldTime = fieldRect->xAxis();
     auto spectraTime = spectraRect->xAxis();
     fieldTime.setTicker(dates).setTickLabels(false);
     spectraTime.setTicker(dates).linkTo(fieldTime);   // one time range for both panels
-    QCPAlignmentGroup::create({ customPlot->axisRect(), spectraRect }, QCP::msLeft);
+    QCPAlignmentGroup::create({ fieldRect, spectraRect }, QCP::msLeft);
 
     // The shock, marked on both panels.
-    for (QCPAxisRect* rect : QList<QCPAxisRect*> { customPlot->axisRect(), spectraRect })
+    for (QCPAxisRect* rect : QList<QCPAxisRect*> { fieldRect, spectraRect })
     {
         auto span = rect->add<QCPItemSpan>(Qt::Vertical);
         span->setRange(QCPRange(shock - 300, shock + 300));
@@ -95,16 +96,15 @@ DOC_SNIPPET(gallery_space_weather, 800, 560)
         span->setMovable(false);
     }
 
-    customPlot->axisRect()->yAxis()->setLabel("B [nT]");
+    fieldRect->yAxis()->setLabel("B [nT]");
     spectraRect->yAxis()->setLabel("ions [eV]");
     spectraTime.setLabel("2024-03-01 [UTC]");
     customPlot->legend->setVisible(true);
     customPlot->legend->item(0).as<QCPGroupLegendItem>()->setExpanded(true);
-    customPlot->axisRect()->insetLayout()->setInsetAlignment(customPlot->legend,
-                                                             Qt::AlignTop | Qt::AlignLeft);
+    fieldRect->insetLayout()->setInsetAlignment(customPlot->legend, Qt::AlignTop | Qt::AlignLeft);
     customPlot->setTheme(QCPTheme::dark(customPlot));
     customPlot->rescaleAxes();
-    customPlot->axisRect()->yAxis().setRange(-25, 40);
+    fieldRect->yAxis().setRange(-25, 40);
     // [/gallery_space_weather]
 }
 
@@ -394,9 +394,8 @@ DOC_SNIPPET(gallery_stock_chart, 800, 520)
         .setPen(QPen(QColor(255, 152, 0), 2))
         .setName("20-day average");
 
-    auto volumeRect = customPlot->add<QCPAxisRect>(1, 0);
-    customPlot->plotLayout()->setRowStretchFactors({ 3, 1 });
-    auto volumeTime = volumeRect->xAxis();
+    customPlot->setAxisRectGrid(2, 1, { .shareX = true, .rowStretch = { 3, 1 } });
+    auto volumeRect = customPlot->axisRect(1, 0);
     for (auto [keys, values, color] : { std::tuple { upDays, volumeUp, QColor(38, 166, 154, 160) },
                                         std::tuple { downDays, volumeDown, QColor(239, 83, 80, 160) } })
     {
@@ -411,10 +410,9 @@ DOC_SNIPPET(gallery_stock_chart, 800, 520)
     auto dates = QSharedPointer<QCPAxisTickerDateTime>::create();
     dates->setDateTimeFormat("MMM d");
     dates->setTimeZone(QTimeZone(QTimeZone::UTC));
-    auto ax = customPlot->axisRect();
-    ax->xAxis().setTicker(dates).setTickLabels(false);
-    volumeTime.setTicker(dates).linkTo(ax->xAxis());   // one time range for both panels
-    QCPAlignmentGroup::create({ ax, volumeRect }, QCP::msLeft | QCP::msRight);
+    auto ax = customPlot->axisRect(0, 0);
+    ax->xAxis()->setTicker(dates);   // both panels tick on the dates, the grid hides the upper labels
+    volumeRect->xAxis()->setTicker(dates);
 
     ax->yAxis()->setLabel("price");
     customPlot->legend->setVisible(true);
@@ -508,8 +506,8 @@ DOC_SNIPPET(gallery_fit_residuals, 680, 560)
     errors->setPen(QPen(QColor(31, 119, 180)));
     errors->removeFromLegend();
 
-    auto residualRect = customPlot->add<QCPAxisRect>(1, 0);
-    customPlot->plotLayout()->setRowStretchFactors({ 3, 1.2 });
+    customPlot->setAxisRectGrid(2, 1, { .shareX = true, .rowStretch = { 3, 1.2 } });
+    auto residualRect = customPlot->axisRect(1, 0);
     auto band = residualRect->add<QCPItemSpan>(Qt::Horizontal);   // the 1 sigma band
     band->setRange(QCPRange(-1, 1));
     band->setBrush(QColor(127, 127, 127, 45));
@@ -522,13 +520,10 @@ DOC_SNIPPET(gallery_fit_residuals, 680, 560)
         .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180), 5));
     residuals->removeFromLegend();
 
-    auto ax = customPlot->axisRect();
-    ax->xAxis()->setTickLabels(false);
+    auto ax = customPlot->axisRect(0, 0);
     ax->yAxis().setLabel(R"($x(t)$ [mm])").setRange(-4, 4.5);
-    ax->xAxis().setRange(0, 16);
     residualRect->yAxis().setLabel(R"($\Delta x / \sigma$)").setRange(-3.2, 3.2);
     residualRect->xAxis().setLabel(R"($t$ [s])").setRange(0, 16);
-    QCPAlignmentGroup::create({ customPlot->axisRect(), residualRect }, QCP::msLeft | QCP::msRight);
     customPlot->legend->setVisible(true);
     // [/gallery_fit_residuals]
 }
