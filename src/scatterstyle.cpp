@@ -359,7 +359,8 @@ void QCPScatterStyle::drawShape(QCPPainter* painter, const QPointF& pos) const
 */
 void QCPScatterStyle::drawShape(QCPPainter* painter, double x, double y) const
 {
-    // Qt asserts on a NaN handed to its arc code: a point the transform could not place is not drawn.
+    // A frame that maps can still fail one point (a value <= 0 on a log axis), and Qt asserts on the
+    // arcs it is given: a point that did not map is not drawn.
     if (!std::isfinite(x) || !std::isfinite(y))
         return;
     double w = mSize / 2.0;

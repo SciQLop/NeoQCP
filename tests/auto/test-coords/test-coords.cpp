@@ -49,6 +49,18 @@ int gMisuses = 0;
 
 void countMisuse(const char*, const char*) { ++gMisuses; }
 
+int gMessages = 0;
+
+QtMessageHandler gPreviousHandler = nullptr;
+
+void countMessage(QtMsgType type, const QMessageLogContext& context, const QString& message)
+{
+    if (type == QtWarningMsg || type == QtCriticalMsg || type == QtFatalMsg)
+        ++gMessages;
+    if (gPreviousHandler)
+        gPreviousHandler(type, context, message);
+}
+
 constexpr int kCanvasWidth = 200;
 constexpr int kCanvasHeight = 150;
 
@@ -972,4 +984,53 @@ void TestCoords::aPointThatMapsNowhereLandsAtTheOrigin()
     QVERIFY2(std::isfinite(offRect.x()) && std::isfinite(offRect.y()),
              "a log axis maps a non-positive point off the rect, not to NaN");
     QCOMPARE(item->start->pixelPosition(), offRect + QPointF(7, 9));
+}
+
+void TestCoords::aPlotWithNoSizeDrawsNoData()
+{
+    // A plot laid out smaller than its margins cannot place data. Every drawable that needs an axis
+    // must skip its recording then, instead of replaying NaN pixels: Qt warns on them, and aborts on
+    // the ones it hands to its arc code.
+    auto plot = std::make_unique<QCustomPlot>();
+    QCPAxisRect* ax = plot->axisRect();
+    ax->line(std::vector<double> { 0.0, 0.5, 1.0 }, std::vector<double> { 0.0, 0.5, 1.0 });
+    auto dots = ax->line(std::vector<double> { 0.25, 0.75 }, std::vector<double> { 0.75, 0.25 });
+    dots->setLineStyle(QCPGraph::lsNone);
+    dots->setPen(QPen(Qt::red));
+    dots->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 10));
+    ax->add<QCPBars>(std::vector<double> { 0.2, 0.6 }, std::vector<double> { 0.3, 0.7 })->setWidth(0.2);
+    auto low = ax->line(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.2, 0.2 });
+    auto high = ax->line(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.8, 0.8 });
+    ax->fillBetween(low, high, { .brush = QBrush(QColor(0, 0, 255, 40)) });
+    ax->text(QCP::Data { 0.5, 0.5 }, "in the data");
+    ax->ellipse(QCP::Data { 0.2, 0.2 }, QCP::Data { 0.8, 0.8 }, { .pen = QPen(Qt::blue) });
+    ax->annotation(QCP::Data { 0.9, 0.9 }, QCP::Data { 0.5, 0.5 }, "note");
+
+    plot->resize(200, 30);
+    plot->replot();
+    const QRect unsized = plot->axisRect()->rect();
+    QVERIFY2(unsized.width() < 1 || unsized.height() < 1, "an axis rect smaller than its margins has no area");
+
+    gPreviousHandler = qInstallMessageHandler(countMessage);
+    gMessages = 0;
+    plot->replot();
+    plot->toPixmap(200, 30);
+    qInstallMessageHandler(gPreviousHandler);
+    gPreviousHandler = nullptr;
+    QVERIFY2(gMessages == 0, "a plot with no size draws nothing, and says nothing, rather than drawing NaN");
+
+    ax->xAxis()->setRange(0, 1);
+    ax->yAxis()->setRange(0, 1);
+    plot->resize(400, 300);
+    plot->replot();
+    const QRect rect = plot->axisRect()->rect();
+    QVERIFY(!rect.isEmpty());
+    const QPointF dot(rect.left() + rect.width() * 0.25, rect.bottom() - rect.height() * 0.75);
+    const QImage shot = plot->toPixmap(400, 300).toImage();
+    int red = 0;
+    for (int y = qMax(0, int(dot.y()) - 6); y < qMin(shot.height(), int(dot.y()) + 7); ++y)
+        for (int x = qMax(0, int(dot.x()) - 6); x < qMin(shot.width(), int(dot.x()) + 7); ++x)
+            if (const QColor pixel = shot.pixelColor(x, y); pixel.red() > 120 && pixel.green() < 90)
+                ++red;
+    QVERIFY2(red > 0, "once the plot has a size, the data lands where it says");
 }

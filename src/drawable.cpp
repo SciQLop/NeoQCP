@@ -1255,6 +1255,10 @@ void QCPDrawnCore::paint(const QCPDrawable& object, QCPPainter& painter, const Q
     const QCPDrawFrame& frame = memoFrame(view, view.clip.translated(0, -1));
     if (!ensureRecording(object, painted, &frame))
         return;
+    // An axis rect of no size cannot place data: the recording would replay NaN pixels, and Qt
+    // aborts on the ones it hands to its arc code.
+    if (!frame.transform.valid() && qcpNeedsAxes(mState->recording))
+        return;
     QCPPlottableRhiLayer* plottables
         = painter.isExporting() ? nullptr : qcp::gpuLayer(view.plot, view.layer, false);
     QCPScatterRhiLayer* scatter = plottables ? view.plot->scatterRhiLayer(view.layer) : nullptr;

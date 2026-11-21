@@ -29,6 +29,7 @@ private slots:
     void ratioTransformMatchesPixels();
     void aRatioItemOnAnUnsizedPlotDoesNotAbort();
     void aRatioOverAnEmptyRectMapsItsCorner();
+    void aPlotWithNoSizeDrawsNoData();
     void mixingSpacesDoesNotCompile();
 };
 
