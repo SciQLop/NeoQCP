@@ -68,10 +68,6 @@ struct QCP_LIB_DECL QCPDrawnView
     //! clip area is a path (a polar disc); an item clipped to an axis rect keeps the painter's clip.
     bool clippedToFrame = false;
 
-    //! Whether the object has nothing to draw in: the area it measures in has no size yet. Such an
-    //! object draws nothing and reports nothing, since a plot not laid out is not a misuse.
-    bool inert = false;
-
     //! Whether the view names a frame at all: a system, or a pair of axes for the items.
     [[nodiscard]] bool framed() const { return system || (keyAxis && valueAxis); }
 };

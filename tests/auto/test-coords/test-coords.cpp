@@ -558,7 +558,7 @@ void TestCoords::ratioTransformMatchesPixels()
 void TestCoords::aRatioItemOnAnUnsizedPlotDoesNotAbort()
 {
     // A plot laid out smaller than its own margins has an axis rect with no area, and still draws:
-    // a ratio position in it is not a misuse, it simply has nowhere to land yet.
+    // a ratio position in it is not a misuse, it simply has nowhere to land yet but one pixel.
     auto plot = std::make_unique<QCustomPlot>();
     auto item = plot->add<QCPItemText>();
     item->position->setAxisRect(plot->axisRect());
@@ -566,23 +566,36 @@ void TestCoords::aRatioItemOnAnUnsizedPlotDoesNotAbort()
     item->position->setCoords(0.5, 0.25);
     item->setText("unsized");
 
-    bool empties = false;
-    for (const int edge : { 1, 4, 10, 20, 40 })
-    {
-        plot->resize(edge, edge);
-        const auto previous = qcp::setMisuseHandler(countMisuse);
-        gMisuses = 0;
-        plot->replot();
-        qcp::setMisuseHandler(previous);
-        const int reported = gMisuses;
-        if (plot->axisRect()->rect().isEmpty())
-        {
-            QVERIFY2(reported == 0, "an area too small to have one is not a misuse");
-            empties = true;
-            break;
-        }
-    }
-    QVERIFY2(empties, "an axis rect smaller than its margins has no area");
+    plot->resize(10, 10);
+    plot->replot();
+    QVERIFY2(plot->axisRect()->rect().isEmpty(), "an axis rect smaller than its margins has no area");
+
+    const auto previous = qcp::setMisuseHandler(countMisuse);
+    gMisuses = 0;
+    const QPointF corner = item->position->pixelPosition();
+    plot->toPixmap(0, 0);
+    const double distance = item->selectTest(corner, false);
+    qcp::setMisuseHandler(previous);
+    // The misuse report is latched once per process, so this test is the only one in the class's
+    // binary that reaches it; in a debug build reaching it at all would abort instead.
+    QVERIFY2(gMisuses == 0, "an area too small to have one is not a misuse, not even in a hit test");
+    QVERIFY2(qIsFinite(corner.x()) && qIsFinite(corner.y()), "an empty area still maps a ratio, to one pixel");
+    QVERIFY2(distance >= 0, "the item still draws and takes a click while it has nowhere to land");
+
+    auto line = plot->add<QCPItemLine>();
+    line->start->setType(QCPItemPosition::ptAbsolute);
+    line->start->setCoords(1, 1);
+    line->end->setType(QCPItemPosition::ptAbsolute);
+    line->end->setCoords(9, 9);
+    line->setPen(QPen(Qt::red, 2));
+    line->setClipToAxisRect(false);
+    const QImage shot = plot->toPixmap(10, 10).toImage();
+    int red = 0;
+    for (int y = 0; y < shot.height(); ++y)
+        for (int x = 0; x < shot.width(); ++x)
+            if (const QColor pixel = shot.pixelColor(x, y); pixel.red() > 150 && pixel.green() < 100)
+                ++red;
+    QVERIFY2(red > 0, "an item that needs no area still paints while the plot has no area");
 
     plot->resize(400, 300);
     plot->replot();
@@ -591,6 +604,17 @@ void TestCoords::aRatioItemOnAnUnsizedPlotDoesNotAbort()
     const QPointF expected(rect.left() + rect.width() * 0.5, rect.top() + rect.height() * 0.25);
     QVERIFY2(nearlyEqual(item->position->pixelPosition().x(), expected.x()), "ratio key");
     QVERIFY2(nearlyEqual(item->position->pixelPosition().y(), expected.y()), "ratio value");
+}
+
+void TestCoords::aRatioOverAnEmptyRectMapsItsCorner()
+{
+    const QCPRatioTransform ratio = QCPRatioTransform::fitted(QRectF(10, 20, 0, 0));
+    QVERIFY2(ratio.hasArea(), "a rect of no size is still an area to map through");
+    QVERIFY(!ratio.valid());
+    const QCP::Pixels mapped = ratio.map(QCP::AxisRatio { 0.5, 0.5 });
+    QVERIFY2(nearlyEqual(mapped.x, 10) && nearlyEqual(mapped.y, 20), "every fraction lands on the corner");
+    const QCP::AxisRatio back = ratio.inverse(QPointF(10, 20));
+    QVERIFY2(nearlyEqual(back.x, 0) && nearlyEqual(back.y, 0), "no size to divide by: no fraction back");
 }
 
 void TestCoords::mixingSpacesDoesNotCompile()

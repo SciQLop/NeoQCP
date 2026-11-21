@@ -597,18 +597,6 @@ QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip)
             view.axisRect = nullptr;
         }
     }
-    // An area that has not been laid out yet, or that was taken out of the layout, has no frame to
-    // place anything in: the item is inert, and says nothing.
-    if (view.area && view.area->rect().isEmpty())
-    {
-        view.inert = true;
-        view.system = nullptr;
-        view.area = nullptr;
-        view.clipArea = nullptr;
-        view.axisRect = nullptr;
-        view.keyAxis = nullptr;
-        view.valueAxis = nullptr;
-    }
     // A path-clipping area (a disc) bounds a clipped item's recording as its rect does: the replay
     // sets that clip and the painter adds the shape, as a plottable's frame always has.
     view.clippedToFrame = view.clipArea && view.clipArea->clipsToPath();

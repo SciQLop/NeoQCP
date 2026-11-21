@@ -28,6 +28,7 @@ private slots:
     void vector2dToPointStaysInThePixelRange();
     void ratioTransformMatchesPixels();
     void aRatioItemOnAnUnsizedPlotDoesNotAbort();
+    void aRatioOverAnEmptyRectMapsItsCorner();
     void mixingSpacesDoesNotCompile();
 };
 
