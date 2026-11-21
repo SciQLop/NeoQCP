@@ -290,6 +290,11 @@ QRect pixelBox(const QCPItemText& item)
         .adjusted(-2, -2, 2, 2);
 }
 
+int luminance(const QColor& colour)
+{
+    return (colour.red() + colour.green() + colour.blue()) / 3;
+}
+
 bool holdsColour(const QImage& image, const QRect& box, const QColor& colour)
 {
     const QRect area = box.intersected(image.rect());
@@ -297,12 +302,32 @@ bool holdsColour(const QImage& image, const QRect& box, const QColor& colour)
         for (int x = area.left(); x <= area.right(); ++x)
         {
             const QColor pixel = image.pixelColor(x, y);
-            if (qAbs(pixel.red() - colour.red()) <= 40
-                && qAbs(pixel.green() - colour.green()) <= 40
-                && qAbs(pixel.blue() - colour.blue()) <= 40)
+            if (qAbs(pixel.red() - colour.red()) <= 20
+                && qAbs(pixel.green() - colour.green()) <= 20
+                && qAbs(pixel.blue() - colour.blue()) <= 20)
                 return true;
         }
     return false;
+}
+
+int brightest(const QImage& image, const QRect& box)
+{
+    const QRect area = box.intersected(image.rect());
+    int bright = 0;
+    for (int y = area.top(); y <= area.bottom(); ++y)
+        for (int x = area.left(); x <= area.right(); ++x)
+            bright = qMax(bright, luminance(image.pixelColor(x, y)));
+    return bright;
+}
+
+int darkest(const QImage& image, const QRect& box)
+{
+    const QRect area = box.intersected(image.rect());
+    int dark = 255;
+    for (int y = area.top(); y <= area.bottom(); ++y)
+        for (int x = area.left(); x <= area.right(); ++x)
+            dark = qMin(dark, luminance(image.pixelColor(x, y)));
+    return dark;
 }
 } // namespace
 
@@ -339,8 +364,11 @@ void TestTheme::textColourOffAPlot()
 
 void TestTheme::aTextColourReachesThePicture()
 {
-    auto red = mPlot->axisRect()->text(QCP::Pixels { 40, 40 }, QStringLiteral("R"));
-    auto unset = mPlot->axisRect()->text(QCP::Pixels { 40, 110 }, QStringLiteral("U"));
+    for (const auto& axis : mPlot->axisRect()->axes())
+        axis->setVisible(false);
+
+    auto red = mPlot->axisRect()->text(QCP::Pixels { 110, 70 }, QStringLiteral("R"));
+    auto unset = mPlot->axisRect()->text(QCP::Pixels { 110, 130 }, QStringLiteral("U"));
     QFont large;
     large.setPointSize(24);
     large.setBold(true);
@@ -350,17 +378,66 @@ void TestTheme::aTextColourReachesThePicture()
 
     std::unique_ptr<QCPTheme> dark(QCPTheme::dark()), light(QCPTheme::light());
     mPlot->setTheme(dark.get());
-    const QImage darkShot = mPlot->toPixmap(240, 180).toImage();
+    const QImage darkShot = mPlot->toPixmap(240, 200).toImage();
     QVERIFY2(holdsColour(darkShot, pixelBox(*red), QColor(Qt::red)),
              "a text given red draws red on a dark theme");
     QVERIFY2(holdsColour(darkShot, pixelBox(*unset), dark->foreground()),
              "a text given no colour draws the dark foreground");
+    QVERIFY2(brightest(darkShot, pixelBox(*unset)) > 190,
+             "no dark ink inside it: it did not keep the light theme's colour");
 
     mPlot->setTheme(light.get());
-    const QImage lightShot = mPlot->toPixmap(240, 180).toImage();
+    const QImage lightShot = mPlot->toPixmap(240, 200).toImage();
     QVERIFY2(holdsColour(lightShot, pixelBox(*red), QColor(Qt::red)),
              "a text given red keeps it on a light theme");
     QVERIFY2(holdsColour(lightShot, pixelBox(*unset), light->foreground()),
-             "a text given no colour follows the light theme");
+             "a text given no colour draws the light foreground");
+    QVERIFY2(darkest(lightShot, pixelBox(*unset)) < 60,
+             "no light ink inside it: it did not keep the dark theme's colour");
     mPlot->setTheme(nullptr);
+}
+
+void TestTheme::aColourGivenOffAPlotIsKeptWhenPlaced()
+{
+    std::unique_ptr<QCPTheme> dark(QCPTheme::dark()), light(QCPTheme::light());
+    mPlot->setTheme(dark.get());
+
+    auto text = std::make_unique<QCPItemText>();
+    text->setColor(Qt::black);
+    text->setSelectedColor(Qt::blue);
+    const auto placed = mPlot->add(std::move(text));
+    QVERIFY(placed);
+    QCOMPARE(placed->color(), QColor(Qt::black));
+    QCOMPARE(placed->selectedColor(), QColor(Qt::blue));
+
+    mPlot->setTheme(light.get());
+    QCOMPARE(placed->color(), QColor(Qt::black));
+    QCOMPARE(placed->selectedColor(), QColor(Qt::blue));
+    mPlot->setTheme(nullptr);
+}
+
+void TestTheme::aColourEqualToTheThemeIsKeptAcrossASwitch()
+{
+    std::unique_ptr<QCPTheme> dark(QCPTheme::dark()), light(QCPTheme::light());
+    mPlot->setTheme(dark.get());
+    const auto text = mPlot->axisRect()->text(QCP::Pixels { 10, 10 }, QStringLiteral("t"));
+    text->setColor(dark->foreground());
+    text->setSelectedColor(dark->selection());
+
+    mPlot->setTheme(light.get());
+    QCOMPARE(text->color(), dark->foreground());
+    QCOMPARE(text->selectedColor(), dark->selection());
+    mPlot->setTheme(nullptr);
+}
+
+void TestTheme::aDeletedThemeLeavesBlackText()
+{
+    auto* dark = QCPTheme::dark();
+    mPlot->setTheme(dark);
+    const auto text = mPlot->axisRect()->text(QCP::Pixels { 10, 10 }, QStringLiteral("t"));
+    delete dark;
+
+    QCOMPARE(text->color(), QColor(Qt::black));
+    QCOMPARE(text->selectedColor(), QColor(Qt::blue));
+    QVERIFY(!mPlot->toPixmap(200, 150).isNull());
 }

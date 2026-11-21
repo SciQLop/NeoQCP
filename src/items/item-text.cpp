@@ -190,50 +190,58 @@ QCPItemText::QCPItemText()
 QCPItemText::~QCPItemText() { }
 
 /*!
-  Sets the color of the text.
+  Sets the color of the text. The colour is kept whatever the theme, including one equal to the
+  colour currently drawn; \ref colorChanged fires only when the colour drawn changes with it.
 */
 void QCPItemText::setColor(const QColor& color)
 {
-    if (color == this->color())
+    const QColor drawnBefore = this->color();
+    mColor = color;
+    if (color == drawnBefore)
         return;
     update();
-    mColor = color;
     qcpEmit(this, mParentPlot, &QCPItemText::colorChanged, this->color());
 }
 
 /*!
-  Sets the color of the text that will be used when the item is selected.
+  Sets the color of the text that will be used when the item is selected. Like \ref setColor, the
+  colour is kept whatever the theme.
 */
 void QCPItemText::setSelectedColor(const QColor& color)
 {
-    if (color == selectedColor())
+    const QColor drawnBefore = selectedColor();
+    mSelectedColor = color;
+    if (color == drawnBefore)
         return;
     update();
-    mSelectedColor = color;
     qcpEmit(this, mParentPlot, &QCPItemText::selectedColorChanged, selectedColor());
 }
 
-/*! \internal
+/*!
+  Returns the colour the text is drawn in: the one \ref setColor was given, else the plot's theme
+  foreground, else black off a plot.
 
-  The colour the text is drawn in: the one the caller set, else the plot's theme, else black off a
-  plot.
+  A theme deleted while the item still belongs to the plot leaves no foreground to read, so the
+  colour is black rather than a call through a dead handle.
 */
 QColor QCPItemText::color() const
 {
     if (mColor)
         return *mColor;
-    return mParentPlot ? mParentPlot->theme()->foreground() : QColor(Qt::black);
+    const QColor themed = mParentPlot ? mParentPlot->themeForeground() : QColor();
+    return themed.isValid() ? themed : QColor(Qt::black);
 }
 
-/*! \internal
-
-  As \ref color, for the selected colour: the caller's, the theme's selection, else blue.
+/*!
+  As \ref color, for the colour used while the item is selected: the one \ref setSelectedColor
+  was given, else the theme's selection, else blue off a plot.
 */
 QColor QCPItemText::selectedColor() const
 {
     if (mSelectedColor)
         return *mSelectedColor;
-    return mParentPlot ? mParentPlot->theme()->selection() : QColor(Qt::blue);
+    const QColor themed = mParentPlot ? mParentPlot->themeSelection() : QColor();
+    return themed.isValid() ? themed : QColor(Qt::blue);
 }
 
 /*!

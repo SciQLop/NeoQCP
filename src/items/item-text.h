@@ -132,7 +132,9 @@ public:
     QCPItemAnchor* const left;
 
 signals:
+    //! Not emitted when a theme change alters the colour drawn of a text given no colour.
     void colorChanged(const QColor& color);
+    //! As \ref colorChanged, for the selected colour.
     void selectedColorChanged(const QColor& selectedColor);
     void penChanged(const QPen& pen);
     void selectedPenChanged(const QPen& selectedPen);
