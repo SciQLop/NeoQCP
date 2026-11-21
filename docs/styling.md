@@ -31,7 +31,7 @@ A theme recolours what already exists when it is applied:
 - every axis of every axis rect: line, ticks, sub-ticks, tick labels and label, plus their selected versions;
 - the grids, sub-grids and zero lines;
 - the legend: background, border and text;
-- text elements, `QCPItemText` items and the axes of colour scales;
+- text elements, the colour a `QCPItemText` was never given, and the axes of colour scales;
 - the selection rectangle.
 
 It does not touch plottable pens and brushes, selection decorators, or items other than text.
@@ -41,6 +41,7 @@ Two things follow from "what already exists":
 
 - Elements you add after `setTheme()` keep their own default colours. Call `applyTheme()` once you have added them.
 - A colour you set yourself is overwritten the next time the theme is applied. Set your own colours after the theme.
+  A text item is the exception: the colour you set on it is kept, and the one you never set follows the theme when it draws.
 
 A plot starts with its own default theme, with the light colours. It is not applied at construction, but the classic QCustomPlot defaults are the same colours.
 

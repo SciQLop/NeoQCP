@@ -24,6 +24,10 @@ private slots:
     void applyThemePropagatesColorScaleAxis();
     void applyThemeReachesTheRectsOwnScale();
     void itemColorsGivenBeforeTheAdd();
+    void textColourSurvivesSetTheme();
+    void unsetTextColourFollowsTheTheme();
+    void textColourOffAPlot();
+    void aTextColourReachesThePicture();
     void busyIndicatorDefaults();
     void busyIndicatorLightFactory();
 

@@ -26,6 +26,8 @@
 #ifndef QCP_ITEM_TEXT_H
 #define QCP_ITEM_TEXT_H
 
+#include <optional>
+
 #include "../drawable.h"
 #include "../global.h"
 #include "../painting/draw-context.h"
@@ -72,9 +74,9 @@ public:
     virtual ~QCPItemText() override;
 
     // getters:
-    QColor color() const { return mColor; }
+    QColor color() const;
 
-    QColor selectedColor() const { return mSelectedColor; }
+    QColor selectedColor() const;
 
     QPen pen() const { return mPen; }
 
@@ -99,9 +101,6 @@ public:
     QMargins padding() const { return mPadding; }
 
     bool mathText() const { return mMathText; }
-
-    //! Fills the colours a caller never set: the plot's theme, applied when the item is placed.
-    void applyThemeColors(const QColor& color, const QColor& selectedColor);
 
     // setters;
     void setColor(const QColor& color);
@@ -150,10 +149,9 @@ signals:
 
 protected:
     // property members:
-    QColor mColor, mSelectedColor;
-    //! Whether each colour is still the constructor's default, and so the theme's to fill.
-    bool mColorFromTheme = true;
-    bool mSelectedColorFromTheme = true;
+    //! The colour the caller set; empty means the plot's theme, read when the item draws.
+    std::optional<QColor> mColor;
+    std::optional<QColor> mSelectedColor;
     QPen mPen, mSelectedPen;
     QBrush mBrush, mSelectedBrush;
     QFont mFont, mSelectedFont;

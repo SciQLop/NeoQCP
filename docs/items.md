@@ -345,5 +345,6 @@ Items are created on the `annotations` layer, above the data, whatever the curre
 `setLayer()` moves one anywhere else.
 {doc}`concepts` explains layers.
 
-When a theme is applied ({doc}`styling`), every `QCPItemText` takes the theme's foreground colour.
-Set custom text colours after the theme.
+When a theme is applied ({doc}`styling`), a `QCPItemText` with no colour of its own draws in the
+theme's foreground. A colour given to `setColor()` is kept whatever the theme; one never given
+follows the theme, read when the item draws.

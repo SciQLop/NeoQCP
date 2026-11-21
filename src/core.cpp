@@ -933,13 +933,6 @@ void QCustomPlot::applyTheme()
     };
     walkLayout(plotLayoutRaw());
 
-    for (auto* item : mItems) {
-        if (auto* textItem = qobject_cast<QCPItemText*>(item)) {
-            textItem->setColor(fg);
-            textItem->setSelectedColor(sel);
-        }
-    }
-
     if (mSelectionRect)
         mSelectionRect->setPen(recoloredPen(mSelectionRect->pen(), sel));
 
@@ -5745,11 +5738,6 @@ bool QCustomPlot::registerItem(QCPItem* item)
         item->setLayer(annotations);
     else if (!item->layer())
         item->setLayer(mCurrentLayer.data());
-    // The theme fills what the caller never set, so a colour chosen before the add survives it.
-    if (mTheme) {
-        if (auto* textItem = qobject_cast<QCPItemText*>(item))
-            textItem->applyThemeColors(mTheme->foreground(), mTheme->selection());
-    }
     return true;
 }
 

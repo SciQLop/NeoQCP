@@ -58,6 +58,9 @@ QCP::Pixels midpoint(const QPointF& first, const QPointF& second)
   setTextAlignment.
 
   The text may be rotated around the \a position point with \ref setRotation.
+
+  A colour given to \ref setColor is kept whatever the theme; one never given follows the plot's
+  theme, read when the item draws.
 */
 
 /*! \fn void QCPItemText::colorChanged(const QColor& color)
@@ -182,11 +185,6 @@ QCPItemText::QCPItemText()
     setSelectedPen(Qt::NoPen);
     setBrush(Qt::NoBrush);
     setSelectedBrush(Qt::NoBrush);
-    setColor(Qt::black);
-    setSelectedColor(Qt::blue);
-    // The two above are this item's defaults, not a choice: the theme may fill them.
-    mColorFromTheme = true;
-    mSelectedColorFromTheme = true;
 }
 
 QCPItemText::~QCPItemText() { }
@@ -196,8 +194,7 @@ QCPItemText::~QCPItemText() { }
 */
 void QCPItemText::setColor(const QColor& color)
 {
-    mColorFromTheme = false;
-    if (color == mColor)
+    if (color == this->color())
         return;
     update();
     mColor = color;
@@ -209,24 +206,34 @@ void QCPItemText::setColor(const QColor& color)
 */
 void QCPItemText::setSelectedColor(const QColor& color)
 {
-    mSelectedColorFromTheme = false;
-    if (color == mSelectedColor)
+    if (color == selectedColor())
         return;
     update();
     mSelectedColor = color;
     qcpEmit(this, mParentPlot, &QCPItemText::selectedColorChanged, selectedColor());
 }
 
-/*!
-  Sets the text and selected-text colours, each only if the caller never set it: what a plot's theme
-  fills when an item is placed. A colour chosen before the add wins over the theme.
+/*! \internal
+
+  The colour the text is drawn in: the one the caller set, else the plot's theme, else black off a
+  plot.
 */
-void QCPItemText::applyThemeColors(const QColor& color, const QColor& selectedColor)
+QColor QCPItemText::color() const
 {
-    if (mColorFromTheme)
-        setColor(color);
-    if (mSelectedColorFromTheme)
-        setSelectedColor(selectedColor);
+    if (mColor)
+        return *mColor;
+    return mParentPlot ? mParentPlot->theme()->foreground() : QColor(Qt::black);
+}
+
+/*! \internal
+
+  As \ref color, for the selected colour: the caller's, the theme's selection, else blue.
+*/
+QColor QCPItemText::selectedColor() const
+{
+    if (mSelectedColor)
+        return *mSelectedColor;
+    return mParentPlot ? mParentPlot->theme()->selection() : QColor(Qt::blue);
 }
 
 /*!
@@ -423,7 +430,7 @@ QCPTextStyle QCPItemText::textStyle() const
 {
     QCPTextStyle style;
     style.font = mSelected ? mSelectedFont : mFont;
-    style.color = mSelected ? mSelectedColor : mColor;
+    style.color = mSelected ? selectedColor() : color();
     style.pen = mSelected ? mSelectedPen : mPen;
     style.brush = mSelected ? mSelectedBrush : mBrush;
     style.alignment = mPositionAlignment;

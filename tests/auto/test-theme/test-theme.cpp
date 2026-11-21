@@ -280,3 +280,87 @@ void TestTheme::itemColorsGivenBeforeTheAdd()
     QCOMPARE(annotation->color(), theme->foreground());
     delete theme;
 }
+
+namespace
+{
+QRect pixelBox(const QCPItemText& item)
+{
+    return QRectF(item.topLeft->pixelPosition(), item.bottomRight->pixelPosition())
+        .toRect()
+        .adjusted(-2, -2, 2, 2);
+}
+
+bool holdsColour(const QImage& image, const QRect& box, const QColor& colour)
+{
+    const QRect area = box.intersected(image.rect());
+    for (int y = area.top(); y <= area.bottom(); ++y)
+        for (int x = area.left(); x <= area.right(); ++x)
+        {
+            const QColor pixel = image.pixelColor(x, y);
+            if (qAbs(pixel.red() - colour.red()) <= 40
+                && qAbs(pixel.green() - colour.green()) <= 40
+                && qAbs(pixel.blue() - colour.blue()) <= 40)
+                return true;
+        }
+    return false;
+}
+} // namespace
+
+void TestTheme::textColourSurvivesSetTheme()
+{
+    auto text = mPlot->axisRect()->text(QCP::Pixels { 10, 10 }, QStringLiteral("t"));
+    text->setColor(Qt::red);
+    std::unique_ptr<QCPTheme> dark(QCPTheme::dark()), light(QCPTheme::light());
+    mPlot->setTheme(dark.get());
+    QCOMPARE(text->color(), QColor(Qt::red));
+    mPlot->setTheme(light.get());
+    QCOMPARE(text->color(), QColor(Qt::red));
+    mPlot->setTheme(nullptr);
+}
+
+void TestTheme::unsetTextColourFollowsTheTheme()
+{
+    auto text = mPlot->axisRect()->text(QCP::Pixels { 10, 10 }, QStringLiteral("t"));
+    std::unique_ptr<QCPTheme> dark(QCPTheme::dark()), light(QCPTheme::light());
+    mPlot->setTheme(dark.get());
+    QCOMPARE(text->color(), dark->foreground());
+    QCOMPARE(text->selectedColor(), dark->selection());
+    mPlot->setTheme(light.get());
+    QCOMPARE(text->color(), light->foreground());
+    mPlot->setTheme(nullptr);
+}
+
+void TestTheme::textColourOffAPlot()
+{
+    QCPItemText text;
+    QCOMPARE(text.color(), QColor(Qt::black));
+    QCOMPARE(text.selectedColor(), QColor(Qt::blue));
+}
+
+void TestTheme::aTextColourReachesThePicture()
+{
+    auto red = mPlot->axisRect()->text(QCP::Pixels { 40, 40 }, QStringLiteral("R"));
+    auto unset = mPlot->axisRect()->text(QCP::Pixels { 40, 110 }, QStringLiteral("U"));
+    QFont large;
+    large.setPointSize(24);
+    large.setBold(true);
+    red->setFont(large);
+    unset->setFont(large);
+    red->setColor(Qt::red);
+
+    std::unique_ptr<QCPTheme> dark(QCPTheme::dark()), light(QCPTheme::light());
+    mPlot->setTheme(dark.get());
+    const QImage darkShot = mPlot->toPixmap(240, 180).toImage();
+    QVERIFY2(holdsColour(darkShot, pixelBox(*red), QColor(Qt::red)),
+             "a text given red draws red on a dark theme");
+    QVERIFY2(holdsColour(darkShot, pixelBox(*unset), dark->foreground()),
+             "a text given no colour draws the dark foreground");
+
+    mPlot->setTheme(light.get());
+    const QImage lightShot = mPlot->toPixmap(240, 180).toImage();
+    QVERIFY2(holdsColour(lightShot, pixelBox(*red), QColor(Qt::red)),
+             "a text given red keeps it on a light theme");
+    QVERIFY2(holdsColour(lightShot, pixelBox(*unset), light->foreground()),
+             "a text given no colour follows the light theme");
+    mPlot->setTheme(nullptr);
+}

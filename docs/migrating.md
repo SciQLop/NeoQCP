@@ -404,11 +404,11 @@ An item is clipped to the area it lands in unless it was told otherwise: `setCli
 before or after the add, and across a `take()`/`add()` round trip, keeps an item that draws over the
 axis margins unclipped.
 
-The theme fills only what nobody set: `QCPItemText` keeps a colour given before the add — in a
-`setColor()` call or in a subclass constructor — and the plot's theme colours the rest. The same
-holds for a colour map joining its rect's colour scale: a gradient or data range chosen with
-`setGradient()` or `setDataRange()` before the add is the one kept, and the scale fills what is
-still unset.
+The theme fills only what nobody set: a `QCPItemText` keeps the colour given to `setColor()` — before
+or after the add, in a subclass constructor too — whatever theme the plot later gets, and an unset one
+follows the current theme when it draws. The same holds for a colour map joining its rect's colour
+scale: a gradient or data range chosen with `setGradient()` or `setDataRange()` before the add is the
+one kept, and the scale fills what is still unset.
 
 An item outside a plot — built and not placed yet, or taken with `QCustomPlot::take()` — answers
 `(0, 0)` from its positions' `pixelPosition()`, and its hit test uses no selection tolerance. Nothing
