@@ -42,9 +42,19 @@
 #include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
-#include <QElapsedTimer>
+#include <QEventLoop>
 #include <QMessageBox>
 #include <QMetaEnum>
+
+#ifndef NEOQCP_EXAMPLE_SOURCE_DIR
+#define NEOQCP_EXAMPLE_SOURCE_DIR "."
+#endif
+
+// A demo image, found next to the sources: the demos load sun.png and friends by name.
+static QString demoImage(const char *name)
+{
+  return QDir(QStringLiteral(NEOQCP_EXAMPLE_SOURCE_DIR)).filePath(QLatin1String(name));
+}
 
 // The demos build (key, value) points; a graph takes the keys and the values as two columns.
 static void setGraphPoints(QCPGraph *graph, const QVector<QCPGraphData> &points)
@@ -371,7 +381,7 @@ void MainWindow::setupLineStyleDemo(QCustomPlot *customPlot)
 void MainWindow::setupScatterPixmapDemo(QCustomPlot *customPlot)
 {
   demoName = "Scatter Pixmap Demo";
-  customPlot->axisRect()->setBackground(QPixmap("./solarpanels.jpg"));
+  customPlot->axisRect()->setBackground(QPixmap(demoImage("solarpanels.jpg")));
   customPlot->add<QCPGraph>();
   customPlot->graph()->setLineStyle(QCPGraph::lsLine);
   QPen pen;
@@ -380,7 +390,7 @@ void MainWindow::setupScatterPixmapDemo(QCustomPlot *customPlot)
   pen.setWidthF(2.5);
   customPlot->graph()->setPen(pen);
   customPlot->graph()->setBrush(QBrush(QColor(255,200,20,70)));
-  customPlot->graph()->setScatterStyle(QCPScatterStyle(QPixmap("./sun.png")));
+  customPlot->graph()->setScatterStyle(QCPScatterStyle(QPixmap(demoImage("sun.png"))));
   // set graph name, will show up in legend next to icon:
   customPlot->graph()->setName("Data from Photovoltaic\nenergy barometer 2011");
   // set data:
@@ -485,7 +495,7 @@ void MainWindow::setupTextureBrushDemo(QCustomPlot *customPlot)
   
   // fill the area between graph 0 and graph 1, with the texture of the specified image:
   customPlot->axisRect()->fillBetween(customPlot->graph(0), customPlot->graph(1),
-                                     { .brush = QBrush(QPixmap("./balboa.jpg")) });
+                                     { .brush = QBrush(QPixmap(demoImage("balboa.jpg"))) });
   
   // generate data:
   QVector<double> x(250);
@@ -532,7 +542,7 @@ void MainWindow::setupMultiAxisDemo(QCustomPlot *customPlot)
   // will contain left maxwell-like function
   customPlot->addGraph(customPlot->yAxis, customPlot->xAxis);
   customPlot->graph(0)->setPen(QPen(QColor(255, 100, 0)));
-  customPlot->graph(0)->setBrush(QBrush(QPixmap("./balboa.jpg"))); // fill with texture of specified image
+  customPlot->graph(0)->setBrush(QBrush(QPixmap(demoImage("balboa.jpg")))); // fill with texture of specified image
   customPlot->graph(0)->setLineStyle(QCPGraph::lsLine);
   customPlot->graph(0)->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5));
   customPlot->graph(0)->setName("Left maxwell function");
@@ -541,7 +551,7 @@ void MainWindow::setupMultiAxisDemo(QCustomPlot *customPlot)
   // will contain bottom maxwell-like function with error bars
   customPlot->add<QCPGraph>();
   customPlot->graph(1)->setPen(QPen(Qt::red));
-  customPlot->graph(1)->setBrush(QBrush(QPixmap("./balboa.jpg"))); // same fill as we used for graph 0
+  customPlot->graph(1)->setBrush(QBrush(QPixmap(demoImage("balboa.jpg")))); // same fill as we used for graph 0
   customPlot->graph(1)->setLineStyle(QCPGraph::lsStepCenter);
   customPlot->graph(1)->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::red, Qt::white, 7));
   customPlot->graph(1)->setName("Bottom maxwell function");
@@ -1528,10 +1538,9 @@ void MainWindow::settleDemo()
 {
   if (!dataTimer.isActive())
     return;
-  QElapsedTimer clock;
-  clock.start();
-  while (clock.elapsed() < 2000)
-    QCoreApplication::processEvents();
+  QEventLoop settle;
+  QTimer::singleShot(2000, &settle, &QEventLoop::quit);
+  settle.exec();
   dataTimer.stop();
 }
 
@@ -1549,7 +1558,6 @@ void MainWindow::resetPlot()
   delete ui->customPlot;
   ui->customPlot = new QCustomPlot(ui->centralWidget);
   ui->verticalLayout->addWidget(ui->customPlot);
-  ui->customPlot->resize(800, 600);
   itemDemoPhaseTracer = nullptr;
 }
 

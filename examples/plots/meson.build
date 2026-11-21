@@ -5,5 +5,6 @@ plots = executable('plots',
   'mainwindow.cpp',
   'main.cpp',
   plots_moc_files,
-  dependencies: [NeoQCP_dep]
+  dependencies: [NeoQCP_dep],
+  cpp_args: ['-DNEOQCP_EXAMPLE_SOURCE_DIR="@0@"'.format(meson.current_source_dir())],
 )
