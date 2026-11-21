@@ -32,3 +32,9 @@ test('check-signals',
      python3,
      args: [meson.project_source_root() / 'tools' / 'check-signals.py',
             meson.project_source_root() / 'src'])
+
+# Guards the 3.0 call style: the 2.x spellings the migration removed stay out of the examples.
+test('check-old-idioms',
+     python3,
+     args: [meson.project_source_root() / 'tests' / 'check-old-idioms.py',
+            meson.project_source_root()])
