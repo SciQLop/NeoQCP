@@ -116,12 +116,12 @@ DOC_SNIPPET(systems_shear, 600, 420)
         key[i] = i * 0.1;
         value[i] = std::sin(key[i] * std::numbers::pi / 2.5);
     }
-    QCPGraph* wave = customPlot->addGraph(x, y);   // a QCPGraph: it joins the shear system
+    auto wave = customPlot->axisRect()->add<QCPGraph>();   // a QCPGraph: it joins the shear system
     wave->setData(key, value);
     wave->setPen(QPen(QColor(31, 119, 180), 2));
     wave->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, 5));
 
-    QCPGraph* steps = customPlot->addGraph(x, y);
+    auto steps = customPlot->axisRect()->add<QCPGraph>();
     steps->setData({ 1, 3, 5, 7, 9 }, { -0.8, -0.2, -0.6, 0.1, -0.4 });
     steps->setLineStyle(QCPGraph::lsStepLeft);
     steps->setPen(QPen(QColor(214, 39, 40), 2));

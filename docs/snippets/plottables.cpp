@@ -20,8 +20,8 @@ DOC_SNIPPET(plottables_curve, 480, 420)
     auto lissajous = customPlot->add<QCPCurve>();
     lissajous->setData(t, x, y);   // drawn in the order of t, not of x
     lissajous->setPen(QPen(QColor(148, 103, 189), 2));
-    customPlot->xAxis->setRange(-1.2, 1.2);
-    customPlot->yAxis->setRange(-1.2, 1.2);
+    customPlot->axisRect()->xAxis()->setRange(-1.2, 1.2);
+    customPlot->axisRect()->yAxis()->setRange(-1.2, 1.2);
     // [/plottables_curve]
 }
 
@@ -46,9 +46,9 @@ DOC_SNIPPET(plottables_bars_grouped, 600, 360)
     }
     auto ticker = QSharedPointer<QCPAxisTickerText>::create();
     ticker->setTicks(keys, { "Mon", "Tue", "Wed", "Thu", "Fri" });
-    customPlot->xAxis->setTicker(ticker);
-    customPlot->xAxis->setRange(0.4, 5.6);
-    customPlot->yAxis->setRange(0, 17);
+    customPlot->axisRect()->xAxis()->setTicker(ticker);
+    customPlot->axisRect()->xAxis()->setRange(0.4, 5.6);
+    customPlot->axisRect()->yAxis()->setRange(0, 17);
     customPlot->legend->setVisible(true);
     // [/plottables_bars_grouped]
 }
@@ -73,9 +73,9 @@ DOC_SNIPPET(plottables_bars_stacked, 600, 360)
     renewable->moveAbove(nuclear.get());
     for (QCPBars* bars : { fossil.get(), nuclear.get(), renewable.get() })
         bars->setPen(Qt::NoPen);
-    customPlot->xAxis->setRange(2018.4, 2024.6);
-    customPlot->yAxis->setRange(0, 135);   // headroom for the legend
-    customPlot->yAxis->setLabel("share (%)");
+    customPlot->axisRect()->xAxis()->setRange(2018.4, 2024.6);
+    customPlot->axisRect()->yAxis()->setRange(0, 135);   // headroom for the legend
+    customPlot->axisRect()->yAxis()->setLabel("share (%)");
     customPlot->legend->setVisible(true);
     // [/plottables_bars_stacked]
 }
@@ -97,9 +97,9 @@ DOC_SNIPPET(plottables_financial, 600, 360)
     candles->data()->set(QCPFinancial::timeSeriesToOhlc(time, price, 1.0));   // one bin per day
     candles->setChartStyle(QCPFinancial::csCandlestick);
     candles->setWidth(0.6);
-    customPlot->xAxis->setLabel("day");
+    customPlot->axisRect()->xAxis()->setLabel("day");
     customPlot->rescaleAxes();
-    customPlot->xAxis->scaleRange(1.05);
+    customPlot->axisRect()->xAxis()->scaleRange(1.05);
     // [/plottables_financial]
 }
 
@@ -125,7 +125,7 @@ DOC_SNIPPET(plottables_error_bars, 600, 360)
     errors->setData(error);   // error[i] belongs to point i, the same above and below
     errors->setPen(QPen(QColor(31, 119, 180)));
     customPlot->rescaleAxes();   // includes the error bars
-    customPlot->xAxis->setRange(0, 13);
+    customPlot->axisRect()->xAxis()->setRange(0, 13);
     // [/plottables_error_bars]
 }
 
@@ -139,10 +139,10 @@ DOC_SNIPPET(plottables_statistical_box, 600, 360)
     boxes->addData(3, 1.6, 2.5, 3.1, 3.6, 4.6, { 0.6 });
     auto ticker = QSharedPointer<QCPAxisTickerText>::create();
     ticker->setTicks({ 1, 2, 3 }, { "sensor A", "sensor B", "sensor C" });
-    customPlot->xAxis->setTicker(ticker);
-    customPlot->xAxis->setRange(0.4, 3.6);
-    customPlot->yAxis->setRange(0, 5);
-    customPlot->yAxis->setLabel("response time (ms)");
+    customPlot->axisRect()->xAxis()->setTicker(ticker);
+    customPlot->axisRect()->xAxis()->setRange(0.4, 3.6);
+    customPlot->axisRect()->yAxis()->setRange(0, 5);
+    customPlot->axisRect()->yAxis()->setLabel("response time (ms)");
     // [/plottables_statistical_box]
 }
 
@@ -169,8 +169,8 @@ DOC_SNIPPET(plottables_waterfall, 600, 420)
     for (int k = 0; k < traces; ++k)
         colors << QColor::fromHsvF(0.6 - 0.6 * k / (traces - 1), 0.8, 0.75);
     waterfall->setComponentColors(colors);
-    customPlot->xAxis->setLabel("frequency (Hz)");
-    customPlot->yAxis->setLabel("trace");
+    customPlot->axisRect()->xAxis()->setLabel("frequency (Hz)");
+    customPlot->axisRect()->yAxis()->setLabel("trace");
     customPlot->rescaleAxes();
     // [/plottables_waterfall]
 }
@@ -195,9 +195,9 @@ DOC_SNIPPET(plottables_intervals, 600, 240)
     timeline->setStackMode(QCPIntervals::skTime);   // overlaps go to a second row
     timeline->setData(std::move(c));
 
-    customPlot->yAxis->setVisible(false);
-    customPlot->xAxis->setRange(-4, 20);
-    customPlot->xAxis->setLabel("time (h)");
+    customPlot->axisRect()->yAxis()->setVisible(false);
+    customPlot->axisRect()->xAxis()->setRange(-4, 20);
+    customPlot->axisRect()->xAxis()->setLabel("time (h)");
     customPlot->legend->setVisible(true);
     customPlot->axisRect()->insetLayout()->setInsetAlignment(0, Qt::AlignBottom | Qt::AlignRight);
     // [/plottables_intervals]
@@ -229,8 +229,8 @@ DOC_SNIPPET(plottables_histogram, 600, 320)
     QObject::connect(histogram.get(), &QCPHistogram::histogramReady, customPlot, [customPlot] {
         customPlot->rescaleAxes();
     });
-    customPlot->xAxis->setLabel("value");
-    customPlot->yAxis->setLabel("density");
+    customPlot->axisRect()->xAxis()->setLabel("value");
+    customPlot->axisRect()->yAxis()->setLabel("density");
     customPlot->legend->setVisible(true);
     // [/plottables_histogram]
 }
@@ -250,8 +250,8 @@ DOC_SNIPPET(plottables_histogram_log, 600, 320)
     }
     using Source = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
 
-    customPlot->xAxis->setScale(QCPScale::log());   // the bins follow the key axis
-    customPlot->xAxis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
+    customPlot->axisRect()->xAxis()->setScale(QCPScale::log());   // the bins follow the key axis
+    customPlot->axisRect()->xAxis()->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
     auto histogram = customPlot->add<QCPHistogram>();
     histogram->setBins(40);
     histogram->setFixedRange(QCPRange(1, 1e4));   // values outside are not counted
@@ -260,8 +260,8 @@ DOC_SNIPPET(plottables_histogram_log, 600, 320)
     QObject::connect(histogram.get(), &QCPHistogram::histogramReady, customPlot, [customPlot] {
         customPlot->rescaleAxes();
     });
-    customPlot->xAxis->setLabel("energy (eV)");
-    customPlot->yAxis->setLabel("count");
+    customPlot->axisRect()->xAxis()->setLabel("energy (eV)");
+    customPlot->axisRect()->yAxis()->setLabel("count");
     // [/plottables_histogram_log]
 }
 

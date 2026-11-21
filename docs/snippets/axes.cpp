@@ -19,12 +19,12 @@ DOC_SNIPPET(axes_basics, 600, 360)
         .setData(temperature, depth)
         .setPen(QPen(QColor(31, 119, 180), 2));
 
-    customPlot->xAxis->setLabel("temperature [°C]");
-    customPlot->xAxis->setRange(0, 25);
-    customPlot->yAxis->setLabel("depth [m]");
-    customPlot->yAxis->setRange(0, 600);
-    customPlot->yAxis->setRangeReversed(true);   // depth grows downward
-    customPlot->yAxis->setPadding(15);           // extra blank space left of the label
+    customPlot->axisRect()->xAxis()->setLabel("temperature [°C]");
+    customPlot->axisRect()->xAxis()->setRange(0, 25);
+    customPlot->axisRect()->yAxis()->setLabel("depth [m]");
+    customPlot->axisRect()->yAxis()->setRange(0, 600);
+    customPlot->axisRect()->yAxis()->setRangeReversed(true);   // depth grows downward
+    customPlot->axisRect()->yAxis()->setPadding(15);           // extra blank space left of the label
     // [/axes_basics]
 }
 
@@ -41,7 +41,7 @@ DOC_SNIPPET(axes_log, 600, 360)
         .setData(frequency, power)
         .setPen(QPen(QColor(214, 39, 40), 2));
 
-    for (QCPAxis* axis : { customPlot->xAxis, customPlot->yAxis })
+    for (QCPAxis* axis : { customPlot->axisRect()->xAxis(), customPlot->axisRect()->yAxis() })
     {
         axis->setScale(QCPScale::log());
         axis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
@@ -49,8 +49,8 @@ DOC_SNIPPET(axes_log, 600, 360)
         axis->setNumberPrecision(0);
         axis->grid()->setSubGridVisible(true);
     }
-    customPlot->xAxis->setLabel("frequency [Hz]");
-    customPlot->yAxis->setLabel("power [nT²/Hz]");
+    customPlot->axisRect()->xAxis()->setLabel("frequency [Hz]");
+    customPlot->axisRect()->yAxis()->setLabel("power [nT²/Hz]");
     customPlot->rescaleAxes();
     // [/axes_log]
 }
@@ -68,25 +68,25 @@ DOC_SNIPPET(axes_extra_axis, 600, 360)
         humidity[i] = 60 - 20 * std::sin(phase);
     }
 
-    customPlot->yAxis2->setVisible(true);                                   // right axis
+    customPlot->axisRect()->axis(QCPAxis::atRight)->setVisible(true);                                   // right axis
     QCPAxis* humidityAxis = customPlot->axisRect()->addAxis(QCPAxis::atLeft);   // second left axis
     humidityAxis->grid()->setVisible(false);
 
     const QList<std::tuple<QCPAxis*, QVector<double>, QColor, QString>> series {
-        { customPlot->yAxis, temperature, QColor(214, 39, 40), "temperature [°C]" },
-        { customPlot->yAxis2, pressure, QColor(31, 119, 180), "pressure [hPa]" },
+        { customPlot->axisRect()->yAxis(), temperature, QColor(214, 39, 40), "temperature [°C]" },
+        { customPlot->axisRect()->axis(QCPAxis::atRight), pressure, QColor(31, 119, 180), "pressure [hPa]" },
         { humidityAxis, humidity, QColor(44, 160, 44), "humidity [%]" },
     };
     for (const auto& [axis, values, color, label] : series)
     {
-        auto graph = customPlot->add<QCPGraph>().setAxes(customPlot->xAxis, axis)
+        auto graph = customPlot->add<QCPGraph>().setAxes(customPlot->axisRect()->xAxis(), axis)
             .setData(hour, values)
             .setPen(QPen(color, 2));
         axis->setLabel(label);
         axis->setLabelColor(color);
         axis->setTickLabelColor(color);
     }
-    customPlot->xAxis->setLabel("hour");
+    customPlot->axisRect()->xAxis()->setLabel("hour");
     customPlot->rescaleAxes();
     // [/axes_extra_axis]
 }
@@ -142,11 +142,10 @@ DOC_SNIPPET(axes_latex, 600, 360)
         f[i] = 0.05 * i;                                                // 0 to 15 Hz
         response[i] = 1 / std::sqrt(std::pow(1 - f[i] * f[i] / 25, 2) + std::pow(0.2 * f[i] / 5, 2));
     }
-    customPlot->addGraph()->setData(f, response);
-    customPlot->graph()->setPen(QPen(QColor(148, 103, 189), 2));
+    customPlot->axisRect()->line(f, response, { .pen = QPen(QColor(148, 103, 189), 2) });
 
-    customPlot->xAxis->setLabel("frequency $f$ [Hz]");
-    customPlot->yAxis->setLabel(R"($\frac{\partial B_x}{\partial t}$ [nT$\cdot$s$^{-1}$])");
+    customPlot->axisRect()->xAxis()->setLabel("frequency $f$ [Hz]");
+    customPlot->axisRect()->yAxis()->setLabel(R"($\frac{\partial B_x}{\partial t}$ [nT$\cdot$s$^{-1}$])");
     customPlot->rescaleAxes();
     // [/axes_latex]
 }
@@ -160,10 +159,10 @@ DOC_SNIPPET(axes_long_label, 600, 300)
         t[i] = 0.05 * i;
         b[i] = 12 + 3 * std::sin(t[i]) + std::sin(7.3 * t[i]);
     }
-    customPlot->addGraph()->setData(t, b);
-    customPlot->yAxis->setLabel(
+    customPlot->axisRect()->line(t, b);
+    customPlot->axisRect()->yAxis()->setLabel(
         "magnetic field magnitude, fluxgate magnetometer, GSE frame, burst mode [nT]");
-    customPlot->xAxis->setLabel("time [s]");
+    customPlot->axisRect()->xAxis()->setLabel("time [s]");
     customPlot->rescaleAxes();
     // [/axes_long_label]
 }
@@ -173,7 +172,7 @@ DOC_SNIPPET(axes_linked, 600, 400)
     // [axes_linked]
     auto* lowerRect = new QCPAxisRect(customPlot);
     customPlot->plotLayout()->addElement(1, 0, lowerRect);
-    QCPAxis* upperX = customPlot->xAxis;
+    QCPAxis* upperX = customPlot->axisRect()->xAxis();
     QCPAxis* lowerX = lowerRect->axis(QCPAxis::atBottom);
 
     // Whichever x axis moves, the other one follows.
@@ -192,12 +191,16 @@ DOC_SNIPPET(axes_linked, 600, 400)
         position[i] = std::sin(t[i]) * std::exp(-t[i] / 6);
         speed[i] = (std::cos(t[i]) - std::sin(t[i]) / 6) * std::exp(-t[i] / 6);
     }
-    customPlot->addGraph(upperX, customPlot->yAxis)->setData(t, position);
-    customPlot->addGraph(lowerX, lowerRect->axis(QCPAxis::atLeft))->setData(t, speed);
-    customPlot->yAxis->setLabel("position");
+    customPlot->add<QCPGraph>()
+        .setAxes(upperX, customPlot->axisRect()->yAxis().get())
+        .setData(t, position);
+    customPlot->add<QCPGraph>()
+        .setAxes(lowerX, lowerRect->axis(QCPAxis::atLeft).get())
+        .setData(t, speed);
+    customPlot->axisRect()->yAxis()->setLabel("position");
     lowerRect->axis(QCPAxis::atLeft)->setLabel("speed");
     lowerRect->axis(QCPAxis::atLeft)->setRange(-1.1, 1.1);
-    customPlot->yAxis->setRange(-1.1, 1.1);
+    customPlot->axisRect()->yAxis()->setRange(-1.1, 1.1);
     lowerX->setLabel("time [s]");
 
     upperX->setRange(0, 10);   // the lower x axis follows
@@ -213,14 +216,14 @@ DOC_SNIPPET(axes_secondary_units, 600, 360)
         hour[i] = i;
         celsius[i] = 12 - 6 * std::cos(2 * std::numbers::pi * i / 24);
     }
-    customPlot->addGraph()->setData(hour, celsius);
-    customPlot->xAxis->setLabel("hour");
-    customPlot->yAxis->setLabel("temperature [°C]");
+    customPlot->axisRect()->line(hour, celsius);
+    customPlot->axisRect()->xAxis()->setLabel("hour");
+    customPlot->axisRect()->yAxis()->setLabel("temperature [°C]");
 
     // The right axis shows the left one's range in Fahrenheit.
-    customPlot->yAxis2->setVisible(true);
-    customPlot->yAxis2->setLabel("temperature [°F]");
-    customPlot->yAxis2->linkTo(customPlot->yAxis,
+    customPlot->axisRect()->axis(QCPAxis::atRight)->setVisible(true);
+    customPlot->axisRect()->axis(QCPAxis::atRight)->setLabel("temperature [°F]");
+    customPlot->axisRect()->axis(QCPAxis::atRight)->linkTo(customPlot->axisRect()->yAxis(),
                                [](double c) { return c * 9 / 5 + 32; },     // forward
                                [](double f) { return (f - 32) * 5 / 9; });  // inverse
     customPlot->rescaleAxes();
@@ -230,8 +233,8 @@ DOC_SNIPPET(axes_secondary_units, 600, 360)
 DOC_SNIPPET(axes_rescale_margin, 600, 360)
 {
     // [axes_rescale_margin]
-    customPlot->xAxis->setLabel("bin");
-    customPlot->yAxis->setLabel("counts");
+    customPlot->axisRect()->xAxis()->setLabel("bin");
+    customPlot->axisRect()->yAxis()->setLabel("counts");
     customPlot->add<QCPGraph>()
         .setData(QVector<double> { 0, 1, 2, 3, 4, 5, 6 },
                  QVector<double> { 2, 5, 3, 7, 4, 9, 10 })
@@ -240,7 +243,7 @@ DOC_SNIPPET(axes_rescale_margin, 600, 360)
 
     customPlot->rescaleAxes();                 // 5 % of the span blank on each side
 
-    customPlot->yAxis->setRescaleMargin(0.1);  // ten percent, on this axis only
-    customPlot->yAxis->rescale();
+    customPlot->axisRect()->yAxis()->setRescaleMargin(0.1);  // ten percent, on this axis only
+    customPlot->axisRect()->yAxis()->rescale();
     // [/axes_rescale_margin]
 }

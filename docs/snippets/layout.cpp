@@ -17,9 +17,8 @@ DOC_SNIPPET(layout_title, 600, 380)
         .setPen(QPen(QColor(31, 119, 180), 2));
     customPlot->rescaleAxes();
 
-    customPlot->plotLayout()->insertRow(0); // the axis rect moves down to row 1
-    auto* title = new QCPTextElement(customPlot, "Damped oscillation", QFont("sans", 12, QFont::Bold));
-    customPlot->plotLayout()->addElement(0, 0, title);
+    customPlot->axisRect()->setTitle("Damped oscillation",
+                                     QCPTextStyle { .font = QFont("sans", 12, QFont::Bold) });
     // [/layout_title]
 }
 
@@ -78,14 +77,10 @@ DOC_SNIPPET(layout_legend_inside, 600, 360)
         s[i] = std::sin(x[i]);
         c[i] = std::cos(x[i]);
     }
-    customPlot->addGraph()->setData(x, s);
-    customPlot->graph(0)->setName("sin(x)");
-    customPlot->graph(0)->setPen(QPen(QColor(31, 119, 180), 2));
-    customPlot->addGraph()->setData(x, c);
-    customPlot->graph(1)->setName("cos(x)");
-    customPlot->graph(1)->setPen(QPen(QColor(255, 127, 14), 2));
-    customPlot->xAxis->setRange(0, 2 * std::numbers::pi);
-    customPlot->yAxis->setRange(-1.2, 1.2);
+    customPlot->axisRect()->line(x, s, { .pen = QPen(QColor(31, 119, 180), 2), .name = "sin(x)" });
+    customPlot->axisRect()->line(x, c, { .pen = QPen(QColor(255, 127, 14), 2), .name = "cos(x)" });
+    customPlot->axisRect()->xAxis()->setRange(0, 2 * std::numbers::pi);
+    customPlot->axisRect()->yAxis()->setRange(-1.2, 1.2);
 
     customPlot->legend->setVisible(true);
     customPlot->axisRect()->insetLayout()->setInsetAlignment(0, Qt::AlignBottom | Qt::AlignLeft);
@@ -147,9 +142,7 @@ DOC_SNIPPET(layout_axis_rects, 720, 520)
             x[i] = i / 30.0;
             y[i] = std::sin(frequency * x[i]) * std::exp(-x[i] / 5);
         }
-        QCPGraph* graph = customPlot->addGraph(rect->axis(QCPAxis::atBottom),
-                                               rect->axis(QCPAxis::atLeft));
-        graph->setData(x, y);
+        auto graph = rect->add<QCPGraph>(x, y);
         graph->setPen(QPen(color, 2));
         graph->rescaleAxes();
     };
@@ -188,16 +181,14 @@ DOC_SNIPPET(layout_stacked_rects, 600, 460)
         ratio[i] = std::sin(t[i]);
         counts[i] = 40000 * (1 + std::cos(0.7 * t[i]));
     }
-    customPlot->addGraph()->setData(t, ratio);
-    QCPGraph* lowerGraph = customPlot->addGraph(lower->axis(QCPAxis::atBottom),
-                                                lower->axis(QCPAxis::atLeft));
-    lowerGraph->setData(t, counts);
+    customPlot->axisRect()->line(t, ratio);
+    auto lowerGraph = lower->add<QCPGraph>(t, counts);
     lowerGraph->setPen(QPen(QColor(255, 127, 14)));
     customPlot->rescaleAxes();
 
     QCPAlignmentGroup::create({ customPlot->axisRect(), lower }, QCP::msLeft | QCP::msRight);
 
-    QObject::connect(customPlot->xAxis, &QCPAxis::rangeChanged,
+    QObject::connect(customPlot->axisRect()->xAxis(), &QCPAxis::rangeChanged,
                      lower->axis(QCPAxis::atBottom), qOverload<const QCPRange&>(&QCPAxis::setRange));
     // [/layout_stacked_rects]
 }
