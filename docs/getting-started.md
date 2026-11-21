@@ -111,7 +111,7 @@ Include one header:
 ## A first plot
 
 `QCustomPlot` is a `QWidget`. Put it in a layout or a window like any other widget.
-It starts with one axis rect, holding a bottom `xAxis` and a left `yAxis`.
+It starts with one axis rect, with a bottom and a left axis: `axisRect()->xAxis()` and `axisRect()->yAxis()`.
 
 ```{literalinclude} snippets/getting-started.cpp
 :start-after: // [first_plot]

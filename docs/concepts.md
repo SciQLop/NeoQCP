@@ -31,27 +31,27 @@ You use it like any `QWidget`: put it in a layout, resize it, show it.
 To force a backend, set the `NEOQCP_RHI_BACKEND` environment variable to `opengl`, `vulkan`, `metal`, `d3d11` or `d3d12` before the widget is created.
 
 The widget owns every plottable, item and layout element added to it.
-Create them with `new` and the plot pointer, and never delete them yourself.
+Make them with `add<T>()` on the plot or on an axis rect (`new` with the plot pointer works too), and never delete them yourself.
 Remove them through the plot instead: `removePlottable()`, `removeItem()`, or `remove()` on their layout.
 
 ## The four default axes
 
-A new plot has one axis rect with four axes. The widget keeps a shortcut handle to each (see Handles below):
+A new plot has one axis rect with four axes. The axis rect hands them out:
 
-- `xAxis`: bottom, visible.
-- `yAxis`: left, visible.
-- `xAxis2`: top, hidden.
-- `yAxis2`: right, hidden.
+- `xAxis()`: bottom, visible.
+- `yAxis()`: left, visible.
+- `axis(QCPAxis::atTop)`: top, hidden.
+- `axis(QCPAxis::atRight)`: right, hidden.
 
-Call `setVisible(true)` on `xAxis2` or `yAxis2` to show them.
+Call `setVisible(true)` on the top or right axis to show it.
 `axisRect()->setupFullAxesBox(true)` shows all four at once, hides the top and right tick labels, and makes the top and right axes follow the bottom and left ones.
 
-`add<T>()` uses `xAxis` and `yAxis`.
-Pass other axes to plot against them, for example `customPlot->add<QCPGraph>().setAxes(customPlot->xAxis, customPlot->yAxis2)` for a second y scale on the right.
+`add<T>()` draws on the rect's bottom and left axes.
+Pass other axes to plot against them, for example `rect->add<QCPGraph>(rect->xAxis(), rect->axis(QCPAxis::atRight), x, y)` for a second y scale on the right.
 {doc}`axes` covers ranges, tickers and log scales.
 
-These shortcuts only point into the first axis rect.
-If you delete an axis, its shortcut tests false. Deleting the whole axis rect does the same to all four.
+`customPlot->axisRect()` is the default rect, cell (0, 0).
+If you delete an axis, a handle to it reports the object is gone; deleting the axis rect does the same to its four.
 
 ## Plottables, items and layout elements
 
@@ -109,7 +109,7 @@ Some getters stay raw, each for one reason:
 - Positions, anchors and the selection decorator are not `QObject`s, so no handle can watch them.
 - `interface1D()`, `QCPColorMapData`, `labelRenderer()` and the paint buffers and RHI layers are not plot-owned `QObject`s either.
 - Virtual getters that return a derived type, such as `linkSource()`, `moveTarget()` and the axis `area()`, and `takeAt()`, which gives the object away.
-- The graph family, such as `graph(i)`, `addGraph()`, `selectedGraphs()` and `graphs()`. They change with the graph classes.
+- A rect's `plottables()`, `graphs()` and `items()` give handles; `customPlot->plottable(i)`, `graph(i)` and `addGraph()` are the 2.x spellings, kept for old code.
 
 Signals still carry raw pointers.
 An object-typed property keeps its pointer type, and `QObject::property()` and `setProperty()` work as before.

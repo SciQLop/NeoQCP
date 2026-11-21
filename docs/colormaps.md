@@ -207,8 +207,8 @@ The choice sticks, before or after colour values.
 New colour values, new data, a move to another axis rect or to another plot never join the rect's scale again.
 The gradient example below does this for each stripe.
 
-You can also make a scale yourself, put it in the plot layout and attach it with `setColorScale()`, as in the first example.
-It replaces the rect's scale for that plottable, and stays through the same changes. {doc}`layout` explains layouts.
+You can also make a scale yourself, put it in a cell of the plot layout and attach it with `setColorScale()`.
+It replaces the rect's scale for that plottable, and stays through the same changes. {doc}`layout` shows it.
 
 Once attached, the map and the scale share three properties: the gradient, the data range and the data scale.
 Change one on either side and the other follows.
@@ -224,7 +224,7 @@ So attach the scale first, then set the gradient and the range. Or set them on t
 - `setBarWidth()` sets its thickness in pixels.
 - `setRangeDrag()` and `setRangeZoom()` let the user drag and zoom the data range with the mouse.
 
-A scale you put in the layout does not line up with the axis rect on its own; the rect's own scale does. Put both in a <a href="api/classQCPAlignmentGroup.html">QCPAlignmentGroup</a> on the top and bottom sides, as in the first example, to line their edges up.
+A scale you put in the layout does not line up with the axis rect on its own; the rect's own scale does. Put both in a <a href="api/classQCPAlignmentGroup.html">QCPAlignmentGroup</a> on the top and bottom sides, as `layout` shows, to line their edges up.
 
 `QCPColorScale::rescaleDataRange()` fits the scale to every map attached to it, classic or not.
 For a `QCPHistogram2D`, call it once the counts exist (after `finished`, see above).

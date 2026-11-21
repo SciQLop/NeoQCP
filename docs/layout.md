@@ -43,7 +43,7 @@ Its font is the top axis' label font at 1.2 times the size, in that axis' label 
 An empty title takes no room.
 In a grid of rects the rects of a row keep their data tops aligned, titled or not.
 
-A title over the whole plot is a text element in a row of its own:
+A title of its own style:
 
 ```{literalinclude} snippets/layout.cpp
 :start-after: // [layout_title]
@@ -54,10 +54,10 @@ A title over the whole plot is a text element in a row of its own:
 
 ![A plot with a bold title above it](images/layout-title.png)
 
-`insertRow(0)` adds an empty row at the top and shifts the rest down.
-`addElement(row, column, element)` puts the title in the empty cell.
-A <a href="api/classQCPTextElement.html">QCPTextElement</a> asks for just the height of its text, so the axis rect keeps the rest.
+`setTitle(text, style)` sets the font, colour and alignment in one call; `setTitle(text)` alone keeps the top axis' label font.
+The title asks for just the height of its text, so the axis rect keeps the rest.
 
+A title that has to react to the user is a <a href="api/classQCPTextElement.html">QCPTextElement</a>, either added to the layout yourself or reached through the rect's `titleElement()`.
 `QCPTextElement` also takes `$...$` spans and typesets them, like axis labels do.
 It can be made selectable with `setSelectable(QCP::stWhole)`, and emits `clicked()` and `doubleClicked()`.
 
@@ -73,7 +73,7 @@ It can be made selectable with `setSelectable(QCP::stWhole)`, and emits `clicked
 ![A legend with a title in the bottom-left corner](images/layout-legend-inside.png)
 
 The legend is element 0 of the axis rect's inset layout.
-`setInsetAlignment(0, ...)` moves it to another corner or side.
+`setInsetAlignment(customPlot->legend, ...)` moves it to another corner or side: it takes the element itself, so there is no index to keep.
 The inset layout keeps a 12 pixel margin around it.
 
 The inset layout has two placement modes, set per element with `setInsetPlacement()`:
@@ -124,7 +124,7 @@ The extra grid is only there for its margins: it keeps the legend border a few p
 ## Several axis rects
 
 Arranging axis rects is what the layout system is for.
-Create a <a href="api/classQCPAxisRect.html">QCPAxisRect</a> and add it to a cell.
+Create a <a href="api/classQCPAxisRect.html">QCPAxisRect</a> and add it to a cell, or ask the plot for one in that cell with `customPlot->add<QCPAxisRect>(row, column)`.
 
 ```{literalinclude} snippets/layout.cpp
 :start-after: // [layout_axis_rects]
@@ -136,9 +136,9 @@ Create a <a href="api/classQCPAxisRect.html">QCPAxisRect</a> and add it to a cel
 ![One wide axis rect on top, two smaller ones below](images/layout-axis-rects.png)
 
 - A grid cell holds one element. Cells do not span. To get one wide rect over two narrow ones, nest a grid in a cell, as here.
-- A new axis rect comes with four axes, the top and right ones hidden. `QCPAxisRect(customPlot, false)` creates one with no axes; add them with `addAxis()`.
-- `customPlot->xAxis` and friends only point into the first axis rect. For the others, ask the rect: `rect->axis(QCPAxis::atBottom)`.
-- Pass those axes to the handle (`plot->add<QCPGraph>().setAxes(rect->axis(QCPAxis::atLeft), rect->axis(QCPAxis::atBottom))`) to draw in that rect.
+- A new axis rect comes with four axes, the top and right ones hidden. `customPlot->add<QCPAxisRect>(row, column, false)` creates one with no axes; add them with `rect->add<QCPAxis>(QCPAxis::atBottom)`.
+- An axis belongs to its rect: `rect->xAxis()`, `rect->yAxis()`, and `rect->axis(QCPAxis::atTop)` for the other two. The plot's default rect is `customPlot->axisRect()`, cell (0, 0).
+- `rect->add<QCPGraph>(x, y)` draws in that rect, through its own bottom and left axes; `rect->add<QCPGraph>(key, value, x, y)` names two of its axes.
 
 Stretch factors share space between rows and columns:
 
@@ -159,8 +159,8 @@ Other grid tools:
 - `simplify()` removes empty rows and columns.
 - `clear()` deletes every element.
 
-Deleting the first axis rect deletes the axes that `xAxis`, `yAxis`, `xAxis2` and `yAxis2` point to; they become `nullptr`.
-The default legend lives in that rect too, and goes with it.
+Deleting an axis rect deletes its axes, so a handle to one of them reports the object is gone.
+The default legend lives in the first rect too, and goes with it.
 
 ## An inset
 
@@ -227,11 +227,9 @@ A member can be an axis rect, a colour scale or any other layout element, in one
 
 ### Stacked axis rects
 
-`setAxisRectGrid` does this, and shares the x axis, in one call (see "A grid of axis rects" above). By hand:
-
 Two axis rects stacked in a column rarely line up by themselves.
 Each one sizes its left margin to fit its own tick labels, and "80000" is wider than "1".
-A left/right group puts both left edges on the innermost of the two, and both right edges too.
+`setAxisRectGrid(rows, columns, { .shareX = true })` takes the edges and the shared range in one call:
 
 ```{literalinclude} snippets/layout.cpp
 :start-after: // [layout_stacked_rects]
@@ -242,11 +240,9 @@ A left/right group puts both left edges on the innermost of the two, and both ri
 
 ![Two stacked axis rects whose left and right edges line up](images/layout-stacked-rects.png)
 
-- Group the left and right sides for rects in a column. Group the top and bottom sides for rects in a row.
+- Group the left and right sides for rects in a column. Group the top and bottom sides for rects in a row. A grid does both for its cells.
 - A group aligns edges; it does not make margins equal. Stacked rows keep their own top and bottom margins.
-
-The `connect()` at the end makes the lower x axis follow the upper one.
-Panning or zooming the top rect then moves both.
+- `shareX` links the lower x axis to the upper one and hides the lower tick labels, so panning or zooming either rect moves both.
 
 ## Place a colour scale
 
@@ -265,6 +261,7 @@ It goes in a cell next to the axis rect, usually on the right.
 - The colour scale sets its own width from its bar width and axis labels. The axis rect takes the rest of the row.
 - `setType(QCPAxis::atBottom)` or `atTop` makes it horizontal; put it in a row above or below instead.
 - Without the alignment group, the scale bar would not match the height of the data area.
+- An axis rect offers a scale of its own: `rect->colorScale()` puts the bar in the rect's right margin, which is what most plots want. Ask for a scale of its own, as here, when the bar belongs in a cell of the layout, so the plot and the bar size separately.
 
 {doc}`colormaps` covers colormaps and gradients.
 

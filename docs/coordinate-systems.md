@@ -6,8 +6,8 @@ Every plottable and every item draws in one.
 
 NeoQCP ships two:
 
-- `QCPCartesianSystem`: a key axis and a value axis of an axis rect. It is what `addGraph()` and the 2.x
-  axis-pair constructors give you.
+- `QCPCartesianSystem`: a key axis and a value axis of an axis rect. It is what `ax->line()` and the
+  rect's `add<T>()` give you.
 - `QCPPolarSystem`: the angular and radial axes of a `QCPPolarArea` (see [Polar plots](polar.md)).
 
 You can write your own: a skewed frame, a ternary diagram, a Smith chart.

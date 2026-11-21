@@ -28,7 +28,7 @@ It replaces it: clear the plot layout, then add the polar area in its place.
 
 ![Three microphone pickup patterns](images/polar-basic.png)
 
-- `plotLayout()->clear()` deletes the default axis rect, with its four axes and the legend. `xAxis`, `yAxis` and `legend` become null.
+- `plotLayout()->clear()` deletes the default axis rect, with its four axes and the legend. There is no `axisRect()` left to ask, and `customPlot->legend` is null.
 - `area->add<QCPPolarGraph>()` creates a graph on the area's first radial axis. It is an ordinary plottable: the plot owns it, lists it, puts it in the legend, and `plot.remove(graph)` deletes it.
 - `setData(angles, radii)` copies the points. The angles are in the angular axis' coordinates: degrees here.
 - `setPen()`, `setBrush()` and `setScatterStyle()` work as on a `QCPGraph`. A brush fills the closed curve.

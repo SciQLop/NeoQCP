@@ -8,11 +8,11 @@ This page covers <a href="api/classQCPAxis.html">QCPAxis</a>: its range and scal
 
 A new `QCustomPlot` has one axis rect with four axes, one on each side:
 
-- `xAxis` at the bottom and `yAxis` on the left. They are visible, with a grid.
-- `xAxis2` at the top and `yAxis2` on the right. They are hidden, and their grids too.
+- `xAxis()` at the bottom and `yAxis()` on the left. They are visible, with a grid.
+- `axis(QCPAxis::atTop)` and `axis(QCPAxis::atRight)`. They are hidden, and their grids too.
 
-They are plain pointers into the default axis rect, kept for convenience.
-`add<T>()` uses `xAxis` and `yAxis` unless told otherwise.
+An axis belongs to its axis rect, so the rect hands it out.
+`add<T>()` draws on the rect's bottom and left axes unless told otherwise.
 Show the other two with `setVisible(true)`.
 `axisRect()->setupFullAxesBox(true)` shows all four at once and links the top and right axes to the bottom and left ones.
 
@@ -265,7 +265,7 @@ It is drawn whole, even if it overflows the axis.
 ## Linking axes
 
 Axes are QObjects. When a range changes, the axis emits `rangeChanged`. `setRange` is a slot.
-Connect one to the other, and the second axis follows the first.
+Connect one to the other, and the second axis follows the first; `linkTo()` does it in one call.
 
 ```{literalinclude} snippets/axes.cpp
 :start-after: // [axes_linked]
@@ -276,9 +276,11 @@ Connect one to the other, and the second axis follows the first.
 
 ![Two plots sharing one time range](images/axes-linked.png)
 
-- `setRange` is overloaded, so `QOverload<const QCPRange&>::of` picks the range version. `rangeChanged`
-  has a single signature, `(newRange, oldRange)`, so `&QCPAxis::rangeChanged` connects directly.
-- Connecting both ways is safe. `setRange()` does nothing when the range does not change, so the signals stop after one round.
+- `linkTo(source)` follows the source's range and its scale, and keeps the link one way: the source does not follow back.
+- `QObject::connect(source, &QCPAxis::rangeChanged, target, qOverload<const QCPRange&>(&QCPAxis::setRange))` is the same follow by hand; it passes no scale. `setRange` is overloaded, so `qOverload` picks the range version; `rangeChanged` has one signature, `(newRange, oldRange)`.
+- Following both ways is safe. `setRange()` does nothing when the range does not change, so the signals stop after one round.
+- The user can pan and zoom either plot, the other one follows. {doc}`interactions` covers range dragging and zooming.
+- The alignment group keeps the two axis rects aligned when their tick labels have different widths. {doc}`layout` explains alignment groups.
 - The user can pan and zoom either plot, the other one follows. {doc}`interactions` covers range dragging and zooming.
 - The alignment group keeps the two axis rects aligned when their tick labels have different widths. {doc}`layout` explains alignment groups.
 

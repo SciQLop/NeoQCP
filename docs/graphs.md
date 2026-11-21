@@ -15,8 +15,8 @@ A second argument styles it: `ax->line(x, y, { .pen = QPen(Qt::red, 2), .name = 
 with a `.scatterStyle` draws markers only.
 
 For a graph you place yourself, `ax->add<QCPGraph>()` makes an empty one on the same axes, and `setData()` takes
-two `QVector<double>`, keys and values. `addGraph()` does the same and names the graph "Graph 1", "Graph 2" and
-so on. `graph(i)`, `graphs()` and `selectedGraphs()` return handles to the graphs of the plot.
+two `QVector<double>`, keys and values. `graph(i)` and `selectedGraphs()` return handles to the graphs of the plot,
+and so does `ax->graphs()` for the graphs of one rect.
 
 - `setData()` copies the points and replaces what was there.
 - The points are sorted by key, unless you pass `alreadySorted = true`.

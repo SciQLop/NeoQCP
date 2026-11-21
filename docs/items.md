@@ -167,7 +167,7 @@ What the numbers mean depends on the position type, set with `setType()`:
 ![Text items placed in data, axis rect and widget coordinates](images/items-positions.png)
 
 - `setTypeX()` and `setTypeY()` mix types. The event label above follows the data along x, and stays near the top of the axis rect along y.
-- Plot coordinates use `customPlot->xAxis` and `customPlot->yAxis` by default. `setAxes()` picks other axes, for example `yAxis2`. Both axes must belong to the same axis rect.
+- Plot coordinates use the bottom and left axes of the item's rect by default. `setAxes()` picks other axes, for example the rect's `axis(QCPAxis::atRight)`. Both axes must belong to the same axis rect.
 - Behind `setAxes()`, a position is bound to a coordinate system: `setSystem(area->system(key, value))` does the same for any area, a polar area included. `system()` returns it.
 - The ratio and axis-rect types use the first axis rect by default. `setAxisRect()` picks another; `setArea()` does the same for any area. Binding a system also takes its area.
 - A position given one axis only (`setAxes(nullptr, axis)`) keeps that axis and has no system, as in 2.x.
