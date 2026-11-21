@@ -2823,6 +2823,51 @@ void TestQCPAxisRect::anInsetTakesItsElementToAlign()
   QCOMPARE(insets->insetAlignment(0), Qt::AlignBottom | Qt::AlignRight);
 }
 
+void TestQCPAxisRect::aClearedTitleComesBackWhenItsElementIsWritten()
+{
+  QCPAxisRect *ar = mPlot->axisRect();
+  QSignalSpy changed(ar, &QCPAxisRect::titleChanged);
+
+  ar->setTitle(QStringLiteral("a"));
+  const auto title = ar->titleElement();
+  QVERIFY(title);
+  QVERIFY2(title->visible(), "a title with text draws");
+  QCOMPARE(changed.count(), 1);
+
+  ar->setTitle(QString());
+  QCOMPARE(changed.count(), 2);
+  QVERIFY2(!title->visible(), "a cleared title draws nothing");
+
+  title->setText(QStringLiteral("x"));
+  QVERIFY2(title->visible(), "a title written after a clear draws again");
+  QCOMPARE(ar->title(), QStringLiteral("x"));
+  QCOMPARE(changed.count(), 3);
+
+  title.remove();
+  QCOMPARE(ar->title(), QString());
+  ar->setTitle(QStringLiteral("y"));
+  QCOMPARE(ar->title(), QStringLiteral("y"));
+  QVERIFY2(ar->titleElement()->visible(), "a title set after the element went draws");
+}
+
+void TestQCPAxisRect::aTitleElementHearsADoubleClick()
+{
+  QCPAxisRect *ar = mPlot->axisRect();
+  ar->setTitle(QStringLiteral("click me"));
+  const auto title = ar->titleElement();
+  title->setSelectable(QCP::stWhole);
+  mPlot->resize(400, 300);
+  mPlot->replot();
+
+  QVERIFY2(title->visible(), "the title draws");
+  const QPointF centre = title->rect().center();
+  QVERIFY2(centre.x() > 0 && centre.y() > 0, "the title has a place on the plot");
+
+  QSignalSpy clicked(title.get(), &QCPTextElement::doubleClicked);
+  QTest::mouseDClick(mPlot, Qt::LeftButton, Qt::NoModifier, centre.toPoint());
+  QCOMPARE(clicked.count(), 1);
+}
+
 void TestQCPAxisRect::aTitleElementIsTheOneTheTitleMade()
 {
   QCPAxisRect *ar = mPlot->axisRect();

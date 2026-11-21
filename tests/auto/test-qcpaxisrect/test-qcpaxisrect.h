@@ -37,6 +37,8 @@ private slots:
   void axesChainTheirSetters();
   void aLinkToADeadHandleIsReported();
   void aTitleElementIsTheOneTheTitleMade();
+  void aClearedTitleComesBackWhenItsElementIsWritten();
+  void aTitleElementHearsADoubleClick();
   void anInsetTakesItsElementToAlign();
   void shortcutsChainTheirSetters();
   void aPlottableTakesItsAxesAsHandles();

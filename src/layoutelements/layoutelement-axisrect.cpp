@@ -1236,14 +1236,14 @@ void QCPAxisRect::setTitle(const QString& title)
         if (QCPLayer* layer = decorationLayer())
             mTitle->setLayer(layer);
         connect(mTitle, &QCPTextElement::textChanged, this,
-                [this](const QString&) {
+                [this](const QString& text) {
+                    mTitle->setVisible(!text.isEmpty());
                     markLayoutAppearanceDirty();
                     qcpEmitCurrent(this, mParentPlot, &QCPAxisRect::titleChanged,
                                    [this] { return this->title(); });
                 });
     }
     mTitle->setText(title);
-    mTitle->setVisible(!title.isEmpty());
     markLayoutAppearanceDirty();
 }
 
