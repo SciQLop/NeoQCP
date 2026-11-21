@@ -46,14 +46,14 @@ class QCPScatterStyle;
 */
 struct QCP_LIB_DECL QCPTextStyle
 {
-    QFont font;
-    QColor color; //!< the glyphs; an invalid colour means the foreground of whoever draws them
+    QFont font = { };
+    QColor color = { }; //!< the glyphs; an invalid colour means the foreground of whoever draws them
     QPen pen = Qt::NoPen; //!< the box's border
     QBrush brush = Qt::NoBrush; //!< the box's background
     Qt::Alignment alignment = Qt::AlignLeft | Qt::AlignTop;
     int textFlags = Qt::AlignLeft; //!< how the glyphs are measured and drawn inside the box
     double rotationDegrees = 0.0;
-    QMarginsF padding;
+    QMarginsF padding = { };
     bool mathText = false;
 
     bool operator==(const QCPTextStyle&) const = default;

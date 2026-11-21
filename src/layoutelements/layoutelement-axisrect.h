@@ -101,9 +101,9 @@ class QCPAxisRectOps;
 */
 struct QCPLineOptions
 {
-    std::optional<QPen> pen;
-    QString name;
-    QCPScatterStyle scatterStyle;
+    std::optional<QPen> pen = std::nullopt;
+    QString name = { };
+    QCPScatterStyle scatterStyle = { };
 };
 
 /*!
@@ -116,11 +116,11 @@ struct QCPLineOptions
 */
 struct QCPFillOptions
 {
-    QBrush brush;
-    std::optional<QBrush> belowBrush;
+    QBrush brush = { };
+    std::optional<QBrush> belowBrush = std::nullopt;
     int firstComponent = 0;
     int secondComponent = 0;
-    QString name;
+    QString name = { };
 };
 
 /*!
@@ -128,8 +128,8 @@ struct QCPFillOptions
 */
 struct QCPShapeOptions
 {
-    QPen pen;
-    QBrush brush;
+    QPen pen = { };
+    QBrush brush = { };
 };
 
 /*!
@@ -144,11 +144,11 @@ struct QCPShapeOptions
 */
 struct QCPAnnotationOptions
 {
-    QCPConnector connector;
-    QPen pen;
-    QCPLineEnding head;
-    QCP::PixelLength shrink;
-    QCPTextStyle textStyle;
+    QCPConnector connector = { };
+    QPen pen = { };
+    QCPLineEnding head = { };
+    QCP::PixelLength shrink = { };
+    QCPTextStyle textStyle = { };
 };
 
 /*!

@@ -28,8 +28,8 @@ struct QCPAxisRectGridOptions
 {
     bool shareX = false;
     bool shareY = false;
-    QList<double> rowStretch;
-    QList<double> columnStretch;
+    QList<double> rowStretch = { };
+    QList<double> columnStretch = { };
 };
 
 /*! \internal

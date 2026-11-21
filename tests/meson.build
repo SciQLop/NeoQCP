@@ -17,6 +17,16 @@ subdir('manual')
 subdir('big_data_for_tracy')
 subdir('perf')
 
+# The documented option style is a partial designated initialiser: a member without a default of its
+# own makes a user's program warn under -Wextra, so this target builds that form with the warning as
+# an error.
+initialisers = executable('options-initialisers', 'initialisers/options-initialisers.cpp',
+                          dependencies: [NeoQCP_dep],
+                          override_options: ['warning_level=3'],
+                          cpp_args: ['-Werror=missing-field-initializers'])
+test('test-options-initialisers', initialisers, timeout: 30,
+     env: environment({'QT_QPA_PLATFORM': 'offscreen'}))
+
 # Guards the signal rules of M4a: direct emits outside the allow-list, overloaded signal names.
 test('check-signals',
      python3,
