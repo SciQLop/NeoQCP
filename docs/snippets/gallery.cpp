@@ -44,11 +44,9 @@ DOC_SNIPPET(gallery_space_weather, 800, 560)
                               QPen(QColor(255, 107, 107), 1), QPen(QColor(230, 230, 230), 1.5) });
 
     // Ion energy spectrogram at 1 min: a cold 1 keV beam, then a hot, broad sheath.
-    auto* spectraRect = new QCPAxisRect(customPlot);
-    customPlot->plotLayout()->addElement(1, 0, spectraRect);
-    QCPAxis* energyAxis = spectraRect->axis(QCPAxis::atLeft);
-    energyAxis->setScale(QCPScale::log());
-    energyAxis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
+    auto spectraRect = customPlot->add<QCPAxisRect>(1, 0);
+    spectraRect->yAxis().setScale(QCPScale::log())
+        .setTicker(QSharedPointer<QCPAxisTickerLog>::create());
     const int channels = 40;
     std::vector<double> minutes, energy(channels), flux;
     for (int j = 0; j < channels; ++j)
@@ -66,57 +64,47 @@ DOC_SNIPPET(gallery_space_weather, 800, 560)
                            * std::exp(0.15 * noise(rng)) + 3e3 / e);
         }
     }
-    auto* scale = new QCPColorScale(customPlot);
-    customPlot->plotLayout()->addElement(1, 1, scale);
-    scale->setDataScale(QCPScale::log());
-    scale->axis()->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
-    scale->axis()->setNumberFormat("eb");
-    scale->axis()->setNumberPrecision(0);
-    scale->setLabel("flux");
+    auto scale = spectraRect->colorScale().setDataScale(QCPScale::log()).setLabel("flux");
+    auto scaleAxis = scale->axis();
+    scaleAxis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
+    scaleAxis->setNumberFormat("eb");
+    scaleAxis->setNumberPrecision(0);
     auto spectra = spectraRect->add<QCPColorMap2>(
             std::move(minutes), std::move(energy), std::move(flux));
-    spectra->setColorScale(scale);
     spectra->setGradient(QCPColorGradient::gpTurbo);
     spectra->rescaleDataRange(true);
     spectra->removeFromLegend();
 
     // One time axis for both panels: dates below, linked ranges, aligned margins.
-    QCPAxis* fieldTime = customPlot->xAxis;
-    QCPAxis* spectraTime = spectraRect->axis(QCPAxis::atBottom);
     auto dates = QSharedPointer<QCPAxisTickerDateTime>::create();
     dates->setDateTimeFormat("HH:mm");
     dates->setTimeZone(QTimeZone(QTimeZone::UTC));
-    spectraTime->setTicker(dates);
-    fieldTime->setTicker(dates);
-    fieldTime->setTickLabels(false);
-    QObject::connect(fieldTime, &QCPAxis::rangeChanged, spectraTime,
-                     qOverload<const QCPRange&>(&QCPAxis::setRange));
-    QObject::connect(spectraTime, &QCPAxis::rangeChanged, fieldTime,
-                     qOverload<const QCPRange&>(&QCPAxis::setRange));
+    auto fieldTime = customPlot->axisRect()->xAxis();
+    auto spectraTime = spectraRect->xAxis();
+    fieldTime.setTicker(dates).setTickLabels(false);
+    spectraTime.setTicker(dates).linkTo(fieldTime);   // one time range for both panels
     QCPAlignmentGroup::create({ customPlot->axisRect(), spectraRect }, QCP::msLeft);
 
     // The shock, marked on both panels.
-    for (QCPAxisRect* rect : { customPlot->axisRect().get(), spectraRect })
+    for (QCPAxisRect* rect : QList<QCPAxisRect*> { customPlot->axisRect(), spectraRect })
     {
-        auto span = customPlot->add<QCPItemSpan>(Qt::Vertical);
-        span->setClipAxisRect(rect);
-        for (QCPItemPosition* edge : { span->lowerEdge, span->upperEdge })
-            edge->setAxes(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft));
+        auto span = rect->add<QCPItemSpan>(Qt::Vertical);
         span->setRange(QCPRange(shock - 300, shock + 300));
         span->setBrush(QColor(255, 200, 80, 60));
         span->setBorderPen(QPen(QColor(255, 200, 80), 1));
         span->setMovable(false);
     }
 
-    customPlot->yAxis->setLabel("B [nT]");
-    energyAxis->setLabel("ions [eV]");
-    spectraTime->setLabel("2024-03-01 [UTC]");
+    customPlot->axisRect()->yAxis()->setLabel("B [nT]");
+    spectraRect->yAxis()->setLabel("ions [eV]");
+    spectraTime.setLabel("2024-03-01 [UTC]");
     customPlot->legend->setVisible(true);
-    qobject_cast<QCPGroupLegendItem*>(customPlot->legend->item(0))->setExpanded(true);
-    customPlot->axisRect()->insetLayout()->setInsetAlignment(0, Qt::AlignTop | Qt::AlignLeft);
+    customPlot->legend->item(0).as<QCPGroupLegendItem>()->setExpanded(true);
+    customPlot->axisRect()->insetLayout()->setInsetAlignment(customPlot->legend,
+                                                             Qt::AlignTop | Qt::AlignLeft);
     customPlot->setTheme(QCPTheme::dark(customPlot));
     customPlot->rescaleAxes();
-    customPlot->yAxis->setRange(-25, 40);
+    customPlot->axisRect()->yAxis().setRange(-25, 40);
     // [/gallery_space_weather]
 }
 
@@ -145,18 +133,16 @@ DOC_SNIPPET(gallery_ten_million_points, 800, 520)
     auto overview = customPlot->add<QCPGraph>();
     overview->setDataSource(source);
     overview->setPen(QPen(QColor(31, 119, 180), 1));
-    customPlot->xAxis->setRange(0, 10000);
-    customPlot->yAxis->setRange(-2, 4.5);
+    customPlot->axisRect()->xAxis().setRange(0, 10000);
+    customPlot->axisRect()->yAxis().setRange(-2, 4.5);
 
-    auto* detailRect = new QCPAxisRect(customPlot);
-    customPlot->plotLayout()->addElement(1, 0, detailRect);
+    auto detailRect = customPlot->add<QCPAxisRect>(1, 0);
     auto detail = detailRect->add<QCPGraph>();
     detail->setDataSource(source);
     detail->setPen(QPen(QColor(214, 39, 40), 1.5));
     const QCPRange window(7108, 7112);   // four seconds around a burst
-    detailRect->axis(QCPAxis::atBottom)->setRange(window);
-    detailRect->axis(QCPAxis::atLeft)->setRange(-2, 4.5);
-    detailRect->axis(QCPAxis::atBottom)->setLabel("time [s]");
+    detailRect->yAxis().setRange(-2, 4.5);
+    detailRect->xAxis().setRange(window.lower, window.upper).setLabel("time [s]");
 
     auto marker = customPlot->add<QCPItemRect>();   // where the detail view looks
     marker->topLeft->setCoords(window.lower - 40, 4.3);
@@ -200,7 +186,7 @@ DOC_SNIPPET(gallery_orbit, 640, 560)
     for (int i = 0; i + 1 < x.size(); ++i)
     {
         auto segment = customPlot->add<QCPCurve>().setData({ index[i], index[i + 1] }, { x[i], x[i + 1] }, { y[i], y[i + 1] });
-        segments.append(segment.get());
+        segments.append(segment);
     }
     QVector<double> hourIndex, hourX, hourY;   // a dot every hour
     for (int i = 0; i < x.size(); i += 60)
@@ -220,8 +206,7 @@ DOC_SNIPPET(gallery_orbit, 640, 560)
     earth->setPen(QPen(QColor(31, 119, 180)));
     earth->setBrush(QColor(31, 119, 180));
 
-    auto* scale = new QCPColorScale(customPlot);   // a scale with no colormap: colour by hand
-    customPlot->plotLayout()->addElement(0, 1, scale);
+    auto scale = customPlot->add<QCPColorScale>(0, 1);   // a scale with no colormap: colour by hand
     scale->setLabel("speed [km/s]");
     auto recolour = [=] {   // follows the scale when it is dragged, zoomed or restyled
         for (int i = 0; i < segments.size(); ++i)
@@ -234,12 +219,11 @@ DOC_SNIPPET(gallery_orbit, 640, 560)
     scale->setGradient(QCPColorGradient::gpPlasma);
     scale->setDataRange(QCPRange(0, 10));
 
-    customPlot->xAxis->setLabel("x [Earth radii]");
-    customPlot->yAxis->setLabel("y [Earth radii]");
-    customPlot->xAxis->setRange(-13, 3);
-    customPlot->yAxis->setRange(-6, 6);
+    auto ax = customPlot->axisRect();
+    ax->xAxis().setLabel("x [Earth radii]").setRange(-13, 3);
+    ax->yAxis().setLabel("y [Earth radii]").setRange(-6, 6);
     customPlot->replot();   // lays out the axis rect, so the ratio below uses its real size
-    customPlot->yAxis->setScaleRatio(customPlot->xAxis, 1.0);
+    ax->yAxis()->setScaleRatio(ax->xAxis(), 1.0);
     // [/gallery_orbit]
 }
 
@@ -285,26 +269,24 @@ DOC_SNIPPET(gallery_joint_density, 640, 640)
     density->setBins(bins, bins);
     density->setGradient(QCPColorGradient::gpInferno);
     density->setData(std::move(x), std::move(y));
-    QObject::connect(&density->pipeline(), &QCPHistogramPipeline::finished, density.get(),
+    QObject::connect(&density->pipeline(), &QCPHistogramPipeline::finished, density,
                      [density] { density->rescaleDataRange(); });
-    customPlot->xAxis->setRange(xRange);
-    customPlot->yAxis->setRange(yRange);
+    auto main = customPlot->axisRect();
+    main->xAxis().setRange(xRange.lower, xRange.upper);
+    main->yAxis().setRange(yRange.lower, yRange.upper);
 
-    // Marginals above and to the right, sharing the main plot's ranges.
-    QCPAxisRect* main = customPlot->axisRect();
+    // Marginals above and to the right, sharing the main plot's ranges. Keep the main rect's
+    // handle: a row above it takes index 0, which is what axisRect() answers.
     QCPLayoutGrid* layout = customPlot->plotLayout();
     layout->insertRow(0);
-    auto* top = new QCPAxisRect(customPlot);
-    auto* right = new QCPAxisRect(customPlot);
-    layout->addElement(0, 0, top);
-    layout->addElement(1, 1, right);
+    auto top = customPlot->add<QCPAxisRect>(0, 0);
+    auto right = customPlot->add<QCPAxisRect>(1, 1);
     layout->setRowStretchFactors({ 1, 4 });
     layout->setColumnStretchFactors({ 4, 1 });
 
     auto xBars = top->add<QCPBars>(xCentres, xCounts);
     // A histogram along the value axis: the left axis is the key here, the bottom one the value.
-    auto yBars = right->add<QCPBars>(right->axis(QCPAxis::atLeft),
-                                     right->axis(QCPAxis::atBottom), yCentres, yCounts);
+    auto yBars = right->add<QCPBars>(right->yAxis(), right->xAxis(), yCentres, yCounts);
     xBars->setWidth(xRange.size() / bins);
     yBars->setWidth(yRange.size() / bins);
     for (QCPBars* bars : { xBars, yBars })
@@ -313,8 +295,8 @@ DOC_SNIPPET(gallery_joint_density, 640, 640)
         bars->setBrush(QColor(187, 55, 84));
         bars->rescaleValueAxis();
     }
-    top->axis(QCPAxis::atBottom)->setRange(xRange);
-    right->axis(QCPAxis::atLeft)->setRange(yRange);
+    top->xAxis().setRange(xRange.lower, xRange.upper);
+    right->yAxis().setRange(yRange.lower, yRange.upper);
     for (QCPAxis* axis : top->axes() + right->axes())
         axis->setTickLabels(false);   // the main plot carries the numbers
     top->setAutoMargins(QCP::msLeft | QCP::msRight | QCP::msTop);
@@ -325,8 +307,8 @@ DOC_SNIPPET(gallery_joint_density, 640, 640)
     QCPAlignmentGroup::create({ main, top }, QCP::msLeft | QCP::msRight);     // the column
     QCPAlignmentGroup::create({ main, right }, QCP::msTop | QCP::msBottom);   // the row
 
-    customPlot->xAxis->setLabel("x");
-    customPlot->yAxis->setLabel("y");
+    main->xAxis().setLabel("x");
+    main->yAxis().setLabel("y");
     // [/gallery_joint_density]
 }
 
@@ -353,16 +335,12 @@ DOC_SNIPPET(gallery_contours, 640, 500)
     map->setAutoContourLevels(16);
     map->setContourPen(QPen(QColor(255, 255, 255, 170), 1));
 
-    auto* scale = new QCPColorScale(customPlot);
-    customPlot->plotLayout()->addElement(0, 1, scale);
-    scale->setLabel("potential");
-    map->setColorScale(scale);   // the map takes the scale's gradient: set it afterwards
-    map->setGradient(QCPColorGradient::gpCoolwarm);
+    customPlot->axisRect()->colorScale()->setLabel("potential");   // the bar in the rect's margin
+    map->setGradient(QCPColorGradient::gpCoolwarm);   // the map's gradient is the bar's
     map->setDataRange(QCPRange(-3, 3));   // symmetric, so zero is the neutral colour
-    QCPAlignmentGroup::create({ customPlot->axisRect(), scale }, QCP::msTop | QCP::msBottom);
 
-    customPlot->xAxis->setLabel("x");
-    customPlot->yAxis->setLabel("y");
+    customPlot->axisRect()->xAxis()->setLabel("x");
+    customPlot->axisRect()->yAxis()->setLabel("y");
     customPlot->rescaleAxes();
     // [/gallery_contours]
 }
@@ -416,10 +394,9 @@ DOC_SNIPPET(gallery_stock_chart, 800, 520)
         .setPen(QPen(QColor(255, 152, 0), 2))
         .setName("20-day average");
 
-    auto* volumeRect = new QCPAxisRect(customPlot);
-    customPlot->plotLayout()->addElement(1, 0, volumeRect);
+    auto volumeRect = customPlot->add<QCPAxisRect>(1, 0);
     customPlot->plotLayout()->setRowStretchFactors({ 3, 1 });
-    QCPAxis* volumeTime = volumeRect->axis(QCPAxis::atBottom);
+    auto volumeTime = volumeRect->xAxis();
     for (auto [keys, values, color] : { std::tuple { upDays, volumeUp, QColor(38, 166, 154, 160) },
                                         std::tuple { downDays, volumeDown, QColor(239, 83, 80, 160) } })
     {
@@ -429,23 +406,21 @@ DOC_SNIPPET(gallery_stock_chart, 800, 520)
         bars->setBrush(color);
         bars->removeFromLegend();
     }
-    volumeRect->axis(QCPAxis::atLeft)->setLabel("volume [M]");
+    volumeRect->yAxis()->setLabel("volume [M]");
 
     auto dates = QSharedPointer<QCPAxisTickerDateTime>::create();
     dates->setDateTimeFormat("MMM d");
     dates->setTimeZone(QTimeZone(QTimeZone::UTC));
-    customPlot->xAxis->setTicker(dates);
-    volumeTime->setTicker(dates);
-    customPlot->xAxis->setTickLabels(false);
-    QObject::connect(customPlot->xAxis, &QCPAxis::rangeChanged, volumeTime,
-                     qOverload<const QCPRange&>(&QCPAxis::setRange));
-    QCPAlignmentGroup::create({ customPlot->axisRect(), volumeRect }, QCP::msLeft | QCP::msRight);
+    auto ax = customPlot->axisRect();
+    ax->xAxis().setTicker(dates).setTickLabels(false);
+    volumeTime.setTicker(dates).linkTo(ax->xAxis());   // one time range for both panels
+    QCPAlignmentGroup::create({ ax, volumeRect }, QCP::msLeft | QCP::msRight);
 
-    customPlot->yAxis->setLabel("price");
+    ax->yAxis()->setLabel("price");
     customPlot->legend->setVisible(true);
-    customPlot->axisRect()->insetLayout()->setInsetAlignment(0, Qt::AlignTop | Qt::AlignLeft);
+    ax->insetLayout()->setInsetAlignment(customPlot->legend, Qt::AlignTop | Qt::AlignLeft);
     customPlot->rescaleAxes();
-    customPlot->xAxis->scaleRange(1.03);
+    ax->xAxis()->scaleRange(1.03);
     // [/gallery_stock_chart]
 }
 
@@ -455,13 +430,11 @@ DOC_SNIPPET(gallery_antenna_pattern, 600, 600)
     // 16 antennas half a wavelength apart, steered 20 degrees off broadside.
     // A Hann taper trades a wider main lobe for much lower side lobes.
     customPlot->plotLayout()->clear();
-    auto* area = new QCPPolarArea(customPlot);
-    customPlot->plotLayout()->addElement(0, 0, area);
-    QCPPolarAxisAngular* angular = area->angularAxis();
-    QCPPolarAxisRadial* radial = area->radialAxis();
-    angular->setRange(0, 360);
-    radial->setRange(-50, 0);
-    radial->setLabel("gain [dB]");
+    auto area = customPlot->add<QCPPolarArea>(0, 0);
+    area->angularAxis()->setRange(0, 360);
+    auto gainAxis = area->radialAxis();
+    gainAxis->setRange(-50, 0);
+    gainAxis->setLabel("gain [dB]");
 
     const int elements = 16;
     const double steer = 20 * std::numbers::pi / 180;
@@ -493,8 +466,8 @@ DOC_SNIPPET(gallery_antenna_pattern, 600, 600)
     tapered->setPen(QPen(QColor(214, 39, 40), 2));
 
     customPlot->plotLayout()->insertRow(0);
-    customPlot->plotLayout()->addElement(0, 0, new QCPTextElement(
-        customPlot, "16-element array: uniform (blue), Hann taper (red)", QFont("sans", 11)));
+    customPlot->add<QCPTextElement>(0, 0, "16-element array: uniform (blue), Hann taper (red)",
+                                    QFont("sans", 11));
     // [/gallery_antenna_pattern]
 }
 
@@ -530,36 +503,31 @@ DOC_SNIPPET(gallery_fit_residuals, 680, 560)
         .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180), 6))
         .setName("measurements");
     auto errors = customPlot->add<QCPErrorBars>();
-    errors->setDataPlottable(points.get());
+    errors->setDataPlottable(points);
     errors->setData(sigma);
     errors->setPen(QPen(QColor(31, 119, 180)));
     errors->removeFromLegend();
 
-    auto* residualRect = new QCPAxisRect(customPlot);
-    customPlot->plotLayout()->addElement(1, 0, residualRect);
+    auto residualRect = customPlot->add<QCPAxisRect>(1, 0);
     customPlot->plotLayout()->setRowStretchFactors({ 3, 1.2 });
-    QCPAxis* residualT = residualRect->axis(QCPAxis::atBottom);
-    QCPAxis* residualAxis = residualRect->axis(QCPAxis::atLeft);
     auto band = residualRect->add<QCPItemSpan>(Qt::Horizontal);   // the 1 sigma band
     band->setRange(QCPRange(-1, 1));
     band->setBrush(QColor(127, 127, 127, 45));
     band->setBorderPen(Qt::NoPen);
     band->setMovable(false);
-    auto residuals = customPlot->add<QCPGraph>().setAxes(residualT, residualAxis)
+    auto residuals = residualRect->add<QCPGraph>()
         .setData(t, pull)
         .setLineStyle(QCPGraph::lsImpulse)
         .setPen(QPen(QColor(31, 119, 180)))
         .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180), 5));
     residuals->removeFromLegend();
 
-    customPlot->xAxis->setTickLabels(false);
-    customPlot->yAxis->setLabel(R"($x(t)$ [mm])");
-    residualAxis->setLabel(R"($\Delta x / \sigma$)");
-    residualT->setLabel(R"($t$ [s])");
-    customPlot->xAxis->setRange(0, 16);
-    residualT->setRange(0, 16);
-    customPlot->yAxis->setRange(-4, 4.5);
-    residualAxis->setRange(-3.2, 3.2);
+    auto ax = customPlot->axisRect();
+    ax->xAxis()->setTickLabels(false);
+    ax->yAxis().setLabel(R"($x(t)$ [mm])").setRange(-4, 4.5);
+    ax->xAxis().setRange(0, 16);
+    residualRect->yAxis().setLabel(R"($\Delta x / \sigma$)").setRange(-3.2, 3.2);
+    residualRect->xAxis().setLabel(R"($t$ [s])").setRange(0, 16);
     QCPAlignmentGroup::create({ customPlot->axisRect(), residualRect }, QCP::msLeft | QCP::msRight);
     customPlot->legend->setVisible(true);
     // [/gallery_fit_residuals]

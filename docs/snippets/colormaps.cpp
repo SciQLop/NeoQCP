@@ -21,15 +21,9 @@ DOC_SNIPPET(colormaps_classic, 600, 360)
                                  std::sin(2 * x) * std::cos(2 * y) * std::exp(-(x * x + y * y) / 8));
         }
 
-    auto* scale = new QCPColorScale(customPlot);
-    customPlot->plotLayout()->addElement(0, 1, scale);   // right of the axis rect
-    scale->setLabel("amplitude");
-    map->setColorScale(scale);
+    customPlot->axisRect()->colorScale()->setLabel("amplitude");   // the bar sits in the rect's margin
     map->setGradient(QCPColorGradient::gpViridis);
     map->rescaleDataRange();
-
-    // Keep the colour bar exactly as tall as the axis rect.
-    QCPAlignmentGroup::create({ customPlot->axisRect(), scale }, QCP::msTop | QCP::msBottom);
 
     customPlot->rescaleAxes();
     // [/colormaps_classic]
@@ -59,8 +53,9 @@ DOC_SNIPPET(colormaps_colormap2, 600, 360)
     map->setGradient(QCPColorGradient::gpTurbo);
     map->rescaleDataRange(true);
 
-    customPlot->xAxis->setLabel("time [s]");
-    customPlot->yAxis->setLabel("frequency [Hz]");
+    auto ax = customPlot->axisRect();
+    ax->xAxis()->setLabel("time [s]");
+    ax->yAxis()->setLabel("frequency [Hz]");
     customPlot->rescaleAxes();
     // [/colormaps_colormap2]
 }
@@ -80,25 +75,23 @@ DOC_SNIPPET(colormaps_log, 600, 360)
             flux.push_back(1e6 * std::exp(-std::pow(std::log10(e) - peak, 2) / 0.1) + 1e2);
     }
 
-    customPlot->yAxis->setScale(QCPScale::log());
-    customPlot->yAxis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
+    auto ax = customPlot->axisRect();
+    ax->yAxis().setScale(QCPScale::log()).setTicker(QSharedPointer<QCPAxisTickerLog>::create());
 
-    auto* scale = new QCPColorScale(customPlot);
-    customPlot->plotLayout()->addElement(0, 1, scale);
-    scale->setDataScale(QCPScale::log());
-    scale->axis()->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
-    scale->axis()->setNumberFormat("eb");   // 10^n labels
-    scale->axis()->setNumberPrecision(0);
-    scale->setLabel("flux");
+    // The bar in the rect's margin, on a log z too: the map that colours through it takes that.
+    auto scale = ax->colorScale().setDataScale(QCPScale::log()).setLabel("flux");
+    auto scaleAxis = scale->axis();
+    scaleAxis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
+    scaleAxis->setNumberFormat("eb");   // 10^n labels
+    scaleAxis->setNumberPrecision(0);
 
     auto map = customPlot->add<QCPColorMap2>();
-    map->setColorScale(scale);   // the map takes the scale's log z
     map->setGradient(QCPColorGradient::gpInferno);
     map->setData(std::move(time), std::move(energy), std::move(flux));
     map->rescaleDataRange(true);
 
-    customPlot->xAxis->setLabel("time [s]");
-    customPlot->yAxis->setLabel("energy [eV]");
+    ax->xAxis()->setLabel("time [s]");
+    ax->yAxis()->setLabel("energy [eV]");
     customPlot->rescaleAxes();
     // [/colormaps_log]
 }
@@ -119,8 +112,8 @@ DOC_CODE(colormaps_one_call)
                                      { .gradient = QCPColorGradient::gpViridis,
                                        .dataScale = QCPScale::log() });
 
-    customPlot->xAxis->setLabel("time [s]");
-    customPlot->yAxis->setLabel("frequency [Hz]");
+    customPlot->axisRect()->xAxis()->setLabel("time [s]");
+    customPlot->axisRect()->yAxis()->setLabel("frequency [Hz]");
     customPlot->rescaleAxes();
     // [/colormaps_one_call]
 }
@@ -164,11 +157,12 @@ DOC_SNIPPET(colormaps_histogram2d, 600, 360)
     histogram->setGradient(QCPColorGradient::gpInferno);
     histogram->setData(std::move(x), std::move(y));
     // Counts exist only once the background binning is done.
-    QObject::connect(&histogram->pipeline(), &QCPHistogramPipeline::finished, histogram.get(),
+    QObject::connect(&histogram->pipeline(), &QCPHistogramPipeline::finished, histogram,
                      [histogram] { histogram->rescaleDataRange(); });
 
-    customPlot->xAxis->setLabel("x");
-    customPlot->yAxis->setLabel("y");
+    auto ax = customPlot->axisRect();
+    ax->xAxis()->setLabel("x");
+    ax->yAxis()->setLabel("y");
     customPlot->rescaleAxes();
     // [/colormaps_histogram2d]
 }
@@ -194,11 +188,12 @@ DOC_SNIPPET(colormaps_histogram2d_contours, 600, 360)
     histogram->setContourPen(QPen(Qt::white, 1));
     histogram->setContourLabelEnabled(true);
     histogram->setData(std::move(x), std::move(y));
-    QObject::connect(&histogram->pipeline(), &QCPHistogramPipeline::finished, histogram.get(),
+    QObject::connect(&histogram->pipeline(), &QCPHistogramPipeline::finished, histogram,
                      [histogram] { histogram->rescaleDataRange(); });
 
-    customPlot->xAxis->setLabel("x");
-    customPlot->yAxis->setLabel("y");
+    auto ax = customPlot->axisRect();
+    ax->xAxis()->setLabel("x");
+    ax->yAxis()->setLabel("y");
     customPlot->rescaleAxes();
     // [/colormaps_histogram2d_contours]
 }
@@ -224,27 +219,28 @@ DOC_SNIPPET(colormaps_gradients, 600, 560)
         stripe->setDataRange(QCPRange(0, 255));
         names->addTick(i, presets.key(i));
     }
-    customPlot->yAxis->setTicker(names);
-    customPlot->yAxis->setRange(-0.6, presets.keyCount() - 0.4);
-    customPlot->yAxis->setRangeReversed(true);   // first preset on top
-    customPlot->yAxis->setTickLength(0, 0);   // setTicks(false) would hide the names too
-    customPlot->yAxis->setSubTicks(false);
-    customPlot->yAxis->grid()->setVisible(false);
-    customPlot->xAxis->setVisible(false);
-    customPlot->xAxis->grid()->setVisible(false);
-    customPlot->xAxis->setRange(-0.01, 1.01);
+    auto ax = customPlot->axisRect();
+    auto yAxis = ax->yAxis();
+    yAxis.setTicker(names)
+        .setRange(-0.6, presets.keyCount() - 0.4)
+        .setRangeReversed(true);   // first preset on top
+    yAxis->setTickLength(0, 0);   // setTicks(false) would hide the names too
+    yAxis.setSubTicks(false);
+    yAxis->grid()->setVisible(false);
+    auto xAxis = ax->xAxis();
+    xAxis->setVisible(false);
+    xAxis->grid()->setVisible(false);
+    xAxis.setRange(-0.01, 1.01);
     // [/colormaps_gradients]
 }
 
 DOC_SNIPPET(colormaps_interpolation, 600, 300)
 {
     // [colormaps_interpolation]
-    auto* rightRect = new QCPAxisRect(customPlot);
-    customPlot->plotLayout()->addElement(0, 1, rightRect);
-    const QList<QCPAxisRect*> rects { customPlot->axisRect(0), rightRect };
-    for (int r = 0; r < 2; ++r)
+    auto rightRect = customPlot->add<QCPAxisRect>(0, 1);
+    const QList<QCPAxisRect*> rects { customPlot->axisRect(), rightRect };
+    for (int r = 0; r < rects.size(); ++r)
     {
-        QCPAxis* xAxis = rects[r]->axis(QCPAxis::atBottom);
         auto map = rects[r]->add<QCPColorMap>();
         map->data()->setSize(8, 8);
         map->data()->setRange(QCPRange(0, 7), QCPRange(0, 7));
@@ -255,7 +251,7 @@ DOC_SNIPPET(colormaps_interpolation, 600, 300)
         map->setInterpolate(r == 1);
         map->rescaleDataRange();
         map->rescaleAxes();
-        xAxis->setLabel(r == 1 ? "setInterpolate(true)" : "setInterpolate(false)");
+        rects[r]->xAxis().setLabel(r == 1 ? "setInterpolate(true)" : "setInterpolate(false)");
     }
     // [/colormaps_interpolation]
 }

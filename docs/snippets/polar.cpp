@@ -7,12 +7,9 @@ DOC_SNIPPET(polar_basic, 600, 420)
 {
     // [polar_basic]
     customPlot->plotLayout()->clear();   // drop the default axis rect
-    auto* area = new QCPPolarArea(customPlot);
-    customPlot->plotLayout()->addElement(0, 0, area);
-    QCPPolarAxisAngular* angularAxis = area->angularAxis();
-    QCPPolarAxisRadial* radialAxis = area->radialAxis();
-    angularAxis->setRange(0, 360);   // degrees, 0 on top, clockwise
-    radialAxis->setRange(0, 1.05);
+    auto area = customPlot->add<QCPPolarArea>(0, 0);
+    area->angularAxis()->setRange(0, 360);   // degrees, 0 on top, clockwise
+    area->radialAxis()->setRange(0, 1.05);
 
     const QList<std::pair<double, QColor>> patterns {   // r = a + (1 - a) cos(angle)
         { 1.0, QColor(127, 127, 127) },                  // omnidirectional
@@ -37,16 +34,15 @@ DOC_SNIPPET(polar_radians, 600, 420)
 {
     // [polar_radians]
     customPlot->plotLayout()->clear();
-    auto* area = new QCPPolarArea(customPlot);
-    customPlot->plotLayout()->addElement(0, 0, area);
-    QCPPolarAxisAngular* angularAxis = area->angularAxis();
+    auto area = customPlot->add<QCPPolarArea>(0, 0);
     area->radialAxis()->setRange(0, 1);
-    angularAxis->setAngle(0);              // 0 on the right ...
-    angularAxis->setRangeReversed(true);   // ... and counter-clockwise, as in mathematics
-    angularAxis->setRange(0, 2 * std::numbers::pi);
     auto ticker = QSharedPointer<QCPAxisTickerPi>::create();
     ticker->setTickCount(8);
-    angularAxis->setTicker(ticker);
+    auto angleAxis = area->angularAxis();
+    angleAxis->setAngle(0);                  // 0 on the right ...
+    angleAxis->setRangeReversed(true);       // ... and counter-clockwise, as in mathematics
+    angleAxis->setTicker(ticker);
+    angleAxis->setRange(0, 2 * std::numbers::pi);
     area->grid()->setSubGridType(QCPPolarGrid::gtAll);
 
     QVector<double> theta(721), r(721);
