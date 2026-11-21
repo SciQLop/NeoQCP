@@ -431,7 +431,7 @@ QPointF qcpResolvePosition(const QCPDrawFrame& frame, const QCP::Position& posit
         return QPointF(absolute->x, absolute->y);
     if (const auto* ratio = std::get_if<QCP::AxisRatio>(&position))
     {
-        if (report && !frame.ratio.valid())
+        if (report && !frame.ratio.hasArea())
             reportRatioWithoutRect();
         const QCP::Pixels pixels = frame.ratio.map(*ratio);
         return QPointF(pixels.x, pixels.y);
@@ -456,9 +456,9 @@ QPointF qcpResolvePosition(const QCPDrawFrame& frame, const QCP::Position& posit
     { return keyVertical ? QPointF(valueSide.x, keySide.y) : QPointF(keySide.x, valueSide.y); };
     const bool mixedKinds
         = std::get_if<QCP::DataXRatioY>(&position) || std::get_if<QCP::RatioXDataY>(&position);
-    if (report && mixedKinds && !frame.ratio.valid())
+    if (report && mixedKinds && !frame.ratio.hasArea())
         reportRatioWithoutRect();
-    if (report && mixedKinds && frame.ratio.valid() && !frame.ratio.separable())
+    if (report && mixedKinds && frame.ratio.hasArea() && !frame.ratio.separable())
         reportMixedOnANonSeparableRatio();
     if (mixedKinds && !frame.ratio.separable())
     {

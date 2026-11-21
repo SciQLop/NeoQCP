@@ -1666,7 +1666,10 @@ QCPHandle<QCPArea> QCPItem::clipArea() const
 */
 void QCPItem::draw(QCPPainter* painter)
 {
-    mCore.paint(*this, *painter, view());
+    const QCPDrawnView drawn = view();
+    if (drawn.inert)
+        return;
+    mCore.paint(*this, *painter, drawn);
 }
 
 //! What the core reads from this item this frame.

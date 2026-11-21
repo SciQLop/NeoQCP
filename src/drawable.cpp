@@ -598,9 +598,10 @@ QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip)
         }
     }
     // An area that has not been laid out yet, or that was taken out of the layout, has no frame to
-    // place anything in: the item is inert, and the missing-axis refusal says so once.
+    // place anything in: the item is inert, and says nothing.
     if (view.area && view.area->rect().isEmpty())
     {
+        view.inert = true;
         view.system = nullptr;
         view.area = nullptr;
         view.clipArea = nullptr;

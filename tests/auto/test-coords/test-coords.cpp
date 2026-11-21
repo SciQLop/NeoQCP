@@ -3,6 +3,7 @@
 #include <coords.h>
 #include <painting/draw-commands.h>
 #include <painting/draw-context.h>
+#include <misuse.h>
 #include <qcustomplot.h>
 
 #include <cmath>
@@ -43,6 +44,10 @@ QPointF pixelsOf(const QCPTransform& transform, double key, double value)
     const QCP::Pixels pixel = transform.map(QCP::Data { key, value });
     return QPointF(pixel.x, pixel.y);
 }
+
+int gMisuses = 0;
+
+void countMisuse(const char*, const char*) { ++gMisuses; }
 
 constexpr int kCanvasWidth = 200;
 constexpr int kCanvasHeight = 150;
@@ -548,6 +553,44 @@ void TestCoords::ratioTransformMatchesPixels()
     item->position->setType(QCPItemPosition::ptAxisRectRatio);
     item->position->setCoords(0.5, 0.5);
     QCOMPARE(item->position->pixelPosition(), QPointF(centre.x, centre.y));
+}
+
+void TestCoords::aRatioItemOnAnUnsizedPlotDoesNotAbort()
+{
+    // A plot laid out smaller than its own margins has an axis rect with no area, and still draws:
+    // a ratio position in it is not a misuse, it simply has nowhere to land yet.
+    auto plot = std::make_unique<QCustomPlot>();
+    auto item = plot->add<QCPItemText>();
+    item->position->setAxisRect(plot->axisRect());
+    item->position->setType(QCPItemPosition::ptAxisRectRatio);
+    item->position->setCoords(0.5, 0.25);
+    item->setText("unsized");
+
+    bool empties = false;
+    for (const int edge : { 1, 4, 10, 20, 40 })
+    {
+        plot->resize(edge, edge);
+        const auto previous = qcp::setMisuseHandler(countMisuse);
+        gMisuses = 0;
+        plot->replot();
+        qcp::setMisuseHandler(previous);
+        const int reported = gMisuses;
+        if (plot->axisRect()->rect().isEmpty())
+        {
+            QVERIFY2(reported == 0, "an area too small to have one is not a misuse");
+            empties = true;
+            break;
+        }
+    }
+    QVERIFY2(empties, "an axis rect smaller than its margins has no area");
+
+    plot->resize(400, 300);
+    plot->replot();
+    const QRect rect = plot->axisRect()->rect();
+    QVERIFY(!rect.isEmpty());
+    const QPointF expected(rect.left() + rect.width() * 0.5, rect.top() + rect.height() * 0.25);
+    QVERIFY2(nearlyEqual(item->position->pixelPosition().x(), expected.x()), "ratio key");
+    QVERIFY2(nearlyEqual(item->position->pixelPosition().y(), expected.y()), "ratio value");
 }
 
 void TestCoords::mixingSpacesDoesNotCompile()

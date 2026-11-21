@@ -426,6 +426,16 @@ public:
     //! from a disc (the angle wraps, so a pixel on the -pi seam answers near 0 or near 1).
     [[nodiscard]] QCP::AxisRatio inverse(QPointF pixel) const;
 
+    //! Whether there is an area to map through at all. A rect of no size is one: it maps every
+    //! fraction to the same pixel, which is what a plot not laid out yet should do rather than
+    //! report a ratio position as stranded.
+    [[nodiscard]] bool hasArea() const
+    {
+        if (mPolar)
+            return mSpan != 0.0;
+        return mRectFitted || mAxisRect;
+    }
+
     //! False when the rect is gone or has no area, or the disc has no radius or no span. A ratio
     //! fitted over a plain rect (a legend icon's) has no axis rect to lose and stays while the rect
     //! has area.

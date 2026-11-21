@@ -760,7 +760,7 @@ QCPRatioTransform::QCPRatioTransform(QPointF centre, double radius, double start
 
 QCP::Pixels QCPRatioTransform::map(QCP::AxisRatio ratio) const
 {
-    if (!valid())
+    if (!hasArea())
         return noPixel();
     if (mPolar)
     {
