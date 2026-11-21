@@ -65,6 +65,7 @@ class QCPItemZoomIndicator;
 
 template <typename T, typename Self = void>
 class QCPColorScaleOps;
+// Each shortcut below returns qcp::HandleFor<T>, spelled out as its ops type because T is incomplete here.
 template <typename T, typename Self>
 class QCPPlottableOps;
 template <typename T, typename Self>

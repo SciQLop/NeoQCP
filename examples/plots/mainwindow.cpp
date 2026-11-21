@@ -510,18 +510,18 @@ void MainWindow::setupMultiAxisDemo(QCustomPlot *customPlot)
   leftMaxwell.setData(x0, y0)
       .setPen(QPen(QColor(255, 100, 0)))
       .setBrush(QBrush(QPixmap(demoImage("balboa.jpg")))) // fill with texture of specified image
-      .setName("Left maxwell function");
-  leftMaxwell->setLineStyle(QCPGraph::lsLine);
-  leftMaxwell->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5));
+      .setName("Left maxwell function")
+      .setLineStyle(QCPGraph::lsLine)
+      .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5));
 
   // graph 1: key axis bottom, value axis left (those are the default axes), same fill, with error bars
   auto bottomMaxwell = ax->add<QCPGraph>(bottom.get(), left.get());
   bottomMaxwell.setData(x1, y1)
       .setPen(QPen(Qt::red))
       .setBrush(QBrush(QPixmap(demoImage("balboa.jpg"))))
-      .setName("Bottom maxwell function");
-  bottomMaxwell->setLineStyle(QCPGraph::lsStepCenter);
-  bottomMaxwell->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::red, Qt::white, 7));
+      .setName("Bottom maxwell function")
+      .setLineStyle(QCPGraph::lsStepCenter)
+      .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::red, Qt::white, 7));
   auto errorBars = ax->add<QCPErrorBars>().setDataPlottable(bottomMaxwell);
   errorBars->removeFromLegend();
   errorBars->setData(y1err);
@@ -545,9 +545,9 @@ void MainWindow::setupMultiAxisDemo(QCustomPlot *customPlot)
   auto scattered = ax->add<QCPGraph>(right.get(), top.get());
   scattered.setData(x4, y4)
       .setPen(QColor(50, 50, 50, 255))
-      .setName("Some random data around\na quadratic function");
-  scattered->setLineStyle(QCPGraph::lsNone);
-  scattered->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, 4));
+      .setName("Some random data around\na quadratic function")
+      .setLineStyle(QCPGraph::lsNone)
+      .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, 4));
 
   top.setVisible(true)
      .setRange(0, 3.0*M_PI)
@@ -600,9 +600,9 @@ void MainWindow::setupLogarithmicDemo(QCustomPlot *customPlot)
       .setBrush(QBrush(QColor(0, 0, 255, 20)))
       .setName(" sin(x)exp(x)");
   QPen factorialPen(QColor(0, 0, 0), 1, Qt::DashLine);
-  auto factorialGraph = ax->line(factorialKeys, factorial, { .pen = factorialPen, .name = "x!" });
-  factorialGraph.setBrush(QBrush(QColor(0, 0, 0, 15)));
-  factorialGraph->setLineStyle(QCPGraph::lsStepCenter);
+  ax->line(factorialKeys, factorial, { .pen = factorialPen, .name = "x!" })
+      .setBrush(QBrush(QColor(0, 0, 0, 15)))
+      .setLineStyle(QCPGraph::lsStepCenter);
 
   auto xAxis = ax->xAxis();
   auto yAxis = ax->yAxis();
@@ -721,27 +721,28 @@ void MainWindow::setupBarChartDemo(QCustomPlot *customPlot)
   nuclearData << 0.08*10.5 << 0.12*5.5 << 0.12*5.5 << 0.40*5.8 << 0.09*5.2 << 0.00*4.2 << 0.07*11.2;
   regenData   << 0.06*10.5 << 0.05*5.5 << 0.04*5.5 << 0.06*5.8 << 0.02*5.2 << 0.07*4.2 << 0.25*11.2;
 
-  // create the bar charts, set names and colors:
-  auto fossil = ax->add<QCPBars>(ticks, fossilData);
-  fossil.setName("Fossil fuels")
-        .setPen(QPen(QColor(111, 9, 176).lighter(170)))
-        .setBrush(QColor(111, 9, 176));
-  auto nuclear = ax->add<QCPBars>(ticks, nuclearData);
-  nuclear.setName("Nuclear")
-         .setPen(QPen(QColor(250, 170, 20).lighter(150)))
-         .setBrush(QColor(250, 170, 20));
+  // create the bar charts in the order the legend should read, set names and colors:
   auto regen = ax->add<QCPBars>(ticks, regenData);
   regen.setName("Regenerative")
        .setPen(QPen(QColor(0, 168, 140).lighter(130)))
-       .setBrush(QColor(0, 168, 140));
-  for (const auto &bars : { fossil.get(), nuclear.get(), regen.get() })
-  {
-    bars->setAntialiased(false); // gives more crisp, pixel aligned bar borders
-    bars->setStackingGap(1);
-  }
+       .setBrush(QColor(0, 168, 140))
+       .setAntialiased(false) // gives more crisp, pixel aligned bar borders
+       .setStackingGap(1);
+  auto nuclear = ax->add<QCPBars>(ticks, nuclearData);
+  nuclear.setName("Nuclear")
+         .setPen(QPen(QColor(250, 170, 20).lighter(150)))
+         .setBrush(QColor(250, 170, 20))
+         .setAntialiased(false)
+         .setStackingGap(1);
+  auto fossil = ax->add<QCPBars>(ticks, fossilData);
+  fossil.setName("Fossil fuels")
+        .setPen(QPen(QColor(111, 9, 176).lighter(170)))
+        .setBrush(QColor(111, 9, 176))
+        .setAntialiased(false)
+        .setStackingGap(1);
   // stack bars on top of each other:
-  nuclear->moveAbove(fossil.get());
-  regen->moveAbove(nuclear.get());
+  nuclear->moveAbove(fossil);
+  regen->moveAbove(nuclear);
 
   auto xAxis = ax->xAxis();
   auto textTicker = QSharedPointer<QCPAxisTickerText>::create();
@@ -787,10 +788,10 @@ void MainWindow::setupStatisticalDemo(QCustomPlot *customPlot)
 {
   demoName = "Statistical Demo";
   auto ax = customPlot->axisRect();
-  auto statistical = ax->add<QCPStatisticalBox>();
   QBrush boxBrush(QColor(60, 60, 255, 100));
   boxBrush.setStyle(Qt::Dense6Pattern); // make it look oldschool
-  statistical->setBrush(boxBrush);
+  auto statistical = ax->add<QCPStatisticalBox>();
+  statistical.setBrush(boxBrush);
 
   // specify data:
   statistical->addData(1, 1.1, 1.9, 2.25, 2.7, 4.2);
@@ -826,13 +827,13 @@ void MainWindow::setupSimpleItemDemo(QCustomPlot *customPlot)
   auto textLabel = ax->text(QCP::AxisRatio { 0.5, 0 }, "Text Item Demo",
                             QCPTextStyle { .font = QFont(font().family(), 16),
                                            .pen = QPen(Qt::black) }); // show black border around text
-  textLabel->setPositionAlignment(Qt::AlignTop|Qt::AlignHCenter); // place position at center/top of axis rect
+  textLabel.setPositionAlignment(Qt::AlignTop|Qt::AlignHCenter); // place position at center/top of axis rect
 
   // add the arrow:
   auto arrow = ax->add<QCPItemLine>();
   arrow->start->setParentAnchor(textLabel->bottom);
-  arrow->end->setCoords(4, 1.6); // point to (4, 1.6) in x-y-plot coordinates
-  arrow->setHead(QCPLineEnding::esSpikeArrow);
+  arrow.setEnd(4, 1.6) // point to (4, 1.6) in x-y-plot coordinates
+       .setHead(QCPLineEnding::esSpikeArrow);
 }
 
 void MainWindow::setupItemDemo(QCustomPlot *customPlot)
