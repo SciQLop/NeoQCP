@@ -228,6 +228,30 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
+    Ret setData(QSharedPointer<QCPStatisticalBoxDataContainer> data)
+    {
+        return this->apply([&](T& o) { o.setData(std::move(data)); });
+    }
+    Ret setData(const QVector<double>& keys, const QVector<double>& minimum,
+                const QVector<double>& lowerQuartile, const QVector<double>& median,
+                const QVector<double>& upperQuartile, const QVector<double>& maximum,
+                bool alreadySorted = false)
+    {
+        return this->apply(
+            [&](T& o)
+            { o.setData(keys, minimum, lowerQuartile, median, upperQuartile, maximum, alreadySorted); });
+    }
+    //! The range form of setData(): std::vectors, spans or views, read once.
+    template <QCPNumberRange K, QCPNumbersOnly MN, QCPNumbersOnly LQ, QCPNumbersOnly MD,
+              QCPNumbersOnly UQ, QCPNumbersOnly MX>
+    Ret setData(const K& keys, const MN& minimum, const LQ& lowerQuartile, const MD& median,
+                const UQ& upperQuartile, const MX& maximum, bool alreadySorted = false)
+    {
+        return this->apply(
+            [&](T& o)
+            { o.setData(keys, minimum, lowerQuartile, median, upperQuartile, maximum, alreadySorted); });
+    }
+
     Ret setWidth(double width)
     {
         return this->apply([&](T& o) { o.setWidth(width); });

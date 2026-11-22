@@ -245,6 +245,30 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
+    Ret setData(QSharedPointer<QCPErrorBarsDataContainer> data)
+    {
+        return this->apply([&](T& o) { o.setData(std::move(data)); });
+    }
+    Ret setData(const QVector<double>& error)
+    {
+        return this->apply([&](T& o) { o.setData(error); });
+    }
+    Ret setData(const QVector<double>& errorMinus, const QVector<double>& errorPlus)
+    {
+        return this->apply([&](T& o) { o.setData(errorMinus, errorPlus); });
+    }
+    //! The range forms of the two setData() calls above: a std::vector, a span or a view, read once.
+    template <QCPNumbersOnly E>
+    Ret setData(const E& error)
+    {
+        return this->apply([&](T& o) { o.setData(error); });
+    }
+    template <QCPNumbersOnly EM, QCPNumbersOnly EP>
+    Ret setData(const EM& errorMinus, const EP& errorPlus)
+    {
+        return this->apply([&](T& o) { o.setData(errorMinus, errorPlus); });
+    }
+
     // The plottable whose points the bars belong to; a dead handle is refused with one misuse.
     template <typename P>
     Ret setDataPlottable(const QCPHandle<P>& plottable)

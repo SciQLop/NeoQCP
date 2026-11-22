@@ -269,6 +269,14 @@ public:
     {
         return this->apply([&](T& p) { p.setData(keys, open, high, low, close, alreadySorted); });
     }
+    //! The range form of setData(): std::vectors, spans or views, read once.
+    template <QCPNumberRange K, QCPNumbersOnly O, QCPNumbersOnly H, QCPNumbersOnly L,
+              QCPNumbersOnly C>
+    Ret setData(const K& keys, const O& open, const H& high, const L& low, const C& close,
+                bool alreadySorted = false)
+    {
+        return this->apply([&](T& p) { p.setData(keys, open, high, low, close, alreadySorted); });
+    }
     Ret setChartStyle(QCPFinancial::ChartStyle style)
     {
         return this->apply([&](T& p) { p.setChartStyle(style); });

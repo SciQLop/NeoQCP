@@ -128,9 +128,9 @@ namespace qcp
   \brief What is left of a connector after the text's box and the two shrink lengths have cut it.
 
   \a line is the kept part, in pixels: the path's own flattened vertices between the two cuts, one
-  point wherever a cut falls. An empty \a line is nothing to draw, which is what a target inside the
-  text box and a path shorter than its two cuts give. \a endAngleDegrees is the direction of the
-  last kept segment, in QPainterPath's degrees, so the head at the target can be turned along it.
+  point wherever a cut falls. An empty \a line is nothing to draw, which only a path with no length gives.
+  \a endAngleDegrees is the direction of the last kept segment, in QPainterPath's degrees, so the
+  head at the target can be turned along it.
 */
 struct QCP_LIB_DECL TrimmedConnector
 {
@@ -141,8 +141,10 @@ struct QCP_LIB_DECL TrimmedConnector
 /*!
   Cuts \a path where it first leaves \a startBox, then \a shrink pixels along from each of its two
   ends, and keeps what is between the cuts. A null \a startBox cuts nothing at the start: a text
-  with no box has no edge to leave. A path that never leaves the box leaves nothing, and so does one
-  shorter than its two cuts.
+  with no box has no edge to leave. A cut that finds nothing to cut leaves the path whole, as in
+  matplotlib: a path that never leaves the box (a target inside the text) is kept entire, a path
+  shorter than the start's cut is not cut there, and one that begins within \a shrink of its end is
+  not cut at the end, so text close to its target keeps a short stub.
 
   The path is flattened once, by Qt, and the three cuts walk that polyline: a comparison per vertex,
   and a halving of the one segment each cut falls in, the way matplotlib's split_path_inout does.

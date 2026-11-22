@@ -176,21 +176,80 @@ void TestAnnotation::theCutIsAtTheFirstExit()
     QVERIFY2(qAbs(lastOf(trimmed).x() + 40) < 0.05, "the line runs to the path's end");
 }
 
-void TestAnnotation::aTargetInsideTheBoxDrawsNoConnector()
+void TestAnnotation::aTargetInsideTheBoxKeepsTheWholePath()
 {
+    // matplotlib's _clip keeps the path whole when split_path_inout finds no exit from the box.
     QCustomPlot plot;
     preparePlot(plot);
     plot.replot(); // lay the rect out: the mapping below is the one the recording will use
     const QPointF text(plot.xAxis->coordToPixel(0.5), plot.yAxis->coordToPixel(0.5));
+    const QPointF target = text + QPointF(2, 2);
     const QCPHandle<QCPItemAnnotation> item = plot.axisRect()->annotation(
-        QCP::Pixels { text.x() + 2, text.y() + 2 }, QCP::Data { 0.5, 0.5 }, QStringLiteral("label"),
-        { .head = QCPLineEnding::esLineArrow });
+        QCP::Pixels { target.x(), target.y() }, QCP::Data { 0.5, 0.5 }, QStringLiteral("label"),
+        { .head = QCPLineEnding::esLineArrow, .shrink = 0_px });
     QVERIFY(item);
     plot.replot();
 
     const Recorded recorded = scan(*item);
-    QVERIFY2(!recorded.line, "a target inside the text box leaves no connector to draw");
+    QVERIFY2(recorded.line, "a target inside the text box keeps its connector");
+    QVERIFY2(QLineF(firstOf(*recorded.line), target).length() < 60, "it starts in the text box");
+    QVERIFY2(QLineF(lastOf(*recorded.line), target).length() < 0.5, "and ends at the target");
     QVERIFY2(recorded.text, "the text still draws");
+}
+
+void TestAnnotation::textWithinShrinkOfItsTargetKeepsAStub()
+{
+    QCustomPlot plot;
+    preparePlot(plot);
+    plot.replot();
+    const QPointF text(plot.xAxis->coordToPixel(0.5), plot.yAxis->coordToPixel(0.5));
+    const auto lineTo = [&](QPointF target)
+    {
+        const QCPHandle<QCPItemAnnotation> item = plot.axisRect()->annotation(
+            QCP::Pixels { target.x(), target.y() }, QCP::Data { 0.5, 0.5 },
+            QStringLiteral("label"), { .shrink = 5_px });
+        plot.replot();
+        const Recorded recorded = scan(*item);
+        return recorded.line ? QLineF(firstOf(*recorded.line), lastOf(*recorded.line)) : QLineF();
+    };
+
+    const QLineF far = lineTo(text + QPointF(300, 0));
+    QVERIFY(far.length() > 100);
+    const double edge = far.x1() - text.x() - 5;
+    QVERIFY2(edge > 0, "the box edge is right of the text's centre");
+
+    const QLineF stub = lineTo(text + QPointF(edge + 3, 0));
+    QVERIFY2(!stub.isNull(), "the box edge is 3 px short of the target, within shrink: a stub is kept");
+    QVERIFY2(qAbs(stub.length() - 3) < 0.5,
+             qPrintable(QStringLiteral("the stub is the 3 px between the box and the target, not %1")
+                            .arg(stub.length())));
+    QVERIFY2(qAbs(stub.x2() - (text.x() + edge + 3)) < 0.5, "it ends at the target");
+}
+
+void TestAnnotation::trimKeepsWhatNoCutCanTake()
+{
+    const QRectF box(-10, -10, 20, 20);
+    QPainterPath shorterThanTheShrink;
+    shorterThanTheShrink.moveTo(0, 0);
+    shorterThanTheShrink.lineTo(12, 0);
+    const qcp::TrimmedConnector whole = qcp::trimConnector(shorterThanTheShrink, box, 5);
+    QCOMPARE(whole.line.size(), 2);
+    QVERIFY2(qAbs(firstOf(whole).x() - 10) < 0.01 && qAbs(lastOf(whole).x() - 12) < 0.01,
+             "2 px past the box, shorter than the shrink: the stub is kept");
+
+    QPainterPath cutAtTheStartOnly;
+    cutAtTheStartOnly.moveTo(0, 0);
+    cutAtTheStartOnly.lineTo(17, 0);
+    const qcp::TrimmedConnector start = qcp::trimConnector(cutAtTheStartOnly, box, 5);
+    QVERIFY2(qAbs(firstOf(start).x() - 15) < 0.01 && qAbs(lastOf(start).x() - 17) < 0.01,
+             "what the start's cut leaves is within the end's cut of the end: it is not cut again");
+
+    QPainterPath insideTheBox;
+    insideTheBox.moveTo(0, 0);
+    insideTheBox.lineTo(6, 0);
+    const qcp::TrimmedConnector inside = qcp::trimConnector(insideTheBox, box, 0);
+    QVERIFY2(qAbs(firstOf(inside).x()) < 0.01 && qAbs(lastOf(inside).x() - 6) < 0.01,
+             "a path that never leaves the box is kept whole");
 }
 
 void TestAnnotation::emptyTextStartsAtThePosition()

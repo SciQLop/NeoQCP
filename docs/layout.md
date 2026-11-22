@@ -85,7 +85,7 @@ The inset layout has two placement modes, set per element with `setInsetPlacemen
 It is drawn on the legend's layer, hidden with the legend, and an empty text takes no room.
 Unless the style names a font or colour, the title is the legend's font at 1.2 times its size and the legend's text colour.
 `setTitle(text)` alone changes the text and keeps the style.
-A legend you make yourself can take its title before it is placed in a layout.
+A legend you make yourself can take its title before it is placed in a layout. `titleChanged` fires when it is set, placed or not.
 `titleElement()` is the text element behind it.
 It is not a cell of the legend, so item indexes do not move.
 A click on the title goes to the title element: it emits the element's `clicked()`, not `legendClick`.

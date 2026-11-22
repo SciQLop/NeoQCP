@@ -49,7 +49,7 @@ Implementer: opencode (DeepSeek V4.1 Flash, auto mode); task, re-review and fina
 - Two colour rules for text: `QCPItemText` has its colour pushed once by `applyThemeColors`; the annotation reads the
   theme at draw time, so after `setTheme` an annotation recolours and a text item does not. One rule should win (the
   draw-time read looks better).
-- Text placed within `shrink` of its target draws no connector (P-3); matplotlib keeps a short stub.
-- A target inside the text box draws no connector (P-1); matplotlib draws the uncut path.
+- (Done in the minors sweep, Task 5) Text within `shrink` of its target keeps a short stub (P-3), and a target inside
+  the text box keeps the uncut path (P-1), as matplotlib's `_clip` does when `split_path_inout` finds no crossing.
 - An annotation whose position is far off screen while its target is inside records its text there; the replay's
   `toRect()` has the same int-overflow exposure as `QCPItemText` (SciQLop#151 class).

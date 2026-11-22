@@ -75,7 +75,8 @@ buffer (`src/painting/plottable-rhi-layer.cpp:227-250`). The paint buffers are v
 uploaded (`src/core.cpp:2938-2948`) at full widget size. Last, `render()` cannot do part of the widget.
 `executeRenderPass` begins a pass that clears the target (`src/core.cpp:3018`). It then composites every
 paint buffer as a full-viewport quad and draws every GPU line, dirty or not (`src/core.cpp:3027-3158`).
-That is why the idle frame of the stacked widget (4.0 ms) is three times that of one small widget (1.3 ms).
+That is why the idle frame of the stacked widget (4.0 ms) is three times that of one small widget (1.3 ms). The two do not have the same geometry (the
+stacked widget is larger), so that is an order of magnitude, not a like-for-like ratio.
 
 Two side findings:
 

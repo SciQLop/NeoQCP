@@ -10,7 +10,9 @@ class TestAnnotation : public QObject
 private slots:
     void trimCutsAtTheBoxAndShrinks();
     void theCutIsAtTheFirstExit();
-    void aTargetInsideTheBoxDrawsNoConnector();
+    void aTargetInsideTheBoxKeepsTheWholePath();
+    void textWithinShrinkOfItsTargetKeepsAStub();
+    void trimKeepsWhatNoCutCanTake();
     void emptyTextStartsAtThePosition();
     void theTipEndsShrinkPixelsFromTheTarget();
     void theHeadPointsAlongThePath();

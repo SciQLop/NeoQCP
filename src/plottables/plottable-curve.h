@@ -219,6 +219,18 @@ public:
         return this->apply([&](T& p) { p.setData(keys, values); });
     }
 
+    //! The range forms of the two setData() calls above: a std::vector, a span or a view, read once.
+    template <QCPNumbersOnly T0, QCPNumberRange K, QCPNumbersOnly V>
+    Ret setData(const T0& t, const K& keys, const V& values, bool alreadySorted = false)
+    {
+        return this->apply([&](T& p) { p.setData(t, keys, values, alreadySorted); });
+    }
+    template <QCPNumberRange K, QCPNumbersOnly V>
+    Ret setData(const K& keys, const V& values)
+    {
+        return this->apply([&](T& p) { p.setData(keys, values); });
+    }
+
     Ret setScatterStyle(const QCPScatterStyle& style)
     {
         return this->apply([&](T& p) { p.setScatterStyle(style); });

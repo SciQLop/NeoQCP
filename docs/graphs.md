@@ -12,6 +12,7 @@ This page shows how to give it data, how to style it, how missing data is drawn,
 feeds it the keys and values. The ranges are read once, straight into the graph's data array; the `QCPNumberRange`
 concept says what goes in, so `std::vector`, `QVector`, `std::array` or a view all work, in their own numeric type.
 `ax->line(x, columns)` takes a `std::vector` of value columns instead and draws one component per column.
+The chained `setData()` of bars, curves, candles, boxes and error bars takes the same ranges as the plottable itself.
 A second argument styles it: `ax->line(x, y, { .pen = QPen(Qt::red, 2), .name = "signal" })`. `.pen = Qt::NoPen`
 with a `.scatterStyle` draws markers only.
 

@@ -1212,26 +1212,42 @@ void QCPLegend::setTitle(const QString& title)
     if (!mParentPlot)
     {
         mPendingTitle = title;
+        announceTitle();
         return;
     }
-    if (!mTitle)
+    if (mTitle)
+        mTitle->setText(title); // its textChanged announces
+    else
     {
-        mTitle = new QCPTextElement(mParentPlot);
-        mTitle->setParentLayerable(this);
-        if (layer())
-            mTitle->setLayer(layer());
-        connect(this, &QCPLayerable::layerChanged, mTitle.data(),
-                [this] { mTitle->setLayer(layer()); });
-        connect(mTitle, &QCPTextElement::textChanged, this,
-                [this](const QString& text) {
-                    mTitle->setVisible(!text.isEmpty());
-                    markLayoutAppearanceDirty();
-                    qcpEmitCurrent(this, mParentPlot, &QCPLegend::titleChanged,
-                                   [this] { return this->title(); });
-                });
+        makeTitle(title);
+        announceTitle();
     }
-    mTitle->setText(title);
     markLayoutAppearanceDirty();
+}
+
+//! \internal Tells listeners the title changed, with the title it has when they hear.
+void QCPLegend::announceTitle()
+{
+    qcpEmitCurrent(this, mParentPlot, &QCPLegend::titleChanged, [this] { return this->title(); });
+}
+
+//! \internal Makes the title element, already holding \a text: nothing is announced for that text.
+void QCPLegend::makeTitle(const QString& text)
+{
+    mTitle = new QCPTextElement(mParentPlot);
+    mTitle->setParentLayerable(this);
+    if (layer())
+        mTitle->setLayer(layer());
+    connect(this, &QCPLayerable::layerChanged, mTitle.data(), [this] { mTitle->setLayer(layer()); });
+    mTitle->setText(text);
+    mTitle->setVisible(!text.isEmpty());
+    connect(mTitle, &QCPTextElement::textChanged, this,
+            [this](const QString& changed)
+            {
+                mTitle->setVisible(!changed.isEmpty());
+                markLayoutAppearanceDirty();
+                announceTitle();
+            });
 }
 
 /*!
@@ -1455,5 +1471,8 @@ void QCPLegend::parentPlotInitialized(QCustomPlot* parentPlot)
     if (parentPlot && !parentPlot->legend)
         parentPlot->legend = this;
     if (parentPlot && !mTitle && !mPendingTitle.isEmpty())
-        setTitle(std::exchange(mPendingTitle, QString()));
+    {
+        makeTitle(std::exchange(mPendingTitle, QString()));
+        markLayoutAppearanceDirty();
+    }
 }

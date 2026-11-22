@@ -38,4 +38,5 @@ private slots:
     void lineTakesColumns();
     void everyPlottableSetDataTakesRanges();
     void mismatchedLengthsAreReportedAndChangeNothing();
+    void fluentSetDataTakesRanges();
 };

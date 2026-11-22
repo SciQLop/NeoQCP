@@ -5,7 +5,7 @@ composite happen in `render()`, which an offscreen benchmark does not run).
 
 - Machine: AMD Ryzen 7 5800X 8-Core, Linux 7.2.5 (Fedora)
 - Qt: 6.12.0 (gcc_64), build `build-qt612`, debugoptimized
-- Commit: 0040618 (neoqcp-3.0) plus the Task 1 benchmarks
+- Commit: 5ec70fa (neoqcp-3.0), the Task 1 benchmarks included
 - Command: `QT_QPA_PLATFORM=offscreen build-qt612/tests/benchmark/qcp_benchmark -median 5`, run three times
 - Values are the median of the three runs, per iteration, in msecs (the `RemoveData*` and `AddDataSingle*`
   benchmarks are single-shot: one iteration, so noisier)

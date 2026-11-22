@@ -65,4 +65,5 @@ private slots:
     void hidingTheAngularAxisKeepsTheGraphs();
     void deletingAPolarChildIsSafe();
     void deletingTheAngularAxisMidDragIsSafe();
+    void aPolarGraphReportsMismatchedLengths();
 };

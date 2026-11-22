@@ -382,36 +382,27 @@ TrimmedConnector trimConnector(const QPainterPath& path, const QRectF& startBox,
         return trimmed;
     const double cut = std::max(0.0, shrink);
 
+    // Every cut that finds nothing to cut leaves the path whole, as matplotlib's _clip does when
+    // split_path_inout finds no crossing: a target inside the text box, a path shorter than a cut.
     double from = 0;
     if (!startBox.isNull())
-    {
-        const std::optional<double> exit
-            = firstWhere(line, 0, [&startBox](QPointF point) { return !startBox.contains(point); });
-        if (!exit)
-            return trimmed; // the whole path stays in the box: the target is inside the text
-        from = *exit;
-    }
+        from = firstWhere(line, 0, [&startBox](QPointF point) { return !startBox.contains(point); })
+                   .value_or(0.0);
     if (cut > 0)
     {
         const QPointF start = pointAt(line, from);
-        const std::optional<double> away
-            = firstWhere(line, from, [&](QPointF point) { return distance(point, start) >= cut; });
-        if (!away)
-            return trimmed; // shorter than the start's cut
-        from = *away;
+        from = firstWhere(line, from, [&](QPointF point) { return distance(point, start) >= cut; })
+                   .value_or(from);
     }
 
     double to = double(line.size() - 1);
-    if (cut > 0)
+    const QPointF end = line.back();
+    if (cut > 0 && distance(pointAt(line, from), end) > cut)
     {
         // Forward from the start, as matplotlib's split_path_inout walks: the cut is where the path
         // first comes within \a cut of its own end, not where it last leaves it.
-        const QPointF end = line.back();
-        const std::optional<double> away
-            = firstWhere(line, from, [&](QPointF point) { return distance(point, end) <= cut; });
-        if (!away)
-            return trimmed; // shorter than the target's cut
-        to = *away;
+        to = firstWhere(line, from, [&](QPointF point) { return distance(point, end) <= cut; })
+                 .value_or(to);
     }
     if (!(to > from))
         return trimmed;

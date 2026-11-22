@@ -68,7 +68,9 @@ A <a href="api/classQCPLineEnding.html">QCPLineEnding</a> is a style plus a size
 - `setTextStyle()` takes the same `QCPTextStyle` as `QCPAxisRect::text()`; its padding is inside the box the connector leaves.
 
 `axisRect->annotation(target, at, text, options)` makes one in a call: `QCPAnnotationOptions` has a field per setter.
-A target inside the text box draws no connector, and the text still draws.
+As in matplotlib, a cut that finds nothing to cut leaves the path whole. A target inside the text box keeps its whole
+connector, from the text to the target. Text closer to its target than the shrink keeps a short stub: the connector is
+not cut at an end it is already within the shrink of.
 An annotation is not clipped to its rect, so a label may hang past the edge; a target given in data
 space that falls outside the rect hides the whole annotation, as matplotlib's `annotation_clip` does.
 

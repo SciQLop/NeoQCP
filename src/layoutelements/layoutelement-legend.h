@@ -365,6 +365,8 @@ private:
     QCPLegendItem* itemRaw(int index) const;
 
     QSize titleSize() const;
+    void announceTitle();
+    void makeTitle(const QString& text);
     void styleTitle();
     QPointer<QCPTextElement> mTitle;
     QCPTextStyle mTitleStyle;

@@ -548,3 +548,18 @@ void TestQCPLegend::aTitleAfterAnApplicationFontChangeStaysScaled()
 
     QCOMPARE(titleSize, legendSize * 1.2);
 }
+
+void TestQCPLegend::aTitleSetOnAPlotlessLegendEmitsOnceAndOnlyOnce()
+{
+    auto* legend = new QCPLegend;
+    QSignalSpy changed(legend, &QCPLegend::titleChanged);
+
+    legend->setTitle(QStringLiteral("Second"));
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(changed.first().first().toString(), QStringLiteral("Second"));
+
+    mPlot->axisRect()->insetLayout()->addElement(legend, Qt::AlignTop | Qt::AlignLeft);
+    mPlot->replot();
+    QVERIFY(legend->titleElement());
+    QCOMPARE(changed.count(), 1);
+}

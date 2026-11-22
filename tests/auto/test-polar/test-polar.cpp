@@ -1642,3 +1642,22 @@ void TestPolar::rotatedRadialTickLabelInkIsHittable()
     const std::vector<QPoint> missed = unhittableInk(radial, ink);
     QVERIFY2(missed.empty(), qPrintable(describe(missed, ink.size())));
 }
+
+void TestPolar::aPolarGraphReportsMismatchedLengths()
+{
+    QCustomPlot plot;
+    auto* area = polarArea(plot);
+    auto graph = area->add<QCPPolarGraph>(QVector<double> { 0, 90, 180 },
+                                          QVector<double> { 0.4, 0.5, 0.6 });
+    QVERIFY(graph);
+    test_misuse::calls.clear();
+
+    graph->setData(QVector<double> { 0, 90, 180 }, QVector<double> { 0.4, 0.5 });
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(graph->dataCount(), 3);
+
+    graph->addData(QVector<double> { 0, 90 }, QVector<double> { 0.4 });
+    QCOMPARE(test_misuse::calls.size(), std::size_t(2));
+    QCOMPARE(graph->dataCount(), 3);
+    test_misuse::calls.clear();
+}

@@ -849,3 +849,31 @@ void TestDataAdapters::mismatchedLengthsAreReportedAndChangeNothing()
     QCOMPARE(errors.dataCount(), 3);
     qcp::setMisuseHandler(nullptr);
 }
+
+void TestDataAdapters::fluentSetDataTakesRanges()
+{
+    const std::vector<double> stdVector { 1.0, 2.0, 3.0 };
+    const std::array<double, 3> array { 4.0, 5.0, 6.0 };
+    const auto view = std::views::iota(0, 3) | std::views::transform([](int i) { return 7.0 + i; });
+    const std::span<const double> span(array);
+    QCustomPlot plot;
+
+    auto bars = plot.add<QCPBars>().setData(stdVector, span);
+    QCOMPARE(bars->dataMainValue(2), 6.0);
+
+    auto curve = plot.add<QCPCurve>().setData(stdVector, span, view);
+    QCOMPARE(curve->dataMainValue(2), 9.0);
+    curve.setData(span, view);
+    QCOMPARE(curve->dataCount(), 3);
+
+    auto financial = plot.add<QCPFinancial>().setData(stdVector, span, view, stdVector, span);
+    QCOMPARE(financial->data()->at(2)->high, 9.0);
+
+    auto box = plot.add<QCPStatisticalBox>().setData(stdVector, span, view, stdVector, span, view);
+    QCOMPARE(box->data()->at(1)->maximum, 8.0);
+
+    auto errors = plot.add<QCPErrorBars>().setData(span);
+    QCOMPARE(errors->data()->at(2).errorMinus, 6.0);
+    errors.setData(view, stdVector);
+    QCOMPARE(errors->data()->at(2).errorMinus, 9.0);
+}

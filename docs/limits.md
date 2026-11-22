@@ -53,8 +53,6 @@ See {doc}`items`.
 - **A tracer only follows a graph.**
   It cannot follow a curve or a polar graph. Workaround: place it yourself with `position->setCoords()`.
 - **An unclipped tracer's crosshair spans the axis rect**, not the whole widget as in 2.x.
-- **There is no "data point plus pixel offset" position.**
-  Workaround: give the item a position in pixels (`ptAbsolute`) and anchor it to a position in data.
 - **Adding an item taken from a plot resets its positions to the default axes**, even on the same plot.
   Set its axes again after `add()`.
 - **During `clearItems()`, a `destroyed()` slot sees `itemCount() == 0`.**

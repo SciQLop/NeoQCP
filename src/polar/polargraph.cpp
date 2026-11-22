@@ -29,6 +29,7 @@
 #include "../coordinate-system.h"
 #include "../coords.h"
 #include "../core.h"
+#include "../misuse.h"
 #include "../painting/draw-commands.h"
 #include "../painting/draw-context.h"
 #include "polar-area.h"
@@ -136,6 +137,7 @@ void QCPPolarGraph::setData(QSharedPointer<QCPGraphDataContainer> data)
 void QCPPolarGraph::setData(const QVector<double>& keys, const QVector<double>& values,
                             bool alreadySorted)
 {
+    QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
     mDataContainer->clear();
     addData(keys, values, alreadySorted);
 }
@@ -143,10 +145,8 @@ void QCPPolarGraph::setData(const QVector<double>& keys, const QVector<double>& 
 void QCPPolarGraph::addData(const QVector<double>& keys, const QVector<double>& values,
                             bool alreadySorted)
 {
-    if (keys.size() != values.size())
-        qDebug() << Q_FUNC_INFO << "keys and values have different sizes:" << keys.size()
-                 << values.size();
-    const int n = qMin(keys.size(), values.size());
+    QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
+    const int n = keys.size();
     QVector<QCPGraphData> points(n);
     for (int i = 0; i < n; ++i)
         points[i] = QCPGraphData(keys[i], values[i]);

@@ -352,6 +352,12 @@ public:
     {
         return this->apply([&](T& p) { p.setData(keys, values, alreadySorted); });
     }
+    //! The range form of setData(): a std::vector, a span or a view, read once.
+    template <QCPNumberRange K, QCPNumbersOnly V>
+    Ret setData(const K& keys, const V& values, bool alreadySorted = false)
+    {
+        return this->apply([&](T& p) { p.setData(keys, values, alreadySorted); });
+    }
     Ret setWidth(double width)
     {
         return this->apply([&](T& p) { p.setWidth(width); });
