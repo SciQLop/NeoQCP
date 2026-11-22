@@ -192,11 +192,12 @@ QCPItemText::~QCPItemText() { }
 /*!
   Sets the color of the text. The colour is kept whatever the theme, including one equal to the
   colour currently drawn; \ref colorChanged fires only when the colour drawn changes with it.
+  An invalid colour puts the item back to following the theme.
 */
 void QCPItemText::setColor(const QColor& color)
 {
     const QColor drawnBefore = this->color();
-    mColor = color;
+    mColor = color.isValid() ? std::optional<QColor>(color) : std::nullopt;
     if (color == drawnBefore)
         return;
     update();
@@ -205,12 +206,12 @@ void QCPItemText::setColor(const QColor& color)
 
 /*!
   Sets the color of the text that will be used when the item is selected. Like \ref setColor, the
-  colour is kept whatever the theme.
+  colour is kept whatever the theme, and an invalid colour follows the theme's selection again.
 */
 void QCPItemText::setSelectedColor(const QColor& color)
 {
     const QColor drawnBefore = selectedColor();
-    mSelectedColor = color;
+    mSelectedColor = color.isValid() ? std::optional<QColor>(color) : std::nullopt;
     if (color == drawnBefore)
         return;
     update();

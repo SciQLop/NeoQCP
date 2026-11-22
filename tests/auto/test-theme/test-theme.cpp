@@ -432,6 +432,25 @@ void TestTheme::aRichTextFollowsTheColour()
     mPlot->setTheme(nullptr);
 }
 
+void TestTheme::anInvalidTextColourFollowsTheThemeAgain()
+{
+    auto text = mPlot->axisRect()->text(QCP::Pixels { 10, 10 }, QStringLiteral("t"));
+    std::unique_ptr<QCPTheme> dark(QCPTheme::dark());
+    mPlot->setTheme(dark.get());
+
+    text->setColor(Qt::red);
+    QCOMPARE(text->color(), QColor(Qt::red));
+    text->setColor(QColor());
+    QCOMPARE(text->color(), dark->foreground());
+
+    text->setSelectedColor(Qt::red);
+    QCOMPARE(text->selectedColor(), QColor(Qt::red));
+    text->setSelectedColor(QColor());
+    QCOMPARE(text->selectedColor(), dark->selection());
+
+    mPlot->setTheme(nullptr);
+}
+
 void TestTheme::aColourGivenOffAPlotIsKeptWhenPlaced()
 {
     std::unique_ptr<QCPTheme> dark(QCPTheme::dark()), light(QCPTheme::light());
