@@ -2552,51 +2552,45 @@ std::vector<qcp::fill::StripPoint> QCPGraph::errorBandRows(
     return qcp::fill::binnedWhenDense(*keyAxisRaw(), std::move(rows));
 }
 
+namespace
+{
+//! Each resolvable bar as its centre and its two data-space ends: the replay maps them and turns
+//! the cap into a pixel whisker, so it is the same width on both sides on any key scale.
+std::pair<std::vector<QPointF>, std::vector<QPointF>>
+errorBarCentresAndEnds(const std::vector<qcp::errorbars::Bar>& bars)
+{
+    std::vector<QPointF> centres, ends;
+    centres.reserve(bars.size());
+    ends.reserve(2 * bars.size());
+    for (qcp::errorbars::Bar bar : bars)
+    {
+        if (!qcp::errorbars::resolve(bar) || !std::isfinite(bar.key))
+            continue;
+        centres.emplace_back(bar.key, 0.5 * (bar.lower + bar.upper));
+        ends.emplace_back(bar.key, bar.lower);
+        ends.emplace_back(bar.key, bar.upper);
+    }
+    return { std::move(centres), std::move(ends) };
+}
+} // namespace
+
 // Sparse bars are one command: the replay draws every stem and cap. Dense bars are the band they
 // were, a fillBetween at the bars' colour, alpha 64.
 void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPMultiDataSource& ds,
                                     bool rawRows, int begin, int end) const
 {
-    if (drawsInDataSpace())
-    {
-        // A bar is two data-space ends: the replay maps them and turns the caps into pixel
-        // whiskers perpendicular to the mapped bar. There is no pixel fit and no dense band: the
-        // band is a pixel binning of the key axis, which this frame does not have.
-        for (const ErrorBars& spec : mErrorBars)
-        {
-            if (!errorBarsDrawable(spec, ds.columnCount()))
-                continue;
-            const std::vector<qcp::errorbars::Bar> bars = errorBarRows(spec, ds, begin, end);
-            std::vector<QPointF> centres, ends;
-            centres.reserve(bars.size());
-            ends.reserve(2 * bars.size());
-            for (qcp::errorbars::Bar bar : bars)
-            {
-                if (!qcp::errorbars::resolve(bar) || !std::isfinite(bar.key))
-                    continue;
-                centres.emplace_back(bar.key, 0.5 * (bar.lower + bar.upper));
-                ends.emplace_back(bar.key, bar.lower);
-                ends.emplace_back(bar.key, bar.upper);
-            }
-            if (centres.empty())
-                continue;
-            const QCPGraphComponent& comp = mComponents[spec.value];
-            const QPen pen = comp.selection.isEmpty() ? errorBarPen(spec) : comp.selectedPen;
-            context.errorBars(std::make_shared<const std::vector<QPointF>>(std::move(centres)),
-                              std::make_shared<const std::vector<QPointF>>(std::move(ends)),
-                              /*alongKeys=*/false, spec.capWidthPx, /*symbolGap=*/0.0, pen);
-        }
-        return;
-    }
+    const bool dataSpace = drawsInDataSpace();
     for (const ErrorBars& spec : mErrorBars)
     {
         if (!errorBarsDrawable(spec, ds.columnCount()))
             continue;
-        (void)context.transform(); // the caps are a pixel width and the fit is a pixel question
+        if (!dataSpace)
+            (void)context.transform(); // the caps are a pixel width and the fit is a pixel question
         const std::vector<qcp::errorbars::Bar> bars = errorBarRows(spec, ds, begin, end);
-        // A band builds its own rows: its bounds <= 0 on a log axis stop at the axis edge.
-        const bool band = !rawRows || !errorBarsFitInView(bars, 3.0 * spec.capWidthPx);
-        if (band)
+        // There is no dense band in a data-space frame: the band is a pixel binning of the key
+        // axis, which that frame does not have. A band builds its own rows: its bounds <= 0 on a
+        // log axis stop at the axis edge.
+        if (!dataSpace && (!rawRows || !errorBarsFitInView(bars, 3.0 * spec.capWidthPx)))
         {
             const auto [upper, lower] = qcp::fill::fillSeries(errorBandRows(spec, ds, begin, end));
             if (!upper)
@@ -2606,27 +2600,14 @@ void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPMultiDataSource
             context.fillBetween(upper, lower, QBrush(color));
             continue;
         }
-
-        std::vector<QPointF> centres, spans;
-        centres.reserve(bars.size());
-        spans.reserve(bars.size());
-        const double halfCap = spec.capWidthPx / 2.0;
-        for (qcp::errorbars::Bar bar : bars)
-        {
-            if (!qcp::errorbars::resolve(bar) || !std::isfinite(bar.key))
-                continue;
-            const double pixel = keyAxisRaw()->coordToPixel(bar.key);
-            const double left = keyAxisRaw()->pixelToCoord(pixel - halfCap);
-            const double right = keyAxisRaw()->pixelToCoord(pixel + halfCap);
-            centres.emplace_back(bar.key, 0.5 * (bar.lower + bar.upper));
-            spans.emplace_back(0.5 * std::abs(right - left), 0.5 * (bar.upper - bar.lower));
-        }
+        auto [centres, ends] = errorBarCentresAndEnds(bars);
         if (centres.empty())
             continue;
         const QCPGraphComponent& comp = mComponents[spec.value];
         const QPen pen = comp.selection.isEmpty() ? errorBarPen(spec) : comp.selectedPen;
         context.errorBars(std::make_shared<const std::vector<QPointF>>(std::move(centres)),
-                          std::make_shared<const std::vector<QPointF>>(std::move(spans)), pen);
+                          std::make_shared<const std::vector<QPointF>>(std::move(ends)),
+                          /*alongKeys=*/false, spec.capWidthPx, /*symbolGap=*/0.0, pen);
     }
 }
 

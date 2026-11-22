@@ -1021,6 +1021,10 @@ void TestOwnership::takenIntervalsReleaseTheLabelLayerOfTheOldPlot()
     auto taken = mPlot->take(intervals);
 
     QVERIFY(!taken->labelLayer());
+
+    QCustomPlot other;
+    auto readded = other.add(std::move(taken));
+    QVERIFY(readded->labelLayer());
 }
 
 void TestOwnership::itemWithoutRectDropsAForeignArea()

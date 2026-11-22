@@ -28,4 +28,5 @@ private slots:
     void aStackedBarsErrorBarSitsOnTheTopOfTheStack();
     void theLegendIconIsRecorded();
     void aCapIsSymmetricInPixelsOnALogKeyAxis();
+    void aGraphCapIsSymmetricInPixelsOnALogKeyAxis();
 };

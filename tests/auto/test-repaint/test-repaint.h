@@ -47,7 +47,11 @@ private slots:
     void axisSettersScheduleRepaint();
     void axisUnlistedHandsOffsetToSibling();
     void layoutSettersIgnoreEqualValues();
-    void aSetterThatChangesNothingDoesNotRepaint();
+    void anEqualScatterStyleDoesNotRepaint();
+    void anEqualComponentScatterStyleDoesNotRepaint();
+    void clearingTheColoursOfAnUncolouredGraphDoesNotRepaint();
+    void restackingBarsToTheSamePlaceDoesNotRepaint();
+    void unstackingAnUnstackedBarDoesNotRepaint();
     void graphTracerSettles();
     void layerReplotStartsAFrameForEveryFrameRecordings();
     void remainingEqualValueDoesNotDirty_data();

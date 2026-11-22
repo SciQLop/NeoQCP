@@ -589,3 +589,33 @@ void TestErrorBarGeometry::aCapIsSymmetricInPixelsOnALogKeyAxis()
     QVERIFY2(std::abs((centre - left) - (right + 1 - centre)) <= 2.5,
              qPrintable(QStringLiteral("cap %1..%2 around %3").arg(left).arg(right).arg(centre)));
 }
+
+void TestErrorBarGeometry::aGraphCapIsSymmetricInPixelsOnALogKeyAxis()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    plot.xAxis->setRange(1, 10000);
+    plot.xAxis->setScale(QCPScale::log());
+    plot.yAxis->setRange(0, 10);
+    auto* graph = plot.add<QCPGraph>().get();
+    graph->setLineStyle(QCPGraph::lsNone);
+    graph->setData(QVector<double> { 30 },
+                   std::vector<QVector<double>> { { 5 }, { 3 }, { 7 } });
+    QVERIFY(graph->setComponentErrorBars(0, 1, 2, 41.0, QPen(QColor(200, 30, 30), 1)));
+    plot.replot();
+
+    const QImage image = imageOf(plot);
+    const double centre = plot.xAxis->coordToPixel(30);
+    const int row = qRound(plot.yAxis->coordToPixel(7));
+    const auto isRed = [&](int x) { return image.pixelColor(x, row).red() > 150
+                                           && image.pixelColor(x, row).blue() < 150; };
+    int left = qRound(centre);
+    int right = left;
+    while (isRed(left - 1))
+        --left;
+    while (isRed(right + 1))
+        ++right;
+    QVERIFY2(right - left > 30, "no cap found");
+    QVERIFY2(std::abs((centre - left) - (right + 1 - centre)) <= 1.0,
+             qPrintable(QStringLiteral("cap %1..%2 around %3").arg(left).arg(right).arg(centre)));
+}

@@ -167,7 +167,7 @@ struct ErrorBarsCmd
     //! The bar centres, in plot coordinates.
     std::shared_ptr<const std::vector<QPointF>> centres;
     //! Half extents in data units, in keys and values: a symmetric bar, drawn as a cross with its
-    //! caps, which is what a multi graph's error bars are.
+    //! caps, which is what a legend icon draws.
     std::shared_ptr<const std::vector<QPointF>> spans;
     //! Two end points in plot coordinates per bar, the minus one first: a bar whose two sides may
     //! differ, drawn with a pixel \a whiskerWidth and a pixel \a symbolGap. A side that is not a

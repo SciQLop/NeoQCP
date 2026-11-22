@@ -4137,10 +4137,13 @@ void TestMultiGraph::errorBarsAreOneCommand()
     QCOMPARE(count, 1);
     QVERIFY(bars);
     QCOMPARE(bars->centres->size(), std::size_t(5));
-    QCOMPARE(bars->spans->size(), std::size_t(5));
+    QVERIFY(!bars->spans);
+    QVERIFY(bars->ends);
+    QCOMPARE(bars->ends->size(), std::size_t(10));
     QCOMPARE((*bars->centres)[2], QPointF(2, 5));
-    QCOMPARE((*bars->spans)[2].y(), 2.0);
-    QVERIFY((*bars->spans)[2].x() > 0.0);
+    QCOMPARE((*bars->ends)[4], QPointF(2, 3));
+    QCOMPARE((*bars->ends)[5], QPointF(2, 7));
+    QVERIFY(bars->whiskerWidth > 0.0);
 }
 
 // Dense bars stay the translucent band they were: a fillBetween at the bars' colour, alpha 64.
