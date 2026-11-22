@@ -1,5 +1,7 @@
 #include "test-autoscale.h"
 
+#include <functional>
+
 namespace
 {
 void verifyRange(const QCPRange& range, double lower, double upper)
@@ -134,19 +136,136 @@ void TestAutoscale::aBurstOfAddDataFitsOnce()
 {
     QCustomPlot plot;
     prepare(plot);
-    QCPGraph* graph = plot.addGraph();
-    // A data mutation replots on its own (2.x behaviour), so the burst is added with the fit off:
-    // what this counts is the fits one replot makes, however much data it brings.
-    plot.xAxis->setAutoscale(false);
-    for (int i = 0; i < 100; ++i)
-        graph->addData(i, i);
-    QSignalSpy spy(plot.xAxis, &QCPAxisBase::rangeChanged);
+    // A curve only queues a repaint per mutation, so the whole burst reaches one replot.
+    QCPCurve* curve = plot.axisRect()->add<QCPCurve>();
+    plot.replot();
+    const int fits = plot.xAxis->fitCount();
 
-    plot.xAxis->setAutoscale(true);
+    for (int i = 0; i < 100; ++i)
+        curve->addData(i, i);
+    QCOMPARE(plot.xAxis->fitCount(), fits); // nothing fitted yet: the paint is queued
+
     plot.replot();
 
-    QCOMPARE(spy.count(), 1);
+    QCOMPARE(plot.xAxis->fitCount(), fits + 1);
     verifyRange(plot.xAxis->range(), -4.95, 103.95);
+}
+
+void TestAutoscale::aRangeEchoedBackKeepsTheFit()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    graphOn(plot, 10.0);
+    // A slot that answers a range change with the range it already shows is not asking for one.
+    QObject::connect(plot.xAxis, &QCPAxisBase::rangeChanged, plot.xAxis,
+                     [axis = plot.xAxis](const QCPRange& range) { axis->setRange(range); });
+    plot.replot();
+    verifyRange(plot.xAxis->range(), -0.5, 10.5);
+    QVERIFY(plot.xAxis->autoscale());
+
+    graphOn(plot, 20.0);
+    plot.replot();
+
+    verifyRange(plot.xAxis->range(), -1.0, 21.0);
+    QVERIFY(plot.xAxis->autoscale());
+}
+
+void TestAutoscale::aReplotWithoutADataChangeFitsNothing()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    graphOn(plot, 10.0);
+    plot.replot();
+    QCOMPARE(plot.xAxis->fitCount(), 1);
+
+    plot.replot();
+    plot.replot();
+
+    QCOMPARE(plot.xAxis->fitCount(), 1);
+}
+
+void TestAutoscale::aDataChangeAsksForOneFit()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    QCPGraph* graph = graphOn(plot, 10.0);
+    plot.replot();
+    QCOMPARE(plot.xAxis->fitCount(), 1);
+
+    graph->addData(20.0, 20.0); // a graph replots on its own, 2.x behaviour
+    QCOMPARE(plot.xAxis->fitCount(), 2);
+
+    plot.replot();
+
+    QCOMPARE(plot.xAxis->fitCount(), 2);
+    verifyRange(plot.xAxis->range(), -1.0, 21.0);
+}
+
+void TestAutoscale::aFollowerSetStopsTheFit()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    plot.axisRect()->setFrame();
+    QCPGraph* graph = graphOn(plot, 10.0);
+    plot.replot();
+
+    plot.xAxis2->setRange(0, 1); // through the link, on the source's range
+
+    QVERIFY(!plot.xAxis->autoscale());
+    QVERIFY(!plot.xAxis2->autoscale());
+    graph->addData(20.0, 20.0);
+    plot.replot();
+    verifyRange(plot.xAxis->range(), 0.0, 1.0);
+}
+
+void TestAutoscale::everyRangeSetterStopsTheFit()
+{
+    const QList<std::function<void(QCPAxis*)>> setters {
+        [](QCPAxis* axis) { axis->moveRange(1.0); },
+        [](QCPAxis* axis) { axis->setRangeLower(-2.0); },
+        [](QCPAxis* axis) { axis->setRangeUpper(12.0); },
+        [](QCPAxis* axis) { axis->scaleRange(2.0); },
+    };
+    for (const auto& set : setters)
+    {
+        QCustomPlot plot;
+        prepare(plot);
+        graphOn(plot, 10.0);
+        plot.replot();
+        QVERIFY(plot.xAxis->autoscale());
+
+        set(plot.xAxis);
+
+        QVERIFY(!plot.xAxis->autoscale());
+    }
+}
+
+void TestAutoscale::setScaleLeavesTheFit()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    QCPGraph* graph = plot.addGraph();
+    graph->setData(QVector<double> { 1.0, 10.0 }, QVector<double> { 1.0, 10.0 });
+    plot.replot();
+
+    plot.yAxis->setScale(QCPScale::log());
+
+    QVERIFY(plot.yAxis->autoscale());
+    graph->addData(100.0, 100.0);
+    plot.replot();
+    QVERIFY(plot.yAxis->range().upper >= 100.0);
+    QVERIFY(plot.yAxis->autoscale());
+}
+
+void TestAutoscale::anExportFitsToo()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    graphOn(plot, 10.0);
+
+    QVERIFY(!plot.toPixmap(200, 150).isNull());
+
+    verifyRange(plot.xAxis->range(), -0.5, 10.5);
 }
 
 void TestAutoscale::rescaleAxesFitsNowAndLeavesTheFlag()
@@ -224,5 +343,9 @@ void TestAutoscale::aHiddenPlottableDoesNotStretchTheAxis()
 
     plot.replot();
 
+    verifyRange(plot.yAxis->range(), -0.5, 10.5);
+
+    // The fit a call asks for leaves the hidden one out as well: one rule, one default.
+    plot.rescaleAxes();
     verifyRange(plot.yAxis->range(), -0.5, 10.5);
 }

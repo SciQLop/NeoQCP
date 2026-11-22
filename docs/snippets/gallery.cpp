@@ -418,6 +418,7 @@ DOC_SNIPPET(gallery_stock_chart, 800, 520)
     ax->yAxis().setLabel("price");
     customPlot->legend->setVisible(true);
     ax->insetLayout()->setInsetAlignment(customPlot->legend, Qt::AlignTop | Qt::AlignLeft);
+    customPlot->rescaleAxes(); // the range read below predates the first replot
     ax->xAxis()->scaleRange(1.03);
     // [/gallery_stock_chart]
 }

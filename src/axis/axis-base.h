@@ -124,6 +124,9 @@ public:
     //! Whether this axis fits its range to its data on every replot, true in a new 3.0 axis.
     bool autoscale() const;
 
+    //! How many replots have fitted this axis: the scheduler's own count, asked by the tests.
+    [[nodiscard]] int fitCount() const { return mFitCount; }
+
     QSharedPointer<QCPAxisTicker> ticker() const { return mTicker; }
 
     QVector<double> tickVector() const { return mTickVector; }
@@ -173,9 +176,12 @@ public:
     // their data ranges, in this axis' own dimension, widened by rescaleMargin() on each side.
     // Axes sharing a range through identity links fit the union of all their data, set on the
     // source once (decision 13), so the margin is the source's.
-    Q_INVOKABLE void rescale(bool onlyVisiblePlottables = false);
+    Q_INVOKABLE void rescale(bool onlyVisiblePlottables = true);
     //! rescale(), leaving \a margin on each side instead of this axis' rescaleMargin().
     Q_INVOKABLE void rescale(bool onlyVisiblePlottables, double margin);
+    // A range a fit computed: the axis keeps following its data, where a range the code or the
+    // mouse asks for stops it.
+    void setFittedRange(const QCPRange& range);
     //! The margin of the axis that receives a fit through this one: an identity follower's source,
     //! this axis otherwise.
     [[nodiscard]] double receivingMargin() const;
@@ -258,6 +264,12 @@ protected:
     int mRangeListeners = 0;
     std::shared_ptr<const QCPAxisLink> mLink;
     QList<QPointer<QCPAxisBase>> mLinkedAxes;
+    // The last fit's stamp, whether one ran, and whether setAutoscale(true) asked for one: the three
+    // that keep a replot from walking data nothing moved.
+    quint64 mFitStamp = 0;
+    bool mFitted = false;
+    bool mFitRequested = true;
+    int mFitCount = 0;
 
     // reimplemented virtual methods:
     virtual void selectEvent(QMouseEvent* event, bool additive, const QVariant& details,
@@ -286,6 +298,17 @@ protected:
     void applyRescaleMargin(double fraction);
     // setAutoscale without the link redirection: a source hands its answer to every follower.
     void applyAutoscale(bool enabled);
+    // What the fit depends on besides the range: the scale, the margin, and every plottable of this
+    // axis and of its identity followers, by revision and visibility. A replot whose stamp is the
+    // same as the last fit's does not walk the data.
+    [[nodiscard]] quint64 fitStamp() const;
+    //! Whether a fit already ran on the data the axis shows now.
+    [[nodiscard]] bool fitIsCurrent() const
+    {
+        return mFitted && !mFitRequested && mFitStamp == fitStamp();
+    }
+    // Records the stamp of the fit that just ran, so the next replot may skip it.
+    void markFitCurrent();
     // Dirties what a look change moves. The default dirties the axis alone; a cartesian axis also
     // dirties the rect's layers.
     virtual void markAppearanceDirty();
@@ -322,6 +345,9 @@ protected:
 
 private:
     Q_DISABLE_COPY_MOVE(QCPAxisBase)
+
+    // The replot's fit: asks whether a fit is current and marks the one it ran.
+    friend class QCustomPlot;
 
     // Tells the area its axis maps differently: the systems that use it are stale from now on.
     void notifyMappingChanged();

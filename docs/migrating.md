@@ -70,7 +70,11 @@ Code using `rpQueuedRefresh` or `rpRefreshHint` compiles, with a deprecation war
 
 Set the old value back if your pictures depend on it, for example `customPlot->setAntialiasedElements(QCP::aeNone)`, or `customPlot->setInteractions(QCP::iNone)` for a plot the mouse must leave alone.
 
-An axis that was never given a range now shows its data instead of 0 to 5. The first `setRange()`, `setRangeLower()`, `setRangeUpper()`, `moveRange()`, `scaleRange()`, drag, wheel zoom or rubber band stops that, so 2.x code that sets its ranges is unchanged. Code that relied on the 0 to 5 default has to set it: `customPlot->xAxis->setRange(0, 5)`. A `rescaleAxes()` after the data is now redundant, and one that ran after a user had moved the axes no longer brings the user's range back: `setAutoscale(false)` is the way to say the range is yours. GPU-drawn lines are antialiased by multisampling whatever the flags say; change that with `setSampleCount()`.
+An axis that was never given a range now shows its data instead of 0 to 5. The first `setRange()`, `setRangeLower()`, `setRangeUpper()`, `moveRange()`, `scaleRange()`, drag, wheel zoom or rubber band stops that, so 2.x code that sets its ranges is unchanged. Code that relied on the 0 to 5 default has to stop the fit and set it: `customPlot->xAxis->setAutoscale(false)`, and `setRange(0, 5)` if the axis had already moved. Setting the range the axis already shows asks for nothing and leaves it following its data, so a slot that echoes `rangeChanged` back is harmless. A `rescaleAxes()` after the data is now redundant: `setAutoscale(false)` is the way to say the range is yours.
+
+The fit runs at the replot, so a range read right after the data is still the previous one: `range()`, `coordToPixel()`, `scaleRange(factor)` and `setRangeLower()` called before the next `replot()` see the old range. Call `rescaleAxes()` to fit now, or read the range after the replot. The fit and `rescaleAxes()` both leave hidden plottables out of the range unless you pass `false`; 2.x `rescaleAxes()` counted them.
+
+GPU-drawn lines are antialiased by multisampling whatever the flags say; change that with `setSampleCount()`.
 
 A plottable with no pen of its own now draws in its rect's colour cycle instead of black, so two bar
 series or two graphs in one rect no longer share a colour: the second takes the theme's second colour.

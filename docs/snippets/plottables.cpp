@@ -102,6 +102,7 @@ DOC_SNIPPET(plottables_financial, 600, 360)
     candles->setWidth(0.6);
     auto ax = customPlot->axisRect();
     ax->xAxis().setLabel("day");
+    customPlot->rescaleAxes(); // the range read below predates the first replot
     ax->xAxis()->scaleRange(1.05);
     // [/plottables_financial]
 }

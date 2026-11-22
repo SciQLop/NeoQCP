@@ -280,6 +280,7 @@ DOC_SNIPPET(graphs_component_fill, 600, 300)
     graph->setComponentFill(0, 0.0);   // down to 0, in the pen colour, see-through
     graph->setComponentFill(1, 0.0, QBrush(QColor(255, 127, 14, 40)));
     auto ax = customPlot->axisRect();
+    customPlot->rescaleAxes(); // the clamp below is a range read, before the first replot
     ax->yAxis()->setRangeLower(0);
     customPlot->legend->setVisible(true);
     // [/graphs_component_fill]

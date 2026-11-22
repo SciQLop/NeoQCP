@@ -1282,9 +1282,9 @@ void QCPPlottable::rescaleKeyAxis(bool onlyEnlarge) const
     bool foundRange;
     const QCPRange newRange = getKeyRange(foundRange, signDomain);
     if (foundRange)
-        keyAxis->setRange(qcp::fittedRange(keyAxis->scale(), newRange, keyAxis->range(),
-                                           keyAxis->receivingMargin(), onlyEnlarge,
-                                           stickyValues(QCPDrawnSide::Key)));
+        keyAxis->setFittedRange(qcp::fittedRange(keyAxis->scale(), newRange, keyAxis->range(),
+                                                 keyAxis->receivingMargin(), onlyEnlarge,
+                                                 stickyValues(QCPDrawnSide::Key)));
 }
 
 /*!
@@ -1314,9 +1314,10 @@ void QCPPlottable::rescaleValueAxis(bool onlyEnlarge, bool inKeyRange) const
     const QCPRange newRange = getValueRange(foundRange, signDomain,
                                             inKeyRange && keyAxis ? keyAxis->range() : QCPRange());
     if (foundRange)
-        valueAxis->setRange(qcp::fittedRange(valueAxis->scale(), newRange, valueAxis->range(),
-                                             valueAxis->receivingMargin(), onlyEnlarge,
-                                             stickyValues(QCPDrawnSide::Value)));
+        valueAxis->setFittedRange(qcp::fittedRange(valueAxis->scale(), newRange,
+                                                   valueAxis->range(),
+                                                   valueAxis->receivingMargin(), onlyEnlarge,
+                                                   stickyValues(QCPDrawnSide::Value)));
 }
 
 QVector<double> QCPPlottable::stickyValues(QCPDrawnSide side) const

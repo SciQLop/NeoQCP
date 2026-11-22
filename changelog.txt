@@ -1082,7 +1082,11 @@ The range follows the data until a range is asked for.
   - The first setRange(), setRangeLower(), setRangeUpper(), moveRange(), scaleRange(), drag, wheel
         zoom or rubber band is taken as the answer and stops the fit. rescale() and rescaleAxes()
         fit now and leave the flag alone; setAutoscale(true) fits again from the next replot.
-  - A linked axis follows its source's answer, and only the visible plottables take part in the fit.
+  - A linked axis follows its source's answer, and only the visible plottables take part in the fit,
+        which is also rescaleAxes()'s default now.
+  - A replot fits only the axes whose data, scale or margin moved since the last fit, so a picture
+        that repaints without new data walks nothing. A range equal to the one the axis shows is no
+        answer: it leaves the fit on, and setAutoscale(false) is how code freezes a range.
 
 Behaviour changes for 2.x users:
   - A plot that never called setInteractions() now pans and zooms. setInteractions(QCP::iNone)

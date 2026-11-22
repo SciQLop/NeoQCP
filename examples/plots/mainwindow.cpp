@@ -794,6 +794,7 @@ void MainWindow::setupStatisticalDemo(QCustomPlot *customPlot)
   // prepare axes:
   auto yAxis = ax->yAxis();
   yAxis->setLabel(QString::fromUtf8("O₂ Absorption [mg]"));
+  customPlot->rescaleAxes(); // the range read below predates the first replot
   xAxis->scaleRange(1.7, xAxis->range().center());
   yAxis.setRange(0, 7);
 }
@@ -1227,6 +1228,7 @@ void MainWindow::setupFinancialDemo(QCustomPlot *customPlot)
   ax->xAxis()->setTickLabels(false);
   ax->xAxis()->setTicks(false); // only want vertical grid in main axis rect, so hide xAxis backbone, ticks, and labels
   ax->xAxis()->setTicker(dateTimeTicker);
+  customPlot->rescaleAxes(); // the ranges read below predate the first replot
   ax->xAxis()->scaleRange(1.025, ax->xAxis()->range().center());
   ax->yAxis()->scaleRange(1.1, ax->yAxis()->range().center());
 }

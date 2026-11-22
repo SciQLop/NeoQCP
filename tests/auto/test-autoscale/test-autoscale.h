@@ -12,6 +12,13 @@ private slots:
     void aUserDragThenMoreDataKeepsTheRange();
     void aSharedColumnFitsEveryRow();
     void aBurstOfAddDataFitsOnce();
+    void aRangeEchoedBackKeepsTheFit();
+    void aReplotWithoutADataChangeFitsNothing();
+    void aDataChangeAsksForOneFit();
+    void aFollowerSetStopsTheFit();
+    void everyRangeSetterStopsTheFit();
+    void setScaleLeavesTheFit();
+    void anExportFitsToo();
     void rescaleAxesFitsNowAndLeavesTheFlag();
     void aRangeThroughTheLinkIsNotAnAnswer();
     void aFollowerTakesItsSourcesAnswer();

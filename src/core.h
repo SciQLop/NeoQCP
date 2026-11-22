@@ -515,7 +515,7 @@ public:
     //! The area \a pos falls in: the deepest one of the layout elements at that pixel.
     [[nodiscard]] QCPHandle<QCPArea> areaAt(const QPointF& pos) const;
     [[nodiscard]] QCPHandle<QCPAxisRect> axisRectAt(const QPointF& pos) const;
-    Q_SLOT void rescaleAxes(bool onlyVisiblePlottables = false);
+    Q_SLOT void rescaleAxes(bool onlyVisiblePlottables = true);
     //! rescaleAxes(), leaving \a margin on each side of every axis' fitted range instead of each
     //! axis' own rescaleMargin().
     Q_SLOT void rescaleAxes(bool onlyVisiblePlottables, double margin);

@@ -304,8 +304,6 @@ Connect one to the other, and the second axis follows the first; `linkTo()` does
 - Following both ways is safe. `setRange()` does nothing when the range does not change, so the signals stop after one round.
 - The user can pan and zoom either plot, the other one follows. {doc}`interactions` covers range dragging and zooming.
 - The alignment group keeps the two axis rects aligned when their tick labels have different widths. {doc}`layout` explains alignment groups.
-- The user can pan and zoom either plot, the other one follows. {doc}`interactions` covers range dragging and zooming.
-- The alignment group keeps the two axis rects aligned when their tick labels have different widths. {doc}`layout` explains alignment groups.
 
 `rangeChanged` passes the old range too, so a slot can take either `(newRange, oldRange)` or just
 `newRange`.

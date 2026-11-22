@@ -3622,8 +3622,8 @@ double QCustomPlot::replotTime(bool average) const
 /*!
   Rescales the axes such that all plottables (like graphs) in the plot are fully visible.
 
-  if \a onlyVisiblePlottables is set to true, only the plottables that have their visibility set to
-  true (QCPLayerable::setVisible), will be used to rescale the axes.
+  Only the plottables whose visibility is set to true (QCPLayerable::setVisible) are used, as the
+  fit every replot makes does; pass \a onlyVisiblePlottables false to include the hidden ones.
 
   Each axis leaves its own rescaleMargin() blank on each side of what it fits.
 
@@ -3681,8 +3681,13 @@ void QCustomPlot::fitAutoscalingAxes()
     // Only the axis that owns a range fits: a follower shows its source's range and its source's
     // answer, and rescale() already fits a source with the data of every identity follower.
     for (const auto& axis : allAxes())
-        if (axis && axis->autoscale() && !axis->linkSource())
-            axis->rescale(true); // a rangeChanged slot may delete the other axes
+    {
+        if (!axis || !axis->autoscale() || axis->linkSource() || axis->fitIsCurrent())
+            continue;
+        axis->rescale();
+        if (axis) // a rangeChanged slot may delete it
+            axis->markFitCurrent();
+    } // a rangeChanged slot may delete the other axes
 }
 
 /*!

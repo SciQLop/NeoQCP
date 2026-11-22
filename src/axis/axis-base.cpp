@@ -2,6 +2,8 @@
 #include "axistickerlog.h"
 #include "axistickersymlog.h"
 
+#include <QHashFunctions>
+
 #include <optional>
 #include "../coordinate-system.h"
 #include "../core.h"
@@ -380,6 +382,9 @@ void QCPAxisBase::applyAutoscale(bool enabled)
     if (enabled == mAutoscale)
         return;
     mAutoscale = enabled;
+    // Coming back to the data asks for a fit at the next replot, whatever ran before.
+    if (enabled)
+        mFitRequested = true;
     // Taken before the signal: with no scope open a slot runs now and may delete this axis.
     const QList<QPointer<QCPAxisBase>> users = mLinkedAxes;
     qcpEmit(this, mParentPlot, &QCPAxisBase::autoscaleChanged, mAutoscale);
@@ -582,6 +587,9 @@ void QCPAxisBase::applyRescaleMargin(double fraction)
   makes such links. A constant plottable leaves a zero-size range, which
   recentres the current range instead (see rescaleTo).
 
+  Only the plottables whose visibility is set to true are used, as the fit every replot makes
+  does; pass \a onlyVisiblePlottables false to include the hidden ones.
+
   \see QCPPlottable::rescaleAxes, QCustomPlot::rescaleAxes
 */
 void QCPAxisBase::rescale(bool onlyVisiblePlottables)
@@ -703,7 +711,52 @@ void QCPAxisBase::rescaleTo(const QCPRange& range, bool haveRange, double margin
 {
     if (!haveRange)
         return;
-    commitRange(qcp::fittedRange(mScale, range, mRange, margin, false, sticky), false);
+    setFittedRange(qcp::fittedRange(mScale, range, mRange, margin, false, sticky));
+}
+
+/*!
+  Stores a range a fit computed, the flag untouched: a plottable that refits its axis keeps it
+  following the data, where \ref setRange stops it.
+*/
+void QCPAxisBase::setFittedRange(const QCPRange& range)
+{
+    commitRange(range, false);
+}
+
+/*! \internal
+
+  What a fit depends on besides the range itself: the scale and margin it widens in, and every
+  plottable of this axis and of its identity followers, by identity, revision and visibility. A
+  replot whose stamp matches the last fit's has nothing to walk.
+*/
+quint64 QCPAxisBase::fitStamp() const
+{
+    quint64 stamp = qHashMulti(0, mScale.isLog(), static_cast<int>(mScaleKind), mRescaleMargin);
+    const auto addPlottables = [&stamp](const QCPAxisBase* axis)
+    {
+        for (const QCPHandle<QCPPlottable>& plottable : axis->plottables())
+            if (plottable)
+                stamp = qHashMulti(stamp, plottable.get(), plottable->dependencyRevision(),
+                                   plottable->realVisibility());
+    };
+    addPlottables(this);
+    for (const QPointer<QCPAxisBase>& user : mLinkedAxes)
+        if (user && user->isIdentityFollower())
+            addPlottables(user.data());
+    return stamp;
+}
+
+/*! \internal
+
+  Remembers the fit that just ran: the next replot skips it until the data, the scale or the margin
+  changes, or setAutoscale(true) asks again.
+*/
+void QCPAxisBase::markFitCurrent()
+{
+    mFitStamp = fitStamp();
+    mFitted = true;
+    mFitRequested = false;
+    ++mFitCount;
 }
 
 /*!
@@ -892,12 +945,15 @@ void QCPAxisBase::applyRange(const QCPRange& range)
 */
 void QCPAxisBase::commitRange(const QCPRange& range, bool byTheUser)
 {
-    // A range the code or the mouse asks for is an answer to "which range", the one the axis showed
-    // included: from here on the axis stops following its data.
-    if (byTheUser)
-        moveTarget()->applyAutoscale(false);
     if (!mLink)
     {
+        // A range equal to the one shown asks for nothing: the axis keeps following its data.
+        if (mScale.sanitized(range) == mRange)
+            return;
+        // A range the code or the mouse asks for is an answer to "which range": from here on the
+        // axis stops following its data.
+        if (byTheUser)
+            moveTarget()->applyAutoscale(false);
         applyRange(range);
         return;
     }

@@ -318,6 +318,8 @@ void TestQCPBars::addDataShowsTheNewBar()
     mBars->setWidth(0.6);
     mPlot->xAxis->setRange(0, 5);
     mPlot->yAxis->setRange(0, 4);
+    // 0 to 5 is the range a new axis shows: asking for it leaves the fit on, so freeze it here.
+    mPlot->xAxis->setAutoscale(false);
     mBars->setData(QVector<double> { 1, 2 }, QVector<double> { 1, 1 });
     mPlot->replot();
     QCOMPARE(pixelAt(frameOf(mPlot), mPlot, 4.0, 1.5), QColor(Qt::white));
