@@ -1,6 +1,7 @@
 #include "test-color-cycle.h"
 
 #include "qcustomplot.h"
+#include "datasource/soa-multi-datasource.h"
 #include "misuse-recorder.h"
 #include <cmath>
 #include <memory>
@@ -307,4 +308,47 @@ void TestColorCycle::aWidthOutOfRangeIsReported()
 
     QCOMPARE(test_misuse::calls.size(), std::size_t(2));
     QCOMPARE(line->pen().widthF(), width);
+}
+
+void TestColorCycle::aHistogramSourceTakesOneSlotPerColumn()
+{
+    using Source = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
+    QCustomPlot plot;
+    QCPAxisRect* rect = plot.axisRect().get();
+    QCPHistogram* histogram = rect->add<QCPHistogram>().get();
+    histogram->setDataSource(std::make_shared<Source>(
+        std::vector<double> { 0.0, 1.0 },
+        std::vector<std::vector<double>> { { 1.0, 2.0 }, { 2.0, 1.0 }, { 1.0, 1.0 } }));
+
+    const auto next = lineOn(rect);
+    QVERIFY(next);
+    QCOMPARE(next->cycleIndex(), 3);
+    QCOMPARE(next->pen().color(), cycleAt(plot, 3));
+}
+
+void TestColorCycle::anExplicitFillKeepsItsColour()
+{
+    QCustomPlot plot;
+    const auto line = lineOn(plot.axisRect().get());
+    QVERIFY(line);
+    line->setBrush(QBrush(Qt::green));
+    QCPTheme other;
+    other.setColorCycle({ QColor(Qt::magenta), QColor(Qt::cyan) });
+    plot.setTheme(&other);
+
+    QCOMPARE(line->brush().color(), QColor(Qt::green));
+}
+
+void TestColorCycle::anEqualBrushStillBecomesExplicit()
+{
+    QCustomPlot plot;
+    const auto bars = plot.axisRect()->add<QCPBars>();
+    QVERIFY(bars);
+    const QColor shown = bars->brush().color();
+    bars->setBrush(bars->brush());
+
+    QCPTheme other;
+    other.setColorCycle({ QColor(Qt::magenta), QColor(Qt::cyan) });
+    plot.setTheme(&other);
+    QCOMPARE(bars->brush().color(), shown);
 }

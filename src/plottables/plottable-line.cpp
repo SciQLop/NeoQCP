@@ -129,6 +129,7 @@ void QCPLine::setPen(const QPen& pen)
 // fill since the last call.
 void QCPLine::setBrush(const QBrush& brush)
 {
+    mBrushThemed = false; // a fill named here is the plottable's own, even one it already shows
     // brush() is mBrush: re-filling components that drifted repaints without a brushChanged.
     const bool brushMoved = mBrush != brush;
     mBrush = brush;

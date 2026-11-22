@@ -203,6 +203,7 @@ void QCPHistogram::setDataSource(std::shared_ptr<QCPMultiDataSource> source)
 {
     update();
     mDataSource = std::move(source);
+    reserveCycleSlots(cycleSlots()); // a column draws its own colour: take them before a neighbour joins
     const QPointer<QCPHistogram> alive(this);
     mPipeline.setSource(mDataSource);
     if (alive && !mDataSource)
@@ -310,6 +311,10 @@ void QCPHistogram::storeResult(std::shared_ptr<Histogram1D> result)
 
 int QCPHistogram::cycleSlots() const
 {
+    // The source knows its columns before the first result lands, so a line added in between keeps
+    // its own colour instead of colliding with column 1.
+    if (mDataSource)
+        return qMax(1, mDataSource->columnCount());
     return mResult ? qMax(1, int(mResult->heights.size())) : 1;
 }
 

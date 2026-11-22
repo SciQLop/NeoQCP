@@ -24,4 +24,7 @@ private slots:
     void aHistogramTakesOneSlotPerColumn();
     void aMovedPlottableTakesTheNewRectsNextIndex();
     void aWidthOutOfRangeIsReported();
+    void aHistogramSourceTakesOneSlotPerColumn();
+    void anExplicitFillKeepsItsColour();
+    void anEqualBrushStillBecomesExplicit();
 };
