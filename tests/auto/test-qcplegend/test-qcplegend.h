@@ -24,6 +24,13 @@ private slots:
   void aStretchSlotDeletingTheLegendOnRemovalIsSafe();
   void aRatioOnlyIconIsDrawn();
   void aPixelIconSitsInTheIconRect();
+  void aTitleTakesRoomAboveTheItems();
+  void anEmptyTitleTakesNoRoomAndKeepsItsElement();
+  void aTitleElementIsTheOneTheTitleMade();
+  void aTitleFollowsTheLegendLayerAndVisibility();
+  void aTitleDefaultsToTheLegendFontAndColour();
+  void aTitleKeepsTheStyleItWasGiven();
+  void aTitleAfterAnApplicationFontChangeStaysScaled();
   
 private:
   QCustomPlot *mPlot;

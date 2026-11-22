@@ -86,10 +86,7 @@ DOC_SNIPPET(layout_legend_inside, 600, 360)
     customPlot->legend->setVisible(true);
     ax->insetLayout()->setInsetAlignment(customPlot->legend, Qt::AlignBottom | Qt::AlignLeft);
 
-    customPlot->legend->insertRow(0);
-    auto* legendTitle = new QCPTextElement(customPlot, "Signals", QFont("sans", 9, QFont::Bold));
-    legendTitle->setLayer(customPlot->legend->layer()); // else the legend background hides it
-    customPlot->legend->addElement(0, 0, legendTitle);
+    customPlot->legend->setTitle("Signals", { .font = QFont("sans", 9, QFont::Bold) });
     // [/layout_legend_inside]
 }
 

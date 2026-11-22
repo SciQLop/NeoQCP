@@ -752,7 +752,7 @@ QCPAxis::~QCPAxis()
   It is never \c nullptr: if the grid was deleted, a new hidden one is made on the "grid" layer
   (the QMainWindow::statusBar() pattern). The exception is a plot being destroyed: then it may be.
 */
-QCPHandle<QCPGrid> QCPAxis::grid() const
+QCPGridOps<QCPGrid> QCPAxis::grid() const
 {
     if (!mGrid && !(mParentPlot && mParentPlot->isBeingDestroyed()))
     {
@@ -761,7 +761,7 @@ QCPHandle<QCPGrid> QCPAxis::grid() const
         if (mParentPlot && mParentPlot->layer(QLatin1String("grid")))
             mGrid->setLayer(QLatin1String("grid"));
     }
-    return QCPHandle<QCPGrid>(mGrid);
+    return QCPGridOps<QCPGrid>(mGrid);
 }
 
 QCPHandle<QCPGrid> QCPAxis::gridIfExists() const

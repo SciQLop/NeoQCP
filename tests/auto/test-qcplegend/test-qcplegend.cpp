@@ -381,3 +381,112 @@ void TestQCPLegend::aPixelIconSitsInTheIconRect()
     QVERIFY2(qAbs(disc.center().y() - icon.center().y()) <= 1, "the disc sits at the icon's centre");
     QVERIFY2(disc.width() >= 5 && disc.width() <= 8, "the disc keeps its 3 px radius");
 }
+
+void TestQCPLegend::aTitleTakesRoomAboveTheItems()
+{
+    mPlot->resize(400, 300);
+    mPlot->addGraph()->setName(QStringLiteral("g"));
+    mPlot->replot();
+    const int plainHeight = mPlot->legend->outerRect().height();
+    const QRect firstRow = mPlot->legend->item(0)->outerRect();
+
+    mPlot->legend->setTitle(QStringLiteral("Signals"));
+    mPlot->replot();
+
+    const auto title = mPlot->legend->titleElement();
+    QVERIFY(title);
+    QCOMPARE(mPlot->legend->title(), QStringLiteral("Signals"));
+    QCOMPARE(mPlot->legend->itemCount(), 1);
+    QVERIFY2(mPlot->legend->outerRect().height() >= plainHeight + title->outerRect().height(),
+             "the legend grows by the title's height");
+    QVERIFY2(title->outerRect().bottom() <= mPlot->legend->item(0)->outerRect().top(),
+             "the title sits above the first item");
+    QVERIFY2(mPlot->legend->item(0)->outerRect().top() > firstRow.top(), "the items moved down");
+    QVERIFY(mPlot->legend->rect().contains(title->outerRect()));
+}
+
+void TestQCPLegend::anEmptyTitleTakesNoRoomAndKeepsItsElement()
+{
+    mPlot->resize(400, 300);
+    mPlot->addGraph()->setName(QStringLiteral("g"));
+    mPlot->replot();
+    const int plainHeight = mPlot->legend->outerRect().height();
+
+    mPlot->legend->setTitle(QStringLiteral("Signals"));
+    const auto title = mPlot->legend->titleElement();
+    mPlot->legend->setTitle(QString());
+    mPlot->replot();
+
+    QVERIFY(!title->visible());
+    QCOMPARE(mPlot->legend->title(), QString());
+    QCOMPARE(mPlot->legend->outerRect().height(), plainHeight);
+}
+
+void TestQCPLegend::aTitleElementIsTheOneTheTitleMade()
+{
+    QVERIFY(!mPlot->legend->titleElement());
+    mPlot->legend->setTitle(QStringLiteral("Hello"));
+    const auto title = mPlot->legend->titleElement();
+    QCOMPARE(title->text(), QStringLiteral("Hello"));
+
+    QSignalSpy changed(mPlot->legend, &QCPLegend::titleChanged);
+    title->setText(QStringLiteral("Changed"));
+    QCOMPARE(mPlot->legend->title(), QStringLiteral("Changed"));
+    QCOMPARE(changed.count(), 1);
+}
+
+void TestQCPLegend::aTitleFollowsTheLegendLayerAndVisibility()
+{
+    mPlot->addLayer(QStringLiteral("above"));
+    mPlot->legend->setTitle(QStringLiteral("T"));
+    const auto title = mPlot->legend->titleElement();
+    QCOMPARE(title->layer(), mPlot->legend->layer());
+
+    mPlot->legend->setLayer(QStringLiteral("above"));
+    QCOMPARE(title->layer(), mPlot->legend->layer());
+
+    mPlot->legend->setVisible(false);
+    QVERIFY(!title->realVisibility());
+}
+
+void TestQCPLegend::aTitleDefaultsToTheLegendFontAndColour()
+{
+    mPlot->legend->setTextColor(Qt::red);
+    mPlot->legend->setTitle(QStringLiteral("T"));
+    mPlot->replot();
+    const auto title = mPlot->legend->titleElement();
+    QCOMPARE(title->textColor(), QColor(Qt::red));
+    QCOMPARE(title->font().pointSizeF(), mPlot->legend->font().pointSizeF() * 1.2);
+}
+
+void TestQCPLegend::aTitleKeepsTheStyleItWasGiven()
+{
+    mPlot->legend->setTitle(QStringLiteral("T"),
+                            QCPTextStyle { .font = QFont(QStringLiteral("sans"), 20, QFont::Bold),
+                                           .color = QColor(Qt::green) });
+    mPlot->replot();
+    const auto title = mPlot->legend->titleElement();
+    QCOMPARE(title->textColor(), QColor(Qt::green));
+    QCOMPARE(title->font().pointSize(), 20);
+    QCOMPARE(mPlot->legend->titleStyle().color, QColor(Qt::green));
+
+    mPlot->legend->setTitle(QStringLiteral("T"));
+    mPlot->replot();
+    QVERIFY2(title->textColor() != QColor(Qt::green), "an empty style gives the default back");
+}
+
+void TestQCPLegend::aTitleAfterAnApplicationFontChangeStaysScaled()
+{
+    const QFont applicationFont = QApplication::font();
+    QFont other = applicationFont;
+    other.setPointSizeF(applicationFont.pointSizeF() + 7);
+    QApplication::setFont(other);
+
+    mPlot->legend->setTitle(QStringLiteral("title"));
+    mPlot->replot();
+    const qreal legendSize = mPlot->legend->font().pointSizeF();
+    const qreal titleSize = mPlot->legend->titleElement()->font().pointSizeF();
+    QApplication::setFont(applicationFont);
+
+    QCOMPARE(titleSize, legendSize * 1.2);
+}

@@ -30,6 +30,7 @@
 #include <QPointer>
 #include "../layer.h"
 #include "../layout.h"
+#include "../painting/draw-context.h"
 
 class QCPPainter;
 class QCustomPlot;
@@ -162,6 +163,8 @@ private:
     friend class QCPPlottable;
 };
 
+class QCPTextElement;
+
 template <typename T, typename Self = void>
 class QCPLegendOps;
 
@@ -192,6 +195,7 @@ class QCP_LIB_DECL QCPLegend : public QCPLayoutGrid
         QFont selectedFont READ selectedFont WRITE setSelectedFont NOTIFY selectedFontChanged)
     Q_PROPERTY(QColor selectedTextColor READ selectedTextColor WRITE setSelectedTextColor NOTIFY
                    selectedTextColorChanged)
+    Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY titleChanged)
     /// \endcond
 
 public:
@@ -270,8 +274,21 @@ public:
     void setSelectedBrush(const QBrush& brush);
     void setSelectedFont(const QFont& font);
     void setSelectedTextColor(const QColor& color);
+    //! A line of text above the items, centred over the legend, as QCPAxisRect::setTitle: it takes
+    //! the legend's layer and its visibility, and its font and colour are \a style's, else the
+    //! legend's font at 1.2 times its size and its text colour. An empty \a title takes no room.
+    void setTitle(const QString& title, const QCPTextStyle& style = { });
+    [[nodiscard]] QString title() const;
+    //! The element the title draws in, empty while the legend has no title. Writing to its text is
+    //! the same as calling \ref setTitle (\ref titleChanged is emitted); its font and colour are
+    //! the style \ref setTitle was given.
+    [[nodiscard]] QCPHandle<QCPTextElement> titleElement() const;
+    [[nodiscard]] QCPTextStyle titleStyle() const { return mTitleStyle; }
 
     // reimplemented virtual methods:
+    virtual void updateLayout(UpdatePhase phase) override;
+    virtual QSize minimumOuterSizeHint() const override;
+    virtual QSize maximumOuterSizeHint() const override;
     virtual double selectTest(const QPointF& pos, bool onlySelectable,
                               QVariant* details = nullptr) const override;
 
@@ -304,6 +321,7 @@ signals:
     void selectedBrushChanged(const QBrush& selectedBrush);
     void selectedFontChanged(const QFont& selectedFont);
     void selectedTextColorChanged(const QColor& selectedTextColor);
+    void titleChanged(const QString& title);
 
 protected:
     // property members:
@@ -324,6 +342,7 @@ protected:
     virtual QCP::Interaction selectionCategory() const override;
     virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const override;
     virtual void draw(QCPPainter* painter) override;
+    virtual void layoutChildren() override;
     // events:
     virtual void selectEvent(QMouseEvent* event, bool additive, const QVariant& details,
                              bool* selectionStateChanged) override;
@@ -342,6 +361,11 @@ private:
 
     // The rows raw: the legend's own setters and selection passes loop over them (K8).
     QCPLegendItem* itemRaw(int index) const;
+
+    QSize titleSize() const;
+    void styleTitle();
+    QPointer<QCPTextElement> mTitle;
+    QCPTextStyle mTitleStyle;
 
     friend class QCustomPlot;
     friend class QCPLegendItem;

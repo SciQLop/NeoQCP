@@ -195,6 +195,8 @@ It draws lines across the axis rect at the axis ticks.
 - `grid()->setSubGridVisible(true)` adds lines at the sub ticks, as in the log example.
 - `setPen()`, `setSubGridPen()` and `setZeroLinePen()` style the lines. The zero line is the grid line at coordinate 0. `Qt::NoPen` hides it.
 
+`grid()` returns a fluent handle, so the setters chain: `ax->xAxis().grid().setPen(pen).setSubGridVisible(true)`.
+
 The default axes draw their grids on the `grid` layer, below the plottables. {doc}`concepts` explains layers.
 
 ## More axes

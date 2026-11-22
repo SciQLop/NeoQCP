@@ -12,6 +12,7 @@ private slots:
 
     void areaOwnsItsAxes();
     void areaLaysOutCentreAndRadius();
+    void theAreasAxesHandOutFluentHandles();
     void deletingTheAreaMidDragIsSafe();
     void aPolarGraphIsAPlottable();
     void aPolarGraphRecords();

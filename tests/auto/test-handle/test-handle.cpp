@@ -1,4 +1,5 @@
 #include "test-handle.h"
+#include "misuse-recorder.h"
 #include <QDebug>
 #include <QSet>
 #include <functional>
@@ -622,7 +623,7 @@ void TestHandle::theAxesHandOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<Axis&>().axisRect()),
                                  QCPHandle<QCPAxisRect>>);
     static_assert(std::is_same_v<decltype(std::declval<Axis&>().grid()),
-                                 QCPHandle<QCPGrid>>);
+                                 QCPGridOps<QCPGrid>>);
     static_assert(std::is_same_v<decltype(std::declval<Axis&>().gridIfExists()),
                                  QCPHandle<QCPGrid>>);
     // H-3: not owned by the axis.
@@ -718,9 +719,9 @@ void TestHandle::theSystemsAndPolarHandOutHandles()
 
     using Polar = QCPPolarArea;
     static_assert(std::is_same_v<decltype(std::declval<Polar&>().angularAxis()),
-                                 QCPHandle<QCPPolarAxisAngular>>);
+                                 QCPPolarAxisAngularOps<QCPPolarAxisAngular>>);
     static_assert(std::is_same_v<decltype(std::declval<Polar&>().radialAxis(0)),
-                                 QCPHandle<QCPPolarAxisRadial>>);
+                                 QCPPolarAxisRadialOps<QCPPolarAxisRadial>>);
     static_assert(std::is_same_v<decltype(std::declval<Polar&>().radialAxes()),
                                  QList<QCPHandle<QCPPolarAxisRadial>>>);
     static_assert(std::is_same_v<decltype(std::declval<Polar&>().grid()),
@@ -1067,6 +1068,64 @@ void TestHandle::deadHandleReportsMisuse()
     delete h.get();
     QVERIFY(!h.checkAlive());
     QCOMPARE(gMisuses, 1);
+}
+
+void TestHandle::aDeadHandleMisuseNamesTheCaller()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    QCPHandle<QCPGraph> h(plot.addGraph());
+    delete h.get();
+    QVERIFY(!h.checkAlive());
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    const std::string& where = test_misuse::calls[0].where;
+    QVERIFY2(where.find("aDeadHandleMisuseNamesTheCaller") != std::string::npos, where.c_str());
+    QVERIFY2(where.find("checkAlive") == std::string::npos, where.c_str());
+}
+
+void TestHandle::aRefusedLayerNamesTheOpsMethod()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    plot.axisRect()->xAxis().setLayer(QStringLiteral("no such layer"));
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    const std::string& where = test_misuse::calls[0].where;
+    QVERIFY2(where.find("QCPLayerableOps") != std::string::npos, where.c_str());
+    QVERIFY2(where.find("setLayer") != std::string::npos, where.c_str());
+    QVERIFY2(where.find("ops::setLayer") == std::string::npos, where.c_str());
+}
+
+void TestHandle::aGridHandleChains()
+{
+    QCustomPlot plot;
+    plot.axisRect()
+        ->xAxis()
+        .grid()
+        .setPen(QPen(Qt::red))
+        .setSubGridPen(QPen(Qt::green))
+        .setZeroLinePen(QPen(Qt::blue))
+        .setSubGridVisible(true)
+        .setAntialiasedSubGrid(true)
+        .setAntialiasedZeroLine(false)
+        .setVisible(true)
+        .setLayer(QStringLiteral("grid"));
+    const auto grid = plot.axisRect()->xAxis()->grid();
+    QCOMPARE(grid->pen().color(), QColor(Qt::red));
+    QCOMPARE(grid->subGridPen().color(), QColor(Qt::green));
+    QCOMPARE(grid->zeroLinePen().color(), QColor(Qt::blue));
+    QVERIFY(grid->subGridVisible());
+    QVERIFY(grid->visible());
+}
+
+void TestHandle::itemHandlesChainTheBaseSetPen()
+{
+    QCustomPlot plot;
+    auto rect = plot.add<QCPItemRect>().setPen(QPen(Qt::red)).setBrush(QBrush(Qt::blue));
+    static_assert(std::is_same_v<decltype(rect.setPen(QPen())), decltype(rect)>);
+    QCOMPARE(rect->pen().color(), QColor(Qt::red));
+    QCOMPARE(rect->brush().color(), QColor(Qt::blue));
 }
 
 void TestHandle::removeAxisThroughHandle()

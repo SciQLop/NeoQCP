@@ -81,9 +81,11 @@ The inset layout has two placement modes, set per element with `setInsetPlacemen
 - `QCPLayoutInset::ipBorderAligned` (the default for the legend): the element takes its minimum size and sticks to the side or corner given by `setInsetAlignment()`.
 - `QCPLayoutInset::ipFree`: the element fills the rectangle given by `setInsetRect()`, in fractions of the axis rect. `QRectF(0.6, 0.1, 0.3, 0.3)` starts at 60 % of the width and 10 % of the height, and is 30 % wide and high.
 
-Because the legend is a grid, `insertRow(0)` and `addElement()` add a title to it.
-Put the title on the legend's layer.
-New elements land on the current layer, `main`, which is drawn below the legend's background.
+`legend->setTitle(text, style)` puts a line of text above the items, as `setTitle` does on an axis rect.
+It is drawn on the legend's layer, hidden with the legend, and an empty text takes no room.
+Unless the style names a font or colour, the title is the legend's font at 1.2 times its size and the legend's text colour.
+`titleElement()` is the text element behind it.
+It is not a cell of the legend, so item indexes do not move.
 
 ## Move the legend outside the axis rect
 

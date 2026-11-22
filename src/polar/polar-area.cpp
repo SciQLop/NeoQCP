@@ -144,15 +144,15 @@ QCPCoordinateSystem* QCPPolarArea::createSystem(QCPAxisBase* key, QCPAxisBase* v
 /*!
   Returns the radial axis with the given \a index.
 */
-QCPHandle<QCPPolarAxisAngular> QCPPolarArea::angularAxis() const
+QCPPolarAxisAngularOps<QCPPolarAxisAngular, void> QCPPolarArea::angularAxis() const
 {
-    return QCPHandle<QCPPolarAxisAngular>(mAngularAxis);
+    return QCPPolarAxisAngularOps<QCPPolarAxisAngular, void>(mAngularAxis);
 }
 
-QCPHandle<QCPPolarAxisRadial> QCPPolarArea::radialAxis(int index) const
+QCPPolarAxisRadialOps<QCPPolarAxisRadial, void> QCPPolarArea::radialAxis(int index) const
 {
     if (index >= 0 && index < mRadialAxes.size())
-        return QCPHandle<QCPPolarAxisRadial>(mRadialAxes.at(index));
+        return QCPPolarAxisRadialOps<QCPPolarAxisRadial, void>(mRadialAxes.at(index));
     qDebug() << Q_FUNC_INFO << "invalid index" << index;
     return { };
 }

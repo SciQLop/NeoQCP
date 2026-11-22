@@ -209,11 +209,6 @@ public:
         return this->apply([&](T& o) { o.setSelectedColor(color); });
     }
 
-    Ret setPen(const QPen& pen)
-    {
-        return this->apply([&](T& o) { o.setPen(pen); });
-    }
-
     Ret setSelectedPen(const QPen& pen)
     {
         return this->apply([&](T& o) { o.setSelectedPen(pen); });

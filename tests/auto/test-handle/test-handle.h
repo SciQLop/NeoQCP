@@ -37,6 +37,10 @@ private slots:
     void handleRemove();
     void removeThroughAConstHandle();
     void deadHandleReportsMisuse();
+    void aDeadHandleMisuseNamesTheCaller();
+    void aRefusedLayerNamesTheOpsMethod();
+    void aGridHandleChains();
+    void itemHandlesChainTheBaseSetPen();
 
     void removeAxisThroughHandle();
     void removeLayerThroughHandle();

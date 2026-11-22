@@ -134,11 +134,6 @@ public:
         return this->apply([&](T& i) { i.right->setCoords(key, value); });
     }
 
-    Ret setPen(const QPen& pen)
-    {
-        return this->apply([&](T& o) { o.setPen(pen); });
-    }
-
     Ret setSelectedPen(const QPen& pen)
     {
         return this->apply([&](T& o) { o.setSelectedPen(pen); });

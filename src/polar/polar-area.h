@@ -41,6 +41,10 @@ class QCPPolarGraph;
 
 template <typename T, typename Self = void>
 class QCPPolarAreaOps;
+template <typename T, typename Self>
+class QCPPolarAxisAngularOps;
+template <typename T, typename Self>
+class QCPPolarAxisRadialOps;
 
 /*!
   A polar plot's area: it holds one angular axis, the radial axes and the grid they share, draws the
@@ -62,11 +66,11 @@ public:
     virtual ~QCPPolarArea() override;
 
     // getters:
-    QCPHandle<QCPPolarAxisAngular> angularAxis() const;
+    QCPPolarAxisAngularOps<QCPPolarAxisAngular, void> angularAxis() const;
 
     int radialAxisCount() const { return int(mRadialAxes.size()); }
 
-    QCPHandle<QCPPolarAxisRadial> radialAxis(int index = 0) const;
+    QCPPolarAxisRadialOps<QCPPolarAxisRadial, void> radialAxis(int index = 0) const;
 
     QList<QCPHandle<QCPPolarAxisRadial>> radialAxes() const;
 

@@ -57,6 +57,8 @@ struct QCPDrawnView;
 
 template <typename T, typename Self = void>
 class QCPAxisOps;
+template <typename T, typename Self = void>
+class QCPGridOps;
 
 struct QCPAxisLink;
 
@@ -77,6 +79,9 @@ class QCP_LIB_DECL QCPGrid : public QCPLayerable
     /// \endcond
 
 public:
+    template <typename T>
+    using OpsFor = QCPGridOps<T>;
+
     explicit QCPGrid(QCPAxis* parentAxis);
 
     // getters:
@@ -126,6 +131,42 @@ protected:
     void drawSubGridLines(QCPPainter* painter) const;
 
     friend class QCPAxis;
+};
+
+// The handle of a grid: what QCPAxis::grid() hands out, so \c ax->xAxis().grid().setPen(...) chains.
+template <typename T, typename Self>
+class QCPGridOps : public QCPLayerableOps<T, qcp::OpsRet<Self, QCPGridOps<T>>>
+{
+    using Base = QCPLayerableOps<T, qcp::OpsRet<Self, QCPGridOps<T>>>;
+
+public:
+    using typename Base::Ret;
+    using Base::Base;
+
+    Ret setPen(const QPen& pen)
+    {
+        return this->apply([&](T& g) { g.setPen(pen); });
+    }
+    Ret setSubGridPen(const QPen& pen)
+    {
+        return this->apply([&](T& g) { g.setSubGridPen(pen); });
+    }
+    Ret setZeroLinePen(const QPen& pen)
+    {
+        return this->apply([&](T& g) { g.setZeroLinePen(pen); });
+    }
+    Ret setSubGridVisible(bool visible)
+    {
+        return this->apply([&](T& g) { g.setSubGridVisible(visible); });
+    }
+    Ret setAntialiasedSubGrid(bool enabled)
+    {
+        return this->apply([&](T& g) { g.setAntialiasedSubGrid(enabled); });
+    }
+    Ret setAntialiasedZeroLine(bool enabled)
+    {
+        return this->apply([&](T& g) { g.setAntialiasedZeroLine(enabled); });
+    }
 };
 
 class QCP_LIB_DECL QCPAxis : public QCPAxisBase
@@ -298,7 +339,7 @@ public:
     QCPLineEnding lowerEnding() const;
     QCPLineEnding upperEnding() const;
 
-    QCPHandle<QCPGrid> grid() const;
+    QCPGridOps<QCPGrid> grid() const;
 
     // Never creates a grid: null once the user deleted it. For internal draw and dirty-marking
     // paths, which must not bring back a deleted grid.
@@ -655,6 +696,12 @@ public:
     using typename Base::Ret;
     using Base::Base;
 
+    //! The axis' grid as a fluent handle, empty on a dead handle: \c ax.grid().setPen(pen).
+    QCPGridOps<QCPGrid> grid() const
+    {
+        T* axis = this->get();
+        return axis ? axis->grid() : QCPGridOps<QCPGrid> { };
+    }
     Ret setLabel(const QString& text)
     {
         return this->apply([&](T& a) { a.setLabel(text); });

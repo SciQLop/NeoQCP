@@ -4,6 +4,7 @@
 #include "handle.h"
 #include <QString>
 #include <concepts>
+#include <source_location>
 #include <type_traits>
 
 class QCPLayerable;
@@ -11,7 +12,8 @@ class QCPLayerable;
 namespace qcp::ops
 {
 // Refuses (one misuse) a layer the plot doesn't have; the handle setters call it.
-QCP_LIB_DECL void setLayer(QCPLayerable& layerable, const QString& layerName);
+QCP_LIB_DECL void setLayer(QCPLayerable& layerable, const QString& layerName,
+                           std::source_location where = std::source_location::current());
 } // namespace qcp::ops
 
 namespace qcp

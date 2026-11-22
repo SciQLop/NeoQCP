@@ -197,6 +197,18 @@ void TestPolar::areaOwnsItsAxes()
     QVERIFY(area->layer());
 }
 
+void TestPolar::theAreasAxesHandOutFluentHandles()
+{
+    QCustomPlot plot;
+    auto* area = polarArea(plot);
+    area->angularAxis().setRange(10, 200).setVisible(false);
+    area->radialAxis().setRange(1, 5).setAngle(30);
+    QCOMPARE(area->angularAxis()->range(), QCPRange(10, 200));
+    QVERIFY(!area->angularAxis()->visible());
+    QCOMPARE(area->radialAxis()->range(), QCPRange(1, 5));
+    QCOMPARE(area->radialAxis()->angle(), 30.0);
+}
+
 void TestPolar::areaLaysOutCentreAndRadius()
 {
     QCustomPlot plot;

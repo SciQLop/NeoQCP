@@ -26,12 +26,14 @@
 #include "layoutelement-legend.h"
 
 #include <QScopedValueRollback>
+#include <algorithm>
 
 #include "../axis/labelrenderer.h"
 
 #include "../core.h"
 #include "../misuse.h"
 #include "../painting/painter.h"
+#include "layoutelement-textelement.h"
 #include "../plottables/plottable.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -655,6 +657,7 @@ QCPLegend::QCPLegend() : mIconTextPadding {}
 QCPLegend::~QCPLegend()
 {
     clearItems();
+    delete mTitle.data();
     if (qobject_cast<QCustomPlot*>(
             mParentPlot)) // make sure this isn't called from QObject dtor when QCustomPlot is
                           // already destructed (happens when the legend is not in any layout and
@@ -1193,6 +1196,120 @@ QList<QCPHandle<QCPLegendItem>> QCPLegend::selectedItems() const
         }
     }
     return result;
+}
+
+/*!
+  Sets the line of text above the items, centred over the legend. It is drawn on the legend's layer
+  and hidden with it, and the legend grows by its height. Unless \a style names a font or a colour,
+  it is the legend's font at 1.2 times its size and the legend's text colour. The style is kept
+  until another call replaces it. An empty \a title takes no room.
+*/
+void QCPLegend::setTitle(const QString& title, const QCPTextStyle& style)
+{
+    mTitleStyle = style;
+    if (!mParentPlot || (title.isEmpty() && !mTitle))
+        return;
+    if (!mTitle)
+    {
+        mTitle = new QCPTextElement(mParentPlot);
+        mTitle->setParentLayerable(this);
+        if (layer())
+            mTitle->setLayer(layer());
+        connect(this, &QCPLayerable::layerChanged, mTitle.data(),
+                [this] { mTitle->setLayer(layer()); });
+        connect(mTitle, &QCPTextElement::textChanged, this,
+                [this](const QString& text) {
+                    mTitle->setVisible(!text.isEmpty());
+                    markLayoutAppearanceDirty();
+                    qcpEmitCurrent(this, mParentPlot, &QCPLegend::titleChanged,
+                                   [this] { return this->title(); });
+                });
+    }
+    mTitle->setText(title);
+    markLayoutAppearanceDirty();
+}
+
+QString QCPLegend::title() const
+{
+    return mTitle ? mTitle->text() : QString();
+}
+
+QCPHandle<QCPTextElement> QCPLegend::titleElement() const
+{
+    return QCPHandle<QCPTextElement>(mTitle.data());
+}
+
+/*! \internal
+
+  The box the title takes above the items, its own margins included; empty without one.
+*/
+QSize QCPLegend::titleSize() const
+{
+    if (!mTitle || mTitle->text().isEmpty())
+        return QSize(0, 0);
+    const QSize text = QCPLabelRenderer::measureWith(QCPLabelRenderer::defaultRenderer(),
+                                                     mTitle->font(), mTitle->text());
+    const QMargins m = mTitle->margins();
+    return { text.width() + m.left() + m.right(), text.height() + m.top() + m.bottom() };
+}
+
+/*! \internal
+
+  Gives the title the legend's font, 1.2 times larger, and its text colour, except where the style
+  given to setTitle() names its own.
+*/
+void QCPLegend::styleTitle()
+{
+    QFont font = mTitleStyle.font;
+    if (font.resolveMask() == 0)
+    {
+        font = mFont;
+        if (font.pointSizeF() > 0)
+            font.setPointSizeF(font.pointSizeF() * 1.2);
+        else
+            font.setPixelSize(qRound(font.pixelSize() * 1.2));
+    }
+    const QColor color = mTitleStyle.color.isValid() ? mTitleStyle.color : mTextColor;
+    if (mTitle->font() != font)
+        mTitle->setFont(font);
+    if (mTitle->textColor() != color)
+        mTitle->setTextColor(color);
+}
+
+void QCPLegend::updateLayout(UpdatePhase phase)
+{
+    if (mTitle && phase == upMargins)
+        styleTitle();
+    QCPLayoutGrid::updateLayout(phase);
+}
+
+// The grid lays its rows out in what the title leaves: the title is not a cell, so row and item
+// indexes stay what they were.
+void QCPLegend::layoutChildren()
+{
+    const int extent = titleSize().height();
+    if (extent == 0)
+        return QCPLayoutGrid::layoutChildren();
+    mTitle->setOuterRect(QRect(mRect.left(), mRect.top(), mRect.width(), extent));
+    const QRect full = mRect;
+    mRect.setTop(full.top() + extent);
+    QCPLayoutGrid::layoutChildren();
+    mRect = full;
+}
+
+QSize QCPLegend::minimumOuterSizeHint() const
+{
+    const QSize grid = QCPLayoutGrid::minimumOuterSizeHint();
+    const QSize title = titleSize();
+    return { std::max(grid.width(), title.width() + mMargins.left() + mMargins.right()),
+             grid.height() + title.height() };
+}
+
+QSize QCPLegend::maximumOuterSizeHint() const
+{
+    QSize grid = QCPLayoutGrid::maximumOuterSizeHint();
+    grid.rheight() = std::min(grid.height() + titleSize().height(), int(QWIDGETSIZE_MAX));
+    return grid;
 }
 
 /*! \internal

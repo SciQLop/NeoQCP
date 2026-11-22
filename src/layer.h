@@ -409,6 +409,7 @@ private:
     friend class QCustomPlot;
     friend class QCPLayer;
     friend class QCPAxisRect;
+    friend class QCPLegend; // its title is a child layerable, as the rect's
     friend class QCPArea; // it hands its inset layout a parent plot and itself as parent
     friend class QCPPolarArea; // its mark pass reads the axes', grid's and plottables' layers raw
     friend class QCPCoordinateSystem; // reads its area's plot raw on the per-frame paths

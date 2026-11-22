@@ -9,8 +9,8 @@ It works, but it is smaller than the Cartesian side: one graph type, no selectio
 ## The pieces
 
 - <a href="api/classQCPPolarArea.html">QCPPolarArea</a> takes a cell in the plot layout, like an axis rect, and owns the polar axes and the grid. It carries the area's background and inset layout.
-- <a href="api/classQCPPolarAxisAngular.html">QCPPolarAxisAngular</a> is the angle axis: it draws the circle. The area creates one; `angularAxis()` returns it.
-- <a href="api/classQCPPolarAxisRadial.html">QCPPolarAxisRadial</a> is the distance axis, drawn as a spoke from the centre. The area creates one; `radialAxis()` returns it.
+- <a href="api/classQCPPolarAxisAngular.html">QCPPolarAxisAngular</a> is the angle axis: it draws the circle. The area creates one; `angularAxis()` returns its handle, so `area->angularAxis().setRange(0, 360)` chains.
+- <a href="api/classQCPPolarAxisRadial.html">QCPPolarAxisRadial</a> is the distance axis, drawn as a spoke from the centre. The area creates one; `radialAxis()` returns its handle, which chains the same way.
 - <a href="api/classQCPPolarGrid.html">QCPPolarGrid</a> draws the circles and spokes. The area owns it; `grid()` returns it.
 - <a href="api/classQCPPolarGraph.html">QCPPolarGraph</a> is the data: a line through (angle, radius) points.
 
