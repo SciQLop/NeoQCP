@@ -74,7 +74,8 @@ it has the file:line and call-site counts). Runs after the decisions bundle
 **Produces:** `QCP::Degrees{double}` + `_deg`; `QCP::DataLength{double}`; `QCP::RatioLength{double}`;
 `QCP::Length` (variant); `QCP::Fraction{double}`; `QCP::CellIndex`; `QCP::GridSize`; `QCP::Extent{QCPRange key;
 QCPRange value;}`; `PixelLength` arithmetic (ruling 5); `QCP::Pixels(QPointF)` explicit (ruling 10). Each
-`constexpr`, comparable (`operator==`), printable to `QDebug`.
+`constexpr`, comparable (a defaulted member `operator==`/`<=>`; replace the free `PixelLength operator==` the decisions
+bundle added at `src/coords.h` ~90, keep its `Q_DECLARE_METATYPE`), printable to `QDebug`.
 
 - [ ] Tests: construction forms of ruling 1 compile, implicit ones do not; arithmetic of ruling 5; `45_deg`
   `.value == 45`; equality; `QDebug` output.
