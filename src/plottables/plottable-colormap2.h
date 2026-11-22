@@ -159,6 +159,7 @@ protected:
     bool canProduceContent() const override;
 
     void systemDidChange() override;
+    void didLeavePlot() override { disconnect(mListensToLayout); }
 
 private:
     [[nodiscard]] bool needsAnImageOfTheNewSize() const;
@@ -177,7 +178,7 @@ private:
     void onViewportChanged();
     void followAxes();
     QList<QMetaObject::Connection> mAxisLinks;
-    //! The plot's afterLayout connection, made when the map joins one (once).
+    //! The afterLayout connection of the plot the map is in: dropped when it moves or is taken.
     QMetaObject::Connection mListensToLayout;
     void queueViewportChange();
     bool mViewportChangeQueued = false;

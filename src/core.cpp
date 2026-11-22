@@ -1819,6 +1819,7 @@ bool QCustomPlot::detach(QCPPlottable* plottable)
     plottable->moveToLayer(nullptr, false);
     plottable->setParentLayerable(nullptr);
     forgetSystemOf(plottable);
+    plottable->didLeavePlot();
     plottable->mReportedLostAxis = true;
     plottable->mRegisteredPlot = nullptr;
     plottable->mParentPlot = nullptr;
@@ -2044,9 +2045,10 @@ bool positionBoundElsewhere(const QCPItemPosition* position, const QCustomPlot* 
 /*! \internal
 
   QCustomPlot::add(std::unique_ptr) for an item: the item joins this plot, clipped to \a rect unless
-  it asked not to be, on the annotations layer (see registerItem). A position that names no system is
-  bound to \a rect's first bottom and left axes; a position that names one keeps it, and a position
-  that already has an area keeps it too.
+  it asked not to be, on the annotations layer (see registerItem). A position that names no system, or
+  one of another plot, is bound to \a rect's first bottom and left axes (unbound with no rect); a
+  position that names this plot's axes keeps them, and one that already has an area of this plot keeps
+  it too.
 */
 bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
 {
@@ -2080,6 +2082,8 @@ bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
             position->setAxes(keyAxis, valueAxis);
         else if (elsewhere)
             position->setAxes(nullptr, nullptr);
+        if (!rect && elsewhere)
+            position->setAxisRect(nullptr);
         if (rect && (elsewhere || !position->area()))
             position->setAxisRect(rect);
     }

@@ -287,6 +287,15 @@ bool QCPPolarArea::plotTakesNewParts() const
     return mParentPlot && !mParentPlot->isBeingDestroyed();
 }
 
+QCPCoordinateSystem* QCPPolarArea::systemToAddTo()
+{
+    QCP_CHECK_OR_RETURN(plotTakesNewParts(), "the plot is being destroyed", nullptr);
+    QCP_CHECK_OR_RETURN(angularAxis() && radialAxis(0), "the polar area has no axes", nullptr);
+    QCPCoordinateSystem* system = this->system(angularAxis(), radialAxis(0));
+    QCP_CHECK_OR_RETURN(system, "the polar axes are not a system of this area", nullptr);
+    return system;
+}
+
 /* inherits documentation from base class */
 void QCPPolarArea::updateLayout(UpdatePhase phase)
 {

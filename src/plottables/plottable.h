@@ -349,6 +349,9 @@ protected:
     //! through which a subclass wires itself to the frame it is drawn in. Not called by the
     //! constructor, which places the object nowhere.
     virtual void systemDidChange() { }
+    //! Called when a plot takes this plottable out, which clears the frame without systemDidChange:
+    //! a subclass drops what it connected to that plot.
+    virtual void didLeavePlot() { }
     //! Called before setSystem adopts \a next: a plottable that ties itself to others (a stack, a
     //! group) unties itself unless \a next keeps it in the same area, while the old system is still
     //! the one it is drawn in.

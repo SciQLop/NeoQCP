@@ -49,6 +49,8 @@ private slots:
     void deleteBarsInGroup();
     void polarRemoveGraphUnlistsFirst();
     void colourMapFollowsLayoutOfItsNewPlot();
+    void takenColourMapStopsListeningToTheOldPlot();
+    void itemWithoutRectDropsAForeignArea();
     void itemBoundToAnotherPlotRebindsOnAdd();
     void intervalsWithoutLaneLayout();
     void deletePolarGraphInLegend();

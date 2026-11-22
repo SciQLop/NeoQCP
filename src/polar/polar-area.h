@@ -93,6 +93,8 @@ public:
     // Out of line: QCustomPlot is incomplete here, and clang checks add<T>'s body at its
     // definition.
     [[nodiscard]] bool plotTakesNewParts() const;
+    //! The system an added plottable draws in, or null after reporting why the area takes none now.
+    [[nodiscard]] QCPCoordinateSystem* systemToAddTo();
 
     /*! The handle form of a plottable constructor, defined in construct.h beside the axis rect's:
       the plottable belongs to this area and draws through its system, which its angular axis and

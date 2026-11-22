@@ -232,6 +232,8 @@ qcp::HandleFor<T> QCPPolarArea::add(Args&&... args)
 {
     static_assert(std::constructible_from<T, Args...>,
                   "add<T>(args...): T has no constructor taking these arguments");
+    if (!systemToAddTo())
+        return qcp::HandleFor<T> { };
     return add(std::make_unique<T>(std::forward<Args>(args)...));
 }
 
@@ -243,10 +245,9 @@ qcp::HandleFor<T> QCPPolarArea::add(std::unique_ptr<T> plottable)
     QCP_CHECK_OR_RETURN(plottable, "there is no plottable to add", Handle { });
     QCP_CHECK_OR_RETURN(!plottable->parentPlot(),
                         "the object already belongs to a plot: take it first", Handle { });
-    QCP_CHECK_OR_RETURN(plotTakesNewParts(), "the plot is being destroyed", Handle { });
-    QCP_CHECK_OR_RETURN(angularAxis() && radialAxis(0), "the polar area has no axes", Handle { });
-    QCPCoordinateSystem* system = this->system(angularAxis(), radialAxis(0));
-    QCP_CHECK_OR_RETURN(system, "the polar axes are not a system of this area", Handle { });
+    QCPCoordinateSystem* system = systemToAddTo();
+    if (!system)
+        return Handle { };
     // The frame is the gate: a system that refuses this plottable's capabilities reports once.
     const QCPEmissionScope scope(mParentPlot);
     T* object = plottable.get();

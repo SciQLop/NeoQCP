@@ -1000,6 +1000,32 @@ void TestOwnership::colourMapFollowsLayoutOfItsNewPlot()
     QVERIFY(QObject::disconnect(&other, &QCustomPlot::afterLayout, raw, nullptr));
 }
 
+void TestOwnership::takenColourMapStopsListeningToTheOldPlot()
+{
+    auto map = mPlot->add<QCPColorMap2>();
+    auto* raw = map.get();
+    auto taken = mPlot->take(map);
+
+    mPlot->replot();
+
+    QVERIFY(!QObject::disconnect(mPlot, &QCustomPlot::afterLayout, raw, nullptr));
+}
+
+void TestOwnership::itemWithoutRectDropsAForeignArea()
+{
+    QCustomPlot other;
+    auto item = std::make_unique<QCPItemLine>();
+    item->start->setAxes(other.xAxis, other.yAxis);
+    item->start->setAxisRect(other.axisRect());
+
+    QCustomPlot bare;
+    bare.plotLayout()->clear();
+    auto handle = bare.add(std::move(item));
+    QVERIFY(handle);
+    QVERIFY(!handle->start->area());
+    QVERIFY(!handle->start->keyAxis());
+}
+
 void TestOwnership::itemBoundToAnotherPlotRebindsOnAdd()
 {
     QCustomPlot other;
