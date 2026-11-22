@@ -33,4 +33,8 @@ private slots:
     void narrowAndIntegerRangesGiveTheSamePoints();
     void aConstRvalueIsCopied();
     void columnsAreNotNumbers();
+    void aPairConstructorReportsMismatchedLengths();
+    void opsSetDataMovesRvalueVectors();
+    void lineTakesColumns();
+    void everyPlottableSetDataTakesRanges();
 };

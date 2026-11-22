@@ -118,12 +118,7 @@ public:
                       bool alreadySorted = false)
         : QCPStatisticalBox()
     {
-        setData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(minimum),
-                qcp::detail::toContainer<QVector<double>>(lowerQuartile),
-                qcp::detail::toContainer<QVector<double>>(median),
-                qcp::detail::toContainer<QVector<double>>(upperQuartile),
-                qcp::detail::toContainer<QVector<double>>(maximum), alreadySorted);
+        setData(keys, minimum, lowerQuartile, median, upperQuartile, maximum, alreadySorted);
     }
 
     // getters:
@@ -149,6 +144,19 @@ public:
                  const QVector<double>& lowerQuartile, const QVector<double>& median,
                  const QVector<double>& upperQuartile, const QVector<double>& maximum,
                  bool alreadySorted = false);
+    //! The range form of setData(): std::vectors, spans or views, read once.
+    template <QCPNumberRange K, QCPNumbersOnly MN, QCPNumbersOnly LQ, QCPNumbersOnly MD,
+              QCPNumbersOnly UQ, QCPNumbersOnly MX>
+    void setData(const K& keys, const MN& minimum, const LQ& lowerQuartile, const MD& median,
+                 const UQ& upperQuartile, const MX& maximum, bool alreadySorted = false)
+    {
+        setData(qcp::detail::toContainer<QVector<double>>(keys),
+                qcp::detail::toContainer<QVector<double>>(minimum),
+                qcp::detail::toContainer<QVector<double>>(lowerQuartile),
+                qcp::detail::toContainer<QVector<double>>(median),
+                qcp::detail::toContainer<QVector<double>>(upperQuartile),
+                qcp::detail::toContainer<QVector<double>>(maximum), alreadySorted);
+    }
     void setWidth(double width);
     void setWhiskerWidth(double width);
     void setWhiskerPen(const QPen& pen);

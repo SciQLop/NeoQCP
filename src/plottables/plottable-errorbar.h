@@ -104,14 +104,13 @@ public:
     template <QCPNumbersOnly E>
     explicit QCPErrorBars(const E& error) : QCPErrorBars()
     {
-        setData(qcp::detail::toContainer<QVector<double>>(error));
+        setData(error);
     }
     //! One error per side, as setData() takes them.
     template <QCPNumbersOnly EM, QCPNumbersOnly EP>
     QCPErrorBars(const EM& errorMinus, const EP& errorPlus) : QCPErrorBars()
     {
-        setData(qcp::detail::toContainer<QVector<double>>(errorMinus),
-                qcp::detail::toContainer<QVector<double>>(errorPlus));
+        setData(errorMinus, errorPlus);
     }
     virtual ~QCPErrorBars() override;
 
@@ -140,6 +139,18 @@ public:
     void setData(QSharedPointer<QCPErrorBarsDataContainer> data);
     void setData(const QVector<double>& error);
     void setData(const QVector<double>& errorMinus, const QVector<double>& errorPlus);
+    //! The range forms of the two setData() calls above: a std::vector, a span or a view, read once.
+    template <QCPNumbersOnly E>
+    void setData(const E& error)
+    {
+        setData(qcp::detail::toContainer<QVector<double>>(error));
+    }
+    template <QCPNumbersOnly EM, QCPNumbersOnly EP>
+    void setData(const EM& errorMinus, const EP& errorPlus)
+    {
+        setData(qcp::detail::toContainer<QVector<double>>(errorMinus),
+                qcp::detail::toContainer<QVector<double>>(errorPlus));
+    }
     void setDataPlottable(QCPPlottable* plottable);
     void setErrorType(ErrorType type);
     void setWhiskerWidth(double pixels);

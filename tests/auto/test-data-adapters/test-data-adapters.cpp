@@ -1,5 +1,6 @@
 #include "test-data-adapters.h"
 #include "../../../src/qcp.h"
+#include "../misuse-recorder.h"
 #include <array>
 #include <concepts>
 #include <numeric>
@@ -10,6 +11,17 @@
 
 namespace
 {
+//! The smallest plottable over QCPPlottable1D: only its keys-and-values constructor is under test.
+class Pairs : public QCPPlottable1D<QCPGraphData>
+{
+public:
+    template <QCPNumberRange K, QCPNumbersOnly V>
+    Pairs(const K& keys, const V& values) : QCPPlottable1D<QCPGraphData>(keys, values)
+    {
+    }
+    void draw(QCPDrawContext&) const override { }
+};
+
 //! A user type with a contiguous buffer: the hook hands out a span, qcp::numbers keeps it.
 struct Samples
 {
@@ -698,4 +710,89 @@ void TestDataAdapters::columnsAreNotNumbers()
     // The two plottables with a columns form take it as columns.
     static_assert(std::constructible_from<QCPGraph, std::vector<double>, DoublesWithColumns>);
     static_assert(std::constructible_from<QCPWaterfallGraph, std::vector<double>, DoublesWithColumns>);
+}
+
+void TestDataAdapters::aPairConstructorReportsMismatchedLengths()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    const Pairs matched(std::vector<double> { 1, 2, 3 }, std::vector<double> { 4, 5, 6 });
+    QVERIFY(test_misuse::calls.empty());
+    QCOMPARE(matched.dataCount(), 3);
+
+    const Pairs sized(std::vector<double> { 1, 2, 3 }, std::vector<double> { 4, 5 });
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(sized.dataCount(), 0);
+
+    const auto unsized = std::views::iota(0, 5) | std::views::take_while([](int i) { return i < 3; });
+    const Pairs unsizedShort(unsized, std::vector<double> { 4, 5, 6, 7 });
+    QCOMPARE(test_misuse::calls.size(), std::size_t(2));
+    qcp::setMisuseHandler(nullptr);
+}
+
+void TestDataAdapters::opsSetDataMovesRvalueVectors()
+{
+    QCustomPlot plot;
+    auto graph = plot.add<QCPGraph>();
+    std::vector<double> keys { 1.0, 2.0, 3.0 };
+    std::vector<double> values { 4.0, 5.0, 6.0 };
+    graph.setData(std::move(keys), std::move(values));
+    QVERIFY(keys.empty());
+    QVERIFY(values.empty());
+    QCOMPARE(graph->dataCount(), 3);
+    QCOMPARE(graph->dataMainValue(2), 6.0);
+}
+
+void TestDataAdapters::lineTakesColumns()
+{
+    QCustomPlot plot;
+    const std::vector<double> keys { 1.0, 2.0, 3.0 };
+    const std::vector<std::vector<double>> columns { { 4, 5, 6 }, { 7, 8, 9 } };
+    auto graph = plot.axisRect()->line(keys, columns, { .name = "two" });
+    QVERIFY(graph);
+    QCOMPARE(graph->componentCount(), 2);
+    QCOMPARE(graph->dataCount(), 3);
+    QCOMPARE(graph->name(), QString("two"));
+}
+
+void TestDataAdapters::everyPlottableSetDataTakesRanges()
+{
+    const std::vector<double> stdVector { 1.0, 2.0, 3.0 };
+    const std::array<double, 3> array { 4.0, 5.0, 6.0 };
+    const auto view = std::views::iota(0, 3) | std::views::transform([](int i) { return 7.0 + i; });
+    const std::span<const double> span(array);
+
+    QCPBars bars;
+    bars.setData(stdVector, span);
+    QCOMPARE(bars.dataCount(), 3);
+    QCOMPARE(bars.dataMainValue(2), 6.0);
+    bars.setData(span, view);
+    QCOMPARE(bars.dataMainValue(2), 9.0);
+
+    QCPCurve curve;
+    curve.setData(stdVector, span, view);
+    QCOMPARE(curve.dataCount(), 3);
+    QCOMPARE(curve.dataMainValue(2), 9.0);
+    curve.setData(span, view);
+    QCOMPARE(curve.dataCount(), 3);
+
+    QCPFinancial financial;
+    financial.setData(stdVector, span, view, stdVector, span);
+    QCOMPARE(financial.dataCount(), 3);
+    QCOMPARE(financial.data()->at(2)->open, 6.0);
+    QCOMPARE(financial.data()->at(2)->high, 9.0);
+
+    QCPStatisticalBox box;
+    box.setData(stdVector, span, view, stdVector, span, view);
+    QCOMPARE(box.dataCount(), 3);
+    QCOMPARE(box.data()->at(1)->median, 2.0);
+    QCOMPARE(box.data()->at(1)->maximum, 8.0);
+
+    QCPErrorBars errors;
+    errors.setData(span);
+    QCOMPARE(errors.dataCount(), 3);
+    QCOMPARE(errors.data()->at(2).errorMinus, 6.0);
+    errors.setData(view, stdVector);
+    QCOMPARE(errors.data()->at(2).errorMinus, 9.0);
+    QCOMPARE(errors.data()->at(2).errorPlus, 3.0);
 }

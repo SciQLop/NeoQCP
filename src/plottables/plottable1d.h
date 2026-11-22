@@ -29,6 +29,7 @@
 #include "core.h"
 #include "datacontainer.h"
 #include "global.h"
+#include "misuse.h"
 #include "painting/painter.h"
 #include "plottable-draw-utils.h"
 #include "plottable.h"
@@ -325,8 +326,9 @@ QCPPlottable1D<DataType, Base>::QCPPlottable1D(QCP::Capabilities required)
 /*!
   Fills the data container with one \c DataType per (key, value) pair, sorted by key.
 
-  The two ranges are read in step; the shorter one ends the fill. This is the constructor form of
-  setData(), for the plottables whose data type is made of a key and a value.
+  The two ranges are read in step. A length mismatch is misuse: it is reported and the container
+  stays empty, as setData() refuses it. This is the constructor form of setData(), for the
+  plottables whose data type is made of a key and a value.
 */
 template <class DataType, class Base>
 template <QCPNumberRange K, QCPNumbersOnly V>
@@ -348,6 +350,7 @@ QCPPlottable1D<DataType, Base>::QCPPlottable1D(const K& keys, const V& values)
     const auto valueEnd = std::ranges::end(valueRange);
     for (; key != keyEnd && value != valueEnd; ++key, ++value)
         data.append(DataType(double(*key), double(*value)));
+    QCP_CHECK_OR_RETURN(key == keyEnd && value == valueEnd, "keys and values have different sizes");
     mDataContainer->set(data, false);
 }
 

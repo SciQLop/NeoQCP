@@ -566,10 +566,10 @@ public:
         return this->apply([&](T& o) { o.setData(keys, values, alreadySorted); });
     }
 
-    Ret setData(const std::vector<double>& keys, const std::vector<double>& values,
-                bool alreadySorted = false)
+    Ret setData(std::vector<double> keys, std::vector<double> values, bool alreadySorted = false)
     {
-        return this->apply([&](T& o) { o.setData(keys, values, alreadySorted); });
+        return this->apply(
+            [&](T& o) { o.setData(std::move(keys), std::move(values), alreadySorted); });
     }
 
     Ret setData(std::initializer_list<double> keys, std::initializer_list<double> values,

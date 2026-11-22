@@ -212,8 +212,7 @@ public:
     template <QCPNumberRange K, QCPNumbersOnly V>
     QCPBars(const K& keys, const V& values, bool alreadySorted = false) : QCPBars()
     {
-        setData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(values), alreadySorted);
+        setData(keys, values, alreadySorted);
     }
     virtual ~QCPBars() override;
 
@@ -247,6 +246,13 @@ public:
     void setData(QSharedPointer<QCPBarsDataContainer> data);
     void setData(const QVector<double>& keys, const QVector<double>& values,
                  bool alreadySorted = false);
+    //! The range form of setData(): a std::vector, a span or a view, read once.
+    template <QCPNumberRange K, QCPNumbersOnly V>
+    void setData(const K& keys, const V& values, bool alreadySorted = false)
+    {
+        setData(qcp::detail::toContainer<QVector<double>>(keys),
+                qcp::detail::toContainer<QVector<double>>(values), alreadySorted);
+    }
     void setWidth(double width);
     void setWidthType(WidthType widthType);
     void setBarsGroup(QCPBarsGroup* barsGroup);

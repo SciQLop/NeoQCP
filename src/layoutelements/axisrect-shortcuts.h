@@ -23,6 +23,22 @@
 #include "construct.h"
 #include "layoutelement-axisrect.h"
 
+namespace qcp::detail
+{
+inline qcp::HandleFor<QCPGraph> styled(qcp::HandleFor<QCPGraph> graph, const QCPLineOptions& options)
+{
+    if (!graph)
+        return graph;
+    if (options.pen)
+        graph->setPen(*options.pen);
+    if (!options.name.isEmpty())
+        graph->setName(options.name);
+    if (options.scatterStyle.shape() != QCPScatterStyle::ssNone)
+        graph->setScatterStyle(options.scatterStyle);
+    return graph;
+}
+} // namespace qcp::detail
+
 /*!
   Draws \a values against \a keys on this rect's first bottom and left axes, styled by \a options.
   The data goes into the graph's data constructor, which is setData() without the call: the same
@@ -39,16 +55,18 @@ template <QCPNumberRange K, QCPNumbersOnly V>
 qcp::HandleFor<QCPGraph> QCPAxisRect::line(const K& keys, const V& values,
                                           const QCPLineOptions& options)
 {
-    const qcp::HandleFor<QCPGraph> graph = add<QCPGraph>(keys, values);
-    if (!graph)
-        return graph;
-    if (options.pen)
-        graph->setPen(*options.pen);
-    if (!options.name.isEmpty())
-        graph->setName(options.name);
-    if (options.scatterStyle.shape() != QCPScatterStyle::ssNone)
-        graph->setScatterStyle(options.scatterStyle);
-    return graph;
+    return qcp::detail::styled(add<QCPGraph>(keys, values), options);
+}
+
+/*!
+  The columns form of line(): one component per value column, as add<QCPGraph>(keys, columns) makes
+  them, styled by \a options the same way.
+*/
+template <QCPNumberRange K, QCPColumns C>
+qcp::HandleFor<QCPGraph> QCPAxisRect::line(const K& keys, const C& columns,
+                                          const QCPLineOptions& options)
+{
+    return qcp::detail::styled(add<QCPGraph>(keys, columns), options);
 }
 
 inline std::optional<QCPAxisRect::FillFrame>

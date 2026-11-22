@@ -109,16 +109,13 @@ public:
     template <QCPNumbersOnly T, QCPNumberRange K, QCPNumbersOnly V>
     QCPCurve(const T& t, const K& keys, const V& values, bool alreadySorted = false) : QCPCurve()
     {
-        setData(qcp::detail::toContainer<QVector<double>>(t),
-                qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(values), alreadySorted);
+        setData(t, keys, values, alreadySorted);
     }
     //! Keys and values, as setData() takes them: a curve whose points follow the keys.
     template <QCPNumberRange K, QCPNumbersOnly V>
     QCPCurve(const K& keys, const V& values) : QCPCurve()
     {
-        setData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(values));
+        setData(keys, values);
     }
     ~QCPCurve() override;
 
@@ -132,6 +129,20 @@ public:
     void setData(const QVector<double>& t, const QVector<double>& keys,
                  const QVector<double>& values, bool alreadySorted = false);
     void setData(const QVector<double>& keys, const QVector<double>& values);
+    //! The range forms of the two setData() calls above: a std::vector, a span or a view, read once.
+    template <QCPNumbersOnly T, QCPNumberRange K, QCPNumbersOnly V>
+    void setData(const T& t, const K& keys, const V& values, bool alreadySorted = false)
+    {
+        setData(qcp::detail::toContainer<QVector<double>>(t),
+                qcp::detail::toContainer<QVector<double>>(keys),
+                qcp::detail::toContainer<QVector<double>>(values), alreadySorted);
+    }
+    template <QCPNumberRange K, QCPNumbersOnly V>
+    void setData(const K& keys, const V& values)
+    {
+        setData(qcp::detail::toContainer<QVector<double>>(keys),
+                qcp::detail::toContainer<QVector<double>>(values));
+    }
     //! An equal pen leaves the recording alone: the curve has one component.
     void setPen(const QPen& pen) override;
 

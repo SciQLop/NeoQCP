@@ -137,11 +137,7 @@ public:
                  bool alreadySorted = false)
         : QCPFinancial()
     {
-        setData(qcp::detail::toContainer<QVector<double>>(keys),
-                qcp::detail::toContainer<QVector<double>>(open),
-                qcp::detail::toContainer<QVector<double>>(high),
-                qcp::detail::toContainer<QVector<double>>(low),
-                qcp::detail::toContainer<QVector<double>>(close), alreadySorted);
+        setData(keys, open, high, low, close, alreadySorted);
     }
     virtual ~QCPFinancial() override;
 
@@ -169,6 +165,18 @@ public:
     void setData(const QVector<double>& keys, const QVector<double>& open,
                  const QVector<double>& high, const QVector<double>& low,
                  const QVector<double>& close, bool alreadySorted = false);
+    //! The range form of setData(): std::vectors, spans or views, read once.
+    template <QCPNumberRange K, QCPNumbersOnly O, QCPNumbersOnly H, QCPNumbersOnly L,
+              QCPNumbersOnly C>
+    void setData(const K& keys, const O& open, const H& high, const L& low, const C& close,
+                 bool alreadySorted = false)
+    {
+        setData(qcp::detail::toContainer<QVector<double>>(keys),
+                qcp::detail::toContainer<QVector<double>>(open),
+                qcp::detail::toContainer<QVector<double>>(high),
+                qcp::detail::toContainer<QVector<double>>(low),
+                qcp::detail::toContainer<QVector<double>>(close), alreadySorted);
+    }
     void setChartStyle(ChartStyle style);
     void setWidth(double width);
     void setWidthType(WidthType widthType);

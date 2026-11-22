@@ -257,6 +257,10 @@ public:
     template <QCPNumberRange K, QCPNumbersOnly V>
     QCPGraphOps<QCPGraph, void> line(const K& keys, const V& values,
                                const QCPLineOptions& options = { });
+    //! One component per value column, as add<QCPGraph>(keys, columns) draws them.
+    template <QCPNumberRange K, QCPColumns C>
+    QCPGraphOps<QCPGraph, void> line(const K& keys, const C& columns,
+                               const QCPLineOptions& options = { });
     // The area between \a first and \a second, in one call: the fill draws under both lines and
     // takes \a options' brushes, components and name. Lines on another rect's axes, or on systems
     // that cannot fill to each other, are misuse: one report and an empty handle. Defined in
