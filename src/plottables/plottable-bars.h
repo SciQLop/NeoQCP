@@ -259,10 +259,6 @@ public:
     void addData(double key, double value);
     void moveBelow(QCPBars* bars);
     void moveAbove(QCPBars* bars);
-    //! \overload Takes the handle the rect shortcut returned.
-    void moveBelow(const QCPHandle<QCPBars>& bars) { moveBelow(bars.get()); }
-    //! \overload Takes the handle the rect shortcut returned.
-    void moveAbove(const QCPHandle<QCPBars>& bars) { moveAbove(bars.get()); }
 
     // reimplemented virtual methods:
     virtual QCPDataSelection selectTestRect(const QRectF& rect,

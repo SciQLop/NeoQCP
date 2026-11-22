@@ -1,4 +1,5 @@
 #include "test-qcpbars.h"
+#include "../misuse-recorder.h"
 #include "../wait-for-rhi.h"
 #include "painting/line-extruder.h"
 #include <QMainWindow>
@@ -477,6 +478,32 @@ void TestQCPBars::moveAboveRestacks()
     first->moveAbove(second);
     mPlot->replot();
     QCOMPARE(pixelAt(frameOf(mPlot), mPlot, 2.0, 3.5), QColor(Qt::red));
+}
+
+void TestQCPBars::theChainOpRefusesADeadBar()
+{
+    // A handle is the safe way to name the bar below: a dead one is a misuse, not an unstack.
+    auto plot = std::make_unique<QCustomPlot>();
+    auto bottom = plot->add<QCPBars>().setData({ 1 }, { 1 });
+    auto middle = plot->add<QCPBars>().setData({ 1 }, { 1 });
+    auto top = plot->add<QCPBars>().setData({ 1 }, { 1 });
+    middle.moveAbove(bottom);
+    top.moveAbove(middle);
+    QCOMPARE(top->barBelow(), middle.get());
+
+    std::unique_ptr<QCPBars> doomed = plot->take(bottom);
+    QVERIFY(doomed);
+    doomed.reset();
+
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    middle.moveAbove(bottom);
+    qcp::setMisuseHandler(nullptr);
+
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(QString::fromStdString(test_misuse::calls.front().what),
+             QStringLiteral("the bar handle is dead"));
+    QCOMPARE(top->barBelow(), middle.get());
 }
 
 void TestQCPBars::aBarLeavingItsSystemLeavesItsStackAndGroup()

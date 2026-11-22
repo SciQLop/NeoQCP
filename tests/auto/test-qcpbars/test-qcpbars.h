@@ -21,6 +21,7 @@ private slots:
   void stackedBarsFollowAPanOnGpu();
   void stackedBarFollowsTheBarBelow();
   void moveAboveRestacks();
+  void theChainOpRefusesADeadBar();
   void aBarLeavingItsSystemLeavesItsStackAndGroup();
   void aBarKeepsItsStackAndGroupWithinItsArea();
   void restackMovesTheGroupSiblingsToTheCentre();
