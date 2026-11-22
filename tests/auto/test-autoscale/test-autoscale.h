@@ -1,0 +1,20 @@
+#include "qcustomplot.h"
+#include <QtTest/QtTest>
+
+// Whether an axis follows its data: the fit every replot makes until a range is asked for.
+class TestAutoscale : public QObject
+{
+    Q_OBJECT
+private slots:
+    void dataAddedToAFreshPlotIsFitted();
+    void aRangeSetBeforeTheDataIsKept();
+    void aUserZoomThenMoreDataKeepsTheRange();
+    void aUserDragThenMoreDataKeepsTheRange();
+    void aSharedColumnFitsEveryRow();
+    void aBurstOfAddDataFitsOnce();
+    void rescaleAxesFitsNowAndLeavesTheFlag();
+    void aRangeThroughTheLinkIsNotAnAnswer();
+    void aFollowerTakesItsSourcesAnswer();
+    void setAutoscaleBackOnFitsTheNextReplot();
+    void aHiddenPlottableDoesNotStretchTheAxis();
+};

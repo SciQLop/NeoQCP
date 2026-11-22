@@ -40,6 +40,13 @@
   signals.
 */
 
+/*! \fn void QCPAxisBase::autoscaleChanged(bool autoscale)
+
+  This signal is emitted when \ref autoscale changes, by \ref setAutoscale, by the source of a link,
+  or by the first range set on an axis that still followed its data, after the plot delivers its
+  deferred signals.
+*/
+
 QCPAxisBase::QCPAxisBase(QCPArea* area, Qt::Orientation orientation)
         : QCPLayerable(area ? area->parentPlot() : nullptr, QString(), area)
         , mArea(area)
@@ -142,7 +149,7 @@ void QCPAxisBase::applyScale(const QCPScale& scale)
         if (mLink)
             refreshFromLink();
         else
-            setRange(mRange.sanitizedForLogScale());
+            applyRange(mRange.sanitizedForLogScale()); // a scale change is not a range answer
     }
     scaleDidChange();
     // Taken before the signal: with no scope open a slot runs now and may delete this axis, so
@@ -279,8 +286,6 @@ void QCPAxisBase::setRange(double position, double size, Qt::AlignmentFlag align
 */
 void QCPAxisBase::setRangeLower(double lower)
 {
-    if (mRange.lower == lower)
-        return;
     commitRange(QCPRange(lower, mRange.upper));
 }
 
@@ -290,8 +295,6 @@ void QCPAxisBase::setRangeLower(double lower)
 */
 void QCPAxisBase::setRangeUpper(double upper)
 {
-    if (mRange.upper == upper)
-        return;
     commitRange(QCPRange(mRange.lower, upper));
 }
 
@@ -338,6 +341,51 @@ void QCPAxisBase::setRangeZoomable(bool zoomable)
         return;
     mRangeZoomable = zoomable;
     qcpEmit(this, mParentPlot, &QCPAxisBase::rangeZoomableChanged, rangeZoomable());
+}
+
+/*!
+  Whether this axis fits its range to the data drawn against it on every replot, and so when the
+  data changes. A new 3.0 axis follows its data: a plot filled after its construction shows what it
+  holds without a call to \ref rescale or QCustomPlot::rescaleAxes.
+
+  The fit is the one \ref rescale makes, margin included, and it happens once per replot, after the
+  beforeReplot signal and before the layout. A range set by the code or by the mouse (a drag, a
+  wheel zoom, a rubber band) is an answer and stops the fit, as does a call to the plottable rescale
+  functions; \ref rescale and QCustomPlot::rescaleAxes fit now and leave the flag. An axis that
+  follows a link shows its source's range, so \ref autoscale asks the source, and a range arriving
+  through the link never stops the fit of the follower.
+*/
+bool QCPAxisBase::autoscale() const
+{
+    // A follower shows its source's range: the axis that owns the range answers.
+    return moveTarget()->mAutoscale;
+}
+
+/*!
+  Sets whether this axis fits its range to its data (see \ref autoscale). Turning it back on does not
+  fit at once: the next replot does, along with the next data change.
+*/
+void QCPAxisBase::setAutoscale(bool enabled)
+{
+    moveTarget()->applyAutoscale(enabled);
+}
+
+/*! \internal
+
+  setAutoscale without the link redirection: the source hands its answer to every axis following it,
+  since a follower cannot follow the data on its own.
+*/
+void QCPAxisBase::applyAutoscale(bool enabled)
+{
+    if (enabled == mAutoscale)
+        return;
+    mAutoscale = enabled;
+    // Taken before the signal: with no scope open a slot runs now and may delete this axis.
+    const QList<QPointer<QCPAxisBase>> users = mLinkedAxes;
+    qcpEmit(this, mParentPlot, &QCPAxisBase::autoscaleChanged, mAutoscale);
+    for (const QPointer<QCPAxisBase>& user : users)
+        if (user && user->mAutoscale != enabled)
+            user->applyAutoscale(enabled);
 }
 
 /*!
@@ -655,7 +703,7 @@ void QCPAxisBase::rescaleTo(const QCPRange& range, bool haveRange, double margin
 {
     if (!haveRange)
         return;
-    setRange(qcp::fittedRange(mScale, range, mRange, margin, false, sticky));
+    commitRange(qcp::fittedRange(mScale, range, mRange, margin, false, sticky), false);
 }
 
 /*!
@@ -729,6 +777,8 @@ void QCPAxisBase::linkTo(QCPAxisBase* source, QCPAxisFunction forward, QCPAxisFu
         applyScale(source->mScale); // shares the source's scale (P-3); the same scale keeps a ticker
     if (identity && mRescaleMargin != source->mRescaleMargin)
         applyRescaleMargin(source->mRescaleMargin); // a fit through either axis uses one margin
+    if (mAutoscale != source->mAutoscale)
+        applyAutoscale(source->mAutoscale); // the source owns the range the follower shows
     notifyMappingChanged();
     refreshFromLink();
     markAppearanceDirty();
@@ -840,8 +890,12 @@ void QCPAxisBase::applyRange(const QCPRange& range)
 
   applyRange, or the inverse function of a link and back through the source.
 */
-void QCPAxisBase::commitRange(const QCPRange& range)
+void QCPAxisBase::commitRange(const QCPRange& range, bool byTheUser)
 {
+    // A range the code or the mouse asks for is an answer to "which range", the one the axis showed
+    // included: from here on the axis stops following its data.
+    if (byTheUser)
+        moveTarget()->applyAutoscale(false);
     if (!mLink)
     {
         applyRange(range);
@@ -868,7 +922,7 @@ void QCPAxisBase::commitRange(const QCPRange& range)
         scope.emplace(mParentPlot);
     // Without a scope the source's rangeChanged runs inside this call, and its slot may delete us.
     const QPointer<QCPAxisBase> alive(this);
-    source->setRange(sourceRange);
+    source->commitRange(sourceRange, byTheUser);
     if (alive)
         refreshFromLink();
 }

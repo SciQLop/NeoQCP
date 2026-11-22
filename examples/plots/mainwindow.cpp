@@ -298,7 +298,6 @@ void MainWindow::setupScatterStyleDemo(QCustomPlot *customPlot)
     graph->rescaleAxes(true);
   }
   // set blank axis lines:
-  customPlot->rescaleAxes();
   // make top right axes clones of bottom left axes, with no ticks on either:
   ax->setFrame({ .ticks = false });
 }
@@ -681,7 +680,6 @@ void MainWindow::setupParametricCurveDemo(QCustomPlot *customPlot)
   // set some basic customPlot config:
   customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom | QCP::iSelectPlottables);
   ax->setFrame();
-  customPlot->rescaleAxes();
 }
 
 void MainWindow::setupBarChartDemo(QCustomPlot *customPlot)
@@ -796,7 +794,6 @@ void MainWindow::setupStatisticalDemo(QCustomPlot *customPlot)
   // prepare axes:
   auto yAxis = ax->yAxis();
   yAxis->setLabel(QString::fromUtf8("O₂ Absorption [mg]"));
-  customPlot->rescaleAxes();
   xAxis->scaleRange(1.7, xAxis->range().center());
   yAxis.setRange(0, 7);
 }
@@ -1014,7 +1011,6 @@ void MainWindow::setupStyledDemo(QCustomPlot *customPlot)
   axisRectGradient.setColorAt(1, QColor(30, 30, 30));
   ax->setBackground(axisRectGradient);
   
-  customPlot->rescaleAxes();
   ax->yAxis()->setRange(0, 2);
 }
 
@@ -1151,7 +1147,6 @@ void MainWindow::setupColorMapDemo(QCustomPlot *customPlot)
   ax->colorScale()->axis()->setLabel("Magnetic Field Strength");
 
   // rescale the key (x) and value (y) axes so the whole color map is visible:
-  customPlot->rescaleAxes();
 }
 
 void MainWindow::setupFinancialDemo(QCustomPlot *customPlot)
@@ -1232,7 +1227,6 @@ void MainWindow::setupFinancialDemo(QCustomPlot *customPlot)
   ax->xAxis()->setTickLabels(false);
   ax->xAxis()->setTicks(false); // only want vertical grid in main axis rect, so hide xAxis backbone, ticks, and labels
   ax->xAxis()->setTicker(dateTimeTicker);
-  customPlot->rescaleAxes();
   ax->xAxis()->scaleRange(1.025, ax->xAxis()->range().center());
   ax->yAxis()->scaleRange(1.1, ax->yAxis()->range().center());
 }

@@ -33,6 +33,8 @@ The axis rect decides which directions move:
 
 Dragging or rolling the wheel over an axis itself moves that axis alone. It still has to be allowed by the axis rect's `rangeDrag()` or `rangeZoom()` orientation.
 
+A pan or a zoom is a range the user asked for, so it stops the axis fitting its range to the data (`setAutoscale()`); a plot that must keep following its data turns drag and zoom off, or calls `setAutoscale(true)` again. {doc}`axes` covers the fit.
+
 ### Trackpad and touch gestures
 
 With `QCP::iGestures`, the plot follows the fingers, like a map:

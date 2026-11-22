@@ -17,7 +17,6 @@ DOC_SNIPPET(interactions_drag_zoom, 600, 360)
     }
     auto ax = customPlot->axisRect();
     ax->line(t, v);
-    customPlot->rescaleAxes();
     ax->setRangeDrag(Qt::Horizontal); // pan along x only
     ax->setRangeZoom(Qt::Horizontal); // zoom along x only
     ax->setRangeZoomFactor(0.7);      // stronger zoom per wheel step than the default 0.85
@@ -66,7 +65,6 @@ DOC_SNIPPET(interactions_select, 600, 360)
     auto ax = customPlot->axisRect();
     auto first = ax->line(x, a, { .name = "sin" });
     ax->line(x, b, { .pen = QPen(QColor(255, 127, 14)), .name = "cos / 2" });
-    customPlot->rescaleAxes();
     customPlot->legend->setVisible(true);
 
     customPlot->setInteractions(QCP::iSelectPlottables | QCP::iSelectAxes | QCP::iSelectLegend
@@ -101,7 +99,6 @@ DOC_SNIPPET(interactions_selection_types, 600, 360)
     graph->setSelectionDecorator(decorator); // the graph owns it now
 
     graph->setSelection(QCPDataSelection(QCPDataRange(20, 36)));
-    customPlot->rescaleAxes();
     customPlot->setInteractions(QCP::iSelectPlottables);
     // [/interactions_selection_types]
 }
@@ -118,7 +115,6 @@ DOC_SNIPPET(interactions_selection_mean, 600, 360)
     auto graph = customPlot->axisRect()->line(x, y).setSelectable(QCP::stMultipleDataRanges);
     graph->setSelection(QCPDataSelection(QCPDataRange(10, 50))
                         + QCPDataSelection(QCPDataRange(120, 150)));
-    customPlot->rescaleAxes();
 
     double sum = 0;
     for (const QCPDataRange& range : graph->selection().dataRanges())
@@ -149,7 +145,6 @@ DOC_SNIPPET(interactions_selection_rect, 600, 360)
     cloud.setSelectable(QCP::stMultipleDataRanges);
     cloud->selectionDecorator()->setScatterStyle(
         QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(214, 39, 40), 5), QCPScatterStyle::spPen);
-    customPlot->rescaleAxes();
 
     customPlot->setInteractions(QCP::iSelectPlottables | QCP::iMultiSelect);
     customPlot->setSelectionRectMode(QCP::srmSelect);
@@ -179,7 +174,6 @@ DOC_SNIPPET(interactions_data_locator, 600, 360)
         v[i] = std::sin(t[i]) * std::exp(-t[i] / 6);
     }
     auto graph = customPlot->axisRect()->line(t, v);
-    customPlot->rescaleAxes();
 
     QCPDataLocator locator;
     if (locator.locateAtKey(graph, 3.7))

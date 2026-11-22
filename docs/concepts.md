@@ -59,7 +59,7 @@ Everything visible in a plot is one of three kinds.
 
 **Plottables** represent data.
 They derive from <a href="api/classQCPPlottable.html">QCPPlottable</a>.
-They are drawn against a key axis and a value axis, they appear in the legend, and `rescaleAxes()` fits the axes to them.
+They are drawn against a key axis and a value axis, they appear in the legend, and the axes fit their range to them at every replot until a range is set.
 They can be selected point by point.
 See {doc}`graphs`, {doc}`plottables` and {doc}`colormaps`.
 

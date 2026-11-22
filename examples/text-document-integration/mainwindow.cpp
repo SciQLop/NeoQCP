@@ -63,10 +63,6 @@ void MainWindow::setupPlot()
   auto envelope = ax->line(x, y1, { .pen = QPen(Qt::red) });
   // show ticks on the right and top axes, but no labels, and keep their ranges in step:
   ax->setFrame();
-  // let the ranges scale themselves so the cosine fits perfectly in the visible area:
-  decaying->rescaleAxes();
-  // the envelope only enlarges the ranges, in case it is smaller than the cosine:
-  envelope->rescaleAxes(true);
   // Allow user to drag axis ranges with mouse, zoom with mouse wheel and select graphs by clicking:
   ui->plot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom | QCP::iSelectPlottables);
 }

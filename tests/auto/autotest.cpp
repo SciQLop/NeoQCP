@@ -1,5 +1,6 @@
 #include "test-alignment-group/test-alignment-group.h"
 #include "test-axis-base/test-axis-base.h"
+#include "test-autoscale/test-autoscale.h"
 #include "test-axis-ticker-log/test-axis-ticker-log.h"
 #include "test-axis-ticker-symlog/test-axis-ticker-symlog.h"
 #include "test-axisrect-grid/test-axisrect-grid.h"
@@ -246,6 +247,7 @@ QCPTEST(TestPlottableWithoutAxes);
     QCPTEST(TestSelectionModel);
     QCPTEST(TestPolar);
     QCPTEST(TestAxisBase);
+    QCPTEST(TestAutoscale);
     QCPTEST(TestUserSystem);
     QCPTEST(TestMetaSurface);
     QCPTEST(TestZoomIndicator);

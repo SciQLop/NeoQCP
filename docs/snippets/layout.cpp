@@ -15,7 +15,6 @@ DOC_SNIPPET(layout_title, 600, 380)
     auto graph = customPlot->add<QCPGraph>()
         .setData(x, y)
         .setPen(QPen(QColor(31, 119, 180), 2));
-    customPlot->rescaleAxes();
 
     customPlot->axisRect()->setTitle("Damped oscillation",
                                      QCPTextStyle { .font = QFont("sans", 12, QFont::Bold) });
@@ -31,7 +30,6 @@ DOC_CODE(layout_grid)
     signal->line(std::vector<double> { 0, 1, 2, 3 }, std::vector<double> { 1, 3, 2, 4 });
     residuals->line(std::vector<double> { 0, 1, 2, 3 }, std::vector<double> { 0.1, -0.2, 0.1, 0 });
     residuals->xAxis().setLabel("time (s)");
-    customPlot->rescaleAxes(); // the shared x fits both panels' data
     // [/layout_grid]
 }
 
@@ -107,7 +105,6 @@ DOC_SNIPPET(layout_legend_outside, 600, 400)
             .setName(QString("channel %1").arg(g + 1))
             .setPen(QPen(colors[g], 2));
     }
-    customPlot->rescaleAxes();
     customPlot->legend->setVisible(true);
 
     auto* legendRow = new QCPLayoutGrid;
@@ -179,7 +176,6 @@ DOC_SNIPPET(layout_stacked_rects, 600, 460)
     }
     main->line(t, ratio);
     lower->add<QCPGraph>(t, counts).setPen(QPen(QColor(255, 127, 14)));
-    customPlot->rescaleAxes();
     // [/layout_stacked_rects]
 }
 

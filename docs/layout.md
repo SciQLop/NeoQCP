@@ -121,7 +121,7 @@ The extra grid is only there for its margins: it keeps the legend border a few p
 
 - `axisRect(row, column)` returns the rect of a cell; `axisRect()` is still cell (0, 0), with what it held before the call.
 - The data edges of every column line up, and so do those of every row, shared axes or not: a colour bar beside one rect counts in its margin.
-- `shareX` links the bottom axes of each column to the bottom rect's, which keeps the column's tick labels; the others hide theirs. `shareY` does the same per row with the left axes, the leftmost keeping its labels. Shared axes show one range and one scale, a drag or a zoom on any panel moves them all, and `rescaleAxes()` fits the data of every panel.
+- `shareX` links the bottom axes of each column to the bottom rect's, which keeps the column's tick labels; the others hide theirs. `shareY` does the same per row with the left axes, the leftmost keeping its labels. Shared axes show one range and one scale, a drag or a zoom on any panel moves them all, and the fit covers the data of every panel.
 - `rowStretch` and `columnStretch` size the rows and columns (a missing entry is 1).
 - A second call grows or shrinks the grid. The rects in the kept cells stay; a rect outside the new grid goes with its plottables, items, colour scale and insets. The shares of the previous call are undone first.
 - The main layout must hold axis rects only: a title row or a legend placed there is refused. Use `setTitle` on a rect, and the rect's own colour scale.

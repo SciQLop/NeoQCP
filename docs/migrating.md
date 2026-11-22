@@ -64,9 +64,12 @@ Code using `rpQueuedRefresh` or `rpRefreshHint` compiles, with a deprecation war
 | Multisampling | — | 4 samples, or 1 on a HiDPI screen |
 | `focusPolicy()` | `Qt::ClickFocus` | `Qt::StrongFocus`: a click focuses the plot and so does Tab |
 | `interactions()` | `QCP::iNone` | `QCP::iRangeDrag \| QCP::iRangeZoom`: a left-button drag pans and the wheel zooms |
+| `autoscale()` on an axis | `false` | `true`: every replot fits the range to the data until a range is set |
 | A fit | data on the axis edges | `rescale()`/`rescaleAxes()` leave 5 % of the span on each side; `setRescaleMargin(0)` restores the old fit, except on the baseline side of an impulse graph (see below) |
 
-Set the old value back if your pictures depend on it, for example `customPlot->setAntialiasedElements(QCP::aeNone)`, or `customPlot->setInteractions(QCP::iNone)` for a plot the mouse must leave alone. GPU-drawn lines are antialiased by multisampling whatever the flags say; change that with `setSampleCount()`.
+Set the old value back if your pictures depend on it, for example `customPlot->setAntialiasedElements(QCP::aeNone)`, or `customPlot->setInteractions(QCP::iNone)` for a plot the mouse must leave alone.
+
+An axis that was never given a range now shows its data instead of 0 to 5. The first `setRange()`, `setRangeLower()`, `setRangeUpper()`, `moveRange()`, `scaleRange()`, drag, wheel zoom or rubber band stops that, so 2.x code that sets its ranges is unchanged. Code that relied on the 0 to 5 default has to set it: `customPlot->xAxis->setRange(0, 5)`. A `rescaleAxes()` after the data is now redundant, and one that ran after a user had moved the axes no longer brings the user's range back: `setAutoscale(false)` is the way to say the range is yours. GPU-drawn lines are antialiased by multisampling whatever the flags say; change that with `setSampleCount()`.
 
 ## `[[nodiscard]]` results
 

@@ -56,7 +56,6 @@ DOC_SNIPPET(colormaps_colormap2, 600, 360)
     auto ax = customPlot->axisRect();
     ax->xAxis()->setLabel("time [s]");
     ax->yAxis()->setLabel("frequency [Hz]");
-    customPlot->rescaleAxes();
     // [/colormaps_colormap2]
 }
 
@@ -136,7 +135,6 @@ DOC_SNIPPET(colormaps_contours, 600, 360)
     map->setContourLevels({ -0.4, -0.2, 0.2, 0.4, 0.6, 0.8 });
     map->setContourPen(QPen(Qt::black, 1));
     map->setContourLabelEnabled(true);   // writes each level on its line
-    customPlot->rescaleAxes();
     // [/colormaps_contours]
 }
 
@@ -163,7 +161,6 @@ DOC_SNIPPET(colormaps_histogram2d, 600, 360)
     auto ax = customPlot->axisRect();
     ax->xAxis()->setLabel("x");
     ax->yAxis()->setLabel("y");
-    customPlot->rescaleAxes();
     // [/colormaps_histogram2d]
 }
 
@@ -194,7 +191,6 @@ DOC_SNIPPET(colormaps_histogram2d_contours, 600, 360)
     auto ax = customPlot->axisRect();
     ax->xAxis()->setLabel("x");
     ax->yAxis()->setLabel("y");
-    customPlot->rescaleAxes();
     // [/colormaps_histogram2d_contours]
 }
 

@@ -37,7 +37,6 @@ int main(int argc, char** argv)
     ax2->yAxis()->setLabel("Signal 2");
     ax2->xAxis()->setLabel("Time (s)");
 
-    plot.rescaleAxes();
     plot.show();
     return app.exec();
 }

@@ -136,7 +136,6 @@ DOC_SNIPPET(axes_latex, 600, 360)
 
     ax->xAxis().setLabel("frequency $f$ [Hz]");
     ax->yAxis().setLabel(R"($\frac{\partial B_x}{\partial t}$ [nT$\cdot$s$^{-1}$])");
-    customPlot->rescaleAxes();
     // [/axes_latex]
 }
 
@@ -153,7 +152,6 @@ DOC_SNIPPET(axes_long_label, 600, 300)
     ax->line(t, b);
     ax->yAxis().setLabel("magnetic field magnitude, fluxgate magnetometer, GSE frame, burst mode [nT]");
     ax->xAxis().setLabel("time [s]");
-    customPlot->rescaleAxes();
     // [/axes_long_label]
 }
 
@@ -207,6 +205,17 @@ DOC_SNIPPET(axes_secondary_units, 600, 360)
                   [](double f) { return (f - 32) * 5 / 9; });  // inverse
     customPlot->rescaleAxes();
     // [/axes_secondary_units]
+}
+
+DOC_CODE(axes_autoscale)
+{
+    // [axes_autoscale]
+    auto ax = customPlot->axisRect();
+    ax->line(std::vector<double> { 0, 1, 2 }, std::vector<double> { 0, 3, 1 });
+    customPlot->replot();                     // the range fits the data on its own
+    ax->xAxis().setRange(0, 1);               // an answer: x stops following
+    ax->xAxis().setAutoscale(true);           // follow again, from the next replot
+    // [/axes_autoscale]
 }
 
 DOC_SNIPPET(axes_rescale_margin, 600, 360)

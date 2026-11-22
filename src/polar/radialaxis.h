@@ -479,6 +479,12 @@ public:
     {
         return this->apply([&](T& o) { o.setRangeZoomable(zoomable); });
     }
+
+    //! Chains \ref QCPAxisBase::setAutoscale.
+    Ret setAutoscale(bool enabled)
+    {
+        return this->apply([&](T& o) { o.setAutoscale(enabled); });
+    }
 };
 
 #endif // QCP_RADIALAXIS_H

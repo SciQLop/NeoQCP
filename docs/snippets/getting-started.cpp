@@ -31,7 +31,6 @@ DOC_SNIPPET(first_plot_interactive, 600, 360)
         .setData(t, signal)
         .setName("damped sine")
         .setPen(QPen(QColor(31, 119, 180), 2));
-    customPlot->rescaleAxes();
     customPlot->legend->setVisible(true);
     // Drag to pan, wheel to zoom, click to select.
     customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom | QCP::iSelectPlottables);

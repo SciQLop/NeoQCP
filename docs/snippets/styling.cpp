@@ -17,7 +17,6 @@ DOC_SNIPPET(styling_dark_theme, 600, 360)
     ax->line(t, b, { .pen = QPen(QColor(255, 159, 67), 2), .name = "cosine" });
     ax->xAxis().setLabel("time (s)");
     ax->yAxis().setLabel("amplitude");
-    customPlot->rescaleAxes();
     customPlot->legend->setVisible(true);
 
     customPlot->setTheme(QCPTheme::dark(customPlot)); // the plot owns the theme
@@ -34,7 +33,6 @@ DOC_SNIPPET(styling_custom_theme, 600, 360)
         y[i] = std::sin(x[i]) + 0.5 * std::sin(3 * x[i]);
     }
     customPlot->axisRect()->line(x, y, { .pen = QPen(QColor("#268bd2"), 2), .name = "signal" });
-    customPlot->rescaleAxes();
     customPlot->legend->setVisible(true);
 
     auto* theme = new QCPTheme(customPlot);
@@ -69,7 +67,6 @@ DOC_SNIPPET(styling_pens_brushes, 600, 360)
                     { .brush = QColor(31, 119, 180, 60) });
     ax->line(x, mid, { .pen = QPen(QColor(31, 119, 180), 2) });
     ax->line(x, limit, { .pen = QPen(QColor(214, 39, 40), 1.5, Qt::DashLine) });
-    customPlot->rescaleAxes();
     // [/styling_pens_brushes]
 }
 
@@ -159,7 +156,6 @@ DOC_SNIPPET(styling_legend, 600, 360)
         }
         ax->line(x, y, { .pen = QPen(colors[k], 2), .name = QString("phase %1").arg(k) });
     }
-    customPlot->rescaleAxes();
     ax->yAxis().setRange(-1.6, 1.2);
 
     QCPLegend* legend = customPlot->legend;
@@ -206,7 +202,6 @@ DOC_SNIPPET(styling_legend_group, 600, 360)
                      [model] { model->setVisible(!model->visible()); });
 
     customPlot->legend->setVisible(true);
-    customPlot->rescaleAxes();
     ax->yAxis().setRange(-1.6, 2.1);
     // [/styling_legend_group]
 }
@@ -222,7 +217,6 @@ DOC_SNIPPET(styling_background, 600, 360)
     }
     auto ax = customPlot->axisRect();
     ax->line(x, y, { .pen = QPen(QColor(20, 60, 110), 2) });
-    customPlot->rescaleAxes();
 
     QLinearGradient gradient(0, 0, 0, 360);
     gradient.setColorAt(0, QColor(250, 252, 255));

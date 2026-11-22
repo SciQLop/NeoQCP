@@ -35,7 +35,6 @@ int main(int argc, char** argv)
         second->setData(x, y2);
     });
 
-    plot.rescaleAxes();
     plot.show();
     return app.exec();
 }

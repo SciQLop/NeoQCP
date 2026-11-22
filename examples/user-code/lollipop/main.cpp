@@ -53,7 +53,6 @@ int main(int argc, char** argv)
     plot.setInteractions(QCP::iSelectPlottables);
     plot.legend->setVisible(true);
     ax->xAxis()->setLabel("month");
-    plot.rescaleAxes();
     plot.show();
     return app.exec();
 }

@@ -343,7 +343,6 @@ DOC_SNIPPET(gallery_contours, 640, 500)
 
     ax->xAxis().setLabel("x");
     ax->yAxis().setLabel("y");
-    customPlot->rescaleAxes();
     // [/gallery_contours]
 }
 
@@ -419,7 +418,6 @@ DOC_SNIPPET(gallery_stock_chart, 800, 520)
     ax->yAxis().setLabel("price");
     customPlot->legend->setVisible(true);
     ax->insetLayout()->setInsetAlignment(customPlot->legend, Qt::AlignTop | Qt::AlignLeft);
-    customPlot->rescaleAxes();
     ax->xAxis()->scaleRange(1.03);
     // [/gallery_stock_chart]
 }

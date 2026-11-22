@@ -443,6 +443,12 @@ public:
     {
         return this->apply([&](T& o) { o.setRangeZoomable(zoomable); });
     }
+
+    //! Chains \ref QCPAxisBase::setAutoscale.
+    Ret setAutoscale(bool enabled)
+    {
+        return this->apply([&](T& o) { o.setAutoscale(enabled); });
+    }
 };
 
 // The handle is complete with only this header included: the area's angularAxis() handle is usable

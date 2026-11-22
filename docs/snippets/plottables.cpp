@@ -102,7 +102,6 @@ DOC_SNIPPET(plottables_financial, 600, 360)
     candles->setWidth(0.6);
     auto ax = customPlot->axisRect();
     ax->xAxis().setLabel("day");
-    customPlot->rescaleAxes();
     ax->xAxis()->scaleRange(1.05);
     // [/plottables_financial]
 }
@@ -128,7 +127,6 @@ DOC_SNIPPET(plottables_error_bars, 600, 360)
     errors->setDataPlottable(points);
     errors->setData(error);   // error[i] belongs to point i, the same above and below
     errors->setPen(QPen(QColor(31, 119, 180)));
-    customPlot->rescaleAxes();   // includes the error bars
     auto ax = customPlot->axisRect();
     ax->xAxis().setRange(0, 13);
     // [/plottables_error_bars]
@@ -177,7 +175,6 @@ DOC_SNIPPET(plottables_waterfall, 600, 420)
     auto ax = customPlot->axisRect();
     ax->xAxis().setLabel("frequency (Hz)");
     ax->yAxis().setLabel("trace");
-    customPlot->rescaleAxes();
     // [/plottables_waterfall]
 }
 
@@ -233,7 +230,6 @@ DOC_SNIPPET(plottables_histogram, 600, 320)
     histogram->setDataSource(source);   // one histogram per column, on shared bins
     // The bars exist only once the background binning is done.
     QObject::connect(histogram, &QCPHistogram::histogramReady, customPlot, [customPlot] {
-        customPlot->rescaleAxes();
     });
     auto ax = customPlot->axisRect();
     ax->xAxis().setLabel("value");

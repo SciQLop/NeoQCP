@@ -763,6 +763,11 @@ public:
     {
         return this->apply([&](T& a) { a.setRangeZoomable(zoomable); });
     }
+    //! Chains \ref QCPAxisBase::setAutoscale.
+    Ret setAutoscale(bool enabled)
+    {
+        return this->apply([&](T& a) { a.setAutoscale(enabled); });
+    }
     Ret linkTo(QCPAxis* source, const QCPAxisFunction& forward = {},
                const QCPAxisFunction& inverse = {})
     {

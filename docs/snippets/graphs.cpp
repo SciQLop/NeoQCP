@@ -67,7 +67,6 @@ DOC_SNIPPET(graphs_scatter, 600, 360)
                                                QColor(31, 119, 180, 60), 7) })
         .setLineStyle(QCPGraph::lsNone);
     ax->line(modelX, model, { .pen = QPen(QColor(214, 39, 40), 2), .name = "model" });
-    customPlot->rescaleAxes();
     customPlot->legend->setVisible(true);
     // [/graphs_scatter]
 }
@@ -111,7 +110,6 @@ DOC_SNIPPET(graphs_channel_fill, 600, 360)
                     { .brush = QColor(255, 127, 14, 70), // high over low
                       .name = QStringLiteral("±1σ") });
     ax->line(t, mean, { .pen = QPen(QColor(255, 127, 14), 2), .name = "mean" });
-    customPlot->rescaleAxes();
     customPlot->legend->setVisible(true);
     // [/graphs_channel_fill]
 }
@@ -157,7 +155,6 @@ DOC_SNIPPET(graphs_owning, 600, 360)
     auto ax = customPlot->axisRect();
     ax->xAxis().setLabel("time (s)");
     ax->yAxis().setLabel("counts");
-    customPlot->rescaleAxes();
     // [/graphs_owning]
 }
 
@@ -182,7 +179,6 @@ DOC_SNIPPET(graphs_view, 600, 360)
         level[i] = 0;
     graph->dataChanged();
 
-    customPlot->rescaleAxes();
     // [/graphs_view]
 }
 
@@ -209,7 +205,6 @@ DOC_SNIPPET(graphs_shared, 600, 420)
 
     overview->setPen(QPen(QColor(31, 119, 180), 1));
     detail->setPen(QPen(QColor(214, 39, 40), 1.5));
-    customPlot->rescaleAxes();
     detailRect->xAxis().setRange(40, 45);
     detail->rescaleValueAxis(false, true);
     // [/graphs_shared]
@@ -236,7 +231,6 @@ DOC_SNIPPET(graphs_scatter_color, 600, 360)
         .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5))
         .setColorValues(std::move(color))
         .setGradient(QCPColorGradient::gpViridis);
-    customPlot->rescaleAxes();
     // [/graphs_scatter_color]
 }
 
@@ -261,7 +255,6 @@ DOC_SNIPPET(graphs_columns, 600, 360)
                             QPen(QColor(214, 39, 40), 1.5) });
     auto ax = customPlot->axisRect();
     ax->xAxis().setLabel("time (s)");
-    customPlot->rescaleAxes();
     customPlot->legend->setVisible(true);
     // [/graphs_columns]
 }
@@ -285,7 +278,6 @@ DOC_SNIPPET(graphs_component_fill, 600, 300)
         .setComponentPens({ QPen(QColor(31, 119, 180), 1.5), QPen(QColor(255, 127, 14), 1.5) });
     graph->setComponentFill(0, 0.0);   // down to 0, in the pen colour, see-through
     graph->setComponentFill(1, 0.0, QBrush(QColor(255, 127, 14, 40)));
-    customPlot->rescaleAxes();
     auto ax = customPlot->axisRect();
     ax->yAxis()->setRangeLower(0);
     customPlot->legend->setVisible(true);
@@ -318,7 +310,6 @@ DOC_SNIPPET(graphs_component_band, 600, 300)
                       .name = QStringLiteral("±spread") }); // low up to high
     model->setComponentInLegend(1, false);  // the edges still draw, but have no legend row
     model->setComponentInLegend(2, false);
-    customPlot->rescaleAxes();
     customPlot->legend->setVisible(true);
     // [/graphs_component_band]
 }
@@ -417,7 +408,6 @@ DOC_SNIPPET(graphs_fill_to_graph, 600, 320)
     ax->fillBetween(curve, reference,
                     { .brush = QColor(214, 39, 40, 60), .name = QStringLiteral("band") });
     ax->xAxis().setLabel("time (s)");
-    customPlot->rescaleAxes();
     customPlot->legend->setVisible(true);
     // [/graphs_fill_to_graph]
 }

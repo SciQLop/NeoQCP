@@ -24,7 +24,6 @@ int main(int argc, char** argv)
     }
     band->setData(keys, lower, upper);
     band->setLabel(QStringLiteral("range band"));
-    plot.rescaleAxes();
     plot.show();
     return app.exec();
 }

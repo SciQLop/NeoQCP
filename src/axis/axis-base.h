@@ -78,6 +78,7 @@ class QCP_LIB_DECL QCPAxisBase : public QCPLayerable
     Q_PROPERTY(
         double rescaleMargin READ rescaleMargin WRITE setRescaleMargin NOTIFY
             rescaleMarginChanged)
+    Q_PROPERTY(bool autoscale READ autoscale WRITE setAutoscale NOTIFY autoscaleChanged)
     /// \endcond
 
 public:
@@ -120,6 +121,9 @@ public:
     //! The fraction of a fitted span left blank on each side by rescale(), 0.05 by default.
     double rescaleMargin() const { return mRescaleMargin; }
 
+    //! Whether this axis fits its range to its data on every replot, true in a new 3.0 axis.
+    bool autoscale() const;
+
     QSharedPointer<QCPAxisTicker> ticker() const { return mTicker; }
 
     QVector<double> tickVector() const { return mTickVector; }
@@ -148,6 +152,7 @@ public:
     void setRangeUpper(double upper);
     void setRangeReversed(bool reversed);
     void setRescaleMargin(double fraction);
+    void setAutoscale(bool enabled);
     void setRangeDraggable(bool draggable);
     void setRangeZoomable(bool zoomable);
     void setTicker(QSharedPointer<QCPAxisTicker> ticker);
@@ -211,6 +216,7 @@ signals:
     void rangeDraggableChanged(bool rangeDraggable);
     void rangeZoomableChanged(bool rangeZoomable);
     void rescaleMarginChanged(double rescaleMargin);
+    void autoscaleChanged(bool autoscale);
 
 protected:
     // The hot members sit together, first among this class's: a coordToPixel call reads where the
@@ -240,6 +246,8 @@ protected:
     SelectableParts mSelectableParts, mSelectedParts;
     //! rescaleMargin(): the fraction of a fitted span left blank on each side.
     double mRescaleMargin = 0.05;
+    //! autoscale(): whether the replot fits the range to the data, set off by the first range set.
+    bool mAutoscale = true;
 
     // non-property members:
     QSharedPointer<QCPAxisTicker> mTicker;
@@ -276,6 +284,8 @@ protected:
     void applyScale(const QCPScale& scale);
     // setRescaleMargin without the identity-link redirection, as applyScale does for the scale.
     void applyRescaleMargin(double fraction);
+    // setAutoscale without the link redirection: a source hands its answer to every follower.
+    void applyAutoscale(bool enabled);
     // Dirties what a look change moves. The default dirties the axis alone; a cartesian axis also
     // dirties the rect's layers.
     virtual void markAppearanceDirty();
@@ -317,8 +327,9 @@ private:
     void notifyMappingChanged();
     // The one place that writes a range: every mutator ends here.
     void applyRange(const QCPRange& range);
-    // applyRange, or the inverse function of a link and back through the source.
-    void commitRange(const QCPRange& range);
+    // applyRange, or the inverse function of a link and back through the source. \a byTheUser says
+    // the range is an answer (code or the mouse) and not a fit: only the first stops autoscale.
+    void commitRange(const QCPRange& range, bool byTheUser = true);
 };
 Q_DECLARE_OPERATORS_FOR_FLAGS(QCPAxisBase::SelectableParts)
 

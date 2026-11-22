@@ -3493,6 +3493,11 @@ void QCustomPlot::replot(QCustomPlot::RefreshPriority refreshPriority)
     QElapsedTimer replotTimer;
     replotTimer.start();
 
+    // After the beforeReplot slot, whose data and ranges win, and before the draw, which paints
+    // what the fit dirties: a range it moves is no reason for a second replot.
+    fitAutoscalingAxes();
+    mRepaintAskedDuringReplot = false;
+
     const QPointer<QCustomPlot> alive(this);
     updateLayout();
     if (!alive)
@@ -3641,21 +3646,36 @@ void QCustomPlot::rescaleAxesWith(bool onlyVisiblePlottables, std::optional<doub
     QCP_CHECK_OR_RETURN(!margin || qcp::validRescaleMargin(*margin),
                         "a rescale margin is a fraction: finite and not negative", );
     const QCPEmissionScope scope(this);
-    QList<QPointer<QCPAxisBase>> allAxes;
-    for (QCPArea* area : areasRaw())
-        allAxes << guarded(qcp::pointers(area->allAxes()));
+    const QList<QPointer<QCPAxisBase>> axes = allAxes();
 
     // An identity follower is fitted with its source, once per link (decision 13), unless the source
     // is outside the layout (a rect taken out and still held): then the follower fits the link.
     const auto walked = [&](const QCPAxisBase* source)
     {
-        return std::any_of(allAxes.cbegin(), allAxes.cend(),
+        return std::any_of(axes.cbegin(), axes.cend(),
                            [source](const QPointer<QCPAxisBase>& a) { return a.data() == source; });
     };
-    for (const auto& axis : allAxes)
+    for (const auto& axis : axes)
         if (axis && !(axis->isIdentityFollower() && walked(axis->linkSource())))
             // a rangeChanged slot may delete the others
             axis->rescale(onlyVisiblePlottables, margin.value_or(axis->receivingMargin()));
+}
+
+QList<QPointer<QCPAxisBase>> QCustomPlot::allAxes() const
+{
+    QList<QPointer<QCPAxisBase>> axes;
+    for (QCPArea* area : areasRaw())
+        axes << guarded(qcp::pointers(area->allAxes()));
+    return axes;
+}
+
+void QCustomPlot::fitAutoscalingAxes()
+{
+    // Only the axis that owns a range fits: a follower shows its source's range and its source's
+    // answer, and rescale() already fits a source with the data of every identity follower.
+    for (const auto& axis : allAxes())
+        if (axis && axis->autoscale() && !axis->linkSource())
+            axis->rescale(true); // a rangeChanged slot may delete the other axes
 }
 
 /*!
@@ -5132,6 +5152,7 @@ void QCustomPlot::draw(QCPPainter* painter)
     const QCPEmissionScope scope(this);
     const QPointer<QCustomPlot> alive(this); // an afterLayout slot may delete the plot
     mFrameEpoch = qcp::nextFrameEpoch(); // an export frame remakes everyFrame() recordings once
+    fitAutoscalingAxes(); // an export draws the data the widgets would: fit it first
     updateLayout();
     if (!alive)
         return;

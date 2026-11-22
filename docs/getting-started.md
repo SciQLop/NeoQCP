@@ -144,7 +144,7 @@ A complete program puts the same lines in a window:
 
 ![A damped sine with a legend](images/first-plot-interactive.png)
 
-- `rescaleAxes()` fits every axis to the data on it.
+- Every axis fits its range to the data on it, until you or the mouse set a range. `setAutoscale(false)` and `rescaleAxes()` are there when you want to fit by hand.
 - `setName()` is the text the legend shows. The legend is hidden until you make it visible.
 - A drag pans and the wheel zooms out of the box. `setInteractions()` adds the rest; here a click also selects the graph. {doc}`interactions` covers the rest.
 

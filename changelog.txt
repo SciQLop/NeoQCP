@@ -1075,6 +1075,15 @@ Pan and zoom by default. A new plot is interactive out of the box.
   - setInteractions() still replaces the whole set, so a call that names other flags turns the two
         off unless it names them too.
 
+The range follows the data until a range is asked for.
+  - QCPAxisBase::autoscale() is true on a new axis: every replot fits the axis to the data of the
+        plottables drawn on it, with the fit and margin of rescale(). 2.x left every axis at 0 to 5
+        until the code or the user fitted it.
+  - The first setRange(), setRangeLower(), setRangeUpper(), moveRange(), scaleRange(), drag, wheel
+        zoom or rubber band is taken as the answer and stops the fit. rescale() and rescaleAxes()
+        fit now and leave the flag alone; setAutoscale(true) fits again from the next replot.
+  - A linked axis follows its source's answer, and only the visible plottables take part in the fit.
+
 Behaviour changes for 2.x users:
   - A plot that never called setInteractions() now pans and zooms. setInteractions(QCP::iNone)
         restores the 2.x behaviour.

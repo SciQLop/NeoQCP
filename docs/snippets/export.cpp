@@ -17,7 +17,6 @@ DOC_SNIPPET(export_png, 600, 360)
     ax->line(x, y, { .pen = QPen(QColor(31, 119, 180), 2) });
     ax->xAxis().setLabel("x");
     ax->yAxis().setLabel("sin(x) / x");
-    customPlot->rescaleAxes();
 
     QTemporaryDir dir;
     const QString file = dir.filePath("sinc.png");

@@ -173,7 +173,6 @@ int main(int argc, char** argv)
         QObject::connect(peak, &QCPItem::changed, &plot, refit);
 
     plot.legend->setVisible(true);
-    plot.rescaleAxes();
     plot.show();
     return app.exec();
 }

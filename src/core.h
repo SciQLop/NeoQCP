@@ -604,6 +604,11 @@ private:
     // rescaleAxes() and its overload, landed on rescaleAxesWith: the margin, when the call gives one
     // rather than the axes' own (a slot signature takes no sentinel).
     void rescaleAxesWith(bool onlyVisiblePlottables, std::optional<double> margin);
+    // Every axis of the plot's areas, in the layout's order: what rescaleAxes() walks and what the
+    // replot fits.
+    [[nodiscard]] QList<QPointer<QCPAxisBase>> allAxes() const;
+    // Fits every axis that still follows its data, once per replot: see QCPAxisBase::autoscale.
+    void fitAutoscalingAxes();
     // The axes add<T>() puts a new plottable on; both null (one misuse) when it must refuse.
     [[nodiscard]] std::pair<QCPAxis*, QCPAxis*> axesForAdd() const;
     bool detach(QCPPlottable* plottable);

@@ -54,7 +54,6 @@ DOC_SNIPPET(performance_columns, 600, 360)
     ax->xAxis().setLabel("time (s)");
     ax->yAxis().setLabel("B (nT)");
     customPlot->legend->setVisible(true);
-    customPlot->rescaleAxes();
     // [/performance_columns]
 }
 

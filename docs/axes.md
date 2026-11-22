@@ -34,7 +34,7 @@ The range is the part of the data the axis shows.
 - `setRange(position, size, Qt::AlignLeft)` sets it from one end, the centre (`Qt::AlignCenter`) or the other end (`Qt::AlignRight`).
 - `setRangeLower()` and `setRangeUpper()` move one end.
 - `moveRange(diff)` shifts it. `scaleRange(factor, center)` zooms around a point.
-- `rescale()` fits the axis to the plottables on it. `QCustomPlot::rescaleAxes()` does that for every axis. A plottable's own `rescaleAxes()` fits the axes to that plottable alone, so it only knows that plottable's sticky values: use `QCustomPlot::rescaleAxes()` or `axis->rescale()` to honour all of them (a bar's baseline 0, for example).
+- `rescale()` fits the axis to the plottables on it, which an autoscale axis does at every replot anyway (see below). `QCustomPlot::rescaleAxes()` does that for every axis. A plottable's own `rescaleAxes()` fits the axes to that plottable alone, so it only knows that plottable's sticky values: use `QCustomPlot::rescaleAxes()` or `axis->rescale()` to honour all of them (a bar's baseline 0, for example).
 - `setRangeReversed(true)` flips the direction: values grow to the left, or downward.
 
 A <a href="api/classQCPRange.html">QCPRange</a> is just two doubles, `lower` and `upper`.
@@ -58,6 +58,26 @@ Tick marks and tick labels have their own switches:
 - `setSubTicks(false)` hides the small ticks between the labelled ones.
 - `setTickLength(inside, outside)` and `setSubTickLength(inside, outside)` set their lengths.
 - `setTickLabelRotation(degrees)` rotates the tick labels. `setTickLabelSide(QCPAxis::lsInside)` moves them inside the axis rect.
+
+## The range follows the data
+
+`autoscale()` is true on a new axis: every replot fits the range to the data of the plottables drawn on it, with the same fit and margin as `rescale()`. Adding data to a graph is enough, and a plot nobody has touched never shows an empty corner.
+
+The first range the code or the mouse asks for is taken as the answer, and the axis stops following: `setRange()` in any overload, `setRangeLower()`, `setRangeUpper()`, `moveRange()`, `scaleRange()`, a drag, a wheel zoom, a rubber band. `autoscale()` then reads false and later data leaves the range alone.
+
+```{literalinclude} snippets/axes.cpp
+:start-after: // [axes_autoscale]
+:end-before: // [/axes_autoscale]
+:language: cpp
+:dedent:
+```
+
+- `setAutoscale(true)` starts following again, from the next replot; the range does not move at the call.
+- `rescale()` and `rescaleAxes()` fit now and leave the flag as it is: an explicit refit is not a reason to stop following the next data.
+- `setScale()` is not a range answer either: a logarithmic axis still follows its data.
+- A linked axis follows its source's answer. A range that arrives through the link is not a range set on the follower; setting a range on the follower, or dragging it, answers for the pair.
+- Only the visible plottables take part in the fit, as in `rescale(true)`.
+- A polar plot's angular axis never fits: it shows the whole turn. Its radial axis does.
 
 ## The margin a fit leaves
 
