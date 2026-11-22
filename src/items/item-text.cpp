@@ -198,7 +198,7 @@ void QCPItemText::setColor(const QColor& color)
 {
     const QColor drawnBefore = this->color();
     mColor = color.isValid() ? std::optional<QColor>(color) : std::nullopt;
-    if (color == drawnBefore)
+    if (this->color() == drawnBefore)
         return;
     update();
     qcpEmit(this, mParentPlot, &QCPItemText::colorChanged, this->color());
@@ -212,7 +212,7 @@ void QCPItemText::setSelectedColor(const QColor& color)
 {
     const QColor drawnBefore = selectedColor();
     mSelectedColor = color.isValid() ? std::optional<QColor>(color) : std::nullopt;
-    if (color == drawnBefore)
+    if (selectedColor() == drawnBefore)
         return;
     update();
     qcpEmit(this, mParentPlot, &QCPItemText::selectedColorChanged, selectedColor());

@@ -448,6 +448,15 @@ void TestTheme::anInvalidTextColourFollowsTheThemeAgain()
     text->setSelectedColor(QColor());
     QCOMPARE(text->selectedColor(), dark->selection());
 
+    QSignalSpy colorSpy(text.get(), &QCPItemText::colorChanged);
+    QSignalSpy selectedSpy(text.get(), &QCPItemText::selectedColorChanged);
+    text->setColor(QColor());
+    text->setSelectedColor(QColor());
+    text->setColor(dark->foreground());
+    text->setColor(QColor());
+    QCOMPARE(colorSpy.count(), 0);
+    QCOMPARE(selectedSpy.count(), 0);
+
     mPlot->setTheme(nullptr);
 }
 
