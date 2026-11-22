@@ -146,7 +146,7 @@ QCPTransform QCPTransform::fitted(const QCPDataBox& box, const QRectF& rect)
 QCPTransform QCPTransform::polar(const QCPPolarAxisAngular& angular,
                                  const QCPPolarAxisRadial& radial)
 {
-    QCP_CHECK_OR_RETURN(radial.area() == angular.area(),
+    QCP_CHECK_OR_RETURN(radial.area().get() == angular.area().get(),
                         "the two polar axes belong to two areas: one disc has one centre",
                         QCPTransform());
     QCPTransform transform;
@@ -182,7 +182,7 @@ void qcp::transform::Snapshot::take(const QCPAxis* axis)
     reversed = axis->rangeReversed();
     lower = axis->range().lower;
     upper = axis->range().upper;
-    const QCPAxisRect* rect = static_cast<const QCPAxisRect*>(axis->area());
+    const QCPAxisRect* rect = static_cast<const QCPAxisRect*>(axis->area().get());
     if (!rect)
         return;
     left = rect->left();
@@ -322,7 +322,7 @@ void qcp::transform::Cartesian::prepare()
 
 void qcp::transform::Polar::take(const QCPPolarAxisAngular& angular, const QCPPolarAxisRadial& radial)
 {
-    const QCPPolarArea* area = angular.area();
+    const QCPPolarArea* area = angular.area().get();
     if (!area)
         return;
     centreX = area->center().x();

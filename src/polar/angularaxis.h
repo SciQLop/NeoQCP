@@ -93,8 +93,10 @@ public:
     virtual ~QCPPolarAxisAngular() override;
 
     // getters:
-    // Out of line: the covariant return needs QCPPolarArea complete.
-    QCPPolarArea* area() const override;
+    QCPPolarAreaOps<QCPPolarArea> area() const
+    {
+        return QCPPolarAreaOps<QCPPolarArea>(polarArea());
+    }
 
     double angle() const { return mAngle; }
 

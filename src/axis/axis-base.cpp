@@ -361,7 +361,7 @@ void QCPAxisBase::setRangeZoomable(bool zoomable)
 bool QCPAxisBase::autoscale() const
 {
     // A follower shows its source's range: the axis that owns the range answers.
-    return moveTarget()->mAutoscale;
+    return doMoveTarget()->mAutoscale;
 }
 
 /*!
@@ -370,7 +370,7 @@ bool QCPAxisBase::autoscale() const
 */
 void QCPAxisBase::setAutoscale(bool enabled)
 {
-    moveTarget()->applyAutoscale(enabled);
+    doMoveTarget()->applyAutoscale(enabled);
 }
 
 /*! \internal
@@ -608,7 +608,7 @@ void QCPAxisBase::rescale(bool onlyVisiblePlottables)
 */
 double QCPAxisBase::receivingMargin() const
 {
-    const QCPAxisBase* source = isIdentityFollower() ? linkSource() : nullptr;
+    const QCPAxisBase* source = isIdentityFollower() ? doLinkSource() : nullptr;
     return source ? source->mRescaleMargin : mRescaleMargin;
 }
 
@@ -961,7 +961,7 @@ void QCPAxisBase::commitRange(const QCPRange& range, bool byTheUser)
     // A range the code or the mouse asks for is an answer to "which range": from here on the axis
     // stops following its data, even when it names the range the axis already shows.
     if (byTheUser)
-        moveTarget()->applyAutoscale(false);
+        doMoveTarget()->applyAutoscale(false);
     if (!mLink)
     {
         if (mScale.sanitized(range) == mRange)
@@ -1016,15 +1016,37 @@ void QCPAxisBase::unlink()
 /*!
   Returns the source this axis follows, or null when it is not linked.
 */
-QCPAxisBase* QCPAxisBase::linkSource() const
+QCPHandle<QCPAxisBase> QCPAxisBase::linkSource() const
 {
-    return mLink ? mLink->source.data() : nullptr;
+    return QCPHandle<QCPAxisBase>(doLinkSource());
 }
 
 /*!
   Returns the axis a drag on this one moves: the source of its link, or this axis itself.
 */
-QCPAxisBase* QCPAxisBase::moveTarget() const
+QCPHandle<QCPAxisBase> QCPAxisBase::moveTarget() const
+{
+    return QCPHandle<QCPAxisBase>(doMoveTarget());
+}
+
+/*!
+  Returns the area this axis is drawn in.
+*/
+QCPHandle<QCPArea> QCPAxisBase::area() const
+{
+    return QCPHandle<QCPArea>(doArea());
+}
+
+/*! \internal
+ */
+QCPAxisBase* QCPAxisBase::doLinkSource() const
+{
+    return mLink ? mLink->source.data() : nullptr;
+}
+
+/*! \internal
+ */
+QCPAxisBase* QCPAxisBase::doMoveTarget() const
 {
     return mLink && mLink->source ? mLink->source.data() : const_cast<QCPAxisBase*>(this);
 }

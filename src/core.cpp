@@ -1018,7 +1018,7 @@ QCPGridRhiLayer* QCustomPlot::gridRhiLayerIfExists() const
 // elsewhere, such as a colour scale's, keeps its ticks and grid on the painter path.
 bool QCustomPlot::gridLayerDraws(const QCPAxis* axis)
 {
-    if (!gridRhiLayer() || axis->linkSource())
+    if (!gridRhiLayer() || axis->doLinkSource())
         return false;
     // Every replot and layer replot starts a frame epoch, so the list follows the layout tree.
     if (mGridLayerRectsEpoch != mFrameEpoch)
@@ -3663,7 +3663,7 @@ void QCustomPlot::rescaleAxesWith(bool onlyVisiblePlottables, std::optional<doub
                            [source](const QPointer<QCPAxisBase>& a) { return a.data() == source; });
     };
     for (const auto& axis : axes)
-        if (axis && !(axis->isIdentityFollower() && walked(axis->linkSource())))
+        if (axis && !(axis->isIdentityFollower() && walked(axis->doLinkSource())))
             // a rangeChanged slot may delete the others
             axis->rescale(onlyVisiblePlottables, margin.value_or(axis->receivingMargin()));
 }
@@ -3682,7 +3682,7 @@ void QCustomPlot::fitAutoscalingAxes()
     // answer, and rescale() already fits a source with the data of every identity follower.
     for (const auto& axis : allAxes())
     {
-        if (!axis || !axis->autoscale() || axis->linkSource() || axis->fitIsCurrent())
+        if (!axis || !axis->autoscale() || axis->doLinkSource() || axis->fitIsCurrent())
             continue;
         axis->fitData(true, axis->receivingMargin());
         if (axis) // a rangeChanged slot may delete it

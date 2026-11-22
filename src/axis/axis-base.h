@@ -196,14 +196,14 @@ public:
     // here is written back through the inverse. Only cartesian axes may take part.
     void linkTo(QCPAxisBase* source, QCPAxisFunction forward = { }, QCPAxisFunction inverse = { });
     Q_INVOKABLE void unlink();
-    virtual QCPAxisBase* linkSource() const;
+    QCPHandle<QCPAxisBase> linkSource() const;
 
     std::shared_ptr<const QCPAxisLink> link() const { return mLink; }
 
-    virtual QCPAxisBase* moveTarget() const;
+    QCPHandle<QCPAxisBase> moveTarget() const;
 
     // The area this axis is drawn in.
-    virtual QCPArea* area() const { return mArea; }
+    QCPHandle<QCPArea> area() const;
 
     // The part of this axis at pos, spNone where there is none. Public as in 2.x, where hover
     // cursors and context menus call it directly.
@@ -295,6 +295,9 @@ protected:
     void applyRescaleMargin(double fraction);
     // setAutoscale without the link redirection: a source hands its answer to every follower.
     void applyAutoscale(bool enabled);
+    // The raw getters the handle ones call: a subclass narrows them to its own axis type.
+    [[nodiscard]] virtual QCPAxisBase* doLinkSource() const;
+    [[nodiscard]] virtual QCPAxisBase* doMoveTarget() const;
     // What the fit depends on besides the range: the scale, the margin, and every plottable of this
     // axis and of its identity followers, by revision and visibility. A replot whose stamp is the
     // same as the last fit's does not walk the data.
@@ -348,6 +351,9 @@ private:
 
     // The replot's fit: asks whether a fit is current and marks the one it ran.
     friend class QCustomPlot;
+
+    // No subclass narrows the area: a cartesian axis' is its rect, a polar axis' its disc.
+    [[nodiscard]] virtual QCPArea* doArea() const { return mArea; }
 
     // Tells the area its axis maps differently: the systems that use it are stale from now on.
     void notifyMappingChanged();

@@ -288,11 +288,6 @@ QCPPolarAxisAngular::QCPPolarAxisAngular(QCPPolarArea* area)
                                     // uses a bit larger cache than normal axes
 }
 
-QCPPolarArea* QCPPolarAxisAngular::area() const
-{
-    return polarArea();
-}
-
 /*! \internal
 
   The area holds the angular axis by raw pointer: leaving it behind would leave a dangling

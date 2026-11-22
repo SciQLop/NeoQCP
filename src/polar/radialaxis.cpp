@@ -374,11 +374,6 @@ QCPPolarAxisRadial::~QCPPolarAxisRadial()
     }
 }
 
-QCPPolarArea* QCPPolarAxisRadial::area() const
-{
-    return polarArea();
-}
-
 QCPPolarAxisAngularOps<QCPPolarAxisAngular> QCPPolarAxisRadial::angularAxis() const
 {
     QCPPolarArea* area = polarArea();

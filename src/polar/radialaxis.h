@@ -127,8 +127,10 @@ public:
     virtual ~QCPPolarAxisRadial();
 
     // getters:
-    // Out of line: the covariant return needs QCPPolarArea complete.
-    QCPPolarArea* area() const override;
+    QCPPolarAreaOps<QCPPolarArea> area() const
+    {
+        return QCPPolarAreaOps<QCPPolarArea>(polarArea());
+    }
 
     // Out of line: QCPPolarArea is incomplete here.
     QCPPolarAxisAngularOps<QCPPolarAxisAngular> angularAxis() const;

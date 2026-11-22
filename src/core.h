@@ -492,7 +492,6 @@ public:
 
     // The graph list (2.x's spellings): every QCPGraph of this plot, multi-column and
     // waterfall ones included. addGraph returns the handle add<QCPGraph>() returns.
-    // Plain handles: plottable1d.h includes this header, so the graph type is not complete here.
     [[nodiscard]] QCPGraphOps<QCPGraph> graph(int index) const;
     [[nodiscard]] QCPGraphOps<QCPGraph> graph() const;
     QCPGraphOps<QCPGraph, void> addGraph(QCPAxis* keyAxis = nullptr, QCPAxis* valueAxis = nullptr);

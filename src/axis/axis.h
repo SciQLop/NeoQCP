@@ -272,7 +272,7 @@ public:
     // Out of line: it reads the base's area pointer, and the rect type is complete in the .cpp.
     QCPAxisRectOps<QCPAxisRect> axisRect() const;
 
-    QCPArea* area() const override;
+    QCPAxisRectOps<QCPAxisRect> area() const;
 
     bool ticks() const { return mTicks; }
 
@@ -394,16 +394,18 @@ public:
 protected:
     bool ownDataRange(bool onlyVisiblePlottables, QCP::SignDomain signDomain, QCPRange& range,
                       QVector<double>& sticky) const override;
+    [[nodiscard]] QCPAxis* doLinkSource() const override;
+    [[nodiscard]] QCPAxis* doMoveTarget() const override;
 
 public:
     double pixelToCoord(double value) const;
     double coordToPixel(double value) const;
 
     // linked axes:
-    QCPAxis* linkSource() const override;
+    QCPHandle<QCPAxis> linkSource() const;
 
-    /*! \internal The axis a range move of this one acts on: the link's source when linked. */
-    QCPAxis* moveTarget() const override;
+    //! The axis a range move of this one acts on: the link's source when linked.
+    QCPHandle<QCPAxis> moveTarget() const;
     /*! \internal \a pixel seen on the move target's rect, at the same fraction of the axis. */
     double pixelOnMoveTarget(double pixel) const;
     QList<QCPHandle<QCPGraph>> graphs() const;

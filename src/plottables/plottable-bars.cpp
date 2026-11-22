@@ -414,10 +414,11 @@ double QCPBarsGroup::getPixelSpacing(const QCPBars* bars, double keyCoord)
         }
         case stAxisRectRatio:
         {
+            const QCPAxisRect* rect = QCPPlottable::axisRectOf(bars->keyAxisRaw());
             if (bars->keyAxisRaw()->orientation() == Qt::Horizontal)
-                return static_cast<QCPAxisRect*>(bars->keyAxisRaw()->area())->width() * mSpacing;
+                return rect->width() * mSpacing;
             else
-                return static_cast<QCPAxisRect*>(bars->keyAxisRaw()->area())->height() * mSpacing;
+                return rect->height() * mSpacing;
         }
         case stPlotCoords:
         {

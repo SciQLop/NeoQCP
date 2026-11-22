@@ -102,7 +102,7 @@ void unshare(QList<QCPAxisRectGridState::Share>& shares)
     QList<QCPAxisRectGridState::Share> records = shares;
     shares.clear();
     records.removeIf([](const QCPAxisRectGridState::Share& record)
-                     { return !record.follower || record.follower->linkSource() != record.sharedSource; });
+                     { return !record.follower || record.follower->linkSource().get() != record.sharedSource; });
     for (const auto& record : records)
         if (record.follower)
             record.follower->unlink();
@@ -159,7 +159,7 @@ QList<std::pair<QCPAxis*, QCPAxis*>> plannedShares(QCPLayoutGrid& layout, int ro
 bool sharesAreLinkable(const QList<std::pair<QCPAxis*, QCPAxis*>>& pairs)
 {
     const auto mapped = [](const QCPAxisBase* axis)
-    { return axis->linkSource() && !axis->isIdentityFollower(); };
+    { return axis->linkSource().get() && !axis->isIdentityFollower(); };
     const auto drivesMapped = [](const QCPAxisBase* axis)
     {
         const auto users = axis->linkedFollowers();
@@ -172,7 +172,7 @@ bool sharesAreLinkable(const QList<std::pair<QCPAxis*, QCPAxis*>>& pairs)
                             const auto [follower, source] = pair;
                             // A source that follows its own follower would turn the link round.
                             const bool reversed = follower && source && source->isIdentityFollower()
-                                && source->linkSource() == follower;
+                                && source->linkSource().get() == follower;
                             return (follower && (mapped(follower) || drivesMapped(follower)))
                                 || (source && mapped(source)) || reversed;
                         });
@@ -196,7 +196,7 @@ void shareAxes(QCPLayoutGrid& layout, int rows, int columns, const QCPAxisRectGr
         if (!recorded(follower))
             shares.append(QCPAxisRectGridState::Share {
                 follower,
-                follower->isIdentityFollower() ? qobject_cast<QCPAxis*>(follower->linkSource())
+                follower->isIdentityFollower() ? qobject_cast<QCPAxis*>(follower->linkSource().get())
                                                : nullptr,
                 false });
         for (QCPAxisBase* user : follower->identityFollowers())
@@ -220,7 +220,7 @@ void shareAxes(QCPLayoutGrid& layout, int rows, int columns, const QCPAxisRectGr
     }
     for (auto& record : shares)
         if (record.follower && record.follower->isIdentityFollower())
-            record.sharedSource = record.follower->linkSource();
+            record.sharedSource = record.follower->linkSource().get();
 }
 
 //! Takes the plot's legend out of the dropped rect it sits in, so the plot keeps its legend.

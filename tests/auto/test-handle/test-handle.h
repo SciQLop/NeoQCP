@@ -38,6 +38,8 @@ private slots:
     void removeThroughAConstHandle();
     void deadHandleReportsMisuse();
     void aChainedSetterOnADeadHandleReportsTheSetter();
+    void aGetterWhoseTargetWasDeletedChainsIntoOneMisuse();
+    void anAxisGetterAndItsBaseGetterAgree();
     void aRefusalInsideAChangeNamesTheSetter();
     void aGridOfADeadAxisHandleReportsItsSetter();
     void aRefusedLayerNamesTheOpsMethod();

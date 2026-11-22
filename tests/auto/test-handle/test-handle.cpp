@@ -653,10 +653,11 @@ void TestHandle::theAxesHandOutHandles()
     using Base = QCPAxisBase;
     static_assert(std::is_same_v<decltype(std::declval<Base&>().plottables()),
                                  QList<QCPHandle<QCPPlottable>>>);
-    // K4: the virtual getters whose overrides return a derived pointer stay raw.
-    static_assert(std::is_same_v<decltype(std::declval<Base&>().linkSource()), QCPAxisBase*>);
-    static_assert(std::is_same_v<decltype(std::declval<Base&>().moveTarget()), QCPAxisBase*>);
-    static_assert(std::is_same_v<decltype(std::declval<Base&>().area()), QCPArea*>);
+    static_assert(
+        std::is_same_v<decltype(std::declval<Base&>().linkSource()), QCPHandle<QCPAxisBase>>);
+    static_assert(
+        std::is_same_v<decltype(std::declval<Base&>().moveTarget()), QCPHandle<QCPAxisBase>>);
+    static_assert(std::is_same_v<decltype(std::declval<Base&>().area()), QCPHandle<QCPArea>>);
 
     using Axis = QCPAxis;
     static_assert(
@@ -667,9 +668,10 @@ void TestHandle::theAxesHandOutHandles()
     // H-3: not owned by the axis.
     static_assert(
         std::is_same_v<decltype(std::declval<Axis&>().labelRenderer()), QCPLabelRenderer*>);
-    static_assert(std::is_same_v<decltype(std::declval<Axis&>().linkSource()), QCPAxis*>);
-    static_assert(std::is_same_v<decltype(std::declval<Axis&>().moveTarget()), QCPAxis*>);
-    static_assert(std::is_same_v<decltype(std::declval<Axis&>().area()), QCPArea*>);
+    static_assert(std::is_same_v<decltype(std::declval<Axis&>().linkSource()), QCPHandle<QCPAxis>>);
+    static_assert(std::is_same_v<decltype(std::declval<Axis&>().moveTarget()), QCPHandle<QCPAxis>>);
+    static_assert(
+        std::is_same_v<decltype(std::declval<Axis&>().area()), QCPAxisRectOps<QCPAxisRect>>);
     static_assert(std::is_same_v<decltype(std::declval<Axis&>().plottables()),
                                  QList<QCPHandle<QCPPlottable>>>);
     // G-3 (5c).
@@ -772,12 +774,10 @@ void TestHandle::theSystemsAndPolarHandOutHandles()
                                  qcp::HandleFor<QCPPolarAxisRadial>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPPolarGrid&>().radialAxis()),
                                  qcp::HandleFor<QCPPolarAxisRadial>>);
-    // K4: the axis area() overrides and the typed polarArea() stay raw (covariance is
-    // pointer-only).
-    static_assert(
-        std::is_same_v<decltype(std::declval<QCPPolarAxisAngular&>().area()), QCPPolarArea*>);
-    static_assert(
-        std::is_same_v<decltype(std::declval<QCPPolarAxisRadial&>().area()), QCPPolarArea*>);
+    static_assert(std::is_same_v<decltype(std::declval<QCPPolarAxisAngular&>().area()),
+                                 QCPPolarAreaOps<QCPPolarArea>>);
+    static_assert(std::is_same_v<decltype(std::declval<QCPPolarAxisRadial&>().area()),
+                                 QCPPolarAreaOps<QCPPolarArea>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPPolarAxisRadial&>().angularAxis()),
                                  QCPPolarAxisAngularOps<QCPPolarAxisAngular>>);
 
@@ -1115,6 +1115,44 @@ void TestHandle::aChainedSetterOnADeadHandleReportsTheSetter()
     QVERIFY2(first.find("apply") == std::string::npos, first.c_str());
     QVERIFY2(test_misuse::calls[1].where.find("setVisible") != std::string::npos,
              test_misuse::calls[1].where.c_str());
+}
+
+void TestHandle::aGetterWhoseTargetWasDeletedChainsIntoOneMisuse()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    auto rect = plot.xAxis->axisRect();
+    QVERIFY(rect);
+    rect.remove();
+    QVERIFY(!rect);
+    rect.setVisible(false);
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(test_misuse::calls[0].what,
+             std::string("call through a handle whose object was deleted"));
+    QVERIFY2(test_misuse::calls[0].where.find("setVisible") != std::string::npos,
+             test_misuse::calls[0].where.c_str());
+}
+
+void TestHandle::anAxisGetterAndItsBaseGetterAgree()
+{
+    QCustomPlot plot;
+    plot.xAxis2->linkTo(plot.xAxis);
+    QCPAxisBase* base = plot.xAxis2;
+    QVERIFY(base->linkSource());
+    QCOMPARE(base->linkSource().get(), plot.xAxis2->linkSource().get());
+    QCOMPARE(base->moveTarget().get(), plot.xAxis2->moveTarget().get());
+    QCOMPARE(base->area().get(), plot.xAxis2->area().get());
+    QCOMPARE(plot.xAxis2->linkSource().get(), plot.xAxis.get());
+
+    QCPPolarArea* area = plot.add<QCPPolarArea>(1, 0).get();
+    QVERIFY(area);
+    QCPAxisBase* angular = area->angularAxis().get();
+    QVERIFY(angular);
+    QCOMPARE(angular->area().get(), area->angularAxis()->area().get());
+    QCOMPARE(area->angularAxis()->area().get(), static_cast<QCPArea*>(area));
+    QCOMPARE(area->radialAxis(0)->area().get(), static_cast<QCPArea*>(area));
+    QCOMPARE(gMisuses, 0);
 }
 
 void TestHandle::aRefusalInsideAChangeNamesTheSetter()

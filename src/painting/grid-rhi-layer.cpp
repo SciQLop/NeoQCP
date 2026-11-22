@@ -186,7 +186,7 @@ QVector<QCPAxis*> QCPGridRhiLayer::orderedAxesForRect(QCPAxisRect* ar) const
     {
         // A linked axis is not a linear function of its own range, which is all the grid shader
         // knows: it is painted by the CPU path instead.
-        if (axis->axisRectRaw() == ar && !axis->linkSource())
+        if (axis->axisRectRaw() == ar && !axis->doLinkSource())
             axes.append(axis);
     }
     return axes;

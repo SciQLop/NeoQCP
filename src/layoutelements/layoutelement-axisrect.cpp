@@ -854,7 +854,7 @@ void dragAxes(const QPointer<QCPAxisRect>& rect, const QList<QPointer<QCPAxis>> 
         {
             // A linked axis drags its source, through the source's pixels: the pointer's travel is
             // mapped onto the source's rect, which may be longer or shorter than this one.
-            QCPAxis* target = axis->moveTarget();
+            QCPAxis* target = axis->moveTarget().get();
             dragAxis(target, starts.at(i), axis->pixelOnMoveTarget(fromPixel),
                      axis->pixelOnMoveTarget(toPixel));
         }
@@ -887,7 +887,7 @@ void QCPAxisRect::zoom(const QRectF& pixelRect, const QList<QCPAxis*>& affectedA
                     const QCPRange pixelRange = axis->orientation() == Qt::Horizontal
                         ? QCPRange(pixelRect.left(), pixelRect.right())
                         : QCPRange(pixelRect.top(), pixelRect.bottom());
-                    QCPAxis* target = axis->moveTarget(); // a linked axis zooms its source
+                    QCPAxis* target = axis->doMoveTarget(); // a linked axis zooms its source
                     const double lower
                         = target->pixelToCoord(axis->pixelOnMoveTarget(pixelRange.lower));
                     const double upper
@@ -1569,7 +1569,7 @@ QList<QCPAxis*> QCPAxisRect::effectiveRangeAxes(bool drag, Qt::Orientation orien
                 continue;
             // A linked axis only stands in for its source while the source allows it too: opting
             // the source out must stop the link as well.
-            QCPAxis* source = axis->linkSource();
+            QCPAxis* source = axis->doLinkSource();
             if (source && (drag ? !source->rangeDraggable() : !source->rangeZoomable()))
                 continue;
             result.append(axis);
@@ -1590,14 +1590,14 @@ QList<QCPAxis*> QCPAxisRect::moveRepresentatives(const QList<QCPAxis*>& axes) co
     QSet<QCPAxis*> covered;
     for (QCPAxis* axis : axes)
     {
-        if (!axis || axis->linkSource() || covered.contains(axis))
+        if (!axis || axis->doLinkSource() || covered.contains(axis))
             continue;
         covered.insert(axis);
         moved.append(axis);
     }
     for (QCPAxis* axis : axes)
     {
-        QCPAxis* source = axis ? axis->linkSource() : nullptr;
+        QCPAxis* source = axis ? axis->doLinkSource() : nullptr;
         if (!source || covered.contains(source))
             continue;
         covered.insert(source);
@@ -2044,14 +2044,14 @@ void QCPAxisRect::mousePressEvent(QMouseEvent* event, [[maybe_unused]] const QVa
             for (QCPAxis* axis : moveRepresentatives(effectiveRangeAxes(true, Qt::Horizontal)))
             {
                 mDragHorzAxes.append(axis);
-                mDragStartHorzRange.append(axis->moveTarget()->range());
+                mDragStartHorzRange.append(axis->doMoveTarget()->range());
             }
             mDragVertAxes.clear();
             mDragStartVertRange.clear();
             for (QCPAxis* axis : moveRepresentatives(effectiveRangeAxes(true, Qt::Vertical)))
             {
                 mDragVertAxes.append(axis);
-                mDragStartVertRange.append(axis->moveTarget()->range());
+                mDragStartVertRange.append(axis->doMoveTarget()->range());
             }
         }
     }
@@ -2116,7 +2116,7 @@ namespace
 void followPointer(QCPAxis* axis, double pixels)
 {
     // A linked axis pans its source, through the source's pixels.
-    QCPAxis* target = axis->moveTarget();
+    QCPAxis* target = axis->moveTarget().get();
     const QCPRange range = target->range();
     const double from = axis->pixelOnMoveTarget(0.0);
     const double to = axis->pixelOnMoveTarget(pixels);
@@ -2184,7 +2184,7 @@ void QCPAxisRect::zoomAxesAt(const QPointF& pos, double horizontalFactor, double
         forEachAxis(alive, moved,
                     [&](QCPAxis* axis)
                     {
-                        QCPAxis* target = axis->moveTarget(); // a linked axis zooms its source
+                        QCPAxis* target = axis->doMoveTarget(); // a linked axis zooms its source
                         target->scaleRange(horizontalFactor,
                                            target->pixelToCoord(axis->pixelOnMoveTarget(pos.x())));
                     });
@@ -2197,7 +2197,7 @@ void QCPAxisRect::zoomAxesAt(const QPointF& pos, double horizontalFactor, double
         forEachAxis(alive, moved,
                     [&](QCPAxis* axis)
                     {
-                        QCPAxis* target = axis->moveTarget(); // a linked axis zooms its source
+                        QCPAxis* target = axis->doMoveTarget(); // a linked axis zooms its source
                         target->scaleRange(verticalFactor,
                                            target->pixelToCoord(axis->pixelOnMoveTarget(pos.y())));
                     });
@@ -2297,7 +2297,7 @@ void QCPAxisRect::markAffectedLayersDirty(bool invalidate)
         {
             markOnce(ax->layerRaw());
             // A linked axis' grid is drawn by the CPU while the GPU grid has it skipped.
-            if (QCPGrid* grid = ax->gridRaw(); grid && (!gpuGrid || ax->linkSource()))
+            if (QCPGrid* grid = ax->gridRaw(); grid && (!gpuGrid || ax->doLinkSource()))
                 markOnce(grid->layerRaw());
         }
     }

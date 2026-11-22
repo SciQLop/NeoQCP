@@ -258,9 +258,9 @@ QCPCoordinateSystem* qcpSystemOfAxes(QCPAxis* keyAxis, QCPAxis* valueAxis)
     if (keyAxis->orientation() == valueAxis->orientation())
         return nullptr;
     // The area raw: this runs per position per item (K8), and both getters hand out handles.
-    if (keyAxis->area() != valueAxis->area())
+    if (keyAxis->area().get() != valueAxis->area().get())
         return nullptr;
-    QCPAxisRect* area = static_cast<QCPAxisRect*>(keyAxis->area());
+    QCPAxisRect* area = static_cast<QCPAxisRect*>(keyAxis->area().get());
     if (!area)
         return nullptr;
     return area->systemRaw(keyAxis, valueAxis);

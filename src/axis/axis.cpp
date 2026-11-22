@@ -860,7 +860,7 @@ QCPLineEnding QCPAxis::upperEnding() const
 */
 double QCPAxis::pixelOnMoveTarget(double pixel) const
 {
-    QCPAxis* target = moveTarget();
+    QCPAxis* target = doMoveTarget();
     const auto* rect = static_cast<const QCPAxisRect*>(mArea);
     const auto* targetRect = static_cast<const QCPAxisRect*>(target->mArea);
     if (target == this || !rect || !targetRect)
@@ -2008,7 +2008,7 @@ void QCPAxis::mousePressEvent(QMouseEvent* event, [[maybe_unused]] const QVarian
         // Mouse range dragging interaction:
         if (mParentPlot->interactions().testFlag(QCP::iRangeDrag))
         {
-            mDragTarget = moveTarget();
+            mDragTarget = doMoveTarget();
             mDragStartRange = mDragTarget ? mDragTarget->range() : mRange;
         }
     }
@@ -2124,7 +2124,7 @@ void QCPAxis::wheelEvent(QWheelEvent* event)
     const double factor = qPow(axisRect()->rangeZoomFactor(orientation()), wheelSteps);
     const QPointer<QCPAxis> alive(this); // a rangeChanged slot may delete this axis
     // A linked axis zooms its source, around the source value the cursor points at.
-    QCPAxis* target = moveTarget();
+    QCPAxis* target = doMoveTarget();
     const QPointer<QCPAxis> targetAlive(target);
     target->scaleRange(factor,
                        target->pixelToCoord(
@@ -3329,9 +3329,9 @@ const QFontMetrics& QCPAxisPainterPrivate::fontMetricsFor(const QFont& font)
 /*!
   Returns the axis rect this axis is drawn in.
 */
-QCPArea* QCPAxis::area() const
+QCPAxisRectOps<QCPAxisRect> QCPAxis::area() const
 {
-    return mArea;
+    return axisRect();
 }
 
 /*!
@@ -3416,16 +3416,29 @@ void QCPAxis::rangeDidChange(const QCPRange& oldRange)
 /*!
   Returns the source this axis follows, or null when it is not linked.
 */
-QCPAxis* QCPAxis::linkSource() const
+QCPHandle<QCPAxis> QCPAxis::linkSource() const
 {
-    return qobject_cast<QCPAxis*>(QCPAxisBase::linkSource());
+    return QCPHandle<QCPAxis>(doLinkSource());
+}
+
+/*!
+  Returns the axis a range move of this one acts on: the link's source when linked.
+*/
+QCPHandle<QCPAxis> QCPAxis::moveTarget() const
+{
+    return QCPHandle<QCPAxis>(doMoveTarget());
 }
 
 /*! \internal
-
-  The axis a range move of this one acts on: the link's source when linked.
-*/
-QCPAxis* QCPAxis::moveTarget() const
+ */
+QCPAxis* QCPAxis::doLinkSource() const
 {
-    return qobject_cast<QCPAxis*>(QCPAxisBase::moveTarget());
+    return qobject_cast<QCPAxis*>(QCPAxisBase::doLinkSource());
+}
+
+/*! \internal
+ */
+QCPAxis* QCPAxis::doMoveTarget() const
+{
+    return qobject_cast<QCPAxis*>(QCPAxisBase::doMoveTarget());
 }
