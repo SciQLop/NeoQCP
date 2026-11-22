@@ -188,6 +188,7 @@ protected:
     void emitSelectionChanged() override;
     //! Makes the lane labels' layerable once a plot takes this plottable.
     void systemDidChange() override;
+    void didLeavePlot() override;
 
     //! Listens to the keys of the plot that took this plottable; a move rebinds the listener.
     void parentPlotInitialized(QCustomPlot* parentPlot) override;

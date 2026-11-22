@@ -50,6 +50,7 @@ private slots:
     void polarRemoveGraphUnlistsFirst();
     void colourMapFollowsLayoutOfItsNewPlot();
     void takenColourMapStopsListeningToTheOldPlot();
+    void takenIntervalsReleaseTheLabelLayerOfTheOldPlot();
     void itemWithoutRectDropsAForeignArea();
     void itemBoundToAnotherPlotRebindsOnAdd();
     void intervalsWithoutLaneLayout();

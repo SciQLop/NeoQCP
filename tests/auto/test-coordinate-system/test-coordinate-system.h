@@ -18,6 +18,7 @@ private slots:
     void revisionBumpsOnAnyMappingChange();
     void systemRevisionsAreNeverShared();
     void theIconAsksTheSystem();
+    void aPainterIconAsksTheSystemToo();
     void aNonCartesianPlottableRescalesQuietly();
     void aPolarPlottableIsClippedToItsDisc();
     void aDeliberateNullSystemStaysQuiet();

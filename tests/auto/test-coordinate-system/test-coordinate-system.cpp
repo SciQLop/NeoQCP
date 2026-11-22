@@ -118,6 +118,13 @@ public:
         context.polyline(mLine, QPen(Qt::black, 2));
     }
 
+    void drawLegendIcon(QCPDrawContext& icon) const override
+    {
+        if (!paintedIcon)
+            return draw(icon);
+        icon.painter([](QCPPainter&, const QCPTransform&) { });
+    }
+
     [[nodiscard]] int recordings() const { return mCore.recordingCount(); }
 
     //! The raw pair a subclass draws through: the handles must answer the same.
@@ -144,6 +151,7 @@ public:
     bool readsTransform = false;
     bool coversItsClip = false;
     bool ratioRect = false;
+    bool paintedIcon = false;
     bool mixedRect = false;
     //! A recording that starts at the centre: radius 0, the one a fit must not leave a margin
     //! below.
@@ -481,6 +489,22 @@ void TestCoordinateSystem::theIconAsksTheSystem()
     plot.legend->setVisible(true);
     settle(plot);
     QVERIFY2(system.iconCalls() > 0, "the legend icon was not replayed through the system");
+}
+
+void TestCoordinateSystem::aPainterIconAsksTheSystemToo()
+{
+    // An icon that names no data position, only a painter (the financial and error-bar icons), is
+    // framed by the system too.
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    QCPAxisRect* rect = plot.axisRect();
+    CountingSystem system(rect, rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft));
+    auto* plottable = plot.add<RecordingPlottable>().get();
+    plottable->paintedIcon = true;
+    plottable->setSystem(&system);
+    plot.legend->setVisible(true);
+    settle(plot);
+    QVERIFY2(system.iconCalls() > 0, "the painter icon was not framed by the system");
 }
 
 void TestCoordinateSystem::aNonCartesianPlottableRescalesQuietly()

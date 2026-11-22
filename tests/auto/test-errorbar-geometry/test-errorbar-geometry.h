@@ -27,4 +27,5 @@ private slots:
     void aGroupedBarsErrorBarSitsOnItsOwnBar();
     void aStackedBarsErrorBarSitsOnTheTopOfTheStack();
     void theLegendIconIsRecorded();
+    void aCapIsSymmetricInPixelsOnALogKeyAxis();
 };

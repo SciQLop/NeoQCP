@@ -1011,6 +1011,18 @@ void TestOwnership::takenColourMapStopsListeningToTheOldPlot()
     QVERIFY(!QObject::disconnect(mPlot, &QCustomPlot::afterLayout, raw, nullptr));
 }
 
+void TestOwnership::takenIntervalsReleaseTheLabelLayerOfTheOldPlot()
+{
+    QCPLaneLayout layout;
+    layout.laneIndices({ "A" });
+    auto intervals = mPlot->add<QCPIntervals>(&layout);
+    QVERIFY(intervals->labelLayer());
+
+    auto taken = mPlot->take(intervals);
+
+    QVERIFY(!taken->labelLayer());
+}
+
 void TestOwnership::itemWithoutRectDropsAForeignArea()
 {
     QCustomPlot other;

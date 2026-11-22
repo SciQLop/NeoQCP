@@ -1629,6 +1629,30 @@ void TestRepaint::layoutSettersIgnoreEqualValues()
     QVERIFY(!plot->isRepaintQueued());
 }
 
+void TestRepaint::aSetterThatChangesNothingDoesNotRepaint()
+{
+    auto plot = settledPlot();
+    auto graph = plot->graph(0);
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    auto lower = plot->add<QCPBars>();
+    auto upper = plot->add<QCPBars>();
+    upper->moveAbove(lower.get());
+    waitUntilSettled(*plot);
+
+    graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    QVERIFY2(!plot->isRepaintQueued(), "an equal scatter style repainted");
+    graph->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
+    QVERIFY2(!plot->isRepaintQueued(), "an equal component scatter style repainted");
+    graph->setColorValues(std::vector<double> {});
+    QVERIFY2(!plot->isRepaintQueued(), "clearing the colours of an uncoloured graph repainted");
+    upper->moveAbove(lower.get());
+    QVERIFY2(!plot->isRepaintQueued(), "restacking to the same place repainted");
+    auto lone = plot->add<QCPBars>();
+    waitUntilSettled(*plot);
+    lone->moveAbove(nullptr);
+    QVERIFY2(!plot->isRepaintQueued(), "unstacking an unstacked bar repainted");
+}
+
 void TestRepaint::graphTracerSettles()
 {
     // The tracer recomputes its position inside draw(); that must not dirty the layer again, or

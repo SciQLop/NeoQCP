@@ -9,9 +9,6 @@ They are grouped by the guide page they belong to.
 
 See {doc}`graphs`.
 
-- **Error-bar caps are slightly lopsided on a log key axis.**
-  You set the cap width in pixels. The draw turns it into one half-width in data units, used on both sides.
-  On a log axis, the left and right halves then differ on screen.
 - **Selected error bars all use the selected pen.**
   With part of a graph selected, every error bar of that component looks selected.
   The line and the markers show the selection correctly.

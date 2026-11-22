@@ -215,6 +215,10 @@ void QCPLine::setComponentLineStyle(int index, LineStyle style)
 void QCPLine::setScatterStyle(const QCPScatterStyle& style)
 {
     const QCPScatterStyle before = scatterStyle();
+    const bool unchanged = style == mExplicitScatterStyle
+        && std::ranges::all_of(mComponents, [&](const auto& c) { return c.scatterStyle == style; });
+    if (unchanged)
+        return;
     mExplicitScatterStyle = style;
     for (auto& c : mComponents)
         c.scatterStyle = style;
@@ -224,7 +228,7 @@ void QCPLine::setScatterStyle(const QCPScatterStyle& style)
 
 void QCPLine::setComponentScatterStyle(int index, const QCPScatterStyle& style)
 {
-    if (index < 0 || index >= mComponents.size())
+    if (index < 0 || index >= mComponents.size() || mComponents[index].scatterStyle == style)
         return;
     const QCPScatterStyle before = scatterStyle();
     mComponents[index].scatterStyle = style;
@@ -255,7 +259,6 @@ void QCPLine::setColorValues(std::shared_ptr<const std::vector<double>> values)
     // Joining or leaving a scale signals colorScaleChanged: deliver it once this line is done,
     // so a slot may delete it.
     const QCPEmissionScope scope(mParentPlot);
-    update();
     if (!values || values->empty())
         return clearColorValues();
     // A pending source (staged but not yet committed) is what the values will apply to
@@ -273,6 +276,7 @@ void QCPLine::setColorValues(std::shared_ptr<const std::vector<double>> values)
         QCP_CHECK_OR_RETURN(false, "setColorValues() needs one value per key", );
         return;
     }
+    update();
     if (hasPendingDataSource())
     {
         mPendingColorValues = std::move(values);

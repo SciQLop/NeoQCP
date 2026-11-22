@@ -139,6 +139,12 @@ void QCPIntervals::systemDidChange()
     mLabelLayer = new LabelLayer(mParentPlot, this, layerAbove(mParentPlot, layer()));
 }
 
+void QCPIntervals::didLeavePlot()
+{
+    delete mLabelLayer;
+    mLabelLayer = nullptr;
+}
+
 void QCPIntervals::parentPlotInitialized(QCustomPlot* parentPlot)
 {
     if (mKeyPlot)

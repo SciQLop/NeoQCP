@@ -1356,9 +1356,8 @@ void QCPDrawnCore::paintIcon(const QCPDrawable& object, QCPPainter& painter, con
     const QCPDataBox fitBox = fitted ? mState->icon.data.bounds : QCPDataBox { 0.0, 1.0, 0.0, 1.0 };
     // The frame the icon replays in is the system's: a cartesian system fits the recording into the
     // rect, as every 2.x icon did, but a system may lay its legend icon out its own way.
-    const QCPTransform transform = fitted && view.system
-        ? view.system->iconTransform(fitBox, rect)
-        : QCPTransform::fitted(fitBox, rect);
+    const QCPTransform transform = view.system ? view.system->iconTransform(fitBox, rect)
+                                               : QCPTransform::fitted(fitBox, rect);
     const QCPDrawFrame frame { transform, QCPRatioTransform::fitted(rect), rect };
     qcpReplayWithPainter(mState->icon, painter, frame, QCPReplayKinds::All);
 }

@@ -881,6 +881,10 @@ void QCPBars::moveRelativeTo(QCPBars* bars, bool above)
         qcp::reportMisuse(Q_FUNC_INFO, "stacked bars need one coordinate system");
         return;
     }
+    const bool inPlace = bars ? (above ? mBarBelow : mBarAbove) == bars
+                              : !mBarBelow && !mBarAbove;
+    if (inPlace)
+        return;
     update(); // the restacking below changes what is drawn
     // A group centres its members from the base each one stands on, so restacking rewires bars of
     // groups other than this one: every group holding a bar that moves here re-records.
