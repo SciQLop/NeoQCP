@@ -23,7 +23,8 @@ subdir('perf')
 initialisers = executable('options-initialisers', 'initialisers/options-initialisers.cpp',
                           dependencies: [NeoQCP_dep],
                           override_options: ['warning_level=3'],
-                          cpp_args: ['-Werror=missing-field-initializers'])
+                          cpp_args: meson.get_compiler('cpp').get_supported_arguments(
+                              ['-Werror=missing-field-initializers']))
 test('test-options-initialisers', initialisers, timeout: 30,
      env: environment({'QT_QPA_PLATFORM': 'offscreen'}))
 
