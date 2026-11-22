@@ -66,6 +66,7 @@ Code using `rpQueuedRefresh` or `rpRefreshHint` compiles, with a deprecation war
 | `interactions()` | `QCP::iNone` | `QCP::iRangeDrag \| QCP::iRangeZoom`: a left-button drag pans and the wheel zooms |
 | `autoscale()` on an axis | `false` | `true`: every replot fits the range to the data until a range is set |
 | A fit | data on the axis edges | `rescale()`/`rescaleAxes()` leave 5 % of the span on each side; `setRescaleMargin(0)` restores the old fit, except on the baseline side of an impulse graph (see below) |
+| A rect's colour bar | flush against the axes | 8 px from them: `axisRect()->setColorScaleGap(0_px)` restores the old look |
 | A plottable's colour | `QPen(Qt::black)`, and the first column of every graph blue | the axis rect's colour cycle: the first plottable added to a rect takes the first colour of the theme's tab10 cycle, the next the second, and column *i* of a graph the colour *i* places after its own |
 
 Set the old value back if your pictures depend on it, for example `customPlot->setAntialiasedElements(QCP::aeNone)`, or `customPlot->setInteractions(QCP::iNone)` for a plot the mouse must leave alone.

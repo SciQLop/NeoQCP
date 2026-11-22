@@ -104,8 +104,13 @@ void TestColorScale::rectShrinksForItsScale()
     const auto scale = rect->colorScale();
     const int narrow = rect->rect().width();
     const int scaleWidth = scale->outerRect().width();
-    QVERIFY2(qAbs(wide - narrow - scaleWidth) <= 2,
-             qPrintable(QString("rect %1 -> %2, scale %3").arg(wide).arg(narrow).arg(scaleWidth)));
+    const int gap = qRound(rect->colorScaleGap().px);
+    QVERIFY2(qAbs(wide - narrow - scaleWidth - gap) <= 2,
+             qPrintable(QString("rect %1 -> %2, scale %3, gap %4")
+                            .arg(wide)
+                            .arg(narrow)
+                            .arg(scaleWidth)
+                            .arg(gap)));
 
     map->setColorScale(nullptr);
     mPlot->replot();

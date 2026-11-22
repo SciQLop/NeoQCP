@@ -416,6 +416,55 @@ void TestQCPAxisRect::aColourBarSpansTheDataArea()
     QCOMPARE(topBar.right(), rect->rect().right());
 }
 
+void TestQCPAxisRect::aColourBarKeepsItsGap()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    QCPAxisRect* rect = plot.axisRect().get();
+    auto map = rect->colorMap(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 },
+                              std::vector<double> { 0, 1, 2, 3 });
+    QCPColorScale* scale = map->colorScale().get();
+    QVERIFY(scale);
+    QCOMPARE(rect->colorScaleGap().px, 8.0);
+
+    exported(plot);
+    const int width = rect->rect().width();
+    QVERIFY(std::abs(scale->outerRect().left() - rect->rect().right() - 1 - 8) <= 1);
+
+    rect->setColorScaleGap(QCP::PixelLength { 0.0 });
+    exported(plot);
+    QVERIFY(std::abs(scale->outerRect().left() - rect->rect().right() - 1) <= 1);
+    QCOMPARE(rect->rect().width() - width, 8);
+}
+
+void TestQCPAxisRect::aNegativeGapIsReported()
+{
+    QCustomPlot plot;
+    QCPAxisRect* rect = plot.axisRect().get();
+    const auto previous = qcp::setMisuseHandler(countMisuse);
+    const int before = gMisuses;
+    rect->setColorScaleGap(QCP::PixelLength { -1.0 });
+    qcp::setMisuseHandler(previous);
+    QCOMPARE(gMisuses, before + 1);
+    QCOMPARE(rect->colorScaleGap().px, 8.0);
+}
+
+void TestQCPAxisRect::aFreeColourBarIgnoresTheRectGap()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    QCPAxisRect* rect = plot.axisRect().get();
+    auto* free = new QCPColorScale(&plot);
+    free->setType(QCPAxis::atRight);
+    plot.plotLayout()->addElement(0, 1, free);
+    exported(plot);
+    const QRect before = free->outerRect();
+
+    rect->setColorScaleGap(QCP::PixelLength { 24.0 });
+    exported(plot);
+    QCOMPARE(free->outerRect(), before);
+}
+
 void TestQCPAxisRect::aTitleTakesTheTopAxisLabelColour()
 {
     QCustomPlot plot;

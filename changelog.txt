@@ -1113,6 +1113,13 @@ Behaviour changes for 2.x users:
         same blue. A plottable that names its pen keeps it; one that does not now takes the next
         colour of its rect.
 
+Colour bar gap.
+
+  - An axis rect's colour bar now sits 8 px away from the data instead of hugging the axes:
+        QCPAxisRect::setColorScaleGap(QCP::PixelLength), default 8_px, with a chain op. The rect's
+        margin grows by the gap. setColorScaleGap(0_px) restores the 2.x flush look. A QCPColorScale
+        placed in the layout yourself is not moved.
+
 #### NeoQCP, unreleased ####
 
 Behaviour changes (slots that delete their sender are now safe):

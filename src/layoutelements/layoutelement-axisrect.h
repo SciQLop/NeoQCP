@@ -192,6 +192,7 @@ class QCP_LIB_DECL QCPAxisRect : public QCPArea
     Q_PROPERTY(Qt::Orientations rangeDrag READ rangeDrag WRITE setRangeDrag NOTIFY rangeDragChanged)
     Q_PROPERTY(Qt::Orientations rangeZoom READ rangeZoom WRITE setRangeZoom NOTIFY rangeZoomChanged)
     Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY titleChanged)
+    Q_PROPERTY(QCP::PixelLength colorScaleGap READ colorScaleGap WRITE setColorScaleGap NOTIFY colorScaleGapChanged)
     /// \endcond
 
 public:
@@ -330,6 +331,12 @@ public:
     //! exactly while a plottable colours through it. A plottable given its own scale, or none,
     //! with setColorScale() never joins it.
     QCPColorScaleOps<QCPColorScale> colorScale();
+    //! The space between the data rect and the colour bar this rect places, 8 pixels in a new rect.
+    //! Zero puts the bar flush against the axes, as 2.x drew it.
+    [[nodiscard]] QCP::PixelLength colorScaleGap() const { return mColorScaleGap; }
+    //! Sets the space between the data rect and this rect's own colour bar. A negative gap is
+    //! misuse and leaves the gap as it was. A colour scale that is not the rect's is not moved.
+    void setColorScaleGap(QCP::PixelLength gap);
     //! A line of text centred above the rect, in its top margin, as QGroupBox::setTitle. An empty
     //! title takes no room.
     void setTitle(const QString& title);
@@ -386,6 +393,7 @@ signals:
     void rangeDragChanged(Qt::Orientations rangeDrag);
     void rangeZoomChanged(Qt::Orientations rangeZoom);
     void titleChanged(const QString& title);
+    void colorScaleGapChanged(QCP::PixelLength gap);
 
 protected:
     // The pair the rect maps, refused as misuse when both axes grow the same way.
@@ -410,6 +418,7 @@ protected:
     QTimer mWheelZoomRestoreTimer;
     QHash<QCPAxis::AxisType, QList<QCPAxis*>> mAxes;
     QPointer<QCPColorScale> mColorScale;
+    QCP::PixelLength mColorScaleGap { 8.0 };
     QPointer<QCPTextElement> mTitle;
     QCPTextStyle mTitleStyle;
     // Kept apart from mOwnLayers, which a user's removeLayer() empties: whether a rect is an inset
@@ -559,6 +568,12 @@ public:
     Ret setFrame(QCPFrameOptions options = { })
     {
         return this->apply([&](T& p) { p.setFrame(options); });
+    }
+
+    //! Chains \ref QCPAxisRect::setColorScaleGap.
+    Ret setColorScaleGap(QCP::PixelLength gap)
+    {
+        return this->apply([&](T& p) { p.setColorScaleGap(gap); });
     }
 };
 

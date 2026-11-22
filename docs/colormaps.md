@@ -195,6 +195,10 @@ With column normalization, a column without points shows as zero. It does not co
 
 Every axis rect owns one <a href="api/classQCPColorScale.html">QCPColorScale</a>, reached with `axisRect()->colorScale()`.
 It is shown while something colours through it, in the rect's right margin by default.
+The bar sits 8 px away from the data: `axisRect()->setColorScaleGap(4_px)` closes it up and
+`setColorScaleGap(0_px)` puts the bar flush against the axes, the way 2.x drew it.
+The rect's margin grows by the gap, so the data area shrinks by as much.
+A scale you place in the layout yourself keeps its own geometry.
 A line whose colour values no longer match its data colours nothing, so it shows no bar.
 A colour map, a 2D histogram or a line with colour values joins its rect's scale on its own.
 So all of them on one rect share one gradient and one data range.

@@ -86,6 +86,12 @@ struct PixelLength
     return PixelLength { -length.px };
 }
 
+//! Two lengths are the same length. QVariant compares through this when a property travels.
+[[nodiscard]] constexpr bool operator==(PixelLength a, PixelLength b)
+{
+    return a.px == b.px;
+}
+
 //! Pixels relative to an anchor: the item position type ptAbsolute with a parent anchor.
 struct AnchorOffset
 {
@@ -168,6 +174,10 @@ namespace Literals
     }
 } // namespace Literals
 } // namespace QCP
+
+// A property of this type (a rect's colour scale gap) travels through QVariant: without the
+// declaration the meta-object cannot read it back.
+Q_DECLARE_METATYPE(QCP::PixelLength)
 
 // The custom mapping is written in the position types above: it comes after them, not before.
 #include "coords-custom.h"

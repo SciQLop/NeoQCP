@@ -790,6 +790,8 @@ const QVector<std::pair<QMetaType, Different>>& differentValues()
             }),
         differentFor<QCPRange>([](const QCPRange& v, QObject*)
                                { return QCPRange(v.lower + 1, v.upper + 2); }),
+        differentFor<QCP::PixelLength>([](const QCP::PixelLength& v, QObject*)
+                                       { return QCP::PixelLength { v.px + 1.0 }; }),
         differentFor<QCPLineEnding>(
             [](const QCPLineEnding& v, QObject*)
             {

@@ -1174,6 +1174,21 @@ QCPColorScale* QCPAxisRect::usedColorScale() const
   The width a vertical scale takes in a left or right margin, or the height a horizontal scale
   takes in a top or bottom margin, its own margins included.
 */
+/*! \fn void QCPAxisRect::colorScaleGapChanged(QCP::PixelLength gap)
+
+  Emitted when the space between the data rect and this rect's own colour bar changes, by
+  \ref setColorScaleGap.
+*/
+void QCPAxisRect::setColorScaleGap(QCP::PixelLength gap)
+{
+    QCP_CHECK_OR_RETURN(gap.px >= 0.0, "a colour scale gap is zero or more");
+    if (gap.px == mColorScaleGap.px)
+        return;
+    mColorScaleGap = gap;
+    markLayoutAppearanceDirty();
+    qcpEmit(this, mParentPlot, &QCPAxisRect::colorScaleGapChanged, this->colorScaleGap());
+}
+
 int QCPAxisRect::colorScaleExtent() const
 {
     if (!mColorScale)
@@ -1961,7 +1976,7 @@ int QCPAxisRect::calculateAutoMargin(QCP::MarginSide side)
         = axesList.isEmpty() ? 0 : axesList.last()->offset() + axesList.last()->calculateMargin();
     if (const QCPColorScale* scale = usedColorScale())
         if (QCPAxis::marginSideToAxisType(side) == scale->type())
-            margin += colorScaleExtent();
+            margin += colorScaleExtent() + qRound(colorScaleGap().px);
     if (side == QCP::msTop)
         margin += titleExtent();
     return margin;

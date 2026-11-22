@@ -32,6 +32,9 @@ private slots:
   void aHiddenRectHidesItsTitleAndColourScale();
   void aTitleSitsAboveATopColourScale();
   void aColourBarSpansTheDataArea();
+  void aColourBarKeepsItsGap();
+  void aNegativeGapIsReported();
+  void aFreeColourBarIgnoresTheRectGap();
   void aTitleTakesTheTopAxisLabelColour();
   void aTitleKeepsTheStyleItWasGiven();
   void axesChainTheirSetters();
