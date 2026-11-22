@@ -54,7 +54,7 @@ A title of its own style:
 
 ![A plot with a bold title above it](images/layout-title.png)
 
-`setTitle(text, style)` sets the font, colour and alignment in one call; `setTitle(text)` alone keeps the top axis' label font.
+`setTitle(text, style)` sets the font and the colour in one call; `setTitle(text)` alone keeps the top axis' label font.
 The title asks for just the height of its text, so the axis rect keeps the rest.
 
 A title that has to react to the user is a <a href="api/classQCPTextElement.html">QCPTextElement</a>, either added to the layout yourself or reached through the rect's `titleElement()`.

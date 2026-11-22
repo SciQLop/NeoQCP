@@ -326,7 +326,8 @@ public:
     [[nodiscard]] QString title() const;
     //! The element the title draws in, empty while the rect has no title.
     /*! Writing to its text is the same as calling \ref setTitle: the rect follows it, and
-        \ref titleChanged is emitted. */
+        \ref titleChanged is emitted. Its font and colour are the style \ref setTitle was given
+        (write them there), and its visibility follows its text. */
     [[nodiscard]] QCPHandle<QCPTextElement> titleElement() const;
     //! The style the title draws with; fields left unset are the themed default.
     [[nodiscard]] QCPTextStyle titleStyle() const;
