@@ -28,6 +28,7 @@ private slots:
     void unsetTextColourFollowsTheTheme();
     void textColourOffAPlot();
     void aTextColourReachesThePicture();
+    void aRichTextFollowsTheColour();
     void aColourGivenOffAPlotIsKeptWhenPlaced();
     void aColourEqualToTheThemeIsKeptAcrossASwitch();
     void aDeletedThemeLeavesBlackText();

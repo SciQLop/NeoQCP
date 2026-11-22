@@ -2,6 +2,8 @@
 
 #include "../core.h"
 #include "../painting/painter.h"
+#include <QAbstractTextDocumentLayout>
+#include <QPalette>
 
 /*! \fn void QCPItemRichText::cornerRadiusChanged(double cornerRadius)
 
@@ -123,7 +125,9 @@ void QCPItemRichText::drawHtml(QCPPainter& painter) const
     }
 
     painter.translate(drawPos + QPointF(mPadding.left(), mPadding.top()));
-    mDoc.drawContents(&painter);
+    QAbstractTextDocumentLayout::PaintContext paint;
+    paint.palette.setColor(QPalette::Text, style.color);
+    mDoc.documentLayout()->draw(&painter, paint);
 }
 
 /*! \internal

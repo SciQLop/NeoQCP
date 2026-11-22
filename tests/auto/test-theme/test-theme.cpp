@@ -397,6 +397,41 @@ void TestTheme::aTextColourReachesThePicture()
     mPlot->setTheme(nullptr);
 }
 
+void TestTheme::aRichTextFollowsTheColour()
+{
+    for (const auto& axis : mPlot->axisRect()->axes())
+        axis->setVisible(false);
+
+    QFont large;
+    large.setPointSize(24);
+    large.setBold(true);
+
+    auto unset = mPlot->add<QCPItemRichText>();
+    unset->setHtml("<b>U</b>");
+    unset->setFont(large);
+    unset->position->setCoords(1, 4);
+
+    auto red = mPlot->add<QCPItemRichText>();
+    red->setHtml("<b>R</b>");
+    red->setFont(large);
+    red->setColor(Qt::red);
+    red->position->setCoords(1, 1);
+
+    const QRect topHalf(0, 0, 240, 100), bottomHalf(0, 100, 240, 100);
+    std::unique_ptr<QCPTheme> dark(QCPTheme::dark()), light(QCPTheme::light());
+    mPlot->setTheme(dark.get());
+    const QImage darkShot = mPlot->toPixmap(240, 200).toImage();
+    QVERIFY2(holdsColour(darkShot, topHalf, dark->foreground()),
+             "html given no colour draws the theme foreground");
+    QVERIFY2(holdsColour(darkShot, bottomHalf, QColor(Qt::red)), "html given red draws red");
+
+    mPlot->setTheme(light.get());
+    const QImage lightShot = mPlot->toPixmap(240, 200).toImage();
+    QVERIFY2(holdsColour(lightShot, topHalf, light->foreground()),
+             "html follows the light theme too");
+    mPlot->setTheme(nullptr);
+}
+
 void TestTheme::aColourGivenOffAPlotIsKeptWhenPlaced()
 {
     std::unique_ptr<QCPTheme> dark(QCPTheme::dark()), light(QCPTheme::light());
