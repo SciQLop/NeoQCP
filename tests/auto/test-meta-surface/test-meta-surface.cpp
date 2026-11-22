@@ -2263,9 +2263,9 @@ const QVector<Deleting>& deletingWriters()
                   plot.layer(QStringLiteral("notification")).get(), "mode");
           },
           [](QCustomPlot& plot) { (void)plot.overlay(); } },
-        { "QCPAxisRect::setupFullAxesBox", [](QCustomPlot& plot)
+        { "QCPAxisRect::setFrame", [](QCustomPlot& plot)
           { return std::pair<QObject*, const char*>(plot.xAxis2.get(), "visible"); },
-          [](QCustomPlot& plot) { plot.axisRect()->setupFullAxesBox(); } },
+          [](QCustomPlot& plot) { plot.axisRect()->setFrame(); } },
         { "QCPGraph::setComponentErrorBars hiding both bounds", [](QCustomPlot& plot)
           {
               return std::pair<QObject*, const char*>(threeColumnGraphOn(plot),

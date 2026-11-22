@@ -221,7 +221,7 @@ QList<QCPLayoutElement*> jointDensity(QCustomPlot& plot, Grouping grouping)
 QList<QCPLayoutElement*> colourScaleLayout(QCustomPlot& plot, Grouping grouping)
 {
     QCPAxisRect* rect = plot.axisRect();
-    rect->setupFullAxesBox(true);
+    rect->setFrame();
     plot.xAxis->setTickLabels(false);
     plot.yAxis->setTickLabels(false);
     auto* vertical = new QCPColorScale(&plot);
@@ -250,7 +250,7 @@ QList<QCPLayoutElement*> advancedAxes(QCustomPlot& plot, Grouping grouping)
 {
     plot.plotLayout()->clear();
     auto* wide = new QCPAxisRect(&plot);
-    wide->setupFullAxesBox(true);
+    wide->setFrame();
     wide->axis(QCPAxis::atRight, 0)->setTickLabels(true);
     wide->addAxis(QCPAxis::atLeft);
     auto* subLayout = new QCPLayoutGrid;

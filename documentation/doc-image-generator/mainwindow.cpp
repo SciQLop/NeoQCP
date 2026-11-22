@@ -325,7 +325,7 @@ void MainWindow::genAxisRectSpacingOverview()
   customPlot->yAxis->setRange(100, 900);
   customPlot->xAxis->setVisible(true);
   customPlot->yAxis->setVisible(true);
-  customPlot->axisRect()->setupFullAxesBox();
+  customPlot->axisRect()->setFrame();
   customPlot->xAxis->setTickLabels(false);
   customPlot->axisRect()->setAutoMargins(QCP::msNone);
   customPlot->axisRect()->setMargins(QMargins(200, 50, 20, 165));
@@ -375,7 +375,7 @@ void MainWindow::genAxisNamesOverview()
   customPlot->yAxis->setTicker(ticker);
   customPlot->xAxis->setVisible(true);
   customPlot->yAxis->setVisible(true);
-  customPlot->axisRect()->setupFullAxesBox();
+  customPlot->axisRect()->setFrame();
   customPlot->xAxis->setTickLabels(false);
   customPlot->axisRect()->setAutoMargins(QCP::msNone);
   customPlot->axisRect()->setMargins(QMargins(250, 50, 20, 65));
@@ -919,7 +919,7 @@ void MainWindow::genQCPColorScale()
 {
   // generate main doc image of plottable:
   resetPlot(false);
-  customPlot->axisRect()->setupFullAxesBox(true);
+  customPlot->axisRect()->setFrame();
   customPlot->xAxis->setTickLabels(false);
   customPlot->yAxis->setTickLabels(false);
   
@@ -960,7 +960,7 @@ void MainWindow::genQCPColorGradient()
     resetPlot(false);
     customPlot->xAxis->setTickLabels(false);
     customPlot->yAxis->setTickLabels(false);
-    customPlot->axisRect()->setupFullAxesBox(true);
+    customPlot->axisRect()->setFrame();
     QMargins m = customPlot->axisRect()->minimumMargins();
     m.setTop(m.top() + 10);
     m.setRight(0);
@@ -1217,8 +1217,8 @@ void MainWindow::genQCPColorGradient_LevelCount()
   
   QCPAxisRect *r1 = new QCPAxisRect(customPlot, true);
   QCPAxisRect *r2 = new QCPAxisRect(customPlot, true);
-  r1->setupFullAxesBox(true);
-  r2->setupFullAxesBox(true);
+  r1->setFrame();
+  r2->setFrame();
   r1->axis(QCPAxis::atLeft)->setTickLabels(false);
   r1->axis(QCPAxis::atBottom)->setTickLabels(false);
   r2->axis(QCPAxis::atLeft)->setTickLabels(false);
@@ -1294,8 +1294,8 @@ void MainWindow::genQCPColorGradient_Periodic()
   
   QCPAxisRect *r1 = new QCPAxisRect(customPlot, true);
   QCPAxisRect *r2 = new QCPAxisRect(customPlot, true);
-  r1->setupFullAxesBox(true);
-  r2->setupFullAxesBox(true);
+  r1->setFrame();
+  r2->setFrame();
   r1->axis(QCPAxis::atLeft)->setTickLabels(false);
   r1->axis(QCPAxis::atBottom)->setTickLabels(false);
   r2->axis(QCPAxis::atLeft)->setTickLabels(false);

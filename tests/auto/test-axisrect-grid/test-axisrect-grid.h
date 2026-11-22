@@ -31,7 +31,7 @@ private slots:
     void dragAndZoomMoveTheColumn_data();
     void dragAndZoomMoveTheColumn();
     void aSecondCallReshares();
-    void sharingAndAFullAxesBox();
+    void sharingAndAFrame();
     void aShareThatWouldBreakAMappedLinkIsRefused();
     void aGrowingShareIsCheckedToo();
     void unsharingKeepsALinkTheUserMade();

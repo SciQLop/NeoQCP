@@ -530,8 +530,8 @@ void QCPAxisBase::applyRescaleMargin(double fraction)
   axis' dimension (each axis kind collects its own range: see ownDataRange). The fitted range is
   widened by rescaleMargin() on each side, in this axis' scale. Axes linked with no functions show
   one range, so they fit the union of all their data, set once on the source, as matplotlib's shared
-  axes do; the margin is then the source's. \ref QCPAxisRect::setupFullAxesBox
-  "setupFullAxesBox(true)" makes such links. A constant plottable leaves a zero-size range, which
+  axes do; the margin is then the source's. \ref QCPAxisRect::setFrame
+  makes such links. A constant plottable leaves a zero-size range, which
   recentres the current range instead (see rescaleTo).
 
   \see QCPPlottable::rescaleAxes, QCustomPlot::rescaleAxes

@@ -165,7 +165,7 @@ void MainWindow::setupSimpleDemo(QCustomPlot *customPlot)
   auto envelope = ax->line(x, y1, { .pen = QPen(Qt::red) });
 
   // top and right axes show ticks but no labels, and follow the bottom and left ranges:
-  ax->setupFullAxesBox(true);
+  ax->setFrame();
 
   // let the ranges scale themselves so graph 0 fits perfectly in the visible area:
   decaying->rescaleAxes();
@@ -241,7 +241,7 @@ void MainWindow::setupSincScatterDemo(QCustomPlot *customPlot)
   xAxis->setNumberPrecision(1);
   xAxis->moveRange(-10);
   // make top right axes clones of bottom left axes. Looks prettier:
-  ax->setupFullAxesBox();
+  ax->setFrame();
 }
 
 void MainWindow::setupScatterStyleDemo(QCustomPlot *customPlot)
@@ -299,14 +299,8 @@ void MainWindow::setupScatterStyleDemo(QCustomPlot *customPlot)
   }
   // set blank axis lines:
   customPlot->rescaleAxes();
-  auto xAxis = ax->xAxis();
-  auto yAxis = ax->yAxis();
-  xAxis->setTicks(false);
-  yAxis->setTicks(false);
-  xAxis->setTickLabels(false);
-  yAxis->setTickLabels(false);
-  // make top right axes clones of bottom left axes:
-  ax->setupFullAxesBox();
+  // make top right axes clones of bottom left axes, with no ticks on either:
+  ax->setFrame({ .ticks = false });
 }
 
 void MainWindow::setupLineStyleDemo(QCustomPlot *customPlot)
@@ -339,13 +333,11 @@ void MainWindow::setupLineStyleDemo(QCustomPlot *customPlot)
   // zoom out a bit:
   yAxis->scaleRange(1.1, yAxis->range().center());
   xAxis->scaleRange(1.1, xAxis->range().center());
-  // set blank axis lines:
+  // blank x axis lines, the y axis keeps its ticks:
   xAxis->setTicks(false);
-  yAxis->setTicks(true);
   xAxis->setTickLabels(false);
-  yAxis->setTickLabels(true);
   // make top right axes clones of bottom left axes:
-  ax->setupFullAxesBox();
+  ax->setFrame();
 }
 
 void MainWindow::setupScatterPixmapDemo(QCustomPlot *customPlot)
@@ -448,14 +440,11 @@ void MainWindow::setupTextureBrushDemo(QCustomPlot *customPlot)
   auto lower = ax->line(x, y1, { .pen = QPen(Qt::red) });
   ax->fillBetween(upper, lower, { .brush = QBrush(QPixmap(demoImage("balboa.jpg"))) });
 
-  // activate top and right axes, which are invisible by default, without tick labels:
-  for (const QCPAxis::AxisType side : { QCPAxis::atTop, QCPAxis::atRight })
-    ax->axis(side).setVisible(true).setTickLabels(false);
   // set ranges:
   ax->xAxis().setRange(0, 2.5);
   ax->yAxis().setRange(0.9, 1.6);
-  // assign top/right axes same properties as bottom/left:
-  ax->setupFullAxesBox();
+  // frame the plot: the top and right axes take the bottom/left properties, without labels:
+  ax->setFrame();
 }
 
 void MainWindow::setupMultiAxisDemo(QCustomPlot *customPlot)
@@ -622,7 +611,7 @@ void MainWindow::setupLogarithmicDemo(QCustomPlot *customPlot)
   customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
 
   // make top right axes clones of bottom left axes, sharing their ranges:
-  ax->setupFullAxesBox(true);
+  ax->setFrame();
 
   customPlot->legend->setVisible(true);
   customPlot->legend->setBrush(QBrush(QColor(255,255,255,150)));
@@ -652,7 +641,7 @@ void MainWindow::setupRealtimeDataDemo(QCustomPlot *customPlot)
   realtimeKeyAxis = ax->xAxis();
   realtimeKeyAxis.setTicker(timeTicker);
   // make left and bottom axes transfer their ranges to right and top axes:
-  ax->setupFullAxesBox(true);
+  ax->setFrame();
   ax->yAxis().setRange(-1.2, 1.2);
 
   // setup a timer that repeatedly calls MainWindow::realtimeDataSlot:
@@ -694,7 +683,7 @@ void MainWindow::setupParametricCurveDemo(QCustomPlot *customPlot)
   deltoidRadial.setPen(QPen(QColor(170, 20, 240))).setBrush(QBrush(radialGrad));
   // set some basic customPlot config:
   customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom | QCP::iSelectPlottables);
-  ax->setupFullAxesBox();
+  ax->setFrame();
   customPlot->rescaleAxes();
 }
 
@@ -1043,7 +1032,7 @@ void MainWindow::setupAdvancedAxesDemo(QCustomPlot *customPlot)
   // configure axis rect:
   customPlot->plotLayout()->clear(); // clear default axis rect so we can start from scratch
   QCPAxisRect *wideAxisRect = new QCPAxisRect(customPlot);
-  wideAxisRect->setupFullAxesBox(true);
+  wideAxisRect->setFrame();
   wideAxisRect->axis(QCPAxis::atRight, 0)->setTickLabels(true);
   wideAxisRect->addAxis(QCPAxis::atLeft)->setTickLabelColor(QColor("#6050F8")); // add an extra axis on the left and color its numbers
   QCPLayoutGrid *subLayout = new QCPLayoutGrid;
@@ -1144,7 +1133,7 @@ void MainWindow::setupColorMapDemo(QCustomPlot *customPlot)
   auto ax = customPlot->axisRect();
 
   customPlot->setInteractions(QCP::iRangeDrag|QCP::iRangeZoom); // this will also allow rescaling the color scale by dragging/zooming
-  ax->setupFullAxesBox(true);
+  ax->setFrame();
   ax->xAxis()->setLabel("x");
   ax->yAxis()->setLabel("y");
 

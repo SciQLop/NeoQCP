@@ -62,7 +62,7 @@ void MainWindow::setupPlot()
   decaying->setBrush(QBrush(QColor(0, 0, 255, 20))); // the decaying cosine is filled with translucent blue
   auto envelope = ax->line(x, y1, { .pen = QPen(Qt::red) });
   // show ticks on the right and top axes, but no labels, and keep their ranges in step:
-  ax->setupFullAxesBox(true);
+  ax->setFrame();
   // let the ranges scale themselves so the cosine fits perfectly in the visible area:
   decaying->rescaleAxes();
   // the envelope only enlarges the ranges, in case it is smaller than the cosine:

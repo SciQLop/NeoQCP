@@ -438,7 +438,7 @@ void deleteHoldingReports(QCustomPlot* plot, QCPItem* item)
 
   A pointer to the secondary x Axis (top) of the main axis rect of the plot. Secondary axes are
   invisible by default. Use QCPAxis::setVisible to change this (or use \ref
-  QCPAxisRect::setupFullAxesBox).
+  QCPAxisRect::setFrame).
 
   QCustomPlot offers convenient pointers to the axes (\ref xAxis, \ref yAxis, \ref xAxis2, \ref
   yAxis2) and the \ref legend. They make it very easy working with plots that only have a single
@@ -458,7 +458,7 @@ void deleteHoldingReports(QCustomPlot* plot, QCPItem* item)
 
   A pointer to the secondary y Axis (right) of the main axis rect of the plot. Secondary axes are
   invisible by default. Use QCPAxis::setVisible to change this (or use \ref
-  QCPAxisRect::setupFullAxesBox).
+  QCPAxisRect::setFrame).
 
   QCustomPlot offers convenient pointers to the axes (\ref xAxis, \ref yAxis, \ref xAxis2, \ref
   yAxis2) and the \ref legend. They make it very easy working with plots that only have a single

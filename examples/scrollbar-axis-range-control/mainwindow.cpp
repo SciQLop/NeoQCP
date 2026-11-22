@@ -72,7 +72,7 @@ void MainWindow::setupPlot()
   auto decaying = ax->line(x, y0, { .pen = QPen(Qt::blue) });
   decaying->setBrush(QBrush(QColor(0, 0, 255, 20)));
   ax->line(x, y1, { .pen = QPen(Qt::red) });
-  ax->setupFullAxesBox(true);
+  ax->setFrame();
   ui->plot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
 }
 

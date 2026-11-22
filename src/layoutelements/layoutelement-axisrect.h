@@ -92,6 +92,19 @@ template <typename T, typename Self = void>
 class QCPAxisRectOps;
 
 /*!
+  How QCPAxisRect::setFrame() draws its frame. A field left \c true leaves what the axes already
+  have; a \c false one takes that part of the frame away.
+
+  \a ticks false hides the ticks and the tick labels of the four axes. \a grid false hides their
+  grids.
+*/
+struct QCPFrameOptions
+{
+    bool ticks = true;
+    bool grid = true;
+};
+
+/*!
   How QCPAxisRect::line() styles the graph it makes: the three graph setters a one-call line needs.
   Each field is named after the setter it feeds, so a designated initialiser list reads as the
   setters it replaces. A field left at its default leaves the graph's own: no pen keeps the
@@ -312,7 +325,9 @@ public:
     void panByPixels(const QPointF& delta);
     // Scales the range zoom axes by factor (< 1 zooms in) around the pixel pos.
     void zoomAt(const QPointF& pos, double factor);
-    void setupFullAxesBox(bool connectRanges = false);
+    // The rect framed by four visible axes: the top and right ones follow the bottom and left
+    // ones and show no tick labels. \a options takes the ticks or the grid away.
+    void setFrame(QCPFrameOptions options = { });
     QList<QCPHandle<QCPPlottable>> plottables() const;
     QList<QCPHandle<QCPGraph>> graphs() const;
     QList<QCPHandle<QCPItem>> items() const;
@@ -544,6 +559,11 @@ public:
     Ret setRangeZoomFactor(double factor)
     {
         return this->apply([&](T& p) { p.setRangeZoomFactor(factor); });
+    }
+
+    Ret setFrame(QCPFrameOptions options = { })
+    {
+        return this->apply([&](T& p) { p.setFrame(options); });
     }
 };
 

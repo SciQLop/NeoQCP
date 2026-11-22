@@ -24,6 +24,7 @@ PATTERNS = (
     rf"{PLOT}(?:->|\.)addItem\(",
     rf"{PLOT}(?:->|\.)(?:xAxis|yAxis)2?\b",
     r"\bnew (?:QCPAxisRect|QCPColorScale|QCPTextElement|QCPGraph|QCPItem\w+)\b",
+    r"\bsetupFullAxesBox\b",
 )
 
 EXCEPTIONS = (

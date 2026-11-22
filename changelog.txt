@@ -389,8 +389,8 @@ Behaviour changes for 2.x users:
   - With range drag or zoom on, every axis of the rect moves, also the hidden top and right axes and
         extra axes on a side. 2.x moved the bottom and left axes only. Opt an axis out, or set the
         lists explicitly.
-  - setupFullAxesBox(true) links the top and right axes to the bottom and left ones, both ways:
-        setting the top axis's range moves the bottom one. setupFullAxesBox(false) removes that link.
+  - setFrame() links the top and right axes to the bottom and left ones, both ways: setting the
+        top axis's range moves the bottom one. It always links; 2.x setupFullAxesBox(false) did not.
   - setRangeReversed on a linked axis that would change it is refused as misuse: a linked axis
         follows its source's direction.
   - QCPAxis::moveRange and scaleRange no longer emit rangeChanged when the range does not change
@@ -659,8 +659,8 @@ Milestone 6e (multi-panel plots). Step 1 of the panel design.
         rescale() is no longer virtual: the per-axis data range is the virtual ownDataRange()
         (cartesian axes keep their key/value ranges, the polar angular axis has none). QCPAxisLink
         records whether it was made without functions (identity), and
-        QCPAxisBase::isIdentityFollower() says whether an axis follows that way. setupFullAxesBox(true)
-        makes such links, so its top and right axes now widen the fit.
+        QCPAxisBase::isIdentityFollower() says whether an axis follows that way. setFrame() makes
+        such links, so its top and right axes now widen the fit.
   - An identity link shares the scale (P-3, reverses the 6f deferral): the follower takes the
         source's scale at linkTo (only when they differ, so a follower's ticker survives an equal
         scale), the source hands every scale change to its identity followers, and setScale() on an

@@ -16,14 +16,9 @@ void showPanel(const QCPHandle<QCPAxisRect>& ax)
 {
     ax->line(std::array { point.x, label.x }, std::array { point.y, label.y },
              { .pen = Qt::NoPen, .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, blue, 5) });
+    ax->setFrame({ .ticks = false, .grid = false });
     ax->xAxis()->setRange(0, 1);
     ax->yAxis()->setRange(0, 1.25);
-    for (const auto& axis : ax->axes())
-    {
-        axis->setVisible(true);
-        axis->setTicks(false);
-        axis->grid()->setVisible(false);
-    }
 }
 
 void demoConnector(const QCPHandle<QCPAxisRect>& ax, const QCPConnector& connector, const QString& name)

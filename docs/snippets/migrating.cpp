@@ -31,7 +31,7 @@ DOC_CODE(migrating_handles)
     QList<QCPAxis*> axes = qcp::pointers(rect->axes());
     QPointer<QCPAxisRect> guarded(customPlot->axisRect());
     // [/migrating_handles]
-    rawRect->setupFullAxesBox(true);
+    rawRect->setFrame();
     Q_UNUSED(axes);
     Q_UNUSED(guarded);
 }

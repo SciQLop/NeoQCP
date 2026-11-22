@@ -19,7 +19,7 @@ DOC_SNIPPET(concepts_anatomy, 720, 480)
 
     // Show all four axes; the top and right ones follow the bottom and left ones.
     auto ax = customPlot->axisRect();
-    ax->setupFullAxesBox(true);
+    ax->setFrame();
     ax->xAxis().setLabel("xAxis (bottom)").setRange(0, 10);
     ax->yAxis().setLabel("yAxis (left)").setRange(-1, 1.2);
     ax->axis(QCPAxis::atTop)->setLabel("xAxis2 (top, hidden by default)");
@@ -49,7 +49,7 @@ DOC_CODE(concepts_handles)
 {
     // [concepts_handles]
     auto rect = customPlot->axisRect();
-    rect->setupFullAxesBox(true);
+    rect->setFrame();
     auto xAxis = rect->xAxis();
     QCPAxis* rawAxis = xAxis;
     QList<QCPAxis*> rawAxes = qcp::pointers(rect->axes());

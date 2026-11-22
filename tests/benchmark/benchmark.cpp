@@ -484,7 +484,7 @@ void Benchmark::QCPColorMap2_ResamplePanSequenceSmall()
 void Benchmark::QCPAxis_TickLabels()
 {
     mPlot->setPlottingHint(QCP::phCacheLabels, false);
-    mPlot->axisRect()->setupFullAxesBox();
+    mPlot->axisRect()->setFrame();
     mPlot->xAxis2->setTickLabels(true);
     mPlot->yAxis2->setTickLabels(true);
     mPlot->xAxis->setRange(-10, 10);
@@ -500,7 +500,7 @@ void Benchmark::QCPAxis_TickLabels()
 void Benchmark::QCPAxis_TickLabelsCached()
 {
     mPlot->setPlottingHint(QCP::phCacheLabels, true);
-    mPlot->axisRect()->setupFullAxesBox();
+    mPlot->axisRect()->setFrame();
     mPlot->xAxis2->setTickLabels(true);
     mPlot->yAxis2->setTickLabels(true);
     mPlot->xAxis->setRange(-10, 10);

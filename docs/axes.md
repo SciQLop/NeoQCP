@@ -14,7 +14,8 @@ A new `QCustomPlot` has one axis rect with four axes, one on each side:
 An axis belongs to its axis rect, so the rect hands it out.
 `add<T>()` draws on the rect's bottom and left axes unless told otherwise.
 Show the other two with `setVisible(true)`.
-`axisRect()->setupFullAxesBox(true)` shows all four at once and links the top and right axes to the bottom and left ones.
+`axisRect()->setFrame()` shows all four at once: the top and right axes take the bottom and left ones' range, scale, ticker and format, show no tick labels, and follow them with `linkTo`.
+`setFrame({ .ticks = false, .grid = false })` leaves a bare frame: four visible axis lines, no ticks, no grid.
 
 ## Range, direction and label
 

@@ -993,13 +993,13 @@ void TestSignalDelivery::plottableSelectionSlotDeletingThePlot()
     QCOMPARE(selectionChanges, 0);
 }
 
-// setupFullAxesBox links the second axis to the first in both directions. When both axes changed
+// setFrame() links the second axis to the first in both directions. When both axes changed
 // inside one call, the second axis's own queued signal must not land last with a range the axis no
 // longer holds.
 void TestSignalDelivery::linkedAxisLastRangeSignalIsItsRange()
 {
     QCustomPlot plot;
-    plot.axisRect()->setupFullAxesBox(true);
+    plot.axisRect()->setFrame();
     QCPRange lastHeard;
     connect(plot.xAxis2, &QCPAxis::rangeChanged, &plot,
             [&lastHeard](const QCPRange& range, const QCPRange&) { lastHeard = range; });

@@ -13,7 +13,7 @@ MainWindow::MainWindow(QWidget *parent) :
   auto ax = ui->customPlot->axisRect();
   ax->xAxis()->setRange(-8, 8);
   ax->yAxis()->setRange(-5, 5);
-  ax->setupFullAxesBox(true);
+  ax->setFrame();
   
   ax->setTitle("Interaction Example", QCPTextStyle { .font = QFont("sans", 17, QFont::Bold) });
   const auto title = ax->titleElement();

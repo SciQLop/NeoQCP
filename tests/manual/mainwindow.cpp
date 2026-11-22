@@ -14,7 +14,7 @@ MainWindow::MainWindow(QWidget *parent) :
   QHBoxLayout *layout = new QHBoxLayout();
   ui->centralWidget->setLayout(layout);
   layout->insertWidget(0, mCustomPlot);
-  mCustomPlot->axisRect()->setupFullAxesBox(true);
+  mCustomPlot->axisRect()->setFrame();
   connect(mCustomPlot, SIGNAL(mousePress(QMouseEvent*)), this, SLOT(testbedMouseClick(QMouseEvent*)));
   connect(mCustomPlot, SIGNAL(afterReplot()), this, SLOT(showReplotTime()));
   
@@ -486,7 +486,7 @@ void MainWindow::setupDateTest(QCustomPlot *customPlot)
 
 void MainWindow::setupTickLabelTest(QCustomPlot *customPlot)
 {
-  customPlot->axisRect()->setupFullAxesBox();
+  customPlot->axisRect()->setFrame();
   customPlot->xAxis2->setTickLabels(true);
   customPlot->yAxis2->setTickLabels(true);
   connect(customPlot->xAxis, SIGNAL(rangeChanged(QCPRange, QCPRange)), customPlot->xAxis2, SLOT(setRange(QCPRange)));
@@ -684,7 +684,7 @@ void MainWindow::setupInsetLayoutTest(QCustomPlot *customPlot)
   QCPAxisRect *insetAxRect = new QCPAxisRect(customPlot);
   insetAxRect->setMinimumSize(300, 250);
   customPlot->axisRect(0)->insetLayout()->addElement(insetAxRect, Qt::AlignRight|Qt::AlignTop);
-  insetAxRect->setupFullAxesBox(true);
+  insetAxRect->setFrame();
   insetAxRect->setBackground(QBrush(QColor(240, 240, 240)));
 }
 
@@ -728,7 +728,7 @@ void MainWindow::setupMultiAxisRectInteractions(QCustomPlot *customPlot)
   
   QCPAxisRect *inset = new QCPAxisRect(customPlot);
   inset->setMinimumSize(150, 120);
-  inset->setupFullAxesBox(true);
+  inset->setFrame();
   foreach (QCPAxis *ax, inset->axes())
     ax->ticker()->setTickCount(3);
   r3->insetLayout()->addElement(inset, Qt::AlignLeft|Qt::AlignTop);

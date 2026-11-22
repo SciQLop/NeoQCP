@@ -1329,7 +1329,7 @@ void TestOwnership::newAxisRectDuringTeardown()
         auto* rect = new QCPAxisRect(plot);
         added = rect->addAxis(QCPAxis::atLeft);
         axes = rect->axes().size();
-        rect->setupFullAxesBox(true);
+        rect->setFrame();
     });
 
     delete plot;

@@ -325,7 +325,7 @@ void TestQCPAxisRect::aTitleSitsAboveTheTopAxis()
     QCustomPlot plot;
     plot.resize(400, 300); // the size exported() draws at: the layout read back is that one
     QCPAxisRect* rect = plot.axisRect().get();
-    rect->setupFullAxesBox();
+    rect->setFrame();
     rect->axis(QCPAxis::atTop)->setTickLabels(true);
     exported(plot);
     const int axisOnly = rect->rect().top() - rect->outerRect().top();
@@ -466,6 +466,12 @@ void TestQCPAxisRect::axesChainTheirSetters()
   auto top = ar->axis(QCPAxis::atTop);
   top.linkTo(ar->xAxis());
   QCOMPARE(top->range(), ar->xAxis()->range());
+
+  auto framed = mPlot->add<QCPAxisRect>(1, 0);
+  framed.setFrame({ .ticks = false, .grid = false }).setRangeDrag(Qt::Horizontal);
+  QCOMPARE(framed->rangeDrag(), Qt::Horizontal);
+  QVERIFY2(!framed->axis(QCPAxis::atTop)->ticks(),
+           "the frame options reached the rect through the chain");
 }
 
 void TestQCPAxisRect::aTitleKeepsTheStyleItWasGiven()
@@ -2263,7 +2269,7 @@ void TestQCPAxisRect::optingASourceOutStopsItsLinkedAxis()
 {
     mPlot->resize(400, 300);
     mPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
-    mPlot->axisRect()->setupFullAxesBox(true);
+    mPlot->axisRect()->setFrame();
     mPlot->xAxis->setRangeDraggable(false);
     mPlot->replot();
     const QPoint from = rectCentre(mPlot).toPoint();
@@ -2278,12 +2284,86 @@ void TestQCPAxisRect::optingASourceOutStopsItsLinkedAxis()
     QCOMPARE(mPlot->xAxis2->range(), before);
 }
 
-void TestQCPAxisRect::fullAxesBoxZoomsOnce()
+void TestQCPAxisRect::aFrameShowsTheFourAxes()
+{
+    QCustomPlot plot;
+    QCPAxisRect* rect = plot.axisRect().get();
+    QCPAxis* top = rect->axis(QCPAxis::atTop).get();
+    QCPAxis* right = rect->axis(QCPAxis::atRight).get();
+    rect->setFrame();
+
+    QCOMPARE(rect->axes().size(), 4);
+    for (QCPAxis* axis : rect->axes())
+        QVERIFY(axis->visible());
+    QCOMPARE(top->linkSource(), rect->xAxis().get());
+    QCOMPARE(right->linkSource(), rect->yAxis().get());
+    QVERIFY2(!top->tickLabels(), "the top axis follows the bottom one without labels");
+    QVERIFY2(!right->tickLabels(), "the right axis follows the left one without labels");
+
+    rect->xAxis()->setRange(2, 4);
+    QCOMPARE(top->range(), QCPRange(2, 4));
+    rect->yAxis()->setRange(1, 3);
+    QCOMPARE(right->range(), QCPRange(1, 3));
+}
+
+void TestQCPAxisRect::aBareFrameHasNoTicksAndNoGrid()
+{
+    QCustomPlot plot;
+    QCPAxisRect* rect = plot.axisRect().get();
+    rect->setFrame({ .ticks = false, .grid = false });
+
+    QCOMPARE(rect->axes().size(), 4);
+    for (QCPAxis* axis : rect->axes())
+    {
+        QVERIFY(axis->visible());
+        QVERIFY2(!axis->ticks(), "the bare frame keeps no tick");
+        QVERIFY2(!axis->grid()->visible(), "the bare frame draws no grid");
+    }
+}
+
+void TestQCPAxisRect::aSecondFrameCallIsHarmless()
+{
+    QCustomPlot plot;
+    QCPAxisRect* rect = plot.axisRect().get();
+    const QList<QCPHandle<QCPAxis>> axes = rect->axes();
+    rect->setFrame();
+    gMisuses = 0;
+
+    rect->setFrame({ .ticks = false, .grid = false });
+    rect->setFrame();
+
+    QCOMPARE(rect->axes(), axes);
+    QCOMPARE(gMisuses, 0);
+    QCOMPARE(rect->axis(QCPAxis::atTop)->linkSource(), rect->xAxis().get());
+    QVERIFY2(!rect->axis(QCPAxis::atTop)->ticks(),
+             "an option takes a part of the frame away; a plain call does not put it back");
+}
+
+void TestQCPAxisRect::aFrameReusesTheAxesThatAreThere()
+{
+    QCustomPlot plot;
+    auto* rect = new QCPAxisRect(&plot, false);
+    plot.plotLayout()->addElement(1, 0, rect);
+    QCPAxis* top = rect->addAxis(QCPAxis::atTop);
+    QCPAxis* bottom = rect->addAxis(QCPAxis::atBottom);
+    top->setRange(5, 6);
+    bottom->setRange(1, 2);
+
+    rect->setFrame();
+
+    QCOMPARE(rect->axes().size(), 4);
+    QCOMPARE(rect->axis(QCPAxis::atTop).get(), top);
+    QCOMPARE(rect->axis(QCPAxis::atBottom).get(), bottom);
+    QCOMPARE(top->range(), QCPRange(1, 2));
+    QCOMPARE(top->linkSource(), bottom);
+}
+
+void TestQCPAxisRect::aFrameZoomsOnce()
 {
   mPlot->setInteractions(QCP::iRangeZoom);
   mPlot->resize(400, 300);
   mPlot->replot();
-  mPlot->axisRect()->setupFullAxesBox(true);
+  mPlot->axisRect()->setFrame();
   mPlot->replot();
 
   const QPointF centre = rectCentre(mPlot);
@@ -2297,7 +2377,7 @@ void TestQCPAxisRect::fullAxesBoxZoomsOnce()
                           .arg(mPlot->xAxis->range().lower)
                           .arg(mPlot->xAxis->range().upper)));
   QVERIFY2(sameRange(mPlot->xAxis2->range(), mPlot->xAxis->range()),
-           "the full axes box zoomed its two horizontal axes apart");
+           "the frame zoomed its two horizontal axes apart");
 }
 
 void TestQCPAxisRect::aDragOnALinkedAxisMovesItsSourceBySourcePixels()

@@ -104,7 +104,11 @@ private slots:
   void resetRestoresTheDefault();
   void linkedAxisMovesItsSourceOnce();
   void draggingOnlyTheLinkedAxisMovesTheSource();
-  void fullAxesBoxZoomsOnce();
+  void aFrameShowsTheFourAxes();
+  void aBareFrameHasNoTicksAndNoGrid();
+  void aSecondFrameCallIsHarmless();
+  void aFrameReusesTheAxesThatAreThere();
+  void aFrameZoomsOnce();
   void optingASourceOutStopsItsLinkedAxis();
   void aDragOnALinkedAxisMovesItsSourceBySourcePixels();
   void aWheelOnALinkedAxisZoomsItsSourceAroundTheSourceValue();

@@ -540,14 +540,14 @@ void TestAxisRectGrid::aSecondCallReshares()
     QCOMPARE(gMisuses, 0);
 }
 
-void TestAxisRectGrid::sharingAndAFullAxesBox()
+void TestAxisRectGrid::sharingAndAFrame()
 {
-    // C4: sharing composes with setupFullAxesBox(true) in both orders, and unsharing restores the
-    // box's own link.
+    // C4: sharing composes with setFrame() in both orders, and unsharing restores the
+    // frame's own link.
     mPlot->setAxisRectGrid(2, 1, { .shareX = true });
     QCPAxisRect* top = mPlot->axisRect(0, 0).get();
     QCPAxisRect* bottom = mPlot->axisRect(1, 0).get();
-    top->setupFullAxesBox(true);
+    top->setFrame();
     QCOMPARE(top->axis(QCPAxis::atTop)->linkSource(), bottom->xAxis().get());
     QCOMPARE(gMisuses, 0);
     mPlot->setAxisRectGrid(2, 1);
@@ -568,7 +568,7 @@ void TestAxisRectGrid::sharingAndAFullAxesBox()
     QCOMPARE(gMisuses, 0);
 
     QCustomPlot other;
-    other.axisRect()->setupFullAxesBox(true);
+    other.axisRect()->setFrame();
     other.setAxisRectGrid(2, 1, { .shareX = true });
     QCPAxisRect* first = other.axisRect(0, 0).get();
     QCPAxisRect* second = other.axisRect(1, 0).get();

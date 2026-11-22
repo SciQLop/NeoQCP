@@ -601,7 +601,7 @@ QCPRatioTransform QCPAxisRect::ratioTransform() const
   axis (\ref QCPAxis::setLowerEnding, \ref QCPAxis::setUpperEnding) are set to \ref
   QCPLineEnding::esHalfBar.
 
-  \see addAxes, setupFullAxesBox
+  \see addAxes, setFrame
 */
 QCPHandle<QCPAxis> QCPAxisRect::addAxis(QCPAxis::AxisType type, QCPAxis* axis)
 {
@@ -683,7 +683,7 @@ QCPHandle<QCPAxis> QCPAxisRect::addAxis(QCPAxis::AxisType type, QCPAxis* axis)
 
   Returns a list of the added axes.
 
-  \see addAxis, setupFullAxesBox
+  \see addAxis, setFrame
 */
 QList<QCPHandle<QCPAxis>> QCPAxisRect::addAxes(QCPAxis::AxisTypes types)
 {
@@ -895,9 +895,8 @@ void QCPAxisRect::zoom(const QRectF& pixelRect, const QList<QCPAxis*>& affectedA
 }
 
 /*!
-  Convenience function to create an axis on each side that doesn't have any axes yet and set their
-  visibility to true. Further, the top/right axes are assigned the following properties of the
-  bottom/left axes:
+  Shows a frame: an axis on each of the rect's four sides, all visible, created on a side that has
+  none. Further, the top/right axes are assigned the following properties of the bottom/left axes:
 
   \li range (\ref QCPAxis::setRange)
   \li range reversed (\ref QCPAxis::setRangeReversed)
@@ -910,11 +909,16 @@ void QCPAxisRect::zoom(const QRectF& pixelRect, const QList<QCPAxis*>& affectedA
 
   Tick label visibility (\ref QCPAxis::setTickLabels) of the right and top axes are set to false.
 
-  If \a connectRanges is true, the top and right axes are linked to the bottom and left ones
-  (\ref QCPAxis::linkTo): moving either end of a pair moves the other, and a drag or a zoom moves
-  the pair once.
+  The top and right axes are linked to the bottom and left ones (\ref QCPAxis::linkTo): moving
+  either end of a pair moves the other, and a drag or a zoom moves the pair once.
+
+  \a options only takes things away: \c ticks \c false hides the ticks and tick labels of the four
+  axes, \c grid \c false their grids. A field left \c true leaves the axes as they were, so a frame
+  around axes whose ticks you turned off keeps them off, and tick settings made before the call
+  still reach the top and right axes through the copy above. Calling the function again re-uses the
+  axes that are there and re-copies the bottom/left properties, so it is harmless.
 */
-void QCPAxisRect::setupFullAxesBox(bool connectRanges)
+void QCPAxisRect::setFrame(QCPFrameOptions options)
 {
     QCP_CHECK_OR_RETURN(!beingDestroyed(mParentPlot), "the plot is being destroyed");
     // Four axes get a dozen setters: their signals wait for the scope, a slot may delete one.
@@ -969,11 +973,15 @@ void QCPAxisRect::setupFullAxesBox(bool connectRanges)
     yAxis2->ticker()->setTickCount(yAxis->ticker()->tickCount());
     yAxis2->ticker()->setTickOrigin(yAxis->ticker()->tickOrigin());
 
-    if (connectRanges)
-    {
-        xAxis2->linkTo(xAxis);
-        yAxis2->linkTo(yAxis);
-    }
+    xAxis2->linkTo(xAxis);
+    yAxis2->linkTo(yAxis);
+
+    if (!options.ticks)
+        for (QCPAxis* axis : { xAxis, yAxis, xAxis2, yAxis2 })
+            axis->setTicks(false);
+    if (!options.grid)
+        for (QCPAxis* axis : { xAxis, yAxis, xAxis2, yAxis2 })
+            axis->grid()->setVisible(false);
 }
 
 namespace
