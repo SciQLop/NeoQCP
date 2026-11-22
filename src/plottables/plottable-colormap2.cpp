@@ -71,6 +71,14 @@ void QCPColorMap2::systemDidChange()
     }
 }
 
+// The plot's layout and its axes are no longer what the map is drawn in.
+void QCPColorMap2::didLeavePlot()
+{
+    disconnect(mListensToLayout);
+    for (const auto& link : std::exchange(mAxisLinks, {}))
+        disconnect(link);
+}
+
 void QCPColorMap2::followAxes()
 {
     for (const auto& link : std::exchange(mAxisLinks, {}))

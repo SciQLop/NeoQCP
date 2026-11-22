@@ -1027,6 +1027,102 @@ void TestOwnership::takenIntervalsReleaseTheLabelLayerOfTheOldPlot()
     QVERIFY(readded->labelLayer());
 }
 
+void TestOwnership::takenIntervalsStopListeningToTheOldPlotKeys()
+{
+    QCPLaneLayout layout;
+    layout.laneIndices({ "A" });
+    auto intervals = mPlot->add<QCPIntervals>(&layout);
+    auto* raw = intervals.get();
+    auto taken = mPlot->take(intervals);
+
+    QVERIFY(!QObject::disconnect(mPlot, &QCustomPlot::keyPress, raw, nullptr));
+
+    QCustomPlot other;
+    QVERIFY(other.add(std::move(taken)));
+    QVERIFY(QObject::disconnect(&other, &QCustomPlot::keyPress, raw, nullptr));
+}
+
+namespace
+{
+// Whether \a sender still sends anything to \a receiver. Destructive: it cuts what it finds.
+bool linked(QObject* sender, QObject* receiver)
+{
+    return QObject::disconnect(sender, nullptr, receiver, nullptr);
+}
+
+template <class T>
+void checkTakenStopsListeningToTheOldAxes(QCustomPlot& plot, const char* what)
+{
+    // A control: one that stays listens, so the check below can see a link.
+    auto staying = plot.add<T>();
+    QVERIFY2(linked(plot.xAxis.get(), staying.get()) || linked(plot.yAxis.get(), staying.get()),
+             qPrintable(QString("a %1 never listened to its axes").arg(what)));
+    auto leaving = plot.add<T>();
+    auto* raw = leaving.get();
+    auto taken = plot.take(leaving);
+    QVERIFY2(!linked(plot.xAxis.get(), raw),
+             qPrintable(QString("a taken %1 still listens to the old key axis").arg(what)));
+    QVERIFY2(!linked(plot.yAxis.get(), raw),
+             qPrintable(QString("a taken %1 still listens to the old value axis").arg(what)));
+}
+} // namespace
+
+void TestOwnership::takenPlottablesStopListeningToTheOldAxes()
+{
+    checkTakenStopsListeningToTheOldAxes<QCPGraph>(*mPlot, "graph");
+    checkTakenStopsListeningToTheOldAxes<QCPColorMap2>(*mPlot, "colour map");
+    checkTakenStopsListeningToTheOldAxes<QCPHistogram>(*mPlot, "histogram");
+    checkTakenStopsListeningToTheOldAxes<QCPHistogram2D>(*mPlot, "2D histogram");
+}
+
+void TestOwnership::takenErrorBarsDropTheOldDataPlottable()
+{
+    auto graph = mPlot->add<QCPGraph>(QVector<double> { 1, 2, 3 }, QVector<double> { 1, 2, 3 });
+    auto bars = mPlot->add<QCPErrorBars>();
+    bars->setDataPlottable(graph.get());
+    bars->setData(QVector<double> { 0.1, 0.2, 0.3 });
+    QCOMPARE(bars->dataPlottable().get(), graph.get());
+
+    QCustomPlot other;
+    auto moved = other.add(mPlot->take(bars));
+    QVERIFY(moved);
+    QVERIFY2(!moved->dataPlottable(), "taken error bars still read the old plot's graph");
+    other.replot();
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestOwnership::errorBarsDropATakenDataPlottable()
+{
+    auto graph = mPlot->add<QCPGraph>(QVector<double> { 1, 2, 3 }, QVector<double> { 1, 2, 3 });
+    auto bars = mPlot->add<QCPErrorBars>();
+    bars->setDataPlottable(graph.get());
+    bars->setData(QVector<double> { 0.1, 0.2, 0.3 });
+
+    auto taken = mPlot->take(graph);
+    QVERIFY(taken);
+    QVERIFY2(!bars->dataPlottable(), "error bars still read a graph that left their plot");
+    mPlot->replot();
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestOwnership::takenFillBetweenDropsTheOldLines()
+{
+    auto first = mPlot->add<QCPGraph>(QVector<double> { 1, 2, 3 }, QVector<double> { 1, 2, 3 });
+    auto second = mPlot->add<QCPGraph>(QVector<double> { 1, 2, 3 }, QVector<double> { 0, 1, 0 });
+    auto fill = mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(first.get()),
+                                                QCPHandle<QCPGraph>(second.get()));
+    auto* raw = fill.get();
+    QVERIFY(raw->firstLine());
+
+    QCustomPlot other;
+    auto moved = other.add(mPlot->take(QCPHandle<QCPFillBetween>(raw)));
+    QVERIFY(moved);
+    QVERIFY2(!moved->firstLine() && !moved->secondLine(),
+             "a taken fill still fills between the old plot's graphs");
+    other.replot();
+    QCOMPARE(gMisuses, 0);
+}
+
 void TestOwnership::itemWithoutRectDropsAForeignArea()
 {
     QCustomPlot other;

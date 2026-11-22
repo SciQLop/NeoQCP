@@ -790,7 +790,12 @@ inline void qcpErrorBarPixels(const QCPDrawFrame& frame, const qcp::ErrorBarsCmd
     const QPointF gap(std::numeric_limits<double>::quiet_NaN(),
                       std::numeric_limits<double>::quiet_NaN());
     const double halfWhisker = cmd.whiskerWidth * 0.5;
-    const QPointF fallbackDir(cmd.alongKeys ? 1.0 : 0.0, cmd.alongKeys ? 0.0 : 1.0);
+    // A zero error has no pixel direction of its own: the bar then runs along its axis on screen,
+    // which a cartesian frame with a vertical key axis turns round.
+    // simplify: a polar or custom frame keeps the screen-horizontal key guess; mapping the centre
+    // plus one data step would follow those too, once a zero-length polar cap matters.
+    const bool runsAcross = cmd.alongKeys != frame.transform.keyIsVertical();
+    const QPointF fallbackDir(runsAcross ? 1.0 : 0.0, runsAcross ? 0.0 : 1.0);
     out.clear();
     out.reserve(12 * count);
     for (std::size_t i = 0; i < count; ++i)

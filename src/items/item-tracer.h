@@ -173,6 +173,9 @@ protected:
         return mComponent < 0 || mComponent >= mGraph->componentCount();
     }
 
+    //! The graph it follows belongs to the plot it is leaving.
+    void didLeavePlot() override { setGraph(nullptr); }
+
     // non-virtual methods:
     QPen mainPen() const;
     QBrush mainBrush() const;

@@ -126,6 +126,13 @@ quint64 QCPGraph::dependencyRevision() const
     return drawsInDataSpace() ? qHashMulti(0, mRevision, mSystem->revision()) : mRevision;
 }
 
+// The axes belong to the plot it is leaving: their changes are no longer its own.
+void QCPGraph::didLeavePlot()
+{
+    for (const auto& link : std::exchange(mAxisLinks, {}))
+        disconnect(link);
+}
+
 void QCPGraph::followAxes()
 {
     for (const auto& link : std::exchange(mAxisLinks, {}))

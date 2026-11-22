@@ -29,6 +29,7 @@ private slots:
     void aNullInsetIsNoInset();
     void aRectGoesWithWhatIsDrawnInIt();
     void theIndicatorGoesWithItsRect();
+    void aTakenIndicatorForgetsTheOldInset();
 
 private:
     QCustomPlot* mPlot = nullptr;

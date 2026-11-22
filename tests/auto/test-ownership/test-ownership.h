@@ -51,6 +51,11 @@ private slots:
     void colourMapFollowsLayoutOfItsNewPlot();
     void takenColourMapStopsListeningToTheOldPlot();
     void takenIntervalsReleaseTheLabelLayerOfTheOldPlot();
+    void takenIntervalsStopListeningToTheOldPlotKeys();
+    void takenPlottablesStopListeningToTheOldAxes();
+    void takenErrorBarsDropTheOldDataPlottable();
+    void errorBarsDropATakenDataPlottable();
+    void takenFillBetweenDropsTheOldLines();
     void itemWithoutRectDropsAForeignArea();
     void itemBoundToAnotherPlotRebindsOnAdd();
     void intervalsWithoutLaneLayout();

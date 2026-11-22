@@ -101,6 +101,7 @@ protected:
     [[nodiscard]] bool resolvesForTheExport() const override { return true; }
 
     void systemDidChange() override { followKeyAxis(); }
+    void didLeavePlot() override { disconnect(mKeyScaleLink); }
 
 private:
     void followKeyAxis();

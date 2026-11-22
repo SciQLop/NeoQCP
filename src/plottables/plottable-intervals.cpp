@@ -143,6 +143,8 @@ void QCPIntervals::didLeavePlot()
 {
     delete mLabelLayer;
     mLabelLayer = nullptr;
+    // The plot's keys are no longer its own; the next plot connects its own (parentPlotInitialized).
+    parentPlotInitialized(nullptr);
 }
 
 void QCPIntervals::parentPlotInitialized(QCustomPlot* parentPlot)
@@ -842,9 +844,7 @@ void QCPIntervals::emitEdits(const std::vector<qcp::intervals::Edit>& edits)
 
 void QCPIntervals::handleKeyPress(QKeyEvent* event)
 {
-    // A plottable taken out of its plot stays connected to it until it arrives in another one: the
-    // keys of a plot it is no longer in are not its own.
-    if (!mParentPlot || !realVisibility())
+    if (!realVisibility())
         return;
     if (event->key() == Qt::Key_Escape && (mGesture || mRubberBand))
     {

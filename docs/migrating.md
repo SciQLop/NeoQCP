@@ -128,7 +128,7 @@ The behaviours below belong to the new plottables only. Code that keeps using th
 - **Contour segments.** `QCPContourExtractor::extract()` returns segments in the image's [0, 1] coordinates, traced on at most 300 by 300 cells by default. It used to return them in data units, on the full grid.
 - **Graph keys are sorted.** `QCPGraph::setData()` with `double` keys and `double` columns builds a growable source and sorts unsorted keys, unless `alreadySorted = true`. Other value types keep the source they came in.
 - **Graph shape misuses.** A `QCPGraph::setData()` or `addData()` whose columns do not have one value per key, or whose keys are not finite, reports one misuse and changes nothing. 2.x truncated unequal data.
-- **Length mismatches.** The `setData()` of `QCPBars`, `QCPCurve`, `QCPFinancial`, `QCPStatisticalBox` and `QCPErrorBars`, `QCPBars::addData()`, `QCPCurve::addData()`, `QCPFinancial::addData()`, `QCPStatisticalBox::addData()` and `QCPErrorBars::addData()`, and the `(keys, values)` constructor of a 1D plottable, report one misuse for unequal lengths and change nothing. 2.x printed a debug line and truncated to the shortest.
+- **Length mismatches.** The `setData()` of `QCPBars`, `QCPCurve`, `QCPFinancial`, `QCPStatisticalBox` and `QCPErrorBars`, `QCPBars::addData()`, `QCPCurve::addData()`, `QCPFinancial::addData()`, `QCPStatisticalBox::addData()` and `QCPErrorBars::addData()`, and the `(keys, values)` constructor of a 1D plottable, report one misuse for unequal lengths and change nothing. So do `QCPAxisTickerText::setTicks()` and `addTicks()` with positions and labels, and `QCPFinancial::timeSeriesToOhlc()`, which then returns an empty container. 2.x printed a debug line (or nothing, for the OHLC binning) and truncated to the shortest.
 - **Range `setData()`.** Those same `setData()` calls take any numeric range (`std::vector`, `std::span`, a view), as `QCPGraph::setData()` does; a `QVector` still works.
 - **The graph needs less from its system.** `QCPGraph` requires only `capStraightSegments`, so a straight-segment coordinate system of your own hosts it. `QCPWaterfallGraph` still requires a rectangle and a straight key and is refused there.
 - **`QCPGraph::addData()` and one-column `setData()`.** `addData()` appends to the source a `double` `setData()` built; a view, a shared source, a non-double source and a waterfall refuse it. `setData(keys, values)` takes two `QVector<double>` or two `std::vector<double>` for a one-column graph.
@@ -602,6 +602,13 @@ An intervals plottable added without a lane layout gets one, as before: `rect->a
 `rect->add<QCPIntervals>(columns)` draw their rows in the lanes of a layout the plot owns, and a layout
 given to the constructor is the one it keeps. The default layout is the plot's, so a plottable taken and
 added to another plot gets that plot's layout (the old one stays behind with its plot).
+
+A taken plottable or item lets go of every other object of the plot it left. Error bars drop their data
+plottable, a fill between two graphs drops both lines, a tracer drops its graph, and a zoom indicator
+drops its inset. Added to another plot, each draws nothing until you give it objects of that plot.
+The objects that stay behind let go too: error bars whose data plottable is taken drop it, as a tracer
+drops a taken graph. A fill whose line is taken keeps the link and draws nothing while the line is
+elsewhere.
 
 A plottable built outside a plot keeps one pipeline job, the newest: calling `setData` several times before
 the add, or resizing a viewport it does not own yet, runs one transform when it joins, not one per call.

@@ -619,3 +619,44 @@ void TestErrorBarGeometry::aGraphCapIsSymmetricInPixelsOnALogKeyAxis()
     QVERIFY2(std::abs((centre - left) - (right + 1 - centre)) <= 1.0,
              qPrintable(QStringLiteral("cap %1..%2 around %3").arg(left).arg(right).arg(centre)));
 }
+
+// A zero error maps both ends to the centre pixel, so the bar has no pixel direction of its own:
+// the cap must still lie across the axis the error runs along, wherever the frame puts that axis.
+void TestErrorBarGeometry::aZeroErrorCapLiesAcrossTheBarOnAVerticalKeyAxis()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    plot.xAxis->setRange(0, 10);
+    plot.yAxis->setRange(0, 10);
+    plot.replot();
+    for (const bool keyIsVertical : { false, true })
+        for (const bool alongKeys : { false, true })
+        {
+            QCPAxis* keyAxis = keyIsVertical ? plot.yAxis.get() : plot.xAxis.get();
+            QCPAxis* valueAxis = keyIsVertical ? plot.xAxis.get() : plot.yAxis.get();
+            const QCPDrawFrame frame { QCPTransform(keyAxis, valueAxis),
+                                       QCPRatioTransform(plot.axisRect()),
+                                       QRectF(plot.axisRect()->rect()) };
+            qcp::ErrorBarsCmd cmd;
+            cmd.centres = std::make_shared<const std::vector<QPointF>>(
+                std::vector<QPointF> { QPointF(5, 5) });
+            cmd.ends = std::make_shared<const std::vector<QPointF>>(
+                std::vector<QPointF> { QPointF(5, 5), QPointF(5, 5) });
+            cmd.alongKeys = alongKeys;
+            cmd.whiskerWidth = 10;
+            std::vector<QPointF> pixels;
+            qcpErrorBarPixels(frame, cmd, pixels);
+            QVERIFY(pixels.size() >= 2);
+            const QPointF cap = pixels[1] - pixels[0];
+            // The bar runs across the screen when the error's axis is horizontal: then the cap is
+            // vertical.
+            const bool barIsHorizontal = alongKeys != keyIsVertical;
+            const QString where = QString("key %1, error along %2")
+                                      .arg(keyIsVertical ? "vertical" : "horizontal",
+                                           alongKeys ? "keys" : "values");
+            QVERIFY2(std::abs(barIsHorizontal ? cap.x() : cap.y()) < 1e-9,
+                     qPrintable(where + ": the cap lies along the bar"));
+            QVERIFY2(std::abs(std::hypot(cap.x(), cap.y()) - 10.0) < 1e-9,
+                     qPrintable(where + ": the cap is not the whisker width"));
+        }
+}

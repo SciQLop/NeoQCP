@@ -485,9 +485,10 @@ QCP_LIB_DECL void setAxisRect(QCPPlottable& plottable, QCPAxisRect* rect);
 } // namespace qcp::ops
 
 /*!
-  The fluent handle of a plottable: what QCustomPlot::add<T>() returns. Each setter is a no-op on
-  a dead handle, marks the plottable dirty (one repaint per event-loop turn, however long the
-  chain) and returns the handle by value, so a chain never holds a reference to a temporary.
+  The fluent handle of a plottable: what QCustomPlot::add<T>() returns. On a dead handle each
+  setter reports one misuse and changes nothing. Otherwise it marks the plottable dirty (one repaint
+  per event-loop turn, however long the chain). Either way it returns the handle by value, so a
+  chain never holds a reference to a temporary.
 
   Contract for a plottable subclass T:
   - keep the T(QCPAxis* keyAxis, QCPAxis* valueAxis) constructor: add<T>() calls it;

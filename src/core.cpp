@@ -65,6 +65,7 @@
 #include "plottables/plottable-bars.h"
 #include "plottables/plottable-colormap.h"
 #include "plottables/plottable-colormap2.h"
+#include "plottables/plottable-errorbar.h"
 #include "plottables/plottable-graph.h"
 #include "plottables/plottable-histogram2d.h"
 #include "selectionrect.h"
@@ -1815,6 +1816,11 @@ bool QCustomPlot::detach(QCPPlottable* plottable)
         if (auto* tracer = qobject_cast<QCPItemTracer*>(item);
             tracer && tracer->graphRaw() == plottable)
             tracer->setGraph(nullptr);
+    // Error bars read their data plottable's points: they would keep drawing the taken one's.
+    for (QCPPlottable* other : std::as_const(mPlottables))
+        if (auto* bars = qobject_cast<QCPErrorBars*>(other);
+            bars && bars->dataPlottable().get() == plottable)
+            bars->detachDataPlottable();
     const QPointer<QCPPlottableGroup> group = unlistPlottable(plottable);
     plottable->moveToLayer(nullptr, false);
     plottable->setParentLayerable(nullptr);
@@ -2022,9 +2028,7 @@ bool QCustomPlot::detach(QCPItem* item)
     }
     for (QCPItemAnchor* anchor : item->mAnchors)
         anchor->mParentPlot = nullptr;
-    // The tracer caches the graph it follows: that graph belongs to the plot it is leaving.
-    if (auto* tracer = qobject_cast<QCPItemTracer*>(item))
-        tracer->setGraph(nullptr);
+    item->didLeavePlot();
     item->mParentPlot = nullptr;
     item->setParent(nullptr);
     clearGrabOf(item);

@@ -65,6 +65,8 @@ protected:
 
     //! The recording reads both lines' data and axes: a change to either makes it stale.
     [[nodiscard]] quint64 dependencyRevision() const override;
+    //! The lines belong to the plot it is leaving.
+    void didLeavePlot() override { setLines({ }, mFirstComponent, { }, mSecondComponent); }
 
 private:
     friend class TestFillBetween; //!< reads the recording count: a stale band is that bug

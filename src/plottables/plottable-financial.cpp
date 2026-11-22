@@ -606,13 +606,17 @@ QCPRange QCPFinancial::getValueRange(bool& foundRange, QCP::SignDomain inSignDom
   value passed as \a timeBinOffset doesn't need to be in the range encompassed by the \a time keys.
   It merely defines the mathematical offset/phase of the bins that will be used to process the
   data.
+
+  \a time and \a value of different sizes are misuse: one report, and an empty container.
 */
 QCPFinancialDataContainer QCPFinancial::timeSeriesToOhlc(const QVector<double>& time,
                                                          const QVector<double>& value,
                                                          double timeBinSize, double timeBinOffset)
 {
+    QCP_CHECK_OR_RETURN(qcp::sameSize(time, value), "time and value have different sizes",
+                        QCPFinancialDataContainer());
     QCPFinancialDataContainer data;
-    int count = qMin(time.size(), value.size());
+    const int count = time.size();
     if (count == 0)
         return QCPFinancialDataContainer();
 

@@ -515,3 +515,22 @@ void TestZoomIndicator::theIndicatorGoesWithItsRect()
     qcp::setMisuseHandler(previous);
     QCOMPARE(test_misuse::calls.size(), std::size_t(0));
 }
+
+void TestZoomIndicator::aTakenIndicatorForgetsTheOldInset()
+{
+    auto* raw = mIndicator.get();
+    auto taken = mPlot->take(mIndicator);
+    QVERIFY(taken);
+    QVERIFY2(!raw->inset(), "a taken indicator still points at the old plot's inset");
+    for (QObject* sender : std::initializer_list<QObject*> { mInset, mInset->xAxis().get(),
+                                                             mInset->yAxis().get() })
+        QVERIFY2(!QObject::disconnect(sender, nullptr, raw, nullptr),
+                 "a taken indicator still listens to the old plot's inset");
+
+    QCustomPlot other;
+    other.resize(300, 300);
+    auto moved = other.add(std::move(taken));
+    QVERIFY(moved);
+    other.replot();
+    QVERIFY2(moved->dataRect().isEmpty(), "the moved indicator draws the old plot's inset box");
+}

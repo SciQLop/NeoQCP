@@ -159,7 +159,7 @@ protected:
     bool canProduceContent() const override;
 
     void systemDidChange() override;
-    void didLeavePlot() override { disconnect(mListensToLayout); }
+    void didLeavePlot() override;
 
 private:
     [[nodiscard]] bool needsAnImageOfTheNewSize() const;

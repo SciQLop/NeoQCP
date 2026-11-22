@@ -477,6 +477,9 @@ protected:
     virtual void deselectEvent(bool* selectionStateChanged) override;
 
     // introduced virtual methods:
+    //! Called when a plot takes this item out, after its positions forgot that plot: a subclass
+    //! drops what it holds of the plot's other objects (a graph it follows, an inset it points at).
+    virtual void didLeavePlot() { }
     //! Called by \a position after its coordinates moved from \a before, as its last action, when
     //! \ref mPositionsSignal is set: an item whose properties read its positions signals them here.
     virtual void positionMoved(const QCPItemPosition* position, QPointF before)

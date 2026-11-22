@@ -24,6 +24,7 @@
 ****************************************************************************/
 
 #include "axistickertext.h"
+#include "../misuse.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPAxisTickerText
@@ -86,12 +87,14 @@ void QCPAxisTickerText::setTicks(const QMap<double, QString>& ticks)
 
   Sets the ticks that shall appear on the axis. The entries of \a positions correspond to the axis
   coordinates, and the entries of \a labels are the respective strings that will appear as tick
-  labels.
+  labels. Lists of different sizes are misuse: one report, and the ticks stay as they were.
 
   \see addTicks, addTick, clear
 */
 void QCPAxisTickerText::setTicks(const QVector<double>& positions, const QVector<QString>& labels)
 {
+    QCP_CHECK_OR_RETURN(qcp::sameSize(positions, labels),
+                        "positions and labels have different sizes");
     clear();
     addTicks(positions, labels);
 }
@@ -152,7 +155,7 @@ void QCPAxisTickerText::addTicks(const QMap<double, QString>& ticks)
 
   Adds the provided ticks to the ones already existing. The entries of \a positions correspond to
   the axis coordinates, and the entries of \a labels are the respective strings that will appear as
-  tick labels.
+  tick labels. Lists of different sizes are misuse: one report, and no tick is added.
 
   An alternative to manipulate ticks is to directly access the internal storage with the \ref ticks
   getter.
@@ -161,12 +164,9 @@ void QCPAxisTickerText::addTicks(const QMap<double, QString>& ticks)
 */
 void QCPAxisTickerText::addTicks(const QVector<double>& positions, const QVector<QString>& labels)
 {
-    if (positions.size() != labels.size())
-        qDebug() << Q_FUNC_INFO
-                 << "passed unequal length vectors for positions and labels:" << positions.size()
-                 << labels.size();
-    int n = qMin(positions.size(), labels.size());
-    for (int i = 0; i < n; ++i)
+    QCP_CHECK_OR_RETURN(qcp::sameSize(positions, labels),
+                        "positions and labels have different sizes");
+    for (int i = 0; i < positions.size(); ++i)
         mTicks.insert(positions.at(i), labels.at(i));
 }
 

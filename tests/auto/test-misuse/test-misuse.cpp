@@ -46,3 +46,24 @@ void TestMisuse::setMisuseHandlerReturnsPrevious()
 {
     QVERIFY(qcp::setMisuseHandler(other) == test_misuse::record);
 }
+
+void TestMisuse::textTickerRefusesUnequalLengths()
+{
+    QCPAxisTickerText ticker;
+    ticker.addTicks(QVector<double> { 1, 2, 3 }, QVector<QString> { "a", "b" });
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QVERIFY(ticker.ticks().isEmpty());
+
+    ticker.addTick(1, "kept");
+    ticker.setTicks(QVector<double> { 1, 2, 3 }, QVector<QString> { "a", "b" });
+    QCOMPARE(test_misuse::calls.size(), size_t(2));
+    QCOMPARE(ticker.ticks().value(1), QString("kept"));
+}
+
+void TestMisuse::ohlcBinningRefusesUnequalLengths()
+{
+    const QCPFinancialDataContainer binned
+        = QCPFinancial::timeSeriesToOhlc(QVector<double> { 0, 1, 2 }, QVector<double> { 5, 6 }, 1);
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QVERIFY(binned.isEmpty());
+}

@@ -29,4 +29,5 @@ private slots:
     void theLegendIconIsRecorded();
     void aCapIsSymmetricInPixelsOnALogKeyAxis();
     void aGraphCapIsSymmetricInPixelsOnALogKeyAxis();
+    void aZeroErrorCapLiesAcrossTheBarOnAVerticalKeyAxis();
 };

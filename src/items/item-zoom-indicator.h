@@ -109,6 +109,9 @@ protected:
 
     friend class TestZoomIndicator; // reads the recording's count
 
+    //! The inset belongs to the plot it is leaving: add() cannot be a way round setInset()'s check.
+    void didLeavePlot() override { setInset(nullptr); }
+
 private:
     // The property form of inset(): moc needs a pointer to read and write, the API is handles.
     [[nodiscard]] QCPAxisRect* insetRaw() const { return mInset.data(); }

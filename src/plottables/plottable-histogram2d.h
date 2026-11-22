@@ -153,6 +153,11 @@ protected:
     void colorMappingChanged() override;
 
     void systemDidChange() override { followAxisScales(); }
+    void didLeavePlot() override
+    {
+        disconnect(mKeyScaleLink);
+        disconnect(mValueScaleLink);
+    }
     bool pipelineBusy() const override { return mPipeline.isBusy(); }
     void setPipelineScheduler(QCPPipelineScheduler* scheduler) override
     {

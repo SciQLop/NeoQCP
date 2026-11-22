@@ -203,6 +203,10 @@ protected:
     double mWhiskerWidth;
     double mSymbolGap;
 
+    //! The data plottable belongs to the plot it is leaving: add() cannot be a way round
+    //! setDataPlottable()'s same-area check.
+    void didLeavePlot() override { detachDataPlottable(); }
+
     // reimplemented virtual methods:
     void draw(QCPDrawContext& context) const override;
     void drawLegendIcon(QCPDrawContext& icon) const override;

@@ -109,6 +109,7 @@ Reference: <a href="api/classQCPFinancial.html">QCPFinancial</a>.
 `QCPErrorBars` does not have keys or values of its own.
 It borrows them from another plottable, set with `setDataPlottable()`.
 That can be any plottable with one-dimensional data: `QCPGraph`, `QCPCurve`, `QCPBars`...
+Both must be in the same plot: when either one is taken out with `take()`, the error bars drop it and draw nothing until `setDataPlottable()` names another.
 
 ```{literalinclude} snippets/plottables.cpp
 :start-after: // [plottables_error_bars]
