@@ -58,9 +58,10 @@ void QCPColorMap2::systemDidChange()
 {
     followAxes();
     // A resize changes the axis rect's pixel size with no axis signal: the sharper image would
-    // never be asked for (the recording is reused, so draw() is not called again on its own). The
-    // plot is known only once this map has one, and an arriving map may already have listened.
-    if (mParentPlot && !mListensToLayout)
+    // never be asked for (the recording is reused, so draw() is not called again on its own). It
+    // listens to the plot it is in now: a move to another plot must drop the old plot's layout.
+    disconnect(mListensToLayout);
+    if (mParentPlot)
     {
         mListensToLayout = connect(mParentPlot, &QCustomPlot::afterLayout, this, [this]
         {

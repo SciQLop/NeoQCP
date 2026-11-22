@@ -988,6 +988,30 @@ void TestOwnership::movePolarGraphKeepsOneLegendRow()
     draw();
 }
 
+void TestOwnership::colourMapFollowsLayoutOfItsNewPlot()
+{
+    QCustomPlot other;
+    auto map = mPlot->add<QCPColorMap2>();
+    auto* raw = map.get();
+    auto taken = mPlot->take(map);
+    QVERIFY(other.add(std::move(taken)));
+
+    QVERIFY(!QObject::disconnect(mPlot, &QCustomPlot::afterLayout, raw, nullptr));
+    QVERIFY(QObject::disconnect(&other, &QCustomPlot::afterLayout, raw, nullptr));
+}
+
+void TestOwnership::itemBoundToAnotherPlotRebindsOnAdd()
+{
+    QCustomPlot other;
+    auto item = std::make_unique<QCPItemLine>();
+    item->start->setAxes(other.xAxis, other.yAxis);
+
+    auto handle = mPlot->add(std::move(item));
+    QVERIFY(handle);
+    QCOMPARE(handle->start->keyAxis(), mPlot->xAxis);
+    QCOMPARE(handle->start->valueAxis(), mPlot->yAxis);
+}
+
 void TestOwnership::destroyedSlotAddsDuringTeardown()
 {
     auto* plot = new QCustomPlot;

@@ -2030,6 +2030,17 @@ bool QCustomPlot::detach(QCPItem* item)
     return true;
 }
 
+namespace
+{
+// An item built by hand may name axes of a plot it never joined: they cannot carry it here.
+bool positionBoundElsewhere(const QCPItemPosition* position, const QCustomPlot* plot)
+{
+    const auto* area = position->area().get();
+    const auto* axis = position->keyAxis().get();
+    return (area && area->parentPlot() != plot) || (axis && axis->parentPlot() != plot);
+}
+} // namespace
+
 /*! \internal
 
   QCustomPlot::add(std::unique_ptr) for an item: the item joins this plot, clipped to \a rect unless
@@ -2046,6 +2057,15 @@ bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
     // they join with no area, and the positions that name no system stay unbound.
     QCPAxis* keyAxis = rect ? rect->xAxis() : nullptr;
     QCPAxis* valueAxis = rect ? rect->yAxis() : nullptr;
+    const auto needsBinding = [this](const QCPItemPosition* position)
+    {
+        const bool unbound = !position->system() && !position->keyAxis() && !position->valueAxis();
+        return unbound || positionBoundElsewhere(position, this);
+    };
+    // Every refusal comes before the first mutation: a refused item is left as it was.
+    const bool anyToBind = std::ranges::any_of(item->mPositions, needsBinding);
+    QCP_CHECK_OR_RETURN(!rect || !anyToBind || (keyAxis && valueAxis),
+                        "the area the item is placed in has no bottom and left axis", false);
     // registerItem's layer and colours signal: they wait until the item is in, as a slot may
     // delete it or the plot.
     const QCPEmissionScope scope(this);
@@ -2055,13 +2075,12 @@ bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
         anchor->mParentPlot = this;
     for (QCPItemPosition* position : item->mPositions)
     {
-        if (!position->system() && !position->keyAxis() && !position->valueAxis() && rect)
-        {
-            QCP_CHECK_OR_RETURN(keyAxis && valueAxis,
-                                "the area the item is placed in has no bottom and left axis", false);
+        const bool elsewhere = positionBoundElsewhere(position, this);
+        if (rect && needsBinding(position))
             position->setAxes(keyAxis, valueAxis);
-        }
-        if (!position->area() && rect)
+        else if (elsewhere)
+            position->setAxes(nullptr, nullptr);
+        if (rect && (elsewhere || !position->area()))
             position->setAxisRect(rect);
     }
     if (!registerItem(item))
