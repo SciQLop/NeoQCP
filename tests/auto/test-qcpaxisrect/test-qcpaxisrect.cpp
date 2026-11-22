@@ -2868,6 +2868,20 @@ void TestQCPAxisRect::aTitleAfterAnApplicationFontChangeStaysScaled()
   QCOMPARE(titleSize, labelSize * 1.2);
 }
 
+void TestQCPAxisRect::aTitleWithoutATopAxisDrawsTheThemeForeground()
+{
+  std::unique_ptr<QCPTheme> dark(QCPTheme::dark());
+  mPlot->setTheme(dark.get());
+
+  QCPAxisRect *ar = mPlot->axisRect();
+  ar->removeAxis(ar->axis(QCPAxis::atTop).get());
+  ar->setTitle(QStringLiteral("title"));
+  mPlot->replot();
+  QCOMPARE(ar->titleElement()->textColor(), dark->foreground());
+
+  mPlot->setTheme(nullptr);
+}
+
 void TestQCPAxisRect::aTitleElementHearsADoubleClick()
 {
   QCPAxisRect *ar = mPlot->axisRect();

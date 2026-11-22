@@ -46,6 +46,7 @@ private slots:
   void aCentredTextIsHitWhereItIsDrawn();
   void titlesInARowAlign();
   void aTitleAfterAnApplicationFontChangeStaysScaled();
+  void aTitleWithoutATopAxisDrawsTheThemeForeground();
   void anInsetSitsInTheParentsAxisRatio();
   void anInsetFollowsItsParent();
   void anInsetDiesWithItsParent();

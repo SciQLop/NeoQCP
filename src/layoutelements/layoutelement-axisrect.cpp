@@ -1450,9 +1450,11 @@ void QCPAxisRect::styleTitle()
         font.setPointSizeF(font.pointSizeF() * 1.2);
     else
         font.setPixelSize(qRound(font.pixelSize() * 1.2));
+    const QColor themed = mParentPlot ? mParentPlot->themeForeground() : QColor();
     const QColor color = mTitleStyle.color.isValid()
                              ? mTitleStyle.color
-                             : (top ? top->labelColor() : QColor(Qt::black));
+                             : (top ? top->labelColor()
+                                    : (themed.isValid() ? themed : QColor(Qt::black)));
     if (mTitle->font() != font)
         mTitle->setFont(font);
     if (mTitle->textColor() != color)
