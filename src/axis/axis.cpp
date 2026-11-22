@@ -2116,6 +2116,8 @@ void QCPAxis::wheelEvent(QWheelEvent* event)
 
 
     const double delta = event->angleDelta().y();
+    if (delta == 0) // no step asked for: a zoom that changes no range is no answer
+        return;
     const QPointF pos = event->position();
 
     const double wheelSteps = delta / 120.0;

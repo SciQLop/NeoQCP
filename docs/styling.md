@@ -125,7 +125,8 @@ intervals, waterfalls, financial charts, statistical boxes and error bars.
 - A theme change recolours the plottables that take their colour from the cycle, and leaves the others
   alone. `cycleIndex()` says which colour a plottable takes; removing a plottable leaves the others on
   theirs.
-- The colour is read at draw time, so a plottable added before a theme change still follows it.
+- The colour is copied when the plottable joins the rect, and again at every theme change, so a
+  plottable added before a theme change follows it.
 
 ## Pens and brushes
 

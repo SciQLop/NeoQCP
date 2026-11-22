@@ -879,8 +879,10 @@ void QCPGraph::syncComponentCount(const QCPMultiDataSource* source)
         mComponents.resize(newCount);
         for (int i = oldCount; i < newCount; ++i) {
             auto& c = mComponents[i];
-            QColor color = cycleColor(i);
-            c.pen = QPen(color, 0);
+            // The first column takes the slot the empty graph reserved; a later one takes the
+            // area's next, so a plottable added in between never shares its colour.
+            c.cycleOffset = i == 0 ? 0 : takeCycleOffset();
+            c.pen = QPen(cycleColor(c.cycleOffset), mPen.widthF());
             c.selectedPen = defaultSelectedPen(c.pen);
             c.name = defaultComponentName(i);
             c.lineStyle = mLineStyle;
@@ -2692,7 +2694,7 @@ void QCPGraph::recordLegendSegment(QCPDrawContext& icon, const QCPGraphComponent
 QCPGraphComponent QCPGraph::firstComponentStyle() const
 {
     QCPGraphComponent style;
-    style.pen = mExplicitPen.value_or(QPen(cycleColor(0), 0));
+    style.pen = mExplicitPen.value_or(QPen(cycleColor(0), mPen.widthF()));
     style.lineStyle = mLineStyle;
     if (mExplicitScatterStyle)
         style.scatterStyle = *mExplicitScatterStyle;

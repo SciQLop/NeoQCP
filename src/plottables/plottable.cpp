@@ -875,7 +875,24 @@ void QCPPlottable::joinCycle(QCPArea* area)
     }
     mCycleIndex = area->nextCycleIndex();
     area->advanceCycleIndices(mCycleSlots);
+    cycleJoined();
     applyCycleColors();
+}
+
+/*! \internal
+
+  The cycle offset of a column that arrives after the plottable joined: the area's next index, so a
+  plottable added between this one and its data never shares its colour.
+*/
+int QCPPlottable::takeCycleOffset()
+{
+    QCPArea* own = area().get();
+    if (!own)
+        return mCycleSlots++;
+    const int offset = own->nextCycleIndex() - qMax(0, mCycleIndex);
+    own->advanceCycleIndices(1);
+    ++mCycleSlots;
+    return offset;
 }
 
 /*! \internal
@@ -905,12 +922,14 @@ void QCPPlottable::applyCycleColors()
 {
     if (cycleSlots() <= 0) // the colour it draws is its own, whatever the cycle says
         return;
+    bool moved = false;
     if (mPenThemed)
     {
         const QColor color = cycleColor();
         if (mPen.color() != color)
         {
             mPen.setColor(color);
+            moved = true;
             qcpEmit(this, mParentPlot, &QCPPlottable::penChanged, mPen);
         }
     }
@@ -921,9 +940,12 @@ void QCPPlottable::applyCycleColors()
         if (mBrush.color() != color)
         {
             mBrush.setColor(color);
+            moved = true;
             qcpEmit(this, mParentPlot, &QCPPlottable::brushChanged, mBrush);
         }
     }
+    if (!moved)
+        return; // a theme change that names no new colour for this plottable repaints nothing
     cycleColorsChanged();
     update();
 }
@@ -1274,6 +1296,9 @@ void QCPPlottable::pixelsToCoords(const QPointF& pixelPos, double& key, double& 
   multiple plottables in their entirety by multiple calls to rescaleAxes where the first call has
   \a onlyEnlarge set to false (the default), and all subsequent set to true.
 
+  The fit is an answer to "which range", as setRange is: the axes it fits stop following their
+  data, so a fit that differs from the replot's is not undone by the next replot.
+
   \see rescaleKeyAxis, rescaleValueAxis, QCustomPlot::rescaleAxes, QCPAxis::rescale
 */
 void QCPPlottable::rescaleAxes(bool onlyEnlarge) const
@@ -1303,9 +1328,9 @@ void QCPPlottable::rescaleKeyAxis(bool onlyEnlarge) const
     bool foundRange;
     const QCPRange newRange = getKeyRange(foundRange, signDomain);
     if (foundRange)
-        keyAxis->setFittedRange(qcp::fittedRange(keyAxis->scale(), newRange, keyAxis->range(),
-                                                 keyAxis->receivingMargin(), onlyEnlarge,
-                                                 stickyValues(QCPDrawnSide::Key)));
+        keyAxis->setRange(qcp::fittedRange(keyAxis->scale(), newRange, keyAxis->range(),
+                                           keyAxis->receivingMargin(), onlyEnlarge,
+                                           stickyValues(QCPDrawnSide::Key)));
 }
 
 /*!
@@ -1335,10 +1360,9 @@ void QCPPlottable::rescaleValueAxis(bool onlyEnlarge, bool inKeyRange) const
     const QCPRange newRange = getValueRange(foundRange, signDomain,
                                             inKeyRange && keyAxis ? keyAxis->range() : QCPRange());
     if (foundRange)
-        valueAxis->setFittedRange(qcp::fittedRange(valueAxis->scale(), newRange,
-                                                   valueAxis->range(),
-                                                   valueAxis->receivingMargin(), onlyEnlarge,
-                                                   stickyValues(QCPDrawnSide::Value)));
+        valueAxis->setRange(qcp::fittedRange(valueAxis->scale(), newRange, valueAxis->range(),
+                                             valueAxis->receivingMargin(), onlyEnlarge,
+                                             stickyValues(QCPDrawnSide::Value)));
 }
 
 QVector<double> QCPPlottable::stickyValues(QCPDrawnSide side) const

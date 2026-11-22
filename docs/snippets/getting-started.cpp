@@ -21,6 +21,7 @@ DOC_SNIPPET(first_plot, 600, 360)
 DOC_SNIPPET(first_plot_interactive, 600, 360)
 {
     // [first_plot_interactive]
+    using namespace QCP::Literals;
     QVector<double> t(500), signal(500);
     for (int i = 0; i < 500; ++i)
     {
@@ -30,7 +31,7 @@ DOC_SNIPPET(first_plot_interactive, 600, 360)
     customPlot->add<QCPGraph>()
         .setData(t, signal)
         .setName("damped sine")
-        .setPen(QPen(QColor(31, 119, 180), 2));
+        .setPenWidth(2_px);
     customPlot->legend->setVisible(true);
     // Drag to pan, wheel to zoom, click to select.
     customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom | QCP::iSelectPlottables);

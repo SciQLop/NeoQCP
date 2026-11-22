@@ -85,8 +85,10 @@ QCPPolarGraph::QCPPolarGraph(QCP::Capabilities required)
         , mScatterStyle()
         , mPeriodic(true)
 {
-    setPen(QPen(Qt::blue, 0));
-    setBrush(Qt::NoBrush);
+    // Written through the members: the cycle colours the pen, and only a pen a user names is
+    // theirs (a polar graph draws in the rect's cycle like any line).
+    mPen = QPen(Qt::black, 0);
+    mBrush = Qt::NoBrush;
 }
 
 qcp::HandleFor<QCPPolarAxisAngular> QCPPolarGraph::angularAxis() const
@@ -221,7 +223,7 @@ void QCPPolarGraph::rescaleKeyAxis(bool onlyEnlarge) const
             newRange.lower = center - keyAxis->range().size() / 2.0;
             newRange.upper = center + keyAxis->range().size() / 2.0;
         }
-        keyAxis->setFittedRange(newRange);
+        keyAxis->setRange(newRange);
     }
 }
 
@@ -261,7 +263,7 @@ void QCPPolarGraph::rescaleValueAxis(bool onlyEnlarge, bool inKeyRange) const
                 newRange.upper = center * factor;
             }
         }
-        valueAxis->setFittedRange(newRange);
+        valueAxis->setRange(newRange);
     }
 }
 

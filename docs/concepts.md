@@ -105,8 +105,9 @@ Getters that return several objects return a `QList` of handles.
 Setters still take a `QList<T*>`.
 `qcp::pointers(list)` turns the first into the second.
 
-A getter of one object, or of a list of one kind, hands out a fluent handle: `axisRect()`,
-`xAxis()`, `axes()`, `addAxis()` and `addAxes()` all return one, so their setters chain without a
+A getter of one object hands out a fluent handle whenever the type is complete where the getter is
+declared: `axisRect()`, `xAxis()`, `axes()`, `addAxis()`, `addAxes()`, `plottable(i)`, `item(i)`,
+`titleElement()`, `keyAxis()` and `colorScale()` all return one, so their setters chain without a
 `->`:
 
 ```cpp
@@ -115,8 +116,14 @@ for (auto axis : customPlot->axisRect()->axes())
     axis.setVisible(false);
 ```
 
-`allAxes()` is the exception. An axis rect can hold cartesian and polar axes at once, so that list
-mixes kinds and hands out plain handles.
+Lists hand out plain handles, whatever their kind: `axisRects()`, `selectedGraphs()`,
+`QCPAxisRect::graphs()`. `allAxes()` could not be otherwise, since it mixes cartesian and polar axes.
+
+A few single-object getters stay plain for one reason: their type is not complete where the getter
+is declared, and including the header that completes it would close an include cycle.
+`QCPAxis::axisRect()` (the rect header includes the axis one), `QCustomPlot::graph()` (the 1D
+plottable header includes the plot's), `QCPItemTracer::graph()`, `QCPBars::barsGroup()`,
+`QCPPlottableGroupLegendItem::group()` and `QCPLegendItem::parentLegend()` are the ones.
 
 Some getters stay raw, each for one reason:
 

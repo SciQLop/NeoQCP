@@ -888,9 +888,13 @@ void QCPAxisRect::zoom(const QRectF& pixelRect, const QList<QCPAxis*>& affectedA
                         ? QCPRange(pixelRect.left(), pixelRect.right())
                         : QCPRange(pixelRect.top(), pixelRect.bottom());
                     QCPAxis* target = axis->moveTarget(); // a linked axis zooms its source
-                    target->setRange(
-                        target->pixelToCoord(axis->pixelOnMoveTarget(pixelRange.lower)),
-                        target->pixelToCoord(axis->pixelOnMoveTarget(pixelRange.upper)));
+                    const double lower
+                        = target->pixelToCoord(axis->pixelOnMoveTarget(pixelRange.lower));
+                    const double upper
+                        = target->pixelToCoord(axis->pixelOnMoveTarget(pixelRange.upper));
+                    if (target->scale().sanitized(QCPRange(lower, upper)) == target->range())
+                        return; // a rect with no span is no answer: the axis keeps following
+                    target->setRange(lower, upper);
                 });
 }
 
@@ -1169,11 +1173,6 @@ QCPColorScale* QCPAxisRect::usedColorScale() const
     return shown ? mColorScale.data() : nullptr;
 }
 
-/*! \internal
-
-  The width a vertical scale takes in a left or right margin, or the height a horizontal scale
-  takes in a top or bottom margin, its own margins included.
-*/
 /*! \fn void QCPAxisRect::colorScaleGapChanged(QCP::PixelLength gap)
 
   Emitted when the space between the data rect and this rect's own colour bar changes, by
@@ -1181,7 +1180,8 @@ QCPColorScale* QCPAxisRect::usedColorScale() const
 */
 void QCPAxisRect::setColorScaleGap(QCP::PixelLength gap)
 {
-    QCP_CHECK_OR_RETURN(gap.px >= 0.0, "a colour scale gap is zero or more");
+    QCP_CHECK_OR_RETURN(std::isfinite(gap.px) && gap.px >= 0.0,
+                        "a colour scale gap is zero or more");
     if (gap.px == mColorScaleGap.px)
         return;
     mColorScaleGap = gap;
@@ -1189,6 +1189,11 @@ void QCPAxisRect::setColorScaleGap(QCP::PixelLength gap)
     qcpEmit(this, mParentPlot, &QCPAxisRect::colorScaleGapChanged, this->colorScaleGap());
 }
 
+/*! \internal
+
+  The width a vertical scale takes in a left or right margin, or the height a horizontal scale
+  takes in a top or bottom margin, its own margins included.
+*/
 int QCPAxisRect::colorScaleExtent() const
 {
     if (!mColorScale)
@@ -2202,24 +2207,30 @@ void QCPAxisRect::zoomAxesAt(const QPointF& pos, double horizontalFactor, double
 void QCPAxisRect::wheelEvent(QWheelEvent* event)
 {
     PROFILE_HERE_N("QCPAxisRect::wheelEvent");
-    // A browser pinch can come with a pixel delta only.
-    const double delta
-        = event->angleDelta().y() != 0 ? event->angleDelta().y() : event->pixelDelta().y();
     const QPointF pos = event->position();
 
     // With gestures, a swipe pans; a pinch arrives as Ctrl+wheel and zooms below.
     if (mParentPlot->interactions().testFlag(QCP::iGestures)
         && !event->modifiers().testFlag(Qt::ControlModifier))
     {
+        const QPointF pixels = swipePixels(event);
+        if (pixels.isNull()) // a swipe that moves nothing is no answer: the axis keeps following
+            return;
         if (mParentPlot->interactions().testFlag(QCP::iRangeDrag))
         {
             const QPointer<QCPAxisRect> alive(this); // a rangeChanged slot may delete this rect
-            panByPixels(swipePixels(event));
+            panByPixels(pixels);
             if (alive)
                 mParentPlot->replot(QCustomPlot::rpQueuedReplot);
         }
         return;
     }
+
+    // A browser pinch can come with a pixel delta only.
+    const double delta
+        = event->angleDelta().y() != 0 ? event->angleDelta().y() : event->pixelDelta().y();
+    if (delta == 0) // no step asked for: a zoom that changes no range is no answer
+        return;
 
     // Mouse range zooming interaction:
     if (mParentPlot->interactions().testFlag(QCP::iRangeZoom))

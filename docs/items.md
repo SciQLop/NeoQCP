@@ -339,7 +339,7 @@ A recorded command can name what it draws.
 ## Selection and layers
 
 Items are selectable by default.
-Turn on `QCP::iSelectItems` with `setInteractions()` to let the user click them.
+Turn on `QCP::iSelectItems` with `setInteraction(QCP::iSelectItems, true)` to let the user click them; the call adds the flag to the defaults, so the plot still pans and zooms.
 The plot then emits `itemClick()` and `itemDoubleClick()`.
 {doc}`interactions` has the details.
 

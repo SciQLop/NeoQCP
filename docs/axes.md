@@ -73,10 +73,10 @@ The first range the code or the mouse asks for is taken as the answer, and the a
 ```
 
 - `setAutoscale(true)` starts following again, from the next replot; the range does not move at the call.
-- `rescale()` and `rescaleAxes()` fit now and leave the flag as it is: an explicit refit is not a reason to stop following the next data.
+- `rescale()`, `rescaleAxes()` and a plottable's `rescaleAxes()` fit now and stop the follow, like any other range the code asks for: the fitted range is an answer, and later data leaves it alone. `setAutoscale(true)` starts following again.
 - `setScale()` is not a range answer either: a logarithmic axis still follows its data.
 - A linked axis follows its source's answer. A range that arrives through the link is not a range set on the follower; setting a range on the follower, or dragging it, answers for the pair.
-- Only the visible plottables take part in the fit, as in `rescale(true)`.
+- Only the visible plottables take part in the fit, as in `rescale(true)`, so hiding one refits the axis without it and the view jumps to the visible data.
 - A polar plot's angular axis never fits: it shows the whole turn. Its radial axis does.
 
 ## The margin a fit leaves

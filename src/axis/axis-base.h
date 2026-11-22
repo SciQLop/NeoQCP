@@ -179,9 +179,6 @@ public:
     Q_INVOKABLE void rescale(bool onlyVisiblePlottables = true);
     //! rescale(), leaving \a margin on each side instead of this axis' rescaleMargin().
     Q_INVOKABLE void rescale(bool onlyVisiblePlottables, double margin);
-    // A range a fit computed: the axis keeps following its data, where a range the code or the
-    // mouse asks for stops it.
-    void setFittedRange(const QCPRange& range);
     //! The margin of the axis that receives a fit through this one: an identity follower's source,
     //! this axis otherwise.
     [[nodiscard]] double receivingMargin() const;
@@ -327,6 +324,9 @@ protected:
     // The plottables raw: rescale() walks them per axis, so it reads this one (K8).
     QList<QCPPlottable*> plottablesRaw() const;
 
+    // The fit rescale() runs, leaving the flag alone: the replot asks for it too, and that is no
+    // answer to "which range".
+    void fitData(bool onlyVisiblePlottables, double margin);
     // The tail of rescale(): stores the fitted \a range widened by \a margin and clamped to the
     // \a sticky values of the fit, or, when it is not usable (a constant plottable has a zero-size
     // range), recentres the current range on it.

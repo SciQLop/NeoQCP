@@ -50,7 +50,7 @@ int main(int argc, char** argv)
                          .setBrush(blue)
                          .setSelectable(QCP::stSingleData);
 
-    plot.setInteractions(QCP::iSelectPlottables);
+    plot.setInteraction(QCP::iSelectPlottables, true); // keeps pan and zoom
     plot.legend->setVisible(true);
     ax->xAxis()->setLabel("month");
     plot.show();

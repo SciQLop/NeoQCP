@@ -384,6 +384,11 @@ protected:
     //! Takes \a count colours from the area's cycle when the plottable grows a component: the
     //! counter only moves forward, so a removed component's colour is not handed out again.
     void reserveCycleSlots(int count);
+    // The cycle offset a column that arrives now takes: the area's next index, so a plottable added
+    // between this one and its data never shares its colour.
+    [[nodiscard]] int takeCycleOffset();
+    //! What a plottable with columns of its own renumbers when it joins an area: their offsets.
+    virtual void cycleJoined() { }
     //! Re-reads the cycle after a theme change: the components (and the pen, when it is the
     //! cycle's) take their colours again. An explicit pen or brush is left alone.
     virtual void cycleColorsChanged() {}
@@ -570,6 +575,12 @@ public:
         return this->apply([&](T& p) { p.setBrush(brush); });
     }
     //! Chains \ref QCPPlottable::setSelectable.
+    //! Chains \ref QCPLine::setPenWidth, on a plottable that draws lines.
+    Ret setPenWidth(QCP::PixelLength width)
+        requires requires(T& p, QCP::PixelLength w) { p.setPenWidth(w); }
+    {
+        return this->apply([&](T& p) { p.setPenWidth(width); });
+    }
     Ret setSelectable(QCP::SelectionType selectable)
     {
         return this->apply([&](T& p) { p.setSelectable(selectable); });

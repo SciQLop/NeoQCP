@@ -111,6 +111,7 @@ DOC_SNIPPET(gallery_space_weather, 800, 560)
 DOC_SNIPPET(gallery_ten_million_points, 800, 520)
 {
     // [gallery_ten_million_points]
+    using namespace QCP::Literals;
     const int n = 10'000'000;   // 10 000 s at 1 kHz
     std::vector<double> t(n);
     std::vector<float> v(n);
@@ -132,7 +133,7 @@ DOC_SNIPPET(gallery_ten_million_points, 800, 520)
 
     auto overview = customPlot->add<QCPGraph>();
     overview->setDataSource(source);
-    overview->setPenWidth(1);
+    overview->setPenWidth(1_px);
     auto ax = customPlot->axisRect();
     ax->xAxis().setRange(0, 10000);
     ax->yAxis().setRange(-2, 4.5);

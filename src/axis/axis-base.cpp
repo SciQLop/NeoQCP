@@ -591,7 +591,11 @@ void QCPAxisBase::applyRescaleMargin(double fraction)
   Only the plottables whose visibility is set to true are used, as the fit every replot makes
   does; pass \a onlyVisiblePlottables false to include the hidden ones.
 
-  \see QCPPlottable::rescaleAxes, QCustomPlot::rescaleAxes
+  A fit asked for from code is an answer to "which range", as setRange is: the axis stops
+  following its data, so a fit that differs from the replot's (a window, another margin, the hidden
+  plottables) is not undone by the next replot. The replot's own fit leaves the flag alone.
+
+  \see QCPPlottable::rescaleAxes, QCustomPlot::rescaleAxes, setAutoscale
 */
 void QCPAxisBase::rescale(bool onlyVisiblePlottables)
 {
@@ -617,6 +621,17 @@ void QCPAxisBase::rescale(bool onlyVisiblePlottables, double margin)
 {
     QCP_CHECK_OR_RETURN(qcp::validRescaleMargin(margin),
                         "a rescale margin is a fraction: finite and not negative", );
+    fitData(onlyVisiblePlottables, margin);
+    applyAutoscale(false);
+}
+
+/*! \internal
+
+  The fit rescale() asks for, without its answer: \ref fitAutoscalingAxes runs the same fit on
+  every replot and must leave the axis following its data.
+*/
+void QCPAxisBase::fitData(bool onlyVisiblePlottables, double margin)
+{
     QCPAxisBase* target = isIdentityFollower() ? mLink->source.data() : this;
     const QCP::SignDomain signDomain = target->mScale.isLog()
         ? (target->mRange.upper < 0 ? QCP::sdNegative : QCP::sdPositive)
@@ -712,16 +727,7 @@ void QCPAxisBase::rescaleTo(const QCPRange& range, bool haveRange, double margin
 {
     if (!haveRange)
         return;
-    setFittedRange(qcp::fittedRange(mScale, range, mRange, margin, false, sticky));
-}
-
-/*!
-  Stores a range a fit computed, the flag untouched: a plottable that refits its axis keeps it
-  following the data, where \ref setRange stops it.
-*/
-void QCPAxisBase::setFittedRange(const QCPRange& range)
-{
-    commitRange(range, false);
+    commitRange(qcp::fittedRange(mScale, range, mRange, margin, false, sticky), false);
 }
 
 /*! \internal

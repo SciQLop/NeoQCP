@@ -3684,7 +3684,7 @@ void QCustomPlot::fitAutoscalingAxes()
     {
         if (!axis || !axis->autoscale() || axis->linkSource() || axis->fitIsCurrent())
             continue;
-        axis->rescale();
+        axis->fitData(true, axis->receivingMargin());
         if (axis) // a rangeChanged slot may delete it
             axis->markFitCurrent();
     } // a rangeChanged slot may delete the other axes
@@ -4738,7 +4738,8 @@ void QCustomPlot::mouseMoveEvent(QMouseEvent* event)
 
     if (mSelectionRect && mSelectionRect->isActive())
         mSelectionRect->moveSelection(event);
-    else if (mMouseEventLayerable) // call event of affected layerable:
+    else if (mMouseEventLayerable && mMouseHasMoved) // a press that jitters is still a click, and
+                                                     // a click moves no range
         mMouseEventLayerable->mouseMoveEvent(event, mMousePressPos);
 
     event->accept(); // in case QCPLayerable reimplementation manipulates event accepted state. In

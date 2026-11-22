@@ -67,8 +67,11 @@ DOC_SNIPPET(interactions_select, 600, 360)
     ax->line(x, b, { .pen = QPen(QColor(255, 127, 14)), .name = "cos / 2" });
     customPlot->legend->setVisible(true);
 
-    customPlot->setInteractions(QCP::iSelectPlottables | QCP::iSelectAxes | QCP::iSelectLegend
-                                | QCP::iMultiSelect);
+    // A select flag is added to the defaults (pan and zoom), never set in their place.
+    customPlot->setInteraction(QCP::iSelectPlottables, true);
+    customPlot->setInteraction(QCP::iSelectAxes, true);
+    customPlot->setInteraction(QCP::iSelectLegend, true);
+    customPlot->setInteraction(QCP::iMultiSelect, true);
     customPlot->setMultiSelectModifier(Qt::ShiftModifier);
     // What a click on the first graph, then a shift-click on the x axis, leaves selected:
     first->setSelection(QCPDataSelection(QCPDataRange(0, first->dataCount())));
@@ -99,7 +102,7 @@ DOC_SNIPPET(interactions_selection_types, 600, 360)
     graph->setSelectionDecorator(decorator); // the graph owns it now
 
     graph->setSelection(QCPDataSelection(QCPDataRange(20, 36)));
-    customPlot->setInteractions(QCP::iSelectPlottables);
+    customPlot->setInteraction(QCP::iSelectPlottables, true);
     // [/interactions_selection_types]
 }
 
@@ -146,7 +149,8 @@ DOC_SNIPPET(interactions_selection_rect, 600, 360)
     cloud->selectionDecorator()->setScatterStyle(
         QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(214, 39, 40), 5), QCPScatterStyle::spPen);
 
-    customPlot->setInteractions(QCP::iSelectPlottables | QCP::iMultiSelect);
+    customPlot->setInteraction(QCP::iSelectPlottables, true);
+    customPlot->setInteraction(QCP::iMultiSelect, true);
     customPlot->setSelectionRectMode(QCP::srmSelect);
     customPlot->selectionRect()->setBrush(QColor(31, 119, 180, 30));
 

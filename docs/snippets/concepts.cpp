@@ -5,6 +5,7 @@
 DOC_SNIPPET(concepts_anatomy, 720, 480)
 {
     // [concepts_anatomy]
+    using namespace QCP::Literals;
     QVector<double> x(200), y(200);
     for (int i = 0; i < 200; ++i)
     {
@@ -14,7 +15,7 @@ DOC_SNIPPET(concepts_anatomy, 720, 480)
     auto graph = customPlot->add<QCPGraph>()
         .setData(x, y)
         .setName("plottable: QCPGraph")
-        .setPen(QPen(QColor(31, 119, 180), 2));
+        .setPenWidth(2_px);
     customPlot->legend->setVisible(true);
 
     // Show all four axes; the top and right ones follow the bottom and left ones.

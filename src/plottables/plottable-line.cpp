@@ -30,6 +30,9 @@ QCPLine::QCPLine(QCP::Capabilities required) : QCPColorMapped(false, required)
     // the members, not the setters: the subclasses are not constructed yet.
     mGradient = QCPColorGradient(QCPColorGradient::gpJet);
     mDataRange = QCPRange(0, 1);
+    // A line draws its components at a cosmetic width until a width is asked for, and a column
+    // that arrives later copies this one: the base's default pen is one pixel wide.
+    mPen.setWidthF(0);
 }
 
 QCPLine::~QCPLine() = default;
@@ -146,15 +149,15 @@ void QCPLine::setBrush(const QBrush& brush)
   Sets the width of every pen the line draws with, keeping their colours: a line that took its
   colours from the cycle stays on them, and one with a pen of its own keeps that pen's colour.
 */
-void QCPLine::setPenWidth(qreal width)
+void QCPLine::setPenWidth(QCP::PixelLength width)
 {
-    QCP_CHECK_OR_RETURN(std::isfinite(width) && width >= 0.0, "a pen width is zero or more");
-    const bool penMoved = mPen.widthF() != width;
-    mPen.setWidthF(width);
+    QCP_CHECK_OR_RETURN(std::isfinite(width.px) && width.px >= 0.0, "a pen width is zero or more");
+    const bool penMoved = mPen.widthF() != width.px;
+    mPen.setWidthF(width.px);
     if (mExplicitPen)
-        mExplicitPen->setWidthF(width);
+        mExplicitPen->setWidthF(width.px);
     for (auto& c : mComponents) {
-        c.pen.setWidthF(width);
+        c.pen.setWidthF(width.px);
         c.selectedPen = defaultSelectedPen(c.pen);
     }
     lineChanged();
@@ -167,13 +170,18 @@ int QCPLine::cycleSlots() const
     return qMax(1, static_cast<int>(mComponents.size()));
 }
 
+void QCPLine::cycleJoined()
+{
+    for (int i = 0; i < mComponents.size(); ++i)
+        mComponents[i].cycleOffset = i;
+}
+
 void QCPLine::cycleColorsChanged()
 {
-    for (int i = 0; i < mComponents.size(); ++i) {
-        QCPGraphComponent& c = mComponents[i];
+    for (QCPGraphComponent& c : mComponents) {
         if (!c.themed)
             continue;
-        c.pen.setColor(cycleColor(i));
+        c.pen.setColor(cycleColor(c.cycleOffset));
         c.selectedPen = defaultSelectedPen(c.pen);
     }
     lineChanged();

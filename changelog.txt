@@ -1080,8 +1080,12 @@ The range follows the data until a range is asked for.
         plottables drawn on it, with the fit and margin of rescale(). 2.x left every axis at 0 to 5
         until the code or the user fitted it.
   - The first setRange(), setRangeLower(), setRangeUpper(), moveRange(), scaleRange(), drag, wheel
-        zoom or rubber band is taken as the answer and stops the fit. rescale() and rescaleAxes()
-        fit now and leave the flag alone; setAutoscale(true) fits again from the next replot.
+        zoom or rubber band is taken as the answer and stops the fit. rescale(), rescaleAxes() and a
+        plottable's rescaleAxes() fit now and stop it too: a fitted range is an answer, and later
+        data leaves it alone. setAutoscale(true) starts following again.
+  - A press that moves less than the drag threshold is still a click and pans nothing, and a gesture
+        that changes no range (a zero wheel step, a rubber band with no span) is no answer: the axis
+        keeps following.
   - A linked axis follows its source's answer, and only the visible plottables take part in the fit,
         which is also rescaleAxes()'s default now.
   - A replot fits only the axes whose data, scale or margin moved since the last fit, so a picture

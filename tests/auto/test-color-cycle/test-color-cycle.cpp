@@ -3,6 +3,8 @@
 #include "qcustomplot.h"
 #include "datasource/soa-multi-datasource.h"
 #include "misuse-recorder.h"
+#include "polar/polar-area.h"
+#include "polar/polargraph.h"
 #include <cmath>
 #include <memory>
 
@@ -146,6 +148,12 @@ void TestColorCycle::aWidthWinsOnAGivenPen()
     QCOMPARE(red->pen().color(), QColor(Qt::red));
     QCOMPARE(red->pen().widthF(), 3.0);
     QCOMPARE(red->component(0).pen.widthF(), 3.0);
+
+    // The width is a setter like any other: the handle chains it.
+    const auto chained = lineOn(plot.axisRect().get()).setPenWidth(4_px);
+    QVERIFY(chained);
+    QCOMPARE(chained->pen().widthF(), 4.0);
+    QCOMPARE(chained->pen().color(), cycleAt(plot, 1));
 }
 
 void TestColorCycle::aMultiColumnGraphTakesOneSlotPerColumn()
@@ -302,8 +310,8 @@ void TestColorCycle::aWidthOutOfRangeIsReported()
     const qreal width = line->pen().widthF();
     const auto previous = qcp::setMisuseHandler(test_misuse::record);
     test_misuse::calls.clear();
-    line->setPenWidth(-1.0);
-    line->setPenWidth(std::nan(""));
+    line->setPenWidth(-1.0_px);
+    line->setPenWidth(QCP::PixelLength { std::nan("") });
     qcp::setMisuseHandler(previous);
 
     QCOMPARE(test_misuse::calls.size(), std::size_t(2));
@@ -351,4 +359,52 @@ void TestColorCycle::anEqualBrushStillBecomesExplicit()
     other.setColorCycle({ QColor(Qt::magenta), QColor(Qt::cyan) });
     plot.setTheme(&other);
     QCOMPARE(bars->brush().color(), shown);
+}
+
+void TestColorCycle::aPolarGraphTakesTheCycle()
+{
+    QCustomPlot plot;
+    plot.plotLayout()->clear();
+    auto* area = new QCPPolarArea(&plot);
+    plot.plotLayout()->addElement(0, 0, area);
+    QCPPolarGraph* graph = area->add<QCPPolarGraph>().get();
+    QVERIFY(graph);
+
+    QCOMPARE(graph->cycleIndex(), 0);
+    QCOMPARE(graph->pen().color(), cycleAt(plot, 0));
+    QCOMPARE(graph->pen().widthF(), 0.0);
+}
+
+void TestColorCycle::aGraphReservesItsColumnsWhenTheSourceArrives()
+{
+    using Source = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
+    QCustomPlot plot;
+    QCPAxisRect* rect = plot.axisRect().get();
+    QCPGraph* graph = rect->add<QCPGraph>().get();
+    graph->setDataSource(std::make_shared<Source>(
+        std::vector<double> { 0.0, 1.0 },
+        std::vector<std::vector<double>> { { 1.0, 2.0 }, { 2.0, 1.0 }, { 1.0, 1.0 } }));
+
+    const auto next = lineOn(rect);
+    QVERIFY(next);
+    QCOMPARE(next->cycleIndex(), 3);
+    QCOMPARE(next->pen().color(), cycleAt(plot, 3));
+    QCOMPARE(graph->componentCount(), 3);
+    QCOMPARE(graph->component(1).pen.color(), cycleAt(plot, 1));
+}
+
+void TestColorCycle::aGraphKeepsItsWidthOnNewColumns()
+{
+    using Source = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
+    QCustomPlot plot;
+    QCPGraph* graph = plot.axisRect()->add<QCPGraph>().get();
+    graph->setPenWidth(2_px);
+    graph->setDataSource(std::make_shared<Source>(
+        std::vector<double> { 0.0, 1.0 },
+        std::vector<std::vector<double>> { { 1.0, 2.0 }, { 2.0, 1.0 } }));
+
+    QCOMPARE(graph->componentCount(), 2);
+    QCOMPARE(graph->component(0).pen.widthF(), 2.0);
+    QCOMPARE(graph->component(1).pen.widthF(), 2.0);
+    QCOMPARE(graph->component(1).pen.color(), cycleAt(plot, 1));
 }

@@ -32,7 +32,7 @@ inline qcp::HandleFor<QCPGraph> styled(qcp::HandleFor<QCPGraph> graph, const QCP
     if (options.pen)
         graph->setPen(*options.pen);
     if (options.width)
-        graph->setPenWidth(options.width->px);
+        graph->setPenWidth(*options.width);
     if (!options.name.isEmpty())
         graph->setName(options.name);
     if (options.scatterStyle.shape() != QCPScatterStyle::ssNone)

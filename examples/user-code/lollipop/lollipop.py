@@ -38,7 +38,7 @@ lollipops = (ax.add(QCPLollipop, month, rainfall)
              .setName("rainfall (mm)").setPen(QPen(blue)).setBrush(blue))
 lollipops.setSelectable(QCP.stSingleData)
 
-plot.setInteractions(QCP.iSelectPlottables)
+plot.setInteraction(QCP.iSelectPlottables, True)  # keeps pan and zoom
 plot.legend.setVisible(True)
 ax.xAxis().setLabel("month")
 plot.rescaleAxes()

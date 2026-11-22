@@ -291,17 +291,73 @@ void TestAutoscale::anExportFitsToo()
     verifyRange(plot.xAxis->range(), -0.5, 10.5);
 }
 
-void TestAutoscale::rescaleAxesFitsNowAndLeavesTheFlag()
+void TestAutoscale::rescaleAxesFitsNowAndStopsTheFollow()
 {
     QCustomPlot plot;
     prepare(plot);
-    graphOn(plot, 10.0);
+    QCPGraph* graph = graphOn(plot, 10.0);
 
     plot.rescaleAxes();
 
     verifyRange(plot.xAxis->range(), -0.5, 10.5);
+    QVERIFY(!plot.xAxis->autoscale());
+    QVERIFY(!plot.yAxis->autoscale());
+
+    // An explicit fit is an answer: later data leaves the range alone, whatever its margin.
+    plot.xAxis->setAutoscale(true);
+    plot.yAxis->setAutoscale(true);
+    plot.rescaleAxes(true, 0.1);
+    verifyRange(plot.xAxis->range(), -1.0, 11.0);
+
+    graph->addData(20.0, 20.0);
+    plot.replot();
+
+    verifyRange(plot.xAxis->range(), -1.0, 11.0);
+
+    // The axis' own rescale is the same answer.
+    plot.xAxis->setAutoscale(true);
+    plot.xAxis->rescale();
+    QVERIFY(!plot.xAxis->autoscale());
+}
+
+void TestAutoscale::aWindowedFitKeepsItsWindow()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    QVector<double> keys(11), values(11);
+    for (int i = 0; i <= 10; ++i)
+        keys[i] = values[i] = i;
+    QCPGraph* graph = plot.add<QCPGraph>().setData(keys, values).get();
+    plot.replot();
+    plot.xAxis->setRange(2, 3); // the window a detail view shows
+    graph->rescaleValueAxis(false, true); // the values the window holds
+
+    verifyRange(plot.yAxis->range(), 1.95, 3.05);
+    QVERIFY(!plot.yAxis->autoscale());
+
+    graph->addData(20.0, 20.0);
+    plot.replot();
+
+    verifyRange(plot.yAxis->range(), 1.95, 3.05);
+}
+
+void TestAutoscale::aClickThatJittersDoesNotPan()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    QCPGraph* graph = graphOn(plot, 10.0);
+    plot.replot();
+    const QPoint centre = plot.axisRect()->rect().center();
+
+    dragOn(plot, centre, centre + QPoint(2, 0)); // under the click threshold: a click
+
+    verifyRange(plot.xAxis->range(), -0.5, 10.5);
     QVERIFY(plot.xAxis->autoscale());
-    QVERIFY(plot.yAxis->autoscale());
+
+    graph->addData(20.0, 20.0);
+    plot.replot();
+
+    verifyRange(plot.xAxis->range(), -1.0, 21.0); // still following the data
 }
 
 void TestAutoscale::aRangeThroughTheLinkIsNotAnAnswer()
@@ -465,7 +521,7 @@ void TestAutoscale::aSwappedContainerRefits()
     verifyRange(plot.xAxis->range(), -2.0, 42.0);
 }
 
-void TestAutoscale::aPolarRescaleLeavesTheFit()
+void TestAutoscale::aPolarRescaleStopsTheFit()
 {
     QCustomPlot plot;
     prepare(plot);
@@ -478,12 +534,13 @@ void TestAutoscale::aPolarRescaleLeavesTheFit()
     plot.replot();
     QVERIFY(area->radialAxis()->autoscale());
 
-    area->rescale();
-    QVERIFY(area->radialAxis()->autoscale());
+    area->rescale(); // a fit asked from code is an answer, polar or not
+    QVERIFY(!area->radialAxis()->autoscale());
+    verifyRange(area->radialAxis()->range(), 0.0, 2.0); // the radial axis keeps zero in view
 
     graph->setData(QVector<double> { 0, 90, 180 }, QVector<double> { 0, 5, 10 });
     plot.replot();
-    verifyRange(area->radialAxis()->range(), 0.0, 10.5); // the radial axis keeps zero in view
+    verifyRange(area->radialAxis()->range(), 0.0, 2.0); // and the answer stands
 }
 
 void TestAutoscale::aPolarRescaleSkipsHiddenGraphs()

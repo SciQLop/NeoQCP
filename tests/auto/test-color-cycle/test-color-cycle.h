@@ -27,4 +27,7 @@ private slots:
     void aHistogramSourceTakesOneSlotPerColumn();
     void anExplicitFillKeepsItsColour();
     void anEqualBrushStillBecomesExplicit();
+    void aPolarGraphTakesTheCycle();
+    void aGraphReservesItsColumnsWhenTheSourceArrives();
+    void aGraphKeepsItsWidthOnNewColumns();
 };

@@ -17,7 +17,7 @@ private slots:
     void aHistogramRefitsOnNewData();
     void aHistogram2DRefitsOnNewData();
     void aSwappedContainerRefits();
-    void aPolarRescaleLeavesTheFit();
+    void aPolarRescaleStopsTheFit();
     void aPolarRescaleSkipsHiddenGraphs();
     void anEchoingSlotFreezesTheFit();
     void anEqualRangeStillFreezesTheFit();
@@ -27,7 +27,9 @@ private slots:
     void everyRangeSetterStopsTheFit();
     void setScaleLeavesTheFit();
     void anExportFitsToo();
-    void rescaleAxesFitsNowAndLeavesTheFlag();
+    void rescaleAxesFitsNowAndStopsTheFollow();
+    void aWindowedFitKeepsItsWindow();
+    void aClickThatJittersDoesNotPan();
     void aRangeThroughTheLinkIsNotAnAnswer();
     void aFollowerTakesItsSourcesAnswer();
     void setAutoscaleBackOnFitsTheNextReplot();
