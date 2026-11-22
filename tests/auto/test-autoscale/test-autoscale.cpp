@@ -151,23 +151,36 @@ void TestAutoscale::aBurstOfAddDataFitsOnce()
     verifyRange(plot.xAxis->range(), -4.95, 103.95);
 }
 
-void TestAutoscale::aRangeEchoedBackKeepsTheFit()
+void TestAutoscale::anEchoingSlotFreezesTheFit()
 {
     QCustomPlot plot;
     prepare(plot);
     graphOn(plot, 10.0);
-    // A slot that answers a range change with the range it already shows is not asking for one.
+    // A slot that sets the range back is a range set like any other: the axis stops following.
     QObject::connect(plot.xAxis, &QCPAxisBase::rangeChanged, plot.xAxis,
                      [axis = plot.xAxis](const QCPRange& range) { axis->setRange(range); });
     plot.replot();
     verifyRange(plot.xAxis->range(), -0.5, 10.5);
-    QVERIFY(plot.xAxis->autoscale());
+    QVERIFY(!plot.xAxis->autoscale());
 
     graphOn(plot, 20.0);
     plot.replot();
 
-    verifyRange(plot.xAxis->range(), -1.0, 21.0);
-    QVERIFY(plot.xAxis->autoscale());
+    verifyRange(plot.xAxis->range(), -0.5, 10.5);
+}
+
+void TestAutoscale::anEqualRangeStillFreezesTheFit()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    // 0 to 5 is the range a new axis shows: naming it is still an answer, as set_xlim is in matplotlib.
+    plot.xAxis->setRange(0, 5);
+    QVERIFY(!plot.xAxis->autoscale());
+
+    graphOn(plot, 10.0);
+    plot.replot();
+
+    verifyRange(plot.xAxis->range(), 0, 5);
 }
 
 void TestAutoscale::aReplotWithoutADataChangeFitsNothing()

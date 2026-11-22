@@ -12,7 +12,8 @@ private slots:
     void aUserDragThenMoreDataKeepsTheRange();
     void aSharedColumnFitsEveryRow();
     void aBurstOfAddDataFitsOnce();
-    void aRangeEchoedBackKeepsTheFit();
+    void anEchoingSlotFreezesTheFit();
+    void anEqualRangeStillFreezesTheFit();
     void aReplotWithoutADataChangeFitsNothing();
     void aDataChangeAsksForOneFit();
     void aFollowerSetStopsTheFit();

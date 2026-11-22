@@ -1085,8 +1085,9 @@ The range follows the data until a range is asked for.
   - A linked axis follows its source's answer, and only the visible plottables take part in the fit,
         which is also rescaleAxes()'s default now.
   - A replot fits only the axes whose data, scale or margin moved since the last fit, so a picture
-        that repaints without new data walks nothing. A range equal to the one the axis shows is no
-        answer: it leaves the fit on, and setAutoscale(false) is how code freezes a range.
+        that repaints without new data walks nothing. A range set from code stops the fit even when
+        it names the range the axis already shows, as set_xlim does in matplotlib; a link is how an
+        axis follows another one and keeps fitting.
 
 Behaviour changes for 2.x users:
   - A plot that never called setInteractions() now pans and zooms. setInteractions(QCP::iNone)

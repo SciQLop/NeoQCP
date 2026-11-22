@@ -301,7 +301,9 @@ Connect one to the other, and the second axis follows the first; `linkTo()` does
 
 - `linkTo(source)` follows the source's range and its scale, and keeps the link one way: the source does not follow back.
 - `QObject::connect(source, &QCPAxis::rangeChanged, target, qOverload<const QCPRange&>(&QCPAxis::setRange))` is the same follow by hand; it passes no scale. `setRange` is overloaded, so `qOverload` picks the range version; `rangeChanged` has one signature, `(newRange, oldRange)`.
-- Following both ways is safe. `setRange()` does nothing when the range does not change, so the signals stop after one round.
+- Following both ways through slots stops the fit: a slot that sets the range back is a range set
+  like any other, and it freezes the axis. `linkTo()` is how an axis follows another one and keeps
+  following its data.
 - The user can pan and zoom either plot, the other one follows. {doc}`interactions` covers range dragging and zooming.
 - The alignment group keeps the two axis rects aligned when their tick labels have different widths. {doc}`layout` explains alignment groups.
 

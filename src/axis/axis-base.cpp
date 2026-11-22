@@ -945,15 +945,14 @@ void QCPAxisBase::applyRange(const QCPRange& range)
 */
 void QCPAxisBase::commitRange(const QCPRange& range, bool byTheUser)
 {
+    // A range the code or the mouse asks for is an answer to "which range": from here on the axis
+    // stops following its data, even when it names the range the axis already shows.
+    if (byTheUser)
+        moveTarget()->applyAutoscale(false);
     if (!mLink)
     {
-        // A range equal to the one shown asks for nothing: the axis keeps following its data.
         if (mScale.sanitized(range) == mRange)
             return;
-        // A range the code or the mouse asks for is an answer to "which range": from here on the
-        // axis stops following its data.
-        if (byTheUser)
-            moveTarget()->applyAutoscale(false);
         applyRange(range);
         return;
     }
