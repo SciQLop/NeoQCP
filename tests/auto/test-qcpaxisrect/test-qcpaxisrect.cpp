@@ -1,4 +1,5 @@
 #include "test-qcpaxisrect.h"
+#include <memory>
 
 #include "misuse.h"
 
@@ -2848,6 +2849,23 @@ void TestQCPAxisRect::aClearedTitleComesBackWhenItsElementIsWritten()
   ar->setTitle(QStringLiteral("y"));
   QCOMPARE(ar->title(), QStringLiteral("y"));
   QVERIFY2(ar->titleElement()->visible(), "a title set after the element went draws");
+}
+
+void TestQCPAxisRect::aTitleAfterAnApplicationFontChangeStaysScaled()
+{
+  QCPAxisRect *ar = mPlot->axisRect();
+  const QFont applicationFont = QApplication::font();
+  QFont other = applicationFont;
+  other.setPointSizeF(applicationFont.pointSizeF() + 7);
+  QApplication::setFont(other);
+
+  ar->setTitle(QStringLiteral("title"));
+  mPlot->replot();
+  const qreal labelSize = ar->axis(QCPAxis::atTop)->labelFont().pointSizeF();
+  const qreal titleSize = ar->titleElement()->font().pointSizeF();
+  QApplication::setFont(applicationFont);
+
+  QCOMPARE(titleSize, labelSize * 1.2);
 }
 
 void TestQCPAxisRect::aTitleElementHearsADoubleClick()

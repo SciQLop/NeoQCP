@@ -45,6 +45,7 @@ private slots:
   void aBarStacksFromItsHandles();
   void aCentredTextIsHitWhereItIsDrawn();
   void titlesInARowAlign();
+  void aTitleAfterAnApplicationFontChangeStaysScaled();
   void anInsetSitsInTheParentsAxisRatio();
   void anInsetFollowsItsParent();
   void anInsetDiesWithItsParent();

@@ -1444,7 +1444,7 @@ void QCPAxisRect::styleTitle()
 {
     const QCPAxis* top = mAxes.value(QCPAxis::atTop).value(0);
     QFont font = top ? top->labelFont() : mParentPlot->font();
-    if (mTitleStyle.font != QFont())
+    if (mTitleStyle.font.resolveMask() != 0)
         font = mTitleStyle.font;
     else if (font.pointSizeF() > 0)
         font.setPointSizeF(font.pointSizeF() * 1.2);
