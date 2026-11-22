@@ -93,6 +93,7 @@ It never dangles: when the object is deleted, the handle reads as null.
 You use a handle like the pointer it replaces.
 
 - `h->setLabel("x")` calls through it. If the object is gone, the program aborts with a message. Test `if (h)` first when it can happen.
+- A chained setter, `h.setLabel("x")`, reports misuse on a dead handle, like `h->`, and changes nothing. The report names that setter. The default handler stops a debug build; a release build logs and goes on.
 - A handle converts to `T*` by itself. The result is null when the object is gone. Pass a handle to any function that takes a pointer.
 - You can assign a `T*`, `nullptr` or a handle of a derived class to a handle. You cannot make a handle from a raw pointer by copy-initialisation: write `QCPHandle<QCPAxis> h(raw)`.
 - `h.get()` returns the pointer. `h.as<U>()` casts like `qobject_cast`. `h.remove()` takes the object out of the plot the way its owner does.

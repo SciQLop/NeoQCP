@@ -725,14 +725,14 @@ void TestHandle::theSystemsAndPolarHandOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<Polar&>().radialAxes()),
                                  QList<QCPHandle<QCPPolarAxisRadial>>>);
     static_assert(std::is_same_v<decltype(std::declval<Polar&>().grid()),
-                                 QCPHandle<QCPPolarGrid>>);
+                                 QCPPolarGridOps<QCPPolarGrid>>);
     // K3.
     static_assert(std::is_same_v<decltype(std::declval<Polar&>().graphs()),
                                  QList<QCPPolarGraph*>>);
     static_assert(std::is_same_v<decltype(std::declval<Polar&>().allAxes()),
                                  QList<QCPHandle<QCPAxisBase>>>);
     static_assert(std::is_same_v<decltype(std::declval<Polar&>().addRadialAxis()),
-                                 QCPHandle<QCPPolarAxisRadial>>);
+                                 QCPPolarAxisRadialOps<QCPPolarAxisRadial>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPPolarGraph&>().angularAxis()),
                                  QCPHandle<QCPPolarAxisAngular>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPPolarGraph&>().radialAxis()),
@@ -1070,18 +1070,36 @@ void TestHandle::deadHandleReportsMisuse()
     QCOMPARE(gMisuses, 1);
 }
 
-void TestHandle::aDeadHandleMisuseNamesTheCaller()
+void TestHandle::aChainedSetterOnADeadHandleReportsTheSetter()
 {
     test_misuse::calls.clear();
     qcp::setMisuseHandler(test_misuse::record);
     QCustomPlot plot;
-    QCPHandle<QCPGraph> h(plot.addGraph());
-    delete h.get();
-    QVERIFY(!h.checkAlive());
+    auto graph = plot.add<QCPGraph>();
+    graph.remove();
+    graph.setName(QStringLiteral("x")).setVisible(false);
+    QCOMPARE(test_misuse::calls.size(), size_t(2));
+    QCOMPARE(test_misuse::calls[0].what,
+             std::string("call through a handle whose object was deleted"));
+    const std::string& first = test_misuse::calls[0].where;
+    QVERIFY2(first.find("setName") != std::string::npos, first.c_str());
+    QVERIFY2(first.find("lambda") == std::string::npos, first.c_str());
+    QVERIFY2(first.find("apply") == std::string::npos, first.c_str());
+    QVERIFY2(test_misuse::calls[1].where.find("setVisible") != std::string::npos,
+             test_misuse::calls[1].where.c_str());
+}
+
+void TestHandle::aRefusalInsideAChangeNamesTheSetter()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    auto bars = plot.add<QCPErrorBars>();
+    bars.setDataPlottable(QCPHandle<QCPGraph>());
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     const std::string& where = test_misuse::calls[0].where;
-    QVERIFY2(where.find("aDeadHandleMisuseNamesTheCaller") != std::string::npos, where.c_str());
-    QVERIFY2(where.find("checkAlive") == std::string::npos, where.c_str());
+    QVERIFY2(where.find("setDataPlottable") != std::string::npos, where.c_str());
+    QVERIFY2(where.find("lambda") == std::string::npos, where.c_str());
 }
 
 void TestHandle::aRefusedLayerNamesTheOpsMethod()
@@ -1095,6 +1113,7 @@ void TestHandle::aRefusedLayerNamesTheOpsMethod()
     QVERIFY2(where.find("QCPLayerableOps") != std::string::npos, where.c_str());
     QVERIFY2(where.find("setLayer") != std::string::npos, where.c_str());
     QVERIFY2(where.find("ops::setLayer") == std::string::npos, where.c_str());
+    QVERIFY2(where.find("lambda") == std::string::npos, where.c_str());
 }
 
 void TestHandle::aGridHandleChains()
@@ -1117,6 +1136,17 @@ void TestHandle::aGridHandleChains()
     QCOMPARE(grid->zeroLinePen().color(), QColor(Qt::blue));
     QVERIFY(grid->subGridVisible());
     QVERIFY(grid->visible());
+}
+
+void TestHandle::aGridOfADeadAxisHandleReportsItsSetter()
+{
+    QCustomPlot plot;
+    auto axis = plot.axisRect()->add<QCPAxis>(QCPAxis::atTop);
+    axis.remove();
+    auto grid = axis.grid();
+    QVERIFY(!grid);
+    grid.setPen(QPen(Qt::red));
+    QCOMPARE(gMisuses, 1);
 }
 
 void TestHandle::itemHandlesChainTheBaseSetPen()

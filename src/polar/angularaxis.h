@@ -15,9 +15,6 @@ class QCPPolarArea;
 class QCPPolarAxisRadial;
 class QCPPolarGrid;
 
-template <typename T, typename Self = void>
-class QCPPolarAxisAngularOps;
-
 /*!
   The angular axis of a polar plot: its range, ticks, labels and drawing, and the angle at which
   its zero coordinate points. It is a child of the \ref QCPPolarArea that lays it out and that owns

@@ -163,4 +163,4 @@ See {doc}`migrating`.
   To hide it, call `setColorScale(nullptr)` on the plottable, before or after its colour values.
   The choice sticks. A program that made its own scale is unchanged.
 - **A debug build aborts at the next draw when a plottable's axis is deleted.**
-  The default misuse handler stops debug builds. Install your own with `qcp::setMisuseHandler()` to log instead. The report names the method you called, a handle setter included, not the check behind it.
+  The default misuse handler stops debug builds. Install your own with `qcp::setMisuseHandler()` to log instead. The report names the function that refused. For a chained handle setter it is that setter, such as `QCPLayerableOps<...>::setLayer(const QString&)`, not the check behind it.

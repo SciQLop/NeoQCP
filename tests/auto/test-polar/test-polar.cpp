@@ -207,6 +207,11 @@ void TestPolar::theAreasAxesHandOutFluentHandles()
     QVERIFY(!area->angularAxis()->visible());
     QCOMPARE(area->radialAxis()->range(), QCPRange(1, 5));
     QCOMPARE(area->radialAxis()->angle(), 30.0);
+    area->grid().setAngularPen(QPen(Qt::red)).setVisible(false);
+    QCOMPARE(area->grid()->angularPen().color(), QColor(Qt::red));
+    QVERIFY(!area->grid()->visible());
+    const auto added = area->addRadialAxis().setRange(2, 3);
+    QCOMPARE(added->range(), QCPRange(2, 3));
 }
 
 void TestPolar::areaLaysOutCentreAndRadius()

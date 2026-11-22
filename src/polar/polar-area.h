@@ -39,12 +39,16 @@ class QCPPolarAxisRadial;
 class QCPPolarGrid;
 class QCPPolarGraph;
 
+// The defaults live here: the axis and grid headers include this one. Chaining on a returned handle
+// needs its class, from angularaxis.h, radialaxis.h or polargrid.h.
 template <typename T, typename Self = void>
 class QCPPolarAreaOps;
-template <typename T, typename Self>
+template <typename T, typename Self = void>
 class QCPPolarAxisAngularOps;
-template <typename T, typename Self>
+template <typename T, typename Self = void>
 class QCPPolarAxisRadialOps;
+template <typename T, typename Self = void>
+class QCPPolarGridOps;
 
 /*!
   A polar plot's area: it holds one angular axis, the radial axes and the grid they share, draws the
@@ -66,15 +70,15 @@ public:
     virtual ~QCPPolarArea() override;
 
     // getters:
-    QCPPolarAxisAngularOps<QCPPolarAxisAngular, void> angularAxis() const;
+    QCPPolarAxisAngularOps<QCPPolarAxisAngular> angularAxis() const;
 
     int radialAxisCount() const { return int(mRadialAxes.size()); }
 
-    QCPPolarAxisRadialOps<QCPPolarAxisRadial, void> radialAxis(int index = 0) const;
+    QCPPolarAxisRadialOps<QCPPolarAxisRadial> radialAxis(int index = 0) const;
 
     QList<QCPHandle<QCPPolarAxisRadial>> radialAxes() const;
 
-    QCPHandle<QCPPolarGrid> grid() const;
+    QCPPolarGridOps<QCPPolarGrid> grid() const;
 
     QPointF center() const { return mCenter; }
 
@@ -88,7 +92,7 @@ public:
     QList<QCPPolarGraph*> graphs() const;
 
     // non-property methods:
-    QCPHandle<QCPPolarAxisRadial> addRadialAxis(QCPPolarAxisRadial* axis = nullptr);
+    QCPPolarAxisRadialOps<QCPPolarAxisRadial> addRadialAxis(QCPPolarAxisRadial* axis = nullptr);
     bool removeRadialAxis(QCPPolarAxisRadial* axis);
     void rescale(bool onlyVisiblePlottables = false);
 

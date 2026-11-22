@@ -144,10 +144,10 @@ private:
         static_assert(std::derived_from<T, QObject>, "QCPHandle<T> needs T derived from QObject");
     }
 
-    bool checkAlive(std::source_location where = std::source_location::current()) const
+    bool checkAlive() const
     {
-        QCP_CHECK_OR_RETURN_AT(where, !mObject.isNull(),
-                               "call through a handle whose object was deleted", false);
+        QCP_CHECK_OR_RETURN(!mObject.isNull(), "call through a handle whose object was deleted",
+                            false);
         return true;
     }
 

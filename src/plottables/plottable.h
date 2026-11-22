@@ -478,13 +478,10 @@ private:
 namespace qcp::ops
 {
 // Checked setters behind the handles: each refuses a bad value with one misuse and keeps the old.
-QCP_LIB_DECL void setAxes(QCPPlottable& plottable, QCPAxis* keyAxis, QCPAxis* valueAxis,
-                          std::source_location where = std::source_location::current());
+QCP_LIB_DECL void setAxes(QCPPlottable& plottable, QCPAxis* keyAxis, QCPAxis* valueAxis);
 QCP_LIB_DECL void setAxes(QCPPlottable& plottable, QCPAxis::AxisType keyType,
-                          QCPAxis::AxisType valueType,
-                          std::source_location where = std::source_location::current());
-QCP_LIB_DECL void setAxisRect(QCPPlottable& plottable, QCPAxisRect* rect,
-                              std::source_location where = std::source_location::current());
+                          QCPAxis::AxisType valueType);
+QCP_LIB_DECL void setAxisRect(QCPPlottable& plottable, QCPAxisRect* rect);
 } // namespace qcp::ops
 
 /*!

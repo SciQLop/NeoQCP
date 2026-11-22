@@ -470,9 +470,67 @@ void TestQCPLegend::aTitleKeepsTheStyleItWasGiven()
     QCOMPARE(title->font().pointSize(), 20);
     QCOMPARE(mPlot->legend->titleStyle().color, QColor(Qt::green));
 
-    mPlot->legend->setTitle(QStringLiteral("T"));
+    mPlot->legend->setTitle(QStringLiteral("U"));
+    mPlot->replot();
+    QCOMPARE(title->textColor(), QColor(Qt::green));
+
+    mPlot->legend->setProperty("title", QStringLiteral("V"));
+    mPlot->replot();
+    QCOMPARE(title->textColor(), QColor(Qt::green));
+
+    mPlot->legend->setTitle(QStringLiteral("V"), {});
     mPlot->replot();
     QVERIFY2(title->textColor() != QColor(Qt::green), "an empty style gives the default back");
+}
+
+void TestQCPLegend::aTitleSetBeforeTheLegendHasAPlotIsKept()
+{
+    auto* legend = new QCPLegend;
+    legend->setTitle(QStringLiteral("Second"), QCPTextStyle { .color = QColor(Qt::green) });
+    QCOMPARE(legend->title(), QStringLiteral("Second"));
+    mPlot->axisRect()->insetLayout()->addElement(legend, Qt::AlignTop | Qt::AlignLeft);
+    mPlot->replot();
+    QCOMPARE(legend->title(), QStringLiteral("Second"));
+    const auto title = legend->titleElement();
+    QVERIFY(title);
+    QCOMPARE(title->text(), QStringLiteral("Second"));
+    QCOMPARE(title->textColor(), QColor(Qt::green));
+}
+
+void TestQCPLegend::aTitleOnAnEmptyLegendSetsItsWidth()
+{
+    mPlot->resize(400, 300);
+    mPlot->legend->setVisible(true);
+    mPlot->replot();
+    const int plainWidth = mPlot->legend->outerRect().width();
+    mPlot->legend->setTitle(QStringLiteral("A rather long legend title"));
+    mPlot->replot();
+    const auto title = mPlot->legend->titleElement();
+    QCOMPARE(mPlot->legend->itemCount(), 0);
+    QVERIFY(mPlot->legend->outerRect().width() > plainWidth);
+    QVERIFY(mPlot->legend->outerRect().width() >= title->outerRect().width());
+}
+
+void TestQCPLegend::aDeletedTitleIsMadeAgain()
+{
+    mPlot->legend->setTitle(QStringLiteral("First"));
+    delete mPlot->legend->titleElement().get();
+    QVERIFY(!mPlot->legend->titleElement());
+    mPlot->legend->setTitle(QStringLiteral("Again"));
+    mPlot->replot();
+    QCOMPARE(mPlot->legend->titleElement()->text(), QStringLiteral("Again"));
+}
+
+void TestQCPLegend::aDeletedLegendTakesItsTitle()
+{
+    auto* legend = new QCPLegend;
+    mPlot->axisRect()->insetLayout()->addElement(legend, Qt::AlignTop | Qt::AlignLeft);
+    legend->setTitle(QStringLiteral("T"));
+    const auto title = legend->titleElement();
+    QVERIFY(title);
+    delete legend;
+    QVERIFY(!title);
+    mPlot->replot();
 }
 
 void TestQCPLegend::aTitleAfterAnApplicationFontChangeStaysScaled()

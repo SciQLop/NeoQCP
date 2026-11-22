@@ -27,6 +27,7 @@
 
 #include <QScopedValueRollback>
 #include <algorithm>
+#include <utility>
 
 #include "../axis/labelrenderer.h"
 
@@ -1200,15 +1201,19 @@ QList<QCPHandle<QCPLegendItem>> QCPLegend::selectedItems() const
 
 /*!
   Sets the line of text above the items, centred over the legend. It is drawn on the legend's layer
-  and hidden with it, and the legend grows by its height. Unless \a style names a font or a colour,
-  it is the legend's font at 1.2 times its size and the legend's text colour. The style is kept
-  until another call replaces it. An empty \a title takes no room.
+  and hidden with it, and the legend grows by its height. Its font is the legend's at 1.2 times its
+  size, in the legend's text colour, unless a style was given (see the overload). An empty \a title
+  takes no room. A legend made without a plot keeps the text and shows it once it has one.
 */
-void QCPLegend::setTitle(const QString& title, const QCPTextStyle& style)
+void QCPLegend::setTitle(const QString& title)
 {
-    mTitleStyle = style;
-    if (!mParentPlot || (title.isEmpty() && !mTitle))
+    if (title == this->title())
         return;
+    if (!mParentPlot)
+    {
+        mPendingTitle = title;
+        return;
+    }
     if (!mTitle)
     {
         mTitle = new QCPTextElement(mParentPlot);
@@ -1229,9 +1234,25 @@ void QCPLegend::setTitle(const QString& title, const QCPTextStyle& style)
     markLayoutAppearanceDirty();
 }
 
+/*!
+  Sets the title and the style it draws with, as QCPAxisRect::setTitle: \a style.font and \a
+  style.color are used, unset they are the legend's. The style is kept until another call to this
+  overload replaces it; \c QCPTextStyle \c { } gives the default back.
+*/
+void QCPLegend::setTitle(const QString& title, const QCPTextStyle& style)
+{
+    mTitleStyle = style;
+    if (title == this->title())
+    {
+        markLayoutAppearanceDirty();
+        return;
+    }
+    setTitle(title);
+}
+
 QString QCPLegend::title() const
 {
-    return mTitle ? mTitle->text() : QString();
+    return mTitle ? mTitle->text() : mPendingTitle;
 }
 
 QCPHandle<QCPTextElement> QCPLegend::titleElement() const
@@ -1433,4 +1454,6 @@ void QCPLegend::parentPlotInitialized(QCustomPlot* parentPlot)
 {
     if (parentPlot && !parentPlot->legend)
         parentPlot->legend = this;
+    if (parentPlot && !mTitle && !mPendingTitle.isEmpty())
+        setTitle(std::exchange(mPendingTitle, QString()));
 }

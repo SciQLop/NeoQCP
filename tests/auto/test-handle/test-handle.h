@@ -37,7 +37,9 @@ private slots:
     void handleRemove();
     void removeThroughAConstHandle();
     void deadHandleReportsMisuse();
-    void aDeadHandleMisuseNamesTheCaller();
+    void aChainedSetterOnADeadHandleReportsTheSetter();
+    void aRefusalInsideAChangeNamesTheSetter();
+    void aGridOfADeadAxisHandleReportsItsSetter();
     void aRefusedLayerNamesTheOpsMethod();
     void aGridHandleChains();
     void itemHandlesChainTheBaseSetPen();

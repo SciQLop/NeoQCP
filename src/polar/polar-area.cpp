@@ -144,15 +144,15 @@ QCPCoordinateSystem* QCPPolarArea::createSystem(QCPAxisBase* key, QCPAxisBase* v
 /*!
   Returns the radial axis with the given \a index.
 */
-QCPPolarAxisAngularOps<QCPPolarAxisAngular, void> QCPPolarArea::angularAxis() const
+QCPPolarAxisAngularOps<QCPPolarAxisAngular> QCPPolarArea::angularAxis() const
 {
-    return QCPPolarAxisAngularOps<QCPPolarAxisAngular, void>(mAngularAxis);
+    return QCPPolarAxisAngularOps<QCPPolarAxisAngular>(mAngularAxis);
 }
 
-QCPPolarAxisRadialOps<QCPPolarAxisRadial, void> QCPPolarArea::radialAxis(int index) const
+QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::radialAxis(int index) const
 {
     if (index >= 0 && index < mRadialAxes.size())
-        return QCPPolarAxisRadialOps<QCPPolarAxisRadial, void>(mRadialAxes.at(index));
+        return QCPPolarAxisRadialOps<QCPPolarAxisRadial>(mRadialAxes.at(index));
     qDebug() << Q_FUNC_INFO << "invalid index" << index;
     return { };
 }
@@ -166,9 +166,9 @@ QList<QCPHandle<QCPPolarAxisRadial>> QCPPolarArea::radialAxes() const
     return result;
 }
 
-QCPHandle<QCPPolarGrid> QCPPolarArea::grid() const
+QCPPolarGridOps<QCPPolarGrid> QCPPolarArea::grid() const
 {
-    return QCPHandle<QCPPolarGrid>(mGrid);
+    return QCPPolarGridOps<QCPPolarGrid>(mGrid);
 }
 
 /*!
@@ -177,13 +177,13 @@ QCPHandle<QCPPolarGrid> QCPPolarArea::grid() const
 
   Returns a null pointer if \a axis does not belong to this area, or already is in it.
 */
-QCPHandle<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(QCPPolarAxisRadial* axis)
+QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(QCPPolarAxisRadial* axis)
 {
     if (!axis)
     {
         const auto newAxis = new QCPPolarAxisRadial(this);
         mRadialAxes.append(newAxis);
-        return QCPHandle<QCPPolarAxisRadial>(newAxis);
+        return QCPPolarAxisRadialOps<QCPPolarAxisRadial>(newAxis);
     }
     if (axis->angularAxis() != mAngularAxis)
     {
@@ -198,7 +198,7 @@ QCPHandle<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(QCPPolarAxisRadial* ax
         return { };
     }
     mRadialAxes.append(axis);
-    return QCPHandle<QCPPolarAxisRadial>(axis);
+    return QCPPolarAxisRadialOps<QCPPolarAxisRadial>(axis);
 }
 
 /*!

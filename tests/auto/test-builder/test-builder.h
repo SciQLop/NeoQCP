@@ -12,7 +12,7 @@ private slots:
     void addWithoutData();
     void handleIsTheHandle();
     void oneChainOneRepaint();
-    void deadHandleSettersAreNoOps();
+    void deadHandleSettersReportMisuse();
     void slotDeletesMidChain();
     void setAxesByRole();
     void setAxisRectAndLayerAreChecked();

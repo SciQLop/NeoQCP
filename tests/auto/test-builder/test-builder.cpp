@@ -178,7 +178,7 @@ void TestBuilder::oneChainOneRepaint()
     QCOMPARE(after.count(), 1);
 }
 
-void TestBuilder::deadHandleSettersAreNoOps()
+void TestBuilder::deadHandleSettersReportMisuse()
 {
     QCustomPlot plot;
     auto g = plot.add<QCPGraph>(kKeys, kValues);
@@ -186,7 +186,7 @@ void TestBuilder::deadHandleSettersAreNoOps()
     g.setName("x").setPen(QPen()).setLineStyle(QCPGraph::lsNone).setData(kKeys, kValues);
     QVERIFY(!g);
     QCOMPARE(plot.plottableCount(), 0);
-    QCOMPARE(gMisuses, 0);
+    QCOMPARE(gMisuses, 4);
 }
 
 // QCPGraph has no data signal; visibleChanged is the setter signal a slot can react to mid-chain.
@@ -200,7 +200,7 @@ void TestBuilder::slotDeletesMidChain()
     QVERIFY(!g);
     QVERIFY(!after);
     QCOMPARE(plot.plottableCount(), 0);
-    QCOMPARE(gMisuses, 0);
+    QCOMPARE(gMisuses, 2); // setName and setPen ran on the handle the slot killed
     QSignalSpy replots(&plot, &QCustomPlot::afterReplot);
     plot.replot();
     QCOMPARE(replots.count(), 1);
@@ -340,7 +340,7 @@ void TestBuilder::withReachesAnySetter()
     g.remove();
     g.with([&calls](QCPGraph&) { ++calls; });
     QCOMPARE(calls, 0);
-    QCOMPARE(gMisuses, 0);
+    QCOMPARE(gMisuses, 1);
 }
 
 // The setter's own body must survive its signal's slot deleting the object (it emits last).
@@ -355,7 +355,7 @@ void TestBuilder::setterSlotDeletesInsideTheSetter()
     QVERIFY(!g);
     QVERIFY(!after);
     QCOMPARE(plot.plottableCount(), 0);
-    QCOMPARE(gMisuses, 0);
+    QCOMPARE(gMisuses, 1); // setName ran on the handle the slot killed
 }
 
 using Check = std::function<bool(QCustomPlot&)>;

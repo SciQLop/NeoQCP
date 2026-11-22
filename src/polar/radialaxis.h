@@ -38,9 +38,6 @@ class QCPPolarArea;
 class QCPPolarAxisRadial;
 class QCPPolarAxisAngular;
 
-template <typename T, typename Self = void>
-class QCPPolarAxisRadialOps;
-
 /*!
   A radial axis of a polar plot: one spoke of the \ref QCPPolarArea that owns it, from the centre
   outwards. The range model is the one of \ref QCPAxisBase; the class adds the angle of the spoke

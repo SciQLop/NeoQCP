@@ -275,9 +275,11 @@ public:
     void setSelectedFont(const QFont& font);
     void setSelectedTextColor(const QColor& color);
     //! A line of text above the items, centred over the legend, as QCPAxisRect::setTitle: it takes
-    //! the legend's layer and its visibility, and its font and colour are \a style's, else the
-    //! legend's font at 1.2 times its size and its text colour. An empty \a title takes no room.
-    void setTitle(const QString& title, const QCPTextStyle& style = { });
+    //! the legend's layer and its visibility. An empty \a title takes no room.
+    void setTitle(const QString& title);
+    //! The same title, drawn with \a style's font and colour; unset, they are the legend's font at
+    //! 1.2 times its size and its text colour. The style is kept until this overload replaces it.
+    void setTitle(const QString& title, const QCPTextStyle& style);
     [[nodiscard]] QString title() const;
     //! The element the title draws in, empty while the legend has no title. Writing to its text is
     //! the same as calling \ref setTitle (\ref titleChanged is emitted); its font and colour are
@@ -366,6 +368,7 @@ private:
     void styleTitle();
     QPointer<QCPTextElement> mTitle;
     QCPTextStyle mTitleStyle;
+    QString mPendingTitle; // set before the legend had a plot to make the element in
 
     friend class QCustomPlot;
     friend class QCPLegendItem;

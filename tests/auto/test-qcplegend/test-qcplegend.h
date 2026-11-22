@@ -30,6 +30,10 @@ private slots:
   void aTitleFollowsTheLegendLayerAndVisibility();
   void aTitleDefaultsToTheLegendFontAndColour();
   void aTitleKeepsTheStyleItWasGiven();
+  void aTitleSetBeforeTheLegendHasAPlotIsKept();
+  void aTitleOnAnEmptyLegendSetsItsWidth();
+  void aDeletedTitleIsMadeAgain();
+  void aDeletedLegendTakesItsTitle();
   void aTitleAfterAnApplicationFontChangeStaysScaled();
   
 private:

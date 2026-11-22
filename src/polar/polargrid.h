@@ -33,9 +33,6 @@
 class QCPPolarArea;
 class QCPPolarAxisAngular;
 
-template <typename T, typename Self = void>
-class QCPPolarGridOps;
-
 class QCP_LIB_DECL QCPPolarGrid : public QCPLayerable
 {
     Q_OBJECT

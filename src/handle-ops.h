@@ -12,8 +12,7 @@ class QCPLayerable;
 namespace qcp::ops
 {
 // Refuses (one misuse) a layer the plot doesn't have; the handle setters call it.
-QCP_LIB_DECL void setLayer(QCPLayerable& layerable, const QString& layerName,
-                           std::source_location where = std::source_location::current());
+QCP_LIB_DECL void setLayer(QCPLayerable& layerable, const QString& layerName);
 } // namespace qcp::ops
 
 namespace qcp
@@ -65,9 +64,10 @@ H makeHandle(T* object)
 
 /*!
   The fluent handle of any QObject the plot owns: what QCustomPlot::add<T>() returns for a group.
-  Every setter is a no-op on a dead handle and returns the handle by value, so a chain never holds
-  a reference to a temporary. Subclass contract (one shape for every family): write the setters in
-  a class template taking (T, Self) that derives from the parent family's ops with
+  On a dead handle every setter reports one misuse, as \c h-> does, and changes nothing. A setter
+  returns the handle by value, so a chain never holds a reference to a temporary. Subclass
+  contract (one shape for every family): write the setters in a class template taking (T, Self)
+  that derives from the parent family's ops with
   \c qcp::OpsRet<Self, ThisOps<T>> as its Self, and declare
   \code template <typename T> using OpsFor = ThisOps<T>; \endcode in T. Self is the complete,
   most-derived handle type; \c Self = void means "this class itself".
@@ -89,18 +89,26 @@ public:
 protected:
     // Runs the change, then marks a layerable dirty (one repaint per event-loop turn, however long
     // the chain). The object is re-checked after the change: a slot of it may have deleted it.
+    // \a where defaults to the setter that calls apply(): a misuse report names it, not a lambda.
     template <typename Change>
-    Ret apply(Change&& change)
+    Ret apply(Change&& change, std::source_location where = std::source_location::current())
     {
         static_assert(std::is_base_of_v<QCPObjectOps, Ret>,
                       "Self must be the complete handle type deriving from these ops (CRTP)");
-        if (T* object = this->get())
+        T* object = this->get();
+        if (!object)
         {
-            change(*object);
-            if constexpr (std::derived_from<T, QCPLayerable>)
-                if (T* alive = this->get())
-                    alive->update();
+            qcp::reportMisuse(where.function_name(),
+                              "call through a handle whose object was deleted");
+            return static_cast<const Ret&>(*this);
         }
+        {
+            const qcp::MisuseSite site(where);
+            change(*object);
+        }
+        if constexpr (std::derived_from<T, QCPLayerable>)
+            if (T* alive = this->get())
+                alive->update();
         return static_cast<const Ret&>(*this);
     }
 };
