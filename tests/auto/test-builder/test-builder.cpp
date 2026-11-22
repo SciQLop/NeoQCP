@@ -591,7 +591,7 @@ void TestBuilder::addAxisToRect()
     QCustomPlot plot;
     QCPAxisRect* rect = plot.axisRect();
     QCOMPARE(rect->axisCount(QCPAxis::atRight), 1);
-    auto axis = rect->add<QCPAxis>(QCPAxis::atRight).setVisible(false);
+    auto axis = rect->addAxis(QCPAxis::atRight).setVisible(false);
     QCOMPARE(rect->axisCount(QCPAxis::atRight), 2);
     QVERIFY(axis);
     QCOMPARE(axis->axisType(), QCPAxis::atRight);
@@ -611,7 +611,7 @@ void TestBuilder::addOnAnArea()
     QCOMPARE(plot.plottableCount(), 1);
 
     // An explicit pair of this rect (another value axis) is another system.
-    QCPAxis* right = rect->add<QCPAxis>(QCPAxis::atRight).get();
+    QCPAxis* right = rect->addAxis(QCPAxis::atRight).get();
     QCPGraph* second = rect->add<QCPGraph>(rect->axis(QCPAxis::atBottom), right).get();
     QCOMPARE(second->valueAxis(), right);
     QVERIFY(second->system() != graph->system());

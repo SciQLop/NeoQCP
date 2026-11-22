@@ -141,7 +141,7 @@ Create a <a href="api/classQCPAxisRect.html">QCPAxisRect</a> and add it to a cel
 ![One wide axis rect on top, two smaller ones below](images/layout-axis-rects.png)
 
 - A grid cell holds one element. Cells do not span. To get one wide rect over two narrow ones, nest a grid in a cell, as here.
-- A new axis rect comes with four axes, the top and right ones hidden. `customPlot->add<QCPAxisRect>(row, column, false)` creates one with no axes; add them with `rect->add<QCPAxis>(QCPAxis::atBottom)`.
+- A new axis rect comes with four axes, the top and right ones hidden. `customPlot->add<QCPAxisRect>(row, column, false)` creates one with no axes; add them with `rect->addAxis(QCPAxis::atBottom)`.
 - An axis belongs to its rect: `rect->xAxis()`, `rect->yAxis()`, and `rect->axis(QCPAxis::atTop)` for the other two. The plot's default rect is `customPlot->axisRect()`, cell (0, 0).
 - `rect->add<QCPGraph>(x, y)` draws in that rect, through its own bottom and left axes; `rect->add<QCPGraph>(key, value, x, y)` names two of its axes.
 

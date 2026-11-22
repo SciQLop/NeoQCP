@@ -392,8 +392,8 @@ public:
     // setters:
     void setInsetPlacement(int index, InsetPlacement placement);
     void setInsetAlignment(int index, Qt::Alignment alignment);
-    //! The same, for the element itself; reports an element that is not in this layout.
-    void setInsetAlignment(const QCPLayoutElement* element, Qt::Alignment alignment);
+    //! The same, for the element itself; an empty or foreign handle is misuse.
+    void setInsetAlignment(const QCPHandle<QCPLayoutElement>& element, Qt::Alignment alignment);
     void setInsetRect(int index, const QRectF& rect);
 
     // reimplemented virtual methods:

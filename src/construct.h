@@ -36,21 +36,9 @@ template <typename T>
 concept Item = std::derived_from<T, QCPItem>;
 template <typename T>
 concept LayoutPart = std::derived_from<T, QCPLayoutElement>;
-// addAxis returns a QCPAxis*, and QCPAxis::OpsFor is the only axis handle: the family is one type.
-template <typename T>
-concept Axis = std::same_as<T, QCPAxis>;
-
 inline bool plotIsUsable(const QCustomPlot& plot)
 {
     QCP_CHECK_OR_RETURN(!plot.isBeingDestroyed(), "the plot is being destroyed", false);
-    return true;
-}
-
-inline bool plotHasAxisRect(const QCustomPlot& plot)
-{
-    if (!plotIsUsable(plot))
-        return false;
-    QCP_CHECK_OR_RETURN(plot.axisRect(), "the plot has no axis rect", false);
     return true;
 }
 
@@ -90,24 +78,6 @@ struct Construct<T>
         static_assert(std::constructible_from<T, Args...>,
                       "add<T>(args...): T has no constructor taking these arguments");
         return plot.add(std::make_unique<T>(std::forward<Args>(args)...));
-    }
-};
-
-// add<QCPAxis>(type): a new axis on the default axis rect, on its side.
-template <detail::Axis T>
-struct Construct<T>
-{
-    static HandleFor<T> make(QCustomPlot& plot, QCPAxis::AxisType type)
-    {
-        using Handle = HandleFor<T>;
-        if (!detail::plotHasAxisRect(plot))
-            return Handle{};
-        QCPAxis* axis = plot.axisRect()->addAxis(type);
-        if (!axis)
-            return Handle{};
-        Handle handle = makeHandle<Handle>(axis);
-        handle.get()->update();
-        return handle;
     }
 };
 

@@ -65,6 +65,21 @@ static_assert(std::is_convertible_v<QCPHandle<QCPGraph>, QCPHandle<QCPPlottable>
 static_assert(std::is_assignable_v<QCPHandle<QCPPlottable>&, QCPHandle<QCPGraph>>);
 static_assert(std::is_convertible_v<std::nullptr_t, QCPHandle<QCPAxis>>);
 static_assert(!std::is_assignable_v<QCPHandle<QCPGraph>&, QCPHandle<QCPPlottable>>);
+// A getter of one object, or of a list of one kind, hands out fluent handles; allAxes() mixes kinds.
+static_assert(std::is_same_v<decltype(std::declval<QCPAxisRect&>().axes()),
+                             QList<qcp::HandleFor<QCPAxis>>>);
+static_assert(std::is_same_v<decltype(std::declval<QCPAxisRect&>().axes(QCPAxis::atLeft)),
+                             QList<qcp::HandleFor<QCPAxis>>>);
+static_assert(std::is_same_v<decltype(std::declval<QCPAxisRect&>().addAxis(QCPAxis::atLeft)),
+                             qcp::HandleFor<QCPAxis>>);
+static_assert(std::is_same_v<decltype(std::declval<QCPAxisRect&>().addAxes(QCPAxis::atLeft)),
+                             QList<qcp::HandleFor<QCPAxis>>>);
+static_assert(std::is_same_v<decltype(std::declval<QCPAxisRect&>().allAxes()),
+                             QList<QCPHandle<QCPAxisBase>>>);
+static_assert(std::is_same_v<decltype(std::declval<QCustomPlot&>().axisRect()),
+                             qcp::HandleFor<QCPAxisRect>>);
+static_assert(std::is_same_v<decltype(std::declval<QCustomPlot&>().axisRect(0, 0)),
+                             qcp::HandleFor<QCPAxisRect>>);
 
 void TestHandle::init()
 {
@@ -124,7 +139,7 @@ void TestHandle::connectingADeadHandleWarns()
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression("invalid nullptr parameter"));
     QVERIFY(!QObject::connect(dead, &QCPAxis::rangeChanged, &plot, [](const QCPRange&) {}));
 
-    auto extra = plot.axisRect()->add<QCPAxis>(QCPAxis::atRight);
+    auto extra = plot.axisRect()->addAxis(QCPAxis::atRight);
     QVERIFY(extra);
     extra.remove();
     QVERIFY(!extra);
@@ -174,8 +189,8 @@ void TestHandle::aDerivedHandleConvertsToABaseHandle()
 void TestHandle::handlesHashAndCompare()
 {
     QCustomPlot plot;
-    auto first = plot.add<QCPAxis>(QCPAxis::atLeft);
-    auto second = plot.add<QCPAxis>(QCPAxis::atLeft);
+    auto first = plot.axisRect()->addAxis(QCPAxis::atLeft);
+    auto second = plot.axisRect()->addAxis(QCPAxis::atLeft);
     QVERIFY(first);
     QVERIFY(second);
 
@@ -325,8 +340,8 @@ void TestHandle::aHandleTakesPartInTheAmbiguityMatrix()
 void TestHandle::pointerListHelper()
 {
     QCustomPlot plot;
-    auto first = plot.add<QCPAxis>(QCPAxis::atLeft);
-    auto second = plot.add<QCPAxis>(QCPAxis::atLeft);
+    auto first = plot.axisRect()->addAxis(QCPAxis::atLeft);
+    auto second = plot.axisRect()->addAxis(QCPAxis::atLeft);
     QVERIFY(first);
     QVERIFY(second);
 
@@ -385,7 +400,7 @@ void TestHandle::thePlotHandsOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().currentLayer()),
                                  QCPHandle<QCPLayer>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().axisRect(0)),
-                                 QCPHandle<QCPAxisRect>>);
+                                 qcp::HandleFor<QCPAxisRect>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().axisRects()),
                                  QList<QCPHandle<QCPAxisRect>>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().areas()),
@@ -576,15 +591,15 @@ void TestHandle::theLayoutHandsOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().yAxis()), qcp::HandleFor<QCPAxis>>);
     static_assert(std::is_base_of_v<QCPHandle<QCPAxis>, qcp::HandleFor<QCPAxis>>);
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().axes()),
-                                 QList<QCPHandle<QCPAxis>>>);
+                                 QList<qcp::HandleFor<QCPAxis>>>);
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().axes(QCPAxis::atLeft)),
-                                 QList<QCPHandle<QCPAxis>>>);
+                                 QList<qcp::HandleFor<QCPAxis>>>);
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().allAxes()),
                                  QList<QCPHandle<QCPAxisBase>>>);
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().addAxis(QCPAxis::atLeft)),
-                                 QCPHandle<QCPAxis>>);
+                                 qcp::HandleFor<QCPAxis>>);
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().addAxes(QCPAxis::atLeft)),
-                                 QList<QCPHandle<QCPAxis>>>);
+                                 QList<qcp::HandleFor<QCPAxis>>>);
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().colorScale()),
                                  QCPColorScaleOps<QCPColorScale>>);
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().plottables()),
@@ -1141,7 +1156,7 @@ void TestHandle::aGridHandleChains()
 void TestHandle::aGridOfADeadAxisHandleReportsItsSetter()
 {
     QCustomPlot plot;
-    auto axis = plot.axisRect()->add<QCPAxis>(QCPAxis::atTop);
+    auto axis = plot.axisRect()->addAxis(QCPAxis::atTop);
     axis.remove();
     auto grid = axis.grid();
     QVERIFY(!grid);
@@ -1163,7 +1178,7 @@ void TestHandle::removeAxisThroughHandle()
     QCustomPlot plot;
     QCPAxisRect* rect = plot.axisRect();
     const int before = rect->axisCount(QCPAxis::atRight);
-    auto axis = rect->add<QCPAxis>(QCPAxis::atRight);
+    auto axis = rect->addAxis(QCPAxis::atRight);
     QPointer<QCPAxis> tracked = axis.get();
     QCOMPARE(rect->axisCount(QCPAxis::atRight), before + 1);
     axis.remove();
@@ -1276,7 +1291,7 @@ void TestHandle::axisAddedOnThePlotStacksOnItsSide()
     QCustomPlot plot;
     QCPAxisRect* rect = plot.axisRect();
     QCPAxis* first = rect->axis(QCPAxis::atLeft);
-    auto a = plot.add<QCPAxis>(QCPAxis::atLeft).setLabel("B").setColor(Qt::red);
+    auto a = plot.axisRect()->addAxis(QCPAxis::atLeft).setLabel("B").setColor(Qt::red);
     QVERIFY(a);
     QCOMPARE(rect->axisCount(QCPAxis::atLeft), 2);
     QCOMPARE(a->label(), QStringLiteral("B"));
@@ -1288,19 +1303,18 @@ void TestHandle::axisAddedOnThePlotStacksOnItsSide()
     QCOMPARE(gMisuses, 0);
 }
 
-void TestHandle::axisAddedWithoutARectIsRefused()
+void TestHandle::anAxisComesFromARect()
 {
     QCustomPlot plot;
     plot.plotLayout()->clear();
     QVERIFY(!plot.axisRect());
-    QVERIFY(!plot.add<QCPAxis>(QCPAxis::atLeft));
-    QCOMPARE(gMisuses, 1);
+    QCOMPARE(gMisuses, 0);
 }
 
 void TestHandle::colorKeepsPenWidthAndStyle()
 {
     QCustomPlot plot;
-    auto handle = plot.add<QCPAxis>(QCPAxis::atLeft);
+    auto handle = plot.axisRect()->addAxis(QCPAxis::atLeft);
     QVERIFY(handle);
     handle->setBasePen(QPen(Qt::black, 3, Qt::DashLine));
     handle.setColor(Qt::blue);
@@ -1327,4 +1341,44 @@ void TestHandle::removeThroughAConstHandle()
     text.remove();
     QVERIFY(!text);
     QCOMPARE(plot.itemCount(), 0);
+}
+
+void TestHandle::axesChainTheirSetters()
+{
+    QCustomPlot plot;
+    auto rect = plot.axisRect();
+    rect.setFrame({ .ticks = false });
+
+    const auto right
+        = rect->addAxis(QCPAxis::atRight).setLabel(QStringLiteral("y2")).setRange(0.0, 1.0);
+    QCOMPARE(right->label(), QStringLiteral("y2"));
+    QCOMPARE(right->range().lower, 0.0);
+    QCOMPARE(right->range().upper, 1.0);
+
+    const QList<qcp::HandleFor<QCPAxis>> axes = rect->axes();
+    QVERIFY(!axes.isEmpty());
+    for (auto axis : axes)
+        axis.setVisible(false);
+    for (auto axis : rect->axes())
+        QVERIFY(!axis->visible());
+
+    QCOMPARE(rect->addAxes(QCPAxis::atLeft | QCPAxis::atTop).size(), 2);
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::anInsetAlignmentTakesAHandle()
+{
+    QCustomPlot plot;
+    auto layout = plot.axisRect()->insetLayout();
+    QCPHandle<QCPTextElement> text(new QCPTextElement(&plot, QStringLiteral("inset")));
+    layout->addElement(text.get(), Qt::AlignTop);
+    const int index = layout->elementCount() - 1;
+    layout->setInsetAlignment(text, Qt::AlignBottom);
+    QCOMPARE(layout->insetAlignment(index), Qt::AlignBottom);
+    QCOMPARE(gMisuses, 0);
+
+    QCPHandle<QCPLayoutElement> dead;
+    layout->setInsetAlignment(dead, Qt::AlignTop);
+    QCOMPARE(gMisuses, 1);
+    QCOMPARE(layout->insetAlignment(index), Qt::AlignBottom);
 }

@@ -544,8 +544,8 @@ void TestItemRecording::aDataItemWithoutAxesDrawsNothing()
     plot.resize(400, 300);
     auto rect = plot.add<RecordingItem<QCPItemRect>>();
     // The items keep the rect they were placed in, which loses every axis: no transform is left.
-    const QList<QCPHandle<QCPAxis>> axes = plot.axisRect()->axes();
-    for (const QCPHandle<QCPAxis>& axis : axes)
+    const QList<qcp::HandleFor<QCPAxis>> axes = plot.axisRect()->axes();
+    for (const qcp::HandleFor<QCPAxis>& axis : axes)
         if (axis)
             plot.axisRect()->removeAxis(axis.get());
     rect->topLeft->setType(QCPItemPosition::ptPlotCoords);

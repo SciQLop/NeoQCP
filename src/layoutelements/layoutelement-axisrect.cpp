@@ -499,11 +499,11 @@ qcp::HandleFor<QCPAxis> QCPAxisRect::yAxis() const
 
   \see axis
 */
-QList<QCPHandle<QCPAxis>> QCPAxisRect::axes(QCPAxis::AxisTypes types) const
+QList<qcp::HandleFor<QCPAxis>> QCPAxisRect::axes(QCPAxis::AxisTypes types) const
 {
-    QList<QCPHandle<QCPAxis>> result;
+    QList<qcp::HandleFor<QCPAxis>> result;
     for (QCPAxis* axis : axesRaw(types))
-        result.append(QCPHandle<QCPAxis>(axis));
+        result.append(qcp::HandleFor<QCPAxis>(axis));
     return result;
 }
 
@@ -529,11 +529,11 @@ QList<QCPAxis*> QCPAxisRect::axesRaw(QCPAxis::AxisTypes types) const
 
   Returns all axes of this axis rect.
 */
-QList<QCPHandle<QCPAxis>> QCPAxisRect::axes() const
+QList<qcp::HandleFor<QCPAxis>> QCPAxisRect::axes() const
 {
-    QList<QCPHandle<QCPAxis>> result;
+    QList<qcp::HandleFor<QCPAxis>> result;
     for (QCPAxis* axis : axesRaw())
-        result.append(QCPHandle<QCPAxis>(axis));
+        result.append(qcp::HandleFor<QCPAxis>(axis));
     return result;
 }
 
@@ -603,7 +603,7 @@ QCPRatioTransform QCPAxisRect::ratioTransform() const
 
   \see addAxes, setFrame
 */
-QCPHandle<QCPAxis> QCPAxisRect::addAxis(QCPAxis::AxisType type, QCPAxis* axis)
+qcp::HandleFor<QCPAxis> QCPAxisRect::addAxis(QCPAxis::AxisType type, QCPAxis* axis)
 {
     QCP_CHECK_OR_RETURN(!beingDestroyed(mParentPlot), "the plot is being destroyed", { });
     QCPAxis* newAxis = axis;
@@ -674,7 +674,7 @@ QCPHandle<QCPAxis> QCPAxisRect::addAxis(QCPAxis::AxisType type, QCPAxis* axis)
         }
     }
 
-    return QCPHandle<QCPAxis>(newAxis);
+    return qcp::HandleFor<QCPAxis>(newAxis);
 }
 
 /*!
@@ -685,9 +685,9 @@ QCPHandle<QCPAxis> QCPAxisRect::addAxis(QCPAxis::AxisType type, QCPAxis* axis)
 
   \see addAxis, setFrame
 */
-QList<QCPHandle<QCPAxis>> QCPAxisRect::addAxes(QCPAxis::AxisTypes types)
+QList<qcp::HandleFor<QCPAxis>> QCPAxisRect::addAxes(QCPAxis::AxisTypes types)
 {
-    QList<QCPHandle<QCPAxis>> result;
+    QList<qcp::HandleFor<QCPAxis>> result;
     if (types.testFlag(QCPAxis::atLeft))
         result << addAxis(QCPAxis::atLeft);
     if (types.testFlag(QCPAxis::atRight))

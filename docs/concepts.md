@@ -105,6 +105,19 @@ Getters that return several objects return a `QList` of handles.
 Setters still take a `QList<T*>`.
 `qcp::pointers(list)` turns the first into the second.
 
+A getter of one object, or of a list of one kind, hands out a fluent handle: `axisRect()`,
+`xAxis()`, `axes()`, `addAxis()` and `addAxes()` all return one, so their setters chain without a
+`->`:
+
+```cpp
+customPlot->axisRect()->addAxis(QCPAxis::atRight).setLabel("y2").setRange(0, 1);
+for (auto axis : customPlot->axisRect()->axes())
+    axis.setVisible(false);
+```
+
+`allAxes()` is the exception. An axis rect can hold cartesian and polar axes at once, so that list
+mixes kinds and hands out plain handles.
+
 Some getters stay raw, each for one reason:
 
 - Positions, anchors and the selection decorator are not `QObject`s, so no handle can watch them.

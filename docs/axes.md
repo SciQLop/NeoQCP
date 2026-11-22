@@ -223,7 +223,7 @@ The default axes draw their grids on the `grid` layer, below the plottables. {do
 ## More axes
 
 An axis rect can hold any number of axes on each side.
-`axisRect()->addAxis(QCPAxis::atLeft)` adds one. Several axes on one side stack outward: the new one goes outside the existing ones.
+`axisRect()->addAxis(QCPAxis::atLeft)` adds one, and returns a fluent handle: `axisRect()->addAxis(QCPAxis::atLeft).setLabel("v").setRange(0, 1)` sets it up in one line. `axes()` lists them, also as fluent handles. Several axes on one side stack outward: the new one goes outside the existing ones.
 
 ```{literalinclude} snippets/axes.cpp
 :start-after: // [axes_extra_axis]

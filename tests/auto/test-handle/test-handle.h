@@ -52,7 +52,9 @@ private slots:
     void removeLastAxisRectThenAddIsRefused();
 
     void axisAddedOnThePlotStacksOnItsSide();
-    void axisAddedWithoutARectIsRefused();
+    void anAxisComesFromARect();
     void colorKeepsPenWidthAndStyle();
     void aNullAxisInARangeListIsRefused();
+    void axesChainTheirSetters();
+    void anInsetAlignmentTakesAHandle();
 };

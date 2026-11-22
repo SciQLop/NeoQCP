@@ -31,6 +31,7 @@
 #include "global.h"
 #include "handle-ops.h"
 #include "layoutelements/axisrect-grid.h"
+#include "layoutelements/layoutelement-axisrect.h"
 #include "painting/paintbuffer.h"
 #include "plottables/plottable.h"
 #include "selectionrect.h"
@@ -428,9 +429,8 @@ public:
     //  - item: add<QCPItemLine>(args...): its constructor arguments, placed on the default axis rect;
     //  - layout part: add<QCPTextElement>(row, column, text): inserted in the plot layout; the
     //    arguments after the cell go to the constructor after the plot;
-    //  - group: add<QCPBarsGroup>(), add<QCPPlottableGroup>(name);
-    //  - axis: add<QCPAxis>(type), on the default axis rect; axisRect->add<QCPAxis>(type) for
-    //    another rect.
+    //  - group: add<QCPBarsGroup>(), add<QCPPlottableGroup>(name).
+    // An axis is not built here: axisRect()->addAxis(type) adds it to the rect that owns it.
     // A refusal (plot being destroyed, no default axes, a taken cell, ...) reports misuse
     // (qcp::reportMisuse) and returns an empty handle; addGraph() logs with qDebug and returns nullptr.
     template <typename T, typename... Args>
@@ -504,10 +504,10 @@ public:
     //! insets.
     void setAxisRectGrid(int rows, int columns, const QCPAxisRectGridOptions& options = { });
     [[nodiscard]] int axisRectCount() const;
-    [[nodiscard]] QCPHandle<QCPAxisRect> axisRect(int index = 0) const;
+    [[nodiscard]] qcp::HandleFor<QCPAxisRect> axisRect(int index = 0) const;
     //! The rect in \a row and \a column of the grid; a cell holding no rect is misuse and an empty
     //! handle.
-    [[nodiscard]] QCPHandle<QCPAxisRect> axisRect(int row, int column) const;
+    [[nodiscard]] qcp::HandleFor<QCPAxisRect> axisRect(int row, int column) const;
     [[nodiscard]] QList<QCPHandle<QCPAxisRect>> axisRects() const;
     //! The areas of the plot, in layout order: axis rects and polar areas alike.
     [[nodiscard]] QList<QCPHandle<QCPArea>> areas() const;

@@ -51,6 +51,9 @@ template <typename T>
 class QCPHandle
 {
 public:
+    // What qcp::pointers() turns a list of these back into; a fluent handle is one of these.
+    using Object = T;
+
     QCPHandle() = default;
     explicit QCPHandle(T* object) : mObject(object) { requireQObject(); }
     // `QCPHandle<T> h = nullptr;` copy-initialises, like a QPointer (Opus M-2).
@@ -157,16 +160,16 @@ private:
 namespace qcp
 {
 // The public list getters hand out handles; the setters keep taking QList<T*> (K5). This is the
-// one conversion between them.
-template <typename T>
-QList<T*> pointers(const QList<QCPHandle<T>>& handles)
+// one conversion between them, and it reads a list of fluent handles as well.
+template <typename H>
+QList<typename H::Object*> pointers(const QList<H>& handles)
 {
     // An empty list stays unallocated: reserve(0) would allocate a header on every call.
     if (handles.isEmpty())
         return {};
-    QList<T*> result;
+    QList<typename H::Object*> result;
     result.reserve(handles.size());
-    for (const QCPHandle<T>& handle : handles)
+    for (const H& handle : handles)
         result.append(handle.get());
     return result;
 }

@@ -65,7 +65,7 @@ DOC_SNIPPET(axes_extra_axis, 600, 360)
     auto ax = customPlot->axisRect();
     auto right = ax->axis(QCPAxis::atRight);
     right->setVisible(true);                                  // right axis
-    auto humidityAxis = ax->add<QCPAxis>(QCPAxis::atLeft);    // second left axis
+    auto humidityAxis = ax->addAxis(QCPAxis::atLeft);    // second left axis
     humidityAxis->grid()->setVisible(false);
 
     const QList<std::tuple<QCPAxis*, QVector<double>, QColor, QString>> series {
@@ -93,7 +93,7 @@ DOC_SNIPPET(axes_tickers, 600, 640)
                                double lower, double upper) {
         auto rect = customPlot->add<QCPAxisRect>(customPlot->plotLayout()->rowCount(), 0, false); // no default axes
         rect->setMinimumMargins(QMargins(40, 0, 40, 0));
-        auto axis = rect->add<QCPAxis>(QCPAxis::atBottom);
+        auto axis = rect->addAxis(QCPAxis::atBottom);
         return axis.setTicker(ticker).setRange(lower, upper).setLabel(name);
     };
 

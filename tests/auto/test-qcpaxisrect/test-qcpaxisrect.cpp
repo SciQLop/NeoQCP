@@ -1654,7 +1654,7 @@ void TestQCPAxisRect::multiAxis()
   QCOMPARE(ar->axisCount(QCPAxis::atTop), 1);
   
   // test adding of axes:
-  QList<QCPHandle<QCPAxis>> newAxes = ar->addAxes(QCPAxis::atLeft | QCPAxis::atBottom);
+  QList<qcp::HandleFor<QCPAxis>> newAxes = ar->addAxes(QCPAxis::atLeft | QCPAxis::atBottom);
   QCOMPARE(newAxes.size(), 2);
   QCOMPARE(ar->axisCount(QCPAxis::atLeft), 2);
   QCOMPARE(ar->axisCount(QCPAxis::atBottom), 2);
@@ -2325,7 +2325,7 @@ void TestQCPAxisRect::aSecondFrameCallIsHarmless()
 {
     QCustomPlot plot;
     QCPAxisRect* rect = plot.axisRect().get();
-    const QList<QCPHandle<QCPAxis>> axes = rect->axes();
+    const QList<qcp::HandleFor<QCPAxis>> axes = rect->axes();
     rect->setFrame();
     gMisuses = 0;
 
@@ -2896,13 +2896,13 @@ void TestQCPAxisRect::anInsetTakesItsElementToAlign()
   QCPLayoutInset *insets = ar->insetLayout();
   const auto legend = mPlot->legend;
   QVERIFY(insets->elementCount() > 0);
-  insets->setInsetAlignment(legend.get(), Qt::AlignBottom | Qt::AlignRight);
+  insets->setInsetAlignment(legend, Qt::AlignBottom | Qt::AlignRight);
   QCOMPARE(insets->insetAlignment(0), Qt::AlignBottom | Qt::AlignRight);
 
   const auto previous = qcp::setMisuseHandler(countMisuse);
   gMisuses = 0;
   QCPLayoutInset other;
-  insets->setInsetAlignment(&other, Qt::AlignTop);
+  insets->setInsetAlignment(QCPHandle<QCPLayoutElement>(&other), Qt::AlignTop);
   qcp::setMisuseHandler(previous);
   QCOMPARE(gMisuses, 1);
   QCOMPARE(insets->insetAlignment(0), Qt::AlignBottom | Qt::AlignRight);

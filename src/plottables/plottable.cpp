@@ -1749,7 +1749,7 @@ namespace
 // axis(type) would log on a missing type; a refusal here is already reported as misuse.
 QCPAxis* firstAxis(const QCPAxisRect* rect, QCPAxis::AxisType type)
 {
-    const QList<QCPHandle<QCPAxis>> axes = rect->axes(type);
+    const QList<qcp::HandleFor<QCPAxis>> axes = rect->axes(type);
     return axes.isEmpty() ? nullptr : axes.first().get();
 }
 

@@ -1423,7 +1423,7 @@ void TestUserSystem::aCartesianChannelFillAcrossValueAxesStillWorks()
     plot.resize(400, 300);
     plot.setBackground(Qt::white);
     settle(plot);
-    QCPAxis* right = plot.axisRect()->add<QCPAxis>(QCPAxis::atRight).get();
+    QCPAxis* right = plot.axisRect()->addAxis(QCPAxis::atRight).get();
     plot.xAxis->setRange(0, 10);
     plot.yAxis->setRange(0, 10);
     right->setRange(0, 10);

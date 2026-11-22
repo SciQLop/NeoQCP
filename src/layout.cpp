@@ -2156,10 +2156,12 @@ void QCPLayoutInset::setInsetAlignment(int index, Qt::Alignment alignment)
     mInsetAlignment[index] = alignment;
 }
 
-void QCPLayoutInset::setInsetAlignment(const QCPLayoutElement* element, Qt::Alignment alignment)
+void QCPLayoutInset::setInsetAlignment(const QCPHandle<QCPLayoutElement>& element,
+                                       Qt::Alignment alignment)
 {
+    QCP_CHECK_OR_RETURN(element, "the element is not in this inset layout");
     for (int i = 0; i < elementCount(); ++i)
-        if (elementAt(i).get() == element)
+        if (elementAt(i) == element)
         {
             setInsetAlignment(i, alignment);
             return;

@@ -2981,7 +2981,7 @@ QCPAxisRect* QCustomPlot::firstAxisRect() const
     return nullptr;
 }
 
-QCPHandle<QCPAxisRect> QCustomPlot::axisRect(int index) const
+qcp::HandleFor<QCPAxisRect> QCustomPlot::axisRect(int index) const
 {
     // The default index is asked per created item position: walk to the first rect only.
     if (index == 0)
@@ -2989,12 +2989,12 @@ QCPHandle<QCPAxisRect> QCustomPlot::axisRect(int index) const
         QCPAxisRect* first = firstAxisRect();
         if (!first)
             qDebug() << Q_FUNC_INFO << "invalid axis rect index" << index;
-        return QCPHandle<QCPAxisRect>(first);
+        return qcp::HandleFor<QCPAxisRect>(first);
     }
     const QList<QCPAxisRect*> rectList = axisRectsRaw();
     if (index >= 0 && index < rectList.size())
     {
-        return QCPHandle<QCPAxisRect>(rectList.at(index));
+        return qcp::HandleFor<QCPAxisRect>(rectList.at(index));
     }
     else
     {
@@ -3012,13 +3012,13 @@ QCPHandle<QCPAxisRect> QCustomPlot::axisRect(int index) const
 
   \see setAxisRectGrid, axisRect(int), axisRects
 */
-QCPHandle<QCPAxisRect> QCustomPlot::axisRect(int row, int column) const
+qcp::HandleFor<QCPAxisRect> QCustomPlot::axisRect(int row, int column) const
 {
     QCP_CHECK_OR_RETURN(row >= 0 && column >= 0, "a grid cell needs a non-negative row and column",
                         { });
     if (mPlotLayout && mPlotLayout->hasElement(row, column))
         if (auto* rect = qobject_cast<QCPAxisRect*>(mPlotLayout->element(row, column).get()))
-            return QCPHandle<QCPAxisRect>(rect);
+            return qcp::HandleFor<QCPAxisRect>(rect);
     QCP_CHECK_OR_RETURN(false, "there is no axis rect in that grid cell", { });
 }
 

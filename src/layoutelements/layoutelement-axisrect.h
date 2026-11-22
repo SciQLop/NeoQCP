@@ -234,19 +234,12 @@ public:
     // rect has no axis of that side (removed, or not made yet): asking is not misuse.
     qcp::HandleFor<QCPAxis> xAxis() const;
     qcp::HandleFor<QCPAxis> yAxis() const;
-    QList<QCPHandle<QCPAxis>> axes(QCPAxis::AxisTypes types) const;
-    QList<QCPHandle<QCPAxis>> axes() const;
+    QList<qcp::HandleFor<QCPAxis>> axes(QCPAxis::AxisTypes types) const;
+    QList<qcp::HandleFor<QCPAxis>> axes() const;
+    // The one mixed list: an axis rect can hold cartesian and polar axes, so it hands out plain
+    // handles.
     QList<QCPHandle<QCPAxisBase>> allAxes() const override;
     QCPRatioTransform ratioTransform() const override;
-
-    // The handle form of addAxis(type): the rect owns the new axis.
-    template <std::same_as<QCPAxis> T>
-    qcp::HandleFor<T> add(QCPAxis::AxisType type)
-    {
-        using Handle = qcp::HandleFor<T>;
-        QCPAxis* axis = addAxis(type);
-        return axis ? qcp::makeHandle<Handle>(axis) : Handle { };
-    }
 
     // The handle form of a plottable constructor: the plottable belongs to this rect and is drawn
     // in the system of its bottom and left axes, or of \a key and \a value; the args are the
@@ -317,8 +310,8 @@ public:
     QCPColorMap2Ops<QCPColorMap2, void> colorMap(const X& x, const Y& y, const Z& z,
                                            const QCPColorMapOptions& options = { });
 
-    QCPHandle<QCPAxis> addAxis(QCPAxis::AxisType type, QCPAxis* axis = nullptr);
-    QList<QCPHandle<QCPAxis>> addAxes(QCPAxis::AxisTypes types);
+    qcp::HandleFor<QCPAxis> addAxis(QCPAxis::AxisType type, QCPAxis* axis = nullptr);
+    QList<qcp::HandleFor<QCPAxis>> addAxes(QCPAxis::AxisTypes types);
     bool removeAxis(QCPAxis* axis);
 
     void zoom(const QRectF& pixelRect);
