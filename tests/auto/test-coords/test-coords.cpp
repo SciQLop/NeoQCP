@@ -621,7 +621,7 @@ void TestCoords::aRatioItemOnAnUnsizedPlotDoesNotAbort()
 void TestCoords::aRatioOverAnEmptyRectMapsItsCorner()
 {
     const QCPRatioTransform ratio = QCPRatioTransform::fitted(QRectF(10, 20, 0, 0));
-    QVERIFY2(ratio.hasArea(), "a rect of no size is still an area to map through");
+    QVERIFY2(ratio.mapsSomewhere(), "a rect of no size still maps a fraction somewhere");
     QVERIFY(!ratio.valid());
     const QCP::Pixels mapped = ratio.map(QCP::AxisRatio { 0.5, 0.5 });
     QVERIFY2(nearlyEqual(mapped.x, 10) && nearlyEqual(mapped.y, 20), "every fraction lands on the corner");

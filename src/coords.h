@@ -426,10 +426,10 @@ public:
     //! from a disc (the angle wraps, so a pixel on the -pi seam answers near 0 or near 1).
     [[nodiscard]] QCP::AxisRatio inverse(QPointF pixel) const;
 
-    //! Whether there is an area to map through at all. A rect of no size is one: it maps every
-    //! fraction to the same pixel, which is what a plot not laid out yet should do rather than
-    //! report a ratio position as stranded.
-    [[nodiscard]] bool hasArea() const
+    //! Whether a fraction maps to some pixel at all. A rect of no size still does: every fraction
+    //! lands on the same pixel, which is what a plot not laid out yet should do rather than report
+    //! a ratio position as stranded.
+    [[nodiscard]] bool mapsSomewhere() const
     {
         if (mPolar)
             return mSpan != 0.0;
