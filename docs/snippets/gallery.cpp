@@ -132,7 +132,7 @@ DOC_SNIPPET(gallery_ten_million_points, 800, 520)
 
     auto overview = customPlot->add<QCPGraph>();
     overview->setDataSource(source);
-    overview->setPen(QPen(QColor(31, 119, 180), 1));
+    overview->setPenWidth(1);
     auto ax = customPlot->axisRect();
     ax->xAxis().setRange(0, 10000);
     ax->yAxis().setRange(-2, 4.5);

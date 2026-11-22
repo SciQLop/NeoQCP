@@ -3,6 +3,7 @@
 
 #include "global.h"
 #include <QColor>
+#include <QList>
 #include <QObject>
 
 class QCP_LIB_DECL QCPTheme : public QObject
@@ -21,6 +22,7 @@ class QCP_LIB_DECL QCPTheme : public QObject
     Q_PROPERTY(QColor tooltipText READ tooltipText WRITE setTooltipText NOTIFY changed)
     Q_PROPERTY(qreal tooltipCornerRadius READ tooltipCornerRadius WRITE setTooltipCornerRadius NOTIFY changed)
     Q_PROPERTY(QColor crosshairColor READ crosshairColor WRITE setCrosshairColor NOTIFY changed)
+    Q_PROPERTY(QList<QColor> colorCycle READ colorCycle WRITE setColorCycle NOTIFY changed)
     Q_PROPERTY(QString busyIndicatorSymbol READ busyIndicatorSymbol WRITE setBusyIndicatorSymbol NOTIFY changed)
     Q_PROPERTY(qreal busyFadeAlpha READ busyFadeAlpha WRITE setBusyFadeAlpha NOTIFY changed)
     Q_PROPERTY(int busyShowDelayMs READ busyShowDelayMs WRITE setBusyShowDelayMs NOTIFY changed)
@@ -41,6 +43,9 @@ public:
     [[nodiscard]] QColor tooltipText() const { return mTooltipText; }
     [[nodiscard]] qreal tooltipCornerRadius() const { return mTooltipCornerRadius; }
     [[nodiscard]] QColor crosshairColor() const { return mCrosshairColor; }
+    //! The colours plottables without one of their own draw in, in the order their areas hand
+    //! them out.
+    [[nodiscard]] QList<QColor> colorCycle() const { return mColorCycle; }
     [[nodiscard]] QString busyIndicatorSymbol() const { return mBusyIndicatorSymbol; }
     [[nodiscard]] qreal busyFadeAlpha() const { return mBusyFadeAlpha; }
     [[nodiscard]] int busyShowDelayMs() const { return mBusyShowDelayMs; }
@@ -58,10 +63,15 @@ public:
     void setTooltipText(const QColor& color);
     void setTooltipCornerRadius(qreal radius);
     void setCrosshairColor(const QColor& color);
+    //! Replaces the cycle; an empty one is refused, as a plottable would have no colour to take.
+    void setColorCycle(const QList<QColor>& colors);
     void setBusyIndicatorSymbol(const QString& symbol);
     void setBusyFadeAlpha(qreal alpha);
     void setBusyShowDelayMs(int ms);
     void setBusyHideDelayMs(int ms);
+
+    //! The ten colours a theme starts with: matplotlib's tab10, the cycle 2.x handed out.
+    [[nodiscard]] static QList<QColor> defaultColorCycle();
 
     static QCPTheme* light(QObject* parent = nullptr);
     static QCPTheme* dark(QObject* parent = nullptr);
@@ -82,6 +92,7 @@ private:
     QColor mTooltipText { Qt::black };
     qreal mTooltipCornerRadius = 4;
     QColor mCrosshairColor { 128, 128, 128, 180 };
+    QList<QColor> mColorCycle;
     QString mBusyIndicatorSymbol = QStringLiteral("⟳");
     qreal mBusyFadeAlpha = 0.3;
     int mBusyShowDelayMs = 500;

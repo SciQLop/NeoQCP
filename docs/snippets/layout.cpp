@@ -68,6 +68,7 @@ DOC_CODE(layout_zoom_indicator)
 DOC_SNIPPET(layout_legend_inside, 600, 360)
 {
     // [layout_legend_inside]
+    using namespace QCP::Literals;
     QVector<double> x(200), s(200), c(200);
     for (int i = 0; i < 200; ++i)
     {
@@ -76,8 +77,8 @@ DOC_SNIPPET(layout_legend_inside, 600, 360)
         c[i] = std::cos(x[i]);
     }
     auto ax = customPlot->axisRect();
-    ax->line(x, s, { .pen = QPen(QColor(31, 119, 180), 2), .name = "sin(x)" });
-    ax->line(x, c, { .pen = QPen(QColor(255, 127, 14), 2), .name = "cos(x)" });
+    ax->line(x, s, { .width = 2_px, .name = "sin(x)" });
+    ax->line(x, c, { .width = 2_px, .name = "cos(x)" }); // the rect's second colour
     ax->xAxis().setRange(0, 2 * std::numbers::pi);
     ax->yAxis().setRange(-1.2, 1.2);
 
@@ -91,7 +92,7 @@ DOC_SNIPPET(layout_legend_inside, 600, 360)
 DOC_SNIPPET(layout_legend_outside, 600, 400)
 {
     // [layout_legend_outside]
-    const QColor colors[] = { QColor(31, 119, 180), QColor(255, 127, 14), QColor(44, 160, 44) };
+    using namespace QCP::Literals;
     for (int g = 0; g < 3; ++g)
     {
         QVector<double> x(200), y(200);
@@ -100,10 +101,7 @@ DOC_SNIPPET(layout_legend_outside, 600, 400)
             x[i] = i / 20.0;
             y[i] = std::sin(x[i] + g) * std::exp(-x[i] / (4 + 3 * g));
         }
-        customPlot->add<QCPGraph>()
-            .setData(x, y)
-            .setName(QString("channel %1").arg(g + 1))
-            .setPen(QPen(colors[g], 2));
+        customPlot->axisRect()->line(x, y, { .width = 2_px, .name = QString("channel %1").arg(g + 1) });
     }
     customPlot->legend->setVisible(true);
 

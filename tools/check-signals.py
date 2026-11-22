@@ -17,7 +17,7 @@ from pathlib import Path
 # another thread. file -> (class, reason, number of direct emits in that file); the count is checked
 # so a new direct emit cannot hide in an allowed file.
 ALLOWED = {
-    "theme.cpp": ("QCPTheme", "no plot", 16),
+    "theme.cpp": ("QCPTheme", "no plot", 17),
     "lane-layout.cpp": ("QCPLaneLayout", "no plot", 1),
     "async-pipeline.cpp": ("QCPAsyncPipelineBase", "other thread", 5),
 }

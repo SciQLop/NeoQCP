@@ -66,10 +66,18 @@ Code using `rpQueuedRefresh` or `rpRefreshHint` compiles, with a deprecation war
 | `interactions()` | `QCP::iNone` | `QCP::iRangeDrag \| QCP::iRangeZoom`: a left-button drag pans and the wheel zooms |
 | `autoscale()` on an axis | `false` | `true`: every replot fits the range to the data until a range is set |
 | A fit | data on the axis edges | `rescale()`/`rescaleAxes()` leave 5 % of the span on each side; `setRescaleMargin(0)` restores the old fit, except on the baseline side of an impulse graph (see below) |
+| A plottable's colour | `QPen(Qt::black)`, and the first column of every graph blue | the axis rect's colour cycle: the first plottable added to a rect takes the first colour of the theme's tab10 cycle, the next the second, and column *i* of a graph the colour *i* places after its own |
 
 Set the old value back if your pictures depend on it, for example `customPlot->setAntialiasedElements(QCP::aeNone)`, or `customPlot->setInteractions(QCP::iNone)` for a plot the mouse must leave alone.
 
 An axis that was never given a range now shows its data instead of 0 to 5. The first `setRange()`, `setRangeLower()`, `setRangeUpper()`, `moveRange()`, `scaleRange()`, drag, wheel zoom or rubber band stops that, so 2.x code that sets its ranges is unchanged. Code that relied on the 0 to 5 default has to set it: `customPlot->xAxis->setRange(0, 5)`. A `rescaleAxes()` after the data is now redundant, and one that ran after a user had moved the axes no longer brings the user's range back: `setAutoscale(false)` is the way to say the range is yours. GPU-drawn lines are antialiased by multisampling whatever the flags say; change that with `setSampleCount()`.
+
+A plottable with no pen of its own now draws in its rect's colour cycle instead of black, so two bar
+series or two graphs in one rect no longer share a colour: the second takes the theme's second colour.
+An explicit pen, brush or component colour still wins, and a plottable keeps the index it took when
+another one is removed. `QCPTheme::setColorCycle()` replaces the ten colours for every plot that shares
+the theme. `QCPLineOptions::width` sets a line's width without naming its colour:
+`ax->line(x, y, { .width = 2_px })`.
 
 ## `[[nodiscard]]` results
 

@@ -74,6 +74,7 @@ DOC_SNIPPET(graphs_scatter, 600, 360)
 DOC_SNIPPET(graphs_fill_under, 600, 360)
 {
     // [graphs_fill_under]
+    using namespace QCP::Literals;
     QVector<double> f(400), power(400);
     for (int i = 0; i < 400; ++i)
     {
@@ -82,7 +83,7 @@ DOC_SNIPPET(graphs_fill_under, 600, 360)
                    + 0.5 * std::exp(-std::pow((f[i] - 65) / 10, 2));
     }
     auto ax = customPlot->axisRect();
-    ax->line(f, power, { .pen = QPen(QColor(31, 119, 180), 1.5) })
+    ax->line(f, power, { .width = 1.5_px })
         .setBrush(QColor(31, 119, 180, 70));   // a brush fills down to value 0
     ax->xAxis().setLabel("frequency (Hz)").setRange(0, 100);
     ax->yAxis().setLabel("power").setRange(0, 1.2);

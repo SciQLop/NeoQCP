@@ -19,16 +19,6 @@ QRectF unitBoxPixels(const QCPTransform& transform)
     return QRectF(QPointF(topLeft.x, topLeft.y), QPointF(bottomRight.x, bottomRight.y));
 }
 
-QColor defaultPlottableColor(int index)
-{
-    static const QList<QColor> colors
-        = { QColor(31, 119, 180),  QColor(255, 127, 14),  QColor(44, 160, 44),
-            QColor(214, 39, 40),   QColor(148, 103, 189), QColor(140, 86, 75),
-            QColor(227, 119, 194), QColor(127, 127, 127), QColor(188, 189, 34),
-            QColor(23, 190, 207) };
-    return colors[index % colors.size()];
-}
-
 QCPPlottableRhiLayer* gpuLayer(QCustomPlot* parentPlot, QCPLayer* layer, bool exporting)
 {
     return parentPlot && parentPlot->rhi() && !exporting ? parentPlot->plottableRhiLayer(layer)

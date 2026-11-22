@@ -25,9 +25,6 @@ namespace qcp
 /// it. For an icon a painter draws inside the rect a unit rect was fitted to.
 QRectF unitBoxPixels(const QCPTransform& transform);
 
-/// The colour of the index-th component or column when none is set (cycles after 10).
-QColor defaultPlottableColor(int index);
-
 /// The GPU layer a plottable on @a layer draws into, or nullptr: no QRhi, or exporting.
 QCPPlottableRhiLayer* gpuLayer(QCustomPlot* parentPlot, QCPLayer* layer, bool exporting);
 

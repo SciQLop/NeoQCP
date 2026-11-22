@@ -153,6 +153,19 @@ public:
 
     [[nodiscard]] QBrush brush() const { return mBrush; }
 
+    //! The place this plottable holds in its area's colour cycle: what cycleColor() starts from.
+    //! -1 while it belongs to no area; a plottable that left keeps the index it had.
+    [[nodiscard]] int cycleIndex() const { return mCycleIndex; }
+
+    //! The colour the cycle gives this plottable's \a component: the plot's theme cycle from
+    //! cycleIndex(), or the default cycle without a plot. A theme change recolours what was drawn
+    //! in it.
+    [[nodiscard]] QColor cycleColor(int component = 0) const;
+
+    //! How many colours of the cycle this plottable takes: one, or one per component for a line
+    //! that draws several columns.
+    [[nodiscard]] virtual int cycleSlots() const { return 1; }
+
     //! The frame it is drawn through. The cartesian projections below answer from it: they are null
     //! in any other system.
     [[nodiscard]] QCPHandle<QCPCoordinateSystem> system() const { return QCPHandle<QCPCoordinateSystem>(mSystem.data()); }
@@ -193,8 +206,12 @@ public:
     void setName(const QString& name);
     void setAntialiasedFill(bool enabled);
     void setAntialiasedScatters(bool enabled);
+    //! A pen given here is the plottable's own: the cycle leaves its colour alone from now on.
     virtual void setPen(const QPen& pen);
     virtual void setBrush(const QBrush& brush);
+    //! Joins \a area's cycle: takes its next index for this plottable and one per component, then
+    //! draws in those colours. Called when the plottable is added.
+    void joinCycle(QCPArea* area);
     void setKeyAxis(QCPAxis* axis);
     void setValueAxis(QCPAxis* axis);
     //! The primitive the axis setters resolve to: joins \a system, or detaches with null.
@@ -359,6 +376,13 @@ protected:
     //! stickyValues() for a plottable whose whole data range is sticky on \a side: its two ends,
     //! or empty when it has none.
     [[nodiscard]] QVector<double> stickyDataRange(QCPDrawnSide side) const;
+    //! Takes \a count colours from the area's cycle when the plottable grows a component: the
+    //! counter only moves forward, so a removed component's colour is not handed out again.
+    void reserveCycleSlots(int count);
+    //! Re-reads the cycle after a theme change: the components (and the pen, when it is the
+    //! cycle's) take their colours again. An explicit pen or brush is left alone.
+    virtual void cycleColorsChanged() {}
+
     //! Stores the selection setSelection() was given, already fitted to the selectable type.
     //! Returns whether anything changed. A plottable whose selection lives in parts (a graph's
     //! components) hands it to them.
@@ -369,6 +393,8 @@ protected:
     bool mAntialiasedFill, mAntialiasedScatters;
     QPen mPen;
     QBrush mBrush;
+    //! Whether mPen's colour comes from the cycle: cleared by setPen, which names a colour.
+    bool mPenThemed = true;
     QPointer<QCPCoordinateSystem> mSystem;
     //! What a frame must offer for this plottable to join it: set by the constructor it was built
     //! with, never afterwards.
@@ -436,6 +462,8 @@ private:
     // it drops a system: on a plottable that has none it returns early, and a half-set pair stays.
     QPointer<QCPAxis> mKeyAxis, mValueAxis;
     bool mWantsLegend = true;
+    int mCycleIndex = -1; // set by joinCycle
+    int mCycleSlots = 1; // how many colours it took: the area's counter moved that far
     bool mRowOnLeave = false; // while grouped: get a legend row back on leaving
     bool mExternalBusy = false;
     bool mVisuallyBusy = false;
@@ -450,6 +478,9 @@ private:
     std::optional<int> mBusyHideDelayMs;
 
     void onDebounceTimeout();
+    //! Puts the cycle's colour on mPen and on the components (through cycleColorsChanged()), then
+    //! repaints.
+    void applyCycleColors();
     //! The axis setters' shared body: the system of that pair, or an inert plottable.
     void resolveAxes(QCPAxis* key, QCPAxis* value);
     void axesMoved(const QCPAxis* key, const QCPAxis* value);

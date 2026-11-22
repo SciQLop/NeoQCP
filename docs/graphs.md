@@ -27,7 +27,10 @@ and so does `ax->graphs()` for the graphs of one rect.
 - `dataSource()` reads the data back, as a source. To share the data between two graphs, give both the same source with `setDataSource()`.
 - A NaN key, or keys and values of different lengths, is a misuse: the call reports it and changes nothing.
 
-Column *i* of a new graph takes colour *i* of the palette, with a cosmetic pen (width 0): a graph with one column is drawn in the palette's first colour.
+A rect hands out the theme's colours in order: the first plottable added to it takes the first, the
+next the second, and column *i* of a graph takes the colour *i* places after the graph's own.
+A new graph draws with a cosmetic pen (width 0). `{ .width = 2_px }` sets the width and keeps the
+colour; `.pen` names both. {doc}`styling` shows the cycle and `setColorCycle()`.
 
 The line style says how the points are joined. The scatter style draws a marker on each point.
 

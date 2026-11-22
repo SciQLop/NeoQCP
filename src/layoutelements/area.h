@@ -71,6 +71,13 @@ public:
 
     QCPHandle<QCPLayoutInset> insetLayout() const { return QCPHandle<QCPLayoutInset>(mInsetLayout); }
 
+    //! The index the next plottable added here takes in the theme's colour cycle.
+    [[nodiscard]] int nextCycleIndex() const { return mNextCycleIndex; }
+
+    //! Moves the cycle past \a count colours: a plottable that leaves does not give its own
+    //! back, so the ones added after it keep theirs.
+    void advanceCycleIndices(int count) { mNextCycleIndex += qMax(0, count); }
+
     // setters:
     void setBackground(const QPixmap& pm);
     void setBackground(const QPixmap& pm, bool scaled,
@@ -138,6 +145,8 @@ protected:
     // The rect the systems were last told about: a layout pass that leaves the geometry alone
     // keeps every recording good.
     QRect mSystemsRect;
+    // The colour the next plottable added here takes: it only moves forward.
+    int mNextCycleIndex = 0;
 
     // reimplemented virtual methods:
     virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const override;

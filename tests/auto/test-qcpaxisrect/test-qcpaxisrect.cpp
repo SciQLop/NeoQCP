@@ -2483,7 +2483,8 @@ void TestQCPAxisRect::aLineWithNoOptionsKeepsTheGraphsOwnColour()
   const QCPHandle<QCPGraph> plain
       = ar->line(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
   QVERIFY(plain);
-  QCOMPARE(plain->component(0).pen.color(), qcp::defaultPlottableColor(0));
+  QCOMPARE(plain->component(0).pen.color(), plain->cycleColor(0));
+  QCOMPARE(plain->cycleIndex(), 0);
   QCOMPARE(plain->component(0).pen.width(), 0);
   QVERIFY(plain->name().isEmpty());
 }

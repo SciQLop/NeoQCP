@@ -7,6 +7,7 @@
 DOC_SNIPPET(export_png, 600, 360)
 {
     // [export_png]
+    using namespace QCP::Literals;
     QVector<double> x(401), y(401);
     for (int i = 0; i < 401; ++i)
     {
@@ -14,7 +15,7 @@ DOC_SNIPPET(export_png, 600, 360)
         y[i] = x[i] == 0 ? 1 : std::sin(x[i]) / x[i];
     }
     auto ax = customPlot->axisRect();
-    ax->line(x, y, { .pen = QPen(QColor(31, 119, 180), 2) });
+    ax->line(x, y, { .width = 2_px });
     ax->xAxis().setLabel("x");
     ax->yAxis().setLabel("sin(x) / x");
 

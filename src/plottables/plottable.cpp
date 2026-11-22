@@ -821,6 +821,7 @@ void QCPPlottable::setPen(const QPen& pen)
         return;
     update();
     mPen = pen;
+    mPenThemed = false; // a colour named here is the plottable's own
     qcpEmit(this, mParentPlot, &QCPPlottable::penChanged, mPen);
 }
 
@@ -840,6 +841,70 @@ void QCPPlottable::setBrush(const QBrush& brush)
     update();
     mBrush = brush;
     qcpEmit(this, mParentPlot, &QCPPlottable::brushChanged, this->brush());
+}
+
+/*!
+  The colour this plottable draws in when nobody gave it one: the plot theme's cycle at
+  \ref cycleIndex() plus \a component, or QCPTheme::defaultColorCycle() without a plot. A theme
+  change recolours the plottables that take their colour from the cycle.
+*/
+QColor QCPPlottable::cycleColor(int component) const
+{
+    const QCPTheme* theme = mParentPlot ? mParentPlot->theme().get() : nullptr;
+    const QList<QColor> cycle = theme ? theme->colorCycle() : QCPTheme::defaultColorCycle();
+    return cycle[(qMax(0, mCycleIndex) + component) % cycle.size()];
+}
+
+/*!
+  Joins \a area's colour cycle: the plottable takes the area's next index, and one per component it
+  draws (\ref cycleSlots()), so a three-column graph leaves the next three colours for the
+  plottables added after it. The area's counter only moves forward: removing a plottable does not
+  recolour the ones that came after it.
+*/
+void QCPPlottable::joinCycle(QCPArea* area)
+{
+    if (!area)
+        return;
+    mCycleIndex = area->nextCycleIndex();
+    mCycleSlots = qMax(1, cycleSlots());
+    area->advanceCycleIndices(mCycleSlots);
+    applyCycleColors();
+}
+
+/*! \internal
+
+  A plottable that grew a component takes the colours it now needs. Only the growth moves the
+  counter: the colours it already had were taken when it joined.
+*/
+void QCPPlottable::reserveCycleSlots(int count)
+{
+    count = qMax(1, count);
+    if (count <= mCycleSlots)
+        return;
+    if (QCPArea* own = area().get())
+        own->advanceCycleIndices(count - mCycleSlots);
+    mCycleSlots = count;
+}
+
+/*! \internal
+
+  Re-reads the cycle: called when the plottable is added and when the theme changes. A pen that
+  still comes from the cycle takes the new colour, an explicit one keeps its own; the components
+  follow through cycleColorsChanged().
+*/
+void QCPPlottable::applyCycleColors()
+{
+    if (mPenThemed)
+    {
+        const QColor color = cycleColor();
+        if (mPen.color() != color)
+        {
+            mPen.setColor(color);
+            qcpEmit(this, mParentPlot, &QCPPlottable::penChanged, mPen);
+        }
+    }
+    cycleColorsChanged();
+    update();
 }
 
 /*!

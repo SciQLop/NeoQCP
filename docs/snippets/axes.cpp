@@ -9,6 +9,7 @@
 DOC_SNIPPET(axes_basics, 600, 360)
 {
     // [axes_basics]
+    using namespace QCP::Literals;
     QVector<double> temperature(60), depth(60);
     for (int i = 0; i < 60; ++i)
     {
@@ -16,7 +17,7 @@ DOC_SNIPPET(axes_basics, 600, 360)
         temperature[i] = 4 + 18 / (1 + std::exp((depth[i] - 150) / 40));
     }
     auto ax = customPlot->axisRect();
-    ax->line(temperature, depth, { .pen = QPen(QColor(31, 119, 180), 2) });
+    ax->line(temperature, depth, { .width = 2_px });
     ax->xAxis().setLabel("temperature [°C]").setRange(0, 25);
     ax->yAxis().setLabel("depth [m]").setRange(0, 600).setRangeReversed(true); // depth grows downward
     ax->yAxis()->setPadding(15); // extra blank space left of the label

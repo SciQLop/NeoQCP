@@ -72,6 +72,7 @@ void QCPLine::setComponentColors(const QList<QColor>& colors)
     for (int i = 0; i < n; ++i) {
         mComponents[i].pen.setColor(colors[i]);
         mComponents[i].selectedPen = defaultSelectedPen(mComponents[i].pen);
+        mComponents[i].themed = false; // a colour named here is the component's own
     }
 }
 
@@ -92,6 +93,7 @@ void QCPLine::setComponentPens(const QList<QPen>& pens)
     for (int i = 0; i < n; ++i) {
         mComponents[i].pen = pens[i];
         mComponents[i].selectedPen = defaultSelectedPen(pens[i]);
+        mComponents[i].themed = false;
     }
 }
 
@@ -109,9 +111,11 @@ void QCPLine::setPen(const QPen& pen)
     const bool penMoved = mPen != pen;
     mPen = pen;
     mExplicitPen = pen;
+    mPenThemed = false; // the colour is the caller's from now on
     for (auto& c : mComponents) {
         c.pen = pen;
         c.selectedPen = defaultSelectedPen(pen);
+        c.themed = false;
     }
     lineChanged();
     if (penMoved)
@@ -135,6 +139,42 @@ void QCPLine::setBrush(const QBrush& brush)
                 &QCPPlottable::brushChanged, mBrush);
 }
 
+/*!
+  Sets the width of every pen the line draws with, keeping their colours: a line that took its
+  colours from the cycle stays on them, and one with a pen of its own keeps that pen's colour.
+*/
+void QCPLine::setPenWidth(qreal width)
+{
+    const bool penMoved = mPen.widthF() != width;
+    mPen.setWidthF(width);
+    if (mExplicitPen)
+        mExplicitPen->setWidthF(width);
+    for (auto& c : mComponents) {
+        c.pen.setWidthF(width);
+        c.selectedPen = defaultSelectedPen(c.pen);
+    }
+    lineChanged();
+    if (penMoved)
+        qcpEmit(static_cast<QCPPlottable*>(this), mParentPlot, &QCPPlottable::penChanged, mPen);
+}
+
+int QCPLine::cycleSlots() const
+{
+    return qMax(1, static_cast<int>(mComponents.size()));
+}
+
+void QCPLine::cycleColorsChanged()
+{
+    for (int i = 0; i < mComponents.size(); ++i) {
+        QCPGraphComponent& c = mComponents[i];
+        if (!c.themed)
+            continue;
+        c.pen.setColor(cycleColor(i));
+        c.selectedPen = defaultSelectedPen(c.pen);
+    }
+    lineChanged();
+}
+
 void QCPLine::applyRememberedStyle(int index)
 {
     if (index < 0 || index >= mComponents.size())
@@ -143,6 +183,7 @@ void QCPLine::applyRememberedStyle(int index)
     if (mExplicitPen) {
         c.pen = *mExplicitPen;
         c.selectedPen = defaultSelectedPen(*mExplicitPen);
+        c.themed = false;
     }
     if (mExplicitScatterStyle)
         c.scatterStyle = *mExplicitScatterStyle;

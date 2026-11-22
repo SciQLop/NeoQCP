@@ -64,6 +64,11 @@ public:
 
     //! A pen for every component (2.x's graph had one line and one pen).
     void setPen(const QPen& pen) override;
+    //! The width of every component's pen, colours kept: a line that took its colour from the
+    //! cycle stays on it, and a pen of its own keeps its colour.
+    void setPenWidth(qreal width);
+    //! One colour of the cycle per component: a graph with three columns takes three.
+    [[nodiscard]] int cycleSlots() const override;
     //! Qt::NoBrush clears every component's fill; any other brush fills it to the value-axis
     //! zero baseline.
     void setBrush(const QBrush& brush) override;
@@ -121,6 +126,9 @@ protected:
     virtual void lineChanged() { update(); }
     //! A component's visibility changed: mark the layer dirty.
     virtual void componentVisibilityToggled() { update(); }
+    //! Recolours the components whose pen still comes from the cycle; a pen set on a component
+    //! keeps its colour.
+    void cycleColorsChanged() override;
 
     static QPen defaultSelectedPen(const QPen& pen);
     //! \a style as it draws for \a pen: a style with no pen of its own takes it.
@@ -156,6 +164,8 @@ struct QCPGraphComponent {
     bool visible = true;
     bool inLegend = true;
     bool hiddenByErrorBars = false; //!< out of the legend as an error bound, not by the user
+    //! Whether the pen's colour comes from the cycle: a pen set on this component clears it.
+    bool themed = true;
     //! Set through setComponentLineStyle(): a direct write leaves the cached lines stale.
     QCPLine::LineStyle lineStyle = QCPLine::lsLine;
 };

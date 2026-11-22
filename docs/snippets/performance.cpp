@@ -25,8 +25,7 @@ DOC_SNIPPET(performance_million_points, 600, 360)
     columns[0] = std::move(signal);
     auto ax = customPlot->axisRect();
     customPlot->add<QCPGraph>()
-        .setData(std::move(t), std::move(columns)) // moved in, never copied
-        .setPen(QPen(QColor(31, 119, 180)));
+        .setData(std::move(t), std::move(columns)); // moved in, never copied, drawn in the cycle
     ax->xAxis().setLabel("time (s)").setRange(0, 5000);
     ax->yAxis().setRange(-1.5, 4);
     // [/performance_million_points]
@@ -49,8 +48,7 @@ DOC_SNIPPET(performance_columns, 600, 360)
     auto ax = customPlot->axisRect();
     customPlot->add<QCPGraph>()
         .setData(std::move(t), std::move(b)) // one key column, three value columns
-        .setComponentNames({ "Bx", "By", "Bz" })
-        .setComponentColors({ QColor(31, 119, 180), QColor(255, 127, 14), QColor(44, 160, 44) });
+        .setComponentNames({ "Bx", "By", "Bz" }); // column i takes colour i of the cycle
     ax->xAxis().setLabel("time (s)");
     ax->yAxis().setLabel("B (nT)");
     customPlot->legend->setVisible(true);

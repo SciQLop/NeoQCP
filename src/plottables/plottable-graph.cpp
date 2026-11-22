@@ -879,7 +879,7 @@ void QCPGraph::syncComponentCount(const QCPMultiDataSource* source)
         mComponents.resize(newCount);
         for (int i = oldCount; i < newCount; ++i) {
             auto& c = mComponents[i];
-            QColor color = qcp::defaultPlottableColor(i);
+            QColor color = cycleColor(i);
             c.pen = QPen(color, 0);
             c.selectedPen = defaultSelectedPen(c.pen);
             c.name = defaultComponentName(i);
@@ -888,6 +888,8 @@ void QCPGraph::syncComponentCount(const QCPMultiDataSource* source)
             c.hiddenByErrorBars = !c.inLegend;
             applyRememberedStyle(i);
         }
+        // A column is a colour: the columns this graph grew take their places in the area's cycle.
+        reserveCycleSlots(newCount);
     } else if (newCount < oldCount) {
         mComponents.resize(newCount);
     }
@@ -2690,7 +2692,7 @@ void QCPGraph::recordLegendSegment(QCPDrawContext& icon, const QCPGraphComponent
 QCPGraphComponent QCPGraph::firstComponentStyle() const
 {
     QCPGraphComponent style;
-    style.pen = mExplicitPen.value_or(QPen(qcp::defaultPlottableColor(0), 0));
+    style.pen = mExplicitPen.value_or(QPen(cycleColor(0), 0));
     style.lineStyle = mLineStyle;
     if (mExplicitScatterStyle)
         style.scatterStyle = *mExplicitScatterStyle;

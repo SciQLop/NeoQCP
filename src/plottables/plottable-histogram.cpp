@@ -488,7 +488,7 @@ bool QCPHistogram::absentHeight(double height, bool log)
 QCPHistogram::ColumnLook QCPHistogram::columnLook(int column) const
 {
     const QColor color = column < mColors.size() && mColors[column].isValid()
-        ? mColors[column] : qcp::defaultPlottableColor(column);
+        ? mColors[column] : cycleColor(column);
     if (mStyle == sBars)
         return {color, QPen(color.darker(125), 1)};
     // One step outline reads alone; several overlap, and a light fill tells them apart.

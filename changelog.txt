@@ -1088,6 +1088,22 @@ Behaviour changes for 2.x users:
   - A plot that never called setInteractions() now pans and zooms. setInteractions(QCP::iNone)
         restores the 2.x behaviour.
 
+The colour cycle, and a width without a colour.
+  - QCPTheme::colorCycle() holds the colours an axis rect hands to the plottables added to it: the
+        ten tab10 colours a graph column already took, by default. A plottable without a pen or colour
+        of its own draws in the cycle at its own index: the first added to a rect takes the first
+        colour, the next the second, and a multi-column graph takes one index per column.
+  - setColorCycle() replaces them, and a theme change recolours the plottables that take their colour
+        from the cycle, at once, leaving an explicit pen alone. QCPPlottable::cycleIndex() tells the
+        index a plottable took.
+  - QCPLineOptions::width sets the pen width of a line without naming its colour, so
+        ax->line(x, y, { .width = 2_px }) draws in the cycle colour.
+
+Behaviour changes for 2.x users:
+  - 2.x drew every plottable black unless it named a pen, and gave every graph's first column the
+        same blue. A plottable that names its pen keeps it; one that does not now takes the next
+        colour of its rect.
+
 #### NeoQCP, unreleased ####
 
 Behaviour changes (slots that delete their sender are now safe):

@@ -99,6 +99,28 @@ These properties write into the theme the plot currently uses.
 If several plots share one theme, a stylesheet rule that matches one of them changes all of them.
 The tooltip, crosshair and busy colours have no stylesheet property. Set them in C++.
 
+## The colour cycle
+
+Every plottable takes its colour from the theme's cycle, in the order it joins an axis rect.
+The first plottable of a rect draws in the first colour, the next in the second, and a graph with
+several value columns takes one colour per column.
+The default cycle is matplotlib's tab10, the ten colours a graph column already used, so the first
+line of a fresh plot is still blue.
+
+```{literalinclude} snippets/styling.cpp
+:start-after: // [styling_color_cycle]
+:end-before: // [/styling_color_cycle]
+:language: cpp
+:dedent:
+```
+
+- `setColorCycle()` replaces the colours, on the theme: every plot that shares the theme follows.
+- An explicit pen or brush wins, whatever the cycle holds, and so does an explicit component colour.
+- A theme change recolours the plottables that take their colour from the cycle, and leaves the others
+  alone. `cycleIndex()` says which colour a plottable takes; removing a plottable leaves the others on
+  theirs.
+- The colour is read at draw time, so a plottable added before a theme change still follows it.
+
 ## Pens and brushes
 
 Plottables and items take a `QPen` for lines and a `QBrush` for fills, like any Qt drawing.
@@ -115,7 +137,7 @@ A graph with a brush is filled down to the zero line. `axisRect()->fillBetween(f
 
 - `Qt::NoPen` hides a line but keeps its fill.
 - Semi-transparent colours (alpha below 255) let the grid and other graphs show through.
-- A pen width of 0 is a cosmetic pen: always one device pixel wide, even when an export is scaled up. A new graph uses it: column *i* takes colour *i* of the palette.
+- A pen width of 0 is a cosmetic pen: always one device pixel wide, even when an export is scaled up. A new graph uses it: column *i* takes the colour *i* places after the graph's own in the cycle.
 
 On screen, `QCPGraph` and `QCPCurve` draw solid lines and fills on the GPU.
 Dashed and dotted lines are drawn with QPainter instead, so they work, but cost more on large data.

@@ -937,6 +937,10 @@ void QCustomPlot::applyTheme()
     if (mSelectionRect)
         mSelectionRect->setPen(recoloredPen(mSelectionRect->pen(), sel));
 
+    // A plottable without a colour of its own draws in the new cycle.
+    for (QCPPlottable* plottable : mPlottables)
+        plottable->applyCycleColors();
+
     // The setters above marked what they touch; the background brush is drawn outside every layer,
     // so invalidate them all and let the queued repaint do the work.
     // simplify: invalidates every layer even for a theme change that touches nothing, because
@@ -1916,6 +1920,9 @@ bool QCustomPlot::adoptPlottable(QCPPlottable* plottable, QCPCoordinateSystem* s
     plottable->setParentLayerable(area);
     if (!registerJoinedPlottable(plottable))
         return false;
+    // Its colour, before anything draws it: the area hands out the next cycle index, one per
+    // component.
+    plottable->joinCycle(area);
     // An inset draws above its parent: what is added to it goes to its own layer, unless the caller
     // put it on a layer of its own.
     if (const auto* rect = qobject_cast<QCPAxisRect*>(area))

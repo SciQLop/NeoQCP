@@ -257,3 +257,24 @@ DOC_SNIPPET(styling_axes_grid, 600, 360)
     }
     // [/styling_axes_grid]
 }
+
+DOC_CODE(styling_color_cycle)
+{
+    // [styling_color_cycle]
+    QVector<double> x(200), a(200), b(200);
+    for (int i = 0; i < 200; ++i)
+    {
+        x[i] = i / 20.0;
+        a[i] = std::sin(x[i]);
+        b[i] = std::cos(x[i]);
+    }
+    auto ax = customPlot->axisRect();
+    ax->line(x, a, { .name = "sine" });    // the rect's first colour
+    ax->line(x, b, { .name = "cosine" });  // the rect's second
+    ax->line(x, a, { .pen = QPen(Qt::red), .name = "highlight" });  // its own, whatever the theme
+
+    auto* theme = new QCPTheme(customPlot);
+    theme->setColorCycle({ QColor("#268bd2"), QColor("#d33682"), QColor("#2aa198") });
+    customPlot->setTheme(theme);  // the two first lines take the new colours, the red one stays red
+    // [/styling_color_cycle]
+}

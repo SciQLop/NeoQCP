@@ -105,16 +105,18 @@ struct QCPFrameOptions
 };
 
 /*!
-  How QCPAxisRect::line() styles the graph it makes: the three graph setters a one-call line needs.
+  How QCPAxisRect::line() styles the graph it makes: the graph setters a one-call line needs.
   Each field is named after the setter it feeds, so a designated initialiser list reads as the
   setters it replaces. A field left at its default leaves the graph's own: no pen keeps the
-  plottable colour a new graph takes, no name an unnamed graph, no scatter style a plain line.
-  A pen that is set is used as it is, a plain \c Qt::black one included; \c Qt::NoPen draws the
-  markers of \a scatterStyle only.
+  plottable colour the rect's cycle gives a new graph, no width the pen's own, no name an unnamed
+  graph, no scatter style a plain line. A pen that is set is used as it is, a plain \c Qt::black
+  one included; \c Qt::NoPen draws the markers of \a scatterStyle only.
 */
 struct QCPLineOptions
 {
     std::optional<QPen> pen = std::nullopt;
+    //! The pen width, colours kept: a line that takes its colour from the cycle stays on it.
+    std::optional<QCP::PixelLength> width = std::nullopt;
     QString name = { };
     QCPScatterStyle scatterStyle = { };
 };

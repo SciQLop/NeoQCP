@@ -1,5 +1,27 @@
 #include "theme.h"
 
+#include "misuse.h"
+
+namespace
+{
+// The ten colours of matplotlib's tab10: what 2.x cycled for components and columns, now what a
+// theme hands out per plottable.
+const QList<QColor>& tab10()
+{
+    static const QList<QColor> colors { QColor(31, 119, 180), QColor(255, 127, 14),
+                                       QColor(44, 160, 44), QColor(214, 39, 40),
+                                       QColor(148, 103, 189), QColor(140, 86, 75),
+                                       QColor(227, 119, 194), QColor(127, 127, 127),
+                                       QColor(188, 189, 34), QColor(23, 190, 207) };
+    return colors;
+}
+} // namespace
+
+QList<QColor> QCPTheme::defaultColorCycle()
+{
+    return tab10();
+}
+
 QCPTheme::QCPTheme(QObject* parent)
     : QObject(parent)
     , mBackground(Qt::white)
@@ -9,6 +31,7 @@ QCPTheme::QCPTheme(QObject* parent)
     , mSelection(Qt::blue)
     , mLegendBackground(Qt::white)
     , mLegendBorder(Qt::black)
+    , mColorCycle(defaultColorCycle())
 {
 }
 
@@ -91,6 +114,12 @@ void QCPTheme::setBusyShowDelayMs(int ms)
 void QCPTheme::setBusyHideDelayMs(int ms)
 {
     if (mBusyHideDelayMs != ms) { mBusyHideDelayMs = ms; emit changed(); }
+}
+
+void QCPTheme::setColorCycle(const QList<QColor>& colors)
+{
+    QCP_CHECK_OR_RETURN(!colors.isEmpty(), "a colour cycle needs at least one colour");
+    if (mColorCycle != colors) { mColorCycle = colors; emit changed(); }
 }
 
 QCPTheme* QCPTheme::light(QObject* parent)
