@@ -119,11 +119,11 @@ for (auto axis : customPlot->axisRect()->axes())
 Lists hand out plain handles, whatever their kind: `axisRects()`, `selectedGraphs()`,
 `QCPAxisRect::graphs()`. `allAxes()` could not be otherwise, since it mixes cartesian and polar axes.
 
-A few single-object getters stay plain for one reason: their type is not complete where the getter
-is declared, and including the header that completes it would close an include cycle.
-`QCPAxis::axisRect()` (the rect header includes the axis one), `QCustomPlot::graph()` (the 1D
-plottable header includes the plot's), `QCPItemTracer::graph()`, `QCPBars::barsGroup()`,
-`QCPPlottableGroupLegendItem::group()` and `QCPLegendItem::parentLegend()` are the ones.
+A single-object getter hands out a handle even where the type it names is only forward-declared
+where the getter is declared: every ops class is declared once, in `handle-fwd.h`, so a header
+that cannot include the completing one still names the handle. `QCPAxis::axisRect()`,
+`QCustomPlot::graph()`, `QCPItemTracer::graph()`, `QCPBars::barsGroup()`,
+`QCPPlottableGroupLegendItem::group()` and `QCPLegendItem::parentLegend()` all chain.
 
 Some getters stay raw, each for one reason:
 
