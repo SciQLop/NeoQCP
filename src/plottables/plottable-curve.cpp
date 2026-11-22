@@ -224,8 +224,12 @@ QCPCurve::QCPCurve()
     mComponents[0].name = QStringLiteral("curve");
 
     // modify inherited properties from abstract plottable:
-    QCPLine::setPen(QPen(Qt::blue, 0));
-    QCPLine::setBrush(Qt::NoBrush);
+    // The pen is the plottable's default, not a colour named by a user: the curve takes the cycle
+    // colour, at the cosmetic width 2.x gave it.
+    mPen = QPen(Qt::black, 0);
+    mComponents[0].pen = mPen;
+    mComponents[0].selectedPen = defaultSelectedPen(mPen);
+    mBrush = Qt::NoBrush;
 
     QCPLine::setScatterStyle(QCPScatterStyle());
     QCPLine::setLineStyle(lsLine);

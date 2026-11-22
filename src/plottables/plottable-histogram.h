@@ -87,6 +87,8 @@ signals:
 
 protected:
     void draw(QCPDrawContext& context) const override;
+    //! One colour of the cycle per column, so the next plottable starts after the last column.
+    [[nodiscard]] int cycleSlots() const override;
     void drawLegendIcon(QCPDrawContext& icon) const override;
     bool pipelineBusy() const override { return mPipeline.isBusy(); }
     void setPipelineScheduler(QCPPipelineScheduler* scheduler) override

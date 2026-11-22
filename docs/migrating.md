@@ -77,7 +77,12 @@ The fit runs at the replot, so a range read right after the data is still the pr
 GPU-drawn lines are antialiased by multisampling whatever the flags say; change that with `setSampleCount()`.
 
 A plottable with no pen of its own now draws in its rect's colour cycle instead of black, so two bar
-series or two graphs in one rect no longer share a colour: the second takes the theme's second colour.
+series or two graphs in one rect no longer share a colour: the second takes the theme's second colour,
+and a bar's fill takes the same colour as its outline, keeping the transparency it had. Fills between
+lines come with a translucent band in the cycle colour unless a brush is given. The plottables that
+take a colour are graphs, scatter plots, curves, bars, fills and histograms (one colour per column);
+colour maps, 2D histograms, intervals, waterfalls, financial charts, statistical boxes and error bars
+keep their own colours and take no index.
 An explicit pen, brush or component colour still wins, and a plottable keeps the index it took when
 another one is removed. `QCPTheme::setColorCycle()` replaces the ten colours for every plot that shares
 the theme. `QCPLineOptions::width` sets a line's width without naming its colour:

@@ -196,6 +196,9 @@ signals:
 protected:
     // property members:
     double mWidth;
+    //! No colour of its own to take from the cycle: it draws its own palette or its own black.
+    [[nodiscard]] int cycleSlots() const override { return 0; }
+
     double mWhiskerWidth;
     QPen mWhiskerPen, mWhiskerBarPen;
     bool mWhiskerAntialiased;

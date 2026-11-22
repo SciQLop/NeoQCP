@@ -305,6 +305,12 @@ void QCPHistogram::storeResult(std::shared_ptr<Histogram1D> result)
     mResult = std::move(result);
     if (edgesMoved)
         rememberEdges();
+    reserveCycleSlots(cycleSlots()); // each column draws a colour of the cycle
+}
+
+int QCPHistogram::cycleSlots() const
+{
+    return mResult ? qMax(1, int(mResult->heights.size())) : 1;
 }
 
 // Repaints before it signals: a slot may delete this histogram.

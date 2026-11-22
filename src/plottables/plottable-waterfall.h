@@ -118,6 +118,9 @@ signals:
 
 protected:
     void dataChanged() override;
+    //! No colour of its own to take from the cycle: it draws its own palette or its own black.
+    [[nodiscard]] int cycleSlots() const override { return 0; }
+
     //! A waterfall's source is its adapter, never owned: addData() is refused.
     void setOwnedSource(std::shared_ptr<QCPGrowableMultiDataSource> source) override;
     [[nodiscard]] bool acceptsAppend() const override { return false; }

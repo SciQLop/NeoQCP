@@ -165,6 +165,9 @@ signals:
     void tightBoundaryChanged(bool tightBoundary);
 
 protected:
+    //! No colour of its own to take from the cycle: the map draws its own palette.
+    [[nodiscard]] int cycleSlots() const override { return 0; }
+
     // property members:
     QCPColorMapData* mMapData;
     bool mInterpolate;

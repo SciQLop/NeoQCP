@@ -196,6 +196,9 @@ signals:
 protected:
     // property members:
     QSharedPointer<QCPErrorBarsDataContainer> mDataContainer;
+    //! No colour of its own to take from the cycle: it draws its own palette or its own black.
+    [[nodiscard]] int cycleSlots() const override { return 0; }
+
     //! How often data() handed the container out: a caller may have changed it in place.
     mutable quint64 mDataAccess = 0;
     QPointer<QCPPlottable> mDataPlottable;

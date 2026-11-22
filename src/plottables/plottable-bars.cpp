@@ -607,9 +607,9 @@ QCPBars::QCPBars()
         , mStackingGap(1)
 {
     // modify inherited properties from abstract plottable:
-    mPen.setColor(Qt::blue);
+    mPen.setColor(Qt::blue); // replaced by the cycle colour when the bars join a rect
     mPen.setStyle(Qt::SolidLine);
-    mBrush.setColor(QColor(40, 50, 255, 30));
+    mBrush.setColor(QColor(0, 0, 0, 30)); // the cycle colours the fill, the 30 stays
     mBrush.setStyle(Qt::SolidPattern);
     mSelectionDecorator->setBrush(QBrush(QColor(160, 160, 255)));
 }

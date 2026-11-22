@@ -1,4 +1,6 @@
 #include "plottable-line.h"
+
+#include <cmath>
 #include "../core.h"
 #include "../datasource/abstract-multi-datasource.h"
 #include "../misuse.h"
@@ -145,6 +147,7 @@ void QCPLine::setBrush(const QBrush& brush)
 */
 void QCPLine::setPenWidth(qreal width)
 {
+    QCP_CHECK_OR_RETURN(std::isfinite(width) && width >= 0.0, "a pen width is zero or more");
     const bool penMoved = mPen.widthF() != width;
     mPen.setWidthF(width);
     if (mExplicitPen)

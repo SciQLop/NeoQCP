@@ -817,11 +817,11 @@ void QCPPlottable::setAntialiasedScatters(bool enabled)
 */
 void QCPPlottable::setPen(const QPen& pen)
 {
+    mPenThemed = false; // a colour named here is the plottable's own, even one it already shows
     if (mPen == pen)
         return;
     update();
     mPen = pen;
-    mPenThemed = false; // a colour named here is the plottable's own
     qcpEmit(this, mParentPlot, &QCPPlottable::penChanged, mPen);
 }
 
@@ -836,6 +836,7 @@ void QCPPlottable::setPen(const QPen& pen)
 */
 void QCPPlottable::setBrush(const QBrush& brush)
 {
+    mBrushThemed = false; // as with the pen: naming a brush claims it
     if (mBrush == brush)
         return;
     update();
@@ -865,8 +866,14 @@ void QCPPlottable::joinCycle(QCPArea* area)
 {
     if (!area)
         return;
+    mCycleSlots = qMax(0, cycleSlots());
+    if (mCycleSlots == 0) // draws no colour of its own: the next plottable keeps the index
+    {
+        mCycleIndex = -1;
+        applyCycleColors();
+        return;
+    }
     mCycleIndex = area->nextCycleIndex();
-    mCycleSlots = qMax(1, cycleSlots());
     area->advanceCycleIndices(mCycleSlots);
     applyCycleColors();
 }
@@ -878,6 +885,8 @@ void QCPPlottable::joinCycle(QCPArea* area)
 */
 void QCPPlottable::reserveCycleSlots(int count)
 {
+    if (mCycleSlots <= 0)
+        return;
     count = qMax(1, count);
     if (count <= mCycleSlots)
         return;
@@ -894,6 +903,8 @@ void QCPPlottable::reserveCycleSlots(int count)
 */
 void QCPPlottable::applyCycleColors()
 {
+    if (cycleSlots() <= 0) // the colour it draws is its own, whatever the cycle says
+        return;
     if (mPenThemed)
     {
         const QColor color = cycleColor();
@@ -901,6 +912,16 @@ void QCPPlottable::applyCycleColors()
         {
             mPen.setColor(color);
             qcpEmit(this, mParentPlot, &QCPPlottable::penChanged, mPen);
+        }
+    }
+    if (mBrushThemed && mBrush.style() != Qt::NoBrush)
+    {
+        QColor color = cycleColor();
+        color.setAlpha(mBrush.color().alpha()); // a fill keeps the transparency it was given
+        if (mBrush.color() != color)
+        {
+            mBrush.setColor(color);
+            qcpEmit(this, mParentPlot, &QCPPlottable::brushChanged, mBrush);
         }
     }
     cycleColorsChanged();

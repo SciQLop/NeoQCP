@@ -220,6 +220,9 @@ signals:
 protected:
     // property members:
     ChartStyle mChartStyle;
+    //! No colour of its own to take from the cycle: it draws its own palette or its own black.
+    [[nodiscard]] int cycleSlots() const override { return 0; }
+
     double mWidth;
     WidthType mWidthType;
     bool mTwoColored;

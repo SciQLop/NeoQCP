@@ -1,6 +1,8 @@
 #include "test-color-cycle.h"
 
 #include "qcustomplot.h"
+#include "misuse-recorder.h"
+#include <cmath>
 #include <memory>
 
 using namespace QCP::Literals;
@@ -162,4 +164,147 @@ void TestColorCycle::aMultiColumnGraphTakesOneSlotPerColumn()
     QCOMPARE(next->cycleIndex(), 3);
     QCOMPARE(graph->component(1).pen.color(), cycleAt(plot, 1));
     QCOMPARE(next->pen().color(), cycleAt(plot, 3));
+}
+
+void TestColorCycle::anEqualPenStillBecomesExplicit()
+{
+    QCPTheme other;
+    other.setColorCycle({ QColor(Qt::magenta), QColor(Qt::cyan) });
+    QCustomPlot plot;
+    QCPAxisRect* rect = plot.axisRect().get();
+    QCPBars* bars = rect->add<QCPBars>(rect->xAxis().get(), rect->yAxis().get()).get();
+    QVERIFY(bars);
+    QCOMPARE(bars->pen().color(), cycleAt(plot, 0));
+    bars->setPen(bars->pen()); // the colour it already shows, said out loud
+    plot.setTheme(&other);
+    QCOMPARE(bars->pen().color(), QColor(31, 119, 180));
+}
+
+void TestColorCycle::curvesTakeTheCycle()
+{
+    QCustomPlot plot;
+    QCPAxisRect* rect = plot.axisRect().get();
+    QCPCurve* curve = rect->add<QCPCurve>().get();
+    curve->addData(0.0, 0.0);
+    curve->addData(1.0, 1.0);
+
+    QCOMPARE(curve->cycleIndex(), 0);
+    QCOMPARE(curve->pen().color(), cycleAt(plot, 0));
+    QCOMPARE(curve->pen().widthF(), 0.0);
+    QCOMPARE(curve->component(0).pen.color(), cycleAt(plot, 0));
+
+    const auto next = lineOn(rect);
+    QVERIFY(next);
+    QCOMPARE(next->cycleIndex(), 1);
+}
+
+void TestColorCycle::aColourMapTakesNoSlot()
+{
+    QCustomPlot plot;
+    QCPAxisRect* rect = plot.axisRect().get();
+    QCPColorMap* map = rect->add<QCPColorMap>().get();
+    QCPStatisticalBox* box = rect->add<QCPStatisticalBox>().get();
+    const auto line = lineOn(rect);
+    QVERIFY(map && box && line);
+
+    QCOMPARE(map->cycleIndex(), -1);
+    QCOMPARE(box->cycleIndex(), -1);
+    QCOMPARE(box->pen().color(), QColor(Qt::black));
+    QCOMPARE(line->cycleIndex(), 0);
+    QCOMPARE(line->pen().color(), cycleAt(plot, 0));
+}
+
+void TestColorCycle::barsTakeTheirFillFromTheCycle()
+{
+    QCPTheme other;
+    other.setColorCycle({ QColor(Qt::magenta), QColor(Qt::cyan) });
+    QCustomPlot plot;
+    QCPAxisRect* rect = plot.axisRect().get();
+    QCPBars* first = rect->add<QCPBars>(rect->xAxis().get(), rect->yAxis().get()).get();
+    QCPBars* second = rect->add<QCPBars>(rect->xAxis().get(), rect->yAxis().get()).get();
+    QVERIFY(first && second);
+    QCOMPARE(first->cycleIndex(), 0);
+    QCOMPARE(second->cycleIndex(), 1);
+
+    QCOMPARE(first->brush().color().rgb(), first->pen().color().rgb());
+    QCOMPARE(first->brush().color().alpha(), 30);
+    QVERIFY(second->brush().color() != first->brush().color());
+
+    second->setBrush(QBrush(Qt::green));
+    plot.setTheme(&other);
+
+    QCOMPARE(first->pen().color(), QColor(Qt::magenta));
+    QCOMPARE(first->brush().color().rgb(), QColor(Qt::magenta).rgb());
+    QCOMPARE(first->brush().color().alpha(), 30);
+    QCOMPARE(second->brush().color(), QColor(Qt::green));
+}
+
+void TestColorCycle::aFillBetweenFillsInTheCycle()
+{
+    QCPTheme other;
+    other.setColorCycle({ QColor(Qt::magenta), QColor(Qt::cyan), QColor(Qt::yellow) });
+    QCustomPlot plot;
+    QCPAxisRect* rect = plot.axisRect().get();
+    const auto lower = lineOn(rect);
+    const auto upper = lineOn(rect);
+    const auto fill = rect->fillBetween(lower, upper, { });
+    QVERIFY(lower && upper && fill);
+
+    QCOMPARE(fill->cycleIndex(), 2);
+    QCOMPARE(fill->brush().color().rgb(), cycleAt(plot, 2).rgb());
+    QCOMPARE(fill->brush().color().alpha(), 30);
+
+    plot.setTheme(&other);
+    QCOMPARE(fill->brush().color().rgb(), QColor(Qt::yellow).rgb());
+    QCOMPARE(fill->brush().color().alpha(), 30);
+}
+
+void TestColorCycle::aHistogramTakesOneSlotPerColumn()
+{
+    QCustomPlot plot;
+    QCPAxisRect* rect = plot.axisRect().get();
+    QCPHistogram* histogram = rect->add<QCPHistogram>().get();
+    histogram->setBinned({ 0.0, 1.0, 2.0 }, { { 1.0, 2.0 }, { 2.0, 1.0 } });
+    plot.replot();
+    QCOMPARE(histogram->cycleIndex(), 0);
+
+    const auto next = lineOn(rect);
+    QVERIFY(next);
+    QCOMPARE(next->cycleIndex(), 2);
+    QCOMPARE(next->pen().color(), cycleAt(plot, 2));
+}
+
+void TestColorCycle::aMovedPlottableTakesTheNewRectsNextIndex()
+{
+    QCustomPlot plot;
+    QCPAxisRect* first = plot.axisRect().get();
+    QCPAxisRect* second = plot.add<QCPAxisRect>(1, 0).get();
+    lineOn(first);
+    lineOn(first);
+    const auto moved = lineOn(second);
+    QVERIFY(second && moved);
+    QCOMPARE(moved->cycleIndex(), 0);
+
+    std::unique_ptr<QCPGraph> taken = plot.take<QCPGraph>(moved);
+    QVERIFY(taken);
+    const auto back = plot.add<QCPGraph>(std::move(taken));
+    QVERIFY(back);
+    QCOMPARE(back->cycleIndex(), 2);
+    QCOMPARE(back->pen().color(), cycleAt(plot, 2));
+}
+
+void TestColorCycle::aWidthOutOfRangeIsReported()
+{
+    QCustomPlot plot;
+    const auto line = lineOn(plot.axisRect().get());
+    QVERIFY(line);
+    const qreal width = line->pen().widthF();
+    const auto previous = qcp::setMisuseHandler(test_misuse::record);
+    test_misuse::calls.clear();
+    line->setPenWidth(-1.0);
+    line->setPenWidth(std::nan(""));
+    qcp::setMisuseHandler(previous);
+
+    QCOMPARE(test_misuse::calls.size(), std::size_t(2));
+    QCOMPARE(line->pen().widthF(), width);
 }

@@ -163,7 +163,8 @@ public:
     [[nodiscard]] QColor cycleColor(int component = 0) const;
 
     //! How many colours of the cycle this plottable takes: one, or one per component for a line
-    //! that draws several columns.
+    //! that draws several columns, or none for a plottable whose colour is its own (a colour map, a
+    //! statistical box).
     [[nodiscard]] virtual int cycleSlots() const { return 1; }
 
     //! The frame it is drawn through. The cartesian projections below answer from it: they are null
@@ -395,6 +396,9 @@ protected:
     QBrush mBrush;
     //! Whether mPen's colour comes from the cycle: cleared by setPen, which names a colour.
     bool mPenThemed = true;
+    //! Whether mBrush's colour comes from the cycle: cleared by setBrush, which names one. The
+    //! brush keeps its alpha, so a translucent fill stays translucent.
+    bool mBrushThemed = true;
     QPointer<QCPCoordinateSystem> mSystem;
     //! What a frame must offer for this plottable to join it: set by the constructor it was built
     //! with, never afterwards.

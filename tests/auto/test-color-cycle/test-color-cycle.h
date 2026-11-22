@@ -16,4 +16,12 @@ private slots:
     void aWidthOptionKeepsTheCycleColour();
     void aWidthWinsOnAGivenPen();
     void aMultiColumnGraphTakesOneSlotPerColumn();
+    void anEqualPenStillBecomesExplicit();
+    void curvesTakeTheCycle();
+    void aColourMapTakesNoSlot();
+    void barsTakeTheirFillFromTheCycle();
+    void aFillBetweenFillsInTheCycle();
+    void aHistogramTakesOneSlotPerColumn();
+    void aMovedPlottableTakesTheNewRectsNextIndex();
+    void aWidthOutOfRangeIsReported();
 };

@@ -101,11 +101,15 @@ The tooltip, crosshair and busy colours have no stylesheet property. Set them in
 
 ## The colour cycle
 
-Every plottable takes its colour from the theme's cycle, in the order it joins an axis rect.
-The first plottable of a rect draws in the first colour, the next in the second, and a graph with
-several value columns takes one colour per column.
-The default cycle is matplotlib's tab10, the ten colours a graph column already used, so the first
-line of a fresh plot is still blue.
+A plottable that draws a plain colour takes it from the theme's cycle, in the order it joins an
+axis rect: the first draws in the first colour, the next in the second, and a graph with several
+value columns takes one colour per column. The default cycle is matplotlib's tab10, the ten colours
+a graph column already used, so the first line of a fresh plot is still blue.
+
+The plottables that take a colour are the ones that draw one: graphs (and polar graphs), scatter
+plots, curves, bars, fills between lines, and histograms, one colour per column. The ones whose
+colour is their own take none, and leave the cycle where they found it: colour maps, 2D histograms,
+intervals, waterfalls, financial charts, statistical boxes and error bars.
 
 ```{literalinclude} snippets/styling.cpp
 :start-after: // [styling_color_cycle]
@@ -116,6 +120,8 @@ line of a fresh plot is still blue.
 
 - `setColorCycle()` replaces the colours, on the theme: every plot that shares the theme follows.
 - An explicit pen or brush wins, whatever the cycle holds, and so does an explicit component colour.
+  Naming a colour the plottable already shows claims it too, so `line->setPen(line->pen())` stops
+  following the cycle.
 - A theme change recolours the plottables that take their colour from the cycle, and leaves the others
   alone. `cycleIndex()` says which colour a plottable takes; removing a plottable leaves the others on
   theirs.

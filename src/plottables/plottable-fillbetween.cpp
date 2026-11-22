@@ -107,6 +107,9 @@ QCPFillBetween::QCPFillBetween() : QCPPlottable(QCP::capStraightSegments)
 {
     // A click inside the band reaches the lines under it and pans the view (P-5).
     setSelectable(QCP::stNone);
+    // A translucent band in the cycle colour, as bars fill: no brush given means the cycle's.
+    mBrush.setColor(QColor(0, 0, 0, 30));
+    mBrush.setStyle(Qt::SolidPattern);
 }
 
 QCPFillBetween::~QCPFillBetween()

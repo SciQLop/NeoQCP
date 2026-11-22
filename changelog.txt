@@ -1100,6 +1100,10 @@ The colour cycle, and a width without a colour.
   - setColorCycle() replaces them, and a theme change recolours the plottables that take their colour
         from the cycle, at once, leaving an explicit pen alone. QCPPlottable::cycleIndex() tells the
         index a plottable took.
+  - The plottables that take a colour: graphs, scatter plots, curves, bars (outline and fill, the
+        fill keeping its transparency), fills between lines (a translucent band unless a brush is
+        given) and histograms, one colour per column. Colour maps, 2D histograms, intervals,
+        waterfalls, financial charts, statistical boxes and error bars take no index.
   - QCPLineOptions::width sets the pen width of a line without naming its colour, so
         ax->line(x, y, { .width = 2_px }) draws in the cycle colour.
 
