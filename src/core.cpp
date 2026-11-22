@@ -616,7 +616,7 @@ QCustomPlot::QCustomPlot(QWidget* parent)
         , mAntialiasedElements(QCP::aeLegendItems | QCP::aePlottables | QCP::aeItems | QCP::aeAxes
                                | QCP::aeSubGrid | QCP::aeLegend)
         , mNotAntialiasedElements(QCP::aeNone)
-        , mInteractions(QCP::iNone)
+        , mInteractions(QCP::iRangeDrag | QCP::iRangeZoom)
         , mSelectionTolerance(8)
         , mNoAntialiasingOnDrag(true)
         , mBackgroundBrush(Qt::white, Qt::SolidPattern)
@@ -1189,7 +1189,13 @@ void QCustomPlot::setAutoAddPlottableToLegend(bool on)
 
 /*!
   Sets the possible interactions of this QCustomPlot as an or-combination of \ref QCP::Interaction
-  enums. There are the following types of interactions:
+  enums.
+
+  A new plot already pans when the user drags with the left button and zooms when the wheel turns:
+  \ref QCP::iRangeDrag and \ref QCP::iRangeZoom are on by default. To stop the mouse from moving
+  the axes, pass \ref QCP::iNone.
+
+  There are the following types of interactions:
 
   <b>Axis range manipulation</b> is controlled via \ref QCP::iRangeDrag and \ref QCP::iRangeZoom.
   When the respective interaction is enabled, the user may drag axes ranges and zoom with the mouse

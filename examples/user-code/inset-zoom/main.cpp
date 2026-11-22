@@ -56,7 +56,6 @@ int main(int argc, char** argv)
 
     ax->zoomIndicator(inset, { .pen = QPen(Qt::black) });
 
-    plot.setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
     plot.show();
     return app.exec();
 }

@@ -449,7 +449,6 @@ void MainWindow::setupTextureBrushDemo(QCustomPlot *customPlot)
 
 void MainWindow::setupMultiAxisDemo(QCustomPlot *customPlot)
 {
-  customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
   demoName = "Multi Axis Demo";
 
   customPlot->setLocale(QLocale(QLocale::English, QLocale::UnitedKingdom)); // period as decimal separator and comma as thousand separator
@@ -607,8 +606,6 @@ void MainWindow::setupLogarithmicDemo(QCustomPlot *customPlot)
   yAxis->setNumberPrecision(0); // makes sure "1*10^4" is displayed only as "10^4"
   xAxis.setRange(0, 19.9);
   yAxis.setRange(1e-2, 1e10);
-  // make range draggable and zoomable:
-  customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
 
   // make top right axes clones of bottom left axes, sharing their ranges:
   ax->setFrame();
@@ -770,7 +767,6 @@ void MainWindow::setupBarChartDemo(QCustomPlot *customPlot)
   QFont legendFont = font();
   legendFont.setPointSize(10);
   customPlot->legend->setFont(legendFont);
-  customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
 }
 
 void MainWindow::setupStatisticalDemo(QCustomPlot *customPlot)
@@ -803,13 +799,11 @@ void MainWindow::setupStatisticalDemo(QCustomPlot *customPlot)
   customPlot->rescaleAxes();
   xAxis->scaleRange(1.7, xAxis->range().center());
   yAxis.setRange(0, 7);
-  customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
 }
 
 void MainWindow::setupSimpleItemDemo(QCustomPlot *customPlot)
 {
   demoName = "Simple Item Demo";
-  customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
   auto ax = customPlot->axisRect();
 
   // add the text label at the top:
@@ -830,7 +824,6 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
   demoName = "Item Demo";
   auto ax = customPlot->axisRect();
 
-  customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
   int n = 500;
   double phase = 0;
   double k = 3;
@@ -1132,7 +1125,6 @@ void MainWindow::setupColorMapDemo(QCustomPlot *customPlot)
   demoName = "Color Map Demo";
   auto ax = customPlot->axisRect();
 
-  customPlot->setInteractions(QCP::iRangeDrag|QCP::iRangeZoom); // this will also allow rescaling the color scale by dragging/zooming
   ax->setFrame();
   ax->xAxis()->setLabel("x");
   ax->yAxis()->setLabel("y");
@@ -1260,7 +1252,6 @@ void MainWindow::setupPolarPlotDemo(QCustomPlot *customPlot)
   ticker->setTickCount(8);
   polarAxis->setTicker(ticker);
   */
-  customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
   angularAxis->setRangeDraggable(false);
   angularAxis->setTickLabelMode(QCPPolarAxisAngular::lmUpright);
   

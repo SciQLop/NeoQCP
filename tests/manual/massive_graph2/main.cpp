@@ -16,7 +16,6 @@ int main(int argc, char* argv[])
     window.resize(1200, 700);
 
     auto* plot = new QCustomPlot;
-    plot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
     window.setCentralWidget(plot);
     window.show();
 

@@ -1,20 +1,20 @@
 # Interactions
 
-A new plot ignores the mouse. You turn each interaction on with a flag: panning, zooming, and selecting plottables, axes, legends or items.
+A new plot already pans when you drag with the left button and zooms when the wheel turns. Everything else the mouse can do is off until you pass its flag to `setInteractions()`.
 This page shows how to choose what the mouse does, how selection works down to single data points, which signals to listen to, and how to find the data point under the cursor.
 
 ## Pan and zoom
 
-Pass a combination of `QCP::Interaction` flags to `setInteractions()`:
+`QCP::iRangeDrag` and `QCP::iRangeZoom` are on by default.
+`setInteractions()` replaces the whole set, so name everything the plot should do: `setInteractions(QCP::iRangeDrag | QCP::iSelectPlottables)` keeps the pan and adds selection, and `QCP::iNone` leaves the mouse alone.
+`setInteraction(flag, enabled)` toggles a single flag and leaves the others alone.
 
-- `QCP::iRangeDrag`: dragging with the left button pans the axes.
-- `QCP::iRangeZoom`: the mouse wheel zooms around the cursor.
+The other flags start off, and say what else the mouse may do:
+
 - `QCP::iGestures`: trackpad and touch gestures, see [below](#trackpad-and-touch-gestures).
 - `QCP::iSelectPlottables`, `QCP::iSelectAxes`, `QCP::iSelectLegend`, `QCP::iSelectItems`, `QCP::iSelectOther`: a click selects that kind of object.
 - `QCP::iMultiSelect`: holding the multi-select modifier adds to the selection instead of replacing it.
 - `QCP::iSelectPlottablesBeyondAxisRect`: plottables can be hit outside their axis rect too.
-
-`setInteraction(flag, enabled)` toggles a single flag and leaves the others alone.
 
 The axis rect decides which directions move:
 
@@ -158,7 +158,7 @@ A plottable that wants to react to a new selection overrides the protected virtu
 
 `setSelectionRectMode()` turns a left-button drag into a rubber-band rectangle:
 
-- `QCP::srmNone`: no rectangle. Dragging pans, if `iRangeDrag` is on. This is the default.
+- `QCP::srmNone`: no rectangle. Dragging pans. This is the default.
 - `QCP::srmZoom`: on release, the axes zoom to the rectangle. Only the range zoom axes of the axis rect move.
 - `QCP::srmSelect`: on release, the data points inside the rectangle are selected. `iSelectPlottables` must be on.
 - `QCP::srmCustom`: nothing happens on release. Connect to the signals of `selectionRect()` (`started`, `changed`, `canceled`, `accepted`) and do it yourself.
@@ -297,6 +297,7 @@ The mouse works like upstream QCustomPlot, with these changes:
 
 - `noAntialiasingOnDrag` is on by default. While you drag, and while the wheel turns, antialiasing is off. It comes back on release, or 300 ms after the last wheel step.
 - Mouse tracking is on, so `mouseMove` is emitted without a pressed button.
+- Pan and zoom are on by default: a drag pans and the wheel zooms, where 2.x began with no interaction. `setInteractions(QCP::iNone)` gives the 2.x behaviour back.
 - The plot takes keyboard focus on click, and on Tab (`Qt::StrongFocus`). Every key reaches your slots through `keyPress(QKeyEvent*)` and `keyRelease(QKeyEvent*)` first; a slot that calls `accept()` on the event keeps the plot's own handling from running on it. Unless a slot took it, `Delete` and `Backspace` emit `deleteRequested()` on every selected item. The item is not deleted for you.
 - An item handles its own mouse through `QCPMouseEvent`: a press it accepts gives it the whole drag. See {doc}`items`.
 - Items can be created with the mouse. That mode gets the press before anything else, and a right click cancels it. See {doc}`items`.

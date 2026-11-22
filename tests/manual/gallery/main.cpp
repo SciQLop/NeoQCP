@@ -507,7 +507,6 @@ static QWidget* createColoredMultiGraphTab()
     mg->setDataRange(QCPRange(-1, 1));
     mg->setColorValues(std::move(scalar));
     plot->rescaleAxes();
-    plot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
     return wrapPlot(plot);
 }
 

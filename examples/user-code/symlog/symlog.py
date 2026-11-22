@@ -35,7 +35,6 @@ ax2.xAxis().setScale(QCPScale.symlog())
 ax2.yAxis().setScale(QCPScale.symlog(0.015))
 ax2.yAxis().setLabel("symlog both")
 
-plot.setInteractions(QCP.iRangeDrag | QCP.iRangeZoom)
 plot.rescaleAxes()
 plot.show()
 app.exec()

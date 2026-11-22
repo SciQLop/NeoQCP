@@ -35,7 +35,6 @@ signal.line(t, x, pen=QPen(QColor(31, 119, 180)))
 signal.yAxis().setLabel("Signal")
 signal.xAxis().setLabel("Time (s)")
 
-plot.setInteractions(QCP.iRangeDrag | QCP.iRangeZoom)
 plot.rescaleAxes()
 signal.xAxis().setRange(0, 20)
 plot.show()

@@ -146,7 +146,7 @@ A complete program puts the same lines in a window:
 
 - `rescaleAxes()` fits every axis to the data on it.
 - `setName()` is the text the legend shows. The legend is hidden until you make it visible.
-- `setInteractions()` turns on mouse handling. Here dragging pans, the wheel zooms, and a click selects the graph. {doc}`interactions` covers the rest.
+- A drag pans and the wheel zooms out of the box. `setInteractions()` adds the rest; here a click also selects the graph. {doc}`interactions` covers the rest.
 
 ## Qt Designer
 

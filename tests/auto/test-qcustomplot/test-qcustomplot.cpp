@@ -961,3 +961,31 @@ void TestQCustomPlot::radialDragSlotDeletingTheAreaRestoresAntialiasing()
   QCOMPARE(mPlot->antialiasedElements().toInt(), on.toInt());
   QCOMPARE(mPlot->notAntialiasedElements().toInt(), off.toInt());
 }
+
+// 3.0: a new plot pans on a drag and zooms on the wheel without a setInteractions() call.
+void TestQCustomPlot::panAndZoomAreOnByDefault()
+{
+  QCOMPARE(mPlot->interactions(), QCP::Interactions(QCP::iRangeDrag | QCP::iRangeZoom));
+  mPlot->resize(400, 300);
+  mPlot->xAxis->setRange(0, 10);
+  mPlot->replot();
+
+  const QPointF centre = QRectF(mPlot->axisRect()->rect()).center();
+  auto wheelAt = [this](QPointF pos) {
+    QWheelEvent wheel(pos, mPlot->mapToGlobal(pos), QPoint(), QPoint(0, 120), Qt::NoButton,
+                      Qt::NoModifier, Qt::NoScrollPhase, false);
+    QCoreApplication::sendEvent(mPlot, &wheel);
+  };
+  wheelAt(centre);
+  QVERIFY2(mPlot->xAxis->range().size() < 10.0, "the wheel zooms");
+
+  const QCPRange beforeDrag = mPlot->xAxis->range();
+  dragFromTo(mPlot, centre.toPoint(), centre.toPoint() + QPoint(40, 0));
+  QVERIFY2(mPlot->xAxis->range() != beforeDrag, "the drag pans");
+
+  mPlot->setInteractions(QCP::iNone);
+  const QCPRange still = mPlot->xAxis->range();
+  wheelAt(centre);
+  dragFromTo(mPlot, centre.toPoint(), centre.toPoint() + QPoint(40, 0));
+  QCOMPARE(mPlot->xAxis->range(), still);
+}

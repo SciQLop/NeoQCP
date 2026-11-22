@@ -68,9 +68,8 @@ private:
         for (const auto& snippet : doc_snippets())
             if (name == QLatin1String(snippet.name))
                 snippet.draw(mPlot.get());
-        // The guide only needs pictures, so most snippets set no interactions; here every
-        // plot can be explored, with trackpad and touch gestures. Snippets that set their own
-        // keep them.
+        // A snippet may have set its own interactions; every plot here can be explored, with
+        // pan, wheel zoom and trackpad gestures.
         mPlot->setInteractions(mPlot->interactions() | QCP::iRangeDrag | QCP::iRangeZoom
                                | QCP::iGestures | QCP::iSelectPlottables | QCP::iSelectLegend);
         mPlot->replot();

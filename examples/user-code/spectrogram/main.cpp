@@ -79,7 +79,6 @@ int main(int argc, char** argv)
     signal->xAxis()->setLabel("Time (s)");
     signal->yAxis()->setLabel("Signal");
 
-    plot.setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
     plot.rescaleAxes();
     signal->xAxis()->setRange(0, 20);
     plot.show();

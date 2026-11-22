@@ -18,7 +18,6 @@ DOC_SNIPPET(interactions_drag_zoom, 600, 360)
     auto ax = customPlot->axisRect();
     ax->line(t, v);
     customPlot->rescaleAxes();
-    customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
     ax->setRangeDrag(Qt::Horizontal); // pan along x only
     ax->setRangeZoom(Qt::Horizontal); // zoom along x only
     ax->setRangeZoomFactor(0.7);      // stronger zoom per wheel step than the default 0.85
@@ -47,7 +46,6 @@ DOC_SNIPPET(interactions_drag_axes, 600, 360)
     temp->rescaleAxes();
     pres->rescaleAxes();
 
-    customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
     const QList<QCPAxis*> horizontal { ax->xAxis() };
     const QList<QCPAxis*> vertical { ax->yAxis(), right };
     ax->setRangeDragAxes(horizontal, vertical);

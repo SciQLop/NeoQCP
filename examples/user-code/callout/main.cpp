@@ -91,7 +91,6 @@ int main(int argc, char** argv)
     ax->text(peak->box + QCP::PixelOffset { 0, 50 }, "hangs below the box",
              { .alignment = Qt::AlignHCenter | Qt::AlignTop });
 
-    plot.setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
     plot.rescaleAxes();
     plot.show();
     return app.exec();

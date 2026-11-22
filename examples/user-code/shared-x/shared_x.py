@@ -27,7 +27,6 @@ ax2.line(t2, y2, pen=blue)
 ax2.yAxis().setLabel("Signal 2")
 ax2.xAxis().setLabel("Time (s)")
 
-plot.setInteractions(QCP.iRangeDrag | QCP.iRangeZoom)
 plot.rescaleAxes()
 plot.show()
 app.exec()

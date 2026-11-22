@@ -42,7 +42,6 @@ int main(int argc, char** argv)
     ax2->xAxis()->setScale(QCPScale::symlog());
     ax2->yAxis().setScale(QCPScale::symlog(0.015)).setLabel("symlog both");
 
-    plot.setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
     plot.rescaleAxes();
     plot.show();
     return app.exec();

@@ -73,7 +73,6 @@ void MainWindow::setupPlot()
   decaying->setBrush(QBrush(QColor(0, 0, 255, 20)));
   ax->line(x, y1, { .pen = QPen(Qt::red) });
   ax->setFrame();
-  ui->plot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
 }
 
 void MainWindow::horzScrollBarChanged(int value)

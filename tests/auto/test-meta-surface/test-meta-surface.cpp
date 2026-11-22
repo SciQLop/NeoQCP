@@ -1276,7 +1276,7 @@ const QVector<Writer>& writers()
           { } },
         { "QCustomPlot::setInteraction",
           [](QCustomPlot& plot) -> QObject* { return &plot; },
-          [](QObject* o) { qobject_cast<QCustomPlot*>(o)->setInteraction(QCP::iRangeDrag, true); },
+          [](QObject* o) { qobject_cast<QCustomPlot*>(o)->setInteraction(QCP::iSelectPlottables, true); },
           { "interactions" },
           { "plottingHints" } },
         { "QCustomPlot::setPlottingHint",

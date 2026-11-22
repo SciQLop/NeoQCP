@@ -40,6 +40,5 @@ inset.yAxis().setTickLabels(False)
 
 ax.zoomIndicator(inset, pen=QPen(Qt.black))
 
-plot.setInteractions(QCP.iRangeDrag | QCP.iRangeZoom)
 plot.show()
 app.exec()

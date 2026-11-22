@@ -72,7 +72,6 @@ ax.ellipse(peak.tip + QCP.PixelOffset(-7, -7), peak.tip + QCP.PixelOffset(7, 7),
 ax.text(peak.box + QCP.PixelOffset(0, 50), "hangs below the box",
         alignment=Qt.AlignHCenter | Qt.AlignTop)
 
-plot.setInteractions(QCP.iRangeDrag | QCP.iRangeZoom)
 plot.rescaleAxes()
 plot.show()
 app.exec()
