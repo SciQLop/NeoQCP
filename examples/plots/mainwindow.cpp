@@ -741,8 +741,8 @@ void MainWindow::setupBarChartDemo(QCustomPlot *customPlot)
         .setAntialiased(false)
         .setStackingGap(1);
   // stack bars on top of each other:
-  nuclear->moveAbove(fossil);
-  regen->moveAbove(nuclear);
+  nuclear.moveAbove(fossil);
+  regen.moveAbove(nuclear);
 
   auto xAxis = ax->xAxis();
   auto textTicker = QSharedPointer<QCPAxisTickerText>::create();
@@ -999,7 +999,7 @@ void MainWindow::setupStyledDemo(QCustomPlot *customPlot)
 
   auto bars2 = ax->add<QCPBars>();
   bars2.setWidth(9/(double)x4.size()).setData(x4, y4).setPen(QPen(Qt::NoPen)).setBrush(QColor(10, 100, 50, 70));
-  bars2->moveAbove(bars1);
+  bars2.moveAbove(bars1);
   
   // move bars above graphs and grid below bars:
   customPlot->addLayer("abovemain", customPlot->layer("main"), QCustomPlot::limAbove);

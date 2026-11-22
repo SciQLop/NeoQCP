@@ -55,7 +55,7 @@ MainWindow::MainWindow(QWidget *parent) :
               ui->customPlot->replot();
             }
           });
-  connect(title.get(), &QCPTextElement::doubleClicked, this, [this, title](QMouseEvent*) {
+  connect(title, &QCPTextElement::doubleClicked, this, [this, title](QMouseEvent*) {
     bool ok = false;
     const QString newTitle = QInputDialog::getText(this, "QCustomPlot example", "New plot title:",
                                                    QLineEdit::Normal, title->text(), &ok);
@@ -234,7 +234,7 @@ void MainWindow::contextMenuRequest(QPoint pos)
   {
     const auto moveLegend = [this](Qt::Alignment alignment) {
       return [this, alignment] {
-        ui->customPlot->axisRect()->insetLayout()->setInsetAlignment(ui->customPlot->legend.get(), alignment);
+        ui->customPlot->axisRect()->insetLayout()->setInsetAlignment(ui->customPlot->legend, alignment);
         ui->customPlot->replot();
       };
     };
