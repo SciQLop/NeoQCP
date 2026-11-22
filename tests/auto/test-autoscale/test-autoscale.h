@@ -12,6 +12,13 @@ private slots:
     void aUserDragThenMoreDataKeepsTheRange();
     void aSharedColumnFitsEveryRow();
     void aBurstOfAddDataFitsOnce();
+    void aColorMapRefitsOnNewData();
+    void aColorMap2RefitsOnNewData();
+    void aHistogramRefitsOnNewData();
+    void aHistogram2DRefitsOnNewData();
+    void aSwappedContainerRefits();
+    void aPolarRescaleLeavesTheFit();
+    void aPolarRescaleSkipsHiddenGraphs();
     void anEchoingSlotFreezesTheFit();
     void anEqualRangeStillFreezesTheFit();
     void aReplotWithoutADataChangeFitsNothing();

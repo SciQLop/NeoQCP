@@ -426,6 +426,9 @@ void QCPGrid::drawSubGridLines(QCPPainter* painter) const
   \code
   customPlot->xAxis->setRange(newRange.bounded(0, 10))
   \endcode
+
+  Such a slot sets a range, so it stops the axis following its data: call \ref
+  QCPAxisBase::setAutoscale with true again when the correction is only meant to bound the fit.
 */
 
 /*! \fn void QCPAxis::rangeChanged(const QCPRange &newRange, const QCPRange &oldRange)

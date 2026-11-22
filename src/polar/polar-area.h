@@ -94,7 +94,7 @@ public:
     // non-property methods:
     QCPPolarAxisRadialOps<QCPPolarAxisRadial> addRadialAxis(QCPPolarAxisRadial* axis = nullptr);
     bool removeRadialAxis(QCPPolarAxisRadial* axis);
-    void rescale(bool onlyVisiblePlottables = false);
+    void rescale(bool onlyVisiblePlottables = true);
 
     void setRangeZoomFactor(double factor);
 

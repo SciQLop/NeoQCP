@@ -351,11 +351,12 @@ void QCPAxisBase::setRangeZoomable(bool zoomable)
   holds without a call to \ref rescale or QCustomPlot::rescaleAxes.
 
   The fit is the one \ref rescale makes, margin included, and it happens once per replot, after the
-  beforeReplot signal and before the layout. A range set by the code or by the mouse (a drag, a
-  wheel zoom, a rubber band) is an answer and stops the fit, as does a call to the plottable rescale
-  functions; \ref rescale and QCustomPlot::rescaleAxes fit now and leave the flag. An axis that
-  follows a link shows its source's range, so \ref autoscale asks the source, and a range arriving
-  through the link never stops the fit of the follower.
+  beforeReplot signal and before the layout, and only when the data drawn against the axis moved
+  since the last fit. A range set by the code or by the mouse (a drag, a wheel zoom, a rubber band)
+  is an answer and stops the fit, even when it names the range the axis already shows; \ref rescale,
+  QCustomPlot::rescaleAxes and the plottable rescale functions fit now and leave the flag. An axis
+  that follows a link shows its source's range, so \ref autoscale asks the source, and a range
+  arriving through the link never stops the fit of the follower.
 */
 bool QCPAxisBase::autoscale() const
 {
@@ -726,8 +727,13 @@ void QCPAxisBase::setFittedRange(const QCPRange& range)
 /*! \internal
 
   What a fit depends on besides the range itself: the scale and margin it widens in, and every
-  plottable of this axis and of its identity followers, by identity, revision and visibility. A
-  replot whose stamp matches the last fit's has nothing to walk.
+  plottable of this axis and of its identity followers, by identity, by the data it reads and that
+  data's revision, by its content generation and its visibility. A replot whose stamp matches the
+  last fit's has nothing to walk.
+
+  The content generation covers the plottables that keep no revision of their own (a colour map, a
+  histogram) and a container swapped for another one at the same revision: every data change and
+  every setter goes through update(), which bumps it.
 */
 quint64 QCPAxisBase::fitStamp() const
 {
@@ -736,8 +742,8 @@ quint64 QCPAxisBase::fitStamp() const
     {
         for (const QCPHandle<QCPPlottable>& plottable : axis->plottables())
             if (plottable)
-                stamp = qHashMulti(stamp, plottable.get(), plottable->dependencyRevision(),
-                                   plottable->realVisibility());
+                stamp = qHashMulti(stamp, plottable.get(), qcpDependencyKey(plottable.get()),
+                                   plottable->contentGeneration(), plottable->realVisibility());
     };
     addPlottables(this);
     for (const QPointer<QCPAxisBase>& user : mLinkedAxes)

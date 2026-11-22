@@ -1,6 +1,16 @@
 #include "test-autoscale.h"
 
+#include "plottables/plottable-colormap.h"
+#include "plottables/plottable-colormap2.h"
+#include "plottables/plottable-curve.h"
+#include "plottables/plottable-histogram.h"
+#include "plottables/plottable-histogram2d.h"
+#include "polar/polar-area.h"
+#include "polar/polargraph.h"
+#include "polar/radialaxis.h"
+
 #include <functional>
+#include <vector>
 
 namespace
 {
@@ -361,4 +371,136 @@ void TestAutoscale::aHiddenPlottableDoesNotStretchTheAxis()
     // The fit a call asks for leaves the hidden one out as well: one rule, one default.
     plot.rescaleAxes();
     verifyRange(plot.yAxis->range(), -0.5, 10.5);
+}
+
+void TestAutoscale::aColorMapRefitsOnNewData()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    QCPColorMap* map = plot.add<QCPColorMap>().get();
+
+    // A colour map fills its axes: the fit is its extent, no margin.
+    QCPColorMapData small(4, 4, QCPRange(0, 4), QCPRange(0, 4));
+    map->setData(&small, true);
+    plot.replot();
+    verifyRange(plot.xAxis->range(), 0.0, 4.0);
+
+    QCPColorMapData large(4, 4, QCPRange(0, 40), QCPRange(0, 40));
+    map->setData(&large, true);
+    plot.replot();
+    verifyRange(plot.xAxis->range(), 0.0, 40.0);
+}
+
+void TestAutoscale::aColorMap2RefitsOnNewData()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    QCPColorMap2* map = plot.add<QCPColorMap2>().get();
+    const std::vector<double> small { 0, 1, 2, 3, 4 };
+    const std::vector<double> large { 0, 10, 20, 30, 40 };
+    const std::vector<double> values(25, 1.0);
+
+    map->setData(small, small, values);
+    plot.replot();
+    verifyRange(plot.xAxis->range(), 0.0, 4.0);
+
+    map->setData(large, large, values);
+    plot.replot();
+    verifyRange(plot.xAxis->range(), 0.0, 40.0);
+}
+
+void TestAutoscale::aHistogramRefitsOnNewData()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    QCPHistogram* histogram = plot.add<QCPHistogram>().get();
+
+    histogram->setBinned({ 0, 1, 2 }, { { 1, 2 } });
+    plot.replot();
+    verifyRange(plot.xAxis->range(), -0.1, 2.1);
+
+    histogram->setBinned({ 0, 10, 20, 30 }, { { 1, 2, 3 } });
+    plot.replot();
+    verifyRange(plot.xAxis->range(), -1.5, 31.5);
+}
+
+void TestAutoscale::aHistogram2DRefitsOnNewData()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    QCPHistogram2D* histogram = plot.add<QCPHistogram2D>().get();
+
+    histogram->setData(std::vector<double> { 0, 1, 2, 3, 4 },
+                       std::vector<double> { 0, 1, 2, 3, 4 });
+    plot.replot();
+    verifyRange(plot.xAxis->range(), 0.0, 4.0);
+
+    histogram->setData(std::vector<double> { 0, 10, 20, 30, 40 },
+                       std::vector<double> { 0, 10, 20, 30, 40 });
+    plot.replot();
+    verifyRange(plot.xAxis->range(), 0.0, 40.0);
+}
+
+void TestAutoscale::aSwappedContainerRefits()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    QCPCurve* curve = plot.axisRect()->add<QCPCurve>().get();
+
+    // Two containers filled the same number of times sit at the same revision: only their
+    // identity tells the fit that the data it read is gone.
+    const auto filled = [](double to) {
+        auto container = QSharedPointer<QCPCurveDataContainer>::create();
+        container->add(QVector<QCPCurveData> { QCPCurveData(0, 0, 0), QCPCurveData(1, to / 2, to / 2),
+                                               QCPCurveData(2, to, to) });
+        return container;
+    };
+
+    curve->setData(filled(4.0));
+    plot.replot();
+    verifyRange(plot.xAxis->range(), -0.2, 4.2);
+
+    curve->setData(filled(40.0));
+    plot.replot();
+    verifyRange(plot.xAxis->range(), -2.0, 42.0);
+}
+
+void TestAutoscale::aPolarRescaleLeavesTheFit()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    plot.plotLayout()->clear();
+    auto* area = new QCPPolarArea(&plot);
+    plot.plotLayout()->addElement(0, 0, area);
+    QCPPolarGraph* graph = area->add<QCPPolarGraph>().get();
+
+    graph->setData(QVector<double> { 0, 90, 180 }, QVector<double> { 0, 1, 2 });
+    plot.replot();
+    QVERIFY(area->radialAxis()->autoscale());
+
+    area->rescale();
+    QVERIFY(area->radialAxis()->autoscale());
+
+    graph->setData(QVector<double> { 0, 90, 180 }, QVector<double> { 0, 5, 10 });
+    plot.replot();
+    verifyRange(area->radialAxis()->range(), 0.0, 10.5); // the radial axis keeps zero in view
+}
+
+void TestAutoscale::aPolarRescaleSkipsHiddenGraphs()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    plot.plotLayout()->clear();
+    auto* area = new QCPPolarArea(&plot);
+    plot.plotLayout()->addElement(0, 0, area);
+    QCPPolarGraph* shown = area->add<QCPPolarGraph>().get();
+    QCPPolarGraph* hidden = area->add<QCPPolarGraph>().get();
+
+    shown->setData(QVector<double> { 0, 90 }, QVector<double> { 0, 1 });
+    hidden->setData(QVector<double> { 0, 90 }, QVector<double> { 0, 10 });
+    hidden->setVisible(false);
+    area->radialAxis()->setAutoscale(false);
+
+    area->rescale();
+    verifyRange(area->radialAxis()->range(), 0.0, 1.0);
 }

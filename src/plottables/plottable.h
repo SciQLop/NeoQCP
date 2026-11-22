@@ -238,6 +238,10 @@ public:
     //! The legend icon: the recording fitted to \a icon's rect, unless the class records its own.
     void drawLegendIcon(QCPDrawContext& icon) const override { draw(icon); }
 
+    //! How many times a setter or a data change bumped the content: a reader that cached something
+    //! drawn from this plottable tells that it moved without knowing what changed.
+    [[nodiscard]] quint64 contentGeneration() const { return mCore.generation(); }
+
     //! The click path: a click outside the axis rect misses, and a hit hands selectEvent a data
     //! selection covering the whole recording.
     double selectTest(const QPointF& pos, bool onlySelectable,
