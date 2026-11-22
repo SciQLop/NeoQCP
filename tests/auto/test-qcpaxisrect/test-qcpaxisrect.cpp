@@ -444,6 +444,9 @@ void TestQCPAxisRect::axesChainTheirSetters()
   QCOMPARE(ar->xAxis()->range().lower, -1.0);
   QVERIFY(!ar->xAxis()->ticks());
 
+  ar->yAxis().setRange(QCPRange(2, 8));
+  QCOMPARE(ar->yAxis()->range(), QCPRange(2, 8));
+
   ar->axis(QCPAxis::atTop)
       .setVisible(true)
       .setTicks(false)

@@ -663,6 +663,11 @@ public:
     {
         return this->apply([&](T& a) { a.setRange(lower, upper); });
     }
+    //! \overload Takes a range value, as the axis and rescaleAxes() hand one out.
+    Ret setRange(const QCPRange& range)
+    {
+        return this->apply([&](T& a) { a.setRange(range); });
+    }
     Ret setScale(const QCPScale& scale)
     {
         return this->apply([&](T& a) { a.setScale(scale); });
