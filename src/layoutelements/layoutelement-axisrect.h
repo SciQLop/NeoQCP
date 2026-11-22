@@ -96,7 +96,8 @@ class QCPAxisRectOps;
   How QCPAxisRect::setFrame() draws its frame. A field left \c true leaves what the axes already
   have; a \c false one takes that part of the frame away.
 
-  \a ticks false hides the ticks and the tick labels of the four axes. \a grid false hides their
+  \a ticks false takes the ticks and their labels away from the four axes: it calls setTicks(false),
+  which stops both being drawn while \c tickLabels() keeps reading true. \a grid false hides their
   grids.
 */
 struct QCPFrameOptions

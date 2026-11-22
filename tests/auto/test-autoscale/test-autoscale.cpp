@@ -429,6 +429,27 @@ void TestAutoscale::aHiddenPlottableDoesNotStretchTheAxis()
     verifyRange(plot.yAxis->range(), -0.5, 10.5);
 }
 
+void TestAutoscale::hidingAPlottableDoesNotRefit()
+{
+    QCustomPlot plot;
+    prepare(plot);
+    QCPGraph* shown = graphOn(plot, 10.0);
+    QCPGraph* other = graphOn(plot, 100.0);
+    plot.replot();
+    verifyRange(plot.yAxis->range(), -5.0, 105.0);
+
+    // A visibility change is not a data change: the range the data set stands.
+    other->setVisible(false);
+    plot.replot();
+    verifyRange(plot.yAxis->range(), -5.0, 105.0);
+    QVERIFY(plot.yAxis->autoscale());
+
+    // The next data change fits again, over the visible plottable alone.
+    shown->addData(200.0, 200.0);
+    plot.replot();
+    verifyRange(plot.yAxis->range(), -10.0, 210.0);
+}
+
 void TestAutoscale::aColorMapRefitsOnNewData()
 {
     QCustomPlot plot;

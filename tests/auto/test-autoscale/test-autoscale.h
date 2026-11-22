@@ -34,4 +34,5 @@ private slots:
     void aFollowerTakesItsSourcesAnswer();
     void setAutoscaleBackOnFitsTheNextReplot();
     void aHiddenPlottableDoesNotStretchTheAxis();
+    void hidingAPlottableDoesNotRefit();
 };

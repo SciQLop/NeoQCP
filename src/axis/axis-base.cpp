@@ -749,7 +749,7 @@ quint64 QCPAxisBase::fitStamp() const
         for (const QCPHandle<QCPPlottable>& plottable : axis->plottables())
             if (plottable)
                 stamp = qHashMulti(stamp, plottable.get(), qcpDependencyKey(plottable.get()),
-                                   plottable->contentGeneration(), plottable->realVisibility());
+                                   plottable->contentGeneration());
     };
     addPlottables(this);
     for (const QPointer<QCPAxisBase>& user : mLinkedAxes)
@@ -761,7 +761,8 @@ quint64 QCPAxisBase::fitStamp() const
 /*! \internal
 
   Remembers the fit that just ran: the next replot skips it until the data, the scale or the margin
-  changes, or setAutoscale(true) asks again.
+  changes, or setAutoscale(true) asks again. Showing or hiding a plottable is not a data change, so
+  it leaves the range alone; the fit it takes part in still counts the visible plottables only.
 */
 void QCPAxisBase::markFitCurrent()
 {

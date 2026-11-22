@@ -23,6 +23,8 @@
 #include <QElapsedTimer>
 
 #include <array>
+#include <cmath>
+#include <limits>
 #include <complex>
 #include <numbers>
 #include <random>
@@ -463,6 +465,19 @@ void TestQCPAxisRect::aFreeColourBarIgnoresTheRectGap()
     rect->setColorScaleGap(QCP::PixelLength { 24.0 });
     exported(plot);
     QCOMPARE(free->outerRect(), before);
+}
+
+void TestQCPAxisRect::aNonFiniteGapIsReported()
+{
+    QCPAxisRect* rect = mPlot->axisRect();
+    const auto previous = qcp::setMisuseHandler(countMisuse);
+    const int before = gMisuses;
+    rect->setColorScaleGap(QCP::PixelLength { std::numeric_limits<double>::infinity() });
+    rect->setColorScaleGap(QCP::PixelLength { std::nan("") });
+    qcp::setMisuseHandler(previous);
+
+    QCOMPARE(gMisuses, before + 2);
+    QCOMPARE(rect->colorScaleGap().px, 8.0);
 }
 
 void TestQCPAxisRect::aTitleTakesTheTopAxisLabelColour()

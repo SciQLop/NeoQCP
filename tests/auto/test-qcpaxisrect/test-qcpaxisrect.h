@@ -35,6 +35,7 @@ private slots:
   void aColourBarKeepsItsGap();
   void aNegativeGapIsReported();
   void aFreeColourBarIgnoresTheRectGap();
+  void aNonFiniteGapIsReported();
   void aTitleTakesTheTopAxisLabelColour();
   void aTitleKeepsTheStyleItWasGiven();
   void axesChainTheirSetters();
