@@ -26,6 +26,7 @@
 #ifndef QCP_POLARGRAPH_H
 #define QCP_POLARGRAPH_H
 
+#include "../handle-fwd.h"
 #include "../axis/range.h"
 #include "../global.h"
 #include "../handle-ops.h"
@@ -41,9 +42,6 @@
 
 class QCPCoordinateSystem;
 class QCPDrawContext;
-
-template <typename T, typename Self = void>
-class QCPPolarGraphOps;
 
 /*!
   A graph in a polar area, drawn in the polar system its two axes build: a data point is an angular

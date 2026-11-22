@@ -66,6 +66,7 @@ test_srcs = [
     'test-plottable-group/test-plottable-group.cpp',
     'test-misuse/test-misuse.cpp',
     'test-handle/test-handle.cpp',
+    'test-handle/axis-header-alone.cpp',
     'test-linked-axes/test-linked-axes.cpp',
     'test-reference-m4e/test-reference-m4e.cpp',
     'test-alignment-group/test-alignment-group.cpp',

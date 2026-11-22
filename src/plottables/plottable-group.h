@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../handle-fwd.h"
 #include "../layoutelements/layoutelement-legend.h"
 #include <QPointer>
 
@@ -19,8 +20,6 @@ class QCPPlottableGroupLegendItem;
   A double-click on the row emits \ref doubleClicked; the group doesn't change visibility by itself,
   so its owner decides what a double-click means.
 */
-template <typename T, typename Self = void>
-class QCPPlottableGroupOps;
 
 class QCP_LIB_DECL QCPPlottableGroup : public QObject
 {
@@ -90,11 +89,7 @@ class QCP_LIB_DECL QCPPlottableGroupLegendItem : public QCPLegendItem
 public:
     QCPPlottableGroupLegendItem(QCPLegend* parent, QCPPlottableGroup* group);
 
-    // Plain handle: the group's ops class is defined below this one in this header.
-    QCPHandle<QCPPlottableGroup> group() const
-    {
-        return QCPHandle<QCPPlottableGroup>(mGroup.data());
-    }
+    QCPPlottableGroupOps<QCPPlottableGroup> group() const;
     //! The group name, after the busy symbol while a member is visually busy.
     QString rowText(bool withBusySymbol = true) const;
     //! Read at draw time, so a legend-wide text colour change can't undo the dimming.

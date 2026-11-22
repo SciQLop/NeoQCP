@@ -1,4 +1,5 @@
 #pragma once
+#include "../handle-fwd.h"
 #include "plottable-colormapped.h"
 #include <axis/axis.h>
 #include <datasource/async-pipeline.h>
@@ -17,8 +18,6 @@ class TestPipeline;
 //! A 2-D density histogram of scattered (key, value) samples, binned in the background.
 //! Bins follow the axis scales, also those of an axis given later with setKeyAxis or
 //! setValueAxis.
-template <typename T, typename Self = void>
-class QCPHistogram2DOps;
 
 class QCP_LIB_DECL QCPHistogram2D : public QCPColorMapped
 {

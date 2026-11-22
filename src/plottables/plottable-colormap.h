@@ -26,6 +26,7 @@
 #ifndef QCP_PLOTTABLE_COLORMAP_H
 #define QCP_PLOTTABLE_COLORMAP_H
 
+#include "../handle-fwd.h"
 #include "../axis/range.h"
 #include "../colorgradient.h"
 #include "../drawable.h"
@@ -108,9 +109,6 @@ protected:
 
     friend class QCPColorMap;
 };
-
-template <typename T, typename Self = void>
-class QCPColorMapOps;
 
 class QCP_LIB_DECL QCPColorMap : public QCPColorMapped
 {

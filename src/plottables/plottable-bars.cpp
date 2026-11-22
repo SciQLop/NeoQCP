@@ -170,17 +170,32 @@ void QCPBarsGroup::setSpacing(double spacing)
     qcpEmit(this, mParentPlot, &QCPBarsGroup::spacingChanged, this->spacing());
 }
 
+QCPBarsGroupOps<QCPBarsGroup> QCPBars::barsGroup() const
+{
+    return QCPBarsGroupOps<QCPBarsGroup>(mBarsGroup);
+}
+
+QCPBarsOps<QCPBars> QCPBars::barBelow() const
+{
+    return QCPBarsOps<QCPBars>(mBarBelow.data());
+}
+
+QCPBarsOps<QCPBars> QCPBars::barAbove() const
+{
+    return QCPBarsOps<QCPBars>(mBarAbove.data());
+}
+
 /*!
   Returns the QCPBars instance with the specified \a index in this group. If no such QCPBars
   exists, returns \c nullptr.
 
   \see bars(), size
 */
-QCPHandle<QCPBars> QCPBarsGroup::bars(int index) const
+QCPBarsOps<QCPBars> QCPBarsGroup::bars(int index) const
 {
     if (index >= 0 && index < mBars.size())
     {
-        return QCPHandle<QCPBars>(mBars.at(index));
+        return QCPBarsOps<QCPBars>(mBars.at(index));
     }
     else
     {

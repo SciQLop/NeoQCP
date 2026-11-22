@@ -1,4 +1,5 @@
 #pragma once
+#include "../handle-fwd.h"
 #include "plottable.h"
 #include "plottable1d.h"
 #include "intervals-algo.h"
@@ -14,9 +15,6 @@ struct QCPIntervalEdit
     int lane;
 };
 Q_DECLARE_METATYPE(QCPIntervalEdit)
-
-template <typename T, typename Self = void>
-class QCPIntervalsOps;
 
 class QCP_LIB_DECL QCPIntervals : public QCPPlottable, public QCPPlottableInterface1D
 {

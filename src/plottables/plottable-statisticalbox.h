@@ -26,6 +26,7 @@
 #ifndef QCP_PLOTTABLE_STATISTICALBOX_H
 #define QCP_PLOTTABLE_STATISTICALBOX_H
 
+#include "../handle-fwd.h"
 #include "../axis/range.h"
 #include "../datacontainer.h"
 #include "../global.h"
@@ -83,9 +84,6 @@ Q_DECLARE_TYPEINFO(QCPStatisticalBoxData, Q_MOVABLE_TYPE);
   \see QCPStatisticalBoxData, QCPStatisticalBox::setData
 */
 using QCPStatisticalBoxDataContainer = QCPDataContainer<QCPStatisticalBoxData>;
-
-template <typename T, typename Self = void>
-class QCPStatisticalBoxOps;
 
 class QCP_LIB_DECL QCPStatisticalBox : public QCPPlottable1D<QCPStatisticalBoxData>
 {

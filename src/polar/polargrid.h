@@ -26,6 +26,7 @@
 #ifndef QCP_POLARGRID_H
 #define QCP_POLARGRID_H
 
+#include "../handle-fwd.h"
 #include "../global.h"
 #include "../handle-ops.h"
 #include "radialaxis.h"

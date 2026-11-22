@@ -26,14 +26,12 @@
 #ifndef QCP_ITEM_ELLIPSE_H
 #define QCP_ITEM_ELLIPSE_H
 
+#include "../handle-fwd.h"
 #include "../global.h"
 #include "item.h"
 
 class QCPPainter;
 class QCustomPlot;
-
-template <typename T, typename Self = void>
-class QCPItemEllipseOps;
 
 class QCP_LIB_DECL QCPItemEllipse : public QCPItem
 {

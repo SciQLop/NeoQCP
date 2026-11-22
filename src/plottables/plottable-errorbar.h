@@ -26,6 +26,7 @@
 #ifndef QCP_PLOTTABLE_ERRORBAR_H
 #define QCP_PLOTTABLE_ERRORBAR_H
 
+#include "../handle-fwd.h"
 #include "../axis/range.h"
 #include "../global.h"
 #include "../painting/painter.h"
@@ -63,9 +64,6 @@ Q_DECLARE_TYPEINFO(QCPErrorBarsData, Q_PRIMITIVE_TYPE);
   \see QCPErrorBarsData, QCPErrorBars::setData
 */
 using QCPErrorBarsDataContainer = QVector<QCPErrorBarsData>;
-
-template <typename T, typename Self = void>
-class QCPErrorBarsOps;
 
 class QCP_LIB_DECL QCPErrorBars : public QCPPlottable, public QCPPlottableInterface1D
 {

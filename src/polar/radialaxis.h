@@ -26,6 +26,7 @@
 #ifndef QCP_RADIALAXIS_H
 #define QCP_RADIALAXIS_H
 
+#include "../handle-fwd.h"
 #include "../axis/axis-base.h"
 #include "polar-area.h"
 #include "../axis/labelpainter.h"
@@ -130,7 +131,7 @@ public:
     QCPPolarArea* area() const override;
 
     // Out of line: QCPPolarArea is incomplete here.
-    QCPHandle<QCPPolarAxisAngular> angularAxis() const;
+    QCPPolarAxisAngularOps<QCPPolarAxisAngular> angularAxis() const;
 
     double angle() const { return mAngle; }
 

@@ -326,9 +326,9 @@ QCPPlottableLegendItem::QCPPlottableLegendItem(QCPLegend* parent, QCPPlottable* 
     leaveLegendWhenDestroyed(plottable);
 }
 
-QCPHandle<QCPLegend> QCPLegendItem::parentLegend() const
+QCPLegendOps<QCPLegend> QCPLegendItem::parentLegend() const
 {
-    return QCPHandle<QCPLegend>(legend());
+    return QCPLegendOps<QCPLegend>(legend());
 }
 
 QCPLegend* QCPLegendItem::legend() const

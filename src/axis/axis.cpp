@@ -3337,10 +3337,10 @@ QCPArea* QCPAxis::area() const
 /*!
   Returns the axis rect this axis is drawn in.
 */
-QCPHandle<QCPAxisRect> QCPAxis::axisRect() const
+QCPAxisRectOps<QCPAxisRect> QCPAxis::axisRect() const
 {
     // A cartesian axis is always drawn in a rect: that is the area it was built with.
-    return QCPHandle<QCPAxisRect>(static_cast<QCPAxisRect*>(mArea));
+    return QCPAxisRectOps<QCPAxisRect>(static_cast<QCPAxisRect*>(mArea));
 }
 
 QCPAxisRect* QCPAxis::axisRectRaw() const

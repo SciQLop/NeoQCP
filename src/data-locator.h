@@ -2,6 +2,7 @@
 #define QCP_DATA_LOCATOR_H
 
 #include "global.h"
+#include "handle-fwd.h"
 #include "handle.h"
 #include <QVector>
 #include <limits>
@@ -19,14 +20,20 @@ public:
                      double value = std::numeric_limits<double>::quiet_NaN());
 
     bool isValid() const { return mValid; }
+
     double key() const { return mKey; }
+
     double value() const { return mValue; }
+
     double data() const { return mData; }
+
     int dataIndex() const { return mDataIndex; }
+
     const QVector<double>& componentValues() const { return mComponentValues; }
+
     //! Out of line: a handle of the forward-declared QCPPlottable needs its complete type.
-    QCPHandle<QCPPlottable> plottable() const;
-    QCPHandle<QCPPlottable> hitPlottable() const;
+    QCPPlottableOps<QCPPlottable> plottable() const;
+    QCPPlottableOps<QCPPlottable> hitPlottable() const;
 
 private:
     QCPPlottable* mPlottable = nullptr;

@@ -26,6 +26,7 @@
 #ifndef QCP_PLOTTABLE_BARS_H
 #define QCP_PLOTTABLE_BARS_H
 
+#include "../handle-fwd.h"
 #include "../axis/range.h"
 #include "../datacontainer.h"
 #include "../drawable.h"
@@ -35,9 +36,6 @@
 class QCPPainter;
 class QCPAxis;
 class QCPBars;
-
-template <typename T, typename Self = void>
-class QCPBarsGroupOps;
 
 class QCP_LIB_DECL QCPBarsGroup : public QObject
 {
@@ -84,7 +82,7 @@ public:
     //! Out of line: QCPBars is only forward-declared above this class.
     [[nodiscard]] QList<QCPHandle<QCPBars>> bars() const;
 
-    [[nodiscard]] QCPHandle<QCPBars> bars(int index) const;
+    [[nodiscard]] QCPBarsOps<QCPBars> bars(int index) const;
 
     [[nodiscard]] int size() const { return mBars.size(); }
 
@@ -172,9 +170,6 @@ Q_DECLARE_TYPEINFO(QCPBarsData, Q_PRIMITIVE_TYPE);
 */
 using QCPBarsDataContainer = QCPDataContainer<QCPBarsData>;
 
-template <typename T, typename Self = void>
-class QCPBarsOps;
-
 class QCP_LIB_DECL QCPBars : public QCPPlottable1D<QCPBarsData>
 {
     Q_OBJECT
@@ -221,25 +216,15 @@ public:
 
     [[nodiscard]] WidthType widthType() const { return mWidthType; }
 
-    // Plain handle: the ops classes below are defined after this class in this header.
-    [[nodiscard]] QCPHandle<QCPBarsGroup> barsGroup() const
-    {
-        return QCPHandle<QCPBarsGroup>(mBarsGroup);
-    }
+    [[nodiscard]] QCPBarsGroupOps<QCPBarsGroup> barsGroup() const;
 
     [[nodiscard]] double baseValue() const { return mBaseValue; }
 
     [[nodiscard]] double stackingGap() const { return mStackingGap; }
 
-    [[nodiscard]] QCPHandle<QCPBars> barBelow() const
-    {
-        return QCPHandle<QCPBars>(mBarBelow.data());
-    }
+    [[nodiscard]] QCPBarsOps<QCPBars> barBelow() const;
 
-    [[nodiscard]] QCPHandle<QCPBars> barAbove() const
-    {
-        return QCPHandle<QCPBars>(mBarAbove.data());
-    }
+    [[nodiscard]] QCPBarsOps<QCPBars> barAbove() const;
 
     [[nodiscard]] QSharedPointer<QCPBarsDataContainer> data() const { return mDataContainer; }
 

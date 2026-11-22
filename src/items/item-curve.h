@@ -26,15 +26,13 @@
 #ifndef QCP_ITEM_CURVE_H
 #define QCP_ITEM_CURVE_H
 
+#include "../handle-fwd.h"
 #include "../global.h"
 #include "item.h"
 #include "../lineending.h"
 
 class QCPPainter;
 class QCustomPlot;
-
-template <typename T, typename Self = void>
-class QCPItemCurveOps;
 
 class QCP_LIB_DECL QCPItemCurve : public QCPItem
 {

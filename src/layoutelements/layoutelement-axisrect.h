@@ -30,6 +30,7 @@
 #include "../colorgradient.h"
 #include "../coords.h"
 #include "../global.h"
+#include "../handle-fwd.h"
 #include "../items/connector.h"
 #include "../lineending.h"
 #include "../painting/draw-context.h"
@@ -64,33 +65,15 @@ class QCPFillBetween;
 class QCPItemAnnotation;
 class QCPItemZoomIndicator;
 
-template <typename T, typename Self = void>
-class QCPColorScaleOps;
-// Each shortcut below returns qcp::HandleFor<T>, spelled out as its ops type because T is incomplete here.
-template <typename T, typename Self>
-class QCPPlottableOps;
-template <typename T, typename Self>
-class QCPGraphOps;
-template <typename T, typename Self>
-class QCPColorMap2Ops;
-template <typename T, typename Self>
-class QCPItemOps;
-template <typename T, typename Self>
-class QCPItemTextOps;
-template <typename T, typename Self>
-class QCPItemEllipseOps;
-
 namespace qcp::detail
 {
-// How a rect's owners take it down, and how its destructor takes its insets down: everything it draws
-// first, then the rects, with a check of the plot between every step, since a slot may delete it.
+// How a rect's owners take it down, and how its destructor takes its insets down: everything it
+// draws first, then the rects, with a check of the plot between every step, since a slot may delete
+// it.
 bool dropElement(const QPointer<QCustomPlot>& plot, QCPLayoutElement* element);
 bool dropRect(const QPointer<QCustomPlot>& plot, QCPAxisRect& rect);
 bool dropInsetChildren(const QPointer<QCustomPlot>& plot, QCPArea& area);
 } // namespace qcp::detail
-
-template <typename T, typename Self = void>
-class QCPAxisRectOps;
 
 /*!
   How QCPAxisRect::setFrame() draws its frame. A field left \c true leaves what the axes already
@@ -194,7 +177,8 @@ class QCP_LIB_DECL QCPAxisRect : public QCPArea
     Q_PROPERTY(Qt::Orientations rangeDrag READ rangeDrag WRITE setRangeDrag NOTIFY rangeDragChanged)
     Q_PROPERTY(Qt::Orientations rangeZoom READ rangeZoom WRITE setRangeZoom NOTIFY rangeZoomChanged)
     Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY titleChanged)
-    Q_PROPERTY(QCP::PixelLength colorScaleGap READ colorScaleGap WRITE setColorScaleGap NOTIFY colorScaleGapChanged)
+    Q_PROPERTY(QCP::PixelLength colorScaleGap READ colorScaleGap WRITE setColorScaleGap NOTIFY
+                   colorScaleGapChanged)
     /// \endcond
 
 public:
@@ -209,8 +193,8 @@ public:
 
     Qt::Orientations rangeZoom() const { return mRangeZoom; }
 
-    QCPHandle<QCPAxis> rangeDragAxis(Qt::Orientation orientation);
-    QCPHandle<QCPAxis> rangeZoomAxis(Qt::Orientation orientation);
+    QCPAxisOps<QCPAxis> rangeDragAxis(Qt::Orientation orientation);
+    QCPAxisOps<QCPAxis> rangeZoomAxis(Qt::Orientation orientation);
     QList<QCPHandle<QCPAxis>> rangeDragAxes(Qt::Orientation orientation);
     QList<QCPHandle<QCPAxis>> rangeZoomAxes(Qt::Orientation orientation);
     double rangeZoomFactor(Qt::Orientation orientation);
@@ -267,35 +251,35 @@ public:
     // axisrect-shortcuts.h, after the graph and the items exist.
     template <QCPNumberRange K, QCPNumbersOnly V>
     QCPGraphOps<QCPGraph, void> line(const K& keys, const V& values,
-                               const QCPLineOptions& options = { });
+                                     const QCPLineOptions& options = { });
     //! One component per value column, as add<QCPGraph>(keys, columns) draws them.
     template <QCPNumberRange K, QCPColumns C>
     QCPGraphOps<QCPGraph, void> line(const K& keys, const C& columns,
-                               const QCPLineOptions& options = { });
+                                     const QCPLineOptions& options = { });
     // The area between \a first and \a second, in one call: the fill draws under both lines and
     // takes \a options' brushes, components and name. Lines on another rect's axes, or on systems
     // that cannot fill to each other, are misuse: one report and an empty handle. Defined in
     // axisrect-shortcuts.h, after the fill exists.
     QCPPlottableOps<QCPFillBetween, void> fillBetween(const QCPHandle<QCPGraph>& first,
-                                                const QCPHandle<QCPGraph>& second,
-                                                const QCPFillOptions& options = { });
+                                                      const QCPHandle<QCPGraph>& second,
+                                                      const QCPFillOptions& options = { });
     // A text item at \a at, in whatever space \a at names, carrying \a text and \a style.
     QCPItemTextOps<QCPItemText, void> text(QCP::Position at, const QString& text,
-                                     const QCPTextStyle& style = { });
+                                           const QCPTextStyle& style = { });
     // The text at \a at joined to \a target by a connector, each end in its own space: one
     // annotation item, styled by \a options. Defined in axisrect-shortcuts.h, after the item
     // exists.
     QCPItemOps<QCPItemAnnotation, void> annotation(QCP::Position target, QCP::Position at,
-                                             const QString& text,
-                                             const QCPAnnotationOptions& options = { });
+                                                   const QString& text,
+                                                   const QCPAnnotationOptions& options = { });
     // The built-in ellipse item between the corners \a a and \a b, each in its own space.
     QCPItemEllipseOps<QCPItemEllipse, void> ellipse(QCP::Position a, QCP::Position b,
-                                              const QCPShapeOptions& options = { });
-    // The zoom indicator of \a inset: the box its ranges cover in this rect, and the connectors that
-    // join the box to the inset's corners. A rect that is not an inset of this one is misuse: one
-    // report and an empty handle. Defined in axisrect-shortcuts.h.
+                                                    const QCPShapeOptions& options = { });
+    // The zoom indicator of \a inset: the box its ranges cover in this rect, and the connectors
+    // that join the box to the inset's corners. A rect that is not an inset of this one is misuse:
+    // one report and an empty handle. Defined in axisrect-shortcuts.h.
     QCPItemOps<QCPItemZoomIndicator, void> zoomIndicator(const QCPHandle<QCPAxisRect>& inset,
-                                                   const QCPShapeOptions& options = { });
+                                                         const QCPShapeOptions& options = { });
 
     // A colour map of \a z over the grid of \a x and \a y, in one call: the ranges go through
     // qcp::toDoubles into the map's own storage, and \a options feeds its gradient, data scale,
@@ -305,13 +289,13 @@ public:
     // empty handle. Defined in axisrect-shortcuts.h, after the map exists.
     template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly Z>
     QCPColorMap2Ops<QCPColorMap2, void> colorMap(const X& x, const Y& y, const Z& z,
-                                           const QCPColorMapOptions& options = { });
+                                                 const QCPColorMapOptions& options = { });
     // The columns form of colorMap(): one column of \a z per \a x value, each of y.size() values,
     // flattened x-major. Ragged columns, a column length other than y.size(), or a count other than
     // x.size(), are misuse: one report and an empty handle.
     template <QCPNumberRange X, QCPNumberRange Y, QCPColumns Z>
     QCPColorMap2Ops<QCPColorMap2, void> colorMap(const X& x, const Y& y, const Z& z,
-                                           const QCPColorMapOptions& options = { });
+                                                 const QCPColorMapOptions& options = { });
 
     qcp::HandleFor<QCPAxis> addAxis(QCPAxis::AxisType type, QCPAxis* axis = nullptr);
     QList<qcp::HandleFor<QCPAxis>> addAxes(QCPAxis::AxisTypes types);
@@ -333,9 +317,11 @@ public:
     //! exactly while a plottable colours through it. A plottable given its own scale, or none,
     //! with setColorScale() never joins it.
     QCPColorScaleOps<QCPColorScale> colorScale();
+
     //! The space between the data rect and the colour bar this rect places, 8 pixels in a new rect.
     //! Zero puts the bar flush against the axes, as 2.x drew it.
     [[nodiscard]] QCP::PixelLength colorScaleGap() const { return mColorScaleGap; }
+
     //! Sets the space between the data rect and this rect's own colour bar. A negative gap is
     //! misuse and leaves the gap as it was. A colour scale that is not the rect's is not moved.
     void setColorScaleGap(QCP::PixelLength gap);
@@ -357,7 +343,7 @@ public:
     //! A new rect drawn inside this one, its data rect placed at \a axisRatio of this rect's data
     //! rect ((0, 0) top left), with its own four axes, drawn above everything of this rect. It
     //! follows this rect and goes with it.
-    QCPHandle<QCPAxisRect> addInset(const QRectF& axisRatio);
+    QCPAxisRectOps<QCPAxisRect> addInset(const QRectF& axisRatio);
 
     //! Whether addInset() made this rect (it has layers of its own and is not a cell of a grid).
     [[nodiscard]] bool isInset() const { return mIsInset; }
@@ -465,6 +451,7 @@ private:
     // The items whose positions name this rect, one of its axes or one of its systems: the ones
     // that go with it. An item that only clips to it stays (its clip falls back to the viewport).
     QList<QCPHandle<QCPItem>> ownedItems() const;
+
     // The axes one of a fill's lines draws through on this rect: its own pair, or the pair its user
     // system maps through. Null when the line is drawn elsewhere, or has no pair of axes here.
     struct FillFrame
@@ -473,6 +460,7 @@ private:
         QCPAxis* keyAxis = nullptr;
         QCPAxis* valueAxis = nullptr;
     };
+
     [[nodiscard]] std::optional<FillFrame> fillFrameOf(const QCPGraph& line) const;
     // Puts \a fill just below the lower of the two lines, scanning their layer once.
     void placeBelowTheLowerLine(QCPFillBetween& fill, const QCPGraph& first,

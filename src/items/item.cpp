@@ -372,9 +372,9 @@ QCPItemPosition::~QCPItemPosition()
 
 /* can't make this a header inline function, because QPointer breaks with forward declared types,
  * see QTBUG-29588 */
-QCPHandle<QCPAxisRect> QCPItemPosition::axisRect() const
+QCPAxisRectOps<QCPAxisRect> QCPItemPosition::axisRect() const
 {
-    return QCPHandle<QCPAxisRect>(mAxisRect.data());
+    return QCPAxisRectOps<QCPAxisRect>(mAxisRect.data());
 }
 
 QCPAxisRect* QCPItemPosition::axisRectRaw() const { return mAxisRect.data(); }
@@ -1642,9 +1642,9 @@ void QCPItem::followPositionsLayer()
     mParentPlot->followAreaLayer(this, nullptr);
 }
 
-QCPHandle<QCPAxisRect> QCPItem::clipAxisRect() const
+QCPAxisRectOps<QCPAxisRect> QCPItem::clipAxisRect() const
 {
-    return QCPHandle<QCPAxisRect>(clipAxisRectRaw());
+    return QCPAxisRectOps<QCPAxisRect>(clipAxisRectRaw());
 }
 
 QCPAxisRect* QCPItem::clipAxisRectRaw() const

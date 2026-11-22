@@ -30,9 +30,9 @@
 #include "axis/range.h"
 #include "global.h"
 #include "handle-ops.h"
+#include "items/item.h"
 #include "layoutelements/axisrect-grid.h"
 #include "layoutelements/layoutelement-axisrect.h"
-#include "items/item.h"
 #include "painting/paintbuffer.h"
 #include "plottables/plottable-group.h"
 #include "plottables/plottable.h"
@@ -58,8 +58,6 @@ class QCPAxis;
 class QCPArea;
 class QCPAxisRect;
 class QCPGraph;
-template <typename T, typename Self>
-class QCPGraphOps;
 class QCPLegend;
 class QCPLegendItem;
 class QCPPlottableGroup;
@@ -78,8 +76,10 @@ class QCPOverlay;
 class QCPItemCreationState;
 class QCustomPlot;
 
-using ItemCreator = std::function<QCPItem*(QCustomPlot* plot, QCPAxis* keyAxis, QCPAxis* valueAxis)>;
-using ItemPositioner = std::function<void(QCPItem* item, double anchorKey, double anchorValue, double currentKey, double currentValue)>;
+using ItemCreator
+    = std::function<QCPItem*(QCustomPlot* plot, QCPAxis* keyAxis, QCPAxis* valueAxis)>;
+using ItemPositioner = std::function<void(QCPItem* item, double anchorKey, double anchorValue,
+                                          double currentKey, double currentValue)>;
 
 namespace qcp
 {
@@ -195,14 +195,15 @@ public:
                            ///< widget repaint is always queued via update().
         ,
         rpQueuedRefresh [[deprecated("Use rpImmediateRefresh — identical under QRhiWidget")]]
-            = rpImmediateRefresh ///< Deprecated. Identical to rpImmediateRefresh.
+        = rpImmediateRefresh ///< Deprecated. Identical to rpImmediateRefresh.
         ,
         rpRefreshHint [[deprecated("Use rpImmediateRefresh — identical under QRhiWidget")]]
-            = rpImmediateRefresh ///< Deprecated. Identical to rpImmediateRefresh.
+        = rpImmediateRefresh ///< Deprecated. Identical to rpImmediateRefresh.
         ,
-        rpQueuedReplot = 3 ///< Queues the entire replot for the next event loop iteration. This way
-                           ///< multiple redundant replots can be avoided.
-                           ///< (Value 3 preserves ABI; 1–2 were the former rpQueuedRefresh/rpRefreshHint.)
+        rpQueuedReplot
+        = 3 ///< Queues the entire replot for the next event loop iteration. This way
+            ///< multiple redundant replots can be avoided.
+            ///< (Value 3 preserves ABI; 1–2 were the former rpQueuedRefresh/rpRefreshHint.)
     };
     Q_ENUM(RefreshPriority)
 
@@ -218,8 +219,8 @@ public:
       Bumped whenever the viewport size, the device pixel ratio or the theme changes.
 
       A recording that contains view-dependent commands (text, images, painter paths, raw painter
-      code) is keyed on this on top of the object's own generation, so a resize re-records it while a
-      pan or a zoom, which changes neither, does not.
+      code) is keyed on this on top of the object's own generation, so a resize re-records it while
+      a pan or a zoom, which changes neither, does not.
     */
     [[nodiscard]] quint64 viewEpoch() const { return mViewEpoch; }
 
@@ -235,15 +236,16 @@ public:
     /*!
       Bumped once per painted frame, from one process-wide counter (qcp::nextFrameEpoch()).
 
-      An \ref QCPDrawContext::recordEveryFrame "everyFrame()" recording is rebuilt by the frame it is
-      painted in, and every query of that frame - the paint itself, a hit test, a range - sees the
-      recording the frame built, not one per query. A per-plot counter would repeat itself across
-      plots, and a frame cached for one plot (drawable.cpp keys it on the epoch) would then answer
-      for another one that happened to reuse its address.
+      An \ref QCPDrawContext::recordEveryFrame "everyFrame()" recording is rebuilt by the frame it
+      is painted in, and every query of that frame - the paint itself, a hit test, a range - sees
+      the recording the frame built, not one per query. A per-plot counter would repeat itself
+      across plots, and a frame cached for one plot (drawable.cpp keys it on the epoch) would then
+      answer for another one that happened to reuse its address.
     */
     [[nodiscard]] quint64 frameEpoch() const { return mFrameEpoch; }
 
     [[nodiscard]] QRhi* rhi() const { return mRhi; }
+
     [[nodiscard]] QCPPlottableRhiLayer* plottableRhiLayer(QCPLayer* layer);
     [[nodiscard]] QCPScatterRhiLayer* scatterRhiLayer(QCPLayer* layer);
     //! Whether GPU content is already on screen where \a layer's painter-only content would land:
@@ -252,6 +254,7 @@ public:
     [[nodiscard]] QSize rhiOutputSize() const;
 
     [[nodiscard]] QPixmap background() const { return mBackgroundPixmap; }
+
     [[nodiscard]] QBrush backgroundBrush() const { return mBackgroundBrush; }
 
     [[nodiscard]] bool backgroundScaled() const { return mBackgroundScaled; }
@@ -261,9 +264,15 @@ public:
     // Never an empty handle: a deleted root layout is replaced by an empty one.
     [[nodiscard]] QCPHandle<QCPLayoutGrid> plotLayout() const;
 
-    [[nodiscard]] QCP::AntialiasedElements antialiasedElements() const { return mAntialiasedElements; }
+    [[nodiscard]] QCP::AntialiasedElements antialiasedElements() const
+    {
+        return mAntialiasedElements;
+    }
 
-    [[nodiscard]] QCP::AntialiasedElements notAntialiasedElements() const { return mNotAntialiasedElements; }
+    [[nodiscard]] QCP::AntialiasedElements notAntialiasedElements() const
+    {
+        return mNotAntialiasedElements;
+    }
 
     [[nodiscard]] bool autoAddPlottableToLegend() const { return mAutoAddPlottableToLegend; }
 
@@ -286,12 +295,19 @@ public:
 
     // Item creation mode
     void setItemCreator(ItemCreator creator);
+
     [[nodiscard]] const ItemCreator& itemCreator() const { return mItemCreator; }
+
     void setItemPositioner(ItemPositioner positioner);
+
     [[nodiscard]] const ItemPositioner& itemPositioner() const { return mItemPositioner; }
+
     void setCreationModeEnabled(bool enabled);
+
     [[nodiscard]] bool creationModeEnabled() const { return mCreationModeEnabled; }
+
     void setCreationModifier(Qt::KeyboardModifier mod);
+
     [[nodiscard]] Qt::KeyboardModifier creationModifier() const { return mCreationModifier; }
 
     // setters:
@@ -336,18 +352,23 @@ public:
     void setThemeLegendBackground(const QColor& color);
     [[nodiscard]] QColor themeLegendBorder() const;
     void setThemeLegendBorder(const QColor& color);
+
     // True from the first line of ~QCustomPlot's body (a subclass destructor has already run by
     // then). It is what mutators called from children's destroyed() slots see: they refuse, and
     // the getters make nothing. qcpEmit* delivers nothing while it is set, so a slot is never
     // handed half a plot; Qt's own QObject::destroyed still arrives.
     [[nodiscard]] bool isBeingDestroyed() const { return mBeingDestroyed; }
+
     [[nodiscard]] bool isReplotting() const { return mReplotting; }
+
     // Schedules one queued replot for the next event-loop turn; requests and layer marks coalesce
     // into it. Asked during a replot, it runs in the turn after that replot. GUI thread only.
     Q_INVOKABLE void requestRepaint();
+
     // False also while a hidden plot owes a change: it is drawn when the plot shows again, and
     // nothing is queued meanwhile (setSkipReplotsWhenHidden).
     [[nodiscard]] bool isRepaintQueued() const { return mReplotQueued; }
+
     // The export barrier, run first by every export: commits pending data swaps that are ready, so
     // the export shows the newest data. Does not wait for worker-thread pipelines, and does not
     // repaint the screen (that follows next turn).
@@ -375,13 +396,15 @@ public:
     // themselves by returning no data extent.
     /*! Sets whether layers use the item index (see QCPItem::indexExtent()).
 
-  On (the default) each layer keeps a packed R-tree of its items' data boxes and skips the ones whose
-  extents miss the queried pixel area, for drawing and for hit testing. Off, every item is drawn and
-  tested, which is what the randomized tests use as the oracle. Toggling invalidates the indices and
-  asks for one repaint.
+  On (the default) each layer keeps a packed R-tree of its items' data boxes and skips the ones
+  whose extents miss the queried pixel area, for drawing and for hit testing. Off, every item is
+  drawn and tested, which is what the randomized tests use as the oracle. Toggling invalidates the
+  indices and asks for one repaint.
   */
-  void setItemIndexing(bool on);
+    void setItemIndexing(bool on);
+
     [[nodiscard]] bool itemIndexing() const { return mItemIndexing; }
+
     // Deferred data swap: plottables that staged a replacement data source call
     // requestDataSwap() once it is ready. The first request opens a window of
     // dataSwapDebounceMs; every plottable ready by the end of it is committed and
@@ -393,11 +416,16 @@ public:
     // gets its data.
     Q_INVOKABLE void requestDataSwap();
     void setDataSwapDebounceMs(int ms);
+
     [[nodiscard]] int dataSwapDebounceMs() const { return mDataSwapDebounceMs; }
+
     void setDataSwapMaxWaitMs(int ms);
+
     [[nodiscard]] int dataSwapMaxWaitMs() const { return mDataSwapMaxWaitMs; }
+
     // Whether the widget has been shown at least once (used by the hidden-replot guard).
     bool wasShown() const { return mWasShown; }
+
     // pipeline:
     [[nodiscard]] QCPHandle<QCPPipelineScheduler> pipelineScheduler() const;
     void setMaxPipelineThreads(int count);
@@ -416,25 +444,25 @@ public:
     [[nodiscard]] QList<QCPHandle<QCPPlottableGroup>> plottableGroups() const;
     [[nodiscard]] QList<QCPHandle<QCPPlottable>> selectedPlottables() const;
     template <class PlottableType>
-    [[nodiscard]] qcp::HandleFor<PlottableType> plottableAt(const QPointF& pos,
-                                                      bool onlySelectable = false,
-                                                      int* dataIndex = nullptr) const;
-    [[nodiscard]] qcp::HandleFor<QCPPlottable> plottableAt(const QPointF& pos,
-                                                             bool onlySelectable = false,
-                                                             int* dataIndex = nullptr) const;
+    [[nodiscard]] qcp::HandleFor<PlottableType>
+    plottableAt(const QPointF& pos, bool onlySelectable = false, int* dataIndex = nullptr) const;
+    [[nodiscard]] qcp::HandleFor<QCPPlottable>
+    plottableAt(const QPointF& pos, bool onlySelectable = false, int* dataIndex = nullptr) const;
     [[nodiscard]] bool hasPlottable(QCPPlottable* plottable) const;
 
     // Creates a T the plot owns and returns its fluent handle (qcp::HandleFor<T>). What args mean
     // depends on T's family (qcp::Construct<T>, construct.h):
     //  - plottable: add<QCPGraph>(keys, values): its constructor arguments, joined to the default
     //    axis rect's system and the current layer (a plottable takes its data in its constructor);
-    //  - item: add<QCPItemLine>(args...): its constructor arguments, placed on the default axis rect;
+    //  - item: add<QCPItemLine>(args...): its constructor arguments, placed on the default axis
+    //  rect;
     //  - layout part: add<QCPTextElement>(row, column, text): inserted in the plot layout; the
     //    arguments after the cell go to the constructor after the plot;
     //  - group: add<QCPBarsGroup>(), add<QCPPlottableGroup>(name).
     // An axis is not built here: axisRect()->addAxis(type) adds it to the rect that owns it.
     // A refusal (plot being destroyed, no default axes, a taken cell, ...) reports misuse
-    // (qcp::reportMisuse) and returns an empty handle; addGraph() logs with qDebug and returns nullptr.
+    // (qcp::reportMisuse) and returns an empty handle; addGraph() logs with qDebug and returns
+    // nullptr.
     template <typename T, typename... Args>
     qcp::HandleFor<T> add(Args&&... args);
 
@@ -445,8 +473,8 @@ public:
     // axis rect, which binds the positions that name no system and clips the item, and a plot
     // without an axis rect holds it unbound.
     // An empty pointer, an object that already belongs to a plot, a plot being destroyed or one
-    // whose axes cannot take a plottable: one misuse and an empty handle. A refused add DESTROYS the
-    // object (it was moved in): keep no raw pointer to it.
+    // whose axes cannot take a plottable: one misuse and an empty handle. A refused add DESTROYS
+    // the object (it was moved in): keep no raw pointer to it.
     template <typename T>
     qcp::HandleFor<T> add(std::unique_ptr<T> object);
 
@@ -465,10 +493,9 @@ public:
     // The graph list (2.x's spellings): every QCPGraph of this plot, multi-column and
     // waterfall ones included. addGraph returns the handle add<QCPGraph>() returns.
     // Plain handles: plottable1d.h includes this header, so the graph type is not complete here.
-    [[nodiscard]] QCPHandle<QCPGraph> graph(int index) const;
-    [[nodiscard]] QCPHandle<QCPGraph> graph() const;
-    QCPGraphOps<QCPGraph, void> addGraph(QCPAxis* keyAxis = nullptr,
-                                                   QCPAxis* valueAxis = nullptr);
+    [[nodiscard]] QCPGraphOps<QCPGraph> graph(int index) const;
+    [[nodiscard]] QCPGraphOps<QCPGraph> graph() const;
+    QCPGraphOps<QCPGraph, void> addGraph(QCPAxis* keyAxis = nullptr, QCPAxis* valueAxis = nullptr);
     [[nodiscard]] bool removeGraph(QCPGraph* graph);
     Q_INVOKABLE [[nodiscard]] bool removeGraph(int index);
     Q_INVOKABLE int clearGraphs();
@@ -484,9 +511,10 @@ public:
     [[nodiscard]] int itemCount() const;
     [[nodiscard]] QList<QCPHandle<QCPItem>> selectedItems() const;
     template <class ItemType>
-    [[nodiscard]] qcp::HandleFor<ItemType> itemAt(const QPointF& pos, bool onlySelectable = false) const;
+    [[nodiscard]] qcp::HandleFor<ItemType> itemAt(const QPointF& pos,
+                                                  bool onlySelectable = false) const;
     [[nodiscard]] qcp::HandleFor<QCPItem> itemAt(const QPointF& pos,
-                                                   bool onlySelectable = false) const;
+                                                 bool onlySelectable = false) const;
     [[nodiscard]] bool hasItem(QCPItem* item) const;
 
     // layer interface:
@@ -497,9 +525,10 @@ public:
     bool setCurrentLayer(QCPLayer* layer);
     [[nodiscard]] int layerCount() const;
     Q_INVOKABLE [[nodiscard]] bool addLayer(const QString& name, QCPLayer* otherLayer = nullptr,
-                  LayerInsertMode insertMode = limAbove);
+                                            LayerInsertMode insertMode = limAbove);
     Q_INVOKABLE [[nodiscard]] bool removeLayer(QCPLayer* layer);
-    Q_INVOKABLE [[nodiscard]] bool moveLayer(QCPLayer* layer, QCPLayer* otherLayer, LayerInsertMode insertMode = limAbove);
+    Q_INVOKABLE [[nodiscard]] bool moveLayer(QCPLayer* layer, QCPLayer* otherLayer,
+                                             LayerInsertMode insertMode = limAbove);
 
     // axis rect/layout interface:
     //! Makes a \a rows by \a columns grid of axis rects in the plot layout, keeping the rects in
@@ -528,22 +557,27 @@ public:
     Q_SLOT void deselectAll();
 
     Q_INVOKABLE [[nodiscard]] bool savePdf(const QString& fileName, int width = 0, int height = 0,
-                 QCP::ExportPen exportPen = QCP::epAllowCosmetic,
-                 const QString& pdfCreator = QString(), const QString& pdfTitle = QString());
-    Q_INVOKABLE [[nodiscard]] bool savePng(const QString& fileName, int width = 0, int height = 0, double scale = 1.0,
-                 int quality = -1, int resolution = 96,
-                 QCP::ResolutionUnit resolutionUnit = QCP::ruDotsPerInch);
-    Q_INVOKABLE [[nodiscard]] bool saveJpg(const QString& fileName, int width = 0, int height = 0, double scale = 1.0,
-                 int quality = -1, int resolution = 96,
-                 QCP::ResolutionUnit resolutionUnit = QCP::ruDotsPerInch);
-    Q_INVOKABLE [[nodiscard]] bool saveBmp(const QString& fileName, int width = 0, int height = 0, double scale = 1.0,
-                 int resolution = 96, QCP::ResolutionUnit resolutionUnit = QCP::ruDotsPerInch);
+                                           QCP::ExportPen exportPen = QCP::epAllowCosmetic,
+                                           const QString& pdfCreator = QString(),
+                                           const QString& pdfTitle = QString());
+    Q_INVOKABLE [[nodiscard]] bool savePng(const QString& fileName, int width = 0, int height = 0,
+                                           double scale = 1.0, int quality = -1,
+                                           int resolution = 96,
+                                           QCP::ResolutionUnit resolutionUnit = QCP::ruDotsPerInch);
+    Q_INVOKABLE [[nodiscard]] bool saveJpg(const QString& fileName, int width = 0, int height = 0,
+                                           double scale = 1.0, int quality = -1,
+                                           int resolution = 96,
+                                           QCP::ResolutionUnit resolutionUnit = QCP::ruDotsPerInch);
+    Q_INVOKABLE [[nodiscard]] bool saveBmp(const QString& fileName, int width = 0, int height = 0,
+                                           double scale = 1.0, int resolution = 96,
+                                           QCP::ResolutionUnit resolutionUnit = QCP::ruDotsPerInch);
     [[nodiscard]] bool saveRastered(const QString& fileName, int width, int height, double scale,
-                      const char* format, int quality = -1, int resolution = 96,
-                      QCP::ResolutionUnit resolutionUnit = QCP::ruDotsPerInch);
+                                    const char* format, int quality = -1, int resolution = 96,
+                                    QCP::ResolutionUnit resolutionUnit = QCP::ruDotsPerInch);
     [[nodiscard]] QPixmap toPixmap(int width = 0, int height = 0, double scale = 1.0);
     void toPainter(QCPPainter* painter, int width = 0, int height = 0);
-    Q_SLOT void replot(QCustomPlot::RefreshPriority refreshPriority = QCustomPlot::rpImmediateRefresh);
+    Q_SLOT void replot(QCustomPlot::RefreshPriority refreshPriority
+                       = QCustomPlot::rpImmediateRefresh);
     [[nodiscard]] double replotTime(bool average = false) const;
 
     // ~QCPAxis calls axisRemoved and ~QCPLegend calls legendRemoved, and both drop the matching
@@ -604,8 +638,8 @@ signals:
 private:
     template <typename T>
     friend struct qcp::Construct;
-    // rescaleAxes() and its overload, landed on rescaleAxesWith: the margin, when the call gives one
-    // rather than the axes' own (a slot signature takes no sentinel).
+    // rescaleAxes() and its overload, landed on rescaleAxesWith: the margin, when the call gives
+    // one rather than the axes' own (a slot signature takes no sentinel).
     void rescaleAxesWith(bool onlyVisiblePlottables, std::optional<double> margin);
     // Every axis of the plot's areas, in the layout's order: what rescaleAxes() walks and what the
     // replot fits.
@@ -622,8 +656,8 @@ private:
     // lands in (null when the plot has none), and its first bottom and left axes are the pair bound
     // to positions that name none.
     bool adopt(QCPItem* item, QCPAxisRect* rect);
-    // The part of adopt() after the default axes are known: a plottable joins this plot in the given
-    // system, owned by the given area. What an area uses to readd an object of its own kind.
+    // The part of adopt() after the default axes are known: a plottable joins this plot in the
+    // given system, owned by the given area. What an area uses to readd an object of its own kind.
     bool adoptPlottable(QCPPlottable* plottable, QCPCoordinateSystem* system, QCPArea* area);
     // The one place a plottable or an item re-picks its layer when the area it hangs on changes:
     // onto an inset's data layer, or back to the layer it would have outside one.
@@ -703,7 +737,8 @@ protected:
     // no-op and must not force a replot.
     void commitPendingData();
     bool commitEveryPendingSource();
-    // Bumped by every layer mark; a replot reaching a layer in its draw loop records the current one.
+    // Bumped by every layer mark; a replot reaching a layer in its draw loop records the current
+    // one.
     quint64 mPaintGeneration = 0;
     // An explicit rpQueuedReplot during a replot: the end of that replot schedules it.
     bool mRepaintAskedDuringReplot = false;
@@ -799,11 +834,14 @@ protected:
     void announceUserSelection();
     void pinchStep(const QEventPoint& a, const QEventPoint& b);
     QPointF touchPosition(const QEventPoint& point) const;
-    struct TouchState {
-        bool pinching = false;    // two fingers were down: no mouse until all are lifted
-        bool mouseDown = false;   // one finger is acting as the left mouse button
-        QHash<int, QPointF> positions;   // each finger's position after the previous event
+
+    struct TouchState
+    {
+        bool pinching = false; // two fingers were down: no mouse until all are lifted
+        bool mouseDown = false; // one finger is acting as the left mouse button
+        QHash<int, QPointF> positions; // each finger's position after the previous event
     } mTouch;
+
     bool nativeGestureEvent(QNativeGestureEvent* event);
 
     // introduced virtual methods:
@@ -836,15 +874,17 @@ protected:
     bool registerItem(QCPItem* item);
     // The first of axisRects() in layout order, without building the list (it is called per item).
     [[nodiscard]] QCPAxisRect* firstAxisRect() const;
-    // Raw views for the library's hot paths: the public getters hand out handles, and a QPointer per
-    // element would sit in loops that run per frame or per point (K8).
+    // Raw views for the library's hot paths: the public getters hand out handles, and a QPointer
+    // per element would sit in loops that run per frame or per point (K8).
     [[nodiscard]] QCPLayoutGrid* plotLayoutRaw() const;
     [[nodiscard]] QList<QCPArea*> areasRaw() const;
     [[nodiscard]] QList<QCPAxisRect*> axisRectsRaw() const;
     [[nodiscard]] QCPLayoutElement* layoutElementAtRaw(const QPointF& pos) const;
     [[nodiscard]] QCPArea* areaAtRaw(const QPointF& pos) const;
     [[nodiscard]] QCPAxisRect* axisRectAtRaw(const QPointF& pos) const;
+
     [[nodiscard]] const QList<QCPPlottable*>& plottablesRaw() const { return mPlottables; }
+
     void itemDestroyed(QCPItem* item);
     //! Moves the layer's children to the layer below (above for the bottom one) and drops every
     //! reference to the layer, without deleting it. Called by removeLayer and ~QCPLayer.
@@ -865,9 +905,9 @@ protected:
                                          QList<QVariant>* selectionDetails = nullptr) const;
     // The layerables a deselect pass must visit: raw, because a click at 10 000 items pays per
     // child (K8).
-    QList<QPointer<QCPLayerable>>
-    guardedSelectedLayerables(const QList<QCPLayer*>& layers,
-                              const QCPLayerable* kept = nullptr) const;
+    QList<QPointer<QCPLayerable>> guardedSelectedLayerables(const QList<QCPLayer*>& layers,
+                                                            const QCPLayerable* kept
+                                                            = nullptr) const;
     QList<QCPHit> hitsAt(const QPointF& pos, QCPHitAction action) const;
     void drawBackground(QCPPainter* painter);
     void connectThemeSignal();
@@ -1013,8 +1053,7 @@ void qcpEmit(Sender* sender, QCustomPlot* plot, void (Sender::*signal)(SignalArg
   listener gets carries the current state.
 */
 template <typename Sender, typename Arg, typename Current>
-void qcpEmitCurrent(Sender* sender, QCustomPlot* plot, void (Sender::*signal)(Arg),
-                    Current current)
+void qcpEmitCurrent(Sender* sender, QCustomPlot* plot, void (Sender::*signal)(Arg), Current current)
 {
     if (qcp::detail::plotIsBeingDestroyed(plot))
         return;
@@ -1037,11 +1076,14 @@ void qcpEmitIf(Sender* sender, QCustomPlot* plot, void (Sender::*signal)(SignalA
     if (!plot || !plot->mEmissions.isOpen())
         return (sender->*signal)(std::forward<Args>(args)...);
     auto copied = qcp::detail::holdForDelivery(std::forward<Args>(args)...);
-    plot->deliver(sender, [sender, signal, stillValid, copied = std::move(copied)]() mutable {
-        if (stillValid())
-            std::apply([&](auto&... values)
-                       { (sender->*signal)(qcp::detail::delivered(values)...); }, copied);
-    });
+    plot->deliver(sender,
+                  [sender, signal, stillValid, copied = std::move(copied)]() mutable
+                  {
+                      if (stillValid())
+                          std::apply([&](auto&... values)
+                                     { (sender->*signal)(qcp::detail::delivered(values)...); },
+                                     copied);
+                  });
 }
 
 // implementation of template functions:
@@ -1058,7 +1100,7 @@ qcp::HandleFor<T> QCustomPlot::add(std::unique_ptr<T> object)
     static_assert(std::derived_from<T, QCPPlottable> || std::derived_from<T, QCPItem>,
                   "add(std::unique_ptr<T>) takes plottables and items");
     using Handle = qcp::HandleFor<T>;
-    QCP_CHECK_OR_RETURN(object, "the pointer is empty", Handle{});
+    QCP_CHECK_OR_RETURN(object, "the pointer is empty", Handle { });
     // Joining signals (its layer, the legend's rows): they wait until the object is dirtied, as a
     // slot may delete it or the plot.
     const QCPEmissionScope scope(this);
@@ -1071,7 +1113,7 @@ qcp::HandleFor<T> QCustomPlot::add(std::unique_ptr<T> object)
             return adopt(object.get());
     }();
     if (!joined)
-        return Handle{};
+        return Handle { };
     Handle handle = qcp::makeHandle<Handle>(object.release());
     handle.get()->update();
     return handle;
@@ -1107,7 +1149,7 @@ std::unique_ptr<T> QCustomPlot::take(QCPHandle<T> handle)
 */
 template <class PlottableType>
 qcp::HandleFor<PlottableType> QCustomPlot::plottableAt(const QPointF& pos, bool onlySelectable,
-                                                  int* dataIndex) const
+                                                       int* dataIndex) const
 {
     PlottableType* resultPlottable = nullptr;
     QVariant resultDetails;
@@ -1121,10 +1163,10 @@ qcp::HandleFor<PlottableType> QCustomPlot::plottableAt(const QPointF& pos, bool 
         if (!currentPlottable
             || (onlySelectable
                 && currentPlottable->selectable()
-                       == QCP::stNone)) // we could have also passed onlySelectable to
-                                                     // the selectTest function, but checking here
-                                                     // is faster, because we have access to
-                                                     // QCPPlottable::selectable
+                    == QCP::stNone)) // we could have also passed onlySelectable to
+                                     // the selectTest function, but checking here
+                                     // is faster, because we have access to
+                                     // QCPPlottable::selectable
             continue;
         if (currentPlottable->clipRect().contains(
                 pos.toPoint())) // only consider clicks where the plottable is actually visible
@@ -1177,9 +1219,9 @@ qcp::HandleFor<ItemType> QCustomPlot::itemAt(const QPointF& pos, bool onlySelect
         if (!currentItem
             || (onlySelectable
                 && currentItem->selectable()
-                       == QCP::stNone)) // we could have also passed onlySelectable to the
-                                         // selectTest function, but checking here is faster,
-                                         // because we have access to QCPItem::selectable
+                    == QCP::stNone)) // we could have also passed onlySelectable to the
+                                     // selectTest function, but checking here is faster,
+                                     // because we have access to QCPItem::selectable
             continue;
         if (!currentItem->clipToAxisRect()
             || currentItem->clipRect().contains(

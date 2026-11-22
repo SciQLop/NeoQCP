@@ -26,6 +26,7 @@
 #ifndef QCP_LAYOUTELEMENT_LEGEND_H
 #define QCP_LAYOUTELEMENT_LEGEND_H
 
+#include "../handle-fwd.h"
 #include "../global.h"
 #include <QPointer>
 #include "../layer.h"
@@ -58,7 +59,7 @@ public:
     explicit QCPLegendItem(QCPLegend* parent);
 
     // getters:
-    QCPHandle<QCPLegend> parentLegend() const;
+    QCPLegendOps<QCPLegend> parentLegend() const;
 
     QFont font() const { return mFont; }
 
@@ -166,9 +167,6 @@ private:
 };
 
 class QCPTextElement;
-
-template <typename T, typename Self = void>
-class QCPLegendOps;
 
 class QCP_LIB_DECL QCPLegend : public QCPLayoutGrid
 {

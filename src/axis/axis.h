@@ -26,6 +26,7 @@
 #ifndef QCP_AXIS_H
 #define QCP_AXIS_H
 
+#include "../handle-fwd.h"
 #include <functional>
 #include <memory>
 #include <optional>
@@ -54,11 +55,6 @@ class QCPItem;
 class QCPGridRhiLayer;
 class QCPContourOverlay;
 struct QCPDrawnView;
-
-template <typename T, typename Self = void>
-class QCPAxisOps;
-template <typename T, typename Self = void>
-class QCPGridOps;
 
 struct QCPAxisLink;
 
@@ -274,7 +270,7 @@ public:
     AxisType axisType() const { return mAxisType; }
 
     // Out of line: it reads the base's area pointer, and the rect type is complete in the .cpp.
-    QCPHandle<QCPAxisRect> axisRect() const;
+    QCPAxisRectOps<QCPAxisRect> axisRect() const;
 
     QCPArea* area() const override;
 

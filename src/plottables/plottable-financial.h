@@ -26,6 +26,7 @@
 #ifndef QCP_PLOTTABLE_FINANCIAL_H
 #define QCP_PLOTTABLE_FINANCIAL_H
 
+#include "../handle-fwd.h"
 #include "../axis/range.h"
 #include "../datacontainer.h"
 #include "../global.h"
@@ -75,9 +76,6 @@ Q_DECLARE_TYPEINFO(QCPFinancialData, Q_PRIMITIVE_TYPE);
   \see QCPFinancialData, QCPFinancial::setData
 */
 using QCPFinancialDataContainer = QCPDataContainer<QCPFinancialData>;
-
-template <typename T, typename Self = void>
-class QCPFinancialOps;
 
 class QCP_LIB_DECL QCPFinancial : public QCPPlottable1D<QCPFinancialData>
 {

@@ -26,6 +26,7 @@
 #ifndef QCP_POLAR_POLAR_AREA_H
 #define QCP_POLAR_POLAR_AREA_H
 
+#include "../handle-fwd.h"
 #include "../axis/range.h"
 #include "../global.h"
 #include "../handle-ops.h"
@@ -41,14 +42,6 @@ class QCPPolarGraph;
 
 // The defaults live here: the axis and grid headers include this one. Chaining on a returned handle
 // needs its class, from angularaxis.h, radialaxis.h or polargrid.h.
-template <typename T, typename Self = void>
-class QCPPolarAreaOps;
-template <typename T, typename Self = void>
-class QCPPolarAxisAngularOps;
-template <typename T, typename Self = void>
-class QCPPolarAxisRadialOps;
-template <typename T, typename Self = void>
-class QCPPolarGridOps;
 
 /*!
   A polar plot's area: it holds one angular axis, the radial axes and the grid they share, draws the

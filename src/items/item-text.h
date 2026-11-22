@@ -26,6 +26,7 @@
 #ifndef QCP_ITEM_TEXT_H
 #define QCP_ITEM_TEXT_H
 
+#include "../handle-fwd.h"
 #include <optional>
 
 #include "../drawable.h"
@@ -36,9 +37,6 @@
 
 class QCPPainter;
 class QCustomPlot;
-
-template <typename T, typename Self = void>
-class QCPItemTextOps;
 
 class QCP_LIB_DECL QCPItemText : public QCPItem
 {

@@ -26,6 +26,7 @@
 #ifndef QCP_ITEM_TRACER_H
 #define QCP_ITEM_TRACER_H
 
+#include "../handle-fwd.h"
 #include "../global.h"
 #include "../items/item.h"
 #include "../plottables/graph-data.h"
@@ -34,9 +35,6 @@
 
 class QCPPainter;
 class QCustomPlot;
-
-template <typename T, typename Self = void>
-class QCPItemTracerOps;
 
 class QCP_LIB_DECL QCPItemTracer : public QCPItem
 {
@@ -98,12 +96,7 @@ public:
     TracerStyle style() const { return mStyle; }
 
     //! The graph this tracer follows, or an empty handle.
-    // Plain handle: it is the READ of the graph property, and the graph's ops class is not
-    // complete in this header.
-    [[nodiscard]] QCPHandle<QCPGraph> graph() const
-    {
-        return QCPHandle<QCPGraph>(mGraph.data());
-    }
+    [[nodiscard]] QCPGraphOps<QCPGraph> graph() const;
 
     //! The followed component index (0 when none).
     int component() const { return mComponent; }

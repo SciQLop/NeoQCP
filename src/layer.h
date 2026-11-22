@@ -315,7 +315,7 @@ public:
 
     [[nodiscard]] QCPHandle<QCustomPlot> parentPlot() const;
 
-    [[nodiscard]] QCPHandle<QCPLayerable> parentLayerable() const;
+    [[nodiscard]] QCPLayerableOps<QCPLayerable> parentLayerable() const;
 
     [[nodiscard]] QCPHandle<QCPLayer> layer() const { return QCPHandle<QCPLayer>(mLayer); }
 

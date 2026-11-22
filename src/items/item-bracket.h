@@ -26,14 +26,12 @@
 #ifndef QCP_ITEM_BRACKET_H
 #define QCP_ITEM_BRACKET_H
 
+#include "../handle-fwd.h"
 #include "../global.h"
 #include "item.h"
 
 class QCPPainter;
 class QCustomPlot;
-
-template <typename T, typename Self = void>
-class QCPItemBracketOps;
 
 class QCP_LIB_DECL QCPItemBracket : public QCPItem
 {

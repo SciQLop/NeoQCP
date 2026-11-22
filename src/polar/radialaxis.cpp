@@ -379,10 +379,10 @@ QCPPolarArea* QCPPolarAxisRadial::area() const
     return polarArea();
 }
 
-QCPHandle<QCPPolarAxisAngular> QCPPolarAxisRadial::angularAxis() const
+QCPPolarAxisAngularOps<QCPPolarAxisAngular> QCPPolarAxisRadial::angularAxis() const
 {
     QCPPolarArea* area = polarArea();
-    return area ? area->angularAxis() : QCPHandle<QCPPolarAxisAngular>();
+    return area ? area->angularAxis() : QCPPolarAxisAngularOps<QCPPolarAxisAngular>();
 }
 
 QCPPolarAxisRadial::LabelMode QCPPolarAxisRadial::tickLabelMode() const

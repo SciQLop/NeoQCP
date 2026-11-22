@@ -92,6 +92,7 @@ neoqcp_moc_headers = [
             'src/theme.h',
             'src/misuse.h',
             'src/handle.h',
+            'src/handle-fwd.h',
             'src/signal-delivery.h',
             'src/core.h',
             'src/data-adapters.h',

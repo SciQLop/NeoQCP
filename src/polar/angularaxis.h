@@ -2,12 +2,13 @@
 #define QCP_POLAR_ANGULARAXIS_H
 
 #include "../axis/axis-base.h"
-#include "polar-area.h"
 #include "../axis/axistickerfixed.h"
 #include "../axis/labelpainter.h"
 #include "../global.h"
+#include "../handle-fwd.h"
 #include "../handle-ops.h"
 #include "../layer.h"
+#include "polar-area.h"
 
 class QCPPainter;
 class QCustomPlot;
@@ -187,6 +188,7 @@ public:
     void setSelectedSubTickPen(const QPen& pen);
 
     // non-property methods:
+
 protected:
     // The angular axis keeps its full turn: it has no data range to fit.
     bool ownDataRange(bool, QCP::SignDomain, QCPRange&, QVector<double>&) const override

@@ -128,6 +128,11 @@
   signals.
 */
 
+QCPGraphOps<QCPGraph> QCPItemTracer::graph() const
+{
+    return QCPGraphOps<QCPGraph>(mGraph.data());
+}
+
 /*!
   Creates a tracer item and sets default values.
 

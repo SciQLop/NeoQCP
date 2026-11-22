@@ -781,9 +781,9 @@ QCPTheme* QCPLayerable::themeRaw() const
     return mParentPlot ? mParentPlot->mTheme.data() : nullptr;
 }
 
-QCPHandle<QCPLayerable> QCPLayerable::parentLayerable() const
+QCPLayerableOps<QCPLayerable> QCPLayerable::parentLayerable() const
 {
-    return QCPHandle<QCPLayerable>(mParentLayerable.data());
+    return QCPLayerableOps<QCPLayerable>(mParentLayerable.data());
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////

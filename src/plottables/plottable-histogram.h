@@ -1,4 +1,5 @@
 #pragma once
+#include "../handle-fwd.h"
 #include "plottable.h"
 #include <datasource/async-pipeline.h>
 #include <datasource/histogram-binner-1d.h>
@@ -14,8 +15,6 @@
 //! Binning runs in the background; pre-binned data (setBinned) bypasses the pipeline.
 //! Bins follow the key axis scale, also on an axis given later with setKeyAxis: a scale
 //! change forgets the edges and bins again.
-template <typename T, typename Self = void>
-class QCPHistogramOps;
 
 class QCP_LIB_DECL QCPHistogram : public QCPPlottable
 {

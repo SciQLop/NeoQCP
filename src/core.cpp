@@ -2302,11 +2302,11 @@ bool QCustomPlot::hasPlottable(QCPPlottable* plottable) const
 
   \see graphCount, addGraph
 */
-QCPHandle<QCPGraph> QCustomPlot::graph(int index) const
+QCPGraphOps<QCPGraph> QCustomPlot::graph(int index) const
 {
     if (index >= 0 && index < mGraphs.size())
     {
-        return QCPHandle<QCPGraph>(mGraphs.at(index));
+        return QCPGraphOps<QCPGraph>(mGraphs.at(index));
     }
     else
     {
@@ -2322,10 +2322,10 @@ QCPHandle<QCPGraph> QCustomPlot::graph(int index) const
 
   \see graphCount, addGraph
 */
-QCPHandle<QCPGraph> QCustomPlot::graph() const
+QCPGraphOps<QCPGraph> QCustomPlot::graph() const
 {
     if (!mGraphs.isEmpty())
-        return QCPHandle<QCPGraph>(mGraphs.last());
+        return QCPGraphOps<QCPGraph>(mGraphs.last());
     return {};
 }
 

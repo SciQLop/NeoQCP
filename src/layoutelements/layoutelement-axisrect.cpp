@@ -1322,15 +1322,15 @@ QCPTextStyle QCPAxisRect::titleStyle() const
 
   An empty or non-finite \a axisRatio is misuse: nothing is created and the handle is empty.
 */
-QCPHandle<QCPAxisRect> QCPAxisRect::addInset(const QRectF& axisRatio)
+QCPAxisRectOps<QCPAxisRect> QCPAxisRect::addInset(const QRectF& axisRatio)
 {
     QCP_CHECK_OR_RETURN(mParentPlot && !mParentPlot->isBeingDestroyed(),
-                        "an inset needs a rect of a live plot", QCPHandle<QCPAxisRect> { });
+                        "an inset needs a rect of a live plot", QCPAxisRectOps<QCPAxisRect> { });
     const bool finite = std::isfinite(axisRatio.x()) && std::isfinite(axisRatio.y())
         && std::isfinite(axisRatio.width()) && std::isfinite(axisRatio.height());
     QCP_CHECK_OR_RETURN(finite && axisRatio.width() > 0 && axisRatio.height() > 0,
                         "an inset needs a ratio rect of positive, finite size",
-                        QCPHandle<QCPAxisRect> { });
+                        QCPAxisRectOps<QCPAxisRect> { });
     const QCPEmissionScope scope(mParentPlot);
     QCPAxisRect* inset = mParentPlot->createAxisRect();
     if (!inset->makeOwnLayers(this))
@@ -1342,7 +1342,7 @@ QCPHandle<QCPAxisRect> QCPAxisRect::addInset(const QRectF& axisRatio)
     QCPLayoutInset* layout = mInsetLayout;
     layout->addElement(inset, axisRatio);
     layout->setInsetPlacement(layout->elementCount() - 1, QCPLayoutInset::ipInnerRect);
-    return QCPHandle<QCPAxisRect>(inset);
+    return QCPAxisRectOps<QCPAxisRect>(inset);
 }
 
 /*! \internal
@@ -1612,10 +1612,10 @@ QList<QCPAxis*> QCPAxisRect::moveRepresentatives(const QList<QCPAxis*>& axes) co
 
   \see setRangeDragAxes
 */
-QCPHandle<QCPAxis> QCPAxisRect::rangeDragAxis(Qt::Orientation orientation)
+QCPAxisOps<QCPAxis> QCPAxisRect::rangeDragAxis(Qt::Orientation orientation)
 {
     const QList<QCPAxis*> axes = effectiveRangeAxes(true, orientation);
-    return axes.isEmpty() ? QCPHandle<QCPAxis>() : QCPHandle<QCPAxis>(axes.first());
+    return axes.isEmpty() ? QCPAxisOps<QCPAxis>() : QCPAxisOps<QCPAxis>(axes.first());
 }
 
 /*!
@@ -1624,10 +1624,10 @@ QCPHandle<QCPAxis> QCPAxisRect::rangeDragAxis(Qt::Orientation orientation)
 
   \see setRangeZoomAxes
 */
-QCPHandle<QCPAxis> QCPAxisRect::rangeZoomAxis(Qt::Orientation orientation)
+QCPAxisOps<QCPAxis> QCPAxisRect::rangeZoomAxis(Qt::Orientation orientation)
 {
     const QList<QCPAxis*> axes = effectiveRangeAxes(false, orientation);
-    return axes.isEmpty() ? QCPHandle<QCPAxis>() : QCPHandle<QCPAxis>(axes.first());
+    return axes.isEmpty() ? QCPAxisOps<QCPAxis>() : QCPAxisOps<QCPAxis>(axes.first());
 }
 
 /*!

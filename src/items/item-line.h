@@ -26,14 +26,13 @@
 #ifndef QCP_ITEM_LINE_H
 #define QCP_ITEM_LINE_H
 
+#include "../handle-fwd.h"
 #include "../global.h"
 #include "item.h"
 #include "../lineending.h"
 
 class QCPPainter;
 class QCustomPlot;
-template <typename T, typename Self = void>
-class QCPItemLineOps;
 
 class QCP_LIB_DECL QCPItemLine : public QCPItem
 {

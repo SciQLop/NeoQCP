@@ -8,14 +8,14 @@
 #include "plottables/plottable-graph.h"
 #include "selection.h"
 
-QCPHandle<QCPPlottable> QCPDataLocator::plottable() const
+QCPPlottableOps<QCPPlottable> QCPDataLocator::plottable() const
 {
-    return QCPHandle<QCPPlottable>(mPlottable);
+    return QCPPlottableOps<QCPPlottable>(mPlottable);
 }
 
-QCPHandle<QCPPlottable> QCPDataLocator::hitPlottable() const
+QCPPlottableOps<QCPPlottable> QCPDataLocator::hitPlottable() const
 {
-    return QCPHandle<QCPPlottable>(mHitPlottable);
+    return QCPPlottableOps<QCPPlottable>(mHitPlottable);
 }
 
 void QCPDataLocator::setPlottable(QCPPlottable* plottable)

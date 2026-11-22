@@ -29,6 +29,7 @@
 #include "../axis/axis.h"
 #include "../colorgradient.h"
 #include "../global.h"
+#include "../handle-fwd.h"
 #include "../layout.h"
 #include "../layoutelements/layoutelement-axisrect.h"
 
@@ -50,8 +51,10 @@ protected:
     QCPColorScale* mParentColorScale;
     QImage mGradientImage;
     bool mGradientImageInvalidated;
+
     // The scale inside a scale must not make a scale of its own.
     bool mayOwnColorScale() const override { return false; }
+
     // re-using some methods of QCPAxisRect to make them available to friend class QCPColorScale
     using QCPAxisRect::calculateAutoMargin;
     using QCPAxisRect::mouseMoveEvent;
@@ -64,9 +67,6 @@ protected:
     Q_SLOT void axisSelectableChanged();
     friend class QCPColorScale;
 };
-
-template <typename T, typename Self>
-class QCPColorScaleOps;
 
 class QCP_LIB_DECL QCPColorScale : public QCPLayoutElement
 {

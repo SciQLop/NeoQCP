@@ -26,6 +26,7 @@
 #ifndef QCP_PLOTTABLE_H
 #define QCP_PLOTTABLE_H
 
+#include "../handle-fwd.h"
 #include <QTimer>
 #include <optional>
 
@@ -49,8 +50,6 @@ class QCPLegend;
 class QCPAxisRect;
 class QCPCoordinateSystem;
 class QCPPipelineScheduler;
-template <typename T, typename Self = void>
-class QCPPlottableOps;
 
 class QCP_LIB_DECL QCPSelectionDecorator
 {
@@ -299,7 +298,7 @@ public:
 
     // A grouped plottable has no legend row of its own: its group has one (QCPPlottableGroup).
     //! The group whose members include it; out of line, where QCPPlottableGroup is complete.
-    QCPHandle<QCPPlottableGroup> group() const;
+    QCPPlottableGroupOps<QCPPlottableGroup> group() const;
     // False keeps the plottable out of the legend, also after it leaves a group.
     bool wantsLegend() const { return mWantsLegend; }
     void setWantsLegend(bool wants);

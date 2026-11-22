@@ -1,13 +1,11 @@
 #ifndef QCP_ITEM_SPAN_H
 #define QCP_ITEM_SPAN_H
 
+#include "../handle-fwd.h"
 #include "item-spanbase.h"
 
 class QCPPainter;
 class QCustomPlot;
-
-template <typename T, typename Self = void>
-class QCPItemSpanOps;
 
 /*!
   A band across the whole axis rect, from \a lowerEdge to \a upperEdge.

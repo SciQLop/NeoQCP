@@ -1,4 +1,5 @@
 #pragma once
+#include "../handle-fwd.h"
 #include "plottable-graph.h"
 #include <memory>
 
@@ -47,9 +48,6 @@ private:
 
     double transform(int column, double rawValue) const;
 };
-
-template <typename T, typename Self = void>
-class QCPWaterfallGraphOps;
 
 class QCP_LIB_DECL QCPWaterfallGraph : public QCPGraph {
     Q_OBJECT

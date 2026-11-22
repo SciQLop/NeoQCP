@@ -1,13 +1,11 @@
 #ifndef QCP_ITEM_RICHTEXT_H
 #define QCP_ITEM_RICHTEXT_H
 
+#include "../handle-fwd.h"
 #include "item-text.h"
 #include <QTextDocument>
 
 class QCPPainter;
-
-template <typename T, typename Self = void>
-class QCPItemRichTextOps;
 
 class QCP_LIB_DECL QCPItemRichText : public QCPItemText
 {

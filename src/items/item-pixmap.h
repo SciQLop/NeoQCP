@@ -26,15 +26,13 @@
 #ifndef QCP_ITEM_PIXMAP_H
 #define QCP_ITEM_PIXMAP_H
 
+#include "../handle-fwd.h"
 #include "../global.h"
 #include "item.h"
 #include <QImage>
 
 class QCPPainter;
 class QCustomPlot;
-
-template <typename T, typename Self = void>
-class QCPItemPixmapOps;
 
 class QCP_LIB_DECL QCPItemPixmap : public QCPItem
 {

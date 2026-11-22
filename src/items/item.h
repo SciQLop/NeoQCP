@@ -26,6 +26,7 @@
 #ifndef QCP_ITEM_H
 #define QCP_ITEM_H
 
+#include "../handle-fwd.h"
 #include "../drawable.h"
 #include "axis/axis.h"
 #include "coords.h"
@@ -52,8 +53,6 @@ QCP_LIB_DECL void removeObject(QCPItem& item);
 class QCPAxisRect;
 class QCPArea;
 class QCPCoordinateSystem;
-template <typename T, typename Self = void>
-class QCPItemOps;
 
 class QCP_LIB_DECL QCPItemAnchor
 {
@@ -174,7 +173,7 @@ public:
         return qcp::HandleFor<QCPAxis>(mValueAxis.data());
     }
 
-    [[nodiscard]] QCPHandle<QCPAxisRect> axisRect() const;
+    [[nodiscard]] QCPAxisRectOps<QCPAxisRect> axisRect() const;
 
     //! The coordinate system this position maps plot coordinates through; null without one (the
     //! cartesian one-axis idiom, or a position with no plot-coordinate slot).
@@ -303,7 +302,7 @@ public:
     // getters:
     [[nodiscard]] bool clipToAxisRect() const { return mClipToAxisRect; }
 
-    [[nodiscard]] QCPHandle<QCPAxisRect> clipAxisRect() const;
+    [[nodiscard]] QCPAxisRectOps<QCPAxisRect> clipAxisRect() const;
     //! The area this item is clipped to; the cartesian form (clipAxisRect()) projects it.
     [[nodiscard]] QCPHandle<QCPArea> clipArea() const;
 

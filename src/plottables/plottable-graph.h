@@ -1,4 +1,5 @@
 #pragma once
+#include "../handle-fwd.h"
 #include "../drawable.h"
 #include "../misuse.h"
 #include "datasource/abstract-multi-datasource.h"
@@ -31,9 +32,6 @@
 #include <vector>
 
 class QCPPlottableRhiLayer;
-
-template <typename T, typename Self = void>
-class QCPGraphOps;
 
 class QCP_LIB_DECL QCPGraph : public QCPLine, public QCPPlottableInterface1D
 {

@@ -1,5 +1,5 @@
-#include <QtTest/QtTest>
 #include "qcustomplot.h"
+#include <QtTest/QtTest>
 
 class TestHandle : public QObject
 {
@@ -58,5 +58,6 @@ private slots:
     void axesChainTheirSetters();
     void anInsetAlignmentTakesAHandle();
     void gettersChainTheirSetters();
+    void everyGetterChainsItsOwnSetters();
     void aNewAxisPaintsOnTheFirstReplot();
 };

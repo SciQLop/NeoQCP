@@ -1,13 +1,11 @@
 #ifndef QCP_ITEM_RSPAN_H
 #define QCP_ITEM_RSPAN_H
 
+#include "../handle-fwd.h"
 #include "item-spanbase.h"
 
 class QCPPainter;
 class QCustomPlot;
-
-template <typename T, typename Self = void>
-class QCPItemRSpanOps;
 
 class QCP_LIB_DECL QCPItemRSpan : public QCPSpanItem
 {

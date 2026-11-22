@@ -26,15 +26,13 @@
 #ifndef QCP_LAYOUTELEMENT_TEXTELEMENT_H
 #define QCP_LAYOUTELEMENT_TEXTELEMENT_H
 
+#include "../handle-fwd.h"
 #include "../global.h"
 #include "../layer.h"
 #include "../layout.h"
 
 class QCPPainter;
 class QCustomPlot;
-
-template <typename T, typename Self = void>
-class QCPTextElementOps;
 
 class QCP_LIB_DECL QCPTextElement : public QCPLayoutElement
 {

@@ -105,9 +105,14 @@ QCPHandle<QCustomPlot> QCPPlottableGroup::parentPlot() const
     return QCPHandle<QCustomPlot>(mParentPlot);
 }
 
-QCPHandle<QCPPlottableGroup> QCPPlottable::group() const
+QCPPlottableGroupOps<QCPPlottableGroup> QCPPlottableGroupLegendItem::group() const
 {
-    return QCPHandle<QCPPlottableGroup>(mGroup);
+    return QCPPlottableGroupOps<QCPPlottableGroup>(mGroup.data());
+}
+
+QCPPlottableGroupOps<QCPPlottableGroup> QCPPlottable::group() const
+{
+    return QCPPlottableGroupOps<QCPPlottableGroup>(mGroup);
 }
 
 bool QCPPlottableGroup::addMember(QCPPlottable* plottable)

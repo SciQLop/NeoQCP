@@ -26,6 +26,7 @@
 #ifndef QCP_PLOTTABLE_CURVE_H
 #define QCP_PLOTTABLE_CURVE_H
 
+#include "../handle-fwd.h"
 #include "../axis/range.h"
 #include "../datacontainer.h"
 #include "../drawable.h"
@@ -71,9 +72,6 @@ Q_DECLARE_TYPEINFO(QCPCurveData, Q_PRIMITIVE_TYPE);
   \see QCPCurveData, QCPCurve::setData
 */
 using QCPCurveDataContainer = QCPDataContainer<QCPCurveData>;
-
-template <typename T, typename Self = void>
-class QCPCurveOps;
 
 /*!
   A parametric curve: its points are ordered by \a t, which is not necessarily the key axis, so the

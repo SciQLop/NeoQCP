@@ -1,6 +1,7 @@
 #ifndef QCP_HANDLE_OPS_H
 #define QCP_HANDLE_OPS_H
 
+#include "handle-fwd.h"
 #include "handle.h"
 #include <QString>
 #include <concepts>
@@ -72,7 +73,7 @@ H makeHandle(T* object)
   \code template <typename T> using OpsFor = ThisOps<T>; \endcode in T. Self is the complete,
   most-derived handle type; \c Self = void means "this class itself".
 */
-template <typename T, typename Self = void>
+template <typename T, typename Self>
 class QCPObjectOps : public QCPHandle<T>
 {
 public:
@@ -114,7 +115,7 @@ protected:
 };
 
 // The handle of a layerable (axis, axis rect, text element, colour scale, legend, ...).
-template <typename T, typename Self = void>
+template <typename T, typename Self>
 class QCPLayerableOps : public QCPObjectOps<T, qcp::OpsRet<Self, QCPLayerableOps<T>>>
 {
     using Base = QCPObjectOps<T, qcp::OpsRet<Self, QCPLayerableOps<T>>>;

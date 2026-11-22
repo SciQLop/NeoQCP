@@ -1,4 +1,5 @@
 #pragma once
+#include "../handle-fwd.h"
 #include "plottable-colormapped.h"
 #include <axis/axis.h>
 #include <datasource/async-pipeline.h>
@@ -15,9 +16,6 @@ class QCPColorScale;
 class QCPColorMapData;
 class TestColorMap;
 class TestPipeline;
-
-template <typename T, typename Self = void>
-class QCPColorMap2Ops;
 
 class QCP_LIB_DECL QCPColorMap2 : public QCPColorMapped
 {
