@@ -767,9 +767,9 @@ QCPGridOps<QCPGrid> QCPAxis::grid() const
     return QCPGridOps<QCPGrid>(mGrid);
 }
 
-QCPHandle<QCPGrid> QCPAxis::gridIfExists() const
+qcp::HandleFor<QCPGrid> QCPAxis::gridIfExists() const
 {
-    return QCPHandle<QCPGrid>(mGrid);
+    return qcp::HandleFor<QCPGrid>(mGrid);
 }
 
 /* No documentation as it is a property getter */

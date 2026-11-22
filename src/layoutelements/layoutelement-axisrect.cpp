@@ -1270,9 +1270,9 @@ void QCPAxisRect::setTitle(const QString& title)
     markLayoutAppearanceDirty();
 }
 
-QCPHandle<QCPTextElement> QCPAxisRect::titleElement() const
+qcp::HandleFor<QCPTextElement> QCPAxisRect::titleElement() const
 {
-    return QCPHandle<QCPTextElement>(mTitle.data());
+    return qcp::HandleFor<QCPTextElement>(mTitle.data());
 }
 
 /*!

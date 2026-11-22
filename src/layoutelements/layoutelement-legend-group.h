@@ -1,5 +1,7 @@
 #pragma once
 #include "layoutelement-legend.h"
+#include "../plottables/plottable1d.h"
+#include "../plottables/plottable-graph.h"
 #include "../handle.h"
 #include <QPointer>
 
@@ -21,7 +23,7 @@ public:
     QCPGroupLegendItem(QCPLegend* parent, QCPGraph* graph);
 
     //! The graph this row shows.
-    [[nodiscard]] QCPHandle<QCPGraph> graph() const;
+    [[nodiscard]] qcp::HandleFor<QCPGraph> graph() const;
     bool expanded() const { return mExpanded; }
     void setExpanded(bool expanded);
     int selectedComponent() const { return mSelectedComponent; }

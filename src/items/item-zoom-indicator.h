@@ -81,7 +81,7 @@ public:
 
     QBrush brush() const { return mBrush; }
 
-    QCPHandle<QCPAxisRect> inset() const { return QCPHandle<QCPAxisRect>(mInset.data()); }
+    qcp::HandleFor<QCPAxisRect> inset() const { return qcp::HandleFor<QCPAxisRect>(mInset.data()); }
 
     // setters:
     void setPen(const QPen& pen);

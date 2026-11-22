@@ -373,9 +373,9 @@ void QCPLegendItem::leaveLegendWhenDestroyed(QObject* subject)
                 });
 }
 
-QCPHandle<QCPPlottable> QCPPlottableLegendItem::plottable()
+qcp::HandleFor<QCPPlottable> QCPPlottableLegendItem::plottable()
 {
-    return QCPHandle<QCPPlottable>(mPlottable.data());
+    return qcp::HandleFor<QCPPlottable>(mPlottable.data());
 }
 
 void QCPLegendItem::repaintWhenBusyChanges(QCPPlottable* plottable)
@@ -1271,9 +1271,9 @@ QString QCPLegend::title() const
     return mTitle ? mTitle->text() : mPendingTitle;
 }
 
-QCPHandle<QCPTextElement> QCPLegend::titleElement() const
+qcp::HandleFor<QCPTextElement> QCPLegend::titleElement() const
 {
-    return QCPHandle<QCPTextElement>(mTitle.data());
+    return qcp::HandleFor<QCPTextElement>(mTitle.data());
 }
 
 /*! \internal

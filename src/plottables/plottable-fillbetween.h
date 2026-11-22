@@ -1,6 +1,8 @@
 #pragma once
 
 #include "plottable.h"
+#include "plottable1d.h"
+#include "plottable-graph.h"
 
 #include <optional>
 
@@ -32,11 +34,11 @@ public:
     ~QCPFillBetween() override;
 
     // getters:
-    [[nodiscard]] QCPHandle<QCPGraph> firstLine() const;
+    [[nodiscard]] qcp::HandleFor<QCPGraph> firstLine() const;
 
     [[nodiscard]] int firstComponent() const { return mFirstComponent; }
 
-    [[nodiscard]] QCPHandle<QCPGraph> secondLine() const;
+    [[nodiscard]] qcp::HandleFor<QCPGraph> secondLine() const;
 
     [[nodiscard]] int secondComponent() const { return mSecondComponent; }
 

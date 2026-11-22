@@ -370,29 +370,29 @@ void TestHandle::thePlotHandsOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().pipelineScheduler()),
                                  QCPHandle<QCPPipelineScheduler>>);
     static_assert(std::is_same_v<decltype(std::declval<Plot&>().plottable(0)),
-                                 QCPHandle<QCPPlottable>>);
+                                 qcp::HandleFor<QCPPlottable>>);
     static_assert(std::is_same_v<decltype(std::declval<Plot&>().plottable()),
-                                 QCPHandle<QCPPlottable>>);
+                                 qcp::HandleFor<QCPPlottable>>);
     static_assert(std::is_same_v<decltype(std::declval<Plot&>().plottableGroups()),
                                  QList<QCPHandle<QCPPlottableGroup>>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().selectedPlottables()),
                                  QList<QCPHandle<QCPPlottable>>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().plottableAt(QPointF())),
-                                 QCPHandle<QCPPlottable>>);
+                                 qcp::HandleFor<QCPPlottable>>);
     static_assert(
         std::is_same_v<decltype(std::declval<const Plot&>().plottableAt<QCPGraph>(QPointF())),
-                       QCPHandle<QCPGraph>>);
+                       qcp::HandleFor<QCPGraph>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().item(0)),
-                                 QCPHandle<QCPItem>>);
+                                 qcp::HandleFor<QCPItem>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().item()),
-                                 QCPHandle<QCPItem>>);
+                                 qcp::HandleFor<QCPItem>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().selectedItems()),
                                  QList<QCPHandle<QCPItem>>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().itemAt(QPointF())),
-                                 QCPHandle<QCPItem>>);
+                                 qcp::HandleFor<QCPItem>>);
     static_assert(
         std::is_same_v<decltype(std::declval<const Plot&>().itemAt<QCPItemLine>(QPointF())),
-                       QCPHandle<QCPItemLine>>);
+                       qcp::HandleFor<QCPItemLine>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().layer(QString())),
                                  QCPHandle<QCPLayer>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().layer(0)),
@@ -410,7 +410,7 @@ void TestHandle::thePlotHandsOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().areaAt(QPointF())),
                                  QCPHandle<QCPArea>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().axisRectAt(QPointF())),
-                                 QCPHandle<QCPAxisRect>>);
+                                 qcp::HandleFor<QCPAxisRect>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().selectedAxes()),
                                  QList<QCPHandle<QCPAxis>>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().selectedLegends()),
@@ -418,7 +418,7 @@ void TestHandle::thePlotHandsOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().selectionRect()),
                                  QCPHandle<QCPSelectionRect>>);
     static_assert(std::is_same_v<decltype(std::declval<Plot&>().addPlottableGroup(QString())),
-                                 QCPHandle<QCPPlottableGroup>>);
+                                 qcp::HandleFor<QCPPlottableGroup>>);
 
     // The shortcut members (H-5, K1), same names.
     static_assert(std::is_same_v<decltype(std::declval<Plot&>().xAxis), QCPHandle<QCPAxis>>);
@@ -611,7 +611,7 @@ void TestHandle::theLayoutHandsOutHandles()
 
     using Scale = QCPColorScale;
     static_assert(std::is_same_v<decltype(std::declval<Scale&>().axis()),
-                                 QCPHandle<QCPAxis>>);
+                                 qcp::HandleFor<QCPAxis>>);
     static_assert(std::is_same_v<decltype(std::declval<Scale&>().colorMaps()),
                                  QList<QCPHandle<QCPColorMap>>>);
     static_assert(std::is_same_v<decltype(std::declval<Scale&>().users()),
@@ -640,7 +640,7 @@ void TestHandle::theAxesHandOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<Axis&>().grid()),
                                  QCPGridOps<QCPGrid>>);
     static_assert(std::is_same_v<decltype(std::declval<Axis&>().gridIfExists()),
-                                 QCPHandle<QCPGrid>>);
+                                 qcp::HandleFor<QCPGrid>>);
     // H-3: not owned by the axis.
     static_assert(std::is_same_v<decltype(std::declval<Axis&>().labelRenderer()),
                                  QCPLabelRenderer*>);
@@ -677,12 +677,12 @@ void TestHandle::theLegendHandsOutHandles()
                                  QList<QCPHandle<QCPLegendItem>>>);
     static_assert(
         std::is_same_v<decltype(std::declval<QCPPlottableLegendItem&>().plottable()),
-                       QCPHandle<QCPPlottable>>);
+                       qcp::HandleFor<QCPPlottable>>);
     // G-1/G-3 (5c).
     static_assert(std::is_same_v<decltype(std::declval<QCPGroupLegendItem&>().graph()),
-                                 QCPHandle<QCPGraph>>);
+                                 qcp::HandleFor<QCPGraph>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPIntervalsLegendItem&>().intervals()),
-                                 QCPHandle<QCPIntervals>>);
+                                 qcp::HandleFor<QCPIntervals>>);
 
     QCustomPlot plot;
     QCPGraph* graph = plot.addGraph();
@@ -749,11 +749,11 @@ void TestHandle::theSystemsAndPolarHandOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<Polar&>().addRadialAxis()),
                                  QCPPolarAxisRadialOps<QCPPolarAxisRadial>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPPolarGraph&>().angularAxis()),
-                                 QCPHandle<QCPPolarAxisAngular>>);
+                                 qcp::HandleFor<QCPPolarAxisAngular>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPPolarGraph&>().radialAxis()),
-                                 QCPHandle<QCPPolarAxisRadial>>);
+                                 qcp::HandleFor<QCPPolarAxisRadial>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPPolarGrid&>().radialAxis()),
-                                 QCPHandle<QCPPolarAxisRadial>>);
+                                 qcp::HandleFor<QCPPolarAxisRadial>>);
     // K4: the axis area() overrides and the typed polarArea() stay raw (covariance is
     // pointer-only).
     static_assert(std::is_same_v<decltype(std::declval<QCPPolarAxisAngular&>().area()),
@@ -787,9 +787,9 @@ void TestHandle::thePlottablesHandOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<Plottable&>().area()),
                                  QCPHandle<QCPArea>>);
     static_assert(std::is_same_v<decltype(std::declval<Plottable&>().keyAxis()),
-                                 QCPHandle<QCPAxis>>);
+                                 qcp::HandleFor<QCPAxis>>);
     static_assert(std::is_same_v<decltype(std::declval<Plottable&>().valueAxis()),
-                                 QCPHandle<QCPAxis>>);
+                                 qcp::HandleFor<QCPAxis>>);
     static_assert(std::is_same_v<decltype(std::declval<Plottable&>().keyAxisBase()),
                                  QCPHandle<QCPAxisBase>>);
     static_assert(std::is_same_v<decltype(std::declval<Plottable&>().valueAxisBase()),
@@ -805,7 +805,7 @@ void TestHandle::thePlottablesHandOutHandles()
                                  QCPPlottableInterface1D*>);
 
     static_assert(std::is_same_v<decltype(std::declval<QCPErrorBars&>().dataPlottable()),
-                                 QCPHandle<QCPPlottable>>);
+                                 qcp::HandleFor<QCPPlottable>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPBars&>().barsGroup()),
                                  QCPHandle<QCPBarsGroup>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPBars&>().barBelow()),
@@ -817,7 +817,7 @@ void TestHandle::thePlottablesHandOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<QCPBarsGroup&>().bars()),
                                  QList<QCPHandle<QCPBars>>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPColorMapped&>().colorScale()),
-                                 QCPHandle<QCPColorScale>>);
+                                 qcp::HandleFor<QCPColorScale>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPColorMap&>().data()),
                                  QCPColorMapData*>); // H-3
     static_assert(std::is_same_v<decltype(std::declval<QCPIntervals&>().laneLayout()),
@@ -911,9 +911,9 @@ void TestHandle::theItemsHandOutHandles()
 
     using Position = QCPItemPosition;
     static_assert(std::is_same_v<decltype(std::declval<Position&>().keyAxis()),
-                                 QCPHandle<QCPAxis>>);
+                                 qcp::HandleFor<QCPAxis>>);
     static_assert(std::is_same_v<decltype(std::declval<Position&>().valueAxis()),
-                                 QCPHandle<QCPAxis>>);
+                                 qcp::HandleFor<QCPAxis>>);
     static_assert(std::is_same_v<decltype(std::declval<Position&>().axisRect()),
                                  QCPHandle<QCPAxisRect>>);
     static_assert(std::is_same_v<decltype(std::declval<Position&>().system()),
@@ -1381,4 +1381,55 @@ void TestHandle::anInsetAlignmentTakesAHandle()
     layout->setInsetAlignment(dead, Qt::AlignTop);
     QCOMPARE(gMisuses, 1);
     QCOMPARE(layout->insetAlignment(index), Qt::AlignBottom);
+}
+
+namespace
+{
+int inkIn(const QImage& image, const QRect& area)
+{
+    int ink = 0;
+    for (int y = qMax(0, area.top()); y <= qMin(image.height() - 1, area.bottom()); ++y)
+        for (int x = qMax(0, area.left()); x <= qMin(image.width() - 1, area.right()); ++x)
+            if (qGray(image.pixel(x, y)) < 200)
+                ++ink;
+    return ink;
+}
+} // namespace
+
+void TestHandle::gettersChainTheirSetters()
+{
+    QCustomPlot plot;
+    auto rect = plot.axisRect();
+    rect->setTitle(QStringLiteral("title"));
+    rect->titleElement().setText(QStringLiteral("renamed"));
+    QCOMPARE(rect->titleElement()->text(), QStringLiteral("renamed"));
+
+    plot.addGraph();
+    plot.plottable(0)->keyAxis().setLabel(QStringLiteral("k"));
+    QCOMPARE(plot.plottable(0)->keyAxis()->label(), QStringLiteral("k"));
+
+    plot.legend->setTitle(QStringLiteral("legend"));
+    plot.legend->titleElement().setText(QStringLiteral("keys"));
+    QCOMPARE(plot.legend->titleElement()->text(), QStringLiteral("keys"));
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::aNewAxisPaintsOnTheFirstReplot()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    auto rect = plot.axisRect();
+    rect->yAxis().setRange(0, 1);
+    plot.addGraph();
+    plot.replot();
+    const int marginBefore = rect->outerRect().right() - rect->rect().right();
+
+    rect->addAxis(QCPAxis::atRight).setRange(0, 1);
+    plot.replot();
+    const int marginAfter = rect->outerRect().right() - rect->rect().right();
+    QVERIFY2(marginAfter > marginBefore, "the new axis took no margin on its first replot");
+
+    const QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+    const QRect band(rect->rect().right() + 1, rect->rect().top(), marginAfter - 2, rect->rect().height());
+    QVERIFY2(inkIn(image, band) > 20, "the new axis drew nothing on its first replot");
 }

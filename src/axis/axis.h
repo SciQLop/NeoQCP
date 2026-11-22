@@ -343,7 +343,7 @@ public:
 
     // Never creates a grid: null once the user deleted it. For internal draw and dirty-marking
     // paths, which must not bring back a deleted grid.
-    QCPHandle<QCPGrid> gridIfExists() const;
+    qcp::HandleFor<QCPGrid> gridIfExists() const;
 
     // setters:
     void setTicks(bool show);

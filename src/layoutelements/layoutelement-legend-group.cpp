@@ -41,9 +41,9 @@ QCPGroupLegendItem::QCPGroupLegendItem(QCPLegend* parent, QCPGraph* graph)
                 [this] { if (QCPLayer* legendLayer = layer()) legendLayer->markDirty(); });
 }
 
-QCPHandle<QCPGraph> QCPGroupLegendItem::graph() const
+qcp::HandleFor<QCPGraph> QCPGroupLegendItem::graph() const
 {
-    return QCPHandle<QCPGraph>(graphRaw());
+    return qcp::HandleFor<QCPGraph>(graphRaw());
 }
 
 QCPGraph* QCPGroupLegendItem::graphRaw() const

@@ -31,6 +31,8 @@
 #include "../layer.h"
 #include "../layout.h"
 #include "../painting/draw-context.h"
+#include "../plottables/plottable.h"
+#include "layoutelement-textelement.h"
 
 class QCPPainter;
 class QCustomPlot;
@@ -141,7 +143,7 @@ public:
     QCPPlottableLegendItem(QCPLegend* parent, QCPPlottable* plottable);
 
     // getters:
-    QCPHandle<QCPPlottable> plottable();
+    qcp::HandleFor<QCPPlottable> plottable();
 
 protected:
     // property members:
@@ -284,7 +286,7 @@ public:
     //! The element the title draws in, empty while the legend has no title. Writing to its text is
     //! the same as calling \ref setTitle (\ref titleChanged is emitted); its font and colour are
     //! the style \ref setTitle was given.
-    [[nodiscard]] QCPHandle<QCPTextElement> titleElement() const;
+    [[nodiscard]] qcp::HandleFor<QCPTextElement> titleElement() const;
     [[nodiscard]] QCPTextStyle titleStyle() const { return mTitleStyle; }
 
     // reimplemented virtual methods:

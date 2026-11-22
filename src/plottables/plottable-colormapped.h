@@ -31,9 +31,9 @@ public:
     [[nodiscard]] QCPColorGradient gradient() const { return mGradient; }
 
     //! Null when no scale drives this plottable, including after the scale is deleted.
-    [[nodiscard]] QCPHandle<QCPColorScale> colorScale() const
+    [[nodiscard]] qcp::HandleFor<QCPColorScale> colorScale() const
     {
-        return QCPHandle<QCPColorScale>(mColorScale);
+        return qcp::HandleFor<QCPColorScale>(mColorScale);
     }
 
     // setters:

@@ -1736,11 +1736,11 @@ void QCustomPlot::setBackgroundScaledMode(Qt::AspectRatioMode mode)
 
   \see plottableCount
 */
-QCPHandle<QCPPlottable> QCustomPlot::plottable(int index)
+qcp::HandleFor<QCPPlottable> QCustomPlot::plottable(int index)
 {
     if (index >= 0 && index < mPlottables.size())
     {
-        return QCPHandle<QCPPlottable>(mPlottables.at(index));
+        return qcp::HandleFor<QCPPlottable>(mPlottables.at(index));
     }
     else
     {
@@ -1756,11 +1756,11 @@ QCPHandle<QCPPlottable> QCustomPlot::plottable(int index)
 
   \see plottableCount
 */
-QCPHandle<QCPPlottable> QCustomPlot::plottable()
+qcp::HandleFor<QCPPlottable> QCustomPlot::plottable()
 {
     if (!mPlottables.isEmpty())
     {
-        return QCPHandle<QCPPlottable>(mPlottables.last());
+        return qcp::HandleFor<QCPPlottable>(mPlottables.last());
     }
     else
         return {};
@@ -2198,13 +2198,13 @@ bool QCustomPlot::removePlottable(int index)
 
   \see removePlottableGroup
 */
-QCPHandle<QCPPlottableGroup> QCustomPlot::addPlottableGroup(const QString& name)
+qcp::HandleFor<QCPPlottableGroup> QCustomPlot::addPlottableGroup(const QString& name)
 {
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed",
-                        QCPHandle<QCPPlottableGroup> {});
+                        qcp::HandleFor<QCPPlottableGroup> {});
     auto* group = new QCPPlottableGroup(this, name);
     mPlottableGroups.append(group);
-    return QCPHandle<QCPPlottableGroup>(group);
+    return qcp::HandleFor<QCPPlottableGroup>(group);
 }
 
 /*!
@@ -2280,7 +2280,7 @@ QList<QCPHandle<QCPPlottable>> QCustomPlot::selectedPlottables() const
 
   \see plottableAt<PlottableType>(), itemAt, layoutElementAt
 */
-QCPHandle<QCPPlottable> QCustomPlot::plottableAt(const QPointF& pos,
+qcp::HandleFor<QCPPlottable> QCustomPlot::plottableAt(const QPointF& pos,
                                                          bool onlySelectable, int* dataIndex) const
 {
     return plottableAt<QCPPlottable>(pos, onlySelectable, dataIndex);
@@ -2465,11 +2465,11 @@ QList<QCPHandle<QCPGraph>> QCustomPlot::selectedGraphs() const
 
   \see itemCount
 */
-QCPHandle<QCPItem> QCustomPlot::item(int index) const
+qcp::HandleFor<QCPItem> QCustomPlot::item(int index) const
 {
     if (index >= 0 && index < mItems.size())
     {
-        return QCPHandle<QCPItem>(mItems.at(index));
+        return qcp::HandleFor<QCPItem>(mItems.at(index));
     }
     else
     {
@@ -2485,11 +2485,11 @@ QCPHandle<QCPItem> QCustomPlot::item(int index) const
 
   \see itemCount
 */
-QCPHandle<QCPItem> QCustomPlot::item() const
+qcp::HandleFor<QCPItem> QCustomPlot::item() const
 {
     if (!mItems.isEmpty())
     {
-        return QCPHandle<QCPItem>(mItems.last());
+        return qcp::HandleFor<QCPItem>(mItems.last());
     }
     else
         return {};
@@ -2614,7 +2614,7 @@ QList<QCPHandle<QCPItem>> QCustomPlot::selectedItems() const
 
   \see itemAt<ItemType>(), plottableAt, layoutElementAt
 */
-QCPHandle<QCPItem> QCustomPlot::itemAt(const QPointF& pos, bool onlySelectable) const
+qcp::HandleFor<QCPItem> QCustomPlot::itemAt(const QPointF& pos, bool onlySelectable) const
 {
     return itemAt<QCPItem>(pos, onlySelectable);
 }
@@ -3164,9 +3164,9 @@ QCPLayoutElement* QCustomPlot::layoutElementAtRaw(const QPointF& pos) const
 
   \see layoutElementAt
 */
-QCPHandle<QCPAxisRect> QCustomPlot::axisRectAt(const QPointF& pos) const
+qcp::HandleFor<QCPAxisRect> QCustomPlot::axisRectAt(const QPointF& pos) const
 {
-    return QCPHandle<QCPAxisRect>(axisRectAtRaw(pos));
+    return qcp::HandleFor<QCPAxisRect>(axisRectAtRaw(pos));
 }
 
 /*! \internal

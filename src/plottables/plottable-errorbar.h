@@ -124,9 +124,9 @@ public:
         return mDataContainer;
     }
 
-    [[nodiscard]] QCPHandle<QCPPlottable> dataPlottable() const
+    [[nodiscard]] qcp::HandleFor<QCPPlottable> dataPlottable() const
     {
-        return QCPHandle<QCPPlottable>(mDataPlottable.data());
+        return qcp::HandleFor<QCPPlottable>(mDataPlottable.data());
     }
 
     [[nodiscard]] ErrorType errorType() const { return mErrorType; }

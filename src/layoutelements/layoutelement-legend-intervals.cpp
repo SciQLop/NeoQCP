@@ -19,9 +19,9 @@ QCPIntervalsLegendItem::QCPIntervalsLegendItem(QCPLegend* parent, QCPIntervals* 
     leaveLegendWhenDestroyed(intervals);
 }
 
-QCPHandle<QCPIntervals> QCPIntervalsLegendItem::intervals() const
+qcp::HandleFor<QCPIntervals> QCPIntervalsLegendItem::intervals() const
 {
-    return QCPHandle<QCPIntervals>(mIntervals.data());
+    return qcp::HandleFor<QCPIntervals>(mIntervals.data());
 }
 
 QFont QCPIntervalsLegendItem::effectiveFont() const

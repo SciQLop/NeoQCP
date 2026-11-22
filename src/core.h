@@ -32,7 +32,9 @@
 #include "handle-ops.h"
 #include "layoutelements/axisrect-grid.h"
 #include "layoutelements/layoutelement-axisrect.h"
+#include "items/item.h"
 #include "painting/paintbuffer.h"
+#include "plottables/plottable-group.h"
 #include "plottables/plottable.h"
 #include "selectionrect.h"
 #include "signal-delivery.h"
@@ -402,22 +404,22 @@ public:
 
     // non-property methods:
     // plottable interface:
-    [[nodiscard]] QCPHandle<QCPPlottable> plottable(int index);
-    [[nodiscard]] QCPHandle<QCPPlottable> plottable();
+    [[nodiscard]] qcp::HandleFor<QCPPlottable> plottable(int index);
+    [[nodiscard]] qcp::HandleFor<QCPPlottable> plottable();
     [[nodiscard]] bool removePlottable(QCPPlottable* plottable);
     Q_INVOKABLE [[nodiscard]] bool removePlottable(int index);
     Q_INVOKABLE int clearPlottables();
     [[nodiscard]] int plottableCount() const;
     // plottable groups: one legend row for several plottables (QCPPlottableGroup)
-    QCPHandle<QCPPlottableGroup> addPlottableGroup(const QString& name);
+    qcp::HandleFor<QCPPlottableGroup> addPlottableGroup(const QString& name);
     Q_INVOKABLE bool removePlottableGroup(QCPPlottableGroup* group);
     [[nodiscard]] QList<QCPHandle<QCPPlottableGroup>> plottableGroups() const;
     [[nodiscard]] QList<QCPHandle<QCPPlottable>> selectedPlottables() const;
     template <class PlottableType>
-    [[nodiscard]] QCPHandle<PlottableType> plottableAt(const QPointF& pos,
+    [[nodiscard]] qcp::HandleFor<PlottableType> plottableAt(const QPointF& pos,
                                                       bool onlySelectable = false,
                                                       int* dataIndex = nullptr) const;
-    [[nodiscard]] QCPHandle<QCPPlottable> plottableAt(const QPointF& pos,
+    [[nodiscard]] qcp::HandleFor<QCPPlottable> plottableAt(const QPointF& pos,
                                                              bool onlySelectable = false,
                                                              int* dataIndex = nullptr) const;
     [[nodiscard]] bool hasPlottable(QCPPlottable* plottable) const;
@@ -462,6 +464,7 @@ public:
 
     // The graph list (2.x's spellings): every QCPGraph of this plot, multi-column and
     // waterfall ones included. addGraph returns the handle add<QCPGraph>() returns.
+    // Plain handles: plottable1d.h includes this header, so the graph type is not complete here.
     [[nodiscard]] QCPHandle<QCPGraph> graph(int index) const;
     [[nodiscard]] QCPHandle<QCPGraph> graph() const;
     QCPGraphOps<QCPGraph, void> addGraph(QCPAxis* keyAxis = nullptr,
@@ -473,16 +476,16 @@ public:
     [[nodiscard]] QList<QCPHandle<QCPGraph>> selectedGraphs() const;
 
     // item interface:
-    [[nodiscard]] QCPHandle<QCPItem> item(int index) const;
-    [[nodiscard]] QCPHandle<QCPItem> item() const;
+    [[nodiscard]] qcp::HandleFor<QCPItem> item(int index) const;
+    [[nodiscard]] qcp::HandleFor<QCPItem> item() const;
     [[nodiscard]] bool removeItem(QCPItem* item);
     Q_INVOKABLE [[nodiscard]] bool removeItem(int index);
     Q_INVOKABLE int clearItems();
     [[nodiscard]] int itemCount() const;
     [[nodiscard]] QList<QCPHandle<QCPItem>> selectedItems() const;
     template <class ItemType>
-    [[nodiscard]] QCPHandle<ItemType> itemAt(const QPointF& pos, bool onlySelectable = false) const;
-    [[nodiscard]] QCPHandle<QCPItem> itemAt(const QPointF& pos,
+    [[nodiscard]] qcp::HandleFor<ItemType> itemAt(const QPointF& pos, bool onlySelectable = false) const;
+    [[nodiscard]] qcp::HandleFor<QCPItem> itemAt(const QPointF& pos,
                                                    bool onlySelectable = false) const;
     [[nodiscard]] bool hasItem(QCPItem* item) const;
 
@@ -514,7 +517,7 @@ public:
     [[nodiscard]] QCPHandle<QCPLayoutElement> layoutElementAt(const QPointF& pos) const;
     //! The area \a pos falls in: the deepest one of the layout elements at that pixel.
     [[nodiscard]] QCPHandle<QCPArea> areaAt(const QPointF& pos) const;
-    [[nodiscard]] QCPHandle<QCPAxisRect> axisRectAt(const QPointF& pos) const;
+    [[nodiscard]] qcp::HandleFor<QCPAxisRect> axisRectAt(const QPointF& pos) const;
     Q_SLOT void rescaleAxes(bool onlyVisiblePlottables = true);
     //! rescaleAxes(), leaving \a margin on each side of every axis' fitted range instead of each
     //! axis' own rescaleMargin().
@@ -1103,7 +1106,7 @@ std::unique_ptr<T> QCustomPlot::take(QCPHandle<T> handle)
   \see itemAt, layoutElementAt
 */
 template <class PlottableType>
-QCPHandle<PlottableType> QCustomPlot::plottableAt(const QPointF& pos, bool onlySelectable,
+qcp::HandleFor<PlottableType> QCustomPlot::plottableAt(const QPointF& pos, bool onlySelectable,
                                                   int* dataIndex) const
 {
     PlottableType* resultPlottable = nullptr;
@@ -1143,7 +1146,7 @@ QCPHandle<PlottableType> QCustomPlot::plottableAt(const QPointF& pos, bool onlyS
         if (const auto index = qcp::hitDataIndex(resultDetails))
             *dataIndex = *index;
     }
-    return QCPHandle<PlottableType>(resultPlottable);
+    return qcp::HandleFor<PlottableType>(resultPlottable);
 }
 
 /*!
@@ -1161,7 +1164,7 @@ QCPHandle<PlottableType> QCustomPlot::plottableAt(const QPointF& pos, bool onlyS
   \see plottableAt, layoutElementAt
 */
 template <class ItemType>
-QCPHandle<ItemType> QCustomPlot::itemAt(const QPointF& pos, bool onlySelectable) const
+qcp::HandleFor<ItemType> QCustomPlot::itemAt(const QPointF& pos, bool onlySelectable) const
 {
     ItemType* resultItem = nullptr;
     double resultDistance
@@ -1192,7 +1195,7 @@ QCPHandle<ItemType> QCustomPlot::itemAt(const QPointF& pos, bool onlySelectable)
         }
     }
 
-    return QCPHandle<ItemType>(resultItem);
+    return qcp::HandleFor<ItemType>(resultItem);
 }
 
 

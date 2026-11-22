@@ -175,9 +175,9 @@ public:
     // Out of line: a handle of the forward-declared QCPArea needs its complete type.
     [[nodiscard]] QCPHandle<QCPArea> area() const;
 
-    [[nodiscard]] QCPHandle<QCPAxis> keyAxis() const { return QCPHandle<QCPAxis>(mKeyAxis.data()); }
+    [[nodiscard]] qcp::HandleFor<QCPAxis> keyAxis() const { return qcp::HandleFor<QCPAxis>(mKeyAxis.data()); }
 
-    [[nodiscard]] QCPHandle<QCPAxis> valueAxis() const { return QCPHandle<QCPAxis>(mValueAxis.data()); }
+    [[nodiscard]] qcp::HandleFor<QCPAxis> valueAxis() const { return qcp::HandleFor<QCPAxis>(mValueAxis.data()); }
 
     //! The system's own key axis, whatever its kind: the projection above on a cartesian system,
     //! the axis a rescale reads on any other. Null without a system.

@@ -89,15 +89,15 @@ QCPPolarGraph::QCPPolarGraph(QCP::Capabilities required)
     setBrush(Qt::NoBrush);
 }
 
-QCPHandle<QCPPolarAxisAngular> QCPPolarGraph::angularAxis() const
+qcp::HandleFor<QCPPolarAxisAngular> QCPPolarGraph::angularAxis() const
 {
-    return QCPHandle<QCPPolarAxisAngular>(
+    return qcp::HandleFor<QCPPolarAxisAngular>(
         qobject_cast<QCPPolarAxisAngular*>(system() ? system()->keyAxis() : nullptr));
 }
 
-QCPHandle<QCPPolarAxisRadial> QCPPolarGraph::radialAxis() const
+qcp::HandleFor<QCPPolarAxisRadial> QCPPolarGraph::radialAxis() const
 {
-    return QCPHandle<QCPPolarAxisRadial>(
+    return qcp::HandleFor<QCPPolarAxisRadial>(
         qobject_cast<QCPPolarAxisRadial*>(system() ? system()->valueAxis() : nullptr));
 }
 

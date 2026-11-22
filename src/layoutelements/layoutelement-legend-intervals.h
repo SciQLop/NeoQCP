@@ -1,4 +1,5 @@
 #pragma once
+#include "../plottables/plottable-intervals.h"
 #include "layoutelement-legend.h"
 #include <QPointer>
 
@@ -12,7 +13,7 @@ class QCP_LIB_DECL QCPIntervalsLegendItem : public QCPLegendItem
 public:
     QCPIntervalsLegendItem(QCPLegend* parent, QCPIntervals* intervals);
 
-    QCPHandle<QCPIntervals> intervals() const;
+    qcp::HandleFor<QCPIntervals> intervals() const;
     QSize minimumOuterSizeHint() const override;
 
 protected:

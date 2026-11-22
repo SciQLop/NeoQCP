@@ -117,14 +117,14 @@ QCPFillBetween::~QCPFillBetween()
     detachLines();
 }
 
-QCPHandle<QCPGraph> QCPFillBetween::firstLine() const
+qcp::HandleFor<QCPGraph> QCPFillBetween::firstLine() const
 {
-    return QCPHandle<QCPGraph>(mFirstLine.data());
+    return qcp::HandleFor<QCPGraph>(mFirstLine.data());
 }
 
-QCPHandle<QCPGraph> QCPFillBetween::secondLine() const
+qcp::HandleFor<QCPGraph> QCPFillBetween::secondLine() const
 {
-    return QCPHandle<QCPGraph>(mSecondLine.data());
+    return qcp::HandleFor<QCPGraph>(mSecondLine.data());
 }
 
 void QCPFillBetween::setLines(QCPHandle<QCPGraph> first, int firstComponent,

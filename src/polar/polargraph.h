@@ -100,9 +100,9 @@ public:
     // getters:
     bool periodic() const { return mPeriodic; }
 
-    QCPHandle<QCPPolarAxisAngular> angularAxis() const;
+    qcp::HandleFor<QCPPolarAxisAngular> angularAxis() const;
 
-    QCPHandle<QCPPolarAxisRadial> radialAxis() const;
+    qcp::HandleFor<QCPPolarAxisRadial> radialAxis() const;
 
     QSharedPointer<QCPGraphDataContainer> data() const { return mDataContainer; }
 

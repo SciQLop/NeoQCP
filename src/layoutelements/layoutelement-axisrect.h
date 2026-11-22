@@ -35,6 +35,7 @@
 #include "../painting/draw-context.h"
 #include "../scatterstyle.h"
 #include "area.h"
+#include "layoutelement-textelement.h"
 #include <concepts>
 #include <optional>
 #include <tuple>
@@ -349,7 +350,7 @@ public:
     /*! Writing to its text is the same as calling \ref setTitle: the rect follows it, and
         \ref titleChanged is emitted. Its font and colour are the style \ref setTitle was given
         (write them there), and its visibility follows its text. */
-    [[nodiscard]] QCPHandle<QCPTextElement> titleElement() const;
+    [[nodiscard]] qcp::HandleFor<QCPTextElement> titleElement() const;
     //! The style the title draws with; fields left unset are the themed default.
     [[nodiscard]] QCPTextStyle titleStyle() const;
     //! A new rect drawn inside this one, its data rect placed at \a axisRatio of this rect's data

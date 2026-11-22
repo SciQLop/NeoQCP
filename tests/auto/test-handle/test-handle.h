@@ -57,4 +57,6 @@ private slots:
     void aNullAxisInARangeListIsRefused();
     void axesChainTheirSetters();
     void anInsetAlignmentTakesAHandle();
+    void gettersChainTheirSetters();
+    void aNewAxisPaintsOnTheFirstReplot();
 };

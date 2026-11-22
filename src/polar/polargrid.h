@@ -82,9 +82,9 @@ public:
     virtual ~QCPPolarGrid() override;
 
     // getters:
-    QCPHandle<QCPPolarAxisRadial> radialAxis() const
+    qcp::HandleFor<QCPPolarAxisRadial> radialAxis() const
     {
-        return QCPHandle<QCPPolarAxisRadial>(mRadialAxis.data());
+        return qcp::HandleFor<QCPPolarAxisRadial>(mRadialAxis.data());
     }
 
     GridTypes type() const { return mType; }

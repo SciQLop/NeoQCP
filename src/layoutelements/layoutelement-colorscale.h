@@ -90,7 +90,7 @@ public:
     virtual ~QCPColorScale() override;
 
     // getters:
-    QCPHandle<QCPAxis> axis() const { return QCPHandle<QCPAxis>(mColorAxis.data()); }
+    qcp::HandleFor<QCPAxis> axis() const { return qcp::HandleFor<QCPAxis>(mColorAxis.data()); }
 
     QCPAxis::AxisType type() const { return mType; }
 

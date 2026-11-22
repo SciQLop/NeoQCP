@@ -90,6 +90,7 @@ class QCP_LIB_DECL QCPPlottableGroupLegendItem : public QCPLegendItem
 public:
     QCPPlottableGroupLegendItem(QCPLegend* parent, QCPPlottableGroup* group);
 
+    // Plain handle: the group's ops class is defined below this one in this header.
     QCPHandle<QCPPlottableGroup> group() const
     {
         return QCPHandle<QCPPlottableGroup>(mGroup.data());

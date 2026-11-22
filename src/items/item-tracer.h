@@ -29,6 +29,7 @@
 #include "../global.h"
 #include "../items/item.h"
 #include "../plottables/graph-data.h"
+#include "../plottables/plottable1d.h"
 #include "../plottables/plottable-graph.h"
 
 class QCPPainter;
@@ -97,6 +98,8 @@ public:
     TracerStyle style() const { return mStyle; }
 
     //! The graph this tracer follows, or an empty handle.
+    // Plain handle: it is the READ of the graph property, and the graph's ops class is not
+    // complete in this header.
     [[nodiscard]] QCPHandle<QCPGraph> graph() const
     {
         return QCPHandle<QCPGraph>(mGraph.data());

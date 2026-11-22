@@ -221,6 +221,7 @@ public:
 
     [[nodiscard]] WidthType widthType() const { return mWidthType; }
 
+    // Plain handle: the ops classes below are defined after this class in this header.
     [[nodiscard]] QCPHandle<QCPBarsGroup> barsGroup() const
     {
         return QCPHandle<QCPBarsGroup>(mBarsGroup);

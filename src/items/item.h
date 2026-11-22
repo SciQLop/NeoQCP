@@ -167,11 +167,11 @@ public:
 
     [[nodiscard]] QPointF coords() const { return QPointF(mKey, mValue); }
 
-    [[nodiscard]] QCPHandle<QCPAxis> keyAxis() const { return QCPHandle<QCPAxis>(mKeyAxis.data()); }
+    [[nodiscard]] qcp::HandleFor<QCPAxis> keyAxis() const { return qcp::HandleFor<QCPAxis>(mKeyAxis.data()); }
 
-    [[nodiscard]] QCPHandle<QCPAxis> valueAxis() const
+    [[nodiscard]] qcp::HandleFor<QCPAxis> valueAxis() const
     {
-        return QCPHandle<QCPAxis>(mValueAxis.data());
+        return qcp::HandleFor<QCPAxis>(mValueAxis.data());
     }
 
     [[nodiscard]] QCPHandle<QCPAxisRect> axisRect() const;
