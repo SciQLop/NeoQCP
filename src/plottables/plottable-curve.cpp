@@ -272,6 +272,8 @@ void QCPCurve::setData(QSharedPointer<QCPCurveDataContainer> data)
 void QCPCurve::setData(const QVector<double>& t, const QVector<double>& keys,
                        const QVector<double>& values, bool alreadySorted)
 {
+    QCP_CHECK_OR_RETURN(qcp::sameSize(t, keys, values),
+                        "ts, keys and values have different sizes");
     mDataContainer->clear();
     addData(t, keys, values, alreadySorted);
 }
@@ -289,6 +291,7 @@ void QCPCurve::setData(const QVector<double>& t, const QVector<double>& keys,
 */
 void QCPCurve::setData(const QVector<double>& keys, const QVector<double>& values)
 {
+    QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
     mDataContainer->clear();
     addData(keys, values);
 }
@@ -321,10 +324,9 @@ void QCPCurve::setPen(const QPen& pen)
 void QCPCurve::addData(const QVector<double>& t, const QVector<double>& keys,
                        const QVector<double>& values, bool alreadySorted)
 {
-    if (t.size() != keys.size() || t.size() != values.size())
-        qDebug() << Q_FUNC_INFO << "ts, keys and values have different sizes:" << t.size()
-                 << keys.size() << values.size();
-    const int n = qMin(qMin(t.size(), keys.size()), values.size());
+    QCP_CHECK_OR_RETURN(qcp::sameSize(t, keys, values),
+                        "ts, keys and values have different sizes");
+    const int n = t.size();
     QVector<QCPCurveData> tempData(n);
     QVector<QCPCurveData>::iterator it = tempData.begin();
     const QVector<QCPCurveData>::iterator itEnd = tempData.end();
@@ -356,10 +358,8 @@ void QCPCurve::addData(const QVector<double>& t, const QVector<double>& keys,
 */
 void QCPCurve::addData(const QVector<double>& keys, const QVector<double>& values)
 {
-    if (keys.size() != values.size())
-        qDebug() << Q_FUNC_INFO << "keys and values have different sizes:" << keys.size()
-                 << values.size();
-    const int n = qMin(keys.size(), values.size());
+    QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
+    const int n = keys.size();
     double tStart;
     if (!mDataContainer->isEmpty())
         tStart = (mDataContainer->constEnd() - 1)->t + 1.0;

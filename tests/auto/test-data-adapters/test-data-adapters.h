@@ -37,4 +37,5 @@ private slots:
     void opsSetDataMovesRvalueVectors();
     void lineTakesColumns();
     void everyPlottableSetDataTakesRanges();
+    void mismatchedLengthsAreReportedAndChangeNothing();
 };

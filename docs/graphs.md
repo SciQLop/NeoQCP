@@ -11,6 +11,7 @@ This page shows how to give it data, how to style it, how missing data is drawn,
 `ax->line(x, y)` draws a line of data in one call: it makes a `QCPGraph` on the rect's bottom and left axes and
 feeds it the keys and values. The ranges are read once, straight into the graph's data array; the `QCPNumberRange`
 concept says what goes in, so `std::vector`, `QVector`, `std::array` or a view all work, in their own numeric type.
+`ax->line(x, columns)` takes a `std::vector` of value columns instead and draws one component per column.
 A second argument styles it: `ax->line(x, y, { .pen = QPen(Qt::red, 2), .name = "signal" })`. `.pen = Qt::NoPen`
 with a `.scatterStyle` draws markers only.
 
@@ -174,9 +175,19 @@ The range-taking data calls take any range whose elements convert to `double`, a
 begin to end, straight into the graph's own storage: `std::vector`, `QVector`, `std::array`,
 `std::span`, `std::views::iota`, a `std::ranges` view.
 Those calls are the plottables' data constructors (`add<QCPGraph>(keys, values)`,
-`add<QCPBars>(keys, values)`, ...), `QCPAxisRect::line(keys, values)` and `QCPGraph::setData(keys,
-values)`; the `setData()` and `addData()` of the other plottables keep their `QVector` and
-`std::vector` parameters.
+`add<QCPBars>(keys, values)`, ...), `QCPAxisRect::line(keys, values)` (or `line(keys, columns)`, one component per column) and
+`QCPGraph::setData(keys, values)`.
+So does the `setData()` of bars, curve, financial, statistical box and error bars.
+Their `addData()` keeps its `QVector` parameters.
+Every one of these calls refuses data of unequal lengths: it reports one misuse and changes nothing.
+
+```{literalinclude} snippets/graphs.cpp
+:start-after: // [graphs_range_set_data]
+:end-before: // [/graphs_range_set_data]
+:language: cpp
+:dedent:
+```
+
 A view is read where it is and a container passed as a plain variable is read as it is, and either way
 the numbers end up copied once, with no buffer of yours in between; only `viewData` keeps your storage.
 An `Eigen::VectorXd` and a 1D `xt::xtensor` already pass this way.

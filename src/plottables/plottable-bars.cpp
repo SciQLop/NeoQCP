@@ -659,6 +659,7 @@ void QCPBars::setData(QSharedPointer<QCPBarsDataContainer> data)
 void QCPBars::setData(const QVector<double>& keys, const QVector<double>& values,
                       bool alreadySorted)
 {
+    QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
     mDataContainer->clear();
     addData(keys, values, alreadySorted);
     notifyGroupRevision();
@@ -780,10 +781,8 @@ void QCPBars::setStackingGap(double pixels)
 void QCPBars::addData(const QVector<double>& keys, const QVector<double>& values,
                       bool alreadySorted)
 {
-    if (keys.size() != values.size())
-        qDebug() << Q_FUNC_INFO << "keys and values have different sizes:" << keys.size()
-                 << values.size();
-    const int n = qMin(keys.size(), values.size());
+    QCP_CHECK_OR_RETURN(qcp::sameSize(keys, values), "keys and values have different sizes");
+    const int n = keys.size();
     QVector<QCPBarsData> tempData(n);
     QVector<QCPBarsData>::iterator it = tempData.begin();
     const QVector<QCPBarsData>::iterator itEnd = tempData.end();

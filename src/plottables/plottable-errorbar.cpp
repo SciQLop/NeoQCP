@@ -223,6 +223,8 @@ void QCPErrorBars::setData(const QVector<double>& error)
 */
 void QCPErrorBars::setData(const QVector<double>& errorMinus, const QVector<double>& errorPlus)
 {
+    QCP_CHECK_OR_RETURN(qcp::sameSize(errorMinus, errorPlus),
+                        "minus and plus error vectors have different sizes");
     update();
     mDataContainer->clear();
     addData(errorMinus, errorPlus);
@@ -360,11 +362,9 @@ void QCPErrorBars::addData(const QVector<double>& error)
 */
 void QCPErrorBars::addData(const QVector<double>& errorMinus, const QVector<double>& errorPlus)
 {
-    if (errorMinus.size() != errorPlus.size())
-        qDebug() << Q_FUNC_INFO
-                 << "minus and plus error vectors have different sizes:" << errorMinus.size()
-                 << errorPlus.size();
-    const int n = qMin(errorMinus.size(), errorPlus.size());
+    QCP_CHECK_OR_RETURN(qcp::sameSize(errorMinus, errorPlus),
+                        "minus and plus error vectors have different sizes");
+    const int n = errorMinus.size();
     if (n == 0)
         return;
     update();

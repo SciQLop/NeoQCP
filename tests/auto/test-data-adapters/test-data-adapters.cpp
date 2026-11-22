@@ -796,3 +796,56 @@ void TestDataAdapters::everyPlottableSetDataTakesRanges()
     QCOMPARE(errors.data()->at(2).errorMinus, 9.0);
     QCOMPARE(errors.data()->at(2).errorPlus, 3.0);
 }
+
+void TestDataAdapters::mismatchedLengthsAreReportedAndChangeNothing()
+{
+    const std::vector<double> three { 1.0, 2.0, 3.0 };
+    const std::vector<double> two { 1.0, 2.0 };
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    const auto reportedOnce = [](std::size_t expected) {
+        return test_misuse::calls.size() == expected;
+    };
+
+    QCPGraph graph;
+    graph.setData(three, three);
+    graph.setData(three, two);
+    QVERIFY(reportedOnce(1));
+    QCOMPARE(graph.dataCount(), 3);
+
+    QCPBars bars;
+    bars.setData(three, three);
+    bars.setData(three, two);
+    QVERIFY(reportedOnce(2));
+    QCOMPARE(bars.dataCount(), 3);
+    bars.addData(QVector<double> { 1, 2, 3 }, QVector<double> { 1, 2 });
+    QVERIFY(reportedOnce(3));
+    QCOMPARE(bars.dataCount(), 3);
+
+    QCPCurve curve;
+    curve.setData(three, three, three);
+    curve.setData(three, two, three);
+    QVERIFY(reportedOnce(4));
+    curve.setData(three, two);
+    QVERIFY(reportedOnce(5));
+    QCOMPARE(curve.dataCount(), 3);
+
+    QCPFinancial financial;
+    financial.setData(three, three, three, three, three);
+    financial.setData(three, three, three, three, two);
+    QVERIFY(reportedOnce(6));
+    QCOMPARE(financial.dataCount(), 3);
+
+    QCPStatisticalBox box;
+    box.setData(three, three, three, three, three, three);
+    box.setData(three, three, three, three, three, two);
+    QVERIFY(reportedOnce(7));
+    QCOMPARE(box.dataCount(), 3);
+
+    QCPErrorBars errors;
+    errors.setData(three, three);
+    errors.setData(three, two);
+    QVERIFY(reportedOnce(8));
+    QCOMPARE(errors.dataCount(), 3);
+    qcp::setMisuseHandler(nullptr);
+}

@@ -128,6 +128,8 @@ The behaviours below belong to the new plottables only. Code that keeps using th
 - **Contour segments.** `QCPContourExtractor::extract()` returns segments in the image's [0, 1] coordinates, traced on at most 300 by 300 cells by default. It used to return them in data units, on the full grid.
 - **Graph keys are sorted.** `QCPGraph::setData()` with `double` keys and `double` columns builds a growable source and sorts unsorted keys, unless `alreadySorted = true`. Other value types keep the source they came in.
 - **Graph shape misuses.** A `QCPGraph::setData()` or `addData()` whose columns do not have one value per key, or whose keys are not finite, reports one misuse and changes nothing. 2.x truncated unequal data.
+- **Length mismatches.** The `setData()` of `QCPBars`, `QCPCurve`, `QCPFinancial`, `QCPStatisticalBox` and `QCPErrorBars`, `QCPBars::addData()`, `QCPCurve::addData()`, `QCPFinancial::addData()`, `QCPStatisticalBox::addData()` and `QCPErrorBars::addData()`, and the `(keys, values)` constructor of a 1D plottable, report one misuse for unequal lengths and change nothing. 2.x printed a debug line and truncated to the shortest.
+- **Range `setData()`.** Those same `setData()` calls take any numeric range (`std::vector`, `std::span`, a view), as `QCPGraph::setData()` does; a `QVector` still works.
 - **The graph needs less from its system.** `QCPGraph` requires only `capStraightSegments`, so a straight-segment coordinate system of your own hosts it. `QCPWaterfallGraph` still requires a rectangle and a straight key and is refused there.
 - **`QCPGraph::addData()` and one-column `setData()`.** `addData()` appends to the source a `double` `setData()` built; a view, a shared source, a non-double source and a waterfall refuse it. `setData(keys, values)` takes two `QVector<double>` or two `std::vector<double>` for a one-column graph.
 - **A tracer can follow a graph component.** `QCPItemTracer::setGraph(graph, component)` and `setComponent(component)` follow one column; the tracer is inert when the graph or the component goes.
@@ -493,6 +495,8 @@ An axis rect makes the three common annotations without an add and a chain of se
 | `add<QCPGraph>(keys, values).setScatterStyle(s)` with `setPen(Qt::NoPen)` | `ax->line(keys, values, { .pen = Qt::NoPen, .scatterStyle = s })` |
 | `add<QCPItemText>()` + `position->set(...)` + `setText()` + setters | `ax->text(at, "t", style)` |
 | `add<QCPItemEllipse>()` + `topLeft->set(...)` + `bottomRight->set(...)` + `setPen()`/`setBrush()` | `ax->ellipse(a, b, { .pen = p, .brush = b })` |
+
+`ax->line(keys, columns)` draws one component per value column.
 
 `QCPLineOptions` is `{ std::optional<QPen> pen; QString name; QCPScatterStyle scatterStyle; }`, field for field
 the setters it feeds, so a designated initialiser list reads as the calls it replaces; an empty `pen` means the

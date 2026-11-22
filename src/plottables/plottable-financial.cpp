@@ -24,6 +24,7 @@
 ****************************************************************************/
 
 #include "plottable-financial.h"
+#include "../misuse.h"
 
 #include "../axis/axis.h"
 #include "../core.h"
@@ -307,6 +308,8 @@ void QCPFinancial::setData(const QVector<double>& keys, const QVector<double>& o
                            const QVector<double>& high, const QVector<double>& low,
                            const QVector<double>& close, bool alreadySorted)
 {
+    QCP_CHECK_OR_RETURN(qcp::sameSize(keys, open, high, low, close),
+                        "keys, open, high, low, close have different sizes");
     mDataContainer->clear();
     addData(keys, open, high, low, close, alreadySorted);
 }
@@ -462,13 +465,9 @@ void QCPFinancial::addData(const QVector<double>& keys, const QVector<double>& o
                            const QVector<double>& high, const QVector<double>& low,
                            const QVector<double>& close, bool alreadySorted)
 {
-    if (keys.size() != open.size() || open.size() != high.size() || high.size() != low.size()
-        || low.size() != close.size() || close.size() != keys.size())
-        qDebug() << Q_FUNC_INFO
-                 << "keys, open, high, low, close have different sizes:" << keys.size()
-                 << open.size() << high.size() << low.size() << close.size();
-    const int n
-        = qMin(keys.size(), qMin(open.size(), qMin(high.size(), qMin(low.size(), close.size()))));
+    QCP_CHECK_OR_RETURN(qcp::sameSize(keys, open, high, low, close),
+                        "keys, open, high, low, close have different sizes");
+    const int n = keys.size();
     QVector<QCPFinancialData> tempData(n);
     QVector<QCPFinancialData>::iterator it = tempData.begin();
     const QVector<QCPFinancialData>::iterator itEnd = tempData.end();

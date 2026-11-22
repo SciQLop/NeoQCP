@@ -24,6 +24,7 @@
 ****************************************************************************/
 
 #include "plottable-statisticalbox.h"
+#include "../misuse.h"
 
 #include "../axis/axis.h"
 #include "../core.h"
@@ -329,6 +330,9 @@ void QCPStatisticalBox::setData(const QVector<double>& keys, const QVector<doubl
                                 const QVector<double>& upperQuartile,
                                 const QVector<double>& maximum, bool alreadySorted)
 {
+    QCP_CHECK_OR_RETURN(
+        qcp::sameSize(keys, minimum, lowerQuartile, median, upperQuartile, maximum),
+        "keys, minimum, lowerQuartile, median, upperQuartile, maximum have different sizes");
     mDataContainer->clear();
     addData(keys, minimum, lowerQuartile, median, upperQuartile, maximum, alreadySorted);
 }
@@ -462,18 +466,10 @@ void QCPStatisticalBox::addData(const QVector<double>& keys, const QVector<doubl
                                 const QVector<double>& upperQuartile,
                                 const QVector<double>& maximum, bool alreadySorted)
 {
-    if (keys.size() != minimum.size() || minimum.size() != lowerQuartile.size()
-        || lowerQuartile.size() != median.size() || median.size() != upperQuartile.size()
-        || upperQuartile.size() != maximum.size() || maximum.size() != keys.size())
-        qDebug()
-            << Q_FUNC_INFO
-            << "keys, minimum, lowerQuartile, median, upperQuartile, maximum have different sizes:"
-            << keys.size() << minimum.size() << lowerQuartile.size() << median.size()
-            << upperQuartile.size() << maximum.size();
-    const int n = qMin(keys.size(),
-                       qMin(minimum.size(),
-                            qMin(lowerQuartile.size(),
-                                 qMin(median.size(), qMin(upperQuartile.size(), maximum.size())))));
+    QCP_CHECK_OR_RETURN(
+        qcp::sameSize(keys, minimum, lowerQuartile, median, upperQuartile, maximum),
+        "keys, minimum, lowerQuartile, median, upperQuartile, maximum have different sizes");
+    const int n = keys.size();
     QVector<QCPStatisticalBoxData> tempData(n);
     QVector<QCPStatisticalBoxData>::iterator it = tempData.begin();
     const QVector<QCPStatisticalBoxData>::iterator itEnd = tempData.end();

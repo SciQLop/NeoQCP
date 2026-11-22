@@ -1,10 +1,12 @@
 #include "snippets.h"
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <memory>
 #include <numbers>
 #include <random>
+#include <ranges>
 #include <span>
 #include <utility>
 #include <vector>
@@ -365,6 +367,25 @@ DOC_CODE(graphs_add_data)
         // One row, one value per component.
         .addData(4.0, std::span<const double>(row, 2));
     // [/graphs_add_data]
+}
+
+DOC_CODE(graphs_range_set_data)
+{
+    // [graphs_range_set_data]
+    const std::vector<double> keys { 0.0, 1.0, 2.0 };
+    const std::array<double, 3> values { 4.0, 5.0, 6.0 };
+    const auto doubled = std::views::iota(0, 3) | std::views::transform([](int i) { return 2.0 * i; });
+    const std::vector<std::vector<double>> columns { { 1, 2, 3 }, { 4, 5, 6 } };
+
+    auto ax = customPlot->axisRect();
+    ax->line(keys, columns);
+    customPlot->add<QCPBars>()->setData(keys, values);
+    customPlot->add<QCPCurve>()->setData(keys, std::span<const double>(values), doubled);
+    customPlot->add<QCPFinancial>()->setData(keys, values, doubled, values, doubled);
+    customPlot->add<QCPStatisticalBox>()->setData(keys, values, values, values, values, doubled);
+    auto errors = customPlot->add<QCPErrorBars>();
+    errors->setData(doubled, values);
+    // [/graphs_range_set_data]
 }
 
 DOC_SNIPPET(graphs_fill_to_graph, 600, 320)
