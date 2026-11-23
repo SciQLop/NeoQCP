@@ -228,7 +228,7 @@ class QCP_LIB_DECL QCPAxis : public QCPAxisBase
         QCPLineEnding lowerEnding READ lowerEnding WRITE setLowerEnding NOTIFY lowerEndingChanged)
     Q_PROPERTY(
         QCPLineEnding upperEnding READ upperEnding WRITE setUpperEnding NOTIFY upperEndingChanged)
-    Q_PROPERTY(QCPLabelRenderer* labelRenderer READ labelRenderer WRITE setLabelRenderer NOTIFY
+    Q_PROPERTY(QCPLabelRenderer* labelRenderer READ labelRendererRaw WRITE setLabelRenderer NOTIFY
                    labelRendererChanged)
     /// \endcond
 
@@ -316,7 +316,9 @@ public:
 
     QString label() const { return mLabel; }
 
-    QCPLabelRenderer* labelRenderer() const { return mLabelRenderer; }
+    //! The typesetter this axis labels through: what \ref setLabelRenderer installed, or
+    //! QCPLabelRenderer::defaultRenderer() while it installed none. Never null.
+    [[nodiscard]] QCPLabelRenderer& labelRenderer() const;
 
     int labelPadding() const;
 
@@ -546,6 +548,8 @@ private:
     [[nodiscard]] QCPAxisRect* axisRectRaw() const;
     //! The grid raw, null until gridIfExists() would answer one: the range-change mark pass (K8).
     [[nodiscard]] QCPGrid* gridRaw() const { return mGrid.data(); }
+    //! The installed typesetter raw, null when none: the Q_PROPERTY, which cannot hold a reference.
+    [[nodiscard]] QCPLabelRenderer* labelRendererRaw() const { return mLabelRenderer; }
 
     //! The range's ends in the scale's own space, with the range and scale they came from.
     struct ScaledEnds

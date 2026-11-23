@@ -389,7 +389,7 @@ void QCPTextElement::applyDefaultAntialiasingHint(QCPPainter* painter) const
 /* inherits documentation from base class */
 void QCPTextElement::draw(QCPPainter* painter)
 {
-    auto* renderer = QCPLabelRenderer::defaultRenderer();
+    const QCPLabelRenderer* renderer = &QCPLabelRenderer::defaultRenderer();
     if (!renderer)
     {
         painter->setFont(mainFont());
@@ -408,7 +408,7 @@ void QCPTextElement::draw(QCPPainter* painter)
 /* inherits documentation from base class */
 QSize QCPTextElement::minimumOuterSizeHint() const
 {
-    QSize result(QCPLabelRenderer::measureWith(QCPLabelRenderer::defaultRenderer(), mFont, mText));
+    QSize result(QCPLabelRenderer::measureWith(&QCPLabelRenderer::defaultRenderer(), mFont, mText));
     result.rwidth() += mMargins.left() + mMargins.right();
     result.rheight() += mMargins.top() + mMargins.bottom();
     return result;
@@ -417,7 +417,7 @@ QSize QCPTextElement::minimumOuterSizeHint() const
 /* inherits documentation from base class */
 QSize QCPTextElement::maximumOuterSizeHint() const
 {
-    QSize result(QCPLabelRenderer::measureWith(QCPLabelRenderer::defaultRenderer(), mFont, mText));
+    QSize result(QCPLabelRenderer::measureWith(&QCPLabelRenderer::defaultRenderer(), mFont, mText));
     result.setWidth(QWIDGETSIZE_MAX);
     result.rheight() += mMargins.top() + mMargins.bottom();
     return result;

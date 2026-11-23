@@ -125,10 +125,16 @@ that cannot include the completing one still names the handle. `QCPAxis::axisRec
 `QCustomPlot::graph()`, `QCPItemTracer::graph()`, `QCPBars::barsGroup()`,
 `QCPPlottableGroupLegendItem::group()` and `QCPLegendItem::parentLegend()` all chain.
 
-Some getters stay raw, each for one reason:
+A few getters hand out something else:
 
-- Positions, anchors and the selection decorator are not `QObject`s, so no handle can watch them.
-- `interface1D()`, `QCPColorMapData`, `labelRenderer()` and the paint buffers and RHI layers are not plot-owned `QObject`s either.
+- A part that is not a `QObject` comes back as a *part handle*, which pairs the object that owns
+  it with the part. `QCPItem::positions()`, `QCPItemPosition::parentAnchor()`,
+  `selectionDecorator()`, `interface1D()`, the plottables' `dataSource()` and `histogram()` and a
+  colour map's `data()` all answer one. It reads and writes through the same `->` and its own
+  fluent setters, and a call after the owner is gone is one misuse report, not a crash.
+- `labelRenderer()`, `QCPLabelRenderer::defaultRenderer()` and `QCPLatexLabelRenderer::instance()`
+  hand out references: the typesetter is shared and there is always one.
+- The paint buffers and RHI layers stay raw: they are internal and die with the frame.
 - Virtual getters that return a derived type, such as `linkSource()`, `moveTarget()` and the axis `area()`, and `takeAt()`, which gives the object away.
 - A rect's `plottables()`, `graphs()` and `items()` give handles; `customPlot->plottable(i)`, `graph(i)` and `addGraph()` are the 2.x spellings, kept for old code.
 

@@ -706,7 +706,7 @@ QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
     mRange = QCPRange(0, 5);
     // Opt out with setLabelRenderer(nullptr); plain labels are unaffected
     // either way, since a renderer only diverts text with a `$...$` span.
-    mLabelRenderer = QCPLabelRenderer::defaultRenderer();
+    mLabelRenderer = &QCPLabelRenderer::defaultRenderer();
     setParent(parent);
     mGrid->setVisible(false);
     setAntialiased(false);
@@ -1403,6 +1403,11 @@ void QCPAxis::setLabel(const QString& str)
     }
 }
 
+QCPLabelRenderer& QCPAxis::labelRenderer() const
+{
+    return mLabelRenderer ? *mLabelRenderer : QCPLabelRenderer::defaultRenderer();
+}
+
 void QCPAxis::setLabelRenderer(QCPLabelRenderer* renderer)
 {
     if (mLabelRenderer != renderer)
@@ -1410,7 +1415,7 @@ void QCPAxis::setLabelRenderer(QCPLabelRenderer* renderer)
         mLabelRenderer = renderer;
         mCachedMarginValid = false; // a different typesetter means a different size
         markAppearanceDirty();
-        qcpEmit(this, mParentPlot, &QCPAxis::labelRendererChanged, labelRenderer());
+        qcpEmit(this, mParentPlot, &QCPAxis::labelRendererChanged, mLabelRenderer);
     }
 }
 

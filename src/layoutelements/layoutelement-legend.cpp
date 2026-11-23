@@ -431,7 +431,7 @@ void QCPPlottableLegendItem::draw(QCPPainter* painter)
             displayName = prefix + QStringLiteral(" ") + displayName;
     }
 
-    auto* renderer = QCPLabelRenderer::defaultRenderer();
+    const QCPLabelRenderer* renderer = &QCPLabelRenderer::defaultRenderer();
     QRect textRect(QPoint(0, 0),
                    QCPLabelRenderer::measureWith(renderer, painter->font(), displayName));
     QRect iconRect(mRect.topLeft(), iconSize);
@@ -484,7 +484,7 @@ QSize QCPPlottableLegendItem::minimumOuterSizeHint() const
 
     QSize result(0, 0);
     const QSize iconSize = legendIconSize();
-    const QSize textSize = QCPLabelRenderer::measureWith(QCPLabelRenderer::defaultRenderer(),
+    const QSize textSize = QCPLabelRenderer::measureWith(&QCPLabelRenderer::defaultRenderer(),
                                                          getFont(), displayName);
     result.setWidth(iconSize.width() + legendIconTextPadding() + textSize.width());
     result.setHeight(qMax(textSize.height(), iconSize.height()));
@@ -1295,7 +1295,7 @@ QSize QCPLegend::titleSize() const
 {
     if (!mTitle || mTitle->text().isEmpty())
         return QSize(0, 0);
-    const QSize text = QCPLabelRenderer::measureWith(QCPLabelRenderer::defaultRenderer(),
+    const QSize text = QCPLabelRenderer::measureWith(&QCPLabelRenderer::defaultRenderer(),
                                                      mTitle->font(), mTitle->text());
     const QMargins m = mTitle->margins();
     return { text.width() + m.left() + m.right(), text.height() + m.top() + m.bottom() };

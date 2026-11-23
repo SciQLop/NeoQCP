@@ -9,12 +9,12 @@ namespace {
 // Through the label renderer, like QCPPlottableLegendItem: a name such as $\frac{a}{b}$ is typeset.
 QSize measured(const QFont& font, const QString& text)
 {
-    return QCPLabelRenderer::measureWith(QCPLabelRenderer::defaultRenderer(), font, text);
+    return QCPLabelRenderer::measureWith(&QCPLabelRenderer::defaultRenderer(), font, text);
 }
 
 void drawLabel(QCPPainter* painter, const QRectF& rect, const QString& text)
 {
-    QCPLabelRenderer::drawWith(QCPLabelRenderer::defaultRenderer(), painter, rect.toRect(),
+    QCPLabelRenderer::drawWith(&QCPLabelRenderer::defaultRenderer(), painter, rect.toRect(),
                                painter->font(), painter->pen().color(), text,
                                Qt::TextDontClip | Qt::AlignLeft | Qt::AlignVCenter);
 }

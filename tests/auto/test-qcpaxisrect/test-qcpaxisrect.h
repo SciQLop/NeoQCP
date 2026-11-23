@@ -117,6 +117,8 @@ private slots:
   void aDragOnALinkedAxisMovesItsSourceBySourcePixels();
   void aWheelOnALinkedAxisZoomsItsSourceAroundTheSourceValue();
   void aLinkedScaledAxisDragMovesItsSourceLinearly();
+  void theRendererGettersHandOutReferences();
+  void anAxisLabelsThroughTheEffectiveRenderer();
   
 private:
   QCustomPlot *mPlot;

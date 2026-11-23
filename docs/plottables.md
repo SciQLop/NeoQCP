@@ -226,7 +226,7 @@ It takes the bin edges, in increasing order, and one list of heights per column.
 
 Binning runs on a worker thread, like the resampling of the zero-copy plottables ({doc}`performance`).
 Right after `setDataSource()` there are no bars yet. That is why the examples rescale the axes on `histogramReady`.
-`histogram()` returns the bins and heights on screen, or `nullptr` before the first result.
+`histogram()` returns the bins and heights on screen, or an empty handle before the first result.
 A histogram cannot be selected with the mouse yet.
 
 Reference: <a href="api/classQCPHistogram.html">QCPHistogram</a>.

@@ -12,15 +12,39 @@ namespace
 {
 QCPLabelRenderer* gDefaultRenderer =
 #if NEOQCP_WITH_LATEX
-    QCPLatexLabelRenderer::instance();
+    &QCPLatexLabelRenderer::instance();
 #else
     nullptr;
 #endif
+
+// What defaultRenderer() answers when none is installed: the plain QPainter path.
+class QCPPlainLabelRenderer final : public QCPLabelRenderer
+{
+public:
+    QSize measure(const QFont& font, const QString& text) const override
+    {
+        return QCP::paintedMetrics(font).boundingRect(0, 0, 0, 0, Qt::TextDontClip, text).size();
+    }
+
+    void draw(QCPPainter* painter, const QRect& rect, const QFont& font, const QColor& color,
+              const QString& text, int flags) const override
+    {
+        painter->setFont(font);
+        painter->setPen(QPen(color));
+        painter->drawText(rect, flags, text);
+    }
+
+    QString elide(const QFont& font, const QString& text, int width) const override
+    {
+        return plainElide(font, text, width);
+    }
+};
 }
 
-QCPLabelRenderer* QCPLabelRenderer::defaultRenderer()
+QCPLabelRenderer& QCPLabelRenderer::defaultRenderer()
 {
-    return gDefaultRenderer;
+    static QCPPlainLabelRenderer plain;
+    return gDefaultRenderer ? *gDefaultRenderer : plain;
 }
 
 void QCPLabelRenderer::setDefaultRenderer(QCPLabelRenderer* renderer)

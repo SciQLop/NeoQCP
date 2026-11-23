@@ -278,7 +278,7 @@ int titleTextHeight(QCPAxisRect* rect)
 {
     QFont font = rect->axis(QCPAxis::atTop)->labelFont();
     font.setPointSizeF(font.pointSizeF() * 1.2);
-    return QCPLabelRenderer::measureWith(QCPLabelRenderer::defaultRenderer(), font, rect->title())
+    return QCPLabelRenderer::measureWith(&QCPLabelRenderer::defaultRenderer(), font, rect->title())
                .height()
         + 4;
 }
@@ -1609,7 +1609,7 @@ void TestQCPAxisRect::textCopiesTheStyleMathText()
                .size());
   const int mathFlags = int(Qt::TextDontClip | math->textAlignment());
   QCOMPARE(textBoxSize(*math),
-           QCPLabelRenderer::measureRectWith(QCPLabelRenderer::defaultRenderer(), math->font(),
+           QCPLabelRenderer::measureRectWith(&QCPLabelRenderer::defaultRenderer(), math->font(),
                                              QStringLiteral("$x$"), mathFlags)
                .size());
 }
@@ -1666,7 +1666,7 @@ void TestQCPAxisRect::aMathTextItemMeasuresThroughTheRenderer()
 
   const int flags = int(Qt::TextDontClip | label->textAlignment());
   QCOMPARE(textBoxSize(*label),
-           QCPLabelRenderer::measureRectWith(QCPLabelRenderer::defaultRenderer(), font, text, flags)
+           QCPLabelRenderer::measureRectWith(&QCPLabelRenderer::defaultRenderer(), font, text, flags)
                .size());
 }
 
@@ -1683,7 +1683,7 @@ void TestQCPAxisRect::aMathTextItemTypesetsLatex()
 
   const int flags = int(Qt::TextDontClip | Qt::AlignLeft);
   QCOMPARE(textBoxSize(*label),
-           QCPLabelRenderer::measureRectWith(QCPLatexLabelRenderer::instance(), font, math, flags)
+           QCPLabelRenderer::measureRectWith(&QCPLatexLabelRenderer::instance(), font, math, flags)
                .size());
   // The typeset span is not the literal source a font would measure.
   QVERIFY(textBoxSize(*label).width()
@@ -2170,7 +2170,7 @@ void TestQCPAxisRect::labelRenderersDecideWhatCanBeElided()
   QCOMPARE(QCPLabelRenderer::elideWith(&custom, font, plain, 80), plain);
 
 #if NEOQCP_WITH_LATEX
-  auto* latex = QCPLatexLabelRenderer::instance();
+  const QCPLabelRenderer* latex = &QCPLatexLabelRenderer::instance();
   QCOMPARE(QCPLabelRenderer::elideWith(latex, font, plain, 80), elided);
   const QString math = QStringLiteral("$B_{gse}$ a label much longer than the room it is given");
   QCOMPARE(QCPLabelRenderer::elideWith(latex, font, math, 80), math);
@@ -3105,4 +3105,46 @@ void TestQCPAxisRect::aBarStacksFromItsHandles()
     bottom.moveBelow(lower);
     QCOMPARE(bottom->barAbove().get(), lower.get());
     QCOMPARE(lower->barBelow().get(), bottom.get());
+}
+
+void TestQCPAxisRect::theRendererGettersHandOutReferences()
+{
+    static_assert(
+        std::is_same_v<decltype(QCPLabelRenderer::defaultRenderer()), QCPLabelRenderer&>);
+#if NEOQCP_WITH_LATEX
+    static_assert(std::is_same_v<decltype(QCPLatexLabelRenderer::instance()),
+                                 QCPLatexLabelRenderer&>);
+#endif
+
+    const QFont font = mPlot->font();
+    QCPLabelRenderer& installed = QCPLabelRenderer::defaultRenderer();
+    QVERIFY(installed.measure(font, QStringLiteral("1.5")).width() > 0);
+
+    QCPLabelRenderer::setDefaultRenderer(nullptr);
+    QCPLabelRenderer& plain = QCPLabelRenderer::defaultRenderer();
+    QVERIFY(plain.measure(font, QStringLiteral("1.5")).width() > 0);
+    QVERIFY(plain.elide(font, QStringLiteral("a label far too long for ten pixels"), 10)
+            != QStringLiteral("a label far too long for ten pixels"));
+    QCPLabelRenderer::setDefaultRenderer(&installed);
+}
+
+void TestQCPAxisRect::anAxisLabelsThroughTheEffectiveRenderer()
+{
+    static_assert(
+        std::is_same_v<decltype(std::declval<QCPAxis&>().labelRenderer()), QCPLabelRenderer&>);
+
+    auto axis = mPlot->xAxis;
+    QCOMPARE(&axis->labelRenderer(), &QCPLabelRenderer::defaultRenderer());
+    QVERIFY(axis->labelRenderer().measure(mPlot->font(), QStringLiteral("1.5")).width() > 0);
+
+#if NEOQCP_WITH_LATEX
+    axis->setLabelRenderer(&QCPLatexLabelRenderer::instance());
+    QCOMPARE(&axis->labelRenderer(), &QCPLatexLabelRenderer::instance());
+    QCOMPARE(axis->property("labelRenderer").value<QCPLabelRenderer*>(),
+             &QCPLatexLabelRenderer::instance());
+#endif
+
+    axis->setLabelRenderer(nullptr);
+    QCOMPARE(&axis->labelRenderer(), &QCPLabelRenderer::defaultRenderer());
+    QCOMPARE(axis->property("labelRenderer").value<QCPLabelRenderer*>(), nullptr);
 }

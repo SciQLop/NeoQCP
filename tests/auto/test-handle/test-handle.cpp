@@ -668,7 +668,7 @@ void TestHandle::theAxesHandOutHandles()
         std::is_same_v<decltype(std::declval<Axis&>().gridIfExists()), qcp::HandleFor<QCPGrid>>);
     // H-3: not owned by the axis.
     static_assert(
-        std::is_same_v<decltype(std::declval<Axis&>().labelRenderer()), QCPLabelRenderer*>);
+        std::is_same_v<decltype(std::declval<Axis&>().labelRenderer()), QCPLabelRenderer&>);
     static_assert(
         std::is_same_v<decltype(std::declval<Axis&>().linkSource()), QCPAxisOps<QCPAxis>>);
     static_assert(

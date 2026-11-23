@@ -41,10 +41,10 @@ JKQTMathText& parserFor(const QFont& font, const QColor& color, const QString& t
 }
 }
 
-QCPLatexLabelRenderer* QCPLatexLabelRenderer::instance()
+QCPLatexLabelRenderer& QCPLatexLabelRenderer::instance()
 {
     static QCPLatexLabelRenderer renderer;
-    return &renderer;
+    return renderer;
 }
 
 bool QCPLatexLabelRenderer::containsMath(const QString& text) noexcept

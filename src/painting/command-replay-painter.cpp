@@ -49,7 +49,7 @@ QPoint boxTopLeft(const QSize& size, Qt::Alignment alignment)
 
 const QCPLabelRenderer* textRenderer(const QCPTextStyle& style)
 {
-    return style.mathText ? QCPLabelRenderer::defaultRenderer() : nullptr;
+    return style.mathText ? &QCPLabelRenderer::defaultRenderer() : nullptr;
 }
 
 //! Counts the measurements, so a test can tell a cached box from a re-measure.

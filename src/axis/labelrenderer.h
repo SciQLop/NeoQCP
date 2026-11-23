@@ -59,10 +59,11 @@ public:
 
     /*!
       The renderer text-bearing elements use unless told otherwise. This is the
-      LaTeX typesetter when NeoQCP is built with \c with_latex, otherwise null
-      -- and null simply means plain text.
+      LaTeX typesetter when NeoQCP is built with \c with_latex, and a plain
+      QPainter::drawText renderer otherwise -- never nothing, so a caller that
+      wants the default needs no branch.
     */
-    static QCPLabelRenderer* defaultRenderer();
+    static QCPLabelRenderer& defaultRenderer();
     //! Replace \ref defaultRenderer; null restores plain QPainter::drawText.
     static void setDefaultRenderer(QCPLabelRenderer* renderer);
 

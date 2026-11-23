@@ -30,6 +30,14 @@ PATTERNS = (
     # `take(name)` is not one of them: that is how a handle is spelled now.
     r"\bdelete\s+[^;]*\btakeAt\(",
     r"QCPLayoutElement\s*\*\s*\w+\s*=\s*[^;]*\btake(?:At)?\(",
+    # The getters that hand out part handles or references now: holding their result in a raw
+    # pointer variable is the 2.x spelling. A handle chains (`positions()[0].setCoords(...)`) and a
+    # renderer is used through a reference.
+    r"\bQCP(?:ItemPosition|ItemAnchor|SelectionDecorator|PlottableInterface1D|ColorMapData)\s*\*\s*\w+\s*=",
+    r"\bQCP(?:MultiDataSource|DataSource2D|DataSource)\s*\*\s*\w+\s*=\s*[^;]*\bdataSource\(",
+    r"\bQCP(?:MultiDataSource|DataSource2D|DataSource)\s*\*\s*\w+\s*=",
+    r"\b(?:const\s+)?qcp::algo::Histogram1D\s*\*\s*\w+\s*=\s*[^;]*\bhistogram\(",
+    r"\bQCP(?:Latex)?LabelRenderer\s*\*\s*\w+\s*=\s*[^;]*(?:defaultRenderer|instance|labelRenderer)\(",
 )
 
 EXCEPTIONS = (

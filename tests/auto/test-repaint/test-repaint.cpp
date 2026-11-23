@@ -2734,7 +2734,7 @@ void TestRepaint::textBorderAndBackgroundMatchTheOldLook()
         painter->setAntialiasing(true);
         painter->translate(position);
         painter->rotate(30);
-        const QRect glyphs = QCPLabelRenderer::measureRectWith(QCPLabelRenderer::defaultRenderer(),
+        const QRect glyphs = QCPLabelRenderer::measureRectWith(&QCPLabelRenderer::defaultRenderer(),
                                                                font, words,
                                                                int(Qt::TextDontClip | textAlignment));
         QRectF box = QRectF(glyphs).adjusted(-padding.left(), -padding.top(), padding.right(),
@@ -2747,7 +2747,7 @@ void TestRepaint::textBorderAndBackgroundMatchTheOldLook()
         painter->setBrush(background);
         painter->drawRect(box);
         painter->setBrush(Qt::NoBrush);
-        QCPLabelRenderer::drawWith(QCPLabelRenderer::defaultRenderer(), painter, glyphRect, font,
+        QCPLabelRenderer::drawWith(&QCPLabelRenderer::defaultRenderer(), painter, glyphRect, font,
                                    Qt::black, words, int(Qt::TextDontClip | textAlignment));
     };
     plot->replot();

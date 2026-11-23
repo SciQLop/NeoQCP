@@ -20,7 +20,7 @@
 class QCP_LIB_DECL QCPLatexLabelRenderer : public QCPLabelRenderer
 {
 public:
-    static QCPLatexLabelRenderer* instance();
+    static QCPLatexLabelRenderer& instance();
 
     //! True when \a text has a `$...$` span, i.e. is worth handing to the parser.
     static bool containsMath(const QString& text) noexcept;
