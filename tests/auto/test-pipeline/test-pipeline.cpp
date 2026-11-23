@@ -1169,7 +1169,7 @@ void TestPipeline::colormap2QueuedJobAfterDeleteDoesNotTouchFreedMemory()
     std::vector<double> y = {0, 1};
     std::vector<double> z = {1, 2, 3, 4, 5, 6};
     cm->setData(std::move(x), std::move(y), std::move(z)); // job queued behind blockers
-    QVERIFY(mPlot->removePlottable(cm)); // deletes the colormap; its job is still queued
+    QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(cm))); // deletes the colormap; its job is still queued
 
     gate.store(true);
     QThread::msleep(200); // let the orphaned job run (or be dropped, post-fix)
@@ -3731,7 +3731,7 @@ void TestPipeline::multiGraphDataChangedReplotSlotDeletingTheGraphIsSafe()
     g->setData(std::vector<double>{ 0, 1, 2 }, std::vector<double>{ 0, 1, 2 });
     QVERIFY(!g->pipeline().hasTransform());
     connect(mPlot, &QCustomPlot::beforeReplot, mPlot,
-            [this, g] { QVERIFY(mPlot->removePlottable(g)); }, Qt::SingleShotConnection);
+            [this, g] { QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(g))); }, Qt::SingleShotConnection);
     g->dataChanged();
     QCOMPARE(mPlot->plottableCount(), 0);
 }

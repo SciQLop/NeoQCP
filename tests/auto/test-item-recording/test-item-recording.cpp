@@ -1364,7 +1364,7 @@ void TestItemRecording::deletionPathsHoldTheFollowerEmissions()
     });
 
     if (path == QLatin1String("removeItem"))
-        raw->removeItem(source.get());
+        raw->removeItem( source );
     else if (path == QLatin1String("clearItems"))
         raw->clearItems();
     else if (path == QLatin1String("remove()"))

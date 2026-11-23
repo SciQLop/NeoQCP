@@ -136,7 +136,7 @@ void TestPaintBuffer::contentDirty_fallbackMarksAllDirty()
 void TestPaintBuffer::contentDirty_incrementalReplotSkipsCleanBuffers()
 {
     QCPLayer* data = mPlot->layer("main");
-    mPlot->addLayer("overlay", data, QCustomPlot::limAbove);
+    mPlot->addLayer("overlay", QCPHandle<QCPLayer>(data), QCustomPlot::limAbove);
     QCPLayer* overlay = mPlot->layer("overlay");
     overlay->setMode(QCPLayer::lmBuffered);
 
@@ -161,7 +161,7 @@ void TestPaintBuffer::contentDirty_incrementalReplotSkipsCleanBuffers()
 void TestPaintBuffer::contentDirty_incrementalReplotPreservesContent()
 {
     QCPLayer* data = mPlot->layer("main");
-    mPlot->addLayer("overlay", data, QCustomPlot::limAbove);
+    mPlot->addLayer("overlay", QCPHandle<QCPLayer>(data), QCustomPlot::limAbove);
     QCPLayer* overlay = mPlot->layer("overlay");
     overlay->setMode(QCPLayer::lmBuffered);
 

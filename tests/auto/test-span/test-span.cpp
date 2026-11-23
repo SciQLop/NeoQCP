@@ -47,7 +47,7 @@ double acrossMiddle(QCustomPlot* plot, bool vertical)
 void removeOnRangeChange(QCustomPlot* plot, QCPItemSpan* span)
 {
     QObject::connect(span, &QCPItemSpan::rangeChanged, plot,
-                     [plot, span] { QVERIFY(plot->removeItem(span)); });
+                     [plot, span] { QVERIFY(plot->removeItem(QCPHandle<QCPItem>(span))); });
 }
 
 void sendMouse(QCustomPlot* plot, QEvent::Type type, QPoint pos, Qt::MouseButtons buttons)

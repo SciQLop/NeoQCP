@@ -49,7 +49,7 @@ void TestQCPGraph::specializedGraphInterface()
   QCOMPARE(mPlot->graph(0), graph2);
   QCOMPARE(mPlot->graph(1), graph3);
   
-  mPlot->removeGraph(graph2);
+  mPlot->removeGraph(QCPHandle<QCPGraph>(graph2));
   QCOMPARE(mPlot->graphCount(), 1);
   QCOMPARE(mPlot->graph(0), graph3);
   

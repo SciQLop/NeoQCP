@@ -98,7 +98,7 @@ static QWidget* createSpansTab()
     for (int i = 0; i < plot->itemCount(); ++i) {
         QCPItem* item = plot->item(i);
         QObject::connect(item, &QCPItem::deleteRequested, plot, [plot, item]() {
-            plot->removeItem(item);
+            plot->removeItem(QCPHandle<QCPItem>(item));
             plot->replot();
         });
     }
@@ -162,7 +162,7 @@ static QWidget* createSpansTab()
                 item = s;
             }
             QObject::connect(item, &QCPItem::deleteRequested, plot, [plot, item]() {
-                plot->removeItem(item);
+                plot->removeItem(QCPHandle<QCPItem>(item));
                 plot->replot();
             });
             return item;

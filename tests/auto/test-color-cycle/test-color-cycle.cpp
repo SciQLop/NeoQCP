@@ -86,7 +86,7 @@ void TestColorCycle::anExplicitPenKeepsItsColour()
     QCOMPARE(red->cycleIndex(), 1); // it still takes its slot in the cycle
 
     other.setColorCycle({ QColor(Qt::magenta), QColor(Qt::cyan) });
-    plot.setTheme(&other);
+    plot.setTheme(QCPHandle<QCPTheme>(&other));
 
     QCOMPARE(plain->pen().color(), QColor(Qt::magenta));
     QCOMPARE(red->pen().color(), QColor(Qt::red));
@@ -101,7 +101,7 @@ void TestColorCycle::removingALineLeavesTheOthersOnTheirColour()
     const auto third = lineOn(rect);
     QVERIFY(first && second && third);
 
-    QVERIFY(plot.removePlottable(second.get()));
+    QVERIFY(plot.removePlottable( second ));
 
     QCOMPARE(third->pen().color(), cycleAt(plot, 2));
     const auto fourth = lineOn(rect);
@@ -121,7 +121,7 @@ void TestColorCycle::aThemeChangeRecoloursTheCycle()
     const auto red = lineOn(rect, { .pen = QPen(Qt::red) });
     QVERIFY(first && second && third && red);
 
-    plot.setTheme(&other);
+    plot.setTheme(QCPHandle<QCPTheme>(&other));
 
     QCOMPARE(first->pen().color(), QColor(Qt::magenta));
     QCOMPARE(second->pen().color(), QColor(Qt::cyan));
@@ -185,7 +185,7 @@ void TestColorCycle::anEqualPenStillBecomesExplicit()
     QVERIFY(bars);
     QCOMPARE(bars->pen().color(), cycleAt(plot, 0));
     bars->setPen(bars->pen()); // the colour it already shows, said out loud
-    plot.setTheme(&other);
+    plot.setTheme(QCPHandle<QCPTheme>(&other));
     QCOMPARE(bars->pen().color(), QColor(31, 119, 180));
 }
 
@@ -240,7 +240,7 @@ void TestColorCycle::barsTakeTheirFillFromTheCycle()
     QVERIFY(second->brush().color() != first->brush().color());
 
     second->setBrush(QBrush(Qt::green));
-    plot.setTheme(&other);
+    plot.setTheme(QCPHandle<QCPTheme>(&other));
 
     QCOMPARE(first->pen().color(), QColor(Qt::magenta));
     QCOMPARE(first->brush().color().rgb(), QColor(Qt::magenta).rgb());
@@ -263,7 +263,7 @@ void TestColorCycle::aFillBetweenFillsInTheCycle()
     QCOMPARE(fill->brush().color().rgb(), cycleAt(plot, 2).rgb());
     QCOMPARE(fill->brush().color().alpha(), 30);
 
-    plot.setTheme(&other);
+    plot.setTheme(QCPHandle<QCPTheme>(&other));
     QCOMPARE(fill->brush().color().rgb(), QColor(Qt::yellow).rgb());
     QCOMPARE(fill->brush().color().alpha(), 30);
 }
@@ -342,7 +342,7 @@ void TestColorCycle::anExplicitFillKeepsItsColour()
     line->setBrush(QBrush(Qt::green));
     QCPTheme other;
     other.setColorCycle({ QColor(Qt::magenta), QColor(Qt::cyan) });
-    plot.setTheme(&other);
+    plot.setTheme(QCPHandle<QCPTheme>(&other));
 
     QCOMPARE(line->brush().color(), QColor(Qt::green));
 }
@@ -357,7 +357,7 @@ void TestColorCycle::anEqualBrushStillBecomesExplicit()
 
     QCPTheme other;
     other.setColorCycle({ QColor(Qt::magenta), QColor(Qt::cyan) });
-    plot.setTheme(&other);
+    plot.setTheme(QCPHandle<QCPTheme>(&other));
     QCOMPARE(bars->brush().color(), shown);
 }
 

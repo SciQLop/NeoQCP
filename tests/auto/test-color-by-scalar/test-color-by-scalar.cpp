@@ -1358,7 +1358,7 @@ void TestColorByScalar::firstColouredCommitSlotDeletingTheGraphIsSafe()
     QVERIFY(!mg->pipeline().isBusy());
 
     connect(&mg->pipeline(), &QCPGraphPipeline::busyChanged, mPlot,
-            [this, mg] { QVERIFY(mPlot->removePlottable(mg)); }, Qt::SingleShotConnection);
+            [this, mg] { QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(mg))); }, Qt::SingleShotConnection);
     QVERIFY(mg->commitPendingData());
     QCOMPARE(mPlot->plottableCount(), 0);
 }

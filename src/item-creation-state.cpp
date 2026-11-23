@@ -158,7 +158,7 @@ void QCPItemCreationState::commitItem()
 void QCPItemCreationState::cancelItem()
 {
     if (mCurrentItem) {
-        (void)mPlot->removeItem(mCurrentItem);
+        (void)mPlot->removeItem(QCPHandle<QCPItem>(mCurrentItem));
         mCurrentItem = nullptr;
     }
     mKeyAxis = nullptr;

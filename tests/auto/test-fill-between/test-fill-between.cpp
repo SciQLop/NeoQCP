@@ -229,7 +229,7 @@ void TestFillBetween::aFillWhoseLineIsDeletedDrawsNothing()
     QObject::connect(mFirst, &QCPPlottable::selectionChanged, mPlot,
                      [this]
                      {
-                         (void) mPlot->removePlottable(mSecond);
+                         (void) mPlot->removePlottable(QCPHandle<QCPPlottable>(mSecond));
                          mSecond = nullptr;
                      });
     mFirst->setSelection(QCPDataSelection(QCPDataRange(0, 4)));
@@ -247,7 +247,7 @@ void TestFillBetween::aFillDrawsAgainWhenSetLinesNamesLiveLines()
     const QCPHandle<QCPFillBetween> fill = mPlot->axisRect()->fillBetween(
         QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond), greenAbove());
     QVERIFY(fill);
-    (void) mPlot->removePlottable(mSecond);
+    (void) mPlot->removePlottable(QCPHandle<QCPPlottable>(mSecond));
     mSecond = nullptr;
     mPlot->replot();
     QVERIFY2(!isGreen(pixelAt(rendered(*mPlot), *mPlot->xAxis, *mPlot->yAxis, 0.5, 0.4)),
@@ -517,7 +517,7 @@ void TestFillBetween::aFillThatCrossesOftenRecordsOneBandPerSide()
     QVERIFY2(std::find(brushes.begin(), brushes.end(), kRed) != brushes.end(),
              "the below side is not one red band");
 
-    mPlot->removePlottable(split.get());
+    mPlot->removePlottable( split );
     const QCPHandle<QCPFillBetween> oneSide = mPlot->axisRect()->fillBetween(
         QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond), greenAbove());
     QVERIFY(oneSide);

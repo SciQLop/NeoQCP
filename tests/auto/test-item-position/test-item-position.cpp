@@ -179,7 +179,7 @@ void TestItemPosition::textAnchorParentDeletedKeepsPlace()
     const QPointF before = child->position->pixelPosition();
     QVERIFY2(before.x() > 100 && before.y() > 100, "the child is not where the anchor is");
 
-    mPlot->removeItem(parent); // deletes it
+    mPlot->removeItem(QCPHandle<QCPItem>(parent)); // deletes it
     mPlot->replot();
     const QPointF after = child->position->pixelPosition();
     QVERIFY2(qAbs(after.x() - before.x()) <= 1.0,
@@ -283,7 +283,7 @@ void TestItemPosition::parentDeletedBeforeAnyFrameKeepsPlace()
         auto doomed = newText(); // the same box, so the same anchor pixel
         QCPItemText* orphan = newChild();
         attach(doomed, orphan->position, axes);
-        QVERIFY(mPlot->removeItem(doomed)); // no frame and no hit test between attach and delete
+        QVERIFY(mPlot->removeItem(QCPHandle<QCPItem>(doomed))); // no frame and no hit test between attach and delete
 
         const QPointF after = orphan->position->pixelPosition();
         QVERIFY2(qAbs(after.x() - expected.x()) <= 1 && qAbs(after.y() - expected.y()) <= 1,

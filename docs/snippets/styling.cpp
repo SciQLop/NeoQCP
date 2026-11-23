@@ -35,7 +35,7 @@ DOC_SNIPPET(styling_custom_theme, 600, 360)
     customPlot->axisRect()->line(x, y, { .pen = QPen(QColor("#268bd2"), 2), .name = "signal" });
     customPlot->legend->setVisible(true);
 
-    auto* theme = new QCPTheme(customPlot);
+    const QCPHandle<QCPTheme> theme(new QCPTheme(customPlot));
     theme->setBackground(QColor("#fdf6e3"));
     theme->setForeground(QColor("#586e75"));
     theme->setGrid(QColor("#e4dcc4"));
@@ -273,7 +273,7 @@ DOC_CODE(styling_color_cycle)
     ax->line(x, b, { .name = "cosine" });  // the rect's second
     ax->line(x, a, { .pen = QPen(Qt::red), .name = "highlight" });  // its own, whatever the theme
 
-    auto* theme = new QCPTheme(customPlot);
+    const QCPHandle<QCPTheme> theme(new QCPTheme(customPlot));
     theme->setColorCycle({ QColor("#268bd2"), QColor("#d33682"), QColor("#2aa198") });
     customPlot->setTheme(theme);  // the two first lines take the new colours, the red one stays red
     // [/styling_color_cycle]

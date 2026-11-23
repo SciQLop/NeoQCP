@@ -1542,7 +1542,7 @@ void TestRepaint::aPolarLookChangeDirtiesTheGraphLayers()
     area->radialAxis()->setRange(0, 1);
     auto graph = area->add<QCPPolarGraph>(QVector<double> { 0, 180 }, QVector<double> { 0.5, 0.5 });
     QVERIFY(graph);
-    QVERIFY(plot.addLayer(QStringLiteral("polar graph"), plot.layer(QStringLiteral("main"))));
+    QVERIFY(plot.addLayer(QStringLiteral("polar graph"), QCPHandle<QCPLayer>(plot.layer(QStringLiteral("main")))));
     QCPLayer* graphLayer = plot.layer(QStringLiteral("polar graph"));
     QVERIFY(graphLayer);
     QVERIFY(graph->setLayer(graphLayer));
@@ -1600,7 +1600,7 @@ void TestRepaint::exportSettlesPendingTheme()
     auto plot = settledPlot();
     QCPTheme dark;
     dark.setBackground(Qt::black);
-    plot->setTheme(&dark);
+    plot->setTheme(QCPHandle<QCPTheme>(&dark));
     // Mutating the theme only queues a 0 ms timer; the export must not show the old colours.
     dark.setBackground(Qt::darkMagenta);
     const QImage image = plot->toPixmap(200, 150).toImage();
@@ -2572,7 +2572,7 @@ void TestRepaint::setLayerStillWins()
 
     // Without the layer, an item falls back to the current layer like any other layerable.
     QVERIFY(plot.setCurrentLayer(QStringLiteral("legend")));
-    QVERIFY(plot.removeLayer(plot.layer(QStringLiteral("annotations"))));
+    QVERIFY(plot.removeLayer(QCPHandle<QCPLayer>(plot.layer(QStringLiteral("annotations")))));
     auto fallback = plot.add<QCPItemLine>();
     QCOMPARE(fallback->layer(), plot.currentLayer());
 }
@@ -4858,7 +4858,7 @@ void TestRepaint::aScreenStacksTwoItemsInAddOrder()
     plot->replot();
     QVERIFY2(textInkInsideTheRect(*plot, screenOf(plot)) > 20,
              "the text item added last is not drawn over the rect item on the screen");
-    (void)plot->removeItem(rect.get());
+    (void)plot->removeItem( rect );
     plot->replot();
     auto over = plot->add<CallOrderItem>();
     over->parts = CallOrderParts::Rect;

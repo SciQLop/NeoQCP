@@ -1305,7 +1305,7 @@ void TestQCPAxisRect::aChosenLayerSurvivesAMoveOntoAnInset()
     auto inset = parent->addInset(QRectF(0.25, 0.25, 0.5, 0.5));
     inset->xAxis()->setRange(0, 1);
     inset->yAxis()->setRange(0, 1);
-    QVERIFY(plot.addLayer(QStringLiteral("mine"), plot.layer(QStringLiteral("main")).get(),
+    QVERIFY(plot.addLayer(QStringLiteral("mine"), QCPHandle<QCPLayer>(plot.layer(QStringLiteral("main")).get()),
                           QCustomPlot::limAbove));
     QCPLayer* mine = plot.layer(QStringLiteral("mine")).get();
 
@@ -3018,7 +3018,7 @@ void TestQCPAxisRect::aTitleAfterAnApplicationFontChangeStaysScaled()
 void TestQCPAxisRect::aTitleWithoutATopAxisDrawsTheThemeForeground()
 {
   const auto dark = QCPTheme::dark(mPlot);
-  mPlot->setTheme(dark.get());
+  mPlot->setTheme(dark);
 
   QCPAxisRect *ar = mPlot->axisRect();
   ar->removeAxis(ar->axis(QCPAxis::atTop).get());

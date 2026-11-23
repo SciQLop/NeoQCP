@@ -337,9 +337,9 @@ void TestTheme::textColourSurvivesSetTheme()
     text->setColor(Qt::red);
     const auto dark = QCPTheme::dark(mPlot);
     const auto light = QCPTheme::light(mPlot);
-    mPlot->setTheme(dark.get());
+    mPlot->setTheme(dark);
     QCOMPARE(text->color(), QColor(Qt::red));
-    mPlot->setTheme(light.get());
+    mPlot->setTheme(light);
     QCOMPARE(text->color(), QColor(Qt::red));
     mPlot->setTheme(nullptr);
 }
@@ -349,10 +349,10 @@ void TestTheme::unsetTextColourFollowsTheTheme()
     auto text = mPlot->axisRect()->text(QCP::Pixels { 10, 10 }, QStringLiteral("t"));
     const auto dark = QCPTheme::dark(mPlot);
     const auto light = QCPTheme::light(mPlot);
-    mPlot->setTheme(dark.get());
+    mPlot->setTheme(dark);
     QCOMPARE(text->color(), dark->foreground());
     QCOMPARE(text->selectedColor(), dark->selection());
-    mPlot->setTheme(light.get());
+    mPlot->setTheme(light);
     QCOMPARE(text->color(), light->foreground());
     mPlot->setTheme(nullptr);
 }
@@ -380,7 +380,7 @@ void TestTheme::aTextColourReachesThePicture()
 
     const auto dark = QCPTheme::dark(mPlot);
     const auto light = QCPTheme::light(mPlot);
-    mPlot->setTheme(dark.get());
+    mPlot->setTheme(dark);
     const QImage darkShot = mPlot->toPixmap(240, 200).toImage();
     QVERIFY2(holdsColour(darkShot, pixelBox(*red), QColor(Qt::red)),
              "a text given red draws red on a dark theme");
@@ -389,7 +389,7 @@ void TestTheme::aTextColourReachesThePicture()
     QVERIFY2(brightest(darkShot, pixelBox(*unset)) > 190,
              "no dark ink inside it: it did not keep the light theme's colour");
 
-    mPlot->setTheme(light.get());
+    mPlot->setTheme(light);
     const QImage lightShot = mPlot->toPixmap(240, 200).toImage();
     QVERIFY2(holdsColour(lightShot, pixelBox(*red), QColor(Qt::red)),
              "a text given red keeps it on a light theme");
@@ -423,13 +423,13 @@ void TestTheme::aRichTextFollowsTheColour()
     const QRect topHalf(0, 0, 240, 100), bottomHalf(0, 100, 240, 100);
     const auto dark = QCPTheme::dark(mPlot);
     const auto light = QCPTheme::light(mPlot);
-    mPlot->setTheme(dark.get());
+    mPlot->setTheme(dark);
     const QImage darkShot = mPlot->toPixmap(240, 200).toImage();
     QVERIFY2(holdsColour(darkShot, topHalf, dark->foreground()),
              "html given no colour draws the theme foreground");
     QVERIFY2(holdsColour(darkShot, bottomHalf, QColor(Qt::red)), "html given red draws red");
 
-    mPlot->setTheme(light.get());
+    mPlot->setTheme(light);
     const QImage lightShot = mPlot->toPixmap(240, 200).toImage();
     QVERIFY2(holdsColour(lightShot, topHalf, light->foreground()),
              "html follows the light theme too");
@@ -440,7 +440,7 @@ void TestTheme::anInvalidTextColourFollowsTheThemeAgain()
 {
     auto text = mPlot->axisRect()->text(QCP::Pixels { 10, 10 }, QStringLiteral("t"));
     const auto dark = QCPTheme::dark(mPlot);
-    mPlot->setTheme(dark.get());
+    mPlot->setTheme(dark);
 
     text->setColor(Qt::red);
     QCOMPARE(text->color(), QColor(Qt::red));
@@ -468,7 +468,7 @@ void TestTheme::aColourGivenOffAPlotIsKeptWhenPlaced()
 {
     const auto dark = QCPTheme::dark(mPlot);
     const auto light = QCPTheme::light(mPlot);
-    mPlot->setTheme(dark.get());
+    mPlot->setTheme(dark);
 
     auto text = std::make_unique<QCPItemText>();
     text->setColor(Qt::black);
@@ -478,7 +478,7 @@ void TestTheme::aColourGivenOffAPlotIsKeptWhenPlaced()
     QCOMPARE(placed->color(), QColor(Qt::black));
     QCOMPARE(placed->selectedColor(), QColor(Qt::blue));
 
-    mPlot->setTheme(light.get());
+    mPlot->setTheme(light);
     QCOMPARE(placed->color(), QColor(Qt::black));
     QCOMPARE(placed->selectedColor(), QColor(Qt::blue));
     mPlot->setTheme(nullptr);
@@ -488,12 +488,12 @@ void TestTheme::aColourEqualToTheThemeIsKeptAcrossASwitch()
 {
     const auto dark = QCPTheme::dark(mPlot);
     const auto light = QCPTheme::light(mPlot);
-    mPlot->setTheme(dark.get());
+    mPlot->setTheme(dark);
     const auto text = mPlot->axisRect()->text(QCP::Pixels { 10, 10 }, QStringLiteral("t"));
     text->setColor(dark->foreground());
     text->setSelectedColor(dark->selection());
 
-    mPlot->setTheme(light.get());
+    mPlot->setTheme(light);
     QCOMPARE(text->color(), dark->foreground());
     QCOMPARE(text->selectedColor(), dark->selection());
     mPlot->setTheme(nullptr);

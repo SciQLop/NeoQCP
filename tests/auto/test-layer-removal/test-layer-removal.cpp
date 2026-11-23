@@ -23,7 +23,7 @@ void TestLayerRemoval::removeLayerThenReplotDoesNotCrash()
     graph->setLayer(QLatin1String("extra"));
     graph->setData({0, 1, 2}, {0, 1, 0});
     mPlot->replot();
-    QVERIFY(mPlot->removeLayer(mPlot->layer(QLatin1String("extra"))));
+    QVERIFY(mPlot->removeLayer(QCPHandle<QCPLayer>(mPlot->layer(QLatin1String("extra")))));
     mPlot->replot();
     mPlot->replot();
     QVERIFY(true);

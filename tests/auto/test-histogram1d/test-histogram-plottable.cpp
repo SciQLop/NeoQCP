@@ -878,7 +878,7 @@ void removeOn(QCustomPlot* plot, QCPHistogram* h, Signal signal)
         h, signal, plot,
         [plot, alive = QPointer<QCPHistogram>(h)] {
             if (alive)
-                plot->removePlottable(alive);
+                plot->removePlottable(QCPHandle<QCPPlottable>(alive));
         },
         Qt::SingleShotConnection);
 }

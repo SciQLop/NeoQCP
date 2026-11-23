@@ -56,7 +56,7 @@ QCPLayer* layerAbove(QCustomPlot* plot, QCPLayer* base)
     const QString name = base->name() + QLatin1String(".intervals-labels");
     if (QCPLayer* existing = plot->layer(name))
         return existing;
-    if (!plot->addLayer(name, base, QCustomPlot::limAbove))
+    if (!plot->addLayer(name, QCPHandle<QCPLayer>(base), QCustomPlot::limAbove))
         return base;
     QCPLayer* created = plot->layer(name);
     // Its own paint buffer, not merged with the (logically adjacent) base layer's:

@@ -191,7 +191,7 @@ void TestRSpan::fillDragSlotDeletingTheSpanIsSafe()
     mPlot->replot();
     QSignalSpy valueChanges(span, &QCPItemRSpan::valueRangeChanged);
     connect(span, &QCPItemRSpan::keyRangeChanged, mPlot,
-            [this, span] { QVERIFY(mPlot->removeItem(span)); });
+            [this, span] { QVERIFY(mPlot->removeItem(QCPHandle<QCPItem>(span))); });
     const QPoint from(qRound(mPlot->xAxis->coordToPixel(5)), qRound(mPlot->yAxis->coordToPixel(5)));
     sendMouse(mPlot, QEvent::MouseButtonPress, from, Qt::LeftButton);
     sendMouse(mPlot, QEvent::MouseMove, from + QPoint(20, 20), Qt::LeftButton);

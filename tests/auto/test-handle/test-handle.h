@@ -91,4 +91,6 @@ private slots:
     void gettersChainTheirSetters();
     void everyGetterChainsItsOwnSetters();
     void aNewAxisPaintsOnTheFirstReplot();
+
+    void thePlotOwnershipTakesHandles();
 };

@@ -660,7 +660,7 @@ void Benchmark::QCPItems_RemoveEach10k()
     QBENCHMARK_ONCE
     {
         for (int index : order)
-            mPlot->removeItem(items[index]);
+            mPlot->removeItem(QCPHandle<QCPItem>(items[index]));
     }
 }
 

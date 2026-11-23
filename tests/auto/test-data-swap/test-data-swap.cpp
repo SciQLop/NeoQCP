@@ -526,7 +526,7 @@ void TestDataSwap::commitRemovingAPlottableStillCommitsTheOthers()
         using PendingStub::PendingStub;
         bool commitPendingData() override
         {
-            parentPlot()->removePlottable(this);
+            parentPlot()->removePlottable(QCPHandle<QCPPlottable>(this));
             return true;
         }
     };

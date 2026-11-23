@@ -82,6 +82,26 @@ concept PublicSystemToAddTo = requires(Area& area) { area.systemToAddTo(); };
 
 template <typename Plottable>
 concept PublicDependentLayersRaw = requires(Plottable& plottable) { plottable.dependentLayersRaw(); };
+
+// A pointer no longer reaches the plot's ownership functions: each of these takes a handle. The
+// arguments are dependent, so a spelling that is gone is a substitution failure, not an error.
+template <typename Plot>
+constexpr bool aPlotTakesNoRawOwnershipArgument()
+{
+    return !requires(Plot& plot, QCPTheme* theme) { plot.setTheme(theme); }
+        && !requires(Plot& plot, QCPSelectionRect* rect) { plot.setSelectionRect(rect); }
+        && !requires(Plot& plot, QCPPlottable* plottable) { plot.removePlottable(plottable); }
+        && !requires(Plot& plot, QCPPlottableGroup* group) { plot.removePlottableGroup(group); }
+        && !requires(Plot& plot, QCPGraph* graph) { plot.removeGraph(graph); }
+        && !requires(Plot& plot, QCPItem* item) { plot.removeItem(item); }
+        && !requires(const Plot& plot, QCPPlottable* plottable) { plot.hasPlottable(plottable); }
+        && !requires(const Plot& plot, QCPItem* item) { plot.hasItem(item); }
+        && !requires(Plot& plot, QCPLayer* layer) { plot.setCurrentLayer(layer); }
+        && !requires(Plot& plot, QCPLayer* layer) { plot.removeLayer(layer); }
+        && !requires(Plot& plot, QCPLayer* layer, QCPLayer* other) { plot.moveLayer(layer, other); }
+        && !requires(Plot& plot, QCPLayer* layer) { plot.addLayer(QStringLiteral("x"), layer); }
+        && !requires(Plot& plot, QCPAxis* axis) { plot.addGraph(axis, axis); };
+}
 } // namespace
 
 static_assert(!RawPointerMakesAHandle<QCPAxis>);
@@ -477,7 +497,7 @@ void TestHandle::thePlotHandsOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().selectedGraphs()),
                                  QList<QCPHandle<QCPGraph>>>);
     static_assert(
-        std::is_same_v<decltype(std::declval<Plot&>().removeGraph(std::declval<QCPGraph*>())),
+        std::is_same_v<decltype(std::declval<Plot&>().removeGraph(QCPHandle<QCPGraph>(std::declval<QCPGraph*>()))),
                        bool>);
 
     // H-3: the returns that are not QObjects.
@@ -543,7 +563,7 @@ void TestHandle::addGraphReturnsTheSameHandleAsAdd()
     auto chained = plot.addGraph().setName("chained");
     QCOMPARE(chained->name(), QString("chained"));
     QCOMPARE(plot.graph().get(), chained.get());
-    QVERIFY(plot.removeGraph(chained));
+    QVERIFY(plot.removeGraph(QCPHandle<QCPGraph>(chained)));
     QCOMPARE(plot.graph(1), added.get());
     QCOMPARE(plot.plottable(0).get(), static_cast<QCPPlottable*>(graph));
     QCOMPARE(plot.plottable(1).get(), static_cast<QCPPlottable*>(added.get()));
@@ -2071,7 +2091,7 @@ void TestHandle::removeLayerThroughHandle()
     QVERIFY(plot.layer(0) == last);
 
     // the plot API refuses it the same way: the rule lives in removeLayer, not in the handle
-    QVERIFY(!plot.removeLayer(last));
+    QVERIFY(!plot.removeLayer(QCPHandle<QCPLayer>(last)));
     QCOMPARE(gMisuses, 2);
     QCOMPARE(plot.layerCount(), 1);
     plot.replot();
@@ -2342,4 +2362,64 @@ void TestHandle::aNewAxisPaintsOnTheFirstReplot()
     const QRect band(rect->rect().right() + 1, rect->rect().top(), marginAfter - 2,
                      rect->rect().height());
     QVERIFY2(inkIn(image, band) > 20, "the new axis drew nothing on its first replot");
+}
+
+void TestHandle::thePlotOwnershipTakesHandles()
+{
+    static_assert(aPlotTakesNoRawOwnershipArgument<QCustomPlot>());
+
+    QCustomPlot plot;
+    QCOMPARE(gMisuses, 0);
+
+    const QCPHandle<QCPTheme> original = plot.theme();
+    QVERIFY(original);
+    QCPHandle<QCPTheme> doomedTheme(new QCPTheme(&plot));
+    delete doomedTheme.get();
+    plot.setTheme(doomedTheme);
+    QCOMPARE(gMisuses, 1);
+    QCOMPARE(plot.theme(), original);
+    plot.setTheme(nullptr);
+    QVERIFY(plot.theme());
+    QCOMPARE(gMisuses, 1);
+
+    const QCPHandle<QCPSelectionRect> rect = plot.selectionRect();
+    QVERIFY(rect);
+    QCPHandle<QCPSelectionRect> doomedRect(new QCPSelectionRect(&plot));
+    delete doomedRect.get();
+    plot.setSelectionRect(QCPHandle<QCPSelectionRect>(doomedRect));
+    QCOMPARE(gMisuses, 2);
+    QCOMPARE(plot.selectionRect(), rect);
+    plot.setSelectionRect(nullptr);
+    QVERIFY(!plot.selectionRect());
+    QCOMPARE(gMisuses, 2);
+
+    const auto graph = plot.addGraph(plot.xAxis, plot.yAxis2);
+    QVERIFY(graph);
+    QVERIFY(graph->keyAxis() == plot.xAxis.get());
+    QVERIFY(plot.hasPlottable(graph));
+    const auto group = plot.addPlottableGroup(QStringLiteral("members"));
+    QVERIFY(group);
+    QVERIFY(plot.removePlottableGroup(group));
+    QVERIFY(plot.removeGraph(graph));
+    QVERIFY(!plot.hasPlottable(graph));
+    QCOMPARE(gMisuses, 2);
+    QVERIFY(!plot.removeGraph(graph));
+    QCOMPARE(gMisuses, 3);
+
+    const auto item = plot.add<QCPItemText>();
+    QVERIFY(plot.hasItem(item));
+    QVERIFY(plot.removeItem(item));
+    QVERIFY(!plot.hasItem(item));
+    QVERIFY(!plot.removeItem(item));
+    QCOMPARE(gMisuses, 4);
+
+    QVERIFY(plot.addLayer(QStringLiteral("extra"), nullptr));
+    QVERIFY(plot.setCurrentLayer(plot.layer(QStringLiteral("extra"))));
+    QVERIFY(plot.moveLayer(plot.layer(QStringLiteral("extra")),
+                           plot.layer(QStringLiteral("main"))));
+    const QCPHandle<QCPLayer> extra = plot.layer(QStringLiteral("extra"));
+    QVERIFY(extra);
+    QVERIFY(plot.removeLayer(extra));
+    QVERIFY(!plot.setCurrentLayer(extra));
+    QCOMPARE(gMisuses, 5);
 }

@@ -872,7 +872,7 @@ void removeOn(Plottable* plottable, Signal signal)
 {
   QCustomPlot* plot = plottable->parentPlot();
   QObject::connect(plottable, signal, plot,
-                   [plot, plottable] { QVERIFY(plot->removePlottable(plottable)); },
+                   [plot, plottable] { QVERIFY(plot->removePlottable(QCPHandle<QCPPlottable>(plottable))); },
                    Qt::SingleShotConnection);
 }
 
@@ -905,7 +905,7 @@ void colourSettersSurviveADeletingSlot(QCustomPlot* plot)
 
 void TestColorMap::QCPColorMap2_colourSlotDeletingTheMapIsSafe()
 {
-  QVERIFY(mPlot->removePlottable(mColorMap));
+  QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(mColorMap)));
   colourSettersSurviveADeletingSlot<QCPColorMap2>(mPlot);
 }
 
@@ -913,7 +913,7 @@ void TestColorMap::QCPColorMap2_colourSlotDeletingTheMapIsSafe()
 // scale changes in one emission scope both arrive as the last of them.
 void TestColorMap::QCPColorMap2_dataScaleSignalCarriesTheCurrentScale()
 {
-  QVERIFY(mPlot->removePlottable(mColorMap));
+  QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(mColorMap)));
   auto* cm = mPlot->add<QCPColorMap2>().get();
   QVector<QCPScale> heard;
   connect(cm, &QCPColorMap2::dataScaleChanged, mPlot,
@@ -931,7 +931,7 @@ void TestColorMap::QCPColorMap2_dataScaleSignalCarriesTheCurrentScale()
 
 void TestColorMap::QCPHistogram2D_colourSlotDeletingTheMapIsSafe()
 {
-  QVERIFY(mPlot->removePlottable(mColorMap));
+  QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(mColorMap)));
   colourSettersSurviveADeletingSlot<QCPHistogram2D>(mPlot);
 }
 
@@ -964,7 +964,7 @@ void TestColorMap::QCPColorScale_rangeSlotDeletingTheScaleIsSafe()
 // tall strip there instead.
 void TestColorMap::colourMap2HonoursAVerticalKeyAxis()
 {
-  QVERIFY(mPlot->removePlottable(mColorMap));
+  QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(mColorMap)));
   mPlot->resize(200, 200);
   mPlot->axisRect()->setAutoMargins(QCP::msNone);
   mPlot->axisRect()->setMargins(QMargins(0, 0, 0, 0));
@@ -1002,7 +1002,7 @@ void TestColorMap::colourMap2HonoursAVerticalKeyAxis()
 // take that job for done and draw the 4x4 image (seen on macOS CI, where the job was slower).
 void TestColorMap::colourMap2ExportWaitsForNoJobOfItsSize()
 {
-  QVERIFY(mPlot->removePlottable(mColorMap));
+  QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(mColorMap)));
   mPlot->resize(200, 200);
   mPlot->axisRect()->setAutoMargins(QCP::msNone);
   mPlot->axisRect()->setMargins(QMargins(0, 0, 0, 0));
@@ -1041,7 +1041,7 @@ void TestColorMap::colourMap2ExportWaitsForNoJobOfItsSize()
 // job, or for good if none follows.
 void TestColorMap::colourMap2KeepsTheExportsImageOverAnOlderJob()
 {
-  QVERIFY(mPlot->removePlottable(mColorMap));
+  QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(mColorMap)));
   mPlot->resize(200, 200);
   mPlot->xAxis->setRange(0, 7);
   mPlot->yAxis->setRange(0, 1);
@@ -1073,7 +1073,7 @@ void TestColorMap::colourMap2KeepsTheExportsImageOverAnOlderJob()
 // lower is the screen's top-left, one cell tall and two cells wide.
 void TestColorMap::histogram2dHonoursAVerticalKeyAxis()
 {
-  QVERIFY(mPlot->removePlottable(mColorMap));
+  QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(mColorMap)));
   mPlot->resize(200, 200);
   mPlot->axisRect()->setAutoMargins(QCP::msNone);
   mPlot->axisRect()->setMargins(QMargins(0, 0, 0, 0));
@@ -1110,7 +1110,7 @@ void TestColorMap::histogram2dHonoursAVerticalKeyAxis()
 // orientation, or every label lands at a swapped coordinate on a vertical key axis.
 void TestColorMap::contourLabelsFollowAVerticalKeyAxis()
 {
-  QVERIFY(mPlot->removePlottable(mColorMap));
+  QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(mColorMap)));
   auto* hist = mPlot->axisRect()->add<QCPHistogram2D>(mPlot->yAxis, mPlot->xAxis).get();
   hist->setBins(3, 2);
   const double keyOfColumn[3] = { 1.0, 11.0, 21.0 };
@@ -1163,7 +1163,7 @@ void TestColorMap::contourLabelsFollowAVerticalKeyAxis()
 // A taken colour map drops its plot's scale, and joins the scale of the rect it is added to.
 void TestColorMap::colourMap2JoinsItsNewPlotsScaleWhenAdded()
 {
-  QVERIFY(mPlot->removePlottable(mColorMap)); // the fixture's map shares the rect's scale
+  QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(mColorMap))); // the fixture's map shares the rect's scale
   auto* map = mPlot->add<QCPColorMap2>().get();
   const auto oldScale = mPlot->axisRect()->colorScale();
   QVERIFY(oldScale);
@@ -1851,7 +1851,7 @@ void TestColorMap::theHotCellLandsInItsCornerOnEveryAxisLayout()
     QVERIFY2(qGray(exported.pixel(area.left() + area.right() - x, y)) < 50, layout.name);
     QVERIFY2(qGray(exported.pixel(x, area.top() + area.bottom() - y)) < 50, layout.name);
 
-    QVERIFY(mPlot->removePlottable(map));
+    QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(map)));
     keyAxis->setRangeReversed(false);
     valueAxis->setRangeReversed(false);
   }

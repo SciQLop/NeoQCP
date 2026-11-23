@@ -202,7 +202,7 @@ void removeAxis(QObject* object)
 void removePlottable(QObject* object)
 {
     auto* plottable = qobject_cast<QCPPlottable*>(object);
-    QVERIFY(plottable->parentPlot()->removePlottable(plottable));
+    QVERIFY(plottable->parentPlot()->removePlottable(QCPHandle<QCPPlottable>(plottable)));
 }
 
 template <typename T>
@@ -1304,7 +1304,7 @@ const QVector<Writer>& writers()
           {
               auto* plot = qobject_cast<QCustomPlot*>(o);
               if (QCPLayer* doomed = plot->layer(QStringLiteral("doomed")))
-                  (void)plot->removeLayer(doomed); // the moved layer shows the removal
+                  (void)plot->removeLayer(QCPHandle<QCPLayer>(doomed)); // the moved layer shows the removal
           },
           { "currentLayer" },
           { } },
@@ -1393,7 +1393,7 @@ const QVector<Writer>& writers()
           {
               QCustomPlot* plot = qobject_cast<QCPPlottableGroup*>(o)->parentPlot().get();
               if (plot->plottableCount() > 0)
-                  (void)plot->removePlottable(plot->plottable(0).get());
+                  (void)plot->removePlottable(QCPHandle<QCPPlottable>(plot->plottable(0).get()));
           },
           { "visible" },
           { "name" } },
@@ -1614,7 +1614,7 @@ const QVector<Writer>& writers()
           {
               static QCPTheme dark; // outlives every plot of the test run
               dark.setBackground(Qt::black);
-              qobject_cast<QCustomPlot*>(o)->setTheme(&dark);
+              qobject_cast<QCustomPlot*>(o)->setTheme(QCPHandle<QCPTheme>(&dark));
           },
           { "themeBackground" },
           { } },
@@ -1886,8 +1886,8 @@ void TestMetaSurface::themeSlotDeletingThePlot()
     auto survivor = newPlot();
     if (shared)
     {
-        doomed->setTheme(&external);
-        survivor->setTheme(&external);
+        doomed->setTheme(QCPHandle<QCPTheme>(&external));
+        survivor->setTheme(QCPHandle<QCPTheme>(&external));
     }
     QCPTheme* theme = doomed->theme().get();
     QSignalSpy survivorTheme(survivor.get(), &QCustomPlot::themeChanged);
@@ -2221,7 +2221,7 @@ const QVector<Deleting>& deletingWriters()
           [](QCustomPlot& plot)
           { plot.findChild<QCPItemRSpan*>()->leftEdge->set(QCP::Pixels { 5, 5 }); } },
         { "QCustomPlot::removePlottable", armedOnTheLegendOfTwo,
-          [](QCustomPlot& plot) { (void)plot.removePlottable(plot.plottable(0).get()); } },
+          [](QCustomPlot& plot) { (void)plot.removePlottable(QCPHandle<QCPPlottable>(plot.plottable(0).get())); } },
         { "QCustomPlot::clearPlottables", armedOnTheLegendOfTwo,
           [](QCustomPlot& plot) { plot.clearPlottables(); } },
         { "QCustomPlot::removeGraph", armedOnTheLegendOfTwo,
@@ -3099,15 +3099,15 @@ const QVector<InvokableRow>& invokables()
         { &QCustomPlot::staticMetaObject, "requestDataSwap()" },
         { &QCustomPlot::staticMetaObject, "removePlottable(int)" },
         { &QCustomPlot::staticMetaObject, "clearPlottables()" },
-        { &QCustomPlot::staticMetaObject, "removePlottableGroup(QCPPlottableGroup*)" },
+        { &QCustomPlot::staticMetaObject, "removePlottableGroup(QCPHandle<QCPPlottableGroup>)" },
         { &QCustomPlot::staticMetaObject, "removeGraph(int)" },
         { &QCustomPlot::staticMetaObject, "clearGraphs()" },
         { &QCustomPlot::staticMetaObject, "removeItem(int)" },
         { &QCustomPlot::staticMetaObject, "clearItems()" },
-        { &QCustomPlot::staticMetaObject, "addLayer(QString,QCPLayer*,QCustomPlot::LayerInsertMode)" },
-        { &QCustomPlot::staticMetaObject, "removeLayer(QCPLayer*)" },
+        { &QCustomPlot::staticMetaObject, "addLayer(QString,QCPHandle<QCPLayer>,QCustomPlot::LayerInsertMode)" },
+        { &QCustomPlot::staticMetaObject, "removeLayer(QCPHandle<QCPLayer>)" },
         { &QCustomPlot::staticMetaObject,
-          "moveLayer(QCPLayer*,QCPLayer*,QCustomPlot::LayerInsertMode)" },
+          "moveLayer(QCPHandle<QCPLayer>,QCPHandle<QCPLayer>,QCustomPlot::LayerInsertMode)" },
         { &QCustomPlot::staticMetaObject,
           "savePdf(QString,int,int,QCP::ExportPen,QString,QString)" },
         { &QCustomPlot::staticMetaObject,

@@ -29,7 +29,7 @@ public:
         connect(this, &QCPLayerable::layerChanged, this,
                 [this](QCPLayer*) {
                     if (QCustomPlot* plot = parentPlot())
-                        plot->removeItem(this);
+                        plot->removeItem(QCPHandle<QCPItem>(this));
                 });
     }
 };

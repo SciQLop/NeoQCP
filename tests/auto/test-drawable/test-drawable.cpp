@@ -2175,7 +2175,7 @@ void TestDrawable::removedAnchorItemDoesNotDangle()
 
     // The recording keeps a raw anchor pointer. Removing the item that owns it must invalidate
     // the recording: before the fix the next replay resolved a freed position (ASan UAF).
-    f.plot->removeItem(host);
+    f.plot->removeItem(QCPHandle<QCPItem>(host));
     shape->externalAnchor = shape->mAnchor; // the next recording names a live anchor
     f.plot->replot();
     QCOMPARE(shape->drawCalls, 2);

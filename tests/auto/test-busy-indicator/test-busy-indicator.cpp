@@ -405,7 +405,7 @@ void removeOnBusy(QCustomPlot* plot, QCPPlottable* p)
         p, &QCPPlottable::busyChanged, plot,
         [plot, alive = QPointer<QCPPlottable>(p)] {
             if (alive)
-                plot->removePlottable(alive);
+                plot->removePlottable(QCPHandle<QCPPlottable>(alive));
         },
         Qt::SingleShotConnection);
 }
@@ -439,7 +439,7 @@ void TestBusyIndicator::visuallyBusySlotRemovingThePlottableIsSafe()
     auto* g = mPlot->add<QCPGraph>().get();
     g->setBusyShowDelayMs(0);
     connect(g, &QCPPlottable::visuallyBusyChanged, mPlot,
-            [this, g] { QVERIFY(mPlot->removePlottable(g)); }, Qt::SingleShotConnection);
+            [this, g] { QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(g))); }, Qt::SingleShotConnection);
     g->setBusy(true);
     QTRY_COMPARE_WITH_TIMEOUT(mPlot->plottableCount(), 0, 2000);
 }

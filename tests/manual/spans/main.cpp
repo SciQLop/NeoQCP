@@ -32,7 +32,7 @@ int main(int argc, char* argv[])
 
     // connect delete
     QObject::connect(vspan, &QCPItemSpan::deleteRequested, [&]() {
-        plot.removeItem(vspan);
+        plot.removeItem(QCPHandle<QCPItem>(vspan));
         plot.replot();
     });
 

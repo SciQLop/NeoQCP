@@ -164,7 +164,7 @@ void TestSignalDelivery::removeLayerWhileIntervalsAddsLayer()
     auto* intervals = plot.add<QCPIntervals>(&lanes).get();
     plot.setCurrentLayer(QStringLiteral("main"));
     const int layerables = layerablesOnLayers(plot).size();
-    QVERIFY(plot.removeLayer(plot.layer(QStringLiteral("custom"))));
+    QVERIFY(plot.removeLayer(QCPHandle<QCPLayer>(plot.layer(QStringLiteral("custom")))));
     QVERIFY(intervals->layer());
     const QCPLayer* labels = plot.layer(intervals->layer()->name() + ".intervals-labels");
     QVERIFY(labels);
@@ -543,7 +543,7 @@ void TestSignalDelivery::plottableDestroyedSlotDeletingThePlotIsSafe()
     // deletion then reaches it again unless deletePlottable un-parents it first.
     connect(graph, &QObject::destroyed, plot, [plot] { delete plot; });
 
-    static_cast<void>(plot->removePlottable(graph));
+    static_cast<void>(plot->removePlottable(QCPHandle<QCPPlottable>(graph)));
 
     QVERIFY(!alive);
 }
@@ -555,7 +555,7 @@ void TestSignalDelivery::itemDestroyedSlotDeletingThePlotIsSafe()
     const QPointer<QCustomPlot> alive(plot);
     connect(item, &QObject::destroyed, plot, [plot] { delete plot; });
 
-    static_cast<void>(plot->removeItem(item));
+    static_cast<void>(plot->removeItem(QCPHandle<QCPItem>(item)));
 
     QVERIFY(!alive);
 }

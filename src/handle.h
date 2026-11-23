@@ -64,7 +64,10 @@ public:
     using Object = T;
 
     QCPHandle() = default;
-    explicit QCPHandle(T* object) : mObject(object) { requireQObject(); }
+    explicit QCPHandle(T* object) : mObject(object), mOnPurpose(object == nullptr)
+    {
+        requireQObject();
+    }
     // `QCPHandle<T> h = nullptr;` copy-initialises, like a QPointer (Opus M-2).
     QCPHandle(std::nullptr_t) : mObject(nullptr) { requireQObject(); }
 
@@ -72,7 +75,7 @@ public:
     // read through its public get().
     template <typename U>
         requires std::derived_from<U, T>
-    QCPHandle(const QCPHandle<U>& other) : mObject(other.get()) { }
+    QCPHandle(const QCPHandle<U>& other) : mObject(other.get()), mOnPurpose(other.isUnset()) { }
 
     // A handle converts implicitly to T*, like QPointer: 2.x code keeps compiling, and
     // QObject::connect(h, ...) reaches the object. It is null when the object is gone, so a handle
@@ -82,11 +85,17 @@ public:
 
     explicit operator bool() const { return !mObject.isNull(); }
 
+    //! Whether this handle names nothing on purpose (a `nullptr`, a default one) rather than having
+    //! lost its object: a setter that takes "unset" for an answer tells the two apart here, so a
+    //! handle whose object was deleted still gets its one misuse report.
+    [[nodiscard]] bool isUnset() const noexcept { return mObject.isNull() && mOnPurpose; }
+
     // QPointer's assignment. A raw pointer, nullptr, 0 and {} all take this operator: without a
     // separate nullptr_t overload the null spellings are not ambiguous (opencode I-2).
     QCPHandle& operator=(T* object)
     {
         mObject = object;
+        mOnPurpose = object == nullptr;
         return *this;
     }
     // A derived handle assigns to a base one (Opus I1). A base handle does not assign to a derived
@@ -96,6 +105,7 @@ public:
     QCPHandle& operator=(const QCPHandle<U>& other)
     {
         mObject = other.get();
+        mOnPurpose = other.isUnset();
         return *this;
     }
 
@@ -164,6 +174,9 @@ private:
     }
 
     QPointer<T> mObject;
+    // Set when the handle was given nothing on purpose; an object that dies afterwards leaves it
+    // false, which is how isUnset() tells the two apart.
+    bool mOnPurpose = true;
 };
 
 namespace qcp

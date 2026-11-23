@@ -301,7 +301,7 @@ void TestQCustomPlot::clickSlotDeletingTheGraphIsSafe()
   layOut(mPlot, QCP::iSelectPlottables);
   auto* g = flatGraph(mPlot);
   connect(g, &QCPPlottable::selectionChanged, mPlot,
-          [this, g] { QVERIFY(mPlot->removePlottable(g)); });
+          [this, g] { QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(g))); });
   clickAt(mPlot, pixelOf(mPlot, 5, 5));
   QCOMPARE(mPlot->plottableCount(), 0);
 }
@@ -313,7 +313,7 @@ void TestQCustomPlot::deselectSlotDeletingTheClickedGraphIsSafe()
   auto* clicked = flatGraph(mPlot, 8);
   selected->setSelection(QCPDataSelection(QCPDataRange(0, 3)));
   connect(selected, &QCPPlottable::selectionChanged, mPlot,
-          [this, clicked] { QVERIFY(mPlot->removePlottable(clicked)); });
+          [this, clicked] { QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(clicked))); });
   clickAt(mPlot, pixelOf(mPlot, 5, 8));
   QCOMPARE(mPlot->plottableCount(), 1);
   QVERIFY(!selected->selected());
@@ -327,7 +327,7 @@ void TestQCustomPlot::rectDeselectSlotDeletingACandidateIsSafe()
   auto* candidate = flatGraph(mPlot, 8);
   selected->setSelection(QCPDataSelection(QCPDataRange(0, 3)));
   connect(selected, &QCPPlottable::selectionChanged, mPlot,
-          [this, candidate] { QVERIFY(mPlot->removePlottable(candidate)); });
+          [this, candidate] { QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(candidate))); });
   dragFromTo(mPlot, pixelOf(mPlot, 1, 9), pixelOf(mPlot, 9, 7));
   QCOMPARE(mPlot->plottableCount(), 1);
 }
@@ -339,7 +339,7 @@ void TestQCustomPlot::clickSlotDeletingTheItemIsSafe()
   line->start->setCoords(2, 5);
   line->end->setCoords(8, 5);
   connect(line, &QCPItem::selectionChanged, mPlot,
-          [this, line] { QVERIFY(mPlot->removeItem(line)); });
+          [this, line] { QVERIFY(mPlot->removeItem(QCPHandle<QCPItem>(line))); });
   clickAt(mPlot, pixelOf(mPlot, 5, 5));
   QCOMPARE(mPlot->itemCount(), 0);
 }
@@ -470,7 +470,7 @@ template <typename Signal>
 void replaceRectOn(QCustomPlot* plot, Signal signal)
 {
   QObject::connect(plot->selectionRect(), signal, plot,
-                   [plot] { plot->setSelectionRect(new QCPSelectionRect(plot)); },
+                   [plot] { plot->setSelectionRect(QCPHandle<QCPSelectionRect>(new QCPSelectionRect(plot))); },
                    Qt::SingleShotConnection);
 }
 
@@ -544,8 +544,8 @@ void TestQCustomPlot::replacingADraggedSelectionRectFromItsCancelSlotIsSafe()
   startRubberBand(mPlot);
   auto* last = new QCPSelectionRect(mPlot);
   connect(mPlot->selectionRect(), &QCPSelectionRect::canceled, mPlot,
-          [this, last] { mPlot->setSelectionRect(last); }, Qt::SingleShotConnection);
-  mPlot->setSelectionRect(new QCPSelectionRect(mPlot));
+          [this, last] { mPlot->setSelectionRect(QCPHandle<QCPSelectionRect>(last)); }, Qt::SingleShotConnection);
+  mPlot->setSelectionRect(QCPHandle<QCPSelectionRect>(new QCPSelectionRect(mPlot)));
   QCOMPARE(mPlot->selectionRect(), last);
 }
 
@@ -579,7 +579,7 @@ void TestQCustomPlot::settingTheCurrentSelectionRectKeepsIt()
   layOut(mPlot, QCP::Interactions());
   mPlot->setSelectionRectMode(QCP::srmZoom);
   QCPSelectionRect* rect = mPlot->selectionRect();
-  mPlot->setSelectionRect(rect);
+  mPlot->setSelectionRect(QCPHandle<QCPSelectionRect>(rect));
   QCOMPARE(mPlot->selectionRect(), rect);
   QSignalSpy zooms(mPlot->xAxis, &QCPAxis::rangeChanged);
   dragFromTo(mPlot, pixelOf(mPlot, 2, 2), pixelOf(mPlot, 6, 6));
@@ -592,8 +592,8 @@ void TestQCustomPlot::cancelSlotReinstallingThePreviousRectZoomsOnce()
   startRubberBand(mPlot);
   QCPSelectionRect* original = mPlot->selectionRect();
   connect(original, &QCPSelectionRect::canceled, mPlot,
-          [this, original] { mPlot->setSelectionRect(original); }, Qt::SingleShotConnection);
-  mPlot->setSelectionRect(new QCPSelectionRect(mPlot));
+          [this, original] { mPlot->setSelectionRect(QCPHandle<QCPSelectionRect>(original)); }, Qt::SingleShotConnection);
+  mPlot->setSelectionRect(QCPHandle<QCPSelectionRect>(new QCPSelectionRect(mPlot)));
   QCOMPARE(mPlot->selectionRect(), original);
   sendMouse(mPlot, QEvent::MouseButtonRelease, pixelOf(mPlot, 2, 2), Qt::NoButton);
   QSignalSpy zooms(mPlot->xAxis, &QCPAxis::rangeChanged);
@@ -608,7 +608,7 @@ void TestQCustomPlot::cancelSlotDeletingThePlotWhileSettingARectIsSafe()
     delete mPlot;
     mPlot = nullptr;
   }, Qt::SingleShotConnection);
-  mPlot->setSelectionRect(new QCPSelectionRect(mPlot));
+  mPlot->setSelectionRect(QCPHandle<QCPSelectionRect>(new QCPSelectionRect(mPlot)));
   QCOMPARE(mPlot, nullptr);
 }
 
@@ -670,7 +670,7 @@ void TestQCustomPlot::rectSelectionKeepsThePlotOrder()
   right->setRange(0, 10);
 
   const auto add = [this](QCPAxis* key, QCPAxis* value, double keyAt) {
-    QCPGraph* graph = mPlot->addGraph(key, value);
+    QCPGraph* graph = mPlot->addGraph(QCPHandle<QCPAxis>(key), QCPHandle<QCPAxis>(value));
     graph->setData(QVector<double>{ keyAt - 1, keyAt, keyAt + 1 }, QVector<double>{ 5, 5, 5 });
     graph->setSelectable(QCP::stWhole);
     return graph;

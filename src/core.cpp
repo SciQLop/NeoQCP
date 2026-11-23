@@ -825,7 +825,13 @@ QCPHandle<QCPTheme> QCustomPlot::theme() const
     return QCPHandle<QCPTheme>(mTheme.data());
 }
 
-void QCustomPlot::setTheme(QCPTheme* theme)
+void QCustomPlot::setTheme(const QCPHandle<QCPTheme>& theme)
+{
+    QCP_CHECK_OR_RETURN(theme.isUnset() || theme, "the theme handle is dead");
+    setThemeRaw(theme.get());
+}
+
+void QCustomPlot::setThemeRaw(QCPTheme* theme)
 {
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
     QCPTheme* resolved = theme ? theme : ownedTheme();
@@ -1432,7 +1438,14 @@ void QCustomPlot::setSelectionRectMode(QCP::SelectionRectMode mode)
 
   \see setSelectionRectMode
 */
-void QCustomPlot::setSelectionRect(QCPSelectionRect* selectionRect)
+void QCustomPlot::setSelectionRect(const QCPHandle<QCPSelectionRect>& selectionRect)
+{
+    QCP_CHECK_OR_RETURN(selectionRect.isUnset() || selectionRect,
+                        "the selection rect handle is dead");
+    setSelectionRectRaw(selectionRect.get());
+}
+
+void QCustomPlot::setSelectionRectRaw(QCPSelectionRect* selectionRect)
 {
     if (selectionRect == mSelectionRect)
         return;
@@ -1774,16 +1787,17 @@ qcp::HandleFor<QCPPlottable> QCustomPlot::plottable()
 
   \see clearPlottables
 */
-bool QCustomPlot::removePlottable(QCPPlottable* plottable)
+bool QCustomPlot::removePlottable(const QCPHandle<QCPPlottable>& plottable)
 {
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
-    if (!mPlottables.contains(plottable))
+    QCP_CHECK_OR_RETURN(plottable, "the plottable handle is dead", false);
+    if (!mPlottables.contains(plottable.get()))
     {
         qDebug() << Q_FUNC_INFO
-                 << "plottable not in list:" << reinterpret_cast<quintptr>(plottable);
+                 << "plottable not in list:" << reinterpret_cast<quintptr>(plottable.get());
         return false;
     }
-    deletePlottable(plottable);
+    deletePlottable(plottable.get());
     return true;
 }
 
@@ -2177,7 +2191,7 @@ bool QCustomPlot::removePlottable(int index)
 {
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
     if (index >= 0 && index < mPlottables.size())
-        return removePlottable(mPlottables[index]);
+        return removePlottable(QCPHandle<QCPPlottable>(mPlottables[index]));
     else
     {
         qDebug() << Q_FUNC_INFO << "index out of bounds:" << index;
@@ -2212,12 +2226,13 @@ qcp::HandleFor<QCPPlottableGroup> QCustomPlot::addPlottableGroup(const QString& 
 
   Returns false if \a group isn't one of this plot's groups.
 */
-bool QCustomPlot::removePlottableGroup(QCPPlottableGroup* group)
+bool QCustomPlot::removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group)
 {
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
-    if (!mPlottableGroups.contains(group))
+    QCP_CHECK_OR_RETURN(group, "the plottable group handle is dead", false);
+    if (!mPlottableGroups.contains(group.get()))
         return false;
-    delete group;
+    delete group.get();
     return true;
 }
 
@@ -2289,9 +2304,9 @@ qcp::HandleFor<QCPPlottable> QCustomPlot::plottableAt(const QPointF& pos,
 /*!
   Returns whether this QCustomPlot instance contains the \a plottable.
 */
-bool QCustomPlot::hasPlottable(QCPPlottable* plottable) const
+bool QCustomPlot::hasPlottable(const QCPHandle<QCPPlottable>& plottable) const
 {
-    return mPlottables.contains(plottable);
+    return plottable && mPlottables.contains(plottable.get());
 }
 
 /*!
@@ -2353,28 +2368,29 @@ std::pair<QCPAxis*, QCPAxis*> QCustomPlot::axesForAdd() const
     return {keyAxes.first(), valueAxes.first()};
 }
 
-QCPGraphOps<QCPGraph> QCustomPlot::addGraph(QCPAxis* keyAxis, QCPAxis* valueAxis)
+QCPGraphOps<QCPGraph> QCustomPlot::addGraph(const QCPHandle<QCPAxis>& keyAxis,
+                                            const QCPHandle<QCPAxis>& valueAxis)
 {
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", {});
-    if (!keyAxis)
-        keyAxis = xAxis;
-    if (!valueAxis)
-        valueAxis = yAxis;
-    if (!keyAxis || !valueAxis)
+    QCP_CHECK_OR_RETURN(keyAxis.isUnset() || keyAxis, "the key axis handle is dead", {});
+    QCP_CHECK_OR_RETURN(valueAxis.isUnset() || valueAxis, "the value axis handle is dead", {});
+    QCPAxis* key = keyAxis ? keyAxis.get() : xAxis.get();
+    QCPAxis* value = valueAxis ? valueAxis.get() : yAxis.get();
+    if (!key || !value)
     {
         qDebug() << Q_FUNC_INFO
                  << "can't use default QCustomPlot xAxis or yAxis, because at least one is invalid "
                     "(has been deleted)";
         return {};
     }
-    if (keyAxis->parentPlot() != this || valueAxis->parentPlot() != this)
+    if (key->parentPlot() != this || value->parentPlot() != this)
     {
         qDebug() << Q_FUNC_INFO
                  << "passed keyAxis or valueAxis doesn't have this QCustomPlot as parent";
         return {};
     }
 
-    auto newGraph = keyAxis->axisRect()->add<QCPGraph>(keyAxis, valueAxis);
+    auto newGraph = key->axisRect()->add<QCPGraph>(key, value);
     if (!newGraph)
         return { };
     newGraph->setName(QLatin1String("Graph ") + QString::number(mGraphs.size()));
@@ -2390,8 +2406,10 @@ QCPGraphOps<QCPGraph> QCustomPlot::addGraph(QCPAxis* keyAxis, QCPAxis* valueAxis
 
   \see clearGraphs
 */
-bool QCustomPlot::removeGraph(QCPGraph* graph)
+bool QCustomPlot::removeGraph(const QCPHandle<QCPGraph>& graph)
 {
+    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    QCP_CHECK_OR_RETURN(graph, "the graph handle is dead", false);
     return removePlottable(graph);
 }
 
@@ -2403,7 +2421,7 @@ bool QCustomPlot::removeGraph(int index)
 {
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
     if (index >= 0 && index < mGraphs.size())
-        return removeGraph(mGraphs[index]);
+        return removeGraph(QCPHandle<QCPGraph>(mGraphs[index]));
     else
         return false;
 }
@@ -2423,7 +2441,7 @@ int QCustomPlot::clearGraphs()
     const QCPEmissionScope scope(this);
     int c = mGraphs.size();
     while (!mGraphs.isEmpty())
-        (void)removeGraph(mGraphs.last());
+        (void)removeGraph(QCPHandle<QCPGraph>(mGraphs.last()));
     return c;
 }
 
@@ -2502,23 +2520,23 @@ qcp::HandleFor<QCPItem> QCustomPlot::item() const
 
   \see clearItems
 */
-bool QCustomPlot::removeItem(QCPItem* item)
+bool QCustomPlot::removeItem(const QCPHandle<QCPItem>& item)
 {
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
-    // One search, not contains() then removeOne(); it stays a search (not item->mRegisteredPlot)
-    // because the caller's pointer may already be dangling.
-    if (const qsizetype index = mItems.indexOf(item); index >= 0)
+    QCP_CHECK_OR_RETURN(item, "the item handle is dead", false);
+    // One search, not contains() then removeOne();
+    if (const qsizetype index = mItems.indexOf(item.get()); index >= 0)
     {
         // Unlisted first: a slot on destroyed() that calls removeItem or clearItems must find it gone.
         mItems.removeAt(index);
         item->mRegisteredPlot = nullptr;
         ++mItemsEpoch;
-        deleteHoldingReports(this, item);
+        deleteHoldingReports(this, item.get());
         return true;
     }
     else
     {
-        qDebug() << Q_FUNC_INFO << "item not in list:" << reinterpret_cast<quintptr>(item);
+        qDebug() << Q_FUNC_INFO << "item not in list:" << reinterpret_cast<quintptr>(item.get());
         return false;
     }
 }
@@ -2531,7 +2549,7 @@ bool QCustomPlot::removeItem(int index)
 {
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
     if (index >= 0 && index < mItems.size())
-        return removeItem(mItems[index]);
+        return removeItem(QCPHandle<QCPItem>(mItems[index]));
     else
     {
         qDebug() << Q_FUNC_INFO << "index out of bounds:" << index;
@@ -2624,9 +2642,9 @@ qcp::HandleFor<QCPItem> QCustomPlot::itemAt(const QPointF& pos, bool onlySelecta
 
   \see item
 */
-bool QCustomPlot::hasItem(QCPItem* item) const
+bool QCustomPlot::hasItem(const QCPHandle<QCPItem>& item) const
 {
-    return mItems.contains(item);
+    return item && mItems.contains(item.get());
 }
 
 /*!
@@ -2688,7 +2706,7 @@ QCPHandle<QCPLayer> QCustomPlot::currentLayer() const
 bool QCustomPlot::setCurrentLayer(const QString& name)
 {
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
-    if (QCPLayer* newCurrentLayer = layer(name))
+    if (const QCPHandle<QCPLayer> newCurrentLayer = layer(name))
     {
         return setCurrentLayer(newCurrentLayer);
     }
@@ -2707,7 +2725,13 @@ bool QCustomPlot::setCurrentLayer(const QString& name)
 
   \see addLayer, moveLayer, removeLayer
 */
-bool QCustomPlot::setCurrentLayer(QCPLayer* layer)
+bool QCustomPlot::setCurrentLayer(const QCPHandle<QCPLayer>& layer)
+{
+    QCP_CHECK_OR_RETURN(layer.isUnset() || layer, "the layer handle is dead", false);
+    return setCurrentLayerRaw(layer.get());
+}
+
+bool QCustomPlot::setCurrentLayerRaw(QCPLayer* layer)
 {
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
     if (!mLayers.contains(layer))
@@ -2747,18 +2771,20 @@ int QCustomPlot::layerCount() const
 
   \see layer, moveLayer, removeLayer
 */
-bool QCustomPlot::addLayer(const QString& name, QCPLayer* otherLayer,
+bool QCustomPlot::addLayer(const QString& name, const QCPHandle<QCPLayer>& otherLayer,
                            QCustomPlot::LayerInsertMode insertMode)
 {
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    QCP_CHECK_OR_RETURN(otherLayer.isUnset() || otherLayer, "the layer handle is dead", false);
     // A plain delete can remove every layer (removeLayer keeps one): the new one is then the only one.
     const bool onlyLayer = mLayers.isEmpty();
-    if (!otherLayer && !onlyLayer)
-        otherLayer = mLayers.last();
-    if (!onlyLayer && !mLayers.contains(otherLayer))
+    QCPLayer* below = otherLayer.get();
+    if (!below && !onlyLayer)
+        below = mLayers.last();
+    if (!onlyLayer && !mLayers.contains(below))
     {
         qDebug() << Q_FUNC_INFO << "otherLayer not a layer of this QCustomPlot:"
-                 << reinterpret_cast<quintptr>(otherLayer);
+                 << reinterpret_cast<quintptr>(below);
         return false;
     }
     if (layer(name))
@@ -2768,7 +2794,7 @@ bool QCustomPlot::addLayer(const QString& name, QCPLayer* otherLayer,
     }
 
     QCPLayer* newLayer = new QCPLayer(this, name);
-    mLayers.insert(onlyLayer ? 0 : otherLayer->index() + (insertMode == limAbove ? 1 : 0), newLayer);
+    mLayers.insert(onlyLayer ? 0 : below->index() + (insertMode == limAbove ? 1 : 0), newLayer);
     updateLayerIndices();
     setupPaintBuffers(); // associates new layer with the appropriate paint buffer
     // Buffers are matched to layers by index, so inserting a layer shifts later layers onto
@@ -2793,15 +2819,17 @@ bool QCustomPlot::addLayer(const QString& name, QCPLayer* otherLayer,
 
   \see layer, addLayer, moveLayer
 */
-bool QCustomPlot::removeLayer(QCPLayer* layer)
+bool QCustomPlot::removeLayer(const QCPHandle<QCPLayer>& layer)
 {
     const QCPEmissionScope scope(this);
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
-    QCP_CHECK_OR_RETURN(mLayers.contains(layer), "the layer is not a layer of this plot", false);
+    QCP_CHECK_OR_RETURN(layer, "the layer handle is dead", false);
+    QCP_CHECK_OR_RETURN(mLayers.contains(layer.get()), "the layer is not a layer of this plot",
+                        false);
     QCP_CHECK_OR_RETURN(mLayers.size() >= 2, "can't remove the plot's last layer", false);
 
-    unlistLayer(layer);
-    delete layer;
+    unlistLayer(layer.get());
+    delete layer.get();
     return true;
 }
 
@@ -2848,32 +2876,37 @@ void QCustomPlot::unlistLayer(QCPLayer* layer)
 
   \see layer, addLayer, moveLayer
 */
-bool QCustomPlot::moveLayer(QCPLayer* layer, QCPLayer* otherLayer,
+bool QCustomPlot::moveLayer(const QCPHandle<QCPLayer>& layer,
+                            const QCPHandle<QCPLayer>& otherLayer,
                             QCustomPlot::LayerInsertMode insertMode)
 {
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
-    if (!mLayers.contains(layer))
+    QCP_CHECK_OR_RETURN(layer, "the layer handle is dead", false);
+    QCP_CHECK_OR_RETURN(otherLayer, "the other layer handle is dead", false);
+    QCPLayer* moved = layer.get();
+    QCPLayer* other = otherLayer.get();
+    if (!mLayers.contains(moved))
     {
         qDebug() << Q_FUNC_INFO
-                 << "layer not a layer of this QCustomPlot:" << reinterpret_cast<quintptr>(layer);
+                 << "layer not a layer of this QCustomPlot:" << reinterpret_cast<quintptr>(moved);
         return false;
     }
-    if (!mLayers.contains(otherLayer))
+    if (!mLayers.contains(other))
     {
         qDebug() << Q_FUNC_INFO << "otherLayer not a layer of this QCustomPlot:"
-                 << reinterpret_cast<quintptr>(otherLayer);
+                 << reinterpret_cast<quintptr>(other);
         return false;
     }
 
-    if (layer->index() > otherLayer->index())
-        mLayers.move(layer->index(), otherLayer->index() + (insertMode == limAbove ? 1 : 0));
-    else if (layer->index() < otherLayer->index())
-        mLayers.move(layer->index(), otherLayer->index() + (insertMode == limAbove ? 0 : -1));
+    if (moved->index() > other->index())
+        mLayers.move(moved->index(), other->index() + (insertMode == limAbove ? 1 : 0));
+    else if (moved->index() < other->index())
+        mLayers.move(moved->index(), other->index() + (insertMode == limAbove ? 0 : -1));
 
     // invalidate the paint buffers that are responsible for the layers:
-    if (QSharedPointer<QCPAbstractPaintBuffer> pb = layer->mPaintBuffer.toStrongRef())
+    if (QSharedPointer<QCPAbstractPaintBuffer> pb = moved->mPaintBuffer.toStrongRef())
         pb->setInvalidated();
-    if (QSharedPointer<QCPAbstractPaintBuffer> pb = otherLayer->mPaintBuffer.toStrongRef())
+    if (QSharedPointer<QCPAbstractPaintBuffer> pb = other->mPaintBuffer.toStrongRef())
         pb->setInvalidated();
 
     updateLayerIndices();
@@ -6130,7 +6163,7 @@ void removeObject(QCPAxis& axis)
 void removeObject(QCPLayer& layer)
 {
     if (QCustomPlot* plot = layer.parentPlot())
-        plot->removeLayer(&layer);
+        plot->removeLayer(QCPHandle<QCPLayer>(&layer));
     else
         delete &layer;
 }

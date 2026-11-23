@@ -1,5 +1,7 @@
 #include "test-plottable-group.h"
 
+#include "misuse-recorder.h"
+
 void TestPlottableGroup::init()
 {
     mPlot = new QCustomPlot(nullptr);
@@ -104,7 +106,7 @@ void TestPlottableGroup::removedPlottableLeavesTheGroup()
     group->addMember(b);
     group->addMember(c);
 
-    QVERIFY(mPlot->removePlottable(a));
+    QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(a)));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QCOMPARE(qcp::pointers(group->members()), (QList<QCPPlottable*> { b, c }));
     QCOMPARE(mPlot->legend->itemCount(), 1);
@@ -137,7 +139,7 @@ void TestPlottableGroup::removingTheGroupGivesRowsBack()
     group->addMember(a);
     group->addMember(b);
 
-    QVERIFY(mPlot->removePlottableGroup(group));
+    QVERIFY(mPlot->removePlottableGroup(QCPHandle<QCPPlottableGroup>(group)));
     QVERIFY(!groupRow());
     QCOMPARE(plottableRows(), 1);
     QVERIFY(mPlot->legend->hasItemWithPlottable(a));
@@ -271,18 +273,24 @@ void TestPlottableGroup::deletingThePlotWithGroupsIsSafe()
 void TestPlottableGroup::membersChangedSlotMayRemoveAgain()
 {
     // removePlottable used to emit membersChanged before deleting: a slot removing the same
-    // plottable (or another one) re-entered it and the plottable was deleted twice.
+    // plottable (or another one) re-entered it and the plottable was deleted twice. The re-entry
+    // now hands a dead handle, which reports once and changes nothing.
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
     QCPGraph* a = mPlot->addGraph();
     QCPGraph* b = mPlot->addGraph();
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
     group->addMember(a);
     group->addMember(b);
     connect(group, &QCPPlottableGroup::membersChanged, this,
-            [this, a] { (void)mPlot->removePlottable(a); });
+            [this, a] { (void)mPlot->removePlottable(QCPHandle<QCPPlottable>(a)); });
 
-    QVERIFY(mPlot->removePlottable(a));
+    QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(a)));
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(test_misuse::calls.front().what, "the plottable handle is dead");
     QCOMPARE(mPlot->plottableCount(), 1);
     QCOMPARE(qcp::pointers(group->members()), QList<QCPPlottable*> { b });
+    qcp::setMisuseHandler(nullptr);
 }
 
 void TestPlottableGroup::visibilitySlotMayRemoveALaterMember()
@@ -292,7 +300,8 @@ void TestPlottableGroup::visibilitySlotMayRemoveALaterMember()
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
     group->addMember(a);
     group->addMember(b);
-    connect(a, &QCPLayerable::visibleChanged, this, [this, b] { (void)mPlot->removePlottable(b); });
+    connect(a, &QCPLayerable::visibleChanged, this,
+            [this, b] { (void)mPlot->removePlottable(QCPHandle<QCPPlottable>(b)); });
 
     group->setVisible(false); // must not touch the deleted b
     QCOMPARE(qcp::pointers(group->members()), QList<QCPPlottable*> { a });
@@ -305,7 +314,7 @@ void TestPlottableGroup::moveSurvivesASlotRemovingTheMember()
     QCPPlottableGroup* second = mPlot->addPlottableGroup("second");
     first->addMember(a);
     connect(first, &QCPPlottableGroup::membersChanged, this,
-            [this, a] { (void)mPlot->removePlottable(a); });
+            [this, a] { (void)mPlot->removePlottable(QCPHandle<QCPPlottable>(a)); });
 
     QVERIFY(second->addMember(a));
     QCOMPARE(mPlot->plottableCount(), 0);
@@ -319,7 +328,7 @@ void TestPlottableGroup::leavingDoesNotAddARowNeverThere()
     QCPGraph* a = mPlot->addGraph();
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
     group->addMember(a);
-    QVERIFY(mPlot->removePlottableGroup(group));
+    QVERIFY(mPlot->removePlottableGroup(QCPHandle<QCPPlottableGroup>(group)));
     QCOMPARE(mPlot->legend->itemCount(), 0);
 }
 
@@ -383,7 +392,7 @@ void TestPlottableGroup::foreignGroupIsNotRemoved()
 {
     QCustomPlot other;
     QPointer<QCPPlottableGroup> foreign(other.addPlottableGroup("f"));
-    QVERIFY(!mPlot->removePlottableGroup(foreign));
+    QVERIFY(!mPlot->removePlottableGroup(QCPHandle<QCPPlottableGroup>(foreign.data())));
     QVERIFY(foreign);
 }
 
@@ -391,10 +400,10 @@ void TestPlottableGroup::iconIsTheFirstVisibleMembers()
 {
     // A graph draws its legend icon per component: each has one column of data.
     QCPGraph* hidden = mPlot->addGraph();
-    hidden->setData({0, 1}, {0, 1});
+    hidden->setData({ 0, 1 }, { 0, 1 });
     hidden->setPen(QPen(Qt::red, 6));
     QCPGraph* shown = mPlot->addGraph();
-    shown->setData({0, 1}, {0, 1});
+    shown->setData({ 0, 1 }, { 0, 1 });
     shown->setPen(QPen(Qt::blue, 6));
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
     group->addMember(hidden);
@@ -404,8 +413,8 @@ void TestPlottableGroup::iconIsTheFirstVisibleMembers()
     mPlot->resize(400, 300);
     const QImage img = mPlot->toPixmap(400, 300).toImage();
     const QSize iconSize = mPlot->legend->iconSize();
-    const QPoint iconCentre = groupRow()->rect().topLeft()
-        + QPoint(iconSize.width() / 2, iconSize.height() / 2);
+    const QPoint iconCentre
+        = groupRow()->rect().topLeft() + QPoint(iconSize.width() / 2, iconSize.height() / 2);
     QCOMPARE(img.pixelColor(iconCentre), QColor(Qt::blue));
 }
 
@@ -420,8 +429,8 @@ void TestPlottableGroup::anEmptyGraphsIconIsItsPen()
     mPlot->resize(400, 300);
     const QImage img = mPlot->toPixmap(400, 300).toImage();
     const QSize iconSize = mPlot->legend->iconSize();
-    const QPoint iconCentre = groupRow()->rect().topLeft()
-        + QPoint(iconSize.width() / 2, iconSize.height() / 2);
+    const QPoint iconCentre
+        = groupRow()->rect().topLeft() + QPoint(iconSize.width() / 2, iconSize.height() / 2);
     QCOMPARE(img.pixelColor(iconCentre), QColor(Qt::blue));
 }
 
@@ -430,13 +439,15 @@ void TestPlottableGroup::anEmptyGraphsIconIsItsPen()
 void TestPlottableGroup::financialAndErrorBarIconsShowInTheGroupRow()
 {
     const QList<std::function<QCPPlottable*(QCustomPlot&)>> makers {
-        [](QCustomPlot& plot) -> QCPPlottable* {
+        [](QCustomPlot& plot) -> QCPPlottable*
+        {
             auto* financial = plot.add<QCPFinancial>().get();
             financial->setChartStyle(QCPFinancial::csOhlc);
             financial->setPen(QPen(Qt::darkGreen, 2));
             return financial;
         },
-        [](QCustomPlot& plot) -> QCPPlottable* {
+        [](QCustomPlot& plot) -> QCPPlottable*
+        {
             auto* bars = plot.add<QCPErrorBars>().get();
             bars->setPen(QPen(Qt::darkRed, 2));
             return bars;
@@ -449,7 +460,8 @@ void TestPlottableGroup::financialAndErrorBarIconsShowInTheGroupRow()
         QCPPlottable* plottable = make(plot);
         plottable->setName("member");
         const QSize iconSize = plot.legend->iconSize();
-        const auto iconAt = [&](const QCPLayoutElement* row) {
+        const auto iconAt = [&](const QCPLayoutElement* row)
+        {
             const QImage image = plot.toPixmap(400, 300).toImage(); // lays the legend out first
             return image.copy(QRect(row->rect().topLeft(), iconSize));
         };

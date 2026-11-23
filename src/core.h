@@ -156,9 +156,9 @@ class QCP_LIB_DECL QCustomPlot : public QRhiWidget
                    plottingHintsChanged)
     Q_PROPERTY(QCP::SelectionRectMode selectionRectMode READ selectionRectMode WRITE
                    setSelectionRectMode NOTIFY selectionRectModeChanged)
-    Q_PROPERTY(QCPSelectionRect* selectionRect READ selectionRect WRITE setSelectionRect NOTIFY
+    Q_PROPERTY(QCPSelectionRect* selectionRect READ selectionRect WRITE setSelectionRectRaw NOTIFY
                    selectionRectChanged)
-    Q_PROPERTY(QCPTheme* theme READ theme WRITE setTheme NOTIFY themeChanged)
+    Q_PROPERTY(QCPTheme* theme READ theme WRITE setThemeRaw NOTIFY themeChanged)
     Q_PROPERTY(bool skipReplotsWhenHidden READ skipReplotsWhenHidden WRITE setSkipReplotsWhenHidden
                    NOTIFY skipReplotsWhenHiddenChanged)
     Q_PROPERTY(bool itemIndexing READ itemIndexing WRITE setItemIndexing NOTIFY itemIndexingChanged)
@@ -167,7 +167,7 @@ class QCP_LIB_DECL QCustomPlot : public QRhiWidget
     Q_PROPERTY(int dataSwapMaxWaitMs READ dataSwapMaxWaitMs WRITE setDataSwapMaxWaitMs NOTIFY
                    dataSwapMaxWaitMsChanged)
     Q_PROPERTY(
-        QCPLayer* currentLayer READ currentLayer WRITE setCurrentLayer NOTIFY currentLayerChanged)
+        QCPLayer* currentLayer READ currentLayer WRITE setCurrentLayerRaw NOTIFY currentLayerChanged)
     /// \endcond
 
 public:
@@ -333,10 +333,15 @@ public:
     void setPlottingHint(QCP::PlottingHint hint, bool enabled = true);
     void setMultiSelectModifier(Qt::KeyboardModifier modifier);
     void setSelectionRectMode(QCP::SelectionRectMode mode);
-    void setSelectionRect(QCPSelectionRect* selectionRect);
+    //! Takes \a selectionRect over, deleting the one it replaces. A dead handle is one misuse and
+    //! changes nothing; `nullptr` leaves the plot without a selection rect.
+    void setSelectionRect(const QCPHandle<QCPSelectionRect>& selectionRect);
+    void setSelectionRect(std::nullptr_t) { setSelectionRectRaw(nullptr); }
     // theme:
     [[nodiscard]] QCPHandle<QCPTheme> theme() const;
-    void setTheme(QCPTheme* theme);
+    //! A dead handle is one misuse and changes nothing; `nullptr` goes back to the plot's own theme.
+    void setTheme(const QCPHandle<QCPTheme>& theme);
+    void setTheme(std::nullptr_t) { setThemeRaw(nullptr); }
     void applyTheme();
     [[nodiscard]] QColor themeBackground() const;
     void setThemeBackground(const QColor& color);
@@ -434,13 +439,13 @@ public:
     // plottable interface:
     [[nodiscard]] qcp::HandleFor<QCPPlottable> plottable(int index);
     [[nodiscard]] qcp::HandleFor<QCPPlottable> plottable();
-    [[nodiscard]] bool removePlottable(QCPPlottable* plottable);
+    [[nodiscard]] bool removePlottable(const QCPHandle<QCPPlottable>& plottable);
     Q_INVOKABLE [[nodiscard]] bool removePlottable(int index);
     Q_INVOKABLE int clearPlottables();
     [[nodiscard]] int plottableCount() const;
     // plottable groups: one legend row for several plottables (QCPPlottableGroup)
     qcp::HandleFor<QCPPlottableGroup> addPlottableGroup(const QString& name);
-    Q_INVOKABLE bool removePlottableGroup(QCPPlottableGroup* group);
+    Q_INVOKABLE bool removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group);
     [[nodiscard]] QList<QCPHandle<QCPPlottableGroup>> plottableGroups() const;
     [[nodiscard]] QList<QCPHandle<QCPPlottable>> selectedPlottables() const;
     template <class PlottableType>
@@ -448,7 +453,7 @@ public:
     plottableAt(const QPointF& pos, bool onlySelectable = false, int* dataIndex = nullptr) const;
     [[nodiscard]] qcp::HandleFor<QCPPlottable>
     plottableAt(const QPointF& pos, bool onlySelectable = false, int* dataIndex = nullptr) const;
-    [[nodiscard]] bool hasPlottable(QCPPlottable* plottable) const;
+    [[nodiscard]] bool hasPlottable(const QCPHandle<QCPPlottable>& plottable) const;
 
     // Creates a T the plot owns and returns its fluent handle (qcp::HandleFor<T>). What args mean
     // depends on T's family (qcp::Construct<T>, construct.h):
@@ -495,8 +500,9 @@ public:
     // waterfall ones included. addGraph returns the handle add<QCPGraph>() returns.
     [[nodiscard]] QCPGraphOps<QCPGraph> graph(int index) const;
     [[nodiscard]] QCPGraphOps<QCPGraph> graph() const;
-    QCPGraphOps<QCPGraph, void> addGraph(QCPAxis* keyAxis = nullptr, QCPAxis* valueAxis = nullptr);
-    [[nodiscard]] bool removeGraph(QCPGraph* graph);
+    QCPGraphOps<QCPGraph, void> addGraph(const QCPHandle<QCPAxis>& keyAxis = nullptr,
+                                         const QCPHandle<QCPAxis>& valueAxis = nullptr);
+    [[nodiscard]] bool removeGraph(const QCPHandle<QCPGraph>& graph);
     Q_INVOKABLE [[nodiscard]] bool removeGraph(int index);
     Q_INVOKABLE int clearGraphs();
     [[nodiscard]] int graphCount() const;
@@ -505,7 +511,7 @@ public:
     // item interface:
     [[nodiscard]] qcp::HandleFor<QCPItem> item(int index) const;
     [[nodiscard]] qcp::HandleFor<QCPItem> item() const;
-    [[nodiscard]] bool removeItem(QCPItem* item);
+    [[nodiscard]] bool removeItem(const QCPHandle<QCPItem>& item);
     Q_INVOKABLE [[nodiscard]] bool removeItem(int index);
     Q_INVOKABLE int clearItems();
     [[nodiscard]] int itemCount() const;
@@ -515,19 +521,21 @@ public:
                                                   bool onlySelectable = false) const;
     [[nodiscard]] qcp::HandleFor<QCPItem> itemAt(const QPointF& pos,
                                                  bool onlySelectable = false) const;
-    [[nodiscard]] bool hasItem(QCPItem* item) const;
+    [[nodiscard]] bool hasItem(const QCPHandle<QCPItem>& item) const;
 
     // layer interface:
     [[nodiscard]] QCPHandle<QCPLayer> layer(const QString& name) const;
     [[nodiscard]] QCPHandle<QCPLayer> layer(int index) const;
     [[nodiscard]] QCPHandle<QCPLayer> currentLayer() const;
     bool setCurrentLayer(const QString& name);
-    bool setCurrentLayer(QCPLayer* layer);
+    bool setCurrentLayer(const QCPHandle<QCPLayer>& layer);
     [[nodiscard]] int layerCount() const;
-    Q_INVOKABLE [[nodiscard]] bool addLayer(const QString& name, QCPLayer* otherLayer = nullptr,
+    Q_INVOKABLE [[nodiscard]] bool addLayer(const QString& name,
+                                            const QCPHandle<QCPLayer>& otherLayer = nullptr,
                                             LayerInsertMode insertMode = limAbove);
-    Q_INVOKABLE [[nodiscard]] bool removeLayer(QCPLayer* layer);
-    Q_INVOKABLE [[nodiscard]] bool moveLayer(QCPLayer* layer, QCPLayer* otherLayer,
+    Q_INVOKABLE [[nodiscard]] bool removeLayer(const QCPHandle<QCPLayer>& layer);
+    Q_INVOKABLE [[nodiscard]] bool moveLayer(const QCPHandle<QCPLayer>& layer,
+                                             const QCPHandle<QCPLayer>& otherLayer,
                                              LayerInsertMode insertMode = limAbove);
 
     // axis rect/layout interface:
@@ -641,6 +649,11 @@ private:
     // rescaleAxes() and its overload, landed on rescaleAxesWith: the margin, when the call gives
     // one rather than the axes' own (a slot signature takes no sentinel).
     void rescaleAxesWith(bool onlyVisiblePlottables, std::optional<double> margin);
+    // What the Q_PROPERTY WRITEs name: Qt's property system hands a pointer, the public setters
+    // take a handle and refuse a dead one.
+    void setSelectionRectRaw(QCPSelectionRect* selectionRect);
+    void setThemeRaw(QCPTheme* theme);
+    bool setCurrentLayerRaw(QCPLayer* layer);
     // Every axis of the plot's areas, in the layout's order: what rescaleAxes() walks and what the
     // replot fits.
     [[nodiscard]] QList<QPointer<QCPAxisBase>> allAxes() const;

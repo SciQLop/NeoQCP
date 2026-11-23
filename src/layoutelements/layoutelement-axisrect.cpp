@@ -498,7 +498,7 @@ void QCPAxisRect::removeDrawables()
             continue;
         if (!plot || plot->isBeingDestroyed()) // a destroyed slot took the plot
             return;
-        static_cast<void>(plot->removePlottable(plottable.get()));
+        static_cast<void>(plot->removePlottable(plottable));
     }
     for (const QCPHandle<QCPItem>& item : bound)
     {
@@ -506,7 +506,7 @@ void QCPAxisRect::removeDrawables()
             continue;
         if (!plot || plot->isBeingDestroyed())
             return;
-        static_cast<void>(plot->removeItem(item.get()));
+        static_cast<void>(plot->removeItem(item));
     }
 }
 
@@ -1471,12 +1471,12 @@ bool QCPAxisRect::makeOwnLayers(const QCPAxisRect* container)
     for (int i = 0; i < 3; ++i)
     {
         const QString name = base + QLatin1String(names[i]);
-        if (!mParentPlot->addLayer(name, below, QCustomPlot::limAbove))
+        if (!mParentPlot->addLayer(name, QCPHandle<QCPLayer>(below), QCustomPlot::limAbove))
         {
             // Half an inset is worse than none: the layers made before the failure go too.
             for (QCPLayer* layer : made)
                 if (layer)
-                    (void)mParentPlot->removeLayer(layer);
+                    (void)mParentPlot->removeLayer(QCPHandle<QCPLayer>(layer));
             qcp::reportMisuse(Q_FUNC_INFO,
                               "an inset cannot make its own layers: a layer of that name exists");
             return false;
@@ -1524,7 +1524,7 @@ void QCPAxisRect::removeOwnLayers()
                                                                     : QStringLiteral("main"));
     for (QCPLayer* layer : { mOwnLayers.axes.data(), mOwnLayers.data.data(), mOwnLayers.back.data() })
         if (layer)
-            (void)mParentPlot->removeLayer(layer);
+            (void)mParentPlot->removeLayer(QCPHandle<QCPLayer>(layer));
     mOwnLayers = { };
 }
 
