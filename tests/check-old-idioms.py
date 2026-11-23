@@ -47,6 +47,9 @@ PATTERNS = (
     # A theme is made for an owner that keeps it: the ownerless spelling (a factory call with no
     # argument, or an explicit nullptr) is the 2.x one, where the theme leaked unless you deleted it.
     r"\bQCPTheme::(?:light|dark)\(\s*(?:nullptr\s*)?\)",
+    # 3.0 takes a handle where 2.x took a plot object: an argument unwrapped with get() is the 2.x
+    # call spelled by hand, and one that still passes a raw pointer variable no longer compiles.
+    r"\b(?:setTheme|setSelectionRect|setCurrentLayer|setKeyAxis|setValueAxis|setSystem|removeLayer|removeAxis|removePlottable|removeGraph|removeItem|linkTo|setScaleRatio|setAxisRect|setAxes)\(\s*[\w.>\-()\[\]]*\.get\(\)",
 )
 
 # The 3.0 spellings the two dereference patterns above must let by, and the 2.x ones they must catch.
@@ -66,6 +69,12 @@ SELF_TEST = (
     ("customPlot->setTheme(QCPTheme::dark());", True),
     ("customPlot->setTheme(QCPTheme::light(nullptr));", True),
     ("customPlot->setTheme(QCPTheme::dark(customPlot));", False),
+    ("customPlot->setTheme(dark.get());", True),
+    ("customPlot->setTheme(dark);", False),
+    ("linked->linkTo(source.get());", True),
+    ("linked->linkTo(source);", False),
+    ("graph->setKeyAxis(axis.get());", True),
+    ("graph->setKeyAxis(axis);", False),
 )
 
 EXCEPTIONS = (
