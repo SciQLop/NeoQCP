@@ -96,6 +96,11 @@ void QCPHistogram2D::installTransform()
         });
 }
 
+QCPDataSourceOps QCPHistogram2D::dataSource() const
+{
+    return QCPDataSourceOps(const_cast<QCPHistogram2D*>(this), mDataSource.get());
+}
+
 void QCPHistogram2D::setDataSource(std::shared_ptr<QCPDataSource> source)
 {
     update();

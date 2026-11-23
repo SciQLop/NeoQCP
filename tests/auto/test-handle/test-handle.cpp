@@ -7,6 +7,7 @@
 #include <type_traits>
 #include <unordered_set>
 #include <utility>
+#include <vector>
 
 class TestHandleFwd;
 QCPHandle<TestHandleFwd> forwardDeclaredHandle();
@@ -839,7 +840,7 @@ void TestHandle::thePlottablesHandOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<QCPColorMapped&>().colorScale()),
                                  qcp::HandleFor<QCPColorScale>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPColorMap&>().data()),
-                                 QCPColorMapData*>); // H-3
+                                 QCPColorMapDataOps>); // H-3
     static_assert(std::is_same_v<decltype(std::declval<QCPIntervals&>().laneLayout()),
                                  QCPHandle<QCPLaneLayout>>);
     // G-4 (5c): the tracer follows a multigraph component.
@@ -1229,6 +1230,225 @@ void TestHandle::aPartHandleOfADeletedPlottableReportsOnce()
              test_misuse::calls[2].where.c_str());
     QVERIFY(!iface.sortKeyIsMainKey());
     QCOMPARE(test_misuse::calls.size(), size_t(4));
+}
+
+void TestHandle::theGraphDataSourcesArePartHandles()
+{
+    QCustomPlot plot;
+    auto graph = plot.add<QCPGraph>();
+    graph->setData(QVector<double> { 1, 2, 3 }, QVector<double> { 4, 5, 6 });
+    static_assert(std::is_same_v<decltype(graph->dataSource()),
+                                 QCPMultiDataSourceOps<QCPMultiDataSource>>);
+    static_assert(std::is_same_v<decltype(graph->drawnDataSource()),
+                                 QCPMultiDataSourceOps<const QCPMultiDataSource>>);
+    static_assert(std::is_base_of_v<QCPPartHandle<QCPGraph, QCPMultiDataSource>,
+                                    QCPMultiDataSourceOps<QCPMultiDataSource>>);
+    static_assert(
+        std::is_same_v<decltype(std::declval<QCPMultiDataSourceOps<QCPMultiDataSource>&>()
+                                    .setGapThreshold(0.0)),
+                       QCPMultiDataSourceOps<QCPMultiDataSource>&>);
+
+    QCPMultiDataSourceOps<QCPMultiDataSource> source = graph->dataSource();
+    QVERIFY(source);
+    QCOMPARE(source.owner(), graph.get());
+    QCOMPARE(source.columnCount(), 1);
+    QCOMPARE(source.size(), 3);
+    QVERIFY(!source.empty());
+    QCOMPARE(source.keyAt(1), 2.0);
+    QCOMPARE(source.valueAt(0, 1), 5.0);
+    bool found = false;
+    QCOMPARE(source.keyRange(found), QCPRange(1, 3));
+    QVERIFY(found);
+    QCOMPARE(source.valueRange(0, found), QCPRange(4, 6));
+    QVERIFY(found);
+    QVERIFY(source.findBegin(2.0) >= 0);
+    QVERIFY(source.gapThreshold() > 0.0);
+    source.setGapThreshold(0.5);
+    QCOMPARE(source.gapThreshold(), 0.5);
+    QCOMPARE(source->size(), 3);
+
+    QCPMultiDataSourceOps<const QCPMultiDataSource> drawn = graph->drawnDataSource();
+    QVERIFY(drawn);
+    QCOMPARE(drawn.owner(), graph.get());
+    QCOMPARE(drawn.size(), 3);
+    QCOMPARE(drawn.valueAt(0, 2), 6.0);
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::theColourMapDataIsAPartHandle()
+{
+    auto grid = std::make_unique<QCPColorMapData>(2, 3, QCPRange(0, 1), QCPRange(0, 2));
+    QCustomPlot plot;
+    auto map = plot.add<QCPColorMap>();
+    map->setData(grid.release(), false);
+    static_assert(std::is_same_v<decltype(map->data()), QCPColorMapDataOps>);
+    static_assert(std::is_base_of_v<QCPPartHandle<QCPColorMap, QCPColorMapData>,
+                                    QCPColorMapDataOps>);
+
+    QCPColorMapDataOps cells = map->data();
+    QVERIFY(cells);
+    QCOMPARE(cells.owner(), map.get());
+    QCOMPARE(cells.keySize(), 2);
+    QCOMPARE(cells.valueSize(), 3);
+    QCOMPARE(cells.keyRange(), QCPRange(0, 1));
+    QCOMPARE(cells.valueRange(), QCPRange(0, 2));
+    cells.setCell(0, 0, 1.5);
+    QCOMPARE(cells.cell(0, 0), 1.5);
+    QCOMPARE(cells.data(0.0, 0.0), 1.5);
+    QVERIFY(cells.dataBounds().contains(1.5));
+    QVERIFY(cells.rawData() != nullptr);
+    cells.recalculateDataBounds().fill(2.0);
+    QCOMPARE(cells.cell(1, 2), 2.0);
+    cells.setSize(4, 5).setAlpha(0, 0, 10);
+    QCOMPARE(cells->keySize(), 4);
+    QCOMPARE(cells->valueSize(), 5);
+    QCOMPARE(cells->alpha(0, 0), static_cast<unsigned char>(10));
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::theColourMap2GridIsAPartHandle()
+{
+    QCustomPlot plot;
+    auto map = plot.add<QCPColorMap2>();
+    map->setData(std::vector<double> { 0, 1, 0, 1 }, std::vector<double> { 0, 0, 1, 1 },
+                 std::vector<double> { 1, 2, 3, 4 });
+    static_assert(std::is_same_v<decltype(map->dataSource()), QCPDataSource2DOps>);
+    static_assert(std::is_base_of_v<QCPPartHandle<QCPColorMap2, QCPDataSource2D>,
+                                    QCPDataSource2DOps>);
+
+    QCPDataSource2DOps grid = map->dataSource();
+    QVERIFY(grid);
+    QCOMPARE(grid.owner(), map.get());
+    QCOMPARE(grid.xSize(), 4);
+    QCOMPARE(grid.ySize(), 1);
+    QVERIFY(grid.yIs2D());
+    QCOMPARE(grid.xAt(0), 0.0);
+    QCOMPARE(grid.xAt(1), 1.0);
+    QCOMPARE(grid.yAt(2, 0), 1.0);
+    QCOMPARE(grid.zAt(2, 0), 3.0);
+    bool found = false;
+    QCOMPARE(grid.xRange(found), QCPRange(0, 1));
+    QVERIFY(found);
+    QCOMPARE(grid.zRange(found), QCPRange(1, 4));
+    QVERIFY(found);
+    QVERIFY(grid.findXBegin(1.0) >= 0);
+    QCOMPARE(grid->xSize(), 4);
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::theHistogram2DSamplesAreAPartHandle()
+{
+    QCustomPlot plot;
+    auto histogram = plot.add<QCPHistogram2D>();
+    histogram->setData(std::vector<double> { 0, 1, 2 }, std::vector<double> { 0, 10, 20 });
+    static_assert(std::is_same_v<decltype(histogram->dataSource()), QCPDataSourceOps>);
+    static_assert(std::is_base_of_v<QCPPartHandle<QCPHistogram2D, const QCPDataSource>,
+                                    QCPDataSourceOps>);
+
+    QCPDataSourceOps samples = histogram->dataSource();
+    QVERIFY(samples);
+    QCOMPARE(samples.owner(), histogram.get());
+    QCOMPARE(samples.size(), 3);
+    QVERIFY(!samples.empty());
+    QCOMPARE(samples.keyAt(1), 1.0);
+    QCOMPARE(samples.valueAt(1), 10.0);
+    bool found = false;
+    QCOMPARE(samples.keyRange(found), QCPRange(0, 2));
+    QVERIFY(found);
+    QCOMPARE(samples.valueRange(found), QCPRange(0, 20));
+    QVERIFY(found);
+    QCOMPARE(samples.findEnd(1.0), 3);
+    QCOMPARE(samples->size(), 3);
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::theHistogram1DBinsAreAPartHandle()
+{
+    QCustomPlot plot;
+    auto histogram = plot.add<QCPHistogram>();
+    histogram->setBinned({ 0, 1, 2 }, { { 3, 5 } });
+    static_assert(std::is_same_v<decltype(histogram->histogram()), QCPHistogram1DOps>);
+    static_assert(std::is_base_of_v<QCPPartHandle<QCPHistogram, const qcp::algo::Histogram1D>,
+                                    QCPHistogram1DOps>);
+
+    QCPHistogram1DOps bins = histogram->histogram();
+    QVERIFY(bins);
+    QCOMPARE(bins.owner(), histogram.get());
+    QCOMPARE(bins.binCount(), 2);
+    QCOMPARE(bins.edges(), (std::vector<double> { 0, 1, 2 }));
+    QCOMPARE(bins.heights().size(), size_t(1));
+    QCOMPARE(bins.heights()[0], (std::vector<double> { 3, 5 }));
+    QVERIFY(!bins.scale().isLog());
+    QCOMPARE(bins->edges.size(), size_t(3));
+    QCOMPARE(gMisuses, 0);
+
+    auto empty = plot.add<QCPHistogram>();
+    QCPHistogram1DOps none = empty->histogram();
+    QVERIFY(!none);
+    QCOMPARE(none.owner(), empty.get());
+    QCOMPARE(none.binCount(), 0);
+    QCOMPARE(gMisuses, 1);
+}
+
+void TestHandle::partHandlesOfDeletedPlottablesReportOnce()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    auto grid = std::make_unique<QCPColorMapData>(2, 2, QCPRange(0, 1), QCPRange(0, 1));
+    auto plot = std::make_unique<QCustomPlot>();
+    auto graph = plot->add<QCPGraph>();
+    graph->setData(QVector<double> { 1, 2 }, QVector<double> { 3, 4 });
+    auto map = plot->add<QCPColorMap>();
+    map->setData(grid.release(), false);
+    auto map2 = plot->add<QCPColorMap2>();
+    map2->setData(std::vector<double> { 0, 1, 0, 1 }, std::vector<double> { 0, 0, 1, 1 },
+                  std::vector<double> { 1, 2, 3, 4 });
+    auto histogram2d = plot->add<QCPHistogram2D>();
+    histogram2d->setData(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
+    auto histogram = plot->add<QCPHistogram>();
+    histogram->setBinned({ 0, 1, 2 }, { { 3, 5 } });
+
+    auto source = graph->dataSource();
+    auto drawn = graph->drawnDataSource();
+    auto cells = map->data();
+    auto map2Grid = map2->dataSource();
+    auto samples = histogram2d->dataSource();
+    auto bins = histogram->histogram();
+    QVERIFY(source);
+    QVERIFY(drawn);
+    QVERIFY(cells);
+    QVERIFY(map2Grid);
+    QVERIFY(samples);
+    QVERIFY(bins);
+
+    plot.reset();
+    QVERIFY(!source);
+    QVERIFY(!drawn);
+    QVERIFY(!cells);
+    QVERIFY(!map2Grid);
+    QVERIFY(!samples);
+    QVERIFY(!bins);
+    QCOMPARE(cells.get(), nullptr);
+    QCOMPARE(cells.owner(), nullptr);
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+
+    QCOMPARE(source.size(), 0);
+    QCOMPARE(drawn.keyAt(0), 0.0);
+    QCOMPARE(cells.keySize(), 0);
+    QCOMPARE(map2Grid.xSize(), 0);
+    QCOMPARE(samples.size(), 0);
+    QCOMPARE(bins.binCount(), 0);
+    cells.setCell(0, 0, 1.0);
+    source.setGapThreshold(0.5);
+    QCOMPARE(test_misuse::calls.size(), size_t(8));
+    QVERIFY2(test_misuse::calls[3].where.find("xSize") != std::string::npos,
+             test_misuse::calls[3].where.c_str());
+    QVERIFY2(test_misuse::calls[6].where.find("setCell") != std::string::npos,
+             test_misuse::calls[6].where.c_str());
+    QVERIFY2(test_misuse::calls[7].where.find("setGapThreshold") != std::string::npos,
+             test_misuse::calls[7].where.c_str());
+    QCOMPARE(test_misuse::calls[0].what,
+             std::string("access through a part handle whose owner was deleted"));
 }
 
 void TestHandle::handleAsCast()

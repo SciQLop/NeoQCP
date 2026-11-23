@@ -187,7 +187,7 @@ bool QCPFillBetween::componentDraws(const QCPGraph& line, int component)
     // A hidden line hides its band, as a hidden column does.
     if (!line.visible())
         return false;
-    const QCPMultiDataSource* source = line.dataSource();
+    const QCPMultiDataSource* source = line.dataSourceRaw();
     if (!source || source->empty())
         return false;
     // A column that went away under a fill is a data change, not misuse: the fill draws nothing,
@@ -218,8 +218,8 @@ void QCPFillBetween::draw(QCPDrawContext& context) const
     // What the lines themselves draw from, and only the window the view reads: one row outside
     // each side is where the band reaches the edge. A pan inside a binned range then costs the
     // window, not the whole data set.
-    const QCPMultiDataSource* firstSource = first->drawnDataSource();
-    const QCPMultiDataSource* secondSource = second->drawnDataSource();
+    const QCPMultiDataSource* firstSource = first->drawnDataSourceRaw();
+    const QCPMultiDataSource* secondSource = second->drawnDataSourceRaw();
     if (!firstSource || !secondSource)
         return;
     const std::optional<Interval> shared = sharedKeys(*firstSource, *secondSource);

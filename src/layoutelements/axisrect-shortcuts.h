@@ -140,7 +140,7 @@ inline qcp::HandleFor<QCPFillBetween> QCPAxisRect::fillBetween(const QCPHandle<Q
     QCP_CHECK_OR_RETURN(frame && otherFrame, "the two lines of a fill must be on this rect", { });
     const auto namesAColumn = [](const QCPGraph& line, int component)
     {
-        const QCPMultiDataSource* source = line.dataSource();
+        const QCPMultiDataSource* source = line.dataSource().get();
         return !source || source->empty()
             || (component >= 0 && component < source->columnCount()
                 && component < line.componentCount());

@@ -355,7 +355,7 @@ void TestDataSwap::multiGraphDataChangedWhilePendingKeepsDisplayedGeometry()
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(mg->hasRenderedRange());
 
-    auto* displayedSource = mg->dataSource();
+    auto* displayedSource = mg->dataSource().get();
 
     mPlot->setDataSwapDebounceMs(200);
     mg->setData(ramp(n, 1000.0), sines(n, 2));

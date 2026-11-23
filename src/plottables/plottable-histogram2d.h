@@ -12,6 +12,7 @@
 
 class QCPColorScale;
 class QCPColorMapData;
+class QCPDataSourceOps;
 class TestColorMap;
 class TestPipeline;
 
@@ -71,7 +72,7 @@ public:
 
     void setDataSource(std::shared_ptr<QCPDataSource> source);
     void setDataSource(std::unique_ptr<QCPDataSource> source);
-    const QCPDataSource* dataSource() const { return mDataSource.get(); }
+    [[nodiscard]] QCPDataSourceOps dataSource() const;
     void dataChanged();
 
     // Binning. Bins follow the axis scales: a logarithmic axis bins in log10 (dropping
@@ -297,5 +298,58 @@ public:
     Ret setColorScale(const QCPHandle<QCPColorScale>& scale)
     {
         return this->apply([&](T& p) { p.setColorScale(scale.get()); });
+    }
+};
+
+//! The samples a 2D histogram bins, as a part handle of the plottable that holds them.
+class QCPDataSourceOps : public QCPPartHandle<QCPHistogram2D, const QCPDataSource>
+{
+public:
+    using Base = QCPPartHandle<QCPHistogram2D, const QCPDataSource>;
+    using Base::Base;
+
+    [[nodiscard]] int size() const
+    {
+        return this->read(0, [](const QCPDataSource& source) { return source.size(); });
+    }
+
+    [[nodiscard]] bool empty() const
+    {
+        return this->read(true, [](const QCPDataSource& source) { return source.empty(); });
+    }
+
+    [[nodiscard]] double keyAt(int i) const
+    {
+        return this->read(0.0, [&](const QCPDataSource& source) { return source.keyAt(i); });
+    }
+
+    [[nodiscard]] double valueAt(int i) const
+    {
+        return this->read(0.0, [&](const QCPDataSource& source) { return source.valueAt(i); });
+    }
+
+    [[nodiscard]] QCPRange keyRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const
+    {
+        found = false;
+        return this->read(QCPRange(), [&](const QCPDataSource& source) { return source.keyRange(found, sd); });
+    }
+
+    [[nodiscard]] QCPRange valueRange(bool& found, QCP::SignDomain sd = QCP::sdBoth,
+                                      const QCPRange& inKeyRange = QCPRange()) const
+    {
+        found = false;
+        return this->read(QCPRange(), [&](const QCPDataSource& source) {
+            return source.valueRange(found, sd, inKeyRange);
+        });
+    }
+
+    [[nodiscard]] int findBegin(double sortKey, bool expandedRange = true) const
+    {
+        return this->read(-1, [&](const QCPDataSource& source) { return source.findBegin(sortKey, expandedRange); });
+    }
+
+    [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const
+    {
+        return this->read(-1, [&](const QCPDataSource& source) { return source.findEnd(sortKey, expandedRange); });
     }
 };

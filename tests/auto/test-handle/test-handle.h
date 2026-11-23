@@ -50,6 +50,12 @@ private slots:
     void theDataInterfaceIsAPartHandle();
     void theSelectionDecoratorIsAPartHandle();
     void aPartHandleOfADeletedPlottableReportsOnce();
+    void theGraphDataSourcesArePartHandles();
+    void theColourMapDataIsAPartHandle();
+    void theColourMap2GridIsAPartHandle();
+    void theHistogram2DSamplesAreAPartHandle();
+    void theHistogram1DBinsAreAPartHandle();
+    void partHandlesOfDeletedPlottablesReportOnce();
 
     void removeAxisThroughHandle();
     void removeLayerThroughHandle();

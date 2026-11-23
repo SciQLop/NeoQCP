@@ -14,6 +14,7 @@
 
 class QCPColorScale;
 class QCPColorMapData;
+class QCPDataSource2DOps;
 class TestColorMap;
 class TestPipeline;
 
@@ -48,7 +49,7 @@ public:
     // Data source management
     void setDataSource(std::unique_ptr<QCPDataSource2D> source);
     void setDataSource(std::shared_ptr<QCPDataSource2D> source);
-    [[nodiscard]] QCPDataSource2D* dataSource() const { return mDataSource.get(); }
+    [[nodiscard]] QCPDataSource2DOps dataSource() const;
     void dataChanged();
 
     // Owning setData
@@ -247,5 +248,71 @@ public:
     Ret setColorScale(const QCPHandle<QCPColorScale>& scale)
     {
         return this->apply([&](T& p) { p.setColorScale(scale.get()); });
+    }
+};
+
+//! The grid a colour map draws, as a part handle of the map that holds it.
+class QCPDataSource2DOps : public QCPPartHandle<QCPColorMap2, QCPDataSource2D>
+{
+public:
+    using Base = QCPPartHandle<QCPColorMap2, QCPDataSource2D>;
+    using Base::Base;
+
+    [[nodiscard]] int xSize() const
+    {
+        return this->read(0, [](const QCPDataSource2D& source) { return source.xSize(); });
+    }
+
+    [[nodiscard]] int ySize() const
+    {
+        return this->read(0, [](const QCPDataSource2D& source) { return source.ySize(); });
+    }
+
+    [[nodiscard]] bool yIs2D() const
+    {
+        return this->read(false, [](const QCPDataSource2D& source) { return source.yIs2D(); });
+    }
+
+    [[nodiscard]] double xAt(int i) const
+    {
+        return this->read(0.0, [&](const QCPDataSource2D& source) { return source.xAt(i); });
+    }
+
+    [[nodiscard]] double yAt(int i, int j) const
+    {
+        return this->read(0.0, [&](const QCPDataSource2D& source) { return source.yAt(i, j); });
+    }
+
+    [[nodiscard]] double zAt(int i, int j) const
+    {
+        return this->read(0.0, [&](const QCPDataSource2D& source) { return source.zAt(i, j); });
+    }
+
+    [[nodiscard]] QCPRange xRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const
+    {
+        found = false;
+        return this->read(QCPRange(), [&](const QCPDataSource2D& source) { return source.xRange(found, sd); });
+    }
+
+    [[nodiscard]] QCPRange yRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const
+    {
+        found = false;
+        return this->read(QCPRange(), [&](const QCPDataSource2D& source) { return source.yRange(found, sd); });
+    }
+
+    [[nodiscard]] QCPRange zRange(bool& found, int xBegin = 0, int xEnd = -1) const
+    {
+        found = false;
+        return this->read(QCPRange(), [&](const QCPDataSource2D& source) { return source.zRange(found, xBegin, xEnd); });
+    }
+
+    [[nodiscard]] int findXBegin(double sortKey) const
+    {
+        return this->read(-1, [&](const QCPDataSource2D& source) { return source.findXBegin(sortKey); });
+    }
+
+    [[nodiscard]] int findXEnd(double sortKey) const
+    {
+        return this->read(-1, [&](const QCPDataSource2D& source) { return source.findXEnd(sortKey); });
     }
 };

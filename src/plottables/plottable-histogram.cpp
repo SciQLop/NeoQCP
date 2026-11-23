@@ -199,6 +199,11 @@ std::shared_ptr<Histogram1D> QCPHistogram::pipelineResult() const
     return std::make_shared<Histogram1D>(*result);
 }
 
+QCPHistogram1DOps QCPHistogram::histogram() const
+{
+    return QCPHistogram1DOps(const_cast<QCPHistogram*>(this), mResult.get());
+}
+
 void QCPHistogram::setDataSource(std::shared_ptr<QCPMultiDataSource> source)
 {
     update();

@@ -16,6 +16,8 @@
 //! Bins follow the key axis scale, also on an axis given later with setKeyAxis: a scale
 //! change forgets the edges and bins again.
 
+class QCPHistogram1DOps;
+
 class QCP_LIB_DECL QCPHistogram : public QCPPlottable
 {
     Q_OBJECT
@@ -57,7 +59,7 @@ public:
     [[nodiscard]] Style style() const { return mStyle; }
     [[nodiscard]] QList<QColor> columnColors() const { return mColors; }
     //! The drawn result, or nullptr when there is nothing to draw.
-    [[nodiscard]] const qcp::algo::Histogram1D* histogram() const { return mResult.get(); }
+    [[nodiscard]] QCPHistogram1DOps histogram() const;
     QCPHistogram1DPipeline& pipeline() { return mPipeline; }
 
     QCPRange getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
@@ -194,3 +196,44 @@ public:
 };
 
 
+
+/*!
+  The bins a histogram draws. The counts are copies: a histogram rebuilds its result on the next
+  data change, so a reference would not outlive the read.
+*/
+class QCPHistogram1DOps : public QCPPartHandle<QCPHistogram, const qcp::algo::Histogram1D>
+{
+public:
+    using Base = QCPPartHandle<QCPHistogram, const qcp::algo::Histogram1D>;
+    using Base::Base;
+
+    [[nodiscard]] int binCount() const
+    {
+        return this->read(0, [](const qcp::algo::Histogram1D& result) {
+            return static_cast<int>(result.heights.empty() ? 0 : result.heights.front().size());
+        });
+    }
+
+    [[nodiscard]] std::vector<double> edges() const
+    {
+        return this->read(std::vector<double> {},
+                          [](const qcp::algo::Histogram1D& result) { return result.edges; });
+    }
+
+    [[nodiscard]] std::vector<std::vector<double>> heights() const
+    {
+        return this->read(std::vector<std::vector<double>> {},
+                          [](const qcp::algo::Histogram1D& result) { return result.heights; });
+    }
+
+    [[nodiscard]] std::vector<int> counted() const
+    {
+        return this->read(std::vector<int> {},
+                          [](const qcp::algo::Histogram1D& result) { return result.counted; });
+    }
+
+    [[nodiscard]] QCPScale scale() const
+    {
+        return this->read(QCPScale {}, [](const qcp::algo::Histogram1D& result) { return result.scale; });
+    }
+};

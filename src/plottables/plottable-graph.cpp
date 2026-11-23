@@ -288,6 +288,11 @@ void QCPGraph::linesChanged()
     markDependentsDirty();
 }
 
+QCPMultiDataSourceOps<QCPMultiDataSource> QCPGraph::dataSource() const
+{
+    return QCPMultiDataSourceOps<QCPMultiDataSource>(const_cast<QCPGraph*>(this), mDataSource.get());
+}
+
 void QCPGraph::setDataSource(std::unique_ptr<QCPMultiDataSource> source)
 {
     update();
@@ -753,7 +758,13 @@ bool QCPGraph::commitPendingData()
 // A fill between lines draws under them, so it runs before they would rebuild their bins: it
 // rebuilds them here, the same frame's, and the line's own draw then finds them fresh. Reading the
 // raw data instead would make the band follow bins the line does not draw.
-const QCPMultiDataSource* QCPGraph::drawnDataSource() const
+QCPMultiDataSourceOps<const QCPMultiDataSource> QCPGraph::drawnDataSource() const
+{
+    return QCPMultiDataSourceOps<const QCPMultiDataSource>(const_cast<QCPGraph*>(this),
+                                                          drawnDataSourceRaw());
+}
+
+const QCPMultiDataSource* QCPGraph::drawnDataSourceRaw() const
 {
     if (drawsInDataSpace() || !mNeedsResampling || !mL1Cache)
         return mDataSource.get();

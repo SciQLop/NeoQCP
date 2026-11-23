@@ -35,6 +35,7 @@
 #include "plottable-colormapped.h"
 
 class QCPPainter;
+class QCPColorMapDataOps;
 class QCPAxis;
 class QCPColorMap;
 class QCPColorScale;
@@ -130,7 +131,7 @@ public:
     virtual ~QCPColorMap() override;
 
     // getters:
-    [[nodiscard]] QCPColorMapData* data() const { return mMapData; }
+    [[nodiscard]] QCPColorMapDataOps data() const;
 
     [[nodiscard]] bool interpolate() const { return mInterpolate; }
 
@@ -244,6 +245,138 @@ public:
     Ret setColorScale(const QCPHandle<QCPColorScale>& scale)
     {
         return this->apply([&](T& p) { p.setColorScale(scale.get()); });
+    }
+};
+
+//! The cells a colour map draws, as a part handle of the map that holds them.
+class QCPColorMapDataOps : public QCPPartHandle<QCPColorMap, QCPColorMapData>
+{
+public:
+    using Base = QCPPartHandle<QCPColorMap, QCPColorMapData>;
+    using Base::Base;
+
+    [[nodiscard]] int keySize() const
+    {
+        return this->read(0, [](const QCPColorMapData& data) { return data.keySize(); });
+    }
+
+    [[nodiscard]] int valueSize() const
+    {
+        return this->read(0, [](const QCPColorMapData& data) { return data.valueSize(); });
+    }
+
+    [[nodiscard]] QCPRange keyRange() const
+    {
+        return this->read(QCPRange(), [](const QCPColorMapData& data) { return data.keyRange(); });
+    }
+
+    [[nodiscard]] QCPRange valueRange() const
+    {
+        return this->read(QCPRange(), [](const QCPColorMapData& data) { return data.valueRange(); });
+    }
+
+    [[nodiscard]] QCPRange dataBounds() const
+    {
+        return this->read(QCPRange(), [](const QCPColorMapData& data) { return data.dataBounds(); });
+    }
+
+    [[nodiscard]] const double* rawData() const
+    {
+        return this->read(static_cast<const double*>(nullptr),
+                          [](const QCPColorMapData& data) { return data.rawData(); });
+    }
+
+    [[nodiscard]] double data(double key, double value) const
+    {
+        return this->read(0.0, [&](QCPColorMapData& data) { return data.data(key, value); });
+    }
+
+    [[nodiscard]] double cell(int keyIndex, int valueIndex) const
+    {
+        return this->read(0.0, [&](const QCPColorMapData& data) { return data.cell(keyIndex, valueIndex); });
+    }
+
+    [[nodiscard]] unsigned char alpha(int keyIndex, int valueIndex) const
+    {
+        return this->read(static_cast<unsigned char>(0),
+                          [&](QCPColorMapData& data) { return data.alpha(keyIndex, valueIndex); });
+    }
+
+    [[nodiscard]] bool isEmpty() const
+    {
+        return this->read(true, [](const QCPColorMapData& data) { return data.isEmpty(); });
+    }
+
+    QCPColorMapDataOps& setSize(int keySize, int valueSize)
+    {
+        this->change([&](QCPColorMapData& data) { data.setSize(keySize, valueSize); });
+        return *this;
+    }
+
+    QCPColorMapDataOps& setKeySize(int keySize)
+    {
+        this->change([&](QCPColorMapData& data) { data.setKeySize(keySize); });
+        return *this;
+    }
+
+    QCPColorMapDataOps& setValueSize(int valueSize)
+    {
+        this->change([&](QCPColorMapData& data) { data.setValueSize(valueSize); });
+        return *this;
+    }
+
+    QCPColorMapDataOps& setRange(const QCPRange& keyRange, const QCPRange& valueRange)
+    {
+        this->change([&](QCPColorMapData& data) { data.setRange(keyRange, valueRange); });
+        return *this;
+    }
+
+    QCPColorMapDataOps& setKeyRange(const QCPRange& keyRange)
+    {
+        this->change([&](QCPColorMapData& data) { data.setKeyRange(keyRange); });
+        return *this;
+    }
+
+    QCPColorMapDataOps& setValueRange(const QCPRange& valueRange)
+    {
+        this->change([&](QCPColorMapData& data) { data.setValueRange(valueRange); });
+        return *this;
+    }
+
+    QCPColorMapDataOps& setData(double key, double value, double z)
+    {
+        this->change([&](QCPColorMapData& data) { data.setData(key, value, z); });
+        return *this;
+    }
+
+    QCPColorMapDataOps& setCell(int keyIndex, int valueIndex, double z)
+    {
+        this->change([&](QCPColorMapData& data) { data.setCell(keyIndex, valueIndex, z); });
+        return *this;
+    }
+
+    QCPColorMapDataOps& setAlpha(int keyIndex, int valueIndex, unsigned char alpha)
+    {
+        this->change([&](QCPColorMapData& data) { data.setAlpha(keyIndex, valueIndex, alpha); });
+        return *this;
+    }
+
+    QCPColorMapDataOps& recalculateDataBounds()
+    {
+        this->change([](QCPColorMapData& data) { data.recalculateDataBounds(); });
+        return *this;
+    }
+
+    QCPColorMapDataOps& clear()
+    {
+        this->change([](QCPColorMapData& data) { data.clear(); });
+        return *this;
+    }
+
+    QCPColorMapDataOps& fill(double z)
+    {
+        this->change([&](QCPColorMapData& data) { data.fill(z); });
+        return *this;
     }
 };
 

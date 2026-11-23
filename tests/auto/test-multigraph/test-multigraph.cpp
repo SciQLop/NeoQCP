@@ -158,7 +158,7 @@ void TestMultiGraph::addDataAppendsToAnOwnedSource()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{0.0, 1.0},
                 std::vector<std::vector<double>>{{10.0, 20.0}});
-    QVERIFY2(dynamic_cast<QCPGrowableMultiDataSource*>(mg->dataSource()),
+    QVERIFY2(dynamic_cast<QCPGrowableMultiDataSource*>(mg->dataSource().get()),
              "setData on doubles does not build the growable source");
     mg->addData(QVector<double>{2.0, 3.0}, QVector<double>{30.0, 40.0});
     QCOMPARE(mg->dataCount(), 4);
@@ -769,7 +769,7 @@ void TestMultiGraph::aBusyRemoveGoesThroughTheDeferredSwap()
     mg->setDeferredDataSwap(true);
     mg->dataChanged(); // a job over the displayed rows is now in flight
     QVERIFY(mg->pipeline().isBusy());
-    const auto* displayed = mg->dataSource();
+    const auto* displayed = mg->dataSource().get();
 
     mg->removeDataBefore(1'000.0);
     QVERIFY2(mg->hasPendingData(), "a busy removal skipped the deferred swap");

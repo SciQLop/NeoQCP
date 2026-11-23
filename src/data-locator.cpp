@@ -79,7 +79,7 @@ bool QCPDataLocator::locateColorMap(const QPointF& pixelPos)
     double key, value;
     cm->pixelsToCoords(pixelPos, key, value);
 
-    auto* mapData = cm->data();
+    QCPColorMapData* mapData = cm->data().get();
     if (!mapData || mapData->isEmpty())
         return false;
 
@@ -105,7 +105,7 @@ bool QCPDataLocator::locateColorMap2(const QPointF& pixelPos)
     double key, value;
     cm2->pixelsToCoords(pixelPos, key, value);
 
-    auto* src = cm2->dataSource();
+    QCPDataSource2D* src = cm2->dataSource().get();
     if (!src || src->xSize() == 0 || src->ySize() == 0)
         return false;
 
@@ -212,7 +212,7 @@ bool QCPDataLocator::locateAtKey(QCPPlottable* plottable, double key, double val
 bool QCPDataLocator::locateGraphAtKey(double key)
 {
     auto* mg = qobject_cast<QCPGraph*>(mPlottable);
-    auto* src = mg->dataSource();
+    QCPMultiDataSource* src = mg->dataSource().get();
     if (!src || src->size() == 0 || src->columnCount() == 0)
         return false;
 
@@ -241,7 +241,7 @@ bool QCPDataLocator::locateGraphAtKey(double key)
 bool QCPDataLocator::locateColorMap2AtKey(double key, double value)
 {
     auto* cm2 = qobject_cast<QCPColorMap2*>(mPlottable);
-    auto* src = cm2->dataSource();
+    QCPDataSource2D* src = cm2->dataSource().get();
     if (!src || src->xSize() == 0 || src->ySize() == 0)
         return false;
 
@@ -278,7 +278,7 @@ bool QCPDataLocator::locateColorMap2AtKey(double key, double value)
 bool QCPDataLocator::locateColorMapAtKey(double key, double value)
 {
     auto* cm = qobject_cast<QCPColorMap*>(mPlottable);
-    auto* mapData = cm->data();
+    QCPColorMapData* mapData = cm->data().get();
     if (!mapData || mapData->isEmpty())
         return false;
 

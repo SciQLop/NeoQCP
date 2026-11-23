@@ -837,6 +837,11 @@ void QCPColorMapData::dataChanged()
   takes ownership of the passed data and replaces the internal data pointer with it. This is
   significantly faster than copying for large datasets.
 */
+QCPColorMapDataOps QCPColorMap::data() const
+{
+    return QCPColorMapDataOps(const_cast<QCPColorMap*>(this), mMapData);
+}
+
 void QCPColorMap::setData(QCPColorMapData* data, bool copy)
 {
     if (mMapData == data)
