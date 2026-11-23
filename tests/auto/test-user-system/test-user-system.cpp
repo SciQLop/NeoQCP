@@ -2427,7 +2427,7 @@ void TestUserSystem::setColorScaleOnTheBaseIsRefused()
             cartesian->axis(QCPAxis::atBottom), cartesian->axis(QCPAxis::atLeft)).get();
     graph->setData(QVector<double> { 2, 5 }, std::vector<QVector<double>> { QVector<double> { 2, 5 } });
     auto* scale = new QCPColorScale(&plot);
-    graph->setColorScale(scale);
+    graph->setColorScale(QCPHandle<QCPColorScale>(scale));
     graph->setColorValues(std::vector<double> { 0.0, 1.0 });
     graph->setSystem(QCPHandle<QCPCoordinateSystem>(flatSystem));
     QCOMPARE(graph->system(), flatSystem);
@@ -2473,7 +2473,7 @@ void TestUserSystem::aMultiGraphColourWithoutAScaleIsRefused()
     test_misuse::calls.clear();
 
     auto* scale = new QCPColorScale(&plot);
-    graph->setColorScale(scale);
+    graph->setColorScale(QCPHandle<QCPColorScale>(scale));
     graph->setColorValues(std::vector<double> { 0.0, 1.0 });
     QCOMPARE(test_misuse::calls.size(), std::size_t(0));
     QVERIFY2(graph->hasColorValues(), "an explicit colour scale did not admit the values");

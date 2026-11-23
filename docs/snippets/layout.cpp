@@ -198,7 +198,7 @@ DOC_SNIPPET(layout_color_scale, 640, 440)
     auto* colorScale = new QCPColorScale(customPlot);
     customPlot->plotLayout()->addElement(0, 1, colorScale); // right of the axis rect
     colorScale->axis()->setLabel("amplitude");
-    colorMap->setColorScale(colorScale);
+    colorMap->setColorScale(QCPHandle<QCPColorScale>(colorScale));
     colorMap->setGradient(QCPColorGradient::gpViridis);
     colorMap->rescaleDataRange(true);
     customPlot->rescaleAxes();

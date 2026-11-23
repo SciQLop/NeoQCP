@@ -315,7 +315,7 @@ void MainWindow::setupExportMapTest(QCustomPlot *customPlot)
   m->data()->setCell(2, 0, 0);
   m->data()->setCell(2, 1, 5);
   m->data()->setCell(2, 2, 2);
-  m->setColorScale(s);
+  m->setColorScale(QCPHandle<QCPColorScale>(s));
   m->rescaleDataRange(true);
   m->setInterpolate(false);
   m->setTightBoundary(false);
@@ -781,7 +781,7 @@ void MainWindow::setupColorMapTest(QCustomPlot *customPlot)
   
   QCPColorScale *colorScale = new QCPColorScale(customPlot);
   customPlot->plotLayout()->addElement(0, 1, colorScale);
-  colorMap->setColorScale(colorScale);
+  colorMap->setColorScale(QCPHandle<QCPColorScale>(colorScale));
   colorScale->setLabel("test");
   
   QCPAlignmentGroup::create({QCPHandle<QCPLayoutElement>(colorScale), customPlot->axisRect()},
@@ -1529,7 +1529,7 @@ void MainWindow::setupColorMap2Test(QCustomPlot *customPlot)
 
   auto *colorScale = new QCPColorScale(customPlot);
   customPlot->plotLayout()->addElement(0, 1, colorScale);
-  cm->setColorScale(colorScale);
+  cm->setColorScale(QCPHandle<QCPColorScale>(colorScale));
 
   // Set gradient after colorScale (setColorScale overwrites the gradient)
   QCPColorGradient gradient(QCPColorGradient::gpJet);

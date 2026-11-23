@@ -156,7 +156,7 @@ void TestColorScale::aUserMadeScaleStillWorks()
     // The 2.x program: a scale in the layout, handed to the map.
     auto* userScale = mPlot->add<QCPColorScale>(0, 1).get();
     QVERIFY(userScale);
-    map->setColorScale(userScale);
+    map->setColorScale(QCPHandle<QCPColorScale>(userScale));
     map->setGradient(QCPColorGradient(QCPColorGradient::gpHot));
     mPlot->replot();
 
@@ -467,7 +467,7 @@ void TestColorScale::aMovedMapFollowsItsNewRectsScale()
     auto* chosen = mapWithRange(top->axis(QCPAxis::atBottom), top->axis(QCPAxis::atLeft), 0, 1);
     auto* own = new QCPColorScale(mPlot);
     mPlot->plotLayout()->addElement(0, 1, own);
-    chosen->setColorScale(own);
+    chosen->setColorScale(QCPHandle<QCPColorScale>(own));
     auto* none = mapWithRange(top->axis(QCPAxis::atBottom), top->axis(QCPAxis::atLeft), 0, 1);
     none->setColorScale(nullptr);
     chosen->setKeyAxis(QCPHandle<QCPAxis>(bottom->axis(QCPAxis::atBottom)));

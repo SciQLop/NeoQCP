@@ -112,4 +112,5 @@ private slots:
     void aDataLocatorTakesHandles();
     void anAlignmentGroupTakesHandles();
     void aBarsGroupTakesHandles();
+    void aColorMappedTakesHandles();
 };

@@ -939,7 +939,7 @@ void TestDataSource2D::colormap2DataScaleTypeSync()
     QCOMPARE(cm->dataScale(), QCPScale::linear());
 
     cs->setDataScale(QCPScale::log());
-    cm->setColorScale(cs);
+    cm->setColorScale(QCPHandle<QCPColorScale>(cs));
     QCOMPARE(cm->dataScale(), QCPScale::log());
 
     // Changing scale type on color scale propagates to colormap
@@ -1062,7 +1062,7 @@ void TestDataSource2D::colormap2ColorScaleSync()
     cm->setDataRange(QCPRange(-1, 1));
 
     // Connect color scale
-    cm->setColorScale(cs);
+    cm->setColorScale(QCPHandle<QCPColorScale>(cs));
 
     // Colormap should adopt color scale's settings
     // (setColorScale calls setGradient/setDataRange from the scale)

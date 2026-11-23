@@ -1230,7 +1230,7 @@ void TestColorByScalar::newDataKeepsAnUncolouredLinesChosenScale()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setDataSource(makeSource({ 0, 1, 2, 3 }, { { 0, 1, 0, 1 } }));
     auto* scale = new QCPColorScale(mPlot);
-    mg->setColorScale(scale);
+    mg->setColorScale(QCPHandle<QCPColorScale>(scale));
     QCOMPARE(mg->colorScale(), scale);
 
     mg->setDataSource(makeSource({ 0, 1, 2, 3, 4 }, { { 0, 1, 0, 1, 0 } }));
@@ -1473,7 +1473,7 @@ void TestColorByScalar::aCurvesUserScaleSurvivesAResize()
     mPlot->plotLayout()->addElement(0, 1, own);
     auto* curve = mPlot->add<QCPCurve>().get();
     curve->setData(QVector<double> { 0, 1, 2 }, QVector<double> { 0, 1, 0 });
-    curve->setColorScale(own);
+    curve->setColorScale(QCPHandle<QCPColorScale>(own));
     curve->setColorValues(std::vector<double> { 0, 1, 2 });
 
     curve->setData(QVector<double> { 0, 1, 2, 3 }, QVector<double> { 0, 1, 0, 1 });

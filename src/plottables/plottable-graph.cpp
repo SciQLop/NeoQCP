@@ -1124,7 +1124,7 @@ void QCPGraph::setSystemRaw(QCPCoordinateSystem* system)
         followKeyAxisRectScale();
 }
 
-void QCPGraph::setColorScale(QCPColorScale* colorScale)
+void QCPGraph::setColorScale(const QCPHandle<QCPColorScale>& colorScale)
 {
     // Taking away the only scale on a non-rect frame would leave its colour values unmappable.
     if (!colorScale && drawsInDataSpace() && mColor.hasValues() && !areaIsAxisRect())

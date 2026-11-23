@@ -1167,7 +1167,7 @@ void TestHandle::thePlottablesHandOutHandles()
 
     QCPColorScale* scale = new QCPColorScale(&plot);
     QCPColorMap* map = plot.add<QCPColorMap>().get();
-    map->setColorScale(scale);
+    map->setColorScale(QCPHandle<QCPColorScale>(scale));
     QCOMPARE(map->colorScale().get(), scale);
 
     QCPDataLocator locator;
@@ -1261,7 +1261,7 @@ void TestHandle::everyObjectPropertyReadsThroughQObjectProperty()
     item->setClipAxisRect(QCPHandle<QCPAxisRect>(rect));
     QCPColorScale* scale = new QCPColorScale(&plot);
     QCPColorMap* map = plot.add<QCPColorMap>().get();
-    map->setColorScale(scale);
+    map->setColorScale(QCPHandle<QCPColorScale>(scale));
     QCPErrorBars* errors = plot.add<QCPErrorBars>().get();
     errors->setDataPlottable(graph);
     QCPBars* bars = plot.add<QCPBars>().get();
@@ -3317,4 +3317,49 @@ void TestHandle::aBarsGroupTakesHandles()
     QVERIFY(!bars->barsGroup());
     QCOMPARE(group->size(), 0);
     QCOMPARE(gMisuses, 6);
+}
+
+namespace {
+//! A plottable whose colour scale an ops handle names.
+template <typename Mapped>
+constexpr bool aColorMappedTakesNoRawColorScale()
+{
+    return !requires(Mapped& mapped, QCPColorScale* scale) { mapped.setColorScale(scale); };
+}
+} // namespace
+
+void TestHandle::aColorMappedTakesHandles()
+{
+    static_assert(aColorMappedTakesNoRawColorScale<QCPColorMap>(),
+                  "a colour map's colour scale is a handle");
+    static_assert(aColorMappedTakesNoRawColorScale<QCPGraph>(),
+                  "a graph's colour scale is a handle");
+    static_assert(aColorMappedTakesNoRawColorScale<QCPColorMapped>(),
+                  "QCPColorMapped::setColorScale is virtual and takes a handle");
+
+    QCustomPlot plot;
+    auto map = plot.add<QCPColorMap>();
+    QCPColorScale* scale = new QCPColorScale(&plot);
+    QCPHandle<QCPColorScale> deadScale;
+    {
+        auto other = std::make_unique<QCustomPlot>();
+        deadScale = new QCPColorScale(other.get());
+    }
+    QVERIFY(!deadScale);
+
+    const QCPColorScale* const before = map->colorScale().get();
+    map->setColorScale(deadScale);
+    QCOMPARE(gMisuses, 1);
+    QCOMPARE(map->colorScale().get(), before);
+
+    map->setColorScale(QCPHandle<QCPColorScale>(scale));
+    QVERIFY(map->colorScale() == scale);
+    map->setColorScale(nullptr);
+    QVERIFY(!map->colorScale());
+    QCOMPARE(gMisuses, 1);
+
+    auto graph = plot.add<QCPGraph>();
+    graph->setColorScale(deadScale);
+    QCOMPARE(gMisuses, 2);
+    QVERIFY(!graph->colorScale());
 }

@@ -23,8 +23,8 @@ void TestColorMap::QCPColorScale_rescaleDataRange()
   
   QCPColorMap *map1 = mPlot->add<QCPColorMap>().get();
   QCPColorMap *map2 = mPlot->add<QCPColorMap>().get();
-  map1->setColorScale(scale);
-  map2->setColorScale(scale);
+  map1->setColorScale(QCPHandle<QCPColorScale>(scale));
+  map2->setColorScale(QCPHandle<QCPColorScale>(scale));
   map1->data()->setSize(2, 2);
   map2->data()->setSize(2, 2);
   
@@ -804,7 +804,7 @@ void TestColorMap::QCPColorScale_rescaleDataRangeIncludesColorMap2()
   auto* scale = new QCPColorScale(mPlot);
   mPlot->plotLayout()->addElement(0, 1, scale);
   auto* cm = mPlot->add<QCPColorMap2>().get();
-  cm->setColorScale(scale);
+  cm->setColorScale(QCPHandle<QCPColorScale>(scale));
   std::vector<double> x = {0, 1, 2};
   std::vector<double> y = {0, 1};
   std::vector<double> z = {5, 6, 7, 8, 9, 10};
@@ -897,8 +897,10 @@ void colourSettersSurviveADeletingSlot(QCustomPlot* plot)
   auto* scale = new QCPColorScale(plot);
   scale->setGradient(QCPColorGradient(QCPColorGradient::gpHot));
   scale->setDataScale(QCPScale::log());
-  check(&Map::gradientChanged, [scale](Map* m) { m->setColorScale(scale); });
-  check(&Map::dataScaleChanged, [scale](Map* m) { m->setColorScale(scale); });
+  check(&Map::gradientChanged,
+        [scale](Map* m) { m->setColorScale(QCPHandle<QCPColorScale>(scale)); });
+  check(&Map::dataScaleChanged,
+        [scale](Map* m) { m->setColorScale(QCPHandle<QCPColorScale>(scale)); });
   delete scale;
 }
 } // namespace
@@ -1189,7 +1191,7 @@ void TestColorMap::QCPColorScale_gradientSlotDeletingTheScaleIsSafe()
   auto* scale = new QCPColorScale(mPlot);
   scale->setGradient(QCPColorGradient(QCPColorGradient::gpHot));
   auto* map = mPlot->add<QCPColorMap2>().get();
-  map->setColorScale(scale);
+  map->setColorScale(QCPHandle<QCPColorScale>(scale));
   const QPointer<QCPColorScale> alive(scale);
   QCPColorGradient seen = map->gradient();
   connect(scale, &QCPColorScale::gradientChanged, mPlot,
@@ -1210,7 +1212,7 @@ template <typename Map>
 void forgetsADeletedColorScale(QCustomPlot* plot, Map* map)
 {
   auto* scale = new QCPColorScale(plot);
-  map->setColorScale(scale);
+  map->setColorScale(QCPHandle<QCPColorScale>(scale));
   int forgotten = 0;
   QObject::connect(map, &Map::colorScaleChanged, plot, [&forgotten] { ++forgotten; });
   delete scale;
@@ -1218,7 +1220,7 @@ void forgetsADeletedColorScale(QCustomPlot* plot, Map* map)
   QCOMPARE(map->colorScale(), nullptr);
   map->setColorScale(nullptr);
   auto* other = new QCPColorScale(plot);
-  map->setColorScale(other);
+  map->setColorScale(QCPHandle<QCPColorScale>(other));
   QCOMPARE(map->colorScale(), other);
   other->setDataRange(QCPRange(1, 2)); // connected
   QCOMPARE(map->dataRange(), QCPRange(1, 2));
@@ -1248,7 +1250,7 @@ void TestColorMap::QCPColorMap_colorScaleSlotDeletingTheMapIsSafe()
   scale->setGradient(QCPColorGradient(QCPColorGradient::gpHot));
   scale->setDataScale(QCPScale::log());
   removeOn(mColorMap, &QCPColorMap::gradientChanged);
-  mColorMap->setColorScale(scale);
+  mColorMap->setColorScale(QCPHandle<QCPColorScale>(scale));
   QCOMPARE(mPlot->plottableCount(), 0);
   QCOMPARE(scale->dataScale(), QCPScale::log());
 }
@@ -1260,18 +1262,18 @@ void TestColorMap::QCPColorScale_rescaleSeesEveryUser()
     mPlot->plotLayout()->addElement(0, 1, scale);
 
     auto* map = mPlot->add<QCPColorMap>().get();
-    map->setColorScale(scale);
+    map->setColorScale(QCPHandle<QCPColorScale>(scale));
     map->data()->setSize(1, 1);
     map->data()->setCell(0, 0, 1.0);
     map->data()->recalculateDataBounds();
 
     auto* map2 = mPlot->add<QCPColorMap2>().get();
-    map2->setColorScale(scale);
+    map2->setColorScale(QCPHandle<QCPColorScale>(scale));
     map2->setData(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 },
                   std::vector<double>(4, 5.0));
 
     auto* hist = mPlot->add<QCPHistogram2D>().get();
-    hist->setColorScale(scale);
+    hist->setColorScale(QCPHandle<QCPColorScale>(scale));
     hist->setBins(1, 1);
     hist->setData(std::vector<double>(9, 0.5), std::vector<double>(9, 0.5));
     QTRY_VERIFY_WITH_TIMEOUT(!hist->pipeline().isBusy(), 2000);
@@ -1291,8 +1293,8 @@ void TestColorMap::QCPColorScale_aSetterOnOneUserReachesTheOthers()
     auto* scale = new QCPColorScale(mPlot);
     auto* map = mPlot->add<QCPColorMap>().get();
     auto* map2 = mPlot->add<QCPColorMap2>().get();
-    map->setColorScale(scale);
-    map2->setColorScale(scale);
+    map->setColorScale(QCPHandle<QCPColorScale>(scale));
+    map2->setColorScale(QCPHandle<QCPColorScale>(scale));
 
     const QCPColorGradient hot(QCPColorGradient::gpHot);
     map2->setGradient(hot);
@@ -1317,7 +1319,7 @@ void TestColorMap::QCPColorScale_attachingTakesTheScaleValues()
     scale->setDataRange(QCPRange(2, 4));
     scale->setDataScale(QCPScale::log());
 
-    mColorMap->setColorScale(scale);
+    mColorMap->setColorScale(QCPHandle<QCPColorScale>(scale));
     QCOMPARE(mColorMap->gradient(), hot);
     QCOMPARE(mColorMap->dataRange(), scale->dataRange());
     QCOMPARE(mColorMap->dataScale(), scale->dataScale());
@@ -1330,9 +1332,9 @@ void TestColorMap::QCPColorScale_deletingTheScaleIsNoticed()
     auto* map = mPlot->add<QCPColorMap>().get();
     auto* map2 = mPlot->add<QCPColorMap2>().get();
     auto* hist = mPlot->add<QCPHistogram2D>().get();
-    map->setColorScale(scale);
-    map2->setColorScale(scale);
-    hist->setColorScale(scale);
+    map->setColorScale(QCPHandle<QCPColorScale>(scale));
+    map2->setColorScale(QCPHandle<QCPColorScale>(scale));
+    hist->setColorScale(QCPHandle<QCPColorScale>(scale));
     scale->setGradient(QCPColorGradient(QCPColorGradient::gpHot));
     scale->setDataRange(QCPRange(3, 7));
 
@@ -1360,8 +1362,8 @@ void TestColorMap::QCPColorScale_deletingAUserLeavesTheScaleList()
     auto* scale = new QCPColorScale(mPlot);
     auto* map = mPlot->add<QCPColorMap>().get();
     auto* map2 = mPlot->add<QCPColorMap2>().get();
-    map->setColorScale(scale);
-    map2->setColorScale(scale);
+    map->setColorScale(QCPHandle<QCPColorScale>(scale));
+    map2->setColorScale(QCPHandle<QCPColorScale>(scale));
     QCOMPARE(scale->users().size(), 2);
 
     delete map;

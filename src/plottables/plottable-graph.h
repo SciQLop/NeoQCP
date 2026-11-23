@@ -247,7 +247,7 @@ public:
 
     void setColorValues(std::shared_ptr<const std::vector<double>> values);
     void setColorValues(std::vector<double> values);
-    void setColorScale(QCPColorScale* colorScale) override;
+    void setColorScale(const QCPHandle<QCPColorScale>& colorScale) override;
 
     [[nodiscard]] bool adaptiveSampling() const { return mAdaptiveSampling; }
     void setAdaptiveSampling(bool enabled);

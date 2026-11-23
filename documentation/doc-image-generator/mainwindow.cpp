@@ -985,7 +985,7 @@ void MainWindow::genQCPColorGradient()
                                          qExp(-qSqrt((x-180)*(x-180)+(y-140)*(y-140))/200.0)+0.436285)/1.53251*2-1);
     QCPColorScale *colorScale = new QCPColorScale(customPlot);
     customPlot->plotLayout()->addElement(0, 1, colorScale);
-    colorMap->setColorScale(colorScale);
+    colorMap->setColorScale(QCPHandle<QCPColorScale>(colorScale));
     QSharedPointer<QCPAxisTickerFixed> intTicker(new QCPAxisTickerFixed);
     intTicker->setTickStep(1.0);
     colorScale->axis()->setTicker(intTicker);
@@ -1260,8 +1260,8 @@ void MainWindow::genQCPColorGradient_LevelCount()
                                        qExp(-qSqrt((x-200)*(x-200)+(y-290)*(y-290))/80.0)-
                                        qExp(-qSqrt((x-180)*(x-180)+(y-140)*(y-140))/200.0)+0.436285)/1.53251*2-1);
   map2->setData(map1->data().get(), true);
-  map1->setColorScale(scale1);
-  map2->setColorScale(scale2);
+  map1->setColorScale(QCPHandle<QCPColorScale>(scale1));
+  map2->setColorScale(QCPHandle<QCPColorScale>(scale2));
   QCPAlignmentGroup::create(
       {
           QCPHandle<QCPLayoutElement>(r1),
@@ -1344,8 +1344,8 @@ void MainWindow::genQCPColorGradient_Periodic()
                                        qExp(-qSqrt((x-200)*(x-200)+(y-290)*(y-290))/80.0)-
                                        qExp(-qSqrt((x-180)*(x-180)+(y-140)*(y-140))/200.0)+0.436285)/1.53251*2-1);
   map2->setData(map1->data().get(), true);
-  map1->setColorScale(scale1);
-  map2->setColorScale(scale2);
+  map1->setColorScale(QCPHandle<QCPColorScale>(scale1));
+  map2->setColorScale(QCPHandle<QCPColorScale>(scale2));
   QCPAlignmentGroup::create(
       {
           QCPHandle<QCPLayoutElement>(r1),

@@ -284,7 +284,7 @@ static QWidget* createColorMapTab()
 
     auto* scale = new QCPColorScale(plot);
     plot->plotLayout()->addElement(0, 1, scale);
-    cm->setColorScale(scale);
+    cm->setColorScale(QCPHandle<QCPColorScale>(scale));
 
     QCPColorGradient gradient(QCPColorGradient::gpJet);
     gradient.setNanHandling(QCPColorGradient::nhTransparent);
@@ -318,7 +318,7 @@ static QWidget* createContourTab()
 
     auto* scale = new QCPColorScale(plot);
     plot->plotLayout()->addElement(0, 1, scale);
-    cm->setColorScale(scale);
+    cm->setColorScale(QCPHandle<QCPColorScale>(scale));
     cm->setGradient(QCPColorGradient(QCPColorGradient::gpJet));
     cm->rescaleDataRange(true);
 
@@ -383,7 +383,7 @@ static QWidget* createColorMapLogTab()
     plot->plotLayout()->addElement(0, 1, scale);
     scale->setDataScale(QCPScale::log());
     scale->axis()->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
-    cm->setColorScale(scale);
+    cm->setColorScale(QCPHandle<QCPColorScale>(scale));
 
     QCPColorGradient gradient(QCPColorGradient::gpJet);
     gradient.setNanHandling(QCPColorGradient::nhTransparent);
@@ -440,7 +440,7 @@ static QWidget* createColorMapVariableYTab()
 
     auto* scale = new QCPColorScale(plot);
     plot->plotLayout()->addElement(0, 1, scale);
-    cm->setColorScale(scale);
+    cm->setColorScale(QCPHandle<QCPColorScale>(scale));
 
     QCPColorGradient gradient(QCPColorGradient::gpJet);
     gradient.setNanHandling(QCPColorGradient::nhTransparent);
@@ -892,7 +892,7 @@ static QWidget* createRealtimeColorMapTab()
 
     auto* scale = new QCPColorScale(plot);
     plot->plotLayout()->addElement(0, 1, scale);
-    cm->setColorScale(scale);
+    cm->setColorScale(QCPHandle<QCPColorScale>(scale));
     cm->setDataRange(QCPRange(-1, 1));
 
     QCPColorGradient gradient(QCPColorGradient::gpPolar);
@@ -1075,7 +1075,7 @@ static QWidget* createHistogram2DTab()
 
     auto* scale = new QCPColorScale(plot);
     plot->plotLayout()->addElement(0, 1, scale);
-    hist->setColorScale(scale);
+    hist->setColorScale(QCPHandle<QCPColorScale>(scale));
 
     QCPColorGradient grad(QCPColorGradient::gpJet);
     grad.setNanHandling(QCPColorGradient::nhTransparent);
@@ -1120,7 +1120,7 @@ static QWidget* createHistogram2DLogTab()
 
     auto* scale = new QCPColorScale(plot);
     plot->plotLayout()->addElement(0, 1, scale);
-    hist->setColorScale(scale);
+    hist->setColorScale(QCPHandle<QCPColorScale>(scale));
 
     QCPColorGradient gradient(QCPColorGradient::gpHot);
     gradient.setNanHandling(QCPColorGradient::nhTransparent);
@@ -1317,7 +1317,7 @@ static QWidget* createDualYAxisTab()
     plot->plotLayout()->addElement(0, 1, scale);
     scale->setDataScale(QCPScale::log());
     scale->axis()->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
-    cm->setColorScale(scale);
+    cm->setColorScale(QCPHandle<QCPColorScale>(scale));
 
     QCPColorGradient gradient(QCPColorGradient::gpJet);
     gradient.setNanHandling(QCPColorGradient::nhTransparent);

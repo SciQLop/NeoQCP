@@ -297,7 +297,7 @@ public:
     // The scale the map follows; an empty or dead handle detaches it.
     Ret setColorScale(const QCPHandle<QCPColorScale>& scale)
     {
-        return this->apply([&](T& p) { p.setColorScale(scale.get()); });
+        return this->apply([&](T& p) { p.setColorScale(scale); });
     }
 };
 

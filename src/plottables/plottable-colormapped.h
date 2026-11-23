@@ -14,7 +14,7 @@ class QCP_LIB_DECL QCPColorMapped : public QCPPlottable
     Q_PROPERTY(QCPScale dataScale READ dataScale WRITE setDataScale NOTIFY dataScaleChanged)
     Q_PROPERTY(QCPColorGradient gradient READ gradient WRITE setGradient NOTIFY gradientChanged)
     Q_PROPERTY(
-        QCPColorScale* colorScale READ colorScale WRITE setColorScale NOTIFY colorScaleChanged)
+        QCPColorScale* colorScale READ colorScale WRITE setColorScaleRaw NOTIFY colorScaleChanged)
     /// \endcond
 
 public:
@@ -45,7 +45,7 @@ public:
     //! data. Until called, the plottable follows its key axis rect's scale. Virtual: a subclass
     //! with its own rule (a frame that has no rect scale to fall back to) refuses through a base
     //! pointer and the property.
-    virtual void setColorScale(QCPColorScale* colorScale);
+    virtual void setColorScale(const QCPHandle<QCPColorScale>& colorScale);
 
     // non-property methods:
     //! Fits the data range to colorDataBounds(). A class whose bounds can be cached or partial
@@ -82,6 +82,13 @@ protected:
     void leaveRectScale();
     //! Whether the scale attached is one setColorScale() picked, not the rect's.
     [[nodiscard]] bool hasUserColorScale() const;
+
+    //! What the Q_PROPERTY WRITE names: Qt's property system hands a pointer, the public setter
+    //! takes a handle and refuses a dead one.
+    void setColorScaleRaw(QCPColorScale* colorScale)
+    {
+        setColorScale(QCPHandle<QCPColorScale>(colorScale));
+    }
 
     // property members:
     QCPRange mDataRange;

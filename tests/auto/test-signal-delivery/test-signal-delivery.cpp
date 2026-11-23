@@ -838,7 +838,7 @@ void TestSignalDelivery::colorMapGradientSlotDeletingThePlot()
     // on the scale, and every later slot of the map, must be dropped with the plot.
     connect(map, &QCPColorMap::gradientChanged, plot,
             [plot](const QCPColorGradient&) { delete plot; });
-    map->setColorScale(scale);
+    map->setColorScale(QCPHandle<QCPColorScale>(scale));
     connect(scale, &QCPColorScale::gradientChanged, plot,
             [&scaleGradients](const QCPColorGradient&) { ++scaleGradients; });
     connect(map, &QCPColorMap::gradientChanged, plot,

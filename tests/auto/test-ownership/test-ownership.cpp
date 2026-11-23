@@ -721,7 +721,7 @@ void TestOwnership::deleteColorScaleOfMap()
             map->data()->setCell(x, y, x + y);
     auto* scale = new QCPColorScale(mPlot);
     mPlot->plotLayout()->addElement(0, 1, scale);
-    map->setColorScale(scale);
+    map->setColorScale(QCPHandle<QCPColorScale>(scale));
     map->rescaleDataRange();
     draw();
 

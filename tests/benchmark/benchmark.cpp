@@ -264,7 +264,7 @@ void Benchmark::QCPColorScale_Rescale8()
     for (int m = 0; m < 8; ++m)
     {
         auto* map = mPlot->add<QCPColorMap>().get();
-        map->setColorScale(scale);
+        map->setColorScale(QCPHandle<QCPColorScale>(scale));
         map->data()->setSize(n, n);
         map->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
         for (int x = 0; x < n; ++x)

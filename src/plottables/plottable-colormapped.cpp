@@ -66,10 +66,12 @@ void QCPColorMapped::setGradient(const QCPColorGradient& gradient)
         mColorScale->setGradient(mGradient);
 }
 
-void QCPColorMapped::setColorScale(QCPColorScale* colorScale)
+void QCPColorMapped::setColorScale(const QCPHandle<QCPColorScale>& colorScale)
 {
-    mScaleChoice = colorScale ? ScaleChoice::User : ScaleChoice::None;
-    attachColorScale(colorScale);
+    QCP_CHECK_OR_RETURN(colorScale.isUnset() || colorScale, "the colour scale handle is dead");
+    QCPColorScale* const scale = colorScale.get();
+    mScaleChoice = scale ? ScaleChoice::User : ScaleChoice::None;
+    attachColorScale(scale);
 }
 
 void QCPColorMapped::leaveRectScale()

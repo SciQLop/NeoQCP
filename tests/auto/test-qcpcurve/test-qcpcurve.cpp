@@ -117,7 +117,7 @@ const std::vector<CurveSetterCase>& curveSetterCases()
         {
             auto* scale = new QCPColorScale(curve->parentPlot());
             scale->setGradient(QCPColorGradient(QCPColorGradient::gpHot));
-            curve->setColorScale(scale);
+            curve->setColorScale(QCPHandle<QCPColorScale>(scale));
         } },
   };
   return cases;

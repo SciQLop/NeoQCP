@@ -2418,7 +2418,7 @@ void TestPipeline::histogram2dAdoptsTheRangeOfANewColorScale()
     auto* hist = mPlot->add<QCPHistogram2D>().get();
     auto* scale = new QCPColorScale(mPlot);
     scale->setDataRange(QCPRange(5, 6));
-    hist->setColorScale(scale);
+    hist->setColorScale(QCPHandle<QCPColorScale>(scale));
     QCOMPARE(hist->dataRange(), QCPRange(5, 6));
     delete scale;
 }

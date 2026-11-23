@@ -3363,7 +3363,7 @@ const std::vector<SetterCase>& setterCases()
           [](QCPGraph* mg) {
               auto* scale = new QCPColorScale(mg->parentPlot());
               scale->setGradient(QCPColorGradient(QCPColorGradient::gpHot));
-              mg->setColorScale(scale);
+              mg->setColorScale(QCPHandle<QCPColorScale>(scale));
           } },
     };
     return cases;
