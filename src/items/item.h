@@ -256,10 +256,14 @@ private:
     [[nodiscard]] QCPCoordinateSystem* systemRaw() const;
     [[nodiscard]] QCPArea* areaRaw() const;
 
+    //! Drops a parent anchor the caller already knows is set, without turning the type ptAbsolute.
+    void detachFromParent();
+
     friend class QCPItem;
     friend class QCPAxis;
     friend class QCPAxisRect;
     friend class QCPLayer;
+    friend class QCPItemAnchor; // detaches its children by the raw link, while the item tears down
     friend class QCustomPlot; // cuts the anchor links of an item it removes
     friend class QCPItemPositionOps; // builds the anchor handle of the parent anchor
     friend QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip);
@@ -510,6 +514,7 @@ private:
     void releaseAnchors();
 
     friend void qcp::detail::removeObject(QCPItem& item); // asks whether the item is already dying
+    friend struct qcp::detail::OwnerTeardown<QCPItem>;   // reads the same flag, from a part handle
 
 protected:
     //! Set by an item whose properties read its positions (the spans): its positions call
@@ -729,5 +734,17 @@ private:
     bool refuses(const QCPItemAnchorOps& anchor,
                  std::source_location where = std::source_location::current());
 };
+
+namespace qcp::detail
+{
+//! An item frees its anchors in its destructor, and the follower reports it holds are delivered
+//! before its QObject dies: until the destructor returns, a part handle on the item answers nothing
+//! rather than reading anchors that are already gone.
+template <>
+struct OwnerTeardown<QCPItem>
+{
+    static bool goingAway(const QCPItem& item);
+};
+} // namespace qcp::detail
 
 #endif // QCP_ITEM_H

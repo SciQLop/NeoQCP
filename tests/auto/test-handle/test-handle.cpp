@@ -1734,6 +1734,68 @@ void TestHandle::partHandlesHashAsTheirPart()
     QCOMPARE(qHash(QCPItemPositionOps()), qHash(static_cast<QCPItemPosition*>(nullptr)));
 }
 
+void TestHandle::aDrawnDataSourceHandleFollowsRebuiltBins()
+{
+    auto plot = std::make_unique<QCustomPlot>();
+    plot->resize(400, 300);
+    auto graph = plot->add<QCPGraph>();
+    const int count = 200'000;
+    std::vector<double> keys(static_cast<size_t>(count));
+    std::vector<double> values(static_cast<size_t>(count));
+    for (int i = 0; i < count; ++i)
+    {
+        keys[static_cast<size_t>(i)] = i;
+        values[static_cast<size_t>(i)] = std::sin(i * 0.001);
+    }
+
+    QSignalSpy finished(&graph->pipeline(), &QCPGraphPipeline::finished);
+    plot->xAxis->setRange(0, count - 1);
+    plot->yAxis->setRange(-1, 1);
+    graph->setData(std::move(keys), std::move(values));
+    plot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(QTest::qWaitFor([&] { return finished.count() >= 1; }, 30'000));
+    plot->replot(QCustomPlot::rpImmediateRefresh);
+
+    QCPMultiDataSourceOps<const QCPMultiDataSource> drawn = graph->drawnDataSource();
+    QVERIFY(drawn);
+    QVERIFY2(drawn.size() < graph->dataSource().size(), "the test needs the L2 bins");
+    const void* firstBins = drawn.get();
+    const double firstKey = drawn.keyAt(0);
+    QVERIFY(firstKey > 0.0);
+
+    plot->xAxis->setRange(count / 2, count - 1);
+    plot->replot(QCustomPlot::rpImmediateRefresh);
+
+    QVERIFY(drawn.get() != firstBins);
+    QVERIFY(drawn.keyAt(0) > firstKey);
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::anAnchorHandleOfADyingItemReportsMisuse()
+{
+    auto plot = std::make_unique<QCustomPlot>();
+    plot->resize(400, 300);
+    auto doomed = plot->add<QCPItemLine>();
+    auto follower = plot->add<QCPItemLine>();
+    follower->start->setParentAnchor(doomed->start);
+
+    QCPItemAnchorOps anchor = doomed->anchor("start");
+    QCPItemPositionOps position = doomed->positions().first();
+    QVERIFY(anchor && position);
+
+    int reads = 0;
+    QObject::connect(follower.get(), &QCPItem::changed, follower.get(), [&] {
+        ++reads;
+        Q_UNUSED(anchor.name());
+        Q_UNUSED(position.coords());
+    });
+
+    delete doomed.get();
+
+    QVERIFY(reads > 0);
+    QCOMPARE(gMisuses, reads * 2);
+}
+
 void TestHandle::handleAsCast()
 {
     QCustomPlot plot;

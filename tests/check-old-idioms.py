@@ -39,9 +39,27 @@ PATTERNS = (
     r"\b(?:const\s+)?qcp::algo::Histogram1D\s*\*\s*\w+\s*=\s*[^;]*\bhistogram\(",
     r"\bQCP(?:Latex)?LabelRenderer\s*\*\s*\w+\s*=\s*[^;]*(?:defaultRenderer|instance|labelRenderer)\(",
     # A part handle has no implicit conversion to its part: a dereference or a pass to a raw setter
-    # is the 2.x spelling.
-    r"\*\s*[\w.>\-]*\b(?:data|dataSource|histogram|selectionDecorator|interface1D)\(\)",
-    r"\bset(?:Data|DataSource)\(\s*[\w.>\-]*\b(?:data|dataSource)\(\)",
+    # is the 2.x spelling. The 3.0 spelling goes through get(), which both patterns let by; the
+    # dereference is only one at the start of a statement or an operand, so a product of two values
+    # (`k * samples.data()[0]`) stays a product.
+    r"(?:^|[=(,])\s*\*\s*[\w.>\-]*\b(?:data|dataSource|histogram|selectionDecorator|interface1D)\(\)(?!\s*\.get\(\))",
+    r"\bset(?:Data|DataSource)\(\s*[\w.>\-]*\b(?:data|dataSource)\(\)(?!\s*\.get\(\))",
+)
+
+# The 3.0 spellings the two dereference patterns above must let by, and the 2.x ones they must catch.
+SELF_TEST = (
+    ("cm2->setData(cm1->data().get(), true);", False),
+    ("graph->setData(other->dataSource().get());", False),
+    ("QCPColorMapData copy = *map->data().get();", False),
+    ("const double scaled = k * samples.data()[0];", False),
+    ("const double drawn = graph->drawnDataSource().keyAt(0);", False),
+    ("cm2->setData(cm1->data(), true);", True),
+    ("graph->setData(other->dataSource());", True),
+    ("QCPColorMapData copy = *map->data();", True),
+    ("*plot->graph(0)->data();", True),
+    ("QCPItemPosition* spot = item->positions().first();", True),
+    ("const QCPMultiDataSource* source = line.dataSource();", True),
+    ("QCPColorMapData* cells = map->data();", True),
 )
 
 EXCEPTIONS = (
@@ -111,7 +129,21 @@ def hits(root):
                     yield f"{relative}:{number}: {stripped}"
 
 
+def matched(line):
+    return any(re.search(pattern, line) for pattern in PATTERNS)
+
+
+def self_test():
+    failed = [f"{line!r}: expected {expected}, got {matched(line)}"
+              for line, expected in SELF_TEST if matched(line) is not expected]
+    print("\n".join(failed))
+    print(f"{len(failed)} of {len(SELF_TEST)} self-test line(s) wrong")
+    return 1 if failed else 0
+
+
 def main(argv):
+    if len(argv) > 1 and argv[1] == "--self-test":
+        return self_test()
     root = Path(argv[1] if len(argv) > 1 else ".")
     found = list(hits(root))
     print("\n".join(found))

@@ -35,6 +35,15 @@ QCP_LIB_DECL void removeObject(QCPLayoutElement& element);
 QCP_LIB_DECL void removeObject(QCPBarsGroup& group);
 QCP_LIB_DECL void removeObject(QCPPlottableGroup& group);
 
+//! Whether an owner can still answer for its parts. False for every owner, except the ones a
+//! destructor walks through a window where the parts are already freed but the owner's QObject is
+//! not: an item does, between releaseAnchors() and the end of its destructor body.
+template <typename Owner>
+struct OwnerTeardown
+{
+    static bool goingAway(const Owner&) { return false; }
+};
+
 } // namespace qcp::detail
 
 namespace qcp
@@ -249,7 +258,7 @@ public:
     [[nodiscard]] Part* get() const
     {
         const Owner* owner = mOwner.data();
-        if (!owner)
+        if (!owner || qcp::detail::OwnerTeardown<Owner>::goingAway(*owner))
             return nullptr;
         return mResolve ? mResolve(*owner) : mPart;
     }
@@ -323,8 +332,12 @@ protected:
 private:
     [[nodiscard]] const char* misuseText() const
     {
-        return mOwner.isNull() ? "access through a part handle whose owner was deleted"
-                               : "access through a part handle whose owner has no such part";
+        const Owner* owner = mOwner.data();
+        if (!owner)
+            return "access through a part handle whose owner was deleted";
+        if (qcp::detail::OwnerTeardown<Owner>::goingAway(*owner))
+            return "access through a part handle whose owner is tearing its parts down";
+        return "access through a part handle whose owner has no such part";
     }
 
     QPointer<Owner> mOwner;
@@ -334,7 +347,9 @@ private:
 };
 
 // A part handle hashes as the part it hands out, so QSet and std::unordered_set work as they do
-// for QCPHandle.
+// for QCPHandle. The part is not fixed for the life of the owner: a colour map's setData() installs
+// a new one, so a handle already in a QSet sits under a stale hash and must be removed or rehashed
+// after the part it follows is replaced.
 template <typename Owner, typename Part>
 size_t qHash(const QCPPartHandle<Owner, Part>& handle, size_t seed = 0)
 {

@@ -69,6 +69,8 @@ private slots:
     void aParentAnchorHandleThatIsDeadChangesNothing();
     void anEmptyAnchorHandleDetachesThePosition();
     void anEmptyPartHandleOnALiveOwnerHasItsOwnMessage();
+    void aDrawnDataSourceHandleFollowsRebuiltBins();
+    void anAnchorHandleOfADyingItemReportsMisuse();
 
     void removeAxisThroughHandle();
     void removeLayerThroughHandle();
