@@ -710,7 +710,7 @@ QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
     setParent(parent);
     mGrid->setVisible(false);
     setAntialiased(false);
-    setLayer(mParentPlot->mCurrentLayer.data()); // it's actually on that layer already, but we want it in
+    setLayer(mParentPlot->mCurrentLayer.get()); // it's actually on that layer already, but we want it in
                                            // front of the grid, so we place it on there again
 
     if (type == atTop)

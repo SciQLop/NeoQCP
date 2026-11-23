@@ -288,10 +288,7 @@ public:
 
     [[nodiscard]] QCP::SelectionRectMode selectionRectMode() const { return mSelectionRectMode; }
 
-    [[nodiscard]] QCPHandle<QCPSelectionRect> selectionRect() const
-    {
-        return QCPHandle<QCPSelectionRect>(mSelectionRect.data());
-    }
+    [[nodiscard]] QCPHandle<QCPSelectionRect> selectionRect() const { return mSelectionRect; }
 
     // Item creation mode
     void setItemCreator(ItemCreator creator);
@@ -715,13 +712,13 @@ protected:
     QPixmap mScaledBackgroundPixmap;
     bool mBackgroundScaled;
     Qt::AspectRatioMode mBackgroundScaledMode;
-    QPointer<QCPLayer> mCurrentLayer;
+    QCPHandle<QCPLayer> mCurrentLayer;
     QCP::PlottingHints mPlottingHints;
     Qt::KeyboardModifier mMultiSelectModifier;
     QCP::SelectionRectMode mSelectionRectMode;
-    QPointer<QCPSelectionRect> mSelectionRect; // a slot may delete it
+    QCPHandle<QCPSelectionRect> mSelectionRect; // a slot may delete it
     QPointer<QCPTheme> mOwnedTheme;
-    QPointer<QCPTheme> mTheme;
+    QCPHandle<QCPTheme> mTheme;
     bool mThemeDirty;
     // non-property members:
     QList<QSharedPointer<QCPAbstractPaintBuffer>> mPaintBuffers;

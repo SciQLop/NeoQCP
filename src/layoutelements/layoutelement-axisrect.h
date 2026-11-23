@@ -392,6 +392,7 @@ protected:
     //! Reports the first entry of \a axes that names nothing, and answers true: every list a
     //! setter takes is checked whole before anything is stored.
     static bool refuseRangeAxes(const QList<QCPHandle<QCPAxis>>& axes);
+    void forgetRangeAxis(const QCPAxis* axis);
 
     // property members:
     Qt::Orientations mRangeDrag, mRangeZoom;

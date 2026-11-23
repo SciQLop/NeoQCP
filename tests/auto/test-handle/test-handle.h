@@ -102,6 +102,8 @@ private slots:
     void aRangeAxisListWithADeadEntryChangesNothing();
     void aHandleKeepsItsDeadStateThroughACast();
     void anEmptyHandleIsNotADeadOne();
+    void aRemovedAxisLeavesTheRangeLists();
     void aGetterKeepsTheDeadStateOfItsAxis();
+    void aGetterKeepsTheDeadStateOfItsTheme();
     void anAxisRatioNeedsALiveAxis();
 };

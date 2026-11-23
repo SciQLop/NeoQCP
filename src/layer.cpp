@@ -778,7 +778,7 @@ QCPHandle<QCustomPlot> QCPLayerable::parentPlot() const
 
 QCPTheme* QCPLayerable::themeRaw() const
 {
-    return mParentPlot ? mParentPlot->mTheme.data() : nullptr;
+    return mParentPlot ? mParentPlot->mTheme.get() : nullptr;
 }
 
 QCPLayerableOps<QCPLayerable> QCPLayerable::parentLayerable() const
@@ -907,7 +907,7 @@ QCPLayerable::QCPLayerable(QCustomPlot* plot, QString targetLayer, QCPLayerable*
     if (mParentPlot)
     {
         if (targetLayer.isEmpty())
-            setLayer(mParentPlot->mCurrentLayer.data());
+            setLayer(mParentPlot->mCurrentLayer.get());
         else if (!setLayer(targetLayer))
             qDebug() << Q_FUNC_INFO << "setting QCPlayerable initial layer to" << targetLayer
                      << "failed.";

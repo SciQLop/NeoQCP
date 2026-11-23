@@ -786,7 +786,8 @@ QList<qcp::HandleFor<QCPAxis>> QCPAxisRect::addAxes(QCPAxis::AxisTypes types)
 */
 bool QCPAxisRect::removeAxis(const QCPHandle<QCPAxis>& axis)
 {
-    QCP_CHECK_OR_RETURN(axis.isUnset() || axis, "the axis handle is dead", false);
+    QCP_CHECK_OR_RETURN(!axis.isUnset(), "no axis given", false);
+    QCP_CHECK_OR_RETURN(axis, "the axis handle is dead", false);
     // The handle may name the plot's own axis member, which unlistAxis empties: read the pointer
     // once, so the delete still has the axis the caller handed in.
     QCPAxis* const removed = axis.get();
@@ -800,6 +801,7 @@ bool QCPAxisRect::removeAxis(const QCPHandle<QCPAxis>& axis)
         qDebug() << Q_FUNC_INFO << "Axis isn't in axis rect:" << reinterpret_cast<quintptr>(removed);
         return false;
     }
+    forgetRangeAxis(removed);
     delete removed;
     return true;
 }
@@ -1815,6 +1817,13 @@ void QCPAxisRect::setRangeZoom(Qt::Orientations orientations)
 
   \see setRangeZoomAxes
 */
+void QCPAxisRect::forgetRangeAxis(const QCPAxis* axis)
+{
+    for (QList<QCPHandle<QCPAxis>>* axes : { &mRangeDragHorzAxis, &mRangeDragVertAxis,
+                                             &mRangeZoomHorzAxis, &mRangeZoomVertAxis })
+        axes->removeIf([axis](const QCPHandle<QCPAxis>& held) { return held.get() == axis; });
+}
+
 bool QCPAxisRect::refuseRangeAxes(const QList<QCPHandle<QCPAxis>>& axes)
 {
     for (const QCPHandle<QCPAxis>& axis : axes)
@@ -1830,6 +1839,7 @@ bool QCPAxisRect::refuseRangeAxes(const QList<QCPHandle<QCPAxis>>& axes)
 void QCPAxisRect::setRangeDragAxes(const QCPHandle<QCPAxis>& horizontal,
                                    const QCPHandle<QCPAxis>& vertical)
 {
+    const qcp::MisuseSite site(std::source_location::current());
     QCP_CHECK_OR_RETURN(horizontal.isUnset() || horizontal,
                         "the horizontal drag axis handle is dead", );
     QCP_CHECK_OR_RETURN(vertical.isUnset() || vertical, "the vertical drag axis handle is dead", );
@@ -1852,6 +1862,7 @@ void QCPAxisRect::setRangeDragAxes(const QCPHandle<QCPAxis>& horizontal,
 */
 void QCPAxisRect::setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& axes)
 {
+    const qcp::MisuseSite site(std::source_location::current());
     if (refuseRangeAxes(axes))
         return;
     QList<QCPHandle<QCPAxis>> horz, vert;
@@ -1869,6 +1880,7 @@ void QCPAxisRect::setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& axes)
 void QCPAxisRect::setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& horizontal,
                                    const QList<QCPHandle<QCPAxis>>& vertical)
 {
+    const qcp::MisuseSite site(std::source_location::current());
     if (refuseRangeAxes(horizontal) || refuseRangeAxes(vertical))
         return;
     mRangeDragAxesSet = true;
@@ -1891,6 +1903,7 @@ void QCPAxisRect::setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& horizontal,
 void QCPAxisRect::setRangeZoomAxes(const QCPHandle<QCPAxis>& horizontal,
                                    const QCPHandle<QCPAxis>& vertical)
 {
+    const qcp::MisuseSite site(std::source_location::current());
     QCP_CHECK_OR_RETURN(horizontal.isUnset() || horizontal,
                         "the horizontal zoom axis handle is dead", );
     QCP_CHECK_OR_RETURN(vertical.isUnset() || vertical, "the vertical zoom axis handle is dead", );
@@ -1913,6 +1926,7 @@ void QCPAxisRect::setRangeZoomAxes(const QCPHandle<QCPAxis>& horizontal,
 */
 void QCPAxisRect::setRangeZoomAxes(const QList<QCPHandle<QCPAxis>>& axes)
 {
+    const qcp::MisuseSite site(std::source_location::current());
     if (refuseRangeAxes(axes))
         return;
     QList<QCPHandle<QCPAxis>> horz, vert;
@@ -1930,6 +1944,7 @@ void QCPAxisRect::setRangeZoomAxes(const QList<QCPHandle<QCPAxis>>& axes)
 void QCPAxisRect::setRangeZoomAxes(const QList<QCPHandle<QCPAxis>>& horizontal,
                                    const QList<QCPHandle<QCPAxis>>& vertical)
 {
+    const qcp::MisuseSite site(std::source_location::current());
     if (refuseRangeAxes(horizontal) || refuseRangeAxes(vertical))
         return;
     mRangeZoomAxesSet = true;

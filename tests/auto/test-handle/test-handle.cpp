@@ -30,6 +30,26 @@ void record(const char*, const char*)
     ++gMisuses;
 }
 
+std::vector<std::string> gWhat;
+std::vector<std::string> gWhere;
+
+void recordWhat(const char* where, const char* what)
+{
+    gWhere.push_back(where);
+    gWhat.emplace_back(what);
+    ++gMisuses;
+}
+
+QString lastWhere()
+{
+    return gWhere.empty() ? QString() : QString::fromStdString(gWhere.back());
+}
+
+QString lastWhat()
+{
+    return gWhat.empty() ? QString() : QString::fromStdString(gWhat.back());
+}
+
 // A handle is not implicitly built from a raw pointer: making one stays a deliberate act. The
 // gcc/clang-friendly way to ask is a requires-expression on a by-value parameter.
 template <typename T>
@@ -212,6 +232,8 @@ void TestHandle::init()
 {
     gMisuses = 0;
     gPicked = OverloadPicked::none;
+    gWhat.clear();
+    gWhere.clear();
     qcp::setMisuseHandler(record);
 }
 
@@ -2630,6 +2652,7 @@ void TestHandle::theAxisPlacementTakesHandles()
 void TestHandle::theAxisRectInteractionTakesHandles()
 {
     static_assert(anAxisRectTakesNoRawInteractionArgument<QCPAxisRect>());
+    qcp::setMisuseHandler(recordWhat);
 
     QCustomPlot plot;
     const QCPHandle<QCPAxisRect> rect = plot.axisRect();
@@ -2660,14 +2683,16 @@ void TestHandle::theAxisRectInteractionTakesHandles()
     rect->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { plot.xAxis },
                            QList<QCPHandle<QCPAxis>> { deadAxis });
     QCOMPARE(gMisuses, 5);
+    QVERIFY(lastWhere().contains(QStringLiteral("setRangeZoomAxes")));
     QCOMPARE(rect->rangeZoomAxes(Qt::Vertical), QList<QCPHandle<QCPAxis>> { plot.yAxis });
 
     const int axesBefore = rect.get()->axes().size();
     QVERIFY(!rect->removeAxis(deadAxis));
     QCOMPARE(gMisuses, 6);
     QCOMPARE(rect.get()->axes().size(), axesBefore);
-    QVERIFY(!rect->removeAxis(nullptr));
-    QCOMPARE(gMisuses, 6);
+    QVERIFY(!rect->removeAxis(QCPHandle<QCPAxis>()));
+    QCOMPARE(gMisuses, 7);
+    QCOMPARE(lastWhat(), QStringLiteral("no axis given"));
 
     const QCPHandle<QCPAxis> spare = rect->addAxis(QCPAxis::atLeft);
     QVERIFY(rect->removeAxis(spare));
@@ -2746,18 +2771,6 @@ constexpr bool plottableHooksAreHidden()
            };
 }
 
-std::vector<std::string> gWhat;
-
-void recordWhat(const char*, const char* what)
-{
-    gWhat.emplace_back(what);
-    ++gMisuses;
-}
-
-QString lastWhat()
-{
-    return gWhat.empty() ? QString() : QString::fromStdString(gWhat.back());
-}
 } // namespace
 
 void TestHandle::aPlottableKeepsItsHooksHidden()
@@ -2862,8 +2875,41 @@ void TestHandle::anEmptyHandleIsNotADeadOne()
     QVERIFY(!plot.moveLayer(plot.layer(QStringLiteral("main")), QCPHandle<QCPLayer>()));
     QCOMPARE(gMisuses, 7);
     QCOMPARE(lastWhat(), QStringLiteral("no other layer given"));
-    QCOMPARE(plot.plottableCount(), 0);
+    QVERIFY(!plot.axisRect()->removeAxis(QCPHandle<QCPAxis>()));
+    QCOMPARE(gMisuses, 8);
+    QCOMPARE(lastWhat(), QStringLiteral("no axis given"));
+    auto graph = plot.addGraph();
+    graph->removeDependent(QCPHandle<QCPLayerable>());
+    QCOMPARE(gMisuses, 9);
+    QCOMPARE(lastWhat(), QStringLiteral("no dependent given"));
+    QVERIFY(!graph->removeFromLegend(QCPHandle<QCPLegend>()));
+    QCOMPARE(gMisuses, 10);
+    QCOMPARE(lastWhat(), QStringLiteral("no legend given"));
+    QCOMPARE(plot.plottableCount(), 1);
     qcp::setMisuseHandler(record);
+}
+
+void TestHandle::aRemovedAxisLeavesTheRangeLists()
+{
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    QCPAxisRect* rect = plot.axisRect();
+    const QCPHandle<QCPAxis> second = rect->addAxis(QCPAxis::atLeft);
+    const QCPHandle<QCPAxis> third = rect->addAxis(QCPAxis::atLeft);
+    rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { plot.yAxis, second });
+    rect->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { plot.yAxis, second });
+    QCOMPARE(gMisuses, 0);
+
+    QVERIFY(rect->removeAxis(second));
+    QCOMPARE(rect->rangeDragAxes(Qt::Vertical), QList<QCPHandle<QCPAxis>> { plot.yAxis });
+    QCOMPARE(rect->rangeZoomAxes(Qt::Vertical), QList<QCPHandle<QCPAxis>> { plot.yAxis });
+
+    QList<QCPHandle<QCPAxis>> drag = rect->rangeDragAxes(Qt::Vertical);
+    drag.append(third);
+    rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { plot.xAxis }, drag);
+    QCOMPARE(gMisuses, 0);
+    QCOMPARE(rect->rangeDragAxes(Qt::Vertical), drag);
+    QCOMPARE(rect->rangeDragAxes(Qt::Horizontal), QList<QCPHandle<QCPAxis>> { plot.xAxis });
 }
 
 void TestHandle::aGetterKeepsTheDeadStateOfItsAxis()
@@ -2874,7 +2920,7 @@ void TestHandle::aGetterKeepsTheDeadStateOfItsAxis()
     plot.axisRect()->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { spare });
     QCOMPARE(gMisuses, 0);
 
-    QVERIFY(plot.axisRect()->removeAxis(spare));
+    delete spare.get(); // a user deleting its axis behind the rect's back
     const QList<QCPHandle<QCPAxis>> drag = plot.axisRect()->rangeDragAxes(Qt::Vertical);
     QCOMPARE(drag.size(), 1);
     QVERIFY(!drag.first());
@@ -2883,6 +2929,31 @@ void TestHandle::aGetterKeepsTheDeadStateOfItsAxis()
     plot.axisRect()->setRangeDragAxes(drag);
     QCOMPARE(gMisuses, 1);
     QCOMPARE(plot.axisRect()->rangeDragAxes(Qt::Vertical), drag);
+}
+
+void TestHandle::aGetterKeepsTheDeadStateOfItsTheme()
+{
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    QCustomPlot other;
+    other.resize(200, 200);
+    const QCPHandle<QCPTheme> otherTheme = other.theme();
+
+    plot.setTheme(QCPTheme::dark(&plot));
+    const QCPHandle<QCPTheme> theme = plot.theme();
+    QVERIFY(theme);
+    delete theme.get();
+    QVERIFY(!plot.theme());
+    QVERIFY(!plot.theme().isUnset());
+    other.setTheme(plot.theme());
+    QCOMPARE(gMisuses, 1);
+    QCOMPARE(other.theme().get(), otherTheme.get());
+
+    const QCPHandle<QCPSelectionRect> rect(new QCPSelectionRect(&plot));
+    plot.setSelectionRect(rect);
+    delete rect.get();
+    QVERIFY(!plot.selectionRect());
+    QVERIFY(!plot.selectionRect().isUnset());
 }
 
 void TestHandle::anAxisRatioNeedsALiveAxis()

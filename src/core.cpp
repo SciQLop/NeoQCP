@@ -822,7 +822,7 @@ QCPTheme* QCustomPlot::ownedTheme()
 
 QCPHandle<QCPTheme> QCustomPlot::theme() const
 {
-    return QCPHandle<QCPTheme>(mTheme.data());
+    return mTheme;
 }
 
 void QCustomPlot::setTheme(const QCPHandle<QCPTheme>& theme)
@@ -1449,7 +1449,7 @@ void QCustomPlot::setSelectionRectRaw(QCPSelectionRect* selectionRect)
 {
     if (selectionRect == mSelectionRect)
         return;
-    const QPointer<QCPSelectionRect> previous = mSelectionRect;
+    const QPointer<QCPSelectionRect> previous(mSelectionRect.get());
     mSelectionRect = selectionRect;
 
     // Unique: a canceled slot below may reinstall a rect that is still connected.
@@ -2691,7 +2691,7 @@ QCPHandle<QCPLayer> QCustomPlot::layer(int index) const
 */
 QCPHandle<QCPLayer> QCustomPlot::currentLayer() const
 {
-    return QCPHandle<QCPLayer>(mCurrentLayer.data());
+    return mCurrentLayer;
 }
 
 /*!
@@ -5748,7 +5748,7 @@ bool QCustomPlot::registerPlottable(QCPPlottable* plottable)
         plottable->addToLegend();
     if (!plottable->layer()) // usually the layer is already set in the constructor of the plottable
                              // (via QCPLayerable constructor)
-        plottable->setLayer(mCurrentLayer.data());
+        plottable->setLayer(mCurrentLayer.get());
     return true;
 }
 
@@ -5848,7 +5848,7 @@ bool QCustomPlot::registerItem(QCPItem* item)
     if (QCPLayer* annotations = layer(QLatin1String("annotations")))
         item->setLayer(annotations);
     else if (!item->layer())
-        item->setLayer(mCurrentLayer.data());
+        item->setLayer(mCurrentLayer.get());
     return true;
 }
 

@@ -661,7 +661,8 @@ void QCPPlottable::addDependent(const QCPHandle<QCPLayerable>& dependent)
 */
 void QCPPlottable::removeDependent(const QCPHandle<QCPLayerable>& dependent)
 {
-    QCP_CHECK_OR_RETURN(dependent.isUnset() || dependent, "the dependent handle is dead", );
+    QCP_CHECK_OR_RETURN(!dependent.isUnset(), "no dependent given", );
+    QCP_CHECK_OR_RETURN(dependent, "the dependent handle is dead", );
     mDependents.removeAll(dependent.get());
 }
 
@@ -1499,7 +1500,8 @@ bool QCPPlottable::addToLegend()
 */
 bool QCPPlottable::removeFromLegend(const QCPHandle<QCPLegend>& legend) const
 {
-    QCP_CHECK_OR_RETURN(legend.isUnset() || legend, "the legend handle is dead", false);
+    QCP_CHECK_OR_RETURN(!legend.isUnset(), "no legend given", false);
+    QCP_CHECK_OR_RETURN(legend, "the legend handle is dead", false);
     return doRemoveFromLegend(legend.get());
 }
 

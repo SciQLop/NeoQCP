@@ -49,7 +49,8 @@ PATTERNS = (
     r"\bQCPTheme::(?:light|dark)\(\s*(?:nullptr\s*)?\)",
     # 3.0 takes a handle where 2.x took a plot object: an argument unwrapped with get() is the 2.x
     # call spelled by hand, and one that still passes a raw pointer variable no longer compiles.
-    r"\b(?:setTheme|setSelectionRect|setCurrentLayer|setKeyAxis|setValueAxis|setSystem|removeLayer|removeAxis|removePlottable|removePlottableGroup|removeGraph|removeItem|hasPlottable|hasItem|linkTo|setScaleRatio|setAxisRect|setAxes|addGraph|addLayer|moveLayer|setRangeDragAxes|setRangeZoomAxes|addToLegend|removeFromLegend|addDependent|removeDependent|setPipelineScheduler)\(\s*[^;]{0,80}\.get\(\)",
+    # The argument of the named call, not a later .get() in a chain: at most one paren level.
+    r"\b(?:setTheme|setSelectionRect|setCurrentLayer|setKeyAxis|setValueAxis|setSystem|removeLayer|removeAxis|removePlottable|removePlottableGroup|removeGraph|removeItem|hasPlottable|hasItem|linkTo|setScaleRatio|setAxisRect|setAxes|addGraph|addLayer|moveLayer|setRangeDragAxes|setRangeZoomAxes|addToLegend|removeFromLegend|addDependent|removeDependent|setPipelineScheduler)\(\s*(?:[^;()]|\([^;()]*\)){0,80}\.get\(\)",
 )
 
 # The 3.0 spellings the two dereference patterns above must let by, and the 2.x ones they must catch.
@@ -59,6 +60,8 @@ SELF_TEST = (
     ("QCPColorMapData copy = *map->data().get();", False),
     ("const double scaled = k * samples.data()[0];", False),
     ("const double drawn = graph->drawnDataSource().keyAt(0);", False),
+    ("graph->setTheme(theme.get());", True),
+    ("graph->setKeyAxis(axis).setPen(pen.get());", False),
     ("cm2->setData(cm1->data(), true);", True),
     ("graph->setData(other->dataSource());", True),
     ("QCPColorMapData copy = *map->data();", True),
