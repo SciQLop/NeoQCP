@@ -153,8 +153,12 @@ DOC_CODE(layout_alignment_group)
     auto top = customPlot->add<QCPAxisRect>(0, 0);
     auto right = customPlot->add<QCPAxisRect>(1, 1);
 
-    QCPAlignmentGroup::create({ main, top }, QCP::msLeft | QCP::msRight);
-    QCPAlignmentGroup::create({ main, right }, QCP::msTop | QCP::msBottom);
+    QCPAlignmentGroup::create(
+        { QCPHandle<QCPLayoutElement>(main), QCPHandle<QCPLayoutElement>(top) },
+        QCP::msLeft | QCP::msRight);
+    QCPAlignmentGroup::create(
+        { QCPHandle<QCPLayoutElement>(main), QCPHandle<QCPLayoutElement>(right) },
+        QCP::msTop | QCP::msBottom);
     // [/layout_alignment_group]
 }
 
@@ -199,7 +203,9 @@ DOC_SNIPPET(layout_color_scale, 640, 440)
     colorMap->rescaleDataRange(true);
     customPlot->rescaleAxes();
 
-    QCPAlignmentGroup::create({ customPlot->axisRect(), colorScale }, QCP::msTop | QCP::msBottom);
+    QCPAlignmentGroup::create(
+        { customPlot->axisRect(), QCPHandle<QCPLayoutElement>(colorScale) },
+        QCP::msTop | QCP::msBottom);
     // [/layout_color_scale]
 }
 

@@ -210,8 +210,12 @@ QList<QCPLayoutElement*> jointDensity(QCustomPlot& plot, Grouping grouping)
     plot.yAxis->setLabel("y");
     if (grouping == Grouping::alignment)
     {
-        QCPAlignmentGroup::create({ main, top }, QCP::msLeft | QCP::msRight);
-        QCPAlignmentGroup::create({ main, right }, QCP::msTop | QCP::msBottom);
+        QCPAlignmentGroup::create(
+            { QCPHandle<QCPLayoutElement>(main), QCPHandle<QCPLayoutElement>(top) },
+            QCP::msLeft | QCP::msRight);
+        QCPAlignmentGroup::create(
+            { QCPHandle<QCPLayoutElement>(main), QCPHandle<QCPLayoutElement>(right) },
+            QCP::msTop | QCP::msBottom);
     }
     return { main, top, right };
 }
@@ -238,8 +242,12 @@ QList<QCPLayoutElement*> colourScaleLayout(QCustomPlot& plot, Grouping grouping)
     horizontal->setDataRange(QCPRange(-5, 5));
     if (grouping == Grouping::alignment)
     {
-        QCPAlignmentGroup::create({ rect, vertical }, QCP::msTop | QCP::msBottom);
-        QCPAlignmentGroup::create({ rect, horizontal }, QCP::msLeft | QCP::msRight);
+        QCPAlignmentGroup::create(
+            { QCPHandle<QCPLayoutElement>(rect), QCPHandle<QCPLayoutElement>(vertical) },
+            QCP::msTop | QCP::msBottom);
+        QCPAlignmentGroup::create(
+            { QCPHandle<QCPLayoutElement>(rect), QCPHandle<QCPLayoutElement>(horizontal) },
+            QCP::msLeft | QCP::msRight);
     }
     return { rect, vertical, horizontal };
 }
@@ -270,8 +278,12 @@ QList<QCPLayoutElement*> advancedAxes(QCustomPlot& plot, Grouping grouping)
     wide->axis(QCPAxis::atLeft, 1)->setRange(0, 1e6); // the extra left axis: a wide left margin
     if (grouping == Grouping::alignment)
     {
-        QCPAlignmentGroup::create({ subLeft, wide }, QCP::msLeft);
-        QCPAlignmentGroup::create({ subRight, wide }, QCP::msRight);
+        QCPAlignmentGroup::create(
+            { QCPHandle<QCPLayoutElement>(subLeft), QCPHandle<QCPLayoutElement>(wide) },
+            QCP::msLeft);
+        QCPAlignmentGroup::create(
+            { QCPHandle<QCPLayoutElement>(subRight), QCPHandle<QCPLayoutElement>(wide) },
+            QCP::msRight);
     }
     return { wide, subLeft, subRight };
 }
@@ -288,7 +300,9 @@ QList<QCPLayoutElement*> stackedPair(QCustomPlot& plot, Grouping grouping)
     lower->addAxes(everySide);
     QCPLayoutElement* upper = layout->element(0, 0);
     if (grouping == Grouping::alignment)
-        QCPAlignmentGroup::create({ upper, lower }, QCP::msLeft | QCP::msRight);
+        QCPAlignmentGroup::create(
+            { QCPHandle<QCPLayoutElement>(upper), QCPHandle<QCPLayoutElement>(lower) },
+            QCP::msLeft | QCP::msRight);
     return { upper, lower };
 }
 
@@ -428,8 +442,8 @@ void TestAlignmentGroup::userColourScaleCellAligns()
     QVERIFY(settle({ plot }));
     QVERIFY(innerEdge(scale, plot, QCP::msTop) != innerEdge(plot->axisRect(), plot, QCP::msTop));
 
-    const auto group = QCPAlignmentGroup::create({ plot->axisRect(), scale },
-                                                 QCP::msTop | QCP::msBottom);
+    const auto group = QCPAlignmentGroup::create(
+        { plot->axisRect(), QCPHandle<QCPLayoutElement>(scale) }, QCP::msTop | QCP::msBottom);
     QVERIFY(group);
     QVERIFY(settle({ plot }));
     QCOMPARE(innerEdge(scale, plot, QCP::msTop), innerEdge(plot->axisRect(), plot, QCP::msTop));
@@ -454,7 +468,8 @@ void TestAlignmentGroup::stackedRectsInOnePlotAlign()
     QVERIFY(settle({ plot }));
     QVERIFY(innerEdge(second, plot, QCP::msLeft) != innerEdge(plot->axisRect(), plot, QCP::msLeft));
 
-    const auto group = QCPAlignmentGroup::create({ plot->axisRect(), second });
+    const auto group = QCPAlignmentGroup::create(
+        { plot->axisRect(), QCPHandle<QCPLayoutElement>(second) });
     QVERIFY(group);
     QVERIFY(settle({ plot }));
     QCOMPARE(innerEdge(second, plot, QCP::msLeft), innerEdge(plot->axisRect(), plot, QCP::msLeft));
@@ -534,7 +549,7 @@ void TestAlignmentGroup::destroyedPlotLeavesItsGroup()
     auto* second = new QCPAxisRect(holder.data());
     holder->plotLayout()->addElement(1, 0, second);
     group->add(holder->axisRect());
-    group->add(second);
+    group->add(QCPHandle<QCPLayoutElement>(second));
     QCOMPARE(group->elements().size(), 4);
     holder.reset();
     QCOMPARE(group->elements().size(), 2);
@@ -578,10 +593,11 @@ void TestAlignmentGroup::refusedCreate()
 {
     QVERIFY(!QCPAlignmentGroup::create({}));
     QCOMPARE(gMisuses, 1);
-    QVERIFY(!QCPAlignmentGroup::create({ static_cast<QCPLayoutElement*>(nullptr) }));
+    QVERIFY(!QCPAlignmentGroup::create(
+        { QCPHandle<QCPLayoutElement>(static_cast<QCPLayoutElement*>(nullptr)) }));
     QCOMPARE(gMisuses, 2);
     QCPLayoutElement orphan;
-    QVERIFY(!QCPAlignmentGroup::create({ &orphan }));
+    QVERIFY(!QCPAlignmentGroup::create({ QCPHandle<QCPLayoutElement>(&orphan) }));
     QCOMPARE(gMisuses, 3);
 }
 
@@ -840,7 +856,8 @@ void TestAlignmentGroup::anElementPutBackInItsLayoutIsWatched()
     QCPAxisRect* rect = b->axisRect();
     QCPLayoutGrid aside;
     QVERIFY(aside.addElement(0, 0, rect));
-    const auto group = QCPAlignmentGroup::create({ a->axisRect(), rect });
+    const auto group = QCPAlignmentGroup::create(
+        { a->axisRect(), QCPHandle<QCPLayoutElement>(rect) });
     QVERIFY(group);
     QVERIFY(b->plotLayout()->addElement(0, 0, rect));
     QVERIFY(settle({ a, b }));
@@ -969,7 +986,9 @@ void TestAlignmentGroup::sideBySideRectsAlignAndSettle()
     plot.show();
     QVERIFY(QTest::qWaitForWindowExposed(&plot));
 
-    QCPAlignmentGroup::create({left, right}, QCP::msTop | QCP::msBottom);
+    QCPAlignmentGroup::create(
+        { QCPHandle<QCPLayoutElement>(left), QCPHandle<QCPLayoutElement>(right) },
+        QCP::msTop | QCP::msBottom);
     int repaints = 0;
     const auto connection = QObject::connect(&plot, &QCustomPlot::afterReplot,
                                             [&repaints] { ++repaints; });
@@ -1076,8 +1095,12 @@ void TestAlignmentGroup::aDeletedElementLeavesEveryGroup()
     auto* lower = new QCPAxisRect(a.data());
     a->plotLayout()->addElement(1, 0, lower);
     QPointer<QCPAlignmentGroup> left
-        = QCPAlignmentGroup::create({ lower, b->axisRect() }, QCP::msLeft);
-    QPointer<QCPAlignmentGroup> right = QCPAlignmentGroup::create({ lower }, QCP::msRight);
+        = QCPAlignmentGroup::create(
+            { QCPHandle<QCPLayoutElement>(lower), b->axisRect() },
+            QCP::msLeft);
+    QPointer<QCPAlignmentGroup> right = QCPAlignmentGroup::create(
+        { QCPHandle<QCPLayoutElement>(lower) },
+        QCP::msRight);
     delete lower;
     QCOMPARE(left->elements().size(), 1);
     QCOMPARE(right->elements().size(), 0);
@@ -1229,7 +1252,7 @@ void TestAlignmentGroup::oneRenderTakesOneExtraPassThenNone()
     auto* lower = new PassCountingRect(&plot);
     plot.plotLayout()->addElement(1, 0, lower);
     lower->axis(QCPAxis::atLeft)->setRange(0, 1e9);
-    QVERIFY(QCPAlignmentGroup::create({ plot.axisRect(), lower }));
+    QVERIFY(QCPAlignmentGroup::create({ plot.axisRect(), QCPHandle<QCPLayoutElement>(lower) }));
     renderOnce(plot, QSize(400, 300));
     QCOMPARE(lower->passes, 2); // the first pass has no edges to align to
     QCOMPARE(innerSide(plot.axisRect(), QCP::msLeft), innerSide(lower, QCP::msLeft));
@@ -1245,7 +1268,7 @@ void TestAlignmentGroup::anUnsettledLayoutStopsAndRepaintsLater()
     plot.plotLayout()->addElement(0, 1, restless);
     restless->setMinimumSize(100, 50); // a fixed inner width: its margin moves its outer left edge
     restless->setMaximumSize(100, QWIDGETSIZE_MAX);
-    QVERIFY(QCPAlignmentGroup::create({ restless }, QCP::msLeft));
+    QVERIFY(QCPAlignmentGroup::create({ QCPHandle<QCPLayoutElement>(restless) }, QCP::msLeft));
     renderOnce(plot, QSize(400, 300));
     QCOMPARE(restless->passes, 4); // the pass, then the three extra ones
     QVERIFY(plot.isRepaintQueued()); // the next replot carries on
@@ -1260,7 +1283,9 @@ void TestAlignmentGroup::aSideSwitchedToManualStopsAligning()
     auto* lower = new PassCountingRect(&plot);
     plot.plotLayout()->addElement(1, 0, lower);
     lower->axis(QCPAxis::atLeft)->setRange(0, 1e9);
-    QVERIFY(QCPAlignmentGroup::create({ plot.axisRect(), lower }, QCP::msLeft | QCP::msRight));
+    QVERIFY(QCPAlignmentGroup::create(
+        { plot.axisRect(), QCPHandle<QCPLayoutElement>(lower) },
+        QCP::msLeft | QCP::msRight));
     renderOnce(plot, QSize(400, 300));
     QVERIFY(!plot.isRepaintQueued());
 
@@ -1285,7 +1310,7 @@ void TestAlignmentGroup::anOscillatingLayoutGoesQuiet()
     plot.plotLayout()->addElement(0, 1, restless);
     restless->setMinimumSize(100, 50);
     restless->setMaximumSize(100, QWIDGETSIZE_MAX);
-    QVERIFY(QCPAlignmentGroup::create({ restless }, QCP::msLeft));
+    QVERIFY(QCPAlignmentGroup::create({ QCPHandle<QCPLayoutElement>(restless) }, QCP::msLeft));
     renderOnce(plot, QSize(400, 300));
     int replots = 1;
     while (plot.isRepaintQueued() && replots < 10)

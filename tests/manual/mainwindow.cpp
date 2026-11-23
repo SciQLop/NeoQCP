@@ -300,7 +300,8 @@ void MainWindow::setupExportMapTest(QCustomPlot *customPlot)
   customPlot->plotLayout()->addElement(0, 1, s);
   s->setDataRange(QCPRange(0, 10));
   s->setGradient(QCPColorGradient::gpPolar);
-  QCPAlignmentGroup::create({s, mCustomPlot->axisRect()}, QCP::msBottom|QCP::msTop);
+  QCPAlignmentGroup::create({QCPHandle<QCPLayoutElement>(s), mCustomPlot->axisRect()},
+                            QCP::msBottom|QCP::msTop);
   
   QCPColorMap *m = customPlot->add<QCPColorMap>().get();
   m->data()->setSize(3, 3);
@@ -674,7 +675,9 @@ void MainWindow::setupAlignmentGroupTest(QCustomPlot *customPlot)
   r->addAxes(QCPAxis::atLeft|QCPAxis::atRight|QCPAxis::atBottom|QCPAxis::atTop);
   
   // Stacked rows align their left and right edges; their top edges are a row apart.
-  QCPAlignmentGroup::create({topLayout->element(0, 0), topLayout->element(1, 0)}, QCP::msLeft|QCP::msRight);
+  QCPAlignmentGroup::create(
+      { topLayout->element(0, 0), topLayout->element(1, 0) },
+      QCP::msLeft|QCP::msRight);
 }
 
 void MainWindow::setupInsetLayoutTest(QCustomPlot *customPlot)
@@ -781,7 +784,8 @@ void MainWindow::setupColorMapTest(QCustomPlot *customPlot)
   colorMap->setColorScale(colorScale);
   colorScale->setLabel("test");
   
-  QCPAlignmentGroup::create({colorScale, customPlot->axisRect()}, QCP::msTop|QCP::msBottom);
+  QCPAlignmentGroup::create({QCPHandle<QCPLayoutElement>(colorScale), customPlot->axisRect()},
+                            QCP::msTop|QCP::msBottom);
   
   QCPColorGradient gradient = colorMap->gradient();
   gradient.loadPreset(QCPColorGradient::gpJet);

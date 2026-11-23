@@ -71,24 +71,24 @@ void dissolveGroup(const QPointer<QCPAlignmentGroup>& group)
     const QList<QCPHandle<QCPLayoutElement>> members = group->elements();
     for (const QCPHandle<QCPLayoutElement>& member : members)
         if (member)
-            group->remove(member.get());
+            group->remove(member);
 }
 
-QList<QCPLayoutElement*> gridColumn(QCPLayoutGrid& layout, int column, int rows)
+QList<QCPHandle<QCPLayoutElement>> gridColumn(QCPLayoutGrid& layout, int column, int rows)
 {
-    QList<QCPLayoutElement*> members;
+    QList<QCPHandle<QCPLayoutElement>> members;
     members.reserve(rows);
     for (int row = 0; row < rows; ++row)
-        members.append(layout.element(row, column).get());
+        members.append(layout.element(row, column));
     return members;
 }
 
-QList<QCPLayoutElement*> gridRow(QCPLayoutGrid& layout, int row, int columns)
+QList<QCPHandle<QCPLayoutElement>> gridRow(QCPLayoutGrid& layout, int row, int columns)
 {
-    QList<QCPLayoutElement*> members;
+    QList<QCPHandle<QCPLayoutElement>> members;
     members.reserve(columns);
     for (int column = 0; column < columns; ++column)
-        members.append(layout.element(row, column).get());
+        members.append(layout.element(row, column));
     return members;
 }
 
@@ -368,14 +368,14 @@ bool qcp::applyAxisRectGrid(QCPLayoutGrid& layout, int rows, int columns,
     // every row's a top and a bottom one, shared axes or not (P-1). A single rect needs no group.
     for (int column = 0; column < columns; ++column)
     {
-        const QList<QCPLayoutElement*> members = gridColumn(layout, column, rows);
+        const QList<QCPHandle<QCPLayoutElement>> members = gridColumn(layout, column, rows);
         if (members.size() > 1)
             state.columnGroups.append(
                 QCPAlignmentGroup::create(members, QCP::msLeft | QCP::msRight));
     }
     for (int row = 0; row < rows; ++row)
     {
-        const QList<QCPLayoutElement*> members = gridRow(layout, row, columns);
+        const QList<QCPHandle<QCPLayoutElement>> members = gridRow(layout, row, columns);
         if (members.size() > 1)
             state.rowGroups.append(QCPAlignmentGroup::create(members, QCP::msTop | QCP::msBottom));
     }

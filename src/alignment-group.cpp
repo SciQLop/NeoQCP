@@ -89,24 +89,28 @@ QCPAlignmentGroup::findMember(const QCPLayoutElement* element)
                         [element](const Member& member) { return member.element == element; });
 }
 
-QPointer<QCPAlignmentGroup> QCPAlignmentGroup::create(const QList<QCPLayoutElement*>& members,
-                                                      QCP::MarginSides sides)
+QPointer<QCPAlignmentGroup>
+QCPAlignmentGroup::create(const QList<QCPHandle<QCPLayoutElement>>& members, QCP::MarginSides sides)
 {
     QCP_CHECK_OR_RETURN(!members.isEmpty(), "an alignment group needs at least one member", {});
     QCP_CHECK_OR_RETURN(sides & (QCP::msLeft | QCP::msRight | QCP::msTop | QCP::msBottom),
                         "an alignment group aligns at least one side", {});
-    for (const QCPLayoutElement* member : members)
+    for (const QCPHandle<QCPLayoutElement>& member : members)
+    {
+        QCP_CHECK_OR_RETURN(member.isUnset() || member, "an element handle is dead", {});
         QCP_CHECK_OR_RETURN(member && member->parentPlot(),
                             "an alignment group's members need a plot", {});
+    }
     QPointer<QCPAlignmentGroup> group(new QCPAlignmentGroup(sides));
-    for (QCPLayoutElement* member : members)
+    for (const QCPHandle<QCPLayoutElement>& member : members)
         group->add(member);
     return group;
 }
 
-void QCPAlignmentGroup::add(QCPLayoutElement* element)
+void QCPAlignmentGroup::add(const QCPHandle<QCPLayoutElement>& element)
 {
-    QCP_CHECK_OR_RETURN(element, "an alignment group cannot take a null element", );
+    QCP_CHECK_OR_RETURN(!element.isUnset(), "no element given", );
+    QCP_CHECK_OR_RETURN(element, "the element handle is dead", );
     QCP_CHECK_OR_RETURN(element->parentPlot(), "an alignment group's members need a plot", );
     for (QCP::MarginSide side : everySide)
     {
@@ -115,25 +119,28 @@ void QCPAlignmentGroup::add(QCPLayoutElement* element)
         QCPAlignmentGroup* previous
             = element->mAlignmentGroups[QCPLayoutElement::alignmentSlot(side)];
         if (previous && previous != this)
-            previous->leave(element, side);
+            previous->leave(element.get(), side);
     }
-    auto member = findMember(element);
+    QCPLayoutElement* const target = element.get();
+    auto member = findMember(target);
     if (member == mMembers.end())
-        member = mMembers.insert(mMembers.end(), Member { element, QCP::msNone });
+        member = mMembers.insert(mMembers.end(), Member { target, QCP::msNone });
     else if ((member->sides & mSides) == mSides)
         return;
     member->sides = mSides;
     for (QCP::MarginSide side : everySide)
         if (mSides.testFlag(side))
-            element->mAlignmentGroups[QCPLayoutElement::alignmentSlot(side)] = this;
-    element->parentPlot()->watchAncestors();
+            target->mAlignmentGroups[QCPLayoutElement::alignmentSlot(side)] = this;
+    target->parentPlot()->watchAncestors();
     invalidate();
-    qcpEmit(this, element->parentPlot(), &QCPAlignmentGroup::membersChanged);
+    qcpEmit(this, target->parentPlot(), &QCPAlignmentGroup::membersChanged);
 }
 
-void QCPAlignmentGroup::remove(QCPLayoutElement* element)
+void QCPAlignmentGroup::remove(const QCPHandle<QCPLayoutElement>& element)
 {
-    leave(element, QCP::msAll);
+    QCP_CHECK_OR_RETURN(!element.isUnset(), "no element given", );
+    QCP_CHECK_OR_RETURN(element, "the element handle is dead", );
+    leave(element.get(), QCP::msAll);
 }
 
 void QCPAlignmentGroup::leave(QCPLayoutElement* element, QCP::MarginSides sides)

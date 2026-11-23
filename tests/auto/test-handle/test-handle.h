@@ -110,4 +110,5 @@ private slots:
     void anItemClipTakesHandles();
     void aTracerTakesAHandleGraph();
     void aDataLocatorTakesHandles();
+    void anAlignmentGroupTakesHandles();
 };

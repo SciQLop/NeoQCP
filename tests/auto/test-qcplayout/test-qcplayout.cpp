@@ -358,7 +358,9 @@ void TestQCPLayout::alignmentGroupOnTheLeft()
   // test margin propagation when both margins are auto margin and no minimum margins are set:
   ar0->setMinimumMargins(QMargins(0, 0, 0, 0));
   ar2->setMinimumMargins(QMargins(0, 0, 0, 0));
-  const auto leftGroup = QCPAlignmentGroup::create({ar0, ar2}, QCP::msLeft);
+  const auto leftGroup = QCPAlignmentGroup::create(
+      { QCPHandle<QCPLayoutElement>(ar0), QCPHandle<QCPLayoutElement>(ar2) },
+      QCP::msLeft);
   QVERIFY(leftGroup);
   QCOMPARE(ar0->alignmentGroup(QCP::msLeft), leftGroup);
   QCOMPARE(ar2->alignmentGroup(QCP::msLeft), leftGroup);
@@ -427,7 +429,8 @@ void TestQCPLayout::alignmentGroupShrinksWithAColorScale()
 {
   auto* scale = new QCPColorScale(mPlot);
   mPlot->plotLayout()->addElement(0, 1, scale);
-  QVERIFY(QCPAlignmentGroup::create({mPlot->axisRect(), scale}, QCP::msTop | QCP::msBottom));
+  QVERIFY(QCPAlignmentGroup::create(
+      { mPlot->axisRect(), QCPHandle<QCPLayoutElement>(scale) }, QCP::msTop | QCP::msBottom));
   mPlot->xAxis->setLabel("time");
   mPlot->replot();
   const int withLabels = mPlot->axisRect()->margins().bottom();

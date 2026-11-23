@@ -43,24 +43,21 @@ public:
     ~QCPAlignmentGroup() override;
 
     //! Makes a group of \a members, aligning the \a sides; returns null (one misuse) on a bad list.
-    static QPointer<QCPAlignmentGroup> create(const QList<QCPLayoutElement*>& members,
-                                              QCP::MarginSides sides = QCP::msLeft | QCP::msRight);
+    static QPointer<QCPAlignmentGroup>
+    create(const QList<QCPHandle<QCPLayoutElement>>& members,
+           QCP::MarginSides sides = QCP::msLeft | QCP::msRight);
 
     //! Adds \a element for the group's sides; it leaves its previous groups on those sides.
-    void add(QCPLayoutElement* element);
+    void add(const QCPHandle<QCPLayoutElement>& element);
     //! Removes \a element from the group on every side.
-    void remove(QCPLayoutElement* element);
+    void remove(const QCPHandle<QCPLayoutElement>& element);
     QList<QCPHandle<QCPLayoutElement>> elements() const;
     QCP::MarginSides sides() const { return mSides; }
 
-    //! The margin \a element must take on \a side to reach the group's shared edge.
-    int marginFor(QCPLayoutElement* element, QCP::MarginSide side);
     //! Forgets the shared edges and dirties the members, so the next layout pass recomputes them.
     void invalidate();
     //! Relays out every member: for a plot whose visibility changed.
     void relayoutMembers();
-    //! True when a member's outer edge moved since marginFor last used it (checked after layout).
-    bool edgeMoved(const QCPLayoutElement* element) const;
 
 signals:
     void membersChanged();
@@ -71,6 +68,14 @@ private:
         QPointer<QCPLayoutElement> element;
         QCP::MarginSides sides; // the group's sides this member still holds
     };
+
+    //! The two hooks the layout pass calls on the group of the element it lays out: only the
+    //! element itself knows which element it is, so no caller outside has one to name.
+    //! The margin \a element must take on \a side to reach the group's shared edge.
+    int marginFor(QCPLayoutElement* element, QCP::MarginSide side);
+    //! True when a member's outer edge moved since marginFor last used it (checked after layout).
+    bool edgeMoved(const QCPLayoutElement* element) const;
+    friend class QCPLayoutElement;
 
     explicit QCPAlignmentGroup(QCP::MarginSides sides);
     //! A member is relaid out on a change while its plot exists and is shown.

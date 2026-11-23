@@ -379,7 +379,9 @@ void TestColorScale::groupedRectsLeaveRoomForTheScale()
     auto* bottom = new QCPAxisRect(mPlot);
     mPlot->plotLayout()->addElement(1, 0, bottom);
     QCPAxisRect* top = mPlot->axisRect();
-    QVERIFY(QCPAlignmentGroup::create({ top, bottom }, QCP::msRight));
+    QVERIFY(QCPAlignmentGroup::create(
+        { QCPHandle<QCPLayoutElement>(top), QCPHandle<QCPLayoutElement>(bottom) },
+        QCP::msRight));
     mapWithRange(mPlot->xAxis, mPlot->yAxis, 0, 1);
     mPlot->replot();
     mPlot->replot();

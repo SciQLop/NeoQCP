@@ -59,7 +59,9 @@ void MainWindow::snippetQCPColorScale()
   //! [qcpcolorscale-tickcount]
   
   //! [qcpcolorscale-alignmentgroup]
-  QCPAlignmentGroup::create({colorScale, customPlot->axisRect()}, QCP::msTop|QCP::msBottom);
+  QCPAlignmentGroup::create(
+      { QCPHandle<QCPLayoutElement>(colorScale), customPlot->axisRect() },
+      QCP::msTop|QCP::msBottom);
   //! [qcpcolorscale-alignmentgroup]
 }
 

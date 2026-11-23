@@ -1044,8 +1044,12 @@ void MainWindow::setupAdvancedAxesDemo(QCustomPlot *customPlot)
   subRectRight->axis(QCPAxis::atBottom)->ticker()->setTickCount(2);
   subRectLeft->axis(QCPAxis::atBottom)->grid()->setVisible(true);
   // align the left and right edges of the top and bottom axis rects:
-  QCPAlignmentGroup::create({subRectLeft, wideAxisRect}, QCP::msLeft);
-  QCPAlignmentGroup::create({subRectRight, wideAxisRect}, QCP::msRight);
+  QCPAlignmentGroup::create(
+      { QCPHandle<QCPLayoutElement>(subRectLeft), QCPHandle<QCPLayoutElement>(wideAxisRect) },
+      QCP::msLeft);
+  QCPAlignmentGroup::create(
+      { QCPHandle<QCPLayoutElement>(subRectRight), QCPHandle<QCPLayoutElement>(wideAxisRect) },
+      QCP::msRight);
   // move newly created axes on "axes" layer and grids on "grid" layer:
   for (const auto &rect : customPlot->axisRects())
     for (const auto &axis : rect->axes())

@@ -854,7 +854,7 @@ void Benchmark::QCPPlots_Stack8_Aligned_Replot()
     const auto x = sineKeys(100000);
     const auto y = sineValues(x);
     std::vector<std::unique_ptr<QCustomPlot>> plots;
-    QList<QCPLayoutElement*> members;
+    QList<QCPHandle<QCPLayoutElement>> members;
     for (int i = 0; i < 8; ++i)
     {
         auto plot = std::make_unique<QCustomPlot>(&mContainerWidget);

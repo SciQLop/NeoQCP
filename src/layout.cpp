@@ -166,7 +166,7 @@ QCPLayoutElement::~QCPLayoutElement()
     // remove() clears every side the group holds, and may delete the group: read each slot afresh.
     for (const QPointer<QCPAlignmentGroup>& group : mAlignmentGroups)
         if (group)
-            group->remove(this);
+            group->leave(this, QCP::msAll);
     // The qobject_cast is the safeguard for a layout that did not empty itself: a layout being
     // destroyed has no cell left to drop.
     leaveLayoutOf(this);
@@ -573,7 +573,7 @@ void QCPLayoutElement::leaveThePlot()
 {
     for (const QPointer<QCPAlignmentGroup>& group : mAlignmentGroups)
         if (group)
-            group->remove(this);
+            group->leave(this, QCP::msAll);
     QCPLayerable::leaveThePlot();
 }
 

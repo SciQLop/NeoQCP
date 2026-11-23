@@ -233,6 +233,27 @@ constexpr bool aTracerTakesNoRawGraphArgument()
     return !requires(Tracer& tracer, QCPGraph* graph) { tracer.setGraph(graph); };
 }
 
+// An alignment group names its members through handles, and the two hooks the layout calls on it
+// (marginFor, edgeMoved) are its own business.
+template <typename Element>
+constexpr bool aGroupCreationTakesNoRawMemberList()
+{
+    return !requires(Element* element) { QCPAlignmentGroup::create({ element }); };
+}
+
+template <typename Group, typename Element>
+constexpr bool anAlignmentGroupTakesNoRawMember()
+{
+    return !requires(Group& group, Element* element) {
+        group.add(element);
+        group.remove(element);
+    } && aGroupCreationTakesNoRawMemberList<Element>()
+    && !requires(Group& group, Element* element) {
+        group.marginFor(element, QCP::msLeft);
+        group.edgeMoved(element);
+    };
+}
+
 // The locator names its plottable through a handle, both to hold it and to ask about one key.
 template <typename Locator>
 constexpr bool aLocatorTakesNoRawPlottable()
@@ -3182,4 +3203,45 @@ void TestHandle::aDataLocatorTakesHandles()
     locator.setPlottable(nullptr);
     QVERIFY(!locator.plottable());
     QCOMPARE(gMisuses, 2);
+}
+
+void TestHandle::anAlignmentGroupTakesHandles()
+{
+    static_assert(anAlignmentGroupTakesNoRawMember<QCPAlignmentGroup, QCPLayoutElement>());
+
+    QCustomPlot plot;
+    plot.resize(300, 200);
+    auto rect = plot.axisRect();
+    QPointer<QCPAlignmentGroup> group = QCPAlignmentGroup::create(
+        { QCPHandle<QCPLayoutElement>(rect) });
+    QVERIFY(group);
+    QCOMPARE(group->elements().size(), 1);
+    QCOMPARE(gMisuses, 0);
+
+    QCPHandle<QCPLayoutElement> deadElement;
+    {
+        auto other = std::make_unique<QCustomPlot>();
+        deadElement = other->axisRect();
+    }
+    QVERIFY(!deadElement);
+
+    group->add(deadElement);
+    QCOMPARE(gMisuses, 1);
+    QCOMPARE(group->elements().size(), 1);
+
+    group->remove(deadElement);
+    QCOMPARE(gMisuses, 2);
+    QCOMPARE(group->elements().size(), 1);
+    QVERIFY(group);
+
+    QVERIFY(!QCPAlignmentGroup::create({ QCPHandle<QCPLayoutElement>(deadElement) }));
+    QCOMPARE(gMisuses, 3);
+
+    group->add(nullptr);
+    QCOMPARE(gMisuses, 4);
+    QCOMPARE(group->elements().size(), 1);
+
+    group->remove(rect);
+    QCOMPARE(group->elements().size(), 0);
+    QCOMPARE(gMisuses, 4);
 }

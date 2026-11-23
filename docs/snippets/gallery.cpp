@@ -84,7 +84,9 @@ DOC_SNIPPET(gallery_space_weather, 800, 560)
     auto spectraTime = spectraRect->xAxis();
     fieldTime.setTicker(dates).setTickLabels(false);
     spectraTime.setTicker(dates).linkTo(fieldTime);   // one time range for both panels
-    QCPAlignmentGroup::create({ fieldRect, spectraRect }, QCP::msLeft);
+    QCPAlignmentGroup::create(
+        { QCPHandle<QCPLayoutElement>(fieldRect), QCPHandle<QCPLayoutElement>(spectraRect) },
+        QCP::msLeft);
 
     // The shock, marked on both panels.
     for (QCPAxisRect* rect : QList<QCPAxisRect*> { fieldRect, spectraRect })
@@ -157,7 +159,9 @@ DOC_SNIPPET(gallery_ten_million_points, 800, 520)
     note->setPositionAlignment(Qt::AlignLeft | Qt::AlignTop);
     note->setText("10 000 000 samples, plotted from the caller's vectors without a copy");
 
-    QCPAlignmentGroup::create({ ax, detailRect }, QCP::msLeft | QCP::msRight);
+    QCPAlignmentGroup::create(
+        { QCPHandle<QCPLayoutElement>(ax), QCPHandle<QCPLayoutElement>(detailRect) },
+        QCP::msLeft | QCP::msRight);
     // [/gallery_ten_million_points]
 }
 
@@ -306,8 +310,12 @@ DOC_SNIPPET(gallery_joint_density, 640, 640)
     right->setAutoMargins(QCP::msTop | QCP::msBottom | QCP::msRight);
     right->setMargins(QMargins(6, 0, 0, 0));
 
-    QCPAlignmentGroup::create({ main, top }, QCP::msLeft | QCP::msRight);     // the column
-    QCPAlignmentGroup::create({ main, right }, QCP::msTop | QCP::msBottom);   // the row
+    QCPAlignmentGroup::create(
+        { QCPHandle<QCPLayoutElement>(main), QCPHandle<QCPLayoutElement>(top) },
+        QCP::msLeft | QCP::msRight); // the column
+    QCPAlignmentGroup::create(
+        { QCPHandle<QCPLayoutElement>(main), QCPHandle<QCPLayoutElement>(right) },
+        QCP::msTop | QCP::msBottom); // the row
 
     main->xAxis().setLabel("x");
     main->yAxis().setLabel("y");

@@ -694,7 +694,8 @@ const QVector<Fixture>& fixtures()
         { "QCPAlignmentGroup",
           [](QCustomPlot& plot) -> QObject*
           {
-              return QCPAlignmentGroup::create({ plot.axisRect().get(), axisRectOn(plot) },
+              return QCPAlignmentGroup::create({ plot.axisRect(),
+                                                 QCPHandle<QCPLayoutElement>(axisRectOn(plot)) },
                                                QCP::msLeft)
                   .data();
           } },

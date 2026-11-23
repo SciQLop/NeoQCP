@@ -661,7 +661,7 @@ void TestAxisRectGrid::aGroupSignalWaitsForTheGrid()
     // The grid's own group takes the rect's left side from the user's group: the user's group
     // reports it after the grid is built, not in the middle of it.
     const QPointer<QCPAlignmentGroup> user
-        = QCPAlignmentGroup::create({ mPlot->axisRect().get() }, QCP::msLeft);
+        = QCPAlignmentGroup::create({ mPlot->axisRect() }, QCP::msLeft);
     QVERIFY(user);
     bool fired = false;
     connect(user.data(), &QCPAlignmentGroup::membersChanged, this,

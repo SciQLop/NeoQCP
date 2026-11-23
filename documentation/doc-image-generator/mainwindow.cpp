@@ -926,7 +926,9 @@ void MainWindow::genQCPColorScale()
   QCPColorScale *colorScaleV = new QCPColorScale(customPlot);
   customPlot->plotLayout()->addElement(0, 1, colorScaleV);
   colorScaleV->setGradient(QCPColorGradient::gpThermal);
-  QCPAlignmentGroup::create({customPlot->axisRect(), colorScaleV}, QCP::msTop|QCP::msBottom);
+  QCPAlignmentGroup::create(
+      { customPlot->axisRect(), QCPHandle<QCPLayoutElement>(colorScaleV) },
+      QCP::msTop|QCP::msBottom);
   colorScaleV->setDataScale(QCPScale::log());
   colorScaleV->setDataRange(QCPRange(1, 1000));
   colorScaleV->axis()->setTicker(QSharedPointer<QCPAxisTickerLog>(new QCPAxisTickerLog));
@@ -938,7 +940,9 @@ void MainWindow::genQCPColorScale()
   QCPColorGradient gradient(QCPColorGradient::gpGrayscale);
   gradient.setLevelCount(20);
   colorScaleH->setGradient(gradient);
-  QCPAlignmentGroup::create({customPlot->axisRect(), colorScaleH}, QCP::msLeft|QCP::msRight);
+  QCPAlignmentGroup::create(
+      { customPlot->axisRect(), QCPHandle<QCPLayoutElement>(colorScaleH) },
+      QCP::msLeft|QCP::msRight);
   colorScaleH->setType(QCPAxis::atBottom);
   colorScaleH->setMinimumMargins(QMargins());
   colorScaleH->setDataRange(QCPRange(-5, 5));
@@ -985,7 +989,9 @@ void MainWindow::genQCPColorGradient()
     QSharedPointer<QCPAxisTickerFixed> intTicker(new QCPAxisTickerFixed);
     intTicker->setTickStep(1.0);
     colorScale->axis()->setTicker(intTicker);
-    QCPAlignmentGroup::create({colorScale, customPlot->axisRect()}, QCP::msTop|QCP::msBottom);
+    QCPAlignmentGroup::create(
+        { QCPHandle<QCPLayoutElement>(colorScale), customPlot->axisRect() },
+        QCP::msTop|QCP::msBottom);
     QCPColorGradient gradient = colorMap->gradient();
     gradient.loadPreset(static_cast<QCPColorGradient::GradientPreset>(presetEnum.value(i)));
     gradient.setPeriodic(false);
@@ -1256,7 +1262,14 @@ void MainWindow::genQCPColorGradient_LevelCount()
   map2->setData(map1->data().get(), true);
   map1->setColorScale(scale1);
   map2->setColorScale(scale2);
-  QCPAlignmentGroup::create({r1, r2, scale1, scale2}, QCP::msTop|QCP::msBottom);
+  QCPAlignmentGroup::create(
+      {
+          QCPHandle<QCPLayoutElement>(r1),
+          QCPHandle<QCPLayoutElement>(r2),
+          QCPHandle<QCPLayoutElement>(scale1),
+          QCPHandle<QCPLayoutElement>(scale2),
+      },
+      QCP::msTop|QCP::msBottom);
   
   map1->rescaleDataRange();
   map2->rescaleDataRange();
@@ -1333,7 +1346,14 @@ void MainWindow::genQCPColorGradient_Periodic()
   map2->setData(map1->data().get(), true);
   map1->setColorScale(scale1);
   map2->setColorScale(scale2);
-  QCPAlignmentGroup::create({r1, r2, scale1, scale2}, QCP::msTop|QCP::msBottom);
+  QCPAlignmentGroup::create(
+      {
+          QCPHandle<QCPLayoutElement>(r1),
+          QCPHandle<QCPLayoutElement>(r2),
+          QCPHandle<QCPLayoutElement>(scale1),
+          QCPHandle<QCPLayoutElement>(scale2),
+      },
+      QCP::msTop|QCP::msBottom);
   scale1->axis()->ticker()->setTickCount(3);
   scale2->axis()->ticker()->setTickCount(3);
   map1->setDataRange(QCPRange(-0.2, 0.2));
