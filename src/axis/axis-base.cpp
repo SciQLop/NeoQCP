@@ -784,8 +784,11 @@ void QCPAxisBase::markFitCurrent()
   axis that drives followers without functions hands them to its new source. Through functions,
   the source must not be linked itself and this axis must not already drive a link.
 */
-void QCPAxisBase::linkTo(QCPAxisBase* source, QCPAxisFunction forward, QCPAxisFunction inverse)
+void QCPAxisBase::linkTo(const QCPHandle<QCPAxisBase>& sourceHandle, QCPAxisFunction forward,
+                         QCPAxisFunction inverse)
 {
+    QCP_CHECK_OR_RETURN(sourceHandle.isUnset() || sourceHandle, "the source axis handle is dead", );
+    QCPAxisBase* source = sourceHandle.get();
     QCP_CHECK_OR_RETURN(source, "a link needs a source axis", );
     QCP_CHECK_OR_RETURN(source != this, "an axis cannot be linked to itself", );
     QCP_CHECK_OR_RETURN(mParentPlot && source->mParentPlot == mParentPlot,
@@ -837,7 +840,7 @@ void QCPAxisBase::linkTo(QCPAxisBase* source, QCPAxisFunction forward, QCPAxisFu
         {
             user->mLink.reset();
             user->mLinked = false;
-            user->linkTo(source);
+            user->linkTo(QCPHandle<QCPAxisBase>(source));
         }
     if (identity && mScale != source->mScale)
         applyScale(source->mScale); // shares the source's scale (P-3); the same scale keeps a ticker

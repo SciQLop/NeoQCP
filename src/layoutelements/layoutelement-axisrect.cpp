@@ -1059,8 +1059,8 @@ void QCPAxisRect::setFrame(QCPFrameOptions options)
     yAxis2->ticker()->setTickCount(yAxis->ticker()->tickCount());
     yAxis2->ticker()->setTickOrigin(yAxis->ticker()->tickOrigin());
 
-    xAxis2->linkTo(xAxis);
-    yAxis2->linkTo(yAxis);
+    xAxis2->linkTo(QCPHandle<QCPAxis>(xAxis));
+    yAxis2->linkTo(QCPHandle<QCPAxis>(yAxis));
 
     if (!options.ticks)
         for (QCPAxis* axis : { xAxis, yAxis, xAxis2, yAxis2 })

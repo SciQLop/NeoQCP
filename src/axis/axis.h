@@ -405,7 +405,7 @@ public:
         return rangeReversed() != (orientation() == Qt::Vertical) ? -1 : 1;
     }
 
-    void setScaleRatio(const QCPAxis* otherAxis, double ratio = 1.0);
+    void setScaleRatio(const QCPHandle<QCPAxis>& otherAxis, double ratio = 1.0);
 protected:
     bool ownDataRange(bool onlyVisiblePlottables, QCP::SignDomain signDomain, QCPRange& range,
                       QVector<double>& sticky) const override;
@@ -791,7 +791,7 @@ public:
     {
         return this->apply([&](T& a) { a.setAutoscale(enabled); });
     }
-    Ret linkTo(QCPAxis* source, const QCPAxisFunction& forward = {},
+    Ret linkTo(const QCPHandle<QCPAxis>& source, const QCPAxisFunction& forward = {},
                const QCPAxisFunction& inverse = {})
     {
         return this->apply([&](T& a) { a.linkTo(source, forward, inverse); });

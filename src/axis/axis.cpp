@@ -1633,8 +1633,10 @@ void QCPAxis::setUpperEnding(const QCPLineEnding& ending)
   won't have the desired effect, since the widget dimensions aren't defined yet, and a resizeEvent
   will follow.
 */
-void QCPAxis::setScaleRatio(const QCPAxis* otherAxis, double ratio)
+void QCPAxis::setScaleRatio(const QCPHandle<QCPAxis>& otherHandle, double ratio)
 {
+    QCP_CHECK_OR_RETURN(otherHandle.isUnset() || otherHandle, "the other axis handle is dead", );
+    const QCPAxis* otherAxis = otherHandle.get();
     int otherPixelSize, ownPixelSize;
 
     if (otherAxis->orientation() == Qt::Horizontal)

@@ -111,7 +111,7 @@ void unshare(QList<QCPAxisRectGridState::Share>& shares)
         if (!record.follower)
             continue;
         if (record.originalSource)
-            record.follower->linkTo(record.originalSource);
+            record.follower->linkTo(QCPHandle<QCPAxis>(record.originalSource));
         if (record.hidLabels)
             record.follower->setTickLabels(true);
     }
@@ -208,7 +208,7 @@ void shareAxes(QCPLayoutGrid& layout, int rows, int columns, const QCPAxisRectGr
     {
         if (follower == source)
             continue;
-        follower->linkTo(source);
+        follower->linkTo(QCPHandle<QCPAxis>(source));
         if (!follower->isIdentityFollower()) // refused (checked up front: a guard only)
             continue;
         auto& record = *std::find_if(shares.begin(), shares.end(),

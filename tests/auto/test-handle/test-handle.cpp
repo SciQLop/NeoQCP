@@ -153,6 +153,20 @@ constexpr bool aPlottableOpsTakesNoRawPlacementArgument()
         && !requires(Ops ops, QCPAxis* key, QCPAxis* value) { ops.setAxes(key, value); };
 }
 
+// An axis link names its source through a handle, and so does the ratio it keeps to another axis.
+template <typename Axis>
+constexpr bool anAxisTakesNoRawLinkArgument()
+{
+    return !requires(Axis& axis, QCPAxisBase* source) { axis.linkTo(source); }
+        && !requires(Axis& axis, const Axis* other) { axis.setScaleRatio(other); };
+}
+
+template <typename Ops>
+constexpr bool axisOpsTakeNoRawLinkArgument()
+{
+    return !requires(Ops ops, QCPAxis* source) { ops.linkTo(source); };
+}
+
 template <typename Plottable>
 constexpr bool theFreePlacementOpsTakeNoRawArgument()
 {
@@ -2658,4 +2672,59 @@ void TestHandle::theAxisRectInteractionTakesHandles()
     const QCPHandle<QCPAxis> spare = rect->addAxis(QCPAxis::atLeft);
     QVERIFY(rect->removeAxis(spare));
     QCOMPARE(rect.get()->axes().size(), axesBefore);
+}
+
+void TestHandle::theAxisLinkTakesHandles()
+{
+    static_assert(anAxisTakesNoRawLinkArgument<QCPAxis>());
+    static_assert(axisOpsTakeNoRawLinkArgument<QCPAxisOps<QCPAxis>>());
+
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    QCPHandle<QCPAxis> deadAxis;
+    {
+        auto other = std::make_unique<QCustomPlot>();
+        other->resize(200, 200);
+        deadAxis = other->yAxis;
+    }
+    QVERIFY(!deadAxis);
+
+    plot.xAxis->setRange(0, 10);
+    plot.yAxis->setRange(0, 4);
+
+    plot.xAxis2->linkTo(deadAxis);
+    QCOMPARE(gMisuses, 1);
+    QVERIFY(!plot.xAxis2->linkSource());
+
+    plot.xAxis2->linkTo(nullptr);
+    QCOMPARE(gMisuses, 2);
+    QVERIFY(!plot.xAxis2->linkSource());
+
+    plot.xAxis2->linkTo(plot.xAxis);
+    QCOMPARE(gMisuses, 2);
+    QVERIFY(plot.xAxis2->linkSource() == plot.xAxis.get());
+    plot.xAxis2->unlink();
+
+    QCPAxisOps<QCPAxis> ops(plot.xAxis2.get());
+    ops.linkTo(deadAxis);
+    QCOMPARE(gMisuses, 3);
+    QVERIFY(!plot.xAxis2->linkSource());
+    ops.linkTo(plot.xAxis);
+    QCOMPARE(gMisuses, 3);
+    QVERIFY(plot.xAxis2->linkSource() == plot.xAxis.get());
+    plot.xAxis2->unlink();
+
+    const QCPRange before = plot.xAxis->range();
+    plot.xAxis->setScaleRatio(deadAxis);
+    QCOMPARE(gMisuses, 4);
+    QCOMPARE(plot.xAxis->range(), before);
+    (void)plot.toPixmap(400, 300); // lays the axes out: without it the rects still have no size
+    const double ownPixels = plot.xAxis->axisRect()->width();
+    const double otherPixels = plot.yAxis->axisRect()->height();
+    QVERIFY(ownPixels > 0.0);
+    QVERIFY(otherPixels > 0.0);
+    plot.xAxis->setScaleRatio(plot.yAxis);
+    QCOMPARE(gMisuses, 4);
+    QVERIFY(std::abs(plot.xAxis->range().size() - plot.yAxis->range().size() * ownPixels / otherPixels)
+            < 1e-9);
 }

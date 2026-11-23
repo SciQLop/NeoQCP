@@ -558,7 +558,7 @@ void TestAxisRectGrid::sharingAndAFrame()
     three.setAxisRectGrid(3, 1);
     QCPAxis* r0 = three.axisRect(0, 0)->xAxis().get();
     QCPAxis* r1 = three.axisRect(1, 0)->xAxis().get();
-    r1->linkTo(r0);
+    r1->linkTo(QCPHandle<QCPAxis>(r0));
     three.setAxisRectGrid(3, 1, { .shareX = true });
     QCOMPARE(r1->linkSource(), three.axisRect(2, 0)->xAxis().get());
     three.setAxisRectGrid(3, 1);
@@ -600,7 +600,7 @@ void TestAxisRectGrid::aShareThatWouldBreakAMappedLinkIsRefused()
     reversed.setAxisRectGrid(2, 1);
     QCPAxis* upper = reversed.axisRect(0, 0)->xAxis().get();
     QCPAxis* lower = reversed.axisRect(1, 0)->xAxis().get();
-    lower->linkTo(upper);
+    lower->linkTo(QCPHandle<QCPAxis>(upper));
     gMisuses = 0;
     reversed.setAxisRectGrid(2, 1, { .shareX = true });
     QCOMPARE(gMisuses, 1);
@@ -650,7 +650,8 @@ void TestAxisRectGrid::unsharingKeepsALinkTheUserMade()
     QCPAxisRect* top = mPlot->axisRect(0, 0).get();
     QCPAxis* x = top->xAxis().get();
     QCPAxis* units = top->axis(QCPAxis::atTop).get();
-    x->linkTo(units, [](double v) { return 2 * v; }, [](double v) { return v / 2; });
+    x->linkTo(QCPHandle<QCPAxis>(units), [](double v) { return 2 * v; },
+              [](double v) { return v / 2; });
     mPlot->setAxisRectGrid(2, 1);
     QCOMPARE(x->linkSource(), units);
 }

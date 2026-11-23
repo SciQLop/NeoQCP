@@ -415,7 +415,7 @@ void TestLinkedAxes::refusedLinks()
     QCOMPARE(gMisuses, 5);
     QCOMPARE(extra->linkSource(), plot.xAxis);
 
-    plot.xAxis->linkTo(extra); // refused: that axis is a source
+    plot.xAxis->linkTo(QCPHandle<QCPAxis>(extra)); // refused: that axis is a source
     QCOMPARE(gMisuses, 6);
     QVERIFY(!plot.xAxis->linkSource());
 
@@ -445,7 +445,7 @@ void TestLinkedAxes::deletedSourceLeavesAPlainAxis()
     QCPAxis* bottom = second->axis(QCPAxis::atBottom);
     QVERIFY(bottom);
     bottom->setRange(1, 10);
-    plot.xAxis2->linkTo(bottom, twice, half);
+    plot.xAxis2->linkTo(QCPHandle<QCPAxis>(bottom), twice, half);
     QCOMPARE(plot.xAxis2->range(), QCPRange(2, 20));
     QVERIFY(plot.plotLayout()->remove(second));
     QVERIFY(!plot.xAxis2->linkSource());
@@ -805,8 +805,8 @@ void TestLinkedAxes::identityLinksFlatten()
     QCPAxis* c = second->axis(QCPAxis::atBottom);
     QCPAxis* d = second->axis(QCPAxis::atTop);
 
-    b->linkTo(a);
-    c->linkTo(b); // b follows a: c follows a
+    b->linkTo(QCPHandle<QCPAxis>(a));
+    c->linkTo(QCPHandle<QCPAxis>(b)); // b follows a: c follows a
     QCOMPARE(c->linkSource(), a);
     QCOMPARE(gMisuses, 0);
 
@@ -815,7 +815,8 @@ void TestLinkedAxes::identityLinksFlatten()
     plot2.plotLayout()->addElement(1, 0, other);
     QCPAxis* root = other->axis(QCPAxis::atBottom);
     plot2.xAxis2->linkTo(plot2.xAxis); // xAxis drives an identity follower
-    plot2.xAxis->linkTo(root);         // xAxis follows root: its follower moves to root too
+    // xAxis follows root: its follower moves to root too
+    plot2.xAxis->linkTo(QCPHandle<QCPAxis>(root));
     QCOMPARE(plot2.xAxis->linkSource(), root);
     QCOMPARE(plot2.xAxis2->linkSource(), root);
     root->setRange(3, 4);
@@ -832,7 +833,7 @@ void TestLinkedAxes::identityLinksFlatten()
     logRoot->setRange(1, 100);
     logRoot->setScale(QCPScale::log());
     plot4.xAxis2->linkTo(plot4.xAxis);
-    plot4.xAxis->linkTo(logRoot);
+    plot4.xAxis->linkTo(QCPHandle<QCPAxis>(logRoot));
     QCOMPARE(plot4.xAxis2->scale(), QCPScale::log());
 
     // Through functions, an axis that drives identity followers may not follow anything.
@@ -846,7 +847,7 @@ void TestLinkedAxes::identityLinksFlatten()
     gMisuses = 0;
 
     // A link through functions does not flatten: chaining to a mapped follower is still refused.
-    d->linkTo(a, twice, half);
+    d->linkTo(QCPHandle<QCPAxis>(a), twice, half);
     QCOMPARE(gMisuses, 0);
     QCustomPlot plot3;
     plot3.xAxis2->linkTo(plot3.xAxis, twice, half);

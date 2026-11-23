@@ -194,7 +194,8 @@ public:
 
     // A link makes this axis follow source: its range is forward(source's range), and a range set
     // here is written back through the inverse. Only cartesian axes may take part.
-    void linkTo(QCPAxisBase* source, QCPAxisFunction forward = { }, QCPAxisFunction inverse = { });
+    void linkTo(const QCPHandle<QCPAxisBase>& source, QCPAxisFunction forward = { },
+                QCPAxisFunction inverse = { });
     Q_INVOKABLE void unlink();
     QCPHandle<QCPAxisBase> linkSource() const;
 
