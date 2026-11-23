@@ -1794,16 +1794,19 @@ void setLayer(QCPLayerable& layerable, const QString& layerName)
     layerable.setLayer(layerName);
 }
 
-void setAxes(QCPPlottable& plottable, QCPAxis* keyAxis, QCPAxis* valueAxis)
+void setAxes(QCPPlottable& plottable, const QCPHandle<QCPAxis>& keyAxis,
+             const QCPHandle<QCPAxis>& valueAxis)
 {
+    QCP_CHECK_OR_RETURN(keyAxis.isUnset() || keyAxis, "the key axis handle is dead", );
+    QCP_CHECK_OR_RETURN(valueAxis.isUnset() || valueAxis, "the value axis handle is dead", );
     QCP_CHECK_OR_RETURN(keyAxis && valueAxis, "a plottable needs a key axis and a value axis");
     QCP_CHECK_OR_RETURN(keyAxis->parentPlot() == plottable.parentPlot()
                             && valueAxis->parentPlot() == plottable.parentPlot(),
                         "the axes belong to another plot");
     QCP_CHECK_OR_RETURN(keyAxis->orientation() != valueAxis->orientation(),
                         "the key and value axes must be orthogonal");
-    plottable.setKeyAxis(QCPHandle<QCPAxis>(keyAxis));
-    plottable.setValueAxis(QCPHandle<QCPAxis>(valueAxis));
+    plottable.setKeyAxis(keyAxis);
+    plottable.setValueAxis(valueAxis);
 }
 
 namespace
@@ -1821,7 +1824,7 @@ void setAxesOfRect(QCPPlottable& plottable, QCPAxisRect* rect, QCPAxis::AxisType
     QCPAxis* keyAxis = firstAxis(rect, keyType);
     QCPAxis* valueAxis = firstAxis(rect, valueType);
     QCP_CHECK_OR_RETURN(keyAxis && valueAxis, "the axis rect has no axis of that type");
-    setAxes(plottable, keyAxis, valueAxis);
+    setAxes(plottable, QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis));
 }
 } // namespace
 
@@ -1834,10 +1837,11 @@ void setAxes(QCPPlottable& plottable, QCPAxis::AxisType keyType,
                   valueType);
 }
 
-void setAxisRect(QCPPlottable& plottable, QCPAxisRect* rect)
+void setAxisRect(QCPPlottable& plottable, const QCPHandle<QCPAxisRect>& rect)
 {
+    QCP_CHECK_OR_RETURN(rect.isUnset() || rect, "the axis rect handle is dead", );
     QCP_CHECK_OR_RETURN(rect && rect->parentPlot() == plottable.parentPlot(),
                         "the axis rect belongs to another plot");
-    setAxesOfRect(plottable, rect, QCPAxis::atBottom, QCPAxis::atLeft);
+    setAxesOfRect(plottable, rect.get(), QCPAxis::atBottom, QCPAxis::atLeft);
 }
 } // namespace qcp::ops

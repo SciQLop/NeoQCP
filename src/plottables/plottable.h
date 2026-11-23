@@ -549,10 +549,11 @@ private:
 namespace qcp::ops
 {
 // Checked setters behind the handles: each refuses a bad value with one misuse and keeps the old.
-QCP_LIB_DECL void setAxes(QCPPlottable& plottable, QCPAxis* keyAxis, QCPAxis* valueAxis);
+QCP_LIB_DECL void setAxes(QCPPlottable& plottable, const QCPHandle<QCPAxis>& keyAxis,
+                          const QCPHandle<QCPAxis>& valueAxis);
 QCP_LIB_DECL void setAxes(QCPPlottable& plottable, QCPAxis::AxisType keyType,
                           QCPAxis::AxisType valueType);
-QCP_LIB_DECL void setAxisRect(QCPPlottable& plottable, QCPAxisRect* rect);
+QCP_LIB_DECL void setAxisRect(QCPPlottable& plottable, const QCPHandle<QCPAxisRect>& rect);
 } // namespace qcp::ops
 
 /*!
@@ -618,12 +619,12 @@ public:
         return this->apply([&](T& p) { qcp::ops::setAxes(p, keyType, valueType); });
     }
     // Moves to the rect's bottom and left axes.
-    Ret setAxisRect(QCPAxisRect* rect)
+    Ret setAxisRect(const QCPHandle<QCPAxisRect>& rect)
     {
         return this->apply([&](T& p) { qcp::ops::setAxisRect(p, rect); });
     }
     // Escape hatch while raw axis getters exist; goes away with them.
-    Ret setAxes(QCPAxis* keyAxis, QCPAxis* valueAxis)
+    Ret setAxes(const QCPHandle<QCPAxis>& keyAxis, const QCPHandle<QCPAxis>& valueAxis)
     {
         return this->apply([&](T& p) { qcp::ops::setAxes(p, keyAxis, valueAxis); });
     }

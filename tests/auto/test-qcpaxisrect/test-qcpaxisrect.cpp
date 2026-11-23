@@ -1102,13 +1102,13 @@ void TestQCPAxisRect::aPlottableMovedOntoAnInsetIsDrawn()
     auto graph = parent->line(std::vector<double> { 0, 1 }, std::vector<double> { 0.5, 0.5 },
                               { .pen = QPen(Qt::red, 9) });
 
-    qcp::ops::setAxisRect(*graph, inset.get());
+    qcp::ops::setAxisRect(*graph, inset);
     plot.replot();
     QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
     QVERIFY2(countColour(image, inset->rect().adjusted(3, 3, -3, -3), isRed) > 0,
              "a plottable moved onto an inset is drawn in it");
 
-    qcp::ops::setAxisRect(*graph, parent);
+    qcp::ops::setAxisRect(*graph, QCPHandle<QCPAxisRect>(parent));
     plot.replot();
     image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
     QCOMPARE(countColour(image, inset->rect().adjusted(3, 3, -3, -3), isRed), 0);
@@ -1312,7 +1312,7 @@ void TestQCPAxisRect::aChosenLayerSurvivesAMoveOntoAnInset()
     auto graph = parent->line(std::vector<double> { 0, 1 }, std::vector<double> { 0.5, 0.5 },
                               { .pen = QPen(Qt::red, 9) });
     graph->setLayer(mine);
-    qcp::ops::setAxisRect(*graph, inset.get());
+    qcp::ops::setAxisRect(*graph, inset);
     QCOMPARE(graph->layer(), mine);
     plot.replot();
     QImage image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);

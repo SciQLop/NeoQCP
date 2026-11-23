@@ -131,6 +131,23 @@ constexpr bool aPlottableTakesNoRawSchedulerArgument()
         plottable.setPipelineScheduler(scheduler);
     };
 }
+// Placing a plottable by axis rect or by axis pair takes handles, in the ops behind the fluent
+// handle and in the free functions below it.
+template <typename Ops>
+constexpr bool aPlottableOpsTakesNoRawPlacementArgument()
+{
+    return !requires(Ops ops, QCPAxisRect* rect) { ops.setAxisRect(rect); }
+        && !requires(Ops ops, QCPAxis* key, QCPAxis* value) { ops.setAxes(key, value); };
+}
+
+template <typename Plottable>
+constexpr bool theFreePlacementOpsTakeNoRawArgument()
+{
+    return !std::is_invocable_v<decltype(qcp::ops::setAxisRect), Plottable&, QCPAxisRect*>
+        && !std::is_invocable_v<void (*)(Plottable&, const QCPHandle<QCPAxis>&,
+                                         const QCPHandle<QCPAxis>&),
+                                Plottable&, QCPAxis*, QCPAxis*>;
+}
 } // namespace
 
 static_assert(!RawPointerMakesAHandle<QCPAxis>);
@@ -2536,4 +2553,49 @@ void TestHandle::thePlottableWiringTakesHandles()
     (void)graph->removeFromLegend(deadLegend);
     QCOMPARE(gMisuses, 8);
     QVERIFY(graph->removeFromLegend(legend));
+}
+
+void TestHandle::theAxisPlacementTakesHandles()
+{
+    static_assert(aPlottableOpsTakesNoRawPlacementArgument<QCPGraphOps<QCPGraph>>());
+    static_assert(theFreePlacementOpsTakeNoRawArgument<QCPPlottable>());
+
+    QCustomPlot plot;
+    QCPGraphOps<QCPGraph> graph = plot.addGraph();
+    const QCPHandle<QCPAxis> keyBefore = graph->keyAxis();
+    const QCPHandle<QCPAxis> valueBefore = graph->valueAxis();
+    QVERIFY(keyBefore && valueBefore);
+
+    QCPHandle<QCPAxis> deadAxis;
+    QCPHandle<QCPAxisRect> deadRect;
+    {
+        auto other = std::make_unique<QCustomPlot>();
+        deadAxis = other->xAxis;
+        deadRect = other->axisRect();
+    }
+    QVERIFY(!deadAxis);
+    QVERIFY(!deadRect);
+
+    qcp::ops::setAxes(*graph, deadAxis, valueBefore);
+    QCOMPARE(gMisuses, 1);
+    QVERIFY(graph->keyAxis() == keyBefore.get());
+    graph.setAxes(keyBefore, deadAxis);
+    QCOMPARE(gMisuses, 2);
+    QVERIFY(graph->valueAxis() == valueBefore.get());
+
+    qcp::ops::setAxes(*graph, nullptr, nullptr);
+    QCOMPARE(gMisuses, 3);
+
+    const QCPHandle<QCPAxisRect> rect = plot.axisRect();
+    graph.setAxisRect(rect);
+    QCOMPARE(gMisuses, 3);
+    QVERIFY(graph->keyAxis() == rect.get()->axis(QCPAxis::atBottom));
+    QVERIFY(graph->valueAxis() == rect.get()->axis(QCPAxis::atLeft));
+
+    graph.setAxisRect(deadRect);
+    QCOMPARE(gMisuses, 4);
+    QVERIFY(graph->keyAxis() == rect.get()->axis(QCPAxis::atBottom));
+    qcp::ops::setAxisRect(*graph, deadRect);
+    QCOMPARE(gMisuses, 5);
+    QVERIFY(graph->valueAxis() == rect.get()->axis(QCPAxis::atLeft));
 }

@@ -240,7 +240,7 @@ void TestBuilder::setAxisRectAndLayerAreChecked()
     rect->addAxes(QCPAxis::atBottom | QCPAxis::atLeft);
     plot.plotLayout()->addElement(0, 1, rect);
 
-    auto g = plot.add<QCPGraph>().setAxisRect(rect);
+    auto g = plot.add<QCPGraph>().setAxisRect(QCPHandle<QCPAxisRect>(rect));
     QCOMPARE(g->keyAxis(), rect->axis(QCPAxis::atBottom));
     QCOMPARE(g->valueAxis(), rect->axis(QCPAxis::atLeft));
     QCOMPARE(gMisuses, 0);
