@@ -282,7 +282,7 @@ void TestFillBetween::linesOfTwoRectsAreRefused()
 void TestFillBetween::aFillOfLinesOnAnotherKeyAxisIsReported()
 {
     auto* onTheTopAxis = mPlot->add<QCPGraph>().get();
-    onTheTopAxis->setKeyAxis(mPlot->xAxis2);
+    onTheTopAxis->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     mPlot->xAxis2->setRange(0, 3);
     onTheTopAxis->setData(kKeys, kLower);
 
@@ -330,7 +330,7 @@ void TestFillBetween::aFillAcrossTwoValueAxesFollowsTheSecondAxis()
 {
     mPlot->yAxis->setRange(0, 1);
     mPlot->yAxis2->setRange(0, 1);
-    mSecond->setValueAxis(mPlot->yAxis2);
+    mSecond->setValueAxis(QCPHandle<QCPAxis>(mPlot->yAxis2));
     mSecond->setData(kKeys, std::vector<double> { 1.0, 1.0, 1.0, 1.0 });
     const QCPHandle<QCPFillBetween> fill = mPlot->axisRect()->fillBetween(
         QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond), greenAbove());

@@ -484,7 +484,7 @@ void TestCoordinateSystem::theIconAsksTheSystem()
     QCPAxisRect* rect = plot.axisRect();
     CountingSystem system(rect, rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft));
     auto* plottable = plot.add<RecordingPlottable>().get();
-    plottable->setSystem(&system);
+    plottable->setSystem(QCPHandle<QCPCoordinateSystem>(&system));
     QCOMPARE(plottable->system(), &system);
     plot.legend->setVisible(true);
     settle(plot);
@@ -501,7 +501,7 @@ void TestCoordinateSystem::aPainterIconAsksTheSystemToo()
     CountingSystem system(rect, rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft));
     auto* plottable = plot.add<RecordingPlottable>().get();
     plottable->paintedIcon = true;
-    plottable->setSystem(&system);
+    plottable->setSystem(QCPHandle<QCPCoordinateSystem>(&system));
     plot.legend->setVisible(true);
     settle(plot);
     QVERIFY2(system.iconCalls() > 0, "the painter icon was not framed by the system");
@@ -581,17 +581,17 @@ void TestCoordinateSystem::theAxisPairFollowsEveryFrame()
 
     // The 2.x two-step swap: the middle pair resolves to no system, and keeps both axes it was
     // given, so that the second step reads the key axis the first one set.
-    plottable->setKeyAxis(y);
+    plottable->setKeyAxis(QCPHandle<QCPAxis>(y));
     QVERIFY(!plottable->system());
     QCOMPARE(pairOf(plottable), Pair(y, y));
     QCOMPARE(plottable->rawPair(), Pair(y, y));
-    plottable->setValueAxis(x);
+    plottable->setValueAxis(QCPHandle<QCPAxis>(x));
     QCOMPARE(plottable->system().get(), rect->system(y, x).get());
     QCOMPARE(pairOf(plottable), Pair(y, x));
     QCOMPARE(plottable->rawPair(), Pair(y, x));
 
     // A system with no cartesian projection hands out no 2.x axis.
-    plottable->setSystem(polarSystem(polar));
+    plottable->setSystem(QCPHandle<QCPCoordinateSystem>(polarSystem(polar)));
     QCOMPARE(pairOf(plottable), Pair(nullptr, nullptr));
     QCOMPARE(plottable->rawPair(), Pair(nullptr, nullptr));
 
@@ -741,9 +741,9 @@ void TestCoordinateSystem::deletingAnAxisDeletesItsSystems()
 
     // A plottable of each: the one whose system dies is detached first, then the system goes.
     auto* stayer = plot.add<RecordingPlottable>().get();
-    stayer->setSystem(kept);
+    stayer->setSystem(QCPHandle<QCPCoordinateSystem>(kept));
     auto* leaver = plot.add<RecordingPlottable>().get();
-    leaver->setSystem(doomed);
+    leaver->setSystem(QCPHandle<QCPCoordinateSystem>(doomed));
     QCOMPARE(stayer->system(), kept);
     QCOMPARE(leaver->system(), doomed);
 
@@ -802,7 +802,7 @@ void TestCoordinateSystem::barsAreRefusedInAPolarSystem()
     // The polar system offers none of them: the join is refused and the plottable stays put.
     QCPCoordinateSystem* own = plottable->system();
     QVERIFY(own);
-    plottable->setSystem(polarSystem(area));
+    plottable->setSystem(QCPHandle<QCPCoordinateSystem>(polarSystem(area)));
     QCOMPARE(plottable->system(), own);
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     test_misuse::calls.clear(); // the refusal is the point of this test

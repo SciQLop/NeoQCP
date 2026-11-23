@@ -153,7 +153,7 @@ inline qcp::HandleFor<QCPFillBetween> QCPAxisRect::fillBetween(const QCPHandle<Q
         = add<QCPFillBetween>(frame->keyAxis, frame->valueAxis);
     if (!fill)
         return fill;
-    fill->setSystem(frame->system); // the lines' own system, whatever pair its axes are on
+    fill->setSystem(QCPHandle<QCPCoordinateSystem>(frame->system)); // the lines' own system, whatever pair its axes are on
     fill->setLines(first, options.firstComponent, second, options.secondComponent);
     if (options.brush.style() != Qt::NoBrush)
         fill->setBrush(options.brush); // no brush given keeps the cycle's translucent band

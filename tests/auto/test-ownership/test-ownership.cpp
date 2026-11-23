@@ -168,7 +168,7 @@ QCPIntervals* intervalsInLegend(QCustomPlot* plot, QCPLaneLayout* layout)
 {
     layout->laneIndices({ "A" });
     auto* intervals = plot->add<QCPIntervals>(layout).get();
-    (void)intervals->addToLegend(plot->legend);
+    (void)intervals->addToLegend(QCPHandle<QCPLegend>(plot->legend));
     return intervals;
 }
 } // namespace
@@ -192,7 +192,7 @@ void TestOwnership::deleteIntervalsLeavesItsRows()
     auto* intervals = intervalsInLegend(mPlot, &layout);
     QVERIFY(findRow<QCPIntervalsLegendItem>(mPlot->legend));
     auto* second = addSecondLegend();
-    QVERIFY(intervals->addToLegend(second));
+    QVERIFY(intervals->addToLegend(QCPHandle<QCPLegend>(second)));
     draw();
 
     delete intervals;
@@ -968,7 +968,7 @@ void TestOwnership::deletePolarAreaWithGraphs()
     auto* survivor = area->add<QCPPolarGraph>().get();
     survivor->setData(QVector<double> { 0, 90 }, QVector<double> { 1, 2 });
     auto* moved = area->add<QCPPolarGraph>().get();
-    moved->setSystem(other->system(other->angularAxis(), other->radialAxis()));
+    moved->setSystem(QCPHandle<QCPCoordinateSystem>(other->system(other->angularAxis(), other->radialAxis())));
     delete moved;
     area->rescale(); // walks its graph list: the moved graph left it
     draw();
@@ -996,7 +996,7 @@ void TestOwnership::movePolarGraphKeepsOneLegendRow()
     auto* graph = area->add<QCPPolarGraph>().get();
     const int rows = mPlot->legend->itemCount();
 
-    graph->setSystem(other->system(other->angularAxis(), other->radialAxis()));
+    graph->setSystem(QCPHandle<QCPCoordinateSystem>(other->system(other->angularAxis(), other->radialAxis())));
     QCOMPARE(mPlot->legend->itemCount(), rows);
 
     QVERIFY(!graph->addToLegend());

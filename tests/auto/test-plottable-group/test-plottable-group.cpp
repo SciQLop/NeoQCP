@@ -282,10 +282,11 @@ void TestPlottableGroup::membersChangedSlotMayRemoveAgain()
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
     group->addMember(a);
     group->addMember(b);
+    const QCPHandle<QCPGraph> watched(a);
     connect(group, &QCPPlottableGroup::membersChanged, this,
-            [this, a] { (void)mPlot->removePlottable(QCPHandle<QCPPlottable>(a)); });
+            [this, watched] { (void)mPlot->removePlottable(watched); });
 
-    QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(a)));
+    QVERIFY(mPlot->removePlottable(watched));
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QCOMPARE(test_misuse::calls.front().what, "the plottable handle is dead");
     QCOMPARE(mPlot->plottableCount(), 1);

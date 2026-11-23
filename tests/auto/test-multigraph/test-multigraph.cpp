@@ -532,8 +532,8 @@ void TestMultiGraph::aSourceStagedInDataSpaceGetsAPipelineJobAfterReturningToCar
     QVERIFY(mg->hasPendingData());
     QVERIFY2(!mg->pipeline().isBusy(), "a data-space staging started a job");
 
-    mg->setSystem(cartesian->system(cartesian->axis(QCPAxis::atBottom),
-                                    cartesian->axis(QCPAxis::atLeft)));
+    mg->setSystem(QCPHandle<QCPCoordinateSystem>(cartesian->system(cartesian->axis(QCPAxis::atBottom),
+                                    cartesian->axis(QCPAxis::atLeft))));
     QVERIFY(!mg->drawsInDataSpace());
     // Wait for the job the return to cartesian starts: the displayed source's result must not be
     // taken as the pending one's.
@@ -845,7 +845,7 @@ void TestMultiGraph::aSwapStagedBeforeASystemSwitchShowsOnTheUserSystem()
     QVERIFY(mg->hasPendingData());
     QVERIFY(mg->pipeline().isBusy());
 
-    mg->setSystem(skew->skew());
+    mg->setSystem(QCPHandle<QCPCoordinateSystem>(skew->skew()));
     QVERIFY(mg->drawsInDataSpace());
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
     QVERIFY2(mg->commitPendingData(), "a source staged before the frame switch was stranded");
@@ -1196,7 +1196,7 @@ void TestMultiGraph::anEmptyGraphRowDrawsThePenLine()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setName("loading");
     mg->setPen(QPen(Qt::blue, 4));
-    mg->addToLegend(mPlot->legend);
+    mg->addToLegend(QCPHandle<QCPLegend>(mPlot->legend));
     mPlot->legend->setVisible(true);
     QCOMPARE(mg->componentCount(), 0);
     auto* row = groupItemOf(mPlot, mg);
@@ -1989,7 +1989,7 @@ void TestMultiGraph::resampledLinesFollowANewKeyAxis()
     auto* mg = denseGraphDrawn(mPlot);
     QVERIFY(mg->mL2Result);
     mPlot->xAxis2->setRange(200'000, 300'000);
-    mg->setKeyAxis(mPlot->xAxis2);
+    mg->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(mg->mL2Result);
     QVERIFY2(mg->mL2Result->keyAt(mg->mL2Result->size() - 1) > 250'000,
@@ -2034,7 +2034,7 @@ void TestMultiGraph::legendSkipsComponentsOutOfTheLegend()
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentInLegend(2, false);
     QCOMPARE(mg->legendComponents(), (QVector<int>{0, 1}));
-    mg->addToLegend(mPlot->legend);
+    mg->addToLegend(QCPHandle<QCPLegend>(mPlot->legend));
     auto* gi = groupItemOf(mPlot, mg);
     QVERIFY(gi);
     gi->setExpanded(true);
@@ -2047,7 +2047,7 @@ void TestMultiGraph::legendClickMapsRowsToInLegendComponents()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentInLegend(1, false);
-    mg->addToLegend(mPlot->legend);
+    mg->addToLegend(QCPHandle<QCPLegend>(mPlot->legend));
     auto* gi = groupItemOf(mPlot, mg);
     gi->setExpanded(true);
     mPlot->replot();
@@ -2063,7 +2063,7 @@ void TestMultiGraph::legendOneInLegendComponentHasNoExpander()
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentInLegend(1, false);
     mg->setComponentInLegend(2, false);
-    mg->addToLegend(mPlot->legend);
+    mg->addToLegend(QCPHandle<QCPLegend>(mPlot->legend));
     auto* gi = groupItemOf(mPlot, mg);
     gi->setExpanded(true);
     QVERIFY(!gi->shownExpanded());
@@ -2075,7 +2075,7 @@ void TestMultiGraph::legendHeaderClickSelectsTheOnlyInLegendComponent()
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentInLegend(0, false);
     mg->setComponentInLegend(2, false);
-    mg->addToLegend(mPlot->legend);
+    mg->addToLegend(QCPHandle<QCPLegend>(mPlot->legend));
     auto* gi = groupItemOf(mPlot, mg);
     QSignalSpy clicked(gi, &QCPGroupLegendItem::componentClicked);
     QVariantMap details;
@@ -3047,9 +3047,9 @@ static QCPGraph* decadesOnTheSecondAxes(QCustomPlot* plot, bool newKeyAxis)
     const std::vector<double> decades{1, 10, 100};
     mg->setData(std::vector<double>(decades), std::vector<std::vector<double>>{decades});
     if (newKeyAxis)
-        mg->setKeyAxis(plot->xAxis2);
+        mg->setKeyAxis(QCPHandle<QCPAxis>(plot->xAxis2));
     else
-        mg->setValueAxis(plot->yAxis2);
+        mg->setValueAxis(QCPHandle<QCPAxis>(plot->yAxis2));
     for (QCPAxis* axis : {plot->xAxis, plot->yAxis, plot->xAxis2, plot->yAxis2})
         axis->setRange(1, 100);
     plot->replot(QCustomPlot::rpImmediateRefresh);
@@ -3094,9 +3094,9 @@ static QCPGraph* decadesThenMovedToALogAxis(QCustomPlot* plot, bool keyAxis)
     mg->setData(std::vector<double>(decades), std::vector<std::vector<double>>{decades});
     plot->replot(QCustomPlot::rpImmediateRefresh);
     if (keyAxis)
-        mg->setKeyAxis(plot->xAxis2);
+        mg->setKeyAxis(QCPHandle<QCPAxis>(plot->xAxis2));
     else
-        mg->setValueAxis(plot->yAxis2);
+        mg->setValueAxis(QCPHandle<QCPAxis>(plot->yAxis2));
     plot->replot(QCustomPlot::rpImmediateRefresh);
     return mg;
 }
@@ -3900,7 +3900,7 @@ namespace
 FillPair graphsOnTwoValueAxes(QCustomPlot* plot)
 {
     FillPair pair = twoGraphs(plot, {0, 1, 2}, {1, 1, 1}, {30, 30, 30});
-    pair.partner->setSystem(plot->axisRect()->system(plot->xAxis, plot->yAxis2));
+    pair.partner->setSystem(QCPHandle<QCPCoordinateSystem>(plot->axisRect()->system(plot->xAxis, plot->yAxis2)));
     plot->xAxis->setRange(-0.5, 2.5);
     plot->yAxis->setRange(0, 4);
     plot->yAxis2->setRange(0, 40);
@@ -3955,8 +3955,8 @@ void TestMultiGraph::aPartnerMovedToAnotherSystemDrawsNoBand()
 
     auto* otherRect = new QCPAxisRect(mPlot);
     mPlot->plotLayout()->addElement(1, 0, otherRect);
-    pair.partner->setSystem(otherRect->system(otherRect->axis(QCPAxis::atBottom),
-                                              otherRect->axis(QCPAxis::atLeft)));
+    pair.partner->setSystem(QCPHandle<QCPCoordinateSystem>(otherRect->system(otherRect->axis(QCPAxis::atBottom),
+                                              otherRect->axis(QCPAxis::atLeft))));
     QVERIFY2(!draws(renderOf(mPlot), mPlot->axisRect()->rect(), isBlue),
              "the band survived the partner moving to another system");
 }

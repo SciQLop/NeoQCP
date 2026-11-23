@@ -1630,7 +1630,7 @@ void TestIntervals::legendItemHasARowPerCategory()
     iv->setData(std::move(c));
     iv->setCategoryNames({ "BASE", "HKM" });
     mPlot->legend->clearItems();
-    QVERIFY(iv->addToLegend(mPlot->legend));
+    QVERIFY(iv->addToLegend(QCPHandle<QCPLegend>(mPlot->legend)));
     QCOMPARE(mPlot->legend->itemCount(), 1);
     auto* item = qobject_cast<QCPIntervalsLegendItem*>(mPlot->legend->item(0));
     QVERIFY(item);
@@ -1640,8 +1640,8 @@ void TestIntervals::legendItemHasARowPerCategory()
     more.category = { 0, 1, 2 };
     iv->setData(std::move(more));
     QVERIFY(item->minimumOuterSizeHint().height() > twoRows);
-    QVERIFY(!iv->addToLegend(mPlot->legend)); // only once
-    QVERIFY(iv->removeFromLegend(mPlot->legend));
+    QVERIFY(!iv->addToLegend(QCPHandle<QCPLegend>(mPlot->legend))); // only once
+    QVERIFY(iv->removeFromLegend(QCPHandle<QCPLegend>(mPlot->legend)));
     QCOMPARE(mPlot->legend->itemCount(), 0);
 }
 

@@ -311,8 +311,8 @@ void TestErrorBarGeometry::swappingThePlottablesAxesReRecords()
     auto* graph = qobject_cast<QCPGraph*>(bars->dataPlottable());
     QVERIFY(graph);
     const int before = bars->recordings();
-    graph->setKeyAxis(plot->yAxis);
-    graph->setValueAxis(plot->xAxis);
+    graph->setKeyAxis(QCPHandle<QCPAxis>(plot->yAxis));
+    graph->setValueAxis(QCPHandle<QCPAxis>(plot->xAxis));
     plot->replot();
     QCOMPARE(bars->recordings(), before + 1);
 }

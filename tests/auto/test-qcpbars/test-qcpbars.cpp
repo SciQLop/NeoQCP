@@ -526,7 +526,7 @@ void TestQCPBars::aBarLeavingItsSystemLeavesItsStackAndGroup()
 
     QCPAxis* otherKey = rect2->axis(QCPAxis::atBottom);
     QCPAxis* otherValue = rect2->axis(QCPAxis::atLeft);
-    upper->setSystem(rect2->system(otherKey, otherValue));
+    upper->setSystem(QCPHandle<QCPCoordinateSystem>(rect2->system(otherKey, otherValue)));
 
     // The stack and the group were the old system's: the bar left both, and the other kept its
     // place instead of holding a link into a frame it no longer shares.
@@ -564,8 +564,8 @@ void TestQCPBars::aBarKeepsItsStackAndGroupWithinItsArea()
     // The 2.x axis swap: one axis at a time, both pairs inside this rect's area.
     for (QCPBars* bar : { lower, upper })
     {
-        bar->setKeyAxis(top);
-        bar->setValueAxis(right);
+        bar->setKeyAxis(QCPHandle<QCPAxis>(top));
+        bar->setValueAxis(QCPHandle<QCPAxis>(right));
     }
 
     // A stack and a group are drawn in one area's pixels: crossing its systems keeps both.

@@ -958,7 +958,7 @@ void TestPipeline::colormap2ResamplesForTheLogScaleOfItsKeyAxis()
 void TestPipeline::colormap2ResamplesForTheScaleOfANewKeyAxis()
 {
     auto* cm = gridOnTheSecondAxes(mPlot);
-    cm->setKeyAxis(mPlot->xAxis2);
+    cm->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     mPlot->xAxis2->setRange(1, 100);
     mPlot->xAxis2->setScale(QCPScale::log());
     QVERIFY(cm->pipeline().lastViewport().keyScale.isLog());
@@ -967,7 +967,7 @@ void TestPipeline::colormap2ResamplesForTheScaleOfANewKeyAxis()
 void TestPipeline::colormap2ResamplesForTheScaleOfANewValueAxis()
 {
     auto* cm = gridOnTheSecondAxes(mPlot);
-    cm->setValueAxis(mPlot->yAxis2);
+    cm->setValueAxis(QCPHandle<QCPAxis>(mPlot->yAxis2));
     mPlot->yAxis2->setRange(1, 100);
     mPlot->yAxis2->setScale(QCPScale::log());
     QVERIFY(cm->pipeline().lastViewport().valueScale.isLog());
@@ -976,7 +976,7 @@ void TestPipeline::colormap2ResamplesForTheScaleOfANewValueAxis()
 void TestPipeline::colormap2ResamplesForTheRangeOfANewKeyAxis()
 {
     auto* cm = gridOnTheSecondAxes(mPlot);
-    cm->setKeyAxis(mPlot->xAxis2);
+    cm->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     mPlot->xAxis2->setRange(2, 7);
     QCOMPARE(cm->pipeline().lastViewport().keyRange, QCPRange(2, 7));
 }
@@ -984,7 +984,7 @@ void TestPipeline::colormap2ResamplesForTheRangeOfANewKeyAxis()
 void TestPipeline::colormap2ResamplesForTheRangeOfANewValueAxis()
 {
     auto* cm = gridOnTheSecondAxes(mPlot);
-    cm->setValueAxis(mPlot->yAxis2);
+    cm->setValueAxis(QCPHandle<QCPAxis>(mPlot->yAxis2));
     mPlot->yAxis2->setRange(2, 7);
     QCOMPARE(cm->pipeline().lastViewport().valueRange, QCPRange(2, 7));
 }
@@ -995,7 +995,7 @@ void TestPipeline::colormap2ResamplesWhenMovedToALogKeyAxis()
     auto* cm = gridOnTheSecondAxes(mPlot);
     mPlot->xAxis2->setRange(1, 100);
     mPlot->xAxis2->setScale(QCPScale::log());
-    cm->setKeyAxis(mPlot->xAxis2);
+    cm->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     QVERIFY(cm->pipeline().lastViewport().keyScale.isLog());
 }
 
@@ -1004,7 +1004,7 @@ void TestPipeline::colormap2ResamplesWhenMovedToALogValueAxis()
     auto* cm = gridOnTheSecondAxes(mPlot);
     mPlot->yAxis2->setRange(1, 100);
     mPlot->yAxis2->setScale(QCPScale::log());
-    cm->setValueAxis(mPlot->yAxis2);
+    cm->setValueAxis(QCPHandle<QCPAxis>(mPlot->yAxis2));
     QVERIFY(cm->pipeline().lastViewport().valueScale.isLog());
 }
 
@@ -1012,8 +1012,8 @@ void TestPipeline::colormap2ResamplesWhenMovedToALogValueAxis()
 void TestPipeline::colormap2OnOneAxisForBothDirectionsListensOnce()
 {
     auto* cm = gridOnTheSecondAxes(mPlot);
-    cm->setKeyAxis(mPlot->xAxis2);
-    cm->setValueAxis(mPlot->xAxis2);
+    cm->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
+    cm->setValueAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     QSignalSpy busy(&cm->pipeline(), &QCPColormapPipeline::busyChanged);
     const auto before = cm->pipeline().currentGeneration();
     mPlot->xAxis2->setRange(2, 7);
@@ -2127,7 +2127,7 @@ void TestPipeline::histogram2dRebinsForTheScaleOfANewKeyAxis()
     QVERIFY(spy.wait(2000));
     QVERIFY(!spreadOverDecades(hist->pipeline().result(), true));
     mPlot->xAxis2->setScale(QCPScale::log());
-    hist->setKeyAxis(mPlot->xAxis2);
+    hist->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(spreadOverDecades(hist->pipeline().result(), true), 2000);
 }
@@ -2139,7 +2139,7 @@ void TestPipeline::histogram2dRebinsForTheScaleOfANewValueAxis()
     QVERIFY(spy.wait(2000));
     QVERIFY(!spreadOverDecades(hist->pipeline().result(), false));
     mPlot->yAxis2->setScale(QCPScale::log());
-    hist->setValueAxis(mPlot->yAxis2);
+    hist->setValueAxis(QCPHandle<QCPAxis>(mPlot->yAxis2));
     mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(spreadOverDecades(hist->pipeline().result(), false), 2000);
 }
@@ -2150,7 +2150,7 @@ void TestPipeline::histogram2dRebinsForANewKeyAxisScaleWithoutADraw()
     auto* hist = decadeHistogram(mPlot, true);
     QSignalSpy spy(&hist->pipeline(), &QCPHistogramPipeline::finished);
     QVERIFY(spy.wait(2000));
-    hist->setKeyAxis(mPlot->xAxis2);
+    hist->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     mPlot->xAxis2->setRange(1, 1000);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QTest::qWait(50);
@@ -2163,7 +2163,7 @@ void TestPipeline::histogram2dRebinsForANewValueAxisScaleWithoutADraw()
     auto* hist = decadeHistogram(mPlot, false);
     QSignalSpy spy(&hist->pipeline(), &QCPHistogramPipeline::finished);
     QVERIFY(spy.wait(2000));
-    hist->setValueAxis(mPlot->yAxis2);
+    hist->setValueAxis(QCPHandle<QCPAxis>(mPlot->yAxis2));
     mPlot->yAxis2->setRange(1, 1000);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QTest::qWait(50);
@@ -2177,7 +2177,7 @@ void TestPipeline::histogram2dIgnoresTheScaleOfTheKeyAxisItLeft()
     auto* hist = decadeHistogram(mPlot, true);
     QSignalSpy finished(&hist->pipeline(), &QCPHistogramPipeline::finished);
     QVERIFY(finished.wait(2000));
-    hist->setKeyAxis(mPlot->xAxis2);
+    hist->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     QSignalSpy busy(&hist->pipeline(), &QCPHistogramPipeline::busyChanged);
     mPlot->xAxis->setScale(QCPScale::log());
     QCOMPARE(busy.count(), 0);
@@ -2188,7 +2188,7 @@ void TestPipeline::histogram2dIgnoresTheScaleOfTheValueAxisItLeft()
     auto* hist = decadeHistogram(mPlot, false);
     QSignalSpy finished(&hist->pipeline(), &QCPHistogramPipeline::finished);
     QVERIFY(finished.wait(2000));
-    hist->setValueAxis(mPlot->yAxis2);
+    hist->setValueAxis(QCPHandle<QCPAxis>(mPlot->yAxis2));
     QSignalSpy busy(&hist->pipeline(), &QCPHistogramPipeline::busyChanged);
     mPlot->yAxis->setScale(QCPScale::log());
     QCOMPARE(busy.count(), 0);
@@ -2213,7 +2213,7 @@ void TestPipeline::histogram2dRebinForANewScaleEmitsNothingDuringPaint()
     auto* hist = decadeHistogram(mPlot, true);
     QSignalSpy finished(&hist->pipeline(), &QCPHistogramPipeline::finished);
     QVERIFY(finished.wait(2000));
-    hist->setKeyAxis(mPlot->xAxis2);
+    hist->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     mPlot->xAxis2->setScale(QCPScale::log());
     QSignalSpy busy(&hist->pipeline(), &QCPHistogramPipeline::busyChanged);
     mPlot->replot();
@@ -2237,7 +2237,7 @@ void TestPipeline::histogram2dExportRightAfterANewAxisShowsItsScale()
     auto* hist = decadeHistogram(mPlot, true);
     QSignalSpy finished(&hist->pipeline(), &QCPHistogramPipeline::finished);
     QVERIFY(finished.wait(2000));
-    hist->setKeyAxis(mPlot->xAxis2);
+    hist->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     mPlot->xAxis2->setScale(QCPScale::log());
     QVERIFY(!mPlot->toPixmap(400, 300).isNull());
     QVERIFY(spreadOverDecades(hist->pipeline().result(), true));
@@ -2249,7 +2249,7 @@ void TestPipeline::histogram2dQueuedRebinIsDroppedAfterAnExportRebinned()
     auto* hist = decadeHistogram(mPlot, true);
     QSignalSpy finished(&hist->pipeline(), &QCPHistogramPipeline::finished);
     QVERIFY(finished.wait(2000));
-    hist->setKeyAxis(mPlot->xAxis2);
+    hist->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     {
         const QSignalBlocker noSignal(mPlot->xAxis2); // only the paint notices the new scale
         mPlot->xAxis2->setScale(QCPScale::log());
@@ -2302,7 +2302,7 @@ void TestPipeline::histogram2dExportResultIsNotReplacedByAnOlderJob()
     QSignalSpy finished(&hist->pipeline(), &QCPHistogramPipeline::finished);
     hist->setDataSource(std::make_shared<GatedDecadeSource>(open));
     mPlot->xAxis2->setScale(QCPScale::log()); // already log: no re-bin is queued
-    hist->setKeyAxis(mPlot->xAxis2);
+    hist->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     QVERIFY(!mPlot->toPixmap(400, 300).isNull());
     QVERIFY(spreadOverDecades(hist->pipeline().result(), true));
     open->store(true);
@@ -2373,10 +2373,10 @@ void TestPipeline::histogram2dStaleScaleIsReboundAgainAfterAQueuedRebin()
     QSignalSpy finished(&hist->pipeline(), &QCPHistogramPipeline::finished);
     QVERIFY(finished.wait(2000));
     mPlot->xAxis2->setScale(QCPScale::log());
-    hist->setKeyAxis(mPlot->xAxis2);
+    hist->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(spreadOverDecades(hist->pipeline().result(), true), 2000);
-    hist->setKeyAxis(mPlot->xAxis);
+    hist->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis));
     mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(!spreadOverDecades(hist->pipeline().result(), true), 2000);
 }
@@ -4419,7 +4419,7 @@ void TestPipeline::aGraphFollowsANewKeyAxisScale()
     mPlot->xAxis2->setScale(symlog);
     mPlot->xAxis2->setRange(-1e6, 1e6);
     const int finishedBefore = spy.count();
-    g->setKeyAxis(mPlot->xAxis2);
+    g->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() > finishedBefore, 10000);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(g->mL1Cache);
@@ -4483,7 +4483,7 @@ void TestPipeline::aGraphRestartsAnL1BuildWhenItsAxisMoves()
     mPlot->xAxis2->setRange(-1e6, 1e6);
     g->setDataSource(source); // the L1 build starts here, in the linear space
     QVERIFY(!g->mL1Cache);
-    g->setKeyAxis(mPlot->xAxis2); // and moves before it lands
+    g->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2)); // and moves before it lands
 
     QTRY_VERIFY_WITH_TIMEOUT(g->mL1Cache != nullptr, 60000);
     QVERIFY2(g->mL1Cache->keyScale == symlog,

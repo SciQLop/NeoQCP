@@ -285,7 +285,7 @@ void TestHistogramPlottable::rebinsForTheScaleOfANewKeyAxis()
     h->setDataSource(values({1, 10, 100, 1000}));
     QVERIFY(waitForResult(h));
     QVERIFY(!h->histogram()->scale.isLog());
-    h->setKeyAxis(mPlot->xAxis2);
+    h->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     mPlot->xAxis2->setScale(QCPScale::log());
     mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(h->histogram() && h->histogram()->scale.isLog(), 5000);
@@ -306,7 +306,7 @@ void TestHistogramPlottable::rebinForANewScaleEmitsNothingDuringPaint()
     h->setDataSource(values({1, 10, 100, 1000}));
     QVERIFY(waitForResult(h));
     QVERIFY(settle(h));
-    h->setKeyAxis(mPlot->xAxis2);
+    h->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     mPlot->xAxis2->setScale(QCPScale::log());
     QSignalSpy busy(&h->pipeline(), &QCPHistogram1DPipeline::busyChanged);
     mPlot->replot();
@@ -322,7 +322,7 @@ void TestHistogramPlottable::rebinsForANewKeyAxisScaleWithoutADraw()
     h->setDataSource(values({1, 10, 100, 1000}));
     QVERIFY(waitForResult(h));
     QVERIFY(settle(h));
-    h->setKeyAxis(mPlot->xAxis2);
+    h->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     mPlot->xAxis2->setRange(1, 1000);
     mPlot->xAxis2->setScale(QCPScale::log());
     QTRY_VERIFY_WITH_TIMEOUT(h->histogram() && h->histogram()->scale.isLog(), 5000);
@@ -335,7 +335,7 @@ void TestHistogramPlottable::theAxisItLeftIsNoLongerListenedTo()
     h->setDataSource(values({1, 10, 100, 1000}));
     QVERIFY(waitForResult(h));
     QVERIFY(settle(h));
-    h->setKeyAxis(mPlot->xAxis2);
+    h->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     QSignalSpy busy(&h->pipeline(), &QCPHistogram1DPipeline::busyChanged);
     mPlot->xAxis->setScale(QCPScale::log());
     QTest::qWait(100);
@@ -353,7 +353,7 @@ void TestHistogramPlottable::exportRightAfterAScaleChangeBinsForTheNewScale()
     QVERIFY(waitForResult(h));
     QVERIFY(settle(h));
     mPlot->xAxis2->setScale(QCPScale::log());
-    h->setKeyAxis(mPlot->xAxis2);
+    h->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     QVERIFY(!mPlot->toPixmap(400, 300).isNull());
     QVERIFY(h->histogram()->scale.isLog());
     QCOMPARE(h->histogram()->edges.front(), 1.0);
@@ -370,7 +370,7 @@ void TestHistogramPlottable::queuedResetIsDroppedWhenTheScaleIsFreshAgain()
     QVERIFY(waitForResult(h));
     QVERIFY(settle(h));
     const auto edges = h->histogram()->edges;
-    h->setKeyAxis(mPlot->xAxis2);
+    h->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     setScaleTypeSilently(mPlot->xAxis2, QCPScale::log());
     mPlot->replot(); // queues the reset
     setScaleTypeSilently(mPlot->xAxis2, QCPScale::linear());
@@ -389,7 +389,7 @@ void TestHistogramPlottable::resultOfTheOldScaleIsNotShownUnderTheNewOne()
     auto gate = std::make_shared<Gate>();
     h->setDataSource(gated({1, 10, 100, 1000}, gate));
     QVERIFY(gate->waitEntered());
-    h->setKeyAxis(mPlot->xAxis2);
+    h->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     mPlot->xAxis2->setScale(QCPScale::log());
     gate->open = true;
     QThread::msleep(100); // the job ends and posts its result, which nothing handles yet
@@ -411,7 +411,7 @@ void TestHistogramPlottable::staleScaleIsResetOnceUnderAReplotStream()
     const auto release = qScopeGuard([gate] { gate->open = true; }); // a failure must not hang
     h->setDataSource(gated({1, 10, 100, 1000}, gate));
     QVERIFY(gate->waitEntered());
-    h->setKeyAxis(mPlot->xAxis2);
+    h->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     mPlot->xAxis2->setScale(QCPScale::log());
     const auto before = h->pipeline().currentGeneration();
     for (int i = 0; i < 20; ++i)
@@ -1007,7 +1007,7 @@ void TestHistogramPlottable::shownResultOfTheOtherScaleIsStaleEvenWhenTheTransfo
     const auto release = qScopeGuard([gate] { gate->open = true; });
     h->setDataSource(gated({1, 10, 100, 1000}, gate));
     QVERIFY(gate->waitEntered());
-    h->setKeyAxis(mPlot->xAxis2);
+    h->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     mPlot->xAxis2->setScale(QCPScale::log());
     h->setBins(7);
     const auto before = h->pipeline().currentGeneration();
@@ -1059,16 +1059,16 @@ void TestHistogramPlottable::staleScaleIsResetAgainAfterAJobDelivered()
     QVERIFY(waitForResult(h));
     QVERIFY(settle(h));
     mPlot->xAxis2->setScale(QCPScale::log());
-    h->setKeyAxis(mPlot->xAxis2);
+    h->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(h->histogram() && h->histogram()->scale.isLog(), 5000);
     QVERIFY(settle(h));
     h->setVisible(false);
-    h->setKeyAxis(mPlot->xAxis);
+    h->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis));
     h->setBins(4);
     QTRY_VERIFY_WITH_TIMEOUT(h->histogram() && !h->histogram()->scale.isLog(), 5000);
     QVERIFY(settle(h));
-    h->setKeyAxis(mPlot->xAxis2);
+    h->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     h->setVisible(true);
     mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(h->histogram() && h->histogram()->scale.isLog(), 5000);
@@ -1079,7 +1079,7 @@ void TestHistogramPlottable::resultOfTheOldScaleIsResetWithoutADraw()
 {
     auto* h = mPlot->add<QCPHistogram>().get();
     h->setVisible(false);
-    h->setKeyAxis(mPlot->xAxis2);
+    h->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     h->setBins(3);
     auto gate = std::make_shared<Gate>();
     const auto release = qScopeGuard([gate] { gate->open = true; });
@@ -1154,7 +1154,7 @@ void TestHistogramPlottable::exportOfPreBinnedBarsDoesNotRebin()
 {
     auto* h = mPlot->add<QCPHistogram>().get();
     h->setBinned({0, 1, 2}, {{3, 6}});
-    h->setKeyAxis(mPlot->xAxis2);
+    h->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     mPlot->xAxis2->setScale(QCPScale::log());
     const auto before = h->pipeline().currentGeneration();
     QSignalSpy ready(h, &QCPHistogram::histogramReady);
@@ -1168,7 +1168,7 @@ void TestHistogramPlottable::exportOfPreBinnedBarsOnAStaleScaleQueuesOneReset()
 {
     auto* h = mPlot->add<QCPHistogram>().get();
     h->setBinned({0, 1, 2}, {{3, 6}});
-    h->setKeyAxis(mPlot->xAxis2);
+    h->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     setScaleTypeSilently(mPlot->xAxis2, QCPScale::log());
     const auto before = h->pipeline().currentGeneration();
     QVERIFY(!mPlot->toPixmap(400, 300).isNull());
@@ -1190,7 +1190,7 @@ void TestHistogramPlottable::exportOfAStaleScaleForgetsTheAutoRange()
     QVERIFY(settle(h));
     QCOMPARE(h->histogram()->edges.front(), 1.0);
     mPlot->xAxis2->setScale(QCPScale::log());
-    h->setKeyAxis(mPlot->xAxis2);
+    h->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
     QVERIFY(!mPlot->toPixmap(400, 300).isNull());
     QVERIFY(h->histogram()->scale.isLog());
     QCOMPARE(h->histogram()->edges.front(), 10.0);

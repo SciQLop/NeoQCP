@@ -162,7 +162,7 @@ protected:
         disconnect(mValueScaleLink);
     }
     bool pipelineBusy() const override { return mPipeline.isBusy(); }
-    void setPipelineScheduler(QCPPipelineScheduler* scheduler) override
+    void doSetPipelineScheduler(QCPPipelineScheduler* scheduler) override
     {
         if (scheduler)
             mPipeline.setScheduler(scheduler);

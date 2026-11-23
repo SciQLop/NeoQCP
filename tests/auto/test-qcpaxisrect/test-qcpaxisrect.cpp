@@ -1824,7 +1824,7 @@ void TestQCPAxisRect::axisRemovalConsequencesToPlottables()
 
   // test replacement of previously removed axis:
   QCPAxis *newAxis = mPlot->axisRect()->addAxis(QCPAxis::atBottom);
-  graph->setKeyAxis(newAxis);
+  graph->setKeyAxis(QCPHandle<QCPAxis>(newAxis));
   mPlot->replot();
   mPlot->rescaleAxes();
   graph->rescaleAxes();

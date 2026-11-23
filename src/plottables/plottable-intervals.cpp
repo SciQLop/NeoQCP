@@ -298,7 +298,7 @@ std::vector<std::pair<QString, QColor>> QCPIntervals::legendEntries() const
     return entries;
 }
 
-bool QCPIntervals::addToLegend(QCPLegend* legend)
+bool QCPIntervals::doAddToLegend(QCPLegend* legend)
 {
     if (!legendAllowed())
         return false;
@@ -310,7 +310,7 @@ bool QCPIntervals::addToLegend(QCPLegend* legend)
     return legend->addItem(new QCPIntervalsLegendItem(legend, this));
 }
 
-bool QCPIntervals::removeFromLegend(QCPLegend* legend) const
+bool QCPIntervals::doRemoveFromLegend(QCPLegend* legend) const
 {
     if (!legend)
         return false;

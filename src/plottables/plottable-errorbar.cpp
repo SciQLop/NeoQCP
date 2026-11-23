@@ -273,11 +273,11 @@ void QCPErrorBars::setDataPlottable(QCPPlottable* plottable)
 
     update();
     if (QCPPlottable* previous = mDataPlottable.data())
-        previous->removeDependent(this);
+        previous->removeDependent(QCPHandle<QCPLayerable>(this));
     mDataPlottable = plottable;
     // The whiskers follow the data plottable's values wherever their own layer is.
     if (plottable)
-        plottable->addDependent(this);
+        plottable->addDependent(QCPHandle<QCPLayerable>(this));
     qcpEmit(this, mParentPlot, &QCPErrorBars::dataPlottableChanged, plottable);
 }
 
@@ -290,7 +290,7 @@ void QCPErrorBars::detachDataPlottable()
     QCPPlottable* previous = mDataPlottable.data();
     if (!previous)
         return;
-    previous->removeDependent(this);
+    previous->removeDependent(QCPHandle<QCPLayerable>(this));
     mDataPlottable = nullptr;
     qcpEmit(this, mParentPlot, &QCPErrorBars::dataPlottableChanged,
             static_cast<QCPPlottable*>(nullptr));

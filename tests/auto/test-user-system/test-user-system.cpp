@@ -168,7 +168,7 @@ InspectableCurve* curveOn(SkewRect* rect)
 {
     auto* curve = rect->axis(QCPAxis::atBottom)->axisRect()->add<InspectableCurve>(
             rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft)).get();
-    curve->setSystem(rect->skew());
+    curve->setSystem(QCPHandle<QCPCoordinateSystem>(rect->skew()));
     curve->setPen(QPen(Qt::black, 3));
     curve->setLineStyle(QCPCurve::lsLine);
     return curve;
@@ -514,7 +514,7 @@ void TestUserSystem::rescaleWalksTheOverriddenPlottables()
     auto* graph = cartesian->axis(QCPAxis::atBottom)->axisRect()->add<QCPGraph>(
             cartesian->axis(QCPAxis::atBottom), cartesian->axis(QCPAxis::atLeft)).get();
     graph->setData(QVector<double> { 0.0, 10.0 }, QVector<double> { 0.0, 1.0 });
-    graph->setSystem(flatSystem);
+    graph->setSystem(QCPHandle<QCPCoordinateSystem>(flatSystem));
     QCOMPARE(graph->system(), flatSystem);
 
     // The axis drops every plottable: rescale() must ask it, not walk the systems behind it.
@@ -810,7 +810,7 @@ void TestUserSystem::aCustomSystemDeclaringARectangleStillRefusesBars()
         auto* declaring = new RectangleDeclaringSystem(
                 rects.skew, rects.skew->axis(QCPAxis::atBottom),
                 rects.skew->axis(QCPAxis::atLeft));
-        bars->setSystem(declaring);
+        bars->setSystem(QCPHandle<QCPCoordinateSystem>(declaring));
         QCOMPARE(bars->system(), own);
         QCOMPARE(test_misuse::calls.size(), std::size_t(1));
         delete declaring;
@@ -868,7 +868,7 @@ void TestUserSystem::barsAreRefusedOnASkewRect()
     QCPCoordinateSystem* own = bars->system();
     QVERIFY(own);
 
-    bars->setSystem(rects.skew->skew());
+    bars->setSystem(QCPHandle<QCPCoordinateSystem>(rects.skew->skew()));
     QCOMPARE(bars->system(), own);
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     test_misuse::calls.clear();
@@ -939,7 +939,7 @@ void TestUserSystem::aCurveHitMapsInOneBatch()
             rect->system(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft)).get());
     auto* curve = rect->axis(QCPAxis::atBottom)->axisRect()->add<InspectableCurve>(
             rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft)).get();
-    curve->setSystem(system);
+    curve->setSystem(QCPHandle<QCPCoordinateSystem>(system));
     curve->setPen(QPen(Qt::black, 3));
     curve->setData(QVector<double> { 1, 2, 3, 4, 5 },
                    QVector<double> { 1, 2, 3, 4, 5 });
@@ -1179,7 +1179,7 @@ void TestUserSystem::aFillWithAnUnrepresentableInverseStaysFinite()
             rect->system(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft)).get());
     auto* graph = rect->axis(QCPAxis::atBottom)->axisRect()->add<InspectableMultiGraph>(
             rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft)).get();
-    graph->setSystem(system);
+    graph->setSystem(QCPHandle<QCPCoordinateSystem>(system));
     graph->setData(QVector<double> { 2, 4 }, QVector<double> { 2, 8 });
     graph->setBrush(QColor(255, 0, 0));
     settle(plot);
@@ -1773,7 +1773,7 @@ void TestUserSystem::switchingBetweenCartesianAndSkewReRecords()
     settle(plot);
 
     const int cartesianRecordings = curve->recordings();
-    curve->setSystem(rects.skew->skew());
+    curve->setSystem(QCPHandle<QCPCoordinateSystem>(rects.skew->skew()));
     settle(plot);
     QCOMPARE(curve->system(), rects.skew->skew());
     QVERIFY2(curve->recordings() == cartesianRecordings + 1,
@@ -2012,7 +2012,7 @@ void TestUserSystem::switchingToASkewRectDropsTheBins()
     QTRY_VERIFY_WITH_TIMEOUT(graph->hasL1(), 30000);
     QVERIFY2(graph->needsResampling(), "a 100k cartesian graph does not resample any more");
 
-    graph->setSystem(rects.skew->skew());
+    graph->setSystem(QCPHandle<QCPCoordinateSystem>(rects.skew->skew()));
     QVERIFY2(!graph->hasBins(), "the L1/L2 bins survived a move to a user system");
     QVERIFY2(!graph->needsResampling(), "a user system still asks the pipeline to resample");
     settle(plot);
@@ -2395,7 +2395,7 @@ void TestUserSystem::colourScaleFollowsASystemMove()
     graph->setColorValues(std::vector<double> { 0.0, 0.5, 1.0 });
     QCOMPARE(graph->colorScale(), scaleA);
 
-    graph->setSystem(rects.skew->skew());
+    graph->setSystem(QCPHandle<QCPCoordinateSystem>(rects.skew->skew()));
     QCOMPARE(graph->colorScale(), scaleB);
     QCOMPARE(graph->dataRange(), QCPRange(0, 100));
     QVERIFY2(!scaleA->users().contains(graph), "the graph stayed a user of the old rect's scale");
@@ -2429,7 +2429,7 @@ void TestUserSystem::setColorScaleOnTheBaseIsRefused()
     auto* scale = new QCPColorScale(&plot);
     graph->setColorScale(scale);
     graph->setColorValues(std::vector<double> { 0.0, 1.0 });
-    graph->setSystem(flatSystem);
+    graph->setSystem(QCPHandle<QCPCoordinateSystem>(flatSystem));
     QCOMPARE(graph->system(), flatSystem);
     QCOMPARE(test_misuse::calls.size(), std::size_t(0));
 
@@ -2463,7 +2463,7 @@ void TestUserSystem::aMultiGraphColourWithoutAScaleIsRefused()
     auto* graph = cartesian->axis(QCPAxis::atBottom)->axisRect()->add<InspectableMultiGraph>(
             cartesian->axis(QCPAxis::atBottom), cartesian->axis(QCPAxis::atLeft)).get();
     graph->setData(QVector<double> { 2, 5 }, std::vector<QVector<double>> { QVector<double> { 2, 5 } });
-    graph->setSystem(flatSystem);
+    graph->setSystem(QCPHandle<QCPCoordinateSystem>(flatSystem));
     QCOMPARE(graph->system(), flatSystem);
     test_misuse::calls.clear();
 
@@ -2487,7 +2487,7 @@ void TestUserSystem::aMultiGraphColourWithoutAScaleIsRefused()
     other->setColorScale(nullptr);
     QVERIFY(!other->colorScale());
     QCPCoordinateSystem* own = other->system();
-    other->setSystem(flatSystem);
+    other->setSystem(QCPHandle<QCPCoordinateSystem>(flatSystem));
     QCOMPARE(other->system(), own);
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     test_misuse::calls.clear();
@@ -2512,7 +2512,7 @@ void TestUserSystem::aMapMovedOffAnAxisRectLeavesItsScale()
     auto* map = cartesian->axis(QCPAxis::atBottom)->axisRect()->add<QCPColorMap>(
             cartesian->axis(QCPAxis::atBottom), cartesian->axis(QCPAxis::atLeft)).get();
     QCOMPARE(map->colorScale(), cartesian->colorScale().get());
-    map->setSystem(flatSystem);
+    map->setSystem(QCPHandle<QCPCoordinateSystem>(flatSystem));
     QCOMPARE(map->system(), flatSystem);
     QVERIFY(!map->colorScale());
     QVERIFY2(cartesian->colorScale()->users().isEmpty(), "the rect kept a bar for a map it lost");
@@ -2536,7 +2536,7 @@ void TestUserSystem::aDecoratedMultiGraphJoinsASkewRect()
     graph->setColorValues(std::vector<double> { 0.0, 0.5, 1.0 });
     QCOMPARE(test_misuse::calls.size(), std::size_t(0));
 
-    graph->setSystem(rects.skew->skew());
+    graph->setSystem(QCPHandle<QCPCoordinateSystem>(rects.skew->skew()));
     QCOMPARE(graph->system(), static_cast<QCPCoordinateSystem*>(rects.skew->skew()));
     QCOMPARE(test_misuse::calls.size(), std::size_t(0));
     settle(plot);

@@ -676,7 +676,7 @@ void TestPolar::aPolarGraphRefusesAForeignSystem()
     // A cartesian frame is not one a polar graph can draw in: it says so once and keeps its own.
     QCPCoordinateSystem* cartesian = plot.axisRect()->system(plot.xAxis, plot.yAxis);
     QVERIFY(cartesian);
-    graph->setSystem(cartesian);
+    graph->setSystem(QCPHandle<QCPCoordinateSystem>(cartesian));
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     QVERIFY(graph->system() != cartesian);
     QCOMPARE(graph->system()->area(), static_cast<QCPArea*>(area));

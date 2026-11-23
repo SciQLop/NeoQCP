@@ -81,7 +81,8 @@ template <typename Area>
 concept PublicSystemToAddTo = requires(Area& area) { area.systemToAddTo(); };
 
 template <typename Plottable>
-concept PublicDependentLayersRaw = requires(Plottable& plottable) { plottable.dependentLayersRaw(); };
+concept PublicDependentLayersRaw
+    = requires(Plottable& plottable) { plottable.dependentLayersRaw(); };
 
 // A pointer no longer reaches the plot's ownership functions: each of these takes a handle. The
 // arguments are dependent, so a spelling that is gone is a substitution failure, not an error.
@@ -89,18 +90,46 @@ template <typename Plot>
 constexpr bool aPlotTakesNoRawOwnershipArgument()
 {
     return !requires(Plot& plot, QCPTheme* theme) { plot.setTheme(theme); }
-        && !requires(Plot& plot, QCPSelectionRect* rect) { plot.setSelectionRect(rect); }
-        && !requires(Plot& plot, QCPPlottable* plottable) { plot.removePlottable(plottable); }
-        && !requires(Plot& plot, QCPPlottableGroup* group) { plot.removePlottableGroup(group); }
-        && !requires(Plot& plot, QCPGraph* graph) { plot.removeGraph(graph); }
-        && !requires(Plot& plot, QCPItem* item) { plot.removeItem(item); }
-        && !requires(const Plot& plot, QCPPlottable* plottable) { plot.hasPlottable(plottable); }
-        && !requires(const Plot& plot, QCPItem* item) { plot.hasItem(item); }
-        && !requires(Plot& plot, QCPLayer* layer) { plot.setCurrentLayer(layer); }
-        && !requires(Plot& plot, QCPLayer* layer) { plot.removeLayer(layer); }
-        && !requires(Plot& plot, QCPLayer* layer, QCPLayer* other) { plot.moveLayer(layer, other); }
-        && !requires(Plot& plot, QCPLayer* layer) { plot.addLayer(QStringLiteral("x"), layer); }
-        && !requires(Plot& plot, QCPAxis* axis) { plot.addGraph(axis, axis); };
+    && !requires(Plot& plot, QCPSelectionRect* rect) { plot.setSelectionRect(rect); }
+    && !requires(Plot& plot, QCPPlottable* plottable) { plot.removePlottable(plottable); }
+    && !requires(Plot& plot, QCPPlottableGroup* group) { plot.removePlottableGroup(group); }
+    && !requires(Plot& plot, QCPGraph* graph) { plot.removeGraph(graph); }
+    && !requires(Plot& plot, QCPItem* item) { plot.removeItem(item); }
+    && !requires(const Plot& plot, QCPPlottable* plottable) { plot.hasPlottable(plottable); }
+    && !requires(const Plot& plot, QCPItem* item) { plot.hasItem(item); }
+    && !requires(Plot& plot, QCPLayer* layer) { plot.setCurrentLayer(layer); }
+    && !requires(Plot& plot, QCPLayer* layer) { plot.removeLayer(layer); }
+    && !requires(Plot& plot, QCPLayer* layer, QCPLayer* other) { plot.moveLayer(layer, other); }
+    && !requires(Plot& plot, QCPLayer* layer) { plot.addLayer(QStringLiteral("x"), layer); }
+    && !requires(Plot& plot, QCPAxis* axis) { plot.addGraph(axis, axis); };
+}
+
+// The plottable's wiring takes handles as well: the axes, the system, a dependent, the scheduler
+// and the legend.
+template <typename Plottable>
+constexpr bool aPlottableTakesNoRawWiringArgument()
+{
+    return !requires(Plottable& plottable, QCPAxis* axis) { plottable.setKeyAxis(axis); }
+    && !requires(Plottable& plottable, QCPAxis* axis) { plottable.setValueAxis(axis); }
+    && !requires(Plottable& plottable, QCPCoordinateSystem* system) { plottable.setSystem(system); }
+    && !requires(Plottable& plottable, QCPLayerable* dependent) {
+           plottable.addDependent(dependent);
+       } && !requires(Plottable& plottable, QCPLayerable* dependent) {
+           plottable.removeDependent(dependent);
+       } && !requires(Plottable& plottable, QCPLegend* legend) {
+           plottable.addToLegend(legend);
+       } && !requires(const Plottable& plottable, QCPLegend* legend) {
+           plottable.removeFromLegend(legend);
+       };
+}
+
+// The scheduler is a wiring hook the plot calls: public on the base, protected on the subclasses.
+template <typename Plottable>
+constexpr bool aPlottableTakesNoRawSchedulerArgument()
+{
+    return !requires(Plottable& plottable, QCPPipelineScheduler* scheduler) {
+        plottable.setPipelineScheduler(scheduler);
+    };
 }
 } // namespace
 
@@ -496,9 +525,9 @@ void TestHandle::thePlotHandsOutHandles()
         std::is_same_v<decltype(std::declval<Plot&>().addGraph()), QCPGraphOps<QCPGraph>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().selectedGraphs()),
                                  QList<QCPHandle<QCPGraph>>>);
-    static_assert(
-        std::is_same_v<decltype(std::declval<Plot&>().removeGraph(QCPHandle<QCPGraph>(std::declval<QCPGraph*>()))),
-                       bool>);
+    static_assert(std::is_same_v<decltype(std::declval<Plot&>().removeGraph(
+                                     QCPHandle<QCPGraph>(std::declval<QCPGraph*>()))),
+                                 bool>);
 
     // H-3: the returns that are not QObjects.
     static_assert(std::is_same_v<decltype(std::declval<Plot&>().gridRhiLayer()), QCPGridRhiLayer*>);
@@ -841,8 +870,8 @@ void TestHandle::theAxisFollowersAreHandles()
     QCustomPlot plot;
     plot.xAxis2->linkTo(plot.xAxis);
     const auto mapped = plot.axisRect()->addAxis(QCPAxis::atTop);
-    mapped->linkTo(plot.xAxis, [](double value) { return 2 * value; },
-                   [](double value) { return value / 2; });
+    mapped->linkTo(
+        plot.xAxis, [](double value) { return 2 * value; }, [](double value) { return value / 2; });
 
     const QList<QCPHandle<QCPAxisBase>> identity = plot.xAxis->identityFollowers();
     QCOMPARE(identity.size(), 1);
@@ -1004,10 +1033,12 @@ void TestHandle::theItemsHandOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<Item&>().clipArea()), QCPHandle<QCPArea>>);
     static_assert(
         std::is_same_v<decltype(std::declval<Item&>().positions()), QList<QCPItemPositionOps>>);
-    static_assert(std::is_same_v<decltype(std::declval<Item&>().anchors()), QList<QCPItemAnchorOps>>);
+    static_assert(
+        std::is_same_v<decltype(std::declval<Item&>().anchors()), QList<QCPItemAnchorOps>>);
     static_assert(
         std::is_same_v<decltype(std::declval<Item&>().position(QString())), QCPItemPositionOps>);
-    static_assert(std::is_same_v<decltype(std::declval<Item&>().anchor(QString())), QCPItemAnchorOps>);
+    static_assert(
+        std::is_same_v<decltype(std::declval<Item&>().anchor(QString())), QCPItemAnchorOps>);
     static_assert(
         std::is_same_v<decltype(std::declval<Item&>().firstPosition()), QCPItemPositionOps>);
 
@@ -1030,7 +1061,8 @@ void TestHandle::theItemsHandOutHandles()
     // The part handle itself: a fluent setter chains, a read answers the part's value.
     static_assert(std::is_same_v<decltype(std::declval<QCPItemPositionOps&>().setCoords(0, 0)),
                                  QCPItemPositionOps>);
-    static_assert(std::is_same_v<decltype(std::declval<const QCPItemPositionOps&>().key()), double>);
+    static_assert(
+        std::is_same_v<decltype(std::declval<const QCPItemPositionOps&>().key()), double>);
     static_assert(std::is_same_v<decltype(std::declval<QCPItemPositionOps&>().set(
                                      std::declval<const QCP::Position&>())),
                                  QCPItemPositionOps>);
@@ -1322,16 +1354,15 @@ void TestHandle::theGraphDataSourcesArePartHandles()
     QCustomPlot plot;
     auto graph = plot.add<QCPGraph>();
     graph->setData(QVector<double> { 1, 2, 3 }, QVector<double> { 4, 5, 6 });
-    static_assert(std::is_same_v<decltype(graph->dataSource()),
-                                 QCPMultiDataSourceOps<QCPMultiDataSource>>);
+    static_assert(
+        std::is_same_v<decltype(graph->dataSource()), QCPMultiDataSourceOps<QCPMultiDataSource>>);
     static_assert(std::is_same_v<decltype(graph->drawnDataSource()),
                                  QCPMultiDataSourceOps<const QCPMultiDataSource>>);
     static_assert(std::is_base_of_v<QCPPartHandle<QCPGraph, QCPMultiDataSource>,
                                     QCPMultiDataSourceOps<QCPMultiDataSource>>);
-    static_assert(
-        std::is_same_v<decltype(std::declval<QCPMultiDataSourceOps<QCPMultiDataSource>&>()
-                                    .setGapThreshold(0.0)),
-                       QCPMultiDataSourceOps<QCPMultiDataSource>&>);
+    static_assert(std::is_same_v<decltype(std::declval<QCPMultiDataSourceOps<QCPMultiDataSource>&>()
+                                              .setGapThreshold(0.0)),
+                                 QCPMultiDataSourceOps<QCPMultiDataSource>&>);
 
     QCPMultiDataSourceOps<QCPMultiDataSource> source = graph->dataSource();
     QVERIFY(source);
@@ -1367,8 +1398,8 @@ void TestHandle::theColourMapDataIsAPartHandle()
     auto map = plot.add<QCPColorMap>();
     map->setData(grid.release(), false);
     static_assert(std::is_same_v<decltype(map->data()), QCPColorMapDataOps>);
-    static_assert(std::is_base_of_v<QCPPartHandle<QCPColorMap, QCPColorMapData>,
-                                    QCPColorMapDataOps>);
+    static_assert(
+        std::is_base_of_v<QCPPartHandle<QCPColorMap, QCPColorMapData>, QCPColorMapDataOps>);
 
     QCPColorMapDataOps cells = map->data();
     QVERIFY(cells);
@@ -1398,8 +1429,8 @@ void TestHandle::theColourMap2GridIsAPartHandle()
     map->setData(std::vector<double> { 0, 1, 0, 1 }, std::vector<double> { 0, 0, 1, 1 },
                  std::vector<double> { 1, 2, 3, 4 });
     static_assert(std::is_same_v<decltype(map->dataSource()), QCPDataSource2DOps>);
-    static_assert(std::is_base_of_v<QCPPartHandle<QCPColorMap2, QCPDataSource2D>,
-                                    QCPDataSource2DOps>);
+    static_assert(
+        std::is_base_of_v<QCPPartHandle<QCPColorMap2, QCPDataSource2D>, QCPDataSource2DOps>);
 
     QCPDataSource2DOps grid = map->dataSource();
     QVERIFY(grid);
@@ -1427,8 +1458,8 @@ void TestHandle::theHistogram2DSamplesAreAPartHandle()
     auto histogram = plot.add<QCPHistogram2D>();
     histogram->setData(std::vector<double> { 0, 1, 2 }, std::vector<double> { 0, 10, 20 });
     static_assert(std::is_same_v<decltype(histogram->dataSource()), QCPDataSourceOps>);
-    static_assert(std::is_base_of_v<QCPPartHandle<QCPHistogram2D, const QCPDataSource>,
-                                    QCPDataSourceOps>);
+    static_assert(
+        std::is_base_of_v<QCPPartHandle<QCPHistogram2D, const QCPDataSource>, QCPDataSourceOps>);
 
     QCPDataSourceOps samples = histogram->dataSource();
     QVERIFY(samples);
@@ -1869,11 +1900,13 @@ void TestHandle::anAnchorHandleOfADyingItemReportsMisuse()
     QVERIFY(anchor && position);
 
     int reads = 0;
-    QObject::connect(follower.get(), &QCPItem::changed, follower.get(), [&] {
-        ++reads;
-        Q_UNUSED(anchor.name());
-        Q_UNUSED(position.coords());
-    });
+    QObject::connect(follower.get(), &QCPItem::changed, follower.get(),
+                     [&]
+                     {
+                         ++reads;
+                         Q_UNUSED(anchor.name());
+                         Q_UNUSED(position.coords());
+                     });
 
     delete doomed.get();
 
@@ -2104,8 +2137,8 @@ void TestHandle::removeAxisRectThroughHandle()
     QVERIFY(rect);
     QPointer<QCPAxis> axis(rect->axis(QCPAxis::atBottom));
     auto graph = plot.add<QCPGraph>();
-    graph->setKeyAxis(rect->axis(QCPAxis::atBottom));
-    graph->setValueAxis(rect->axis(QCPAxis::atLeft));
+    graph->setKeyAxis(QCPHandle<QCPAxis>(rect->axis(QCPAxis::atBottom)));
+    graph->setValueAxis(QCPHandle<QCPAxis>(rect->axis(QCPAxis::atLeft)));
     QCOMPARE(graph->keyAxis(), rect->axis(QCPAxis::atBottom));
 
     rect.remove();
@@ -2415,11 +2448,92 @@ void TestHandle::thePlotOwnershipTakesHandles()
 
     QVERIFY(plot.addLayer(QStringLiteral("extra"), nullptr));
     QVERIFY(plot.setCurrentLayer(plot.layer(QStringLiteral("extra"))));
-    QVERIFY(plot.moveLayer(plot.layer(QStringLiteral("extra")),
-                           plot.layer(QStringLiteral("main"))));
+    QVERIFY(
+        plot.moveLayer(plot.layer(QStringLiteral("extra")), plot.layer(QStringLiteral("main"))));
     const QCPHandle<QCPLayer> extra = plot.layer(QStringLiteral("extra"));
     QVERIFY(extra);
     QVERIFY(plot.removeLayer(extra));
     QVERIFY(!plot.setCurrentLayer(extra));
     QCOMPARE(gMisuses, 5);
+}
+
+void TestHandle::thePlottableWiringTakesHandles()
+{
+    static_assert(aPlottableTakesNoRawWiringArgument<QCPGraph>());
+    static_assert(aPlottableTakesNoRawWiringArgument<QCPPlottable>());
+    static_assert(aPlottableTakesNoRawSchedulerArgument<QCPPlottable>());
+
+    QCustomPlot plot;
+    const QCPHandle<QCPGraph> graph = plot.addGraph();
+    QVERIFY(graph->keyAxis() == plot.xAxis.get());
+    QCOMPARE(gMisuses, 0);
+
+    QCPHandle<QCPAxis> deadAxis;
+    QCPHandle<QCPCoordinateSystem> deadSystem;
+    QCPHandle<QCPLayerable> deadDependent;
+    QCPHandle<QCPLegend> deadLegend;
+    QCPHandle<QCPPipelineScheduler> deadScheduler;
+    {
+        QCustomPlot other;
+        deadAxis = other.xAxis;
+        const QCPHandle<QCPGraph> otherGraph = other.addGraph();
+        deadSystem = otherGraph->system();
+        deadDependent = otherGraph;
+        deadLegend = other.legend;
+        deadScheduler = other.pipelineScheduler();
+    }
+    QVERIFY(!deadAxis);
+    QVERIFY(!deadSystem);
+    QVERIFY(!deadDependent);
+    QVERIFY(!deadLegend);
+    QVERIFY(!deadScheduler);
+
+    graph->setKeyAxis(QCPHandle<QCPAxis>(deadAxis));
+    QCOMPARE(gMisuses, 1);
+    QVERIFY(graph->keyAxis() == plot.xAxis.get());
+    graph->setKeyAxis(nullptr);
+    QCOMPARE(gMisuses, 1);
+    QVERIFY(!graph->keyAxis());
+    graph->setKeyAxis(QCPHandle<QCPAxis>(plot.xAxis));
+    QVERIFY(graph->keyAxis() == plot.xAxis.get());
+
+    graph->setValueAxis(QCPHandle<QCPAxis>(deadAxis));
+    QCOMPARE(gMisuses, 2);
+    QVERIFY(graph->valueAxis() == plot.yAxis.get());
+    graph->setValueAxis(QCPHandle<QCPAxis>(plot.yAxis2));
+    QVERIFY(graph->valueAxis() == plot.yAxis2.get());
+
+    const QCPHandle<QCPCoordinateSystem> systemBefore = graph->system();
+    QVERIFY(systemBefore);
+
+    graph->setSystem(deadSystem);
+    QCOMPARE(gMisuses, 3);
+    QVERIFY(graph->system() == systemBefore.get());
+    graph->setSystem(nullptr);
+    QVERIFY(!graph->system());
+    graph->setSystem(systemBefore);
+    QVERIFY(graph->system() == systemBefore.get());
+
+    const auto tracer = plot.add<QCPItemTracer>();
+    graph->addDependent(tracer);
+    graph->removeDependent(tracer);
+    graph->addDependent(deadDependent);
+    QCOMPARE(gMisuses, 4);
+    graph->removeDependent(deadDependent);
+    QCOMPARE(gMisuses, 5);
+
+    QCPPlottable& wiring = *graph.get();
+    wiring.setPipelineScheduler(deadScheduler);
+    QCOMPARE(gMisuses, 6);
+    wiring.setPipelineScheduler(nullptr);
+    QCOMPARE(gMisuses, 6);
+
+    const QCPHandle<QCPLegend> legend = plot.legend;
+    QVERIFY(graph->removeFromLegend(legend));
+    QVERIFY(graph->addToLegend(legend));
+    (void)graph->addToLegend(deadLegend);
+    QCOMPARE(gMisuses, 7);
+    (void)graph->removeFromLegend(deadLegend);
+    QCOMPARE(gMisuses, 8);
+    QVERIFY(graph->removeFromLegend(legend));
 }

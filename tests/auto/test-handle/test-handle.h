@@ -93,4 +93,5 @@ private slots:
     void aNewAxisPaintsOnTheFirstReplot();
 
     void thePlotOwnershipTakesHandles();
+    void thePlottableWiringTakesHandles();
 };

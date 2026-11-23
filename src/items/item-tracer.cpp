@@ -267,7 +267,7 @@ void QCPItemTracer::setGraph(QCPGraph* graph, int component)
     const QCPGraph* before = mGraph.data();
     const int componentBefore = mComponent;
     if (mGraph)
-        mGraph->removeDependent(this);
+        mGraph->removeDependent(QCPHandle<QCPLayerable>(this));
     update();
     if (graph && graph->parentPlot() == mParentPlot)
     {
@@ -278,7 +278,7 @@ void QCPItemTracer::setGraph(QCPGraph* graph, int component)
         mFollowsGraph = true;
         // The tracer follows the graph's data wherever its own layer is: a data change must
         // repaint it even when the graph's layer is the only one the change marks.
-        graph->addDependent(this);
+        graph->addDependent(QCPHandle<QCPLayerable>(this));
         updatePosition();
     }
     else

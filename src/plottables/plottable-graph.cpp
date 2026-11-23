@@ -1105,7 +1105,7 @@ void QCPGraph::updateBaseSelection()
 
 // --- Component API ---
 
-void QCPGraph::setSystem(QCPCoordinateSystem* system)
+void QCPGraph::setSystemRaw(QCPCoordinateSystem* system)
 {
     // A9: an area that is not an axis rect hands out no colour scale to join, so colour values
     // need an explicit one before the frame is taken.
@@ -1117,7 +1117,7 @@ void QCPGraph::setSystem(QCPCoordinateSystem* system)
     }
     // The base's signals wait for the colour scale join below: a slot may delete this graph.
     const QCPEmissionScope scope(mParentPlot);
-    QCPLine::setSystem(system);
+    QCPColorMapped::setSystemRaw(system);
     // I6: colour values join the colour scale of the area they are on. A move inside one plot is
     // not an adoption, so the join has to be redone here; an explicit scale is the user's and stays.
     if (mColor.hasValues() && !hasUserColorScale() && areaIsAxisRect())
@@ -2778,7 +2778,7 @@ void QCPGraph::drawLegendGlyph(QCPPainter* painter, const QCPGraphComponent& com
 
 // --- Legend ---
 
-bool QCPGraph::addToLegend(QCPLegend* legend)
+bool QCPGraph::doAddToLegend(QCPLegend* legend)
 {
     if (!legendAllowed())
         return false;
@@ -2793,7 +2793,7 @@ bool QCPGraph::addToLegend(QCPLegend* legend)
     return legend->addItem(new QCPGroupLegendItem(legend, this));
 }
 
-bool QCPGraph::removeFromLegend(QCPLegend* legend) const
+bool QCPGraph::doRemoveFromLegend(QCPLegend* legend) const
 {
     if (!legend) {
         if (mParentPlot)
@@ -2801,6 +2801,6 @@ bool QCPGraph::removeFromLegend(QCPLegend* legend) const
         else
             return false;
     }
-    return QCPPlottable::removeFromLegend(legend);
+    return QCPPlottable::doRemoveFromLegend(legend);
 }
 

@@ -247,7 +247,7 @@ public:
 
     //! Colour values on a non-cartesian area that is not an axis rect need an explicit colour
     //! scale: the setter refuses them and setSystem refuses to join such a frame without one (A9).
-    void setSystem(QCPCoordinateSystem* system) override;
+    void setSystemRaw(QCPCoordinateSystem* system) override;
     void setColorValues(std::shared_ptr<const std::vector<double>> values);
     void setColorValues(std::vector<double> values);
     void setColorScale(QCPColorScale* colorScale) override;
@@ -286,10 +286,8 @@ public:
     QVector<double> stickyValues(QCPDrawnSide side) const override;
 
     // Legend
-    using QCPPlottable::addToLegend;
-    using QCPPlottable::removeFromLegend;
-    bool addToLegend(QCPLegend* legend) override;
-    bool removeFromLegend(QCPLegend* legend) const override;
+    bool doAddToLegend(QCPLegend* legend) override;
+    bool doRemoveFromLegend(QCPLegend* legend) const override;
     //! Draws one component's legend line: its pen, or, when the graph is coloured, the pen
     //! with a gradient brush along `line` sampled from the colour mapper.
     void drawComponentLegendIcon(QCPPainter* painter, int component, const QLineF& line) const;
@@ -521,7 +519,7 @@ protected:
     void followAxes();
     QList<QMetaObject::Connection> mAxisLinks;
     bool pipelineBusy() const override { return mPipeline.isBusy(); }
-    void setPipelineScheduler(QCPPipelineScheduler* scheduler) override
+    void doSetPipelineScheduler(QCPPipelineScheduler* scheduler) override
     {
         if (scheduler)
             mPipeline.setScheduler(scheduler);

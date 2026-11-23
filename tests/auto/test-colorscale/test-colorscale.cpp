@@ -457,8 +457,8 @@ void TestColorScale::aMovedMapFollowsItsNewRectsScale()
     auto* moved = mapWithRange(top->axis(QCPAxis::atBottom), top->axis(QCPAxis::atLeft), 0, 1);
     QCOMPARE(moved->colorScale(), top->colorScale().get());
 
-    moved->setKeyAxis(bottom->axis(QCPAxis::atBottom));
-    moved->setValueAxis(bottom->axis(QCPAxis::atLeft));
+    moved->setKeyAxis(QCPHandle<QCPAxis>(bottom->axis(QCPAxis::atBottom)));
+    moved->setValueAxis(QCPHandle<QCPAxis>(bottom->axis(QCPAxis::atLeft)));
     QCOMPARE(moved->colorScale(), bottom->colorScale().get());
 
     // A scale the user picked, or none at all, is the user's: the move keeps it.
@@ -468,10 +468,10 @@ void TestColorScale::aMovedMapFollowsItsNewRectsScale()
     chosen->setColorScale(own);
     auto* none = mapWithRange(top->axis(QCPAxis::atBottom), top->axis(QCPAxis::atLeft), 0, 1);
     none->setColorScale(nullptr);
-    chosen->setKeyAxis(bottom->axis(QCPAxis::atBottom));
-    chosen->setValueAxis(bottom->axis(QCPAxis::atLeft));
-    none->setKeyAxis(bottom->axis(QCPAxis::atBottom));
-    none->setValueAxis(bottom->axis(QCPAxis::atLeft));
+    chosen->setKeyAxis(QCPHandle<QCPAxis>(bottom->axis(QCPAxis::atBottom)));
+    chosen->setValueAxis(QCPHandle<QCPAxis>(bottom->axis(QCPAxis::atLeft)));
+    none->setKeyAxis(QCPHandle<QCPAxis>(bottom->axis(QCPAxis::atBottom)));
+    none->setValueAxis(QCPHandle<QCPAxis>(bottom->axis(QCPAxis::atLeft)));
     QCOMPARE(chosen->colorScale(), own);
     QVERIFY(!none->colorScale());
 }
@@ -489,9 +489,9 @@ void TestColorScale::aScaleSlotDeletingTheMovedMapIsSafe()
         delete moved.data();
     }, Qt::SingleShotConnection);
     // Either setter may complete the move: the slot may have deleted the map after the first.
-    moved->setKeyAxis(bottom->axis(QCPAxis::atBottom));
+    moved->setKeyAxis(QCPHandle<QCPAxis>(bottom->axis(QCPAxis::atBottom)));
     if (moved)
-        moved->setValueAxis(bottom->axis(QCPAxis::atLeft));
+        moved->setValueAxis(QCPHandle<QCPAxis>(bottom->axis(QCPAxis::atLeft)));
     QVERIFY(ran);
     QVERIFY(!moved);
     mPlot->replot();

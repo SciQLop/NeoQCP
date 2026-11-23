@@ -55,10 +55,8 @@ public:
     void setCategoryNames(const QStringList& names);
     //! (name, colour) of each category the data uses, first seen first.
     [[nodiscard]] std::vector<std::pair<QString, QColor>> legendEntries() const;
-    using QCPPlottable::addToLegend;
-    using QCPPlottable::removeFromLegend;
-    bool addToLegend(QCPLegend* legend) override;
-    bool removeFromLegend(QCPLegend* legend) const override;
+    bool doAddToLegend(QCPLegend* legend) override;
+    bool doRemoveFromLegend(QCPLegend* legend) const override;
     [[nodiscard]] QColor categoryColor(int category) const;
     //! How many times the bars were recorded: the recording is their only cache.
     [[nodiscard]] quint64 buildCount() const { return mCore.recordingCount(); }

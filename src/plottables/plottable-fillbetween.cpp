@@ -158,12 +158,12 @@ void QCPFillBetween::attachLines()
     // second registration, and one destroyed connection is enough.
     if (QCPGraph* first = mFirstLine.data())
     {
-        first->addDependent(this);
+        first->addDependent(QCPHandle<QCPLayerable>(this));
         mFirstDestroyed = connect(first, &QObject::destroyed, this, [this] { update(); });
     }
     if (QCPGraph* second = mSecondLine.data(); second && second != mFirstLine.data())
     {
-        second->addDependent(this);
+        second->addDependent(QCPHandle<QCPLayerable>(this));
         mSecondDestroyed = connect(second, &QObject::destroyed, this, [this] { update(); });
     }
 }
@@ -171,9 +171,9 @@ void QCPFillBetween::attachLines()
 void QCPFillBetween::detachLines()
 {
     if (mFirstLine)
-        mFirstLine->removeDependent(this);
+        mFirstLine->removeDependent(QCPHandle<QCPLayerable>(this));
     if (mSecondLine && mSecondLine != mFirstLine)
-        mSecondLine->removeDependent(this);
+        mSecondLine->removeDependent(QCPHandle<QCPLayerable>(this));
     QObject::disconnect(mFirstDestroyed);
     QObject::disconnect(mSecondDestroyed);
     mFirstDestroyed = QMetaObject::Connection();

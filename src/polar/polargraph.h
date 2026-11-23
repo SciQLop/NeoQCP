@@ -135,7 +135,7 @@ public:
     QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                            const QCPRange& inKeyRange = QCPRange()) const override;
     void drawLegendIcon(QCPDrawContext& icon) const override;
-    void setSystem(QCPCoordinateSystem* system) override;
+    void setSystemRaw(QCPCoordinateSystem* system) override;
 
     // introduced virtual methods:
     void draw(QCPDrawContext& context) const override;

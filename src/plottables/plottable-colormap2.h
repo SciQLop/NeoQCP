@@ -151,7 +151,7 @@ protected:
     void drawLegendIcon(QCPDrawContext& icon) const override;
     void colorMappingChanged() override;
     bool pipelineBusy() const override { return mPipeline.isBusy(); }
-    void setPipelineScheduler(QCPPipelineScheduler* scheduler) override
+    void doSetPipelineScheduler(QCPPipelineScheduler* scheduler) override
     {
         if (scheduler)
             mPipeline.setScheduler(scheduler);

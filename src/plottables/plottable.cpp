@@ -31,6 +31,7 @@
 #include <QSet>
 #include "core.h"
 #include "layoutelements/layoutelement-axisrect.h"
+#include "datasource/pipeline-scheduler.h"
 #include "layoutelements/layoutelement-legend.h"
 #include "plottable1d.h"
 #include "misuse.h"
@@ -647,19 +648,21 @@ void QCPPlottable::update()
   Registers \a dependent, a layerable whose drawing follows this plottable's data, so a content
   change repaints it wherever its own layer is. A null or already registered layerable is ignored.
 */
-void QCPPlottable::addDependent(QCPLayerable* dependent)
+void QCPPlottable::addDependent(const QCPHandle<QCPLayerable>& dependent)
 {
-    if (dependent && !mDependents.contains(dependent))
-        mDependents.append(dependent);
+    QCP_CHECK_OR_RETURN(dependent.isUnset() || dependent, "the dependent handle is dead", );
+    if (QCPLayerable* added = dependent.get(); added && !mDependents.contains(added))
+        mDependents.append(added);
 }
 
 /*!
   Unregisters \a dependent. A dependent that dies without calling this is forgotten on the next
   content change.
 */
-void QCPPlottable::removeDependent(QCPLayerable* dependent)
+void QCPPlottable::removeDependent(const QCPHandle<QCPLayerable>& dependent)
 {
-    mDependents.removeAll(dependent);
+    QCP_CHECK_OR_RETURN(dependent.isUnset() || dependent, "the dependent handle is dead", );
+    mDependents.removeAll(dependent.get());
 }
 
 /*!
@@ -941,14 +944,16 @@ void QCPPlottable::applyCycleColors()
 
   \see setValueAxis
 */
-void QCPPlottable::setKeyAxis(QCPAxis* axis)
+void QCPPlottable::setKeyAxis(const QCPHandle<QCPAxis>& axis)
 {
-    resolveAxes(axis, valueAxisRaw());
+    QCP_CHECK_OR_RETURN(axis.isUnset() || axis, "the key axis handle is dead", );
+    resolveAxes(axis.get(), valueAxisRaw());
 }
 
-void QCPPlottable::setValueAxis(QCPAxis* axis)
+void QCPPlottable::setValueAxis(const QCPHandle<QCPAxis>& axis)
 {
-    resolveAxes(keyAxisRaw(), axis);
+    QCP_CHECK_OR_RETURN(axis.isUnset() || axis, "the value axis handle is dead", );
+    resolveAxes(keyAxisRaw(), axis.get());
 }
 
 //! The 2.x pair resolves to the system of that pair on the axes' area; the pair itself stays the
@@ -986,10 +991,22 @@ void QCPPlottable::resolveAxes(QCPAxis* key, QCPAxis* value)
                     static_cast<QCPCoordinateSystem*>(nullptr));
         return axesMoved(keyBefore, valueBefore);
     }
-    setSystem(resolved);
+    setSystemRaw(resolved);
 }
 
-void QCPPlottable::setSystem(QCPCoordinateSystem* system)
+void QCPPlottable::setSystem(const QCPHandle<QCPCoordinateSystem>& system)
+{
+    QCP_CHECK_OR_RETURN(system.isUnset() || system, "the coordinate system handle is dead", );
+    setSystemRaw(system.get());
+}
+
+void QCPPlottable::setPipelineScheduler(const QCPHandle<QCPPipelineScheduler>& scheduler)
+{
+    QCP_CHECK_OR_RETURN(scheduler.isUnset() || scheduler, "the scheduler handle is dead", );
+    doSetPipelineScheduler(scheduler.get());
+}
+
+void QCPPlottable::setSystemRaw(QCPCoordinateSystem* system)
 {
     if (system == mSystem)
         return;
@@ -1404,7 +1421,13 @@ QVector<double> QCPPlottable::stickyDataRange(QCPDrawnSide side) const
 
   \see removeFromLegend, QCPLegend::addItem
 */
-bool QCPPlottable::addToLegend(QCPLegend* legend)
+bool QCPPlottable::addToLegend(const QCPHandle<QCPLegend>& legend)
+{
+    QCP_CHECK_OR_RETURN(legend.isUnset() || legend, "the legend handle is dead", false);
+    return doAddToLegend(legend.get());
+}
+
+bool QCPPlottable::doAddToLegend(QCPLegend* legend)
 {
     if (!legendAllowed())
         return false;
@@ -1474,7 +1497,13 @@ bool QCPPlottable::addToLegend()
 
   \see addToLegend, QCPLegend::removeItem
 */
-bool QCPPlottable::removeFromLegend(QCPLegend* legend) const
+bool QCPPlottable::removeFromLegend(const QCPHandle<QCPLegend>& legend) const
+{
+    QCP_CHECK_OR_RETURN(legend.isUnset() || legend, "the legend handle is dead", false);
+    return doRemoveFromLegend(legend.get());
+}
+
+bool QCPPlottable::doRemoveFromLegend(QCPLegend* legend) const
 {
     if (!legend)
     {
@@ -1773,8 +1802,8 @@ void setAxes(QCPPlottable& plottable, QCPAxis* keyAxis, QCPAxis* valueAxis)
                         "the axes belong to another plot");
     QCP_CHECK_OR_RETURN(keyAxis->orientation() != valueAxis->orientation(),
                         "the key and value axes must be orthogonal");
-    plottable.setKeyAxis(keyAxis);
-    plottable.setValueAxis(valueAxis);
+    plottable.setKeyAxis(QCPHandle<QCPAxis>(keyAxis));
+    plottable.setValueAxis(QCPHandle<QCPAxis>(valueAxis));
 }
 
 namespace

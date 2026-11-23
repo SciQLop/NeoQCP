@@ -1858,7 +1858,7 @@ void MainWindow::setupMultiGraphComparisonTest(QCustomPlot *customPlot)
         graph->setData(std::vector<double>(keys), std::vector<double>(allValues[c]));
         graph->setPen(QPen(colors[c], 1.0));
         graph->setName(QString("comp %1").arg(c));
-        graph->addToLegend(leftLegend);
+        graph->addToLegend(QCPHandle<QCPLegend>(leftLegend));
     }
     leftRect->axis(QCPAxis::atBottom)->setRange(0, 100);
     leftRect->axis(QCPAxis::atLeft)->setRange(-5, 5);
@@ -1873,7 +1873,7 @@ void MainWindow::setupMultiGraphComparisonTest(QCustomPlot *customPlot)
         names << QString("comp %1").arg(c);
     mg->setComponentNames(names);
     mg->setName("B field");
-    mg->addToLegend(rightLegend);
+    mg->addToLegend(QCPHandle<QCPLegend>(rightLegend));
 
     rightRect->axis(QCPAxis::atBottom)->setRange(0, 100);
     rightRect->axis(QCPAxis::atLeft)->setRange(-5, 5);

@@ -117,14 +117,14 @@ class QCP_LIB_DECL QCPPlottable : public QCPLayerable, public QCPDrawable
                    antialiasedScattersChanged)
     Q_PROPERTY(QPen pen READ pen WRITE setPen NOTIFY penChanged)
     Q_PROPERTY(QBrush brush READ brush WRITE setBrush NOTIFY brushChanged)
-    Q_PROPERTY(QCPAxis* keyAxis READ keyAxis WRITE setKeyAxis NOTIFY keyAxisChanged)
-    Q_PROPERTY(QCPAxis* valueAxis READ valueAxis WRITE setValueAxis NOTIFY valueAxisChanged)
+    Q_PROPERTY(QCPAxis* keyAxis READ keyAxis WRITE setKeyAxisRaw NOTIFY keyAxisChanged)
+    Q_PROPERTY(QCPAxis* valueAxis READ valueAxis WRITE setValueAxisRaw NOTIFY valueAxisChanged)
     Q_PROPERTY(
         QCP::SelectionType selectable READ selectable WRITE setSelectable NOTIFY selectableChanged)
     Q_PROPERTY(QCPDataSelection selection READ selection WRITE setSelection NOTIFY selectionChanged)
     Q_PROPERTY(QCPSelectionDecorator* selectionDecorator READ selectionDecoratorRaw WRITE
                    setSelectionDecorator NOTIFY selectionDecoratorChanged)
-    Q_PROPERTY(QCPCoordinateSystem* system READ system WRITE setSystem NOTIFY systemChanged)
+    Q_PROPERTY(QCPCoordinateSystem* system READ system WRITE setSystemRaw NOTIFY systemChanged)
     Q_PROPERTY(bool wantsLegend READ wantsLegend WRITE setWantsLegend NOTIFY wantsLegendChanged)
     /// \endcond
 
@@ -216,10 +216,10 @@ public:
     //! Joins \a area's cycle: takes its next index for this plottable and one per component, then
     //! draws in those colours. Called when the plottable is added.
     void joinCycle(QCPArea* area);
-    void setKeyAxis(QCPAxis* axis);
-    void setValueAxis(QCPAxis* axis);
-    //! The primitive the axis setters resolve to: joins \a system, or detaches with null.
-    virtual void setSystem(QCPCoordinateSystem* system);
+    void setKeyAxis(const QCPHandle<QCPAxis>& axis);
+    void setValueAxis(const QCPHandle<QCPAxis>& axis);
+    //! The primitive the axis setters resolve to: joins \a system, or detaches with an empty one.
+    void setSystem(const QCPHandle<QCPCoordinateSystem>& system);
     Q_SLOT void setSelectable(QCP::SelectionType selectable);
     Q_SLOT void setSelection(QCPDataSelection selection);
     void setSelectionDecorator(QCPSelectionDecorator* decorator);
@@ -265,11 +265,11 @@ public:
     // Overlays, tracers and error bars whose drawing follows this plottable's data. A dependent
     // registers when it attaches and unregisters when it detaches; a content change then marks each
     // live one dirty, so a dependent on another layer than this plottable's is repainted too.
-    void addDependent(QCPLayerable* dependent);
-    void removeDependent(QCPLayerable* dependent);
+    void addDependent(const QCPHandle<QCPLayerable>& dependent);
+    void removeDependent(const QCPHandle<QCPLayerable>& dependent);
     //! The plot's scheduler for a plottable that runs a pipeline: null while it is outside a plot
     //! (QCustomPlot::take binds it, QCustomPlot::add(std::unique_ptr) rebinds it).
-    virtual void setPipelineScheduler(QCPPipelineScheduler*) {}
+    void setPipelineScheduler(const QCPHandle<QCPPipelineScheduler>& scheduler);
 
     // Layers whose content follows this plottable (an overlay drawn above it, say). The axis
     // rect marks them dirty with the plottable's own layer whenever its range changes.
@@ -297,9 +297,9 @@ public:
     void rescaleAxes(bool onlyEnlarge = false) const;
     void rescaleKeyAxis(bool onlyEnlarge = false) const;
     void rescaleValueAxis(bool onlyEnlarge = false, bool inKeyRange = false) const;
-    virtual bool addToLegend(QCPLegend* legend);
+    bool addToLegend(const QCPHandle<QCPLegend>& legend);
     bool addToLegend();
-    virtual bool removeFromLegend(QCPLegend* legend) const;
+    bool removeFromLegend(const QCPHandle<QCPLegend>& legend) const;
     bool removeFromLegend() const;
 
     // A grouped plottable has no legend row of its own: its group has one (QCPPlottableGroup).
@@ -355,6 +355,14 @@ signals:
     void wantsLegendChanged(bool wantsLegend);
 
 protected:
+    //! The frame the handle setter hands over: the system this plottable joins, or null to detach.
+    virtual void setSystemRaw(QCPCoordinateSystem* system);
+    //! What the scheduler handle setter hands over; a plottable without a pipeline ignores it.
+    virtual void doSetPipelineScheduler(QCPPipelineScheduler* scheduler) { Q_UNUSED(scheduler) }
+    //! The legend row, per family: a graph adds a group row, intervals their own.
+    virtual bool doAddToLegend(QCPLegend* legend);
+    virtual bool doRemoveFromLegend(QCPLegend* legend) const;
+
     // The axis rect raw, for the per-draw, per-lane and per-bar paths (K8): the public
     // QCPAxis::axisRect() hands out a handle. Defined in plottable.cpp, where QCPAxisRect is
     // complete.
@@ -466,6 +474,10 @@ protected:
 
 private:
     Q_DISABLE_COPY_MOVE(QCPPlottable)
+
+    //! The Q_PROPERTY spellings: the meta-object hands a pointer, the setter takes a handle.
+    void setKeyAxisRaw(QCPAxis* axis) { setKeyAxis(QCPHandle<QCPAxis>(axis)); }
+    void setValueAxisRaw(QCPAxis* axis) { setValueAxis(QCPHandle<QCPAxis>(axis)); }
 
     //! The installed decorator, null when none is: what the property answers, the handle being a
     //! part handle and a property unable to hold one.

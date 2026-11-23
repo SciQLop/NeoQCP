@@ -1833,7 +1833,7 @@ bool QCustomPlot::detach(QCPPlottable* plottable)
     leaveSiblings(plottable);
     plottable->setPipelineScheduler(nullptr);
     for (QCPLegend* legend : findChildren<QCPLegend*>())
-        plottable->removeFromLegend(legend);
+        plottable->removeFromLegend(QCPHandle<QCPLegend>(legend));
     // A tracer keeps the graph it follows as a QPointer: the taken graph outlives the take, so the
     // pointer would stay valid while the graph is no longer in this plot.
     for (QCPItem* item : std::as_const(mItems))
@@ -1929,8 +1929,8 @@ bool QCustomPlot::adoptPlottable(QCPPlottable* plottable, QCPCoordinateSystem* s
     // so it rewires to the new axes: a plain move would keep following the old ones' signals.
     // The scheduler first: the transform the plottable deferred while it was outside a plot starts
     // now, and systemDidChange() below reads a plottable that already has one.
-    plottable->setPipelineScheduler(mPipelineScheduler);
-    plottable->setSystem(system);
+    plottable->setPipelineScheduler(QCPHandle<QCPPipelineScheduler>(mPipelineScheduler));
+    plottable->setSystem(QCPHandle<QCPCoordinateSystem>(system));
     plottable->setParentLayerable(area);
     if (!registerJoinedPlottable(plottable))
         return false;

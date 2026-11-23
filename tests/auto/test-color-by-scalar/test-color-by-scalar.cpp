@@ -1461,8 +1461,8 @@ void TestColorByScalar::aColouredGraphsOptOutSurvivesAMove()
     mg->setColorValues(std::vector<double> { 0.0, 1.0, 0.0, 1.0 });
     mg->setColorScale(nullptr);
 
-    mg->setKeyAxis(bottom->axis(QCPAxis::atBottom));
-    mg->setValueAxis(bottom->axis(QCPAxis::atLeft));
+    mg->setKeyAxis(QCPHandle<QCPAxis>(bottom->axis(QCPAxis::atBottom)));
+    mg->setValueAxis(QCPHandle<QCPAxis>(bottom->axis(QCPAxis::atLeft)));
     QCOMPARE(mg->colorScale(), nullptr);
 }
 
