@@ -122,7 +122,7 @@ class QCP_LIB_DECL QCPPlottable : public QCPLayerable, public QCPDrawable
     Q_PROPERTY(
         QCP::SelectionType selectable READ selectable WRITE setSelectable NOTIFY selectableChanged)
     Q_PROPERTY(QCPDataSelection selection READ selection WRITE setSelection NOTIFY selectionChanged)
-    Q_PROPERTY(QCPSelectionDecorator* selectionDecorator READ selectionDecorator WRITE
+    Q_PROPERTY(QCPSelectionDecorator* selectionDecorator READ selectionDecoratorRaw WRITE
                    setSelectionDecorator NOTIFY selectionDecoratorChanged)
     Q_PROPERTY(QCPCoordinateSystem* system READ system WRITE setSystem NOTIFY systemChanged)
     Q_PROPERTY(bool wantsLegend READ wantsLegend WRITE setWantsLegend NOTIFY wantsLegendChanged)
@@ -466,6 +466,10 @@ protected:
 
 private:
     Q_DISABLE_COPY_MOVE(QCPPlottable)
+
+    //! The installed decorator, null when none is: what the property answers, the handle being a
+    //! part handle and a property unable to hold one.
+    [[nodiscard]] QCPSelectionDecorator* selectionDecoratorRaw() const { return mSelectionDecorator; }
 
     // K8: the bars group reads the projection raw, once per bar; a layer does so per plottable.
     friend class QCPBarsGroup;

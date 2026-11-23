@@ -2576,7 +2576,7 @@ void TestQCPAxisRect::colorMapInOneCall()
     QVERIFY(map);
 
     // The data reaches the map's own storage, x-major: z[i * ySize() + j].
-    const QCPDataSource2D *source = map->dataSource();
+    const QCPDataSource2D *source = map->dataSource().get();
     QCOMPARE(source->xSize(), 3);
     QCOMPARE(source->ySize(), 4);
     QCOMPARE(source->zAt(0, 0), 0.0);
@@ -2613,7 +2613,7 @@ void TestQCPAxisRect::colorMapFromColumns()
     QVERIFY(map);
 
     // The columns flatten x-major: the same source values as the flat form.
-    const QCPDataSource2D *source = map->dataSource();
+    const QCPDataSource2D *source = map->dataSource().get();
     QCOMPARE(source->xSize(), 3);
     QCOMPARE(source->ySize(), 4);
     for (int i = 0; i < 3; ++i)
@@ -2673,7 +2673,7 @@ void TestQCPAxisRect::colorMapFromAView()
     const QCPHandle<QCPColorMap2> map = ar->colorMap(keys, std::vector<double> { 10, 20, 30, 40 },
                                                      gridValues());
     QVERIFY(map);
-    const QCPDataSource2D *source = map->dataSource();
+    const QCPDataSource2D *source = map->dataSource().get();
     QCOMPARE(source->xSize(), 3);
     QCOMPARE(source->xAt(2), 2.0);
     QCOMPARE(source->zAt(2, 3), 23.0);

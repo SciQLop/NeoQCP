@@ -60,6 +60,8 @@ public:
 
     QCPRange dataBounds() const { return mDataBounds; }
 
+    //! The cells, read row by row. Valid until the next setSize(), setData() or setRange(): those
+    //! reallocate, so this pointer dangles after them.
     const double* rawData() const { return mData; }
 
     double* rawData() { return mData; }

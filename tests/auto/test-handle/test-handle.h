@@ -57,6 +57,19 @@ private slots:
     void theHistogram1DBinsAreAPartHandle();
     void partHandlesOfDeletedPlottablesReportOnce();
 
+    void aPartHandleIsNotAPointer();
+    void partHandlesHashAsTheirPart();
+    void aCrossItemAnchorHandleKeepsTheAnchorsOwnItem();
+    void aSelectionDecoratorHandleFollowsItsReplacement();
+    void aColourMapDataHandleFollowsItsReplacement();
+    void aGraphDataSourceHandleFollowsItsData();
+    void aColourMap2SourceHandleFollowsItsData();
+    void aHistogram2DSourceHandleFollowsItsData();
+    void aHistogramBinsHandleFollowsTheNextPass();
+    void aParentAnchorHandleThatIsDeadChangesNothing();
+    void anEmptyAnchorHandleDetachesThePosition();
+    void anEmptyPartHandleOnALiveOwnerHasItsOwnMessage();
+
     void removeAxisThroughHandle();
     void removeLayerThroughHandle();
     void removeAxisRectThroughHandle();

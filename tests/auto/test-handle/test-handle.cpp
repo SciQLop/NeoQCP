@@ -820,10 +820,10 @@ void TestHandle::thePlottablesHandOutHandles()
     // R51: the decorator is a part of the plottable, so it is a part handle.
     static_assert(std::is_same_v<decltype(std::declval<Plottable&>().selectionDecorator()),
                                  QCPSelectionDecoratorOps>);
-    static_assert(std::is_convertible_v<QCPSelectionDecoratorOps, QCPSelectionDecorator*>);
+    static_assert(!std::is_convertible_v<QCPSelectionDecoratorOps, QCPSelectionDecorator*>);
     static_assert(std::is_same_v<decltype(std::declval<Plottable&>().interface1D()),
                                  QCPPlottableInterface1DOps>);
-    static_assert(std::is_convertible_v<QCPPlottableInterface1DOps, QCPPlottableInterface1D*>);
+    static_assert(!std::is_convertible_v<QCPPlottableInterface1DOps, QCPPlottableInterface1D*>);
 
     static_assert(std::is_same_v<decltype(std::declval<QCPErrorBars&>().dataPlottable()),
                                  qcp::HandleFor<QCPPlottable>>);
@@ -1449,6 +1449,289 @@ void TestHandle::partHandlesOfDeletedPlottablesReportOnce()
              test_misuse::calls[7].where.c_str());
     QCOMPARE(test_misuse::calls[0].what,
              std::string("access through a part handle whose owner was deleted"));
+}
+
+void TestHandle::aCrossItemAnchorHandleKeepsTheAnchorsOwnItem()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    auto keeper = plot.add<QCPItemText>();
+    auto doomed = plot.add<QCPItemText>();
+    QCPItemPositionOps position = doomed->positions().first();
+    position.setParentAnchor(keeper->anchor("topLeft"), false);
+    QCPItemAnchorOps anchor = position.parentAnchor();
+    QVERIFY(anchor);
+    QCOMPARE(anchor.owner(), keeper.get());
+    QCOMPARE(anchor.get(), static_cast<QCPItemAnchor*>(keeper->anchor("topLeft").get()));
+    QCOMPARE(anchor.name(), QStringLiteral("topLeft"));
+
+    doomed.remove();
+    QVERIFY(!position);
+    QVERIFY(anchor);
+    QCOMPARE(anchor.name(), QStringLiteral("topLeft"));
+    QCOMPARE(anchor.pixelPosition(), keeper->anchor("topLeft").pixelPosition());
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+
+    keeper.remove();
+    QVERIFY(!anchor);
+    QVERIFY(anchor.name().isEmpty());
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(test_misuse::calls[0].what,
+             std::string("access through a part handle whose owner was deleted"));
+}
+
+void TestHandle::aSelectionDecoratorHandleFollowsItsReplacement()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    auto graph = plot.add<QCPGraph>();
+    QCPSelectionDecoratorOps decorator = graph->selectionDecorator();
+    QVERIFY(decorator);
+    decorator.setPen(QPen(Qt::red));
+
+    auto* replacement = new QCPSelectionDecorator();
+    replacement->setBrush(QBrush(Qt::blue));
+    graph->setSelectionDecorator(replacement);
+
+    QCOMPARE(decorator.get(), static_cast<QCPSelectionDecorator*>(replacement));
+    QCOMPARE(decorator.get(), graph->selectionDecorator().get());
+    QCOMPARE(decorator.brush().color(), QColor(Qt::blue));
+    QVERIFY(decorator.pen().color() != QColor(Qt::red));
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+}
+
+void TestHandle::aColourMapDataHandleFollowsItsReplacement()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    auto map = plot.add<QCPColorMap>();
+    map->setData(new QCPColorMapData(2, 2, QCPRange(0, 1), QCPRange(0, 1)), false);
+    QCPColorMapDataOps cells = map->data();
+    QVERIFY(cells);
+    QCOMPARE(cells.keySize(), 2);
+    QCOMPARE(cells.valueSize(), 2);
+
+    auto* replacement = new QCPColorMapData(3, 4, QCPRange(0, 2), QCPRange(0, 3));
+    replacement->setCell(2, 3, 7.0);
+    map->setData(replacement, false);
+
+    QCOMPARE(cells.keySize(), 3);
+    QCOMPARE(cells.valueSize(), 4);
+    QCOMPARE(cells.cell(2, 3), 7.0);
+    QCOMPARE(cells.get(), map->data().get());
+    QCOMPARE(cells.get(), static_cast<QCPColorMapData*>(replacement));
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+}
+
+void TestHandle::aGraphDataSourceHandleFollowsItsData()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    auto graph = plot.add<QCPGraph>();
+    graph->setData(QVector<double> { 1, 2, 3 }, QVector<double> { 4, 5, 6 });
+    QCPMultiDataSourceOps<QCPMultiDataSource> source = graph->dataSource();
+    QVERIFY(source);
+    QCOMPARE(source.size(), 3);
+
+    graph->setData(QVector<double> { 1, 2, 3, 4, 5 }, QVector<double> { 6, 7, 8, 9, 10 });
+
+    QCOMPARE(source.size(), 5);
+    QCOMPARE(source.valueAt(0, 4), 10.0);
+    QCOMPARE(source.get(), graph->dataSource().get());
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+}
+
+void TestHandle::aColourMap2SourceHandleFollowsItsData()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    auto map = plot.add<QCPColorMap2>();
+    map->setData(std::vector<double> { 0, 1, 0, 1 }, std::vector<double> { 0, 0, 1, 1 },
+                 std::vector<double> { 1, 2, 3, 4 });
+    QCPDataSource2DOps grid = map->dataSource();
+    QVERIFY(grid);
+    QCOMPARE(grid.xSize(), 4);
+
+    map->setData(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 },
+                 std::vector<double> { 5, 6 });
+
+    QCOMPARE(grid.xSize(), 2);
+    QCOMPARE(grid.zAt(0, 0), 5.0);
+    QCOMPARE(grid.get(), map->dataSource().get());
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+}
+
+void TestHandle::aHistogram2DSourceHandleFollowsItsData()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    auto histogram = plot.add<QCPHistogram2D>();
+    histogram->setData(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
+    QCPDataSourceOps samples = histogram->dataSource();
+    QVERIFY(samples);
+    QCOMPARE(samples.size(), 2);
+
+    histogram->setData(std::vector<double> { 0, 1, 2 }, std::vector<double> { 0, 1, 2 });
+
+    QCOMPARE(samples.size(), 3);
+    QCOMPARE(samples.valueAt(2), 2.0);
+    QCOMPARE(samples.get(), histogram->dataSource().get());
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+}
+
+void TestHandle::aHistogramBinsHandleFollowsTheNextPass()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    auto histogram = plot.add<QCPHistogram>();
+    histogram->setBinned({ 0, 1, 2 }, { { 3, 5 } });
+    QCPHistogram1DOps bins = histogram->histogram();
+    QVERIFY(bins);
+    QCOMPARE(bins.binCount(), 2);
+
+    histogram->setBinned({ 0, 1, 2, 3 }, { { 1, 2, 3 } });
+
+    QCOMPARE(bins.binCount(), 3);
+    QCOMPARE(bins.heights().front().size(), size_t(3));
+    QCOMPARE(bins.get(), histogram->histogram().get());
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+}
+
+void TestHandle::aParentAnchorHandleThatIsDeadChangesNothing()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    auto keeper = plot.add<QCPItemText>();
+    auto doomed = plot.add<QCPItemText>();
+    auto label = plot.add<QCPItemText>();
+    QCPItemPositionOps at = label->positions().first();
+    at.setParentAnchor(keeper->anchor("bottom"), false);
+    QCPItemAnchorOps dead = doomed->anchor("topLeft");
+    QVERIFY(dead);
+    doomed.remove();
+    QVERIFY(!dead);
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+
+    at.setParentAnchor(dead, false);
+    at.setParentAnchorX(dead, false);
+    at.setParentAnchorY(dead, false);
+
+    QCOMPARE(test_misuse::calls.size(), size_t(3));
+    QVERIFY2(test_misuse::calls[0].where.find("setParentAnchor") != std::string::npos,
+             test_misuse::calls[0].where.c_str());
+    QVERIFY2(test_misuse::calls[1].where.find("setParentAnchorX") != std::string::npos,
+             test_misuse::calls[1].where.c_str());
+    QVERIFY2(test_misuse::calls[2].where.find("setParentAnchorY") != std::string::npos,
+             test_misuse::calls[2].where.c_str());
+    QCOMPARE(at.parentAnchor().get(), static_cast<QCPItemAnchor*>(keeper->anchor("bottom").get()));
+}
+
+void TestHandle::anEmptyAnchorHandleDetachesThePosition()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    auto keeper = plot.add<QCPItemText>();
+    auto label = plot.add<QCPItemText>();
+    QCPItemPositionOps at = label->positions().first();
+    at.setParentAnchor(keeper->anchor("top"), false);
+    QVERIFY(at.parentAnchor());
+
+    QCPItemAnchorOps nothing;
+    at.setParentAnchor(nothing, false);
+
+    QVERIFY(!at.parentAnchor());
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+}
+
+void TestHandle::anEmptyPartHandleOnALiveOwnerHasItsOwnMessage()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    auto line = plot.add<QCPItemLine>();
+    auto label = plot.add<QCPItemText>();
+    QCPItemPositionOps at = label->positions().first();
+    at.setParentAnchor(line->anchor("end"), false);
+
+    QCPItemAnchorOps nothing(line.get(), static_cast<QCPItemAnchor*>(nullptr));
+    QVERIFY(!nothing);
+    QCOMPARE(nothing.get(), nullptr);
+    QCOMPARE(nothing.owner(), line.get());
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+
+    QVERIFY(nothing.name().isEmpty());
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(test_misuse::calls[0].what,
+             std::string("access through a part handle whose owner has no such part"));
+
+    at.setParentAnchor(nothing, false);
+    QCOMPARE(test_misuse::calls.size(), size_t(2));
+    QCOMPARE(at.parentAnchor().get(), static_cast<QCPItemAnchor*>(line->anchor("end").get()));
+}
+
+void TestHandle::aPartHandleIsNotAPointer()
+{
+    static_assert(!std::is_convertible_v<QCPColorMapDataOps, QCPColorMapData*>);
+    static_assert(!std::is_convertible_v<QCPItemPositionOps, QCPItemPosition*>);
+    static_assert(!std::is_convertible_v<QCPSelectionDecoratorOps, QCPSelectionDecorator*>);
+    static_assert(
+        !std::is_convertible_v<QCPMultiDataSourceOps<QCPMultiDataSource>, QCPMultiDataSource*>);
+    static_assert(!std::is_convertible_v<QCPHistogram1DOps, const qcp::algo::Histogram1D*>);
+
+    QCustomPlot plot;
+    auto graph = plot.add<QCPGraph>();
+    graph->setData(QVector<double> { 1, 2, 3 }, QVector<double> { 4, 5, 6 });
+    QVERIFY(graph->selectionDecorator().get() != nullptr);
+    QCOMPARE(graph->property("selectionDecorator").value<QCPSelectionDecorator*>(),
+             graph->selectionDecorator().get());
+    QCOMPARE(graph->selectionDecorator().get(), graph->selectionDecorator().get());
+
+    auto* replacement = new QCPSelectionDecorator;
+    graph->setSelectionDecorator(replacement);
+    QCOMPARE(graph->property("selectionDecorator").value<QCPSelectionDecorator*>(), replacement);
+    graph->setSelectionDecorator(nullptr);
+    QCOMPARE(graph->property("selectionDecorator").value<QCPSelectionDecorator*>(), nullptr);
+}
+
+void TestHandle::partHandlesHashAsTheirPart()
+{
+    QCustomPlot plot;
+    auto item = plot.add<QCPItemText>();
+    auto other = plot.add<QCPItemText>();
+    QCPItemPositionOps position = item->positions().first();
+    QCPItemPositionOps same = item->positions().first();
+    QCPItemPositionOps elsewhere = other->positions().first();
+
+    using PositionPart = QCPPartHandle<QCPItem, QCPItemPosition>;
+    const PositionPart part = position;
+
+    QCOMPARE(qHash(position), qHash(position.get()));
+    QCOMPARE(qHash(part), qHash(position.get()));
+    QCOMPARE(std::hash<PositionPart>()(part), std::hash<QCPItemPosition*>()(position.get()));
+
+    QSet<QCPItemPositionOps> set;
+    set.insert(position);
+    set.insert(same);
+    QCOMPARE(set.size(), 1);
+    QVERIFY(set.contains(position));
+    set.insert(elsewhere);
+    QCOMPARE(set.size(), 2);
+
+    std::unordered_set<PositionPart> unordered;
+    unordered.insert(part);
+    unordered.insert(PositionPart(item->positions().first()));
+    QCOMPARE(unordered.size(), size_t(1));
+
+    QCOMPARE(qHash(QCPItemPositionOps()), qHash(static_cast<QCPItemPosition*>(nullptr)));
 }
 
 void TestHandle::handleAsCast()

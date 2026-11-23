@@ -231,28 +231,45 @@ public:
     using OwnerType = Owner;
     using PartType = Part;
 
-    QCPPartHandle() = default;
-    QCPPartHandle(Owner* owner, Part* part) : mOwner(owner), mPart(part) { }
+    //! Where a part that its owner replaces is found again, on every access.
+    using Resolver = Part* (*)(const Owner&);
 
-    //! The part, or null once its owner is gone. A query: it reports nothing, as QCPHandle::get().
-    [[nodiscard]] Part* get() const { return mOwner.isNull() ? nullptr : mPart; }
+    QCPPartHandle() = default;
+    QCPPartHandle(Owner* owner, Part* part) : mOwner(owner), mPart(part), mBound(owner != nullptr)
+    {
+    }
+    QCPPartHandle(Owner* owner, std::nullptr_t) : mOwner(owner), mBound(owner != nullptr) { }
+    QCPPartHandle(Owner* owner, Resolver resolve)
+        : mOwner(owner), mResolve(resolve), mBound(owner != nullptr)
+    {
+    }
+
+    //! The part, or null once its owner is gone or hands out none. A query: it reports nothing, as
+    //! QCPHandle::get(). A handle built on a resolver asks the owner again on every call.
+    [[nodiscard]] Part* get() const
+    {
+        const Owner* owner = mOwner.data();
+        if (!owner)
+            return nullptr;
+        return mResolve ? mResolve(*owner) : mPart;
+    }
 
     //! The owning object, null on a default handle.
     [[nodiscard]] Owner* owner() const { return mOwner.data(); }
 
+    //! True once the handle was built on an owner, living or not. An empty handle built on nothing
+    //! means "none"; one built on an owner that has no such part is a refusal.
+    [[nodiscard]] bool isBoundToAnOwner() const noexcept { return mBound; }
+
     explicit operator bool() const { return get() != nullptr; }
 
-    //! Converts implicitly to Part*, as QCPHandle does to T*: a Q_PROPERTY reads it, and the pointer
-    //! is null once the owner is gone.
-    operator Part*() const noexcept { return get(); }
-
-    //! Like QCPHandle's: a call through a handle whose owner was deleted is a fatal misuse.
+    //! Like QCPHandle's: a call through a handle whose part is gone is a fatal misuse.
     Part* operator->() const
     {
-        if (checkAlive())
-            return mPart;
-        qcp::reportMisuse(Q_FUNC_INFO, "access through a part handle whose owner was deleted");
-        qFatal("NeoQCP: access through a part handle whose owner was deleted");
+        if (Part* part = get())
+            return part;
+        qcp::reportMisuse(Q_FUNC_INFO, misuseText());
+        qFatal("NeoQCP: %s", misuseText());
         return nullptr;
     }
 
@@ -260,16 +277,25 @@ public:
     {
         return a.get() == b.get();
     }
+    friend bool operator==(const QCPPartHandle& a, const Part* part) { return a.get() == part; }
+    friend bool operator==(const Part* part, const QCPPartHandle& b) { return part == b.get(); }
     friend bool operator==(const QCPPartHandle& a, std::nullptr_t) { return a.get() == nullptr; }
     friend bool operator==(std::nullptr_t, const QCPPartHandle& b) { return b.get() == nullptr; }
 
 protected:
     friend class ::TestHandle;
 
-    [[nodiscard]] bool checkAlive() const { return !mOwner.isNull() && mPart != nullptr; }
+    [[nodiscard]] bool checkAlive() const { return get() != nullptr; }
 
-    // Runs \a change on the part while its owner lives; otherwise one misuse report and nothing.
-    // \a where defaults to the setter that calls it, so a refusal names the user's call.
+    //! One misuse report naming the caller: the default argument reads the call site, so what is
+    //! reported is the setter the user called rather than this function.
+    void refuse(std::source_location where = std::source_location::current()) const
+    {
+        qcp::reportMisuse(where.function_name(), misuseText());
+    }
+
+    // Runs \a change on the part while the owner hands one out; otherwise one misuse report and
+    // nothing. \a where defaults to the setter that calls it, so a refusal names the user's call.
     template <typename Change>
     void change(Change&& change,
                 std::source_location where = std::source_location::current()) const
@@ -280,29 +306,59 @@ protected:
             change(*part);
             return;
         }
-        qcp::reportMisuse(where.function_name(),
-                          "access through a part handle whose owner was deleted");
+        qcp::reportMisuse(where.function_name(), misuseText());
     }
 
-    // Reads the part while its owner lives; otherwise one misuse report and \a fallback.
+    // Reads the part while the owner hands one out; otherwise one misuse report and \a fallback.
     template <typename Fallback, typename Read>
     auto read(Fallback&& fallback, Read&& read,
               std::source_location where = std::source_location::current()) const
     {
         if (Part* part = get())
             return read(*part);
-        qcp::reportMisuse(where.function_name(),
-                          "access through a part handle whose owner was deleted");
+        qcp::reportMisuse(where.function_name(), misuseText());
         return static_cast<Fallback&&>(fallback);
     }
 
 private:
+    [[nodiscard]] const char* misuseText() const
+    {
+        return mOwner.isNull() ? "access through a part handle whose owner was deleted"
+                               : "access through a part handle whose owner has no such part";
+    }
+
     QPointer<Owner> mOwner;
     Part* mPart = nullptr;
+    Resolver mResolve = nullptr;
+    bool mBound = false;
 };
 
-namespace qcp
+// A part handle hashes as the part it hands out, so QSet and std::unordered_set work as they do
+// for QCPHandle.
+template <typename Owner, typename Part>
+size_t qHash(const QCPPartHandle<Owner, Part>& handle, size_t seed = 0)
 {
-} // namespace qcp
+    return qHash(handle.get(), seed);
+}
+
+namespace std
+{
+template <typename Owner, typename Part>
+struct hash<QCPPartHandle<Owner, Part>>
+{
+    size_t operator()(const QCPPartHandle<Owner, Part>& handle) const noexcept
+    {
+        return hash<Part*> {}(handle.get());
+    }
+};
+} // namespace std
+
+template <typename Owner, typename Part>
+QDebug operator<<(QDebug debug, const QCPPartHandle<Owner, Part>& handle)
+{
+    const QDebugStateSaver saver(debug);
+    debug.nospace() << "QCPPartHandle(" << handle.get() << ')';
+    return debug;
+}
 
 #endif // QCP_HANDLE_H

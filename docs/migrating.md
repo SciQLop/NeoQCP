@@ -202,6 +202,12 @@ Setters that take a list still take a `QList<T*>`.
 The graph list returns handles too: `graph(i)`, `addGraph()`, `selectedGraphs()`, `graphs()`.
 Signals carry raw pointers, as before.
 
+Some getters hand out a part handle or a reference instead of a `QCPHandle`:
+`QCPItem::positions()`, `parentAnchor()`, `selectionDecorator()`, `interface1D()`, the plottables' `dataSource()` and `histogram()`, a colour map's `data()`, and the label renderers.
+A part handle names the object that owns the part, so it reads the *current* part: after `setSelectionDecorator()` or `setData()` the same handle reaches the new one.
+It has no implicit conversion to `T*`, so `QCPColorMapData* d = map->data();` no longer compiles: write `auto d = map->data();` or `map->data().get()`.
+A plottable of your own that implements the 1D data interface now overrides the protected `doInterface1D()`, not the public `interface1D()`, which is not virtual any more and returns the handle.
+
 ## One graph
 
 NeoQCP 3.0 has one graph class, `QCPGraph`.

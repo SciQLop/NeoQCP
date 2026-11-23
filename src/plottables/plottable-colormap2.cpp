@@ -188,7 +188,8 @@ void QCPColorMap2::setGapThreshold(double threshold)
 
 QCPDataSource2DOps QCPColorMap2::dataSource() const
 {
-    return QCPDataSource2DOps(const_cast<QCPColorMap2*>(this), mDataSource.get());
+    return QCPDataSource2DOps(const_cast<QCPColorMap2*>(this),
+                              [](const QCPColorMap2& map) { return map.mDataSource.get(); });
 }
 
 void QCPColorMap2::setDataSource(std::unique_ptr<QCPDataSource2D> source)

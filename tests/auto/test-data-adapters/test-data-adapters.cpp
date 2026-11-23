@@ -458,7 +458,7 @@ void TestDataAdapters::setDataMovesItsStorage()
 
     graph.setData(std::move(keys), std::move(values), true);
 
-    const QCPMultiDataSource* const source = graph.dataSource();
+    const QCPMultiDataSource* const source = graph.dataSource().get();
     QVERIFY(source != nullptr);
     QCOMPARE(source->rawKeyData(), keyBuffer);
     QCOMPARE(source->rawColumn(0).data, static_cast<const void*>(valueBuffer));
@@ -553,7 +553,7 @@ void TestDataAdapters::columnsAreCopiedOnce()
     const std::vector<std::vector<double>> columns { { 1.0, 2.0, 3.0 }, { 4.0, 5.0, 6.0 } };
     QCPGraph copyingGraph;
     copyingGraph.setData(keys, columns);
-    const QCPMultiDataSource* const copyingSource = copyingGraph.dataSource();
+    const QCPMultiDataSource* const copyingSource = copyingGraph.dataSource().get();
     QVERIFY(copyingSource != nullptr);
     for (int column = 0; column < 2; ++column)
     {
@@ -577,7 +577,7 @@ void TestDataAdapters::columnsAreTakenOverWhenMoved()
 
     graph.setData(std::move(keys), std::move(columns), true);
 
-    const QCPMultiDataSource* const source = graph.dataSource();
+    const QCPMultiDataSource* const source = graph.dataSource().get();
     QVERIFY(source != nullptr);
     QCOMPARE(source->rawKeyData(), keyBuffer);
     QCOMPARE(source->rawColumn(0).data, static_cast<const void*>(firstBuffer));

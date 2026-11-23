@@ -38,6 +38,10 @@ PATTERNS = (
     r"\bQCP(?:MultiDataSource|DataSource2D|DataSource)\s*\*\s*\w+\s*=",
     r"\b(?:const\s+)?qcp::algo::Histogram1D\s*\*\s*\w+\s*=\s*[^;]*\bhistogram\(",
     r"\bQCP(?:Latex)?LabelRenderer\s*\*\s*\w+\s*=\s*[^;]*(?:defaultRenderer|instance|labelRenderer)\(",
+    # A part handle has no implicit conversion to its part: a dereference or a pass to a raw setter
+    # is the 2.x spelling.
+    r"\*\s*[\w.>\-]*\b(?:data|dataSource|histogram|selectionDecorator|interface1D)\(\)",
+    r"\bset(?:Data|DataSource)\(\s*[\w.>\-]*\b(?:data|dataSource)\(\)",
 )
 
 EXCEPTIONS = (

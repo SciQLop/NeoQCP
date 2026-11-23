@@ -2462,7 +2462,7 @@ void TestMultiGraph::errorBoundsBelowZeroOnALogAxisReachTheEdge()
         }
     QVERIFY(lit); // the stem reaches the bottom edge
     // ... and stops there: in data space that is the axis' lower bound.
-    const auto bars = mg->errorBarRows(*mg->componentErrorBars(0), *mg->dataSource(), 0, 3);
+    const auto bars = mg->errorBarRows(*mg->componentErrorBars(0), *mg->dataSource().get(), 0, 3);
     QCOMPARE(bars[1].lower, 0.1);
 }
 
@@ -2477,7 +2477,7 @@ void TestMultiGraph::errorBandBoundsBelowZeroOnALogAxisAreClampedLikeABaseline()
     mPlot->xAxis->setRange(-0.5, 2.5);
     mPlot->yAxis->setRange(0.1, 10);
     renderOf(mPlot); // lays the axis rect out
-    const auto rows = mg->errorBandRows(*mg->componentErrorBars(0), *mg->dataSource(), 0, 3);
+    const auto rows = mg->errorBandRows(*mg->componentErrorBars(0), *mg->dataSource().get(), 0, 3);
     QCOMPARE(rows[0].a, 0.1);
     QCOMPARE(rows[1].a, 0.1);
     QCOMPARE(rows[2].a, 0.5);
@@ -3155,7 +3155,7 @@ void TestMultiGraph::errorBoundOfZeroOnALogAxisStopsAtTheEdge()
     mPlot->yAxis->setScale(QCPScale::log());
     mPlot->yAxis->setRange(0.1, 10);
     renderOf(mPlot); // lays the axis rect out
-    const auto bars = mg->errorBarRows(*mg->componentErrorBars(0), *mg->dataSource(), 0, 3);
+    const auto bars = mg->errorBarRows(*mg->componentErrorBars(0), *mg->dataSource().get(), 0, 3);
     QCOMPARE(bars[1].lower, 0.1);
 }
 
@@ -3167,7 +3167,7 @@ void TestMultiGraph::errorBoundsInsideALogAxisAreNotClamped()
     mPlot->yAxis->setScale(QCPScale::log());
     mPlot->yAxis->setRange(0.1, 10);
     renderOf(mPlot);
-    const auto bars = mg->errorBarRows(*mg->componentErrorBars(0), *mg->dataSource(), 0, 3);
+    const auto bars = mg->errorBarRows(*mg->componentErrorBars(0), *mg->dataSource().get(), 0, 3);
     QCOMPARE(bars[1].value, 0.5);
     QCOMPARE(bars[1].lower, 0.25);
     QCOMPARE(bars[1].upper, 2.0);
@@ -3213,7 +3213,7 @@ void TestMultiGraph::aOneSidedErrorBandKeepsItsValueEdge()
                 std::vector<std::vector<double>>{{5, 5, 5}, {nan, nan, nan}, {7, 7, 7}});
     mPlot->yAxis->setRange(0, 10);
     renderOf(mPlot);
-    const auto rows = mg->errorBandRows(*mg->componentErrorBars(0), *mg->dataSource(), 0, 3);
+    const auto rows = mg->errorBandRows(*mg->componentErrorBars(0), *mg->dataSource().get(), 0, 3);
     QCOMPARE(rows[1].a, 5.0);
     QCOMPARE(rows[1].b, 7.0);
 }
@@ -4383,7 +4383,7 @@ void TestMultiGraph::aNegativeLogRangeFillsToTheUpperBound()
 
     const auto fill = mg->componentFill(0);
     QVERIFY(fill.has_value());
-    const auto rows = mg->fillRows(*fill, *mg->dataSource(), 0, 3);
+    const auto rows = mg->fillRows(*fill, *mg->dataSource().get(), 0, 3);
     QCOMPARE(int(rows.size()), 3);
     for (const auto& row : rows)
     {
@@ -4561,8 +4561,8 @@ void TestMultiGraph::manySelectedRangesMarkEachRow()
 
     std::vector<int> all(static_cast<std::size_t>(rows));
     std::iota(all.begin(), all.end(), 0);
-    const std::vector<char> raw = mg->selectedVertices(0, *mg->dataSource(), all);
-    const std::vector<char> keyed = mg->selectedVertices(0, *twin->dataSource(), all);
+    const std::vector<char> raw = mg->selectedVertices(0, *mg->dataSource().get(), all);
+    const std::vector<char> keyed = mg->selectedVertices(0, *twin->dataSource().get(), all);
     for (int i = 0; i < rows; ++i)
     {
         QCOMPARE(bool(raw[std::size_t(i)]), i % 2 == 0);

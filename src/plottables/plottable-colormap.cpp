@@ -839,7 +839,8 @@ void QCPColorMapData::dataChanged()
 */
 QCPColorMapDataOps QCPColorMap::data() const
 {
-    return QCPColorMapDataOps(const_cast<QCPColorMap*>(this), mMapData);
+    return QCPColorMapDataOps(const_cast<QCPColorMap*>(this),
+                              [](const QCPColorMap& map) { return map.mMapData; });
 }
 
 void QCPColorMap::setData(QCPColorMapData* data, bool copy)

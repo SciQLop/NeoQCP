@@ -1126,7 +1126,7 @@ void MainWindow::genQCPColorMap_Interpolate()
   for (int x=0; x<10; ++x)
     for (int y=0; y<10; ++y)
       cm1->data()->setCell(x, y, qCos(x/9.0*3.14)+qSin(y/9.0*3.14));
-  cm2->setData(cm1->data(), true);
+  cm2->setData(cm1->data().get(), true);
   cm1->setInterpolate(true);
   cm2->setInterpolate(false);
   cm1->rescaleDataRange();
@@ -1180,7 +1180,7 @@ void MainWindow::genQCPColorMap_TightBoundary()
   for (int x=0; x<7; ++x)
     for (int y=0; y<7; ++y)
       cm1->data()->setCell(x, y, qCos(x/6.0*3.14)+qSin(y/6.0*3.14));
-  cm2->setData(cm1->data(), true);
+  cm2->setData(cm1->data().get(), true);
   cm1->setInterpolate(false);
   cm2->setInterpolate(false);
   cm1->setTightBoundary(true);
@@ -1253,7 +1253,7 @@ void MainWindow::genQCPColorGradient_LevelCount()
       map1->data()->setCell(x, y, (qExp(-qSqrt((x-310)*(x-310)+(y-260)*(y-260))/200.0)+
                                        qExp(-qSqrt((x-200)*(x-200)+(y-290)*(y-290))/80.0)-
                                        qExp(-qSqrt((x-180)*(x-180)+(y-140)*(y-140))/200.0)+0.436285)/1.53251*2-1);
-  map2->setData(map1->data(), true);
+  map2->setData(map1->data().get(), true);
   map1->setColorScale(scale1);
   map2->setColorScale(scale2);
   QCPAlignmentGroup::create({r1, r2, scale1, scale2}, QCP::msTop|QCP::msBottom);
@@ -1330,7 +1330,7 @@ void MainWindow::genQCPColorGradient_Periodic()
       map1->data()->setCell(x, y, (qExp(-qSqrt((x-310)*(x-310)+(y-260)*(y-260))/200.0)+
                                        qExp(-qSqrt((x-200)*(x-200)+(y-290)*(y-290))/80.0)-
                                        qExp(-qSqrt((x-180)*(x-180)+(y-140)*(y-140))/200.0)+0.436285)/1.53251*2-1);
-  map2->setData(map1->data(), true);
+  map2->setData(map1->data().get(), true);
   map1->setColorScale(scale1);
   map2->setColorScale(scale2);
   QCPAlignmentGroup::create({r1, r2, scale1, scale2}, QCP::msTop|QCP::msBottom);

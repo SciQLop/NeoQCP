@@ -248,6 +248,8 @@ private:
     [[nodiscard]] QCPAxis* valueAxisRaw() const { return mValueAxis.data(); }
     [[nodiscard]] QCPItemAnchor* parentAnchorXRaw() const { return mParentAnchorX; }
     [[nodiscard]] QCPItemAnchor* parentAnchorYRaw() const { return mParentAnchorY; }
+    //! The handle of \a anchor, owned by the item the anchor belongs to, not by this position's.
+    [[nodiscard]] QCPItemAnchorOps anchorHandle(QCPItemAnchor* anchor) const;
     // Out of line, so a PIC build does not inline it even in item.cpp (+6 % on item creation):
     // the position's own code reads mAxisRect directly.
     [[nodiscard]] QCPAxisRect* axisRectRaw() const;
@@ -720,6 +722,12 @@ public:
                                         bool keepPixelPosition = false);
     QCPItemPositionOps setParentAnchorY(const QCPItemAnchorOps& anchor,
                                         bool keepPixelPosition = false);
+
+private:
+    //! One misuse, and no change, when the handle names an owner that hands out no such anchor. An
+    //! empty handle built on nothing detaches instead, which is what a caller asking for "none" means.
+    bool refuses(const QCPItemAnchorOps& anchor,
+                 std::source_location where = std::source_location::current());
 };
 
 #endif // QCP_ITEM_H

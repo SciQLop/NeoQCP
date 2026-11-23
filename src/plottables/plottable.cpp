@@ -1122,7 +1122,9 @@ QCPPlottableInterface1DOps QCPPlottable::interface1D()
 */
 QCPSelectionDecoratorOps QCPPlottable::selectionDecorator() const
 {
-    return QCPSelectionDecoratorOps(const_cast<QCPPlottable*>(this), mSelectionDecorator);
+    return QCPSelectionDecoratorOps(
+        const_cast<QCPPlottable*>(this),
+        [](const QCPPlottable& plottable) { return plottable.mSelectionDecorator; });
 }
 
 /*!

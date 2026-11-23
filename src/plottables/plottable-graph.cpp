@@ -290,7 +290,9 @@ void QCPGraph::linesChanged()
 
 QCPMultiDataSourceOps<QCPMultiDataSource> QCPGraph::dataSource() const
 {
-    return QCPMultiDataSourceOps<QCPMultiDataSource>(const_cast<QCPGraph*>(this), mDataSource.get());
+    return QCPMultiDataSourceOps<QCPMultiDataSource>(
+        const_cast<QCPGraph*>(this),
+        [](const QCPGraph& graph) -> QCPMultiDataSource* { return graph.mDataSource.get(); });
 }
 
 void QCPGraph::setDataSource(std::unique_ptr<QCPMultiDataSource> source)
@@ -760,8 +762,9 @@ bool QCPGraph::commitPendingData()
 // raw data instead would make the band follow bins the line does not draw.
 QCPMultiDataSourceOps<const QCPMultiDataSource> QCPGraph::drawnDataSource() const
 {
-    return QCPMultiDataSourceOps<const QCPMultiDataSource>(const_cast<QCPGraph*>(this),
-                                                          drawnDataSourceRaw());
+    return QCPMultiDataSourceOps<const QCPMultiDataSource>(
+        const_cast<QCPGraph*>(this),
+        [](const QCPGraph& graph) -> const QCPMultiDataSource* { return graph.drawnDataSourceRaw(); });
 }
 
 const QCPMultiDataSource* QCPGraph::drawnDataSourceRaw() const

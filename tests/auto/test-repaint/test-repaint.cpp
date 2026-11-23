@@ -1871,7 +1871,7 @@ void TestRepaint::colorMapDataSettersRepaint()
                                     [&](const ColorMapDataCase& colorMapCase)
                                     { return setter == QLatin1String(colorMapCase.name); });
     QVERIFY(found != colorMapDataCases().cend());
-    found->change(*map->data());
+    found->change(*map->data().get());
     QVERIFY2(plot->isRepaintQueued(), qPrintable(setter + " scheduled no repaint"));
 }
 
