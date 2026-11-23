@@ -1840,7 +1840,7 @@ bool QCustomPlot::detach(QCPPlottable* plottable)
     for (QCPItem* item : std::as_const(mItems))
         if (auto* tracer = qobject_cast<QCPItemTracer*>(item);
             tracer && tracer->graphRaw() == plottable)
-            tracer->setGraph(nullptr);
+            tracer->setGraphRaw(nullptr);
     // Error bars read their data plottable's points: they would keep drawing the taken one's.
     for (QCPPlottable* other : std::as_const(mPlottables))
         if (auto* bars = qobject_cast<QCPErrorBars*>(other);
@@ -2111,13 +2111,13 @@ bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
     {
         const bool elsewhere = positionBoundElsewhere(position, this);
         if (rect && needsBinding(position))
-            position->setAxes(keyAxis, valueAxis);
+            position->setAxes(QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis));
         else if (elsewhere)
             position->setAxes(nullptr, nullptr);
         if (!rect && elsewhere)
             position->setAxisRect(nullptr);
         if (rect && (elsewhere || !position->area()))
-            position->setAxisRect(rect);
+            position->setAxisRect(QCPHandle<QCPAxisRect>(rect));
     }
     if (!registerItem(item))
         return false;
@@ -2125,7 +2125,8 @@ bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
         item->setLayer(own); // an inset draws above its parent, its items included
     item->mRegisteredPlot = this;
     if (rect)
-        item->setClipAxisRect(rect); // re-parents the layerable when the item clips
+        // re-parents the layerable when the item clips
+        item->setClipAxisRect(QCPHandle<QCPAxisRect>(rect));
     return true;
 }
 

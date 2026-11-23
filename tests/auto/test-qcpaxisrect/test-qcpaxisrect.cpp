@@ -1128,7 +1128,7 @@ void TestQCPAxisRect::anItemFollowsTheAreaItIsIn()
     for (QCPItemPosition* position : { item->topLeft, item->bottomRight })
     {
         position->setType(QCPItemPosition::ptAxisRectRatio);
-        position->setAxisRect(inset.get());
+        position->setAxisRect(inset);
     }
     item->topLeft->setCoords(0.2, 0.2);
     item->bottomRight->setCoords(0.8, 0.8);
@@ -1141,7 +1141,7 @@ void TestQCPAxisRect::anItemFollowsTheAreaItIsIn()
              "an item placed on an inset is drawn in it");
 
     for (QCPItemPosition* position : { item->topLeft, item->bottomRight })
-        position->setAxisRect(parent);
+        position->setAxisRect(QCPHandle<QCPAxisRect>(parent));
     plot.replot();
     image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
     QCOMPARE(countColour(image, inset->rect().adjusted(4, 4, -4, -4), isRed), 0);
@@ -1323,7 +1323,7 @@ void TestQCPAxisRect::aChosenLayerSurvivesAMoveOntoAnInset()
     for (QCPItemPosition* position : { item->topLeft, item->bottomRight })
     {
         position->setType(QCPItemPosition::ptAxisRectRatio);
-        position->setAxisRect(inset.get());
+        position->setAxisRect(inset);
         QCOMPARE(item->layer(), mine);
     }
     item->topLeft->setCoords(0.2, 0.2);
@@ -1332,7 +1332,7 @@ void TestQCPAxisRect::aChosenLayerSurvivesAMoveOntoAnInset()
     item->setPen(QPen(Qt::NoPen));
     for (QCPItemPosition* position : { item->topLeft, item->bottomRight })
     {
-        position->setAxisRect(parent);
+        position->setAxisRect(QCPHandle<QCPAxisRect>(parent));
         QCOMPARE(item->layer(), mine);
     }
 }
@@ -1865,8 +1865,8 @@ void TestQCPAxisRect::axisRemovalConsequencesToItems()
   // test replacement of previously removed axis:
   QCPAxis *newXAxis = mPlot->axisRect()->addAxis(QCPAxis::atBottom);
   QCPAxis *newYAxis = mPlot->axisRect()->addAxis(QCPAxis::atLeft);
-  item->start->setAxes(newXAxis, newYAxis);
-  item->end->setAxes(newXAxis, newYAxis);
+  item->start->setAxes(QCPHandle<QCPAxis>(newXAxis), QCPHandle<QCPAxis>(newYAxis));
+  item->end->setAxes(QCPHandle<QCPAxis>(newXAxis), QCPHandle<QCPAxis>(newYAxis));
   mPlot->replot();
 }
 
@@ -2896,7 +2896,7 @@ void TestQCPAxisRect::aRemovedInsetTakesItsDataWithIt()
     for (QCPItemPosition* position : { item->topLeft, item->bottomRight })
     {
         position->setType(QCPItemPosition::ptAxisRectRatio);
-        position->setAxisRect(inset.get());
+        position->setAxisRect(inset);
     }
     QCOMPARE(graph->layer()->name(), QStringLiteral("inset 1 data"));
     QCOMPARE(item->layer()->name(), QStringLiteral("inset 1 data"));

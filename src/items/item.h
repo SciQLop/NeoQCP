@@ -195,15 +195,17 @@ public:
     bool setParentAnchorY(QCPItemAnchor* parentAnchor, bool keepPixelPosition = false);
     void setCoords(double key, double value);
     void setCoords(const QPointF& pos);
-    void setAxes(QCPAxis* keyAxis, QCPAxis* valueAxis);
-    void setAxisRect(QCPAxisRect* axisRect);
+    //! Names the two axes the plot-coordinate slots map through; two null axes unbind. A dead
+    //! handle is refused as misuse, and the binding stays.
+    void setAxes(const QCPHandle<QCPAxis>& keyAxis, const QCPHandle<QCPAxis>& valueAxis);
+    void setAxisRect(const QCPHandle<QCPAxisRect>& axisRect);
     //! Binds this position to \a system: its plot-coordinate slots map through the system, and its
     //! area becomes the system's area unless one was set explicitly. A system of another plot is
     //! refused as misuse, and the old binding stays.
-    void setSystem(QCPCoordinateSystem* system);
+    void setSystem(const QCPHandle<QCPCoordinateSystem>& system);
     //! Sets the area ratios and axis-rect pixels are measured in. setAxisRect() is the cartesian
     //! form; a null area leaves the position without one.
-    void setArea(QCPArea* area);
+    void setArea(const QCPHandle<QCPArea>& area);
     void setPixelPosition(const QPointF& pixelPosition);
     //! Writes the position in a typed space (see coords.h), on top of the 2.x setters.
     void set(const QCP::Position& position);
@@ -296,12 +298,12 @@ class QCP_LIB_DECL QCPItem : public QCPLayerable, public QCPDrawable
     /// \cond INCLUDE_QPROPERTIES
     Q_PROPERTY(bool clipToAxisRect READ clipToAxisRect WRITE setClipToAxisRect NOTIFY
                    clipToAxisRectChanged)
-    Q_PROPERTY(QCPAxisRect* clipAxisRect READ clipAxisRect WRITE setClipAxisRect NOTIFY
+    Q_PROPERTY(QCPAxisRect* clipAxisRect READ clipAxisRect WRITE setClipAxisRectRaw NOTIFY
                    clipAxisRectChanged)
     Q_PROPERTY(
         QCP::SelectionType selectable READ selectable WRITE setSelectable NOTIFY selectableChanged)
     Q_PROPERTY(bool selected READ selected WRITE setSelected NOTIFY selectionChanged)
-    Q_PROPERTY(QCPArea* clipArea READ clipArea WRITE setClipArea NOTIFY clipAreaChanged)
+    Q_PROPERTY(QCPArea* clipArea READ clipArea WRITE setClipAreaRaw NOTIFY clipAreaChanged)
     /// \endcond
 
 public:
@@ -328,10 +330,10 @@ public:
 
     // setters:
     void setClipToAxisRect(bool clip);
-    void setClipAxisRect(QCPAxisRect* rect);
+    void setClipAxisRect(const QCPHandle<QCPAxisRect>& rect);
     //! Clips this item to \a area: any area, so a polar item clips to its disc. setClipAxisRect() is
     //! the cartesian form. A null area means the plot viewport.
-    void setClipArea(QCPArea* area);
+    void setClipArea(const QCPHandle<QCPArea>& area);
     Q_SLOT void setSelectable(QCP::SelectionType selectable);
     Q_SLOT void setSelected(bool selected);
     // Tells the layer that this item may have moved (see QCPLayer::noteItemExtentChanged).
@@ -510,6 +512,10 @@ private:
     QPointer<QCustomPlot> mRegisteredPlot; // the plot whose item list holds this one
     //! True while the destructor detaches the anchors: their item has lost its virtuals.
     bool mDetachingAnchors = false;
+    // What the Q_PROPERTY WRITEs name: Qt's property system hands a pointer, the public setters
+    // take a handle and refuse a dead one.
+    void setClipAxisRectRaw(QCPAxisRect* rect);
+    void setClipAreaRaw(QCPArea* area);
     [[nodiscard]] QCustomPlot* leavePlot();
     void releaseAnchors();
 
@@ -696,22 +702,23 @@ public:
         this->change([&](QCPItemPosition& p) { p.setTypeY(type); });
         return *this;
     }
-    QCPItemPositionOps setAxes(QCPAxis* keyAxis, QCPAxis* valueAxis)
+    QCPItemPositionOps setAxes(const QCPHandle<QCPAxis>& keyAxis,
+                               const QCPHandle<QCPAxis>& valueAxis)
     {
         this->change([&](QCPItemPosition& p) { p.setAxes(keyAxis, valueAxis); });
         return *this;
     }
-    QCPItemPositionOps setAxisRect(QCPAxisRect* axisRect)
+    QCPItemPositionOps setAxisRect(const QCPHandle<QCPAxisRect>& axisRect)
     {
         this->change([&](QCPItemPosition& p) { p.setAxisRect(axisRect); });
         return *this;
     }
-    QCPItemPositionOps setSystem(QCPCoordinateSystem* system)
+    QCPItemPositionOps setSystem(const QCPHandle<QCPCoordinateSystem>& system)
     {
         this->change([&](QCPItemPosition& p) { p.setSystem(system); });
         return *this;
     }
-    QCPItemPositionOps setArea(QCPArea* area)
+    QCPItemPositionOps setArea(const QCPHandle<QCPArea>& area)
     {
         this->change([&](QCPItemPosition& p) { p.setArea(area); });
         return *this;

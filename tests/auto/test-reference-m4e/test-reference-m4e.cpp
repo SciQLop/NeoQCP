@@ -327,7 +327,7 @@ QImage itemScene(const char* kind)
                 graph->setPen(QPen(Qt::blue, 0));
                 graph->setData(keys, values);
                 auto tracer = plot.add<QCPItemTracer>();
-                tracer->setGraph(graph);
+                tracer->setGraph(QCPHandle<QCPGraph>(graph));
                 tracer->setGraphKey(3.2);
                 tracer->setStyle(QCPItemTracer::tsCircle);
                 tracer->setSize(9);
@@ -807,19 +807,19 @@ QImage polarItemsScene()
             QCPCoordinateSystem* system = area->system(area->angularAxis(), area->radialAxis());
             const auto place = [&](QCPItemPosition* position, double angle, double radius)
             {
-                position->setSystem(system);
+                position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
                 position->setType(QCPItemPosition::ptPlotCoords);
                 position->setCoords(angle, radius);
             };
             const auto ratio = [&](QCPItemPosition* position, double x, double y)
             {
-                position->setSystem(system);
+                position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
                 position->setType(QCPItemPosition::ptAxisRectRatio);
                 position->setCoords(x, y);
             };
             const auto clip = [&](QCPItem* item)
             {
-                item->setClipArea(area);
+                item->setClipArea(QCPHandle<QCPArea>(area));
                 item->setClipToAxisRect(true);
             };
 

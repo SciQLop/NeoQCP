@@ -1038,7 +1038,7 @@ const QVector<Exception>& exceptions()
           [](QObject* object)
           {
               auto* tracer = qobject_cast<QCPItemTracer*>(object);
-              tracer->setGraph(twoColumnGraphOn(*tracer->parentPlot()));
+              tracer->setGraph(QCPHandle<QCPGraph>(twoColumnGraphOn(*tracer->parentPlot())));
               return QVariant(1);
           },
           [](QObject*) { return QVariant(1); },
@@ -1314,7 +1314,7 @@ const QVector<Writer>& writers()
           {
               auto* tracer = qobject_cast<QCPItemTracer*>(o);
               if (!tracer->graph())
-                  tracer->setGraph(twoColumnGraphOn(*tracer->parentPlot()), 1);
+                  tracer->setGraph(QCPHandle<QCPGraph>(twoColumnGraphOn(*tracer->parentPlot())), 1);
           },
           { "graph", "component" },
           { "graphKey" } },
@@ -1639,7 +1639,7 @@ const QVector<Writer>& writers()
               auto* item = qobject_cast<QCPItem*>(o);
               QCustomPlot* plot = item->parentPlot();
               if (item->clipAxisRect().get() == plot->axisRect().get())
-                  item->setClipArea(axisRectOn(*plot));
+                  item->setClipArea(QCPHandle<QCPArea>(axisRectOn(*plot)));
           },
           { "clipAxisRect" },
           { "clipToAxisRect" } },
@@ -1981,7 +1981,7 @@ const QVector<Deleting>& deletingWriters()
           {
               QCPGraph* graph = graphOn(plot);
               auto* tracer = plot.add<QCPItemTracer>().get();
-              tracer->setGraph(graph);
+              tracer->setGraph(QCPHandle<QCPGraph>(graph));
               return std::pair<QObject*, const char*>(tracer, "graph");
           },
           [](QCustomPlot& plot)
@@ -2073,14 +2073,14 @@ const QVector<Deleting>& deletingWriters()
           [](QCustomPlot& plot)
           {
               auto* tracer = plot.findChild<QCPItemTracer*>();
-              tracer->setGraph(twoColumnGraphOn(plot), 1);
+              tracer->setGraph(QCPHandle<QCPGraph>(twoColumnGraphOn(plot)), 1);
           } },
         { "QCPItem::setClipArea", [](QCustomPlot& plot)
           { return std::pair<QObject*, const char*>(plot.add<QCPItemLine>().get(), "clipArea"); },
           [](QCustomPlot& plot)
           {
               QCPAxisRect* rect = axisRectOn(plot);
-              plot.findChild<QCPItemLine*>()->setClipArea(rect);
+              plot.findChild<QCPItemLine*>()->setClipArea(QCPHandle<QCPArea>(rect));
           } },
         { "QCPOverlay::setCollapsible uncollapsing",
           [](QCustomPlot& plot)
@@ -2611,7 +2611,7 @@ void TestMetaSurface::deferredPointerToADeadObjectArrivesNull()
     QSignalSpy spy(tracer, &QCPItemTracer::graphChanged);
     {
         QCPEmissionScope scope(plot.get());
-        tracer->setGraph(graph);
+        tracer->setGraph(QCPHandle<QCPGraph>(graph));
         delete graph;
     }
     QVERIFY(spy.count() >= 1);

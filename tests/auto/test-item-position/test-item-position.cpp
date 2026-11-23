@@ -383,7 +383,7 @@ void TestItemPosition::mixedPlotCoordinatePairsKeepTheKeyAndValueRole()
         const QList<QCPItemPosition*> positions = qcp::pointers(item->positions());
         for (QCPItemPosition* position : positions)
         {
-            position->setAxes(keyAxis, valueAxis);
+            position->setAxes(QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis));
             position->setTypeX(c.plotOnX ? Type::ptPlotCoords : c.type);
             position->setTypeY(c.plotOnX ? c.type : Type::ptPlotCoords);
             position->setCoords(c.plotOnX ? c.plotCoord : c.otherCoord,
@@ -513,7 +513,7 @@ void TestItemPosition::setPixelPositionWithAVerticalKeyRoundTrips()
 
     auto item = mPlot->add<QCPItemText>();
     QCPItemPosition* position = item->positions().first().get();
-    position->setAxes(keyAxis, valueAxis);
+    position->setAxes(QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis));
     position->setType(QCPItemPosition::ptPlotCoords);
     position->setCoords(3.0, 7.0);
     const QPointF pixel = position->pixelPosition();
@@ -609,7 +609,7 @@ void TestItemPosition::aPositionlessItemOnASystemAreaMeasuresInItsSystem()
     mPlot->replot();
 
     auto item = mPlot->add<AnchorItem>(QCP::Data { 90, 0.5 });
-    item->setClipArea(polar);
+    item->setClipArea(QCPHandle<QCPArea>(polar));
     item->setClipToAxisRect(true);
 
     // What "measuring on that area" means, taken from a position that sits there.

@@ -559,8 +559,8 @@ void TestLinkedAxes::aSpanOnALinkedAxisLandsAtItsCoordToPixel()
     linked->setVisible(true);
     linked->linkTo(plot.xAxis, reciprocal, reciprocal);
     auto span = plot.add<QCPItemSpan>(Qt::Vertical);
-    span->lowerEdge->setAxes(linked, plot.yAxis);
-    span->upperEdge->setAxes(linked, plot.yAxis);
+    span->lowerEdge->setAxes(QCPHandle<QCPAxis>(linked), plot.yAxis);
+    span->upperEdge->setAxes(QCPHandle<QCPAxis>(linked), plot.yAxis);
     span->setBorderPen(Qt::NoPen);
     span->setBrush(Qt::red);
     span->setRange(QCPRange(1.9, 2.1));

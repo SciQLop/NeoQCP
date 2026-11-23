@@ -847,7 +847,7 @@ void TestCoords::dataOffsetSurvivesAwkwardAxes()
         QCPCoordinateSystem* system = area->system(area->angularAxis(), area->radialAxis());
         const QCP::DataOffset at = QCP::Data { 45, 0.4 } + QCP::PixelOffset { 4, 6 };
         auto item = plot->add<QCPItemLine>();
-        item->start->setSystem(system);
+        item->start->setSystem(QCPHandle<QCPCoordinateSystem>(system));
         item->start->set(at);
         const QPointF expected = pixelsOf(system->transform(), 45, 0.4) + QPointF(4, 6);
         QVERIFY2(nearlyEqual(item->start->pixelPosition().x(), expected.x()), "polar key");
@@ -967,7 +967,7 @@ void TestCoords::aPointThatMapsNowhereLandsAtTheOrigin()
     polar->replot();
     QCPCoordinateSystem* system = area->system(area->angularAxis(), area->radialAxis());
     auto polarItem = polar->add<QCPItemLine>();
-    polarItem->start->setSystem(system);
+    polarItem->start->setSystem(QCPHandle<QCPCoordinateSystem>(system));
     polarItem->start->set(QCP::Data { qQNaN(), qQNaN() } + QCP::PixelOffset { 7, 9 });
     QCOMPARE(polarItem->start->pixelPosition(), QPointF(0, 0));
 

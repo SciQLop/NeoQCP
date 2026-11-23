@@ -1562,7 +1562,7 @@ void TestDrawContext::mixedPositionsKeepKeyAndValueOnAVerticalKeyAxis()
     const QRect rect = fixture.plot->axisRect()->rect();
     const QCPDrawFrame frame = qcpMakeFrame(keyAxis, valueAxis, fixture.plot->axisRect(), rect);
     auto item = fixture.plot->add<QCPItemLine>();
-    item->start->setAxes(keyAxis, valueAxis);
+    item->start->setAxes(QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis));
     const auto check = [&](const QCP::Position& position, QPointF expected, const char* what)
     {
         item->start->set(position);

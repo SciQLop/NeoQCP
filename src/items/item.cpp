@@ -395,34 +395,36 @@ QCPHandle<QCPArea> QCPItemPosition::area() const
     return QCPHandle<QCPArea>(mArea.data());
 }
 
-void QCPItemPosition::setSystem(QCPCoordinateSystem* system)
+void QCPItemPosition::setSystem(const QCPHandle<QCPCoordinateSystem>& system)
 {
-    if (system)
+    QCP_CHECK_OR_RETURN(system.isUnset() || system, "the system handle is dead");
+    QCPCoordinateSystem* const frame = system.get();
+    if (frame)
     {
-        QCP_CHECK_OR_RETURN(!mParentPlot || system->areaRaw()->parentPlot() == mParentPlot,
+        QCP_CHECK_OR_RETURN(!mParentPlot || frame->areaRaw()->parentPlot() == mParentPlot,
                             "the system of an item position must belong to its plot");
     }
     const QPointer<QCPArea> previousArea = mArea;
     if (mParentItem)
         mParentItem->update();
-    mSystem = system;
+    mSystem = frame;
     // The 2.x projection exists only on a cartesian frame: a system of the user's own maps through
     // its transform, and 2.x pixel code gets no axis to compute a rectangle with.
-    const bool projections = system && system->kind() == QCPTransform::Kind::Cartesian;
-    mKeyAxis = projections ? qobject_cast<QCPAxis*>(system->keyAxisRaw()) : nullptr;
-    mValueAxis = projections ? qobject_cast<QCPAxis*>(system->valueAxisRaw()) : nullptr;
+    const bool projections = frame && frame->kind() == QCPTransform::Kind::Cartesian;
+    mKeyAxis = projections ? qobject_cast<QCPAxis*>(frame->keyAxisRaw()) : nullptr;
+    mValueAxis = projections ? qobject_cast<QCPAxis*>(frame->valueAxisRaw()) : nullptr;
     // Binding a system always takes its area, even when the system is the same one: the area is a
     // fact of the frame, not a separate choice.
-    if (system)
-        setArea(system->areaRaw());
+    if (frame)
+        setArea(QCPHandle<QCPArea>(frame->areaRaw()));
     if (mParentItem)
     {
         mParentItem->noteFramesChanged();
         // The clip of an item that followed this position's area follows it to the new area; a clip
         // area chosen explicitly (another one) is kept.
-        if (system && previousArea && mParentItem->clipAreaRaw() == previousArea
+        if (frame && previousArea && mParentItem->clipAreaRaw() == previousArea
             && mParentItem->clipAreaRaw() != mArea)
-            mParentItem->setClipArea(mArea);
+            mParentItem->setClipArea(QCPHandle<QCPArea>(mArea.data()));
     }
 }
 
@@ -439,14 +441,16 @@ bool QCPItemPosition::needsFrame() const
     return slot(mPositionTypeX) || slot(mPositionTypeY);
 }
 
-void QCPItemPosition::setArea(QCPArea* area)
+void QCPItemPosition::setArea(const QCPHandle<QCPArea>& area)
 {
-    if (mArea == area)
+    QCP_CHECK_OR_RETURN(area.isUnset() || area, "the area handle is dead");
+    QCPArea* const resolved = area.get();
+    if (mArea == resolved)
         return;
     if (mParentItem)
         mParentItem->update();
-    mArea = area;
-    mAxisRect = qobject_cast<QCPAxisRect*>(area);
+    mArea = resolved;
+    mAxisRect = qobject_cast<QCPAxisRect*>(resolved);
     if (mParentItem)
     {
         mParentItem->noteFramesChanged();
@@ -1000,16 +1004,21 @@ QPointF QCPItemPosition::pixelPosition() const
   coordinates set with \ref setCoords relate to. By default they are set to the initial xAxis and
   yAxis of the QCustomPlot.
 */
-void QCPItemPosition::setAxes(QCPAxis* keyAxis, QCPAxis* valueAxis)
+void QCPItemPosition::setAxes(const QCPHandle<QCPAxis>& keyAxis,
+                              const QCPHandle<QCPAxis>& valueAxis)
 {
+    QCP_CHECK_OR_RETURN((keyAxis.isUnset() || keyAxis) && (valueAxis.isUnset() || valueAxis),
+                        "the axis handle is dead");
+    QCPAxis* const key = keyAxis.get();
+    QCPAxis* const value = valueAxis.get();
     // Both null is not a no-op: it unbinds a system whose projections are already null (a polar
     // one), and the take path relies on it.
-    if (keyAxis == keyAxisRaw() && valueAxis == valueAxisRaw() && (keyAxis || valueAxis))
+    if (key == keyAxisRaw() && value == valueAxisRaw() && (key || value))
         return;
     QCPCoordinateSystem* resolved = nullptr;
-    if (keyAxis && valueAxis)
+    if (key && value)
     {
-        resolved = qcp::detail::systemOfAxes(keyAxis, valueAxis);
+        resolved = qcp::detail::systemOfAxes(key, value);
         QCP_CHECK_OR_RETURN(resolved,
                             "the axes of an item position must be the two axes of one area");
     }
@@ -1018,8 +1027,8 @@ void QCPItemPosition::setAxes(QCPAxis* keyAxis, QCPAxis* valueAxis)
     const bool projections = resolved && resolved->kind() == QCPTransform::Kind::Cartesian;
     // A system of the user's own hands no 2.x axis: its positions resolve through the frame. The
     // one-axis form (a 2.x position with a single axis) keeps the axis it names.
-    mKeyAxis = resolved ? (projections ? keyAxis : nullptr) : keyAxis;
-    mValueAxis = resolved ? (projections ? valueAxis : nullptr) : valueAxis;
+    mKeyAxis = resolved ? (projections ? key : nullptr) : key;
+    mValueAxis = resolved ? (projections ? value : nullptr) : value;
     mSystem = resolved;
     // A resolved pair names its area, as setSystem does: a position that came from a polar system
     // must measure in the rect of the new pair, not in the old disc.
@@ -1040,7 +1049,7 @@ void QCPItemPosition::setAxes(QCPAxis* keyAxis, QCPAxis* valueAxis)
   to specify the axis rect the coordinates set with \ref setCoords relate to. By default this is
   set to the main axis rect of the QCustomPlot.
 */
-void QCPItemPosition::setAxisRect(QCPAxisRect* axisRect)
+void QCPItemPosition::setAxisRect(const QCPHandle<QCPAxisRect>& axisRect)
 {
     setArea(axisRect);
 }
@@ -1907,20 +1916,29 @@ void QCPItem::setClipToAxisRect(bool clip)
 
   \see setClipToAxisRect
 */
-void QCPItem::setClipAxisRect(QCPAxisRect* rect)
+void QCPItem::setClipAxisRect(const QCPHandle<QCPAxisRect>& rect)
 {
     setClipArea(rect); // emits clipAxisRectChanged when the rect moves
 }
 
-void QCPItem::setClipArea(QCPArea* area)
+void QCPItem::setClipAxisRectRaw(QCPAxisRect* rect)
 {
-    if (mClipArea == area)
+    setClipAxisRect(QCPHandle<QCPAxisRect>(rect));
+}
+
+void QCPItem::setClipAreaRaw(QCPArea* area) { setClipArea(QCPHandle<QCPArea>(area)); }
+
+void QCPItem::setClipArea(const QCPHandle<QCPArea>& area)
+{
+    QCP_CHECK_OR_RETURN(area.isUnset() || area, "the clip area handle is dead");
+    QCPArea* const resolved = area.get();
+    if (mClipArea == resolved)
         return;
     // Two signals: a slot of the first may delete the item.
     const QCPEmissionScope scope(mParentPlot);
     const QCPAxisRect* rectBefore = clipAxisRectRaw();
     update();
-    mClipArea = area;
+    mClipArea = resolved;
     if (mClipToAxisRect)
         setParentLayerable(mClipArea.data());
     noteFramesChanged();

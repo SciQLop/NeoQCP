@@ -58,7 +58,7 @@ void placeRandomly(QCPItem* item, std::mt19937& rng, QCPAxis* keyAxis, QCPAxis* 
         {
             case 0: // data coordinates, possibly on the secondary axes
                 position->setType(QCPItemPosition::ptPlotCoords);
-                position->setAxes(keyAxis, valueAxis);
+                position->setAxes(QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis));
                 position->setCoords(key(), value());
                 break;
             case 1: // a ratio of the axis rect: indexable on no axis
@@ -439,8 +439,8 @@ void TestItemIndex::itemsOfTwoSystemsOfOneRectAreIndexedApart()
 
     auto onSecond = plot.add<CountingLine>();
     onSecond->setPen(QPen(Qt::black, 4));
-    onSecond->start->setSystem(second);
-    onSecond->end->setSystem(second);
+    onSecond->start->setSystem(QCPHandle<QCPCoordinateSystem>(second));
+    onSecond->end->setSystem(QCPHandle<QCPCoordinateSystem>(second));
     onSecond->start->setCoords(2.0, 5.0);
     onSecond->end->setCoords(2.4, 5.0);
 
@@ -497,8 +497,8 @@ void TestItemIndex::anItemOnAPolarSystemIsAlwaysACandidate()
     QVERIFY(system);
     auto line = plot.add<CountingLine>();
     line->setPen(QPen(Qt::black, 4));
-    line->start->setSystem(system);
-    line->end->setSystem(system);
+    line->start->setSystem(QCPHandle<QCPCoordinateSystem>(system));
+    line->end->setSystem(QCPHandle<QCPCoordinateSystem>(system));
     line->start->setCoords(60.0, 0.5);
     line->end->setCoords(120.0, 0.5);
     plot.replot();
@@ -530,8 +530,8 @@ void TestItemIndex::aDeletedAxisDropsItsGroup()
     QVERIFY(system);
     auto line = plot.add<CountingLine>();
     line->setPen(QPen(Qt::black, 4));
-    line->start->setSystem(system);
-    line->end->setSystem(system);
+    line->start->setSystem(QCPHandle<QCPCoordinateSystem>(system));
+    line->end->setSystem(QCPHandle<QCPCoordinateSystem>(system));
     line->start->setCoords(2.0, 5.0);
     line->end->setCoords(2.4, 5.0);
     plot.replot();
@@ -613,8 +613,8 @@ void TestItemIndex::aDataExtentDoesNotBuildATransform()
     plot.yAxis->setRange(0, 10);
     auto item = plot.add<CountingLine>();
     CountingSystem system(plot.axisRect(), plot.xAxis, plot.yAxis);
-    item->start->setSystem(&system);
-    item->end->setSystem(&system);
+    item->start->setSystem(QCPHandle<QCPCoordinateSystem>(&system));
+    item->end->setSystem(QCPHandle<QCPCoordinateSystem>(&system));
     item->start->setCoords(1, 2);
     item->end->setCoords(3, 4);
 

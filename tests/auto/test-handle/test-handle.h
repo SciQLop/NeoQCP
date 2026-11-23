@@ -106,4 +106,7 @@ private slots:
     void aDeletedAxisLeavesNoRangeAxis();
     void aGetterKeepsTheDeadStateOfItsTheme();
     void anAxisRatioNeedsALiveAxis();
+    void aPositionTakesHandles();
+    void anItemClipTakesHandles();
+    void aTracerTakesAHandleGraph();
 };

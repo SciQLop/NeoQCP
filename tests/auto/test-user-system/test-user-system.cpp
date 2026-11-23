@@ -602,7 +602,7 @@ void TestUserSystem::aDefaultItemOnASkewRectHasNoProjection()
     auto text = plot.add<QCPItemText>();
     text->position->setType(QCPItemPosition::ptPlotCoords);
     text->position->setCoords(5, 5);
-    text->setClipArea(rect);
+    text->setClipArea(QCPHandle<QCPArea>(rect));
     text->setClipToAxisRect(true);
 
     QCOMPARE(text->position->system(), static_cast<QCPCoordinateSystem*>(system));
@@ -616,7 +616,7 @@ void TestUserSystem::aDefaultItemOnASkewRectHasNoProjection()
     line->start->setParentAnchor(text->position);
     line->end->setType(QCPItemPosition::ptPlotCoords);
     line->end->setCoords(7, 2);
-    line->setClipArea(rect);
+    line->setClipArea(QCPHandle<QCPArea>(rect));
     line->setClipToAxisRect(true);
     QVERIFY2(near(line->start->pixelPosition(), mapped),
              "a line anchored to the item starts at the unsheared pixel");
@@ -841,10 +841,10 @@ void TestUserSystem::anItemPositionOnASkewSystemHasNoProjection()
     SkewSystem* system = rect->skew();
 
     auto item = plot.add<QCPItemText>();
-    item->position->setSystem(system);
+    item->position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
     item->position->setType(QCPItemPosition::ptPlotCoords);
     item->position->setCoords(5, 5);
-    item->setClipArea(rect);
+    item->setClipArea(QCPHandle<QCPArea>(rect));
     item->setClipToAxisRect(true);
 
     QCOMPARE(item->position->system(), system);
@@ -978,13 +978,13 @@ void TestUserSystem::aShearChangeRepaints()
     auto item = plot.add<QCPItemLine>();
     for (QCPItemPosition* position : qcp::pointers(item->positions()))
     {
-        position->setSystem(system);
+        position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
         position->setType(QCPItemPosition::ptPlotCoords);
     }
     item->start->setCoords(6, 2);
     item->end->setCoords(7, 2);
     item->setPen(QPen(Qt::red, 3));
-    item->setClipArea(rect);
+    item->setClipArea(QCPHandle<QCPArea>(rect));
     item->setClipToAxisRect(true);
     settle(plot);
 
@@ -1045,7 +1045,7 @@ void TestUserSystem::anAxisListsASkewItem()
     auto item = plot.add<QCPItemLine>();
     for (QCPItemPosition* position : qcp::pointers(item->positions()))
     {
-        position->setSystem(system);
+        position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
         position->setType(QCPItemPosition::ptPlotCoords);
     }
     item->start->setCoords(2, 2);
@@ -1528,26 +1528,26 @@ void TestUserSystem::itemsFollowTheSkewMapping()
     SkewSystem* system = rect->skew();
 
     auto text = plot.add<QCPItemText>();
-    text->position->setSystem(system);
+    text->position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
     text->position->setType(QCPItemPosition::ptPlotCoords);
     text->position->setCoords(2, 2);
     text->setClipToAxisRect(true);
-    text->setClipArea(rect);
+    text->setClipArea(QCPHandle<QCPArea>(rect));
 
     auto line = plot.add<QCPItemLine>();
     for (QCPItemPosition* position : { line->start, line->end })
     {
-        position->setSystem(system);
+        position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
         position->setType(QCPItemPosition::ptPlotCoords);
     }
     line->start->setCoords(2, 9);
     line->end->setCoords(5, 2);
     line->setClipToAxisRect(true);
-    line->setClipArea(rect);
+    line->setClipArea(QCPHandle<QCPArea>(rect));
 
     auto ratio = plot.add<QCPItemText>();
     ratio->position->setType(QCPItemPosition::ptAxisRectRatio);
-    ratio->position->setAxisRect(rect);
+    ratio->position->setAxisRect(QCPHandle<QCPAxisRect>(rect));
     ratio->position->setCoords(0.25, 0.75);
 
     settle(plot);
@@ -1580,10 +1580,10 @@ void TestUserSystem::theTracerFollowsASkewGraph()
     graph->setData(QVector<double> { 2, 4, 6 }, QVector<double> { 2, 6, 4 });
 
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(graph);
+    tracer->setGraph(QCPHandle<QCPGraph>(graph));
     tracer->setGraphKey(4);
     tracer->setClipToAxisRect(true);
-    tracer->setClipArea(rect);
+    tracer->setClipArea(QCPHandle<QCPArea>(rect));
     settle(plot);
 
     QCOMPARE(tracer->position->system(), system);
@@ -1605,10 +1605,10 @@ void TestUserSystem::theTracerFollowsAMultiGraphOnASkewRect()
                    std::vector<QVector<double>> { QVector<double> { 1, 1, 1 },
                                                   QVector<double> { 2, 6, 4 } });
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(graph, 1);
+    tracer->setGraph(QCPHandle<QCPGraph>(graph), 1);
     tracer->setGraphKey(4);
     tracer->setClipToAxisRect(true);
-    tracer->setClipArea(rect);
+    tracer->setClipArea(QCPHandle<QCPArea>(rect));
     settle(plot);
 
     QCOMPARE(tracer->position->system(), system);
@@ -1629,12 +1629,12 @@ void TestUserSystem::anAnchoredPositionOnASkewSystemResolvesThroughTheFrame()
         SkewSystem* system = rect->skew();
 
         auto anchor = plot.add<QCPItemText>();
-        anchor->position->setSystem(system);
+        anchor->position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
         anchor->position->setType(QCPItemPosition::ptPlotCoords);
         anchor->position->setCoords(2, 2);
 
         auto anchored = plot.add<QCPItemText>();
-        anchored->position->setSystem(system);
+        anchored->position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
         QVERIFY(test_misuse::calls.empty());
         anchored->position->setParentAnchor(anchor->position);
         QVERIFY2(test_misuse::calls.empty(), "setParentAnchor reported");
@@ -1668,8 +1668,8 @@ void TestUserSystem::takeAndAdoptAGraphAndAnItemOnASkewRect()
     graph->setData(QVector<double> { 1, 9 }, QVector<double> { 1, 9 });
     QCOMPARE(graph->system(), rect->skew());
     auto line = from.add<QCPItemLine>();
-    line->start->setSystem(rect->skew());
-    line->end->setSystem(rect->skew());
+    line->start->setSystem(QCPHandle<QCPCoordinateSystem>(rect->skew()));
+    line->end->setSystem(QCPHandle<QCPCoordinateSystem>(rect->skew()));
     line->start->setType(QCPItemPosition::ptPlotCoords);
     line->end->setType(QCPItemPosition::ptPlotCoords);
     line->start->setCoords(1, 1);
@@ -1710,11 +1710,11 @@ void TestUserSystem::anAxisDeletedMidDragLeavesThemInert()
     InspectableCurve* curve = curveOn(rect);
     curve->setData(QVector<double> { 2, 5 }, QVector<double> { 2, 5 });
     auto text = plot.add<QCPItemText>();
-    text->position->setSystem(system);
+    text->position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
     text->position->setType(QCPItemPosition::ptPlotCoords);
     text->position->setCoords(5, 5);
     text->setClipToAxisRect(true);
-    text->setClipArea(rect);
+    text->setClipArea(QCPHandle<QCPArea>(rect));
     settle(plot);
 
     QObject::connect(system, &QCPCoordinateSystem::changed, system,
@@ -1743,7 +1743,7 @@ void TestUserSystem::deletingTheSkewRectTakesWhatIsDrawnInIt()
     InspectableCurve* curve = curveOn(rect);
     curve->setData(QVector<double> { 2, 5 }, QVector<double> { 2, 5 });
     const QCPHandle<QCPItemText> text = plot.add<QCPItemText>();
-    text->position->setSystem(rect->skew());
+    text->position->setSystem(QCPHandle<QCPCoordinateSystem>(rect->skew()));
     text->position->setType(QCPItemPosition::ptPlotCoords);
     text->position->setCoords(5, 5);
     settle(plot);
@@ -1816,8 +1816,8 @@ void TestUserSystem::aSkewItemIsAlwaysAnIndexCandidate()
     QCustomPlot plot;
     TwoRects rects = twoRects(plot);
     auto skewItem = plot.add<QCPItemLine>();
-    skewItem->start->setSystem(rects.skew->skew());
-    skewItem->end->setSystem(rects.skew->skew());
+    skewItem->start->setSystem(QCPHandle<QCPCoordinateSystem>(rects.skew->skew()));
+    skewItem->end->setSystem(QCPHandle<QCPCoordinateSystem>(rects.skew->skew()));
     auto cartesianItem = plot.add<QCPItemLine>();
     cartesianItem->start->setSystem(rects.cartesian->system(rects.cartesian->axis(QCPAxis::atBottom),
                                                             rects.cartesian->axis(QCPAxis::atLeft)));

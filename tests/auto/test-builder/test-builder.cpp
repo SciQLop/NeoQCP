@@ -879,7 +879,7 @@ void TestBuilder::tracerGraphIsClearedOnTake()
     QCustomPlot plot;
     auto g = plot.add<QCPGraph>(kKeys, kValues);
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(g.get());
+    tracer->setGraph(g);
     QCOMPARE(tracer->graph(), g.get());
 
     auto taken = plot.take(tracer);
@@ -1350,7 +1350,7 @@ void TestBuilder::takeGraphClearsTracers()
     plot.resize(400, 300);
     auto graph = plot.add<QCPGraph>(QVector<double> { 0, 1, 2 }, QVector<double> { 0, 1, 0 });
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(graph.get());
+    tracer->setGraph(graph);
     tracer->setGraphKey(1.0);
     plot.xAxis->setRange(0, 2);
     plot.yAxis->setRange(-1, 2);

@@ -162,7 +162,7 @@ void MainWindow::setupItemTracerTest(QCustomPlot *customPlot)
   graph->setData(x, y);
 
   QCPItemTracer *graphTracer = customPlot->add<QCPItemTracer>();
-  graphTracer->setGraph(graph);
+  graphTracer->setGraph(QCPHandle<QCPGraph>(graph));
   graphTracer->setGraphKey(2.3);
   graphTracer->setStyle(QCPItemTracer::tsNone);
   graphTracer->setInterpolating(true);

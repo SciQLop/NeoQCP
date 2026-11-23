@@ -255,8 +255,10 @@ void QCPItemTracer::setStyle(QCPItemTracer::TracerStyle style)
 
   \see setGraphKey, setComponent
 */
-void QCPItemTracer::setGraph(QCPGraph* graph, int component)
+void QCPItemTracer::setGraph(const QCPHandle<QCPGraph>& graphHandle, int component)
 {
+    QCP_CHECK_OR_RETURN(graphHandle.isUnset() || graphHandle, "the graph handle is dead");
+    QCPGraph* const graph = graphHandle.get();
     if (graph)
         QCP_CHECK_OR_RETURN(graph->isValidColumn(component),
                             "the component is outside the graph's columns");
@@ -292,6 +294,11 @@ void QCPItemTracer::setGraph(QCPGraph* graph, int component)
         qcpEmit(this, mParentPlot, &QCPItemTracer::graphChanged, mGraph.data());
     if (mComponent != componentBefore)
         qcpEmit(this, mParentPlot, &QCPItemTracer::componentChanged, mComponent);
+}
+
+void QCPItemTracer::setGraphRaw(QCPGraph* graph, int component)
+{
+    setGraph(QCPHandle<QCPGraph>(graph), component);
 }
 
 void QCPItemTracer::setComponent(int component)

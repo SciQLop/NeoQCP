@@ -48,7 +48,7 @@ class QCP_LIB_DECL QCPItemTracer : public QCPItem
         QBrush selectedBrush READ selectedBrush WRITE setSelectedBrush NOTIFY selectedBrushChanged)
     Q_PROPERTY(double size READ size WRITE setSize NOTIFY sizeChanged)
     Q_PROPERTY(TracerStyle style READ style WRITE setStyle NOTIFY styleChanged)
-    Q_PROPERTY(QCPGraph* graph READ graph WRITE setGraph NOTIFY graphChanged)
+    Q_PROPERTY(QCPGraph* graph READ graph WRITE setGraphRaw NOTIFY graphChanged)
     Q_PROPERTY(double graphKey READ graphKey WRITE setGraphKey NOTIFY graphKeyChanged)
     Q_PROPERTY(
         bool interpolating READ interpolating WRITE setInterpolating NOTIFY interpolatingChanged)
@@ -113,8 +113,8 @@ public:
     void setSize(double size);
     void setStyle(TracerStyle style);
     //! Follows component \a component of \a graph; null frees the tracer. A component outside the
-    //! graph's columns is a misuse.
-    void setGraph(QCPGraph* graph, int component = 0);
+    //! graph's columns is a misuse, and so is a dead graph handle.
+    void setGraph(const QCPHandle<QCPGraph>& graph, int component = 0);
     //! Changes the followed component; out of range is a misuse. Does nothing without a graph
     //! (there is no target to select a column of).
     void setComponent(int component);
@@ -179,6 +179,9 @@ protected:
 private:
     // Raw, for the plot's walk over every item when it lets a graph go (no handle per item).
     [[nodiscard]] QCPGraph* graphRaw() const { return mGraph.data(); }
+    //! What the Q_PROPERTY WRITE names: Qt's property system hands a pointer, the public setter
+    //! takes a handle and refuses a dead one.
+    void setGraphRaw(QCPGraph* graph, int component = 0);
 
     friend class QCustomPlot;
 };
@@ -220,8 +223,7 @@ public:
         return this->apply(
             [&](T& o)
             {
-                QCP_CHECK_OR_RETURN(graph, "the graph handle is dead");
-                o.setGraph(graph.get(), component);
+                o.setGraph(graph, component);
             });
     }
 

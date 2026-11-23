@@ -151,17 +151,18 @@ constexpr bool aPlottableTakesNoRawSchedulerArgument()
         plottable.setPipelineScheduler(scheduler);
     };
 }
+
 // An axis rect's drag and zoom axes, and the axis it removes, take handles.
 template <typename Rect>
 constexpr bool anAxisRectTakesNoRawInteractionArgument()
 {
     return !requires(Rect& rect, QCPAxis* axis) { rect.setRangeDragAxes(axis, axis); }
-        && !requires(Rect& rect, QList<QCPAxis*> axes) { rect.setRangeDragAxes(axes); }
-        && !requires(Rect& rect, QList<QCPAxis*> axes) { rect.setRangeDragAxes(axes, axes); }
-        && !requires(Rect& rect, QCPAxis* axis) { rect.setRangeZoomAxes(axis, axis); }
-        && !requires(Rect& rect, QList<QCPAxis*> axes) { rect.setRangeZoomAxes(axes); }
-        && !requires(Rect& rect, QList<QCPAxis*> axes) { rect.setRangeZoomAxes(axes, axes); }
-        && !requires(Rect& rect, QCPAxis* axis) { rect.removeAxis(axis); };
+    && !requires(Rect& rect, QList<QCPAxis*> axes) { rect.setRangeDragAxes(axes); }
+    && !requires(Rect& rect, QList<QCPAxis*> axes) { rect.setRangeDragAxes(axes, axes); }
+    && !requires(Rect& rect, QCPAxis* axis) { rect.setRangeZoomAxes(axis, axis); }
+    && !requires(Rect& rect, QList<QCPAxis*> axes) { rect.setRangeZoomAxes(axes); }
+    && !requires(Rect& rect, QList<QCPAxis*> axes) { rect.setRangeZoomAxes(axes, axes); }
+    && !requires(Rect& rect, QCPAxis* axis) { rect.removeAxis(axis); };
 }
 
 // Placing a plottable by axis rect or by axis pair takes handles, in the ops behind the fluent
@@ -170,7 +171,7 @@ template <typename Ops>
 constexpr bool aPlottableOpsTakesNoRawPlacementArgument()
 {
     return !requires(Ops ops, QCPAxisRect* rect) { ops.setAxisRect(rect); }
-        && !requires(Ops ops, QCPAxis* key, QCPAxis* value) { ops.setAxes(key, value); };
+    && !requires(Ops ops, QCPAxis* key, QCPAxis* value) { ops.setAxes(key, value); };
 }
 
 // An axis link names its source through a handle, and so does the ratio it keeps to another axis.
@@ -178,7 +179,7 @@ template <typename Axis>
 constexpr bool anAxisTakesNoRawLinkArgument()
 {
     return !requires(Axis& axis, QCPAxisBase* source) { axis.linkTo(source); }
-        && !requires(Axis& axis, const Axis* other) { axis.setScaleRatio(other); };
+    && !requires(Axis& axis, const Axis* other) { axis.setScaleRatio(other); };
 }
 
 template <typename Ops>
@@ -194,6 +195,42 @@ constexpr bool theFreePlacementOpsTakeNoRawArgument()
         && !std::is_invocable_v<void (*)(Plottable&, const QCPHandle<QCPAxis>&,
                                          const QCPHandle<QCPAxis>&),
                                 Plottable&, QCPAxis*, QCPAxis*>;
+}
+
+// A position names its frame, its area and its axis pair through handles, in the position itself
+// and in the fluent setter behind its part handle.
+template <typename Position>
+constexpr bool aPositionTakesNoRawPlacementArgument()
+{
+    return !requires(Position& position, QCPAxis* key, QCPAxis* value) {
+        position.setAxes(key, value);
+    } && !requires(Position& position, QCPAxisRect* rect) { position.setAxisRect(rect); }
+    && !requires(Position& position, QCPCoordinateSystem* system) { position.setSystem(system); }
+    && !requires(Position& position, QCPArea* area) { position.setArea(area); };
+}
+
+template <typename Ops>
+constexpr bool positionOpsTakeNoRawPlacementArgument()
+{
+    return !requires(Ops ops, QCPAxis* key, QCPAxis* value) { ops.setAxes(key, value); }
+    && !requires(Ops ops, QCPAxisRect* rect) { ops.setAxisRect(rect); }
+    && !requires(Ops ops, QCPCoordinateSystem* system) { ops.setSystem(system); }
+    && !requires(Ops ops, QCPArea* area) { ops.setArea(area); };
+}
+
+// An item's clip names its rect and its area through handles.
+template <typename Item>
+constexpr bool anItemTakesNoRawClipArgument()
+{
+    return !requires(Item& item, QCPAxisRect* rect) { item.setClipAxisRect(rect); }
+    && !requires(Item& item, QCPArea* area) { item.setClipArea(area); };
+}
+
+// The tracer follows its graph through a handle only: the raw twin is gone.
+template <typename Tracer>
+constexpr bool aTracerTakesNoRawGraphArgument()
+{
+    return !requires(Tracer& tracer, QCPGraph* graph) { tracer.setGraph(graph); };
 }
 } // namespace
 
@@ -1026,9 +1063,9 @@ void TestHandle::thePlottablesHandOutHandles()
     // G-4 (5c): the tracer follows a multigraph component.
     static_assert(
         std::is_same_v<decltype(std::declval<QCPItemTracer&>().graph()), QCPGraphOps<QCPGraph>>);
-    static_assert(
-        std::is_same_v<
-            decltype(std::declval<QCPItemTracer&>().setGraph(std::declval<QCPGraph*>(), 1)), void>);
+    static_assert(std::is_same_v<decltype(std::declval<QCPItemTracer&>().setGraph(
+                                     std::declval<QCPHandle<QCPGraph>>(), 1)),
+                                 void>);
     static_assert(std::is_same_v<decltype(std::declval<QCPItemTracerOps<QCPItemTracer>&>().setGraph(
                                      std::declval<QCPHandle<QCPGraph>>(), 1)),
                                  QCPItemTracerOps<QCPItemTracer>>);
@@ -1166,9 +1203,9 @@ void TestHandle::everyObjectPropertyReadsThroughQObjectProperty()
     QCPGraph* graph = plot.addGraph();
     graph->setName("a");
     QCPItemTracer* tracer = plot.add<QCPItemTracer>().get();
-    tracer->setGraph(graph);
+    tracer->setGraph(QCPHandle<QCPGraph>(graph));
     QCPItem* item = plot.add<QCPItemLine>().get();
-    item->setClipAxisRect(rect);
+    item->setClipAxisRect(QCPHandle<QCPAxisRect>(rect));
     QCPColorScale* scale = new QCPColorScale(&plot);
     QCPColorMap* map = plot.add<QCPColorMap>().get();
     map->setColorScale(scale);
@@ -2390,13 +2427,13 @@ void TestHandle::everyGetterChainsItsOwnSetters()
 
     plot.xAxis->axisRect().setBackground(Qt::red);
     auto line = plot.add<QCPItemLine>();
-    line->setClipAxisRect(rect);
+    line->setClipAxisRect(QCPHandle<QCPAxisRect>(rect));
     line->start->axisRect().setBackground(Qt::red);
     line->clipAxisRect().setBackground(Qt::red);
 
     auto graph = plot.add<QCPGraph>();
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(graph.get());
+    tracer->setGraph(graph);
     tracer->graph().setName(QStringLiteral("traced"));
     plot.legend->item(0)->parentLegend().setVisible(true);
     rect->rangeDragAxis(Qt::Horizontal).setLabel(QStringLiteral("drag"));
@@ -2750,25 +2787,26 @@ void TestHandle::theAxisLinkTakesHandles()
     QVERIFY(otherPixels > 0.0);
     plot.xAxis->setScaleRatio(plot.yAxis);
     QCOMPARE(gMisuses, 4);
-    QVERIFY(std::abs(plot.xAxis->range().size() - plot.yAxis->range().size() * ownPixels / otherPixels)
-            < 1e-9);
+    QVERIFY(
+        std::abs(plot.xAxis->range().size() - plot.yAxis->range().size() * ownPixels / otherPixels)
+        < 1e-9);
 }
 
 namespace
 {
-// A hook that this batch made protected stays hidden: only the base class calls it, never a user
-// holding the object.
+// A hook that this batch made protected stays hidden: only the base class calls it, never a
+// user holding the object.
 template <typename Plottable>
 constexpr bool plottableHooksAreHidden()
 {
     return !requires(Plottable& plottable, QCPCoordinateSystem* system) {
         plottable.setSystemRaw(system);
     } && !requires(Plottable& plottable, QCPLegend* legend) { plottable.doAddToLegend(legend); }
-        && !requires(const Plottable& plottable, QCPLegend* legend) {
-               plottable.doRemoveFromLegend(legend);
-           } && !requires(Plottable& plottable, QCPPipelineScheduler* scheduler) {
-               plottable.doSetPipelineScheduler(scheduler);
-           };
+    && !requires(const Plottable& plottable, QCPLegend* legend) {
+           plottable.doRemoveFromLegend(legend);
+       } && !requires(Plottable& plottable, QCPPipelineScheduler* scheduler) {
+           plottable.doSetPipelineScheduler(scheduler);
+       };
 }
 
 } // namespace
@@ -2925,8 +2963,7 @@ void TestHandle::aDeletedAxisLeavesNoRangeAxis()
 
     delete second.get(); // not removeAxis: every delete takes the shared path
     QCOMPARE(rect->rangeDragAxes(Qt::Vertical), QList<QCPHandle<QCPAxis>> { plot.yAxis });
-    QCOMPARE(rect->rangeZoomAxes(Qt::Vertical),
-             (QList<QCPHandle<QCPAxis>> { plot.yAxis, third }));
+    QCOMPARE(rect->rangeZoomAxes(Qt::Vertical), (QList<QCPHandle<QCPAxis>> { plot.yAxis, third }));
     QCOMPARE(rect->rangeDragAxis(Qt::Vertical).get(), plot.yAxis.get());
 
     rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { plot.yAxis, third });
@@ -2983,4 +3020,122 @@ void TestHandle::anAxisRatioNeedsALiveAxis()
     plot.yAxis->setScaleRatio(QCPHandle<QCPAxis>());
     QCOMPARE(gMisuses, 2);
     QCOMPARE(plot.yAxis->range(), before);
+}
+
+void TestHandle::aPositionTakesHandles()
+{
+    static_assert(aPositionTakesNoRawPlacementArgument<QCPItemPosition>());
+    static_assert(positionOpsTakeNoRawPlacementArgument<QCPItemPositionOps>());
+
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    auto line = plot.add<QCPItemLine>();
+    QCPItemPosition* start = line->position("start").get();
+    const QCPHandle<QCPCoordinateSystem> systemBefore = start->system();
+    const QCPHandle<QCPArea> areaBefore = start->area();
+    QVERIFY(systemBefore && areaBefore);
+
+    QCPHandle<QCPCoordinateSystem> deadSystem;
+    QCPHandle<QCPArea> deadArea;
+    QCPHandle<QCPAxis> deadKeyAxis;
+    QCPHandle<QCPAxis> deadValueAxis;
+    QCPHandle<QCPAxisRect> deadRect;
+    {
+        auto other = std::make_unique<QCustomPlot>();
+        other->resize(200, 200);
+        auto otherLine = other->add<QCPItemLine>();
+        deadSystem = otherLine->position("start")->system();
+        deadArea = otherLine->position("start")->area();
+        deadKeyAxis = other->xAxis;
+        deadValueAxis = other->yAxis;
+        deadRect = other->axisRect();
+    }
+    QVERIFY(!deadSystem && !deadArea && !deadKeyAxis && !deadValueAxis && !deadRect);
+
+    start->setSystem(deadSystem);
+    QCOMPARE(gMisuses, 1);
+    QVERIFY(start->system() == systemBefore.get());
+    start->setAxes(deadKeyAxis, deadValueAxis);
+    QCOMPARE(gMisuses, 2);
+    QVERIFY(start->keyAxis() == plot.xAxis.get());
+    start->setAxisRect(deadRect);
+    QCOMPARE(gMisuses, 3);
+    QVERIFY(start->area() == areaBefore.get());
+    start->setArea(deadArea);
+    QCOMPARE(gMisuses, 4);
+    QVERIFY(start->area() == areaBefore.get());
+
+    line->position("start").setArea(deadArea);
+    QCOMPARE(gMisuses, 5);
+    QVERIFY(start->area() == areaBefore.get());
+
+    start->setArea(nullptr);
+    QVERIFY(!start->area());
+    start->setArea(areaBefore);
+    QVERIFY(start->area() == areaBefore.get());
+    start->setAxes(nullptr, nullptr);
+    QVERIFY(!start->keyAxis() && !start->valueAxis());
+    QCOMPARE(gMisuses, 5);
+}
+
+void TestHandle::anItemClipTakesHandles()
+{
+    static_assert(anItemTakesNoRawClipArgument<QCPItem>());
+
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    auto line = plot.add<QCPItemLine>();
+    const QCPHandle<QCPArea> areaBefore = line->clipArea();
+    QVERIFY(areaBefore);
+
+    QCPHandle<QCPArea> deadArea;
+    QCPHandle<QCPAxisRect> deadRect;
+    {
+        auto other = std::make_unique<QCustomPlot>();
+        other->resize(200, 200);
+        auto otherLine = other->add<QCPItemLine>();
+        deadArea = otherLine->clipArea();
+        deadRect = other->axisRect();
+    }
+    QVERIFY(!deadArea && !deadRect);
+
+    line->setClipArea(deadArea);
+    QCOMPARE(gMisuses, 1);
+    QVERIFY(line->clipArea() == areaBefore.get());
+    line->setClipAxisRect(deadRect);
+    QCOMPARE(gMisuses, 2);
+    QVERIFY(line->clipArea() == areaBefore.get());
+
+    line->setClipArea(nullptr);
+    QVERIFY(!line->clipArea());
+    line->setClipArea(areaBefore);
+    QVERIFY(line->clipArea() == areaBefore.get());
+    QCOMPARE(gMisuses, 2);
+}
+
+void TestHandle::aTracerTakesAHandleGraph()
+{
+    static_assert(aTracerTakesNoRawGraphArgument<QCPItemTracer>());
+
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    auto traced = plot.addGraph();
+    auto tracer = plot.add<QCPItemTracer>();
+    tracer->setGraph(traced, 1);
+    QCOMPARE(gMisuses, 0);
+    QVERIFY(tracer->graph() == traced.get());
+
+    QCPHandle<QCPGraph> deadGraph;
+    {
+        auto other = std::make_unique<QCustomPlot>();
+        deadGraph = other->addGraph();
+    }
+    QVERIFY(!deadGraph);
+
+    tracer->setGraph(deadGraph);
+    QCOMPARE(gMisuses, 1);
+    QVERIFY(tracer->graph() == traced.get());
+    tracer->setGraph(nullptr);
+    QVERIFY(!tracer->graph());
+    QCOMPARE(gMisuses, 1);
 }

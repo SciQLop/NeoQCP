@@ -699,7 +699,7 @@ void TestOwnership::deleteTracedGraph()
     tracer->setStyle(QCPItemTracer::tsCircle);
     tracer->setPen(QPen(Qt::red, 6));
     tracer->setSize(20);
-    tracer->setGraph(graph);
+    tracer->setGraph(QCPHandle<QCPGraph>(graph));
     tracer->setGraphKey(5);
     QVERIFY(drawsRed());
 

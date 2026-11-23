@@ -181,10 +181,12 @@ void QCPItemCreationState::updateItemPosition(const QPointF& pixelPos)
 void QCPItemCreationState::rebindPositions(QCPItem* item, QCPAxis* keyAxis,
                                             QCPAxis* valueAxis, QCPAxisRect* axisRect)
 {
+    const QCPHandle<QCPAxisRect> target(axisRect);
     for (auto pos : item->positions())
-        pos.setAxes(keyAxis, valueAxis).setAxisRect(axisRect);
+        pos.setAxes(QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis))
+            .setAxisRect(target);
     // The item draws in that rect too: spans take their full height or width from the clip rect.
-    item->setClipAxisRect(axisRect);
+    item->setClipAxisRect(target);
 }
 
 QCPAxisRect* QCPItemCreationState::axisRectAt(const QPointF& pos) const

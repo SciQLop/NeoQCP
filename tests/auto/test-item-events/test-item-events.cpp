@@ -256,7 +256,7 @@ void TestItemEvents::dataFollowsTheItemsOwnAxes()
         valueAxis = second->axis(QCPAxis::atLeft);
         keyAxis->setRange(100, 200);
         valueAxis->setRange(-5, 5);
-        probe->mFrame->setAxes(keyAxis, valueAxis);
+        probe->mFrame->setAxes(QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis));
         // Plot-coordinate boxes over the first rect: the press lands there, while the frame the
         // event reports in can only come from the axes the positions name.
         probe->pixelBoxes = true;
