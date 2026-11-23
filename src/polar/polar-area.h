@@ -82,7 +82,7 @@ public:
     QRegion exactClipRegion() const;
 
     // Scans the plot's plottables: out of line, QCustomPlot is incomplete here.
-    QList<QCPPolarGraph*> graphs() const;
+    QList<QCPPolarGraphOps<QCPPolarGraph>> graphs() const;
 
     // non-property methods:
     QCPPolarAxisRadialOps<QCPPolarAxisRadial> addRadialAxis(QCPPolarAxisRadial* axis = nullptr);
@@ -94,8 +94,6 @@ public:
     // Out of line: QCustomPlot is incomplete here, and clang checks add<T>'s body at its
     // definition.
     [[nodiscard]] bool plotTakesNewParts() const;
-    //! The system an added plottable draws in, or null after reporting why the area takes none now.
-    [[nodiscard]] QCPCoordinateSystem* systemToAddTo();
 
     /*! The handle form of a plottable constructor, defined in construct.h beside the axis rect's:
       the plottable belongs to this area and draws through its system, which its angular axis and
@@ -126,6 +124,9 @@ signals:
 
 protected:
     QList<QCPAxisBase*> allAxesRaw() const override;
+    //! The system an added plottable draws in, or null after reporting why the area takes none
+    //! now. Only add<T> asks: a caller reads the area's axes.
+    [[nodiscard]] QCPCoordinateSystem* systemToAddTo();
 public:
     //! The disc as an axis ratio: x a fraction of the angular span, y a fraction of the radius.
     QCPRatioTransform ratioTransform() const override;
@@ -170,6 +171,9 @@ protected:
 
 private:
     Q_DISABLE_COPY_MOVE(QCPPolarArea)
+
+    // The polar graphs raw: rescale() walks them, and graphs() wraps them once.
+    QList<QCPPolarGraph*> graphsRaw() const;
 
     friend class QCustomPlot;
     friend class QCPPolarAxisAngular;

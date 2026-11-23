@@ -955,7 +955,7 @@ void QCPPlottable::setValueAxis(QCPAxis* axis)
 //! projection a non-cartesian system cannot answer.
 void QCPPlottable::resolveAxes(QCPAxis* key, QCPAxis* value)
 {
-    QCPCoordinateSystem* resolved = qcpSystemOfAxes(key, value);
+    QCPCoordinateSystem* resolved = qcp::detail::systemOfAxes(key, value);
     const QCPAxis* keyBefore = keyAxisRaw();
     const QCPAxis* valueBefore = valueAxisRaw();
     if (resolved == mSystem)

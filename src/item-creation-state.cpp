@@ -14,8 +14,8 @@ namespace
 //! no axis pair.
 QCP::Data dataAt(const QCPAxis* keyAxis, const QCPAxis* valueAxis, const QPointF& pixel)
 {
-    QCPCoordinateSystem* system = qcpSystemOfAxes(const_cast<QCPAxis*>(keyAxis),
-                                                  const_cast<QCPAxis*>(valueAxis));
+    QCPCoordinateSystem* system = qcp::detail::systemOfAxes(const_cast<QCPAxis*>(keyAxis),
+                                                            const_cast<QCPAxis*>(valueAxis));
     if (system && system->kind() != QCPTransform::Kind::Cartesian)
         return system->transform().inverse(pixel);
     if (keyAxis && valueAxis)

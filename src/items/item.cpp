@@ -1009,7 +1009,7 @@ void QCPItemPosition::setAxes(QCPAxis* keyAxis, QCPAxis* valueAxis)
     QCPCoordinateSystem* resolved = nullptr;
     if (keyAxis && valueAxis)
     {
-        resolved = qcpSystemOfAxes(keyAxis, valueAxis);
+        resolved = qcp::detail::systemOfAxes(keyAxis, valueAxis);
         QCP_CHECK_OR_RETURN(resolved,
                             "the axes of an item position must be the two axes of one area");
     }

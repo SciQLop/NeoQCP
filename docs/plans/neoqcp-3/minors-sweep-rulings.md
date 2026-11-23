@@ -65,7 +65,7 @@ truth for the items below.
 - Features: grid cell spans, fixed cells and nested grids; click signals with handles; an axis value tag; items and
   tracers on polar areas; a tracer on a curve; vertical-key intervals; `setScatterMaxPoints`.
 - A never-filled handle reports "object was deleted" at every link; the outermost `MisuseSite` names reports raised
-  in slots and in `with()`; `MisuseSite`, `qcp::sameSize`, `QCPPolarArea::systemToAddTo()` are public plumbing.
+  in slots and in `with()`; `MisuseSite` and `qcp::sameSize` are public plumbing.
 - A fill-between whose line (not itself) is taken keeps the link (it draws nothing while the line is elsewhere).
 - Annotation connector, curved paths: a curve leaving and re-entering the box inside one bezier segment is cut
   (matplotlib keeps it); a curved path returning within `shrink` gets no end cut; a zero-size box is untested.

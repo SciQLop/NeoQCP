@@ -59,6 +59,13 @@ struct QCPDrawnView;
 
 struct QCPAxisLink;
 
+namespace qcp::detail
+{
+// The system of two axes of one area, raw: the library's own lookups ask it, so QCPAxis hands it the
+// rect raw rather than a handle.
+QCPCoordinateSystem* systemOfAxes(QCPAxis* keyAxis, QCPAxis* valueAxis);
+} // namespace qcp::detail
+
 namespace qcp::transform
 {
 struct Snapshot;
@@ -585,7 +592,7 @@ private:
     friend class QCPPlottable; // axisRectOf reads the rect raw per bar
     friend class QCPCartesianSystem; // clipRect and contains read the rect per hit test
     friend struct qcp::transform::Snapshot; // take reads the rect per axis snapshot
-    friend QCPCoordinateSystem* qcpSystemOfAxes(QCPAxis*, QCPAxis*);
+    friend QCPCoordinateSystem* qcp::detail::systemOfAxes(QCPAxis*, QCPAxis*);
     friend QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip);
     friend QCPDrawnView qcpDrawnViewOf(const QCPPlottable& plottable, QRect clip);
 };

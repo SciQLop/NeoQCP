@@ -37,6 +37,15 @@ class QCPAxis;
 class QCPAxisBase;
 class QCPCoordinateSystem;
 
+namespace qcp::detail
+{
+// The system of keyAxis and valueAxis when they are the two axes of one area, in their map roles.
+// The library's own lookups ask it (a position's setAxes, a plottable resolving its axes), so it is
+// not part of the public API. Null, quietly, for a missing axis, one axis twice, two axes of one
+// orientation, or axes of two areas: a caller that must say why uses QCPArea::system() instead.
+QCPCoordinateSystem* systemOfAxes(QCPAxis* keyAxis, QCPAxis* valueAxis);
+} // namespace qcp::detail
+
 /*!
   The parts every area of a plot has: a background, and an inset layout for the elements that sit in
   the area.
@@ -183,14 +192,9 @@ private:
     // The system lookup raw: an item position asks per position, so it skips the handle (K8).
     QCPCoordinateSystem* systemRaw(QCPAxisBase* key, QCPAxisBase* value);
     friend class QCPAxisBase;
-    friend QCPCoordinateSystem* qcpSystemOfAxes(QCPAxis*, QCPAxis*);
+    friend QCPCoordinateSystem* qcp::detail::systemOfAxes(QCPAxis*, QCPAxis*);
 
     Q_DISABLE_COPY_MOVE(QCPArea)
 };
-
-// The system of \a keyAxis and \a valueAxis when they are the two axes of one area, in their map
-// roles. Null, quietly, for a missing axis, one axis twice, two axes of one orientation, or axes of
-// two areas: a caller that must say why uses QCPArea::system() instead.
-QCP_LIB_DECL QCPCoordinateSystem* qcpSystemOfAxes(QCPAxis* keyAxis, QCPAxis* valueAxis);
 
 #endif // QCP_LAYOUTELEMENTS_AREA_H

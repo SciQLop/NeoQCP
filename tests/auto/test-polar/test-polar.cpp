@@ -273,7 +273,9 @@ void TestPolar::aPolarGraphIsAPlottable()
     QCOMPARE(graph->system(), area->system(area->angularAxis(), area->radialAxis()));
     QVERIFY(graph->system());
     QCOMPARE(graph->system()->area(), static_cast<QCPArea*>(area));
-    QCOMPARE(area->graphs(), QList<QCPPolarGraph*> { graph.get() });
+    const auto polarGraphs = area->graphs();
+    QCOMPARE(polarGraphs.size(), 1);
+    QCOMPARE(polarGraphs.first().get(), graph.get());
     QCOMPARE(graph->parentLayerable(), static_cast<QCPLayerable*>(area));
 
     // One legend row, the plottable one.

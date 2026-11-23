@@ -71,6 +71,17 @@ void pickOverload(QObject*)
 
 template <typename H>
 concept CallableWithTheOverloadSet = requires(H h) { pickOverload(h); };
+
+// The library's own plumbing: a user's code must not be able to name it. The arguments are
+// dependent, so a name that is not there is a substitution failure rather than an error.
+template <typename Axis>
+concept PublicSystemOfAxes = requires(Axis* key, Axis* value) { qcpSystemOfAxes(key, value); };
+
+template <typename Area>
+concept PublicSystemToAddTo = requires(Area& area) { area.systemToAddTo(); };
+
+template <typename Plottable>
+concept PublicDependentLayersRaw = requires(Plottable& plottable) { plottable.dependentLayersRaw(); };
 } // namespace
 
 static_assert(!RawPointerMakesAHandle<QCPAxis>);
@@ -766,7 +777,8 @@ void TestHandle::theSystemsAndPolarHandOutHandles()
     static_assert(
         std::is_same_v<decltype(std::declval<Polar&>().grid()), QCPPolarGridOps<QCPPolarGrid>>);
     // K3.
-    static_assert(std::is_same_v<decltype(std::declval<Polar&>().graphs()), QList<QCPPolarGraph*>>);
+    static_assert(std::is_same_v<decltype(std::declval<Polar&>().graphs()),
+                                 QList<qcp::HandleFor<QCPPolarGraph>>>);
     static_assert(
         std::is_same_v<decltype(std::declval<Polar&>().allAxes()), QList<QCPHandle<QCPAxisBase>>>);
     static_assert(std::is_same_v<decltype(std::declval<Polar&>().addRadialAxis()),
@@ -796,6 +808,59 @@ void TestHandle::theSystemsAndPolarHandOutHandles()
     QCOMPARE(area->radialAxis(0)->angularAxis().get(), area->angularAxis().get());
     QCOMPARE(area->grid()->radialAxis().get(), area->radialAxis(0).get());
     QCOMPARE(area->allAxes().size(), 2);
+}
+
+void TestHandle::theAxisFollowersAreHandles()
+{
+    using Base = QCPAxisBase;
+    static_assert(std::is_same_v<decltype(std::declval<const Base&>().identityFollowers()),
+                                 QList<QCPHandle<QCPAxisBase>>>);
+    static_assert(std::is_same_v<decltype(std::declval<const Base&>().linkedFollowers()),
+                                 QList<QCPHandle<QCPAxisBase>>>);
+
+    QCustomPlot plot;
+    plot.xAxis2->linkTo(plot.xAxis);
+    const auto mapped = plot.axisRect()->addAxis(QCPAxis::atTop);
+    mapped->linkTo(plot.xAxis, [](double value) { return 2 * value; },
+                   [](double value) { return value / 2; });
+
+    const QList<QCPHandle<QCPAxisBase>> identity = plot.xAxis->identityFollowers();
+    QCOMPARE(identity.size(), 1);
+    QCOMPARE(identity.first().get(), static_cast<QCPAxisBase*>(plot.xAxis2.get()));
+
+    const QList<QCPHandle<QCPAxisBase>> linked = plot.xAxis->linkedFollowers();
+    QCOMPARE(linked.size(), 2);
+    QVERIFY(linked.contains(static_cast<QCPAxisBase*>(mapped.get())));
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::thePolarGraphsAreHandles()
+{
+    using Handle = qcp::HandleFor<QCPPolarGraph>;
+    static_assert(
+        std::is_same_v<decltype(std::declval<const QCPPolarArea&>().graphs()), QList<Handle>>);
+
+    QCustomPlot plot;
+    const QCPPolarAreaOps<QCPPolarArea> area = plot.add<QCPPolarArea>(1, 0);
+    QVERIFY(area);
+    const Handle graph = area->add<QCPPolarGraph>(QVector<double> { 0, 90, 180 },
+                                                  QVector<double> { 0.5, 0.6, 0.5 });
+    QVERIFY(graph);
+
+    const QList<Handle> graphs = area->graphs();
+    QCOMPARE(graphs.size(), 1);
+    QCOMPARE(graphs.first().get(), graph.get());
+    QCOMPARE(gMisuses, 0);
+}
+
+// F-40, F-44, F-64: the raw lookups are the library's own, and the two overrides that were public
+// now sit where the base's sit, so a subclass, not a caller, reaches them.
+void TestHandle::libraryOnlyPlumbingIsNotPublic()
+{
+    static_assert(!PublicSystemOfAxes<QCPAxis>, "qcpSystemOfAxes belongs to qcp::detail");
+    static_assert(!PublicSystemToAddTo<QCPPolarArea>, "systemToAddTo() is add<T>'s own");
+    static_assert(!PublicDependentLayersRaw<QCPIntervals>,
+                  "dependentLayersRaw() is protected, as the base's is");
 }
 
 void TestHandle::thePlottablesHandOutHandles()

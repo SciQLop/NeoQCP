@@ -240,10 +240,19 @@ QPainterPath QCPPolarArea::clipPath() const
 }
 
 /*!
-  Returns the polar graphs drawn on this area: the plottables whose coordinate system belongs to it.
-  The plot owns them: \ref QCustomPlot::remove and \ref QCustomPlot::take move and delete them.
+  Returns the polar graphs drawn on this area, as handles: the plottables whose coordinate system
+  belongs to it. The plot owns them: \ref QCustomPlot::remove and \ref QCustomPlot::take move and
+  delete them.
 */
-QList<QCPPolarGraph*> QCPPolarArea::graphs() const
+QList<QCPPolarGraphOps<QCPPolarGraph>> QCPPolarArea::graphs() const
+{
+    QList<QCPPolarGraphOps<QCPPolarGraph>> result;
+    for (QCPPolarGraph* graph : graphsRaw())
+        result.append(QCPPolarGraphOps<QCPPolarGraph>(graph));
+    return result;
+}
+
+QList<QCPPolarGraph*> QCPPolarArea::graphsRaw() const
 {
     QList<QCPPolarGraph*> result;
     if (!mParentPlot)
@@ -273,7 +282,7 @@ void QCPPolarArea::setRangeZoomFactor(double factor)
 */
 void QCPPolarArea::rescale(bool onlyVisiblePlottables)
 {
-    for (QCPPolarGraph* graph : graphs())
+    for (QCPPolarGraph* graph : graphsRaw())
     {
         if (!graph->realVisibility() && onlyVisiblePlottables)
             continue;

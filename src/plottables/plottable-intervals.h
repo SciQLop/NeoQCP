@@ -65,7 +65,6 @@ public:
     //! The overlay the labels and lane names go on: one layer above the bars' own.
     [[nodiscard]] QCPHandle<QCPLayer> labelLayer() const;
     [[nodiscard]] QList<QCPHandle<QCPLayer>> dependentLayers() const override;
-    [[nodiscard]] QList<QCPLayer*> dependentLayersRaw() const override;
     //! The recording's key beyond its own setters: the wave shading is inked in the key axis's tick
     //! label colour, which a theme or setTickLabelColor changes without touching the plottable.
     [[nodiscard]] quint64 dependencyRevision() const override;
@@ -180,6 +179,9 @@ signals:
 
 protected:
     QCPPlottableInterface1D* doInterface1D() override { return this; }
+
+    //! The label layer, raw: the area marks it dirty with the plottable's own (K8).
+    [[nodiscard]] QList<QCPLayer*> dependentLayersRaw() const override;
 
     void draw(QCPDrawContext& context) const override;
     //! No colour of its own to take from the cycle: it draws its own palette or its own black.

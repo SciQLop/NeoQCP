@@ -657,21 +657,21 @@ void QCPAxisBase::fitData(bool onlyVisiblePlottables, double margin)
     target->rescaleTo(unionRange, haveRange, margin, sticky);
 }
 
-QList<QCPAxisBase*> QCPAxisBase::identityFollowers() const
+QList<QCPHandle<QCPAxisBase>> QCPAxisBase::identityFollowers() const
 {
-    QList<QCPAxisBase*> result;
+    QList<QCPHandle<QCPAxisBase>> result;
     for (const QPointer<QCPAxisBase>& user : mLinkedAxes)
         if (user && user->isIdentityFollower())
-            result.append(user.data());
+            result.append(QCPHandle<QCPAxisBase>(user.data()));
     return result;
 }
 
-QList<QCPAxisBase*> QCPAxisBase::linkedFollowers() const
+QList<QCPHandle<QCPAxisBase>> QCPAxisBase::linkedFollowers() const
 {
-    QList<QCPAxisBase*> result;
+    QList<QCPHandle<QCPAxisBase>> result;
     for (const QPointer<QCPAxisBase>& user : mLinkedAxes)
         if (user)
-            result.append(user.data());
+            result.append(QCPHandle<QCPAxisBase>(user.data()));
     return result;
 }
 

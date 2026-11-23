@@ -164,7 +164,8 @@ bool sharesAreLinkable(const QList<std::pair<QCPAxis*, QCPAxis*>>& pairs)
     {
         const auto users = axis->linkedFollowers();
         return std::any_of(users.cbegin(), users.cend(),
-                           [](const QCPAxisBase* user) { return !user->isIdentityFollower(); });
+                           [](const QCPHandle<QCPAxisBase>& user)
+                           { return !user->isIdentityFollower(); });
     };
     return std::none_of(pairs.cbegin(), pairs.cend(),
                         [&](const auto& pair)
@@ -199,8 +200,8 @@ void shareAxes(QCPLayoutGrid& layout, int rows, int columns, const QCPAxisRectGr
                 follower->isIdentityFollower() ? qobject_cast<QCPAxis*>(follower->linkSource().get())
                                                : nullptr,
                 false });
-        for (QCPAxisBase* user : follower->identityFollowers())
-            if (auto* axis = qobject_cast<QCPAxis*>(user); axis && !recorded(axis))
+        for (const QCPHandle<QCPAxisBase>& user : follower->identityFollowers())
+            if (auto* axis = qobject_cast<QCPAxis*>(user.get()); axis && !recorded(axis))
                 shares.append(QCPAxisRectGridState::Share { axis, follower, false });
     }
     for (const auto& [follower, source] : pairs)

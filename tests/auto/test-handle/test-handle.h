@@ -30,6 +30,9 @@ private slots:
     void theLegendHandsOutHandles();
     void theLayersHandOutHandles();
     void theSystemsAndPolarHandOutHandles();
+    void theAxisFollowersAreHandles();
+    void thePolarGraphsAreHandles();
+    void libraryOnlyPlumbingIsNotPublic();
     void thePlottablesHandOutHandles();
     void theItemsHandOutHandles();
     void everyObjectPropertyReadsThroughQObjectProperty();

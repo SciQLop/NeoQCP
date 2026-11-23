@@ -242,6 +242,8 @@ bool QCPArea::clipsToPath() const
     return false;
 }
 
+namespace qcp::detail
+{
 /*!
   Returns the system of \a keyAxis and \a valueAxis when they are the two axes of one area, in their
   map roles.
@@ -251,7 +253,7 @@ bool QCPArea::clipsToPath() const
   exists for the callers that must keep asking whether a pair is usable (a position's setAxes, a
   plottable resolving its axes).
 */
-QCPCoordinateSystem* qcpSystemOfAxes(QCPAxis* keyAxis, QCPAxis* valueAxis)
+QCPCoordinateSystem* systemOfAxes(QCPAxis* keyAxis, QCPAxis* valueAxis)
 {
     if (!keyAxis || !valueAxis || keyAxis == valueAxis)
         return nullptr;
@@ -263,6 +265,7 @@ QCPCoordinateSystem* qcpSystemOfAxes(QCPAxis* keyAxis, QCPAxis* valueAxis)
         return nullptr;
     return area->systemRaw(keyAxis, valueAxis);
 }
+} // namespace qcp::detail
 
 /*! \internal
 
