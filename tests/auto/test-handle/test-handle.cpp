@@ -2912,23 +2912,34 @@ void TestHandle::aRemovedAxisLeavesTheRangeLists()
     QCOMPARE(rect->rangeDragAxes(Qt::Horizontal), QList<QCPHandle<QCPAxis>> { plot.xAxis });
 }
 
-void TestHandle::aGetterKeepsTheDeadStateOfItsAxis()
+void TestHandle::aDeletedAxisLeavesNoRangeAxis()
 {
     QCustomPlot plot;
     plot.resize(200, 200);
-    const QCPHandle<QCPAxis> spare = plot.axisRect()->addAxis(QCPAxis::atRight);
-    plot.axisRect()->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { spare });
+    QCPAxisRect* rect = plot.axisRect();
+    const QCPHandle<QCPAxis> second = rect->addAxis(QCPAxis::atLeft);
+    const QCPHandle<QCPAxis> third = rect->addAxis(QCPAxis::atLeft);
+    rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { plot.yAxis, second });
+    rect->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { plot.yAxis, second, third });
     QCOMPARE(gMisuses, 0);
 
-    delete spare.get(); // a user deleting its axis behind the rect's back
-    const QList<QCPHandle<QCPAxis>> drag = plot.axisRect()->rangeDragAxes(Qt::Vertical);
-    QCOMPARE(drag.size(), 1);
-    QVERIFY(!drag.first());
-    QVERIFY(!drag.first().isUnset());
+    delete second.get(); // not removeAxis: every delete takes the shared path
+    QCOMPARE(rect->rangeDragAxes(Qt::Vertical), QList<QCPHandle<QCPAxis>> { plot.yAxis });
+    QCOMPARE(rect->rangeZoomAxes(Qt::Vertical),
+             (QList<QCPHandle<QCPAxis>> { plot.yAxis, third }));
+    QCOMPARE(rect->rangeDragAxis(Qt::Vertical).get(), plot.yAxis.get());
 
-    plot.axisRect()->setRangeDragAxes(drag);
-    QCOMPARE(gMisuses, 1);
-    QCOMPARE(plot.axisRect()->rangeDragAxes(Qt::Vertical), drag);
+    rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { plot.yAxis, third });
+    QCOMPARE(gMisuses, 0);
+    QCOMPARE(rect->rangeDragAxes(Qt::Vertical), (QList<QCPHandle<QCPAxis>> { plot.yAxis, third }));
+
+    QCustomPlot fresh;
+    fresh.resize(200, 200);
+    QCPAxisRect* untouched = fresh.axisRect();
+    QCOMPARE(untouched->rangeDragAxis(Qt::Horizontal).get(),
+             untouched->rangeDragAxes(Qt::Horizontal).first().get());
+    QCOMPARE(untouched->rangeZoomAxis(Qt::Vertical).get(),
+             untouched->rangeZoomAxes(Qt::Vertical).first().get());
 }
 
 void TestHandle::aGetterKeepsTheDeadStateOfItsTheme()

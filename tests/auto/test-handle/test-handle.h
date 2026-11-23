@@ -103,7 +103,7 @@ private slots:
     void aHandleKeepsItsDeadStateThroughACast();
     void anEmptyHandleIsNotADeadOne();
     void aRemovedAxisLeavesTheRangeLists();
-    void aGetterKeepsTheDeadStateOfItsAxis();
+    void aDeletedAxisLeavesNoRangeAxis();
     void aGetterKeepsTheDeadStateOfItsTheme();
     void anAxisRatioNeedsALiveAxis();
 };

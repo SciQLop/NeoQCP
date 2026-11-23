@@ -801,7 +801,6 @@ bool QCPAxisRect::removeAxis(const QCPHandle<QCPAxis>& axis)
         qDebug() << Q_FUNC_INFO << "Axis isn't in axis rect:" << reinterpret_cast<quintptr>(removed);
         return false;
     }
-    forgetRangeAxis(removed);
     delete removed;
     return true;
 }
@@ -822,6 +821,9 @@ QCPCoordinateSystem* QCPAxisRect::createSystem(QCPAxisBase* key, QCPAxisBase* va
 
 bool QCPAxisRect::unlistAxis(QCPAxis* axis)
 {
+    // Every deletion of an axis comes through here: it leaves the range lists as it leaves the
+    // rect, so no getter hands out an axis that is gone.
+    forgetRangeAxis(axis);
     // Not from ~QObject of a plot already destroyed (a rect in no layout is its QObject child).
     // Nothing may be dirtied or re-laid out once the plot is going away.
     QCustomPlot* plot = qobject_cast<QCustomPlot*>(parentPlot());
@@ -1698,8 +1700,9 @@ QList<QCPAxis*> QCPAxisRect::moveRepresentatives(const QList<QCPAxis*>& axes) co
 */
 QCPAxisOps<QCPAxis> QCPAxisRect::rangeDragAxis(Qt::Orientation orientation)
 {
-    const QList<QCPAxis*> axes = effectiveRangeAxes(true, orientation);
-    return axes.isEmpty() ? QCPAxisOps<QCPAxis>() : QCPAxisOps<QCPAxis>(axes.first());
+    const QList<QCPHandle<QCPAxis>> axes = rangeAxes(true, orientation);
+    return axes.isEmpty() ? QCPAxisOps<QCPAxis>()
+                          : qcp::makeHandle<QCPAxisOps<QCPAxis>>(axes.first());
 }
 
 /*!
@@ -1710,8 +1713,9 @@ QCPAxisOps<QCPAxis> QCPAxisRect::rangeDragAxis(Qt::Orientation orientation)
 */
 QCPAxisOps<QCPAxis> QCPAxisRect::rangeZoomAxis(Qt::Orientation orientation)
 {
-    const QList<QCPAxis*> axes = effectiveRangeAxes(false, orientation);
-    return axes.isEmpty() ? QCPAxisOps<QCPAxis>() : QCPAxisOps<QCPAxis>(axes.first());
+    const QList<QCPHandle<QCPAxis>> axes = rangeAxes(false, orientation);
+    return axes.isEmpty() ? QCPAxisOps<QCPAxis>()
+                          : qcp::makeHandle<QCPAxisOps<QCPAxis>>(axes.first());
 }
 
 /*!
@@ -1721,14 +1725,7 @@ QCPAxisOps<QCPAxis> QCPAxisRect::rangeZoomAxis(Qt::Orientation orientation)
 */
 QList<QCPHandle<QCPAxis>> QCPAxisRect::rangeDragAxes(Qt::Orientation orientation)
 {
-    // A stored list comes back as stored: an axis that died since still reads as dead, not as one
-    // never set.
-    if (mRangeDragAxesSet)
-        return orientation == Qt::Horizontal ? mRangeDragHorzAxis : mRangeDragVertAxis;
-    QList<QCPHandle<QCPAxis>> result;
-    for (QCPAxis* axis : effectiveRangeAxes(true, orientation))
-        result.append(QCPHandle<QCPAxis>(axis));
-    return result;
+    return rangeAxes(true, orientation);
 }
 
 /*!
@@ -1738,12 +1735,23 @@ QList<QCPHandle<QCPAxis>> QCPAxisRect::rangeDragAxes(Qt::Orientation orientation
 */
 QList<QCPHandle<QCPAxis>> QCPAxisRect::rangeZoomAxes(Qt::Orientation orientation)
 {
-    // A stored list comes back as stored: an axis that died since still reads as dead, not as one
-    // never set.
-    if (mRangeZoomAxesSet)
-        return orientation == Qt::Horizontal ? mRangeZoomHorzAxis : mRangeZoomVertAxis;
+    return rangeAxes(false, orientation);
+}
+
+/*! \internal
+
+  The handles a drag (\a drag true) or a zoom moves: a list the user set as it was given, otherwise
+  the axes the interaction picks out. Every getter reads through here, so a single axis and its
+  list cannot disagree.
+*/
+QList<QCPHandle<QCPAxis>> QCPAxisRect::rangeAxes(bool drag, Qt::Orientation orientation) const
+{
+    const bool explicitSet = drag ? mRangeDragAxesSet : mRangeZoomAxesSet;
+    if (explicitSet)
+        return drag ? (orientation == Qt::Horizontal ? mRangeDragHorzAxis : mRangeDragVertAxis)
+                    : (orientation == Qt::Horizontal ? mRangeZoomHorzAxis : mRangeZoomVertAxis);
     QList<QCPHandle<QCPAxis>> result;
-    for (QCPAxis* axis : effectiveRangeAxes(false, orientation))
+    for (QCPAxis* axis : effectiveRangeAxes(drag, orientation))
         result.append(QCPHandle<QCPAxis>(axis));
     return result;
 }

@@ -509,6 +509,7 @@ private:
     QList<QCPAxis*> axesRaw() const;
     // The axes of that orientation a drag (or zoom) moves: the explicit set, or the default one.
     QList<QCPAxis*> effectiveRangeAxes(bool drag, Qt::Orientation orientation) const;
+    QList<QCPHandle<QCPAxis>> rangeAxes(bool drag, Qt::Orientation orientation) const;
     // One axis per source: a listed source moves itself, otherwise the first listed axis linked
     // to it moves it through its own pixel motion.
     QList<QCPAxis*> moveRepresentatives(const QList<QCPAxis*>& axes) const;
