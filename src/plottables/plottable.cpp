@@ -291,16 +291,6 @@ bool QCPSelectionDecorator::registerWithPlottable(QCPPlottable* plottable)
 
 /* start of documentation of inline functions */
 
-/*! \fn QCPSelectionDecorator *QCPPlottable::selectionDecorator() const
-
-  Provides access to the selection decorator of this plottable. The selection decorator controls
-  how selected data ranges are drawn (e.g. their pen color and fill), see \ref
-  QCPSelectionDecorator for details.
-
-  If you wish to use an own \ref QCPSelectionDecorator subclass, pass an instance of it to \ref
-  setSelectionDecorator.
-*/
-
 /*! \fn bool QCPPlottable::selected() const
 
   Returns true if there are any data points of the plottable currently selected. Use \ref selection
@@ -1116,6 +1106,20 @@ bool QCPPlottable::assignSelection(const QCPDataSelection& selection)
 void QCPPlottable::emitSelectionChanged()
 {
     qcpEmit(this, mParentPlot, &QCPPlottable::selectionChanged);
+}
+
+/*!
+  Provides access to the selection decorator of this plottable, as a part handle: the decorator is
+  no QObject, so the handle watches the plottable that owns it. The selection decorator controls
+  how selected data ranges are drawn (e.g. their pen color and fill), see \ref
+  QCPSelectionDecorator for details.
+
+  If you wish to use an own \ref QCPSelectionDecorator subclass, pass an instance of it to \ref
+  setSelectionDecorator.
+*/
+QCPSelectionDecoratorOps QCPPlottable::selectionDecorator() const
+{
+    return QCPSelectionDecoratorOps(const_cast<QCPPlottable*>(this), mSelectionDecorator);
 }
 
 /*!

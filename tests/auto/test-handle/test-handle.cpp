@@ -816,9 +816,10 @@ void TestHandle::thePlottablesHandOutHandles()
                                  QCPPlottableGroupOps<QCPPlottableGroup>>);
     static_assert(std::is_same_v<decltype(std::declval<Plottable&>().dependentLayers()),
                                  QList<QCPHandle<QCPLayer>>>);
-    // H-3: the Q_GADGET and the plain interface cannot be handles.
+    // R51: the decorator is a part of the plottable, so it is a part handle.
     static_assert(std::is_same_v<decltype(std::declval<Plottable&>().selectionDecorator()),
-                                 QCPSelectionDecorator*>);
+                                 QCPSelectionDecoratorOps>);
+    static_assert(std::is_convertible_v<QCPSelectionDecoratorOps, QCPSelectionDecorator*>);
     static_assert(std::is_same_v<decltype(std::declval<Plottable&>().interface1D()),
                                  QCPPlottableInterface1D*>);
 
@@ -1009,7 +1010,7 @@ void TestHandle::everyObjectPropertyReadsThroughQObjectProperty()
     QCOMPARE(graph->property("keyAxis").value<QCPAxis*>(), graph->keyAxis().get());
     QCOMPARE(graph->property("valueAxis").value<QCPAxis*>(), graph->valueAxis().get());
     QCOMPARE(graph->property("selectionDecorator").value<QCPSelectionDecorator*>(),
-             graph->selectionDecorator());
+             graph->selectionDecorator().get());
 
     // Writing: the property keeps the pointer type (H-7), so moc's WRITE still takes a raw pointer
     // and setProperty takes one too (opencode M-3). Every writable object property is written here.
@@ -1137,6 +1138,55 @@ void TestHandle::aPartHandleOfADeletedItemReportsOnceAndChangesNothing()
     QCOMPARE(test_misuse::calls.size(), size_t(3));
     QVERIFY(!start.parentAnchor());
     QCOMPARE(test_misuse::calls.size(), size_t(4));
+}
+
+void TestHandle::theSelectionDecoratorIsAPartHandle()
+{
+    QCustomPlot plot;
+    auto graph = plot.add<QCPGraph>();
+    QCPSelectionDecoratorOps decorator = graph->selectionDecorator();
+    QVERIFY(decorator);
+    QCOMPARE(decorator.owner(), graph.get());
+    QCOMPARE(decorator.pen(), graph->selectionDecorator()->pen());
+    QCOMPARE(decorator->brush(), graph->selectionDecorator()->brush());
+
+    decorator.setPen(QPen(Qt::red, 3))
+        .setBrush(QBrush(Qt::blue))
+        .setScatterStyle(QCPScatterStyle::ssCross, QCPScatterStyle::spShape);
+    QCOMPARE(graph->selectionDecorator()->pen().color(), QColor(Qt::red));
+    QCOMPARE(graph->selectionDecorator()->pen().width(), 3);
+    QCOMPARE(graph->selectionDecorator()->brush().color(), QColor(Qt::blue));
+    QCOMPARE(graph->selectionDecorator()->scatterStyle().shape(), QCPScatterStyle::ssCross);
+    QCOMPARE(graph->selectionDecorator()->usedScatterProperties(), QCPScatterStyle::spShape);
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::aPartHandleOfADeletedPlottableReportsOnce()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    auto plot = std::make_unique<QCustomPlot>();
+    auto graph = plot->add<QCPGraph>();
+    QCPSelectionDecoratorOps decorator = graph->selectionDecorator();
+    QVERIFY(decorator);
+
+    plot.reset();
+    QVERIFY(!decorator);
+    QCOMPARE(decorator.get(), nullptr);
+    QCOMPARE(decorator.owner(), nullptr);
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+
+    QCOMPARE(decorator.pen(), QPen());
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QVERIFY2(test_misuse::calls[0].where.find("pen") != std::string::npos,
+             test_misuse::calls[0].where.c_str());
+    QCOMPARE(test_misuse::calls[0].what,
+             std::string("access through a part handle whose owner was deleted"));
+
+    decorator.setBrush(QBrush(Qt::red));
+    QCOMPARE(test_misuse::calls.size(), size_t(2));
+    QVERIFY2(test_misuse::calls[1].where.find("setBrush") != std::string::npos,
+             test_misuse::calls[1].where.c_str());
 }
 
 void TestHandle::handleAsCast()

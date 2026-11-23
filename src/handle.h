@@ -242,6 +242,10 @@ public:
 
     explicit operator bool() const { return get() != nullptr; }
 
+    //! Converts implicitly to Part*, as QCPHandle does to T*: a Q_PROPERTY reads it, and the pointer
+    //! is null once the owner is gone.
+    operator Part*() const noexcept { return get(); }
+
     //! Like QCPHandle's: a call through a handle whose owner was deleted is a fatal misuse.
     Part* operator->() const
     {
@@ -258,8 +262,6 @@ public:
     }
     friend bool operator==(const QCPPartHandle& a, std::nullptr_t) { return a.get() == nullptr; }
     friend bool operator==(std::nullptr_t, const QCPPartHandle& b) { return b.get() == nullptr; }
-    //! A part handle against the part itself, const or not (a `const Part*` getter meets it).
-    friend bool operator==(const QCPPartHandle& a, const Part* part) { return a.get() == part; }
 
 protected:
     friend class ::TestHandle;

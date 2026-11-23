@@ -43,6 +43,7 @@
 
 class QCPPainter;
 class QCPPlottable;
+class QCPSelectionDecoratorOps;
 class QCPPlottableGroup;
 class QCPPlottableInterface1D;
 class QKeyEvent;
@@ -200,7 +201,9 @@ public:
 
     [[nodiscard]] QCPDataSelection selection() const { return mSelection; }
 
-    [[nodiscard]] QCPSelectionDecorator* selectionDecorator() const { return mSelectionDecorator; }
+    //! The decorator that draws a selection, as a part of this plottable (R51): its setters chain,
+    //! and each of them reports one misuse and changes nothing once the plottable is gone.
+    [[nodiscard]] QCPSelectionDecoratorOps selectionDecorator() const;
 
     // setters:
     void setName(const QString& name);
@@ -598,6 +601,66 @@ public:
     Ret setAxes(QCPAxis* keyAxis, QCPAxis* valueAxis)
     {
         return this->apply([&](T& p) { qcp::ops::setAxes(p, keyAxis, valueAxis); });
+    }
+};
+
+/*!
+  The handle of a plottable's selection decorator. The setters chain; each one is a misuse report and
+  no change once the plottable is gone, and the reads answer a default there.
+*/
+class QCPSelectionDecoratorOps : public QCPPartHandle<QCPPlottable, QCPSelectionDecorator>
+{
+public:
+    using Base = QCPPartHandle<QCPPlottable, QCPSelectionDecorator>;
+    using Base::Base;
+
+    [[nodiscard]] QPen pen() const
+    {
+        return this->read(QPen(), [](const QCPSelectionDecorator& d) { return d.pen(); });
+    }
+    [[nodiscard]] QBrush brush() const
+    {
+        return this->read(QBrush(),
+                          [](const QCPSelectionDecorator& d) { return d.brush(); });
+    }
+    [[nodiscard]] QCPScatterStyle scatterStyle() const
+    {
+        return this->read(QCPScatterStyle(),
+                          [](const QCPSelectionDecorator& d) { return d.scatterStyle(); });
+    }
+    [[nodiscard]] QCPScatterStyle::ScatterProperties usedScatterProperties() const
+    {
+        return this->read(QCPScatterStyle::ScatterProperties(),
+                          [](const QCPSelectionDecorator& d) { return d.usedScatterProperties(); });
+    }
+    [[nodiscard]] QCPScatterStyle finalScatterStyle(const QCPScatterStyle& unselected) const
+    {
+        return this->read(QCPScatterStyle(), [&](const QCPSelectionDecorator& d)
+                          { return d.getFinalScatterStyle(unselected); });
+    }
+
+    QCPSelectionDecoratorOps setPen(const QPen& pen)
+    {
+        this->change([&](QCPSelectionDecorator& d) { d.setPen(pen); });
+        return *this;
+    }
+    QCPSelectionDecoratorOps setBrush(const QBrush& brush)
+    {
+        this->change([&](QCPSelectionDecorator& d) { d.setBrush(brush); });
+        return *this;
+    }
+    QCPSelectionDecoratorOps setScatterStyle(
+        const QCPScatterStyle& scatterStyle,
+        QCPScatterStyle::ScatterProperties usedProperties = QCPScatterStyle::spPen)
+    {
+        this->change([&](QCPSelectionDecorator& d) { d.setScatterStyle(scatterStyle, usedProperties); });
+        return *this;
+    }
+    QCPSelectionDecoratorOps setUsedScatterProperties(
+        const QCPScatterStyle::ScatterProperties& properties)
+    {
+        this->change([&](QCPSelectionDecorator& d) { d.setUsedScatterProperties(properties); });
+        return *this;
     }
 };
 
