@@ -167,8 +167,9 @@ QCPLayoutElement::~QCPLayoutElement()
     for (const QPointer<QCPAlignmentGroup>& group : mAlignmentGroups)
         if (group)
             group->remove(this);
-    if (mParentLayout)
-        mParentLayout->release(this);
+    // The qobject_cast is the safeguard for a layout that did not empty itself: a layout being
+    // destroyed has no cell left to drop.
+    leaveLayoutOf(this);
 }
 
 /*!
@@ -552,6 +553,17 @@ void QCPLayoutElement::parentPlotInitialized(QCustomPlot* parentPlot)
 
 /*! \internal
 
+  Detaches \a element from the layout that holds it; the layout keeps the plot as the element's
+  owner, so a caller that does not adopt it again leaves it to the plot, as before.
+*/
+void QCPLayoutElement::leaveLayoutOf(QCPLayoutElement* element)
+{
+    if (element && qobject_cast<QCPLayout*>(element->mParentLayout))
+        element->mParentLayout->release(element);
+}
+
+/*! \internal
+
   Leaves the plot with the group that holds this element on each aligned side, then every
   layerable it owns; see \ref QCPLayerable::leaveThePlot.
 */
@@ -878,11 +890,12 @@ bool QCPLayout::elementBelongsToAnotherPlot(const QCPLayoutElement* el) const
     return false;
 }
 
-/*!
+/*! \internal
+
   Takes the \a element out of this layout and leaves it in its plot: its layer, its content and its
   plot link stay as they are, so it can join another cell of the same plot. Its \ref
-  QCPLayoutElement::layout and \ref QCPLayerable::parentLayerable are cleared, and it has no
-  QObject parent until a layout adopts it again. Returns false when \a element does not sit in this
+  QCPLayoutElement::layout and \ref QCPLayerable::parentLayerable are cleared and the plot becomes
+  its QObject parent, so it is never orphaned. Returns false when \a element does not sit in this
   layout.
 
   \see takeAt
@@ -895,7 +908,8 @@ bool QCPLayout::release(QCPLayoutElement* element)
     QCPLayoutElement* released = detachAt(index);
     released->mParentLayout = nullptr;
     released->setParentLayerable(nullptr);
-    released->setParent(nullptr);
+    // The plot keeps what no layout holds: an element between two cells is never an orphan.
+    released->setParent(mParentPlot);
     elementLeft(released);
     return true;
 }
@@ -915,6 +929,7 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
     if (!element || !release(element))
         return nullptr;
     element->leaveThePlot();
+    element->setParent(nullptr); // the caller owns it: the plot is no longer its parent
     return std::unique_ptr<QCPLayoutElement>(element);
 }
 
@@ -1311,8 +1326,7 @@ bool QCPLayoutGrid::addElement(int row, int column, QCPLayoutElement* element)
         // Growing the grid signals its stretch factors: the slots run once the element is in.
         const QCPEmissionScope scope(mParentPlot);
         if (element) // remove from old layout first
-            if (QCPLayout* old = element->layout())
-                old->release(element);
+            leaveLayoutOf(element);
         expandTo(row + 1, column + 1);
         mElements[row][column] = element;
         if (element)
@@ -2348,8 +2362,7 @@ void QCPLayoutInset::addElement(QCPLayoutElement* element, Qt::Alignment alignme
                         "an element of another plot cannot join this layout: build a new one here");
     if (element)
     {
-        if (QCPLayout* old = element->layout()) // remove from old layout first
-            old->release(element);
+        leaveLayoutOf(element); // remove from old layout first
         mElements.append(element);
         mInsetPlacement.append(ipBorderAligned);
         mInsetAlignment.append(alignment);
@@ -2377,8 +2390,7 @@ void QCPLayoutInset::addElement(QCPLayoutElement* element, const QRectF& rect)
                         "an element of another plot cannot join this layout: build a new one here");
     if (element)
     {
-        if (QCPLayout* old = element->layout()) // remove from old layout first
-            old->release(element);
+        leaveLayoutOf(element); // remove from old layout first
         mElements.append(element);
         mInsetPlacement.append(ipFree);
         mInsetAlignment.append(Qt::AlignRight | Qt::AlignTop);

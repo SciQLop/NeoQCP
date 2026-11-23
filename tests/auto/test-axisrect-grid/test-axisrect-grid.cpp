@@ -153,7 +153,6 @@ void TestAxisRectGrid::aSecondCallGrowsAndShrinks()
     QCOMPARE(mPlot->legend->itemCount(), 3); // the graph, the colour map and the inset's graph
 
     // The legend ends up in the rect the next call removes.
-    QVERIFY(mPlot->axisRect(0, 0)->insetLayout()->release(mPlot->legend.get()));
     rect->insetLayout()->addElement(mPlot->legend.get(), Qt::AlignRight | Qt::AlignTop);
 
     // A drag in progress on that rect when it goes away.

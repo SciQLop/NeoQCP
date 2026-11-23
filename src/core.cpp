@@ -4843,14 +4843,20 @@ void QCustomPlot::releaseDrag(QMouseEvent* event)
         target->mouseReleaseEvent(event, QPointF(mMousePressPos));
 }
 
-// An object leaving this plot cannot keep receiving its drags: a move here would reach something
-// that no longer belongs to the plot.
+// An object leaving this plot cannot keep receiving its drags, nor be the target of the click its
+// press started: that would reach something that no longer belongs to the plot.
 void QCustomPlot::clearGrabOf(const QCPLayerable* layerable)
 {
-    if (mMouseEventLayerable != layerable)
-        return;
-    mMouseEventLayerable = nullptr;
-    mMouseEventLayerableDetails.clear();
+    if (mMouseEventLayerable == layerable)
+    {
+        mMouseEventLayerable = nullptr;
+        mMouseEventLayerableDetails.clear();
+    }
+    if (mMouseSignalLayerable == layerable)
+    {
+        mMouseSignalLayerable = nullptr;
+        mMouseSignalLayerableDetails.clear();
+    }
 }
 
 // A press grabs a layerable only while it still belongs to this plot: its handler may have taken it

@@ -2216,6 +2216,19 @@ void QCPAxis::draw(QCPPainter* painter)
 
 /*! \internal
 
+  The painter that measures and draws this axis reads the plot: a taken rect that joins another one
+  brings its axes, and they must read the plot they are in now.
+*/
+void QCPAxis::parentPlotInitialized(QCustomPlot* parentPlot)
+{
+    QCPAxisBase::parentPlotInitialized(parentPlot);
+    mAxisPainter->setParentPlot(parentPlot);
+    if (mGrid && !mGrid->parentPlot())
+        mGrid->initializeParentPlot(parentPlot);
+}
+
+/*! \internal
+
   Prepares the internal tick vector, sub tick vector and tick label vector. This is done by calling
   QCPAxisTicker::generate on the currently installed ticker.
 
@@ -2983,6 +2996,19 @@ bool QCPAxisPainterPrivate::overlapsLastTickLabel(double from, double to)
         return true;
     mLastTickLabelSpan = std::make_pair(from, to);
     return false;
+}
+
+/*! \internal
+
+  Points this painter at \a parentPlot: the pixel ratio, the plotting hints and the locale it reads
+  are that plot's, and the labels it measured and cached for the old one go.
+*/
+void QCPAxisPainterPrivate::setParentPlot(QCustomPlot* parentPlot)
+{
+    if (mParentPlot == parentPlot)
+        return;
+    mParentPlot = parentPlot;
+    clearCache();
 }
 
 /*! \internal

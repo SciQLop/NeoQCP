@@ -18,6 +18,11 @@ private slots:
   void aTakenRectGoesBackAndDraws();
   void aBadIndexIsMisuse();
   void aDeadHandleIsMisuse();
+  void aTakenDefaultRectEmptiesThePlotsAxisShorthands();
+  void aTakenRectKeepsItsTitleAndColourScale();
+  void aTakenAxisDoesNotClick();
+  void aTakenInsetComesBackWithItsOwnLayers();
+  void aTakenRectJoinsAnotherPlot();
   void debugExpectationIgnoresSignatureSpelling();
   
   

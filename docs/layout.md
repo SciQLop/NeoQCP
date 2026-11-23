@@ -162,9 +162,11 @@ Other grid tools:
 - `remove(element)` and `removeAt(index)` delete the element.
 - `take(element)` and `takeAt(index)` hand the element over: it leaves the layout and the plot, and
   the caller owns the returned `std::unique_ptr`. The plottables and items drawn in a taken axis rect
-  go with it, as they do when the rect is deleted. Add it back with `addElement(..., taken.release())`.
-- `release(element)` takes the element out of the layout and leaves it in the plot: it keeps its
-  layer and its content, so it is how one moves between cells.
+  go with it, as they do when the rect is deleted; a taken colour scale lets its colour maps go, and
+  adding it back does not re-attach them.
+- To put a taken element back, hand the layout the pointer with the unique pointer's own release,
+  `addElement(row, column, taken.release())`: the layout then owns it again. A move between cells of
+  the same plot needs none of this, `addElement` moves the element itself.
 - `simplify()` removes empty rows and columns.
 - `clear()` deletes every element.
 

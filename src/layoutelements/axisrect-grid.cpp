@@ -223,12 +223,15 @@ void shareAxes(QCPLayoutGrid& layout, int rows, int columns, const QCPAxisRectGr
             record.sharedSource = record.follower->linkSource().get();
 }
 
-//! Takes the plot's legend out of the dropped rect it sits in, so the plot keeps its legend.
-//! Returns whether it did: a legend the user had taken out of every layout stays out.
+//! Moves the plot's legend out of a dropped rect into the kept first cell, so the plot keeps its
+//! legend. Returns whether it moved it: a legend the user had taken out of every layout stays out.
 bool rescueLegend(QCPLayoutGrid& layout, const QPointer<QCPLayoutElement>& legend, int rows,
                   int columns)
 {
     if (!legend)
+        return false;
+    auto* home = qobject_cast<QCPAxisRect*>(layout.element(0, 0).get());
+    if (!home)
         return false;
     const int oldRows = layout.rowCount();
     const int oldColumns = layout.columnCount();
@@ -242,14 +245,10 @@ bool rescueLegend(QCPLayoutGrid& layout, const QPointer<QCPLayoutElement>& legen
             auto* rect = qobject_cast<QCPAxisRect*>(layout.element(row, column).get());
             if (!rect)
                 continue;
-            const QList<QCPHandle<QCPLayoutElement>> children
-                = rect->insetLayout()->elements(false);
-            for (const QCPHandle<QCPLayoutElement>& child : children)
+            for (const QCPHandle<QCPLayoutElement>& child : rect->insetLayout()->elements(false))
                 if (child.get() == legend.get())
                 {
-                    // The legend stays the plot's: it leaves the rect it cannot stay in, not the
-                    // plot, and the caller adds it to a kept rect.
-                    rect->insetLayout()->release(legend.get());
+                    home->insetLayout()->addElement(legend.get(), Qt::AlignRight | Qt::AlignTop);
                     return true;
                 }
         }
@@ -309,8 +308,8 @@ bool qcp::applyAxisRectGrid(QCPLayoutGrid& layout, int rows, int columns,
         dissolveGroup(group);
     }
 
-    const QPointer<QCPLayoutElement> legend(plot->legend.get());
-    const bool legendWasRescued = rescueLegend(layout, legend, rows, columns);
+    const QPointer<QCPLayoutElement> keptLegend(plot->legend.get());
+    rescueLegend(layout, keptLegend, rows, columns);
 
     // Drop the rects outside the new grid, with everything they own (C1).
     const int oldRows = layout.rowCount();
@@ -347,10 +346,6 @@ bool qcp::applyAxisRectGrid(QCPLayoutGrid& layout, int rows, int columns,
     layout.simplify();
     if (!plot)
         return false;
-
-    if (legendWasRescued && legend && !legend->layout())
-        if (auto* home = qobject_cast<QCPAxisRect*>(layout.element(0, 0).get()))
-            home->insetLayout()->addElement(legend.get(), Qt::AlignRight | Qt::AlignTop);
 
     QList<double> rowStretch;
     rowStretch.reserve(rows);

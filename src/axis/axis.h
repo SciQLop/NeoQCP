@@ -518,6 +518,7 @@ protected:
     virtual void rangeDidChange(const QCPRange& oldRange) override;
 
     // reimplemented virtual methods:
+    virtual void parentPlotInitialized(QCustomPlot* parentPlot) override;
     virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const override;
     virtual void draw(QCPPainter* painter) override;
     // events:
@@ -595,6 +596,9 @@ public:
     virtual void draw(QCPPainter* painter);
     virtual int size();
     void clearCache();
+    //! The plot whose pixel ratio, hints and locale this painter reads: a taken area brings it to
+    //! another one, and the cached labels were measured for the old one.
+    void setParentPlot(QCustomPlot* parentPlot);
 
     QRect axisSelectionBox() const { return mAxisSelectionBox; }
 

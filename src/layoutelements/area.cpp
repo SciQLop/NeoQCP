@@ -266,6 +266,20 @@ QCPCoordinateSystem* qcpSystemOfAxes(QCPAxis* keyAxis, QCPAxis* valueAxis)
 
 /*! \internal
 
+  An area that joins a plot brings its axes with it: an axis made for another plot keeps painters
+  that read the plot they were made in (its pixel ratio, its hints, its locale), and a taken area
+  may join another one.
+*/
+void QCPArea::parentPlotInitialized(QCustomPlot* parentPlot)
+{
+    QCPLayoutElement::parentPlotInitialized(parentPlot);
+    for (QCPAxisBase* axis : allAxesRaw())
+        if (!axis->parentPlot())
+            axis->initializeParentPlot(parentPlot);
+}
+
+/*! \internal
+
   A system its owner deleted directly is still a hole in the list: it goes here, where the list is
   read, so a re-entrant pass never walks over a null and the surviving systems keep their order.
 */

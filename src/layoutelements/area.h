@@ -149,6 +149,7 @@ protected:
     int mNextCycleIndex = 0;
 
     // reimplemented virtual methods:
+    virtual void parentPlotInitialized(QCustomPlot* parentPlot) override;
     virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const override;
     virtual void draw(QCPPainter* painter) override;
 

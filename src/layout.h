@@ -163,6 +163,10 @@ protected:
     //! Set by a destructor that runs user slots, so a slot that deletes this element is refused.
     bool mBeingDestroyed = false;
 
+    //! Detaches \a element from the layout that holds it, leaving it to the plot: a move between
+    //! cells releases first, then the new layout adopts. A layout being destroyed lets go.
+    static void leaveLayoutOf(QCPLayoutElement* element);
+
     // introduced virtual methods:
     virtual int calculateAutoMargin(QCP::MarginSide side);
     virtual void layoutChanged();
@@ -210,14 +214,11 @@ public:
     virtual QCPHandle<QCPLayoutElement> elementAt(int index) const = 0;
     //! takeAt() gives the element away: it leaves this layout and the plot, its plottables and
     //! items going with the rect they draw in, and the caller owns it. A bad index is misuse.
-    Q_INVOKABLE virtual std::unique_ptr<QCPLayoutElement> takeAt(int index);
+    //! Not invokable: a method a script calls cannot hand a pointer back.
+    std::unique_ptr<QCPLayoutElement> takeAt(int index);
     //! take() gives \a element away, found by handle: a dead handle is misuse, an element of
     //! another layout is not taken.
-    Q_INVOKABLE virtual std::unique_ptr<QCPLayoutElement> take(
-        const QCPHandle<QCPLayoutElement>& element);
-    //! Takes \a element out of this layout and leaves it in its plot, layer and content intact: a
-    //! move between cells goes through here. takeAt() gives the ownership away instead.
-    bool release(QCPLayoutElement* element);
+    std::unique_ptr<QCPLayoutElement> take(const QCPHandle<QCPLayoutElement>& element);
     Q_INVOKABLE virtual void simplify();
 
     // non-virtual methods:
@@ -237,6 +238,9 @@ protected:
 
     //! Empties the cell \a index and returns the element raw; the caller drops its links.
     virtual QCPLayoutElement* detachAt(int index) = 0;
+    //! Takes \a element out of this layout and leaves it in the plot, which keeps it: a move
+    //! between cells goes through here, and takeAt() is the one that gives it away.
+    bool release(QCPLayoutElement* element);
     //! Called once \a element has left this layout, whether it was deleted or handed over: a
     //! subclass keeps its own bookkeeping here (a legend rewraps its selection).
     virtual void elementLeft([[maybe_unused]] QCPLayoutElement* element) { }
@@ -258,6 +262,7 @@ private:
     Q_DISABLE_COPY_MOVE(QCPLayout)
     friend class QCPLayoutElement;
     friend class QCustomPlot; // its own walks read the children raw (K8)
+    friend void qcp::detail::removeObject(QCPLayoutElement& element); // releases, then deletes
 };
 
 class QCP_LIB_DECL QCPLayoutGrid : public QCPLayout

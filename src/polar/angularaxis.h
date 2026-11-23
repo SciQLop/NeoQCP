@@ -286,6 +286,7 @@ protected:
     QCPLabelPainterPrivate mLabelPainter;
 
     // reimplemented virtual methods:
+    virtual void parentPlotInitialized(QCustomPlot* parentPlot) override;
     virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const override;
     virtual void draw(QCPPainter* painter) override;
     void markAppearanceDirty() override;

@@ -407,13 +407,19 @@ void QCPAxisRect::leaveThePlot()
         if (QCPGridRhiLayer* grids = plot->gridRhiLayerIfExists())
             for (QCPAxis* axis : axesRaw())
                 grids->unregisterAxis(axis);
+        for (QCPAxis* axis : axesRaw())
+            plot->axisRemoved(axis);
         removeDrawables();
         removeOwnLayers();
     }
-    if (mTitle)
-        mTitle->leaveThePlot();
-    if (mColorScale)
-        mColorScale->leaveThePlot();
+    // The title and the scale belong to the rect, not to the plot it was built in.
+    for (QCPLayerable* decoration : { static_cast<QCPLayerable*>(mTitle.data()),
+                                      static_cast<QCPLayerable*>(mColorScale.data()) })
+        if (decoration)
+        {
+            decoration->leaveThePlot();
+            decoration->setParent(this);
+        }
     QCPLayoutElement::leaveThePlot();
 }
 
@@ -424,20 +430,18 @@ void QCPAxisRect::leaveThePlot()
 */
 void QCPAxisRect::parentPlotInitialized(QCustomPlot* parentPlot)
 {
-    QCPLayoutElement::parentPlotInitialized(parentPlot);
+    QCPArea::parentPlotInitialized(parentPlot);
+    // An inset draws on its own layers: they went with the plot it left, so it makes them again.
+    if (mIsInset && !mOwnLayers.data)
+        makeOwnLayers(qobject_cast<QCPAxisRect*>(mParentLayout ? mParentLayout->parentLayerable()
+                                                               : nullptr));
     for (QCPAxis* axis : axesRaw())
     {
-        if (!axis->parentPlot())
-            axis->initializeParentPlot(parentPlot);
         if (!axis->layer())
             axis->setLayer(QLatin1String("axes"));
         if (QCPGrid* grid = axis->gridRaw())
-        {
-            if (!grid->parentPlot())
-                grid->initializeParentPlot(parentPlot);
             if (!grid->layer())
                 grid->setLayer(QLatin1String("grid"));
-        }
     }
     for (QCPLayerable* decoration : { static_cast<QCPLayerable*>(mTitle.data()),
                                       static_cast<QCPLayerable*>(mColorScale.data()) })
@@ -497,8 +501,10 @@ void QCPAxisRect::removeDrawables()
 
 void QCPAxisRect::detachFromOwners()
 {
-    if (mParentLayout)
-        mParentLayout->release(this);
+    leaveLayoutOf(this);
+    // A slot the sweep below runs may delete the plot, which would delete this rect as one of its
+    // children while it is being destroyed.
+    setParent(nullptr);
 }
 
 /*!

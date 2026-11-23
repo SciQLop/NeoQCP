@@ -540,3 +540,126 @@ void TestQCPLayout::aDeadHandleIsMisuse()
   QVERIFY(!taken);
   QCOMPARE(gMisuses, 1);
 }
+
+// The shorthand handles name the default rect's axes: they are empty once that rect is taken.
+void TestQCPLayout::aTakenDefaultRectEmptiesThePlotsAxisShorthands()
+{
+  QCPAxisRect* rect = mPlot->axisRect().get();
+  QVERIFY(mPlot->xAxis && mPlot->yAxis && mPlot->xAxis2 && mPlot->yAxis2);
+
+  std::unique_ptr<QCPLayoutElement> taken = mPlot->plotLayout()->takeAt(0);
+
+  QCOMPARE(taken.get(), static_cast<QCPLayoutElement*>(rect));
+  QVERIFY(!mPlot->xAxis);
+  QVERIFY(!mPlot->yAxis);
+  QVERIFY(!mPlot->xAxis2);
+  QVERIFY(!mPlot->yAxis2);
+  taken.reset();
+}
+
+// A rect's title and its own colour scale belong to the rect, not to the plot: taking the rect
+// takes them, and the plot's death leaves them to it.
+void TestQCPLayout::aTakenRectKeepsItsTitleAndColourScale()
+{
+  auto* rect = new QCPAxisRect(mPlot, true);
+  rect->setTitle(QStringLiteral("kept"));
+  const QCPHandle<QCPColorScale> scale = rect->colorScale();
+  QVERIFY(scale);
+  QVERIFY(mPlot->plotLayout()->addElement(1, 0, rect));
+
+  std::unique_ptr<QCPLayoutElement> taken = mPlot->plotLayout()->takeAt(1);
+  QVERIFY(taken);
+  QCOMPARE(rect->titleElement().get()->parent(), static_cast<QObject*>(rect));
+  QCOMPARE(scale->parent(), static_cast<QObject*>(rect));
+
+  delete mPlot;
+  mPlot = nullptr;
+
+  QVERIFY(rect->titleElement().get());
+  QVERIFY(scale);
+  taken.reset();
+}
+
+// A press on an axis whose rect leaves before the release does not click it.
+void TestQCPLayout::aTakenAxisDoesNotClick()
+{
+  mPlot->resize(400, 300);
+  mPlot->replot();
+  QCPAxisRect* rect = mPlot->axisRect().get();
+  int clicks = 0;
+  connect(mPlot, &QCustomPlot::axisClick, this,
+          [&clicks](QCPAxis*, QCPAxis::SelectablePart, QMouseEvent*) { ++clicks; });
+  const QPoint onAxis(rect->rect().center().x(), rect->rect().bottom());
+
+  QTest::mousePress(mPlot, Qt::LeftButton, Qt::NoModifier, onAxis);
+  std::unique_ptr<QCPLayoutElement> taken = mPlot->plotLayout()->takeAt(0);
+  QVERIFY(taken);
+  QTest::mouseRelease(mPlot, Qt::LeftButton, Qt::NoModifier, onAxis);
+
+  QCOMPARE(clicks, 0);
+  taken.reset();
+}
+
+// An inset draws on its own layers, above its container's background: a taken inset that comes
+// back builds them again.
+void TestQCPLayout::aTakenInsetComesBackWithItsOwnLayers()
+{
+  QCPAxisRect* rect = mPlot->axisRect().get();
+  QCPAxisRect* inset = rect->addInset(QRectF(0.1, 0.1, 0.4, 0.4)).get();
+  QVERIFY(inset);
+  QVERIFY2(inset->layer()->name().startsWith(QStringLiteral("inset ")), "the inset made no layers");
+  QVERIFY(inset->layer()->index() > rect->layer()->index());
+  std::unique_ptr<QCPLayoutElement> taken
+      = rect->insetLayout()->take(QCPHandle<QCPLayoutElement>(inset));
+  QVERIFY(taken);
+  QCOMPARE(taken.get(), static_cast<QCPLayoutElement*>(inset));
+  QVERIFY(!inset->layer());
+
+  rect->insetLayout()->addElement(taken.release(), QRectF(0.1, 0.1, 0.4, 0.4));
+  QVERIFY(inset->layout());
+  QVERIFY(inset->layer());
+  QVERIFY2(inset->layer()->name().startsWith(QStringLiteral("inset ")),
+           "the inset came back on a plot layer");
+  QVERIFY(inset->layer()->index() > rect->layer()->index());
+  QVERIFY(inset->layer()->name().endsWith(QStringLiteral("back")));
+  QVERIFY(inset->xAxis()->layer()->name().endsWith(QStringLiteral("axes")));
+  QCPGrid* grid = inset->findChild<QCPGrid*>();
+  QVERIFY(grid);
+  QCOMPARE(grid->layer(), inset->layer());
+}
+
+// A rect taken from one plot joins another: the painter that measured it in the old plot reads the
+// new one, and the old plot's death leaves nothing to it.
+void TestQCPLayout::aTakenRectJoinsAnotherPlot()
+{
+  auto* other = new QCustomPlot;
+  other->resize(300, 200);
+  other->setSelectionTolerance(3);
+  auto* rect = new QCPAxisRect(other, true);
+  QVERIFY(other->plotLayout()->addElement(1, 0, rect));
+
+  mPlot->resize(400, 300);
+  mPlot->setSelectionTolerance(20);
+  std::unique_ptr<QCPLayoutElement> taken = other->plotLayout()->takeAt(1);
+  QVERIFY(taken);
+  QVERIFY(mPlot->plotLayout()->addElement(1, 0, taken.release()));
+
+  QCOMPARE(rect->parentPlot(), mPlot);
+  QCOMPARE(rect->xAxis()->parentPlot(), mPlot);
+  QCPGraph* graph = rect->add<QCPGraph>(std::vector<double> { 0.0, 1.0 },
+                                        std::vector<double> { 0.0, 1.0 }).get();
+  graph->setPen(QPen(Qt::red, 3));
+  graph->rescaleAxes();
+  mPlot->replot();
+  QVERIFY2(redPixels(mPlot->toPixmap()) > 0, "the rect that joined did not draw");
+  // The band the painter measures around the axis is this plot's tolerance, not the one it was
+  // built with.
+  const QPointF belowAxis(rect->rect().center().x(), rect->rect().bottom() + 12);
+  QVERIFY2(rect->xAxis()->selectTest(belowAxis, false) >= 0,
+           "the axis kept the tolerance, and the plot, it was built in");
+
+  delete other;
+  other = nullptr;
+  mPlot->replot();
+  QVERIFY2(redPixels(mPlot->toPixmap()) > 0, "the rect stopped drawing when its old plot died");
+}

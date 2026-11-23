@@ -129,6 +129,9 @@ public:
     //! Draws one label at \a tickPos and returns the rect it covers, in pixels.
     QRectF drawTickLabel(QCPPainter* painter, const QPointF& tickPos, const QString& text);
     void clearCache();
+    //! The plot whose pixel ratio and hints this painter reads: a taken area brings it to another
+    //! one, and the cached labels were measured for the old one.
+    void setParentPlot(QCustomPlot* parentPlot);
 
     // constants that may be used with setMultiplicationSymbol:
     static const QChar SymbolDot;

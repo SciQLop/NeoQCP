@@ -701,12 +701,13 @@ void TestLinkedAxes::rescaleFitsTheUnion()
     QCOMPARE(s.top->xAxis()->range(), QCPRange(0, 10));
     QCOMPARE(gMisuses, 0);
 
-    // A source on a rect taken out of the layout is not walked: its follower fits the link.
+    // A source on a rect held by another layout is not walked: its follower fits the link.
     QCustomPlot plot;
     plot.setAxisRectGrid(2, 1);
     QCPAxisRect* held = plot.axisRect(1, 0).get();
     held->xAxis()->setRescaleMargin(0);
-    QVERIFY(plot.plotLayout()->release(held));
+    QCPLayoutGrid aside;
+    QVERIFY(aside.addElement(0, 0, held));
     plot.axisRect(0, 0)->xAxis()->linkTo(held->xAxis());
     plot.axisRect(0, 0)->line(ramp(0, 8), ramp(0, 1));
     plot.rescaleAxes();

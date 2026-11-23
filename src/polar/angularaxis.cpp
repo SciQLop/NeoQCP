@@ -390,6 +390,17 @@ QCPPolarAxisAngular::SelectablePart QCPPolarAxisAngular::getPartAt(const QPointF
     return spNone;
 }
 
+/*! \internal
+
+  The label painter reads the plot for its pixel ratio and hints: a polar area that joins another
+  plot brings its axes, and they must read the plot they are in now.
+*/
+void QCPPolarAxisAngular::parentPlotInitialized(QCustomPlot* parentPlot)
+{
+    QCPAxisBase::parentPlotInitialized(parentPlot);
+    mLabelPainter.setParentPlot(parentPlot);
+}
+
 /* inherits documentation from base class */
 void QCPPolarAxisAngular::applyDefaultAntialiasingHint(QCPPainter* painter) const
 {
