@@ -232,6 +232,15 @@ constexpr bool aTracerTakesNoRawGraphArgument()
 {
     return !requires(Tracer& tracer, QCPGraph* graph) { tracer.setGraph(graph); };
 }
+
+// The locator names its plottable through a handle, both to hold it and to ask about one key.
+template <typename Locator>
+constexpr bool aLocatorTakesNoRawPlottable()
+{
+    return !requires(Locator& locator, QCPPlottable* plottable) {
+        locator.setPlottable(plottable);
+    } && !requires(Locator& locator, QCPPlottable* plottable) { locator.locateAtKey(plottable, 1.0); };
+}
 } // namespace
 
 static_assert(!RawPointerMakesAHandle<QCPAxis>);
@@ -1118,7 +1127,7 @@ void TestHandle::thePlottablesHandOutHandles()
     QCOMPARE(map->colorScale().get(), scale);
 
     QCPDataLocator locator;
-    locator.setPlottable(graph);
+    locator.setPlottable(QCPHandle<QCPPlottable>(graph));
     QCOMPARE(locator.plottable().get(), static_cast<QCPPlottable*>(graph));
     QVERIFY(!locator.hitPlottable());
     QVERIFY(graph->dependentLayers().isEmpty());
@@ -2470,7 +2479,7 @@ void TestHandle::everyGetterChainsItsOwnSetters()
     plot.yAxis->setRange(0, 10);
     plot.replot();
     QCPDataLocator locator;
-    locator.setPlottable(graph.get());
+    locator.setPlottable(graph);
     QVERIFY(locator.locate(graph->coordsToPixels(5.0, 5.0)));
     locator.plottable().setName(QStringLiteral("located"));
     locator.hitPlottable().setName(QStringLiteral("hit"));
@@ -3138,4 +3147,39 @@ void TestHandle::aTracerTakesAHandleGraph()
     tracer->setGraph(nullptr);
     QVERIFY(!tracer->graph());
     QCOMPARE(gMisuses, 1);
+}
+
+void TestHandle::aDataLocatorTakesHandles()
+{
+    static_assert(aLocatorTakesNoRawPlottable<QCPDataLocator>());
+
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    auto graph = plot.addGraph();
+    graph->addData(1.0, 2.0);
+    graph->addData(2.0, 3.0);
+    QCPDataLocator locator;
+    locator.setPlottable(graph);
+    QCOMPARE(gMisuses, 0);
+    QVERIFY(locator.plottable() == graph.get());
+
+    QCPHandle<QCPGraph> deadGraph;
+    {
+        auto other = std::make_unique<QCustomPlot>();
+        deadGraph = other->addGraph();
+    }
+    QVERIFY(!deadGraph);
+
+    locator.setPlottable(deadGraph);
+    QCOMPARE(gMisuses, 1);
+    QVERIFY2(locator.plottable() == graph.get(), "a dead handle replaced the held plottable");
+
+    QVERIFY(!locator.locateAtKey(deadGraph, 1.0));
+    QCOMPARE(gMisuses, 2);
+    QVERIFY2(locator.plottable() == graph.get(), "a refused lookup changed the held plottable");
+
+    QVERIFY(locator.locateAtKey(graph, 1.0));
+    locator.setPlottable(nullptr);
+    QVERIFY(!locator.plottable());
+    QCOMPARE(gMisuses, 2);
 }

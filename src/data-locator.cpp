@@ -10,16 +10,17 @@
 
 QCPPlottableOps<QCPPlottable> QCPDataLocator::plottable() const
 {
-    return QCPPlottableOps<QCPPlottable>(mPlottable);
+    return qcp::makeHandle<QCPPlottableOps<QCPPlottable>>(mPlottable);
 }
 
 QCPPlottableOps<QCPPlottable> QCPDataLocator::hitPlottable() const
 {
-    return QCPPlottableOps<QCPPlottable>(mHitPlottable);
+    return qcp::makeHandle<QCPPlottableOps<QCPPlottable>>(mHitPlottable);
 }
 
-void QCPDataLocator::setPlottable(QCPPlottable* plottable)
+void QCPDataLocator::setPlottable(const QCPHandle<QCPPlottable>& plottable)
 {
+    QCP_CHECK_OR_RETURN(plottable.isUnset() || plottable, "the plottable handle is dead");
     mPlottable = plottable;
     mHitPlottable = nullptr;
     mValid = false;
@@ -37,15 +38,15 @@ bool QCPDataLocator::locate(const QPointF& pixelPos)
         return false;
 
     // Try specific types in order (derived before base where needed)
-    if (qobject_cast<QCPCurve*>(mPlottable))
+    if (qobject_cast<QCPCurve*>(mPlottable.get()))
         return locateCurve(pixelPos);
-    if (qobject_cast<QCPColorMap2*>(mPlottable))
+    if (qobject_cast<QCPColorMap2*>(mPlottable.get()))
         return locateColorMap2(pixelPos);
-    if (qobject_cast<QCPColorMap*>(mPlottable))
+    if (qobject_cast<QCPColorMap*>(mPlottable.get()))
         return locateColorMap(pixelPos);
-    if (qobject_cast<QCPHistogram2D*>(mPlottable))
+    if (qobject_cast<QCPHistogram2D*>(mPlottable.get()))
         return locateHistogram2D(pixelPos);
-    if (qobject_cast<QCPGraph*>(mPlottable))
+    if (qobject_cast<QCPGraph*>(mPlottable.get()))
         return locateGraph(pixelPos);
 
     return false;
@@ -53,7 +54,7 @@ bool QCPDataLocator::locate(const QPointF& pixelPos)
 
 bool QCPDataLocator::locateCurve(const QPointF& pixelPos)
 {
-    auto* curve = qobject_cast<QCPCurve*>(mPlottable);
+    auto* curve = qobject_cast<QCPCurve*>(mPlottable.get());
     QVariant details;
     double dist = curve->selectTest(pixelPos, false, &details);
     if (dist < 0)
@@ -75,7 +76,7 @@ bool QCPDataLocator::locateCurve(const QPointF& pixelPos)
 
 bool QCPDataLocator::locateColorMap(const QPointF& pixelPos)
 {
-    auto* cm = qobject_cast<QCPColorMap*>(mPlottable);
+    auto* cm = qobject_cast<QCPColorMap*>(mPlottable.get());
     double key, value;
     cm->pixelsToCoords(pixelPos, key, value);
 
@@ -101,7 +102,7 @@ bool QCPDataLocator::locateColorMap(const QPointF& pixelPos)
 
 bool QCPDataLocator::locateColorMap2(const QPointF& pixelPos)
 {
-    auto* cm2 = qobject_cast<QCPColorMap2*>(mPlottable);
+    auto* cm2 = qobject_cast<QCPColorMap2*>(mPlottable.get());
     double key, value;
     cm2->pixelsToCoords(pixelPos, key, value);
 
@@ -134,7 +135,7 @@ bool QCPDataLocator::locateColorMap2(const QPointF& pixelPos)
 
 bool QCPDataLocator::locateHistogram2D(const QPointF& pixelPos)
 {
-    auto* hist = qobject_cast<QCPHistogram2D*>(mPlottable);
+    auto* hist = qobject_cast<QCPHistogram2D*>(mPlottable.get());
     auto* mapData = hist->pipeline().result();
     if (!mapData || mapData->isEmpty())
         return false;
@@ -160,7 +161,7 @@ bool QCPDataLocator::locateHistogram2D(const QPointF& pixelPos)
 
 bool QCPDataLocator::locateGraph(const QPointF& pixelPos)
 {
-    auto* mg = qobject_cast<QCPGraph*>(mPlottable);
+    auto* mg = qobject_cast<QCPGraph*>(mPlottable.get());
     QVariant details;
     double dist = mg->selectTest(pixelPos, false, &details);
     if (dist < 0)
@@ -180,8 +181,12 @@ bool QCPDataLocator::locateGraph(const QPointF& pixelPos)
     return true;
 }
 
-bool QCPDataLocator::locateAtKey(QCPPlottable* plottable, double key, double value)
+bool QCPDataLocator::locateAtKey(const QCPHandle<QCPPlottable>& plottableHandle, double key,
+                                 double value)
 {
+    QCP_CHECK_OR_RETURN(plottableHandle.isUnset() || plottableHandle,
+                        "the plottable handle is dead", false);
+    QCPPlottable* const plottable = plottableHandle.get();
     mValid = false;
     mKey = 0;
     mValue = 0;
@@ -194,15 +199,15 @@ bool QCPDataLocator::locateAtKey(QCPPlottable* plottable, double key, double val
     if (!mPlottable)
         return false;
 
-    if (qobject_cast<QCPGraph*>(mPlottable))
+    if (qobject_cast<QCPGraph*>(mPlottable.get()))
         return locateGraphAtKey(key);
     if (!std::isnan(value))
     {
-        if (qobject_cast<QCPColorMap2*>(mPlottable))
+        if (qobject_cast<QCPColorMap2*>(mPlottable.get()))
             return locateColorMap2AtKey(key, value);
-        if (qobject_cast<QCPColorMap*>(mPlottable))
+        if (qobject_cast<QCPColorMap*>(mPlottable.get()))
             return locateColorMapAtKey(key, value);
-        if (qobject_cast<QCPHistogram2D*>(mPlottable))
+        if (qobject_cast<QCPHistogram2D*>(mPlottable.get()))
             return locateHistogram2DAtKey(key, value);
     }
 
@@ -211,7 +216,7 @@ bool QCPDataLocator::locateAtKey(QCPPlottable* plottable, double key, double val
 
 bool QCPDataLocator::locateGraphAtKey(double key)
 {
-    auto* mg = qobject_cast<QCPGraph*>(mPlottable);
+    auto* mg = qobject_cast<QCPGraph*>(mPlottable.get());
     QCPMultiDataSource* src = mg->dataSource().get();
     if (!src || src->size() == 0 || src->columnCount() == 0)
         return false;
@@ -240,7 +245,7 @@ bool QCPDataLocator::locateGraphAtKey(double key)
 
 bool QCPDataLocator::locateColorMap2AtKey(double key, double value)
 {
-    auto* cm2 = qobject_cast<QCPColorMap2*>(mPlottable);
+    auto* cm2 = qobject_cast<QCPColorMap2*>(mPlottable.get());
     QCPDataSource2D* src = cm2->dataSource().get();
     if (!src || src->xSize() == 0 || src->ySize() == 0)
         return false;
@@ -277,7 +282,7 @@ bool QCPDataLocator::locateColorMap2AtKey(double key, double value)
 
 bool QCPDataLocator::locateColorMapAtKey(double key, double value)
 {
-    auto* cm = qobject_cast<QCPColorMap*>(mPlottable);
+    auto* cm = qobject_cast<QCPColorMap*>(mPlottable.get());
     QCPColorMapData* mapData = cm->data().get();
     if (!mapData || mapData->isEmpty())
         return false;
@@ -307,7 +312,7 @@ bool QCPDataLocator::locateColorMapAtKey(double key, double value)
 
 bool QCPDataLocator::locateHistogram2DAtKey(double key, double value)
 {
-    auto* hist = qobject_cast<QCPHistogram2D*>(mPlottable);
+    auto* hist = qobject_cast<QCPHistogram2D*>(mPlottable.get());
     auto* mapData = hist->pipeline().result();
     if (!mapData || mapData->isEmpty())
         return false;

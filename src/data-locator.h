@@ -14,9 +14,13 @@ class QCP_LIB_DECL QCPDataLocator
 public:
     QCPDataLocator() = default;
 
-    void setPlottable(QCPPlottable* plottable);
+    //! Holds \a plottable as the one locate() walks; a null handle leaves the locator empty. A dead
+    //! handle is refused as misuse, and the held one stays.
+    void setPlottable(const QCPHandle<QCPPlottable>& plottable);
     bool locate(const QPointF& pixelPos);
-    bool locateAtKey(QCPPlottable* plottable, double key,
+    //! Looks \a plottable up at \a key (and \a value, for a colour map) without changing what the
+    //! locator holds. A dead handle is refused as misuse, and finds nothing.
+    bool locateAtKey(const QCPHandle<QCPPlottable>& plottable, double key,
                      double value = std::numeric_limits<double>::quiet_NaN());
 
     bool isValid() const { return mValid; }
@@ -36,8 +40,8 @@ public:
     QCPPlottableOps<QCPPlottable> hitPlottable() const;
 
 private:
-    QCPPlottable* mPlottable = nullptr;
-    QCPPlottable* mHitPlottable = nullptr;
+    QCPHandle<QCPPlottable> mPlottable;
+    QCPHandle<QCPPlottable> mHitPlottable;
     bool mValid = false;
     double mKey = 0;
     double mValue = 0;

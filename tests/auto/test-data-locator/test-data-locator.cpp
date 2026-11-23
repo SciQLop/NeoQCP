@@ -25,7 +25,7 @@ void TestDataLocator::locateOnGraph()
     QPointF pixelPos = graph->coordsToPixels(5.0, 5.0);
 
     QCPDataLocator locator;
-    locator.setPlottable(graph);
+    locator.setPlottable(QCPHandle<QCPPlottable>(graph));
     bool found = locator.locate(pixelPos);
 
     QVERIFY(found);
@@ -49,7 +49,7 @@ void TestDataLocator::locateOnAOneColumnMultiGraph()
     QPointF pixelPos = g2->coordsToPixels(5.0, 8.0);
 
     QCPDataLocator locator;
-    locator.setPlottable(g2);
+    locator.setPlottable(QCPHandle<QCPPlottable>(g2));
     bool found = locator.locate(pixelPos);
 
     QVERIFY(found);
@@ -71,7 +71,7 @@ void TestDataLocator::locateOnCurve()
     QPointF pixelPos = curve->coordsToPixels(4.0, 6.0);
 
     QCPDataLocator locator;
-    locator.setPlottable(curve);
+    locator.setPlottable(QCPHandle<QCPPlottable>(curve));
     bool found = locator.locate(pixelPos);
 
     QVERIFY(found);
@@ -96,7 +96,7 @@ void TestDataLocator::locateOnColorMap()
     QPointF pixelPos = colorMap->coordsToPixels(cellKey, cellValue);
 
     QCPDataLocator locator;
-    locator.setPlottable(colorMap);
+    locator.setPlottable(QCPHandle<QCPPlottable>(colorMap));
     bool found = locator.locate(pixelPos);
 
     QVERIFY(found);
@@ -111,7 +111,7 @@ void TestDataLocator::locateOnEmptyPlottable()
     mPlot->replot();
 
     QCPDataLocator locator;
-    locator.setPlottable(graph);
+    locator.setPlottable(QCPHandle<QCPPlottable>(graph));
     bool found = locator.locate(QPointF(200, 150));
 
     QVERIFY(!found);
@@ -148,7 +148,7 @@ void TestDataLocator::locateOnMultiGraphSelectsClosestComponent()
     QPointF pixelNearComp1 = mg->coordsToPixels(2.0, -30.0);
 
     QCPDataLocator locator;
-    locator.setPlottable(mg);
+    locator.setPlottable(QCPHandle<QCPPlottable>(mg));
     bool found = locator.locate(pixelNearComp1);
 
     QVERIFY(found);
@@ -164,6 +164,6 @@ void TestDataLocator::locateAtKeyOnAMultiGraphWithoutColumns()
     QCOMPARE(mg->dataSource()->columnCount(), 0);
 
     QCPDataLocator locator;
-    QVERIFY(!locator.locateAtKey(mg, 2.0));
+    QVERIFY(!locator.locateAtKey(QCPHandle<QCPPlottable>(mg), 2.0));
     QVERIFY(!locator.isValid());
 }
