@@ -22,6 +22,10 @@ private slots:
   void aTakenRectKeepsItsTitleAndColourScale();
   void aTakenAxisDoesNotClick();
   void aTakenInsetComesBackWithItsOwnLayers();
+  void aTakenInsetKeepsItsInnerInsetAbove();
+  void aTakenRectKeepsItsInsetStackInAnotherPlot();
+  void aTakenRectKeepsTheBarOfItsColorScale();
+  void aTakenColorScaleKeepsItsBar();
   void aTakenRectJoinsAnotherPlot();
   void debugExpectationIgnoresSignatureSpelling();
   

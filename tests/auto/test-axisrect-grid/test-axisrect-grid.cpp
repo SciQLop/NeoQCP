@@ -676,3 +676,27 @@ void TestAxisRectGrid::aGroupSignalWaitsForTheGrid()
     QVERIFY(fired);
     QCOMPARE(gMisuses, 0);
 }
+
+// The legend sits in a rect the new grid drops, and no kept cell is left to rescue it into: it goes
+// down with its rect, and nothing of the plot keeps pointing at it.
+void TestAxisRectGrid::aLegendWithNoKeptCellGoesWithItsDroppedRect()
+{
+    const QPointer<QCPLegend> legend = mPlot->legend.get();
+    QVERIFY(legend);
+
+    mPlot->setAxisRectGrid(1, 2);
+    QCPAxisRect* dropped = mPlot->axisRect(0, 1).get();
+    QVERIFY(dropped);
+    dropped->insetLayout()->addElement(legend.get(), Qt::AlignRight | Qt::AlignTop);
+    QCOMPARE(legend->layout(), dropped->insetLayout().get());
+
+    QVERIFY(mPlot->plotLayout()->removeAt(0)); // the kept cell goes: there is no home to rescue into
+    const int before = gMisuses;
+    mPlot->setAxisRectGrid(1, 1);
+
+    QVERIFY2(!legend, "the legend outlived the only rect that held it");
+    QVERIFY(!mPlot->legend);
+    QCOMPARE(gMisuses, before);
+    mPlot->replot();
+    QCOMPARE(mPlot->axisRectCount(), 1);
+}

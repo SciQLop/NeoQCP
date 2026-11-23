@@ -663,3 +663,100 @@ void TestQCPLayout::aTakenRectJoinsAnotherPlot()
   mPlot->replot();
   QVERIFY2(redPixels(mPlot->toPixmap()) > 0, "the rect stopped drawing when its old plot died");
 }
+
+// An inset holding an inset comes back with the inner one still above it: a parent places its stack
+// before its children place theirs above it.
+void TestQCPLayout::aTakenInsetKeepsItsInnerInsetAbove()
+{
+  QCPAxisRect* rect = mPlot->axisRect().get();
+  QCPAxisRect* outer = rect->addInset(QRectF(0.05, 0.05, 0.9, 0.9)).get();
+  QCPAxisRect* inner = outer->addInset(QRectF(0.3, 0.3, 0.4, 0.4)).get();
+  QVERIFY2(inner->layer()->index() > outer->layer()->index(),
+           "the inner inset started under the inset that holds it");
+
+  std::unique_ptr<QCPLayoutElement> taken
+      = rect->insetLayout()->take(QCPHandle<QCPLayoutElement>(outer));
+  QVERIFY(taken);
+  rect->insetLayout()->addElement(taken.release(), QRectF(0.05, 0.05, 0.9, 0.9));
+
+  QVERIFY2(outer->layer()->name().startsWith(QStringLiteral("inset ")),
+           "the inset came back on a plot layer");
+  QVERIFY2(inner->layer()->name().startsWith(QStringLiteral("inset ")),
+           "the inner inset came back on a plot layer");
+  QVERIFY2(inner->layer()->index() > outer->layer()->index(),
+           "the inner inset draws under the inset that holds it");
+  QCOMPARE(gMisuses, 0);
+}
+
+// The same stack survives a move to another plot: the rect places its insets' layers against the
+// plot it joins, and the plot it left dies without them.
+void TestQCPLayout::aTakenRectKeepsItsInsetStackInAnotherPlot()
+{
+  auto* other = new QCustomPlot;
+  auto* rect = new QCPAxisRect(mPlot, true);
+  QVERIFY(mPlot->plotLayout()->addElement(1, 0, rect));
+  QCPAxisRect* outer = rect->addInset(QRectF(0.05, 0.05, 0.9, 0.9)).get();
+  QCPAxisRect* inner = outer->addInset(QRectF(0.3, 0.3, 0.4, 0.4)).get();
+
+  std::unique_ptr<QCPLayoutElement> taken = mPlot->plotLayout()->takeAt(1);
+  QVERIFY(taken);
+  QVERIFY(other->plotLayout()->addElement(1, 0, taken.release()));
+  other->resize(300, 200);
+
+  QCOMPARE(outer->parentPlot(), static_cast<QCustomPlot*>(other));
+  QVERIFY2(outer->layer()->name().startsWith(QStringLiteral("inset ")),
+           "the inset drew on a plot layer in the plot it joined");
+  QVERIFY2(inner->layer()->index() > outer->layer()->index(),
+           "the inner inset draws under the inset that holds it");
+
+  delete mPlot;
+  mPlot = nullptr;
+  other->replot();
+  delete other;
+  QCOMPARE(gMisuses, 0);
+}
+
+// The bar of a colour scale belongs to the scale: it survives the plot the scale was made in, and it
+// joins the next plot the scale's rect goes to.
+void TestQCPLayout::aTakenRectKeepsTheBarOfItsColorScale()
+{
+  mPlot->resize(400, 300);
+  auto* other = new QCustomPlot;
+  auto* rect = new QCPAxisRect(mPlot, true);
+  QVERIFY(mPlot->plotLayout()->addElement(1, 0, rect));
+  const QCPHandle<QCPColorScale> scale = rect->colorScale();
+  QVERIFY(scale);
+
+  std::unique_ptr<QCPLayoutElement> taken = mPlot->plotLayout()->takeAt(1);
+  QVERIFY(taken);
+  QVERIFY(other->plotLayout()->addElement(1, 0, taken.release()));
+  other->resize(300, 200);
+
+  delete mPlot;
+  mPlot = nullptr;
+
+  QVERIFY2(scale->axis(), "the scale lost its bar with the plot it left");
+  QCOMPARE(scale->axis()->parentPlot(), static_cast<QCustomPlot*>(other));
+  QCOMPARE(scale->axis()->layer()->parentPlot(), static_cast<QCustomPlot*>(other));
+  other->replot();
+  delete other;
+  QCOMPARE(gMisuses, 0);
+}
+
+// A scale taken out of a layout on its own keeps its bar the same way.
+void TestQCPLayout::aTakenColorScaleKeepsItsBar()
+{
+  const QCPHandle<QCPColorScale> scale = mPlot->add<QCPColorScale>(0, 1);
+  QVERIFY(scale);
+  QVERIFY(scale->axis());
+
+  std::unique_ptr<QCPLayoutElement> taken = mPlot->plotLayout()->takeAt(1);
+  QCOMPARE(taken.get(), static_cast<QCPLayoutElement*>(scale.get()));
+  delete mPlot;
+  mPlot = nullptr;
+
+  QVERIFY2(scale->axis(), "the scale lost its bar with the plot it left");
+  QVERIFY(!scale->axis()->parentPlot());
+  taken.reset();
+  QCOMPARE(gMisuses, 0);
+}

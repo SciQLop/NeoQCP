@@ -22,6 +22,7 @@ private slots:
     void columnsAndRowsAlign();
     void misuseIsRefused();
     void aLegendTheUserTookOutStaysOut();
+    void aLegendWithNoKeptCellGoesWithItsDroppedRect();
     void aDeletedPlotLayoutIsBuiltAgain();
     void aDestroyedSlotMayDeleteTheDroppedRect();
     void aReentrantCallIsRefused();

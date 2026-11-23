@@ -11,6 +11,8 @@ private slots:
     void cleanup();
 
     void areaOwnsItsAxes();
+    void aTakenAreaComesBackWithItsAxes();
+    void aTakenAreaJoinsAnotherPlot();
     void areaLaysOutCentreAndRadius();
     void theAreasAxesHandOutFluentHandles();
     void deletingTheAreaMidDragIsSafe();

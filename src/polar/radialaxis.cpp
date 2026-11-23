@@ -1189,15 +1189,15 @@ void QCPPolarAxisRadial::updateGeometry(const QPointF& center, double radius)
 
   \see setAntialiased
 */
+void QCPPolarAxisRadial::applyDefaultAntialiasingHint(QCPPainter* painter) const
+{
+    applyAntialiasingHint(painter, mAntialiased, QCP::aeAxes);
+}
+
 void QCPPolarAxisRadial::parentPlotInitialized(QCustomPlot* parentPlot)
 {
     QCPAxisBase::parentPlotInitialized(parentPlot);
     mLabelPainter.setParentPlot(parentPlot);
-}
-
-void QCPPolarAxisRadial::applyDefaultAntialiasingHint(QCPPainter* painter) const
-{
-    applyAntialiasingHint(painter, mAntialiased, QCP::aeAxes);
 }
 
 /*! \internal

@@ -213,6 +213,11 @@ Qt::AlignVCenter, label); result += bounds.height() + labelPadding;
   method is called automatically if any parameters have changed that invalidate the cached labels,
   such as font, color, etc. Usually you won't need to call this method manually.
 */
+void QCPLabelPainterPrivate::clearCache()
+{
+    mLabelCache.clear();
+}
+
 /*! \internal
 
   Points this painter at \a parentPlot: the pixel ratio and the hints it reads are that plot's, and
@@ -224,11 +229,6 @@ void QCPLabelPainterPrivate::setParentPlot(QCustomPlot* parentPlot)
         return;
     mParentPlot = parentPlot;
     clearCache();
-}
-
-void QCPLabelPainterPrivate::clearCache()
-{
-    mLabelCache.clear();
 }
 
 /*! \internal

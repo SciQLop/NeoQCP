@@ -118,6 +118,8 @@ public:
     // reimplemented virtual methods:
     virtual void updateLayout(UpdatePhase phase) override;
     virtual QList<QCPHandle<QCPAxisBase>> allAxes() const override;
+    virtual void parentPlotInitialized(QCustomPlot* parentPlot) override;
+    virtual void leaveThePlot() override;
 
 signals:
     void rangeZoomFactorChanged(double rangeZoomFactor);
@@ -144,6 +146,9 @@ protected:
     QCPCoordinateSystem* createSystem(QCPAxisBase* key, QCPAxisBase* value) override;
 
 protected:
+    //! The axes and the grid: the plot's QObject children, which follow the area in and out of a plot.
+    QList<QCPLayerable*> ownedLayerables() const;
+
     // non-property members:
     QCPPolarAxisAngular* mAngularAxis = nullptr;
     QList<QCPPolarAxisRadial*> mRadialAxes;

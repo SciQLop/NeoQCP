@@ -1661,3 +1661,50 @@ void TestPolar::aPolarGraphReportsMismatchedLengths()
     QCOMPARE(graph->dataCount(), 3);
     test_misuse::calls.clear();
 }
+
+// A polar area taken out and added back brings its axes' layers with it: without one they draw
+// nothing, and the area alone is an empty disc.
+void TestPolar::aTakenAreaComesBackWithItsAxes()
+{
+    QCustomPlot plot;
+    auto* area = polarArea(plot);
+    QCPPolarAxisAngular* angular = area->angularAxis().get();
+    QCPPolarAxisRadial* radial = area->radialAxis().get();
+    QCPPolarGrid* grid = area->grid().get();
+    QVERIFY(angular && radial && grid);
+
+    std::unique_ptr<QCPLayoutElement> taken = plot.plotLayout()->takeAt(0);
+    QVERIFY(taken);
+    QVERIFY(!angular->layer());
+    QVERIFY(plot.plotLayout()->addElement(0, 0, taken.release()));
+
+    QVERIFY2(angular->layer(), "the angular axis came back with no layer");
+    QVERIFY2(radial->layer(), "the radial axis came back with no layer");
+    QVERIFY2(grid->layer(), "the grid came back with no layer");
+    QCOMPARE(angular->layer()->parentPlot(), static_cast<QCustomPlot*>(&plot));
+    QCOMPARE(angular->parentPlot(), static_cast<QCustomPlot*>(&plot));
+    settle(plot);
+}
+
+// The other way round: the area joins a second plot, and the first one dies under it. Its label
+// painter reads the plot it is in now, not the one it was measured in.
+void TestPolar::aTakenAreaJoinsAnotherPlot()
+{
+    auto* first = new QCustomPlot;
+    auto* other = new QCustomPlot;
+    auto* area = polarArea(*first);
+
+    std::unique_ptr<QCPLayoutElement> taken = first->plotLayout()->takeAt(0);
+    QVERIFY(taken);
+    other->plotLayout()->clear();
+    QVERIFY(other->plotLayout()->addElement(0, 0, taken.release()));
+    other->resize(300, 200);
+
+    delete first;
+    settle(*other);
+
+    QCOMPARE(area->angularAxis()->parentPlot(), static_cast<QCustomPlot*>(other));
+    QVERIFY(area->angularAxis()->layer());
+    QVERIFY(area->radialAxis()->layer());
+    delete other;
+}

@@ -171,6 +171,8 @@ protected:
     //! Deletes the inset layout now. A subclass calls it before it drops what its plot still has to
     //! deliver: the elements leaving the layout emit. The destructor calls it if nobody did.
     void destroyInsetLayout();
+    //! Gives every axis of this area the plot it joined, when it has none yet.
+    void initializeAxes(QCustomPlot* parentPlot);
 
 private:
     void detachFromSystem(QCPCoordinateSystem* system);

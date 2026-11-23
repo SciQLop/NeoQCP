@@ -203,6 +203,17 @@ QCPColorScale::~QCPColorScale()
 
 /*! \internal
 
+  The bar is the scale's own axis rect: it takes the plot the scale joined.
+*/
+void QCPColorScale::parentPlotInitialized(QCustomPlot* parentPlot)
+{
+    QCPLayoutElement::parentPlotInitialized(parentPlot);
+    if (mAxisRect && !mAxisRect->parentPlot())
+        mAxisRect->initializeParentPlot(parentPlot);
+}
+
+/*! \internal
+
   A scale that leaves the plot takes its users off it, as its destructor does: a colour map reads the
   gradient, range and scale of the scale it is attached to, and a scale in the user's hands is no
   longer the plot's to offer.
@@ -764,6 +775,9 @@ QCPColorScaleAxisRectPrivate::QCPColorScaleAxisRectPrivate(QCPColorScale* parent
         , mGradientImageInvalidated(true)
 {
     setParentLayerable(parentColorScale);
+    // The bar is the scale's, not the plot's: a scale taken out of the plot keeps it, and a scale
+    // that leaves asks it to leave with the rest of what it owns.
+    setParent(parentColorScale);
     setMinimumMargins(QMargins(0, 0, 0, 0));
     const QList<QCPAxis::AxisType> allAxisTypes = QList<QCPAxis::AxisType>()
         << QCPAxis::atBottom << QCPAxis::atTop << QCPAxis::atLeft << QCPAxis::atRight;

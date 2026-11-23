@@ -296,6 +296,50 @@ QCPCoordinateSystem* QCPPolarArea::systemToAddTo()
     return system;
 }
 
+/*! \internal
+
+  The axes and the grid are the plot's QObject children: an area that leaves its plot takes them out
+  with it, or they would keep drawing in a plot the area no longer belongs to.
+*/
+QList<QCPLayerable*> QCPPolarArea::ownedLayerables() const
+{
+    QList<QCPLayerable*> parts { mAngularAxis, mGrid };
+    for (QCPPolarAxisRadial* axis : mRadialAxes)
+        parts.append(axis);
+    return parts;
+}
+
+/* inherits documentation from base class */
+void QCPPolarArea::leaveThePlot()
+{
+    for (QCPLayerable* part : ownedLayerables())
+        if (part)
+        {
+            part->leaveThePlot();
+            // The plot was their QObject parent: with it gone they belong to the area that draws them,
+            // or deleting the plot they left would delete them under a moved area.
+            part->setParent(this);
+        }
+    QCPArea::leaveThePlot();
+}
+
+/* inherits documentation from base class */
+void QCPPolarArea::parentPlotInitialized(QCustomPlot* parentPlot)
+{
+    QCPArea::parentPlotInitialized(parentPlot);
+    // A taken area brings its axes and grid back: they are made once with it and join the plot it
+    // joins, on the layer a fresh one would land on.
+    for (QCPLayerable* part : ownedLayerables())
+    {
+        if (!part)
+            continue;
+        if (!part->parentPlot())
+            part->initializeParentPlot(parentPlot);
+        if (!part->layer())
+            part->setLayer(parentPlot->currentLayer().get());
+    }
+}
+
 /* inherits documentation from base class */
 void QCPPolarArea::updateLayout(UpdatePhase phase)
 {

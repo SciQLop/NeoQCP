@@ -26,10 +26,10 @@ PATTERNS = (
     r"\bnew (?:QCPAxisRect|QCPColorScale|QCPTextElement|QCPGraph|QCPItem\w+)\b",
     r"\bsetupFullAxesBox\b",
     # The raw-pointer spellings of take() and takeAt() that 3.0 replaced: an element leaves with its
-    # ownership, so the call takes a handle, returns a unique_ptr, and is no longer invokable.
-    r"(?:->|\.)take\(\s*[A-Za-z_]\w*\s*\)",
+    # ownership, so the call takes a handle, returns a unique_ptr, and is no longer invokable. A bare
+    # `take(name)` is not one of them: that is how a handle is spelled now.
     r"\bdelete\s+[^;]*\btakeAt\(",
-    r"QCPLayoutElement\s*\*\s*\w+\s*=\s*[^;]*\btakeAt\(",
+    r"QCPLayoutElement\s*\*\s*\w+\s*=\s*[^;]*\btake(?:At)?\(",
 )
 
 EXCEPTIONS = (

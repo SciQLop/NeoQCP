@@ -430,11 +430,22 @@ void QCPAxisRect::leaveThePlot()
 */
 void QCPAxisRect::parentPlotInitialized(QCustomPlot* parentPlot)
 {
-    QCPArea::parentPlotInitialized(parentPlot);
-    // An inset draws on its own layers: they went with the plot it left, so it makes them again.
+    // Its own axes first: an inset places its stack by them, and they need a plot to change layer.
+    initializeAxes(parentPlot);
+    // An inset draws on its own layers: they went with the plot it left, so it makes them again, and
+    // it makes them before its children initialise: a child places its stack above its parent's, so
+    // a parent that placed its own afterwards would cover it. An inset that cannot make its stack
+    // (makeOwnLayers reports the misuse) stops claiming to be one, and its axes take the plot's
+    // layers like a rect's.
     if (mIsInset && !mOwnLayers.data)
-        makeOwnLayers(qobject_cast<QCPAxisRect*>(mParentLayout ? mParentLayout->parentLayerable()
-                                                               : nullptr));
+    {
+        auto* container
+            = qobject_cast<QCPAxisRect*>(mParentLayout ? mParentLayout->parentLayerable() : nullptr);
+        if (!makeOwnLayers(container))
+            mIsInset = false;
+    }
+    // The elements it holds come last: their stacks go above this one.
+    QCPLayoutElement::parentPlotInitialized(parentPlot);
     for (QCPAxis* axis : axesRaw())
     {
         if (!axis->layer())

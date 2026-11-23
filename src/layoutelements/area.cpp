@@ -273,6 +273,15 @@ QCPCoordinateSystem* qcpSystemOfAxes(QCPAxis* keyAxis, QCPAxis* valueAxis)
 void QCPArea::parentPlotInitialized(QCustomPlot* parentPlot)
 {
     QCPLayoutElement::parentPlotInitialized(parentPlot);
+    initializeAxes(parentPlot);
+}
+
+/*! \internal
+
+  Gives every axis of this area the plot it joined, when it has none yet.
+*/
+void QCPArea::initializeAxes(QCustomPlot* parentPlot)
+{
     for (QCPAxisBase* axis : allAxesRaw())
         if (!axis->parentPlot())
             axis->initializeParentPlot(parentPlot);
