@@ -456,9 +456,9 @@ void TestItemSystem::deletingThePolarAreaLeavesItsItemsInert()
     QCOMPARE(text->position->area(), static_cast<QCPArea*>(area));
     QVERIFY2(redInkNear(mPlot, text->position->pixelPosition()) > 0, "the item was never painted");
 
-    QCPLayoutElement* taken = area;
-    QVERIFY(mPlot->plotLayout()->takeAt(1) == taken);
-    delete taken;
+    std::unique_ptr<QCPLayoutElement> taken = mPlot->plotLayout()->takeAt(1);
+    QCOMPARE(taken.get(), static_cast<QCPLayoutElement*>(area));
+    taken.reset();
     QVERIFY(!text->position->system());
     QVERIFY(!text->position->area());
     QCOMPARE(text->position->pixelPosition(), QPointF(0, 0));

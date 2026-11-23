@@ -838,7 +838,7 @@ void TestAlignmentGroup::anElementPutBackInItsLayoutIsWatched()
     QVERIFY(QTest::qWaitForWindowExposed(window.data()));
     // Grouped while out of its layout: the plot has nothing aligned in its tree at that moment.
     QCPAxisRect* rect = b->axisRect();
-    QVERIFY(b->plotLayout()->take(rect));
+    QVERIFY(b->plotLayout()->release(rect));
     const auto group = QCPAlignmentGroup::create({ a->axisRect(), rect });
     QVERIFY(group);
     QVERIFY(b->plotLayout()->addElement(0, 0, rect));

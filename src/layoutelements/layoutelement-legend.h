@@ -301,8 +301,6 @@ public:
     bool hasItem(QCPLegendItem* item) const;
     bool hasItemWithPlottable(const QCPPlottable* plottable) const;
     Q_INVOKABLE bool addItem(QCPLegendItem* item);
-    // An item leaving can take the last selected one with it: selectedParts may move.
-    QCPLayoutElement* takeAt(int index) override;
     Q_INVOKABLE bool removeItem(int index);
     bool removeItem(QCPLegendItem* item);
     Q_INVOKABLE void clearItems();
@@ -341,6 +339,9 @@ protected:
 
     // reimplemented virtual methods:
     virtual void parentPlotInitialized(QCustomPlot* parentPlot) override;
+    virtual void leaveThePlot() override;
+    //! An item leaving can take the last selected one with it: selectedParts may move.
+    virtual void elementLeft(QCPLayoutElement* element) override;
     virtual QCP::Interaction selectionCategory() const override;
     virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const override;
     virtual void draw(QCPPainter* painter) override;

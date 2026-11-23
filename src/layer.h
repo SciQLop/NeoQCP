@@ -368,6 +368,10 @@ protected:
 
     // introduced virtual methods:
     virtual void parentPlotInitialized(QCustomPlot* parentPlot);
+    //! Takes this layerable, and every layerable it owns, out of its plot: the QObject children
+    //! first, then the layer, the mouse grab and the plot link. Nothing signals, so the caller may
+    //! keep the object.
+    virtual void leaveThePlot();
     virtual QCP::Interaction selectionCategory() const;
     virtual QRect clipRect() const;
     virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const = 0;

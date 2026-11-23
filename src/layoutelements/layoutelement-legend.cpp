@@ -1093,13 +1093,24 @@ bool QCPLegend::addItem(QCPLegendItem* item)
     return true;
 }
 
-QCPLayoutElement* QCPLegend::takeAt(int index)
+void QCPLegend::elementLeft(QCPLayoutElement* element)
 {
-    QCPLayoutElement* taken = QCPLayoutGrid::takeAt(index);
+    QCPLayoutGrid::elementLeft(element);
     // Only a set spItems can move on a removal; the scan is skipped otherwise.
-    if (taken && mSelectedParts.testFlag(spItems))
+    if (mSelectedParts.testFlag(spItems))
         noteItemSelection();
-    return taken;
+}
+
+/*! \internal
+
+  A legend that leaves the plot stops being the plot's legend: the handle goes empty, and adding it
+  to a layout again makes it the legend once more (see \ref parentPlotInitialized).
+*/
+void QCPLegend::leaveThePlot()
+{
+    if (mParentPlot && mParentPlot->legend.get() == this)
+        mParentPlot->legend = QCPHandle<QCPLegend>();
+    QCPLayoutGrid::leaveThePlot();
 }
 
 void QCPLegend::noteItemSelection()

@@ -267,8 +267,9 @@ void TestQCPLegend::aRowTakenOutOfItsLegendOutlivesIt()
   mPlot->axisRect()->insetLayout()->addElement(other, Qt::AlignTop | Qt::AlignLeft);
   auto *row = new QCPPlottableLegendItem(other, graph);
   QVERIFY(other->addItem(row));
-  QVERIFY(other->take(row));
-  mPlot->axisRect()->insetLayout()->addElement(row, Qt::AlignBottom | Qt::AlignRight);
+  std::unique_ptr<QCPLayoutElement> taken = other->take(QCPHandle<QCPLayoutElement>(row));
+  QVERIFY(taken);
+  mPlot->axisRect()->insetLayout()->addElement(taken.release(), Qt::AlignBottom | Qt::AlignRight);
 
   delete other.data();
   mPlot->setInteractions(QCP::iSelectLegend);

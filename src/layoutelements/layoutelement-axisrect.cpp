@@ -35,6 +35,7 @@
 #include "../core.h"
 #include "../items/item.h"
 #include "../misuse.h"
+#include "../painting/grid-rhi-layer.h"
 #include "../painting/painter.h"
 #include "../plottables/plottable-colormapped.h"
 #include "../plottables/plottable-graph.h"
@@ -394,6 +395,67 @@ void QCPAxisRect::forgetParentPlot(QCPLayoutElement* element)
 
 /*! \internal
 
+  A rect that leaves the plot gives up what the plot owns through it first: its plottables and the
+  items bound to it (they are deleted from the plot, as when the rect is deleted), the layers of an
+  inset, and the axes the grid layer draws. Then its own title and colour scale leave, and the
+  layerables under it; see \ref QCPLayerable::leaveThePlot.
+*/
+void QCPAxisRect::leaveThePlot()
+{
+    if (QCustomPlot* plot = mParentPlot; plot && !mBeingDestroyed)
+    {
+        if (QCPGridRhiLayer* grids = plot->gridRhiLayerIfExists())
+            for (QCPAxis* axis : axesRaw())
+                grids->unregisterAxis(axis);
+        removeDrawables();
+        removeOwnLayers();
+    }
+    if (mTitle)
+        mTitle->leaveThePlot();
+    if (mColorScale)
+        mColorScale->leaveThePlot();
+    QCPLayoutElement::leaveThePlot();
+}
+
+/*! \internal
+
+  Gives the rect its plot, and the layerables under it theirs, back: the axes and grids, the title
+  and the colour scale are made once with the rect and join the plot again when it is added back.
+*/
+void QCPAxisRect::parentPlotInitialized(QCustomPlot* parentPlot)
+{
+    QCPLayoutElement::parentPlotInitialized(parentPlot);
+    for (QCPAxis* axis : axesRaw())
+    {
+        if (!axis->parentPlot())
+            axis->initializeParentPlot(parentPlot);
+        if (!axis->layer())
+            axis->setLayer(QLatin1String("axes"));
+        if (QCPGrid* grid = axis->gridRaw())
+        {
+            if (!grid->parentPlot())
+                grid->initializeParentPlot(parentPlot);
+            if (!grid->layer())
+                grid->setLayer(QLatin1String("grid"));
+        }
+    }
+    for (QCPLayerable* decoration : { static_cast<QCPLayerable*>(mTitle.data()),
+                                      static_cast<QCPLayerable*>(mColorScale.data()) })
+    {
+        if (!decoration)
+            continue;
+        if (!decoration->parentPlot())
+            decoration->initializeParentPlot(parentPlot);
+        if (!decoration->layer())
+        {
+            if (QCPLayer* layer = decorationLayer())
+                decoration->setLayer(layer);
+        }
+    }
+}
+
+/*! \internal
+
   Removes the plottables whose frame is this rect and the items whose positions name it, the way the
   grid's own cell drop does before it deletes a cell.
 
@@ -436,8 +498,7 @@ void QCPAxisRect::removeDrawables()
 void QCPAxisRect::detachFromOwners()
 {
     if (mParentLayout)
-        mParentLayout->take(this);
-    setParent(nullptr);
+        mParentLayout->release(this);
 }
 
 /*!

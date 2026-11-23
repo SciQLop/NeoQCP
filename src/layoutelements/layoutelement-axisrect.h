@@ -422,6 +422,8 @@ protected:
 
     // reimplemented virtual methods:
     virtual void layoutChanged() override;
+    virtual void parentPlotInitialized(QCustomPlot* parentPlot) override;
+    virtual void leaveThePlot() override;
 
     // A rect inside a QCPColorScale must not make a scale of its own.
     virtual bool mayOwnColorScale() const { return true; }

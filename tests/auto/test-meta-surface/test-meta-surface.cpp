@@ -3072,11 +3072,10 @@ void TestMetaSurface::invokableOnABaseIsFoundThroughADerivedClass()
 
     QCPLayoutGrid* grid = plot->plotLayout().get();
     QVERIFY(grid->metaObject()->indexOfMethod("takeAt(int)") >= 0);
-    QCPLayoutElement* taken = nullptr;
-    QVERIFY(QMetaObject::invokeMethod(grid, "takeAt", Q_RETURN_ARG(QCPLayoutElement*, taken),
-                                      Q_ARG(int, 0)));
+    // takeAt() hands out a std::unique_ptr, which Q_RETURN_ARG cannot hold: the call is direct.
+    std::unique_ptr<QCPLayoutElement> taken = grid->takeAt(0);
     QVERIFY(taken);
-    QCOMPARE(taken->parent(), plot.get());
+    QVERIFY(!taken->parent());
     QVERIFY(QMetaObject::invokeMethod(grid, "simplify"));
 }
 
@@ -3117,7 +3116,7 @@ const QVector<InvokableRow>& invokables()
           "saveJpg(QString,int,int,double,int,int,QCP::ResolutionUnit)" },
         { &QCustomPlot::staticMetaObject, "saveBmp(QString,int,int,double,int,QCP::ResolutionUnit)" },
         { &QCPLayout::staticMetaObject, "takeAt(int)" },
-        { &QCPLayout::staticMetaObject, "take(QCPLayoutElement*)" },
+        { &QCPLayout::staticMetaObject, "take(QCPHandle<QCPLayoutElement>)" },
         { &QCPLayout::staticMetaObject, "simplify()" },
         { &QCPLayout::staticMetaObject, "removeAt(int)" },
         { &QCPLayout::staticMetaObject, "remove(QCPLayoutElement*)" },

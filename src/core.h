@@ -482,8 +482,9 @@ public:
     // ownership. It leaves the lists, its legend rows, its plottable group, bars group and stack,
     // its colour scale, its layer and its axes (set to null); it is unparented. A dead handle, an
     // object of another plot or a plot being destroyed: one misuse and an empty pointer.
-    // Plottables, items and polar graphs. Axes, layers and layout parts (axis rects, legends, text
-    // elements, colour scales) have no take: they leave only through remove(), which deletes them.
+    // Plottables, items and polar graphs. Axes and layers have no take: they leave only through
+    // remove(), which deletes them. A layout part (axis rect, legend, text element, colour scale)
+    // leaves through its layout's take() or takeAt(), which give it away.
     // The plot has
     // no item-removed signal, so taking an item emits none (plottables leave their group with
     // membersChanged, as when deleted).

@@ -27,6 +27,7 @@
 #define QCP_LAYOUT_H
 
 #include <array>
+#include <memory>
 
 #include "global.h"
 #include "layer.h"
@@ -176,6 +177,7 @@ protected:
     virtual void draw([[maybe_unused]] QCPPainter* painter) override { }
 
     virtual void parentPlotInitialized(QCustomPlot* parentPlot) override;
+    virtual void leaveThePlot() override;
 
 private:
     Q_DISABLE_COPY_MOVE(QCPLayoutElement)
@@ -186,6 +188,8 @@ private:
 
     friend class QCustomPlot;
     friend class QCPLayout;
+    // Its own title and colour scale are QObject children of the plot: it takes them out itself.
+    friend class QCPAxisRect;
     friend class QCPAlignmentGroup;
     friend class QCPPlottable; // walks the layout for the legend rows a name change touches
 };
@@ -204,10 +208,16 @@ public:
     // introduced virtual methods:
     virtual int elementCount() const = 0;
     virtual QCPHandle<QCPLayoutElement> elementAt(int index) const = 0;
-    //! take() and takeAt() release the element but do not delete it: it is re-parented to the plot, which
-    //! keeps it alive until the plot dies or the element is added again (so a script cannot orphan it).
-    Q_INVOKABLE virtual QCPLayoutElement* takeAt(int index) = 0;
-    Q_INVOKABLE virtual bool take(QCPLayoutElement* element) = 0;
+    //! takeAt() gives the element away: it leaves this layout and the plot, its plottables and
+    //! items going with the rect they draw in, and the caller owns it. A bad index is misuse.
+    Q_INVOKABLE virtual std::unique_ptr<QCPLayoutElement> takeAt(int index);
+    //! take() gives \a element away, found by handle: a dead handle is misuse, an element of
+    //! another layout is not taken.
+    Q_INVOKABLE virtual std::unique_ptr<QCPLayoutElement> take(
+        const QCPHandle<QCPLayoutElement>& element);
+    //! Takes \a element out of this layout and leaves it in its plot, layer and content intact: a
+    //! move between cells goes through here. takeAt() gives the ownership away instead.
+    bool release(QCPLayoutElement* element);
     Q_INVOKABLE virtual void simplify();
 
     // non-virtual methods:
@@ -225,10 +235,17 @@ protected:
     //! elementAt() raw, for the layout's own passes (K8). The default converts elementAt().
     virtual QCPLayoutElement* elementAtRaw(int index) const;
 
+    //! Empties the cell \a index and returns the element raw; the caller drops its links.
+    virtual QCPLayoutElement* detachAt(int index) = 0;
+    //! Called once \a element has left this layout, whether it was deleted or handed over: a
+    //! subclass keeps its own bookkeeping here (a legend rewraps its selection).
+    virtual void elementLeft([[maybe_unused]] QCPLayoutElement* element) { }
+    //! The cell \a element sits in, or -1.
+    int indexOf(const QCPLayoutElement* element) const;
+
     // non-virtual methods:
     void sizeConstraintsChanged() const;
     void adoptElement(QCPLayoutElement* el);
-    void releaseElement(QCPLayoutElement* el);
     //! True when \a el already belongs to a plot other than this layout's: an area lives in the
     //! plot it was built in, and moving one means building a new one there.
     bool elementBelongsToAnotherPlot(const QCPLayoutElement* el) const;
@@ -312,8 +329,6 @@ public:
     virtual int elementCount() const override { return rowCount() * columnCount(); }
 
     virtual QCPHandle<QCPLayoutElement> elementAt(int index) const override;
-    virtual QCPLayoutElement* takeAt(int index) override;
-    virtual bool take(QCPLayoutElement* element) override;
     virtual void simplify() override;
     virtual QSize minimumOuterSizeHint() const override;
     virtual QSize maximumOuterSizeHint() const override;
@@ -339,6 +354,7 @@ signals:
 
 protected:
     virtual QCPLayoutElement* elementAtRaw(int index) const override;
+    virtual QCPLayoutElement* detachAt(int index) override;
 
     // property members:
     QList<QList<QCPLayoutElement*>> mElements;
@@ -400,8 +416,6 @@ public:
     virtual void layoutChildren() override;
     virtual int elementCount() const override;
     virtual QCPHandle<QCPLayoutElement> elementAt(int index) const override;
-    virtual QCPLayoutElement* takeAt(int index) override;
-    virtual bool take(QCPLayoutElement* element) override;
 
     virtual void simplify() override { }
 
@@ -414,6 +428,7 @@ public:
 
 protected:
     virtual QCPLayoutElement* elementAtRaw(int index) const override;
+    virtual QCPLayoutElement* detachAt(int index) override;
 
     // property members:
     QList<QCPLayoutElement*> mElements;

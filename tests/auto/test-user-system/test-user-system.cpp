@@ -1750,7 +1750,8 @@ void TestUserSystem::deletingTheSkewRectTakesWhatIsDrawnInIt()
 
     const QPointer<InspectableMultiGraph> graphWatch(graph);
     const QPointer<InspectableCurve> curveWatch(curve);
-    delete plot.plotLayout()->takeAt(0); // the rect, with its axes and its systems
+    // the rect, with its axes and its systems
+    std::unique_ptr<QCPLayoutElement> gone = plot.plotLayout()->takeAt(0);
 
     QVERIFY2(!graphWatch, "the graph outlived the rect it was drawn in");
     QVERIFY2(!curveWatch, "the curve outlived the rect it was drawn in");

@@ -154,6 +154,7 @@ protected:
     QPointer<QCPAxisRect> mOwnerRect;
 
     // reimplemented virtual methods:
+    virtual void leaveThePlot() override;
     virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const override;
     virtual int calculateAutoMargin(QCP::MarginSide side) override;
     // events:

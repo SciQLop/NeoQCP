@@ -928,6 +928,25 @@ void QCPLayerable::leaveLayerSilently()
     }
 }
 
+/*! \internal
+
+  Takes this layerable, and every layerable it owns, out of its plot: the QObject children first
+  (an axis rect's axes, a legend's rows), then the layer, the mouse grab and the plot link.
+  Nothing signals, so a caller may give the object away or delete it right after.
+*/
+void QCPLayerable::leaveThePlot()
+{
+    const QObjectList owned = children();
+    for (QObject* child : owned)
+        if (QCPLayerable* layerable = qobject_cast<QCPLayerable*>(child))
+            layerable->leaveThePlot();
+    leaveLayerSilently();
+    QCustomPlot* plot = mParentPlot;
+    mParentPlot = nullptr;
+    if (plot)
+        plot->clearGrabOf(this);
+}
+
 /*!
   Asks for this object to be recorded and drawn again. Call it after changing what draw() reads.
 */

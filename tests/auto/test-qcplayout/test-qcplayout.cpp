@@ -1,8 +1,34 @@
 #include "test-qcplayout.h"
 #include "../expect-debug.h"
 
+#include <memory>
+
+namespace
+{
+int gMisuses = 0;
+
+void recordMisuse(const char*, const char*) { ++gMisuses; }
+
+// The red a graph painted with a Qt::red pen leaves in the rendered image.
+int redPixels(const QPixmap& pixmap)
+{
+  const QImage image = pixmap.toImage();
+  int red = 0;
+  for (int y = 0; y < image.height(); ++y)
+    for (int x = 0; x < image.width(); ++x)
+    {
+      const QColor pixel = image.pixelColor(x, y);
+      if (pixel.red() > 180 && pixel.green() < 90 && pixel.blue() < 90)
+        ++red;
+    }
+  return red;
+}
+} // namespace
+
 void TestQCPLayout::init()
 {
+  gMisuses = 0;
+  qcp::setMisuseHandler(recordMisuse);
   mPlot = new QCustomPlot(0);
   mPlot->show();
   //QTest::qWait(150);
@@ -11,7 +37,9 @@ void TestQCPLayout::init()
 
 void TestQCPLayout::cleanup()
 {
+  qcp::setMisuseHandler(nullptr);
   delete mPlot;
+  mPlot = nullptr;
 }
 
 void TestQCPLayout::layoutGridElementManagement()
@@ -77,8 +105,7 @@ void TestQCPLayout::layoutGridElementManagement()
   QCOMPARE(mainLayout->element(2, 2), r3);
       
   // remove outer right axis rect:
-  QVERIFY(mainLayout->take(r3));
-  delete r3;
+  QVERIFY(mainLayout->take(QCPHandle<QCPLayoutElement>(r3)));
   // now simplify should collapse to 2x2:
   mainLayout->simplify();
   /*
@@ -107,8 +134,7 @@ void TestQCPLayout::layoutGridElementManagement()
   QCOMPARE(mainLayout->elementAt(3), mainLayout->element(1, 1));
   
   // remove r1 axis rect:
-  QCOMPARE(mainLayout->takeAt(1), r1);
-  delete r1;
+  QCOMPARE(mainLayout->takeAt(1).get(), static_cast<QCPLayoutElement*>(r1));
   // now simplify should collapse to 2x1:
   mainLayout->simplify();
   QCOMPARE(mainLayout->columnCount(), 1);
@@ -118,10 +144,8 @@ void TestQCPLayout::layoutGridElementManagement()
   
   // remove last axis rects:
   QCPAxisRect *mainAxisRect = mPlot->axisRect(0);
-  QCOMPARE(mainLayout->takeAt(0), mainAxisRect);
-  QCOMPARE(mainLayout->takeAt(1), r2);
-  delete r2;
-  delete mainAxisRect;
+  QCOMPARE(mainLayout->takeAt(0).get(), static_cast<QCPLayoutElement*>(mainAxisRect));
+  QCOMPARE(mainLayout->takeAt(1).get(), static_cast<QCPLayoutElement*>(r2));
   expectDebugFrom("QCPLayoutGrid::element", "Requested cell is empty. Row: 0 Column: 0");
   expectDebugFrom("QCPLayoutGrid::element", "Requested cell is empty. Row: 1 Column: 0");
   QCOMPARE(mainLayout->element(0, 0), (QCPLayoutElement*)0);
@@ -416,4 +440,103 @@ void TestQCPLayout::alignmentGroupShrinksWithAColorScale()
                           .arg(mPlot->axisRect()->margins().bottom()).arg(withLabels)));
   QCOMPARE(scale->margins().bottom(), mPlot->axisRect()->margins().bottom());
   QCOMPARE(scale->margins().top(), mPlot->axisRect()->margins().top());
+}
+
+// take() hands the element over: it leaves the layout and the plot, and the caller owns it.
+void TestQCPLayout::aTakenElementLeavesTheLayoutAndThePlot()
+{
+  auto* text = new QCPTextElement(mPlot);
+  text->setText("taken");
+  QVERIFY(mPlot->plotLayout()->addElement(1, 0, text));
+  QCOMPARE(text->parent(), static_cast<QObject*>(mPlot->plotLayout().get()));
+  QVERIFY(text->parentPlot());
+
+  std::unique_ptr<QCPLayoutElement> taken = mPlot->plotLayout()->takeAt(1);
+
+  QCOMPARE(taken.get(), static_cast<QCPLayoutElement*>(text));
+  QVERIFY(!taken->parent());
+  QVERIFY(!taken->layout());
+  QVERIFY(!taken->parentPlot());
+  QVERIFY(!taken->layer());
+  QVERIFY(!mPlot->plotLayout()->hasElement(1, 0));
+  QCOMPARE(gMisuses, 0);
+}
+
+// The rect is given up by every list: the plottables and items drawn in it go with it, and the
+// rect outlives the plot it left.
+void TestQCPLayout::aTakenRectOutlivesThePlot()
+{
+  auto* rect = new QCPAxisRect(mPlot, true);
+  QVERIFY(mPlot->plotLayout()->addElement(1, 0, rect));
+  const QCPHandle<QCPGraph> graph = rect->add<QCPGraph>(std::vector<double> { 0.0, 1.0 },
+                                                        std::vector<double> { 0.0, 1.0 });
+  const QCPHandle<QCPItemText> item = rect->add<QCPItemText>();
+  QVERIFY(graph && item);
+
+  std::unique_ptr<QCPLayoutElement> taken = mPlot->plotLayout()->takeAt(1);
+  QVERIFY(taken);
+  QVERIFY2(!graph, "a plottable drawn in the rect goes with it");
+  QVERIFY2(!item, "an item bound to the rect goes with it");
+
+  delete mPlot;
+  mPlot = nullptr;
+
+  QVERIFY(!taken->parentPlot());
+  QVERIFY(!taken->layer());
+  taken.reset(); // its axes read no plot on the way out
+  QCOMPARE(gMisuses, 0);
+}
+
+// An element added back to a layout of the same plot joins the plot again: its axes get their layers
+// and their plot, and the rect draws.
+void TestQCPLayout::aTakenRectGoesBackAndDraws()
+{
+  mPlot->resize(400, 300);
+  auto* rect = new QCPAxisRect(mPlot, true);
+  QVERIFY(mPlot->plotLayout()->addElement(1, 0, rect));
+  std::unique_ptr<QCPLayoutElement> taken = mPlot->plotLayout()->takeAt(1);
+  QVERIFY(taken);
+  QCOMPARE(redPixels(mPlot->toPixmap()), 0);
+
+  QVERIFY(mPlot->plotLayout()->addElement(1, 0, taken.release()));
+
+  QCOMPARE(rect->parentPlot(), mPlot);
+  QVERIFY(rect->layer());
+  QCOMPARE(rect->xAxis()->parentPlot(), mPlot);
+  QCOMPARE(rect->xAxis()->layer()->name(), QStringLiteral("axes"));
+  QCPGrid* grid = rect->findChild<QCPGrid*>();
+  QVERIFY(grid);
+  QCOMPARE(grid->parentPlot(), mPlot);
+  QCOMPARE(grid->layer()->name(), QStringLiteral("grid"));
+  QCPGraph* graph = rect->add<QCPGraph>(std::vector<double> { 0.0, 0.2, 0.8, 1.0 },
+                                        std::vector<double> { 0.0, 1.0, 0.0, 1.0 }).get();
+  graph->setPen(QPen(Qt::red, 3));
+  graph->rescaleAxes();
+  mPlot->replot();
+  QVERIFY2(!rect->outerRect().isEmpty(), "the layout gave the rect added back no geometry");
+  QVERIFY2(redPixels(mPlot->toPixmap()) > 0, "the rect added back drew nothing");
+  QCOMPARE(gMisuses, 0);
+}
+
+// A cell this layout does not have is misuse; an element of another layout is not taken, quietly.
+void TestQCPLayout::aBadIndexIsMisuse()
+{
+  QVERIFY(!mPlot->plotLayout()->takeAt(-1));
+  QVERIFY(!mPlot->plotLayout()->takeAt(7));
+  QCOMPARE(gMisuses, 2);
+
+  auto* other = new QCPAxisRect(mPlot, true);
+  gMisuses = 0;
+  QVERIFY(!mPlot->plotLayout()->take(QCPHandle<QCPLayoutElement>(other)));
+  QCOMPARE(gMisuses, 0);
+  delete other;
+}
+
+// A handle whose element is gone takes nothing: one misuse report and an empty pointer.
+void TestQCPLayout::aDeadHandleIsMisuse()
+{
+  std::unique_ptr<QCPLayoutElement> taken
+      = mPlot->plotLayout()->take(QCPHandle<QCPLayoutElement>());
+  QVERIFY(!taken);
+  QCOMPARE(gMisuses, 1);
 }

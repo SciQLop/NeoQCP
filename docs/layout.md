@@ -160,7 +160,11 @@ Other grid tools:
 - `insertRow()` and `insertColumn()` add an empty row or column.
 - `addElement(element)` without a cell fills the next free cell, following `setFillOrder()` and `setWrap()`.
 - `remove(element)` and `removeAt(index)` delete the element.
-- `take(element)` and `takeAt(index)` remove it without deleting it, so you can put it elsewhere.
+- `take(element)` and `takeAt(index)` hand the element over: it leaves the layout and the plot, and
+  the caller owns the returned `std::unique_ptr`. The plottables and items drawn in a taken axis rect
+  go with it, as they do when the rect is deleted. Add it back with `addElement(..., taken.release())`.
+- `release(element)` takes the element out of the layout and leaves it in the plot: it keeps its
+  layer and its content, so it is how one moves between cells.
 - `simplify()` removes empty rows and columns.
 - `clear()` deletes every element.
 

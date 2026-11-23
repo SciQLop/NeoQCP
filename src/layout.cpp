@@ -25,6 +25,8 @@
 
 #include "layout.h"
 
+#include <memory>
+
 #include "alignment-group.h"
 #include "core.h"
 #include "misuse.h"
@@ -165,11 +167,8 @@ QCPLayoutElement::~QCPLayoutElement()
     for (const QPointer<QCPAlignmentGroup>& group : mAlignmentGroups)
         if (group)
             group->remove(this);
-    // unregister at layout:
-    if (qobject_cast<QCPLayout*>(
-            mParentLayout)) // the qobject_cast is just a safeguard in case the layout forgets to
-                            // call clear() in its dtor and this dtor is called by QObject dtor
-        mParentLayout->take(this);
+    if (mParentLayout)
+        mParentLayout->release(this);
 }
 
 /*!
@@ -553,6 +552,19 @@ void QCPLayoutElement::parentPlotInitialized(QCustomPlot* parentPlot)
 
 /*! \internal
 
+  Leaves the plot with the group that holds this element on each aligned side, then every
+  layerable it owns; see \ref QCPLayerable::leaveThePlot.
+*/
+void QCPLayoutElement::leaveThePlot()
+{
+    for (const QPointer<QCPAlignmentGroup>& group : mAlignmentGroups)
+        if (group)
+            group->remove(this);
+    QCPLayerable::leaveThePlot();
+}
+
+/*! \internal
+
   Returns the margin size for this \a side. It is used if automatic margins is enabled for this \a
   side (see \ref setAutoMargins). If a minimum margin was set with \ref setMinimumMargins, the
   returned value will not be smaller than the specified minimum margin.
@@ -626,28 +638,25 @@ void QCPLayoutElement::layoutChanged() { }
   \see elements, elementCount, takeAt
 */
 
-/*! \fn virtual QCPLayoutElement* QCPLayout::takeAt(int index) = 0
+/*! \fn virtual std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
 
-  Removes the element with the given \a index from the layout and returns it.
+  Removes the element with the given \a index from the layout and hands it over: the element
+  leaves the plot with everything it owns, and the caller owns the returned pointer.
 
-  If the \a index is invalid or the cell with that index is empty, returns \c nullptr.
+  An invalid \a index is misuse and returns \c nullptr; so does an empty cell. Some layouts don't
+  remove the respective cell right away but leave an empty cell behind, to collapse them use \ref
+  simplify.
 
-  Note that some layouts don't remove the respective cell right away but leave an empty cell after
-  successful removal of the layout element. To collapse empty cells, use \ref simplify.
-
-  \see elementAt, take
+  \see elementAt, take, release
 */
 
-/*! \fn virtual bool QCPLayout::take(QCPLayoutElement* element) = 0
+/*! \fn virtual std::unique_ptr<QCPLayoutElement> QCPLayout::take(const QCPHandle<QCPLayoutElement>& element)
 
-  Removes the specified \a element from the layout and returns true on success.
+  Removes the \a element with the given handle from the layout and hands it over, as \ref takeAt
+  does. A dead handle is misuse and returns \c nullptr; an element that sits in another layout is
+  not taken and returns \c nullptr.
 
-  If the \a element isn't in this layout, returns false.
-
-  Note that some layouts don't remove the respective cell right away but leave an empty cell after
-  successful removal of the layout element. To collapse empty cells, use \ref simplify.
-
-  \see takeAt
+  \see takeAt, release
 */
 
 /* end documentation of pure virtual functions */
@@ -746,13 +755,13 @@ void QCPLayout::simplify() { }
 */
 bool QCPLayout::removeAt(int index)
 {
-    if (QCPLayoutElement* el = takeAt(index))
-    {
-        delete el;
-        return true;
-    }
-    else
+    QCP_CHECK_OR_RETURN(index >= 0 && index < elementCount(),
+                        "the index is not a cell of this layout", false);
+    QCPLayoutElement* element = elementAtRaw(index);
+    if (!element || !release(element))
         return false;
+    delete element;
+    return true;
 }
 
 /*!
@@ -768,13 +777,11 @@ bool QCPLayout::removeAt(int index)
 */
 bool QCPLayout::remove(QCPLayoutElement* element)
 {
-    if (take(element))
-    {
-        delete element;
-        return true;
-    }
-    else
+    QCP_CHECK_OR_RETURN(element, "the element is empty", false);
+    if (!release(element))
         return false;
+    delete element;
+    return true;
 }
 
 /*!
@@ -845,6 +852,8 @@ void QCPLayout::adoptElement(QCPLayoutElement* el)
         el->setParent(this);
         if (!el->parentPlot())
             el->initializeParentPlot(mParentPlot);
+        if (mParentPlot && !el->layer())
+            el->setLayer(mParentPlot->currentLayer().get());
         el->layoutChanged();
         if (mParentPlot)
             mParentPlot->layoutAdopted(el);
@@ -869,28 +878,71 @@ bool QCPLayout::elementBelongsToAnotherPlot(const QCPLayoutElement* el) const
     return false;
 }
 
+/*!
+  Takes the \a element out of this layout and leaves it in its plot: its layer, its content and its
+  plot link stay as they are, so it can join another cell of the same plot. Its \ref
+  QCPLayoutElement::layout and \ref QCPLayerable::parentLayerable are cleared, and it has no
+  QObject parent until a layout adopts it again. Returns false when \a element does not sit in this
+  layout.
+
+  \see takeAt
+*/
+bool QCPLayout::release(QCPLayoutElement* element)
+{
+    const int index = indexOf(element);
+    if (index < 0)
+        return false;
+    QCPLayoutElement* released = detachAt(index);
+    released->mParentLayout = nullptr;
+    released->setParentLayerable(nullptr);
+    released->setParent(nullptr);
+    elementLeft(released);
+    return true;
+}
+
+/*!
+  Removes the element at \a index from the layout and hands it over: it leaves the layout and the
+  plot (its layer, its groups, its mouse grab), and the caller owns the returned pointer. An
+  invalid \a index is misuse and returns \c nullptr, as does an empty cell.
+
+  \see removeAt, take, release
+*/
+std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
+{
+    QCP_CHECK_OR_RETURN(index >= 0 && index < elementCount(),
+                        "the index is not a cell of this layout", nullptr);
+    QCPLayoutElement* element = elementAtRaw(index);
+    if (!element || !release(element))
+        return nullptr;
+    element->leaveThePlot();
+    return std::unique_ptr<QCPLayoutElement>(element);
+}
+
+/* inherits documentation from base class */
+std::unique_ptr<QCPLayoutElement> QCPLayout::take(const QCPHandle<QCPLayoutElement>& element)
+{
+    QCP_CHECK_OR_RETURN(element, "the handle is dead", nullptr);
+    const int index = indexOf(element.get());
+    if (index < 0)
+    {
+        qDebug() << Q_FUNC_INFO << "Element not in this layout, couldn't take";
+        return nullptr;
+    }
+    return takeAt(index);
+}
+
 /*! \internal
 
-  Disassociates \a el from this layout. This is done by setting the \ref QCPLayoutElement::layout
-  and the \ref QCPLayerable::parentLayerable to zero. The QObject parent is set to the parent
-  QCustomPlot.
-
-  This method is used by subclass specific methods that remove elements from the layout (e.g. \ref
-  take or \ref takeAt). Note that this method only changes properties in \a el. The removal from
-  the old layout must be done additionally.
+  The cell \a element sits in, or -1 when it is not in this layout.
 */
-void QCPLayout::releaseElement(QCPLayoutElement* el)
+int QCPLayout::indexOf(const QCPLayoutElement* element) const
 {
-    if (el)
-    {
-        el->mParentLayout = nullptr;
-        el->setParentLayerable(nullptr);
-        el->setParent(mParentPlot);
-        // Note: Don't initializeParentPlot(0) here, because layout element will stay in same parent
-        // plot
-    }
-    else
-        qDebug() << Q_FUNC_INFO << "Null element passed";
+    if (!element)
+        return -1;
+    for (int i = 0; i < elementCount(); ++i)
+        if (elementAtRaw(i) == element)
+            return i;
+    return -1;
 }
 
 /*! \internal
@@ -1258,8 +1310,9 @@ bool QCPLayoutGrid::addElement(int row, int column, QCPLayoutElement* element)
     {
         // Growing the grid signals its stretch factors: the slots run once the element is in.
         const QCPEmissionScope scope(mParentPlot);
-        if (element && element->layout()) // remove from old layout first
-            element->layout()->take(element);
+        if (element) // remove from old layout first
+            if (QCPLayout* old = element->layout())
+                old->release(element);
         expandTo(row + 1, column + 1);
         mElements[row][column] = element;
         if (element)
@@ -1555,8 +1608,9 @@ void QCPLayoutGrid::setFillOrder(FillOrder order, bool rearrange)
         tempElements.reserve(elCount);
         for (int i = 0; i < elCount; ++i)
         {
-            if (elementAt(i))
-                tempElements.append(takeAt(i));
+            QCPLayoutElement* element = elementAtRaw(i);
+            if (element && release(element))
+                tempElements.append(element);
         }
         simplify();
     }
@@ -1811,44 +1865,13 @@ QCPLayoutElement* QCPLayoutGrid::elementAtRaw(int index) const
 
   \see rowColToIndex
 */
-QCPLayoutElement* QCPLayoutGrid::takeAt(int index)
+QCPLayoutElement* QCPLayoutGrid::detachAt(int index)
 {
-    if (index < 0 || index >= elementCount())
-    {
-        qDebug() << Q_FUNC_INFO << "Attempt to take invalid index:" << index;
-        return nullptr;
-    }
-    int row, col;
+    int row = 0, col = 0;
     indexToRowCol(index, row, col);
     QCPLayoutElement* el = mElements.at(row).at(col);
-    if (!el)
-    {
-        qDebug() << Q_FUNC_INFO << "Attempt to take invalid index:" << index;
-        return nullptr;
-    }
-    releaseElement(el);
     mElements[row][col] = nullptr;
     return el;
-}
-
-/* inherits documentation from base class */
-bool QCPLayoutGrid::take(QCPLayoutElement* element)
-{
-    if (element)
-    {
-        for (int i = 0; i < elementCount(); ++i)
-        {
-            if (elementAtRaw(i) == element)
-            {
-                takeAt(i);
-                return true;
-            }
-        }
-        qDebug() << Q_FUNC_INFO << "Element not in this layout, couldn't take";
-    }
-    else
-        qDebug() << Q_FUNC_INFO << "Can't take nullptr element";
-    return false;
 }
 
 /*!
@@ -2273,42 +2296,14 @@ QCPLayoutElement* QCPLayoutInset::elementAtRaw(int index) const
 }
 
 /* inherits documentation from base class */
-QCPLayoutElement* QCPLayoutInset::takeAt(int index)
+QCPLayoutElement* QCPLayoutInset::detachAt(int index)
 {
-    if (QCPLayoutElement* el = index >= 0 && index < mElements.size() ? mElements.at(index) : nullptr)
-    {
-        releaseElement(el);
-        mElements.removeAt(index);
-        mInsetPlacement.removeAt(index);
-        mInsetAlignment.removeAt(index);
-        mInsetRect.removeAt(index);
-        return el;
-    }
-    else
-    {
-        qDebug() << Q_FUNC_INFO << "Attempt to take invalid index:" << index;
-        return nullptr;
-    }
-}
-
-/* inherits documentation from base class */
-bool QCPLayoutInset::take(QCPLayoutElement* element)
-{
-    if (element)
-    {
-        for (int i = 0; i < elementCount(); ++i)
-        {
-            if (elementAtRaw(i) == element)
-            {
-                takeAt(i);
-                return true;
-            }
-        }
-        qDebug() << Q_FUNC_INFO << "Element not in this layout, couldn't take";
-    }
-    else
-        qDebug() << Q_FUNC_INFO << "Can't take nullptr element";
-    return false;
+    QCPLayoutElement* el = mElements.at(index);
+    mElements.removeAt(index);
+    mInsetPlacement.removeAt(index);
+    mInsetAlignment.removeAt(index);
+    mInsetRect.removeAt(index);
+    return el;
 }
 
 /*!
@@ -2353,8 +2348,8 @@ void QCPLayoutInset::addElement(QCPLayoutElement* element, Qt::Alignment alignme
                         "an element of another plot cannot join this layout: build a new one here");
     if (element)
     {
-        if (element->layout()) // remove from old layout first
-            element->layout()->take(element);
+        if (QCPLayout* old = element->layout()) // remove from old layout first
+            old->release(element);
         mElements.append(element);
         mInsetPlacement.append(ipBorderAligned);
         mInsetAlignment.append(alignment);
@@ -2382,8 +2377,8 @@ void QCPLayoutInset::addElement(QCPLayoutElement* element, const QRectF& rect)
                         "an element of another plot cannot join this layout: build a new one here");
     if (element)
     {
-        if (element->layout()) // remove from old layout first
-            element->layout()->take(element);
+        if (QCPLayout* old = element->layout()) // remove from old layout first
+            old->release(element);
         mElements.append(element);
         mInsetPlacement.append(ipFree);
         mInsetAlignment.append(Qt::AlignRight | Qt::AlignTop);

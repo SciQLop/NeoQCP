@@ -6134,8 +6134,10 @@ void removeObject(QCPLayoutElement& element)
     // A slot run by a destructor reaches an element that is going: it must not be deleted twice.
     if (element.isBeingDestroyed())
         return;
+    // The destructor gives up the plot itself (an area restores a drag's antialiasing there): only
+    // the layout lets go of the element here.
     if (QCPLayout* layout = element.layout())
-        layout->take(&element);
+        layout->release(&element);
     delete &element;
 }
 } // namespace qcp::detail

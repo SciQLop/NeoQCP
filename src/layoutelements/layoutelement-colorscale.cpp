@@ -203,6 +203,23 @@ QCPColorScale::~QCPColorScale()
 
 /*! \internal
 
+  A scale that leaves the plot takes its users off it, as its destructor does: a colour map reads the
+  gradient, range and scale of the scale it is attached to, and a scale in the user's hands is no
+  longer the plot's to offer.
+*/
+void QCPColorScale::leaveThePlot()
+{
+    const QPointer<QCPAxisRect> owner = mOwnerRect;
+    for (const auto& user : liveUsers(std::exchange(mUsers, {})))
+        if (user)
+            user->detachColorScale();
+    if (owner)
+        owner->colorScaleUsersChanged();
+    QCPLayoutElement::leaveThePlot();
+}
+
+/*! \internal
+
   Tells the owning rect that this scale's users or its size changed, so the rect recomputes the
   margin holding the scale.
 */

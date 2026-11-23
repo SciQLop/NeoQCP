@@ -209,8 +209,11 @@ void TestOwnership::detachedRowsOutliveTheirPlottables()
     auto* groupRow = findRow<QCPGroupLegendItem>(mPlot->legend);
     auto* intervalsRow = findRow<QCPIntervalsLegendItem>(mPlot->legend);
     QVERIFY(groupRow && intervalsRow);
-    QVERIFY(mPlot->legend->take(groupRow));
-    QVERIFY(mPlot->legend->take(intervalsRow));
+    std::unique_ptr<QCPLayoutElement> takenGroupRow
+        = mPlot->legend->take(QCPHandle<QCPLayoutElement>(groupRow));
+    std::unique_ptr<QCPLayoutElement> takenIntervalsRow
+        = mPlot->legend->take(QCPHandle<QCPLayoutElement>(intervalsRow));
+    QVERIFY(takenGroupRow && takenIntervalsRow);
 
     delete multiGraph;
     delete intervals;
@@ -218,7 +221,9 @@ void TestOwnership::detachedRowsOutliveTheirPlottables()
     QVERIFY(groupRow->graph() == nullptr);
     QVERIFY(intervalsRow->intervals() == nullptr);
     QVERIFY(mPlot->legend->addItem(groupRow));
+    takenGroupRow.release();
     QVERIFY(mPlot->legend->addItem(intervalsRow));
+    takenIntervalsRow.release();
     draw();
 }
 

@@ -585,8 +585,8 @@ void TestHandle::theLayoutHandsOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<QCPAlignmentGroup&>().elements()),
                                  QList<QCPHandle<QCPLayoutElement>>>);
     // K4: takeAt hands the ownership out.
-    static_assert(
-        std::is_same_v<decltype(std::declval<QCPLayout&>().takeAt(0)), QCPLayoutElement*>);
+    static_assert(std::is_same_v<decltype(std::declval<QCPLayout&>().takeAt(0)),
+                                 std::unique_ptr<QCPLayoutElement>>);
     // K5: the alignment group answers a QPointer.
     static_assert(std::is_same_v<decltype(std::declval<Element&>().alignmentGroup(QCP::msLeft)),
                                  QPointer<QCPAlignmentGroup>>);

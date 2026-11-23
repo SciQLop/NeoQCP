@@ -706,7 +706,7 @@ void TestLinkedAxes::rescaleFitsTheUnion()
     plot.setAxisRectGrid(2, 1);
     QCPAxisRect* held = plot.axisRect(1, 0).get();
     held->xAxis()->setRescaleMargin(0);
-    QVERIFY(plot.plotLayout()->take(held));
+    QVERIFY(plot.plotLayout()->release(held));
     plot.axisRect(0, 0)->xAxis()->linkTo(held->xAxis());
     plot.axisRect(0, 0)->line(ramp(0, 8), ramp(0, 1));
     plot.rescaleAxes();

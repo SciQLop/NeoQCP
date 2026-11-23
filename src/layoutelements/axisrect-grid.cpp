@@ -247,7 +247,9 @@ bool rescueLegend(QCPLayoutGrid& layout, const QPointer<QCPLayoutElement>& legen
             for (const QCPHandle<QCPLayoutElement>& child : children)
                 if (child.get() == legend.get())
                 {
-                    static_cast<void>(rect->insetLayout()->take(legend.get()));
+                    // The legend stays the plot's: it leaves the rect it cannot stay in, not the
+                    // plot, and the caller adds it to a kept rect.
+                    rect->insetLayout()->release(legend.get());
                     return true;
                 }
         }

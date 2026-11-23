@@ -13,6 +13,11 @@ private slots:
   void layoutGridLayout();
   void alignmentGroupOnTheLeft();
   void alignmentGroupShrinksWithAColorScale();
+  void aTakenElementLeavesTheLayoutAndThePlot();
+  void aTakenRectOutlivesThePlot();
+  void aTakenRectGoesBackAndDraws();
+  void aBadIndexIsMisuse();
+  void aDeadHandleIsMisuse();
   void debugExpectationIgnoresSignatureSpelling();
   
   
