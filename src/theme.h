@@ -2,6 +2,7 @@
 #define QCP_THEME_H
 
 #include "global.h"
+#include "handle.h"
 #include <QColor>
 #include <QList>
 #include <QObject>
@@ -73,8 +74,10 @@ public:
     //! The ten colours a theme starts with: matplotlib's tab10, the cycle 2.x handed out.
     [[nodiscard]] static QList<QColor> defaultColorCycle();
 
-    static QCPTheme* light(QObject* parent = nullptr);
-    static QCPTheme* dark(QObject* parent = nullptr);
+    //! A light theme, owned by \a parent: black on white, the classic QCustomPlot look.
+    static QCPHandle<QCPTheme> light(QObject* parent);
+    //! A dark theme, owned by \a parent: light grey on #1e1e1e.
+    static QCPHandle<QCPTheme> dark(QObject* parent);
 
 signals:
     void changed();

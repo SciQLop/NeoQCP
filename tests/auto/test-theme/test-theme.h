@@ -6,6 +6,7 @@ class TestTheme : public QObject
     Q_OBJECT
 private slots:
     void lightFactoryDefaults();
+    void aThemeFactoryNeedsAnOwner();
     void darkFactoryColors();
     void changedSignalEmitted();
     void init();

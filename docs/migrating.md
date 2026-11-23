@@ -311,7 +311,7 @@ Items and overlays:
 
 Look and text:
 
-- <a href="api/classQCPTheme.html">QCPTheme</a>: named colours for background, foreground, grid, selection, legend and more, with `light()` and `dark()` presets. `QCustomPlot::setTheme()` applies one and follows its changes, and the colours are Qt properties you can set from a style sheet. See {doc}`styling`.
+- <a href="api/classQCPTheme.html">QCPTheme</a>: named colours for background, foreground, grid, selection, legend and more, with `light(owner)` and `dark(owner)` presets that the owner keeps. `QCustomPlot::setTheme()` applies one and follows its changes, and the colours are Qt properties you can set from a style sheet. See {doc}`styling`.
 - LaTeX in labels: axis labels, legend entries, titles and text items typeset any `$...$` span. `QCPAxis::setLabelRenderer()` and `QCPLabelRenderer::setDefaultRenderer()` swap the typesetter. Build with `-Dwith_latex=false` to leave it out.
 - New colour gradients: `gpViridis`, `gpMagma`, `gpInferno`, `gpPlasma`, `gpCividis`, `gpTurbo` and `gpCoolwarm`.
 

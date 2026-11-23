@@ -44,6 +44,9 @@ PATTERNS = (
     # (`k * samples.data()[0]`) stays a product.
     r"(?:^|[=(,])\s*\*\s*[\w.>\-]*\b(?:data|dataSource|histogram|selectionDecorator|interface1D)\(\)(?!\s*\.get\(\))",
     r"\bset(?:Data|DataSource)\(\s*[\w.>\-]*\b(?:data|dataSource)\(\)(?!\s*\.get\(\))",
+    # A theme is made for an owner that keeps it: the ownerless spelling (a factory call with no
+    # argument, or an explicit nullptr) is the 2.x one, where the theme leaked unless you deleted it.
+    r"\bQCPTheme::(?:light|dark)\(\s*(?:nullptr\s*)?\)",
 )
 
 # The 3.0 spellings the two dereference patterns above must let by, and the 2.x ones they must catch.
@@ -60,6 +63,9 @@ SELF_TEST = (
     ("QCPItemPosition* spot = item->positions().first();", True),
     ("const QCPMultiDataSource* source = line.dataSource();", True),
     ("QCPColorMapData* cells = map->data();", True),
+    ("customPlot->setTheme(QCPTheme::dark());", True),
+    ("customPlot->setTheme(QCPTheme::light(nullptr));", True),
+    ("customPlot->setTheme(QCPTheme::dark(customPlot));", False),
 )
 
 EXCEPTIONS = (
@@ -134,8 +140,11 @@ def matched(line):
 
 
 def self_test():
-    failed = [f"{line!r}: expected {expected}, got {matched(line)}"
-              for line, expected in SELF_TEST if matched(line) is not expected]
+    failed = [
+        f"{line!r}: expected {expected}, got {matched(line)}"
+        for line, expected in SELF_TEST
+        if matched(line) is not expected
+    ]
     print("\n".join(failed))
     print(f"{len(failed)} of {len(SELF_TEST)} self-test line(s) wrong")
     return 1 if failed else 0

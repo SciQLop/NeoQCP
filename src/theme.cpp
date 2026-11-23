@@ -122,13 +122,22 @@ void QCPTheme::setColorCycle(const QList<QColor>& colors)
     if (mColorCycle != colors) { mColorCycle = colors; emit changed(); }
 }
 
-QCPTheme* QCPTheme::light(QObject* parent)
+/*!
+  Returns a light theme, black on white, as a handle: \a parent owns it, so the caller names the plot
+  it is made for and does not delete it. A null \a parent is one misuse report and no theme.
+*/
+QCPHandle<QCPTheme> QCPTheme::light(QObject* parent)
 {
-    return new QCPTheme(parent);
+    QCP_CHECK_OR_RETURN(parent, "a theme needs the object that owns it", { });
+    return QCPHandle<QCPTheme>(new QCPTheme(parent));
 }
 
-QCPTheme* QCPTheme::dark(QObject* parent)
+/*!
+  Returns a dark theme, light grey on #1e1e1e, as a handle: \a parent owns it, as \ref light's.
+*/
+QCPHandle<QCPTheme> QCPTheme::dark(QObject* parent)
 {
+    QCP_CHECK_OR_RETURN(parent, "a theme needs the object that owns it", { });
     auto* theme = new QCPTheme(parent);
     // Block signals to avoid emitting changed() for each setter during batch init
     theme->blockSignals(true);
@@ -144,5 +153,5 @@ QCPTheme* QCPTheme::dark(QObject* parent)
     theme->setTooltipText(QColor("#e0e0e0"));
     theme->setCrosshairColor(QColor(200, 200, 200, 180));
     theme->blockSignals(false);
-    return theme;
+    return QCPHandle<QCPTheme>(theme);
 }

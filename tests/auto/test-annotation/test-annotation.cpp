@@ -469,7 +469,7 @@ void TestAnnotation::aDefaultPenTakesTheThemeForeground()
     // foreground, and so does the connector, or a black arrow would come with light text.
     QCustomPlot plot;
     preparePlot(plot);
-    QCPTheme* theme = QCPTheme::dark();
+    const auto theme = QCPTheme::dark(&plot);
     plot.setTheme(theme);
     const QCPHandle<QCPItemAnnotation> plain = plot.axisRect()->annotation(
         QCP::Data { 0.3, 0.2 }, QCP::Data { 0.8, 0.6 }, QStringLiteral("label"));

@@ -1,9 +1,9 @@
 #include "test-theme.h"
-#include <memory>
+#include "misuse-recorder.h"
 
 void TestTheme::lightFactoryDefaults()
 {
-    auto theme = QCPTheme::light();
+    const auto theme = QCPTheme::light(mPlot);
     QCOMPARE(theme->background(), QColor(Qt::white));
     QCOMPARE(theme->foreground(), QColor(Qt::black));
     QCOMPARE(theme->grid(), QColor(200, 200, 200));
@@ -11,12 +11,26 @@ void TestTheme::lightFactoryDefaults()
     QCOMPARE(theme->selection(), QColor(Qt::blue));
     QCOMPARE(theme->legendBackground(), QColor(Qt::white));
     QCOMPARE(theme->legendBorder(), QColor(Qt::black));
-    delete theme;
+}
+
+// The handle cannot own the theme, so the factory refuses a missing owner instead of handing out
+// an object nobody would ever delete.
+void TestTheme::aThemeFactoryNeedsAnOwner()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    const auto light = QCPTheme::light(nullptr);
+    const auto dark = QCPTheme::dark(nullptr);
+    qcp::setMisuseHandler(nullptr);
+
+    QVERIFY2(!light, "the light factory refuses a theme with no owner");
+    QVERIFY2(!dark, "the dark factory refuses a theme with no owner");
+    QCOMPARE(test_misuse::calls.size(), 2);
 }
 
 void TestTheme::darkFactoryColors()
 {
-    auto theme = QCPTheme::dark();
+    const auto theme = QCPTheme::dark(mPlot);
     QCOMPARE(theme->background(), QColor("#1e1e1e"));
     QCOMPARE(theme->foreground(), QColor("#e0e0e0"));
     QCOMPARE(theme->grid(), QColor("#3a3a3a"));
@@ -24,7 +38,6 @@ void TestTheme::darkFactoryColors()
     QCOMPARE(theme->selection(), QColor("#4a9eff"));
     QCOMPARE(theme->legendBackground(), QColor("#2a2a2a"));
     QCOMPARE(theme->legendBorder(), QColor("#555555"));
-    delete theme;
 }
 
 void TestTheme::changedSignalEmitted()
@@ -50,15 +63,14 @@ void TestTheme::cleanup()
 
 void TestTheme::applyThemePropagatesBackground()
 {
-    auto* theme = QCPTheme::dark();
+    const auto theme = QCPTheme::dark(mPlot);
     mPlot->setTheme(theme);
     QCOMPARE(mPlot->backgroundBrush().color(), QColor("#1e1e1e"));
-    delete theme;
 }
 
 void TestTheme::applyThemePropagatesAxisColors()
 {
-    auto* theme = QCPTheme::dark();
+    const auto theme = QCPTheme::dark(mPlot);
     mPlot->setTheme(theme);
     QCPAxis* axis = mPlot->xAxis;
     QCOMPARE(axis->basePen().color(), QColor("#e0e0e0"));
@@ -66,28 +78,25 @@ void TestTheme::applyThemePropagatesAxisColors()
     QCOMPARE(axis->subTickPen().color(), QColor("#e0e0e0"));
     QCOMPARE(axis->labelColor(), QColor("#e0e0e0"));
     QCOMPARE(axis->tickLabelColor(), QColor("#e0e0e0"));
-    delete theme;
 }
 
 void TestTheme::applyThemePropagatesGridColors()
 {
-    auto* theme = QCPTheme::dark();
+    const auto theme = QCPTheme::dark(mPlot);
     mPlot->setTheme(theme);
     QCPGrid* grid = mPlot->xAxis->grid();
     QCOMPARE(grid->pen().color(), QColor("#3a3a3a"));
     QCOMPARE(grid->subGridPen().color(), QColor("#2a2a2a"));
     QCOMPARE(grid->zeroLinePen().color(), QColor("#3a3a3a"));
-    delete theme;
 }
 
 void TestTheme::applyThemePropagatesLegendColors()
 {
-    auto* theme = QCPTheme::dark();
+    const auto theme = QCPTheme::dark(mPlot);
     mPlot->setTheme(theme);
     QCOMPARE(mPlot->legend->brush().color(), QColor("#2a2a2a"));
     QCOMPARE(mPlot->legend->borderPen().color(), QColor("#555555"));
     QCOMPARE(mPlot->legend->textColor(), QColor("#e0e0e0"));
-    delete theme;
 }
 
 void TestTheme::applyThemePropagatesTextElementColor()
@@ -95,37 +104,34 @@ void TestTheme::applyThemePropagatesTextElementColor()
     auto* title = new QCPTextElement(mPlot, "Test Title");
     mPlot->plotLayout()->insertRow(0);
     mPlot->plotLayout()->addElement(0, 0, title);
-    auto* theme = QCPTheme::dark();
+    const auto theme = QCPTheme::dark(mPlot);
     mPlot->setTheme(theme);
     QCOMPARE(title->textColor(), QColor("#e0e0e0"));
     QCOMPARE(title->selectedTextColor(), QColor("#4a9eff"));
-    delete theme;
 }
 
 void TestTheme::applyThemePreservesPenStyle()
 {
-    auto* theme = QCPTheme::dark();
+    const auto theme = QCPTheme::dark(mPlot);
     mPlot->setTheme(theme);
     QCOMPARE(mPlot->xAxis->grid()->pen().style(), Qt::DotLine);
     QCOMPARE(mPlot->xAxis->basePen().capStyle(), Qt::SquareCap);
-    delete theme;
 }
 
 void TestTheme::perElementOverrideAfterTheme()
 {
-    auto* theme = QCPTheme::dark();
+    const auto theme = QCPTheme::dark(mPlot);
     mPlot->setTheme(theme);
     mPlot->xAxis->setLabelColor(Qt::yellow);
     QCOMPARE(mPlot->xAxis->labelColor(), QColor(Qt::yellow));
     QCOMPARE(mPlot->xAxis->basePen().color(), QColor("#e0e0e0"));
-    delete theme;
 }
 
 void TestTheme::themeSharing()
 {
     auto* plot2 = new QCustomPlot(nullptr);
     plot2->show();
-    auto* theme = QCPTheme::dark();
+    const auto theme = QCPTheme::dark(mPlot);
     mPlot->setTheme(theme);
     plot2->setTheme(theme);
 
@@ -141,19 +147,17 @@ void TestTheme::themeSharing()
     mPlot->setTheme(nullptr);
     plot2->setTheme(nullptr);
     delete plot2;
-    delete theme;
 }
 
 void TestTheme::setThemeNull_revertsToOwned()
 {
-    auto* theme = QCPTheme::dark();
+    const auto theme = QCPTheme::dark(mPlot);
     mPlot->setTheme(theme);
     QCOMPARE(mPlot->backgroundBrush().color(), QColor("#1e1e1e"));
 
     mPlot->setTheme(nullptr);
     QCOMPARE(mPlot->theme()->background(), QColor(Qt::white));
 
-    delete theme;
 }
 
 void TestTheme::qssProxyProperties()
@@ -171,7 +175,7 @@ void TestTheme::coalescing()
     int replotCount = 0;
     connect(mPlot, &QCustomPlot::afterReplot, [&replotCount]() { ++replotCount; });
 
-    QCPTheme* theme = mPlot->theme();
+    const auto theme = mPlot->theme();
     theme->setBackground(Qt::red);
     theme->setForeground(Qt::green);
     theme->setGrid(Qt::blue);
@@ -189,14 +193,13 @@ void TestTheme::applyThemePropagatesColorScaleAxis()
 {
     auto* colorScale = new QCPColorScale(mPlot);
     mPlot->plotLayout()->addElement(0, 1, colorScale);
-    auto* theme = QCPTheme::dark();
+    const auto theme = QCPTheme::dark(mPlot);
     mPlot->setTheme(theme);
 
     QCOMPARE(colorScale->axis()->basePen().color(), QColor("#e0e0e0"));
     QCOMPARE(colorScale->axis()->labelColor(), QColor("#e0e0e0"));
     QCOMPARE(colorScale->axis()->tickLabelColor(), QColor("#e0e0e0"));
 
-    delete theme;
 }
 
 // The rect's own scale sits outside the layout tree, and a rect may make it after the theme was
@@ -207,7 +210,7 @@ void TestTheme::applyThemeReachesTheRectsOwnScale()
     Q_UNUSED(map);
     auto scale = mPlot->axisRect()->colorScale();
     QVERIFY(scale);
-    auto* theme = QCPTheme::dark();
+    const auto theme = QCPTheme::dark(mPlot);
     mPlot->setTheme(theme);
     QCOMPARE(scale->axis()->tickLabelColor(), QColor("#e0e0e0"));
 
@@ -220,7 +223,6 @@ void TestTheme::applyThemeReachesTheRectsOwnScale()
     QCOMPARE(otherScale->axis()->tickLabelColor(), QColor("#e0e0e0"));
     delete other;
 
-    delete theme;
 }
 
 void TestTheme::busyIndicatorDefaults()
@@ -234,12 +236,11 @@ void TestTheme::busyIndicatorDefaults()
 
 void TestTheme::busyIndicatorLightFactory()
 {
-    auto* theme = QCPTheme::light();
+    const auto theme = QCPTheme::light(mPlot);
     QCOMPARE(theme->busyIndicatorSymbol(), QStringLiteral("⟳"));
     QCOMPARE(theme->busyFadeAlpha(), 0.3);
     QCOMPARE(theme->busyShowDelayMs(), 500);
     QCOMPARE(theme->busyHideDelayMs(), 500);
-    delete theme;
 }
 
 namespace
@@ -255,7 +256,7 @@ public:
 // What a caller set before the add wins: the theme fills only the colours never set.
 void TestTheme::itemColorsGivenBeforeTheAdd()
 {
-    auto* theme = QCPTheme::dark();
+    const auto theme = QCPTheme::dark(mPlot);
     mPlot->setTheme(theme);
 
     auto given = std::make_unique<QCPItemText>();
@@ -278,7 +279,6 @@ void TestTheme::itemColorsGivenBeforeTheAdd()
     const auto annotation = mPlot->axisRect()->text(QCP::Pixels { 10, 10 }, QStringLiteral("t"));
     QVERIFY(annotation);
     QCOMPARE(annotation->color(), theme->foreground());
-    delete theme;
 }
 
 namespace
@@ -335,7 +335,8 @@ void TestTheme::textColourSurvivesSetTheme()
 {
     auto text = mPlot->axisRect()->text(QCP::Pixels { 10, 10 }, QStringLiteral("t"));
     text->setColor(Qt::red);
-    std::unique_ptr<QCPTheme> dark(QCPTheme::dark()), light(QCPTheme::light());
+    const auto dark = QCPTheme::dark(mPlot);
+    const auto light = QCPTheme::light(mPlot);
     mPlot->setTheme(dark.get());
     QCOMPARE(text->color(), QColor(Qt::red));
     mPlot->setTheme(light.get());
@@ -346,7 +347,8 @@ void TestTheme::textColourSurvivesSetTheme()
 void TestTheme::unsetTextColourFollowsTheTheme()
 {
     auto text = mPlot->axisRect()->text(QCP::Pixels { 10, 10 }, QStringLiteral("t"));
-    std::unique_ptr<QCPTheme> dark(QCPTheme::dark()), light(QCPTheme::light());
+    const auto dark = QCPTheme::dark(mPlot);
+    const auto light = QCPTheme::light(mPlot);
     mPlot->setTheme(dark.get());
     QCOMPARE(text->color(), dark->foreground());
     QCOMPARE(text->selectedColor(), dark->selection());
@@ -376,7 +378,8 @@ void TestTheme::aTextColourReachesThePicture()
     unset->setFont(large);
     red->setColor(Qt::red);
 
-    std::unique_ptr<QCPTheme> dark(QCPTheme::dark()), light(QCPTheme::light());
+    const auto dark = QCPTheme::dark(mPlot);
+    const auto light = QCPTheme::light(mPlot);
     mPlot->setTheme(dark.get());
     const QImage darkShot = mPlot->toPixmap(240, 200).toImage();
     QVERIFY2(holdsColour(darkShot, pixelBox(*red), QColor(Qt::red)),
@@ -418,7 +421,8 @@ void TestTheme::aRichTextFollowsTheColour()
     red->position->setCoords(1, 1);
 
     const QRect topHalf(0, 0, 240, 100), bottomHalf(0, 100, 240, 100);
-    std::unique_ptr<QCPTheme> dark(QCPTheme::dark()), light(QCPTheme::light());
+    const auto dark = QCPTheme::dark(mPlot);
+    const auto light = QCPTheme::light(mPlot);
     mPlot->setTheme(dark.get());
     const QImage darkShot = mPlot->toPixmap(240, 200).toImage();
     QVERIFY2(holdsColour(darkShot, topHalf, dark->foreground()),
@@ -435,7 +439,7 @@ void TestTheme::aRichTextFollowsTheColour()
 void TestTheme::anInvalidTextColourFollowsTheThemeAgain()
 {
     auto text = mPlot->axisRect()->text(QCP::Pixels { 10, 10 }, QStringLiteral("t"));
-    std::unique_ptr<QCPTheme> dark(QCPTheme::dark());
+    const auto dark = QCPTheme::dark(mPlot);
     mPlot->setTheme(dark.get());
 
     text->setColor(Qt::red);
@@ -462,7 +466,8 @@ void TestTheme::anInvalidTextColourFollowsTheThemeAgain()
 
 void TestTheme::aColourGivenOffAPlotIsKeptWhenPlaced()
 {
-    std::unique_ptr<QCPTheme> dark(QCPTheme::dark()), light(QCPTheme::light());
+    const auto dark = QCPTheme::dark(mPlot);
+    const auto light = QCPTheme::light(mPlot);
     mPlot->setTheme(dark.get());
 
     auto text = std::make_unique<QCPItemText>();
@@ -481,7 +486,8 @@ void TestTheme::aColourGivenOffAPlotIsKeptWhenPlaced()
 
 void TestTheme::aColourEqualToTheThemeIsKeptAcrossASwitch()
 {
-    std::unique_ptr<QCPTheme> dark(QCPTheme::dark()), light(QCPTheme::light());
+    const auto dark = QCPTheme::dark(mPlot);
+    const auto light = QCPTheme::light(mPlot);
     mPlot->setTheme(dark.get());
     const auto text = mPlot->axisRect()->text(QCP::Pixels { 10, 10 }, QStringLiteral("t"));
     text->setColor(dark->foreground());
@@ -495,10 +501,10 @@ void TestTheme::aColourEqualToTheThemeIsKeptAcrossASwitch()
 
 void TestTheme::aDeletedThemeLeavesBlackText()
 {
-    auto* dark = QCPTheme::dark();
+    const auto dark = QCPTheme::dark(mPlot);
     mPlot->setTheme(dark);
     const auto text = mPlot->axisRect()->text(QCP::Pixels { 10, 10 }, QStringLiteral("t"));
-    delete dark;
+    delete dark.get();
 
     QCOMPARE(text->color(), QColor(Qt::black));
     QCOMPARE(text->selectedColor(), QColor(Qt::blue));

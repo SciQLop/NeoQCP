@@ -8,8 +8,11 @@ This page starts with themes, then goes through pens and brushes, scatter symbol
 
 `QCPTheme` holds named colours. NeoQCP ships two:
 
-- `QCPTheme::light()`: black on white, the classic QCustomPlot look.
-- `QCPTheme::dark()`: light grey on `#1e1e1e`.
+- `QCPTheme::light(owner)`: black on white, the classic QCustomPlot look.
+- `QCPTheme::dark(owner)`: light grey on `#1e1e1e`.
+
+Both hand out a handle, and the object named as the owner keeps the theme: `QCPTheme::dark(customPlot)` is a theme the plot deletes with itself.
+There is no ownerless theme: `QCPTheme::light(nullptr)` is one misuse report and no theme at all.
 
 `setTheme()` applies one:
 
@@ -22,7 +25,7 @@ This page starts with themes, then goes through pens and brushes, scatter symbol
 
 ![Two graphs on the dark theme](images/styling-dark-theme.png)
 
-`setTheme()` does not take ownership. Give the theme a parent, as above, or delete it yourself after the last plot stops using it.
+`setTheme()` does not take ownership: the owner you passed to the factory keeps the theme, as above.
 `setTheme(nullptr)` goes back to the plot's own default theme.
 
 A theme recolours what already exists when it is applied:

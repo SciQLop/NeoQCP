@@ -1941,7 +1941,8 @@ const QVector<Deleting>& deletingWriters()
           { return std::pair<QObject*, const char*>(plot.xAxis.get(), "basePen"); },
           [](QCustomPlot& plot)
           {
-              static QCPTheme* dark = QCPTheme::dark(); // outlives the plots of the run
+              static QObject owner; // outlives the plots of the run
+              static const QCPHandle<QCPTheme> dark = QCPTheme::dark(&owner);
               plot.setTheme(dark);
           } },
         { "QCustomPlot::setViewport", [](QCustomPlot& plot)

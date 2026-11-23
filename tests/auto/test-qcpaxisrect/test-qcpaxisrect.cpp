@@ -572,7 +572,7 @@ void TestQCPAxisRect::aTitleKeepsTheStyleItWasGiven()
         = inkBox(plainImage, plainRect, plainRect->outerRect().top(), plainRect->rect().top() - 2);
     QVERIFY2(styledInk.height() > plainInk.height(), "the title draws at the font it was given");
 
-    styled.setTheme(QCPTheme::dark());
+    styled.setTheme(QCPTheme::dark(&styled));
     const QImage rethemed = exported(styled);
     QVERIFY2(redIn(rethemed, rect, rect->outerRect().top(), rect->rect().top() - 2),
              "the title keeps the colour it was given across a theme change");
@@ -1383,11 +1383,10 @@ void TestQCPAxisRect::aUserBackgroundSurvivesTheTheme()
     auto plain = plot.axisRect()->addInset(QRectF(0.05, 0.05, 0.3, 0.3));
     auto chosen = plot.axisRect()->addInset(QRectF(0.5, 0.5, 0.3, 0.3));
     chosen->setBackground(QBrush(QColor(0, 200, 0)));
-    auto* theme = QCPTheme::dark();
+    const auto theme = QCPTheme::dark(&plot);
     plot.setTheme(theme);
     QCOMPARE(plain->backgroundBrush().color(), QColor(QStringLiteral("#1e1e1e")));
     QCOMPARE(chosen->backgroundBrush().color(), QColor(0, 200, 0));
-    delete theme;
 }
 
 
@@ -3018,7 +3017,7 @@ void TestQCPAxisRect::aTitleAfterAnApplicationFontChangeStaysScaled()
 
 void TestQCPAxisRect::aTitleWithoutATopAxisDrawsTheThemeForeground()
 {
-  std::unique_ptr<QCPTheme> dark(QCPTheme::dark());
+  const auto dark = QCPTheme::dark(mPlot);
   mPlot->setTheme(dark.get());
 
   QCPAxisRect *ar = mPlot->axisRect();
