@@ -131,6 +131,19 @@ constexpr bool aPlottableTakesNoRawSchedulerArgument()
         plottable.setPipelineScheduler(scheduler);
     };
 }
+// An axis rect's drag and zoom axes, and the axis it removes, take handles.
+template <typename Rect>
+constexpr bool anAxisRectTakesNoRawInteractionArgument()
+{
+    return !requires(Rect& rect, QCPAxis* axis) { rect.setRangeDragAxes(axis, axis); }
+        && !requires(Rect& rect, QList<QCPAxis*> axes) { rect.setRangeDragAxes(axes); }
+        && !requires(Rect& rect, QList<QCPAxis*> axes) { rect.setRangeDragAxes(axes, axes); }
+        && !requires(Rect& rect, QCPAxis* axis) { rect.setRangeZoomAxes(axis, axis); }
+        && !requires(Rect& rect, QList<QCPAxis*> axes) { rect.setRangeZoomAxes(axes); }
+        && !requires(Rect& rect, QList<QCPAxis*> axes) { rect.setRangeZoomAxes(axes, axes); }
+        && !requires(Rect& rect, QCPAxis* axis) { rect.removeAxis(axis); };
+}
+
 // Placing a plottable by axis rect or by axis pair takes handles, in the ops behind the fluent
 // handle and in the free functions below it.
 template <typename Ops>
@@ -2246,9 +2259,9 @@ void TestHandle::colorKeepsPenWidthAndStyle()
 void TestHandle::aNullAxisInARangeListIsRefused()
 {
     QCustomPlot plot;
-    plot.axisRect()->setRangeDragAxes(QList<QCPAxis*> { nullptr });
+    plot.axisRect()->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { QCPHandle<QCPAxis>() });
     QCOMPARE(gMisuses, 1);
-    plot.axisRect()->setRangeZoomAxes(QList<QCPAxis*> { nullptr });
+    plot.axisRect()->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { QCPHandle<QCPAxis>() });
     QCOMPARE(gMisuses, 2);
 }
 
@@ -2598,4 +2611,51 @@ void TestHandle::theAxisPlacementTakesHandles()
     qcp::ops::setAxisRect(*graph, deadRect);
     QCOMPARE(gMisuses, 5);
     QVERIFY(graph->valueAxis() == rect.get()->axis(QCPAxis::atLeft));
+}
+
+void TestHandle::theAxisRectInteractionTakesHandles()
+{
+    static_assert(anAxisRectTakesNoRawInteractionArgument<QCPAxisRect>());
+
+    QCustomPlot plot;
+    const QCPHandle<QCPAxisRect> rect = plot.axisRect();
+    QCPHandle<QCPAxis> deadAxis;
+    {
+        auto other = std::make_unique<QCustomPlot>();
+        deadAxis = other->xAxis;
+    }
+    QVERIFY(!deadAxis);
+
+    rect->setRangeDragAxes(plot.xAxis, plot.yAxis);
+    QCOMPARE(gMisuses, 0);
+    rect->setRangeDragAxes(deadAxis, plot.yAxis);
+    QCOMPARE(gMisuses, 1);
+    QCOMPARE(rect->rangeDragAxes(Qt::Horizontal), QList<QCPHandle<QCPAxis>> { plot.xAxis });
+
+    rect->setRangeZoomAxes(plot.xAxis, plot.yAxis);
+    rect->setRangeZoomAxes(QCPHandle<QCPAxis>(), deadAxis);
+    QCOMPARE(gMisuses, 2);
+    QCOMPARE(rect->rangeZoomAxes(Qt::Vertical), QList<QCPHandle<QCPAxis>> { plot.yAxis });
+
+    rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { QCPHandle<QCPAxis>(), plot.xAxis });
+    QCOMPARE(gMisuses, 3);
+    rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { deadAxis, plot.xAxis });
+    QCOMPARE(gMisuses, 4);
+    QCOMPARE(rect->rangeDragAxes(Qt::Horizontal), QList<QCPHandle<QCPAxis>> { plot.xAxis });
+
+    rect->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { plot.xAxis },
+                           QList<QCPHandle<QCPAxis>> { deadAxis });
+    QCOMPARE(gMisuses, 5);
+    QCOMPARE(rect->rangeZoomAxes(Qt::Vertical).size(), 0);
+
+    const int axesBefore = rect.get()->axes().size();
+    QVERIFY(!rect->removeAxis(deadAxis));
+    QCOMPARE(gMisuses, 6);
+    QCOMPARE(rect.get()->axes().size(), axesBefore);
+    QVERIFY(!rect->removeAxis(nullptr));
+    QCOMPARE(gMisuses, 6);
+
+    const QCPHandle<QCPAxis> spare = rect->addAxis(QCPAxis::atLeft);
+    QVERIFY(rect->removeAxis(spare));
+    QCOMPARE(rect.get()->axes().size(), axesBefore);
 }

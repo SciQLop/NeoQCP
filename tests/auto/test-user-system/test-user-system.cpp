@@ -485,7 +485,7 @@ void TestUserSystem::theDefaultAxisClearsBeforeItsSystemDies()
 {
     QCustomPlot plot;
     QCPAxisRect* rect = plot.axisRect();
-    QCPAxis* key = rect->axis(QCPAxis::atBottom);
+    const QCPHandle<QCPAxis> key = rect->axis(QCPAxis::atBottom);
     QVERIFY(key == plot.xAxis);
     QCPCoordinateSystem* system = rect->system(key, rect->axis(QCPAxis::atLeft));
     QVERIFY(system);
@@ -1704,7 +1704,7 @@ void TestUserSystem::anAxisDeletedMidDragLeavesThemInert()
     QCustomPlot plot;
     SkewRect* rect = skewRect(plot);
     SkewSystem* system = rect->skew();
-    QCPAxis* keyAxis = rect->axis(QCPAxis::atBottom);
+    const QCPHandle<QCPAxis> keyAxis = rect->axis(QCPAxis::atBottom);
     InspectableMultiGraph* graph = multiGraphOn(rect);
     graph->setData(QVector<double> { 2, 5 }, QVector<double> { 2, 5 });
     InspectableCurve* curve = curveOn(rect);
@@ -2100,7 +2100,7 @@ void TestUserSystem::anAxisDeletedMidDragLeavesAMultiGraphInert()
     QCustomPlot plot;
     SkewRect* rect = skewRect(plot);
     SkewSystem* system = rect->skew();
-    QCPAxis* keyAxis = rect->axis(QCPAxis::atBottom);
+    const QCPHandle<QCPAxis> keyAxis = rect->axis(QCPAxis::atBottom);
     InspectableMultiGraph* graph = multiGraphOn(rect);
     graph->setData(QVector<double> { 2, 5 }, std::vector<QVector<double>> { QVector<double> { 2, 5 } });
     settle(plot);
@@ -2325,7 +2325,7 @@ void TestUserSystem::aStepCentreOnALogKeyUserSystemTurnsInLogSpace()
     // I4: on the data-space branch the step centre must use the system key axis' log scale.
     QCustomPlot plot;
     SkewRect* rect = skewRect(plot);
-    QCPAxis* key = rect->axis(QCPAxis::atBottom);
+    const QCPHandle<QCPAxis> key = rect->axis(QCPAxis::atBottom);
     key->setScale(QCPScale::log());
     key->setRange(1, 100);
     rect->axis(QCPAxis::atLeft)->setRange(-1, 3);

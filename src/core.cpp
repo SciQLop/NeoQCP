@@ -6155,7 +6155,7 @@ void removeObject(QCPPlottableGroup& group) { delete &group; }
 void removeObject(QCPAxis& axis)
 {
     if (QCPAxisRect* rect = axis.axisRect())
-        rect->removeAxis(&axis);
+        rect->removeAxis(QCPHandle<QCPAxis>(&axis));
     else
         delete &axis;
 }

@@ -250,7 +250,7 @@ void TestPlottableWithoutAxes::aUserTypeInheritsTheDataConstructor()
 void TestPlottableWithoutAxes::anAddWithoutBothAxesRefusesThePlottable()
 {
     QCPAxisRect* rect = addSecondRect(mPlot);
-    QCPAxis* bottom = rect->xAxis();
+    const QCPHandle<QCPAxis> bottom = rect->xAxis();
     QVERIFY(rect->removeAxis(bottom));
     gMisuses = 0;
     const int plottables = mPlot->plottableCount();

@@ -202,12 +202,14 @@ public:
     // setters:
     void setRangeDrag(Qt::Orientations orientations);
     void setRangeZoom(Qt::Orientations orientations);
-    void setRangeDragAxes(QCPAxis* horizontal, QCPAxis* vertical);
-    void setRangeDragAxes(QList<QCPAxis*> axes);
-    void setRangeDragAxes(QList<QCPAxis*> horizontal, QList<QCPAxis*> vertical);
-    void setRangeZoomAxes(QCPAxis* horizontal, QCPAxis* vertical);
-    void setRangeZoomAxes(QList<QCPAxis*> axes);
-    void setRangeZoomAxes(QList<QCPAxis*> horizontal, QList<QCPAxis*> vertical);
+    void setRangeDragAxes(const QCPHandle<QCPAxis>& horizontal, const QCPHandle<QCPAxis>& vertical);
+    void setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& axes);
+    void setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& horizontal,
+                          const QList<QCPHandle<QCPAxis>>& vertical);
+    void setRangeZoomAxes(const QCPHandle<QCPAxis>& horizontal, const QCPHandle<QCPAxis>& vertical);
+    void setRangeZoomAxes(const QList<QCPHandle<QCPAxis>>& axes);
+    void setRangeZoomAxes(const QList<QCPHandle<QCPAxis>>& horizontal,
+                          const QList<QCPHandle<QCPAxis>>& vertical);
     // Back to dragging/zooming every axis of the rect that allows it.
     void resetRangeDragAxes();
     void resetRangeZoomAxes();
@@ -299,7 +301,9 @@ public:
 
     qcp::HandleFor<QCPAxis> addAxis(QCPAxis::AxisType type, QCPAxis* axis = nullptr);
     QList<qcp::HandleFor<QCPAxis>> addAxes(QCPAxis::AxisTypes types);
-    bool removeAxis(QCPAxis* axis);
+    bool removeAxis(const QCPHandle<QCPAxis>& axis);
+    // The axes of a list that are still alive: a dead one is one report, an empty one is dropped.
+    static QList<QPointer<QCPAxis>> checkedAxes(const QList<QCPHandle<QCPAxis>>& axes);
 
     void zoom(const QRectF& pixelRect);
     void zoom(const QRectF& pixelRect, const QList<QCPAxis*>& affectedAxes);

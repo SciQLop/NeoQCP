@@ -1727,8 +1727,11 @@ void TestQCPAxisRect::multiAxis()
   QCOMPARE(mPlot->yAxis, (QCPAxis*)0);
   QCOMPARE(ar->axisCount(QCPAxis::atLeft), 1);
   QCOMPARE(ar->axis(QCPAxis::atLeft, 0), newAxes.at(0));
-  expectDebugFrom("QCPAxisRect::removeAxis", "Axis isn't in axis rect: 1234");
-  QVERIFY(!ar->removeAxis((QCPAxis*)1234));
+  QCPAxisRect stray(mPlot, false);
+  const QCPHandle<QCPAxis> foreign = stray.addAxis(QCPAxis::atLeft);
+  QTest::ignoreMessage(QtDebugMsg,
+                       QRegularExpression("QCPAxisRect::removeAxis.*Axis isn't in axis rect"));
+  QVERIFY(!ar->removeAxis(foreign));
 }
 
 void TestQCPAxisRect::multiAxisMargins()
@@ -2455,7 +2458,7 @@ void TestQCPAxisRect::aDragOnALinkedAxisMovesItsSourceBySourcePixels()
     linked->linkTo(
         mPlot->xAxis, [](double v) { return 1.0 / v; }, [](double v) { return 1.0 / v; });
     mPlot->xAxis->setRange(1, 10);
-    linkedRect->setRangeDragAxes(linked, nullptr);
+    linkedRect->setRangeDragAxes(QCPHandle<QCPAxis>(linked), nullptr);
     mPlot->replot();
 
     const double sourceWidth = mPlot->axisRect()->rect().width();
@@ -2492,7 +2495,7 @@ void TestQCPAxisRect::aWheelOnALinkedAxisZoomsItsSourceAroundTheSourceValue()
     linked->linkTo(
         mPlot->xAxis, [](double v) { return 1.0 / v; }, [](double v) { return 1.0 / v; });
     mPlot->xAxis->setRange(1, 10);
-    linkedRect->setRangeZoomAxes(linked, nullptr);
+    linkedRect->setRangeZoomAxes(QCPHandle<QCPAxis>(linked), nullptr);
     mPlot->replot();
 
     const QRect linkedArea = linkedRect->rect();
@@ -2523,7 +2526,7 @@ void TestQCPAxisRect::aLinkedScaledAxisDragMovesItsSourceLinearly()
     linked->linkTo(mPlot->xAxis, [](double v) { return v; }, [](double v) { return v; });
     mPlot->xAxis->setRange(1, 10);
     linked->setScale(QCPScale::log());
-    mPlot->axisRect()->setRangeDragAxes(linked, nullptr);
+    mPlot->axisRect()->setRangeDragAxes(QCPHandle<QCPAxis>(linked), nullptr);
     mPlot->replot();
 
     const QPointF centre = rectCentre(mPlot);
@@ -2942,7 +2945,7 @@ void TestQCPAxisRect::aLinkToADeadHandleIsReported()
   QCOMPARE(ar->axis(QCPAxis::atRight)->linkSource(), ar->yAxis().get());
 
   auto dead = ar->addAxis(QCPAxis::atRight);
-  ar->removeAxis(dead.get());
+  ar->removeAxis(dead);
   QVERIFY(!dead);
   const auto previous = qcp::setMisuseHandler(countMisuse);
   gMisuses = 0;
@@ -3021,7 +3024,7 @@ void TestQCPAxisRect::aTitleWithoutATopAxisDrawsTheThemeForeground()
   mPlot->setTheme(dark);
 
   QCPAxisRect *ar = mPlot->axisRect();
-  ar->removeAxis(ar->axis(QCPAxis::atTop).get());
+  ar->removeAxis(ar->axis(QCPAxis::atTop));
   ar->setTitle(QStringLiteral("title"));
   mPlot->replot();
   QCOMPARE(ar->titleElement()->textColor(), dark->foreground());

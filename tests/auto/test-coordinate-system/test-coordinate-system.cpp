@@ -404,8 +404,8 @@ void TestCoordinateSystem::aLostSystemReportsOnce()
     // stopped being drawn.
     QCustomPlot plot;
     QCPAxisRect* rect = cartesianRect(plot);
-    QCPAxis* top = rect->addAxis(QCPAxis::atTop);
-    QCPAxis* right = rect->addAxis(QCPAxis::atRight);
+    const QCPHandle<QCPAxis> top = rect->addAxis(QCPAxis::atTop);
+    const QCPHandle<QCPAxis> right = rect->addAxis(QCPAxis::atRight);
     auto* plottable = rect->add<RecordingPlottable>(top, right).get();
     settle(plot);
     test_misuse::calls.clear();
@@ -732,7 +732,7 @@ void TestCoordinateSystem::deletingAnAxisDeletesItsSystems()
 {
     QCustomPlot plot;
     QCPAxisRect* rect = cartesianRect(plot);
-    QCPAxis* extra = rect->addAxis(QCPAxis::atRight);
+    const QCPHandle<QCPAxis> extra = rect->addAxis(QCPAxis::atRight);
     QCPCoordinateSystem* kept
         = rect->system(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft));
     QCPCoordinateSystem* doomed = rect->system(rect->axis(QCPAxis::atBottom), extra);
@@ -934,7 +934,7 @@ void TestCoordinateSystem::aChangedSlotMayDeleteTheAxis()
     QCustomPlot plot;
     plot.resize(400, 300);
     QCPAxisRect* rect = plot.axisRect();
-    QCPAxis* axis = plot.xAxis;
+    const QCPHandle<QCPAxis> axis = plot.xAxis;
     QCPCoordinateSystem* system = rect->system(plot.xAxis, plot.yAxis);
     QVERIFY(system);
     bool deleted = false;

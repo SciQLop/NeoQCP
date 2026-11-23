@@ -547,7 +547,7 @@ void TestItemRecording::aDataItemWithoutAxesDrawsNothing()
     const QList<qcp::HandleFor<QCPAxis>> axes = plot.axisRect()->axes();
     for (const qcp::HandleFor<QCPAxis>& axis : axes)
         if (axis)
-            plot.axisRect()->removeAxis(axis.get());
+            plot.axisRect()->removeAxis(axis);
     rect->topLeft->setType(QCPItemPosition::ptPlotCoords);
     rect->topLeft->setCoords(1, 1);
     rect->bottomRight->setType(QCPItemPosition::ptPlotCoords);

@@ -516,7 +516,7 @@ void TestOwnership::plottablesOfAnotherRectAfterAxisRemoval()
     line->start->setAxes(second->axis(QCPAxis::atBottom), second->axis(QCPAxis::atLeft));
     mPlot->replot();
 
-    for (QCPAxis* axis : second->axes())
+    for (const QCPHandle<QCPAxis>& axis : second->axes())
         QVERIFY(second->removeAxis(axis));
 
     QVERIFY(graph->keyAxis() == nullptr);

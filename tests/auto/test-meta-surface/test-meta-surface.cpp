@@ -196,7 +196,7 @@ QCPAxisRect* axisRectOn(QCustomPlot& plot)
 void removeAxis(QObject* object)
 {
     auto* axis = qobject_cast<QCPAxis*>(object);
-    QVERIFY(axis->axisRect()->removeAxis(axis));
+    QVERIFY(axis->axisRect()->removeAxis(QCPHandle<QCPAxis>(axis)));
 }
 
 void removePlottable(QObject* object)
@@ -2015,7 +2015,7 @@ const QVector<Deleting>& deletingWriters()
               plot.xAxis->setOffset(7);
               return std::pair<QObject*, const char*>(second, "offset");
           },
-          [](QCustomPlot& plot) { plot.axisRect()->removeAxis(plot.xAxis.get()); } },
+          [](QCustomPlot& plot) { plot.axisRect()->removeAxis(plot.xAxis); } },
         { "QCustomPlot::add(item)", armPendingItem,
           [](QCustomPlot& plot) { plot.add(std::move(pendingItem)); } },
         { "QCustomPlot::add(item), deleting the item", armPendingItem,

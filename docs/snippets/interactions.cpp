@@ -45,8 +45,8 @@ DOC_SNIPPET(interactions_drag_axes, 600, 360)
     temp->rescaleAxes();
     pres->rescaleAxes();
 
-    const QList<QCPAxis*> horizontal { ax->xAxis() };
-    const QList<QCPAxis*> vertical { ax->yAxis(), right };
+    const QList<QCPHandle<QCPAxis>> horizontal { ax->xAxis() };
+    const QList<QCPHandle<QCPAxis>> vertical { ax->yAxis(), right };
     ax->setRangeDragAxes(horizontal, vertical);
     ax->setRangeZoomAxes(horizontal, vertical);
     // [/interactions_drag_axes]

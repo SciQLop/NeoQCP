@@ -348,9 +348,9 @@ void QCPColorScale::setType(QCPAxis::AxisType type)
         // The label lives on the colour axis, which a caller can reach (axis()): its signal is
         // ours.
         connect(mColorAxis.data(), &QCPAxis::labelChanged, this, &QCPColorScale::labelChanged);
-        mAxisRect.data()->setRangeDragAxes(QList<QCPAxis*>() << mColorAxis.data());
+        mAxisRect.data()->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { QCPHandle<QCPAxis>(mColorAxis.data()) });
         // Its opposite axes are synchronized by signals: zooming them both would zoom twice.
-        mAxisRect.data()->setRangeZoomAxes(QList<QCPAxis*>() << mColorAxis.data());
+        mAxisRect.data()->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { QCPHandle<QCPAxis>(mColorAxis.data()) });
         usersChanged(); // the scale now needs a different side's width or height
         qcpEmit(this, mParentPlot, &QCPColorScale::typeChanged, mType);
         if (drag != rangeDrag())

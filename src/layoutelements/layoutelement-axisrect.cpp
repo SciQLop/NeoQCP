@@ -316,7 +316,7 @@ QCPAxisRect::~QCPAxisRect()
             continue;
         if (plotGone())
             axis->mParentPlot = nullptr;
-        removeAxis(axis);
+        removeAxis(QCPHandle<QCPAxis>(axis.data()));
     }
 }
 
@@ -784,19 +784,23 @@ QList<qcp::HandleFor<QCPAxis>> QCPAxisRect::addAxes(QCPAxis::AxisTypes types)
 
   \see addAxis
 */
-bool QCPAxisRect::removeAxis(QCPAxis* axis)
+bool QCPAxisRect::removeAxis(const QCPHandle<QCPAxis>& axis)
 {
+    QCP_CHECK_OR_RETURN(axis.isUnset() || axis, "the axis handle is dead", false);
+    // The handle may name the plot's own axis member, which unlistAxis empties: read the pointer
+    // once, so the delete still has the axis the caller handed in.
+    QCPAxis* const removed = axis.get();
     // The next axis's offsetChanged waits until this one is deleted: a slot may delete the plot,
     // and with it this rect.
     const QCPEmissionScope scope(mParentPlot);
     // Unlisted first, so the state is the one a plain delete leaves, and a slot on destroyed()
     // finds it gone.
-    if (!unlistAxis(axis))
+    if (!unlistAxis(removed))
     {
-        qDebug() << Q_FUNC_INFO << "Axis isn't in axis rect:" << reinterpret_cast<quintptr>(axis);
+        qDebug() << Q_FUNC_INFO << "Axis isn't in axis rect:" << reinterpret_cast<quintptr>(removed);
         return false;
     }
-    delete axis;
+    delete removed;
     return true;
 }
 
@@ -1803,9 +1807,33 @@ void QCPAxisRect::setRangeZoom(Qt::Orientations orientations)
 
   \see setRangeZoomAxes
 */
-void QCPAxisRect::setRangeDragAxes(QCPAxis* horizontal, QCPAxis* vertical)
+QList<QPointer<QCPAxis>> QCPAxisRect::checkedAxes(const QList<QCPHandle<QCPAxis>>& axes)
 {
-    QList<QCPAxis*> horz, vert;
+    QList<QPointer<QCPAxis>> alive;
+    bool refused = false;
+    for (const QCPHandle<QCPAxis>& axis : axes)
+    {
+        if (axis)
+        {
+            alive.append(QPointer<QCPAxis>(axis.get()));
+            continue;
+        }
+        if (axis.isUnset())
+            continue;
+        if (!refused)
+            qcp::reportMisuse(Q_FUNC_INFO, "a passed axis was dead");
+        refused = true;
+    }
+    return alive;
+}
+
+void QCPAxisRect::setRangeDragAxes(const QCPHandle<QCPAxis>& horizontal,
+                                   const QCPHandle<QCPAxis>& vertical)
+{
+    QCP_CHECK_OR_RETURN(horizontal.isUnset() || horizontal,
+                        "the horizontal drag axis handle is dead", );
+    QCP_CHECK_OR_RETURN(vertical.isUnset() || vertical, "the vertical drag axis handle is dead", );
+    QList<QCPHandle<QCPAxis>> horz, vert;
     if (horizontal)
         horz.append(horizontal);
     if (vertical)
@@ -1822,23 +1850,24 @@ void QCPAxisRect::setRangeDragAxes(QCPAxis* horizontal, QCPAxis* vertical)
   In the unusual case that you wish to e.g. drag a vertically oriented axis with a horizontal drag
   motion, use the overload taking two separate lists for horizontal and vertical dragging.
 */
-void QCPAxisRect::setRangeDragAxes(QList<QCPAxis*> axes)
+void QCPAxisRect::setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& axes)
 {
-    QList<QCPAxis*> horz, vert;
+    QList<QCPHandle<QCPAxis>> horz, vert;
     bool refused = false;
-    for (QCPAxis* ax : axes)
+    for (const QCPHandle<QCPAxis>& axis : axes)
     {
-        if (!ax)
+        if (!axis)
         {
             if (!refused)
-                qcp::reportMisuse(Q_FUNC_INFO, "a passed axis was null");
+                qcp::reportMisuse(Q_FUNC_INFO, axis.isUnset() ? "a passed axis was null"
+                                                              : "a passed axis was dead");
             refused = true;
             continue;
         }
-        if (ax->orientation() == Qt::Horizontal)
-            horz.append(ax);
+        if (axis->orientation() == Qt::Horizontal)
+            horz.append(axis);
         else
-            vert.append(ax);
+            vert.append(axis);
     }
     setRangeDragAxes(horz, vert);
 }
@@ -1849,29 +1878,12 @@ void QCPAxisRect::setRangeDragAxes(QList<QCPAxis*> axes)
   define specifically which axis reacts to which drag orientation (irrespective of the axis
   orientation).
 */
-void QCPAxisRect::setRangeDragAxes(QList<QCPAxis*> horizontal, QList<QCPAxis*> vertical)
+void QCPAxisRect::setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& horizontal,
+                                   const QList<QCPHandle<QCPAxis>>& vertical)
 {
     mRangeDragAxesSet = true;
-    mRangeDragHorzAxis.clear();
-    for (QCPAxis* ax : horizontal)
-    {
-        QPointer<QCPAxis> axPointer(ax);
-        if (!axPointer.isNull())
-            mRangeDragHorzAxis.append(axPointer);
-        else
-            qDebug() << Q_FUNC_INFO
-                     << "invalid axis passed in horizontal list:" << reinterpret_cast<quintptr>(ax);
-    }
-    mRangeDragVertAxis.clear();
-    for (QCPAxis* ax : vertical)
-    {
-        QPointer<QCPAxis> axPointer(ax);
-        if (!axPointer.isNull())
-            mRangeDragVertAxis.append(axPointer);
-        else
-            qDebug() << Q_FUNC_INFO
-                     << "invalid axis passed in vertical list:" << reinterpret_cast<quintptr>(ax);
-    }
+    mRangeDragHorzAxis = checkedAxes(horizontal);
+    mRangeDragVertAxis = checkedAxes(vertical);
 }
 
 /*!
@@ -1886,9 +1898,13 @@ void QCPAxisRect::setRangeDragAxes(QList<QCPAxis*> horizontal, QList<QCPAxis*> v
 
   \see setRangeDragAxes
 */
-void QCPAxisRect::setRangeZoomAxes(QCPAxis* horizontal, QCPAxis* vertical)
+void QCPAxisRect::setRangeZoomAxes(const QCPHandle<QCPAxis>& horizontal,
+                                   const QCPHandle<QCPAxis>& vertical)
 {
-    QList<QCPAxis*> horz, vert;
+    QCP_CHECK_OR_RETURN(horizontal.isUnset() || horizontal,
+                        "the horizontal zoom axis handle is dead", );
+    QCP_CHECK_OR_RETURN(vertical.isUnset() || vertical, "the vertical zoom axis handle is dead", );
+    QList<QCPHandle<QCPAxis>> horz, vert;
     if (horizontal)
         horz.append(horizontal);
     if (vertical)
@@ -1905,23 +1921,24 @@ void QCPAxisRect::setRangeZoomAxes(QCPAxis* horizontal, QCPAxis* vertical)
   In the unusual case that you wish to e.g. zoom a vertically oriented axis with a horizontal zoom
   interaction, use the overload taking two separate lists for horizontal and vertical zooming.
 */
-void QCPAxisRect::setRangeZoomAxes(QList<QCPAxis*> axes)
+void QCPAxisRect::setRangeZoomAxes(const QList<QCPHandle<QCPAxis>>& axes)
 {
-    QList<QCPAxis*> horz, vert;
+    QList<QCPHandle<QCPAxis>> horz, vert;
     bool refused = false;
-    for (QCPAxis* ax : axes)
+    for (const QCPHandle<QCPAxis>& axis : axes)
     {
-        if (!ax)
+        if (!axis)
         {
             if (!refused)
-                qcp::reportMisuse(Q_FUNC_INFO, "a passed axis was null");
+                qcp::reportMisuse(Q_FUNC_INFO, axis.isUnset() ? "a passed axis was null"
+                                                              : "a passed axis was dead");
             refused = true;
             continue;
         }
-        if (ax->orientation() == Qt::Horizontal)
-            horz.append(ax);
+        if (axis->orientation() == Qt::Horizontal)
+            horz.append(axis);
         else
-            vert.append(ax);
+            vert.append(axis);
     }
     setRangeZoomAxes(horz, vert);
 }
@@ -1932,29 +1949,12 @@ void QCPAxisRect::setRangeZoomAxes(QList<QCPAxis*> axes)
   define specifically which axis reacts to which zoom orientation (irrespective of the axis
   orientation).
 */
-void QCPAxisRect::setRangeZoomAxes(QList<QCPAxis*> horizontal, QList<QCPAxis*> vertical)
+void QCPAxisRect::setRangeZoomAxes(const QList<QCPHandle<QCPAxis>>& horizontal,
+                                   const QList<QCPHandle<QCPAxis>>& vertical)
 {
     mRangeZoomAxesSet = true;
-    mRangeZoomHorzAxis.clear();
-    for (QCPAxis* ax : horizontal)
-    {
-        QPointer<QCPAxis> axPointer(ax);
-        if (!axPointer.isNull())
-            mRangeZoomHorzAxis.append(axPointer);
-        else
-            qDebug() << Q_FUNC_INFO
-                     << "invalid axis passed in horizontal list:" << reinterpret_cast<quintptr>(ax);
-    }
-    mRangeZoomVertAxis.clear();
-    for (QCPAxis* ax : vertical)
-    {
-        QPointer<QCPAxis> axPointer(ax);
-        if (!axPointer.isNull())
-            mRangeZoomVertAxis.append(axPointer);
-        else
-            qDebug() << Q_FUNC_INFO
-                     << "invalid axis passed in vertical list:" << reinterpret_cast<quintptr>(ax);
-    }
+    mRangeZoomHorzAxis = checkedAxes(horizontal);
+    mRangeZoomVertAxis = checkedAxes(vertical);
 }
 
 /*!

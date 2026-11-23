@@ -31,7 +31,7 @@ void TestLayerRemoval::removeLayerThenReplotDoesNotCrash()
 
 void TestLayerRemoval::removeAxisThenReplotDoesNotCrash()
 {
-    QCPAxis* axis = mPlot->axisRect()->addAxis(QCPAxis::atLeft);
+    const QCPHandle<QCPAxis> axis = mPlot->axisRect()->addAxis(QCPAxis::atLeft);
     mPlot->replot();
     QVERIFY(mPlot->axisRect()->removeAxis(axis));
     mPlot->replot();

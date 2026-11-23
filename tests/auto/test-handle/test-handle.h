@@ -94,4 +94,6 @@ private slots:
 
     void thePlotOwnershipTakesHandles();
     void thePlottableWiringTakesHandles();
+    void theAxisPlacementTakesHandles();
+    void theAxisRectInteractionTakesHandles();
 };

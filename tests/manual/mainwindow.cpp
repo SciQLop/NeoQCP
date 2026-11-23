@@ -644,7 +644,7 @@ void MainWindow::setupMultiAxisTest(QCustomPlot *customPlot)
   customPlot->axisRect()->axis(QCPAxis::atRight, 0)->setTickLabels(true);
   customPlot->axisRect()->axis(QCPAxis::atTop, 0)->setTickLabels(true);
   
-  QList<QCPAxis*> dragZoomAxes;
+  QList<QCPHandle<QCPAxis>> dragZoomAxes;
   dragZoomAxes << customPlot->axisRect()->axis(QCPAxis::atTop, 2)
                << customPlot->axisRect()->axis(QCPAxis::atBottom, 3)
                << customPlot->axisRect()->axis(QCPAxis::atLeft, 3)

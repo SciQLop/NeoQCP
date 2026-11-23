@@ -138,10 +138,10 @@ void TestSignalDelivery::slotDeletesAxisDuringRescale()
 {
     std::unique_ptr<QCustomPlot> plot(plotWithGraph());
     QCPAxisRect* rect = plot->axisRect();
-    QCPAxis* x = plot->xAxis;
-    QCPAxis* y = plot->yAxis;
+    const QCPHandle<QCPAxis> x = plot->xAxis;
+    const QCPHandle<QCPAxis> y = plot->yAxis;
     bool removed = false;
-    const auto removeOther = [&](QCPAxis* other) {
+    const auto removeOther = [&](const QCPHandle<QCPAxis>& other) {
         if (!std::exchange(removed, true))
             rect->removeAxis(other);
     };

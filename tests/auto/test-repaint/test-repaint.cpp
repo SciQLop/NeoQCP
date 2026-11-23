@@ -1022,8 +1022,8 @@ void TestRepaint::axisUnlistedHandsOffsetToSibling()
     // layers: that must not happen while the plot is being torn down (~QCPAxis -> unlistAxis).
     auto plot = settledPlot();
     QCPAxisRect* rect = plot->axisRect();
-    QCPAxis* inner = rect->addAxis(QCPAxis::atRight);
-    QCPAxis* outer = rect->addAxis(QCPAxis::atRight);
+    const QCPHandle<QCPAxis> inner = rect->addAxis(QCPAxis::atRight);
+    const QCPHandle<QCPAxis> outer = rect->addAxis(QCPAxis::atRight);
     inner->setOffset(30);
     waitUntilSettled(*plot);
 

@@ -343,8 +343,8 @@ void TestLinkedAxes::severalAxesShareASource()
 void TestLinkedAxes::aLinksSourceCanBeLinkedAgain()
 {
     QCustomPlot plot;
-    QCPAxis* first = plot.axisRect()->addAxis(QCPAxis::atBottom);
-    QCPAxis* second = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    const QCPHandle<QCPAxis> first = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    const QCPHandle<QCPAxis> second = plot.axisRect()->addAxis(QCPAxis::atBottom);
     first->linkTo(plot.xAxis, twice, half);
     QCOMPARE(first->linkSource(), plot.xAxis);
 
@@ -427,7 +427,7 @@ void TestLinkedAxes::refusedLinks()
 void TestLinkedAxes::deletedSourceLeavesAPlainAxis()
 {
     QCustomPlot plot;
-    QCPAxis* source = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    const QCPHandle<QCPAxis> source = plot.axisRect()->addAxis(QCPAxis::atBottom);
     source->setRange(1, 10);
     plot.xAxis2->linkTo(source, twice, half);
     QCOMPARE(plot.xAxis2->range(), QCPRange(2, 20));
@@ -461,10 +461,10 @@ void TestLinkedAxes::slotDeletingAnAxisDuringDrag()
         plot.show();
         plot.setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
         plot.xAxis->setRange(1, 10);
-        QCPAxis* linked = plot.axisRect()->addAxis(QCPAxis::atTop);
+        const QCPHandle<QCPAxis> linked = plot.axisRect()->addAxis(QCPAxis::atTop);
         QVERIFY(linked);
         linked->linkTo(plot.xAxis, twice, half);
-        const QPointer<QCPAxis> watcher(linked);
+        const QPointer<QCPAxis> watcher(linked.get());
         connect(
             plot.xAxis, &QCPAxis::rangeChanged, &plot,
             [&plot, linked] { plot.axisRect()->removeAxis(linked); }, Qt::SingleShotConnection);
@@ -477,15 +477,15 @@ void TestLinkedAxes::slotDeletingAnAxisDuringDrag()
         plot.resize(400, 300);
         plot.show();
         plot.setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
-        QCPAxis* source = plot.axisRect()->addAxis(QCPAxis::atBottom);
+        const QCPHandle<QCPAxis> source = plot.axisRect()->addAxis(QCPAxis::atBottom);
         QVERIFY(source);
         source->setRange(1, 10);
-        QCPAxis* linked = plot.axisRect()->addAxis(QCPAxis::atTop);
+        const QCPHandle<QCPAxis> linked = plot.axisRect()->addAxis(QCPAxis::atTop);
         QVERIFY(linked);
         linked->linkTo(source, twice, half);
         plot.axisRect()->setRangeDragAxes(source, plot.yAxis);
-        const QPointer<QCPAxis> sourceWatcher(source);
-        const QPointer<QCPAxis> linkedWatcher(linked);
+        const QPointer<QCPAxis> sourceWatcher(source.get());
+        const QPointer<QCPAxis> linkedWatcher(linked.get());
         connect(
             source, &QCPAxis::rangeChanged, &plot,
             [&plot, source] { plot.axisRect()->removeAxis(source); }, Qt::SingleShotConnection);
@@ -503,10 +503,10 @@ void TestLinkedAxes::aSlotDeletingTheLinkedAxisDuringAWriteBackIsSafe()
 {
     QCustomPlot plot;
     plot.setGeometry(0, 0, 400, 300);
-    QCPAxis* source = plot.xAxis;
-    QCPAxis* linked = plot.axisRect()->addAxis(QCPAxis::atTop);
+    const QCPHandle<QCPAxis> source = plot.xAxis;
+    const QCPHandle<QCPAxis> linked = plot.axisRect()->addAxis(QCPAxis::atTop);
     linked->linkTo(source);
-    const QPointer<QCPAxis> linkedWatcher(linked);
+    const QPointer<QCPAxis> linkedWatcher(linked.get());
     // A plain API call opens no emission scope: the source's signal runs inside the funnel.
     connect(
         source, &QCPAxis::rangeChanged, &plot,
@@ -532,11 +532,11 @@ void TestLinkedAxes::aSlotDeletingTheSourceDuringARefreshIsSafe()
 {
     QCustomPlot plot;
     plot.setGeometry(0, 0, 400, 300);
-    QCPAxis* source = plot.xAxis;
-    QCPAxis* linked = plot.axisRect()->addAxis(QCPAxis::atTop);
+    const QCPHandle<QCPAxis> source = plot.xAxis;
+    const QCPHandle<QCPAxis> linked = plot.axisRect()->addAxis(QCPAxis::atTop);
     linked->linkTo(source);
-    const QPointer<QCPAxis> sourceWatcher(source);
-    const QPointer<QCPAxis> linkedWatcher(linked);
+    const QPointer<QCPAxis> sourceWatcher(source.get());
+    const QPointer<QCPAxis> linkedWatcher(linked.get());
     connect(
         linked, &QCPAxis::rangeChanged, &plot,
         [&plot, source] { plot.axisRect()->removeAxis(source); }, Qt::SingleShotConnection);
