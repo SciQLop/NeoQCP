@@ -305,16 +305,6 @@ bool QCPSelectionDecorator::registerWithPlottable(QCPPlottable* plottable)
   \see selected, setSelection, setSelectable
 */
 
-/*! \fn virtual QCPPlottableInterface1D *QCPPlottable::interface1D()
-
-  If this plottable is a one-dimensional plottable, i.e. it implements the \ref
-  QCPPlottableInterface1D, returns the \a this pointer with that type. Otherwise (e.g. in the case
-  of a \ref QCPColorMap) returns zero.
-
-  You can use this method to gain read access to data coordinates while holding a pointer to the
-  abstract base class only.
-*/
-
 /* end of documentation of inline functions */
 /* start of documentation of the drawing virtuals */
 
@@ -607,7 +597,7 @@ double QCPPlottable::selectTest(const QPointF& pos, bool onlySelectable,
     // The whole-plottable selection the details fall back on when the hit names no datum.
     const auto wholeSelection = [this]()
     {
-        const QCPPlottableInterface1D* iface = const_cast<QCPPlottable*>(this)->interface1D();
+        const QCPPlottableInterface1D* iface = const_cast<QCPPlottable*>(this)->doInterface1D();
         return QVariant::fromValue(
             QCPDataSelection(QCPDataRange(0, iface ? iface->dataCount() : 1)));
     };
@@ -1106,6 +1096,19 @@ bool QCPPlottable::assignSelection(const QCPDataSelection& selection)
 void QCPPlottable::emitSelectionChanged()
 {
     qcpEmit(this, mParentPlot, &QCPPlottable::selectionChanged);
+}
+
+/*!
+  If this plottable is a one-dimensional plottable, i.e. it implements the \ref
+  QCPPlottableInterface1D, returns a part handle of this plottable carrying that interface.
+  Otherwise (e.g. in the case of a \ref QCPColorMap) it answers an empty handle.
+
+  You can use this method to gain read access to data coordinates while holding a pointer to the
+  abstract base class only.
+*/
+QCPPlottableInterface1DOps QCPPlottable::interface1D()
+{
+    return QCPPlottableInterface1DOps(this, doInterface1D());
 }
 
 /*!

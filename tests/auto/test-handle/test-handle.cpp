@@ -821,7 +821,8 @@ void TestHandle::thePlottablesHandOutHandles()
                                  QCPSelectionDecoratorOps>);
     static_assert(std::is_convertible_v<QCPSelectionDecoratorOps, QCPSelectionDecorator*>);
     static_assert(std::is_same_v<decltype(std::declval<Plottable&>().interface1D()),
-                                 QCPPlottableInterface1D*>);
+                                 QCPPlottableInterface1DOps>);
+    static_assert(std::is_convertible_v<QCPPlottableInterface1DOps, QCPPlottableInterface1D*>);
 
     static_assert(std::is_same_v<decltype(std::declval<QCPErrorBars&>().dataPlottable()),
                                  qcp::HandleFor<QCPPlottable>>);
@@ -1140,6 +1141,36 @@ void TestHandle::aPartHandleOfADeletedItemReportsOnceAndChangesNothing()
     QCOMPARE(test_misuse::calls.size(), size_t(4));
 }
 
+void TestHandle::theDataInterfaceIsAPartHandle()
+{
+    QCustomPlot plot;
+    auto graph = plot.add<QCPGraph>();
+    graph->setData(QVector<double> { 1, 2, 3 }, QVector<double> { 4, 5, 6 });
+    QCPPlottableInterface1DOps iface = graph->interface1D();
+    QVERIFY(iface);
+    QCOMPARE(iface.owner(), graph.get());
+    QCOMPARE(iface.get(), static_cast<QCPPlottableInterface1D*>(graph.get()));
+    QCOMPARE(iface.dataCount(), 3);
+    QCOMPARE(iface.dataMainKey(1), 2.0);
+    QCOMPARE(iface.dataMainValue(1), 5.0);
+    QCOMPARE(iface.dataSortKey(1), 2.0);
+    QCOMPARE(iface.dataValueRange(1), graph->dataValueRange(1));
+    QCOMPARE(iface.dataPixelPosition(1), graph->dataPixelPosition(1));
+    QVERIFY(iface.sortKeyIsMainKey());
+    QCOMPARE(iface.findBegin(2.0), graph->findBegin(2.0));
+    QCOMPARE(iface.findEnd(2.0), graph->findEnd(2.0));
+    QCOMPARE(iface.selectTestRect(QRectF(0, 0, 4, 8), false),
+             graph->selectTestRect(QRectF(0, 0, 4, 8), false));
+    QVERIFY(iface->dataCount() == 3);
+    QCOMPARE(gMisuses, 0);
+
+    auto colourMap = plot.add<QCPColorMap>();
+    QCPPlottableInterface1DOps none = colourMap->interface1D();
+    QVERIFY(!none);
+    QCOMPARE(none.owner(), colourMap.get());
+    QCOMPARE(gMisuses, 0);
+}
+
 void TestHandle::theSelectionDecoratorIsAPartHandle()
 {
     QCustomPlot plot;
@@ -1168,12 +1199,16 @@ void TestHandle::aPartHandleOfADeletedPlottableReportsOnce()
     auto plot = std::make_unique<QCustomPlot>();
     auto graph = plot->add<QCPGraph>();
     QCPSelectionDecoratorOps decorator = graph->selectionDecorator();
+    QCPPlottableInterface1DOps iface = graph->interface1D();
     QVERIFY(decorator);
+    QVERIFY(iface);
 
     plot.reset();
     QVERIFY(!decorator);
+    QVERIFY(!iface);
     QCOMPARE(decorator.get(), nullptr);
     QCOMPARE(decorator.owner(), nullptr);
+    QCOMPARE(iface.owner(), nullptr);
     QCOMPARE(test_misuse::calls.size(), size_t(0));
 
     QCOMPARE(decorator.pen(), QPen());
@@ -1187,6 +1222,13 @@ void TestHandle::aPartHandleOfADeletedPlottableReportsOnce()
     QCOMPARE(test_misuse::calls.size(), size_t(2));
     QVERIFY2(test_misuse::calls[1].where.find("setBrush") != std::string::npos,
              test_misuse::calls[1].where.c_str());
+
+    QCOMPARE(iface.dataCount(), -1);
+    QCOMPARE(test_misuse::calls.size(), size_t(3));
+    QVERIFY2(test_misuse::calls[2].where.find("dataCount") != std::string::npos,
+             test_misuse::calls[2].where.c_str());
+    QVERIFY(!iface.sortKeyIsMainKey());
+    QCOMPARE(test_misuse::calls.size(), size_t(4));
 }
 
 void TestHandle::handleAsCast()

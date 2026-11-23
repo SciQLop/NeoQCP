@@ -46,6 +46,7 @@ class QCPPlottable;
 class QCPSelectionDecoratorOps;
 class QCPPlottableGroup;
 class QCPPlottableInterface1D;
+class QCPPlottableInterface1DOps;
 class QKeyEvent;
 class QCPLegend;
 class QCPAxisRect;
@@ -249,7 +250,9 @@ public:
     double selectTest(const QPointF& pos, bool onlySelectable,
                       QVariant* details = nullptr) const override;
 
-    virtual QCPPlottableInterface1D* interface1D() { return nullptr; }
+    //! The 1D data interface, as a part of this plottable (R52): its reads answer a default once
+    //! the plottable is gone, and an empty handle means the plottable has no 1D data.
+    [[nodiscard]] QCPPlottableInterface1DOps interface1D();
 
     //! The pixels a pan may shift this plottable's layer by instead of repainting it.
     virtual QPointF stallPixelOffset() const;
@@ -363,6 +366,10 @@ protected:
     [[nodiscard]] QCPAxis* valueAxisRaw() const { return mValueAxis.data(); }
     //! The frame raw, for the per-object view builder (K8).
     [[nodiscard]] QCPCoordinateSystem* systemRaw() const { return mSystem.data(); }
+
+    //! The 1D data interface raw (R52): the per-data paths read it once instead of building a
+    //! handle per point. The public interface1D() wraps it.
+    [[nodiscard]] virtual QCPPlottableInterface1D* doInterface1D() { return nullptr; }
 
     //! The layers whose content follows this plottable, raw (K8): the axis rect marks them with the
     //! plottable's own layer. The default converts dependentLayers(), so a subclass that answers it
@@ -515,6 +522,8 @@ private:
     friend class QCPLayer; // draw() skips a plottable without drawableAxes()
     friend class QCPAxis;
     friend class QCPAxisBase; // its raw plottable list is the plot's, in the plot's order
+    friend class QCPErrorBars; // its per-point paths read the interface raw (R52)
+    friend class QCPSelectionDecoratorBracket; // its per-bracket recording reads it raw too
     friend class QCPPlottableLegendItem;
     friend class QCPPlottableGroup;
     friend class QCPPlottableGroupLegendItem;

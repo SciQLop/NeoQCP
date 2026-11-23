@@ -94,7 +94,6 @@ public:
     //! The container's revision: a setter that only fills it still makes the recording stale.
     [[nodiscard]] quint64 dependencyRevision() const override { return mDataContainer->revision(); }
 
-    virtual QCPPlottableInterface1D* interface1D() override { return this; }
 
     /*!
       The datum at \a index, in key order. An index the container does not have asks its nearest
@@ -111,6 +110,9 @@ public:
     }
 
 protected:
+    //! The 1D interface raw (R52): the part is this plottable, which outlives every use of it.
+    virtual QCPPlottableInterface1D* doInterface1D() override { return this; }
+
     // property members:
     QSharedPointer<QCPDataContainer<DataType>> mDataContainer;
 
@@ -302,14 +304,6 @@ private:
 */
 
 /* start documentation of inline functions */
-
-/*! \fn QCPPlottableInterface1D *QCPPlottable1D::interface1D()
-
-  Returns a \ref QCPPlottableInterface1D pointer to this plottable, providing access to its 1D
-  interface.
-
-  \seebaseclassmethod
-*/
 
 /* end documentation of inline functions */
 
@@ -567,5 +561,65 @@ void QCPPlottable1D<DataType, Base>::getDataSegments(
         unselectedSegments = sel.inverse(QCPDataRange(0, dataCount())).dataRanges();
     }
 }
+
+
+/*!
+  The handle of a plottable's 1D data interface. The interface has no setters; its reads answer a
+  default once the plottable is gone: -1 for an index or a count, 0 for a key, an empty range or
+  position, false for sortKeyIsMainKey.
+*/
+class QCPPlottableInterface1DOps : public QCPPartHandle<QCPPlottable, QCPPlottableInterface1D>
+{
+public:
+    using Base = QCPPartHandle<QCPPlottable, QCPPlottableInterface1D>;
+    using Base::Base;
+
+    [[nodiscard]] int dataCount() const
+    {
+        return this->read(-1, [](const QCPPlottableInterface1D& i) { return i.dataCount(); });
+    }
+    [[nodiscard]] double dataMainKey(int index) const
+    {
+        return this->read(0.0, [&](const QCPPlottableInterface1D& i) { return i.dataMainKey(index); });
+    }
+    [[nodiscard]] double dataSortKey(int index) const
+    {
+        return this->read(0.0, [&](const QCPPlottableInterface1D& i) { return i.dataSortKey(index); });
+    }
+    [[nodiscard]] double dataMainValue(int index) const
+    {
+        return this->read(0.0,
+                          [&](const QCPPlottableInterface1D& i) { return i.dataMainValue(index); });
+    }
+    [[nodiscard]] QCPRange dataValueRange(int index) const
+    {
+        return this->read(QCPRange(),
+                          [&](const QCPPlottableInterface1D& i) { return i.dataValueRange(index); });
+    }
+    [[nodiscard]] QPointF dataPixelPosition(int index) const
+    {
+        return this->read(QPointF(), [&](const QCPPlottableInterface1D& i)
+                          { return i.dataPixelPosition(index); });
+    }
+    [[nodiscard]] bool sortKeyIsMainKey() const
+    {
+        return this->read(false, [](const QCPPlottableInterface1D& i) { return i.sortKeyIsMainKey(); });
+    }
+    [[nodiscard]] QCPDataSelection selectTestRect(const QRectF& rect, bool onlySelectable) const
+    {
+        return this->read(QCPDataSelection(), [&](const QCPPlottableInterface1D& i)
+                          { return i.selectTestRect(rect, onlySelectable); });
+    }
+    [[nodiscard]] int findBegin(double sortKey, bool expandedRange = true) const
+    {
+        return this->read(-1, [&](const QCPPlottableInterface1D& i)
+                          { return i.findBegin(sortKey, expandedRange); });
+    }
+    [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const
+    {
+        return this->read(-1, [&](const QCPPlottableInterface1D& i)
+                          { return i.findEnd(sortKey, expandedRange); });
+    }
+};
 
 #endif // QCP_PLOTTABLE1D_H

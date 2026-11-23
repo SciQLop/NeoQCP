@@ -271,7 +271,6 @@ public:
     [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const override;
 
     // QCPPlottable
-    QCPPlottableInterface1D* interface1D() override { return this; }
     double selectTest(const QPointF& pos, bool onlySelectable,
                       QVariant* details = nullptr) const override;
     QCPRange getKeyRange(bool& foundRange,
@@ -300,6 +299,7 @@ signals:
     void gapThresholdChanged(double gapThreshold);
 
 protected:
+    QCPPlottableInterface1D* doInterface1D() override { return this; }
     //! Records the lines and the markers: the pixels come from the replay.
     void draw(QCPDrawContext& context) const override;
     //! The data point under \a at: today's selectTest, without the gates around it.

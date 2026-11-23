@@ -5551,7 +5551,7 @@ void QCustomPlot::processRectSelection(QRect rect, QMouseEvent* event)
             {
                 if (!plottable->system() || plottable->system()->area() != affectedArea)
                     continue;
-                if (QCPPlottableInterface1D* plottableInterface = plottable->interface1D())
+                if (QCPPlottableInterface1D* plottableInterface = plottable->interface1D().get())
                 {
                     QCPDataSelection dataSel = plottableInterface->selectTestRect(rectF, true);
                     if (!dataSel.isEmpty())

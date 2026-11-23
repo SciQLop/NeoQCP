@@ -177,8 +177,6 @@ public:
     virtual double selectTest(const QPointF& pos, bool onlySelectable,
                               QVariant* details = nullptr) const override;
 
-    virtual QCPPlottableInterface1D* interface1D() override { return this; }
-
     //! The error bars' own data: the container they are read from.
     [[nodiscard]] const void* dataSourceIdentity() const override;
 
@@ -192,6 +190,8 @@ signals:
     void symbolGapChanged(double symbolGap);
 
 protected:
+    virtual QCPPlottableInterface1D* doInterface1D() override { return this; }
+
     // property members:
     QSharedPointer<QCPErrorBarsDataContainer> mDataContainer;
     //! No colour of its own to take from the cycle: it draws its own palette or its own black.

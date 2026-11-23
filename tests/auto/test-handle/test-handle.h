@@ -47,6 +47,7 @@ private slots:
     void itemHandlesChainTheBaseSetPen();
     void itemPositionsAndAnchorsArePartHandles();
     void aPartHandleOfADeletedItemReportsOnceAndChangesNothing();
+    void theDataInterfaceIsAPartHandle();
     void theSelectionDecoratorIsAPartHandle();
     void aPartHandleOfADeletedPlottableReportsOnce();
 

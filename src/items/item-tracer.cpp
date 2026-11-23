@@ -491,7 +491,7 @@ void QCPItemTracer::updatePosition()
             qDebug() << Q_FUNC_INFO << "graph not contained in QCustomPlot instance (anymore)";
             return;
         }
-        QCPPlottableInterface1D* data = mGraph->interface1D();
+        QCPPlottableInterface1D* data = mGraph->interface1D().get();
         if (!data || mComponent < 0 || mComponent >= mGraph->componentCount())
             return;
         const int count = data->dataCount();

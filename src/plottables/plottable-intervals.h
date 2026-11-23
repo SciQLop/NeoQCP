@@ -146,8 +146,6 @@ public:
     QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                            const QCPRange& inKeyRange = QCPRange()) const override;
 
-    QCPPlottableInterface1D* interface1D() override { return this; }
-
     // QCPPlottableInterface1D
     [[nodiscard]] int dataCount() const override { return rowCount(); }
     [[nodiscard]] double dataMainKey(int index) const override { return mColumns.start[index]; }
@@ -181,6 +179,8 @@ signals:
     void editModesChanged(QCPIntervals::EditModes editModes);
 
 protected:
+    QCPPlottableInterface1D* doInterface1D() override { return this; }
+
     void draw(QCPDrawContext& context) const override;
     //! No colour of its own to take from the cycle: it draws its own palette or its own black.
     [[nodiscard]] int cycleSlots() const override { return 0; }

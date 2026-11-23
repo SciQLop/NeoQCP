@@ -226,7 +226,7 @@ void QCPSelectionDecoratorBracket::drawDecoration(QCPPainter* painter, QCPDataSe
     if (!mPlottable || selection.isEmpty() || !openDirection())
         return;
 
-    if (QCPPlottableInterface1D* interface1d = mPlottable->interface1D())
+    if (QCPPlottableInterface1D* interface1d = mPlottable->doInterface1D())
     {
         for (const QCPDataRange& dataRange : selection.dataRanges())
         {
@@ -271,7 +271,7 @@ void QCPSelectionDecoratorBracket::drawDecoration(QCPPainter* painter, QCPDataSe
 bool QCPSelectionDecoratorBracket::recordDecoration(QCPDrawContext& context,
                                                     QCPDataSelection selection) const
 {
-    if (!mPlottable || !openDirection() || !mPlottable->interface1D() || selection.isEmpty()
+    if (!mPlottable || !openDirection() || !mPlottable->doInterface1D() || selection.isEmpty()
         || bracketOutline(1).isEmpty())
         return false;
     // The brackets are pixel-sized around a pixel anchor: the recording follows the transform, as
@@ -280,11 +280,11 @@ bool QCPSelectionDecoratorBracket::recordDecoration(QCPDrawContext& context,
     const int openDirection = this->openDirection();
     const auto recordBracket = [&](int dataIndex, int direction)
     {
-        const QPointF at = getPixelCoordinates(mPlottable->interface1D(), dataIndex);
+        const QPointF at = getPixelCoordinates(mPlottable->doInterface1D(), dataIndex);
         QTransform placement;
         placement.translate(at.x(), at.y());
         if (mTangentToData)
-            placement.rotate(getTangentAngle(mPlottable->interface1D(), dataIndex, direction)
+            placement.rotate(getTangentAngle(mPlottable->doInterface1D(), dataIndex, direction)
                              / M_PI * 180.0);
         std::vector<QCP::Position> points;
         for (const QPolygonF& outline : bracketOutline(direction))

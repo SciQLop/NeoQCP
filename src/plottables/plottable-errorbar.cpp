@@ -414,7 +414,7 @@ int QCPErrorBars::dataCount() const
 double QCPErrorBars::dataMainKey(int index) const
 {
     if (mDataPlottable)
-        return mDataPlottable->interface1D()->dataMainKey(index);
+        return mDataPlottable->doInterface1D()->dataMainKey(index);
     else
         qDebug() << Q_FUNC_INFO << "no data plottable set";
     return 0;
@@ -424,7 +424,7 @@ double QCPErrorBars::dataMainKey(int index) const
 double QCPErrorBars::dataSortKey(int index) const
 {
     if (mDataPlottable)
-        return mDataPlottable->interface1D()->dataSortKey(index);
+        return mDataPlottable->doInterface1D()->dataSortKey(index);
     else
         qDebug() << Q_FUNC_INFO << "no data plottable set";
     return 0;
@@ -434,7 +434,7 @@ double QCPErrorBars::dataSortKey(int index) const
 double QCPErrorBars::dataMainValue(int index) const
 {
     if (mDataPlottable)
-        return mDataPlottable->interface1D()->dataMainValue(index);
+        return mDataPlottable->doInterface1D()->dataMainValue(index);
     else
         qDebug() << Q_FUNC_INFO << "no data plottable set";
     return 0;
@@ -445,7 +445,7 @@ QCPRange QCPErrorBars::dataValueRange(int index) const
 {
     if (mDataPlottable)
     {
-        const double value = mDataPlottable->interface1D()->dataMainValue(index);
+        const double value = mDataPlottable->doInterface1D()->dataMainValue(index);
         if (index >= 0 && index < mDataContainer->size() && mErrorType == etValueError)
             return { value - mDataContainer->at(index).errorMinus,
                      value + mDataContainer->at(index).errorPlus };
@@ -463,7 +463,7 @@ QCPRange QCPErrorBars::dataValueRange(int index) const
 QPointF QCPErrorBars::dataPixelPosition(int index) const
 {
     if (mDataPlottable)
-        return mDataPlottable->interface1D()->dataPixelPosition(index);
+        return mDataPlottable->doInterface1D()->dataPixelPosition(index);
     else
         qDebug() << Q_FUNC_INFO << "no data plottable set";
     return {};
@@ -474,7 +474,7 @@ bool QCPErrorBars::sortKeyIsMainKey() const
 {
     if (mDataPlottable)
     {
-        return mDataPlottable->interface1D()->sortKeyIsMainKey();
+        return mDataPlottable->doInterface1D()->sortKeyIsMainKey();
     }
     else
     {
@@ -527,7 +527,7 @@ int QCPErrorBars::findBegin(double sortKey, bool expandedRange) const
     {
         if (mDataContainer->isEmpty())
             return 0;
-        int beginIndex = mDataPlottable->interface1D()->findBegin(sortKey, expandedRange);
+        int beginIndex = mDataPlottable->doInterface1D()->findBegin(sortKey, expandedRange);
         if (beginIndex >= mDataContainer->size())
             beginIndex = mDataContainer->size() - 1;
         return beginIndex;
@@ -544,7 +544,7 @@ int QCPErrorBars::findEnd(double sortKey, bool expandedRange) const
     {
         if (mDataContainer->isEmpty())
             return 0;
-        int endIndex = mDataPlottable->interface1D()->findEnd(sortKey, expandedRange);
+        int endIndex = mDataPlottable->doInterface1D()->findEnd(sortKey, expandedRange);
         if (endIndex > mDataContainer->size())
             endIndex = mDataContainer->size();
         return endIndex;
@@ -682,7 +682,7 @@ QCPRange QCPErrorBars::getKeyRange(bool& foundRange, QCP::SignDomain inSignDomai
         {
             // error bar doesn't extend in key dimension (except whisker but we ignore that here),
             // so only use data point center
-            const double current = mDataPlottable->interface1D()->dataMainKey(
+            const double current = mDataPlottable->doInterface1D()->dataMainKey(
                 int(it - mDataContainer->constBegin()));
             if (qIsNaN(current))
                 continue;
@@ -703,7 +703,7 @@ QCPRange QCPErrorBars::getKeyRange(bool& foundRange, QCP::SignDomain inSignDomai
         }
         else // mErrorType == etKeyError
         {
-            const double dataKey = mDataPlottable->interface1D()->dataMainKey(
+            const double dataKey = mDataPlottable->doInterface1D()->dataMainKey(
                 int(it - mDataContainer->constBegin()));
             if (qIsNaN(dataKey))
                 continue;
@@ -763,7 +763,7 @@ QCPRange QCPErrorBars::getValueRange(bool& foundRange, QCP::SignDomain inSignDom
     bool haveUpper = false;
     QCPErrorBarsDataContainer::const_iterator itBegin = mDataContainer->constBegin();
     QCPErrorBarsDataContainer::const_iterator itEnd = mDataContainer->constEnd();
-    if (mDataPlottable->interface1D()->sortKeyIsMainKey() && restrictKeyRange)
+    if (mDataPlottable->doInterface1D()->sortKeyIsMainKey() && restrictKeyRange)
     {
         itBegin = mDataContainer->constBegin() + findBegin(inKeyRange.lower, false);
         itEnd = mDataContainer->constBegin() + findEnd(inKeyRange.upper, false);
@@ -772,14 +772,14 @@ QCPRange QCPErrorBars::getValueRange(bool& foundRange, QCP::SignDomain inSignDom
     {
         if (restrictKeyRange)
         {
-            const double dataKey = mDataPlottable->interface1D()->dataMainKey(
+            const double dataKey = mDataPlottable->doInterface1D()->dataMainKey(
                 int(it - mDataContainer->constBegin()));
             if (dataKey < inKeyRange.lower || dataKey > inKeyRange.upper)
                 continue;
         }
         if (mErrorType == etValueError)
         {
-            const double dataValue = mDataPlottable->interface1D()->dataMainValue(
+            const double dataValue = mDataPlottable->doInterface1D()->dataMainValue(
                 int(it - mDataContainer->constBegin()));
             if (qIsNaN(dataValue))
                 continue;
@@ -810,7 +810,7 @@ QCPRange QCPErrorBars::getValueRange(bool& foundRange, QCP::SignDomain inSignDom
         {
             // error bar doesn't extend in value dimension (except whisker but we ignore that here),
             // so only use data point center
-            const double current = mDataPlottable->interface1D()->dataMainValue(
+            const double current = mDataPlottable->doInterface1D()->dataMainValue(
                 int(it - mDataContainer->constBegin()));
             if (qIsNaN(current))
                 continue;
@@ -864,7 +864,7 @@ void QCPErrorBars::getErrorBarLines(QCPErrorBarsDataContainer::const_iterator it
         return;
 
     int index = int(it - mDataContainer->constBegin());
-    QPointF centerPixel = mDataPlottable->interface1D()->dataPixelPosition(index);
+    QPointF centerPixel = mDataPlottable->doInterface1D()->dataPixelPosition(index);
     if (qIsNaN(centerPixel.x()) || qIsNaN(centerPixel.y()))
         return;
     QCPAxis* errorAxis = mErrorType == etValueError ? valueAxisRaw() : keyAxisRaw();
@@ -875,7 +875,7 @@ void QCPErrorBars::getErrorBarLines(QCPErrorBarsDataContainer::const_iterator it
         = orthoAxis->orientation() == Qt::Horizontal ? centerPixel.x() : centerPixel.y();
     const double centerErrorAxisCoord = errorAxis->pixelToCoord(
         centerErrorAxisPixel); // depending on plottable, this might be different from just
-                               // mDataPlottable->interface1D()->dataMainKey/Value
+                               // mDataPlottable->doInterface1D()->dataMainKey/Value
     const double symbolGap = mSymbolGap * 0.5 * errorAxis->pixelOrientation();
     // plus error:
     double errorStart, errorEnd;
@@ -960,7 +960,7 @@ void QCPErrorBars::getVisibleDataBounds(QCPErrorBarsDataContainer::const_iterato
         begin = end;
         return;
     }
-    if (!mDataPlottable->interface1D()->sortKeyIsMainKey())
+    if (!mDataPlottable->doInterface1D()->sortKeyIsMainKey())
     {
         // if the sort key isn't the main key, it's not possible to find a contiguous range of
         // visible data points, so this method then only applies the range restriction and otherwise
@@ -975,9 +975,9 @@ void QCPErrorBars::getVisibleDataBounds(QCPErrorBarsDataContainer::const_iterato
 
     // get visible data range via interface from data plottable, and then restrict to available
     // error data points:
-    const int n = qMin(mDataContainer->size(), mDataPlottable->interface1D()->dataCount());
-    int beginIndex = mDataPlottable->interface1D()->findBegin(keyAxis->range().lower);
-    int endIndex = mDataPlottable->interface1D()->findEnd(keyAxis->range().upper);
+    const int n = qMin(mDataContainer->size(), mDataPlottable->doInterface1D()->dataCount());
+    int beginIndex = mDataPlottable->doInterface1D()->findBegin(keyAxis->range().lower);
+    int endIndex = mDataPlottable->doInterface1D()->findEnd(keyAxis->range().upper);
     int i = beginIndex;
     while (i > 0 && i < n && i > rangeRestriction.begin())
     {
@@ -1080,7 +1080,7 @@ void QCPErrorBars::getDataSegments(QList<QCPDataRange>& selectedSegments,
 */
 bool QCPErrorBars::errorBarVisible(int index) const
 {
-    QPointF centerPixel = mDataPlottable->interface1D()->dataPixelPosition(index);
+    QPointF centerPixel = mDataPlottable->doInterface1D()->dataPixelPosition(index);
     const double centerKeyPixel
         = keyAxisRaw()->orientation() == Qt::Horizontal ? centerPixel.x() : centerPixel.y();
     if (qIsNaN(centerKeyPixel))
@@ -1176,7 +1176,7 @@ void QCPErrorBars::recordSegments(QCPDrawContext& context, const QList<QCPDataRa
 void QCPErrorBars::recordSegment(QCPDrawContext& context, const QCPDataRange& segment,
                                  const QPen& pen) const
 {
-    const QCPPlottableInterface1D* source = mDataPlottable->interface1D();
+    const QCPPlottableInterface1D* source = mDataPlottable->doInterface1D();
     const int count = qMin(mDataContainer->size(), source->dataCount());
     int begin = qBound(0, segment.begin(), count);
     int end = qBound(begin, segment.end(), count);
