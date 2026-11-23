@@ -703,7 +703,7 @@ void MainWindow::genQCPBars()
   QCPBars *bars2 = customPlot->add<QCPBars>().get();
   bars1->setData(x1, y1);
   bars2->setData(x1, y2);
-  bars2->moveAbove(bars1);
+  bars2->moveAbove(QCPHandle<QCPBars>(bars1));
   
   bars1->setAntialiased(false);
   bars2->setAntialiased(false);
@@ -1025,19 +1025,19 @@ void MainWindow::genQCPBarsGroup()
   bars->setBrush(QColor(0, 0, 255, 50));
   bars->setPen(QColor(0, 0, 255));
   bars->setWidth(0.15);
-  bars->setBarsGroup(group1);
+  bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group1));
   bars = customPlot->add<QCPBars>().get();
   bars->setData(datax, datay2);
   bars->setBrush(QColor(180, 00, 120, 50));
   bars->setPen(QColor(180, 00, 120));
   bars->setWidth(0.15);
-  bars->setBarsGroup(group1);
+  bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group1));
   bars = customPlot->add<QCPBars>().get();
   bars->setData(datax, datay3);
   bars->setBrush(QColor(255, 154, 0, 50));
   bars->setPen(QColor(255, 154, 0));
   bars->setWidth(0.15);
-  bars->setBarsGroup(group1);
+  bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group1));
 
   customPlot->xAxis->setRange(0.1, 4.9);
   customPlot->yAxis->setRange(0, 0.7);

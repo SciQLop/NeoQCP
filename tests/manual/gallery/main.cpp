@@ -694,7 +694,7 @@ static QWidget* createBarsTab()
     bars2->setPen(QPen(QColor(200, 50, 50)));
     bars2->setBrush(QColor(200, 50, 50, 80));
     bars2->setData({1, 2, 3, 4, 5, 6}, {5, 8, 3, 12, 7, 4});
-    bars2->moveAbove(bars1);
+    bars2->moveAbove(QCPHandle<QCPBars>(bars1));
 
     // error bars on bars1
     auto* errBars = plot->add<QCPErrorBars>().get();

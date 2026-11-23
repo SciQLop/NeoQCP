@@ -254,6 +254,29 @@ constexpr bool anAlignmentGroupTakesNoRawMember()
     };
 }
 
+// Bars name the bar they stack on, and the group they belong to, through handles; the group names
+// its members through handles too.
+template <typename Bars>
+constexpr bool aBarsPlottableTakesNoRawBarsArgument()
+{
+    return !requires(Bars& bars, QCPBars* other, QCPBarsGroup* group) {
+        bars.moveBelow(other);
+        bars.moveAbove(other);
+        bars.setBarsGroup(group);
+    };
+}
+
+template <typename Group>
+constexpr bool aBarsGroupTakesNoRawBarsArgument()
+{
+    return !requires(Group& group, QCPBars* bars) {
+        group.append(bars);
+        group.insert(0, bars);
+        group.remove(bars);
+        group.contains(bars);
+    };
+}
+
 // The locator names its plottable through a handle, both to hold it and to ask about one key.
 template <typename Locator>
 constexpr bool aLocatorTakesNoRawPlottable()
@@ -1135,7 +1158,7 @@ void TestHandle::thePlottablesHandOutHandles()
 
     QCPBarsGroup* barsGroup = new QCPBarsGroup(&plot);
     auto bars = plot.add<QCPBars>();
-    bars->setBarsGroup(barsGroup);
+    bars->setBarsGroup(QCPHandle<QCPBarsGroup>(barsGroup));
     QCOMPARE(bars->barsGroup().get(), barsGroup);
     QCOMPARE(barsGroup->bars(0).get(), bars.get());
     QCOMPARE(barsGroup->bars().size(), 1);
@@ -1243,10 +1266,10 @@ void TestHandle::everyObjectPropertyReadsThroughQObjectProperty()
     errors->setDataPlottable(graph);
     QCPBars* bars = plot.add<QCPBars>().get();
     QCPBarsGroup* group = new QCPBarsGroup(&plot);
-    bars->setBarsGroup(group);
+    bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group));
     QCPBars* below = plot.add<QCPBars>().get();
     QCPBars* above = plot.add<QCPBars>().get();
-    above->moveAbove(below);
+    above->moveAbove(QCPHandle<QCPBars>(below));
     QCPLegendItem* row = legend->item(0).get();
     QVERIFY(row);
 
@@ -2472,11 +2495,11 @@ void TestHandle::everyGetterChainsItsOwnSetters()
 
     auto barsGroup = plot.add<QCPBarsGroup>();
     auto bars = plot.add<QCPBars>();
-    bars->setBarsGroup(barsGroup.get());
+    bars->setBarsGroup(barsGroup);
     barsGroup->bars(0).setName(QStringLiteral("bar"));
     bars->barsGroup().setSpacing(3.0);
     auto above = plot.add<QCPBars>();
-    above->moveAbove(bars.get());
+    above->moveAbove(bars);
     above->barBelow().setName(QStringLiteral("below"));
     bars->barAbove().setName(QStringLiteral("above"));
 
@@ -3244,4 +3267,54 @@ void TestHandle::anAlignmentGroupTakesHandles()
     group->remove(rect);
     QCOMPARE(group->elements().size(), 0);
     QCOMPARE(gMisuses, 4);
+}
+
+void TestHandle::aBarsGroupTakesHandles()
+{
+    static_assert(aBarsPlottableTakesNoRawBarsArgument<QCPBars>());
+    static_assert(aBarsGroupTakesNoRawBarsArgument<QCPBarsGroup>());
+
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    auto group = plot.add<QCPBarsGroup>();
+    auto bars = plot.add<QCPBars>();
+    group->append(bars);
+    QCOMPARE(group->size(), 1);
+    QVERIFY(group->contains(bars));
+    QCOMPARE(gMisuses, 0);
+
+    QCPHandle<QCPBars> deadBars;
+    QCPHandle<QCPBarsGroup> deadGroup;
+    {
+        auto other = std::make_unique<QCustomPlot>();
+        deadBars = other->add<QCPBars>();
+        deadGroup = other->add<QCPBarsGroup>();
+    }
+    QVERIFY(!deadBars);
+    QVERIFY(!deadGroup);
+
+    group->append(deadBars);
+    QCOMPARE(gMisuses, 1);
+    QCOMPARE(group->size(), 1);
+    group->insert(0, deadBars);
+    QCOMPARE(gMisuses, 2);
+    QCOMPARE(group->size(), 1);
+    group->remove(deadBars);
+    QCOMPARE(gMisuses, 3);
+    QCOMPARE(group->size(), 1);
+    QVERIFY2(!group->contains(deadBars), "a dead handle names no member");
+    QCOMPARE(gMisuses, 3);
+
+    bars->setBarsGroup(deadGroup);
+    QCOMPARE(gMisuses, 4);
+    QVERIFY(bars->barsGroup() == group.get());
+    bars->moveBelow(deadBars);
+    QCOMPARE(gMisuses, 5);
+    bars->moveAbove(deadBars);
+    QCOMPARE(gMisuses, 6);
+
+    bars->setBarsGroup(nullptr);
+    QVERIFY(!bars->barsGroup());
+    QCOMPARE(group->size(), 0);
+    QCOMPARE(gMisuses, 6);
 }

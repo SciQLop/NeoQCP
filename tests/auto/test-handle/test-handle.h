@@ -111,4 +111,5 @@ private slots:
     void aTracerTakesAHandleGraph();
     void aDataLocatorTakesHandles();
     void anAlignmentGroupTakesHandles();
+    void aBarsGroupTakesHandles();
 };

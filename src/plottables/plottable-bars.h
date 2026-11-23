@@ -90,7 +90,11 @@ public:
 
     void clear();
 
-    [[nodiscard]] bool contains(QCPBars* bars) const { return mBars.contains(bars); }
+    //! False for a dead handle: a member that is gone is in no group.
+    [[nodiscard]] bool contains(const QCPHandle<QCPBars>& bars) const
+    {
+        return mBars.contains(bars.get());
+    }
 
     /*!
       Bumped by every change to the group's composition or spacing, and by a member's width: a
@@ -101,9 +105,9 @@ public:
     //! Bumps \ref revision(): a member changed something the others are positioned by.
     void bumpRevision() { ++mRevision; }
 
-    void append(QCPBars* bars);
-    void insert(int i, QCPBars* bars);
-    void remove(QCPBars* bars);
+    void append(const QCPHandle<QCPBars>& bars);
+    void insert(int i, const QCPHandle<QCPBars>& bars);
+    void remove(const QCPHandle<QCPBars>& bars);
 
 signals:
     void spacingTypeChanged(QCPBarsGroup::SpacingType spacingType);
@@ -177,7 +181,8 @@ class QCP_LIB_DECL QCPBars : public QCPPlottable1D<QCPBarsData>
     /// \cond INCLUDE_QPROPERTIES
     Q_PROPERTY(double width READ width WRITE setWidth NOTIFY widthChanged)
     Q_PROPERTY(WidthType widthType READ widthType WRITE setWidthType NOTIFY widthTypeChanged)
-    Q_PROPERTY(QCPBarsGroup* barsGroup READ barsGroup WRITE setBarsGroup NOTIFY barsGroupChanged)
+    Q_PROPERTY(QCPBarsGroup* barsGroup READ barsGroup WRITE setBarsGroupRaw NOTIFY
+                   barsGroupChanged)
     Q_PROPERTY(double baseValue READ baseValue WRITE setBaseValue NOTIFY baseValueChanged)
     Q_PROPERTY(double stackingGap READ stackingGap WRITE setStackingGap NOTIFY stackingGapChanged)
     /// \endcond
@@ -241,7 +246,8 @@ public:
     }
     void setWidth(double width);
     void setWidthType(WidthType widthType);
-    void setBarsGroup(QCPBarsGroup* barsGroup);
+    //! A dead group handle is one misuse report and no change; a null one leaves the group.
+    void setBarsGroup(const QCPHandle<QCPBarsGroup>& barsGroup);
     void setBaseValue(double baseValue);
     void setStackingGap(double pixels);
 
@@ -249,8 +255,8 @@ public:
     void addData(const QVector<double>& keys, const QVector<double>& values,
                  bool alreadySorted = false);
     void addData(double key, double value);
-    void moveBelow(QCPBars* bars);
-    void moveAbove(QCPBars* bars);
+    void moveBelow(const QCPHandle<QCPBars>& bars);
+    void moveAbove(const QCPHandle<QCPBars>& bars);
 
     // reimplemented virtual methods:
     virtual QCPDataSelection selectTestRect(const QRectF& rect,
@@ -311,6 +317,12 @@ protected:
 private:
     // K8: the per-bar paths inside a group and the error bars read the stack raw.
     [[nodiscard]] QCPBarsGroup* barsGroupRaw() const { return mBarsGroup; }
+    //! What the Q_PROPERTY WRITE names: Qt's property system hands a pointer, the public setter
+    //! takes a handle and refuses a dead one.
+    void setBarsGroupRaw(QCPBarsGroup* barsGroup)
+    {
+        setBarsGroup(QCPHandle<QCPBarsGroup>(barsGroup));
+    }
     [[nodiscard]] QCPBars* barBelowRaw() const { return mBarBelow.data(); }
     [[nodiscard]] QCPBars* barAboveRaw() const { return mBarAbove.data(); }
 
@@ -363,33 +375,18 @@ public:
     //! Chains \ref QCPBars::moveAbove.
     Ret moveAbove(const QCPHandle<QCPBars>& bars)
     {
-        return this->apply(
-            [&](T& p)
-            {
-                QCP_CHECK_OR_RETURN(bars, "the bar handle is dead");
-                p.moveAbove(bars.get());
-            });
+        return this->apply([&](T& p) { p.moveAbove(bars); });
     }
     //! Chains \ref QCPBars::moveBelow.
     Ret moveBelow(const QCPHandle<QCPBars>& bars)
     {
-        return this->apply(
-            [&](T& p)
-            {
-                QCP_CHECK_OR_RETURN(bars, "the bar handle is dead");
-                p.moveBelow(bars.get());
-            });
+        return this->apply([&](T& p) { p.moveBelow(bars); });
     }
 
     // A dead group handle is refused with one misuse; use with() and a null group to ungroup.
     Ret setBarsGroup(const QCPHandle<QCPBarsGroup>& group)
     {
-        return this->apply(
-            [&](T& p)
-            {
-                QCP_CHECK_OR_RETURN(group, "the bars group handle is dead");
-                p.setBarsGroup(group.get());
-            });
+        return this->apply([&](T& p) { p.setBarsGroup(group); });
     }
 };
 

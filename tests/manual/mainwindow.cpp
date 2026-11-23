@@ -831,8 +831,12 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-3)));
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-1))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2)));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 3))));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 1))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))));
   // stacked negative bars:
   keyAxis = customPlot->xAxis;
   valueAxis = customPlot->yAxis;
@@ -851,8 +855,12 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-3)));
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-1))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2)));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 3))));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 1))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))));
   
   // stacked bars with swapped x and y axis:
   keyAxis = customPlot->yAxis;
@@ -872,8 +880,12 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-3)));
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-1))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2)));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 3))));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 1))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))));
   // stacked negative bars with swapped x and y axis:
   keyAxis = customPlot->yAxis;
   valueAxis = customPlot->xAxis;
@@ -892,8 +904,12 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-3)));
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-1))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2)));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 3))));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 1))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))));
   
   // stacked bars with base value offset:
   keyAxis = customPlot->xAxis;
@@ -914,8 +930,12 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-3)));
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-1))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2)));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 3))));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 1))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))));
   // stacked negative bars with base value offset:
   keyAxis = customPlot->xAxis;
   valueAxis = customPlot->yAxis;
@@ -935,8 +955,12 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-3)));
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-1))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2)));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 3))));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 1))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))));
   
   // stacked bars with negative base value offset:
   keyAxis = customPlot->xAxis;
@@ -957,8 +981,12 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-3)));
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-1))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2)));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 3))));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 1))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))));
   // stacked negative bars with negative base value offset:
   keyAxis = customPlot->xAxis;
   valueAxis = customPlot->yAxis;
@@ -978,8 +1006,12 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   bars->setWidthType(QCPBars::wtPlotCoords);
   bars->setWidth(0.25);
   bars->setBrush(QColor(0, 0, 255, 50));
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-3)));
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-1))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2)));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 3))));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 1))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))));
 
   customPlot->rescaleAxes();
 }
@@ -1002,51 +1034,63 @@ void MainWindow::setupBarsGroupTest(QCustomPlot *customPlot)
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1);
   bars->setBrush(QColor(255, 0, 0, 50));
-  bars->setBarsGroup(group1);
+  bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group1));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2);
   bars->setBrush(QColor(0, 255, 0, 50));
-  bars->setBarsGroup(group1);
+  bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group1));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3);
   bars->setBrush(QColor(0, 0, 255, 50));
-  bars->setBarsGroup(group1);
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-3)));
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-1))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2)));
+  bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group1));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 3))));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 1))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))));
   // 3 stacked bars:
   keyAxis = customPlot->xAxis;
   valueAxis = customPlot->yAxis;
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1);
   bars->setBrush(QColor(255, 0, 0, 50));
-  bars->setBarsGroup(group1);
+  bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group1));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2);
   bars->setBrush(QColor(0, 255, 0, 50));
-  bars->setBarsGroup(group1);
+  bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group1));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3);
   bars->setBrush(QColor(0, 0, 255, 50));
-  bars->setBarsGroup(group1);
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-3)));
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-1))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2)));
+  bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group1));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 3))));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 1))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))));
   // 3 stacked bars:
   keyAxis = customPlot->xAxis;
   valueAxis = customPlot->yAxis;
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1);
   bars->setBrush(QColor(255, 0, 0, 50));
-  bars->setBarsGroup(group1);
+  bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group1));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2);
   bars->setBrush(QColor(0, 255, 0, 50));
-  bars->setBarsGroup(group1);
+  bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group1));
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3);
   bars->setBrush(QColor(0, 0, 255, 50));
-  bars->setBarsGroup(group1);
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-3)));
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-1))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2)));
+  bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group1));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 3))));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 1))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))));
   
   // 2 stacked bars:
   keyAxis = customPlot->xAxis;
@@ -1054,26 +1098,30 @@ void MainWindow::setupBarsGroupTest(QCustomPlot *customPlot)
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay1);
   bars->setBrush(QColor(255, 0, 0, 50));
-  bars->setBarsGroup(group2);
+  bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group2));
   bars->setBaseValue(1);
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3);
   bars->setBrush(QColor(0, 255, 0, 50));
-  bars->setBarsGroup(group2);
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-1))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2)));
+  bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group2));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 1))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))));
   // 2 stacked bars:
   keyAxis = customPlot->xAxis;
   valueAxis = customPlot->yAxis;
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay3);
   bars->setBrush(QColor(255, 0, 0, 50));
-  bars->setBarsGroup(group2);
+  bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group2));
   bars->setBaseValue(1);
   bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
   bars->setData(datax, datay2);
   bars->setBrush(QColor(0, 255, 0, 50));
-  bars->setBarsGroup(group2);
-  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-1))->moveAbove(qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount()-2)));
+  bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group2));
+  qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 1))
+      ->moveAbove(QCPHandle<QCPBars>(
+          qobject_cast<QCPBars*>(customPlot->plottable(customPlot->plottableCount() - 2))));
   
   customPlot->rescaleAxes();
 }

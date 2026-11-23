@@ -868,21 +868,21 @@ void TestCoordinateSystem::relationshipsAcrossAreasAreRefused()
     // So does a stacking, whether by moveAbove or by a bars group.
     auto* mine = leftKey->axisRect()->add<QCPBars>(leftKey, leftValue).get();
     auto* theirs = rightKey->axisRect()->add<QCPBars>(rightKey, rightValue).get();
-    mine->moveAbove(theirs);
+    mine->moveAbove(QCPHandle<QCPBars>(theirs));
     QVERIFY(!mine->barAbove());
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     test_misuse::calls.clear();
 
     auto* group = new QCPBarsGroup(&plot);
-    group->append(mine);
+    group->append(QCPHandle<QCPBars>(mine));
     QCOMPARE(group->size(), 1);
-    group->append(theirs);
+    group->append(QCPHandle<QCPBars>(theirs));
     QCOMPARE(group->size(), 1);
     QVERIFY(!theirs->barsGroup());
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     test_misuse::calls.clear();
     // insert() asks setBarsGroup first: a refused bar has no index, and the group must survive.
-    group->insert(0, theirs);
+    group->insert(0, QCPHandle<QCPBars>(theirs));
     QCOMPARE(group->size(), 1);
     QVERIFY(!theirs->barsGroup());
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
@@ -1023,8 +1023,8 @@ void TestCoordinateSystem::dualValueAxesKeepTheirRelationships()
     low->setBrush(Qt::red);
     high->setBrush(Qt::blue);
     auto* group = new QCPBarsGroup(&plot);
-    group->append(low);
-    group->append(high);
+    group->append(QCPHandle<QCPBars>(low));
+    group->append(QCPHandle<QCPBars>(high));
     QCOMPARE(group->size(), 2);
     QCOMPARE(high->barsGroup(), group);
     QCOMPARE(test_misuse::calls.size(), std::size_t(0));

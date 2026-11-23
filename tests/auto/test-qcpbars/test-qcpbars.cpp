@@ -111,8 +111,8 @@ void groupedPair(QCustomPlot* plot, QCPBars*& first, QCPBars*& second)
     first = plot->add<QCPBars>().get();
     second = plot->add<QCPBars>().get();
     auto* group = new QCPBarsGroup(plot); // default: an absolute spacing in pixels
-    group->append(first);
-    group->append(second);
+    group->append(QCPHandle<QCPBars>(first));
+    group->append(QCPHandle<QCPBars>(second));
 }
 
 //! Two bars on one key range, the second stacked on the first.
@@ -120,7 +120,7 @@ void stackedPair(QCustomPlot* plot, QCPBars*& below, QCPBars*& above)
 {
     below = plot->add<QCPBars>().get();
     above = plot->add<QCPBars>().get();
-    above->moveAbove(below);
+    above->moveAbove(QCPHandle<QCPBars>(below));
 }
 
 //! A bar on \a plot at keys {2, 3}, painted \a colour without an outline.
@@ -449,7 +449,7 @@ void TestQCPBars::stackedBarFollowsTheBarBelow()
     // A stacked bar's base is the bar below it at record time: when that bar grows, the base moves.
     auto* below = colouredBars(mPlot, Qt::red, 1.0);
     auto* above = colouredBars(mPlot, Qt::green, 1.0);
-    above->moveAbove(below);
+    above->moveAbove(QCPHandle<QCPBars>(below));
     mPlot->xAxis->setRange(0, 4);
     mPlot->yAxis->setRange(0, 4);
     mPlot->replot();
@@ -469,13 +469,13 @@ void TestQCPBars::moveAboveRestacks()
     // Moving a bar above its neighbour restacks both: the one that lost its base must redraw too.
     auto* first = colouredBars(mPlot, Qt::red, 3.0);
     auto* second = colouredBars(mPlot, Qt::green, 1.0);
-    second->moveAbove(first);
+    second->moveAbove(QCPHandle<QCPBars>(first));
     mPlot->xAxis->setRange(0, 4);
     mPlot->yAxis->setRange(0, 4);
     mPlot->replot();
     QCOMPARE(pixelAt(frameOf(mPlot), mPlot, 2.0, 3.5), QColor(Qt::green));
 
-    first->moveAbove(second);
+    first->moveAbove(QCPHandle<QCPBars>(second));
     mPlot->replot();
     QCOMPARE(pixelAt(frameOf(mPlot), mPlot, 2.0, 3.5), QColor(Qt::red));
 }
@@ -517,11 +517,11 @@ void TestQCPBars::aBarLeavingItsSystemLeavesItsStackAndGroup()
     upper->setData({ 1, 2, 3 }, { 1, 1, 1 });
     lower->setBrush(QBrush(Qt::red));
     upper->setBrush(QBrush(Qt::blue));
-    upper->moveAbove(lower);
+    upper->moveAbove(QCPHandle<QCPBars>(lower));
     QCOMPARE(upper->barBelow(), lower);
     auto* group = new QCPBarsGroup(mPlot);
-    lower->setBarsGroup(group);
-    upper->setBarsGroup(group);
+    lower->setBarsGroup(QCPHandle<QCPBarsGroup>(group));
+    upper->setBarsGroup(QCPHandle<QCPBarsGroup>(group));
     QCOMPARE(group->bars().size(), 2);
 
     QCPAxis* otherKey = rect2->axis(QCPAxis::atBottom);
@@ -555,10 +555,10 @@ void TestQCPBars::aBarKeepsItsStackAndGroupWithinItsArea()
     auto* upper = mPlot->add<QCPBars>().get();
     lower->setData({ 1, 2, 3 }, { 1, 1, 1 });
     upper->setData({ 1, 2, 3 }, { 1, 1, 1 });
-    upper->moveAbove(lower);
+    upper->moveAbove(QCPHandle<QCPBars>(lower));
     auto* group = new QCPBarsGroup(mPlot);
-    lower->setBarsGroup(group);
-    upper->setBarsGroup(group);
+    lower->setBarsGroup(QCPHandle<QCPBarsGroup>(group));
+    upper->setBarsGroup(QCPHandle<QCPBarsGroup>(group));
     QCOMPARE(group->bars().size(), 2);
 
     // The 2.x axis swap: one axis at a time, both pairs inside this rect's area.
@@ -592,8 +592,8 @@ void TestQCPBars::restackMovesTheGroupSiblingsToTheCentre()
     auto* group = new QCPBarsGroup(&restacked);
     QCPBars* const lower = colouredBars(&restacked, Qt::red);
     QCPBars* const upper = colouredBars(&restacked, Qt::blue);
-    group->append(lower);
-    group->append(upper);
+    group->append(QCPHandle<QCPBars>(lower));
+    group->append(QCPHandle<QCPBars>(upper));
     colouredBars(&alone, Qt::red);
     restacked.replot();
     alone.replot();
@@ -604,7 +604,7 @@ void TestQCPBars::restackMovesTheGroupSiblingsToTheCentre()
                             .arg(sideBySide)
                             .arg(centred)));
 
-    upper->moveAbove(lower);
+    upper->moveAbove(QCPHandle<QCPBars>(lower));
     restacked.replot();
     const int moved = leftEdgeOf(frameOf(&restacked), &restacked, 0.5, QColor(Qt::red));
     QVERIFY2(moved == centred,
@@ -627,16 +627,17 @@ void TestQCPBars::groupJoinShiftsTheOthers()
         plot->yAxis->setRange(0, 4);
     }
     auto* group = new QCPBarsGroup(&joined);
-    group->append(colouredBars(&joined, Qt::red));
-    group->append(colouredBars(&joined, Qt::green));
+    group->append(QCPHandle<QCPBars>(colouredBars(&joined, Qt::red)));
+    group->append(QCPHandle<QCPBars>(colouredBars(&joined, Qt::green)));
     auto* referenceGroup = new QCPBarsGroup(&reference);
-    referenceGroup->append(colouredBars(&reference, Qt::red));
-    referenceGroup->append(colouredBars(&reference, Qt::green));
-    referenceGroup->append(colouredBars(&reference, Qt::blue));
+    referenceGroup->append(QCPHandle<QCPBars>(colouredBars(&reference, Qt::red)));
+    referenceGroup->append(QCPHandle<QCPBars>(colouredBars(&reference, Qt::green)));
+    referenceGroup->append(QCPHandle<QCPBars>(colouredBars(&reference, Qt::blue)));
     joined.replot(); // the two-bar group is on screen, and recorded
     reference.replot();
 
-    group->append(colouredBars(&joined, Qt::blue)); // a third member re-centres red and green
+    // a third member re-centres red and green
+    group->append(QCPHandle<QCPBars>(colouredBars(&joined, Qt::blue)));
     joined.replot();
     QCOMPARE(leftEdgeOf(frameOf(&joined), &joined, 0.5, QColor(Qt::red)),
              leftEdgeOf(frameOf(&reference), &reference, 0.5, QColor(Qt::red)));
@@ -657,13 +658,13 @@ void TestQCPBars::groupedBarsOnALogAxis()
     auto* group = new QCPBarsGroup(&changed);
     group->setSpacingType(QCPBarsGroup::stPlotCoords);
     group->setSpacing(0.1);
-    group->append(colouredBars(&changed, Qt::red));
-    group->append(colouredBars(&changed, Qt::green));
+    group->append(QCPHandle<QCPBars>(colouredBars(&changed, Qt::red)));
+    group->append(QCPHandle<QCPBars>(colouredBars(&changed, Qt::green)));
     auto* referenceGroup = new QCPBarsGroup(&reference);
     referenceGroup->setSpacingType(QCPBarsGroup::stPlotCoords);
     referenceGroup->setSpacing(0.1);
-    referenceGroup->append(colouredBars(&reference, Qt::red));
-    referenceGroup->append(colouredBars(&reference, Qt::green));
+    referenceGroup->append(QCPHandle<QCPBars>(colouredBars(&reference, Qt::red)));
+    referenceGroup->append(QCPHandle<QCPBars>(colouredBars(&reference, Qt::green)));
     changed.replot(); // first frame on a linear key axis
     reference.xAxis->setScale(QCPScale::log());
     reference.replot();

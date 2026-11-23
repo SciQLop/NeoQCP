@@ -768,7 +768,7 @@ void TestBuilder::takeBarsLeavesGroupAndStack()
     auto group = plot.add<QCPBarsGroup>();
     auto lower = plot.add<QCPBars>(kKeys, kValues).setBarsGroup(group);
     auto upper = plot.add<QCPBars>(kKeys, kValues).setBarsGroup(group);
-    upper->moveAbove(lower.get());
+    upper->moveAbove(lower);
     QCOMPARE(upper->barBelow(), lower.get());
 
     auto taken = plot.take(lower);

@@ -1580,7 +1580,7 @@ const QVector<Writer>& writers()
           [](QCustomPlot& plot) -> QObject*
           {
               QCPBars* bars = barsOn(plot);
-              bars->setBarsGroup(new QCPBarsGroup(&plot));
+              bars->setBarsGroup(QCPHandle<QCPBarsGroup>(new QCPBarsGroup(&plot)));
               return bars;
           },
           [](QObject* o)
@@ -1765,8 +1765,8 @@ const QVector<Nested>& nestedWriters()
               auto* group = new QCPBarsGroup(&plot);
               QCPBars* first = barsOn(plot);
               QCPBars* second = barsOn(plot);
-              first->setBarsGroup(group);
-              second->setBarsGroup(group);
+              first->setBarsGroup(QCPHandle<QCPBarsGroup>(group));
+              second->setBarsGroup(QCPHandle<QCPBarsGroup>(group));
               return probeOnce(
                   first, &QCPBars::barsGroupChanged, [&] { group->clear(); },
                   [&] { return second->barsGroup().get() == nullptr; });
@@ -1959,7 +1959,7 @@ const QVector<Deleting>& deletingWriters()
           [](QCustomPlot& plot)
           {
               auto* group = plot.findChild<QCPBarsGroup*>();
-              group->insert(0, qobject_cast<QCPBars*>(plot.plottable(0).get()));
+              group->insert(0, QCPHandle<QCPBars>(qobject_cast<QCPBars*>(plot.plottable(0).get())));
           } },
         { "QCPLegend::addItem",
           [](QCustomPlot& plot)

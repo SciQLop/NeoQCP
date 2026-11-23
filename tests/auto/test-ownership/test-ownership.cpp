@@ -740,7 +740,7 @@ void TestOwnership::deleteBarsInGroup()
     {
         auto* bars = mPlot->add<QCPBars>().get();
         bars->setData(QVector<double> { 1, 2 }, QVector<double> { 3, 4 });
-        bars->setBarsGroup(group);
+        bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group));
         return bars;
     };
     auto* group = new QCPBarsGroup(mPlot);

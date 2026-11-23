@@ -489,8 +489,8 @@ void TestErrorBarGeometry::aGroupedBarsErrorBarSitsOnItsOwnBar()
     first->setData(QVector<double> { 1.0 }, QVector<double> { 0.3 });
     second->setData(QVector<double> { 1.0 }, QVector<double> { 0.3 });
     auto* group = new QCPBarsGroup(&plot);
-    first->setBarsGroup(group);
-    second->setBarsGroup(group);
+    first->setBarsGroup(QCPHandle<QCPBarsGroup>(group));
+    second->setBarsGroup(QCPHandle<QCPBarsGroup>(group));
     for (QCPBars* bar : { first, second })
     {
         auto* bars = plot.add<RecordingErrorBars>().get();
@@ -524,7 +524,7 @@ void TestErrorBarGeometry::aStackedBarsErrorBarSitsOnTheTopOfTheStack()
     below->setData(QVector<double> { 1.0 }, QVector<double> { 0.3 });
     auto* above = plot.add<QCPBars>().get();
     above->setData(QVector<double> { 1.0 }, QVector<double> { 0.3 });
-    above->moveAbove(below);
+    above->moveAbove(QCPHandle<QCPBars>(below));
     auto* bars = plot.add<RecordingErrorBars>().get();
     bars->setDataPlottable(above);
     bars->setErrorType(QCPErrorBars::etValueError);

@@ -1002,7 +1002,7 @@ void TestRepaint::barsGroupSpacingRepaints()
     auto* second = plot.add<QCPBars>().get();
     for (auto* bars : { first, second })
     {
-        bars->setBarsGroup(group);
+        bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group));
         bars->setData({ 1.0, 2.0, 3.0 }, { 0.5, 1.0, 0.5 });
     }
     plot.xAxis->setRange(0.5, 3.5);
@@ -1666,10 +1666,10 @@ void TestRepaint::restackingBarsToTheSamePlaceDoesNotRepaint()
     auto plot = settledPlot();
     auto lower = plot->add<QCPBars>();
     auto upper = plot->add<QCPBars>();
-    upper->moveAbove(lower.get());
+    upper->moveAbove(lower);
     waitUntilSettled(*plot);
 
-    upper->moveAbove(lower.get());
+    upper->moveAbove(lower);
     QVERIFY2(!plot->isRepaintQueued(), "restacking to the same place repainted");
 }
 

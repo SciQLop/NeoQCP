@@ -226,19 +226,16 @@ void QCPBarsGroup::clear()
 
   \see insert, remove
 */
-void QCPBarsGroup::append(QCPBars* bars)
+void QCPBarsGroup::append(const QCPHandle<QCPBars>& bars)
 {
-    if (!bars)
-    {
-        qDebug() << Q_FUNC_INFO << "bars is 0";
-        return;
-    }
-
-    if (!mBars.contains(bars))
-        bars->setBarsGroup(this);
+    QCP_CHECK_OR_RETURN(!bars.isUnset(), "no bars given", );
+    QCP_CHECK_OR_RETURN(bars, "the bars handle is dead", );
+    QCPBars* const target = bars.get();
+    if (!mBars.contains(target))
+        target->setBarsGroup(QCPHandle<QCPBarsGroup>(this));
     else
         qDebug() << Q_FUNC_INFO << "bars plottable is already in this bars group:"
-                 << reinterpret_cast<quintptr>(bars);
+                 << reinterpret_cast<quintptr>(target);
 }
 
 /*!
@@ -250,26 +247,24 @@ void QCPBarsGroup::append(QCPBars* bars)
 
   \see append, remove
 */
-void QCPBarsGroup::insert(int i, QCPBars* bars)
+void QCPBarsGroup::insert(int i, const QCPHandle<QCPBars>& bars)
 {
-    if (!bars)
-    {
-        qDebug() << Q_FUNC_INFO << "bars is 0";
-        return;
-    }
+    QCP_CHECK_OR_RETURN(!bars.isUnset(), "no bars given", );
+    QCP_CHECK_OR_RETURN(bars, "the bars handle is dead", );
+    QCPBars* const target = bars.get();
 
     // barsGroupChanged waits for the scope: its slot may delete the bars or this group.
     const QCPEmissionScope scope(mParentPlot);
     // first append to bars list normally:
-    if (!mBars.contains(bars))
+    if (!mBars.contains(target))
     {
-        bars->setBarsGroup(this);
+        target->setBarsGroup(QCPHandle<QCPBarsGroup>(this));
         // It may refuse (another system): a bar that did not join has no index to move.
-        if (bars->barsGroupRaw() != this)
+        if (target->barsGroupRaw() != this)
             return;
     }
     // then move to according position:
-    mBars.move(mBars.indexOf(bars), qBound(0, i, mBars.size() - 1));
+    mBars.move(mBars.indexOf(target), qBound(0, i, mBars.size() - 1));
     bumpRevision();
 }
 
@@ -278,19 +273,16 @@ void QCPBarsGroup::insert(int i, QCPBars* bars)
 
   \see contains, clear
 */
-void QCPBarsGroup::remove(QCPBars* bars)
+void QCPBarsGroup::remove(const QCPHandle<QCPBars>& bars)
 {
-    if (!bars)
-    {
-        qDebug() << Q_FUNC_INFO << "bars is 0";
-        return;
-    }
-
-    if (mBars.contains(bars))
-        bars->setBarsGroup(nullptr);
+    QCP_CHECK_OR_RETURN(!bars.isUnset(), "no bars given", );
+    QCP_CHECK_OR_RETURN(bars, "the bars handle is dead", );
+    QCPBars* const target = bars.get();
+    if (mBars.contains(target))
+        target->setBarsGroup(nullptr);
     else
-        qDebug() << Q_FUNC_INFO
-                 << "bars plottable is not in this bars group:" << reinterpret_cast<quintptr>(bars);
+        qDebug() << Q_FUNC_INFO << "bars plottable is not in this bars group:"
+                 << reinterpret_cast<quintptr>(target);
 }
 
 /*! \internal
@@ -721,14 +713,16 @@ void QCPBars::setWidthType(QCPBars::WidthType widthType)
 
   To remove this QCPBars from any group, set \a barsGroup to \c nullptr.
 */
-void QCPBars::setBarsGroup(QCPBarsGroup* barsGroup)
+void QCPBars::setBarsGroup(const QCPHandle<QCPBarsGroup>& barsGroup)
 {
-    if (barsGroup == mBarsGroup)
+    QCP_CHECK_OR_RETURN(barsGroup.isUnset() || barsGroup, "the bars group handle is dead");
+    QCPBarsGroup* const target = barsGroup.get();
+    if (target == mBarsGroup)
         return;
     // A group centres its members in key pixels only: one area and one key axis is its frame, the
     // value axes may differ (side by side bars of two quantities, as 2.x allowed).
-    if (barsGroup)
-        for (QCPBars* member : barsGroup->bars())
+    if (target)
+        for (QCPBars* member : target->bars())
             if (member != this && (member->area() != area() || member->keyAxis() != keyAxis()))
             {
                 qcp::reportMisuse(
@@ -740,7 +734,7 @@ void QCPBars::setBarsGroup(QCPBarsGroup* barsGroup)
     // deregister at old group:
     if (mBarsGroup)
         mBarsGroup->unregisterBars(this);
-    mBarsGroup = barsGroup;
+    mBarsGroup = target;
     // register at new group:
     if (mBarsGroup)
         mBarsGroup->registerBars(this);
@@ -858,9 +852,10 @@ void QCPBars::systemWillChange(QCPCoordinateSystem* next)
 
   \see moveBelow, barAbove, barBelow
 */
-void QCPBars::moveBelow(QCPBars* bars)
+void QCPBars::moveBelow(const QCPHandle<QCPBars>& bars)
 {
-    moveRelativeTo(bars, false);
+    QCP_CHECK_OR_RETURN(bars.isUnset() || bars, "the bar handle is dead");
+    moveRelativeTo(bars.get(), false);
 }
 
 /*!
@@ -877,9 +872,10 @@ void QCPBars::moveBelow(QCPBars* bars)
 
   \see moveBelow, barBelow, barAbove
 */
-void QCPBars::moveAbove(QCPBars* bars)
+void QCPBars::moveAbove(const QCPHandle<QCPBars>& bars)
 {
-    moveRelativeTo(bars, true);
+    QCP_CHECK_OR_RETURN(bars.isUnset() || bars, "the bar handle is dead");
+    moveRelativeTo(bars.get(), true);
 }
 
 /*! \internal
