@@ -61,6 +61,16 @@ H makeHandle(T* object)
     static_cast<QCPHandle<T>&>(handle) = QCPHandle<T>(object);
     return handle;
 }
+
+//! Fills the QCPHandle<T> base from a handle the owner keeps, so the getter's result keeps that
+//! handle's dead state instead of looking unset.
+template <typename H, typename T>
+H makeHandle(const QCPHandle<T>& source)
+{
+    H handle;
+    static_cast<QCPHandle<T>&>(handle) = source;
+    return handle;
+}
 } // namespace qcp
 
 /*!

@@ -170,15 +170,21 @@ public:
 
     //! The frame it is drawn through. The cartesian projections below answer from it: they are null
     //! in any other system.
-    [[nodiscard]] QCPHandle<QCPCoordinateSystem> system() const { return QCPHandle<QCPCoordinateSystem>(mSystem.data()); }
+    [[nodiscard]] QCPHandle<QCPCoordinateSystem> system() const { return mSystem; }
 
     //! The area whose systems it draws in: null while it has no system.
     // Out of line: a handle of the forward-declared QCPArea needs its complete type.
     [[nodiscard]] QCPHandle<QCPArea> area() const;
 
-    [[nodiscard]] qcp::HandleFor<QCPAxis> keyAxis() const { return qcp::HandleFor<QCPAxis>(mKeyAxis.data()); }
+    [[nodiscard]] qcp::HandleFor<QCPAxis> keyAxis() const
+    {
+        return qcp::makeHandle<qcp::HandleFor<QCPAxis>>(mKeyAxis);
+    }
 
-    [[nodiscard]] qcp::HandleFor<QCPAxis> valueAxis() const { return qcp::HandleFor<QCPAxis>(mValueAxis.data()); }
+    [[nodiscard]] qcp::HandleFor<QCPAxis> valueAxis() const
+    {
+        return qcp::makeHandle<qcp::HandleFor<QCPAxis>>(mValueAxis);
+    }
 
     //! The system's own key axis, whatever its kind: the projection above on a cartesian system,
     //! the axis a rescale reads on any other. Null without a system.
@@ -370,10 +376,10 @@ protected:
 
     //! The 2.x axis pair raw, for the per-point and per-bar paths (K8): the cartesian system's
     //! projection, the unresolved pair while there is no system, null in any other system.
-    [[nodiscard]] QCPAxis* keyAxisRaw() const { return mKeyAxis.data(); }
-    [[nodiscard]] QCPAxis* valueAxisRaw() const { return mValueAxis.data(); }
+    [[nodiscard]] QCPAxis* keyAxisRaw() const { return mKeyAxis.get(); }
+    [[nodiscard]] QCPAxis* valueAxisRaw() const { return mValueAxis.get(); }
     //! The frame raw, for the per-object view builder (K8).
-    [[nodiscard]] QCPCoordinateSystem* systemRaw() const { return mSystem.data(); }
+    [[nodiscard]] QCPCoordinateSystem* systemRaw() const { return mSystem.get(); }
 
     //! The 1D data interface raw (R52): the per-data paths read it once instead of building a
     //! handle per point. The public interface1D() wraps it.
@@ -425,7 +431,7 @@ protected:
     //! Whether mBrush's colour comes from the cycle: cleared by setBrush, which names one. The
     //! brush keeps its alpha, so a translucent fill stays translucent.
     bool mBrushThemed = true;
-    QPointer<QCPCoordinateSystem> mSystem;
+    QCPHandle<QCPCoordinateSystem> mSystem;
     //! What a frame must offer for this plottable to join it: set by the constructor it was built
     //! with, never afterwards.
     QCP::Capabilities mRequiredCapabilities;
@@ -498,7 +504,7 @@ private:
     // pair keeps the axis it was given); null in any other system. Written only by the
     // constructors, setSystem, resolveAxes and forgetSystem. setSystem(nullptr) clears it only when
     // it drops a system: on a plottable that has none it returns early, and a half-set pair stays.
-    QPointer<QCPAxis> mKeyAxis, mValueAxis;
+    QCPHandle<QCPAxis> mKeyAxis, mValueAxis;
     bool mWantsLegend = true;
     int mCycleIndex = -1; // set by joinCycle
     int mCycleSlots = 1; // how many colours it took: the area's counter moved that far

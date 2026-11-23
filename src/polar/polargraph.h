@@ -135,7 +135,6 @@ public:
     QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                            const QCPRange& inKeyRange = QCPRange()) const override;
     void drawLegendIcon(QCPDrawContext& icon) const override;
-    void setSystemRaw(QCPCoordinateSystem* system) override;
 
     // introduced virtual methods:
     void draw(QCPDrawContext& context) const override;
@@ -147,6 +146,7 @@ signals:
     void scatterStyleChanged(const QCPScatterStyle& scatterStyle);
 
 protected:
+    void setSystemRaw(QCPCoordinateSystem* system) override;
     // The keys the recording holds: 2.1's window (the whole container for a periodic graph).
     [[nodiscard]] std::pair<QCPGraphDataContainer::const_iterator,
                             QCPGraphDataContainer::const_iterator>

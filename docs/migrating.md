@@ -197,6 +197,7 @@ These patterns stop compiling:
 ```
 
 `qcpConnect` is gone.
+Take a handle while its object is alive: a handle made from a pointer the plot already deleted reads freed memory (2.x matched such a pointer by address, 3.0 cannot), so never build one in a `destroyed()` slot or from a pointer that may be stale.
 Setters that take a list still take a `QList<T*>`.
 `delete handle` compiles and skips `remove()`; delete through the plot instead.
 The graph list returns handles too: `graph(i)`, `addGraph()`, `selectedGraphs()`, `graphs()`.

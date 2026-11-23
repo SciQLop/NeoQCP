@@ -1045,7 +1045,7 @@ void QCPPlottable::setSystemRaw(QCPCoordinateSystem* system)
         mParentPlot->registerJoinedPlottable(this);
     update(); // the new frame's recording, then whatever follows an axis pair
     systemDidChange();
-    qcpEmit(this, mParentPlot, &QCPPlottable::systemChanged, mSystem.data());
+    qcpEmit(this, mParentPlot, &QCPPlottable::systemChanged, mSystem.get());
     axesMoved(keyBefore, valueBefore);
 }
 

@@ -1629,15 +1629,15 @@ void QCPAxisRect::updateLayout(UpdatePhase phase)
 QList<QCPAxis*> QCPAxisRect::effectiveRangeAxes(bool drag, Qt::Orientation orientation) const
 {
     const bool explicitSet = drag ? mRangeDragAxesSet : mRangeZoomAxesSet;
-    const QList<QPointer<QCPAxis>>& stored = drag
+    const QList<QCPHandle<QCPAxis>>& stored = drag
         ? (orientation == Qt::Horizontal ? mRangeDragHorzAxis : mRangeDragVertAxis)
         : (orientation == Qt::Horizontal ? mRangeZoomHorzAxis : mRangeZoomVertAxis);
     QList<QCPAxis*> result;
     if (explicitSet)
     {
-        for (const QPointer<QCPAxis>& axis : stored)
+        for (const QCPHandle<QCPAxis>& axis : stored)
             if (axis)
-                result.append(axis.data());
+                result.append(axis.get());
         return result;
     }
     const QList<QCPAxis::AxisType> sides = orientation == Qt::Horizontal
@@ -1719,6 +1719,10 @@ QCPAxisOps<QCPAxis> QCPAxisRect::rangeZoomAxis(Qt::Orientation orientation)
 */
 QList<QCPHandle<QCPAxis>> QCPAxisRect::rangeDragAxes(Qt::Orientation orientation)
 {
+    // A stored list comes back as stored: an axis that died since still reads as dead, not as one
+    // never set.
+    if (mRangeDragAxesSet)
+        return orientation == Qt::Horizontal ? mRangeDragHorzAxis : mRangeDragVertAxis;
     QList<QCPHandle<QCPAxis>> result;
     for (QCPAxis* axis : effectiveRangeAxes(true, orientation))
         result.append(QCPHandle<QCPAxis>(axis));
@@ -1732,6 +1736,10 @@ QList<QCPHandle<QCPAxis>> QCPAxisRect::rangeDragAxes(Qt::Orientation orientation
 */
 QList<QCPHandle<QCPAxis>> QCPAxisRect::rangeZoomAxes(Qt::Orientation orientation)
 {
+    // A stored list comes back as stored: an axis that died since still reads as dead, not as one
+    // never set.
+    if (mRangeZoomAxesSet)
+        return orientation == Qt::Horizontal ? mRangeZoomHorzAxis : mRangeZoomVertAxis;
     QList<QCPHandle<QCPAxis>> result;
     for (QCPAxis* axis : effectiveRangeAxes(false, orientation))
         result.append(QCPHandle<QCPAxis>(axis));
@@ -1807,24 +1815,16 @@ void QCPAxisRect::setRangeZoom(Qt::Orientations orientations)
 
   \see setRangeZoomAxes
 */
-QList<QPointer<QCPAxis>> QCPAxisRect::checkedAxes(const QList<QCPHandle<QCPAxis>>& axes)
+bool QCPAxisRect::refuseRangeAxes(const QList<QCPHandle<QCPAxis>>& axes)
 {
-    QList<QPointer<QCPAxis>> alive;
-    bool refused = false;
     for (const QCPHandle<QCPAxis>& axis : axes)
     {
         if (axis)
-        {
-            alive.append(QPointer<QCPAxis>(axis.get()));
             continue;
-        }
-        if (axis.isUnset())
-            continue;
-        if (!refused)
-            qcp::reportMisuse(Q_FUNC_INFO, "a passed axis was dead");
-        refused = true;
+        qcp::reportMisuse(Q_FUNC_INFO, axis.isUnset() ? "no axis given" : "a passed axis was dead");
+        return true;
     }
-    return alive;
+    return false;
 }
 
 void QCPAxisRect::setRangeDragAxes(const QCPHandle<QCPAxis>& horizontal,
@@ -1852,23 +1852,11 @@ void QCPAxisRect::setRangeDragAxes(const QCPHandle<QCPAxis>& horizontal,
 */
 void QCPAxisRect::setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& axes)
 {
+    if (refuseRangeAxes(axes))
+        return;
     QList<QCPHandle<QCPAxis>> horz, vert;
-    bool refused = false;
     for (const QCPHandle<QCPAxis>& axis : axes)
-    {
-        if (!axis)
-        {
-            if (!refused)
-                qcp::reportMisuse(Q_FUNC_INFO, axis.isUnset() ? "a passed axis was null"
-                                                              : "a passed axis was dead");
-            refused = true;
-            continue;
-        }
-        if (axis->orientation() == Qt::Horizontal)
-            horz.append(axis);
-        else
-            vert.append(axis);
-    }
+        (axis->orientation() == Qt::Horizontal ? horz : vert).append(axis);
     setRangeDragAxes(horz, vert);
 }
 
@@ -1881,9 +1869,11 @@ void QCPAxisRect::setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& axes)
 void QCPAxisRect::setRangeDragAxes(const QList<QCPHandle<QCPAxis>>& horizontal,
                                    const QList<QCPHandle<QCPAxis>>& vertical)
 {
+    if (refuseRangeAxes(horizontal) || refuseRangeAxes(vertical))
+        return;
     mRangeDragAxesSet = true;
-    mRangeDragHorzAxis = checkedAxes(horizontal);
-    mRangeDragVertAxis = checkedAxes(vertical);
+    mRangeDragHorzAxis = horizontal;
+    mRangeDragVertAxis = vertical;
 }
 
 /*!
@@ -1923,23 +1913,11 @@ void QCPAxisRect::setRangeZoomAxes(const QCPHandle<QCPAxis>& horizontal,
 */
 void QCPAxisRect::setRangeZoomAxes(const QList<QCPHandle<QCPAxis>>& axes)
 {
+    if (refuseRangeAxes(axes))
+        return;
     QList<QCPHandle<QCPAxis>> horz, vert;
-    bool refused = false;
     for (const QCPHandle<QCPAxis>& axis : axes)
-    {
-        if (!axis)
-        {
-            if (!refused)
-                qcp::reportMisuse(Q_FUNC_INFO, axis.isUnset() ? "a passed axis was null"
-                                                              : "a passed axis was dead");
-            refused = true;
-            continue;
-        }
-        if (axis->orientation() == Qt::Horizontal)
-            horz.append(axis);
-        else
-            vert.append(axis);
-    }
+        (axis->orientation() == Qt::Horizontal ? horz : vert).append(axis);
     setRangeZoomAxes(horz, vert);
 }
 
@@ -1952,9 +1930,11 @@ void QCPAxisRect::setRangeZoomAxes(const QList<QCPHandle<QCPAxis>>& axes)
 void QCPAxisRect::setRangeZoomAxes(const QList<QCPHandle<QCPAxis>>& horizontal,
                                    const QList<QCPHandle<QCPAxis>>& vertical)
 {
+    if (refuseRangeAxes(horizontal) || refuseRangeAxes(vertical))
+        return;
     mRangeZoomAxesSet = true;
-    mRangeZoomHorzAxis = checkedAxes(horizontal);
-    mRangeZoomVertAxis = checkedAxes(vertical);
+    mRangeZoomHorzAxis = horizontal;
+    mRangeZoomVertAxis = vertical;
 }
 
 /*!

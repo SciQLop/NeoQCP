@@ -302,8 +302,6 @@ public:
     qcp::HandleFor<QCPAxis> addAxis(QCPAxis::AxisType type, QCPAxis* axis = nullptr);
     QList<qcp::HandleFor<QCPAxis>> addAxes(QCPAxis::AxisTypes types);
     bool removeAxis(const QCPHandle<QCPAxis>& axis);
-    // The axes of a list that are still alive: a dead one is one report, an empty one is dropped.
-    static QList<QPointer<QCPAxis>> checkedAxes(const QList<QCPHandle<QCPAxis>>& axes);
 
     void zoom(const QRectF& pixelRect);
     void zoom(const QRectF& pixelRect, const QList<QCPAxis*>& affectedAxes);
@@ -391,10 +389,14 @@ protected:
     // The pair the rect maps, refused as misuse when both axes grow the same way.
     QCPCoordinateSystem* createSystem(QCPAxisBase* key, QCPAxisBase* value) override;
 
+    //! Reports the first entry of \a axes that names nothing, and answers true: every list a
+    //! setter takes is checked whole before anything is stored.
+    static bool refuseRangeAxes(const QList<QCPHandle<QCPAxis>>& axes);
+
     // property members:
     Qt::Orientations mRangeDrag, mRangeZoom;
-    QList<QPointer<QCPAxis>> mRangeDragHorzAxis, mRangeDragVertAxis;
-    QList<QPointer<QCPAxis>> mRangeZoomHorzAxis, mRangeZoomVertAxis;
+    QList<QCPHandle<QCPAxis>> mRangeDragHorzAxis, mRangeDragVertAxis;
+    QList<QCPHandle<QCPAxis>> mRangeZoomHorzAxis, mRangeZoomVertAxis;
     // A list set by the user wins whole; otherwise every axis of the rect that allows it is moved.
     bool mRangeDragAxesSet = false, mRangeZoomAxesSet = false;
     double mRangeZoomFactorHorz, mRangeZoomFactorVert;

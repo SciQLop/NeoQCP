@@ -55,8 +55,6 @@ public:
     void setCategoryNames(const QStringList& names);
     //! (name, colour) of each category the data uses, first seen first.
     [[nodiscard]] std::vector<std::pair<QString, QColor>> legendEntries() const;
-    bool doAddToLegend(QCPLegend* legend) override;
-    bool doRemoveFromLegend(QCPLegend* legend) const override;
     [[nodiscard]] QColor categoryColor(int category) const;
     //! How many times the bars were recorded: the recording is their only cache.
     [[nodiscard]] quint64 buildCount() const { return mCore.recordingCount(); }
@@ -177,6 +175,8 @@ signals:
 
 protected:
     QCPPlottableInterface1D* doInterface1D() override { return this; }
+    bool doAddToLegend(QCPLegend* legend) override;
+    bool doRemoveFromLegend(QCPLegend* legend) const override;
 
     //! The label layer, raw: the area marks it dirty with the plottable's own (K8).
     [[nodiscard]] QList<QCPLayer*> dependentLayersRaw() const override;

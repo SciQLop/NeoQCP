@@ -336,12 +336,10 @@ public:
     //! Takes \a selectionRect over, deleting the one it replaces. A dead handle is one misuse and
     //! changes nothing; `nullptr` leaves the plot without a selection rect.
     void setSelectionRect(const QCPHandle<QCPSelectionRect>& selectionRect);
-    void setSelectionRect(std::nullptr_t) { setSelectionRectRaw(nullptr); }
     // theme:
     [[nodiscard]] QCPHandle<QCPTheme> theme() const;
     //! A dead handle is one misuse and changes nothing; `nullptr` goes back to the plot's own theme.
     void setTheme(const QCPHandle<QCPTheme>& theme);
-    void setTheme(std::nullptr_t) { setThemeRaw(nullptr); }
     void applyTheme();
     [[nodiscard]] QColor themeBackground() const;
     void setThemeBackground(const QColor& color);
@@ -445,7 +443,7 @@ public:
     [[nodiscard]] int plottableCount() const;
     // plottable groups: one legend row for several plottables (QCPPlottableGroup)
     qcp::HandleFor<QCPPlottableGroup> addPlottableGroup(const QString& name);
-    Q_INVOKABLE bool removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group);
+    bool removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group);
     [[nodiscard]] QList<QCPHandle<QCPPlottableGroup>> plottableGroups() const;
     [[nodiscard]] QList<QCPHandle<QCPPlottable>> selectedPlottables() const;
     template <class PlottableType>
@@ -530,11 +528,11 @@ public:
     bool setCurrentLayer(const QString& name);
     bool setCurrentLayer(const QCPHandle<QCPLayer>& layer);
     [[nodiscard]] int layerCount() const;
-    Q_INVOKABLE [[nodiscard]] bool addLayer(const QString& name,
+    [[nodiscard]] bool addLayer(const QString& name,
                                             const QCPHandle<QCPLayer>& otherLayer = nullptr,
                                             LayerInsertMode insertMode = limAbove);
-    Q_INVOKABLE [[nodiscard]] bool removeLayer(const QCPHandle<QCPLayer>& layer);
-    Q_INVOKABLE [[nodiscard]] bool moveLayer(const QCPHandle<QCPLayer>& layer,
+    [[nodiscard]] bool removeLayer(const QCPHandle<QCPLayer>& layer);
+    [[nodiscard]] bool moveLayer(const QCPHandle<QCPLayer>& layer,
                                              const QCPHandle<QCPLayer>& otherLayer,
                                              LayerInsertMode insertMode = limAbove);
 
@@ -946,6 +944,7 @@ protected:
     friend class QCPPlottable;
     friend class QCPGraph;
     friend class QCPItem;
+    friend class QCPItemTracer; // its per-frame membership check reads plottablesRaw()
     friend class QCPLayerable;
     friend class QCPAlignmentGroup; // a member joining or leaving changes what the plot watches
     friend class QCPLayout; // an element put back in the tree may be aligned

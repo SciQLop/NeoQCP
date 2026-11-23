@@ -2660,7 +2660,7 @@ void TestHandle::theAxisRectInteractionTakesHandles()
     rect->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { plot.xAxis },
                            QList<QCPHandle<QCPAxis>> { deadAxis });
     QCOMPARE(gMisuses, 5);
-    QCOMPARE(rect->rangeZoomAxes(Qt::Vertical).size(), 0);
+    QCOMPARE(rect->rangeZoomAxes(Qt::Vertical), QList<QCPHandle<QCPAxis>> { plot.yAxis });
 
     const int axesBefore = rect.get()->axes().size();
     QVERIFY(!rect->removeAxis(deadAxis));
@@ -2727,4 +2727,178 @@ void TestHandle::theAxisLinkTakesHandles()
     QCOMPARE(gMisuses, 4);
     QVERIFY(std::abs(plot.xAxis->range().size() - plot.yAxis->range().size() * ownPixels / otherPixels)
             < 1e-9);
+}
+
+namespace
+{
+// A hook that this batch made protected stays hidden: only the base class calls it, never a user
+// holding the object.
+template <typename Plottable>
+constexpr bool plottableHooksAreHidden()
+{
+    return !requires(Plottable& plottable, QCPCoordinateSystem* system) {
+        plottable.setSystemRaw(system);
+    } && !requires(Plottable& plottable, QCPLegend* legend) { plottable.doAddToLegend(legend); }
+        && !requires(const Plottable& plottable, QCPLegend* legend) {
+               plottable.doRemoveFromLegend(legend);
+           } && !requires(Plottable& plottable, QCPPipelineScheduler* scheduler) {
+               plottable.doSetPipelineScheduler(scheduler);
+           };
+}
+
+std::vector<std::string> gWhat;
+
+void recordWhat(const char*, const char* what)
+{
+    gWhat.emplace_back(what);
+    ++gMisuses;
+}
+
+QString lastWhat()
+{
+    return gWhat.empty() ? QString() : QString::fromStdString(gWhat.back());
+}
+} // namespace
+
+void TestHandle::aPlottableKeepsItsHooksHidden()
+{
+    static_assert(plottableHooksAreHidden<QCPPlottable>());
+    static_assert(plottableHooksAreHidden<QCPGraph>());
+    static_assert(plottableHooksAreHidden<QCPColorMapped>());
+    static_assert(plottableHooksAreHidden<QCPPolarGraph>());
+    static_assert(plottableHooksAreHidden<QCPIntervals>());
+}
+
+void TestHandle::aRangeAxisListWithADeadEntryChangesNothing()
+{
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    QCPHandle<QCPAxis> deadAxis;
+    {
+        auto other = std::make_unique<QCustomPlot>();
+        other->resize(200, 200);
+        deadAxis = other->xAxis;
+    }
+    QVERIFY(!deadAxis);
+
+    QCPAxisRect* rect = plot.axisRect();
+    rect->setRangeDragAxes(plot.xAxis, plot.yAxis);
+    rect->setRangeZoomAxes(plot.xAxis, plot.yAxis);
+    QCOMPARE(gMisuses, 0);
+
+    rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { plot.yAxis, deadAxis });
+    QCOMPARE(gMisuses, 1);
+    QCOMPARE(rect->rangeDragAxes(Qt::Horizontal), QList<QCPHandle<QCPAxis>> { plot.xAxis });
+    QCOMPARE(rect->rangeDragAxes(Qt::Vertical), QList<QCPHandle<QCPAxis>> { plot.yAxis });
+
+    rect->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { plot.xAxis },
+                           QList<QCPHandle<QCPAxis>> { plot.yAxis, deadAxis });
+    QCOMPARE(gMisuses, 2);
+    QCOMPARE(rect->rangeZoomAxes(Qt::Horizontal), QList<QCPHandle<QCPAxis>> { plot.xAxis });
+    QCOMPARE(rect->rangeZoomAxes(Qt::Vertical), QList<QCPHandle<QCPAxis>> { plot.yAxis });
+}
+
+void TestHandle::aHandleKeepsItsDeadStateThroughACast()
+{
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    const QCPHandle<QCPTheme> themeBefore = plot.theme();
+
+    QCPHandle<QCPTheme> deadTheme;
+    {
+        auto other = std::make_unique<QCustomPlot>();
+        deadTheme = other->theme();
+    }
+    QVERIFY(!deadTheme);
+    QVERIFY(!deadTheme.isUnset());
+    QVERIFY(!deadTheme.as<QCPTheme>());
+    QVERIFY(!deadTheme.as<QCPTheme>().isUnset());
+    plot.setTheme(deadTheme.as<QCPTheme>());
+    QCOMPARE(gMisuses, 1);
+    QVERIFY(plot.theme() == themeBefore.get());
+
+    const QCPHandle<QCPGraph> graph = plot.addGraph();
+    QVERIFY(!graph.as<QCPTheme>());
+    QVERIFY(!graph.as<QCPTheme>().isUnset());
+    plot.setTheme(graph.as<QCPTheme>());
+    QCOMPARE(gMisuses, 2);
+    QVERIFY(plot.theme() == themeBefore.get());
+
+    const QCPHandle<QCPAxis> none;
+    QVERIFY(none.as<QCPAxis>().isUnset());
+}
+
+void TestHandle::anEmptyHandleIsNotADeadOne()
+{
+    qcp::setMisuseHandler(recordWhat);
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    const QCPHandle<QCPTheme> themeBefore = plot.theme();
+
+    plot.setTheme(nullptr);
+    QCOMPARE(gMisuses, 0);
+    plot.setTheme(themeBefore);
+    plot.setSelectionRect(nullptr);
+    QCOMPARE(gMisuses, 0);
+
+    QVERIFY(!plot.removePlottable(QCPHandle<QCPPlottable>()));
+    QCOMPARE(gMisuses, 1);
+    QCOMPARE(lastWhat(), QStringLiteral("no plottable given"));
+    QVERIFY(!plot.removePlottableGroup(QCPHandle<QCPPlottableGroup>()));
+    QCOMPARE(gMisuses, 2);
+    QCOMPARE(lastWhat(), QStringLiteral("no plottable group given"));
+    QVERIFY(!plot.removeGraph(QCPHandle<QCPGraph>()));
+    QCOMPARE(gMisuses, 3);
+    QCOMPARE(lastWhat(), QStringLiteral("no graph given"));
+    QVERIFY(!plot.removeItem(QCPHandle<QCPItem>()));
+    QCOMPARE(gMisuses, 4);
+    QCOMPARE(lastWhat(), QStringLiteral("no item given"));
+    QVERIFY(!plot.removeLayer(QCPHandle<QCPLayer>()));
+    QCOMPARE(gMisuses, 5);
+    QCOMPARE(lastWhat(), QStringLiteral("no layer given"));
+    QVERIFY(!plot.moveLayer(QCPHandle<QCPLayer>(), plot.layer(QStringLiteral("main"))));
+    QCOMPARE(gMisuses, 6);
+    QCOMPARE(lastWhat(), QStringLiteral("no layer given"));
+    QVERIFY(!plot.moveLayer(plot.layer(QStringLiteral("main")), QCPHandle<QCPLayer>()));
+    QCOMPARE(gMisuses, 7);
+    QCOMPARE(lastWhat(), QStringLiteral("no other layer given"));
+    QCOMPARE(plot.plottableCount(), 0);
+    qcp::setMisuseHandler(record);
+}
+
+void TestHandle::aGetterKeepsTheDeadStateOfItsAxis()
+{
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    const QCPHandle<QCPAxis> spare = plot.axisRect()->addAxis(QCPAxis::atRight);
+    plot.axisRect()->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { spare });
+    QCOMPARE(gMisuses, 0);
+
+    QVERIFY(plot.axisRect()->removeAxis(spare));
+    const QList<QCPHandle<QCPAxis>> drag = plot.axisRect()->rangeDragAxes(Qt::Vertical);
+    QCOMPARE(drag.size(), 1);
+    QVERIFY(!drag.first());
+    QVERIFY(!drag.first().isUnset());
+
+    plot.axisRect()->setRangeDragAxes(drag);
+    QCOMPARE(gMisuses, 1);
+    QCOMPARE(plot.axisRect()->rangeDragAxes(Qt::Vertical), drag);
+}
+
+void TestHandle::anAxisRatioNeedsALiveAxis()
+{
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    plot.xAxis->setRange(0, 10);
+    plot.yAxis->setRange(0, 10);
+    (void)plot.toPixmap(400, 300);
+    const QCPRange before = plot.yAxis->range();
+
+    plot.yAxis->setScaleRatio(nullptr);
+    QCOMPARE(gMisuses, 1);
+    QCOMPARE(plot.yAxis->range(), before);
+
+    plot.yAxis->setScaleRatio(QCPHandle<QCPAxis>());
+    QCOMPARE(gMisuses, 2);
+    QCOMPARE(plot.yAxis->range(), before);
 }

@@ -245,9 +245,6 @@ public:
     //! graph's legend row shows the graph's name while its component still has it.
     [[nodiscard]] static QString defaultComponentName(int index);
 
-    //! Colour values on a non-cartesian area that is not an axis rect need an explicit colour
-    //! scale: the setter refuses them and setSystem refuses to join such a frame without one (A9).
-    void setSystemRaw(QCPCoordinateSystem* system) override;
     void setColorValues(std::shared_ptr<const std::vector<double>> values);
     void setColorValues(std::vector<double> values);
     void setColorScale(QCPColorScale* colorScale) override;
@@ -285,9 +282,6 @@ public:
     //! An impulse graph's stems stand on its baseline: the fit pushes no margin past it.
     QVector<double> stickyValues(QCPDrawnSide side) const override;
 
-    // Legend
-    bool doAddToLegend(QCPLegend* legend) override;
-    bool doRemoveFromLegend(QCPLegend* legend) const override;
     //! Draws one component's legend line: its pen, or, when the graph is coloured, the pen
     //! with a gradient brush along `line` sampled from the colour mapper.
     void drawComponentLegendIcon(QCPPainter* painter, int component, const QLineF& line) const;
@@ -302,6 +296,11 @@ signals:
 
 protected:
     QCPPlottableInterface1D* doInterface1D() override { return this; }
+    //! Colour values on a non-cartesian area that is not an axis rect need an explicit colour
+    //! scale: the setter refuses them and setSystem refuses to join such a frame without one (A9).
+    void setSystemRaw(QCPCoordinateSystem* system) override;
+    bool doAddToLegend(QCPLegend* legend) override;
+    bool doRemoveFromLegend(QCPLegend* legend) const override;
     //! Records the lines and the markers: the pixels come from the replay.
     void draw(QCPDrawContext& context) const override;
     //! The data point under \a at: today's selectTest, without the gates around it.

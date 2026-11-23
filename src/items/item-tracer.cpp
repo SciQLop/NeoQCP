@@ -486,7 +486,7 @@ void QCPItemTracer::updatePosition()
 {
     if (mGraph && mParentPlot)
     {
-        if (!mParentPlot->hasPlottable(QCPHandle<QCPGraph>(mGraph)))
+        if (!mParentPlot->plottablesRaw().contains(mGraph))
         {
             qDebug() << Q_FUNC_INFO << "graph not contained in QCustomPlot instance (anymore)";
             return;

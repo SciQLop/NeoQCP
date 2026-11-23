@@ -49,7 +49,7 @@ PATTERNS = (
     r"\bQCPTheme::(?:light|dark)\(\s*(?:nullptr\s*)?\)",
     # 3.0 takes a handle where 2.x took a plot object: an argument unwrapped with get() is the 2.x
     # call spelled by hand, and one that still passes a raw pointer variable no longer compiles.
-    r"\b(?:setTheme|setSelectionRect|setCurrentLayer|setKeyAxis|setValueAxis|setSystem|removeLayer|removeAxis|removePlottable|removeGraph|removeItem|linkTo|setScaleRatio|setAxisRect|setAxes)\(\s*[\w.>\-()\[\]]*\.get\(\)",
+    r"\b(?:setTheme|setSelectionRect|setCurrentLayer|setKeyAxis|setValueAxis|setSystem|removeLayer|removeAxis|removePlottable|removePlottableGroup|removeGraph|removeItem|hasPlottable|hasItem|linkTo|setScaleRatio|setAxisRect|setAxes|addGraph|addLayer|moveLayer|setRangeDragAxes|setRangeZoomAxes|addToLegend|removeFromLegend|addDependent|removeDependent|setPipelineScheduler)\(\s*[^;]{0,80}\.get\(\)",
 )
 
 # The 3.0 spellings the two dereference patterns above must let by, and the 2.x ones they must catch.
@@ -75,6 +75,18 @@ SELF_TEST = (
     ("linked->linkTo(source);", False),
     ("graph->setKeyAxis(axis.get());", True),
     ("graph->setKeyAxis(axis);", False),
+    ("customPlot->addGraph(customPlot->xAxis.get(), customPlot->yAxis.get());", True),
+    ("customPlot->addLayer(\"overlay\", layer.get());", True),
+    ("customPlot->moveLayer(moved.get(), other.get());", True),
+    ("customPlot->removePlottableGroup(group.get());", True),
+    ("customPlot->hasPlottable(graph.get());", True),
+    ("rect->setRangeDragAxes(rect->xAxis().get(), rect->yAxis().get());", True),
+    ("graph->addToLegend(legend.get());", True),
+    ("graph->removeFromLegend(legend.get());", True),
+    ("graph->addDependent(tracer.get());", True),
+    ("graph->setPipelineScheduler(scheduler.get());", True),
+    ("customPlot->hasPlottable(graph);", False),
+    ("graph->addToLegend();", False),
 )
 
 EXCEPTIONS = (

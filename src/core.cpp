@@ -1790,6 +1790,7 @@ qcp::HandleFor<QCPPlottable> QCustomPlot::plottable()
 bool QCustomPlot::removePlottable(const QCPHandle<QCPPlottable>& plottable)
 {
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    QCP_CHECK_OR_RETURN(!plottable.isUnset(), "no plottable given", false);
     QCP_CHECK_OR_RETURN(plottable, "the plottable handle is dead", false);
     if (!mPlottables.contains(plottable.get()))
     {
@@ -2229,6 +2230,7 @@ qcp::HandleFor<QCPPlottableGroup> QCustomPlot::addPlottableGroup(const QString& 
 bool QCustomPlot::removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group)
 {
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    QCP_CHECK_OR_RETURN(!group.isUnset(), "no plottable group given", false);
     QCP_CHECK_OR_RETURN(group, "the plottable group handle is dead", false);
     if (!mPlottableGroups.contains(group.get()))
         return false;
@@ -2408,8 +2410,7 @@ QCPGraphOps<QCPGraph> QCustomPlot::addGraph(const QCPHandle<QCPAxis>& keyAxis,
 */
 bool QCustomPlot::removeGraph(const QCPHandle<QCPGraph>& graph)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
-    QCP_CHECK_OR_RETURN(graph, "the graph handle is dead", false);
+    QCP_CHECK_OR_RETURN(!graph.isUnset(), "no graph given", false);
     return removePlottable(graph);
 }
 
@@ -2523,6 +2524,7 @@ qcp::HandleFor<QCPItem> QCustomPlot::item() const
 bool QCustomPlot::removeItem(const QCPHandle<QCPItem>& item)
 {
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    QCP_CHECK_OR_RETURN(!item.isUnset(), "no item given", false);
     QCP_CHECK_OR_RETURN(item, "the item handle is dead", false);
     // One search, not contains() then removeOne();
     if (const qsizetype index = mItems.indexOf(item.get()); index >= 0)
@@ -2823,13 +2825,14 @@ bool QCustomPlot::removeLayer(const QCPHandle<QCPLayer>& layer)
 {
     const QCPEmissionScope scope(this);
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    QCP_CHECK_OR_RETURN(!layer.isUnset(), "no layer given", false);
     QCP_CHECK_OR_RETURN(layer, "the layer handle is dead", false);
-    QCP_CHECK_OR_RETURN(mLayers.contains(layer.get()), "the layer is not a layer of this plot",
-                        false);
+    QCPLayer* const removed = layer.get();
+    QCP_CHECK_OR_RETURN(mLayers.contains(removed), "the layer is not a layer of this plot", false);
     QCP_CHECK_OR_RETURN(mLayers.size() >= 2, "can't remove the plot's last layer", false);
 
-    unlistLayer(layer.get());
-    delete layer.get();
+    unlistLayer(removed);
+    delete removed;
     return true;
 }
 
@@ -2881,6 +2884,8 @@ bool QCustomPlot::moveLayer(const QCPHandle<QCPLayer>& layer,
                             QCustomPlot::LayerInsertMode insertMode)
 {
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    QCP_CHECK_OR_RETURN(!layer.isUnset(), "no layer given", false);
+    QCP_CHECK_OR_RETURN(!otherLayer.isUnset(), "no other layer given", false);
     QCP_CHECK_OR_RETURN(layer, "the layer handle is dead", false);
     QCP_CHECK_OR_RETURN(otherLayer, "the other layer handle is dead", false);
     QCPLayer* moved = layer.get();

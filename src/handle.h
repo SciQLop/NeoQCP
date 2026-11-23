@@ -64,10 +64,15 @@ public:
     using Object = T;
 
     QCPHandle() = default;
+
+    // Take a handle while its object is alive: this ctor reads the object to reach its
+    // weak-reference block, so a pointer the plot already deleted is a use-after-free. A handle for
+    // an object that may go away first is a getter's job.
     explicit QCPHandle(T* object) : mObject(object), mOnPurpose(object == nullptr)
     {
         requireQObject();
     }
+
     // `QCPHandle<T> h = nullptr;` copy-initialises, like a QPointer (Opus M-2).
     QCPHandle(std::nullptr_t) : mObject(nullptr) { requireQObject(); }
 
@@ -75,7 +80,9 @@ public:
     // read through its public get().
     template <typename U>
         requires std::derived_from<U, T>
-    QCPHandle(const QCPHandle<U>& other) : mObject(other.get()), mOnPurpose(other.isUnset()) { }
+    QCPHandle(const QCPHandle<U>& other) : mObject(other.get()), mOnPurpose(other.isUnset())
+    {
+    }
 
     // A handle converts implicitly to T*, like QPointer: 2.x code keeps compiling, and
     // QObject::connect(h, ...) reaches the object. It is null when the object is gone, so a handle
@@ -98,6 +105,7 @@ public:
         mOnPurpose = object == nullptr;
         return *this;
     }
+
     // A derived handle assigns to a base one (Opus I1). A base handle does not assign to a derived
     // one: the constraint only goes up the hierarchy, like the converting constructor.
     template <typename U>
@@ -122,16 +130,20 @@ public:
         return mObject.data();
     }
 
+    //! A cast keeps the dead state: a handle whose object was deleted, and a cast that does not fit,
+    //! both stay "not unset", so a setter handed the result still reports it.
     template <typename U>
     QCPHandle<U> as() const
     {
-        return QCPHandle<U>(qobject_cast<U*>(mObject.data()));
+        QCPHandle<U> cast(qobject_cast<U*>(mObject.data()));
+        cast.mOnPurpose = mOnPurpose;
+        return cast;
     }
 
     /*! Removes the object the way its owner does: a plottable, an item or a group
       unlists itself when deleted, an axis goes through QCPAxisRect::removeAxis, a layer through
-      QCustomPlot::removeLayer (the plot's last layer is refused with one misuse and stays), a layout
-      element is taken out of its layout before it is deleted. A widget is not removable:
+      QCustomPlot::removeLayer (the plot's last layer is refused with one misuse and stays), a
+      layout element is taken out of its layout before it is deleted. A widget is not removable:
       QCPHandle<QCustomPlot> has no remove(), close the window or call deleteLater(). A dead handle
       makes it a no-op.
     */
@@ -143,10 +155,13 @@ public:
     }
 
     friend bool operator==(const QCPHandle& a, const QCPHandle& b) { return a.get() == b.get(); }
+
     // A handle still compares against nullptr and 0 without ambiguity: these overloads are exact
     // matches and beat the pointer comparison, which needs the handle's pointer conversion.
     friend bool operator==(const QCPHandle& a, std::nullptr_t) { return a.mObject.isNull(); }
+
     friend bool operator==(std::nullptr_t, const QCPHandle& b) { return b.mObject.isNull(); }
+
     // A raw pointer to T or a subclass, const or not. GCC and Clang reach the built-in pointer
     // comparison through operator T*, MSVC does not when the pointer is to a const subclass
     // (`area() == this` in a const QCPAxisRect method). U* rather than const U*: an exact match
@@ -160,6 +175,8 @@ public:
 
 private:
     friend class ::TestHandle;
+    template <typename>
+    friend class QCPHandle;
 
     static void requireQObject()
     {
@@ -183,18 +200,18 @@ namespace qcp
 {
 namespace detail
 {
-// What a handle in a list hands out: the object of a QCPHandle, the part of a part handle.
-template <typename H, typename = void>
-struct Handled
-{
-    using type = typename H::Object;
-};
+    // What a handle in a list hands out: the object of a QCPHandle, the part of a part handle.
+    template <typename H, typename = void>
+    struct Handled
+    {
+        using type = typename H::Object;
+    };
 
-template <typename H>
-struct Handled<H, std::void_t<typename H::PartType>>
-{
-    using type = typename H::PartType;
-};
+    template <typename H>
+    struct Handled<H, std::void_t<typename H::PartType>>
+    {
+        using type = typename H::PartType;
+    };
 } // namespace detail
 
 // The public list getters hand out handles; the setters keep taking QList<T*> (K5). This is the
@@ -204,7 +221,7 @@ QList<typename detail::Handled<H>::type*> pointers(const QList<H>& handles)
 {
     // An empty list stays unallocated: reserve(0) would allocate a header on every call.
     if (handles.isEmpty())
-        return {};
+        return { };
     QList<typename detail::Handled<H>::type*> result;
     result.reserve(handles.size());
     for (const H& handle : handles)
@@ -227,7 +244,7 @@ struct hash<QCPHandle<T>>
 {
     size_t operator()(const QCPHandle<T>& handle) const noexcept
     {
-        return hash<T*> {}(handle.get());
+        return hash<T*> { }(handle.get());
     }
 };
 } // namespace std
@@ -257,12 +274,15 @@ public:
     using Resolver = Part* (*)(const Owner&);
 
     QCPPartHandle() = default;
+
     QCPPartHandle(Owner* owner, Part* part) : mOwner(owner), mPart(part), mBound(owner != nullptr)
     {
     }
+
     QCPPartHandle(Owner* owner, std::nullptr_t) : mOwner(owner), mBound(owner != nullptr) { }
+
     QCPPartHandle(Owner* owner, Resolver resolve)
-        : mOwner(owner), mResolve(resolve), mBound(owner != nullptr)
+            : mOwner(owner), mResolve(resolve), mBound(owner != nullptr)
     {
     }
 
@@ -299,9 +319,13 @@ public:
     {
         return a.get() == b.get();
     }
+
     friend bool operator==(const QCPPartHandle& a, const Part* part) { return a.get() == part; }
+
     friend bool operator==(const Part* part, const QCPPartHandle& b) { return part == b.get(); }
+
     friend bool operator==(const QCPPartHandle& a, std::nullptr_t) { return a.get() == nullptr; }
+
     friend bool operator==(std::nullptr_t, const QCPPartHandle& b) { return b.get() == nullptr; }
 
 protected:
@@ -319,8 +343,7 @@ protected:
     // Runs \a change on the part while the owner hands one out; otherwise one misuse report and
     // nothing. \a where defaults to the setter that calls it, so a refusal names the user's call.
     template <typename Change>
-    void change(Change&& change,
-                std::source_location where = std::source_location::current()) const
+    void change(Change&& change, std::source_location where = std::source_location::current()) const
     {
         if (Part* part = get())
         {
@@ -376,7 +399,7 @@ struct hash<QCPPartHandle<Owner, Part>>
 {
     size_t operator()(const QCPPartHandle<Owner, Part>& handle) const noexcept
     {
-        return hash<Part*> {}(handle.get());
+        return hash<Part*> { }(handle.get());
     }
 };
 } // namespace std

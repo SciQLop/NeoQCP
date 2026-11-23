@@ -97,4 +97,11 @@ private slots:
     void theAxisPlacementTakesHandles();
     void theAxisRectInteractionTakesHandles();
     void theAxisLinkTakesHandles();
+
+    void aPlottableKeepsItsHooksHidden();
+    void aRangeAxisListWithADeadEntryChangesNothing();
+    void aHandleKeepsItsDeadStateThroughACast();
+    void anEmptyHandleIsNotADeadOne();
+    void aGetterKeepsTheDeadStateOfItsAxis();
+    void anAxisRatioNeedsALiveAxis();
 };

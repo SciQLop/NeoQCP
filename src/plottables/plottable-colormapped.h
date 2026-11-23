@@ -46,9 +46,6 @@ public:
     //! with its own rule (a frame that has no rect scale to fall back to) refuses through a base
     //! pointer and the property.
     virtual void setColorScale(QCPColorScale* colorScale);
-    //! A move to another rect's axes takes that rect's scale when this one followed its old rect's;
-    //! a scale the user picked, or none, stays.
-    void setSystemRaw(QCPCoordinateSystem* system) override;
 
     // non-property methods:
     //! Fits the data range to colorDataBounds(). A class whose bounds can be cached or partial
@@ -69,6 +66,10 @@ signals:
     void colorScaleChanged();
 
 protected:
+    //! A move to another rect's axes takes that rect's scale when this one followed its old rect's;
+    //! a scale the user picked, or none, stays.
+    void setSystemRaw(QCPCoordinateSystem* system) override;
+
     //! Called after the gradient, range or data scale changed: repaint, or hand it to a renderer.
     virtual void colorMappingChanged() { update(); }
 

@@ -1635,7 +1635,8 @@ void QCPAxis::setUpperEnding(const QCPLineEnding& ending)
 */
 void QCPAxis::setScaleRatio(const QCPHandle<QCPAxis>& otherHandle, double ratio)
 {
-    QCP_CHECK_OR_RETURN(otherHandle.isUnset() || otherHandle, "the other axis handle is dead", );
+    QCP_CHECK_OR_RETURN(!otherHandle.isUnset(), "no other axis given", );
+    QCP_CHECK_OR_RETURN(otherHandle, "the other axis handle is dead", );
     const QCPAxis* otherAxis = otherHandle.get();
     int otherPixelSize, ownPixelSize;
 
