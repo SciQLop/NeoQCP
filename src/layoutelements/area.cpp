@@ -257,11 +257,9 @@ QCPCoordinateSystem* qcpSystemOfAxes(QCPAxis* keyAxis, QCPAxis* valueAxis)
         return nullptr;
     if (keyAxis->orientation() == valueAxis->orientation())
         return nullptr;
-    // The area raw: this runs per position per item (K8), and both getters hand out handles.
-    if (keyAxis->area().get() != valueAxis->area().get())
-        return nullptr;
-    QCPAxisRect* area = static_cast<QCPAxisRect*>(keyAxis->area().get());
-    if (!area)
+    // The rect raw: this runs per position per item (K8) and per plottable's axes.
+    QCPAxisRect* area = keyAxis->axisRectRaw();
+    if (!area || area != valueAxis->axisRectRaw())
         return nullptr;
     return area->systemRaw(keyAxis, valueAxis);
 }

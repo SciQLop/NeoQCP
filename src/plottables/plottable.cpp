@@ -552,7 +552,7 @@ QList<QCPLayer*> QCPPlottable::dependentLayersRaw() const
 
 QCPAxisRect* QCPPlottable::axisRectOf(const QCPAxis* axis)
 {
-    return axis ? static_cast<QCPAxisRect*>(axis->area().get()) : nullptr;
+    return axis ? axis->axisRectRaw() : nullptr;
 }
 
 QCPHandle<QCPArea> QCPPlottable::area() const

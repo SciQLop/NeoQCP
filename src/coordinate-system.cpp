@@ -219,10 +219,8 @@ QRect QCPCartesianSystem::clipRect() const
 {
     const QCPAxis* key = static_cast<QCPAxis*>(mKeyAxis);
     const QCPAxis* value = static_cast<QCPAxis*>(mValueAxis);
-    const QCPAxisRect* keyRect
-        = key ? static_cast<const QCPAxisRect*>(key->area().get()) : nullptr;
-    const QCPAxisRect* valueRect
-        = value ? static_cast<const QCPAxisRect*>(value->area().get()) : nullptr;
+    const QCPAxisRect* keyRect = key ? key->axisRectRaw() : nullptr;
+    const QCPAxisRect* valueRect = value ? value->axisRectRaw() : nullptr;
     if (!keyRect || !valueRect)
         return { };
     return keyRect->rect() & valueRect->rect();
@@ -237,14 +235,15 @@ QRect QCPCartesianSystem::clipRect() const
 bool QCPCartesianSystem::contains(QPointF pixel) const
 {
     const QCPAxis* key = static_cast<QCPAxis*>(mKeyAxis);
-    if (!key || !key->area().get() || !mArea)
+    const QCPAxisRect* rect = key ? key->axisRectRaw() : nullptr;
+    if (!rect || !mArea)
         return true;
     QCustomPlot* plot = mArea->parentPlot().get();
     if (!plot)
         return true;
     if (!transform().valid())
         return true;
-    return key->area().get()->rect().contains(pixel.toPoint())
+    return rect->rect().contains(pixel.toPoint())
         || plot->interactions().testFlag(QCP::iSelectPlottablesBeyondAxisRect);
 }
 

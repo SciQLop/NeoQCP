@@ -668,8 +668,10 @@ void TestHandle::theAxesHandOutHandles()
     // H-3: not owned by the axis.
     static_assert(
         std::is_same_v<decltype(std::declval<Axis&>().labelRenderer()), QCPLabelRenderer*>);
-    static_assert(std::is_same_v<decltype(std::declval<Axis&>().linkSource()), QCPHandle<QCPAxis>>);
-    static_assert(std::is_same_v<decltype(std::declval<Axis&>().moveTarget()), QCPHandle<QCPAxis>>);
+    static_assert(
+        std::is_same_v<decltype(std::declval<Axis&>().linkSource()), QCPAxisOps<QCPAxis>>);
+    static_assert(
+        std::is_same_v<decltype(std::declval<Axis&>().moveTarget()), QCPAxisOps<QCPAxis>>);
     static_assert(
         std::is_same_v<decltype(std::declval<Axis&>().area()), QCPAxisRectOps<QCPAxisRect>>);
     static_assert(std::is_same_v<decltype(std::declval<Axis&>().plottables()),
@@ -1144,11 +1146,14 @@ void TestHandle::anAxisGetterAndItsBaseGetterAgree()
     QCOMPARE(base->moveTarget().get(), plot.xAxis2->moveTarget().get());
     QCOMPARE(base->area().get(), plot.xAxis2->area().get());
     QCOMPARE(plot.xAxis2->linkSource().get(), plot.xAxis.get());
+    QCOMPARE(plot.xAxis2->linkSource().setVisible(true).get(), plot.xAxis.get());
 
     QCPPolarArea* area = plot.add<QCPPolarArea>(1, 0).get();
     QVERIFY(area);
     QCPAxisBase* angular = area->angularAxis().get();
     QVERIFY(angular);
+    QVERIFY(!angular->linkSource());
+    QCOMPARE(angular->moveTarget().get(), static_cast<QCPAxisBase*>(area->angularAxis().get()));
     QCOMPARE(angular->area().get(), area->angularAxis()->area().get());
     QCOMPARE(area->angularAxis()->area().get(), static_cast<QCPArea*>(area));
     QCOMPARE(area->radialAxis(0)->area().get(), static_cast<QCPArea*>(area));

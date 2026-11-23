@@ -51,12 +51,18 @@ class QCPAxisRect;
 class QCPAxisPainterPrivate;
 class QCPPlottable;
 class QCPGraph;
+class QCPCoordinateSystem;
 class QCPItem;
 class QCPGridRhiLayer;
 class QCPContourOverlay;
 struct QCPDrawnView;
 
 struct QCPAxisLink;
+
+namespace qcp::transform
+{
+struct Snapshot;
+}
 
 class QCP_LIB_DECL QCPGrid : public QCPLayerable
 {
@@ -402,10 +408,10 @@ public:
     double coordToPixel(double value) const;
 
     // linked axes:
-    QCPHandle<QCPAxis> linkSource() const;
+    QCPAxisOps<QCPAxis> linkSource() const;
 
     //! The axis a range move of this one acts on: the link's source when linked.
-    QCPHandle<QCPAxis> moveTarget() const;
+    QCPAxisOps<QCPAxis> moveTarget() const;
     /*! \internal \a pixel seen on the move target's rect, at the same fraction of the axis. */
     double pixelOnMoveTarget(double pixel) const;
     QList<QCPHandle<QCPGraph>> graphs() const;
@@ -571,6 +577,10 @@ private:
     friend class QCPLayer; // pixelOffset() reads the rect raw per plottable
     friend class QCPGridRhiLayer; // groups axes by rect while rebuilding grid geometry
     friend class QCPContourOverlay; // records label tiles through the rect
+    friend class QCPPlottable; // axisRectOf reads the rect raw per bar
+    friend class QCPCartesianSystem; // clipRect and contains read the rect per hit test
+    friend struct qcp::transform::Snapshot; // take reads the rect per axis snapshot
+    friend QCPCoordinateSystem* qcpSystemOfAxes(QCPAxis*, QCPAxis*);
     friend QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip);
     friend QCPDrawnView qcpDrawnViewOf(const QCPPlottable& plottable, QRect clip);
 };

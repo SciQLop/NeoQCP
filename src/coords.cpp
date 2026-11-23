@@ -182,7 +182,7 @@ void qcp::transform::Snapshot::take(const QCPAxis* axis)
     reversed = axis->rangeReversed();
     lower = axis->range().lower;
     upper = axis->range().upper;
-    const QCPAxisRect* rect = static_cast<const QCPAxisRect*>(axis->area().get());
+    const QCPAxisRect* rect = axis->axisRectRaw();
     if (!rect)
         return;
     left = rect->left();

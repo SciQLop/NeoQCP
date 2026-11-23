@@ -1034,7 +1034,7 @@ QCPHandle<QCPAxisBase> QCPAxisBase::moveTarget() const
 */
 QCPHandle<QCPArea> QCPAxisBase::area() const
 {
-    return QCPHandle<QCPArea>(doArea());
+    return QCPHandle<QCPArea>(mArea);
 }
 
 /*! \internal

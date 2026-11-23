@@ -352,9 +352,6 @@ private:
     // The replot's fit: asks whether a fit is current and marks the one it ran.
     friend class QCustomPlot;
 
-    // No subclass narrows the area: a cartesian axis' is its rect, a polar axis' its disc.
-    [[nodiscard]] virtual QCPArea* doArea() const { return mArea; }
-
     // Tells the area its axis maps differently: the systems that use it are stale from now on.
     void notifyMappingChanged();
     // The one place that writes a range: every mutator ends here.

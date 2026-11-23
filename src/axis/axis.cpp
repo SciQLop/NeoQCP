@@ -3416,17 +3416,17 @@ void QCPAxis::rangeDidChange(const QCPRange& oldRange)
 /*!
   Returns the source this axis follows, or null when it is not linked.
 */
-QCPHandle<QCPAxis> QCPAxis::linkSource() const
+QCPAxisOps<QCPAxis> QCPAxis::linkSource() const
 {
-    return QCPHandle<QCPAxis>(doLinkSource());
+    return QCPAxisOps<QCPAxis>(doLinkSource());
 }
 
 /*!
   Returns the axis a range move of this one acts on: the link's source when linked.
 */
-QCPHandle<QCPAxis> QCPAxis::moveTarget() const
+QCPAxisOps<QCPAxis> QCPAxis::moveTarget() const
 {
-    return QCPHandle<QCPAxis>(doMoveTarget());
+    return QCPAxisOps<QCPAxis>(doMoveTarget());
 }
 
 /*! \internal
