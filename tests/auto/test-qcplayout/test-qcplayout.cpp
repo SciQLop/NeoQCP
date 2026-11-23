@@ -760,3 +760,56 @@ void TestQCPLayout::aTakenColorScaleKeepsItsBar()
   taken.reset();
   QCOMPARE(gMisuses, 0);
 }
+
+// A layout with no plot of its own adopts the rect without asking any plot for layers: the join
+// happens when the layout itself joins a plot, and the inset keeps its own stack above the rect.
+void TestQCPLayout::aRectWithAnInsetJoinsAPlotlessGrid()
+{
+  auto* rect = new QCPAxisRect(mPlot, true);
+  QVERIFY(mPlot->plotLayout()->addElement(1, 0, rect));
+  QCPAxisRect* inset = rect->addInset(QRectF(0.1, 0.1, 0.4, 0.4)).get();
+  QVERIFY2(inset->layer()->name().startsWith(QStringLiteral("inset ")),
+           "the inset started without its own layers");
+
+  std::unique_ptr<QCPLayoutElement> taken = mPlot->plotLayout()->takeAt(1);
+  QVERIFY(taken);
+  QVERIFY(!inset->layer());
+
+  QCPLayoutGrid sub; // no plot of its own
+  gMisuses = 0;
+  QVERIFY(sub.addElement(0, 0, taken.release()));
+  QCOMPARE(gMisuses, 0);
+  QVERIFY(!rect->parentPlot());
+
+  QVERIFY(mPlot->plotLayout()->addElement(1, 0, &sub));
+  QCOMPARE(rect->parentPlot(), mPlot);
+  QVERIFY2(rect->layer(), "the rect joined the plot with no layer");
+  QVERIFY2(inset->layer() && inset->layer()->name().startsWith(QStringLiteral("inset ")),
+           "the inset lost its own layers on the way");
+  QVERIFY2(inset->layer()->index() > rect->layer()->index(),
+           "the inset draws under the rect it sits in");
+  QCOMPARE(gMisuses, 0);
+}
+
+// The name its layers would take is already in the plot: the inset comes back on the plot's layers
+// instead of nowhere, and the refusal is reported once.
+void TestQCPLayout::anInsetWhoseLayerNamesAreTakenFallsBackToThePlotLayers()
+{
+  auto* rect = mPlot->axisRect().get();
+  QCPAxisRect* inset = rect->addInset(QRectF(0.1, 0.1, 0.4, 0.4)).get();
+  const QString ownName = inset->layer()->name();
+  QVERIFY(ownName.startsWith(QStringLiteral("inset ")));
+
+  std::unique_ptr<QCPLayoutElement> taken
+      = rect->insetLayout()->take(QCPHandle<QCPLayoutElement>(inset));
+  QVERIFY(taken);
+  const QStringList parts = ownName.split(QLatin1Char(' '));
+  QVERIFY(mPlot->addLayer(QStringLiteral("inset %1 back").arg(parts.value(1).toInt() + 1)));
+
+  gMisuses = 0;
+  rect->insetLayout()->addElement(taken.release(), QRectF(0.1, 0.1, 0.4, 0.4));
+
+  QCOMPARE(gMisuses, 1);
+  QCOMPARE(inset->axis(QCPAxis::atBottom)->layer()->name(), QStringLiteral("axes"));
+  mPlot->replot();
+}

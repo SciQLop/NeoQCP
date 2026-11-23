@@ -237,7 +237,7 @@ QCPPolarAxisAngular::QCPPolarAxisAngular(QCPPolarArea* area)
         // axis label:
         mLabelPadding(0)
         , mLabel()
-        , mLabelFont(mParentPlot->font())
+        , mLabelFont(mParentPlot ? mParentPlot->font() : QFont())
         , mSelectedLabelFont(QCP::boldFont(mLabelFont))
         , mLabelColor(Qt::black)
         , mSelectedLabelColor(Qt::blue)
@@ -247,7 +247,7 @@ QCPPolarAxisAngular::QCPPolarAxisAngular(QCPPolarArea* area)
         mTickLabels(true)
         ,
         // mTickLabelRotation(0), in label painter
-        mTickLabelFont(mParentPlot->font())
+        mTickLabelFont(mParentPlot ? mParentPlot->font() : QFont())
         , mSelectedTickLabelFont(QCP::boldFont(mTickLabelFont))
         , mTickLabelColor(Qt::black)
         , mSelectedTickLabelColor(Qt::blue)

@@ -544,6 +544,8 @@ double QCPLayoutElement::selectTest(const QPointF& pos, bool onlySelectable,
 */
 void QCPLayoutElement::parentPlotInitialized(QCustomPlot* parentPlot)
 {
+    if (parentPlot && !layer())
+        setLayer(parentPlot->currentLayer().get());
     for (QCPLayoutElement* el : elements(false))
     {
         if (!el->parentPlot())
@@ -862,7 +864,9 @@ void QCPLayout::adoptElement(QCPLayoutElement* el)
         el->mParentLayout = this;
         el->setParentLayerable(this);
         el->setParent(this);
-        if (!el->parentPlot())
+        // A layout with no plot adopts now and initialises when it joins one (see
+        // QCPLayerable::initializeParentPlot).
+        if (mParentPlot && !el->parentPlot())
             el->initializeParentPlot(mParentPlot);
         if (mParentPlot && !el->layer())
             el->setLayer(mParentPlot->currentLayer().get());

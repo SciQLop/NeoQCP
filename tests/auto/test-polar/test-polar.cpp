@@ -1708,3 +1708,48 @@ void TestPolar::aTakenAreaJoinsAnotherPlot()
     QVERIFY(area->radialAxis()->layer());
     delete other;
 }
+
+// An area adopted by a layout that has no plot yet waits: the join happens when the layout joins a
+// plot, through the layout's own parentPlotInitialized, and reaches the axes made with the area.
+void TestPolar::aTakenAreaJoinsAPlotThroughAPlotlessGrid()
+{
+    QCustomPlot plot;
+    auto* area = polarArea(plot);
+    QCPPolarAxisAngular* angular = area->angularAxis().get();
+    QCPPolarAxisRadial* radial = area->radialAxis().get();
+
+    std::unique_ptr<QCPLayoutElement> taken = plot.plotLayout()->takeAt(0);
+    QVERIFY(taken);
+
+    QCPLayoutGrid sub; // no plot of its own
+    QVERIFY(sub.addElement(0, 0, taken.release()));
+    QVERIFY(!area->parentPlot());
+
+    QVERIFY(plot.plotLayout()->addElement(0, 0, &sub));
+    QCOMPARE(area->parentPlot(), static_cast<QCustomPlot*>(&plot));
+    QVERIFY2(angular->parentPlot() == &plot, "the angular axis never joined the plot");
+    QVERIFY2(angular->layer(), "the angular axis came back with no layer");
+    QVERIFY2(radial->parentPlot() == &plot, "the radial axis never joined the plot");
+    QVERIFY2(radial->layer(), "the radial axis came back with no layer");
+    settle(plot);
+}
+
+// The same, for an area built before it had a plot at all.
+void TestPolar::aFreshPlotlessAreaJoinsAPlotThroughAPlotlessGrid()
+{
+    QCustomPlot plot;
+    auto* area = new QCPPolarArea(nullptr);
+    QCPPolarAxisAngular* angular = area->angularAxis().get();
+    QVERIFY(angular);
+
+    QCPLayoutGrid sub; // no plot of its own
+    QVERIFY(sub.addElement(0, 0, area));
+    QVERIFY(!area->parentPlot());
+
+    plot.plotLayout()->clear();
+    QVERIFY(plot.plotLayout()->addElement(0, 0, &sub));
+    QCOMPARE(area->parentPlot(), static_cast<QCustomPlot*>(&plot));
+    QVERIFY2(angular->parentPlot() == &plot, "a plot-less area never joined the plot");
+    QVERIFY2(angular->layer(), "a plot-less area came back with no layer");
+    settle(plot);
+}

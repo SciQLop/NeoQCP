@@ -13,6 +13,8 @@ private slots:
     void areaOwnsItsAxes();
     void aTakenAreaComesBackWithItsAxes();
     void aTakenAreaJoinsAnotherPlot();
+    void aTakenAreaJoinsAPlotThroughAPlotlessGrid();
+    void aFreshPlotlessAreaJoinsAPlotThroughAPlotlessGrid();
     void areaLaysOutCentreAndRadius();
     void theAreasAxesHandOutFluentHandles();
     void deletingTheAreaMidDragIsSafe();
