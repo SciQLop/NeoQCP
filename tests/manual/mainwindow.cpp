@@ -1520,7 +1520,7 @@ void MainWindow::presetInteractive(QCustomPlot *customPlot)
 
 void MainWindow::labelItemAnchors(QCPItem *item, int fontSize, bool circle, bool labelBelow)
 {
-  QList<QCPItemAnchor*> anchors = item->anchors();
+  QList<QCPItemAnchor*> anchors = qcp::pointers(item->anchors());
   for (int i=0; i<anchors.size(); ++i)
   {
     if (circle)

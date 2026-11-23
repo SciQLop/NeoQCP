@@ -614,11 +614,11 @@ bool QCPItemPosition::parentChainReachesThis(QCPItemAnchor* parent) const
         visited.push_back(anchor);
         if (QCPItemPosition* position = anchor->toQCPItemPosition())
         {
-            pending.push_back(position->parentAnchorX());
-            pending.push_back(position->parentAnchorY());
+            pending.push_back(position->parentAnchorXRaw());
+            pending.push_back(position->parentAnchorYRaw());
         }
         else if (QCPItem* item = anchor->mParentItem)
-            for (QCPItemPosition* position : item->positions())
+            for (QCPItemPosition* position : item->positionsRaw())
                 pending.push_back(position);
     }
     return false;
@@ -1513,14 +1513,14 @@ QCP::Position QCPItemPosition::asPosition(bool* snapshot) const
 
 /* start of documentation of inline functions */
 
-/*! \fn QList<QCPItemPosition*> QCPItem::positions() const
+/*! \fn QList<QCPItemPositionOps> QCPItem::positions() const
 
-  Returns all positions of the item in a list.
+  Returns all positions of the item in a list, as handles of the item.
 
   \see anchors, position
 */
 
-/*! \fn QList<QCPItemAnchor*> QCPItem::anchors() const
+/*! \fn QList<QCPItemAnchorOps> QCPItem::anchors() const
 
   Returns all anchors of the item in a list. Note that since a position (QCPItemPosition) is always
   also an anchor, the list will also contain the positions of this item.
@@ -1817,7 +1817,7 @@ quint64 QCPItem::dependencyRevision() const
         return 0;
     quint64 revision = 0;
     for (const QCPItemPosition* position : mPositions)
-        for (const QCPItemAnchor* anchor : { position->parentAnchorX(), position->parentAnchorY() })
+        for (const QCPItemAnchor* anchor : { position->parentAnchorXRaw(), position->parentAnchorYRaw() })
         {
             const QCPItem* parent = anchor ? anchor->mParentItem : nullptr;
             if (!parent || parent->mDetachingAnchors || parent == this)
@@ -1980,15 +1980,13 @@ void QCPItem::setSelected(bool selected)
 
   \see positions, anchor
 */
-QCPItemPosition* QCPItem::position(const QString& name) const
+QCPItemPositionOps QCPItem::position(const QString& name) const
 {
     for (QCPItemPosition* position : mPositions)
-    {
         if (position->name() == name)
-            return position;
-    }
+            return QCPItemPositionOps(const_cast<QCPItem*>(this), position);
     qDebug() << Q_FUNC_INFO << "position with name not found:" << name;
-    return nullptr;
+    return { };
 }
 
 /*!
@@ -2001,15 +1999,89 @@ QCPItemPosition* QCPItem::position(const QString& name) const
 
   \see anchors, position
 */
-QCPItemAnchor* QCPItem::anchor(const QString& name) const
+QCPItemAnchorOps QCPItem::anchor(const QString& name) const
 {
     for (QCPItemAnchor* anchor : mAnchors)
-    {
         if (anchor->name() == name)
-            return anchor;
-    }
+            return QCPItemAnchorOps(const_cast<QCPItem*>(this), anchor);
     qDebug() << Q_FUNC_INFO << "anchor with name not found:" << name;
-    return nullptr;
+    return { };
+}
+
+QCPItemPositionOps QCPItem::firstPosition() const
+{
+    return QCPItemPositionOps(const_cast<QCPItem*>(this), mPositions.value(0));
+}
+
+QList<QCPItemPositionOps> QCPItem::positions() const
+{
+    QList<QCPItemPositionOps> result;
+    result.reserve(mPositions.size());
+    for (QCPItemPosition* position : mPositions)
+        result.append(QCPItemPositionOps(const_cast<QCPItem*>(this), position));
+    return result;
+}
+
+QList<QCPItemAnchorOps> QCPItem::anchors() const
+{
+    QList<QCPItemAnchorOps> result;
+    result.reserve(mAnchors.size());
+    for (QCPItemAnchor* anchor : mAnchors)
+        result.append(QCPItemAnchorOps(const_cast<QCPItem*>(this), anchor));
+    return result;
+}
+
+QCPItemAnchorOps QCPItemPosition::parentAnchor() const { return parentAnchorX(); }
+
+QCPItemAnchorOps QCPItemPosition::parentAnchorX() const
+{
+    return QCPItemAnchorOps(mParentItem, parentAnchorXRaw());
+}
+
+QCPItemAnchorOps QCPItemPosition::parentAnchorY() const
+{
+    return QCPItemAnchorOps(mParentItem, parentAnchorYRaw());
+}
+
+QCPAxisRectOps<QCPAxisRect> QCPItemPositionOps::axisRect() const
+{
+    return this->read(QCPAxisRectOps<QCPAxisRect>(),
+                      [](const QCPItemPosition& position) { return position.axisRect(); });
+}
+
+QCPItemAnchorOps QCPItemPositionOps::parentAnchorX() const
+{
+    return this->read(QCPItemAnchorOps(), [this](const QCPItemPosition& position)
+                      { return QCPItemAnchorOps(this->owner(), position.parentAnchorXRaw()); });
+}
+
+QCPItemAnchorOps QCPItemPositionOps::parentAnchorY() const
+{
+    return this->read(QCPItemAnchorOps(), [this](const QCPItemPosition& position)
+                      { return QCPItemAnchorOps(this->owner(), position.parentAnchorYRaw()); });
+}
+
+QCPItemPositionOps QCPItemPositionOps::setParentAnchor(const QCPItemAnchorOps& anchor,
+                                                       bool keepPixelPosition)
+{
+    return setParentAnchorX(anchor, keepPixelPosition)
+        .setParentAnchorY(anchor, keepPixelPosition);
+}
+
+QCPItemPositionOps QCPItemPositionOps::setParentAnchorX(const QCPItemAnchorOps& anchor,
+                                                        bool keepPixelPosition)
+{
+    QCPItemAnchor* raw = anchor.get();
+    this->change([&](QCPItemPosition& position) { position.setParentAnchorX(raw, keepPixelPosition); });
+    return *this;
+}
+
+QCPItemPositionOps QCPItemPositionOps::setParentAnchorY(const QCPItemAnchorOps& anchor,
+                                                        bool keepPixelPosition)
+{
+    QCPItemAnchor* raw = anchor.get();
+    this->change([&](QCPItemPosition& position) { position.setParentAnchorY(raw, keepPixelPosition); });
+    return *this;
 }
 
 /*!

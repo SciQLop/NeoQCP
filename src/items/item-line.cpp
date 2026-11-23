@@ -221,5 +221,5 @@ std::optional<QCPItemExtent> QCPItemLine::indexExtent() const
         qMax(qMax(mHead.boundingDistance(), mTail.boundingDistance()),
              qMax(mPen.widthF(), mSelectedPen.widthF()))
         + 2.0;
-    return positionsExtent(pad, positions());
+    return positionsExtent(pad, positionsRaw());
 }

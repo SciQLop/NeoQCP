@@ -1912,7 +1912,7 @@ QList<QCPHandle<QCPItem>> QCPAxis::items() const
 
     for (QCPItem* item : mParentPlot->mItems)
     {
-        for (QCPItemPosition* position : item->positions())
+        for (QCPItemPosition* position : item->positionsRaw())
         {
             // The system first, in any kind: a position on a user system measures itself in that
             // system's axis, and the projections stay for the 2.x pairs that have no frame.

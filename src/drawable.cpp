@@ -540,7 +540,7 @@ QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip)
     view.clip = clip;
     // simplify: an item mixing axis pairs across its positions is drawn through the first pair;
     // per-position frames when an item needs them.
-    const QCPItemPosition* first = item.firstPosition();
+    const QCPItemPosition* first = item.firstPositionRaw();
     if (first)
     {
         view.keyAxis = first->keyAxisRaw();
@@ -552,7 +552,7 @@ QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip)
             && (first->typeX() == QCPItemPosition::ptPlotCoords
                 || first->typeY() == QCPItemPosition::ptPlotCoords);
         if (!firstMapsPlots)
-            for (const QCPItemPosition* position : item.positions())
+            for (const QCPItemPosition* position : item.positionsRaw())
                 if (position->systemRaw()
                     && (position->typeX() == QCPItemPosition::ptPlotCoords
                         || position->typeY() == QCPItemPosition::ptPlotCoords))

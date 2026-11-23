@@ -142,7 +142,7 @@ void TestItemWithoutPlot::aUserItemIsBuiltWithoutAPlot()
     item->setClipToAxisRect(true);
     item->setSelected(true);
     QVERIFY(item->selected());
-    for (QCPItemAnchor* anchor : item->anchors())
+    for (QCPItemAnchor* anchor : qcp::pointers(item->anchors()))
         anchor->pixelPosition();
     item->selectTest(QPointF(10, 10), false);
     item->update();
@@ -184,7 +184,7 @@ void TestItemWithoutPlot::everyBuiltInItemIsBuiltWithoutAPlot()
     for (QCPItem* item : items)
     {
         QVERIFY2(!item->parentPlot(), qPrintable(item->metaObject()->className()));
-        for (QCPItemPosition* position : item->positions())
+        for (QCPItemPosition* position : qcp::pointers(item->positions()))
         {
             position->setCoords(2, 3);
             QCOMPARE(position->pixelPosition(), QPointF(0, 0));
@@ -197,7 +197,7 @@ void TestItemWithoutPlot::everyBuiltInItemIsBuiltWithoutAPlot()
             position->setType(QCPItemPosition::ptPlotCoords);
             position->setCoords(2, 3);
         }
-        for (QCPItemAnchor* anchor : item->anchors())
+        for (QCPItemAnchor* anchor : qcp::pointers(item->anchors()))
             anchor->pixelPosition();
         item->setSelected(true);
         item->update();
@@ -212,7 +212,7 @@ void TestItemWithoutPlot::everyBuiltInItemIsBuiltWithoutAPlot()
         QCOMPARE(item->clipAxisRect(), mPlot->axisRect());
         QVERIFY(item->clipToAxisRect());
         QVERIFY(item->selected());
-        for (QCPItemPosition* position : item->positions())
+        for (QCPItemPosition* position : qcp::pointers(item->positions()))
         {
             QCOMPARE(position->system(),
                      mPlot->axisRect()->system(mPlot->axisRect()->xAxis(),
@@ -241,7 +241,7 @@ void TestItemWithoutPlot::aRectAddBindsTheRectsAxes()
     QCPAxisRect* second = addSecondRect(mPlot);
     auto line = second->add<QCPItemLine>();
     QVERIFY(line);
-    for (QCPItemPosition* position : line->positions())
+    for (QCPItemPosition* position : qcp::pointers(line->positions()))
     {
         QCOMPARE(position->area(), static_cast<QCPArea*>(second));
         QCOMPARE(position->system(), second->system(second->xAxis(), second->yAxis()));

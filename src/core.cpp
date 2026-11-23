@@ -1998,14 +1998,14 @@ void QCustomPlot::cutAnchorLinks(QCPItem* item)
 {
     const auto elsewhere = [item](const QCPItemAnchor* anchor)
     { return anchor && anchor->mParentItem != item; };
-    for (QCPItemPosition* position : item->positions())
+    for (QCPItemPosition* position : item->positionsRaw())
     {
-        if (elsewhere(position->parentAnchorX()))
+        if (elsewhere(position->parentAnchorXRaw()))
             position->setParentAnchorX(nullptr, true);
-        if (elsewhere(position->parentAnchorY()))
+        if (elsewhere(position->parentAnchorYRaw()))
             position->setParentAnchorY(nullptr, true);
     }
-    for (QCPItemAnchor* anchor : item->anchors())
+    for (QCPItemAnchor* anchor : item->anchorsRaw())
     {
         for (QCPItemPosition* child : anchor->mChildrenX.values())
             if (elsewhere(child))

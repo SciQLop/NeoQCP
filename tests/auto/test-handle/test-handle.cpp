@@ -909,20 +909,19 @@ void TestHandle::thePlottablesHandOutHandles()
 void TestHandle::theItemsHandOutHandles()
 {
     using Item = QCPItem;
-    // Inventory §2.6: the item's clip frame is handles; the Q_GADGET positions and anchors stay raw
-    // (H-3), and so do the lists of them.
+    // Inventory §2.6: the item's clip frame is handles; its positions and anchors are not QObjects,
+    // so they are part handles owned by the item.
     static_assert(std::is_same_v<decltype(std::declval<Item&>().clipAxisRect()),
                                  QCPAxisRectOps<QCPAxisRect>>);
     static_assert(std::is_same_v<decltype(std::declval<Item&>().clipArea()), QCPHandle<QCPArea>>);
     static_assert(
-        std::is_same_v<decltype(std::declval<Item&>().positions()), QList<QCPItemPosition*>>);
-    static_assert(std::is_same_v<decltype(std::declval<Item&>().anchors()), QList<QCPItemAnchor*>>);
+        std::is_same_v<decltype(std::declval<Item&>().positions()), QList<QCPItemPositionOps>>);
+    static_assert(std::is_same_v<decltype(std::declval<Item&>().anchors()), QList<QCPItemAnchorOps>>);
     static_assert(
-        std::is_same_v<decltype(std::declval<Item&>().position(QString())), QCPItemPosition*>);
+        std::is_same_v<decltype(std::declval<Item&>().position(QString())), QCPItemPositionOps>);
+    static_assert(std::is_same_v<decltype(std::declval<Item&>().anchor(QString())), QCPItemAnchorOps>);
     static_assert(
-        std::is_same_v<decltype(std::declval<Item&>().anchor(QString())), QCPItemAnchor*>);
-    static_assert(
-        std::is_same_v<decltype(std::declval<Item&>().firstPosition()), const QCPItemPosition*>);
+        std::is_same_v<decltype(std::declval<Item&>().firstPosition()), QCPItemPositionOps>);
 
     using Position = QCPItemPosition;
     static_assert(
@@ -935,11 +934,20 @@ void TestHandle::theItemsHandOutHandles()
                                  QCPHandle<QCPCoordinateSystem>>);
     static_assert(std::is_same_v<decltype(std::declval<Position&>().area()), QCPHandle<QCPArea>>);
     static_assert(
-        std::is_same_v<decltype(std::declval<Position&>().parentAnchor()), QCPItemAnchor*>);
+        std::is_same_v<decltype(std::declval<Position&>().parentAnchor()), QCPItemAnchorOps>);
     static_assert(
-        std::is_same_v<decltype(std::declval<Position&>().parentAnchorX()), QCPItemAnchor*>);
+        std::is_same_v<decltype(std::declval<Position&>().parentAnchorX()), QCPItemAnchorOps>);
     static_assert(
-        std::is_same_v<decltype(std::declval<Position&>().parentAnchorY()), QCPItemAnchor*>);
+        std::is_same_v<decltype(std::declval<Position&>().parentAnchorY()), QCPItemAnchorOps>);
+    // The part handle itself: a fluent setter chains, a read answers the part's value.
+    static_assert(std::is_same_v<decltype(std::declval<QCPItemPositionOps&>().setCoords(0, 0)),
+                                 QCPItemPositionOps>);
+    static_assert(std::is_same_v<decltype(std::declval<const QCPItemPositionOps&>().key()), double>);
+    static_assert(std::is_same_v<decltype(std::declval<QCPItemPositionOps&>().set(
+                                     std::declval<const QCP::Position&>())),
+                                 QCPItemPositionOps>);
+    static_assert(std::is_base_of_v<QCPPartHandle<QCPItem, QCPItemPosition>, QCPItemPositionOps>);
+    static_assert(std::is_base_of_v<QCPPartHandle<QCPItem, QCPItemAnchor>, QCPItemAnchorOps>);
 
     QCustomPlot plot;
     auto line = plot.add<QCPItemLine>();
@@ -949,7 +957,7 @@ void TestHandle::theItemsHandOutHandles()
     QCOMPARE(line->clipArea().get(), static_cast<QCPArea*>(plot.axisRect().get()));
     QCOMPARE(line->positions().size(), 2);
     QCOMPARE(line->anchors().size(), 2); // every position is also an anchor
-    QCPItemPosition* start = line->position("start");
+    QCPItemPosition* start = line->position("start").get();
     QVERIFY(start);
     QCOMPARE(start->keyAxis().get(), plot.xAxis.get());
     QCOMPARE(start->valueAxis().get(), plot.yAxis.get());
@@ -957,7 +965,7 @@ void TestHandle::theItemsHandOutHandles()
     QVERIFY(start->system());
     QCOMPARE(start->area().get(), static_cast<QCPArea*>(plot.axisRect().get()));
     QVERIFY(!start->parentAnchor());
-    QCOMPARE(line->firstPosition(), start);
+    QCOMPARE(line->firstPosition().get(), start);
     plot.replot();
     QCOMPARE(gMisuses, 0);
 }
@@ -1065,6 +1073,70 @@ void TestHandle::everyObjectPropertyReadsThroughQObjectProperty()
     const QMetaObject* layerMeta = layer->metaObject();
     QVERIFY(!layerMeta->property(layerMeta->indexOfProperty("parentPlot")).isWritable());
     QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::itemPositionsAndAnchorsArePartHandles()
+{
+    QCustomPlot plot;
+    auto line = plot.add<QCPItemLine>();
+    QCPItemPositionOps start = line->position("start");
+    QVERIFY(start);
+    QCOMPARE(start.owner(), line.get());
+    QCOMPARE(start.name(), QStringLiteral("start"));
+    QCOMPARE(start.key(), 0.0);
+    QCOMPARE(start->keyAxis().get(), plot.xAxis.get());
+    QVERIFY(!start.parentAnchor());
+
+    start.setCoords(1.0, 2.0).setCoords(QPointF(3.0, 4.0));
+    QCOMPARE(start.key(), 3.0);
+    QCOMPARE(start.value(), 4.0);
+    QCOMPARE(line->start->key(), 3.0);
+    QCOMPARE(start.setParentAnchor(line->anchor("end")).parentAnchor().get(),
+             static_cast<QCPItemAnchor*>(line->end));
+
+    QCPItemAnchorOps end = line->anchor("end");
+    QVERIFY(end);
+    QCOMPARE(end.name(), QStringLiteral("end"));
+    QCOMPARE(end.pixelPosition(), line->end->pixelPosition());
+    QCOMPARE(line->anchors().first().get(), static_cast<QCPItemAnchor*>(line->start));
+    QCOMPARE(line->positions().first().get(), static_cast<QCPItemPosition*>(line->start));
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::aPartHandleOfADeletedItemReportsOnceAndChangesNothing()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    auto plot = std::make_unique<QCustomPlot>();
+    auto line = plot->add<QCPItemLine>();
+    QCPItemPositionOps start = line->position("start");
+    QCPItemAnchorOps end = line->anchor("end");
+    QVERIFY(start);
+    QVERIFY(end);
+
+    plot.reset();
+    QVERIFY(!start);
+    QVERIFY(!end);
+    QCOMPARE(start.get(), nullptr);
+    QCOMPARE(start.owner(), nullptr);
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+
+    QVERIFY(start.name().isEmpty());
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QVERIFY2(test_misuse::calls[0].where.find("name") != std::string::npos,
+             test_misuse::calls[0].where.c_str());
+    QCOMPARE(test_misuse::calls[0].what,
+             std::string("access through a part handle whose owner was deleted"));
+
+    start.setCoords(1.0, 2.0);
+    QCOMPARE(test_misuse::calls.size(), size_t(2));
+    QVERIFY2(test_misuse::calls[1].where.find("setCoords") != std::string::npos,
+             test_misuse::calls[1].where.c_str());
+
+    QVERIFY(end.pixelPosition().isNull());
+    QCOMPARE(test_misuse::calls.size(), size_t(3));
+    QVERIFY(!start.parentAnchor());
+    QCOMPARE(test_misuse::calls.size(), size_t(4));
 }
 
 void TestHandle::handleAsCast()

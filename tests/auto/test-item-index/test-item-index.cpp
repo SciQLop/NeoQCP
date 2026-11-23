@@ -52,7 +52,7 @@ void placeRandomly(QCPItem* item, std::mt19937& rng, QCPAxis* keyAxis, QCPAxis* 
     const auto value = [&] { return std::uniform_real_distribution<double>(-200.0, 200.0)(rng); };
     const auto ratio = [&] { return std::uniform_real_distribution<double>(-0.2, 1.2)(rng); };
     const auto pixels = [&] { return std::uniform_real_distribution<double>(-50.0, 450.0)(rng); };
-    for (QCPItemPosition* position : item->positions())
+    for (QCPItemPosition* position : qcp::pointers(item->positions()))
     {
         switch (std::uniform_int_distribution<int>(0, 3)(rng))
         {

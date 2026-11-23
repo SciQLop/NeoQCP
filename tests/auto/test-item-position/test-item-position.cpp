@@ -380,7 +380,7 @@ void TestItemPosition::mixedPlotCoordinatePairsKeepTheKeyAndValueRole()
         QCPAxis* keyAxis = c.keyVertical ? mPlot->yAxis : mPlot->xAxis;
         QCPAxis* valueAxis = c.keyVertical ? mPlot->xAxis : mPlot->yAxis;
         auto item = mPlot->add<QCPItemRect>();
-        const QList<QCPItemPosition*> positions = item->positions();
+        const QList<QCPItemPosition*> positions = qcp::pointers(item->positions());
         for (QCPItemPosition* position : positions)
         {
             position->setAxes(keyAxis, valueAxis);
@@ -512,7 +512,7 @@ void TestItemPosition::setPixelPositionWithAVerticalKeyRoundTrips()
     QCOMPARE(valueAxis->orientation(), Qt::Horizontal);
 
     auto item = mPlot->add<QCPItemText>();
-    QCPItemPosition* position = item->positions().first();
+    QCPItemPosition* position = item->positions().first().get();
     position->setAxes(keyAxis, valueAxis);
     position->setType(QCPItemPosition::ptPlotCoords);
     position->setCoords(3.0, 7.0);

@@ -1151,7 +1151,7 @@ QList<QCPHandle<QCPItem>> QCPAxisRect::items() const
             result.append(QCPHandle<QCPItem>(item));
             continue;
         }
-        for (QCPItemPosition* position : item->positions())
+        for (QCPItemPosition* position : item->positionsRaw())
         {
             if (position->axisRectRaw() == this || isOn(position->keyAxisRaw(), this)
                 || isOn(position->valueAxisRaw(), this))
@@ -1171,13 +1171,13 @@ QList<QCPHandle<QCPItem>> QCPAxisRect::ownedItems() const
     QList<QCPHandle<QCPItem>> result;
     for (QCPItem* item : mParentPlot->mItems)
     {
-        if (item->positions().isEmpty())
+        if (item->positionsRaw().isEmpty())
         {
             if (item->clipAxisRect().get() == this)
                 result.append(QCPHandle<QCPItem>(item));
             continue;
         }
-        for (QCPItemPosition* position : item->positions())
+        for (QCPItemPosition* position : item->positionsRaw())
         {
             if (!namesAFrame(position))
                 continue;

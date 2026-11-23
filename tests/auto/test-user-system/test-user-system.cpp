@@ -976,7 +976,7 @@ void TestUserSystem::aShearChangeRepaints()
     curve->setData(QVector<double> { 2, 5 }, QVector<double> { 2, 5 });
 
     auto item = plot.add<QCPItemLine>();
-    for (QCPItemPosition* position : item->positions())
+    for (QCPItemPosition* position : qcp::pointers(item->positions()))
     {
         position->setSystem(system);
         position->setType(QCPItemPosition::ptPlotCoords);
@@ -1043,7 +1043,7 @@ void TestUserSystem::anAxisListsASkewItem()
     SkewSystem* system = rect->skew();
 
     auto item = plot.add<QCPItemLine>();
-    for (QCPItemPosition* position : item->positions())
+    for (QCPItemPosition* position : qcp::pointers(item->positions()))
     {
         position->setSystem(system);
         position->setType(QCPItemPosition::ptPlotCoords);

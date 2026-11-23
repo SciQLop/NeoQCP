@@ -135,10 +135,8 @@ void QCPItemCreationState::applyPositioner(double key, double value)
     // Default fallback: 2-position items (e.g. QCPItemLine)
     auto positions = mCurrentItem->positions();
     if (positions.size() == 2) {
-        positions[0]->setType(QCPItemPosition::ptPlotCoords);
-        positions[0]->setCoords(mAnchorKey, mAnchorValue);
-        positions[1]->setType(QCPItemPosition::ptPlotCoords);
-        positions[1]->setCoords(key, value);
+        positions[0].setType(QCPItemPosition::ptPlotCoords).setCoords(mAnchorKey, mAnchorValue);
+        positions[1].setType(QCPItemPosition::ptPlotCoords).setCoords(key, value);
     }
 }
 
@@ -183,15 +181,8 @@ void QCPItemCreationState::updateItemPosition(const QPointF& pixelPos)
 void QCPItemCreationState::rebindPositions(QCPItem* item, QCPAxis* keyAxis,
                                             QCPAxis* valueAxis, QCPAxisRect* axisRect)
 {
-    const auto positions = item->positions();
-    for (QCPItemPosition* pos : positions)
-    {
-        if (pos)
-        {
-            pos->setAxes(keyAxis, valueAxis);
-            pos->setAxisRect(axisRect);
-        }
-    }
+    for (auto pos : item->positions())
+        pos.setAxes(keyAxis, valueAxis).setAxisRect(axisRect);
     // The item draws in that rect too: spans take their full height or width from the clip rect.
     item->setClipAxisRect(axisRect);
 }

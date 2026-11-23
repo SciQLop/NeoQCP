@@ -1546,15 +1546,15 @@ void QCPLayer::collectItemFrames(QCPItem* item, std::vector<QPointer<QCPAxis>>& 
         if (!current || std::find(seen.cbegin(), seen.cend(), current) != seen.cend())
             continue;
         seen.push_back(current);
-        for (QCPItemPosition* position : current->positions())
+        for (QCPItemPosition* position : current->positionsRaw())
         {
             addOnce(axes, position->keyAxisRaw());
             addOnce(axes, position->valueAxisRaw());
             addOnce(systems, position->systemRaw());
             addOnce(areas, position->areaRaw());
-            if (QCPItemAnchor* anchor = position->parentAnchorX(); anchor && anchor->mParentItem)
+            if (QCPItemAnchor* anchor = position->parentAnchorXRaw(); anchor && anchor->mParentItem)
                 pending.push_back(anchor->mParentItem);
-            if (QCPItemAnchor* anchor = position->parentAnchorY(); anchor && anchor->mParentItem)
+            if (QCPItemAnchor* anchor = position->parentAnchorYRaw(); anchor && anchor->mParentItem)
                 pending.push_back(anchor->mParentItem);
         }
     }

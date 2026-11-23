@@ -159,15 +159,31 @@ private:
 
 namespace qcp
 {
-// The public list getters hand out handles; the setters keep taking QList<T*> (K5). This is the
-// one conversion between them, and it reads a list of fluent handles as well.
+namespace detail
+{
+// What a handle in a list hands out: the object of a QCPHandle, the part of a part handle.
+template <typename H, typename = void>
+struct Handled
+{
+    using type = typename H::Object;
+};
+
 template <typename H>
-QList<typename H::Object*> pointers(const QList<H>& handles)
+struct Handled<H, std::void_t<typename H::PartType>>
+{
+    using type = typename H::PartType;
+};
+} // namespace detail
+
+// The public list getters hand out handles; the setters keep taking QList<T*> (K5). This is the
+// one conversion between them, and it reads a list of fluent handles or of part handles as well.
+template <typename H>
+QList<typename detail::Handled<H>::type*> pointers(const QList<H>& handles)
 {
     // An empty list stays unallocated: reserve(0) would allocate a header on every call.
     if (handles.isEmpty())
         return {};
-    QList<typename H::Object*> result;
+    QList<typename detail::Handled<H>::type*> result;
     result.reserve(handles.size());
     for (const H& handle : handles)
         result.append(handle.get());
@@ -201,5 +217,90 @@ QDebug operator<<(QDebug debug, const QCPHandle<T>& handle)
     debug.nospace() << "QCPHandle(" << handle.get() << ')';
     return debug;
 }
+
+/*!
+  The handle of a part that is not a QObject: \a Owner is the object that owns the part, \a Part is
+  what the getter hands out (an item position, a colour map data, a data source, ...). The owner is
+  watched, so a handle whose owner was deleted reads nothing: every access reports one misuse and
+  returns a default, exactly as a dead QCPHandle does. A part that is a QObject gets a QCPHandle.
+*/
+template <typename Owner, typename Part>
+class QCPPartHandle
+{
+public:
+    using OwnerType = Owner;
+    using PartType = Part;
+
+    QCPPartHandle() = default;
+    QCPPartHandle(Owner* owner, Part* part) : mOwner(owner), mPart(part) { }
+
+    //! The part, or null once its owner is gone. A query: it reports nothing, as QCPHandle::get().
+    [[nodiscard]] Part* get() const { return mOwner.isNull() ? nullptr : mPart; }
+
+    //! The owning object, null on a default handle.
+    [[nodiscard]] Owner* owner() const { return mOwner.data(); }
+
+    explicit operator bool() const { return get() != nullptr; }
+
+    //! Like QCPHandle's: a call through a handle whose owner was deleted is a fatal misuse.
+    Part* operator->() const
+    {
+        if (checkAlive())
+            return mPart;
+        qcp::reportMisuse(Q_FUNC_INFO, "access through a part handle whose owner was deleted");
+        qFatal("NeoQCP: access through a part handle whose owner was deleted");
+        return nullptr;
+    }
+
+    friend bool operator==(const QCPPartHandle& a, const QCPPartHandle& b)
+    {
+        return a.get() == b.get();
+    }
+    friend bool operator==(const QCPPartHandle& a, std::nullptr_t) { return a.get() == nullptr; }
+    friend bool operator==(std::nullptr_t, const QCPPartHandle& b) { return b.get() == nullptr; }
+    //! A part handle against the part itself, const or not (a `const Part*` getter meets it).
+    friend bool operator==(const QCPPartHandle& a, const Part* part) { return a.get() == part; }
+
+protected:
+    friend class ::TestHandle;
+
+    [[nodiscard]] bool checkAlive() const { return !mOwner.isNull() && mPart != nullptr; }
+
+    // Runs \a change on the part while its owner lives; otherwise one misuse report and nothing.
+    // \a where defaults to the setter that calls it, so a refusal names the user's call.
+    template <typename Change>
+    void change(Change&& change,
+                std::source_location where = std::source_location::current()) const
+    {
+        if (Part* part = get())
+        {
+            const qcp::MisuseSite site(where);
+            change(*part);
+            return;
+        }
+        qcp::reportMisuse(where.function_name(),
+                          "access through a part handle whose owner was deleted");
+    }
+
+    // Reads the part while its owner lives; otherwise one misuse report and \a fallback.
+    template <typename Fallback, typename Read>
+    auto read(Fallback&& fallback, Read&& read,
+              std::source_location where = std::source_location::current()) const
+    {
+        if (Part* part = get())
+            return read(*part);
+        qcp::reportMisuse(where.function_name(),
+                          "access through a part handle whose owner was deleted");
+        return static_cast<Fallback&&>(fallback);
+    }
+
+private:
+    QPointer<Owner> mOwner;
+    Part* mPart = nullptr;
+};
+
+namespace qcp
+{
+} // namespace qcp
 
 #endif // QCP_HANDLE_H

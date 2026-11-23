@@ -74,7 +74,7 @@ QCPPolarArea* secondPolar(QCustomPlot* plot)
 void bindToPolar(QCPItem* item, QCPPolarArea* area)
 {
     QCPCoordinateSystem* system = area->system(area->angularAxis(), area->radialAxis());
-    for (QCPItemPosition* position : item->positions())
+    for (QCPItemPosition* position : qcp::pointers(item->positions()))
     {
         position->setSystem(system);
         position->setType(QCPItemPosition::ptPlotCoords);
@@ -130,7 +130,7 @@ void TestItemSystem::cleanup()
 void TestItemSystem::aPositionHasTheSystemOfItsAxes()
 {
     auto item = mPlot->add<QCPItemLine>();
-    QCPItemPosition* position = item->positions().first();
+    QCPItemPosition* position = item->positions().first().get();
 
     // The item constructor binds the plot's default pair: the position now names the same system
     // the rect makes for those two axes, and measures ratios in that rect.
@@ -157,7 +157,7 @@ void TestItemSystem::aOneAxisPositionKeepsTwoXPixels()
 
     {
         auto item = mPlot->add<QCPItemLine>();
-        QCPItemPosition* position = item->positions().first();
+        QCPItemPosition* position = item->positions().first().get();
         position->setAxes(nullptr, mPlot->yAxis);
         QCOMPARE(position->keyAxis(), nullptr);
         QCOMPARE(position->valueAxis(), mPlot->yAxis);
@@ -176,7 +176,7 @@ void TestItemSystem::aOneAxisPositionKeepsTwoXPixels()
 
     {
         auto item = mPlot->add<QCPItemLine>();
-        QCPItemPosition* position = item->positions().first();
+        QCPItemPosition* position = item->positions().first().get();
         position->setAxes(mPlot->xAxis, nullptr);
         QCOMPARE(position->keyAxis(), mPlot->xAxis);
         QCOMPARE(position->valueAxis(), nullptr);
@@ -201,7 +201,7 @@ void TestItemSystem::aSystemMisuseKeepsTheOldSystem()
     QVERIFY(foreign);
 
     auto item = mPlot->add<QCPItemLine>();
-    QCPItemPosition* position = item->positions().first();
+    QCPItemPosition* position = item->positions().first().get();
     QCPCoordinateSystem* before = position->system();
     QVERIFY(before);
 
@@ -220,7 +220,7 @@ void TestItemSystem::aSystemMisuseKeepsTheOldSystem()
 void TestItemSystem::aDeletedAxisLeavesThePositionInert()
 {
     auto item = mPlot->add<QCPItemLine>();
-    QCPItemPosition* position = item->positions().first();
+    QCPItemPosition* position = item->positions().first().get();
     QVERIFY(position->system());
 
     // Deleting an axis deletes the systems that use it; the position loses its frame.
@@ -241,7 +241,7 @@ void TestItemSystem::takeClearsAndAdoptRebindsItemSystems()
 {
     auto line = mPlot->add<QCPItemLine>();
     QCPItem* item = line.get();
-    QCPItemPosition* position = item->positions().first();
+    QCPItemPosition* position = item->positions().first().get();
     QVERIFY(position->system());
     QCOMPARE(item->clipArea(), static_cast<QCPArea*>(mPlot->axisRect()));
 
@@ -306,7 +306,7 @@ void TestItemSystem::aCreatedItemBindsTheNewRectsSystem()
     QCOMPARE(created.count(), 1);
     auto* item = created.at(0).at(0).value<QCPItem*>();
     QVERIFY(item);
-    QCPItemPosition* position = item->positions().first();
+    QCPItemPosition* position = item->positions().first().get();
     // The item constructor bound the main rect's default pair; creation rebinds the clicked one.
     QVERIFY(position->system());
     QCOMPARE(position->system()->area(), static_cast<QCPArea*>(second));
@@ -352,7 +352,7 @@ void TestItemSystem::aPolarRatioIsAngleAndRadiusFractions()
 {
     QCPPolarArea* area = polarOnly(mPlot);
     auto item = mPlot->add<QCPItemLine>();
-    QCPItemPosition* position = item->positions().first();
+    QCPItemPosition* position = item->positions().first().get();
     position->setSystem(area->system(area->angularAxis(), area->radialAxis()));
     position->setType(QCPItemPosition::ptAxisRectRatio);
     // x is a fraction of the angular span, y a fraction of the radius. The default offset is -90
@@ -373,7 +373,7 @@ void TestItemSystem::aPolarItemClipsToTheDisc()
     auto item = mPlot->add<QCPItemEllipse>();
     item->setBrush(QBrush(Qt::red));
     item->setPen(Qt::NoPen);
-    for (QCPItemPosition* position : item->positions())
+    for (QCPItemPosition* position : qcp::pointers(item->positions()))
         position->setSystem(area->system(area->angularAxis(), area->radialAxis()));
     // Pixels cover the whole area rect: the corners are outside the disc, the centre inside it.
     const QRect rect = area->rect();
@@ -399,7 +399,7 @@ void TestItemSystem::anUnclippedPolarItemIsNotClipped()
     auto item = mPlot->add<QCPItemEllipse>();
     item->setBrush(QBrush(Qt::red));
     item->setPen(Qt::NoPen);
-    for (QCPItemPosition* position : item->positions())
+    for (QCPItemPosition* position : qcp::pointers(item->positions()))
         position->setSystem(area->system(area->angularAxis(), area->radialAxis()));
     // The ellipse runs from the top of the disc to a point at 1.2 radii on the +x ray: the
     // rightmost pixel is ink outside the disc.
@@ -427,7 +427,7 @@ void TestItemSystem::aPolarItemIsHittable()
     auto item = mPlot->add<QCPItemRect>();
     item->setBrush(QBrush(Qt::red));
     item->setPen(Qt::NoPen);
-    for (QCPItemPosition* position : item->positions())
+    for (QCPItemPosition* position : qcp::pointers(item->positions()))
     {
         position->setSystem(area->system(area->angularAxis(), area->radialAxis()));
         position->setType(QCPItemPosition::ptAxisRectRatio);
@@ -472,7 +472,7 @@ void TestItemSystem::takeAndAdoptAPolarItem()
     QCPPolarArea* area = secondPolar(mPlot);
     auto text = mPlot->add<QCPItemText>();
     auto* item = text.get();
-    QCPItemPosition* position = item->positions().first();
+    QCPItemPosition* position = item->positions().first().get();
     position->setSystem(area->system(area->angularAxis(), area->radialAxis()));
     position->setType(QCPItemPosition::ptPlotCoords);
     position->setCoords(90.0, 0.6);
@@ -502,7 +502,7 @@ void TestItemSystem::aPolarSetTypeKeepsThePixel()
     auto* area = polarOnly(mPlot);
     mPlot->replot();
     auto item = mPlot->add<QCPItemEllipse>();
-    QCPItemPosition* position = item->positions().first();
+    QCPItemPosition* position = item->positions().first().get();
     position->setSystem(area->system(area->angularAxis(), area->radialAxis()));
     position->setType(QCPItemPosition::ptPlotCoords);
     position->setCoords(90.0, 0.6);
@@ -525,7 +525,7 @@ void TestItemSystem::aPolarAreaAbsolutePositionIsFromTheAreaCorner()
     auto* area = polarOnly(mPlot);
     mPlot->replot();
     auto item = mPlot->add<QCPItemEllipse>();
-    QCPItemPosition* position = item->positions().first();
+    QCPItemPosition* position = item->positions().first().get();
     position->setSystem(area->system(area->angularAxis(), area->radialAxis()));
     position->setType(QCPItemPosition::ptAxisRectAbsolute);
     position->setCoords(10.0, 10.0);
@@ -548,7 +548,7 @@ void TestItemSystem::aCartesianSystemWithAPolarAreaPlacesRatiosByPixel()
     auto* area = polarOnly(mPlot);
     mPlot->replot();
     auto item = mPlot->add<QCPItemEllipse>();
-    QCPItemPosition* position = item->positions().first();
+    QCPItemPosition* position = item->positions().first().get();
     position->setArea(area);
     position->setType(QCPItemPosition::ptAxisRectRatio);
     position->setCoords(0.1, 0.1);
@@ -574,7 +574,7 @@ void TestItemSystem::aSetAxesAfterAPolarSystemTakesTheRectsArea()
     auto* area = polarOnly(mPlot);
     mPlot->replot();
     auto item = mPlot->add<QCPItemEllipse>();
-    QCPItemPosition* position = item->positions().first();
+    QCPItemPosition* position = item->positions().first().get();
     position->setSystem(area->system(area->angularAxis(), area->radialAxis()));
     QCOMPARE(position->area(), static_cast<QCPArea*>(area));
 
@@ -599,14 +599,14 @@ void TestItemSystem::aBindingAPositionToASystemMovesTheClipArea()
     auto item = mPlot->add<QCPItemEllipse>();
     QCOMPARE(item->clipArea(), static_cast<QCPArea*>(mPlot->axisRect()));
 
-    item->positions().first()->setSystem(area->system(area->angularAxis(), area->radialAxis()));
+    item->positions().first().get()->setSystem(area->system(area->angularAxis(), area->radialAxis()));
     QCOMPARE(item->clipArea(), static_cast<QCPArea*>(area));
 
     auto* explicitArea = new QCPPolarArea(mPlot);
     mPlot->plotLayout()->addElement(2, 0, explicitArea);
     mPlot->replot();
     item->setClipArea(explicitArea);
-    item->positions().first()->setSystem(area->system(area->angularAxis(), area->radialAxis()));
+    item->positions().first().get()->setSystem(area->system(area->angularAxis(), area->radialAxis()));
     QCOMPARE(item->clipArea(), static_cast<QCPArea*>(explicitArea));
 }
 
@@ -614,7 +614,7 @@ void TestItemSystem::setAxesNullUnbindsAPolarSystem()
 {
     auto* area = polarOnly(mPlot);
     auto item = mPlot->add<QCPItemEllipse>();
-    QCPItemPosition* position = item->positions().first();
+    QCPItemPosition* position = item->positions().first().get();
     position->setSystem(area->system(area->angularAxis(), area->radialAxis()));
     QVERIFY(position->system());
 
@@ -629,7 +629,7 @@ void TestItemSystem::setSystemTwiceRetakesTheArea()
     mPlot->replot();
     QCPCoordinateSystem* system = area->system(area->angularAxis(), area->radialAxis());
     auto item = mPlot->add<QCPItemEllipse>();
-    QCPItemPosition* position = item->positions().first();
+    QCPItemPosition* position = item->positions().first().get();
     position->setSystem(system);
     position->setArea(other);
     QCOMPARE(position->area(), static_cast<QCPArea*>(other));
@@ -652,7 +652,7 @@ void TestItemSystem::anItemGoesWithItsRectAndFollowsAMoveToAnotherPlot()
 
     QCustomPlot other;
     auto handle = mPlot->add<QCPItemEllipse>();
-    QCPItemPosition* moved = handle.get()->positions().first();
+    QCPItemPosition* moved = handle.get()->positions().first().get();
     QCOMPARE(moved->axisRect(), mPlot->axisRect());
     auto readded = other.add(mPlot->take(handle));
     QVERIFY(readded);
@@ -665,7 +665,7 @@ void TestItemSystem::anItemGoesWithItsRectAndFollowsAMoveToAnotherPlot()
 void TestItemSystem::aTakeClearsAOneAxisPosition()
 {
     auto item = mPlot->add<QCPItemEllipse>();
-    QCPItemPosition* position = item->positions().first();
+    QCPItemPosition* position = item->positions().first().get();
     position->setAxes(nullptr, mPlot->yAxis);
     QCOMPARE(position->valueAxis(), mPlot->yAxis);
 

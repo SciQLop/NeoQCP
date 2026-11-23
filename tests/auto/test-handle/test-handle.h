@@ -45,6 +45,8 @@ private slots:
     void aRefusedLayerNamesTheOpsMethod();
     void aGridHandleChains();
     void itemHandlesChainTheBaseSetPen();
+    void itemPositionsAndAnchorsArePartHandles();
+    void aPartHandleOfADeletedItemReportsOnceAndChangesNothing();
 
     void removeAxisThroughHandle();
     void removeLayerThroughHandle();
