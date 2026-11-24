@@ -215,10 +215,11 @@ public:
     //! takeAt() gives the element away: it leaves this layout and the plot, its plottables and
     //! items going with the rect they draw in, and the caller owns it. A bad index is misuse.
     //! Not invokable: a method a script calls cannot hand a pointer back.
-    std::unique_ptr<QCPLayoutElement> takeAt(int index);
+    [[nodiscard]] std::unique_ptr<QCPLayoutElement> takeAt(int index);
     //! take() gives \a element away, found by handle: a dead handle is misuse, an element of
     //! another layout is not taken.
-    std::unique_ptr<QCPLayoutElement> take(const QCPHandle<QCPLayoutElement>& element);
+    [[nodiscard]] std::unique_ptr<QCPLayoutElement> take(
+        const QCPHandle<QCPLayoutElement>& element);
     Q_INVOKABLE virtual void simplify();
 
     // non-virtual methods:
