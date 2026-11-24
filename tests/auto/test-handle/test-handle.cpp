@@ -2111,6 +2111,15 @@ void TestHandle::anEmptyLegendIsNotTheDefaultOne()
     QCOMPARE(plot.legend->itemCount(), rows);
 }
 
+void TestHandle::aPlotlessElementIsQuiet()
+{
+    gDebugMessages = 0;
+    const QtMessageHandler previous = qInstallMessageHandler(countDebug);
+    QCPAxisRect rect(nullptr, false);
+    qInstallMessageHandler(previous);
+    QCOMPARE(gDebugMessages, 0);
+}
+
 void TestHandle::aGraphDataSourceHandleFollowsItsData()
 {
     test_misuse::calls.clear();

@@ -75,6 +75,7 @@ private slots:
     void anOccupiedCellIsReportedOnce();
     void aHandleOfADeletedPartStaysDead();
     void anEmptyLegendIsNotTheDefaultOne();
+    void aPlotlessElementIsQuiet();
     void aGraphDataSourceHandleFollowsItsData();
     void aColourMap2SourceHandleFollowsItsData();
     void aHistogram2DSourceHandleFollowsItsData();

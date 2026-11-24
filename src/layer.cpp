@@ -1147,10 +1147,7 @@ void QCPLayerable::initializeParentPlot(QCustomPlot* parentPlot)
     // parentPlotInitialized chain would run with a null plot. The join happens when the layout
     // itself joins a plot, which walks the elements already in it.
     if (!parentPlot)
-    {
-        qDebug() << Q_FUNC_INFO << "called with parentPlot zero";
         return;
-    }
 
     mParentPlot = parentPlot;
     parentPlotInitialized(mParentPlot);
