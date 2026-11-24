@@ -1126,6 +1126,7 @@ void QCPGraph::setSystemRaw(QCPCoordinateSystem* system)
 
 void QCPGraph::setColorScale(const QCPHandle<QCPColorScale>& colorScale)
 {
+    QCP_CHECK_OR_RETURN(colorScale.isUnset() || colorScale, "the colour scale handle is dead");
     // Taking away the only scale on a non-rect frame would leave its colour values unmappable.
     if (!colorScale && drawsInDataSpace() && mColor.hasValues() && !areaIsAxisRect())
     {

@@ -193,7 +193,7 @@ bool QCPDataLocator::locateAtKey(const QCPHandle<QCPPlottable>& plottableHandle,
     mData = std::numeric_limits<double>::quiet_NaN();
     mDataIndex = -1;
     mComponentValues.clear();
-    mPlottable = plottable;
+    mPlottable = plottableHandle;
     mHitPlottable = nullptr;
 
     if (!mPlottable)

@@ -102,7 +102,8 @@ A click on the title goes to the title element: it emits the element's `clicked(
 ![A legend in a row below the plot, entries side by side](images/layout-legend-outside.png)
 
 1. A new grid goes into row 1 of the plot layout, under the axis rect.
-2. `addElement()` moves the legend into it. An element is taken out of its old layout first.
+2. `addElement()` moves the legend into it, the handle form: the layout takes the element out of its
+   old layout first.
 3. `setFillOrder(QCPLegend::foColumnsFirst)` lays the entries out side by side.
 4. A tiny stretch factor on row 1 gives that row its minimum height. The axis rect gets the rest.
 
@@ -159,14 +160,19 @@ Other grid tools:
 
 - `insertRow()` and `insertColumn()` add an empty row or column.
 - `addElement(element)` without a cell fills the next free cell, following `setFillOrder()` and `setWrap()`.
+- `addElement(row, column, std::unique_ptr<QCPLayoutElement>)` takes an element over: the layout
+  owns it from then on, and hands it back as a handle. An occupied cell, an element of another plot
+  and an empty pointer are each one misuse report, and a refused element is deleted.
 - `remove(element)` and `removeAt(index)` delete the element.
 - `take(element)` and `takeAt(index)` hand the element over: it leaves the layout and the plot, and
   the caller owns the returned `std::unique_ptr`. The plottables and items drawn in a taken axis rect
   go with it, as they do when the rect is deleted; a taken colour scale lets its colour maps go, and
   adding it back does not re-attach them.
-- To put a taken element back, hand the layout the pointer with the unique pointer's own release,
-  `addElement(row, column, taken.release())`: the layout then owns it again. A move between cells of
-  the same plot needs none of this, `addElement` moves the element itself.
+- To put a taken element back, move the unique pointer in,
+  `addElement(row, column, std::move(taken))`: the layout owns it again.
+- A move inside the plot is the handle form: `addElement(row, column, element)`, with the handle a
+  getter handed out. The layout moves the element out of the cell it sits in, and refuses an element
+  of another plot.
 - `simplify()` removes empty rows and columns.
 - `clear()` deletes every element.
 

@@ -374,25 +374,25 @@ QCPItemPosition::~QCPItemPosition()
  * see QTBUG-29588 */
 QCPAxisRectOps<QCPAxisRect> QCPItemPosition::axisRect() const
 {
-    return QCPAxisRectOps<QCPAxisRect>(mAxisRect.data());
+    return qcp::makeHandle<QCPAxisRectOps<QCPAxisRect>>(mAxisRect);
 }
 
-QCPAxisRect* QCPItemPosition::axisRectRaw() const { return mAxisRect.data(); }
+QCPAxisRect* QCPItemPosition::axisRectRaw() const { return mAxisRect.get(); }
 
-QCPCoordinateSystem* QCPItemPosition::systemRaw() const { return mSystem.data(); }
+QCPCoordinateSystem* QCPItemPosition::systemRaw() const { return mSystem.get(); }
 
-QCPArea* QCPItemPosition::areaRaw() const { return mArea.data(); }
+QCPArea* QCPItemPosition::areaRaw() const { return mArea.get(); }
 
 //! Returns the system this position maps plot coordinates through, or null without one.
 QCPHandle<QCPCoordinateSystem> QCPItemPosition::system() const
 {
-    return QCPHandle<QCPCoordinateSystem>(mSystem.data());
+    return qcp::makeHandle<QCPHandle<QCPCoordinateSystem>>(mSystem);
 }
 
 //! Returns the area this position measures ratios and axis-rect pixels in.
 QCPHandle<QCPArea> QCPItemPosition::area() const
 {
-    return QCPHandle<QCPArea>(mArea.data());
+    return qcp::makeHandle<QCPHandle<QCPArea>>(mArea);
 }
 
 void QCPItemPosition::setSystem(const QCPHandle<QCPCoordinateSystem>& system)
@@ -404,7 +404,7 @@ void QCPItemPosition::setSystem(const QCPHandle<QCPCoordinateSystem>& system)
         QCP_CHECK_OR_RETURN(!mParentPlot || frame->areaRaw()->parentPlot() == mParentPlot,
                             "the system of an item position must belong to its plot");
     }
-    const QPointer<QCPArea> previousArea = mArea;
+    const QCPHandle<QCPArea> previousArea = mArea;
     if (mParentItem)
         mParentItem->update();
     mSystem = frame;
@@ -423,8 +423,8 @@ void QCPItemPosition::setSystem(const QCPHandle<QCPCoordinateSystem>& system)
         // The clip of an item that followed this position's area follows it to the new area; a clip
         // area chosen explicitly (another one) is kept.
         if (frame && previousArea && mParentItem->clipAreaRaw() == previousArea
-            && mParentItem->clipAreaRaw() != mArea)
-            mParentItem->setClipArea(QCPHandle<QCPArea>(mArea.data()));
+            && mParentItem->clipAreaRaw() != mArea.get())
+            mParentItem->setClipArea(mArea);
     }
 }
 
@@ -880,7 +880,7 @@ QPointF QCPItemPosition::pixelPosition() const
     // and the switches below would cross the slots on a vertical key axis.
     const bool dataAndRatio = (mPositionTypeX == ptPlotCoords && mPositionTypeY == ptAxisRectRatio)
         || (mPositionTypeX == ptAxisRectRatio && mPositionTypeY == ptPlotCoords);
-    QCPAxisRect* const rect = mAxisRect.data(); // not axisRectRaw(): see item.h
+    QCPAxisRect* const rect = mAxisRect.get(); // not axisRectRaw(): see item.h
     if (dataAndRatio && !mParentAnchorX && !mParentAnchorY && keyAxisRaw() && valueAxisRaw()
         && rect)
         return qcpResolvePosition(qcpMakeFrame(keyAxisRaw(), valueAxisRaw(), rect, rect->rect()),
@@ -950,7 +950,7 @@ QPointF QCPItemPosition::pixelPosition() const
                                                : anchor->pixelPosition().y())
             : std::nullopt;
         return resolved(
-            slotAlongScreenAxis(coord, type, horizontal, *mParentPlot, mArea.data(), shift));
+            slotAlongScreenAxis(coord, type, horizontal, *mParentPlot, mArea.get(), shift));
     };
 
     //! A ptPlotCoords slot on \a horizontal or the vertical screen axis.
@@ -1035,7 +1035,7 @@ void QCPItemPosition::setAxes(const QCPHandle<QCPAxis>& keyAxis,
     if (resolved)
     {
         mArea = resolved->area();
-        mAxisRect = qobject_cast<QCPAxisRect*>(mArea.data());
+        mAxisRect = qobject_cast<QCPAxisRect*>(mArea.get());
     }
     if (mParentItem)
     {
@@ -1051,6 +1051,7 @@ void QCPItemPosition::setAxes(const QCPHandle<QCPAxis>& keyAxis,
 */
 void QCPItemPosition::setAxisRect(const QCPHandle<QCPAxisRect>& axisRect)
 {
+    QCP_CHECK_OR_RETURN(axisRect.isUnset() || axisRect, "the axis rect handle is dead");
     setArea(axisRect);
 }
 
@@ -1666,15 +1667,15 @@ QCPAxisRectOps<QCPAxisRect> QCPItem::clipAxisRect() const
 
 QCPAxisRect* QCPItem::clipAxisRectRaw() const
 {
-    return qobject_cast<QCPAxisRect*>(mClipArea.data());
+    return qobject_cast<QCPAxisRect*>(mClipArea.get());
 }
 
-QCPArea* QCPItem::clipAreaRaw() const { return mClipArea.data(); }
+QCPArea* QCPItem::clipAreaRaw() const { return mClipArea.get(); }
 
 //! Returns the area this item is clipped to, or null when it clips to nothing but the viewport.
 QCPHandle<QCPArea> QCPItem::clipArea() const
 {
-    return QCPHandle<QCPArea>(mClipArea.data());
+    return qcp::makeHandle<QCPHandle<QCPArea>>(mClipArea);
 }
 
 /*!
@@ -1906,7 +1907,7 @@ void QCPItem::setClipToAxisRect(bool clip)
     update();
     mClipToAxisRect = clip;
     if (mClipToAxisRect)
-        setParentLayerable(mClipArea.data());
+        setParentLayerable(mClipArea.get());
     qcpEmit(this, mParentPlot, &QCPItem::clipToAxisRectChanged, clipToAxisRect());
 }
 
@@ -1940,10 +1941,10 @@ void QCPItem::setClipArea(const QCPHandle<QCPArea>& area)
     update();
     mClipArea = resolved;
     if (mClipToAxisRect)
-        setParentLayerable(mClipArea.data());
+        setParentLayerable(mClipArea.get());
     noteFramesChanged();
     // clipAxisRect is the clip area when that is an axis rect.
-    qcpEmit(this, mParentPlot, &QCPItem::clipAreaChanged, mClipArea.data());
+    qcpEmit(this, mParentPlot, &QCPItem::clipAreaChanged, mClipArea.get());
     if (clipAxisRectRaw() != rectBefore)
         qcpEmit(this, mParentPlot, &QCPItem::clipAxisRectChanged, clipAxisRectRaw());
 }
@@ -2159,7 +2160,7 @@ bool QCPItem::hasAnchor(const QString& name) const
 QRect QCPItem::clipRect() const
 {
     if (mClipToAxisRect && mClipArea)
-        return mClipArea.data()->rect();
+        return mClipArea.get()->rect();
     if (!mParentPlot) // built but not placed: there is no viewport yet
         return { };
     return mParentPlot->viewport();

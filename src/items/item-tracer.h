@@ -125,7 +125,7 @@ public:
     void draw(QCPDrawContext& context) const override;
 
     //! The graph the recorded position comes from: another one makes the recording stale.
-    [[nodiscard]] const void* dataSourceIdentity() const override { return mGraph.data(); }
+    [[nodiscard]] const void* dataSourceIdentity() const override { return mGraph.get(); }
 
     //! The graph's revision: a new sample moves the tracer without a call on it.
     [[nodiscard]] quint64 dependencyRevision() const override;
@@ -153,7 +153,7 @@ protected:
     QBrush mBrush, mSelectedBrush;
     double mSize;
     TracerStyle mStyle;
-    QPointer<QCPGraph> mGraph;
+    QCPHandle<QCPGraph> mGraph;
     int mComponent = 0;
     bool mFollowsGraph = false; // set by setGraph, so a graph's death is told from no graph
     double mGraphKey;
@@ -178,7 +178,7 @@ protected:
 
 private:
     // Raw, for the plot's walk over every item when it lets a graph go (no handle per item).
-    [[nodiscard]] QCPGraph* graphRaw() const { return mGraph.data(); }
+    [[nodiscard]] QCPGraph* graphRaw() const { return mGraph.get(); }
     //! What the Q_PROPERTY WRITE names: Qt's property system hands a pointer, the public setter
     //! takes a handle and refuses a dead one.
     void setGraphRaw(QCPGraph* graph, int component = 0);

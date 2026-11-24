@@ -86,7 +86,7 @@ public:
     // getters:
     qcp::HandleFor<QCPPolarAxisRadial> radialAxis() const
     {
-        return qcp::HandleFor<QCPPolarAxisRadial>(mRadialAxis.data());
+        return qcp::makeHandle<qcp::HandleFor<QCPPolarAxisRadial>>(mRadialAxis);
     }
 
     GridTypes type() const { return mType; }
@@ -141,7 +141,7 @@ protected:
 
     // non-property members:
     QCPPolarArea* mArea;
-    QPointer<QCPPolarAxisRadial> mRadialAxis;
+    QCPHandle<QCPPolarAxisRadial> mRadialAxis;
 
     // reimplemented virtual methods:
     virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const override;
@@ -158,7 +158,7 @@ private:
 
     // What the Q_PROPERTY READs and WRITEs name: Qt's property system hands a pointer, the public
     // setter takes a handle and refuses a dead one.
-    QCPPolarAxisRadial* radialAxisRaw() const { return mRadialAxis.data(); }
+    QCPPolarAxisRadial* radialAxisRaw() const { return mRadialAxis.get(); }
     void setRadialAxisRaw(QCPPolarAxisRadial* axis)
     {
         setRadialAxis(QCPHandle<QCPPolarAxisRadial>(axis));

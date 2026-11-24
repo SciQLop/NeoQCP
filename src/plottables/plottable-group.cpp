@@ -117,8 +117,7 @@ QCPPlottableGroupOps<QCPPlottableGroup> QCPPlottable::group() const
 
 bool QCPPlottableGroup::addMember(const QCPHandle<QCPPlottable>& member)
 {
-    if (member.isUnset()) // nothing named: not an error, just no member to add
-        return false;
+    QCP_CHECK_OR_RETURN(!member.isUnset(), "no plottable given", false);
     QCP_CHECK_OR_RETURN(member, "the plottable handle is dead", false);
     QCPPlottable* const plottable = member.get();
     if (plottable->parentPlot().get() != mParentPlot)
@@ -161,8 +160,7 @@ bool QCPPlottableGroup::addMember(const QCPHandle<QCPPlottable>& member)
 
 void QCPPlottableGroup::removeMember(const QCPHandle<QCPPlottable>& member)
 {
-    if (member.isUnset()) // nothing named: not an error, just nothing to remove
-        return;
+    QCP_CHECK_OR_RETURN(!member.isUnset(), "no plottable given");
     QCP_CHECK_OR_RETURN(member, "the plottable handle is dead");
     QCPPlottable* const plottable = member.get();
     if (plottable->mGroup != this)

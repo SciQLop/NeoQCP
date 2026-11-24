@@ -257,7 +257,7 @@ void TestPolar::aPolarGraphIsAPlottable()
     // The polar area replaces the axis rect: build the layout by hand to keep a legend in it.
     plot.plotLayout()->clear();
     plot.legend = new QCPLegend;
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPLegend>(plot.legend.get()));
+    static_cast<void>(plot.plotLayout()->addElement(1, 0, plot.legend));
     auto* area = new QCPPolarArea(&plot);
     plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
     area->angularAxis()->setRange(0, 360);
@@ -692,7 +692,7 @@ void TestPolar::aLegendIconShowsTheGraphsStyles()
     QCustomPlot plot;
     plot.plotLayout()->clear();
     plot.legend = new QCPLegend;
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPLegend>(plot.legend.get()));
+    static_cast<void>(plot.plotLayout()->addElement(1, 0, plot.legend));
     auto* area = new QCPPolarArea(&plot);
     plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
     area->angularAxis()->setRange(0, 360);

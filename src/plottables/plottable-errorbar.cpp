@@ -275,9 +275,9 @@ void QCPErrorBars::setDataPlottable(const QCPHandle<QCPPlottable>& plottableHand
         return;
 
     update();
-    if (QCPPlottable* previous = mDataPlottable.data())
+    if (QCPPlottable* previous = mDataPlottable.get())
         previous->removeDependent(QCPHandle<QCPLayerable>(this));
-    mDataPlottable = plottable;
+    mDataPlottable = plottableHandle;
     // The whiskers follow the data plottable's values wherever their own layer is.
     if (plottable)
         plottable->addDependent(QCPHandle<QCPLayerable>(this));
@@ -290,7 +290,7 @@ void QCPErrorBars::setDataPlottable(const QCPHandle<QCPPlottable>& plottableHand
 void QCPErrorBars::detachDataPlottable()
 {
     update();
-    QCPPlottable* previous = mDataPlottable.data();
+    QCPPlottable* previous = mDataPlottable.get();
     if (!previous)
         return;
     previous->removeDependent(QCPHandle<QCPLayerable>(this));
@@ -1149,7 +1149,7 @@ const void* QCPErrorBars::dataSourceIdentity() const
 */
 quint64 QCPErrorBars::dependencyRevision() const
 {
-    const QCPPlottable* source = mDataPlottable.data();
+    const QCPPlottable* source = mDataPlottable.get();
     return qHashMulti(0, mDataContainer->size(), mDataAccess, source, qcpDependencyKey(source),
                       source ? source->keyAxis() : nullptr, source ? source->valueAxis() : nullptr);
 }
@@ -1201,7 +1201,7 @@ void QCPErrorBars::recordSegment(QCPDrawContext& context, const QCPDataRange& se
     // A grouped or stacked bar is not drawn at its own key and value: its error bars start where the
     // plottable puts it, in pixels (2.x asked the plottable's dataPixelPosition). Reading that pixel
     // reads the view, so such a recording is remade whenever the view changes.
-    const QCPBars* bars = qobject_cast<const QCPBars*>(mDataPlottable.data());
+    const QCPBars* bars = qobject_cast<const QCPBars*>(mDataPlottable.get());
     const bool pixelCentres = bars && (bars->barBelowRaw() || bars->barsGroupRaw());
     QCPAxis* errorAxis = mErrorType == etValueError ? valueAxisRaw() : keyAxisRaw();
     if (pixelCentres)

@@ -124,7 +124,7 @@ public:
 
     [[nodiscard]] qcp::HandleFor<QCPPlottable> dataPlottable() const
     {
-        return qcp::HandleFor<QCPPlottable>(mDataPlottable.data());
+        return qcp::makeHandle<qcp::HandleFor<QCPPlottable>>(mDataPlottable);
     }
 
     [[nodiscard]] ErrorType errorType() const { return mErrorType; }
@@ -206,7 +206,7 @@ protected:
         setDataPlottable(QCPHandle<QCPPlottable>(plottable));
     }
 
-    QPointer<QCPPlottable> mDataPlottable;
+    QCPHandle<QCPPlottable> mDataPlottable;
     ErrorType mErrorType;
     double mWhiskerWidth;
     double mSymbolGap;

@@ -148,8 +148,8 @@ void QCPPolarGrid::setRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axisHandle
     if (axis == mRadialAxis)
         return;
     update();
-    mRadialAxis = axis;
-    qcpEmit(this, mParentPlot, &QCPPolarGrid::radialAxisChanged, mRadialAxis.data());
+    mRadialAxis = axisHandle;
+    qcpEmit(this, mParentPlot, &QCPPolarGrid::radialAxisChanged, mRadialAxis.get());
 }
 
 void QCPPolarGrid::setType(GridTypes type)

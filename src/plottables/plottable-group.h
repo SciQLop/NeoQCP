@@ -125,25 +125,15 @@ public:
         return this->apply([&](T& p) { p.setVisible(visible); });
     }
 
-    // The group holds its members without owning them; a dead handle is refused with one misuse.
+    // The group holds its members without owning them; the class setter refuses, reporting once.
     template <typename P>
     Ret addMember(const QCPHandle<P>& member)
     {
-        return this->apply(
-            [&](T& g)
-            {
-                QCP_CHECK_OR_RETURN(member, "the member handle is dead");
-                g.addMember(QCPHandle<QCPPlottable>(member.get()));
-            });
+        return this->apply([&](T& g) { g.addMember(QCPHandle<QCPPlottable>(member)); });
     }
     template <typename P>
     Ret removeMember(const QCPHandle<P>& member)
     {
-        return this->apply(
-            [&](T& g)
-            {
-                QCP_CHECK_OR_RETURN(member, "the member handle is dead");
-                g.removeMember(QCPHandle<QCPPlottable>(member.get()));
-            });
+        return this->apply([&](T& g) { g.removeMember(QCPHandle<QCPPlottable>(member)); });
     }
 };

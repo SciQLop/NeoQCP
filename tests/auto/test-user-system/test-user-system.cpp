@@ -1484,11 +1484,23 @@ void TestUserSystem::anAreaIsNotAdoptedByAnotherPlot()
     QCPLayoutInset* inset = new QCPLayoutInset;
     QVERIFY(other.plotLayout()->addElement(std::unique_ptr<QCPLayoutInset>(inset)));
 
-    QVERIFY2(!other.plotLayout()->addElement(std::unique_ptr<SkewRect>(rect)),
-             "an area of another plot joined this plot's layout");
-    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
-    inset->addElement(std::unique_ptr<SkewRect>(rect), Qt::AlignCenter);
-    QCOMPARE(test_misuse::calls.size(), std::size_t(2));
+    auto* refused = new SkewRect(&owner);
+    QVERIFY(owner.plotLayout()->addElement(1, 0, std::unique_ptr<SkewRect>(refused)));
+    {
+        const QPointer<SkewRect> gone(refused);
+        QVERIFY2(!other.plotLayout()->addElement(std::unique_ptr<SkewRect>(refused)),
+                 "an area of another plot joined this plot's layout");
+        QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+        QVERIFY2(gone.isNull(), "the refused area is deleted, not moved");
+    }
+    auto* refusedByInset = new SkewRect(&owner);
+    QVERIFY(owner.plotLayout()->addElement(2, 0, std::unique_ptr<SkewRect>(refusedByInset)));
+    {
+        const QPointer<SkewRect> gone(refusedByInset);
+        inset->addElement(std::unique_ptr<SkewRect>(refusedByInset), Qt::AlignCenter);
+        QCOMPARE(test_misuse::calls.size(), std::size_t(2));
+        QVERIFY2(gone.isNull(), "the inset refuses an area of another plot too");
+    }
     test_misuse::calls.clear();
 
     QVERIFY2(rect->layout() == owner.plotLayout(), "the area left its own layout");
@@ -1508,15 +1520,15 @@ void TestUserSystem::aNestedLayoutCannotMoveAnElementOfAnotherPlot()
     QCustomPlot other;
     auto* sub = new QCPLayoutGrid;
     QVERIFY(sub->addElement(0, 0, std::unique_ptr<SkewRect>(rect)));
+    const QPointer<QCPLayoutGrid> refusedLayout(sub);
+    const QPointer<SkewRect> refusedArea(rect);
     QVERIFY2(!other.plotLayout()->addElement(0, 1, std::unique_ptr<QCPLayoutGrid>(sub)),
              "a plot-less layout carried another plot's element into this one");
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QVERIFY2(refusedLayout.isNull(), "the refused layout is deleted");
+    QVERIFY2(refusedArea.isNull(), "the area it carried goes with it");
     test_misuse::calls.clear();
 
-    QCOMPARE(rect->parentPlot(), &owner);
-    QVERIFY2(rect->layout() == sub, "the nested refusal moved the area anyway");
-    QCOMPARE(sub->layout(), static_cast<QCPLayout*>(nullptr));
-    delete sub; // the plot-less layout owns the area it took in, and goes with it
     settle(owner);
     settle(other);
 }

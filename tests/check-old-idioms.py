@@ -44,6 +44,10 @@ PATTERNS = (
     # (`k * samples.data()[0]`) stays a product.
     r"(?:^|[=(,])\s*\*\s*[\w.>\-]*\b(?:data|dataSource|histogram|selectionDecorator|interface1D)\(\)(?!\s*\.get\(\))",
     r"\bset(?:Data|DataSource)\(\s*[\w.>\-]*\b(?:data|dataSource)\(\)(?!\s*\.get\(\))",
+    # Handing an element to a layout moves it: unique_ptr<Element>(x.get()) wraps a pointer the plot
+    # already owns, and the layout may delete it twice. The handle form takes the element over.
+    r"\baddElement\([^;]*\bstd::unique_ptr<[^;()]*>\s*\([^;()]*\.get\(\)\s*\)",
+    r"\baddItem\(\s*std::unique_ptr<[^;()]*>\s*\([^;()]*\.get\(\)\s*\)",
     # A theme is made for an owner that keeps it: the ownerless spelling (a factory call with no
     # argument, or an explicit nullptr) is the 2.x one, where the theme leaked unless you deleted it.
     r"\bQCPTheme::(?:light|dark)\(\s*(?:nullptr\s*)?\)",
@@ -104,6 +108,11 @@ SELF_TEST = (
     ("polar->addRadialAxis(axis.get());", True),
     ("grid->setRadialAxis(axis.get());", True),
     ("locator.setPlottable(graph.get());", True),
+    ("layout->addElement(0, 0, std::unique_ptr<QCPLayoutElement>(cell.get()));", True),
+    ("layout->addElement(0, 0, std::unique_ptr<QCPLegend>(customPlot->legend.get()));", True),
+    ("legendRow->addElement(0, 0, customPlot->legend);", False),
+    ("legend->addItem(std::unique_ptr<QCPLegendItem>(row.get()));", True),
+    ("layout->addElement(0, 0, std::make_unique<QCPTextElement>(customPlot, \"a\"));", False),
     ("layout->remove(cell.get());", True),
 )
 

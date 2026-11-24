@@ -197,8 +197,15 @@ void TestPlottableGroup::memberFromAnotherPlotIsRefused()
     QCPGraph* foreign = other.addGraph();
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
 
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    const auto restore = qScopeGuard([] { qcp::setMisuseHandler(nullptr); });
+
     QVERIFY(!group->addMember(QCPHandle<QCPPlottable>(foreign)));
-    QVERIFY(!group->addMember(nullptr));
+    QVERIFY2(!group->addMember(nullptr), "an empty handle names no member");
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(QString::fromStdString(test_misuse::calls.front().what),
+             QStringLiteral("no plottable given"));
     QVERIFY(group->members().isEmpty());
     QCOMPARE(foreign->group(), nullptr);
 }

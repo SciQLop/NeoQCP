@@ -155,8 +155,8 @@ void TestAxisRectGrid::aSecondCallGrowsAndShrinks()
     QCOMPARE(mPlot->legend->itemCount(), 3); // the graph, the colour map and the inset's graph
 
     // The legend ends up in the rect the next call removes.
-    rect->insetLayout()->addElement(std::unique_ptr<QCPLayoutElement>(mPlot->legend.get()),
-                                    Qt::AlignRight | Qt::AlignTop);
+    static_cast<void>(
+        rect->insetLayout()->addElement(mPlot->legend, Qt::AlignRight | Qt::AlignTop));
 
     // A drag in progress on that rect when it goes away.
     renderOnce({ 400, 600 });
@@ -691,8 +691,8 @@ void TestAxisRectGrid::aLegendWithNoKeptCellGoesWithItsDroppedRect()
     mPlot->setAxisRectGrid(1, 2);
     QCPAxisRect* dropped = mPlot->axisRect(0, 1).get();
     QVERIFY(dropped);
-    dropped->insetLayout()->addElement(std::unique_ptr<QCPLayoutElement>(legend.get()),
-                                       Qt::AlignRight | Qt::AlignTop);
+    static_cast<void>(dropped->insetLayout()->addElement(QCPHandle<QCPLayoutElement>(legend.data()),
+                                                         Qt::AlignRight | Qt::AlignTop));
     QCOMPARE(legend->layout(), dropped->insetLayout().get());
 
     QVERIFY(mPlot->plotLayout()->removeAt(0)); // the kept cell goes: there is no home to rescue into

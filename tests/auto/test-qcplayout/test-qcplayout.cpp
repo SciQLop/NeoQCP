@@ -58,21 +58,24 @@ void TestQCPLayout::layoutGridElementManagement()
   
   expectDebugFrom("QCPLayoutGrid::addElement", "There is already an element in the specified row/column: 0 0");
   QVERIFY(!mainLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(r1)));
-  QCOMPARE(r1->parentPlot(), mPlot); // an occupied cell leaves the element to its caller
+  QCOMPARE(gMisuses, 1); // an occupied cell is misuse, and the refused element is deleted
+  r1 = new QCPAxisRect(mPlot);
   QVERIFY(mainLayout->addElement(0, 1, std::unique_ptr<QCPAxisRect>(r1)));
   QCOMPARE(mainLayout->columnCount(), 2);
   QCOMPARE(mainLayout->rowCount(), 1);
   
   expectDebugFrom("QCPLayoutGrid::addElement", "There is already an element in the specified row/column: 0 1");
   QVERIFY(!mainLayout->addElement(0, 1, std::unique_ptr<QCPAxisRect>(r2)));
-  QCOMPARE(r2->parentPlot(), mPlot); // an occupied cell leaves the element to its caller
+  QCOMPARE(gMisuses, 2);
+  r2 = new QCPAxisRect(mPlot);
   QVERIFY(mainLayout->addElement(1, 0, std::unique_ptr<QCPAxisRect>(r2)));
   QCOMPARE(mainLayout->columnCount(), 2);
   QCOMPARE(mainLayout->rowCount(), 2);
   
   expectDebugFrom("QCPLayoutGrid::addElement", "There is already an element in the specified row/column: 1 0");
   QVERIFY(!mainLayout->addElement(1, 0, std::unique_ptr<QCPAxisRect>(r3)));
-  QCOMPARE(r3->parentPlot(), mPlot); // an occupied cell leaves the element to its caller
+  QCOMPARE(gMisuses, 3);
+  r3 = new QCPAxisRect(mPlot);
   QVERIFY(mainLayout->addElement(2, 4, std::unique_ptr<QCPAxisRect>(r3)));
   QCOMPARE(mainLayout->columnCount(), 5);
   QCOMPARE(mainLayout->rowCount(), 3);

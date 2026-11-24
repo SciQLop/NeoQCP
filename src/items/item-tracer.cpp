@@ -130,7 +130,7 @@
 
 QCPGraphOps<QCPGraph> QCPItemTracer::graph() const
 {
-    return QCPGraphOps<QCPGraph>(mGraph.data());
+    return qcp::makeHandle<QCPGraphOps<QCPGraph>>(mGraph);
 }
 
 /*!
@@ -266,7 +266,7 @@ void QCPItemTracer::setGraph(const QCPHandle<QCPGraph>& graphHandle, int compone
         return;
     // Two signals: a slot of the first may delete the tracer.
     const QCPEmissionScope scope(mParentPlot);
-    const QCPGraph* before = mGraph.data();
+    const QCPGraph* before = mGraph.get();
     const int componentBefore = mComponent;
     if (mGraph)
         mGraph->removeDependent(QCPHandle<QCPLayerable>(this));
@@ -291,7 +291,7 @@ void QCPItemTracer::setGraph(const QCPHandle<QCPGraph>& graphHandle, int compone
         mFollowsGraph = false;
     }
     if (mGraph != before)
-        qcpEmit(this, mParentPlot, &QCPItemTracer::graphChanged, mGraph.data());
+        qcpEmit(this, mParentPlot, &QCPItemTracer::graphChanged, mGraph.get());
     if (mComponent != componentBefore)
         qcpEmit(this, mParentPlot, &QCPItemTracer::componentChanged, mComponent);
 }
@@ -473,7 +473,7 @@ void QCPItemTracer::draw(QCPDrawContext& context) const
 */
 quint64 QCPItemTracer::dependencyRevision() const
 {
-    const quint64 graph = mGraph ? qHashMulti(qcpDependencyKey(mGraph.data()), mComponent) : 0;
+    const quint64 graph = mGraph ? qHashMulti(qcpDependencyKey(mGraph.get()), mComponent) : 0;
     return qHashMulti(graph, QCPItem::dependencyRevision());
 }
 

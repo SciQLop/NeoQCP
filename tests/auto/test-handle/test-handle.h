@@ -117,4 +117,7 @@ private slots:
     void thePolarAxesTakeHandles();
     void aLegendTakesItemHandles();
     void aLayoutTakesElementOwnership();
+    void aLegendItemLookupNeedsALiveItem();
+    void aStoredMemberKeepsItsDeadState();
+    void aRefusalNamesTheRightThing();
 };

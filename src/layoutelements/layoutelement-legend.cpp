@@ -1051,6 +1051,8 @@ int QCPLegend::itemCount() const
 bool QCPLegend::hasItem(const QCPHandle<QCPLegendItem>& itemHandle) const
 {
     QCPLegendItem* const item = itemHandle.get();
+    if (!item) // no item named: an empty cell is not a match
+        return false;
     for (int i = 0; i < itemCount(); ++i)
     {
         if (item == itemRaw(i))

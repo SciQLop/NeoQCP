@@ -18,8 +18,9 @@ public:
     //! handle is refused as misuse, and the held one stays.
     void setPlottable(const QCPHandle<QCPPlottable>& plottable);
     bool locate(const QPointF& pixelPos);
-    //! Looks \a plottable up at \a key (and \a value, for a colour map) without changing what the
-    //! locator holds. A dead handle is refused as misuse, and finds nothing.
+    //! Looks \a plottable up at \a key (and \a value, for a colour map). The locator then
+    //! holds \a plottable, as it does after locate(). A dead handle is refused as misuse, and
+    //! finds nothing.
     bool locateAtKey(const QCPHandle<QCPPlottable>& plottable, double key,
                      double value = std::numeric_limits<double>::quiet_NaN());
 

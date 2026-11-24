@@ -587,7 +587,7 @@ void MainWindow::genLayoutsystem_MovingLegend()
   QCPLayoutGrid *subLayout = new QCPLayoutGrid;
   customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPLayoutGrid>(subLayout));
   subLayout->setMargins(QMargins(5, 0, 5, 5));
-  subLayout->addElement(0, 0, std::unique_ptr<QCPLegend>(customPlot->legend.get()));
+  static_cast<void>(subLayout->addElement(0, 0, customPlot->legend));
   // change the fill order of the legend, so it's filled left to right in columns:
   customPlot->legend->setFillOrder(QCPLegend::foColumnsFirst);
   // set legend's row stretch factor very small so it ends up with minimum height:

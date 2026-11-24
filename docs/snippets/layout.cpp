@@ -110,8 +110,7 @@ DOC_SNIPPET(layout_legend_outside, 600, 400)
                                .as<QCPLayoutGrid>();
     legendRow->setMargins(QMargins(5, 0, 5, 5));
     // takes the legend out of the axis rect
-    static_cast<void>(legendRow->addElement(0, 0, std::unique_ptr<QCPLayoutElement>(
-                                                       customPlot->legend.get())));
+    static_cast<void>(legendRow->addElement(0, 0, customPlot->legend));
     customPlot->legend->setFillOrder(QCPLegend::foColumnsFirst);
     customPlot->plotLayout()->setRowStretchFactor(1, 0.001);
     // [/layout_legend_outside]

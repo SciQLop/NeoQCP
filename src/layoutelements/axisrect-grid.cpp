@@ -250,8 +250,7 @@ bool rescueLegend(QCPLayoutGrid& layout, const QPointer<QCPLayoutElement>& legen
                 if (child.get() == legend.get())
                 {
                     static_cast<void>(home->insetLayout()->addElement(
-                        std::unique_ptr<QCPLayoutElement>(legend.get()),
-                        Qt::AlignRight | Qt::AlignTop));
+                        QCPHandle<QCPLayoutElement>(legend.data()), Qt::AlignRight | Qt::AlignTop));
                     return true;
                 }
         }

@@ -168,11 +168,14 @@ public:
 
     [[nodiscard]] QPointF coords() const { return QPointF(mKey, mValue); }
 
-    [[nodiscard]] qcp::HandleFor<QCPAxis> keyAxis() const { return qcp::HandleFor<QCPAxis>(mKeyAxis.data()); }
+    [[nodiscard]] qcp::HandleFor<QCPAxis> keyAxis() const
+    {
+        return qcp::makeHandle<qcp::HandleFor<QCPAxis>>(mKeyAxis);
+    }
 
     [[nodiscard]] qcp::HandleFor<QCPAxis> valueAxis() const
     {
-        return qcp::HandleFor<QCPAxis>(mValueAxis.data());
+        return qcp::makeHandle<qcp::HandleFor<QCPAxis>>(mValueAxis);
     }
 
     [[nodiscard]] QCPAxisRectOps<QCPAxisRect> axisRect() const;
@@ -218,8 +221,8 @@ protected:
     // property members:
     PositionType mPositionTypeX, mPositionTypeY;
     //! The frame the plot-coordinate slots map through, when the position has one.
-    QPointer<QCPCoordinateSystem> mSystem;
-    QPointer<QCPArea> mArea;
+    QCPHandle<QCPCoordinateSystem> mSystem;
+    QCPHandle<QCPArea> mArea;
     double mKey, mValue;
     QCPItemAnchor *mParentAnchorX, *mParentAnchorY;
 
@@ -237,8 +240,8 @@ private:
     // cartesian system, the pair is its projection; with no system, the unresolved pair (a one-axis
     // position keeps its axis, 4i R-2); null on any other system. The rect is the area as an axis
     // rect, null on any other area. Only setSystem, setAxes and setArea write them.
-    QPointer<QCPAxis> mKeyAxis, mValueAxis;
-    QPointer<QCPAxisRect> mAxisRect;
+    QCPHandle<QCPAxis> mKeyAxis, mValueAxis;
+    QCPHandle<QCPAxisRect> mAxisRect;
     //! The pixels a QCP::DataOffset adds to its data point, zero otherwise. Only set() writes it:
     //! every setter that speaks about the coordinates alone clears it, because the 2.x slots hold a
     //! data point and nothing else. The tracer's silent coordinate write keeps it, for the same
@@ -246,8 +249,8 @@ private:
     QCP::PixelOffset mPixelOffset;
     // K8: the per-item-per-frame paths read the frame raw instead of building a handle per
     // position. keyAxisRaw and valueAxisRaw are inline; the other three are out of line.
-    [[nodiscard]] QCPAxis* keyAxisRaw() const { return mKeyAxis.data(); }
-    [[nodiscard]] QCPAxis* valueAxisRaw() const { return mValueAxis.data(); }
+    [[nodiscard]] QCPAxis* keyAxisRaw() const { return mKeyAxis.get(); }
+    [[nodiscard]] QCPAxis* valueAxisRaw() const { return mValueAxis.get(); }
     [[nodiscard]] QCPItemAnchor* parentAnchorXRaw() const { return mParentAnchorX; }
     [[nodiscard]] QCPItemAnchor* parentAnchorYRaw() const { return mParentAnchorY; }
     //! The handle of \a anchor, owned by the item the anchor belongs to, not by this position's.
@@ -408,7 +411,7 @@ signals:
 protected:
     // property members:
     bool mClipToAxisRect;
-    QPointer<QCPArea> mClipArea;
+    QCPHandle<QCPArea> mClipArea;
     QList<QCPItemPosition*> mPositions;
     QList<QCPItemAnchor*> mAnchors;
     bool mSelectable, mSelected;
