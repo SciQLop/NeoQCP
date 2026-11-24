@@ -559,7 +559,7 @@ void MainWindow::genLayoutsystem_AddingLegendTitle()
   customPlot->addGraph()->setName("Efficiency");
   // create and prepare a text layout element:
   QCPTextElement *legendTitle = new QCPTextElement(customPlot);
-  legendTitle->setLayer(customPlot->legend->layer()); // place text element on same layer as legend, or it ends up below legend
+  (void)legendTitle->setLayer(customPlot->legend->layer()); // place text element on same layer as legend, or it ends up below legend
   legendTitle->setText("Engine Status");
   legendTitle->setFont(QFont("sans", 7, QFont::Bold));
   // then we add it to the QCPLegend (which is a subclass of QCPLayoutGrid):
