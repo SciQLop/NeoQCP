@@ -133,7 +133,7 @@ void MainWindow::selectionChanged()
   const auto graphs = ax->graphs();
   for (const auto &graph : graphs)
   {
-    QCPPlottableLegendItem *item = ui->customPlot->legend->itemWithPlottable(graph.get());
+    QCPPlottableLegendItem *item = ui->customPlot->legend->itemWithPlottable(graph).get();
     if (item->selected() || graph->selected())
     {
       item->setSelected(true);
