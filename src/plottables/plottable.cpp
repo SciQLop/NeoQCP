@@ -1402,7 +1402,8 @@ QVector<double> QCPPlottable::stickyDataRange(QCPDrawnSide side) const
 
 /*! \overload
 
-  Adds this plottable to the specified \a legend.
+  Adds this plottable to the specified \a legend. An empty or dead handle is misuse and adds
+  nothing; the argument-less overload names the plot's legend.
 
   Creates a QCPPlottableLegendItem which is inserted into the legend. Returns true on success, i.e.
   when the legend exists and a legend item associated with this plottable isn't already in the
@@ -1416,7 +1417,8 @@ QVector<double> QCPPlottable::stickyDataRange(QCPDrawnSide side) const
 */
 bool QCPPlottable::addToLegend(const QCPHandle<QCPLegend>& legend)
 {
-    QCP_CHECK_OR_RETURN(legend.isUnset() || legend, "the legend handle is dead", false);
+    QCP_CHECK_OR_RETURN(!legend.isUnset(), "no legend given", false);
+    QCP_CHECK_OR_RETURN(legend, "the legend handle is dead", false);
     return doAddToLegend(legend.get());
 }
 

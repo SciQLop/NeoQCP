@@ -74,6 +74,7 @@ private slots:
     void anEmptyTakeSaysWhatIsMissing();
     void anOccupiedCellIsReportedOnce();
     void aHandleOfADeletedPartStaysDead();
+    void anEmptyLegendIsNotTheDefaultOne();
     void aGraphDataSourceHandleFollowsItsData();
     void aColourMap2SourceHandleFollowsItsData();
     void aHistogram2DSourceHandleFollowsItsData();

@@ -2092,6 +2092,25 @@ void TestHandle::aHandleOfADeletedPartStaysDead()
     QVERIFY(!plot.xAxis->gridIfExists().isUnset());
 }
 
+void TestHandle::anEmptyLegendIsNotTheDefaultOne()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    auto graph = plot.add<QCPGraph>();
+    const int rows = plot.legend->itemCount();
+
+    QVERIFY(!graph->addToLegend(QCPHandle<QCPLegend>()));
+    QCOMPARE(plot.legend->itemCount(), rows);
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(test_misuse::calls[0].what, std::string("no legend given"));
+
+    QVERIFY(graph->removeFromLegend());
+    QCOMPARE(plot.legend->itemCount(), rows - 1);
+    QVERIFY2(graph->addToLegend(), "the argument-less form names the plot's legend");
+    QCOMPARE(plot.legend->itemCount(), rows);
+}
+
 void TestHandle::aGraphDataSourceHandleFollowsItsData()
 {
     test_misuse::calls.clear();
