@@ -1493,6 +1493,14 @@ QCP::Interaction QCPLegendItem::selectionCategory() const
 void QCPLegend::parentPlotInitialized(QCustomPlot* parentPlot)
 {
     QCPLayoutGrid::parentPlotInitialized(parentPlot);
+    // A legend comes back where a fresh one lands, its rows with it.
+    if (parentPlot)
+        if (const QCPHandle<QCPLayer> legendLayer = parentPlot->layer(QLatin1String("legend")))
+        {
+            QCP_CHECK(setLayer(legendLayer), "the legend cannot join the legend layer");
+            for (QCPLayoutElement* row : elements(false))
+                QCP_CHECK(row->setLayer(legendLayer), "a legend row cannot join the legend layer");
+        }
     if (parentPlot && !parentPlot->legend)
         parentPlot->legend = this;
     if (parentPlot && !mTitle && !mPendingTitle.isEmpty())

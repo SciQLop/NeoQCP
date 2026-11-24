@@ -4287,6 +4287,26 @@ void TestHandle::aTakenLegendComesBackWithLiveRows()
              "a row of a legend that joined the plot with its grid is hit");
 }
 
+void TestHandle::aTakenLegendComesBackOnTheLegendLayer()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    const QCPHandle<QCPGraph> graph = plot.addGraph();
+    graph->setName("a row on the layer a fresh legend gets");
+    plot.legend->setVisible(true);
+    const QCPHandle<QCPLayoutGrid> grid = plot.plotLayout();
+    std::unique_ptr<QCPLayoutElement> taken
+        = plot.axisRect()->insetLayout()->take(QCPHandle<QCPLayoutElement>(plot.legend));
+    QVERIFY(taken);
+    QVERIFY(grid->addElement(1, 0, std::move(taken)));
+    QCOMPARE(gMisuses, 0);
+
+    QCOMPARE(plot.legend->layer().get(), plot.layer(QLatin1String("legend")).get());
+    const QCPHandle<QCPLegendItem> row = plot.legend->item(0);
+    QVERIFY(row);
+    QCOMPARE(row->layer().get(), plot.layer(QLatin1String("legend")).get());
+}
+
 void TestHandle::aUniquePtrMoveCannotMakeAnElementItsOwnAncestor()
 {
     gMisuses = 0;

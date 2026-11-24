@@ -136,5 +136,6 @@ private slots:
     void aClearedMemberReadsUnset();
     void aTakenLegendDoesNotMoveByHandle();
     void aTakenLegendComesBackWithLiveRows();
+    void aTakenLegendComesBackOnTheLegendLayer();
     void aUniquePtrMoveCannotMakeAnElementItsOwnAncestor();
 };
