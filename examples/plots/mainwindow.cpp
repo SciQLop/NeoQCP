@@ -1026,14 +1026,18 @@ void MainWindow::setupAdvancedAxesDemo(QCustomPlot *customPlot)
   wideAxisRect->axis(QCPAxis::atRight, 0)->setTickLabels(true);
   wideAxisRect->addAxis(QCPAxis::atLeft)->setTickLabelColor(QColor("#6050F8")); // add an extra axis on the left and color its numbers
   QCPLayoutGrid *subLayout = new QCPLayoutGrid;
-  customPlot->plotLayout()->addElement(0, 0, wideAxisRect); // insert axis rect in first row
-  customPlot->plotLayout()->addElement(1, 0, subLayout); // sub layout in second row (grid layout will grow accordingly)
+  // insert axis rect in first row
+  static_cast<void>(
+      customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(wideAxisRect)));
+  // sub layout in second row (grid layout will grow accordingly)
+  static_cast<void>(
+      customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPLayoutGrid>(subLayout)));
   //customPlot->plotLayout()->setRowStretchFactor(1, 2);
   // prepare axis rects that will be placed in the sublayout:
   QCPAxisRect *subRectLeft = new QCPAxisRect(customPlot, false); // false means to not setup default axes
   QCPAxisRect *subRectRight = new QCPAxisRect(customPlot, false);
-  subLayout->addElement(0, 0, subRectLeft);
-  subLayout->addElement(0, 1, subRectRight);
+  static_cast<void>(subLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(subRectLeft)));
+  static_cast<void>(subLayout->addElement(0, 1, std::unique_ptr<QCPAxisRect>(subRectRight)));
   subRectRight->setMaximumSize(100, 100); // make bottom right axis rect size fixed 100x100
   subRectRight->setMinimumSize(100, 100); // make bottom right axis rect size fixed 100x100
   // setup axes in sub layout axis rects:
@@ -1244,7 +1248,8 @@ void MainWindow::setupPolarPlotDemo(QCustomPlot *customPlot)
   
   customPlot->plotLayout()->clear();
   QCPPolarArea *area = new QCPPolarArea(customPlot);
-  customPlot->plotLayout()->addElement(0, 0, area);
+  static_cast<void>(
+      customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
   QCPPolarAxisAngular *angularAxis = area->angularAxis();
   /* This is how we could set the angular axis to show pi symbols instead of degree numbers:
   auto ticker = QSharedPointer<QCPAxisTickerPi>::create();
