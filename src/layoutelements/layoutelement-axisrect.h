@@ -299,7 +299,7 @@ public:
     QCPColorMap2Ops<QCPColorMap2, void> colorMap(const X& x, const Y& y, const Z& z,
                                                  const QCPColorMapOptions& options = { });
 
-    qcp::HandleFor<QCPAxis> addAxis(QCPAxis::AxisType type, QCPAxis* axis = nullptr);
+    qcp::HandleFor<QCPAxis> addAxis(QCPAxis::AxisType type);
     QList<qcp::HandleFor<QCPAxis>> addAxes(QCPAxis::AxisTypes types);
     bool removeAxis(const QCPHandle<QCPAxis>& axis);
 

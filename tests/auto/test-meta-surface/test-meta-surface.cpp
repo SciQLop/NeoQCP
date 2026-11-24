@@ -1916,7 +1916,6 @@ struct Deleting
     bool deletesSender = false; // the slot deletes the object that signals, not the plot
 };
 
-QCPAxis* unlistedAxis = nullptr; // made by one row's arm, listed by its write
 // Taken by one row's arm, given back by its write.
 std::unique_ptr<QCPItemText> pendingItem;
 std::unique_ptr<QCPGraph> pendingGraph;
@@ -2003,13 +2002,6 @@ const QVector<Deleting>& deletingWriters()
               taken = plot.take(
                   QCPHandle<QCPItemLine>(qobject_cast<QCPItemLine*>(plot.item(0).get())));
           } },
-        { "QCPAxisRect::addAxis(an existing axis)",
-          [](QCustomPlot& plot)
-          {
-              unlistedAxis = new QCPAxis(plot.axisRect().get(), QCPAxis::atBottom);
-              return std::pair<QObject*, const char*>(unlistedAxis, "lowerEnding");
-          },
-          [](QCustomPlot& plot) { plot.axisRect()->addAxis(QCPAxis::atBottom, unlistedAxis); } },
         { "QCPAxisRect::removeAxis",
           [](QCustomPlot& plot)
           {

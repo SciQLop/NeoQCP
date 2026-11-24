@@ -662,18 +662,9 @@ QCPRatioTransform QCPAxisRect::ratioTransform() const
 }
 
 /*!
-  Adds a new axis to the axis rect side specified with \a type, and returns it. If \a axis is 0, a
-  new QCPAxis instance is created internally. QCustomPlot owns the returned axis, so if you want to
-  remove an axis, use \ref removeAxis instead of deleting it manually.
-
-  You may inject QCPAxis instances (or subclasses of QCPAxis) by setting \a axis to an axis that was
-  previously created outside QCustomPlot. It is important to note that QCustomPlot takes ownership
-  of the axis, so you may not delete it afterwards. Further, the \a axis must have been created
-  with this axis rect as parent and with the same axis type as specified in \a type. If this is not
-  the case, a debug output is generated, the axis is not added, and the method returns \c nullptr.
-
-  This method can not be used to move \a axis between axis rects. The same \a axis instance must
-  not be added multiple times to the same or different axis rects.
+  Adds a new axis to the axis rect side specified with \a type, and returns it. QCustomPlot owns the
+  returned axis, so if you want to remove an axis, use \ref removeAxis instead of deleting it
+  manually.
 
   If an axis rect side already contains one or more axes, the lower and upper endings of the new
   axis (\ref QCPAxis::setLowerEnding, \ref QCPAxis::setUpperEnding) are set to \ref
@@ -681,35 +672,10 @@ QCPRatioTransform QCPAxisRect::ratioTransform() const
 
   \see addAxes, setFrame
 */
-qcp::HandleFor<QCPAxis> QCPAxisRect::addAxis(QCPAxis::AxisType type, QCPAxis* axis)
+qcp::HandleFor<QCPAxis> QCPAxisRect::addAxis(QCPAxis::AxisType type)
 {
     QCP_CHECK_OR_RETURN(!beingDestroyed(mParentPlot), "the plot is being destroyed", { });
-    QCPAxis* newAxis = axis;
-    if (!newAxis)
-    {
-        newAxis = new QCPAxis(this, type);
-    }
-    else // user provided existing axis instance, do some sanity checks
-    {
-        if (newAxis->axisType() != type)
-        {
-            qDebug() << Q_FUNC_INFO
-                     << "passed axis has different axis type than specified in type parameter";
-            return { };
-        }
-        if (newAxis->axisRect() != this)
-        {
-            qDebug() << Q_FUNC_INFO
-                     << "passed axis doesn't have this axis rect as parent axis rect";
-            return { };
-        }
-        if (axesRaw().contains(newAxis))
-        {
-            qDebug() << Q_FUNC_INFO << "passed axis is already owned by this axis rect";
-            return { };
-        }
-    }
-    // A user-made axis may have listeners: its ending signals wait until it is listed.
+    QCPAxis* newAxis = new QCPAxis(this, type);
     const QCPEmissionScope scope(mParentPlot);
     if (!mAxes[type].isEmpty()) // multiple axes on one side, add half-bar axis ending to additional
                                 // axes with offset
