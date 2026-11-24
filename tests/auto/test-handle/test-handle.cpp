@@ -3386,6 +3386,23 @@ constexpr bool aPlottableGroupTakesNoRawMember()
         group.removeMember(plottable);
     };
 }
+
+//! A polar area that lists its radial axes.
+template <typename Area>
+constexpr bool aPolarAreaTakesNoRawRadialAxis()
+{
+    return !requires(Area& area, QCPPolarAxisRadial* axis) {
+        area.addRadialAxis(axis);
+        area.removeRadialAxis(axis);
+    };
+}
+
+//! A polar grid, drawn against a radial axis.
+template <typename Grid>
+constexpr bool aPolarGridTakesNoRawRadialAxis()
+{
+    return !requires(Grid& grid, QCPPolarAxisRadial* axis) { grid.setRadialAxis(axis); };
+}
 } // namespace
 
 void TestHandle::anErrorBarsAndAGroupTakeHandles()
@@ -3428,4 +3445,56 @@ void TestHandle::anErrorBarsAndAGroupTakeHandles()
     group->removeMember(graph);
     QCOMPARE(group->members().size(), 0);
     QCOMPARE(gMisuses, 3);
+}
+
+void TestHandle::thePolarAxesTakeHandles()
+{
+    static_assert(aPolarAreaTakesNoRawRadialAxis<QCPPolarArea>(),
+                  "a polar area lists radial axis handles");
+    static_assert(aPolarGridTakesNoRawRadialAxis<QCPPolarGrid>(),
+                  "a polar grid names its radial axis by a handle");
+
+    QCustomPlot plot;
+    plot.plotLayout()->clear();
+    QCPPolarArea* const area = new QCPPolarArea(&plot);
+    plot.plotLayout()->addElement(0, 0, area);
+    const int axesBefore = area->radialAxisCount();
+    QCPHandle<QCPPolarAxisRadial> deadRadial;
+    {
+        const auto other = std::make_unique<QCustomPlot>();
+        other->plotLayout()->clear();
+        auto* const otherArea = new QCPPolarArea(other.get());
+        other->plotLayout()->addElement(0, 0, otherArea);
+        deadRadial = otherArea->radialAxis().get();
+    }
+    QVERIFY(!deadRadial);
+
+    QVERIFY(!area->addRadialAxis(deadRadial));
+    QCOMPARE(gMisuses, 1);
+    QCOMPARE(area->radialAxisCount(), axesBefore);
+
+    QVERIFY(!area->removeRadialAxis(deadRadial));
+    QCOMPARE(gMisuses, 2);
+    QCOMPARE(area->radialAxisCount(), axesBefore);
+
+    QVERIFY(!area->removeRadialAxis(QCPHandle<QCPPolarAxisRadial>()));
+    QCOMPARE(gMisuses, 3);
+    QCOMPARE(area->radialAxisCount(), axesBefore);
+
+    const QCPPolarAxisRadial* const gridAxisBefore = area->grid()->radialAxis().get();
+    area->grid()->setRadialAxis(deadRadial);
+    QCOMPARE(gMisuses, 4);
+    QVERIFY2(area->grid()->radialAxis() == gridAxisBefore, "a dead handle leaves the grid axis");
+
+    const auto added = area->addRadialAxis();
+    QVERIFY(added);
+    QCOMPARE(area->radialAxisCount(), axesBefore + 1);
+    QCOMPARE(gMisuses, 4);
+
+    area->grid()->setRadialAxis(nullptr);
+    QVERIFY(!area->grid()->radialAxis());
+    QCOMPARE(gMisuses, 4);
+
+    QVERIFY(area->removeRadialAxis(added));
+    QCOMPARE(area->radialAxisCount(), axesBefore);
 }

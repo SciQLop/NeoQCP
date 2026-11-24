@@ -2240,7 +2240,7 @@ const QVector<Deleting>& deletingWriters()
           [](QCustomPlot& plot)
           {
               QCPPolarArea* area = plot.findChild<QCPPolarArea*>();
-              (void)area->removeRadialAxis(area->radialAxes().last().get());
+              (void)area->removeRadialAxis(area->radialAxes().last());
           },
           true },
         { "deleting a polar area",

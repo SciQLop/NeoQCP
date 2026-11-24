@@ -865,7 +865,7 @@ void TestQCustomPlot::radialDragSlotRemovingARadialAxisKeepsTheOthersBaselines()
   QList<QCPPolarAxisRadial*> radials;
   auto* area = polarPlot(mPlot, radials);
   onFirstRangeChange(radials[0], area, [area, first = radials[0]] {
-    area->removeRadialAxis(first);
+    area->removeRadialAxis(QCPHandle<QCPPolarAxisRadial>(first));
   });
   dragRadially(mPlot, area);
   QCOMPARE(area->radialAxisCount(), 2);
@@ -891,7 +891,7 @@ void TestQCustomPlot::radialWheelSlotRemovingARadialAxisZoomsTheOthers()
   QList<QCPPolarAxisRadial*> radials;
   auto* area = polarPlot(mPlot, radials);
   onFirstRangeChange(radials[0], area, [area, first = radials[0]] {
-    area->removeRadialAxis(first);
+    area->removeRadialAxis(QCPHandle<QCPPolarAxisRadial>(first));
   });
   wheelOnPolar(mPlot, area);
   QCOMPARE(area->radialAxisCount(), 2);

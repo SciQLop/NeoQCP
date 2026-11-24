@@ -114,4 +114,5 @@ private slots:
     void aBarsGroupTakesHandles();
     void aColorMappedTakesHandles();
     void anErrorBarsAndAGroupTakeHandles();
+    void thePolarAxesTakeHandles();
 };

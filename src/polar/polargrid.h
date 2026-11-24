@@ -39,7 +39,8 @@ class QCP_LIB_DECL QCPPolarGrid : public QCPLayerable
     Q_OBJECT
     /// \cond INCLUDE_QPROPERTIES
     Q_PROPERTY(
-        QCPPolarAxisRadial* radialAxis READ radialAxis WRITE setRadialAxis NOTIFY radialAxisChanged)
+        QCPPolarAxisRadial* radialAxis READ radialAxisRaw WRITE setRadialAxisRaw NOTIFY
+            radialAxisChanged)
     Q_PROPERTY(GridTypes type READ type WRITE setType NOTIFY typeChanged)
     Q_PROPERTY(
         GridTypes subGridType READ subGridType WRITE setSubGridType NOTIFY subGridTypeChanged)
@@ -107,7 +108,7 @@ public:
     QPen radialZeroLinePen() const { return mRadialZeroLinePen; }
 
     // setters:
-    void setRadialAxis(QCPPolarAxisRadial* axis);
+    void setRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axis);
     void setType(GridTypes type);
     void setSubGridType(GridTypes type);
     void setAntialiasedSubGrid(bool enabled);
@@ -154,6 +155,14 @@ protected:
 
 private:
     Q_DISABLE_COPY_MOVE(QCPPolarGrid)
+
+    // What the Q_PROPERTY READs and WRITEs name: Qt's property system hands a pointer, the public
+    // setter takes a handle and refuses a dead one.
+    QCPPolarAxisRadial* radialAxisRaw() const { return mRadialAxis.data(); }
+    void setRadialAxisRaw(QCPPolarAxisRadial* axis)
+    {
+        setRadialAxis(QCPHandle<QCPPolarAxisRadial>(axis));
+    }
 };
 
 Q_DECLARE_OPERATORS_FOR_FLAGS(QCPPolarGrid::GridTypes)

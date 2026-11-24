@@ -141,8 +141,10 @@ QCPPolarGrid::~QCPPolarGrid()
         mArea->mGrid = nullptr;
 }
 
-void QCPPolarGrid::setRadialAxis(QCPPolarAxisRadial* axis)
+void QCPPolarGrid::setRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axisHandle)
 {
+    QCP_CHECK_OR_RETURN(axisHandle.isUnset() || axisHandle, "the radial axis handle is dead");
+    QCPPolarAxisRadial* const axis = axisHandle.get();
     if (axis == mRadialAxis)
         return;
     update();

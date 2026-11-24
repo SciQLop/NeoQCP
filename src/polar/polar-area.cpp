@@ -96,7 +96,7 @@ QCPPolarArea::~QCPPolarArea()
 
     const QList<QCPPolarAxisRadial*> axes = mRadialAxes;
     for (QCPPolarAxisRadial* axis : axes)
-        removeRadialAxis(axis);
+        removeRadialAxisRaw(axis);
 
     // The axes are the plot's children, not the area's: they go with the area whose geometry they
     // draw, or they would reach back into it once it is gone.
@@ -177,8 +177,11 @@ QCPPolarGridOps<QCPPolarGrid> QCPPolarArea::grid() const
 
   Returns a null pointer if \a axis does not belong to this area, or already is in it.
 */
-QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(QCPPolarAxisRadial* axis)
+QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(
+    const QCPHandle<QCPPolarAxisRadial>& axisHandle)
 {
+    QCP_CHECK_OR_RETURN(axisHandle.isUnset() || axisHandle, "the radial axis handle is dead", {});
+    QCPPolarAxisRadial* const axis = axisHandle.get();
     if (!axis)
     {
         const auto newAxis = new QCPPolarAxisRadial(this);
@@ -204,7 +207,14 @@ QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(QCPPolarAx
 /*!
   Removes the given radial axis from this area and deletes it. Returns whether it was found.
 */
-bool QCPPolarArea::removeRadialAxis(QCPPolarAxisRadial* axis)
+bool QCPPolarArea::removeRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axisHandle)
+{
+    QCP_CHECK_OR_RETURN(!axisHandle.isUnset(), "no radial axis given", false);
+    QCP_CHECK_OR_RETURN(axisHandle, "the radial axis handle is dead", false);
+    return removeRadialAxisRaw(axisHandle.get());
+}
+
+bool QCPPolarArea::removeRadialAxisRaw(QCPPolarAxisRadial* axis)
 {
     if (mRadialAxes.contains(axis))
     {

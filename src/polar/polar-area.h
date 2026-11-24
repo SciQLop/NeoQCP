@@ -85,8 +85,9 @@ public:
     QList<QCPPolarGraphOps<QCPPolarGraph>> graphs() const;
 
     // non-property methods:
-    QCPPolarAxisRadialOps<QCPPolarAxisRadial> addRadialAxis(QCPPolarAxisRadial* axis = nullptr);
-    bool removeRadialAxis(QCPPolarAxisRadial* axis);
+    QCPPolarAxisRadialOps<QCPPolarAxisRadial> addRadialAxis(
+        const QCPHandle<QCPPolarAxisRadial>& axis = {});
+    bool removeRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axis);
     void rescale(bool onlyVisiblePlottables = true);
 
     void setRangeZoomFactor(double factor);
@@ -174,6 +175,9 @@ private:
 
     // The polar graphs raw: rescale() walks them, and graphs() wraps them once.
     QList<QCPPolarGraph*> graphsRaw() const;
+
+    // The teardown path: the destructor unlists the axes it is about to delete.
+    bool removeRadialAxisRaw(QCPPolarAxisRadial* axis);
 
     friend class QCustomPlot;
     friend class QCPPolarAxisAngular;
