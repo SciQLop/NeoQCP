@@ -251,7 +251,7 @@ void TestSignalDelivery::deleteAxisRectWhoseSlotDeletesPlot()
     auto* plot = plotWithGraph();
     const QPointer<QCustomPlot> alive(plot);
     auto* rect = new QCPAxisRect(plot);
-    plot->plotLayout()->addElement(1, 0, rect);
+    plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect));
     QCPGraph* graph = plot->graph(0);
     connect(rect->axis(QCPAxis::atBottom), &QObject::destroyed, plot,
             [plot, graph] { graph->setLayer(plot->layer(QStringLiteral("axes"))); });
@@ -829,7 +829,7 @@ void TestSignalDelivery::colorMapGradientSlotDeletingThePlot()
     plot->yAxis->setRange(0, 10);
     auto* map = plot->add<QCPColorMap>().get();
     auto* scale = new QCPColorScale(plot);
-    plot->plotLayout()->addElement(0, 1, scale);
+    plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale));
 
     const QPointer<QCustomPlot> alive(plot);
     int scaleGradients = 0;

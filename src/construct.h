@@ -95,10 +95,13 @@ struct Construct<T>
                       "(a legend is created by the plot)");
         if (!detail::plotIsUsable(plot) || !detail::cellIsNearTheGrid(*plot.plotLayout(), row, column))
             return Handle{};
-        auto element = std::make_unique<T>(&plot, std::forward<Args>(ctorArgs)...);
-        QCP_CHECK_OR_RETURN(plot.plotLayout()->addElement(row, column, element.get()),
+        QCP_CHECK_OR_RETURN(!plot.plotLayout()->hasElement(row, column),
                             "that cell of the plot layout is taken", Handle{});
-        return makeHandle<Handle>(element.release());
+        auto element = std::make_unique<T>(&plot, std::forward<Args>(ctorArgs)...);
+        const QCPHandle<QCPLayoutElement> placed
+            = plot.plotLayout()->addElement(row, column, std::move(element));
+        QCP_CHECK_OR_RETURN(placed, "that cell of the plot layout is taken", Handle{});
+        return makeHandle<Handle>(static_cast<T*>(placed.get()));
     }
 };
 

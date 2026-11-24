@@ -487,7 +487,7 @@ void TestItemIndex::anItemOnAPolarSystemIsAlwaysACandidate()
     plot.resize(400, 300);
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, area);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     plot.replot();
@@ -593,7 +593,7 @@ void TestItemIndex::aRetargetedItemFollowsItsNewArea()
     plot.replot(); // the layer learns the cartesian frames
 
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(1, 0, area);
+    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     plot.replot();

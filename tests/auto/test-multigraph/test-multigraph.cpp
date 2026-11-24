@@ -388,7 +388,7 @@ void TestMultiGraph::addDataOnAUserSystemRedrawsWithoutPipeline()
     mPlot->setBackground(QBrush(Qt::white));
     mPlot->plotLayout()->clear();
     auto* rect = new SkewRect(mPlot);
-    mPlot->plotLayout()->addElement(0, 0, rect);
+    mPlot->plotLayout()->addElement(0, 0, std::unique_ptr<SkewRect>(rect));
     rect->axis(QCPAxis::atBottom)->setRange(0, 10);
     rect->axis(QCPAxis::atLeft)->setRange(0, 10);
     mPlot->replot();
@@ -442,7 +442,7 @@ void TestMultiGraph::theDataSpaceLineMeasuresItsGapsInTheFrameItDrawsIn()
     mPlot->setBackground(QBrush(Qt::white));
     mPlot->plotLayout()->clear();
     auto* rect = new SkewRect(mPlot);
-    mPlot->plotLayout()->addElement(0, 0, rect);
+    mPlot->plotLayout()->addElement(0, 0, std::unique_ptr<SkewRect>(rect));
     QCPAxis* keyAxis = rect->axis(QCPAxis::atBottom);
     QCPAxis* valueAxis = rect->axis(QCPAxis::atLeft);
     const QCPScale scale = QCPScale::symlog(2);
@@ -496,8 +496,8 @@ void TestMultiGraph::aSourceStagedInDataSpaceGetsAPipelineJobAfterReturningToCar
     mPlot->plotLayout()->clear();
     auto* skew = new SkewRect(mPlot);
     auto* cartesian = new QCPAxisRect(mPlot);
-    mPlot->plotLayout()->addElement(0, 0, skew);
-    mPlot->plotLayout()->addElement(1, 0, cartesian);
+    mPlot->plotLayout()->addElement(0, 0, std::unique_ptr<SkewRect>(skew));
+    mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(cartesian));
     for (QCPAxisRect* rect : {static_cast<QCPAxisRect*>(skew), cartesian})
     {
         rect->axis(QCPAxis::atBottom)->setRange(0, 200'000);
@@ -809,8 +809,8 @@ void TestMultiGraph::aSwapStagedBeforeASystemSwitchShowsOnTheUserSystem()
     mPlot->plotLayout()->clear();
     auto* skew = new SkewRect(mPlot);
     auto* cartesian = new QCPAxisRect(mPlot);
-    mPlot->plotLayout()->addElement(0, 0, skew);
-    mPlot->plotLayout()->addElement(1, 0, cartesian);
+    mPlot->plotLayout()->addElement(0, 0, std::unique_ptr<SkewRect>(skew));
+    mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(cartesian));
     for (QCPAxisRect* rect : {static_cast<QCPAxisRect*>(skew), cartesian})
     {
         rect->axis(QCPAxis::atBottom)->setRange(0, 200'000);
@@ -3883,7 +3883,7 @@ void TestMultiGraph::aFillToAGraphOfAnotherSystemIsAMisuse()
     MisuseScope misuse;
     FillPair pair = twoGraphs(mPlot, {0, 1}, {1, 1}, {2, 2});
     auto* otherRect = new QCPAxisRect(mPlot);
-    mPlot->plotLayout()->addElement(1, 0, otherRect);
+    mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(otherRect));
     auto* other = otherRect->axis(QCPAxis::atBottom)->axisRect()->add<QCPGraph>(
             otherRect->axis(QCPAxis::atBottom), otherRect->axis(QCPAxis::atLeft)).get();
     other->setData(std::vector<double>{0, 1}, std::vector<std::vector<double>>{{2, 2}});
@@ -3954,7 +3954,7 @@ void TestMultiGraph::aPartnerMovedToAnotherSystemDrawsNoBand()
     QVERIFY2(isBlue(renderOf(mPlot).pixelColor(pixelOf(mPlot, 1, 1.5))), "the band is not drawn");
 
     auto* otherRect = new QCPAxisRect(mPlot);
-    mPlot->plotLayout()->addElement(1, 0, otherRect);
+    mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(otherRect));
     pair.partner->setSystem(QCPHandle<QCPCoordinateSystem>(otherRect->system(otherRect->axis(QCPAxis::atBottom),
                                               otherRect->axis(QCPAxis::atLeft))));
     QVERIFY2(!draws(renderOf(mPlot), mPlot->axisRect()->rect(), isBlue),

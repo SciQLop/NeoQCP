@@ -39,7 +39,7 @@ void TestOwnership::draw()
 QCPLegend* TestOwnership::addSecondLegend()
 {
     auto* second = new QCPLegend;
-    mPlot->axisRect()->insetLayout()->addElement(second, Qt::AlignLeft | Qt::AlignBottom);
+    mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(second), Qt::AlignLeft | Qt::AlignBottom);
     return second;
 }
 
@@ -505,7 +505,7 @@ void TestOwnership::plottablesOfAnotherRectAfterAxisRemoval()
     mPlot->setInteractions(QCP::iSelectPlottables | QCP::iSelectItems);
     mPlot->setSelectionRectMode(QCP::srmSelect);
     auto* second = new QCPAxisRect(mPlot);
-    mPlot->plotLayout()->addElement(1, 0, second);
+    mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(second));
     auto* graph
         = second->axis(QCPAxis::atBottom)
               ->axisRect()
@@ -720,7 +720,7 @@ void TestOwnership::deleteColorScaleOfMap()
         for (int y = 0; y < 4; ++y)
             map->data()->setCell(x, y, x + y);
     auto* scale = new QCPColorScale(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, scale);
+    mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale));
     map->setColorScale(QCPHandle<QCPColorScale>(scale));
     map->rescaleDataRange();
     draw();
@@ -771,7 +771,7 @@ void TestOwnership::polarRemoveGraphUnlistsFirst()
 {
     mPlot->plotLayout()->clear();
     auto* area = new QCPPolarArea(mPlot);
-    mPlot->plotLayout()->addElement(0, 0, area);
+    mPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
     auto* first = area->add<QCPPolarGraph>().get();
     auto* second = area->add<QCPPolarGraph>().get();
     first->setData(QVector<double> { 0, 90 }, QVector<double> { 1, 2 });
@@ -911,7 +911,7 @@ void TestOwnership::intervalsWithoutLaneLayout()
 void TestOwnership::deletePolarGraphInLegend()
 {
     auto* area = new QCPPolarArea(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, area);
+    mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(area));
     const int rows = mPlot->legend->itemCount();
     auto* graph = area->add<QCPPolarGraph>().get();
     graph->setName("polar");
@@ -963,8 +963,8 @@ void TestOwnership::deletePolarAreaWithGraphs()
 {
     auto* area = new QCPPolarArea(mPlot);
     auto* other = new QCPPolarArea(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, area);
-    mPlot->plotLayout()->addElement(0, 2, other);
+    mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(area));
+    mPlot->plotLayout()->addElement(0, 2, std::unique_ptr<QCPPolarArea>(other));
     auto* survivor = area->add<QCPPolarGraph>().get();
     survivor->setData(QVector<double> { 0, 90 }, QVector<double> { 1, 2 });
     auto* moved = area->add<QCPPolarGraph>().get();
@@ -982,7 +982,7 @@ void TestOwnership::deletePolarAreaWithGraphs()
 
     auto* plot = new QCustomPlot;
     auto* held = new QCPPolarArea(plot);
-    plot->plotLayout()->addElement(0, 1, held);
+    plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(held));
     held->add<QCPPolarGraph>().get();
     delete plot;
 }
@@ -991,8 +991,8 @@ void TestOwnership::movePolarGraphKeepsOneLegendRow()
 {
     auto* area = new QCPPolarArea(mPlot);
     auto* other = new QCPPolarArea(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, area);
-    mPlot->plotLayout()->addElement(0, 2, other);
+    mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(area));
+    mPlot->plotLayout()->addElement(0, 2, std::unique_ptr<QCPPolarArea>(other));
     auto* graph = area->add<QCPPolarGraph>().get();
     const int rows = mPlot->legend->itemCount();
 

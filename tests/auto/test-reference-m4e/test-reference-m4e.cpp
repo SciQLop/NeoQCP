@@ -383,7 +383,7 @@ QCPPolarArea* polarArea(QCustomPlot& plot)
 {
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, area);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
     return area;
 }
 
@@ -485,7 +485,7 @@ QImage polarScene(const char* kind)
                 plot.plotLayout()->insertRow(0);
                 plot.plotLayout()->addElement(
                     0, 0,
-                    new QCPTextElement(
+                    std::make_unique<QCPTextElement>(
                         &plot, QStringLiteral("16-element array: uniform (blue), Hann taper (red)"),
                         qcp::test::referenceFont(11)));
             }
@@ -589,7 +589,7 @@ QImage userSystemMultiGraphScene()
         {
             plot.plotLayout()->clear();
             auto* rect = new SkewRect(&plot);
-            plot.plotLayout()->addElement(0, 0, rect);
+            plot.plotLayout()->addElement(0, 0, std::unique_ptr<SkewRect>(rect));
             rect->setShear(0.5);
             QFont font = qcp::test::referenceFont();
             font.setPixelSize(10);
@@ -635,7 +635,7 @@ QImage userSystemSkewScene()
         {
             plot.plotLayout()->clear();
             auto* rect = new SkewRect(&plot);
-            plot.plotLayout()->addElement(0, 0, rect);
+            plot.plotLayout()->addElement(0, 0, std::unique_ptr<SkewRect>(rect));
             rect->setShear(0.5);
             QFont font = qcp::test::referenceFont();
             font.setPixelSize(10);

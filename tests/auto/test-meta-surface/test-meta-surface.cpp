@@ -151,14 +151,14 @@ QCPBars* barsOn(QCustomPlot& plot)
 QCPTextElement* textOn(QCustomPlot& plot)
 {
     auto* text = new QCPTextElement(&plot, QStringLiteral("title"));
-    plot.plotLayout()->addElement(1, 0, text);
+    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPTextElement>(text));
     return text;
 }
 
 QCPColorScale* colorScaleOn(QCustomPlot& plot)
 {
     auto* scale = new QCPColorScale(&plot);
-    plot.plotLayout()->addElement(0, 1, scale);
+    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale));
     return scale;
 }
 
@@ -171,7 +171,7 @@ QObject* itemOn(QCustomPlot& plot)
 QCPPolarArea* polarAreaOn(QCustomPlot& plot)
 {
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(3, 0, area);
+    plot.plotLayout()->addElement(3, 0, std::unique_ptr<QCPPolarArea>(area));
     return area;
 }
 
@@ -189,7 +189,7 @@ QCPPolarGraph* polarGraphOnASecondRadialAxis(QCustomPlot& plot)
 QCPAxisRect* axisRectOn(QCustomPlot& plot)
 {
     auto* rect = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(2, 0, rect);
+    plot.plotLayout()->addElement(2, 0, std::unique_ptr<QCPAxisRect>(rect));
     return rect;
 }
 
@@ -519,7 +519,7 @@ void TestMetaSurface::bindingToARefusedScaleTypeKeepsTheValue()
 {
     auto plot = newPlot();
     auto* area = new QCPPolarArea(plot.get());
-    plot->plotLayout()->addElement(0, 1, area);
+    plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(area));
     QCPPolarAxisAngular* angular = area->angularAxis();
     QBindable<QCPScale> scale(angular, "scale");
     QProperty<QCPScale> wanted(QCPScale::linear());
@@ -1530,7 +1530,7 @@ const QVector<Writer>& writers()
           {
               auto* grid = qobject_cast<QCPLayoutGrid*>(o);
               if (!grid->hasElement(1, 1))
-                  grid->addElement(1, 1, new QCPTextElement(grid->parentPlot()));
+                  grid->addElement(1, 1, std::unique_ptr<QCPTextElement>(new QCPTextElement(grid->parentPlot())));
           },
           { "columnStretchFactors", "rowStretchFactors" },
           { } },
@@ -3115,13 +3115,10 @@ const QVector<InvokableRow>& invokables()
         { &QCustomPlot::staticMetaObject, "saveBmp(QString,int,int,double,int,QCP::ResolutionUnit)" },
         { &QCPLayout::staticMetaObject, "simplify()" },
         { &QCPLayout::staticMetaObject, "removeAt(int)" },
-        { &QCPLayout::staticMetaObject, "remove(QCPLayoutElement*)" },
         { &QCPLayout::staticMetaObject, "clear()" },
-        { &QCPLayoutGrid::staticMetaObject, "addElement(int,int,QCPLayoutElement*)" },
         { &QCPLayoutGrid::staticMetaObject, "expandTo(int,int)" },
         { &QCPLayoutGrid::staticMetaObject, "insertRow(int)" },
         { &QCPLayoutGrid::staticMetaObject, "insertColumn(int)" },
-        { &QCPLayoutInset::staticMetaObject, "addElement(QCPLayoutElement*,Qt::Alignment)" },
         { &QCPLegend::staticMetaObject, "removeItem(int)" },
         { &QCPLegend::staticMetaObject, "clearItems()" },
     };

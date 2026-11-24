@@ -1,4 +1,5 @@
 #include "test-handle.h"
+#include "expect-debug.h"
 #include "misuse-recorder.h"
 #include <QDebug>
 #include <QSet>
@@ -248,10 +249,10 @@ constexpr bool anAlignmentGroupTakesNoRawMember()
         group.add(element);
         group.remove(element);
     } && aGroupCreationTakesNoRawMemberList<Element>()
-    && !requires(Group& group, Element* element) {
-        group.marginFor(element, QCP::msLeft);
-        group.edgeMoved(element);
-    };
+        && !requires(Group& group, Element* element) {
+               group.marginFor(element, QCP::msLeft);
+               group.edgeMoved(element);
+           };
 }
 
 // Bars name the bar they stack on, and the group they belong to, through handles; the group names
@@ -281,9 +282,35 @@ constexpr bool aBarsGroupTakesNoRawBarsArgument()
 template <typename Locator>
 constexpr bool aLocatorTakesNoRawPlottable()
 {
-    return !requires(Locator& locator, QCPPlottable* plottable) {
-        locator.setPlottable(plottable);
-    } && !requires(Locator& locator, QCPPlottable* plottable) { locator.locateAtKey(plottable, 1.0); };
+    return !requires(Locator& locator, QCPPlottable* plottable) { locator.setPlottable(plottable); }
+    && !requires(Locator& locator, QCPPlottable* plottable) {
+           locator.locateAtKey(plottable, 1.0);
+       };
+}
+
+// A layout gives an element a place by taking it over, and finds it again by handle.
+template <typename Layout>
+constexpr bool aLayoutTakesNoRawElement()
+{
+    return !requires(Layout& layout, QCPLayoutElement* element) { layout.remove(element); };
+}
+
+template <typename Grid>
+constexpr bool aGridTakesNoRawElement()
+{
+    return !requires(Grid& grid, QCPLayoutElement* element) {
+        grid.addElement(element);
+        grid.addElement(0, 0, element);
+    };
+}
+
+template <typename Inset>
+constexpr bool anInsetTakesNoRawElement()
+{
+    return !requires(Inset& inset, QCPLayoutElement* element) {
+        inset.addElement(element, Qt::AlignRight);
+        inset.addElement(element, QRectF());
+    };
 }
 } // namespace
 
@@ -1310,7 +1337,7 @@ void TestHandle::everyObjectPropertyReadsThroughQObjectProperty()
     QCOMPARE(tracer->graph().get(), other);
 
     auto* otherRect = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(1, 0, otherRect);
+    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(otherRect));
     writeObject(item, "clipAxisRect", QVariant::fromValue(otherRect));
     QCOMPARE(item->clipAxisRect().get(), otherRect);
 
@@ -2435,7 +2462,7 @@ void TestHandle::anInsetAlignmentTakesAHandle()
     QCustomPlot plot;
     auto layout = plot.axisRect()->insetLayout();
     QCPHandle<QCPTextElement> text(new QCPTextElement(&plot, QStringLiteral("inset")));
-    layout->addElement(text.get(), Qt::AlignTop);
+    layout->addElement(std::unique_ptr<QCPLayoutElement>(text.get()), Qt::AlignTop);
     const int index = layout->elementCount() - 1;
     layout->setInsetAlignment(text, Qt::AlignBottom);
     QCOMPARE(layout->insetAlignment(index), Qt::AlignBottom);
@@ -3240,8 +3267,8 @@ void TestHandle::anAlignmentGroupTakesHandles()
     QCustomPlot plot;
     plot.resize(300, 200);
     auto rect = plot.axisRect();
-    QPointer<QCPAlignmentGroup> group = QCPAlignmentGroup::create(
-        { QCPHandle<QCPLayoutElement>(rect) });
+    QPointer<QCPAlignmentGroup> group
+        = QCPAlignmentGroup::create({ QCPHandle<QCPLayoutElement>(rect) });
     QVERIFY(group);
     QCOMPARE(group->elements().size(), 1);
     QCOMPARE(gMisuses, 0);
@@ -3324,7 +3351,8 @@ void TestHandle::aBarsGroupTakesHandles()
     QCOMPARE(gMisuses, 6);
 }
 
-namespace {
+namespace
+{
 //! A plottable whose colour scale an ops handle names.
 template <typename Mapped>
 constexpr bool aColorMappedTakesNoRawColorScale()
@@ -3369,7 +3397,8 @@ void TestHandle::aColorMappedTakesHandles()
     QVERIFY(!graph->colorScale());
 }
 
-namespace {
+namespace
+{
 //! A plottable that is handed the plottable it belongs to.
 template <typename Bars>
 constexpr bool anErrorBarsTakesNoRawDataPlottable()
@@ -3468,14 +3497,14 @@ void TestHandle::thePolarAxesTakeHandles()
     QCustomPlot plot;
     plot.plotLayout()->clear();
     QCPPolarArea* const area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, area);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
     const int axesBefore = area->radialAxisCount();
     QCPHandle<QCPPolarAxisRadial> deadRadial;
     {
         const auto other = std::make_unique<QCustomPlot>();
         other->plotLayout()->clear();
         auto* const otherArea = new QCPPolarArea(other.get());
-        other->plotLayout()->addElement(0, 0, otherArea);
+        other->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(otherArea));
         deadRadial = otherArea->radialAxis().get();
     }
     QVERIFY(!deadRadial);
@@ -3551,4 +3580,67 @@ void TestHandle::aLegendTakesItemHandles()
     QVERIFY(legend.removeItem(item));
     QCOMPARE(legend.itemCount(), 0);
     QCOMPARE(gMisuses, 3);
+}
+
+void TestHandle::aLayoutTakesElementOwnership()
+{
+    static_assert(aLayoutTakesNoRawElement<QCPLayout>(), "a layout removes an element by handle");
+    static_assert(aGridTakesNoRawElement<QCPLayoutGrid>(), "a grid adopts an element");
+    static_assert(anInsetTakesNoRawElement<QCPLayoutInset>(), "an inset adopts an element");
+
+    QCustomPlot plot;
+    const QCPHandle<QCPLayoutGrid> grid = plot.plotLayout();
+    QCOMPARE(grid->elementCount(), 1); // the plot's own axis rect
+
+    const auto added = grid->addElement(1, 0, std::make_unique<QCPTextElement>(&plot, "a"));
+    QVERIFY(added);
+    QCOMPARE(grid->elementCount(), 2);
+    QVERIFY2(grid->element(1, 0) == added.get(), "the grid gives the element a cell");
+
+    QVERIFY(!grid->addElement(0, 1, std::unique_ptr<QCPLayoutElement>()));
+    QCOMPARE(gMisuses, 1);
+    QCOMPARE(grid->elementCount(), 2);
+
+    QCPHandle<QCPLayoutElement> deadElement;
+    {
+        const auto other = std::make_unique<QCustomPlot>();
+        deadElement =
+            other->plotLayout()->addElement(0, 1, std::make_unique<QCPTextElement>(other.get(), "b"));
+    }
+    QVERIFY(!deadElement);
+
+    QVERIFY(!grid->remove(deadElement));
+    QCOMPARE(gMisuses, 2);
+    QCOMPARE(grid->elementCount(), 2);
+
+    QVERIFY(!grid->remove(QCPHandle<QCPLayoutElement>()));
+    QCOMPARE(gMisuses, 3);
+    QCOMPARE(grid->elementCount(), 2);
+
+    auto refused = std::make_unique<QCPTextElement>(&plot, "c");
+    QCPTextElement* const stays = refused.get();
+    expectDebugFrom("QCPLayoutGrid::addElement",
+                    "There is already an element in the specified row/column: 1 0");
+    QVERIFY2(!grid->addElement(1, 0, std::move(refused)),
+             "an occupied cell takes no second element");
+    QCOMPARE(stays->parentPlot(), &plot); // a refused element stays the caller's
+    QCOMPARE(grid->elementCount(), 2);
+
+    const QCPHandle<QCPLayoutInset> inset = plot.axisRect()->insetLayout();
+    const int insetBefore = inset->elementCount(); // the plot's legend already sits there
+    const auto first =
+        inset->addElement(std::make_unique<QCPTextElement>(&plot, "d"), Qt::AlignRight);
+    QVERIFY(first);
+    QCOMPARE(inset->elementCount(), insetBefore + 1);
+    const auto second =
+        inset->addElement(std::make_unique<QCPTextElement>(&plot, "e"), QRectF(1, 2, 3, 4));
+    QVERIFY(second);
+    QCOMPARE(inset->elementCount(), insetBefore + 2);
+    QVERIFY(!inset->addElement(std::unique_ptr<QCPLayoutElement>(), Qt::AlignLeft));
+    QCOMPARE(gMisuses, 4);
+    QCOMPARE(inset->elementCount(), insetBefore + 2);
+
+    QVERIFY(grid->remove(added));
+    QVERIFY2(!grid->element(1, 0), "the removed element leaves its cell empty");
+    QCOMPARE(gMisuses, 4);
 }

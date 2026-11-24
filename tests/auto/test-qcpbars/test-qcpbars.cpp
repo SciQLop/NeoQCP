@@ -510,7 +510,7 @@ void TestQCPBars::aBarLeavingItsSystemLeavesItsStackAndGroup()
 {
     mPlot->resize(400, 300);
     auto* rect2 = new QCPAxisRect(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, rect2);
+    mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPLayoutElement>(rect2));
     auto* lower = mPlot->add<QCPBars>().get();
     auto* upper = mPlot->add<QCPBars>().get();
     lower->setData({ 1, 2, 3 }, { 1, 1, 1 });

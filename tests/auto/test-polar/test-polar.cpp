@@ -34,7 +34,7 @@ QCPPolarArea* polarArea(QCustomPlot& plot)
 {
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, area);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
     settle(plot);
     return area;
 }
@@ -257,9 +257,9 @@ void TestPolar::aPolarGraphIsAPlottable()
     // The polar area replaces the axis rect: build the layout by hand to keep a legend in it.
     plot.plotLayout()->clear();
     plot.legend = new QCPLegend;
-    plot.plotLayout()->addElement(1, 0, plot.legend);
+    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPLegend>(plot.legend.get()));
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, area);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     auto graph = area->add<QCPPolarGraph>(QVector<double> { 0, 90, 180 },
@@ -492,7 +492,7 @@ void TestPolar::aGraphFirstRecordedAtZeroSizeAppearsAfterAResize()
     plot.resize(0, 0);
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, area);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     auto graph = area->add<QCPPolarGraph>(QVector<double> { 0, 90, 180 },
@@ -663,7 +663,7 @@ void TestPolar::aPolarGraphRefusesAForeignSystem()
     QCustomPlot plot;
     plot.resize(400, 600);
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(1, 0, area);
+    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     auto graph = area->add<QCPPolarGraph>(QVector<double> { 0, 90, 180 },
@@ -692,9 +692,9 @@ void TestPolar::aLegendIconShowsTheGraphsStyles()
     QCustomPlot plot;
     plot.plotLayout()->clear();
     plot.legend = new QCPLegend;
-    plot.plotLayout()->addElement(1, 0, plot.legend);
+    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPLegend>(plot.legend.get()));
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, area);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     auto graph = area->add<QCPPolarGraph>(QVector<double> { 0, 90 },
@@ -1323,7 +1323,7 @@ void TestPolar::insetAndBackgroundAreAreaFeatures()
     settle(plot);
 
     auto* legend = new QCPLegend;
-    area->insetLayout()->addElement(legend, Qt::AlignRight | Qt::AlignTop);
+    area->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend), Qt::AlignRight | Qt::AlignTop);
     area->setBackground(QBrush(Qt::red));
     area->grid()->setVisible(false);
     settle(plot);
@@ -1520,7 +1520,7 @@ void TestPolar::deletingAPolarChildIsSafe()
         QCOMPARE(area->angularAxis(), nullptr);
         settle(plot); // the graph lost its system: it reports that once, then stays inert
         test_misuse::calls.clear();
-        QVERIFY(plot.plotLayout()->remove(area));
+        QVERIFY(plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(area)));
         settle(plot);
     }
     {
@@ -1529,7 +1529,7 @@ void TestPolar::deletingAPolarChildIsSafe()
         delete area->radialAxis(0);
         QCOMPARE(area->radialAxisCount(), 0);
         settle(plot);
-        QVERIFY(plot.plotLayout()->remove(area));
+        QVERIFY(plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(area)));
         settle(plot);
     }
     {
@@ -1538,7 +1538,7 @@ void TestPolar::deletingAPolarChildIsSafe()
         delete area->grid();
         QCOMPARE(area->grid(), nullptr);
         settle(plot);
-        QVERIFY(plot.plotLayout()->remove(area));
+        QVERIFY(plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(area)));
         settle(plot);
     }
 }
@@ -1678,7 +1678,7 @@ void TestPolar::aTakenAreaComesBackWithItsAxes()
     std::unique_ptr<QCPLayoutElement> taken = plot.plotLayout()->takeAt(0);
     QVERIFY(taken);
     QVERIFY(!angular->layer());
-    QVERIFY(plot.plotLayout()->addElement(0, 0, taken.release()));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::move(taken)));
 
     QVERIFY2(angular->layer(), "the angular axis came back with no layer");
     QVERIFY2(radial->layer(), "the radial axis came back with no layer");
@@ -1699,7 +1699,7 @@ void TestPolar::aTakenAreaJoinsAnotherPlot()
     std::unique_ptr<QCPLayoutElement> taken = first->plotLayout()->takeAt(0);
     QVERIFY(taken);
     other->plotLayout()->clear();
-    QVERIFY(other->plotLayout()->addElement(0, 0, taken.release()));
+    QVERIFY(other->plotLayout()->addElement(0, 0, std::move(taken)));
     other->resize(300, 200);
 
     delete first;
@@ -1723,11 +1723,11 @@ void TestPolar::aTakenAreaJoinsAPlotThroughAPlotlessGrid()
     std::unique_ptr<QCPLayoutElement> taken = plot.plotLayout()->takeAt(0);
     QVERIFY(taken);
 
-    QCPLayoutGrid sub; // no plot of its own
-    QVERIFY(sub.addElement(0, 0, taken.release()));
+    auto sub = std::make_unique<QCPLayoutGrid>(); // no plot of its own
+    QVERIFY(sub->addElement(0, 0, std::move(taken)));
     QVERIFY(!area->parentPlot());
 
-    QVERIFY(plot.plotLayout()->addElement(0, 0, &sub));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::move(sub)));
     QCOMPARE(area->parentPlot(), static_cast<QCustomPlot*>(&plot));
     QVERIFY2(angular->parentPlot() == &plot, "the angular axis never joined the plot");
     QVERIFY2(angular->layer(), "the angular axis came back with no layer");
@@ -1745,11 +1745,11 @@ void TestPolar::aFreshPlotlessAreaJoinsAPlotThroughAPlotlessGrid()
     QVERIFY(angular);
 
     QCPLayoutGrid sub; // no plot of its own
-    QVERIFY(sub.addElement(0, 0, area));
+    QVERIFY(sub.addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
     QVERIFY(!area->parentPlot());
 
     plot.plotLayout()->clear();
-    QVERIFY(plot.plotLayout()->addElement(0, 0, &sub));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPLayoutGrid>(&sub)));
     QCOMPARE(area->parentPlot(), static_cast<QCustomPlot*>(&plot));
     QVERIFY2(angular->parentPlot() == &plot, "a plot-less area never joined the plot");
     QVERIFY2(angular->layer(), "a plot-less area came back with no layer");

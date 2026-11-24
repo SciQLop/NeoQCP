@@ -1742,8 +1742,8 @@ void TestDrawable::twoRectsOneLayerDrawInTheirOwnFrames()
     plot.plotLayout()->clear();
     auto* first = new QCPAxisRect(&plot);
     auto* second = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(0, 0, first);
-    plot.plotLayout()->addElement(0, 1, second);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(first));
+    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(second));
     for (QCPAxisRect* rect : { first, second })
     {
         rect->axis(QCPAxis::atBottom)->setRange(0, 10);

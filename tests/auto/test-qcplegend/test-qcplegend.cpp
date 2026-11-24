@@ -247,9 +247,10 @@ void TestQCPLegend::aRowAddedAsAnElementBelongsToItsNewLegend()
   mPlot->setAutoAddPlottableToLegend(false);
   auto *graph = mPlot->add<QCPGraph>().get();
   auto *other = new QCPLegend;
-  mPlot->axisRect()->insetLayout()->addElement(other, Qt::AlignTop | Qt::AlignLeft);
+  mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(other),
+                                               Qt::AlignTop | Qt::AlignLeft);
   auto *row = new QCPPlottableLegendItem(mPlot->legend, graph);
-  QVERIFY(other->addElement(row));
+  QVERIFY(other->addElement(std::unique_ptr<QCPLegendItem>(row)));
   QCOMPARE(row->parentLegend().get(), other);
 
   delete mPlot->legend;
@@ -265,12 +266,13 @@ void TestQCPLegend::aRowTakenOutOfItsLegendOutlivesIt()
   auto *graph = mPlot->add<QCPGraph>().get();
   graph->setName("orphan");
   QPointer<QCPLegend> other = new QCPLegend;
-  mPlot->axisRect()->insetLayout()->addElement(other, Qt::AlignTop | Qt::AlignLeft);
+  mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(other.data()),
+                                               Qt::AlignTop | Qt::AlignLeft);
   auto *row = new QCPPlottableLegendItem(other, graph);
   QVERIFY(other->addItem(std::unique_ptr<QCPLegendItem>(row)));
   std::unique_ptr<QCPLayoutElement> taken = other->take(QCPHandle<QCPLayoutElement>(row));
   QVERIFY(taken);
-  mPlot->axisRect()->insetLayout()->addElement(taken.release(), Qt::AlignBottom | Qt::AlignRight);
+  mPlot->axisRect()->insetLayout()->addElement(std::move(taken), Qt::AlignBottom | Qt::AlignRight);
 
   delete other.data();
   mPlot->setInteractions(QCP::iSelectLegend);
@@ -289,14 +291,15 @@ void TestQCPLegend::aSlotDeletingTheLegendARowJoinsIsSafe()
   mPlot->setAutoAddPlottableToLegend(false);
   auto *graph = mPlot->add<QCPGraph>().get();
   QPointer<QCPLegend> other = new QCPLegend;
-  mPlot->axisRect()->insetLayout()->addElement(other, Qt::AlignTop | Qt::AlignLeft);
+  mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(other.data()),
+                                               Qt::AlignTop | Qt::AlignLeft);
   QPointer<QCPLegendItem> row = new QCPPlottableLegendItem(mPlot->legend, graph);
   bool ran = false;
   connect(other, &QCPLayoutGrid::rowStretchFactorsChanged, mPlot, [&] {
     ran = true;
     delete other.data();
   }, Qt::SingleShotConnection);
-  other->addElement(row);
+  other->addElement(std::unique_ptr<QCPLegendItem>(row.data()));
   QVERIFY(ran);
   QVERIFY(!other);
   QVERIFY(!row);
@@ -490,7 +493,8 @@ void TestQCPLegend::aTitleSetBeforeTheLegendHasAPlotIsKept()
     auto* legend = new QCPLegend;
     legend->setTitle(QStringLiteral("Second"), QCPTextStyle { .color = QColor(Qt::green) });
     QCOMPARE(legend->title(), QStringLiteral("Second"));
-    mPlot->axisRect()->insetLayout()->addElement(legend, Qt::AlignTop | Qt::AlignLeft);
+    mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend),
+                                                 Qt::AlignTop | Qt::AlignLeft);
     mPlot->replot();
     QCOMPARE(legend->title(), QStringLiteral("Second"));
     const auto title = legend->titleElement();
@@ -526,7 +530,8 @@ void TestQCPLegend::aDeletedTitleIsMadeAgain()
 void TestQCPLegend::aDeletedLegendTakesItsTitle()
 {
     auto* legend = new QCPLegend;
-    mPlot->axisRect()->insetLayout()->addElement(legend, Qt::AlignTop | Qt::AlignLeft);
+    mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend),
+                                                 Qt::AlignTop | Qt::AlignLeft);
     legend->setTitle(QStringLiteral("T"));
     const auto title = legend->titleElement();
     QVERIFY(title);
@@ -560,7 +565,8 @@ void TestQCPLegend::aTitleSetOnAPlotlessLegendEmitsOnceAndOnlyOnce()
     QCOMPARE(changed.count(), 1);
     QCOMPARE(changed.first().first().toString(), QStringLiteral("Second"));
 
-    mPlot->axisRect()->insetLayout()->addElement(legend, Qt::AlignTop | Qt::AlignLeft);
+    mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend),
+                                                 Qt::AlignTop | Qt::AlignLeft);
     mPlot->replot();
     QVERIFY(legend->titleElement());
     QCOMPARE(changed.count(), 1);

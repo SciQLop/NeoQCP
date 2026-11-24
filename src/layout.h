@@ -223,7 +223,9 @@ public:
 
     // non-virtual methods:
     Q_INVOKABLE bool removeAt(int index);
-    Q_INVOKABLE bool remove(QCPLayoutElement* element);
+    //! remove() deletes \a element, found by handle: a dead handle is misuse, an element of
+    //! another layout is left alone.
+    bool remove(const QCPHandle<QCPLayoutElement>& element);
     Q_INVOKABLE void clear();
 
     // introduced virtual methods:
@@ -340,8 +342,11 @@ public:
 
     // non-virtual methods:
     QCPHandle<QCPLayoutElement> element(int row, int column) const;
-    Q_INVOKABLE bool addElement(int row, int column, QCPLayoutElement* element);
-    bool addElement(QCPLayoutElement* element);
+    //! addElement() takes \a element over and returns the handle of what it now holds; an empty
+    //! pointer is misuse, a refused element stays its caller's.
+    QCPHandle<QCPLayoutElement> addElement(int row, int column,
+                                           std::unique_ptr<QCPLayoutElement> element);
+    QCPHandle<QCPLayoutElement> addElement(std::unique_ptr<QCPLayoutElement> element);
     bool hasElement(int row, int column);
     Q_INVOKABLE void expandTo(int newRowCount, int newColumnCount);
     Q_INVOKABLE void insertRow(int newIndex);
@@ -428,8 +433,12 @@ public:
                               QVariant* details = nullptr) const override;
 
     // non-virtual methods:
-    Q_INVOKABLE void addElement(QCPLayoutElement* element, Qt::Alignment alignment);
-    void addElement(QCPLayoutElement* element, const QRectF& rect);
+    //! addElement() takes \a element over and returns the handle of what it now holds; an empty
+    //! pointer is misuse, a refused element stays its caller's.
+    QCPHandle<QCPLayoutElement> addElement(std::unique_ptr<QCPLayoutElement> element,
+                                           Qt::Alignment alignment);
+    QCPHandle<QCPLayoutElement> addElement(std::unique_ptr<QCPLayoutElement> element,
+                                           const QRectF& rect);
 
 protected:
     virtual QCPLayoutElement* elementAtRaw(int index) const override;

@@ -22,7 +22,7 @@ void countMisuse(const char*, const char*)
 QCPAxisRect* addSecondRect(QCustomPlot* plot)
 {
     auto* rect = new QCPAxisRect(plot);
-    plot->plotLayout()->addElement(1, 0, rect);
+    plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect));
     plot->replot();
     return rect;
 }
@@ -270,7 +270,7 @@ void TestPlottableWithoutAxes::anAddWithoutBothAxesRefusesThePlottable()
 void TestPlottableWithoutAxes::aRefusedPlottableIsReportedOnceAndDeleted()
 {
     auto* area = new QCPPolarArea(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, area);
+    mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(area));
     const int plottables = mPlot->plottableCount();
     CountedPlottable::live = 0;
 

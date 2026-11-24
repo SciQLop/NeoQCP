@@ -1426,7 +1426,7 @@ QCPAxisRectOps<QCPAxisRect> QCPAxisRect::addInset(const QRectF& axisRatio)
     }
     inset->setThemedBackground(mParentPlot->backgroundBrush());
     QCPLayoutInset* layout = mInsetLayout;
-    layout->addElement(inset, axisRatio);
+    static_cast<void>(layout->addElement(std::unique_ptr<QCPAxisRect>(inset), axisRatio));
     layout->setInsetPlacement(layout->elementCount() - 1, QCPLayoutInset::ipInnerRect);
     return QCPAxisRectOps<QCPAxisRect>(inset);
 }

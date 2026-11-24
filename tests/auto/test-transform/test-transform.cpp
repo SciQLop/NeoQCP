@@ -18,7 +18,7 @@ QCPPolarArea* polarArea(QCustomPlot& plot)
     plot.resize(400, 300);
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, area);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
     plot.replot();
     return area;
 }
@@ -330,8 +330,8 @@ void TestTransform::polarRefusesAxesOfTwoAreas()
     plot.plotLayout()->clear();
     auto* left = new QCPPolarArea(&plot);
     auto* right = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, left);
-    plot.plotLayout()->addElement(0, 1, right);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(left));
+    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(right));
     plot.replot();
 
     const QCPTransform crossed = QCPTransform::polar(*left->angularAxis(), *right->radialAxis());

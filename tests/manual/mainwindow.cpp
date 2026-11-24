@@ -297,7 +297,7 @@ void MainWindow::setupExportTest(QCustomPlot *customPlot)
 void MainWindow::setupExportMapTest(QCustomPlot *customPlot)
 {
   QCPColorScale *s = new QCPColorScale(customPlot);
-  customPlot->plotLayout()->addElement(0, 1, s);
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(s));
   s->setDataRange(QCPRange(0, 10));
   s->setGradient(QCPColorGradient::gpPolar);
   QCPAlignmentGroup::create({QCPHandle<QCPLayoutElement>(s), mCustomPlot->axisRect()},
@@ -517,15 +517,15 @@ void MainWindow::setupLayoutTest(QCustomPlot *customPlot)
   QCPLayoutGrid *mainLayout = customPlot->plotLayout();
   mainLayout->removeAt(0);
   // create 3x3 grid:
-  mainLayout->addElement(0, 0, new QCPAxisRect(customPlot));
-  mainLayout->addElement(0, 1, new QCPAxisRect(customPlot));
-  mainLayout->addElement(0, 2, new QCPAxisRect(customPlot));
-  mainLayout->addElement(1, 0, new QCPAxisRect(customPlot));
-  mainLayout->addElement(1, 1, new QCPAxisRect(customPlot));
-  mainLayout->addElement(1, 2, new QCPAxisRect(customPlot));
-  mainLayout->addElement(2, 0, new QCPAxisRect(customPlot));
-  mainLayout->addElement(2, 1, new QCPAxisRect(customPlot));
-  mainLayout->addElement(2, 2, new QCPAxisRect(customPlot));
+  mainLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  mainLayout->addElement(0, 1, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  mainLayout->addElement(0, 2, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  mainLayout->addElement(1, 0, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  mainLayout->addElement(1, 1, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  mainLayout->addElement(1, 2, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  mainLayout->addElement(2, 0, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  mainLayout->addElement(2, 1, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  mainLayout->addElement(2, 2, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
   QList<QCPAxisRect*> rlist;
   for (int i=0; i<mainLayout->elementCount(); ++i)
   {
@@ -662,7 +662,7 @@ void MainWindow::setupLayoutElementBugTest(QCustomPlot *customPlot)
   
   QCPAxisRect *r = new QCPAxisRect(customPlot);
   r->addAxes(QCPAxis::atLeft);
-  topLayout->addElement(0, 0, r);
+  topLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(r));
 }
 
 void MainWindow::setupAlignmentGroupTest(QCustomPlot *customPlot)
@@ -670,7 +670,7 @@ void MainWindow::setupAlignmentGroupTest(QCustomPlot *customPlot)
   QCPLayoutGrid *topLayout =customPlot->plotLayout();
   
   QCPAxisRect *r = new QCPAxisRect(customPlot);
-  topLayout->addElement(1, 0, r);
+  topLayout->addElement(1, 0, std::unique_ptr<QCPAxisRect>(r));
   r->addAxes(QCPAxis::atLeft|QCPAxis::atRight|QCPAxis::atBottom|QCPAxis::atTop);
   r->addAxes(QCPAxis::atLeft|QCPAxis::atRight|QCPAxis::atBottom|QCPAxis::atTop);
   
@@ -686,7 +686,7 @@ void MainWindow::setupInsetLayoutTest(QCustomPlot *customPlot)
   customPlot->setCurrentLayer("insetLayer");
   QCPAxisRect *insetAxRect = new QCPAxisRect(customPlot);
   insetAxRect->setMinimumSize(300, 250);
-  customPlot->axisRect(0)->insetLayout()->addElement(insetAxRect, Qt::AlignRight|Qt::AlignTop);
+  customPlot->axisRect(0)->insetLayout()->addElement(std::unique_ptr<QCPAxisRect>(insetAxRect), Qt::AlignRight|Qt::AlignTop);
   insetAxRect->setFrame();
   insetAxRect->setBackground(QBrush(QColor(240, 240, 240)));
 }
@@ -708,14 +708,14 @@ void MainWindow::setupLegendTest(QCustomPlot *customPlot)
   customPlot->graph(3)->addToLegend();
   
   QCPLayoutGrid *grid = customPlot->plotLayout();
-  grid->addElement(1, 0, grid->element(0, 0));
+  grid->addElement(1, 0, grid->take(grid->element(0, 0)));
   
   QCPTextElement *title = new QCPTextElement(customPlot);
   title->setText("This is a Plot Title");
   title->setFont(QFont(title->font().family(), 15, QFont::Bold));
   title->setSelectedFont(title->font());
   title->setSelectable(QCP::stWhole);
-  grid->addElement(0, 0, title);
+  grid->addElement(0, 0, std::unique_ptr<QCPTextElement>(title));
   
   customPlot->graph(0)->addData(QVector<double>() << 1 << 2, QVector<double>() << 1 << 1.2);
 }
@@ -723,18 +723,18 @@ void MainWindow::setupLegendTest(QCustomPlot *customPlot)
 void MainWindow::setupMultiAxisRectInteractions(QCustomPlot *customPlot)
 {
   QCPAxisRect *r1 = new QCPAxisRect(customPlot);
-  customPlot->plotLayout()->addElement(1, 0, r1);
+  customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(r1));
   QCPAxisRect *r2 = new QCPAxisRect(customPlot);
-  customPlot->plotLayout()->addElement(0, 1, r2);
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(r2));
   QCPAxisRect *r3 = new QCPAxisRect(customPlot);
-  customPlot->plotLayout()->addElement(1, 1, r3);
+  customPlot->plotLayout()->addElement(1, 1, std::unique_ptr<QCPAxisRect>(r3));
   
   QCPAxisRect *inset = new QCPAxisRect(customPlot);
   inset->setMinimumSize(150, 120);
   inset->setFrame();
   foreach (QCPAxis *ax, inset->axes())
     ax->ticker()->setTickCount(3);
-  r3->insetLayout()->addElement(inset, Qt::AlignLeft|Qt::AlignTop);
+  r3->insetLayout()->addElement(std::unique_ptr<QCPAxisRect>(inset), Qt::AlignLeft|Qt::AlignTop);
   
   connect(mCustomPlot, SIGNAL(mouseMove(QMouseEvent*)), this, SLOT(setupMultiAxisRectInteractionsMouseMove(QMouseEvent*)));
 }
@@ -780,7 +780,7 @@ void MainWindow::setupColorMapTest(QCustomPlot *customPlot)
   colorMap->setInterpolate(false);
   
   QCPColorScale *colorScale = new QCPColorScale(customPlot);
-  customPlot->plotLayout()->addElement(0, 1, colorScale);
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(colorScale));
   colorMap->setColorScale(QCPHandle<QCPColorScale>(colorScale));
   colorScale->setLabel("test");
   
@@ -1340,7 +1340,7 @@ void MainWindow::setupPolarAxisTest(QCustomPlot *customPlot)
   customPlot->setPlottingHint(QCP::phCacheLabels, true);
   customPlot->plotLayout()->clear();
   QCPPolarArea *area = new QCPPolarArea(customPlot);
-  customPlot->plotLayout()->addElement(0, 0, area);
+  customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
   QCPPolarAxisAngular *polarAxis = area->angularAxis();
   QSharedPointer<QCPAxisTickerPi> ticker(new QCPAxisTickerPi);
   ticker->setPiValue(180);
@@ -1528,7 +1528,7 @@ void MainWindow::setupColorMap2Test(QCustomPlot *customPlot)
   cm->rescaleDataRange(true);
 
   auto *colorScale = new QCPColorScale(customPlot);
-  customPlot->plotLayout()->addElement(0, 1, colorScale);
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(colorScale));
   cm->setColorScale(QCPHandle<QCPColorScale>(colorScale));
 
   // Set gradient after colorScale (setColorScale overwrites the gradient)
@@ -1892,15 +1892,15 @@ void MainWindow::setupMultiGraphComparisonTest(QCustomPlot *customPlot)
     customPlot->plotLayout()->clear();
     auto* leftRect = new QCPAxisRect(customPlot);
     auto* rightRect = new QCPAxisRect(customPlot);
-    customPlot->plotLayout()->addElement(0, 0, leftRect);
-    customPlot->plotLayout()->addElement(0, 1, rightRect);
+    customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(leftRect));
+    customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(rightRect));
 
     auto* leftLegend = new QCPLegend();
-    leftRect->insetLayout()->addElement(leftLegend, Qt::AlignTop | Qt::AlignRight);
+    leftRect->insetLayout()->addElement(std::unique_ptr<QCPLegend>(leftLegend), Qt::AlignTop | Qt::AlignRight);
     leftLegend->setLayer("legend");
 
     auto* rightLegend = new QCPLegend();
-    rightRect->insetLayout()->addElement(rightLegend, Qt::AlignTop | Qt::AlignRight);
+    rightRect->insetLayout()->addElement(std::unique_ptr<QCPLegend>(rightLegend), Qt::AlignTop | Qt::AlignRight);
     rightLegend->setLayer("legend");
 
     // --- Left plot: 10 separate one-column QCPGraph ---

@@ -364,7 +364,7 @@ void TestCreationMode::multiAxisRectCreation()
 {
     QCPLayoutGrid* layout = mPlot->plotLayout();
     auto* axisRect2 = new QCPAxisRect(mPlot);
-    layout->addElement(1, 0, axisRect2);
+    layout->addElement(1, 0, std::unique_ptr<QCPAxisRect>(axisRect2));
     axisRect2->axis(QCPAxis::atBottom)->setRange(0, 100);
     axisRect2->axis(QCPAxis::atLeft)->setRange(0, 100);
     mPlot->replot();
@@ -397,7 +397,7 @@ void TestCreationMode::multiAxisRectCreation()
 void TestCreationMode::itemCreatedInASecondAxisRectIsClippedToIt()
 {
     auto* second = new QCPAxisRect(mPlot);
-    mPlot->plotLayout()->addElement(1, 0, second);
+    mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(second));
     second->axis(QCPAxis::atBottom)->setRange(0, 10);
     mPlot->replot();
     mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Vertical); });

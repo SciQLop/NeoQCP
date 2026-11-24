@@ -319,7 +319,7 @@ void TestSpan::dirtyTrackingReplots()
 void TestSpan::multiAxisRectSpans()
 {
     auto* ar2 = new QCPAxisRect(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, ar2);
+    mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(ar2));
 
     auto span1 = mPlot->add<QCPItemSpan>(Qt::Vertical);
     span1->setRange(QCPRange(2, 8));

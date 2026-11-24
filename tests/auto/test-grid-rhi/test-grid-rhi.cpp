@@ -230,7 +230,7 @@ void TestGridRhi::replotWithReversedAxisDoesNotCrash()
 
 void TestGridRhi::replotMultipleAxisRectsDoesNotCrash()
 {
-    mPlot->plotLayout()->addElement(0, 1, new QCPAxisRect(mPlot));
+    mPlot->plotLayout()->addElement(0, 1, std::make_unique<QCPAxisRect>(mPlot));
     mPlot->replot();
     QVERIFY(true);
 }

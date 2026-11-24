@@ -105,10 +105,13 @@ DOC_SNIPPET(layout_legend_outside, 600, 400)
     }
     customPlot->legend->setVisible(true);
 
-    auto* legendRow = new QCPLayoutGrid;
-    customPlot->plotLayout()->addElement(1, 0, legendRow);
+    const auto legendRow = customPlot->plotLayout()
+                               ->addElement(1, 0, std::make_unique<QCPLayoutGrid>())
+                               .as<QCPLayoutGrid>();
     legendRow->setMargins(QMargins(5, 0, 5, 5));
-    legendRow->addElement(0, 0, customPlot->legend); // takes it out of the axis rect
+    // takes the legend out of the axis rect
+    static_cast<void>(legendRow->addElement(0, 0, std::unique_ptr<QCPLayoutElement>(
+                                                       customPlot->legend.get())));
     customPlot->legend->setFillOrder(QCPLegend::foColumnsFirst);
     customPlot->plotLayout()->setRowStretchFactor(1, 0.001);
     // [/layout_legend_outside]
@@ -118,12 +121,15 @@ DOC_SNIPPET(layout_axis_rects, 720, 520)
 {
     // [layout_axis_rects]
     QCPAxisRect* top = customPlot->axisRect();
-    auto* bottomLeft = new QCPAxisRect(customPlot);
-    auto* bottomRight = new QCPAxisRect(customPlot);
-    auto* bottomRow = new QCPLayoutGrid;
-    customPlot->plotLayout()->addElement(1, 0, bottomRow);
-    bottomRow->addElement(0, 0, bottomLeft);
-    bottomRow->addElement(0, 1, bottomRight);
+    const auto bottomRow = customPlot->plotLayout()
+                               ->addElement(1, 0, std::make_unique<QCPLayoutGrid>())
+                               .as<QCPLayoutGrid>();
+    const auto bottomLeft
+        = bottomRow->addElement(0, 0, std::make_unique<QCPAxisRect>(customPlot))
+              .as<QCPAxisRect>();
+    const auto bottomRight
+        = bottomRow->addElement(0, 1, std::make_unique<QCPAxisRect>(customPlot))
+              .as<QCPAxisRect>();
     customPlot->plotLayout()->setRowStretchFactor(0, 2); // top row twice as tall
     bottomRow->setColumnSpacing(10);
 
@@ -195,10 +201,12 @@ DOC_SNIPPET(layout_color_scale, 640, 440)
             colorMap->data()->setCell(ix, iy, std::sin(x) * std::cos(y) * std::exp(-(x * x + y * y) / 16));
         }
 
-    auto* colorScale = new QCPColorScale(customPlot);
-    customPlot->plotLayout()->addElement(0, 1, colorScale); // right of the axis rect
+    // right of the axis rect
+    const auto colorScale
+        = customPlot->plotLayout()->addElement(0, 1, std::make_unique<QCPColorScale>(customPlot))
+              .as<QCPColorScale>();
     colorScale->axis()->setLabel("amplitude");
-    colorMap->setColorScale(QCPHandle<QCPColorScale>(colorScale));
+    colorMap->setColorScale(colorScale);
     colorMap->setGradient(QCPColorGradient::gpViridis);
     colorMap->rescaleDataRange(true);
     customPlot->rescaleAxes();

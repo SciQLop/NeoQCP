@@ -1135,7 +1135,7 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* legend = new QCPLegend();
-              plot.plotLayout()->addElement(1, 0, legend);
+              plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPLegend>(legend));
               auto* multi = plot.add<QCPGraph>().get();
               auto* group = new QCPGroupLegendItem(legend, multi);
               legend->addItem(std::unique_ptr<QCPLegendItem>(group));
@@ -1146,7 +1146,7 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* area = new QCPPolarArea(&plot);
-              plot.plotLayout()->addElement(1, 0, area);
+              plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
               return area->angularAxis();
           },
           [](QObject* o)
@@ -1158,7 +1158,7 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* area = new QCPPolarArea(&plot);
-              plot.plotLayout()->addElement(1, 0, area);
+              plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
               return area->angularAxis();
           },
           [](QObject* o)
@@ -1167,7 +1167,7 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* area = new QCPPolarArea(&plot);
-              plot.plotLayout()->addElement(1, 0, area);
+              plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
               return area->grid();
           },
           [](QObject* o)
@@ -1199,7 +1199,7 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* area = new QCPPolarArea(&plot);
-              plot.plotLayout()->addElement(1, 0, area);
+              plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
               return area->angularAxis();
           },
           [](QObject* o) { static_cast<QCPPolarAxisAngular*>(o)->setAngle(45); } },
@@ -1207,7 +1207,7 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* area = new QCPPolarArea(&plot);
-              plot.plotLayout()->addElement(1, 0, area);
+              plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
               return area->angularAxis();
           },
           [](QObject* o)
@@ -1216,7 +1216,7 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* area = new QCPPolarArea(&plot);
-              plot.plotLayout()->addElement(1, 0, area);
+              plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
               return area;
           },
           [](QObject* o)
@@ -1257,7 +1257,7 @@ const QVector<RemainingCase>& remainingCases()
           {
               auto* el = new QCPTextElement(&plot, QStringLiteral("title"));
               plot.plotLayout()->insertRow(0);
-              plot.plotLayout()->addElement(0, 0, el);
+              plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPTextElement>(el));
               return el;
           },
           [](QObject* o) { static_cast<QCPTextElement*>(o)->setText(QStringLiteral("changed")); } },
@@ -1266,7 +1266,7 @@ const QVector<RemainingCase>& remainingCases()
           {
               auto* el = new QCPTextElement(&plot, QStringLiteral("title"));
               plot.plotLayout()->insertRow(0);
-              plot.plotLayout()->addElement(0, 0, el);
+              plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPTextElement>(el));
               return el;
           },
           [](QObject* o) { static_cast<QCPTextElement*>(o)->setTextColor(Qt::darkRed); } },
@@ -1274,7 +1274,7 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* scale = new QCPColorScale(&plot);
-              plot.plotLayout()->addElement(1, 1, scale);
+              plot.plotLayout()->addElement(1, 1, std::unique_ptr<QCPColorScale>(scale));
               return scale;
           },
           [](QObject* o) { static_cast<QCPColorScale*>(o)->setBarWidth(30); } },
@@ -1282,7 +1282,7 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* scale = new QCPColorScale(&plot);
-              plot.plotLayout()->addElement(1, 1, scale);
+              plot.plotLayout()->addElement(1, 1, std::unique_ptr<QCPColorScale>(scale));
               return scale;
           },
           [](QObject* o) { static_cast<QCPColorScale*>(o)->setLabel(QStringLiteral("z")); } },
@@ -1428,7 +1428,7 @@ void TestRepaint::polarPlotSettles()
     // queued another repaint.
     auto plot = settledPlot();
     auto* area = new QCPPolarArea(plot.get());
-    plot->plotLayout()->addElement(1, 0, area);
+    plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
     area->setBackground(QPixmap(8, 8));
     area->setBackgroundScaled(false);
     area->angularAxis()->setRange(0, 360);
@@ -1481,7 +1481,7 @@ void TestRepaint::rangeChangeRepaintsItsLayers()
 
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, area);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     auto graph = area->add<QCPPolarGraph>(QVector<double> { 0, 90, 180, 270, 360 },
@@ -1510,7 +1510,7 @@ void TestRepaint::aPolarAxisChangeDirtiesItsPlottablesLayers()
     plot.resize(400, 300);
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, area);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     QVERIFY(plot.addLayer(QStringLiteral("arc")));
@@ -1537,7 +1537,7 @@ void TestRepaint::aPolarLookChangeDirtiesTheGraphLayers()
     plot.resize(400, 300);
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, area);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     auto graph = area->add<QCPPolarGraph>(QVector<double> { 0, 180 }, QVector<double> { 0.5, 0.5 });
@@ -1568,7 +1568,7 @@ void TestRepaint::polarBackgroundEdgeIsAntialiased()
     plot.setBackground(Qt::white);
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, area);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
     area->setBackground(QBrush(Qt::red));
     area->grid()->setVisible(false);
     area->angularAxis()->setTicks(false);
@@ -1796,7 +1796,7 @@ void TestRepaint::secondLegendRowFollowsRename()
     auto plot = settledPlot();
     plot->addLayer(QStringLiteral("legend2"));
     auto* legend = new QCPLegend();
-    plot->axisRect()->insetLayout()->addElement(legend, Qt::AlignTop | Qt::AlignRight);
+    plot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend), Qt::AlignTop | Qt::AlignRight);
     // Only now does the legend know its plot, which setLayer() needs.
     QVERIFY(legend->setLayer(QStringLiteral("legend2")));
     plot->graph(0)->addToLegend(QCPHandle<QCPLegend>(legend));

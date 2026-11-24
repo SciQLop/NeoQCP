@@ -116,4 +116,5 @@ private slots:
     void anErrorBarsAndAGroupTakeHandles();
     void thePolarAxesTakeHandles();
     void aLegendTakesItemHandles();
+    void aLayoutTakesElementOwnership();
 };

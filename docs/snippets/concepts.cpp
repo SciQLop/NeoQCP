@@ -27,8 +27,10 @@ DOC_SNIPPET(concepts_anatomy, 720, 480)
     ax->axis(QCPAxis::atRight)->setLabel("yAxis2 (right, hidden by default)");
 
     customPlot->plotLayout()->insertRow(0);
-    customPlot->plotLayout()->addElement(0, 0, new QCPTextElement(customPlot,
-        "layout element: QCPTextElement", QFont("sans", 12, QFont::Bold)));
+    customPlot->plotLayout()->addElement(0, 0,
+                                         std::make_unique<QCPTextElement>(
+                                             customPlot, "layout element: QCPTextElement",
+                                             QFont("sans", 12, QFont::Bold)));
 
     auto note = customPlot->add<QCPItemText>();
     note->position->setCoords(3.9, 1.0);

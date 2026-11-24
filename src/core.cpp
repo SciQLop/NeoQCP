@@ -675,14 +675,15 @@ QCustomPlot::QCustomPlot(QWidget* parent)
     // create initial layout, axis rect and legend:
     createPlotLayout();
     QCPAxisRect* defaultAxisRect = createAxisRect();
-    mPlotLayout->addElement(0, 0, defaultAxisRect);
+    static_cast<void>(mPlotLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(defaultAxisRect)));
     xAxis = defaultAxisRect->axis(QCPAxis::atBottom);
     yAxis = defaultAxisRect->axis(QCPAxis::atLeft);
     xAxis2 = defaultAxisRect->axis(QCPAxis::atTop);
     yAxis2 = defaultAxisRect->axis(QCPAxis::atRight);
     legend = new QCPLegend;
     legend->setVisible(false);
-    defaultAxisRect->insetLayout()->addElement(legend, Qt::AlignRight | Qt::AlignTop);
+    static_cast<void>(defaultAxisRect->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend),
+                                                                Qt::AlignRight | Qt::AlignTop));
     legend->setLayer(QLatin1String("legend"));
 
     // create selection rect instance:

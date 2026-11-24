@@ -839,7 +839,7 @@ void TestCoords::dataOffsetSurvivesAwkwardAxes()
         plot->resize(640, 480);
         plot->plotLayout()->clear();
         auto* area = new QCPPolarArea(plot.get());
-        plot->plotLayout()->addElement(0, 0, area);
+        plot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
         area->angularAxis()->setRange(0, 360);
         area->radialAxis()->setRange(0, 1);
         plot->replot();
@@ -963,7 +963,7 @@ void TestCoords::aPointThatMapsNowhereLandsAtTheOrigin()
     polar->resize(640, 480);
     polar->plotLayout()->clear();
     auto* area = new QCPPolarArea(polar.get());
-    polar->plotLayout()->addElement(0, 0, area);
+    polar->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
     polar->replot();
     QCPCoordinateSystem* system = area->system(area->angularAxis(), area->radialAxis());
     auto polarItem = polar->add<QCPItemLine>();

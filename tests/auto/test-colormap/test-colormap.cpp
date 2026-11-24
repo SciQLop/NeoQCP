@@ -19,7 +19,7 @@ void TestColorMap::init()
 void TestColorMap::QCPColorScale_rescaleDataRange()
 {
   QCPColorScale *scale = new QCPColorScale(mPlot);
-  mPlot->plotLayout()->addElement(0, 1, scale);
+  mPlot->plotLayout()->addElement(0, 1,std::unique_ptr<QCPLayoutElement>(scale));
   
   QCPColorMap *map1 = mPlot->add<QCPColorMap>().get();
   QCPColorMap *map2 = mPlot->add<QCPColorMap>().get();
@@ -802,7 +802,7 @@ void TestColorMap::cleanup()
 void TestColorMap::QCPColorScale_rescaleDataRangeIncludesColorMap2()
 {
   auto* scale = new QCPColorScale(mPlot);
-  mPlot->plotLayout()->addElement(0, 1, scale);
+  mPlot->plotLayout()->addElement(0, 1,std::unique_ptr<QCPLayoutElement>(scale));
   auto* cm = mPlot->add<QCPColorMap2>().get();
   cm->setColorScale(QCPHandle<QCPColorScale>(scale));
   std::vector<double> x = {0, 1, 2};
@@ -1259,7 +1259,7 @@ void TestColorMap::QCPColorMap_colorScaleSlotDeletingTheMapIsSafe()
 void TestColorMap::QCPColorScale_rescaleSeesEveryUser()
 {
     auto* scale = new QCPColorScale(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, scale);
+    mPlot->plotLayout()->addElement(0, 1,std::unique_ptr<QCPLayoutElement>(scale));
 
     auto* map = mPlot->add<QCPColorMap>().get();
     map->setColorScale(QCPHandle<QCPColorScale>(scale));

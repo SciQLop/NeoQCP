@@ -381,7 +381,7 @@ void TestZoomIndicator::anIndicatorOutlivesItsInset()
     mIndicator = mAx->zoomIndicator(QCPHandle<QCPAxisRect>(mInset));
     mPlot->replot();
     QVERIFY2(hasInkNear(rendered(*mPlot), edge), "the remade indicator does not draw");
-    QVERIFY2(mAx->insetLayout()->remove(mInset), "the inset is not in its rect's inset layout");
+    QVERIFY2(mAx->insetLayout()->remove(QCPHandle<QCPLayoutElement>(mInset)), "the inset is not in its rect's inset layout");
     QVERIFY2(!mInsetMap, "the inset's colour map outlived the inset");
     mInset = nullptr;
     mPlot->replot();
@@ -468,7 +468,7 @@ void TestZoomIndicator::aRectGoesWithWhatIsDrawnInIt()
 {
     // The scene's inset holds a colour map, as the target program's does: the inset takes it.
     QVERIFY(mInsetMap);
-    QVERIFY2(mAx->insetLayout()->remove(mInset), "the inset is not in its rect's inset layout");
+    QVERIFY2(mAx->insetLayout()->remove(QCPHandle<QCPLayoutElement>(mInset)), "the inset is not in its rect's inset layout");
     mInset = nullptr;
     QVERIFY2(!mInsetMap, "the inset's colour map outlived the inset");
 
@@ -489,7 +489,7 @@ void TestZoomIndicator::aRectGoesWithWhatIsDrawnInIt()
     QVERIFY(cell && line);
     const auto again = qcp::setMisuseHandler(test_misuse::record);
     test_misuse::calls.clear();
-    QVERIFY(cell->layout()->remove(cell.get()));
+    QVERIFY(cell->layout()->remove(QCPHandle<QCPLayoutElement>(cell.get())));
     QVERIFY2(!line, "the cell's line outlived its rect");
     grid.replot();
     qcp::setMisuseHandler(again);
@@ -509,7 +509,7 @@ void TestZoomIndicator::theIndicatorGoesWithItsRect()
 
     const auto previous = qcp::setMisuseHandler(test_misuse::record);
     test_misuse::calls.clear();
-    QVERIFY(cell->layout()->remove(cell.get()));
+    QVERIFY(cell->layout()->remove(QCPHandle<QCPLayoutElement>(cell.get())));
     QVERIFY2(!indicator, "the indicator outlived the rect it is drawn in");
     grid.replot();
     qcp::setMisuseHandler(previous);

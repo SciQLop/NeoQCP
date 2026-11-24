@@ -271,10 +271,10 @@ void MainWindow::genAlignmentGroup()
   resetPlot();
   
   customPlot->plotLayout()->clear();
-  customPlot->plotLayout()->addElement(0, 0, new QCPAxisRect(customPlot));
-  customPlot->plotLayout()->addElement(0, 1, new QCPAxisRect(customPlot));
-  customPlot->plotLayout()->addElement(1, 0, new QCPAxisRect(customPlot));
-  customPlot->plotLayout()->addElement(1, 1, new QCPAxisRect(customPlot));
+  customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  customPlot->plotLayout()->addElement(1, 1, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
   
   foreach (QCPAxisRect *r, customPlot->axisRects())
     r->axis(QCPAxis::atBottom)->setTickLabels(false);
@@ -506,7 +506,7 @@ void MainWindow::genLayoutsystem_AddingPlotTitle()
   title->setFont(QFont("sans", 12, QFont::Bold));
   // then we add it to the main plot layout:
   customPlot->plotLayout()->insertRow(0); // insert an empty row above the axis rect
-  customPlot->plotLayout()->addElement(0, 0, title); // place the title in the empty cell we've just created
+  customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPTextElement>(title)); // place the title in the empty cell we've just created
   //! [plottitle-example]
   
   savePng("layoutsystem-addingplottitle.png", 300, 200);
@@ -520,15 +520,15 @@ void MainWindow::genLayoutsystem_MultipleAxisRects()
   customPlot->plotLayout()->clear(); // let's start from scratch and remove the default axis rect
   // add the first axis rect in second row (row index 1):
   QCPAxisRect *bottomAxisRect = new QCPAxisRect(customPlot);
-  customPlot->plotLayout()->addElement(1, 0, bottomAxisRect);
+  customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(bottomAxisRect));
   // create a sub layout that we'll place in first row:
   QCPLayoutGrid *subLayout = new QCPLayoutGrid;
-  customPlot->plotLayout()->addElement(0, 0, subLayout);
+  customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPLayoutGrid>(subLayout));
   // add two axis rects in the sub layout next to each other:
   QCPAxisRect *leftAxisRect = new QCPAxisRect(customPlot);
   QCPAxisRect *rightAxisRect = new QCPAxisRect(customPlot);
-  subLayout->addElement(0, 0, leftAxisRect);
-  subLayout->addElement(0, 1, rightAxisRect);
+  subLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(leftAxisRect));
+  subLayout->addElement(0, 1, std::unique_ptr<QCPAxisRect>(rightAxisRect));
   subLayout->setColumnStretchFactor(0, 3); // left axis rect shall have 60% of width
   subLayout->setColumnStretchFactor(1, 2); // right one only 40% (3:2 = 60:40)
   // since we've created the axis rects and axes from scratch, we need to place them on
@@ -565,7 +565,7 @@ void MainWindow::genLayoutsystem_AddingLegendTitle()
   // then we add it to the QCPLegend (which is a subclass of QCPLayoutGrid):
   if (customPlot->legend->hasElement(0, 0)) // if top cell isn't empty, insert an empty row at top
     customPlot->legend->insertRow(0);
-  customPlot->legend->addElement(0, 0, legendTitle); // place the text element into the empty cell
+  customPlot->legend->addElement(0, 0, std::unique_ptr<QCPTextElement>(legendTitle)); // place the text element into the empty cell
   //! [legendtitle-example]
   
   savePng("layoutsystem-addinglegendtitle.png", 300, 200);
@@ -585,9 +585,9 @@ void MainWindow::genLayoutsystem_MovingLegend()
   // We create a sub layout so we can generate a small gap between the plot layout cell border
   // and the legend border:
   QCPLayoutGrid *subLayout = new QCPLayoutGrid;
-  customPlot->plotLayout()->addElement(1, 0, subLayout);
+  customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPLayoutGrid>(subLayout));
   subLayout->setMargins(QMargins(5, 0, 5, 5));
-  subLayout->addElement(0, 0, customPlot->legend);
+  subLayout->addElement(0, 0, std::unique_ptr<QCPLegend>(customPlot->legend.get()));
   // change the fill order of the legend, so it's filled left to right in columns:
   customPlot->legend->setFillOrder(QCPLegend::foColumnsFirst);
   // set legend's row stretch factor very small so it ends up with minimum height:
@@ -924,7 +924,7 @@ void MainWindow::genQCPColorScale()
   customPlot->yAxis->setTickLabels(false);
   
   QCPColorScale *colorScaleV = new QCPColorScale(customPlot);
-  customPlot->plotLayout()->addElement(0, 1, colorScaleV);
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(colorScaleV));
   colorScaleV->setGradient(QCPColorGradient::gpThermal);
   QCPAlignmentGroup::create(
       { customPlot->axisRect(), QCPHandle<QCPLayoutElement>(colorScaleV) },
@@ -936,7 +936,7 @@ void MainWindow::genQCPColorScale()
   colorScaleV->axis()->setNumberPrecision(0);
   
   QCPColorScale *colorScaleH = new QCPColorScale(customPlot);
-  customPlot->plotLayout()->addElement(1, 0, colorScaleH);
+  customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPColorScale>(colorScaleH));
   QCPColorGradient gradient(QCPColorGradient::gpGrayscale);
   gradient.setLevelCount(20);
   colorScaleH->setGradient(gradient);
@@ -984,7 +984,7 @@ void MainWindow::genQCPColorGradient()
                                          qExp(-qSqrt((x-200)*(x-200)+(y-290)*(y-290))/80.0)-
                                          qExp(-qSqrt((x-180)*(x-180)+(y-140)*(y-140))/200.0)+0.436285)/1.53251*2-1);
     QCPColorScale *colorScale = new QCPColorScale(customPlot);
-    customPlot->plotLayout()->addElement(0, 1, colorScale);
+    customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(colorScale));
     colorMap->setColorScale(QCPHandle<QCPColorScale>(colorScale));
     QSharedPointer<QCPAxisTickerFixed> intTicker(new QCPAxisTickerFixed);
     intTicker->setTickStep(1.0);
@@ -1120,7 +1120,7 @@ void MainWindow::genQCPColorMap_Interpolate()
   ar2->axis(QCPAxis::atBottom)->setTickLabels(false);
   ar2->axis(QCPAxis::atLeft)->setLayer("axes");
   ar2->axis(QCPAxis::atBottom)->setLayer("axes");
-  customPlot->plotLayout()->addElement(0, 1, ar2);
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(ar2));
   QCPColorMap *cm1 = ar1->axis(QCPAxis::atBottom)->axisRect()->add<QCPColorMap>(
           ar1->axis(QCPAxis::atBottom), ar1->axis(QCPAxis::atLeft)).get();
   QCPColorMap *cm2 = ar2->axis(QCPAxis::atBottom)->axisRect()->add<QCPColorMap>(
@@ -1174,7 +1174,7 @@ void MainWindow::genQCPColorMap_TightBoundary()
     axis->setTicker(intTicker);
   }
   customPlot->plotLayout()->setMargins(QMargins(0, 5, 0, 0));
-  customPlot->plotLayout()->addElement(0, 1, ar2);
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(ar2));
   QCPColorMap *cm1 = ar1->axis(QCPAxis::atBottom)->axisRect()->add<QCPColorMap>(
           ar1->axis(QCPAxis::atBottom), ar1->axis(QCPAxis::atLeft)).get();
   QCPColorMap *cm2 = ar2->axis(QCPAxis::atBottom)->axisRect()->add<QCPColorMap>(
@@ -1231,10 +1231,10 @@ void MainWindow::genQCPColorGradient_LevelCount()
   r2->axis(QCPAxis::atBottom)->setTickLabels(false);
   QCPColorScale *scale1 = new QCPColorScale(customPlot);
   QCPColorScale *scale2 = new QCPColorScale(customPlot);
-  customPlot->plotLayout()->addElement(0, 0, r1);
-  customPlot->plotLayout()->addElement(0, 1, scale1);
-  customPlot->plotLayout()->addElement(0, 2, r2);
-  customPlot->plotLayout()->addElement(0, 3, scale2);
+  customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(r1));
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale1));
+  customPlot->plotLayout()->addElement(0, 2, std::unique_ptr<QCPAxisRect>(r2));
+  customPlot->plotLayout()->addElement(0, 3, std::unique_ptr<QCPColorScale>(scale2));
   QCPColorGradient gradient(QCPColorGradient::gpCold);
   scale1->setGradient(gradient);
   gradient.setLevelCount(10);
@@ -1315,10 +1315,10 @@ void MainWindow::genQCPColorGradient_Periodic()
   r2->axis(QCPAxis::atBottom)->setTickLabels(false);
   QCPColorScale *scale1 = new QCPColorScale(customPlot);
   QCPColorScale *scale2 = new QCPColorScale(customPlot);
-  customPlot->plotLayout()->addElement(0, 0, r1);
-  customPlot->plotLayout()->addElement(0, 1, scale1);
-  customPlot->plotLayout()->addElement(0, 2, r2);
-  customPlot->plotLayout()->addElement(0, 3, scale2);
+  customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(r1));
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale1));
+  customPlot->plotLayout()->addElement(0, 2, std::unique_ptr<QCPAxisRect>(r2));
+  customPlot->plotLayout()->addElement(0, 3, std::unique_ptr<QCPColorScale>(scale2));
   QCPColorGradient gradient(QCPColorGradient::gpHues);
   scale1->setGradient(gradient);
   gradient.setPeriodic(true);

@@ -789,9 +789,12 @@ bool QCPLayout::removeAt(int index)
 
   \see removeAt, take
 */
-bool QCPLayout::remove(QCPLayoutElement* element)
+bool QCPLayout::remove(const QCPHandle<QCPLayoutElement>& elementHandle)
 {
-    QCP_CHECK_OR_RETURN(element, "the element is empty", false);
+    const qcp::MisuseSite site(std::source_location::current());
+    QCP_CHECK_OR_RETURN(!elementHandle.isUnset(), "no element given", false);
+    QCP_CHECK_OR_RETURN(elementHandle, "the element handle is dead", false);
+    QCPLayoutElement* const element = elementHandle.get();
     if (!release(element))
         return false;
     delete element;
@@ -1318,29 +1321,35 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::element(int row, int column) const
 
   \see element, hasElement, take, remove
 */
-bool QCPLayoutGrid::addElement(int row, int column, QCPLayoutElement* element)
+QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
+                                                      std::unique_ptr<QCPLayoutElement> element)
 {
+    const qcp::MisuseSite site(std::source_location::current());
+    QCP_CHECK_OR_RETURN(element, "the pointer is empty", {});
+    // A refusal leaves the element to its caller, so ownership is given up before any check runs.
+    QCPLayoutElement* const added = element.release();
     // An area belongs to the plot that owns its axes and its systems: taking it into another plot's
     // layout would leave all of that behind. Moving an area means building a new one.
-    QCP_CHECK_OR_RETURN(!elementBelongsToAnotherPlot(element),
-                        "an element of another plot cannot join this layout: build a new one here",
-                        false);
-    if (!hasElement(row, column))
+    if (elementBelongsToAnotherPlot(added))
     {
-        // Growing the grid signals its stretch factors: the slots run once the element is in.
-        const QCPEmissionScope scope(mParentPlot);
-        if (element) // remove from old layout first
-            leaveLayoutOf(element);
-        expandTo(row + 1, column + 1);
-        mElements[row][column] = element;
-        if (element)
-            adoptElement(element);
-        return true;
+        qcp::reportMisuse(
+            Q_FUNC_INFO,
+            "an element of another plot cannot join this layout: build a new one here");
+        return {};
     }
-    else
+    if (hasElement(row, column))
+    {
         qDebug() << Q_FUNC_INFO << "There is already an element in the specified row/column:" << row
                  << column;
-    return false;
+        return {};
+    }
+    // Growing the grid signals its stretch factors: the slots run once the element is in.
+    const QCPEmissionScope scope(mParentPlot);
+    leaveLayoutOf(added);
+    expandTo(row + 1, column + 1);
+    mElements[row][column] = added;
+    adoptElement(added);
+    return QCPHandle<QCPLayoutElement>(added);
 }
 
 /*! \overload
@@ -1349,12 +1358,15 @@ bool QCPLayoutGrid::addElement(int row, int column, QCPLayoutElement* element)
   setFillOrder) and wrapping (\ref setWrap). If \a element is already in a layout, it is first
   removed from there. If necessary, the layout is expanded to hold the new element.
 
-  Returns true if the element was added successfully.
+  Returns the added element as a handle, empty when the element was refused: it then stays the
+  caller's.
 
   \see setFillOrder, setWrap, element, hasElement, take, remove
 */
-bool QCPLayoutGrid::addElement(QCPLayoutElement* element)
+QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(std::unique_ptr<QCPLayoutElement> element)
 {
+    const qcp::MisuseSite site(std::source_location::current());
+    QCP_CHECK_OR_RETURN(element, "the pointer is empty", {});
     int rowIndex = 0;
     int colIndex = 0;
     if (mFillOrder == foColumnsFirst)
@@ -1381,7 +1393,7 @@ bool QCPLayoutGrid::addElement(QCPLayoutElement* element)
             }
         }
     }
-    return addElement(rowIndex, colIndex, element);
+    return addElement(rowIndex, colIndex, std::move(element));
 }
 
 /*!
@@ -1638,7 +1650,7 @@ void QCPLayoutGrid::setFillOrder(FillOrder order, bool rearrange)
     if (rearrange)
     {
         for (QCPLayoutElement* tempElement : tempElements)
-            addElement(tempElement);
+            static_cast<void>(addElement(std::unique_ptr<QCPLayoutElement>(tempElement)));
     }
     mRearranging = false;
     stretchFactorsMoved(columns, rows);
@@ -2360,21 +2372,27 @@ double QCPLayoutInset::selectTest(const QPointF& pos, bool onlySelectable,
 
   \see addElement(QCPLayoutElement *element, const QRectF &rect)
 */
-void QCPLayoutInset::addElement(QCPLayoutElement* element, Qt::Alignment alignment)
+QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayoutElement> element,
+                                                       Qt::Alignment alignment)
 {
-    QCP_CHECK_OR_RETURN(!elementBelongsToAnotherPlot(element),
-                        "an element of another plot cannot join this layout: build a new one here");
-    if (element)
+    const qcp::MisuseSite site(std::source_location::current());
+    QCP_CHECK_OR_RETURN(element, "the pointer is empty", {});
+    // A refusal leaves the element to its caller, so ownership is given up before any check runs.
+    QCPLayoutElement* const added = element.release();
+    if (elementBelongsToAnotherPlot(added))
     {
-        leaveLayoutOf(element); // remove from old layout first
-        mElements.append(element);
-        mInsetPlacement.append(ipBorderAligned);
-        mInsetAlignment.append(alignment);
-        mInsetRect.append(QRectF(0.6, 0.6, 0.4, 0.4));
-        adoptElement(element);
+        qcp::reportMisuse(
+            Q_FUNC_INFO,
+            "an element of another plot cannot join this layout: build a new one here");
+        return {};
     }
-    else
-        qDebug() << Q_FUNC_INFO << "Can't add nullptr element";
+    leaveLayoutOf(added);
+    mElements.append(added);
+    mInsetPlacement.append(ipBorderAligned);
+    mInsetAlignment.append(alignment);
+    mInsetRect.append(QRectF(0.6, 0.6, 0.4, 0.4));
+    adoptElement(added);
+    return QCPHandle<QCPLayoutElement>(added);
 }
 
 /*!
@@ -2388,19 +2406,25 @@ void QCPLayoutInset::addElement(QCPLayoutElement* element, Qt::Alignment alignme
 
   \see addElement(QCPLayoutElement *element, Qt::Alignment alignment)
 */
-void QCPLayoutInset::addElement(QCPLayoutElement* element, const QRectF& rect)
+QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayoutElement> element,
+                                                       const QRectF& rect)
 {
-    QCP_CHECK_OR_RETURN(!elementBelongsToAnotherPlot(element),
-                        "an element of another plot cannot join this layout: build a new one here");
-    if (element)
+    const qcp::MisuseSite site(std::source_location::current());
+    QCP_CHECK_OR_RETURN(element, "the pointer is empty", {});
+    // A refusal leaves the element to its caller, so ownership is given up before any check runs.
+    QCPLayoutElement* const added = element.release();
+    if (elementBelongsToAnotherPlot(added))
     {
-        leaveLayoutOf(element); // remove from old layout first
-        mElements.append(element);
-        mInsetPlacement.append(ipFree);
-        mInsetAlignment.append(Qt::AlignRight | Qt::AlignTop);
-        mInsetRect.append(rect);
-        adoptElement(element);
+        qcp::reportMisuse(
+            Q_FUNC_INFO,
+            "an element of another plot cannot join this layout: build a new one here");
+        return {};
     }
-    else
-        qDebug() << Q_FUNC_INFO << "Can't add nullptr element";
+    leaveLayoutOf(added);
+    mElements.append(added);
+    mInsetPlacement.append(ipFree);
+    mInsetAlignment.append(Qt::AlignRight | Qt::AlignTop);
+    mInsetRect.append(rect);
+    adoptElement(added);
+    return QCPHandle<QCPLayoutElement>(added);
 }

@@ -1089,14 +1089,13 @@ QCPHandle<QCPLegendItem> QCPLegend::addItem(std::unique_ptr<QCPLegendItem> item)
     // delete the legend.
     const QCPEmissionScope scope(mParentPlot);
     QCPLegendItem* const added = item.get();
-    const bool adopted = addElement(added);
-    item.release(); // the legend owns it now, or the caller does when it was refused
-    if (!adopted)
+    const QCPHandle<QCPLayoutElement> placed = addElement(std::move(item));
+    if (!placed)
         return {};
     update(); // an item made earlier joins the layout: its layer was not marked by this
     if (added->selected())
         noteItemSelection();
-    return QCPHandle<QCPLegendItem>(added);
+    return placed.as<QCPLegendItem>();
 }
 
 void QCPLegend::elementLeft(QCPLayoutElement* element)
@@ -1149,7 +1148,7 @@ bool QCPLegend::removeItem(int index)
     const QCPEmissionScope scope(mParentPlot);
     if (QCPLegendItem* ali = itemRaw(index))
     {
-        bool success = remove(ali);
+        bool success = remove(QCPHandle<QCPLayoutElement>(ali));
         if (success)
             setFillOrder(fillOrder(), true); // gets rid of empty cell by reordering
         return success;
@@ -1177,7 +1176,7 @@ bool QCPLegend::removeItem(const QCPHandle<QCPLegendItem>& itemHandle)
     QCPLegendItem* const item = itemHandle.get();
     // The item's leaving may signal selectionChanged before the re-wrap: a slot runs at the end.
     const QCPEmissionScope scope(mParentPlot);
-    bool success = remove(item);
+    bool success = remove(QCPHandle<QCPLayoutElement>(item));
     if (success)
         setFillOrder(fillOrder(), true); // gets rid of empty cell by reordering
     return success;

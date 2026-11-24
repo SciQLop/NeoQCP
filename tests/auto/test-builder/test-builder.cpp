@@ -238,7 +238,7 @@ void TestBuilder::setAxisRectAndLayerAreChecked()
     QCustomPlot plot;
     auto* rect = new QCPAxisRect(&plot, false);
     rect->addAxes(QCPAxis::atBottom | QCPAxis::atLeft);
-    plot.plotLayout()->addElement(0, 1, rect);
+    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(rect));
 
     auto g = plot.add<QCPGraph>().setAxisRect(QCPHandle<QCPAxisRect>(rect));
     QCOMPARE(g->keyAxis(), rect->axis(QCPAxis::atBottom));
@@ -1230,7 +1230,7 @@ void TestBuilder::deletedPolarGraphLeavesNoLegendRow()
     auto area = plot.add<QCPPolarArea>(1, 0);
     QVERIFY(area);
     QCPLegend second;
-    plot.plotLayout()->addElement(0, 1, &second);
+    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPLegend>(&second));
 
     auto graph = area.add<QCPPolarGraph>(kKeys, kValues);
     QVERIFY(graph);

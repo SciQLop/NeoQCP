@@ -251,7 +251,7 @@ void TestItemEvents::dataFollowsTheItemsOwnAxes()
         QCPLayoutGrid* layout = mPlot->plotLayout();
         layout->insertRow(1);
         auto* second = new QCPAxisRect(mPlot);
-        layout->addElement(1, 0, second);
+        layout->addElement(1, 0, std::unique_ptr<QCPAxisRect>(second));
         keyAxis = second->axis(QCPAxis::atBottom);
         valueAxis = second->axis(QCPAxis::atLeft);
         keyAxis->setRange(100, 200);

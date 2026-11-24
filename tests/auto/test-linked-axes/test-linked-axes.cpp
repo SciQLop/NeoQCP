@@ -152,7 +152,7 @@ void TestLinkedAxes::linkOnAnotherRectUsesItsOwnLength()
     QCustomPlot plot;
     plot.resize(600, 300);
     QCPAxisRect* second = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(0, 1, second);
+    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(second));
     plot.plotLayout()->setColumnStretchFactor(0, 1);
     plot.plotLayout()->setColumnStretchFactor(1, 3);
     plot.xAxis->setRange(1, 10);
@@ -441,13 +441,13 @@ void TestLinkedAxes::deletedSourceLeavesAPlainAxis()
 
     // A rect removed with its axis drops the link the same way.
     QCPAxisRect* second = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(1, 0, second);
+    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(second));
     QCPAxis* bottom = second->axis(QCPAxis::atBottom);
     QVERIFY(bottom);
     bottom->setRange(1, 10);
     plot.xAxis2->linkTo(QCPHandle<QCPAxis>(bottom), twice, half);
     QCOMPARE(plot.xAxis2->range(), QCPRange(2, 20));
-    QVERIFY(plot.plotLayout()->remove(second));
+    QVERIFY(plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(second)));
     QVERIFY(!plot.xAxis2->linkSource());
     QCOMPARE(plot.xAxis2->range(), QCPRange(2, 20));
     QCOMPARE(gMisuses, 0);
@@ -634,7 +634,7 @@ void TestLinkedAxes::aVerticalLinkFollowsALogReversedSource()
     plot.yAxis->setRange(0.1, 1000);
     plot.yAxis->setRangeReversed(true);
     QCPAxisRect* second = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(0, 1, second);
+    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(second));
     plot.plotLayout()->setColumnStretchFactor(0, 2);
     plot.plotLayout()->setColumnStretchFactor(1, 1);
     QCPAxis* linked = second->addAxis(QCPAxis::atLeft);
@@ -707,7 +707,7 @@ void TestLinkedAxes::rescaleFitsTheUnion()
     QCPAxisRect* held = plot.axisRect(1, 0).get();
     held->xAxis()->setRescaleMargin(0);
     QCPLayoutGrid aside;
-    QVERIFY(aside.addElement(0, 0, held));
+    QVERIFY(aside.addElement(0, 0, std::unique_ptr<QCPAxisRect>(held)));
     plot.axisRect(0, 0)->xAxis()->linkTo(held->xAxis());
     plot.axisRect(0, 0)->line(ramp(0, 8), ramp(0, 1));
     plot.rescaleAxes();
@@ -799,7 +799,7 @@ void TestLinkedAxes::identityLinksFlatten()
     // that drives identity followers hands them to its new source.
     QCustomPlot plot;
     QCPAxisRect* second = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(1, 0, second);
+    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(second));
     QCPAxis* a = plot.xAxis;
     QCPAxis* b = plot.xAxis2;
     QCPAxis* c = second->axis(QCPAxis::atBottom);
@@ -812,7 +812,7 @@ void TestLinkedAxes::identityLinksFlatten()
 
     QCustomPlot plot2;
     QCPAxisRect* other = new QCPAxisRect(&plot2);
-    plot2.plotLayout()->addElement(1, 0, other);
+    plot2.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(other));
     QCPAxis* root = other->axis(QCPAxis::atBottom);
     plot2.xAxis2->linkTo(plot2.xAxis); // xAxis drives an identity follower
     // xAxis follows root: its follower moves to root too
@@ -828,7 +828,7 @@ void TestLinkedAxes::identityLinksFlatten()
     // A re-pointed follower takes the new source's scale.
     QCustomPlot plot4;
     QCPAxisRect* fourth = new QCPAxisRect(&plot4);
-    plot4.plotLayout()->addElement(1, 0, fourth);
+    plot4.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(fourth));
     QCPAxis* logRoot = fourth->axis(QCPAxis::atBottom);
     logRoot->setRange(1, 100);
     logRoot->setScale(QCPScale::log());
@@ -839,7 +839,7 @@ void TestLinkedAxes::identityLinksFlatten()
     // Through functions, an axis that drives identity followers may not follow anything.
     QCustomPlot plot5;
     QCPAxisRect* fifth = new QCPAxisRect(&plot5);
-    plot5.plotLayout()->addElement(1, 0, fifth);
+    plot5.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(fifth));
     plot5.xAxis2->linkTo(plot5.xAxis);
     plot5.xAxis->linkTo(fifth->axis(QCPAxis::atBottom), twice, half);
     QCOMPARE(gMisuses, 1);
@@ -852,7 +852,7 @@ void TestLinkedAxes::identityLinksFlatten()
     QCustomPlot plot3;
     plot3.xAxis2->linkTo(plot3.xAxis, twice, half);
     QCPAxisRect* third = new QCPAxisRect(&plot3);
-    plot3.plotLayout()->addElement(1, 0, third);
+    plot3.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(third));
     third->axis(QCPAxis::atBottom)->linkTo(plot3.xAxis2);
     QCOMPARE(gMisuses, 1);
     QCOMPARE(third->axis(QCPAxis::atBottom)->linkSource(), nullptr);

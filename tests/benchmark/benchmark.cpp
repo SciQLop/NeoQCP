@@ -259,7 +259,7 @@ void Benchmark::QCPColorScale_Rescale8()
     // Offscreen row: one colour scale over 8 classic maps of 500x500. The rescale reads each
     // map's cached bounds (no cell scan: dataBounds is kept by setCell) and sets the scale range.
     auto* scale = new QCPColorScale(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, scale);
+    mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale));
     const int n = 500;
     for (int m = 0; m < 8; ++m)
     {
@@ -809,7 +809,7 @@ void Benchmark::QCPAxisRects_Stack8_Replot()
     for (int i = 0; i < 8; ++i)
     {
         auto* rect = new QCPAxisRect(mPlot);
-        mPlot->plotLayout()->addElement(i, 0, rect);
+        mPlot->plotLayout()->addElement(i, 0, std::unique_ptr<QCPAxisRect>(rect));
         mPlot->addGraph(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft))->setData(x, y);
         rects.append(rect);
     }
@@ -1890,7 +1890,7 @@ void Benchmark::QCPGraph_UserSystem100k()
 {
     mPlot->plotLayout()->clear();
     auto* rect = new BenchSkewRect(mPlot);
-    mPlot->plotLayout()->addElement(0, 0, rect);
+    mPlot->plotLayout()->addElement(0, 0, std::unique_ptr<BenchSkewRect>(rect));
     rect->axis(QCPAxis::atBottom)->setRange(0, 100000);
     rect->axis(QCPAxis::atLeft)->setRange(-1.5, 1.5);
 
@@ -2981,7 +2981,7 @@ QCPPolarArea* benchPolarPlot(QCustomPlot* plot)
 {
     plot->plotLayout()->clear();
     auto* area = new QCPPolarArea(plot);
-    plot->plotLayout()->addElement(0, 0, area);
+    plot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
     QCPPolarAxisAngular* angular = area->angularAxis();
     angular->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);

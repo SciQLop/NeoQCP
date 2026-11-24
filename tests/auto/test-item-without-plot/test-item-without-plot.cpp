@@ -15,7 +15,7 @@ void countMisuse(const char*, const char*)
 QCPAxisRect* addSecondRect(QCustomPlot* plot)
 {
     auto* rect = new QCPAxisRect(plot);
-    plot->plotLayout()->addElement(1, 0, rect);
+    plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect));
     plot->replot();
     return rect;
 }

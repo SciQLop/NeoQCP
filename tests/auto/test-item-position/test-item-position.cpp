@@ -603,7 +603,7 @@ void TestItemPosition::aPositionlessItemOnASystemAreaMeasuresInItsSystem()
     // it does, and never falls back to the plot's first Cartesian rect, where the same Data means
     // something else entirely.
     auto* polar = new QCPPolarArea(mPlot);
-    mPlot->plotLayout()->addElement(1, 0, polar);
+    mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(polar));
     polar->angularAxis()->setRange(0, 360);
     polar->radialAxis()->setRange(0, 1);
     mPlot->replot();

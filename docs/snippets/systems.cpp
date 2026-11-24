@@ -103,8 +103,9 @@ DOC_SNIPPET(systems_shear, 600, 420)
 {
     // [systems_shear]
     customPlot->plotLayout()->clear();   // drop the default axis rect
-    auto* rect = new ShearRect(customPlot);
-    customPlot->plotLayout()->addElement(0, 0, rect);
+    auto sheared = std::make_unique<ShearRect>(customPlot);
+    const QCPHandle<ShearRect> rect(sheared.get());
+    static_cast<void>(customPlot->plotLayout()->addElement(0, 0, std::move(sheared)));
     rect->xAxis().setRange(0, 10);
     rect->yAxis().setRange(-1.2, 1.2);
 

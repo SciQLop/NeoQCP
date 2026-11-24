@@ -238,7 +238,7 @@ void TestPipeline::visibleElementStillBlocksTranslation()
     // whole texture is shifted and scissor-clipped to the plot area, so anything
     // else drawing on that layer would be dropped from the frame.
     auto* colorScale = new QCPColorScale(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, colorScale);
+    mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(colorScale));
     colorScale->setVisible(true);
 
     auto* graph = mPlot->add<QCPGraph>().get();

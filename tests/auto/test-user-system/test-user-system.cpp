@@ -41,7 +41,7 @@ QCPAxisRect* plainRect(QCustomPlot& plot)
 {
     plot.plotLayout()->clear();
     auto* rect = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(0, 0, rect);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(rect));
     settle(plot);
     return rect;
 }
@@ -53,7 +53,7 @@ Rect* bareRect(QCustomPlot& plot)
     plot.setBackground(QBrush(Qt::white));
     plot.plotLayout()->clear();
     auto* rect = new Rect(&plot);
-    plot.plotLayout()->addElement(0, 0, rect);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<Rect>(rect));
     rect->axis(QCPAxis::atBottom)->setRange(0, 10);
     rect->axis(QCPAxis::atLeft)->setRange(0, 10);
     for (QCPAxis* axis : rect->axes())
@@ -87,7 +87,7 @@ QCPPolarArea* polarArea(QCustomPlot& plot)
 {
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, area);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     settle(plot);
@@ -151,8 +151,8 @@ TwoRects twoRects(QCustomPlot& plot)
     plot.plotLayout()->clear();
     auto* cartesian = new QCPAxisRect(&plot);
     auto* skew = new SkewRect(&plot);
-    plot.plotLayout()->addElement(0, 0, cartesian);
-    plot.plotLayout()->addElement(1, 0, skew);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(cartesian));
+    plot.plotLayout()->addElement(1, 0, std::unique_ptr<SkewRect>(skew));
     QCPAxisRect* const rects[] = { cartesian, skew };
     for (QCPAxisRect* rect : rects)
     {
@@ -503,8 +503,8 @@ void TestUserSystem::rescaleWalksTheOverriddenPlottables()
     plot.plotLayout()->clear();
     auto* cartesian = new QCPAxisRect(&plot);
     auto* flat = new DroppingArea(&plot);
-    plot.plotLayout()->addElement(0, 0, cartesian);
-    plot.plotLayout()->addElement(1, 0, flat);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(cartesian));
+    plot.plotLayout()->addElement(1, 0, std::unique_ptr<DroppingArea>(flat));
     cartesian->axis(QCPAxis::atBottom)->setRange(0, 10);
     cartesian->axis(QCPAxis::atLeft)->setRange(0, 10);
     settle(plot);
@@ -727,7 +727,7 @@ void TestUserSystem::aRefusedAddLeavesThePlotUntouched()
     cartesian->axis(QCPAxis::atBottom)->setRange(0, 10);
     cartesian->axis(QCPAxis::atLeft)->setRange(0, 10);
     auto* skew = new SkewRect(&plot);
-    QVERIFY(plot.plotLayout()->addElement(1, 0, skew));
+    QVERIFY(plot.plotLayout()->addElement(1, 0, std::unique_ptr<SkewRect>(skew)));
     skew->axis(QCPAxis::atBottom)->setRange(0, 10);
     skew->axis(QCPAxis::atLeft)->setRange(0, 10);
     settle(plot);
@@ -1367,7 +1367,7 @@ void TestUserSystem::aFillOnAUserSystemOfTheTopRightPairPaints()
     plot.setBackground(Qt::white);
     plot.plotLayout()->clear();
     auto* rect = new SkewRect(&plot);
-    plot.plotLayout()->addElement(0, 0, rect);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<SkewRect>(rect));
     QCPAxis* key = rect->addAxis(QCPAxis::atTop).get();
     QCPAxis* value = rect->addAxis(QCPAxis::atRight).get();
     key->setRange(0, 10);
@@ -1482,12 +1482,12 @@ void TestUserSystem::anAreaIsNotAdoptedByAnotherPlot()
 
     QCustomPlot other;
     QCPLayoutInset* inset = new QCPLayoutInset;
-    QVERIFY(other.plotLayout()->addElement(inset));
+    QVERIFY(other.plotLayout()->addElement(std::unique_ptr<QCPLayoutInset>(inset)));
 
-    QVERIFY2(!other.plotLayout()->addElement(rect),
+    QVERIFY2(!other.plotLayout()->addElement(std::unique_ptr<SkewRect>(rect)),
              "an area of another plot joined this plot's layout");
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
-    inset->addElement(rect, Qt::AlignCenter);
+    inset->addElement(std::unique_ptr<SkewRect>(rect), Qt::AlignCenter);
     QCOMPARE(test_misuse::calls.size(), std::size_t(2));
     test_misuse::calls.clear();
 
@@ -1507,8 +1507,8 @@ void TestUserSystem::aNestedLayoutCannotMoveAnElementOfAnotherPlot()
 
     QCustomPlot other;
     auto* sub = new QCPLayoutGrid;
-    QVERIFY(sub->addElement(0, 0, rect));
-    QVERIFY2(!other.plotLayout()->addElement(0, 1, sub),
+    QVERIFY(sub->addElement(0, 0, std::unique_ptr<SkewRect>(rect)));
+    QVERIFY2(!other.plotLayout()->addElement(0, 1, std::unique_ptr<QCPLayoutGrid>(sub)),
              "a plot-less layout carried another plot's element into this one");
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     test_misuse::calls.clear();
@@ -2263,7 +2263,7 @@ void TestUserSystem::multiGraphErrorBarCapsPerBarOnANonlinearMapping()
     plot.setBackground(QBrush(Qt::white));
     plot.plotLayout()->clear();
     auto* rect = new TunedSkewRect<CurvedMapping>(&plot);
-    plot.plotLayout()->addElement(0, 0, rect);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<TunedSkewRect<CurvedMapping>>(rect));
     rect->axis(QCPAxis::atBottom)->setRange(0, 10);
     rect->axis(QCPAxis::atLeft)->setRange(0, 10);
     settle(plot);
@@ -2415,8 +2415,8 @@ void TestUserSystem::setColorScaleOnTheBaseIsRefused()
     plot.plotLayout()->clear();
     auto* cartesian = new QCPAxisRect(&plot);
     auto* flat = new FlatArea(&plot);
-    plot.plotLayout()->addElement(0, 0, cartesian);
-    plot.plotLayout()->addElement(1, 0, flat);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(cartesian));
+    plot.plotLayout()->addElement(1, 0, std::unique_ptr<FlatArea>(flat));
     cartesian->axis(QCPAxis::atBottom)->setRange(0, 10);
     cartesian->axis(QCPAxis::atLeft)->setRange(0, 10);
     settle(plot);
@@ -2452,8 +2452,8 @@ void TestUserSystem::aMultiGraphColourWithoutAScaleIsRefused()
     plot.plotLayout()->clear();
     auto* cartesian = new QCPAxisRect(&plot);
     auto* flat = new FlatArea(&plot);
-    plot.plotLayout()->addElement(0, 0, cartesian);
-    plot.plotLayout()->addElement(1, 0, flat);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(cartesian));
+    plot.plotLayout()->addElement(1, 0, std::unique_ptr<FlatArea>(flat));
     cartesian->axis(QCPAxis::atBottom)->setRange(0, 10);
     cartesian->axis(QCPAxis::atLeft)->setRange(0, 10);
     settle(plot);
@@ -2503,8 +2503,8 @@ void TestUserSystem::aMapMovedOffAnAxisRectLeavesItsScale()
     auto* flat = new FlatArea(&plot);
     flat->systemCaps = QCP::capRectangular | QCP::capStraightKey | QCP::capColourScale;
     flat->systemKind = QCPTransform::Kind::Cartesian;
-    plot.plotLayout()->addElement(0, 0, cartesian);
-    plot.plotLayout()->addElement(1, 0, flat);
+    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(cartesian));
+    plot.plotLayout()->addElement(1, 0, std::unique_ptr<FlatArea>(flat));
     settle(plot);
     QCPCoordinateSystem* flatSystem = flat->system(flat->key(), flat->value());
     QVERIFY(flatSystem);
