@@ -366,7 +366,7 @@ void TestColorCycle::aPolarGraphTakesTheCycle()
     QCustomPlot plot;
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
     QCPPolarGraph* graph = area->add<QCPPolarGraph>().get();
     QVERIFY(graph);
 

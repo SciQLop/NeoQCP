@@ -249,8 +249,9 @@ bool rescueLegend(QCPLayoutGrid& layout, const QPointer<QCPLayoutElement>& legen
             for (const QCPHandle<QCPLayoutElement>& child : rect->insetLayout()->elements(false))
                 if (child.get() == legend.get())
                 {
-                    static_cast<void>(home->insetLayout()->addElement(
-                        QCPHandle<QCPLayoutElement>(legend.data()), Qt::AlignRight | Qt::AlignTop));
+                    if (!home->insetLayout()->addElement(QCPHandle<QCPLayoutElement>(legend.data()),
+                                                         Qt::AlignRight | Qt::AlignTop))
+                        return false;
                     return true;
                 }
         }
@@ -342,7 +343,8 @@ bool qcp::applyAxisRectGrid(QCPLayoutGrid& layout, int rows, int columns,
             std::unique_ptr<QCPAxisRect> rect(makeRect());
             if (!rect)
                 continue;
-            static_cast<void>(layout.addElement(row, column, std::move(rect)));
+            if (!layout.addElement(row, column, std::move(rect)))
+                return false;
         }
 
     // Only the rows and columns past the new grid are empty now: the kept ones were just filled.

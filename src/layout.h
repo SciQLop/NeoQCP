@@ -92,7 +92,7 @@ public:
 
     // getters:
     // Out of line: the handle of the parent layout needs the complete QCPLayout (K1).
-    QCPHandle<QCPLayout> layout() const;
+    [[nodiscard]] QCPHandle<QCPLayout> layout() const;
 
     QRect rect() const { return mRect; }
 
@@ -111,7 +111,7 @@ public:
     SizeConstraintRect sizeConstraintRect() const { return mSizeConstraintRect; }
 
     //! The group this element's \a side aligns with, if any: an element joins one group per side.
-    QPointer<QCPAlignmentGroup> alignmentGroup(QCP::MarginSide side) const;
+    [[nodiscard]] QPointer<QCPAlignmentGroup> alignmentGroup(QCP::MarginSide side) const;
 
     //! Whether this element's destructor has started: a slot that runs there must not free it again,
     //! and qcp::detail::removeObject() is the one place that asks before a plain delete.
@@ -133,12 +133,12 @@ public:
     // A layout setter (margins, spacing, stretch, insets) must call this first: it invalidates what
     // this element draws and, for a layout, everything it arranges.
     virtual void markLayoutAppearanceDirty();
-    virtual QSize minimumOuterSizeHint() const;
-    virtual QSize maximumOuterSizeHint() const;
-    virtual QList<QCPHandle<QCPLayoutElement>> elements(bool recursive) const;
+    [[nodiscard]] virtual QSize minimumOuterSizeHint() const;
+    [[nodiscard]] virtual QSize maximumOuterSizeHint() const;
+    [[nodiscard]] virtual QList<QCPHandle<QCPLayoutElement>> elements(bool recursive) const;
 
     // reimplemented virtual methods:
-    virtual double selectTest(const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] virtual double selectTest(const QPointF& pos, bool onlySelectable,
                               QVariant* details = nullptr) const override;
 
 signals:
@@ -168,10 +168,10 @@ protected:
     static void leaveLayoutOf(QCPLayoutElement* element);
 
     // introduced virtual methods:
-    virtual int calculateAutoMargin(QCP::MarginSide side);
+    [[nodiscard]] virtual int calculateAutoMargin(QCP::MarginSide side);
     virtual void layoutChanged();
     //! The child elements raw, for the layout's own passes (K8). The default converts elements().
-    virtual QList<QCPLayoutElement*> elementsRaw(bool recursive) const;
+    [[nodiscard]] virtual QList<QCPLayoutElement*> elementsRaw(bool recursive) const;
 
     // reimplemented virtual methods:
     virtual void applyDefaultAntialiasingHint([[maybe_unused]] QCPPainter* painter) const override
@@ -207,11 +207,11 @@ public:
 
     // reimplemented virtual methods:
     virtual void updateLayout(UpdatePhase phase) override;
-    virtual QList<QCPHandle<QCPLayoutElement>> elements(bool recursive) const override;
+    [[nodiscard]] virtual QList<QCPHandle<QCPLayoutElement>> elements(bool recursive) const override;
 
     // introduced virtual methods:
-    virtual int elementCount() const = 0;
-    virtual QCPHandle<QCPLayoutElement> elementAt(int index) const = 0;
+    [[nodiscard]] virtual int elementCount() const = 0;
+    [[nodiscard]] virtual QCPHandle<QCPLayoutElement> elementAt(int index) const = 0;
     //! takeAt() gives the element away: it leaves this layout and the plot, its plottables and
     //! items going with the rect they draw in, and the caller owns it. A bad index is misuse.
     //! Not invokable: a method a script calls cannot hand a pointer back.
@@ -223,10 +223,10 @@ public:
     Q_INVOKABLE virtual void simplify();
 
     // non-virtual methods:
-    Q_INVOKABLE bool removeAt(int index);
+    [[nodiscard]] Q_INVOKABLE bool removeAt(int index);
     //! remove() deletes \a element, found by handle: a dead handle is misuse, an element of
     //! another layout is left alone.
-    bool remove(const QCPHandle<QCPLayoutElement>& element);
+    [[nodiscard]] bool remove(const QCPHandle<QCPLayoutElement>& element);
     Q_INVOKABLE void clear();
 
     // introduced virtual methods:
@@ -235,40 +235,40 @@ public:
 protected:
     virtual void layoutChildren();
     //! The child elements raw, for the layout's own passes (K8).
-    virtual QList<QCPLayoutElement*> elementsRaw(bool recursive) const override;
+    [[nodiscard]] virtual QList<QCPLayoutElement*> elementsRaw(bool recursive) const override;
     //! elementAt() raw, for the layout's own passes (K8). The default converts elementAt().
-    virtual QCPLayoutElement* elementAtRaw(int index) const;
+    [[nodiscard]] virtual QCPLayoutElement* elementAtRaw(int index) const;
 
     //! Empties the cell \a index and returns the element raw; the caller drops its links.
-    virtual QCPLayoutElement* detachAt(int index) = 0;
+    [[nodiscard]] virtual QCPLayoutElement* detachAt(int index) = 0;
     //! Takes \a element out of this layout and leaves it in the plot, which keeps it: a move
     //! between cells goes through here, and takeAt() is the one that gives it away.
-    bool release(QCPLayoutElement* element);
+    [[nodiscard]] bool release(QCPLayoutElement* element);
     //! Called once \a element has left this layout, whether it was deleted or handed over: a
     //! subclass keeps its own bookkeeping here (a legend rewraps its selection).
     virtual void elementLeft([[maybe_unused]] QCPLayoutElement* element) { }
     //! The cell \a element sits in, or -1.
-    int indexOf(const QCPLayoutElement* element) const;
+    [[nodiscard]] int indexOf(const QCPLayoutElement* element) const;
 
     // non-virtual methods:
     void sizeConstraintsChanged() const;
     void adoptElement(QCPLayoutElement* el);
     //! True when \a el already belongs to a plot other than this layout's: an area lives in the
     //! plot it was built in, and moving one means building a new one there.
-    bool elementBelongsToAnotherPlot(const QCPLayoutElement* el) const;
+    [[nodiscard]] bool elementBelongsToAnotherPlot(const QCPLayoutElement* el) const;
     //! Whether \a el is this plot's to move: it sits in a layout of this plot, or it is the plot's
     //! legend. Everything else is handed over with a unique_ptr, the form that may take ownership.
-    bool isThisPlotsElement(const QCPLayoutElement* el) const;
+    [[nodiscard]] bool isThisPlotsElement(const QCPLayoutElement* el) const;
     //! Whether \a el is this layout or holds it: moving one of those in would make it its own
     //! ancestor. Looks through the elements \a el holds.
-    bool holdsThisLayout(const QCPLayoutElement* el) const;
+    [[nodiscard]] bool holdsThisLayout(const QCPLayoutElement* el) const;
     //! The element a move form was handed, or nullptr after one misuse report: the checks every
     //! move shares, in the order a caller reads them.
-    QCPLayoutElement* movedElement(const QCPHandle<QCPLayoutElement>& element) const;
-    QVector<int> getSectionSizes(QVector<int> maxSizes, QVector<int> minSizes,
+    [[nodiscard]] QCPLayoutElement* movedElement(const QCPHandle<QCPLayoutElement>& element) const;
+    [[nodiscard]] QVector<int> getSectionSizes(QVector<int> maxSizes, QVector<int> minSizes,
                                  QVector<double> stretchFactors, int totalSize) const;
-    static QSize getFinalMinimumOuterSize(const QCPLayoutElement* el);
-    static QSize getFinalMaximumOuterSize(const QCPLayoutElement* el);
+    [[nodiscard]] static QSize getFinalMinimumOuterSize(const QCPLayoutElement* el);
+    [[nodiscard]] static QSize getFinalMaximumOuterSize(const QCPLayoutElement* el);
 
 private:
     Q_DISABLE_COPY_MOVE(QCPLayout)
@@ -346,29 +346,29 @@ public:
 
     virtual int elementCount() const override { return rowCount() * columnCount(); }
 
-    virtual QCPHandle<QCPLayoutElement> elementAt(int index) const override;
+    [[nodiscard]] virtual QCPHandle<QCPLayoutElement> elementAt(int index) const override;
     virtual void simplify() override;
-    virtual QSize minimumOuterSizeHint() const override;
-    virtual QSize maximumOuterSizeHint() const override;
+    [[nodiscard]] virtual QSize minimumOuterSizeHint() const override;
+    [[nodiscard]] virtual QSize maximumOuterSizeHint() const override;
 
     // non-virtual methods:
-    QCPHandle<QCPLayoutElement> element(int row, int column) const;
+    [[nodiscard]] QCPHandle<QCPLayoutElement> element(int row, int column) const;
     //! addElement() takes \a element over and returns the handle of what it now holds; an empty
     //! pointer and a refused element are misuse, and a refused element is deleted.
-    QCPHandle<QCPLayoutElement> addElement(int row, int column,
+    [[nodiscard]] QCPHandle<QCPLayoutElement> addElement(int row, int column,
                                            std::unique_ptr<QCPLayoutElement> element);
-    QCPHandle<QCPLayoutElement> addElement(std::unique_ptr<QCPLayoutElement> element);
+    [[nodiscard]] QCPHandle<QCPLayoutElement> addElement(std::unique_ptr<QCPLayoutElement> element);
     //! The handle forms move an element this plot already owns, out of the cell it sits in: a dead
     //! handle, an element this plot does not own, an element that holds this layout and an
     //! occupied cell are misuse, and nothing moves. A null pointer names neither form.
-    QCPHandle<QCPLayoutElement> addElement(int row, int column,
+    [[nodiscard]] QCPHandle<QCPLayoutElement> addElement(int row, int column,
                                            const QCPHandle<QCPLayoutElement>& element);
-    QCPHandle<QCPLayoutElement> addElement(const QCPHandle<QCPLayoutElement>& element);
-    bool hasElement(int row, int column);
+    [[nodiscard]] QCPHandle<QCPLayoutElement> addElement(const QCPHandle<QCPLayoutElement>& element);
+    [[nodiscard]] bool hasElement(int row, int column);
     Q_INVOKABLE void expandTo(int newRowCount, int newColumnCount);
     Q_INVOKABLE void insertRow(int newIndex);
     Q_INVOKABLE void insertColumn(int newIndex);
-    int rowColToIndex(int row, int column) const;
+    [[nodiscard]] int rowColToIndex(int row, int column) const;
     void indexToRowCol(int index, int& row, int& column) const;
 
 signals:
@@ -380,8 +380,8 @@ signals:
     void wrapChanged(int wrap);
 
 protected:
-    virtual QCPLayoutElement* elementAtRaw(int index) const override;
-    virtual QCPLayoutElement* detachAt(int index) override;
+    [[nodiscard]] virtual QCPLayoutElement* elementAtRaw(int index) const override;
+    [[nodiscard]] virtual QCPLayoutElement* detachAt(int index) override;
 
     // property members:
     QList<QList<QCPLayoutElement*>> mElements;
@@ -432,9 +432,9 @@ public:
     virtual ~QCPLayoutInset() override;
 
     // getters:
-    InsetPlacement insetPlacement(int index) const;
-    Qt::Alignment insetAlignment(int index) const;
-    QRectF insetRect(int index) const;
+    [[nodiscard]] InsetPlacement insetPlacement(int index) const;
+    [[nodiscard]] Qt::Alignment insetAlignment(int index) const;
+    [[nodiscard]] QRectF insetRect(int index) const;
 
     // setters:
     void setInsetPlacement(int index, InsetPlacement placement);
@@ -445,32 +445,32 @@ public:
 
     // reimplemented virtual methods:
     virtual void layoutChildren() override;
-    virtual int elementCount() const override;
-    virtual QCPHandle<QCPLayoutElement> elementAt(int index) const override;
+    [[nodiscard]] virtual int elementCount() const override;
+    [[nodiscard]] virtual QCPHandle<QCPLayoutElement> elementAt(int index) const override;
 
     virtual void simplify() override { }
 
-    virtual double selectTest(const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] virtual double selectTest(const QPointF& pos, bool onlySelectable,
                               QVariant* details = nullptr) const override;
 
     // non-virtual methods:
     //! addElement() takes \a element over and returns the handle of what it now holds; an empty
     //! pointer and a refused element are misuse, and a refused element is deleted.
-    QCPHandle<QCPLayoutElement> addElement(std::unique_ptr<QCPLayoutElement> element,
+    [[nodiscard]] QCPHandle<QCPLayoutElement> addElement(std::unique_ptr<QCPLayoutElement> element,
                                            Qt::Alignment alignment);
-    QCPHandle<QCPLayoutElement> addElement(std::unique_ptr<QCPLayoutElement> element,
+    [[nodiscard]] QCPHandle<QCPLayoutElement> addElement(std::unique_ptr<QCPLayoutElement> element,
                                            const QRectF& rect);
     //! The handle forms move an element this plot already owns: a dead handle, an empty one, an
     //! element this plot does not own and one that holds this inset are misuse, and nothing moves.
     //! A null pointer names neither form.
-    QCPHandle<QCPLayoutElement> addElement(const QCPHandle<QCPLayoutElement>& element,
+    [[nodiscard]] QCPHandle<QCPLayoutElement> addElement(const QCPHandle<QCPLayoutElement>& element,
                                            Qt::Alignment alignment);
-    QCPHandle<QCPLayoutElement> addElement(const QCPHandle<QCPLayoutElement>& element,
+    [[nodiscard]] QCPHandle<QCPLayoutElement> addElement(const QCPHandle<QCPLayoutElement>& element,
                                            const QRectF& rect);
 
 protected:
-    virtual QCPLayoutElement* elementAtRaw(int index) const override;
-    virtual QCPLayoutElement* detachAt(int index) override;
+    [[nodiscard]] virtual QCPLayoutElement* elementAtRaw(int index) const override;
+    [[nodiscard]] virtual QCPLayoutElement* detachAt(int index) override;
 
     // property members:
     QList<QCPLayoutElement*> mElements;

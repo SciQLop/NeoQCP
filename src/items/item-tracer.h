@@ -159,7 +159,7 @@ protected:
     double mGraphKey;
     bool mInterpolating;
 
-    bool lostGraph() const
+    [[nodiscard]] bool lostGraph() const
     {
         if (!mFollowsGraph)
             return false;
@@ -173,8 +173,8 @@ protected:
     void didLeavePlot() override { setGraph(nullptr); }
 
     // non-virtual methods:
-    QPen mainPen() const;
-    QBrush mainBrush() const;
+    [[nodiscard]] QPen mainPen() const;
+    [[nodiscard]] QBrush mainBrush() const;
 
 private:
     // Raw, for the plot's walk over every item when it lets a graph go (no handle per item).

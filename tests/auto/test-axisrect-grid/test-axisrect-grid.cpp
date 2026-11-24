@@ -96,8 +96,8 @@ void TestAxisRectGrid::aGridKeepsTheFirstRect()
     }
 
     auto* const inset = new QCPAxisRect(mPlot, true);
-    first->insetLayout()->addElement(std::unique_ptr<QCPAxisRect>(inset),
-                                     QRectF(0.1, 0.1, 0.3, 0.3));
+    QVERIFY(first->insetLayout()->addElement(std::unique_ptr<QCPAxisRect>(inset),
+                                     QRectF(0.1, 0.1, 0.3, 0.3)));
     QCOMPARE(first->insetLayout()->elementCount(), 2); // the legend and the added rect
     QCOMPARE(mPlot->axisRectCount(), 7);
     QCOMPARE(mPlot->axisRects().size(), 7);
@@ -140,8 +140,8 @@ void TestAxisRectGrid::aSecondCallGrowsAndShrinks()
                          std::vector<double> { 0.0, 1.0, 2.0, 3.0 });
     const QCPHandle<QCPColorScale> scale = rect->colorScale();
     auto* const insetRect = new QCPAxisRect(mPlot, true);
-    rect->insetLayout()->addElement(std::unique_ptr<QCPAxisRect>(insetRect),
-                                    QRectF(0.1, 0.1, 0.4, 0.4));
+    QVERIFY(rect->insetLayout()->addElement(std::unique_ptr<QCPAxisRect>(insetRect),
+                                    QRectF(0.1, 0.1, 0.4, 0.4)));
     const QCPHandle<QCPAxisRect> inset(insetRect);
     const QCPHandle<QCPGraph> insetGraph
         = inset->add<QCPGraph>(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.0, 1.0 });
@@ -155,8 +155,7 @@ void TestAxisRectGrid::aSecondCallGrowsAndShrinks()
     QCOMPARE(mPlot->legend->itemCount(), 3); // the graph, the colour map and the inset's graph
 
     // The legend ends up in the rect the next call removes.
-    static_cast<void>(
-        rect->insetLayout()->addElement(mPlot->legend, Qt::AlignRight | Qt::AlignTop));
+    QVERIFY(rect->insetLayout()->addElement(mPlot->legend, Qt::AlignRight | Qt::AlignTop));
 
     // A drag in progress on that rect when it goes away.
     renderOnce({ 400, 600 });
@@ -210,9 +209,9 @@ void TestAxisRectGrid::aSlotDeletingDroppedContentsIsSafe()
             [this, &second, &survivor]
             {
                 if (second)
-                    mPlot->removePlottable(second);
+                    QVERIFY(mPlot->removePlottable(second));
                 if (survivor)
-                    mPlot->removePlottable(survivor);
+                    QVERIFY(mPlot->removePlottable(survivor));
             });
 
     mPlot->setAxisRectGrid(1, 1);
@@ -692,8 +691,8 @@ void TestAxisRectGrid::aLegendWithNoKeptCellGoesWithItsDroppedRect()
     mPlot->setAxisRectGrid(1, 2);
     QCPAxisRect* dropped = mPlot->axisRect(0, 1).get();
     QVERIFY(dropped);
-    static_cast<void>(dropped->insetLayout()->addElement(QCPHandle<QCPLayoutElement>(legend.data()),
-                                                         Qt::AlignRight | Qt::AlignTop));
+    QVERIFY(dropped->insetLayout()->addElement(QCPHandle<QCPLayoutElement>(legend.data()),
+                                               Qt::AlignRight | Qt::AlignTop));
     QCOMPARE(legend->layout(), dropped->insetLayout().get());
 
     QVERIFY(

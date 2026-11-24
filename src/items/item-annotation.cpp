@@ -288,7 +288,7 @@ bool QCPItemAnnotation::hiddenForItsTarget() const
 /* inherits documentation from base class */
 void QCPItemAnnotation::draw(QCPDrawContext& context) const
 {
-    (void)context.transform();
+    context.noteTransformDependency();
 
     if (hiddenForItsTarget())
         return;

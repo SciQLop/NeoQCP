@@ -36,7 +36,7 @@ public:
     virtual ~QCPPaintBufferPixmap() override;
 
     // reimplemented virtual methods:
-    virtual QCPPainter* startPainting() override;
+    [[nodiscard]] virtual QCPPainter* startPainting() override;
     virtual void draw(QCPPainter* painter) const override;
     void clear(const QColor& color) override;
 

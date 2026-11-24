@@ -562,7 +562,8 @@ void QCPLayoutElement::parentPlotInitialized(QCustomPlot* parentPlot)
 void QCPLayoutElement::leaveLayoutOf(QCPLayoutElement* element)
 {
     if (element && qobject_cast<QCPLayout*>(element->mParentLayout))
-        element->mParentLayout->release(element);
+        QCP_CHECK(element->mParentLayout->release(element),
+                  "the layout cannot release the element that leaves it");
 }
 
 /*! \internal
@@ -814,7 +815,7 @@ void QCPLayout::clear()
     for (int i = elementCount() - 1; i >= 0; --i)
     {
         if (elementAt(i))
-            removeAt(i);
+            QCP_CHECK(removeAt(i), "the layout cannot remove an element it holds");
     }
     simplify();
 }

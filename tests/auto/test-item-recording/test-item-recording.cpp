@@ -312,8 +312,8 @@ void TestItemRecording::anAnchoredArrowFollowsThePan()
     text->setText(QStringLiteral("label"));
     text->position->setCoords(1.0, 0.6);
     auto line = plot.add<RecordingItem<QCPItemLine>>();
-    line->start->setParentAnchor(text->bottom);
-    line->end->setParentAnchor(tracer->position);
+    QVERIFY(line->start->setParentAnchor(text->bottom));
+    QVERIFY(line->end->setParentAnchor(tracer->position));
     line->setHead(QCPLineEnding(QCPLineEnding::esDisc, 14));
     line->setPen(QPen(QColor(30, 80, 160), 2));
     plot.replot();
@@ -386,14 +386,14 @@ void TestItemRecording::aFollowerFollowsItsAnchorItem()
     tracer->setGraph(QCPHandle<QCPGraph>(graph));
     tracer->setGraphKey(2.0);
     tracer->setStyle(QCPItemTracer::tsNone);
-    tracer->setLayer(plot.layer(QStringLiteral("main")));
+    QVERIFY(tracer->setLayer(plot.layer(QStringLiteral("main"))));
     auto curve = plot.add<RecordingItem<QCPItemCurve>>();
     curve->start->setCoords(1.0, 0.9);
     curve->startDir->setCoords(2.0, 0.9);
     curve->endDir->setCoords(2.0, 0.1);
-    curve->end->setParentAnchor(tracer->position);
+    QVERIFY(curve->end->setParentAnchor(tracer->position));
     // The graph's layer is repainted, so this test is about the dependency and not the scheduling.
-    curve->setLayer(plot.layer(QStringLiteral("main")));
+    QVERIFY(curve->setLayer(plot.layer(QStringLiteral("main"))));
     plot.replot();
 
     const int before = curve->recordings();
@@ -547,7 +547,7 @@ void TestItemRecording::aDataItemWithoutAxesDrawsNothing()
     const QList<qcp::HandleFor<QCPAxis>> axes = plot.axisRect()->axes();
     for (const qcp::HandleFor<QCPAxis>& axis : axes)
         if (axis)
-            plot.axisRect()->removeAxis(axis);
+            QVERIFY(plot.axisRect()->removeAxis(axis));
     rect->topLeft->setType(QCPItemPosition::ptPlotCoords);
     rect->topLeft->setCoords(1, 1);
     rect->bottomRight->setType(QCPItemPosition::ptPlotCoords);
@@ -1144,7 +1144,7 @@ void TestItemRecording::aSwappedGraphContainerReRecords()
     tracer->setPen(QPen(Qt::red, 2));
     // Items live on the annotations layer, which a plottable's data change does not repaint: put the
     // tracer where the graph is, so this test is about the dependency and not the layer scheduling.
-    tracer->setLayer(plot.layer(QStringLiteral("main")));
+    QVERIFY(tracer->setLayer(plot.layer(QStringLiteral("main"))));
     plot.replot();
     const int before = tracer->recordings();
     const QPointF low(plot.xAxis->coordToPixel(3.0), plot.yAxis->coordToPixel(0.2));
@@ -1364,9 +1364,9 @@ void TestItemRecording::deletionPathsHoldTheFollowerEmissions()
     });
 
     if (path == QLatin1String("removeItem"))
-        raw->removeItem( source );
+        QVERIFY(raw->removeItem( source ));
     else if (path == QLatin1String("clearItems"))
-        raw->clearItems();
+        QVERIFY(raw->clearItems());
     else if (path == QLatin1String("remove()"))
         source.remove();
     else
@@ -1454,7 +1454,7 @@ void TestItemRecording::aLinkMadeBeforeThePlotsIsRefused()
     auto follower = std::make_unique<QCPItemText>();
 
     const auto previous = qcp::setMisuseHandler(test_misuse::record);
-    static_cast<void>(follower->position->setParentAnchor(source->at));
+    QVERIFY(!follower->position->setParentAnchor(source->at));
     qcp::setMisuseHandler(previous);
     plot.add(std::move(source));
     const auto placed = other.add(std::move(follower));

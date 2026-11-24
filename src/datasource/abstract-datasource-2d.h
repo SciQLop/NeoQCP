@@ -7,20 +7,20 @@ class QCPDataSource2D
 public:
     virtual ~QCPDataSource2D() = default;
 
-    virtual int xSize() const = 0;
-    virtual int ySize() const = 0;
-    virtual bool yIs2D() const = 0;
+    [[nodiscard]] virtual int xSize() const = 0;
+    [[nodiscard]] virtual int ySize() const = 0;
+    [[nodiscard]] virtual bool yIs2D() const = 0;
 
-    virtual double xAt(int i) const = 0;
-    virtual double yAt(int i, int j) const = 0;
-    virtual double zAt(int i, int j) const = 0;
+    [[nodiscard]] virtual double xAt(int i) const = 0;
+    [[nodiscard]] virtual double yAt(int i, int j) const = 0;
+    [[nodiscard]] virtual double zAt(int i, int j) const = 0;
 
-    virtual QCPRange xRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const = 0;
-    virtual QCPRange yRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const = 0;
-    virtual QCPRange zRange(bool& found, int xBegin = 0, int xEnd = -1) const = 0;
+    [[nodiscard]] virtual QCPRange xRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const = 0;
+    [[nodiscard]] virtual QCPRange yRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const = 0;
+    [[nodiscard]] virtual QCPRange zRange(bool& found, int xBegin = 0, int xEnd = -1) const = 0;
 
-    virtual int findXBegin(double sortKey) const = 0;
-    virtual int findXEnd(double sortKey) const = 0;
+    [[nodiscard]] virtual int findXBegin(double sortKey) const = 0;
+    [[nodiscard]] virtual int findXEnd(double sortKey) const = 0;
 
     // Raw array access for hot loops (avoids virtual dispatch per element).
     // Empty by default; concrete sources override to expose raw arrays.

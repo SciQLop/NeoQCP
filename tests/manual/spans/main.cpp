@@ -32,7 +32,8 @@ int main(int argc, char* argv[])
 
     // connect delete
     QObject::connect(vspan, &QCPItemSpan::deleteRequested, [&]() {
-        plot.removeItem(QCPHandle<QCPItem>(vspan));
+        QCP_CHECK(plot.removeItem(QCPHandle<QCPItem>(vspan)),
+                  "the manual test cannot build its plot");
         plot.replot();
     });
 

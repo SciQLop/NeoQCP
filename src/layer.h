@@ -103,7 +103,7 @@ public:
     // One flag per child: 0 means the child is indexed and lies outside \a pixelArea on screen, so
     // it need not be drawn or hit tested; 1 means "look at it" (unindexed, on the side list, or a
     // hit). Const because a lookup may rebuild the index.
-    const std::vector<std::uint8_t>& itemCandidates(const QRectF& pixelArea) const;
+    [[nodiscard]] const std::vector<std::uint8_t>& itemCandidates(const QRectF& pixelArea) const;
 
     [[nodiscard]] bool visible() const { return mVisible; }
 
@@ -181,7 +181,7 @@ protected:
     // closed. The caller paints through the returned painter, then calls restoreSlicePainter().
     // Null when the layer cannot take one (the cap, a broken pipeline), and the caller then keeps
     // painting into the buffer, under that GPU content.
-    QCPPainter* painterSlice(const QCPPainter& from);
+    [[nodiscard]] QCPPainter* painterSlice(const QCPPainter& from);
     void restoreSlicePainter();
     void closePainterSlice(QCPPainter& bufferPainter);
 
@@ -330,13 +330,13 @@ public:
     // setters:
     void setVisible(bool on);
     [[nodiscard]] bool setLayer(const QCPHandle<QCPLayer>& layer);
-    bool setLayer(const QString& layerName);
+    [[nodiscard]] bool setLayer(const QString& layerName);
     void setAntialiased(bool enabled);
 
     void setMouseTransparent(bool transparent);
 
     // introduced virtual methods:
-    virtual double selectTest(const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] virtual double selectTest(const QPointF& pos, bool onlySelectable,
                               QVariant* details = nullptr) const;
 
     // non-property methods:
@@ -372,8 +372,8 @@ protected:
     //! first, then the layer, the mouse grab and the plot link. Nothing signals, so the caller may
     //! keep the object.
     virtual void leaveThePlot();
-    virtual QCP::Interaction selectionCategory() const;
-    virtual QRect clipRect() const;
+    [[nodiscard]] virtual QCP::Interaction selectionCategory() const;
+    [[nodiscard]] virtual QRect clipRect() const;
     virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const = 0;
     virtual void draw(QCPPainter* painter) = 0;
     // selection events:
@@ -390,11 +390,11 @@ protected:
     // non-property methods:
     void initializeParentPlot(QCustomPlot* parentPlot);
     void setParentLayerable(QCPLayerable* parentLayerable);
-    bool moveToLayer(QCPLayer* layer, bool prepend);
+    [[nodiscard]] bool moveToLayer(QCPLayer* layer, bool prepend);
     //! Moves this layerable to just below \a other in its layer, so \a other draws over it; a
     //! layerable on another layer moves to \a other's layer first. False when there is nothing to
     //! do (already directly below it) or \a other has no layer.
-    bool moveBelow(const QCPLayerable* other);
+    [[nodiscard]] bool moveBelow(const QCPLayerable* other);
     void emitLayerChanged();
     //! Leaves the layer without a signal: for a destructor, where nothing may listen any more.
     void leaveLayerSilently();

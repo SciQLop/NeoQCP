@@ -22,13 +22,13 @@ public:
 
     QCPItemRSpan();
 
-    QCPRange keyRange() const;
-    QCPRange valueRange() const;
+    [[nodiscard]] QCPRange keyRange() const;
+    [[nodiscard]] QCPRange valueRange() const;
     void setKeyRange(const QCPRange& range);
     void setValueRange(const QCPRange& range);
 
     virtual void draw(QCPDrawContext& context) const override;
-    virtual std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
+    [[nodiscard]] virtual std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
 
     QCPItemPosition* const leftEdge;
     QCPItemPosition* const rightEdge;

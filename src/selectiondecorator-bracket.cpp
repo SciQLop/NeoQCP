@@ -276,7 +276,7 @@ bool QCPSelectionDecoratorBracket::recordDecoration(QCPDrawContext& context,
         return false;
     // The brackets are pixel-sized around a pixel anchor: the recording follows the transform, as
     // any other baked pixel does.
-    (void)context.transform();
+    context.noteTransformDependency();
     const int openDirection = this->openDirection();
     const auto recordBracket = [&](int dataIndex, int direction)
     {

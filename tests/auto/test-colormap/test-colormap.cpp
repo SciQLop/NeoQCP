@@ -19,7 +19,7 @@ void TestColorMap::init()
 void TestColorMap::QCPColorScale_rescaleDataRange()
 {
   QCPColorScale *scale = new QCPColorScale(mPlot);
-  mPlot->plotLayout()->addElement(0, 1,std::unique_ptr<QCPLayoutElement>(scale));
+  QVERIFY(mPlot->plotLayout()->addElement(0, 1,std::unique_ptr<QCPLayoutElement>(scale)));
   
   QCPColorMap *map1 = mPlot->add<QCPColorMap>().get();
   QCPColorMap *map2 = mPlot->add<QCPColorMap>().get();
@@ -614,10 +614,10 @@ void TestColorMap::QCPColorMap2_contourLabelsFollowAColourScaleToggle()
   settleColorMap(mPlot, cm);
   cm->setAutoContourLevels(3);
   cm->setContourLabelEnabled(true);
-  mPlot->toPixmap();
+  QVERIFY(!mPlot->toPixmap().isNull());
   cm->setDataScale(QCPScale::log());
   settleColorMap(mPlot, cm);
-  mPlot->toPixmap();
+  QVERIFY(!mPlot->toPixmap().isNull());
 
   const QVector<double> levels = cm->lastContourLevels();
   QVERIFY(!cm->lastContourLabels().isEmpty());
@@ -802,7 +802,7 @@ void TestColorMap::cleanup()
 void TestColorMap::QCPColorScale_rescaleDataRangeIncludesColorMap2()
 {
   auto* scale = new QCPColorScale(mPlot);
-  mPlot->plotLayout()->addElement(0, 1,std::unique_ptr<QCPLayoutElement>(scale));
+  QVERIFY(mPlot->plotLayout()->addElement(0, 1,std::unique_ptr<QCPLayoutElement>(scale)));
   auto* cm = mPlot->add<QCPColorMap2>().get();
   cm->setColorScale(QCPHandle<QCPColorScale>(scale));
   std::vector<double> x = {0, 1, 2};
@@ -1059,7 +1059,7 @@ void TestColorMap::colourMap2KeepsTheExportsImageOverAnOlderJob()
   mPlot->xAxis->setRange(1, 6); // a job for this range runs; its result waits to be delivered
   const QCPRange older = mPlot->xAxis->range();
   mPlot->xAxis->setRange(2, 5); // asked while that job runs: waits for it
-  mPlot->toPixmap(200, 200);
+  QVERIFY(!mPlot->toPixmap(200, 200).isNull());
   QCOMPARE(map->pipeline().resultViewport().keyRange, QCPRange(2, 5));
 
   QList<QCPRange> delivered;
@@ -1133,7 +1133,7 @@ void TestColorMap::contourLabelsFollowAVerticalKeyAxis()
   hist->setContourLabelEnabled(true);
   QSignalSpy spy(&hist->pipeline(), &QCPHistogramPipeline::finished);
   QVERIFY(spy.wait(2000));
-  mPlot->toPixmap();
+  QVERIFY(!mPlot->toPixmap().isNull());
 
   const auto& labels = hist->lastContourLabels();
   QCOMPARE(labels.size(), 1);
@@ -1259,7 +1259,7 @@ void TestColorMap::QCPColorMap_colorScaleSlotDeletingTheMapIsSafe()
 void TestColorMap::QCPColorScale_rescaleSeesEveryUser()
 {
     auto* scale = new QCPColorScale(mPlot);
-    mPlot->plotLayout()->addElement(0, 1,std::unique_ptr<QCPLayoutElement>(scale));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 1,std::unique_ptr<QCPLayoutElement>(scale)));
 
     auto* map = mPlot->add<QCPColorMap>().get();
     map->setColorScale(QCPHandle<QCPColorScale>(scale));

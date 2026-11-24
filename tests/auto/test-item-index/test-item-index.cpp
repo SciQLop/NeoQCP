@@ -141,7 +141,7 @@ void TestItemIndex::randomItemsMatchUnindexed()
 
         QVERIFY(plot.addLayer(QStringLiteral("items2")));
         if (round % 4 == 2)
-            plot.setCurrentLayer(QStringLiteral("items2"));
+            QVERIFY(plot.setCurrentLayer(QStringLiteral("items2")));
 
         const int count = 120 + round * 20;
         std::vector<QCPItem*> items;
@@ -158,7 +158,7 @@ void TestItemIndex::randomItemsMatchUnindexed()
                 item->setSelected(true);
             items.push_back(item);
         }
-        plot.setCurrentLayer(QStringLiteral("main"));
+        QVERIFY(plot.setCurrentLayer(QStringLiteral("main")));
 
         plot.replot();
         QCoreApplication::processEvents();
@@ -207,8 +207,8 @@ void TestItemIndex::randomItemsMatchUnindexed()
                     }
                     break;
                 case 3:
-                    (void)item->setLayer(plot.layer(step % 2 ? QStringLiteral("items2")
-                                                            : QStringLiteral("main")));
+                    QVERIFY(item->setLayer(plot.layer(step % 2 ? QStringLiteral("items2")
+                                                               : QStringLiteral("main"))));
                     break;
                 case 4: // plain delete: the item unregisters itself (removeItem would delete it)
                     delete item;
@@ -474,7 +474,7 @@ void TestItemIndex::itemsOfTwoSystemsOfOneRectAreIndexedApart()
     plot.replot();
     QCoreApplication::processEvents();
     onSecond->mSelectCalls = 0;
-    plot.layerableListAt(nearFirst, true);
+    QVERIFY(!plot.layerableListAt(nearFirst, true).isEmpty());
     QVERIFY2(onSecond->mSelectCalls > 0,
              "an item of the second system was never hit-tested after its zoom");
 }
@@ -487,7 +487,7 @@ void TestItemIndex::anItemOnAPolarSystemIsAlwaysACandidate()
     plot.resize(400, 300);
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     plot.replot();
@@ -511,7 +511,7 @@ void TestItemIndex::anItemOnAPolarSystemIsAlwaysACandidate()
                  "a polar system was indexed");
 
     line->mSelectCalls = 0;
-    plot.layerableListAt(area->center(), true);
+    QVERIFY(!plot.layerableListAt(area->center(), true).isEmpty());
     QVERIFY2(line->mSelectCalls > 0, "a polar item was culled by the index");
 }
 
@@ -552,7 +552,8 @@ void TestItemIndex::aDeletedAxisDropsItsGroup()
 
     // With no system and no axes left the item is unindexed: every click visits it.
     line->mSelectCalls = 0;
-    plot.layerableListAt(QPointF(1, 1), true);
+    // The click misses the line, but the unindexed item is still visited.
+    QVERIFY(plot.layerableListAt(QPointF(1, 1), true).isEmpty());
     QVERIFY2(line->mSelectCalls > 0, "an item of the deleted system was culled");
 }
 
@@ -593,7 +594,7 @@ void TestItemIndex::aRetargetedItemFollowsItsNewArea()
     plot.replot(); // the layer learns the cartesian frames
 
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area)));
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     plot.replot();

@@ -1,6 +1,7 @@
 #include "test-plottable-without-axes.h"
 #include "../../../src/datasource/async-pipeline.h"
 #include "../../../src/qcp.h"
+#include "../../../src/misuse.h"
 #include <array>
 #include <cmath>
 #include <memory>
@@ -22,7 +23,8 @@ void countMisuse(const char*, const char*)
 QCPAxisRect* addSecondRect(QCustomPlot* plot)
 {
     auto* rect = new QCPAxisRect(plot);
-    plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect));
+    QCP_CHECK(plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect)),
+              "the plot cannot take a second area");
     plot->replot();
     return rect;
 }
@@ -270,7 +272,7 @@ void TestPlottableWithoutAxes::anAddWithoutBothAxesRefusesThePlottable()
 void TestPlottableWithoutAxes::aRefusedPlottableIsReportedOnceAndDeleted()
 {
     auto* area = new QCPPolarArea(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(area)));
     const int plottables = mPlot->plottableCount();
     CountedPlottable::live = 0;
 

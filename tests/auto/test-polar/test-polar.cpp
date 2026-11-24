@@ -12,6 +12,7 @@
 #include <cmath>
 #include <numbers>
 #include <vector>
+#include "misuse.h"
 
 namespace
 {
@@ -34,7 +35,8 @@ QCPPolarArea* polarArea(QCustomPlot& plot)
 {
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QCP_CHECK(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)),
+              "the plot cannot take the polar area");
     settle(plot);
     return area;
 }
@@ -257,9 +259,10 @@ void TestPolar::aPolarGraphIsAPlottable()
     // The polar area replaces the axis rect: build the layout by hand to keep a legend in it.
     plot.plotLayout()->clear();
     plot.legend = new QCPLegend;
-    static_cast<void>(plot.plotLayout()->addElement(1, 0, plot.legend));
+    QVERIFY(plot.plotLayout()->addElement(1, 0, plot.legend));
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QCP_CHECK(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)),
+              "the plot cannot take the polar area");
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     auto graph = area->add<QCPPolarGraph>(QVector<double> { 0, 90, 180 },
@@ -492,7 +495,8 @@ void TestPolar::aGraphFirstRecordedAtZeroSizeAppearsAfterAResize()
     plot.resize(0, 0);
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QCP_CHECK(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)),
+              "the plot cannot take the polar area");
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     auto graph = area->add<QCPPolarGraph>(QVector<double> { 0, 90, 180 },
@@ -663,7 +667,7 @@ void TestPolar::aPolarGraphRefusesAForeignSystem()
     QCustomPlot plot;
     plot.resize(400, 600);
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area)));
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     auto graph = area->add<QCPPolarGraph>(QVector<double> { 0, 90, 180 },
@@ -692,9 +696,10 @@ void TestPolar::aLegendIconShowsTheGraphsStyles()
     QCustomPlot plot;
     plot.plotLayout()->clear();
     plot.legend = new QCPLegend;
-    static_cast<void>(plot.plotLayout()->addElement(1, 0, plot.legend));
+    QVERIFY(plot.plotLayout()->addElement(1, 0, plot.legend));
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QCP_CHECK(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)),
+              "the plot cannot take the polar area");
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     auto graph = area->add<QCPPolarGraph>(QVector<double> { 0, 90 },
@@ -1323,7 +1328,7 @@ void TestPolar::insetAndBackgroundAreAreaFeatures()
     settle(plot);
 
     auto* legend = new QCPLegend;
-    area->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend), Qt::AlignRight | Qt::AlignTop);
+    QVERIFY(area->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend), Qt::AlignRight | Qt::AlignTop));
     area->setBackground(QBrush(Qt::red));
     area->grid()->setVisible(false);
     settle(plot);

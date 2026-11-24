@@ -90,10 +90,10 @@ signals:
 protected:
     //! The text's measured glyphs, re-measured only when an input of the measurement changes.
     QSize glyphSize(const QCPTextStyle& style) const;
-    bool hiddenForItsTarget() const;
+    [[nodiscard]] bool hiddenForItsTarget() const;
     //! The pen the connector is drawn with: the selected one while selected, else the one set, or
     //! the theme's foreground while the pen is a default QPen.
-    QPen mainPen(const QColor& foreground) const;
+    [[nodiscard]] QPen mainPen(const QColor& foreground) const;
     //! Records the connector and its head: the part of \a path between the box and the target.
     void recordConnector(QCPDrawContext& context, const QTransform& frame, const QPainterPath& path,
                          const QRectF& box, double rotationDegrees, const QPen& pen) const;

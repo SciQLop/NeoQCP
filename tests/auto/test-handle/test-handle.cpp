@@ -1472,7 +1472,7 @@ void TestHandle::everyObjectPropertyReadsThroughQObjectProperty()
     QCOMPARE(tracer->graph().get(), other);
 
     auto* otherRect = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(otherRect));
+    QVERIFY(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(otherRect)));
     writeObject(item, "clipAxisRect", QVariant::fromValue(otherRect));
     QCOMPARE(item->clipAxisRect().get(), otherRect);
 
@@ -2372,7 +2372,7 @@ void TestHandle::anAnchorHandleOfADyingItemReportsMisuse()
     plot->resize(400, 300);
     auto doomed = plot->add<QCPItemLine>();
     auto follower = plot->add<QCPItemLine>();
-    follower->start->setParentAnchor(doomed->start);
+    QVERIFY(follower->start->setParentAnchor(doomed->start));
 
     QCPItemAnchorOps anchor = doomed->anchor("start");
     QCPItemPositionOps position = doomed->positions().first();
@@ -2579,11 +2579,11 @@ void TestHandle::removeAxisThroughHandle()
 void TestHandle::removeLayerThroughHandle()
 {
     QCustomPlot plot;
-    plot.addLayer("extra", plot.layer("main"));
+    QVERIFY(plot.addLayer("extra", plot.layer("main")));
     auto graph = plot.add<QCPGraph>();
     QCPLayer* extra = plot.layer("extra");
     QVERIFY(extra);
-    (void)graph->setLayer(QCPHandle<QCPLayer>(extra));
+    QVERIFY(graph->setLayer(QCPHandle<QCPLayer>(extra)));
     QCOMPARE(graph->layer(), extra);
 
     QCPHandle<QCPLayer> layer(extra);
@@ -2793,7 +2793,7 @@ void TestHandle::gettersChainTheirSetters()
     rect->titleElement().setText(QStringLiteral("renamed"));
     QCOMPARE(rect->titleElement()->text(), QStringLiteral("renamed"));
 
-    plot.addGraph();
+    QVERIFY(plot.addGraph());
     plot.plottable(0)->keyAxis().setLabel(QStringLiteral("k"));
     QCOMPARE(plot.plottable(0)->keyAxis()->label(), QStringLiteral("k"));
 
@@ -2834,7 +2834,7 @@ void TestHandle::everyGetterChainsItsOwnSetters()
     bars->barAbove().setName(QStringLiteral("above"));
 
     auto group = plot.add<QCPPlottableGroup>(QStringLiteral("members"));
-    group->addMember(QCPHandle<QCPPlottable>(graph.get()));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(graph.get())));
     graph->group().setName(QStringLiteral("group"));
     QCPPlottableGroupLegendItem* row = nullptr;
     for (int i = 0; i < plot.legend->itemCount() && !row; ++i)
@@ -2868,7 +2868,7 @@ void TestHandle::aNewAxisPaintsOnTheFirstReplot()
     plot.resize(400, 300);
     auto rect = plot.axisRect();
     rect->yAxis().setRange(0, 1);
-    plot.addGraph();
+    QVERIFY(plot.addGraph());
     plot.replot();
     const int marginBefore = rect->outerRect().right() - rect->rect().right();
 
@@ -3017,9 +3017,9 @@ void TestHandle::thePlottableWiringTakesHandles()
     const QCPHandle<QCPLegend> legend = plot.legend;
     QVERIFY(graph->removeFromLegend(legend));
     QVERIFY(graph->addToLegend(legend));
-    (void)graph->addToLegend(deadLegend);
+    QVERIFY(!graph->addToLegend(deadLegend));
     QCOMPARE(gMisuses, 7);
-    (void)graph->removeFromLegend(deadLegend);
+    QVERIFY(!graph->removeFromLegend(deadLegend));
     QCOMPARE(gMisuses, 8);
     QVERIFY(graph->removeFromLegend(legend));
 }
@@ -3167,7 +3167,7 @@ void TestHandle::theAxisLinkTakesHandles()
     plot.xAxis->setScaleRatio(deadAxis);
     QCOMPARE(gMisuses, 4);
     QCOMPARE(plot.xAxis->range(), before);
-    (void)plot.toPixmap(400, 300); // lays the axes out: without it the rects still have no size
+    QVERIFY(!plot.toPixmap(400, 300).isNull()); // lays the axes out: without it the rects still have no size
     const double ownPixels = plot.xAxis->axisRect()->width();
     const double otherPixels = plot.yAxis->axisRect()->height();
     QVERIFY(ownPixels > 0.0);
@@ -3406,7 +3406,7 @@ void TestHandle::anAxisRatioNeedsALiveAxis()
     plot.resize(200, 200);
     plot.xAxis->setRange(0, 10);
     plot.yAxis->setRange(0, 10);
-    (void)plot.toPixmap(400, 300);
+    QVERIFY(!plot.toPixmap(400, 300).isNull());
     const QCPRange before = plot.yAxis->range();
 
     plot.yAxis->setScaleRatio(nullptr);
@@ -3784,13 +3784,13 @@ void TestHandle::anErrorBarsAndAGroupTakeHandles()
 
     QVERIFY(group->addMember(graph));
     QCOMPARE(group->members().size(), 1);
-    group->addMember(deadPlottable);
+    QVERIFY(!group->addMember(deadPlottable));
     QCOMPARE(gMisuses, 2);
     QCOMPARE(group->members().size(), 1);
     // The group's handle forwards: the class setter names the refusal, once.
     test_misuse::calls.clear();
     qcp::setMisuseHandler(test_misuse::record);
-    group->addMember(deadPlottable);
+    QVERIFY(!group->addMember(deadPlottable));
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QCOMPARE(QString::fromStdString(test_misuse::calls.front().what),
              QStringLiteral("the plottable handle is dead"));
@@ -3819,14 +3819,14 @@ void TestHandle::thePolarAxesTakeHandles()
     QCustomPlot plot;
     plot.plotLayout()->clear();
     QCPPolarArea* const area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
     const int axesBefore = area->radialAxisCount();
     QCPHandle<QCPPolarAxisRadial> deadRadial;
     {
         const auto other = std::make_unique<QCustomPlot>();
         other->plotLayout()->clear();
         auto* const otherArea = new QCPPolarArea(other.get());
-        other->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(otherArea));
+        QVERIFY(other->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(otherArea)));
         deadRadial = otherArea->radialAxis().get();
     }
     QVERIFY(!deadRadial);
@@ -4045,9 +4045,9 @@ void TestHandle::aStoredMemberKeepsItsDeadState()
     QVERIFY2(!otherBars->dataPlottable(), "a dead data plottable is refused");
 
     auto* const area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area)));
     auto* const donor = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(2, 0, std::unique_ptr<QCPPolarArea>(donor));
+    QVERIFY(plot.plotLayout()->addElement(2, 0, std::unique_ptr<QCPPolarArea>(donor)));
     const QCPHandle<QCPPolarAxisRadial> radial = donor->addRadialAxis();
     area->grid()->setRadialAxis(radial);
     QVERIFY(donor->removeRadialAxis(radial));
@@ -4083,7 +4083,7 @@ void TestHandle::aRefusalNamesTheRightThing()
              QStringLiteral("the axis rect handle is dead"));
 
     auto* const area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area)));
     const QCPHandle<QCPColorScale> liveScale
         = plot.plotLayout()
               ->addElement(2, 0, std::make_unique<QCPColorScale>(&plot))
@@ -4207,9 +4207,9 @@ void TestHandle::aClearedMemberReadsUnset()
     QCOMPARE(gMisuses, 0);
 
     auto* const area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(3, 0, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(plot.plotLayout()->addElement(3, 0, std::unique_ptr<QCPPolarArea>(area)));
     auto* const donor = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(4, 0, std::unique_ptr<QCPPolarArea>(donor));
+    QVERIFY(plot.plotLayout()->addElement(4, 0, std::unique_ptr<QCPPolarArea>(donor)));
     const QCPHandle<QCPPolarAxisRadial> radial = donor->addRadialAxis();
     const QCPHandle<QCPPolarGrid> grid = area->grid();
     grid->setRadialAxis(radial);
@@ -4282,7 +4282,7 @@ void TestHandle::aTakenLegendComesBackWithLiveRows()
     QVERIFY(host.plotLayout()->addElement(1, 0, std::move(holder)));
     QCOMPARE(nested->parentPlot().get(), &host);
     QVERIFY(nested->layer());
-    host.toPixmap(400, 300);
+    QVERIFY(!host.toPixmap(400, 300).isNull());
     QVERIFY2(nested->selectTest(nested->outerRect().center(), false) >= 0,
              "a row of a legend that joined the plot with its grid is hit");
 }

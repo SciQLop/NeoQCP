@@ -65,18 +65,18 @@ void TestQCPLegend::autoAddPlottables()
   // legend items shouldn't be added if auto-add is off:
   QCOMPARE(mPlot->legend->itemCount(), 0);
   mPlot->setAutoAddPlottableToLegend(false);
-  mPlot->addGraph();
+  QVERIFY(mPlot->addGraph());
   QCOMPARE(mPlot->legend->itemCount(), 0);
-  mPlot->add<QCPBars>().get();
+  QVERIFY(mPlot->add<QCPBars>().get());
   QCOMPARE(mPlot->legend->itemCount(), 0);
   
   // legend items should be added if auto-add is on:
   mPlot->setAutoAddPlottableToLegend(true);
-  mPlot->addGraph();
+  QVERIFY(mPlot->addGraph());
   QCOMPARE(mPlot->legend->itemCount(), 1);
-  mPlot->addGraph();
+  QVERIFY(mPlot->addGraph());
   QCOMPARE(mPlot->legend->itemCount(), 2);
-  mPlot->add<QCPBars>().get();
+  QVERIFY(mPlot->add<QCPBars>().get());
   QCOMPARE(mPlot->legend->itemCount(), 3);
 }
 
@@ -89,14 +89,14 @@ void TestQCPLegend::addAndRemove()
   QCPBars *b1 = mPlot->add<QCPBars>().get();
   QCOMPARE(mPlot->legend->itemCount(), 0);
   
-  g1->addToLegend();
+  QVERIFY(g1->addToLegend());
   QCOMPARE(mPlot->legend->itemCount(), 1);
-  mPlot->legend->addItem(std::make_unique<QCPPlottableLegendItem>(mPlot->legend, g2)); // explicit way of adding to legend
+  QVERIFY(mPlot->legend->addItem(std::make_unique<QCPPlottableLegendItem>(mPlot->legend, g2))); // explicit way of adding to legend
   QCOMPARE(mPlot->legend->itemCount(), 2);
-  b1->addToLegend();
+  QVERIFY(b1->addToLegend());
   QCOMPARE(mPlot->legend->itemCount(), 3);
   
-  g1->removeFromLegend();
+  QVERIFY(g1->removeFromLegend());
   QCOMPARE(mPlot->legend->itemCount(), 2);
   
   mPlot->legend->clearItems();
@@ -114,7 +114,8 @@ void TestQCPLegend::itemTextColorRepaintsTheLegend()
   // something else repaints the legend.
   auto *graph = mPlot->add<QCPGraph>().get();
   graph->setName("dimmed");
-  graph->addToLegend();
+  QVERIFY(graph->addToLegend()
+          || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(graph)));
   mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
   const auto buffer = mPlot->layer("legend")->mPaintBuffer.toStrongRef();
@@ -137,7 +138,8 @@ void TestQCPLegend::groupRowFollowsComponentVisibility()
   auto *mg = mPlot->add<QCPGraph>().get();
   mg->setData(std::vector<double>{1.0, 2.0, 3.0},
               std::vector<std::vector<double>>{{10.0, 20.0, 30.0}, {-1.0, -2.0, -3.0}});
-  mg->addToLegend();
+  QVERIFY(mg->addToLegend()
+          || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
   mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
   const auto buffer = mPlot->layer("legend")->mPaintBuffer.toStrongRef();
@@ -152,7 +154,7 @@ namespace {
 void addSelectedItems(QCustomPlot* plot, int count)
 {
   for (int i = 0; i < count; ++i)
-    plot->addGraph();
+    QVERIFY(plot->addGraph());
   for (int i = 0; i < count; ++i)
     plot->legend->item(i)->setSelected(true);
 }
@@ -214,7 +216,7 @@ void clickAway(QCustomPlot* plot)
 
 void TestQCPLegend::clickAwayDeletingTheLegendFromItsDeselectionIsSafe()
 {
-  mPlot->addGraph();
+  QVERIFY(mPlot->addGraph());
   mPlot->legend->setSelectableParts(QCPLegend::spLegendBox | QCPLegend::spItems);
   mPlot->legend->setSelectedParts(QCPLegend::spLegendBox);
   bool ran = false;
@@ -247,8 +249,8 @@ void TestQCPLegend::aRowAddedAsAnElementBelongsToItsNewLegend()
   mPlot->setAutoAddPlottableToLegend(false);
   auto *graph = mPlot->add<QCPGraph>().get();
   auto *other = new QCPLegend;
-  mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(other),
-                                               Qt::AlignTop | Qt::AlignLeft);
+  QVERIFY(mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(other),
+                                               Qt::AlignTop | Qt::AlignLeft));
   auto *row = new QCPPlottableLegendItem(mPlot->legend, graph);
   QVERIFY(other->addElement(std::unique_ptr<QCPLegendItem>(row)));
   QCOMPARE(row->parentLegend().get(), other);
@@ -266,13 +268,13 @@ void TestQCPLegend::aRowTakenOutOfItsLegendOutlivesIt()
   auto *graph = mPlot->add<QCPGraph>().get();
   graph->setName("orphan");
   QPointer<QCPLegend> other = new QCPLegend;
-  mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(other.data()),
-                                               Qt::AlignTop | Qt::AlignLeft);
+  QVERIFY(mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(other.data()),
+                                               Qt::AlignTop | Qt::AlignLeft));
   auto *row = new QCPPlottableLegendItem(other, graph);
   QVERIFY(other->addItem(std::unique_ptr<QCPLegendItem>(row)));
   std::unique_ptr<QCPLayoutElement> taken = other->take(QCPHandle<QCPLayoutElement>(row));
   QVERIFY(taken);
-  mPlot->axisRect()->insetLayout()->addElement(std::move(taken), Qt::AlignBottom | Qt::AlignRight);
+  QVERIFY(mPlot->axisRect()->insetLayout()->addElement(std::move(taken), Qt::AlignBottom | Qt::AlignRight));
 
   delete other.data();
   mPlot->setInteractions(QCP::iSelectLegend);
@@ -291,15 +293,16 @@ void TestQCPLegend::aSlotDeletingTheLegendARowJoinsIsSafe()
   mPlot->setAutoAddPlottableToLegend(false);
   auto *graph = mPlot->add<QCPGraph>().get();
   QPointer<QCPLegend> other = new QCPLegend;
-  mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(other.data()),
-                                               Qt::AlignTop | Qt::AlignLeft);
+  QVERIFY(mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(other.data()),
+                                               Qt::AlignTop | Qt::AlignLeft));
   QPointer<QCPLegendItem> row = new QCPPlottableLegendItem(mPlot->legend, graph);
   bool ran = false;
   connect(other, &QCPLayoutGrid::rowStretchFactorsChanged, mPlot, [&] {
     ran = true;
     delete other.data();
   }, Qt::SingleShotConnection);
-  other->addElement(std::unique_ptr<QCPLegendItem>(row.data()));
+  if (other->addElement(std::unique_ptr<QCPLegendItem>(row.data())))
+    QVERIFY(other);
   QVERIFY(ran);
   QVERIFY(!other);
   QVERIFY(!row);
@@ -312,7 +315,7 @@ void TestQCPLegend::aSlotDeletingTheLegendARowJoinsIsSafe()
 void TestQCPLegend::removingAnItemSignalsTheStretchFactorsOnce()
 {
   for (int i = 0; i < 3; ++i)
-    mPlot->addGraph();
+    QVERIFY(mPlot->addGraph());
   QCOMPARE(mPlot->legend->itemCount(), 3);
   QSignalSpy rows(mPlot->legend, &QCPLayoutGrid::rowStretchFactorsChanged);
   QSignalSpy columns(mPlot->legend, &QCPLayoutGrid::columnStretchFactorsChanged);
@@ -323,7 +326,7 @@ void TestQCPLegend::removingAnItemSignalsTheStretchFactorsOnce()
   QCOMPARE(columns.count(), 0);
 
   rows.clear();
-  mPlot->addGraph();
+  QVERIFY(mPlot->addGraph());
   QCOMPARE(rows.count(), 1);
   QCOMPARE(rows.at(0).at(0).value<QList<double>>(), (QList<double> { 1, 1, 1 }));
   QCOMPARE(columns.count(), 0);
@@ -332,7 +335,7 @@ void TestQCPLegend::removingAnItemSignalsTheStretchFactorsOnce()
 void TestQCPLegend::aStretchSlotDeletingTheLegendOnRemovalIsSafe()
 {
   for (int i = 0; i < 3; ++i)
-    mPlot->addGraph();
+    QVERIFY(mPlot->addGraph());
   bool ran = false;
   connect(mPlot->legend, &QCPLayoutGrid::rowStretchFactorsChanged, mPlot, [this, &ran] {
     ran = true;
@@ -442,12 +445,12 @@ void TestQCPLegend::aTitleElementIsTheOneTheTitleMade()
 
 void TestQCPLegend::aTitleFollowsTheLegendLayerAndVisibility()
 {
-    mPlot->addLayer(QStringLiteral("above"));
+    QVERIFY(mPlot->addLayer(QStringLiteral("above")));
     mPlot->legend->setTitle(QStringLiteral("T"));
     const auto title = mPlot->legend->titleElement();
     QCOMPARE(title->layer(), mPlot->legend->layer());
 
-    mPlot->legend->setLayer(QStringLiteral("above"));
+    QVERIFY(mPlot->legend->setLayer(QStringLiteral("above")));
     QCOMPARE(title->layer(), mPlot->legend->layer());
 
     mPlot->legend->setVisible(false);
@@ -493,8 +496,8 @@ void TestQCPLegend::aTitleSetBeforeTheLegendHasAPlotIsKept()
     auto* legend = new QCPLegend;
     legend->setTitle(QStringLiteral("Second"), QCPTextStyle { .color = QColor(Qt::green) });
     QCOMPARE(legend->title(), QStringLiteral("Second"));
-    mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend),
-                                                 Qt::AlignTop | Qt::AlignLeft);
+    QVERIFY(mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend),
+                                                 Qt::AlignTop | Qt::AlignLeft));
     mPlot->replot();
     QCOMPARE(legend->title(), QStringLiteral("Second"));
     const auto title = legend->titleElement();
@@ -530,8 +533,8 @@ void TestQCPLegend::aDeletedTitleIsMadeAgain()
 void TestQCPLegend::aDeletedLegendTakesItsTitle()
 {
     auto* legend = new QCPLegend;
-    mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend),
-                                                 Qt::AlignTop | Qt::AlignLeft);
+    QVERIFY(mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend),
+                                                 Qt::AlignTop | Qt::AlignLeft));
     legend->setTitle(QStringLiteral("T"));
     const auto title = legend->titleElement();
     QVERIFY(title);
@@ -565,8 +568,8 @@ void TestQCPLegend::aTitleSetOnAPlotlessLegendEmitsOnceAndOnlyOnce()
     QCOMPARE(changed.count(), 1);
     QCOMPARE(changed.first().first().toString(), QStringLiteral("Second"));
 
-    mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend),
-                                                 Qt::AlignTop | Qt::AlignLeft);
+    QVERIFY(mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend),
+                                                 Qt::AlignTop | Qt::AlignLeft));
     mPlot->replot();
     QVERIFY(legend->titleElement());
     QCOMPARE(changed.count(), 1);

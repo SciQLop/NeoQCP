@@ -350,12 +350,12 @@ struct LogKeyBucketGrid
     double anchor;
     double width;
 
-    double startFor(double k) const
+    [[nodiscard]] double startFor(double k) const
     {
         if (!(k > 0)) return k;
         return std::pow(10.0, anchor + std::floor((std::log10(k) - anchor) / width) * width);
     }
-    double epsilonFor(double start) const
+    [[nodiscard]] double epsilonFor(double start) const
     {
         return start > 0 ? start * (std::pow(10.0, width) - 1.0) : width;
     }
@@ -370,12 +370,12 @@ struct ScaleBucketGrid
     double anchor;
     double width;
 
-    double startFor(double k) const
+    [[nodiscard]] double startFor(double k) const
     {
         const double pos = scale.toScale(k);
         return scale.fromScale(anchor + std::floor((pos - anchor) / width) * width);
     }
-    double epsilonFor(double start) const
+    [[nodiscard]] double epsilonFor(double start) const
     {
         return scale.fromScale(scale.toScale(start) + width) - start;
     }

@@ -283,33 +283,33 @@ public:
     AxisType axisType() const { return mAxisType; }
 
     // Out of line: it reads the base's area pointer, and the rect type is complete in the .cpp.
-    QCPAxisRectOps<QCPAxisRect> axisRect() const;
+    [[nodiscard]] QCPAxisRectOps<QCPAxisRect> axisRect() const;
 
-    QCPAxisRectOps<QCPAxisRect> area() const;
+    [[nodiscard]] QCPAxisRectOps<QCPAxisRect> area() const;
 
     bool ticks() const { return mTicks; }
 
     bool tickLabels() const { return mTickLabels; }
 
-    int tickLabelPadding() const;
+    [[nodiscard]] int tickLabelPadding() const;
 
     QFont tickLabelFont() const { return mTickLabelFont; }
 
     QColor tickLabelColor() const { return mTickLabelColor; }
 
-    double tickLabelRotation() const;
-    LabelSide tickLabelSide() const;
-    QString numberFormat() const;
+    [[nodiscard]] double tickLabelRotation() const;
+    [[nodiscard]] LabelSide tickLabelSide() const;
+    [[nodiscard]] QString numberFormat() const;
 
     int numberPrecision() const { return mNumberPrecision; }
 
-    int tickLengthIn() const;
-    int tickLengthOut() const;
+    [[nodiscard]] int tickLengthIn() const;
+    [[nodiscard]] int tickLengthOut() const;
 
     bool subTicks() const { return mSubTicks; }
 
-    int subTickLengthIn() const;
-    int subTickLengthOut() const;
+    [[nodiscard]] int subTickLengthIn() const;
+    [[nodiscard]] int subTickLengthOut() const;
 
     QPen basePen() const { return mBasePen; }
 
@@ -327,11 +327,11 @@ public:
     //! QCPLabelRenderer::defaultRenderer() while it installed none. Never null.
     [[nodiscard]] QCPLabelRenderer& labelRenderer() const;
 
-    int labelPadding() const;
+    [[nodiscard]] int labelPadding() const;
 
     int padding() const { return mPadding; }
 
-    int offset() const;
+    [[nodiscard]] int offset() const;
 
     QFont selectedTickLabelFont() const { return mSelectedTickLabelFont; }
 
@@ -347,14 +347,14 @@ public:
 
     QPen selectedSubTickPen() const { return mSelectedSubTickPen; }
 
-    QCPLineEnding lowerEnding() const;
-    QCPLineEnding upperEnding() const;
+    [[nodiscard]] QCPLineEnding lowerEnding() const;
+    [[nodiscard]] QCPLineEnding upperEnding() const;
 
-    QCPGridOps<QCPGrid> grid() const;
+    [[nodiscard]] QCPGridOps<QCPGrid> grid() const;
 
     // Never creates a grid: null once the user deleted it. For internal draw and dirty-marking
     // paths, which must not bring back a deleted grid.
-    qcp::HandleFor<QCPGrid> gridIfExists() const;
+    [[nodiscard]] qcp::HandleFor<QCPGrid> gridIfExists() const;
 
     // setters:
     void setTicks(bool show);
@@ -400,43 +400,43 @@ public:
     // non-property methods:
     Qt::Orientation orientation() const { return mOrientation; }
 
-    int pixelOrientation() const
+    [[nodiscard]] int pixelOrientation() const
     {
         return rangeReversed() != (orientation() == Qt::Vertical) ? -1 : 1;
     }
 
     void setScaleRatio(const QCPHandle<QCPAxis>& otherAxis, double ratio = 1.0);
 protected:
-    bool ownDataRange(bool onlyVisiblePlottables, QCP::SignDomain signDomain, QCPRange& range,
+    [[nodiscard]] bool ownDataRange(bool onlyVisiblePlottables, QCP::SignDomain signDomain, QCPRange& range,
                       QVector<double>& sticky) const override;
     [[nodiscard]] QCPAxis* doLinkSource() const override;
     [[nodiscard]] QCPAxis* doMoveTarget() const override;
 
 public:
-    double pixelToCoord(double value) const;
-    double coordToPixel(double value) const;
+    [[nodiscard]] double pixelToCoord(double value) const;
+    [[nodiscard]] double coordToPixel(double value) const;
 
     // linked axes:
-    QCPAxisOps<QCPAxis> linkSource() const;
+    [[nodiscard]] QCPAxisOps<QCPAxis> linkSource() const;
 
     //! The axis a range move of this one acts on: the link's source when linked.
-    QCPAxisOps<QCPAxis> moveTarget() const;
+    [[nodiscard]] QCPAxisOps<QCPAxis> moveTarget() const;
     /*! \internal \a pixel seen on the move target's rect, at the same fraction of the axis. */
     double pixelOnMoveTarget(double pixel) const;
-    QList<QCPGraphOps<QCPGraph>> graphs() const;
-    QList<QCPItemOps<QCPItem>> items() const;
+    [[nodiscard]] QList<QCPGraphOps<QCPGraph>> graphs() const;
+    [[nodiscard]] QList<QCPItemOps<QCPItem>> items() const;
 
-    static AxisType marginSideToAxisType(QCP::MarginSide side);
+    [[nodiscard]] static AxisType marginSideToAxisType(QCP::MarginSide side);
 
-    static Qt::Orientation orientation(AxisType type)
+    [[nodiscard]] static Qt::Orientation orientation(AxisType type)
     {
         return type == atBottom || type == atTop ? Qt::Horizontal : Qt::Vertical;
     }
 
-    static AxisType opposite(AxisType type);
+    [[nodiscard]] static AxisType opposite(AxisType type);
 
     // The part of this axis at pos, spNone where there is none. Public as in 2.x.
-    SelectablePart getPartAt(const QPointF& pos) const override;
+    [[nodiscard]] SelectablePart getPartAt(const QPointF& pos) const override;
 
 signals:
     void labelChanged(const QString& label);
@@ -516,14 +516,14 @@ protected:
     QCP::AntialiasedElements mAADragBackup, mNotAADragBackup;
 
     // introduced virtual methods:
-    virtual int calculateMargin();
+    [[nodiscard]] virtual int calculateMargin();
     void applyTickLabelFormat();
     // A scale change stales the margin and every item tree of the plot, then moves the axes that
     // follow this one.
-    virtual bool scaleWillChange(const QCPScale& scale) override;
+    [[nodiscard]] virtual bool scaleWillChange(const QCPScale& scale) override;
     // A look change moves every axis, grid and plottable of the rect.
     virtual void markAppearanceDirty() override;
-    virtual bool checkLinkSource(const QCPAxisBase* source) const override;
+    [[nodiscard]] virtual bool checkLinkSource(const QCPAxisBase* source) const override;
     virtual void rangeDidChange(const QCPRange& oldRange) override;
 
     // reimplemented virtual methods:
@@ -538,13 +538,13 @@ protected:
 
     // non-virtual methods:
     void setupTickVectors();
-    QPen getBasePen() const;
-    QPen getTickPen() const;
-    QPen getSubTickPen() const;
-    QFont getTickLabelFont() const;
-    QFont getLabelFont() const;
-    QColor getTickLabelColor() const;
-    QColor getLabelColor() const;
+    [[nodiscard]] QPen getBasePen() const;
+    [[nodiscard]] QPen getTickPen() const;
+    [[nodiscard]] QPen getSubTickPen() const;
+    [[nodiscard]] QFont getTickLabelFont() const;
+    [[nodiscard]] QFont getLabelFont() const;
+    [[nodiscard]] QColor getTickLabelColor() const;
+    [[nodiscard]] QColor getLabelColor() const;
 
 private:
     Q_DISABLE_COPY_MOVE(QCPAxis)
@@ -605,7 +605,7 @@ public:
     virtual ~QCPAxisPainterPrivate();
 
     virtual void draw(QCPPainter* painter);
-    virtual int size();
+    [[nodiscard]] virtual int size();
     void clearCache();
     //! The plot whose pixel ratio, hints and locale this painter reads: a taken area brings it to
     //! another one, and the cached labels were measured for the old one.
@@ -692,19 +692,19 @@ protected:
     // Along the axis, where the tick label drawn last spans; empty before the first of a draw.
     std::optional<std::pair<double, double>> mLastTickLabelSpan;
 
-    QSize axisLabelSize();
-    bool overlapsLastTickLabel(double from, double to);
+    [[nodiscard]] QSize axisLabelSize();
+    [[nodiscard]] bool overlapsLastTickLabel(double from, double to);
     void drawAxisLabel(QCPPainter* painter, const QRect& rect);
-    virtual QByteArray generateLabelParameterHash() const;
-    const QFontMetrics& fontMetricsFor(const QFont& font);
+    [[nodiscard]] virtual QByteArray generateLabelParameterHash() const;
+    [[nodiscard]] const QFontMetrics& fontMetricsFor(const QFont& font);
 
-    QPointF snappedToDevicePixels(const QPointF& point) const;
+    [[nodiscard]] QPointF snappedToDevicePixels(const QPointF& point) const;
     virtual void placeTickLabel(QCPPainter* painter, double position, int distanceToAxis,
                                 const QString& text, QSize* tickLabelsSize);
     virtual void drawTickLabel(QCPPainter* painter, double x, double y,
                                const TickLabelData& labelData) const;
-    virtual TickLabelData getTickLabelData(const QFont& font, const QString& text);
-    virtual QPointF getTickLabelDrawOffset(const TickLabelData& labelData) const;
+    [[nodiscard]] virtual TickLabelData getTickLabelData(const QFont& font, const QString& text);
+    [[nodiscard]] virtual QPointF getTickLabelDrawOffset(const TickLabelData& labelData) const;
     virtual void getMaxTickLabelSize(const QFont& font, const QString& text,
                                      QSize* tickLabelsSize);
 };
@@ -720,7 +720,7 @@ public:
     using Base::Base;
 
     //! The axis' grid as a fluent handle, empty on a dead handle: \c ax.grid().setPen(pen).
-    QCPGridOps<QCPGrid> grid() const
+    [[nodiscard]] QCPGridOps<QCPGrid> grid() const
     {
         T* axis = this->get();
         return axis ? axis->grid() : QCPGridOps<QCPGrid> { };

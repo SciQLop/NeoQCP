@@ -54,7 +54,7 @@ void TestPlottableGroup::groupedPlottableCannotRejoinTheLegend()
 {
     QCPGraph* graph = mPlot->addGraph();
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
-    group->addMember(QCPHandle<QCPPlottable>(graph));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(graph)));
 
     QVERIFY(!graph->addToLegend());
     QCOMPARE(plottableRows(), 0);
@@ -64,8 +64,8 @@ void TestPlottableGroup::doubleClickOnTheRowIsReportedOnce()
 {
     QCPGraph* outside = mPlot->addGraph();
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
-    group->addMember(mPlot->addGraph());
-    group->addMember(mPlot->addGraph());
+    QVERIFY(group->addMember(mPlot->addGraph()));
+    QVERIFY(group->addMember(mPlot->addGraph()));
     QSignalSpy spy(group, &QCPPlottableGroup::doubleClicked);
 
     emit mPlot->legendDoubleClick(mPlot->legend, groupRow(), nullptr);
@@ -82,8 +82,8 @@ void TestPlottableGroup::visibleWhenAnyMemberIsVisible()
     QCPGraph* a = mPlot->addGraph();
     QCPGraph* b = mPlot->addGraph();
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
-    group->addMember(QCPHandle<QCPPlottable>(a));
-    group->addMember(QCPHandle<QCPPlottable>(b));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(a)));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(b)));
     QVERIFY(group->visible());
 
     a->setVisible(false);
@@ -103,9 +103,9 @@ void TestPlottableGroup::removedPlottableLeavesTheGroup()
     QCPGraph* b = mPlot->addGraph();
     QCPGraph* c = mPlot->addGraph();
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
-    group->addMember(QCPHandle<QCPPlottable>(a));
-    group->addMember(QCPHandle<QCPPlottable>(b));
-    group->addMember(QCPHandle<QCPPlottable>(c));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(a)));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(b)));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(c)));
 
     QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(a)));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -117,7 +117,7 @@ void TestPlottableGroup::emptyGroupStaysWithoutARow()
 {
     QCPGraph* a = mPlot->addGraph();
     QPointer<QCPPlottableGroup> group(mPlot->addPlottableGroup("g"));
-    group->addMember(QCPHandle<QCPPlottable>(a));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(a)));
 
     group->removeMember(QCPHandle<QCPPlottable>(a));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -125,7 +125,7 @@ void TestPlottableGroup::emptyGroupStaysWithoutARow()
     QVERIFY(!groupRow());
     QCOMPARE(plottableRows(), 1); // a got its row back
 
-    group->addMember(QCPHandle<QCPPlottable>(a));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(a)));
     QVERIFY(groupRow());
     QCOMPARE(plottableRows(), 0);
 }
@@ -137,8 +137,8 @@ void TestPlottableGroup::removingTheGroupGivesRowsBack()
     b->setWantsLegend(false);
     QCOMPARE(plottableRows(), 1);
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
-    group->addMember(QCPHandle<QCPPlottable>(a));
-    group->addMember(QCPHandle<QCPPlottable>(b));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(a)));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(b)));
 
     QVERIFY(mPlot->removePlottableGroup(QCPHandle<QCPPlottableGroup>(group)));
     QVERIFY(!groupRow());
@@ -152,7 +152,7 @@ void TestPlottableGroup::unwantedLegendStaysOutAfterTheGroup()
 {
     QCPGraph* a = mPlot->addGraph();
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
-    group->addMember(QCPHandle<QCPPlottable>(a));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(a)));
     a->setWantsLegend(false);
 
     group->removeMember(QCPHandle<QCPPlottable>(a));
@@ -172,7 +172,7 @@ void TestPlottableGroup::multiGraphUnwantedLegendStaysOut()
     QVERIFY(!mg->addToLegend());
 
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
-    group->addMember(QCPHandle<QCPPlottable>(mg));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(mg)));
     QCOMPARE(mPlot->legend->itemCount(), 1);
     group->removeMember(QCPHandle<QCPPlottable>(mg));
     QCOMPARE(mPlot->legend->itemCount(), 0);
@@ -183,9 +183,9 @@ void TestPlottableGroup::memberMovesToItsNewGroup()
     QCPGraph* a = mPlot->addGraph();
     QCPPlottableGroup* first = mPlot->addPlottableGroup("first");
     QCPPlottableGroup* second = mPlot->addPlottableGroup("second");
-    first->addMember(QCPHandle<QCPPlottable>(a));
+    QVERIFY(first->addMember(QCPHandle<QCPPlottable>(a)));
 
-    second->addMember(QCPHandle<QCPPlottable>(a));
+    QVERIFY(second->addMember(QCPHandle<QCPPlottable>(a)));
     QVERIFY(first->members().isEmpty());
     QCOMPARE(qcp::pointers(second->members()), QList<QCPPlottable*> { a });
     QCOMPARE(a->group(), second);
@@ -215,7 +215,7 @@ void TestPlottableGroup::hiddenGroupStaysDimmedAfterTextColorChange()
 {
     QCPGraph* a = mPlot->addGraph();
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
-    group->addMember(QCPHandle<QCPPlottable>(a));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(a)));
     QCOMPARE(groupRow()->effectiveTextColor().alpha(), 255);
 
     group->setVisible(false);
@@ -237,8 +237,8 @@ void TestPlottableGroup::rowRepaintsWhenMembersHide()
             std::vector<double> { 1.0, 2.0 }, std::vector<std::vector<double>> { { 1.0, 2.0 } }));
     QCOMPARE(multiGraph->componentCount(), 1);
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
-    group->addMember(QCPHandle<QCPPlottable>(graph));
-    group->addMember(QCPHandle<QCPPlottable>(multiGraph));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(graph)));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(multiGraph)));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     const auto buffer = mPlot->layer("legend")->mPaintBuffer.toStrongRef();
     QVERIFY(buffer);
@@ -258,7 +258,7 @@ void TestPlottableGroup::busyMemberShowsTheBusySymbol()
     QCPGraph* a = mPlot->addGraph();
     a->setBusyShowDelayMs(10);
     QCPPlottableGroup* group = mPlot->addPlottableGroup("Shue");
-    group->addMember(QCPHandle<QCPPlottable>(a));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(a)));
     QCOMPARE(groupRow()->rowText(), QStringLiteral("Shue"));
 
     a->setBusy(true);
@@ -271,9 +271,9 @@ void TestPlottableGroup::deletingThePlotWithGroupsIsSafe()
 {
     auto* plot = new QCustomPlot(nullptr);
     QCPPlottableGroup* group = plot->addPlottableGroup("g");
-    group->addMember(plot->addGraph());
-    group->addMember(QCPHandle<QCPPlottable>(plot->add<QCPGraph>().get()));
-    plot->addPlottableGroup("empty");
+    QVERIFY(group->addMember(plot->addGraph()));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(plot->add<QCPGraph>().get())));
+    QVERIFY(plot->addPlottableGroup("empty"));
     plot->replot(QCustomPlot::rpImmediateRefresh);
     delete plot;
 }
@@ -288,11 +288,11 @@ void TestPlottableGroup::membersChangedSlotMayRemoveAgain()
     QCPGraph* a = mPlot->addGraph();
     QCPGraph* b = mPlot->addGraph();
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
-    group->addMember(QCPHandle<QCPPlottable>(a));
-    group->addMember(QCPHandle<QCPPlottable>(b));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(a)));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(b)));
     const QCPHandle<QCPGraph> watched(a);
     connect(group, &QCPPlottableGroup::membersChanged, this,
-            [this, watched] { (void)mPlot->removePlottable(watched); });
+            [this, watched] { QVERIFY(!mPlot->removePlottable(watched)); });
 
     QVERIFY(mPlot->removePlottable(watched));
     QCOMPARE(test_misuse::calls.size(), size_t(1));
@@ -307,10 +307,10 @@ void TestPlottableGroup::visibilitySlotMayRemoveALaterMember()
     QCPGraph* a = mPlot->addGraph();
     QCPGraph* b = mPlot->addGraph();
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
-    group->addMember(QCPHandle<QCPPlottable>(a));
-    group->addMember(QCPHandle<QCPPlottable>(b));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(a)));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(b)));
     connect(a, &QCPLayerable::visibleChanged, this,
-            [this, b] { (void)mPlot->removePlottable(QCPHandle<QCPPlottable>(b)); });
+            [this, b] { QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(b))); });
 
     group->setVisible(false); // must not touch the deleted b
     QCOMPARE(qcp::pointers(group->members()), QList<QCPPlottable*> { a });
@@ -321,9 +321,9 @@ void TestPlottableGroup::moveSurvivesASlotRemovingTheMember()
     QCPGraph* a = mPlot->addGraph();
     QCPPlottableGroup* first = mPlot->addPlottableGroup("first");
     QCPPlottableGroup* second = mPlot->addPlottableGroup("second");
-    first->addMember(QCPHandle<QCPPlottable>(a));
+    QVERIFY(first->addMember(QCPHandle<QCPPlottable>(a)));
     connect(first, &QCPPlottableGroup::membersChanged, this,
-            [this, a] { (void)mPlot->removePlottable(QCPHandle<QCPPlottable>(a)); });
+            [this, a] { QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(a))); });
 
     QVERIFY(second->addMember(QCPHandle<QCPPlottable>(a)));
     QCOMPARE(mPlot->plottableCount(), 0);
@@ -336,7 +336,7 @@ void TestPlottableGroup::leavingDoesNotAddARowNeverThere()
     mPlot->setAutoAddPlottableToLegend(false);
     QCPGraph* a = mPlot->addGraph();
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
-    group->addMember(QCPHandle<QCPPlottable>(a));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(a)));
     QVERIFY(mPlot->removePlottableGroup(QCPHandle<QCPPlottableGroup>(group)));
     QCOMPARE(mPlot->legend->itemCount(), 0);
 }
@@ -346,7 +346,7 @@ void TestPlottableGroup::wantedWhileGroupedGetsARowOnLeaving()
     QCPGraph* a = mPlot->addGraph();
     a->setWantsLegend(false);
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
-    group->addMember(QCPHandle<QCPPlottable>(a));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(a)));
     a->setWantsLegend(true);
     QCOMPARE(plottableRows(), 0); // still grouped: the group's row stands for it
     group->removeMember(QCPHandle<QCPPlottable>(a));
@@ -361,7 +361,7 @@ void TestPlottableGroup::showingRestoresHiddenComponents()
             std::vector<double> { 1.0, 2.0 },
             std::vector<std::vector<double>> { { 1.0, 2.0 }, { 3.0, 4.0 } }));
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
-    group->addMember(QCPHandle<QCPPlottable>(mg));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(mg)));
     mg->setComponentVisible(0, false);
     mg->setComponentVisible(1, false);
     QVERIFY(!group->visible());
@@ -388,9 +388,9 @@ void TestPlottableGroup::intervalsCanBeGrouped()
 void TestPlottableGroup::clearPlottablesEmptiesGroups()
 {
     QPointer<QCPPlottableGroup> group(mPlot->addPlottableGroup("g"));
-    group->addMember(mPlot->addGraph());
-    group->addMember(mPlot->addGraph());
-    mPlot->clearPlottables();
+    QVERIFY(group->addMember(mPlot->addGraph()));
+    QVERIFY(group->addMember(mPlot->addGraph()));
+    QVERIFY(mPlot->clearPlottables());
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(group);
     QVERIFY(group->members().isEmpty());
@@ -415,8 +415,8 @@ void TestPlottableGroup::iconIsTheFirstVisibleMembers()
     shown->setData({ 0, 1 }, { 0, 1 });
     shown->setPen(QPen(Qt::blue, 6));
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
-    group->addMember(QCPHandle<QCPPlottable>(hidden));
-    group->addMember(QCPHandle<QCPPlottable>(shown));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(hidden)));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(shown)));
     hidden->setVisible(false);
 
     mPlot->resize(400, 300);
@@ -433,7 +433,7 @@ void TestPlottableGroup::anEmptyGraphsIconIsItsPen()
     QCPGraph* empty = mPlot->addGraph();
     empty->setPen(QPen(Qt::blue, 6));
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
-    group->addMember(QCPHandle<QCPPlottable>(empty));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(empty)));
 
     mPlot->resize(400, 300);
     const QImage img = mPlot->toPixmap(400, 300).toImage();

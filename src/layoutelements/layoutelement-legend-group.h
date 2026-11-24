@@ -30,16 +30,16 @@ public:
 
     void setSelectedComponent(int index);
 
-    QSize minimumOuterSizeHint() const override;
-    double selectTest(const QPointF& pos, bool onlySelectable, QVariant* details = nullptr) const override;
+    [[nodiscard]] QSize minimumOuterSizeHint() const override;
+    [[nodiscard]] double selectTest(const QPointF& pos, bool onlySelectable, QVariant* details = nullptr) const override;
 
     // The title shown for the group (collapsed header / expanded header row).
-    QString headerName() const;
+    [[nodiscard]] QString headerName() const;
 
     // Full text of the header row: expander marker, optional busy symbol, then
     // headerName(). draw() and minimumOuterSizeHint() must build it the same
     // way or the row is laid out too narrow and drawText clips it.
-    QString headerRowText(bool includeBusySymbol) const;
+    [[nodiscard]] QString headerRowText(bool includeBusySymbol) const;
 
 signals:
     void componentClicked(int componentIndex);

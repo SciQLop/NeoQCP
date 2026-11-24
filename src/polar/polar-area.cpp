@@ -72,7 +72,7 @@ QCPPolarArea::QCPPolarArea(QCustomPlot* parentPlot)
     // plot gives the disc more room instead of the labels more margin.
     setMinimumMargins(QMargins(30, 30, 30, 30));
 
-    addRadialAxis();
+    QCP_CHECK(addRadialAxis(), "the polar area cannot make its radial axis");
     mGrid->setRadialAxis(radialAxis());
 }
 

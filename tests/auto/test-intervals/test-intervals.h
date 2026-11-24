@@ -145,6 +145,7 @@ private slots:
     void reapplyingAnUnchangedLayoutSettingDoesNotNotify();
     void reapplyingTheCategoryOrderDoesNotRestack();
     void theLegendIconIsRecorded();
+    void aPlainLegendRowForAnIntervalsPlottableLeaves();
     void theLegendIconKeepsTheAntialiasingSetting();
 
 private:

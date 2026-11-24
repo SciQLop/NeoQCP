@@ -1207,7 +1207,7 @@ void QCPErrorBars::recordSegment(QCPDrawContext& context, const QCPDataRange& se
     const bool pixelCentres = bars && (bars->barBelowRaw() || bars->barsGroupRaw());
     QCPAxis* errorAxis = mErrorType == etValueError ? valueAxisRaw() : keyAxisRaw();
     if (pixelCentres)
-        (void)context.transform();
+        context.noteTransformDependency();
     const auto endPixel = [errorAxis](const QPointF& centre, double coord)
     {
         QPointF end = centre;

@@ -9,7 +9,7 @@ void TestPaintBuffer::init()
     mPlot = new QCustomPlot(nullptr);
     mPlot->setGeometry(50, 50, 400, 300);
     mPlot->show();
-    (void)QTest::qWaitForWindowExposed(mPlot);
+    QVERIFY(QTest::qWaitForWindowExposed(mPlot));
 }
 
 void TestPaintBuffer::cleanup()
@@ -56,7 +56,7 @@ void TestPaintBuffer::contentDirty_setOnInvalidation()
 
 void TestPaintBuffer::contentDirty_markDirtyLayer()
 {
-    mPlot->addLayer("vis_test", mPlot->layer("main"), QCustomPlot::limAbove);
+    QVERIFY(mPlot->addLayer("vis_test", mPlot->layer("main"), QCustomPlot::limAbove));
     QCPLayer* overlay = mPlot->layer("vis_test");
     overlay->setMode(QCPLayer::lmBuffered);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -83,7 +83,8 @@ namespace
 {
 QCPLayer* ownBufferedLayer(QCustomPlot* plot, const QString& name)
 {
-    plot->addLayer(name, plot->layer("main"), QCustomPlot::limAbove);
+    QCP_CHECK(plot->addLayer(name, plot->layer("main"), QCustomPlot::limAbove),
+              "the test cannot make its buffered layer");
     QCPLayer* layer = plot->layer(name);
     layer->setMode(QCPLayer::lmBuffered);
     return layer;
@@ -94,7 +95,7 @@ void TestPaintBuffer::axisDelete_dirtiesPlottableLayer()
 {
     QCPLayer* layer = ownBufferedLayer(mPlot, "graph_layer");
     QCPGraph* graph = mPlot->addGraph();
-    graph->setLayer(QCPHandle<QCPLayer>(layer));
+    QVERIFY(graph->setLayer(QCPHandle<QCPLayer>(layer)));
     graph->setData(QVector<double>{0, 1, 2}, QVector<double>{0, 1, 0});
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     auto buf = layer->mPaintBuffer.toStrongRef();
@@ -110,7 +111,7 @@ void TestPaintBuffer::axisDelete_dirtiesItemLayer()
 {
     QCPLayer* layer = ownBufferedLayer(mPlot, "item_layer");
     auto item = mPlot->add<QCPItemLine>();
-    item->setLayer(QCPHandle<QCPLayer>(layer));
+    QVERIFY(item->setLayer(QCPHandle<QCPLayer>(layer)));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     auto buf = layer->mPaintBuffer.toStrongRef();
     QVERIFY(buf);
@@ -136,14 +137,15 @@ void TestPaintBuffer::contentDirty_fallbackMarksAllDirty()
 void TestPaintBuffer::contentDirty_incrementalReplotSkipsCleanBuffers()
 {
     QCPLayer* data = mPlot->layer("main");
-    mPlot->addLayer("overlay", QCPHandle<QCPLayer>(data), QCustomPlot::limAbove);
+    QVERIFY(mPlot->addLayer("overlay", QCPHandle<QCPLayer>(data), QCustomPlot::limAbove)
+            || mPlot->layer("overlay"));
     QCPLayer* overlay = mPlot->layer("overlay");
     overlay->setMode(QCPLayer::lmBuffered);
 
     QCPGraph* graph = mPlot->addGraph();
     graph->setData({1.0, 2.0, 3.0}, {1.0, 4.0, 2.0});
     auto line = mPlot->add<QCPItemLine>();
-    line->setLayer(QCPHandle<QCPLayer>(overlay));
+    QVERIFY(line->setLayer(QCPHandle<QCPLayer>(overlay)));
     line->start->setCoords(1, 1);
     line->end->setCoords(3, 3);
 
@@ -161,14 +163,15 @@ void TestPaintBuffer::contentDirty_incrementalReplotSkipsCleanBuffers()
 void TestPaintBuffer::contentDirty_incrementalReplotPreservesContent()
 {
     QCPLayer* data = mPlot->layer("main");
-    mPlot->addLayer("overlay", QCPHandle<QCPLayer>(data), QCustomPlot::limAbove);
+    QVERIFY(mPlot->addLayer("overlay", QCPHandle<QCPLayer>(data), QCustomPlot::limAbove)
+            || mPlot->layer("overlay"));
     QCPLayer* overlay = mPlot->layer("overlay");
     overlay->setMode(QCPLayer::lmBuffered);
 
     QCPGraph* graph = mPlot->addGraph();
     graph->setData({1.0, 2.0, 3.0}, {1.0, 4.0, 2.0});
     auto line = mPlot->add<QCPItemLine>();
-    line->setLayer(QCPHandle<QCPLayer>(overlay));
+    QVERIFY(line->setLayer(QCPHandle<QCPLayer>(overlay)));
     line->start->setPixelPosition(QPointF(50, 50));
     line->end->setPixelPosition(QPointF(150, 150));
 
@@ -357,12 +360,12 @@ void TestPaintBuffer::setVisible_dirtiesLayerBuffer()
     // Without this, items toggled invisible→visible after their initial replot
     // never reach drawToPaintBuffer() — breaking GPU-registered items (vspans)
     // whose registration is lazy in draw().
-    mPlot->addLayer("vis_test", mPlot->layer("main"), QCustomPlot::limAbove);
+    QVERIFY(mPlot->addLayer("vis_test", mPlot->layer("main"), QCustomPlot::limAbove));
     QCPLayer* overlay = mPlot->layer("vis_test");
     overlay->setMode(QCPLayer::lmBuffered);
 
     auto line = mPlot->add<QCPItemLine>();
-    line->setLayer(QCPHandle<QCPLayer>(overlay));
+    QVERIFY(line->setLayer(QCPHandle<QCPLayer>(overlay)));
     line->start->setCoords(1, 1);
     line->end->setCoords(3, 3);
     line->setVisible(false);
@@ -388,12 +391,12 @@ void TestPaintBuffer::setVisible_noOpWhenUnchanged()
 {
     // Calling setVisible() with the current value must not dirty the buffer —
     // preserves the perf gains of selective dirty-marking on hot paths.
-    mPlot->addLayer("vis_test", mPlot->layer("main"), QCustomPlot::limAbove);
+    QVERIFY(mPlot->addLayer("vis_test", mPlot->layer("main"), QCustomPlot::limAbove));
     QCPLayer* overlay = mPlot->layer("vis_test");
     overlay->setMode(QCPLayer::lmBuffered);
 
     auto line = mPlot->add<QCPItemLine>();
-    line->setLayer(QCPHandle<QCPLayer>(overlay));
+    QVERIFY(line->setLayer(QCPHandle<QCPLayer>(overlay)));
     line->start->setCoords(1, 1);
     line->end->setCoords(3, 3);
 
@@ -545,7 +548,7 @@ void TestPaintBuffer::colormap2_stallOffsetNullOnZoom()
     std::vector<double> x{0, 5, 10}, y{0, 50, 100};
     std::vector<double> z(x.size() * y.size(), 1.0);
     cm->setData(std::move(x), std::move(y), std::move(z));
-    (void)mPlot->toPixmap(400, 300);
+    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
     QVERIFY(cm->hasRenderedRange());
 
     mPlot->xAxis->setRange(0, 20);  // zoom out 2x
@@ -567,7 +570,7 @@ void TestPaintBuffer::colormap2_drawSkipsNonOverlappingStaleResample()
     std::vector<double> z(x.size() * y.size(), 1.0);
     cm->setData(std::move(x), std::move(y), std::move(z));
 
-    (void)mPlot->toPixmap(400, 300);  // synchronous draw establishes a rendered baseline for key~[0,10]
+    QVERIFY(!mPlot->toPixmap(400, 300).isNull());  // synchronous draw establishes a rendered baseline for key~[0,10]
     QVERIFY(cm->hasRenderedRange());
 
     // Pan far beyond the data's own extent so the (still cached, stale)
@@ -575,7 +578,7 @@ void TestPaintBuffer::colormap2_drawSkipsNonOverlappingStaleResample()
     // already holds a non-null result, so this second toPixmap() call draws
     // straight from that stale cache instead of re-resampling.
     mPlot->xAxis->setRange(1000, 1010);
-    (void)mPlot->toPixmap(400, 300);
+    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
 
     // A small further pan should be rejected as out-of-bounds by
     // stallPixelOffset() -- UNLESS the previous draw() wrongly moved the
@@ -600,9 +603,9 @@ QImage bufferImage(const QSharedPointer<QCPAbstractPaintBuffer>& buf)
 
 void TestPaintBuffer::bufferedLayerAddedLate_leavesNoStaleAxisLabels()
 {
-    mPlot->addLayer("spans", mPlot->layer("main"), QCustomPlot::limAbove);
+    QVERIFY(mPlot->addLayer("spans", mPlot->layer("main"), QCustomPlot::limAbove));
     mPlot->layer("spans")->setMode(QCPLayer::lmBuffered);
-    mPlot->addLayer("cmap", mPlot->layer("main"), QCustomPlot::limBelow);
+    QVERIFY(mPlot->addLayer("cmap", mPlot->layer("main"), QCustomPlot::limBelow));
     mPlot->layer("cmap")->setMode(QCPLayer::lmBuffered);
     auto* curve = mPlot->add<QCPCurve>().get();
     curve->setName("MMS1 GSE");
@@ -615,7 +618,7 @@ void TestPaintBuffer::bufferedLayerAddedLate_leavesNoStaleAxisLabels()
 
     // A buffered layer inserted after content was rendered shifts every later
     // layer to a different buffer index, orphaning the buffer that held the labels.
-    (void)mPlot->addLayer("markers", mPlot->layer("main"), QCustomPlot::limAbove);
+    QVERIFY(mPlot->addLayer("markers", mPlot->layer("main"), QCustomPlot::limAbove));
     mPlot->layer("markers")->setMode(QCPLayer::lmBuffered);
 
     mPlot->xAxis->setRange(-40, 60);

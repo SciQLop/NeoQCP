@@ -1,4 +1,5 @@
 #include "test-data-swap.h"
+#include "misuse.h"
 #include "qcustomplot.h"
 #include "plottables/plottable-graph.h"
 #include "layoutelements/layoutelement-axisrect.h"
@@ -526,7 +527,8 @@ void TestDataSwap::commitRemovingAPlottableStillCommitsTheOthers()
         using PendingStub::PendingStub;
         bool commitPendingData() override
         {
-            parentPlot()->removePlottable(QCPHandle<QCPPlottable>(this));
+            QCP_CHECK(parentPlot()->removePlottable(QCPHandle<QCPPlottable>(this)),
+                      "the plot cannot let a plottable go mid-commit");
             return true;
         }
     };

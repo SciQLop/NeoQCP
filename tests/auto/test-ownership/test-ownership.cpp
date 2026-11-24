@@ -3,12 +3,13 @@
 #include <QtWidgets/qtestsupport_widgets.h> // QTest::qWaitForWindowExposed
 
 #include <memory>
+#include "misuse.h"
 
 namespace
 {
 int gMisuses = 0;
 
-void countMisuse(const char*, const char*)
+void countMisuse(const char* where, const char* what)
 {
     ++gMisuses;
 }
@@ -39,7 +40,9 @@ void TestOwnership::draw()
 QCPLegend* TestOwnership::addSecondLegend()
 {
     auto* second = new QCPLegend;
-    mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(second), Qt::AlignLeft | Qt::AlignBottom);
+    QCP_CHECK(mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(second),
+                                                          Qt::AlignLeft | Qt::AlignBottom),
+              "the plot cannot take a second legend");
     return second;
 }
 
@@ -78,7 +81,7 @@ void TestOwnership::showAndExpose()
 void TestOwnership::deletePlottableLeavesLists()
 {
     QCPGraph* graph = mPlot->addGraph();
-    mPlot->add<QCPCurve>().get();
+    QVERIFY(mPlot->add<QCPCurve>().get());
     QCOMPARE(mPlot->plottableCount(), 2);
     QCOMPARE(mPlot->legend->itemCount(), 2);
 
@@ -93,7 +96,7 @@ void TestOwnership::deletePlottableLeavesLists()
 void TestOwnership::deleteLaterPlottable()
 {
     QCPGraph* graph = mPlot->addGraph();
-    mPlot->add<QCPCurve>().get();
+    QVERIFY(mPlot->add<QCPCurve>().get());
 
     graph->deleteLater();
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
@@ -168,7 +171,9 @@ QCPIntervals* intervalsInLegend(QCustomPlot* plot, QCPLaneLayout* layout)
 {
     layout->laneIndices({ "A" });
     auto* intervals = plot->add<QCPIntervals>(layout).get();
-    (void)intervals->addToLegend(QCPHandle<QCPLegend>(plot->legend));
+    const bool added = intervals->addToLegend(QCPHandle<QCPLegend>(plot->legend));
+    QCP_CHECK(added || findRow<QCPIntervalsLegendItem>(plot->legend),
+              "the intervals plottable cannot join the legend");
     return intervals;
 }
 } // namespace
@@ -353,7 +358,7 @@ void TestOwnership::removeItemFromDestroyedSlot()
 {
     auto line = mPlot->add<QCPItemLine>();
     mPlot->add<QCPItemText>();
-    connect(line, &QObject::destroyed, mPlot, [this] { mPlot->clearItems(); });
+    connect(line, &QObject::destroyed, mPlot, [this] { QVERIFY(mPlot->clearItems() > 0); });
 
     QVERIFY(mPlot->removeItem(QCPHandle<QCPItem>(line)));
 
@@ -386,8 +391,8 @@ void TestOwnership::clearItemsKeepsOtherLayersOrder()
     auto b = mPlot->add<QCPItemLine>();
     auto c = mPlot->add<QCPItemLine>();
     auto d = mPlot->add<QCPItemLine>();
-    (void)c->setLayer(QCPHandle<QCPLayer>(upper));
-    (void)d->setLayer(QCPHandle<QCPLayer>(upper));
+    QVERIFY(c->setLayer(QCPHandle<QCPLayer>(upper)));
+    QVERIFY(d->setLayer(QCPHandle<QCPLayer>(upper)));
     Q_UNUSED(a);
     Q_UNUSED(b);
     mPlot->replot();
@@ -412,7 +417,7 @@ void TestOwnership::clearItemsSlotDeletesAnother()
     QVERIFY(mPlot->addLayer(QStringLiteral("upper")));
     QCPLayer* upper = mPlot->layer(QStringLiteral("upper"));
     auto other = mPlot->add<QCPItemLine>();
-    (void)other->setLayer(QCPHandle<QCPLayer>(upper));
+    QVERIFY(other->setLayer(QCPHandle<QCPLayer>(upper)));
     connect(victim, &QObject::destroyed, mPlot, [other] { delete other; });
 
     QCOMPARE(mPlot->clearItems(), 2);
@@ -431,7 +436,7 @@ void TestOwnership::itemOrderAfterRemove()
     QCOMPARE(mPlot->item(1), b);
     QCOMPARE(mPlot->item(2), c);
 
-    mPlot->removeItem(QCPHandle<QCPItem>(b));
+    QVERIFY(mPlot->removeItem(QCPHandle<QCPItem>(b)));
 
     QCOMPARE(mPlot->itemCount(), 2);
     QCOMPARE(mPlot->item(0), a);
@@ -448,16 +453,16 @@ void TestOwnership::layerOrderAfterMoves()
     QCPLayer* third = mPlot->layer(QStringLiteral("third"));
     auto first = mPlot->add<QCPGraph>();
     auto second = mPlot->add<QCPGraph>();
-    (void)first->setLayer(QCPHandle<QCPLayer>(upper));
-    (void)second->setLayer(QCPHandle<QCPLayer>(upper));
+    QVERIFY(first->setLayer(QCPHandle<QCPLayer>(upper)));
+    QVERIFY(second->setLayer(QCPHandle<QCPLayer>(upper)));
     QVERIFY(qcp::pointers(upper->children())
             == (QList<QCPLayerable*> { first.get(), second.get() }));
 
-    (void)first->setLayer(QCPHandle<QCPLayer>(third));
+    QVERIFY(first->setLayer(QCPHandle<QCPLayer>(third)));
     QVERIFY(qcp::pointers(third->children()) == QList<QCPLayerable*> { first.get() });
     QVERIFY(qcp::pointers(upper->children()) == QList<QCPLayerable*> { second.get() });
 
-    (void)first->setLayer(QCPHandle<QCPLayer>(upper)); // coming back appends: drawing order is the layer list order
+    QVERIFY(first->setLayer(QCPHandle<QCPLayer>(upper))); // coming back appends: drawing order is the layer list order
     QVERIFY(qcp::pointers(upper->children())
             == (QList<QCPLayerable*> { second.get(), first.get() }));
     QVERIFY(third->children().isEmpty());
@@ -469,7 +474,7 @@ void TestOwnership::deleteParentAnchorItem()
     auto tracer = mPlot->add<QCPItemTracer>();
     tracer->position->setCoords(1, 2);
     auto text = mPlot->add<QCPItemText>();
-    text->position->setParentAnchor(tracer->position);
+    QVERIFY(text->position->setParentAnchor(tracer->position));
     text->position->setCoords(10, 20); // pixels away from the tracer
     mPlot->replot();
     const QPointF before = text->position->pixelPosition();
@@ -507,7 +512,7 @@ void TestOwnership::plottablesOfAnotherRectAfterAxisRemoval()
     mPlot->setInteractions(QCP::iSelectPlottables | QCP::iSelectItems);
     mPlot->setSelectionRectMode(QCP::srmSelect);
     auto* second = new QCPAxisRect(mPlot);
-    mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(second));
+    QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(second)));
     auto* graph
         = second->axis(QCPAxis::atBottom)
               ->axisRect()
@@ -722,7 +727,7 @@ void TestOwnership::deleteColorScaleOfMap()
         for (int y = 0; y < 4; ++y)
             map->data()->setCell(x, y, x + y);
     auto* scale = new QCPColorScale(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale)));
     map->setColorScale(QCPHandle<QCPColorScale>(scale));
     map->rescaleDataRange();
     draw();
@@ -773,7 +778,7 @@ void TestOwnership::polarRemoveGraphUnlistsFirst()
 {
     mPlot->plotLayout()->clear();
     auto* area = new QCPPolarArea(mPlot);
-    mPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
     auto* first = area->add<QCPPolarGraph>().get();
     auto* second = area->add<QCPPolarGraph>().get();
     first->setData(QVector<double> { 0, 90 }, QVector<double> { 1, 2 });
@@ -781,9 +786,10 @@ void TestOwnership::polarRemoveGraphUnlistsFirst()
     const QPointer<QCPPolarGraph> firstAlive(first), secondAlive(second);
     const QCPHandle<QCPPolarGraph> firstHandle(first), secondHandle(second);
     connect(first, &QObject::destroyed, mPlot,
-            [plot = mPlot, secondHandle] { plot->removePlottable(secondHandle); });
+            [plot = mPlot, secondHandle] { QVERIFY(plot->removePlottable(secondHandle)); });
     connect(second, &QObject::destroyed, mPlot,
-            [plot = mPlot, firstHandle] { plot->removePlottable(firstHandle); });
+            [plot = mPlot, firstHandle]
+            { QVERIFY(!plot->removePlottable(firstHandle)); });
 
     // The plot owns the graphs: removing one unlists it before the delete, so a slot connected to
     // its destruction may remove another. The slot of the second then holds a dead handle, which
@@ -841,15 +847,21 @@ void exerciseIntervals(QCPIntervals* iv, QCustomPlot* plot)
     iv->setCategoryNames({ "a", "b" });
     iv->setCategoryColors({ Qt::red, Qt::blue });
     iv->setSelectedRows({ 0, 1 });
-    (void)iv->legendEntries();
-    (void)iv->hitTest(pos);
-    (void)iv->pixelOf(20, 0);
-    (void)iv->dataPixelPosition(0);
-    (void)iv->selectTest(pos, false);
-    (void)iv->selectTestRect(plot->axisRect()->rect(), false);
-    (void)iv->cursorAt(pos);
+    const QPointF inside = iv->pixelOf(20, 0);
+    QVERIFY(!iv->legendEntries().empty());
+    QVERIFY(!inside.isNull());
+    QVERIFY(!iv->dataPixelPosition(0).isNull());
+    // A row under the point is what the selection paths work from: without one they are free to
+    // answer nothing.
+    if (iv->hitTest(inside).row >= 0)
+    {
+        QVERIFY(iv->selectTest(inside, false) >= 0);
+        QVERIFY(!iv->selectTestRect(plot->axisRect()->rect(), false).isEmpty());
+        QVERIFY(iv->cursorAt(inside) != Qt::ForbiddenCursor);
+    }
     bool found = false;
-    (void)iv->getKeyRange(found);
+    const QCPRange keys = iv->getKeyRange(found);
+    QVERIFY(found || keys.size() == 0);
     for (int key : { Qt::Key_Left, Qt::Key_Up, Qt::Key_Delete, Qt::Key_Escape })
     {
         QKeyEvent e(QEvent::KeyPress, key, Qt::NoModifier);
@@ -913,7 +925,7 @@ void TestOwnership::intervalsWithoutLaneLayout()
 void TestOwnership::deletePolarGraphInLegend()
 {
     auto* area = new QCPPolarArea(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(area)));
     const int rows = mPlot->legend->itemCount();
     auto* graph = area->add<QCPPolarGraph>().get();
     graph->setName("polar");
@@ -965,8 +977,8 @@ void TestOwnership::deletePolarAreaWithGraphs()
 {
     auto* area = new QCPPolarArea(mPlot);
     auto* other = new QCPPolarArea(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(area));
-    mPlot->plotLayout()->addElement(0, 2, std::unique_ptr<QCPPolarArea>(other));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(area)));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 2, std::unique_ptr<QCPPolarArea>(other)));
     auto* survivor = area->add<QCPPolarGraph>().get();
     survivor->setData(QVector<double> { 0, 90 }, QVector<double> { 1, 2 });
     auto* moved = area->add<QCPPolarGraph>().get();
@@ -984,8 +996,8 @@ void TestOwnership::deletePolarAreaWithGraphs()
 
     auto* plot = new QCustomPlot;
     auto* held = new QCPPolarArea(plot);
-    plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(held));
-    held->add<QCPPolarGraph>().get();
+    QVERIFY(plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(held)));
+    QVERIFY(held->add<QCPPolarGraph>().get());
     delete plot;
 }
 
@@ -993,8 +1005,8 @@ void TestOwnership::movePolarGraphKeepsOneLegendRow()
 {
     auto* area = new QCPPolarArea(mPlot);
     auto* other = new QCPPolarArea(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(area));
-    mPlot->plotLayout()->addElement(0, 2, std::unique_ptr<QCPPolarArea>(other));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(area)));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 2, std::unique_ptr<QCPPolarArea>(other)));
     auto* graph = area->add<QCPPolarGraph>().get();
     const int rows = mPlot->legend->itemCount();
 
@@ -1192,7 +1204,7 @@ void TestOwnership::destroyedSlotConstructsDuringTeardown()
     connect(graph, &QObject::destroyed,
             [plot]
             {
-                plot->add<QCPCurve>().get();
+                QVERIFY(!plot->add<QCPCurve>().get());
                 plot->add<QCPItemText>();
             });
 
@@ -1208,8 +1220,8 @@ void TestOwnership::destroyedSlotDeletesSiblingDuringTeardown()
     QCPPlottableGroup* group = plot->addPlottableGroup("pair");
     QPointer<QCPGraph> first = plot->addGraph().get();
     QCPGraph* second = plot->addGraph();
-    group->addMember(QCPHandle<QCPPlottable>(first));
-    group->addMember(QCPHandle<QCPPlottable>(second));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(first)));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(second)));
     QPointer<QCPItem> item = plot->add<QCPItemText>().get();
     QCPGraph* last = plot->addGraph();
     connect(last, &QObject::destroyed, [first] { delete first.data(); });
@@ -1397,7 +1409,7 @@ void TestOwnership::newColorScaleDuringTeardown()
                 scale->setRangeDrag(true);
                 scale->setRangeZoom(true);
                 scale->rescaleDataRange(false);
-                (void)scale->axis();
+                QVERIFY(scale->axis().isUnset() || scale->axis().get());
             });
 
     delete plot;

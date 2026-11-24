@@ -302,7 +302,7 @@ void TestWaterfall::drawDoesNotCrash()
 
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
-    mPlot->add<QCPWaterfallGraph>().get();
+    QVERIFY(mPlot->add<QCPWaterfallGraph>().get());
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 }
 

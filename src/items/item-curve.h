@@ -90,7 +90,7 @@ protected:
     QCPLineEnding mHead, mTail;
 
     // non-virtual methods:
-    QPen mainPen() const;
+    [[nodiscard]] QPen mainPen() const;
 };
 
 // The fluent handle of a QCPItemCurve; see QCPItemOps for the subclass contract.

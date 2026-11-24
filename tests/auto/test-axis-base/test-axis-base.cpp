@@ -4,6 +4,7 @@
 #include "polar/polar-area.h"
 #include "polar/radialaxis.h"
 #include <memory>
+#include "misuse.h"
 
 namespace
 {
@@ -33,7 +34,8 @@ QCPPolarArea* polarArea(QCustomPlot& plot)
 {
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QCP_CHECK(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)),
+              "the layout cannot take the element");
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     settle(plot);
@@ -179,7 +181,7 @@ void TestAxisBase::linkingAPolarAxisIsRefused()
 {
     QCustomPlot plot;
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(area)));
 
     std::size_t before = test_misuse::calls.size();
     area->angularAxis()->linkTo(plot.xAxis);

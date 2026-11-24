@@ -103,7 +103,7 @@ void TestTheme::applyThemePropagatesTextElementColor()
 {
     auto* title = new QCPTextElement(mPlot, "Test Title");
     mPlot->plotLayout()->insertRow(0);
-    mPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPTextElement>(title));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPTextElement>(title)));
     const auto theme = QCPTheme::dark(mPlot);
     mPlot->setTheme(theme);
     QCOMPARE(title->textColor(), QColor("#e0e0e0"));
@@ -192,7 +192,7 @@ void TestTheme::coalescing()
 void TestTheme::applyThemePropagatesColorScaleAxis()
 {
     auto* colorScale = new QCPColorScale(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(colorScale));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(colorScale)));
     const auto theme = QCPTheme::dark(mPlot);
     mPlot->setTheme(theme);
 

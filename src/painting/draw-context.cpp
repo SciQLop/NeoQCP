@@ -549,6 +549,11 @@ QCPDrawFrame QCPDrawContext::frame() const
     return { mTransform, mRatio, mClip };
 }
 
+void QCPDrawContext::noteTransformDependency() const
+{
+    mList->transformDependent = true;
+}
+
 const QCPTransform& QCPDrawContext::transform() const
 {
     // A recorder that reads the transform bakes pixels out of it: the recording is only good while

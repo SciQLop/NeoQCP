@@ -84,25 +84,25 @@ private:
 
     static constexpr std::uint32_t kFanout = 16;
 
-    static bool overlaps(const QCPDataBox& a, const QCPDataBox& b)
+    [[nodiscard]] static bool overlaps(const QCPDataBox& a, const QCPDataBox& b)
     {
         return a.keyLower <= b.keyUpper && b.keyLower <= a.keyUpper && a.valueLower <= b.valueUpper
             && b.valueLower <= a.valueUpper;
     }
-    static bool hasNan(const QCPDataBox& box);
-    static double centre(double lower, double upper);
+    [[nodiscard]] static bool hasNan(const QCPDataBox& box);
+    [[nodiscard]] static double centre(double lower, double upper);
     static double keyCentre(const QCPDataBox& box) { return centre(box.keyLower, box.keyUpper); }
-    static double valueCentre(const QCPDataBox& box)
+    [[nodiscard]] static double valueCentre(const QCPDataBox& box)
     {
         return centre(box.valueLower, box.valueUpper);
     }
-    static QCPDataBox united(const QCPDataBox& a, const QCPDataBox& b);
-    static QCPDataBox boxOf(const std::vector<Entry>& entries, std::uint32_t first,
+    [[nodiscard]] static QCPDataBox united(const QCPDataBox& a, const QCPDataBox& b);
+    [[nodiscard]] static QCPDataBox boxOf(const std::vector<Entry>& entries, std::uint32_t first,
                             std::uint32_t count);
 
     void packEntries();
-    std::uint32_t addNode(QCPDataBox box, std::uint32_t first, std::uint32_t count, bool leaf);
-    std::vector<std::uint32_t> packLevel(std::vector<std::uint32_t> level);
+    [[nodiscard]] std::uint32_t addNode(QCPDataBox box, std::uint32_t first, std::uint32_t count, bool leaf);
+    [[nodiscard]] std::vector<std::uint32_t> packLevel(std::vector<std::uint32_t> level);
 
     std::vector<Entry> mEntries;
     std::vector<Node> mNodes;

@@ -58,7 +58,7 @@ public:
     //! cannot take another image (kMaxImages, a null image, or no image pipeline): the caller then
     //! leaves the command to the layer's painter pass. Re-adding the same image (same cache key)
     //! re-uses its texture and uploads nothing.
-    bool addImage(const QImage& image, const QRectF& pixelRect, const QRect& clipRect, double dpr,
+    [[nodiscard]] bool addImage(const QImage& image, const QRectF& pixelRect, const QRect& clipRect, double dpr,
                   int outputHeight, float offsetX = 0, float offsetY = 0, float alpha = 1);
 
     //! Adds the picture of a recorded image command: \a a is where its top-left texel lands and
@@ -67,7 +67,7 @@ public:
     //! the quad's uniform. False when the layer cannot take it (kMaxCommandImages, a picture
     //! larger than the GPU's largest texture, or no image pipeline): the caller then leaves the
     //! command to the painter.
-    bool addCommandImage(const QImage& image, const QPointF& a, const QPointF& b,
+    [[nodiscard]] bool addCommandImage(const QImage& image, const QPointF& a, const QPointF& b,
                          const QRectF& source, bool smooth, const QRect& clipRect, double dpr,
                          int outputHeight, float offsetX = 0, float offsetY = 0, float alpha = 1);
 
@@ -76,7 +76,7 @@ public:
     //! imageKey is the slice's stable key, so its texture survives a pan and a rebuild. False when
     //! the layer cannot take it (kMaxSlices, a broken image pipeline): the caller then paints the
     //! pixels into the layer's buffer, under this layer's GPU content.
-    bool addSliceImage(const QImage& image, qint64 imageKey, const QRect& clipRect, double dpr,
+    [[nodiscard]] bool addSliceImage(const QImage& image, qint64 imageKey, const QRect& clipRect, double dpr,
                        int outputHeight);
 
     //! What an image entry is: a rasterised fill the GPU cannot express, a recorded image command,
@@ -153,7 +153,7 @@ public:
     //! Test hook: how many times the vertex buffers were uploaded (a pan must not add one).
     int solidVertexUploads() const { return mSolidVertexUploads; }
 
-    bool hasGeometry() const
+    [[nodiscard]] bool hasGeometry() const
     {
         return !mDrawEntries.isEmpty() || !mDashEntries.isEmpty() || !mImageEntries.isEmpty();
     }
@@ -169,7 +169,7 @@ public:
     //! False when the layer cannot take the picture of a recorded image command: no image
     //! pipeline, its budget spent, or a picture the GPU cannot hold as one texture (Metal aborts
     //! on an oversized texture instead of failing the call).
-    bool canAddCommandImage(const QSize& imageSize) const
+    [[nodiscard]] bool canAddCommandImage(const QSize& imageSize) const
     {
         if (mImageBroken || imageSize.isEmpty() || mCommandImages >= kMaxCommandImages)
             return false;
@@ -180,7 +180,7 @@ public:
     }
 
     //! True the first time: the cap warning is one per layer, for the plot's lifetime.
-    bool warnRasterCapOnce()
+    [[nodiscard]] bool warnRasterCapOnce()
     {
         const bool first = !mRasterCapWarned;
         mRasterCapWarned = true;
@@ -188,7 +188,7 @@ public:
     }
 
     //! True the first time: the command image cap warns once, like the raster one.
-    bool warnCommandImageCapOnce()
+    [[nodiscard]] bool warnCommandImageCapOnce()
     {
         const bool first = !mCommandImageCapWarned;
         mCommandImageCapWarned = true;
@@ -199,7 +199,7 @@ public:
     bool canAddSlice() const { return !mImageBroken && mSlices < kMaxSlices; }
 
     //! True the first time: the slice cap warns once per layer, for the plot's lifetime.
-    bool warnSliceCapOnce()
+    [[nodiscard]] bool warnSliceCapOnce()
     {
         const bool first = !mSliceCapWarned;
         mSliceCapWarned = true;
@@ -278,12 +278,12 @@ private:
 
     //! The one place an image entry is created, whether a rasterised fill, a recorded command or a
     //! slice.
-    bool addImageEntry(const QImage& image, qint64 imageKey, const QRectF& pixelRect,
+    [[nodiscard]] bool addImageEntry(const QImage& image, qint64 imageKey, const QRectF& pixelRect,
                        const QRectF& source, bool smooth, ImageKind kind, const QRect& clipRect,
                        double dpr, int outputHeight, float offsetX, float offsetY, float alpha);
 
     void createImagePipeline(QRhiRenderPassDescriptor* rpDesc, int sampleCount);
-    bool ensureImageTexture(ImageTexture& texture, const QSize& size);
+    [[nodiscard]] bool ensureImageTexture(ImageTexture& texture, const QSize& size);
     void uploadImages(QRhiResourceUpdateBatch* updates, const QSize& outputSize, float dpr,
                       float yFlip);
 
@@ -293,14 +293,14 @@ private:
     void uploadDashed(QRhiResourceUpdateBatch* updates, const QSize& outputSize, float dpr,
                       float yFlip);
 
-    int ubufStride() const; // aligned slot size for dynamic UBO offsets
+    [[nodiscard]] int ubufStride() const; // aligned slot size for dynamic UBO offsets
     int dashUbufStride() const;
-    int imageUbufStride() const;
+    [[nodiscard]] int imageUbufStride() const;
 
     //! Extends the last submission when \a entry continues it with the same draw state, so a
     //! hundred thousand consecutive shapes are one draw. False when it has to be its own entry.
-    bool extendLastSolid(const DrawEntry& entry);
-    bool extendLastDashed(const DashedEntry& entry);
+    [[nodiscard]] bool extendLastSolid(const DrawEntry& entry);
+    [[nodiscard]] bool extendLastDashed(const DashedEntry& entry);
 
     // Raw staging buffer — avoids QVector::resize zero-initialization overhead
     float* mStagingData = nullptr;

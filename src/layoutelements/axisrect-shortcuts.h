@@ -108,7 +108,7 @@ inline void QCPAxisRect::placeBelowTheLowerLine(QCPFillBetween& fill, const QCPG
                 lower = child.get() == &first ? &first : &second;
                 break;
             }
-    fill.moveBelow(lower);
+    QCP_CHECK(fill.moveBelow(lower), "the fill cannot go below its lines");
 }
 
 /*!
@@ -161,7 +161,9 @@ inline qcp::HandleFor<QCPFillBetween> QCPAxisRect::fillBetween(const QCPHandle<Q
     fill->setBelowBrush(options.belowBrush);
     fill->setName(options.name);
     if (first.get() == second.get())
-        fill->moveBelow(first.get()); // the only line draws first, so below it is where a fill goes
+        QCP_CHECK(fill->moveBelow(first.get()),
+                  // the only line draws first, so below it is where a fill goes
+                  "the fill cannot go below its line");
     else
         placeBelowTheLowerLine(*fill, *first, *second);
     return fill;

@@ -164,7 +164,8 @@ void TestBusyIndicator::legendShowsPrefixWhenBusy()
     auto* g = mPlot->add<QCPGraph>().get();
     g->setName("TestGraph");
     g->setData(std::vector<double>{1.0, 2.0}, std::vector<double>{1.0, 2.0});
-    g->addToLegend();
+    QVERIFY(g->addToLegend()
+            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(g)));
     mPlot->replot();
 
     QPixmap normalPix = mPlot->toPixmap(400, 300);
@@ -183,7 +184,8 @@ void TestBusyIndicator::legendSizeHintAccountsForPrefix()
 {
     auto* g = mPlot->add<QCPGraph>().get();
     g->setName("TestGraph");
-    g->addToLegend();
+    QVERIFY(g->addToLegend()
+            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(g)));
 
     QCPLayoutElement* legendItem = mPlot->legend->item(0);
     QVERIFY(legendItem);
@@ -205,7 +207,8 @@ void TestBusyIndicator::groupLegendShowsBusyPrefix()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0, 3.0},
                 std::vector<std::vector<double>>{{10.0, 20.0, 30.0}, {-1.0, -2.0, -3.0}});
-    mg->addToLegend();
+    QVERIFY(mg->addToLegend()
+            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
     mPlot->replot();
 
     QPixmap normalPix = mPlot->toPixmap(400, 300);
@@ -224,7 +227,8 @@ void TestBusyIndicator::fullLifecycleExternalBusy()
     // Simulate SciQLopPlots usage: download starts, data arrives, resampling finishes
     auto* g = mPlot->add<QCPGraph>().get();
     g->setName("Magnetic Field Bx");
-    g->addToLegend();
+    QVERIFY(g->addToLegend()
+            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(g)));
     g->setBusyShowDelayMs(50);
     g->setBusyHideDelayMs(50);
 
@@ -316,7 +320,8 @@ void TestBusyIndicator::visualBusyToggleRepaintsTheLegend()
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setName("legend busy");
     graph->setData(std::vector<double>{1.0, 2.0}, std::vector<double>{1.0, 2.0});
-    graph->addToLegend();
+    QVERIFY(graph->addToLegend()
+            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(graph)));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
     QCPLayer* legendLayer = mPlot->layer("legend");
@@ -405,7 +410,7 @@ void removeOnBusy(QCustomPlot* plot, QCPPlottable* p)
         p, &QCPPlottable::busyChanged, plot,
         [plot, alive = QPointer<QCPPlottable>(p)] {
             if (alive)
-                plot->removePlottable(QCPHandle<QCPPlottable>(alive));
+                QVERIFY(plot->removePlottable(QCPHandle<QCPPlottable>(alive)));
         },
         Qt::SingleShotConnection);
 }

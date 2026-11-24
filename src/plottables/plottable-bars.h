@@ -126,8 +126,8 @@ protected:
     void unregisterBars(QCPBars* bars);
 
     // virtual methods:
-    double keyPixelOffset(const QCPBars* bars, double keyCoord);
-    double getPixelSpacing(const QCPBars* bars, double keyCoord);
+    [[nodiscard]] double keyPixelOffset(const QCPBars* bars, double keyCoord);
+    [[nodiscard]] double getPixelSpacing(const QCPBars* bars, double keyCoord);
 
 private:
     Q_DISABLE_COPY_MOVE(QCPBarsGroup)
@@ -151,7 +151,7 @@ public:
 
     inline double mainValue() const { return value; }
 
-    inline QCPRange valueRange() const
+    [[nodiscard]] inline QCPRange valueRange() const
     {
         return QCPRange(value, value);
     } // note that bar base value isn't held in each QCPBarsData and thus can't/shouldn't be
@@ -259,18 +259,18 @@ public:
     void moveAbove(const QCPHandle<QCPBars>& bars);
 
     // reimplemented virtual methods:
-    virtual QCPDataSelection selectTestRect(const QRectF& rect,
+    [[nodiscard]] virtual QCPDataSelection selectTestRect(const QRectF& rect,
                                             bool onlySelectable) const override;
-    virtual QCPRange getKeyRange(bool& foundRange,
+    [[nodiscard]] virtual QCPRange getKeyRange(bool& foundRange,
                                  QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
-    virtual QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
+    [[nodiscard]] virtual QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                                    const QCPRange& inKeyRange = QCPRange()) const override;
     //! Bars stand on their base value: no margin below a positive chart, none above a negative one.
-    QVector<double> stickyValues(QCPDrawnSide side) const override
+    [[nodiscard]] QVector<double> stickyValues(QCPDrawnSide side) const override
     {
         return side == QCPDrawnSide::Value ? QVector<double>{mBaseValue} : QVector<double>{};
     }
-    virtual QPointF dataPixelPosition(int index) const override;
+    [[nodiscard]] virtual QPointF dataPixelPosition(int index) const override;
 
     //! The recording's key: this bar's data, the bar it is stacked on, and its group.
     [[nodiscard]] quint64 dependencyRevision() const override;
@@ -295,7 +295,7 @@ protected:
     void systemWillChange(QCPCoordinateSystem* next) override;
     void draw(QCPDrawContext& context) const override;
     void drawLegendIcon(QCPDrawContext& icon) const override;
-    std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
+    [[nodiscard]] std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
 
     // non-virtual methods:
     void moveRelativeTo(QCPBars* bars, bool above);
@@ -304,12 +304,12 @@ protected:
     void recordBar(QCPDrawContext& context, double key, double value, const QPen& pen,
                    const QBrush& brush) const;
     //! Whether this bar's geometry is only expressible in pixels, and so reads the transform.
-    bool hasPixelGeometry() const;
+    [[nodiscard]] bool hasPixelGeometry() const;
     void getVisibleDataBounds(QCPBarsDataContainer::const_iterator& begin,
                               QCPBarsDataContainer::const_iterator& end) const;
-    QRectF getBarRect(double key, double value) const;
+    [[nodiscard]] QRectF getBarRect(double key, double value) const;
     void getPixelWidth(double key, double& lower, double& upper) const;
-    double getStackedBaseValue(double key, bool positive) const;
+    [[nodiscard]] double getStackedBaseValue(double key, bool positive) const;
     static void connectBars(QCPBars* lower, QCPBars* upper);
     //! Tells the group a member moved something the others are positioned by.
     void notifyGroupRevision();

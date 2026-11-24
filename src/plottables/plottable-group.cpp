@@ -68,7 +68,8 @@ QCPPlottableGroup::~QCPPlottableGroup()
 {
     mParentPlot->mPlottableGroups.removeOne(this);
     if (mLegendRow && mLegendRow->parentLegend())
-        mLegendRow->parentLegend()->removeItem(QCPHandle<QCPLegendItem>(mLegendRow.data()));
+        QCP_CHECK(mLegendRow->parentLegend()->removeItem(QCPHandle<QCPLegendItem>(mLegendRow.data())),
+                  "the legend cannot remove the group's row that it holds");
     for (auto* member : membersRaw())
         detach(member, true);
 }
@@ -191,8 +192,8 @@ void QCPPlottableGroup::detach(QCPPlottable* plottable, bool restoreRow)
     disconnect(plottable, nullptr, this, nullptr);
     mMembers.removeAll(plottable);
     plottable->mGroup = nullptr;
-    if (restoreRow && plottable->mRowOnLeave)
-        plottable->addToLegend();
+    if (restoreRow && plottable->mRowOnLeave && mParentPlot && mParentPlot->legend)
+        QCP_CHECK(plottable->addToLegend(), "the plottable cannot get its legend row back");
 }
 
 bool QCPPlottableGroup::visible() const
@@ -230,10 +231,11 @@ void QCPPlottableGroup::updateLegendRow()
     {
         auto row = std::make_unique<QCPPlottableGroupLegendItem>(legend, this);
         mLegendRow = row.get();
-        legend->addItem(std::move(row));
+        QCP_CHECK(legend->addItem(std::move(row)), "the legend refuses the group's row");
     }
     else if (!wantsRow && mLegendRow && legend)
-        legend->removeItem(QCPHandle<QCPLegendItem>(mLegendRow.data()));
+        QCP_CHECK(legend->removeItem(QCPHandle<QCPLegendItem>(mLegendRow.data())),
+                  "the legend cannot remove the group's row that it holds");
     else
         markRowDirty();
 }

@@ -74,7 +74,7 @@ public:
     void setModes(PainterModes modes);
 
     // methods hiding non-virtual base class functions (QPainter bug workarounds):
-    bool begin(QPaintDevice* device);
+    [[nodiscard]] bool begin(QPaintDevice* device);
     void setPen(const QPen& pen);
     void setPen(const QColor& color);
     void setPen(Qt::PenStyle penStyle);
@@ -97,7 +97,7 @@ protected:
     QStack<bool> mAntialiasingStack;
 
 private:
-    bool drawAlignedLineAsRect(const QLine& line);
+    [[nodiscard]] bool drawAlignedLineAsRect(const QLine& line);
 };
 Q_DECLARE_OPERATORS_FOR_FLAGS(QCPPainter::PainterModes)
 

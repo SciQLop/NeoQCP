@@ -111,11 +111,11 @@ protected:
     int mTangentAverage;
 
     // non-virtual methods:
-    QList<QPolygonF> bracketOutline(int direction) const;
-    double getTangentAngle(const QCPPlottableInterface1D* interface1d, int dataIndex,
+    [[nodiscard]] QList<QPolygonF> bracketOutline(int direction) const;
+    [[nodiscard]] double getTangentAngle(const QCPPlottableInterface1D* interface1d, int dataIndex,
                            int direction) const;
-    QPointF getPixelCoordinates(const QCPPlottableInterface1D* interface1d, int dataIndex) const;
-    int openDirection() const;
+    [[nodiscard]] QPointF getPixelCoordinates(const QCPPlottableInterface1D* interface1d, int dataIndex) const;
+    [[nodiscard]] int openDirection() const;
 };
 
 #endif // QCP_SELECTIONDECORATOR_BRACKET_H

@@ -134,11 +134,11 @@ public:
     //! A change that remakes the bars repaints the labels too: they live on a layer of their own.
     void update() override;
 
-    double selectTest(const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] double selectTest(const QPointF& pos, bool onlySelectable,
                       QVariant* details = nullptr) const override;
-    QCPRange getKeyRange(bool& foundRange,
+    [[nodiscard]] QCPRange getKeyRange(bool& foundRange,
                          QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
-    QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
+    [[nodiscard]] QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                            const QCPRange& inKeyRange = QCPRange()) const override;
 
     // QCPPlottableInterface1D
@@ -155,7 +155,7 @@ public:
         return pixelOf(mColumns.start[index], mColumns.lane[index]);
     }
     [[nodiscard]] bool sortKeyIsMainKey() const override { return false; }
-    QCPDataSelection selectTestRect(const QRectF& rect, bool onlySelectable) const override;
+    [[nodiscard]] QCPDataSelection selectTestRect(const QRectF& rect, bool onlySelectable) const override;
     [[nodiscard]] int findBegin(double sortKey, bool expandedRange = true) const override;
     [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const override;
 
@@ -175,8 +175,8 @@ signals:
 
 protected:
     QCPPlottableInterface1D* doInterface1D() override { return this; }
-    bool doAddToLegend(QCPLegend* legend) override;
-    bool doRemoveFromLegend(QCPLegend* legend) const override;
+    [[nodiscard]] bool doAddToLegend(QCPLegend* legend) override;
+    [[nodiscard]] bool doRemoveFromLegend(QCPLegend* legend) const override;
 
     //! The label layer, raw: the area marks it dirty with the plottable's own (K8).
     [[nodiscard]] QList<QCPLayer*> dependentLayersRaw() const override;
@@ -195,7 +195,7 @@ protected:
     void parentPlotInitialized(QCustomPlot* parentPlot) override;
 
     //! Runs the edit \a key stands for on the selected rows; false when it edits nothing here.
-    bool takeKey(int key);
+    [[nodiscard]] bool takeKey(int key);
 
     void followArrivalLayout();
     void followLaneLayout();
@@ -208,7 +208,7 @@ protected:
     //! recording and the labels are made of.
     [[nodiscard]] std::vector<qcp::intervals::PixelBar> mergedBars() const;
     //! The bars to label: the ones the last recording made, when they still describe this view.
-    const std::vector<qcp::intervals::PixelBar>& labelBars();
+    [[nodiscard]] const std::vector<qcp::intervals::PixelBar>& labelBars();
     void appendLaneBars(std::vector<qcp::intervals::PixelBar>& bars, int lane,
                         const QCPLaneBand& band) const;
     [[nodiscard]] bool sameLabelAsLastBar(const std::vector<qcp::intervals::PixelBar>& bars,
@@ -247,9 +247,9 @@ protected:
         bool moved = false;
     };
 
-    static qcp::intervals::DragKind dragKind(Gesture::Kind kind);
+    [[nodiscard]] static qcp::intervals::DragKind dragKind(Gesture::Kind kind);
     [[nodiscard]] std::optional<Gesture::Kind> gestureKindFor(const Hit& hit) const;
-    bool startGesture(const Hit& hit, const QPointF& pos);
+    [[nodiscard]] bool startGesture(const Hit& hit, const QPointF& pos);
     void updateGesture(const QPointF& pos);
     void finishGesture();
     [[nodiscard]] std::vector<qcp::intervals::DraggedRow> draggedRowsFor(const Hit& hit, Gesture::Kind kind) const;
@@ -268,7 +268,7 @@ protected:
     [[nodiscard]] bool changesAnyRow(const std::vector<qcp::intervals::Edit>& edits) const;
     void emitEdits(const std::vector<qcp::intervals::Edit>& edits);
     void drawPreview(QCPPainter* painter) const;
-    bool nudge(int keySteps, int laneSteps);
+    [[nodiscard]] bool nudge(int keySteps, int laneSteps);
     struct Shift
     {
         double dt;

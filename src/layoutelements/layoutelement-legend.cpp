@@ -120,8 +120,8 @@ QCPLegendItem::QCPLegendItem(QCPLegend* parent)
         , mSelected(false)
 {
     // A plot-less row waits for its plot: parentPlotInitialized() puts it where a fresh row lands.
-    if (mParentPlot)
-        setLayer(QLatin1String("legend"));
+    if (mParentPlot && mParentPlot->layer(QLatin1String("legend")))
+        QCP_CHECK(setLayer(QLatin1String("legend")), "the legend row cannot join the legend layer");
     setMargins(QMargins(0, 0, 0, 0));
 }
 
@@ -371,7 +371,8 @@ void QCPLegendItem::leaveLegendWhenDestroyed(QObject* subject)
                 [this]
                 {
                     if (QCPLegend* owner = legend())
-                        owner->removeItem(QCPHandle<QCPLegendItem>(this));
+                        QCP_CHECK(owner->removeItem(QCPHandle<QCPLegendItem>(this)),
+                                  "the legend cannot remove the row that is being destroyed");
                 });
 }
 
@@ -1198,7 +1199,7 @@ void QCPLegend::clearItems()
     for (int i = elementCount() - 1; i >= 0; --i)
     {
         if (itemRaw(i))
-            removeAt(i); // don't use removeItem() because it would unnecessarily reorder the whole
+            QCP_CHECK(removeAt(i), "the legend cannot remove a row it holds"); // don't use removeItem() because it would unnecessarily reorder the whole
                          // legend for each item
     }
     setFillOrder(fillOrder(),
@@ -1263,8 +1264,12 @@ void QCPLegend::makeTitle(const QString& text)
     mTitle = new QCPTextElement(mParentPlot);
     mTitle->setParentLayerable(this);
     if (layer())
-        mTitle->setLayer(layer());
-    connect(this, &QCPLayerable::layerChanged, mTitle.data(), [this] { mTitle->setLayer(layer()); });
+        QCP_CHECK(mTitle->setLayer(layer()), "the title cannot join the legend's layer");
+    connect(this, &QCPLayerable::layerChanged, mTitle.data(),
+            [this]
+            {
+                QCP_CHECK(mTitle->setLayer(layer()), "the title cannot follow its legend's layer");
+            });
     mTitle->setText(text);
     mTitle->setVisible(!text.isEmpty());
     connect(mTitle, &QCPTextElement::textChanged, this,
@@ -1501,7 +1506,9 @@ void QCPLegend::parentPlotInitialized(QCustomPlot* parentPlot)
         {
             QCP_CHECK(setLayer(legendLayer), "the legend cannot join the legend layer");
             for (QCPLayoutElement* row : elements(false))
-                QCP_CHECK(row->setLayer(legendLayer), "a legend row cannot join the legend layer");
+                if (row->parentPlot() == parentPlot)
+                    QCP_CHECK(row->setLayer(legendLayer),
+                              "a legend row cannot join the legend layer");
         }
     if (parentPlot && !parentPlot->legend)
         parentPlot->legend = this;

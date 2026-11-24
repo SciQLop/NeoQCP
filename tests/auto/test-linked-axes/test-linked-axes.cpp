@@ -152,7 +152,7 @@ void TestLinkedAxes::linkOnAnotherRectUsesItsOwnLength()
     QCustomPlot plot;
     plot.resize(600, 300);
     QCPAxisRect* second = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(second));
+    QVERIFY(plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(second)));
     plot.plotLayout()->setColumnStretchFactor(0, 1);
     plot.plotLayout()->setColumnStretchFactor(1, 3);
     plot.xAxis->setRange(1, 10);
@@ -348,7 +348,7 @@ void TestLinkedAxes::aLinksSourceCanBeLinkedAgain()
     first->linkTo(plot.xAxis, twice, half);
     QCOMPARE(first->linkSource(), plot.xAxis);
 
-    plot.axisRect()->removeAxis(first); // a dead link must not keep the source busy
+    QVERIFY(plot.axisRect()->removeAxis(first)); // a dead link must not keep the source busy
     plot.xAxis->linkTo(second, twice, half);
     QCOMPARE(gMisuses, 0);
     QCOMPARE(plot.xAxis->linkSource(), second);
@@ -432,7 +432,7 @@ void TestLinkedAxes::deletedSourceLeavesAPlainAxis()
     plot.xAxis2->linkTo(source, twice, half);
     QCOMPARE(plot.xAxis2->range(), QCPRange(2, 20));
 
-    plot.axisRect()->removeAxis(source);
+    QVERIFY(plot.axisRect()->removeAxis(source));
     QVERIFY(!plot.xAxis2->linkSource());
     QVERIFY(!plot.xAxis2->link());
     QCOMPARE(plot.xAxis2->range(), QCPRange(2, 20));
@@ -441,7 +441,7 @@ void TestLinkedAxes::deletedSourceLeavesAPlainAxis()
 
     // A rect removed with its axis drops the link the same way.
     QCPAxisRect* second = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(second));
+    QVERIFY(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(second)));
     QCPAxis* bottom = second->axis(QCPAxis::atBottom);
     QVERIFY(bottom);
     bottom->setRange(1, 10);
@@ -467,7 +467,7 @@ void TestLinkedAxes::slotDeletingAnAxisDuringDrag()
         const QPointer<QCPAxis> watcher(linked.get());
         connect(
             plot.xAxis, &QCPAxis::rangeChanged, &plot,
-            [&plot, linked] { plot.axisRect()->removeAxis(linked); }, Qt::SingleShotConnection);
+            [&plot, linked] { QVERIFY(plot.axisRect()->removeAxis(linked)); }, Qt::SingleShotConnection);
         const QRect rect = plot.axisRect()->rect();
         sendDrag(plot, rect.center(), rect.center() + QPoint(20, 0));
         QVERIFY2(!watcher, "the slot deleted the linked axis");
@@ -488,7 +488,7 @@ void TestLinkedAxes::slotDeletingAnAxisDuringDrag()
         const QPointer<QCPAxis> linkedWatcher(linked.get());
         connect(
             source, &QCPAxis::rangeChanged, &plot,
-            [&plot, source] { plot.axisRect()->removeAxis(source); }, Qt::SingleShotConnection);
+            [&plot, source] { QVERIFY(plot.axisRect()->removeAxis(source)); }, Qt::SingleShotConnection);
         const QRect rect = plot.axisRect()->rect();
         sendDrag(plot, rect.center(), rect.center() + QPoint(20, 0));
         QVERIFY2(!sourceWatcher, "the slot deleted the source");
@@ -510,7 +510,7 @@ void TestLinkedAxes::aSlotDeletingTheLinkedAxisDuringAWriteBackIsSafe()
     // A plain API call opens no emission scope: the source's signal runs inside the funnel.
     connect(
         source, &QCPAxis::rangeChanged, &plot,
-        [&plot, linked] { plot.axisRect()->removeAxis(linked); }, Qt::SingleShotConnection);
+        [&plot, linked] { QVERIFY(plot.axisRect()->removeAxis(linked)); }, Qt::SingleShotConnection);
     linked->setRange(5, 6);
     QVERIFY2(!linkedWatcher, "the slot deleted the linked axis");
     QCOMPARE(source->range(), QCPRange(5, 6));
@@ -539,7 +539,7 @@ void TestLinkedAxes::aSlotDeletingTheSourceDuringARefreshIsSafe()
     const QPointer<QCPAxis> linkedWatcher(linked.get());
     connect(
         linked, &QCPAxis::rangeChanged, &plot,
-        [&plot, source] { plot.axisRect()->removeAxis(source); }, Qt::SingleShotConnection);
+        [&plot, source] { QVERIFY(plot.axisRect()->removeAxis(source)); }, Qt::SingleShotConnection);
     source->setRange(2, 3);
     QVERIFY2(!sourceWatcher, "the slot deleted the source");
     QVERIFY(linkedWatcher);
@@ -634,7 +634,7 @@ void TestLinkedAxes::aVerticalLinkFollowsALogReversedSource()
     plot.yAxis->setRange(0.1, 1000);
     plot.yAxis->setRangeReversed(true);
     QCPAxisRect* second = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(second));
+    QVERIFY(plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(second)));
     plot.plotLayout()->setColumnStretchFactor(0, 2);
     plot.plotLayout()->setColumnStretchFactor(1, 1);
     QCPAxis* linked = second->addAxis(QCPAxis::atLeft);
@@ -799,7 +799,7 @@ void TestLinkedAxes::identityLinksFlatten()
     // that drives identity followers hands them to its new source.
     QCustomPlot plot;
     QCPAxisRect* second = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(second));
+    QVERIFY(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(second)));
     QCPAxis* a = plot.xAxis;
     QCPAxis* b = plot.xAxis2;
     QCPAxis* c = second->axis(QCPAxis::atBottom);
@@ -812,7 +812,7 @@ void TestLinkedAxes::identityLinksFlatten()
 
     QCustomPlot plot2;
     QCPAxisRect* other = new QCPAxisRect(&plot2);
-    plot2.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(other));
+    QVERIFY(plot2.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(other)));
     QCPAxis* root = other->axis(QCPAxis::atBottom);
     plot2.xAxis2->linkTo(plot2.xAxis); // xAxis drives an identity follower
     // xAxis follows root: its follower moves to root too
@@ -828,7 +828,7 @@ void TestLinkedAxes::identityLinksFlatten()
     // A re-pointed follower takes the new source's scale.
     QCustomPlot plot4;
     QCPAxisRect* fourth = new QCPAxisRect(&plot4);
-    plot4.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(fourth));
+    QVERIFY(plot4.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(fourth)));
     QCPAxis* logRoot = fourth->axis(QCPAxis::atBottom);
     logRoot->setRange(1, 100);
     logRoot->setScale(QCPScale::log());
@@ -839,7 +839,7 @@ void TestLinkedAxes::identityLinksFlatten()
     // Through functions, an axis that drives identity followers may not follow anything.
     QCustomPlot plot5;
     QCPAxisRect* fifth = new QCPAxisRect(&plot5);
-    plot5.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(fifth));
+    QVERIFY(plot5.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(fifth)));
     plot5.xAxis2->linkTo(plot5.xAxis);
     plot5.xAxis->linkTo(fifth->axis(QCPAxis::atBottom), twice, half);
     QCOMPARE(gMisuses, 1);
@@ -852,7 +852,7 @@ void TestLinkedAxes::identityLinksFlatten()
     QCustomPlot plot3;
     plot3.xAxis2->linkTo(plot3.xAxis, twice, half);
     QCPAxisRect* third = new QCPAxisRect(&plot3);
-    plot3.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(third));
+    QVERIFY(plot3.plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(third)));
     third->axis(QCPAxis::atBottom)->linkTo(plot3.xAxis2);
     QCOMPARE(gMisuses, 1);
     QCOMPARE(third->axis(QCPAxis::atBottom)->linkSource(), nullptr);

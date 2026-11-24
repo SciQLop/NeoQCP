@@ -230,7 +230,7 @@ void TestGridRhi::replotWithReversedAxisDoesNotCrash()
 
 void TestGridRhi::replotMultipleAxisRectsDoesNotCrash()
 {
-    mPlot->plotLayout()->addElement(0, 1, std::make_unique<QCPAxisRect>(mPlot));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::make_unique<QCPAxisRect>(mPlot)));
     mPlot->replot();
     QVERIFY(true);
 }
@@ -305,7 +305,7 @@ void TestGridRhi::layerReplotDoesNotStackGpuGeometry()
     QCPLayer* layer = mPlot->layer("cursor");
     layer->setMode(QCPLayer::lmBuffered);
     QCPGraph* graph = mPlot->addGraph();
-    (void)graph->setLayer(QCPHandle<QCPLayer>(layer));
+    QVERIFY(graph->setLayer(QCPHandle<QCPLayer>(layer)));
     graph->setData(QVector<double> { -4, 0, 4 }, QVector<double> { -4, 4, -4 });
     graph->setPen(QPen(Qt::red, 2));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);

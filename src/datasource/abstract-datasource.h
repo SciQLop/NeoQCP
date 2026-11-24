@@ -83,13 +83,13 @@ class QCPDataSource {
 public:
     virtual ~QCPDataSource() = default;
 
-    virtual int size() const = 0;
+    [[nodiscard]] virtual int size() const = 0;
     virtual bool empty() const { return size() == 0; }
 
     // Range queries (for axis auto-scaling)
-    virtual QCPRange keyRange(bool& foundRange,
+    [[nodiscard]] virtual QCPRange keyRange(bool& foundRange,
                               QCP::SignDomain sd = QCP::sdBoth) const = 0;
-    virtual QCPRange valueRange(bool& foundRange,
+    [[nodiscard]] virtual QCPRange valueRange(bool& foundRange,
                                 QCP::SignDomain sd = QCP::sdBoth,
                                 const QCPRange& inKeyRange = QCPRange()) const = 0;
 
@@ -101,7 +101,7 @@ public:
     // keyPositiveOnly/valuePositiveOnly set (log binning), that coordinate must
     // also be > 0. Returns false when no qualifying pair exists. Default scans
     // via keyAt()/valueAt(); typed sources override for a non-virtual inner loop.
-    virtual bool finiteKeyValueBounds(QCPRange& keyOut, QCPRange& valueOut,
+    [[nodiscard]] virtual bool finiteKeyValueBounds(QCPRange& keyOut, QCPRange& valueOut,
                                       bool keyPositiveOnly = false,
                                       bool valuePositiveOnly = false) const
     {
@@ -131,10 +131,10 @@ public:
     // Binary search on sorted keys.
     // expandedRange=true includes one extra point beyond the boundary
     // (needed for correct line rendering at viewport edges).
-    virtual int findBegin(double sortKey, bool expandedRange = true) const = 0;
-    virtual int findEnd(double sortKey, bool expandedRange = true) const = 0;
+    [[nodiscard]] virtual int findBegin(double sortKey, bool expandedRange = true) const = 0;
+    [[nodiscard]] virtual int findEnd(double sortKey, bool expandedRange = true) const = 0;
 
     // Per-element access (slow path: selection, tooltips)
-    virtual double keyAt(int i) const = 0;
-    virtual double valueAt(int i) const = 0;
+    [[nodiscard]] virtual double keyAt(int i) const = 0;
+    [[nodiscard]] virtual double valueAt(int i) const = 0;
 };

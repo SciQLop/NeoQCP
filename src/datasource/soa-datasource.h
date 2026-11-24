@@ -31,37 +31,37 @@ public:
     const KeyContainer& keys() const { return mKeys; }
     const ValueContainer& values() const { return mValues; }
 
-    int size() const override
+    [[nodiscard]] int size() const override
     {
         return static_cast<int>(std::ranges::size(mKeys));
     }
 
-    double keyAt(int i) const override
+    [[nodiscard]] double keyAt(int i) const override
     {
         Q_ASSERT(i >= 0 && i < size());
         return static_cast<double>(mKeys[i]);
     }
 
-    double valueAt(int i) const override
+    [[nodiscard]] double valueAt(int i) const override
     {
         Q_ASSERT(i >= 0 && i < size());
         return static_cast<double>(mValues[i]);
     }
 
-    QCPRange keyRange(bool& foundRange, QCP::SignDomain sd = QCP::sdBoth) const override
+    [[nodiscard]] QCPRange keyRange(bool& foundRange, QCP::SignDomain sd = QCP::sdBoth) const override
     {
         PROFILE_HERE_N("SoA::keyRange");
         return qcp::algo::keyRangeSorted(mKeys, foundRange, sd);
     }
 
-    QCPRange valueRange(bool& foundRange, QCP::SignDomain sd = QCP::sdBoth,
+    [[nodiscard]] QCPRange valueRange(bool& foundRange, QCP::SignDomain sd = QCP::sdBoth,
                         const QCPRange& inKeyRange = QCPRange()) const override
     {
         PROFILE_HERE_N("SoA::valueRange");
         return qcp::algo::valueRange(mKeys, mValues, foundRange, sd, inKeyRange);
     }
 
-    bool finiteKeyValueBounds(QCPRange& keyOut, QCPRange& valueOut,
+    [[nodiscard]] bool finiteKeyValueBounds(QCPRange& keyOut, QCPRange& valueOut,
                               bool keyPositiveOnly = false,
                               bool valuePositiveOnly = false) const override
     {
@@ -89,12 +89,12 @@ public:
         return true;
     }
 
-    int findBegin(double sortKey, bool expandedRange = true) const override
+    [[nodiscard]] int findBegin(double sortKey, bool expandedRange = true) const override
     {
         return qcp::algo::findBegin(mKeys, sortKey, expandedRange);
     }
 
-    int findEnd(double sortKey, bool expandedRange = true) const override
+    [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const override
     {
         return qcp::algo::findEnd(mKeys, sortKey, expandedRange);
     }

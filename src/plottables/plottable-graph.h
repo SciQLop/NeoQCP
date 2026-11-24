@@ -92,9 +92,9 @@ public:
 
     [[nodiscard]] bool hasRenderedRange() const { return mCore.hasRecording(); }
 
-    bool canProduceContent() const override;
+    [[nodiscard]] bool canProduceContent() const override;
     bool hasPendingData() const override { return mPendingSource != nullptr; }
-    bool commitPendingData() override;
+    [[nodiscard]] bool commitPendingData() override;
     //! Whether a new source waits for the plot's debounced swap instead of replacing the
     //! displayed one at once. Off (default): setDataSource() applies before it returns.
     [[nodiscard]] bool deferredDataSwap() const { return mDeferredDataSwap; }
@@ -209,7 +209,7 @@ public:
         QBrush brush;      // Qt::NoBrush = owner pen colour at alpha 64
     };
     //! Fills between a column and a constant. False (nothing changed) for an unknown column.
-    bool setComponentFill(int owner, double value, const QBrush& brush = Qt::NoBrush);
+    [[nodiscard]] bool setComponentFill(int owner, double value, const QBrush& brush = Qt::NoBrush);
     void setComponentFillBrush(int owner, const QBrush& brush);
     void clearComponentFill(int owner);
     [[nodiscard]] std::optional<Fill> componentFill(int owner) const;
@@ -233,7 +233,7 @@ public:
     //! One per value column: setting again replaces it. Takes the bounds out of the legend;
     //! clearing puts back those no other bars use. False (nothing changed) for an unknown or
     //! repeated column.
-    bool setComponentErrorBars(int value, int lower, int upper, double capWidthPx = 6,
+    [[nodiscard]] bool setComponentErrorBars(int value, int lower, int upper, double capWidthPx = 6,
                                std::optional<QPen> pen = std::nullopt);
     void clearComponentErrorBars(int value);
     [[nodiscard]] std::optional<ErrorBars> componentErrorBars(int value) const;
@@ -267,20 +267,20 @@ public:
     [[nodiscard]] QCPRange dataValueRange(int index) const override;
     [[nodiscard]] QPointF dataPixelPosition(int index) const override;
     [[nodiscard]] bool sortKeyIsMainKey() const override { return true; }
-    QCPDataSelection selectTestRect(const QRectF& rect, bool onlySelectable) const override;
+    [[nodiscard]] QCPDataSelection selectTestRect(const QRectF& rect, bool onlySelectable) const override;
     [[nodiscard]] int findBegin(double sortKey, bool expandedRange = true) const override;
     [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const override;
 
     // QCPPlottable
-    double selectTest(const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] double selectTest(const QPointF& pos, bool onlySelectable,
                       QVariant* details = nullptr) const override;
-    QCPRange getKeyRange(bool& foundRange,
+    [[nodiscard]] QCPRange getKeyRange(bool& foundRange,
                          QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
-    QCPRange getValueRange(bool& foundRange,
+    [[nodiscard]] QCPRange getValueRange(bool& foundRange,
                            QCP::SignDomain inSignDomain = QCP::sdBoth,
                            const QCPRange& inKeyRange = QCPRange()) const override;
     //! An impulse graph's stems stand on its baseline: the fit pushes no margin past it.
-    QVector<double> stickyValues(QCPDrawnSide side) const override;
+    [[nodiscard]] QVector<double> stickyValues(QCPDrawnSide side) const override;
 
     //! Draws one component's legend line: its pen, or, when the graph is coloured, the pen
     //! with a gradient brush along `line` sampled from the colour mapper.
@@ -299,17 +299,17 @@ protected:
     //! Colour values on a non-cartesian area that is not an axis rect need an explicit colour
     //! scale: the setter refuses them and setSystem refuses to join such a frame without one (A9).
     void setSystemRaw(QCPCoordinateSystem* system) override;
-    bool doAddToLegend(QCPLegend* legend) override;
-    bool doRemoveFromLegend(QCPLegend* legend) const override;
+    [[nodiscard]] bool doAddToLegend(QCPLegend* legend) override;
+    [[nodiscard]] bool doRemoveFromLegend(QCPLegend* legend) const override;
     //! Records the lines and the markers: the pixels come from the replay.
     void draw(QCPDrawContext& context) const override;
     //! The data point under \a at: today's selectTest, without the gates around it.
-    std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
+    [[nodiscard]] std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
 
     //! The lines, markers, fills or error bars changed: a counting bump, not a rebuild. On the
     //! data-space branch the system's revision is part of it (B4): the frame reads its key window
     //! and its baseline.
-    quint64 dependencyRevision() const override;
+    [[nodiscard]] quint64 dependencyRevision() const override;
 
     //! Without a finished resample an export resamples on the spot: the two recordings differ.
     bool resolvesForTheExport() const override { return true; }
@@ -348,7 +348,7 @@ protected:
                              bool* selectionStateChanged);
     void deselectEvent(bool* selectionStateChanged) override;
     //! 2.x's rows are shared by the columns: the graph's selection selects them on each component.
-    bool assignSelection(const QCPDataSelection& selection) override;
+    [[nodiscard]] bool assignSelection(const QCPDataSelection& selection) override;
 
     // What the drawing reads: a fill between lines asks this every frame, so it stays raw.
     [[nodiscard]] const QCPMultiDataSource* dataSourceRaw() const { return mDataSource.get(); }
@@ -400,9 +400,9 @@ protected:
     [[nodiscard]] bool hasPendingDataSource() const override;
     void colorValuesStarted() override;
     // Source indices aligned with the line-style-transformed points of a component.
-    static QVector<int> lineIndices(LineStyle style, const QVector<int>& dataIdx);
+    [[nodiscard]] static QVector<int> lineIndices(LineStyle style, const QVector<int>& dataIdx);
     // The nearest data point of any visible component: what selectTest and hitTest both answer.
-    std::optional<double> nearestDataPoint(const QPointF& pos, QVariant* details) const;
+    [[nodiscard]] std::optional<double> nearestDataPoint(const QPointF& pos, QVariant* details) const;
     void requestOrigin();
     // Same-size-keeps/other-size-clears colour rule, shared by applySourceNow(),
     // commitPendingData() and dataChanged(): each installs or mutates mDataSource and
@@ -441,7 +441,7 @@ protected:
     //! Applies an append or a removal to the owned source (the pending one when a swap is staged).
     //! A running pipeline job reads the source it was started for, so the edit clones it first
     //! when busy. False, and nothing changes, when \a edit changed nothing.
-    bool editOwnedSource(const std::function<bool(QCPGrowableMultiDataSource&)>& edit);
+    [[nodiscard]] bool editOwnedSource(const std::function<bool(QCPGrowableMultiDataSource&)>& edit);
     //! removeDataBefore/After/removeData: addData()'s ownership rules, then the edit.
     void removeOwnedRows(const std::function<bool(QCPGrowableMultiDataSource&)>& remove);
     void applySourceNow(std::shared_ptr<QCPMultiDataSource> source);
@@ -458,7 +458,7 @@ protected:
     void dropDecorationsBeyond(int columnCount);
     void hideErrorBound(int column);
     void releaseErrorBounds(const ErrorBars& removed);
-    bool setFill(Fill fill);
+    [[nodiscard]] bool setFill(Fill fill);
     [[nodiscard]] bool isErrorBound(int column) const;
     void decorationsChanged();
     [[nodiscard]] bool fillDrawable(const Fill& fill, int columnCount) const;

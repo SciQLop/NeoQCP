@@ -37,7 +37,7 @@ public:
     virtual ~QCPPaintBufferRhi() override;
 
     // reimplemented virtual methods:
-    virtual QCPPainter* startPainting() override;
+    [[nodiscard]] virtual QCPPainter* startPainting() override;
     virtual void donePainting() override;
     virtual void draw(QCPPainter* painter) const override;
     void clear(const QColor& color) override;

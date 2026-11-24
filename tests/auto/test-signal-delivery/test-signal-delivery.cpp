@@ -143,7 +143,7 @@ void TestSignalDelivery::slotDeletesAxisDuringRescale()
     bool removed = false;
     const auto removeOther = [&](const QCPHandle<QCPAxis>& other) {
         if (!std::exchange(removed, true))
-            rect->removeAxis(other);
+            QVERIFY(rect->removeAxis(other));
     };
     connect(x, &QCPAxis::rangeChanged, plot.get(),
             [&, y] { removeOther(y); });
@@ -160,9 +160,9 @@ void TestSignalDelivery::removeLayerWhileIntervalsAddsLayer()
     QCustomPlot plot;
     QCPLaneLayout lanes;
     QVERIFY(plot.addLayer(QStringLiteral("custom")));
-    plot.setCurrentLayer(QStringLiteral("custom"));
+    QVERIFY(plot.setCurrentLayer(QStringLiteral("custom")));
     auto* intervals = plot.add<QCPIntervals>(&lanes).get();
-    plot.setCurrentLayer(QStringLiteral("main"));
+    QVERIFY(plot.setCurrentLayer(QStringLiteral("main")));
     const int layerables = layerablesOnLayers(plot).size();
     QVERIFY(plot.removeLayer(QCPHandle<QCPLayer>(plot.layer(QStringLiteral("custom")))));
     QVERIFY(intervals->layer());
@@ -251,10 +251,10 @@ void TestSignalDelivery::deleteAxisRectWhoseSlotDeletesPlot()
     auto* plot = plotWithGraph();
     const QPointer<QCustomPlot> alive(plot);
     auto* rect = new QCPAxisRect(plot);
-    plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect));
+    QVERIFY(plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect)));
     QCPGraph* graph = plot->graph(0);
     connect(rect->axis(QCPAxis::atBottom), &QObject::destroyed, plot,
-            [plot, graph] { (void)graph->setLayer(plot->layer(QStringLiteral("axes"))); });
+            [plot, graph] { QVERIFY(graph->setLayer(plot->layer(QStringLiteral("axes")))); });
     connect(graph, &QCPLayerable::layerChanged, plot, [plot] { delete plot; });
     delete rect;
     QVERIFY(!alive);
@@ -274,7 +274,7 @@ void TestSignalDelivery::slotDeletesPlotDuringExport()
     const QPointer<QCustomPlot> alive(plot);
     connect(plot, &QCustomPlot::afterLayout, plot, [plot] { delete plot; });
     if (format == QLatin1String("toPixmap"))
-        (void)plot->toPixmap(400, 300);
+        QVERIFY(!plot->toPixmap(400, 300).isNull());
     else if (format == QLatin1String("toPainter"))
     {
         QPixmap target(400, 300);
@@ -543,7 +543,8 @@ void TestSignalDelivery::plottableDestroyedSlotDeletingThePlotIsSafe()
     // deletion then reaches it again unless deletePlottable un-parents it first.
     connect(graph, &QObject::destroyed, plot, [plot] { delete plot; });
 
-    static_cast<void>(plot->removePlottable(QCPHandle<QCPPlottable>(graph)));
+    const bool removedPlottable = plot->removePlottable(QCPHandle<QCPPlottable>(graph));
+    QVERIFY(removedPlottable || alive.isNull());
 
     QVERIFY(!alive);
 }
@@ -555,7 +556,8 @@ void TestSignalDelivery::itemDestroyedSlotDeletingThePlotIsSafe()
     const QPointer<QCustomPlot> alive(plot);
     connect(item, &QObject::destroyed, plot, [plot] { delete plot; });
 
-    static_cast<void>(plot->removeItem(QCPHandle<QCPItem>(item)));
+    const bool removedItem = plot->removeItem(QCPHandle<QCPItem>(item));
+    QVERIFY(removedItem || alive.isNull());
 
     QVERIFY(!alive);
 }
@@ -564,7 +566,7 @@ void TestSignalDelivery::clearItemsWithDestroyedSlotDeletingThePlotIsSafe()
 {
     auto* plot = new QCustomPlot;
     auto* first = plot->add<QCPItemText>().get();
-    static_cast<void>(plot->add<QCPItemText>());
+    QVERIFY(plot->add<QCPItemText>());
     const QPointer<QCustomPlot> alive(plot);
     connect(first, &QObject::destroyed, plot, [plot] { delete plot; });
 
@@ -829,7 +831,7 @@ void TestSignalDelivery::colorMapGradientSlotDeletingThePlot()
     plot->yAxis->setRange(0, 10);
     auto* map = plot->add<QCPColorMap>().get();
     auto* scale = new QCPColorScale(plot);
-    plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale));
+    QVERIFY(plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale)));
 
     const QPointer<QCustomPlot> alive(plot);
     int scaleGradients = 0;
@@ -936,7 +938,7 @@ void TestSignalDelivery::groupMembersSlotDeletingThePlot()
     QCPGraph* member = plot->addGraph();
     member->setData(QVector<double>{0, 10}, QVector<double>{0, 10});
     QCPPlottableGroup* first = plot->addPlottableGroup(QStringLiteral("first"));
-    first->addMember(QCPHandle<QCPPlottable>(member));
+    QVERIFY(first->addMember(QCPHandle<QCPPlottable>(member)));
     QCPPlottableGroup* second = plot->addPlottableGroup(QStringLiteral("second"));
 
     const QPointer<QCustomPlot> alive(plot);
@@ -946,7 +948,7 @@ void TestSignalDelivery::groupMembersSlotDeletingThePlot()
     connect(second, &QCPPlottableGroup::membersChanged, plot,
             [&secondChanges] { ++secondChanges; });
 
-    second->addMember(QCPHandle<QCPPlottable>(member));
+    QVERIFY(second->addMember(QCPHandle<QCPPlottable>(member)));
 
     QVERIFY(!alive);
     QCOMPARE(secondChanges, 0);

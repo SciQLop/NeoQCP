@@ -13,13 +13,13 @@ class QCP_LIB_DECL QCPIntervalsLegendItem : public QCPLegendItem
 public:
     QCPIntervalsLegendItem(QCPLegend* parent, QCPIntervals* intervals);
 
-    qcp::HandleFor<QCPIntervals> intervals() const;
-    QSize minimumOuterSizeHint() const override;
+    [[nodiscard]] qcp::HandleFor<QCPIntervals> intervals() const;
+    [[nodiscard]] QSize minimumOuterSizeHint() const override;
 
 protected:
     void draw(QCPPainter* painter) override;
 
 private:
-    QFont effectiveFont() const;
+    [[nodiscard]] QFont effectiveFont() const;
     QCPHandle<QCPIntervals> mIntervals;
 };

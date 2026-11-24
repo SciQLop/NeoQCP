@@ -70,7 +70,7 @@ protected:
     ScaleStrategy mScaleStrategy;
 
     // reimplemented virtual methods:
-    virtual double getTickStep(const QCPRange& range) override;
+    [[nodiscard]] virtual double getTickStep(const QCPRange& range) override;
 };
 
 #endif // QCP_AXISTICKERFIXED_H

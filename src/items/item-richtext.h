@@ -40,7 +40,7 @@ signals:
 
 protected:
     void draw(QCPDrawContext& context) const override;
-    std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
+    [[nodiscard]] std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
     [[nodiscard]] QPolygonF anchorPolygon() const override;
 
 private:

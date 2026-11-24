@@ -17,6 +17,7 @@
 #include "../test-user-system/skew-system.h"
 #include "qcustomplot.h"
 #include "reference-image.h"
+#include "misuse.h"
 
 namespace
 {
@@ -99,7 +100,8 @@ QImage errorBarsScene(bool verticalKey, bool logValue, bool selected, bool legen
             if (legend)
             {
                 plot.legend->setVisible(true);
-                bars->addToLegend();
+                QVERIFY(bars->addToLegend()
+                        || plot.legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(bars)));
             }
             if (logValue)
                 value->setScale(QCPScale::log());
@@ -144,7 +146,8 @@ QImage financialScene(bool ohlc, bool verticalKey, bool logValue, bool selected,
             if (legend)
             {
                 plot.legend->setVisible(true);
-                financial->addToLegend();
+                QVERIFY(financial->addToLegend()
+                        || plot.legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(financial)));
             }
             if (logValue)
                 value->setScale(QCPScale::log());
@@ -174,7 +177,8 @@ QImage statisticalBoxScene(bool verticalKey, bool selected, bool legend, bool lo
             if (legend)
             {
                 plot.legend->setVisible(true);
-                box->addToLegend();
+                QVERIFY(box->addToLegend()
+                        || plot.legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(box)));
             }
             if (logValue)
                 value->setScale(QCPScale::log());
@@ -214,7 +218,9 @@ QImage intervalsScene(bool lanes, bool selected, bool legend)
             if (legend)
             {
                 plot.legend->setVisible(true);
-                intervals->addToLegend();
+                // The plottable joined the legend as it was made; a second row is refused.
+                QVERIFY(!intervals->addToLegend());
+                QCOMPARE(plot.legend->itemCount(), 1);
             }
         });
 }
@@ -234,7 +240,7 @@ QImage intervalsIconScene()
             intervals->setName(QStringLiteral("intervals"));
             plot.legend->setVisible(true);
             plot.legend->clearItems();
-            plot.legend->addItem(std::make_unique<QCPPlottableLegendItem>(plot.legend, intervals));
+            QVERIFY(plot.legend->addItem(std::make_unique<QCPPlottableLegendItem>(plot.legend, intervals)));
         });
 }
 
@@ -383,7 +389,8 @@ QCPPolarArea* polarArea(QCustomPlot& plot)
 {
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QCP_CHECK(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)),
+              "the layout cannot take the element");
     return area;
 }
 
@@ -483,11 +490,11 @@ QImage polarScene(const char* kind)
                 tapered->setData(angle, hann);
                 tapered->setPen(QPen(QColor(214, 39, 40), 2));
                 plot.plotLayout()->insertRow(0);
-                plot.plotLayout()->addElement(
+                QVERIFY(plot.plotLayout()->addElement(
                     0, 0,
                     std::make_unique<QCPTextElement>(
                         &plot, QStringLiteral("16-element array: uniform (blue), Hann taper (red)"),
-                        qcp::test::referenceFont(11)));
+                        qcp::test::referenceFont(11))));
             }
             else if (name == QLatin1String("polar-log"))
             {
@@ -589,7 +596,7 @@ QImage userSystemMultiGraphScene()
         {
             plot.plotLayout()->clear();
             auto* rect = new SkewRect(&plot);
-            plot.plotLayout()->addElement(0, 0, std::unique_ptr<SkewRect>(rect));
+            QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<SkewRect>(rect)));
             rect->setShear(0.5);
             QFont font = qcp::test::referenceFont();
             font.setPixelSize(10);
@@ -619,11 +626,11 @@ QImage userSystemMultiGraphScene()
             graph->setComponentScatterStyle(4, QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
             graph->setComponentVisible(2, false);
             graph->setComponentVisible(3, false);
-            graph->setComponentFill(0, 0.0, QColor(40, 110, 200, 70));
-            rect->fillBetween(QCPHandle<QCPGraph>(graph), QCPHandle<QCPGraph>(graph),
+            QVERIFY(graph->setComponentFill(0, 0.0, QColor(40, 110, 200, 70)));
+            QVERIFY(rect->fillBetween(QCPHandle<QCPGraph>(graph), QCPHandle<QCPGraph>(graph),
                               { .brush = QColor(220, 160, 60, 70), .firstComponent = 1,
-                                .secondComponent = 0 });
-            graph->setComponentErrorBars(1, 2, 3, 6.0);
+                                .secondComponent = 0 }));
+            QVERIFY(graph->setComponentErrorBars(1, 2, 3, 6.0));
             graph->setColorValues(std::vector<double> { 0.0, 0.2, 0.4, 0.6, 0.8, 1.0 });
             graph->setName(QStringLiteral("multi"));
         });
@@ -635,7 +642,7 @@ QImage userSystemSkewScene()
         {
             plot.plotLayout()->clear();
             auto* rect = new SkewRect(&plot);
-            plot.plotLayout()->addElement(0, 0, std::unique_ptr<SkewRect>(rect));
+            QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<SkewRect>(rect)));
             rect->setShear(0.5);
             QFont font = qcp::test::referenceFont();
             font.setPixelSize(10);
@@ -683,8 +690,8 @@ QImage userSystemSkewScene()
             auto* upper = key->axisRect()->add<QCPGraph>(key, value).get();
             upper->setData(keys, QVector<double> { 3, 3.5, 3, 4, 3.5, 4.5 });
             upper->setPen(QPen(QColor(180, 120, 40), 2));
-            key->axisRect()->fillBetween(QCPHandle<QCPGraph>(upper), QCPHandle<QCPGraph>(lower),
-                                         { .brush = QColor(220, 160, 60, 70) });
+            QVERIFY(key->axisRect()->fillBetween(QCPHandle<QCPGraph>(upper), QCPHandle<QCPGraph>(lower),
+                                         { .brush = QColor(220, 160, 60, 70) }));
 
             std::vector<double> curveKeys, curveValues;
             for (int i = 0; i <= 24; ++i)
@@ -784,7 +791,8 @@ QImage lollipopScene()
     plot.rescaleAxes();
 
     plot.show();
-    QTest::qWaitForWindowExposed(&plot);
+    QCP_CHECK(QTest::qWaitForWindowExposed(&plot),
+              "the window never came up");
     plot.replot();
     const QCPGraphData& fifth = lollipops->at(4);
     const QPoint click(qRound(plot.xAxis->coordToPixel(fifth.key)),
@@ -971,10 +979,12 @@ QImage calloutScene()
     auto peak = ax->add<Callout>(QCP::Data { firstMax, std::exp(-firstMax / 8) },
                                  "First maximum.\nDrag the box; resize it from its corner.");
 
-    ax->ellipse(peak->tip + QCP::PixelOffset { -7, -7 }, peak->tip + QCP::PixelOffset { 7, 7 },
-                { .pen = QPen(QColor(214, 39, 40), 2) });
-    ax->text(peak->box + QCP::PixelOffset { 0, 50 }, "hangs below the box",
-             { .alignment = Qt::AlignHCenter | Qt::AlignTop });
+    QCP_CHECK(ax->ellipse(peak->tip + QCP::PixelOffset { -7, -7 }, peak->tip + QCP::PixelOffset { 7, 7 },
+                { .pen = QPen(QColor(214, 39, 40), 2) }),
+              "the annotation area cannot take the ellipse");
+    QCP_CHECK(ax->text(peak->box + QCP::PixelOffset { 0, 50 }, "hangs below the box",
+             { .alignment = Qt::AlignHCenter | Qt::AlignTop }),
+              "the annotation area cannot take the text");
 
     plot.setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
     plot.rescaleAxes();
@@ -1816,9 +1826,9 @@ void TestReferenceM4e::fillBetweenTarget()
                       keys, lower,
                       { .pen = QPen(second, 1.5, Qt::DashLine),
                         .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, second, 7) });
-                  rect->fillBetween(upperLine, lowerLine,
+                  QVERIFY(rect->fillBetween(upperLine, lowerLine,
                                     { .brush = QColor(44, 160, 44, 76),
-                                      .belowBrush = QColor(214, 39, 40, 76) });
+                                      .belowBrush = QColor(214, 39, 40, 76) }));
                   rect->setTitle(QStringLiteral("interpolation=True"));
                   plot.rescaleAxes();
               },
@@ -1852,7 +1862,7 @@ void TestReferenceM4e::insetZoomTarget()
                   inset->yAxis()->setRange(-2.5, -1.9);
                   inset->xAxis()->setTickLabels(false);
                   inset->yAxis()->setTickLabels(false);
-                  ax->zoomIndicator(inset, { .pen = QPen(Qt::black) });
+                  QVERIFY(ax->zoomIndicator(inset, { .pen = QPen(Qt::black) }));
               },
               QSize(560, 540)),
           "inset-zoom-target.png");
@@ -1917,18 +1927,18 @@ void TestReferenceM4e::annotationsTarget()
                   {
                       QCPAxisRect* ax = plot.axisRect(demo.row, demo.column);
                       showPanel(ax);
-                      ax->annotation(point, label, QString(),
+                      QVERIFY(ax->annotation(point, label, QString(),
                                      { .connector = demo.connector, .pen = QPen(grey),
                                        .head = QCPLineEnding::esLineArrow,
-                                       .shrink = 5_px });
-                      ax->text(QCP::AxisRatio { 0.05, 0.05 }, demo.name);
+                                       .shrink = 5_px }));
+                      QVERIFY(ax->text(QCP::AxisRatio { 0.05, 0.05 }, demo.name));
                   }
 
                   // matplotlib leaves this cell empty; it shows the text and its arrow as one
                   // annotation.
                   QCPAxisRect* spare = plot.axisRect(2, 0);
                   showPanel(spare);
-                  spare->annotation(
+                  QVERIFY(spare->annotation(
                       point, label, QStringLiteral("text and\narrow"),
                       { .connector = QCPConnector::elbow(-90, 180, 5_px),
                         .pen = QPen(grey),
@@ -1936,7 +1946,7 @@ void TestReferenceM4e::annotationsTarget()
                         .shrink = 5_px,
                         .textStyle = { .pen = QPen(grey),
                                        .brush = Qt::white,
-                                       .padding = QMarginsF(4, 2, 4, 2) } });
+                                       .padding = QMarginsF(4, 2, 4, 2) } }));
               },
               QSize(700, 630)),
           "annotations-target.png");

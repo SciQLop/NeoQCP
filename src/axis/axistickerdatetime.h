@@ -49,9 +49,9 @@ public:
     void setTickOrigin(const QDateTime& origin);
 
     // static methods:
-    static QDateTime keyToDateTime(double key);
-    static double dateTimeToKey(const QDateTime& dateTime);
-    static double dateTimeToKey(const QDate& date, Qt::TimeSpec timeSpec = Qt::LocalTime);
+    [[nodiscard]] static QDateTime keyToDateTime(double key);
+    [[nodiscard]] static double dateTimeToKey(const QDateTime& dateTime);
+    [[nodiscard]] static double dateTimeToKey(const QDate& date, Qt::TimeSpec timeSpec = Qt::LocalTime);
 
 protected:
     // property members:
@@ -68,11 +68,11 @@ protected:
     } mDateStrategy;
 
     // reimplemented virtual methods:
-    virtual double getTickStep(const QCPRange& range) override;
-    virtual int getSubTickCount(double tickStep) override;
-    virtual QString getTickLabel(double tick, const QLocale& locale, QChar formatChar,
+    [[nodiscard]] virtual double getTickStep(const QCPRange& range) override;
+    [[nodiscard]] virtual int getSubTickCount(double tickStep) override;
+    [[nodiscard]] virtual QString getTickLabel(double tick, const QLocale& locale, QChar formatChar,
                                  int precision) override;
-    virtual QVector<double> createTickVector(double tickStep,
+    [[nodiscard]] virtual QVector<double> createTickVector(double tickStep,
                                              const QCPRange& range) override;
 };
 

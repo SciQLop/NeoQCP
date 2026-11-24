@@ -62,15 +62,15 @@ public:
     [[nodiscard]] QCPHistogram1DOps histogram() const;
     QCPHistogram1DPipeline& pipeline() { return mPipeline; }
 
-    QCPRange getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
-    QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
+    [[nodiscard]] QCPRange getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
+    [[nodiscard]] QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                            const QCPRange& inKeyRange = QCPRange()) const override;
     //! The bin heights stand on zero: the fit takes its margin above them, never below.
-    QVector<double> stickyValues(QCPDrawnSide side) const override
+    [[nodiscard]] QVector<double> stickyValues(QCPDrawnSide side) const override
     {
         return side == QCPDrawnSide::Value ? QVector<double>{0.0} : QVector<double>{};
     }
-    double selectTest(const QPointF& pos, bool onlySelectable, QVariant* details = nullptr) const override;
+    [[nodiscard]] double selectTest(const QPointF& pos, bool onlySelectable, QVariant* details = nullptr) const override;
 
 public Q_SLOTS:
     //! Bin again, e.g. after the data changed in place.
@@ -99,7 +99,7 @@ protected:
         else
             mPipeline.deferJobs(); // outside a plot the transforms wait, they never block
     }
-    bool canProduceContent() const override;
+    [[nodiscard]] bool canProduceContent() const override;
     //! An export bins synchronously, so the screen and export recordings differ.
     [[nodiscard]] bool resolvesForTheExport() const override { return true; }
 

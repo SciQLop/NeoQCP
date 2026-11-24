@@ -81,7 +81,7 @@ private:
 
     [[nodiscard]] QVector<double> resolveLevels(const QCPColorMapData* grid,
                                                 const QCPScale& dataScale) const;
-    const Lines& linesFor(const QCPColorMapData* grid, const Key& key, bool exporting);
+    [[nodiscard]] const Lines& linesFor(const QCPColorMapData* grid, const Key& key, bool exporting);
     void recordLines(QCPDrawContext& context, const QCPColorMapData* grid, const Lines& lines,
                      const QCPScale& keyScale, const QCPScale& valueScale) const;
     void recordLabels(QCPDrawContext& context, const QCPColorMapData* grid, const QCPAxis* keyAxis,

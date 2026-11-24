@@ -9,6 +9,7 @@
 #include <QtTest/QtTest>
 #include <QPicture>
 #include <QSet>
+#include "misuse.h"
 
 namespace
 {
@@ -24,7 +25,8 @@ QCPAxisRect* cartesianRect(QCustomPlot& plot)
 {
     plot.plotLayout()->clear();
     auto* rect = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(rect));
+    QCP_CHECK(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(rect)),
+              "the plot cannot take the rect");
     settle(plot);
     return rect;
 }
@@ -33,7 +35,8 @@ QCPPolarArea* polarArea(QCustomPlot& plot)
 {
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QCP_CHECK(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)),
+              "the plot cannot take the polar area");
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     settle(plot);
@@ -411,7 +414,7 @@ void TestCoordinateSystem::aLostSystemReportsOnce()
     settle(plot);
     test_misuse::calls.clear();
 
-    rect->removeAxis(top); // the system using it goes with it
+    QVERIFY(rect->removeAxis(top)); // the system using it goes with it
     settle(plot);
     settle(plot); // one report, not one per frame
 
@@ -452,7 +455,8 @@ void TestCoordinateSystem::aPolarPlottableIsClippedToItsDisc()
     plot.resize(400, 300);
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QCP_CHECK(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)),
+              "the plot cannot take the polar area");
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     area->setBackground(QBrush(Qt::white));
@@ -568,7 +572,7 @@ void TestCoordinateSystem::theAxisPairFollowsEveryFrame()
     QCustomPlot plot;
     QCPAxisRect* rect = cartesianRect(plot);
     auto* polar = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(polar));
+    QVERIFY(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(polar)));
     QCPAxis* x = rect->axis(QCPAxis::atBottom);
     QCPAxis* y = rect->axis(QCPAxis::atLeft);
     using Pair = std::pair<QCPAxis*, QCPAxis*>;
@@ -613,7 +617,7 @@ void TestCoordinateSystem::theAxisPairFollowsEveryFrame()
 
     // An axis rect takes the plottable drawn in it with it, so no pair outlives its system.
     auto* doomed = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(2, 0, std::unique_ptr<QCPAxisRect>(doomed));
+    QVERIFY(plot.plotLayout()->addElement(2, 0, std::unique_ptr<QCPAxisRect>(doomed)));
     const QCPHandle<RecordingPlottable> orphan = doomed->add<RecordingPlottable>();
     QVERIFY(orphan->system());
     delete doomed;
@@ -750,7 +754,7 @@ void TestCoordinateSystem::deletingAnAxisDeletesItsSystems()
     QCOMPARE(stayer->system(), kept);
     QCOMPARE(leaver->system(), doomed);
 
-    rect->removeAxis(extra);
+    QVERIFY(rect->removeAxis(extra));
     QCOMPARE(rect->systems().size(), 1);
     QCOMPARE(rect->systems().first(), kept);
     QCOMPARE(stayer->system(), kept);
@@ -772,9 +776,10 @@ void TestCoordinateSystem::barsAreRefusedInAPolarSystem()
     QCustomPlot plot;
     plot.plotLayout()->clear();
     auto* rect = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(rect));
+    QCP_CHECK(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(rect)),
+              "the plot cannot take the rect");
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(area)));
     settle(plot);
 
     QCPAxis* key = rect->axis(QCPAxis::atBottom);
@@ -850,8 +855,8 @@ void TestCoordinateSystem::relationshipsAcrossAreasAreRefused()
     plot.plotLayout()->clear();
     auto* left = new QCPAxisRect(&plot);
     auto* right = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(left));
-    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(right));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(left)));
+    QVERIFY(plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(right)));
     settle(plot);
     const auto pairOf = [](QCPAxisRect* rect)
     {
@@ -905,8 +910,8 @@ void TestCoordinateSystem::aMisusedPairIsRefused()
     plot.plotLayout()->clear();
     auto* left = new QCPAxisRect(&plot);
     auto* right = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(left));
-    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(right));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(left)));
+    QVERIFY(plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(right)));
     settle(plot);
 
     // Axes of two rects name no frame of one area: the add reports once and the object is deleted,
@@ -945,7 +950,7 @@ void TestCoordinateSystem::aChangedSlotMayDeleteTheAxis()
             [rect, axis, &deleted]
             {
                 deleted = true;
-                rect->removeAxis(axis);
+                QVERIFY(rect->removeAxis(axis));
             });
 
     axis->setRange(0, 10);
@@ -960,7 +965,7 @@ void TestCoordinateSystem::aMovedPlottableFollowsItsNewArea()
     plot.resize(400, 300);
     QCPAxisRect* first = plot.axisRect();
     auto* second = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(second));
+    QVERIFY(plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(second)));
     auto* plottable = first->add<RecordingPlottable>().get();
     settle(plot);
     QVERIFY(plottable->draws() > 0);
@@ -1087,7 +1092,7 @@ void TestCoordinateSystem::axisPlottablesKeepTheirOrder()
     plot.resize(400, 300);
     QCPAxisRect* rect1 = plot.axisRect();
     auto* rect2 = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(rect2));
+    QVERIFY(plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(rect2)));
     QCPGraph* g1 = plot.addGraph(rect1->axis(QCPAxis::atBottom), rect1->axis(QCPAxis::atLeft));
     QCPGraph* g2 = plot.addGraph(rect1->axis(QCPAxis::atBottom), rect1->axis(QCPAxis::atLeft));
     QCPGraph* g3 = plot.addGraph(rect2->axis(QCPAxis::atBottom), rect2->axis(QCPAxis::atLeft));

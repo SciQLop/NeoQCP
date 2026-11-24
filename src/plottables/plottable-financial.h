@@ -44,7 +44,7 @@ public:
 
     inline double sortKey() const { return key; }
 
-    inline static QCPFinancialData fromSortKey(double sortKey)
+    [[nodiscard]] inline static QCPFinancialData fromSortKey(double sortKey)
     {
         return QCPFinancialData(sortKey, 0, 0, 0, 0);
     }
@@ -55,7 +55,7 @@ public:
 
     inline double mainValue() const { return open; }
 
-    inline QCPRange valueRange() const
+    [[nodiscard]] inline QCPRange valueRange() const
     {
         return QCPRange(low, high);
     } // open and close must lie between low and high, so we don't need to check them
@@ -191,17 +191,17 @@ public:
     void addData(double key, double open, double high, double low, double close);
 
     // reimplemented virtual methods:
-    virtual QCPDataSelection selectTestRect(const QRectF& rect,
+    [[nodiscard]] virtual QCPDataSelection selectTestRect(const QRectF& rect,
                                             bool onlySelectable) const override;
-    virtual double selectTest(const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] virtual double selectTest(const QPointF& pos, bool onlySelectable,
                               QVariant* details = nullptr) const override;
-    virtual QCPRange getKeyRange(bool& foundRange,
+    [[nodiscard]] virtual QCPRange getKeyRange(bool& foundRange,
                                  QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
-    virtual QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
+    [[nodiscard]] virtual QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                                    const QCPRange& inKeyRange = QCPRange()) const override;
 
     // static methods:
-    static QCPFinancialDataContainer timeSeriesToOhlc(const QVector<double>& time,
+    [[nodiscard]] static QCPFinancialDataContainer timeSeriesToOhlc(const QVector<double>& time,
                                                       const QVector<double>& value,
                                                       double timeBinSize, double timeBinOffset = 0);
 
@@ -234,18 +234,18 @@ protected:
 
     // non-virtual methods:
     void recordSegment(QCPDrawContext& context, const QCPDataRange& segment, bool selected) const;
-    double getPixelWidth(double key, double keyPixel) const;
-    double ohlcSelectTest(const QPointF& pos,
+    [[nodiscard]] double getPixelWidth(double key, double keyPixel) const;
+    [[nodiscard]] double ohlcSelectTest(const QPointF& pos,
                           const QCPFinancialDataContainer::const_iterator& begin,
                           const QCPFinancialDataContainer::const_iterator& end,
                           QCPFinancialDataContainer::const_iterator& closestDataPoint) const;
-    double candlestickSelectTest(const QPointF& pos,
+    [[nodiscard]] double candlestickSelectTest(const QPointF& pos,
                                  const QCPFinancialDataContainer::const_iterator& begin,
                                  const QCPFinancialDataContainer::const_iterator& end,
                                  QCPFinancialDataContainer::const_iterator& closestDataPoint) const;
     void getVisibleDataBounds(QCPFinancialDataContainer::const_iterator& begin,
                               QCPFinancialDataContainer::const_iterator& end) const;
-    QRectF selectionHitBox(QCPFinancialDataContainer::const_iterator it) const;
+    [[nodiscard]] QRectF selectionHitBox(QCPFinancialDataContainer::const_iterator it) const;
 
     friend class QCustomPlot;
     friend class QCPLegend;

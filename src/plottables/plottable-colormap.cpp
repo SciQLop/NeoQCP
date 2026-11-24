@@ -138,7 +138,7 @@ QCPColorMapData& QCPColorMapData::operator=(const QCPColorMapData& other)
             clearAlpha();
         setSize(keySize, valueSize);
         if (other.mAlpha && !mAlpha)
-            createAlpha(false);
+            QCP_CHECK(createAlpha(false), "the colour map cannot make its alpha channel");
         setRange(other.keyRange(), other.valueRange());
         if (!isEmpty())
         {
@@ -242,7 +242,7 @@ void QCPColorMapData::setSize(int keySize, int valueSize)
             mData = nullptr;
 
         if (mAlpha) // if we had an alpha map, recreate it with new size
-            createAlpha();
+            QCP_CHECK(createAlpha(), "the colour map cannot make its alpha channel");
 
         dataChanged();
     }

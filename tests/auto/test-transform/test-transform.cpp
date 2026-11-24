@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <vector>
+#include "misuse.h"
 
 namespace
 {
@@ -18,7 +19,8 @@ QCPPolarArea* polarArea(QCustomPlot& plot)
     plot.resize(400, 300);
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QCP_CHECK(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)),
+              "the layout cannot take the element");
     plot.replot();
     return area;
 }
@@ -261,7 +263,8 @@ void TestTransform::customMapsOncePerSpan()
     transform.map(std::span<const QPointF>(out), std::span<QPointF>(out));
     QCOMPARE(mapping->calls, 2);
 
-    transform.map(QCP::Data { 1.0, 2.0 });
+    const QCP::Pixels mapped = transform.map(QCP::Data { 1.0, 2.0 });
+    QCOMPARE(QPointF(mapped.x, mapped.y), QPointF(0, 0));
     QCOMPARE(mapping->calls, 3);
     QCOMPARE(transform.inverse(QPointF(3, 4)).x, 3.0);
 }
@@ -330,8 +333,8 @@ void TestTransform::polarRefusesAxesOfTwoAreas()
     plot.plotLayout()->clear();
     auto* left = new QCPPolarArea(&plot);
     auto* right = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(left));
-    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(right));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(left)));
+    QVERIFY(plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(right)));
     plot.replot();
 
     const QCPTransform crossed = QCPTransform::polar(*left->angularAxis(), *right->radialAxis());

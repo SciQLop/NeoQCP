@@ -487,7 +487,7 @@ double QCPHistogram::baseValue(QCPDrawContext& context) const
 {
     if (valueAxisRaw()->scale().isLinear())
         return 0.0;
-    (void)context.transform();
+    context.noteTransformDependency();
     return valueAxisRaw()->range().lower;
 }
 

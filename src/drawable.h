@@ -101,9 +101,9 @@ public:
     virtual void draw(QCPDrawContext& context) const = 0;
     //! What the object occupies in data coordinates; the adapter answers it from the recording.
     //! Not called dataRange(): a colour-mapped plottable already exposes that for its colour scale.
-    virtual std::optional<QCPDataBox> drawnDataRange() const = 0;
+    [[nodiscard]] virtual std::optional<QCPDataBox> drawnDataRange() const = 0;
     //! The pixel distance to \a at, or none when it missed.
-    virtual std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const = 0;
+    [[nodiscard]] virtual std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const = 0;
     //! Draws the object into a legend icon's rect; the adapter replays the recording, fitted.
     virtual void drawLegendIcon(QCPDrawContext& icon) const = 0;
 
@@ -161,22 +161,22 @@ public:
     QCPDrawnCore& operator=(const QCPDrawnCore&) = delete;
 
     //! A new generation. False, and one misuse report, when called from inside draw().
-    bool newGeneration();
+    [[nodiscard]] bool newGeneration();
 
     //! What the object occupies, from the recording: QCPItem::indexExtent's two rules.
     //! With \a applyLogRule false, a log axis does not drop a side that reaches zero: a plottable's
     //! range is data, not an item index.
-    std::optional<QCPDataBox> dataRange(const QCPDrawable& object, const QCPDrawnView& view,
+    [[nodiscard]] std::optional<QCPDataBox> dataRange(const QCPDrawable& object, const QCPDrawnView& view,
                                         bool applyLogRule = true);
 
     //! The pixels the recording's widest stroke reaches around its geometry.
     [[nodiscard]] double pixelPad() const;
 
     //! The recording's box as an item extent: QCPItem::indexExtent's two rules.
-    std::optional<QCPItemExtent> dataExtent(const QCPDrawable& object, const QCPDrawnView& view);
+    [[nodiscard]] std::optional<QCPItemExtent> dataExtent(const QCPDrawable& object, const QCPDrawnView& view);
 
     //! The pixel distance from \a at to the recording, or none when it missed.
-    std::optional<double> hitTest(const QCPDrawable& object, QCP::Pixels at, QVariant* details,
+    [[nodiscard]] std::optional<double> hitTest(const QCPDrawable& object, QCP::Pixels at, QVariant* details,
                                   const QCPDrawnView& view);
 
     //! \a at in the frame the recording replays in: the item's own axes, never a default pair.
@@ -188,7 +188,7 @@ public:
                                        const QCPDrawnView& view) const;
 
     //! hitTest() as the bases' selectTest wants it: -1 when \a onlySelectable and not selectable.
-    double selectTest(const QCPDrawable& object, const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] double selectTest(const QCPDrawable& object, const QPointF& pos, bool onlySelectable,
                       QVariant* details, const QCPDrawnView& view);
 
     //! Draws \a object's recording through \a painter: an export, or a screen without a GPU layer.

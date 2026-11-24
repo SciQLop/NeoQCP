@@ -244,7 +244,7 @@ void TestQCPLayout::layoutGridInsertion()
   QCOMPARE(mainLayout->rowStretchFactors().size(), 1);
   QCOMPARE(mainLayout->rowCount(), 1);
   QCOMPARE(mainLayout->columnCount(), 1);
-  mainLayout->addElement(0, 0, std::make_unique<QCPAxisRect>(mPlot));
+  QVERIFY(mainLayout->addElement(0, 0, std::make_unique<QCPAxisRect>(mPlot)));
   
   // clear grid:
   mainLayout->clear();
@@ -255,22 +255,22 @@ void TestQCPLayout::layoutGridInsertion()
   QCOMPARE(mainLayout->rowStretchFactors().size(), 1);
   QCOMPARE(mainLayout->rowCount(), 1);
   QCOMPARE(mainLayout->columnCount(), 1);
-  mainLayout->addElement(0, 0, std::make_unique<QCPAxisRect>(mPlot));
+  QVERIFY(mainLayout->addElement(0, 0, std::make_unique<QCPAxisRect>(mPlot)));
 }
 
 void TestQCPLayout::layoutGridLayout()
 {
   mPlot->setGeometry(50, 50, 500, 500);
   QCPLayoutGrid *mainLayout = qobject_cast<QCPLayoutGrid*>(mPlot->plotLayout());
-  mainLayout->removeAt(0); // remove initial axis rect
+  QVERIFY(mainLayout->removeAt(0)); // remove initial axis rect
   // create 3x3 grid:
   for (int i=0; i<3*3; ++i)
-    mainLayout->addElement(i/3, i%3, std::make_unique<QCPAxisRect>(mPlot));
+    QVERIFY(mainLayout->addElement(i/3, i%3, std::make_unique<QCPAxisRect>(mPlot)));
   QList<QCPAxisRect*> rlist;
   for (int i=0; i<mainLayout->elementCount(); ++i)
   {
     rlist << qobject_cast<QCPAxisRect*>(mainLayout->elementAt(i));
-    rlist.last()->addAxes(QCPAxis::atLeft|QCPAxis::atRight|QCPAxis::atTop|QCPAxis::atBottom);
+    QCOMPARE(rlist.last()->addAxes(QCPAxis::atLeft|QCPAxis::atRight|QCPAxis::atTop|QCPAxis::atBottom).size(), 4);
     rlist.last()->setAutoMargins(QCP::msNone);
     rlist.last()->setMargins(QMargins(10, 10, 10, 10));
   }
@@ -343,9 +343,9 @@ void TestQCPLayout::alignmentGroupOnTheLeft()
   mPlot->setGeometry(50, 50, 500, 500);
   
   // setup 2x2 grid layout with 4 axes on each axisrect:
-  mPlot->plotLayout()->addElement(0, 1, std::make_unique<QCPAxisRect>(mPlot));
-  mPlot->plotLayout()->addElement(1, 0, std::make_unique<QCPAxisRect>(mPlot));
-  mPlot->plotLayout()->addElement(1, 1, std::make_unique<QCPAxisRect>(mPlot));
+  QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::make_unique<QCPAxisRect>(mPlot)));
+  QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::make_unique<QCPAxisRect>(mPlot)));
+  QVERIFY(mPlot->plotLayout()->addElement(1, 1, std::make_unique<QCPAxisRect>(mPlot)));
   
   QCPAxisRect *ar0 = mPlot->axisRect(0);
   QCPAxisRect *ar2 = mPlot->axisRect(2);
@@ -419,7 +419,7 @@ void TestQCPLayout::alignmentGroupOnTheLeft()
 void TestQCPLayout::alignmentGroupShrinksWithAColorScale()
 {
   auto* scale = new QCPColorScale(mPlot);
-  mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale));
+  QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale)));
   QVERIFY(QCPAlignmentGroup::create(
       { mPlot->axisRect(), QCPHandle<QCPLayoutElement>(scale) }, QCP::msTop | QCP::msBottom));
   mPlot->xAxis->setLabel("time");
@@ -609,7 +609,7 @@ void TestQCPLayout::aTakenInsetComesBackWithItsOwnLayers()
   QCOMPARE(taken.get(), static_cast<QCPLayoutElement*>(inset));
   QVERIFY(!inset->layer());
 
-  rect->insetLayout()->addElement(std::move(taken), QRectF(0.1, 0.1, 0.4, 0.4));
+  QVERIFY(rect->insetLayout()->addElement(std::move(taken), QRectF(0.1, 0.1, 0.4, 0.4)));
   QVERIFY(inset->layout());
   QVERIFY(inset->layer());
   QVERIFY2(inset->layer()->name().startsWith(QStringLiteral("inset ")),
@@ -671,7 +671,7 @@ void TestQCPLayout::aTakenInsetKeepsItsInnerInsetAbove()
   std::unique_ptr<QCPLayoutElement> taken
       = rect->insetLayout()->take(QCPHandle<QCPLayoutElement>(outer));
   QVERIFY(taken);
-  rect->insetLayout()->addElement(std::move(taken), QRectF(0.05, 0.05, 0.9, 0.9));
+  QVERIFY(rect->insetLayout()->addElement(std::move(taken), QRectF(0.05, 0.05, 0.9, 0.9)));
 
   QVERIFY2(outer->layer()->name().startsWith(QStringLiteral("inset ")),
            "the inset came back on a plot layer");
@@ -801,7 +801,7 @@ void TestQCPLayout::anInsetWhoseLayerNamesAreTakenFallsBackToThePlotLayers()
   QVERIFY(mPlot->addLayer(QStringLiteral("inset %1 back").arg(parts.value(1).toInt() + 1)));
 
   gMisuses = 0;
-  rect->insetLayout()->addElement(std::move(taken), QRectF(0.1, 0.1, 0.4, 0.4));
+  QVERIFY(rect->insetLayout()->addElement(std::move(taken), QRectF(0.1, 0.1, 0.4, 0.4)));
 
   QCOMPARE(gMisuses, 1);
   QCOMPARE(inset->axis(QCPAxis::atBottom)->layer()->name(), QStringLiteral("axes"));

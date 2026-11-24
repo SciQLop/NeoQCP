@@ -189,7 +189,7 @@ void TestDataSource2D::soa2dInvalidShapesDegradeToEmpty()
         QCOMPARE(src.xSize(), 0);
         QCOMPARE(src.ySize(), 0);
         bool found = true;
-        src.xRange(found);
+        QVERIFY(src.xRange(found).size() == 0);
         QVERIFY(!found);
     }
     {
@@ -934,7 +934,7 @@ void TestDataSource2D::colormap2DataScaleTypeSync()
     // Verify that dataScaleType propagates from QCPColorScale.
     auto* cm = mPlot->add<QCPColorMap2>().get();
     auto* cs = new QCPColorScale(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(cs));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(cs)));
 
     QCOMPARE(cm->dataScale(), QCPScale::linear());
 
@@ -1056,7 +1056,7 @@ void TestDataSource2D::colormap2ColorScaleSync()
 {
     auto* cm = mPlot->add<QCPColorMap2>().get();
     auto* cs = new QCPColorScale(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(cs));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(cs)));
 
     cm->setGradient(QCPColorGradient(QCPColorGradient::gpJet));
     cm->setDataRange(QCPRange(-1, 1));

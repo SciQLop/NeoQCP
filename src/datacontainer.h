@@ -84,25 +84,25 @@ public:
 
     [[nodiscard]] const_iterator constEnd() const { return mData.constEnd(); }
 
-    iterator begin()
+    [[nodiscard]] iterator begin()
     {
         ++mRevision; // a mutable iterator may change the data: assume it did
         return mData.begin() + mPreallocSize;
     }
 
-    iterator end()
+    [[nodiscard]] iterator end()
     {
         ++mRevision;
         return mData.end();
     }
 
-    const_iterator findBegin(double sortKey, bool expandedRange = true) const;
-    const_iterator findEnd(double sortKey, bool expandedRange = true) const;
+    [[nodiscard]] const_iterator findBegin(double sortKey, bool expandedRange = true) const;
+    [[nodiscard]] const_iterator findEnd(double sortKey, bool expandedRange = true) const;
 
     const_iterator at(int index) const { return constBegin() + qBound(0, index, size()); }
 
-    QCPRange keyRange(bool& foundRange, QCP::SignDomain signDomain = QCP::sdBoth);
-    QCPRange valueRange(bool& foundRange, QCP::SignDomain signDomain = QCP::sdBoth,
+    [[nodiscard]] QCPRange keyRange(bool& foundRange, QCP::SignDomain signDomain = QCP::sdBoth);
+    [[nodiscard]] QCPRange valueRange(bool& foundRange, QCP::SignDomain signDomain = QCP::sdBoth,
                         const QCPRange& inKeyRange = QCPRange());
 
     QCPDataRange dataRange() const { return QCPDataRange(0, size()); }

@@ -80,16 +80,16 @@ protected:
 
     // reimplemented virtual methods:
     virtual double getTickStep(const QCPRange& range) override;
-    virtual int getSubTickCount(double tickStep) override;
-    virtual QString getTickLabel(double tick, const QLocale& locale, QChar formatChar,
+    [[nodiscard]] virtual int getSubTickCount(double tickStep) override;
+    [[nodiscard]] virtual QString getTickLabel(double tick, const QLocale& locale, QChar formatChar,
                                  int precision) override;
 
     // non-virtual methods:
     void simplifyFraction(int& numerator, int& denominator) const;
-    QString fractionToString(int numerator, int denominator) const;
-    QString unicodeFraction(int numerator, int denominator) const;
-    QString unicodeSuperscript(int number) const;
-    QString unicodeSubscript(int number) const;
+    [[nodiscard]] QString fractionToString(int numerator, int denominator) const;
+    [[nodiscard]] QString unicodeFraction(int numerator, int denominator) const;
+    [[nodiscard]] QString unicodeSuperscript(int number) const;
+    [[nodiscard]] QString unicodeSubscript(int number) const;
 };
 
 #endif // QCP_AXISTICKERPI_H

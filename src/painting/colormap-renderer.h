@@ -29,7 +29,7 @@ public:
     //! Colourises \a data key-major, or transposed (key down the rows) for a vertical key axis.
     void updateMapImage(const QCPColorMapData* data, bool keyIsVertical);
     //! A horizontal ramp of the gradient over the data range: a legend icon's swatch.
-    QImage gradientImage(int width, int height);
+    [[nodiscard]] QImage gradientImage(int width, int height);
 
     // Image cache
     bool mapImageInvalidated() const { return mMapImageInvalidated; }

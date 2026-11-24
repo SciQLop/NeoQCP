@@ -63,8 +63,9 @@ DOC_SNIPPET(styling_pens_brushes, 600, 360)
     low.setPen(Qt::NoPen);
     auto high = ax->line(x, upper);
     high.setPen(Qt::NoPen);
-    ax->fillBetween(high, low, // fill between high and low
-                    { .brush = QColor(31, 119, 180, 60) });
+    QCP_CHECK(ax->fillBetween(high, low, // fill between high and low
+                    { .brush = QColor(31, 119, 180, 60) }),
+    "the guide snippet's call was refused");
     ax->line(x, mid, { .pen = QPen(QColor(31, 119, 180), 2) });
     ax->line(x, limit, { .pen = QPen(QColor(214, 39, 40), 1.5, Qt::DashLine) });
     // [/styling_pens_brushes]
@@ -188,9 +189,12 @@ DOC_SNIPPET(styling_legend_group, 600, 360)
         return graph;
     };
     QCPPlottableGroup* model = customPlot->addPlottableGroup("model (median, min, max)");
-    model->addMember(curve(0.0, Qt::SolidLine, "median"));
-    model->addMember(curve(-0.3, Qt::DashLine, "min"));
-    model->addMember(curve(0.3, Qt::DashLine, "max"));
+    QCP_CHECK(model->addMember(curve(0.0, Qt::SolidLine, "median")),
+              "the guide snippet's call was refused");
+    QCP_CHECK(model->addMember(curve(-0.3, Qt::DashLine, "min")),
+              "the guide snippet's call was refused");
+    QCP_CHECK(model->addMember(curve(0.3, Qt::DashLine, "max")),
+              "the guide snippet's call was refused");
 
     auto zero = ax->line(
         QVector<double> { 0, 10 }, QVector<double> { 0, 0 },

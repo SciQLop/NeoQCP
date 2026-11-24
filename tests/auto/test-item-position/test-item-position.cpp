@@ -173,13 +173,13 @@ void TestItemPosition::textAnchorParentDeletedKeepsPlace()
 
     auto child = mPlot->add<QCPItemText>();
     child->position->setType(QCPItemPosition::ptAbsolute);
-    child->position->setParentAnchor(parent->bottomRight);
+    QVERIFY(child->position->setParentAnchor(parent->bottomRight));
     child->position->setCoords(5, 7); // an offset from the anchor, in pixels
     mPlot->replot();
     const QPointF before = child->position->pixelPosition();
     QVERIFY2(before.x() > 100 && before.y() > 100, "the child is not where the anchor is");
 
-    mPlot->removeItem(QCPHandle<QCPItem>(parent)); // deletes it
+    QVERIFY(mPlot->removeItem(QCPHandle<QCPItem>(parent))); // deletes it
     mPlot->replot();
     const QPointF after = child->position->pixelPosition();
     QVERIFY2(qAbs(after.x() - before.x()) <= 1.0,
@@ -252,9 +252,9 @@ void TestItemPosition::parentDeletedBeforeAnyFrameKeepsPlace()
     const auto attach = [](QCPItemText* parent, QCPItemPosition* child, int axes)
     {
         if (axes & 1)
-            child->setParentAnchorX(parent->bottomRight);
+            QVERIFY(child->setParentAnchorX(parent->bottomRight));
         if (axes & 2)
-            child->setParentAnchorY(parent->bottomRight);
+            QVERIFY(child->setParentAnchorY(parent->bottomRight));
     };
     const auto newText = [this]()
     {
@@ -603,7 +603,7 @@ void TestItemPosition::aPositionlessItemOnASystemAreaMeasuresInItsSystem()
     // it does, and never falls back to the plot's first Cartesian rect, where the same Data means
     // something else entirely.
     auto* polar = new QCPPolarArea(mPlot);
-    mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(polar));
+    QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(polar)));
     polar->angularAxis()->setRange(0, 360);
     polar->radialAxis()->setRange(0, 1);
     mPlot->replot();

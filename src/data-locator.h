@@ -17,11 +17,11 @@ public:
     //! Holds \a plottable as the one locate() walks; a null handle leaves the locator empty. A dead
     //! handle is refused as misuse, and the held one stays.
     void setPlottable(const QCPHandle<QCPPlottable>& plottable);
-    bool locate(const QPointF& pixelPos);
+    [[nodiscard]] bool locate(const QPointF& pixelPos);
     //! Looks \a plottable up at \a key (and \a value, for a colour map). The locator then
     //! holds \a plottable, as it does after locate(). A dead handle is refused as misuse, and
     //! finds nothing.
-    bool locateAtKey(const QCPHandle<QCPPlottable>& plottable, double key,
+    [[nodiscard]] bool locateAtKey(const QCPHandle<QCPPlottable>& plottable, double key,
                      double value = std::numeric_limits<double>::quiet_NaN());
 
     bool isValid() const { return mValid; }
@@ -37,8 +37,8 @@ public:
     const QVector<double>& componentValues() const { return mComponentValues; }
 
     //! Out of line: a handle of the forward-declared QCPPlottable needs its complete type.
-    QCPPlottableOps<QCPPlottable> plottable() const;
-    QCPPlottableOps<QCPPlottable> hitPlottable() const;
+    [[nodiscard]] QCPPlottableOps<QCPPlottable> plottable() const;
+    [[nodiscard]] QCPPlottableOps<QCPPlottable> hitPlottable() const;
 
 private:
     QCPHandle<QCPPlottable> mPlottable;

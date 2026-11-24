@@ -193,9 +193,9 @@ public:
     void setType(PositionType type);
     void setTypeX(PositionType type);
     void setTypeY(PositionType type);
-    bool setParentAnchor(QCPItemAnchor* parentAnchor, bool keepPixelPosition = false);
-    bool setParentAnchorX(QCPItemAnchor* parentAnchor, bool keepPixelPosition = false);
-    bool setParentAnchorY(QCPItemAnchor* parentAnchor, bool keepPixelPosition = false);
+    [[nodiscard]] bool setParentAnchor(QCPItemAnchor* parentAnchor, bool keepPixelPosition = false);
+    [[nodiscard]] bool setParentAnchorX(QCPItemAnchor* parentAnchor, bool keepPixelPosition = false);
+    [[nodiscard]] bool setParentAnchorY(QCPItemAnchor* parentAnchor, bool keepPixelPosition = false);
     void setCoords(double key, double value);
     void setCoords(const QPointF& pos);
     //! Names the two axes the plot-coordinate slots map through; two null axes unbind. A dead
@@ -350,7 +350,7 @@ public:
 
     // reimplemented virtual methods:
     //! The click path: the distance to the recording, or -1 when the click misses it.
-    double selectTest(const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] double selectTest(const QPointF& pos, bool onlySelectable,
                       QVariant* details = nullptr) const override;
 
     // introduced virtual methods:
@@ -359,9 +359,9 @@ public:
     virtual void draw(QCPDrawContext& context) const = 0;
 
     //! What the recording occupies in data coordinates.
-    std::optional<QCPDataBox> drawnDataRange() const override;
+    [[nodiscard]] std::optional<QCPDataBox> drawnDataRange() const override;
     //! The pixel distance from \a at to the recording, or none when it missed.
-    std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
+    [[nodiscard]] std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
 
     /*!
       What this item's drawing depends on besides its own content: the items its positions hang
@@ -422,8 +422,8 @@ protected:
     friend class TestRepaint;
 
     // reimplemented virtual methods:
-    virtual QCP::Interaction selectionCategory() const override;
-    virtual QRect clipRect() const override;
+    [[nodiscard]] virtual QCP::Interaction selectionCategory() const override;
+    [[nodiscard]] virtual QRect clipRect() const override;
     virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const override;
     //! Replays the recording. Every item records, so this is final: draw(QCPDrawContext&) is the
     //! one an item overrides.
@@ -505,9 +505,9 @@ protected:
     }
 
     // non-virtual methods:
-    double rectDistance(const QRectF& rect, const QPointF& pos, bool filledRect) const;
-    QCPItemPosition* createPosition(const QString& name);
-    QCPItemAnchor* createAnchor(const QString& name, std::function<QCP::Position()> where);
+    [[nodiscard]] double rectDistance(const QRectF& rect, const QPointF& pos, bool filledRect) const;
+    [[nodiscard]] QCPItemPosition* createPosition(const QString& name);
+    [[nodiscard]] QCPItemAnchor* createAnchor(const QString& name, std::function<QCP::Position()> where);
 
 private:
     Q_DISABLE_COPY_MOVE(QCPItem)
@@ -587,7 +587,7 @@ namespace qcp::detail
 template <>
 struct OwnerTeardown<QCPItem>
 {
-    static bool goingAway(const QCPItem& item);
+    [[nodiscard]] static bool goingAway(const QCPItem& item);
 };
 } // namespace qcp::detail
 

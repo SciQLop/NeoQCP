@@ -31,11 +31,11 @@ public:
 
     Qt::Orientation orientation() const { return mOrientation; }
 
-    QCPRange range() const;
+    [[nodiscard]] QCPRange range() const;
     void setRange(const QCPRange& range);
 
     virtual void draw(QCPDrawContext& context) const override;
-    virtual std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
+    [[nodiscard]] virtual std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
 
     QCPItemPosition* const lowerEdge;
     QCPItemPosition* const upperEdge;
@@ -65,7 +65,7 @@ protected:
 
     //! The edge's pixel position along the range axis: x for a vertical span, y for a horizontal
     //! one.
-    double rangePixel(const QCPItemPosition* edge) const;
+    [[nodiscard]] double rangePixel(const QCPItemPosition* edge) const;
     //! Where the center anchor sits, in pixels.
     [[nodiscard]] QCP::Pixels centerPixel() const;
     virtual void mousePressEvent(QCPMouseEvent* event) override;

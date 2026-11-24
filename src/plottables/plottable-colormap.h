@@ -66,9 +66,9 @@ public:
 
     double* rawData() { return mData; }
 
-    double data(double key, double value);
-    double cell(int keyIndex, int valueIndex) const;
-    unsigned char alpha(int keyIndex, int valueIndex);
+    [[nodiscard]] double data(double key, double value);
+    [[nodiscard]] double cell(int keyIndex, int valueIndex) const;
+    [[nodiscard]] unsigned char alpha(int keyIndex, int valueIndex);
 
     // setters:
     void setSize(int keySize, int valueSize);
@@ -106,7 +106,7 @@ protected:
     bool mDataModified;
 
     void dataChanged();
-    bool createAlpha(bool initializeOpaque = true);
+    [[nodiscard]] bool createAlpha(bool initializeOpaque = true);
 
     QPointer<QCPColorMap> mOwner; // the map that draws this data, null when none does
 
@@ -150,17 +150,17 @@ public:
 
     // non-property methods:
     void rescaleDataRange(bool recalculateDataBounds = false) override;
-    QCPRange colorDataBounds(bool& found) const override;
+    [[nodiscard]] QCPRange colorDataBounds(bool& found) const override;
     Q_SLOT void updateLegendIcon(Qt::TransformationMode transformMode = Qt::SmoothTransformation,
                                  const QSize& thumbSize = QSize(32, 18));
 
     // reimplemented virtual methods:
-    virtual QCPRange getKeyRange(bool& foundRange,
+    [[nodiscard]] virtual QCPRange getKeyRange(bool& foundRange,
                                  QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
-    virtual QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
+    [[nodiscard]] virtual QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                                    const QCPRange& inKeyRange = QCPRange()) const override;
     //! An image's four edges are sticky: a fit of the map alone leaves no blank band around it.
-    QVector<double> stickyValues(QCPDrawnSide side) const override
+    [[nodiscard]] QVector<double> stickyValues(QCPDrawnSide side) const override
     {
         return stickyDataRange(side);
     }
@@ -192,7 +192,7 @@ protected:
     // reimplemented virtual methods:
     void draw(QCPDrawContext& context) const override;
     void drawLegendIcon(QCPDrawContext& icon) const override;
-    std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
+    [[nodiscard]] std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
 
     friend class QCustomPlot;
     friend class QCPLegend;

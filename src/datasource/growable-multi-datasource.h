@@ -45,25 +45,25 @@ public:
     int columnCount() const override { return static_cast<int>(mColumns.size()); }
     int size() const override { return static_cast<int>(mKeys.size()); }
 
-    double keyAt(int i) const override
+    [[nodiscard]] double keyAt(int i) const override
     {
         Q_ASSERT(i >= 0 && i < size());
         return mKeys[static_cast<std::size_t>(i)];
     }
 
-    double valueAt(int column, int i) const override
+    [[nodiscard]] double valueAt(int column, int i) const override
     {
         Q_ASSERT(column >= 0 && column < columnCount());
         Q_ASSERT(i >= 0 && i < size());
         return mColumns[static_cast<std::size_t>(column)][static_cast<std::size_t>(i)];
     }
 
-    QCPRange keyRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const override
+    [[nodiscard]] QCPRange keyRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const override
     {
         return qcp::algo::keyRangeSorted(mKeys, found, sd);
     }
 
-    QCPRange valueRange(int column, bool& found, QCP::SignDomain sd = QCP::sdBoth,
+    [[nodiscard]] QCPRange valueRange(int column, bool& found, QCP::SignDomain sd = QCP::sdBoth,
                         const QCPRange& inKeyRange = QCPRange()) const override
     {
         Q_ASSERT(column >= 0 && column < columnCount());
@@ -71,17 +71,17 @@ public:
                                      inKeyRange);
     }
 
-    int findBegin(double sortKey, bool expandedRange = true) const override
+    [[nodiscard]] int findBegin(double sortKey, bool expandedRange = true) const override
     {
         return qcp::algo::findBegin(mKeys, sortKey, expandedRange);
     }
 
-    int findEnd(double sortKey, bool expandedRange = true) const override
+    [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const override
     {
         return qcp::algo::findEnd(mKeys, sortKey, expandedRange);
     }
 
-    std::vector<QPointF> linesInData(int column, int begin, int end, double pixelsPerKey,
+    [[nodiscard]] std::vector<QPointF> linesInData(int column, int begin, int end, double pixelsPerKey,
                                      std::vector<int>* sourceIndices = nullptr,
                                      const QCPScale& keyScale = QCPScale(),
                                      bool cacheGaps = true) const override
@@ -101,7 +101,7 @@ public:
                                       pixelsPerKey, sourceIndices, gapThreshold(), &gaps, keyScale);
     }
 
-    qcp::algo::GapVector gapsBefore(int begin, int end, bool cacheGaps = true,
+    [[nodiscard]] qcp::algo::GapVector gapsBefore(int begin, int end, bool cacheGaps = true,
                                     const QCPScale& keyScale = QCPScale()) const override
     {
         if (!cacheGaps)
@@ -112,7 +112,7 @@ public:
 
     const double* rawKeyData() const override { return mKeys.data(); }
 
-    QCPRawColumn rawColumn(int column) const override
+    [[nodiscard]] QCPRawColumn rawColumn(int column) const override
     {
         if (column >= 0 && column < columnCount())
             return QCPRawColumn::of(mColumns[static_cast<std::size_t>(column)].data());
@@ -133,7 +133,7 @@ public:
     //! Appends rows. The column count must match an existing source (an empty one takes any).
     //! A block appended with alreadySorted = false is sorted first; keys below the last one merge
     //! in order. False and no change when the shape does not match or a key is not finite.
-    bool append(const QVector<double>& keys, std::vector<QVector<double>> columns,
+    [[nodiscard]] bool append(const QVector<double>& keys, std::vector<QVector<double>> columns,
                 bool alreadySorted = false)
     {
         if (keys.isEmpty())
@@ -167,7 +167,7 @@ public:
     }
 
     //! Appends one row of \a values (one per column).
-    bool append(double key, std::span<const double> values)
+    [[nodiscard]] bool append(double key, std::span<const double> values)
     {
         if (!std::isfinite(key))
         {
@@ -201,20 +201,20 @@ public:
     }
 
     //! Removes the rows whose key is below \a key (2.x's removeBefore). False when none is.
-    bool removeBefore(double key)
+    [[nodiscard]] bool removeBefore(double key)
     {
         return eraseRows(0, lowerIndex(key));
     }
 
     //! Removes the rows whose key is above \a key (2.x's removeAfter). False when none is.
-    bool removeAfter(double key)
+    [[nodiscard]] bool removeAfter(double key)
     {
         return eraseRows(upperIndex(key), mKeys.size());
     }
 
     //! Removes the rows with \a from <= key <= \a to (2.x's remove: nothing when \a from >= \a to).
     //! False when none is.
-    bool removeBetween(double from, double to)
+    [[nodiscard]] bool removeBetween(double from, double to)
     {
         if (!(from < to))
             return false;

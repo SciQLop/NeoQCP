@@ -1455,7 +1455,7 @@ void TestColorByScalar::anOptOutSurvivesUncolouring()
 void TestColorByScalar::aColouredGraphsOptOutSurvivesAMove()
 {
     auto* bottom = new QCPAxisRect(mPlot);
-    mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(bottom));
+    QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(bottom)));
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setDataSource(makeSource({ 0, 1, 2, 3 }, { { 0, 1, 0, 1 } }));
     mg->setColorValues(std::vector<double> { 0.0, 1.0, 0.0, 1.0 });
@@ -1470,7 +1470,7 @@ void TestColorByScalar::aColouredGraphsOptOutSurvivesAMove()
 void TestColorByScalar::aCurvesUserScaleSurvivesAResize()
 {
     auto* own = new QCPColorScale(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(own));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(own)));
     auto* curve = mPlot->add<QCPCurve>().get();
     curve->setData(QVector<double> { 0, 1, 2 }, QVector<double> { 0, 1, 0 });
     curve->setColorScale(QCPHandle<QCPColorScale>(own));

@@ -41,7 +41,8 @@ QCPAxisRect* plainRect(QCustomPlot& plot)
 {
     plot.plotLayout()->clear();
     auto* rect = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(rect));
+    QCP_CHECK(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(rect)),
+              "the layout cannot take the element");
     settle(plot);
     return rect;
 }
@@ -53,7 +54,8 @@ Rect* bareRect(QCustomPlot& plot)
     plot.setBackground(QBrush(Qt::white));
     plot.plotLayout()->clear();
     auto* rect = new Rect(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<Rect>(rect));
+    QCP_CHECK(plot.plotLayout()->addElement(0, 0, std::unique_ptr<Rect>(rect)),
+              "the layout cannot take the element");
     rect->axis(QCPAxis::atBottom)->setRange(0, 10);
     rect->axis(QCPAxis::atLeft)->setRange(0, 10);
     for (QCPAxis* axis : rect->axes())
@@ -87,7 +89,8 @@ QCPPolarArea* polarArea(QCustomPlot& plot)
 {
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QCP_CHECK(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)),
+              "the layout cannot take the element");
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     settle(plot);
@@ -151,8 +154,10 @@ TwoRects twoRects(QCustomPlot& plot)
     plot.plotLayout()->clear();
     auto* cartesian = new QCPAxisRect(&plot);
     auto* skew = new SkewRect(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(cartesian));
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<SkewRect>(skew));
+    QCP_CHECK(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(cartesian)),
+              "the layout cannot take the element");
+    QCP_CHECK(plot.plotLayout()->addElement(1, 0, std::unique_ptr<SkewRect>(skew)),
+              "the layout cannot take the element");
     QCPAxisRect* const rects[] = { cartesian, skew };
     for (QCPAxisRect* rect : rects)
     {
@@ -503,8 +508,8 @@ void TestUserSystem::rescaleWalksTheOverriddenPlottables()
     plot.plotLayout()->clear();
     auto* cartesian = new QCPAxisRect(&plot);
     auto* flat = new DroppingArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(cartesian));
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<DroppingArea>(flat));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(cartesian)));
+    QVERIFY(plot.plotLayout()->addElement(1, 0, std::unique_ptr<DroppingArea>(flat)));
     cartesian->axis(QCPAxis::atBottom)->setRange(0, 10);
     cartesian->axis(QCPAxis::atLeft)->setRange(0, 10);
     settle(plot);
@@ -614,7 +619,7 @@ void TestUserSystem::aDefaultItemOnASkewRectHasNoProjection()
              "the default item position is not on the skew mapping");
 
     auto line = plot.add<QCPItemLine>();
-    line->start->setParentAnchor(text->position);
+    QVERIFY(line->start->setParentAnchor(text->position));
     line->end->setType(QCPItemPosition::ptPlotCoords);
     line->end->setCoords(7, 2);
     line->setClipArea(QCPHandle<QCPArea>(rect));
@@ -647,10 +652,12 @@ void TestUserSystem::addGraphOnABendRectIsRefused()
     QCustomPlot plot;
     BendRect* rect = bendRect(plot);
 
-    plot.addGraph(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft));
+    QVERIFY(!plot.addGraph(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft)));
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     QCOMPARE(plot.graphCount(), 0);
-    plot.clearGraphs(); // an unregistered graph in mGraphs would loop here
+    // An unregistered graph in mGraphs would loop here.
+    const int graphsBefore = plot.graphCount();
+    QCOMPARE(plot.clearGraphs(), graphsBefore);
     QCOMPARE(plot.graphCount(), 0);
     test_misuse::calls.clear();
 }
@@ -1254,7 +1261,8 @@ void TestUserSystem::hoveringASkewGraphDoesNotCrash()
     for (int i = 0; i < 20; ++i)
     {
         const QPointF pixel(20 + i * 18, 30 + i * 10);
-        plot.plottableAt(pixel, false);
+        const QCPPlottable* hit = plot.plottableAt(pixel, false);
+        QVERIFY(hit == nullptr || hit == graph);
         graph->selectTest(pixel, true);
         graph->selectTest(pixelOf(system->pixelOf(5, 5)), true);
     }
@@ -1368,7 +1376,7 @@ void TestUserSystem::aFillOnAUserSystemOfTheTopRightPairPaints()
     plot.setBackground(Qt::white);
     plot.plotLayout()->clear();
     auto* rect = new SkewRect(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<SkewRect>(rect));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<SkewRect>(rect)));
     QCPHandle<QCPAxis> key = rect->addAxis(QCPAxis::atTop);
     QCPHandle<QCPAxis> value = rect->addAxis(QCPAxis::atRight);
     key->setRange(0, 10);
@@ -1499,7 +1507,7 @@ void TestUserSystem::anAreaIsNotAdoptedByAnotherPlot()
     QVERIFY(owner.plotLayout()->addElement(2, 0, std::unique_ptr<SkewRect>(refusedByInset)));
     {
         const QPointer<SkewRect> gone(refusedByInset);
-        inset->addElement(std::unique_ptr<SkewRect>(refusedByInset), Qt::AlignCenter);
+        QVERIFY(!inset->addElement(std::unique_ptr<SkewRect>(refusedByInset), Qt::AlignCenter));
         QCOMPARE(test_misuse::calls.size(), std::size_t(2));
         QVERIFY2(gone.isNull(), "the inset refuses an area of another plot too");
     }
@@ -1650,7 +1658,7 @@ void TestUserSystem::anAnchoredPositionOnASkewSystemResolvesThroughTheFrame()
         auto anchored = plot.add<QCPItemText>();
         anchored->position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
         QVERIFY(test_misuse::calls.empty());
-        anchored->position->setParentAnchor(anchor->position);
+        QVERIFY(anchored->position->setParentAnchor(anchor->position));
         QVERIFY2(test_misuse::calls.empty(), "setParentAnchor reported");
         anchored->position->setType(QCPItemPosition::ptPlotCoords);
         QVERIFY2(test_misuse::calls.empty(), "setType reported");
@@ -1732,7 +1740,7 @@ void TestUserSystem::anAxisDeletedMidDragLeavesThemInert()
     settle(plot);
 
     QObject::connect(system, &QCPCoordinateSystem::changed, system,
-                     [rect, keyAxis] { rect->removeAxis(keyAxis); });
+                     [rect, keyAxis] { QVERIFY(rect->removeAxis(keyAxis)); });
     system->setShear(0.5);
 
     QVERIFY2(!rect->axes().contains(keyAxis), "the slot did not delete the axis");
@@ -2121,7 +2129,7 @@ void TestUserSystem::anAxisDeletedMidDragLeavesAMultiGraphInert()
     test_misuse::calls.clear(); // the assertion is about the removal's report
 
     QObject::connect(system, &QCPCoordinateSystem::changed, system,
-                     [rect, keyAxis] { rect->removeAxis(keyAxis); });
+                     [rect, keyAxis] { QVERIFY(rect->removeAxis(keyAxis)); });
     system->setShear(0.5);
 
     QVERIFY2(!rect->axes().contains(keyAxis), "the slot did not delete the axis");
@@ -2277,7 +2285,7 @@ void TestUserSystem::multiGraphErrorBarCapsPerBarOnANonlinearMapping()
     plot.setBackground(QBrush(Qt::white));
     plot.plotLayout()->clear();
     auto* rect = new TunedSkewRect<CurvedMapping>(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<TunedSkewRect<CurvedMapping>>(rect));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<TunedSkewRect<CurvedMapping>>(rect)));
     rect->axis(QCPAxis::atBottom)->setRange(0, 10);
     rect->axis(QCPAxis::atLeft)->setRange(0, 10);
     settle(plot);
@@ -2429,8 +2437,8 @@ void TestUserSystem::setColorScaleOnTheBaseIsRefused()
     plot.plotLayout()->clear();
     auto* cartesian = new QCPAxisRect(&plot);
     auto* flat = new FlatArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(cartesian));
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<FlatArea>(flat));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(cartesian)));
+    QVERIFY(plot.plotLayout()->addElement(1, 0, std::unique_ptr<FlatArea>(flat)));
     cartesian->axis(QCPAxis::atBottom)->setRange(0, 10);
     cartesian->axis(QCPAxis::atLeft)->setRange(0, 10);
     settle(plot);
@@ -2467,8 +2475,8 @@ void TestUserSystem::aMultiGraphColourWithoutAScaleIsRefused()
     plot.plotLayout()->clear();
     auto* cartesian = new QCPAxisRect(&plot);
     auto* flat = new FlatArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(cartesian));
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<FlatArea>(flat));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(cartesian)));
+    QVERIFY(plot.plotLayout()->addElement(1, 0, std::unique_ptr<FlatArea>(flat)));
     cartesian->axis(QCPAxis::atBottom)->setRange(0, 10);
     cartesian->axis(QCPAxis::atLeft)->setRange(0, 10);
     settle(plot);
@@ -2519,8 +2527,8 @@ void TestUserSystem::aMapMovedOffAnAxisRectLeavesItsScale()
     auto* flat = new FlatArea(&plot);
     flat->systemCaps = QCP::capRectangular | QCP::capStraightKey | QCP::capColourScale;
     flat->systemKind = QCPTransform::Kind::Cartesian;
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(cartesian));
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<FlatArea>(flat));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(cartesian)));
+    QVERIFY(plot.plotLayout()->addElement(1, 0, std::unique_ptr<FlatArea>(flat)));
     settle(plot);
     QCPCoordinateSystem* flatSystem
         = flat->system(QCPHandle<QCPAxisBase>(flat->key()), QCPHandle<QCPAxisBase>(flat->value()));

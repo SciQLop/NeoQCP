@@ -516,9 +516,9 @@ void TestDataSource::soaMismatchedLengthsDegradeToEmpty()
     QCOMPARE(src.size(), 0);
     QVERIFY(src.empty());
     bool found = true;
-    src.keyRange(found);
+    QVERIFY(src.keyRange(found).size() == 0);
     QVERIFY(!found);
-    src.valueRange(found);
+    QVERIFY(src.valueRange(found).size() == 0);
     QVERIFY(!found);
 }
 

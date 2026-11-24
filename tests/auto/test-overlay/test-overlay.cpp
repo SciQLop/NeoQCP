@@ -6,7 +6,7 @@ void TestOverlay::init()
     mPlot = new QCustomPlot();
     mPlot->resize(400, 300);
     mPlot->show();
-    QTest::qWaitForWindowExposed(mPlot);
+    QVERIFY(QTest::qWaitForWindowExposed(mPlot));
 }
 
 void TestOverlay::cleanup()
@@ -185,8 +185,8 @@ void TestOverlay::clickBlockedFullWidget()
 
 void TestOverlay::overlayStaysTopmost()
 {
-    mPlot->overlay();
-    mPlot->addLayer("userLayer");
+    QVERIFY(mPlot->overlay());
+    QVERIFY(mPlot->addLayer("userLayer"));
     mPlot->replot();
     QApplication::processEvents();
 
@@ -199,9 +199,12 @@ void TestOverlay::overlaySurvivesClear()
 {
     QCPOverlay* ov = mPlot->overlay();
     ov->showMessage("persist", QCPOverlay::Info);
-    mPlot->clearPlottables();
-    mPlot->clearItems();
-    mPlot->clearGraphs();
+    const int plottablesBefore = mPlot->plottableCount();
+    QCOMPARE(mPlot->clearPlottables(), plottablesBefore);
+    const int itemsBefore = mPlot->itemCount();
+    QCOMPARE(mPlot->clearItems(), itemsBefore);
+    const int graphsBefore = mPlot->graphCount();
+    QCOMPARE(mPlot->clearGraphs(), graphsBefore);
     QCOMPARE(ov->text(), QString("persist"));
     QVERIFY(ov->visible());
     QCOMPARE(mPlot->overlay(), ov);

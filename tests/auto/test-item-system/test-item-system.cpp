@@ -3,6 +3,7 @@
 #include "../../../src/polar/polar-area.h"
 #include "../../../src/polar/radialaxis.h"
 #include "../../../src/qcp.h"
+#include "../../../src/misuse.h"
 #include "../expect-debug.h"
 #include <QApplication>
 #include <QImage>
@@ -38,7 +39,8 @@ void sendMouseMove(QWidget* w, const QPoint& pos)
 QCPAxisRect* addSecondRect(QCustomPlot* plot)
 {
     auto* rect = new QCPAxisRect(plot);
-    plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect));
+    QCP_CHECK(plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect)),
+              "the plot cannot take a second area");
     plot->replot();
     return rect;
 }
@@ -53,7 +55,8 @@ QCPPolarArea* polarOnly(QCustomPlot* plot)
 {
     plot->plotLayout()->clear();
     auto* area = new QCPPolarArea(plot);
-    plot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QCP_CHECK(plot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)),
+              "the plot cannot take a polar area");
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     plot->replot();
@@ -64,7 +67,8 @@ QCPPolarArea* polarOnly(QCustomPlot* plot)
 QCPPolarArea* secondPolar(QCustomPlot* plot)
 {
     auto* area = new QCPPolarArea(plot);
-    plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
+    QCP_CHECK(plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area)),
+              "the plot cannot take a polar area");
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     plot->replot();
@@ -323,7 +327,7 @@ void TestItemSystem::aTextFollowsAPolarDataPoint()
     text->position->setCoords(90.0, 0.6);
     bindToPolar(text, area);
     QVERIFY(mPlot->addLayer(QStringLiteral("polar-item")));
-    (void)text->setLayer(mPlot->layer(QStringLiteral("polar-item")));
+    QVERIFY(text->setLayer(mPlot->layer(QStringLiteral("polar-item"))));
     mPlot->replot();
     // toPixmap() replaces the viewport and so bumps the view epoch, which remakes a theme-reading
     // recording: paint once before the count, then settle the recording for that epoch.
@@ -580,7 +584,7 @@ void TestItemSystem::aSetAxesAfterAPolarSystemTakesTheRectsArea()
     QCOMPARE(position->area(), static_cast<QCPArea*>(area));
 
     auto* rect = new QCPAxisRect(mPlot);
-    mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect));
+    QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect)));
     mPlot->replot();
     QCPAxis* key = rect->axis(QCPAxis::atBottom);
     QCPAxis* value = rect->axis(QCPAxis::atLeft);
@@ -596,7 +600,7 @@ void TestItemSystem::aBindingAPositionToASystemMovesTheClipArea()
 {
     // The cartesian rect stays: a new item starts clipped to it, which is what binding moves.
     auto* area = new QCPPolarArea(mPlot);
-    mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area)));
     mPlot->replot();
     auto item = mPlot->add<QCPItemEllipse>();
     QCOMPARE(item->clipArea(), static_cast<QCPArea*>(mPlot->axisRect()));
@@ -605,7 +609,7 @@ void TestItemSystem::aBindingAPositionToASystemMovesTheClipArea()
     QCOMPARE(item->clipArea(), static_cast<QCPArea*>(area));
 
     auto* explicitArea = new QCPPolarArea(mPlot);
-    mPlot->plotLayout()->addElement(2, 0, std::unique_ptr<QCPPolarArea>(explicitArea));
+    QVERIFY(mPlot->plotLayout()->addElement(2, 0, std::unique_ptr<QCPPolarArea>(explicitArea)));
     mPlot->replot();
     item->setClipArea(QCPHandle<QCPArea>(explicitArea));
     item->positions().first().get()->setSystem(area->system(area->angularAxis(), area->radialAxis()));
@@ -645,7 +649,7 @@ void TestItemSystem::setSystemTwiceRetakesTheArea()
 void TestItemSystem::anItemGoesWithItsRectAndFollowsAMoveToAnotherPlot()
 {
     auto* lower = new QCPAxisRect(mPlot);
-    mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(lower));
+    QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(lower)));
     const QCPHandle<QCPItemTracer> item = mPlot->add<QCPItemTracer>();
     item->position->setAxes(lower->axis(QCPAxis::atBottom), lower->axis(QCPAxis::atLeft));
     QCOMPARE(item->position->axisRect(), lower);

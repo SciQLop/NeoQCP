@@ -1,5 +1,6 @@
 #include "test-intervals.h"
 #include "painting/draw-commands.h"
+#include "misuse.h"
 #include "qcustomplot.h"
 #include "reference-image.h"
 #include "plottables/lane-layout.h"
@@ -353,8 +354,8 @@ void TestIntervals::setDataRejectsInvalidColumns()
 void TestIntervals::emptyDataDrawsNothing()
 {
     QCPLaneLayout layout;
-    mPlot->add<QCPIntervals>(&layout).get();
-    mPlot->toPixmap(400, 300); // must not crash
+    QVERIFY(mPlot->add<QCPIntervals>(&layout).get());
+    QVERIFY(!mPlot->toPixmap(400, 300).isNull()); // must not crash
 }
 
 void TestIntervals::barsAreDrawnOnTheirLanes()
@@ -397,15 +398,15 @@ void TestIntervals::barsRebuildOnlyWhenTheViewChanges()
 {
     QCPLaneLayout layout;
     auto* iv = twoBars(mPlot, &layout);
-    mPlot->toPixmap(400, 300);
+    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
     const auto builds = iv->buildCount();
-    mPlot->toPixmap(400, 300);
+    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
     QCOMPARE(iv->buildCount(), builds);
     mPlot->xAxis->setRange(5, 105);
-    mPlot->toPixmap(400, 300);
+    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
     QCOMPARE(iv->buildCount(), builds + 1);
     layout.setLaneHeight(20);
-    mPlot->toPixmap(400, 300);
+    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
     QCOMPARE(iv->buildCount(), builds + 2);
 }
 
@@ -428,7 +429,7 @@ void TestIntervals::labelIsDrawnOnlyWhenItFits()
     iv->setData(std::move(c));
     iv->setCategoryColors({ Qt::white });
     mPlot->xAxis->setRange(0, 100);
-    mPlot->toPixmap(400, 300);
+    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
     QCOMPARE(iv->mLabelRects.size(), std::size_t { 1 });
     QCOMPARE(iv->mLabelRects[0].row, 0);
 }
@@ -538,7 +539,7 @@ void TestIntervals::mergedBarsGetNoLabel()
     iv->setData(std::move(c));
     iv->setCategoryColors({ Qt::red });
     mPlot->xAxis->setRange(0, 100);
-    mPlot->toPixmap(400, 300);
+    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
     QVERIFY(iv->mLabelRects.empty());
 }
 
@@ -626,7 +627,9 @@ void TestIntervals::recordedIntervalsMatchTheirReferences()
     if (legend)
     {
         plot.legend->setVisible(true);
-        intervals->addToLegend();
+        // The plottable joined the legend as it was made; a second row is refused.
+        QVERIFY(!intervals->addToLegend());
+        QCOMPARE(plot.legend->itemCount(), 1);
     }
     plot.replot();
     QVERIFY2(intervals->mCore.recordedCommandCount() > 0, "the intervals recorded nothing");
@@ -1367,7 +1370,7 @@ void TestIntervals::labelCentresInTheVisiblePart()
     c.labels = QStringList { "long interval" };
     iv->setData(std::move(c));
     mPlot->xAxis->setRange(0, 100);
-    mPlot->toPixmap(400, 300);
+    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
     QCOMPARE(iv->mLabelRects.size(), std::size_t { 1 });
     const QRectF label = iv->mLabelRects[0].rect;
     const double visibleCentre = (mPlot->axisRect()->rect().left() + mPlot->xAxis->coordToPixel(60)) / 2;
@@ -1397,7 +1400,7 @@ void TestIntervals::waveStyleCutsTheBarCorners()
     const QImage bars = waveImage(mPlot, &layout, QCPIntervals::stBars);
     const double lane = layout.lanePixelHeight(mPlot->axisRect()->rect());
     QVERIFY(isRedish(pixelAt(bars, mPlot, 20.2, 3)));          // square corner
-    mPlot->removePlottable(QCPHandle<QCPPlottable>(mPlot->plottable(0))); // not delete: the plot keeps a pointer to it
+    QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(mPlot->plottable(0)))); // not delete: the plot keeps a pointer to it
     const QImage wave = waveImage(mPlot, &layout, QCPIntervals::stWave);
     QVERIFY(!isRedish(pixelAt(wave, mPlot, 20.2, 3)));         // cut corner
     QVERIFY(isRedish(pixelAt(wave, mPlot, 50, lane / 2)));     // body
@@ -1410,7 +1413,7 @@ void TestIntervals::waveStyleDrawsAnIdleBaseline()
     const double lane = layout.lanePixelHeight(mPlot->axisRect()->rect());
     QVERIFY(pixelAt(wave, mPlot, 10, lane / 2) != background(mPlot));    // idle line before the bar
     QCOMPARE(pixelAt(wave, mPlot, 10, lane / 2 - 4), pixelAt(wave, mPlot, 10, 3)); // only a thin line
-    mPlot->removePlottable(QCPHandle<QCPPlottable>(mPlot->plottable(0))); // not delete: the plot keeps a pointer to it
+    QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(mPlot->plottable(0)))); // not delete: the plot keeps a pointer to it
     const QImage bars = waveImage(mPlot, &layout, QCPIntervals::stBars);
     QCOMPARE(pixelAt(bars, mPlot, 10, lane / 2), pixelAt(bars, mPlot, 10, 3));    // no line with bars
 }
@@ -1651,7 +1654,7 @@ void TestIntervals::autoAddedLegendItemIsTheCategoryList()
 {
     mPlot->legend->clearItems();
     QCPLaneLayout layout;
-    mPlot->add<QCPIntervals>(&layout).get();
+    QVERIFY(mPlot->add<QCPIntervals>(&layout).get());
     QCOMPARE(mPlot->legend->itemCount(), 1);
     QVERIFY(qobject_cast<QCPIntervalsLegendItem*>(mPlot->legend->item(0)));
 }
@@ -1728,7 +1731,7 @@ void TestIntervals::categoryStackNamesItsRows()
 {
     QCPLaneLayout layout;
     auto* iv = modes(mPlot, &layout, { 0, 40 }, { 30, 70 }, { 1, 0 });
-    mPlot->toPixmap(400, 300);
+    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
     const auto names = iv->rowNames();
     QCOMPARE(names.size(), std::size_t { 2 });
     QCOMPARE(names[0].second, QString("HKM")); // first seen
@@ -1791,7 +1794,7 @@ void removeOnLanesChanged(QCustomPlot* plot, QCPLaneLayout* layout, QCPIntervals
         layout, &QCPLaneLayout::changed, plot,
         [plot, alive = QPointer<QCPIntervals>(iv)] {
             if (alive)
-                plot->removePlottable(QCPHandle<QCPPlottable>(alive));
+                QVERIFY(plot->removePlottable(QCPHandle<QCPPlottable>(alive)));
         },
         Qt::SingleShotConnection);
 }
@@ -1914,6 +1917,19 @@ void TestIntervals::aTickLabelColourChangeReInksTheWaveBackdrop()
     QVERIFY2(blueInk.blue() > blueInk.red(), "the shading kept the old tick label colour");
 }
 
+void TestIntervals::aPlainLegendRowForAnIntervalsPlottableLeaves()
+{
+    QCPLaneLayout layout;
+    auto* iv = mPlot->add<QCPIntervals>(&layout).get();
+    iv->setData(columns({ 0, 10 }, { 5, 15 }, { layout.laneIndex("A"), 0 }));
+    mPlot->legend->clearItems();
+    // A group's row for a member is a plain plottable row, not the category list.
+    QVERIFY(mPlot->legend->addItem(std::make_unique<QCPPlottableLegendItem>(mPlot->legend, iv)));
+    QVERIFY(iv->removeFromLegend(QCPHandle<QCPLegend>(mPlot->legend)));
+    QVERIFY(!mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(iv)));
+    QCOMPARE(mPlot->legend->itemCount(), 0);
+}
+
 // A plain legend row paints the intervals' icon from a recording of its own, boxed by the unit
 // square, and not from the bars: the icon is drawn even with no data at all.
 void TestIntervals::theLegendIconIsRecorded()
@@ -1922,7 +1938,7 @@ void TestIntervals::theLegendIconIsRecorded()
     auto* intervals = mPlot->add<QCPIntervals>(&layout).get();
     mPlot->legend->setVisible(true);
     mPlot->legend->clearItems();
-    mPlot->legend->addItem(std::make_unique<QCPPlottableLegendItem>(mPlot->legend, intervals));
+    QVERIFY(mPlot->legend->addItem(std::make_unique<QCPPlottableLegendItem>(mPlot->legend, intervals)));
     [[maybe_unused]] const QPixmap painted = mPlot->toPixmap(300, 200);
     const QCPDrawList& icon = intervals->mCore.iconRecordedList();
     QVERIFY2(!icon.commands.empty(), "the legend icon was not recorded");
@@ -1970,7 +1986,8 @@ void TestIntervals::theLegendIconKeepsTheAntialiasingSetting()
         intervals->setAntialiased(antialiased);
         plot.legend->setVisible(true);
         plot.legend->clearItems();
-        plot.legend->addItem(std::make_unique<QCPPlottableLegendItem>(plot.legend, intervals));
+        QCP_CHECK(plot.legend->addItem(std::make_unique<QCPPlottableLegendItem>(plot.legend, intervals)),
+                  "the legend cannot take a row for the intervals");
         return blendedIconPixels(plot, fill);
     };
     QCOMPARE(blended(false), 0);

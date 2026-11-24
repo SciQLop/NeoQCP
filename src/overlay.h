@@ -59,7 +59,7 @@ signals:
 protected:
     void applyDefaultAntialiasingHint(QCPPainter* painter) const override;
     void draw(QCPPainter* painter) override;
-    double selectTest(const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] double selectTest(const QPointF& pos, bool onlySelectable,
                       QVariant* details = nullptr) const override;
     void mousePressEvent(QMouseEvent* event, const QVariant& details) override;
 

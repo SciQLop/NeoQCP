@@ -77,20 +77,20 @@ protected:
     double mTickOrigin;
 
     // introduced virtual methods:
-    virtual double getTickStep(const QCPRange& range);
-    virtual int getSubTickCount(double tickStep);
-    virtual QString getTickLabel(double tick, const QLocale& locale, QChar formatChar,
+    [[nodiscard]] virtual double getTickStep(const QCPRange& range);
+    [[nodiscard]] virtual int getSubTickCount(double tickStep);
+    [[nodiscard]] virtual QString getTickLabel(double tick, const QLocale& locale, QChar formatChar,
                                  int precision);
-    virtual QVector<double> createTickVector(double tickStep, const QCPRange& range);
-    virtual QVector<double> createSubTickVector(int subTickCount, const QVector<double>& ticks);
-    virtual QVector<QString> createLabelVector(const QVector<double>& ticks, const QLocale& locale,
+    [[nodiscard]] virtual QVector<double> createTickVector(double tickStep, const QCPRange& range);
+    [[nodiscard]] virtual QVector<double> createSubTickVector(int subTickCount, const QVector<double>& ticks);
+    [[nodiscard]] virtual QVector<QString> createLabelVector(const QVector<double>& ticks, const QLocale& locale,
                                                QChar formatChar, int precision);
 
     // non-virtual methods:
     void trimTicks(const QCPRange& range, QVector<double>& ticks, bool keepOneOutlier) const;
-    double pickClosest(double target, const QVector<double>& candidates) const;
-    double getMantissa(double input, double* magnitude = nullptr) const;
-    double cleanMantissa(double input) const;
+    [[nodiscard]] double pickClosest(double target, const QVector<double>& candidates) const;
+    [[nodiscard]] double getMantissa(double input, double* magnitude = nullptr) const;
+    [[nodiscard]] double cleanMantissa(double input) const;
 
 private:
     Q_DISABLE_COPY(QCPAxisTicker)

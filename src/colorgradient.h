@@ -193,7 +193,7 @@ protected:
     bool mColorBufferInvalidated;
 
     // non-virtual methods:
-    bool stopsUseAlpha() const;
+    [[nodiscard]] bool stopsUseAlpha() const;
     void updateColorBuffer();
     //! One scanline through a value space's position map: the linear, log and scale-space rows.
     template <bool WithAlpha, typename Position>

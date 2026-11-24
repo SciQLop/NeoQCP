@@ -86,8 +86,8 @@ void QCPAxisBase::detachLinks()
         mLinkedAxes.clear();
         // Their systems' changed() is deferred past the loop: a slot may delete one of them.
         std::optional<QCPEmissionScope> scope;
-    if (defersEmissions())
-        scope.emplace(mParentPlot);
+        if (defersEmissions())
+            scope.emplace(mParentPlot);
         for (const QPointer<QCPAxisBase>& user : users)
             if (user)
             {

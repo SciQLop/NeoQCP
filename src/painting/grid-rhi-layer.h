@@ -43,7 +43,7 @@ public:
     bool hasContent() const { return !mDrawGroups.isEmpty(); }
 
     void invalidatePipeline();
-    bool ensurePipeline(QRhiRenderPassDescriptor* rpDesc, int sampleCount);
+    [[nodiscard]] bool ensurePipeline(QRhiRenderPassDescriptor* rpDesc, int sampleCount);
     void uploadResources(QRhiResourceUpdateBatch* updates,
                          const QSize& outputSize, float dpr,
                          bool isYUpInNDC);
@@ -56,7 +56,7 @@ public:
     // Test read-back accessors.
     const QVector<DrawGroup>& drawGroups() const { return mDrawGroups; }
     const QVector<float>& stagingVertices() const { return mStagingVertices; }
-    const UboParams* lastUboParams(QCPAxisRect* ar) const
+    [[nodiscard]] const UboParams* lastUboParams(QCPAxisRect* ar) const
     {
         auto it = mLastUboParams.constFind(ar);
         return it == mLastUboParams.constEnd() ? nullptr : &it.value();

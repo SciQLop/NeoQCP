@@ -316,7 +316,8 @@ QCPAxisRect::~QCPAxisRect()
             continue;
         if (plotGone())
             axis->mParentPlot = nullptr;
-        removeAxis(QCPHandle<QCPAxis>(axis.data()));
+        QCP_CHECK(removeAxis(QCPHandle<QCPAxis>(axis.data())),
+                  "the axis cannot leave the rect it belongs to");
     }
 }
 
@@ -449,10 +450,12 @@ void QCPAxisRect::parentPlotInitialized(QCustomPlot* parentPlot)
     for (QCPAxis* axis : axesRaw())
     {
         if (!axis->layer())
-            axis->setLayer(QLatin1String("axes"));
+            QCP_CHECK(axis->setLayer(QLatin1String("axes")),
+                      "the axis cannot join the axes layer");
         if (QCPGrid* grid = axis->gridRaw())
             if (!grid->layer())
-                grid->setLayer(QLatin1String("grid"));
+                QCP_CHECK(grid->setLayer(QLatin1String("grid")),
+                          "the grid cannot join the grid layer");
     }
     for (QCPLayerable* decoration : { static_cast<QCPLayerable*>(mTitle.data()),
                                       static_cast<QCPLayerable*>(mColorScale.data()) })
@@ -499,7 +502,8 @@ void QCPAxisRect::removeDrawables()
             continue;
         if (!plot || plot->isBeingDestroyed()) // a destroyed slot took the plot
             return;
-        static_cast<void>(plot->removePlottable(plottable));
+        QCP_CHECK(plot->removePlottable(plottable),
+                  "the plottable cannot leave the plot that owns it");
     }
     for (const QCPHandle<QCPItem>& item : bound)
     {
@@ -507,7 +511,7 @@ void QCPAxisRect::removeDrawables()
             continue;
         if (!plot || plot->isBeingDestroyed())
             return;
-        static_cast<void>(plot->removeItem(item));
+        QCP_CHECK(plot->removeItem(item), "the item cannot leave the plot that owns it");
     }
 }
 
@@ -1399,7 +1403,8 @@ QCPAxisRectOps<QCPAxisRect> QCPAxisRect::addInset(const QRectF& axisRatio)
     }
     inset->setThemedBackground(mParentPlot->backgroundBrush());
     QCPLayoutInset* layout = mInsetLayout;
-    static_cast<void>(layout->addElement(std::unique_ptr<QCPAxisRect>(inset), axisRatio));
+    QCP_CHECK(layout->addElement(std::unique_ptr<QCPAxisRect>(inset), axisRatio),
+              "the layout refuses its inset rect");
     layout->setInsetPlacement(layout->elementCount() - 1, QCPLayoutInset::ipInnerRect);
     return QCPAxisRectOps<QCPAxisRect>(inset);
 }
@@ -1457,7 +1462,8 @@ bool QCPAxisRect::makeOwnLayers(const QCPAxisRect* container)
             // Half an inset is worse than none: the layers made before the failure go too.
             for (QCPLayer* layer : made)
                 if (layer)
-                    (void)mParentPlot->removeLayer(QCPHandle<QCPLayer>(layer));
+                    QCP_CHECK(mParentPlot->removeLayer(QCPHandle<QCPLayer>(layer)),
+                              "the plot cannot remove a layer of the failed inset");
             qcp::reportMisuse(Q_FUNC_INFO,
                               "an inset cannot make its own layers: a layer of that name exists");
             return false;
@@ -1503,11 +1509,14 @@ void QCPAxisRect::removeOwnLayers()
     if (mOwnLayers.data)
         for (const QCPHandle<QCPLayerable>& child : mOwnLayers.data->children())
             if (child)
-                child->setLayer(qobject_cast<QCPItem*>(child.get()) ? QStringLiteral("annotations")
-                                                                    : QStringLiteral("main"));
+                QCP_CHECK(child->setLayer(qobject_cast<QCPItem*>(child.get())
+                                              ? QStringLiteral("annotations")
+                                              : QStringLiteral("main")),
+                          "the inset's child cannot leave the inset's layers");
     for (QCPLayer* layer : { mOwnLayers.axes.data(), mOwnLayers.data.data(), mOwnLayers.back.data() })
         if (layer)
-            (void)mParentPlot->removeLayer(QCPHandle<QCPLayer>(layer));
+            QCP_CHECK(mParentPlot->removeLayer(QCPHandle<QCPLayer>(layer)),
+                      "the plot cannot remove an inset's own layer");
     mOwnLayers = { };
 }
 

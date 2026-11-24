@@ -1043,7 +1043,8 @@ void QCPPlottable::setSystemRaw(QCPCoordinateSystem* system)
     // A plottable refused at construction registered nowhere. A later system that accepts it joins
     // the plot through the one path adoption uses: lists, legend row, graph list, colour scale.
     if (mSystem && !mRegisteredPlot && mParentPlot)
-        mParentPlot->registerJoinedPlottable(this);
+        QCP_CHECK(mParentPlot->registerJoinedPlottable(this),
+                  "the plottable cannot join its parent plot");
     update(); // the new frame's recording, then whatever follows an axis pair
     systemDidChange();
     qcpEmit(this, mParentPlot, &QCPPlottable::systemChanged, mSystem.get());
@@ -1457,10 +1458,11 @@ void QCPPlottable::setWantsLegend(bool wants)
     mWantsLegend = wants;
     if (mGroup)
         mRowOnLeave = wants;
-    else if (wants)
-        addToLegend();
-    else
-        removeFromLegend();
+    else if (wants && mParentPlot && mParentPlot->legend)
+        QCP_CHECK(addToLegend(), "the plottable cannot join the plot's legend");
+    else if (mParentPlot && mParentPlot->legend
+             && mParentPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(this)))
+        QCP_CHECK(removeFromLegend(), "the plottable cannot leave the plot's legend");
     qcpEmit(this, mParentPlot, &QCPPlottable::wantsLegendChanged, mWantsLegend);
 }
 
@@ -1784,7 +1786,7 @@ void setLayer(QCPLayerable& layerable, const QString& layerName)
 {
     QCustomPlot* plot = layerable.parentPlot();
     QCP_CHECK_OR_RETURN(plot && plot->layer(layerName), "no layer of that name in the plot");
-    layerable.setLayer(layerName);
+    QCP_CHECK(layerable.setLayer(layerName), "the layerable cannot join the layer it was given");
 }
 
 void setAxes(QCPPlottable& plottable, const QCPHandle<QCPAxis>& keyAxis,

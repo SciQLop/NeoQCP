@@ -160,18 +160,18 @@ void QCPItemAnchor::detachChildren(bool keepPixelPosition)
     const QSet<QCPItemPosition*> childrenX = mChildrenX;
     for (QCPItemPosition* child : childrenX)
     {
+        // This acts back on this anchor and the child removes itself from mChildrenX.
         if (child->parentAnchorXRaw() == this)
-            child->setParentAnchorX(
-                nullptr, keepPixelPosition); // this acts back on this anchor and the child removes
-                                             // itself from mChildrenX
+            QCP_CHECK(child->setParentAnchorX(nullptr, keepPixelPosition),
+                      "a child anchor cannot let go of its parent anchor");
     }
     const QSet<QCPItemPosition*> childrenY = mChildrenY;
     for (QCPItemPosition* child : childrenY)
     {
+        // This acts back on this anchor and the child removes itself from mChildrenY.
         if (child->parentAnchorYRaw() == this)
-            child->setParentAnchorY(
-                nullptr, keepPixelPosition); // this acts back on this anchor and the child removes
-                                             // itself from mChildrenY
+            QCP_CHECK(child->setParentAnchorY(nullptr, keepPixelPosition),
+                      "a child anchor cannot let go of its parent anchor");
     }
 }
 
@@ -341,7 +341,7 @@ QCPItemPosition::QCPItemPosition(QCPItem* parentItem, const QString& name)
 void QCPItemPosition::detachFromParent()
 {
     if (mParentAnchorX || mParentAnchorY)
-        setParentAnchor(nullptr, false);
+        QCP_CHECK(setParentAnchor(nullptr, false), "the position cannot let go of its parent anchor");
 }
 
 QCPItemPosition::~QCPItemPosition()
@@ -356,12 +356,14 @@ QCPItemPosition::~QCPItemPosition()
     for (QCPItemPosition* child : mChildrenX.values())
     {
         if (child->parentAnchorXRaw() == this)
-            child->setParentAnchorX(nullptr, false); // the child leaves mChildrenX by itself
+            QCP_CHECK(child->setParentAnchorX(nullptr, false),
+                      "a dying position cannot let go of a child"); // the child leaves mChildrenX
     }
     for (QCPItemPosition* child : mChildrenY.values())
     {
         if (child->parentAnchorYRaw() == this)
-            child->setParentAnchorY(nullptr, false); // the child leaves mChildrenY by itself
+            QCP_CHECK(child->setParentAnchorY(nullptr, false),
+                      "a dying position cannot let go of a child"); // the child leaves mChildrenY
     }
     // unregister as child in parent:
     if (mParentAnchorX)
@@ -2104,8 +2106,10 @@ QCPItemPositionOps QCPItemPositionOps::setParentAnchor(const QCPItemAnchorOps& a
     this->change(
         [&](QCPItemPosition& position)
         {
-            position.setParentAnchorX(raw, keepPixelPosition);
-            position.setParentAnchorY(raw, keepPixelPosition);
+            QCP_CHECK(position.setParentAnchorX(raw, keepPixelPosition),
+                      "the position cannot take that parent anchor");
+            QCP_CHECK(position.setParentAnchorY(raw, keepPixelPosition),
+                      "the position cannot take that parent anchor");
         });
     return *this;
 }
@@ -2116,7 +2120,12 @@ QCPItemPositionOps QCPItemPositionOps::setParentAnchorX(const QCPItemAnchorOps& 
     if (refuses(anchor))
         return *this;
     QCPItemAnchor* raw = anchor.get();
-    this->change([&](QCPItemPosition& position) { position.setParentAnchorX(raw, keepPixelPosition); });
+    this->change(
+        [&](QCPItemPosition& position)
+        {
+            QCP_CHECK(position.setParentAnchorX(raw, keepPixelPosition),
+                      "the position cannot take that parent anchor");
+        });
     return *this;
 }
 
@@ -2126,7 +2135,12 @@ QCPItemPositionOps QCPItemPositionOps::setParentAnchorY(const QCPItemAnchorOps& 
     if (refuses(anchor))
         return *this;
     QCPItemAnchor* raw = anchor.get();
-    this->change([&](QCPItemPosition& position) { position.setParentAnchorY(raw, keepPixelPosition); });
+    this->change(
+        [&](QCPItemPosition& position)
+        {
+            QCP_CHECK(position.setParentAnchorY(raw, keepPixelPosition),
+                      "the position cannot take that parent anchor");
+        });
     return *this;
 }
 

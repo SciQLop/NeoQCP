@@ -110,8 +110,8 @@ protected:
     [[nodiscard]] QRectF anchorRect() const;
     void updateScaledPixmap(QRect finalRect = QRect(), bool flipHorz = false,
                             bool flipVert = false);
-    QRectF getFinalRect(bool* flippedHorz = nullptr, bool* flippedVert = nullptr) const;
-    QPen mainPen() const;
+    [[nodiscard]] QRectF getFinalRect(bool* flippedHorz = nullptr, bool* flippedVert = nullptr) const;
+    [[nodiscard]] QPen mainPen() const;
 };
 
 // The fluent handle of a QCPItemPixmap; see QCPItemOps for the subclass contract.

@@ -255,7 +255,7 @@ void QCPFillBetween::draw(QCPDrawContext& context) const
             row.b = qcp::fill::fillValue(*valueAxis, row.b);
         }
     if (valueAxis && valueAxis->scale().isLog())
-        (void)context.transform();
+        context.noteTransformDependency();
 
     const QBrush above = brush();
     const QBrush below = mBelowBrush ? *mBelowBrush : above;

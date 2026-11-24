@@ -164,6 +164,7 @@ private:
 
 QTEST_MAIN(Benchmark)
 #include "benchmark.moc"
+#include "misuse.h"
 
 ////////////////////////////////////////////////////////////////////
 /////// Benchmark Implementation
@@ -259,7 +260,7 @@ void Benchmark::QCPColorScale_Rescale8()
     // Offscreen row: one colour scale over 8 classic maps of 500x500. The rescale reads each
     // map's cached bounds (no cell scan: dataBounds is kept by setCell) and sets the scale range.
     auto* scale = new QCPColorScale(mPlot);
-    mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale)));
     const int n = 500;
     for (int m = 0; m < 8; ++m)
     {
@@ -572,7 +573,8 @@ void Benchmark::QCPItems_AddRemove10k()
     QBENCHMARK
     {
         addLineItems(mPlot, 10000, 100);
-        mPlot->clearItems();
+        const int itemsBefore = mPlot->itemCount();
+        QCOMPARE(mPlot->clearItems(), itemsBefore);
     }
 }
 
@@ -581,7 +583,8 @@ void Benchmark::QCPItems_AddRemove20k()
     QBENCHMARK
     {
         addLineItems(mPlot, 20000, 100);
-        mPlot->clearItems();
+        const int itemsBefore = mPlot->itemCount();
+        QCOMPARE(mPlot->clearItems(), itemsBefore);
     }
 }
 
@@ -634,7 +637,8 @@ void Benchmark::QCPItems_Clear10k()
     addLineItems(mPlot, 10000, 100);
     QBENCHMARK_ONCE
     {
-        mPlot->clearItems();
+        const int itemsBefore = mPlot->itemCount();
+        QCOMPARE(mPlot->clearItems(), itemsBefore);
     }
 }
 
@@ -660,7 +664,7 @@ void Benchmark::QCPItems_RemoveEach10k()
     QBENCHMARK_ONCE
     {
         for (int index : order)
-            mPlot->removeItem(QCPHandle<QCPItem>(items[index]));
+            QVERIFY(mPlot->removeItem(QCPHandle<QCPItem>(items[index])));
     }
 }
 
@@ -809,7 +813,7 @@ void Benchmark::QCPAxisRects_Stack8_Replot()
     for (int i = 0; i < 8; ++i)
     {
         auto* rect = new QCPAxisRect(mPlot);
-        mPlot->plotLayout()->addElement(i, 0, std::unique_ptr<QCPAxisRect>(rect));
+        QVERIFY(mPlot->plotLayout()->addElement(i, 0, std::unique_ptr<QCPAxisRect>(rect)));
         mPlot->addGraph(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft))->setData(x, y);
         rects.append(rect);
     }
@@ -865,7 +869,7 @@ void Benchmark::QCPPlots_Stack8_Aligned_Replot()
         members.append(plot->axisRect());
         plots.push_back(std::move(plot));
     }
-    QCPAlignmentGroup::create(members);
+    QVERIFY(QCPAlignmentGroup::create(members));
     qApp->processEvents();
     // Two passes per plot settle the shared edges before the timed replots.
     for (int round = 0; round < 2; ++round)
@@ -956,7 +960,8 @@ void Benchmark::QCPItems_FirstFrame10k()
     {
         addLineItems(mPlot, 10000, 100);
         mPlot->replot(QCustomPlot::rpImmediateRefresh);
-        mPlot->clearItems();
+        const int itemsBefore = mPlot->itemCount();
+        QCOMPARE(mPlot->clearItems(), itemsBefore);
     }
 }
 
@@ -974,7 +979,8 @@ void Benchmark::QCPItems_DragOne10k()
         dragged->end->setCoords(x + 0.01, 0.8);
         mPlot->replot(QCustomPlot::rpImmediateRefresh);
     }
-    mPlot->clearItems();
+    const int itemsBefore = mPlot->itemCount();
+    QCOMPARE(mPlot->clearItems(), itemsBefore);
 }
 
 namespace
@@ -1003,7 +1009,8 @@ void Benchmark::QCPItems_RestyleAll10k()
             line->setPen(pen);
         mPlot->replot(QCustomPlot::rpImmediateRefresh);
     }
-    mPlot->clearItems();
+    const int itemsBefore = mPlot->itemCount();
+    QCOMPARE(mPlot->clearItems(), itemsBefore);
 }
 
 void Benchmark::QCPItems_Pan10k()
@@ -1565,8 +1572,8 @@ void Benchmark::QCPGraph_FillToGraphPan10k()
     }
     owner->setData(keys, ownerValues);
     partner->setData(keys, partnerValues);
-    mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(owner), QCPHandle<QCPGraph>(partner),
-                                  { .brush = QBrush(QColor(0, 0, 255, 80)) });
+    QVERIFY(mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(owner), QCPHandle<QCPGraph>(partner),
+                                  { .brush = QBrush(QColor(0, 0, 255, 80)) }));
     mPlot->xAxis->setRange(50, 51);
     mPlot->yAxis->setRange(0, 1);
     mPlot->replot();
@@ -1595,7 +1602,7 @@ void Benchmark::QCPGraph_Standard()
                                   std::vector<double>(y1.begin(), y1.end()),
                                   std::vector<double>(y2.begin(), y2.end()),
                                   std::vector<double>(y3.begin(), y3.end())});
-    mg->setComponentFill(0, 0.0, QBrush(QColor(100, 0, 0, 100)));
+    QVERIFY(mg->setComponentFill(0, 0.0, QBrush(QColor(100, 0, 0, 100))));
     mPlot->rescaleAxes();
     mPlot->xAxis->scaleRange(0.7, mPlot->xAxis->range().center());
 
@@ -1890,7 +1897,7 @@ void Benchmark::QCPGraph_UserSystem100k()
 {
     mPlot->plotLayout()->clear();
     auto* rect = new BenchSkewRect(mPlot);
-    mPlot->plotLayout()->addElement(0, 0, std::unique_ptr<BenchSkewRect>(rect));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 0, std::unique_ptr<BenchSkewRect>(rect)));
     rect->axis(QCPAxis::atBottom)->setRange(0, 100000);
     rect->axis(QCPAxis::atLeft)->setRange(-1.5, 1.5);
 
@@ -2981,7 +2988,8 @@ QCPPolarArea* benchPolarPlot(QCustomPlot* plot)
 {
     plot->plotLayout()->clear();
     auto* area = new QCPPolarArea(plot);
-    plot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QCP_CHECK(plot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)),
+              "the layout cannot take the element");
     QCPPolarAxisAngular* angular = area->angularAxis();
     angular->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);

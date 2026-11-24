@@ -72,23 +72,23 @@ public:
     ~QCPCoordinateSystem() override;
 
     //! The area whose geometry this system maps in.
-    QCPHandle<QCPArea> area() const;
+    [[nodiscard]] QCPHandle<QCPArea> area() const;
 
     //! The axis the system's first data coordinate grows along.
-    QCPHandle<QCPAxisBase> keyAxis() const;
+    [[nodiscard]] QCPHandle<QCPAxisBase> keyAxis() const;
 
     //! The axis the system's second data coordinate grows along.
-    QCPHandle<QCPAxisBase> valueAxis() const;
+    [[nodiscard]] QCPHandle<QCPAxisBase> valueAxis() const;
 
     //! Whether \a axis is one of the two this system maps through.
-    bool usesAxis(const QCPAxisBase* axis) const;
+    [[nodiscard]] bool usesAxis(const QCPAxisBase* axis) const;
 
     //! The frame to map data with and to map pixels back; taken once per paint, not per point.
-    virtual QCPTransform transform() const = 0;
+    [[nodiscard]] virtual QCPTransform transform() const = 0;
     //! The pixels this system draws in: the buffers, the damage and the GPU scissor use it.
-    virtual QRect clipRect() const = 0;
+    [[nodiscard]] virtual QRect clipRect() const = 0;
     //! The painter's clip: the rect by default, a shape where the system has one.
-    virtual QPainterPath clipPath() const;
+    [[nodiscard]] virtual QPainterPath clipPath() const;
     /*!
       Whether \ref clipPath() says more than \ref clipRect(). The painter clips through the path
       where it does; the GPU keeps the bounding rect as its scissor, so only the painter content
@@ -97,17 +97,17 @@ public:
     [[nodiscard]] virtual bool clipsToPath() const;
     //! Whether \a pixel can hit what this system draws; true while the frame is unusable, so a
     //! stale recording never swallows a click.
-    virtual bool contains(QPointF pixel) const;
+    [[nodiscard]] virtual bool contains(QPointF pixel) const;
     //! The frame a legend icon replays a recording through.
-    virtual QCPTransform iconTransform(const QCPDataBox& box, const QRectF& rect) const;
+    [[nodiscard]] virtual QCPTransform iconTransform(const QCPDataBox& box, const QRectF& rect) const;
     //! The key range a recording stays good for, and the resolution it was recorded at.
-    virtual QCPKeyWindow keyWindow() const;
+    [[nodiscard]] virtual QCPKeyWindow keyWindow() const;
     //! The kind of frame this system maps, without building it. The 2.x projections serve a
     //! cartesian frame; another kind resolves through its transform. The item index asks this once
     //! per item, so a subclass answers it from its own data.
     [[nodiscard]] virtual QCPTransform::Kind kind() const { return QCPTransform::Kind::Custom; }
     //! What can be drawn through this system; see QCP::Capability.
-    virtual QCP::Capabilities capabilities() const = 0;
+    [[nodiscard]] virtual QCP::Capabilities capabilities() const = 0;
 
     //! Bumped by every mapping change; a recording compares it before it replays.
     quint64 revision() const { return mRevision; }
@@ -118,7 +118,7 @@ public:
     [[nodiscard]] bool listens() const { return mChangedListeners > 0; }
 
     //! The plottables drawn through this system, in plot order.
-    QList<QCPPlottableOps<QCPPlottable>> plottables() const;
+    [[nodiscard]] QList<QCPPlottableOps<QCPPlottable>> plottables() const;
 
 signals:
     //! The mapping moved: a recording of it is stale.
@@ -148,7 +148,7 @@ protected:
     int mChangedListeners = 0;
 
     // The plottables raw: QCPAxisBase::plottables collects them per axis, so it reads this one (K8).
-    QList<QCPPlottable*> plottablesRaw() const;
+    [[nodiscard]] QList<QCPPlottable*> plottablesRaw() const;
     friend class QCPAxisBase;
 
 private:
@@ -174,11 +174,11 @@ class QCP_LIB_DECL QCPCartesianSystem : public QCPCoordinateSystem
 
 public:
     QCPTransform transform() const override;
-    QRect clipRect() const override;
-    bool contains(QPointF pixel) const override;
-    QCPKeyWindow keyWindow() const override;
+    [[nodiscard]] QRect clipRect() const override;
+    [[nodiscard]] bool contains(QPointF pixel) const override;
+    [[nodiscard]] QCPKeyWindow keyWindow() const override;
     [[nodiscard]] QCPTransform::Kind kind() const override { return QCPTransform::Kind::Cartesian; }
-    QCP::Capabilities capabilities() const override;
+    [[nodiscard]] QCP::Capabilities capabilities() const override;
 
 private:
     friend class QCPAxisRect;

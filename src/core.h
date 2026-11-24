@@ -374,15 +374,15 @@ public:
     // repaint the screen (that follows next turn).
     Q_INVOKABLE void settle();
     // overlay:
-    QCPHandle<QCPOverlay> overlay();
+    [[nodiscard]] QCPHandle<QCPOverlay> overlay();
     // grid GPU layer:
-    QCPGridRhiLayer* gridRhiLayer();
+    [[nodiscard]] QCPGridRhiLayer* gridRhiLayer();
     // Non-lazy accessor: returns the grid RHI layer only if it already exists and
     // never creates one. Safe to call from destructors (e.g. ~QCPAxis).
-    QCPGridRhiLayer* gridRhiLayerIfExists() const;
+    [[nodiscard]] QCPGridRhiLayer* gridRhiLayerIfExists() const;
     // True when the GPU grid layer draws \a axis' grid lines and tick marks on screen, so its
     // painter leaves them out: an axis of one of the plot's axis rects, not linked.
-    bool gridLayerDraws(const QCPAxis* axis);
+    [[nodiscard]] bool gridLayerDraws(const QCPAxis* axis);
     // When enabled, replot() does nothing while the widget is hidden after having
     // been shown at least once, avoiding wasted CPU painting into invisible paint
     // buffers. Never-shown widgets (offscreen rendering, tests) keep the classic
@@ -390,7 +390,7 @@ public:
     // visible replot repaints everything. Default: false (classic QCustomPlot
     // behavior, required for offscreen rendering).
     void setSkipReplotsWhenHidden(bool skip);
-    bool skipReplotsWhenHidden() const;
+    [[nodiscard]] bool skipReplotsWhenHidden() const;
     // Whether a layer culls its items through its spatial index (default true). Off: every item is
     // drawn and hit tested, which is what the randomized tests compare against. Items opt out
     // themselves by returning no data extent.
@@ -436,11 +436,11 @@ public:
     [[nodiscard]] qcp::HandleFor<QCPPlottable> plottable();
     [[nodiscard]] bool removePlottable(const QCPHandle<QCPPlottable>& plottable);
     Q_INVOKABLE [[nodiscard]] bool removePlottable(int index);
-    Q_INVOKABLE int clearPlottables();
+    [[nodiscard]] Q_INVOKABLE int clearPlottables();
     [[nodiscard]] int plottableCount() const;
     // plottable groups: one legend row for several plottables (QCPPlottableGroup)
-    qcp::HandleFor<QCPPlottableGroup> addPlottableGroup(const QString& name);
-    bool removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group);
+    [[nodiscard]] qcp::HandleFor<QCPPlottableGroup> addPlottableGroup(const QString& name);
+    [[nodiscard]] bool removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group);
     [[nodiscard]] QList<qcp::HandleFor<QCPPlottableGroup>> plottableGroups() const;
     [[nodiscard]] QList<QCPPlottableOps<QCPPlottable>> selectedPlottables() const;
     template <class PlottableType>
@@ -495,11 +495,11 @@ public:
     // waterfall ones included. addGraph returns the handle add<QCPGraph>() returns.
     [[nodiscard]] QCPGraphOps<QCPGraph> graph(int index) const;
     [[nodiscard]] QCPGraphOps<QCPGraph> graph() const;
-    QCPGraphOps<QCPGraph, void> addGraph(const QCPHandle<QCPAxis>& keyAxis = nullptr,
+    [[nodiscard]] QCPGraphOps<QCPGraph, void> addGraph(const QCPHandle<QCPAxis>& keyAxis = nullptr,
                                          const QCPHandle<QCPAxis>& valueAxis = nullptr);
     [[nodiscard]] bool removeGraph(const QCPHandle<QCPGraph>& graph);
     Q_INVOKABLE [[nodiscard]] bool removeGraph(int index);
-    Q_INVOKABLE int clearGraphs();
+    [[nodiscard]] Q_INVOKABLE int clearGraphs();
     [[nodiscard]] int graphCount() const;
     [[nodiscard]] QList<QCPGraphOps<QCPGraph>> selectedGraphs() const;
 
@@ -508,7 +508,7 @@ public:
     [[nodiscard]] qcp::HandleFor<QCPItem> item() const;
     [[nodiscard]] bool removeItem(const QCPHandle<QCPItem>& item);
     Q_INVOKABLE [[nodiscard]] bool removeItem(int index);
-    Q_INVOKABLE int clearItems();
+    [[nodiscard]] Q_INVOKABLE int clearItems();
     [[nodiscard]] int itemCount() const;
     [[nodiscard]] QList<QCPItemOps<QCPItem>> selectedItems() const;
     template <class ItemType>
@@ -522,8 +522,8 @@ public:
     [[nodiscard]] QCPHandle<QCPLayer> layer(const QString& name) const;
     [[nodiscard]] QCPHandle<QCPLayer> layer(int index) const;
     [[nodiscard]] QCPHandle<QCPLayer> currentLayer() const;
-    bool setCurrentLayer(const QString& name);
-    bool setCurrentLayer(const QCPHandle<QCPLayer>& layer);
+    [[nodiscard]] bool setCurrentLayer(const QString& name);
+    [[nodiscard]] bool setCurrentLayer(const QCPHandle<QCPLayer>& layer);
     [[nodiscard]] int layerCount() const;
     [[nodiscard]] bool addLayer(const QString& name,
                                             const QCPHandle<QCPLayer>& otherLayer = nullptr,
@@ -744,7 +744,7 @@ protected:
     // committed — a window where every pending source was superseded is a
     // no-op and must not force a replot.
     void commitPendingData();
-    bool commitEveryPendingSource();
+    [[nodiscard]] bool commitEveryPendingSource();
     // Bumped by every layer mark; a replot reaching a layer in its draw loop records the current
     // one.
     quint64 mPaintGeneration = 0;
@@ -758,7 +758,7 @@ protected:
     void scheduleRepaint();
     void keepNotificationLayerOnTop();
     [[nodiscard]] bool replotDeferredWhileHidden() const;
-    bool remarkLayersDirtiedAfterDraw();
+    [[nodiscard]] bool remarkLayersDirtiedAfterDraw();
     bool mSkipReplotsWhenHidden = false;
     bool mItemIndexing = true;
     bool mWasShown = false;
@@ -796,7 +796,7 @@ protected:
     bool mDeliveringReplotSignal = false; // a replot() from its slot is ignored, as in 2.x
     // reimplemented virtual methods:
     virtual QSize minimumSizeHint() const override;
-    virtual QSize sizeHint() const override;
+    [[nodiscard]] virtual QSize sizeHint() const override;
     void initialize(QRhiCommandBuffer* cb) override;
     void render(QRhiCommandBuffer* cb) override;
     void releaseResources() override;
@@ -807,7 +807,7 @@ protected:
                            const QSize& outputSize);
     virtual void resizeEvent(QResizeEvent* event) override;
     virtual void moveEvent(QMoveEvent* event) override;
-    bool eventFilter(QObject* watched, QEvent* event) override;
+    [[nodiscard]] bool eventFilter(QObject* watched, QEvent* event) override;
     virtual void showEvent(QShowEvent* event) override;
     virtual void hideEvent(QHideEvent* event) override;
     virtual void mouseDoubleClickEvent(QMouseEvent* event) override;
@@ -817,10 +817,10 @@ protected:
     virtual void wheelEvent(QWheelEvent* event) override;
     virtual void keyPressEvent(QKeyEvent* event) override;
     virtual void keyReleaseEvent(QKeyEvent* event) override;
-    virtual bool event(QEvent* event) override;
-    bool handleInScope(QEvent* event);
-    bool handleEvent(QEvent* event);
-    bool offerKey(QKeyEvent* event, void (QCustomPlot::*signal)(QKeyEvent*));
+    [[nodiscard]] virtual bool event(QEvent* event) override;
+    [[nodiscard]] bool handleInScope(QEvent* event);
+    [[nodiscard]] bool handleEvent(QEvent* event);
+    [[nodiscard]] bool offerKey(QKeyEvent* event, void (QCustomPlot::*signal)(QKeyEvent*));
 
     // introduced methods:
     struct AntialiasingState
@@ -830,18 +830,18 @@ protected:
 
     void notifyAntialiasing(const AntialiasingState& before);
     void updateGestureInput();
-    bool touchEvent(QTouchEvent* event);
+    [[nodiscard]] bool touchEvent(QTouchEvent* event);
     void forwardTouchAsMouse(QEvent::Type type, const QEventPoint& point, const QTouchEvent* touch);
     void releaseAsClick(QMouseEvent* event);
     void emitClickSignal(QMouseEvent* event);
     void emitDoubleClickSignal(QCPLayerable* clicked, const QVariant& details, QMouseEvent* event);
-    bool emitReplotSignal(void (QCustomPlot::*signal)());
+    [[nodiscard]] bool emitReplotSignal(void (QCustomPlot::*signal)());
     void releaseDrag(QMouseEvent* event);
     void clearGrabOf(const QCPLayerable* layerable);
     void grabIfOurs(QCPLayerable* layerable, const QVariant& details);
     void announceUserSelection();
     void pinchStep(const QEventPoint& a, const QEventPoint& b);
-    QPointF touchPosition(const QEventPoint& point) const;
+    [[nodiscard]] QPointF touchPosition(const QEventPoint& point) const;
 
     struct TouchState
     {
@@ -850,7 +850,7 @@ protected:
         QHash<int, QPointF> positions; // each finger's position after the previous event
     } mTouch;
 
-    bool nativeGestureEvent(QNativeGestureEvent* event);
+    [[nodiscard]] bool nativeGestureEvent(QNativeGestureEvent* event);
 
     // introduced virtual methods:
     virtual void draw(QCPPainter* painter);
@@ -868,18 +868,18 @@ protected:
     Q_SLOT virtual void processPointSelection(QMouseEvent* event);
 
     // non-virtual methods:
-    bool registerPlottable(QCPPlottable* plottable);
-    bool registerGraph(QCPGraph* graph);
+    [[nodiscard]] bool registerPlottable(QCPPlottable* plottable);
+    [[nodiscard]] bool registerGraph(QCPGraph* graph);
     //! Registers a plottable that joins a frame after construction (a refused one that setSystem()
     //! accepts later, or an adopted one): the one path both go through.
-    bool registerJoinedPlottable(QCPPlottable* plottable);
+    [[nodiscard]] bool registerJoinedPlottable(QCPPlottable* plottable);
     //! Takes \a plottable out of every list, its group and the legend; safe to call twice.
-    QPointer<QCPPlottableGroup> unlistPlottable(QCPPlottable* plottable);
+    [[nodiscard]] QPointer<QCPPlottableGroup> unlistPlottable(QCPPlottable* plottable);
     void plottableDestroyed(QCPPlottable* plottable);
     void deletePlottable(QCPPlottable* plottable);
-    int deleteAllItems();
+    [[nodiscard]] int deleteAllItems();
     void releaseCompositeResources();
-    bool registerItem(QCPItem* item);
+    [[nodiscard]] bool registerItem(QCPItem* item);
     // The first of axisRects() in layout order, without building the list (it is called per item).
     [[nodiscard]] QCPAxisRect* firstAxisRect() const;
     // Raw views for the library's hot paths: the public getters hand out handles, and a QPointer
@@ -901,27 +901,27 @@ protected:
     //! A full axis rect the way the constructor makes the default one: four axes on the axes layer,
     //! their grids on the grid layer, the rect on the background layer, themed and with the default
     //! inset-layout margins. The grid and the constructor both build through here (C9).
-    QCPAxisRect* createAxisRect();
+    [[nodiscard]] QCPAxisRect* createAxisRect();
     void deleteLooseElements();
     void deleteUnlistedItems();
-    QCPTheme* ownedTheme();
+    [[nodiscard]] QCPTheme* ownedTheme();
     void updateLayerIndices() const;
-    bool deselectAllExcept(const QCPLayerable* kept);
-    QCPLayerable* layerableAt(const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] bool deselectAllExcept(const QCPLayerable* kept);
+    [[nodiscard]] QCPLayerable* layerableAt(const QPointF& pos, bool onlySelectable,
                               QVariant* selectionDetails = nullptr) const;
-    QList<QCPLayerable*> layerableListAt(const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] QList<QCPLayerable*> layerableListAt(const QPointF& pos, bool onlySelectable,
                                          QList<QVariant>* selectionDetails = nullptr) const;
     // The layerables a deselect pass must visit: raw, because a click at 10 000 items pays per
     // child (K8).
-    QList<QPointer<QCPLayerable>> guardedSelectedLayerables(const QList<QCPLayer*>& layers,
+    [[nodiscard]] QList<QPointer<QCPLayerable>> guardedSelectedLayerables(const QList<QCPLayer*>& layers,
                                                             const QCPLayerable* kept
                                                             = nullptr) const;
-    QList<QCPHit> hitsAt(const QPointF& pos, QCPHitAction action) const;
+    [[nodiscard]] QList<QCPHit> hitsAt(const QPointF& pos, QCPHitAction action) const;
     void drawBackground(QCPPainter* painter);
     void connectThemeSignal();
     void setupPaintBuffers();
-    QCPAbstractPaintBuffer* createPaintBuffer(const QString& layerName);
-    bool hasInvalidatedPaintBuffers();
+    [[nodiscard]] QCPAbstractPaintBuffer* createPaintBuffer(const QString& layerName);
+    [[nodiscard]] bool hasInvalidatedPaintBuffers();
     void ensureAtLeastOneBufferDirty();
     // Runs \a emission now if no emission scope of this plot is open, else when the outermost one
     // closes (or the innermost event scope, see QCPEmissionScope::Kind); skipped if \a sender is

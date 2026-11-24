@@ -80,7 +80,7 @@ public:
     }
 
 private:
-    double linearPosition(double v) const
+    [[nodiscard]] double linearPosition(double v) const
     {
         const double span = mRange.upper - mRange.lower;
         return span > 0 ? (v - mRange.lower) / span : 0.0;

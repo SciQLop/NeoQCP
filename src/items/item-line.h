@@ -88,7 +88,7 @@ protected:
     QCPLineEnding mHead, mTail;
 
     // non-virtual methods:
-    QPen mainPen() const;
+    [[nodiscard]] QPen mainPen() const;
 };
 
 // Positions: start, end (coordinates in the position's current type, see QCPItemOps).

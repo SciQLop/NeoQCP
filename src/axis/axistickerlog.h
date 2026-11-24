@@ -51,13 +51,13 @@ protected:
     double mLogBaseLnInv;
     bool mMantissaTicks = false;
 
-    QVector<double> createMantissaTickVector(const QCPRange& range) const;
+    [[nodiscard]] QVector<double> createMantissaTickVector(const QCPRange& range) const;
 
     // reimplemented virtual methods:
-    virtual int getSubTickCount(double tickStep) override;
-    virtual QVector<double> createTickVector(double tickStep,
+    [[nodiscard]] virtual int getSubTickCount(double tickStep) override;
+    [[nodiscard]] virtual QVector<double> createTickVector(double tickStep,
                                              const QCPRange& range) override;
-    virtual QVector<double> createSubTickVector(int subTickCount,
+    [[nodiscard]] virtual QVector<double> createSubTickVector(int subTickCount,
                                                 const QVector<double>& ticks) override;
 };
 

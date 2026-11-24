@@ -47,7 +47,7 @@ public:
 
     inline double sortKey() const { return key; }
 
-    inline static QCPStatisticalBoxData fromSortKey(double sortKey)
+    [[nodiscard]] inline static QCPStatisticalBoxData fromSortKey(double sortKey)
     {
         return QCPStatisticalBoxData(sortKey, 0, 0, 0, 0, 0);
     }
@@ -58,7 +58,7 @@ public:
 
     inline double mainValue() const { return median; }
 
-    inline QCPRange valueRange() const
+    [[nodiscard]] inline QCPRange valueRange() const
     {
         QCPRange result(minimum, maximum);
         for (double outlier : outliers)
@@ -173,13 +173,13 @@ public:
                  const QVector<double>& outliers = QVector<double>());
 
     // reimplemented virtual methods:
-    virtual QCPDataSelection selectTestRect(const QRectF& rect,
+    [[nodiscard]] virtual QCPDataSelection selectTestRect(const QRectF& rect,
                                             bool onlySelectable) const override;
-    virtual double selectTest(const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] virtual double selectTest(const QPointF& pos, bool onlySelectable,
                               QVariant* details = nullptr) const override;
-    virtual QCPRange getKeyRange(bool& foundRange,
+    [[nodiscard]] virtual QCPRange getKeyRange(bool& foundRange,
                                  QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
-    virtual QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
+    [[nodiscard]] virtual QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                                    const QCPRange& inKeyRange = QCPRange()) const override;
 
 signals:
@@ -211,8 +211,8 @@ protected:
     void recordSegment(QCPDrawContext& context, const QCPDataRange& segment, bool selected) const;
     void getVisibleDataBounds(QCPStatisticalBoxDataContainer::const_iterator& begin,
                               QCPStatisticalBoxDataContainer::const_iterator& end) const;
-    QRectF getQuartileBox(QCPStatisticalBoxDataContainer::const_iterator it) const;
-    QVector<QLineF>
+    [[nodiscard]] QRectF getQuartileBox(QCPStatisticalBoxDataContainer::const_iterator it) const;
+    [[nodiscard]] QVector<QLineF>
     getWhiskerBackboneLines(QCPStatisticalBoxDataContainer::const_iterator it) const;
 
     friend class QCustomPlot;

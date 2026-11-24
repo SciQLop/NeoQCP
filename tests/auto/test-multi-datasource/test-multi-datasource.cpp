@@ -172,7 +172,7 @@ void TestMultiDataSource::soaEmpty()
     QVERIFY(src.empty());
     QCOMPARE(src.columnCount(), 0);
     bool found = false;
-    src.keyRange(found);
+    QVERIFY(src.keyRange(found).size() == 0);
     QVERIFY(!found);
 }
 
@@ -513,7 +513,7 @@ void TestMultiDataSource::soaMismatchedColumnDegradesToEmpty()
     QCOMPARE(src.size(), 0);
     QCOMPARE(src.columnCount(), 0);
     bool found = true;
-    src.keyRange(found);
+    QVERIFY(src.keyRange(found).size() == 0);
     QVERIFY(!found);
 }
 

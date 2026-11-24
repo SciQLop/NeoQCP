@@ -745,8 +745,9 @@ QCPAxis::~QCPAxis()
     if (mParentPlot)
         if (auto* grl = mParentPlot->gridRhiLayerIfExists())
             grl->unregisterAxis(this);
-    if (QCPAxisRect* rect = axisRect())
-        rect->unlistAxis(this);
+    // removeAxis() unlists before it deletes, so only an axis still on its rect leaves it here.
+    if (QCPAxisRect* rect = axisRect(); rect && rect->axesRaw().contains(this))
+        QCP_CHECK(rect->unlistAxis(this), "the axis cannot leave the rect it belongs to");
     delete mAxisPainter;
     delete mGrid.get(); // here rather than in ~QObject, for a better defined deletion order
 }
@@ -765,7 +766,8 @@ QCPGridOps<QCPGrid> QCPAxis::grid() const
         mGrid = new QCPGrid(const_cast<QCPAxis*>(this));
         mGrid->setVisible(false);
         if (mParentPlot && mParentPlot->layer(QLatin1String("grid")))
-            mGrid->setLayer(QLatin1String("grid"));
+            QCP_CHECK(mGrid->setLayer(QLatin1String("grid")),
+                      "the grid cannot join the grid layer");
     }
     return qcp::makeHandle<QCPGridOps<QCPGrid>>(mGrid);
 }

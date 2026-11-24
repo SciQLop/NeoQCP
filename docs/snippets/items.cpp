@@ -25,7 +25,8 @@ DOC_SNIPPET(items_annotations, 600, 360)
     label->setPen(QPen(Qt::gray));
     label->setBrush(Qt::white);
     auto arrow = customPlot->add<QCPItemLine>();
-    arrow->start->setParentAnchor(label->left);
+    QCP_CHECK(arrow->start->setParentAnchor(label->left),
+              "the guide snippet's call was refused");
     arrow->end->setCoords(3.1, 1.0);
     arrow->setHead(QCPLineEnding::esSpikeArrow);
 
@@ -33,8 +34,10 @@ DOC_SNIPPET(items_annotations, 600, 360)
     note->position->setCoords(8.8, 0.95);
     note->setText("second peak");
     auto curve = customPlot->add<QCPItemCurve>();
-    curve->start->setParentAnchor(note->bottom);
-    curve->startDir->setParentAnchor(note->bottom);
+    QCP_CHECK(curve->start->setParentAnchor(note->bottom),
+              "the guide snippet's call was refused");
+    QCP_CHECK(curve->startDir->setParentAnchor(note->bottom),
+              "the guide snippet's call was refused");
     curve->startDir->setCoords(0, 50); // pixels below the text
     curve->end->setCoords(7.1, 0.53);
     curve->endDir->setCoords(7.9, 0.53);
@@ -57,13 +60,14 @@ DOC_SNIPPET(items_annotation, 600, 360)
     ax->xAxis().setRange(-3, 3);
     ax->yAxis()->setRange(-0.1, 1.2);
 
-    ax->annotation(
+    QCP_CHECK(ax->annotation(
         QCP::Data { 0.0, 1.0 },  // the target: the peak's tip
         QCP::Data { 1.2, 0.5 },  // the text: where the label sits
         QStringLiteral("the only peak"),
         { .connector = QCPConnector::elbow(-90, 180, 5_px), .pen = QPen(Qt::gray),
           .head = QCPLineEnding::esSpikeArrow, .shrink = 3_px,
-          .textStyle = { .brush = Qt::white, .padding = QMarginsF(6, 3, 6, 3) } });
+          .textStyle = { .brush = Qt::white, .padding = QMarginsF(6, 3, 6, 3) } }),
+    "the guide snippet's call was refused");
     // [/items_annotation]
 }
 
@@ -90,7 +94,8 @@ DOC_SNIPPET(items_tracer_bracket, 600, 360)
     tracer->setBrush(Qt::white);
     tracer->setSize(8);
     auto value = customPlot->add<QCPItemText>();
-    value->position->setParentAnchor(tracer->position);
+    QCP_CHECK(value->position->setParentAnchor(tracer->position),
+              "the guide snippet's call was refused");
     value->position->setCoords(10, -6); // 10 px right, 6 px up
     value->setPositionAlignment(Qt::AlignLeft | Qt::AlignBottom);
     value->setText("tracer at x = 12.5");
@@ -100,7 +105,8 @@ DOC_SNIPPET(items_tracer_bracket, 600, 360)
     bracket->right->setCoords(15, 1.2);
     bracket->setLength(12);
     auto bracketLabel = customPlot->add<QCPItemText>();
-    bracketLabel->position->setParentAnchor(bracket->center);
+    QCP_CHECK(bracketLabel->position->setParentAnchor(bracket->center),
+              "the guide snippet's call was refused");
     bracketLabel->position->setCoords(0, -6);
     bracketLabel->setPositionAlignment(Qt::AlignBottom | Qt::AlignHCenter);
     bracketLabel->setText("wave packet");

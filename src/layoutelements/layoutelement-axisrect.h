@@ -193,11 +193,11 @@ public:
 
     Qt::Orientations rangeZoom() const { return mRangeZoom; }
 
-    QCPAxisOps<QCPAxis> rangeDragAxis(Qt::Orientation orientation);
-    QCPAxisOps<QCPAxis> rangeZoomAxis(Qt::Orientation orientation);
-    QList<qcp::HandleFor<QCPAxis>> rangeDragAxes(Qt::Orientation orientation);
-    QList<qcp::HandleFor<QCPAxis>> rangeZoomAxes(Qt::Orientation orientation);
-    double rangeZoomFactor(Qt::Orientation orientation);
+    [[nodiscard]] QCPAxisOps<QCPAxis> rangeDragAxis(Qt::Orientation orientation);
+    [[nodiscard]] QCPAxisOps<QCPAxis> rangeZoomAxis(Qt::Orientation orientation);
+    [[nodiscard]] QList<qcp::HandleFor<QCPAxis>> rangeDragAxes(Qt::Orientation orientation);
+    [[nodiscard]] QList<qcp::HandleFor<QCPAxis>> rangeZoomAxes(Qt::Orientation orientation);
+    [[nodiscard]] double rangeZoomFactor(Qt::Orientation orientation);
 
     // setters:
     void setRangeDrag(Qt::Orientations orientations);
@@ -217,18 +217,18 @@ public:
     void setRangeZoomFactor(double factor);
 
     // non-property methods:
-    int axisCount(QCPAxis::AxisType type) const;
-    qcp::HandleFor<QCPAxis> axis(QCPAxis::AxisType type, int index = 0) const;
+    [[nodiscard]] int axisCount(QCPAxis::AxisType type) const;
+    [[nodiscard]] qcp::HandleFor<QCPAxis> axis(QCPAxis::AxisType type, int index = 0) const;
     // The rect's first bottom and left axes: the pair add<T>() binds a plottable to. Empty when the
     // rect has no axis of that side (removed, or not made yet): asking is not misuse.
-    qcp::HandleFor<QCPAxis> xAxis() const;
-    qcp::HandleFor<QCPAxis> yAxis() const;
-    QList<qcp::HandleFor<QCPAxis>> axes(QCPAxis::AxisTypes types) const;
-    QList<qcp::HandleFor<QCPAxis>> axes() const;
+    [[nodiscard]] qcp::HandleFor<QCPAxis> xAxis() const;
+    [[nodiscard]] qcp::HandleFor<QCPAxis> yAxis() const;
+    [[nodiscard]] QList<qcp::HandleFor<QCPAxis>> axes(QCPAxis::AxisTypes types) const;
+    [[nodiscard]] QList<qcp::HandleFor<QCPAxis>> axes() const;
     // The one mixed list: an axis rect can hold cartesian and polar axes, so it hands out plain
     // handles.
-    QList<QCPHandle<QCPAxisBase>> allAxes() const override;
-    QCPRatioTransform ratioTransform() const override;
+    [[nodiscard]] QList<QCPHandle<QCPAxisBase>> allAxes() const override;
+    [[nodiscard]] QCPRatioTransform ratioTransform() const override;
 
     // The handle form of a plottable constructor: the plottable belongs to this rect and is drawn
     // in the system of its bottom and left axes, or of \a key and \a value; the args are the
@@ -263,25 +263,25 @@ public:
     // takes \a options' brushes, components and name. Lines on another rect's axes, or on systems
     // that cannot fill to each other, are misuse: one report and an empty handle. Defined in
     // axisrect-shortcuts.h, after the fill exists.
-    QCPPlottableOps<QCPFillBetween, void> fillBetween(const QCPHandle<QCPGraph>& first,
+    [[nodiscard]] QCPPlottableOps<QCPFillBetween, void> fillBetween(const QCPHandle<QCPGraph>& first,
                                                       const QCPHandle<QCPGraph>& second,
                                                       const QCPFillOptions& options = { });
     // A text item at \a at, in whatever space \a at names, carrying \a text and \a style.
-    QCPItemTextOps<QCPItemText, void> text(QCP::Position at, const QString& text,
+    [[nodiscard]] QCPItemTextOps<QCPItemText, void> text(QCP::Position at, const QString& text,
                                            const QCPTextStyle& style = { });
     // The text at \a at joined to \a target by a connector, each end in its own space: one
     // annotation item, styled by \a options. Defined in axisrect-shortcuts.h, after the item
     // exists.
-    QCPItemOps<QCPItemAnnotation, void> annotation(QCP::Position target, QCP::Position at,
+    [[nodiscard]] QCPItemOps<QCPItemAnnotation, void> annotation(QCP::Position target, QCP::Position at,
                                                    const QString& text,
                                                    const QCPAnnotationOptions& options = { });
     // The built-in ellipse item between the corners \a a and \a b, each in its own space.
-    QCPItemEllipseOps<QCPItemEllipse, void> ellipse(QCP::Position a, QCP::Position b,
+    [[nodiscard]] QCPItemEllipseOps<QCPItemEllipse, void> ellipse(QCP::Position a, QCP::Position b,
                                                     const QCPShapeOptions& options = { });
     // The zoom indicator of \a inset: the box its ranges cover in this rect, and the connectors
     // that join the box to the inset's corners. A rect that is not an inset of this one is misuse:
     // one report and an empty handle. Defined in axisrect-shortcuts.h.
-    QCPItemOps<QCPItemZoomIndicator, void> zoomIndicator(const QCPHandle<QCPAxisRect>& inset,
+    [[nodiscard]] QCPItemOps<QCPItemZoomIndicator, void> zoomIndicator(const QCPHandle<QCPAxisRect>& inset,
                                                          const QCPShapeOptions& options = { });
 
     // A colour map of \a z over the grid of \a x and \a y, in one call: the ranges go through
@@ -300,9 +300,9 @@ public:
     QCPColorMap2Ops<QCPColorMap2, void> colorMap(const X& x, const Y& y, const Z& z,
                                                  const QCPColorMapOptions& options = { });
 
-    qcp::HandleFor<QCPAxis> addAxis(QCPAxis::AxisType type);
-    QList<qcp::HandleFor<QCPAxis>> addAxes(QCPAxis::AxisTypes types);
-    bool removeAxis(const QCPHandle<QCPAxis>& axis);
+    [[nodiscard]] qcp::HandleFor<QCPAxis> addAxis(QCPAxis::AxisType type);
+    [[nodiscard]] QList<qcp::HandleFor<QCPAxis>> addAxes(QCPAxis::AxisTypes types);
+    [[nodiscard]] bool removeAxis(const QCPHandle<QCPAxis>& axis);
 
     void zoom(const QRectF& pixelRect);
     void zoom(const QRectF& pixelRect, const QList<QCPHandle<QCPAxis>>& affectedAxes);
@@ -313,13 +313,13 @@ public:
     // The rect framed by four visible axes: the top and right ones follow the bottom and left
     // ones and show no tick labels. \a options takes the ticks or the grid away.
     void setFrame(QCPFrameOptions options = { });
-    QList<QCPPlottableOps<QCPPlottable>> plottables() const;
-    QList<QCPGraphOps<QCPGraph>> graphs() const;
-    QList<QCPItemOps<QCPItem>> items() const;
+    [[nodiscard]] QList<QCPPlottableOps<QCPPlottable>> plottables() const;
+    [[nodiscard]] QList<QCPGraphOps<QCPGraph>> graphs() const;
+    [[nodiscard]] QList<QCPItemOps<QCPItem>> items() const;
     //! The colour scale this rect owns and places in its margin, made on first call. It is visible
     //! exactly while a plottable colours through it. A plottable given its own scale, or none,
     //! with setColorScale() never joins it.
-    QCPColorScaleOps<QCPColorScale> colorScale();
+    [[nodiscard]] QCPColorScaleOps<QCPColorScale> colorScale();
 
     //! The space between the data rect and the colour bar this rect places, 8 pixels in a new rect.
     //! Zero puts the bar flush against the axes, as 2.x drew it.
@@ -346,7 +346,7 @@ public:
     //! A new rect drawn inside this one, its data rect placed at \a axisRatio of this rect's data
     //! rect ((0, 0) top left), with its own four axes, drawn above everything of this rect. It
     //! follows this rect and goes with it.
-    QCPAxisRectOps<QCPAxisRect> addInset(const QRectF& axisRatio);
+    [[nodiscard]] QCPAxisRectOps<QCPAxisRect> addInset(const QRectF& axisRatio);
 
     //! Whether addInset() made this rect (it has layers of its own and is not a cell of a grid).
     [[nodiscard]] bool isInset() const { return mIsInset; }
@@ -378,7 +378,7 @@ public:
 
     // reimplemented virtual methods:
     virtual void updateLayout(UpdatePhase phase) override;
-    virtual int calculateAutoMargin(QCP::MarginSide side) override;
+    [[nodiscard]] virtual int calculateAutoMargin(QCP::MarginSide side) override;
 
 signals:
     void rangeDragChanged(Qt::Orientations rangeDrag);
@@ -392,7 +392,7 @@ protected:
 
     //! Reports the first entry of \a axes that names nothing, and answers true: every list a
     //! setter takes is checked whole before anything is stored.
-    static bool refuseRangeAxes(const QList<QCPHandle<QCPAxis>>& axes);
+    [[nodiscard]] static bool refuseRangeAxes(const QList<QCPHandle<QCPAxis>>& axes);
     void forgetRangeAxis(const QCPAxis* axis);
 
     // property members:
@@ -447,7 +447,7 @@ protected:
     void removeDrawables();
     //! Gives \a element and everything under it no parent plot: the plot they name is gone.
     static void forgetParentPlot(QCPLayoutElement* element);
-    QList<QCPAxisBase*> allAxesRaw() const override;
+    [[nodiscard]] QList<QCPAxisBase*> allAxesRaw() const override;
     void updateAxesOffset(QCPAxis::AxisType type);
     void zoomAxesAt(const QPointF& pos, double horizontalFactor, double verticalFactor);
     void markAffectedLayersDirty(bool invalidate = false) override;
@@ -476,27 +476,27 @@ private:
     void placeBelowTheLowerLine(QCPFillBetween& fill, const QCPGraph& first,
                                 const QCPGraph& second) const;
     // The rect's own scale while at least one user colours through it, otherwise null.
-    QCPColorScale* usedColorScale() const;
+    [[nodiscard]] QCPColorScale* usedColorScale() const;
     // The width a vertical scale takes in the margin, or the height of a horizontal one.
-    int colorScaleExtent() const;
+    [[nodiscard]] int colorScaleExtent() const;
     void placeColorScale();
     // The height the title takes in the top margin, its own margins included; 0 without one.
-    int titleExtent() const;
+    [[nodiscard]] int titleExtent() const;
     void styleTitle();
     void placeTitle();
     // Gives an inset its own layers above \a container's own (an inset of an inset) or above every
     // inset's, and moves its rect, grids and axes there. False, with nothing left behind, when a
     // layer of that name already exists.
-    bool makeOwnLayers(const QCPAxisRect* container);
+    [[nodiscard]] bool makeOwnLayers(const QCPAxisRect* container);
 
     // The topmost of an inset's own layers.
     QCPLayer* ownTopLayer() const { return mOwnLayers.axes.data(); }
 
     // The topmost layer of this rect's inset subtree: its own, and those of the insets nested in
     // it.
-    QCPLayer* subtreeTopLayer() const;
+    [[nodiscard]] QCPLayer* subtreeTopLayer() const;
     // Where a rect's own title and colour scale go: an inset's axes layer, the plot's otherwise.
-    QCPLayer* decorationLayer() const;
+    [[nodiscard]] QCPLayer* decorationLayer() const;
     void removeOwnLayers();
 
     // Where a plottable or an item added to this rect goes: its own data layer, if it has one.
@@ -506,17 +506,17 @@ private:
     void colorScaleUsersChanged();
     // The axes raw, for the rect's own layout and range passes (K8): the public lists hand out
     // handles.
-    QList<QCPAxis*> axesRaw(QCPAxis::AxisTypes types) const;
-    QList<QCPAxis*> axesRaw() const;
+    [[nodiscard]] QList<QCPAxis*> axesRaw(QCPAxis::AxisTypes types) const;
+    [[nodiscard]] QList<QCPAxis*> axesRaw() const;
     // The axes of that orientation a drag (or zoom) moves: the explicit set, or the default one.
-    QList<QCPAxis*> effectiveRangeAxes(bool drag, Qt::Orientation orientation) const;
-    QList<QCPHandle<QCPAxis>> rangeAxes(bool drag, Qt::Orientation orientation) const;
+    [[nodiscard]] QList<QCPAxis*> effectiveRangeAxes(bool drag, Qt::Orientation orientation) const;
+    [[nodiscard]] QList<QCPHandle<QCPAxis>> rangeAxes(bool drag, Qt::Orientation orientation) const;
     // One axis per source: a listed source moves itself, otherwise the first listed axis linked
     // to it moves it through its own pixel motion.
-    QList<QCPAxis*> moveRepresentatives(const QList<QCPAxis*>& axes) const;
+    [[nodiscard]] QList<QCPAxis*> moveRepresentatives(const QList<QCPAxis*>& axes) const;
 
     // Takes axis out of mAxes and the plot's shortcuts, without deleting it. False if not listed.
-    bool unlistAxis(QCPAxis* axis);
+    [[nodiscard]] bool unlistAxis(QCPAxis* axis);
     // Afterwards the plottables' and items' axis pointers are null and nothing can find them.
     void markLayersUsingAxisDirty(const QCPAxis* axis);
     // Only the item layers: markAffectedLayersDirty() already covers plottables.

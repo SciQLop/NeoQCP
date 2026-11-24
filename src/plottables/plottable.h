@@ -68,7 +68,7 @@ public:
 
     QCPScatterStyle scatterStyle() const { return mScatterStyle; }
 
-    QCPScatterStyle::ScatterProperties usedScatterProperties() const
+    [[nodiscard]] QCPScatterStyle::ScatterProperties usedScatterProperties() const
     {
         return mUsedScatterProperties;
     }
@@ -82,7 +82,7 @@ public:
     void setUsedScatterProperties(const QCPScatterStyle::ScatterProperties& properties);
 
     // non-virtual methods:
-    QCPScatterStyle getFinalScatterStyle(const QCPScatterStyle& unselectedStyle) const;
+    [[nodiscard]] QCPScatterStyle getFinalScatterStyle(const QCPScatterStyle& unselectedStyle) const;
 
     // introduced virtual methods:
     virtual void copyFrom(const QCPSelectionDecorator* other);
@@ -98,7 +98,7 @@ protected:
     QCPPlottable* mPlottable;
 
     // introduced virtual methods:
-    virtual bool registerWithPlottable(QCPPlottable* plottable);
+    [[nodiscard]] virtual bool registerWithPlottable(QCPPlottable* plottable);
 
 private:
     Q_DISABLE_COPY(QCPSelectionDecorator)
@@ -240,9 +240,9 @@ public:
     [[nodiscard]] QCP::Capabilities requiredCapabilities() const { return mRequiredCapabilities; }
 
     //! What the recording occupies in data coordinates.
-    std::optional<QCPDataBox> drawnDataRange() const override;
+    [[nodiscard]] std::optional<QCPDataBox> drawnDataRange() const override;
     //! The pixel distance from \a at to the recording, or none when it missed.
-    std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
+    [[nodiscard]] std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
 
     //! The legend icon: the recording fitted to \a icon's rect, unless the class records its own.
     void drawLegendIcon(QCPDrawContext& icon) const override { draw(icon); }
@@ -253,7 +253,7 @@ public:
 
     //! The click path: a click outside the axis rect misses, and a hit hands selectEvent a data
     //! selection covering the whole recording.
-    double selectTest(const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] double selectTest(const QPointF& pos, bool onlySelectable,
                       QVariant* details = nullptr) const override;
 
     //! The 1D data interface, as a part of this plottable (R52): its reads answer a default once
@@ -261,7 +261,7 @@ public:
     [[nodiscard]] QCPPlottableInterface1DOps interface1D();
 
     //! The pixels a pan may shift this plottable's layer by instead of repainting it.
-    virtual QPointF stallPixelOffset() const;
+    [[nodiscard]] virtual QPointF stallPixelOffset() const;
 
     //! The setter rule: a new content generation, then the layer mark the base needs.
     //!
@@ -286,37 +286,37 @@ public:
     // stale buffer content instead of clearing to transparent.
     virtual bool canProduceContent() const { return true; }
 
-    virtual QCPRange getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth) const;
-    virtual QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
+    [[nodiscard]] virtual QCPRange getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth) const;
+    [[nodiscard]] virtual QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                                    const QCPRange& inKeyRange = QCPRange()) const;
 
     //! The values of this plottable that take no margin on \a side: a fit keeps them on the axis (a
     //! colour map's edges, a bar's baseline). Empty for a curve or a scatter, which has no side its
     //! fit has to touch.
-    virtual QVector<double> stickyValues(QCPDrawnSide side) const;
+    [[nodiscard]] virtual QVector<double> stickyValues(QCPDrawnSide side) const;
 
     // non-property methods:
     void coordsToPixels(double key, double value, double& x, double& y) const;
-    const QPointF coordsToPixels(double key, double value) const;
+    [[nodiscard]] const QPointF coordsToPixels(double key, double value) const;
     void pixelsToCoords(double x, double y, double& key, double& value) const;
     void pixelsToCoords(const QPointF& pixelPos, double& key, double& value) const;
     void rescaleAxes(bool onlyEnlarge = false) const;
     void rescaleKeyAxis(bool onlyEnlarge = false) const;
     void rescaleValueAxis(bool onlyEnlarge = false, bool inKeyRange = false) const;
-    bool addToLegend(const QCPHandle<QCPLegend>& legend);
-    bool addToLegend();
-    bool removeFromLegend(const QCPHandle<QCPLegend>& legend) const;
-    bool removeFromLegend() const;
+    [[nodiscard]] bool addToLegend(const QCPHandle<QCPLegend>& legend);
+    [[nodiscard]] bool addToLegend();
+    [[nodiscard]] bool removeFromLegend(const QCPHandle<QCPLegend>& legend) const;
+    [[nodiscard]] bool removeFromLegend() const;
 
     // A grouped plottable has no legend row of its own: its group has one (QCPPlottableGroup).
     //! The group whose members include it; out of line, where QCPPlottableGroup is complete.
-    QCPPlottableGroupOps<QCPPlottableGroup> group() const;
+    [[nodiscard]] QCPPlottableGroupOps<QCPPlottableGroup> group() const;
     // False keeps the plottable out of the legend, also after it leaves a group.
     bool wantsLegend() const { return mWantsLegend; }
     void setWantsLegend(bool wants);
 
     // busy indicator
-    bool busy() const;
+    [[nodiscard]] bool busy() const;
     bool visuallyBusy() const { return mVisuallyBusy; }
     void setBusy(bool busy);
 
@@ -339,10 +339,10 @@ public:
     void resetBusyHideDelayMs();
 
     // effective values (per-plottable override or theme fallback)
-    QString effectiveBusyIndicatorSymbol() const;
-    qreal effectiveBusyFadeAlpha() const;
-    int effectiveBusyShowDelayMs() const;
-    int effectiveBusyHideDelayMs() const;
+    [[nodiscard]] QString effectiveBusyIndicatorSymbol() const;
+    [[nodiscard]] qreal effectiveBusyFadeAlpha() const;
+    [[nodiscard]] int effectiveBusyShowDelayMs() const;
+    [[nodiscard]] int effectiveBusyHideDelayMs() const;
 
 signals:
     void penChanged(const QPen& pen);
@@ -366,8 +366,8 @@ protected:
     //! What the scheduler handle setter hands over; a plottable without a pipeline ignores it.
     virtual void doSetPipelineScheduler(QCPPipelineScheduler* scheduler) { Q_UNUSED(scheduler) }
     //! The legend row, per family: a graph adds a group row, intervals their own.
-    virtual bool doAddToLegend(QCPLegend* legend);
-    virtual bool doRemoveFromLegend(QCPLegend* legend) const;
+    [[nodiscard]] virtual bool doAddToLegend(QCPLegend* legend);
+    [[nodiscard]] virtual bool doRemoveFromLegend(QCPLegend* legend) const;
 
     // The axis rect raw, for the per-draw, per-lane and per-bar paths (K8): the public
     // QCPAxis::axisRect() hands out a handle. Defined in plottable.cpp, where QCPAxisRect is
@@ -419,7 +419,7 @@ protected:
     //! Stores the selection setSelection() was given, already fitted to the selectable type.
     //! Returns whether anything changed. A plottable whose selection lives in parts (a graph's
     //! components) hands it to them.
-    virtual bool assignSelection(const QCPDataSelection& selection);
+    [[nodiscard]] virtual bool assignSelection(const QCPDataSelection& selection);
 
     // property members:
     QString mName;
@@ -440,10 +440,10 @@ protected:
     QCPSelectionDecorator* mSelectionDecorator;
 
     // reimplemented virtual methods:
-    virtual QRect clipRect() const override;
+    [[nodiscard]] virtual QRect clipRect() const override;
     //! Replays the recording. Final: a plottable draws through draw(QCPDrawContext&).
     void draw(QCPPainter* painter) final;
-    virtual QCP::Interaction selectionCategory() const override;
+    [[nodiscard]] virtual QCP::Interaction selectionCategory() const override;
     void applyDefaultAntialiasingHint(QCPPainter* painter) const override;
     // events:
     virtual void selectEvent(QMouseEvent* event, bool additive, const QVariant& details,
@@ -474,7 +474,7 @@ protected:
     //! Virtual: a plottable whose other properties read the selection signals them too.
     virtual void emitSelectionChanged();
     //! False, and one misuse the first time, while the key or value axis is gone.
-    bool drawableAxes() const;
+    [[nodiscard]] bool drawableAxes() const;
     void dropSystem();
     void leavePlotOnDestruction();
 

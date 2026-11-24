@@ -125,7 +125,7 @@ public:
     //! Drops the runs and starts a new build for \a list. Returns whether the build is kept: not
     //! when no frame could re-emit it (a recording whose commands move differently), nor for a zoom
     //! that follows a zoom.
-    bool beginBuild(const QCPDrawList& list, const QCPTransform& transform, double dpr,
+    [[nodiscard]] bool beginBuild(const QCPDrawList& list, const QCPTransform& transform, double dpr,
                     int outputHeight, const QRect& clip);
 
     /*!

@@ -121,13 +121,13 @@ public:
 
     bool abbreviateDecimalPowers() const { return mAbbreviateDecimalPowers; }
 
-    int cacheSize() const;
+    [[nodiscard]] int cacheSize() const;
 
     // virtual int size() const;
 
     // non-property methods:
     //! Draws one label at \a tickPos and returns the rect it covers, in pixels.
-    QRectF drawTickLabel(QCPPainter* painter, const QPointF& tickPos, const QString& text);
+    [[nodiscard]] QRectF drawTickLabel(QCPPainter* painter, const QPointF& tickPos, const QString& text);
     void clearCache();
     //! The plot whose pixel ratio and hints this painter reads: a taken area brings it to another
     //! one, and the cached labels were measured for the old one.
@@ -182,27 +182,27 @@ protected:
     QFontMetrics mCachedFontMetrics {QFont()};
 
     // introduced virtual methods:
-    virtual QRectF drawLabelMaybeCached(QCPPainter* painter, const QFont& font, const QColor& color,
+    [[nodiscard]] virtual QRectF drawLabelMaybeCached(QCPPainter* painter, const QFont& font, const QColor& color,
                                       const QPointF& pos, AnchorSide side, double rotation,
                                       const QString& text);
-    virtual QByteArray generateLabelParameterHash()
+    [[nodiscard]] virtual QByteArray generateLabelParameterHash()
         const; // TODO: get rid of this in favor of invalidation flag upon setters?
 
     // non-virtual methods:
     QPointF getAnchorPos(const QPointF& tickPos);
     void drawText(QCPPainter* painter, const QPointF& pos, const LabelData& labelData) const;
-    LabelData getTickLabelData(const QFont& font, const QColor& color, double rotation,
+    [[nodiscard]] LabelData getTickLabelData(const QFont& font, const QColor& color, double rotation,
                                AnchorSide side, const QString& text);
-    const QFontMetrics& fontMetricsFor(const QFont& font);
+    [[nodiscard]] const QFontMetrics& fontMetricsFor(const QFont& font);
     void applyAnchorTransform(LabelData& labelData) const;
     // void getMaxTickLabelSize(const QFont &font, const QString &text, QSize *tickLabelsSize)
     // const;
-    CachedLabel* createCachedLabel(const LabelData& labelData) const;
-    QByteArray cacheKey(const QString& text, const QColor& color, double rotation,
+    [[nodiscard]] CachedLabel* createCachedLabel(const LabelData& labelData) const;
+    [[nodiscard]] QByteArray cacheKey(const QString& text, const QColor& color, double rotation,
                         AnchorSide side) const;
-    AnchorSide skewedAnchorSide(const QPointF& tickPos, double sideExpandHorz,
+    [[nodiscard]] AnchorSide skewedAnchorSide(const QPointF& tickPos, double sideExpandHorz,
                                 double sideExpandVert) const;
-    AnchorSide rotationCorrectedSide(AnchorSide side, double rotation) const;
+    [[nodiscard]] AnchorSide rotationCorrectedSide(AnchorSide side, double rotation) const;
     void analyzeFontMetrics();
 };
 

@@ -17,17 +17,17 @@ public:
 
     double keyAt(int i) const override { return mBins.keys[i]; }
 
-    double valueAt(int column, int i) const override
+    [[nodiscard]] double valueAt(int column, int i) const override
     {
         return mBins.values[column * mBins.stride() + i];
     }
 
-    QCPRange keyRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const override
+    [[nodiscard]] QCPRange keyRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const override
     {
         return qcp::algo::keyRange(mBins.keys, found, sd);
     }
 
-    QCPRange valueRange(int column, bool& found, QCP::SignDomain sd = QCP::sdBoth,
+    [[nodiscard]] QCPRange valueRange(int column, bool& found, QCP::SignDomain sd = QCP::sdBoth,
                         const QCPRange& inKeyRange = QCPRange()) const override
     {
         found = false;
@@ -50,12 +50,12 @@ public:
         return found ? QCPRange(lo, hi) : QCPRange();
     }
 
-    int findBegin(double sortKey, bool expandedRange = true) const override
+    [[nodiscard]] int findBegin(double sortKey, bool expandedRange = true) const override
     {
         return qcp::algo::findBegin(mBins.keys, sortKey, expandedRange);
     }
 
-    int findEnd(double sortKey, bool expandedRange = true) const override
+    [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const override
     {
         return qcp::algo::findEnd(mBins.keys, sortKey, expandedRange);
     }
@@ -63,7 +63,7 @@ public:
     // Keys and values of an L2 level are one min/max pair per bin. pixelsPerKey only decides
     // which bins survive (the window holds ~4 of them per pixel); the origin of a survivor is
     // kept, so a colour lookup still finds the data row it came from.
-    std::vector<QPointF> linesInData(int column, int begin, int end, double pixelsPerKey,
+    [[nodiscard]] std::vector<QPointF> linesInData(int column, int begin, int end, double pixelsPerKey,
                                      std::vector<int>* sourceIndices = nullptr,
                                      const QCPScale& keyScale = QCPScale(),
                                      bool cacheGaps = true) const override
@@ -120,7 +120,7 @@ public:
 
     // The ratios were measured in the space the bins were built in, so the key scale adds nothing
     // here: it is named to keep the interface, and unused on purpose.
-    qcp::algo::GapVector gapsBefore(int begin, int end, bool cacheGaps = true,
+    [[nodiscard]] qcp::algo::GapVector gapsBefore(int begin, int end, bool cacheGaps = true,
                                     const QCPScale& = QCPScale()) const override
     {
         if (!cacheGaps)
@@ -130,7 +130,7 @@ public:
     }
 
     const double* rawKeyData() const override { return mBins.keys.data(); }
-    QCPRawColumn rawColumn(int column) const override
+    [[nodiscard]] QCPRawColumn rawColumn(int column) const override
     {
         if (column < 0 || column >= mBins.numColumns) return {};
         return QCPRawColumn::of(mBins.values.data() + column * mBins.stride());

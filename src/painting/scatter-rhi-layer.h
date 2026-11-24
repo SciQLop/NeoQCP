@@ -50,7 +50,7 @@ public:
     QPointF lastUniformOffset() const { return QPointF(mLastOffsetX, mLastOffsetY); }
 
     void invalidatePipeline();
-    bool ensurePipeline(QRhiRenderPassDescriptor* rpDesc, int sampleCount);
+    [[nodiscard]] bool ensurePipeline(QRhiRenderPassDescriptor* rpDesc, int sampleCount);
     void uploadResources(QRhiResourceUpdateBatch* updates,
                           const QSize& outputSize, float dpr, bool isYUpInNDC);
     void render(QRhiCommandBuffer* cb, const QSize& outputSize);
@@ -73,9 +73,9 @@ private:
     };
     static_assert(sizeof(PerDrawUniforms) == 48);
 
-    int ubufStride() const;
-    bool createColoredPipeline(QRhiRenderPassDescriptor* rpDesc, int sampleCount);
-    bool uploadColors(QRhiResourceUpdateBatch* updates);
+    [[nodiscard]] int ubufStride() const;
+    [[nodiscard]] bool createColoredPipeline(QRhiRenderPassDescriptor* rpDesc, int sampleCount);
+    [[nodiscard]] bool uploadColors(QRhiResourceUpdateBatch* updates);
     void addDraw(std::span<const float> xyz, const QCPScatterStyle& style, const QRect& clipRect,
                  double dpr, int outputHeight, float offsetX, float offsetY, float alpha,
                  const QImage& colormapImage, int colorOffset);
@@ -92,12 +92,12 @@ private:
         QRhiShaderResourceBindings* srb = nullptr;
         bool used = true;
     };
-    int lookFor(const QCPScatterStyle& style, const QImage& colormapImage);
+    [[nodiscard]] int lookFor(const QCPScatterStyle& style, const QImage& colormapImage);
     void dropUnusedLooks();
-    bool createLookResources(Look& look, QRhiResourceUpdateBatch* updates);
+    [[nodiscard]] bool createLookResources(Look& look, QRhiResourceUpdateBatch* updates);
     static void releaseLookResources(Look& look);
-    QRhiTexture* uploadedTexture(const QImage& image, QRhiResourceUpdateBatch* updates);
-    QList<QRhiShaderResourceBinding> bindings(QRhiTexture* sprite,
+    [[nodiscard]] QRhiTexture* uploadedTexture(const QImage& image, QRhiResourceUpdateBatch* updates);
+    [[nodiscard]] QList<QRhiShaderResourceBinding> bindings(QRhiTexture* sprite,
                                               QRhiTexture* colormap) const;
     float* mStagingData = nullptr;
     int mStagingSize = 0;

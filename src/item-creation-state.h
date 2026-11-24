@@ -18,9 +18,9 @@ public:
 
     State state() const { return mState; }
 
-    bool handleMousePress(QMouseEvent* event);
-    bool handleMouseMove(QMouseEvent* event);
-    bool handleKeyPress(QKeyEvent* event);
+    [[nodiscard]] bool handleMousePress(QMouseEvent* event);
+    [[nodiscard]] bool handleMouseMove(QMouseEvent* event);
+    [[nodiscard]] bool handleKeyPress(QKeyEvent* event);
 
     void cancel();
 

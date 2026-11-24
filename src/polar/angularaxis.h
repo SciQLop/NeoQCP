@@ -93,7 +93,7 @@ public:
     virtual ~QCPPolarAxisAngular() override;
 
     // getters:
-    QCPPolarAreaOps<QCPPolarArea> area() const
+    [[nodiscard]] QCPPolarAreaOps<QCPPolarArea> area() const
     {
         return QCPPolarAreaOps<QCPPolarArea>(polarArea());
     }
@@ -112,8 +112,8 @@ public:
 
     double tickLabelRotation() const { return mLabelPainter.rotation(); }
 
-    LabelMode tickLabelMode() const;
-    QString numberFormat() const;
+    [[nodiscard]] LabelMode tickLabelMode() const;
+    [[nodiscard]] QString numberFormat() const;
 
     int numberPrecision() const { return mNumberPrecision; }
 
@@ -199,7 +199,7 @@ protected:
     }
 
 public:
-    double coordToAngleRad(double coord) const
+    [[nodiscard]] double coordToAngleRad(double coord) const
     {
         return mAngleRad
             + (coord - mRange.lower) / mRange.size() * (mRangeReversed ? -2.0 * M_PI : 2.0 * M_PI);
@@ -212,10 +212,10 @@ public:
     }
 
     void pixelToCoord(QPointF pixelPos, double& angleCoord, double& radiusCoord) const;
-    QPointF coordToPixel(double angleCoord, double radiusCoord) const;
+    [[nodiscard]] QPointF coordToPixel(double angleCoord, double radiusCoord) const;
 
     // The part of this axis at pos, spNone where there is none. Public as in 2.x.
-    SelectablePart getPartAt(const QPointF& pos) const override;
+    [[nodiscard]] SelectablePart getPartAt(const QPointF& pos) const override;
 
 signals:
     void angleChanged(double angle);
@@ -290,20 +290,20 @@ protected:
     virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const override;
     virtual void draw(QCPPainter* painter) override;
     void markAppearanceDirty() override;
-    bool scaleWillChange(const QCPScale& scale) override;
-    QSharedPointer<QCPAxisTicker> defaultTicker(const QCPScale& scale) override;
+    [[nodiscard]] bool scaleWillChange(const QCPScale& scale) override;
+    [[nodiscard]] QSharedPointer<QCPAxisTicker> defaultTicker(const QCPScale& scale) override;
     void rangeDidChange(const QCPRange& oldRange) override;
-    bool checkLinkSource(const QCPAxisBase* source) const override;
+    [[nodiscard]] bool checkLinkSource(const QCPAxisBase* source) const override;
 
     // non-virtual methods:
     void setupTickVectors();
-    QPen getBasePen() const;
-    QPen getTickPen() const;
-    QPen getSubTickPen() const;
-    QFont getTickLabelFont() const;
-    QFont getLabelFont() const;
-    QColor getTickLabelColor() const;
-    QColor getLabelColor() const;
+    [[nodiscard]] QPen getBasePen() const;
+    [[nodiscard]] QPen getTickPen() const;
+    [[nodiscard]] QPen getSubTickPen() const;
+    [[nodiscard]] QFont getTickLabelFont() const;
+    [[nodiscard]] QFont getLabelFont() const;
+    [[nodiscard]] QColor getTickLabelColor() const;
+    [[nodiscard]] QColor getLabelColor() const;
 
 private:
     Q_DISABLE_COPY_MOVE(QCPPolarAxisAngular)

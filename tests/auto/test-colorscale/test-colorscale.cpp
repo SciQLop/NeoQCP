@@ -380,7 +380,7 @@ void TestColorScale::aConstantMapRescalesWithTheLinearRule()
 void TestColorScale::groupedRectsLeaveRoomForTheScale()
 {
     auto* bottom = new QCPAxisRect(mPlot);
-    mPlot->plotLayout()->addElement(1, 0,std::unique_ptr<QCPLayoutElement>(bottom));
+    QVERIFY(mPlot->plotLayout()->addElement(1, 0,std::unique_ptr<QCPLayoutElement>(bottom)));
     QCPAxisRect* top = mPlot->axisRect();
     QVERIFY(QCPAlignmentGroup::create(
         { QCPHandle<QCPLayoutElement>(top), QCPHandle<QCPLayoutElement>(bottom) },
@@ -457,7 +457,7 @@ void TestColorScale::theScaleIsNotOnTheDataLayer()
 void TestColorScale::aMovedMapFollowsItsNewRectsScale()
 {
     auto* bottom = new QCPAxisRect(mPlot);
-    mPlot->plotLayout()->addElement(1, 0,std::unique_ptr<QCPLayoutElement>(bottom));
+    QVERIFY(mPlot->plotLayout()->addElement(1, 0,std::unique_ptr<QCPLayoutElement>(bottom)));
     QCPAxisRect* top = mPlot->axisRect();
     auto* moved = mapWithRange(top->axis(QCPAxis::atBottom), top->axis(QCPAxis::atLeft), 0, 1);
     QCOMPARE(moved->colorScale(), top->colorScale().get());
@@ -469,7 +469,7 @@ void TestColorScale::aMovedMapFollowsItsNewRectsScale()
     // A scale the user picked, or none at all, is the user's: the move keeps it.
     auto* chosen = mapWithRange(top->axis(QCPAxis::atBottom), top->axis(QCPAxis::atLeft), 0, 1);
     auto* own = new QCPColorScale(mPlot);
-    mPlot->plotLayout()->addElement(0, 1,std::unique_ptr<QCPLayoutElement>(own));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 1,std::unique_ptr<QCPLayoutElement>(own)));
     chosen->setColorScale(QCPHandle<QCPColorScale>(own));
     auto* none = mapWithRange(top->axis(QCPAxis::atBottom), top->axis(QCPAxis::atLeft), 0, 1);
     none->setColorScale(nullptr);
@@ -484,7 +484,7 @@ void TestColorScale::aMovedMapFollowsItsNewRectsScale()
 void TestColorScale::aScaleSlotDeletingTheMovedMapIsSafe()
 {
     auto* bottom = new QCPAxisRect(mPlot);
-    mPlot->plotLayout()->addElement(1, 0,std::unique_ptr<QCPLayoutElement>(bottom));
+    QVERIFY(mPlot->plotLayout()->addElement(1, 0,std::unique_ptr<QCPLayoutElement>(bottom)));
     QCPAxisRect* top = mPlot->axisRect();
     QPointer<QCPColorMap> moved
         = mapWithRange(top->axis(QCPAxis::atBottom), top->axis(QCPAxis::atLeft), 0, 1);

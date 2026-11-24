@@ -548,7 +548,7 @@ void TestAutoscale::aPolarRescaleStopsTheFit()
     prepare(plot);
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
     QCPPolarGraph* graph = area->add<QCPPolarGraph>().get();
 
     graph->setData(QVector<double> { 0, 90, 180 }, QVector<double> { 0, 1, 2 });
@@ -570,7 +570,7 @@ void TestAutoscale::aPolarRescaleSkipsHiddenGraphs()
     prepare(plot);
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
     QCPPolarGraph* shown = area->add<QCPPolarGraph>().get();
     QCPPolarGraph* hidden = area->add<QCPPolarGraph>().get();
 

@@ -76,7 +76,8 @@ QCPHistogram* settledHistogramOn(QCustomPlot& plot)
     auto* histogram = plot.add<QCPHistogram>().get();
     histogram->setDataSource(std::make_shared<Source>(
         std::vector<double> { 0, 1, 2 }, std::vector<std::vector<double>> { { 1, 2, 3 } }));
-    QTest::qWaitFor([histogram] { return !histogram->busy(); }, 5000);
+    QCP_CHECK(QTest::qWaitFor([histogram] { return !histogram->busy(); }, 5000),
+              "the plottable never settled");
     return histogram;
 }
 
@@ -93,7 +94,8 @@ QCPWaterfallGraph* settledWaterfallOn(QCustomPlot& plot)
     }
     auto* waterfall = plot.add<QCPWaterfallGraph>().get();
     waterfall->setData(keys, std::vector<QVector<double>> { first, second });
-    QTest::qWaitFor([waterfall] { return !waterfall->busy(); }, 5000);
+    QCP_CHECK(QTest::qWaitFor([waterfall] { return !waterfall->busy(); }, 5000),
+              "the plottable never settled");
     return waterfall;
 }
 
@@ -102,7 +104,8 @@ QCPColorMap2* settledColorMap2On(QCustomPlot& plot)
     auto* map = plot.add<QCPColorMap2>().get();
     map->setData(std::vector<double> { 0, 1, 2 }, std::vector<double> { 0, 1, 2 },
                  std::vector<double>(9, 1.0));
-    QTest::qWaitFor([map] { return !map->busy(); }, 5000);
+    QCP_CHECK(QTest::qWaitFor([map] { return !map->busy(); }, 5000),
+              "the plottable never settled");
     return map;
 }
 
@@ -122,7 +125,8 @@ T* firstPlottable(QCustomPlot& plot)
 QCPPlottableGroup* groupOfOneOn(QCustomPlot& plot)
 {
     QCPPlottableGroup* group = plot.addPlottableGroup(QStringLiteral("group")).get();
-    group->addMember(QCPHandle<QCPPlottable>(graphOn(plot)));
+    QCP_CHECK(group->addMember(QCPHandle<QCPPlottable>(graphOn(plot))),
+              "the meta surface cannot take the group member");
     return group;
 }
 
@@ -151,14 +155,16 @@ QCPBars* barsOn(QCustomPlot& plot)
 QCPTextElement* textOn(QCustomPlot& plot)
 {
     auto* text = new QCPTextElement(&plot, QStringLiteral("title"));
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPTextElement>(text));
+    QCP_CHECK(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPTextElement>(text)),
+              "the layout cannot take the element");
     return text;
 }
 
 QCPColorScale* colorScaleOn(QCustomPlot& plot)
 {
     auto* scale = new QCPColorScale(&plot);
-    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale));
+    QCP_CHECK(plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale)),
+              "the layout cannot take the element");
     return scale;
 }
 
@@ -171,7 +177,8 @@ QObject* itemOn(QCustomPlot& plot)
 QCPPolarArea* polarAreaOn(QCustomPlot& plot)
 {
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(3, 0, std::unique_ptr<QCPPolarArea>(area));
+    QCP_CHECK(plot.plotLayout()->addElement(3, 0, std::unique_ptr<QCPPolarArea>(area)),
+              "the layout cannot take the element");
     return area;
 }
 
@@ -189,7 +196,8 @@ QCPPolarGraph* polarGraphOnASecondRadialAxis(QCustomPlot& plot)
 QCPAxisRect* axisRectOn(QCustomPlot& plot)
 {
     auto* rect = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(2, 0, std::unique_ptr<QCPAxisRect>(rect));
+    QCP_CHECK(plot.plotLayout()->addElement(2, 0, std::unique_ptr<QCPAxisRect>(rect)),
+              "the layout cannot take the element");
     return rect;
 }
 
@@ -519,7 +527,7 @@ void TestMetaSurface::bindingToARefusedScaleTypeKeepsTheValue()
 {
     auto plot = newPlot();
     auto* area = new QCPPolarArea(plot.get());
-    plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPPolarArea>(area)));
     QCPPolarAxisAngular* angular = area->angularAxis();
     QBindable<QCPScale> scale(angular, "scale");
     QProperty<QCPScale> wanted(QCPScale::linear());
@@ -703,7 +711,8 @@ const QVector<Fixture>& fixtures()
           [](QCustomPlot& plot) -> QObject*
           {
               QCPPlottableGroup* group = plot.addPlottableGroup(QStringLiteral("group")).get();
-              group->addMember(QCPHandle<QCPPlottable>(graphOn(plot)));
+              QCP_CHECK(group->addMember(QCPHandle<QCPPlottable>(graphOn(plot))),
+                        "the meta surface cannot take the group member");
               return group;
           } },
     };
@@ -1291,21 +1300,23 @@ const QVector<Writer>& writers()
         { "QCustomPlot::setCurrentLayer(name)",
           [](QCustomPlot& plot) -> QObject* { return &plot; },
           [](QObject* o)
-          { qobject_cast<QCustomPlot*>(o)->setCurrentLayer(QStringLiteral("grid")); },
+          { QVERIFY(qobject_cast<QCustomPlot*>(o)->setCurrentLayer(QStringLiteral("grid"))); },
           { "currentLayer" },
           { } },
         { "QCustomPlot::removeLayer of the current layer",
           [](QCustomPlot& plot) -> QObject*
           {
-              (void)plot.addLayer(QStringLiteral("doomed")); // the next line fails without it
-              plot.setCurrentLayer(QStringLiteral("doomed"));
+              QCP_CHECK(plot.addLayer(QStringLiteral("doomed")),
+                        "the meta surface cannot add the layer it removes"); // the next line fails without it
+              QCP_CHECK(plot.setCurrentLayer(QStringLiteral("doomed")),
+                        "the meta surface cannot set the current layer");
               return &plot;
           },
           [](QObject* o)
           {
               auto* plot = qobject_cast<QCustomPlot*>(o);
               if (QCPLayer* doomed = plot->layer(QStringLiteral("doomed")))
-                  (void)plot->removeLayer(QCPHandle<QCPLayer>(doomed)); // the moved layer shows the removal
+                  QVERIFY(plot->removeLayer(QCPHandle<QCPLayer>(doomed))); // the moved layer shows the removal
           },
           { "currentLayer" },
           { } },
@@ -1338,7 +1349,8 @@ const QVector<Writer>& writers()
           [](QCustomPlot& plot) -> QObject*
           {
               QCPPlottableGroup* group = plot.addPlottableGroup(QStringLiteral("group")).get();
-              group->addMember(QCPHandle<QCPPlottable>(graphOn(plot)));
+              QCP_CHECK(group->addMember(QCPHandle<QCPPlottable>(graphOn(plot))),
+                        "the meta surface cannot take the group member");
               return group;
           },
           [](QObject* o)
@@ -1352,7 +1364,8 @@ const QVector<Writer>& writers()
           [](QCustomPlot& plot) -> QObject*
           {
               QCPPlottableGroup* group = plot.addPlottableGroup(QStringLiteral("group")).get();
-              group->addMember(QCPHandle<QCPPlottable>(graphOn(plot)));
+              QCP_CHECK(group->addMember(QCPHandle<QCPPlottable>(graphOn(plot))),
+                        "the meta surface cannot take the group member");
               return group;
           },
           [](QObject* o)
@@ -1394,7 +1407,7 @@ const QVector<Writer>& writers()
           {
               QCustomPlot* plot = qobject_cast<QCPPlottableGroup*>(o)->parentPlot().get();
               if (plot->plottableCount() > 0)
-                  (void)plot->removePlottable(QCPHandle<QCPPlottable>(plot->plottable(0).get()));
+                  QVERIFY(plot->removePlottable(QCPHandle<QCPPlottable>(plot->plottable(0).get())));
           },
           { "visible" },
           { "name" } },
@@ -1498,7 +1511,7 @@ const QVector<Writer>& writers()
           {
               auto* legend = qobject_cast<QCPLegend*>(o);
               if (legend->item(0) && legend->item(0)->selected())
-                  legend->removeItem(0);
+                  QVERIFY(legend->removeItem(0));
           },
           { "selectedParts" },
           { "font" } },
@@ -1530,7 +1543,7 @@ const QVector<Writer>& writers()
           {
               auto* grid = qobject_cast<QCPLayoutGrid*>(o);
               if (!grid->hasElement(1, 1))
-                  grid->addElement(1, 1, std::unique_ptr<QCPTextElement>(new QCPTextElement(grid->parentPlot())));
+                  QVERIFY(grid->addElement(1, 1, std::unique_ptr<QCPTextElement>(new QCPTextElement(grid->parentPlot()))));
           },
           { "columnStretchFactors", "rowStretchFactors" },
           { } },
@@ -1968,7 +1981,11 @@ const QVector<Deleting>& deletingWriters()
               graphOn(plot);
               return std::pair<QObject*, const char*>(plot.legend.get(), "rowStretchFactors");
           },
-          [](QCustomPlot& plot) { plot.plottable(0)->addToLegend(); } },
+          [](QCustomPlot& plot)
+          {
+              const QPointer<QCustomPlot> alive(&plot);
+              QVERIFY(plot.plottable(0)->addToLegend() || alive.isNull());
+          } },
         { "QCPLegend::removeItem",
           [](QCustomPlot& plot)
           {
@@ -1976,7 +1993,11 @@ const QVector<Deleting>& deletingWriters()
               graphOn(plot);
               return std::pair<QObject*, const char*>(plot.legend.get(), "rowStretchFactors");
           },
-          [](QCustomPlot& plot) { plot.legend->removeItem(0); } },
+          [](QCustomPlot& plot)
+          {
+              const QPointer<QCustomPlot> alive(&plot);
+              QVERIFY(plot.legend->removeItem(0) || alive.isNull());
+          } },
         { "QCustomPlot::detach(plottable)",
           [](QCustomPlot& plot)
           {
@@ -2009,7 +2030,7 @@ const QVector<Deleting>& deletingWriters()
               plot.xAxis->setOffset(7);
               return std::pair<QObject*, const char*>(second, "offset");
           },
-          [](QCustomPlot& plot) { plot.axisRect()->removeAxis(plot.xAxis); } },
+          [](QCustomPlot& plot) { QVERIFY(plot.axisRect()->removeAxis(plot.xAxis)); } },
         { "QCustomPlot::add(item)", armPendingItem,
           [](QCustomPlot& plot) { plot.add(std::move(pendingItem)); } },
         { "QCustomPlot::add(item), deleting the item", armPendingItem,
@@ -2147,7 +2168,8 @@ const QVector<Deleting>& deletingWriters()
           [](QCustomPlot& plot)
           {
               QCPPlottableGroup* group = plot.addPlottableGroup(QStringLiteral("group")).get();
-              group->addMember(QCPHandle<QCPPlottable>(graphOn(plot)));
+              QCP_CHECK(group->addMember(QCPHandle<QCPPlottable>(graphOn(plot))),
+                        "the meta surface cannot take the group member");
               return std::pair<QObject*, const char*>(group, "membersChanged()");
           },
           [](QCustomPlot& plot)
@@ -2180,7 +2202,8 @@ const QVector<Deleting>& deletingWriters()
           {
               QCPPlottableGroup* group = plot.addPlottableGroup(QStringLiteral("group")).get();
               QCPGraph* graph = twoColumnGraphOn(plot);
-              group->addMember(QCPHandle<QCPPlottable>(graph));
+              QCP_CHECK(group->addMember(QCPHandle<QCPPlottable>(graph)),
+                        "the meta surface cannot take the group member");
               graph->setComponentVisible(0, false);
               graph->setComponentVisible(1, false);
               return std::pair<QObject*, const char*>(group, "visible");
@@ -2204,8 +2227,8 @@ const QVector<Deleting>& deletingWriters()
           },
           [](QCustomPlot& plot)
           {
-              plot.findChild<QCPItemRSpan*>()->leftEdge->setParentAnchor(
-                  plot.findChild<QCPItemText*>()->position, true);
+              QVERIFY(plot.findChild<QCPItemRSpan*>()->leftEdge->setParentAnchor(
+                  plot.findChild<QCPItemText*>()->position, true));
           } },
         { "QCPItemPosition::set on a span edge",
           [](QCustomPlot& plot)
@@ -2216,11 +2239,11 @@ const QVector<Deleting>& deletingWriters()
           [](QCustomPlot& plot)
           { plot.findChild<QCPItemRSpan*>()->leftEdge->set(QCP::Pixels { 5, 5 }); } },
         { "QCustomPlot::removePlottable", armedOnTheLegendOfTwo,
-          [](QCustomPlot& plot) { (void)plot.removePlottable(QCPHandle<QCPPlottable>(plot.plottable(0).get())); } },
+          [](QCustomPlot& plot) { QVERIFY(plot.removePlottable(QCPHandle<QCPPlottable>(plot.plottable(0).get()))); } },
         { "QCustomPlot::clearPlottables", armedOnTheLegendOfTwo,
-          [](QCustomPlot& plot) { plot.clearPlottables(); } },
+          [](QCustomPlot& plot) { QVERIFY(plot.clearPlottables() > 0); } },
         { "QCustomPlot::removeGraph", armedOnTheLegendOfTwo,
-          [](QCustomPlot& plot) { (void)plot.removeGraph(0); } },
+          [](QCustomPlot& plot) { QVERIFY(plot.removeGraph(0) || plot.graphCount() == 0); } },
         { "deleting a plottable", armedOnTheLegendOfTwo,
           [](QCustomPlot& plot) { delete plot.plottable(0).get(); } },
         { "QCPPolarArea::removeRadialAxis",
@@ -2232,7 +2255,7 @@ const QVector<Deleting>& deletingWriters()
           [](QCustomPlot& plot)
           {
               QCPPolarArea* area = plot.findChild<QCPPolarArea*>();
-              (void)area->removeRadialAxis(area->radialAxes().last());
+              QVERIFY(area->removeRadialAxis(area->radialAxes().last()));
           },
           true },
         { "deleting a polar area",
@@ -2256,11 +2279,17 @@ const QVector<Deleting>& deletingWriters()
         { "QCustomPlot::overlay on an existing notification layer",
           [](QCustomPlot& plot)
           {
-              (void)plot.addLayer(QStringLiteral("notification"));
+              QCP_CHECK(plot.addLayer(QStringLiteral("notification")),
+                        "the surface test cannot make the notification layer");
               return std::pair<QObject*, const char*>(
                   plot.layer(QStringLiteral("notification")).get(), "mode");
           },
-          [](QCustomPlot& plot) { (void)plot.overlay(); } },
+          [](QCustomPlot& plot)
+          {
+              // The plot is going away: the overlay is refused, or it is a live one.
+              const QCPHandle<QCPOverlay> made = plot.overlay();
+              QVERIFY(!made || made.get());
+          } },
         { "QCPAxisRect::setFrame", [](QCustomPlot& plot)
           { return std::pair<QObject*, const char*>(plot.xAxis2.get(), "visible"); },
           [](QCustomPlot& plot) { plot.axisRect()->setFrame(); } },
@@ -2269,12 +2298,13 @@ const QVector<Deleting>& deletingWriters()
               return std::pair<QObject*, const char*>(threeColumnGraphOn(plot),
                                                       "componentVisibilityChanged()");
           },
-          [](QCustomPlot& plot) { (void)plot.graph(0)->setComponentErrorBars(0, 1, 2); }, true },
+          [](QCustomPlot& plot) { QVERIFY(plot.graph(0)->setComponentErrorBars(0, 1, 2)); }, true },
         { "QCPGraph::clearComponentErrorBars showing both bounds",
           [](QCustomPlot& plot)
           {
               QCPGraph* graph = threeColumnGraphOn(plot);
-              (void)graph->setComponentErrorBars(0, 1, 2);
+              QCP_CHECK(graph->setComponentErrorBars(0, 1, 2),
+                        "the surface test cannot hide the error bounds");
               return std::pair<QObject*, const char*>(graph, "componentVisibilityChanged()");
           },
           [](QCustomPlot& plot) { plot.graph(0)->clearComponentErrorBars(0); }, true },

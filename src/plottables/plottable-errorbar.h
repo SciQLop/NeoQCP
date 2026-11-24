@@ -161,20 +161,20 @@ public:
     void addData(double errorMinus, double errorPlus);
 
     // virtual methods of 1d plottable interface:
-    virtual int dataCount() const override;
-    virtual double dataMainKey(int index) const override;
-    virtual double dataSortKey(int index) const override;
-    virtual double dataMainValue(int index) const override;
-    virtual QCPRange dataValueRange(int index) const override;
-    virtual QPointF dataPixelPosition(int index) const override;
-    virtual bool sortKeyIsMainKey() const override;
-    virtual QCPDataSelection selectTestRect(const QRectF& rect,
+    [[nodiscard]] virtual int dataCount() const override;
+    [[nodiscard]] virtual double dataMainKey(int index) const override;
+    [[nodiscard]] virtual double dataSortKey(int index) const override;
+    [[nodiscard]] virtual double dataMainValue(int index) const override;
+    [[nodiscard]] virtual QCPRange dataValueRange(int index) const override;
+    [[nodiscard]] virtual QPointF dataPixelPosition(int index) const override;
+    [[nodiscard]] virtual bool sortKeyIsMainKey() const override;
+    [[nodiscard]] virtual QCPDataSelection selectTestRect(const QRectF& rect,
                                             bool onlySelectable) const override;
-    virtual int findBegin(double sortKey, bool expandedRange = true) const override;
-    virtual int findEnd(double sortKey, bool expandedRange = true) const override;
+    [[nodiscard]] virtual int findBegin(double sortKey, bool expandedRange = true) const override;
+    [[nodiscard]] virtual int findEnd(double sortKey, bool expandedRange = true) const override;
 
     // reimplemented virtual methods:
-    virtual double selectTest(const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] virtual double selectTest(const QPointF& pos, bool onlySelectable,
                               QVariant* details = nullptr) const override;
 
     //! The error bars' own data: the container they are read from.
@@ -219,9 +219,9 @@ protected:
     void draw(QCPDrawContext& context) const override;
     void drawLegendIcon(QCPDrawContext& icon) const override;
     void paintLegendIcon(QCPPainter* painter, const QRectF& rect) const;
-    virtual QCPRange getKeyRange(bool& foundRange,
+    [[nodiscard]] virtual QCPRange getKeyRange(bool& foundRange,
                                  QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
-    virtual QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
+    [[nodiscard]] virtual QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                                    const QCPRange& inKeyRange = QCPRange()) const override;
 
     // non-virtual methods:
@@ -232,7 +232,7 @@ protected:
     void getVisibleDataBounds(QCPErrorBarsDataContainer::const_iterator& begin,
                               QCPErrorBarsDataContainer::const_iterator& end,
                               const QCPDataRange& rangeRestriction) const;
-    double pointDistance(const QPointF& pixelPoint,
+    [[nodiscard]] double pointDistance(const QPointF& pixelPoint,
                          QCPErrorBarsDataContainer::const_iterator& closestData) const;
     // helpers:
     void getDataSegments(QList<QCPDataRange>& selectedSegments,
@@ -240,8 +240,8 @@ protected:
     void recordSegments(QCPDrawContext& context, const QList<QCPDataRange>& segments,
                         bool selected) const;
     void recordSegment(QCPDrawContext& context, const QCPDataRange& segment, const QPen& pen) const;
-    bool errorBarVisible(int index) const;
-    bool rectIntersectsLine(const QRectF& pixelRect, const QLineF& line) const;
+    [[nodiscard]] bool errorBarVisible(int index) const;
+    [[nodiscard]] bool rectIntersectsLine(const QRectF& pixelRect, const QLineF& line) const;
 
     friend class QCustomPlot;
     friend class QCPLegend;

@@ -52,7 +52,7 @@ public:
     [[nodiscard]] virtual QCPRange dataValueRange(int index) const = 0;
     [[nodiscard]] virtual QPointF dataPixelPosition(int index) const = 0;
     [[nodiscard]] virtual bool sortKeyIsMainKey() const = 0;
-    virtual QCPDataSelection selectTestRect(const QRectF& rect, bool onlySelectable) const = 0;
+    [[nodiscard]] virtual QCPDataSelection selectTestRect(const QRectF& rect, bool onlySelectable) const = 0;
     [[nodiscard]] virtual int findBegin(double sortKey, bool expandedRange = true) const = 0;
     [[nodiscard]] virtual int findEnd(double sortKey, bool expandedRange = true) const = 0;
 };
@@ -83,7 +83,7 @@ public:
     [[nodiscard]] virtual QCPRange dataValueRange(int index) const override;
     [[nodiscard]] virtual QPointF dataPixelPosition(int index) const override;
     [[nodiscard]] virtual bool sortKeyIsMainKey() const override;
-    virtual QCPDataSelection selectTestRect(const QRectF& rect,
+    [[nodiscard]] virtual QCPDataSelection selectTestRect(const QRectF& rect,
                                             bool onlySelectable) const override;
     [[nodiscard]] virtual int findBegin(double sortKey, bool expandedRange = true) const override;
     [[nodiscard]] virtual int findEnd(double sortKey, bool expandedRange = true) const override;
@@ -120,7 +120,7 @@ protected:
     void getDataSegments(QList<QCPDataRange>& selectedSegments,
                          QList<QCPDataRange>& unselectedSegments) const;
 
-    const DataType* dataAt(int index) const
+    [[nodiscard]] const DataType* dataAt(int index) const
     {
         if (index >= 0 && index < mDataContainer->size())
             return &*(mDataContainer->constBegin() + index);

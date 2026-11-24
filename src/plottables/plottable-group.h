@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../handle-fwd.h"
+#include "../misuse.h"
 #include "../layoutelements/layoutelement-legend.h"
 #include <QPointer>
 
@@ -37,17 +38,17 @@ public:
     ~QCPPlottableGroup() override;
 
     //! Out of line: a handle of the forward-declared QCustomPlot needs its complete type.
-    QCPHandle<QCustomPlot> parentPlot() const;
+    [[nodiscard]] QCPHandle<QCustomPlot> parentPlot() const;
     QString name() const { return mName; }
     void setName(const QString& name);
 
-    QList<QCPPlottableOps<QCPPlottable>> members() const;
+    [[nodiscard]] QList<QCPPlottableOps<QCPPlottable>> members() const;
     //! False for a null plottable or one of another QCustomPlot. A member of another group moves.
-    bool addMember(const QCPHandle<QCPPlottable>& plottable);
+    [[nodiscard]] bool addMember(const QCPHandle<QCPPlottable>& plottable);
     void removeMember(const QCPHandle<QCPPlottable>& plottable);
 
     //! True when any member is shown (for a QCPGraph: visible with a visible component).
-    bool visible() const;
+    [[nodiscard]] bool visible() const;
     void setVisible(bool visible);
 
 signals:
@@ -89,18 +90,18 @@ class QCP_LIB_DECL QCPPlottableGroupLegendItem : public QCPLegendItem
 public:
     QCPPlottableGroupLegendItem(QCPLegend* parent, QCPPlottableGroup* group);
 
-    QCPPlottableGroupOps<QCPPlottableGroup> group() const;
+    [[nodiscard]] QCPPlottableGroupOps<QCPPlottableGroup> group() const;
     //! The group name, after the busy symbol while a member is visually busy.
-    QString rowText(bool withBusySymbol = true) const;
+    [[nodiscard]] QString rowText(bool withBusySymbol = true) const;
     //! Read at draw time, so a legend-wide text colour change can't undo the dimming.
-    QColor effectiveTextColor() const;
+    [[nodiscard]] QColor effectiveTextColor() const;
 
 protected:
     void draw(QCPPainter* painter) override;
-    QSize minimumOuterSizeHint() const override;
+    [[nodiscard]] QSize minimumOuterSizeHint() const override;
 
 private:
-    QCPPlottable* iconMember() const;
+    [[nodiscard]] QCPPlottable* iconMember() const;
     QCPPlottable* busyMember() const;
 
     QPointer<QCPPlottableGroup> mGroup;
@@ -129,11 +130,19 @@ public:
     template <typename P>
     Ret addMember(const QCPHandle<P>& member)
     {
-        return this->apply([&](T& g) { g.addMember(QCPHandle<QCPPlottable>(member)); });
+        return this->apply(
+            [&](T& g)
+            {
+                // The class setter names a refusal; the chain goes on.
+                if (!g.addMember(QCPHandle<QCPPlottable>(member)))
+                    return;
+            });
     }
     template <typename P>
     Ret removeMember(const QCPHandle<P>& member)
     {
-        return this->apply([&](T& g) { g.removeMember(QCPHandle<QCPPlottable>(member)); });
+        return this->apply(
+            [&](T& g)
+            { g.removeMember(QCPHandle<QCPPlottable>(member)); });
     }
 };

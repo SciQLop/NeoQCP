@@ -84,7 +84,7 @@ public:
     virtual ~QCPPolarGrid() override;
 
     // getters:
-    qcp::HandleFor<QCPPolarAxisRadial> radialAxis() const
+    [[nodiscard]] qcp::HandleFor<QCPPolarAxisRadial> radialAxis() const
     {
         return qcp::makeHandle<qcp::HandleFor<QCPPolarAxisRadial>>(mRadialAxis);
     }

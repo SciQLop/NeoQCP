@@ -31,15 +31,15 @@ class QCP_LIB_DECL QCPPolarSystem : public QCPCoordinateSystem
 
 public:
     QCPTransform transform() const override;
-    QRect clipRect() const override;
-    QPainterPath clipPath() const override;
+    [[nodiscard]] QRect clipRect() const override;
+    [[nodiscard]] QPainterPath clipPath() const override;
     //! The disc is the painter's clip; the GPU scissor stays its bounding square.
     bool clipsToPath() const override { return true; }
-    bool contains(QPointF pixel) const override;
-    QCPKeyWindow keyWindow() const override;
+    [[nodiscard]] bool contains(QPointF pixel) const override;
+    [[nodiscard]] QCPKeyWindow keyWindow() const override;
     [[nodiscard]] QCPTransform::Kind kind() const override { return QCPTransform::Kind::Polar; }
     //! A polar area offers none of the cartesian capabilities: it has no rect, no straight key.
-    QCP::Capabilities capabilities() const override;
+    [[nodiscard]] QCP::Capabilities capabilities() const override;
 
 private:
     friend class QCPPolarArea;

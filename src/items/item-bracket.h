@@ -109,7 +109,7 @@ protected:
     // non-virtual methods:
     //! Where the center anchor sits, in pixels.
     [[nodiscard]] QCP::Pixels centerPixel() const;
-    QPen mainPen() const;
+    [[nodiscard]] QPen mainPen() const;
 };
 
 // The fluent handle of a QCPItemBracket; see QCPItemOps for the subclass contract.

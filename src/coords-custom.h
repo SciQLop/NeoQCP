@@ -44,11 +44,11 @@ public:
     //! Maps interleaved data (x = key, y = value) into \a out; stops at the shortest span.
     virtual void map(std::span<const QPointF> data, std::span<QPointF> out) const;
     //! Maps one data point to pixels.
-    virtual QCP::Pixels mapPoint(QCP::Data data) const;
+    [[nodiscard]] virtual QCP::Pixels mapPoint(QCP::Data data) const;
     //! Maps one pixel back to data; a pixel the mapping cannot represent yields NaN.
-    virtual QCP::Data inverse(QPointF pixel) const = 0;
+    [[nodiscard]] virtual QCP::Data inverse(QPointF pixel) const = 0;
     //! True when the two mappings differ by a pixel offset only; \a delta gets it. Default: false.
-    virtual bool equivalentTo(const QCPCustomMapping& other, QPointF* delta) const;
+    [[nodiscard]] virtual bool equivalentTo(const QCPCustomMapping& other, QPointF* delta) const;
 };
 
 #endif // QCP_COORDS_CUSTOM_H

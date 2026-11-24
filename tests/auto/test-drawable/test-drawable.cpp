@@ -108,7 +108,7 @@ public:
             hadRangeInsideDraw = range.has_value();
         }
         if (readsTheme)
-            (void)context.theme();
+            QVERIFY(context.theme().background().isValid());
         if (readsTransform)
         {
             const QCP::Pixels corner = context.transform().map(QCP::Data { 6, 6 });
@@ -796,8 +796,8 @@ void TestDrawable::everyFrameRecordingRebuildsOncePerFrame()
     {
         return QCP::Pixels { f.plot->xAxis->coordToPixel(key), f.plot->yAxis->coordToPixel(value) };
     };
-    (void)shape->hitTest(at(4, 4), nullptr);
-    (void)shape->extent();
+    QVERIFY(shape->hitTest(at(4, 4), nullptr) >= 0.0);
+    QVERIFY(shape->extent().has_value());
     QCOMPARE(shape->drawCalls, 1);
 
     // The next frame is a new one: that is what everyFrame() is for.
@@ -821,8 +821,8 @@ void TestDrawable::itemTextMeasuresOnceForItsQueries()
     for (int i = 0; i < 5; ++i)
     {
         QVERIFY(item->selectTest(centre, false) >= 0.0);
-        (void)item->top->pixelPosition();
-        (void)item->bottomRight->pixelPosition();
+        QVERIFY(!item->top->pixelPosition().isNull());
+        QVERIFY(!item->bottomRight->pixelPosition().isNull());
     }
     QCOMPARE(qcpTextMeasureCount(), measured);
 }
@@ -1291,7 +1291,7 @@ void TestDrawable::gradientBarsStackAsOne()
     shape->bars = 10;
     shape->filledBars = true;
     shape->gradientBars = true; // more images than one layer can take
-    shape->setLayer(QLatin1String("main")); // the graph's layer: only then can the two mix
+    QVERIFY(shape->setLayer(QLatin1String("main"))); // the graph's layer: only then can the two mix
     f.plot->replot(QCustomPlot::rpImmediateRefresh);
 
     const QImage frame = f.plot->grabFramebuffer();
@@ -1742,8 +1742,8 @@ void TestDrawable::twoRectsOneLayerDrawInTheirOwnFrames()
     plot.plotLayout()->clear();
     auto* first = new QCPAxisRect(&plot);
     auto* second = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(first));
-    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(second));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(first)));
+    QVERIFY(plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(second)));
     for (QCPAxisRect* rect : { first, second })
     {
         rect->axis(QCPAxis::atBottom)->setRange(0, 10);
@@ -2175,7 +2175,7 @@ void TestDrawable::removedAnchorItemDoesNotDangle()
 
     // The recording keeps a raw anchor pointer. Removing the item that owns it must invalidate
     // the recording: before the fix the next replay resolved a freed position (ASan UAF).
-    f.plot->removeItem(QCPHandle<QCPItem>(host));
+    QVERIFY(f.plot->removeItem(QCPHandle<QCPItem>(host)));
     shape->externalAnchor = shape->mAnchor; // the next recording names a live anchor
     f.plot->replot();
     QCOMPARE(shape->drawCalls, 2);
@@ -2311,7 +2311,7 @@ void TestDrawable::exportStacksLikeTheScreen()
     bars->setBrush(QColor(Qt::red));
 
     auto text = f.plot->add<QCPItemText>(); // after the bars: topmost in the item index
-    text->setLayer(QLatin1String("main")); // items default to "annotations", above the bars
+    QVERIFY(text->setLayer(QLatin1String("main"))); // items default to "annotations", above the bars
     text->setText(QStringLiteral("X"));
     text->setPen(QPen(Qt::black));
     QFont font = text->font();

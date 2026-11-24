@@ -27,7 +27,7 @@ struct ViewportParams {
     QCPScale valueScale = QCPScale();
 
     bool operator==(const ViewportParams&) const = default;
-    static ViewportParams fromAxes(const QCPAxis* keyAxis, const QCPAxis* valueAxis);
+    [[nodiscard]] static ViewportParams fromAxes(const QCPAxis* keyAxis, const QCPAxis* valueAxis);
 };
 
 enum class TransformKind { ViewportIndependent, ViewportDependent };
@@ -42,7 +42,7 @@ public:
                                   QObject* parent = nullptr);
     ~QCPAsyncPipelineBase() override;
 
-    bool isBusy() const;
+    [[nodiscard]] bool isBusy() const;
 
     //! The scheduler the jobs run on. With none, a job runs on the calling thread, in step with the
     //! caller: that is the explicit way to ask for a transform now, whatever its size (an export).
@@ -78,7 +78,7 @@ public:
     void supersedeEarlierJobs();
 
     // The viewport of the latest job requested, async or synchronous.
-    ViewportParams lastViewport() const
+    [[nodiscard]] ViewportParams lastViewport() const
     {
         QMutexLocker lock(&mMutex);
         return mLastViewport;
@@ -115,9 +115,9 @@ protected:
     bool mJobRunning = false;
 
     void submit(QCPPipelineScheduler::Priority priority, std::function<void()> job);
-    bool claimDisplayedGeneration(uint64_t generation);
+    [[nodiscard]] bool claimDisplayedGeneration(uint64_t generation);
     //! The new busy state if it differs from the last one emitted; call without the lock held.
-    std::optional<bool> claimBusyEdge();
+    [[nodiscard]] std::optional<bool> claimBusyEdge();
     void emitBusyIfNeeded(QMutexLocker<QMutex>& lock);
     void startJob(QMutexLocker<QMutex>& lock, QCPPipelineScheduler::Priority priority,
                   std::function<void()> job);
@@ -182,14 +182,14 @@ public:
 
     //! The viewport \ref result was made for. The latest job asked for (\ref lastViewport) may
     //! still be running: until it lands, the result is the one of an earlier viewport.
-    ViewportParams resultViewport() const
+    [[nodiscard]] ViewportParams resultViewport() const
     {
         QMutexLocker lock(&mMutex);
         return mResultViewport;
     }
 
     // The pointer stays valid only until the next delivery: use it within the call, on the GUI thread.
-    const Out* result() const
+    [[nodiscard]] const Out* result() const
     {
         if (!mTransform)
         {
@@ -210,7 +210,7 @@ public:
     // Run the transform synchronously (blocking) and store the result.
     // Use this during export (savePdf/toPixmap) where the event loop is not running.
     // Results of jobs started for older requests are dropped when they land (no finished()).
-    bool runSynchronously(const ViewportParams& vp)
+    [[nodiscard]] bool runSynchronously(const ViewportParams& vp)
     {
         QMutexLocker lock(&mMutex);
         if (!mSource || !mTransform) return false;

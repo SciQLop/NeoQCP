@@ -48,7 +48,7 @@ public:
     // getters:
     QRect rect() const { return mRect; }
 
-    QCPRange range(const QCPAxis* axis) const;
+    [[nodiscard]] QCPRange range(const QCPAxis* axis) const;
 
     QPen pen() const { return mPen; }
 

@@ -106,8 +106,8 @@ void TestQCustomPlot::rescaleAxes_GraphVisibility()
   mPlot->xAxis->setRescaleMargin(0);
   mPlot->yAxis->setRescaleMargin(0);
   
-  mPlot->addGraph();
-  mPlot->addGraph();
+  QVERIFY(mPlot->addGraph());
+  QVERIFY(mPlot->addGraph());
   mPlot->graph(0)->setData(QVector<double>()<<4<<5<<6, QVector<double>()<<-2<<-1<<0);
   mPlot->graph(1)->setData(QVector<double>()<<3<<5<<7, QVector<double>()<<-3<<-1<<1);
   mPlot->graph(1)->setVisible(false);
@@ -134,7 +134,7 @@ void TestQCustomPlot::rescaleAxes_FlatGraph()
   mPlot->yAxis->setRescaleMargin(0);
   mPlot->xAxis->setRange(10, 11);
   mPlot->yAxis->setRange(10, 11);
-  mPlot->addGraph();
+  QVERIFY(mPlot->addGraph());
   mPlot->graph(0)->setData(QVector<double>()<<2<<2<<2, QVector<double>()<<0<<0<<0);
   mPlot->rescaleAxes();
   QCOMPARE(mPlot->xAxis->range().lower, 1.5);
@@ -145,7 +145,7 @@ void TestQCustomPlot::rescaleAxes_FlatGraph()
   // test rescaling when there are multiple graphs with different values but first graph is flat:
   mPlot->xAxis->setRange(10, 11);
   mPlot->yAxis->setRange(10, 11);
-  mPlot->addGraph();
+  QVERIFY(mPlot->addGraph());
   mPlot->graph(1)->setData(QVector<double>()<<-1<<0<<1, QVector<double>()<<-0.1<<0<<0.1);
   mPlot->rescaleAxes();
   QCOMPARE(mPlot->xAxis->range().lower, -1.0);
@@ -159,8 +159,8 @@ void TestQCustomPlot::rescaleAxes_MultipleFlatGraphs()
   // test rescaling when there are multiple flat graphs:
   mPlot->xAxis->setRescaleMargin(0);
   mPlot->yAxis->setRescaleMargin(0);
-  mPlot->addGraph();
-  mPlot->addGraph();
+  QVERIFY(mPlot->addGraph());
+  QVERIFY(mPlot->addGraph());
   mPlot->graph(0)->setData(QVector<double>()<<1<<2<<3, QVector<double>()<<0<<0<<0);
   mPlot->graph(1)->setData(QVector<double>()<<-1<<0<<1, QVector<double>()<<2<<2<<2);
 
@@ -351,7 +351,8 @@ void TestQCustomPlot::deleteKeySlotDeletingEveryItemIsSafe()
   {
     auto line = mPlot->add<QCPItemLine>();
     line->setSelected(true);
-    connect(line, &QCPItem::deleteRequested, mPlot, [this] { mPlot->clearItems(); });
+    connect(line, &QCPItem::deleteRequested, mPlot,
+            [this] { QVERIFY(mPlot->clearItems() > 0); });
   }
   QKeyEvent del(QEvent::KeyPress, Qt::Key_Delete, Qt::NoModifier);
   QCoreApplication::sendEvent(mPlot, &del);
@@ -787,7 +788,8 @@ QCPPolarArea* polarPlot(QCustomPlot* plot, QList<QCPPolarAxisRadial*>& radials)
 {
   plot->plotLayout()->clear();
   auto* area = new QCPPolarArea(plot);
-  plot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPLayoutElement>(area));
+  QCP_CHECK(plot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPLayoutElement>(area)),
+            "the polar area cannot join the layout");
   radials = { area->radialAxis(), area->addRadialAxis(), area->addRadialAxis() };
   for (int i = 0; i < radials.size(); ++i)
     radials[i]->setRange(0, std::pow(10.0, i + 1));
@@ -865,7 +867,7 @@ void TestQCustomPlot::radialDragSlotRemovingARadialAxisKeepsTheOthersBaselines()
   QList<QCPPolarAxisRadial*> radials;
   auto* area = polarPlot(mPlot, radials);
   onFirstRangeChange(radials[0], area, [area, first = radials[0]] {
-    area->removeRadialAxis(QCPHandle<QCPPolarAxisRadial>(first));
+    QVERIFY(area->removeRadialAxis(QCPHandle<QCPPolarAxisRadial>(first)));
   });
   dragRadially(mPlot, area);
   QCOMPARE(area->radialAxisCount(), 2);
@@ -879,7 +881,7 @@ void TestQCustomPlot::radialDragSlotDeletingTheAreaIsSafe()
   QList<QCPPolarAxisRadial*> radials;
   QPointer<QCPPolarArea> area = polarPlot(mPlot, radials);
   onFirstRangeChange(radials[0], mPlot, [this, area] {
-    mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data()));
+    QVERIFY(mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data())));
   });
   dragRadially(mPlot, area);
   QVERIFY(!area);
@@ -891,7 +893,7 @@ void TestQCustomPlot::radialWheelSlotRemovingARadialAxisZoomsTheOthers()
   QList<QCPPolarAxisRadial*> radials;
   auto* area = polarPlot(mPlot, radials);
   onFirstRangeChange(radials[0], area, [area, first = radials[0]] {
-    area->removeRadialAxis(QCPHandle<QCPPolarAxisRadial>(first));
+    QVERIFY(area->removeRadialAxis(QCPHandle<QCPPolarAxisRadial>(first)));
   });
   wheelOnPolar(mPlot, area);
   QCOMPARE(area->radialAxisCount(), 2);
@@ -904,7 +906,7 @@ void TestQCustomPlot::radialWheelSlotDeletingTheAreaIsSafe()
   QList<QCPPolarAxisRadial*> radials;
   QPointer<QCPPolarArea> area = polarPlot(mPlot, radials);
   onFirstRangeChange(radials[0], mPlot, [this, area] {
-    mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data()));
+    QVERIFY(mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data())));
   });
   wheelOnPolar(mPlot, area);
   QVERIFY(!area);
@@ -918,7 +920,10 @@ void TestQCustomPlot::angularDragSlotDeletingTheAreaIsSafe()
   QCPPolarAxisAngular* angular = area->angularAxis();
   angular->setRangeDraggable(true);
   connect(angular, &QCPPolarAxisAngular::rangeChanged, mPlot,
-          [this, area] { mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data())); }, Qt::SingleShotConnection);
+          [this, area] {
+              QVERIFY(mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data())));
+          },
+          Qt::SingleShotConnection);
   const QPoint from = polarPoint(area, 0.6);
   const QPoint to = (area->center() + QPointF(0.6 * area->radius(), 0)).toPoint();
   sendMouse(mPlot, QEvent::MouseButtonPress, from, Qt::LeftButton);
@@ -934,7 +939,10 @@ void TestQCustomPlot::angularWheelSlotDeletingTheAreaIsSafe()
   QCPPolarAxisAngular* angular = area->angularAxis();
   angular->setRangeZoomable(true);
   connect(angular, &QCPPolarAxisAngular::rangeChanged, mPlot,
-          [this, area] { mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data())); }, Qt::SingleShotConnection);
+          [this, area] {
+              QVERIFY(mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data())));
+          },
+          Qt::SingleShotConnection);
   wheelOnPolar(mPlot, area);
   QVERIFY(!area);
 }
@@ -950,7 +958,7 @@ void TestQCustomPlot::radialDragSlotDeletingTheAreaRestoresAntialiasing()
   connect(radials[0], &QCPPolarAxisRadial::rangeChanged, mPlot,
           [this, area, &changes] {
             if (++changes == 2)
-              mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data()));
+              QVERIFY(mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data())));
           });
   const QPoint from = polarPoint(area, 0.6);
   sendMouse(mPlot, QEvent::MouseButtonPress, from, Qt::LeftButton);

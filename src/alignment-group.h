@@ -43,7 +43,7 @@ public:
     ~QCPAlignmentGroup() override;
 
     //! Makes a group of \a members, aligning the \a sides; returns null (one misuse) on a bad list.
-    static QPointer<QCPAlignmentGroup>
+    [[nodiscard]] static QPointer<QCPAlignmentGroup>
     create(const QList<QCPHandle<QCPLayoutElement>>& members,
            QCP::MarginSides sides = QCP::msLeft | QCP::msRight);
 
@@ -51,7 +51,7 @@ public:
     void add(const QCPHandle<QCPLayoutElement>& element);
     //! Removes \a element from the group on every side.
     void remove(const QCPHandle<QCPLayoutElement>& element);
-    QList<QCPHandle<QCPLayoutElement>> elements() const;
+    [[nodiscard]] QList<QCPHandle<QCPLayoutElement>> elements() const;
     QCP::MarginSides sides() const { return mSides; }
 
     //! Forgets the shared edges and dirties the members, so the next layout pass recomputes them.
@@ -72,20 +72,20 @@ private:
     //! The two hooks the layout pass calls on the group of the element it lays out: only the
     //! element itself knows which element it is, so no caller outside has one to name.
     //! The margin \a element must take on \a side to reach the group's shared edge.
-    int marginFor(QCPLayoutElement* element, QCP::MarginSide side);
+    [[nodiscard]] int marginFor(QCPLayoutElement* element, QCP::MarginSide side);
     //! True when a member's outer edge moved since marginFor last used it (checked after layout).
-    bool edgeMoved(const QCPLayoutElement* element) const;
+    [[nodiscard]] bool edgeMoved(const QCPLayoutElement* element) const;
     friend class QCPLayoutElement;
 
     explicit QCPAlignmentGroup(QCP::MarginSides sides);
     //! A member is relaid out on a change while its plot exists and is shown.
-    static bool eligible(const QCPLayoutElement* element);
+    [[nodiscard]] static bool eligible(const QCPLayoutElement* element);
     //! \a member's edge counts for \a asker: laid out, and in its plot or in a shown one.
-    static bool comparable(const QCPLayoutElement* asker, const QCPLayoutElement* member);
-    QList<QCPLayoutElement*> liveMembers() const;
-    QList<Member>::iterator findMember(const QCPLayoutElement* element);
+    [[nodiscard]] static bool comparable(const QCPLayoutElement* asker, const QCPLayoutElement* member);
+    [[nodiscard]] QList<QCPLayoutElement*> liveMembers() const;
+    [[nodiscard]] QList<Member>::iterator findMember(const QCPLayoutElement* element);
     //! The sides \a element holds in this group with an automatic margin: the ones it aligns.
-    QCP::MarginSides alignedSides(const QCPLayoutElement* element) const;
+    [[nodiscard]] QCP::MarginSides alignedSides(const QCPLayoutElement* element) const;
     //! Drops \a element from the group on \a sides; it goes from the list once it holds none.
     void leave(QCPLayoutElement* element, QCP::MarginSides sides);
 

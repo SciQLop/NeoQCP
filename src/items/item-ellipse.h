@@ -99,8 +99,8 @@ protected:
     // non-virtual methods:
     //! The box the anchors sit on, in pixels.
     [[nodiscard]] QRectF anchorRect() const;
-    QPen mainPen() const;
-    QBrush mainBrush() const;
+    [[nodiscard]] QPen mainPen() const;
+    [[nodiscard]] QBrush mainBrush() const;
 };
 
 // The fluent handle of a QCPItemEllipse; see QCPItemOps for the subclass contract.

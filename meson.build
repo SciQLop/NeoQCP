@@ -30,6 +30,9 @@ is_wasm = host_machine.system() == 'emscripten'
 
 optional_deps = []
 cpp_args = []
+# Every function that answers something is [[nodiscard]]: a call that drops its answer is a bug the
+# build must catch, and the compiler names the call site.
+cpp_args += meson.get_compiler('cpp').get_supported_arguments('-Werror=unused-result')
 
 # Qt's CMake defines QT_NO_DEBUG for non-debug builds; Meson's Qt dependency does not.
 # Misuse reporting (src/misuse.cpp) keys on it: warn in release, abort in debug.

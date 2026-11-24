@@ -75,11 +75,14 @@ DOC_SNIPPET(performance_shared_source, 600, 420)
 
     auto detailRect = customPlot->add<QCPAxisRect>(1, 0);
     // A new axis rect lands on the "main" layer: move it, so a pan can translate "main".
-    detailRect->setLayer("background");
+    QCP_CHECK(detailRect->setLayer("background"),
+              "the guide snippet's call was refused");
     for (QCPAxis* axis : detailRect->axes())
     {
-        axis->setLayer("axes");
-        axis->grid()->setLayer("grid");
+        QCP_CHECK(axis->setLayer("axes"),
+                  "the guide snippet's call was refused");
+        QCP_CHECK(axis->grid()->setLayer("grid"),
+                  "the guide snippet's call was refused");
     }
     auto detail = detailRect->add<QCPGraph>();
     detail->setDataSource(source); // the same samples, no second copy
@@ -110,7 +113,8 @@ DOC_SNIPPET(performance_cursor_layer, 600, 360)
         customPlot->layer("cursor")->setMode(QCPLayer::lmBuffered);
 
     auto cursor = customPlot->add<QCPItemStraightLine>();
-    cursor->setLayer("cursor");
+    QCP_CHECK(cursor->setLayer("cursor"),
+              "the guide snippet's call was refused");
     cursor->setPen(QPen(QColor(214, 39, 40), 1, Qt::DashLine));
     cursor->point1->setCoords(7.5, 0);
     cursor->point2->setCoords(7.5, 1);
@@ -154,11 +158,14 @@ DOC_CODE(performance_axis_rect_layers)
 {
     // [performance_axis_rect_layers]
     auto rect = customPlot->add<QCPAxisRect>(1, 0);
-    rect->setLayer("background");
+    QCP_CHECK(rect->setLayer("background"),
+              "the guide snippet's call was refused");
     for (QCPAxis* axis : rect->axes())
     {
-        axis->setLayer("axes");
-        axis->grid()->setLayer("grid");
+        QCP_CHECK(axis->setLayer("axes"),
+                  "the guide snippet's call was refused");
+        QCP_CHECK(axis->grid()->setLayer("grid"),
+                  "the guide snippet's call was refused");
     }
     // [/performance_axis_rect_layers]
 }

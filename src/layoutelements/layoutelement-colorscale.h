@@ -90,7 +90,7 @@ public:
     virtual ~QCPColorScale() override;
 
     // getters:
-    qcp::HandleFor<QCPAxis> axis() const
+    [[nodiscard]] qcp::HandleFor<QCPAxis> axis() const
     {
         return qcp::makeHandle<qcp::HandleFor<QCPAxis>>(mColorAxis);
     }
@@ -103,12 +103,12 @@ public:
 
     QCPColorGradient gradient() const { return mGradient; }
 
-    QString label() const;
+    [[nodiscard]] QString label() const;
 
     int barWidth() const { return mBarWidth; }
 
-    bool rangeDrag() const;
-    bool rangeZoom() const;
+    [[nodiscard]] bool rangeDrag() const;
+    [[nodiscard]] bool rangeZoom() const;
 
     // setters:
     void setType(QCPAxis::AxisType type);
@@ -121,10 +121,10 @@ public:
     void setRangeZoom(bool enabled);
 
     // non-property methods:
-    QList<QCPColorMapOps<QCPColorMap>> colorMaps() const;
+    [[nodiscard]] QList<QCPColorMapOps<QCPColorMap>> colorMaps() const;
 
     //! Every plottable that takes its gradient, range and data scale from this scale.
-    QList<QCPHandle<QCPColorMapped>> users() const;
+    [[nodiscard]] QList<QCPHandle<QCPColorMapped>> users() const;
 
     void rescaleDataRange(bool onlyVisibleMaps);
 
@@ -160,7 +160,7 @@ protected:
     virtual void parentPlotInitialized(QCustomPlot* parentPlot) override;
     virtual void leaveThePlot() override;
     virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const override;
-    virtual int calculateAutoMargin(QCP::MarginSide side) override;
+    [[nodiscard]] virtual int calculateAutoMargin(QCP::MarginSide side) override;
     // events:
     virtual void mousePressEvent(QMouseEvent* event, const QVariant& details) override;
     virtual void mouseMoveEvent(QMouseEvent* event, const QPointF& startPos) override;

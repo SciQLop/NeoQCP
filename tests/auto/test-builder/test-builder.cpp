@@ -237,8 +237,8 @@ void TestBuilder::setAxisRectAndLayerAreChecked()
 {
     QCustomPlot plot;
     auto* rect = new QCPAxisRect(&plot, false);
-    rect->addAxes(QCPAxis::atBottom | QCPAxis::atLeft);
-    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(rect));
+    QCOMPARE(rect->addAxes(QCPAxis::atBottom | QCPAxis::atLeft).size(), 2);
+    QVERIFY(plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(rect)));
 
     auto g = plot.add<QCPGraph>().setAxisRect(QCPHandle<QCPAxisRect>(rect));
     QCOMPARE(g->keyAxis(), rect->axis(QCPAxis::atBottom));
@@ -1230,11 +1230,11 @@ void TestBuilder::deletedPolarGraphLeavesNoLegendRow()
     auto area = plot.add<QCPPolarArea>(1, 0);
     QVERIFY(area);
     QCPLegend second;
-    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPLegend>(&second));
+    QVERIFY(plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPLegend>(&second)));
 
     auto graph = area.add<QCPPolarGraph>(kKeys, kValues);
     QVERIFY(graph);
-    graph->addToLegend(QCPHandle<QCPLegend>(&second));
+    QVERIFY(graph->addToLegend(QCPHandle<QCPLegend>(&second)));
     QCOMPARE(plot.legend->itemCount(), 1);
     QCOMPARE(second.itemCount(), 1);
 
@@ -1331,7 +1331,7 @@ void TestBuilder::addPolarGraphWithoutRadialAxisIsRefused()
     auto area = plot.add<QCPPolarArea>(1, 0);
     QVERIFY(area);
     while (area->radialAxisCount() > 0)
-        area->removeRadialAxis(area->radialAxis(0));
+        QVERIFY(area->removeRadialAxis(area->radialAxis(0)));
     QCOMPARE(area->radialAxisCount(), 0);
 
     auto graph = area.add<QCPPolarGraph>(kKeys, kValues);

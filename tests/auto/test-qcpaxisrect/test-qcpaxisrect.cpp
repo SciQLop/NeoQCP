@@ -458,7 +458,7 @@ void TestQCPAxisRect::aFreeColourBarIgnoresTheRectGap()
     QCPAxisRect* rect = plot.axisRect().get();
     auto* free = new QCPColorScale(&plot);
     free->setType(QCPAxis::atRight);
-    plot.plotLayout()->addElement(0, 1,std::unique_ptr<QCPLayoutElement>(free));
+    QVERIFY(plot.plotLayout()->addElement(0, 1,std::unique_ptr<QCPLayoutElement>(free)));
     exported(plot);
     const QRect before = free->outerRect();
 
@@ -586,7 +586,7 @@ void TestQCPAxisRect::aCentredTextIsHitWhereItIsDrawn()
     plot.resize(400, 300);
     plot.plotLayout()->insertRow(0);
     auto* text = new QCPTextElement(&plot, QStringLiteral("centred"));
-    plot.plotLayout()->addElement(0, 0,std::unique_ptr<QCPLayoutElement>(text));
+    QVERIFY(plot.plotLayout()->addElement(0, 0,std::unique_ptr<QCPLayoutElement>(text)));
     exported(plot);
     plot.replot(QCustomPlot::rpImmediateRefresh);
     const QRect area = text->rect();
@@ -737,7 +737,7 @@ void TestQCPAxisRect::anInsetDiesWithItsParent()
     QVERIFY2(!inset, "the inset goes with its parent");
     QVERIFY2(!graph, "and so does its plottable");
     QCOMPARE(plot.axisRectCount(), 1);
-    plot.toPixmap(400, 300);
+    QVERIFY(!plot.toPixmap(400, 300).isNull());
 }
 
 void TestQCPAxisRect::anInsetTakesTheMouseFirst()
@@ -800,7 +800,7 @@ void TestQCPAxisRect::anInsetExportsLikeTheScreen()
     shownPlot.replot(QCustomPlot::rpImmediateRefresh);
     QCustomPlot hiddenPlot;
     auto hiddenInset = build(hiddenPlot);
-    hiddenPlot.toPixmap(400, 300);
+    QVERIFY(!hiddenPlot.toPixmap(400, 300).isNull());
     QCOMPARE(hiddenInset->rect(), shownInset->rect());
     QCOMPARE(hiddenPlot.axisRect(1, 0)->rect(), shownPlot.axisRect(1, 0)->rect());
 
@@ -976,7 +976,7 @@ void TestQCPAxisRect::aLegendKeepsItsPixelsOverAnInset()
                                     .name = QStringLiteral("inset signal") });
     plot.replot(QCustomPlot::rpImmediateRefresh);
     QCoreApplication::processEvents();
-    (void)plot.grabFramebuffer(); // the frame the graph's geometry lands in is the next one
+    QVERIFY(!plot.grabFramebuffer().isNull()); // the frame the graph's geometry lands in is the next one
     plot.replot(QCustomPlot::rpImmediateRefresh);
     QCoreApplication::processEvents();
 
@@ -1172,7 +1172,7 @@ void TestQCPAxisRect::aDestroyedSlotMayDeleteThePlotUnderTwoInsets()
     // The insets go oldest first, so the graph's inset is the last one dropped: the plot goes with it,
     // and the two insets are left to the plot's own sweep.
     QCustomPlot* const owner = plot;
-    owner->plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect.get()));
+    QVERIFY(owner->plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect.get())));
 
     QVERIFY2(!plot, "the slot did not delete the plot");
     QVERIFY(!rect);
@@ -1199,7 +1199,7 @@ void TestQCPAxisRect::anAxisDestroyedSlotMayDeleteThePlot()
             });
 
     QCustomPlot* const owner = plot;
-    owner->plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect.get()));
+    QVERIFY(owner->plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect.get())));
 
     QVERIFY2(!plot, "the slot did not delete the plot");
     QVERIFY(!rect);
@@ -1218,7 +1218,7 @@ void TestQCPAxisRect::aRemovedInsetHandsItsLayerBack()
         = parent->line(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
     QCPLayer* insetData = plot.layer(QStringLiteral("inset 1 data")).get();
     QVERIFY(insetData);
-    graph->setLayer(QCPHandle<QCPLayer>(insetData));
+    QVERIFY(graph->setLayer(QCPHandle<QCPLayer>(insetData)));
     QCOMPARE(graph->layer()->name(), QStringLiteral("inset 1 data"));
 
     inset.remove();
@@ -1283,7 +1283,12 @@ void TestQCPAxisRect::aDestroyedSlotMayRemoveTheRectBeingDeleted()
         // layout it was in.
         const QCPHandle<QCPLayoutInset> layout = plot.axisRect()->insetLayout();
         connect(graph.get(), &QObject::destroyed, &plot,
-                [layout, inset] { static_cast<void>(layout->remove(QCPHandle<QCPLayoutElement>(inset.get()))); });
+                [layout, inset]
+                {
+                    // The rect has already gone by then: the layout has nothing to remove.
+                    QVERIFY(!inset.get()
+                            || !layout->remove(QCPHandle<QCPLayoutElement>(inset.get())));
+                });
 
         inset.remove();
 
@@ -1311,7 +1316,7 @@ void TestQCPAxisRect::aChosenLayerSurvivesAMoveOntoAnInset()
 
     auto graph = parent->line(std::vector<double> { 0, 1 }, std::vector<double> { 0.5, 0.5 },
                               { .pen = QPen(Qt::red, 9) });
-    graph->setLayer(QCPHandle<QCPLayer>(mine));
+    QVERIFY(graph->setLayer(QCPHandle<QCPLayer>(mine)));
     qcp::ops::setAxisRect(*graph, inset);
     QCOMPARE(graph->layer(), mine);
     plot.replot();
@@ -1319,7 +1324,7 @@ void TestQCPAxisRect::aChosenLayerSurvivesAMoveOntoAnInset()
     QCOMPARE(countColour(image, inset->rect().adjusted(3, 3, -3, -3), isRed), 0);
 
     auto item = plot.add<QCPItemRect>();
-    item->setLayer(QCPHandle<QCPLayer>(mine));
+    QVERIFY(item->setLayer(QCPHandle<QCPLayer>(mine)));
     for (QCPItemPosition* position : { item->topLeft, item->bottomRight })
     {
         position->setType(QCPItemPosition::ptAxisRectRatio);
@@ -1421,7 +1426,7 @@ void TestQCPAxisRect::anInsetLayerNamesAreStable()
     QCustomPlot first;
     first.resize(400, 300);
     auto older = first.axisRect()->addInset(QRectF(0.1, 0.1, 0.3, 0.3));
-    first.axisRect()->addInset(QRectF(0.2, 0.2, 0.3, 0.3));
+    QVERIFY(first.axisRect()->addInset(QRectF(0.2, 0.2, 0.3, 0.3)));
     const QStringList expected { QStringLiteral("inset 1 back"), QStringLiteral("inset 1 data"),
                                  QStringLiteral("inset 1 axes"), QStringLiteral("inset 2 back"),
                                  QStringLiteral("inset 2 data"), QStringLiteral("inset 2 axes") };
@@ -1429,7 +1434,7 @@ void TestQCPAxisRect::anInsetLayerNamesAreStable()
 
     QCustomPlot second;
     second.resize(400, 300);
-    second.axisRect()->addInset(QRectF(0.1, 0.1, 0.3, 0.3));
+    QVERIFY(second.axisRect()->addInset(QRectF(0.1, 0.1, 0.3, 0.3)));
     QCOMPARE(insetLayerNames(second), expected.mid(0, 3));
 
     older.remove();
@@ -1723,7 +1728,7 @@ void TestQCPAxisRect::multiAxis()
   QCOMPARE(ar->axisCount(QCPAxis::atBottom), 2);
   
   // test removal of axes:
-  ar->removeAxis(ar->axis(QCPAxis::atLeft, 0));
+  QVERIFY(ar->removeAxis(ar->axis(QCPAxis::atLeft, 0)));
   QCOMPARE(mPlot->yAxis, (QCPAxis*)0);
   QCOMPARE(ar->axisCount(QCPAxis::atLeft), 1);
   QCOMPARE(ar->axis(QCPAxis::atLeft, 0), newAxes.at(0));
@@ -1742,7 +1747,7 @@ void TestQCPAxisRect::multiAxisMargins()
   mPlot->replot();
   int leftMarginOneAxis = ar->margins().left();
   int bottomMarginOneAxis = ar->margins().bottom();
-  ar->addAxes(QCPAxis::atLeft | QCPAxis::atBottom);
+  QCOMPARE(ar->addAxes(QCPAxis::atLeft | QCPAxis::atBottom).size(), 2);
   mPlot->replot();
   int leftMarginTwoAxes = ar->margins().left();
   int bottomMarginTwoAxes = ar->margins().bottom();
@@ -1781,8 +1786,8 @@ void TestQCPAxisRect::xAxisAndYAxisAreTheFirstBottomAndLeft()
   QCOMPARE(graph->valueAxis().get(), left.get());
 
   // A second axis of a side comes after the first: the rect hands out the first, not the last.
-  ar->addAxis(QCPAxis::atBottom);
-  ar->addAxis(QCPAxis::atLeft);
+  QVERIFY(ar->addAxis(QCPAxis::atBottom));
+  QVERIFY(ar->addAxis(QCPAxis::atLeft));
   QCOMPARE(ar->xAxis().get(), bottom.get());
   QCOMPARE(ar->yAxis().get(), left.get());
 }
@@ -1897,7 +1902,7 @@ void TestQCPAxisRect::axisRectRemovalConsequencesToPlottables()
   QCOMPARE(gMisuses, 0); // nothing was left behind to report
 
   // A rect added afterwards draws its own graph.
-  qobject_cast<QCPLayoutGrid*>(mPlot->plotLayout())->addElement(0, 0,std::unique_ptr<QCPLayoutElement>(new QCPAxisRect(mPlot)));
+  QVERIFY(qobject_cast<QCPLayoutGrid*>(mPlot->plotLayout())->addElement(0, 0,std::unique_ptr<QCPLayoutElement>(new QCPAxisRect(mPlot))));
   const QCPHandle<QCPGraph> fresh = mPlot->axisRect()->line(QVector<double>() << 1 << 2 << 3,
                                                             QVector<double>() << 1 << 0 << -1);
   QVERIFY(fresh);
@@ -1927,7 +1932,7 @@ void TestQCPAxisRect::axisRectRemovalConsequencesToItems()
   QCOMPARE(gMisuses, 0);
 
   // A rect added afterwards draws its own items.
-  qobject_cast<QCPLayoutGrid*>(mPlot->plotLayout())->addElement(0, 0,std::unique_ptr<QCPLayoutElement>(new QCPAxisRect(mPlot)));
+  QVERIFY(qobject_cast<QCPLayoutGrid*>(mPlot->plotLayout())->addElement(0, 0,std::unique_ptr<QCPLayoutElement>(new QCPAxisRect(mPlot))));
   const QCPHandle<QCPItemLine> fresh = mPlot->add<QCPItemLine>();
   fresh->start->setAxisRect(mPlot->axisRect());
   fresh->start->setType(QCPItemPosition::ptAxisRectRatio);
@@ -1948,7 +1953,7 @@ void TestQCPAxisRect::axisRectRemovalConveniencePointers()
   QCOMPARE(mPlot->legend, (QCPLegend*)0);
   
   QCPAxisRect *axRect = new QCPAxisRect(mPlot, false);
-  mPlot->plotLayout()->addElement(0, 0,std::unique_ptr<QCPLayoutElement>(axRect));
+  QVERIFY(mPlot->plotLayout()->addElement(0, 0,std::unique_ptr<QCPLayoutElement>(axRect)));
   QCOMPARE(mPlot->xAxis, (QCPAxis*)0);
   QCOMPARE(mPlot->yAxis, (QCPAxis*)0);
   QCOMPARE(mPlot->xAxis2, (QCPAxis*)0);
@@ -1977,8 +1982,8 @@ void TestQCPAxisRect::axisRectRemovalConveniencePointers()
   
   QCOMPARE(mPlot->legend, (QCPLegend*)0);
   QCPLegend *leg = new QCPLegend();
-  axRect->insetLayout()->addElement(std::unique_ptr<QCPLegend>(leg),
-                                    Qt::AlignRight | Qt::AlignTop);
+  QVERIFY(axRect->insetLayout()->addElement(std::unique_ptr<QCPLegend>(leg),
+                                    Qt::AlignRight | Qt::AlignTop));
   QCOMPARE(mPlot->legend, leg);
 }
 
@@ -2033,7 +2038,7 @@ void TestQCPAxisRect::axisLabelRedrawnForExports()
   mPlot->xAxis->setLabel("time");
   mPlot->replot(QCustomPlot::rpImmediateRefresh);
   const int draws = renderer.draws;
-  mPlot->toPixmap(400, 300);
+  QVERIFY(!mPlot->toPixmap(400, 300).isNull());
   QVERIFY(renderer.draws > draws);
   mPlot->xAxis->setLabelRenderer(nullptr);
 }
@@ -2418,7 +2423,7 @@ void TestQCPAxisRect::aFrameReusesTheAxesThatAreThere()
 {
     QCustomPlot plot;
     auto* rect = new QCPAxisRect(&plot, false);
-    plot.plotLayout()->addElement(1, 0,std::unique_ptr<QCPLayoutElement>(rect));
+    QVERIFY(plot.plotLayout()->addElement(1, 0,std::unique_ptr<QCPLayoutElement>(rect)));
     QCPAxis* top = rect->addAxis(QCPAxis::atTop);
     QCPAxis* bottom = rect->addAxis(QCPAxis::atBottom);
     top->setRange(5, 6);
@@ -2460,7 +2465,7 @@ void TestQCPAxisRect::aDragOnALinkedAxisMovesItsSourceBySourcePixels()
     mPlot->resize(400, 300);
     mPlot->setInteractions(QCP::iRangeDrag);
     auto* linkedRect = new QCPAxisRect(mPlot);
-    mPlot->plotLayout()->addElement(0, 1,std::unique_ptr<QCPLayoutElement>(linkedRect));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 1,std::unique_ptr<QCPLayoutElement>(linkedRect)));
     mPlot->plotLayout()->setColumnStretchFactor(0, 2);
     mPlot->plotLayout()->setColumnStretchFactor(1, 1);
     QCPAxis* linked = linkedRect->axis(QCPAxis::atBottom);
@@ -2497,7 +2502,7 @@ void TestQCPAxisRect::aWheelOnALinkedAxisZoomsItsSourceAroundTheSourceValue()
     mPlot->resize(400, 300);
     mPlot->setInteractions(QCP::iRangeZoom);
     auto* linkedRect = new QCPAxisRect(mPlot);
-    mPlot->plotLayout()->addElement(0, 1,std::unique_ptr<QCPLayoutElement>(linkedRect));
+    QVERIFY(mPlot->plotLayout()->addElement(0, 1,std::unique_ptr<QCPLayoutElement>(linkedRect)));
     mPlot->plotLayout()->setColumnStretchFactor(0, 2);
     mPlot->plotLayout()->setColumnStretchFactor(1, 1);
     QCPAxis* linked = linkedRect->axis(QCPAxis::atBottom);
@@ -2954,7 +2959,7 @@ void TestQCPAxisRect::aLinkToADeadHandleIsReported()
   QCOMPARE(ar->axis(QCPAxis::atRight)->linkSource(), ar->yAxis().get());
 
   auto dead = ar->addAxis(QCPAxis::atRight);
-  ar->removeAxis(dead);
+  QVERIFY(ar->removeAxis(dead));
   QVERIFY(!dead);
   const auto previous = qcp::setMisuseHandler(countMisuse);
   gMisuses = 0;
@@ -3033,7 +3038,7 @@ void TestQCPAxisRect::aTitleWithoutATopAxisDrawsTheThemeForeground()
   mPlot->setTheme(dark);
 
   QCPAxisRect *ar = mPlot->axisRect();
-  ar->removeAxis(ar->axis(QCPAxis::atTop));
+  QVERIFY(ar->removeAxis(ar->axis(QCPAxis::atTop)));
   ar->setTitle(QStringLiteral("title"));
   mPlot->replot();
   QCOMPARE(ar->titleElement()->textColor(), dark->foreground());

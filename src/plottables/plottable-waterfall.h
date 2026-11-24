@@ -15,17 +15,17 @@ public:
 
     QCPMultiDataSource* source() const { return mSource.get(); }
 
-    int columnCount() const override;
-    int size() const override;
-    double keyAt(int i) const override;
-    QCPRange keyRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const override;
-    int findBegin(double sortKey, bool expandedRange = true) const override;
-    int findEnd(double sortKey, bool expandedRange = true) const override;
+    [[nodiscard]] int columnCount() const override;
+    [[nodiscard]] int size() const override;
+    [[nodiscard]] double keyAt(int i) const override;
+    [[nodiscard]] QCPRange keyRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const override;
+    [[nodiscard]] int findBegin(double sortKey, bool expandedRange = true) const override;
+    [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const override;
 
-    double valueAt(int column, int i) const override;
-    QCPRange valueRange(int column, bool& found, QCP::SignDomain sd = QCP::sdBoth,
+    [[nodiscard]] double valueAt(int column, int i) const override;
+    [[nodiscard]] QCPRange valueRange(int column, bool& found, QCP::SignDomain sd = QCP::sdBoth,
                         const QCPRange& inKeyRange = QCPRange()) const override;
-    std::vector<QPointF> linesInData(int column, int begin, int end, double pixelsPerKey,
+    [[nodiscard]] std::vector<QPointF> linesInData(int column, int begin, int end, double pixelsPerKey,
                                      std::vector<int>* sourceIndices = nullptr,
                                      const QCPScale& keyScale = QCPScale(),
                                      bool cacheGaps = true) const override;
@@ -39,14 +39,14 @@ private:
 
     // Keys and transformed values of one column, so every line algorithm sees the same
     // shifted/scaled data.
-    TransformedWindow transformedWindow(int column, int begin, int end) const;
+    [[nodiscard]] TransformedWindow transformedWindow(int column, int begin, int end) const;
 
     const std::shared_ptr<QCPMultiDataSource> mSource;
     const QVector<double> mOffsets;
     const QVector<double> mNormFactors;
     const double mGain;
 
-    double transform(int column, double rawValue) const;
+    [[nodiscard]] double transform(int column, double rawValue) const;
 };
 
 class QCP_LIB_DECL QCPWaterfallGraph : public QCPGraph {
@@ -122,7 +122,7 @@ protected:
     //! A waterfall's source is its adapter, never owned: addData() is refused.
     void setOwnedSource(std::shared_ptr<QCPGrowableMultiDataSource> source) override;
     [[nodiscard]] bool acceptsAppend() const override { return false; }
-    QCPRange getValueRange(bool& foundRange,
+    [[nodiscard]] QCPRange getValueRange(bool& foundRange,
                            QCP::SignDomain inSignDomain = QCP::sdBoth,
                            const QCPRange& inKeyRange = QCPRange()) const override;
 

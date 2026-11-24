@@ -127,7 +127,7 @@ public:
         return *this;
     }
 
-    T* get() const
+    [[nodiscard]] T* get() const
     {
         requireQObject();
         return mObject.data();

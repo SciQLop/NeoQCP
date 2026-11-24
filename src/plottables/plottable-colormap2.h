@@ -83,7 +83,7 @@ public:
     [[nodiscard]] double gapThreshold() const { return mGapThreshold; }
 
     using QCPColorMapped::colorDataBounds;
-    QCPRange colorDataBounds(bool& found) const override;
+    [[nodiscard]] QCPRange colorDataBounds(bool& found) const override;
     //! The resampled view's range, or all the data's when \a recalc.
     void rescaleDataRange(bool recalc = false) override;
     //! The range of the colour values: of the resampled view, or of all data with \a recalc
@@ -128,11 +128,11 @@ public:
 public Q_SLOTS:
     double selectTest(const QPointF& pos, bool onlySelectable, QVariant* details = nullptr) const override;
 
-    QCPRange getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
-    QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
+    [[nodiscard]] QCPRange getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
+    [[nodiscard]] QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                            const QCPRange& inKeyRange = QCPRange()) const override;
     //! An image's four edges are sticky: a fit of the map alone leaves no blank band around it.
-    QVector<double> stickyValues(QCPDrawnSide side) const override
+    [[nodiscard]] QVector<double> stickyValues(QCPDrawnSide side) const override
     {
         return stickyDataRange(side);
     }
@@ -158,7 +158,7 @@ protected:
         else
             mPipeline.deferJobs(); // outside a plot the transforms wait, they never block
     }
-    bool canProduceContent() const override;
+    [[nodiscard]] bool canProduceContent() const override;
 
     void systemDidChange() override;
     void didLeavePlot() override;

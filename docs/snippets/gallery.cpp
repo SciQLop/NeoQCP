@@ -74,7 +74,8 @@ DOC_SNIPPET(gallery_space_weather, 800, 560)
             std::move(minutes), std::move(energy), std::move(flux));
     spectra->setGradient(QCPColorGradient::gpTurbo);
     spectra->rescaleDataRange(true);
-    spectra->removeFromLegend();
+    QCP_CHECK(spectra->removeFromLegend(),
+              "the guide snippet's call was refused");
 
     // One time axis for both panels: dates below, linked ranges, aligned margins.
     auto dates = QSharedPointer<QCPAxisTickerDateTime>::create();
@@ -84,9 +85,10 @@ DOC_SNIPPET(gallery_space_weather, 800, 560)
     auto spectraTime = spectraRect->xAxis();
     fieldTime.setTicker(dates).setTickLabels(false);
     spectraTime.setTicker(dates).linkTo(fieldTime);   // one time range for both panels
-    QCPAlignmentGroup::create(
+QCP_CHECK(    QCPAlignmentGroup::create(
         { QCPHandle<QCPLayoutElement>(fieldRect), QCPHandle<QCPLayoutElement>(spectraRect) },
-        QCP::msLeft);
+        QCP::msLeft),
+    "the guide snippet's call was refused");
 
     // The shock, marked on both panels.
     for (QCPAxisRect* rect : QList<QCPAxisRect*> { fieldRect, spectraRect })
@@ -159,9 +161,10 @@ DOC_SNIPPET(gallery_ten_million_points, 800, 520)
     note->setPositionAlignment(Qt::AlignLeft | Qt::AlignTop);
     note->setText("10 000 000 samples, plotted from the caller's vectors without a copy");
 
-    QCPAlignmentGroup::create(
+QCP_CHECK(    QCPAlignmentGroup::create(
         { QCPHandle<QCPLayoutElement>(ax), QCPHandle<QCPLayoutElement>(detailRect) },
-        QCP::msLeft | QCP::msRight);
+        QCP::msLeft | QCP::msRight),
+    "the guide snippet's call was refused");
     // [/gallery_ten_million_points]
 }
 
@@ -310,12 +313,14 @@ DOC_SNIPPET(gallery_joint_density, 640, 640)
     right->setAutoMargins(QCP::msTop | QCP::msBottom | QCP::msRight);
     right->setMargins(QMargins(6, 0, 0, 0));
 
-    QCPAlignmentGroup::create(
+QCP_CHECK(    QCPAlignmentGroup::create(
         { QCPHandle<QCPLayoutElement>(main), QCPHandle<QCPLayoutElement>(top) },
-        QCP::msLeft | QCP::msRight); // the column
-    QCPAlignmentGroup::create(
+        QCP::msLeft | QCP::msRight),
+    "the guide snippet's call was refused"); // the column
+QCP_CHECK(    QCPAlignmentGroup::create(
         { QCPHandle<QCPLayoutElement>(main), QCPHandle<QCPLayoutElement>(right) },
-        QCP::msTop | QCP::msBottom); // the row
+        QCP::msTop | QCP::msBottom),
+    "the guide snippet's call was refused"); // the row
 
     main->xAxis().setLabel("x");
     main->yAxis().setLabel("y");
@@ -413,7 +418,8 @@ DOC_SNIPPET(gallery_stock_chart, 800, 520)
                         .setWidth(0.7 * day)
                         .setPen(Qt::NoPen)
                         .setBrush(color);
-        bars->removeFromLegend();
+        QCP_CHECK(bars->removeFromLegend(),
+                  "the guide snippet's call was refused");
     }
     volumeRect->yAxis().setLabel("volume [M]");
 
@@ -514,7 +520,8 @@ DOC_SNIPPET(gallery_fit_residuals, 680, 560)
     errors->setDataPlottable(points);
     errors->setData(sigma);
     errors->setPen(QPen(QColor(31, 119, 180)));
-    errors->removeFromLegend();
+    QCP_CHECK(errors->removeFromLegend(),
+              "the guide snippet's call was refused");
 
     customPlot->setAxisRectGrid(2, 1, { .shareX = true, .rowStretch = { 3, 1.2 } });
     auto residualRect = customPlot->axisRect(1, 0);
@@ -528,7 +535,8 @@ DOC_SNIPPET(gallery_fit_residuals, 680, 560)
         .setLineStyle(QCPGraph::lsImpulse)
         .setPen(QPen(QColor(31, 119, 180)))
         .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180), 5));
-    residuals->removeFromLegend();
+    QCP_CHECK(residuals->removeFromLegend(),
+              "the guide snippet's call was refused");
 
     auto ax = customPlot->axisRect(0, 0);
     ax->yAxis().setLabel(R"($x(t)$ [mm])").setRange(-4, 4.5);

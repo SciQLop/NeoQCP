@@ -35,42 +35,42 @@ public:
     int columnCount() const override { return static_cast<int>(mValues.size()); }
     int size() const override { return static_cast<int>(std::ranges::size(mKeys)); }
 
-    double keyAt(int i) const override
+    [[nodiscard]] double keyAt(int i) const override
     {
         Q_ASSERT(i >= 0 && i < size());
         return static_cast<double>(mKeys[i]);
     }
 
-    double valueAt(int column, int i) const override
+    [[nodiscard]] double valueAt(int column, int i) const override
     {
         Q_ASSERT(column >= 0 && column < columnCount());
         Q_ASSERT(i >= 0 && i < size());
         return static_cast<double>(mValues[column][i]);
     }
 
-    QCPRange keyRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const override
+    [[nodiscard]] QCPRange keyRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const override
     {
         return qcp::algo::keyRangeSorted(mKeys, found, sd);
     }
 
-    QCPRange valueRange(int column, bool& found, QCP::SignDomain sd = QCP::sdBoth,
+    [[nodiscard]] QCPRange valueRange(int column, bool& found, QCP::SignDomain sd = QCP::sdBoth,
                         const QCPRange& inKeyRange = QCPRange()) const override
     {
         Q_ASSERT(column >= 0 && column < columnCount());
         return qcp::algo::valueRange(mKeys, mValues[column], found, sd, inKeyRange);
     }
 
-    int findBegin(double sortKey, bool expandedRange = true) const override
+    [[nodiscard]] int findBegin(double sortKey, bool expandedRange = true) const override
     {
         return qcp::algo::findBegin(mKeys, sortKey, expandedRange);
     }
 
-    int findEnd(double sortKey, bool expandedRange = true) const override
+    [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const override
     {
         return qcp::algo::findEnd(mKeys, sortKey, expandedRange);
     }
 
-    std::vector<QPointF> linesInData(int column, int begin, int end, double pixelsPerKey,
+    [[nodiscard]] std::vector<QPointF> linesInData(int column, int begin, int end, double pixelsPerKey,
                                      std::vector<int>* sourceIndices = nullptr,
                                      const QCPScale& keyScale = QCPScale(),
                                      bool cacheGaps = true) const override
@@ -88,7 +88,7 @@ public:
                                       sourceIndices, gapThreshold(), &gaps, keyScale);
     }
 
-    qcp::algo::GapVector gapsBefore(int begin, int end, bool cacheGaps = true,
+    [[nodiscard]] qcp::algo::GapVector gapsBefore(int begin, int end, bool cacheGaps = true,
                                     const QCPScale& keyScale = QCPScale()) const override
     {
         if (!cacheGaps)
@@ -97,7 +97,7 @@ public:
         return mGapCache.gaps;
     }
 
-    const double* rawKeyData() const override
+    [[nodiscard]] const double* rawKeyData() const override
     {
         if constexpr (std::is_same_v<K, double> && ContiguousNumericRange<KeyContainer>)
             return std::ranges::data(mKeys);
@@ -105,7 +105,7 @@ public:
             return nullptr;
     }
 
-    QCPRawColumn rawColumn(int column) const override
+    [[nodiscard]] QCPRawColumn rawColumn(int column) const override
     {
         if constexpr (ContiguousNumericRange<ValueContainer>)
         {

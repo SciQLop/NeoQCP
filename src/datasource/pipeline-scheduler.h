@@ -22,11 +22,11 @@ public:
     ~QCPPipelineScheduler() override;
 
     //! The pool every plot shares in the browser, its threads started at once (see the .cpp).
-    static QThreadPool* browserPool();
+    [[nodiscard]] static QThreadPool* browserPool();
 
     void submit(Priority priority, std::function<void()> work);
     void setMaxThreads(int count);
-    int maxThreads() const;
+    [[nodiscard]] int maxThreads() const;
 
 private:
     void scheduleNext();

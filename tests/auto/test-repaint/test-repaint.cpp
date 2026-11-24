@@ -45,6 +45,7 @@
 #include <drawable.h>
 #include <functional>
 #include <memory>
+#include "misuse.h"
 
 namespace
 {
@@ -419,7 +420,7 @@ void TestRepaint::layerKeptWhileBusyIsNotRequeued()
 {
     QCustomPlot plot;
     plot.resize(400, 300);
-    plot.add<NoContentStub>().get();
+    QVERIFY(plot.add<NoContentStub>().get());
     plot.replot();
     for (int i = 0; i < 3; ++i)
     {
@@ -1028,7 +1029,7 @@ void TestRepaint::axisUnlistedHandsOffsetToSibling()
     inner->setOffset(30);
     waitUntilSettled(*plot);
 
-    rect->removeAxis(inner); // outer inherits the offset, and the changed margins repaint
+    QVERIFY(rect->removeAxis(inner)); // outer inherits the offset, and the changed margins repaint
     QVERIFY(plot->isRepaintQueued());
 
     waitUntilSettled(*plot);
@@ -1136,10 +1137,12 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* legend = new QCPLegend();
-              plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPLegend>(legend));
+              QCP_CHECK(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPLegend>(legend)),
+                        "the plot cannot take a second legend");
               auto* multi = plot.add<QCPGraph>().get();
               auto* group = new QCPGroupLegendItem(legend, multi);
-              legend->addItem(std::unique_ptr<QCPLegendItem>(group));
+              QCP_CHECK(legend->addItem(std::unique_ptr<QCPLegendItem>(group)),
+                        "the legend cannot take the group row");
               return group;
           },
           [](QObject* o) { static_cast<QCPGroupLegendItem*>(o)->setExpanded(true); } },
@@ -1147,7 +1150,8 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* area = new QCPPolarArea(&plot);
-              plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
+              QCP_CHECK(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area)),
+                        "the plot cannot take a polar area");
               return area->angularAxis();
           },
           [](QObject* o)
@@ -1159,7 +1163,8 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* area = new QCPPolarArea(&plot);
-              plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
+              QCP_CHECK(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area)),
+                        "the plot cannot take a polar area");
               return area->angularAxis();
           },
           [](QObject* o)
@@ -1168,7 +1173,8 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* area = new QCPPolarArea(&plot);
-              plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
+              QCP_CHECK(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area)),
+                        "the plot cannot take a polar area");
               return area->grid();
           },
           [](QObject* o)
@@ -1200,7 +1206,8 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* area = new QCPPolarArea(&plot);
-              plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
+              QCP_CHECK(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area)),
+                        "the plot cannot take a polar area");
               return area->angularAxis();
           },
           [](QObject* o) { static_cast<QCPPolarAxisAngular*>(o)->setAngle(45); } },
@@ -1208,7 +1215,8 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* area = new QCPPolarArea(&plot);
-              plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
+              QCP_CHECK(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area)),
+                        "the plot cannot take a polar area");
               return area->angularAxis();
           },
           [](QObject* o)
@@ -1217,7 +1225,8 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* area = new QCPPolarArea(&plot);
-              plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
+              QCP_CHECK(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area)),
+                        "the plot cannot take a polar area");
               return area;
           },
           [](QObject* o)
@@ -1258,7 +1267,8 @@ const QVector<RemainingCase>& remainingCases()
           {
               auto* el = new QCPTextElement(&plot, QStringLiteral("title"));
               plot.plotLayout()->insertRow(0);
-              plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPTextElement>(el));
+              QCP_CHECK(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPTextElement>(el)),
+                        "the plot cannot take the text element");
               return el;
           },
           [](QObject* o) { static_cast<QCPTextElement*>(o)->setText(QStringLiteral("changed")); } },
@@ -1267,7 +1277,8 @@ const QVector<RemainingCase>& remainingCases()
           {
               auto* el = new QCPTextElement(&plot, QStringLiteral("title"));
               plot.plotLayout()->insertRow(0);
-              plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPTextElement>(el));
+              QCP_CHECK(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPTextElement>(el)),
+                        "the plot cannot take the text element");
               return el;
           },
           [](QObject* o) { static_cast<QCPTextElement*>(o)->setTextColor(Qt::darkRed); } },
@@ -1275,7 +1286,8 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* scale = new QCPColorScale(&plot);
-              plot.plotLayout()->addElement(1, 1, std::unique_ptr<QCPColorScale>(scale));
+              QCP_CHECK(plot.plotLayout()->addElement(1, 1, std::unique_ptr<QCPColorScale>(scale)),
+                        "the plot cannot take the colour scale");
               return scale;
           },
           [](QObject* o) { static_cast<QCPColorScale*>(o)->setBarWidth(30); } },
@@ -1283,7 +1295,8 @@ const QVector<RemainingCase>& remainingCases()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* scale = new QCPColorScale(&plot);
-              plot.plotLayout()->addElement(1, 1, std::unique_ptr<QCPColorScale>(scale));
+              QCP_CHECK(plot.plotLayout()->addElement(1, 1, std::unique_ptr<QCPColorScale>(scale)),
+                        "the plot cannot take the colour scale");
               return scale;
           },
           [](QObject* o) { static_cast<QCPColorScale*>(o)->setLabel(QStringLiteral("z")); } },
@@ -1429,7 +1442,7 @@ void TestRepaint::polarPlotSettles()
     // queued another repaint.
     auto plot = settledPlot();
     auto* area = new QCPPolarArea(plot.get());
-    plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area)));
     area->setBackground(QPixmap(8, 8));
     area->setBackgroundScaled(false);
     area->angularAxis()->setRange(0, 360);
@@ -1462,9 +1475,9 @@ void TestRepaint::rangeChangeRepaintsItsLayers()
     plot.resize(400, 300);
     if (kind == QLatin1String("cartesian"))
     {
-        plot.addLayer(QStringLiteral("items"));
+        QVERIFY(plot.addLayer(QStringLiteral("items")));
         auto line = plot.add<QCPItemLine>();
-        line->setLayer(QStringLiteral("items"));
+        QVERIFY(line->setLayer(QStringLiteral("items")));
         line->setPen(QPen(kBlue, 3));
         line->start->setCoords(5, 0);
         line->end->setCoords(5, 10);
@@ -1482,7 +1495,7 @@ void TestRepaint::rangeChangeRepaintsItsLayers()
 
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     auto graph = area->add<QCPPolarGraph>(QVector<double> { 0, 90, 180, 270, 360 },
@@ -1511,12 +1524,12 @@ void TestRepaint::aPolarAxisChangeDirtiesItsPlottablesLayers()
     plot.resize(400, 300);
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     QVERIFY(plot.addLayer(QStringLiteral("arc")));
     auto* plottable = area->add<SystemStub>().get();
-    plottable->setLayer(QStringLiteral("arc"));
+    QVERIFY(plottable->setLayer(QStringLiteral("arc")));
     QCPLayer* layer = plot.layer(QStringLiteral("arc"));
     QVERIFY(layer);
     waitUntilSettled(plot);
@@ -1538,7 +1551,7 @@ void TestRepaint::aPolarLookChangeDirtiesTheGraphLayers()
     plot.resize(400, 300);
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setRange(0, 1);
     auto graph = area->add<QCPPolarGraph>(QVector<double> { 0, 180 }, QVector<double> { 0.5, 0.5 });
@@ -1569,7 +1582,7 @@ void TestRepaint::polarBackgroundEdgeIsAntialiased()
     plot.setBackground(Qt::white);
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
     area->setBackground(QBrush(Qt::red));
     area->grid()->setVisible(false);
     area->angularAxis()->setTicks(false);
@@ -1742,7 +1755,7 @@ void TestRepaint::layerReplotStartsAFrameForEveryFrameRecordings()
     // combination records the anchor's pixels, so the label's drawing is rebuilt every frame.
     label->position->setCoords(5, 0);
     label->position->setTypeY(QCPItemPosition::ptAbsolute);
-    label->position->setParentAnchorY(tracer->position);
+    QVERIFY(label->position->setParentAnchorY(tracer->position));
     plot->replot();
     waitUntilSettled(*plot);
 
@@ -1795,12 +1808,12 @@ void TestRepaint::secondLegendRowFollowsRename()
     // The default legend lives in an axis rect's inset layout: the rename walk has to descend
     // through axis rects, not just through QCPLayout children.
     auto plot = settledPlot();
-    plot->addLayer(QStringLiteral("legend2"));
+    QVERIFY(plot->addLayer(QStringLiteral("legend2")));
     auto* legend = new QCPLegend();
-    plot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend), Qt::AlignTop | Qt::AlignRight);
+    QVERIFY(plot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend), Qt::AlignTop | Qt::AlignRight));
     // Only now does the legend know its plot, which setLayer() needs.
     QVERIFY(legend->setLayer(QStringLiteral("legend2")));
-    plot->graph(0)->addToLegend(QCPHandle<QCPLegend>(legend));
+    QVERIFY(plot->graph(0)->addToLegend(QCPHandle<QCPLegend>(legend)));
     waitUntilSettled(*plot);
     waitUntilSettled(*plot);
     QCPPlottableLegendItem* row = legend->itemWithPlottable(plot->graph(0));
@@ -1921,9 +1934,9 @@ void TestRepaint::itemOnOwnLayerFollowsRangeChange()
     // pixels.
     QCustomPlot plot;
     plot.resize(400, 300);
-    plot.addLayer("items");
+    QVERIFY(plot.addLayer("items"));
     auto line = plot.add<QCPItemLine>();
-    line->setLayer("items");
+    QVERIFY(line->setLayer("items"));
     line->setPen(QPen(kBlue, 3));
     line->start->setCoords(5, 0);
     line->end->setCoords(5, 10);
@@ -1954,7 +1967,7 @@ void TestRepaint::anchoredChildOnOtherLayerFollowsRange()
     // follower's layer has to be marked too, or it keeps last frame's pixels.
     QCustomPlot plot;
     plot.resize(400, 300);
-    plot.addLayer(QStringLiteral("labels"));
+    QCP_CHECK(plot.addLayer(QStringLiteral("labels")), "the plot cannot make the labels layer");
     plot.xAxis->setRange(0, 10);
     plot.yAxis->setRange(0, 10);
     plot.xAxis2->setRange(100, 200);
@@ -1965,8 +1978,9 @@ void TestRepaint::anchoredChildOnOtherLayerFollowsRange()
     parent->start->setCoords(120, 2);
     parent->end->setCoords(120, 8);
     auto child = plot.add<QCPItemText>();
-    QVERIFY(child->setLayer(QStringLiteral("labels")));
-    child->position->setParentAnchor(parent->end);
+    QCP_CHECK(child->setLayer(QStringLiteral("labels")), "the item cannot join the labels layer");
+    QCP_CHECK(child->position->setParentAnchor(parent->end),
+              "the text cannot follow the line end");
     child->setText(QStringLiteral("follower"));
     plot.replot();
     waitUntilSettled(plot);
@@ -1994,7 +2008,7 @@ struct AnchoredPair
 AnchoredPair makeAnchoredPair(QCustomPlot& plot)
 {
     plot.resize(400, 300);
-    plot.addLayer(QStringLiteral("labels"));
+    QCP_CHECK(plot.addLayer(QStringLiteral("labels")), "the plot cannot make the labels layer");
     plot.xAxis->setRange(0, 10);
     plot.yAxis->setRange(0, 10);
     plot.xAxis2->setRange(100, 200);
@@ -2003,8 +2017,9 @@ AnchoredPair makeAnchoredPair(QCustomPlot& plot)
     parent->start->setCoords(2, 2);
     parent->end->setCoords(2, 8);
     auto child = plot.add<QCPItemText>();
-    child->setLayer(QStringLiteral("labels"));
-    child->position->setParentAnchor(parent->end);
+    QCP_CHECK(child->setLayer(QStringLiteral("labels")), "the item cannot join the labels layer");
+    QCP_CHECK(child->position->setParentAnchor(parent->end),
+              "the text cannot follow the line end");
     child->setText(QStringLiteral("follower"));
     return { parent, plot.layer(QStringLiteral("labels")) };
 }
@@ -2049,8 +2064,8 @@ void TestRepaint::rangeChangeMarksOnlyLayersUsingTheAxis()
 {
     QCustomPlot plot;
     plot.resize(400, 300);
-    plot.addLayer(QStringLiteral("a"));
-    plot.addLayer(QStringLiteral("b"));
+    QVERIFY(plot.addLayer(QStringLiteral("a")));
+    QVERIFY(plot.addLayer(QStringLiteral("b")));
     for (QCPAxis* axis : { plot.xAxis, plot.yAxis, plot.xAxis2, plot.yAxis2 })
         axis->setRange(0, 10);
     auto onFirst = plot.add<QCPItemLine>();
@@ -2080,7 +2095,7 @@ void TestRepaint::setAxesMovesTheLayerToTheNewAxis()
 {
     QCustomPlot plot;
     plot.resize(400, 300);
-    plot.addLayer(QStringLiteral("b"));
+    QVERIFY(plot.addLayer(QStringLiteral("b")));
     for (QCPAxis* axis : { plot.xAxis, plot.yAxis, plot.xAxis2, plot.yAxis2 })
         axis->setRange(0, 10);
     auto line = plot.add<QCPItemLine>();
@@ -2107,7 +2122,7 @@ void TestRepaint::itemTakenAndAddedKeepsAxes()
 {
     QCustomPlot plot;
     plot.resize(400, 300);
-    plot.addLayer(QStringLiteral("b"));
+    QVERIFY(plot.addLayer(QStringLiteral("b")));
     for (QCPAxis* axis : { plot.xAxis, plot.yAxis, plot.xAxis2, plot.yAxis2 })
         axis->setRange(0, 10);
     auto line = plot.add<QCPItemLine>();
@@ -2479,7 +2494,7 @@ void TestRepaint::crossItemAnchorCycleIsRefused()
     // following the other is a cycle, and pixelPosition() would recurse until the stack runs out.
     const bool accepted = second->topLeft->setParentAnchor(first->bottom);
     if (accepted)
-        (void)first->topLeft->pixelPosition(); // only terminates when the cycle was refused
+        QVERIFY(std::isfinite(first->topLeft->pixelPosition().x())); // only terminates when the cycle was refused
     QVERIFY(!accepted);
     plot->replot();
     waitUntilSettled(*plot);
@@ -2494,7 +2509,7 @@ void TestRepaint::userItemWithoutBoundsIsNeverCulled()
     QVERIFY2(plain->mDrawCalls > 0, "the item was never drawn");
     QVERIFY(!static_cast<const QCPItem*>(plain)->indexExtent().has_value());
 
-    plot->layerableListAt(plain->mCentre, true);
+    QVERIFY(!plot->layerableListAt(plain->mCentre, true).isEmpty());
     QVERIFY2(plain->mSelectCalls > 0, "an item without a data extent was culled from hit testing");
 }
 
@@ -2509,7 +2524,7 @@ void TestRepaint::crossAxisAnchorCycleIsRefused()
     QVERIFY(a->start->setParentAnchorX(b->start));
     const bool accepted = b->start->setParentAnchorY(a->start);
     if (accepted)
-        (void)a->start->pixelPosition(); // where the cycle bites
+        QVERIFY(std::isfinite(a->start->pixelPosition().x())); // where the cycle bites
     QVERIFY2(!accepted, "a cycle through the other axis was accepted");
     plot.replot();
 }
@@ -2533,7 +2548,7 @@ void TestRepaint::layoutDescribesTheScreenAfterAnExport()
 
     QCPPainter painter;
     QPixmap target(900, 700);
-    painter.begin(&target);
+    QVERIFY(painter.begin(&target));
     plot.toPainter(&painter, 900, 700);
     painter.end();
     QCOMPARE(plot.axisRect()->rect(), screenRect);
@@ -2781,7 +2796,7 @@ void TestRepaint::dashedLineStacksLikeSolid()
         if (!plot)
             return -1;
         auto rect = plot->add<QCPItemRect>();
-        rect->setLayer(QStringLiteral("main")); // under the graph, same layer
+        QCP_CHECK(rect->setLayer(QStringLiteral("main")), "the rect cannot join main"); // under the graph, same layer
         rect->topLeft->setCoords(0.2, 0.7);
         rect->bottomRight->setCoords(0.8, 0.3);
         rect->setPen(Qt::NoPen);
@@ -4859,7 +4874,7 @@ void TestRepaint::aScreenStacksTwoItemsInAddOrder()
     plot->replot();
     QVERIFY2(textInkInsideTheRect(*plot, screenOf(plot)) > 20,
              "the text item added last is not drawn over the rect item on the screen");
-    (void)plot->removeItem( rect );
+    QVERIFY(plot->removeItem(rect));
     plot->replot();
     auto over = plot->add<CallOrderItem>();
     over->parts = CallOrderParts::Rect;
@@ -5074,7 +5089,7 @@ void TestRepaint::aMarkerStaysOverTheSliceOfItsLayer()
     graph->setData(QVector<double> { 5.0 }, QVector<double> { 0.5 });
     auto rect = plot->add<CallOrderItem>();
     rect->parts = CallOrderParts::Rect;
-    (void)rect->setLayer(graph->layer()); // the rect is recorded after the marker, on the same layer
+    QVERIFY(rect->setLayer(graph->layer())); // the rect is recorded after the marker, on the same layer
     plot->replot();
     const QPointF centre(plot->xAxis->coordToPixel(5.0), plot->yAxis->coordToPixel(0.5));
     const QColor drawn = screenOf(plot).pixelColor(centre.toPoint());
@@ -5100,7 +5115,7 @@ void TestRepaint::anExportKeepsTheMarkersOverThePainterContent()
     graph->setData(QVector<double> { 5.0 }, QVector<double> { 0.5 });
     auto text = plot->add<CallOrderItem>();
     text->parts = CallOrderParts::TextWithABrushedBoxInTheMiddle;
-    (void)text->setLayer(graph->layer()); // recorded after the marker, on the same layer
+    QVERIFY(text->setLayer(graph->layer())); // recorded after the marker, on the same layer
     plot->replot();
     const QPointF centre(plot->xAxis->coordToPixel(5.0), plot->yAxis->coordToPixel(0.5));
     const QColor onScreen = screenOf(plot).pixelColor(centre.toPoint());

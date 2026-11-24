@@ -53,7 +53,7 @@ public:
     void setDevicePixelRatio(double ratio);
 
     // introduced virtual methods:
-    virtual QCPPainter* startPainting() = 0;
+    [[nodiscard]] virtual QCPPainter* startPainting() = 0;
 
     virtual void donePainting() { }
 

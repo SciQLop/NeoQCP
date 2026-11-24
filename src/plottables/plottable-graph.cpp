@@ -470,9 +470,10 @@ void QCPGraph::addData(const QVector<double>& keys, const QVector<double>& value
         setOwnedSource(std::move(source));
         return;
     }
-    (void)editOwnedSource(
-        [&](QCPGrowableMultiDataSource& source)
-        { return source.append(keys, std::vector<QVector<double>>{values}, alreadySorted); });
+    if (!editOwnedSource(
+            [&](QCPGrowableMultiDataSource& source)
+            { return source.append(keys, std::vector<QVector<double>>{values}, alreadySorted); }))
+        return;
 }
 
 void QCPGraph::addData(double key, double value)
@@ -498,9 +499,10 @@ void QCPGraph::addData(double key, double value)
         setOwnedSource(std::move(source));
         return;
     }
-    (void)editOwnedSource(
-        [&](QCPGrowableMultiDataSource& source)
-        { return source.append(key, std::span<const double>(values, 1)); });
+    if (!editOwnedSource(
+            [&](QCPGrowableMultiDataSource& source)
+            { return source.append(key, std::span<const double>(values, 1)); }))
+        return;
 }
 
 void QCPGraph::addData(const QVector<double>& keys, std::vector<QVector<double>> columns,
@@ -531,9 +533,10 @@ void QCPGraph::addData(const QVector<double>& keys, std::vector<QVector<double>>
         setOwnedSource(std::move(source));
         return;
     }
-    (void)editOwnedSource(
-        [&](QCPGrowableMultiDataSource& source)
-        { return source.append(keys, std::move(columns), alreadySorted); });
+    if (!editOwnedSource(
+            [&](QCPGrowableMultiDataSource& source)
+            { return source.append(keys, std::move(columns), alreadySorted); }))
+        return;
 }
 
 void QCPGraph::removeDataBefore(double key)
@@ -560,8 +563,10 @@ void QCPGraph::removeOwnedRows(const std::function<bool(QCPGrowableMultiDataSour
 {
     QCP_CHECK_OR_RETURN(acceptsAppend(), "removing data needs a source the graph owns");
     // Null: no data yet (nothing to remove), or a source the graph does not own (reported).
+    // A removal the source finds nothing for leaves the data as it is.
     if (ownedSourceForAppend())
-        (void)editOwnedSource(remove);
+        if (!editOwnedSource(remove))
+            return;
 }
 
 void QCPGraph::addData(double key, std::span<const double> values)
@@ -589,8 +594,9 @@ void QCPGraph::addData(double key, std::span<const double> values)
         setOwnedSource(std::move(source));
         return;
     }
-    (void)editOwnedSource([&](QCPGrowableMultiDataSource& source)
-                              { return source.append(key, values); });
+    if (!editOwnedSource([&](QCPGrowableMultiDataSource& source)
+                         { return source.append(key, values); }))
+        return;
 }
 
 void QCPGraph::setDeferredDataSwap(bool enabled)
@@ -1213,7 +1219,8 @@ void QCPGraph::applyBrushToComponent(int index, const QBrush& brush)
     else if (componentFill(index))
         setComponentFillBrush(index, brush);
     else
-        setComponentFill(index, 0.0, brush);
+        QCP_CHECK(setComponentFill(index, 0.0, brush),
+                  "the graph cannot give a component fill a colour");
 }
 
 // A staged source is what the values will colour once the swap lands.
@@ -1963,10 +1970,13 @@ void QCPGraph::draw(QCPDrawContext& context) const
     {
         if (!context.exporting())
             return;
-        mPipeline.runSynchronously(ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw()));
-        bool level2Dirty = false;
-        qcp::extractL1Cache<qcp::algo::GraphResamplerCache>(mPipeline.cache(), mL1Cache,
-                                                                 level2Dirty);
+        // A pipeline that cannot run leaves the export on the raw data below.
+        if (mPipeline.runSynchronously(ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw())))
+        {
+            bool level2Dirty = false;
+            qcp::extractL1Cache<qcp::algo::GraphResamplerCache>(mPipeline.cache(), mL1Cache,
+                                                                     level2Dirty);
+        }
     }
 
     // The L2 bins are this frame's fresh lines: rebuilt here, and the revision does not move,
@@ -1992,7 +2002,7 @@ void QCPGraph::draw(QCPDrawContext& context) const
     // around it, so its recording is remade on the next frame (it costs nothing).
     if (!ds || ds->empty())
     {
-        (void)context.transform();
+        context.noteTransformDependency();
         return;
     }
 
@@ -2042,7 +2052,7 @@ void QCPGraph::draw(QCPDrawContext& context) const
     const bool impulses = std::any_of(mComponents.begin(), mComponents.end(), [](const QCPGraphComponent& c)
                                       { return c.visible && c.lineStyle == lsImpulse; });
     if (logValueAxis && impulses)
-        (void)context.transform(); // the baseline follows the axis' range bound
+        context.noteTransformDependency(); // the baseline follows the axis' range bound
 
     const int columns = std::min(componentCount(), ds->columnCount());
     for (int c = 0; c < columns; ++c)
@@ -2094,7 +2104,7 @@ void QCPGraph::drawInDataSpace(QCPDrawContext& context) const
     const bool impulses = std::any_of(mComponents.begin(), mComponents.end(), [](const QCPGraphComponent& c)
                                       { return c.visible && c.lineStyle == lsImpulse; });
     if (logValueAxis && impulses)
-        (void)context.transform(); // the baseline follows the value axis' range bound
+        context.noteTransformDependency(); // the baseline follows the value axis' range bound
 
     // Fills and error bars are data-space commands too; both record before the lines so the replay
     // keeps fills under bars under lines.
@@ -2461,7 +2471,7 @@ void QCPGraph::recordFills(QCPDrawContext& context, const QCPMultiDataSource& ds
 
         const QCPAxis* valueAxis = qobject_cast<const QCPAxis*>(valueAxisBase());
         if (valueAxis && valueAxis->scale().isLog())
-            (void)context.transform(); // the baseline follows the axis' bound nearer zero
+            context.noteTransformDependency(); // the baseline follows the axis' bound nearer zero
 
         const auto recordRun = [&](std::size_t first, std::size_t last, bool selected) {
             const QBrush brush = fillRunBrush(fill, selected);
@@ -2611,7 +2621,7 @@ void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPMultiDataSource
         if (!errorBarsDrawable(spec, ds.columnCount()))
             continue;
         if (!dataSpace)
-            (void)context.transform(); // the caps are a pixel width and the fit is a pixel question
+            context.noteTransformDependency(); // the caps are a pixel width and the fit is a pixel question
         const std::vector<qcp::errorbars::Bar> bars = errorBarRows(spec, ds, begin, end);
         // There is no dense band in a data-space frame: the band is a pixel binning of the key
         // axis, which that frame does not have. A band builds its own rows: its bounds <= 0 on a

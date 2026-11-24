@@ -320,7 +320,8 @@ bool QCPIntervals::doRemoveFromLegend(QCPLegend* legend) const
     for (int i = 0; i < legend->itemCount(); ++i)
         if (auto* item = qobject_cast<QCPIntervalsLegendItem*>(legend->item(i)); item && item->intervals() == this)
             return legend->removeItem(QCPHandle<QCPLegendItem>(item));
-    return false;
+    // A plain row for this plottable (a group's, say) still names it: the base finds that one.
+    return QCPPlottable::doRemoveFromLegend(legend);
 }
 
 void QCPIntervals::setCategoryColors(const QVector<QColor>& colors)

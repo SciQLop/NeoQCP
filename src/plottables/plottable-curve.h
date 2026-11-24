@@ -152,12 +152,12 @@ public:
     void addData(double key, double value);
 
     // reimplemented virtual methods:
-    virtual double selectTest(const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] virtual double selectTest(const QPointF& pos, bool onlySelectable,
                               QVariant* details = nullptr) const override;
 
-    virtual QCPRange getKeyRange(bool& foundRange,
+    [[nodiscard]] virtual QCPRange getKeyRange(bool& foundRange,
                                  QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
-    virtual QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
+    [[nodiscard]] virtual QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                                    const QCPRange& inKeyRange = QCPRange()) const override;
 
 protected:
@@ -177,7 +177,7 @@ protected:
                     bool coloured) const;
     void recordMarkers(QCPDrawContext& context, const QCPDataRange& range,
                        const QCPScatterStyle& style, bool coloured) const;
-    double pointDistance(const QPointF& pixelPoint,
+    [[nodiscard]] double pointDistance(const QPointF& pixelPoint,
                          QCPCurveDataContainer::const_iterator& closestData) const;
     //! The graph's rule: data of another size clears the colour values and leaves the rect's scale.
     void dropColoursOfAnotherSize();

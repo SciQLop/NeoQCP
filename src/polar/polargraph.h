@@ -98,9 +98,9 @@ public:
     // getters:
     bool periodic() const { return mPeriodic; }
 
-    qcp::HandleFor<QCPPolarAxisAngular> angularAxis() const;
+    [[nodiscard]] qcp::HandleFor<QCPPolarAxisAngular> angularAxis() const;
 
-    qcp::HandleFor<QCPPolarAxisRadial> radialAxis() const;
+    [[nodiscard]] qcp::HandleFor<QCPPolarAxisRadial> radialAxis() const;
 
     QSharedPointer<QCPGraphDataContainer> data() const { return mDataContainer; }
 
@@ -121,24 +121,24 @@ public:
                  bool alreadySorted = false);
     void addData(double key, double value);
     void coordsToPixels(double key, double value, double& x, double& y) const;
-    const QPointF coordsToPixels(double key, double value) const;
+    [[nodiscard]] const QPointF coordsToPixels(double key, double value) const;
     void pixelsToCoords(double x, double y, double& key, double& value) const;
     void pixelsToCoords(const QPointF& pixelPos, double& key, double& value) const;
     void rescaleAxes(bool onlyEnlarge = false) const;
     void rescaleKeyAxis(bool onlyEnlarge = false) const;
     void rescaleValueAxis(bool onlyEnlarge = false, bool inKeyRange = false) const;
 
-    double selectTest(const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] double selectTest(const QPointF& pos, bool onlySelectable,
                       QVariant* details = nullptr) const override;
-    QCPDataSelection selectTestRect(const QRectF& rect, bool onlySelectable) const override;
-    QCPRange getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
-    QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
+    [[nodiscard]] QCPDataSelection selectTestRect(const QRectF& rect, bool onlySelectable) const override;
+    [[nodiscard]] QCPRange getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
+    [[nodiscard]] QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                            const QCPRange& inKeyRange = QCPRange()) const override;
     void drawLegendIcon(QCPDrawContext& icon) const override;
 
     // introduced virtual methods:
     void draw(QCPDrawContext& context) const override;
-    quint64 dependencyRevision() const override;
+    [[nodiscard]] quint64 dependencyRevision() const override;
 
 signals:
     void periodicChanged(bool periodic);

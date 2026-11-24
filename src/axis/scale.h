@@ -41,9 +41,9 @@ public:
     QCPScale() = default;
 
     //! A scale that maps a value to itself.
-    static QCPScale linear();
+    [[nodiscard]] static QCPScale linear();
     //! log_base(|v|). A base not finite or not greater than 1 is refused.
-    static QCPScale log(double base = kDefaultBase);
+    [[nodiscard]] static QCPScale log(double base = kDefaultBase);
     /*!
       matplotlib's SymmetricalLogTransform. See the class documentation for the formula. Any
       parameter that is refused gives symlog() with all its defaults, not just the refused one.
@@ -66,9 +66,9 @@ public:
     double linearScale() const { return mLinearScale; }
 
     //! The value in scale space. Log ignores the sign, as the axis owns the sign rule.
-    double toScale(double value) const;
+    [[nodiscard]] double toScale(double value) const;
     //! The value a scale-space coordinate came from. Log returns the positive value.
-    double fromScale(double s) const;
+    [[nodiscard]] double fromScale(double s) const;
     //! The range as this scale can show it: the log rule on a log scale, else the linear rule.
     [[nodiscard]] QCPRange sanitized(const QCPRange& range) const;
     /*!

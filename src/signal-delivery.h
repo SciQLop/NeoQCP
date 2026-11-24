@@ -28,7 +28,7 @@ namespace detail
 // standard way to call it on any object.
 struct SignalProbe : QObject
 {
-    static bool connected(const QObject* sender, const QMetaMethod& signal)
+    [[nodiscard]] static bool connected(const QObject* sender, const QMetaMethod& signal)
     {
         return (sender->*&SignalProbe::isSignalConnected)(signal);
     }
@@ -102,7 +102,7 @@ public:
     QCPEmissionScope& operator=(const QCPEmissionScope&) = delete;
 
 private:
-    static QCustomPlot* openOn(QCustomPlot* plot, Kind kind);
+    [[nodiscard]] static QCustomPlot* openOn(QCustomPlot* plot, Kind kind);
 
     QPointer<QCustomPlot> mPlot;
     Kind mKind;

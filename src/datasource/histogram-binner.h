@@ -13,7 +13,7 @@ struct BinAxis
 {
     // Log10, not QCPScale::toScale: log bins have always been exact decades (bin edges of
     // [1, 1000] in 3 bins are exactly 10 and 100), and toScale computes log/ln(base).
-    static double position(double x, const QCPScale& scale)
+    [[nodiscard]] static double position(double x, const QCPScale& scale)
     {
         if (scale.isLog()) return std::log10(x);
         return scale.isSymlog() ? scale.toScale(x) : x;
@@ -24,7 +24,7 @@ struct BinAxis
     int bins;
     QCPScale scale;
 
-    static BinAxis make(const QCPRange& range, int bins, const QCPScale& scale)
+    [[nodiscard]] static BinAxis make(const QCPRange& range, int bins, const QCPScale& scale)
     {
         // Log bins require a positive range; callers (bin2d via the positive-only
         // finiteKeyValueBounds + expandIfFlat) must guarantee it. Asserting here
@@ -37,7 +37,7 @@ struct BinAxis
         return BinAxis { lo, span > 0 ? bins / span : 0.0, bins, scale };
     }
 
-    int index(double x) const
+    [[nodiscard]] int index(double x) const
     {
         const double pos = position(x, scale);
         return std::clamp(static_cast<int>((pos - lo) * invWidth), 0, bins - 1);

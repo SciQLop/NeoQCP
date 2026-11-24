@@ -7,17 +7,17 @@ class QCPMultiDataSource {
 public:
     virtual ~QCPMultiDataSource() = default;
 
-    virtual int columnCount() const = 0;
-    virtual int size() const = 0;
+    [[nodiscard]] virtual int columnCount() const = 0;
+    [[nodiscard]] virtual int size() const = 0;
     virtual bool empty() const { return size() == 0; }
 
-    virtual double keyAt(int i) const = 0;
-    virtual QCPRange keyRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const = 0;
-    virtual int findBegin(double sortKey, bool expandedRange = true) const = 0;
-    virtual int findEnd(double sortKey, bool expandedRange = true) const = 0;
+    [[nodiscard]] virtual double keyAt(int i) const = 0;
+    [[nodiscard]] virtual QCPRange keyRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const = 0;
+    [[nodiscard]] virtual int findBegin(double sortKey, bool expandedRange = true) const = 0;
+    [[nodiscard]] virtual int findEnd(double sortKey, bool expandedRange = true) const = 0;
 
-    virtual double valueAt(int column, int i) const = 0;
-    virtual QCPRange valueRange(int column, bool& found,
+    [[nodiscard]] virtual double valueAt(int column, int i) const = 0;
+    [[nodiscard]] virtual QCPRange valueRange(int column, bool& found,
                                 QCP::SignDomain sd = QCP::sdBoth,
                                 const QCPRange& inKeyRange = QCPRange()) const = 0;
 
@@ -27,7 +27,7 @@ public:
     // sourceIndices, when given, receives each point's source row (-1 for a marker). The buckets
     // follow \a keyScale: equal key spans when linear, equal decades when logarithmic (pixelsPerKey
     // then counts pixels per decade), equal scale spans otherwise.
-    virtual std::vector<QPointF> linesInData(int column, int begin, int end, double pixelsPerKey,
+    [[nodiscard]] virtual std::vector<QPointF> linesInData(int column, int begin, int end, double pixelsPerKey,
                                             std::vector<int>* sourceIndices = nullptr,
                                             const QCPScale& keyScale = QCPScale(),
                                             bool cacheGaps = true) const;
@@ -35,7 +35,7 @@ public:
     // Element i is set when the step into row begin + i is a key gap under
     // gapThreshold(), exactly what linesInData breaks on. Generic and slow here. cacheGaps = false
     // computes the gaps for this call only: what a reader a worker may run beside uses.
-    virtual qcp::algo::GapVector gapsBefore(int begin, int end, bool cacheGaps = true,
+    [[nodiscard]] virtual qcp::algo::GapVector gapsBefore(int begin, int end, bool cacheGaps = true,
                                             const QCPScale& keyScale = QCPScale()) const
     {
         (void)cacheGaps;

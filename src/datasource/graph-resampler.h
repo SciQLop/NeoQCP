@@ -183,7 +183,7 @@ public:
     // Lower edge of a bin, in key units.
     double lowerKey(int bin) const { return keyAt(mLo + bin * mWidth); }
     double centreKey(int bin) const { return keyAt(mLo + (bin + 0.5) * mWidth); }
-    double upperKey(int bin) const
+    [[nodiscard]] double upperKey(int bin) const
     {
         const double centre = mLo + (bin + 0.5) * mWidth;
         return mScaled ? keyAt(mLo + (bin + 1) * mWidth) : centre + mWidth * 0.5;
@@ -468,7 +468,7 @@ public:
             mRatio = std::max(mRatio, ratio);
     }
 
-    float keep(float ratio)
+    [[nodiscard]] float keep(float ratio)
     {
         const float out = mNaN && mCount >= kLevel2PixelMultiplier
             ? std::numeric_limits<float>::infinity()

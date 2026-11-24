@@ -590,13 +590,16 @@ void deleteHoldingReports(QCustomPlot* plot, QCPItem* item)
 QCPAxisRect* QCustomPlot::createAxisRect()
 {
     auto* rect = new QCPAxisRect(this, true);
-    rect->setLayer(QLatin1String("background"));
+    QCP_CHECK(rect->setLayer(QLatin1String("background")),
+              "the axis rect cannot join the background layer");
     for (QCPAxis::AxisType type :
          { QCPAxis::atBottom, QCPAxis::atLeft, QCPAxis::atTop, QCPAxis::atRight })
     {
         QCPAxis* axis = rect->axis(type).get();
-        axis->setLayer(QLatin1String("axes"));
-        axis->grid()->setLayer(QLatin1String("grid"));
+        QCP_CHECK(axis->setLayer(QLatin1String("axes")),
+                  "the axis cannot join the axes layer");
+        QCP_CHECK(axis->grid()->setLayer(QLatin1String("grid")),
+                  "the grid cannot join the grid layer");
         if (mTheme)
             applyThemeToAxis(axis);
     }
@@ -667,7 +670,7 @@ QCustomPlot::QCustomPlot(QWidget* parent)
     mLayers.append(new QCPLayer(this, QLatin1String("legend")));
     mLayers.append(new QCPLayer(this, QLatin1String("overlay")));
     updateLayerIndices();
-    setCurrentLayer(QLatin1String("main"));
+    QCP_CHECK(setCurrentLayer(QLatin1String("main")), "the current layer cannot be main");
     layer(QLatin1String("overlay"))->setMode(QCPLayer::lmBuffered);
     layer(QLatin1String("main"))->setMode(QCPLayer::lmBuffered);
     layer(QLatin1String("annotations"))->setMode(QCPLayer::lmBuffered);
@@ -675,20 +678,23 @@ QCustomPlot::QCustomPlot(QWidget* parent)
     // create initial layout, axis rect and legend:
     createPlotLayout();
     QCPAxisRect* defaultAxisRect = createAxisRect();
-    static_cast<void>(mPlotLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(defaultAxisRect)));
+    QCP_CHECK(mPlotLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(defaultAxisRect)),
+              "the layout refuses its axis rect");
     xAxis = defaultAxisRect->axis(QCPAxis::atBottom);
     yAxis = defaultAxisRect->axis(QCPAxis::atLeft);
     xAxis2 = defaultAxisRect->axis(QCPAxis::atTop);
     yAxis2 = defaultAxisRect->axis(QCPAxis::atRight);
     legend = new QCPLegend;
     legend->setVisible(false);
-    static_cast<void>(defaultAxisRect->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend),
-                                                                Qt::AlignRight | Qt::AlignTop));
-    legend->setLayer(QLatin1String("legend"));
+    QCP_CHECK(defaultAxisRect->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend),
+                                                         Qt::AlignRight | Qt::AlignTop),
+              "the inset refuses its legend");
+    QCP_CHECK(legend->setLayer(QLatin1String("legend")), "the legend cannot join the legend layer");
 
     // create selection rect instance:
     mSelectionRect = new QCPSelectionRect(this);
-    mSelectionRect->setLayer(QLatin1String("overlay"));
+    QCP_CHECK(mSelectionRect->setLayer(QLatin1String("overlay")),
+              "the selection rect cannot join the overlay layer");
 
     adoptWidgetViewport(); // needs to be called after mPlotLayout has been created
 
@@ -728,7 +734,8 @@ QCustomPlot::~QCustomPlot()
     // While the layout stands: a destroyed() slot of these still sees a whole plot.
     while (!mPlottables.isEmpty())
         deletePlottable(mPlottables.last());
-    deleteAllItems();
+    const int itemsWanted = mItems.size();
+    QCP_CHECK(deleteAllItems() == itemsWanted, "the plot cannot delete every item it holds");
     deleteUnlistedItems();
 
     delete mPlotLayout.data();
@@ -782,7 +789,8 @@ void QCustomPlot::createPlotLayout()
         this); // important because if parent is QWidget, QCPLayout::sizeConstraintsChanged will
                // call QWidget::updateGeometry
     if (layer(QLatin1String("main")))
-        mPlotLayout->setLayer(QLatin1String("main"));
+        QCP_CHECK(mPlotLayout->setLayer(QLatin1String("main")),
+                  "the layout cannot join the main layer");
     mPlotLayout->setOuterRect(mViewport);
 }
 
@@ -996,7 +1004,8 @@ QCPHandle<QCPOverlay> QCustomPlot::overlay()
         const QCPEmissionScope scope(this);
         QCPLayer* notifLayer = layer(QLatin1String("notification"));
         if (!notifLayer) {
-            (void)addLayer(QLatin1String("notification"));
+            QCP_CHECK(addLayer(QLatin1String("notification")),
+                      "the plot cannot make its notification layer");
             notifLayer = layer(QLatin1String("notification"));
         }
         notifLayer->setMode(QCPLayer::lmBuffered);
@@ -1836,7 +1845,9 @@ bool QCustomPlot::detach(QCPPlottable* plottable)
     leaveSiblings(plottable);
     plottable->setPipelineScheduler(nullptr);
     for (QCPLegend* legend : findChildren<QCPLegend*>())
-        plottable->removeFromLegend(QCPHandle<QCPLegend>(legend));
+        if (legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable)))
+            QCP_CHECK(plottable->removeFromLegend(QCPHandle<QCPLegend>(legend)),
+                      "the plottable cannot leave a legend that holds it");
     // A tracer keeps the graph it follows as a QPointer: the taken graph outlives the take, so the
     // pointer would stay valid while the graph is no longer in this plot.
     for (QCPItem* item : std::as_const(mItems))
@@ -1849,7 +1860,7 @@ bool QCustomPlot::detach(QCPPlottable* plottable)
             bars && bars->dataPlottable().get() == plottable)
             bars->detachDataPlottable();
     const QPointer<QCPPlottableGroup> group = unlistPlottable(plottable);
-    plottable->moveToLayer(nullptr, false);
+    QCP_CHECK(plottable->moveToLayer(nullptr, false), "the plottable cannot leave its layer");
     plottable->setParentLayerable(nullptr);
     forgetSystemOf(plottable);
     plottable->didLeavePlot();
@@ -2022,18 +2033,22 @@ void QCustomPlot::cutAnchorLinks(QCPItem* item)
     for (QCPItemPosition* position : item->positionsRaw())
     {
         if (elsewhere(position->parentAnchorXRaw()))
-            position->setParentAnchorX(nullptr, true);
+            QCP_CHECK(position->setParentAnchorX(nullptr, true),
+                      "a position cannot let go of another item's anchor");
         if (elsewhere(position->parentAnchorYRaw()))
-            position->setParentAnchorY(nullptr, true);
+            QCP_CHECK(position->setParentAnchorY(nullptr, true),
+                      "a position cannot let go of another item's anchor");
     }
     for (QCPItemAnchor* anchor : item->anchorsRaw())
     {
         for (QCPItemPosition* child : anchor->mChildrenX.values())
             if (elsewhere(child))
-                child->setParentAnchorX(nullptr, true);
+                QCP_CHECK(child->setParentAnchorX(nullptr, true),
+                          "a position cannot let go of another item's anchor");
         for (QCPItemPosition* child : anchor->mChildrenY.values())
             if (elsewhere(child))
-                child->setParentAnchorY(nullptr, true);
+                QCP_CHECK(child->setParentAnchorY(nullptr, true),
+                          "a position cannot let go of another item's anchor");
     }
 }
 
@@ -2053,7 +2068,7 @@ bool QCustomPlot::detach(QCPItem* item)
     mItems.removeOne(item);
     item->mRegisteredPlot = nullptr;
     item->setClipAxisRect(nullptr);
-    item->moveToLayer(nullptr, false);
+    QCP_CHECK(item->moveToLayer(nullptr, false), "the item cannot leave its layer");
     item->setParentLayerable(nullptr);
     for (QCPItemPosition* position : item->mPositions)
     {
@@ -2174,8 +2189,9 @@ QPointer<QCPPlottableGroup> QCustomPlot::unlistPlottable(QCPPlottable* plottable
     QPointer<QCPPlottableGroup> group(plottable->group().get());
     if (group)
         group->detach(plottable, false);
-    if (legend)
-        plottable->removeFromLegend(legend);
+    if (legend && legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable)))
+        QCP_CHECK(plottable->removeFromLegend(QCPHandle<QCPLegend>(legend)),
+                  "the plottable cannot leave the plot's legend");
     mGraphs.removeIf([plottable](const QCPGraph* graph) { return graph == plottable; });
     mPlottables.removeOne(plottable);
     return group;
@@ -2452,7 +2468,8 @@ int QCustomPlot::clearGraphs()
     const QCPEmissionScope scope(this);
     int c = mGraphs.size();
     while (!mGraphs.isEmpty())
-        (void)removeGraph(QCPHandle<QCPGraph>(mGraphs.last()));
+        QCP_CHECK(removeGraph(QCPHandle<QCPGraph>(mGraphs.last())),
+                  "the plot cannot let go of a graph it holds");
     return c;
 }
 
@@ -2861,7 +2878,8 @@ void QCustomPlot::unlistLayer(QCPLayer* layer)
         if (isFirstLayer) // prepend in reverse order (such that relative order stays the same)
             std::reverse(children.begin(), children.end());
         for (QCPLayerable* child : children)
-            child->moveToLayer(targetLayer, isFirstLayer);
+            QCP_CHECK(child->moveToLayer(targetLayer, isFirstLayer),
+                      "a layerable cannot follow its layer to the one that takes over");
     }
 
     if (layer == mCurrentLayer)
@@ -2972,8 +2990,9 @@ void QCustomPlot::setAxisRectGrid(int rows, int columns, const QCPAxisRectGridOp
     const QCPEmissionScope scope(this);
     QCPLayoutGrid* layout = plotLayoutRaw(); // a user-deleted layout is made again
     QCP_CHECK_OR_RETURN(layout, "the plot has no layout", );
-    static_cast<void>(qcp::applyAxisRectGrid(*layout, rows, columns, options, mAxisRectGrid,
-                                             [this] { return createAxisRect(); }));
+    if (!qcp::applyAxisRectGrid(*layout, rows, columns, options, mAxisRectGrid,
+                                [this] { return createAxisRect(); }))
+        return;
 }
 
 /*!
@@ -3638,7 +3657,12 @@ void QCustomPlot::replot(QCustomPlot::RefreshPriority refreshPriority)
 
     const bool asked = std::exchange(mRepaintAskedDuringReplot, false);
     const bool dirtied = remarkLayersDirtiedAfterDraw();
-    deliver(this, [this] { emitReplotSignal(&QCustomPlot::afterReplot); });
+    deliver(this,
+            [this]
+            {
+                if (!emitReplotSignal(&QCustomPlot::afterReplot))
+                    return;
+            });
     mReplotting = false;
     if (asked || dirtied)
         scheduleRepaint();
@@ -4222,7 +4246,8 @@ void QCustomPlot::uploadLayerTextures(QRhiResourceUpdateBatch* updates, const QS
 
     for (auto* srl : mScatterRhiLayers)
     {
-        srl->ensurePipeline(renderTarget()->renderPassDescriptor(), sampleCount());
+        if (!srl->ensurePipeline(renderTarget()->renderPassDescriptor(), sampleCount()))
+            continue;
         srl->uploadResources(updates, outputSize, mBufferDevicePixelRatio,
                               mRhi->isYUpInNDC());
     }
@@ -4253,7 +4278,8 @@ void QCustomPlot::uploadLayerTextures(QRhiResourceUpdateBatch* updates, const QS
     // since uploadResources() triggers the first geometry build after axis registration)
     if (mGridRhiLayer)
     {
-        mGridRhiLayer->ensurePipeline(renderTarget()->renderPassDescriptor(), sampleCount());
+        if (!mGridRhiLayer->ensurePipeline(renderTarget()->renderPassDescriptor(), sampleCount()))
+            return;
         mGridRhiLayer->uploadResources(updates, outputSize, mBufferDevicePixelRatio,
                                         mRhi->isYUpInNDC());
     }
@@ -5272,7 +5298,8 @@ void QCustomPlot::updateLayout()
     layout->updateLayout(QCPLayoutElement::upLayout);
     settleAlignment(layout);
 
-    emitReplotSignal(&QCustomPlot::afterLayout);
+    if (!emitReplotSignal(&QCustomPlot::afterLayout))
+        return;
 }
 
 /*! \internal
@@ -5756,8 +5783,9 @@ bool QCustomPlot::registerPlottable(QCPPlottable* plottable)
 
     mPlottables.append(plottable);
     // possibly add plottable to legend:
-    if (mAutoAddPlottableToLegend)
-        plottable->addToLegend();
+    if (mAutoAddPlottableToLegend && legend)
+        QCP_CHECK(plottable->addToLegend(QCPHandle<QCPLegend>(legend)),
+                  "the plottable cannot join the plot's legend");
     if (!plottable->layer()) // usually the layer is already set in the constructor of the plottable
                              // (via QCPLayerable constructor)
         plottable->setLayerRaw(mCurrentLayer.get());
@@ -5775,7 +5803,7 @@ bool QCustomPlot::registerJoinedPlottable(QCPPlottable* plottable)
         return false;
     plottable->mRegisteredPlot = this;
     if (auto* graph = qobject_cast<QCPGraph*>(plottable))
-        registerGraph(graph);
+        QCP_CHECK(registerGraph(graph), "the graph cannot join the plot's graph list");
     // The scale it followed belonged to the plot it left: join the new rect's, as a fresh one does,
     // unless it chose a scale or none (followKeyAxisRectScale() then does nothing).
     if (auto* mapped = qobject_cast<QCPColorMapped*>(plottable);
@@ -6072,34 +6100,30 @@ QPixmap QCustomPlot::toPixmap(int width, int height, double scale)
                     : Qt::transparent); // if using non-solid pattern, make transparent now and draw
                                         // brush pattern later
     QCPPainter painter;
-    painter.begin(&result);
-    if (painter.isActive())
-    {
-        syncViewportToWidgetSize();
-        QRect oldViewport = viewport();
-        setViewport(QRect(0, 0, newWidth, newHeight));
-        painter.setMode(QCPPainter::pmNoCaching);
-        if (!qFuzzyCompare(scale, 1.0))
-        {
-            if (scale > 1.0) // for scale < 1 we always want cosmetic pens where possible, because
-                             // else lines might disappear for very small scales
-                painter.setMode(QCPPainter::pmNonCosmetic);
-            painter.scale(scale, scale);
-        }
-        if (mBackgroundBrush.style() != Qt::SolidPattern
-            && mBackgroundBrush.style()
-                != Qt::NoBrush) // solid fills were done a few lines above with QPixmap::fill
-            painter.fillRect(mViewport, mBackgroundBrush);
-        draw(&painter);
-        if (alive)
-            restoreViewportAfterExport(oldViewport);
-        painter.end();
-    }
-    else // might happen if pixmap has width or height zero
+    if (!painter.begin(&result)) // might happen if pixmap has width or height zero
     {
         qDebug() << Q_FUNC_INFO << "Couldn't activate painter on pixmap";
         return QPixmap();
     }
+    syncViewportToWidgetSize();
+    QRect oldViewport = viewport();
+    setViewport(QRect(0, 0, newWidth, newHeight));
+    painter.setMode(QCPPainter::pmNoCaching);
+    if (!qFuzzyCompare(scale, 1.0))
+    {
+        if (scale > 1.0) // for scale < 1 we always want cosmetic pens where possible, because
+                         // else lines might disappear for very small scales
+            painter.setMode(QCPPainter::pmNonCosmetic);
+        painter.scale(scale, scale);
+    }
+    if (mBackgroundBrush.style() != Qt::SolidPattern
+        && mBackgroundBrush.style()
+            != Qt::NoBrush) // solid fills were done a few lines above with QPixmap::fill
+        painter.fillRect(mViewport, mBackgroundBrush);
+    draw(&painter);
+    if (alive)
+        restoreViewportAfterExport(oldViewport);
+    painter.end();
     return result;
 }
 
@@ -6172,7 +6196,8 @@ void removeObject(QCPPlottableGroup& group) { delete &group; }
 void removeObject(QCPAxis& axis)
 {
     if (QCPAxisRect* rect = axis.axisRect())
-        rect->removeAxis(QCPHandle<QCPAxis>(&axis));
+        QCP_CHECK(rect->removeAxis(QCPHandle<QCPAxis>(&axis)),
+                  "the axis cannot leave the rect that holds it");
     else
         delete &axis;
 }
@@ -6180,7 +6205,8 @@ void removeObject(QCPAxis& axis)
 void removeObject(QCPLayer& layer)
 {
     if (QCustomPlot* plot = layer.parentPlot())
-        (void)plot->removeLayer(QCPHandle<QCPLayer>(&layer));
+        QCP_CHECK(plot->removeLayer(QCPHandle<QCPLayer>(&layer)) || plot->layerCount() == 1,
+                  "the plot cannot remove a layer it holds");
     else
         delete &layer;
 }
@@ -6193,7 +6219,7 @@ void removeObject(QCPLayoutElement& element)
     // The destructor gives up the plot itself (an area restores a drag's antialiasing there): only
     // the layout lets go of the element here.
     if (QCPLayout* layout = element.layout())
-        layout->release(&element);
+        QCP_CHECK(layout->release(&element), "the layout cannot release an element it holds");
     delete &element;
 }
 } // namespace qcp::detail

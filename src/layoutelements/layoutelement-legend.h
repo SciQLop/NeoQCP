@@ -59,7 +59,7 @@ public:
     explicit QCPLegendItem(QCPLegend* parent);
 
     // getters:
-    QCPLegendOps<QCPLegend> parentLegend() const;
+    [[nodiscard]] QCPLegendOps<QCPLegend> parentLegend() const;
 
     QFont font() const { return mFont; }
 
@@ -82,7 +82,7 @@ public:
     Q_SLOT void setSelected(bool selected);
 
     // reimplemented virtual methods:
-    virtual double selectTest(const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] virtual double selectTest(const QPointF& pos, bool onlySelectable,
                               QVariant* details = nullptr) const override;
 
 signals:
@@ -120,9 +120,9 @@ protected:
     [[nodiscard]] bool selectableAsItem() const;
 
     // reimplemented virtual methods:
-    virtual QCP::Interaction selectionCategory() const override;
+    [[nodiscard]] virtual QCP::Interaction selectionCategory() const override;
     virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const override;
-    virtual QRect clipRect() const override;
+    [[nodiscard]] virtual QRect clipRect() const override;
     virtual void draw(QCPPainter* painter) override = 0;
     // events:
     virtual void selectEvent(QMouseEvent* event, bool additive, const QVariant& details,
@@ -144,7 +144,7 @@ public:
     QCPPlottableLegendItem(QCPLegend* parent, QCPPlottable* plottable);
 
     // getters:
-    qcp::HandleFor<QCPPlottable> plottable();
+    [[nodiscard]] qcp::HandleFor<QCPPlottable> plottable();
 
 protected:
     // property members:
@@ -152,11 +152,11 @@ protected:
 
     // reimplemented virtual methods:
     virtual void draw(QCPPainter* painter) override;
-    virtual QSize minimumOuterSizeHint() const override;
+    [[nodiscard]] virtual QSize minimumOuterSizeHint() const override;
 
     // non-virtual methods:
-    QColor getTextColor() const;
-    QFont getFont() const;
+    [[nodiscard]] QColor getTextColor() const;
+    [[nodiscard]] QFont getFont() const;
 
 private:
     // Raw, for the walks over every row (K8: no handle per row).
@@ -239,11 +239,11 @@ public:
 
     SelectableParts selectableParts() const { return mSelectableParts; }
 
-    SelectableParts selectedParts() const;
+    [[nodiscard]] SelectableParts selectedParts() const;
 
     bool selected() const { return selectedParts() != spNone; }
 
-    QCP::SelectionType selectable() const
+    [[nodiscard]] QCP::SelectionType selectable() const
     {
         return mSelectableParts != spNone ? QCP::stWhole : QCP::stNone;
     }
@@ -289,23 +289,23 @@ public:
 
     // reimplemented virtual methods:
     virtual void updateLayout(UpdatePhase phase) override;
-    virtual QSize minimumOuterSizeHint() const override;
-    virtual QSize maximumOuterSizeHint() const override;
-    virtual double selectTest(const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] virtual QSize minimumOuterSizeHint() const override;
+    [[nodiscard]] virtual QSize maximumOuterSizeHint() const override;
+    [[nodiscard]] virtual double selectTest(const QPointF& pos, bool onlySelectable,
                               QVariant* details = nullptr) const override;
 
     // non-virtual methods:
-    QCPHandle<QCPLegendItem> item(int index) const;
-    QCPHandle<QCPPlottableLegendItem>
+    [[nodiscard]] QCPHandle<QCPLegendItem> item(int index) const;
+    [[nodiscard]] QCPHandle<QCPPlottableLegendItem>
     itemWithPlottable(const QCPHandle<QCPPlottable>& plottable) const;
-    int itemCount() const;
-    bool hasItem(const QCPHandle<QCPLegendItem>& item) const;
-    bool hasItemWithPlottable(const QCPHandle<QCPPlottable>& plottable) const;
-    QCPHandle<QCPLegendItem> addItem(std::unique_ptr<QCPLegendItem> item);
-    Q_INVOKABLE bool removeItem(int index);
-    bool removeItem(const QCPHandle<QCPLegendItem>& item);
+    [[nodiscard]] int itemCount() const;
+    [[nodiscard]] bool hasItem(const QCPHandle<QCPLegendItem>& item) const;
+    [[nodiscard]] bool hasItemWithPlottable(const QCPHandle<QCPPlottable>& plottable) const;
+    [[nodiscard]] QCPHandle<QCPLegendItem> addItem(std::unique_ptr<QCPLegendItem> item);
+    [[nodiscard]] Q_INVOKABLE bool removeItem(int index);
+    [[nodiscard]] bool removeItem(const QCPHandle<QCPLegendItem>& item);
     Q_INVOKABLE void clearItems();
-    QList<QCPHandle<QCPLegendItem>> selectedItems() const;
+    [[nodiscard]] QList<QCPHandle<QCPLegendItem>> selectedItems() const;
 
 signals:
     void selectionChanged();
@@ -343,7 +343,7 @@ protected:
     virtual void leaveThePlot() override;
     //! An item leaving can take the last selected one with it: selectedParts may move.
     virtual void elementLeft(QCPLayoutElement* element) override;
-    virtual QCP::Interaction selectionCategory() const override;
+    [[nodiscard]] virtual QCP::Interaction selectionCategory() const override;
     virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const override;
     virtual void draw(QCPPainter* painter) override;
     virtual void layoutChildren() override;
@@ -353,8 +353,8 @@ protected:
     virtual void deselectEvent(bool* selectionStateChanged) override;
 
     // non-virtual methods:
-    QPen getBorderPen() const;
-    QBrush getBrush() const;
+    [[nodiscard]] QPen getBorderPen() const;
+    [[nodiscard]] QBrush getBrush() const;
 
 private:
     Q_DISABLE_COPY_MOVE(QCPLegend)

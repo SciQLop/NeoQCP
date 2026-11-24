@@ -1,6 +1,7 @@
 #include "command-replay-rhi.h"
 
 #include "../plottables/plottable-draw-utils.h"
+#include "../misuse.h"
 #include "Profiling.hpp"
 #include "line-extruder.h"
 #include "plottable-rhi-layer.h"
@@ -412,7 +413,8 @@ void replayKept(const QCPDrawList& list, const QCPRecordingCache& kept, QCPPlott
                     behaviour, qcp::strokeGoesToRaster(command, layer.dashedAvailable()));
                 const QRectF device(run.bounds.left() * dpr, run.bounds.top() * dpr, image.width(),
                                     image.height());
-                layer.addImage(image, device, clip, dpr, height, offsetX, offsetY, alpha);
+                QCP_CHECK(layer.addImage(image, device, clip, dpr, height, offsetX, offsetY, alpha),
+                          "the recording's image cannot join the layer");
                 break;
             }
             case QCPRecordingCache::RunKind::Image:

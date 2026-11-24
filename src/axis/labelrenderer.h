@@ -36,7 +36,7 @@ public:
     virtual ~QCPLabelRenderer() = default;
 
     //! Size \a text occupies when set in \a font, unrotated.
-    virtual QSize measure(const QFont& font, const QString& text) const = 0;
+    [[nodiscard]] virtual QSize measure(const QFont& font, const QString& text) const = 0;
 
     /*!
       Draw \a text inside \a rect in the painter's current coordinates, which
@@ -68,7 +68,7 @@ public:
     static void setDefaultRenderer(QCPLabelRenderer* renderer);
 
     //! \ref measure through \a renderer, or plain font metrics when it is null.
-    static QSize measureWith(const QCPLabelRenderer* renderer, const QFont& font,
+    [[nodiscard]] static QSize measureWith(const QCPLabelRenderer* renderer, const QFont& font,
                              const QString& text);
     /*!
       Rect \a text occupies relative to a zero-size origin, exactly as
@@ -80,7 +80,7 @@ public:
     static QRect measureRectWith(const QCPLabelRenderer* renderer, const QFont& font,
                                  const QString& text, int flags);
     //! \ref elide through \a renderer, or a plain middle elision when it is null.
-    static QString elideWith(const QCPLabelRenderer* renderer, const QFont& font,
+    [[nodiscard]] static QString elideWith(const QCPLabelRenderer* renderer, const QFont& font,
                              const QString& text, int width);
     //! \ref draw through \a renderer, or plain QPainter::drawText when it is null.
     static void drawWith(const QCPLabelRenderer* renderer, QCPPainter* painter,

@@ -63,15 +63,15 @@ public:
     virtual ~QCPPolarArea() override;
 
     // getters:
-    QCPPolarAxisAngularOps<QCPPolarAxisAngular> angularAxis() const;
+    [[nodiscard]] QCPPolarAxisAngularOps<QCPPolarAxisAngular> angularAxis() const;
 
     int radialAxisCount() const { return int(mRadialAxes.size()); }
 
-    QCPPolarAxisRadialOps<QCPPolarAxisRadial> radialAxis(int index = 0) const;
+    [[nodiscard]] QCPPolarAxisRadialOps<QCPPolarAxisRadial> radialAxis(int index = 0) const;
 
-    QList<QCPPolarAxisRadialOps<QCPPolarAxisRadial>> radialAxes() const;
+    [[nodiscard]] QList<QCPPolarAxisRadialOps<QCPPolarAxisRadial>> radialAxes() const;
 
-    QCPPolarGridOps<QCPPolarGrid> grid() const;
+    [[nodiscard]] QCPPolarGridOps<QCPPolarGrid> grid() const;
 
     QPointF center() const { return mCenter; }
 
@@ -79,15 +79,15 @@ public:
 
     double rangeZoomFactor() const { return mRangeZoomFactor; }
 
-    QRegion exactClipRegion() const;
+    [[nodiscard]] QRegion exactClipRegion() const;
 
     // Scans the plot's plottables: out of line, QCustomPlot is incomplete here.
-    QList<QCPPolarGraphOps<QCPPolarGraph>> graphs() const;
+    [[nodiscard]] QList<QCPPolarGraphOps<QCPPolarGraph>> graphs() const;
 
     // non-property methods:
-    QCPPolarAxisRadialOps<QCPPolarAxisRadial> addRadialAxis(
+    [[nodiscard]] QCPPolarAxisRadialOps<QCPPolarAxisRadial> addRadialAxis(
         const QCPHandle<QCPPolarAxisRadial>& axis = {});
-    bool removeRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axis);
+    [[nodiscard]] bool removeRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axis);
     void rescale(bool onlyVisiblePlottables = true);
 
     void setRangeZoomFactor(double factor);
@@ -116,7 +116,7 @@ public:
 
     // reimplemented virtual methods:
     virtual void updateLayout(UpdatePhase phase) override;
-    virtual QList<QCPHandle<QCPAxisBase>> allAxes() const override;
+    [[nodiscard]] virtual QList<QCPHandle<QCPAxisBase>> allAxes() const override;
     virtual void parentPlotInitialized(QCustomPlot* parentPlot) override;
     virtual void leaveThePlot() override;
 
@@ -124,7 +124,7 @@ signals:
     void rangeZoomFactorChanged(double rangeZoomFactor);
 
 protected:
-    QList<QCPAxisBase*> allAxesRaw() const override;
+    [[nodiscard]] QList<QCPAxisBase*> allAxesRaw() const override;
     //! The system an added plottable draws in, or null after reporting why the area takes none
     //! now. Only add<T> asks: a caller reads the area's axes.
     [[nodiscard]] QCPCoordinateSystem* systemToAddTo();
@@ -132,7 +132,7 @@ public:
     //! The disc as an axis ratio: x a fraction of the angular span, y a fraction of the radius.
     QCPRatioTransform ratioTransform() const override;
     //! The disc, clipped as a smooth path rather than a jagged region.
-    QPainterPath clipPath() const override;
+    [[nodiscard]] QPainterPath clipPath() const override;
     bool clipsToPath() const override { return true; }
 
 protected:
@@ -145,7 +145,7 @@ protected:
     void markLayoutAppearanceDirty() override;
 
     // The angular axis and one of the radials; any other pair is refused as misuse.
-    QCPCoordinateSystem* createSystem(QCPAxisBase* key, QCPAxisBase* value) override;
+    [[nodiscard]] QCPCoordinateSystem* createSystem(QCPAxisBase* key, QCPAxisBase* value) override;
 
 protected:
     //! The axes and the grid: the plot's QObject children, which follow the area in and out of a plot.

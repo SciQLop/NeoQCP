@@ -414,7 +414,7 @@ void TestScale::aRadialAxisTakesSymlog()
     QCustomPlot plot;
     plot.plotLayout()->clear();
     auto* area = new QCPPolarArea(&plot);
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
     area->angularAxis()->setRange(0, 360);
     area->radialAxis()->setScale(QCPScale::symlog(2));
     area->radialAxis()->setRange(-10, 10);

@@ -83,8 +83,8 @@ void TestFillBetween::aFillTakesItsBrushBySide()
 {
     QCPFillOptions options = greenAbove();
     options.belowBrush = kRed;
-    mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond),
-                                   options);
+    QVERIFY(mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond),
+                                   options));
     mPlot->replot();
     const QImage image = rendered(*mPlot);
 
@@ -98,8 +98,8 @@ void TestFillBetween::aFillTakesItsBrushBySide()
 
 void TestFillBetween::oneBrushFillsBothSides()
 {
-    mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond),
-                                   greenAbove());
+    QVERIFY(mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond),
+                                   greenAbove()));
     mPlot->replot();
     const QImage image = rendered(*mPlot);
 
@@ -113,8 +113,8 @@ void TestFillBetween::aNoBrushSideStaysEmpty()
 {
     QCPFillOptions options = greenAbove();
     options.belowBrush = QBrush(Qt::NoBrush);
-    mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond),
-                                   options);
+    QVERIFY(mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond),
+                                   options));
     mPlot->replot();
     const QImage image = rendered(*mPlot);
 
@@ -126,8 +126,8 @@ void TestFillBetween::aNoBrushSideStaysEmpty()
 
 void TestFillBetween::aFillFollowsItsLinesData()
 {
-    mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond),
-                                   greenAbove());
+    QVERIFY(mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond),
+                                   greenAbove()));
     mPlot->replot();
     QVERIFY(isGreen(pixelAt(rendered(*mPlot), *mPlot->xAxis, *mPlot->yAxis, 0.5, 0.4)));
 
@@ -143,8 +143,8 @@ void TestFillBetween::aFillFollowsItsLinesData()
 
 void TestFillBetween::aFillFollowsALineThatShrinks()
 {
-    mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond),
-                                   greenAbove());
+    QVERIFY(mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond),
+                                   greenAbove()));
     mPlot->replot();
     QVERIFY(isGreen(pixelAt(rendered(*mPlot), *mPlot->xAxis, *mPlot->yAxis, 0.5, 0.4)));
 
@@ -163,8 +163,8 @@ void TestFillBetween::aFillFollowsALineThatShrinks()
 void TestFillBetween::aGapBreaksTheFill()
 {
     mFirst->setData(kKeys, std::vector<double> { 0.8, 0.8, std::nan(""), 0.2 });
-    mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond),
-                                   greenAbove());
+    QVERIFY(mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond),
+                                   greenAbove()));
     mPlot->replot();
     const QImage image = rendered(*mPlot);
 
@@ -184,7 +184,7 @@ void TestFillBetween::aFillBetweenTwoComponents()
     options.belowBrush = kRed;
     options.firstComponent = 0;
     options.secondComponent = 1;
-    mPlot->axisRect()->fillBetween(columns, columns, options);
+    QVERIFY(mPlot->axisRect()->fillBetween(columns, columns, options));
     mPlot->replot();
     const QImage image = rendered(*mPlot);
 
@@ -199,8 +199,8 @@ void TestFillBetween::aFillOnALogAxisClosesAtTheBound()
     mPlot->yAxis->setScale(QCPScale::log());
     mPlot->yAxis->setRange(0.1, 10.0);
     mSecond->setData(kKeys, std::vector<double> { 0.0, 0.0, 0.0, 0.0 });
-    mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond),
-                                   greenAbove());
+    QVERIFY(mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond),
+                                   greenAbove()));
     mPlot->replot();
     const QImage image = rendered(*mPlot);
 
@@ -229,7 +229,7 @@ void TestFillBetween::aFillWhoseLineIsDeletedDrawsNothing()
     QObject::connect(mFirst, &QCPPlottable::selectionChanged, mPlot,
                      [this]
                      {
-                         (void) mPlot->removePlottable(QCPHandle<QCPPlottable>(mSecond));
+                         QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(mSecond)));
                          mSecond = nullptr;
                      });
     mFirst->setSelection(QCPDataSelection(QCPDataRange(0, 4)));
@@ -247,7 +247,7 @@ void TestFillBetween::aFillDrawsAgainWhenSetLinesNamesLiveLines()
     const QCPHandle<QCPFillBetween> fill = mPlot->axisRect()->fillBetween(
         QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond), greenAbove());
     QVERIFY(fill);
-    (void) mPlot->removePlottable(QCPHandle<QCPPlottable>(mSecond));
+    QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(mSecond)));
     mSecond = nullptr;
     mPlot->replot();
     QVERIFY2(!isGreen(pixelAt(rendered(*mPlot), *mPlot->xAxis, *mPlot->yAxis, 0.5, 0.4)),
@@ -443,8 +443,8 @@ void TestFillBetween::aSteppedFillSwapsColourWhereTheLinesSwap()
     mFirst->setLineStyle(QCPGraph::lsStepLeft);
     QCPFillOptions options = greenAbove();
     options.belowBrush = kRed;
-    mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond),
-                                   options);
+    QVERIFY(mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond),
+                                   options));
     mPlot->replot();
     const QImage image = rendered(*mPlot);
 
@@ -517,7 +517,7 @@ void TestFillBetween::aFillThatCrossesOftenRecordsOneBandPerSide()
     QVERIFY2(std::find(brushes.begin(), brushes.end(), kRed) != brushes.end(),
              "the below side is not one red band");
 
-    mPlot->removePlottable( split );
+    QVERIFY(mPlot->removePlottable( split ));
     const QCPHandle<QCPFillBetween> oneSide = mPlot->axisRect()->fillBetween(
         QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond), greenAbove());
     QVERIFY(oneSide);

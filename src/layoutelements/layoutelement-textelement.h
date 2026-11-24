@@ -90,7 +90,7 @@ public:
     Q_SLOT void setSelected(bool selected);
 
     // reimplemented virtual methods:
-    virtual double selectTest(const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] virtual double selectTest(const QPointF& pos, bool onlySelectable,
                               QVariant* details = nullptr) const override;
     virtual void mousePressEvent(QMouseEvent* event, const QVariant& details) override;
     virtual void mouseReleaseEvent(QMouseEvent* event, const QPointF& startPos) override;
@@ -122,16 +122,16 @@ protected:
     // reimplemented virtual methods:
     virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const override;
     virtual void draw(QCPPainter* painter) override;
-    virtual QSize minimumOuterSizeHint() const override;
-    virtual QSize maximumOuterSizeHint() const override;
+    [[nodiscard]] virtual QSize minimumOuterSizeHint() const override;
+    [[nodiscard]] virtual QSize maximumOuterSizeHint() const override;
     // events:
     virtual void selectEvent(QMouseEvent* event, bool additive, const QVariant& details,
                              bool* selectionStateChanged) override;
     virtual void deselectEvent(bool* selectionStateChanged) override;
 
     // non-virtual methods:
-    QFont mainFont() const;
-    QColor mainTextColor() const;
+    [[nodiscard]] QFont mainFont() const;
+    [[nodiscard]] QColor mainTextColor() const;
 
 private:
     Q_DISABLE_COPY_MOVE(QCPTextElement)

@@ -101,10 +101,10 @@ public:
 
     // reimplemented virtual methods:
     virtual void updateLayout(UpdatePhase phase) override;
-    virtual QList<QCPHandle<QCPLayoutElement>> elements(bool recursive) const override;
+    [[nodiscard]] virtual QList<QCPHandle<QCPLayoutElement>> elements(bool recursive) const override;
 
     //! The axes of the area, as the base type the range model lives in.
-    virtual QList<QCPHandle<QCPAxisBase>> allAxes() const = 0;
+    [[nodiscard]] virtual QList<QCPHandle<QCPAxisBase>> allAxes() const = 0;
 
     //! Marks (or invalidates) the layers of everything this area draws: its axes, its grids and the
     //! plottables of its systems.
@@ -113,20 +113,20 @@ public:
     // The system of \a key and \a value: the one the area already made for that ordered pair, or a
     // new one. A dead or empty handle is misuse; so is a pair that is not two axes of this area (or,
     // for a cartesian area, two axes of one orientation), and the answer is empty.
-    QCPHandle<QCPCoordinateSystem> system(const QCPHandle<QCPAxisBase>& key,
+    [[nodiscard]] QCPHandle<QCPCoordinateSystem> system(const QCPHandle<QCPAxisBase>& key,
                                           const QCPHandle<QCPAxisBase>& value);
     //! The systems the area owns, in creation order.
-    QList<QCPHandle<QCPCoordinateSystem>> systems() const;
+    [[nodiscard]] QList<QCPHandle<QCPCoordinateSystem>> systems() const;
     //! Whether any of those systems has a listener on its changed() signal.
     [[nodiscard]] bool systemsListen() const;
 
     //! How axis ratios become pixels in this area. A cartesian area maps them inside its rect; an
     //! area without an axis ratio answers an invalid transform.
-    virtual QCPRatioTransform ratioTransform() const;
+    [[nodiscard]] virtual QCPRatioTransform ratioTransform() const;
     //! The shape an item clipped to this area is kept inside: the area's rect by default.
-    virtual QPainterPath clipPath() const;
+    [[nodiscard]] virtual QPainterPath clipPath() const;
     //! Whether clipPath() is a shape of its own rather than the area's rect.
-    virtual bool clipsToPath() const;
+    [[nodiscard]] virtual bool clipsToPath() const;
 
     // Called by an axis whose mapping moved without a range setter (a link, a direction, an angle):
     // the systems that use it are stale from now on.
@@ -165,7 +165,7 @@ protected:
 
     // The constructor of the area's system: a rect makes cartesian systems, a polar area polar
     // ones, and each refuses the pairs it cannot map.
-    virtual QCPCoordinateSystem* createSystem(QCPAxisBase* key, QCPAxisBase* value) = 0;
+    [[nodiscard]] virtual QCPCoordinateSystem* createSystem(QCPAxisBase* key, QCPAxisBase* value) = 0;
 
     //! The axes raw, for the area's own system lookup (K8): a subclass that can answer without
     //! building handles overrides it. The default converts allAxes().

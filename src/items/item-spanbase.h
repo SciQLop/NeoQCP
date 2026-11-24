@@ -63,7 +63,7 @@ protected:
     //! Whether \a edge is a data point carrying a pixel offset, which a span cannot draw: the band
     //! spans the axis rect, so the offset would move the edge across it while the range the item
     //! reports and drags (rangePixel) moved the other way. The span draws nothing then.
-    bool refusesAPixelOffset(const QCPItemPosition* edge) const;
+    [[nodiscard]] bool refusesAPixelOffset(const QCPItemPosition* edge) const;
 
     QBrush mainBrush() const { return mSelected ? mSelectedBrush : mBrush; }
 

@@ -122,7 +122,7 @@ public:
     double rescaleMargin() const { return mRescaleMargin; }
 
     //! Whether this axis fits its range to its data on every replot, true in a new 3.0 axis.
-    bool autoscale() const;
+    [[nodiscard]] bool autoscale() const;
 
     //! How many replots have fitted this axis: the scheduler's own count, asked by the tests.
     [[nodiscard]] int fitCount() const { return mFitCount; }
@@ -141,7 +141,7 @@ public:
 
     bool selected() const { return mSelectedParts != spNone; }
 
-    QCP::SelectionType selectable() const
+    [[nodiscard]] QCP::SelectionType selectable() const
     {
         return mSelectableParts != spNone ? QCP::stWhole : QCP::stNone;
     }
@@ -163,9 +163,9 @@ public:
     Q_SLOT void setSelectedParts(const QCPAxisBase::SelectableParts& selectedParts);
 
     // reimplemented virtual methods:
-    virtual double selectTest(const QPointF& pos, bool onlySelectable,
+    [[nodiscard]] virtual double selectTest(const QPointF& pos, bool onlySelectable,
                               QVariant* details = nullptr) const override;
-    virtual QCP::Interaction selectionCategory() const override;
+    [[nodiscard]] virtual QCP::Interaction selectionCategory() const override;
 
     // non-property methods:
     Q_INVOKABLE void moveRange(double diff);
@@ -190,25 +190,25 @@ public:
     //! Every axis following this one, through functions or not.
     [[nodiscard]] QList<QCPHandle<QCPAxisBase>> linkedFollowers() const;
     //! The plottables of every system that maps through this axis, in the plot's own order.
-    virtual QList<QCPPlottableOps<QCPPlottable>> plottables() const;
+    [[nodiscard]] virtual QList<QCPPlottableOps<QCPPlottable>> plottables() const;
 
     // A link makes this axis follow source: its range is forward(source's range), and a range set
     // here is written back through the inverse. Only cartesian axes may take part.
     void linkTo(const QCPHandle<QCPAxisBase>& source, QCPAxisFunction forward = { },
                 QCPAxisFunction inverse = { });
     Q_INVOKABLE void unlink();
-    QCPHandle<QCPAxisBase> linkSource() const;
+    [[nodiscard]] QCPHandle<QCPAxisBase> linkSource() const;
 
     std::shared_ptr<const QCPAxisLink> link() const { return mLink; }
 
-    QCPHandle<QCPAxisBase> moveTarget() const;
+    [[nodiscard]] QCPHandle<QCPAxisBase> moveTarget() const;
 
     // The area this axis is drawn in.
-    QCPHandle<QCPArea> area() const;
+    [[nodiscard]] QCPHandle<QCPArea> area() const;
 
     // The part of this axis at pos, spNone where there is none. Public as in 2.x, where hover
     // cursors and context menus call it directly.
-    virtual SelectablePart getPartAt(const QPointF& pos) const = 0;
+    [[nodiscard]] virtual SelectablePart getPartAt(const QPointF& pos) const = 0;
 
 signals:
     void rangeChanged(const QCPRange& newRange, const QCPRange& oldRange);
@@ -287,7 +287,7 @@ protected:
 
     // The ticker a scale brings: \ref setScale installs it on every call. A subclass whose geometry
     // only knows one scale (the polar angular axis) returns its own ticker for it.
-    virtual QSharedPointer<QCPAxisTicker> defaultTicker(const QCPScale& scale);
+    [[nodiscard]] virtual QSharedPointer<QCPAxisTicker> defaultTicker(const QCPScale& scale);
 
     virtual void scaleDidChange();
     // setScale without the identity-link redirection: the source applies it to its followers.
@@ -314,7 +314,7 @@ protected:
     // dirties the rect's layers.
     virtual void markAppearanceDirty();
     // The checks a subclass adds before it lets a link be made. The default accepts.
-    virtual bool checkLinkSource(const QCPAxisBase* source) const;
+    [[nodiscard]] virtual bool checkLinkSource(const QCPAxisBase* source) const;
 
     //! Whether anything listens to what a mapping change tells: the linked axes or a system.
     [[nodiscard]] bool defersEmissions() const;
@@ -326,7 +326,7 @@ protected:
     void detachLinks();
 
     // The plottables raw: rescale() walks them per axis, so it reads this one (K8).
-    QList<QCPPlottable*> plottablesRaw() const;
+    [[nodiscard]] QList<QCPPlottable*> plottablesRaw() const;
 
     // The fit rescale() runs, leaving the flag alone: the replot asks for it too, and that is no
     // answer to "which range".
@@ -340,7 +340,7 @@ protected:
     // drawn data ranges here; a cartesian axis uses its plottables' key and value ranges, and the
     // angular axis has none (it keeps its full turn). \a sticky collects the values of the fitted
     // plottables that take no margin on this side.
-    virtual bool ownDataRange(bool onlyVisiblePlottables, QCP::SignDomain signDomain,
+    [[nodiscard]] virtual bool ownDataRange(bool onlyVisiblePlottables, QCP::SignDomain signDomain,
                               QCPRange& range, QVector<double>& sticky) const;
 
     // Takes the source's range, its direction included, through the link's forward function.

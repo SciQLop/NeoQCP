@@ -17,7 +17,7 @@ void TestQCPGraph::cleanup()
 void TestQCPGraph::specializedGraphInterface()
 {
   // for this test we don't use the graph created in init().
-  mPlot->clearPlottables();
+  QVERIFY(mPlot->clearPlottables());
   
   // adding graphs:
   QCOMPARE(mPlot->plottableCount(), 0);
@@ -44,23 +44,23 @@ void TestQCPGraph::specializedGraphInterface()
   QCOMPARE(mPlot->plottable(2), graph3);
 
   // removing graphs:
-  mPlot->removeGraph(0);
+  QVERIFY(mPlot->removeGraph(0));
   QCOMPARE(mPlot->graphCount(), 2);
   QCOMPARE(mPlot->graph(0), graph2);
   QCOMPARE(mPlot->graph(1), graph3);
   
-  mPlot->removeGraph(QCPHandle<QCPGraph>(graph2));
+  QVERIFY(mPlot->removeGraph(QCPHandle<QCPGraph>(graph2)));
   QCOMPARE(mPlot->graphCount(), 1);
   QCOMPARE(mPlot->graph(0), graph3);
   
-  mPlot->removeGraph(0);
+  QVERIFY(mPlot->removeGraph(0));
   QCOMPARE(mPlot->graphCount(), 0);
   QCOMPARE(mPlot->plottableCount(), 0);
 }
 
 void TestQCPGraph::multiColumnAndWaterfallGraphsAreListed()
 {
-  mPlot->clearPlottables();
+  QVERIFY(mPlot->clearPlottables());
   auto *multi = mPlot->add<QCPGraph>().get();
   multi->setData(std::vector<double>{0, 1}, std::vector<std::vector<double>>{{0, 1}, {1, 2}});
   auto *waterfall = mPlot->add<QCPWaterfallGraph>().get();

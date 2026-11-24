@@ -151,6 +151,14 @@ public:
     [[nodiscard]] const QCPTransform& transform() const;
 
     /*!
+      Marks this recording as depending on this frame's pixels, without reading them.
+
+      A draw whose commands are pixels, but which decides that from something other than the
+      transform, asks for the note here instead of reading \ref transform() to get it.
+    */
+    void noteTransformDependency() const;
+
+    /*!
       The pixels the object may draw in; an empty rect means unclipped.
 
       This is the clip of the frame in which draw() ran, not necessarily the frame replaying the

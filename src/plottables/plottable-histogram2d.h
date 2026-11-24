@@ -131,11 +131,11 @@ public:
     using QCPColorMapped::drawLegendIcon;
 public Q_SLOTS:
     double selectTest(const QPointF& pos, bool onlySelectable, QVariant* details = nullptr) const override;
-    QCPRange getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
-    QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
+    [[nodiscard]] QCPRange getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
+    [[nodiscard]] QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                            const QCPRange& inKeyRange = QCPRange()) const override;
     //! A histogram image's four edges are sticky, as a colour map's are.
-    QVector<double> stickyValues(QCPDrawnSide side) const override
+    [[nodiscard]] QVector<double> stickyValues(QCPDrawnSide side) const override
     {
         return stickyDataRange(side);
     }
@@ -169,7 +169,7 @@ protected:
         else
             mPipeline.deferJobs(); // outside a plot the transforms wait, they never block
     }
-    bool canProduceContent() const override;
+    [[nodiscard]] bool canProduceContent() const override;
 
 private:
     void redrawLater();
@@ -214,7 +214,7 @@ private:
     };
     mutable BoundsCache mBoundsCache[2][2];
     void invalidateBoundsCache() const;
-    bool cachedFiniteBounds(QCPRange& keyOut, QCPRange& valueOut,
+    [[nodiscard]] bool cachedFiniteBounds(QCPRange& keyOut, QCPRange& valueOut,
                             bool keyPositiveOnly, bool valuePositiveOnly) const;
 
     void installTransform();

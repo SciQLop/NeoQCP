@@ -1,5 +1,6 @@
 #include "test-item-without-plot.h"
 #include "../../../src/qcp.h"
+#include "../../../src/misuse.h"
 #include <memory>
 
 namespace
@@ -15,7 +16,8 @@ void countMisuse(const char*, const char*)
 QCPAxisRect* addSecondRect(QCustomPlot* plot)
 {
     auto* rect = new QCPAxisRect(plot);
-    plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect));
+    QCP_CHECK(plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect)),
+              "the plot cannot take a second area");
     plot->replot();
     return rect;
 }
@@ -29,7 +31,7 @@ public:
         connect(this, &QCPLayerable::layerChanged, this,
                 [this](QCPLayer*) {
                     if (QCustomPlot* plot = parentPlot())
-                        plot->removeItem(QCPHandle<QCPItem>(this));
+                        QVERIFY(plot->removeItem(QCPHandle<QCPItem>(this)));
                 });
     }
 };

@@ -127,13 +127,13 @@ public:
     virtual ~QCPPolarAxisRadial();
 
     // getters:
-    QCPPolarAreaOps<QCPPolarArea> area() const
+    [[nodiscard]] QCPPolarAreaOps<QCPPolarArea> area() const
     {
         return QCPPolarAreaOps<QCPPolarArea>(polarArea());
     }
 
     // Out of line: QCPPolarArea is incomplete here.
-    QCPPolarAxisAngularOps<QCPPolarAxisAngular> angularAxis() const;
+    [[nodiscard]] QCPPolarAxisAngularOps<QCPPolarAxisAngular> angularAxis() const;
 
     double angle() const { return mAngle; }
 
@@ -151,18 +151,18 @@ public:
 
     double tickLabelRotation() const { return mLabelPainter.rotation(); }
 
-    LabelMode tickLabelMode() const;
-    QString numberFormat() const;
+    [[nodiscard]] LabelMode tickLabelMode() const;
+    [[nodiscard]] QString numberFormat() const;
 
     int numberPrecision() const { return mNumberPrecision; }
 
-    int tickLengthIn() const;
-    int tickLengthOut() const;
+    [[nodiscard]] int tickLengthIn() const;
+    [[nodiscard]] int tickLengthOut() const;
 
     bool subTicks() const { return mSubTicks; }
 
-    int subTickLengthIn() const;
-    int subTickLengthOut() const;
+    [[nodiscard]] int subTickLengthIn() const;
+    [[nodiscard]] int subTickLengthOut() const;
 
     QPen basePen() const { return mBasePen; }
 
@@ -176,7 +176,7 @@ public:
 
     QString label() const { return mLabel; }
 
-    int labelPadding() const;
+    [[nodiscard]] int labelPadding() const;
 
     QFont selectedTickLabelFont() const { return mSelectedTickLabelFont; }
 
@@ -229,12 +229,12 @@ public:
     // non-property methods:
     // rescale() is the base's: it reads the drawn data ranges of the systems that use this axis.
     void pixelToCoord(QPointF pixelPos, double& angleCoord, double& radiusCoord) const;
-    QPointF coordToPixel(double angleCoord, double radiusCoord) const;
-    double coordToRadius(double coord) const;
-    double radiusToCoord(double radius) const;
+    [[nodiscard]] QPointF coordToPixel(double angleCoord, double radiusCoord) const;
+    [[nodiscard]] double coordToRadius(double coord) const;
+    [[nodiscard]] double radiusToCoord(double radius) const;
 
     // The part of this axis at pos, spNone where there is none. Public as in 2.x.
-    SelectablePart getPartAt(const QPointF& pos) const override;
+    [[nodiscard]] SelectablePart getPartAt(const QPointF& pos) const override;
 
 signals:
     void angleChanged(double angle);
@@ -274,7 +274,7 @@ protected:
 
     //! A radius starts at the centre: a fit of data that reaches it keeps 0 on the axis, where the
     //! margin would otherwise push the range below a radius that does not exist.
-    bool ownDataRange(bool onlyVisiblePlottables, QCP::SignDomain signDomain, QCPRange& range,
+    [[nodiscard]] bool ownDataRange(bool onlyVisiblePlottables, QCP::SignDomain signDomain, QCPRange& range,
                       QVector<double>& sticky) const override
     {
         if (!QCPAxisBase::ownDataRange(onlyVisiblePlottables, signDomain, range, sticky))
@@ -324,18 +324,18 @@ protected:
     virtual void draw(QCPPainter* painter) override;
     void markAppearanceDirty() override;
     void rangeDidChange(const QCPRange& oldRange) override;
-    bool checkLinkSource(const QCPAxisBase* source) const override;
+    [[nodiscard]] bool checkLinkSource(const QCPAxisBase* source) const override;
 
     // non-virtual methods:
     void updateGeometry(const QPointF& center, double radius);
     void setupTickVectors();
-    QPen getBasePen() const;
-    QPen getTickPen() const;
-    QPen getSubTickPen() const;
-    QFont getTickLabelFont() const;
-    QFont getLabelFont() const;
-    QColor getTickLabelColor() const;
-    QColor getLabelColor() const;
+    [[nodiscard]] QPen getBasePen() const;
+    [[nodiscard]] QPen getTickPen() const;
+    [[nodiscard]] QPen getSubTickPen() const;
+    [[nodiscard]] QFont getTickLabelFont() const;
+    [[nodiscard]] QFont getLabelFont() const;
+    [[nodiscard]] QColor getTickLabelColor() const;
+    [[nodiscard]] QColor getLabelColor() const;
 
 private:
     Q_DISABLE_COPY_MOVE(QCPPolarAxisRadial)

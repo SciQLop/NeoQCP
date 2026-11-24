@@ -73,9 +73,9 @@ protected:
     QHash<TimeUnit, QString> mFormatPattern;
 
     // reimplemented virtual methods:
-    virtual double getTickStep(const QCPRange& range) override;
-    virtual int getSubTickCount(double tickStep) override;
-    virtual QString getTickLabel(double tick, const QLocale& locale, QChar formatChar,
+    [[nodiscard]] virtual double getTickStep(const QCPRange& range) override;
+    [[nodiscard]] virtual int getSubTickCount(double tickStep) override;
+    [[nodiscard]] virtual QString getTickLabel(double tick, const QLocale& locale, QChar formatChar,
                                  int precision) override;
 
     // non-virtual methods:

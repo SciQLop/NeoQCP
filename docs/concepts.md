@@ -180,7 +180,8 @@ New items go on `annotations`; call `setLayer()` to move one elsewhere.
 - `removeLayer()` deletes a layer. Its objects fall onto the layer below, they are not deleted.
 
 `addLayer()`, `moveLayer()` and `removeLayer()` return `false` when a name or layer is wrong.
-They are marked `[[nodiscard]]`, hence the `(void)` casts.
+Like every function that answers something, they are marked `[[nodiscard]]`: read the answer, or
+let the compiler flag the call.
 
 Graph lines, fills and scatter symbols are drawn on the GPU.
 On screen, they are composited on top of everything painted on the same layer.

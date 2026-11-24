@@ -54,43 +54,43 @@ public:
 
     double xAt(int i) const override { return static_cast<double>(mX[i]); }
 
-    double yAt(int i, int j) const override
+    [[nodiscard]] double yAt(int i, int j) const override
     {
         return mYIs2D ? static_cast<double>(mY[i * mYSize + j])
                       : static_cast<double>(mY[j]);
     }
 
-    double zAt(int i, int j) const override
+    [[nodiscard]] double zAt(int i, int j) const override
     {
         return static_cast<double>(mZ[i * mYSize + j]);
     }
 
-    QCPRange xRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const override
+    [[nodiscard]] QCPRange xRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const override
     {
         return qcp::algo2d::xRange(mX, found, sd);
     }
 
-    QCPRange yRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const override
+    [[nodiscard]] QCPRange yRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const override
     {
         return qcp::algo2d::yRange(mY, found, sd);
     }
 
-    QCPRange zRange(bool& found, int xBegin = 0, int xEnd = -1) const override
+    [[nodiscard]] QCPRange zRange(bool& found, int xBegin = 0, int xEnd = -1) const override
     {
         return qcp::algo2d::zRange(mZ, mYSize, found, xBegin, xEnd);
     }
 
-    int findXBegin(double sortKey) const override
+    [[nodiscard]] int findXBegin(double sortKey) const override
     {
         return qcp::algo2d::findXBegin(mX, sortKey);
     }
 
-    int findXEnd(double sortKey) const override
+    [[nodiscard]] int findXEnd(double sortKey) const override
     {
         return qcp::algo2d::findXEnd(mX, sortKey);
     }
 
-    const double* rawX() const override
+    [[nodiscard]] const double* rawX() const override
     {
         if constexpr (std::is_same_v<X, double> && ContiguousNumericRange<XC>)
             return std::ranges::data(mX);
@@ -98,7 +98,7 @@ public:
             return nullptr;
     }
 
-    QCPRawColumn rawY() const override
+    [[nodiscard]] QCPRawColumn rawY() const override
     {
         if constexpr (ContiguousNumericRange<YC>)
             return QCPRawColumn::of(std::ranges::data(mY));
@@ -106,7 +106,7 @@ public:
             return {};
     }
 
-    QCPRawColumn rawZ() const override
+    [[nodiscard]] QCPRawColumn rawZ() const override
     {
         if constexpr (ContiguousNumericRange<ZC>)
             return QCPRawColumn::of(std::ranges::data(mZ));

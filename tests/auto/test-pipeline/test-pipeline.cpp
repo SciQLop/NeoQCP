@@ -326,7 +326,7 @@ void TestPipeline::aBusySlotMayWaitForAnotherThreadUsingThePipeline()
         if (!busy || other.joinable())
             return;
         other = std::thread([&] {
-            pipeline.lastViewport();
+            QCOMPARE(pipeline.lastViewport(), ViewportParams());
             reached.set_value();
         });
         otherThreadGotThrough = reachedFuture.wait_for(std::chrono::seconds(1))
@@ -2482,7 +2482,7 @@ void TestPipeline::reversedKeyAxisKeepsContourLabelsWithTheirLines()
 
     QSignalSpy spy(&hist->pipeline(), &QCPHistogramPipeline::finished);
     QVERIFY(spy.wait(2000));
-    mPlot->toPixmap();
+    QVERIFY(!mPlot->toPixmap().isNull());
 
     const auto& labels = hist->lastContourLabels();
     QCOMPARE(labels.size(), 1);
@@ -2533,7 +2533,7 @@ void TestPipeline::histogram2dContoursMapALogKeyGeometrically()
     QVERIFY(spy.wait(2000));
     hist->setContourLevels({ 5.5 });
     hist->setContourPen(QPen(Qt::red, 2));
-    mPlot->toPixmap();
+    QVERIFY(!mPlot->toPixmap().isNull());
 
     QPointF point(qQNaN(), qQNaN());
     for (const auto& command : hist->mCore.recordedList().commands)
@@ -3069,7 +3069,7 @@ static bool keepsTheFirstL1ToLand(QCPGraph* mg, const std::function<bool()>& has
             if (!std::exchange(landed, true))
                 kept = hasL1();
         });
-    QTest::qWaitFor([&] { return landed; }, 30000);
+    QCP_CHECK(QTest::qWaitFor([&] { return landed; }, 30000), "the pipeline never finished");
     QObject::disconnect(connection);
     return landed && kept;
 }
@@ -3841,7 +3841,7 @@ void TestPipeline::histogram2dContoursFollowTheNormalizedCounts()
     hist->setAutoContourLevels(3);
     QSignalSpy spy(&hist->pipeline(), &QCPHistogramPipeline::finished);
     QVERIFY(spy.wait(2000));
-    mPlot->toPixmap();
+    QVERIFY(!mPlot->toPixmap().isNull());
     const QVector<double> levels = hist->lastContourLevels();
     QCOMPARE(levels.size(), 3);
     for (double level : levels)
@@ -3857,10 +3857,10 @@ void TestPipeline::histogram2dContourLabelsFollowAColourScaleToggle()
     hist->setContourLabelEnabled(true);
     QSignalSpy spy(&hist->pipeline(), &QCPHistogramPipeline::finished);
     QVERIFY(spy.wait(2000));
-    mPlot->toPixmap();
+    QVERIFY(!mPlot->toPixmap().isNull());
     const QVector<double> linear = hist->lastContourLevels();
     hist->setDataScale(QCPScale::log());
-    mPlot->toPixmap();
+    QVERIFY(!mPlot->toPixmap().isNull());
     const QVector<double> levels = hist->lastContourLevels();
     QVERIFY2(levels != linear, "sanity: log auto levels differ from linear ones");
     QVERIFY(!hist->lastContourLabels().isEmpty());
@@ -4040,7 +4040,8 @@ void TestPipeline::contourLevelsOnSymlog()
     const QCPScale symlog = QCPScale::symlog(2);
     hist->setDataScale(symlog);
     hist->setAutoContourLevels(2);
-    QTRY_VERIFY_WITH_TIMEOUT(((void)mPlot->toPixmap(), hist->lastContourLevels().size() == 2), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT((!mPlot->toPixmap(400, 300).isNull()
+                              && hist->lastContourLevels().size() == 2), 5000);
     const QVector<double> levels = hist->lastContourLevels();
     QCOMPARE(levels.size(), 2);
     const double span = symlog.toScale(4.0) - symlog.toScale(1.0);
@@ -4072,7 +4073,8 @@ void TestPipeline::contourLevelsOnSymlog()
     QVERIFY(logSpy.wait(2000));
     logHist->setDataScale(QCPScale::log());
     logHist->setAutoContourLevels(2);
-    QTRY_VERIFY_WITH_TIMEOUT(((void)mPlot->toPixmap(), logHist->lastContourLevels().size() == 2), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT((!mPlot->toPixmap(400, 300).isNull()
+                              && logHist->lastContourLevels().size() == 2), 5000);
     const QVector<double> logLevels = logHist->lastContourLevels();
     QCOMPARE(logLevels.size(), 2);
     QVERIFY(std::abs(logLevels[0] - 10.0) < 1e-9);
@@ -4315,7 +4317,7 @@ void TestPipeline::histogramsRebinOnASymlogScaleChange()
     QCOMPARE(h1->histogram()->scale, symlog2);
 
     mPlot->xAxis->setScale(symlog3);
-    QTRY_VERIFY_WITH_TIMEOUT(((void)mPlot->toPixmap(), spy1.count() >= 2
+    QTRY_VERIFY_WITH_TIMEOUT((!mPlot->toPixmap(400, 300).isNull() && spy1.count() >= 2
                               && h1->histogram()->scale == symlog3), 5000);
     const std::vector<double> edges3 = h1->histogram()->edges;
     QVERIFY2(edges2 != edges3, "the 1D histogram rebinned in the new scale space");

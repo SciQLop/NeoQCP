@@ -242,8 +242,8 @@ void QCPLayer::draw(QCPPainter* painter)
     // One tree lookup per axis pair for the whole frame; the answer says which indexed children
     // can be on screen at all. Items outside it are skipped before the painter is touched.
     const bool useIndex = mParentPlot && mParentPlot->itemIndexing() && !mChildren.isEmpty();
-    if (useIndex)
-        itemCandidates(QRectF(mParentPlot->viewport()));
+    const std::vector<std::uint8_t>* candidates
+        = useIndex ? &itemCandidates(QRectF(mParentPlot->viewport())) : nullptr;
     // What is already on the GPU where this layer's painter-only content lands, asked once for the
     // whole pass: the children of the pass itself keep it up to date (noteGpuContent).
     mGpuContentSeen = mScreenPass && mParentPlot && mParentPlot->gpuContentBefore(this);
@@ -251,7 +251,7 @@ void QCPLayer::draw(QCPPainter* painter)
     {
         QCPLayerable* child = mChildren.at(childIndex);
         // The candidate bit is one array read; visibility and the cast are a walk up the parents.
-        if (useIndex && !mItemCandidates[static_cast<std::size_t>(childIndex)])
+        if (candidates && !(*candidates)[static_cast<std::size_t>(childIndex)])
             continue;
         if (child->realVisibility())
         {

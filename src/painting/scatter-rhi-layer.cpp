@@ -2,6 +2,7 @@
 #include "rhi-utils.h"
 #include "Profiling.hpp"
 #include "embedded_shaders.h"
+#include "../misuse.h"
 #include "../scatterstyle.h"
 #include <algorithm>
 #include <cstring>
@@ -375,7 +376,7 @@ void QCPScatterRhiLayer::uploadResources(QRhiResourceUpdateBatch* updates,
     for (auto& look : mLooks)
     {
         if (!look.srb)
-            createLookResources(look, updates);
+            QCP_CHECK(createLookResources(look, updates), "a draw look cannot make its resources");
     }
 
     // Grow UBO if needed

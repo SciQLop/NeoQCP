@@ -110,12 +110,12 @@ public:
 
     //! The layer is full: the painter pass draws command \a index of \a list instead.
     void painterHandles(quint64 list, quint64 index);
-    bool painterHandled(quint64 list, quint64 index) const;
+    [[nodiscard]] bool painterHandled(quint64 list, quint64 index) const;
 
     //! This recording needs more images than the layer has left: the painter pass draws all of it,
     //! so one object never splits between stacking levels.
     void paintWholeRecordingWithPainter(quint64 list);
-    bool painterDrawsAll(quint64 list) const;
+    [[nodiscard]] bool painterDrawsAll(quint64 list) const;
 
     int rasterCount() const { return int(mEntries.size()); }
 

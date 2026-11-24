@@ -1168,7 +1168,7 @@ void QCPBars::recordBar(QCPDrawContext& context, double key, double value, const
         return;
     }
     const QRectF bar = getBarRect(key, value);
-    (void)context.transform(); // the geometry is in pixels: only a pan keeps this recording good
+    context.noteTransformDependency(); // the geometry is in pixels: only a pan keeps this recording good
     context.rect(QCP::Pixels { bar.left(), bar.top() }, QCP::Pixels { bar.right(), bar.bottom() },
                  pen, brush);
 }

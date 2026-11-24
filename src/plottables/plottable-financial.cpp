@@ -825,7 +825,7 @@ void QCPFinancial::recordSegment(QCPDrawContext& context, const QCPDataRange& se
     const bool logKey = !keyAxis->scale().isLinear();
     const bool dataSpace = mWidthType == wtPlotCoords && !logKey;
     if (!dataSpace)
-        (void)context.transform(); // a pixel width (or a non-linear key axis): this view's geometry
+        context.noteTransformDependency(); // a pixel width (or a non-linear key axis): this view's geometry
     // A bar straddles its key by half its width, so the window grows by that much in keys. A
     // non-linear key axis culls nothing: its data widths are not equal on screen.
     const QCPKeyWindow window = logKey ? QCPKeyWindow { } : context.keyWindow();

@@ -8,6 +8,7 @@
 #include <QWidget>
 
 #include "qcustomplot.h"
+#include "misuse.h"
 
 namespace
 {
@@ -56,7 +57,7 @@ QCustomPlot* makePlot(bool wideLeftLabels = true)
 {
     auto* plot = new QCustomPlot;
     plot->setMinimumSize(200, 80);
-    plot->addGraph();
+    QCP_CHECK(plot->addGraph(), "the plot cannot make a graph");
     plot->graph(0)->setData({ 0, 1 }, { 0, 1 });
     plot->yAxis->setRange(0, wideLeftLabels ? 1e9 : 10);
     plot->replot();
@@ -196,8 +197,10 @@ QList<QCPLayoutElement*> jointDensity(QCustomPlot& plot, Grouping grouping)
     layout->insertRow(0);
     auto* top = new QCPAxisRect(&plot);
     auto* right = new QCPAxisRect(&plot);
-    layout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(top));
-    layout->addElement(1, 1, std::unique_ptr<QCPAxisRect>(right));
+    QCP_CHECK(layout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(top)),
+              "the layout cannot take the element");
+    QCP_CHECK(layout->addElement(1, 1, std::unique_ptr<QCPAxisRect>(right)),
+              "the layout cannot take the element");
     layout->setRowStretchFactors({ 1, 4 });
     layout->setColumnStretchFactors({ 4, 1 });
     for (QCPAxis* axis : top->axes() + right->axes())
@@ -210,12 +213,14 @@ QList<QCPLayoutElement*> jointDensity(QCustomPlot& plot, Grouping grouping)
     plot.yAxis->setLabel("y");
     if (grouping == Grouping::alignment)
     {
-        QCPAlignmentGroup::create(
+        QCP_CHECK(QCPAlignmentGroup::create(
             { QCPHandle<QCPLayoutElement>(main), QCPHandle<QCPLayoutElement>(top) },
-            QCP::msLeft | QCP::msRight);
-        QCPAlignmentGroup::create(
+            QCP::msLeft | QCP::msRight),
+              "the group cannot be made");
+        QCP_CHECK(QCPAlignmentGroup::create(
             { QCPHandle<QCPLayoutElement>(main), QCPHandle<QCPLayoutElement>(right) },
-            QCP::msTop | QCP::msBottom);
+            QCP::msTop | QCP::msBottom),
+              "the group cannot be made");
     }
     return { main, top, right };
 }
@@ -229,25 +234,29 @@ QList<QCPLayoutElement*> colourScaleLayout(QCustomPlot& plot, Grouping grouping)
     plot.xAxis->setTickLabels(false);
     plot.yAxis->setTickLabels(false);
     auto* vertical = new QCPColorScale(&plot);
-    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(vertical));
+    QCP_CHECK(plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(vertical)),
+              "the layout cannot take the element");
     vertical->setDataScale(QCPScale::log());
     vertical->setDataRange(QCPRange(1, 1000));
     vertical->axis()->setTicker(QSharedPointer<QCPAxisTickerLog>(new QCPAxisTickerLog));
     vertical->axis()->setNumberFormat("eb");
     vertical->axis()->setNumberPrecision(0);
     auto* horizontal = new QCPColorScale(&plot);
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPColorScale>(horizontal));
+    QCP_CHECK(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPColorScale>(horizontal)),
+              "the layout cannot take the element");
     horizontal->setType(QCPAxis::atBottom);
     horizontal->setMinimumMargins(QMargins());
     horizontal->setDataRange(QCPRange(-5, 5));
     if (grouping == Grouping::alignment)
     {
-        QCPAlignmentGroup::create(
+        QCP_CHECK(QCPAlignmentGroup::create(
             { QCPHandle<QCPLayoutElement>(rect), QCPHandle<QCPLayoutElement>(vertical) },
-            QCP::msTop | QCP::msBottom);
-        QCPAlignmentGroup::create(
+            QCP::msTop | QCP::msBottom),
+              "the group cannot be made");
+        QCP_CHECK(QCPAlignmentGroup::create(
             { QCPHandle<QCPLayoutElement>(rect), QCPHandle<QCPLayoutElement>(horizontal) },
-            QCP::msLeft | QCP::msRight);
+            QCP::msLeft | QCP::msRight),
+              "the group cannot be made");
     }
     return { rect, vertical, horizontal };
 }
@@ -260,30 +269,39 @@ QList<QCPLayoutElement*> advancedAxes(QCustomPlot& plot, Grouping grouping)
     auto* wide = new QCPAxisRect(&plot);
     wide->setFrame();
     wide->axis(QCPAxis::atRight, 0)->setTickLabels(true);
-    wide->addAxis(QCPAxis::atLeft);
+    QCP_CHECK(wide->addAxis(QCPAxis::atLeft),
+              "the rect cannot take an axis");
     auto* subLayout = new QCPLayoutGrid;
-    plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(wide));
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPLayoutGrid>(subLayout));
+    QCP_CHECK(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(wide)),
+              "the layout cannot take the element");
+    QCP_CHECK(plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPLayoutGrid>(subLayout)),
+              "the layout cannot take the element");
     auto* subLeft = new QCPAxisRect(&plot, false);
     auto* subRight = new QCPAxisRect(&plot, false);
-    subLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(subLeft));
-    subLayout->addElement(0, 1, std::unique_ptr<QCPAxisRect>(subRight));
+    QCP_CHECK(subLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(subLeft)),
+              "the layout cannot take the element");
+    QCP_CHECK(subLayout->addElement(0, 1, std::unique_ptr<QCPAxisRect>(subRight)),
+              "the layout cannot take the element");
     subRight->setMaximumSize(100, 100);
     subRight->setMinimumSize(100, 100);
-    subLeft->addAxes(QCPAxis::atBottom | QCPAxis::atLeft);
-    subRight->addAxes(QCPAxis::atBottom | QCPAxis::atRight);
+    QCP_CHECK(subLeft->addAxes(QCPAxis::atBottom | QCPAxis::atLeft).size() == 2,
+              "the rect cannot take its two axes");
+    QCP_CHECK(subRight->addAxes(QCPAxis::atBottom | QCPAxis::atRight).size() == 2,
+              "the rect cannot take its two axes");
     subLeft->axis(QCPAxis::atLeft)->ticker()->setTickCount(2);
     subRight->axis(QCPAxis::atRight)->ticker()->setTickCount(2);
     subRight->axis(QCPAxis::atBottom)->ticker()->setTickCount(2);
     wide->axis(QCPAxis::atLeft, 1)->setRange(0, 1e6); // the extra left axis: a wide left margin
     if (grouping == Grouping::alignment)
     {
-        QCPAlignmentGroup::create(
+        QCP_CHECK(QCPAlignmentGroup::create(
             { QCPHandle<QCPLayoutElement>(subLeft), QCPHandle<QCPLayoutElement>(wide) },
-            QCP::msLeft);
-        QCPAlignmentGroup::create(
+            QCP::msLeft),
+              "the group cannot be made");
+        QCP_CHECK(QCPAlignmentGroup::create(
             { QCPHandle<QCPLayoutElement>(subRight), QCPHandle<QCPLayoutElement>(wide) },
-            QCP::msRight);
+            QCP::msRight),
+              "the group cannot be made");
     }
     return { wide, subLeft, subRight };
 }
@@ -294,15 +312,19 @@ QList<QCPLayoutElement*> stackedPair(QCustomPlot& plot, Grouping grouping)
 {
     QCPLayoutGrid* layout = plot.plotLayout();
     auto* lower = new QCPAxisRect(&plot);
-    layout->addElement(1, 0, std::unique_ptr<QCPAxisRect>(lower));
+    QCP_CHECK(layout->addElement(1, 0, std::unique_ptr<QCPAxisRect>(lower)),
+              "the layout cannot take the element");
     const auto everySide = QCPAxis::atLeft | QCPAxis::atRight | QCPAxis::atBottom | QCPAxis::atTop;
-    lower->addAxes(everySide);
-    lower->addAxes(everySide);
+    QCP_CHECK(lower->addAxes(everySide).size() == 4,
+              "the rect cannot take its four axes");
+    QCP_CHECK(lower->addAxes(everySide).size() == 4,
+              "the rect cannot take its four axes");
     QCPLayoutElement* upper = layout->element(0, 0);
     if (grouping == Grouping::alignment)
-        QCPAlignmentGroup::create(
+        QCP_CHECK(QCPAlignmentGroup::create(
             { QCPHandle<QCPLayoutElement>(upper), QCPHandle<QCPLayoutElement>(lower) },
-            QCP::msLeft | QCP::msRight);
+            QCP::msLeft | QCP::msRight),
+              "the group cannot be made");
     return { upper, lower };
 }
 
@@ -428,11 +450,11 @@ void TestAlignmentGroup::userColourScaleCellAligns()
 {
     auto* plot = new QCustomPlot;
     plot->setMinimumSize(320, 200);
-    plot->addGraph();
+    QVERIFY(plot->addGraph());
     plot->graph(0)->setData({ 0, 1 }, { 0, 1 });
     plot->yAxis->setRange(0, 1e9);
     auto* scale = new QCPColorScale(plot);
-    plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale));
+    QVERIFY(plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale)));
     scale->setDataRange(QCPRange(0, 1));
     plot->replot();
     QScopedPointer<QWidget> window(makeStack({ plot }));
@@ -455,10 +477,10 @@ void TestAlignmentGroup::stackedRectsInOnePlotAlign()
 {
     auto* plot = new QCustomPlot;
     plot->setMinimumSize(300, 240);
-    plot->addGraph();
+    QVERIFY(plot->addGraph());
     plot->yAxis->setRange(0, 1e9);
     auto* second = new QCPAxisRect(plot);
-    plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(second));
+    QVERIFY(plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(second)));
     second->axis(QCPAxis::atLeft)->setRange(0, 10);
     plot->replot();
     QScopedPointer<QWidget> window(makeStack({ plot }));
@@ -547,7 +569,7 @@ void TestAlignmentGroup::destroyedPlotLeavesItsGroup()
 
     QScopedPointer<QCustomPlot> holder(makePlot());
     auto* second = new QCPAxisRect(holder.data());
-    holder->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(second));
+    QVERIFY(holder->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(second)));
     group->add(holder->axisRect());
     group->add(QCPHandle<QCPLayoutElement>(second));
     QCOMPARE(group->elements().size(), 4);
@@ -977,7 +999,7 @@ void TestAlignmentGroup::sideBySideRectsAlignAndSettle()
     plot.resize(600, 300);
     QCPAxisRect* left = plot.axisRect();
     QCPAxisRect* right = new QCPAxisRect(&plot);
-    plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(right));
+    QVERIFY(plot.plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(right)));
     // Only the left rect carries a tall top axis: the two want different top margins.
     left->axis(QCPAxis::atTop)->setVisible(true);
     left->axis(QCPAxis::atTop)->setTickLabels(true);
@@ -986,9 +1008,9 @@ void TestAlignmentGroup::sideBySideRectsAlignAndSettle()
     plot.show();
     QVERIFY(QTest::qWaitForWindowExposed(&plot));
 
-    QCPAlignmentGroup::create(
+    QVERIFY(QCPAlignmentGroup::create(
         { QCPHandle<QCPLayoutElement>(left), QCPHandle<QCPLayoutElement>(right) },
-        QCP::msTop | QCP::msBottom);
+        QCP::msTop | QCP::msBottom));
     int repaints = 0;
     const auto connection = QObject::connect(&plot, &QCustomPlot::afterReplot,
                                             [&repaints] { ++repaints; });
@@ -1093,7 +1115,7 @@ void TestAlignmentGroup::aDeletedElementLeavesEveryGroup()
     QScopedPointer<QCustomPlot> a(makePlot());
     QScopedPointer<QCustomPlot> b(makePlot());
     auto* lower = new QCPAxisRect(a.data());
-    a->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(lower));
+    QVERIFY(a->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(lower)));
     QPointer<QCPAlignmentGroup> left
         = QCPAlignmentGroup::create(
             { QCPHandle<QCPLayoutElement>(lower), b->axisRect() },
@@ -1250,7 +1272,7 @@ void TestAlignmentGroup::oneRenderTakesOneExtraPassThenNone()
 {
     QCustomPlot plot;
     auto* lower = new PassCountingRect(&plot);
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<PassCountingRect>(lower));
+    QVERIFY(plot.plotLayout()->addElement(1, 0, std::unique_ptr<PassCountingRect>(lower)));
     lower->axis(QCPAxis::atLeft)->setRange(0, 1e9);
     QVERIFY(QCPAlignmentGroup::create({ plot.axisRect(), QCPHandle<QCPLayoutElement>(lower) }));
     renderOnce(plot, QSize(400, 300));
@@ -1265,7 +1287,7 @@ void TestAlignmentGroup::anUnsettledLayoutStopsAndRepaintsLater()
 {
     QCustomPlot plot;
     auto* restless = new RestlessRect(&plot);
-    plot.plotLayout()->addElement(0, 1, std::unique_ptr<RestlessRect>(restless));
+    QVERIFY(plot.plotLayout()->addElement(0, 1, std::unique_ptr<RestlessRect>(restless)));
     restless->setMinimumSize(100, 50); // a fixed inner width: its margin moves its outer left edge
     restless->setMaximumSize(100, QWIDGETSIZE_MAX);
     QVERIFY(QCPAlignmentGroup::create({ QCPHandle<QCPLayoutElement>(restless) }, QCP::msLeft));
@@ -1281,7 +1303,7 @@ void TestAlignmentGroup::aSideSwitchedToManualStopsAligning()
 {
     QCustomPlot plot;
     auto* lower = new PassCountingRect(&plot);
-    plot.plotLayout()->addElement(1, 0, std::unique_ptr<PassCountingRect>(lower));
+    QVERIFY(plot.plotLayout()->addElement(1, 0, std::unique_ptr<PassCountingRect>(lower)));
     lower->axis(QCPAxis::atLeft)->setRange(0, 1e9);
     QVERIFY(QCPAlignmentGroup::create(
         { plot.axisRect(), QCPHandle<QCPLayoutElement>(lower) },
@@ -1307,7 +1329,7 @@ void TestAlignmentGroup::anOscillatingLayoutGoesQuiet()
 {
     QCustomPlot plot;
     auto* restless = new RestlessRect(&plot);
-    plot.plotLayout()->addElement(0, 1, std::unique_ptr<RestlessRect>(restless));
+    QVERIFY(plot.plotLayout()->addElement(0, 1, std::unique_ptr<RestlessRect>(restless)));
     restless->setMinimumSize(100, 50);
     restless->setMaximumSize(100, QWIDGETSIZE_MAX);
     QVERIFY(QCPAlignmentGroup::create({ QCPHandle<QCPLayoutElement>(restless) }, QCP::msLeft));

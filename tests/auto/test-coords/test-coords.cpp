@@ -428,8 +428,9 @@ void TestCoords::positionSetMatchesSetters()
 
     auto sameInitialState = [&]
     {
-        position->setParentAnchor(nullptr, false);
-        expected->setParentAnchor(nullptr, false);
+        // A position that is not anchored has nothing to detach: the call says so.
+        QVERIFY(position->setParentAnchor(nullptr, false) || !position->parentAnchorX().get());
+        QVERIFY(expected->setParentAnchor(nullptr, false) || !expected->parentAnchorX().get());
         position->setTypeX(QCPItemPosition::ptAbsolute);
         position->setTypeY(QCPItemPosition::ptAbsolute);
         expected->setTypeX(QCPItemPosition::ptAbsolute);
@@ -488,7 +489,7 @@ void TestCoords::positionSetMatchesSetters()
 
     sameInitialState();
     position->set(QCP::AnchorOffset { item->end, QCP::PixelOffset { 12.0, -7.0 } });
-    expected->setParentAnchor(reference->end, false);
+    QVERIFY(expected->setParentAnchor(reference->end, false));
     expected->setCoords(12.0, -7.0);
     QVERIFY2(samePixels("AnchorOffset"), "AnchorOffset must equal a parent anchor and an offset");
 
@@ -585,7 +586,7 @@ void TestCoords::aRatioItemOnAnUnsizedPlotDoesNotAbort()
     const auto previous = qcp::setMisuseHandler(countMisuse);
     gMisuses = 0;
     const QPointF corner = item->position->pixelPosition();
-    plot->toPixmap(0, 0);
+    QVERIFY(!plot->toPixmap(0, 0).isNull());
     const double distance = item->selectTest(corner, false);
     qcp::setMisuseHandler(previous);
     // The misuse report is latched once per process, so this test is the only one in the class's
@@ -795,7 +796,7 @@ void TestCoords::dataOffsetItemPositionFollowsTheData()
 
     // An anchored position is the anchor's pixel: no offset rides on it.
     position->set(QCP::Data { 40, 60 } + QCP::PixelOffset { 7, -9 });
-    position->setParentAnchor(item->end);
+    QVERIFY(position->setParentAnchor(item->end));
     QVERIFY2(!std::holds_alternative<QCP::DataOffset>(position->asPosition()),
              "an anchored position cannot carry the offset");
 }
@@ -839,7 +840,7 @@ void TestCoords::dataOffsetSurvivesAwkwardAxes()
         plot->resize(640, 480);
         plot->plotLayout()->clear();
         auto* area = new QCPPolarArea(plot.get());
-        plot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+        QVERIFY(plot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
         area->angularAxis()->setRange(0, 360);
         area->radialAxis()->setRange(0, 1);
         plot->replot();
@@ -963,7 +964,7 @@ void TestCoords::aPointThatMapsNowhereLandsAtTheOrigin()
     polar->resize(640, 480);
     polar->plotLayout()->clear();
     auto* area = new QCPPolarArea(polar.get());
-    polar->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
+    QVERIFY(polar->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
     polar->replot();
     QCPCoordinateSystem* system = area->system(area->angularAxis(), area->radialAxis());
     auto polarItem = polar->add<QCPItemLine>();
@@ -1001,10 +1002,10 @@ void TestCoords::aPlotWithNoSizeDrawsNoData()
     ax->add<QCPBars>(std::vector<double> { 0.2, 0.6 }, std::vector<double> { 0.3, 0.7 })->setWidth(0.2);
     auto low = ax->line(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.2, 0.2 });
     auto high = ax->line(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.8, 0.8 });
-    ax->fillBetween(low, high, { .brush = QBrush(QColor(0, 0, 255, 40)) });
-    ax->text(QCP::Data { 0.5, 0.5 }, "in the data");
-    ax->ellipse(QCP::Data { 0.2, 0.2 }, QCP::Data { 0.8, 0.8 }, { .pen = QPen(Qt::blue) });
-    ax->annotation(QCP::Data { 0.9, 0.9 }, QCP::Data { 0.5, 0.5 }, "note");
+    QVERIFY(ax->fillBetween(low, high, { .brush = QBrush(QColor(0, 0, 255, 40)) }));
+    QVERIFY(ax->text(QCP::Data { 0.5, 0.5 }, "in the data"));
+    QVERIFY(ax->ellipse(QCP::Data { 0.2, 0.2 }, QCP::Data { 0.8, 0.8 }, { .pen = QPen(Qt::blue) }));
+    QVERIFY(ax->annotation(QCP::Data { 0.9, 0.9 }, QCP::Data { 0.5, 0.5 }, "note"));
 
     plot->resize(200, 30);
     plot->replot();
@@ -1014,7 +1015,7 @@ void TestCoords::aPlotWithNoSizeDrawsNoData()
     gPreviousHandler = qInstallMessageHandler(countMessage);
     gMessages = 0;
     plot->replot();
-    plot->toPixmap(200, 30);
+    QVERIFY(!plot->toPixmap(200, 30).isNull());
     qInstallMessageHandler(gPreviousHandler);
     gPreviousHandler = nullptr;
     QVERIFY2(gMessages == 0, "a plot with no size draws nothing, and says nothing, rather than drawing NaN");

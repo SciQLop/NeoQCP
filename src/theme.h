@@ -75,9 +75,9 @@ public:
     [[nodiscard]] static QList<QColor> defaultColorCycle();
 
     //! A light theme, owned by \a parent: black on white, the classic QCustomPlot look.
-    static QCPHandle<QCPTheme> light(QObject* parent);
+    [[nodiscard]] static QCPHandle<QCPTheme> light(QObject* parent);
     //! A dark theme, owned by \a parent: light grey on #1e1e1e.
-    static QCPHandle<QCPTheme> dark(QObject* parent);
+    [[nodiscard]] static QCPHandle<QCPTheme> dark(QObject* parent);
 
 signals:
     void changed();

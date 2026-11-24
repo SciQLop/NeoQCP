@@ -72,9 +72,9 @@ public:
     virtual ~QCPItemText() override;
 
     // getters:
-    QColor color() const;
+    [[nodiscard]] QColor color() const;
 
-    QColor selectedColor() const;
+    [[nodiscard]] QColor selectedColor() const;
 
     QPen pen() const { return mPen; }
 
@@ -167,18 +167,18 @@ protected:
 
     // reimplemented virtual methods:
     void draw(QCPDrawContext& context) const override;
-    std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
+    [[nodiscard]] std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
     //! The box around the drawn text, in pixels: the four corners, turned with the item.
     [[nodiscard]] virtual QPolygonF anchorPolygon() const;
 
     // non-virtual methods:
     //! What the item draws, hit-tests and anchors with: the selected variants when selected.
-    QCPTextStyle textStyle() const;
+    [[nodiscard]] QCPTextStyle textStyle() const;
     //! The box around the text before rotation, placed as if the position were the origin.
-    QRectF textBoxAtOrigin() const;
+    [[nodiscard]] QRectF textBoxAtOrigin() const;
     //! The size of the text in \a style, measured once per text and font.
-    QSize glyphSize(const QCPTextStyle& style) const;
-    QPointF getTextDrawPoint(const QPointF& pos, const QRectF& rect,
+    [[nodiscard]] QSize glyphSize(const QCPTextStyle& style) const;
+    [[nodiscard]] QPointF getTextDrawPoint(const QPointF& pos, const QRectF& rect,
                              Qt::Alignment positionAlignment) const;
 };
 

@@ -35,8 +35,8 @@ public:
 
     // Components
     [[nodiscard]] int componentCount() const;
-    QCPGraphComponent& component(int index);
-    const QCPGraphComponent& component(int index) const;
+    [[nodiscard]] QCPGraphComponent& component(int index);
+    [[nodiscard]] const QCPGraphComponent& component(int index) const;
     //! Shows or hides one component and repaints the layer. Setting `component(i).visible`
     //! directly is not observed: a layer that translates after a pan would keep the old
     //! GPU entries.
@@ -132,9 +132,9 @@ protected:
     //! keeps its colour.
     void cycleColorsChanged() override;
 
-    static QPen defaultSelectedPen(const QPen& pen);
+    [[nodiscard]] static QPen defaultSelectedPen(const QPen& pen);
     //! \a style as it draws for \a pen: a style with no pen of its own takes it.
-    static QCPScatterStyle markerStyle(QCPScatterStyle style, const QPen& pen);
+    [[nodiscard]] static QCPScatterStyle markerStyle(QCPScatterStyle style, const QPen& pen);
     void scatterStyleMoved(const QCPScatterStyle& before);
 
     QVector<QCPGraphComponent> mComponents;
