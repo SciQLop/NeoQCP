@@ -30,6 +30,7 @@
 
 #include "../axis/axis.h"
 #include "../core.h"
+#include "../misuse.h"
 #include "../painting/draw-context.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -808,9 +809,14 @@ QCPColorMap::QCPColorMap()
     mMapData->mOwner = this;
 }
 
-QCPColorMap::QCPColorMap(QCPColorMapData* data, bool copy) : QCPColorMap()
+QCPColorMap::QCPColorMap(std::unique_ptr<QCPColorMapData> data) : QCPColorMap()
 {
-    setData(data, copy);
+    setData(std::move(data));
+}
+
+QCPColorMap::QCPColorMap(const QCPColorMapData& data) : QCPColorMap()
+{
+    setData(data);
 }
 
 QCPColorMap::~QCPColorMap()
@@ -832,10 +838,6 @@ void QCPColorMapData::dataChanged()
 
 /*!
   Replaces the current \ref data with the provided \a data.
-
-  If \a copy is set to true, the \a data object will only be copied. if false, the color map
-  takes ownership of the passed data and replaces the internal data pointer with it. This is
-  significantly faster than copying for large datasets.
 */
 QCPColorMapDataOps QCPColorMap::data() const
 {
@@ -843,27 +845,31 @@ QCPColorMapDataOps QCPColorMap::data() const
                               [](const QCPColorMap& map) { return map.mMapData; });
 }
 
-void QCPColorMap::setData(QCPColorMapData* data, bool copy)
+void QCPColorMap::setData(std::unique_ptr<QCPColorMapData> data)
 {
-    if (mMapData == data)
+    QCP_CHECK_OR_RETURN(data, "no data given", );
+    if (mMapData == data.get())
     {
+        data.release(); // it is already ours
         qDebug() << Q_FUNC_INFO << "The data pointer is already in (and owned by) this plottable"
-                 << reinterpret_cast<quintptr>(data);
+                 << reinterpret_cast<quintptr>(mMapData);
         return;
     }
     update();
-    if (copy)
-    {
-        *mMapData = *data;
-        mMapData->mOwner = this;
-    }
-    else
-    {
-        mMapData->mOwner = nullptr;
-        delete mMapData;
-        mMapData = data;
-        mMapData->mOwner = this;
-    }
+    mMapData->mOwner = nullptr;
+    delete mMapData;
+    mMapData = data.release();
+    mMapData->mOwner = this;
+    mMapImageInvalidated = true;
+}
+
+void QCPColorMap::setData(const QCPColorMapData& data)
+{
+    if (mMapData == &data)
+        return; // copying the data onto itself changes nothing
+    update();
+    *mMapData = data;
+    mMapData->mOwner = this;
     mMapImageInvalidated = true;
 }
 

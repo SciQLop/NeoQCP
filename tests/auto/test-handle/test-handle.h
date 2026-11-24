@@ -68,6 +68,7 @@ private slots:
     void aCrossItemAnchorHandleKeepsTheAnchorsOwnItem();
     void aSelectionDecoratorHandleFollowsItsReplacement();
     void aColourMapDataHandleFollowsItsReplacement();
+    void aColourMapTakesItsDataEitherWay();
     void aGraphDataSourceHandleFollowsItsData();
     void aColourMap2SourceHandleFollowsItsData();
     void aHistogram2DSourceHandleFollowsItsData();

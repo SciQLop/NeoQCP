@@ -458,12 +458,12 @@ void TestAutoscale::aColorMapRefitsOnNewData()
 
     // A colour map fills its axes: the fit is its extent, no margin.
     QCPColorMapData small(4, 4, QCPRange(0, 4), QCPRange(0, 4));
-    map->setData(&small, true);
+    map->setData(small);
     plot.replot();
     verifyRange(plot.xAxis->range(), 0.0, 4.0);
 
     QCPColorMapData large(4, 4, QCPRange(0, 40), QCPRange(0, 40));
-    map->setData(&large, true);
+    map->setData(large);
     plot.replot();
     verifyRange(plot.xAxis->range(), 0.0, 40.0);
 }

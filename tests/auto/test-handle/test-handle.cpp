@@ -1707,7 +1707,7 @@ void TestHandle::theColourMapDataIsAPartHandle()
     auto grid = std::make_unique<QCPColorMapData>(2, 3, QCPRange(0, 1), QCPRange(0, 2));
     QCustomPlot plot;
     auto map = plot.add<QCPColorMap>();
-    map->setData(grid.release(), false);
+    map->setData(std::move(grid));
     static_assert(std::is_same_v<decltype(map->data()), QCPColorMapDataOps>);
     static_assert(
         std::is_base_of_v<QCPPartHandle<QCPColorMap, QCPColorMapData>, QCPColorMapDataOps>);
@@ -1826,7 +1826,7 @@ void TestHandle::partHandlesOfDeletedPlottablesReportOnce()
     auto graph = plot->add<QCPGraph>();
     graph->setData(QVector<double> { 1, 2 }, QVector<double> { 3, 4 });
     auto map = plot->add<QCPColorMap>();
-    map->setData(grid.release(), false);
+    map->setData(std::move(grid));
     auto map2 = plot->add<QCPColorMap2>();
     map2->setData(std::vector<double> { 0, 1, 0, 1 }, std::vector<double> { 0, 0, 1, 1 },
                   std::vector<double> { 1, 2, 3, 4 });
@@ -1936,22 +1936,49 @@ void TestHandle::aColourMapDataHandleFollowsItsReplacement()
     qcp::setMisuseHandler(test_misuse::record);
     QCustomPlot plot;
     auto map = plot.add<QCPColorMap>();
-    map->setData(new QCPColorMapData(2, 2, QCPRange(0, 1), QCPRange(0, 1)), false);
+    auto initial = std::make_unique<QCPColorMapData>(2, 2, QCPRange(0, 1), QCPRange(0, 1));
+    map->setData(std::move(initial));
     QCPColorMapDataOps cells = map->data();
     QVERIFY(cells);
     QCOMPARE(cells.keySize(), 2);
     QCOMPARE(cells.valueSize(), 2);
 
-    auto* replacement = new QCPColorMapData(3, 4, QCPRange(0, 2), QCPRange(0, 3));
+    auto replacement = std::make_unique<QCPColorMapData>(3, 4, QCPRange(0, 2), QCPRange(0, 3));
     replacement->setCell(2, 3, 7.0);
-    map->setData(replacement, false);
+    QCPColorMapData* adopted = replacement.get();
+    map->setData(std::move(replacement));
 
     QCOMPARE(cells.keySize(), 3);
     QCOMPARE(cells.valueSize(), 4);
     QCOMPARE(cells.cell(2, 3), 7.0);
     QCOMPARE(cells.get(), map->data().get());
-    QCOMPARE(cells.get(), static_cast<QCPColorMapData*>(replacement));
+    QCOMPARE(cells.get(), adopted);
     QCOMPARE(test_misuse::calls.size(), size_t(0));
+}
+
+void TestHandle::aColourMapTakesItsDataEitherWay()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    auto map = plot.add<QCPColorMap>();
+
+    const QCPColorMapData source(2, 3, QCPRange(0, 1), QCPRange(0, 2));
+    map->setData(source);
+    QCOMPARE(map->data()->keySize(), 2);
+    QCOMPARE(map->data()->valueSize(), 3);
+    QVERIFY(map->data().get() != &source);
+
+    auto owned = std::make_unique<QCPColorMapData>(4, 4, QCPRange(0, 1), QCPRange(0, 1));
+    QCPColorMapData* adopted = owned.get();
+    map->setData(std::move(owned));
+    QCOMPARE(map->data().get(), adopted);
+    QCOMPARE(map->data()->keySize(), 4);
+
+    map->setData(std::unique_ptr<QCPColorMapData>());
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(test_misuse::calls[0].what, std::string("no data given"));
+    QCOMPARE(map->data().get(), adopted);
 }
 
 void TestHandle::aGraphDataSourceHandleFollowsItsData()

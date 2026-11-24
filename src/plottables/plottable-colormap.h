@@ -128,8 +128,9 @@ public:
     using OpsFor = QCPColorMapOps<T>;
 
     QCPColorMap();
-    //! The map data, as setData() takes it: \a copy keeps \a data the caller's.
-    explicit QCPColorMap(QCPColorMapData* data, bool copy = false);
+    //! The map data, in the forms setData() takes it.
+    explicit QCPColorMap(std::unique_ptr<QCPColorMapData> data);
+    explicit QCPColorMap(const QCPColorMapData& data);
     virtual ~QCPColorMap() override;
 
     // getters:
@@ -140,7 +141,10 @@ public:
     [[nodiscard]] bool tightBoundary() const { return mTightBoundary; }
 
     // setters:
-    void setData(QCPColorMapData* data, bool copy = false);
+    //! Takes \a data over: the map draws it and deletes it with itself.
+    void setData(std::unique_ptr<QCPColorMapData> data);
+    //! Keeps a copy of \a data: the caller keeps its object.
+    void setData(const QCPColorMapData& data);
     void setInterpolate(bool enabled);
     void setTightBoundary(bool enabled);
 
@@ -206,16 +210,16 @@ public:
     using Base::Base;
     using typename Base::Ret;
 
-    // The map takes the data over (it frees it, as setData(data, false) does).
+    // The map takes the data over (it frees it with itself).
     Ret setData(std::unique_ptr<QCPColorMapData> data)
     {
-        return this->apply([&](T& p) { p.setData(data.release(), false); });
+        return this->apply([&](T& p) { p.setData(std::move(data)); });
     }
 
     // The map keeps its own copy.
     Ret setData(const QCPColorMapData& data)
     {
-        return this->apply([&](T& p) { p.setData(const_cast<QCPColorMapData*>(&data), true); });
+        return this->apply([&](T& p) { p.setData(data); });
     }
 
     Ret setInterpolate(bool enabled)

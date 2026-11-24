@@ -228,6 +228,10 @@ An object that leaves the plot or a layout moves out as a `std::unique_ptr`, and
 | `addElement(row, column, new QCPTextElement(plot, "title"))` | `addElement(row, column, std::make_unique<QCPTextElement>(plot, "title"))` |
 | `legend->addItem(new QCPLegendItem(...))` | `legend->addItem(std::make_unique<QCPLegendItem>(...))` |
 | a raw pointer kept beside the object handed to `add(std::unique_ptr)`, `addElement(std::unique_ptr)` or `addItem(std::unique_ptr)` | the handle they return: a refused object is deleted, so the raw pointer dangles. |
+| `graph->setSelectionDecorator(new MyDecorator)` | `graph->setSelectionDecorator(std::make_unique<MyDecorator>())`; an empty pointer removes the decorator. |
+| `map->setData(data, false)` | `map->setData(std::move(data))`, with `data` a `std::unique_ptr<QCPColorMapData>` |
+| `map->setData(data, true)` | `map->setData(*data)`, which keeps a copy and leaves `data` the caller's |
+| `rect->addAxis(type, existingAxis)` (injecting an axis) | nothing: `rect->addAxis(type)` makes the axis, and an axis is never handed in. |
 | moving an element between cells by hand | `addElement(row, column, element)` with the handle a getter handed out. |
 
 `QCustomPlot::take(handle)` is new: it hands a plottable, an item or a polar graph over the same way, without deleting it.
