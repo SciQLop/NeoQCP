@@ -1079,8 +1079,8 @@ bool QCPLegend::hasItemWithPlottable(const QCPPlottable* plottable) const
   Returns the handle of the item now in the legend, empty when the legend refused it (it was in the
   list already).
 
-  The legend takes ownership of the item. An item it refuses stays with the caller: the returned
-  handle is empty then.
+  The legend takes ownership of the item and deletes it when it refuses it (its cell is taken): the
+  returned handle is empty then.
 
   \see removeItem, item, hasItem
 */

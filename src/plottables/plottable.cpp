@@ -964,7 +964,7 @@ void QCPPlottable::resolveAxes(QCPAxis* key, QCPAxis* value)
     QCPCoordinateSystem* resolved = qcp::detail::systemOfAxes(key, value);
     const QCPAxis* keyBefore = keyAxisRaw();
     const QCPAxis* valueBefore = valueAxisRaw();
-    if (resolved == mSystem)
+    if (mSystem.names(resolved))
     {
         if (projectsOntoAxes(resolved))
         {
@@ -1009,7 +1009,7 @@ void QCPPlottable::setPipelineScheduler(const QCPHandle<QCPPipelineScheduler>& s
 
 void QCPPlottable::setSystemRaw(QCPCoordinateSystem* system)
 {
-    if (system == mSystem)
+    if (mSystem.names(system))
         return;
     if (system)
     {

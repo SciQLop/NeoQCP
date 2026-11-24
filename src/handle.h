@@ -97,6 +97,16 @@ public:
     //! handle whose object was deleted still gets its one misuse report.
     [[nodiscard]] bool isUnset() const noexcept { return mObject.isNull() && mOnPurpose; }
 
+    //! Whether this handle names \a object. A dead handle names nothing, not even a null pointer:
+    //! a setter that compared a stored member to its new value let a cleared one through, so the
+    //! member that lost its object was set again instead of staying dead.
+    [[nodiscard]] bool names(const T* object) const
+    {
+        if (const T* const named = get())
+            return named == object;
+        return isUnset() && object == nullptr;
+    }
+
     // QPointer's assignment. A raw pointer, nullptr, 0 and {} all take this operator: without a
     // separate nullptr_t overload the null spellings are not ambiguous (opencode I-2).
     QCPHandle& operator=(T* object)

@@ -897,6 +897,58 @@ bool QCPLayout::elementBelongsToAnotherPlot(const QCPLayoutElement* el) const
     return false;
 }
 
+//! Whether \a el is this plot's to move: it sits in a layout of this plot, or it is the plot's
+//! legend, which no layout holds but the plot does.
+bool QCPLayout::isThisPlotsElement(const QCPLayoutElement* el) const
+{
+    if (!el || !mParentPlot)
+        return false;
+    if (mParentPlot->legend.get() == el)
+        return true;
+    const QCPHandle<QCPLayout> layout = el->layout();
+    return layout && layout->parentPlot() == mParentPlot;
+}
+
+//! Whether \a el is this layout or holds it: a move of one of those in would make the element its
+//! own ancestor, and the walks over it would not end.
+bool QCPLayout::holdsThisLayout(const QCPLayoutElement* el) const
+{
+    if (el == this)
+        return true;
+    for (const QCPHandle<QCPLayoutElement>& held : el->elements(true))
+        if (held.get() == this)
+            return true;
+    return false;
+}
+
+//! The element a move form was handed, or nullptr after one misuse report.
+QCPLayoutElement* QCPLayout::movedElement(const QCPHandle<QCPLayoutElement>& element) const
+{
+    if (element.isUnset())
+    {
+        qcp::reportMisuse(Q_FUNC_INFO, "no element given");
+        return nullptr;
+    }
+    if (!element)
+    {
+        qcp::reportMisuse(Q_FUNC_INFO, "the element handle is dead");
+        return nullptr;
+    }
+    QCPLayoutElement* const moved = element.get();
+    if (!isThisPlotsElement(moved))
+    {
+        qcp::reportMisuse(Q_FUNC_INFO,
+                          "the element is not this plot's; hand it over with a unique_ptr");
+        return nullptr;
+    }
+    if (holdsThisLayout(moved))
+    {
+        qcp::reportMisuse(Q_FUNC_INFO, "an element cannot be moved into itself");
+        return nullptr;
+    }
+    return moved;
+}
+
 /*! \internal
 
   Takes the \a element out of this layout and leaves it in its plot: its layer, its content and its
@@ -1350,9 +1402,10 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
 
 /*! \overload
 
-  Moves \a element into the cell at \a row and \a column. It must already belong to this plot: an
-  element of another plot, a dead handle and an occupied cell are each one misuse report, and the
-  layout is left as it was.
+  Moves \a element into the cell at \a row and \a column. It must already belong to this plot,
+  which means it sits in a layout of this plot or it is the plot's legend: anything else is handed
+  over with a unique_ptr. A dead handle, an element that holds this layout and an occupied cell are
+  each one misuse report, and the layout is left as it was.
 
   \see setFillOrder, setWrap, element, hasElement, take, remove
 */
@@ -1360,23 +1413,16 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
                                                       const QCPHandle<QCPLayoutElement>& element)
 {
     const qcp::MisuseSite site(std::source_location::current());
-    QCP_CHECK_OR_RETURN(!element.isUnset(), "no element given", {});
-    QCP_CHECK_OR_RETURN(element, "the element handle is dead", {});
-    QCPLayoutElement* const moved = element.get();
-    QCP_CHECK_OR_RETURN(
-        !elementBelongsToAnotherPlot(moved),
-        "an element of another plot cannot join this layout: build a new one here", {});
+    QCPLayoutElement* const moved = movedElement(element);
+    if (!moved)
+        return {};
     if (hasElement(row, column) && this->element(row, column).get() != moved)
     {
         qDebug() << Q_FUNC_INFO << "There is already an element in the specified row/column:" << row
                  << column;
         QCP_CHECK_OR_RETURN(false, "that cell of the layout is taken", {});
     }
-    const QCPEmissionScope scope(mParentPlot);
-    leaveLayoutOf(moved);
-    expandTo(row + 1, column + 1);
-    mElements[row][column] = moved;
-    adoptElement(moved);
+    placeElement(row, column, moved);
     return QCPHandle<QCPLayoutElement>(moved);
 }
 
@@ -1386,8 +1432,8 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
   setFillOrder) and wrapping (\ref setWrap). If \a element is already in a layout, it is first
   removed from there. If necessary, the layout is expanded to hold the new element.
 
-  Returns the added element as a handle, empty when the element was refused: it then stays the
-  caller's.
+  Returns the added element as a handle, empty when the element was refused: a refused element is
+  deleted.
 
   \see setFillOrder, setWrap, element, hasElement, take, remove
 */
@@ -1395,6 +1441,13 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(std::unique_ptr<QCPLayoutE
 {
     const qcp::MisuseSite site(std::source_location::current());
     QCP_CHECK_OR_RETURN(element, "the pointer is empty", {});
+    const QPoint cell = nextFreeCell();
+    return addElement(cell.x(), cell.y(), std::move(element));
+}
+
+//! The next cell the fill order and the wrap give, without an element in it.
+QPoint QCPLayoutGrid::nextFreeCell()
+{
     int rowIndex = 0;
     int colIndex = 0;
     if (mFillOrder == foColumnsFirst)
@@ -1421,48 +1474,38 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(std::unique_ptr<QCPLayoutE
             }
         }
     }
-    return addElement(rowIndex, colIndex, std::move(element));
+    return QPoint(rowIndex, colIndex);
+}
+
+//! Puts \a element in a cell without asking whether it may move: the move forms have asked, and the
+//! rearranging grid re-places elements it has just released.
+void QCPLayoutGrid::placeElement(int row, int column, QCPLayoutElement* element)
+{
+    // Growing the grid signals its stretch factors: the slots run once the element is in.
+    const QCPEmissionScope scope(mParentPlot);
+    leaveLayoutOf(element);
+    expandTo(row + 1, column + 1);
+    mElements[row][column] = element;
+    adoptElement(element);
 }
 
 /*! \overload
 
   Moves \a element to the next empty cell according to the current fill order (\ref setFillOrder)
-  and wrapping (\ref setWrap). It must already belong to this plot.
+  and wrapping (\ref setWrap). It must already belong to this plot, which means it sits in a layout
+  of this plot or it is the plot's legend: anything else is handed over with a unique_ptr.
 
   \see setFillOrder, setWrap, element, hasElement, take, remove
 */
 QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(const QCPHandle<QCPLayoutElement>& element)
 {
     const qcp::MisuseSite site(std::source_location::current());
-    QCP_CHECK_OR_RETURN(!element.isUnset(), "no element given", {});
-    QCP_CHECK_OR_RETURN(element, "the element handle is dead", {});
-    int rowIndex = 0;
-    int colIndex = 0;
-    if (mFillOrder == foColumnsFirst)
-    {
-        while (hasElement(rowIndex, colIndex))
-        {
-            ++colIndex;
-            if (colIndex >= mWrap && mWrap > 0)
-            {
-                colIndex = 0;
-                ++rowIndex;
-            }
-        }
-    }
-    else
-    {
-        while (hasElement(rowIndex, colIndex))
-        {
-            ++rowIndex;
-            if (rowIndex >= mWrap && mWrap > 0)
-            {
-                rowIndex = 0;
-                ++colIndex;
-            }
-        }
-    }
-    return addElement(rowIndex, colIndex, element);
+    QCPLayoutElement* const moved = movedElement(element);
+    if (!moved)
+        return {};
+    const QPoint cell = nextFreeCell();
+    placeElement(cell.x(), cell.y(), moved);
+    return QCPHandle<QCPLayoutElement>(moved);
 }
 
 /*!
@@ -1719,7 +1762,10 @@ void QCPLayoutGrid::setFillOrder(FillOrder order, bool rearrange)
     if (rearrange)
     {
         for (QCPLayoutElement* tempElement : tempElements)
-            static_cast<void>(addElement(QCPHandle<QCPLayoutElement>(tempElement)));
+        {
+            const QPoint cell = nextFreeCell();
+            placeElement(cell.x(), cell.y(), tempElement);
+        }
     }
     mRearranging = false;
     stretchFactorsMoved(columns, rows);
@@ -2492,9 +2538,10 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
 
 /*! \overload
 
-  Moves \a element into the inset, aligned at \a alignment. It must already belong to this plot: an
-  element of another plot, a dead handle and an empty one are each one misuse report, and nothing
-  moves.
+  Moves \a element into the inset, aligned at \a alignment. It must already belong to this plot,
+  which means it sits in a layout of this plot or it is the plot's legend: anything else is handed
+  over with a unique_ptr. A dead handle, an empty one and an element that holds this inset are each
+  one misuse report, and nothing moves.
 
   \see addElement(QCPLayoutElement *element, const QRectF &rect)
 */
@@ -2502,12 +2549,9 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(
     const QCPHandle<QCPLayoutElement>& element, Qt::Alignment alignment)
 {
     const qcp::MisuseSite site(std::source_location::current());
-    QCP_CHECK_OR_RETURN(!element.isUnset(), "no element given", {});
-    QCP_CHECK_OR_RETURN(element, "the element handle is dead", {});
-    QCPLayoutElement* const moved = element.get();
-    QCP_CHECK_OR_RETURN(
-        !elementBelongsToAnotherPlot(moved),
-        "an element of another plot cannot join this layout: build a new one here", {});
+    QCPLayoutElement* const moved = movedElement(element);
+    if (!moved)
+        return {};
     leaveLayoutOf(moved);
     mElements.append(moved);
     mInsetPlacement.append(ipBorderAligned);
@@ -2520,7 +2564,9 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(
 /*! \overload
 
   Moves \a element into the inset, positioned and sized by \a rect, which is given in fractions of
-  the whole inset layout rect.
+  the whole inset layout rect. The element must already belong to this plot, which means it sits in
+  a layout of this plot or it is the plot's legend: anything else is handed over with a
+  unique_ptr.
 
   \see addElement(QCPLayoutElement *element, Qt::Alignment alignment)
 */
@@ -2528,12 +2574,9 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(const QCPHandle<QCPLayout
                                                        const QRectF& rect)
 {
     const qcp::MisuseSite site(std::source_location::current());
-    QCP_CHECK_OR_RETURN(!element.isUnset(), "no element given", {});
-    QCP_CHECK_OR_RETURN(element, "the element handle is dead", {});
-    QCPLayoutElement* const moved = element.get();
-    QCP_CHECK_OR_RETURN(
-        !elementBelongsToAnotherPlot(moved),
-        "an element of another plot cannot join this layout: build a new one here", {});
+    QCPLayoutElement* const moved = movedElement(element);
+    if (!moved)
+        return {};
     leaveLayoutOf(moved);
     mElements.append(moved);
     mInsetPlacement.append(ipFree);

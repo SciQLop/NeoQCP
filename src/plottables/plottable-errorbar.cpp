@@ -271,7 +271,7 @@ void QCPErrorBars::setDataPlottable(const QCPHandle<QCPPlottable>& plottableHand
         qcp::reportMisuse(Q_FUNC_INFO, "error bars need a data plottable in their area");
         return;
     }
-    if (plottable == mDataPlottable)
+    if (mDataPlottable.names(plottable))
         return;
 
     update();
@@ -290,10 +290,12 @@ void QCPErrorBars::setDataPlottable(const QCPHandle<QCPPlottable>& plottableHand
 void QCPErrorBars::detachDataPlottable()
 {
     update();
-    QCPPlottable* previous = mDataPlottable.get();
-    if (!previous)
+    // A data plottable that died still leaves the member set: clearing it is what ends its dead
+    // state, so this path stops at "nothing to clear", not at "there is no pointer".
+    if (mDataPlottable.isUnset())
         return;
-    previous->removeDependent(QCPHandle<QCPLayerable>(this));
+    if (QCPPlottable* previous = mDataPlottable.get())
+        previous->removeDependent(QCPHandle<QCPLayerable>(this));
     mDataPlottable = nullptr;
     qcpEmit(this, mParentPlot, &QCPErrorBars::dataPlottableChanged,
             static_cast<QCPPlottable*>(nullptr));

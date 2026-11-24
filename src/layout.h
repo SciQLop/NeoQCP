@@ -255,6 +255,15 @@ protected:
     //! True when \a el already belongs to a plot other than this layout's: an area lives in the
     //! plot it was built in, and moving one means building a new one there.
     bool elementBelongsToAnotherPlot(const QCPLayoutElement* el) const;
+    //! Whether \a el is this plot's to move: it sits in a layout of this plot, or it is the plot's
+    //! legend. Everything else is handed over with a unique_ptr, the form that may take ownership.
+    bool isThisPlotsElement(const QCPLayoutElement* el) const;
+    //! Whether \a el is this layout or holds it: moving one of those in would make it its own
+    //! ancestor. Looks through the elements \a el holds.
+    bool holdsThisLayout(const QCPLayoutElement* el) const;
+    //! The element a move form was handed, or nullptr after one misuse report: the checks every
+    //! move shares, in the order a caller reads them.
+    QCPLayoutElement* movedElement(const QCPHandle<QCPLayoutElement>& element) const;
     QVector<int> getSectionSizes(QVector<int> maxSizes, QVector<int> minSizes,
                                  QVector<double> stretchFactors, int totalSize) const;
     static QSize getFinalMinimumOuterSize(const QCPLayoutElement* el);
@@ -348,8 +357,9 @@ public:
     QCPHandle<QCPLayoutElement> addElement(int row, int column,
                                            std::unique_ptr<QCPLayoutElement> element);
     QCPHandle<QCPLayoutElement> addElement(std::unique_ptr<QCPLayoutElement> element);
-    //! The handle forms move an element this plot already owns, out of the cell it sits in: an
-    //! element of another plot, a dead handle and an occupied cell are misuse, and nothing moves.
+    //! The handle forms move an element this plot already owns, out of the cell it sits in: a dead
+    //! handle, an element this plot does not own, an element that holds this layout and an
+    //! occupied cell are misuse, and nothing moves. A null pointer names neither form.
     QCPHandle<QCPLayoutElement> addElement(int row, int column,
                                            const QCPHandle<QCPLayoutElement>& element);
     QCPHandle<QCPLayoutElement> addElement(const QCPHandle<QCPLayoutElement>& element);
@@ -386,6 +396,10 @@ protected:
 
 private:
     void stretchFactorsMoved(const QList<double>& columns, const QList<double>& rows);
+    //! The next cell the fill order and the wrap give, without an element in it.
+    QPoint nextFreeCell();
+    //! Puts \a element in a cell without asking whether it may move: the move forms have asked.
+    void placeElement(int row, int column, QCPLayoutElement* element);
     //! setFillOrder() takes every element out and back: it signals the lists once, at the end.
     bool mRearranging = false;
 
@@ -445,8 +459,9 @@ public:
                                            Qt::Alignment alignment);
     QCPHandle<QCPLayoutElement> addElement(std::unique_ptr<QCPLayoutElement> element,
                                            const QRectF& rect);
-    //! The handle forms move an element this plot already owns: an element of another plot, a dead
-    //! handle and an empty one are misuse, and nothing moves.
+    //! The handle forms move an element this plot already owns: a dead handle, an empty one, an
+    //! element this plot does not own and one that holds this inset are misuse, and nothing moves.
+    //! A null pointer names neither form.
     QCPHandle<QCPLayoutElement> addElement(const QCPHandle<QCPLayoutElement>& element,
                                            Qt::Alignment alignment);
     QCPHandle<QCPLayoutElement> addElement(const QCPHandle<QCPLayoutElement>& element,

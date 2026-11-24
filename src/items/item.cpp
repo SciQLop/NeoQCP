@@ -445,7 +445,7 @@ void QCPItemPosition::setArea(const QCPHandle<QCPArea>& area)
 {
     QCP_CHECK_OR_RETURN(area.isUnset() || area, "the area handle is dead");
     QCPArea* const resolved = area.get();
-    if (mArea == resolved)
+    if (mArea.names(resolved))
         return;
     if (mParentItem)
         mParentItem->update();
@@ -1933,7 +1933,7 @@ void QCPItem::setClipArea(const QCPHandle<QCPArea>& area)
 {
     QCP_CHECK_OR_RETURN(area.isUnset() || area, "the clip area handle is dead");
     QCPArea* const resolved = area.get();
-    if (mClipArea == resolved)
+    if (mClipArea.names(resolved))
         return;
     // Two signals: a slot of the first may delete the item.
     const QCPEmissionScope scope(mParentPlot);

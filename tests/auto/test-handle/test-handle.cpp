@@ -2461,8 +2461,10 @@ void TestHandle::anInsetAlignmentTakesAHandle()
 {
     QCustomPlot plot;
     auto layout = plot.axisRect()->insetLayout();
-    QCPHandle<QCPTextElement> text(new QCPTextElement(&plot, QStringLiteral("inset")));
-    static_cast<void>(layout->addElement(text, Qt::AlignTop));
+    const QCPHandle<QCPLayoutElement> text = layout->addElement(
+        std::unique_ptr<QCPTextElement>(new QCPTextElement(&plot, QStringLiteral("inset"))),
+        Qt::AlignTop);
+    QVERIFY(text);
     const int index = layout->elementCount() - 1;
     layout->setInsetAlignment(text, Qt::AlignBottom);
     QCOMPARE(layout->insetAlignment(index), Qt::AlignBottom);
@@ -3794,4 +3796,122 @@ void TestHandle::aRefusalNamesTheRightThing()
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QCOMPARE(QString::fromStdString(test_misuse::calls.front().what),
              QStringLiteral("the colour scale handle is dead"));
+}
+
+void TestHandle::anElementCannotBeMovedIntoItsOwnSubtree()
+{
+    QCustomPlot plot;
+    plot.setAutoAddPlottableToLegend(false);
+    const QCPHandle<QCPAxisRect> rect =
+        plot.plotLayout()
+            ->addElement(1, 0, std::make_unique<QCPAxisRect>(&plot, false))
+            .as<QCPAxisRect>();
+    QVERIFY(rect);
+    const QCPHandle<QCPLayoutInset> inset = rect->insetLayout();
+    const int insetsBefore = inset->elementCount();
+    gMisuses = 0;
+    QVERIFY2(!inset->addElement(QCPHandle<QCPLayoutElement>(rect.get()), Qt::AlignTop),
+             "a rect cannot be an inset of itself");
+    QCOMPARE(gMisuses, 1);
+    QCOMPARE(inset->elementCount(), insetsBefore);
+    QCOMPARE(rect->layout().get(), plot.plotLayout().get());
+
+    const QCPHandle<QCPLayoutGrid> inner = plot.plotLayout()
+                                               ->addElement(2, 0, std::make_unique<QCPLayoutGrid>())
+                                               .as<QCPLayoutGrid>();
+    QVERIFY(inner);
+    QVERIFY2(!inner->addElement(0, 0, plot.plotLayout()),
+             "the layout that holds a grid cannot go inside it");
+    QCOMPARE(gMisuses, 2);
+    QVERIFY2(!inner->element(0, 0), "the refused cell stays empty");
+    QCOMPARE(inner->layout().get(), plot.plotLayout().get());
+
+    plot.replot();
+    QCOMPARE(plot.plotLayout()->element(1, 0).get(), rect.get());
+    QCOMPARE(plot.plotLayout()->element(2, 0).get(), inner.get());
+}
+
+void TestHandle::aMoveNeedsAnElementOfThisPlot()
+{
+    QCustomPlot plot;
+    plot.setAutoAddPlottableToLegend(false);
+    const QCPHandle<QCPLayoutGrid> grid = plot.plotLayout();
+
+    auto fresh = std::make_unique<QCPTextElement>(&plot, "fresh");
+    QCPTextElement* const freshRaw = fresh.get();
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    const auto restore = qScopeGuard([] { qcp::setMisuseHandler(record); });
+    QVERIFY2(!grid->addElement(1, 0, QCPHandle<QCPLayoutElement>(freshRaw)),
+             "an element nobody placed yet does not move");
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(QString::fromStdString(test_misuse::calls.front().what),
+             QStringLiteral("the element is not this plot's; hand it over with a unique_ptr"));
+    qcp::setMisuseHandler(record);
+    QVERIFY2(fresh, "a refused move does not take the caller's element");
+    QCOMPARE(freshRaw->parentPlot(), &plot);
+
+    auto plotless = std::make_unique<QCPLayoutGrid>();
+    QCPLayoutElement* const plotlessRaw = plotless.get();
+    gMisuses = 0;
+    QVERIFY2(!grid->addElement(1, 0, QCPHandle<QCPLayoutElement>(plotlessRaw)),
+             "an element with no plot does not move");
+    QCOMPARE(gMisuses, 1);
+    QVERIFY2(plotless, "and it is not deleted either");
+
+    const QCPHandle<QCPAxisRect> spare =
+        grid->addElement(2, 0, std::make_unique<QCPAxisRect>(&plot, false)).as<QCPAxisRect>();
+    std::unique_ptr<QCPLayoutElement> taken = grid->take(spare);
+    QVERIFY(taken);
+    QCOMPARE(taken->parent(), nullptr);
+    gMisuses = 0;
+    QVERIFY2(!grid->addElement(0, 1, QCPHandle<QCPLayoutElement>(taken.get())),
+             "a taken element left the plot: it is not moved back, it is handed over");
+    QCOMPARE(gMisuses, 1);
+    QVERIFY(taken);
+    QVERIFY(grid->addElement(0, 1, std::move(taken)));
+    QCOMPARE(gMisuses, 1);
+    QVERIFY(!taken);
+}
+
+void TestHandle::aClearedMemberReadsUnset()
+{
+    QCustomPlot plot;
+    plot.setAutoAddPlottableToLegend(false);
+    const QCPHandle<QCPGraph> graph = plot.add<QCPGraph>();
+    const QCPHandle<QCPErrorBars> bars = plot.add<QCPErrorBars>();
+    bars->setDataPlottable(graph);
+    graph.remove();
+    QVERIFY(!bars->dataPlottable());
+    gMisuses = 0;
+    bars->setDataPlottable(nullptr);
+    QVERIFY2(bars->dataPlottable().isUnset(), "a cleared data plottable is unset, not dead");
+    QCOMPARE(gMisuses, 0);
+
+    const QCPHandle<QCPAxisRect> spare =
+        plot.plotLayout()
+            ->addElement(2, 0, std::make_unique<QCPAxisRect>(&plot, false))
+            .as<QCPAxisRect>();
+    const QCPHandle<QCPItemLine> line = plot.add<QCPItemLine>();
+    line->setClipArea(spare);
+    QVERIFY(plot.plotLayout()->remove(spare));
+    QVERIFY(!line->clipArea());
+    gMisuses = 0;
+    line->setClipArea(nullptr);
+    QVERIFY2(line->clipArea().isUnset(), "a cleared clip area is unset, not dead");
+    QCOMPARE(gMisuses, 0);
+
+    auto* const area = new QCPPolarArea(&plot);
+    plot.plotLayout()->addElement(3, 0, std::unique_ptr<QCPPolarArea>(area));
+    auto* const donor = new QCPPolarArea(&plot);
+    plot.plotLayout()->addElement(4, 0, std::unique_ptr<QCPPolarArea>(donor));
+    const QCPHandle<QCPPolarAxisRadial> radial = donor->addRadialAxis();
+    const QCPHandle<QCPPolarGrid> grid = area->grid();
+    grid->setRadialAxis(radial);
+    QVERIFY(donor->removeRadialAxis(radial));
+    QVERIFY(!grid->radialAxis());
+    gMisuses = 0;
+    grid->setRadialAxis(nullptr);
+    QVERIFY2(grid->radialAxis().isUnset(), "a cleared radial axis is unset, not dead");
+    QCOMPARE(gMisuses, 0);
 }

@@ -46,8 +46,8 @@ PATTERNS = (
     r"\bset(?:Data|DataSource)\(\s*[\w.>\-]*\b(?:data|dataSource)\(\)(?!\s*\.get\(\))",
     # Handing an element to a layout moves it: unique_ptr<Element>(x.get()) wraps a pointer the plot
     # already owns, and the layout may delete it twice. The handle form takes the element over.
-    r"\baddElement\([^;]*\bstd::unique_ptr<[^;()]*>\s*\([^;()]*\.get\(\)\s*\)",
-    r"\baddItem\(\s*std::unique_ptr<[^;()]*>\s*\([^;()]*\.get\(\)\s*\)",
+    r"\baddElement\((?:[^;()]|\([^;()]*\)){0,80}\bstd::unique_ptr<[^;()]*>\s*\([^;()]*\.get\(\)",
+    r"\baddItem\((?:[^;()]|\([^;()]*\)){0,80}\bstd::unique_ptr<[^;()]*>\s*\([^;()]*\.get\(\)",
     # A theme is made for an owner that keeps it: the ownerless spelling (a factory call with no
     # argument, or an explicit nullptr) is the 2.x one, where the theme leaked unless you deleted it.
     r"\bQCPTheme::(?:light|dark)\(\s*(?:nullptr\s*)?\)",
@@ -114,6 +114,19 @@ SELF_TEST = (
     ("legend->addItem(std::unique_ptr<QCPLegendItem>(row.get()));", True),
     ("layout->addElement(0, 0, std::make_unique<QCPTextElement>(customPlot, \"a\"));", False),
     ("layout->remove(cell.get());", True),
+    (
+        "customPlot->plotLayout()->addElement(\n"
+        "    0, 0, std::unique_ptr<QCPTextElement>(title.get()));",
+        True,
+    ),
+    (
+        "legend->addItem(\n" "    std::unique_ptr<QCPLegendItem>(row.get()));",
+        True,
+    ),
+    (
+        "customPlot->plotLayout()->addElement(0, 0, std::make_unique<QCPTextElement>(plot));",
+        False,
+    ),
 )
 
 EXCEPTIONS = (
@@ -171,20 +184,48 @@ def allowed(relative, line):
     return any(relative == file and line == text for file, text, _reason in EXCEPTIONS)
 
 
+def statements(text):
+    """Each statement as (first line number, its text on one line).
+
+    A call the formatter split over several lines is one statement: a pattern that expects its
+    argument in one piece still sees it, and the report names the line the call starts on.
+    """
+    lines = text.splitlines()
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        number = index + 1
+        index += 1
+        depth = line.count("(") - line.count(")")
+        if depth <= 0:
+            yield number, line.strip()
+            continue
+        buffer = [line.strip()]
+        while index < len(lines) and depth > 0:
+            following = lines[index]
+            index += 1
+            buffer.append(following.strip())
+            depth += following.count("(") - following.count(")")
+        yield number, " ".join(buffer)
+
+
 def hits(root):
     for path in sources(root):
         relative = path.relative_to(root).as_posix()
         if relative in SKIPPED:
             continue
-        for number, line in enumerate(path.read_text().splitlines(), start=1):
-            stripped = line.strip()
-            if any(re.search(pattern, stripped) for pattern in PATTERNS):
-                if not allowed(relative, stripped):
-                    yield f"{relative}:{number}: {stripped}"
+        for number, text in statements(path.read_text()):
+            if any(re.search(pattern, text) for pattern in PATTERNS):
+                if not allowed(relative, text):
+                    yield f"{relative}:{number}: {text}"
 
 
-def matched(line):
-    return any(re.search(pattern, line) for pattern in PATTERNS)
+def matched(text):
+    return any(
+        re.search(pattern, statement)
+        for _, statement in statements(text)
+        for pattern in PATTERNS
+    )
 
 
 def self_test():

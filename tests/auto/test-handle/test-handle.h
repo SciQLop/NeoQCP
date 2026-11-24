@@ -120,4 +120,7 @@ private slots:
     void aLegendItemLookupNeedsALiveItem();
     void aStoredMemberKeepsItsDeadState();
     void aRefusalNamesTheRightThing();
+    void anElementCannotBeMovedIntoItsOwnSubtree();
+    void aMoveNeedsAnElementOfThisPlot();
+    void aClearedMemberReadsUnset();
 };
