@@ -51,6 +51,13 @@ QString lastWhat()
     return gWhat.empty() ? QString() : QString::fromStdString(gWhat.back());
 }
 
+int gDebugMessages = 0;
+
+void countDebug(QtMsgType, const QMessageLogContext&, const QString&)
+{
+    ++gDebugMessages;
+}
+
 // A handle is not implicitly built from a raw pointer: making one stays a deliberate act. The
 // gcc/clang-friendly way to ask is a requires-expression on a by-value parameter.
 template <typename T>
@@ -2026,6 +2033,38 @@ void TestHandle::aLegendQueryAnswersNothingForADeadPlottable()
     QCOMPARE(test_misuse::calls.size(), size_t(0));
 }
 
+void TestHandle::anEmptyTakeSaysWhatIsMissing()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    QVERIFY(!plot.take(QCPHandle<QCPItem>()));
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(test_misuse::calls[0].what, std::string("no object given"));
+
+    QVERIFY(!plot.plotLayout()->take(QCPHandle<QCPLayoutElement>()));
+    QCOMPARE(test_misuse::calls.size(), size_t(2));
+    QCOMPARE(test_misuse::calls[1].what, std::string("no element given"));
+}
+
+void TestHandle::anOccupiedCellIsReportedOnce()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    QVERIFY(plot.plotLayout()->hasElement(0, 0));
+
+    gDebugMessages = 0;
+    const QtMessageHandler previous = qInstallMessageHandler(countDebug);
+    QVERIFY(!plot.plotLayout()->addElement(
+        0, 0, std::make_unique<QCPTextElement>(&plot, QStringLiteral("late"))));
+    qInstallMessageHandler(previous);
+
+    QCOMPARE(gDebugMessages, 0);
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(test_misuse::calls[0].what, std::string("that cell of the layout is taken"));
+}
+
 void TestHandle::aGraphDataSourceHandleFollowsItsData()
 {
     test_misuse::calls.clear();
@@ -3847,8 +3886,6 @@ void TestHandle::aLayoutTakesElementOwnership()
 
     auto refused = std::make_unique<QCPTextElement>(&plot, "c");
     const QPointer<QCPTextElement> refusedWatcher(refused.get());
-    expectDebugFrom("QCPLayoutGrid::addElement",
-                    "There is already an element in the specified row/column: 1 0");
     QVERIFY2(!grid->addElement(1, 0, std::move(refused)),
              "an occupied cell takes no second element");
     QCOMPARE(gMisuses, 4);
@@ -3862,8 +3899,6 @@ void TestHandle::aLayoutTakesElementOwnership()
     QVERIFY2(!grid->element(1, 0), "the move emptied the old cell");
     const auto blocker = grid->addElement(1, 2, std::make_unique<QCPTextElement>(&plot, "block"));
     QVERIFY(blocker);
-    expectDebugFrom("QCPLayoutGrid::addElement",
-                    "There is already an element in the specified row/column: 1 2");
     QVERIFY(!grid->addElement(1, 2, added));
     QCOMPARE(gMisuses, 5);
     QVERIFY2(grid->element(1, 1) == added.get(), "a refused move leaves the element where it was");

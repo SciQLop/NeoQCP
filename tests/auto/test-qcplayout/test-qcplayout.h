@@ -29,7 +29,6 @@ private slots:
   void aTakenRectJoinsAnotherPlot();
   void aRectWithAnInsetJoinsAPlotlessGrid();
   void anInsetWhoseLayerNamesAreTakenFallsBackToThePlotLayers();
-  void debugExpectationIgnoresSignatureSpelling();
   
   
 private:

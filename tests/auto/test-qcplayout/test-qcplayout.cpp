@@ -56,7 +56,6 @@ void TestQCPLayout::layoutGridElementManagement()
   QCPAxisRect *r2 = new QCPAxisRect(mPlot);
   QCPAxisRect *r3 = new QCPAxisRect(mPlot);
   
-  expectDebugFrom("QCPLayoutGrid::addElement", "There is already an element in the specified row/column: 0 0");
   QVERIFY(!mainLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(r1)));
   QCOMPARE(gMisuses, 1); // an occupied cell is misuse, and the refused element is deleted
   r1 = new QCPAxisRect(mPlot);
@@ -64,7 +63,6 @@ void TestQCPLayout::layoutGridElementManagement()
   QCOMPARE(mainLayout->columnCount(), 2);
   QCOMPARE(mainLayout->rowCount(), 1);
   
-  expectDebugFrom("QCPLayoutGrid::addElement", "There is already an element in the specified row/column: 0 1");
   QVERIFY(!mainLayout->addElement(0, 1, std::unique_ptr<QCPAxisRect>(r2)));
   QCOMPARE(gMisuses, 2);
   r2 = new QCPAxisRect(mPlot);
@@ -72,7 +70,6 @@ void TestQCPLayout::layoutGridElementManagement()
   QCOMPARE(mainLayout->columnCount(), 2);
   QCOMPARE(mainLayout->rowCount(), 2);
   
-  expectDebugFrom("QCPLayoutGrid::addElement", "There is already an element in the specified row/column: 1 0");
   QVERIFY(!mainLayout->addElement(1, 0, std::unique_ptr<QCPAxisRect>(r3)));
   QCOMPARE(gMisuses, 3);
   r3 = new QCPAxisRect(mPlot);
@@ -415,18 +412,6 @@ void TestQCPLayout::alignmentGroupOnTheLeft()
 
 
 
-
-
-void TestQCPLayout::debugExpectationIgnoresSignatureSpelling()
-{
-  // clang and MSVC spell Q_FUNC_INFO differently from GCC ("QCPLayoutElement *" vs "QCPLayoutElement*")
-  expectDebugFrom("QCPLayoutGrid::addElement", "There is already an element in the specified row/column: 0 0");
-  qDebug() << "bool QCPLayoutGrid::addElement(int, int, QCPLayoutElement *)" << "There is already an element in the specified row/column:" << 0 << 0;
-  expectDebugFrom("QCPLayoutGrid::addElement", "There is already an element in the specified row/column: 0 0");
-  qDebug() << "bool __cdecl QCPLayoutGrid::addElement(int,int,class QCPLayoutElement *)" << "There is already an element in the specified row/column:" << 0 << 0;
-  expectDebugFrom("QCPLayoutGrid::addElement", "There is already an element in the specified row/column: 0 0");
-  qDebug() << "bool QCPLayoutGrid::addElement(int, int, QCPLayoutElement*)" << "There is already an element in the specified row/column:" << 0 << 0;
-}
 
 // A colour scale does not compute its top and bottom margins: it used to report the last
 // value a group gave it, so the group could grow but never shrink. A plot whose x

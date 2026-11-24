@@ -71,6 +71,8 @@ private slots:
     void aColourMapTakesItsDataEitherWay();
     void aDeadAxisIsRefusedByTheCacheAndTheBuilder();
     void aLegendQueryAnswersNothingForADeadPlottable();
+    void anEmptyTakeSaysWhatIsMissing();
+    void anOccupiedCellIsReportedOnce();
     void aGraphDataSourceHandleFollowsItsData();
     void aColourMap2SourceHandleFollowsItsData();
     void aHistogram2DSourceHandleFollowsItsData();

@@ -1133,7 +1133,8 @@ std::unique_ptr<T> QCustomPlot::take(QCPHandle<T> handle)
 {
     static_assert(std::derived_from<T, QCPPlottable> || std::derived_from<T, QCPItem>,
                   "take(handle) works on plottables and items");
-    QCP_CHECK_OR_RETURN(handle, "the handle is dead", nullptr);
+    QCP_CHECK_OR_RETURN(!handle.isUnset(), "no object given", nullptr);
+    QCP_CHECK_OR_RETURN(handle, "the object handle is dead", nullptr);
     T* object = handle.get();
     return detach(object) ? std::unique_ptr<T>(object) : nullptr;
 }

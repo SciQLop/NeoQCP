@@ -1001,7 +1001,8 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
 /* inherits documentation from base class */
 std::unique_ptr<QCPLayoutElement> QCPLayout::take(const QCPHandle<QCPLayoutElement>& element)
 {
-    QCP_CHECK_OR_RETURN(element, "the handle is dead", nullptr);
+    QCP_CHECK_OR_RETURN(!element.isUnset(), "no element given", nullptr);
+    QCP_CHECK_OR_RETURN(element, "the element handle is dead", nullptr);
     const int index = indexOf(element.get());
     if (index < 0)
     {
@@ -1394,11 +1395,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
         !elementBelongsToAnotherPlot(added),
         "an element of another plot cannot join this layout: build a new one here", {});
     if (hasElement(row, column))
-    {
-        qDebug() << Q_FUNC_INFO << "There is already an element in the specified row/column:" << row
-                 << column;
         QCP_CHECK_OR_RETURN(false, "that cell of the layout is taken", {});
-    }
     element.release(); // the layout owns it from here, before any slot can delete it
     // Growing the grid signals its stretch factors: the slots run once the element is in.
     const QCPEmissionScope scope(mParentPlot);
@@ -1426,11 +1423,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
     if (!moved)
         return {};
     if (hasElement(row, column) && this->element(row, column).get() != moved)
-    {
-        qDebug() << Q_FUNC_INFO << "There is already an element in the specified row/column:" << row
-                 << column;
         QCP_CHECK_OR_RETURN(false, "that cell of the layout is taken", {});
-    }
     placeElement(row, column, moved);
     return QCPHandle<QCPLayoutElement>(moved);
 }
