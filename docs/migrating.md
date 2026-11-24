@@ -189,6 +189,7 @@ These patterns stop compiling:
 | `QPointer<T> p = getter();` | `QPointer<T> p(getter());` |
 | `qcpConnect(h, ...)` | `QObject::connect(h, ...)` |
 | `QList<QCPHandle<QCPGraph>> l = plot->selectedGraphs();` | `auto l = ...;` a list of one kind now holds fluent handles (an element still converts to its plain handle) |
+| `QList<QCPHandle<QCPPlottable>> l = plot->selectedPlottables();` | `auto l = ...;` a list of many kinds holds its element type's fluent handle (an element still converts to its plain handle) |
 
 ```{literalinclude} snippets/migrating.cpp
 :start-after: // [migrating_handles]
@@ -204,8 +205,8 @@ A raw pointer does not convert to a handle implicitly, so `setKeyAxis(axisPtr)` 
 Assigning a `T*` to an existing handle still works.
 `delete handle` compiles and skips `remove()`; delete through the plot instead.
 The graph list returns handles too: `graph(i)`, `addGraph()`, `selectedGraphs()`, `graphs()`.
-A getter of a list of one kind returns fluent handles, like the getter of one object, so an element chains its setters: `axes()`, `axisRects()`, `selectedGraphs()`, `selectedAxes()`, `selectedLegends()`, `plottableGroups()`, a rect's or an axis' `graphs()`, `rangeDragAxes()` and `rangeZoomAxes()`, a polar area's `graphs()` and `radialAxes()`, a colour scale's `colorMaps()`, a bars group's `bars()`.
-A list that mixes kinds keeps plain handles: `plottables()`, `items()`, `allAxes()`, `elements()`, `areas()`, `children()`.
+A getter of a list returns the element type's fluent handle whenever that type has an ops class, like the getter of one object, so an element chains its setters: `axes()`, `axisRects()`, `selectedGraphs()`, `selectedAxes()`, `selectedLegends()`, `plottableGroups()`, `rangeDragAxes()` and `rangeZoomAxes()`, a rect's or an axis' `graphs()`, `plottables()` and `items()`, a system's `plottables()`, a plottable group's `members()`, a polar area's `graphs()` and `radialAxes()`, a colour scale's `colorMaps()`, a bars group's `bars()`, and the plot's and a layer's `selectedPlottables()`, `selectedItems()` and `children()`.
+A list whose element type has no ops class keeps plain handles: `allAxes()`, `identityFollowers()`, `linkedFollowers()`, `elements()`, `areas()`, `systems()`, a legend's `selectedItems()`, a colour scale's `users()` and `dependentLayers()`.
 Signals carry raw pointers, as before.
 
 Some getters hand out a part handle or a reference instead of a `QCPHandle`:

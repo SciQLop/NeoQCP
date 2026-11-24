@@ -102,10 +102,11 @@ You use a handle like the pointer it replaces.
 - `delete h` compiles, through the pointer conversion, and skips `remove()`. Do not do it; the plot owns the object.
 - Handles print to `QDebug`, and hash by the pointer they hold. A set of handles must not outlive its objects: the hash of a handle changes when its object dies.
 
-A getter of several objects returns a `QList` of handles.
-When the list holds one kind, the elements are fluent handles, like the getter of one object: `axes()`, `addAxes()`, `axisRects()`, `selectedGraphs()`, `selectedAxes()`, `selectedLegends()`, `plottableGroups()`, `rangeDragAxes()` and `rangeZoomAxes()`, a rect's or an axis' `graphs()`, a polar area's `graphs()` and `radialAxes()`, a colour scale's `colorMaps()` and a bars group's `bars()`.
-When it mixes kinds, the list holds plain handles, because no one kind's setters apply to every element.
-Among them: `allAxes()` (cartesian and polar), `plottables()` and `selectedPlottables()` (graphs, curves, bars...), `items()` and `selectedItems()` (texts, lines, spans...), `elements()`, `areas()`, `systems()`, `children()`, a legend's `selectedItems()` and a colour scale's `users()`.
+A getter of several objects returns a `QList` of handles, and the element type decides which handle.
+When that type has an ops class, every element is its fluent handle, whatever the concrete kind: `plottables()`, `selectedPlottables()`, `items()`, `selectedItems()`, a plottable group's `members()` and a layer's `children()` chain, as the single-object `plottable(i)` and `item(i)` do.
+A rect's, an axis' or a system's `plottables()`, and a rect's or an axis' `items()`, work the same way.
+A list of one kind names that kind instead: `axes()`, `addAxes()`, `axisRects()`, `selectedGraphs()`, `selectedAxes()`, `selectedLegends()`, `plottableGroups()`, `rangeDragAxes()` and `rangeZoomAxes()`, a rect's or an axis' `graphs()`, a polar area's `graphs()` and `radialAxes()`, a colour scale's `colorMaps()` and a bars group's `bars()`.
+A list keeps plain handles where its element type has no ops class, because there is no fluent handle to hand out: `allAxes()`, `identityFollowers()` and `linkedFollowers()` (a `QCPAxisBase`), `elements()` (a `QCPLayoutElement`), `areas()` (a `QCPArea`), `systems()` (a `QCPCoordinateSystem`), a legend's `selectedItems()` (a `QCPLegendItem`), a colour scale's `users()` (a `QCPColorMapped`) and `dependentLayers()` (a `QCPLayer`).
 Setters that take several objects take handles too: `setRangeDragAxes()` and `setRangeZoomAxes()` take a `QList<QCPHandle<QCPAxis>>`, or one such list per orientation.
 `qcp::pointers(list)` turns a list of handles back into a `QList<T*>`.
 

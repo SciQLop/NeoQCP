@@ -38,6 +38,10 @@ PATTERNS = (
     r"\bQCP(?:MultiDataSource|DataSource2D|DataSource)\s*\*\s*\w+\s*=",
     r"\b(?:const\s+)?qcp::algo::Histogram1D\s*\*\s*\w+\s*=\s*[^;]*\bhistogram\(",
     r"\bQCP(?:Latex)?LabelRenderer\s*\*\s*\w+\s*=\s*[^;]*(?:defaultRenderer|instance|labelRenderer)\(",
+    # A list whose element type has an ops class holds fluent handles: declaring it as a list of
+    # plain handles no longer compiles. A plain list of a type without one (allAxes(), elements())
+    # stays the 3.0 spelling.
+    r"\bQList<QCPHandle<(?:QCPLayerable|QCPPlottable|QCPItem)>>\s+\w+\s*=\s*[^;]*\b(?:plottables|selectedPlottables|items|selectedItems|children|members)\(\)",
     # A part handle has no implicit conversion to its part: a dereference or a pass to a raw setter
     # is the 2.x spelling. The 3.0 spelling goes through get(), which both patterns let by; the
     # dereference is only one at the start of a statement, after `return`, or as an operand, so a
@@ -78,6 +82,8 @@ SELF_TEST = (
     ("QCPItemPosition* spot = item->positions().first();", True),
     ("const QCPMultiDataSource* source = line.dataSource();", True),
     ("QCPColorMapData* cells = map->data();", True),
+    ("QList<QCPHandle<QCPItem>> picked = plot.selectedItems();", True),
+    ("QList<QCPHandle<QCPAxisBase>> axes = rect.allAxes();", False),
     ("customPlot->setTheme(QCPTheme::dark());", True),
     ("customPlot->setTheme(QCPTheme::light(nullptr));", True),
     ("customPlot->setTheme(QCPTheme::dark(customPlot));", False),
