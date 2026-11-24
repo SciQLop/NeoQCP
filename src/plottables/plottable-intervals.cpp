@@ -307,7 +307,8 @@ bool QCPIntervals::doAddToLegend(QCPLegend* legend)
     for (int i = 0; i < legend->itemCount(); ++i)
         if (auto* item = qobject_cast<QCPIntervalsLegendItem*>(legend->item(i)); item && item->intervals() == this)
             return false;
-    return legend->addItem(new QCPIntervalsLegendItem(legend, this));
+    return static_cast<bool>(
+        legend->addItem(std::make_unique<QCPIntervalsLegendItem>(legend, this)));
 }
 
 bool QCPIntervals::doRemoveFromLegend(QCPLegend* legend) const
@@ -316,7 +317,7 @@ bool QCPIntervals::doRemoveFromLegend(QCPLegend* legend) const
         return false;
     for (int i = 0; i < legend->itemCount(); ++i)
         if (auto* item = qobject_cast<QCPIntervalsLegendItem*>(legend->item(i)); item && item->intervals() == this)
-            return legend->removeItem(item);
+            return legend->removeItem(QCPHandle<QCPLegendItem>(item));
     return false;
 }
 

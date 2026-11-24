@@ -234,7 +234,7 @@ QImage intervalsIconScene()
             intervals->setName(QStringLiteral("intervals"));
             plot.legend->setVisible(true);
             plot.legend->clearItems();
-            plot.legend->addItem(new QCPPlottableLegendItem(plot.legend, intervals));
+            plot.legend->addItem(std::make_unique<QCPPlottableLegendItem>(plot.legend, intervals));
         });
 }
 

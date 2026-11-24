@@ -3397,6 +3397,17 @@ constexpr bool aPolarAreaTakesNoRawRadialAxis()
     };
 }
 
+//! A legend, which owns the rows it lists.
+template <typename Legend>
+constexpr bool aLegendTakesNoRawItem()
+{
+    return !requires(Legend& legend, QCPLegendItem* item) {
+        legend.addItem(item);
+        legend.removeItem(item);
+        legend.hasItem(item);
+    };
+}
+
 //! A polar grid, drawn against a radial axis.
 template <typename Grid>
 constexpr bool aPolarGridTakesNoRawRadialAxis()
@@ -3497,4 +3508,47 @@ void TestHandle::thePolarAxesTakeHandles()
 
     QVERIFY(area->removeRadialAxis(added));
     QCOMPARE(area->radialAxisCount(), axesBefore);
+}
+
+void TestHandle::aLegendTakesItemHandles()
+{
+    static_assert(aLegendTakesNoRawItem<QCPLegend>(), "a legend lists item handles");
+
+    QCustomPlot plot;
+    plot.setAutoAddPlottableToLegend(false);
+    auto graph = plot.add<QCPGraph>();
+    QCPLegend& legend = *plot.legend;
+    QCPHandle<QCPLegendItem> deadItem;
+    {
+        const auto other = std::make_unique<QCustomPlot>();
+        auto otherGraph = other->add<QCPGraph>();
+        QCPHandle<QCPLegendItem> item = other->legend->addItem(
+            std::make_unique<QCPPlottableLegendItem>(other->legend.get(), otherGraph.get()));
+        QVERIFY(item);
+        deadItem = item;
+    }
+    QVERIFY(!deadItem);
+
+    auto item = legend.addItem(std::make_unique<QCPPlottableLegendItem>(&legend, graph.get()));
+    QVERIFY(item);
+    QCOMPARE(legend.itemCount(), 1);
+
+    QVERIFY(!legend.addItem(std::unique_ptr<QCPLegendItem>()));
+    QCOMPARE(gMisuses, 1);
+    QCOMPARE(legend.itemCount(), 1);
+
+    QVERIFY(!legend.removeItem(deadItem));
+    QCOMPARE(gMisuses, 2);
+    QCOMPARE(legend.itemCount(), 1);
+
+    QVERIFY(!legend.removeItem(QCPHandle<QCPLegendItem>()));
+    QCOMPARE(gMisuses, 3);
+    QCOMPARE(legend.itemCount(), 1);
+
+    QVERIFY2(!legend.hasItem(deadItem), "a dead handle lists no item");
+    QCOMPARE(gMisuses, 3);
+
+    QVERIFY(legend.removeItem(item));
+    QCOMPARE(legend.itemCount(), 0);
+    QCOMPARE(gMisuses, 3);
 }

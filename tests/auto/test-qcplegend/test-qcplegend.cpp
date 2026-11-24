@@ -91,7 +91,7 @@ void TestQCPLegend::addAndRemove()
   
   g1->addToLegend();
   QCOMPARE(mPlot->legend->itemCount(), 1);
-  mPlot->legend->addItem(new QCPPlottableLegendItem(mPlot->legend, g2)); // explicit way of adding to legend
+  mPlot->legend->addItem(std::make_unique<QCPPlottableLegendItem>(mPlot->legend, g2)); // explicit way of adding to legend
   QCOMPARE(mPlot->legend->itemCount(), 2);
   b1->addToLegend();
   QCOMPARE(mPlot->legend->itemCount(), 3);
@@ -165,7 +165,8 @@ void TestQCPLegend::deselectSlotRemovingAnItemStillDeselectsTheOthers()
   addSelectedItems(mPlot, 3);
   QCPLegendItem* first = mPlot->legend->item(0);
   connect(first, &QCPLegendItem::selectionChanged, mPlot,
-          [this, first] { QVERIFY(mPlot->legend->removeItem(first)); }, Qt::SingleShotConnection);
+          [this, first] { QVERIFY(mPlot->legend->removeItem(QCPHandle<QCPLegendItem>(first))); },
+          Qt::SingleShotConnection);
   mPlot->legend->setSelectedParts(QCPLegend::spNone);
   QCOMPARE(mPlot->legend->itemCount(), 2);
   QVERIFY(!mPlot->legend->item(0)->selected());
@@ -266,7 +267,7 @@ void TestQCPLegend::aRowTakenOutOfItsLegendOutlivesIt()
   QPointer<QCPLegend> other = new QCPLegend;
   mPlot->axisRect()->insetLayout()->addElement(other, Qt::AlignTop | Qt::AlignLeft);
   auto *row = new QCPPlottableLegendItem(other, graph);
-  QVERIFY(other->addItem(row));
+  QVERIFY(other->addItem(std::unique_ptr<QCPLegendItem>(row)));
   std::unique_ptr<QCPLayoutElement> taken = other->take(QCPHandle<QCPLayoutElement>(row));
   QVERIFY(taken);
   mPlot->axisRect()->insetLayout()->addElement(taken.release(), Qt::AlignBottom | Qt::AlignRight);

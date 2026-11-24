@@ -3122,7 +3122,6 @@ const QVector<InvokableRow>& invokables()
         { &QCPLayoutGrid::staticMetaObject, "insertRow(int)" },
         { &QCPLayoutGrid::staticMetaObject, "insertColumn(int)" },
         { &QCPLayoutInset::staticMetaObject, "addElement(QCPLayoutElement*,Qt::Alignment)" },
-        { &QCPLegend::staticMetaObject, "addItem(QCPLegendItem*)" },
         { &QCPLegend::staticMetaObject, "removeItem(int)" },
         { &QCPLegend::staticMetaObject, "clearItems()" },
     };

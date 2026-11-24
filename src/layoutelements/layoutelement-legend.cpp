@@ -369,7 +369,7 @@ void QCPLegendItem::leaveLegendWhenDestroyed(QObject* subject)
                 [this]
                 {
                     if (QCPLegend* owner = legend())
-                        owner->removeItem(this);
+                        owner->removeItem(QCPHandle<QCPLegendItem>(this));
                 });
 }
 
@@ -1048,8 +1048,9 @@ int QCPLegend::itemCount() const
 
   \see hasItemWithPlottable
 */
-bool QCPLegend::hasItem(QCPLegendItem* item) const
+bool QCPLegend::hasItem(const QCPHandle<QCPLegendItem>& itemHandle) const
 {
+    QCPLegendItem* const item = itemHandle.get();
     for (int i = 0; i < itemCount(); ++i)
     {
         if (item == itemRaw(i))
@@ -1073,24 +1074,29 @@ bool QCPLegend::hasItemWithPlottable(const QCPPlottable* plottable) const
   Adds \a item to the legend, if it's not present already. The element is arranged according to the
   current fill order (\ref setFillOrder) and wrapping (\ref setWrap).
 
-  Returns true on sucess, i.e. if the item wasn't in the list already and has been successfuly
-  added.
+  Returns the handle of the item now in the legend, empty when the legend refused it (it was in the
+  list already).
 
-  The legend takes ownership of the item.
+  The legend takes ownership of the item. An item it refuses stays with the caller: the returned
+  handle is empty then.
 
   \see removeItem, item, hasItem
 */
-bool QCPLegend::addItem(QCPLegendItem* item)
+QCPHandle<QCPLegendItem> QCPLegend::addItem(std::unique_ptr<QCPLegendItem> item)
 {
+    QCP_CHECK_OR_RETURN(item, "the pointer is empty", {});
     // The grid's signals wait until the item knows its legend: a slot sees it whole, and may
     // delete the legend.
     const QCPEmissionScope scope(mParentPlot);
-    if (!addElement(item))
-        return false;
+    QCPLegendItem* const added = item.get();
+    const bool adopted = addElement(added);
+    item.release(); // the legend owns it now, or the caller does when it was refused
+    if (!adopted)
+        return {};
     update(); // an item made earlier joins the layout: its layer was not marked by this
-    if (item->selected())
+    if (added->selected())
         noteItemSelection();
-    return true;
+    return QCPHandle<QCPLegendItem>(added);
 }
 
 void QCPLegend::elementLeft(QCPLayoutElement* element)
@@ -1164,8 +1170,11 @@ bool QCPLegend::removeItem(int index)
 
   \see clearItems
 */
-bool QCPLegend::removeItem(QCPLegendItem* item)
+bool QCPLegend::removeItem(const QCPHandle<QCPLegendItem>& itemHandle)
 {
+    QCP_CHECK_OR_RETURN(!itemHandle.isUnset(), "no legend item given", false);
+    QCP_CHECK_OR_RETURN(itemHandle, "the legend item handle is dead", false);
+    QCPLegendItem* const item = itemHandle.get();
     // The item's leaving may signal selectionChanged before the re-wrap: a slot runs at the end.
     const QCPEmissionScope scope(mParentPlot);
     bool success = remove(item);

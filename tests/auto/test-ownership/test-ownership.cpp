@@ -177,7 +177,7 @@ void TestOwnership::deleteMultiGraphLeavesSecondLegend()
 {
     auto* multiGraph = mPlot->add<QCPGraph>().get();
     auto* second = addSecondLegend();
-    QVERIFY(second->addItem(findRow<QCPGroupLegendItem>(mPlot->legend)));
+    QVERIFY(second->addItem(std::unique_ptr<QCPLegendItem>(findRow<QCPGroupLegendItem>(mPlot->legend))));
     second->setVisible(true);
 
     delete multiGraph;
@@ -223,9 +223,9 @@ void TestOwnership::detachedRowsOutliveTheirPlottables()
 
     QVERIFY(groupRow->graph() == nullptr);
     QVERIFY(intervalsRow->intervals() == nullptr);
-    QVERIFY(mPlot->legend->addItem(groupRow));
+    QVERIFY(mPlot->legend->addItem(std::unique_ptr<QCPLegendItem>(groupRow)));
     takenGroupRow.release();
-    QVERIFY(mPlot->legend->addItem(intervalsRow));
+    QVERIFY(mPlot->legend->addItem(std::unique_ptr<QCPLegendItem>(intervalsRow)));
     takenIntervalsRow.release();
     draw();
 }
@@ -301,7 +301,7 @@ void TestOwnership::legendItemMovedToSecondLegend()
     auto* second = addSecondLegend();
     QCPPlottableLegendItem* row = mPlot->legend->itemWithPlottable(graph);
 
-    QVERIFY(second->addItem(row));
+    QVERIFY(second->addItem(std::unique_ptr<QCPLegendItem>(row)));
 
     QCOMPARE(row->parentLegend(), second);
     delete mPlot->legend;
@@ -313,7 +313,7 @@ void TestOwnership::plottableDeathLeavesSecondLegend()
 {
     QCPGraph* graph = mPlot->addGraph();
     auto* second = addSecondLegend();
-    QVERIFY(second->addItem(mPlot->legend->itemWithPlottable(graph)));
+    QVERIFY(second->addItem(std::unique_ptr<QCPLegendItem>(mPlot->legend->itemWithPlottable(graph))));
     QCOMPARE(second->itemCount(), 1);
 
     delete graph;

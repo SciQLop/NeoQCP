@@ -298,11 +298,11 @@ public:
     QCPHandle<QCPLegendItem> item(int index) const;
     QCPHandle<QCPPlottableLegendItem> itemWithPlottable(const QCPPlottable* plottable) const;
     int itemCount() const;
-    bool hasItem(QCPLegendItem* item) const;
+    bool hasItem(const QCPHandle<QCPLegendItem>& item) const;
     bool hasItemWithPlottable(const QCPPlottable* plottable) const;
-    Q_INVOKABLE bool addItem(QCPLegendItem* item);
+    QCPHandle<QCPLegendItem> addItem(std::unique_ptr<QCPLegendItem> item);
     Q_INVOKABLE bool removeItem(int index);
-    bool removeItem(QCPLegendItem* item);
+    bool removeItem(const QCPHandle<QCPLegendItem>& item);
     Q_INVOKABLE void clearItems();
     QList<QCPHandle<QCPLegendItem>> selectedItems() const;
 

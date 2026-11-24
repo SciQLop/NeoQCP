@@ -2790,7 +2790,7 @@ bool QCPGraph::doAddToLegend(QCPLegend* legend)
     }
     if (legend->parentPlot() != mParentPlot || legend->hasItemWithPlottable(this))
         return false;
-    return legend->addItem(new QCPGroupLegendItem(legend, this));
+    return static_cast<bool>(legend->addItem(std::make_unique<QCPGroupLegendItem>(legend, this)));
 }
 
 bool QCPGraph::doRemoveFromLegend(QCPLegend* legend) const

@@ -1138,7 +1138,7 @@ const QVector<RemainingCase>& remainingCases()
               plot.plotLayout()->addElement(1, 0, legend);
               auto* multi = plot.add<QCPGraph>().get();
               auto* group = new QCPGroupLegendItem(legend, multi);
-              legend->addItem(group);
+              legend->addItem(std::unique_ptr<QCPLegendItem>(group));
               return group;
           },
           [](QObject* o) { static_cast<QCPGroupLegendItem*>(o)->setExpanded(true); } },

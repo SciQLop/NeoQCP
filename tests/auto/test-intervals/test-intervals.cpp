@@ -1922,7 +1922,7 @@ void TestIntervals::theLegendIconIsRecorded()
     auto* intervals = mPlot->add<QCPIntervals>(&layout).get();
     mPlot->legend->setVisible(true);
     mPlot->legend->clearItems();
-    mPlot->legend->addItem(new QCPPlottableLegendItem(mPlot->legend, intervals));
+    mPlot->legend->addItem(std::make_unique<QCPPlottableLegendItem>(mPlot->legend, intervals));
     [[maybe_unused]] const QPixmap painted = mPlot->toPixmap(300, 200);
     const QCPDrawList& icon = intervals->mCore.iconRecordedList();
     QVERIFY2(!icon.commands.empty(), "the legend icon was not recorded");
@@ -1970,7 +1970,7 @@ void TestIntervals::theLegendIconKeepsTheAntialiasingSetting()
         intervals->setAntialiased(antialiased);
         plot.legend->setVisible(true);
         plot.legend->clearItems();
-        plot.legend->addItem(new QCPPlottableLegendItem(plot.legend, intervals));
+        plot.legend->addItem(std::make_unique<QCPPlottableLegendItem>(plot.legend, intervals));
         return blendedIconPixels(plot, fill);
     };
     QCOMPARE(blended(false), 0);

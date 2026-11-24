@@ -115,4 +115,5 @@ private slots:
     void aColorMappedTakesHandles();
     void anErrorBarsAndAGroupTakeHandles();
     void thePolarAxesTakeHandles();
+    void aLegendTakesItemHandles();
 };

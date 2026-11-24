@@ -68,7 +68,7 @@ QCPPlottableGroup::~QCPPlottableGroup()
 {
     mParentPlot->mPlottableGroups.removeOne(this);
     if (mLegendRow && mLegendRow->parentLegend())
-        mLegendRow->parentLegend()->removeItem(mLegendRow);
+        mLegendRow->parentLegend()->removeItem(QCPHandle<QCPLegendItem>(mLegendRow.data()));
     for (auto* member : membersRaw())
         detach(member, true);
 }
@@ -230,11 +230,12 @@ void QCPPlottableGroup::updateLegendRow()
     const bool wantsRow = legend && !membersRaw().isEmpty();
     if (wantsRow && !mLegendRow)
     {
-        mLegendRow = new QCPPlottableGroupLegendItem(legend, this);
-        legend->addItem(mLegendRow);
+        auto row = std::make_unique<QCPPlottableGroupLegendItem>(legend, this);
+        mLegendRow = row.get();
+        legend->addItem(std::move(row));
     }
     else if (!wantsRow && mLegendRow && legend)
-        legend->removeItem(mLegendRow);
+        legend->removeItem(QCPHandle<QCPLegendItem>(mLegendRow.data()));
     else
         markRowDirty();
 }
