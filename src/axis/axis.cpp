@@ -35,6 +35,7 @@
 #include "../items/item.h"
 #include "../layoutelements/layoutelement-axisrect.h"
 #include "../painting/grid-rhi-layer.h"
+#include "../misuse.h"
 #include "../painting/painter.h"
 #include "../plottables/plottable-graph.h"
 #include "../plottables/plottable.h"
@@ -710,9 +711,10 @@ QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
     setParent(parent);
     mGrid->setVisible(false);
     setAntialiased(false);
+    // The axis is on that layer already, but it goes back in front of the grid.
     if (mParentPlot->mCurrentLayer)
-        (void)setLayer(mParentPlot->mCurrentLayer); // it's actually on that layer already, but we want it in
-                                           // front of the grid, so we place it on there again
+        QCP_CHECK(setLayer(mParentPlot->mCurrentLayer),
+                  "the axis cannot move to the front of its layer");
 
     if (type == atTop)
     {

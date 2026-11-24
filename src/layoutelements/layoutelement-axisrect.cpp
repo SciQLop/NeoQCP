@@ -464,7 +464,8 @@ void QCPAxisRect::parentPlotInitialized(QCustomPlot* parentPlot)
         if (!decoration->layer())
         {
             if (QCPLayer* layer = decorationLayer())
-                decoration->setLayer(QCPHandle<QCPLayer>(layer));
+                QCP_CHECK(decoration->setLayer(QCPHandle<QCPLayer>(layer)),
+                          "the rect's decoration cannot join its layer");
         }
     }
 }
@@ -1204,7 +1205,8 @@ QCPColorScaleOps<QCPColorScale> QCPAxisRect::colorScale()
         // of shifting it. The axes layer repaints on a pan anyway, for its ticks. An inset's own
         // scale goes on its own axes layer, above its data, like its title.
         if (QCPLayer* layer = decorationLayer())
-            mColorScale->setLayer(QCPHandle<QCPLayer>(layer));
+            QCP_CHECK(mColorScale->setLayer(QCPHandle<QCPLayer>(layer)),
+                      "the colour scale cannot join its rect's layer");
         // A theme set before this scale existed must reach it like any other axis.
         if (mParentPlot->mTheme)
             mParentPlot->applyThemeToAxis(mColorScale->axis());
@@ -1318,7 +1320,8 @@ void QCPAxisRect::setTitle(const QString& title)
         mTitle = new QCPTextElement(mParentPlot);
         mTitle->setParentLayerable(this); // hidden with the rect, as its axes are
         if (QCPLayer* layer = decorationLayer())
-            mTitle->setLayer(QCPHandle<QCPLayer>(layer));
+            QCP_CHECK(mTitle->setLayer(QCPHandle<QCPLayer>(layer)),
+                      "the title cannot join its rect's layer");
         connect(mTitle, &QCPTextElement::textChanged, this,
                 [this](const QString& text) {
                     mTitle->setVisible(!text.isEmpty());
@@ -1465,11 +1468,13 @@ bool QCPAxisRect::makeOwnLayers(const QCPAxisRect* container)
     }
     mOwnLayers = { made[0], made[1], made[2] };
     mIsInset = true;
-    setLayer(QCPHandle<QCPLayer>(made[0]));
+    QCP_CHECK(setLayer(QCPHandle<QCPLayer>(made[0])), "the inset cannot join its own data layer");
     for (QCPAxis* axis : axesRaw())
     {
-        axis->grid()->setLayer(QCPHandle<QCPLayer>(made[0]));
-        axis->setLayer(QCPHandle<QCPLayer>(made[2]));
+        QCP_CHECK(axis->grid()->setLayer(QCPHandle<QCPLayer>(made[0])),
+                  "the inset grid cannot join its data layer");
+        QCP_CHECK(axis->setLayer(QCPHandle<QCPLayer>(made[2])),
+                  "the inset axis cannot join its own axes layer");
     }
     return true;
 }

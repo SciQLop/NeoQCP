@@ -27,6 +27,7 @@
 
 #include "../axis/axis.h"
 #include "../core.h"
+#include "../misuse.h"
 #include "../painting/painter.h"
 #include "../plottables/plottable.h"
 #include "../plottables/plottable-colormap.h"
@@ -806,12 +807,14 @@ QCPColorScaleAxisRectPrivate::QCPColorScaleAxisRectPrivate(QCPColorScale* parent
     // axis rect:
     connect(parentColorScale, &QCPLayerable::layerChanged, this, [this](QCPLayer* layer) {
         if (layer)
-            setLayer(QCPHandle<QCPLayer>(layer));
+            QCP_CHECK(setLayer(QCPHandle<QCPLayer>(layer)),
+                      "the colour scale cannot follow its axis rect");
     });
     for (QCPAxis::AxisType type : allAxisTypes)
         connect(parentColorScale, &QCPLayerable::layerChanged, axis(type), [this, type](QCPLayer* layer) {
             if (layer)
-                axis(type)->setLayer(QCPHandle<QCPLayer>(layer));
+                QCP_CHECK(axis(type)->setLayer(QCPHandle<QCPLayer>(layer)),
+                          "the colour scale axis cannot follow it");
         });
 }
 

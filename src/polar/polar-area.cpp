@@ -356,7 +356,8 @@ void QCPPolarArea::parentPlotInitialized(QCustomPlot* parentPlot)
             part->initializeParentPlot(parentPlot);
         if (!part->layer())
             if (const QCPHandle<QCPLayer> current = parentPlot->currentLayer(); current)
-                part->setLayer(current);
+                QCP_CHECK(part->setLayer(current),
+                          "a polar area part cannot join the plot's current layer");
     }
 }
 

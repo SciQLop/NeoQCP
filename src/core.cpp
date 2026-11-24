@@ -1003,7 +1003,8 @@ QCPHandle<QCPOverlay> QCustomPlot::overlay()
         setupPaintBuffers();
 
         mOverlay = new QCPOverlay(this);
-        (void)mOverlay->setLayer(QCPHandle<QCPLayer>(notifLayer));
+        QCP_CHECK(mOverlay->setLayer(QCPHandle<QCPLayer>(notifLayer)),
+                  "the overlay cannot join the notification layer");
         return QCPHandle<QCPOverlay>(mOverlay.data()); // made before the scope delivers
     }
     return QCPHandle<QCPOverlay>(mOverlay.data());
@@ -1946,7 +1947,8 @@ bool QCustomPlot::adoptPlottable(QCPPlottable* plottable, QCPCoordinateSystem* s
     if (const auto* rect = qobject_cast<QCPAxisRect*>(area))
         if (QCPLayer* own = rect->ownDataLayer();
             own && isDefaultOrInsetDataLayer(plottable->layer(), false))
-            (void)plottable->setLayer(QCPHandle<QCPLayer>(own));
+            QCP_CHECK(plottable->setLayer(QCPHandle<QCPLayer>(own)),
+                      "the plottable cannot join its area's data layer");
     return true;
 }
 
@@ -1977,7 +1979,8 @@ void QCustomPlot::followAreaLayer(QCPLayerable* object, const QCPArea* area)
     else if (!isDefaultOrInsetDataLayer(object->layer(), item))
         return;
     if (target && target != object->layer())
-        (void)object->setLayer(QCPHandle<QCPLayer>(target));
+        QCP_CHECK(object->setLayer(QCPHandle<QCPLayer>(target)),
+                  "the object cannot follow its area to that layer");
 }
 
 /*! \internal
@@ -2124,8 +2127,10 @@ bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
     }
     if (!registerItem(item))
         return false;
+    // An inset draws above its parent, its items included.
     if (QCPLayer* own = rect ? rect->ownDataLayer() : nullptr)
-        (void)item->setLayer(QCPHandle<QCPLayer>(own)); // an inset draws above its parent, its items included
+        QCP_CHECK(item->setLayer(QCPHandle<QCPLayer>(own)),
+                  "the item cannot join its inset's data layer");
     item->mRegisteredPlot = this;
     if (rect)
         // re-parents the layerable when the item clips
@@ -5853,7 +5858,7 @@ bool QCustomPlot::registerItem(QCPItem* item)
     // is (a user who removed that layer keeps the current-layer default). An explicit setLayer
     // afterwards still moves them.
     if (const QCPHandle<QCPLayer> annotations = layer(QLatin1String("annotations")))
-        (void)item->setLayer(annotations);
+        QCP_CHECK(item->setLayer(annotations), "the item cannot join the annotations layer");
     else if (!item->layer())
         item->setLayerRaw(mCurrentLayer.get());
     return true;

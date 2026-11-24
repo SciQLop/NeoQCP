@@ -546,7 +546,7 @@ void QCPLayoutElement::parentPlotInitialized(QCustomPlot* parentPlot)
 {
     if (parentPlot && !layer())
         if (const QCPHandle<QCPLayer> current = parentPlot->currentLayer(); current)
-            (void)setLayer(current);
+            QCP_CHECK(setLayer(current), "the element cannot join the plot's current layer");
     for (QCPLayoutElement* el : elements(false))
     {
         if (!el->parentPlot())
@@ -874,7 +874,7 @@ void QCPLayout::adoptElement(QCPLayoutElement* el)
             el->initializeParentPlot(mParentPlot);
         if (mParentPlot && !el->layer())
             if (const QCPHandle<QCPLayer> current = mParentPlot->currentLayer(); current)
-                (void)el->setLayer(current);
+                QCP_CHECK(el->setLayer(current), "the element cannot join the plot's current layer");
         el->layoutChanged();
         if (mParentPlot)
             mParentPlot->layoutAdopted(el);
