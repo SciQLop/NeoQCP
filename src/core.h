@@ -441,7 +441,7 @@ public:
     // plottable groups: one legend row for several plottables (QCPPlottableGroup)
     qcp::HandleFor<QCPPlottableGroup> addPlottableGroup(const QString& name);
     bool removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group);
-    [[nodiscard]] QList<QCPHandle<QCPPlottableGroup>> plottableGroups() const;
+    [[nodiscard]] QList<qcp::HandleFor<QCPPlottableGroup>> plottableGroups() const;
     [[nodiscard]] QList<QCPHandle<QCPPlottable>> selectedPlottables() const;
     template <class PlottableType>
     [[nodiscard]] qcp::HandleFor<PlottableType>
@@ -501,7 +501,7 @@ public:
     Q_INVOKABLE [[nodiscard]] bool removeGraph(int index);
     Q_INVOKABLE int clearGraphs();
     [[nodiscard]] int graphCount() const;
-    [[nodiscard]] QList<QCPHandle<QCPGraph>> selectedGraphs() const;
+    [[nodiscard]] QList<QCPGraphOps<QCPGraph>> selectedGraphs() const;
 
     // item interface:
     [[nodiscard]] qcp::HandleFor<QCPItem> item(int index) const;
@@ -543,7 +543,7 @@ public:
     //! The rect in \a row and \a column of the grid; a cell holding no rect is misuse and an empty
     //! handle.
     [[nodiscard]] qcp::HandleFor<QCPAxisRect> axisRect(int row, int column) const;
-    [[nodiscard]] QList<QCPHandle<QCPAxisRect>> axisRects() const;
+    [[nodiscard]] QList<qcp::HandleFor<QCPAxisRect>> axisRects() const;
     //! The areas of the plot, in layout order: axis rects and polar areas alike.
     [[nodiscard]] QList<QCPHandle<QCPArea>> areas() const;
     [[nodiscard]] QCPHandle<QCPLayoutElement> layoutElementAt(const QPointF& pos) const;
@@ -555,8 +555,8 @@ public:
     //! axis' own rescaleMargin().
     Q_SLOT void rescaleAxes(bool onlyVisiblePlottables, double margin);
 
-    [[nodiscard]] QList<QCPHandle<QCPAxis>> selectedAxes() const;
-    [[nodiscard]] QList<QCPHandle<QCPLegend>> selectedLegends() const;
+    [[nodiscard]] QList<qcp::HandleFor<QCPAxis>> selectedAxes() const;
+    [[nodiscard]] QList<QCPLegendOps<QCPLegend>> selectedLegends() const;
     Q_SLOT void deselectAll();
 
     Q_INVOKABLE [[nodiscard]] bool savePdf(const QString& fileName, int width = 0, int height = 0,

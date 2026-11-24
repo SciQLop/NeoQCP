@@ -423,7 +423,7 @@ public:
     QCPAxisOps<QCPAxis> moveTarget() const;
     /*! \internal \a pixel seen on the move target's rect, at the same fraction of the axis. */
     double pixelOnMoveTarget(double pixel) const;
-    QList<QCPHandle<QCPGraph>> graphs() const;
+    QList<QCPGraphOps<QCPGraph>> graphs() const;
     QList<QCPHandle<QCPItem>> items() const;
 
     static AxisType marginSideToAxisType(QCP::MarginSide side);

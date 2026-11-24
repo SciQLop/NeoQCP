@@ -92,12 +92,12 @@
 
   \see bars(int index)
 */
-QList<QCPHandle<QCPBars>> QCPBarsGroup::bars() const
+QList<QCPBarsOps<QCPBars>> QCPBarsGroup::bars() const
 {
-    QList<QCPHandle<QCPBars>> result;
+    QList<QCPBarsOps<QCPBars>> result;
     result.reserve(mBars.size());
     for (QCPBars* bar : mBars)
-        result.append(QCPHandle<QCPBars>(bar));
+        result.append(QCPBarsOps<QCPBars>(bar));
     return result;
 }
 

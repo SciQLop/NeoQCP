@@ -631,7 +631,8 @@ void TestHandle::pointerListHelper()
 void TestHandle::thePlotHandsOutHandles()
 {
     using Plot = QCustomPlot;
-    // QCustomPlot's getters (inventory §2.1): plain QCPHandle<T>, lists of handles (K1, K5).
+    // QCustomPlot's getters (inventory §2.1): a plain QCPHandle<T> where no fluent one exists,
+    // fluent handles for one object and for a list of one kind (K1, K5).
     static_assert(
         std::is_same_v<decltype(std::declval<Plot&>().plotLayout()), QCPHandle<QCPLayoutGrid>>);
     static_assert(
@@ -644,7 +645,7 @@ void TestHandle::thePlotHandsOutHandles()
     static_assert(
         std::is_same_v<decltype(std::declval<Plot&>().plottable()), qcp::HandleFor<QCPPlottable>>);
     static_assert(std::is_same_v<decltype(std::declval<Plot&>().plottableGroups()),
-                                 QList<QCPHandle<QCPPlottableGroup>>>);
+                                 QList<qcp::HandleFor<QCPPlottableGroup>>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().selectedPlottables()),
                                  QList<QCPHandle<QCPPlottable>>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().plottableAt(QPointF())),
@@ -672,7 +673,7 @@ void TestHandle::thePlotHandsOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().axisRect(0)),
                                  qcp::HandleFor<QCPAxisRect>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().axisRects()),
-                                 QList<QCPHandle<QCPAxisRect>>>);
+                                 QList<qcp::HandleFor<QCPAxisRect>>>);
     static_assert(
         std::is_same_v<decltype(std::declval<const Plot&>().areas()), QList<QCPHandle<QCPArea>>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().layoutElementAt(QPointF())),
@@ -682,9 +683,9 @@ void TestHandle::thePlotHandsOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().axisRectAt(QPointF())),
                                  qcp::HandleFor<QCPAxisRect>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().selectedAxes()),
-                                 QList<QCPHandle<QCPAxis>>>);
+                                 QList<qcp::HandleFor<QCPAxis>>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().selectedLegends()),
-                                 QList<QCPHandle<QCPLegend>>>);
+                                 QList<qcp::HandleFor<QCPLegend>>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().selectionRect()),
                                  QCPHandle<QCPSelectionRect>>);
     static_assert(std::is_same_v<decltype(std::declval<Plot&>().addPlottableGroup(QString())),
@@ -707,7 +708,7 @@ void TestHandle::thePlotHandsOutHandles()
     static_assert(
         std::is_same_v<decltype(std::declval<Plot&>().addGraph()), QCPGraphOps<QCPGraph>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().selectedGraphs()),
-                                 QList<QCPHandle<QCPGraph>>>);
+                                 QList<qcp::HandleFor<QCPGraph>>>);
     static_assert(std::is_same_v<decltype(std::declval<Plot&>().removeGraph(
                                      QCPHandle<QCPGraph>(std::declval<QCPGraph*>()))),
                                  bool>);
@@ -730,6 +731,63 @@ void TestHandle::thePlotHandsOutHandles()
     // (H-7). plotLayout left the surface in 5e (E-11); the axis's constant axisRect is one such
     // property.
     QCOMPARE(plot.xAxis->property("axisRect").value<QCPAxisRect*>(), plot.axisRect().get());
+}
+
+void TestHandle::aSingleKindListChainsThroughItsFluentHandle()
+{
+    // A getter of a list of one kind hands out the same fluent handle as the getter of one object,
+    // so an element chains its own family's setters. A list that mixes kinds (plottables(),
+    // items(), allAxes()) keeps plain handles: no one family's setters apply to every element.
+    QCustomPlot plot;
+    plot.addGraph()->setName("first");
+    plot.addGraph()->setName("second");
+
+    plot.xAxis->graphs().first().setName("renamed");
+    QCOMPARE(plot.graph(0)->name(), QString("renamed"));
+    plot.axisRect()->graphs().last().setName("last");
+    QCOMPARE(plot.graph(1)->name(), QString("last"));
+
+    plot.graph(0)->setData(QVector<double> { 0, 1 }, QVector<double> { 0, 1 });
+    plot.graph(0)->setSelection(QCPDataSelection(QCPDataRange(0, 1)));
+    plot.selectedGraphs().first().setName("selected");
+    QCOMPARE(plot.graph(0)->name(), QString("selected"));
+
+    plot.axisRects().first().setBackground(QBrush(Qt::red));
+    QCOMPARE(plot.axisRect()->backgroundBrush().color(), QColor(Qt::red));
+
+    plot.xAxis->setSelectedParts(QCPAxis::spAxis);
+    plot.selectedAxes().first().setLabel("bottom");
+    QCOMPARE(plot.xAxis->label(), QString("bottom"));
+
+    plot.axisRect()->rangeDragAxes(Qt::Horizontal).first().setLabel("drag");
+    QCOMPARE(plot.xAxis->label(), QString("drag"));
+    plot.axisRect()->rangeZoomAxes(Qt::Horizontal).first().setLabel("zoom");
+    QCOMPARE(plot.xAxis->label(), QString("zoom"));
+
+    plot.legend->setSelectedParts(QCPLegend::spLegendBox);
+    plot.selectedLegends().first().setBorderPen(QPen(Qt::blue));
+    QCOMPARE(plot.legend->borderPen().color(), QColor(Qt::blue));
+
+    const auto group = plot.addPlottableGroup("group");
+    plot.plottableGroups().first().addMember(plot.graph(0));
+    QCOMPARE(group->members().size(), 1);
+
+    QCPBarsGroup* barsGroup = new QCPBarsGroup(&plot);
+    const auto bars = plot.add<QCPBars>();
+    bars->setBarsGroup(QCPHandle<QCPBarsGroup>(barsGroup));
+    barsGroup->bars().first().setWidth(0.5);
+    QCOMPARE(bars->width(), 0.5);
+
+    QCPColorScale* scale = new QCPColorScale(&plot);
+    const auto map = plot.add<QCPColorMap>();
+    map->setColorScale(QCPHandle<QCPColorScale>(scale));
+    scale->colorMaps().first().setInterpolate(true);
+    QVERIFY(map->interpolate());
+
+    QCPPolarArea* area = plot.add<QCPPolarArea>(1, 0).get();
+    QVERIFY(area);
+    area->radialAxes().first().setRange(0, 5);
+    QCOMPARE(area->radialAxis(0)->range().upper, 5.0);
 }
 
 void TestHandle::aDeletedDefaultAxisTestsFalse()
@@ -851,9 +909,9 @@ void TestHandle::theLayoutHandsOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().rangeZoomAxis(Qt::Horizontal)),
                                  QCPAxisOps<QCPAxis>>);
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().rangeDragAxes(Qt::Horizontal)),
-                                 QList<QCPHandle<QCPAxis>>>);
+                                 QList<qcp::HandleFor<QCPAxis>>>);
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().rangeZoomAxes(Qt::Horizontal)),
-                                 QList<QCPHandle<QCPAxis>>>);
+                                 QList<qcp::HandleFor<QCPAxis>>>);
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().axis(QCPAxis::atLeft)),
                                  qcp::HandleFor<QCPAxis>>);
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().xAxis()), qcp::HandleFor<QCPAxis>>);
@@ -874,14 +932,14 @@ void TestHandle::theLayoutHandsOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().plottables()),
                                  QList<QCPHandle<QCPPlottable>>>);
     static_assert(
-        std::is_same_v<decltype(std::declval<Rect&>().graphs()), QList<QCPHandle<QCPGraph>>>);
+        std::is_same_v<decltype(std::declval<Rect&>().graphs()), QList<qcp::HandleFor<QCPGraph>>>);
     static_assert(
         std::is_same_v<decltype(std::declval<Rect&>().items()), QList<QCPHandle<QCPItem>>>);
 
     using Scale = QCPColorScale;
     static_assert(std::is_same_v<decltype(std::declval<Scale&>().axis()), qcp::HandleFor<QCPAxis>>);
     static_assert(std::is_same_v<decltype(std::declval<Scale&>().colorMaps()),
-                                 QList<QCPHandle<QCPColorMap>>>);
+                                 QList<QCPColorMapOps<QCPColorMap>>>);
     static_assert(
         std::is_same_v<decltype(std::declval<Scale&>().users()), QList<QCPHandle<QCPColorMapped>>>);
 
@@ -922,7 +980,7 @@ void TestHandle::theAxesHandOutHandles()
                                  QList<QCPHandle<QCPPlottable>>>);
     // G-3 (5c).
     static_assert(
-        std::is_same_v<decltype(std::declval<Axis&>().graphs()), QList<QCPHandle<QCPGraph>>>);
+        std::is_same_v<decltype(std::declval<Axis&>().graphs()), QList<qcp::HandleFor<QCPGraph>>>);
     static_assert(
         std::is_same_v<decltype(std::declval<Axis&>().items()), QList<QCPHandle<QCPItem>>>);
 
@@ -1005,7 +1063,7 @@ void TestHandle::theSystemsAndPolarHandOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<Polar&>().radialAxis(0)),
                                  QCPPolarAxisRadialOps<QCPPolarAxisRadial>>);
     static_assert(std::is_same_v<decltype(std::declval<Polar&>().radialAxes()),
-                                 QList<QCPHandle<QCPPolarAxisRadial>>>);
+                                 QList<QCPPolarAxisRadialOps<QCPPolarAxisRadial>>>);
     static_assert(
         std::is_same_v<decltype(std::declval<Polar&>().grid()), QCPPolarGridOps<QCPPolarGrid>>);
     // K3.
@@ -1133,7 +1191,7 @@ void TestHandle::thePlottablesHandOutHandles()
     static_assert(
         std::is_same_v<decltype(std::declval<QCPBarsGroup&>().bars(0)), QCPBarsOps<QCPBars>>);
     static_assert(
-        std::is_same_v<decltype(std::declval<QCPBarsGroup&>().bars()), QList<QCPHandle<QCPBars>>>);
+        std::is_same_v<decltype(std::declval<QCPBarsGroup&>().bars()), QList<QCPBarsOps<QCPBars>>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPColorMapped&>().colorScale()),
                                  qcp::HandleFor<QCPColorScale>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPColorMap&>().data()),
@@ -2791,24 +2849,28 @@ void TestHandle::theAxisRectInteractionTakesHandles()
     QCOMPARE(gMisuses, 0);
     rect->setRangeDragAxes(deadAxis, plot.yAxis);
     QCOMPARE(gMisuses, 1);
-    QCOMPARE(rect->rangeDragAxes(Qt::Horizontal), QList<QCPHandle<QCPAxis>> { plot.xAxis });
+    QCOMPARE(qcp::pointers(rect->rangeDragAxes(Qt::Horizontal)),
+             (QList<QCPAxis*> { plot.xAxis.get() }));
 
     rect->setRangeZoomAxes(plot.xAxis, plot.yAxis);
     rect->setRangeZoomAxes(QCPHandle<QCPAxis>(), deadAxis);
     QCOMPARE(gMisuses, 2);
-    QCOMPARE(rect->rangeZoomAxes(Qt::Vertical), QList<QCPHandle<QCPAxis>> { plot.yAxis });
+    QCOMPARE(qcp::pointers(rect->rangeZoomAxes(Qt::Vertical)),
+             (QList<QCPAxis*> { plot.yAxis.get() }));
 
     rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { QCPHandle<QCPAxis>(), plot.xAxis });
     QCOMPARE(gMisuses, 3);
     rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { deadAxis, plot.xAxis });
     QCOMPARE(gMisuses, 4);
-    QCOMPARE(rect->rangeDragAxes(Qt::Horizontal), QList<QCPHandle<QCPAxis>> { plot.xAxis });
+    QCOMPARE(qcp::pointers(rect->rangeDragAxes(Qt::Horizontal)),
+             (QList<QCPAxis*> { plot.xAxis.get() }));
 
     rect->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { plot.xAxis },
                            QList<QCPHandle<QCPAxis>> { deadAxis });
     QCOMPARE(gMisuses, 5);
     QVERIFY(lastWhere().contains(QStringLiteral("setRangeZoomAxes")));
-    QCOMPARE(rect->rangeZoomAxes(Qt::Vertical), QList<QCPHandle<QCPAxis>> { plot.yAxis });
+    QCOMPARE(qcp::pointers(rect->rangeZoomAxes(Qt::Vertical)),
+             (QList<QCPAxis*> { plot.yAxis.get() }));
 
     const int axesBefore = rect.get()->axes().size();
     QVERIFY(!rect->removeAxis(deadAxis));
@@ -2926,14 +2988,18 @@ void TestHandle::aRangeAxisListWithADeadEntryChangesNothing()
 
     rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { plot.yAxis, deadAxis });
     QCOMPARE(gMisuses, 1);
-    QCOMPARE(rect->rangeDragAxes(Qt::Horizontal), QList<QCPHandle<QCPAxis>> { plot.xAxis });
-    QCOMPARE(rect->rangeDragAxes(Qt::Vertical), QList<QCPHandle<QCPAxis>> { plot.yAxis });
+    QCOMPARE(qcp::pointers(rect->rangeDragAxes(Qt::Horizontal)),
+             (QList<QCPAxis*> { plot.xAxis.get() }));
+    QCOMPARE(qcp::pointers(rect->rangeDragAxes(Qt::Vertical)),
+             (QList<QCPAxis*> { plot.yAxis.get() }));
 
     rect->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { plot.xAxis },
                            QList<QCPHandle<QCPAxis>> { plot.yAxis, deadAxis });
     QCOMPARE(gMisuses, 2);
-    QCOMPARE(rect->rangeZoomAxes(Qt::Horizontal), QList<QCPHandle<QCPAxis>> { plot.xAxis });
-    QCOMPARE(rect->rangeZoomAxes(Qt::Vertical), QList<QCPHandle<QCPAxis>> { plot.yAxis });
+    QCOMPARE(qcp::pointers(rect->rangeZoomAxes(Qt::Horizontal)),
+             (QList<QCPAxis*> { plot.xAxis.get() }));
+    QCOMPARE(qcp::pointers(rect->rangeZoomAxes(Qt::Vertical)),
+             (QList<QCPAxis*> { plot.yAxis.get() }));
 }
 
 void TestHandle::aHandleKeepsItsDeadStateThroughACast()
@@ -3026,15 +3092,17 @@ void TestHandle::aRemovedAxisLeavesTheRangeLists()
     QCOMPARE(gMisuses, 0);
 
     QVERIFY(rect->removeAxis(second));
-    QCOMPARE(rect->rangeDragAxes(Qt::Vertical), QList<QCPHandle<QCPAxis>> { plot.yAxis });
-    QCOMPARE(rect->rangeZoomAxes(Qt::Vertical), QList<QCPHandle<QCPAxis>> { plot.yAxis });
+    QCOMPARE(qcp::pointers(rect->rangeDragAxes(Qt::Vertical)),
+             (QList<QCPAxis*> { plot.yAxis.get() }));
+    QCOMPARE(qcp::pointers(rect->rangeZoomAxes(Qt::Vertical)),
+             (QList<QCPAxis*> { plot.yAxis.get() }));
 
-    QList<QCPHandle<QCPAxis>> drag = rect->rangeDragAxes(Qt::Vertical);
-    drag.append(third);
+    const QList<QCPHandle<QCPAxis>> drag { plot.yAxis, third };
     rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { plot.xAxis }, drag);
     QCOMPARE(gMisuses, 0);
-    QCOMPARE(rect->rangeDragAxes(Qt::Vertical), drag);
-    QCOMPARE(rect->rangeDragAxes(Qt::Horizontal), QList<QCPHandle<QCPAxis>> { plot.xAxis });
+    QCOMPARE(qcp::pointers(rect->rangeDragAxes(Qt::Vertical)), qcp::pointers(drag));
+    QCOMPARE(qcp::pointers(rect->rangeDragAxes(Qt::Horizontal)),
+             (QList<QCPAxis*> { plot.xAxis.get() }));
 }
 
 void TestHandle::aDeletedAxisLeavesNoRangeAxis()
@@ -3049,13 +3117,16 @@ void TestHandle::aDeletedAxisLeavesNoRangeAxis()
     QCOMPARE(gMisuses, 0);
 
     delete second.get(); // not removeAxis: every delete takes the shared path
-    QCOMPARE(rect->rangeDragAxes(Qt::Vertical), QList<QCPHandle<QCPAxis>> { plot.yAxis });
-    QCOMPARE(rect->rangeZoomAxes(Qt::Vertical), (QList<QCPHandle<QCPAxis>> { plot.yAxis, third }));
+    QCOMPARE(qcp::pointers(rect->rangeDragAxes(Qt::Vertical)),
+             (QList<QCPAxis*> { plot.yAxis.get() }));
+    QCOMPARE(qcp::pointers(rect->rangeZoomAxes(Qt::Vertical)),
+             (QList<QCPAxis*> { plot.yAxis.get(), third.get() }));
     QCOMPARE(rect->rangeDragAxis(Qt::Vertical).get(), plot.yAxis.get());
 
     rect->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { plot.yAxis, third });
     QCOMPARE(gMisuses, 0);
-    QCOMPARE(rect->rangeDragAxes(Qt::Vertical), (QList<QCPHandle<QCPAxis>> { plot.yAxis, third }));
+    QCOMPARE(qcp::pointers(rect->rangeDragAxes(Qt::Vertical)),
+             (QList<QCPAxis*> { plot.yAxis.get(), third.get() }));
 
     QCustomPlot fresh;
     fresh.resize(200, 200);
@@ -3617,8 +3688,8 @@ void TestHandle::aLayoutTakesElementOwnership()
     QCPHandle<QCPLayoutElement> deadElement;
     {
         const auto other = std::make_unique<QCustomPlot>();
-        deadElement =
-            other->plotLayout()->addElement(0, 1, std::make_unique<QCPTextElement>(other.get(), "b"));
+        deadElement = other->plotLayout()->addElement(
+            0, 1, std::make_unique<QCPTextElement>(other.get(), "b"));
     }
     QVERIFY(!deadElement);
 
@@ -3666,12 +3737,12 @@ void TestHandle::aLayoutTakesElementOwnership()
 
     const QCPHandle<QCPLayoutInset> inset = plot.axisRect()->insetLayout();
     const int insetBefore = inset->elementCount(); // the plot's legend already sits there
-    const auto first =
-        inset->addElement(std::make_unique<QCPTextElement>(&plot, "d"), Qt::AlignRight);
+    const auto first
+        = inset->addElement(std::make_unique<QCPTextElement>(&plot, "d"), Qt::AlignRight);
     QVERIFY(first);
     QCOMPARE(inset->elementCount(), insetBefore + 1);
-    const auto second =
-        inset->addElement(std::make_unique<QCPTextElement>(&plot, "e"), QRectF(1, 2, 3, 4));
+    const auto second
+        = inset->addElement(std::make_unique<QCPTextElement>(&plot, "e"), QRectF(1, 2, 3, 4));
     QVERIFY(second);
     QCOMPARE(inset->elementCount(), insetBefore + 2);
     QVERIFY(!inset->addElement(std::unique_ptr<QCPLayoutElement>(), Qt::AlignLeft));
@@ -3705,8 +3776,8 @@ void TestHandle::aLegendItemLookupNeedsALiveItem()
     for (int i = 0; i < 3; ++i)
     {
         const QCPHandle<QCPGraph> graph = plot.add<QCPGraph>();
-        QVERIFY(legend->addItem(
-            std::make_unique<QCPPlottableLegendItem>(legend.get(), graph.get())));
+        QVERIFY(
+            legend->addItem(std::make_unique<QCPPlottableLegendItem>(legend.get(), graph.get())));
     }
     QCOMPARE(legend->itemCount(), 4); // three rows, and the empty cell they leave
     QVERIFY2(!legend->element(1, 1), "the fourth cell stays empty");
@@ -3779,10 +3850,10 @@ void TestHandle::aRefusalNamesTheRightThing()
 
     auto* const area = new QCPPolarArea(&plot);
     plot.plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(area));
-    const QCPHandle<QCPColorScale> liveScale =
-        plot.plotLayout()
-            ->addElement(2, 0, std::make_unique<QCPColorScale>(&plot))
-            .as<QCPColorScale>();
+    const QCPHandle<QCPColorScale> liveScale
+        = plot.plotLayout()
+              ->addElement(2, 0, std::make_unique<QCPColorScale>(&plot))
+              .as<QCPColorScale>();
     QVERIFY(liveScale);
 
     const QCPHandle<QCPGraph> graph = plot.add<QCPGraph>();
@@ -3802,10 +3873,10 @@ void TestHandle::anElementCannotBeMovedIntoItsOwnSubtree()
 {
     QCustomPlot plot;
     plot.setAutoAddPlottableToLegend(false);
-    const QCPHandle<QCPAxisRect> rect =
-        plot.plotLayout()
-            ->addElement(1, 0, std::make_unique<QCPAxisRect>(&plot, false))
-            .as<QCPAxisRect>();
+    const QCPHandle<QCPAxisRect> rect
+        = plot.plotLayout()
+              ->addElement(1, 0, std::make_unique<QCPAxisRect>(&plot, false))
+              .as<QCPAxisRect>();
     QVERIFY(rect);
     const QCPHandle<QCPLayoutInset> inset = rect->insetLayout();
     const int insetsBefore = inset->elementCount();
@@ -3859,8 +3930,8 @@ void TestHandle::aMoveNeedsAnElementOfThisPlot()
     QCOMPARE(gMisuses, 1);
     QVERIFY2(plotless, "and it is not deleted either");
 
-    const QCPHandle<QCPAxisRect> spare =
-        grid->addElement(2, 0, std::make_unique<QCPAxisRect>(&plot, false)).as<QCPAxisRect>();
+    const QCPHandle<QCPAxisRect> spare
+        = grid->addElement(2, 0, std::make_unique<QCPAxisRect>(&plot, false)).as<QCPAxisRect>();
     std::unique_ptr<QCPLayoutElement> taken = grid->take(spare);
     QVERIFY(taken);
     QCOMPARE(taken->parent(), nullptr);
@@ -3888,10 +3959,10 @@ void TestHandle::aClearedMemberReadsUnset()
     QVERIFY2(bars->dataPlottable().isUnset(), "a cleared data plottable is unset, not dead");
     QCOMPARE(gMisuses, 0);
 
-    const QCPHandle<QCPAxisRect> spare =
-        plot.plotLayout()
-            ->addElement(2, 0, std::make_unique<QCPAxisRect>(&plot, false))
-            .as<QCPAxisRect>();
+    const QCPHandle<QCPAxisRect> spare
+        = plot.plotLayout()
+              ->addElement(2, 0, std::make_unique<QCPAxisRect>(&plot, false))
+              .as<QCPAxisRect>();
     const QCPHandle<QCPItemLine> line = plot.add<QCPItemLine>();
     line->setClipArea(spare);
     QVERIFY(plot.plotLayout()->remove(spare));
@@ -3953,8 +4024,10 @@ void TestHandle::aUniquePtrMoveCannotMakeAnElementItsOwnAncestor()
     QVERIFY2(!innerWatch, "and the layout it held with it");
 
     QCustomPlot plot;
-    const QCPHandle<QCPLayoutGrid> holder =
-        plot.plotLayout()->addElement(1, 0, std::make_unique<QCPLayoutGrid>()).as<QCPLayoutGrid>();
+    const QCPHandle<QCPLayoutGrid> holder
+        = plot.plotLayout()
+              ->addElement(1, 0, std::make_unique<QCPLayoutGrid>())
+              .as<QCPLayoutGrid>();
     QVERIFY(holder);
     auto sub = std::make_unique<QCPLayoutGrid>();
     QCPLayoutGrid* const subRaw = sub.get();

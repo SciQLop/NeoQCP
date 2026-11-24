@@ -195,8 +195,8 @@ public:
 
     QCPAxisOps<QCPAxis> rangeDragAxis(Qt::Orientation orientation);
     QCPAxisOps<QCPAxis> rangeZoomAxis(Qt::Orientation orientation);
-    QList<QCPHandle<QCPAxis>> rangeDragAxes(Qt::Orientation orientation);
-    QList<QCPHandle<QCPAxis>> rangeZoomAxes(Qt::Orientation orientation);
+    QList<qcp::HandleFor<QCPAxis>> rangeDragAxes(Qt::Orientation orientation);
+    QList<qcp::HandleFor<QCPAxis>> rangeZoomAxes(Qt::Orientation orientation);
     double rangeZoomFactor(Qt::Orientation orientation);
 
     // setters:
@@ -313,7 +313,7 @@ public:
     // ones and show no tick labels. \a options takes the ticks or the grid away.
     void setFrame(QCPFrameOptions options = { });
     QList<QCPHandle<QCPPlottable>> plottables() const;
-    QList<QCPHandle<QCPGraph>> graphs() const;
+    QList<QCPGraphOps<QCPGraph>> graphs() const;
     QList<QCPHandle<QCPItem>> items() const;
     //! The colour scale this rect owns and places in its margin, made on first call. It is visible
     //! exactly while a plottable colours through it. A plottable given its own scale, or none,

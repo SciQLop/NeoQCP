@@ -21,6 +21,7 @@ private slots:
     void aHandleTakesPartInTheAmbiguityMatrix();
     void pointerListHelper();
     void thePlotHandsOutHandles();
+    void aSingleKindListChainsThroughItsFluentHandle();
     void aDeletedDefaultAxisTestsFalse();
     void aDeletedLegendTestsFalse();
     void addGraphReturnsTheSameHandleAsAdd();

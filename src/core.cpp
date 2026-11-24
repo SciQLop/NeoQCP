@@ -2270,12 +2270,12 @@ int QCustomPlot::plottableCount() const
 
   \see setInteractions, QCPPlottable::setSelectable, QCPPlottable::setSelection
 */
-QList<QCPHandle<QCPPlottableGroup>> QCustomPlot::plottableGroups() const
+QList<qcp::HandleFor<QCPPlottableGroup>> QCustomPlot::plottableGroups() const
 {
-    QList<QCPHandle<QCPPlottableGroup>> result;
+    QList<qcp::HandleFor<QCPPlottableGroup>> result;
     result.reserve(mPlottableGroups.size());
     for (QCPPlottableGroup* group : mPlottableGroups)
-        result.append(QCPHandle<QCPPlottableGroup>(group));
+        result.append(qcp::HandleFor<QCPPlottableGroup>(group));
     return result;
 }
 
@@ -2467,13 +2467,13 @@ int QCustomPlot::graphCount() const
   \see setInteractions, selectedPlottables, QCPPlottable::setSelectable,
   QCPPlottable::setSelection
 */
-QList<QCPHandle<QCPGraph>> QCustomPlot::selectedGraphs() const
+QList<QCPGraphOps<QCPGraph>> QCustomPlot::selectedGraphs() const
 {
-    QList<QCPHandle<QCPGraph>> result;
+    QList<QCPGraphOps<QCPGraph>> result;
     for (QCPGraph* graph : mGraphs)
     {
         if (graph->selected())
-            result.append(QCPHandle<QCPGraph>(graph));
+            result.append(QCPGraphOps<QCPGraph>(graph));
     }
     return result;
 }
@@ -3070,13 +3070,13 @@ qcp::HandleFor<QCPAxisRect> QCustomPlot::axisRect(int row, int column) const
 
   \see axisRectCount, axisRect, axisRect(int, int), QCPLayoutGrid::setFillOrder
 */
-QList<QCPHandle<QCPAxisRect>> QCustomPlot::axisRects() const
+QList<qcp::HandleFor<QCPAxisRect>> QCustomPlot::axisRects() const
 {
-    QList<QCPHandle<QCPAxisRect>> result;
+    QList<qcp::HandleFor<QCPAxisRect>> result;
     const QList<QCPAxisRect*> rawRects = axisRectsRaw();
     result.reserve(rawRects.size());
     for (QCPAxisRect* rect : rawRects)
-        result.append(QCPHandle<QCPAxisRect>(rect));
+        result.append(qcp::HandleFor<QCPAxisRect>(rect));
     return result;
 }
 
@@ -3230,13 +3230,13 @@ QCPAxisRect* QCustomPlot::axisRectAtRaw(const QPointF& pos) const
   \see selectedPlottables, selectedLegends, setInteractions, QCPAxis::setSelectedParts,
   QCPAxis::setSelectableParts
 */
-QList<QCPHandle<QCPAxis>> QCustomPlot::selectedAxes() const
+QList<qcp::HandleFor<QCPAxis>> QCustomPlot::selectedAxes() const
 {
-    QList<QCPHandle<QCPAxis>> result;
+    QList<qcp::HandleFor<QCPAxis>> result;
     for (QCPAxisRect* rect : axisRectsRaw())
         for (QCPAxis* axis : rect->axes())
             if (axis->selectedParts() != QCPAxis::spNone)
-                result.append(QCPHandle<QCPAxis>(axis));
+                result.append(qcp::HandleFor<QCPAxis>(axis));
     return result;
 }
 
@@ -3247,9 +3247,9 @@ QList<QCPHandle<QCPAxis>> QCustomPlot::selectedAxes() const
   \see selectedPlottables, selectedAxes, setInteractions, QCPLegend::setSelectedParts,
   QCPLegend::setSelectableParts, QCPLegend::selectedItems
 */
-QList<QCPHandle<QCPLegend>> QCustomPlot::selectedLegends() const
+QList<QCPLegendOps<QCPLegend>> QCustomPlot::selectedLegends() const
 {
-    QList<QCPHandle<QCPLegend>> result;
+    QList<QCPLegendOps<QCPLegend>> result;
 
     QStack<QCPLayoutElement*> elementStack;
     if (mPlotLayout)
@@ -3265,7 +3265,7 @@ QList<QCPHandle<QCPLegend>> QCustomPlot::selectedLegends() const
                 if (QCPLegend* leg = qobject_cast<QCPLegend*>(subElement))
                 {
                     if (leg->selectedParts() != QCPLegend::spNone)
-                        result.append(QCPHandle<QCPLegend>(leg));
+                        result.append(QCPLegendOps<QCPLegend>(leg));
                 }
             }
         }

@@ -69,7 +69,7 @@ public:
 
     QCPPolarAxisRadialOps<QCPPolarAxisRadial> radialAxis(int index = 0) const;
 
-    QList<QCPHandle<QCPPolarAxisRadial>> radialAxes() const;
+    QList<QCPPolarAxisRadialOps<QCPPolarAxisRadial>> radialAxes() const;
 
     QCPPolarGridOps<QCPPolarGrid> grid() const;
 

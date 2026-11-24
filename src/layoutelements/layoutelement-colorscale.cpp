@@ -561,12 +561,12 @@ void QCPColorScale::setRangeZoom(bool enabled)
 /*!
   Returns a list of all the color maps associated with this color scale.
 */
-QList<QCPHandle<QCPColorMap>> QCPColorScale::colorMaps() const
+QList<QCPColorMapOps<QCPColorMap>> QCPColorScale::colorMaps() const
 {
-    QList<QCPHandle<QCPColorMap>> result;
+    QList<QCPColorMapOps<QCPColorMap>> result;
     for (auto* user : mUsers)
         if (auto* cm = qobject_cast<QCPColorMap*>(user))
-            result.append(QCPHandle<QCPColorMap>(cm));
+            result.append(QCPColorMapOps<QCPColorMap>(cm));
     return result;
 }
 

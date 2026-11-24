@@ -1891,16 +1891,16 @@ QCPAxis::SelectablePart QCPAxis::getPartAt(const QPointF& pos) const
 
   \see plottables, items
 */
-QList<QCPHandle<QCPGraph>> QCPAxis::graphs() const
+QList<QCPGraphOps<QCPGraph>> QCPAxis::graphs() const
 {
-    QList<QCPHandle<QCPGraph>> result;
+    QList<QCPGraphOps<QCPGraph>> result;
     if (!mParentPlot)
         return result;
 
     for (QCPGraph* graph : mParentPlot->mGraphs)
     {
         if (graph->system() && graph->system()->usesAxis(this))
-            result.append(QCPHandle<QCPGraph>(graph));
+            result.append(QCPGraphOps<QCPGraph>(graph));
     }
     return result;
 }

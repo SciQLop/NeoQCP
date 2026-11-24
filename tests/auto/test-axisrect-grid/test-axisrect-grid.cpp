@@ -73,7 +73,7 @@ void TestAxisRectGrid::aGridKeepsTheFirstRect()
     QCOMPARE(first->graphs().size(), 1);
     QCOMPARE(first->graphs().first().get(), graph);
 
-    const QList<QCPHandle<QCPAxisRect>> rects = mPlot->axisRects();
+    const auto rects = mPlot->axisRects();
     QCOMPARE(rects.size(), 6);
     QVERIFY(rects.at(4) == mPlot->axisRect(1, 1));
 
@@ -96,8 +96,8 @@ void TestAxisRectGrid::aGridKeepsTheFirstRect()
     }
 
     auto* const inset = new QCPAxisRect(mPlot, true);
-    first->insetLayout()->addElement(
-        std::unique_ptr<QCPAxisRect>(inset), QRectF(0.1, 0.1, 0.3, 0.3));
+    first->insetLayout()->addElement(std::unique_ptr<QCPAxisRect>(inset),
+                                     QRectF(0.1, 0.1, 0.3, 0.3));
     QCOMPARE(first->insetLayout()->elementCount(), 2); // the legend and the added rect
     QCOMPARE(mPlot->axisRectCount(), 7);
     QCOMPARE(mPlot->axisRects().size(), 7);
@@ -140,8 +140,8 @@ void TestAxisRectGrid::aSecondCallGrowsAndShrinks()
                          std::vector<double> { 0.0, 1.0, 2.0, 3.0 });
     const QCPHandle<QCPColorScale> scale = rect->colorScale();
     auto* const insetRect = new QCPAxisRect(mPlot, true);
-    rect->insetLayout()->addElement(
-        std::unique_ptr<QCPAxisRect>(insetRect), QRectF(0.1, 0.1, 0.4, 0.4));
+    rect->insetLayout()->addElement(std::unique_ptr<QCPAxisRect>(insetRect),
+                                    QRectF(0.1, 0.1, 0.4, 0.4));
     const QCPHandle<QCPAxisRect> inset(insetRect);
     const QCPHandle<QCPGraph> insetGraph
         = inset->add<QCPGraph>(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.0, 1.0 });
@@ -210,9 +210,9 @@ void TestAxisRectGrid::aSlotDeletingDroppedContentsIsSafe()
             [this, &second, &survivor]
             {
                 if (second)
-                    mPlot->removePlottable( second );
+                    mPlot->removePlottable(second);
                 if (survivor)
-                    mPlot->removePlottable( survivor );
+                    mPlot->removePlottable(survivor);
             });
 
     mPlot->setAxisRectGrid(1, 1);
@@ -311,8 +311,8 @@ void TestAxisRectGrid::aDestroyedSlotMayDeleteTheDroppedRect()
 {
     mPlot->setAxisRectGrid(2, 1);
     QCPHandle<QCPAxisRect> dropped = mPlot->axisRect(1, 0);
-    const QCPHandle<QCPGraph> graph
-        = dropped->add<QCPGraph>(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.0, 1.0 });
+    const QCPHandle<QCPGraph> graph = dropped->add<QCPGraph>(std::vector<double> { 0.0, 1.0 },
+                                                             std::vector<double> { 0.0, 1.0 });
     QVERIFY(graph);
     connect(graph.get(), &QObject::destroyed, mPlot, [dropped]() mutable { dropped.remove(); });
 
@@ -462,7 +462,7 @@ void TestAxisRectGrid::shareXLinksEachColumn()
     mPlot->axisRect(0, 0)->xAxis()->setRange(3, 7);
     QCOMPARE(mPlot->axisRect(1, 0)->xAxis()->range(), QCPRange(3, 7));
     QVERIFY(mPlot->axisRect(1, 1)->xAxis()->range() != QCPRange(3, 7)); // columns are independent
-    QVERIFY(mPlot->axisRect(0, 0)->yAxis()->linkSource() == nullptr);   // y is not shared
+    QVERIFY(mPlot->axisRect(0, 0)->yAxis()->linkSource() == nullptr); // y is not shared
     QCOMPARE(gMisuses, 0);
 }
 
@@ -519,7 +519,8 @@ void TestAxisRectGrid::dragAndZoomMoveTheColumn()
     QCoreApplication::sendEvent(mPlot, &wheel);
     QVERIFY(bottom->xAxis()->range() != beforeZoom);
     QCOMPARE(top->xAxis()->range(), bottom->xAxis()->range());
-    QVERIFY(std::isfinite(top->xAxis()->range().lower) && std::isfinite(top->xAxis()->range().upper));
+    QVERIFY(std::isfinite(top->xAxis()->range().lower)
+            && std::isfinite(top->xAxis()->range().upper));
 }
 
 void TestAxisRectGrid::aSecondCallReshares()
@@ -653,8 +654,8 @@ void TestAxisRectGrid::unsharingKeepsALinkTheUserMade()
     QCPAxisRect* top = mPlot->axisRect(0, 0).get();
     QCPAxis* x = top->xAxis().get();
     QCPAxis* units = top->axis(QCPAxis::atTop).get();
-    x->linkTo(QCPHandle<QCPAxis>(units), [](double v) { return 2 * v; },
-              [](double v) { return v / 2; });
+    x->linkTo(
+        QCPHandle<QCPAxis>(units), [](double v) { return 2 * v; }, [](double v) { return v / 2; });
     mPlot->setAxisRectGrid(2, 1);
     QCOMPARE(x->linkSource(), units);
 }
@@ -695,7 +696,8 @@ void TestAxisRectGrid::aLegendWithNoKeptCellGoesWithItsDroppedRect()
                                                          Qt::AlignRight | Qt::AlignTop));
     QCOMPARE(legend->layout(), dropped->insetLayout().get());
 
-    QVERIFY(mPlot->plotLayout()->removeAt(0)); // the kept cell goes: there is no home to rescue into
+    QVERIFY(
+        mPlot->plotLayout()->removeAt(0)); // the kept cell goes: there is no home to rescue into
     const int before = gMisuses;
     mPlot->setAxisRectGrid(1, 1);
 

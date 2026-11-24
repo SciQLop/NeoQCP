@@ -1124,14 +1124,14 @@ QList<QCPHandle<QCPPlottable>> QCPAxisRect::plottables() const
 
   \see plottables, items
 */
-QList<QCPHandle<QCPGraph>> QCPAxisRect::graphs() const
+QList<QCPGraphOps<QCPGraph>> QCPAxisRect::graphs() const
 {
     // Note: don't append all QCPAxis::graphs() into a list, because we might get duplicate entries
-    QList<QCPHandle<QCPGraph>> result;
+    QList<QCPGraphOps<QCPGraph>> result;
     for (QCPGraph* graph : mParentPlot->mGraphs)
     {
         if (graph->system() && graph->system()->area() == this)
-            result.append(QCPHandle<QCPGraph>(graph));
+            result.append(QCPGraphOps<QCPGraph>(graph));
     }
     return result;
 }
@@ -1718,14 +1718,27 @@ QCPAxisOps<QCPAxis> QCPAxisRect::rangeZoomAxis(Qt::Orientation orientation)
                           : qcp::makeHandle<QCPAxisOps<QCPAxis>>(axes.first());
 }
 
+namespace
+{
+// A list of one kind hands out the fluent handle, like the getter of one axis does.
+QList<qcp::HandleFor<QCPAxis>> fluentAxes(const QList<QCPHandle<QCPAxis>>& axes)
+{
+    QList<qcp::HandleFor<QCPAxis>> result;
+    result.reserve(axes.size());
+    for (const QCPHandle<QCPAxis>& axis : axes)
+        result.append(qcp::makeHandle<qcp::HandleFor<QCPAxis>>(axis));
+    return result;
+}
+} // namespace
+
 /*!
   Returns all range drag axes of the \a orientation provided.
 
   \see rangeZoomAxis, setRangeZoomAxes
 */
-QList<QCPHandle<QCPAxis>> QCPAxisRect::rangeDragAxes(Qt::Orientation orientation)
+QList<qcp::HandleFor<QCPAxis>> QCPAxisRect::rangeDragAxes(Qt::Orientation orientation)
 {
-    return rangeAxes(true, orientation);
+    return fluentAxes(rangeAxes(true, orientation));
 }
 
 /*!
@@ -1733,9 +1746,9 @@ QList<QCPHandle<QCPAxis>> QCPAxisRect::rangeDragAxes(Qt::Orientation orientation
 
   \see rangeDragAxis, setRangeDragAxes
 */
-QList<QCPHandle<QCPAxis>> QCPAxisRect::rangeZoomAxes(Qt::Orientation orientation)
+QList<qcp::HandleFor<QCPAxis>> QCPAxisRect::rangeZoomAxes(Qt::Orientation orientation)
 {
-    return rangeAxes(false, orientation);
+    return fluentAxes(rangeAxes(false, orientation));
 }
 
 /*! \internal

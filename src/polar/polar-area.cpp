@@ -157,12 +157,12 @@ QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::radialAxis(int index) co
     return { };
 }
 
-QList<QCPHandle<QCPPolarAxisRadial>> QCPPolarArea::radialAxes() const
+QList<QCPPolarAxisRadialOps<QCPPolarAxisRadial>> QCPPolarArea::radialAxes() const
 {
-    QList<QCPHandle<QCPPolarAxisRadial>> result;
+    QList<QCPPolarAxisRadialOps<QCPPolarAxisRadial>> result;
     result.reserve(mRadialAxes.size());
     for (QCPPolarAxisRadial* axis : mRadialAxes)
-        result.append(QCPHandle<QCPPolarAxisRadial>(axis));
+        result.append(QCPPolarAxisRadialOps<QCPPolarAxisRadial>(axis));
     return result;
 }
 

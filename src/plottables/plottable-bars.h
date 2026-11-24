@@ -80,7 +80,7 @@ public:
 
     // non-virtual methods:
     //! Out of line: QCPBars is only forward-declared above this class.
-    [[nodiscard]] QList<QCPHandle<QCPBars>> bars() const;
+    [[nodiscard]] QList<QCPBarsOps<QCPBars>> bars() const;
 
     [[nodiscard]] QCPBarsOps<QCPBars> bars(int index) const;
 

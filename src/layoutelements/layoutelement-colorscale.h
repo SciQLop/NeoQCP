@@ -118,7 +118,7 @@ public:
     void setRangeZoom(bool enabled);
 
     // non-property methods:
-    QList<QCPHandle<QCPColorMap>> colorMaps() const;
+    QList<QCPColorMapOps<QCPColorMap>> colorMaps() const;
 
     //! Every plottable that takes its gradient, range and data scale from this scale.
     QList<QCPHandle<QCPColorMapped>> users() const;
