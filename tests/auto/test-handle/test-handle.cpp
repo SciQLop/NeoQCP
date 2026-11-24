@@ -4307,6 +4307,24 @@ void TestHandle::aTakenLegendComesBackOnTheLegendLayer()
     QCOMPARE(row->layer().get(), plot.layer(QLatin1String("legend")).get());
 }
 
+void TestHandle::aPlotLessLegendRowIsQuiet()
+{
+    QCustomPlot host;
+    const QCPHandle<QCPGraph> graph = host.addGraph();
+
+    gDebugMessages = 0;
+    const QtMessageHandler previous = qInstallMessageHandler(countDebug);
+    auto legend = std::make_unique<QCPLegend>();
+    QCPLegend* const legendRaw = legend.get();
+    QVERIFY(legend->addItem(std::make_unique<QCPPlottableLegendItem>(legendRaw, graph)));
+    qInstallMessageHandler(previous);
+    QCOMPARE(gDebugMessages, 0);
+
+    // Its layer waits for the plot: the row lands where a fresh legend's rows do.
+    QVERIFY(host.plotLayout()->addElement(1, 0, std::move(legend)));
+    QCOMPARE(legendRaw->item(0)->layer().get(), host.layer(QLatin1String("legend")).get());
+}
+
 void TestHandle::aUniquePtrMoveCannotMakeAnElementItsOwnAncestor()
 {
     gMisuses = 0;

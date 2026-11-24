@@ -119,7 +119,9 @@ QCPLegendItem::QCPLegendItem(QCPLegend* parent)
         , mSelectable(true)
         , mSelected(false)
 {
-    setLayer(QLatin1String("legend"));
+    // A plot-less row waits for its plot: parentPlotInitialized() puts it where a fresh row lands.
+    if (mParentPlot)
+        setLayer(QLatin1String("legend"));
     setMargins(QMargins(0, 0, 0, 0));
 }
 
