@@ -71,8 +71,9 @@ void TestPlottableGroup::doubleClickOnTheRowIsReportedOnce()
     emit mPlot->legendDoubleClick(mPlot->legend, groupRow(), nullptr);
     QCOMPARE(spy.count(), 1);
 
-    emit mPlot->legendDoubleClick(mPlot->legend, mPlot->legend->itemWithPlottable(outside),
-                                  nullptr);
+    emit mPlot->legendDoubleClick(
+        mPlot->legend, mPlot->legend->itemWithPlottable(QCPHandle<QCPPlottable>(outside)),
+        nullptr);
     QCOMPARE(spy.count(), 1);
 }
 
@@ -142,7 +143,7 @@ void TestPlottableGroup::removingTheGroupGivesRowsBack()
     QVERIFY(mPlot->removePlottableGroup(QCPHandle<QCPPlottableGroup>(group)));
     QVERIFY(!groupRow());
     QCOMPARE(plottableRows(), 1);
-    QVERIFY(mPlot->legend->hasItemWithPlottable(a));
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(a)));
     QCOMPARE(a->group(), nullptr);
     QVERIFY(mPlot->plottableGroups().isEmpty());
 }
@@ -473,7 +474,8 @@ void TestPlottableGroup::financialAndErrorBarIconsShowInTheGroupRow()
             const QImage image = plot.toPixmap(400, 300).toImage(); // lays the legend out first
             return image.copy(QRect(row->rect().topLeft(), iconSize));
         };
-        const QImage own = iconAt(plot.legend->itemWithPlottable(plottable));
+        const QImage own
+            = iconAt(plot.legend->itemWithPlottable(QCPHandle<QCPPlottable>(plottable)));
 
         QCPPlottableGroup* group = plot.addPlottableGroup("member");
         QVERIFY(group->addMember(QCPHandle<QCPPlottable>(plottable)));

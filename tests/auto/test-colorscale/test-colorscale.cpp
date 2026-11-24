@@ -5,7 +5,10 @@ namespace
 // A 2x2 map whose values span [zMin, zMax].
 QCPColorMap* mapWithRange(QCPAxis* keyAxis, QCPAxis* valueAxis, double zMin, double zMax)
 {
-    auto* map = keyAxis->axisRect()->add<QCPColorMap>(keyAxis, valueAxis).get();
+    auto* map = keyAxis->axisRect()
+                    ->add<QCPColorMap>(QCPHandle<QCPAxis>(keyAxis),
+                                        QCPHandle<QCPAxis>(valueAxis))
+                    .get();
     map->data()->setSize(2, 2);
     map->data()->setCell(0, 0, zMin);
     map->data()->setCell(1, 0, zMin);

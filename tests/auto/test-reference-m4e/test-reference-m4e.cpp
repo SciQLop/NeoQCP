@@ -74,8 +74,8 @@ QImage errorBarsScene(bool verticalKey, bool logValue, bool selected, bool legen
     return render(
         [=](QCustomPlot& plot)
         {
-            QCPAxis* key = verticalKey ? plot.yAxis : plot.xAxis;
-            QCPAxis* value = verticalKey ? plot.xAxis : plot.yAxis;
+            QCPHandle<QCPAxis> key = verticalKey ? plot.yAxis : plot.xAxis;
+            QCPHandle<QCPAxis> value = verticalKey ? plot.xAxis : plot.yAxis;
             key->setRange(0, 6);
             value->setRange(logValue ? 0.5 : -1, logValue ? 10 : 1.5);
             auto* graph = key->axisRect()->add<QCPGraph>(key, value).get();
@@ -112,8 +112,8 @@ QImage financialScene(bool ohlc, bool verticalKey, bool logValue, bool selected,
     return render(
         [=](QCustomPlot& plot)
         {
-            QCPAxis* key = verticalKey ? plot.yAxis : plot.xAxis;
-            QCPAxis* value = verticalKey ? plot.xAxis : plot.yAxis;
+            QCPHandle<QCPAxis> key = verticalKey ? plot.yAxis : plot.xAxis;
+            QCPHandle<QCPAxis> value = verticalKey ? plot.xAxis : plot.yAxis;
             key->setRange(0, 7);
             value->setRange(logValue ? 1 : 0, 10);
             auto* financial = key->axisRect()->add<QCPFinancial>(key, value).get();
@@ -156,8 +156,8 @@ QImage statisticalBoxScene(bool verticalKey, bool selected, bool legend, bool lo
     return render(
         [=](QCustomPlot& plot)
         {
-            QCPAxis* key = verticalKey ? plot.yAxis : plot.xAxis;
-            QCPAxis* value = verticalKey ? plot.xAxis : plot.yAxis;
+            QCPHandle<QCPAxis> key = verticalKey ? plot.yAxis : plot.xAxis;
+            QCPHandle<QCPAxis> value = verticalKey ? plot.xAxis : plot.yAxis;
             key->setRange(0, 4);
             value->setRange(logValue ? 0.1 : 0, 10);
             auto* box = key->axisRect()->add<QCPStatisticalBox>(key, value).get();
@@ -593,8 +593,8 @@ QImage userSystemMultiGraphScene()
             rect->setShear(0.5);
             QFont font = qcp::test::referenceFont();
             font.setPixelSize(10);
-            QCPAxis* key = rect->axis(QCPAxis::atBottom);
-            QCPAxis* value = rect->axis(QCPAxis::atLeft);
+            QCPHandle<QCPAxis> key = rect->axis(QCPAxis::atBottom);
+            QCPHandle<QCPAxis> value = rect->axis(QCPAxis::atLeft);
             key->setRange(0, 10);
             value->setRange(0, 10);
             for (QCPAxis* axis : rect->axes())
@@ -639,8 +639,8 @@ QImage userSystemSkewScene()
             rect->setShear(0.5);
             QFont font = qcp::test::referenceFont();
             font.setPixelSize(10);
-            QCPAxis* key = rect->axis(QCPAxis::atBottom);
-            QCPAxis* value = rect->axis(QCPAxis::atLeft);
+            QCPHandle<QCPAxis> key = rect->axis(QCPAxis::atBottom);
+            QCPHandle<QCPAxis> value = rect->axis(QCPAxis::atLeft);
             key->setRange(0, 10);
             value->setRange(0, 10);
             for (QCPAxis* axis : rect->axes())

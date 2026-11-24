@@ -526,7 +526,8 @@ void TestQCPBars::aBarLeavingItsSystemLeavesItsStackAndGroup()
 
     QCPAxis* otherKey = rect2->axis(QCPAxis::atBottom);
     QCPAxis* otherValue = rect2->axis(QCPAxis::atLeft);
-    upper->setSystem(QCPHandle<QCPCoordinateSystem>(rect2->system(otherKey, otherValue)));
+    upper->setSystem(QCPHandle<QCPCoordinateSystem>(
+        rect2->system(QCPHandle<QCPAxisBase>(otherKey), QCPHandle<QCPAxisBase>(otherValue))));
 
     // The stack and the group were the old system's: the bar left both, and the other kept its
     // place instead of holding a link into a frame it no longer shares.
@@ -574,7 +575,8 @@ void TestQCPBars::aBarKeepsItsStackAndGroupWithinItsArea()
     QCOMPARE(lower->barsGroup(), group);
     QCOMPARE(upper->barsGroup(), group);
     QCOMPARE(qcp::pointers(group->bars()), (QList<QCPBars*> { lower, upper }));
-    QCOMPARE(upper->system(), mPlot->axisRect()->system(top, right));
+    QCOMPARE(upper->system(), mPlot->axisRect()->system(QCPHandle<QCPAxisBase>(top),
+                                                       QCPHandle<QCPAxisBase>(right)));
 }
 
 void TestQCPBars::restackMovesTheGroupSiblingsToTheCentre()
@@ -906,7 +908,9 @@ void TestQCPBars::barsOnTheKeyBoundEdgeAreHit()
     const double onEdge = bound + outward * 0.5;
     const double onePixelOut = onEdge + outward * keysPerPixel;
 
-    auto* bars = keyAxis->axisRect()->add<QCPBars>(keyAxis, valueAxis).get();
+    auto* bars = keyAxis->axisRect()
+                     ->add<QCPBars>(QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis))
+                     .get();
     bars->setWidth(1.0);
     bars->setData(QVector<double> { 5.0, onEdge, onePixelOut },
                   QVector<double> { 1.0, 1.0, 1.0 });

@@ -240,7 +240,8 @@ public:
 
     template <typename T, typename... Args>
         requires std::derived_from<T, QCPPlottable>
-    qcp::HandleFor<T> add(QCPAxis* key, QCPAxis* value, Args&&... args);
+    qcp::HandleFor<T> add(const QCPHandle<QCPAxis>& key, const QCPHandle<QCPAxis>& value,
+                          Args&&... args);
 
     // The handle form of an item constructor: built with the item's own arguments, adopted into
     // this rect, clipped to it and bound to its first bottom and left axes. Defined in construct.h.
@@ -304,7 +305,7 @@ public:
     bool removeAxis(const QCPHandle<QCPAxis>& axis);
 
     void zoom(const QRectF& pixelRect);
-    void zoom(const QRectF& pixelRect, const QList<QCPAxis*>& affectedAxes);
+    void zoom(const QRectF& pixelRect, const QList<QCPHandle<QCPAxis>>& affectedAxes);
     // The data follows a pointer moved by delta pixels, on the range drag axes and orientations.
     void panByPixels(const QPointF& delta);
     // Scales the range zoom axes by factor (< 1 zooms in) around the pixel pos.

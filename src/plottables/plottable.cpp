@@ -1435,7 +1435,7 @@ bool QCPPlottable::doAddToLegend(QCPLegend* legend)
         return false;
     }
 
-    if (legend->hasItemWithPlottable(this))
+    if (legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(this)))
         return false;
     return static_cast<bool>(legend->addItem(std::make_unique<QCPPlottableLegendItem>(legend, this)));
 }
@@ -1501,7 +1501,8 @@ bool QCPPlottable::doRemoveFromLegend(QCPLegend* legend) const
         return false;
     }
 
-    if (QCPPlottableLegendItem* lip = legend->itemWithPlottable(this))
+    if (QCPPlottableLegendItem* lip
+        = legend->itemWithPlottable(QCPHandle<QCPPlottable>(const_cast<QCPPlottable*>(this))))
         return legend->removeItem(QCPHandle<QCPLegendItem>(lip));
     else
         return false;

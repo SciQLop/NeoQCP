@@ -463,7 +463,10 @@ void TestMultiGraph::theDataSpaceLineMeasuresItsGapsInTheFrameItDrawsIn()
     keyAxis->setRange(keys.front(), keys.back());
     mPlot->replot();
 
-    auto* mg = rect->axis(QCPAxis::atBottom)->axisRect()->add<QCPGraph>(keyAxis, valueAxis).get();
+    auto* mg = rect->axis(QCPAxis::atBottom)
+                   ->axisRect()
+                   ->add<QCPGraph>(QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis))
+                   .get();
     QVERIFY2(mg->drawsInDataSpace(), "the graph is not drawn on the user system");
     mg->setData(QVector<double>(keys.begin(), keys.end()),
                 QVector<double>(values.begin(), values.end()));
@@ -4338,8 +4341,8 @@ void TestMultiGraph::itemWithPlottableFindsAGraphRow()
                 std::vector<std::vector<double>> { { 10.0, 20.0 }, { 1.0, 2.0 } });
     QCOMPARE(mPlot->legend->itemCount(), 1);
 
-    QVERIFY(mPlot->legend->hasItemWithPlottable(mg));
-    QCPLegendItem* row = mPlot->legend->itemWithPlottable(mg);
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
+    QCPLegendItem* row = mPlot->legend->itemWithPlottable(QCPHandle<QCPPlottable>(mg));
     QVERIFY(row != nullptr);
     QCOMPARE(row, mPlot->legend->item(0).get());
     QVERIFY(qobject_cast<QCPGroupLegendItem*>(row) != nullptr);

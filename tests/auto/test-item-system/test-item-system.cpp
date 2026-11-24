@@ -145,7 +145,8 @@ void TestItemSystem::aPositionHasTheSystemOfItsAxes()
     position->setAxes(QCPHandle<QCPAxis>(top), mPlot->yAxis);
     QCOMPARE(position->keyAxis(), top);
     QCOMPARE(position->valueAxis(), mPlot->yAxis);
-    QCOMPARE(position->system(), mPlot->axisRect()->system(top, mPlot->yAxis));
+    QCOMPARE(position->system(), mPlot->axisRect()->system(QCPHandle<QCPAxisBase>(top),
+                                                           mPlot->yAxis));
     QCOMPARE(position->area(), static_cast<QCPArea*>(mPlot->axisRect()));
 }
 
@@ -585,7 +586,8 @@ void TestItemSystem::aSetAxesAfterAPolarSystemTakesTheRectsArea()
     QCPAxis* value = rect->axis(QCPAxis::atLeft);
     QVERIFY(key && value);
     position->setAxes(QCPHandle<QCPAxis>(key), QCPHandle<QCPAxis>(value));
-    QCOMPARE(position->system(), rect->system(key, value));
+    QCOMPARE(position->system(),
+             rect->system(QCPHandle<QCPAxisBase>(key), QCPHandle<QCPAxisBase>(value)));
     QCOMPARE(position->area(), static_cast<QCPArea*>(rect));
     QCOMPARE(position->axisRect(), rect);
 }

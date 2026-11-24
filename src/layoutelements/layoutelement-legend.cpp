@@ -1009,19 +1009,22 @@ QCPLegendItem* QCPLegend::itemRaw(int index) const
 }
 
 /*!
-  Returns the QCPPlottableLegendItem which is associated with \a plottable (e.g. a \ref QCPGraph*).
-  If such an item isn't in the legend, returns \c nullptr.
+  Returns the QCPPlottableLegendItem which is associated with \a plottable (e.g. a \ref QCPGraph).
+  If such an item isn't in the legend, the answer is empty, and so it is for an empty or dead
+  handle: a query reports nothing.
 
   \see hasItemWithPlottable
 */
 QCPHandle<QCPPlottableLegendItem>
-QCPLegend::itemWithPlottable(const QCPPlottable* plottable) const
+QCPLegend::itemWithPlottable(const QCPHandle<QCPPlottable>& plottable) const
 {
+    if (!plottable)
+        return { };
     for (int i = 0; i < itemCount(); ++i)
     {
         if (QCPPlottableLegendItem* pli = qobject_cast<QCPPlottableLegendItem*>(itemRaw(i)))
         {
-            if (pli->plottableRaw() == plottable)
+            if (pli->plottableRaw() == plottable.get())
                 return QCPHandle<QCPPlottableLegendItem>(pli);
         }
     }
@@ -1067,7 +1070,7 @@ bool QCPLegend::hasItem(const QCPHandle<QCPLegendItem>& itemHandle) const
 
   \see itemWithPlottable
 */
-bool QCPLegend::hasItemWithPlottable(const QCPPlottable* plottable) const
+bool QCPLegend::hasItemWithPlottable(const QCPHandle<QCPPlottable>& plottable) const
 {
     return itemWithPlottable(plottable);
 }

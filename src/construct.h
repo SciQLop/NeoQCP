@@ -141,8 +141,8 @@ template <typename T, typename... Args>
           && qcp::FirstArgumentIsNotAnAxis<Args...>
 qcp::HandleFor<T> QCPAxisRect::add(Args&&... args)
 {
-    QCPAxis* key = xAxis();
-    QCPAxis* value = yAxis();
+    const QCPHandle<QCPAxis> key = xAxis();
+    const QCPHandle<QCPAxis> value = yAxis();
     QCP_CHECK_OR_RETURN(key && value, "the axis rect has no bottom or left axis",
                         qcp::HandleFor<T> { });
     return add<T>(key, value, std::forward<Args>(args)...);
@@ -150,18 +150,23 @@ qcp::HandleFor<T> QCPAxisRect::add(Args&&... args)
 
 template <typename T, typename... Args>
     requires std::derived_from<T, QCPPlottable>
-qcp::HandleFor<T> QCPAxisRect::add(QCPAxis* key, QCPAxis* value, Args&&... args)
+qcp::HandleFor<T> QCPAxisRect::add(const QCPHandle<QCPAxis>& keyHandle,
+                                   const QCPHandle<QCPAxis>& valueHandle, Args&&... args)
 {
     using Handle = qcp::HandleFor<T>;
     static_assert(std::constructible_from<T, Args...>,
                   "add<T>(args...): T has no constructor taking these arguments");
+    QCP_CHECK_OR_RETURN(!keyHandle.isUnset(), "no key axis given", Handle { });
+    QCP_CHECK_OR_RETURN(!valueHandle.isUnset(), "no value axis given", Handle { });
+    QCP_CHECK_OR_RETURN(keyHandle, "the key axis handle is dead", Handle { });
+    QCP_CHECK_OR_RETURN(valueHandle, "the value axis handle is dead", Handle { });
     // The pair must be this rect's: another rect's axes would put the plottable in another area,
     // and half of this rect's arguments would be ignored.
     const QList<QCPAxis*> own = axesRaw();
-    QCP_CHECK_OR_RETURN(key && value && own.contains(key) && own.contains(value),
+    QCP_CHECK_OR_RETURN(own.contains(keyHandle.get()) && own.contains(valueHandle.get()),
                         "both axes of a plottable on this rect must belong to it", Handle { });
     QCP_CHECK_OR_RETURN(!mParentPlot->isBeingDestroyed(), "the plot is being destroyed", Handle { });
-    QCPCoordinateSystem* system = this->system(key, value).get();
+    QCPCoordinateSystem* system = this->system(keyHandle, valueHandle).get();
     if (!system)
         return Handle { };
     // The caller's slots run once the handle exists, not before it: the plottable is whole here.

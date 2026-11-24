@@ -69,6 +69,8 @@ private slots:
     void aSelectionDecoratorHandleFollowsItsReplacement();
     void aColourMapDataHandleFollowsItsReplacement();
     void aColourMapTakesItsDataEitherWay();
+    void aDeadAxisIsRefusedByTheCacheAndTheBuilder();
+    void aLegendQueryAnswersNothingForADeadPlottable();
     void aGraphDataSourceHandleFollowsItsData();
     void aColourMap2SourceHandleFollowsItsData();
     void aHistogram2DSourceHandleFollowsItsData();

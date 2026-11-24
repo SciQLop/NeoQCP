@@ -182,7 +182,7 @@ QCPPolarGraph* polarGraphOnASecondRadialAxis(QCustomPlot& plot)
     QCPPolarAxisRadial* radial = area->addRadialAxis().get();
     auto* graph = area->add<QCPPolarGraph>().get();
     // add<> binds the area's first radial axis; this graph is about the second one.
-    graph->setSystem(area->system(area->angularAxis(), radial));
+    graph->setSystem(area->system(area->angularAxis(), QCPHandle<QCPAxisBase>(radial)));
     return graph;
 }
 
@@ -689,7 +689,7 @@ const QVector<Fixture>& fixtures()
           [](QCustomPlot& plot) -> QObject*
           {
               QCPPolarArea* area = polarAreaOn(plot);
-              return area->system(area->angularAxis().get(), area->radialAxis().get()).get();
+              return area->system(area->angularAxis(), area->radialAxis()).get();
           } },
         { "QCPAlignmentGroup",
           [](QCustomPlot& plot) -> QObject*
@@ -1055,7 +1055,7 @@ const QVector<Exception>& exceptions()
           {
               QCPPolarArea* area = plotOf(object)->findChild<QCPPolarArea*>();
               return QVariant::fromValue(
-                  area->system(area->angularAxis().get(), area->addRadialAxis().get()).get());
+                  area->system(area->angularAxis(), area->addRadialAxis()).get());
           },
           [](QObject* object)
           {
@@ -2158,7 +2158,7 @@ const QVector<Deleting>& deletingWriters()
           {
               QCPPolarArea* area = polarAreaOn(plot);
               QCPCoordinateSystem* system
-                  = area->system(area->angularAxis().get(), area->radialAxis().get()).get();
+                  = area->system(area->angularAxis(), area->radialAxis()).get();
               return std::pair<QObject*, const char*>(system, "changed()");
           },
           [](QCustomPlot& plot) { plot.findChild<QCPPolarArea*>()->angularAxis()->setAngle(30); } },
@@ -2167,7 +2167,7 @@ const QVector<Deleting>& deletingWriters()
           {
               QCPPolarArea* area = polarAreaOn(plot);
               QCPCoordinateSystem* system
-                  = area->system(area->angularAxis().get(), area->radialAxis().get()).get();
+                  = area->system(area->angularAxis(), area->radialAxis()).get();
               return std::pair<QObject*, const char*>(system, "changed()");
           },
           [](QCustomPlot& plot)
@@ -2721,7 +2721,7 @@ void TestMetaSurface::revisionNotifiesThroughChanged()
     auto plot = newPlot();
     QCPPolarArea* area = polar ? polarAreaOn(*plot) : nullptr;
     QCPCoordinateSystem* system = polar
-        ? area->system(area->angularAxis().get(), area->radialAxis().get()).get()
+        ? area->system(area->angularAxis(), area->radialAxis()).get()
         : plot->axisRect()->system(plot->xAxis, plot->yAxis).get();
     QBindable<quint64> revision(system, "revision");
     QVERIFY(revision.isValid());

@@ -294,11 +294,13 @@ void TestPlottableWithoutAxes::aRectAddBindsTheGivenAxisPair()
     QVERIFY(top);
     QVERIFY(right);
 
-    const auto graph = rect->add<QCPGraph>(top, right, std::vector<double> { 1, 2 },
+    const auto graph = rect->add<QCPGraph>(QCPHandle<QCPAxis>(top), QCPHandle<QCPAxis>(right),
+                                           std::vector<double> { 1, 2 },
                                            std::vector<double> { 3, 4 });
     QVERIFY(graph);
     QCOMPARE(graph->dataCount(), 2);
-    QVERIFY(graph->system() == rect->system(top, right));
+    QVERIFY(graph->system()
+            == rect->system(QCPHandle<QCPAxisBase>(top), QCPHandle<QCPAxisBase>(right)));
     QCOMPARE(gMisuses, 0);
 
     // A pair the rect does not own is refused, once, and places nothing.

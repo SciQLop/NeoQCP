@@ -93,12 +93,17 @@ QCPArea::~QCPArea()
   Returns the coordinate system of \a key and \a value: the one this area already made for that
   pair, or a new one, which the area owns.
 
-  A pair that is not two axes of this area is refused as misuse, and so is a pair a cartesian area
-  cannot map (two axes of one orientation). Both answer null.
+  An empty or dead handle is refused as misuse, and so is a pair that is not two axes of this area,
+  or a pair a cartesian area cannot map (two axes of one orientation). Every refusal answers empty.
 */
-QCPHandle<QCPCoordinateSystem> QCPArea::system(QCPAxisBase* key, QCPAxisBase* value)
+QCPHandle<QCPCoordinateSystem> QCPArea::system(const QCPHandle<QCPAxisBase>& key,
+                                               const QCPHandle<QCPAxisBase>& value)
 {
-    return QCPHandle<QCPCoordinateSystem>(systemRaw(key, value));
+    QCP_CHECK_OR_RETURN(!key.isUnset(), "no key axis given", { });
+    QCP_CHECK_OR_RETURN(!value.isUnset(), "no value axis given", { });
+    QCP_CHECK_OR_RETURN(key, "the key axis handle is dead", { });
+    QCP_CHECK_OR_RETURN(value, "the value axis handle is dead", { });
+    return QCPHandle<QCPCoordinateSystem>(systemRaw(key.get(), value.get()));
 }
 
 /*! \internal

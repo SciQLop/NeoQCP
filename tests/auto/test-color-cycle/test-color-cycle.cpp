@@ -181,7 +181,7 @@ void TestColorCycle::anEqualPenStillBecomesExplicit()
     other.setColorCycle({ QColor(Qt::magenta), QColor(Qt::cyan) });
     QCustomPlot plot;
     QCPAxisRect* rect = plot.axisRect().get();
-    QCPBars* bars = rect->add<QCPBars>(rect->xAxis().get(), rect->yAxis().get()).get();
+    QCPBars* bars = rect->add<QCPBars>(rect->xAxis(), rect->yAxis()).get();
     QVERIFY(bars);
     QCOMPARE(bars->pen().color(), cycleAt(plot, 0));
     bars->setPen(bars->pen()); // the colour it already shows, said out loud
@@ -229,8 +229,8 @@ void TestColorCycle::barsTakeTheirFillFromTheCycle()
     other.setColorCycle({ QColor(Qt::magenta), QColor(Qt::cyan) });
     QCustomPlot plot;
     QCPAxisRect* rect = plot.axisRect().get();
-    QCPBars* first = rect->add<QCPBars>(rect->xAxis().get(), rect->yAxis().get()).get();
-    QCPBars* second = rect->add<QCPBars>(rect->xAxis().get(), rect->yAxis().get()).get();
+    QCPBars* first = rect->add<QCPBars>(rect->xAxis(), rect->yAxis()).get();
+    QCPBars* second = rect->add<QCPBars>(rect->xAxis(), rect->yAxis()).get();
     QVERIFY(first && second);
     QCOMPARE(first->cycleIndex(), 0);
     QCOMPARE(second->cycleIndex(), 1);

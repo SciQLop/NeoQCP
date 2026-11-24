@@ -212,7 +212,10 @@ Scene financialScene(bool ohlc, bool verticalKey, bool logValue, bool selected)
   QCPAxis* value = verticalKey ? plot.xAxis : plot.yAxis;
   key->setRange(0, 7);
   value->setRange(logValue ? 1 : 0, 10);
-  auto* financial = key->axisRect()->add<RecordingFinancial>(key, value).get();
+  auto* financial = key->axisRect()
+                        ->add<RecordingFinancial>(QCPHandle<QCPAxis>(key),
+                                                  QCPHandle<QCPAxis>(value))
+                        .get();
   const QVector<double> keys { 0.6, 1.4, 2.2, 3.0, 3.8, 4.6, 5.4, 6.2 };
   QVector<double> open, high, low, close;
   for (int i = 0; i < keys.size(); ++i)

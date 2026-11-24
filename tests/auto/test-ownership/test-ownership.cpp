@@ -299,7 +299,8 @@ void TestOwnership::legendItemMovedToSecondLegend()
 {
     QCPGraph* graph = mPlot->addGraph();
     auto* second = addSecondLegend();
-    QCPPlottableLegendItem* row = mPlot->legend->itemWithPlottable(graph);
+    QCPPlottableLegendItem* row
+        = mPlot->legend->itemWithPlottable(QCPHandle<QCPPlottable>(graph));
 
     QVERIFY(second->addItem(std::unique_ptr<QCPLegendItem>(row)));
 
@@ -313,7 +314,8 @@ void TestOwnership::plottableDeathLeavesSecondLegend()
 {
     QCPGraph* graph = mPlot->addGraph();
     auto* second = addSecondLegend();
-    QVERIFY(second->addItem(std::unique_ptr<QCPLegendItem>(mPlot->legend->itemWithPlottable(graph))));
+    QVERIFY(second->addItem(std::unique_ptr<QCPLegendItem>(
+        mPlot->legend->itemWithPlottable(QCPHandle<QCPPlottable>(graph)))));
     QCOMPARE(second->itemCount(), 1);
 
     delete graph;

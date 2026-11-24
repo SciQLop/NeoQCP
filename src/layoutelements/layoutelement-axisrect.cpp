@@ -915,7 +915,10 @@ void dragAxes(const QPointer<QCPAxisRect>& rect, const QList<QPointer<QCPAxis>> 
 
 void QCPAxisRect::zoom(const QRectF& pixelRect)
 {
-    zoom(pixelRect, axesRaw());
+    QList<QCPHandle<QCPAxis>> axes;
+    for (QCPAxis* axis : axesRaw())
+        axes.append(QCPHandle<QCPAxis>(axis));
+    zoom(pixelRect, axes);
 }
 
 /*! \overload
@@ -926,12 +929,13 @@ void QCPAxisRect::zoom(const QRectF& pixelRect)
 
   \see QCustomPlot::setSelectionRectMode
 */
-void QCPAxisRect::zoom(const QRectF& pixelRect, const QList<QCPAxis*>& affectedAxes)
+void QCPAxisRect::zoom(const QRectF& pixelRect,
+                       const QList<QCPHandle<QCPAxis>>& affectedAxes)
 {
-    if (affectedAxes.contains(nullptr))
-        qDebug() << Q_FUNC_INFO << "a passed axis was zero";
+    if (refuseRangeAxes(affectedAxes))
+        return;
     QList<QPointer<QCPAxis>> axes;
-    for (QCPAxis* axis : moveRepresentatives(affectedAxes))
+    for (QCPAxis* axis : moveRepresentatives(qcp::pointers(affectedAxes)))
         axes.append(axis);
     forEachAxis(this, axes,
                 [&pixelRect](QCPAxis* axis)

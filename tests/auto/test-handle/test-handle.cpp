@@ -1057,7 +1057,7 @@ void TestHandle::theLegendHandsOutHandles()
     graph->setName("a");
     QVERIFY(plot.legend->item(0));
     QCOMPARE(plot.legend->item(0)->parentLegend().get(), plot.legend.get());
-    QCOMPARE(plot.legend->itemWithPlottable(graph).get(),
+    QCOMPARE(plot.legend->itemWithPlottable(QCPHandle<QCPPlottable>(graph)).get(),
              static_cast<QCPPlottableLegendItem*>(plot.legend->item(0).get()));
     QVERIFY(plot.legend->selectedItems().isEmpty());
 }
@@ -1979,6 +1979,51 @@ void TestHandle::aColourMapTakesItsDataEitherWay()
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QCOMPARE(test_misuse::calls[0].what, std::string("no data given"));
     QCOMPARE(map->data().get(), adopted);
+}
+
+void TestHandle::aDeadAxisIsRefusedByTheCacheAndTheBuilder()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    QCPAxisRect* rect = plot.axisRect();
+    QCPHandle<QCPAxis> key = rect->axis(QCPAxis::atBottom);
+    QCPHandle<QCPAxis> value = rect->axis(QCPAxis::atLeft);
+    key.remove();
+    QVERIFY(!key);
+
+    QVERIFY(!rect->system(key, value));
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(test_misuse::calls[0].what, std::string("the key axis handle is dead"));
+
+    const int before = plot.plottableCount();
+    QVERIFY(!rect->add<QCPGraph>(key, value));
+    QCOMPARE(plot.plottableCount(), before);
+    QCOMPARE(test_misuse::calls.size(), size_t(2));
+    QCOMPARE(test_misuse::calls[1].what, std::string("the key axis handle is dead"));
+
+    rect->zoom(QRectF(0, 0, 10, 10), { key });
+    QCOMPARE(test_misuse::calls.size(), size_t(3));
+    QCOMPARE(test_misuse::calls[2].what, std::string("a passed axis was dead"));
+
+    QVERIFY(!rect->system(QCPHandle<QCPAxis>(), value));
+    QCOMPARE(test_misuse::calls.size(), size_t(4));
+    QCOMPARE(test_misuse::calls[3].what, std::string("no key axis given"));
+}
+
+void TestHandle::aLegendQueryAnswersNothingForADeadPlottable()
+{
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    QCustomPlot plot;
+    QCPHandle<QCPPlottable> graph = plot.add<QCPGraph>();
+    QVERIFY(!plot.legend->itemWithPlottable(QCPHandle<QCPPlottable>()));
+    QVERIFY(!plot.legend->hasItemWithPlottable(QCPHandle<QCPPlottable>()));
+    graph.remove();
+    QVERIFY(!graph);
+    QVERIFY(!plot.legend->itemWithPlottable(graph));
+    QVERIFY(!plot.legend->hasItemWithPlottable(graph));
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
 }
 
 void TestHandle::aGraphDataSourceHandleFollowsItsData()

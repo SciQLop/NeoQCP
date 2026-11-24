@@ -1902,7 +1902,9 @@ bool QCustomPlot::adopt(QCPPlottable* plottable)
     const auto [keyAxis, valueAxis] = axesForAdd();
     if (!keyAxis)
         return false;
-    QCPCoordinateSystem* system = keyAxis->axisRect()->system(keyAxis, valueAxis);
+    QCPCoordinateSystem* system
+        = keyAxis->axisRect()->system(QCPHandle<QCPAxisBase>(keyAxis),
+                                     QCPHandle<QCPAxisBase>(valueAxis));
     QCP_CHECK_OR_RETURN(system, "the default axes have no coordinate system", false);
     return adoptPlottable(plottable, system, keyAxis->axisRect());
 }
@@ -2394,7 +2396,8 @@ QCPGraphOps<QCPGraph> QCustomPlot::addGraph(const QCPHandle<QCPAxis>& keyAxis,
         return {};
     }
 
-    auto newGraph = key->axisRect()->add<QCPGraph>(key, value);
+    auto newGraph = key->axisRect()->add<QCPGraph>(QCPHandle<QCPAxis>(key),
+                                                   QCPHandle<QCPAxis>(value));
     if (!newGraph)
         return { };
     newGraph->setName(QLatin1String("Graph ") + QString::number(mGraphs.size()));
@@ -5661,9 +5664,11 @@ void QCustomPlot::processRectZoom(QRect rect, [[maybe_unused]] QMouseEvent* even
 {
     if (QCPAxisRect* axisRect = qobject_cast<QCPAxisRect*>(areaAtRaw(rect.topLeft())))
     {
-        QList<QCPAxis*> affectedAxes = qcp::pointers(axisRect->rangeZoomAxes(Qt::Horizontal));
-        affectedAxes << qcp::pointers(axisRect->rangeZoomAxes(Qt::Vertical));
-        affectedAxes.removeAll(static_cast<QCPAxis*>(nullptr));
+        QList<QCPHandle<QCPAxis>> affectedAxes;
+        for (Qt::Orientation orientation : { Qt::Horizontal, Qt::Vertical })
+            for (const QCPHandle<QCPAxis>& axis : axisRect->rangeZoomAxes(orientation))
+                affectedAxes.append(axis);
+        affectedAxes.removeIf([](const QCPHandle<QCPAxis>& axis) { return !axis; });
         const QPointer<QCustomPlot> alive(this); // a rangeChanged slot may delete the plot
         axisRect->zoom(QRectF(rect), affectedAxes);
         if (!alive)

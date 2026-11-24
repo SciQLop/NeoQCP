@@ -296,10 +296,11 @@ public:
 
     // non-virtual methods:
     QCPHandle<QCPLegendItem> item(int index) const;
-    QCPHandle<QCPPlottableLegendItem> itemWithPlottable(const QCPPlottable* plottable) const;
+    QCPHandle<QCPPlottableLegendItem>
+    itemWithPlottable(const QCPHandle<QCPPlottable>& plottable) const;
     int itemCount() const;
     bool hasItem(const QCPHandle<QCPLegendItem>& item) const;
-    bool hasItemWithPlottable(const QCPPlottable* plottable) const;
+    bool hasItemWithPlottable(const QCPHandle<QCPPlottable>& plottable) const;
     QCPHandle<QCPLegendItem> addItem(std::unique_ptr<QCPLegendItem> item);
     Q_INVOKABLE bool removeItem(int index);
     bool removeItem(const QCPHandle<QCPLegendItem>& item);

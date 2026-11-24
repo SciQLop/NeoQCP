@@ -811,7 +811,7 @@ void MainWindow::setupBarsTest(QCustomPlot *customPlot)
   
   customPlot->yAxis->setRangeReversed(false);
   QCPBars *bars;
-  QCPAxis *keyAxis, *valueAxis;
+  QCPHandle<QCPAxis> keyAxis, valueAxis;
   
   // stacked bars:
   keyAxis = customPlot->xAxis;
@@ -1026,7 +1026,7 @@ void MainWindow::setupBarsGroupTest(QCustomPlot *customPlot)
   QCPBarsGroup *group1 = new QCPBarsGroup(customPlot);
   QCPBarsGroup *group2 = new QCPBarsGroup(customPlot);
   QCPBars *bars;
-  QCPAxis *keyAxis, *valueAxis;
+  QCPHandle<QCPAxis> keyAxis, valueAxis;
   
   // 3 stacked bars:
   keyAxis = customPlot->xAxis;
@@ -1194,8 +1194,8 @@ void MainWindow::setupMultiValueGraph(QCustomPlot *customPlot)
 void MainWindow::setupErrorBarTest(QCustomPlot *customPlot)
 {
   customPlot->axisRect()->setMinimumMargins(QMargins(100, 100, 100, 100));
-  QCPAxis *keyAxis = customPlot->xAxis;
-  QCPAxis *valueAxis = customPlot->yAxis;
+  QCPHandle<QCPAxis> keyAxis = customPlot->xAxis;
+  QCPHandle<QCPAxis> valueAxis = customPlot->yAxis;
   
   QCPCurve *graph = keyAxis->axisRect()->add<QCPCurve>(keyAxis, valueAxis).get();
   graph->setData(QVector<double>() << 1 << 2 << 3 << 4 << 2.5 << -2, QVector<double>() << -2 << 0 << 1 << 2 << 1.5 << 1.2);

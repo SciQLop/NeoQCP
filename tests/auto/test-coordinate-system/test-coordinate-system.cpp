@@ -271,7 +271,7 @@ void TestCoordinateSystem::cartesianTransformIsTheAxes()
     key->setRange(2, 12);
     value->setRange(-3, 7);
 
-    QCPCoordinateSystem* system = rect->system(key, value);
+    QCPCoordinateSystem* system = rect->system(QCPHandle<QCPAxisBase>(key), QCPHandle<QCPAxisBase>(value));
     QVERIFY(system);
     QVERIFY(system->transform() == QCPTransform(key, value));
     QCOMPARE(system->clipRect(), rect->rect());
@@ -329,7 +329,8 @@ void TestCoordinateSystem::revisionBumpsOnAnyMappingChange()
     QCustomPlot plot;
     QCPAxisRect* rect = cartesianRect(plot);
     QCPAxis* key = rect->axis(QCPAxis::atBottom);
-    QCPCoordinateSystem* system = rect->system(key, rect->axis(QCPAxis::atLeft));
+    QCPCoordinateSystem* system = rect->system(QCPHandle<QCPAxisBase>(key),
+                                               rect->axis(QCPAxis::atLeft));
     QVERIFY(system);
     QSignalSpy changed(system, &QCPCoordinateSystem::changed);
     const quint64 start = system->revision();
@@ -406,7 +407,7 @@ void TestCoordinateSystem::aLostSystemReportsOnce()
     QCPAxisRect* rect = cartesianRect(plot);
     const QCPHandle<QCPAxis> top = rect->addAxis(QCPAxis::atTop);
     const QCPHandle<QCPAxis> right = rect->addAxis(QCPAxis::atRight);
-    auto* plottable = rect->add<RecordingPlottable>(top, right).get();
+    auto* plottable = rect->add<RecordingPlottable>(QCPHandle<QCPAxis>(top), QCPHandle<QCPAxis>(right)).get();
     settle(plot);
     test_misuse::calls.clear();
 
@@ -548,16 +549,16 @@ void TestCoordinateSystem::aPlottableTakesASystem()
     QCPAxisRect* rect = cartesianRect(plot);
     QCPAxis* x = rect->axis(QCPAxis::atBottom);
     QCPAxis* y = rect->axis(QCPAxis::atLeft);
-    QCPCoordinateSystem* system = rect->system(x, y);
+    QCPCoordinateSystem* system = rect->system(QCPHandle<QCPAxisBase>(x), QCPHandle<QCPAxisBase>(y));
 
-    auto* plottable = rect->add<RecordingPlottable>(x, y).get();
+    auto* plottable = rect->add<RecordingPlottable>(QCPHandle<QCPAxis>(x), QCPHandle<QCPAxis>(y)).get();
     QCOMPARE(plottable->system(), system);
     QCOMPARE(plottable->keyAxis(), x);
     QCOMPARE(plottable->valueAxis(), y);
     QCOMPARE(system->plottables().size(), 1);
 
     // The axis pair resolves to the same one, and the projections follow the system.
-    auto* sibling = rect->add<RecordingPlottable>(x, y).get();
+    auto* sibling = rect->add<RecordingPlottable>(QCPHandle<QCPAxis>(x), QCPHandle<QCPAxis>(y)).get();
     QCOMPARE(sibling->system(), system);
     QCOMPARE(rect->systems().size(), 1);
 }
@@ -575,7 +576,7 @@ void TestCoordinateSystem::theAxisPairFollowsEveryFrame()
         return Pair { p->keyAxis().get(), p->valueAxis().get() };
     };
 
-    auto* plottable = rect->add<RecordingPlottable>(x, y).get();
+    auto* plottable = rect->add<RecordingPlottable>(QCPHandle<QCPAxis>(x), QCPHandle<QCPAxis>(y)).get();
     QCOMPARE(pairOf(plottable), Pair(x, y));
     QCOMPARE(plottable->rawPair(), Pair(x, y));
 
@@ -586,7 +587,7 @@ void TestCoordinateSystem::theAxisPairFollowsEveryFrame()
     QCOMPARE(pairOf(plottable), Pair(y, y));
     QCOMPARE(plottable->rawPair(), Pair(y, y));
     plottable->setValueAxis(QCPHandle<QCPAxis>(x));
-    QCOMPARE(plottable->system().get(), rect->system(y, x).get());
+    QCOMPARE(plottable->system().get(), rect->system(QCPHandle<QCPAxisBase>(y), QCPHandle<QCPAxisBase>(x)).get());
     QCOMPARE(pairOf(plottable), Pair(y, x));
     QCOMPARE(plottable->rawPair(), Pair(y, x));
 
@@ -595,7 +596,7 @@ void TestCoordinateSystem::theAxisPairFollowsEveryFrame()
     QCOMPARE(pairOf(plottable), Pair(nullptr, nullptr));
     QCOMPARE(plottable->rawPair(), Pair(nullptr, nullptr));
 
-    plottable->setSystem(rect->system(x, y));
+    plottable->setSystem(rect->system(QCPHandle<QCPAxisBase>(x), QCPHandle<QCPAxisBase>(y)));
     QCOMPARE(pairOf(plottable), Pair(x, y));
     QCOMPARE(plottable->rawPair(), Pair(x, y));
 
@@ -604,7 +605,7 @@ void TestCoordinateSystem::theAxisPairFollowsEveryFrame()
     QCOMPARE(plottable->rawPair(), Pair(nullptr, nullptr));
 
     // A plot that takes the plottable back clears the pair with the frame.
-    plottable->setSystem(rect->system(x, y));
+    plottable->setSystem(rect->system(QCPHandle<QCPAxisBase>(x), QCPHandle<QCPAxisBase>(y)));
     auto taken = plot.take(QCPHandle<QCPPlottable>(plottable));
     QVERIFY(taken);
     QCOMPARE(pairOf(plottable), Pair(nullptr, nullptr));
@@ -626,11 +627,11 @@ void TestCoordinateSystem::twoAddsOnOnePairShareTheSystem()
     QCPAxis* x = rect->axis(QCPAxis::atBottom);
     QCPAxis* y = rect->axis(QCPAxis::atLeft);
 
-    auto graph = rect->add<QCPGraph>(x, y);
-    auto curve = rect->add<QCPCurve>(x, y);
+    auto graph = rect->add<QCPGraph>(QCPHandle<QCPAxis>(x), QCPHandle<QCPAxis>(y));
+    auto curve = rect->add<QCPCurve>(QCPHandle<QCPAxis>(x), QCPHandle<QCPAxis>(y));
     QVERIFY(graph->system());
     QCOMPARE(graph->system(), curve->system());
-    QCOMPARE(curve->system(), rect->system(x, y));
+    QCOMPARE(curve->system(), rect->system(QCPHandle<QCPAxisBase>(x), QCPHandle<QCPAxisBase>(y)));
     QCOMPARE(rect->systems().size(), 1);
 }
 
@@ -641,13 +642,13 @@ void TestCoordinateSystem::movingBetweenSystemsReRecords()
     QCPAxis* x = rect->axis(QCPAxis::atBottom);
     QCPAxis* other = rect->addAxis(QCPAxis::atBottom);
     QCPAxis* y = rect->axis(QCPAxis::atLeft);
-    auto* plottable = rect->add<RecordingPlottable>(x, y).get();
+    auto* plottable = rect->add<RecordingPlottable>(QCPHandle<QCPAxis>(x), QCPHandle<QCPAxis>(y)).get();
     plottable->readsTransform = true;
     plot.replot();
     const int before = plottable->recordings();
     QVERIFY(before > 0);
 
-    plottable->setSystem(rect->system(other, y));
+    plottable->setSystem(rect->system(QCPHandle<QCPAxisBase>(other), QCPHandle<QCPAxisBase>(y)));
     QCOMPARE(plottable->keyAxis(), other);
     plot.replot();
     QCOMPARE(plottable->recordings(), before + 1); // the new frame's recording
@@ -668,7 +669,9 @@ void TestCoordinateSystem::aPlottableOfADeletedSystemIsInert()
     QCustomPlot plot;
     QCPAxisRect* rect = cartesianRect(plot);
     QCPAxis* x = rect->axis(QCPAxis::atBottom);
-    auto* plottable = rect->add<RecordingPlottable>(x, rect->axis(QCPAxis::atLeft)).get();
+    auto* plottable
+        = rect->add<RecordingPlottable>(QCPHandle<QCPAxis>(x), rect->axis(QCPAxis::atLeft))
+              .get();
     plottable->readsTransform = true;
     plot.replot();
     const int before = plottable->recordings();
@@ -778,13 +781,13 @@ void TestCoordinateSystem::barsAreRefusedInAPolarSystem()
     QCPAxis* value = rect->axis(QCPAxis::atLeft);
     QCPPlottable* plottable = nullptr;
     if (kind == QStringLiteral("bars"))
-        plottable = key->axisRect()->add<QCPBars>(key, value).get();
+        plottable = key->axisRect()->add<QCPBars>(QCPHandle<QCPAxis>(key), QCPHandle<QCPAxis>(value)).get();
     else if (kind == QStringLiteral("colormap"))
-        plottable = key->axisRect()->add<QCPColorMap>(key, value).get();
+        plottable = key->axisRect()->add<QCPColorMap>(QCPHandle<QCPAxis>(key), QCPHandle<QCPAxis>(value)).get();
     else if (kind == QStringLiteral("multigraph"))
-        plottable = key->axisRect()->add<QCPGraph>(key, value).get();
+        plottable = key->axisRect()->add<QCPGraph>(QCPHandle<QCPAxis>(key), QCPHandle<QCPAxis>(value)).get();
     else
-        plottable = key->axisRect()->add<QCPIntervals>(key, value, new QCPLaneLayout(&plot)).get();
+        plottable = key->axisRect()->add<QCPIntervals>(QCPHandle<QCPAxis>(key), QCPHandle<QCPAxis>(value), new QCPLaneLayout(&plot)).get();
 
     // What each class needs: the cartesian pair, plus the flags its drawing assumes. A
     // multigraph needs the straight segment only (P-3); a polar system offers none of these.
@@ -859,15 +862,15 @@ void TestCoordinateSystem::relationshipsAcrossAreasAreRefused()
     // A fill spans one frame: two areas are refused.
     auto [leftKey, leftValue] = pairOf(left);
     auto [rightKey, rightValue] = pairOf(right);
-    auto* here = leftKey->axisRect()->add<QCPGraph>(leftKey, leftValue).get();
-    auto* there = rightKey->axisRect()->add<QCPGraph>(rightKey, rightValue).get();
+    auto* here = leftKey->axisRect()->add<QCPGraph>(QCPHandle<QCPAxis>(leftKey), QCPHandle<QCPAxis>(leftValue)).get();
+    auto* there = rightKey->axisRect()->add<QCPGraph>(QCPHandle<QCPAxis>(rightKey), QCPHandle<QCPAxis>(rightValue)).get();
     QVERIFY(!left->fillBetween(QCPHandle<QCPGraph>(here), QCPHandle<QCPGraph>(there)));
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     test_misuse::calls.clear();
 
     // So does a stacking, whether by moveAbove or by a bars group.
-    auto* mine = leftKey->axisRect()->add<QCPBars>(leftKey, leftValue).get();
-    auto* theirs = rightKey->axisRect()->add<QCPBars>(rightKey, rightValue).get();
+    auto* mine = leftKey->axisRect()->add<QCPBars>(QCPHandle<QCPAxis>(leftKey), QCPHandle<QCPAxis>(leftValue)).get();
+    auto* theirs = rightKey->axisRect()->add<QCPBars>(QCPHandle<QCPAxis>(rightKey), QCPHandle<QCPAxis>(rightValue)).get();
     mine->moveAbove(QCPHandle<QCPBars>(theirs));
     QVERIFY(!mine->barAbove());
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
@@ -889,7 +892,7 @@ void TestCoordinateSystem::relationshipsAcrossAreasAreRefused()
     test_misuse::calls.clear();
 
     // Whiskers draw their data plottable's points: they must be in its frame.
-    auto* whiskers = leftKey->axisRect()->add<QCPErrorBars>(leftKey, leftValue).get();
+    auto* whiskers = leftKey->axisRect()->add<QCPErrorBars>(QCPHandle<QCPAxis>(leftKey), QCPHandle<QCPAxis>(leftValue)).get();
     whiskers->setDataPlottable(QCPHandle<QCPPlottable>(there));
     QVERIFY(!whiskers->dataPlottable());
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
@@ -1015,7 +1018,8 @@ void TestCoordinateSystem::dualValueAxesKeepTheirRelationships()
 
     // A group lays its members out in key pixels only, so two value axes are fine.
     auto* low = plot.add<QCPBars>().get();
-    auto* high = plot.xAxis->axisRect()->add<QCPBars>(plot.xAxis, right).get();
+    auto* high
+        = plot.xAxis->axisRect()->add<QCPBars>(plot.xAxis, QCPHandle<QCPAxis>(right)).get();
     low->setData({ 1, 2, 3 }, { 1, 1, 1 });
     high->setData({ 1, 2, 3 }, { 1, 1, 1 });
     low->setPen(Qt::NoPen);
@@ -1032,7 +1036,8 @@ void TestCoordinateSystem::dualValueAxesKeepTheirRelationships()
     // A fill to another graph works in pixels, between two value axes of one orientation. Its keys
     // stay clear of the bars the colours are read on.
     auto* here = plot.add<QCPGraph>().get();
-    auto* there = plot.xAxis->axisRect()->add<QCPGraph>(plot.xAxis, right).get();
+    auto* there
+        = plot.xAxis->axisRect()->add<QCPGraph>(plot.xAxis, QCPHandle<QCPAxis>(right)).get();
     here->setData(QVector<double> { 3.5, 4.5 }, QVector<double> { 0.2, 0.2 });
     there->setData(QVector<double> { 3.5, 4.5 }, QVector<double> { 0.8, 0.8 });
     const QCPHandle<QCPFillBetween> fill

@@ -111,9 +111,10 @@ public:
     virtual void markAffectedLayersDirty(bool invalidate = false) = 0;
 
     // The system of \a key and \a value: the one the area already made for that ordered pair, or a
-    // new one. A pair that is not two axes of this area (or, for a cartesian area, two axes of one
-    // orientation) is reported as misuse and answers null.
-    QCPHandle<QCPCoordinateSystem> system(QCPAxisBase* key, QCPAxisBase* value);
+    // new one. A dead or empty handle is misuse; so is a pair that is not two axes of this area (or,
+    // for a cartesian area, two axes of one orientation), and the answer is empty.
+    QCPHandle<QCPCoordinateSystem> system(const QCPHandle<QCPAxisBase>& key,
+                                          const QCPHandle<QCPAxisBase>& value);
     //! The systems the area owns, in creation order.
     QList<QCPHandle<QCPCoordinateSystem>> systems() const;
     //! Whether any of those systems has a listener on its changed() signal.

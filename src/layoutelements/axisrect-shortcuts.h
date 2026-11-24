@@ -150,7 +150,8 @@ inline qcp::HandleFor<QCPFillBetween> QCPAxisRect::fillBetween(const QCPHandle<Q
                         "the fill's component does not name a column of its line", { });
 
     const qcp::HandleFor<QCPFillBetween> fill
-        = add<QCPFillBetween>(frame->keyAxis, frame->valueAxis);
+        = add<QCPFillBetween>(QCPHandle<QCPAxis>(frame->keyAxis),
+                              QCPHandle<QCPAxis>(frame->valueAxis));
     if (!fill)
         return fill;
     fill->setSystem(QCPHandle<QCPCoordinateSystem>(frame->system)); // the lines' own system, whatever pair its axes are on

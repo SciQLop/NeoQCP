@@ -111,14 +111,20 @@ Scene errorBarsScene(bool verticalKey, bool logValue, bool selected,
     QCPAxis* value = verticalKey ? plot.xAxis : plot.yAxis;
     key->setRange(0, 6);
     value->setRange(logValue ? 0.5 : -1, logValue ? 10 : 1.5);
-    auto* graph = key->axisRect()->add<QCPGraph>(key, value).get();
+    auto* graph
+        = key->axisRect()
+              ->add<QCPGraph>(QCPHandle<QCPAxis>(key), QCPHandle<QCPAxis>(value))
+              .get();
     graph->setLineStyle(QCPGraph::lsNone);
     graph->setPen(QPen(Qt::blue, 0));
     graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
     graph->setData(QVector<double> { 0.5, 1.5, 2.5, 3.5, 4.5, 5.5 },
                    logValue ? QVector<double> { 0.7, 1.2, 2.4, 1.6, 3.4, 5.5 }
                             : QVector<double> { 0.2, -0.4, 0.6, 0.1, -0.3, 0.5 });
-    auto* bars = key->axisRect()->add<RecordingErrorBars>(key, value).get();
+    auto* bars
+        = key->axisRect()
+              ->add<RecordingErrorBars>(QCPHandle<QCPAxis>(key), QCPHandle<QCPAxis>(value))
+              .get();
     bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
     bars->setErrorType(QCPErrorBars::etValueError);
     bars->setData(QVector<double> { 0.2, 0.4, 0.3, 0.5, 0.2, 0.4 });

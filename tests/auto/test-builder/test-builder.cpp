@@ -325,7 +325,7 @@ void TestBuilder::addPutsOneLegendRow()
     const int rows = plot.legend->itemCount();
     auto g = plot.add<QCPGraph>(kKeys, kValues).setName("Bx");
     QCOMPARE(plot.legend->itemCount(), rows + 1);
-    QVERIFY(plot.legend->itemWithPlottable(g.get()));
+    QVERIFY(plot.legend->itemWithPlottable(g));
 }
 
 void TestBuilder::withReachesAnySetter()
@@ -611,7 +611,7 @@ void TestBuilder::addOnAnArea()
     QCOMPARE(plot.plottableCount(), 1);
 
     // An explicit pair of this rect (another value axis) is another system.
-    QCPAxis* right = rect->addAxis(QCPAxis::atRight).get();
+    QCPHandle<QCPAxis> right = rect->addAxis(QCPAxis::atRight);
     QCPGraph* second = rect->add<QCPGraph>(rect->axis(QCPAxis::atBottom), right).get();
     QCOMPARE(second->valueAxis(), right);
     QVERIFY(second->system() != graph->system());
@@ -702,7 +702,7 @@ void TestBuilder::takeAndReAdd()
     QVERIFY(!g || g.get() == taken.get());
     QCOMPARE(a.plottableCount(), 0);
     QCOMPARE(a.plottableCount(), 0);
-    QVERIFY(!a.legend->hasItemWithPlottable(taken.get()));
+    QVERIFY(!a.legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(taken.get())));
     QCOMPARE(group->members().size(), 0);
     QCOMPARE(taken->parent(), static_cast<QObject*>(nullptr));
     QCOMPARE(taken->keyAxis(), static_cast<QCPAxis*>(nullptr));
@@ -714,7 +714,7 @@ void TestBuilder::takeAndReAdd()
     QCOMPARE(b.plottableCount(), 1);
     QCOMPARE(moved->keyAxis(), b.xAxis);
     QCOMPARE(moved->layer(), b.currentLayer());
-    QVERIFY(b.legend->hasItemWithPlottable(moved.get()));
+    QVERIFY(b.legend->hasItemWithPlottable(moved));
     b.xAxis->setRange(0, 4);
     b.yAxis->setRange(0, 7);
     settle(b);
@@ -826,7 +826,7 @@ void TestBuilder::addUserBuilt()
     QCOMPARE(handle->valueAxis(), plot.yAxis);
     QCOMPARE(handle->layer(), plot.currentLayer());
     QCOMPARE(plot.plottableCount(), 1);
-    QVERIFY(plot.legend->hasItemWithPlottable(handle.get()));
+    QVERIFY(plot.legend->hasItemWithPlottable(handle));
     handle.setName("user").setPen(QPen(Qt::red));
     QCOMPARE(handle->name(), QString("user"));
     QCOMPARE(gMisuses, 0);

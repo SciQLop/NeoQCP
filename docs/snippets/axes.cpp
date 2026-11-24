@@ -68,7 +68,7 @@ DOC_SNIPPET(axes_extra_axis, 600, 360)
     auto humidityAxis = ax->addAxis(QCPAxis::atLeft);    // second left axis
     humidityAxis->grid()->setVisible(false);
 
-    const QList<std::tuple<QCPAxis*, QVector<double>, QColor, QString>> series {
+    const QList<std::tuple<QCPHandle<QCPAxis>, QVector<double>, QColor, QString>> series {
         { ax->yAxis(), temperature, QColor(214, 39, 40), "temperature [°C]" },
         { right, pressure, QColor(31, 119, 180), "pressure [hPa]" },
         { humidityAxis, humidity, QColor(44, 160, 44), "humidity [%]" },

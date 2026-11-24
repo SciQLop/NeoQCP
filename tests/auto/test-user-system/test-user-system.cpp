@@ -508,7 +508,8 @@ void TestUserSystem::rescaleWalksTheOverriddenPlottables()
     cartesian->axis(QCPAxis::atBottom)->setRange(0, 10);
     cartesian->axis(QCPAxis::atLeft)->setRange(0, 10);
     settle(plot);
-    QCPCoordinateSystem* flatSystem = flat->system(flat->key(), flat->value());
+    QCPCoordinateSystem* flatSystem
+        = flat->system(QCPHandle<QCPAxisBase>(flat->key()), QCPHandle<QCPAxisBase>(flat->value()));
     QVERIFY(flatSystem);
 
     auto* graph = cartesian->axis(QCPAxis::atBottom)->axisRect()->add<QCPGraph>(
@@ -1368,8 +1369,8 @@ void TestUserSystem::aFillOnAUserSystemOfTheTopRightPairPaints()
     plot.plotLayout()->clear();
     auto* rect = new SkewRect(&plot);
     plot.plotLayout()->addElement(0, 0, std::unique_ptr<SkewRect>(rect));
-    QCPAxis* key = rect->addAxis(QCPAxis::atTop).get();
-    QCPAxis* value = rect->addAxis(QCPAxis::atRight).get();
+    QCPHandle<QCPAxis> key = rect->addAxis(QCPAxis::atTop);
+    QCPHandle<QCPAxis> value = rect->addAxis(QCPAxis::atRight);
     key->setRange(0, 10);
     value->setRange(0, 10);
     settle(plot);
@@ -1429,7 +1430,8 @@ void TestUserSystem::aCartesianChannelFillAcrossValueAxesStillWorks()
     right->setRange(0, 10);
 
     auto* lower = plot.add<QCPGraph>().get();
-    auto* upper = plot.xAxis->axisRect()->add<QCPGraph>(plot.xAxis, right).get();
+    auto* upper
+        = plot.xAxis->axisRect()->add<QCPGraph>(plot.xAxis, QCPHandle<QCPAxis>(right)).get();
     lower->setData(QVector<double> { 0, 10 }, QVector<double> { 2, 2 });
     upper->setData(QVector<double> { 0, 10 }, QVector<double> { 8, 8 });
     QVERIFY(plot.axisRect()->fillBetween(QCPHandle<QCPGraph>(lower), QCPHandle<QCPGraph>(upper),
@@ -2432,7 +2434,8 @@ void TestUserSystem::setColorScaleOnTheBaseIsRefused()
     cartesian->axis(QCPAxis::atBottom)->setRange(0, 10);
     cartesian->axis(QCPAxis::atLeft)->setRange(0, 10);
     settle(plot);
-    QCPCoordinateSystem* flatSystem = flat->system(flat->key(), flat->value());
+    QCPCoordinateSystem* flatSystem
+        = flat->system(QCPHandle<QCPAxisBase>(flat->key()), QCPHandle<QCPAxisBase>(flat->value()));
     QVERIFY(flatSystem);
 
     auto* graph = cartesian->axis(QCPAxis::atBottom)->axisRect()->add<InspectableMultiGraph>(
@@ -2469,7 +2472,8 @@ void TestUserSystem::aMultiGraphColourWithoutAScaleIsRefused()
     cartesian->axis(QCPAxis::atBottom)->setRange(0, 10);
     cartesian->axis(QCPAxis::atLeft)->setRange(0, 10);
     settle(plot);
-    QCPCoordinateSystem* flatSystem = flat->system(flat->key(), flat->value());
+    QCPCoordinateSystem* flatSystem
+        = flat->system(QCPHandle<QCPAxisBase>(flat->key()), QCPHandle<QCPAxisBase>(flat->value()));
     QVERIFY(flatSystem);
 
     auto* graph = cartesian->axis(QCPAxis::atBottom)->axisRect()->add<InspectableMultiGraph>(
@@ -2518,7 +2522,8 @@ void TestUserSystem::aMapMovedOffAnAxisRectLeavesItsScale()
     plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(cartesian));
     plot.plotLayout()->addElement(1, 0, std::unique_ptr<FlatArea>(flat));
     settle(plot);
-    QCPCoordinateSystem* flatSystem = flat->system(flat->key(), flat->value());
+    QCPCoordinateSystem* flatSystem
+        = flat->system(QCPHandle<QCPAxisBase>(flat->key()), QCPHandle<QCPAxisBase>(flat->value()));
     QVERIFY(flatSystem);
 
     auto* map = cartesian->axis(QCPAxis::atBottom)->axisRect()->add<QCPColorMap>(
@@ -2537,7 +2542,10 @@ void TestUserSystem::aDecoratedMultiGraphJoinsASkewRect()
     TwoRects rects = twoRects(plot);
     QCPAxis* key = rects.cartesian->axis(QCPAxis::atBottom);
     QCPAxis* value = rects.cartesian->axis(QCPAxis::atLeft);
-    auto* graph = key->axisRect()->add<InspectableMultiGraph>(key, value).get();
+    auto* graph
+        = key->axisRect()
+              ->add<InspectableMultiGraph>(QCPHandle<QCPAxis>(key), QCPHandle<QCPAxis>(value))
+              .get();
     graph->setData(QVector<double> { 2, 3.5, 5 },
                    std::vector<QVector<double>> { QVector<double> { 2, 4, 3 },
                                                   QVector<double> { 5, 1, 6 },

@@ -1833,7 +1833,10 @@ void TestColorMap::theHotCellLandsInItsCornerOnEveryAxisLayout()
     QCPAxis* valueAxis = layout.keyIsVertical ? mPlot->xAxis : mPlot->yAxis;
     keyAxis->setRangeReversed(layout.keyReversed);
     valueAxis->setRangeReversed(layout.valueReversed);
-    auto* map = keyAxis->axisRect()->add<QCPColorMap>(keyAxis, valueAxis).get();
+    auto* map = keyAxis->axisRect()
+                    ->add<QCPColorMap>(QCPHandle<QCPAxis>(keyAxis),
+                                        QCPHandle<QCPAxis>(valueAxis))
+                    .get();
     map->data()->setSize(2, 2);
     map->data()->setRange(QCPRange(0, 1), QCPRange(0, 1));
     map->data()->setCell(1, 0, 1.0);

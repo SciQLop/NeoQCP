@@ -2789,7 +2789,8 @@ bool QCPGraph::doAddToLegend(QCPLegend* legend)
         else
             return false;
     }
-    if (legend->parentPlot() != mParentPlot || legend->hasItemWithPlottable(this))
+    if (legend->parentPlot() != mParentPlot
+        || legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(this)))
         return false;
     return static_cast<bool>(legend->addItem(std::make_unique<QCPGroupLegendItem>(legend, this)));
 }

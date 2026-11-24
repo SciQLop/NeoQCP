@@ -67,7 +67,10 @@ Scene statisticalBoxScene(bool verticalKey, bool selected)
     QCPAxis* value = verticalKey ? plot.xAxis : plot.yAxis;
     key->setRange(0, 4);
     value->setRange(0, 10);
-    auto* box = key->axisRect()->add<RecordingBox>(key, value).get();
+    auto* box
+        = key->axisRect()
+              ->add<RecordingBox>(QCPHandle<QCPAxis>(key), QCPHandle<QCPAxis>(value))
+              .get();
     box->addData(0.8, 1.0, 2.5, 4.0, 6.0, 8.5);
     box->addData(1.8, 0.5, 3.0, 5.2, 7.0, 9.5);
     box->addData(2.8, 2.0, 3.5, 5.5, 7.5, 9.0);
