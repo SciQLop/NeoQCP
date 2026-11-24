@@ -221,7 +221,9 @@ void MainWindow::removeSelectedGraph()
 
 void MainWindow::removeAllGraphs()
 {
-  ui->customPlot->clearGraphs();
+  const int graphsBefore = ui->customPlot->graphCount();
+  QCP_CHECK(ui->customPlot->clearGraphs() == graphsBefore,
+            "the example cannot clear its graphs");
   ui->customPlot->replot();
 }
 

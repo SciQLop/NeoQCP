@@ -24,7 +24,9 @@ int main(int argc, char** argv)
                                    .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, c0, 7) });
     auto second = ax->line(x, y2, { .pen = QPen(c1, 1.5, Qt::DashLine),
                                     .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, c1, 7) });
-    ax->fillBetween(first, second, { .brush = QColor(44, 160, 44, 76), .belowBrush = QColor(214, 39, 40, 76) });
+    QCP_CHECK(ax->fillBetween(first, second, { .brush = QColor(44, 160, 44, 76),
+                                               .belowBrush = QColor(214, 39, 40, 76) }),
+              "the example cannot fill between the graphs");
     ax->setTitle("interpolation=True");
 
     // Up and Down move the orange line; the fill follows its new data.

@@ -24,10 +24,12 @@ void showPanel(const QCPHandle<QCPAxisRect>& ax)
 void demoConnector(const QCPHandle<QCPAxisRect>& ax, const QCPConnector& connector, const QString& name)
 {
     showPanel(ax);
-    ax->annotation(point, label, "",
-                   { .connector = connector, .pen = QPen(grey), .head = QCPLineEnding::esLineArrow,
-                     .shrink = 5_px });
-    ax->text(QCP::AxisRatio { 0.05, 0.05 }, name);
+    QCP_CHECK(ax->annotation(point, label, "",
+                             { .connector = connector, .pen = QPen(grey),
+                               .head = QCPLineEnding::esLineArrow, .shrink = 5_px }),
+              "the example cannot annotate the point");
+    QCP_CHECK(ax->text(QCP::AxisRatio { 0.05, 0.05 }, name),
+              "the example cannot title the panel");
 }
 
 int main(int argc, char** argv)
@@ -64,11 +66,13 @@ int main(int argc, char** argv)
     // matplotlib leaves this cell empty; it shows the text and its arrow as one annotation.
     auto spare = plot.axisRect(2, 0);
     showPanel(spare);
-    spare->annotation(point, label, "text and\narrow",
-                      { .connector = QCPConnector::elbow(-90, 180, 5_px), .pen = QPen(grey),
-                        .head = QCPLineEnding::esLineArrow, .shrink = 5_px,
-                        .textStyle = { .pen = QPen(grey), .brush = Qt::white,
-                                       .padding = QMarginsF(4, 2, 4, 2) } });
+    QCP_CHECK(spare->annotation(point, label, "text and\narrow",
+                                { .connector = QCPConnector::elbow(-90, 180, 5_px),
+                                  .pen = QPen(grey), .head = QCPLineEnding::esLineArrow,
+                                  .shrink = 5_px,
+                                  .textStyle = { .pen = QPen(grey), .brush = Qt::white,
+                                                 .padding = QMarginsF(4, 2, 4, 2) } }),
+              "the example cannot annotate the spare point");
 
     plot.show();
     return app.exec();

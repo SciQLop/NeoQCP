@@ -54,7 +54,8 @@ int main(int argc, char** argv)
     inset->xAxis().setRange(-1.5, -0.9).setTickLabels(false);
     inset->yAxis().setRange(-2.5, -1.9).setTickLabels(false);
 
-    ax->zoomIndicator(inset, { .pen = QPen(Qt::black) });
+    QCP_CHECK(ax->zoomIndicator(inset, { .pen = QPen(Qt::black) }),
+              "the example cannot make its zoom indicator");
 
     plot.show();
     return app.exec();

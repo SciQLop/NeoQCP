@@ -86,10 +86,13 @@ int main(int argc, char** argv)
     auto peak = ax->add<Callout>(QCP::Data { firstMax, std::exp(-firstMax / 8) },
                                  "First maximum.\nDrag the box; resize it from its corner.");
 
-    ax->ellipse(peak->tip + QCP::PixelOffset { -7, -7 }, peak->tip + QCP::PixelOffset { 7, 7 },
-                { .pen = QPen(QColor(214, 39, 40), 2) });
-    ax->text(peak->box + QCP::PixelOffset { 0, 50 }, "hangs below the box",
-             { .alignment = Qt::AlignHCenter | Qt::AlignTop });
+    QCP_CHECK(ax->ellipse(peak->tip + QCP::PixelOffset { -7, -7 },
+                          peak->tip + QCP::PixelOffset { 7, 7 },
+                          { .pen = QPen(QColor(214, 39, 40), 2) }),
+              "the example cannot draw the tip");
+    QCP_CHECK(ax->text(peak->box + QCP::PixelOffset { 0, 50 }, "hangs below the box",
+                       { .alignment = Qt::AlignHCenter | Qt::AlignTop }),
+              "the example cannot label the box");
 
     plot.show();
     return app.exec();
