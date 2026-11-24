@@ -50,7 +50,9 @@ A plot starts with its own default theme, with the light colours. It is not appl
 
 ### Share a theme and change it live
 
-One theme can serve many plots. Pass the same pointer to each `setTheme()`.
+One theme can serve many plots: pass the same handle to each `setTheme()`.
+Name as the owner the plot that uses the theme, though.
+A theme owned by plot A and applied to plot B dies with A: B keeps the colours it last applied, its `theme()` handle reads as gone, and nothing crashes.
 Changing a colour on the theme emits `QCPTheme::changed`. Every plot using it re-applies it on the next turn of the event loop, so several changes cost a single update.
 
 ## Make your own theme

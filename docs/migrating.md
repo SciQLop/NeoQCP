@@ -198,16 +198,37 @@ These patterns stop compiling:
 
 `qcpConnect` is gone.
 Take a handle while its object is alive: a handle made from a pointer the plot already deleted reads freed memory (2.x matched such a pointer by address, 3.0 cannot), so never build one in a `destroyed()` slot or from a pointer that may be stale.
-Setters that take a list still take a `QList<T*>`.
+Setters take `const QCPHandle<T>&`, one object or a list: `setKeyAxis()`, `setValueAxis()`, `setGraph()`, `addToLegend()`, `setRangeDragAxes()`, `setRangeZoomAxes()` and the rest.
+A raw pointer does not convert to a handle implicitly, so `setKeyAxis(axisPtr)` no longer compiles: pass a handle, or `QCPHandle<QCPAxis>(axisPtr)`.
+Assigning a `T*` to an existing handle still works.
 `delete handle` compiles and skips `remove()`; delete through the plot instead.
 The graph list returns handles too: `graph(i)`, `addGraph()`, `selectedGraphs()`, `graphs()`.
 Signals carry raw pointers, as before.
 
 Some getters hand out a part handle or a reference instead of a `QCPHandle`:
-`QCPItem::positions()`, `parentAnchor()`, `selectionDecorator()`, `interface1D()`, the plottables' `dataSource()` and `histogram()`, a colour map's `data()`, and the label renderers.
+`QCPItem::positions()` and `anchors()` (lists of them), `parentAnchor()`, `selectionDecorator()`, `interface1D()`, the plottables' `dataSource()` and `histogram()`, and a colour map's `data()`.
+The label renderers hand out references: `labelRenderer()`, `QCPLabelRenderer::defaultRenderer()` and `QCPLatexLabelRenderer::instance()` all return a `QCPLabelRenderer&`, because the typesetter is shared and there is always one.
 A part handle names the object that owns the part, so it reads the *current* part: after `setSelectionDecorator()` or `setData()` the same handle reaches the new one.
 It has no implicit conversion to `T*`, so `QCPColorMapData* d = map->data();` no longer compiles: write `auto d = map->data();` or `map->data().get()`.
 A plottable of your own that implements the 1D data interface now overrides the protected `doInterface1D()`, not the public `interface1D()`, which is not virtual any more and returns the handle.
+
+## Ownership moves through unique_ptr
+
+An object that leaves the plot or a layout moves out as a `std::unique_ptr`, and one that comes in moves in as one:
+
+| 2.x code | What to write |
+|---|---|
+| `QCPLayoutElement* el = layout->takeAt(i);` (or `take(el)`) | `std::unique_ptr<QCPLayoutElement> el = layout->takeAt(i);` |
+| the result of `takeAt()` or `take()` ignored | Nothing: the unique pointer is `[[nodiscard]]`, and dropping it deletes the element. |
+| `addPlottable(new QCPGraph(...))` | `add(std::make_unique<QCPGraph>(...))`, or `add<QCPGraph>()` |
+| `addElement(row, column, new QCPTextElement(plot, "title"))` | `addElement(row, column, std::make_unique<QCPTextElement>(plot, "title"))` |
+| `legend->addItem(new QCPLegendItem(...))` | `legend->addItem(std::make_unique<QCPLegendItem>(...))` |
+| a raw pointer kept beside the object handed to `add(std::unique_ptr)`, `addElement(std::unique_ptr)` or `addItem(std::unique_ptr)` | the handle they return: a refused object is deleted, so the raw pointer dangles. |
+| moving an element between cells by hand | `addElement(row, column, element)` with the handle a getter handed out. |
+
+`QCustomPlot::take(handle)` is new: it hands a plottable, an item or a polar graph over the same way, without deleting it.
+Axes and layers leave only through `remove()`, which deletes them.
+{doc}`layout` covers the refused cases.
 
 ## One graph
 

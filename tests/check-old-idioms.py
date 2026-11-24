@@ -23,7 +23,7 @@ PATTERNS = (
     rf"{PLOT}(?:->|\.)addPlottable\(",
     rf"{PLOT}(?:->|\.)addItem\(",
     rf"{PLOT}(?:->|\.)(?:xAxis|yAxis)2?\b",
-    r"\bnew (?:QCPAxisRect|QCPColorScale|QCPTextElement|QCPGraph|QCPItem\w+)\b",
+    r"\bnew (?:QCPAxisRect|QCPColorScale|QCPTextElement|QCPGraph|QCPLegendItem|QCPLayout\w+|QCPItem\w+)\b",
     r"\bsetupFullAxesBox\b",
     # The raw-pointer spellings of take() and takeAt() that 3.0 replaced: an element leaves with its
     # ownership, so the call takes a handle, returns a unique_ptr, and is no longer invokable. A bare
@@ -40,9 +40,9 @@ PATTERNS = (
     r"\bQCP(?:Latex)?LabelRenderer\s*\*\s*\w+\s*=\s*[^;]*(?:defaultRenderer|instance|labelRenderer)\(",
     # A part handle has no implicit conversion to its part: a dereference or a pass to a raw setter
     # is the 2.x spelling. The 3.0 spelling goes through get(), which both patterns let by; the
-    # dereference is only one at the start of a statement or an operand, so a product of two values
-    # (`k * samples.data()[0]`) stays a product.
-    r"(?:^|[=(,])\s*\*\s*[\w.>\-]*\b(?:data|dataSource|histogram|selectionDecorator|interface1D)\(\)(?!\s*\.get\(\))",
+    # dereference is only one at the start of a statement, after `return`, or as an operand, so a
+    # product of two values (`k * samples.data()[0]`) stays a product.
+    r"(?:^|[=(,]|\breturn)\s*\*\s*[\w.>\-]*\b(?:data|dataSource|histogram|selectionDecorator|interface1D)\(\)(?!\s*\.get\(\))",
     r"\bset(?:Data|DataSource)\(\s*[\w.>\-]*\b(?:data|dataSource)\(\)(?!\s*\.get\(\))",
     # Handing an element to a layout moves it: unique_ptr<Element>(x.get()) wraps a pointer the plot
     # already owns, and the layout may delete it twice. The handle form takes the element over.
@@ -69,6 +69,11 @@ SELF_TEST = (
     ("cm2->setData(cm1->data(), true);", True),
     ("graph->setData(other->dataSource());", True),
     ("QCPColorMapData copy = *map->data();", True),
+    ("return *map->data();", True),
+    ("return *map->data().get();", False),
+    ("auto* row = new QCPLegendItem(legend);", True),
+    ("legend->addItem(new QCPLegendItem(legend));", True),
+    ("auto* sub = new QCPLayoutGrid;", True),
     ("*plot->graph(0)->data();", True),
     ("QCPItemPosition* spot = item->positions().first();", True),
     ("const QCPMultiDataSource* source = line.dataSource();", True),
@@ -150,6 +155,11 @@ EXCEPTIONS = (
         "examples/plots/mainwindow.cpp",
         "QCPAxisRect *subRectLeft = new QCPAxisRect(customPlot, false); // false means to not setup default axes",
         "same snippet: the left cell of the nested bottom row.",
+    ),
+    (
+        "examples/plots/mainwindow.cpp",
+        "QCPLayoutGrid *subLayout = new QCPLayoutGrid;",
+        "same snippet: the sub-layout is built before the plot takes it over.",
     ),
     (
         "examples/plots/mainwindow.cpp",
