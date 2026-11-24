@@ -79,7 +79,7 @@ All three derive from <a href="api/classQCPLayerable.html">QCPLayerable</a>, so 
 ## Handles
 
 Most getters hand out a handle, not a raw pointer.
-`axisRect()`, `xAxis`, `layer("main")`, `plottable(0)`, `legend` and `item(0)` all give a `QCPHandle<T>`.
+`axisRect()`, `xAxis`, `layer("main")`, `plottable(0)`, `legend` and `item(0)` all give one; most are fluent handles, as below.
 A handle is a weak pointer to an object the plot owns.
 It never dangles: when the object is deleted, the handle reads as null.
 
@@ -102,9 +102,11 @@ You use a handle like the pointer it replaces.
 - `delete h` compiles, through the pointer conversion, and skips `remove()`. Do not do it; the plot owns the object.
 - Handles print to `QDebug`, and hash by the pointer they hold. A set of handles must not outlive its objects: the hash of a handle changes when its object dies.
 
-Getters that return several objects return a `QList` of plain handles, whatever their kind: `axes()`, `addAxes()`, `axisRects()`, `graphs()`, `selectedGraphs()`, `allAxes()`, a rect's `plottables()` and `items()`, and a polar area's `graphs()`.
-`allAxes()` could not be fluent: it mixes cartesian and polar axes.
-Setters that take several objects take those handles too: `setRangeDragAxes()` and `setRangeZoomAxes()` take two `const QCPHandle<QCPAxis>&`.
+A getter of several objects returns a `QList` of handles.
+When the list holds one kind, the elements are fluent handles, like the getter of one object: `axes()`, `addAxes()`, `axisRects()`, `selectedGraphs()`, `selectedAxes()`, `selectedLegends()`, `plottableGroups()`, `rangeDragAxes()` and `rangeZoomAxes()`, a rect's or an axis' `graphs()`, a polar area's `graphs()` and `radialAxes()`, a colour scale's `colorMaps()` and a bars group's `bars()`.
+When it mixes kinds, the list holds plain handles, because no one kind's setters apply to every element.
+Among them: `allAxes()` (cartesian and polar), `plottables()` and `selectedPlottables()` (graphs, curves, bars...), `items()` and `selectedItems()` (texts, lines, spans...), `elements()`, `areas()`, `systems()`, `children()`, a legend's `selectedItems()` and a colour scale's `users()`.
+Setters that take several objects take handles too: `setRangeDragAxes()` and `setRangeZoomAxes()` take a `QList<QCPHandle<QCPAxis>>`, or one such list per orientation.
 `qcp::pointers(list)` turns a list of handles back into a `QList<T*>`.
 
 Setters that take one object take a `const QCPHandle<T>&`: `setKeyAxis()`, `setValueAxis()`, `setGraph()`, `setAxisRect()`, `addToLegend()`, `setTheme()` and the rest.
@@ -125,7 +127,7 @@ A single-object getter hands out a handle even where the type it names is only f
 Some getters hand out something else:
 
 - A part that is not a `QObject` comes back as a *part handle*, which pairs the object that owns it with the part. `QCPItem::positions()` and `anchors()` return lists of them; `parentAnchor()`, `position(name)`, `selectionDecorator()`, `interface1D()`, a plottable's `dataSource()` and `histogram()`, and a colour map's `data()` answer one. It reads and writes through the same `->` and its own fluent setters, it follows the part its owner hands out (after `setSelectionDecorator()` or `setData()` the same handle reaches the new one), and a call after the owner is gone is one misuse report, not a crash. It does not convert to `T*`: write `.get()`.
-- `labelRenderer()`, `QCPLabelRenderer::defaultRenderer()` and `QCPLatexLabelRenderer::instance()` hand out references: the typesetter is shared and there is always one.
+- `labelRenderer()` and `QCPLabelRenderer::defaultRenderer()` hand out a `QCPLabelRenderer&`, and `QCPLatexLabelRenderer::instance()` a `QCPLatexLabelRenderer&`: the typesetter is shared and there is always one.
 - A getter that gives the object away returns a `std::unique_ptr<T>`: `QCustomPlot::take(handle)` for a plottable, an item or a polar graph, and a layout's `take(element)` and `takeAt(index)`. Nothing in the plot deletes the object afterwards, and `take()` is `[[nodiscard]]`, so ignoring it deletes the object. A layout element goes back into a layout with `addElement()`; the cell form `addElement(row, column, std::move(taken))` puts it back where it was.
 - The other direction takes the ownership and returns the handle: `QCustomPlot::add(std::unique_ptr<T>)`, `QCPLayout::addElement(std::unique_ptr<QCPLayoutElement>)` and `QCPLegend::addItem(std::unique_ptr<QCPLegendItem>)`. A refused object is deleted, not handed back: `add()` checks the coordinate system before it touches the object, and `addElement()` refuses an element that already sits in a layout. `add<T>()` with no argument builds the object and returns its handle, which is what new code uses.
 - The paint buffers and RHI layers stay raw: they are internal and die with the frame.
@@ -134,10 +136,11 @@ What stays raw, and why:
 
 - **Signals.** A signal carries a raw pointer, as in 2.x: the object is alive when the signal is emitted. Connect through the handle, `QObject::connect(h, ...)`, and the slot receives the same pointer 2.x had.
 - **Properties.** An object-typed `Q_PROPERTY` keeps its pointer type, so `QObject::property()` and `setProperty()` read and write a `T*` as before, and the property's `READ` may go through a private raw accessor.
-- **Protected subclass-author helpers.** A subclass reaches its axes and parts raw through `keyAxisRaw()`, `valueAxisRaw()`, `axisRectRaw()`, `positionsRaw()`, `dataSourceRaw()` and the like, so a hot path pays no handle. So does the raw hook a subclass implements behind a public handle: `doInterface1D()` behind `interface1D()`, `doLinkSource()` and `doMoveTarget()` behind `linkSource()` and `moveTarget()`.
+- **Protected subclass-author helpers.** A subclass reads its parts raw: `keyAxisRaw()`, `valueAxisRaw()` and `systemRaw()` on a plottable, `dataSourceRaw()` and `drawnDataSourceRaw()` on a graph, `positionsRaw()`, `anchorsRaw()` and `clipAreaRaw()` on an item, `elementsRaw()` on a layout. So does the raw hook a subclass implements behind a public handle: `doInterface1D()` behind `interface1D()`, `doLinkSource()` and `doMoveTarget()` behind `linkSource()` and `moveTarget()`. The library's own per-frame paths go further and use private raw accessors of their class, which a subclass cannot reach: `QCPAxis::axisRectRaw()`, `QCPItemPosition`'s.
 - **Non-`QObject` parameters.** An anchor (`setParentAnchor()`), a label renderer (`setLabelRenderer()`) and a colour map's data (`setData()`) are neither `QObject`s nor owned by the object they are set on, so those setters take a raw pointer. The position's fluent handle takes a part handle instead, `QCPItemPositionOps::setParentAnchor(anchor)`.
 
-The members `xAxis`, `yAxis`, `xAxis2`, `yAxis2` and `legend` are handles under their 2.x names, and `plottable(i)`, `graph(i)` and `addGraph()` keep their 2.x spellings and return handles.
+The members `xAxis`, `yAxis`, `xAxis2`, `yAxis2` and `legend` are plain handles under their 2.x names, written `h->setLabel("x")`; the rect's `xAxis()` and `yAxis()` getters return fluent ones.
+`plottable(i)`, `graph(i)` and `addGraph()` keep their 2.x spellings and return handles.
 `linkSource()`, `moveTarget()` and an axis's `area()` return fluent handles, not raw pointers.
 
 ## Layers

@@ -19,7 +19,7 @@ DOC_SNIPPET(interactions_drag_zoom, 600, 360)
     ax->line(t, v);
     ax->setRangeDrag(Qt::Horizontal); // pan along x only
     ax->setRangeZoom(Qt::Horizontal); // zoom along x only
-    ax->setRangeZoomFactor(0.7);      // stronger zoom per wheel step than the default 0.85
+    ax->setRangeZoomFactor(0.7); // stronger zoom per wheel step than the default 0.85
     // [/interactions_drag_zoom]
 }
 
@@ -88,7 +88,8 @@ DOC_SNIPPET(interactions_selection_types, 600, 360)
         x[i] = i;
         y[i] = 10 * std::sin(i / 6.0);
     }
-    auto graph = customPlot->axisRect()->line(x, y, { .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle, 5) })
+    auto graph = customPlot->axisRect()
+                     ->line(x, y, { .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle, 5) })
                      .setSelectable(QCP::stDataRange);
 
     auto* decorator = new QCPSelectionDecoratorBracket;
@@ -143,7 +144,9 @@ DOC_SNIPPET(interactions_selection_rect, 600, 360)
         y[i] = std::sin(i * 1.7) * std::cos(i * 0.37);
     }
     auto cloud = customPlot->axisRect()
-                     ->line(x, y, { .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180), 5) })
+                     ->line(x, y,
+                            { .scatterStyle
+                              = QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180), 5) })
                      .setLineStyle(QCPGraph::lsNone);
     cloud.setSelectable(QCP::stMultipleDataRanges);
     cloud->selectionDecorator()->setScatterStyle(
@@ -213,17 +216,19 @@ class ShiftDragZooms : public QObject
 {
 public:
     using QObject::QObject;
+
     bool eventFilter(QObject* watched, QEvent* event) override
     {
         if (event->type() == QEvent::MouseButtonPress)
         {
             const bool shift = static_cast<QMouseEvent*>(event)->modifiers() & Qt::ShiftModifier;
             static_cast<QCustomPlot*>(watched)->setSelectionRectMode(shift ? QCP::srmZoom
-                                                                          : QCP::srmNone);
+                                                                           : QCP::srmNone);
         }
         return false; // the plot still handles the press
     }
 };
+
 // [/interactions_rect_mode_filter]
 
 DOC_CODE(interactions_rect_mode_switch)
@@ -243,18 +248,20 @@ DOC_CODE(interactions_signals)
     auto ax = customPlot->axisRect();
     ax->line(QVector<double> { 0, 1, 2 }, QVector<double> { 1, 0, 1 });
     // [interactions_signals]
-    QObject::connect(ax->xAxis(), &QCPAxis::rangeChanged,
-                     [](const QCPRange& range) { qDebug() << "x now spans" << range.lower << range.upper; });
+    QObject::connect(ax->xAxis(), &QCPAxis::rangeChanged, [](const QCPRange& range)
+                     { qDebug() << "x now spans" << range.lower << range.upper; });
 
     QObject::connect(customPlot, &QCustomPlot::plottableClick,
-                     [](QCPPlottable* plottable, int dataIndex, QMouseEvent*) {
-                         qDebug() << plottable->name() << "clicked at point" << dataIndex;
-                     });
+                     [](QCPPlottable* plottable, int dataIndex, QMouseEvent*)
+                     { qDebug() << plottable->name() << "clicked at point" << dataIndex; });
 
-    QObject::connect(customPlot, &QCustomPlot::selectionChangedByUser, [customPlot] {
-        for (QCPGraph* graph : customPlot->selectedGraphs())
-            qDebug() << graph->name() << "has" << graph->selection().dataPointCount() << "selected points";
-    });
+    QObject::connect(customPlot, &QCustomPlot::selectionChangedByUser,
+                     [customPlot]
+                     {
+                         for (auto graph : customPlot->selectedGraphs())
+                             qDebug() << graph->name() << "has"
+                                      << graph->selection().dataPointCount() << "selected points";
+                     });
     // [/interactions_signals]
     ax->xAxis().setRange(0, 2);
 }
@@ -269,12 +276,16 @@ DOC_CODE(interactions_locate_on_move)
     // [interactions_locate_on_move]
     auto locator = std::make_shared<QCPDataLocator>();
     locator->setPlottable(graph);
-    QObject::connect(customPlot, &QCustomPlot::mouseMove, [=](QMouseEvent* event) {
-        if (locator->locate(event->position()))
-            statusBar->showMessage(QString("t = %1, v = %2").arg(locator->key()).arg(locator->value()));
-    });
+    QObject::connect(
+        customPlot, &QCustomPlot::mouseMove,
+        [=](QMouseEvent* event)
+        {
+            if (locator->locate(event->position()))
+                statusBar->showMessage(
+                    QString("t = %1, v = %2").arg(locator->key()).arg(locator->value()));
+        });
     // [/interactions_locate_on_move]
-    customPlot->replot();   // lays out the axes, so coordToPixel below is exact
+    customPlot->replot(); // lays out the axes, so coordToPixel below is exact
     const QPointF pos(ax->xAxis()->coordToPixel(1), ax->yAxis()->coordToPixel(1));
     QMouseEvent move(QEvent::MouseMove, pos, pos, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
     QApplication::sendEvent(customPlot, &move);

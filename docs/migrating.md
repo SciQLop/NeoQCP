@@ -188,6 +188,7 @@ These patterns stop compiling:
 | a template that deduces `T*` from the getter | pass `.get()` |
 | `QPointer<T> p = getter();` | `QPointer<T> p(getter());` |
 | `qcpConnect(h, ...)` | `QObject::connect(h, ...)` |
+| `QList<QCPHandle<QCPGraph>> l = plot->selectedGraphs();` | `auto l = ...;` a list of one kind now holds fluent handles (an element still converts to its plain handle) |
 
 ```{literalinclude} snippets/migrating.cpp
 :start-after: // [migrating_handles]
@@ -203,11 +204,13 @@ A raw pointer does not convert to a handle implicitly, so `setKeyAxis(axisPtr)` 
 Assigning a `T*` to an existing handle still works.
 `delete handle` compiles and skips `remove()`; delete through the plot instead.
 The graph list returns handles too: `graph(i)`, `addGraph()`, `selectedGraphs()`, `graphs()`.
+A getter of a list of one kind returns fluent handles, like the getter of one object, so an element chains its setters: `axes()`, `axisRects()`, `selectedGraphs()`, `selectedAxes()`, `selectedLegends()`, `plottableGroups()`, a rect's or an axis' `graphs()`, `rangeDragAxes()` and `rangeZoomAxes()`, a polar area's `graphs()` and `radialAxes()`, a colour scale's `colorMaps()`, a bars group's `bars()`.
+A list that mixes kinds keeps plain handles: `plottables()`, `items()`, `allAxes()`, `elements()`, `areas()`, `children()`.
 Signals carry raw pointers, as before.
 
 Some getters hand out a part handle or a reference instead of a `QCPHandle`:
 `QCPItem::positions()` and `anchors()` (lists of them), `parentAnchor()`, `selectionDecorator()`, `interface1D()`, the plottables' `dataSource()` and `histogram()`, and a colour map's `data()`.
-The label renderers hand out references: `labelRenderer()`, `QCPLabelRenderer::defaultRenderer()` and `QCPLatexLabelRenderer::instance()` all return a `QCPLabelRenderer&`, because the typesetter is shared and there is always one.
+The label renderers hand out references: `labelRenderer()` and `QCPLabelRenderer::defaultRenderer()` return a `QCPLabelRenderer&`, `QCPLatexLabelRenderer::instance()` a `QCPLatexLabelRenderer&`, because the typesetter is shared and there is always one.
 A part handle names the object that owns the part, so it reads the *current* part: after `setSelectionDecorator()` or `setData()` the same handle reaches the new one.
 It has no implicit conversion to `T*`, so `QCPColorMapData* d = map->data();` no longer compiles: write `auto d = map->data();` or `map->data().get()`.
 A plottable of your own that implements the 1D data interface now overrides the protected `doInterface1D()`, not the public `interface1D()`, which is not virtual any more and returns the handle.
