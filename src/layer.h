@@ -98,7 +98,7 @@ public:
 
     [[nodiscard]] int index() const { return mIndex; }
 
-    [[nodiscard]] QList<QCPHandle<QCPLayerable>> children() const;
+    [[nodiscard]] QList<QCPLayerableOps<QCPLayerable>> children() const;
 
     // One flag per child: 0 means the child is indexed and lies outside \a pixelArea on screen, so
     // it need not be drawn or hit tested; 1 means "look at it" (unindexed, on the side list, or a

@@ -275,7 +275,7 @@ class DroppingAxis : public FlatAxis
 public:
     DroppingAxis(QCPArea* area, Qt::Orientation orientation) : FlatAxis(area, orientation) { }
 
-    QList<QCPHandle<QCPPlottable>> plottables() const override
+    QList<QCPPlottableOps<QCPPlottable>> plottables() const override
     {
         ++mPlottablesCalls;
         return { };
@@ -1839,7 +1839,7 @@ void TestUserSystem::aSkewItemIsAlwaysAnIndexCandidate()
     QCPLayer* layer = skewItem->layer();
     QCOMPARE(cartesianItem->layer(), layer);
     const std::vector<std::uint8_t>& candidates = layer->itemCandidates(QRectF(0, 0, 1, 1));
-    const QList<QCPHandle<QCPLayerable>> children = layer->children();
+    const auto children = layer->children();
     QCOMPARE(int(candidates.size()), children.size());
     bool sawSkew = false;
     bool sawCartesian = false;

@@ -490,7 +490,7 @@ void QCPAxisRect::removeDrawables()
         return;
     // Both listings while the plot is certainly alive: a slot a removal runs may take it, and the
     // listings themselves read the plot's own lists.
-    const QList<QCPHandle<QCPPlottable>> drawn = plottables();
+    const QList<QCPPlottableOps<QCPPlottable>> drawn = plottables();
     const QList<QCPHandle<QCPItem>> bound = ownedItems();
     for (const QCPHandle<QCPPlottable>& plottable : drawn)
     {
@@ -1102,16 +1102,16 @@ bool namesAFrame(const QCPItemPosition* position)
 
   \see graphs, items
 */
-QList<QCPHandle<QCPPlottable>> QCPAxisRect::plottables() const
+QList<QCPPlottableOps<QCPPlottable>> QCPAxisRect::plottables() const
 {
     // Note: don't append all QCPAxis::plottables() into a list, because we might get duplicate
     // entries
-    QList<QCPHandle<QCPPlottable>> result;
+    QList<QCPPlottableOps<QCPPlottable>> result;
     for (QCPPlottable* plottable : mParentPlot->mPlottables)
     {
         // By the system, not by the axes: what a plottable sits in is the frame it is drawn in.
         if (plottable->system() && plottable->system()->area() == this)
-            result.append(QCPHandle<QCPPlottable>(plottable));
+            result.append(QCPPlottableOps<QCPPlottable>(plottable));
     }
     return result;
 }
@@ -1146,17 +1146,17 @@ QList<QCPGraphOps<QCPGraph>> QCPAxisRect::graphs() const
 
   \see plottables, graphs
 */
-QList<QCPHandle<QCPItem>> QCPAxisRect::items() const
+QList<QCPItemOps<QCPItem>> QCPAxisRect::items() const
 {
     // Note: don't just append all QCPAxis::items() into a list, because we might get duplicate
     // entries
     //       and miss those items that have this axis rect as clipAxisRect.
-    QList<QCPHandle<QCPItem>> result;
+    QList<QCPItemOps<QCPItem>> result;
     for (QCPItem* item : mParentPlot->mItems)
     {
         if (item->clipAxisRect().get() == this)
         {
-            result.append(QCPHandle<QCPItem>(item));
+            result.append(QCPItemOps<QCPItem>(item));
             continue;
         }
         for (QCPItemPosition* position : item->positionsRaw())
@@ -1164,7 +1164,7 @@ QList<QCPHandle<QCPItem>> QCPAxisRect::items() const
             if (position->axisRectRaw() == this || isOn(position->keyAxisRaw(), this)
                 || isOn(position->valueAxisRaw(), this))
             {
-                result.append(QCPHandle<QCPItem>(item));
+                result.append(QCPItemOps<QCPItem>(item));
                 break;
             }
         }

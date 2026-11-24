@@ -121,7 +121,7 @@
 
 /* start documentation of inline functions */
 
-/*! \fn QList<QCPHandle<QCPLayerable>> QCPLayer::children() const
+/*! \fn QList<QCPLayerableOps<QCPLayerable>> QCPLayer::children() const
 
   Returns a list of handles to all layerables on this layer. The order corresponds to the rendering
   order: layerables with higher indices are drawn above layerables with lower indices.
@@ -762,12 +762,12 @@ QCPHandle<QCustomPlot> QCPLayer::parentPlot() const
     return QCPHandle<QCustomPlot>(mParentPlot);
 }
 
-QList<QCPHandle<QCPLayerable>> QCPLayer::children() const
+QList<QCPLayerableOps<QCPLayerable>> QCPLayer::children() const
 {
-    QList<QCPHandle<QCPLayerable>> result;
+    QList<QCPLayerableOps<QCPLayerable>> result;
     result.reserve(mChildren.size());
     for (QCPLayerable* child : mChildren)
-        result.append(QCPHandle<QCPLayerable>(child));
+        result.append(QCPLayerableOps<QCPLayerable>(child));
     return result;
 }
 

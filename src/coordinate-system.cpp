@@ -112,10 +112,10 @@ QCPHandle<QCPAxisBase> QCPCoordinateSystem::valueAxis() const
   A system answers with the plottables that joined it: the cartesian projection of its axes is the
   frame they draw through, so no other rule can disagree.
 */
-QList<QCPHandle<QCPPlottable>> QCPCoordinateSystem::plottables() const
-{    QList<QCPHandle<QCPPlottable>> result;
+QList<QCPPlottableOps<QCPPlottable>> QCPCoordinateSystem::plottables() const
+{    QList<QCPPlottableOps<QCPPlottable>> result;
     for (QCPPlottable* plottable : plottablesRaw())
-        result << QCPHandle<QCPPlottable>(plottable);
+        result << QCPPlottableOps<QCPPlottable>(plottable);
     return result;
 }
 

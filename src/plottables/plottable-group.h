@@ -41,7 +41,7 @@ public:
     QString name() const { return mName; }
     void setName(const QString& name);
 
-    QList<QCPHandle<QCPPlottable>> members() const;
+    QList<QCPPlottableOps<QCPPlottable>> members() const;
     //! False for a null plottable or one of another QCustomPlot. A member of another group moves.
     bool addMember(const QCPHandle<QCPPlottable>& plottable);
     void removeMember(const QCPHandle<QCPPlottable>& plottable);

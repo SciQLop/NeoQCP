@@ -442,7 +442,7 @@ public:
     qcp::HandleFor<QCPPlottableGroup> addPlottableGroup(const QString& name);
     bool removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group);
     [[nodiscard]] QList<qcp::HandleFor<QCPPlottableGroup>> plottableGroups() const;
-    [[nodiscard]] QList<QCPHandle<QCPPlottable>> selectedPlottables() const;
+    [[nodiscard]] QList<QCPPlottableOps<QCPPlottable>> selectedPlottables() const;
     template <class PlottableType>
     [[nodiscard]] qcp::HandleFor<PlottableType>
     plottableAt(const QPointF& pos, bool onlySelectable = false, int* dataIndex = nullptr) const;
@@ -510,7 +510,7 @@ public:
     Q_INVOKABLE [[nodiscard]] bool removeItem(int index);
     Q_INVOKABLE int clearItems();
     [[nodiscard]] int itemCount() const;
-    [[nodiscard]] QList<QCPHandle<QCPItem>> selectedItems() const;
+    [[nodiscard]] QList<QCPItemOps<QCPItem>> selectedItems() const;
     template <class ItemType>
     [[nodiscard]] qcp::HandleFor<ItemType> itemAt(const QPointF& pos,
                                                   bool onlySelectable = false) const;

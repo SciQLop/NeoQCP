@@ -22,6 +22,7 @@ private slots:
     void pointerListHelper();
     void thePlotHandsOutHandles();
     void aSingleKindListChainsThroughItsFluentHandle();
+    void aListOfManyKindsChainsThroughItsBaseOps();
     void aDeletedDefaultAxisTestsFalse();
     void aDeletedLegendTestsFalse();
     void addGraphReturnsTheSameHandleAsAdd();

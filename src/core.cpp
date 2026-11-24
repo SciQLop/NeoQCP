@@ -2279,13 +2279,13 @@ QList<qcp::HandleFor<QCPPlottableGroup>> QCustomPlot::plottableGroups() const
     return result;
 }
 
-QList<QCPHandle<QCPPlottable>> QCustomPlot::selectedPlottables() const
+QList<QCPPlottableOps<QCPPlottable>> QCustomPlot::selectedPlottables() const
 {
-    QList<QCPHandle<QCPPlottable>> result;
+    QList<QCPPlottableOps<QCPPlottable>> result;
     for (QCPPlottable* plottable : mPlottables)
     {
         if (plottable->selected())
-            result.append(QCPHandle<QCPPlottable>(plottable));
+            result.append(QCPPlottableOps<QCPPlottable>(plottable));
     }
     return result;
 }
@@ -2616,13 +2616,13 @@ int QCustomPlot::itemCount() const
 
   \see setInteractions, QCPItem::setSelectable, QCPItem::setSelected
 */
-QList<QCPHandle<QCPItem>> QCustomPlot::selectedItems() const
+QList<QCPItemOps<QCPItem>> QCustomPlot::selectedItems() const
 {
-    QList<QCPHandle<QCPItem>> result;
+    QList<QCPItemOps<QCPItem>> result;
     for (QCPItem* item : mItems)
     {
         if (item->selected())
-            result.append(QCPHandle<QCPItem>(item));
+            result.append(QCPItemOps<QCPItem>(item));
     }
     return result;
 }

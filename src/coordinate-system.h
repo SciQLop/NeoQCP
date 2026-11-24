@@ -14,6 +14,7 @@
 
 #include "coords.h"
 #include "global.h"
+#include "handle-fwd.h"
 #include "handle.h"
 
 #include <QList>
@@ -117,7 +118,7 @@ public:
     [[nodiscard]] bool listens() const { return mChangedListeners > 0; }
 
     //! The plottables drawn through this system, in plot order.
-    QList<QCPHandle<QCPPlottable>> plottables() const;
+    QList<QCPPlottableOps<QCPPlottable>> plottables() const;
 
 signals:
     //! The mapping moved: a recording of it is stale.

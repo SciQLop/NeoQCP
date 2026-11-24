@@ -1912,9 +1912,9 @@ QList<QCPGraphOps<QCPGraph>> QCPAxis::graphs() const
 
   \see plottables, graphs
 */
-QList<QCPHandle<QCPItem>> QCPAxis::items() const
+QList<QCPItemOps<QCPItem>> QCPAxis::items() const
 {
-    QList<QCPHandle<QCPItem>> result;
+    QList<QCPItemOps<QCPItem>> result;
     if (!mParentPlot)
         return result;
 
@@ -1927,7 +1927,7 @@ QList<QCPHandle<QCPItem>> QCPAxis::items() const
             if ((position->systemRaw() && position->systemRaw()->usesAxis(this))
                 || position->keyAxisRaw() == this || position->valueAxisRaw() == this)
             {
-                result.append(QCPHandle<QCPItem>(item));
+                result.append(QCPItemOps<QCPItem>(item));
                 break;
             }
         }

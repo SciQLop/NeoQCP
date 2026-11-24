@@ -4058,7 +4058,7 @@ void TestMultiGraph::fillsDrawUnderErrorBarsUnderLines()
     QVERIFY2(bars < line, "bars must record before the lines");
     const auto indexIn = [&](const QCPLayerable* who)
     {
-        const QList<QCPHandle<QCPLayerable>> drawn = mPlot->layer("main")->children();
+        const auto drawn = mPlot->layer("main")->children();
         for (int i = 0; i < drawn.size(); ++i)
             if (drawn[i].get() == who)
                 return i;

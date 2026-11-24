@@ -190,7 +190,7 @@ public:
     //! Every axis following this one, through functions or not.
     [[nodiscard]] QList<QCPHandle<QCPAxisBase>> linkedFollowers() const;
     //! The plottables of every system that maps through this axis, in the plot's own order.
-    virtual QList<QCPHandle<QCPPlottable>> plottables() const;
+    virtual QList<QCPPlottableOps<QCPPlottable>> plottables() const;
 
     // A link makes this axis follow source: its range is forward(source's range), and a range set
     // here is written back through the inverse. Only cartesian axes may take part.

@@ -647,7 +647,7 @@ void TestHandle::thePlotHandsOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<Plot&>().plottableGroups()),
                                  QList<qcp::HandleFor<QCPPlottableGroup>>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().selectedPlottables()),
-                                 QList<QCPHandle<QCPPlottable>>>);
+                                 QList<QCPPlottableOps<QCPPlottable>>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().plottableAt(QPointF())),
                                  qcp::HandleFor<QCPPlottable>>);
     static_assert(
@@ -658,7 +658,7 @@ void TestHandle::thePlotHandsOutHandles()
     static_assert(
         std::is_same_v<decltype(std::declval<const Plot&>().item()), qcp::HandleFor<QCPItem>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().selectedItems()),
-                                 QList<QCPHandle<QCPItem>>>);
+                                 QList<QCPItemOps<QCPItem>>>);
     static_assert(std::is_same_v<decltype(std::declval<const Plot&>().itemAt(QPointF())),
                                  qcp::HandleFor<QCPItem>>);
     static_assert(
@@ -736,8 +736,9 @@ void TestHandle::thePlotHandsOutHandles()
 void TestHandle::aSingleKindListChainsThroughItsFluentHandle()
 {
     // A getter of a list of one kind hands out the same fluent handle as the getter of one object,
-    // so an element chains its own family's setters. A list that mixes kinds (plottables(),
-    // items(), allAxes()) keeps plain handles: no one family's setters apply to every element.
+    // so an element chains its own family's setters. A list whose element type has no ops class
+    // (allAxes(), elements(), areas(), systems()) keeps plain handles; the next slot covers the
+    // lists of many kinds within one family.
     QCustomPlot plot;
     plot.addGraph()->setName("first");
     plot.addGraph()->setName("second");
@@ -788,6 +789,47 @@ void TestHandle::aSingleKindListChainsThroughItsFluentHandle()
     QVERIFY(area);
     area->radialAxes().first().setRange(0, 5);
     QCOMPARE(area->radialAxis(0)->range().upper, 5.0);
+}
+
+void TestHandle::aListOfManyKindsChainsThroughItsBaseOps()
+{
+    // One family, many kinds: the element type's own handle carries what every member shares, so
+    // selectedPlottables(), items(), plottables() and children() chain like plottable(i) does.
+    QCustomPlot plot;
+    QCPGraph* graph = plot.addGraph();
+    graph->setName("graph");
+    graph->setSelectable(QCP::stSingleData);
+    graph->setData(QVector<double> { 0, 1 }, QVector<double> { 0, 1 });
+    graph->setSelection(QCPDataSelection(QCPDataRange(0, 1)));
+    plot.selectedPlottables().first().setName("selected");
+    QCOMPARE(graph->name(), QString("selected"));
+
+    plot.xAxis->plottables().first().setName("axis");
+    QCOMPARE(graph->name(), QString("axis"));
+    plot.axisRect()->plottables().first().setName("rect");
+    QCOMPARE(graph->name(), QString("rect"));
+    plot.graph(0)->system()->plottables().first().setName("system");
+    QCOMPARE(graph->name(), QString("system"));
+
+    QCPItemText* label = plot.add<QCPItemText>().get();
+    QVERIFY(label);
+    label->setClipAxisRect(plot.axisRect());
+    label->setSelectable(QCP::stSingleData);
+    label->setSelected(true);
+    plot.selectedItems().first().setClipToAxisRect(false);
+    QVERIFY(!label->clipToAxisRect());
+    plot.xAxis->items().first().setClipToAxisRect(true);
+    QVERIFY(label->clipToAxisRect());
+    plot.axisRect()->items().first().setClipToAxisRect(false);
+    QVERIFY(!label->clipToAxisRect());
+
+    auto group = plot.addPlottableGroup("group");
+    QVERIFY(group.addMember(QCPHandle<QCPGraph>(graph)));
+    group->members().first().setName("member");
+    QCOMPARE(graph->name(), QString("member"));
+
+    plot.layer("main")->children().first().setAntialiased(false);
+    QVERIFY(!plot.layer("main")->children().first()->antialiased());
 }
 
 void TestHandle::aDeletedDefaultAxisTestsFalse()
@@ -930,11 +972,11 @@ void TestHandle::theLayoutHandsOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().colorScale()),
                                  QCPColorScaleOps<QCPColorScale>>);
     static_assert(std::is_same_v<decltype(std::declval<Rect&>().plottables()),
-                                 QList<QCPHandle<QCPPlottable>>>);
+                                 QList<QCPPlottableOps<QCPPlottable>>>);
     static_assert(
         std::is_same_v<decltype(std::declval<Rect&>().graphs()), QList<qcp::HandleFor<QCPGraph>>>);
     static_assert(
-        std::is_same_v<decltype(std::declval<Rect&>().items()), QList<QCPHandle<QCPItem>>>);
+        std::is_same_v<decltype(std::declval<Rect&>().items()), QList<QCPItemOps<QCPItem>>>);
 
     using Scale = QCPColorScale;
     static_assert(std::is_same_v<decltype(std::declval<Scale&>().axis()), qcp::HandleFor<QCPAxis>>);
@@ -954,7 +996,7 @@ void TestHandle::theAxesHandOutHandles()
 {
     using Base = QCPAxisBase;
     static_assert(std::is_same_v<decltype(std::declval<Base&>().plottables()),
-                                 QList<QCPHandle<QCPPlottable>>>);
+                                 QList<QCPPlottableOps<QCPPlottable>>>);
     static_assert(
         std::is_same_v<decltype(std::declval<Base&>().linkSource()), QCPHandle<QCPAxisBase>>);
     static_assert(
@@ -977,12 +1019,12 @@ void TestHandle::theAxesHandOutHandles()
     static_assert(
         std::is_same_v<decltype(std::declval<Axis&>().area()), QCPAxisRectOps<QCPAxisRect>>);
     static_assert(std::is_same_v<decltype(std::declval<Axis&>().plottables()),
-                                 QList<QCPHandle<QCPPlottable>>>);
+                                 QList<QCPPlottableOps<QCPPlottable>>>);
     // G-3 (5c).
     static_assert(
         std::is_same_v<decltype(std::declval<Axis&>().graphs()), QList<qcp::HandleFor<QCPGraph>>>);
     static_assert(
-        std::is_same_v<decltype(std::declval<Axis&>().items()), QList<QCPHandle<QCPItem>>>);
+        std::is_same_v<decltype(std::declval<Axis&>().items()), QList<QCPItemOps<QCPItem>>>);
 
     QCustomPlot plot;
     QVERIFY(plot.xAxis->axisRect());
@@ -1025,7 +1067,7 @@ void TestHandle::theLayersHandOutHandles()
     static_assert(
         std::is_same_v<decltype(std::declval<QCPLayer&>().parentPlot()), QCPHandle<QCustomPlot>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPLayer&>().children()),
-                                 QList<QCPHandle<QCPLayerable>>>);
+                                 QList<QCPLayerableOps<QCPLayerable>>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPLayerable&>().parentPlot()),
                                  QCPHandle<QCustomPlot>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPLayerable&>().parentLayerable()),
@@ -1055,7 +1097,7 @@ void TestHandle::theSystemsAndPolarHandOutHandles()
     static_assert(
         std::is_same_v<decltype(std::declval<System&>().valueAxis()), QCPHandle<QCPAxisBase>>);
     static_assert(std::is_same_v<decltype(std::declval<System&>().plottables()),
-                                 QList<QCPHandle<QCPPlottable>>>);
+                                 QList<QCPPlottableOps<QCPPlottable>>>);
 
     using Polar = QCPPolarArea;
     static_assert(std::is_same_v<decltype(std::declval<Polar&>().angularAxis()),
@@ -1210,7 +1252,7 @@ void TestHandle::thePlottablesHandOutHandles()
     static_assert(std::is_same_v<decltype(std::declval<QCPPlottableGroup&>().parentPlot()),
                                  QCPHandle<QCustomPlot>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPPlottableGroup&>().members()),
-                                 QList<QCPHandle<QCPPlottable>>>);
+                                 QList<QCPPlottableOps<QCPPlottable>>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPPlottableGroupLegendItem&>().group()),
                                  QCPPlottableGroupOps<QCPPlottableGroup>>);
     static_assert(std::is_same_v<decltype(std::declval<QCPDataLocator&>().plottable()),

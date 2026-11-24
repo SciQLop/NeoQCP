@@ -505,11 +505,11 @@ void QCPAxisBase::scaleRange(double factor, double center)
 /*!
   Returns the plottables of every system that maps through this axis, in the plot's own order.
 */
-QList<QCPHandle<QCPPlottable>> QCPAxisBase::plottables() const
+QList<QCPPlottableOps<QCPPlottable>> QCPAxisBase::plottables() const
 {
-    QList<QCPHandle<QCPPlottable>> result;
+    QList<QCPPlottableOps<QCPPlottable>> result;
     for (QCPPlottable* plottable : plottablesRaw())
-        result << QCPHandle<QCPPlottable>(plottable);
+        result << QCPPlottableOps<QCPPlottable>(plottable);
     return result;
 }
 

@@ -92,11 +92,11 @@ QList<QCPPlottable*> QCPPlottableGroup::membersRaw() const
     return live;
 }
 
-QList<QCPHandle<QCPPlottable>> QCPPlottableGroup::members() const
+QList<QCPPlottableOps<QCPPlottable>> QCPPlottableGroup::members() const
 {
-    QList<QCPHandle<QCPPlottable>> live;
+    QList<QCPPlottableOps<QCPPlottable>> live;
     for (QCPPlottable* member : membersRaw())
-        live.append(QCPHandle<QCPPlottable>(member));
+        live.append(QCPPlottableOps<QCPPlottable>(member));
     return live;
 }
 

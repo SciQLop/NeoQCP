@@ -312,9 +312,9 @@ public:
     // The rect framed by four visible axes: the top and right ones follow the bottom and left
     // ones and show no tick labels. \a options takes the ticks or the grid away.
     void setFrame(QCPFrameOptions options = { });
-    QList<QCPHandle<QCPPlottable>> plottables() const;
+    QList<QCPPlottableOps<QCPPlottable>> plottables() const;
     QList<QCPGraphOps<QCPGraph>> graphs() const;
-    QList<QCPHandle<QCPItem>> items() const;
+    QList<QCPItemOps<QCPItem>> items() const;
     //! The colour scale this rect owns and places in its margin, made on first call. It is visible
     //! exactly while a plottable colours through it. A plottable given its own scale, or none,
     //! with setColorScale() never joins it.
