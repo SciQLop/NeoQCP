@@ -514,7 +514,7 @@ QCPPlottable::QCPPlottable(QCP::Capabilities required)
         , mKeyAxis(nullptr)
         , mValueAxis(nullptr)
 {
-    setSelectionDecorator(new QCPSelectionDecorator);
+    setSelectionDecorator(std::make_unique<QCPSelectionDecorator>());
     mBusyDebounceTimer.setSingleShot(true);
     connect(&mBusyDebounceTimer, &QTimer::timeout, this, &QCPPlottable::onDebounceTimeout);
     // Detached: no plot, no layer. A frame this one cannot be drawn in reports the refusal once at
@@ -1150,31 +1150,23 @@ QCPSelectionDecoratorOps QCPPlottable::selectionDecorator() const
   customize the visual representation of selected data ranges further than by using the default
   QCPSelectionDecorator.
 
-  The plottable takes ownership of the \a decorator.
+  The plottable takes ownership of the \a decorator. An empty pointer removes the decorator.
 
   The currently set decorator can be accessed via \ref selectionDecorator.
 */
-void QCPPlottable::setSelectionDecorator(QCPSelectionDecorator* decorator)
+void QCPPlottable::setSelectionDecorator(std::unique_ptr<QCPSelectionDecorator> decorator)
 {
-    const QCPSelectionDecorator* before = mSelectionDecorator;
-    if (decorator)
+    if (decorator && !decorator->registerWithPlottable(this))
     {
-        if (decorator->registerWithPlottable(this))
-        {
-            update(); // the recording baked the old decorator's look, or a callback to it
-            delete mSelectionDecorator; // delete old decorator if necessary
-            mSelectionDecorator = decorator;
-        }
+        decorator.release(); // it already watches another plottable, which keeps it
+        return;
     }
-    else if (mSelectionDecorator) // just clear decorator
-    {
-        update(); // a recording that still held the decorator's callback would run it
-        delete mSelectionDecorator;
-        mSelectionDecorator = nullptr;
-    }
-    if (mSelectionDecorator != before)
-        qcpEmit(this, mParentPlot, &QCPPlottable::selectionDecoratorChanged,
-                mSelectionDecorator);
+    if (mSelectionDecorator == decorator.get())
+        return;
+    update(); // the recording baked the old decorator's look, or a callback to it
+    delete mSelectionDecorator;
+    mSelectionDecorator = decorator.release();
+    qcpEmit(this, mParentPlot, &QCPPlottable::selectionDecoratorChanged, mSelectionDecorator);
 }
 
 /*!

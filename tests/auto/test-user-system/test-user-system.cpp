@@ -2597,9 +2597,10 @@ void TestUserSystem::aSelectedSkewGraphDrawsItsBrackets()
     InspectableMultiGraph* graph = multiGraphOn(rect);
     graph->setData(QVector<double> { 1, 2, 3 },
                    std::vector<QVector<double>> { QVector<double> { 1, 3, 1 } });
-    auto* bracket = new QCPSelectionDecoratorBracket;
+    auto bracket = std::make_unique<QCPSelectionDecoratorBracket>();
     bracket->setBracketPen(QPen(Qt::red, 3));
-    graph->setSelectionDecorator(bracket);
+    QCPSelectionDecoratorBracket* drawn = bracket.get();
+    graph->setSelectionDecorator(std::move(bracket));
     graph->setSelectable(QCP::stDataRange);
     graph->setSelection(QCPDataSelection(QCPDataRange(0, 3)));
     settle(plot);
@@ -2613,7 +2614,7 @@ void TestUserSystem::aSelectedSkewGraphDrawsItsBrackets()
 
     QPicture picture;
     QCPPainter painter(&picture);
-    bracket->drawDecoration(&painter, graph->selection());
+    drawn->drawDecoration(&painter, graph->selection());
     painter.end();
     QVERIFY2(!picture.boundingRect().isEmpty(), "the painter path draws no bracket on the skew rect");
 }

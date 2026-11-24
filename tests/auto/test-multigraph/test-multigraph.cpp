@@ -4282,12 +4282,12 @@ void TestMultiGraph::theBracketDecoratorDraws()
 {
     auto* mg = redAndBlueHorizontalLines(mPlot);
     mg->setSelectable(QCP::stDataRange);
-    auto* bracket = new QCPSelectionDecoratorBracket;
+    auto bracket = std::make_unique<QCPSelectionDecoratorBracket>();
     bracket->setBracketStyle(QCPSelectionDecoratorBracket::bsSquareBracket);
     bracket->setBracketPen(QPen(QColor(220, 0, 220), 3));
     bracket->setBracketWidth(10);
     bracket->setBracketHeight(40);
-    mg->setSelectionDecorator(bracket);
+    mg->setSelectionDecorator(std::move(bracket));
     mg->setSelection(QCPDataSelection(QCPDataRange(1, 3)));
 
     const QImage img = renderOf(mPlot);
@@ -4535,7 +4535,7 @@ void TestMultiGraph::aBracketOnASelectionBeyondTheDataDoesNotReadPastIt()
 {
     auto* mg = rampGraph(mPlot, 100);
     mg->setSelectable(QCP::stDataRange);
-    mg->setSelectionDecorator(new QCPSelectionDecoratorBracket);
+    mg->setSelectionDecorator(std::make_unique<QCPSelectionDecoratorBracket>());
     mg->rescaleAxes();
     mg->setSelection(QCPDataSelection(QCPDataRange(90, 100)));
     renderOf(mPlot);

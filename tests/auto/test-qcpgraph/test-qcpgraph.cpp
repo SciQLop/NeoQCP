@@ -171,9 +171,10 @@ void TestQCPGraph::aShapeAtANonFinitePositionSaysNothing()
 void TestQCPGraph::aTangentBracketPrintsNothing()
 {
   mGraph->setData({ 0, 1, 2, 3, 4 }, { 0, 1, 0, 1, 0 });
-  auto* bracket = new QCPSelectionDecoratorBracket;
+  auto bracket = std::make_unique<QCPSelectionDecoratorBracket>();
   bracket->setTangentToData(true);
-  mGraph->setSelectionDecorator(bracket);
+  QCPSelectionDecoratorBracket* drawn = bracket.get();
+  mGraph->setSelectionDecorator(std::move(bracket));
   mGraph->setSelectable(QCP::stDataRange);
   mGraph->setSelection(QCPDataSelection(QCPDataRange(1, 4)));
   mPlot->xAxis->setRange(0, 4);
@@ -183,7 +184,7 @@ void TestQCPGraph::aTangentBracketPrintsNothing()
   QPicture picture;
   {
     QCPPainter painter(&picture);
-    bracket->drawDecoration(&painter, mGraph->selection());
+    drawn->drawDecoration(&painter, mGraph->selection());
   }
   qInstallMessageHandler(previous);
   QVERIFY(!picture.boundingRect().isEmpty());

@@ -609,9 +609,9 @@ void TestPolar::aSelectedPolarGraphLooksSelected()
                                           QVector<double> { 0.6, 0.6, 0.6, 0.6 });
     QVERIFY(graph);
     graph->setPen(QPen(Qt::blue, 3));
-    auto* decorator = new QCPSelectionDecorator;
+    auto decorator = std::make_unique<QCPSelectionDecorator>();
     decorator->setPen(QPen(Qt::red, 3));
-    graph->setSelectionDecorator(decorator);
+    graph->setSelectionDecorator(std::move(decorator));
     graph->setSelection(QCPDataSelection(QCPDataRange(0, 4)));
     settle(plot);
     QVERIFY2(redInkCount(imageOf(plot)) > 0, "the decorator's pen never reached the line");
@@ -913,10 +913,10 @@ void TestPolar::aSelectedMarkerTakesTheDecoratorStyle()
     graph->setLineStyle(QCPPolarGraph::lsNone);
     graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 10));
     graph->setPen(QPen(Qt::blue, 3));
-    auto* decorator = new QCPSelectionDecorator;
+    auto decorator = std::make_unique<QCPSelectionDecorator>();
     decorator->setPen(QPen(Qt::red, 3));
     decorator->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 10));
-    graph->setSelectionDecorator(decorator);
+    graph->setSelectionDecorator(std::move(decorator));
     area->grid()->setVisible(false);
     area->angularAxis()->setVisible(false);
     area->radialAxis()->setVisible(false);
@@ -948,10 +948,10 @@ void TestPolar::aLineSegmentTakesTheSelectedStyleOnlyWhenBothEndsAreSelected()
     QVERIFY(graph);
     graph->setPen(QPen(Qt::blue, 3));
     graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 8));
-    auto* decorator = new QCPSelectionDecorator;
+    auto decorator = std::make_unique<QCPSelectionDecorator>();
     decorator->setPen(QPen(Qt::red, 3));
     decorator->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 8));
-    graph->setSelectionDecorator(decorator);
+    graph->setSelectionDecorator(std::move(decorator));
     graph->setSelection(QCPDataSelection(QCPDataRange(7, 8)));
     area->grid()->setVisible(false);
     area->angularAxis()->setVisible(false);

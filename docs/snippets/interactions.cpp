@@ -92,7 +92,7 @@ DOC_SNIPPET(interactions_selection_types, 600, 360)
                      ->line(x, y, { .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssCircle, 5) })
                      .setSelectable(QCP::stDataRange);
 
-    auto* decorator = new QCPSelectionDecoratorBracket;
+    auto decorator = std::make_unique<QCPSelectionDecoratorBracket>();
     decorator->setPen(QPen(QColor(214, 39, 40), 2.5));
     decorator->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(214, 39, 40), 7),
                                QCPScatterStyle::spPen | QCPScatterStyle::spShape
@@ -100,7 +100,7 @@ DOC_SNIPPET(interactions_selection_types, 600, 360)
     decorator->setBracketPen(QPen(Qt::black, 1.5));
     decorator->setBracketHeight(30);
     decorator->setTangentToData(true);
-    graph->setSelectionDecorator(decorator); // the graph owns it now
+    graph->setSelectionDecorator(std::move(decorator)); // the graph owns it now
 
     graph->setSelection(QCPDataSelection(QCPDataRange(20, 36)));
     customPlot->setInteraction(QCP::iSelectPlottables, true);

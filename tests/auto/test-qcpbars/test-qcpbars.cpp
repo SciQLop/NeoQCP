@@ -770,13 +770,13 @@ void TestQCPBars::bracketDecorationOverTheBars()
     plot->xAxis->setRange(0, 2);
     plot->yAxis->setRange(0, 4);
 
-    auto* bracket = new QCPSelectionDecoratorBracket;
+    auto bracket = std::make_unique<QCPSelectionDecoratorBracket>();
     bracket->setBracketStyle(QCPSelectionDecoratorBracket::bsSquareBracket);
     bracket->setBracketPen(QPen(Qt::green, 3));
     bracket->setBrush(Qt::blue); // the selected bar's fill, under the brackets
     bracket->setBracketWidth(10);
     bracket->setBracketHeight(40);
-    bars->setSelectionDecorator(bracket);
+    bars->setSelectionDecorator(std::move(bracket));
     bars->setSelectable(QCP::stSingleData);
     bars->setSelection(QCPDataSelection(QCPDataRange(0, 1)));
 
@@ -809,12 +809,13 @@ void TestQCPBars::bracketSubclassKeepsItsDrawBracket()
     plot->xAxis->setRange(0, 2);
     plot->yAxis->setRange(0, 4);
 
-    auto* bracket = new CustomBracket;
+    auto bracket = std::make_unique<CustomBracket>();
     bracket->setBracketStyle(QCPSelectionDecoratorBracket::bsSquareBracket);
     bracket->setBracketPen(QPen(Qt::green, 3));
     bracket->setBracketWidth(10);
     bracket->setBracketHeight(40);
-    bars->setSelectionDecorator(bracket);
+    CustomBracket* drawn = bracket.get();
+    bars->setSelectionDecorator(std::move(bracket));
     bars->setSelectable(QCP::stSingleData);
     bars->setSelection(QCPDataSelection(QCPDataRange(0, 1)));
 
@@ -822,7 +823,7 @@ void TestQCPBars::bracketSubclassKeepsItsDrawBracket()
     QTest::qWait(10);
     const QImage frame = plot->grabFramebuffer();
     const double dpr = frame.devicePixelRatio();
-    QVERIFY2(bracket->draws > 0, "the subclass never drew its bracket");
+    QVERIFY2(drawn->draws > 0, "the subclass never drew its bracket");
     const QColor over
         = frame.pixelColor(qRound(plot->xAxis->coordToPixel(1) * dpr),
                            qRound((plot->yAxis->coordToPixel(2) + 6) * dpr));

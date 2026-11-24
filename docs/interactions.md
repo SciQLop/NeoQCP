@@ -149,7 +149,7 @@ The default one draws a blue pen, 2.5 pixels wide.
 - `selectionDecorator()->setPen()` and `setBrush()` change the selected line and fill.
 - `setScatterStyle(style, properties)` changes the selected scatter symbols. `properties` says which parts of `style` to use, for example only the pen (`QCPScatterStyle::spPen`). The rest comes from the unselected style.
 - `QCPSelectionDecoratorBracket` also draws a bracket at each end of each selected range. Pick the shape with `setBracketStyle()`: square brackets, half ellipses, ellipses or plus signs.
-- `setSelectionDecorator()` replaces the decorator. The plottable takes ownership. `nullptr` removes it, and selected data then looks like the rest.
+- `setSelectionDecorator()` takes a `std::unique_ptr` and replaces the decorator, which the plottable then owns. An empty pointer removes it, and selected data then looks like the rest.
 
 A `QCPGraph` keeps one selection per component. It draws the selected segments with each component's selected pen. Once you style the decorator, or set one of your own, the line takes the decorator's pen and the markers its marker style. Error bars of a selected component use its selected pen. See {doc}`graphs`.
 

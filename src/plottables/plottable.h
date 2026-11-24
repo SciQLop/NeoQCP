@@ -123,7 +123,7 @@ class QCP_LIB_DECL QCPPlottable : public QCPLayerable, public QCPDrawable
         QCP::SelectionType selectable READ selectable WRITE setSelectable NOTIFY selectableChanged)
     Q_PROPERTY(QCPDataSelection selection READ selection WRITE setSelection NOTIFY selectionChanged)
     Q_PROPERTY(QCPSelectionDecorator* selectionDecorator READ selectionDecoratorRaw WRITE
-                   setSelectionDecorator NOTIFY selectionDecoratorChanged)
+                   setSelectionDecoratorRaw NOTIFY selectionDecoratorChanged)
     Q_PROPERTY(QCPCoordinateSystem* system READ system WRITE setSystemRaw NOTIFY systemChanged)
     Q_PROPERTY(bool wantsLegend READ wantsLegend WRITE setWantsLegend NOTIFY wantsLegendChanged)
     /// \endcond
@@ -228,7 +228,7 @@ public:
     void setSystem(const QCPHandle<QCPCoordinateSystem>& system);
     Q_SLOT void setSelectable(QCP::SelectionType selectable);
     Q_SLOT void setSelection(QCPDataSelection selection);
-    void setSelectionDecorator(QCPSelectionDecorator* decorator);
+    void setSelectionDecorator(std::unique_ptr<QCPSelectionDecorator> decorator);
 
     // introduced virtual methods:
     //! The recording: append what this plottable draws to \a context. Pure: a subclass that
@@ -488,6 +488,11 @@ private:
     //! The installed decorator, null when none is: what the property answers, the handle being a
     //! part handle and a property unable to hold one.
     [[nodiscard]] QCPSelectionDecorator* selectionDecoratorRaw() const { return mSelectionDecorator; }
+    //! The property's spelling: the decorator it hands over becomes the plottable's.
+    void setSelectionDecoratorRaw(QCPSelectionDecorator* decorator)
+    {
+        setSelectionDecorator(std::unique_ptr<QCPSelectionDecorator>(decorator));
+    }
 
     // K8: the bars group reads the projection raw, once per bar; a layer does so per plottable.
     friend class QCPBarsGroup;

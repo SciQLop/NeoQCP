@@ -1918,11 +1918,12 @@ void TestHandle::aSelectionDecoratorHandleFollowsItsReplacement()
     QVERIFY(decorator);
     decorator.setPen(QPen(Qt::red));
 
-    auto* replacement = new QCPSelectionDecorator();
+    auto replacement = std::make_unique<QCPSelectionDecorator>();
     replacement->setBrush(QBrush(Qt::blue));
-    graph->setSelectionDecorator(replacement);
+    QCPSelectionDecorator* replaced = replacement.get();
+    graph->setSelectionDecorator(std::move(replacement));
 
-    QCOMPARE(decorator.get(), static_cast<QCPSelectionDecorator*>(replacement));
+    QCOMPARE(decorator.get(), replaced);
     QCOMPARE(decorator.get(), graph->selectionDecorator().get());
     QCOMPARE(decorator.brush().color(), QColor(Qt::blue));
     QVERIFY(decorator.pen().color() != QColor(Qt::red));
@@ -2122,9 +2123,10 @@ void TestHandle::aPartHandleIsNotAPointer()
              graph->selectionDecorator().get());
     QCOMPARE(graph->selectionDecorator().get(), graph->selectionDecorator().get());
 
-    auto* replacement = new QCPSelectionDecorator;
-    graph->setSelectionDecorator(replacement);
-    QCOMPARE(graph->property("selectionDecorator").value<QCPSelectionDecorator*>(), replacement);
+    auto replacement = std::make_unique<QCPSelectionDecorator>();
+    QCPSelectionDecorator* replaced = replacement.get();
+    graph->setSelectionDecorator(std::move(replacement));
+    QCOMPARE(graph->property("selectionDecorator").value<QCPSelectionDecorator*>(), replaced);
     graph->setSelectionDecorator(nullptr);
     QCOMPARE(graph->property("selectionDecorator").value<QCPSelectionDecorator*>(), nullptr);
 }
@@ -2415,7 +2417,7 @@ void TestHandle::removeLayerThroughHandle()
     auto graph = plot.add<QCPGraph>();
     QCPLayer* extra = plot.layer("extra");
     QVERIFY(extra);
-    graph->setLayer(QCPHandle<QCPLayer>(extra));
+    (void)graph->setLayer(QCPHandle<QCPLayer>(extra));
     QCOMPARE(graph->layer(), extra);
 
     QCPHandle<QCPLayer> layer(extra);

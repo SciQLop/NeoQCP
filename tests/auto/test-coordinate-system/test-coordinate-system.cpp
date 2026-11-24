@@ -1099,8 +1099,9 @@ void TestCoordinateSystem::aBracketDecorationNeedsAKeyAxis()
     QCPPolarArea* area = polarArea(plot);
     auto* arc = area->add<ArcPlottable>().get();
     arc->setArc(QVector<QCPGraphData> { { 0, 0.5 }, { 90, 0.5 } });
-    auto* bracket = new QCPSelectionDecoratorBracket;
-    arc->setSelectionDecorator(bracket);
+    auto bracket = std::make_unique<QCPSelectionDecoratorBracket>();
+    QCPSelectionDecoratorBracket* drawn = bracket.get();
+    arc->setSelectionDecorator(std::move(bracket));
     arc->setSelectable(QCP::stSingleData);
     arc->setSelection(QCPDataSelection(QCPDataRange(0, 2)));
     settle(plot);
@@ -1109,7 +1110,7 @@ void TestCoordinateSystem::aBracketDecorationNeedsAKeyAxis()
     // drawing one would pin it to the origin of the image.
     QPicture picture;
     QCPPainter painter(&picture);
-    bracket->drawDecoration(&painter, arc->selection());
+    drawn->drawDecoration(&painter, arc->selection());
     painter.end();
     QVERIFY(picture.boundingRect().isEmpty());
 }

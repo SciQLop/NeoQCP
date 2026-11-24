@@ -353,7 +353,7 @@ void TestErrorBarGeometry::aDecoratorChangeReRecords()
     RecordingErrorBars* bars = nullptr;
     auto plot = makeBarsPlot(&bars);
     int before = bars->recordings();
-    bars->setSelectionDecorator(new QCPSelectionDecoratorBracket);
+    bars->setSelectionDecorator(std::make_unique<QCPSelectionDecoratorBracket>());
     plot->replot();
     QVERIFY2(bars->recordings() > before, "a new selection decorator kept the old recording");
     before = bars->recordings();
@@ -375,7 +375,7 @@ void TestErrorBarGeometry::clearingTheDecoratorWhileSelectedIsSafe()
     auto plot = makeBarsPlot(&bars);
     bars->setSelectable(QCP::stDataRange);
     bars->setSelection(QCPDataSelection(QCPDataRange(0, 2)));
-    bars->setSelectionDecorator(new QCPSelectionDecoratorBracket);
+    bars->setSelectionDecorator(std::make_unique<QCPSelectionDecoratorBracket>());
     plot->replot();
     const int before = bars->recordings();
     bars->setSelectionDecorator(nullptr);
