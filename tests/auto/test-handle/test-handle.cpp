@@ -4049,6 +4049,52 @@ void TestHandle::aTakenLegendDoesNotMoveByHandle()
     QCOMPARE(gMisuses, 1);
 }
 
+void TestHandle::aTakenLegendComesBackWithLiveRows()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    const QCPHandle<QCPGraph> graph = plot.addGraph();
+    graph->setName("a row that must survive the trip");
+    plot.legend->setVisible(true);
+    QCOMPARE(plot.legend->itemCount(), 1);
+    const QCPHandle<QCPLayoutGrid> grid = plot.plotLayout();
+    std::unique_ptr<QCPLayoutElement> taken
+        = plot.axisRect()->insetLayout()->take(QCPHandle<QCPLayoutElement>(plot.legend));
+    QVERIFY(taken);
+    QVERIFY(plot.legend.isUnset());
+    QVERIFY(grid->addElement(1, 0, std::move(taken)));
+    QCOMPARE(gMisuses, 0);
+
+    const QCPHandle<QCPLegendItem> row = plot.legend->item(0);
+    QVERIFY(row);
+    QCOMPARE(row->parentPlot().get(), &plot);
+    QVERIFY(row->layer());
+    const QImage drawn = plot.toPixmap(400, 300).toImage();
+    QVERIFY2(row->selectTest(row->outerRect().center(), false) >= 0,
+             "the row is hit after the round trip");
+    row->setVisible(false);
+    const QImage hidden = plot.toPixmap(400, 300).toImage();
+    QVERIFY2(drawn != hidden, "the row paints after the round trip");
+
+    QCustomPlot host;
+    host.resize(400, 300);
+    const QCPHandle<QCPGraph> hostedGraph = host.addGraph();
+    hostedGraph->setName("a row that joins the plot with its legend");
+    auto holder = std::make_unique<QCPLayoutGrid>();
+    auto legend = std::make_unique<QCPLegend>();
+    QCPLegend* const legendRaw = legend.get();
+    legend->setVisible(true);
+    QVERIFY(legend->addItem(std::make_unique<QCPPlottableLegendItem>(legendRaw, hostedGraph)));
+    QVERIFY(holder->addElement(0, 0, std::move(legend)));
+    const QCPHandle<QCPLegendItem> nested = legendRaw->item(0);
+    QVERIFY(host.plotLayout()->addElement(1, 0, std::move(holder)));
+    QCOMPARE(nested->parentPlot().get(), &host);
+    QVERIFY(nested->layer());
+    host.toPixmap(400, 300);
+    QVERIFY2(nested->selectTest(nested->outerRect().center(), false) >= 0,
+             "a row of a legend that joined the plot with its grid is hit");
+}
+
 void TestHandle::aUniquePtrMoveCannotMakeAnElementItsOwnAncestor()
 {
     gMisuses = 0;

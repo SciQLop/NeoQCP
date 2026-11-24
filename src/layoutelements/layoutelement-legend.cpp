@@ -1489,6 +1489,7 @@ QCP::Interaction QCPLegendItem::selectionCategory() const
 /* inherits documentation from base class */
 void QCPLegend::parentPlotInitialized(QCustomPlot* parentPlot)
 {
+    QCPLayoutGrid::parentPlotInitialized(parentPlot);
     if (parentPlot && !parentPlot->legend)
         parentPlot->legend = this;
     if (parentPlot && !mTitle && !mPendingTitle.isEmpty())
