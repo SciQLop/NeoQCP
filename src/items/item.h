@@ -377,7 +377,7 @@ public:
     //! leave one.
     void followPositionsLayer();
 
-    //! The first position: the view asks it for its axes every frame.
+    //! The first position: what a recording reads the item's axes from.
     [[nodiscard]] QCPItemPositionOps firstPosition() const;
 
     //! The legend icon: the recording, unless the class records its own.

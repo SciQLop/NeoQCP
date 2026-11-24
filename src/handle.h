@@ -224,8 +224,8 @@ namespace detail
     };
 } // namespace detail
 
-// The public list getters hand out handles; the setters keep taking QList<T*> (K5). This is the
-// one conversion between them, and it reads a list of fluent handles or of part handles as well.
+// The raw paths that still read a list of pointers take a list of handles through this: a list of
+// fluent handles or of part handles as well.
 template <typename H>
 QList<typename detail::Handled<H>::type*> pointers(const QList<H>& handles)
 {
