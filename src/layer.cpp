@@ -33,6 +33,7 @@
 #include "coordinate-system.h"
 #include "drawable.h"
 #include "layout.h"
+#include "misuse.h"
 #include "layoutelements/area.h"
 #include "layoutelements/layoutelement-axisrect.h"
 #include "layoutelements/layoutelement-legend.h"
@@ -175,7 +176,7 @@ QCPLayer::~QCPLayer()
     // Children still here (the last layer, or the plot destructor) are detached, so they don't try
     // to reach back to this layer once they get deleted or moved themselves.
     while (!mChildren.isEmpty())
-        mChildren.last()->setLayer(nullptr); // removes itself from mChildren via removeChild()
+        mChildren.last()->setLayerRaw(nullptr); // removes itself from mChildren via removeChild()
 }
 
 /*!
@@ -907,7 +908,7 @@ QCPLayerable::QCPLayerable(QCustomPlot* plot, QString targetLayer, QCPLayerable*
     if (mParentPlot)
     {
         if (targetLayer.isEmpty())
-            setLayer(mParentPlot->mCurrentLayer.get());
+            setLayerRaw(mParentPlot->mCurrentLayer.get());
         else if (!setLayer(targetLayer))
             qDebug() << Q_FUNC_INFO << "setting QCPlayerable initial layer to" << targetLayer
                      << "failed.";
@@ -988,12 +989,18 @@ void QCPLayerable::setVisible(bool on)
   Sets the \a layer of this layerable object. The object will be placed on top of the other objects
   already on \a layer.
 
-  If \a layer is 0, this layerable will not be on any layer and thus not appear in the plot (or
-  interact/receive events).
+  A dead handle or no handle at all is misuse and moves nothing.
 
   Returns true if the layer of this layerable was successfully changed to \a layer.
 */
-bool QCPLayerable::setLayer(QCPLayer* layer)
+bool QCPLayerable::setLayer(const QCPHandle<QCPLayer>& layer)
+{
+    QCP_CHECK_OR_RETURN(!layer.isUnset(), "no layer given", false);
+    QCP_CHECK_OR_RETURN(layer, "the layer handle is dead", false);
+    return moveToLayer(layer.get(), false);
+}
+
+bool QCPLayerable::setLayerRaw(QCPLayer* layer)
 {
     return moveToLayer(layer, false);
 }
@@ -1012,7 +1019,7 @@ bool QCPLayerable::setLayer(const QString& layerName)
     }
     if (QCPLayer* layer = mParentPlot->layer(layerName))
     {
-        return setLayer(layer);
+        return setLayerRaw(layer);
     }
     else
     {

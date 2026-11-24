@@ -804,9 +804,15 @@ QCPColorScaleAxisRectPrivate::QCPColorScaleAxisRectPrivate(QCPColorScale* parent
     // make layer transfers of color scale transfer to axis rect and axes
     // the axes must be set after axis rect, such that they appear above color gradient drawn by
     // axis rect:
-    connect(parentColorScale, &QCPLayerable::layerChanged, this, qOverload<QCPLayer*>(&QCPLayerable::setLayer));
+    connect(parentColorScale, &QCPLayerable::layerChanged, this, [this](QCPLayer* layer) {
+        if (layer)
+            setLayer(QCPHandle<QCPLayer>(layer));
+    });
     for (QCPAxis::AxisType type : allAxisTypes)
-        connect(parentColorScale, &QCPLayerable::layerChanged, axis(type), qOverload<QCPLayer*>(&QCPLayerable::setLayer));
+        connect(parentColorScale, &QCPLayerable::layerChanged, axis(type), [this, type](QCPLayer* layer) {
+            if (layer)
+                axis(type)->setLayer(QCPHandle<QCPLayer>(layer));
+        });
 }
 
 /*! \internal

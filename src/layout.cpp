@@ -545,7 +545,8 @@ double QCPLayoutElement::selectTest(const QPointF& pos, bool onlySelectable,
 void QCPLayoutElement::parentPlotInitialized(QCustomPlot* parentPlot)
 {
     if (parentPlot && !layer())
-        setLayer(parentPlot->currentLayer().get());
+        if (const QCPHandle<QCPLayer> current = parentPlot->currentLayer(); current)
+            setLayer(current);
     for (QCPLayoutElement* el : elements(false))
     {
         if (!el->parentPlot())
@@ -872,7 +873,8 @@ void QCPLayout::adoptElement(QCPLayoutElement* el)
         if (mParentPlot && !el->parentPlot())
             el->initializeParentPlot(mParentPlot);
         if (mParentPlot && !el->layer())
-            el->setLayer(mParentPlot->currentLayer().get());
+            if (const QCPHandle<QCPLayer> current = mParentPlot->currentLayer(); current)
+                el->setLayer(current);
         el->layoutChanged();
         if (mParentPlot)
             mParentPlot->layoutAdopted(el);

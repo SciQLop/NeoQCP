@@ -1003,7 +1003,7 @@ QCPHandle<QCPOverlay> QCustomPlot::overlay()
         setupPaintBuffers();
 
         mOverlay = new QCPOverlay(this);
-        mOverlay->setLayer(notifLayer);
+        mOverlay->setLayer(QCPHandle<QCPLayer>(notifLayer));
         return QCPHandle<QCPOverlay>(mOverlay.data()); // made before the scope delivers
     }
     return QCPHandle<QCPOverlay>(mOverlay.data());
@@ -1944,7 +1944,7 @@ bool QCustomPlot::adoptPlottable(QCPPlottable* plottable, QCPCoordinateSystem* s
     if (const auto* rect = qobject_cast<QCPAxisRect*>(area))
         if (QCPLayer* own = rect->ownDataLayer();
             own && isDefaultOrInsetDataLayer(plottable->layer(), false))
-            plottable->setLayer(own);
+            plottable->setLayer(QCPHandle<QCPLayer>(own));
     return true;
 }
 
@@ -1975,7 +1975,7 @@ void QCustomPlot::followAreaLayer(QCPLayerable* object, const QCPArea* area)
     else if (!isDefaultOrInsetDataLayer(object->layer(), item))
         return;
     if (target && target != object->layer())
-        object->setLayer(target);
+        object->setLayer(QCPHandle<QCPLayer>(target));
 }
 
 /*! \internal
@@ -2123,7 +2123,7 @@ bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
     if (!registerItem(item))
         return false;
     if (QCPLayer* own = rect ? rect->ownDataLayer() : nullptr)
-        item->setLayer(own); // an inset draws above its parent, its items included
+        item->setLayer(QCPHandle<QCPLayer>(own)); // an inset draws above its parent, its items included
     item->mRegisteredPlot = this;
     if (rect)
         // re-parents the layerable when the item clips
@@ -5750,7 +5750,7 @@ bool QCustomPlot::registerPlottable(QCPPlottable* plottable)
         plottable->addToLegend();
     if (!plottable->layer()) // usually the layer is already set in the constructor of the plottable
                              // (via QCPLayerable constructor)
-        plottable->setLayer(mCurrentLayer.get());
+        plottable->setLayerRaw(mCurrentLayer.get());
     return true;
 }
 
@@ -5847,10 +5847,10 @@ bool QCustomPlot::registerItem(QCPItem* item)
     // Items annotate the data, so they go to the "annotations" layer whatever the current layer
     // is (a user who removed that layer keeps the current-layer default). An explicit setLayer
     // afterwards still moves them.
-    if (QCPLayer* annotations = layer(QLatin1String("annotations")))
+    if (const QCPHandle<QCPLayer> annotations = layer(QLatin1String("annotations")))
         item->setLayer(annotations);
     else if (!item->layer())
-        item->setLayer(mCurrentLayer.get());
+        item->setLayerRaw(mCurrentLayer.get());
     return true;
 }
 

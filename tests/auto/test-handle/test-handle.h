@@ -31,6 +31,7 @@ private slots:
     void theAxesHandOutHandles();
     void theLegendHandsOutHandles();
     void theLayersHandOutHandles();
+    void aRemovedLayersHandleDetachesNothing();
     void theSystemsAndPolarHandOutHandles();
     void theAxisFollowersAreHandles();
     void thePolarGraphsAreHandles();

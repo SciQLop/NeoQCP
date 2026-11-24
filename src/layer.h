@@ -295,7 +295,7 @@ class QCP_LIB_DECL QCPLayerable : public QObject
     Q_OBJECT
     /// \cond INCLUDE_QPROPERTIES
     Q_PROPERTY(bool visible READ visible WRITE setVisible NOTIFY visibleChanged)
-    Q_PROPERTY(QCPLayer* layer READ layer WRITE setLayer NOTIFY layerChanged)
+    Q_PROPERTY(QCPLayer* layer READ layer WRITE setLayerRaw NOTIFY layerChanged)
     Q_PROPERTY(bool antialiased READ antialiased WRITE setAntialiased NOTIFY antialiasedChanged)
     Q_PROPERTY(bool mouseTransparent READ mouseTransparent WRITE setMouseTransparent NOTIFY
                    mouseTransparentChanged)
@@ -329,7 +329,7 @@ public:
 
     // setters:
     void setVisible(bool on);
-    Q_SLOT bool setLayer(QCPLayer* layer);
+    [[nodiscard]] bool setLayer(const QCPHandle<QCPLayer>& layer);
     bool setLayer(const QString& layerName);
     void setAntialiased(bool enabled);
 
@@ -405,6 +405,7 @@ private:
     //! The identity of this object raw, for the per-object view builders (K8).
     [[nodiscard]] QCustomPlot* parentPlotRaw() const { return mParentPlot; }
     [[nodiscard]] QCPLayer* layerRaw() const { return mLayer; }
+    bool setLayerRaw(QCPLayer* layer);
     //! The plot's theme raw, for the per-object view builders (K8). Defined in layer.cpp.
     [[nodiscard]] QCPTheme* themeRaw() const;
 

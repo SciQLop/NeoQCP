@@ -1218,7 +1218,7 @@ void TestQCPAxisRect::aRemovedInsetHandsItsLayerBack()
         = parent->line(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
     QCPLayer* insetData = plot.layer(QStringLiteral("inset 1 data")).get();
     QVERIFY(insetData);
-    graph->setLayer(insetData);
+    graph->setLayer(QCPHandle<QCPLayer>(insetData));
     QCOMPARE(graph->layer()->name(), QStringLiteral("inset 1 data"));
 
     inset.remove();
@@ -1311,7 +1311,7 @@ void TestQCPAxisRect::aChosenLayerSurvivesAMoveOntoAnInset()
 
     auto graph = parent->line(std::vector<double> { 0, 1 }, std::vector<double> { 0.5, 0.5 },
                               { .pen = QPen(Qt::red, 9) });
-    graph->setLayer(mine);
+    graph->setLayer(QCPHandle<QCPLayer>(mine));
     qcp::ops::setAxisRect(*graph, inset);
     QCOMPARE(graph->layer(), mine);
     plot.replot();
@@ -1319,7 +1319,7 @@ void TestQCPAxisRect::aChosenLayerSurvivesAMoveOntoAnInset()
     QCOMPARE(countColour(image, inset->rect().adjusted(3, 3, -3, -3), isRed), 0);
 
     auto item = plot.add<QCPItemRect>();
-    item->setLayer(mine);
+    item->setLayer(QCPHandle<QCPLayer>(mine));
     for (QCPItemPosition* position : { item->topLeft, item->bottomRight })
     {
         position->setType(QCPItemPosition::ptAxisRectRatio);

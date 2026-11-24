@@ -66,6 +66,7 @@ class DrawHook : public QCPLayerable
 {
 public:
     using QCPLayerable::QCPLayerable;
+    void leaveItsLayer() { leaveLayerSilently(); }
     std::function<void()> onDraw;
     std::function<void(QCPPainter*)> onPaint;
 
@@ -406,7 +407,7 @@ void TestRepaint::markDirtyWithoutPlotIsNoOp()
     orphan.update();
     auto plot = settledPlot();
     auto* layerless = new DrawHook(plot.get());
-    layerless->setLayer(static_cast<QCPLayer*>(nullptr));
+    layerless->leaveItsLayer();
     waitUntilSettled(*plot); // joining and leaving a layer repaints it
     layerless->update();
     QVERIFY(!plot->isRepaintQueued());
@@ -1545,7 +1546,7 @@ void TestRepaint::aPolarLookChangeDirtiesTheGraphLayers()
     QVERIFY(plot.addLayer(QStringLiteral("polar graph"), QCPHandle<QCPLayer>(plot.layer(QStringLiteral("main")))));
     QCPLayer* graphLayer = plot.layer(QStringLiteral("polar graph"));
     QVERIFY(graphLayer);
-    QVERIFY(graph->setLayer(graphLayer));
+    QVERIFY(graph->setLayer(QCPHandle<QCPLayer>(graphLayer)));
     plot.replot();
     waitUntilSettled(plot);
     QVERIFY2(!graphLayer->dirtiedAfterDraw(), "a settled graph layer must not be dirty");

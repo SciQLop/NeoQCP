@@ -384,8 +384,8 @@ void TestOwnership::clearItemsKeepsOtherLayersOrder()
     auto b = mPlot->add<QCPItemLine>();
     auto c = mPlot->add<QCPItemLine>();
     auto d = mPlot->add<QCPItemLine>();
-    c->setLayer(upper);
-    d->setLayer(upper);
+    c->setLayer(QCPHandle<QCPLayer>(upper));
+    d->setLayer(QCPHandle<QCPLayer>(upper));
     Q_UNUSED(a);
     Q_UNUSED(b);
     mPlot->replot();
@@ -410,7 +410,7 @@ void TestOwnership::clearItemsSlotDeletesAnother()
     QVERIFY(mPlot->addLayer(QStringLiteral("upper")));
     QCPLayer* upper = mPlot->layer(QStringLiteral("upper"));
     auto other = mPlot->add<QCPItemLine>();
-    other->setLayer(upper);
+    other->setLayer(QCPHandle<QCPLayer>(upper));
     connect(victim, &QObject::destroyed, mPlot, [other] { delete other; });
 
     QCOMPARE(mPlot->clearItems(), 2);
@@ -446,16 +446,16 @@ void TestOwnership::layerOrderAfterMoves()
     QCPLayer* third = mPlot->layer(QStringLiteral("third"));
     auto first = mPlot->add<QCPGraph>();
     auto second = mPlot->add<QCPGraph>();
-    first->setLayer(upper);
-    second->setLayer(upper);
+    first->setLayer(QCPHandle<QCPLayer>(upper));
+    second->setLayer(QCPHandle<QCPLayer>(upper));
     QVERIFY(qcp::pointers(upper->children())
             == (QList<QCPLayerable*> { first.get(), second.get() }));
 
-    first->setLayer(third);
+    first->setLayer(QCPHandle<QCPLayer>(third));
     QVERIFY(qcp::pointers(third->children()) == QList<QCPLayerable*> { first.get() });
     QVERIFY(qcp::pointers(upper->children()) == QList<QCPLayerable*> { second.get() });
 
-    first->setLayer(upper); // coming back appends: drawing order is the layer list order
+    first->setLayer(QCPHandle<QCPLayer>(upper)); // coming back appends: drawing order is the layer list order
     QVERIFY(qcp::pointers(upper->children())
             == (QList<QCPLayerable*> { second.get(), first.get() }));
     QVERIFY(third->children().isEmpty());
@@ -596,7 +596,7 @@ void TestOwnership::deleteLayerLeavesLists()
     QVERIFY(mPlot->addLayer("extra", QCPHandle<QCPLayer>(main), QCustomPlot::limAbove));
     QCPLayer* extra = mPlot->layer("extra");
     auto* graph = addRedGraph();
-    QVERIFY(graph->setLayer(extra));
+    QVERIFY(graph->setLayer(QCPHandle<QCPLayer>(extra)));
     mPlot->replot();
     QCoreApplication::processEvents();
     const int count = mPlot->layerCount();

@@ -176,7 +176,7 @@ New items go on `annotations`; call `setLayer()` to move one elsewhere.
 
 - `moveLayer()` moves a whole layer above or below another one.
 - `addLayer()` creates a layer. Without a reference layer, it goes on top.
-- `setLayer()` moves one object to another layer, by name or by pointer.
+- `setLayer()` moves one object to another layer, by name or by handle.
 - `removeLayer()` deletes a layer. Its objects fall onto the layer below, they are not deleted.
 
 `addLayer()`, `moveLayer()` and `removeLayer()` return `false` when a name or layer is wrong.

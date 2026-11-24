@@ -351,7 +351,7 @@ void TestHandle::init()
     gPicked = OverloadPicked::none;
     gWhat.clear();
     gWhere.clear();
-    qcp::setMisuseHandler(record);
+    qcp::setMisuseHandler(recordWhat);
 }
 
 void TestHandle::cleanup()
@@ -1086,6 +1086,34 @@ void TestHandle::theLayersHandOutHandles()
     QCOMPARE(graph->layer().get(), mainLayer);
     QCOMPARE(graph->parentPlot().get(), &plot);
     QVERIFY(mainLayer->children().size() >= 1);
+}
+
+void TestHandle::aRemovedLayersHandleDetachesNothing()
+{
+    QCustomPlot plot;
+    QVERIFY(plot.addLayer("doomed"));
+    const QCPHandle<QCPLayer> doomed = plot.layer("doomed");
+    QVERIFY(doomed);
+    const QCPHandle<QCPGraph> graph = plot.addGraph();
+    const QCPHandle<QCPLayer> main = plot.layer("main");
+    QCOMPARE(graph->layer().get(), main.get());
+    QVERIFY(plot.removeLayer(doomed));
+    gMisuses = 0;
+    gWhat.clear();
+    gWhere.clear();
+    QVERIFY2(!graph->setLayer(doomed), "a removed layer's handle moves nothing");
+    QCOMPARE(gMisuses, 1);
+    QCOMPARE(lastWhat(), QStringLiteral("the layer handle is dead"));
+    QCOMPARE(graph->layer().get(), main.get());
+    QVERIFY2(!graph->setLayer(QCPHandle<QCPLayer>()), "no layer given");
+    QCOMPARE(gMisuses, 2);
+    QCOMPARE(lastWhat(), QStringLiteral("no layer given"));
+    QCOMPARE(graph->layer().get(), main.get());
+    QVERIFY(plot.addLayer("live"));
+    const QCPHandle<QCPLayer> live = plot.layer("live");
+    QVERIFY(graph->setLayer(live));
+    QCOMPARE(graph->layer().get(), live.get());
+    QCOMPARE(gMisuses, 2);
 }
 
 void TestHandle::theSystemsAndPolarHandOutHandles()
@@ -2387,7 +2415,7 @@ void TestHandle::removeLayerThroughHandle()
     auto graph = plot.add<QCPGraph>();
     QCPLayer* extra = plot.layer("extra");
     QVERIFY(extra);
-    graph->setLayer(extra);
+    graph->setLayer(QCPHandle<QCPLayer>(extra));
     QCOMPARE(graph->layer(), extra);
 
     QCPHandle<QCPLayer> layer(extra);

@@ -355,7 +355,8 @@ void QCPPolarArea::parentPlotInitialized(QCustomPlot* parentPlot)
         if (!part->parentPlot())
             part->initializeParentPlot(parentPlot);
         if (!part->layer())
-            part->setLayer(parentPlot->currentLayer().get());
+            if (const QCPHandle<QCPLayer> current = parentPlot->currentLayer(); current)
+                part->setLayer(current);
     }
 }
 

@@ -22,7 +22,7 @@ public:
     LabelLayer(QCustomPlot* plot, QCPIntervals* owner, QCPLayer* layer)
         : QCPLayerable(plot), mOwner(owner)
     {
-        setLayer(layer);
+        setLayer(QCPHandle<QCPLayer>(layer));
         setParentLayerable(owner);
     }
 
@@ -114,7 +114,7 @@ QCPIntervals::QCPIntervals(QCPLaneLayout* layout, QCP::Capabilities required)
     // Keep the label layerable one layer above wherever this plottable itself moves to.
     connect(this, &QCPLayerable::layerChanged, this, [this](QCPLayer* newLayer) {
         if (newLayer && mLabelLayer)
-            mLabelLayer->setLayer(layerAbove(mParentPlot, newLayer));
+            mLabelLayer->setLayer(QCPHandle<QCPLayer>(layerAbove(mParentPlot, newLayer)));
     });
 }
 

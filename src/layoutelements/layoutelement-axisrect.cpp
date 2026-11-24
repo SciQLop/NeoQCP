@@ -464,7 +464,7 @@ void QCPAxisRect::parentPlotInitialized(QCustomPlot* parentPlot)
         if (!decoration->layer())
         {
             if (QCPLayer* layer = decorationLayer())
-                decoration->setLayer(layer);
+                decoration->setLayer(QCPHandle<QCPLayer>(layer));
         }
     }
 }
@@ -1234,7 +1234,7 @@ QCPColorScaleOps<QCPColorScale> QCPAxisRect::colorScale()
         // of shifting it. The axes layer repaints on a pan anyway, for its ticks. An inset's own
         // scale goes on its own axes layer, above its data, like its title.
         if (QCPLayer* layer = decorationLayer())
-            mColorScale->setLayer(layer);
+            mColorScale->setLayer(QCPHandle<QCPLayer>(layer));
         // A theme set before this scale existed must reach it like any other axis.
         if (mParentPlot->mTheme)
             mParentPlot->applyThemeToAxis(mColorScale->axis());
@@ -1348,7 +1348,7 @@ void QCPAxisRect::setTitle(const QString& title)
         mTitle = new QCPTextElement(mParentPlot);
         mTitle->setParentLayerable(this); // hidden with the rect, as its axes are
         if (QCPLayer* layer = decorationLayer())
-            mTitle->setLayer(layer);
+            mTitle->setLayer(QCPHandle<QCPLayer>(layer));
         connect(mTitle, &QCPTextElement::textChanged, this,
                 [this](const QString& text) {
                     mTitle->setVisible(!text.isEmpty());
@@ -1495,11 +1495,11 @@ bool QCPAxisRect::makeOwnLayers(const QCPAxisRect* container)
     }
     mOwnLayers = { made[0], made[1], made[2] };
     mIsInset = true;
-    setLayer(made[0]);
+    setLayer(QCPHandle<QCPLayer>(made[0]));
     for (QCPAxis* axis : axesRaw())
     {
-        axis->grid()->setLayer(made[0]);
-        axis->setLayer(made[2]);
+        axis->grid()->setLayer(QCPHandle<QCPLayer>(made[0]));
+        axis->setLayer(QCPHandle<QCPLayer>(made[2]));
     }
     return true;
 }
