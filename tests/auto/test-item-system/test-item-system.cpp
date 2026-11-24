@@ -322,7 +322,7 @@ void TestItemSystem::aTextFollowsAPolarDataPoint()
     text->position->setCoords(90.0, 0.6);
     bindToPolar(text, area);
     QVERIFY(mPlot->addLayer(QStringLiteral("polar-item")));
-    text->setLayer(mPlot->layer(QStringLiteral("polar-item")));
+    (void)text->setLayer(mPlot->layer(QStringLiteral("polar-item")));
     mPlot->replot();
     // toPixmap() replaces the viewport and so bumps the view epoch, which remakes a theme-reading
     // recording: paint once before the count, then settle the recording for that epoch.

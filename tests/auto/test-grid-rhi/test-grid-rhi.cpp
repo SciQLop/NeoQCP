@@ -305,7 +305,7 @@ void TestGridRhi::layerReplotDoesNotStackGpuGeometry()
     QCPLayer* layer = mPlot->layer("cursor");
     layer->setMode(QCPLayer::lmBuffered);
     QCPGraph* graph = mPlot->addGraph();
-    graph->setLayer(QCPHandle<QCPLayer>(layer));
+    (void)graph->setLayer(QCPHandle<QCPLayer>(layer));
     graph->setData(QVector<double> { -4, 0, 4 }, QVector<double> { -4, 4, -4 });
     graph->setPen(QPen(Qt::red, 2));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);

@@ -1003,7 +1003,7 @@ QCPHandle<QCPOverlay> QCustomPlot::overlay()
         setupPaintBuffers();
 
         mOverlay = new QCPOverlay(this);
-        mOverlay->setLayer(QCPHandle<QCPLayer>(notifLayer));
+        (void)mOverlay->setLayer(QCPHandle<QCPLayer>(notifLayer));
         return QCPHandle<QCPOverlay>(mOverlay.data()); // made before the scope delivers
     }
     return QCPHandle<QCPOverlay>(mOverlay.data());
@@ -1944,7 +1944,7 @@ bool QCustomPlot::adoptPlottable(QCPPlottable* plottable, QCPCoordinateSystem* s
     if (const auto* rect = qobject_cast<QCPAxisRect*>(area))
         if (QCPLayer* own = rect->ownDataLayer();
             own && isDefaultOrInsetDataLayer(plottable->layer(), false))
-            plottable->setLayer(QCPHandle<QCPLayer>(own));
+            (void)plottable->setLayer(QCPHandle<QCPLayer>(own));
     return true;
 }
 
@@ -1975,7 +1975,7 @@ void QCustomPlot::followAreaLayer(QCPLayerable* object, const QCPArea* area)
     else if (!isDefaultOrInsetDataLayer(object->layer(), item))
         return;
     if (target && target != object->layer())
-        object->setLayer(QCPHandle<QCPLayer>(target));
+        (void)object->setLayer(QCPHandle<QCPLayer>(target));
 }
 
 /*! \internal
@@ -2123,7 +2123,7 @@ bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
     if (!registerItem(item))
         return false;
     if (QCPLayer* own = rect ? rect->ownDataLayer() : nullptr)
-        item->setLayer(QCPHandle<QCPLayer>(own)); // an inset draws above its parent, its items included
+        (void)item->setLayer(QCPHandle<QCPLayer>(own)); // an inset draws above its parent, its items included
     item->mRegisteredPlot = this;
     if (rect)
         // re-parents the layerable when the item clips
@@ -5848,7 +5848,7 @@ bool QCustomPlot::registerItem(QCPItem* item)
     // is (a user who removed that layer keeps the current-layer default). An explicit setLayer
     // afterwards still moves them.
     if (const QCPHandle<QCPLayer> annotations = layer(QLatin1String("annotations")))
-        item->setLayer(annotations);
+        (void)item->setLayer(annotations);
     else if (!item->layer())
         item->setLayerRaw(mCurrentLayer.get());
     return true;
@@ -6170,7 +6170,7 @@ void removeObject(QCPAxis& axis)
 void removeObject(QCPLayer& layer)
 {
     if (QCustomPlot* plot = layer.parentPlot())
-        plot->removeLayer(QCPHandle<QCPLayer>(&layer));
+        (void)plot->removeLayer(QCPHandle<QCPLayer>(&layer));
     else
         delete &layer;
 }

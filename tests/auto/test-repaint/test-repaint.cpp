@@ -5074,7 +5074,7 @@ void TestRepaint::aMarkerStaysOverTheSliceOfItsLayer()
     graph->setData(QVector<double> { 5.0 }, QVector<double> { 0.5 });
     auto rect = plot->add<CallOrderItem>();
     rect->parts = CallOrderParts::Rect;
-    rect->setLayer(graph->layer()); // the rect is recorded after the marker, on the same layer
+    (void)rect->setLayer(graph->layer()); // the rect is recorded after the marker, on the same layer
     plot->replot();
     const QPointF centre(plot->xAxis->coordToPixel(5.0), plot->yAxis->coordToPixel(0.5));
     const QColor drawn = screenOf(plot).pixelColor(centre.toPoint());
@@ -5100,7 +5100,7 @@ void TestRepaint::anExportKeepsTheMarkersOverThePainterContent()
     graph->setData(QVector<double> { 5.0 }, QVector<double> { 0.5 });
     auto text = plot->add<CallOrderItem>();
     text->parts = CallOrderParts::TextWithABrushedBoxInTheMiddle;
-    text->setLayer(graph->layer()); // recorded after the marker, on the same layer
+    (void)text->setLayer(graph->layer()); // recorded after the marker, on the same layer
     plot->replot();
     const QPointF centre(plot->xAxis->coordToPixel(5.0), plot->yAxis->coordToPixel(0.5));
     const QColor onScreen = screenOf(plot).pixelColor(centre.toPoint());

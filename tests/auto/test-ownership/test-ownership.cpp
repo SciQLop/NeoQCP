@@ -384,8 +384,8 @@ void TestOwnership::clearItemsKeepsOtherLayersOrder()
     auto b = mPlot->add<QCPItemLine>();
     auto c = mPlot->add<QCPItemLine>();
     auto d = mPlot->add<QCPItemLine>();
-    c->setLayer(QCPHandle<QCPLayer>(upper));
-    d->setLayer(QCPHandle<QCPLayer>(upper));
+    (void)c->setLayer(QCPHandle<QCPLayer>(upper));
+    (void)d->setLayer(QCPHandle<QCPLayer>(upper));
     Q_UNUSED(a);
     Q_UNUSED(b);
     mPlot->replot();
@@ -410,7 +410,7 @@ void TestOwnership::clearItemsSlotDeletesAnother()
     QVERIFY(mPlot->addLayer(QStringLiteral("upper")));
     QCPLayer* upper = mPlot->layer(QStringLiteral("upper"));
     auto other = mPlot->add<QCPItemLine>();
-    other->setLayer(QCPHandle<QCPLayer>(upper));
+    (void)other->setLayer(QCPHandle<QCPLayer>(upper));
     connect(victim, &QObject::destroyed, mPlot, [other] { delete other; });
 
     QCOMPARE(mPlot->clearItems(), 2);
@@ -446,16 +446,16 @@ void TestOwnership::layerOrderAfterMoves()
     QCPLayer* third = mPlot->layer(QStringLiteral("third"));
     auto first = mPlot->add<QCPGraph>();
     auto second = mPlot->add<QCPGraph>();
-    first->setLayer(QCPHandle<QCPLayer>(upper));
-    second->setLayer(QCPHandle<QCPLayer>(upper));
+    (void)first->setLayer(QCPHandle<QCPLayer>(upper));
+    (void)second->setLayer(QCPHandle<QCPLayer>(upper));
     QVERIFY(qcp::pointers(upper->children())
             == (QList<QCPLayerable*> { first.get(), second.get() }));
 
-    first->setLayer(QCPHandle<QCPLayer>(third));
+    (void)first->setLayer(QCPHandle<QCPLayer>(third));
     QVERIFY(qcp::pointers(third->children()) == QList<QCPLayerable*> { first.get() });
     QVERIFY(qcp::pointers(upper->children()) == QList<QCPLayerable*> { second.get() });
 
-    first->setLayer(QCPHandle<QCPLayer>(upper)); // coming back appends: drawing order is the layer list order
+    (void)first->setLayer(QCPHandle<QCPLayer>(upper)); // coming back appends: drawing order is the layer list order
     QVERIFY(qcp::pointers(upper->children())
             == (QList<QCPLayerable*> { second.get(), first.get() }));
     QVERIFY(third->children().isEmpty());

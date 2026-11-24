@@ -207,8 +207,8 @@ void TestItemIndex::randomItemsMatchUnindexed()
                     }
                     break;
                 case 3:
-                    item->setLayer(plot.layer(step % 2 ? QStringLiteral("items2")
-                                                      : QStringLiteral("main")));
+                    (void)item->setLayer(plot.layer(step % 2 ? QStringLiteral("items2")
+                                                            : QStringLiteral("main")));
                     break;
                 case 4: // plain delete: the item unregisters itself (removeItem would delete it)
                     delete item;

@@ -254,7 +254,7 @@ void TestSignalDelivery::deleteAxisRectWhoseSlotDeletesPlot()
     plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect));
     QCPGraph* graph = plot->graph(0);
     connect(rect->axis(QCPAxis::atBottom), &QObject::destroyed, plot,
-            [plot, graph] { graph->setLayer(plot->layer(QStringLiteral("axes"))); });
+            [plot, graph] { (void)graph->setLayer(plot->layer(QStringLiteral("axes"))); });
     connect(graph, &QCPLayerable::layerChanged, plot, [plot] { delete plot; });
     delete rect;
     QVERIFY(!alive);
