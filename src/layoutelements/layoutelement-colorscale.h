@@ -90,7 +90,10 @@ public:
     virtual ~QCPColorScale() override;
 
     // getters:
-    qcp::HandleFor<QCPAxis> axis() const { return qcp::HandleFor<QCPAxis>(mColorAxis.data()); }
+    qcp::HandleFor<QCPAxis> axis() const
+    {
+        return qcp::makeHandle<qcp::HandleFor<QCPAxis>>(mColorAxis);
+    }
 
     QCPAxis::AxisType type() const { return mType; }
 
@@ -148,7 +151,7 @@ protected:
 
     // non-property members:
     QPointer<QCPColorScaleAxisRectPrivate> mAxisRect;
-    QPointer<QCPAxis> mColorAxis;
+    QCPHandle<QCPAxis> mColorAxis;
     QList<QCPColorMapped*> mUsers;
     // The rect that owns and places this scale, null for a scale the user put in a layout.
     QPointer<QCPAxisRect> mOwnerRect;

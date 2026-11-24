@@ -21,7 +21,7 @@ QCPIntervalsLegendItem::QCPIntervalsLegendItem(QCPLegend* parent, QCPIntervals* 
 
 qcp::HandleFor<QCPIntervals> QCPIntervalsLegendItem::intervals() const
 {
-    return qcp::HandleFor<QCPIntervals>(mIntervals.data());
+    return qcp::makeHandle<qcp::HandleFor<QCPIntervals>>(mIntervals);
 }
 
 QFont QCPIntervalsLegendItem::effectiveFont() const

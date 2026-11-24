@@ -2065,6 +2065,33 @@ void TestHandle::anOccupiedCellIsReportedOnce()
     QCOMPARE(test_misuse::calls[0].what, std::string("that cell of the layout is taken"));
 }
 
+void TestHandle::aHandleOfADeletedPartStaysDead()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    auto inset = plot.axisRect()->addInset(QRectF(0.5, 0.05, 0.4, 0.4));
+    QVERIFY(inset);
+    auto indicator = plot.axisRect()->zoomIndicator(inset);
+    QVERIFY(indicator);
+    QVERIFY(indicator->inset());
+    inset.remove();
+    QVERIFY(!indicator->inset());
+    QVERIFY(!indicator->inset().isUnset());
+
+    auto map = plot.add<QCPColorMap>();
+    auto scale = plot.add<QCPColorScale>(1, 1);
+    map->setColorScale(scale);
+    QCOMPARE(map->colorScale().get(), scale.get());
+    scale.remove();
+    QVERIFY(!map->colorScale()); // the scale's death detaches the map: no scale, on purpose
+
+    QCPHandle<QCPGrid> watching = plot.xAxis->grid();
+    QVERIFY(watching);
+    delete watching.get();
+    QVERIFY(!plot.xAxis->gridIfExists());
+    QVERIFY(!plot.xAxis->gridIfExists().isUnset());
+}
+
 void TestHandle::aGraphDataSourceHandleFollowsItsData()
 {
     test_misuse::calls.clear();

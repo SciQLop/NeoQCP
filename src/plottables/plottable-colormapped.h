@@ -30,10 +30,10 @@ public:
 
     [[nodiscard]] QCPColorGradient gradient() const { return mGradient; }
 
-    //! Null when no scale drives this plottable, including after the scale is deleted.
+    //! Null when no scale drives this plottable; a handle that lost its scale stays dead.
     [[nodiscard]] qcp::HandleFor<QCPColorScale> colorScale() const
     {
-        return qcp::HandleFor<QCPColorScale>(mColorScale);
+        return qcp::makeHandle<qcp::HandleFor<QCPColorScale>>(mColorScale);
     }
 
     // setters:
@@ -128,5 +128,5 @@ private:
     void detachColorScale();
 
     ScaleChoice mScaleChoice = ScaleChoice::Rect;
-    QCPColorScale* mColorScale = nullptr;
+    QCPHandle<QCPColorScale> mColorScale;
 };

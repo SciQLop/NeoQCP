@@ -81,7 +81,10 @@ public:
 
     QBrush brush() const { return mBrush; }
 
-    qcp::HandleFor<QCPAxisRect> inset() const { return qcp::HandleFor<QCPAxisRect>(mInset.data()); }
+    qcp::HandleFor<QCPAxisRect> inset() const
+    {
+        return qcp::makeHandle<qcp::HandleFor<QCPAxisRect>>(mInset);
+    }
 
     // setters:
     void setPen(const QPen& pen);
@@ -102,7 +105,7 @@ protected:
     QPen mPen;
     QBrush mBrush;
 
-    QPointer<QCPAxisRect> mInset;
+    QCPHandle<QCPAxisRect> mInset;
     //! The inset's two ranges, its geometry, its visibility: each one a reason to remake the
     //! recording.
     QList<QMetaObject::Connection> mInsetLinks;
@@ -114,7 +117,7 @@ protected:
 
 private:
     // The property form of inset(): moc needs a pointer to read and write, the API is handles.
-    [[nodiscard]] QCPAxisRect* insetRaw() const { return mInset.data(); }
+    [[nodiscard]] QCPAxisRect* insetRaw() const { return mInset.get(); }
     void setInsetRaw(QCPAxisRect* inset) { setInset(QCPHandle<QCPAxisRect>(inset)); }
 };
 

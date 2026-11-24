@@ -505,7 +505,7 @@ protected:
     QPen mSubTickPen, mSelectedSubTickPen;
 
     // non-property members:
-    mutable QPointer<QCPGrid> mGrid;
+    mutable QCPHandle<QCPGrid> mGrid;
     QCPAxisPainterPrivate* mAxisPainter;
     bool mCachedMarginValid;
     int mCachedMargin;
@@ -554,7 +554,7 @@ private:
     //! The rect this axis draws in raw, for the per-object and per-frame paths (K8). Defined in axis.cpp.
     [[nodiscard]] QCPAxisRect* axisRectRaw() const;
     //! The grid raw, null until gridIfExists() would answer one: the range-change mark pass (K8).
-    [[nodiscard]] QCPGrid* gridRaw() const { return mGrid.data(); }
+    [[nodiscard]] QCPGrid* gridRaw() const { return mGrid.get(); }
     //! The installed typesetter raw, null when none: the Q_PROPERTY, which cannot hold a reference.
     [[nodiscard]] QCPLabelRenderer* labelRendererRaw() const { return mLabelRenderer; }
 

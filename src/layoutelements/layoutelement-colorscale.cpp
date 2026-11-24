@@ -249,7 +249,7 @@ QString QCPColorScale::label() const
         return QString();
     }
 
-    return mColorAxis.data()->label();
+    return mColorAxis.get()->label();
 }
 
 /* undocumented getter */
@@ -308,17 +308,17 @@ void QCPColorScale::setType(QCPAxis::AxisType type)
         QString labelTransfer;
         QSharedPointer<QCPAxisTicker> tickerTransfer;
         // transfer/revert some settings on old axis if it exists:
-        bool doTransfer = !mColorAxis.isNull();
+        bool doTransfer = static_cast<bool>(mColorAxis);
         if (doTransfer)
         {
-            rangeTransfer = mColorAxis.data()->range();
-            labelTransfer = mColorAxis.data()->label();
-            tickerTransfer = mColorAxis.data()->ticker();
-            disconnect(mColorAxis.data(), &QCPAxis::labelChanged, this,
+            rangeTransfer = mColorAxis.get()->range();
+            labelTransfer = mColorAxis.get()->label();
+            tickerTransfer = mColorAxis.get()->ticker();
+            disconnect(mColorAxis.get(), &QCPAxis::labelChanged, this,
                        &QCPColorScale::labelChanged);
-            mColorAxis.data()->setLabel(QString());
-            disconnect(mColorAxis.data(), &QCPAxis::rangeChanged, this, &QCPColorScale::setDataRange);
-            disconnect(mColorAxis.data(), &QCPAxis::scaleChanged, this,
+            mColorAxis.get()->setLabel(QString());
+            disconnect(mColorAxis.get(), &QCPAxis::rangeChanged, this, &QCPColorScale::setDataRange);
+            disconnect(mColorAxis.get(), &QCPAxis::scaleChanged, this,
                        &QCPColorScale::setDataScale);
         }
         const QList<QCPAxis::AxisType> allAxisTypes = QList<QCPAxis::AxisType>()
@@ -333,24 +333,24 @@ void QCPColorScale::setType(QCPAxis::AxisType type)
         // transfer settings to new axis:
         if (doTransfer)
         {
-            mColorAxis.data()->setRange(
+            mColorAxis.get()->setRange(
                 rangeTransfer); // range transfer necessary if axis changes from vertical to
                                 // horizontal or vice versa (axes with same orientation are
                                 // synchronized via signals)
-            mColorAxis.data()->setLabel(labelTransfer);
+            mColorAxis.get()->setLabel(labelTransfer);
             // The scale before the ticker: setScale installs the scale's own ticker, which the
             // transferred one then replaces, and the bar draws through the scale it was given.
-            mColorAxis.data()->setScale(mDataScale);
-            mColorAxis.data()->setTicker(tickerTransfer);
+            mColorAxis.get()->setScale(mDataScale);
+            mColorAxis.get()->setTicker(tickerTransfer);
         }
-        connect(mColorAxis.data(), &QCPAxis::rangeChanged, this, &QCPColorScale::setDataRange);
-        connect(mColorAxis.data(), &QCPAxis::scaleChanged, this, &QCPColorScale::setDataScale);
+        connect(mColorAxis.get(), &QCPAxis::rangeChanged, this, &QCPColorScale::setDataRange);
+        connect(mColorAxis.get(), &QCPAxis::scaleChanged, this, &QCPColorScale::setDataScale);
         // The label lives on the colour axis, which a caller can reach (axis()): its signal is
         // ours.
-        connect(mColorAxis.data(), &QCPAxis::labelChanged, this, &QCPColorScale::labelChanged);
-        mAxisRect.data()->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { QCPHandle<QCPAxis>(mColorAxis.data()) });
+        connect(mColorAxis.get(), &QCPAxis::labelChanged, this, &QCPColorScale::labelChanged);
+        mAxisRect.data()->setRangeDragAxes(QList<QCPHandle<QCPAxis>> { QCPHandle<QCPAxis>(mColorAxis.get()) });
         // Its opposite axes are synchronized by signals: zooming them both would zoom twice.
-        mAxisRect.data()->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { QCPHandle<QCPAxis>(mColorAxis.data()) });
+        mAxisRect.data()->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { QCPHandle<QCPAxis>(mColorAxis.get()) });
         usersChanged(); // the scale now needs a different side's width or height
         qcpEmit(this, mParentPlot, &QCPColorScale::typeChanged, mType);
         if (drag != rangeDrag())
@@ -376,7 +376,7 @@ void QCPColorScale::setDataRange(const QCPRange& dataRange)
         const QCPEmissionScope scope(mParentPlot);
         mDataRange = dataRange;
         if (mColorAxis)
-            mColorAxis.data()->setRange(mDataRange); // emits the axis rangeChanged too
+            mColorAxis.get()->setRange(mDataRange); // emits the axis rangeChanged too
         if (mLayer)
             mLayer->markDirty();
         qcpEmitCurrent(this, mParentPlot, &QCPColorScale::dataRangeChanged,
@@ -418,8 +418,8 @@ void QCPColorScale::setDataScale(const QCPScale& scale)
         update();
         mDataScale = scale;
         // An axis already on this scale keeps its ticker: setScale would install a fresh default one.
-        if (mColorAxis && mColorAxis.data()->scale() != mDataScale)
-            mColorAxis.data()->setScale(mDataScale);
+        if (mColorAxis && mColorAxis.get()->scale() != mDataScale)
+            mColorAxis.get()->setScale(mDataScale);
         if (mDataScale.isLog())
             setDataRange(mDataRange.sanitizedForLogScale());
         qcpEmitCurrent(this, mParentPlot, &QCPColorScale::dataScaleChanged,
@@ -449,7 +449,7 @@ void QCPColorScale::setGradient(const QCPColorGradient& gradient)
         const QCPEmissionScope scope(mParentPlot);
         update();
         if (mColorAxis)
-            mColorAxis.data()->update(); // the axis draws the tick labels beside the bar
+            mColorAxis.get()->update(); // the axis draws the tick labels beside the bar
         mGradient = gradient;
         if (mAxisRect)
             mAxisRect.data()->mGradientImageInvalidated = true;
@@ -478,10 +478,10 @@ void QCPColorScale::setLabel(const QString& str)
         return;
     }
 
-    if (mColorAxis.data()->label() == str)
+    if (mColorAxis.get()->label() == str)
         return;
     update();
-    mColorAxis.data()->setLabel(str); // its labelChanged is ours (setType)
+    mColorAxis.get()->setLabel(str); // its labelChanged is ours (setType)
 }
 
 /*!
@@ -494,7 +494,7 @@ void QCPColorScale::setBarWidth(int width)
         return;
     update();
     if (mColorAxis)
-        mColorAxis.data()->update(); // the bar width moves the axis beside it
+        mColorAxis.get()->update(); // the bar width moves the axis beside it
     mBarWidth = width;
     usersChanged();
     qcpEmit(this, mParentPlot, &QCPColorScale::barWidthChanged, barWidth());
@@ -831,10 +831,10 @@ void QCPColorScaleAxisRectPrivate::draw(QCPPainter* painter)
     bool mirrorVert = false;
     if (mParentColorScale->mColorAxis)
     {
-        mirrorHorz = mParentColorScale->mColorAxis.data()->rangeReversed()
+        mirrorHorz = mParentColorScale->mColorAxis.get()->rangeReversed()
             && (mParentColorScale->type() == QCPAxis::atBottom
                 || mParentColorScale->type() == QCPAxis::atTop);
-        mirrorVert = mParentColorScale->mColorAxis.data()->rangeReversed()
+        mirrorVert = mParentColorScale->mColorAxis.get()->rangeReversed()
             && (mParentColorScale->type() == QCPAxis::atLeft
                 || mParentColorScale->type() == QCPAxis::atRight);
     }

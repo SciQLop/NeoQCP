@@ -141,7 +141,7 @@ void QCPItemZoomIndicator::setInset(QCPHandle<QCPAxisRect> inset)
                             || (frame && inset->parentPlot() == mParentPlot && inset->isInset()
                                 && inset->layout().get() == frame->insetLayout().get()),
                         "the rect a zoom indicator points at must be an inset of this item's rect");
-    if (inset.get() == mInset.data())
+    if (inset.get() == mInset.get())
         return;
     // First, and alone on its own this: a slot a connection below runs may delete this item, and
     // nothing may touch it afterwards.
@@ -151,7 +151,7 @@ void QCPItemZoomIndicator::setInset(QCPHandle<QCPAxisRect> inset)
         return;
     for (const QMetaObject::Connection& link : std::exchange(mInsetLinks, { }))
         disconnect(link);
-    mInset = inset.get();
+    mInset = inset;
     if (inset)
     {
         for (QCPAxis* axis : { inset->xAxis().get(), inset->yAxis().get() })
@@ -180,7 +180,7 @@ void QCPItemZoomIndicator::setInset(QCPHandle<QCPAxisRect> inset)
 */
 void QCPItemZoomIndicator::draw(QCPDrawContext& context) const
 {
-    const QCPAxisRect* inset = mInset.data();
+    const QCPAxisRect* inset = mInset.get();
     if (!inset || !inset->visible())
         return;
     const QCPAxis* keyAxis = inset->xAxis().get();

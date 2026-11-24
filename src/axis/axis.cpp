@@ -746,7 +746,7 @@ QCPAxis::~QCPAxis()
     if (QCPAxisRect* rect = axisRect())
         rect->unlistAxis(this);
     delete mAxisPainter;
-    delete mGrid.data(); // here rather than in ~QObject, for a better defined deletion order
+    delete mGrid.get(); // here rather than in ~QObject, for a better defined deletion order
 }
 
 /*!
@@ -765,12 +765,12 @@ QCPGridOps<QCPGrid> QCPAxis::grid() const
         if (mParentPlot && mParentPlot->layer(QLatin1String("grid")))
             mGrid->setLayer(QLatin1String("grid"));
     }
-    return QCPGridOps<QCPGrid>(mGrid);
+    return qcp::makeHandle<QCPGridOps<QCPGrid>>(mGrid);
 }
 
 qcp::HandleFor<QCPGrid> QCPAxis::gridIfExists() const
 {
-    return qcp::HandleFor<QCPGrid>(mGrid);
+    return qcp::makeHandle<qcp::HandleFor<QCPGrid>>(mGrid);
 }
 
 /* No documentation as it is a property getter */

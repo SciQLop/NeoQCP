@@ -21,5 +21,5 @@ protected:
 
 private:
     QFont effectiveFont() const;
-    QPointer<QCPIntervals> mIntervals;
+    QCPHandle<QCPIntervals> mIntervals;
 };
