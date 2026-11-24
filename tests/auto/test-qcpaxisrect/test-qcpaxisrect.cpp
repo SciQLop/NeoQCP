@@ -1807,6 +1807,14 @@ void TestQCPAxisRect::xAxisAndYAxisAreEmptyOnceTheAxisIsRemoved()
   QCOMPARE(ar->xAxis().get(), again);
 }
 
+void TestQCPAxisRect::aPlotLessRectMakesItsDefaultAxes()
+{
+  // A plot-less element is the idiom: its default axes are made without a plot to read a font from.
+  QCPAxisRect rect(nullptr);
+  for (QCPAxis::AxisType type : { QCPAxis::atBottom, QCPAxis::atLeft, QCPAxis::atTop, QCPAxis::atRight })
+    QCOMPARE(rect.axisCount(type), 1);
+}
+
 void TestQCPAxisRect::axisRemovalConsequencesToPlottables()
 {
   // test consequences to plottables when one of their axes is removed:

@@ -12,6 +12,7 @@ private slots:
   void multiAxisMargins();
   void xAxisAndYAxisAreTheFirstBottomAndLeft();
   void xAxisAndYAxisAreEmptyOnceTheAxisIsRemoved();
+  void aPlotLessRectMakesItsDefaultAxes();
   void lineTakesDataAndOptions();
   void lineWithNoPenDrawsMarkersOnly();
   void aLineWithNoOptionsKeepsTheGraphsOwnColour();

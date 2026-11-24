@@ -2359,7 +2359,7 @@ void QCPAxisRect::markAffectedLayersDirty(bool invalidate)
         }
     };
 
-    const bool gpuGrid = mParentPlot->gridRhiLayer() != nullptr;
+    const bool gpuGrid = mParentPlot && mParentPlot->gridRhiLayer() != nullptr;
     for (const auto& axisList : mAxes)
     {
         for (QCPAxis* ax : axisList)
@@ -2370,7 +2370,7 @@ void QCPAxisRect::markAffectedLayersDirty(bool invalidate)
                 markOnce(grid->layerRaw());
         }
     }
-    for (QCPPlottable* p : mParentPlot->mPlottables)
+    for (QCPPlottable* p : mParentPlot ? mParentPlot->mPlottables : QList<QCPPlottable*> { })
     {
         // One pass over the plot's plottables, selected by the system they are drawn in: a plottable
         // whose system died (its axis was removed) is skipped as it draws nothing.

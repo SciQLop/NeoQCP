@@ -674,14 +674,14 @@ QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
         ,
         // axis label:
         mLabel()
-        , mLabelFont(mParentPlot->font())
+        , mLabelFont(mParentPlot ? mParentPlot->font() : QFont())
         , mSelectedLabelFont(QCP::boldFont(mLabelFont))
         , mLabelColor(Qt::black)
         , mSelectedLabelColor(Qt::blue)
         ,
         // tick labels:
         mTickLabels(true)
-        , mTickLabelFont(mParentPlot->font())
+        , mTickLabelFont(mParentPlot ? mParentPlot->font() : QFont())
         , mSelectedTickLabelFont(QCP::boldFont(mTickLabelFont))
         , mTickLabelColor(Qt::black)
         , mSelectedTickLabelColor(Qt::blue)
@@ -712,7 +712,7 @@ QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
     mGrid->setVisible(false);
     setAntialiased(false);
     // The axis is on that layer already, but it goes back in front of the grid.
-    if (mParentPlot->mCurrentLayer)
+    if (mParentPlot && mParentPlot->mCurrentLayer)
         QCP_CHECK(setLayer(mParentPlot->mCurrentLayer),
                   "the axis cannot move to the front of its layer");
 
