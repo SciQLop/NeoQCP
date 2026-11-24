@@ -123,4 +123,6 @@ private slots:
     void anElementCannotBeMovedIntoItsOwnSubtree();
     void aMoveNeedsAnElementOfThisPlot();
     void aClearedMemberReadsUnset();
+    void aTakenLegendDoesNotMoveByHandle();
+    void aUniquePtrMoveCannotMakeAnElementItsOwnAncestor();
 };

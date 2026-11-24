@@ -3915,3 +3915,56 @@ void TestHandle::aClearedMemberReadsUnset()
     QVERIFY2(grid->radialAxis().isUnset(), "a cleared radial axis is unset, not dead");
     QCOMPARE(gMisuses, 0);
 }
+
+void TestHandle::aTakenLegendDoesNotMoveByHandle()
+{
+    QCustomPlot plot;
+    gMisuses = 0;
+    const QCPHandle<QCPLayoutGrid> grid = plot.plotLayout();
+    QVERIFY2(grid->addElement(1, 0, QCPHandle<QCPLayoutElement>(plot.legend)),
+             "the plot's own legend moves inside the plot");
+    QCOMPARE(gMisuses, 0);
+    std::unique_ptr<QCPLayoutElement> taken = grid->take(QCPHandle<QCPLayoutElement>(plot.legend));
+    QVERIFY(taken);
+    QVERIFY2(plot.legend.isUnset(), "a taken legend is no longer the plot's legend");
+    QVERIFY2(!grid->addElement(1, 0, QCPHandle<QCPLayoutElement>(taken.get())),
+             "an element the plot handed over is not moved by handle");
+    QCOMPARE(gMisuses, 1);
+    QVERIFY2(taken, "a refused move does not take the caller's element");
+    QVERIFY2(!grid->element(1, 0), "and nothing landed in the cell");
+    QVERIFY(grid->addElement(1, 0, std::move(taken)));
+    QCOMPARE(gMisuses, 1);
+}
+
+void TestHandle::aUniquePtrMoveCannotMakeAnElementItsOwnAncestor()
+{
+    gMisuses = 0;
+    auto outer = std::make_unique<QCPLayoutGrid>();
+    auto inner = std::make_unique<QCPLayoutGrid>();
+    QCPLayoutGrid* const outerRaw = outer.get();
+    QCPLayoutGrid* const innerRaw = inner.get();
+    QVERIFY(outer->addElement(0, 0, std::move(inner)));
+    const QPointer<QCPLayoutGrid> outerWatch(outerRaw);
+    const QPointer<QCPLayoutGrid> innerWatch(innerRaw);
+    QVERIFY2(!innerRaw->addElement(0, 0, std::move(outer)),
+             "a grid cannot be added to a layout it holds");
+    QCOMPARE(gMisuses, 1);
+    QVERIFY2(!outerWatch, "a refused element is deleted");
+    QVERIFY2(!innerWatch, "and the layout it held with it");
+
+    QCustomPlot plot;
+    const QCPHandle<QCPLayoutGrid> holder =
+        plot.plotLayout()->addElement(1, 0, std::make_unique<QCPLayoutGrid>()).as<QCPLayoutGrid>();
+    QVERIFY(holder);
+    auto sub = std::make_unique<QCPLayoutGrid>();
+    QCPLayoutGrid* const subRaw = sub.get();
+    QVERIFY(holder->addElement(0, 0, std::move(sub)));
+    const QPointer<QCPLayoutGrid> subWatch(subRaw);
+    std::unique_ptr<QCPLayoutElement> taken = plot.plotLayout()->take(holder);
+    QVERIFY(taken);
+    QCOMPARE(gMisuses, 1);
+    QVERIFY2(!subRaw->addElement(0, 0, std::move(taken)),
+             "a subgrid that holds the layout cannot join it");
+    QCOMPARE(gMisuses, 2);
+    QVERIFY2(!subWatch, "the refused element and the layout it held are deleted");
+}

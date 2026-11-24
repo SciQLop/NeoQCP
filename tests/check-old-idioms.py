@@ -129,6 +129,17 @@ SELF_TEST = (
     ),
 )
 
+# How many statements the joiner must find in a text: a parenthesis inside a literal or a comment
+# does not keep a statement open, so a call after it stays a statement of its own.
+JOIN_TEST = (
+    ('const QString open = QStringLiteral("(");\nconst int depth = 4;', 2),
+    ("const QChar close = ')'; // )\nconst int depth = 4;", 2),
+    ("/* ( */\nconst int depth = 4;", 2),
+    ("// ( )\nconst int depth = 4;", 2),
+    ("const int depth = f(\n    1);\nconst int other = 2;", 2),
+    ('qDebug() << "a ( b" << 1;\n\nconst int depth = 4;', 3),
+)
+
 EXCEPTIONS = (
     (
         "examples/plots/mainwindow.cpp",
@@ -184,28 +195,62 @@ def allowed(relative, line):
     return any(relative == file and line == text for file, text, _reason in EXCEPTIONS)
 
 
+def code_of(line, state):
+    """The code of \a line: comments dropped, the inside of a literal blanked.
+
+    Only parentheses in code count, so a "(" a literal or a comment holds does not keep a statement
+    open. \a state carries the block comment that spans lines.
+    """
+    out = []
+    index = 0
+    while index < len(line):
+        if state["block"]:
+            end = line.find("*/", index)
+            if end < 0:
+                return "".join(out)
+            state["block"] = False
+            index = end + 2
+            continue
+        if line.startswith("//", index):
+            return "".join(out)
+        if line.startswith("/*", index):
+            state["block"] = True
+            index += 2
+            continue
+        char = line[index]
+        if char in "\"'":
+            index += 1
+            while index < len(line) and line[index] != char:
+                index += 2 if line[index] == "\\" else 1
+            index += 1
+            out.append(char * 2)
+            continue
+        out.append(char)
+        index += 1
+    return "".join(out)
+
+
 def statements(text):
     """Each statement as (first line number, its text on one line).
 
     A call the formatter split over several lines is one statement: a pattern that expects its
     argument in one piece still sees it, and the report names the line the call starts on.
     """
-    lines = text.splitlines()
-    index = 0
-    while index < len(lines):
-        line = lines[index]
-        number = index + 1
-        index += 1
-        depth = line.count("(") - line.count(")")
-        if depth <= 0:
-            yield number, line.strip()
+    state = {"block": False}
+    buffer = []
+    depth = 0
+    number = 0
+    for index, line in enumerate(text.splitlines()):
+        if not buffer:
+            number = index + 1
+        buffer.append(line.strip())
+        code = code_of(line, state)
+        depth = max(depth + code.count("(") - code.count(")"), 0)
+        if depth > 0:
             continue
-        buffer = [line.strip()]
-        while index < len(lines) and depth > 0:
-            following = lines[index]
-            index += 1
-            buffer.append(following.strip())
-            depth += following.count("(") - following.count(")")
+        yield number, " ".join(buffer)
+        buffer = []
+    if buffer:
         yield number, " ".join(buffer)
 
 
@@ -234,8 +279,13 @@ def self_test():
         for line, expected in SELF_TEST
         if matched(line) is not expected
     ]
+    failed += [
+        f"{text!r}: expected {expected} statement(s), got {len(list(statements(text)))}"
+        for text, expected in JOIN_TEST
+        if len(list(statements(text))) != expected
+    ]
     print("\n".join(failed))
-    print(f"{len(failed)} of {len(SELF_TEST)} self-test line(s) wrong")
+    print(f"{len(failed)} of {len(SELF_TEST) + len(JOIN_TEST)} self-test line(s) wrong")
     return 1 if failed else 0
 
 

@@ -903,7 +903,11 @@ bool QCPLayout::isThisPlotsElement(const QCPLayoutElement* el) const
 {
     if (!el || !mParentPlot)
         return false;
-    if (mParentPlot->legend.get() == el)
+    // The plot's legend is the one element no layout has to hold yet: a fresh legend joins a layout
+    // before it belongs to any plot, and one that left the plot is no longer this legend, because
+    // taking it out clears the member.
+    if (mParentPlot->legend.get() == el
+        && (!el->parentPlot() || el->parentPlot() == mParentPlot))
         return true;
     const QCPHandle<QCPLayout> layout = el->layout();
     return layout && layout->parentPlot() == mParentPlot;
@@ -1381,6 +1385,9 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
     QCPLayoutElement* const added = element.get();
     // An area belongs to the plot that owns its axes and its systems: taking it into another plot's
     // layout would leave all of that behind. Moving an area means building a new one.
+    QCP_CHECK_OR_RETURN(
+        !holdsThisLayout(added),
+        "an element that holds this layout cannot join it: it would become its own ancestor", {});
     QCP_CHECK_OR_RETURN(
         !elementBelongsToAnotherPlot(added),
         "an element of another plot cannot join this layout: build a new one here", {});
@@ -2494,6 +2501,9 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
     QCP_CHECK_OR_RETURN(element, "the pointer is empty", {});
     QCPLayoutElement* const added = element.get();
     QCP_CHECK_OR_RETURN(
+        !holdsThisLayout(added),
+        "an element that holds this layout cannot join it: it would become its own ancestor", {});
+    QCP_CHECK_OR_RETURN(
         !elementBelongsToAnotherPlot(added),
         "an element of another plot cannot join this layout: build a new one here", {});
     element.release(); // the layout owns it from here, before any slot can delete it
@@ -2523,6 +2533,9 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
     const qcp::MisuseSite site(std::source_location::current());
     QCP_CHECK_OR_RETURN(element, "the pointer is empty", {});
     QCPLayoutElement* const added = element.get();
+    QCP_CHECK_OR_RETURN(
+        !holdsThisLayout(added),
+        "an element that holds this layout cannot join it: it would become its own ancestor", {});
     QCP_CHECK_OR_RETURN(
         !elementBelongsToAnotherPlot(added),
         "an element of another plot cannot join this layout: build a new one here", {});
