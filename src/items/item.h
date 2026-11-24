@@ -579,6 +579,18 @@ public:
 };
 
 
+namespace qcp::detail
+{
+//! An item frees its anchors in its destructor, and the follower reports it holds are delivered
+//! before its QObject dies: until the destructor returns, a part handle on the item answers nothing
+//! rather than reading anchors that are already gone.
+template <>
+struct OwnerTeardown<QCPItem>
+{
+    static bool goingAway(const QCPItem& item);
+};
+} // namespace qcp::detail
+
 /*!
   The handle of one of an item's anchors: it is not a QObject, so the item that owns it watches it.
   \c anchor.name() is the fluent, refusal-checked read; \c anchor-> is the QCPHandle-style fast path.
@@ -744,17 +756,5 @@ private:
     bool refuses(const QCPItemAnchorOps& anchor,
                  std::source_location where = std::source_location::current());
 };
-
-namespace qcp::detail
-{
-//! An item frees its anchors in its destructor, and the follower reports it holds are delivered
-//! before its QObject dies: until the destructor returns, a part handle on the item answers nothing
-//! rather than reading anchors that are already gone.
-template <>
-struct OwnerTeardown<QCPItem>
-{
-    static bool goingAway(const QCPItem& item);
-};
-} // namespace qcp::detail
 
 #endif // QCP_ITEM_H
