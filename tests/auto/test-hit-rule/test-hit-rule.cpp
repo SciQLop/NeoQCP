@@ -180,7 +180,7 @@ void TestHitRule::aWhiskerTipIsHitThroughTheIndex()
     graph->setData(std::vector<double> { 5 }, std::vector<std::vector<double>> { { 5 } });
     graph->setLineStyle(QCPGraph::lsNone);
     auto* bars = mPlot->add<QCPErrorBars>().get();
-    bars->setDataPlottable(graph);
+    bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
     bars->setData(QVector<double> { 2 });
     bars->setWhiskerWidth(40);
     mPlot->setSelectionTolerance(2);

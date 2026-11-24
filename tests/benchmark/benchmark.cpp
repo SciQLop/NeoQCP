@@ -2672,7 +2672,7 @@ void Benchmark::QCPErrorBars_Pan10k()
     }
     graph->setData(keys, values);
     auto* bars = mPlot->add<QCPErrorBars>().get();
-    bars->setDataPlottable(graph);
+    bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
     bars->setData(errors);
     bars->setErrorType(QCPErrorBars::etValueError);
     bars->setWhiskerWidth(4);

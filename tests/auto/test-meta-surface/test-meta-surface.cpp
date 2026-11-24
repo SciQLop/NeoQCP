@@ -122,7 +122,7 @@ T* firstPlottable(QCustomPlot& plot)
 QCPPlottableGroup* groupOfOneOn(QCustomPlot& plot)
 {
     QCPPlottableGroup* group = plot.addPlottableGroup(QStringLiteral("group")).get();
-    group->addMember(graphOn(plot));
+    group->addMember(QCPHandle<QCPPlottable>(graphOn(plot)));
     return group;
 }
 
@@ -667,7 +667,7 @@ const QVector<Fixture>& fixtures()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* errors = plot.add<QCPErrorBars>().get();
-              errors->setDataPlottable(graphOn(plot));
+              errors->setDataPlottable(QCPHandle<QCPPlottable>(graphOn(plot)));
               return errors;
           } },
         { "QCPFinancial",
@@ -703,7 +703,7 @@ const QVector<Fixture>& fixtures()
           [](QCustomPlot& plot) -> QObject*
           {
               QCPPlottableGroup* group = plot.addPlottableGroup(QStringLiteral("group")).get();
-              group->addMember(graphOn(plot));
+              group->addMember(QCPHandle<QCPPlottable>(graphOn(plot)));
               return group;
           } },
     };
@@ -1338,13 +1338,13 @@ const QVector<Writer>& writers()
           [](QCustomPlot& plot) -> QObject*
           {
               QCPPlottableGroup* group = plot.addPlottableGroup(QStringLiteral("group")).get();
-              group->addMember(graphOn(plot));
+              group->addMember(QCPHandle<QCPPlottable>(graphOn(plot)));
               return group;
           },
           [](QObject* o)
           {
               auto* group = qobject_cast<QCPPlottableGroup*>(o);
-              group->removeMember(group->parentPlot()->plottable(0).get());
+              group->removeMember(QCPHandle<QCPPlottable>(group->parentPlot()->plottable(0).get()));
           },
           { "visible" },
           { "name" } },
@@ -1352,7 +1352,7 @@ const QVector<Writer>& writers()
           [](QCustomPlot& plot) -> QObject*
           {
               QCPPlottableGroup* group = plot.addPlottableGroup(QStringLiteral("group")).get();
-              group->addMember(graphOn(plot));
+              group->addMember(QCPHandle<QCPPlottable>(graphOn(plot)));
               return group;
           },
           [](QObject* o)
@@ -1566,13 +1566,14 @@ const QVector<Writer>& writers()
           [](QCustomPlot& plot) -> QObject*
           {
               auto* errors = plot.add<QCPErrorBars>().get();
-              errors->setDataPlottable(graphOn(plot));
+              errors->setDataPlottable(QCPHandle<QCPPlottable>(graphOn(plot)));
               return errors;
           },
           [](QObject* o)
           {
               auto* errors = qobject_cast<QCPErrorBars*>(o);
-              errors->setDataPlottable(errors); // error bars cannot carry error bars: detached
+              // error bars cannot carry error bars: detached
+              errors->setDataPlottable(QCPHandle<QCPPlottable>(errors));
           },
           { "dataPlottable" },
           { } },
@@ -2154,11 +2155,12 @@ const QVector<Deleting>& deletingWriters()
           [](QCustomPlot& plot)
           {
               QCPPlottableGroup* group = plot.addPlottableGroup(QStringLiteral("group")).get();
-              group->addMember(graphOn(plot));
+              group->addMember(QCPHandle<QCPPlottable>(graphOn(plot)));
               return std::pair<QObject*, const char*>(group, "membersChanged()");
           },
           [](QCustomPlot& plot)
-          { plot.plottableGroups().first()->removeMember(plot.plottable(0).get()); } },
+          { plot.plottableGroups().first()->removeMember(
+                QCPHandle<QCPPlottable>(plot.plottable(0).get())); } },
         { "QCPPolarAxisAngular::setAngle",
           [](QCustomPlot& plot)
           {
@@ -2186,7 +2188,7 @@ const QVector<Deleting>& deletingWriters()
           {
               QCPPlottableGroup* group = plot.addPlottableGroup(QStringLiteral("group")).get();
               QCPGraph* graph = twoColumnGraphOn(plot);
-              group->addMember(graph);
+              group->addMember(QCPHandle<QCPPlottable>(graph));
               graph->setComponentVisible(0, false);
               graph->setComponentVisible(1, false);
               return std::pair<QObject*, const char*>(group, "visible");

@@ -235,8 +235,8 @@ void TestOwnership::deletePlottableInGroup()
     QCPGraph* first = mPlot->addGraph();
     QCPGraph* second = mPlot->addGraph();
     QCPPlottableGroup* group = mPlot->addPlottableGroup("pair");
-    QVERIFY(group->addMember(first));
-    QVERIFY(group->addMember(second));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(first)));
+    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(second)));
     QSignalSpy changed(group, &QCPPlottableGroup::membersChanged);
 
     delete first;
@@ -1099,7 +1099,7 @@ void TestOwnership::takenErrorBarsDropTheOldDataPlottable()
 {
     auto graph = mPlot->add<QCPGraph>(QVector<double> { 1, 2, 3 }, QVector<double> { 1, 2, 3 });
     auto bars = mPlot->add<QCPErrorBars>();
-    bars->setDataPlottable(graph.get());
+    bars->setDataPlottable(QCPHandle<QCPPlottable>(graph.get()));
     bars->setData(QVector<double> { 0.1, 0.2, 0.3 });
     QCOMPARE(bars->dataPlottable().get(), graph.get());
 
@@ -1115,7 +1115,7 @@ void TestOwnership::errorBarsDropATakenDataPlottable()
 {
     auto graph = mPlot->add<QCPGraph>(QVector<double> { 1, 2, 3 }, QVector<double> { 1, 2, 3 });
     auto bars = mPlot->add<QCPErrorBars>();
-    bars->setDataPlottable(graph.get());
+    bars->setDataPlottable(QCPHandle<QCPPlottable>(graph.get()));
     bars->setData(QVector<double> { 0.1, 0.2, 0.3 });
 
     auto taken = mPlot->take(graph);
@@ -1206,8 +1206,8 @@ void TestOwnership::destroyedSlotDeletesSiblingDuringTeardown()
     QCPPlottableGroup* group = plot->addPlottableGroup("pair");
     QPointer<QCPGraph> first = plot->addGraph().get();
     QCPGraph* second = plot->addGraph();
-    group->addMember(first);
-    group->addMember(second);
+    group->addMember(QCPHandle<QCPPlottable>(first));
+    group->addMember(QCPHandle<QCPPlottable>(second));
     QPointer<QCPItem> item = plot->add<QCPItemText>().get();
     QCPGraph* last = plot->addGraph();
     connect(last, &QObject::destroyed, [first] { delete first.data(); });

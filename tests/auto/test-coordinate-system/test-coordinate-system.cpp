@@ -890,7 +890,7 @@ void TestCoordinateSystem::relationshipsAcrossAreasAreRefused()
 
     // Whiskers draw their data plottable's points: they must be in its frame.
     auto* whiskers = leftKey->axisRect()->add<QCPErrorBars>(leftKey, leftValue).get();
-    whiskers->setDataPlottable(there);
+    whiskers->setDataPlottable(QCPHandle<QCPPlottable>(there));
     QVERIFY(!whiskers->dataPlottable());
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     test_misuse::calls.clear(); // the three refusals are the point of this test

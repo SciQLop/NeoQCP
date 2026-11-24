@@ -119,7 +119,7 @@ Scene errorBarsScene(bool verticalKey, bool logValue, bool selected,
                    logValue ? QVector<double> { 0.7, 1.2, 2.4, 1.6, 3.4, 5.5 }
                             : QVector<double> { 0.2, -0.4, 0.6, 0.1, -0.3, 0.5 });
     auto* bars = key->axisRect()->add<RecordingErrorBars>(key, value).get();
-    bars->setDataPlottable(graph);
+    bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
     bars->setErrorType(QCPErrorBars::etValueError);
     bars->setData(QVector<double> { 0.2, 0.4, 0.3, 0.5, 0.2, 0.4 });
     bars->setWhiskerWidth(6);
@@ -148,7 +148,7 @@ std::unique_ptr<QCustomPlot> makeBarsPlot(RecordingErrorBars** out)
     graph->setLineStyle(QCPGraph::lsNone);
     graph->setData(QVector<double> { 0.5, 1.5, 2.5 }, QVector<double> { 0.2, 0.2, 0.2 });
     auto* bars = plot->add<RecordingErrorBars>().get();
-    bars->setDataPlottable(graph);
+    bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
     bars->setErrorType(QCPErrorBars::etValueError);
     bars->setData(QVector<double> { 0.4, 0.4, 0.4 });
     bars->setWhiskerWidth(6);
@@ -209,7 +209,7 @@ void TestErrorBarGeometry::barsFollowTheirPlottablesData()
     graph->setData(QVector<double> { 0.5, 1.5, 2.5, 3.5, 4.5, 5.5 },
                    QVector<double> { 0.2, 0.2, 0.2, 0.2, 0.2, 0.2 });
     auto* bars = plot.add<RecordingErrorBars>().get();
-    bars->setDataPlottable(graph);
+    bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
     bars->setErrorType(QCPErrorBars::etValueError);
     bars->setData(QVector<double> { 0.4, 0.4, 0.4, 0.4, 0.4, 0.4 });
     bars->setWhiskerWidth(6);
@@ -247,7 +247,7 @@ void TestErrorBarGeometry::attachDetachReattach()
     QCOMPARE(bars->recordedCommands(), 0);
     QCOMPARE(redPixelsNear(imageOf(*plot), onFirst, 4), 0);
 
-    bars->setDataPlottable(other);
+    bars->setDataPlottable(QCPHandle<QCPPlottable>(other));
     plot->replot();
     QVERIFY2(bars->recordedCommands() > 0, "the bars recorded nothing for the second graph");
     const QPointF onSecond(plot->xAxis->coordToPixel(2.5), plot->yAxis->coordToPixel(0.6));
@@ -446,7 +446,7 @@ void TestErrorBarGeometry::aCurveRecordsEveryBar()
     curve->data()->set(points, true);
     QVERIFY(!curve->sortKeyIsMainKey());
     auto* bars = plot.add<RecordingErrorBars>().get();
-    bars->setDataPlottable(curve);
+    bars->setDataPlottable(QCPHandle<QCPPlottable>(curve));
     bars->setErrorType(QCPErrorBars::etValueError);
     bars->setData(QVector<double>(n, 0.3));
     bars->setWhiskerWidth(6);
@@ -494,7 +494,7 @@ void TestErrorBarGeometry::aGroupedBarsErrorBarSitsOnItsOwnBar()
     for (QCPBars* bar : { first, second })
     {
         auto* bars = plot.add<RecordingErrorBars>().get();
-        bars->setDataPlottable(bar);
+        bars->setDataPlottable(QCPHandle<QCPPlottable>(bar));
         bars->setErrorType(QCPErrorBars::etValueError);
         bars->setData(QVector<double> { 0.1 });
         bars->setWhiskerWidth(6);
@@ -526,7 +526,7 @@ void TestErrorBarGeometry::aStackedBarsErrorBarSitsOnTheTopOfTheStack()
     above->setData(QVector<double> { 1.0 }, QVector<double> { 0.3 });
     above->moveAbove(QCPHandle<QCPBars>(below));
     auto* bars = plot.add<RecordingErrorBars>().get();
-    bars->setDataPlottable(above);
+    bars->setDataPlottable(QCPHandle<QCPPlottable>(above));
     bars->setErrorType(QCPErrorBars::etValueError);
     bars->setData(QVector<double> { 0.1 });
     bars->setWhiskerWidth(6);
@@ -567,7 +567,7 @@ void TestErrorBarGeometry::aCapIsSymmetricInPixelsOnALogKeyAxis()
     graph->setLineStyle(QCPGraph::lsNone);
     graph->setData(QVector<double> { 30 }, QVector<double> { 5 });
     auto* bars = plot.add<QCPErrorBars>().get();
-    bars->setDataPlottable(graph);
+    bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
     bars->setErrorType(QCPErrorBars::etValueError);
     bars->setData(QVector<double> { 2 });
     bars->setWhiskerWidth(41);

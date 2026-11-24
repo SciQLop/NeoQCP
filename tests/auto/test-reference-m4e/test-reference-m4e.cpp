@@ -86,7 +86,7 @@ QImage errorBarsScene(bool verticalKey, bool logValue, bool selected, bool legen
                            logValue ? QVector<double> { 0.7, 1.2, 2.4, 1.6, 3.4, 5.5 }
                                     : QVector<double> { 0.2, -0.4, 0.6, 0.1, -0.3, 0.5 });
             auto* bars = key->axisRect()->add<QCPErrorBars>(key, value).get();
-            bars->setDataPlottable(graph);
+            bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
             bars->setErrorType(type);
             bars->setData(QVector<double> { 0.2, 0.4, 0.3, 0.5, 0.2, 0.4 });
             bars->setWhiskerWidth(6);

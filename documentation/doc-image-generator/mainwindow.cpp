@@ -897,15 +897,15 @@ void MainWindow::genQCPErrorBars()
 
   QCPErrorBars *xErrors = customPlot->add<QCPErrorBars>().get();
   xErrors->setErrorType(QCPErrorBars::etKeyError);
-  xErrors->setDataPlottable(graph);
+  xErrors->setDataPlottable(QCPHandle<QCPPlottable>(graph));
   xErrors->setData(errX);
   QCPErrorBars *yErrors = customPlot->add<QCPErrorBars>().get();
   yErrors->setErrorType(QCPErrorBars::etValueError);
-  yErrors->setDataPlottable(graph);
+  yErrors->setDataPlottable(QCPHandle<QCPPlottable>(graph));
   yErrors->setData(errY);
   QCPErrorBars *yErrorsBars = customPlot->add<QCPErrorBars>().get();
   yErrorsBars->setErrorType(QCPErrorBars::etValueError);
-  yErrorsBars->setDataPlottable(bars);
+  yErrorsBars->setDataPlottable(QCPHandle<QCPPlottable>(bars));
   yErrorsBars->setData(errY2);
   yErrorsBars->setSymbolGap(4);
 

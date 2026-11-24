@@ -113,4 +113,5 @@ private slots:
     void anAlignmentGroupTakesHandles();
     void aBarsGroupTakesHandles();
     void aColorMappedTakesHandles();
+    void anErrorBarsAndAGroupTakeHandles();
 };

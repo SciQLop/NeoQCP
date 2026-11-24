@@ -1202,11 +1202,11 @@ void MainWindow::setupErrorBarTest(QCustomPlot *customPlot)
   //graph->setScatterStyle(QCPScatterStyle::ssCircle);
   
   QCPErrorBars *keyErrors = keyAxis->axisRect()->add<QCPErrorBars>(keyAxis, valueAxis).get();
-  keyErrors->setDataPlottable(graph);
+  keyErrors->setDataPlottable(QCPHandle<QCPPlottable>(graph));
   keyErrors->setData(QVector<double>() << 0.2 << 0.4 << 1.6 << 0.8 << 0.2 << 0.2, QVector<double>() << 0.2 << 0.2 << 2.2 << 0.2 << 0.2 << 0.2);
   keyErrors->setErrorType(QCPErrorBars::etKeyError);
   QCPErrorBars *valueErrors = keyAxis->axisRect()->add<QCPErrorBars>(keyAxis, valueAxis).get();
-  valueErrors->setDataPlottable(graph);
+  valueErrors->setDataPlottable(QCPHandle<QCPPlottable>(graph));
   valueErrors->setData(QVector<double>() << 0.2 << 0.4 << 1.6 << 0.8 << 0.2 << 0.2, QVector<double>() << 0.2 << 0.2 << 2.2 << 0.2 << 0.2 << 0.2);
   valueErrors->setErrorType(QCPErrorBars::etValueError);
   valueErrors->setSelectable(QCP::stMultipleDataRanges);

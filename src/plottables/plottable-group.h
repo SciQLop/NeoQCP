@@ -43,8 +43,8 @@ public:
 
     QList<QCPHandle<QCPPlottable>> members() const;
     //! False for a null plottable or one of another QCustomPlot. A member of another group moves.
-    bool addMember(QCPPlottable* plottable);
-    void removeMember(QCPPlottable* plottable);
+    bool addMember(const QCPHandle<QCPPlottable>& plottable);
+    void removeMember(const QCPHandle<QCPPlottable>& plottable);
 
     //! True when any member is shown (for a QCPGraph: visible with a visible component).
     bool visible() const;
@@ -133,7 +133,7 @@ public:
             [&](T& g)
             {
                 QCP_CHECK_OR_RETURN(member, "the member handle is dead");
-                g.addMember(member.get());
+                g.addMember(QCPHandle<QCPPlottable>(member.get()));
             });
     }
     template <typename P>
@@ -143,7 +143,7 @@ public:
             [&](T& g)
             {
                 QCP_CHECK_OR_RETURN(member, "the member handle is dead");
-                g.removeMember(member.get());
+                g.removeMember(QCPHandle<QCPPlottable>(member.get()));
             });
     }
 };

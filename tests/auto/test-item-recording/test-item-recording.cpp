@@ -455,7 +455,7 @@ void TestItemRecording::anErrorBarOnAnotherLayerFollowsItsGraph()
     graph->setData(keys, low);
     graph->setPen(QPen(Qt::black, 1));
     auto* bars = plot.add<RecordingItem<QCPErrorBars>>().get();
-    bars->setDataPlottable(graph);
+    bars->setDataPlottable(QCPHandle<QCPPlottable>(graph));
     for (int i = 0; i < 4; ++i)
         bars->addData(0.15, 0.15);
     bars->setPen(QPen(QColor(30, 80, 160), 2));

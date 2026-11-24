@@ -1153,7 +1153,7 @@ void TestHandle::thePlottablesHandOutHandles()
     QCOMPARE(group->parentPlot().get(), &plot);
 
     QCPErrorBars* errors = plot.add<QCPErrorBars>().get();
-    errors->setDataPlottable(graph);
+    errors->setDataPlottable(QCPHandle<QCPPlottable>(graph));
     QCOMPARE(errors->dataPlottable().get(), static_cast<QCPPlottable*>(graph));
 
     QCPBarsGroup* barsGroup = new QCPBarsGroup(&plot);
@@ -1263,7 +1263,7 @@ void TestHandle::everyObjectPropertyReadsThroughQObjectProperty()
     QCPColorMap* map = plot.add<QCPColorMap>().get();
     map->setColorScale(QCPHandle<QCPColorScale>(scale));
     QCPErrorBars* errors = plot.add<QCPErrorBars>().get();
-    errors->setDataPlottable(graph);
+    errors->setDataPlottable(QCPHandle<QCPPlottable>(graph));
     QCPBars* bars = plot.add<QCPBars>().get();
     QCPBarsGroup* group = new QCPBarsGroup(&plot);
     bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group));
@@ -2169,7 +2169,12 @@ void TestHandle::aRefusalInsideAChangeNamesTheSetter()
     qcp::setMisuseHandler(test_misuse::record);
     QCustomPlot plot;
     auto bars = plot.add<QCPErrorBars>();
-    bars.setDataPlottable(QCPHandle<QCPGraph>());
+    QCPHandle<QCPGraph> deadGraph;
+    {
+        const auto other = std::make_unique<QCustomPlot>();
+        deadGraph = other->add<QCPGraph>();
+    }
+    bars.setDataPlottable(deadGraph);
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     const std::string& where = test_misuse::calls[0].where;
     QVERIFY2(where.find("setDataPlottable") != std::string::npos, where.c_str());
@@ -2504,7 +2509,7 @@ void TestHandle::everyGetterChainsItsOwnSetters()
     bars->barAbove().setName(QStringLiteral("above"));
 
     auto group = plot.add<QCPPlottableGroup>(QStringLiteral("members"));
-    group->addMember(graph.get());
+    group->addMember(QCPHandle<QCPPlottable>(graph.get()));
     graph->group().setName(QStringLiteral("group"));
     QCPPlottableGroupLegendItem* row = nullptr;
     for (int i = 0; i < plot.legend->itemCount() && !row; ++i)
@@ -3362,4 +3367,65 @@ void TestHandle::aColorMappedTakesHandles()
     graph->setColorScale(deadScale);
     QCOMPARE(gMisuses, 2);
     QVERIFY(!graph->colorScale());
+}
+
+namespace {
+//! A plottable that is handed the plottable it belongs to.
+template <typename Bars>
+constexpr bool anErrorBarsTakesNoRawDataPlottable()
+{
+    return !requires(Bars& bars, QCPPlottable* plottable) { bars.setDataPlottable(plottable); };
+}
+
+//! A group whose members are plottables.
+template <typename Group>
+constexpr bool aPlottableGroupTakesNoRawMember()
+{
+    return !requires(Group& group, QCPPlottable* plottable) {
+        group.addMember(plottable);
+        group.removeMember(plottable);
+    };
+}
+} // namespace
+
+void TestHandle::anErrorBarsAndAGroupTakeHandles()
+{
+    static_assert(anErrorBarsTakesNoRawDataPlottable<QCPErrorBars>(),
+                  "error bars name their data plottable by a handle");
+    static_assert(aPlottableGroupTakesNoRawMember<QCPPlottableGroup>(),
+                  "a plottable group takes member handles");
+
+    QCustomPlot plot;
+    auto graph = plot.add<QCPGraph>();
+    auto bars = plot.add<QCPErrorBars>();
+    auto group = plot.add<QCPPlottableGroup>(QStringLiteral("members"));
+    QCPHandle<QCPPlottable> deadPlottable;
+    {
+        auto other = std::make_unique<QCustomPlot>();
+        deadPlottable = other->add<QCPGraph>().get();
+    }
+    QVERIFY(!deadPlottable);
+
+    bars->setDataPlottable(graph);
+    QVERIFY(bars->dataPlottable() == graph.get());
+    bars->setDataPlottable(deadPlottable);
+    QCOMPARE(gMisuses, 1);
+    QVERIFY2(bars->dataPlottable() == graph.get(), "a dead handle leaves the data plottable");
+    bars->setDataPlottable(nullptr);
+    QVERIFY(!bars->dataPlottable());
+
+    QVERIFY(group->addMember(graph));
+    QCOMPARE(group->members().size(), 1);
+    group->addMember(deadPlottable);
+    QCOMPARE(gMisuses, 2);
+    QCOMPARE(group->members().size(), 1);
+    QVERIFY2(!group->addMember(QCPHandle<QCPPlottable>()), "an empty handle names no member");
+    QCOMPARE(gMisuses, 2);
+    QCOMPARE(group->members().size(), 1);
+    group->removeMember(deadPlottable);
+    QCOMPARE(gMisuses, 3);
+    QCOMPARE(group->members().size(), 1);
+    group->removeMember(graph);
+    QCOMPARE(group->members().size(), 0);
+    QCOMPARE(gMisuses, 3);
 }

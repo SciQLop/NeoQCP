@@ -936,7 +936,7 @@ void TestSignalDelivery::groupMembersSlotDeletingThePlot()
     QCPGraph* member = plot->addGraph();
     member->setData(QVector<double>{0, 10}, QVector<double>{0, 10});
     QCPPlottableGroup* first = plot->addPlottableGroup(QStringLiteral("first"));
-    first->addMember(member);
+    first->addMember(QCPHandle<QCPPlottable>(member));
     QCPPlottableGroup* second = plot->addPlottableGroup(QStringLiteral("second"));
 
     const QPointer<QCustomPlot> alive(plot);
@@ -946,7 +946,7 @@ void TestSignalDelivery::groupMembersSlotDeletingThePlot()
     connect(second, &QCPPlottableGroup::membersChanged, plot,
             [&secondChanges] { ++secondChanges; });
 
-    second->addMember(member);
+    second->addMember(QCPHandle<QCPPlottable>(member));
 
     QVERIFY(!alive);
     QCOMPARE(secondChanges, 0);

@@ -244,8 +244,11 @@ void QCPErrorBars::setData(const QVector<double>& errorMinus, const QVector<doub
   For proper display, care must also be taken that the key and value axes of the \a plottable match
   those configured for this \ref QCPErrorBars instance.
 */
-void QCPErrorBars::setDataPlottable(QCPPlottable* plottable)
+void QCPErrorBars::setDataPlottable(const QCPHandle<QCPPlottable>& plottableHandle)
 {
+    QCP_CHECK_OR_RETURN(plottableHandle.isUnset() || plottableHandle,
+                        "the plottable handle is dead");
+    QCPPlottable* const plottable = plottableHandle.get();
     if (plottable && qobject_cast<QCPErrorBars*>(plottable))
     {
         detachDataPlottable();

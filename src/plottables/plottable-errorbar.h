@@ -70,7 +70,7 @@ class QCP_LIB_DECL QCPErrorBars : public QCPPlottable, public QCPPlottableInterf
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(QCPErrorBars)
     /// \cond INCLUDE_QPROPERTIES
-    Q_PROPERTY(QCPPlottable* dataPlottable READ dataPlottable WRITE setDataPlottable NOTIFY
+    Q_PROPERTY(QCPPlottable* dataPlottable READ dataPlottable WRITE setDataPlottableRaw NOTIFY
                    dataPlottableChanged)
     Q_PROPERTY(ErrorType errorType READ errorType WRITE setErrorType NOTIFY errorTypeChanged)
     Q_PROPERTY(
@@ -149,7 +149,7 @@ public:
         setData(qcp::detail::toContainer<QVector<double>>(errorMinus),
                 qcp::detail::toContainer<QVector<double>>(errorPlus));
     }
-    void setDataPlottable(QCPPlottable* plottable);
+    void setDataPlottable(const QCPHandle<QCPPlottable>& plottable);
     void setErrorType(ErrorType type);
     void setWhiskerWidth(double pixels);
     void setSymbolGap(double pixels);
@@ -199,6 +199,13 @@ protected:
 
     //! How often data() handed the container out: a caller may have changed it in place.
     mutable quint64 mDataAccess = 0;
+    //! What the Q_PROPERTY WRITE names: Qt's property system hands a pointer, the public setter
+    //! takes a handle and refuses a dead one.
+    void setDataPlottableRaw(QCPPlottable* plottable)
+    {
+        setDataPlottable(QCPHandle<QCPPlottable>(plottable));
+    }
+
     QPointer<QCPPlottable> mDataPlottable;
     ErrorType mErrorType;
     double mWhiskerWidth;
@@ -279,11 +286,7 @@ public:
     Ret setDataPlottable(const QCPHandle<P>& plottable)
     {
         return this->apply(
-            [&](T& o)
-            {
-                QCP_CHECK_OR_RETURN(plottable, "the data plottable handle is dead");
-                o.setDataPlottable(plottable.get());
-            });
+            [&](T& o) { o.setDataPlottable(plottable); });
     }
 
     Ret setErrorType(QCPErrorBars::ErrorType type)

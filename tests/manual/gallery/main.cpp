@@ -698,7 +698,7 @@ static QWidget* createBarsTab()
 
     // error bars on bars1
     auto* errBars = plot->add<QCPErrorBars>().get();
-    errBars->setDataPlottable(bars1);
+    errBars->setDataPlottable(QCPHandle<QCPPlottable>(bars1));
     errBars->setData({5, 8, 4, 10, 6, 7});
     errBars->setPen(QPen(Qt::black));
 
