@@ -141,15 +141,15 @@ public:
     QCPBarsData();
     QCPBarsData(double key, double value);
 
-    inline double sortKey() const { return key; }
+    [[nodiscard]] inline double sortKey() const { return key; }
 
     inline static QCPBarsData fromSortKey(double sortKey) { return QCPBarsData(sortKey, 0); }
 
     inline static bool sortKeyIsMainKey() { return true; }
 
-    inline double mainKey() const { return key; }
+    [[nodiscard]] inline double mainKey() const { return key; }
 
-    inline double mainValue() const { return value; }
+    [[nodiscard]] inline double mainValue() const { return value; }
 
     [[nodiscard]] inline QCPRange valueRange() const
     {

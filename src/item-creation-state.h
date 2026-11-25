@@ -16,7 +16,7 @@ public:
 
     explicit QCPItemCreationState(QCustomPlot* plot);
 
-    State state() const { return mState; }
+    [[nodiscard]] State state() const { return mState; }
 
     [[nodiscard]] bool handleMousePress(QMouseEvent* event);
     [[nodiscard]] bool handleMouseMove(QMouseEvent* event);
@@ -48,5 +48,5 @@ private:
     void drawBadge(QCPPainter* painter, const QRect& axisRectArea);
     static void rebindPositions(QCPItem* item, QCPAxis* keyAxis,
                                 QCPAxis* valueAxis, QCPAxisRect* axisRect);
-    QCPAxisRect* axisRectAt(const QPointF& pos) const;
+    [[nodiscard]] QCPAxisRect* axisRectAt(const QPointF& pos) const;
 };

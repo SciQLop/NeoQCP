@@ -46,15 +46,15 @@ public:
     virtual ~QCPSelectionRect() override;
 
     // getters:
-    QRect rect() const { return mRect; }
+    [[nodiscard]] QRect rect() const { return mRect; }
 
     [[nodiscard]] QCPRange range(const QCPAxis* axis) const;
 
-    QPen pen() const { return mPen; }
+    [[nodiscard]] QPen pen() const { return mPen; }
 
-    QBrush brush() const { return mBrush; }
+    [[nodiscard]] QBrush brush() const { return mBrush; }
 
-    bool isActive() const { return mActive; }
+    [[nodiscard]] bool isActive() const { return mActive; }
 
     // setters:
     void setPen(const QPen& pen);

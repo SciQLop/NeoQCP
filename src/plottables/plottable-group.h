@@ -39,7 +39,7 @@ public:
 
     //! Out of line: a handle of the forward-declared QCustomPlot needs its complete type.
     [[nodiscard]] QCPHandle<QCustomPlot> parentPlot() const;
-    QString name() const { return mName; }
+    [[nodiscard]] QString name() const { return mName; }
     void setName(const QString& name);
 
     [[nodiscard]] QList<QCPPlottableOps<QCPPlottable>> members() const;
@@ -60,7 +60,7 @@ signals:
 private:
     QCPPlottableGroup(QCustomPlot* parentPlot, const QString& name);
     //! The live members raw (K8): the classes that read them per legend-row draw build no handles.
-    QList<QCPPlottable*> membersRaw() const;
+    [[nodiscard]] QList<QCPPlottable*> membersRaw() const;
     void detach(QCPPlottable* plottable, bool restoreRow);
     void updateLegendRow();
     void memberLeft();
@@ -102,7 +102,7 @@ protected:
 
 private:
     [[nodiscard]] QCPPlottable* iconMember() const;
-    QCPPlottable* busyMember() const;
+    [[nodiscard]] QCPPlottable* busyMember() const;
 
     QPointer<QCPPlottableGroup> mGroup;
 };

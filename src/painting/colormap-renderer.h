@@ -15,15 +15,15 @@ public:
     // State
     void setGradient(const QCPColorGradient& gradient);
 
-    const QCPColorGradient& gradient() const { return mGradient; }
+    [[nodiscard]] const QCPColorGradient& gradient() const { return mGradient; }
 
     void setDataRange(const QCPRange& range);
 
-    QCPRange dataRange() const { return mDataRange; }
+    [[nodiscard]] QCPRange dataRange() const { return mDataRange; }
 
     void setDataScale(const QCPScale& scale);
 
-    const QCPScale& dataScale() const { return mDataScale; }
+    [[nodiscard]] const QCPScale& dataScale() const { return mDataScale; }
 
     // Rendering
     //! Colourises \a data key-major, or transposed (key down the rows) for a vertical key axis.
@@ -32,11 +32,11 @@ public:
     [[nodiscard]] QImage gradientImage(int width, int height);
 
     // Image cache
-    bool mapImageInvalidated() const { return mMapImageInvalidated; }
+    [[nodiscard]] bool mapImageInvalidated() const { return mMapImageInvalidated; }
 
     void invalidateMapImage();
 
-    const QImage& mapImage() const { return mMapImage; }
+    [[nodiscard]] const QImage& mapImage() const { return mMapImage; }
 
     //! The orientation the cached image was built for.
     [[nodiscard]] bool keyIsVertical() const { return mKeyIsVertical; }

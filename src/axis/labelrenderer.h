@@ -50,7 +50,7 @@ public:
       \a text shortened to fit \a width, or \a text itself when it cannot be shortened
       as text -- the default, since markup cut in the middle no longer parses.
     */
-    virtual QString elide(const QFont& font, const QString& text, int width) const
+    [[nodiscard]] virtual QString elide(const QFont& font, const QString& text, int width) const
     {
         Q_UNUSED(font);
         Q_UNUSED(width);

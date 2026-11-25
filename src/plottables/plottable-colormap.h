@@ -50,19 +50,19 @@ public:
     QCPColorMapData& operator=(const QCPColorMapData& other);
 
     // getters:
-    int keySize() const { return mKeySize; }
+    [[nodiscard]] int keySize() const { return mKeySize; }
 
-    int valueSize() const { return mValueSize; }
+    [[nodiscard]] int valueSize() const { return mValueSize; }
 
-    QCPRange keyRange() const { return mKeyRange; }
+    [[nodiscard]] QCPRange keyRange() const { return mKeyRange; }
 
-    QCPRange valueRange() const { return mValueRange; }
+    [[nodiscard]] QCPRange valueRange() const { return mValueRange; }
 
-    QCPRange dataBounds() const { return mDataBounds; }
+    [[nodiscard]] QCPRange dataBounds() const { return mDataBounds; }
 
     //! The cells, read row by row. Valid until the next setSize(), setData() or setRange(): those
     //! reallocate, so this pointer dangles after them.
-    const double* rawData() const { return mData; }
+    [[nodiscard]] const double* rawData() const { return mData; }
 
     double* rawData() { return mData; }
 
@@ -88,7 +88,7 @@ public:
     void fill(double z);
     void fillAlpha(unsigned char alpha);
 
-    bool isEmpty() const { return mIsEmpty; }
+    [[nodiscard]] bool isEmpty() const { return mIsEmpty; }
 
     void coordToCell(double key, double value, int* keyIndex, int* valueIndex) const;
     void cellToCoord(int keyIndex, int valueIndex, double* key, double* value) const;

@@ -84,7 +84,7 @@ public:
     virtual ~QCPDataSource() = default;
 
     [[nodiscard]] virtual int size() const = 0;
-    virtual bool empty() const { return size() == 0; }
+    [[nodiscard]] virtual bool empty() const { return size() == 0; }
 
     // Range queries (for axis auto-scaling)
     [[nodiscard]] virtual QCPRange keyRange(bool& foundRange,

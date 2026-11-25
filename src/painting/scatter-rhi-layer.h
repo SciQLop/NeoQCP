@@ -47,7 +47,7 @@ public:
                            float alpha = 1);
 
     void setAllOffsets(float offsetX, float offsetY);
-    QPointF lastUniformOffset() const { return QPointF(mLastOffsetX, mLastOffsetY); }
+    [[nodiscard]] QPointF lastUniformOffset() const { return QPointF(mLastOffsetX, mLastOffsetY); }
 
     void invalidatePipeline();
     [[nodiscard]] bool ensurePipeline(QRhiRenderPassDescriptor* rpDesc, int sampleCount);
@@ -55,9 +55,9 @@ public:
                           const QSize& outputSize, float dpr, bool isYUpInNDC);
     void render(QRhiCommandBuffer* cb, const QSize& outputSize);
 
-    bool isDirty() const { return mDirty; }
-    bool hasGeometry() const { return !mDrawEntries.isEmpty(); }
-    const QVector<DrawEntry>& drawEntries() const { return mDrawEntries; }
+    [[nodiscard]] bool isDirty() const { return mDirty; }
+    [[nodiscard]] bool hasGeometry() const { return !mDrawEntries.isEmpty(); }
+    [[nodiscard]] const QVector<DrawEntry>& drawEntries() const { return mDrawEntries; }
 
 private:
     friend class TestColorByScalar;

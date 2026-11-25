@@ -24,7 +24,7 @@ public:
 
     // Raw array access for hot loops (avoids virtual dispatch per element).
     // Empty by default; concrete sources override to expose raw arrays.
-    virtual const double* rawX() const { return nullptr; }
-    virtual QCPRawColumn rawY() const { return {}; }
-    virtual QCPRawColumn rawZ() const { return {}; }
+    [[nodiscard]] virtual const double* rawX() const { return nullptr; }
+    [[nodiscard]] virtual QCPRawColumn rawY() const { return {}; }
+    [[nodiscard]] virtual QCPRawColumn rawZ() const { return {}; }
 };

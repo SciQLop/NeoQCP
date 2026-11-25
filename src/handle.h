@@ -193,7 +193,7 @@ private:
         static_assert(std::derived_from<T, QObject>, "QCPHandle<T> needs T derived from QObject");
     }
 
-    bool checkAlive() const
+    [[nodiscard]] bool checkAlive() const
     {
         QCP_CHECK_OR_RETURN(!mObject.isNull(), "call through a handle whose object was deleted",
                             false);

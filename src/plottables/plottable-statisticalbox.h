@@ -45,7 +45,7 @@ public:
                           double upperQuartile, double maximum,
                           const QVector<double>& outliers = QVector<double>());
 
-    inline double sortKey() const { return key; }
+    [[nodiscard]] inline double sortKey() const { return key; }
 
     [[nodiscard]] inline static QCPStatisticalBoxData fromSortKey(double sortKey)
     {
@@ -54,9 +54,9 @@ public:
 
     inline static bool sortKeyIsMainKey() { return true; }
 
-    inline double mainKey() const { return key; }
+    [[nodiscard]] inline double mainKey() const { return key; }
 
-    inline double mainValue() const { return median; }
+    [[nodiscard]] inline double mainValue() const { return median; }
 
     [[nodiscard]] inline QCPRange valueRange() const
     {

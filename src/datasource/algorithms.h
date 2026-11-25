@@ -16,7 +16,7 @@ struct GapVector {
     explicit GapVector(int count = 0) : data(count, 0) {}
     uint8_t operator[](int i) const { return data[i]; }
     void setGap(int i) { data[i] = 1; hasAnyGap = true; }
-    int size() const { return static_cast<int>(data.size()); }
+    [[nodiscard]] int size() const { return static_cast<int>(data.size()); }
 };
 
 // A step is a gap only when it is wider than its neighbours both in key units and in the space the
@@ -338,8 +338,8 @@ struct KeyBucketGrid
     double anchor;
     double width;
 
-    double startFor(double k) const { return anchor + std::floor((k - anchor) / width) * width; }
-    double epsilonFor(double) const { return width; }
+    [[nodiscard]] double startFor(double k) const { return anchor + std::floor((k - anchor) / width) * width; }
+    [[nodiscard]] double epsilonFor(double) const { return width; }
 };
 
 // The same buckets on a log key axis, where a bucket must hold an equal span of log10(key):

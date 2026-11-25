@@ -24,17 +24,17 @@ public:
     [[nodiscard]] bool locateAtKey(const QCPHandle<QCPPlottable>& plottable, double key,
                      double value = std::numeric_limits<double>::quiet_NaN());
 
-    bool isValid() const { return mValid; }
+    [[nodiscard]] bool isValid() const { return mValid; }
 
-    double key() const { return mKey; }
+    [[nodiscard]] double key() const { return mKey; }
 
-    double value() const { return mValue; }
+    [[nodiscard]] double value() const { return mValue; }
 
-    double data() const { return mData; }
+    [[nodiscard]] double data() const { return mData; }
 
-    int dataIndex() const { return mDataIndex; }
+    [[nodiscard]] int dataIndex() const { return mDataIndex; }
 
-    const QVector<double>& componentValues() const { return mComponentValues; }
+    [[nodiscard]] const QVector<double>& componentValues() const { return mComponentValues; }
 
     //! Out of line: a handle of the forward-declared QCPPlottable needs its complete type.
     [[nodiscard]] QCPPlottableOps<QCPPlottable> plottable() const;

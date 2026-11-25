@@ -48,11 +48,11 @@ public:
     const YC& y() const { return mY; }
     const ZC& z() const { return mZ; }
 
-    int xSize() const override { return static_cast<int>(std::ranges::size(mX)); }
-    int ySize() const override { return mYSize; }
-    bool yIs2D() const override { return mYIs2D; }
+    [[nodiscard]] int xSize() const override { return static_cast<int>(std::ranges::size(mX)); }
+    [[nodiscard]] int ySize() const override { return mYSize; }
+    [[nodiscard]] bool yIs2D() const override { return mYIs2D; }
 
-    double xAt(int i) const override { return static_cast<double>(mX[i]); }
+    [[nodiscard]] double xAt(int i) const override { return static_cast<double>(mX[i]); }
 
     [[nodiscard]] double yAt(int i, int j) const override
     {

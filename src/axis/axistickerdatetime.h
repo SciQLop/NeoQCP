@@ -34,11 +34,11 @@ public:
     QCPAxisTickerDateTime();
 
     // getters:
-    QString dateTimeFormat() const { return mDateTimeFormat; }
+    [[nodiscard]] QString dateTimeFormat() const { return mDateTimeFormat; }
 
-    Qt::TimeSpec dateTimeSpec() const { return mDateTimeSpec; }
+    [[nodiscard]] Qt::TimeSpec dateTimeSpec() const { return mDateTimeSpec; }
 
-    QTimeZone timeZone() const { return mTimeZone; }
+    [[nodiscard]] QTimeZone timeZone() const { return mTimeZone; }
 
     // setters:
     void setDateTimeFormat(const QString& format);

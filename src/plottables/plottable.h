@@ -62,11 +62,11 @@ public:
     virtual ~QCPSelectionDecorator();
 
     // getters:
-    QPen pen() const { return mPen; }
+    [[nodiscard]] QPen pen() const { return mPen; }
 
-    QBrush brush() const { return mBrush; }
+    [[nodiscard]] QBrush brush() const { return mBrush; }
 
-    QCPScatterStyle scatterStyle() const { return mScatterStyle; }
+    [[nodiscard]] QCPScatterStyle scatterStyle() const { return mScatterStyle; }
 
     [[nodiscard]] QCPScatterStyle::ScatterProperties usedScatterProperties() const
     {

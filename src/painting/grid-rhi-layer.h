@@ -40,7 +40,7 @@ public:
     ~QCPGridRhiLayer();
 
     void markGeometryDirty();
-    bool hasContent() const { return !mDrawGroups.isEmpty(); }
+    [[nodiscard]] bool hasContent() const { return !mDrawGroups.isEmpty(); }
 
     void invalidatePipeline();
     [[nodiscard]] bool ensurePipeline(QRhiRenderPassDescriptor* rpDesc, int sampleCount);
@@ -54,8 +54,8 @@ public:
     void unregisterAxis(QCPAxis* axis);
 
     // Test read-back accessors.
-    const QVector<DrawGroup>& drawGroups() const { return mDrawGroups; }
-    const QVector<float>& stagingVertices() const { return mStagingVertices; }
+    [[nodiscard]] const QVector<DrawGroup>& drawGroups() const { return mDrawGroups; }
+    [[nodiscard]] const QVector<float>& stagingVertices() const { return mStagingVertices; }
     [[nodiscard]] const UboParams* lastUboParams(QCPAxisRect* ar) const
     {
         auto it = mLastUboParams.constFind(ar);

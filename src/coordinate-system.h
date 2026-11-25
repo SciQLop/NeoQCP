@@ -110,7 +110,7 @@ public:
     [[nodiscard]] virtual QCP::Capabilities capabilities() const = 0;
 
     //! Bumped by every mapping change; a recording compares it before it replays.
-    quint64 revision() const { return mRevision; }
+    [[nodiscard]] quint64 revision() const { return mRevision; }
 
     /*! Whether anything is connected to \ref changed(). The revision always moves; the signal is
         only queued when it has a listener, because every axis setter of a drag or a pan passes
@@ -173,7 +173,7 @@ class QCP_LIB_DECL QCPCartesianSystem : public QCPCoordinateSystem
     Q_DISABLE_COPY_MOVE(QCPCartesianSystem)
 
 public:
-    QCPTransform transform() const override;
+    [[nodiscard]] QCPTransform transform() const override;
     [[nodiscard]] QRect clipRect() const override;
     [[nodiscard]] bool contains(QPointF pixel) const override;
     [[nodiscard]] QCPKeyWindow keyWindow() const override;

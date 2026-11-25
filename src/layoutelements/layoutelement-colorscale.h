@@ -95,17 +95,17 @@ public:
         return qcp::makeHandle<qcp::HandleFor<QCPAxis>>(mColorAxis);
     }
 
-    QCPAxis::AxisType type() const { return mType; }
+    [[nodiscard]] QCPAxis::AxisType type() const { return mType; }
 
-    QCPRange dataRange() const { return mDataRange; }
+    [[nodiscard]] QCPRange dataRange() const { return mDataRange; }
 
-    const QCPScale& dataScale() const { return mDataScale; }
+    [[nodiscard]] const QCPScale& dataScale() const { return mDataScale; }
 
-    QCPColorGradient gradient() const { return mGradient; }
+    [[nodiscard]] QCPColorGradient gradient() const { return mGradient; }
 
     [[nodiscard]] QString label() const;
 
-    int barWidth() const { return mBarWidth; }
+    [[nodiscard]] int barWidth() const { return mBarWidth; }
 
     [[nodiscard]] bool rangeDrag() const;
     [[nodiscard]] bool rangeZoom() const;

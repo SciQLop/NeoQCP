@@ -94,21 +94,21 @@ public:
     // Out of line: the handle of the parent layout needs the complete QCPLayout (K1).
     [[nodiscard]] QCPHandle<QCPLayout> layout() const;
 
-    QRect rect() const { return mRect; }
+    [[nodiscard]] QRect rect() const { return mRect; }
 
-    QRect outerRect() const { return mOuterRect; }
+    [[nodiscard]] QRect outerRect() const { return mOuterRect; }
 
-    QMargins margins() const { return mMargins; }
+    [[nodiscard]] QMargins margins() const { return mMargins; }
 
-    QMargins minimumMargins() const { return mMinimumMargins; }
+    [[nodiscard]] QMargins minimumMargins() const { return mMinimumMargins; }
 
-    QCP::MarginSides autoMargins() const { return mAutoMargins; }
+    [[nodiscard]] QCP::MarginSides autoMargins() const { return mAutoMargins; }
 
-    QSize minimumSize() const { return mMinimumSize; }
+    [[nodiscard]] QSize minimumSize() const { return mMinimumSize; }
 
-    QSize maximumSize() const { return mMaximumSize; }
+    [[nodiscard]] QSize maximumSize() const { return mMaximumSize; }
 
-    SizeConstraintRect sizeConstraintRect() const { return mSizeConstraintRect; }
+    [[nodiscard]] SizeConstraintRect sizeConstraintRect() const { return mSizeConstraintRect; }
 
     //! The group this element's \a side aligns with, if any: an element joins one group per side.
     [[nodiscard]] QPointer<QCPAlignmentGroup> alignmentGroup(QCP::MarginSide side) const;
@@ -188,7 +188,7 @@ private:
 
     //! The index of \a side in mAlignmentGroups, or -1 for anything but one of the four sides.
     static int alignmentSlot(QCP::MarginSide side);
-    bool alignedEdgeMoved() const;
+    [[nodiscard]] bool alignedEdgeMoved() const;
 
     friend class QCustomPlot;
     friend class QCPLayout;
@@ -315,21 +315,21 @@ public:
     virtual ~QCPLayoutGrid() override;
 
     // getters:
-    int rowCount() const { return mElements.size(); }
+    [[nodiscard]] int rowCount() const { return mElements.size(); }
 
-    int columnCount() const { return mElements.size() > 0 ? mElements.first().size() : 0; }
+    [[nodiscard]] int columnCount() const { return mElements.size() > 0 ? mElements.first().size() : 0; }
 
-    QList<double> columnStretchFactors() const { return mColumnStretchFactors; }
+    [[nodiscard]] QList<double> columnStretchFactors() const { return mColumnStretchFactors; }
 
-    QList<double> rowStretchFactors() const { return mRowStretchFactors; }
+    [[nodiscard]] QList<double> rowStretchFactors() const { return mRowStretchFactors; }
 
-    int columnSpacing() const { return mColumnSpacing; }
+    [[nodiscard]] int columnSpacing() const { return mColumnSpacing; }
 
-    int rowSpacing() const { return mRowSpacing; }
+    [[nodiscard]] int rowSpacing() const { return mRowSpacing; }
 
-    int wrap() const { return mWrap; }
+    [[nodiscard]] int wrap() const { return mWrap; }
 
-    FillOrder fillOrder() const { return mFillOrder; }
+    [[nodiscard]] FillOrder fillOrder() const { return mFillOrder; }
 
     // setters:
     void setColumnStretchFactor(int column, double factor);
@@ -344,7 +344,7 @@ public:
     // reimplemented virtual methods:
     virtual void layoutChildren() override;
 
-    virtual int elementCount() const override { return rowCount() * columnCount(); }
+    [[nodiscard]] virtual int elementCount() const override { return rowCount() * columnCount(); }
 
     [[nodiscard]] virtual QCPHandle<QCPLayoutElement> elementAt(int index) const override;
     virtual void simplify() override;

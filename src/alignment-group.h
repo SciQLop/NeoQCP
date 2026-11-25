@@ -52,7 +52,7 @@ public:
     //! Removes \a element from the group on every side.
     void remove(const QCPHandle<QCPLayoutElement>& element);
     [[nodiscard]] QList<QCPHandle<QCPLayoutElement>> elements() const;
-    QCP::MarginSides sides() const { return mSides; }
+    [[nodiscard]] QCP::MarginSides sides() const { return mSides; }
 
     //! Forgets the shared edges and dirties the members, so the next layout pass recomputes them.
     void invalidate();

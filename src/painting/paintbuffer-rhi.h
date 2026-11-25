@@ -43,12 +43,12 @@ public:
     void clear(const QColor& color) override;
 
     // RHI-specific accessors:
-    QRhiTexture* texture() const { return mTexture; }
-    const QImage& stagingImage() const { return mStagingImage; }
-    QRhiShaderResourceBindings* srb() const { return mSrb; }
-    bool srbMatchesTexture() const { return mSrbBoundTexture == mTexture; }
+    [[nodiscard]] QRhiTexture* texture() const { return mTexture; }
+    [[nodiscard]] const QImage& stagingImage() const { return mStagingImage; }
+    [[nodiscard]] QRhiShaderResourceBindings* srb() const { return mSrb; }
+    [[nodiscard]] bool srbMatchesTexture() const { return mSrbBoundTexture == mTexture; }
     void setSrb(QRhiShaderResourceBindings* srb, QRhiTexture* boundTexture);
-    bool needsUpload() const { return mNeedsUpload; }
+    [[nodiscard]] bool needsUpload() const { return mNeedsUpload; }
     void setUploaded() { mNeedsUpload = false; }
 
 protected:

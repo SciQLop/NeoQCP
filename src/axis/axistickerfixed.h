@@ -56,9 +56,9 @@ public:
     QCPAxisTickerFixed();
 
     // getters:
-    double tickStep() const { return mTickStep; }
+    [[nodiscard]] double tickStep() const { return mTickStep; }
 
-    ScaleStrategy scaleStrategy() const { return mScaleStrategy; }
+    [[nodiscard]] ScaleStrategy scaleStrategy() const { return mScaleStrategy; }
 
     // setters:
     void setTickStep(double step);

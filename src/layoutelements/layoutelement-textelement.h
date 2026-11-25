@@ -63,21 +63,21 @@ public:
     QCPTextElement(QCustomPlot* parentPlot, const QString& text, const QFont& font);
 
     // getters:
-    QString text() const { return mText; }
+    [[nodiscard]] QString text() const { return mText; }
 
-    int textFlags() const { return mTextFlags; }
+    [[nodiscard]] int textFlags() const { return mTextFlags; }
 
-    QFont font() const { return mFont; }
+    [[nodiscard]] QFont font() const { return mFont; }
 
-    QColor textColor() const { return mTextColor; }
+    [[nodiscard]] QColor textColor() const { return mTextColor; }
 
-    QFont selectedFont() const { return mSelectedFont; }
+    [[nodiscard]] QFont selectedFont() const { return mSelectedFont; }
 
-    QColor selectedTextColor() const { return mSelectedTextColor; }
+    [[nodiscard]] QColor selectedTextColor() const { return mSelectedTextColor; }
 
-    QCP::SelectionType selectable() const { return mSelectable ? QCP::stWhole : QCP::stNone; }
+    [[nodiscard]] QCP::SelectionType selectable() const { return mSelectable ? QCP::stWhole : QCP::stNone; }
 
-    bool selected() const { return mSelected; }
+    [[nodiscard]] bool selected() const { return mSelected; }
 
     // setters:
     void setText(const QString& text);

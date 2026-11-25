@@ -49,7 +49,7 @@ public:
 
     Iterator begin() const { return {mBase, 0, mStride}; }
     Iterator end() const { return {mBase, mCount, mStride}; }
-    int size() const { return mCount; }
+    [[nodiscard]] int size() const { return mCount; }
     const V& operator[](int i) const { return mBase[static_cast<std::ptrdiff_t>(i) * mStride]; }
 
 private:

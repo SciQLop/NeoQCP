@@ -106,20 +106,20 @@ public:
     virtual ~QCPAxisBase() override;
 
     // getters:
-    const QCPScale& scale() const { return mScale; }
+    [[nodiscard]] const QCPScale& scale() const { return mScale; }
 
-    const QCPRange range() const { return mRange; }
+    [[nodiscard]] const QCPRange range() const { return mRange; }
 
-    bool rangeReversed() const { return mRangeReversed; }
+    [[nodiscard]] bool rangeReversed() const { return mRangeReversed; }
 
     //! Whether a drag in the area moves this axis, when the area allows range dragging.
-    bool rangeDraggable() const { return mRangeDraggable; }
+    [[nodiscard]] bool rangeDraggable() const { return mRangeDraggable; }
 
     //! Whether a wheel zoom in the area scales this axis, when the area allows range zooming.
-    bool rangeZoomable() const { return mRangeZoomable; }
+    [[nodiscard]] bool rangeZoomable() const { return mRangeZoomable; }
 
     //! The fraction of a fitted span left blank on each side by rescale(), 0.05 by default.
-    double rescaleMargin() const { return mRescaleMargin; }
+    [[nodiscard]] double rescaleMargin() const { return mRescaleMargin; }
 
     //! Whether this axis fits its range to its data on every replot, true in a new 3.0 axis.
     [[nodiscard]] bool autoscale() const;
@@ -127,19 +127,19 @@ public:
     //! How many replots have fitted this axis: the scheduler's own count, asked by the tests.
     [[nodiscard]] int fitCount() const { return mFitCount; }
 
-    QSharedPointer<QCPAxisTicker> ticker() const { return mTicker; }
+    [[nodiscard]] QSharedPointer<QCPAxisTicker> ticker() const { return mTicker; }
 
-    QVector<double> tickVector() const { return mTickVector; }
+    [[nodiscard]] QVector<double> tickVector() const { return mTickVector; }
 
-    QVector<double> subTickVector() const { return mSubTickVector; }
+    [[nodiscard]] QVector<double> subTickVector() const { return mSubTickVector; }
 
-    QVector<QString> tickVectorLabels() const { return mTickVectorLabels; }
+    [[nodiscard]] QVector<QString> tickVectorLabels() const { return mTickVectorLabels; }
 
-    SelectableParts selectedParts() const { return mSelectedParts; }
+    [[nodiscard]] SelectableParts selectedParts() const { return mSelectedParts; }
 
-    SelectableParts selectableParts() const { return mSelectableParts; }
+    [[nodiscard]] SelectableParts selectableParts() const { return mSelectableParts; }
 
-    bool selected() const { return mSelectedParts != spNone; }
+    [[nodiscard]] bool selected() const { return mSelectedParts != spNone; }
 
     [[nodiscard]] QCP::SelectionType selectable() const
     {
@@ -199,7 +199,7 @@ public:
     Q_INVOKABLE void unlink();
     [[nodiscard]] QCPHandle<QCPAxisBase> linkSource() const;
 
-    std::shared_ptr<const QCPAxisLink> link() const { return mLink; }
+    [[nodiscard]] std::shared_ptr<const QCPAxisLink> link() const { return mLink; }
 
     [[nodiscard]] QCPHandle<QCPAxisBase> moveTarget() const;
 

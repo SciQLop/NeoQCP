@@ -51,19 +51,19 @@ public:
     static QCPScale symlog(double threshold = kDefaultThreshold, double base = kDefaultBase,
                            double linearScale = kDefaultLinearScale);
 
-    Kind kind() const { return mKind; }
+    [[nodiscard]] Kind kind() const { return mKind; }
 
-    bool isLinear() const { return mKind == Kind::Linear; }
+    [[nodiscard]] bool isLinear() const { return mKind == Kind::Linear; }
 
-    bool isLog() const { return mKind == Kind::Log; }
+    [[nodiscard]] bool isLog() const { return mKind == Kind::Log; }
 
-    bool isSymlog() const { return mKind == Kind::Symlog; }
+    [[nodiscard]] bool isSymlog() const { return mKind == Kind::Symlog; }
 
-    double base() const { return mBase; }
+    [[nodiscard]] double base() const { return mBase; }
 
-    double threshold() const { return mThreshold; }
+    [[nodiscard]] double threshold() const { return mThreshold; }
 
-    double linearScale() const { return mLinearScale; }
+    [[nodiscard]] double linearScale() const { return mLinearScale; }
 
     //! The value in scale space. Log ignores the sign, as the axis owns the sign rule.
     [[nodiscard]] double toScale(double value) const;

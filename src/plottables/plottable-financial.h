@@ -42,7 +42,7 @@ public:
     QCPFinancialData();
     QCPFinancialData(double key, double open, double high, double low, double close);
 
-    inline double sortKey() const { return key; }
+    [[nodiscard]] inline double sortKey() const { return key; }
 
     [[nodiscard]] inline static QCPFinancialData fromSortKey(double sortKey)
     {
@@ -51,9 +51,9 @@ public:
 
     inline static bool sortKeyIsMainKey() { return true; }
 
-    inline double mainKey() const { return key; }
+    [[nodiscard]] inline double mainKey() const { return key; }
 
-    inline double mainValue() const { return open; }
+    [[nodiscard]] inline double mainValue() const { return open; }
 
     [[nodiscard]] inline QCPRange valueRange() const
     {

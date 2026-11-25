@@ -64,19 +64,19 @@ public:
     virtual ~QCPSelectionDecoratorBracket() override;
 
     // getters:
-    QPen bracketPen() const { return mBracketPen; }
+    [[nodiscard]] QPen bracketPen() const { return mBracketPen; }
 
-    QBrush bracketBrush() const { return mBracketBrush; }
+    [[nodiscard]] QBrush bracketBrush() const { return mBracketBrush; }
 
-    int bracketWidth() const { return mBracketWidth; }
+    [[nodiscard]] int bracketWidth() const { return mBracketWidth; }
 
-    int bracketHeight() const { return mBracketHeight; }
+    [[nodiscard]] int bracketHeight() const { return mBracketHeight; }
 
-    BracketStyle bracketStyle() const { return mBracketStyle; }
+    [[nodiscard]] BracketStyle bracketStyle() const { return mBracketStyle; }
 
-    bool tangentToData() const { return mTangentToData; }
+    [[nodiscard]] bool tangentToData() const { return mTangentToData; }
 
-    int tangentAverage() const { return mTangentAverage; }
+    [[nodiscard]] int tangentAverage() const { return mTangentAverage; }
 
     // setters:
     void setBracketPen(const QPen& pen);

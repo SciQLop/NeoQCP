@@ -35,17 +35,17 @@ public:
     QCPGraphData() : key(0), value(0) { }
     QCPGraphData(double key, double value) : key(key), value(value) { }
 
-    inline double sortKey() const { return key; }
+    [[nodiscard]] inline double sortKey() const { return key; }
 
     inline static QCPGraphData fromSortKey(double sortKey) { return QCPGraphData(sortKey, 0); }
 
     inline static bool sortKeyIsMainKey() { return true; }
 
-    inline double mainKey() const { return key; }
+    [[nodiscard]] inline double mainKey() const { return key; }
 
-    inline double mainValue() const { return value; }
+    [[nodiscard]] inline double mainValue() const { return value; }
 
-    inline QCPRange valueRange() const { return QCPRange(value, value); }
+    [[nodiscard]] inline QCPRange valueRange() const { return QCPRange(value, value); }
 
     double key, value;
 };

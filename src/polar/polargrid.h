@@ -89,23 +89,23 @@ public:
         return qcp::makeHandle<qcp::HandleFor<QCPPolarAxisRadial>>(mRadialAxis);
     }
 
-    GridTypes type() const { return mType; }
+    [[nodiscard]] GridTypes type() const { return mType; }
 
-    GridTypes subGridType() const { return mSubGridType; }
+    [[nodiscard]] GridTypes subGridType() const { return mSubGridType; }
 
-    bool antialiasedSubGrid() const { return mAntialiasedSubGrid; }
+    [[nodiscard]] bool antialiasedSubGrid() const { return mAntialiasedSubGrid; }
 
-    bool antialiasedZeroLine() const { return mAntialiasedZeroLine; }
+    [[nodiscard]] bool antialiasedZeroLine() const { return mAntialiasedZeroLine; }
 
-    QPen angularPen() const { return mAngularPen; }
+    [[nodiscard]] QPen angularPen() const { return mAngularPen; }
 
-    QPen angularSubGridPen() const { return mAngularSubGridPen; }
+    [[nodiscard]] QPen angularSubGridPen() const { return mAngularSubGridPen; }
 
-    QPen radialPen() const { return mRadialPen; }
+    [[nodiscard]] QPen radialPen() const { return mRadialPen; }
 
-    QPen radialSubGridPen() const { return mRadialSubGridPen; }
+    [[nodiscard]] QPen radialSubGridPen() const { return mRadialSubGridPen; }
 
-    QPen radialZeroLinePen() const { return mRadialZeroLinePen; }
+    [[nodiscard]] QPen radialZeroLinePen() const { return mRadialZeroLinePen; }
 
     // setters:
     void setRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axis);
@@ -158,7 +158,7 @@ private:
 
     // What the Q_PROPERTY READs and WRITEs name: Qt's property system hands a pointer, the public
     // setter takes a handle and refuses a dead one.
-    QCPPolarAxisRadial* radialAxisRaw() const { return mRadialAxis.get(); }
+    [[nodiscard]] QCPPolarAxisRadial* radialAxisRaw() const { return mRadialAxis.get(); }
     void setRadialAxisRaw(QCPPolarAxisRadial* axis)
     {
         setRadialAxis(QCPHandle<QCPPolarAxisRadial>(axis));

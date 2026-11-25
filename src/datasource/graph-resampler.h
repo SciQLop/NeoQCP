@@ -125,7 +125,7 @@ struct MultiColumnBinResult {
     std::vector<int> origin;     // empty, or same layout as values: source index, -1 for an empty slot
     std::vector<float> gapRatio; // same layout as keys, see gapsFromStepRatios (0 on max slots)
     int numColumns = 0;
-    int stride() const { return static_cast<int>(keys.size()); }
+    [[nodiscard]] int stride() const { return static_cast<int>(keys.size()); }
 };
 
 struct GraphResamplerCache {
@@ -172,17 +172,17 @@ public:
         , mLo(mScaled ? mScale.toScale(range.lower) : range.lower)
     {}
 
-    double width() const { return mWidth; }
-    int binCount() const { return mBins; }
+    [[nodiscard]] double width() const { return mWidth; }
+    [[nodiscard]] int binCount() const { return mBins; }
 
     // Bin index of \a key, clamped into [0, binCount).
-    int index(double key) const { return clampSlot((position(key) - mLo) / mWidth); }
+    [[nodiscard]] int index(double key) const { return clampSlot((position(key) - mLo) / mWidth); }
     // The same index by the reciprocal, as the L2 pass has always computed it: dividing and
     // multiplying round differently, and a kept bin's edges must not move for one ulp.
-    int indexWithReciprocal(double key) const { return clampSlot((position(key) - mLo) * mInvWidth); }
+    [[nodiscard]] int indexWithReciprocal(double key) const { return clampSlot((position(key) - mLo) * mInvWidth); }
     // Lower edge of a bin, in key units.
-    double lowerKey(int bin) const { return keyAt(mLo + bin * mWidth); }
-    double centreKey(int bin) const { return keyAt(mLo + (bin + 0.5) * mWidth); }
+    [[nodiscard]] double lowerKey(int bin) const { return keyAt(mLo + bin * mWidth); }
+    [[nodiscard]] double centreKey(int bin) const { return keyAt(mLo + (bin + 0.5) * mWidth); }
     [[nodiscard]] double upperKey(int bin) const
     {
         const double centre = mLo + (bin + 0.5) * mWidth;
@@ -192,7 +192,7 @@ public:
 private:
     //! \a slot into [0, binCount), clamped before the cast: a key billions of bins away would
     //! overflow the integer one, and a key too far out to compare lands in the last bin.
-    int clampSlot(double slot) const
+    [[nodiscard]] int clampSlot(double slot) const
     {
         if (!(slot >= 0.0)) // the comparison keeps NaN out too
             return 0;
@@ -200,8 +200,8 @@ private:
             return mBins - 1;
         return int(slot);
     }
-    double position(double key) const { return mScaled ? mScale.toScale(key) : key; }
-    double keyAt(double position) const { return mScaled ? mScale.fromScale(position) : position; }
+    [[nodiscard]] double position(double key) const { return mScaled ? mScale.toScale(key) : key; }
+    [[nodiscard]] double keyAt(double position) const { return mScaled ? mScale.fromScale(position) : position; }
 
     QCPScale mScale;
     bool mScaled;

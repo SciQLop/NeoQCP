@@ -55,9 +55,9 @@ public:
     QCPAxisTickerTime();
 
     // getters:
-    QString timeFormat() const { return mTimeFormat; }
+    [[nodiscard]] QString timeFormat() const { return mTimeFormat; }
 
-    int fieldWidth(TimeUnit unit) const { return mFieldWidth.value(unit); }
+    [[nodiscard]] int fieldWidth(TimeUnit unit) const { return mFieldWidth.value(unit); }
 
     // setters:
     void setTimeFormat(const QString& format);

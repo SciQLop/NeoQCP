@@ -135,7 +135,7 @@ public:
     // Offset-only update (no geometry change, no vertex re-upload)
     void setAllOffsets(float offsetX, float offsetY);
 
-    QPointF lastUniformOffset() const { return QPointF(mLastOffsetX, mLastOffsetY); }
+    [[nodiscard]] QPointF lastUniformOffset() const { return QPointF(mLastOffsetX, mLastOffsetY); }
 
     // GPU resource management
     void invalidatePipeline(); // call on resize (render pass descriptor change)
@@ -144,27 +144,27 @@ public:
                          bool isYUpInNDC);
     void render(QRhiCommandBuffer* cb, const QSize& outputSize);
 
-    bool isDirty() const { return mDirty; }
+    [[nodiscard]] bool isDirty() const { return mDirty; }
 
     //! False once the dashed pipeline failed to build: a dashed stroke must then be painted
     //! instead.
-    bool dashedAvailable() const { return !mDashBroken; }
+    [[nodiscard]] bool dashedAvailable() const { return !mDashBroken; }
 
     //! Test hook: how many times the vertex buffers were uploaded (a pan must not add one).
-    int solidVertexUploads() const { return mSolidVertexUploads; }
+    [[nodiscard]] int solidVertexUploads() const { return mSolidVertexUploads; }
 
     [[nodiscard]] bool hasGeometry() const
     {
         return !mDrawEntries.isEmpty() || !mDashEntries.isEmpty() || !mImageEntries.isEmpty();
     }
 
-    const QVector<DrawEntry>& drawEntries() const { return mDrawEntries; }
+    [[nodiscard]] const QVector<DrawEntry>& drawEntries() const { return mDrawEntries; }
 
-    const QVector<DashedEntry>& dashedDrawEntries() const { return mDashEntries; }
+    [[nodiscard]] const QVector<DashedEntry>& dashedDrawEntries() const { return mDashEntries; }
 
     //! False once the image pipeline failed to build: a rasterised fill must be painted instead.
     //! Every image goes through this one predicate, which also carries the per-frame cap.
-    bool canAddImage() const { return !mImageBroken && mRasterImages < kMaxImages; }
+    [[nodiscard]] bool canAddImage() const { return !mImageBroken && mRasterImages < kMaxImages; }
 
     //! False when the layer cannot take the picture of a recorded image command: no image
     //! pipeline, its budget spent, or a picture the GPU cannot hold as one texture (Metal aborts
@@ -196,7 +196,7 @@ public:
     }
 
     //! False when the layer cannot take another painter slice: no image pipeline, or the cap spent.
-    bool canAddSlice() const { return !mImageBroken && mSlices < kMaxSlices; }
+    [[nodiscard]] bool canAddSlice() const { return !mImageBroken && mSlices < kMaxSlices; }
 
     //! True the first time: the slice cap warns once per layer, for the plot's lifetime.
     [[nodiscard]] bool warnSliceCapOnce()
@@ -207,10 +207,10 @@ public:
     }
 
     //! Test hook: how many rasterised fills reached a texture.
-    int imageUploads() const { return mImageUploads; }
+    [[nodiscard]] int imageUploads() const { return mImageUploads; }
 
     //! Test hook: how many textures the layer keeps for the images it drew.
-    int imageTextureCount() const { return mImageTextures.size(); }
+    [[nodiscard]] int imageTextureCount() const { return mImageTextures.size(); }
 
     //! Test hook: pretend the image pipeline failed to build.
     void breakImagePipelineForTest() { mImageBroken = true; }
@@ -218,17 +218,17 @@ public:
     //! Test hook: pretend the dashed pipeline failed to build.
     void breakDashedPipelineForTest() { mDashBroken = true; }
 
-    const QVector<ImageEntry>& imageDrawEntries() const { return mImageEntries; }
+    [[nodiscard]] const QVector<ImageEntry>& imageDrawEntries() const { return mImageEntries; }
 
     //! How many rasterised fills hold a quad now: the raster cap counts only them.
-    int rasterImageCount() const { return mRasterImages; }
+    [[nodiscard]] int rasterImageCount() const { return mRasterImages; }
 
     //! How many recorded image commands hold a quad now: their cap counts only them.
-    int commandImageCount() const { return mCommandImages; }
+    [[nodiscard]] int commandImageCount() const { return mCommandImages; }
 
     //! How many painter slices the layer took in the frame it is building: their cap counts only
     //! them.
-    int sliceImageCount() const { return mSlices; }
+    [[nodiscard]] int sliceImageCount() const { return mSlices; }
 
 private:
     // Per-draw uniform data, aligned to GPU requirements.
@@ -294,7 +294,7 @@ private:
                       float yFlip);
 
     [[nodiscard]] int ubufStride() const; // aligned slot size for dynamic UBO offsets
-    int dashUbufStride() const;
+    [[nodiscard]] int dashUbufStride() const;
     [[nodiscard]] int imageUbufStride() const;
 
     //! Extends the last submission when \a entry continues it with the same draw state, so a

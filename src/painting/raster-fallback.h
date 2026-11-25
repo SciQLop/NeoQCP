@@ -117,7 +117,7 @@ public:
     void paintWholeRecordingWithPainter(quint64 list);
     [[nodiscard]] bool painterDrawsAll(quint64 list) const;
 
-    int rasterCount() const { return int(mEntries.size()); }
+    [[nodiscard]] int rasterCount() const { return int(mEntries.size()); }
 
 private:
     struct Entry

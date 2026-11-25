@@ -85,7 +85,7 @@ private:
         const double span = mRange.upper - mRange.lower;
         return span > 0 ? (v - mRange.lower) / span : 0.0;
     }
-    double logPosition(double v) const
+    [[nodiscard]] double logPosition(double v) const
     {
         if (mRange.lower <= 0 || mRange.upper <= mRange.lower)
             return 0.0;
@@ -104,7 +104,7 @@ private:
         mScaleLower = mScale.toScale(mRange.lower);
         mScaleSpan = mScale.toScale(mRange.upper) - mScaleLower;
     }
-    double scalePosition(double v) const
+    [[nodiscard]] double scalePosition(double v) const
     {
         return mScaleSpan > 0 ? (mScale.toScale(v) - mScaleLower) / mScaleSpan : 0.0;
     }

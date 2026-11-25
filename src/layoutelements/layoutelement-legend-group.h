@@ -24,9 +24,9 @@ public:
 
     //! The graph this row shows.
     [[nodiscard]] qcp::HandleFor<QCPGraph> graph() const;
-    bool expanded() const { return mExpanded; }
+    [[nodiscard]] bool expanded() const { return mExpanded; }
     void setExpanded(bool expanded);
-    int selectedComponent() const { return mSelectedComponent; }
+    [[nodiscard]] int selectedComponent() const { return mSelectedComponent; }
 
     void setSelectedComponent(int index);
 
@@ -52,10 +52,10 @@ protected:
 
 private:
     friend class TestMultiGraph;
-    bool shownExpanded() const;
-    QFont rowFont() const;
-    int rowHeight() const;
-    int rowHeight(const QFont& font, int headerHeight) const;
+    [[nodiscard]] bool shownExpanded() const;
+    [[nodiscard]] QFont rowFont() const;
+    [[nodiscard]] int rowHeight() const;
+    [[nodiscard]] int rowHeight(const QFont& font, int headerHeight) const;
     //! The base's plottable: this row is only ever made for a graph.
     [[nodiscard]] QCPGraph* graphRaw() const;
     bool mExpanded = false;

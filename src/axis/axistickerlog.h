@@ -34,9 +34,9 @@ public:
     QCPAxisTickerLog();
 
     // getters:
-    double logBase() const { return mLogBase; }
+    [[nodiscard]] double logBase() const { return mLogBase; }
 
-    int subTickCount() const { return mSubTickCount; }
+    [[nodiscard]] int subTickCount() const { return mSubTickCount; }
 
     // setters:
     void setLogBase(double base);

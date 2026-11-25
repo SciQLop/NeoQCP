@@ -9,7 +9,7 @@ public:
 
     [[nodiscard]] virtual int columnCount() const = 0;
     [[nodiscard]] virtual int size() const = 0;
-    virtual bool empty() const { return size() == 0; }
+    [[nodiscard]] virtual bool empty() const { return size() == 0; }
 
     [[nodiscard]] virtual double keyAt(int i) const = 0;
     [[nodiscard]] virtual QCPRange keyRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const = 0;
@@ -46,8 +46,8 @@ public:
                                         keyScale);
     }
 
-    virtual const double* rawKeyData() const { return nullptr; }
-    virtual QCPRawColumn rawColumn(int /*column*/) const { return {}; }
+    [[nodiscard]] virtual const double* rawKeyData() const { return nullptr; }
+    [[nodiscard]] virtual QCPRawColumn rawColumn(int /*column*/) const { return {}; }
 
     // A key step larger than gapThreshold() times the smaller neighbouring step
     // breaks the lines. 0 turns gap detection off. The draw sets it on the installed source and

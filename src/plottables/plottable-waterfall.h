@@ -13,7 +13,7 @@ public:
                             QVector<double> offsets, QVector<double> normFactors,
                             double gain);
 
-    QCPMultiDataSource* source() const { return mSource.get(); }
+    [[nodiscard]] QCPMultiDataSource* source() const { return mSource.get(); }
 
     [[nodiscard]] int columnCount() const override;
     [[nodiscard]] int size() const override;

@@ -61,17 +61,17 @@ public:
     // getters:
     [[nodiscard]] QCPLegendOps<QCPLegend> parentLegend() const;
 
-    QFont font() const { return mFont; }
+    [[nodiscard]] QFont font() const { return mFont; }
 
-    QColor textColor() const { return mTextColor; }
+    [[nodiscard]] QColor textColor() const { return mTextColor; }
 
-    QFont selectedFont() const { return mSelectedFont; }
+    [[nodiscard]] QFont selectedFont() const { return mSelectedFont; }
 
-    QColor selectedTextColor() const { return mSelectedTextColor; }
+    [[nodiscard]] QColor selectedTextColor() const { return mSelectedTextColor; }
 
-    QCP::SelectionType selectable() const { return mSelectable ? QCP::stWhole : QCP::stNone; }
+    [[nodiscard]] QCP::SelectionType selectable() const { return mSelectable ? QCP::stWhole : QCP::stNone; }
 
-    bool selected() const { return mSelected; }
+    [[nodiscard]] bool selected() const { return mSelected; }
 
     // setters:
     void setFont(const QFont& font);
@@ -223,40 +223,40 @@ public:
     virtual ~QCPLegend() override;
 
     // getters:
-    QPen borderPen() const { return mBorderPen; }
+    [[nodiscard]] QPen borderPen() const { return mBorderPen; }
 
-    QBrush brush() const { return mBrush; }
+    [[nodiscard]] QBrush brush() const { return mBrush; }
 
-    QFont font() const { return mFont; }
+    [[nodiscard]] QFont font() const { return mFont; }
 
-    QColor textColor() const { return mTextColor; }
+    [[nodiscard]] QColor textColor() const { return mTextColor; }
 
-    QSize iconSize() const { return mIconSize; }
+    [[nodiscard]] QSize iconSize() const { return mIconSize; }
 
-    int iconTextPadding() const { return mIconTextPadding; }
+    [[nodiscard]] int iconTextPadding() const { return mIconTextPadding; }
 
-    QPen iconBorderPen() const { return mIconBorderPen; }
+    [[nodiscard]] QPen iconBorderPen() const { return mIconBorderPen; }
 
-    SelectableParts selectableParts() const { return mSelectableParts; }
+    [[nodiscard]] SelectableParts selectableParts() const { return mSelectableParts; }
 
     [[nodiscard]] SelectableParts selectedParts() const;
 
-    bool selected() const { return selectedParts() != spNone; }
+    [[nodiscard]] bool selected() const { return selectedParts() != spNone; }
 
     [[nodiscard]] QCP::SelectionType selectable() const
     {
         return mSelectableParts != spNone ? QCP::stWhole : QCP::stNone;
     }
 
-    QPen selectedBorderPen() const { return mSelectedBorderPen; }
+    [[nodiscard]] QPen selectedBorderPen() const { return mSelectedBorderPen; }
 
-    QPen selectedIconBorderPen() const { return mSelectedIconBorderPen; }
+    [[nodiscard]] QPen selectedIconBorderPen() const { return mSelectedIconBorderPen; }
 
-    QBrush selectedBrush() const { return mSelectedBrush; }
+    [[nodiscard]] QBrush selectedBrush() const { return mSelectedBrush; }
 
-    QFont selectedFont() const { return mSelectedFont; }
+    [[nodiscard]] QFont selectedFont() const { return mSelectedFont; }
 
-    QColor selectedTextColor() const { return mSelectedTextColor; }
+    [[nodiscard]] QColor selectedTextColor() const { return mSelectedTextColor; }
 
     // setters:
     void setBorderPen(const QPen& pen);
@@ -364,9 +364,9 @@ private:
     bool mApplyingSelection = false; // setSelectedParts deselects the items and signals once
 
     // The rows raw: the legend's own setters and selection passes loop over them (K8).
-    QCPLegendItem* itemRaw(int index) const;
+    [[nodiscard]] QCPLegendItem* itemRaw(int index) const;
 
-    QSize titleSize() const;
+    [[nodiscard]] QSize titleSize() const;
     void announceTitle();
     void makeTitle(const QString& text);
     void styleTitle();

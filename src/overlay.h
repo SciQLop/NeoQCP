@@ -73,10 +73,10 @@ private:
     qreal mOpacity = 1.0;
     QFont mFont;
 
-    QColor levelColor() const;
-    QRect computeRect() const;
+    [[nodiscard]] QColor levelColor() const;
+    [[nodiscard]] QRect computeRect() const;
     void redraw();
-    QRect collapseHandleRect() const;
+    [[nodiscard]] QRect collapseHandleRect() const;
 
     Q_DISABLE_COPY_MOVE(QCPOverlay)
 };

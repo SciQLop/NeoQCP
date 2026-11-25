@@ -36,7 +36,7 @@ public:
     // getters:
     QMap<double, QString>& ticks() { return mTicks; }
 
-    int subTickCount() const { return mSubTickCount; }
+    [[nodiscard]] int subTickCount() const { return mSubTickCount; }
 
     // setters:
     void setTicks(const QMap<double, QString>& ticks);

@@ -30,11 +30,11 @@ class QCP_LIB_DECL QCPPolarSystem : public QCPCoordinateSystem
     Q_DISABLE_COPY_MOVE(QCPPolarSystem)
 
 public:
-    QCPTransform transform() const override;
+    [[nodiscard]] QCPTransform transform() const override;
     [[nodiscard]] QRect clipRect() const override;
     [[nodiscard]] QPainterPath clipPath() const override;
     //! The disc is the painter's clip; the GPU scissor stays its bounding square.
-    bool clipsToPath() const override { return true; }
+    [[nodiscard]] bool clipsToPath() const override { return true; }
     [[nodiscard]] bool contains(QPointF pixel) const override;
     [[nodiscard]] QCPKeyWindow keyWindow() const override;
     [[nodiscard]] QCPTransform::Kind kind() const override { return QCPTransform::Kind::Polar; }
@@ -45,9 +45,9 @@ private:
     friend class QCPPolarArea;
     QCPPolarSystem(QCPPolarArea* area, QCPPolarAxisAngular* angular, QCPPolarAxisRadial* radial);
 
-    QCPPolarArea* polarArea() const;
-    QCPPolarAxisAngular* angularAxis() const;
-    QCPPolarAxisRadial* radialAxis() const;
+    [[nodiscard]] QCPPolarArea* polarArea() const;
+    [[nodiscard]] QCPPolarAxisAngular* angularAxis() const;
+    [[nodiscard]] QCPPolarAxisRadial* radialAxis() const;
 };
 
 #endif // QCP_COORDINATE_SYSTEM_POLAR_H

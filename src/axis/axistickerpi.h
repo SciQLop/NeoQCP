@@ -54,13 +54,13 @@ public:
     QCPAxisTickerPi();
 
     // getters:
-    QString piSymbol() const { return mPiSymbol; }
+    [[nodiscard]] QString piSymbol() const { return mPiSymbol; }
 
-    double piValue() const { return mPiValue; }
+    [[nodiscard]] double piValue() const { return mPiValue; }
 
-    bool periodicity() const { return mPeriodicity; }
+    [[nodiscard]] bool periodicity() const { return mPeriodicity; }
 
-    FractionStyle fractionStyle() const { return mFractionStyle; }
+    [[nodiscard]] FractionStyle fractionStyle() const { return mFractionStyle; }
 
     // setters:
     void setPiSymbol(QString symbol);

@@ -424,7 +424,7 @@ public:
     [[nodiscard]] int dataSwapMaxWaitMs() const { return mDataSwapMaxWaitMs; }
 
     // Whether the widget has been shown at least once (used by the hidden-replot guard).
-    bool wasShown() const { return mWasShown; }
+    [[nodiscard]] bool wasShown() const { return mWasShown; }
 
     // pipeline:
     [[nodiscard]] QCPHandle<QCPPipelineScheduler> pipelineScheduler() const;
@@ -681,7 +681,7 @@ private:
     void applyThemeToAxis(QCPAxis* axis);
     // The ancestor watch of an aligned plot; QCPAlignmentGroup and QCPLayout call in as friends.
     static bool isAligned(const QCPLayoutElement* element);
-    bool hasAlignedElements() const;
+    [[nodiscard]] bool hasAlignedElements() const;
     void watchAncestors();
     void layoutAdopted(QCPLayoutElement* element);
     // The widgets between this plot and its window, filtered while an element is aligned.
@@ -795,7 +795,7 @@ protected:
     QCPEmissionQueue mEmissions;
     bool mDeliveringReplotSignal = false; // a replot() from its slot is ignored, as in 2.x
     // reimplemented virtual methods:
-    virtual QSize minimumSizeHint() const override;
+    [[nodiscard]] virtual QSize minimumSizeHint() const override;
     [[nodiscard]] virtual QSize sizeHint() const override;
     void initialize(QRhiCommandBuffer* cb) override;
     void render(QRhiCommandBuffer* cb) override;
