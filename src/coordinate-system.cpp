@@ -41,7 +41,12 @@ QCPCoordinateSystem::QCPCoordinateSystem(QCPArea* area, QCPAxisBase* keyAxis,
 {
 }
 
-QCPCoordinateSystem::~QCPCoordinateSystem() = default;
+QCPCoordinateSystem::~QCPCoordinateSystem()
+{
+    // Out of the area's children: a slot on destroyed() (just below) may delete the plot, whose
+    // own teardown would otherwise free this object a second time while its destructor runs.
+    setParent(nullptr);
+}
 
 bool QCPCoordinateSystem::usesAxis(const QCPAxisBase* axis) const
 {

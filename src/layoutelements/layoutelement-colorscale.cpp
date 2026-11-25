@@ -201,6 +201,10 @@ QCPColorScale::~QCPColorScale()
     for (const auto& user : liveUsers(std::exchange(mUsers, {})))
         if (user)
             user->detachColorScale();
+    // A user's detachColorScale() reaches a slot, which may delete the plot: the bar went with it,
+    // and the rect that holds this scale too (see QCPLayerable::plotGone).
+    if (plotGone())
+        return;
     delete mAxisRect;
     if (owner)
         owner->colorScaleUsersChanged();

@@ -632,6 +632,9 @@ QCPBars::QCPBars()
 QCPBars::~QCPBars()
 {
     beginTeardown();
+    // Out of the plot's children: setBarsGroup below reaches a slot that may delete the plot, whose
+    // own teardown would otherwise free this plottable a second time (see QCPTeardown).
+    setParent(nullptr);
     setBarsGroup(nullptr);
     if (mBarBelow || mBarAbove)
         connectBars(mBarBelow.data(), mBarAbove.data()); // take this bar out of any stacking

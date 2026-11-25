@@ -66,8 +66,9 @@ QCPArea::QCPArea(QCustomPlot* parentPlot)
 }
 
 //! Frees the plottables of \a system: a plottable must not outlive the frame it is drawn in, so it
-//! leaves the system before the system goes (it then draws nothing and no click hits it).
-void QCPArea::detachFromSystem(QCPCoordinateSystem* system)
+//! leaves the system before the system goes (it then draws nothing and no click hits it). Static, so
+//! a caller may run it after a slot deleted the area (see axisRemoved).
+void QCPArea::detachSystemPlottables(QCPCoordinateSystem* system)
 {
     // Dropping a system tells the plottable so, and a hook may delete another plottable of the same
     // system: the pass walks a guarded snapshot and skips the ones a hook took.
@@ -76,9 +77,17 @@ void QCPArea::detachFromSystem(QCPCoordinateSystem* system)
             plottable->dropSystem();
 }
 
+void QCPArea::detachFromSystem(QCPCoordinateSystem* system)
+{
+    detachSystemPlottables(system);
+}
+
 QCPArea::~QCPArea()
 {
     beginTeardown();
+    // Out of the plot's children: deleting a system below reaches a slot that may delete the plot,
+    // whose own teardown would otherwise free this area a second time (see QCPTeardown).
+    setParent(nullptr);
     // The systems go while the area still exists: an axis leaving later would report to a
     // half-destroyed area.
     for (const QPointer<QCPCoordinateSystem>& system : std::exchange(mSystems, { }))
@@ -203,12 +212,17 @@ void QCPArea::axisRemoved(const QCPAxisBase* axis)
         if (system && system->usesAxis(axis))
             dying << system;
     for (const QPointer<QCPCoordinateSystem>& system : std::as_const(dying))
-    {
         mSystems.removeOne(system);
-        detachFromSystem(system);
+    pruneSystems();
+    // Nothing below reads this area: deleting a system reaches a slot, and that slot may delete the
+    // plot, which deletes this area while its own method runs (see QCPLayerable::plotGone).
+    for (const QPointer<QCPCoordinateSystem>& system : std::as_const(dying))
+    {
+        if (!system)
+            continue;
+        detachSystemPlottables(system);
         delete system;
     }
-    pruneSystems();
 }
 
 /*! \internal

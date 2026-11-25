@@ -676,10 +676,10 @@ QCPLegend::~QCPLegend()
     setParent(nullptr);
     clearItems();
     delete mTitle.data();
-    if (qobject_cast<QCustomPlot*>(
-            mParentPlot)) // make sure this isn't called from QObject dtor when QCustomPlot is
-                          // already destructed (happens when the legend is not in any layout and
-                          // thus QObject-child of QCustomPlot)
+    // A row's or the title's slot may have deleted the plot: it kept no list to tell. The cast also
+    // makes sure this isn't called from QObject dtor when QCustomPlot is already destructed (happens
+    // when the legend is not in any layout and thus QObject-child of QCustomPlot).
+    if (!plotGone() && qobject_cast<QCustomPlot*>(mParentPlot))
         mParentPlot->legendRemoved(this);
 }
 
@@ -1206,6 +1206,10 @@ void QCPLegend::removeItem(const QCPHandle<QCPLegendItem>& itemHandle)
         qcp::reportMisuse(Q_FUNC_INFO, "the legend item is not in this legend");
         return;
     }
+    // The row's destroyed() reaches a slot, which may delete the plot: the re-wrap needs one, and
+    // the legend went with it (see QCPLayerable::plotGone).
+    if (plotGone())
+        return;
     setFillOrder(fillOrder(), true); // gets rid of empty cell by reordering
 }
 
@@ -1221,6 +1225,10 @@ void QCPLegend::clearItems()
             QCP_CHECK(removeAt(i), "the legend cannot remove a row it holds"); // don't use removeItem() because it would unnecessarily reorder the whole
                          // legend for each item
     }
+    // A row's destroyed() reaches a slot while this runs, and that slot may delete the plot: there
+    // is no legend left to rewrap (see QCPLayerable::plotGone).
+    if (plotGone())
+        return;
     setFillOrder(fillOrder(),
                  true); // get rid of empty cells by reordering once after all items are removed
 }

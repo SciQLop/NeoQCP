@@ -64,6 +64,9 @@ QCPAxisBase::QCPAxisBase(QCPArea* area, Qt::Orientation orientation)
 QCPAxisBase::~QCPAxisBase()
 {
     beginTeardown();
+    // Out of the plot's children: detachLinks below reaches a slot that may delete the plot, whose
+    // own teardown would otherwise free this axis a second time (see QCPTeardown).
+    setParent(nullptr);
     // The followers' systems report the lost link from inside detachLinks, while this axis is still
     // a QObject a slot can name: asking for its removal there is not a mistake.
     detachLinks();

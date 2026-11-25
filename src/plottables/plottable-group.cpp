@@ -68,9 +68,19 @@ QCPPlottableGroup::QCPPlottableGroup(QCustomPlot* parentPlot, const QString& nam
 QCPPlottableGroup::~QCPPlottableGroup()
 {
     beginTeardown();
+    // Out of the plot's children: the row below reaches a slot that may delete the plot, whose own
+    // teardown would otherwise free this group a second time (see QCPTeardown).
+    setParent(nullptr);
+    // The row below reaches a slot that may delete the plot: a guarded pointer is what tells, and
+    // the group is no layerable, so it keeps its own (see QCPLayerable::plotGone).
+    const QPointer<QCustomPlot> plot(mParentPlot);
     mParentPlot->mPlottableGroups.removeOne(this);
     if (mLegendRow && mLegendRow->parentLegend())
         mLegendRow->parentLegend()->removeItem(QCPHandle<QCPLegendItem>(mLegendRow.data()));
+    // The row's destroyed() reaches a slot while this destructor runs, and that slot may delete the
+    // plot: the members went with it, so none of them is left to detach.
+    if (!plot)
+        return;
     for (auto* member : membersRaw())
         detach(member, true);
 }

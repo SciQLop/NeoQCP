@@ -822,6 +822,9 @@ QCPColorMap::QCPColorMap(const QCPColorMapData& data) : QCPColorMap()
 QCPColorMap::~QCPColorMap()
 {
     beginTeardown();
+    // Out of the plot's children: dropping the data reaches a slot that may delete the plot, whose
+    // own teardown would otherwise free this plottable a second time (see QCPTeardown).
+    setParent(nullptr);
     mMapData->mOwner = nullptr;
     delete mMapData;
 }

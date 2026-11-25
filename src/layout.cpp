@@ -821,13 +821,19 @@ bool QCPLayout::remove(const QCPHandle<QCPLayoutElement>& elementHandle)
 */
 void QCPLayout::clear()
 {
+    // The plot may be gone already (a slot a destructor above ran deleted it): then nothing here
+    // delivers, and no element is handed back to it (see QCPLayerable::plotGone).
+    (void)plotGone();
     const QCPEmissionScope scope(mParentPlot);
     for (int i = elementCount() - 1; i >= 0; --i)
     {
         if (elementAt(i))
             QCP_CHECK(removeAt(i), "the layout cannot remove an element it holds");
     }
-    simplify();
+    // A removed element's slot may have deleted the plot: there is no layout left to tidy (see
+    // QCPLayerable::plotGone).
+    if (!plotGone())
+        simplify();
 }
 
 /*!
@@ -985,8 +991,11 @@ bool QCPLayout::release(QCPLayoutElement* element)
     released->mParentLayout = nullptr;
     released->setParentLayerable(nullptr);
     // The plot keeps what no layout holds: an element between two cells is never an orphan. A
-    // dying element is the exception: the plot's own teardown would free it a second time.
-    released->setParent(element->isBeingDestroyed() ? nullptr : mParentPlot);
+    // dying element is the exception: the plot's own teardown would free it a second time. So is a
+    // layout whose plot a slot just deleted, this detach running in a destructor (see
+    // QCPLayerable::plotGone).
+    const bool noPlot = element->isBeingDestroyed() || plotGone();
+    released->setParent(noPlot ? nullptr : mParentPlot);
     elementLeft(released);
     return true;
 }

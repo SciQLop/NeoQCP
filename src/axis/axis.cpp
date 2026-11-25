@@ -750,12 +750,17 @@ QCPAxis::~QCPAxis()
     setParent(nullptr);
     // Before the parts the link's users would reach through: a detach refreshes and dirties them.
     detachLinks();
-    if (mParentPlot)
-        if (auto* grl = mParentPlot->gridRhiLayerIfExists())
-            grl->unregisterAxis(this);
-    // removeAxis() unlists before it deletes, so only an axis still on its rect leaves it here.
-    if (QCPAxisRect* rect = axisRect(); rect && rect->axesRaw().contains(this))
-        QCP_CHECK(rect->unlistAxis(this), "the axis cannot leave the rect it belongs to");
+    // A slot detachLinks() ran may have deleted the plot: its grid layer and the rect went with it,
+    // and there is nothing left to unlist (see QCPLayerable::plotGone).
+    if (!plotGone())
+    {
+        if (mParentPlot)
+            if (auto* grl = mParentPlot->gridRhiLayerIfExists())
+                grl->unregisterAxis(this);
+        // removeAxis() unlists before it deletes, so only an axis still on its rect leaves it here.
+        if (QCPAxisRect* rect = axisRect(); rect && rect->axesRaw().contains(this))
+            QCP_CHECK(rect->unlistAxis(this), "the axis cannot leave the rect it belongs to");
+    }
     delete mAxisPainter;
     delete mGrid.get(); // here rather than in ~QObject, for a better defined deletion order
 }

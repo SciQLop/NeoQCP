@@ -186,6 +186,8 @@ protected:
 
 private:
     void detachFromSystem(QCPCoordinateSystem* system);
+    //! The part of detachFromSystem() that reads only \a system: safe once a slot deleted this area.
+    static void detachSystemPlottables(QCPCoordinateSystem* system);
     //! Drops the systems a direct `delete` left behind as null pointers.
     void pruneSystems() const;
     // The systems raw: QCPAxisBase::plottables walks them per axis, so it reads this one (K8).

@@ -377,11 +377,14 @@ QCPPolarAxisRadial::~QCPPolarAxisRadial()
     setParent(nullptr);
     // axisRemoved below reaches user slots with this axis still in the area's list: asking for its
     // removal again is not a mistake, it is the removal that is running.
-    if (polarArea())
+    if (QCPPolarArea* area = polarArea())
     {
-        // The systems that map through it go while it still exists.
-        polarArea()->axisRemoved(this);
-        polarArea()->mRadialAxes.removeOne(this);
+        // The systems that map through it go while it still exists. A slot axisRemoved() runs may
+        // have deleted the plot, and the area with it: then this axis left its list already (see
+        // QCPLayerable::plotGone).
+        area->axisRemoved(this);
+        if (!plotGone())
+            area->mRadialAxes.removeOne(this);
     }
 }
 
