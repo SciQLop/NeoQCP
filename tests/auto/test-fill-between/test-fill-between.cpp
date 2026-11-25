@@ -229,7 +229,9 @@ void TestFillBetween::aFillWhoseLineIsDeletedDrawsNothing()
     QObject::connect(mFirst, &QCPPlottable::selectionChanged, mPlot,
                      [this]
                      {
-                         (void) mPlot->removePlottable(QCPHandle<QCPPlottable>(mSecond));
+                         const int before = mPlot->plottableCount();
+                         mPlot->removePlottable(QCPHandle<QCPPlottable>(mSecond));
+                         QCOMPARE(mPlot->plottableCount(), before - 1);
                          mSecond = nullptr;
                      });
     mFirst->setSelection(QCPDataSelection(QCPDataRange(0, 4)));
@@ -247,7 +249,9 @@ void TestFillBetween::aFillDrawsAgainWhenSetLinesNamesLiveLines()
     const QCPHandle<QCPFillBetween> fill = mPlot->axisRect()->fillBetween(
         QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond), greenAbove());
     QVERIFY(fill);
-    (void) mPlot->removePlottable(QCPHandle<QCPPlottable>(mSecond));
+    const int plottables = mPlot->plottableCount();
+    mPlot->removePlottable(QCPHandle<QCPPlottable>(mSecond));
+    QCOMPARE(mPlot->plottableCount(), plottables - 1);
     mSecond = nullptr;
     mPlot->replot();
     QVERIFY2(!isGreen(pixelAt(rendered(*mPlot), *mPlot->xAxis, *mPlot->yAxis, 0.5, 0.4)),
