@@ -282,8 +282,9 @@ void TestWaterfall::getValueRangeSignDomain()
 
     const QCPRange valueRange = wf->getValueRange(found, QCP::sdNegative);
     QVERIFY(!found);
-    // No negative value: the domain ends where the positive one starts.
-    QCOMPARE(valueRange.upper, posRange.lower);
+    // The offsets spread the domain over [7, 23], above zero: the negative domain holds nothing, and
+    // an empty range says so instead of the [0, 7] a reversed pair would normalize to.
+    QCOMPARE(valueRange, QCPRange());
 }
 
 void TestWaterfall::drawDoesNotCrash()

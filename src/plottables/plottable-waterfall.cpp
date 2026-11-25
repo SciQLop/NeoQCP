@@ -311,6 +311,10 @@ QCPRange QCPWaterfallGraph::getValueRange(bool& foundRange,
 
     if (inSignDomain == QCP::sdPositive) lo = qMax(lo, 0.0);
     if (inSignDomain == QCP::sdNegative) hi = qMin(hi, 0.0);
-    foundRange = (lo < hi);
+    // The domain asked for may hold nothing, as the adapter's own valueRange says: an empty range,
+    // not a reversed pair QCPRange would silently normalize into a real one.
+    if (!(lo < hi))
+        return QCPRange();
+    foundRange = true;
     return QCPRange(lo, hi);
 }
