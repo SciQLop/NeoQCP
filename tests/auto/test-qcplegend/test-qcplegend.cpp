@@ -574,3 +574,23 @@ void TestQCPLegend::aTitleSetOnAPlotlessLegendEmitsOnceAndOnlyOnce()
     QVERIFY(legend->titleElement());
     QCOMPARE(changed.count(), 1);
 }
+
+void TestQCPLegend::aTitleTravelsWithATakenLegend()
+{
+  QCustomPlot other;
+  QCPLegend* const moved = mPlot->legend.get();
+  moved->setTitle(QStringLiteral("Title"));
+  const auto title = moved->titleElement();
+  QVERIFY(title);
+
+  auto taken = mPlot->axisRect()->insetLayout()->take(QCPHandle<QCPLayoutElement>(moved));
+  QVERIFY(taken);
+  QVERIFY(!taken->parentPlot());
+  QVERIFY2(!title->parentPlot(), "the title stayed on the plot the legend left");
+
+  QVERIFY(other.axisRect()->insetLayout()->addElement(std::move(taken),
+                                                      Qt::AlignTop | Qt::AlignLeft));
+  QCOMPARE(moved->title(), QStringLiteral("Title"));
+  QCOMPARE(title->parentPlot().get(), &other);
+  QCOMPARE(title->layer().get(), other.layer(QStringLiteral("legend")).get());
+}

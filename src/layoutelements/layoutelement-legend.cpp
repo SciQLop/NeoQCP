@@ -1263,6 +1263,9 @@ void QCPLegend::announceTitle()
 void QCPLegend::makeTitle(const QString& text)
 {
     mTitle = new QCPTextElement(mParentPlot);
+    // The legend owns its title: leaveThePlot() reaches the layerables among its QObject children,
+    // so a legend taken to another plot takes its title along.
+    mTitle->setParent(this);
     mTitle->setParentLayerable(this);
     if (layer())
         mTitle->setLayer(layer());
@@ -1500,6 +1503,10 @@ QCP::Interaction QCPLegendItem::selectionCategory() const
 /* inherits documentation from base class */
 void QCPLegend::parentPlotInitialized(QCustomPlot* parentPlot)
 {
+    // The title left with the legend; it joins the new plot before the base class sets the
+    // legend's layer, whose layerChanged connection reaches the title.
+    if (parentPlot && mTitle && !mTitle->parentPlot())
+        mTitle->initializeParentPlot(parentPlot);
     QCPLayoutGrid::parentPlotInitialized(parentPlot);
     // A legend comes back where a fresh one lands, its rows with it.
     if (parentPlot)

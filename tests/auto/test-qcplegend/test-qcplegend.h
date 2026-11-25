@@ -36,6 +36,7 @@ private slots:
   void aDeletedLegendTakesItsTitle();
   void aTitleAfterAnApplicationFontChangeStaysScaled();
   void aTitleSetOnAPlotlessLegendEmitsOnceAndOnlyOnce();
+  void aTitleTravelsWithATakenLegend();
   
 private:
   QCustomPlot *mPlot;
