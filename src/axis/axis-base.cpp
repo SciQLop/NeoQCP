@@ -63,6 +63,9 @@ QCPAxisBase::QCPAxisBase(QCPArea* area, Qt::Orientation orientation)
 
 QCPAxisBase::~QCPAxisBase()
 {
+    beginTeardown();
+    // The followers' systems report the lost link from inside detachLinks, while this axis is still
+    // a QObject a slot can name: asking for its removal there is not a mistake.
     detachLinks();
 }
 

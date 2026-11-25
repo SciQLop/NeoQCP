@@ -200,6 +200,208 @@ EXCEPTIONS = (
 )
 
 
+# -------------------------------------------------------------------------------------------
+# The teardown rule
+#
+# A class deriving, directly or not, from QCPLayerable, QCPLayer, QCPBarsGroup or
+# QCPPlottableGroup runs user slots while it is destroyed: every one of its destructors starts with
+# beginTeardown(), once, or carries a comment saying it runs nothing. And every concrete type the
+# user can make has a row in the teardown table, so the table keeps reaching the windows it claims.
+
+TEARDOWN_ROOTS = ("QCPLayerable", "QCPLayer", "QCPBarsGroup", "QCPPlottableGroup")
+TEARDOWN_MARKER = "runs no user code"
+TEARDOWN_TABLE = "tests/auto/test-teardown/test-teardown.cpp"
+
+# Types no row can build on its own, each with the reason the table still reaches it (or does not
+# need to). A type missing from both the table and this list is a finding.
+TEARDOWN_EXCLUDED = (
+    ("QCPLayerable", "an abstract base: never built on its own"),
+    ("QCPLayoutElement", "an abstract base: its concrete layouts have rows"),
+    ("QCPPlottable", "an abstract base: every concrete plottable has a row"),
+    ("QCPColorMapped", "an abstract base: the colour-mapped rows hook the scale it lets go"),
+    ("QCPAxisBase", "an abstract base: the QCPAxis row covers the family"),
+    ("QCPArea", "an abstract base: the QCPPolarArea row covers it"),
+    ("QCPLine", "abstract, draw() stays pure: no type to build"),
+    ("QCPSpanItem", "the base of the span items: the QCPItemSpan and QCPItemRSpan rows cover it"),
+    ("QCPItem", "the base of every item: each concrete item has a row"),
+    ("QCPLayout", "the base of the layout parts: the concrete layouts have rows"),
+    ("QCPGrid", "its axis makes and deletes it: the QCPAxis row's slot runs in that deletion"),
+    ("QCPOverlay", "the plot makes and deletes it: no public removal of its own"),
+    ("QCPSelectionRect", "the plot makes and deletes it (setSelectionRect)"),
+    ("QCPItemCreationState", "the plot's creation-mode helper: never built by the user"),
+    ("QCPColorScaleAxisRectPrivate", "the colour scale's private bar: deleted with the scale"),
+    ("QCPPolarAxisAngular", "no public removal: it dies with its area, as the table notes"),
+    ("QCPPolarGrid", "its angular axis deletes it"),
+    ("QCPLegendItem", "the base of the legend rows: the QCPLegend row clears them"),
+    ("QCPPlottableLegendItem", "made and cleared by the QCPLegend row"),
+    ("QCPGroupLegendItem", "made and cleared by the QCPLegend row"),
+    ("QCPIntervalsLegendItem", "made and cleared by the QCPLegend row"),
+    ("QCPPlottableGroupLegendItem", "made and cleared by the QCPLegend row"),
+)
+
+TEARDOWN_SELF_TEST = (
+    ("X::~X()\n{\n    beginTeardown();\n    leave();\n}", True),
+    ("X::~X()\n{\n    // Runs no user code.\n    delete mData;\n}", True),
+    ("X::~X()\n{\n    delete mData;\n}", False),
+    ("X::~X() { }", True),
+    ("X::~X() = default;", True),
+    ("X::~X()\n{\n    beginTeardown();\n    beginTeardown();\n}", False),
+    ("X::~X()\n{\n    // the group's membersChanged reaches a slot\n    beginTeardown();\n}", True),
+    ("X::~X()\n{\n    // the table covers this one\n    delete mData;\n}", False),
+)
+
+
+def mask(text):
+    """\a text with comments and literal contents blanked, same length: braces in a literal or a
+    comment no longer count, and an offset in the mask is the same offset in the text."""
+    out = list(text)
+    index = 0
+    size = len(text)
+    while index < size:
+        if text.startswith("//", index):
+            end = text.find("\n", index)
+            end = size if end < 0 else end
+            out[index:end] = [" "] * (end - index)
+            index = end
+        elif text.startswith("/*", index):
+            end = text.find("*/", index + 2)
+            end = size if end < 0 else end + 2
+            for i in range(index, end):
+                if out[i] != "\n":
+                    out[i] = " "
+            index = end
+        elif text[index] in "\"'":
+            quote = text[index]
+            index += 1
+            while index < size and text[index] != quote:
+                if text[index] == "\\":
+                    index += 1
+                if index < size and text[index] != "\n":
+                    out[index] = " "
+                index += 1
+            index += 1
+        else:
+            index += 1
+    return "".join(out)
+
+
+def teardown_problem(snippet):
+    """None when the destructor in \a snippet follows the rule, else what is wrong."""
+    opening = snippet.find("{")
+    if opening < 0:
+        return None  # = default, = delete, or a declaration
+    masked = mask(snippet)
+    depth = 0
+    closing = None
+    for index in range(opening, len(masked)):
+        if masked[index] == "{":
+            depth += 1
+        elif masked[index] == "}":
+            depth -= 1
+            if depth == 0:
+                closing = index
+                break
+    if closing is None:
+        return "the destructor body does not close"
+    body = snippet[opening + 1 : closing]
+    code = masked[opening + 1 : closing]
+    statements = [line.strip() for line in code.splitlines() if line.strip()]
+    calls = code.count("beginTeardown")
+    if not statements:
+        return None  # an empty destructor runs nothing
+    if statements[0] == "beginTeardown();":
+        return None if calls == 1 else "beginTeardown() is called more than once"
+    if calls:
+        return "beginTeardown() is not the first statement"
+    first = next(index for index, line in enumerate(code.splitlines()) if line.strip())
+    prefix = "\n".join(body.splitlines()[:first])
+    if TEARDOWN_MARKER in prefix.lower():
+        return None
+    return "its first statement is not beginTeardown()"
+
+
+def class_bases(root):
+    bases = {}
+    for path in sorted((root / "src").rglob("*.h")):
+        text = path.read_text()
+        for match in re.finditer(
+            r"class\s+(?:QCP_LIB_DECL\s+)?(\w+)\s*(?:final\s*)?:\s*([^{]*?)\{", text, re.S
+        ):
+            found = re.findall(
+                r"(?:public|protected|private)\s+(?:virtual\s+)?(QCP\w+)", match.group(2)
+            )
+            if found:
+                bases[match.group(1)] = found
+    return bases
+
+
+def teardown_family(root):
+    bases = class_bases(root)
+    family = set(TEARDOWN_ROOTS)
+    grew = True
+    while grew:
+        grew = False
+        for cls, parents in bases.items():
+            if cls not in family and any(parent in family for parent in parents):
+                family.add(cls)
+                grew = True
+    return family
+
+
+def destructors(root, family):
+    for path in sorted((root / "src").rglob("*.cpp")):
+        text = path.read_text()
+        masked = mask(text)
+        for match in re.finditer(r"\b(\w+)::~(\w+)\(\)", masked):
+            cls = match.group(2)
+            if match.group(1) != cls or cls not in family:
+                continue
+            opening = masked.find("{", match.end())
+            semicolon = masked.find(";", match.end())
+            if opening < 0 or (0 <= semicolon < opening):
+                continue  # a declaration, = default or = delete
+            depth = 0
+            closing = None
+            for index in range(opening, len(masked)):
+                if masked[index] == "{":
+                    depth += 1
+                elif masked[index] == "}":
+                    depth -= 1
+                    if depth == 0:
+                        closing = index
+                        break
+            if closing is None:
+                continue
+            line = text.count("\n", 0, match.start()) + 1
+            yield path.relative_to(root).as_posix(), line, cls, text[match.start() : closing + 1]
+
+
+def teardown_findings(root):
+    family = teardown_family(root)
+    found = []
+    for relative, line, cls, snippet in destructors(root, family):
+        problem = teardown_problem(snippet)
+        if problem:
+            found.append(f"{relative}:{line}: ~{cls}(): {problem}")
+    table = (root / TEARDOWN_TABLE).read_text()
+    named = set()
+    for name in re.findall(r"\{\s*QStringLiteral\(\"([^\"]+)\"\),", table):
+        if "::" not in name:  # a row name, not a path name
+            named.update(re.findall(r"QCP\w+", name))
+    excluded = dict(TEARDOWN_EXCLUDED)
+    for cls in sorted(family - named - set(excluded)):
+        found.append(f"{TEARDOWN_TABLE}: {cls} has no row in the teardown table")
+    return found
+
+
+def teardown_self_test():
+    return [
+        f"{snippet!r}: expected {expected}, got {teardown_problem(snippet) is None}"
+        for snippet, expected in TEARDOWN_SELF_TEST
+        if (teardown_problem(snippet) is None) is not expected
+    ]
+
+
 def sources(root):
     for name in ROOTS:
         for path in sorted((root / name).rglob("*")):
@@ -300,19 +502,35 @@ def self_test():
         for text, expected in JOIN_TEST
         if len(list(statements(text))) != expected
     ]
+    failed += teardown_self_test()
     print("\n".join(failed))
-    print(f"{len(failed)} of {len(SELF_TEST) + len(JOIN_TEST)} self-test line(s) wrong")
+    print(
+        f"{len(failed)} of "
+        f"{len(SELF_TEST) + len(JOIN_TEST) + len(TEARDOWN_SELF_TEST)} self-test line(s) wrong"
+    )
     return 1 if failed else 0
 
 
 def main(argv):
     if len(argv) > 1 and argv[1] == "--self-test":
         return self_test()
+    if len(argv) > 1 and argv[1] == "--teardown":
+        failures = teardown_self_test()
+        print("\n".join(failures))
+        print(f"{len(failures)} of {len(TEARDOWN_SELF_TEST)} teardown self-test line(s) wrong")
+        root = Path(argv[2] if len(argv) > 2 else ".")
+        found = teardown_findings(root)
+        print("\n".join(found))
+        print(f"{len(found)} teardown finding(s) in src and the table")
+        return 1 if found or failures else 0
     root = Path(argv[1] if len(argv) > 1 else ".")
     found = list(hits(root))
     print("\n".join(found))
     print(f"{len(found)} 2.x idiom(s) in {', '.join(ROOTS)}")
-    return 1 if found else 0
+    teardown = teardown_findings(root)
+    print("\n".join(teardown))
+    print(f"{len(teardown)} teardown finding(s) in src and the table")
+    return 1 if found or teardown else 0
 
 
 if __name__ == "__main__":
