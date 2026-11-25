@@ -912,7 +912,7 @@ const std::vector<Row>& teardownRows()
                   return QString();
               };
           },
-          DuringLibraryRemoval },
+          DuringLibraryRemoval | DuringPlotDeletion },
         { QStringLiteral("QCPBarsGroup"),
           { "QCPHandle::remove" },
           true,
