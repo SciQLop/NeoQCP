@@ -880,19 +880,28 @@ const std::vector<Row>& teardownRows()
           0 },
         { QStringLiteral("QCPPlottableGroup"),
           { "QCustomPlot::removePlottableGroup", "QCPHandle::remove" },
-          false,
+          true,
           [](QCustomPlot& plot, Scene& scene)
           {
               const auto group = plot.addPlottableGroup(QStringLiteral("g"));
-              // A member: ~QCPPlottableGroup detaches it silently (detach() disconnects and
-              // clears the list; only removeMember() reports). Its destructor therefore reaches no
-              // slot, and the row proves the removal paths stay quiet while it detaches members.
+              // A member, so the group has a legend row: ~QCPPlottableGroup removes that row before
+              // it detaches the member, and the row's destroyed() reaches a slot while the group is
+              // still alive and its own destructor has started. The detach is silent.
               group->addMember(QCPHandle<QCPPlottable>(plot.add<QCPGraph>().get()));
               scene.object = group.get();
               scene.paths = {
                   { QStringLiteral("QCustomPlot::removePlottableGroup"),
                     [&plot, group] { plot.removePlottableGroup(group); } },
                   { QStringLiteral("QCPHandle::remove"), [group] { group.remove(); } },
+              };
+              QCPPlottableGroupLegendItem* row = nullptr;
+              if (QCPLegend* const legend = plot.legend)
+                  for (int i = 0; i < legend->itemCount() && !row; ++i)
+                      row = qobject_cast<QCPPlottableGroupLegendItem*>(legend->item(i).get());
+              scene.onDeath = [row](Hook& hook)
+              {
+                  if (row)
+                      hook.on(row, &QObject::destroyed);
               };
               scene.removeThroughTheLibrary = [&plot, group] { plot.removePlottableGroup(group); };
               scene.complaint = [&plot](const QString&, bool)
@@ -903,7 +912,7 @@ const std::vector<Row>& teardownRows()
                   return QString();
               };
           },
-          0 },
+          DuringLibraryRemoval },
         { QStringLiteral("QCPBarsGroup"),
           { "QCPHandle::remove" },
           true,
