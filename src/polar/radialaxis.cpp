@@ -371,6 +371,9 @@ QCPPolarAxisRadial::QCPPolarAxisRadial(QCPPolarArea* area)
 */
 QCPPolarAxisRadial::~QCPPolarAxisRadial()
 {
+    // axisRemoved below reaches user slots with this axis still in the area's list: asking for its
+    // removal again is not a mistake, it is the removal that is running.
+    mBeingDestroyed = true;
     if (polarArea())
     {
         // The systems that map through it go while it still exists.

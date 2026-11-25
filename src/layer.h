@@ -327,6 +327,10 @@ public:
     // would otherwise steal clicks from the legend/plottables below.
     [[nodiscard]] bool mouseTransparent() const { return mMouseTransparent; }
 
+    //! Whether this object's destructor has started. A slot it runs then must not free it again,
+    //! nor report a removal it already made: the object is on its way out, not misused.
+    [[nodiscard]] bool isBeingDestroyed() const { return mBeingDestroyed; }
+
     // setters:
     void setVisible(bool on);
     void setLayer(const QCPHandle<QCPLayer>& layer);
@@ -365,6 +369,9 @@ protected:
     QCPLayer* mLayer;
     bool mAntialiased;
     bool mMouseTransparent = false;
+    //! Set first by a destructor that runs user slots, so a slot that frees this object again
+    //! is refused instead of freeing it twice.
+    bool mBeingDestroyed = false;
 
     // introduced virtual methods:
     virtual void parentPlotInitialized(QCustomPlot* parentPlot);

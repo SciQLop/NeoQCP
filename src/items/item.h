@@ -512,9 +512,6 @@ protected:
     }
 
     // non-virtual methods:
-    //! True while the destructor runs: a removal a slot asks for during it is no mistake, the item
-    //! being already unlisted.
-    [[nodiscard]] bool isBeingDestroyed() const { return mDetachingAnchors; }
     [[nodiscard]] double rectDistance(const QRectF& rect, const QPointF& pos, bool filledRect) const;
     [[nodiscard]] QCPItemPosition* createPosition(const QString& name);
     [[nodiscard]] QCPItemAnchor* createAnchor(const QString& name, std::function<QCP::Position()> where);

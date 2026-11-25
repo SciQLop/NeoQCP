@@ -281,8 +281,7 @@ public:
 
     // getters:
     //! True while the destructor runs: a removal a slot asks for during it is no mistake, the axis
-    //! being already unlisted.
-    [[nodiscard]] bool isBeingDestroyed() const { return mBeingDestroyed; }
+    //! being already unlisted. \see QCPLayerable::isBeingDestroyed()
     AxisType axisType() const { return mAxisType; }
 
     // Out of line: it reads the base's area pointer, and the rect type is complete in the .cpp.
@@ -557,8 +556,6 @@ protected:
 
 private:
     Q_DISABLE_COPY_MOVE(QCPAxis)
-    //! Set first in ~QCPAxis: its grid's destroyed() slot may ask for the axis to be removed.
-    bool mBeingDestroyed = false;
     double linkedCoordToPixel(double value) const;
     double linkedPixelToCoord(double value) const;
 

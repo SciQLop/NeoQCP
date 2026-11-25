@@ -458,3 +458,44 @@ void TestMisuse::removingAnAxisMidDeletionKeepsQuiet()
     QCOMPARE(test_misuse::calls.size(), size_t(0));
     QCOMPARE(plot.axisRect()->axisCount(QCPAxis::atBottom), 0);
 }
+
+void TestMisuse::removingAGroupMemberMidDeletionKeepsQuiet()
+{
+    QCustomPlot plot;
+    QCPPlottableGroup* const group = plot.addPlottableGroup(QStringLiteral("g"));
+    QCPGraph* const member = plot.addGraph();
+    group->addMember(QCPHandle<QCPPlottable>(member));
+    // The group hears its member go from inside the member's destructor, when the plot has already
+    // taken it out of the group: asking for that removal again is not a mistake.
+    connect(
+        group, &QCPPlottableGroup::membersChanged, &plot,
+        [&] { group->removeMember(QCPHandle<QCPPlottable>(member)); }, Qt::SingleShotConnection);
+
+    delete member;
+
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+    QCOMPARE(group->members().size(), 0);
+}
+
+void TestMisuse::removingARadialAxisMidDeletionKeepsQuiet()
+{
+    QCustomPlot plot;
+    auto area = plot.add<QCPPolarArea>(1, 0);
+    QVERIFY(area);
+    const auto axis = area->radialAxis(0);
+    QVERIFY(axis);
+    // A graph draws through the radial axis: its system goes as the axis leaves, and the system's
+    // destructor reaches a slot while the axis is still in the area's list and going away.
+    const auto graph = area.add<QCPPolarGraph>(std::vector<double> { 0, 90, 180 },
+                                              std::vector<double> { 1, 2, 1 });
+    QVERIFY(graph);
+    const auto system = graph->system();
+    QVERIFY(system);
+    connect(system.get(), &QObject::destroyed, &plot,
+            [&] { area->removeRadialAxis(QCPHandle<QCPPolarAxisRadial>(axis.get())); });
+
+    area->removeRadialAxis(axis);
+
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+    QCOMPARE(area->radialAxisCount(), 0);
+}

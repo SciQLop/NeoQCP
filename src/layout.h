@@ -115,7 +115,7 @@ public:
 
     //! Whether this element's destructor has started: a slot that runs there must not free it again,
     //! and qcp::detail::removeObject() is the one place that asks before a plain delete.
-    [[nodiscard]] bool isBeingDestroyed() const { return mBeingDestroyed; }
+    //! \see QCPLayerable::isBeingDestroyed()
 
     // setters:
     void setOuterRect(const QRect& rect);
@@ -160,8 +160,6 @@ protected:
     QCP::MarginSides mAutoMargins;
     // One alignment group per side, in the order of alignmentSlot(): left, right, top, bottom.
     std::array<QPointer<QCPAlignmentGroup>, 4> mAlignmentGroups;
-    //! Set by a destructor that runs user slots, so a slot that deletes this element is refused.
-    bool mBeingDestroyed = false;
 
     //! Detaches \a element from the layout that holds it, leaving it to the plot: a move between
     //! cells releases first, then the new layout adopts. A layout being destroyed lets go.

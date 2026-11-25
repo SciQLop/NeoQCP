@@ -41,6 +41,8 @@ private slots:
     void anInsetLeavingKeepsQuietWhenTheFallbackLayersAreGone();
     void removingAnItemMidDeletionKeepsQuiet();
     void removingAnAxisMidDeletionKeepsQuiet();
+    void removingAGroupMemberMidDeletionKeepsQuiet();
+    void removingARadialAxisMidDeletionKeepsQuiet();
 
     void addLayerHandsBackTheLayerItMade();
 };

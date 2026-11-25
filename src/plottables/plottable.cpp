@@ -543,6 +543,9 @@ QCPHandle<QCPArea> QCPPlottable::area() const
 
 QCPPlottable::~QCPPlottable()
 {
+    // The group's membersChanged and the plot's plottableDestroyed reach user slots while this
+    // object is on its way out: asking to remove it again is not a mistake.
+    mBeingDestroyed = true;
     if (mRegisteredPlot)
         leavePlotOnDestruction();
     if (mSelectionDecorator)
