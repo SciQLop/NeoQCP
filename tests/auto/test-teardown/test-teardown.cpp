@@ -56,7 +56,8 @@ struct Hook
     template <typename Sender, typename Signal>
     void on(Sender* sender, Signal signal)
     {
-        const QMetaMethod named = QMetaMethod::fromSignal(signal);
+        if (!QMetaMethod::fromSignal(signal).isValid())
+            qFatal("a row hooked something that is not a signal");
         const QMetaObject* const metaObject = relay->metaObject();
         connections->append(QObject::connect(
             sender, QMetaMethod::fromSignal(signal), relay,
@@ -178,8 +179,11 @@ void buildPlottable(QCustomPlot& plot, Scene& scene)
         = [group](Hook& hook) { hook.on(group.get(), &QCPPlottableGroup::membersChanged); };
 }
 
-// A colour-mapped plottable still counted by a colour scale: the scale's usersChanged is delivered
-// from inside ~QCPColorMapped, so this row dies only if that destructor says it is going first.
+// A colour-mapped plottable still counted by a colour scale. ~QCPColorMapped takes the plottable
+// out of the scale's user list and tells the owning rect to re-measure its margin, and
+// QCPColorScale::usersChanged() is a private function, not a signal: nothing in that body reaches a
+// slot, so the row says so and proves every removal path stays quiet while the base destructor
+// runs.
 template <typename T>
 void buildColourMapped(QCustomPlot& plot, Scene& scene)
 {
@@ -197,7 +201,6 @@ void buildColourMapped(QCustomPlot& plot, Scene& scene)
           [&plot, plottable] { (void)plot.take(QCPHandle<QCPPlottable>(plottable)); } },
         { QStringLiteral("QCustomPlot::clearPlottables"), [&plot] { plot.clearPlottables(); } },
     };
-    scene.onDeath = [scale](Hook& hook) { hook.on(scale, &QCPColorScale::usersChanged); };
     scene.removeThroughTheLibrary
         = [&plot, plottable] { plot.removePlottable(QCPHandle<QCPPlottable>(plottable)); };
     scene.complaint = [&plot](const QString&, bool)
