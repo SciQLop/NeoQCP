@@ -368,9 +368,13 @@ void QCPLegendItem::leaveLegendWhenDestroyed(QObject* subject)
 {
     if (subject)
         connect(subject, &QObject::destroyed, this,
-                [this]
+                [item = QPointer<QCPLegendItem>(this)]
                 {
-                    QCPLegend* const owner = legend();
+                    // A slot the plot's teardown runs may reach this while the row is already
+                    // being destroyed: a null pointer names nothing to remove.
+                    if (!item)
+                        return;
+                    QCPLegend* const owner = item->legend();
                     if (!owner)
                         return;
                     // The plot's own teardown clears every legend: reshaping a legend while the plot
@@ -378,7 +382,7 @@ void QCPLegendItem::leaveLegendWhenDestroyed(QObject* subject)
                     if (QCustomPlot* const plot = owner->parentPlot().get();
                         plot && plot->isBeingDestroyed())
                         return;
-                    owner->removeItem(QCPHandle<QCPLegendItem>(this));
+                    owner->removeItem(QCPHandle<QCPLegendItem>(item.data()));
                 });
 }
 
