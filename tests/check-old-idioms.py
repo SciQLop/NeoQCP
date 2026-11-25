@@ -94,7 +94,7 @@ SELF_TEST = (
     ("graph->setKeyAxis(axis.get());", True),
     ("graph->setKeyAxis(axis);", False),
     ("customPlot->addGraph(customPlot->xAxis.get(), customPlot->yAxis.get());", True),
-    ("customPlot->addLayer(\"overlay\", layer.get());", True),
+    ('customPlot->addLayer("overlay", layer.get());', True),
     ("customPlot->moveLayer(moved.get(), other.get());", True),
     ("customPlot->removePlottableGroup(group.get());", True),
     ("customPlot->hasPlottable(graph.get());", True),
@@ -120,10 +120,16 @@ SELF_TEST = (
     ("grid->setRadialAxis(axis.get());", True),
     ("locator.setPlottable(graph.get());", True),
     ("layout->addElement(0, 0, std::unique_ptr<QCPLayoutElement>(cell.get()));", True),
-    ("layout->addElement(0, 0, std::unique_ptr<QCPLegend>(customPlot->legend.get()));", True),
+    (
+        "layout->addElement(0, 0, std::unique_ptr<QCPLegend>(customPlot->legend.get()));",
+        True,
+    ),
     ("legendRow->addElement(0, 0, customPlot->legend);", False),
     ("legend->addItem(std::unique_ptr<QCPLegendItem>(row.get()));", True),
-    ("layout->addElement(0, 0, std::make_unique<QCPTextElement>(customPlot, \"a\"));", False),
+    (
+        'layout->addElement(0, 0, std::make_unique<QCPTextElement>(customPlot, "a"));',
+        False,
+    ),
     ("layout->remove(cell.get());", True),
     (
         "customPlot->plotLayout()->addElement(\n"
@@ -131,7 +137,7 @@ SELF_TEST = (
         True,
     ),
     (
-        "legend->addItem(\n" "    std::unique_ptr<QCPLegendItem>(row.get()));",
+        "legend->addItem(\n    std::unique_ptr<QCPLegendItem>(row.get()));",
         True,
     ),
     (
@@ -203,34 +209,56 @@ EXCEPTIONS = (
 # -------------------------------------------------------------------------------------------
 # The teardown rule
 #
-# A class deriving, directly or not, from QCPLayerable, QCPLayer, QCPBarsGroup or
-# QCPPlottableGroup runs user slots while it is destroyed: every one of its destructors starts with
-# beginTeardown(), once, or carries a comment saying it runs nothing. And every concrete type the
-# user can make has a row in the teardown table, so the table keeps reaching the windows it claims.
+# A class deriving, directly or not, from QCPTeardown runs user slots while it is destroyed: every
+# one of its destructors starts with beginTeardown(), once, or carries a comment saying it runs
+# nothing. And every concrete type the user can make has a row in the teardown table, so the table
+# keeps reaching the windows it claims.
 
-TEARDOWN_ROOTS = ("QCPLayerable", "QCPLayer", "QCPBarsGroup", "QCPPlottableGroup")
+# Rooted at the base itself, not at the classes that happen to derive from it today: a new class
+# that derives from QCPTeardown directly is reached too.
+TEARDOWN_ROOTS = ("QCPTeardown",)
 TEARDOWN_MARKER = "runs no user code"
 TEARDOWN_TABLE = "tests/auto/test-teardown/test-teardown.cpp"
 
 # Types no row can build on its own, each with the reason the table still reaches it (or does not
 # need to). A type missing from both the table and this list is a finding.
 TEARDOWN_EXCLUDED = (
+    ("QCPTeardown", "the base every window derives from: declared, never built on its own"),
     ("QCPLayerable", "an abstract base: never built on its own"),
     ("QCPLayoutElement", "an abstract base: its concrete layouts have rows"),
     ("QCPPlottable", "an abstract base: every concrete plottable has a row"),
-    ("QCPColorMapped", "an abstract base: the colour-mapped rows hook the scale it lets go"),
+    ("QCPPlottable1D", "the template base of the 1D plottables: each concrete type has a row"),
+    (
+        "QCPColorMapped",
+        "an abstract base: the colour-mapped rows hook the scale it lets go",
+    ),
     ("QCPAxisBase", "an abstract base: the QCPAxis row covers the family"),
     ("QCPArea", "an abstract base: the QCPPolarArea row covers it"),
     ("QCPLine", "abstract, draw() stays pure: no type to build"),
-    ("QCPSpanItem", "the base of the span items: the QCPItemSpan and QCPItemRSpan rows cover it"),
+    (
+        "QCPSpanItem",
+        "the base of the span items: the QCPItemSpan and QCPItemRSpan rows cover it",
+    ),
     ("QCPItem", "the base of every item: each concrete item has a row"),
     ("QCPLayout", "the base of the layout parts: the concrete layouts have rows"),
-    ("QCPGrid", "its axis makes and deletes it: the QCPAxis row's slot runs in that deletion"),
+    (
+        "QCPGrid",
+        "its axis makes and deletes it: the QCPAxis row's slot runs in that deletion",
+    ),
     ("QCPOverlay", "the plot makes and deletes it: no public removal of its own"),
     ("QCPSelectionRect", "the plot makes and deletes it (setSelectionRect)"),
-    ("QCPItemCreationState", "the plot's creation-mode helper: never built by the user"),
-    ("QCPColorScaleAxisRectPrivate", "the colour scale's private bar: deleted with the scale"),
-    ("QCPPolarAxisAngular", "no public removal: it dies with its area, as the table notes"),
+    (
+        "QCPItemCreationState",
+        "the plot's creation-mode helper: never built by the user",
+    ),
+    (
+        "QCPColorScaleAxisRectPrivate",
+        "the colour scale's private bar: deleted with the scale",
+    ),
+    (
+        "QCPPolarAxisAngular",
+        "no public removal: it dies with its area, as the table notes",
+    ),
     ("QCPPolarGrid", "its angular axis deletes it"),
     ("QCPLegendItem", "the base of the legend rows: the QCPLegend row clears them"),
     ("QCPPlottableLegendItem", "made and cleared by the QCPLegend row"),
@@ -246,8 +274,45 @@ TEARDOWN_SELF_TEST = (
     ("X::~X() { }", True),
     ("X::~X() = default;", True),
     ("X::~X()\n{\n    beginTeardown();\n    beginTeardown();\n}", False),
-    ("X::~X()\n{\n    // the group's membersChanged reaches a slot\n    beginTeardown();\n}", True),
+    (
+        "X::~X()\n{\n    // the group's membersChanged reaches a slot\n    beginTeardown();\n}",
+        True,
+    ),
     ("X::~X()\n{\n    // the table covers this one\n    delete mData;\n}", False),
+)
+
+# The rule as a whole on a class whose base is a template: the family reaches QCPBars through
+# QCPPlottable1D's default argument, and the destructor it finds is the one QCPBars declares. A
+# missing beginTeardown() is a finding, a present one is not.
+TEARDOWN_FAMILY_SELF_TEST = (
+    (
+        "class QCPPlottable : public QCPTeardown\n"
+        "{\n"
+        "};\n"
+        "template <class DataType, class Base = QCPPlottable>\n"
+        "class QCPPlottable1D : public Base\n"
+        "{\n"
+        "};\n"
+        "class QCPBars : public QCPPlottable1D<QCPBarsData>\n"
+        "{\n"
+        "};\n",
+        "QCPBars::~QCPBars()\n{\n    delete mData;\n}",
+        True,
+    ),
+    (
+        "class QCPPlottable : public QCPTeardown\n"
+        "{\n"
+        "};\n"
+        "template <class DataType, class Base = QCPPlottable>\n"
+        "class QCPPlottable1D : public Base\n"
+        "{\n"
+        "};\n"
+        "class QCPBars : public QCPPlottable1D<QCPBarsData>\n"
+        "{\n"
+        "};\n",
+        "QCPBars::~QCPBars()\n{\n    beginTeardown();\n    delete mData;\n}",
+        False,
+    ),
 )
 
 
@@ -320,23 +385,72 @@ def teardown_problem(snippet):
     return "its first statement is not beginTeardown()"
 
 
-def class_bases(root):
+def declared_defaults(text, start):
+    """{parameter: default} for the template header that declares the class at \a start.
+
+    A class whose base is a template parameter derives from that parameter's default:
+    QCPPlottable1D<DataType, Base = QCPPlottable> is a QCPPlottable, so the family below reaches
+    QCPBars, QCPCurve, QCPFinancial, QCPStatisticalBox and QCPPolarGraph through it.
+    """
+    head = text[:start]
+    keyword = head.rfind("template")
+    if keyword < 0:
+        return {}
+    opening = head.find("<", keyword)
+    if opening < 0:
+        return {}
+    depth = 0
+    closing = None
+    for index in range(opening, len(head)):
+        if head[index] == "<":
+            depth += 1
+        elif head[index] == ">":
+            depth -= 1
+            if depth == 0:
+                closing = index
+                break
+    if closing is None:
+        return {}
+    between = re.sub(r"//[^\n]*|/\*.*?\*/", "", head[closing + 1 :], flags=re.S)
+    if between.strip():
+        return {}  # that template header belongs to something else
+    return dict(re.findall(r"(\w+)\s*=\s*(QCP\w+)", head[opening:closing]))
+
+
+def bases_in(text):
+    """{class: bases} for the classes \a text declares: a template parameter counts as the base it
+    defaults to."""
     bases = {}
-    for path in sorted((root / "src").rglob("*.h")):
-        text = path.read_text()
-        for match in re.finditer(
-            r"class\s+(?:QCP_LIB_DECL\s+)?(\w+)\s*(?:final\s*)?:\s*([^{]*?)\{", text, re.S
-        ):
-            found = re.findall(
-                r"(?:public|protected|private)\s+(?:virtual\s+)?(QCP\w+)", match.group(2)
-            )
-            if found:
-                bases[match.group(1)] = found
+    for match in re.finditer(
+        r"class\s+(?:QCP_LIB_DECL\s+)?(\w+)\s*(?:final\s*)?:\s*([^{]*?)\{",
+        text,
+        re.S,
+    ):
+        declared = match.group(2)
+        defaults = declared_defaults(text, match.start())
+        found = re.findall(
+            r"(?:public|protected|private)\s+(?:virtual\s+)?(QCP\w+)",
+            declared,
+        )
+        found += [
+            defaults[name]
+            for name in re.findall(r"(?:public|protected|private)\s+(?:virtual\s+)?(\w+)", declared)
+            if name in defaults
+        ]
+        if found:
+            bases[match.group(1)] = found
     return bases
 
 
-def teardown_family(root):
-    bases = class_bases(root)
+def class_bases(root):
+    bases = {}
+    for path in sorted((root / "src").rglob("*.h")):
+        bases.update(bases_in(path.read_text()))
+    return bases
+
+
+def family_of(bases):
+    """Every class that derives, directly or not, from a root, given {class: bases}."""
     family = set(TEARDOWN_ROOTS)
     grew = True
     while grew:
@@ -348,32 +462,43 @@ def teardown_family(root):
     return family
 
 
+def teardown_family(root):
+    return family_of(class_bases(root))
+
+
+def destructors_in(text, family):
+    """(line, class, its body) for every destructor \a text defines, of a class in \a family."""
+    masked = mask(text)
+    for match in re.finditer(r"\b(\w+)::~(\w+)\(\)", masked):
+        cls = match.group(2)
+        if match.group(1) != cls or cls not in family:
+            continue
+        opening = masked.find("{", match.end())
+        semicolon = masked.find(";", match.end())
+        if opening < 0 or (0 <= semicolon < opening):
+            continue  # a declaration, = default or = delete
+        depth = 0
+        closing = None
+        for index in range(opening, len(masked)):
+            if masked[index] == "{":
+                depth += 1
+            elif masked[index] == "}":
+                depth -= 1
+                if depth == 0:
+                    closing = index
+                    break
+        if closing is None:
+            continue
+        line = text.count("\n", 0, match.start()) + 1
+        yield line, cls, text[match.start() : closing + 1]
+
+
 def destructors(root, family):
-    for path in sorted((root / "src").rglob("*.cpp")):
-        text = path.read_text()
-        masked = mask(text)
-        for match in re.finditer(r"\b(\w+)::~(\w+)\(\)", masked):
-            cls = match.group(2)
-            if match.group(1) != cls or cls not in family:
-                continue
-            opening = masked.find("{", match.end())
-            semicolon = masked.find(";", match.end())
-            if opening < 0 or (0 <= semicolon < opening):
-                continue  # a declaration, = default or = delete
-            depth = 0
-            closing = None
-            for index in range(opening, len(masked)):
-                if masked[index] == "{":
-                    depth += 1
-                elif masked[index] == "}":
-                    depth -= 1
-                    if depth == 0:
-                        closing = index
-                        break
-            if closing is None:
-                continue
-            line = text.count("\n", 0, match.start()) + 1
-            yield path.relative_to(root).as_posix(), line, cls, text[match.start() : closing + 1]
+    # Headers too: a destructor defined in one is as much of a window as a destructor in a .cpp.
+    for pattern in ("*.h", "*.cpp"):
+        for path in sorted((root / "src").rglob(pattern)):
+            for line, cls, snippet in destructors_in(path.read_text(), family):
+                yield path.relative_to(root).as_posix(), line, cls, snippet
 
 
 def teardown_findings(root):
@@ -395,11 +520,20 @@ def teardown_findings(root):
 
 
 def teardown_self_test():
-    return [
+    failed = [
         f"{snippet!r}: expected {expected}, got {teardown_problem(snippet) is None}"
         for snippet, expected in TEARDOWN_SELF_TEST
         if (teardown_problem(snippet) is None) is not expected
     ]
+    for header, cpp, expected in TEARDOWN_FAMILY_SELF_TEST:
+        found = [
+            problem
+            for _, _, snippet in destructors_in(cpp, family_of(bases_in(header)))
+            if (problem := teardown_problem(snippet))
+        ]
+        if bool(found) is not expected:
+            failed.append(f"{cpp!r}: expected a finding: {expected}, got {found}")
+    return failed
 
 
 def sources(root):
@@ -506,7 +640,7 @@ def self_test():
     print("\n".join(failed))
     print(
         f"{len(failed)} of "
-        f"{len(SELF_TEST) + len(JOIN_TEST) + len(TEARDOWN_SELF_TEST)} self-test line(s) wrong"
+        f"{len(SELF_TEST) + len(JOIN_TEST) + len(TEARDOWN_SELF_TEST) + len(TEARDOWN_FAMILY_SELF_TEST)} self-test line(s) wrong"
     )
     return 1 if failed else 0
 
@@ -517,7 +651,9 @@ def main(argv):
     if len(argv) > 1 and argv[1] == "--teardown":
         failures = teardown_self_test()
         print("\n".join(failures))
-        print(f"{len(failures)} of {len(TEARDOWN_SELF_TEST)} teardown self-test line(s) wrong")
+        print(
+            f"{len(failures)} of {len(TEARDOWN_SELF_TEST)} teardown self-test line(s) wrong"
+        )
         root = Path(argv[2] if len(argv) > 2 else ".")
         found = teardown_findings(root)
         print("\n".join(found))
