@@ -2344,7 +2344,8 @@ void TestPipeline::histogram2dDataWithNothingFiniteClearsTheOldCells()
     QCOMPARE(result->keySize(), 0);
     QCOMPARE(result->valueSize(), 0);
     bool found = true;
-    hist->colorDataBounds(found);
+    const QCPRange bounds = hist->colorDataBounds(found);
+    QVERIFY(bounds == QCPRange());
     QVERIFY(!found);
 }
 

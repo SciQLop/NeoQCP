@@ -45,6 +45,7 @@
 #include <drawable.h>
 #include <functional>
 #include <memory>
+#include "../misuse-recorder.h"
 #include "misuse.h"
 
 namespace
@@ -2490,7 +2491,11 @@ void TestRepaint::crossItemAnchorCycleIsRefused()
     first->topLeft->setParentAnchor(second->bottom);
     // second's bottom anchor is computed from second's positions, first's bottom from first's: each
     // following the other is a cycle, and pixelPosition() would recurse until the stack runs out.
+    test_misuse::calls.clear();
+    const auto previous = qcp::setMisuseHandler(test_misuse::record);
     second->topLeft->setParentAnchor(first->bottom);
+    qcp::setMisuseHandler(previous);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     QVERIFY(!second->topLeft->parentAnchor().get()); // the cycle was refused
     QVERIFY(std::isfinite(first->topLeft->pixelPosition().x()));
     plot->replot();
@@ -2519,7 +2524,11 @@ void TestRepaint::crossAxisAnchorCycleIsRefused()
     auto a = plot.add<QCPItemLine>();
     auto b = plot.add<QCPItemLine>();
     a->start->setParentAnchorX(b->start);
+    test_misuse::calls.clear();
+    const auto previous = qcp::setMisuseHandler(test_misuse::record);
     b->start->setParentAnchorY(a->start);
+    qcp::setMisuseHandler(previous);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     QVERIFY2(!b->start->parentAnchorY().get(), "a cycle through the other axis was accepted");
     QVERIFY(std::isfinite(a->start->pixelPosition().x()));
     plot.replot();

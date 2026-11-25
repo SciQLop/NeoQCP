@@ -1041,7 +1041,7 @@ const QVector<Exception>& exceptions()
                   qobject_cast<QCustomPlot*>(object)->layer(QStringLiteral("grid")).get());
           },
           [](QObject*) { return QVariant::fromValue(static_cast<QCPLayer*>(nullptr)); },
-          "takes only a layer of this plot (core.cpp)" },
+          "takes only a layer of this plot (core.cpp)", true },
         { &QCPItemTracer::staticMetaObject, "component", Rule::Refuses,
           [](QObject* object)
           {

@@ -989,7 +989,7 @@ void TestMultiGraph::selectTestReturnsComponentInDetails()
 
     QPointF pixPos = mg->coordsToPixels(2.0, 20.0);
     QVariant details;
-    mg->selectTest(pixPos, false, &details);
+    QVERIFY(mg->selectTest(pixPos, false, &details) >= 0.0);
     auto map = details.toMap();
     QVERIFY(map.contains("componentIndex"));
     QVERIFY(map.contains("dataIndex"));
@@ -2648,7 +2648,9 @@ void TestMultiGraph::aFirstEmptySourceAcceptsItsColumns()
     mg->setData(std::vector<double>{}, std::vector<std::vector<double>>(5));
     QCOMPARE(mg->componentCount(), 0);
     mg->setComponentFill(4, 0.0);
+    MisuseScope misuse;
     mg->setComponentFill(5, 0.0); // no such column: refused
+    QCOMPARE(MisuseScope::count(), std::size_t(1));
     QVERIFY(!mg->componentFill(5).has_value());
 }
 
@@ -2670,18 +2672,22 @@ void TestMultiGraph::keptComponentsStayEditableDuringAnEmptyWindow()
     auto* mg = threeColumnGraph(mPlot);
     QVERIFY(commitEmptyWindow(mPlot, mg));
     mg->setComponentErrorBars(0, 1, 2);
+    MisuseScope misuse;
     mg->setComponentFill(3, 0.0); // no such column: refused
+    QCOMPARE(MisuseScope::count(), std::size_t(1));
     QVERIFY(!mg->componentFill(3).has_value());
 }
 
 void TestMultiGraph::errorBarsRejectBadColumns()
 {
     auto* mg = threeColumnGraph(mPlot);
+    MisuseScope misuse;
     mg->setComponentErrorBars(0, 1, 1); // two edges on one column: refused
     mg->setComponentErrorBars(0, 0, 2); // the line on an error column: refused
     mg->setComponentErrorBars(0, 1, 5); // no such column: refused
     mg->setComponentErrorBars(5, 1, 2); // the line on a missing column: refused
     mg->setComponentErrorBars(0, 5, 2); // an edge on a missing column: refused
+    QCOMPARE(MisuseScope::count(), std::size_t(5));
     QVERIFY(!mg->componentErrorBars(0).has_value());
     QVERIFY(!mg->componentErrorBars(5).has_value());
 }

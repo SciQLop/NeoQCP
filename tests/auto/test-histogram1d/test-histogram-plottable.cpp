@@ -215,7 +215,8 @@ void TestHistogramPlottable::emptyDataAfterDataHasNoRangeAndNoCrash()
     QVERIFY(ready.wait(5000));
     QVERIFY(!h->histogram());
     bool found = true;
-    h->getValueRange(found);
+    const QCPRange valueRange = h->getValueRange(found);
+    QVERIFY(valueRange == QCPRange());
     QVERIFY(!found);
     mPlot->rescaleAxes();
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -248,7 +249,8 @@ void TestHistogramPlottable::allZeroHeightsHaveNoValueRange()
     auto* h = mPlot->add<QCPHistogram>().get();
     h->setBinned({0, 1, 2}, {{0, 0}});
     bool found = true;
-    h->getValueRange(found);
+    const QCPRange valueRange = h->getValueRange(found);
+    QVERIFY(valueRange == QCPRange());
     QVERIFY(!found);
 }
 
@@ -1209,7 +1211,8 @@ void TestHistogramPlottable::withoutBarsThereIsNoKeyRange()
 {
     auto* h = mPlot->add<QCPHistogram>().get();
     bool found = true;
-    h->getKeyRange(found);
+    const QCPRange keyRange = h->getKeyRange(found);
+    QVERIFY(keyRange == QCPRange());
     QVERIFY(!found);
 }
 
@@ -1218,7 +1221,8 @@ void TestHistogramPlottable::noPositiveEdgeMeansNoPositiveKeyRange()
     auto* h = mPlot->add<QCPHistogram>().get();
     h->setBinned({-2, -1, 0}, {{1, 1}});
     bool found = true;
-    h->getKeyRange(found, QCP::sdPositive);
+    const QCPRange keyRange = h->getKeyRange(found, QCP::sdPositive);
+    QVERIFY(keyRange == QCPRange());
     QVERIFY(!found);
 }
 

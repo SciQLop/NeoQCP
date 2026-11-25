@@ -620,7 +620,8 @@ void TestItemIndex::aDataExtentDoesNotBuildATransform()
     item->end->setCoords(3, 4);
 
     system.mCalls = 0;
-    static_cast<const QCPItem*>(item)->indexExtent();
+    const auto extent = static_cast<const QCPItem*>(item)->indexExtent();
+    QVERIFY(!extent || extent->pixelPad >= 0.0);
     QCOMPARE(system.mCalls, 0);
 }
 

@@ -2,6 +2,7 @@
 #include "../../../src/polar/angularaxis.h"
 #include "../../../src/polar/polar-area.h"
 #include "../../../src/polar/radialaxis.h"
+#include "../misuse-recorder.h"
 #include "qcustomplot.h"
 #include <functional>
 #include <limits>
@@ -315,11 +316,13 @@ void TestItemPosition::setRefusedAnchorIsReported()
     QCOMPARE(child->position->parentAnchor(), parent->position);
 
     // The reverse link closes a cycle: set() must leave the position alone and say why.
-    QTest::ignoreMessage(QtDebugMsg,
-                         QRegularExpression(QStringLiteral("recursive parent-child")));
     QTest::ignoreMessage(QtDebugMsg, QRegularExpression(QStringLiteral("the anchor was refused")));
+    test_misuse::calls.clear();
+    const auto previous = qcp::setMisuseHandler(test_misuse::record);
     const QPointF before = parent->position->pixelPosition();
     parent->position->set(QCP::AnchorOffset { child->position, QCP::PixelOffset { 5, 6 } });
+    qcp::setMisuseHandler(previous);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     QVERIFY2(!parent->position->parentAnchor(), "a refused anchor was attached");
     QCOMPARE(parent->position->pixelPosition(), before);
 }

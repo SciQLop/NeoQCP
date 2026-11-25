@@ -541,7 +541,11 @@ void TestCoords::refusedAnchorLeavesPositionUntouched()
     a->start->setType(QCPItemPosition::ptPlotCoords);
     a->start->setCoords(3.0, 4.0);
 
+    const auto previous = qcp::setMisuseHandler(countMisuse);
+    gMisuses = 0;
     a->start->set(QCP::AnchorOffset { b->end, QCP::PixelOffset { 5.0, 6.0 } });
+    qcp::setMisuseHandler(previous);
+    QCOMPARE(gMisuses, 1);
 
     QCOMPARE(a->start->typeX(), QCPItemPosition::ptPlotCoords);
     QCOMPARE(a->start->typeY(), QCPItemPosition::ptPlotCoords);

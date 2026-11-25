@@ -416,10 +416,11 @@ void TestDataSwap::multiGraphPendingWiderSourceDrawsSafely()
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
     bool found = false;
-    mg->getValueRange(found);
+    const QCPRange valueRange = mg->getValueRange(found);
+    QVERIFY(qIsFinite(valueRange.lower) && qIsFinite(valueRange.upper));
 
     QVariant details;
-    mg->selectTest(mPlot->xAxis->axisRect()->rect().center(), false, &details);
+    QVERIFY(mg->selectTest(mPlot->xAxis->axisRect()->rect().center(), false, &details) >= -1.0);
 
     QVERIFY(mg->hasPendingData());
     QCOMPARE(mg->componentCount(), 3);

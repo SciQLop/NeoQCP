@@ -1263,8 +1263,8 @@ void TestUserSystem::hoveringASkewGraphDoesNotCrash()
         const QPointF pixel(20 + i * 18, 30 + i * 10);
         const QCPPlottable* hit = plot.plottableAt(pixel, false);
         QVERIFY(hit == nullptr || hit == graph);
-        graph->selectTest(pixel, true);
-        graph->selectTest(pixelOf(system->pixelOf(5, 5)), true);
+        QVERIFY(graph->selectTest(pixel, true) >= -1.0);
+        QVERIFY(graph->selectTest(pixelOf(system->pixelOf(5, 5)), true) >= -1.0);
     }
     QCOMPARE(test_misuse::calls.size(), std::size_t(0));
 }

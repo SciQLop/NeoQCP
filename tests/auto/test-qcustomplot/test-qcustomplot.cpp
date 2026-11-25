@@ -201,7 +201,7 @@ void TestQCustomPlot::calculateMargin_staleTickVectors()
   // calculateMargin iterates mTickVector.size() and accesses mTickVectorLabels[i].
   // Without bounds check: crash. With bounds check: safe.
   for (auto side : {QCP::msLeft, QCP::msRight, QCP::msTop, QCP::msBottom})
-      mPlot->axisRect()->calculateAutoMargin(side);
+      QVERIFY(mPlot->axisRect()->calculateAutoMargin(side) >= 0);
 
   // If we reach here without crashing, the bounds check works
 }

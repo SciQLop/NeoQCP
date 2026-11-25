@@ -380,7 +380,8 @@ void TestIntervals::keyRangeSpansAllIntervals()
     QVERIFY(found);
     QCOMPARE(r.lower, 10.0);
     QCOMPARE(r.upper, 90.0);
-    iv->getValueRange(found);
+    const QCPRange valueRange = iv->getValueRange(found);
+    QVERIFY(valueRange == QCPRange());
     QVERIFY(!found); // never drives the value axis
 }
 

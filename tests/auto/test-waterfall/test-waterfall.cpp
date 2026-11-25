@@ -280,7 +280,8 @@ void TestWaterfall::getValueRangeSignDomain()
     QCOMPARE(posRange.lower, 7.0);
     QCOMPARE(posRange.upper, 23.0);
 
-    wf->getValueRange(found, QCP::sdNegative);
+    const QCPRange valueRange = wf->getValueRange(found, QCP::sdNegative);
+    QVERIFY(qIsFinite(valueRange.lower) && qIsFinite(valueRange.upper));
     QVERIFY(!found);
 }
 
@@ -375,6 +376,7 @@ void TestWaterfall::clearingSourceEmptiesTheGraph()
     wf->setDataSource(nullptr);
     QCOMPARE(wf->dataSource(), nullptr);
     bool found = true;
-    wf->getKeyRange(found);
+    const QCPRange keyRange = wf->getKeyRange(found);
+    QVERIFY(qIsFinite(keyRange.lower) && qIsFinite(keyRange.upper));
     QVERIFY(!found);
 }
