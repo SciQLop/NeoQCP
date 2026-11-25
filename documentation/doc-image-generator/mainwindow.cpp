@@ -559,7 +559,7 @@ void MainWindow::genLayoutsystem_AddingLegendTitle()
   customPlot->addGraph()->setName("Efficiency");
   // create and prepare a text layout element:
   QCPTextElement *legendTitle = new QCPTextElement(customPlot);
-  (void)legendTitle->setLayer(customPlot->legend->layer()); // place text element on same layer as legend, or it ends up below legend
+  legendTitle->setLayer(customPlot->legend->layer()); // place text element on same layer as legend, or it ends up below legend
   legendTitle->setText("Engine Status");
   legendTitle->setFont(QFont("sans", 7, QFont::Bold));
   // then we add it to the QCPLegend (which is a subclass of QCPLayoutGrid):
@@ -587,7 +587,7 @@ void MainWindow::genLayoutsystem_MovingLegend()
   QCPLayoutGrid *subLayout = new QCPLayoutGrid;
   customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPLayoutGrid>(subLayout));
   subLayout->setMargins(QMargins(5, 0, 5, 5));
-  static_cast<void>(subLayout->addElement(0, 0, customPlot->legend));
+  subLayout->addElement(0, 0, customPlot->legend);
   // change the fill order of the legend, so it's filled left to right in columns:
   customPlot->legend->setFillOrder(QCPLegend::foColumnsFirst);
   // set legend's row stretch factor very small so it ends up with minimum height:
@@ -1160,7 +1160,7 @@ void MainWindow::genQCPColorMap_Interpolate()
 void MainWindow::genQCPColorMap_TightBoundary()
 {
   resetPlot(false);
-  (void)customPlot->moveLayer(customPlot->layer("main"), customPlot->layer("grid"), QCustomPlot::limBelow);
+  customPlot->moveLayer(customPlot->layer("main"), customPlot->layer("grid"), QCustomPlot::limBelow);
   QCPAxisRect *ar1 = customPlot->axisRect();
   QCPAxisRect *ar2 = new QCPAxisRect(customPlot);
   foreach (QCPAxis *axis, QList<QCPAxis*>() << qcp::pointers(ar1->axes()) << qcp::pointers(ar2->axes()))

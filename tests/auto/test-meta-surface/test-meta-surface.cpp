@@ -1313,7 +1313,7 @@ const QVector<Writer>& writers()
           {
               auto* plot = qobject_cast<QCustomPlot*>(o);
               if (QCPLayer* doomed = plot->layer(QStringLiteral("doomed")))
-                  (void)plot->removeLayer(QCPHandle<QCPLayer>(doomed)); // the moved layer shows the removal
+                  plot->removeLayer(QCPHandle<QCPLayer>(doomed)); // the moved layer shows the removal
           },
           { "currentLayer" },
           { } },
@@ -1402,7 +1402,7 @@ const QVector<Writer>& writers()
           {
               QCustomPlot* plot = qobject_cast<QCPPlottableGroup*>(o)->parentPlot().get();
               if (plot->plottableCount() > 0)
-                  (void)plot->removePlottable(QCPHandle<QCPPlottable>(plot->plottable(0).get()));
+                  plot->removePlottable(QCPHandle<QCPPlottable>(plot->plottable(0).get()));
           },
           { "visible" },
           { "name" } },
@@ -2231,11 +2231,11 @@ const QVector<Deleting>& deletingWriters()
           [](QCustomPlot& plot)
           { plot.findChild<QCPItemRSpan*>()->leftEdge->set(QCP::Pixels { 5, 5 }); } },
         { "QCustomPlot::removePlottable", armedOnTheLegendOfTwo,
-          [](QCustomPlot& plot) { (void)plot.removePlottable(QCPHandle<QCPPlottable>(plot.plottable(0).get())); } },
+          [](QCustomPlot& plot) { plot.removePlottable(QCPHandle<QCPPlottable>(plot.plottable(0).get())); } },
         { "QCustomPlot::clearPlottables", armedOnTheLegendOfTwo,
           [](QCustomPlot& plot) { QVERIFY(plot.clearPlottables() > 0); } },
         { "QCustomPlot::removeGraph", armedOnTheLegendOfTwo,
-          [](QCustomPlot& plot) { (void)plot.removeGraph(0); } },
+          [](QCustomPlot& plot) { plot.removeGraph(0); } },
         { "deleting a plottable", armedOnTheLegendOfTwo,
           [](QCustomPlot& plot) { delete plot.plottable(0).get(); } },
         { "QCPPolarArea::removeRadialAxis",
@@ -2247,7 +2247,7 @@ const QVector<Deleting>& deletingWriters()
           [](QCustomPlot& plot)
           {
               QCPPolarArea* area = plot.findChild<QCPPolarArea*>();
-              (void)area->removeRadialAxis(area->radialAxes().last());
+              area->removeRadialAxis(area->radialAxes().last());
           },
           true },
         { "deleting a polar area",
@@ -2290,7 +2290,7 @@ const QVector<Deleting>& deletingWriters()
               return std::pair<QObject*, const char*>(threeColumnGraphOn(plot),
                                                       "componentVisibilityChanged()");
           },
-          [](QCustomPlot& plot) { (void)plot.graph(0)->setComponentErrorBars(0, 1, 2); }, true },
+          [](QCustomPlot& plot) { plot.graph(0)->setComponentErrorBars(0, 1, 2); }, true },
         { "QCPGraph::clearComponentErrorBars showing both bounds",
           [](QCustomPlot& plot)
           {

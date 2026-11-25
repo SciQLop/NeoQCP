@@ -1453,7 +1453,7 @@ void TestItemRecording::aLinkMadeBeforeThePlotsIsRefused()
     auto follower = std::make_unique<QCPItemText>();
 
     const auto previous = qcp::setMisuseHandler(test_misuse::record);
-    static_cast<void>(follower->position->setParentAnchor(source->at));
+    follower->position->setParentAnchor(source->at);
     qcp::setMisuseHandler(previous);
     plot.add(std::move(source));
     const auto placed = other.add(std::move(follower));

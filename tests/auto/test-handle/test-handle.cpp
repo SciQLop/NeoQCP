@@ -2583,7 +2583,7 @@ void TestHandle::removeLayerThroughHandle()
     auto graph = plot.add<QCPGraph>();
     QCPLayer* extra = plot.layer("extra");
     QVERIFY(extra);
-    (void)graph->setLayer(QCPHandle<QCPLayer>(extra));
+    graph->setLayer(QCPHandle<QCPLayer>(extra));
     QCOMPARE(graph->layer(), extra);
 
     QCPHandle<QCPLayer> layer(extra);

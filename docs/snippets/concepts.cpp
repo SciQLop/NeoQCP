@@ -80,10 +80,10 @@ DOC_SNIPPET(concepts_layers, 600, 360)
     ax->yAxis().setRange(-1.5, 1.5);
 
     // Grid lines now draw over the filled graph instead of under it.
-    (void)customPlot->moveLayer(customPlot->layer("grid"), customPlot->layer("main"));
+    customPlot->moveLayer(customPlot->layer("grid"), customPlot->layer("main"));
 
     // A new layer below "main": what goes on it stays behind the data.
-    (void)customPlot->addLayer("bands", customPlot->layer("main"), QCustomPlot::limBelow);
+    customPlot->addLayer("bands", customPlot->layer("main"), QCustomPlot::limBelow);
     auto band = customPlot->add<QCPItemRect>();
     band->setLayer("bands");
     band->topLeft->setCoords(6, 10);

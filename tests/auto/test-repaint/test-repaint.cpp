@@ -4870,7 +4870,7 @@ void TestRepaint::aScreenStacksTwoItemsInAddOrder()
     plot->replot();
     QVERIFY2(textInkInsideTheRect(*plot, screenOf(plot)) > 20,
              "the text item added last is not drawn over the rect item on the screen");
-    (void)plot->removeItem( rect );
+    plot->removeItem( rect );
     plot->replot();
     auto over = plot->add<CallOrderItem>();
     over->parts = CallOrderParts::Rect;
@@ -5085,7 +5085,7 @@ void TestRepaint::aMarkerStaysOverTheSliceOfItsLayer()
     graph->setData(QVector<double> { 5.0 }, QVector<double> { 0.5 });
     auto rect = plot->add<CallOrderItem>();
     rect->parts = CallOrderParts::Rect;
-    (void)rect->setLayer(graph->layer()); // the rect is recorded after the marker, on the same layer
+    rect->setLayer(graph->layer()); // the rect is recorded after the marker, on the same layer
     plot->replot();
     const QPointF centre(plot->xAxis->coordToPixel(5.0), plot->yAxis->coordToPixel(0.5));
     const QColor drawn = screenOf(plot).pixelColor(centre.toPoint());
@@ -5111,7 +5111,7 @@ void TestRepaint::anExportKeepsTheMarkersOverThePainterContent()
     graph->setData(QVector<double> { 5.0 }, QVector<double> { 0.5 });
     auto text = plot->add<CallOrderItem>();
     text->parts = CallOrderParts::TextWithABrushedBoxInTheMiddle;
-    (void)text->setLayer(graph->layer()); // recorded after the marker, on the same layer
+    text->setLayer(graph->layer()); // recorded after the marker, on the same layer
     plot->replot();
     const QPointF centre(plot->xAxis->coordToPixel(5.0), plot->yAxis->coordToPixel(0.5));
     const QColor onScreen = screenOf(plot).pixelColor(centre.toPoint());

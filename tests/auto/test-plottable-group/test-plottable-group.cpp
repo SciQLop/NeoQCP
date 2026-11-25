@@ -294,7 +294,7 @@ void TestPlottableGroup::membersChangedSlotMayRemoveAgain()
     group->addMember(QCPHandle<QCPPlottable>(b));
     const QCPHandle<QCPGraph> watched(a);
     connect(group, &QCPPlottableGroup::membersChanged, this,
-            [this, watched] { (void)mPlot->removePlottable(watched); });
+            [this, watched] { mPlot->removePlottable(watched); });
 
     mPlot->removePlottable(watched);;
     QCOMPARE(test_misuse::calls.size(), size_t(1));
@@ -312,7 +312,7 @@ void TestPlottableGroup::visibilitySlotMayRemoveALaterMember()
     group->addMember(QCPHandle<QCPPlottable>(a));
     group->addMember(QCPHandle<QCPPlottable>(b));
     connect(a, &QCPLayerable::visibleChanged, this,
-            [this, b] { (void)mPlot->removePlottable(QCPHandle<QCPPlottable>(b)); });
+            [this, b] { mPlot->removePlottable(QCPHandle<QCPPlottable>(b)); });
 
     group->setVisible(false); // must not touch the deleted b
     QCOMPARE(qcp::pointers(group->members()), QList<QCPPlottable*> { a });
@@ -325,7 +325,7 @@ void TestPlottableGroup::moveSurvivesASlotRemovingTheMember()
     QCPPlottableGroup* second = mPlot->addPlottableGroup("second");
     first->addMember(QCPHandle<QCPPlottable>(a));
     connect(first, &QCPPlottableGroup::membersChanged, this,
-            [this, a] { (void)mPlot->removePlottable(QCPHandle<QCPPlottable>(a)); });
+            [this, a] { mPlot->removePlottable(QCPHandle<QCPPlottable>(a)); });
 
     second->addMember(QCPHandle<QCPPlottable>(a));;
     QCOMPARE(mPlot->plottableCount(), 0);
