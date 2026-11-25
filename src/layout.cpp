@@ -821,18 +821,20 @@ bool QCPLayout::remove(const QCPHandle<QCPLayoutElement>& elementHandle)
 */
 void QCPLayout::clear()
 {
-    // The plot may be gone already (a slot a destructor above ran deleted it): then nothing here
-    // delivers, and no element is handed back to it (see QCPLayerable::plotGone).
+    // The plot may be gone already (a slot a constructor above ran deleted it), and it may go while
+    // this runs, taking this layout and its cells with it: the guarded pointer is what answers
+    // then, never a member of an object a slot may have freed.
     (void)plotGone();
+    const QPointer<QCustomPlot> plot(mParentPlot);
     const QCPEmissionScope scope(mParentPlot);
     for (int i = elementCount() - 1; i >= 0; --i)
     {
         if (elementAt(i))
             QCP_CHECK(removeAt(i), "the layout cannot remove an element it holds");
     }
-    // A removed element's slot may have deleted the plot: there is no layout left to tidy (see
-    // QCPLayerable::plotGone).
-    if (!plotGone())
+    // A removed element's slot may have deleted the plot, and this layout with it: there is nothing
+    // left to tidy.
+    if (plot)
         simplify();
 }
 
