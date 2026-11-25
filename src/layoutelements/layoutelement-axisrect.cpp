@@ -758,19 +758,16 @@ void QCPAxisRect::removeAxis(const QCPHandle<QCPAxis>& axis)
     // The handle may name the plot's own axis member, which unlistAxis empties: read the pointer
     // once, so the delete still has the axis the caller handed in.
     QCPAxis* const removed = axis.get();
+    // A plain delete of the axis reaches this from a slot it runs, the axis still listed: it is
+    // already on its way out, and deleting it again would free it twice.
+    if (removed->isBeingDestroyed())
+        return;
     // The next axis's offsetChanged waits until this one is deleted: a slot may delete the plot,
     // and with it this rect.
     const QCPEmissionScope scope(mParentPlot);
     // Unlisted first, so the state is the one a plain delete leaves, and a slot on destroyed()
     // finds it gone.
-    if (!unlistAxis(removed))
-    {
-        // A plain delete of the axis runs this from its grid's destroyed() slot, the axis already
-        // unlisted and going: that is not a mistake.
-        if (!removed->isBeingDestroyed())
-            qcp::reportMisuse(Q_FUNC_INFO, "the axis is not in this axis rect");
-        return;
-    }
+    QCP_CHECK_OR_RETURN(unlistAxis(removed), "the axis is not in this axis rect");
     delete removed;
     return;
 }
