@@ -13,6 +13,7 @@ private slots:
   void xAxisAndYAxisAreTheFirstBottomAndLeft();
   void xAxisAndYAxisAreEmptyOnceTheAxisIsRemoved();
   void aPlotLessRectMakesItsDefaultAxes();
+  void aPlotLessRectTakesThePlotsFontWhenItJoins();
   void lineTakesDataAndOptions();
   void lineWithNoPenDrawsMarkersOnly();
   void aLineWithNoOptionsKeepsTheGraphsOwnColour();

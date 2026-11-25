@@ -704,6 +704,9 @@ QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
         , mCachedMargin(0)
         , mDragging(false)
 {
+    // Built without a plot, the axis took no font: it reads the plot's when it gets one.
+    mLabelFontFromPlot = mParentPlot == nullptr;
+    mTickLabelFontFromPlot = mParentPlot == nullptr;
     mRange = QCPRange(0, 5);
     // Opt out with setLabelRenderer(nullptr); plain labels are unaffected
     // either way, since a renderer only diverts text with a `$...$` span.
@@ -994,6 +997,7 @@ void QCPAxis::setTickLabelPadding(int padding)
 */
 void QCPAxis::setTickLabelFont(const QFont& font)
 {
+    mTickLabelFontFromPlot = false; // an explicit font stays through a join
     if (font != mTickLabelFont)
     {
         mTickLabelFont = font;
@@ -1333,6 +1337,7 @@ void QCPAxis::setSubTickPen(const QPen& pen)
 */
 void QCPAxis::setLabelFont(const QFont& font)
 {
+    mLabelFontFromPlot = false; // an explicit font stays through a join
     if (mLabelFont != font)
     {
         mLabelFont = font;
@@ -2232,6 +2237,22 @@ void QCPAxis::draw(QCPPainter* painter)
 */
 void QCPAxis::parentPlotInitialized(QCustomPlot* parentPlot)
 {
+    if (mLabelFontFromPlot)
+    {
+        mLabelFont = parentPlot->font();
+        mSelectedLabelFont = QCP::boldFont(mLabelFont);
+        mLabelFontFromPlot = false;
+        mCachedMarginValid = false;
+        markAppearanceDirty();
+    }
+    if (mTickLabelFontFromPlot)
+    {
+        mTickLabelFont = parentPlot->font();
+        mSelectedTickLabelFont = QCP::boldFont(mTickLabelFont);
+        mTickLabelFontFromPlot = false;
+        mCachedMarginValid = false;
+        markAppearanceDirty();
+    }
     QCPAxisBase::parentPlotInitialized(parentPlot);
     mAxisPainter->setParentPlot(parentPlot);
     if (mGrid && !mGrid->parentPlot())

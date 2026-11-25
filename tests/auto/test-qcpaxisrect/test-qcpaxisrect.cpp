@@ -1824,6 +1824,28 @@ void TestQCPAxisRect::aPlotLessRectMakesItsDefaultAxes()
     QCOMPARE(rect.axisCount(type), 1);
 }
 
+void TestQCPAxisRect::aPlotLessRectTakesThePlotsFontWhenItJoins()
+{
+  QCustomPlot plot;
+  plot.setFont(QFont(QStringLiteral("Serif"), 20));
+  const auto rect = plot.plotLayout()
+                        ->addElement(1, 0, std::make_unique<QCPAxisRect>(nullptr))
+                        .as<QCPAxisRect>();
+  QVERIFY(rect);
+  const auto bottom = rect->axis(QCPAxis::atBottom);
+  QCOMPARE(bottom->labelFont(), plot.font());
+  QCOMPARE(bottom->tickLabelFont(), plot.font());
+  QCOMPARE(bottom->layer().get(), plot.layer(QStringLiteral("axes")).get());
+  QCOMPARE(bottom->grid()->layer().get(), plot.layer(QStringLiteral("grid")).get());
+
+  // An explicit font made before the join is the caller's, not the plot's.
+  auto explicitRect = std::make_unique<QCPAxisRect>(nullptr);
+  const QFont courier(QStringLiteral("Courier"), 8);
+  explicitRect->axis(QCPAxis::atBottom)->setLabelFont(courier);
+  const auto placed = plot.plotLayout()->addElement(2, 0, std::move(explicitRect));
+  QCOMPARE(placed.as<QCPAxisRect>()->axis(QCPAxis::atBottom)->labelFont(), courier);
+}
+
 void TestQCPAxisRect::axisRemovalConsequencesToPlottables()
 {
   // test consequences to plottables when one of their axes is removed:
