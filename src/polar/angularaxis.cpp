@@ -271,6 +271,11 @@ QCPPolarAxisAngular::QCPPolarAxisAngular(QCPPolarArea* area)
         // internal members:
         mLabelPainter(mParentPlot)
 {
+    // Built without a plot, the axis took no font: it reads the plot's when it gets one.
+    mLabelFontFromPlot = mParentPlot == nullptr;
+    mSelectedLabelFontFromPlot = mParentPlot == nullptr;
+    mTickLabelFontFromPlot = mParentPlot == nullptr;
+    mSelectedTickLabelFontFromPlot = mParentPlot == nullptr;
     // A polar area zooms and drags through its own handlers, not by default.
     mRange = QCPRange(0, 360);
     mRangeDraggable = false;
@@ -397,6 +402,34 @@ QCPPolarAxisAngular::SelectablePart QCPPolarAxisAngular::getPartAt(const QPointF
 */
 void QCPPolarAxisAngular::parentPlotInitialized(QCustomPlot* parentPlot)
 {
+    if (mLabelFontFromPlot)
+    {
+        mLabelFont = parentPlot->font();
+        mLabelFontFromPlot = false;
+        update();
+        qcpEmit(this, mParentPlot, &QCPPolarAxisAngular::labelFontChanged, labelFont());
+    }
+    if (mSelectedLabelFontFromPlot)
+    {
+        mSelectedLabelFont = QCP::boldFont(mLabelFont);
+        mSelectedLabelFontFromPlot = false;
+        qcpEmit(this, mParentPlot, &QCPPolarAxisAngular::selectedLabelFontChanged,
+                selectedLabelFont());
+    }
+    if (mTickLabelFontFromPlot)
+    {
+        mTickLabelFont = parentPlot->font();
+        mTickLabelFontFromPlot = false;
+        update();
+        qcpEmit(this, mParentPlot, &QCPPolarAxisAngular::tickLabelFontChanged, tickLabelFont());
+    }
+    if (mSelectedTickLabelFontFromPlot)
+    {
+        mSelectedTickLabelFont = QCP::boldFont(mTickLabelFont);
+        mSelectedTickLabelFontFromPlot = false;
+        qcpEmit(this, mParentPlot, &QCPPolarAxisAngular::selectedTickLabelFontChanged,
+                selectedTickLabelFont());
+    }
     QCPAxisBase::parentPlotInitialized(parentPlot);
     mLabelPainter.setParentPlot(parentPlot);
 }
@@ -522,6 +555,7 @@ void QCPPolarAxisAngular::setTickLabelPadding(int padding)
 */
 void QCPPolarAxisAngular::setTickLabelFont(const QFont& font)
 {
+    mTickLabelFontFromPlot = false; // an explicit font stays through a join
     if (font == mTickLabelFont)
         return;
     update();
@@ -850,6 +884,7 @@ void QCPPolarAxisAngular::setSubTickPen(const QPen& pen)
 */
 void QCPPolarAxisAngular::setLabelFont(const QFont& font)
 {
+    mLabelFontFromPlot = false; // an explicit font stays through a join
     if (mLabelFont != font)
     {
         update();
@@ -911,6 +946,7 @@ void QCPPolarAxisAngular::setLabelPadding(int padding)
 */
 void QCPPolarAxisAngular::setSelectedTickLabelFont(const QFont& font)
 {
+    mSelectedTickLabelFontFromPlot = false; // an explicit font stays through a join
     if (font != mSelectedTickLabelFont)
     {
         update();
@@ -929,6 +965,7 @@ void QCPPolarAxisAngular::setSelectedTickLabelFont(const QFont& font)
 */
 void QCPPolarAxisAngular::setSelectedLabelFont(const QFont& font)
 {
+    mSelectedLabelFontFromPlot = false; // an explicit font stays through a join
     if (font == mSelectedLabelFont)
         return;
     update();

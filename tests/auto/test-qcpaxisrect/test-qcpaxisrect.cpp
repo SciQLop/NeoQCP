@@ -3190,3 +3190,41 @@ void TestQCPAxisRect::anAxisLabelsThroughTheEffectiveRenderer()
     QCOMPARE(&axis->labelRenderer(), &QCPLabelRenderer::defaultRenderer());
     QCOMPARE(axis->property("labelRenderer").value<QCPLabelRenderer*>(), nullptr);
 }
+
+void TestQCPAxisRect::aFontSetBeforeTheJoinStaysThroughIt()
+{
+  QCustomPlot plot;
+  plot.setFont(QFont(QStringLiteral("Serif"), 20));
+  const QFont courier(QStringLiteral("Courier"), 8);
+  auto rect = std::make_unique<QCPAxisRect>(nullptr);
+  QCPAxis* axis = rect->axis(QCPAxis::atBottom);
+  axis->setSelectedLabelFont(courier);
+  axis->setSelectedTickLabelFont(courier);
+
+  const auto placed = plot.plotLayout()->addElement(1, 0, std::move(rect));
+
+  QVERIFY(placed);
+  QCPAxis* joined = placed.as<QCPAxisRect>()->axis(QCPAxis::atBottom);
+  QCOMPARE(joined->selectedLabelFont(), courier);
+  QCOMPARE(joined->selectedTickLabelFont(), courier);
+  // What the caller did not set is the plot's, as for a rect made with one.
+  QCOMPARE(joined->labelFont(), plot.font());
+  QCOMPARE(joined->tickLabelFont(), plot.font());
+}
+
+void TestQCPAxisRect::theJoinAnnouncesTheFontsItTakes()
+{
+  QCustomPlot plot;
+  plot.setFont(QFont(QStringLiteral("Serif"), 20));
+  auto rect = std::make_unique<QCPAxisRect>(nullptr);
+  QCPAxis* axis = rect->axis(QCPAxis::atBottom);
+  QSignalSpy label(axis, &QCPAxis::labelFontChanged);
+  QSignalSpy ticks(axis, &QCPAxis::tickLabelFontChanged);
+
+  QVERIFY(plot.plotLayout()->addElement(1, 0, std::move(rect)));
+
+  QCOMPARE(label.count(), 1);
+  QCOMPARE(label.at(0).at(0).value<QFont>(), plot.font());
+  QCOMPARE(ticks.count(), 1);
+  QCOMPARE(ticks.at(0).at(0).value<QFont>(), plot.font());
+}

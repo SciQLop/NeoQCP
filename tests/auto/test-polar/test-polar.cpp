@@ -1760,3 +1760,37 @@ void TestPolar::aFreshPlotlessAreaJoinsAPlotThroughAPlotlessGrid()
     QVERIFY2(angular->layer(), "a plot-less area came back with no layer");
     settle(plot);
 }
+
+void TestPolar::aPlotlessAreaTakesThePlotsFontWhenItJoins()
+{
+    QCustomPlot plot;
+    plot.plotLayout()->clear();
+    plot.setFont(QFont(QStringLiteral("Serif"), 20));
+    auto* area = new QCPPolarArea(nullptr);
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
+
+    QCOMPARE(area->angularAxis()->labelFont(), plot.font());
+    QCOMPARE(area->angularAxis()->tickLabelFont(), plot.font());
+    QCOMPARE(area->radialAxis(0)->labelFont(), plot.font());
+    QCOMPARE(area->radialAxis(0)->tickLabelFont(), plot.font());
+    QCOMPARE(area->angularAxis()->selectedLabelFont(), QCP::boldFont(plot.font()));
+    QVERIFY(area->radialAxis(0)->labelFont().pointSize() == 20);
+}
+
+void TestPolar::aFontSetBeforeTheJoinStaysThroughIt()
+{
+    QCustomPlot plot;
+    plot.plotLayout()->clear();
+    plot.setFont(QFont(QStringLiteral("Serif"), 20));
+    const QFont courier(QStringLiteral("Courier"), 8);
+    auto* area = new QCPPolarArea(nullptr);
+    area->angularAxis()->setLabelFont(courier);
+    area->radialAxis(0)->setSelectedTickLabelFont(courier);
+
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
+
+    QCOMPARE(area->angularAxis()->labelFont(), courier);
+    QCOMPARE(area->angularAxis()->tickLabelFont(), plot.font());
+    QCOMPARE(area->radialAxis(0)->selectedTickLabelFont(), courier);
+    QCOMPARE(area->radialAxis(0)->labelFont(), plot.font());
+}

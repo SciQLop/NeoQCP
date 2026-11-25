@@ -348,6 +348,11 @@ QCPPolarAxisRadial::QCPPolarAxisRadial(QCPPolarArea* area)
         , // non-zero initial value, will be overwritten in ::updateLayout() according to inner rect
         mLabelPainter(mParentPlot)
 {
+    // Built without a plot, the axis took no font: it reads the plot's when it gets one.
+    mLabelFontFromPlot = mParentPlot == nullptr;
+    mSelectedLabelFontFromPlot = mParentPlot == nullptr;
+    mTickLabelFontFromPlot = mParentPlot == nullptr;
+    mSelectedTickLabelFontFromPlot = mParentPlot == nullptr;
     mRange = QCPRange(0, 5);
     setParent(area);
     setAntialiased(true);
@@ -521,6 +526,7 @@ void QCPPolarAxisRadial::setTickLabelPadding(int padding)
 */
 void QCPPolarAxisRadial::setTickLabelFont(const QFont& font)
 {
+    mTickLabelFontFromPlot = false; // an explicit font stays through a join
     if (font != mTickLabelFont)
     {
         update();
@@ -853,6 +859,7 @@ void QCPPolarAxisRadial::setSubTickPen(const QPen& pen)
 */
 void QCPPolarAxisRadial::setLabelFont(const QFont& font)
 {
+    mLabelFontFromPlot = false; // an explicit font stays through a join
     if (mLabelFont == font)
         return;
     update();
@@ -912,6 +919,7 @@ void QCPPolarAxisRadial::setLabelPadding(int padding)
 */
 void QCPPolarAxisRadial::setSelectedTickLabelFont(const QFont& font)
 {
+    mSelectedTickLabelFontFromPlot = false; // an explicit font stays through a join
     if (font != mSelectedTickLabelFont)
     {
         update();
@@ -930,6 +938,7 @@ void QCPPolarAxisRadial::setSelectedTickLabelFont(const QFont& font)
 */
 void QCPPolarAxisRadial::setSelectedLabelFont(const QFont& font)
 {
+    mSelectedLabelFontFromPlot = false; // an explicit font stays through a join
     if (font == mSelectedLabelFont)
         return;
     update();
@@ -1196,6 +1205,34 @@ void QCPPolarAxisRadial::applyDefaultAntialiasingHint(QCPPainter* painter) const
 
 void QCPPolarAxisRadial::parentPlotInitialized(QCustomPlot* parentPlot)
 {
+    if (mLabelFontFromPlot)
+    {
+        mLabelFont = parentPlot->font();
+        mLabelFontFromPlot = false;
+        update();
+        qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::labelFontChanged, labelFont());
+    }
+    if (mSelectedLabelFontFromPlot)
+    {
+        mSelectedLabelFont = QCP::boldFont(mLabelFont);
+        mSelectedLabelFontFromPlot = false;
+        qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::selectedLabelFontChanged,
+                selectedLabelFont());
+    }
+    if (mTickLabelFontFromPlot)
+    {
+        mTickLabelFont = parentPlot->font();
+        mTickLabelFontFromPlot = false;
+        update();
+        qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::tickLabelFontChanged, tickLabelFont());
+    }
+    if (mSelectedTickLabelFontFromPlot)
+    {
+        mSelectedTickLabelFont = QCP::boldFont(mTickLabelFont);
+        mSelectedTickLabelFontFromPlot = false;
+        qcpEmit(this, mParentPlot, &QCPPolarAxisRadial::selectedTickLabelFontChanged,
+                selectedTickLabelFont());
+    }
     QCPAxisBase::parentPlotInitialized(parentPlot);
     mLabelPainter.setParentPlot(parentPlot);
 }

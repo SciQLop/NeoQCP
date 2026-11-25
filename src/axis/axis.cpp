@@ -706,7 +706,9 @@ QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
 {
     // Built without a plot, the axis took no font: it reads the plot's when it gets one.
     mLabelFontFromPlot = mParentPlot == nullptr;
+    mSelectedLabelFontFromPlot = mParentPlot == nullptr;
     mTickLabelFontFromPlot = mParentPlot == nullptr;
+    mSelectedTickLabelFontFromPlot = mParentPlot == nullptr;
     mRange = QCPRange(0, 5);
     // Opt out with setLabelRenderer(nullptr); plain labels are unaffected
     // either way, since a renderer only diverts text with a `$...$` span.
@@ -1489,6 +1491,7 @@ void QCPAxis::setOffset(int offset)
 */
 void QCPAxis::setSelectedTickLabelFont(const QFont& font)
 {
+    mSelectedTickLabelFontFromPlot = false; // an explicit font stays through a join
     if (font != mSelectedTickLabelFont)
     {
         mSelectedTickLabelFont = font;
@@ -1506,6 +1509,7 @@ void QCPAxis::setSelectedTickLabelFont(const QFont& font)
 */
 void QCPAxis::setSelectedLabelFont(const QFont& font)
 {
+    mSelectedLabelFontFromPlot = false; // an explicit font stays through a join
     if (font == mSelectedLabelFont)
         return;
     mSelectedLabelFont = font;
@@ -2241,18 +2245,33 @@ void QCPAxis::parentPlotInitialized(QCustomPlot* parentPlot)
     if (mLabelFontFromPlot)
     {
         mLabelFont = parentPlot->font();
-        mSelectedLabelFont = QCP::boldFont(mLabelFont);
         mLabelFontFromPlot = false;
         mCachedMarginValid = false;
         markAppearanceDirty();
+        qcpEmit(this, mParentPlot, &QCPAxis::labelFontChanged, labelFont());
+    }
+    if (mSelectedLabelFontFromPlot)
+    {
+        mSelectedLabelFont = QCP::boldFont(mLabelFont);
+        mSelectedLabelFontFromPlot = false;
+        markAppearanceDirty();
+        qcpEmit(this, mParentPlot, &QCPAxis::selectedLabelFontChanged, selectedLabelFont());
     }
     if (mTickLabelFontFromPlot)
     {
         mTickLabelFont = parentPlot->font();
-        mSelectedTickLabelFont = QCP::boldFont(mTickLabelFont);
         mTickLabelFontFromPlot = false;
         mCachedMarginValid = false;
         markAppearanceDirty();
+        qcpEmit(this, mParentPlot, &QCPAxis::tickLabelFontChanged, tickLabelFont());
+    }
+    if (mSelectedTickLabelFontFromPlot)
+    {
+        mSelectedTickLabelFont = QCP::boldFont(mTickLabelFont);
+        mSelectedTickLabelFontFromPlot = false;
+        markAppearanceDirty();
+        qcpEmit(this, mParentPlot, &QCPAxis::selectedTickLabelFontChanged,
+                selectedTickLabelFont());
     }
     QCPAxisBase::parentPlotInitialized(parentPlot);
     mAxisPainter->setParentPlot(parentPlot);

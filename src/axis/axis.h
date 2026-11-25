@@ -489,8 +489,9 @@ protected:
     QString mLabel;
     QCPLabelRenderer* mLabelRenderer = nullptr;
     QFont mLabelFont, mSelectedLabelFont;
-    //! The font came from the plot-less constructor, so joining a plot refreshes it.
+    //! The fonts came from the plot-less constructor, so joining a plot refreshes them.
     bool mLabelFontFromPlot = false;
+    bool mSelectedLabelFontFromPlot = false;
     QColor mLabelColor, mSelectedLabelColor;
     // tick labels:
     // int mTickLabelPadding; // in QCPAxisPainter
@@ -499,6 +500,7 @@ protected:
     QFont mTickLabelFont, mSelectedTickLabelFont;
     //! The font came from the plot-less constructor, so joining a plot refreshes it.
     bool mTickLabelFontFromPlot = false;
+    bool mSelectedTickLabelFontFromPlot = false;
     QColor mTickLabelColor, mSelectedTickLabelColor;
     int mNumberPrecision;
     QLatin1Char mNumberFormatChar;

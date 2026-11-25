@@ -15,6 +15,8 @@ private slots:
     void aTakenAreaJoinsAnotherPlot();
     void aTakenAreaJoinsAPlotThroughAPlotlessGrid();
     void aFreshPlotlessAreaJoinsAPlotThroughAPlotlessGrid();
+    void aPlotlessAreaTakesThePlotsFontWhenItJoins();
+    void aFontSetBeforeTheJoinStaysThroughIt();
     void areaLaysOutCentreAndRadius();
     void theAreasAxesHandOutFluentHandles();
     void deletingTheAreaMidDragIsSafe();

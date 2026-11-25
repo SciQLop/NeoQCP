@@ -260,12 +260,17 @@ protected:
     int mLabelPadding;
     QString mLabel;
     QFont mLabelFont, mSelectedLabelFont;
+    //! The fonts came from the plot-less constructor, so joining a plot refreshes them.
+    bool mLabelFontFromPlot = false;
+    bool mSelectedLabelFontFromPlot = false;
     QColor mLabelColor, mSelectedLabelColor;
     // tick labels:
     // int mTickLabelPadding; in label painter
     bool mTickLabels;
     // double mTickLabelRotation; in label painter
     QFont mTickLabelFont, mSelectedTickLabelFont;
+    bool mTickLabelFontFromPlot = false;
+    bool mSelectedTickLabelFontFromPlot = false;
     QColor mTickLabelColor, mSelectedTickLabelColor;
     int mNumberPrecision;
     QLatin1Char mNumberFormatChar;

@@ -14,6 +14,8 @@ private slots:
   void xAxisAndYAxisAreEmptyOnceTheAxisIsRemoved();
   void aPlotLessRectMakesItsDefaultAxes();
   void aPlotLessRectTakesThePlotsFontWhenItJoins();
+  void aFontSetBeforeTheJoinStaysThroughIt();
+  void theJoinAnnouncesTheFontsItTakes();
   void lineTakesDataAndOptions();
   void lineWithNoPenDrawsMarkersOnly();
   void aLineWithNoOptionsKeepsTheGraphsOwnColour();
