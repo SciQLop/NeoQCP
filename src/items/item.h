@@ -88,6 +88,8 @@ protected:
     virtual QCPItemPosition* toQCPItemPosition() { return nullptr; }
 
     // non-virtual methods:
+    //! Resolves and caches the pixel position for its effect: the answer a dying item keeps.
+    void resolvePixelPosition() const;
     //! Detaches every position anchored here; \a keepPixelPosition leaves them where they are.
     void detachChildren(bool keepPixelPosition);
     void addChildX(QCPItemPosition* pos); // called from pos when this anchor is set as parent
@@ -273,6 +275,7 @@ private:
     friend class QCPAxisRect;
     friend class QCPLayer;
     friend class QCPItemAnchor; // detaches its children by the raw link, while the item tears down
+    friend class QCPItemPosition; // resolves a parent anchor by the raw link
     friend class QCustomPlot; // cuts the anchor links of an item it removes
     friend class QCPItemPositionOps; // builds the anchor handle of the parent anchor
     friend QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip);

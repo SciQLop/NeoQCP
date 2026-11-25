@@ -182,17 +182,23 @@ void QCPItemAnchor::detachChildren(bool keepPixelPosition)
 */
 QPointF QCPItemAnchor::pixelPosition() const
 {
+    resolvePixelPosition();
+    return mLastPixel;
+}
+
+void QCPItemAnchor::resolvePixelPosition() const
+{
     if (!mParentItem)
     {
         qDebug() << Q_FUNC_INFO << "no parent item set";
-        return {};
+        mLastPixel = {};
+        return;
     }
     if (mParentItem->mDetachingAnchors) // the item is going away, and so are its virtuals
-        return mLastPixel;
+        return;
     const QCP::Position position = mWhere ? mWhere() : QCP::Position { QCP::Pixels {} };
     const QCP::Pixels pixels = mParentItem->mCore.pixelsOf(position, mParentItem->view());
     mLastPixel = QPointF(pixels.x, pixels.y);
-    return mLastPixel;
 }
 
 /*! \internal
@@ -717,7 +723,7 @@ void QCPItemPosition::setParentAnchorXUnchecked(QCPItemAnchor* parentAnchor,
         parentAnchor->addChildX(this);
         // The pixel a child keeps if the parent goes away before any frame or hit test resolves the
         // anchor: resolve it now, while the parent can still answer.
-        parentAnchor->pixelPosition();
+        parentAnchor->resolvePixelPosition();
     }
     if (mParentItem)
         mParentItem->update();
@@ -771,7 +777,7 @@ void QCPItemPosition::setParentAnchorYUnchecked(QCPItemAnchor* parentAnchor,
         parentAnchor->addChildY(this);
         // The pixel a child keeps if the parent goes away before any frame or hit test resolves the
         // anchor: resolve it now, while the parent can still answer.
-        parentAnchor->pixelPosition();
+        parentAnchor->resolvePixelPosition();
     }
     if (mParentItem)
         mParentItem->update();
