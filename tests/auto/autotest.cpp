@@ -1,16 +1,16 @@
 #include "test-alignment-group/test-alignment-group.h"
-#include "test-axis-base/test-axis-base.h"
+#include "test-annotation/test-annotation.h"
 #include "test-autoscale/test-autoscale.h"
-#include "test-color-cycle/test-color-cycle.h"
+#include "test-axis-base/test-axis-base.h"
 #include "test-axis-ticker-log/test-axis-ticker-log.h"
 #include "test-axis-ticker-symlog/test-axis-ticker-symlog.h"
 #include "test-axisrect-grid/test-axisrect-grid.h"
 #include "test-builder/test-builder.h"
 #include "test-busy-indicator/test-busy-indicator.h"
 #include "test-color-by-scalar/test-color-by-scalar.h"
+#include "test-color-cycle/test-color-cycle.h"
 #include "test-colormap/test-colormap.h"
 #include "test-colorscale/test-colorscale.h"
-#include "test-annotation/test-annotation.h"
 #include "test-connector/test-connector.h"
 #include "test-coordinate-system/test-coordinate-system.h"
 #include "test-coords/test-coords.h"
@@ -35,13 +35,12 @@
 #include "test-histogram1d/test-histogram1d.h"
 #include "test-hit-rule/test-hit-rule.h"
 #include "test-intervals/test-intervals.h"
+#include "test-item-events/test-item-events.h"
 #include "test-item-index/test-item-index.h"
 #include "test-item-position/test-item-position.h"
-#include "test-item-events/test-item-events.h"
 #include "test-item-recording/test-item-recording.h"
 #include "test-item-system/test-item-system.h"
 #include "test-item-without-plot/test-item-without-plot.h"
-#include "test-plottable-without-axes/test-plottable-without-axes.h"
 #include "test-layer-removal/test-layer-removal.h"
 #include "test-line-extruder/test-line-extruder.h"
 #include "test-linked-axes/test-linked-axes.h"
@@ -54,6 +53,7 @@
 #include "test-paintbuffer/test-paintbuffer.h"
 #include "test-pipeline/test-pipeline.h"
 #include "test-plottable-group/test-plottable-group.h"
+#include "test-plottable-without-axes/test-plottable-without-axes.h"
 #include "test-polar/test-polar.h"
 #include "test-qcpaxisrect/test-qcpaxisrect.h"
 #include "test-qcpbars/test-qcpbars.h"
@@ -75,6 +75,7 @@
 #include "test-span/test-span.h"
 #include "test-spatial-index/test-spatial-index.h"
 #include "test-statisticalbox/test-statisticalbox.h"
+#include "test-teardown/test-teardown.h"
 #include "test-theme/test-theme.h"
 #include "test-tick-label-cache/test-tick-label-cache.h"
 #include "test-transform/test-transform.h"
@@ -216,7 +217,7 @@ int main(int argc, char** argv)
     QCPTEST(TestItemPosition);
     QCPTEST(TestItemSystem);
     QCPTEST(TestItemWithoutPlot);
-QCPTEST(TestPlottableWithoutAxes);
+    QCPTEST(TestPlottableWithoutAxes);
     QCPTEST(TestLayerRemoval);
     QCPTEST(TestHiddenReplot);
     QCPTEST(TestColorByScalar);
@@ -226,6 +227,7 @@ QCPTEST(TestPlottableWithoutAxes);
     QCPTEST(TestIntervals);
     QCPTEST(TestPlottableGroup);
     QCPTEST(TestMisuse);
+    QCPTEST(TestTeardown);
     QCPTEST(TestHandle);
     QCPTEST(TestLinkedAxes);
     QCPTEST(TestReferenceM4e);
