@@ -1777,6 +1777,45 @@ void TestPolar::aPlotlessAreaTakesThePlotsFontWhenItJoins()
     QVERIFY(area->radialAxis(0)->labelFont().pointSize() == 20);
 }
 
+// The join announces the four fonts each axis takes from the plot, so a view that reads them does not
+// keep drawing the defaults.
+void TestPolar::theJoinAnnouncesTheFontsItTakes()
+{
+    QCustomPlot plot;
+    plot.plotLayout()->clear();
+    plot.setFont(QFont(QStringLiteral("Serif"), 20));
+    auto* area = new QCPPolarArea(nullptr);
+    const auto angular = area->angularAxis();
+    const auto radial = area->radialAxis(0);
+    QSignalSpy angularLabel(angular.get(), &QCPPolarAxisAngular::labelFontChanged);
+    QSignalSpy angularTicks(angular.get(), &QCPPolarAxisAngular::tickLabelFontChanged);
+    QSignalSpy angularSelectedLabel(angular.get(), &QCPPolarAxisAngular::selectedLabelFontChanged);
+    QSignalSpy angularSelectedTicks(angular.get(), &QCPPolarAxisAngular::selectedTickLabelFontChanged);
+    QSignalSpy radialLabel(radial.get(), &QCPPolarAxisRadial::labelFontChanged);
+    QSignalSpy radialTicks(radial.get(), &QCPPolarAxisRadial::tickLabelFontChanged);
+    QSignalSpy radialSelectedLabel(radial.get(), &QCPPolarAxisRadial::selectedLabelFontChanged);
+    QSignalSpy radialSelectedTicks(radial.get(), &QCPPolarAxisRadial::selectedTickLabelFontChanged);
+
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
+
+    QCOMPARE(angularLabel.count(), 1);
+    QCOMPARE(angularLabel.at(0).at(0).value<QFont>(), plot.font());
+    QCOMPARE(angularTicks.count(), 1);
+    QCOMPARE(angularTicks.at(0).at(0).value<QFont>(), plot.font());
+    QCOMPARE(angularSelectedLabel.count(), 1);
+    QCOMPARE(angularSelectedLabel.at(0).at(0).value<QFont>(), QCP::boldFont(plot.font()));
+    QCOMPARE(angularSelectedTicks.count(), 1);
+    QCOMPARE(angularSelectedTicks.at(0).at(0).value<QFont>(), QCP::boldFont(plot.font()));
+    QCOMPARE(radialLabel.count(), 1);
+    QCOMPARE(radialLabel.at(0).at(0).value<QFont>(), plot.font());
+    QCOMPARE(radialTicks.count(), 1);
+    QCOMPARE(radialTicks.at(0).at(0).value<QFont>(), plot.font());
+    QCOMPARE(radialSelectedLabel.count(), 1);
+    QCOMPARE(radialSelectedLabel.at(0).at(0).value<QFont>(), QCP::boldFont(plot.font()));
+    QCOMPARE(radialSelectedTicks.count(), 1);
+    QCOMPARE(radialSelectedTicks.at(0).at(0).value<QFont>(), QCP::boldFont(plot.font()));
+}
+
 void TestPolar::aFontSetBeforeTheJoinStaysThroughIt()
 {
     QCustomPlot plot;

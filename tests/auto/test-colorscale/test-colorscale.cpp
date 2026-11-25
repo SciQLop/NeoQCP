@@ -522,33 +522,38 @@ void TestColorScale::anOptOutSurvivesATakeAndAdd()
 void TestColorScale::aTakenScaleJoinsAnInsetQuietly()
 {
     const test_misuse::Scoped recorder;
-    QVERIFY(mPlot->plotLayout()->addElement(
-        0, 1, std::unique_ptr<QCPLayoutElement>(new QCPColorScale(mPlot))));
+    auto* const bar = new QCPColorScale(mPlot);
+    QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPLayoutElement>(bar)));
     auto scale = mPlot->plotLayout()->takeAt(mPlot->plotLayout()->elementCount() - 1);
     QVERIFY(scale);
 
     QVERIFY(mPlot->axisRect()->insetLayout()->addElement(std::move(scale),
                                                          Qt::AlignRight | Qt::AlignTop));
     QCOMPARE(test_misuse::calls.size(), size_t(0));
+    // Its axes follow the bar to the layer it joined, or they would draw on another one.
+    QCOMPARE(bar->axis()->layer(), bar->layer());
     mPlot->replot();
 }
 
 void TestColorScale::aPlotlessScaleJoinsAGridQuietly()
 {
     const test_misuse::Scoped recorder;
-    QVERIFY(mPlot->plotLayout()->addElement(
-        1, 0, std::unique_ptr<QCPLayoutElement>(new QCPColorScale(nullptr))));
+    auto* const bar = new QCPColorScale(nullptr);
+    QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPLayoutElement>(bar)));
 
     QCOMPARE(test_misuse::calls.size(), size_t(0));
+    QCOMPARE(bar->axis()->layer(), bar->layer());
     mPlot->replot();
 }
 
 void TestColorScale::aPlotlessScaleJoinsAnInsetQuietly()
 {
     const test_misuse::Scoped recorder;
-    QVERIFY(mPlot->axisRect()->insetLayout()->addElement(
-        std::unique_ptr<QCPLayoutElement>(new QCPColorScale(nullptr)), QRectF(0.6, 0.1, 0.35, 0.35)));
+    auto* const bar = new QCPColorScale(nullptr);
+    QVERIFY(mPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLayoutElement>(bar),
+                                                         QRectF(0.6, 0.1, 0.35, 0.35)));
 
     QCOMPARE(test_misuse::calls.size(), size_t(0));
+    QCOMPARE(bar->axis()->layer(), bar->layer());
     mPlot->replot();
 }

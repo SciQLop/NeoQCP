@@ -370,8 +370,9 @@ void TestMisuse::theLibraryKeepsQuietWhenAStandardLayerIsGone()
 
     QCOMPARE(test_misuse::calls.size(), size_t(0));
     QCOMPARE(plot.axisRectCount(), 2);
-    QVERIFY(plot.axisRect(0, 0)->axis(QCPAxis::atBottom)->layer());
-    QVERIFY(plot.axisRect(0, 0)->axis(QCPAxis::atBottom)->grid()->layer());
+    // The rect the grid added: the one already there took its layers when the plot was built.
+    QVERIFY(plot.axisRect(1, 0)->axis(QCPAxis::atBottom)->layer());
+    QVERIFY(plot.axisRect(1, 0)->axis(QCPAxis::atBottom)->grid()->layer());
 }
 
 void TestMisuse::aJoiningRectKeepsQuietWhenAStandardLayerIsGone()
@@ -433,12 +434,19 @@ void TestMisuse::removingAnItemMidDeletionKeepsQuiet()
     // A follower hears the parent let go from inside the parent's destructor, when the parent is
     // already unlisted: asking for its removal again is not a mistake. The slot holds the plain
     // base pointer: the text part is already gone by then.
+    bool ran = false;
     connect(
-        child, &QCPItem::changed, &plot, [&] { plot.removeItem(QCPHandle<QCPItem>(parent)); },
+        child, &QCPItem::changed, &plot,
+        [&]
+        {
+            ran = true;
+            plot.removeItem(QCPHandle<QCPItem>(parent));
+        },
         Qt::SingleShotConnection);
 
     delete parent;
 
+    QVERIFY2(ran, "the deletion never reached the slot, so nothing was asked for twice");
     QCOMPARE(test_misuse::calls.size(), size_t(0));
     QCOMPARE(plot.itemCount(), 1);
 }
@@ -449,12 +457,18 @@ void TestMisuse::removingAnAxisMidDeletionKeepsQuiet()
     const auto axis = plot.axisRect()->axis(QCPAxis::atBottom);
     auto* raw = axis.get();
     // The axis deletes its grid in its own destructor: a slot on the grid's destroyed() finds the
-    // axis unlisted and still alive.
+    // axis still listed and going away.
+    bool ran = false;
     connect(raw->grid().get(), &QObject::destroyed, &plot,
-            [&] { plot.axisRect()->removeAxis(QCPHandle<QCPAxis>(raw)); });
+            [&]
+            {
+                ran = true;
+                plot.axisRect()->removeAxis(QCPHandle<QCPAxis>(raw));
+            });
 
     plot.axisRect()->removeAxis(axis);
 
+    QVERIFY2(ran, "the deletion never reached the slot, so nothing was asked for twice");
     QCOMPARE(test_misuse::calls.size(), size_t(0));
     QCOMPARE(plot.axisRect()->axisCount(QCPAxis::atBottom), 0);
 }

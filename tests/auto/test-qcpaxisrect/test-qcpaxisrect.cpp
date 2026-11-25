@@ -3220,6 +3220,8 @@ void TestQCPAxisRect::theJoinAnnouncesTheFontsItTakes()
   QCPAxis* axis = rect->axis(QCPAxis::atBottom);
   QSignalSpy label(axis, &QCPAxis::labelFontChanged);
   QSignalSpy ticks(axis, &QCPAxis::tickLabelFontChanged);
+  QSignalSpy selectedLabel(axis, &QCPAxis::selectedLabelFontChanged);
+  QSignalSpy selectedTicks(axis, &QCPAxis::selectedTickLabelFontChanged);
 
   QVERIFY(plot.plotLayout()->addElement(1, 0, std::move(rect)));
 
@@ -3227,6 +3229,10 @@ void TestQCPAxisRect::theJoinAnnouncesTheFontsItTakes()
   QCOMPARE(label.at(0).at(0).value<QFont>(), plot.font());
   QCOMPARE(ticks.count(), 1);
   QCOMPARE(ticks.at(0).at(0).value<QFont>(), plot.font());
+  QCOMPARE(selectedLabel.count(), 1);
+  QCOMPARE(selectedLabel.at(0).at(0).value<QFont>(), QCP::boldFont(plot.font()));
+  QCOMPARE(selectedTicks.count(), 1);
+  QCOMPARE(selectedTicks.at(0).at(0).value<QFont>(), QCP::boldFont(plot.font()));
 }
 
 // The title and the colour scale of a rect that joins a plot go where a rect keeps them, not on the
