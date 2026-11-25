@@ -387,20 +387,17 @@ void TestMisuse::aJoiningRectKeepsQuietWhenAStandardLayerIsGone()
 void TestMisuse::removingAnItemMidDeletionKeepsQuiet()
 {
     QCustomPlot plot;
-    const auto parent = plot.add<QCPItemText>();
+    QCPItemText* const text = plot.add<QCPItemText>().get();
+    QCPItem* const parent = text;
     const auto child = plot.add<QCPItemText>();
-    child->position->setParentAnchor(parent->bottomRight);
+    child->position->setParentAnchor(text->bottomRight);
     // A follower hears the parent let go from inside the parent's destructor, when the parent is
-    // already unlisted: asking for its removal again is not a mistake.
+    // already unlisted: asking for its removal again is not a mistake. The slot holds the plain
+    // base pointer: the text part is already gone by then.
     connect(child, &QCPItem::changed, &plot,
-            [&]
-            {
-                plot.removeItem(
-                    QCPHandle<QCPItem>(static_cast<QCPItem*>(parent.get())));
-            },
-            Qt::SingleShotConnection);
+            [&] { plot.removeItem(QCPHandle<QCPItem>(parent)); }, Qt::SingleShotConnection);
 
-    delete parent.get();
+    delete parent;
 
     QCOMPARE(test_misuse::calls.size(), size_t(0));
     QCOMPARE(plot.itemCount(), 1);
