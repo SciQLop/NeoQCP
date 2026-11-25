@@ -31,12 +31,15 @@ constexpr unsigned DuringPlotDeletion = 2u;
 
 // How the object under test is ended. The third ending deletes the plot while the object is still
 // in it: the plot's own teardown is what kills the object, and every path the slot asks must find
-// it dying and answer quietly instead of freeing it a second time.
+// it dying and answer quietly instead of freeing it a second time. The fourth has the slot delete
+// the plot: the object's destructor keeps running after the plot is freed, so every step of it that
+// still needs the plot must find it gone rather than read it.
 enum class Ending
 {
     PlainDelete,
     LibraryRemoval,
     PlotDeletion,
+    SlotDeletesThePlot,
 };
 
 // One public way to ask the library to remove or take the object under test.
@@ -802,15 +805,13 @@ const std::vector<Row>& teardownRows()
               raw->addElement(0, 0,
                               std::unique_ptr<QCPLayoutElement>(
                                   new QCPTextElement(&plot, QStringLiteral("in"))));
+              // A second cell: clear() drops the last one first, so the slot runs while one cell
+              // is still to be released.
+              QCPLayoutElement* const second = new QCPTextElement(&plot, QStringLiteral("in2"));
+              raw->addElement(0, 1, std::unique_ptr<QCPLayoutElement>(second));
               plot.plotLayout()->addElement(1, 0, std::move(grid));
               buildLayoutPart(plot, scene, raw);
-              scene.onDeath = [raw](Hook& hook)
-              {
-                  // The grid clears its cells in its destructor: the text element it holds goes
-                  // first, while the grid is still in the plot layout.
-                  if (QCPLayoutElement* const held = raw->elementAt(0).get())
-                      hook.on(held, &QObject::destroyed);
-              };
+              scene.onDeath = [second](Hook& hook) { hook.on(second, &QObject::destroyed); };
           },
           DuringLibraryRemoval | DuringPlotDeletion },
         { QStringLiteral("QCPLayoutInset"),
@@ -821,14 +822,17 @@ const std::vector<Row>& teardownRows()
           {
               auto inset = std::unique_ptr<QCPLayoutInset>(new QCPLayoutInset);
               QCPLayoutInset* const raw = inset.get();
-              auto text = std::unique_ptr<QCPLayoutElement>(
-                  new QCPTextElement(&plot, QStringLiteral("in")));
-              QCPLayoutElement* const held = text.get();
-              raw->addElement(std::move(text), Qt::AlignCenter);
+              raw->addElement(std::unique_ptr<QCPLayoutElement>(
+                                  new QCPTextElement(&plot, QStringLiteral("in"))),
+                              Qt::AlignCenter);
+              // A second element: clear() drops the last one first, so the slot runs while one is
+              // still to be released.
+              QCPLayoutElement* const second = new QCPTextElement(&plot, QStringLiteral("in2"));
+              raw->addElement(std::unique_ptr<QCPLayoutElement>(second), Qt::AlignTop);
               plot.plotLayout()->addElement(1, 0, std::move(inset));
               buildLayoutPart(plot, scene, raw);
               // The inset clears its elements in its destructor, one at a time.
-              scene.onDeath = [held](Hook& hook) { hook.on(held, &QObject::destroyed); };
+              scene.onDeath = [second](Hook& hook) { hook.on(second, &QObject::destroyed); };
           },
           DuringLibraryRemoval | DuringPlotDeletion },
         { QStringLiteral("QCPPolarArea"),
@@ -984,6 +988,12 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet_data()
                     << row << path << int(Ending::PlotDeletion);
             }
         }
+        // The slot deletes the plot itself: no path is asked, so the row is listed once.
+        if (spec.reportsWhileDying)
+        {
+            QTest::newRow(qPrintable(spec.name + QStringLiteral("/the slot deletes the plot")))
+                << row << -1 << int(Ending::SlotDeletesThePlot);
+        }
     }
 }
 
@@ -1018,7 +1028,10 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
         if (asked)
             return;
         asked = true;
-        scene.paths[path].ask();
+        if (how == Ending::SlotDeletesThePlot)
+            ownedPlot.reset(); // the slot deletes the plot, not the test
+        else
+            scene.paths[path].ask();
     };
 
     QList<QMetaObject::Connection> connections;
@@ -1031,14 +1044,24 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
 
     if (how == Ending::LibraryRemoval)
         scene.removeThroughTheLibrary();
-    else if (how == Ending::PlotDeletion)
-        ownedPlot.reset();
+    else if (how == Ending::PlotDeletion || how == Ending::SlotDeletesThePlot)
+    {
+        if (how == Ending::SlotDeletesThePlot)
+            delete scene.object; // its destructor runs the slot, which deletes the plot
+        else
+            ownedPlot.reset();
+    }
     else
         delete scene.object;
 
     QVERIFY2(object.isNull(), "the object is still there after its removal");
     if (how == Ending::PlotDeletion)
         QVERIFY2(!ownedPlot, "the plot is still there after its deletion");
+    if (how == Ending::SlotDeletesThePlot)
+    {
+        QVERIFY2(asked, "no signal of the object reached the slot");
+        QVERIFY2(!ownedPlot, "the slot did not delete the plot");
+    }
     // A signal the object itself emits while it dies means a slot ran. destroyed() is not counted
     // (see connectEverySignal): it runs when nothing of the object is left. A library removal may
     // hold the report past the delete, and then no slot runs with the object alive.
@@ -1067,7 +1090,7 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
                   .arg(QString::fromStdString(call.what), QString::fromStdString(call.where));
         QVERIFY2(false, qPrintable(reported));
     }
-    if (how != Ending::PlotDeletion && scene.complaint)
+    if (how != Ending::PlotDeletion && how != Ending::SlotDeletesThePlot && scene.complaint)
     {
         const QString complaint = scene.complaint(scene.paths[path].name, asked);
         QVERIFY2(complaint.isEmpty(), qPrintable(complaint));
