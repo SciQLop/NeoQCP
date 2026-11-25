@@ -1283,10 +1283,10 @@ void TestOwnership::mutatorsRefuseDuringTeardown()
 
     QPointer<QCPLayer> main(plot->layer("main"));
     QPointer<QCPLayer> extra(plot->layer("extra"));
+    // A mutator that would add or change something is refused, with one report each.
     const QList<std::pair<const char*, std::function<void()>>> mutators {
         { "addGraph", [&] { QVERIFY(!plot->addGraph()); } },
         { "addLayer", [&] { QVERIFY(!plot->addLayer("late")); } },
-        { "removeLayer", [&] { plot->removeLayer(QCPHandle<QCPLayer>(extra.data()));; } },
         { "moveLayer",
           [&]
           {
@@ -1296,6 +1296,13 @@ void TestOwnership::mutatorsRefuseDuringTeardown()
         { "setCurrentLayer(name)", [&] { plot->setCurrentLayer("extra");; } },
         { "setCurrentLayer(layer)",
           [&] { plot->setCurrentLayer(QCPHandle<QCPLayer>(extra.data()));; } },
+        { "addPlottableGroup", [&] { QVERIFY(!plot->addPlottableGroup("late")); } },
+        { "setTheme", [&] { plot->setTheme(nullptr); } },
+    };
+    // A removal asked for while the plot's own teardown runs is not a mistake: the plot deletes
+    // everything anyway, so it answers quietly and changes nothing (see QCPTeardown).
+    const QList<std::pair<const char*, std::function<void()>>> removals {
+        { "removeLayer", [&] { plot->removeLayer(QCPHandle<QCPLayer>(extra.data()));; } },
         { "removePlottable",
           [&] { plot->removePlottable(QCPHandle<QCPPlottable>(sibling));; } },
         { "removePlottable(index)", [&] { plot->removePlottable(0);; } },
@@ -1303,15 +1310,14 @@ void TestOwnership::mutatorsRefuseDuringTeardown()
         { "removeGraph(index)", [&] { plot->removeGraph(0);; } },
         { "clearPlottables", [&] { QCOMPARE(plot->clearPlottables(), 0); } },
         { "clearGraphs", [&] { QCOMPARE(plot->clearGraphs(), 0); } },
-        { "addPlottableGroup", [&] { QVERIFY(!plot->addPlottableGroup("late")); } },
         { "removePlottableGroup", [&]
           { plot->removePlottableGroup(QCPHandle<QCPPlottableGroup>(group.data()));; } },
         { "removeItem", [&] { plot->removeItem(QCPHandle<QCPItem>(item));; } },
         { "removeItem(index)", [&] { plot->removeItem(0);; } },
         { "clearItems", [&] { QCOMPARE(plot->clearItems(), 0); } },
-        { "setTheme", [&] { plot->setTheme(nullptr); } },
     };
     QStringList unrefused;
+    QStringList reported;
     int seenPlottables = -1, seenItems = -1, seenLayers = -1;
     connect(watched, &QObject::destroyed,
             [&]
@@ -1323,6 +1329,13 @@ void TestOwnership::mutatorsRefuseDuringTeardown()
                     if (gMisuses != before + 1)
                         unrefused << name;
                 }
+                for (const auto& [name, call] : removals)
+                {
+                    const int before = gMisuses;
+                    call();
+                    if (gMisuses != before)
+                        reported << name;
+                }
                 seenPlottables = plot->plottableCount();
                 seenItems = plot->itemCount();
                 seenLayers = plot->layerCount();
@@ -1330,7 +1343,8 @@ void TestOwnership::mutatorsRefuseDuringTeardown()
 
     delete plot;
 
-    QCOMPARE(unrefused, QStringList());
+    QVERIFY2(unrefused.isEmpty(), qPrintable(unrefused.join(QStringLiteral(", "))));
+    QVERIFY2(reported.isEmpty(), qPrintable(reported.join(QStringLiteral(", "))));
     QCOMPARE(seenPlottables, plottables - 1); // only the watched graph went
     QCOMPARE(seenItems, items);
     QCOMPARE(seenLayers, layers);

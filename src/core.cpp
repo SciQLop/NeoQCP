@@ -1792,13 +1792,12 @@ qcp::HandleFor<QCPPlottable> QCustomPlot::plottable()
 */
 void QCustomPlot::removePlottable(const QCPHandle<QCPPlottable>& plottable)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
+    // The quiet answers come first, before the argument checks: the plottable on its way out, and
+    // this plot's own teardown, which deletes every plottable anyway (see QCPTeardown).
+    if (removalIsInProgress(plottable.get()))
+        return;
     QCP_CHECK_OR_RETURN(!plottable.isUnset(), "no plottable given");
     QCP_CHECK_OR_RETURN(plottable, "the plottable handle is dead");
-    // A slot a destructor ran may ask for this removal again: the plottable is on its way out, and
-    // freeing it again would free it twice (see QCPTeardown).
-    if (plottable.get()->isBeingDestroyed())
-        return;
     if (!mPlottables.contains(plottable.get()))
     {
         qcp::reportMisuse(Q_FUNC_INFO, "the plottable is not in this plot");
@@ -2145,6 +2144,18 @@ bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
 
   Unlists and deletes \a plottable, one of this plot's.
 */
+/*! \internal
+
+  Whether a removal asked for \a object answers quietly: the object's destructor has started (a slot
+  it ran asks for the removal again), or this plot's own teardown runs and deletes everything anyway.
+  Both are a deletion in progress, not a mistake, so every removal asks this before its own checks
+  (see QCPTeardown).
+*/
+bool QCustomPlot::removalIsInProgress(const QCPTeardown* object) const
+{
+    return mBeingDestroyed || (object && object->isBeingDestroyed());
+}
+
 void QCustomPlot::deletePlottable(QCPPlottable* plottable)
 {
     // The legend re-wraps as the row leaves and signals: a slot may delete the plot or another
@@ -2206,7 +2217,8 @@ void QCustomPlot::plottableDestroyed(QCPPlottable* plottable)
 */
 void QCustomPlot::removePlottable(int index)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
+    if (removalIsInProgress(nullptr))
+        return;
     if (index >= 0 && index < mPlottables.size())
         return removePlottable(QCPHandle<QCPPlottable>(mPlottables[index]));
     else
@@ -2245,12 +2257,11 @@ qcp::HandleFor<QCPPlottableGroup> QCustomPlot::addPlottableGroup(const QString& 
 */
 void QCustomPlot::removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
+    // The quiet answers come first, as in removePlottable (see QCPTeardown).
+    if (removalIsInProgress(group.get()))
+        return;
     QCP_CHECK_OR_RETURN(!group.isUnset(), "no plottable group given");
     QCP_CHECK_OR_RETURN(group, "the plottable group handle is dead");
-    // A slot a destructor ran may ask for this removal again (see QCPTeardown).
-    if (group.get()->isBeingDestroyed())
-        return;
     QCP_CHECK_OR_RETURN(mPlottableGroups.contains(group.get()),
                         "the plottable group is not in this plot");
     delete group.get();
@@ -2259,7 +2270,8 @@ void QCustomPlot::removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group
 
 int QCustomPlot::clearPlottables()
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", 0);
+    if (removalIsInProgress(nullptr))
+        return 0; // the plot's own teardown deletes them all
     // One delivery after the loop: a slot may delete the plot.
     const QCPEmissionScope scope(this);
     int c = mPlottables.size();
@@ -2440,7 +2452,8 @@ void QCustomPlot::removeGraph(const QCPHandle<QCPGraph>& graph)
 */
 void QCustomPlot::removeGraph(int index)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
+    if (removalIsInProgress(nullptr))
+        return;
     if (index >= 0 && index < mGraphs.size())
         return removeGraph(QCPHandle<QCPGraph>(mGraphs[index]));
     else
@@ -2457,7 +2470,8 @@ void QCustomPlot::removeGraph(int index)
 */
 int QCustomPlot::clearGraphs()
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", 0);
+    if (removalIsInProgress(nullptr))
+        return 0; // the plot's own teardown deletes them all
     // One delivery after the loop: a slot may delete the plot.
     const QCPEmissionScope scope(this);
     int c = mGraphs.size();
@@ -2543,7 +2557,10 @@ qcp::HandleFor<QCPItem> QCustomPlot::item() const
 */
 void QCustomPlot::removeItem(const QCPHandle<QCPItem>& item)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
+    // The quiet answers come first: the item on its way out (a follower's report is delivered from
+    // inside its destructor), and the plot's own teardown, which deletes every item anyway.
+    if (removalIsInProgress(item.get()))
+        return;
     QCP_CHECK_OR_RETURN(!item.isUnset(), "no item given");
     QCP_CHECK_OR_RETURN(item, "the item handle is dead");
     // One search, not contains() then removeOne();
@@ -2558,10 +2575,8 @@ void QCustomPlot::removeItem(const QCPHandle<QCPItem>& item)
     }
     else
     {
-        // A plain delete delivers a follower's report from inside this item's destructor: the item
-        // is already unlisted, and asking for its removal there is not a mistake.
-        if (!item->isBeingDestroyed())
-            qcp::reportMisuse(Q_FUNC_INFO, "the item is not in this plot");
+        // A live item that this plot does not list: the removal names something that is not here.
+        qcp::reportMisuse(Q_FUNC_INFO, "the item is not in this plot");
         return;
     }
 }
@@ -2572,7 +2587,8 @@ void QCustomPlot::removeItem(const QCPHandle<QCPItem>& item)
 */
 void QCustomPlot::removeItem(int index)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
+    if (removalIsInProgress(nullptr))
+        return;
     if (index >= 0 && index < mItems.size())
         return removeItem(QCPHandle<QCPItem>(mItems[index]));
     else
@@ -2591,7 +2607,8 @@ void QCustomPlot::removeItem(int index)
 */
 int QCustomPlot::clearItems()
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", 0);
+    if (removalIsInProgress(nullptr))
+        return 0; // the plot's own teardown deletes them all
     return deleteAllItems();
 }
 
@@ -2834,14 +2851,14 @@ QCPHandle<QCPLayer> QCustomPlot::addLayer(const QString& name,
 */
 void QCustomPlot::removeLayer(const QCPHandle<QCPLayer>& layer)
 {
+    // The quiet answers come first: the layer on its way out, and the plot's own teardown, which
+    // deletes every layer anyway (see QCPTeardown).
+    if (removalIsInProgress(layer.get()))
+        return;
     const QCPEmissionScope scope(this);
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
     QCP_CHECK_OR_RETURN(!layer.isUnset(), "no layer given");
     QCP_CHECK_OR_RETURN(layer, "the layer handle is dead");
     QCPLayer* const removed = layer.get();
-    // A slot a destructor ran may ask for this removal again (see QCPTeardown).
-    if (removed->isBeingDestroyed())
-        return;
     QCP_CHECK_OR_RETURN(mLayers.contains(removed), "the layer is not a layer of this plot");
     QCP_CHECK_OR_RETURN(mLayers.size() >= 2, "can't remove the plot's last layer");
 

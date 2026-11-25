@@ -1060,12 +1060,8 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
     }
     for (const auto& call : test_misuse::calls)
     {
-        // A path that needs the plot cannot run while the plot's own teardown is deleting the
-        // object, and the library names that: it is the deletion in progress, not a mistake. Every
-        // other report is a failure.
-        if (how == Ending::PlotDeletion
-            && QString::fromStdString(call.what) == QStringLiteral("the plot is being destroyed"))
-            continue;
+        // Every path answers quietly, the plot's own teardown included: no report is expected at
+        // all.
         const QString reported
             = QStringLiteral("the library reported \"%1\" from %2")
                   .arg(QString::fromStdString(call.what), QString::fromStdString(call.where));

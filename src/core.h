@@ -877,6 +877,9 @@ protected:
     [[nodiscard]] QPointer<QCPPlottableGroup> unlistPlottable(QCPPlottable* plottable);
     void plottableDestroyed(QCPPlottable* plottable);
     void deletePlottable(QCPPlottable* plottable);
+    //! Whether a removal asked for \a object answers quietly: its destructor has started, or this
+    //! plot's own teardown is deleting everything anyway (see QCPTeardown).
+    [[nodiscard]] bool removalIsInProgress(const QCPTeardown* object) const;
     int deleteAllItems();
     void releaseCompositeResources();
     [[nodiscard]] bool registerItem(QCPItem* item);
