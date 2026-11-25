@@ -548,7 +548,7 @@ void TestIntervals::labelLayerFollowsThePlottablesLayer()
     QCPLaneLayout layout;
     auto* iv = mPlot->add<QCPIntervals>(&layout).get();
     QVERIFY(mPlot->addLayer(QStringLiteral("custom")));
-    iv->setLayer(QStringLiteral("custom"));;
+    iv->setLayer(QStringLiteral("custom"));
     QCOMPARE(iv->labelLayer(), mPlot->layer(QStringLiteral("custom.intervals-labels")));
 }
 

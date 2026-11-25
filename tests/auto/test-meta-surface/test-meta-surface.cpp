@@ -203,13 +203,13 @@ QCPAxisRect* axisRectOn(QCustomPlot& plot)
 void removeAxis(QObject* object)
 {
     auto* axis = qobject_cast<QCPAxis*>(object);
-    axis->axisRect()->removeAxis(QCPHandle<QCPAxis>(axis));;
+    axis->axisRect()->removeAxis(QCPHandle<QCPAxis>(axis));
 }
 
 void removePlottable(QObject* object)
 {
     auto* plottable = qobject_cast<QCPPlottable*>(object);
-    plottable->parentPlot()->removePlottable(QCPHandle<QCPPlottable>(plottable));;
+    plottable->parentPlot()->removePlottable(QCPHandle<QCPPlottable>(plottable));
 }
 
 template <typename T>

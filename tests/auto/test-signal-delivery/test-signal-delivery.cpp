@@ -164,7 +164,7 @@ void TestSignalDelivery::removeLayerWhileIntervalsAddsLayer()
     auto* intervals = plot.add<QCPIntervals>(&lanes).get();
     plot.setCurrentLayer(QStringLiteral("main"));
     const int layerables = layerablesOnLayers(plot).size();
-    plot.removeLayer(QCPHandle<QCPLayer>(plot.layer(QStringLiteral("custom"))));;
+    plot.removeLayer(QCPHandle<QCPLayer>(plot.layer(QStringLiteral("custom"))));
     QVERIFY(intervals->layer());
     const QCPLayer* labels = plot.layer(intervals->layer()->name() + ".intervals-labels");
     QVERIFY(labels);
@@ -240,7 +240,7 @@ void TestSignalDelivery::deleteLayerWhoseChildSlotDeletesPlot()
     const QPointer<QCustomPlot> alive(plot);
     QVERIFY(plot->addLayer(QStringLiteral("custom")));
     QCPGraph* graph = plot->graph(0);
-    graph->setLayer(QStringLiteral("custom"));;
+    graph->setLayer(QStringLiteral("custom"));
     connect(graph, &QCPLayerable::layerChanged, plot, [plot] { delete plot; });
     delete plot->layer(QStringLiteral("custom"));
     QVERIFY(!alive);

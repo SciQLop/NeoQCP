@@ -229,10 +229,10 @@ void TestItemSystem::aDeletedAxisLeavesThePositionInert()
     QVERIFY(position->system());
 
     // Deleting an axis deletes the systems that use it; the position loses its frame.
-    mPlot->axisRect()->removeAxis(mPlot->xAxis);;
+    mPlot->axisRect()->removeAxis(mPlot->xAxis);
     QVERIFY(!position->system());
     QVERIFY(!position->keyAxis());
-    mPlot->axisRect()->removeAxis(mPlot->yAxis);;
+    mPlot->axisRect()->removeAxis(mPlot->yAxis);
     QVERIFY(!position->valueAxis());
 
     // An inert position answers pixels quietly (0, 0), and the item says once that it is not drawn.

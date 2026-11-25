@@ -537,7 +537,7 @@ void TestCoords::refusedAnchorLeavesPositionUntouched()
     auto a = plot->add<QCPItemLine>();
     auto b = plot->add<QCPItemLine>();
     // b->end follows a->start, so pointing a->start at b->end would close a cycle.
-    b->end->setParentAnchor(a->start);;
+    b->end->setParentAnchor(a->start);
     a->start->setType(QCPItemPosition::ptPlotCoords);
     a->start->setCoords(3.0, 4.0);
 

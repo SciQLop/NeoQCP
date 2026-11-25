@@ -114,7 +114,7 @@ void TestItemPosition::axisRectAbsoluteRespectsParentAnchor()
 
     QCPItemText* item = mPlot->add<QCPItemText>();
     item->position->setType(QCPItemPosition::ptAxisRectAbsolute);
-    item->position->setParentAnchor(anchorItem->position);;
+    item->position->setParentAnchor(anchorItem->position);
     item->position->setCoords(10, 20);
 
     // A parent anchor takes precedence over the axis rect origin, mirroring
@@ -204,7 +204,7 @@ void TestItemPosition::oneAxisAnchoredTextFollowsItsAnchor()
     text->setText(QStringLiteral("label"));
     text->position->setType(QCPItemPosition::ptAxisRectRatio);
     text->position->setCoords(0, 0.5);
-    text->position->setParentAnchorX(anchorItem->bottomRight);;
+    text->position->setParentAnchorX(anchorItem->bottomRight);
     mPlot->replot();
 
     const int recorded = text->recordings();
@@ -562,7 +562,7 @@ void TestItemPosition::anAnchorResolvedDuringAPaintKeepsTheOuterFrame()
     auto line = mPlot->add<QCPItemLine>();
     line->start->setAxes(mPlot->xAxis, mPlot->yAxis2);
     line->end->setAxes(mPlot->xAxis, mPlot->yAxis2);
-    line->start->setParentAnchor(rect->bottom);;
+    line->start->setParentAnchor(rect->bottom);
     line->end->setCoords(2, 4);
     mPlot->replot();
 
@@ -593,7 +593,7 @@ void TestItemPosition::anAnchorMadeBeforeThePlot()
     QCOMPARE(item->at->pixelPosition(), expected);
 
     auto follower = mPlot->add<FollowerItem>();
-    follower->position->setParentAnchor(item->at);;
+    follower->position->setParentAnchor(item->at);
     QCOMPARE(follower->position->pixelPosition(), expected);
 }
 
@@ -637,7 +637,7 @@ void TestItemPosition::aPositionHangingFromAFunctionAnchorRepaintsWhenItMoves()
 {
     auto source = mPlot->add<AnchorItem>(QCP::Data { 2, 3 });
     auto follower = mPlot->add<FollowerItem>();
-    follower->position->setParentAnchor(source->at);;
+    follower->position->setParentAnchor(source->at);
 
     const quint64 quiet = follower->generation();
     mPlot->replot();

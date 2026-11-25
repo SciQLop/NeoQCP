@@ -240,8 +240,8 @@ void TestOwnership::deletePlottableInGroup()
     QCPGraph* first = mPlot->addGraph();
     QCPGraph* second = mPlot->addGraph();
     QCPPlottableGroup* group = mPlot->addPlottableGroup("pair");
-    group->addMember(QCPHandle<QCPPlottable>(first));;
-    group->addMember(QCPHandle<QCPPlottable>(second));;
+    group->addMember(QCPHandle<QCPPlottable>(first));
+    group->addMember(QCPHandle<QCPPlottable>(second));
     QSignalSpy changed(group, &QCPPlottableGroup::membersChanged);
 
     delete first;
@@ -263,13 +263,16 @@ void TestOwnership::removePlottableStillDeletes()
 {
     QPointer<QCPGraph> graph = mPlot->addGraph().get();
 
-    mPlot->removePlottable(QCPHandle<QCPPlottable>(graph));;
+    mPlot->removePlottable(QCPHandle<QCPPlottable>(graph));
 
     QVERIFY(graph.isNull());
     QCOMPARE(mPlot->plottableCount(), 0);
     QCOMPARE(mPlot->graphCount(), 0);
     QCOMPARE(mPlot->legend->itemCount(), 0);
-    mPlot->removePlottable(QCPHandle<QCPPlottable>(graph.data()));;
+    const int misusesBefore = gMisuses;
+    mPlot->removePlottable(QCPHandle<QCPPlottable>(graph.data()));
+    QCOMPARE(gMisuses, misusesBefore + 1);
+    QCOMPARE(mPlot->plottableCount(), 0);
 }
 
 void TestOwnership::aPlottableBuiltWithoutAxesIsDetached()
@@ -360,7 +363,7 @@ void TestOwnership::removeItemFromDestroyedSlot()
     mPlot->add<QCPItemText>();
     connect(line, &QObject::destroyed, mPlot, [this] { QVERIFY(mPlot->clearItems() > 0); });
 
-    mPlot->removeItem(QCPHandle<QCPItem>(line));;
+    mPlot->removeItem(QCPHandle<QCPItem>(line));
 
     QCOMPARE(mPlot->itemCount(), 0);
     draw();
@@ -524,7 +527,7 @@ void TestOwnership::plottablesOfAnotherRectAfterAxisRemoval()
     mPlot->replot();
 
     for (const QCPHandle<QCPAxis>& axis : second->axes())
-        second->removeAxis(axis);;
+        second->removeAxis(axis);
 
     QVERIFY(graph->keyAxis() == nullptr);
     QVERIFY(mPlot->axisRect(0)->plottables().isEmpty());
@@ -603,7 +606,7 @@ void TestOwnership::deleteLayerLeavesLists()
     QVERIFY(mPlot->addLayer("extra", QCPHandle<QCPLayer>(main), QCustomPlot::limAbove));
     QCPLayer* extra = mPlot->layer("extra");
     auto* graph = addRedGraph();
-    graph->setLayer(QCPHandle<QCPLayer>(extra));;
+    graph->setLayer(QCPHandle<QCPLayer>(extra));
     mPlot->replot();
     QCoreApplication::processEvents();
     const int count = mPlot->layerCount();
@@ -647,7 +650,7 @@ void TestOwnership::deleteLastLayer()
     draw();
     QVERIFY(mPlot->overlay() != nullptr);
     QVERIFY(mPlot->addLayer("again"));
-    graph->setLayer("again");;
+    graph->setLayer("again");
     draw();
     QCOMPARE(gMisuses, 0);
 }
@@ -689,7 +692,7 @@ void TestOwnership::removeAxisHidesItsPlottables()
     auto* graph = addRedGraph();
     QVERIFY(drawsRed());
 
-    mPlot->axisRect()->removeAxis(mPlot->axisRect()->axis(QCPAxis::atLeft));;
+    mPlot->axisRect()->removeAxis(mPlot->axisRect()->axis(QCPAxis::atLeft));
 
     QVERIFY(graph->valueAxis() == nullptr);
     QVERIFY(mPlot->yAxis == nullptr);
@@ -794,12 +797,12 @@ void TestOwnership::polarRemoveGraphUnlistsFirst()
     // The plot owns the graphs: removing one unlists it before the delete, so a slot connected to
     // its destruction may remove another. The slot of the second then holds a dead handle, which
     // reports once and changes nothing.
-    mPlot->removePlottable(firstHandle);;
+    mPlot->removePlottable(firstHandle);
 
     QVERIFY(firstAlive.isNull());
     QVERIFY(secondAlive.isNull());
     QCOMPARE(gMisuses, 1);
-    mPlot->removePlottable(secondHandle);;
+    mPlot->removePlottable(secondHandle);
     QCOMPARE(gMisuses, 2);
     draw();
 }
@@ -887,7 +890,7 @@ void TestOwnership::intervalsWithoutLaneLayout()
     QCOMPARE(gMisuses, 0);
     exerciseIntervals(unlaid, mPlot);
     QCOMPARE(gMisuses, 0);
-    mPlot->removePlottable(QCPHandle<QCPPlottable>(unlaid));;
+    mPlot->removePlottable(QCPHandle<QCPPlottable>(unlaid));
 
     gMisuses = 0;
     auto* layout = new QCPLaneLayout;

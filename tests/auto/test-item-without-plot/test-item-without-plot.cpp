@@ -291,7 +291,7 @@ void TestItemWithoutPlot::aRectAddWithoutBothAxesRefusesTheItem()
 {
     QCPAxisRect* second = addSecondRect(mPlot);
     const int before = mPlot->itemCount();
-    second->removeAxis(second->xAxis());;
+    second->removeAxis(second->xAxis());
     gMisuses = 0;
     CountedItem::live = 0;
 

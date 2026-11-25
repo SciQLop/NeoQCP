@@ -38,9 +38,9 @@ void TestPlottableGroup::groupHasOneLegendRow()
     QCOMPARE(mPlot->legend->itemCount(), 3);
 
     QCPPlottableGroup* group = mPlot->addPlottableGroup("Shue");
-    group->addMember(QCPHandle<QCPPlottable>(centre));;
-    group->addMember(QCPHandle<QCPPlottable>(low));;
-    group->addMember(QCPHandle<QCPPlottable>(high));;
+    group->addMember(QCPHandle<QCPPlottable>(centre));
+    group->addMember(QCPHandle<QCPPlottable>(low));
+    group->addMember(QCPHandle<QCPPlottable>(high));
 
     QCOMPARE(mPlot->legend->itemCount(), 1);
     QVERIFY(groupRow());
@@ -107,7 +107,7 @@ void TestPlottableGroup::removedPlottableLeavesTheGroup()
     group->addMember(QCPHandle<QCPPlottable>(b));
     group->addMember(QCPHandle<QCPPlottable>(c));
 
-    mPlot->removePlottable(QCPHandle<QCPPlottable>(a));;
+    mPlot->removePlottable(QCPHandle<QCPPlottable>(a));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QCOMPARE(qcp::pointers(group->members()), (QList<QCPPlottable*> { b, c }));
     QCOMPARE(mPlot->legend->itemCount(), 1);
@@ -140,7 +140,7 @@ void TestPlottableGroup::removingTheGroupGivesRowsBack()
     group->addMember(QCPHandle<QCPPlottable>(a));
     group->addMember(QCPHandle<QCPPlottable>(b));
 
-    mPlot->removePlottableGroup(QCPHandle<QCPPlottableGroup>(group));;
+    mPlot->removePlottableGroup(QCPHandle<QCPPlottableGroup>(group));
     QVERIFY(!groupRow());
     QCOMPARE(plottableRows(), 1);
     QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(a)));
@@ -202,8 +202,8 @@ void TestPlottableGroup::memberFromAnotherPlotIsRefused()
     qcp::setMisuseHandler(test_misuse::record);
     const auto restore = qScopeGuard([] { qcp::setMisuseHandler(nullptr); });
 
-    group->addMember(QCPHandle<QCPPlottable>(foreign));;
-    group->addMember(nullptr);;
+    group->addMember(QCPHandle<QCPPlottable>(foreign));
+    group->addMember(nullptr);
     QCOMPARE(test_misuse::calls.size(), std::size_t(2));
     QCOMPARE(QString::fromStdString(test_misuse::calls[0].what),
              QStringLiteral("the plottable is in another plot"));
@@ -296,7 +296,7 @@ void TestPlottableGroup::membersChangedSlotMayRemoveAgain()
     connect(group, &QCPPlottableGroup::membersChanged, this,
             [this, watched] { mPlot->removePlottable(watched); });
 
-    mPlot->removePlottable(watched);;
+    mPlot->removePlottable(watched);
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QCOMPARE(test_misuse::calls.front().what, "the plottable handle is dead");
     QCOMPARE(mPlot->plottableCount(), 1);
@@ -327,7 +327,7 @@ void TestPlottableGroup::moveSurvivesASlotRemovingTheMember()
     connect(first, &QCPPlottableGroup::membersChanged, this,
             [this, a] { mPlot->removePlottable(QCPHandle<QCPPlottable>(a)); });
 
-    second->addMember(QCPHandle<QCPPlottable>(a));;
+    second->addMember(QCPHandle<QCPPlottable>(a));
     QCOMPARE(mPlot->plottableCount(), 0);
     QVERIFY(first->members().isEmpty());
     QVERIFY(second->members().isEmpty());
@@ -339,7 +339,7 @@ void TestPlottableGroup::leavingDoesNotAddARowNeverThere()
     QCPGraph* a = mPlot->addGraph();
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
     group->addMember(QCPHandle<QCPPlottable>(a));
-    mPlot->removePlottableGroup(QCPHandle<QCPPlottableGroup>(group));;
+    mPlot->removePlottableGroup(QCPHandle<QCPPlottableGroup>(group));
     QCOMPARE(mPlot->legend->itemCount(), 0);
 }
 
@@ -378,7 +378,7 @@ void TestPlottableGroup::intervalsCanBeGrouped()
     auto* layout = new QCPLaneLayout(mPlot);
     auto* intervals = mPlot->add<QCPIntervals>(layout).get();
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
-    group->addMember(QCPHandle<QCPPlottable>(intervals));;
+    group->addMember(QCPHandle<QCPPlottable>(intervals));
     QCOMPARE(mPlot->legend->itemCount(), 1);
     QVERIFY(groupRow());
     QVERIFY(!intervals->addToLegend());
@@ -486,7 +486,7 @@ void TestPlottableGroup::financialAndErrorBarIconsShowInTheGroupRow()
             = iconAt(plot.legend->itemWithPlottable(QCPHandle<QCPPlottable>(plottable)));
 
         QCPPlottableGroup* group = plot.addPlottableGroup("member");
-        group->addMember(QCPHandle<QCPPlottable>(plottable));;
+        group->addMember(QCPHandle<QCPPlottable>(plottable));
         QCPPlottableGroupLegendItem* row = nullptr;
         for (int i = 0; i < plot.legend->itemCount(); ++i)
             if (auto* candidate = qobject_cast<QCPPlottableGroupLegendItem*>(plot.legend->item(i)))

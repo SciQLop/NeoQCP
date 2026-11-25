@@ -831,7 +831,7 @@ void TestHandle::aListOfManyKindsChainsThroughItsBaseOps()
     QVERIFY(!label->clipToAxisRect());
 
     auto group = plot.addPlottableGroup("group");
-    group.addMember(QCPHandle<QCPGraph>(graph));;
+    group.addMember(QCPHandle<QCPGraph>(graph));
     group->members().first().setName("member");
     QCOMPARE(graph->name(), QString("member"));
 
@@ -882,7 +882,7 @@ void TestHandle::addGraphReturnsTheSameHandleAsAdd()
     auto chained = plot.addGraph().setName("chained");
     QCOMPARE(chained->name(), QString("chained"));
     QCOMPARE(plot.graph().get(), chained.get());
-    plot.removeGraph(QCPHandle<QCPGraph>(chained));;
+    plot.removeGraph(QCPHandle<QCPGraph>(chained));
     QCOMPARE(plot.graph(1), added.get());
     QCOMPARE(plot.plottable(0).get(), static_cast<QCPPlottable*>(graph));
     QCOMPARE(plot.plottable(1).get(), static_cast<QCPPlottable*>(added.get()));
@@ -1104,21 +1104,21 @@ void TestHandle::aRemovedLayersHandleDetachesNothing()
     const QCPHandle<QCPGraph> graph = plot.addGraph();
     const QCPHandle<QCPLayer> main = plot.layer("main");
     QCOMPARE(graph->layer().get(), main.get());
-    plot.removeLayer(doomed);;
+    plot.removeLayer(doomed);
     gMisuses = 0;
     gWhat.clear();
     gWhere.clear();
-    graph->setLayer(doomed);;
+    graph->setLayer(doomed);
     QCOMPARE(gMisuses, 1);
     QCOMPARE(lastWhat(), QStringLiteral("the layer handle is dead"));
     QCOMPARE(graph->layer().get(), main.get());
-    graph->setLayer(QCPHandle<QCPLayer>());;
+    graph->setLayer(QCPHandle<QCPLayer>());
     QCOMPARE(gMisuses, 2);
     QCOMPARE(lastWhat(), QStringLiteral("no layer given"));
     QCOMPARE(graph->layer().get(), main.get());
     QVERIFY(plot.addLayer("live"));
     const QCPHandle<QCPLayer> live = plot.layer("live");
-    graph->setLayer(live);;
+    graph->setLayer(live);
     QCOMPARE(graph->layer().get(), live.get());
     QCOMPARE(gMisuses, 2);
 }
@@ -1306,9 +1306,9 @@ void TestHandle::thePlottablesHandOutHandles()
 
     auto group = plot.add<QCPPlottableGroup>("g");
     QVERIFY(group);
-    group.addMember(QCPHandle<QCPGraph>(graph));;
+    group.addMember(QCPHandle<QCPGraph>(graph));
     auto grouped = plot.add<QCPBars>();
-    group.addMember(grouped);;
+    group.addMember(grouped);
     QCOMPARE(graph->group().get(), group.get());
     QCOMPARE(group->members().size(), 2);
     QCOMPARE(group->members().first().get(), static_cast<QCPPlottable*>(graph));
@@ -2597,7 +2597,7 @@ void TestHandle::removeLayerThroughHandle()
 
     // the plot keeps one layer: removing it is refused and the layer stays
     while (plot.layerCount() > 1)
-        plot.removeLayer(plot.layer(plot.layerCount() - 1));;
+        plot.removeLayer(plot.layer(plot.layerCount() - 1));
     QCOMPARE(plot.layerCount(), 1);
     QCPLayer* last = plot.layer(0);
     QCPHandle<QCPLayer> lastHandle(last);
@@ -2608,7 +2608,7 @@ void TestHandle::removeLayerThroughHandle()
     QVERIFY(plot.layer(0) == last);
 
     // the plot API refuses it the same way: the rule lives in removeLayer, not in the handle
-    plot.removeLayer(QCPHandle<QCPLayer>(last));;
+    plot.removeLayer(QCPHandle<QCPLayer>(last));
     QCOMPARE(gMisuses, 2);
     QCOMPARE(plot.layerCount(), 1);
     plot.replot();
@@ -2918,28 +2918,28 @@ void TestHandle::thePlotOwnershipTakesHandles()
     QVERIFY(plot.hasPlottable(graph));
     const auto group = plot.addPlottableGroup(QStringLiteral("members"));
     QVERIFY(group);
-    plot.removePlottableGroup(group);;
-    plot.removeGraph(graph);;
+    plot.removePlottableGroup(group);
+    plot.removeGraph(graph);
     QVERIFY(!plot.hasPlottable(graph));
     QCOMPARE(gMisuses, 2);
-    plot.removeGraph(graph);;
+    plot.removeGraph(graph);
     QCOMPARE(gMisuses, 3);
 
     const auto item = plot.add<QCPItemText>();
     QVERIFY(plot.hasItem(item));
-    plot.removeItem(item);;
+    plot.removeItem(item);
     QVERIFY(!plot.hasItem(item));
-    plot.removeItem(item);;
+    plot.removeItem(item);
     QCOMPARE(gMisuses, 4);
 
     QVERIFY(plot.addLayer(QStringLiteral("extra"), nullptr));
-    plot.setCurrentLayer(plot.layer(QStringLiteral("extra")));;
+    plot.setCurrentLayer(plot.layer(QStringLiteral("extra")));
     QVERIFY(
         plot.moveLayer(plot.layer(QStringLiteral("extra")), plot.layer(QStringLiteral("main"))));
     const QCPHandle<QCPLayer> extra = plot.layer(QStringLiteral("extra"));
     QVERIFY(extra);
-    plot.removeLayer(extra);;
-    plot.setCurrentLayer(extra);;
+    plot.removeLayer(extra);
+    plot.setCurrentLayer(extra);
     QCOMPARE(gMisuses, 5);
 }
 
@@ -3111,15 +3111,15 @@ void TestHandle::theAxisRectInteractionTakesHandles()
              (QList<QCPAxis*> { plot.yAxis.get() }));
 
     const int axesBefore = rect.get()->axes().size();
-    rect->removeAxis(deadAxis);;
+    rect->removeAxis(deadAxis);
     QCOMPARE(gMisuses, 6);
     QCOMPARE(rect.get()->axes().size(), axesBefore);
-    rect->removeAxis(QCPHandle<QCPAxis>());;
+    rect->removeAxis(QCPHandle<QCPAxis>());
     QCOMPARE(gMisuses, 7);
     QCOMPARE(lastWhat(), QStringLiteral("no axis given"));
 
     const QCPHandle<QCPAxis> spare = rect->addAxis(QCPAxis::atLeft);
-    rect->removeAxis(spare);;
+    rect->removeAxis(spare);
     QCOMPARE(rect.get()->axes().size(), axesBefore);
 }
 
@@ -3283,19 +3283,19 @@ void TestHandle::anEmptyHandleIsNotADeadOne()
     plot.setSelectionRect(nullptr);
     QCOMPARE(gMisuses, 0);
 
-    plot.removePlottable(QCPHandle<QCPPlottable>());;
+    plot.removePlottable(QCPHandle<QCPPlottable>());
     QCOMPARE(gMisuses, 1);
     QCOMPARE(lastWhat(), QStringLiteral("no plottable given"));
-    plot.removePlottableGroup(QCPHandle<QCPPlottableGroup>());;
+    plot.removePlottableGroup(QCPHandle<QCPPlottableGroup>());
     QCOMPARE(gMisuses, 2);
     QCOMPARE(lastWhat(), QStringLiteral("no plottable group given"));
-    plot.removeGraph(QCPHandle<QCPGraph>());;
+    plot.removeGraph(QCPHandle<QCPGraph>());
     QCOMPARE(gMisuses, 3);
     QCOMPARE(lastWhat(), QStringLiteral("no graph given"));
-    plot.removeItem(QCPHandle<QCPItem>());;
+    plot.removeItem(QCPHandle<QCPItem>());
     QCOMPARE(gMisuses, 4);
     QCOMPARE(lastWhat(), QStringLiteral("no item given"));
-    plot.removeLayer(QCPHandle<QCPLayer>());;
+    plot.removeLayer(QCPHandle<QCPLayer>());
     QCOMPARE(gMisuses, 5);
     QCOMPARE(lastWhat(), QStringLiteral("no layer given"));
     QVERIFY(!plot.moveLayer(QCPHandle<QCPLayer>(), plot.layer(QStringLiteral("main"))));
@@ -3304,7 +3304,7 @@ void TestHandle::anEmptyHandleIsNotADeadOne()
     QVERIFY(!plot.moveLayer(plot.layer(QStringLiteral("main")), QCPHandle<QCPLayer>()));
     QCOMPARE(gMisuses, 7);
     QCOMPARE(lastWhat(), QStringLiteral("no other layer given"));
-    plot.axisRect()->removeAxis(QCPHandle<QCPAxis>());;
+    plot.axisRect()->removeAxis(QCPHandle<QCPAxis>());
     QCOMPARE(gMisuses, 8);
     QCOMPARE(lastWhat(), QStringLiteral("no axis given"));
     auto graph = plot.addGraph();
@@ -3329,7 +3329,7 @@ void TestHandle::aRemovedAxisLeavesTheRangeLists()
     rect->setRangeZoomAxes(QList<QCPHandle<QCPAxis>> { plot.yAxis, second });
     QCOMPARE(gMisuses, 0);
 
-    rect->removeAxis(second);;
+    rect->removeAxis(second);
     QCOMPARE(qcp::pointers(rect->rangeDragAxes(Qt::Vertical)),
              (QList<QCPAxis*> { plot.yAxis.get() }));
     QCOMPARE(qcp::pointers(rect->rangeZoomAxes(Qt::Vertical)),
@@ -3782,7 +3782,7 @@ void TestHandle::anErrorBarsAndAGroupTakeHandles()
     bars->setDataPlottable(nullptr);
     QVERIFY(!bars->dataPlottable());
 
-    group->addMember(graph);;
+    group->addMember(graph);
     QCOMPARE(group->members().size(), 1);
     group->addMember(deadPlottable);
     QCOMPARE(gMisuses, 2);
@@ -3795,7 +3795,7 @@ void TestHandle::anErrorBarsAndAGroupTakeHandles()
     QCOMPARE(QString::fromStdString(test_misuse::calls.front().what),
              QStringLiteral("the plottable handle is dead"));
     qcp::setMisuseHandler(record);
-    group->addMember(QCPHandle<QCPPlottable>());;
+    group->addMember(QCPHandle<QCPPlottable>());
     QCOMPARE(gMisuses, 3);
     QCOMPARE(group->members().size(), 1);
     group->removeMember(deadPlottable);
@@ -3835,11 +3835,11 @@ void TestHandle::thePolarAxesTakeHandles()
     QCOMPARE(gMisuses, 1);
     QCOMPARE(area->radialAxisCount(), axesBefore);
 
-    area->removeRadialAxis(deadRadial);;
+    area->removeRadialAxis(deadRadial);
     QCOMPARE(gMisuses, 2);
     QCOMPARE(area->radialAxisCount(), axesBefore);
 
-    area->removeRadialAxis(QCPHandle<QCPPolarAxisRadial>());;
+    area->removeRadialAxis(QCPHandle<QCPPolarAxisRadial>());
     QCOMPARE(gMisuses, 3);
     QCOMPARE(area->radialAxisCount(), axesBefore);
 
@@ -3857,7 +3857,7 @@ void TestHandle::thePolarAxesTakeHandles()
     QVERIFY(!area->grid()->radialAxis());
     QCOMPARE(gMisuses, 4);
 
-    area->removeRadialAxis(added);;
+    area->removeRadialAxis(added);
     QCOMPARE(area->radialAxisCount(), axesBefore);
 }
 
@@ -3888,18 +3888,18 @@ void TestHandle::aLegendTakesItemHandles()
     QCOMPARE(gMisuses, 1);
     QCOMPARE(legend.itemCount(), 1);
 
-    legend.removeItem(deadItem);;
+    legend.removeItem(deadItem);
     QCOMPARE(gMisuses, 2);
     QCOMPARE(legend.itemCount(), 1);
 
-    legend.removeItem(QCPHandle<QCPLegendItem>());;
+    legend.removeItem(QCPHandle<QCPLegendItem>());
     QCOMPARE(gMisuses, 3);
     QCOMPARE(legend.itemCount(), 1);
 
     QVERIFY2(!legend.hasItem(deadItem), "a dead handle lists no item");
     QCOMPARE(gMisuses, 3);
 
-    legend.removeItem(item);;
+    legend.removeItem(item);
     QCOMPARE(legend.itemCount(), 0);
     QCOMPARE(gMisuses, 3);
 }
@@ -4050,7 +4050,7 @@ void TestHandle::aStoredMemberKeepsItsDeadState()
     QVERIFY(plot.plotLayout()->addElement(2, 0, std::unique_ptr<QCPPolarArea>(donor)));
     const QCPHandle<QCPPolarAxisRadial> radial = donor->addRadialAxis();
     area->grid()->setRadialAxis(radial);
-    donor->removeRadialAxis(radial);;
+    donor->removeRadialAxis(radial);
     QVERIFY(!radial);
 
     const QCPHandle<QCPPolarGrid> grid = area->grid();
@@ -4213,7 +4213,7 @@ void TestHandle::aClearedMemberReadsUnset()
     const QCPHandle<QCPPolarAxisRadial> radial = donor->addRadialAxis();
     const QCPHandle<QCPPolarGrid> grid = area->grid();
     grid->setRadialAxis(radial);
-    donor->removeRadialAxis(radial);;
+    donor->removeRadialAxis(radial);
     QVERIFY(!grid->radialAxis());
     gMisuses = 0;
     grid->setRadialAxis(nullptr);

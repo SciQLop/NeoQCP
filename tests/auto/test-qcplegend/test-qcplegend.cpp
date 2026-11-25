@@ -320,7 +320,7 @@ void TestQCPLegend::removingAnItemSignalsTheStretchFactorsOnce()
   QSignalSpy rows(mPlot->legend, &QCPLayoutGrid::rowStretchFactorsChanged);
   QSignalSpy columns(mPlot->legend, &QCPLayoutGrid::columnStretchFactorsChanged);
 
-  mPlot->legend->removeItem(0);;
+  mPlot->legend->removeItem(0);
   QCOMPARE(rows.count(), 1);
   QCOMPARE(rows.at(0).at(0).value<QList<double>>(), (QList<double> { 1, 1 }));
   QCOMPARE(columns.count(), 0);
@@ -341,7 +341,7 @@ void TestQCPLegend::aStretchSlotDeletingTheLegendOnRemovalIsSafe()
     ran = true;
     delete mPlot->legend;
   }, Qt::SingleShotConnection);
-  mPlot->legend->removeItem(0);;
+  mPlot->legend->removeItem(0);
   QVERIFY(ran);
   QCOMPARE(mPlot->legend, nullptr);
   mPlot->replot(QCustomPlot::rpImmediateRefresh);

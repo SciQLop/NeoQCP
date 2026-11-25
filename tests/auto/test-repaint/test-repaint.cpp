@@ -553,7 +553,7 @@ void TestRepaint::setLayerRepaintsTheLayerLeft()
     waitUntilSettled(*plot);
     QVERIFY(pixelsOfColor(screenOf(plot.get()), Qt::red) > 50);
 
-    plot->graph(0)->setLayer(QStringLiteral("overlay"));;
+    plot->graph(0)->setLayer(QStringLiteral("overlay"));
     QVERIFY(plot->isRepaintQueued());
     waitUntilSettled(*plot);
     QCOMPARE(pixelsOfColor(screenOf(plot.get()), Qt::red), 0);
@@ -912,7 +912,7 @@ void TestRepaint::plottableGroupVisibilityRepaints()
     auto plot = settledPlot();
     QCPPlottableGroup* group = plot->addPlottableGroup(QStringLiteral("g"));
     QVERIFY(group);
-    group->addMember(plot->graph(0));;
+    group->addMember(plot->graph(0));
     waitUntilSettled(*plot);
 
     group->setVisible(false);
@@ -1559,7 +1559,7 @@ void TestRepaint::aPolarLookChangeDirtiesTheGraphLayers()
     QVERIFY(plot.addLayer(QStringLiteral("polar graph"), QCPHandle<QCPLayer>(plot.layer(QStringLiteral("main")))));
     QCPLayer* graphLayer = plot.layer(QStringLiteral("polar graph"));
     QVERIFY(graphLayer);
-    graph->setLayer(QCPHandle<QCPLayer>(graphLayer));;
+    graph->setLayer(QCPHandle<QCPLayer>(graphLayer));
     plot.replot();
     waitUntilSettled(plot);
     QVERIFY2(!graphLayer->dirtiedAfterDraw(), "a settled graph layer must not be dirty");
@@ -1812,7 +1812,7 @@ void TestRepaint::secondLegendRowFollowsRename()
     auto* legend = new QCPLegend();
     QVERIFY(plot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend), Qt::AlignTop | Qt::AlignRight));
     // Only now does the legend know its plot, which setLayer() needs.
-    legend->setLayer(QStringLiteral("legend2"));;
+    legend->setLayer(QStringLiteral("legend2"));
     QVERIFY(plot->graph(0)->addToLegend(QCPHandle<QCPLegend>(legend)));
     waitUntilSettled(*plot);
     waitUntilSettled(*plot);
@@ -1978,7 +1978,7 @@ void TestRepaint::anchoredChildOnOtherLayerFollowsRange()
     parent->start->setCoords(120, 2);
     parent->end->setCoords(120, 8);
     auto child = plot.add<QCPItemText>();
-    child->setLayer(QStringLiteral("labels"));;
+    child->setLayer(QStringLiteral("labels"));
     child->position->setParentAnchor(parent->end);
     child->setText(QStringLiteral("follower"));
     plot.replot();
@@ -2016,7 +2016,7 @@ AnchoredPair makeAnchoredPair(QCustomPlot& plot)
     parent->start->setCoords(2, 2);
     parent->end->setCoords(2, 8);
     auto child = plot.add<QCPItemText>();
-    child->setLayer(QStringLiteral("labels"));;
+    child->setLayer(QStringLiteral("labels"));
     child->position->setParentAnchor(parent->end);
     child->setText(QStringLiteral("follower"));
     return { parent, plot.layer(QStringLiteral("labels")) };
@@ -2067,11 +2067,11 @@ void TestRepaint::rangeChangeMarksOnlyLayersUsingTheAxis()
     for (QCPAxis* axis : { plot.xAxis, plot.yAxis, plot.xAxis2, plot.yAxis2 })
         axis->setRange(0, 10);
     auto onFirst = plot.add<QCPItemLine>();
-    onFirst->setLayer(QStringLiteral("a"));;
+    onFirst->setLayer(QStringLiteral("a"));
     onFirst->start->setCoords(1, 1);
     onFirst->end->setCoords(2, 2);
     auto onSecond = plot.add<QCPItemLine>();
-    onSecond->setLayer(QStringLiteral("b"));;
+    onSecond->setLayer(QStringLiteral("b"));
     onSecond->start->setAxes(plot.xAxis2, plot.yAxis2);
     onSecond->end->setAxes(plot.xAxis2, plot.yAxis2);
     onSecond->start->setCoords(1, 1);
@@ -2097,7 +2097,7 @@ void TestRepaint::setAxesMovesTheLayerToTheNewAxis()
     for (QCPAxis* axis : { plot.xAxis, plot.yAxis, plot.xAxis2, plot.yAxis2 })
         axis->setRange(0, 10);
     auto line = plot.add<QCPItemLine>();
-    line->setLayer(QStringLiteral("b"));;
+    line->setLayer(QStringLiteral("b"));
     line->start->setCoords(1, 1);
     line->end->setCoords(2, 2);
     plot.replot();
@@ -2138,7 +2138,7 @@ void TestRepaint::itemTakenAndAddedKeepsAxes()
     QVERIFY(taken);
     auto added = plot.add(std::move(taken));
     QVERIFY(added);
-    added.get()->setLayer(QStringLiteral("b"));;
+    added.get()->setLayer(QStringLiteral("b"));
     // adopt() puts a re-added item back on the plot's default axes, as for a new item.
     auto* readded = qobject_cast<QCPItemLine*>(added.get());
     QVERIFY(readded);
@@ -2471,7 +2471,7 @@ void TestRepaint::positionFollowingItsOwnItemDoesNotRecurse()
     line->start->setCoords(1, 2);
     line->end->setCoords(3, 4);
     // A position may follow another position of its own item: the marking walk has to terminate.
-    line->end->setParentAnchor(line->start);;
+    line->end->setParentAnchor(line->start);
     line->start->setCoords(5, 6);
     plot->replot();
     waitUntilSettled(*plot);
@@ -2568,7 +2568,7 @@ void TestRepaint::itemsDefaultToAnnotations()
     QCOMPARE(line->layer(), annotations);
     QCOMPARE(span->layer(), annotations);
 
-    plot.setCurrentLayer(QStringLiteral("grid"));;
+    plot.setCurrentLayer(QStringLiteral("grid"));
     QCPGraph* graph = plot.addGraph();
     QCOMPARE(graph->layer(), plot.layer(QStringLiteral("grid")));
     auto other = plot.add<QCPItemText>();
@@ -2579,12 +2579,12 @@ void TestRepaint::setLayerStillWins()
 {
     QCustomPlot plot;
     auto item = plot.add<QCPItemLine>();
-    item->setLayer(QStringLiteral("main"));;
+    item->setLayer(QStringLiteral("main"));
     QCOMPARE(item->layer(), plot.layer(QStringLiteral("main")));
 
     // Without the layer, an item falls back to the current layer like any other layerable.
-    plot.setCurrentLayer(QStringLiteral("legend"));;
-    plot.removeLayer(QCPHandle<QCPLayer>(plot.layer(QStringLiteral("annotations"))));;
+    plot.setCurrentLayer(QStringLiteral("legend"));
+    plot.removeLayer(QCPHandle<QCPLayer>(plot.layer(QStringLiteral("annotations"))));
     auto fallback = plot.add<QCPItemLine>();
     QCOMPARE(fallback->layer(), plot.currentLayer());
 }

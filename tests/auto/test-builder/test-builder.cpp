@@ -226,7 +226,7 @@ void TestBuilder::setAxesByRole()
     QCOMPARE(gMisuses, 2);
     QCOMPARE(g->keyAxis(), plot.xAxis);
 
-    plot.axisRect()->removeAxis(plot.xAxis2);;
+    plot.axisRect()->removeAxis(plot.xAxis2);
     g.setAxes(QCPAxis::atTop, QCPAxis::atLeft);
     QCOMPARE(gMisuses, 3);
     QCOMPARE(g->keyAxis(), plot.xAxis);
@@ -937,7 +937,7 @@ void TestBuilder::takeCutsAnchorsBothWays()
     rect->topLeft->setCoords(1, 1);
     rect->bottomRight->setCoords(2, 2);
     auto follower = plot.add<QCPItemLine>();
-    follower->start->setParentAnchor(rect->topLeft);;
+    follower->start->setParentAnchor(rect->topLeft);
     const QPointF before = follower->start->pixelPosition();
 
     auto taken = plot.take(rect);
@@ -963,7 +963,7 @@ void TestBuilder::takeCutsOutboundAnchorLinks()
     base->topLeft->setCoords(1, 1);
     base->bottomRight->setCoords(2, 2);
     auto line = a.add<QCPItemLine>().setStart(0, 0).setEnd(0, 0);
-    line->end->setParentAnchor(base->bottomRight);;
+    line->end->setParentAnchor(base->bottomRight);
     const QPointF pixel = line->end->pixelPosition();
 
     auto taken = a.take(line);

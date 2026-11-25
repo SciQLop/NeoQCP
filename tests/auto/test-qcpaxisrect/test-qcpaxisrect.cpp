@@ -1799,7 +1799,7 @@ void TestQCPAxisRect::xAxisAndYAxisAreTheFirstBottomAndLeft()
 void TestQCPAxisRect::xAxisAndYAxisAreEmptyOnceTheAxisIsRemoved()
 {
   QCPAxisRect *ar = mPlot->axisRect();
-  ar->removeAxis(ar->xAxis());;
+  ar->removeAxis(ar->xAxis());
   // Asking for an axis the rect no longer has is a question, not misuse: empty, and silent.
   gMisuses = 0;
   const auto previous = qcp::setMisuseHandler(countMisuse);
@@ -1808,7 +1808,7 @@ void TestQCPAxisRect::xAxisAndYAxisAreEmptyOnceTheAxisIsRemoved()
   qcp::setMisuseHandler(previous);
   QVERIFY(ar->yAxis());
 
-  ar->removeAxis(ar->yAxis());;
+  ar->removeAxis(ar->yAxis());
   QVERIFY(!ar->yAxis());
 
   // The rect regained its bottom axis: xAxis() hands the new one out again.
@@ -1831,7 +1831,7 @@ void TestQCPAxisRect::axisRemovalConsequencesToPlottables()
   graph->setData(QVector<double>() << 1 << 2 << 3, QVector<double>() << 1 << 0 << -1);
   mPlot->replot();
 
-  mPlot->axisRect()->removeAxis(mPlot->xAxis);;
+  mPlot->axisRect()->removeAxis(mPlot->xAxis);
   gMisuses = 0;
   const auto previous = qcp::setMisuseHandler(countMisuse);
   mPlot->replot();
@@ -1856,12 +1856,12 @@ void TestQCPAxisRect::axisRemovalConsequencesToItems()
   QCPItemLine *item = mPlot->add<QCPItemLine>();
   mPlot->replot();
 
-  mPlot->axisRect()->removeAxis(mPlot->xAxis);;
+  mPlot->axisRect()->removeAxis(mPlot->xAxis);
   // The item is recorded from its axes: without them the recording is refused, once for the item,
   // and it draws nothing.
   expectMissingAxis();
   mPlot->replot();
-  mPlot->axisRect()->removeAxis(mPlot->yAxis);;
+  mPlot->axisRect()->removeAxis(mPlot->yAxis);
   mPlot->replot(); // the item already reported its missing axis
   
   

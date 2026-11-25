@@ -459,7 +459,7 @@ void TestItemRecording::anErrorBarOnAnotherLayerFollowsItsGraph()
     for (int i = 0; i < 4; ++i)
         bars->addData(0.15, 0.15);
     bars->setPen(QPen(QColor(30, 80, 160), 2));
-    bars->setLayer(QStringLiteral("annotations"));;
+    bars->setLayer(QStringLiteral("annotations"));
     QCOMPARE(graph->layer()->name(), QStringLiteral("main"));
     plot.replot();
     const QPointF atLowWhisker(plot.xAxis->coordToPixel(2.0), plot.yAxis->coordToPixel(0.05));
@@ -1272,7 +1272,7 @@ void TestItemRecording::aFollowerSlotDeletingTheSourceOnChanged()
     preparePlot(plot);
     const QCPHandle<SourceItem> source = plot.add<SourceItem>();
     const QCPHandle<QCPItemText> follower = plot.add<QCPItemText>();
-    follower->position->setParentAnchor(source->at);;
+    follower->position->setParentAnchor(source->at);
     QObject::connect(follower.get(), &QCPItem::changed, &plot, [&] { source.remove(); });
 
     source->update();
@@ -1288,7 +1288,7 @@ void TestItemRecording::aFollowerSlotDeletingThePlotOnChanged()
     preparePlot(*plot);
     const QCPHandle<SourceItem> source = plot->add<SourceItem>();
     const QCPHandle<QCPItemText> follower = plot->add<QCPItemText>();
-    follower->position->setParentAnchor(source->at);;
+    follower->position->setParentAnchor(source->at);
     QCustomPlot* raw = plot.get();
     QObject::connect(follower.get(), &QCPItem::changed, plot.get(), [raw] { delete raw; });
 
@@ -1307,8 +1307,8 @@ void TestItemRecording::aFollowerSlotDeletingAnotherFollowerOnChanged()
     const QCPHandle<SourceItem> source = plot.add<SourceItem>();
     const QCPHandle<QCPItemText> first = plot.add<QCPItemText>();
     const QCPHandle<QCPItemText> second = plot.add<QCPItemText>();
-    first->position->setParentAnchor(source->at);;
-    second->position->setParentAnchor(source->at);;
+    first->position->setParentAnchor(source->at);
+    second->position->setParentAnchor(source->at);
     QObject::connect(first.get(), &QCPItem::changed, &plot, [&] { second.remove(); });
 
     source->update();
@@ -1342,8 +1342,8 @@ void TestItemRecording::deletionPathsHoldTheFollowerEmissions()
     const QCPHandle<SourceItem> source = raw->add<SourceItem>();
     const QCPHandle<QCPItemText> first = raw->add<QCPItemText>();
     const QCPHandle<QCPItemText> second = raw->add<QCPItemText>();
-    first->position->setParentAnchor(source->at);;
-    second->position->setParentAnchor(source->at);;
+    first->position->setParentAnchor(source->at);
+    second->position->setParentAnchor(source->at);
     int heard = 0;
     bool sourceSeenAlive = false;
     // A plain delete runs the slot inside the destructor, where the item is no longer a SourceItem:
@@ -1453,8 +1453,14 @@ void TestItemRecording::aLinkMadeBeforeThePlotsIsRefused()
     auto follower = std::make_unique<QCPItemText>();
 
     const auto previous = qcp::setMisuseHandler(test_misuse::record);
+    test_misuse::calls.clear();
     follower->position->setParentAnchor(source->at);
     qcp::setMisuseHandler(previous);
+    // Refused at the call, not cut later when the items land on two plots.
+    QVERIFY2(!follower->position->parentAnchor(),
+             "the link was accepted before either item had a plot");
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+
     plot.add(std::move(source));
     const auto placed = other.add(std::move(follower));
 
@@ -1466,7 +1472,7 @@ void TestItemRecording::anUnplacedItemMayFollowItself()
 {
     // Within one item a link reaches no other item's walk: it stays allowed before the plot.
     auto line = std::make_unique<QCPItemLine>();
-    line->end->setParentAnchor(line->start);;
+    line->end->setParentAnchor(line->start);
     QCustomPlot plot;
     preparePlot(plot);
     const auto placed = plot.add(std::move(line));

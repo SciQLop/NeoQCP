@@ -540,7 +540,7 @@ void TestItemIndex::aDeletedAxisDropsItsGroup()
     QVERIFY(layer);
     const int builds = layer->mItemIndexBuilds;
 
-    rect->removeAxis(plot.yAxis2);;
+    rect->removeAxis(plot.yAxis2);
     plot.replot();
     QCoreApplication::processEvents();
 

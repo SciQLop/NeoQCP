@@ -496,7 +496,7 @@ void TestUserSystem::theDefaultAxisClearsBeforeItsSystemDies()
     QVERIFY(system);
     bool sawClearedAxis = false;
     QObject::connect(system, &QObject::destroyed, [&] { sawClearedAxis = !plot.xAxis; });
-    rect->removeAxis(key);;
+    rect->removeAxis(key);
     QVERIFY2(sawClearedAxis,
              "a slot on the system's destroyed() sees the default axis cleared, as in 2.x");
     QVERIFY(!plot.xAxis);
@@ -2147,7 +2147,7 @@ void TestUserSystem::aMultiGraphFillFollowsTheSkewMapping()
     InspectableMultiGraph* graph = multiGraphOn(rect);
     graph->setData(QVector<double> { 2, 4, 6 }, std::vector<QVector<double>> { QVector<double> { 2, 6, 3 } });
     const QColor brush(255, 0, 0, 80);
-    graph->setComponentFill(0, 0.0, brush);;
+    graph->setComponentFill(0, 0.0, brush);
     settle(plot);
 
     // The fill runs from the line down to value zero, in data space: its base pixel follows the
@@ -2174,7 +2174,7 @@ void TestUserSystem::aMultiGraphFillOnALogAxisStopsAtTheBoundNearerZero()
         graph->setData(QVector<double> { 2, 4 },
                        std::vector<QVector<double>> {
                            QVector<double> { negative ? -4.0 : 4.0, negative ? -8.0 : 8.0 } });
-        graph->setComponentFill(0, 0.0, QColor(255, 0, 0, 80));;
+        graph->setComponentFill(0, 0.0, QColor(255, 0, 0, 80));
         settle(plot);
 
         const double baseline = negative ? -1.0 : 1.0;
@@ -2204,7 +2204,7 @@ void TestUserSystem::aMultiGraphNaNSplitsLineAndFill()
     InspectableMultiGraph* graph = multiGraphOn(rect);
     graph->setData(QVector<double> { 2, 3, 4, 5, 6 },
                    std::vector<QVector<double>> { QVector<double> { 2, 4, qQNaN(), 6, 7 } });
-    graph->setComponentFill(0, 0.0, QColor(255, 0, 0, 80));;
+    graph->setComponentFill(0, 0.0, QColor(255, 0, 0, 80));
     settle(plot);
 
     bool sawNaN = false;
@@ -2293,7 +2293,7 @@ void TestUserSystem::multiGraphErrorBarCapsPerBarOnANonlinearMapping()
             rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft)).get();
     graph->setData(std::vector<double>{2, 6},
                    std::vector<std::vector<double>>{{1, 9}, {0.8, 8.8}, {1.2, 9.2}});
-    graph->setComponentErrorBars(0, 1, 2, 12.0);;
+    graph->setComponentErrorBars(0, 1, 2, 12.0);
     graph->setComponentVisible(1, false);
     graph->setComponentVisible(2, false);
     settle(plot);
@@ -2354,7 +2354,7 @@ void TestUserSystem::aStepCentreOnALogKeyUserSystemTurnsInLogSpace()
     graph->setData(QVector<double> { 1, 10, 100 },
                    std::vector<QVector<double>> { QVector<double> { 1, 2, 1 } });
     graph->setLineStyle(QCPGraph::lsStepCenter);
-    graph->setComponentFill(0, 0.0, QBrush(Qt::red));;
+    graph->setComponentFill(0, 0.0, QBrush(Qt::red));
     settle(plot);
 
     bool lineFound = false;
@@ -2558,8 +2558,8 @@ void TestUserSystem::aDecoratedMultiGraphJoinsASkewRect()
                                                   QVector<double> { 5, 1, 6 },
                                                   QVector<double> { 1, 0.5, 0 },
                                                   QVector<double> { 3, 2, 4 } });
-    graph->setComponentFill(0, 0.0, QColor(40, 110, 200, 70));;
-    graph->setComponentErrorBars(1, 2, 3, 6.0);;
+    graph->setComponentFill(0, 0.0, QColor(40, 110, 200, 70));
+    graph->setComponentErrorBars(1, 2, 3, 6.0);
     graph->setColorValues(std::vector<double> { 0.0, 0.5, 1.0 });
     QCOMPARE(test_misuse::calls.size(), std::size_t(0));
 
