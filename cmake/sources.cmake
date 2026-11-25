@@ -129,6 +129,7 @@ set(NEOQCP_MOC_HEADERS
     src/colorgradient.h
     src/theme.h
     src/misuse.h
+    src/teardown.h
     src/handle.h
     src/handle-fwd.h
     src/signal-delivery.h
