@@ -590,13 +590,14 @@ void deleteHoldingReports(QCustomPlot* plot, QCPItem* item)
 QCPAxisRect* QCustomPlot::createAxisRect()
 {
     auto* rect = new QCPAxisRect(this, true);
-    rect->setLayer(QLatin1String("background"));
+    // The user may have removed a standard layer: the parts then land on the current layer.
+    rect->setLayer(QCPLayerable::standardLayer(this, QLatin1String("background")));
     for (QCPAxis::AxisType type :
          { QCPAxis::atBottom, QCPAxis::atLeft, QCPAxis::atTop, QCPAxis::atRight })
     {
         QCPAxis* axis = rect->axis(type).get();
-        axis->setLayer(QLatin1String("axes"));
-        axis->grid()->setLayer(QLatin1String("grid"));
+        axis->setLayer(QCPLayerable::standardLayer(this, QLatin1String("axes")));
+        axis->grid()->setLayer(QCPLayerable::standardLayer(this, QLatin1String("grid")));
         if (mTheme)
             applyThemeToAxis(axis);
     }

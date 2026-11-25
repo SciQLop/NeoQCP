@@ -1125,6 +1125,15 @@ double QCPLayerable::selectTest([[maybe_unused]] const QPointF& pos,
   so they can react accordingly (e.g. also initialize the parent plot of child layerables, like
   QCPLayout does).
 */
+QCPHandle<QCPLayer> QCPLayerable::standardLayer(const QCustomPlot* plot, const QString& name)
+{
+    if (!plot)
+        return {};
+    if (const QCPHandle<QCPLayer> named = plot->layer(name))
+        return named;
+    return plot->currentLayer();
+}
+
 void QCPLayerable::initializeParentPlot(QCustomPlot* parentPlot)
 {
     if (mParentPlot)

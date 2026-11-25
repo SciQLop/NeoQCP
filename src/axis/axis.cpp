@@ -767,8 +767,8 @@ QCPGridOps<QCPGrid> QCPAxis::grid() const
     {
         mGrid = new QCPGrid(const_cast<QCPAxis*>(this));
         mGrid->setVisible(false);
-        if (mParentPlot && mParentPlot->layer(QLatin1String("grid")))
-            mGrid->setLayer(QLatin1String("grid"));
+        if (mParentPlot)
+            mGrid->setLayer(standardLayer(mParentPlot, QLatin1String("grid")));
     }
     return qcp::makeHandle<QCPGridOps<QCPGrid>>(mGrid);
 }

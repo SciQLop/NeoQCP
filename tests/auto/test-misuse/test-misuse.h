@@ -36,6 +36,8 @@ private slots:
     void addLayerRefusesADuplicateName();
     void moveLayerRefusesAForeignLayer();
     void moveLayerRefusesAForeignOtherLayer();
+    void theLibraryKeepsQuietWhenAStandardLayerIsGone();
+    void aJoiningRectKeepsQuietWhenAStandardLayerIsGone();
 
     void addLayerHandsBackTheLayerItMade();
 };

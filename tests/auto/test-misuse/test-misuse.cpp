@@ -346,3 +346,40 @@ void TestMisuse::moveLayerRefusesAForeignOtherLayer()
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QCOMPARE(plot.layer(0)->name(), first);
 }
+
+namespace
+{
+// The user's own layers, minus the ones the plot sets its parts up on.
+void removeStandardLayers(QCustomPlot& plot)
+{
+    for (const char* name : { "background", "grid", "axes" })
+        plot.removeLayer(plot.layer(QLatin1String(name)));
+    test_misuse::calls.clear();
+}
+} // namespace
+
+void TestMisuse::theLibraryKeepsQuietWhenAStandardLayerIsGone()
+{
+    QCustomPlot plot;
+    removeStandardLayers(plot);
+
+    plot.setAxisRectGrid(2, 1);
+
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+    QCOMPARE(plot.axisRectCount(), 2);
+    QVERIFY(plot.axisRect(0, 0)->axis(QCPAxis::atBottom)->layer());
+    QVERIFY(plot.axisRect(0, 0)->axis(QCPAxis::atBottom)->grid()->layer());
+}
+
+void TestMisuse::aJoiningRectKeepsQuietWhenAStandardLayerIsGone()
+{
+    auto rect = std::unique_ptr<QCPLayoutElement>(new QCPAxisRect(nullptr));
+    QCustomPlot plot;
+    removeStandardLayers(plot);
+
+    QVERIFY(plot.plotLayout()->addElement(1, 0, std::move(rect)));
+
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+    QVERIFY(plot.axisRect(1, 0)->axis(QCPAxis::atBottom)->layer());
+    QVERIFY(plot.axisRect(1, 0)->axis(QCPAxis::atBottom)->grid()->layer());
+}

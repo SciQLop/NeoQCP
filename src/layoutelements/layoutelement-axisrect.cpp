@@ -449,10 +449,10 @@ void QCPAxisRect::parentPlotInitialized(QCustomPlot* parentPlot)
     for (QCPAxis* axis : axesRaw())
     {
         if (!axis->layer())
-            axis->setLayer(QLatin1String("axes"));
+            axis->setLayer(standardLayer(parentPlot, QLatin1String("axes")));
         if (QCPGrid* grid = axis->gridRaw())
             if (!grid->layer())
-                grid->setLayer(QLatin1String("grid"));
+                grid->setLayer(standardLayer(parentPlot, QLatin1String("grid")));
     }
     for (QCPLayerable* decoration : { static_cast<QCPLayerable*>(mTitle.data()),
                                       static_cast<QCPLayerable*>(mColorScale.data()) })

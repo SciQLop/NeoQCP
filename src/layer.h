@@ -388,6 +388,10 @@ protected:
     virtual void wheelEvent(QWheelEvent* event);
 
     // non-property methods:
+    //! The layer called \a name in \a plot, or the plot's current layer when the user removed it:
+    //! library code that places a part on a standard layer reports nothing then.
+    [[nodiscard]] static QCPHandle<QCPLayer> standardLayer(const QCustomPlot* plot,
+                                                           const QString& name);
     void initializeParentPlot(QCustomPlot* parentPlot);
     void setParentLayerable(QCPLayerable* parentLayerable);
     // Keeps its answer: moveBelow() aborts the reorder when the move was refused.
