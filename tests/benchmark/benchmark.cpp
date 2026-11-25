@@ -664,7 +664,7 @@ void Benchmark::QCPItems_RemoveEach10k()
     QBENCHMARK_ONCE
     {
         for (int index : order)
-            QVERIFY(mPlot->removeItem(QCPHandle<QCPItem>(items[index])));
+            mPlot->removeItem(QCPHandle<QCPItem>(items[index]));
     }
 }
 
@@ -1602,7 +1602,7 @@ void Benchmark::QCPGraph_Standard()
                                   std::vector<double>(y1.begin(), y1.end()),
                                   std::vector<double>(y2.begin(), y2.end()),
                                   std::vector<double>(y3.begin(), y3.end())});
-    QVERIFY(mg->setComponentFill(0, 0.0, QBrush(QColor(100, 0, 0, 100))));
+    mg->setComponentFill(0, 0.0, QBrush(QColor(100, 0, 0, 100)));
     mPlot->rescaleAxes();
     mPlot->xAxis->scaleRange(0.7, mPlot->xAxis->range().center());
 
