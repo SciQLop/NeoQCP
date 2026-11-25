@@ -221,7 +221,7 @@ void MainWindow::removeSelectedGraph()
 
 void MainWindow::removeAllGraphs()
 {
-  ui->customPlot->clearGraphs();
+  qDebug() << "cleared" << ui->customPlot->clearGraphs() << "graphs";
   ui->customPlot->replot();
 }
 

@@ -276,7 +276,7 @@ public:
                                                    const QString& text,
                                                    const QCPAnnotationOptions& options = { });
     // The built-in ellipse item between the corners \a a and \a b, each in its own space.
-    [[nodiscard]] QCPItemEllipseOps<QCPItemEllipse, void> ellipse(QCP::Position a, QCP::Position b,
+    QCPItemEllipseOps<QCPItemEllipse, void> ellipse(QCP::Position a, QCP::Position b,
                                                     const QCPShapeOptions& options = { });
     // The zoom indicator of \a inset: the box its ranges cover in this rect, and the connectors
     // that join the box to the inset's corners. A rect that is not an inset of this one is misuse:

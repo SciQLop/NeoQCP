@@ -65,7 +65,8 @@ QTextCharFormat QCPDocumentObject::generatePlotFormat(QCustomPlot *plot, int wid
 {
   QPicture picture;
   QCPPainter qcpPainter;
-  qcpPainter.begin(&picture);
+  if (!qcpPainter.begin(&picture))
+    return { };
   plot->toPainter(&qcpPainter, width, height);
   qcpPainter.end();
   
