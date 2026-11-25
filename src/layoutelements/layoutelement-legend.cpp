@@ -1144,8 +1144,8 @@ void QCPLegend::noteItemSelection()
   setFillOrder) and wrapping (\ref setWrap), so no empty cell remains where the removed \a item
   was. If you don't want this, rather use the raw element interface of \ref QCPLayoutGrid.
 
-  Returns true, if successful. Unlike \ref QCPLayoutGrid::removeAt, this method only removes
-  elements derived from \ref QCPLegendItem.
+  An index the legend does not hold is reported as misuse; nothing is removed. Unlike \ref
+  QCPLayoutGrid::removeAt, this method only removes elements derived from \ref QCPLegendItem.
 
   \see itemCount, clearItems
 */
@@ -1172,7 +1172,7 @@ void QCPLegend::removeItem(int index)
   setFillOrder) and wrapping (\ref setWrap), so no empty cell remains where the removed \a item
   was. If you don't want this, rather use the raw element interface of \ref QCPLayoutGrid.
 
-  Returns true, if successful.
+  A row of another legend is reported as misuse; nothing is removed.
 
   \see clearItems
 */

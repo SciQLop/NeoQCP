@@ -1785,7 +1785,7 @@ qcp::HandleFor<QCPPlottable> QCustomPlot::plottable()
   Removes the specified plottable from the plot and deletes it. If necessary, the corresponding
   legend item is also removed from the default legend (QCustomPlot::legend).
 
-  Returns true on success.
+  A plottable of another plot is reported as misuse; nothing is deleted.
 
   \see clearPlottables
 */
@@ -2233,7 +2233,7 @@ qcp::HandleFor<QCPPlottableGroup> QCustomPlot::addPlottableGroup(const QString& 
 /*!
   Deletes \a group. Its members stay, and get their own legend rows back.
 
-  Returns false if \a group isn't one of this plot's groups.
+  A group of another plot is reported as misuse; nothing is deleted.
 */
 void QCustomPlot::removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group)
 {
@@ -2413,7 +2413,7 @@ QCPGraphOps<QCPGraph> QCustomPlot::addGraph(const QCPHandle<QCPAxis>& keyAxis,
   legend item is also removed from the default legend (QCustomPlot::legend). A fill of another
   graph towards the removed graph goes with it.
 
-  Returns true on success.
+  A graph of another plot is reported as misuse; nothing is deleted.
 
   \see clearGraphs
 */
@@ -2526,7 +2526,7 @@ qcp::HandleFor<QCPItem> QCustomPlot::item() const
 /*!
   Removes the specified item from the plot and deletes it.
 
-  Returns true on success.
+  An item of another plot is reported as misuse; nothing is deleted.
 
   \see clearItems
 */
@@ -2708,7 +2708,7 @@ QCPHandle<QCPLayer> QCustomPlot::currentLayer() const
   QCPLayerable), e.g. plottables and items, are created on the current layer, except items: they
   default to the "annotations" layer (see \ref QCPItem).
 
-  Returns true on success, i.e. if there is a layer with the specified \a name in the QCustomPlot.
+  A name this plot does not know is reported as misuse; the current layer stays.
 
   Layer names are case-sensitive.
 
@@ -2727,7 +2727,7 @@ void QCustomPlot::setCurrentLayer(const QString& name)
 
   Sets the provided \a layer to be the current layer.
 
-  Returns true on success, i.e. when \a layer is a valid layer in the QCustomPlot.
+  A layer of another plot is reported as misuse; the current layer stays.
 
   \see addLayer, moveLayer, removeLayer
 */
@@ -2811,7 +2811,8 @@ QCPHandle<QCPLayer> QCustomPlot::addLayer(const QString& name,
 }
 
 /*!
-  Removes the specified \a layer and returns true on success.
+  Removes the specified \a layer. A layer of another plot, or the plot's last layer, is reported
+  as misuse and stays.
 
   All layerables (e.g. plottables and items) on the removed layer will be moved to the layer below
   \a layer. If \a layer is the bottom layer, the layerables are moved to the layer above. In both

@@ -744,9 +744,8 @@ QList<qcp::HandleFor<QCPAxis>> QCPAxisRect::addAxes(QCPAxis::AxisTypes types)
 }
 
 /*!
-  Removes the specified \a axis from the axis rect and deletes it.
-
-  Returns true on success, i.e. if \a axis was a valid axis in this axis rect.
+  Removes the specified \a axis from the axis rect and deletes it. An axis of another rect is
+  reported as misuse; nothing is deleted.
 
   \see addAxis
 */

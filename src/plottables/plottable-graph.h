@@ -208,7 +208,7 @@ public:
         double target = 0; // the constant the fill reaches
         QBrush brush;      // Qt::NoBrush = owner pen colour at alpha 64
     };
-    //! Fills between a column and a constant. False (nothing changed) for an unknown column.
+    //! Fills between a column and a constant. An unknown column is reported as misuse.
     void setComponentFill(int owner, double value, const QBrush& brush = Qt::NoBrush);
     void setComponentFillBrush(int owner, const QBrush& brush);
     void clearComponentFill(int owner);
@@ -231,8 +231,8 @@ public:
     };
     //! Bars from `lower` to `upper` at each row of `value`; a band when rows are too dense.
     //! One per value column: setting again replaces it. Takes the bounds out of the legend;
-    //! clearing puts back those no other bars use. False (nothing changed) for an unknown or
-    //! repeated column.
+    //! clearing puts back those no other bars use. An unknown or repeated column is reported as
+    //! misuse.
     void setComponentErrorBars(int value, int lower, int upper, double capWidthPx = 6,
                                std::optional<QPen> pen = std::nullopt);
     void clearComponentErrorBars(int value);
