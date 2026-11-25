@@ -194,6 +194,9 @@ QCPColorScale::QCPColorScale(QCustomPlot* parentPlot)
 QCPColorScale::~QCPColorScale()
 {
     beginTeardown();
+    // A slot this destructor runs may delete the plot: out of its children, so the plot's own
+    // teardown cannot free this object a second time (see QCPTeardown).
+    setParent(nullptr);
     const QPointer<QCPAxisRect> owner = mOwnerRect;
     for (const auto& user : liveUsers(std::exchange(mUsers, {})))
         if (user)

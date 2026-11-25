@@ -219,6 +219,9 @@ QVector<int> QCPIntervals::rowsWithIds(const QVector<qint64>& ids) const
 QCPIntervals::~QCPIntervals()
 {
     beginTeardown();
+    // A slot this destructor runs may delete the plot: out of its children, so the plot's own
+    // teardown cannot free this object a second time (see QCPTeardown).
+    setParent(nullptr);
     delete mLabelLayer; // the plot owns it, so leaving does not take it
     if (mLayout)
         mLayout->removeLaneRows(this);

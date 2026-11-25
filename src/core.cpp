@@ -2156,7 +2156,10 @@ void QCustomPlot::deletePlottable(QCPPlottable* plottable)
     // Un-parented first: ~QObject sends destroyed() before it unregisters from its parent, so a
     // slot that deletes the plot would reach this plottable again and free it twice.
     plottable->setParent(nullptr);
-    delete plottable;
+    // A slot the unlisting ran may ask for this removal again: the plottable is already on its way
+    // out, and freeing it again would free it twice (see QCPTeardown).
+    if (!plottable->isBeingDestroyed())
+        delete plottable;
     // Only now: a slot may call removePlottable again, and must find this one gone. The group is one
     // of the plot's children too: a slot that deleted the plot left a null QPointer here.
     if (group)

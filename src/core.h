@@ -1136,6 +1136,11 @@ std::unique_ptr<T> QCustomPlot::take(QCPHandle<T> handle)
     QCP_CHECK_OR_RETURN(!handle.isUnset(), "no object given", nullptr);
     QCP_CHECK_OR_RETURN(handle, "the object handle is dead", nullptr);
     T* object = handle.get();
+    // A dying object is on its way out of every list: it cannot be handed out, and the caller must
+    // not free it again (see QCPTeardown). Nothing is reported - a slot its own destructor ran may
+    // ask for it, and that is the removal already running.
+    if (object->isBeingDestroyed())
+        return nullptr;
     return detach(object) ? std::unique_ptr<T>(object) : nullptr;
 }
 

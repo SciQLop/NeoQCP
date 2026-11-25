@@ -133,6 +133,9 @@ QCPBarsGroup::QCPBarsGroup(QCustomPlot* parentPlot)
 QCPBarsGroup::~QCPBarsGroup()
 {
     beginTeardown();
+    // A slot this destructor runs may delete the plot: out of its children, so the plot's own
+    // teardown cannot free this object a second time (see QCPTeardown).
+    setParent(nullptr);
     clear();
 }
 

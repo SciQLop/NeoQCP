@@ -370,8 +370,15 @@ void QCPLegendItem::leaveLegendWhenDestroyed(QObject* subject)
         connect(subject, &QObject::destroyed, this,
                 [this]
                 {
-                    if (QCPLegend* owner = legend())
-                        owner->removeItem(QCPHandle<QCPLegendItem>(this));
+                    QCPLegend* const owner = legend();
+                    if (!owner)
+                        return;
+                    // The plot's own teardown clears every legend: reshaping a legend while the plot
+                    // is down to deleting its children reaches a layout it already tore down.
+                    if (QCustomPlot* const plot = owner->parentPlot().get();
+                        plot && plot->isBeingDestroyed())
+                        return;
+                    owner->removeItem(QCPHandle<QCPLegendItem>(this));
                 });
 }
 
@@ -660,6 +667,9 @@ QCPLegend::QCPLegend() : mIconTextPadding {}
 QCPLegend::~QCPLegend()
 {
     beginTeardown();
+    // A slot this destructor runs may delete the plot: out of its children, so the plot's own
+    // teardown cannot free this object a second time (see QCPTeardown).
+    setParent(nullptr);
     clearItems();
     delete mTitle.data();
     if (qobject_cast<QCustomPlot*>(

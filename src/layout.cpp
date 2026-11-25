@@ -164,6 +164,9 @@ QCPLayoutElement::QCPLayoutElement(QCustomPlot* parentPlot)
 QCPLayoutElement::~QCPLayoutElement()
 {
     beginTeardown();
+    // A slot a part below runs may delete the plot: out of its children first, so the plot's own
+    // teardown cannot free this element a second time (see QCPTeardown).
+    setParent(nullptr);
     // remove() clears every side the group holds, and may delete the group: read each slot afresh.
     for (const QPointer<QCPAlignmentGroup>& group : mAlignmentGroups)
         if (group)
@@ -779,7 +782,10 @@ bool QCPLayout::removeAt(int index)
     QCPLayoutElement* element = elementAtRaw(index);
     if (!element || !release(element))
         return false;
-    delete element;
+    // A slot the release ran may ask for this removal again: the element is on its way out, and
+    // freeing it again would free it twice (see QCPTeardown). It has left this layout anyway.
+    if (!element->isBeingDestroyed())
+        delete element;
     return true;
 }
 
@@ -799,16 +805,12 @@ bool QCPLayout::remove(const QCPHandle<QCPLayoutElement>& elementHandle)
     const qcp::MisuseSite site(std::source_location::current());
     QCP_CHECK_OR_RETURN(!elementHandle.isUnset(), "no element given", false);
     QCP_CHECK_OR_RETURN(elementHandle, "the element handle is dead", false);
-    QCPLayoutElement* const element = elementHandle.get();
-    // A slot a destructor ran may ask for this removal again: the element is leaving anyway, and
-    // freeing it again would free it twice (see QCPTeardown). It still leaves this layout here when
-    // it is in one, so the answer is whether the layout held it, as for an element already gone.
-    if (element->isBeingDestroyed())
-        return release(element);
-    if (!release(element))
+    // One path, like clear(): removeAt answers whether this layout held the element, and it frees
+    // it only when it is not already on its way out (see QCPTeardown).
+    const int index = indexOf(elementHandle.get());
+    if (index < 0)
         return false;
-    delete element;
-    return true;
+    return removeAt(index);
 }
 
 /*!
@@ -982,8 +984,9 @@ bool QCPLayout::release(QCPLayoutElement* element)
     QCPLayoutElement* released = detachAt(index);
     released->mParentLayout = nullptr;
     released->setParentLayerable(nullptr);
-    // The plot keeps what no layout holds: an element between two cells is never an orphan.
-    released->setParent(mParentPlot);
+    // The plot keeps what no layout holds: an element between two cells is never an orphan. A
+    // dying element is the exception: the plot's own teardown would free it a second time.
+    released->setParent(element->isBeingDestroyed() ? nullptr : mParentPlot);
     elementLeft(released);
     return true;
 }
@@ -1002,6 +1005,10 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
     QCPLayoutElement* element = elementAtRaw(index);
     if (!element || !release(element))
         return nullptr;
+    // A dying element has left this layout, and that is all it needs: handing it out would have the
+    // caller free it again (see QCPTeardown).
+    if (element->isBeingDestroyed())
+        return nullptr;
     element->leaveThePlot();
     element->setParent(nullptr); // the caller owns it: the plot is no longer its parent
     return std::unique_ptr<QCPLayoutElement>(element);
@@ -1012,6 +1019,9 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::take(const QCPHandle<QCPLayoutEleme
 {
     QCP_CHECK_OR_RETURN(!element.isUnset(), "no element given", nullptr);
     QCP_CHECK_OR_RETURN(element, "the element handle is dead", nullptr);
+    // A dying element is on its way out: there is nothing to hand over (see QCPTeardown).
+    if (element.get()->isBeingDestroyed())
+        return nullptr;
     const int index = indexOf(element.get());
     if (index < 0)
     {
@@ -1343,6 +1353,9 @@ QCPLayoutGrid::QCPLayoutGrid()
 QCPLayoutGrid::~QCPLayoutGrid()
 {
     beginTeardown();
+    // A slot this destructor runs may delete the plot: out of its children, so the plot's own
+    // teardown cannot free this object a second time (see QCPTeardown).
+    setParent(nullptr);
     // clear all child layout elements. This is important because only the specific layouts know how
     // to handle removing elements (clear calls virtual removeAt method to do that).
     clear();
@@ -2249,6 +2262,9 @@ QCPLayoutInset::QCPLayoutInset() { }
 QCPLayoutInset::~QCPLayoutInset()
 {
     beginTeardown();
+    // A slot this destructor runs may delete the plot: out of its children, so the plot's own
+    // teardown cannot free this object a second time (see QCPTeardown).
+    setParent(nullptr);
     // clear all child layout elements. This is important because only the specific layouts know how
     // to handle removing elements (clear calls virtual removeAt method to do that).
     clear();
