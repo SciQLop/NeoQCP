@@ -204,11 +204,11 @@ QCPColorScale::~QCPColorScale()
 
 /*! \internal
 
-  The bar is the scale's own axis rect: it takes the plot the scale joined.
+  The bar is the scale's own axis rect: it takes the plot the scale joined, before the scale's
+  layer change reaches it.
 */
-void QCPColorScale::parentPlotInitialized(QCustomPlot* parentPlot)
+void QCPColorScale::initializeOwnedParts(QCustomPlot* parentPlot)
 {
-    QCPLayoutElement::parentPlotInitialized(parentPlot);
     if (mAxisRect && !mAxisRect->parentPlot())
         mAxisRect->initializeParentPlot(parentPlot);
 }

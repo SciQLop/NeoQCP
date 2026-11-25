@@ -540,10 +540,12 @@ double QCPLayoutElement::selectTest(const QPointF& pos, bool onlySelectable,
 /*! \internal
 
   propagates the parent plot initialization to all child elements, by calling \ref
-  QCPLayerable::initializeParentPlot on them.
+  QCPLayerable::initializeParentPlot on them. The parts this element owns himself get the plot
+  first: its own layer change reaches them, and one without a plot cannot take a layer.
 */
 void QCPLayoutElement::parentPlotInitialized(QCustomPlot* parentPlot)
 {
+    initializeOwnedParts(parentPlot);
     if (parentPlot && !layer())
         if (const QCPHandle<QCPLayer> current = parentPlot->currentLayer(); current)
             setLayer(current);

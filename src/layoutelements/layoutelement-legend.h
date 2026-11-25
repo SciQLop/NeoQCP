@@ -340,6 +340,7 @@ protected:
 
     // reimplemented virtual methods:
     virtual void parentPlotInitialized(QCustomPlot* parentPlot) override;
+    virtual void initializeOwnedParts(QCustomPlot* parentPlot) override;
     virtual void leaveThePlot() override;
     //! An item leaving can take the last selected one with it: selectedParts may move.
     virtual void elementLeft(QCPLayoutElement* element) override;

@@ -172,6 +172,10 @@ protected:
     virtual void layoutChanged();
     //! The child elements raw, for the layout's own passes (K8). The default converts elements().
     [[nodiscard]] virtual QList<QCPLayoutElement*> elementsRaw(bool recursive) const;
+    //! Gives the plot to the parts this element owns himself, before its own layer change reaches
+    //! them: a part with no plot yet has no layer to take and reports misuse. A legend's title and
+    //! a colour scale's bar are such parts.
+    virtual void initializeOwnedParts([[maybe_unused]] QCustomPlot* parentPlot) { }
 
     // reimplemented virtual methods:
     virtual void applyDefaultAntialiasingHint([[maybe_unused]] QCPPainter* painter) const override

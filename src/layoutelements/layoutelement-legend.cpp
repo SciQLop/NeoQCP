@@ -1501,12 +1501,17 @@ QCP::Interaction QCPLegendItem::selectionCategory() const
 }
 
 /* inherits documentation from base class */
-void QCPLegend::parentPlotInitialized(QCustomPlot* parentPlot)
+void QCPLegend::initializeOwnedParts(QCustomPlot* parentPlot)
 {
     // The title left with the legend; it joins the new plot before the base class sets the
     // legend's layer, whose layerChanged connection reaches the title.
     if (parentPlot && mTitle && !mTitle->parentPlot())
         mTitle->initializeParentPlot(parentPlot);
+}
+
+/* inherits documentation from base class */
+void QCPLegend::parentPlotInitialized(QCustomPlot* parentPlot)
+{
     QCPLayoutGrid::parentPlotInitialized(parentPlot);
     // A legend comes back where a fresh one lands, its rows with it.
     if (parentPlot)

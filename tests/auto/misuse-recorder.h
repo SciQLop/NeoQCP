@@ -20,6 +20,20 @@ inline void record(const char* where, const char* what)
 {
     calls.push_back({ where, what });
 }
+
+// Records for the length of a test body and restores the default handler on the way out, a failed
+// QVERIFY included.
+struct Scoped
+{
+    Scoped()
+    {
+        calls.clear();
+        qcp::setMisuseHandler(record);
+    }
+    ~Scoped() { qcp::setMisuseHandler(nullptr); }
+    Scoped(const Scoped&) = delete;
+    Scoped& operator=(const Scoped&) = delete;
+};
 } // namespace test_misuse
 
 #endif // NEOQCP_TEST_MISUSE_RECORDER_H

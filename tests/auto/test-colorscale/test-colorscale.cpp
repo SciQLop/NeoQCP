@@ -1,4 +1,5 @@
 #include "test-colorscale.h"
+#include "../misuse-recorder.h"
 
 namespace
 {
@@ -513,4 +514,41 @@ void TestColorScale::anOptOutSurvivesATakeAndAdd()
     QVERIFY(added);
     QCOMPARE(added->colorScale(), nullptr);
     QVERIFY2(other.findChildren<QCPColorScale*>().isEmpty(), "the opted-out map made the new rect's scale");
+}
+
+// The scale's own rect and its four axes get their plot before the scale's layer change reaches
+// them, as the legend's title does: without that, the change asks a plotless bar for a layer and
+// the debug build aborts.
+void TestColorScale::aTakenScaleJoinsAnInsetQuietly()
+{
+    const test_misuse::Scoped recorder;
+    QVERIFY(mPlot->plotLayout()->addElement(
+        0, 1, std::unique_ptr<QCPLayoutElement>(new QCPColorScale(mPlot))));
+    auto scale = mPlot->plotLayout()->takeAt(mPlot->plotLayout()->elementCount() - 1);
+    QVERIFY(scale);
+
+    QVERIFY(mPlot->axisRect()->insetLayout()->addElement(std::move(scale),
+                                                         Qt::AlignRight | Qt::AlignTop));
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+    mPlot->replot();
+}
+
+void TestColorScale::aPlotlessScaleJoinsAGridQuietly()
+{
+    const test_misuse::Scoped recorder;
+    QVERIFY(mPlot->plotLayout()->addElement(
+        1, 0, std::unique_ptr<QCPLayoutElement>(new QCPColorScale(nullptr))));
+
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+    mPlot->replot();
+}
+
+void TestColorScale::aPlotlessScaleJoinsAnInsetQuietly()
+{
+    const test_misuse::Scoped recorder;
+    QVERIFY(mPlot->axisRect()->insetLayout()->addElement(
+        std::unique_ptr<QCPLayoutElement>(new QCPColorScale(nullptr)), QRectF(0.6, 0.1, 0.35, 0.35)));
+
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+    mPlot->replot();
 }

@@ -41,6 +41,12 @@ private slots:
     // A constant map on a symlog data scale keeps its width in the scale's own space.
     void aConstantMapRescalesWithTheLinearRule();
 
+    // A scale that joins a layout brings its own rect and axes: they get the plot before the
+    // scale's layer change reaches them, so nothing is reported.
+    void aTakenScaleJoinsAnInsetQuietly();
+    void aPlotlessScaleJoinsAGridQuietly();
+    void aPlotlessScaleJoinsAnInsetQuietly();
+
     // A rect-owned scale is part of the plot like a layout one: alignment groups and the mouse see it.
     void groupedRectsLeaveRoomForTheScale();
     void theWheelZoomsTheRectsScale();
