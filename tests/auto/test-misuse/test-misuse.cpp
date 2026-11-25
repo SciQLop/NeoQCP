@@ -3,7 +3,7 @@
 
 namespace
 {
-void other(const char*, const char*) {}
+void other(const char*, const char*) { }
 
 int guarded(bool ok)
 {
@@ -18,7 +18,10 @@ void TestMisuse::init()
     qcp::setMisuseHandler(test_misuse::record);
 }
 
-void TestMisuse::cleanup() { qcp::setMisuseHandler(nullptr); }
+void TestMisuse::cleanup()
+{
+    qcp::setMisuseHandler(nullptr);
+}
 
 void TestMisuse::checkPassesSilently()
 {
@@ -384,6 +387,42 @@ void TestMisuse::aJoiningRectKeepsQuietWhenAStandardLayerIsGone()
     QVERIFY(plot.axisRect(1, 0)->axis(QCPAxis::atBottom)->grid()->layer());
 }
 
+// An inset's own data layer goes away as the inset does: what the user put there lands back on the
+// plot's "main" (a plottable) or "annotations" (an item). A user who removed those layers must not
+// get a report for it.
+void TestMisuse::anInsetLeavingKeepsQuietWhenTheFallbackLayersAreGone()
+{
+    QCustomPlot plot;
+    const QCPAxisRectOps<QCPAxisRect> inset
+        = plot.axisRect()->addInset(QRectF(0.6, 0.1, 0.35, 0.35));
+    QVERIFY(inset);
+    // What draws in the inset goes on its own data layer. A graph the main rect keeps, and an item
+    // placed in plot coordinates, may sit on it too: leaving the inset gives them back to "main"
+    // and "annotations".
+    QCPGraph* const inInset = inset->add<QCPGraph>().get();
+    const QCPHandle<QCPLayer> insetData = inInset->layer();
+    QVERIFY(insetData);
+    plot.removePlottable(QCPHandle<QCPPlottable>(inInset));
+    QCPGraph* const graph = plot.addGraph();
+    graph->setLayer(insetData);
+    QCPItemText* const note = plot.add<QCPItemText>().get();
+    note->setLayer(insetData);
+
+    for (const char* name : { "main", "annotations" })
+        plot.removeLayer(plot.layer(QLatin1String(name)));
+    QVERIFY(!plot.layer(QStringLiteral("main")));
+    QVERIFY(!plot.layer(QStringLiteral("annotations")));
+    test_misuse::calls.clear();
+
+    auto taken = plot.axisRect()->insetLayout()->take(QCPHandle<QCPLayoutElement>(inset.get()));
+    QVERIFY(taken);
+    taken.reset();
+    QVERIFY(graph->layer());
+    QVERIFY(note->layer());
+
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+}
+
 void TestMisuse::removingAnItemMidDeletionKeepsQuiet()
 {
     QCustomPlot plot;
@@ -394,8 +433,9 @@ void TestMisuse::removingAnItemMidDeletionKeepsQuiet()
     // A follower hears the parent let go from inside the parent's destructor, when the parent is
     // already unlisted: asking for its removal again is not a mistake. The slot holds the plain
     // base pointer: the text part is already gone by then.
-    connect(child, &QCPItem::changed, &plot,
-            [&] { plot.removeItem(QCPHandle<QCPItem>(parent)); }, Qt::SingleShotConnection);
+    connect(
+        child, &QCPItem::changed, &plot, [&] { plot.removeItem(QCPHandle<QCPItem>(parent)); },
+        Qt::SingleShotConnection);
 
     delete parent;
 

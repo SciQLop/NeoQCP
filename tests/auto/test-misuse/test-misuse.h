@@ -1,5 +1,5 @@
-#include <QtTest/QtTest>
 #include "qcustomplot.h"
+#include <QtTest/QtTest>
 
 class TestMisuse : public QObject
 {
@@ -38,6 +38,7 @@ private slots:
     void moveLayerRefusesAForeignOtherLayer();
     void theLibraryKeepsQuietWhenAStandardLayerIsGone();
     void aJoiningRectKeepsQuietWhenAStandardLayerIsGone();
+    void anInsetLeavingKeepsQuietWhenTheFallbackLayersAreGone();
     void removingAnItemMidDeletionKeepsQuiet();
     void removingAnAxisMidDeletionKeepsQuiet();
 

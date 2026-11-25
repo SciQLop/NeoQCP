@@ -247,8 +247,8 @@ QCPAxisRect::~QCPAxisRect()
     // A slot that a deletion below runs may delete this rect: it is going already, and the ways of
     // deleting it (its handle, its layout) ask isBeingDestroyed() before they free it again.
     mBeingDestroyed = true;
-    // It may also delete the plot, as the grid's own cell drop allows: every step below that needs the
-    // plot is inert once it is gone, and a null parent plot is what says so.
+    // It may also delete the plot, as the grid's own cell drop allows: every step below that needs
+    // the plot is inert once it is gone, and a null parent plot is what says so.
     const QPointer<QCustomPlot> plot(mParentPlot);
     const auto plotGone = [this, &plot]
     {
@@ -276,8 +276,9 @@ QCPAxisRect::~QCPAxisRect()
             mParentPlot->setNotAntialiasedElements(mNotAADragBackup);
         }
     }
-    // Elements leave the inset layout by emitting, so they go while the plot still delivers. They go
-    // one at a time, as the grid's own cell drop takes them: a slot may delete the plot between two.
+    // Elements leave the inset layout by emitting, so they go while the plot still delivers. They
+    // go one at a time, as the grid's own cell drop takes them: a slot may delete the plot between
+    // two.
     if (!qcp::detail::dropInsetChildren(plot, *this))
     {
         // The plot went with one of them: what is left of the inset layout still names it, so it is
@@ -303,13 +304,14 @@ QCPAxisRect::~QCPAxisRect()
     plotGone();
     delete mTitle.data();
     plotGone();
-    // Only a live plot can take objects off the layers it no longer has; a gone one took them with it.
+    // Only a live plot can take objects off the layers it no longer has; a gone one took them with
+    // it.
     if (!plotGone())
         removeOwnLayers();
     plotGone();
 
-    // The axes go one at a time too: a slot run by one of their destructors may delete the plot, and an
-    // axis that still names a freed plot reads it when it goes.
+    // The axes go one at a time too: a slot run by one of their destructors may delete the plot,
+    // and an axis that still names a freed plot reads it when it goes.
     for (const auto& axis : qcp::guarded(axesRaw()))
     {
         if (!axis)
@@ -432,15 +434,15 @@ void QCPAxisRect::parentPlotInitialized(QCustomPlot* parentPlot)
 {
     // Its own axes first: an inset places its stack by them, and they need a plot to change layer.
     initializeAxes(parentPlot);
-    // An inset draws on its own layers: they went with the plot it left, so it makes them again, and
-    // it makes them before its children initialise: a child places its stack above its parent's, so
-    // a parent that placed its own afterwards would cover it. An inset that cannot make its stack
-    // (makeOwnLayers reports the misuse) stops claiming to be one, and its axes take the plot's
-    // layers like a rect's.
+    // An inset draws on its own layers: they went with the plot it left, so it makes them again,
+    // and it makes them before its children initialise: a child places its stack above its
+    // parent's, so a parent that placed its own afterwards would cover it. An inset that cannot
+    // make its stack (makeOwnLayers reports the misuse) stops claiming to be one, and its axes take
+    // the plot's layers like a rect's.
     if (mIsInset && !mOwnLayers.data)
     {
-        auto* container
-            = qobject_cast<QCPAxisRect*>(mParentLayout ? mParentLayout->parentLayerable() : nullptr);
+        auto* container = qobject_cast<QCPAxisRect*>(
+            mParentLayout ? mParentLayout->parentLayerable() : nullptr);
         if (!makeOwnLayers(container))
             mIsInset = false;
     }
@@ -477,8 +479,8 @@ void QCPAxisRect::parentPlotInitialized(QCustomPlot* parentPlot)
   An item that only clips to this rect is not removed: it has a place of its own (pixels, viewport
   ratios), and its clip falls back to the viewport, as it did before the rect ever existed.
 
-  Nothing is removed from a plot that is going: the plot deletes its plottables and items itself, and
-  QCustomPlot::removePlottable refuses the call while that happens.
+  Nothing is removed from a plot that is going: the plot deletes its plottables and items itself,
+  and QCustomPlot::removePlottable refuses the call while that happens.
 */
 void QCPAxisRect::removeDrawables()
 {
@@ -780,8 +782,7 @@ QCPCoordinateSystem* QCPAxisRect::createSystem(QCPAxisBase* key, QCPAxisBase* va
     auto* valueAxis = static_cast<QCPAxis*>(value);
     if (keyAxis->orientation() == valueAxis->orientation())
     {
-        qcp::reportMisuse(Q_FUNC_INFO,
-                          "a cartesian system needs a horizontal and a vertical axis");
+        qcp::reportMisuse(Q_FUNC_INFO, "a cartesian system needs a horizontal and a vertical axis");
         return nullptr;
     }
     return new QCPCartesianSystem(this, keyAxis, valueAxis);
@@ -931,8 +932,7 @@ void QCPAxisRect::zoom(const QRectF& pixelRect)
 
   \see QCustomPlot::setSelectionRectMode
 */
-void QCPAxisRect::zoom(const QRectF& pixelRect,
-                       const QList<QCPHandle<QCPAxis>>& affectedAxes)
+void QCPAxisRect::zoom(const QRectF& pixelRect, const QList<QCPHandle<QCPAxis>>& affectedAxes)
 {
     if (refuseRangeAxes(affectedAxes))
         return;
@@ -1059,9 +1059,7 @@ bool isOn(const QCPAxis* axis, const QCPAxisRect* rect)
 bool namesAFrame(const QCPItemPosition* position)
 {
     const auto frameType = [](QCPItemPosition::PositionType type)
-    {
-        return type != QCPItemPosition::ptAbsolute && type != QCPItemPosition::ptViewportRatio;
-    };
+    { return type != QCPItemPosition::ptAbsolute && type != QCPItemPosition::ptViewportRatio; };
     return frameType(position->typeX()) || frameType(position->typeY());
 }
 } // namespace
@@ -1163,8 +1161,7 @@ QList<QCPHandle<QCPItem>> QCPAxisRect::ownedItems() const
                 continue;
             const QCPHandle<QCPCoordinateSystem> system = position->system();
             if (position->axisRectRaw() == this || isOn(position->keyAxisRaw(), this)
-                || isOn(position->valueAxisRaw(), this)
-                || (system && system->area() == this))
+                || isOn(position->valueAxisRaw(), this) || (system && system->area() == this))
             {
                 result.append(QCPHandle<QCPItem>(item));
                 break;
@@ -1226,8 +1223,8 @@ QCPColorScale* QCPAxisRect::usedColorScale() const
     if (!mColorScale)
         return nullptr;
     const auto users = mColorScale->users();
-    const bool shown = std::any_of(users.begin(), users.end(),
-                                   [](const auto& user) { return user && user->showsColorScale(); });
+    const bool shown = std::any_of(users.begin(), users.end(), [](const auto& user)
+                                   { return user && user->showsColorScale(); });
     return shown ? mColorScale.data() : nullptr;
 }
 
@@ -1322,7 +1319,8 @@ void QCPAxisRect::setTitle(const QString& title)
         if (QCPLayer* layer = decorationLayer())
             mTitle->setLayer(QCPHandle<QCPLayer>(layer));
         connect(mTitle, &QCPTextElement::textChanged, this,
-                [this](const QString& text) {
+                [this](const QString& text)
+                {
                     mTitle->setVisible(!text.isEmpty());
                     markLayoutAppearanceDirty();
                     qcpEmitCurrent(this, mParentPlot, &QCPAxisRect::titleChanged,
@@ -1415,7 +1413,8 @@ QCPLayer* QCPAxisRect::subtreeTopLayer() const
         return top;
     for (const QCPHandle<QCPLayoutElement>& child : mInsetLayout->elements(false))
         if (const auto* rect = qobject_cast<const QCPAxisRect*>(child.get()))
-            if (QCPLayer* nested = rect->subtreeTopLayer(); nested && (!top || nested->index() > top->index()))
+            if (QCPLayer* nested = rect->subtreeTopLayer();
+                nested && (!top || nested->index() > top->index()))
                 top = nested;
     return top;
 }
@@ -1425,9 +1424,9 @@ QCPLayer* QCPAxisRect::subtreeTopLayer() const
   Gives an inset three layers: its background and grids, its plottables and items, its axes. They
   sit above every inset's layers, so a newer inset draws on top of the older ones; an inset of an
   inset takes its layers above its parent's whole subtree, so it stays inside the parent's stack
-  instead of jumping over the insets made after that parent. The background and data layers are buffered, so
-  the render loop composites each one where it lands: the inset's GPU lines stay above its
-  background. The rect, its grids and its axes move there now; what is added to it later goes to
+  instead of jumping over the insets made after that parent. The background and data layers are
+  buffered, so the render loop composites each one where it lands: the inset's GPU lines stay above
+  its background. The rect, its grids and its axes move there now; what is added to it later goes to
   the middle one.
 */
 bool QCPAxisRect::makeOwnLayers(const QCPAxisRect* container)
@@ -1436,7 +1435,8 @@ bool QCPAxisRect::makeOwnLayers(const QCPAxisRect* container)
     QCPLayer* below = container ? container->subtreeTopLayer() : nullptr;
     if (!below)
         for (QCPAxisRect* rect : mParentPlot->axisRectsRaw())
-            if (QCPLayer* top = rect->subtreeTopLayer(); top && (!below || top->index() > below->index()))
+            if (QCPLayer* top = rect->subtreeTopLayer();
+                top && (!below || top->index() > below->index()))
                 below = top;
     if (!below)
         below = mParentPlot->layer(QLatin1String("axes")).get();
@@ -1457,7 +1457,7 @@ bool QCPAxisRect::makeOwnLayers(const QCPAxisRect* container)
             // Half an inset is worse than none: the layers made before the failure go too.
             for (QCPLayer* layer : made)
                 if (layer)
-            mParentPlot->removeLayer(QCPHandle<QCPLayer>(layer));
+                    mParentPlot->removeLayer(QCPHandle<QCPLayer>(layer));
             qcp::reportMisuse(Q_FUNC_INFO,
                               "an inset cannot make its own layers: a layer of that name exists");
             return false;
@@ -1499,14 +1499,18 @@ void QCPAxisRect::removeOwnLayers()
     if (!mParentPlot || mParentPlot->isBeingDestroyed())
         return;
     if (mOwnLayers.data)
+        // The plot's own layers may be gone: a user who removed "main" or "annotations" gets the
+        // children on the layer the plot falls back to instead of a report.
         for (const QCPHandle<QCPLayerable>& child : mOwnLayers.data->children())
             if (child)
-                child->setLayer(qobject_cast<QCPItem*>(child.get())
-                ? QStringLiteral("annotations")
-                : QStringLiteral("main"));
-    for (QCPLayer* layer : { mOwnLayers.axes.data(), mOwnLayers.data.data(), mOwnLayers.back.data() })
+                child->setLayer(standardLayer(mParentPlot,
+                                              qobject_cast<QCPItem*>(child.get())
+                                                  ? QStringLiteral("annotations")
+                                                  : QStringLiteral("main")));
+    for (QCPLayer* layer :
+         { mOwnLayers.axes.data(), mOwnLayers.data.data(), mOwnLayers.back.data() })
         if (layer)
-                        mParentPlot->removeLayer(QCPHandle<QCPLayer>(layer));
+            mParentPlot->removeLayer(QCPHandle<QCPLayer>(layer));
     mOwnLayers = { };
 }
 
@@ -1540,9 +1544,8 @@ void QCPAxisRect::styleTitle()
         font.setPixelSize(qRound(font.pixelSize() * 1.2));
     const QColor themed = mParentPlot ? mParentPlot->themeForeground() : QColor();
     const QColor color = mTitleStyle.color.isValid()
-                             ? mTitleStyle.color
-                             : (top ? top->labelColor()
-                                    : (themed.isValid() ? themed : QColor(Qt::black)));
+        ? mTitleStyle.color
+        : (top ? top->labelColor() : (themed.isValid() ? themed : QColor(Qt::black)));
     if (mTitle->font() != font)
         mTitle->setFont(font);
     if (mTitle->textColor() != color)
@@ -1563,8 +1566,8 @@ void QCPAxisRect::placeTitle()
   This method is called automatically upon replot and doesn't need to be called by users of
   QCPAxisRect.
 
-  Calls the base class implementation to update the margins (see \ref QCPArea::updateLayout), which also
-  lays out the inset layout inside the rect, then prepares the axes' ticks.
+  Calls the base class implementation to update the margins (see \ref QCPArea::updateLayout), which
+  also lays out the inset layout inside the rect, then prepares the axes' ticks.
 
   \seebaseclassmethod
 */
@@ -1814,8 +1817,8 @@ void QCPAxisRect::setRangeZoom(Qt::Orientations orientations)
 */
 void QCPAxisRect::forgetRangeAxis(const QCPAxis* axis)
 {
-    for (QList<QCPHandle<QCPAxis>>* axes : { &mRangeDragHorzAxis, &mRangeDragVertAxis,
-                                             &mRangeZoomHorzAxis, &mRangeZoomVertAxis })
+    for (QList<QCPHandle<QCPAxis>>* axes :
+         { &mRangeDragHorzAxis, &mRangeDragVertAxis, &mRangeZoomHorzAxis, &mRangeZoomVertAxis })
         axes->removeIf([axis](const QCPHandle<QCPAxis>& held) { return held.get() == axis; });
 }
 
@@ -2371,8 +2374,8 @@ void QCPAxisRect::markAffectedLayersDirty(bool invalidate)
     }
     for (QCPPlottable* p : mParentPlot ? mParentPlot->mPlottables : QList<QCPPlottable*> { })
     {
-        // One pass over the plot's plottables, selected by the system they are drawn in: a plottable
-        // whose system died (its axis was removed) is skipped as it draws nothing.
+        // One pass over the plot's plottables, selected by the system they are drawn in: a
+        // plottable whose system died (its axis was removed) is skipped as it draws nothing.
         if (QCPCoordinateSystem* system = p->systemRaw(); system && system->areaRaw() == this)
         {
             markOnce(p->layerRaw());
