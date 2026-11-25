@@ -481,12 +481,19 @@ void TestMisuse::removingAGroupMemberMidDeletionKeepsQuiet()
     group->addMember(QCPHandle<QCPPlottable>(member));
     // The group hears its member go from inside the member's destructor, when the plot has already
     // taken it out of the group: asking for that removal again is not a mistake.
+    bool ran = false;
     connect(
         group, &QCPPlottableGroup::membersChanged, &plot,
-        [&] { group->removeMember(QCPHandle<QCPPlottable>(member)); }, Qt::SingleShotConnection);
+        [&]
+        {
+            ran = true;
+            group->removeMember(QCPHandle<QCPPlottable>(member));
+        },
+        Qt::SingleShotConnection);
 
     delete member;
 
+    QVERIFY2(ran, "the deletion never reached the slot, so nothing was asked for twice");
     QCOMPARE(test_misuse::calls.size(), size_t(0));
     QCOMPARE(group->members().size(), 0);
 }
@@ -505,11 +512,17 @@ void TestMisuse::removingARadialAxisMidDeletionKeepsQuiet()
     QVERIFY(graph);
     const auto system = graph->system();
     QVERIFY(system);
+    bool ran = false;
     connect(system.get(), &QObject::destroyed, &plot,
-            [&] { area->removeRadialAxis(QCPHandle<QCPPolarAxisRadial>(axis.get())); });
+            [&]
+            {
+                ran = true;
+                area->removeRadialAxis(QCPHandle<QCPPolarAxisRadial>(axis.get()));
+            });
 
     area->removeRadialAxis(axis);
 
+    QVERIFY2(ran, "the deletion never reached the slot, so nothing was asked for twice");
     QCOMPARE(test_misuse::calls.size(), size_t(0));
     QCOMPARE(area->radialAxisCount(), 0);
 }

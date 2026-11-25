@@ -531,7 +531,9 @@ void TestColorScale::aTakenScaleJoinsAnInsetQuietly()
                                                          Qt::AlignRight | Qt::AlignTop));
     QCOMPARE(test_misuse::calls.size(), size_t(0));
     // Its axes follow the bar to the layer it joined, or they would draw on another one.
+    QVERIFY2(bar->layer(), "the scale joined no layer at all");
     QCOMPARE(bar->axis()->layer(), bar->layer());
+    QCOMPARE(bar->layer(), mPlot->axisRect()->insetLayout()->layer());
     mPlot->replot();
 }
 
@@ -542,6 +544,7 @@ void TestColorScale::aPlotlessScaleJoinsAGridQuietly()
     QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPLayoutElement>(bar)));
 
     QCOMPARE(test_misuse::calls.size(), size_t(0));
+    QVERIFY2(bar->layer(), "the plotless scale joined no layer at all");
     QCOMPARE(bar->axis()->layer(), bar->layer());
     mPlot->replot();
 }
@@ -554,6 +557,8 @@ void TestColorScale::aPlotlessScaleJoinsAnInsetQuietly()
                                                          QRectF(0.6, 0.1, 0.35, 0.35)));
 
     QCOMPARE(test_misuse::calls.size(), size_t(0));
+    QVERIFY2(bar->layer(), "the plotless scale joined no layer at all");
     QCOMPARE(bar->axis()->layer(), bar->layer());
+    QCOMPARE(bar->layer(), mPlot->axisRect()->insetLayout()->layer());
     mPlot->replot();
 }
