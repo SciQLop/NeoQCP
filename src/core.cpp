@@ -2548,7 +2548,10 @@ void QCustomPlot::removeItem(const QCPHandle<QCPItem>& item)
     }
     else
     {
-        qcp::reportMisuse(Q_FUNC_INFO, "the item is not in this plot");
+        // A plain delete delivers a follower's report from inside this item's destructor: the item
+        // is already unlisted, and asking for its removal there is not a mistake.
+        if (!item->isBeingDestroyed())
+            qcp::reportMisuse(Q_FUNC_INFO, "the item is not in this plot");
         return;
     }
 }

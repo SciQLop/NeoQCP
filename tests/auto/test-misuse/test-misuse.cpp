@@ -383,3 +383,41 @@ void TestMisuse::aJoiningRectKeepsQuietWhenAStandardLayerIsGone()
     QVERIFY(plot.axisRect(1, 0)->axis(QCPAxis::atBottom)->layer());
     QVERIFY(plot.axisRect(1, 0)->axis(QCPAxis::atBottom)->grid()->layer());
 }
+
+void TestMisuse::removingAnItemMidDeletionKeepsQuiet()
+{
+    QCustomPlot plot;
+    const auto parent = plot.add<QCPItemText>();
+    const auto child = plot.add<QCPItemText>();
+    child->position->setParentAnchor(parent->bottomRight);
+    // A follower hears the parent let go from inside the parent's destructor, when the parent is
+    // already unlisted: asking for its removal again is not a mistake.
+    connect(child, &QCPItem::changed, &plot,
+            [&]
+            {
+                plot.removeItem(
+                    QCPHandle<QCPItem>(static_cast<QCPItem*>(parent.get())));
+            },
+            Qt::SingleShotConnection);
+
+    delete parent.get();
+
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+    QCOMPARE(plot.itemCount(), 1);
+}
+
+void TestMisuse::removingAnAxisMidDeletionKeepsQuiet()
+{
+    QCustomPlot plot;
+    const auto axis = plot.axisRect()->axis(QCPAxis::atBottom);
+    auto* raw = axis.get();
+    // The axis deletes its grid in its own destructor: a slot on the grid's destroyed() finds the
+    // axis unlisted and still alive.
+    connect(raw->grid().get(), &QObject::destroyed, &plot,
+            [&] { plot.axisRect()->removeAxis(QCPHandle<QCPAxis>(raw)); });
+
+    plot.axisRect()->removeAxis(axis);
+
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+    QCOMPARE(plot.axisRect()->axisCount(QCPAxis::atBottom), 0);
+}

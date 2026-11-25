@@ -763,7 +763,10 @@ void QCPAxisRect::removeAxis(const QCPHandle<QCPAxis>& axis)
     // finds it gone.
     if (!unlistAxis(removed))
     {
-        qcp::reportMisuse(Q_FUNC_INFO, "the axis is not in this axis rect");
+        // A plain delete of the axis runs this from its grid's destroyed() slot, the axis already
+        // unlisted and going: that is not a mistake.
+        if (!removed->isBeingDestroyed())
+            qcp::reportMisuse(Q_FUNC_INFO, "the axis is not in this axis rect");
         return;
     }
     delete removed;
