@@ -436,7 +436,7 @@ public:
     [[nodiscard]] qcp::HandleFor<QCPPlottable> plottable();
     void removePlottable(const QCPHandle<QCPPlottable>& plottable);
     Q_INVOKABLE void removePlottable(int index);
-    [[nodiscard]] Q_INVOKABLE int clearPlottables();
+    Q_INVOKABLE int clearPlottables();
     [[nodiscard]] int plottableCount() const;
     // plottable groups: one legend row for several plottables (QCPPlottableGroup)
     qcp::HandleFor<QCPPlottableGroup> addPlottableGroup(const QString& name);
@@ -499,7 +499,7 @@ public:
                                          const QCPHandle<QCPAxis>& valueAxis = nullptr);
     void removeGraph(const QCPHandle<QCPGraph>& graph);
     Q_INVOKABLE void removeGraph(int index);
-    [[nodiscard]] Q_INVOKABLE int clearGraphs();
+    Q_INVOKABLE int clearGraphs();
     [[nodiscard]] int graphCount() const;
     [[nodiscard]] QList<QCPGraphOps<QCPGraph>> selectedGraphs() const;
 
@@ -508,7 +508,7 @@ public:
     [[nodiscard]] qcp::HandleFor<QCPItem> item() const;
     void removeItem(const QCPHandle<QCPItem>& item);
     Q_INVOKABLE void removeItem(int index);
-    [[nodiscard]] Q_INVOKABLE int clearItems();
+    Q_INVOKABLE int clearItems();
     [[nodiscard]] int itemCount() const;
     [[nodiscard]] QList<QCPItemOps<QCPItem>> selectedItems() const;
     template <class ItemType>
@@ -525,13 +525,13 @@ public:
     void setCurrentLayer(const QString& name);
     void setCurrentLayer(const QCPHandle<QCPLayer>& layer);
     [[nodiscard]] int layerCount() const;
-    bool addLayer(const QString& name,
-                                            const QCPHandle<QCPLayer>& otherLayer = nullptr,
-                                            LayerInsertMode insertMode = limAbove);
+    QCPHandle<QCPLayer> addLayer(const QString& name,
+                                 const QCPHandle<QCPLayer>& otherLayer = nullptr,
+                                 LayerInsertMode insertMode = limAbove);
     void removeLayer(const QCPHandle<QCPLayer>& layer);
-    [[nodiscard]] bool moveLayer(const QCPHandle<QCPLayer>& layer,
-                                             const QCPHandle<QCPLayer>& otherLayer,
-                                             LayerInsertMode insertMode = limAbove);
+    bool moveLayer(const QCPHandle<QCPLayer>& layer,
+                   const QCPHandle<QCPLayer>& otherLayer,
+                   LayerInsertMode insertMode = limAbove);
 
     // axis rect/layout interface:
     //! Makes a \a rows by \a columns grid of axis rects in the plot layout, keeping the rects in
@@ -877,7 +877,7 @@ protected:
     [[nodiscard]] QPointer<QCPPlottableGroup> unlistPlottable(QCPPlottable* plottable);
     void plottableDestroyed(QCPPlottable* plottable);
     void deletePlottable(QCPPlottable* plottable);
-    [[nodiscard]] int deleteAllItems();
+    int deleteAllItems();
     void releaseCompositeResources();
     [[nodiscard]] bool registerItem(QCPItem* item);
     // The first of axisRects() in layout order, without building the list (it is called per item).

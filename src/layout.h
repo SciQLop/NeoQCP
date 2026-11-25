@@ -223,10 +223,10 @@ public:
     Q_INVOKABLE virtual void simplify();
 
     // non-virtual methods:
-    [[nodiscard]] Q_INVOKABLE bool removeAt(int index);
+    Q_INVOKABLE bool removeAt(int index);
     //! remove() deletes \a element, found by handle: a dead handle is misuse, an element of
     //! another layout is left alone.
-    [[nodiscard]] bool remove(const QCPHandle<QCPLayoutElement>& element);
+    bool remove(const QCPHandle<QCPLayoutElement>& element);
     Q_INVOKABLE void clear();
 
     // introduced virtual methods:

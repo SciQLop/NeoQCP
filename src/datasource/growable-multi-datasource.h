@@ -133,7 +133,7 @@ public:
     //! Appends rows. The column count must match an existing source (an empty one takes any).
     //! A block appended with alreadySorted = false is sorted first; keys below the last one merge
     //! in order. False and no change when the shape does not match or a key is not finite.
-    [[nodiscard]] bool append(const QVector<double>& keys, std::vector<QVector<double>> columns,
+    bool append(const QVector<double>& keys, std::vector<QVector<double>> columns,
                 bool alreadySorted = false)
     {
         if (keys.isEmpty())
@@ -167,7 +167,7 @@ public:
     }
 
     //! Appends one row of \a values (one per column).
-    [[nodiscard]] bool append(double key, std::span<const double> values)
+    bool append(double key, std::span<const double> values)
     {
         if (!std::isfinite(key))
         {
@@ -201,20 +201,20 @@ public:
     }
 
     //! Removes the rows whose key is below \a key (2.x's removeBefore). False when none is.
-    [[nodiscard]] bool removeBefore(double key)
+    bool removeBefore(double key)
     {
         return eraseRows(0, lowerIndex(key));
     }
 
     //! Removes the rows whose key is above \a key (2.x's removeAfter). False when none is.
-    [[nodiscard]] bool removeAfter(double key)
+    bool removeAfter(double key)
     {
         return eraseRows(upperIndex(key), mKeys.size());
     }
 
     //! Removes the rows with \a from <= key <= \a to (2.x's remove: nothing when \a from >= \a to).
     //! False when none is.
-    [[nodiscard]] bool removeBetween(double from, double to)
+    bool removeBetween(double from, double to)
     {
         if (!(from < to))
             return false;

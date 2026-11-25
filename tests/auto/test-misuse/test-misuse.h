@@ -31,4 +31,6 @@ private slots:
     void setComponentErrorBarsRefusesBadColumns();
     void addMemberRefusesAForeignPlottable();
     void setParentAnchorRefusesItselfOnce();
+
+    void addLayerHandsBackTheLayerItMade();
 };

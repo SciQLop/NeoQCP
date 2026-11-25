@@ -2766,8 +2766,8 @@ int QCustomPlot::layerCount() const
   Adds a new layer to this QCustomPlot instance. The new layer will have the name \a name, which
   must be unique. Depending on \a insertMode, it is positioned either below or above \a otherLayer.
 
-  Returns true on success, i.e. if there is no other layer named \a name and \a otherLayer is a
-  valid layer inside this QCustomPlot.
+  Returns the new layer, or an empty handle when \a otherLayer is not a layer of this plot or a
+  layer named \a name already exists.
 
   If \a otherLayer is 0, the highest layer in the QCustomPlot will be used.
 
@@ -2775,11 +2775,12 @@ int QCustomPlot::layerCount() const
 
   \see layer, moveLayer, removeLayer
 */
-bool QCustomPlot::addLayer(const QString& name, const QCPHandle<QCPLayer>& otherLayer,
-                           QCustomPlot::LayerInsertMode insertMode)
+QCPHandle<QCPLayer> QCustomPlot::addLayer(const QString& name,
+                                          const QCPHandle<QCPLayer>& otherLayer,
+                                          QCustomPlot::LayerInsertMode insertMode)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
-    QCP_CHECK_OR_RETURN(otherLayer.isUnset() || otherLayer, "the layer handle is dead", false);
+    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", {});
+    QCP_CHECK_OR_RETURN(otherLayer.isUnset() || otherLayer, "the layer handle is dead", {});
     // A plain delete can remove every layer (removeLayer keeps one): the new one is then the only one.
     const bool onlyLayer = mLayers.isEmpty();
     QCPLayer* below = otherLayer.get();
@@ -2789,12 +2790,12 @@ bool QCustomPlot::addLayer(const QString& name, const QCPHandle<QCPLayer>& other
     {
         qDebug() << Q_FUNC_INFO << "otherLayer not a layer of this QCustomPlot:"
                  << reinterpret_cast<quintptr>(below);
-        return false;
+        return {};
     }
     if (layer(name))
     {
         qDebug() << Q_FUNC_INFO << "A layer exists already with the name" << name;
-        return false;
+        return {};
     }
 
     QCPLayer* newLayer = new QCPLayer(this, name);
@@ -2806,7 +2807,7 @@ bool QCustomPlot::addLayer(const QString& name, const QCPHandle<QCPLayer>& other
     // stale content.
     for (auto& buffer : std::as_const(mPaintBuffers))
         buffer->setInvalidated();
-    return true;
+    return QCPHandle<QCPLayer>(newLayer);
 }
 
 /*!

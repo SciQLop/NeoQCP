@@ -263,3 +263,12 @@ void TestMisuse::setParentAnchorRefusesItselfOnce()
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QVERIFY(!item->position->parentAnchor());
 }
+
+void TestMisuse::addLayerHandsBackTheLayerItMade()
+{
+    QCustomPlot plot;
+    const QCPHandle<QCPLayer> made = plot.addLayer(QStringLiteral("bands"));
+    QVERIFY(made);
+    QCOMPARE(made.get(), plot.layer(QStringLiteral("bands")).get());
+    QVERIFY(!plot.addLayer(QStringLiteral("bands")));
+}

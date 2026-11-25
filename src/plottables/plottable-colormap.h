@@ -106,7 +106,7 @@ protected:
     bool mDataModified;
 
     void dataChanged();
-    [[nodiscard]] bool createAlpha(bool initializeOpaque = true);
+    bool createAlpha(bool initializeOpaque = true);
 
     QPointer<QCPColorMap> mOwner; // the map that draws this data, null when none does
 
