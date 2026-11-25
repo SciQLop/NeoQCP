@@ -997,6 +997,8 @@ void QCPGraph::setFill(Fill fill)
 
 void QCPGraph::setComponentFill(int owner, double value, const QBrush& brush)
 {
+    QCP_CHECK_OR_RETURN(isValidColumn(owner),
+                        "the fill column is not a column of this graph");
     setFill({owner, value, brush});
 }
 
@@ -1054,9 +1056,10 @@ QBrush QCPGraph::fillRunBrush(const Fill& fill, bool selected) const
 void QCPGraph::setComponentErrorBars(int value, int lower, int upper, double capWidthPx,
                                      std::optional<QPen> pen)
 {
-    if (!isValidColumn(value) || !isValidColumn(lower) || !isValidColumn(upper)
-        || lower == upper || value == lower || value == upper)
-        return;
+    QCP_CHECK_OR_RETURN(isValidColumn(value) && isValidColumn(lower) && isValidColumn(upper),
+                        "an error bar column is not a column of this graph");
+    QCP_CHECK_OR_RETURN(lower != upper && value != lower && value != upper,
+                        "an error bar needs three different columns");
     // Hiding a bound signals componentVisibilityChanged: deliver it once this graph is done, so a
     // slot may delete it.
     const QCPEmissionScope scope(mParentPlot);

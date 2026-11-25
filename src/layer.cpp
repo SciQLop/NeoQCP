@@ -1006,19 +1006,16 @@ void QCPLayerable::setLayerRaw(QCPLayer* layer)
 }
 
 /*! \overload
-  Sets the layer of this layerable object by name. A name this plot does not know is a silent no-op.
+  Sets the layer of this layerable object by name. A name this plot does not know is reported as
+  misuse and moves nothing.
 */
 void QCPLayerable::setLayer(const QString& layerName)
 {
-    if (!mParentPlot)
-    {
-        qDebug() << Q_FUNC_INFO << "no parent QCustomPlot set";
-        return;
-    }
+    QCP_CHECK_OR_RETURN(mParentPlot, "this layerable has no plot to take a layer from");
     if (QCPLayer* layer = mParentPlot->layer(layerName))
         setLayerRaw(layer);
     else
-        qDebug() << Q_FUNC_INFO << "there is no layer with name" << layerName;
+        qcp::reportMisuse(Q_FUNC_INFO, "no layer of that name in the plot");
 }
 
 /*!
@@ -1174,19 +1171,20 @@ void QCPLayerable::setParentLayerable(QCPLayerable* parentLayerable)
   the new layer's list, i.e. it will be drawn below the objects already on the layer. If it is
   false, the object will be appended.
 
-  Returns true on success, i.e. if \a layer is a valid layer.
+  Returns true on success, i.e. if \a layer is a valid layer. A layer of another plot, or any
+  layer on a layerable that has no plot, is reported as misuse and leaves the object where it
+  was.
 */
 bool QCPLayerable::moveToLayer(QCPLayer* layer, bool prepend)
 {
     if (layer && !mParentPlot)
     {
-        qDebug() << Q_FUNC_INFO << "no parent QCustomPlot set";
+        qcp::reportMisuse(Q_FUNC_INFO, "this layerable has no plot to take a layer from");
         return false;
     }
     if (layer && layer->mParentPlot != mParentPlot)
     {
-        qDebug() << Q_FUNC_INFO << "layer" << layer->name()
-                 << "is not in same QCustomPlot as this layerable";
+        qcp::reportMisuse(Q_FUNC_INFO, "the layer is not a layer of this plot");
         return false;
     }
 

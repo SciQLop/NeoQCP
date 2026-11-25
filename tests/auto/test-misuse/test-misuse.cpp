@@ -67,3 +67,199 @@ void TestMisuse::ohlcBinningRefusesUnequalLengths()
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QVERIFY(binned.isEmpty());
 }
+
+void TestMisuse::setLayerRefusesAnUnknownName()
+{
+    QCustomPlot plot;
+    QCPGraph* graph = plot.addGraph();
+    const QCPLayer* before = graph->layer().get();
+
+    graph->setLayer(QStringLiteral("no-such-layer"));
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(graph->layer().get(), before);
+}
+
+void TestMisuse::setLayerRefusesALayerOfAnotherPlot()
+{
+    QCustomPlot plot;
+    QCustomPlot other;
+    QCPGraph* graph = plot.addGraph();
+    const QCPLayer* before = graph->layer().get();
+
+    graph->setLayer(other.layer(QStringLiteral("main")));
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(graph->layer().get(), before);
+}
+
+void TestMisuse::setCurrentLayerRefusesAnUnknownName()
+{
+    QCustomPlot plot;
+    const QCPLayer* before = plot.currentLayer().get();
+
+    plot.setCurrentLayer(QStringLiteral("no-such-layer"));
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(plot.currentLayer().get(), before);
+}
+
+void TestMisuse::setCurrentLayerRefusesALayerOfAnotherPlot()
+{
+    QCustomPlot plot;
+    QCustomPlot other;
+    const QCPLayer* before = plot.currentLayer().get();
+
+    plot.setCurrentLayer(other.layer(QStringLiteral("main")));
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(plot.currentLayer().get(), before);
+}
+
+void TestMisuse::removePlottableRefusesAForeignPlottable()
+{
+    QCustomPlot plot;
+    QCustomPlot other;
+    QCPGraph* foreign = other.addGraph();
+
+    plot.removePlottable(QCPHandle<QCPPlottable>(foreign));
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(other.graphCount(), 1);
+    QCOMPARE(plot.plottableCount(), 0);
+}
+
+void TestMisuse::removePlottableByIndexRefusesOutOfRange()
+{
+    QCustomPlot plot;
+    plot.addGraph();
+
+    plot.removePlottable(42);
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(plot.plottableCount(), 1);
+}
+
+void TestMisuse::removeGraphByIndexRefusesOutOfRange()
+{
+    QCustomPlot plot;
+    plot.addGraph();
+
+    plot.removeGraph(42);
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(plot.graphCount(), 1);
+}
+
+void TestMisuse::removeItemByIndexRefusesOutOfRange()
+{
+    QCustomPlot plot;
+    plot.add<QCPItemText>();
+
+    plot.removeItem(42);
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(plot.itemCount(), 1);
+}
+
+void TestMisuse::removePlottableGroupRefusesAForeignGroup()
+{
+    QCustomPlot plot;
+    QCustomPlot other;
+    const auto group = other.addPlottableGroup(QStringLiteral("g"));
+
+    plot.removePlottableGroup(group);
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(other.plottableGroups().size(), 1);
+    QCOMPARE(plot.plottableGroups().size(), 0);
+}
+
+void TestMisuse::removeItemRefusesAForeignItem()
+{
+    QCustomPlot plot;
+    QCustomPlot other;
+    const auto foreign = other.add<QCPItemText>();
+
+    plot.removeItem(foreign);
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(other.itemCount(), 1);
+    QCOMPARE(plot.itemCount(), 0);
+}
+
+void TestMisuse::removeAxisRefusesAForeignAxis()
+{
+    QCustomPlot plot;
+    QCustomPlot other;
+    const auto foreign = other.axisRect()->axis(QCPAxis::atBottom);
+
+    plot.axisRect()->removeAxis(foreign);
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(other.axisRect()->axisCount(QCPAxis::atBottom), 1);
+}
+
+void TestMisuse::legendRemoveItemRefusesAForeignItem()
+{
+    QCustomPlot plot;
+    QCustomPlot other;
+    other.addGraph();
+    const auto foreign = other.legend->item(0);
+
+    plot.legend->removeItem(foreign);
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(other.legend->itemCount(), 1);
+}
+
+void TestMisuse::setComponentFillRefusesAnUnknownColumn()
+{
+    QCustomPlot plot;
+    QCPGraph* graph = plot.addGraph();
+    graph->setData(QVector<double> { 1, 2 }, QVector<double> { 1, 2 });
+
+    graph->setComponentFill(5, 0.0);
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QVERIFY(!graph->componentFill(5));
+}
+
+void TestMisuse::setComponentErrorBarsRefusesBadColumns()
+{
+    QCustomPlot plot;
+    QCPGraph* graph = plot.addGraph();
+    graph->setData(QVector<double> { 1, 2 }, QVector<double> { 1, 2 });
+
+    graph->setComponentErrorBars(5, 0, 1);
+    graph->setComponentErrorBars(0, 1, 1);
+
+    QCOMPARE(test_misuse::calls.size(), size_t(2));
+    QVERIFY(!graph->componentErrorBars(5));
+    QVERIFY(!graph->componentErrorBars(0));
+}
+
+void TestMisuse::addMemberRefusesAForeignPlottable()
+{
+    QCustomPlot plot;
+    QCustomPlot other;
+    QCPGraph* foreign = other.addGraph();
+    const auto group = plot.addPlottableGroup(QStringLiteral("g"));
+
+    group->addMember(QCPHandle<QCPPlottable>(foreign));
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QVERIFY(group->members().isEmpty());
+    QCOMPARE(foreign->group().get(), nullptr);
+}
+
+void TestMisuse::setParentAnchorRefusesItselfOnce()
+{
+    QCustomPlot plot;
+    const auto item = plot.add<QCPItemText>();
+
+    item->position->setParentAnchor(item->position);
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QVERIFY(!item->position->parentAnchor());
+}

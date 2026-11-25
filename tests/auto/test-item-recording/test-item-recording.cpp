@@ -1416,8 +1416,8 @@ void TestItemRecording::anAnchorOfAnotherPlotIsRefused()
     qcp::setMisuseHandler(previous);
 
     QVERIFY2(!follower->position->parentAnchor(), "an anchor of another plot was attached");
-    // setParentAnchor asks the key and the value axis, and each refusal is reported on its own.
-    QCOMPARE(test_misuse::calls.size(), std::size_t(2));
+    // Both axes are checked once: one mistake, one report.
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     QCOMPARE(plot.itemCount(), 1);
     QCOMPARE(other.itemCount(), 1);
 }
@@ -1435,7 +1435,8 @@ void TestItemRecording::anUnplacedItemCannotFollowAnother()
     qcp::setMisuseHandler(previous);
 
     QVERIFY2(!follower->position->parentAnchor(), "an unplaced item followed another one");
-    QCOMPARE(test_misuse::calls.size(), std::size_t(2));
+    // Both axes are checked once: one mistake, one report.
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     QObject::connect(follower.get(), &QCPItem::changed, [&] { follower.reset(); });
     source->update();
     QVERIFY(follower != nullptr);

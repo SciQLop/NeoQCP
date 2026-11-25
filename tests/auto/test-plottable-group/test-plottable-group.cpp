@@ -204,8 +204,10 @@ void TestPlottableGroup::memberFromAnotherPlotIsRefused()
 
     group->addMember(QCPHandle<QCPPlottable>(foreign));;
     group->addMember(nullptr);;
-    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
-    QCOMPARE(QString::fromStdString(test_misuse::calls.front().what),
+    QCOMPARE(test_misuse::calls.size(), std::size_t(2));
+    QCOMPARE(QString::fromStdString(test_misuse::calls[0].what),
+             QStringLiteral("the plottable is in another plot"));
+    QCOMPARE(QString::fromStdString(test_misuse::calls[1].what),
              QStringLiteral("no plottable given"));
     QVERIFY(group->members().isEmpty());
     QCOMPARE(foreign->group(), nullptr);
@@ -401,7 +403,13 @@ void TestPlottableGroup::foreignGroupIsNotRemoved()
 {
     QCustomPlot other;
     QPointer<QCPPlottableGroup> foreign(other.addPlottableGroup("f"));
-    mPlot->removePlottableGroup(QCPHandle<QCPPlottableGroup>(foreign.data()));;
+    test_misuse::calls.clear();
+    qcp::setMisuseHandler(test_misuse::record);
+    const auto restore = qScopeGuard([] { qcp::setMisuseHandler(nullptr); });
+
+    mPlot->removePlottableGroup(QCPHandle<QCPPlottableGroup>(foreign.data()));
+
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     QVERIFY(foreign);
 }
 

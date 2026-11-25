@@ -1796,8 +1796,7 @@ void QCustomPlot::removePlottable(const QCPHandle<QCPPlottable>& plottable)
     QCP_CHECK_OR_RETURN(plottable, "the plottable handle is dead");
     if (!mPlottables.contains(plottable.get()))
     {
-        qDebug() << Q_FUNC_INFO
-                 << "plottable not in list:" << reinterpret_cast<quintptr>(plottable.get());
+        qcp::reportMisuse(Q_FUNC_INFO, "the plottable is not in this plot");
         return;
     }
     deletePlottable(plottable.get());
@@ -2204,7 +2203,7 @@ void QCustomPlot::removePlottable(int index)
         return removePlottable(QCPHandle<QCPPlottable>(mPlottables[index]));
     else
     {
-        qDebug() << Q_FUNC_INFO << "index out of bounds:" << index;
+        qcp::reportMisuse(Q_FUNC_INFO, "no plottable at that index");
         return;
     }
 }
@@ -2241,8 +2240,8 @@ void QCustomPlot::removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
     QCP_CHECK_OR_RETURN(!group.isUnset(), "no plottable group given");
     QCP_CHECK_OR_RETURN(group, "the plottable group handle is dead");
-    if (!mPlottableGroups.contains(group.get()))
-        return;
+    QCP_CHECK_OR_RETURN(mPlottableGroups.contains(group.get()),
+                        "the plottable group is not in this plot");
     delete group.get();
     return;
 }
@@ -2434,7 +2433,7 @@ void QCustomPlot::removeGraph(int index)
     if (index >= 0 && index < mGraphs.size())
         return removeGraph(QCPHandle<QCPGraph>(mGraphs[index]));
     else
-        return;
+        qcp::reportMisuse(Q_FUNC_INFO, "no graph at that index");
 }
 
 /*!
@@ -2548,7 +2547,7 @@ void QCustomPlot::removeItem(const QCPHandle<QCPItem>& item)
     }
     else
     {
-        qDebug() << Q_FUNC_INFO << "item not in list:" << reinterpret_cast<quintptr>(item.get());
+        qcp::reportMisuse(Q_FUNC_INFO, "the item is not in this plot");
         return;
     }
 }
@@ -2564,7 +2563,7 @@ void QCustomPlot::removeItem(int index)
         return removeItem(QCPHandle<QCPItem>(mItems[index]));
     else
     {
-        qDebug() << Q_FUNC_INFO << "index out of bounds:" << index;
+        qcp::reportMisuse(Q_FUNC_INFO, "no item at that index");
         return;
     }
 }
@@ -2721,7 +2720,7 @@ void QCustomPlot::setCurrentLayer(const QString& name)
     if (const QCPHandle<QCPLayer> newCurrentLayer = layer(name))
         setCurrentLayer(newCurrentLayer);
     else
-        qDebug() << Q_FUNC_INFO << "layer with name doesn't exist:" << name;
+        qcp::reportMisuse(Q_FUNC_INFO, "no layer of that name in the plot");
 }
 
 /*! \overload
@@ -2743,8 +2742,7 @@ void QCustomPlot::setCurrentLayerRaw(QCPLayer* layer)
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
     if (!mLayers.contains(layer))
     {
-        qDebug() << Q_FUNC_INFO
-                 << "layer not a layer of this QCustomPlot:" << reinterpret_cast<quintptr>(layer);
+        qcp::reportMisuse(Q_FUNC_INFO, "the layer is not a layer of this plot");
         return;
     }
 

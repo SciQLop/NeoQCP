@@ -14,4 +14,21 @@ private slots:
     void setMisuseHandlerReturnsPrevious();
     void textTickerRefusesUnequalLengths();
     void ohlcBinningRefusesUnequalLengths();
+
+    void setLayerRefusesAnUnknownName();
+    void setLayerRefusesALayerOfAnotherPlot();
+    void setCurrentLayerRefusesAnUnknownName();
+    void setCurrentLayerRefusesALayerOfAnotherPlot();
+    void removePlottableRefusesAForeignPlottable();
+    void removePlottableByIndexRefusesOutOfRange();
+    void removeGraphByIndexRefusesOutOfRange();
+    void removeItemByIndexRefusesOutOfRange();
+    void removePlottableGroupRefusesAForeignGroup();
+    void removeItemRefusesAForeignItem();
+    void removeAxisRefusesAForeignAxis();
+    void legendRemoveItemRefusesAForeignItem();
+    void setComponentFillRefusesAnUnknownColumn();
+    void setComponentErrorBarsRefusesBadColumns();
+    void addMemberRefusesAForeignPlottable();
+    void setParentAnchorRefusesItselfOnce();
 };

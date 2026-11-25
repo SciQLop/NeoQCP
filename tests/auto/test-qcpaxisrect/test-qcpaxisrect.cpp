@@ -2,6 +2,7 @@
 #include <memory>
 
 #include "misuse.h"
+#include "../misuse-recorder.h"
 
 #include "plottables/plottable-draw-utils.h"
 
@@ -1734,9 +1735,12 @@ void TestQCPAxisRect::multiAxis()
   QCOMPARE(ar->axis(QCPAxis::atLeft, 0), newAxes.at(0));
   QCPAxisRect stray(mPlot, false);
   const QCPHandle<QCPAxis> foreign = stray.addAxis(QCPAxis::atLeft);
-  QTest::ignoreMessage(QtDebugMsg,
-                       QRegularExpression("QCPAxisRect::removeAxis.*Axis isn't in axis rect"));
-  ar->removeAxis(foreign);;
+  const auto previous = qcp::setMisuseHandler(test_misuse::record);
+  test_misuse::calls.clear();
+  ar->removeAxis(foreign);
+  qcp::setMisuseHandler(previous);
+  QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+  QCOMPARE(stray.axisCount(QCPAxis::atLeft), 1);
 }
 
 void TestQCPAxisRect::multiAxisMargins()

@@ -648,8 +648,35 @@ void QCPItemPosition::setParentAnchor(QCPItemAnchor* parentAnchor, bool keepPixe
 {
     // A span signals its range from each coordinate write: a slot may delete the item mid-call.
     const auto scope = signallingScope();
-    setParentAnchorX(parentAnchor, keepPixelPosition);
-    setParentAnchorY(parentAnchor, keepPixelPosition);
+    // One check for both axes: a misused anchor is one mistake, not two.
+    if (refusesParentAnchor(parentAnchor))
+        return;
+    setParentAnchorXUnchecked(parentAnchor, keepPixelPosition);
+    setParentAnchorYUnchecked(parentAnchor, keepPixelPosition);
+}
+
+//! \internal The refusal every parent-anchor setter reports: self, a cycle, another plot.
+bool QCPItemPosition::refusesParentAnchor(QCPItemAnchor* parentAnchor) const
+{
+    if (parentAnchor == this)
+    {
+        qcp::reportMisuse(Q_FUNC_INFO, "an item position cannot follow itself");
+        return true;
+    }
+    if (parentChainReachesThis(parentAnchor))
+    {
+        qcp::reportMisuse(Q_FUNC_INFO,
+                          "an anchor cannot follow one of its own child anchors");
+        return true;
+    }
+    if (!mayFollow(parentAnchor))
+    {
+        qcp::reportMisuse(
+            Q_FUNC_INFO,
+            "an anchor of another item is a parent anchor only on the same plot");
+        return true;
+    }
+    return false;
 }
 
 /*!
@@ -662,23 +689,15 @@ void QCPItemPosition::setParentAnchor(QCPItemAnchor* parentAnchor, bool keepPixe
 */
 void QCPItemPosition::setParentAnchorX(QCPItemAnchor* parentAnchor, bool keepPixelPosition)
 {
-    // make sure self is not assigned as parent:
-    if (parentAnchor == this)
-    {
-        qDebug() << Q_FUNC_INFO << "can't set self as parent anchor"
-                 << reinterpret_cast<quintptr>(parentAnchor);
+    if (refusesParentAnchor(parentAnchor))
         return;
-    }
-    // make sure no recursive parent-child-relationships are created:
-    if (parentChainReachesThis(parentAnchor))
-    {
-        qDebug() << Q_FUNC_INFO << "can't create recursive parent-child-relationship"
-                 << reinterpret_cast<quintptr>(parentAnchor);
-        return;
-    }
+    setParentAnchorXUnchecked(parentAnchor, keepPixelPosition);
+}
 
-    QCP_CHECK_OR_RETURN(mayFollow(parentAnchor),
-                        "an anchor of another item is a parent anchor only on the same plot");
+//! \internal The X half of \ref setParentAnchor, after the refusal check.
+void QCPItemPosition::setParentAnchorXUnchecked(QCPItemAnchor* parentAnchor,
+                                                bool keepPixelPosition)
+{
     // if previously no parent set and PosType is still ptPlotCoords, set to ptAbsolute:
     if (!mParentAnchorX && mPositionTypeX == ptPlotCoords)
         setTypeX(ptAbsolute);
@@ -724,23 +743,15 @@ void QCPItemPosition::setParentAnchorX(QCPItemAnchor* parentAnchor, bool keepPix
 */
 void QCPItemPosition::setParentAnchorY(QCPItemAnchor* parentAnchor, bool keepPixelPosition)
 {
-    // make sure self is not assigned as parent:
-    if (parentAnchor == this)
-    {
-        qDebug() << Q_FUNC_INFO << "can't set self as parent anchor"
-                 << reinterpret_cast<quintptr>(parentAnchor);
+    if (refusesParentAnchor(parentAnchor))
         return;
-    }
-    // make sure no recursive parent-child-relationships are created:
-    if (parentChainReachesThis(parentAnchor))
-    {
-        qDebug() << Q_FUNC_INFO << "can't create recursive parent-child-relationship"
-                 << reinterpret_cast<quintptr>(parentAnchor);
-        return;
-    }
+    setParentAnchorYUnchecked(parentAnchor, keepPixelPosition);
+}
 
-    QCP_CHECK_OR_RETURN(mayFollow(parentAnchor),
-                        "an anchor of another item is a parent anchor only on the same plot");
+//! \internal The Y half of \ref setParentAnchor, after the refusal check.
+void QCPItemPosition::setParentAnchorYUnchecked(QCPItemAnchor* parentAnchor,
+                                                bool keepPixelPosition)
+{
     // if previously no parent set and PosType is still ptPlotCoords, set to ptAbsolute:
     if (!mParentAnchorY && mPositionTypeY == ptPlotCoords)
         setTypeY(ptAbsolute);
@@ -2095,12 +2106,8 @@ QCPItemPositionOps QCPItemPositionOps::setParentAnchor(const QCPItemAnchorOps& a
     if (refuses(anchor))
         return *this;
     QCPItemAnchor* raw = anchor.get();
-    this->change(
-        [&](QCPItemPosition& position)
-        {
-            position.setParentAnchorX(raw, keepPixelPosition);
-            position.setParentAnchorY(raw, keepPixelPosition);
-        });
+    this->change([&](QCPItemPosition& position)
+                 { position.setParentAnchor(raw, keepPixelPosition); });
     return *this;
 }
 

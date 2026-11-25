@@ -231,6 +231,10 @@ protected:
 
     [[nodiscard]] std::optional<QCPEmissionScope> signallingScope() const;
     [[nodiscard]] bool mayFollow(const QCPItemAnchor* parentAnchor) const;
+    //! The one refusal check of setParentAnchor/X/Y: a report per misused call.
+    [[nodiscard]] bool refusesParentAnchor(QCPItemAnchor* parentAnchor) const;
+    void setParentAnchorXUnchecked(QCPItemAnchor* parentAnchor, bool keepPixelPosition);
+    void setParentAnchorYUnchecked(QCPItemAnchor* parentAnchor, bool keepPixelPosition);
 
 private:
     Q_DISABLE_COPY(QCPItemPosition)

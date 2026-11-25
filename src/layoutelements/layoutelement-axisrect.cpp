@@ -764,7 +764,7 @@ void QCPAxisRect::removeAxis(const QCPHandle<QCPAxis>& axis)
     // finds it gone.
     if (!unlistAxis(removed))
     {
-        qDebug() << Q_FUNC_INFO << "Axis isn't in axis rect:" << reinterpret_cast<quintptr>(removed);
+        qcp::reportMisuse(Q_FUNC_INFO, "the axis is not in this axis rect");
         return;
     }
     delete removed;

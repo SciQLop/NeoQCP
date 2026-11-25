@@ -5,6 +5,7 @@
 #include "../layer.h"
 #include "../painting/painter.h"
 #include "../axis/labelrenderer.h"
+#include "../misuse.h"
 #include <algorithm>
 
 namespace
@@ -120,8 +121,8 @@ void QCPPlottableGroup::addMember(const QCPHandle<QCPPlottable>& member)
     QCP_CHECK_OR_RETURN(!member.isUnset(), "no plottable given");
     QCP_CHECK_OR_RETURN(member, "the plottable handle is dead");
     QCPPlottable* const plottable = member.get();
-    if (plottable->parentPlot().get() != mParentPlot)
-        return;
+    QCP_CHECK_OR_RETURN(plottable->parentPlot().get() == mParentPlot,
+                        "the plottable is in another plot");
     if (plottable->mGroup == this)
         return;
     // Taken over before anyone is told: a membersChanged slot may remove the plottable or delete

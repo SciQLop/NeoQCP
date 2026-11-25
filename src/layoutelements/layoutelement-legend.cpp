@@ -1153,15 +1153,15 @@ void QCPLegend::removeItem(int index)
 {
     // The item's leaving may signal selectionChanged before the re-wrap: a slot runs at the end.
     const QCPEmissionScope scope(mParentPlot);
-    if (QCPLegendItem* ali = itemRaw(index))
+    QCPLegendItem* const ali = itemRaw(index);
+    if (!ali)
     {
-        bool success = remove(QCPHandle<QCPLayoutElement>(ali));
-        if (success)
-            setFillOrder(fillOrder(), true); // gets rid of empty cell by reordering
+        qcp::reportMisuse(Q_FUNC_INFO, "no legend item at that index");
         return;
     }
-    else
-        return;
+    bool success = remove(QCPHandle<QCPLayoutElement>(ali));
+    if (success)
+        setFillOrder(fillOrder(), true); // gets rid of empty cell by reordering
 }
 
 /*! \overload
@@ -1183,10 +1183,12 @@ void QCPLegend::removeItem(const QCPHandle<QCPLegendItem>& itemHandle)
     QCPLegendItem* const item = itemHandle.get();
     // The item's leaving may signal selectionChanged before the re-wrap: a slot runs at the end.
     const QCPEmissionScope scope(mParentPlot);
-    bool success = remove(QCPHandle<QCPLayoutElement>(item));
-    if (success)
-        setFillOrder(fillOrder(), true); // gets rid of empty cell by reordering
-    return;
+    if (!remove(QCPHandle<QCPLayoutElement>(item)))
+    {
+        qcp::reportMisuse(Q_FUNC_INFO, "the legend item is not in this legend");
+        return;
+    }
+    setFillOrder(fillOrder(), true); // gets rid of empty cell by reordering
 }
 
 /*!
