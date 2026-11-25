@@ -3,27 +3,43 @@
 
 #include <QtTest/QtTest>
 
+#include <concepts>
 #include <functional>
 #include <memory>
 #include <vector>
 
 /*
   The table: one row per concrete type the user can make. Each row builds one of them in a plot,
-  names every public path that removes it, and says which signal reaches a slot while the object is
-  being destroyed. The test connects a slot to every signal the object itself has (destroyed()
-  included) and to that signal, then ends the object with a plain delete and, in a second run,
-  through the library's own removal.
+  names every public path that removes or hands it out (take), and says which signal reaches a slot
+  while the object is being destroyed. The test connects a slot to every signal the object itself
+  emits - destroyed() excepted, because it runs from ~QObject once nothing of the object is left -
+  and to the signal the row names, then ends the object three ways: a plain delete, the library's
+  own removal, and a slot that deletes the plot while the object is dying.
 
-  A slot that asks for the removal again finds the object on its way out: every removal path must
-  answer quietly, and the owner must end up consistent. Nothing is patched per class here: a row
-  that fails names the type and the path, and the one fix is the shared answer.
+  A slot that asks for the removal again finds the object on its way out: every path must answer
+  quietly, and the owner must end up consistent. Nothing is patched per class here: a row that
+  fails names the type and the path, and the one fix is the shared answer.
 */
 
 namespace
 {
 using Ask = std::function<void()>;
 
-// One public way to ask the library to remove the object under test.
+// The removals that run a row's slot while the object is still alive (see Row::deletionWindows).
+constexpr unsigned DuringLibraryRemoval = 1u;
+constexpr unsigned DuringPlotDeletion = 2u;
+
+// How the object under test is ended. The third ending deletes the plot while the object is still
+// in it: the plot's own teardown is what kills the object, and every path the slot asks must find
+// it dying and answer quietly instead of freeing it a second time.
+enum class Ending
+{
+    PlainDelete,
+    LibraryRemoval,
+    PlotDeletion,
+};
+
+// One public way to ask the library to remove or take the object under test.
 struct Path
 {
     QString name;
@@ -40,6 +56,7 @@ struct Hook
     template <typename Sender, typename Signal>
     void on(Sender* sender, Signal signal)
     {
+        const QMetaMethod named = QMetaMethod::fromSignal(signal);
         const QMetaObject* const metaObject = relay->metaObject();
         connections->append(QObject::connect(
             sender, QMetaMethod::fromSignal(signal), relay,
@@ -58,8 +75,9 @@ struct Scene
     std::function<void(Hook&)> onDeath;
     //! Removes the object the way the library would, for the second run.
     std::function<void()> removeThroughTheLibrary;
-    //! What must hold once it is gone; an empty string means "nothing to complain about".
-    std::function<QString()> complaint;
+    //! What must hold once it is gone, named after the path that ran; an empty string means
+    //! "nothing to complain about".
+    std::function<QString(const QString& path, bool asked)> complaint;
 };
 
 struct Row
@@ -69,19 +87,21 @@ struct Row
     //! Whether this type's destruction reaches a slot at all (see Scene::onDeath).
     bool reportsWhileDying = true;
     std::function<void(QCustomPlot&, Scene&)> build;
+    //! Which removals run the slot while the object is still alive: DuringLibraryRemoval and
+    //! DuringPlotDeletion, or neither. Some removals hold the report past the delete (a group's
+    //! membersChanged after the plottable is gone), and then the slot finds the object dead and
+    //! asks nothing.
+    unsigned deletionWindows = 0;
 };
 
-// Every signal the object itself has, destroyed() included. A destroyed() slot runs from ~QObject,
-// when the layerable's own parts are already gone: there is nothing left to name, so it only
-// records that the signal reached it. Every other signal is a window where the object still exists
-// and the library must refuse a second removal.
+// Every signal the object itself has, except destroyed(): that one runs from ~QObject, when the
+// object's own parts are already gone, so nothing can be asked there. Every other signal is a
+// window where the object still exists and the library must refuse a second removal.
 void connectEverySignal(QObject* object, TeardownRelay* relay, QList<QMetaObject::Connection>* into)
 {
     const QMetaObject* const relayMetaObject = relay->metaObject();
     const QMetaMethod askAgain
         = relayMetaObject->method(relayMetaObject->indexOfSlot("askAgain()"));
-    const QMetaMethod noteOnly
-        = relayMetaObject->method(relayMetaObject->indexOfSlot("noteOnly()"));
 
     const QMetaObject* const metaObject = object->metaObject();
     for (int i = 0; i < metaObject->methodCount(); ++i)
@@ -89,15 +109,52 @@ void connectEverySignal(QObject* object, TeardownRelay* relay, QList<QMetaObject
         const QMetaMethod signal = metaObject->method(i);
         if (signal.methodType() != QMetaMethod::Signal)
             continue;
-        const bool destroyed = signal.methodSignature() == QByteArrayLiteral("destroyed()");
-        into->append(QObject::connect(object, signal, relay, destroyed ? noteOnly : askAgain,
-                                      Qt::DirectConnection));
+        // destroyed() carries a QObject* parameter: match the name, not a parameterless signature.
+        if (signal.methodSignature().startsWith(QByteArrayLiteral("destroyed(")))
+            continue;
+        into->append(QObject::connect(object, signal, relay, askAgain, Qt::DirectConnection));
     }
 }
 
 QString stillListed(const QString& what, int count)
 {
     return QStringLiteral("%1 still lists %2 of them").arg(what).arg(count);
+}
+
+// The public way to the index a layout holds \a element at: -1 once it left.
+int layoutIndexOf(QCPLayout* layout, const QCPLayoutElement* element)
+{
+    for (int i = 0; i < layout->elementCount(); ++i)
+        if (layout->elementAt(i).get() == element)
+            return i;
+    return -1;
+}
+
+// Every path a plottable has, and the complaint that the plot and its group let it go.
+void plottablePaths(QCustomPlot& plot, Scene& scene, QCPPlottable* plottable,
+                    QCPHandle<QCPPlottableGroup> group)
+{
+    scene.paths = {
+        { QStringLiteral("QCustomPlot::removePlottable"),
+          [&plot, plottable] { plot.removePlottable(QCPHandle<QCPPlottable>(plottable)); } },
+        { QStringLiteral("QCPHandle::remove"),
+          [plottable] { QCPHandle<QCPPlottable>(plottable).remove(); } },
+        { QStringLiteral("QCPPlottableGroup::removeMember"),
+          [group, plottable] { group->removeMember(QCPHandle<QCPPlottable>(plottable)); } },
+        { QStringLiteral("QCustomPlot::take"),
+          [&plot, plottable] { (void)plot.take(QCPHandle<QCPPlottable>(plottable)); } },
+        { QStringLiteral("QCustomPlot::clearPlottables"), [&plot] { plot.clearPlottables(); } },
+    };
+    scene.removeThroughTheLibrary
+        = [&plot, plottable] { plot.removePlottable(QCPHandle<QCPPlottable>(plottable)); };
+    scene.complaint = [&plot, group](const QString&, bool)
+    {
+        if (plot.plottableCount() != 0)
+            return stillListed(QStringLiteral("the plot"), plot.plottableCount());
+        if (!group->members().isEmpty())
+            return stillListed(QStringLiteral("the group"), int(group->members().size()));
+        return QString();
+    };
 }
 
 // A plottable that is a member of a plottable group: the group emits membersChanged from inside the
@@ -110,24 +167,43 @@ void buildPlottable(QCustomPlot& plot, Scene& scene)
     group->addMember(QCPHandle<QCPPlottable>(plottable));
 
     scene.object = plottable;
+    plottablePaths(plot, scene, plottable, group);
+    // A graph has one path of its own.
+    if constexpr (std::derived_from<T, QCPGraph>)
+    {
+        scene.paths.append(
+            { QStringLiteral("QCustomPlot::clearGraphs"), [&plot] { plot.clearGraphs(); } });
+    }
+    scene.onDeath
+        = [group](Hook& hook) { hook.on(group.get(), &QCPPlottableGroup::membersChanged); };
+}
+
+// A colour-mapped plottable still counted by a colour scale: the scale's usersChanged is delivered
+// from inside ~QCPColorMapped, so this row dies only if that destructor says it is going first.
+template <typename T>
+void buildColourMapped(QCustomPlot& plot, Scene& scene)
+{
+    T* const plottable = plot.add<T>().get();
+    QCPColorScale* const scale = plot.add<QCPColorScale>(1, 0).get();
+    plottable->setColorScale(QCPHandle<QCPColorScale>(scale));
+
+    scene.object = plottable;
     scene.paths = {
         { QStringLiteral("QCustomPlot::removePlottable"),
           [&plot, plottable] { plot.removePlottable(QCPHandle<QCPPlottable>(plottable)); } },
         { QStringLiteral("QCPHandle::remove"),
           [plottable] { QCPHandle<QCPPlottable>(plottable).remove(); } },
-        { QStringLiteral("QCPPlottableGroup::removeMember"),
-          [group, plottable] { group->removeMember(QCPHandle<QCPPlottable>(plottable)); } },
+        { QStringLiteral("QCustomPlot::take"),
+          [&plot, plottable] { (void)plot.take(QCPHandle<QCPPlottable>(plottable)); } },
+        { QStringLiteral("QCustomPlot::clearPlottables"), [&plot] { plot.clearPlottables(); } },
     };
-    scene.onDeath
-        = [group](Hook& hook) { hook.on(group.get(), &QCPPlottableGroup::membersChanged); };
+    scene.onDeath = [scale](Hook& hook) { hook.on(scale, &QCPColorScale::usersChanged); };
     scene.removeThroughTheLibrary
         = [&plot, plottable] { plot.removePlottable(QCPHandle<QCPPlottable>(plottable)); };
-    scene.complaint = [&plot, group]
+    scene.complaint = [&plot](const QString&, bool)
     {
         if (plot.plottableCount() != 0)
             return stillListed(QStringLiteral("the plot"), plot.plottableCount());
-        if (!group->members().isEmpty())
-            return stillListed(QStringLiteral("the group"), int(group->members().size()));
         return QString();
     };
 }
@@ -147,11 +223,14 @@ void buildBars(QCustomPlot& plot, Scene& scene)
         { QStringLiteral("QCPHandle::remove"), [bars] { QCPHandle<QCPPlottable>(bars).remove(); } },
         { QStringLiteral("QCPBarsGroup::remove"),
           [barsGroup, bars] { barsGroup->remove(QCPHandle<QCPBars>(bars)); } },
+        { QStringLiteral("QCustomPlot::take"),
+          [&plot, bars] { (void)plot.take(QCPHandle<QCPPlottable>(bars)); } },
+        { QStringLiteral("QCustomPlot::clearPlottables"), [&plot] { plot.clearPlottables(); } },
     };
     scene.onDeath = [bars](Hook& hook) { hook.on(bars, &QCPBars::barsGroupChanged); };
     scene.removeThroughTheLibrary
         = [&plot, bars] { plot.removePlottable(QCPHandle<QCPPlottable>(bars)); };
-    scene.complaint = [&plot]
+    scene.complaint = [&plot](const QString&, bool)
     {
         if (plot.plottableCount() != 0)
             return stillListed(QStringLiteral("the plot"), plot.plottableCount());
@@ -172,14 +251,21 @@ void buildItem(QCustomPlot& plot, Scene& scene, T* item, Anchor anchor)
         { QStringLiteral("QCustomPlot::removeItem"),
           [&plot, item] { plot.removeItem(QCPHandle<QCPItem>(item)); } },
         { QStringLiteral("QCPHandle::remove"), [item] { QCPHandle<QCPItem>(item).remove(); } },
+        { QStringLiteral("QCustomPlot::take"),
+          [&plot, item] { (void)plot.take(QCPHandle<QCPItem>(item)); } },
+        { QStringLiteral("QCustomPlot::clearItems"), [&plot] { plot.clearItems(); } },
     };
     scene.onDeath = [follower](Hook& hook) { hook.on(follower, &QCPItem::changed); };
     scene.removeThroughTheLibrary = [&plot, item] { plot.removeItem(QCPHandle<QCPItem>(item)); };
-    scene.complaint = [&plot]
+    scene.complaint = [&plot](const QString& path, bool asked)
     {
-        if (plot.itemCount() != 1)
-            return QStringLiteral("the plot lists %1 items, not the follower alone")
-                .arg(plot.itemCount());
+        // clearItems() takes the follower with the item, when the slot ran it; every other path,
+        // and a library removal that holds the report past the delete, leaves the follower.
+        const int expected = asked && path == QStringLiteral("QCustomPlot::clearItems") ? 0 : 1;
+        if (plot.itemCount() != expected)
+            return QStringLiteral("the plot lists %1 items, not the %2 it should")
+                .arg(plot.itemCount())
+                .arg(expected);
         return QString();
     };
 }
@@ -200,7 +286,7 @@ void buildAxis(QCustomPlot& plot, Scene& scene)
     };
     scene.onDeath = [axis](Hook& hook) { hook.on(axis->grid().get(), &QObject::destroyed); };
     scene.removeThroughTheLibrary = [rect, axis] { rect->removeAxis(QCPHandle<QCPAxis>(axis)); };
-    scene.complaint = [rect, before]
+    scene.complaint = [rect, before](const QString&, bool)
     {
         if (rect->axisCount(QCPAxis::atTop) != before)
             return QStringLiteral("the rect lists %1 top axes, not the %2 it had")
@@ -210,7 +296,7 @@ void buildAxis(QCustomPlot& plot, Scene& scene)
     };
 }
 
-// A layout part: the plot layout removes it by handle, or the handle does.
+// A layout part: every way the plot layout can remove or hand it out.
 void buildLayoutPart(QCustomPlot& plot, Scene& scene, QCPLayoutElement* element)
 {
     scene.object = element;
@@ -219,10 +305,29 @@ void buildLayoutPart(QCustomPlot& plot, Scene& scene, QCPLayoutElement* element)
           [&plot, element] { plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(element)); } },
         { QStringLiteral("QCPHandle::remove"),
           [element] { QCPHandle<QCPLayoutElement>(element).remove(); } },
+        { QStringLiteral("QCPLayout::take"), [&plot, element]
+          { (void)plot.plotLayout()->take(QCPHandle<QCPLayoutElement>(element)); } },
+        { QStringLiteral("QCPLayout::takeAt"),
+          [&plot, element]
+          {
+              // A part that left the layout before the slot runs (QCPAxisRect unparents itself
+              // first) has no index to give: there is nothing to take, and nothing to report.
+              QCPLayout* const layout = plot.plotLayout().get();
+              if (const int index = layoutIndexOf(layout, element); index >= 0)
+                  (void)layout->takeAt(index);
+          } },
+        { QStringLiteral("QCPLayout::removeAt"),
+          [&plot, element]
+          {
+              QCPLayout* const layout = plot.plotLayout().get();
+              if (const int index = layoutIndexOf(layout, element); index >= 0)
+                  (void)layout->removeAt(index);
+          } },
+        { QStringLiteral("QCPLayout::clear"), [&plot] { plot.plotLayout()->clear(); } },
     };
     scene.removeThroughTheLibrary
         = [&plot, element] { plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(element)); };
-    scene.complaint = [&plot]
+    scene.complaint = [&plot](const QString&, bool)
     {
         if (plot.plotLayout()->hasElement(1, 0))
             return QStringLiteral("the plot layout still holds the part at (1, 0)");
@@ -235,72 +340,73 @@ const std::vector<Row>& teardownRows()
     static const std::vector<Row> table = {
         // plottables
         { QStringLiteral("QCPGraph"),
-          { "QCustomPlot::removePlottable", "QCPHandle::remove",
-            "QCPPlottableGroup::removeMember" },
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPPlottableGroup::removeMember",
+            "QCustomPlot::take", "QCustomPlot::clearPlottables", "QCustomPlot::clearGraphs" },
           true,
           [](QCustomPlot& plot, Scene& scene) { buildPlottable<QCPGraph>(plot, scene); } },
         { QStringLiteral("QCPCurve"),
-          { "QCustomPlot::removePlottable", "QCPHandle::remove",
-            "QCPPlottableGroup::removeMember" },
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPPlottableGroup::removeMember",
+            "QCustomPlot::take", "QCustomPlot::clearPlottables" },
           true,
           [](QCustomPlot& plot, Scene& scene) { buildPlottable<QCPCurve>(plot, scene); } },
         { QStringLiteral("QCPBars"),
-          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPBarsGroup::remove" },
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPBarsGroup::remove",
+            "QCustomPlot::take", "QCustomPlot::clearPlottables" },
           true,
           [](QCustomPlot& plot, Scene& scene) { buildBars(plot, scene); } },
         { QStringLiteral("QCPFinancial"),
-          { "QCustomPlot::removePlottable", "QCPHandle::remove",
-            "QCPPlottableGroup::removeMember" },
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPPlottableGroup::removeMember",
+            "QCustomPlot::take", "QCustomPlot::clearPlottables" },
           true,
           [](QCustomPlot& plot, Scene& scene) { buildPlottable<QCPFinancial>(plot, scene); } },
         { QStringLiteral("QCPStatisticalBox"),
-          { "QCustomPlot::removePlottable", "QCPHandle::remove",
-            "QCPPlottableGroup::removeMember" },
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPPlottableGroup::removeMember",
+            "QCustomPlot::take", "QCustomPlot::clearPlottables" },
           true,
           [](QCustomPlot& plot, Scene& scene) { buildPlottable<QCPStatisticalBox>(plot, scene); } },
         { QStringLiteral("QCPColorMap"),
-          { "QCustomPlot::removePlottable", "QCPHandle::remove",
-            "QCPPlottableGroup::removeMember" },
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPPlottableGroup::removeMember",
+            "QCustomPlot::take", "QCustomPlot::clearPlottables" },
           true,
           [](QCustomPlot& plot, Scene& scene) { buildPlottable<QCPColorMap>(plot, scene); } },
         { QStringLiteral("QCPColorMap2"),
-          { "QCustomPlot::removePlottable", "QCPHandle::remove",
-            "QCPPlottableGroup::removeMember" },
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPPlottableGroup::removeMember",
+            "QCustomPlot::take", "QCustomPlot::clearPlottables" },
           true,
           [](QCustomPlot& plot, Scene& scene) { buildPlottable<QCPColorMap2>(plot, scene); } },
         { QStringLiteral("QCPHistogram"),
-          { "QCustomPlot::removePlottable", "QCPHandle::remove",
-            "QCPPlottableGroup::removeMember" },
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPPlottableGroup::removeMember",
+            "QCustomPlot::take", "QCustomPlot::clearPlottables" },
           true,
           [](QCustomPlot& plot, Scene& scene) { buildPlottable<QCPHistogram>(plot, scene); } },
         { QStringLiteral("QCPHistogram2D"),
-          { "QCustomPlot::removePlottable", "QCPHandle::remove",
-            "QCPPlottableGroup::removeMember" },
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPPlottableGroup::removeMember",
+            "QCustomPlot::take", "QCustomPlot::clearPlottables" },
           true,
           [](QCustomPlot& plot, Scene& scene) { buildPlottable<QCPHistogram2D>(plot, scene); } },
         { QStringLiteral("QCPWaterfallGraph"),
-          { "QCustomPlot::removePlottable", "QCPHandle::remove",
-            "QCPPlottableGroup::removeMember" },
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPPlottableGroup::removeMember",
+            "QCustomPlot::take", "QCustomPlot::clearPlottables", "QCustomPlot::clearGraphs" },
           true,
           [](QCustomPlot& plot, Scene& scene) { buildPlottable<QCPWaterfallGraph>(plot, scene); } },
         { QStringLiteral("QCPErrorBars"),
-          { "QCustomPlot::removePlottable", "QCPHandle::remove",
-            "QCPPlottableGroup::removeMember" },
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPPlottableGroup::removeMember",
+            "QCustomPlot::take", "QCustomPlot::clearPlottables" },
           true,
           [](QCustomPlot& plot, Scene& scene) { buildPlottable<QCPErrorBars>(plot, scene); } },
         { QStringLiteral("QCPFillBetween"),
-          { "QCustomPlot::removePlottable", "QCPHandle::remove",
-            "QCPPlottableGroup::removeMember" },
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPPlottableGroup::removeMember",
+            "QCustomPlot::take", "QCustomPlot::clearPlottables" },
           true,
           [](QCustomPlot& plot, Scene& scene) { buildPlottable<QCPFillBetween>(plot, scene); } },
         { QStringLiteral("QCPIntervals"),
-          { "QCustomPlot::removePlottable", "QCPHandle::remove",
-            "QCPPlottableGroup::removeMember" },
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPPlottableGroup::removeMember",
+            "QCustomPlot::take", "QCustomPlot::clearPlottables" },
           true,
           [](QCustomPlot& plot, Scene& scene) { buildPlottable<QCPIntervals>(plot, scene); } },
         { QStringLiteral("QCPPolarGraph"),
-          { "QCustomPlot::removePlottable", "QCPHandle::remove",
-            "QCPPlottableGroup::removeMember" },
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPPlottableGroup::removeMember",
+            "QCustomPlot::take", "QCustomPlot::clearPlottables" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           {
@@ -310,46 +416,146 @@ const std::vector<Row>& teardownRows()
               const auto group = plot.addPlottableGroup(QStringLiteral("g"));
               group->addMember(QCPHandle<QCPPlottable>(graph));
               scene.object = graph;
-              scene.paths = {
-                  { QStringLiteral("QCustomPlot::removePlottable"),
-                    [&plot, graph] { plot.removePlottable(QCPHandle<QCPPlottable>(graph)); } },
-                  { QStringLiteral("QCPHandle::remove"),
-                    [graph] { QCPHandle<QCPPlottable>(graph).remove(); } },
-                  { QStringLiteral("QCPPlottableGroup::removeMember"),
-                    [group, graph] { group->removeMember(QCPHandle<QCPPlottable>(graph)); } },
-              };
+              plottablePaths(plot, scene, graph, group);
               scene.onDeath = [group](Hook& hook)
               { hook.on(group.get(), &QCPPlottableGroup::membersChanged); };
+          } },
+
+        // plottables whose base destructor still talks to a colour scale
+        { QStringLiteral("QCPGraph (a colour scale user)"),
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearPlottables" },
+          false,
+          [](QCustomPlot& plot, Scene& scene) { buildColourMapped<QCPGraph>(plot, scene); } },
+        { QStringLiteral("QCPCurve (a colour scale user)"),
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearPlottables" },
+          false,
+          [](QCustomPlot& plot, Scene& scene) { buildColourMapped<QCPCurve>(plot, scene); } },
+        { QStringLiteral("QCPColorMap (a colour scale user)"),
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearPlottables" },
+          false,
+          [](QCustomPlot& plot, Scene& scene) { buildColourMapped<QCPColorMap>(plot, scene); } },
+        { QStringLiteral("QCPColorMap2 (a colour scale user)"),
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearPlottables" },
+          false,
+          [](QCustomPlot& plot, Scene& scene) { buildColourMapped<QCPColorMap2>(plot, scene); } },
+        { QStringLiteral("QCPHistogram2D (a colour scale user)"),
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearPlottables" },
+          false,
+          [](QCustomPlot& plot, Scene& scene) { buildColourMapped<QCPHistogram2D>(plot, scene); } },
+        { QStringLiteral("QCPWaterfallGraph (a colour scale user)"),
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearPlottables" },
+          false,
+          [](QCustomPlot& plot, Scene& scene)
+          { buildColourMapped<QCPWaterfallGraph>(plot, scene); } },
+        // ~QCPFillBetween detaches its lines: removeDependent() and QObject::disconnect() reach no
+        // slot, so this row cannot show a window and says so. The guard in that destructor is kept
+        // for the one rule (see check-old-idioms), not because a slot can run there.
+        { QStringLiteral("QCPFillBetween (its lines)"),
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearPlottables" },
+          false,
+          [](QCustomPlot& plot, Scene& scene)
+          {
+              QCPFillBetween* const fill = plot.add<QCPFillBetween>().get();
+              QCPGraph* const first = plot.add<QCPGraph>().get();
+              QCPGraph* const second = plot.add<QCPGraph>().get();
+              fill->setLines(QCPHandle<QCPGraph>(first), 0, QCPHandle<QCPGraph>(second), 0);
+              scene.object = fill;
+              scene.paths = {
+                  { QStringLiteral("QCustomPlot::removePlottable"),
+                    [&plot, fill] { plot.removePlottable(QCPHandle<QCPPlottable>(fill)); } },
+                  { QStringLiteral("QCPHandle::remove"),
+                    [fill] { QCPHandle<QCPPlottable>(fill).remove(); } },
+                  { QStringLiteral("QCustomPlot::take"),
+                    [&plot, fill] { (void)plot.take(QCPHandle<QCPPlottable>(fill)); } },
+                  { QStringLiteral("QCustomPlot::clearPlottables"),
+                    [&plot] { plot.clearPlottables(); } },
+              };
               scene.removeThroughTheLibrary
-                  = [&plot, graph] { plot.removePlottable(QCPHandle<QCPPlottable>(graph)); };
-              scene.complaint = [&plot, group]
+                  = [&plot, fill] { plot.removePlottable(QCPHandle<QCPPlottable>(fill)); };
+              scene.complaint = [&plot](const QString&, bool)
               {
-                  if (plot.plottableCount() != 0)
-                      return stillListed(QStringLiteral("the plot"), plot.plottableCount());
-                  if (!group->members().isEmpty())
-                      return stillListed(QStringLiteral("the group"), int(group->members().size()));
+                  // No slot runs for this row: the fill goes alone, its two lines stay.
+                  const int expected = 2;
+                  if (plot.plottableCount() != expected)
+                      return QStringLiteral("the plot lists %1 plottables, not %2")
+                          .arg(plot.plottableCount())
+                          .arg(expected);
                   return QString();
               };
           } },
+        // ~QCPIntervals deletes its label layer and drops its lane rows: both reach a slot from its
+        // own destructor body.
+        { QStringLiteral("QCPIntervals (its labels)"),
+          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearPlottables" },
+          true,
+          [](QCustomPlot& plot, Scene& scene)
+          {
+              QCPIntervals* const intervals = plot.add<QCPIntervals>().get();
+              QCPLayer* const labelLayer = intervals->labelLayer().get();
+              scene.object = intervals;
+              scene.paths = {
+                  { QStringLiteral("QCustomPlot::removePlottable"), [&plot, intervals]
+                    { plot.removePlottable(QCPHandle<QCPPlottable>(intervals)); } },
+                  { QStringLiteral("QCPHandle::remove"),
+                    [intervals] { QCPHandle<QCPPlottable>(intervals).remove(); } },
+                  { QStringLiteral("QCustomPlot::take"),
+                    [&plot, intervals] { (void)plot.take(QCPHandle<QCPPlottable>(intervals)); } },
+                  { QStringLiteral("QCustomPlot::clearPlottables"),
+                    [&plot] { plot.clearPlottables(); } },
+              };
+              // ~QCPIntervals deletes the layerable that draws its labels; its destroyed() reaches
+              // a slot while the plottable is still listed. The layerable is a QObject child of the
+              // plot, found by the layer it draws on.
+              scene.onDeath = [&plot, labelLayer](Hook& hook)
+              {
+                  if (!labelLayer)
+                      return;
+                  const auto layerables = plot.findChildren<QCPLayerable*>();
+                  for (QCPLayerable* layerable : layerables)
+                      if (layerable->layer() == labelLayer)
+                          hook.on(layerable, &QObject::destroyed);
+              };
+              scene.removeThroughTheLibrary = [&plot, intervals]
+              { plot.removePlottable(QCPHandle<QCPPlottable>(intervals)); };
+              scene.complaint = [&plot](const QString&, bool)
+              {
+                  if (plot.plottableCount() != 0)
+                      return stillListed(QStringLiteral("the plot"), plot.plottableCount());
+                  return QString();
+              };
+          },
+          DuringLibraryRemoval | DuringPlotDeletion },
 
         // items
         { QStringLiteral("QCPItemText"),
-          { "QCustomPlot::removeItem", "QCPHandle::remove" },
+          { "QCustomPlot::removeItem", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearItems" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           { buildItem(plot, scene, plot.add<QCPItemText>().get(), &QCPItemText::position); } },
         { QStringLiteral("QCPItemRichText"),
-          { "QCustomPlot::removeItem", "QCPHandle::remove" },
+          { "QCustomPlot::removeItem", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearItems" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           { buildItem(plot, scene, plot.add<QCPItemRichText>().get(), &QCPItemText::position); } },
         { QStringLiteral("QCPItemLine"),
-          { "QCustomPlot::removeItem", "QCPHandle::remove" },
+          { "QCustomPlot::removeItem", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearItems" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           { buildItem(plot, scene, plot.add<QCPItemLine>().get(), &QCPItemLine::start); } },
         { QStringLiteral("QCPItemStraightLine"),
-          { "QCustomPlot::removeItem", "QCPHandle::remove" },
+          { "QCustomPlot::removeItem", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearItems" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           {
@@ -357,37 +563,44 @@ const std::vector<Row>& teardownRows()
                         &QCPItemStraightLine::point1);
           } },
         { QStringLiteral("QCPItemCurve"),
-          { "QCustomPlot::removeItem", "QCPHandle::remove" },
+          { "QCustomPlot::removeItem", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearItems" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           { buildItem(plot, scene, plot.add<QCPItemCurve>().get(), &QCPItemCurve::start); } },
         { QStringLiteral("QCPItemRect"),
-          { "QCustomPlot::removeItem", "QCPHandle::remove" },
+          { "QCustomPlot::removeItem", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearItems" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           { buildItem(plot, scene, plot.add<QCPItemRect>().get(), &QCPItemRect::topLeft); } },
         { QStringLiteral("QCPItemEllipse"),
-          { "QCustomPlot::removeItem", "QCPHandle::remove" },
+          { "QCustomPlot::removeItem", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearItems" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           { buildItem(plot, scene, plot.add<QCPItemEllipse>().get(), &QCPItemEllipse::topLeft); } },
         { QStringLiteral("QCPItemPixmap"),
-          { "QCustomPlot::removeItem", "QCPHandle::remove" },
+          { "QCustomPlot::removeItem", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearItems" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           { buildItem(plot, scene, plot.add<QCPItemPixmap>().get(), &QCPItemPixmap::topLeft); } },
         { QStringLiteral("QCPItemBracket"),
-          { "QCustomPlot::removeItem", "QCPHandle::remove" },
+          { "QCustomPlot::removeItem", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearItems" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           { buildItem(plot, scene, plot.add<QCPItemBracket>().get(), &QCPItemBracket::left); } },
         { QStringLiteral("QCPItemTracer"),
-          { "QCustomPlot::removeItem", "QCPHandle::remove" },
+          { "QCustomPlot::removeItem", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearItems" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           { buildItem(plot, scene, plot.add<QCPItemTracer>().get(), &QCPItemTracer::position); } },
         { QStringLiteral("QCPItemAnnotation"),
-          { "QCustomPlot::removeItem", "QCPHandle::remove" },
+          { "QCustomPlot::removeItem", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearItems" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           {
@@ -395,7 +608,8 @@ const std::vector<Row>& teardownRows()
                         &QCPItemAnnotation::position);
           } },
         { QStringLiteral("QCPItemSpan"),
-          { "QCustomPlot::removeItem", "QCPHandle::remove" },
+          { "QCustomPlot::removeItem", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearItems" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           {
@@ -403,15 +617,17 @@ const std::vector<Row>& teardownRows()
                         &QCPItemSpan::lowerEdge);
           } },
         { QStringLiteral("QCPItemRSpan"),
-          { "QCustomPlot::removeItem", "QCPHandle::remove" },
+          { "QCustomPlot::removeItem", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearItems" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           { buildItem(plot, scene, plot.add<QCPItemRSpan>().get(), &QCPItemRSpan::leftEdge); } },
         // The zoom indicator keeps its positions private and its destructor reports nothing: no
-        // slot
-        // runs while it dies, so its run only proves the plain delete and the removal stay quiet.
+        // slot runs while it dies, so its run only proves the plain delete and the removal stay
+        // quiet.
         { QStringLiteral("QCPItemZoomIndicator"),
-          { "QCustomPlot::removeItem", "QCPHandle::remove" },
+          { "QCustomPlot::removeItem", "QCPHandle::remove", "QCustomPlot::take",
+            "QCustomPlot::clearItems" },
           false,
           [](QCustomPlot& plot, Scene& scene)
           {
@@ -422,10 +638,13 @@ const std::vector<Row>& teardownRows()
                     [&plot, item] { plot.removeItem(QCPHandle<QCPItem>(item)); } },
                   { QStringLiteral("QCPHandle::remove"),
                     [item] { QCPHandle<QCPItem>(item).remove(); } },
+                  { QStringLiteral("QCustomPlot::take"),
+                    [&plot, item] { (void)plot.take(QCPHandle<QCPItem>(item)); } },
+                  { QStringLiteral("QCustomPlot::clearItems"), [&plot] { plot.clearItems(); } },
               };
               scene.removeThroughTheLibrary
                   = [&plot, item] { plot.removeItem(QCPHandle<QCPItem>(item)); };
-              scene.complaint = [&plot]
+              scene.complaint = [&plot](const QString&, bool)
               {
                   if (plot.itemCount() != 0)
                       return stillListed(QStringLiteral("the plot"), plot.itemCount());
@@ -437,7 +656,8 @@ const std::vector<Row>& teardownRows()
         { QStringLiteral("QCPAxis"),
           { "QCPAxisRect::removeAxis", "QCPHandle::remove" },
           true,
-          [](QCustomPlot& plot, Scene& scene) { buildAxis(plot, scene); } },
+          [](QCustomPlot& plot, Scene& scene) { buildAxis(plot, scene); },
+          DuringLibraryRemoval | DuringPlotDeletion },
         // The P1 window: a linked partner reports through its system while the link's source lets
         // go, and that report is deferred to the end of detachLinks, before the source axis leaves
         // its rect. Removing the source there is not a mistake.
@@ -465,9 +685,9 @@ const std::vector<Row>& teardownRows()
                   if (system)
                       hook.on(system, &QCPCoordinateSystem::changed);
               };
-              scene.removeThroughTheLibrary = [rect, source]
-              { rect->removeAxis(QCPHandle<QCPAxis>(source)); };
-              scene.complaint = [rect, before]
+              scene.removeThroughTheLibrary
+                  = [rect, source] { rect->removeAxis(QCPHandle<QCPAxis>(source)); };
+              scene.complaint = [rect, before](const QString&, bool)
               {
                   if (rect->axisCount(QCPAxis::atBottom) != before)
                       return QStringLiteral("the rect lists %1 bottom axes, not the %2 it had")
@@ -494,7 +714,7 @@ const std::vector<Row>& teardownRows()
                         { area->removeRadialAxis(QCPHandle<QCPPolarAxisRadial>(axis)); } } };
               scene.onDeath = [system](Hook& hook) { hook.on(system.get(), &QObject::destroyed); };
               scene.removeThroughTheLibrary = scene.paths[0].ask;
-              scene.complaint = [area]
+              scene.complaint = [area](const QString&, bool)
               {
                   if (area->radialAxisCount() != 0)
                       return stillListed(QStringLiteral("the area"), area->radialAxisCount());
@@ -508,7 +728,8 @@ const std::vector<Row>& teardownRows()
 
         // layout parts
         { QStringLiteral("QCPAxisRect"),
-          { "QCPLayout::remove", "QCPHandle::remove" },
+          { "QCPLayout::remove", "QCPHandle::remove", "QCPLayout::take", "QCPLayout::takeAt",
+            "QCPLayout::removeAt", "QCPLayout::clear" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           {
@@ -519,9 +740,11 @@ const std::vector<Row>& teardownRows()
                   if (QCPAxis* const axis = rect->axis(QCPAxis::atBottom).get())
                       hook.on(axis->grid().get(), &QObject::destroyed);
               };
-          } },
+          },
+          DuringLibraryRemoval | DuringPlotDeletion },
         { QStringLiteral("QCPLegend"),
-          { "QCPLayout::remove", "QCPHandle::remove" },
+          { "QCPLayout::remove", "QCPHandle::remove", "QCPLayout::take", "QCPLayout::takeAt",
+            "QCPLayout::removeAt", "QCPLayout::clear" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           {
@@ -539,9 +762,11 @@ const std::vector<Row>& teardownRows()
               // clearItems() in the legend's destructor deletes its rows while the legend is still
               // in the layout.
               scene.onDeath = [row](Hook& hook) { hook.on(row, &QObject::destroyed); };
-          } },
+          },
+          DuringLibraryRemoval | DuringPlotDeletion },
         { QStringLiteral("QCPColorScale"),
-          { "QCPLayout::remove", "QCPHandle::remove" },
+          { "QCPLayout::remove", "QCPHandle::remove", "QCPLayout::take", "QCPLayout::takeAt",
+            "QCPLayout::removeAt", "QCPLayout::clear" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           {
@@ -552,9 +777,11 @@ const std::vector<Row>& teardownRows()
               // The scale detaches every user in its destructor, while it is still in the layout.
               scene.onDeath
                   = [map](Hook& hook) { hook.on(map, &QCPColorMapped::colorScaleChanged); };
-          } },
+          },
+          DuringLibraryRemoval },
         { QStringLiteral("QCPTextElement"),
-          { "QCPLayout::remove", "QCPHandle::remove" },
+          { "QCPLayout::remove", "QCPHandle::remove", "QCPLayout::take", "QCPLayout::takeAt",
+            "QCPLayout::removeAt", "QCPLayout::clear" },
           false,
           [](QCustomPlot& plot, Scene& scene)
           {
@@ -562,7 +789,8 @@ const std::vector<Row>& teardownRows()
                               plot.add<QCPTextElement>(1, 0, QStringLiteral("t")).get());
           } },
         { QStringLiteral("QCPLayoutGrid"),
-          { "QCPLayout::remove", "QCPHandle::remove" },
+          { "QCPLayout::remove", "QCPHandle::remove", "QCPLayout::take", "QCPLayout::takeAt",
+            "QCPLayout::removeAt", "QCPLayout::clear" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           {
@@ -580,19 +808,29 @@ const std::vector<Row>& teardownRows()
                   if (QCPLayoutElement* const held = raw->elementAt(0).get())
                       hook.on(held, &QObject::destroyed);
               };
-          } },
+          },
+          DuringLibraryRemoval | DuringPlotDeletion },
         { QStringLiteral("QCPLayoutInset"),
-          { "QCPLayout::remove", "QCPHandle::remove" },
-          false,
+          { "QCPLayout::remove", "QCPHandle::remove", "QCPLayout::take", "QCPLayout::takeAt",
+            "QCPLayout::removeAt", "QCPLayout::clear" },
+          true,
           [](QCustomPlot& plot, Scene& scene)
           {
               auto inset = std::unique_ptr<QCPLayoutInset>(new QCPLayoutInset);
               QCPLayoutInset* const raw = inset.get();
+              auto text = std::unique_ptr<QCPLayoutElement>(
+                  new QCPTextElement(&plot, QStringLiteral("in")));
+              QCPLayoutElement* const held = text.get();
+              raw->addElement(std::move(text), Qt::AlignCenter);
               plot.plotLayout()->addElement(1, 0, std::move(inset));
               buildLayoutPart(plot, scene, raw);
-          } },
+              // The inset clears its elements in its destructor, one at a time.
+              scene.onDeath = [held](Hook& hook) { hook.on(held, &QObject::destroyed); };
+          },
+          DuringLibraryRemoval | DuringPlotDeletion },
         { QStringLiteral("QCPPolarArea"),
-          { "QCPLayout::remove", "QCPHandle::remove" },
+          { "QCPLayout::remove", "QCPHandle::remove", "QCPLayout::take", "QCPLayout::takeAt",
+            "QCPLayout::removeAt", "QCPLayout::clear" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           {
@@ -605,35 +843,48 @@ const std::vector<Row>& teardownRows()
                   if (auto axis = area->radialAxis(0))
                       hook.on(axis.get(), &QObject::destroyed);
               };
-          } },
+          },
+          DuringLibraryRemoval | DuringPlotDeletion },
 
         // owners with no layout above them
         { QStringLiteral("QCPLayer"),
           { "QCustomPlot::removeLayer", "QCPHandle::remove" },
-          false,
+          true,
           [](QCustomPlot& plot, Scene& scene)
           {
               const auto layer = plot.addLayer(QStringLiteral("extra"));
+              // A layerable on it: ~QCPLayer moves its children off one at a time, and
+              // childrenChanged reaches a slot while the layer is still listed.
+              QCPGraph* const child = plot.add<QCPGraph>().get();
+              child->setLayer(layer);
               scene.object = layer.get();
               scene.paths = {
                   { QStringLiteral("QCustomPlot::removeLayer"),
                     [&plot, layer] { plot.removeLayer(layer); } },
                   { QStringLiteral("QCPHandle::remove"), [layer] { layer.remove(); } },
               };
+              // Moving the child off the dying layer emits its layerChanged, which is delivered
+              // when the destructor's emission scope closes.
+              scene.onDeath = [child](Hook& hook) { hook.on(child, &QCPLayerable::layerChanged); };
               scene.removeThroughTheLibrary = [&plot, layer] { plot.removeLayer(layer); };
-              scene.complaint = [&plot]
+              scene.complaint = [&plot](const QString&, bool)
               {
                   if (plot.layer(QStringLiteral("extra")))
                       return QStringLiteral("the plot still has the layer");
                   return QString();
               };
-          } },
+          },
+          0 },
         { QStringLiteral("QCPPlottableGroup"),
           { "QCustomPlot::removePlottableGroup", "QCPHandle::remove" },
           false,
           [](QCustomPlot& plot, Scene& scene)
           {
               const auto group = plot.addPlottableGroup(QStringLiteral("g"));
+              // A member: ~QCPPlottableGroup detaches it silently (detach() disconnects and
+              // clears the list; only removeMember() reports). Its destructor therefore reaches no
+              // slot, and the row proves the removal paths stay quiet while it detaches members.
+              group->addMember(QCPHandle<QCPPlottable>(plot.add<QCPGraph>().get()));
               scene.object = group.get();
               scene.paths = {
                   { QStringLiteral("QCustomPlot::removePlottableGroup"),
@@ -641,26 +892,33 @@ const std::vector<Row>& teardownRows()
                   { QStringLiteral("QCPHandle::remove"), [group] { group.remove(); } },
               };
               scene.removeThroughTheLibrary = [&plot, group] { plot.removePlottableGroup(group); };
-              scene.complaint = [&plot]
+              scene.complaint = [&plot](const QString&, bool)
               {
                   if (!plot.plottableGroups().isEmpty())
                       return stillListed(QStringLiteral("the plot"),
                                          int(plot.plottableGroups().size()));
                   return QString();
               };
-          } },
+          },
+          0 },
         { QStringLiteral("QCPBarsGroup"),
           { "QCPHandle::remove" },
-          false,
+          true,
           [](QCustomPlot& plot, Scene& scene)
           {
               const auto group = plot.add<QCPBarsGroup>();
+              // A member: ~QCPBarsGroup clears them, and barsGroupChanged reaches a slot while the
+              // group is still listed.
+              QCPBars* const bars = plot.add<QCPBars>().get();
+              bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group.get()));
               scene.object = group.get();
               scene.paths
                   = { { QStringLiteral("QCPHandle::remove"), [group] { group.remove(); } } };
+              scene.onDeath = [bars](Hook& hook) { hook.on(bars, &QCPBars::barsGroupChanged); };
               scene.removeThroughTheLibrary = [group] { group.remove(); };
-              scene.complaint = [] { return QString(); };
-          } },
+              scene.complaint = [](const QString&, bool) { return QString(); };
+          },
+          DuringLibraryRemoval },
     };
     return table;
 }
@@ -694,7 +952,7 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet_data()
 {
     QTest::addColumn<int>("row");
     QTest::addColumn<int>("path");
-    QTest::addColumn<bool>("throughTheLibrary");
+    QTest::addColumn<int>("ending");
 
     const std::vector<Row>& table = teardownRows();
     for (int row = 0; row < int(table.size()); ++row)
@@ -704,9 +962,15 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet_data()
         {
             const QString name = QStringLiteral("%1/%2").arg(spec.name, spec.pathNames[path]);
             QTest::newRow(qPrintable(name + QStringLiteral("/plain delete")))
-                << row << path << false;
+                << row << path << int(Ending::PlainDelete);
             QTest::newRow(qPrintable(name + QStringLiteral("/library removal")))
-                << row << path << true;
+                << row << path << int(Ending::LibraryRemoval);
+            if (spec.reportsWhileDying)
+            {
+                QTest::newRow(
+                    qPrintable(name + QStringLiteral("/the plot is deleted while it dies")))
+                    << row << path << int(Ending::PlotDeletion);
+            }
         }
     }
 }
@@ -715,11 +979,14 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
 {
     QFETCH(int, row);
     QFETCH(int, path);
-    QFETCH(bool, throughTheLibrary);
+    QFETCH(int, ending);
 
     const Row& spec = teardownRows()[size_t(row)];
+    const Ending how = Ending(ending);
 
-    QCustomPlot plot;
+    // The plot lives on the heap: one ending deletes it while the object is still in it.
+    auto ownedPlot = std::make_unique<QCustomPlot>();
+    QCustomPlot& plot = *ownedPlot;
     Scene scene;
     spec.build(plot, scene);
     QVERIFY2(scene.object, "the row built nothing to destroy");
@@ -734,7 +1001,7 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
     TeardownRelay relay;
     relay.delivered = &delivered;
     relay.alive = &object;
-    relay.ask = [&asked, &scene, path]
+    relay.ask = [&]
     {
         if (asked)
             return;
@@ -750,28 +1017,51 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
     if (scene.onDeath)
         scene.onDeath(hook);
 
-    if (throughTheLibrary)
+    if (how == Ending::LibraryRemoval)
         scene.removeThroughTheLibrary();
+    else if (how == Ending::PlotDeletion)
+        ownedPlot.reset();
     else
         delete scene.object;
 
     QVERIFY2(object.isNull(), "the object is still there after its removal");
-    QVERIFY2(delivered, "no signal of the object reached the slot");
-    // The plain delete runs its signals inside the destructor. A removal through the library holds
-    // some of them past the delete (a group's membersChanged): the object is gone by then, so the
-    // slot asks nothing, and asking with a dead handle is the design the review left alone (M4).
-    if (spec.reportsWhileDying && !throughTheLibrary)
-        QVERIFY2(asked, "the slot never asked for the removal while the object was dying");
-    if (!test_misuse::calls.empty())
+    if (how == Ending::PlotDeletion)
+        QVERIFY2(!ownedPlot, "the plot is still there after its deletion");
+    // A signal the object itself emits while it dies means a slot ran. destroyed() is not counted
+    // (see connectEverySignal): it runs when nothing of the object is left. A library removal may
+    // hold the report past the delete, and then no slot runs with the object alive.
+    if (spec.reportsWhileDying && how == Ending::PlainDelete)
     {
-        const QString reported = QStringLiteral("the library reported \"%1\" from %2")
-                                     .arg(QString::fromStdString(test_misuse::calls.front().what),
-                                          QString::fromStdString(test_misuse::calls.front().where));
+        QVERIFY2(delivered, "no signal of the object reached the slot");
+        QVERIFY2(asked, "the slot never asked for the removal while the object was dying");
+    }
+    // A removal the library runs (its own, or the plot's teardown) may hold the report past the
+    // delete (a group's membersChanged): the object is gone by then, so the slot asks nothing. The
+    // row says which deletions run its slot while the object is still alive.
+    const unsigned window = how == Ending::LibraryRemoval ? DuringLibraryRemoval
+        : how == Ending::PlotDeletion                     ? DuringPlotDeletion
+                                                          : 0u;
+    if (window != 0 && (spec.deletionWindows & window) != 0)
+    {
+        QVERIFY2(delivered, "the deletion held the report past the delete");
+        QVERIFY2(asked, "the slot never asked for the removal while the object was dying");
+    }
+    for (const auto& call : test_misuse::calls)
+    {
+        // A path that needs the plot cannot run while the plot's own teardown is deleting the
+        // object, and the library names that: it is the deletion in progress, not a mistake. Every
+        // other report is a failure.
+        if (how == Ending::PlotDeletion
+            && QString::fromStdString(call.what) == QStringLiteral("the plot is being destroyed"))
+            continue;
+        const QString reported
+            = QStringLiteral("the library reported \"%1\" from %2")
+                  .arg(QString::fromStdString(call.what), QString::fromStdString(call.where));
         QVERIFY2(false, qPrintable(reported));
     }
-    if (scene.complaint)
+    if (how != Ending::PlotDeletion && scene.complaint)
     {
-        const QString complaint = scene.complaint();
+        const QString complaint = scene.complaint(scene.paths[path].name, asked);
         QVERIFY2(complaint.isEmpty(), qPrintable(complaint));
     }
 }

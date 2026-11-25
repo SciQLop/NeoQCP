@@ -26,19 +26,14 @@ public:
 public slots:
 
     //! A signal that reaches a slot while the object still exists: it asks for the removal again.
+    //! destroyed() is not connected here: it runs from ~QObject, when the object's own parts are
+    //! gone and a slot can only find a dead handle.
     void askAgain()
     {
         if (delivered)
             *delivered = true;
         if (ask && alive && !alive->isNull())
             ask();
-    }
-
-    //! destroyed(): the object's own parts are already gone, so there is nothing left to name.
-    void noteOnly()
-    {
-        if (delivered)
-            *delivered = true;
     }
 };
 
