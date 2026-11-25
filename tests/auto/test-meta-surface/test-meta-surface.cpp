@@ -1352,10 +1352,11 @@ const QVector<Writer>& writers()
           [](QObject* o)
           {
               auto* group = qobject_cast<QCPPlottableGroup*>(o);
-              group->removeMember(QCPHandle<QCPPlottable>(group->parentPlot()->plottable(0).get()));
+              group->removeMember(group->members().first());
           },
           { "visible" },
-          { "name" } },
+          { "name" },
+          false }, // a second call removes a plottable that is no longer a member: misuse
         { "a group member hidden",
           [](QCustomPlot& plot) -> QObject*
           {

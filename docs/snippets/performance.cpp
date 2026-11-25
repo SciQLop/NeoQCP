@@ -106,8 +106,9 @@ DOC_SNIPPET(performance_cursor_layer, 600, 360)
     ax->xAxis().setRange(0, 20);
     ax->yAxis().setRange(-1.1, 1.1);
     // [performance_cursor_layer]
-    if (customPlot->addLayer("cursor"))
-        customPlot->layer("cursor")->setMode(QCPLayer::lmBuffered);
+    if (!customPlot->layer("cursor"))
+        customPlot->addLayer("cursor");
+    customPlot->layer("cursor")->setMode(QCPLayer::lmBuffered);
 
     auto cursor = customPlot->add<QCPItemStraightLine>();
     cursor->setLayer("cursor");

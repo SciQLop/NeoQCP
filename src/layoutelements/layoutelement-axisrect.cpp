@@ -1448,7 +1448,8 @@ bool QCPAxisRect::makeOwnLayers(const QCPAxisRect* container)
     for (int i = 0; i < 3; ++i)
     {
         const QString name = base + QLatin1String(names[i]);
-        if (!mParentPlot->addLayer(name, QCPHandle<QCPLayer>(below), QCustomPlot::limAbove))
+        if (mParentPlot->layer(name)
+            || !mParentPlot->addLayer(name, QCPHandle<QCPLayer>(below), QCustomPlot::limAbove))
         {
             // Half an inset is worse than none: the layers made before the failure go too.
             for (QCPLayer* layer : made)

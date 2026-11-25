@@ -137,10 +137,10 @@ void TestPaintBuffer::contentDirty_fallbackMarksAllDirty()
 void TestPaintBuffer::contentDirty_incrementalReplotSkipsCleanBuffers()
 {
     QCPLayer* data = mPlot->layer("main");
-    QVERIFY(mPlot->addLayer("overlay", QCPHandle<QCPLayer>(data), QCustomPlot::limAbove)
-            || mPlot->layer("overlay"));
+    // The plot's own top layer is already the buffered one: a fresh layer would be logical.
     QCPLayer* overlay = mPlot->layer("overlay");
-    overlay->setMode(QCPLayer::lmBuffered);
+    QVERIFY(overlay);
+    QVERIFY(overlay->index() > data->index());
 
     QCPGraph* graph = mPlot->addGraph();
     graph->setData({1.0, 2.0, 3.0}, {1.0, 4.0, 2.0});
@@ -163,10 +163,10 @@ void TestPaintBuffer::contentDirty_incrementalReplotSkipsCleanBuffers()
 void TestPaintBuffer::contentDirty_incrementalReplotPreservesContent()
 {
     QCPLayer* data = mPlot->layer("main");
-    QVERIFY(mPlot->addLayer("overlay", QCPHandle<QCPLayer>(data), QCustomPlot::limAbove)
-            || mPlot->layer("overlay"));
+    // The plot's own top layer is already the buffered one: a fresh layer would be logical.
     QCPLayer* overlay = mPlot->layer("overlay");
-    overlay->setMode(QCPLayer::lmBuffered);
+    QVERIFY(overlay);
+    QVERIFY(overlay->index() > data->index());
 
     QCPGraph* graph = mPlot->addGraph();
     graph->setData({1.0, 2.0, 3.0}, {1.0, 4.0, 2.0});

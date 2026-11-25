@@ -163,8 +163,7 @@ void QCPPlottableGroup::removeMember(const QCPHandle<QCPPlottable>& member)
     QCP_CHECK_OR_RETURN(!member.isUnset(), "no plottable given");
     QCP_CHECK_OR_RETURN(member, "the plottable handle is dead");
     QCPPlottable* const plottable = member.get();
-    if (plottable->mGroup != this)
-        return;
+    QCP_CHECK_OR_RETURN(plottable->mGroup == this, "the plottable is not a member of this group");
     detach(plottable, true);
     memberLeft();
 }

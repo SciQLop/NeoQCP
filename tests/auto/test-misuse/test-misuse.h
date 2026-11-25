@@ -30,7 +30,12 @@ private slots:
     void setComponentFillRefusesAnUnknownColumn();
     void setComponentErrorBarsRefusesBadColumns();
     void addMemberRefusesAForeignPlottable();
+    void removeMemberRefusesANonMember();
     void setParentAnchorRefusesItselfOnce();
+    void removeRadialAxisRefusesAForeignAxis();
+    void addLayerRefusesADuplicateName();
+    void moveLayerRefusesAForeignLayer();
+    void moveLayerRefusesAForeignOtherLayer();
 
     void addLayerHandsBackTheLayerItMade();
 };

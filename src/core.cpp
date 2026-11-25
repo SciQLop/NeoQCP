@@ -2767,7 +2767,7 @@ int QCustomPlot::layerCount() const
   must be unique. Depending on \a insertMode, it is positioned either below or above \a otherLayer.
 
   Returns the new layer, or an empty handle when \a otherLayer is not a layer of this plot or a
-  layer named \a name already exists.
+  layer named \a name already exists. Either of those is reported as misuse.
 
   If \a otherLayer is 0, the highest layer in the QCustomPlot will be used.
 
@@ -2787,16 +2787,9 @@ QCPHandle<QCPLayer> QCustomPlot::addLayer(const QString& name,
     if (!below && !onlyLayer)
         below = mLayers.last();
     if (!onlyLayer && !mLayers.contains(below))
-    {
-        qDebug() << Q_FUNC_INFO << "otherLayer not a layer of this QCustomPlot:"
-                 << reinterpret_cast<quintptr>(below);
-        return {};
-    }
+        QCP_CHECK_OR_RETURN(false, "the other layer is not a layer of this plot", {});
     if (layer(name))
-    {
-        qDebug() << Q_FUNC_INFO << "A layer exists already with the name" << name;
-        return {};
-    }
+        QCP_CHECK_OR_RETURN(false, "a layer with that name already exists", {});
 
     QCPLayer* newLayer = new QCPLayer(this, name);
     mLayers.insert(onlyLayer ? 0 : below->index() + (insertMode == limAbove ? 1 : 0), newLayer);
@@ -2878,8 +2871,8 @@ void QCustomPlot::unlistLayer(QCPLayer* layer)
   Moves the specified \a layer either above or below \a otherLayer. Whether it's placed above or
   below is controlled with \a insertMode.
 
-  Returns true on success, i.e. when both \a layer and \a otherLayer are valid layers in the
-  QCustomPlot.
+  Returns true when the layer moved. A \a layer or \a otherLayer that is not one of this plot's is
+  reported as misuse and leaves the stack as it was.
 
   \see layer, addLayer, moveLayer
 */
@@ -2895,17 +2888,9 @@ bool QCustomPlot::moveLayer(const QCPHandle<QCPLayer>& layer,
     QCPLayer* moved = layer.get();
     QCPLayer* other = otherLayer.get();
     if (!mLayers.contains(moved))
-    {
-        qDebug() << Q_FUNC_INFO
-                 << "layer not a layer of this QCustomPlot:" << reinterpret_cast<quintptr>(moved);
-        return false;
-    }
+        QCP_CHECK_OR_RETURN(false, "the layer is not a layer of this plot", false);
     if (!mLayers.contains(other))
-    {
-        qDebug() << Q_FUNC_INFO << "otherLayer not a layer of this QCustomPlot:"
-                 << reinterpret_cast<quintptr>(other);
-        return false;
-    }
+        QCP_CHECK_OR_RETURN(false, "the other layer is not a layer of this plot", false);
 
     if (moved->index() > other->index())
         mLayers.move(moved->index(), other->index() + (insertMode == limAbove ? 1 : 0));

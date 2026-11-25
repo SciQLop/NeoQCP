@@ -205,13 +205,15 @@ QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(
 }
 
 /*!
-  Removes the given radial axis from this area and deletes it. An axis of another area is reported
-  as misuse; nothing is deleted.
+  Removes the given radial axis from this area and deletes it. An axis of another area, and one
+  this area does not hold, is reported as misuse; nothing is deleted.
 */
 void QCPPolarArea::removeRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axisHandle)
 {
     QCP_CHECK_OR_RETURN(!axisHandle.isUnset(), "no radial axis given");
     QCP_CHECK_OR_RETURN(axisHandle, "the radial axis handle is dead");
+    QCP_CHECK_OR_RETURN(mRadialAxes.contains(axisHandle.get()),
+                        "the radial axis is not one of this area's");
     removeRadialAxisRaw(axisHandle.get());
 }
 

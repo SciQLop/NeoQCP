@@ -272,3 +272,77 @@ void TestMisuse::addLayerHandsBackTheLayerItMade()
     QCOMPARE(made.get(), plot.layer(QStringLiteral("bands")).get());
     QVERIFY(!plot.addLayer(QStringLiteral("bands")));
 }
+
+void TestMisuse::removeMemberRefusesANonMember()
+{
+    QCustomPlot plot;
+    QCPGraph* loose = plot.addGraph();
+    const auto group = plot.addPlottableGroup(QStringLiteral("g"));
+    group->addMember(QCPHandle<QCPPlottable>(loose));
+    QCPGraph* other = plot.addGraph();
+
+    group->removeMember(QCPHandle<QCPPlottable>(other));
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(group->members().size(), 1);
+    QCOMPARE(other->group().get(), nullptr);
+}
+
+void TestMisuse::removeRadialAxisRefusesAForeignAxis()
+{
+    QCustomPlot plot;
+    QCustomPlot other;
+    plot.plotLayout()->clear();
+    other.plotLayout()->clear();
+    auto* mine = new QCPPolarArea(&plot);
+    QVERIFY(plot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(mine)));
+    auto* theirs = new QCPPolarArea(&other);
+    QVERIFY(other.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(theirs)));
+    const auto foreign = theirs->radialAxis(0);
+    const int before = mine->radialAxisCount();
+
+    mine->removeRadialAxis(foreign);
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(mine->radialAxisCount(), before);
+    QCOMPARE(theirs->radialAxisCount(), 1);
+}
+
+void TestMisuse::addLayerRefusesADuplicateName()
+{
+    QCustomPlot plot;
+    plot.addLayer(QStringLiteral("bands"));
+    const int before = plot.layerCount();
+
+    const QCPHandle<QCPLayer> again = plot.addLayer(QStringLiteral("bands"));
+
+    QVERIFY(!again);
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(plot.layerCount(), before);
+}
+
+void TestMisuse::moveLayerRefusesAForeignLayer()
+{
+    QCustomPlot plot;
+    QCustomPlot other;
+    const int before = plot.layerCount();
+    const QString first = plot.layer(0)->name();
+
+    QVERIFY(!plot.moveLayer(other.layer(QLatin1String("main")), plot.layer(QLatin1String("main"))));
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(plot.layerCount(), before);
+    QCOMPARE(plot.layer(0)->name(), first);
+}
+
+void TestMisuse::moveLayerRefusesAForeignOtherLayer()
+{
+    QCustomPlot plot;
+    QCustomPlot other;
+    const QString first = plot.layer(0)->name();
+
+    QVERIFY(!plot.moveLayer(plot.layer(QLatin1String("main")), other.layer(QLatin1String("main"))));
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(plot.layer(0)->name(), first);
+}
