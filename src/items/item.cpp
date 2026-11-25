@@ -162,16 +162,14 @@ void QCPItemAnchor::detachChildren(bool keepPixelPosition)
     {
         // This acts back on this anchor and the child removes itself from mChildrenX.
         if (child->parentAnchorXRaw() == this)
-            QCP_CHECK(child->setParentAnchorX(nullptr, keepPixelPosition),
-                      "a child anchor cannot let go of its parent anchor");
+            child->setParentAnchorX(nullptr, keepPixelPosition);
     }
     const QSet<QCPItemPosition*> childrenY = mChildrenY;
     for (QCPItemPosition* child : childrenY)
     {
         // This acts back on this anchor and the child removes itself from mChildrenY.
         if (child->parentAnchorYRaw() == this)
-            QCP_CHECK(child->setParentAnchorY(nullptr, keepPixelPosition),
-                      "a child anchor cannot let go of its parent anchor");
+            child->setParentAnchorY(nullptr, keepPixelPosition);
     }
 }
 
@@ -341,7 +339,7 @@ QCPItemPosition::QCPItemPosition(QCPItem* parentItem, const QString& name)
 void QCPItemPosition::detachFromParent()
 {
     if (mParentAnchorX || mParentAnchorY)
-        QCP_CHECK(setParentAnchor(nullptr, false), "the position cannot let go of its parent anchor");
+        setParentAnchor(nullptr, false);
 }
 
 QCPItemPosition::~QCPItemPosition()
@@ -356,14 +354,12 @@ QCPItemPosition::~QCPItemPosition()
     for (QCPItemPosition* child : mChildrenX.values())
     {
         if (child->parentAnchorXRaw() == this)
-            QCP_CHECK(child->setParentAnchorX(nullptr, false),
-                      "a dying position cannot let go of a child"); // the child leaves mChildrenX
+            child->setParentAnchorX(nullptr, false); // the child leaves mChildrenX
     }
     for (QCPItemPosition* child : mChildrenY.values())
     {
         if (child->parentAnchorYRaw() == this)
-            QCP_CHECK(child->setParentAnchorY(nullptr, false),
-                      "a dying position cannot let go of a child"); // the child leaves mChildrenY
+            child->setParentAnchorY(nullptr, false); // the child leaves mChildrenY
     }
     // unregister as child in parent:
     if (mParentAnchorX)
@@ -648,13 +644,12 @@ bool QCPItemPosition::parentChainReachesThis(QCPItemAnchor* parent) const
   This method sets the parent anchor for both X and Y directions. It is also possible to set
   different parents for X and Y, see \ref setParentAnchorX, \ref setParentAnchorY.
 */
-bool QCPItemPosition::setParentAnchor(QCPItemAnchor* parentAnchor, bool keepPixelPosition)
+void QCPItemPosition::setParentAnchor(QCPItemAnchor* parentAnchor, bool keepPixelPosition)
 {
     // A span signals its range from each coordinate write: a slot may delete the item mid-call.
     const auto scope = signallingScope();
-    bool successX = setParentAnchorX(parentAnchor, keepPixelPosition);
-    bool successY = setParentAnchorY(parentAnchor, keepPixelPosition);
-    return successX && successY;
+    setParentAnchorX(parentAnchor, keepPixelPosition);
+    setParentAnchorY(parentAnchor, keepPixelPosition);
 }
 
 /*!
@@ -665,26 +660,25 @@ bool QCPItemPosition::setParentAnchor(QCPItemAnchor* parentAnchor, bool keepPixe
 
   \see setParentAnchor, setParentAnchorY
 */
-bool QCPItemPosition::setParentAnchorX(QCPItemAnchor* parentAnchor, bool keepPixelPosition)
+void QCPItemPosition::setParentAnchorX(QCPItemAnchor* parentAnchor, bool keepPixelPosition)
 {
     // make sure self is not assigned as parent:
     if (parentAnchor == this)
     {
         qDebug() << Q_FUNC_INFO << "can't set self as parent anchor"
                  << reinterpret_cast<quintptr>(parentAnchor);
-        return false;
+        return;
     }
     // make sure no recursive parent-child-relationships are created:
     if (parentChainReachesThis(parentAnchor))
     {
         qDebug() << Q_FUNC_INFO << "can't create recursive parent-child-relationship"
                  << reinterpret_cast<quintptr>(parentAnchor);
-        return false;
+        return;
     }
 
     QCP_CHECK_OR_RETURN(mayFollow(parentAnchor),
-                        "an anchor of another item is a parent anchor only on the same plot",
-                        false);
+                        "an anchor of another item is a parent anchor only on the same plot");
     // if previously no parent set and PosType is still ptPlotCoords, set to ptAbsolute:
     if (!mParentAnchorX && mPositionTypeX == ptPlotCoords)
         setTypeX(ptAbsolute);
@@ -694,7 +688,7 @@ bool QCPItemPosition::setParentAnchorX(QCPItemAnchor* parentAnchor, bool keepPix
     if (keepPixelPosition)
         pixelP = pixelPosition();
     if (mParentAnchorX == parentAnchor)
-        return false;
+        return;
     // unregister at current parent anchor:
     if (mParentAnchorX)
         mParentAnchorX->removeChildX(this);
@@ -718,7 +712,6 @@ bool QCPItemPosition::setParentAnchorX(QCPItemAnchor* parentAnchor, bool keepPix
         setPixelPosition(pixelP);
     else
         setCoords(0, coords().y());
-    return true;
 }
 
 /*!
@@ -729,26 +722,25 @@ bool QCPItemPosition::setParentAnchorX(QCPItemAnchor* parentAnchor, bool keepPix
 
   \see setParentAnchor, setParentAnchorX
 */
-bool QCPItemPosition::setParentAnchorY(QCPItemAnchor* parentAnchor, bool keepPixelPosition)
+void QCPItemPosition::setParentAnchorY(QCPItemAnchor* parentAnchor, bool keepPixelPosition)
 {
     // make sure self is not assigned as parent:
     if (parentAnchor == this)
     {
         qDebug() << Q_FUNC_INFO << "can't set self as parent anchor"
                  << reinterpret_cast<quintptr>(parentAnchor);
-        return false;
+        return;
     }
     // make sure no recursive parent-child-relationships are created:
     if (parentChainReachesThis(parentAnchor))
     {
         qDebug() << Q_FUNC_INFO << "can't create recursive parent-child-relationship"
                  << reinterpret_cast<quintptr>(parentAnchor);
-        return false;
+        return;
     }
 
     QCP_CHECK_OR_RETURN(mayFollow(parentAnchor),
-                        "an anchor of another item is a parent anchor only on the same plot",
-                        false);
+                        "an anchor of another item is a parent anchor only on the same plot");
     // if previously no parent set and PosType is still ptPlotCoords, set to ptAbsolute:
     if (!mParentAnchorY && mPositionTypeY == ptPlotCoords)
         setTypeY(ptAbsolute);
@@ -758,7 +750,7 @@ bool QCPItemPosition::setParentAnchorY(QCPItemAnchor* parentAnchor, bool keepPix
     if (keepPixelPosition)
         pixelP = pixelPosition();
     if (mParentAnchorY == parentAnchor)
-        return false;
+        return;
     // unregister at current parent anchor:
     if (mParentAnchorY)
         mParentAnchorY->removeChildY(this);
@@ -782,7 +774,6 @@ bool QCPItemPosition::setParentAnchorY(QCPItemAnchor* parentAnchor, bool keepPix
         setPixelPosition(pixelP);
     else
         setCoords(coords().x(), 0);
-    return true;
 }
 
 /*!
@@ -1297,7 +1288,8 @@ void QCPItemPosition::set(const QCP::Position& position)
     }
     // Attach first: a refused anchor (a cycle, this position) must leave the position untouched.
     // Then the offset is pixels, whatever the old type (a ratio type would scale it by the rect).
-    if (!setParentAnchor(anchored->anchor, false))
+    setParentAnchor(anchored->anchor, false);
+    if (parentAnchor() != anchored->anchor)
     {
       qDebug() << Q_FUNC_INFO
                << "the anchor was refused, so the position is left as it was";
@@ -2106,10 +2098,8 @@ QCPItemPositionOps QCPItemPositionOps::setParentAnchor(const QCPItemAnchorOps& a
     this->change(
         [&](QCPItemPosition& position)
         {
-            QCP_CHECK(position.setParentAnchorX(raw, keepPixelPosition),
-                      "the position cannot take that parent anchor");
-            QCP_CHECK(position.setParentAnchorY(raw, keepPixelPosition),
-                      "the position cannot take that parent anchor");
+            position.setParentAnchorX(raw, keepPixelPosition);
+            position.setParentAnchorY(raw, keepPixelPosition);
         });
     return *this;
 }
@@ -2123,8 +2113,7 @@ QCPItemPositionOps QCPItemPositionOps::setParentAnchorX(const QCPItemAnchorOps& 
     this->change(
         [&](QCPItemPosition& position)
         {
-            QCP_CHECK(position.setParentAnchorX(raw, keepPixelPosition),
-                      "the position cannot take that parent anchor");
+            position.setParentAnchorX(raw, keepPixelPosition);
         });
     return *this;
 }
@@ -2138,8 +2127,7 @@ QCPItemPositionOps QCPItemPositionOps::setParentAnchorY(const QCPItemAnchorOps& 
     this->change(
         [&](QCPItemPosition& position)
         {
-            QCP_CHECK(position.setParentAnchorY(raw, keepPixelPosition),
-                      "the position cannot take that parent anchor");
+            position.setParentAnchorY(raw, keepPixelPosition);
         });
     return *this;
 }

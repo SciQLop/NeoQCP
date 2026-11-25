@@ -179,9 +179,9 @@ New items go on `annotations`; call `setLayer()` to move one elsewhere.
 - `setLayer()` moves one object to another layer, by name or by handle.
 - `removeLayer()` deletes a layer. Its objects fall onto the layer below, they are not deleted.
 
-`addLayer()`, `moveLayer()` and `removeLayer()` return `false` when a name or layer is wrong.
-Like every function that answers something, they are marked `[[nodiscard]]`: read the answer, or
-let the compiler flag the call.
+`addLayer()` creates the layer and hands it back; `moveLayer()` and `removeLayer()` only do their
+work. A wrong name or layer is reported as misuse, and `layer()` or `layerCount()` tells what
+happened.
 
 Graph lines, fills and scatter symbols are drawn on the GPU.
 On screen, they are composited on top of everything painted on the same layer.

@@ -98,8 +98,7 @@ static QWidget* createSpansTab()
     for (int i = 0; i < plot->itemCount(); ++i) {
         QCPItem* item = plot->item(i);
         QObject::connect(item, &QCPItem::deleteRequested, plot, [plot, item]() {
-            QCP_CHECK(plot->removeItem(QCPHandle<QCPItem>(item)),
-                      "the manual test cannot build its plot");
+            plot->removeItem(QCPHandle<QCPItem>(item));
             plot->replot();
         });
     }
@@ -163,8 +162,7 @@ static QWidget* createSpansTab()
                 item = s;
             }
             QObject::connect(item, &QCPItem::deleteRequested, plot, [plot, item]() {
-                QCP_CHECK(plot->removeItem(QCPHandle<QCPItem>(item)),
-                          "the manual test cannot build its plot");
+                plot->removeItem(QCPHandle<QCPItem>(item));
                 plot->replot();
             });
             return item;
@@ -285,8 +283,7 @@ static QWidget* createColorMapTab()
     cm->setGapThreshold(3.0);
 
     auto* scale = new QCPColorScale(plot);
-    QCP_CHECK(plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale)),
-              "the manual test cannot build its plot");
+    plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale));
     cm->setColorScale(QCPHandle<QCPColorScale>(scale));
 
     QCPColorGradient gradient(QCPColorGradient::gpJet);
@@ -320,8 +317,7 @@ static QWidget* createContourTab()
     cm->setData(std::vector(x), std::vector(y), std::vector(z));
 
     auto* scale = new QCPColorScale(plot);
-    QCP_CHECK(plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale)),
-              "the manual test cannot build its plot");
+    plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale));
     cm->setColorScale(QCPHandle<QCPColorScale>(scale));
     cm->setGradient(QCPColorGradient(QCPColorGradient::gpJet));
     cm->rescaleDataRange(true);
@@ -384,8 +380,7 @@ static QWidget* createColorMapLogTab()
 
     // Color scale with log-Z
     auto* scale = new QCPColorScale(plot);
-    QCP_CHECK(plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale)),
-              "the manual test cannot build its plot");
+    plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale));
     scale->setDataScale(QCPScale::log());
     scale->axis()->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
     cm->setColorScale(QCPHandle<QCPColorScale>(scale));
@@ -444,8 +439,7 @@ static QWidget* createColorMapVariableYTab()
     plot->xAxis->setLabel("Time (s)");
 
     auto* scale = new QCPColorScale(plot);
-    QCP_CHECK(plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale)),
-              "the manual test cannot build its plot");
+    plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale));
     cm->setColorScale(QCPHandle<QCPColorScale>(scale));
 
     QCPColorGradient gradient(QCPColorGradient::gpJet);
@@ -897,8 +891,7 @@ static QWidget* createRealtimeColorMapTab()
     cm->setGapThreshold(0);
 
     auto* scale = new QCPColorScale(plot);
-    QCP_CHECK(plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale)),
-              "the manual test cannot build its plot");
+    plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale));
     cm->setColorScale(QCPHandle<QCPColorScale>(scale));
     cm->setDataRange(QCPRange(-1, 1));
 
@@ -1081,8 +1074,7 @@ static QWidget* createHistogram2DTab()
     hist->setColumnNormalized(true);
 
     auto* scale = new QCPColorScale(plot);
-    QCP_CHECK(plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale)),
-              "the manual test cannot build its plot");
+    plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale));
     hist->setColorScale(QCPHandle<QCPColorScale>(scale));
 
     QCPColorGradient grad(QCPColorGradient::gpJet);
@@ -1127,8 +1119,7 @@ static QWidget* createHistogram2DLogTab()
     plot->yAxis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
 
     auto* scale = new QCPColorScale(plot);
-    QCP_CHECK(plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale)),
-              "the manual test cannot build its plot");
+    plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale));
     hist->setColorScale(QCPHandle<QCPColorScale>(scale));
 
     QCPColorGradient gradient(QCPColorGradient::gpHot);
@@ -1323,8 +1314,7 @@ static QWidget* createDualYAxisTab()
     cm->setName("Spectrogram");
 
     auto* scale = new QCPColorScale(plot);
-    QCP_CHECK(plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale)),
-              "the manual test cannot build its plot");
+    plot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale));
     scale->setDataScale(QCPScale::log());
     scale->axis()->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
     cm->setColorScale(QCPHandle<QCPColorScale>(scale));
@@ -1387,8 +1377,7 @@ static QWidget* createBusyIndicatorTab()
         mg->setComponentNames({"Vx", "Vy", "Vz"});
         mg->setComponentColors({QColor("#2ecc71"), QColor("#e67e22"), QColor("#9b59b6")});
     }
-    QCP_CHECK(mg->addToLegend(),
-              "the manual test cannot build its plot");
+    mg->addToLegend();
     plot->rescaleAxes();
     plot->replot();
     splitter->addWidget(plot);
@@ -1483,10 +1472,9 @@ static QWidget* createLatexTab()
     // labels, the legend, the title, and text items. Only `$...$` spans are
     // typeset, so the plain strings here are drawn exactly as they always were.
     plot->plotLayout()->insertRow(0);
-    QCP_CHECK(plot->plotLayout()->addElement(
+    plot->plotLayout()->addElement(
         0, 0, std::make_unique<QCPTextElement>(plot, "Wave power $P(f) \\propto f^{-5/3}$",
-                                               QFont("sans", 13, QFont::Bold))),
-    "the manual test cannot build its plot");
+                                               QFont("sans", 13, QFont::Bold)));
 
     const int n = 400;
     QVector<double> x(n), y(n), y2(n);

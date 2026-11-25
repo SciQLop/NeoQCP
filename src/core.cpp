@@ -590,16 +590,13 @@ void deleteHoldingReports(QCustomPlot* plot, QCPItem* item)
 QCPAxisRect* QCustomPlot::createAxisRect()
 {
     auto* rect = new QCPAxisRect(this, true);
-    QCP_CHECK(rect->setLayer(QLatin1String("background")),
-              "the axis rect cannot join the background layer");
+    rect->setLayer(QLatin1String("background"));
     for (QCPAxis::AxisType type :
          { QCPAxis::atBottom, QCPAxis::atLeft, QCPAxis::atTop, QCPAxis::atRight })
     {
         QCPAxis* axis = rect->axis(type).get();
-        QCP_CHECK(axis->setLayer(QLatin1String("axes")),
-                  "the axis cannot join the axes layer");
-        QCP_CHECK(axis->grid()->setLayer(QLatin1String("grid")),
-                  "the grid cannot join the grid layer");
+        axis->setLayer(QLatin1String("axes"));
+        axis->grid()->setLayer(QLatin1String("grid"));
         if (mTheme)
             applyThemeToAxis(axis);
     }
@@ -670,7 +667,7 @@ QCustomPlot::QCustomPlot(QWidget* parent)
     mLayers.append(new QCPLayer(this, QLatin1String("legend")));
     mLayers.append(new QCPLayer(this, QLatin1String("overlay")));
     updateLayerIndices();
-    QCP_CHECK(setCurrentLayer(QLatin1String("main")), "the current layer cannot be main");
+    setCurrentLayer(QLatin1String("main"));
     layer(QLatin1String("overlay"))->setMode(QCPLayer::lmBuffered);
     layer(QLatin1String("main"))->setMode(QCPLayer::lmBuffered);
     layer(QLatin1String("annotations"))->setMode(QCPLayer::lmBuffered);
@@ -678,23 +675,20 @@ QCustomPlot::QCustomPlot(QWidget* parent)
     // create initial layout, axis rect and legend:
     createPlotLayout();
     QCPAxisRect* defaultAxisRect = createAxisRect();
-    QCP_CHECK(mPlotLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(defaultAxisRect)),
-              "the layout refuses its axis rect");
+    mPlotLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(defaultAxisRect));
     xAxis = defaultAxisRect->axis(QCPAxis::atBottom);
     yAxis = defaultAxisRect->axis(QCPAxis::atLeft);
     xAxis2 = defaultAxisRect->axis(QCPAxis::atTop);
     yAxis2 = defaultAxisRect->axis(QCPAxis::atRight);
     legend = new QCPLegend;
     legend->setVisible(false);
-    QCP_CHECK(defaultAxisRect->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend),
-                                                         Qt::AlignRight | Qt::AlignTop),
-              "the inset refuses its legend");
-    QCP_CHECK(legend->setLayer(QLatin1String("legend")), "the legend cannot join the legend layer");
+    defaultAxisRect->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend),
+    Qt::AlignRight | Qt::AlignTop);
+    legend->setLayer(QLatin1String("legend"));
 
     // create selection rect instance:
     mSelectionRect = new QCPSelectionRect(this);
-    QCP_CHECK(mSelectionRect->setLayer(QLatin1String("overlay")),
-              "the selection rect cannot join the overlay layer");
+    mSelectionRect->setLayer(QLatin1String("overlay"));
 
     adoptWidgetViewport(); // needs to be called after mPlotLayout has been created
 
@@ -789,8 +783,7 @@ void QCustomPlot::createPlotLayout()
         this); // important because if parent is QWidget, QCPLayout::sizeConstraintsChanged will
                // call QWidget::updateGeometry
     if (layer(QLatin1String("main")))
-        QCP_CHECK(mPlotLayout->setLayer(QLatin1String("main")),
-                  "the layout cannot join the main layer");
+        mPlotLayout->setLayer(QLatin1String("main"));
     mPlotLayout->setOuterRect(mViewport);
 }
 
@@ -1004,16 +997,14 @@ QCPHandle<QCPOverlay> QCustomPlot::overlay()
         const QCPEmissionScope scope(this);
         QCPLayer* notifLayer = layer(QLatin1String("notification"));
         if (!notifLayer) {
-            QCP_CHECK(addLayer(QLatin1String("notification")),
-                      "the plot cannot make its notification layer");
+            addLayer(QLatin1String("notification"));
             notifLayer = layer(QLatin1String("notification"));
         }
         notifLayer->setMode(QCPLayer::lmBuffered);
         setupPaintBuffers();
 
         mOverlay = new QCPOverlay(this);
-        QCP_CHECK(mOverlay->setLayer(QCPHandle<QCPLayer>(notifLayer)),
-                  "the overlay cannot join the notification layer");
+        mOverlay->setLayer(QCPHandle<QCPLayer>(notifLayer));
         return QCPHandle<QCPOverlay>(mOverlay.data()); // made before the scope delivers
     }
     return QCPHandle<QCPOverlay>(mOverlay.data());
@@ -1798,19 +1789,19 @@ qcp::HandleFor<QCPPlottable> QCustomPlot::plottable()
 
   \see clearPlottables
 */
-bool QCustomPlot::removePlottable(const QCPHandle<QCPPlottable>& plottable)
+void QCustomPlot::removePlottable(const QCPHandle<QCPPlottable>& plottable)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
-    QCP_CHECK_OR_RETURN(!plottable.isUnset(), "no plottable given", false);
-    QCP_CHECK_OR_RETURN(plottable, "the plottable handle is dead", false);
+    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
+    QCP_CHECK_OR_RETURN(!plottable.isUnset(), "no plottable given");
+    QCP_CHECK_OR_RETURN(plottable, "the plottable handle is dead");
     if (!mPlottables.contains(plottable.get()))
     {
         qDebug() << Q_FUNC_INFO
                  << "plottable not in list:" << reinterpret_cast<quintptr>(plottable.get());
-        return false;
+        return;
     }
     deletePlottable(plottable.get());
-    return true;
+    return;
 }
 
 namespace
@@ -1847,7 +1838,7 @@ bool QCustomPlot::detach(QCPPlottable* plottable)
     for (QCPLegend* legend : findChildren<QCPLegend*>())
         if (legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable)))
             QCP_CHECK(plottable->removeFromLegend(QCPHandle<QCPLegend>(legend)),
-                      "the plottable cannot leave a legend that holds it");
+                      "the plottable cannot leave the legend it is in");
     // A tracer keeps the graph it follows as a QPointer: the taken graph outlives the take, so the
     // pointer would stay valid while the graph is no longer in this plot.
     for (QCPItem* item : std::as_const(mItems))
@@ -1860,7 +1851,7 @@ bool QCustomPlot::detach(QCPPlottable* plottable)
             bars && bars->dataPlottable().get() == plottable)
             bars->detachDataPlottable();
     const QPointer<QCPPlottableGroup> group = unlistPlottable(plottable);
-    QCP_CHECK(plottable->moveToLayer(nullptr, false), "the plottable cannot leave its layer");
+    plottable->moveToLayer(nullptr, false);
     plottable->setParentLayerable(nullptr);
     forgetSystemOf(plottable);
     plottable->didLeavePlot();
@@ -1958,8 +1949,7 @@ bool QCustomPlot::adoptPlottable(QCPPlottable* plottable, QCPCoordinateSystem* s
     if (const auto* rect = qobject_cast<QCPAxisRect*>(area))
         if (QCPLayer* own = rect->ownDataLayer();
             own && isDefaultOrInsetDataLayer(plottable->layer(), false))
-            QCP_CHECK(plottable->setLayer(QCPHandle<QCPLayer>(own)),
-                      "the plottable cannot join its area's data layer");
+            plottable->setLayer(QCPHandle<QCPLayer>(own));
     return true;
 }
 
@@ -1990,8 +1980,7 @@ void QCustomPlot::followAreaLayer(QCPLayerable* object, const QCPArea* area)
     else if (!isDefaultOrInsetDataLayer(object->layer(), item))
         return;
     if (target && target != object->layer())
-        QCP_CHECK(object->setLayer(QCPHandle<QCPLayer>(target)),
-                  "the object cannot follow its area to that layer");
+        object->setLayer(QCPHandle<QCPLayer>(target));
 }
 
 /*! \internal
@@ -2033,22 +2022,18 @@ void QCustomPlot::cutAnchorLinks(QCPItem* item)
     for (QCPItemPosition* position : item->positionsRaw())
     {
         if (elsewhere(position->parentAnchorXRaw()))
-            QCP_CHECK(position->setParentAnchorX(nullptr, true),
-                      "a position cannot let go of another item's anchor");
+            position->setParentAnchorX(nullptr, true);
         if (elsewhere(position->parentAnchorYRaw()))
-            QCP_CHECK(position->setParentAnchorY(nullptr, true),
-                      "a position cannot let go of another item's anchor");
+            position->setParentAnchorY(nullptr, true);
     }
     for (QCPItemAnchor* anchor : item->anchorsRaw())
     {
         for (QCPItemPosition* child : anchor->mChildrenX.values())
             if (elsewhere(child))
-                QCP_CHECK(child->setParentAnchorX(nullptr, true),
-                          "a position cannot let go of another item's anchor");
+                child->setParentAnchorX(nullptr, true);
         for (QCPItemPosition* child : anchor->mChildrenY.values())
             if (elsewhere(child))
-                QCP_CHECK(child->setParentAnchorY(nullptr, true),
-                          "a position cannot let go of another item's anchor");
+                child->setParentAnchorY(nullptr, true);
     }
 }
 
@@ -2068,7 +2053,7 @@ bool QCustomPlot::detach(QCPItem* item)
     mItems.removeOne(item);
     item->mRegisteredPlot = nullptr;
     item->setClipAxisRect(nullptr);
-    QCP_CHECK(item->moveToLayer(nullptr, false), "the item cannot leave its layer");
+    item->moveToLayer(nullptr, false);
     item->setParentLayerable(nullptr);
     for (QCPItemPosition* position : item->mPositions)
     {
@@ -2144,8 +2129,7 @@ bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
         return false;
     // An inset draws above its parent, its items included.
     if (QCPLayer* own = rect ? rect->ownDataLayer() : nullptr)
-        QCP_CHECK(item->setLayer(QCPHandle<QCPLayer>(own)),
-                  "the item cannot join its inset's data layer");
+        item->setLayer(QCPHandle<QCPLayer>(own));
     item->mRegisteredPlot = this;
     if (rect)
         // re-parents the layerable when the item clips
@@ -2191,7 +2175,7 @@ QPointer<QCPPlottableGroup> QCustomPlot::unlistPlottable(QCPPlottable* plottable
         group->detach(plottable, false);
     if (legend && legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable)))
         QCP_CHECK(plottable->removeFromLegend(QCPHandle<QCPLegend>(legend)),
-                  "the plottable cannot leave the plot's legend");
+                  "the plottable cannot leave the legend it is in");
     mGraphs.removeIf([plottable](const QCPGraph* graph) { return graph == plottable; });
     mPlottables.removeOne(plottable);
     return group;
@@ -2213,15 +2197,15 @@ void QCustomPlot::plottableDestroyed(QCPPlottable* plottable)
 
   Removes and deletes the plottable by its \a index.
 */
-bool QCustomPlot::removePlottable(int index)
+void QCustomPlot::removePlottable(int index)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
     if (index >= 0 && index < mPlottables.size())
         return removePlottable(QCPHandle<QCPPlottable>(mPlottables[index]));
     else
     {
         qDebug() << Q_FUNC_INFO << "index out of bounds:" << index;
-        return false;
+        return;
     }
 }
 
@@ -2252,15 +2236,15 @@ qcp::HandleFor<QCPPlottableGroup> QCustomPlot::addPlottableGroup(const QString& 
 
   Returns false if \a group isn't one of this plot's groups.
 */
-bool QCustomPlot::removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group)
+void QCustomPlot::removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
-    QCP_CHECK_OR_RETURN(!group.isUnset(), "no plottable group given", false);
-    QCP_CHECK_OR_RETURN(group, "the plottable group handle is dead", false);
+    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
+    QCP_CHECK_OR_RETURN(!group.isUnset(), "no plottable group given");
+    QCP_CHECK_OR_RETURN(group, "the plottable group handle is dead");
     if (!mPlottableGroups.contains(group.get()))
-        return false;
+        return;
     delete group.get();
-    return true;
+    return;
 }
 
 int QCustomPlot::clearPlottables()
@@ -2434,9 +2418,9 @@ QCPGraphOps<QCPGraph> QCustomPlot::addGraph(const QCPHandle<QCPAxis>& keyAxis,
 
   \see clearGraphs
 */
-bool QCustomPlot::removeGraph(const QCPHandle<QCPGraph>& graph)
+void QCustomPlot::removeGraph(const QCPHandle<QCPGraph>& graph)
 {
-    QCP_CHECK_OR_RETURN(!graph.isUnset(), "no graph given", false);
+    QCP_CHECK_OR_RETURN(!graph.isUnset(), "no graph given");
     return removePlottable(graph);
 }
 
@@ -2444,13 +2428,13 @@ bool QCustomPlot::removeGraph(const QCPHandle<QCPGraph>& graph)
 
   Removes and deletes the graph by its \a index.
 */
-bool QCustomPlot::removeGraph(int index)
+void QCustomPlot::removeGraph(int index)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
     if (index >= 0 && index < mGraphs.size())
         return removeGraph(QCPHandle<QCPGraph>(mGraphs[index]));
     else
-        return false;
+        return;
 }
 
 /*!
@@ -2468,8 +2452,7 @@ int QCustomPlot::clearGraphs()
     const QCPEmissionScope scope(this);
     int c = mGraphs.size();
     while (!mGraphs.isEmpty())
-        QCP_CHECK(removeGraph(QCPHandle<QCPGraph>(mGraphs.last())),
-                  "the plot cannot let go of a graph it holds");
+        removeGraph(QCPHandle<QCPGraph>(mGraphs.last()));
     return c;
 }
 
@@ -2548,11 +2531,11 @@ qcp::HandleFor<QCPItem> QCustomPlot::item() const
 
   \see clearItems
 */
-bool QCustomPlot::removeItem(const QCPHandle<QCPItem>& item)
+void QCustomPlot::removeItem(const QCPHandle<QCPItem>& item)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
-    QCP_CHECK_OR_RETURN(!item.isUnset(), "no item given", false);
-    QCP_CHECK_OR_RETURN(item, "the item handle is dead", false);
+    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
+    QCP_CHECK_OR_RETURN(!item.isUnset(), "no item given");
+    QCP_CHECK_OR_RETURN(item, "the item handle is dead");
     // One search, not contains() then removeOne();
     if (const qsizetype index = mItems.indexOf(item.get()); index >= 0)
     {
@@ -2561,12 +2544,12 @@ bool QCustomPlot::removeItem(const QCPHandle<QCPItem>& item)
         item->mRegisteredPlot = nullptr;
         ++mItemsEpoch;
         deleteHoldingReports(this, item.get());
-        return true;
+        return;
     }
     else
     {
         qDebug() << Q_FUNC_INFO << "item not in list:" << reinterpret_cast<quintptr>(item.get());
-        return false;
+        return;
     }
 }
 
@@ -2574,15 +2557,15 @@ bool QCustomPlot::removeItem(const QCPHandle<QCPItem>& item)
 
   Removes and deletes the item by its \a index.
 */
-bool QCustomPlot::removeItem(int index)
+void QCustomPlot::removeItem(int index)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
     if (index >= 0 && index < mItems.size())
         return removeItem(QCPHandle<QCPItem>(mItems[index]));
     else
     {
         qDebug() << Q_FUNC_INFO << "index out of bounds:" << index;
-        return false;
+        return;
     }
 }
 
@@ -2732,18 +2715,13 @@ QCPHandle<QCPLayer> QCustomPlot::currentLayer() const
 
   \see addLayer, moveLayer, removeLayer, QCPLayerable::setLayer
 */
-bool QCustomPlot::setCurrentLayer(const QString& name)
+void QCustomPlot::setCurrentLayer(const QString& name)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
     if (const QCPHandle<QCPLayer> newCurrentLayer = layer(name))
-    {
-        return setCurrentLayer(newCurrentLayer);
-    }
+        setCurrentLayer(newCurrentLayer);
     else
-    {
         qDebug() << Q_FUNC_INFO << "layer with name doesn't exist:" << name;
-        return false;
-    }
 }
 
 /*! \overload
@@ -2754,27 +2732,26 @@ bool QCustomPlot::setCurrentLayer(const QString& name)
 
   \see addLayer, moveLayer, removeLayer
 */
-bool QCustomPlot::setCurrentLayer(const QCPHandle<QCPLayer>& layer)
+void QCustomPlot::setCurrentLayer(const QCPHandle<QCPLayer>& layer)
 {
-    QCP_CHECK_OR_RETURN(layer.isUnset() || layer, "the layer handle is dead", false);
-    return setCurrentLayerRaw(layer.get());
+    QCP_CHECK_OR_RETURN(layer.isUnset() || layer, "the layer handle is dead");
+    setCurrentLayerRaw(layer.get());
 }
 
-bool QCustomPlot::setCurrentLayerRaw(QCPLayer* layer)
+void QCustomPlot::setCurrentLayerRaw(QCPLayer* layer)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
     if (!mLayers.contains(layer))
     {
         qDebug() << Q_FUNC_INFO
                  << "layer not a layer of this QCustomPlot:" << reinterpret_cast<quintptr>(layer);
-        return false;
+        return;
     }
 
     if (layer == mCurrentLayer)
-        return true;
+        return;
     mCurrentLayer = layer;
     qcpEmit(this, this, &QCustomPlot::currentLayerChanged, layer);
-    return true;
 }
 
 /*!
@@ -2848,19 +2825,19 @@ bool QCustomPlot::addLayer(const QString& name, const QCPHandle<QCPLayer>& other
 
   \see layer, addLayer, moveLayer
 */
-bool QCustomPlot::removeLayer(const QCPHandle<QCPLayer>& layer)
+void QCustomPlot::removeLayer(const QCPHandle<QCPLayer>& layer)
 {
     const QCPEmissionScope scope(this);
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
-    QCP_CHECK_OR_RETURN(!layer.isUnset(), "no layer given", false);
-    QCP_CHECK_OR_RETURN(layer, "the layer handle is dead", false);
+    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
+    QCP_CHECK_OR_RETURN(!layer.isUnset(), "no layer given");
+    QCP_CHECK_OR_RETURN(layer, "the layer handle is dead");
     QCPLayer* const removed = layer.get();
-    QCP_CHECK_OR_RETURN(mLayers.contains(removed), "the layer is not a layer of this plot", false);
-    QCP_CHECK_OR_RETURN(mLayers.size() >= 2, "can't remove the plot's last layer", false);
+    QCP_CHECK_OR_RETURN(mLayers.contains(removed), "the layer is not a layer of this plot");
+    QCP_CHECK_OR_RETURN(mLayers.size() >= 2, "can't remove the plot's last layer");
 
     unlistLayer(removed);
     delete removed;
-    return true;
+    return;
 }
 
 void QCustomPlot::unlistLayer(QCPLayer* layer)
@@ -2878,8 +2855,7 @@ void QCustomPlot::unlistLayer(QCPLayer* layer)
         if (isFirstLayer) // prepend in reverse order (such that relative order stays the same)
             std::reverse(children.begin(), children.end());
         for (QCPLayerable* child : children)
-            QCP_CHECK(child->moveToLayer(targetLayer, isFirstLayer),
-                      "a layerable cannot follow its layer to the one that takes over");
+            child->moveToLayer(targetLayer, isFirstLayer);
     }
 
     if (layer == mCurrentLayer)
@@ -5783,9 +5759,10 @@ bool QCustomPlot::registerPlottable(QCPPlottable* plottable)
 
     mPlottables.append(plottable);
     // possibly add plottable to legend:
-    if (mAutoAddPlottableToLegend && legend)
-        QCP_CHECK(plottable->addToLegend(QCPHandle<QCPLegend>(legend)),
-                  "the plottable cannot join the plot's legend");
+    if (mAutoAddPlottableToLegend && legend && plottable->legendAllowed())
+        QCP_CHECK(plottable->addToLegend(QCPHandle<QCPLegend>(legend))
+        || legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable)),
+                  "the plottable cannot join the legend");
     if (!plottable->layer()) // usually the layer is already set in the constructor of the plottable
                              // (via QCPLayerable constructor)
         plottable->setLayerRaw(mCurrentLayer.get());
@@ -5803,7 +5780,7 @@ bool QCustomPlot::registerJoinedPlottable(QCPPlottable* plottable)
         return false;
     plottable->mRegisteredPlot = this;
     if (auto* graph = qobject_cast<QCPGraph*>(plottable))
-        QCP_CHECK(registerGraph(graph), "the graph cannot join the plot's graph list");
+        QCP_CHECK(registerGraph(graph), "the plot cannot register a graph it made");
     // The scale it followed belonged to the plot it left: join the new rect's, as a fresh one does,
     // unless it chose a scale or none (followKeyAxisRectScale() then does nothing).
     if (auto* mapped = qobject_cast<QCPColorMapped*>(plottable);
@@ -5886,7 +5863,7 @@ bool QCustomPlot::registerItem(QCPItem* item)
     // is (a user who removed that layer keeps the current-layer default). An explicit setLayer
     // afterwards still moves them.
     if (const QCPHandle<QCPLayer> annotations = layer(QLatin1String("annotations")))
-        QCP_CHECK(item->setLayer(annotations), "the item cannot join the annotations layer");
+        item->setLayer(annotations);
     else if (!item->layer())
         item->setLayerRaw(mCurrentLayer.get());
     return true;
@@ -6196,8 +6173,7 @@ void removeObject(QCPPlottableGroup& group) { delete &group; }
 void removeObject(QCPAxis& axis)
 {
     if (QCPAxisRect* rect = axis.axisRect())
-        QCP_CHECK(rect->removeAxis(QCPHandle<QCPAxis>(&axis)),
-                  "the axis cannot leave the rect that holds it");
+        rect->removeAxis(QCPHandle<QCPAxis>(&axis));
     else
         delete &axis;
 }
@@ -6205,8 +6181,9 @@ void removeObject(QCPAxis& axis)
 void removeObject(QCPLayer& layer)
 {
     if (QCustomPlot* plot = layer.parentPlot())
-        QCP_CHECK(plot->removeLayer(QCPHandle<QCPLayer>(&layer)) || plot->layerCount() == 1,
-                  "the plot cannot remove a layer it holds");
+    {
+        plot->removeLayer(QCPHandle<QCPLayer>(&layer));
+    }
     else
         delete &layer;
 }
@@ -6219,7 +6196,7 @@ void removeObject(QCPLayoutElement& element)
     // The destructor gives up the plot itself (an area restores a drag's antialiasing there): only
     // the layout lets go of the element here.
     if (QCPLayout* layout = element.layout())
-        QCP_CHECK(layout->release(&element), "the layout cannot release an element it holds");
+        QCP_CHECK(layout->release(&element), "the layout cannot let the element go");
     delete &element;
 }
 } // namespace qcp::detail

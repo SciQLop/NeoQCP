@@ -193,9 +193,9 @@ public:
     void setType(PositionType type);
     void setTypeX(PositionType type);
     void setTypeY(PositionType type);
-    [[nodiscard]] bool setParentAnchor(QCPItemAnchor* parentAnchor, bool keepPixelPosition = false);
-    [[nodiscard]] bool setParentAnchorX(QCPItemAnchor* parentAnchor, bool keepPixelPosition = false);
-    [[nodiscard]] bool setParentAnchorY(QCPItemAnchor* parentAnchor, bool keepPixelPosition = false);
+    void setParentAnchor(QCPItemAnchor* parentAnchor, bool keepPixelPosition = false);
+    void setParentAnchorX(QCPItemAnchor* parentAnchor, bool keepPixelPosition = false);
+    void setParentAnchorY(QCPItemAnchor* parentAnchor, bool keepPixelPosition = false);
     void setCoords(double key, double value);
     void setCoords(const QPointF& pos);
     //! Names the two axes the plot-coordinate slots map through; two null axes unbind. A dead

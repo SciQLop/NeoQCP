@@ -45,26 +45,23 @@ AxisTag::AxisTag(QCPAxis *parentAxis) :
   // updated in AxisTag::updatePosition. the arrow "start" is simply set to have the "end" as parent
   // anchor. It is given a horizontal offset to the right, which results in a 15 pixel long arrow.
   mArrow = mAxis->parentPlot()->add<QCPItemLine>();
-  QCP_CHECK(mArrow->setLayer("overlay"), "the tag's arrow cannot join the overlay layer");
+  mArrow->setLayer("overlay");
   mArrow->setClipToAxisRect(false);
   mArrow->setHead(QCPLineEnding::esSpikeArrow);
-  QCP_CHECK(mArrow->end->setParentAnchor(mDummyTracer->position),
-            "the tag's arrow cannot hang on its tracer");
-  QCP_CHECK(mArrow->start->setParentAnchor(mArrow->end),
-            "the tag's arrow cannot hang on its own end");
+  mArrow->end->setParentAnchor(mDummyTracer->position);
+  mArrow->start->setParentAnchor(mArrow->end);
   mArrow->start->setCoords(15, 0);
   
   // The text label is anchored at the arrow start (tail) and has its "position" aligned at the
   // left, and vertically centered to the text label box.
   mLabel = mAxis->parentPlot()->add<QCPItemText>();
-  QCP_CHECK(mLabel->setLayer("overlay"), "the tag's label cannot join the overlay layer");
+  mLabel->setLayer("overlay");
   mLabel->setClipToAxisRect(false);
   mLabel->setPadding(QMargins(3, 0, 3, 0));
   mLabel->setBrush(QBrush(Qt::white));
   mLabel->setPen(QPen(Qt::blue));
   mLabel->setPositionAlignment(Qt::AlignLeft|Qt::AlignVCenter);
-  QCP_CHECK(mLabel->position->setParentAnchor(mArrow->start),
-            "the tag's label cannot hang on the arrow");
+  mLabel->position->setParentAnchor(mArrow->start);
 }
 
 AxisTag::~AxisTag()

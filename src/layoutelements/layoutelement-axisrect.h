@@ -263,16 +263,16 @@ public:
     // takes \a options' brushes, components and name. Lines on another rect's axes, or on systems
     // that cannot fill to each other, are misuse: one report and an empty handle. Defined in
     // axisrect-shortcuts.h, after the fill exists.
-    [[nodiscard]] QCPPlottableOps<QCPFillBetween, void> fillBetween(const QCPHandle<QCPGraph>& first,
+    QCPPlottableOps<QCPFillBetween, void> fillBetween(const QCPHandle<QCPGraph>& first,
                                                       const QCPHandle<QCPGraph>& second,
                                                       const QCPFillOptions& options = { });
     // A text item at \a at, in whatever space \a at names, carrying \a text and \a style.
-    [[nodiscard]] QCPItemTextOps<QCPItemText, void> text(QCP::Position at, const QString& text,
+    QCPItemTextOps<QCPItemText, void> text(QCP::Position at, const QString& text,
                                            const QCPTextStyle& style = { });
     // The text at \a at joined to \a target by a connector, each end in its own space: one
     // annotation item, styled by \a options. Defined in axisrect-shortcuts.h, after the item
     // exists.
-    [[nodiscard]] QCPItemOps<QCPItemAnnotation, void> annotation(QCP::Position target, QCP::Position at,
+    QCPItemOps<QCPItemAnnotation, void> annotation(QCP::Position target, QCP::Position at,
                                                    const QString& text,
                                                    const QCPAnnotationOptions& options = { });
     // The built-in ellipse item between the corners \a a and \a b, each in its own space.
@@ -281,7 +281,7 @@ public:
     // The zoom indicator of \a inset: the box its ranges cover in this rect, and the connectors
     // that join the box to the inset's corners. A rect that is not an inset of this one is misuse:
     // one report and an empty handle. Defined in axisrect-shortcuts.h.
-    [[nodiscard]] QCPItemOps<QCPItemZoomIndicator, void> zoomIndicator(const QCPHandle<QCPAxisRect>& inset,
+    QCPItemOps<QCPItemZoomIndicator, void> zoomIndicator(const QCPHandle<QCPAxisRect>& inset,
                                                          const QCPShapeOptions& options = { });
 
     // A colour map of \a z over the grid of \a x and \a y, in one call: the ranges go through
@@ -300,9 +300,9 @@ public:
     QCPColorMap2Ops<QCPColorMap2, void> colorMap(const X& x, const Y& y, const Z& z,
                                                  const QCPColorMapOptions& options = { });
 
-    [[nodiscard]] qcp::HandleFor<QCPAxis> addAxis(QCPAxis::AxisType type);
-    [[nodiscard]] QList<qcp::HandleFor<QCPAxis>> addAxes(QCPAxis::AxisTypes types);
-    [[nodiscard]] bool removeAxis(const QCPHandle<QCPAxis>& axis);
+    qcp::HandleFor<QCPAxis> addAxis(QCPAxis::AxisType type);
+    QList<qcp::HandleFor<QCPAxis>> addAxes(QCPAxis::AxisTypes types);
+    void removeAxis(const QCPHandle<QCPAxis>& axis);
 
     void zoom(const QRectF& pixelRect);
     void zoom(const QRectF& pixelRect, const QList<QCPHandle<QCPAxis>>& affectedAxes);
@@ -346,7 +346,7 @@ public:
     //! A new rect drawn inside this one, its data rect placed at \a axisRatio of this rect's data
     //! rect ((0, 0) top left), with its own four axes, drawn above everything of this rect. It
     //! follows this rect and goes with it.
-    [[nodiscard]] QCPAxisRectOps<QCPAxisRect> addInset(const QRectF& axisRatio);
+    QCPAxisRectOps<QCPAxisRect> addInset(const QRectF& axisRatio);
 
     //! Whether addInset() made this rect (it has layers of its own and is not a cell of a grid).
     [[nodiscard]] bool isInset() const { return mIsInset; }

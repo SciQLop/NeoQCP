@@ -986,19 +986,18 @@ void QCPGraph::decorationsChanged()
     linesChanged();
 }
 
-bool QCPGraph::setFill(Fill fill)
+void QCPGraph::setFill(Fill fill)
 {
     if (!isValidColumn(fill.owner))
-        return false;
+        return;
     clearComponentFill(fill.owner);
     mFills.append(std::move(fill));
     decorationsChanged();
-    return true;
 }
 
-bool QCPGraph::setComponentFill(int owner, double value, const QBrush& brush)
+void QCPGraph::setComponentFill(int owner, double value, const QBrush& brush)
 {
-    return setFill({owner, value, brush});
+    setFill({owner, value, brush});
 }
 
 void QCPGraph::setComponentFillBrush(int owner, const QBrush& brush)
@@ -1052,12 +1051,12 @@ QBrush QCPGraph::fillRunBrush(const Fill& fill, bool selected) const
     return QBrush(QColor(base.red(), base.green(), base.blue(), unselected.color().alpha()));
 }
 
-bool QCPGraph::setComponentErrorBars(int value, int lower, int upper, double capWidthPx,
-                                          std::optional<QPen> pen)
+void QCPGraph::setComponentErrorBars(int value, int lower, int upper, double capWidthPx,
+                                     std::optional<QPen> pen)
 {
     if (!isValidColumn(value) || !isValidColumn(lower) || !isValidColumn(upper)
         || lower == upper || value == lower || value == upper)
-        return false;
+        return;
     // Hiding a bound signals componentVisibilityChanged: deliver it once this graph is done, so a
     // slot may delete it.
     const QCPEmissionScope scope(mParentPlot);
@@ -1066,7 +1065,6 @@ bool QCPGraph::setComponentErrorBars(int value, int lower, int upper, double cap
     hideErrorBound(lower);
     hideErrorBound(upper);
     decorationsChanged();
-    return true;
 }
 
 void QCPGraph::clearComponentErrorBars(int value)
@@ -1219,8 +1217,7 @@ void QCPGraph::applyBrushToComponent(int index, const QBrush& brush)
     else if (componentFill(index))
         setComponentFillBrush(index, brush);
     else
-        QCP_CHECK(setComponentFill(index, 0.0, brush),
-                  "the graph cannot give a component fill a colour");
+        setComponentFill(index, 0.0, brush);
 }
 
 // A staged source is what the values will colour once the swap lands.

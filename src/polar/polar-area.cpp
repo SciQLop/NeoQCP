@@ -72,7 +72,7 @@ QCPPolarArea::QCPPolarArea(QCustomPlot* parentPlot)
     // plot gives the disc more room instead of the labels more margin.
     setMinimumMargins(QMargins(30, 30, 30, 30));
 
-    QCP_CHECK(addRadialAxis(), "the polar area cannot make its radial axis");
+    addRadialAxis();
     mGrid->setRadialAxis(radialAxis());
 }
 
@@ -207,11 +207,11 @@ QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(
 /*!
   Removes the given radial axis from this area and deletes it. Returns whether it was found.
 */
-bool QCPPolarArea::removeRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axisHandle)
+void QCPPolarArea::removeRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axisHandle)
 {
-    QCP_CHECK_OR_RETURN(!axisHandle.isUnset(), "no radial axis given", false);
-    QCP_CHECK_OR_RETURN(axisHandle, "the radial axis handle is dead", false);
-    return removeRadialAxisRaw(axisHandle.get());
+    QCP_CHECK_OR_RETURN(!axisHandle.isUnset(), "no radial axis given");
+    QCP_CHECK_OR_RETURN(axisHandle, "the radial axis handle is dead");
+    removeRadialAxisRaw(axisHandle.get());
 }
 
 bool QCPPolarArea::removeRadialAxisRaw(QCPPolarAxisRadial* axis)
@@ -356,8 +356,7 @@ void QCPPolarArea::parentPlotInitialized(QCustomPlot* parentPlot)
             part->initializeParentPlot(parentPlot);
         if (!part->layer())
             if (const QCPHandle<QCPLayer> current = parentPlot->currentLayer(); current)
-                QCP_CHECK(part->setLayer(current),
-                          "a polar area part cannot join the plot's current layer");
+                part->setLayer(current);
     }
 }
 

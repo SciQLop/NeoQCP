@@ -44,7 +44,7 @@ public:
 
     [[nodiscard]] QList<QCPPlottableOps<QCPPlottable>> members() const;
     //! False for a null plottable or one of another QCustomPlot. A member of another group moves.
-    [[nodiscard]] bool addMember(const QCPHandle<QCPPlottable>& plottable);
+    void addMember(const QCPHandle<QCPPlottable>& plottable);
     void removeMember(const QCPHandle<QCPPlottable>& plottable);
 
     //! True when any member is shown (for a QCPGraph: visible with a visible component).
@@ -130,13 +130,7 @@ public:
     template <typename P>
     Ret addMember(const QCPHandle<P>& member)
     {
-        return this->apply(
-            [&](T& g)
-            {
-                // The class setter names a refusal; the chain goes on.
-                if (!g.addMember(QCPHandle<QCPPlottable>(member)))
-                    return;
-            });
+        return this->apply([&](T& g) { g.addMember(QCPHandle<QCPPlottable>(member)); });
     }
     template <typename P>
     Ret removeMember(const QCPHandle<P>& member)

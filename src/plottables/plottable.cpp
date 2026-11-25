@@ -1507,9 +1507,11 @@ bool QCPPlottable::doRemoveFromLegend(QCPLegend* legend) const
 
     if (QCPPlottableLegendItem* lip
         = legend->itemWithPlottable(QCPHandle<QCPPlottable>(const_cast<QCPPlottable*>(this))))
-        return legend->removeItem(QCPHandle<QCPLegendItem>(lip));
-    else
-        return false;
+    {
+        legend->removeItem(QCPHandle<QCPLegendItem>(lip));
+        return true;
+    }
+    return false;
 }
 
 /*! \overload
@@ -1786,7 +1788,7 @@ void setLayer(QCPLayerable& layerable, const QString& layerName)
 {
     QCustomPlot* plot = layerable.parentPlot();
     QCP_CHECK_OR_RETURN(plot && plot->layer(layerName), "no layer of that name in the plot");
-    QCP_CHECK(layerable.setLayer(layerName), "the layerable cannot join the layer it was given");
+    layerable.setLayer(layerName);
 }
 
 void setAxes(QCPPlottable& plottable, const QCPHandle<QCPAxis>& keyAxis,

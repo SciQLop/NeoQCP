@@ -22,8 +22,7 @@ public:
     LabelLayer(QCustomPlot* plot, QCPIntervals* owner, QCPLayer* layer)
         : QCPLayerable(plot), mOwner(owner)
     {
-        QCP_CHECK(setLayer(QCPHandle<QCPLayer>(layer)),
-                  "the label layer cannot take the layer it was made for");
+        setLayer(QCPHandle<QCPLayer>(layer));
         setParentLayerable(owner);
     }
 
@@ -115,8 +114,7 @@ QCPIntervals::QCPIntervals(QCPLaneLayout* layout, QCP::Capabilities required)
     // Keep the label layerable one layer above wherever this plottable itself moves to.
     connect(this, &QCPLayerable::layerChanged, this, [this](QCPLayer* newLayer) {
         if (newLayer && mLabelLayer)
-            QCP_CHECK(mLabelLayer->setLayer(QCPHandle<QCPLayer>(layerAbove(mParentPlot, newLayer))),
-                      "the label layer cannot follow its plottable");
+            mLabelLayer->setLayer(QCPHandle<QCPLayer>(layerAbove(mParentPlot, newLayer)));
     });
 }
 
@@ -318,8 +316,12 @@ bool QCPIntervals::doRemoveFromLegend(QCPLegend* legend) const
     if (!legend)
         return false;
     for (int i = 0; i < legend->itemCount(); ++i)
-        if (auto* item = qobject_cast<QCPIntervalsLegendItem*>(legend->item(i)); item && item->intervals() == this)
-            return legend->removeItem(QCPHandle<QCPLegendItem>(item));
+        if (auto* item = qobject_cast<QCPIntervalsLegendItem*>(legend->item(i));
+            item && item->intervals() == this)
+        {
+            legend->removeItem(QCPHandle<QCPLegendItem>(item));
+            return true;
+        }
     // A plain row for this plottable (a group's, say) still names it: the base finds that one.
     return QCPPlottable::doRemoveFromLegend(legend);
 }

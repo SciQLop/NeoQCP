@@ -303,10 +303,10 @@ public:
     void rescaleAxes(bool onlyEnlarge = false) const;
     void rescaleKeyAxis(bool onlyEnlarge = false) const;
     void rescaleValueAxis(bool onlyEnlarge = false, bool inKeyRange = false) const;
-    [[nodiscard]] bool addToLegend(const QCPHandle<QCPLegend>& legend);
-    [[nodiscard]] bool addToLegend();
-    [[nodiscard]] bool removeFromLegend(const QCPHandle<QCPLegend>& legend) const;
-    [[nodiscard]] bool removeFromLegend() const;
+    bool addToLegend(const QCPHandle<QCPLegend>& legend);
+    bool addToLegend();
+    bool removeFromLegend(const QCPHandle<QCPLegend>& legend) const;
+    bool removeFromLegend() const;
 
     // A grouped plottable has no legend row of its own: its group has one (QCPPlottableGroup).
     //! The group whose members include it; out of line, where QCPPlottableGroup is complete.

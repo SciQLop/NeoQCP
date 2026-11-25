@@ -109,7 +109,7 @@ struct Construct<T>
 template <>
 struct Construct<QCPBarsGroup>
 {
-    [[nodiscard]] static HandleFor<QCPBarsGroup> make(QCustomPlot& plot)
+    static HandleFor<QCPBarsGroup> make(QCustomPlot& plot)
     {
         using Handle = HandleFor<QCPBarsGroup>;
         if (!detail::plotIsUsable(plot))
@@ -122,7 +122,7 @@ struct Construct<QCPBarsGroup>
 template <>
 struct Construct<QCPPlottableGroup>
 {
-    [[nodiscard]] static HandleFor<QCPPlottableGroup> make(QCustomPlot& plot, const QString& name)
+    static HandleFor<QCPPlottableGroup> make(QCustomPlot& plot, const QString& name)
     {
         using Handle = HandleFor<QCPPlottableGroup>;
         if (!detail::plotIsUsable(plot))

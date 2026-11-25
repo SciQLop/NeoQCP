@@ -180,31 +180,25 @@ void MainWindow::setupItemTracerTest(QCustomPlot *customPlot)
   QCPItemText *vtext = customPlot->add<QCPItemText>();
   vtext->setText("Height");
   vtext->setPositionAlignment(Qt::AlignVCenter|Qt::AlignRight);
-  QCP_CHECK(vtext->position->setParentAnchorY(graphTracer->position),
-            "the manual test cannot build its plot");
+  vtext->position->setParentAnchorY(graphTracer->position);
   vtext->position->setTypeX(QCPItemPosition::ptAxisRectRatio);
   vtext->position->setCoords(1, 0);
   vtext->setPen(QPen());
 
   QCPItemCurve *curve = customPlot->add<QCPItemCurve>();
-  QCP_CHECK(curve->start->setParentAnchor(text->bottom),
-            "the manual test cannot build its plot");
-  QCP_CHECK(curve->startDir->setParentAnchor(curve->start),
-            "the manual test cannot build its plot");
+  curve->start->setParentAnchor(text->bottom);
+  curve->startDir->setParentAnchor(curve->start);
   curve->startDir->setCoords(0, 100);
-  QCP_CHECK(curve->end->setParentAnchor(tracerTestTracer->position),
-            "the manual test cannot build its plot");
+  curve->end->setParentAnchor(tracerTestTracer->position);
   curve->end->setCoords(0, -5);
-  QCP_CHECK(curve->endDir->setParentAnchor(curve->end),
-            "the manual test cannot build its plot");
+  curve->endDir->setParentAnchor(curve->end);
   curve->endDir->setCoords(0, -100);
   curve->setHead(QCPLineEnding::esSpikeArrow);
 }
 
 void MainWindow::setupGraphTest(QCustomPlot *customPlot)
 {
-  QCP_CHECK(customPlot->addGraph(),
-            "the manual test cannot build its plot");
+  customPlot->addGraph();
 
   int n = 10e6;
   QElapsedTimer t;
@@ -243,8 +237,7 @@ void MainWindow::setupExportTest(QCustomPlot *customPlot)
       x[i] = i;
       y[i] = qSin(i/2.0)+penWidth;
     }
-    QCP_CHECK(customPlot->addGraph(),
-              "the manual test cannot build its plot");
+    customPlot->addGraph();
     customPlot->graph()->setData(x, y);
     customPlot->graph()->setPen(QPen(Qt::blue, penWidth));
   }
@@ -255,8 +248,7 @@ void MainWindow::setupExportTest(QCustomPlot *customPlot)
   qDebug() << customPlot->savePng(dir.filePath("exportTest_2x.png"), 500, 400, 2);
   qDebug() << customPlot->saveJpg(dir.filePath("exportTest_1x.jpg"), 500, 400);
   qDebug() << customPlot->saveJpg(dir.filePath("exportTest_2x.jpg"), 500, 400, 2);
-  QCP_CHECK(customPlot->clearPlottables(),
-            "the manual test cannot build its plot");
+  customPlot->clearPlottables();
   
   // test floating-point precision of vectorized (pdf) export:
   QCPGraph *graph = customPlot->addGraph();
@@ -278,12 +270,10 @@ void MainWindow::setupExportTest(QCustomPlot *customPlot)
   qDebug() << customPlot->savePng(dir.filePath("float-precision-raster1x.png"), 500, 400);
   qDebug() << customPlot->savePng(dir.filePath("float-precision-raster5x.png"), 500, 400, 5);
   qDebug() << customPlot->savePdf(dir.filePath("float-precision-vector.pdf"), 500, 400);
-  QCP_CHECK(customPlot->clearPlottables(),
-            "the manual test cannot build its plot");
+  customPlot->clearPlottables();
   
   // test transparent/colored background:
-  QCP_CHECK(customPlot->addGraph(),
-            "the manual test cannot build its plot");
+  customPlot->addGraph();
   x.clear();
   y.clear();
   for (int i=0; i<100; ++i)
@@ -299,8 +289,7 @@ void MainWindow::setupExportTest(QCustomPlot *customPlot)
   customPlot->setBackground(QColor(100, 100, 155));
   qDebug() << customPlot->savePng(dir.filePath("exportTest_bg_color.png"), 500, 400);
   qDebug() << customPlot->savePdf(dir.filePath("exportTest_bg_color.pdf"), 500, 400, QCP::epNoCosmetic);
-  QCP_CHECK(customPlot->clearPlottables(),
-            "the manual test cannot build its plot");
+  customPlot->clearPlottables();
   
   QTimer::singleShot(100, qApp, SLOT(quit()));
 }
@@ -308,13 +297,11 @@ void MainWindow::setupExportTest(QCustomPlot *customPlot)
 void MainWindow::setupExportMapTest(QCustomPlot *customPlot)
 {
   QCPColorScale *s = new QCPColorScale(customPlot);
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(s)),
-            "the manual test cannot build its plot");
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(s));
   s->setDataRange(QCPRange(0, 10));
   s->setGradient(QCPColorGradient::gpPolar);
-QCP_CHECK(  QCPAlignmentGroup::create({QCPHandle<QCPLayoutElement>(s), mCustomPlot->axisRect()},
-                            QCP::msBottom|QCP::msTop),
-  "the manual test cannot build its plot");
+  QCPAlignmentGroup::create({QCPHandle<QCPLayoutElement>(s), mCustomPlot->axisRect()},
+                            QCP::msBottom|QCP::msTop);
   
   QCPColorMap *m = customPlot->add<QCPColorMap>().get();
   m->data()->setSize(3, 3);
@@ -338,10 +325,8 @@ QCP_CHECK(  QCPAlignmentGroup::create({QCPHandle<QCPLayoutElement>(s), mCustomPl
   customPlot->yAxis->setRange(1, 10000);
   customPlot->setAntialiasedElement(QCP::aeAxes, true);
   customPlot->setAntialiasedElement(QCP::aeGrid, true);
-  QCP_CHECK(customPlot->savePdf("./out.pdf", 400, 300),
-            "the manual test cannot build its plot");
-  QCP_CHECK(customPlot->savePng("./out.png", 400, 300, 3.0),
-            "the manual test cannot build its plot");
+  customPlot->savePdf("./out.pdf", 400, 300);
+  customPlot->savePng("./out.png", 400, 300, 3.0);
 }
 
 void MainWindow::setupLogErrorsTest(QCustomPlot *customPlot)
@@ -360,8 +345,7 @@ void MainWindow::setupLogErrorsTest(QCustomPlot *customPlot)
     yerr[i] = 0.5;
     xerr[i] = qAbs(qCos(i/2.0)*0.5);
   }
-  QCP_CHECK(customPlot->addGraph(),
-            "the manual test cannot build its plot");
+  customPlot->addGraph();
   customPlot->graph()->setScatterStyle(QCPScatterStyle::ssCross);
   customPlot->graph()->setData(x, y);
   
@@ -517,8 +501,7 @@ void MainWindow::setupTickLabelTest(QCustomPlot *customPlot)
 
 void MainWindow::setupDaqPerformance(QCustomPlot *customPlot)
 {
-  QCP_CHECK(customPlot->addGraph(),
-            "the manual test cannot build its plot");
+  customPlot->addGraph();
   customPlot->yAxis->setRange(-1, 1);
   mReplotTimer.setInterval(25);
   mDataTimer.setInterval(0);
@@ -532,33 +515,22 @@ void MainWindow::setupLayoutTest(QCustomPlot *customPlot)
 {
   
   QCPLayoutGrid *mainLayout = customPlot->plotLayout();
-  QCP_CHECK(mainLayout->removeAt(0),
-            "the manual test cannot build its plot");
+  mainLayout->removeAt(0);
   // create 3x3 grid:
-  QCP_CHECK(mainLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot))),
-            "the manual test cannot build its plot");
-  QCP_CHECK(mainLayout->addElement(0, 1, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot))),
-            "the manual test cannot build its plot");
-  QCP_CHECK(mainLayout->addElement(0, 2, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot))),
-            "the manual test cannot build its plot");
-  QCP_CHECK(mainLayout->addElement(1, 0, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot))),
-            "the manual test cannot build its plot");
-  QCP_CHECK(mainLayout->addElement(1, 1, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot))),
-            "the manual test cannot build its plot");
-  QCP_CHECK(mainLayout->addElement(1, 2, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot))),
-            "the manual test cannot build its plot");
-  QCP_CHECK(mainLayout->addElement(2, 0, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot))),
-            "the manual test cannot build its plot");
-  QCP_CHECK(mainLayout->addElement(2, 1, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot))),
-            "the manual test cannot build its plot");
-  QCP_CHECK(mainLayout->addElement(2, 2, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot))),
-            "the manual test cannot build its plot");
+  mainLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  mainLayout->addElement(0, 1, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  mainLayout->addElement(0, 2, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  mainLayout->addElement(1, 0, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  mainLayout->addElement(1, 1, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  mainLayout->addElement(1, 2, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  mainLayout->addElement(2, 0, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  mainLayout->addElement(2, 1, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  mainLayout->addElement(2, 2, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
   QList<QCPAxisRect*> rlist;
   for (int i=0; i<mainLayout->elementCount(); ++i)
   {
     rlist << qobject_cast<QCPAxisRect*>(mainLayout->elementAt(i));
-    QCP_CHECK(rlist.last()->addAxes(QCPAxis::atLeft|QCPAxis::atRight|QCPAxis::atTop|QCPAxis::atBottom).size() == 4,
-              "the manual test cannot build its plot");
+    rlist.last()->addAxes(QCPAxis::atLeft|QCPAxis::atRight|QCPAxis::atTop|QCPAxis::atBottom);
   }
   
   mainLayout->setColumnStretchFactors(QList<double>() << 1 << 2 << 1);
@@ -664,18 +636,12 @@ void MainWindow::setupLayoutTest(QCustomPlot *customPlot)
 void MainWindow::setupMultiAxisTest(QCustomPlot *customPlot)
 {
   presetInteractive(customPlot);
-  QCP_CHECK(customPlot->axisRect()->removeAxis(customPlot->axisRect()->axis(QCPAxis::atRight)),
-            "the manual test cannot build its plot");
-  QCP_CHECK(customPlot->axisRect()->removeAxis(customPlot->axisRect()->axis(QCPAxis::atTop)),
-            "the manual test cannot build its plot");
-  QCP_CHECK(customPlot->axisRect()->addAxes(QCPAxis::atLeft|QCPAxis::atRight|QCPAxis::atTop|QCPAxis::atBottom).size() == 4,
-            "the manual test cannot build its plot");
-  QCP_CHECK(customPlot->axisRect()->addAxes(QCPAxis::atLeft|QCPAxis::atRight|QCPAxis::atTop|QCPAxis::atBottom).size() == 4,
-            "the manual test cannot build its plot");
-  QCP_CHECK(customPlot->axisRect()->addAxes(QCPAxis::atLeft|QCPAxis::atRight|QCPAxis::atTop|QCPAxis::atBottom).size() == 4,
-            "the manual test cannot build its plot");
-  QCP_CHECK(customPlot->axisRect()->addAxes(QCPAxis::atTop|QCPAxis::atRight).size() == 2,
-            "the manual test cannot build its plot");
+  customPlot->axisRect()->removeAxis(customPlot->axisRect()->axis(QCPAxis::atRight));
+  customPlot->axisRect()->removeAxis(customPlot->axisRect()->axis(QCPAxis::atTop));
+  customPlot->axisRect()->addAxes(QCPAxis::atLeft|QCPAxis::atRight|QCPAxis::atTop|QCPAxis::atBottom);
+  customPlot->axisRect()->addAxes(QCPAxis::atLeft|QCPAxis::atRight|QCPAxis::atTop|QCPAxis::atBottom);
+  customPlot->axisRect()->addAxes(QCPAxis::atLeft|QCPAxis::atRight|QCPAxis::atTop|QCPAxis::atBottom);
+  customPlot->axisRect()->addAxes(QCPAxis::atTop|QCPAxis::atRight);
   customPlot->axisRect()->axis(QCPAxis::atRight, 0)->setTickLabels(true);
   customPlot->axisRect()->axis(QCPAxis::atTop, 0)->setTickLabels(true);
   
@@ -695,10 +661,8 @@ void MainWindow::setupLayoutElementBugTest(QCustomPlot *customPlot)
   QCPLayoutGrid *topLayout = qobject_cast<QCPLayoutGrid*>(customPlot->plotLayout());
   
   QCPAxisRect *r = new QCPAxisRect(customPlot);
-  QCP_CHECK(r->addAxes(QCPAxis::atLeft).size() == 1,
-            "the manual test cannot build its plot");
-  QCP_CHECK(topLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(r)),
-            "the manual test cannot build its plot");
+  r->addAxes(QCPAxis::atLeft);
+  topLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(r));
 }
 
 void MainWindow::setupAlignmentGroupTest(QCustomPlot *customPlot)
@@ -706,30 +670,23 @@ void MainWindow::setupAlignmentGroupTest(QCustomPlot *customPlot)
   QCPLayoutGrid *topLayout =customPlot->plotLayout();
   
   QCPAxisRect *r = new QCPAxisRect(customPlot);
-  QCP_CHECK(topLayout->addElement(1, 0, std::unique_ptr<QCPAxisRect>(r)),
-            "the manual test cannot build its plot");
-  QCP_CHECK(r->addAxes(QCPAxis::atLeft|QCPAxis::atRight|QCPAxis::atBottom|QCPAxis::atTop).size() == 4,
-            "the manual test cannot build its plot");
-  QCP_CHECK(r->addAxes(QCPAxis::atLeft|QCPAxis::atRight|QCPAxis::atBottom|QCPAxis::atTop).size() == 4,
-            "the manual test cannot build its plot");
+  topLayout->addElement(1, 0, std::unique_ptr<QCPAxisRect>(r));
+  r->addAxes(QCPAxis::atLeft|QCPAxis::atRight|QCPAxis::atBottom|QCPAxis::atTop);
+  r->addAxes(QCPAxis::atLeft|QCPAxis::atRight|QCPAxis::atBottom|QCPAxis::atTop);
   
   // Stacked rows align their left and right edges; their top edges are a row apart.
-QCP_CHECK(  QCPAlignmentGroup::create(
+  QCPAlignmentGroup::create(
       { topLayout->element(0, 0), topLayout->element(1, 0) },
-      QCP::msLeft|QCP::msRight),
-  "the manual test cannot build its plot");
+      QCP::msLeft|QCP::msRight);
 }
 
 void MainWindow::setupInsetLayoutTest(QCustomPlot *customPlot)
 {
-  QCP_CHECK(customPlot->addLayer("insetLayer"),
-            "the manual test cannot build its plot");
-  QCP_CHECK(customPlot->setCurrentLayer("insetLayer"),
-            "the manual test cannot build its plot");
+  customPlot->addLayer("insetLayer");
+  customPlot->setCurrentLayer("insetLayer");
   QCPAxisRect *insetAxRect = new QCPAxisRect(customPlot);
   insetAxRect->setMinimumSize(300, 250);
-  QCP_CHECK(customPlot->axisRect(0)->insetLayout()->addElement(std::unique_ptr<QCPAxisRect>(insetAxRect), Qt::AlignRight|Qt::AlignTop),
-            "the manual test cannot build its plot");
+  customPlot->axisRect(0)->insetLayout()->addElement(std::unique_ptr<QCPAxisRect>(insetAxRect), Qt::AlignRight|Qt::AlignTop);
   insetAxRect->setFrame();
   insetAxRect->setBackground(QBrush(QColor(240, 240, 240)));
 }
@@ -747,22 +704,18 @@ void MainWindow::setupLegendTest(QCustomPlot *customPlot)
   //customPlot->legend->addElement(0, 1, customPlot->legend->element(3, 0));
   //customPlot->legend->addElement(1, 1, customPlot->legend->element(2, 0));
   customPlot->addGraph()->setName("yadayaasdda");
-  QCP_CHECK(customPlot->graph(3)->removeFromLegend(),
-            "the manual test cannot build its plot");
-  QCP_CHECK(customPlot->graph(3)->addToLegend(),
-            "the manual test cannot build its plot");
+  customPlot->graph(3)->removeFromLegend();
+  customPlot->graph(3)->addToLegend();
   
   QCPLayoutGrid *grid = customPlot->plotLayout();
-  QCP_CHECK(grid->addElement(1, 0, grid->take(grid->element(0, 0))),
-            "the manual test cannot build its plot");
+  grid->addElement(1, 0, grid->take(grid->element(0, 0)));
   
   QCPTextElement *title = new QCPTextElement(customPlot);
   title->setText("This is a Plot Title");
   title->setFont(QFont(title->font().family(), 15, QFont::Bold));
   title->setSelectedFont(title->font());
   title->setSelectable(QCP::stWhole);
-  QCP_CHECK(grid->addElement(0, 0, std::unique_ptr<QCPTextElement>(title)),
-            "the manual test cannot build its plot");
+  grid->addElement(0, 0, std::unique_ptr<QCPTextElement>(title));
   
   customPlot->graph(0)->addData(QVector<double>() << 1 << 2, QVector<double>() << 1 << 1.2);
 }
@@ -770,22 +723,18 @@ void MainWindow::setupLegendTest(QCustomPlot *customPlot)
 void MainWindow::setupMultiAxisRectInteractions(QCustomPlot *customPlot)
 {
   QCPAxisRect *r1 = new QCPAxisRect(customPlot);
-  QCP_CHECK(customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(r1)),
-            "the manual test cannot build its plot");
+  customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(r1));
   QCPAxisRect *r2 = new QCPAxisRect(customPlot);
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(r2)),
-            "the manual test cannot build its plot");
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(r2));
   QCPAxisRect *r3 = new QCPAxisRect(customPlot);
-  QCP_CHECK(customPlot->plotLayout()->addElement(1, 1, std::unique_ptr<QCPAxisRect>(r3)),
-            "the manual test cannot build its plot");
+  customPlot->plotLayout()->addElement(1, 1, std::unique_ptr<QCPAxisRect>(r3));
   
   QCPAxisRect *inset = new QCPAxisRect(customPlot);
   inset->setMinimumSize(150, 120);
   inset->setFrame();
   foreach (QCPAxis *ax, inset->axes())
     ax->ticker()->setTickCount(3);
-  QCP_CHECK(r3->insetLayout()->addElement(std::unique_ptr<QCPAxisRect>(inset), Qt::AlignLeft|Qt::AlignTop),
-            "the manual test cannot build its plot");
+  r3->insetLayout()->addElement(std::unique_ptr<QCPAxisRect>(inset), Qt::AlignLeft|Qt::AlignTop);
   
   connect(mCustomPlot, SIGNAL(mouseMove(QMouseEvent*)), this, SLOT(setupMultiAxisRectInteractionsMouseMove(QMouseEvent*)));
 }
@@ -796,10 +745,8 @@ void MainWindow::setupColorMapTest(QCustomPlot *customPlot)
   presetInteractive(customPlot);
   QCPColorMap *colorMap = customPlot->add<QCPColorMap>().get();
   colorMap->setName("Color Map");
-  QCP_CHECK(customPlot->addLayer("maplayer", customPlot->layer("grid"), QCustomPlot::limAbove),
-            "the manual test cannot build its plot");
-  QCP_CHECK(colorMap->setLayer("maplayer"),
-            "the manual test cannot build its plot");
+  customPlot->addLayer("maplayer", customPlot->layer("grid"), QCustomPlot::limAbove);
+  colorMap->setLayer("maplayer");
   
   int nx = 400;
   int ny = 400;
@@ -833,14 +780,12 @@ void MainWindow::setupColorMapTest(QCustomPlot *customPlot)
   colorMap->setInterpolate(false);
   
   QCPColorScale *colorScale = new QCPColorScale(customPlot);
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(colorScale)),
-            "the manual test cannot build its plot");
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(colorScale));
   colorMap->setColorScale(QCPHandle<QCPColorScale>(colorScale));
   colorScale->setLabel("test");
   
-QCP_CHECK(  QCPAlignmentGroup::create({QCPHandle<QCPLayoutElement>(colorScale), customPlot->axisRect()},
-                            QCP::msTop|QCP::msBottom),
-  "the manual test cannot build its plot");
+  QCPAlignmentGroup::create({QCPHandle<QCPLayoutElement>(colorScale), customPlot->axisRect()},
+                            QCP::msTop|QCP::msBottom);
   
   QCPColorGradient gradient = colorMap->gradient();
   gradient.loadPreset(QCPColorGradient::gpJet);
@@ -1203,8 +1148,7 @@ void MainWindow::setupLargeDataSetDelete(QCustomPlot *customPlot)
   customPlot->replot(QCustomPlot::rpImmediateRefresh);
   
   timer.start();
-  QCP_CHECK(customPlot->clearPlottables(),
-            "the manual test cannot build its plot");
+  customPlot->clearPlottables();
   qDebug() << "remove" << timer.nsecsElapsed()/1e6 << "ms";
   
   customPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -1396,8 +1340,7 @@ void MainWindow::setupPolarAxisTest(QCustomPlot *customPlot)
   customPlot->setPlottingHint(QCP::phCacheLabels, true);
   customPlot->plotLayout()->clear();
   QCPPolarArea *area = new QCPPolarArea(customPlot);
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)),
-            "the manual test cannot build its plot");
+  customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
   QCPPolarAxisAngular *polarAxis = area->angularAxis();
   QSharedPointer<QCPAxisTickerPi> ticker(new QCPAxisTickerPi);
   ticker->setPiValue(180);
@@ -1585,8 +1528,7 @@ void MainWindow::setupColorMap2Test(QCustomPlot *customPlot)
   cm->rescaleDataRange(true);
 
   auto *colorScale = new QCPColorScale(customPlot);
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(colorScale)),
-            "the manual test cannot build its plot");
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(colorScale));
   cm->setColorScale(QCPHandle<QCPColorScale>(colorScale));
 
   // Set gradient after colorScale (setColorScale overwrites the gradient)
@@ -1636,10 +1578,8 @@ void MainWindow::labelItemAnchors(QCPItem *item, int fontSize, bool circle, bool
     if (circle)
     {
       QCPItemEllipse *circ = item->parentPlot()->add<QCPItemEllipse>();
-      QCP_CHECK(circ->topLeft->setParentAnchor(anchors.at(i)),
-                "the manual test cannot build its plot");
-      QCP_CHECK(circ->bottomRight->setParentAnchor(anchors.at(i)),
-                "the manual test cannot build its plot");
+      circ->topLeft->setParentAnchor(anchors.at(i));
+      circ->bottomRight->setParentAnchor(anchors.at(i));
       circ->topLeft->setCoords(-4, -4);
       circ->bottomRight->setCoords(4, 4);
       QPen p(Qt::blue, 0, Qt::CustomDashLine);
@@ -1652,10 +1592,8 @@ void MainWindow::labelItemAnchors(QCPItem *item, int fontSize, bool circle, bool
       if (dynamic_cast<QCPItemPosition*>(anchors.at(i)))
       {
         QCPItemEllipse *circ2 = item->parentPlot()->add<QCPItemEllipse>();
-        QCP_CHECK(circ2->topLeft->setParentAnchor(anchors.at(i)),
-                  "the manual test cannot build its plot");
-        QCP_CHECK(circ2->bottomRight->setParentAnchor(anchors.at(i)),
-                  "the manual test cannot build its plot");
+        circ2->topLeft->setParentAnchor(anchors.at(i));
+        circ2->bottomRight->setParentAnchor(anchors.at(i));
         circ2->topLeft->setCoords(-2.5, -2.5);
         circ2->bottomRight->setCoords(2.5, 2.5);
         circ2->setPen(Qt::NoPen);
@@ -1668,8 +1606,7 @@ void MainWindow::labelItemAnchors(QCPItem *item, int fontSize, bool circle, bool
       label->setFont(QFont(font().family(), fontSize));
       label->setColor(Qt::blue);
       label->setText(QString("%2 (%1)").arg(i).arg(anchors.at(i)->name()));
-      QCP_CHECK(label->position->setParentAnchor(anchors.at(i)),
-                "the manual test cannot build its plot");
+      label->position->setParentAnchor(anchors.at(i));
       if (circle)
         label->position->setCoords(0, fontSize*2*(labelBelow?1:-1));
       else
@@ -1955,22 +1892,16 @@ void MainWindow::setupMultiGraphComparisonTest(QCustomPlot *customPlot)
     customPlot->plotLayout()->clear();
     auto* leftRect = new QCPAxisRect(customPlot);
     auto* rightRect = new QCPAxisRect(customPlot);
-    QCP_CHECK(customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(leftRect)),
-              "the manual test cannot build its plot");
-    QCP_CHECK(customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(rightRect)),
-              "the manual test cannot build its plot");
+    customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(leftRect));
+    customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(rightRect));
 
     auto* leftLegend = new QCPLegend();
-    QCP_CHECK(leftRect->insetLayout()->addElement(std::unique_ptr<QCPLegend>(leftLegend), Qt::AlignTop | Qt::AlignRight),
-              "the manual test cannot build its plot");
-    QCP_CHECK(leftLegend->setLayer("legend"),
-              "the manual test cannot build its plot");
+    leftRect->insetLayout()->addElement(std::unique_ptr<QCPLegend>(leftLegend), Qt::AlignTop | Qt::AlignRight);
+    leftLegend->setLayer("legend");
 
     auto* rightLegend = new QCPLegend();
-    QCP_CHECK(rightRect->insetLayout()->addElement(std::unique_ptr<QCPLegend>(rightLegend), Qt::AlignTop | Qt::AlignRight),
-              "the manual test cannot build its plot");
-    QCP_CHECK(rightLegend->setLayer("legend"),
-              "the manual test cannot build its plot");
+    rightRect->insetLayout()->addElement(std::unique_ptr<QCPLegend>(rightLegend), Qt::AlignTop | Qt::AlignRight);
+    rightLegend->setLayer("legend");
 
     // --- Left plot: 10 separate one-column QCPGraph ---
     for (int c = 0; c < numComponents; ++c) {
@@ -1979,8 +1910,7 @@ void MainWindow::setupMultiGraphComparisonTest(QCustomPlot *customPlot)
         graph->setData(std::vector<double>(keys), std::vector<double>(allValues[c]));
         graph->setPen(QPen(colors[c], 1.0));
         graph->setName(QString("comp %1").arg(c));
-        QCP_CHECK(graph->addToLegend(QCPHandle<QCPLegend>(leftLegend)),
-                  "the manual test cannot build its plot");
+        graph->addToLegend(QCPHandle<QCPLegend>(leftLegend));
     }
     leftRect->axis(QCPAxis::atBottom)->setRange(0, 100);
     leftRect->axis(QCPAxis::atLeft)->setRange(-5, 5);
@@ -1995,8 +1925,7 @@ void MainWindow::setupMultiGraphComparisonTest(QCustomPlot *customPlot)
         names << QString("comp %1").arg(c);
     mg->setComponentNames(names);
     mg->setName("B field");
-    QCP_CHECK(mg->addToLegend(QCPHandle<QCPLegend>(rightLegend)),
-              "the manual test cannot build its plot");
+    mg->addToLegend(QCPHandle<QCPLegend>(rightLegend));
 
     rightRect->axis(QCPAxis::atBottom)->setRange(0, 100);
     rightRect->axis(QCPAxis::atLeft)->setRange(-5, 5);

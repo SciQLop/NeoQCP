@@ -213,11 +213,10 @@ void MainWindow::setupSincScatterDemo(QCustomPlot *customPlot)
   const QPen edgePen(QColor(180,180,180), 1, Qt::DotLine);
   auto upper = ax->line(x0, yConfUpper, { .pen = edgePen });
   auto lower = ax->line(x0, yConfLower, { .pen = edgePen });
-  QCP_CHECK(upper->removeFromLegend(), "the example cannot take the band's edges out of the legend");
-  QCP_CHECK(lower->removeFromLegend(), "the example cannot take the band's edges out of the legend");
-  QCP_CHECK(ax->fillBetween(upper, lower, { .brush = QBrush(QColor(255, 50, 30, 20)),
-                                            .name = QStringLiteral("Confidence Band 68%") }),
-            "the example cannot fill between the band's edges");
+  upper->removeFromLegend();
+  lower->removeFromLegend();
+  ax->fillBetween(upper, lower, { .brush = QBrush(QColor(255, 50, 30, 20)),
+                                  .name = QStringLiteral("Confidence Band 68%") });
 
   auto theory = ax->line(x0, y0, { .pen = QPen(Qt::red, 2, Qt::DashLine), .name = "Theory Curve" });
   auto measurement = ax->line(x1, y1, { .pen = QPen(Qt::blue),
@@ -226,7 +225,7 @@ void MainWindow::setupSincScatterDemo(QCustomPlot *customPlot)
   measurement->setLineStyle(QCPGraph::lsNone);
 
   auto errorBars = ax->add<QCPErrorBars>().setDataPlottable(measurement).setPen(QPen(QColor(180, 180, 180)));
-  QCP_CHECK(errorBars->removeFromLegend(), "the example cannot keep the error bars out of the legend");
+  errorBars->removeFromLegend();
   errorBars->setAntialiased(false);
   errorBars->setData(y1err);
 
@@ -438,8 +437,7 @@ void MainWindow::setupTextureBrushDemo(QCustomPlot *customPlot)
   // add two graphs with a textured fill, with the texture of the specified image:
   auto upper = ax->line(x, y0, { .pen = QPen(QColor(170, 100, 100, 180), 2, Qt::DotLine) });
   auto lower = ax->line(x, y1, { .pen = QPen(Qt::red) });
-  QCP_CHECK(ax->fillBetween(upper, lower, { .brush = QBrush(QPixmap(demoImage("balboa.jpg"))) }),
-            "the example cannot fill between the graphs");
+  ax->fillBetween(upper, lower, { .brush = QBrush(QPixmap(demoImage("balboa.jpg"))) });
 
   // set ranges:
   ax->xAxis().setRange(0, 2.5);
@@ -512,7 +510,7 @@ void MainWindow::setupMultiAxisDemo(QCustomPlot *customPlot)
       .setLineStyle(QCPGraph::lsStepCenter)
       .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::red, Qt::white, 7));
   auto errorBars = ax->add<QCPErrorBars>().setDataPlottable(bottomMaxwell);
-  QCP_CHECK(errorBars->removeFromLegend(), "the example cannot keep the error bars out of the legend");
+  errorBars->removeFromLegend();
   errorBars->setData(y1err);
 
   // graph 2: key axis top, value axis right, high frequency sine with low frequency beating
@@ -814,8 +812,7 @@ void MainWindow::setupSimpleItemDemo(QCustomPlot *customPlot)
 
   // add the arrow:
   auto arrow = ax->add<QCPItemLine>();
-  QCP_CHECK(arrow->start->setParentAnchor(textLabel->bottom),
-            "the example cannot hang the arrow on its label");
+  arrow->start->setParentAnchor(textLabel->bottom);
   arrow.setEnd(4, 1.6) // point to (4, 1.6) in x-y-plot coordinates
        .setHead(QCPLineEnding::esSpikeArrow);
 }
@@ -848,8 +845,7 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
   
   // add the text label at the top:
   auto wavePacketText = ax->add<QCPItemText>();
-  QCP_CHECK(wavePacketText->position->setParentAnchor(bracket->center),
-            "the example cannot hang the label on the bracket");
+  wavePacketText->position->setParentAnchor(bracket->center);
   wavePacketText->position->setCoords(0, -10); // move 10 pixels to the top from bracket center anchor
   wavePacketText->setPositionAlignment(Qt::AlignBottom|Qt::AlignHCenter);
   wavePacketText->setText("Wavepacket");
@@ -878,16 +874,12 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
   
   // add arrow pointing at phase tracer, coming from label:
   auto phaseTracerArrow = ax->add<QCPItemCurve>();
-  QCP_CHECK(phaseTracerArrow->start->setParentAnchor(phaseTracerText->left),
-            "the example cannot hang the arrow on its label");
-  QCP_CHECK(phaseTracerArrow->startDir->setParentAnchor(phaseTracerArrow->start),
-            "the example cannot hang the arrow's start on the arrow");
+  phaseTracerArrow->start->setParentAnchor(phaseTracerText->left);
+  phaseTracerArrow->startDir->setParentAnchor(phaseTracerArrow->start);
   phaseTracerArrow->startDir->setCoords(-40, 0); // direction 30 pixels to the left of parent anchor (tracerArrow->start)
-  QCP_CHECK(phaseTracerArrow->end->setParentAnchor(phaseTracer->position),
-            "the example cannot hang the arrow's end on the tracer");
+  phaseTracerArrow->end->setParentAnchor(phaseTracer->position);
   phaseTracerArrow->end->setCoords(10, 10);
-  QCP_CHECK(phaseTracerArrow->endDir->setParentAnchor(phaseTracerArrow->end),
-            "the example cannot hang the arrow's end on the arrow");
+  phaseTracerArrow->endDir->setParentAnchor(phaseTracerArrow->end);
   phaseTracerArrow->endDir->setCoords(30, 30);
   phaseTracerArrow->setHead(QCPLineEnding::esSpikeArrow);
   phaseTracerArrow->setTail(QCPLineEnding(QCPLineEnding::esBar, (phaseTracerText->bottom->pixelPosition().y()-phaseTracerText->top->pixelPosition().y())*0.85));
@@ -914,14 +906,11 @@ void MainWindow::setupItemDemo(QCustomPlot *customPlot)
   
   // add arrow pointing at group tracer, coming from label:
   auto groupTracerArrow = ax->add<QCPItemCurve>();
-  QCP_CHECK(groupTracerArrow->start->setParentAnchor(groupTracerText->left),
-            "the example cannot hang the arrow on its label");
-  QCP_CHECK(groupTracerArrow->startDir->setParentAnchor(groupTracerArrow->start),
-            "the example cannot hang the arrow's start on the arrow");
+  groupTracerArrow->start->setParentAnchor(groupTracerText->left);
+  groupTracerArrow->startDir->setParentAnchor(groupTracerArrow->start);
   groupTracerArrow->startDir->setCoords(-40, 0); // direction 30 pixels to the left of parent anchor (tracerArrow->start)
   groupTracerArrow->end->setCoords(5.5, 0.4);
-  QCP_CHECK(groupTracerArrow->endDir->setParentAnchor(groupTracerArrow->end),
-            "the example cannot hang the arrow's end on the arrow");
+  groupTracerArrow->endDir->setParentAnchor(groupTracerArrow->end);
   groupTracerArrow->endDir->setCoords(0, -40);
   groupTracerArrow->setHead(QCPLineEnding::esSpikeArrow);
   groupTracerArrow->setTail(QCPLineEnding(QCPLineEnding::esBar, (groupTracerText->bottom->pixelPosition().y()-groupTracerText->top->pixelPosition().y())*0.85));
@@ -983,8 +972,7 @@ void MainWindow::setupStyledDemo(QCustomPlot *customPlot)
                                                                    QBrush(Qt::white), 9) });
 
   auto graph2 = ax->line(x2, y2, { .pen = QPen(Qt::NoPen) });
-  QCP_CHECK(ax->fillBetween(graph2, graph1, { .brush = QColor(200, 200, 200, 20) }),
-            "the example cannot fill between the graphs");
+  ax->fillBetween(graph2, graph1, { .brush = QColor(200, 200, 200, 20) });
 
   auto bars1 = ax->add<QCPBars>();
   bars1.setWidth(9/(double)x3.size()).setData(x3, y3).setPen(QPen(Qt::NoPen)).setBrush(QColor(10, 140, 70, 160));
@@ -994,13 +982,11 @@ void MainWindow::setupStyledDemo(QCustomPlot *customPlot)
   bars2.moveAbove(bars1);
   
   // move bars above graphs and grid below bars:
-  QCP_CHECK(customPlot->addLayer("abovemain", customPlot->layer("main"), QCustomPlot::limAbove),
-            "the example cannot make its layer above main");
-  QCP_CHECK(customPlot->addLayer("belowmain", customPlot->layer("main"), QCustomPlot::limBelow),
-            "the example cannot make its layer below main");
-  QCP_CHECK(graph1->setLayer("abovemain"), "the graph cannot go above the bars");
-  QCP_CHECK(ax->xAxis()->grid()->setLayer("belowmain"), "the grid cannot go below the bars");
-  QCP_CHECK(ax->yAxis()->grid()->setLayer("belowmain"), "the grid cannot go below the bars");
+  customPlot->addLayer("abovemain", customPlot->layer("main"), QCustomPlot::limAbove);
+  customPlot->addLayer("belowmain", customPlot->layer("main"), QCustomPlot::limBelow);
+  graph1->setLayer("abovemain");
+  ax->xAxis()->grid()->setLayer("belowmain");
+  ax->yAxis()->grid()->setLayer("belowmain");
 
   // set some pens, brushes and backgrounds:
   ax->xAxis().setColor(Qt::white).setUpperEnding(QCPLineEnding::esSpikeArrow);
@@ -1041,45 +1027,39 @@ void MainWindow::setupAdvancedAxesDemo(QCustomPlot *customPlot)
   wideAxisRect->addAxis(QCPAxis::atLeft)->setTickLabelColor(QColor("#6050F8")); // add an extra axis on the left and color its numbers
   QCPLayoutGrid *subLayout = new QCPLayoutGrid;
   // insert axis rect in first row
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(wideAxisRect)),
-            "the example cannot build its plot");
+  static_cast<void>(
+      customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(wideAxisRect)));
   // sub layout in second row (grid layout will grow accordingly)
-  QCP_CHECK(customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPLayoutGrid>(subLayout)),
-            "the example cannot build its plot");
+  static_cast<void>(
+      customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPLayoutGrid>(subLayout)));
   //customPlot->plotLayout()->setRowStretchFactor(1, 2);
   // prepare axis rects that will be placed in the sublayout:
   QCPAxisRect *subRectLeft = new QCPAxisRect(customPlot, false); // false means to not setup default axes
   QCPAxisRect *subRectRight = new QCPAxisRect(customPlot, false);
-  QCP_CHECK(subLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(subRectLeft)),
-            "the example cannot build its plot");
-  QCP_CHECK(subLayout->addElement(0, 1, std::unique_ptr<QCPAxisRect>(subRectRight)),
-            "the example cannot build its plot");
+  static_cast<void>(subLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(subRectLeft)));
+  static_cast<void>(subLayout->addElement(0, 1, std::unique_ptr<QCPAxisRect>(subRectRight)));
   subRectRight->setMaximumSize(100, 100); // make bottom right axis rect size fixed 100x100
   subRectRight->setMinimumSize(100, 100); // make bottom right axis rect size fixed 100x100
   // setup axes in sub layout axis rects:
-  QCP_CHECK(subRectLeft->addAxes(QCPAxis::atBottom | QCPAxis::atLeft).size() == 2,
-            "the example cannot give its rect two axes");
-  QCP_CHECK(subRectRight->addAxes(QCPAxis::atBottom | QCPAxis::atRight).size() == 2,
-            "the example cannot give its rect two axes");
+  subRectLeft->addAxes(QCPAxis::atBottom | QCPAxis::atLeft);
+  subRectRight->addAxes(QCPAxis::atBottom | QCPAxis::atRight);
   subRectLeft->axis(QCPAxis::atLeft)->ticker()->setTickCount(2);
   subRectRight->axis(QCPAxis::atRight)->ticker()->setTickCount(2);
   subRectRight->axis(QCPAxis::atBottom)->ticker()->setTickCount(2);
   subRectLeft->axis(QCPAxis::atBottom)->grid()->setVisible(true);
   // align the left and right edges of the top and bottom axis rects:
-  QCP_CHECK(QCPAlignmentGroup::create(
-                { QCPHandle<QCPLayoutElement>(subRectLeft), QCPHandle<QCPLayoutElement>(wideAxisRect) },
-                QCP::msLeft),
-            "the example cannot align the left edges");
-  QCP_CHECK(QCPAlignmentGroup::create(
-                { QCPHandle<QCPLayoutElement>(subRectRight), QCPHandle<QCPLayoutElement>(wideAxisRect) },
-                QCP::msRight),
-            "the example cannot align the right edges");
+  QCPAlignmentGroup::create(
+      { QCPHandle<QCPLayoutElement>(subRectLeft), QCPHandle<QCPLayoutElement>(wideAxisRect) },
+      QCP::msLeft);
+  QCPAlignmentGroup::create(
+      { QCPHandle<QCPLayoutElement>(subRectRight), QCPHandle<QCPLayoutElement>(wideAxisRect) },
+      QCP::msRight);
   // move newly created axes on "axes" layer and grids on "grid" layer:
   for (const auto &rect : customPlot->axisRects())
     for (const auto &axis : rect->axes())
     {
-      QCP_CHECK(axis->setLayer("axes"), "an axis cannot join the axes layer");
-      QCP_CHECK(axis->grid()->setLayer("grid"), "a grid cannot join the grid layer");
+      axis->setLayer("axes");
+      axis->grid()->setLayer("grid");
     }
   
   // prepare data:
@@ -1116,9 +1096,8 @@ void MainWindow::setupAdvancedAxesDemo(QCustomPlot *customPlot)
   mainGraphGauss->setData(gaussKeys, gaussValues);
   mainGraphGauss->setPen(QPen(QColor("#8070B8"), 2));
   mainGraphGauss->setBrush(QColor(110, 170, 110, 30));
-  QCP_CHECK(wideAxisRect->fillBetween(mainGraphCos, mainGraphGauss,
-                                      { .brush = QColor(255, 161, 0, 50) }),
-            "the example cannot fill between the graphs");
+  wideAxisRect->fillBetween(mainGraphCos, mainGraphGauss,
+                            { .brush = QColor(255, 161, 0, 50) });
   mainGraphGauss->valueAxis()->setRange(0, 1000);
   mainGraphGauss->rescaleKeyAxis();
   
@@ -1187,10 +1166,8 @@ void MainWindow::setupFinancialDemo(QCustomPlot *customPlot)
   customPlot->setAxisRectGrid(2, 1, { .shareX = true, .rowStretch = { 1, 0.35 } });
   auto ax = customPlot->axisRect(0, 0);
   auto volumeAxisRect = customPlot->axisRect(1, 0);
-  QCP_CHECK(volumeAxisRect->axis(QCPAxis::atBottom)->setLayer("axes"),
-            "the volume axis cannot join the axes layer");
-  QCP_CHECK(volumeAxisRect->axis(QCPAxis::atBottom)->grid()->setLayer("grid"),
-            "the volume grid cannot join the grid layer");
+  volumeAxisRect->axis(QCPAxis::atBottom)->setLayer("axes");
+  volumeAxisRect->axis(QCPAxis::atBottom)->grid()->setLayer("grid");
   customPlot->plotLayout()->setRowSpacing(0);
   volumeAxisRect->setAutoMargins(QCP::msLeft|QCP::msRight|QCP::msBottom);
   volumeAxisRect->setMargins(QMargins(0, 0, 0, 0));
@@ -1271,8 +1248,8 @@ void MainWindow::setupPolarPlotDemo(QCustomPlot *customPlot)
   
   customPlot->plotLayout()->clear();
   QCPPolarArea *area = new QCPPolarArea(customPlot);
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)),
-            "the example cannot build its plot");
+  static_cast<void>(
+      customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area)));
   QCPPolarAxisAngular *angularAxis = area->angularAxis();
   /* This is how we could set the angular axis to show pi symbols instead of degree numbers:
   auto ticker = QSharedPointer<QCPAxisTickerPi>::create();

@@ -158,8 +158,7 @@ void QCPItemCreationState::commitItem()
 void QCPItemCreationState::cancelItem()
 {
     if (mCurrentItem) {
-        QCP_CHECK(mPlot->removeItem(QCPHandle<QCPItem>(mCurrentItem)),
-                  "the plot cannot let the item it is placing go");
+        mPlot->removeItem(QCPHandle<QCPItem>(mCurrentItem));
         mCurrentItem = nullptr;
     }
     mKeyAxis = nullptr;

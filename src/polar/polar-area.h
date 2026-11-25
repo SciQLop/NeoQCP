@@ -85,9 +85,9 @@ public:
     [[nodiscard]] QList<QCPPolarGraphOps<QCPPolarGraph>> graphs() const;
 
     // non-property methods:
-    [[nodiscard]] QCPPolarAxisRadialOps<QCPPolarAxisRadial> addRadialAxis(
+    QCPPolarAxisRadialOps<QCPPolarAxisRadial> addRadialAxis(
         const QCPHandle<QCPPolarAxisRadial>& axis = {});
-    [[nodiscard]] bool removeRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axis);
+    void removeRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axis);
     void rescale(bool onlyVisiblePlottables = true);
 
     void setRangeZoomFactor(double factor);

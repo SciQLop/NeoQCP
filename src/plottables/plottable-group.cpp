@@ -68,8 +68,7 @@ QCPPlottableGroup::~QCPPlottableGroup()
 {
     mParentPlot->mPlottableGroups.removeOne(this);
     if (mLegendRow && mLegendRow->parentLegend())
-        QCP_CHECK(mLegendRow->parentLegend()->removeItem(QCPHandle<QCPLegendItem>(mLegendRow.data())),
-                  "the legend cannot remove the group's row that it holds");
+        mLegendRow->parentLegend()->removeItem(QCPHandle<QCPLegendItem>(mLegendRow.data()));
     for (auto* member : membersRaw())
         detach(member, true);
 }
@@ -116,15 +115,15 @@ QCPPlottableGroupOps<QCPPlottableGroup> QCPPlottable::group() const
     return QCPPlottableGroupOps<QCPPlottableGroup>(mGroup);
 }
 
-bool QCPPlottableGroup::addMember(const QCPHandle<QCPPlottable>& member)
+void QCPPlottableGroup::addMember(const QCPHandle<QCPPlottable>& member)
 {
-    QCP_CHECK_OR_RETURN(!member.isUnset(), "no plottable given", false);
-    QCP_CHECK_OR_RETURN(member, "the plottable handle is dead", false);
+    QCP_CHECK_OR_RETURN(!member.isUnset(), "no plottable given");
+    QCP_CHECK_OR_RETURN(member, "the plottable handle is dead");
     QCPPlottable* const plottable = member.get();
     if (plottable->parentPlot().get() != mParentPlot)
-        return false;
+        return;
     if (plottable->mGroup == this)
-        return true;
+        return;
     // Taken over before anyone is told: a membersChanged slot may remove the plottable or delete
     // a group, so every signal waits until the state is consistent, and is guarded.
     QPointer<QCPPlottableGroup> previous = plottable->mGroup;
@@ -156,7 +155,6 @@ bool QCPPlottableGroup::addMember(const QCPHandle<QCPPlottable>& member)
     }
     qcpEmit(this, mParentPlot, &QCPPlottableGroup::membersChanged);
     noteVisibility();
-    return true;
 }
 
 void QCPPlottableGroup::removeMember(const QCPHandle<QCPPlottable>& member)
@@ -231,11 +229,10 @@ void QCPPlottableGroup::updateLegendRow()
     {
         auto row = std::make_unique<QCPPlottableGroupLegendItem>(legend, this);
         mLegendRow = row.get();
-        QCP_CHECK(legend->addItem(std::move(row)), "the legend refuses the group's row");
+        legend->addItem(std::move(row));
     }
     else if (!wantsRow && mLegendRow && legend)
-        QCP_CHECK(legend->removeItem(QCPHandle<QCPLegendItem>(mLegendRow.data())),
-                  "the legend cannot remove the group's row that it holds");
+        legend->removeItem(QCPHandle<QCPLegendItem>(mLegendRow.data()));
     else
         markRowDirty();
 }

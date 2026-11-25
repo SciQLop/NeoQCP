@@ -209,7 +209,7 @@ public:
         QBrush brush;      // Qt::NoBrush = owner pen colour at alpha 64
     };
     //! Fills between a column and a constant. False (nothing changed) for an unknown column.
-    [[nodiscard]] bool setComponentFill(int owner, double value, const QBrush& brush = Qt::NoBrush);
+    void setComponentFill(int owner, double value, const QBrush& brush = Qt::NoBrush);
     void setComponentFillBrush(int owner, const QBrush& brush);
     void clearComponentFill(int owner);
     [[nodiscard]] std::optional<Fill> componentFill(int owner) const;
@@ -233,7 +233,7 @@ public:
     //! One per value column: setting again replaces it. Takes the bounds out of the legend;
     //! clearing puts back those no other bars use. False (nothing changed) for an unknown or
     //! repeated column.
-    [[nodiscard]] bool setComponentErrorBars(int value, int lower, int upper, double capWidthPx = 6,
+    void setComponentErrorBars(int value, int lower, int upper, double capWidthPx = 6,
                                std::optional<QPen> pen = std::nullopt);
     void clearComponentErrorBars(int value);
     [[nodiscard]] std::optional<ErrorBars> componentErrorBars(int value) const;
@@ -458,7 +458,7 @@ protected:
     void dropDecorationsBeyond(int columnCount);
     void hideErrorBound(int column);
     void releaseErrorBounds(const ErrorBars& removed);
-    [[nodiscard]] bool setFill(Fill fill);
+    void setFill(Fill fill);
     [[nodiscard]] bool isErrorBound(int column) const;
     void decorationsChanged();
     [[nodiscard]] bool fillDrawable(const Fill& fill, int columnCount) const;

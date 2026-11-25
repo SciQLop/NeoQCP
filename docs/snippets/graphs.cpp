@@ -104,15 +104,12 @@ DOC_SNIPPET(graphs_channel_fill, 600, 360)
     }
     auto ax = customPlot->axisRect();
     auto low = ax->line(t, lower, { .pen = QPen(Qt::NoPen) });
-    QCP_CHECK(low->removeFromLegend(),
-              "the guide snippet's call was refused");
+    low->removeFromLegend();
     auto high = ax->line(t, upper, { .pen = QPen(Qt::NoPen) });
-    QCP_CHECK(high->removeFromLegend(),
-              "the guide snippet's call was refused");   // the band is the legend row, not its upper edge
-    QCP_CHECK(ax->fillBetween(high, low,
+    high->removeFromLegend();   // the band is the legend row, not its upper edge
+    ax->fillBetween(high, low,
                     { .brush = QColor(255, 127, 14, 70), // high over low
-                      .name = QStringLiteral("±1σ") }),
-    "the guide snippet's call was refused");
+                      .name = QStringLiteral("±1σ") });
     ax->line(t, mean, { .pen = QPen(QColor(255, 127, 14), 2), .name = "mean" });
     customPlot->legend->setVisible(true);
     // [/graphs_channel_fill]
@@ -129,10 +126,9 @@ DOC_CODE(fill_between_lines)
     auto second = ax->line(keys, std::vector<double> { 0.0, 0.0, 1.0, 1.0 },
                            { .pen = QPen(QColor(255, 127, 14), 1.5, Qt::DashLine),
                              .scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, 6) });
-    QCP_CHECK(ax->fillBetween(first, second,
+    ax->fillBetween(first, second,
                     { .brush = QColor(44, 160, 44, 76), // first line above second
-                      .belowBrush = QColor(214, 39, 40, 76) }),
-    "the guide snippet's call was refused");
+                      .belowBrush = QColor(214, 39, 40, 76) });
     ax->yAxis().setRange(-0.1, 1.1);
     // [/fill_between_lines]
 }
@@ -281,10 +277,8 @@ DOC_SNIPPET(graphs_component_fill, 600, 300)
         .setName("count rate")
         .setComponentNames({ "protons", "electrons" })
         .setComponentPens({ QPen(QColor(31, 119, 180), 1.5), QPen(QColor(255, 127, 14), 1.5) });
-    QCP_CHECK(graph->setComponentFill(0, 0.0),
-              "the guide snippet's call was refused");   // down to 0, in the pen colour, see-through
-    QCP_CHECK(graph->setComponentFill(1, 0.0, QBrush(QColor(255, 127, 14, 40))),
-              "the guide snippet's call was refused");
+    graph->setComponentFill(0, 0.0);   // down to 0, in the pen colour, see-through
+    graph->setComponentFill(1, 0.0, QBrush(QColor(255, 127, 14, 40)));
     auto ax = customPlot->axisRect();
     customPlot->rescaleAxes(); // the clamp below is a range read, before the first replot
     ax->yAxis()->setRangeLower(0);
@@ -312,11 +306,10 @@ DOC_SNIPPET(graphs_component_band, 600, 300)
         .setComponentNames({ "model", "low", "high" })
         .setComponentPens({ QPen(blue, 2), QPen(blue.lighter(150), 0.5), QPen(blue.lighter(150), 0.5) });
     auto ax = customPlot->axisRect();
-    QCP_CHECK(ax->fillBetween(model, model,
+    ax->fillBetween(model, model,
                     { .brush = QColor(31, 119, 180, 60),
                       .firstComponent = 1, .secondComponent = 2,
-                      .name = QStringLiteral("±spread") }),
-    "the guide snippet's call was refused"); // low up to high
+                      .name = QStringLiteral("±spread") }); // low up to high
     model->setComponentInLegend(1, false);  // the edges still draw, but have no legend row
     model->setComponentInLegend(2, false);
     customPlot->legend->setVisible(true);
@@ -344,8 +337,7 @@ DOC_SNIPPET(graphs_error_bars, 600, 300)
         .setComponentNames({ "measured", "lower", "upper" })
         .setComponentLineStyle(0, QCPGraph::lsNone);
     measured->component(0).scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, 6);
-    QCP_CHECK(measured->setComponentErrorBars(0, 1, 2),
-              "the guide snippet's call was refused");   // also takes "lower" and "upper" out of the legend
+    measured->setComponentErrorBars(0, 1, 2);   // also takes "lower" and "upper" out of the legend
     measured->setComponentVisible(1, false);     // draw the bounds as bars only, not as lines
     measured->setComponentVisible(2, false);
     auto ax = customPlot->axisRect();
@@ -415,9 +407,8 @@ DOC_SNIPPET(graphs_fill_to_graph, 600, 320)
 
     // The band is cropped to 0..9 and the reference is interpolated onto the model's keys.
     auto ax = customPlot->axisRect();
-    QCP_CHECK(ax->fillBetween(curve, reference,
-                    { .brush = QColor(214, 39, 40, 60), .name = QStringLiteral("band") }),
-    "the guide snippet's call was refused");
+    ax->fillBetween(curve, reference,
+                    { .brush = QColor(214, 39, 40, 60), .name = QStringLiteral("band") });
     ax->xAxis().setLabel("time (s)");
     customPlot->legend->setVisible(true);
     // [/graphs_fill_to_graph]

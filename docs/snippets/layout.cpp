@@ -61,8 +61,7 @@ DOC_CODE(layout_zoom_indicator)
     inset->line(std::vector<double> { 0, 1, 2, 3 }, std::vector<double> { 0.2, 1.4, 1.1, 2.0 });
     inset->xAxis()->setRange(0.5, 2.5); // the part of the data the inset zooms on
     inset->yAxis()->setRange(0.8, 1.6);
-    QCP_CHECK(main->zoomIndicator(inset),
-              "the guide snippet's call was refused"); // that box in the main rect, and the connectors to the inset
+    main->zoomIndicator(inset); // that box in the main rect, and the connectors to the inset
     // [/layout_zoom_indicator]
 }
 
@@ -111,8 +110,7 @@ DOC_SNIPPET(layout_legend_outside, 600, 400)
                                .as<QCPLayoutGrid>();
     legendRow->setMargins(QMargins(5, 0, 5, 5));
     // takes the legend out of the axis rect
-    QCP_CHECK(legendRow->addElement(0, 0, customPlot->legend),
-              "the guide snippet's call was refused");
+    static_cast<void>(legendRow->addElement(0, 0, customPlot->legend));
     customPlot->legend->setFillOrder(QCPLegend::foColumnsFirst);
     customPlot->plotLayout()->setRowStretchFactor(1, 0.001);
     // [/layout_legend_outside]
@@ -160,14 +158,12 @@ DOC_CODE(layout_alignment_group)
     auto top = customPlot->add<QCPAxisRect>(0, 0);
     auto right = customPlot->add<QCPAxisRect>(1, 1);
 
-QCP_CHECK(    QCPAlignmentGroup::create(
+    QCPAlignmentGroup::create(
         { QCPHandle<QCPLayoutElement>(main), QCPHandle<QCPLayoutElement>(top) },
-        QCP::msLeft | QCP::msRight),
-    "the guide snippet's call was refused");
-QCP_CHECK(    QCPAlignmentGroup::create(
+        QCP::msLeft | QCP::msRight);
+    QCPAlignmentGroup::create(
         { QCPHandle<QCPLayoutElement>(main), QCPHandle<QCPLayoutElement>(right) },
-        QCP::msTop | QCP::msBottom),
-    "the guide snippet's call was refused");
+        QCP::msTop | QCP::msBottom);
     // [/layout_alignment_group]
 }
 
@@ -214,10 +210,9 @@ DOC_SNIPPET(layout_color_scale, 640, 440)
     colorMap->rescaleDataRange(true);
     customPlot->rescaleAxes();
 
-QCP_CHECK(    QCPAlignmentGroup::create(
+    QCPAlignmentGroup::create(
         { customPlot->axisRect(), QCPHandle<QCPLayoutElement>(colorScale) },
-        QCP::msTop | QCP::msBottom),
-    "the guide snippet's call was refused");
+        QCP::msTop | QCP::msBottom);
     // [/layout_color_scale]
 }
 

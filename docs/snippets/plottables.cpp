@@ -124,8 +124,7 @@ DOC_SNIPPET(plottables_error_bars, 600, 360)
         .setLineStyle(QCPGraph::lsNone)
         .setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, QColor(31, 119, 180), 7));
     auto errors = customPlot->add<QCPErrorBars>();
-    QCP_CHECK(errors->removeFromLegend(),
-              "the guide snippet's call was refused");
+    errors->removeFromLegend();
     errors->setDataPlottable(points);
     errors->setData(error);   // error[i] belongs to point i, the same above and below
     errors->setPen(QPen(QColor(31, 119, 180)));

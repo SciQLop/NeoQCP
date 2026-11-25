@@ -434,13 +434,13 @@ public:
     // plottable interface:
     [[nodiscard]] qcp::HandleFor<QCPPlottable> plottable(int index);
     [[nodiscard]] qcp::HandleFor<QCPPlottable> plottable();
-    [[nodiscard]] bool removePlottable(const QCPHandle<QCPPlottable>& plottable);
-    Q_INVOKABLE [[nodiscard]] bool removePlottable(int index);
+    void removePlottable(const QCPHandle<QCPPlottable>& plottable);
+    Q_INVOKABLE void removePlottable(int index);
     [[nodiscard]] Q_INVOKABLE int clearPlottables();
     [[nodiscard]] int plottableCount() const;
     // plottable groups: one legend row for several plottables (QCPPlottableGroup)
-    [[nodiscard]] qcp::HandleFor<QCPPlottableGroup> addPlottableGroup(const QString& name);
-    [[nodiscard]] bool removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group);
+    qcp::HandleFor<QCPPlottableGroup> addPlottableGroup(const QString& name);
+    void removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group);
     [[nodiscard]] QList<qcp::HandleFor<QCPPlottableGroup>> plottableGroups() const;
     [[nodiscard]] QList<QCPPlottableOps<QCPPlottable>> selectedPlottables() const;
     template <class PlottableType>
@@ -495,10 +495,10 @@ public:
     // waterfall ones included. addGraph returns the handle add<QCPGraph>() returns.
     [[nodiscard]] QCPGraphOps<QCPGraph> graph(int index) const;
     [[nodiscard]] QCPGraphOps<QCPGraph> graph() const;
-    [[nodiscard]] QCPGraphOps<QCPGraph, void> addGraph(const QCPHandle<QCPAxis>& keyAxis = nullptr,
+    QCPGraphOps<QCPGraph, void> addGraph(const QCPHandle<QCPAxis>& keyAxis = nullptr,
                                          const QCPHandle<QCPAxis>& valueAxis = nullptr);
-    [[nodiscard]] bool removeGraph(const QCPHandle<QCPGraph>& graph);
-    Q_INVOKABLE [[nodiscard]] bool removeGraph(int index);
+    void removeGraph(const QCPHandle<QCPGraph>& graph);
+    Q_INVOKABLE void removeGraph(int index);
     [[nodiscard]] Q_INVOKABLE int clearGraphs();
     [[nodiscard]] int graphCount() const;
     [[nodiscard]] QList<QCPGraphOps<QCPGraph>> selectedGraphs() const;
@@ -506,8 +506,8 @@ public:
     // item interface:
     [[nodiscard]] qcp::HandleFor<QCPItem> item(int index) const;
     [[nodiscard]] qcp::HandleFor<QCPItem> item() const;
-    [[nodiscard]] bool removeItem(const QCPHandle<QCPItem>& item);
-    Q_INVOKABLE [[nodiscard]] bool removeItem(int index);
+    void removeItem(const QCPHandle<QCPItem>& item);
+    Q_INVOKABLE void removeItem(int index);
     [[nodiscard]] Q_INVOKABLE int clearItems();
     [[nodiscard]] int itemCount() const;
     [[nodiscard]] QList<QCPItemOps<QCPItem>> selectedItems() const;
@@ -522,13 +522,13 @@ public:
     [[nodiscard]] QCPHandle<QCPLayer> layer(const QString& name) const;
     [[nodiscard]] QCPHandle<QCPLayer> layer(int index) const;
     [[nodiscard]] QCPHandle<QCPLayer> currentLayer() const;
-    [[nodiscard]] bool setCurrentLayer(const QString& name);
-    [[nodiscard]] bool setCurrentLayer(const QCPHandle<QCPLayer>& layer);
+    void setCurrentLayer(const QString& name);
+    void setCurrentLayer(const QCPHandle<QCPLayer>& layer);
     [[nodiscard]] int layerCount() const;
-    [[nodiscard]] bool addLayer(const QString& name,
+    bool addLayer(const QString& name,
                                             const QCPHandle<QCPLayer>& otherLayer = nullptr,
                                             LayerInsertMode insertMode = limAbove);
-    [[nodiscard]] bool removeLayer(const QCPHandle<QCPLayer>& layer);
+    void removeLayer(const QCPHandle<QCPLayer>& layer);
     [[nodiscard]] bool moveLayer(const QCPHandle<QCPLayer>& layer,
                                              const QCPHandle<QCPLayer>& otherLayer,
                                              LayerInsertMode insertMode = limAbove);
@@ -648,7 +648,7 @@ private:
     // take a handle and refuse a dead one.
     void setSelectionRectRaw(QCPSelectionRect* selectionRect);
     void setThemeRaw(QCPTheme* theme);
-    bool setCurrentLayerRaw(QCPLayer* layer);
+    void setCurrentLayerRaw(QCPLayer* layer);
     // Every axis of the plot's areas, in the layout's order: what rescaleAxes() walks and what the
     // replot fits.
     [[nodiscard]] QList<QPointer<QCPAxisBase>> allAxes() const;

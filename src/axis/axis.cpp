@@ -713,8 +713,7 @@ QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
     setAntialiased(false);
     // The axis is on that layer already, but it goes back in front of the grid.
     if (mParentPlot && mParentPlot->mCurrentLayer)
-        QCP_CHECK(setLayer(mParentPlot->mCurrentLayer),
-                  "the axis cannot move to the front of its layer");
+        setLayer(mParentPlot->mCurrentLayer);
 
     if (type == atTop)
     {
@@ -766,8 +765,7 @@ QCPGridOps<QCPGrid> QCPAxis::grid() const
         mGrid = new QCPGrid(const_cast<QCPAxis*>(this));
         mGrid->setVisible(false);
         if (mParentPlot && mParentPlot->layer(QLatin1String("grid")))
-            QCP_CHECK(mGrid->setLayer(QLatin1String("grid")),
-                      "the grid cannot join the grid layer");
+            mGrid->setLayer(QLatin1String("grid"));
     }
     return qcp::makeHandle<QCPGridOps<QCPGrid>>(mGrid);
 }

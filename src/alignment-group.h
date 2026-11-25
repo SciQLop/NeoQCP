@@ -43,7 +43,7 @@ public:
     ~QCPAlignmentGroup() override;
 
     //! Makes a group of \a members, aligning the \a sides; returns null (one misuse) on a bad list.
-    [[nodiscard]] static QPointer<QCPAlignmentGroup>
+    static QPointer<QCPAlignmentGroup>
     create(const QList<QCPHandle<QCPLayoutElement>>& members,
            QCP::MarginSides sides = QCP::msLeft | QCP::msRight);
 

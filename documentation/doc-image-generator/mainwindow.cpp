@@ -48,8 +48,7 @@ void MainWindow::genScatterStyles()
   // Different scatter styles in separate images:
   customPlot->xAxis->setRange(-1, 1);
   customPlot->yAxis->setRange(-1, 1);
-  QCP_CHECK(customPlot->addGraph(),
-            "the image snippet cannot build its plot");
+  customPlot->addGraph();
   customPlot->graph()->addData(0, 0);
   customPlot->graph()->setPen(QPen(Qt::black));
   customPlot->setBackground(Qt::transparent);
@@ -163,8 +162,7 @@ void MainWindow::genItemBracket()
   bracket->setLength(12);
   labelItemAnchors(bracket, 8, true, false);
   savePng("QCPItemBracket.png", 230, 160);
-  QCP_CHECK(customPlot->clearItems(),
-            "the image snippet cannot build its plot");
+  customPlot->clearItems();
   
   // generate image of multiple bracket lengths/styles:
   for (int i=0; i<4; ++i)
@@ -177,8 +175,7 @@ void MainWindow::genItemBracket()
     labelItemAnchors(bracket, 0, true, false);
     QCPItemText *label = customPlot->add<QCPItemText>();
     label->setText(QString::number(bracket->length()));
-    QCP_CHECK(label->position->setParentAnchor(bracket->right),
-              "the image snippet cannot build its plot");
+    label->position->setParentAnchor(bracket->right);
     label->position->setCoords(-5, 20);
     label->setFont(QFont(font().family(), 9));
   }
@@ -192,8 +189,7 @@ void MainWindow::genItemBracket()
     labelItemAnchors(bracket, 0, true, false);
     QCPItemText *label = customPlot->add<QCPItemText>();
     label->setText(QString::number(bracket->length()));
-    QCP_CHECK(label->position->setParentAnchor(bracket->right),
-              "the image snippet cannot build its plot");
+    label->position->setParentAnchor(bracket->right);
     label->position->setCoords(-5, 20);
     label->setFont(QFont(font().family(), 9));
   }
@@ -224,8 +220,7 @@ void MainWindow::genItemText()
 void MainWindow::genItemTracer()
 {
   resetPlot();
-  QCP_CHECK(customPlot->addGraph(),
-            "the image snippet cannot build its plot");
+  customPlot->addGraph();
   QVector<double> x(50), y(50);
   for (int i=0; i<50; ++i)
   {
@@ -262,8 +257,7 @@ void MainWindow::genLineEnding()
     line->end->setCoords(offset+i*step, 0.5);
     line->setHead(ending);
     QCPItemText *text = customPlot->add<QCPItemText>();
-    QCP_CHECK(text->position->setParentAnchor(line->end),
-              "the image snippet cannot build its plot");
+    text->position->setParentAnchor(line->end);
     text->position->setCoords(8, -15-(i%2)*15);
     text->setFont(QFont(font().family(), 8));
     text->setText(endingName);
@@ -277,20 +271,15 @@ void MainWindow::genAlignmentGroup()
   resetPlot();
   
   customPlot->plotLayout()->clear();
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot))),
-            "the image snippet cannot build its plot");
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot))),
-            "the image snippet cannot build its plot");
-  QCP_CHECK(customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot))),
-            "the image snippet cannot build its plot");
-  QCP_CHECK(customPlot->plotLayout()->addElement(1, 1, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot))),
-            "the image snippet cannot build its plot");
+  customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
+  customPlot->plotLayout()->addElement(1, 1, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
   
   foreach (QCPAxisRect *r, customPlot->axisRects())
     r->axis(QCPAxis::atBottom)->setTickLabels(false);
   
-QCP_CHECK(  QCPAlignmentGroup::create({customPlot->axisRect(0), customPlot->axisRect(2)}, QCP::msLeft),
-          "the image snippet cannot build its plot");
+  QCPAlignmentGroup::create({customPlot->axisRect(0), customPlot->axisRect(2)}, QCP::msLeft);
   
   customPlot->axisRect(0)->axis(QCPAxis::atLeft)->setRange(0, 1300);
   customPlot->axisRect(1)->axis(QCPAxis::atLeft)->setRange(0, 1300);
@@ -517,8 +506,7 @@ void MainWindow::genLayoutsystem_AddingPlotTitle()
   title->setFont(QFont("sans", 12, QFont::Bold));
   // then we add it to the main plot layout:
   customPlot->plotLayout()->insertRow(0); // insert an empty row above the axis rect
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPTextElement>(title)),
-            "the image snippet cannot build its plot"); // place the title in the empty cell we've just created
+  customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPTextElement>(title)); // place the title in the empty cell we've just created
   //! [plottitle-example]
   
   savePng("layoutsystem-addingplottitle.png", 300, 200);
@@ -532,19 +520,15 @@ void MainWindow::genLayoutsystem_MultipleAxisRects()
   customPlot->plotLayout()->clear(); // let's start from scratch and remove the default axis rect
   // add the first axis rect in second row (row index 1):
   QCPAxisRect *bottomAxisRect = new QCPAxisRect(customPlot);
-  QCP_CHECK(customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(bottomAxisRect)),
-            "the image snippet cannot build its plot");
+  customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(bottomAxisRect));
   // create a sub layout that we'll place in first row:
   QCPLayoutGrid *subLayout = new QCPLayoutGrid;
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPLayoutGrid>(subLayout)),
-            "the image snippet cannot build its plot");
+  customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPLayoutGrid>(subLayout));
   // add two axis rects in the sub layout next to each other:
   QCPAxisRect *leftAxisRect = new QCPAxisRect(customPlot);
   QCPAxisRect *rightAxisRect = new QCPAxisRect(customPlot);
-  QCP_CHECK(subLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(leftAxisRect)),
-            "the image snippet cannot build its plot");
-  QCP_CHECK(subLayout->addElement(0, 1, std::unique_ptr<QCPAxisRect>(rightAxisRect)),
-            "the image snippet cannot build its plot");
+  subLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(leftAxisRect));
+  subLayout->addElement(0, 1, std::unique_ptr<QCPAxisRect>(rightAxisRect));
   subLayout->setColumnStretchFactor(0, 3); // left axis rect shall have 60% of width
   subLayout->setColumnStretchFactor(1, 2); // right one only 40% (3:2 = 60:40)
   // since we've created the axis rects and axes from scratch, we need to place them on
@@ -555,10 +539,8 @@ void MainWindow::genLayoutsystem_MultipleAxisRects()
             << qcp::pointers(rightAxisRect->axes());
   foreach (QCPAxis *axis, allAxes)
   {
-    QCP_CHECK(axis->setLayer("axes"),
-              "the image snippet cannot build its plot");
-    QCP_CHECK(axis->grid()->setLayer("grid"),
-              "the image snippet cannot build its plot");
+    axis->setLayer("axes");
+    axis->grid()->setLayer("grid");
   }
   //! [layoutsystem-example]
   
@@ -577,15 +559,13 @@ void MainWindow::genLayoutsystem_AddingLegendTitle()
   customPlot->addGraph()->setName("Efficiency");
   // create and prepare a text layout element:
   QCPTextElement *legendTitle = new QCPTextElement(customPlot);
-  QCP_CHECK(legendTitle->setLayer(customPlot->legend->layer()),
-            "the image snippet cannot build its plot"); // place text element on same layer as legend, or it ends up below legend
+  (void)legendTitle->setLayer(customPlot->legend->layer()); // place text element on same layer as legend, or it ends up below legend
   legendTitle->setText("Engine Status");
   legendTitle->setFont(QFont("sans", 7, QFont::Bold));
   // then we add it to the QCPLegend (which is a subclass of QCPLayoutGrid):
   if (customPlot->legend->hasElement(0, 0)) // if top cell isn't empty, insert an empty row at top
     customPlot->legend->insertRow(0);
-  QCP_CHECK(customPlot->legend->addElement(0, 0, std::unique_ptr<QCPTextElement>(legendTitle)),
-            "the image snippet cannot build its plot"); // place the text element into the empty cell
+  customPlot->legend->addElement(0, 0, std::unique_ptr<QCPTextElement>(legendTitle)); // place the text element into the empty cell
   //! [legendtitle-example]
   
   savePng("layoutsystem-addinglegendtitle.png", 300, 200);
@@ -605,11 +585,9 @@ void MainWindow::genLayoutsystem_MovingLegend()
   // We create a sub layout so we can generate a small gap between the plot layout cell border
   // and the legend border:
   QCPLayoutGrid *subLayout = new QCPLayoutGrid;
-  QCP_CHECK(customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPLayoutGrid>(subLayout)),
-            "the image snippet cannot build its plot");
+  customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPLayoutGrid>(subLayout));
   subLayout->setMargins(QMargins(5, 0, 5, 5));
-  QCP_CHECK(subLayout->addElement(0, 0, customPlot->legend),
-            "the image snippet cannot build its plot");
+  static_cast<void>(subLayout->addElement(0, 0, customPlot->legend));
   // change the fill order of the legend, so it's filled left to right in columns:
   customPlot->legend->setFillOrder(QCPLegend::foColumnsFirst);
   // set legend's row stretch factor very small so it ends up with minimum height:
@@ -648,19 +626,16 @@ void MainWindow::genQCPGraph()
   foreach (double y, y2)
     y3 << y + 0.6;
   
-  QCP_CHECK(customPlot->addGraph(),
-            "the image snippet cannot build its plot");
+  customPlot->addGraph();
   customPlot->graph()->setData(x1, y1);
   customPlot->graph()->setBrush(QColor(255, 50, 50, 25));
   
-  QCP_CHECK(customPlot->addGraph(),
-            "the image snippet cannot build its plot");
+  customPlot->addGraph();
   customPlot->graph()->setData(x2, y2);
   customPlot->graph()->setPen(QPen(QColor(100, 100, 100), 1, Qt::SolidLine));
   customPlot->graph()->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssCircle, Qt::black, QColor(0, 0, 0, 25), 6));
   
-  QCP_CHECK(customPlot->addGraph(),
-            "the image snippet cannot build its plot");
+  customPlot->addGraph();
   customPlot->graph()->setData(x2, y3);
   customPlot->graph()->setLineStyle(QCPGraph::lsStepCenter);
   customPlot->graph()->setPen(QPen(QColor(100, 100, 100), 1, Qt::SolidLine));
@@ -949,13 +924,11 @@ void MainWindow::genQCPColorScale()
   customPlot->yAxis->setTickLabels(false);
   
   QCPColorScale *colorScaleV = new QCPColorScale(customPlot);
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(colorScaleV)),
-            "the image snippet cannot build its plot");
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(colorScaleV));
   colorScaleV->setGradient(QCPColorGradient::gpThermal);
-QCP_CHECK(  QCPAlignmentGroup::create(
+  QCPAlignmentGroup::create(
       { customPlot->axisRect(), QCPHandle<QCPLayoutElement>(colorScaleV) },
-      QCP::msTop|QCP::msBottom),
-  "the image snippet cannot build its plot");
+      QCP::msTop|QCP::msBottom);
   colorScaleV->setDataScale(QCPScale::log());
   colorScaleV->setDataRange(QCPRange(1, 1000));
   colorScaleV->axis()->setTicker(QSharedPointer<QCPAxisTickerLog>(new QCPAxisTickerLog));
@@ -963,15 +936,13 @@ QCP_CHECK(  QCPAlignmentGroup::create(
   colorScaleV->axis()->setNumberPrecision(0);
   
   QCPColorScale *colorScaleH = new QCPColorScale(customPlot);
-  QCP_CHECK(customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPColorScale>(colorScaleH)),
-            "the image snippet cannot build its plot");
+  customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPColorScale>(colorScaleH));
   QCPColorGradient gradient(QCPColorGradient::gpGrayscale);
   gradient.setLevelCount(20);
   colorScaleH->setGradient(gradient);
-QCP_CHECK(  QCPAlignmentGroup::create(
+  QCPAlignmentGroup::create(
       { customPlot->axisRect(), QCPHandle<QCPLayoutElement>(colorScaleH) },
-      QCP::msLeft|QCP::msRight),
-  "the image snippet cannot build its plot");
+      QCP::msLeft|QCP::msRight);
   colorScaleH->setType(QCPAxis::atBottom);
   colorScaleH->setMinimumMargins(QMargins());
   colorScaleH->setDataRange(QCPRange(-5, 5));
@@ -1013,16 +984,14 @@ void MainWindow::genQCPColorGradient()
                                          qExp(-qSqrt((x-200)*(x-200)+(y-290)*(y-290))/80.0)-
                                          qExp(-qSqrt((x-180)*(x-180)+(y-140)*(y-140))/200.0)+0.436285)/1.53251*2-1);
     QCPColorScale *colorScale = new QCPColorScale(customPlot);
-    QCP_CHECK(customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(colorScale)),
-              "the image snippet cannot build its plot");
+    customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(colorScale));
     colorMap->setColorScale(QCPHandle<QCPColorScale>(colorScale));
     QSharedPointer<QCPAxisTickerFixed> intTicker(new QCPAxisTickerFixed);
     intTicker->setTickStep(1.0);
     colorScale->axis()->setTicker(intTicker);
-QCP_CHECK(    QCPAlignmentGroup::create(
+    QCPAlignmentGroup::create(
         { QCPHandle<QCPLayoutElement>(colorScale), customPlot->axisRect() },
-        QCP::msTop|QCP::msBottom),
-    "the image snippet cannot build its plot");
+        QCP::msTop|QCP::msBottom);
     QCPColorGradient gradient = colorMap->gradient();
     gradient.loadPreset(static_cast<QCPColorGradient::GradientPreset>(presetEnum.value(i)));
     gradient.setPeriodic(false);
@@ -1149,12 +1118,9 @@ void MainWindow::genQCPColorMap_Interpolate()
   ar1->axis(QCPAxis::atBottom)->setTickLabels(false);
   ar2->axis(QCPAxis::atLeft)->setTickLabels(false);
   ar2->axis(QCPAxis::atBottom)->setTickLabels(false);
-  QCP_CHECK(ar2->axis(QCPAxis::atLeft)->setLayer("axes"),
-            "the image snippet cannot build its plot");
-  QCP_CHECK(ar2->axis(QCPAxis::atBottom)->setLayer("axes"),
-            "the image snippet cannot build its plot");
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(ar2)),
-            "the image snippet cannot build its plot");
+  ar2->axis(QCPAxis::atLeft)->setLayer("axes");
+  ar2->axis(QCPAxis::atBottom)->setLayer("axes");
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(ar2));
   QCPColorMap *cm1 = ar1->axis(QCPAxis::atBottom)->axisRect()->add<QCPColorMap>(
           ar1->axis(QCPAxis::atBottom), ar1->axis(QCPAxis::atLeft)).get();
   QCPColorMap *cm2 = ar2->axis(QCPAxis::atBottom)->axisRect()->add<QCPColorMap>(
@@ -1194,25 +1160,21 @@ void MainWindow::genQCPColorMap_Interpolate()
 void MainWindow::genQCPColorMap_TightBoundary()
 {
   resetPlot(false);
-  QCP_CHECK(customPlot->moveLayer(customPlot->layer("main"), customPlot->layer("grid"), QCustomPlot::limBelow),
-            "the image snippet cannot build its plot");
+  (void)customPlot->moveLayer(customPlot->layer("main"), customPlot->layer("grid"), QCustomPlot::limBelow);
   QCPAxisRect *ar1 = customPlot->axisRect();
   QCPAxisRect *ar2 = new QCPAxisRect(customPlot);
   foreach (QCPAxis *axis, QList<QCPAxis*>() << qcp::pointers(ar1->axes()) << qcp::pointers(ar2->axes()))
   {
     axis->setTickLabels(false);
-    QCP_CHECK(axis->setLayer("axes"),
-              "the image snippet cannot build its plot");
+    axis->setLayer("axes");
     axis->grid()->setZeroLinePen(Qt::NoPen);
-    QCP_CHECK(axis->grid()->setLayer("grid"),
-              "the image snippet cannot build its plot");
+    axis->grid()->setLayer("grid");
     QSharedPointer<QCPAxisTickerFixed> intTicker(new QCPAxisTickerFixed);
     intTicker->setTickStep(2.0);
     axis->setTicker(intTicker);
   }
   customPlot->plotLayout()->setMargins(QMargins(0, 5, 0, 0));
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(ar2)),
-            "the image snippet cannot build its plot");
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPAxisRect>(ar2));
   QCPColorMap *cm1 = ar1->axis(QCPAxis::atBottom)->axisRect()->add<QCPColorMap>(
           ar1->axis(QCPAxis::atBottom), ar1->axis(QCPAxis::atLeft)).get();
   QCPColorMap *cm2 = ar2->axis(QCPAxis::atBottom)->axisRect()->add<QCPColorMap>(
@@ -1269,14 +1231,10 @@ void MainWindow::genQCPColorGradient_LevelCount()
   r2->axis(QCPAxis::atBottom)->setTickLabels(false);
   QCPColorScale *scale1 = new QCPColorScale(customPlot);
   QCPColorScale *scale2 = new QCPColorScale(customPlot);
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(r1)),
-            "the image snippet cannot build its plot");
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale1)),
-            "the image snippet cannot build its plot");
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 2, std::unique_ptr<QCPAxisRect>(r2)),
-            "the image snippet cannot build its plot");
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 3, std::unique_ptr<QCPColorScale>(scale2)),
-            "the image snippet cannot build its plot");
+  customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(r1));
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale1));
+  customPlot->plotLayout()->addElement(0, 2, std::unique_ptr<QCPAxisRect>(r2));
+  customPlot->plotLayout()->addElement(0, 3, std::unique_ptr<QCPColorScale>(scale2));
   QCPColorGradient gradient(QCPColorGradient::gpCold);
   scale1->setGradient(gradient);
   gradient.setLevelCount(10);
@@ -1304,15 +1262,14 @@ void MainWindow::genQCPColorGradient_LevelCount()
   map2->setData(*map1->data().get());
   map1->setColorScale(QCPHandle<QCPColorScale>(scale1));
   map2->setColorScale(QCPHandle<QCPColorScale>(scale2));
-QCP_CHECK(  QCPAlignmentGroup::create(
+  QCPAlignmentGroup::create(
       {
           QCPHandle<QCPLayoutElement>(r1),
           QCPHandle<QCPLayoutElement>(r2),
           QCPHandle<QCPLayoutElement>(scale1),
           QCPHandle<QCPLayoutElement>(scale2),
       },
-      QCP::msTop|QCP::msBottom),
-  "the image snippet cannot build its plot");
+      QCP::msTop|QCP::msBottom);
   
   map1->rescaleDataRange();
   map2->rescaleDataRange();
@@ -1337,10 +1294,8 @@ QCP_CHECK(  QCPAlignmentGroup::create(
   allAxes << qcp::pointers(r1->axes()) << qcp::pointers(r2->axes());
   foreach (QCPAxis *axis, allAxes)
   {
-    QCP_CHECK(axis->setLayer("axes"),
-              "the image snippet cannot build its plot");
-    QCP_CHECK(axis->grid()->setLayer("grid"),
-              "the image snippet cannot build its plot");
+    axis->setLayer("axes");
+    axis->grid()->setLayer("grid");
   }
   savePng("QCPColorGradient-levelcount.png", 450, 180);
 }
@@ -1360,14 +1315,10 @@ void MainWindow::genQCPColorGradient_Periodic()
   r2->axis(QCPAxis::atBottom)->setTickLabels(false);
   QCPColorScale *scale1 = new QCPColorScale(customPlot);
   QCPColorScale *scale2 = new QCPColorScale(customPlot);
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(r1)),
-            "the image snippet cannot build its plot");
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale1)),
-            "the image snippet cannot build its plot");
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 2, std::unique_ptr<QCPAxisRect>(r2)),
-            "the image snippet cannot build its plot");
-  QCP_CHECK(customPlot->plotLayout()->addElement(0, 3, std::unique_ptr<QCPColorScale>(scale2)),
-            "the image snippet cannot build its plot");
+  customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(r1));
+  customPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale1));
+  customPlot->plotLayout()->addElement(0, 2, std::unique_ptr<QCPAxisRect>(r2));
+  customPlot->plotLayout()->addElement(0, 3, std::unique_ptr<QCPColorScale>(scale2));
   QCPColorGradient gradient(QCPColorGradient::gpHues);
   scale1->setGradient(gradient);
   gradient.setPeriodic(true);
@@ -1395,15 +1346,14 @@ void MainWindow::genQCPColorGradient_Periodic()
   map2->setData(*map1->data().get());
   map1->setColorScale(QCPHandle<QCPColorScale>(scale1));
   map2->setColorScale(QCPHandle<QCPColorScale>(scale2));
-QCP_CHECK(  QCPAlignmentGroup::create(
+  QCPAlignmentGroup::create(
       {
           QCPHandle<QCPLayoutElement>(r1),
           QCPHandle<QCPLayoutElement>(r2),
           QCPHandle<QCPLayoutElement>(scale1),
           QCPHandle<QCPLayoutElement>(scale2),
       },
-      QCP::msTop|QCP::msBottom),
-  "the image snippet cannot build its plot");
+      QCP::msTop|QCP::msBottom);
   scale1->axis()->ticker()->setTickCount(3);
   scale2->axis()->ticker()->setTickCount(3);
   map1->setDataRange(QCPRange(-0.2, 0.2));
@@ -1429,10 +1379,8 @@ QCP_CHECK(  QCPAlignmentGroup::create(
   allAxes << qcp::pointers(r1->axes()) << qcp::pointers(r2->axes());
   foreach (QCPAxis *axis, allAxes)
   {
-    QCP_CHECK(axis->setLayer("axes"),
-              "the image snippet cannot build its plot");
-    QCP_CHECK(axis->grid()->setLayer("grid"),
-              "the image snippet cannot build its plot");
+    axis->setLayer("axes");
+    axis->grid()->setLayer("grid");
   }
   savePng("QCPColorGradient-periodic.png", 450, 180);
 }
@@ -1460,10 +1408,8 @@ void MainWindow::labelItemAnchors(QCPItem *item, double fontSize, bool circle, b
     {
       QCPItemEllipse *circ = item->parentPlot()->add<QCPItemEllipse>();
       circ->setClipToAxisRect(false);
-      QCP_CHECK(circ->topLeft->setParentAnchor(anchors.at(i)),
-                "the image snippet cannot build its plot");
-      QCP_CHECK(circ->bottomRight->setParentAnchor(anchors.at(i)),
-                "the image snippet cannot build its plot");
+      circ->topLeft->setParentAnchor(anchors.at(i));
+      circ->bottomRight->setParentAnchor(anchors.at(i));
       circ->topLeft->setCoords(-4, -4);
       circ->bottomRight->setCoords(4, 4);
       QPen p(Qt::blue, 0, Qt::CustomDashLine);
@@ -1477,10 +1423,8 @@ void MainWindow::labelItemAnchors(QCPItem *item, double fontSize, bool circle, b
       {
         QCPItemEllipse *circ2 = item->parentPlot()->add<QCPItemEllipse>();
         circ2->setClipToAxisRect(false);
-        QCP_CHECK(circ2->topLeft->setParentAnchor(anchors.at(i)),
-                  "the image snippet cannot build its plot");
-        QCP_CHECK(circ2->bottomRight->setParentAnchor(anchors.at(i)),
-                  "the image snippet cannot build its plot");
+        circ2->topLeft->setParentAnchor(anchors.at(i));
+        circ2->bottomRight->setParentAnchor(anchors.at(i));
         circ2->topLeft->setCoords(-2.5, -2.5);
         circ2->bottomRight->setCoords(2.5, 2.5);
         circ2->setPen(Qt::NoPen);
@@ -1494,8 +1438,7 @@ void MainWindow::labelItemAnchors(QCPItem *item, double fontSize, bool circle, b
       label->setFont(QFont(font().family(), fontSize));
       label->setColor(Qt::blue);
       label->setText(QString("%2 (%1)").arg(i).arg(anchors.at(i)->name()));
-      QCP_CHECK(label->position->setParentAnchor(anchors.at(i)),
-                "the image snippet cannot build its plot");
+      label->position->setParentAnchor(anchors.at(i));
       if (circle)
         label->position->setCoords(0, fontSize*2*(labelBelow?1:-1));
       else
@@ -1522,8 +1465,7 @@ void MainWindow::addBracket(QPointF left, QPointF right, QString text, QPointF t
   textItem->setText(text);
   textItem->setPositionAlignment(textAlign);
   textItem->setRotation(rotation);
-  QCP_CHECK(textItem->position->setParentAnchor(bracket->center),
-            "the image snippet cannot build its plot");
+  textItem->position->setParentAnchor(bracket->center);
   textItem->position->setCoords(textOffset);
   textItem->setColor(Qt::blue);
 }
@@ -1549,33 +1491,25 @@ void MainWindow::addArrow(QPointF target, QPointF textPosition, QString text, Qt
   if (target.x() < textRect.left())
   {
     if (target.y() < textRect.top())
-      QCP_CHECK(arrowItem->start->setParentAnchor(textItem->topLeft),
-                "the image snippet cannot build its plot");
+      arrowItem->start->setParentAnchor(textItem->topLeft);
     else if (target.y() > textRect.bottom())
-      QCP_CHECK(arrowItem->start->setParentAnchor(textItem->bottomLeft),
-                "the image snippet cannot build its plot");
+      arrowItem->start->setParentAnchor(textItem->bottomLeft);
     else
-      QCP_CHECK(arrowItem->start->setParentAnchor(textItem->left),
-                "the image snippet cannot build its plot");
+      arrowItem->start->setParentAnchor(textItem->left);
   } else if (target.x() > textRect.right())
   {
     if (target.y() < textRect.top())
-      QCP_CHECK(arrowItem->start->setParentAnchor(textItem->topRight),
-                "the image snippet cannot build its plot");
+      arrowItem->start->setParentAnchor(textItem->topRight);
     else if (target.y() > textRect.bottom())
-      QCP_CHECK(arrowItem->start->setParentAnchor(textItem->bottomRight),
-                "the image snippet cannot build its plot");
+      arrowItem->start->setParentAnchor(textItem->bottomRight);
     else
-      QCP_CHECK(arrowItem->start->setParentAnchor(textItem->right),
-                "the image snippet cannot build its plot");
+      arrowItem->start->setParentAnchor(textItem->right);
   } else
   {
     if (target.y() < textRect.top())
-      QCP_CHECK(arrowItem->start->setParentAnchor(textItem->top),
-                "the image snippet cannot build its plot");
+      arrowItem->start->setParentAnchor(textItem->top);
     else if (target.y() > textRect.bottom())
-      QCP_CHECK(arrowItem->start->setParentAnchor(textItem->bottom),
-                "the image snippet cannot build its plot");
+      arrowItem->start->setParentAnchor(textItem->bottom);
   }
 }
 

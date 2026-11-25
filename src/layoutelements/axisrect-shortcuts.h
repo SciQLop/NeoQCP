@@ -102,13 +102,15 @@ inline void QCPAxisRect::placeBelowTheLowerLine(QCPFillBetween& fill, const QCPG
     // draws on that layer before it.
     const QCPGraph* lower = &first;
     if (second.layer() && second.layer().get() == layer.get())
+    {
         for (const QCPHandle<QCPLayerable>& child : layer->children())
             if (child.get() == &first || child.get() == &second)
             {
                 lower = child.get() == &first ? &first : &second;
                 break;
             }
-    QCP_CHECK(fill.moveBelow(lower), "the fill cannot go below its lines");
+    }
+    fill.moveBelow(lower);
 }
 
 /*!
@@ -161,9 +163,7 @@ inline qcp::HandleFor<QCPFillBetween> QCPAxisRect::fillBetween(const QCPHandle<Q
     fill->setBelowBrush(options.belowBrush);
     fill->setName(options.name);
     if (first.get() == second.get())
-        QCP_CHECK(fill->moveBelow(first.get()),
-                  // the only line draws first, so below it is where a fill goes
-                  "the fill cannot go below its line");
+        fill->moveBelow(first.get());
     else
         placeBelowTheLowerLine(*fill, *first, *second);
     return fill;

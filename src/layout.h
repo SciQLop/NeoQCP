@@ -355,15 +355,15 @@ public:
     [[nodiscard]] QCPHandle<QCPLayoutElement> element(int row, int column) const;
     //! addElement() takes \a element over and returns the handle of what it now holds; an empty
     //! pointer and a refused element are misuse, and a refused element is deleted.
-    [[nodiscard]] QCPHandle<QCPLayoutElement> addElement(int row, int column,
+    QCPHandle<QCPLayoutElement> addElement(int row, int column,
                                            std::unique_ptr<QCPLayoutElement> element);
-    [[nodiscard]] QCPHandle<QCPLayoutElement> addElement(std::unique_ptr<QCPLayoutElement> element);
+    QCPHandle<QCPLayoutElement> addElement(std::unique_ptr<QCPLayoutElement> element);
     //! The handle forms move an element this plot already owns, out of the cell it sits in: a dead
     //! handle, an element this plot does not own, an element that holds this layout and an
     //! occupied cell are misuse, and nothing moves. A null pointer names neither form.
-    [[nodiscard]] QCPHandle<QCPLayoutElement> addElement(int row, int column,
+    QCPHandle<QCPLayoutElement> addElement(int row, int column,
                                            const QCPHandle<QCPLayoutElement>& element);
-    [[nodiscard]] QCPHandle<QCPLayoutElement> addElement(const QCPHandle<QCPLayoutElement>& element);
+    QCPHandle<QCPLayoutElement> addElement(const QCPHandle<QCPLayoutElement>& element);
     [[nodiscard]] bool hasElement(int row, int column);
     Q_INVOKABLE void expandTo(int newRowCount, int newColumnCount);
     Q_INVOKABLE void insertRow(int newIndex);
@@ -456,16 +456,16 @@ public:
     // non-virtual methods:
     //! addElement() takes \a element over and returns the handle of what it now holds; an empty
     //! pointer and a refused element are misuse, and a refused element is deleted.
-    [[nodiscard]] QCPHandle<QCPLayoutElement> addElement(std::unique_ptr<QCPLayoutElement> element,
+    QCPHandle<QCPLayoutElement> addElement(std::unique_ptr<QCPLayoutElement> element,
                                            Qt::Alignment alignment);
-    [[nodiscard]] QCPHandle<QCPLayoutElement> addElement(std::unique_ptr<QCPLayoutElement> element,
+    QCPHandle<QCPLayoutElement> addElement(std::unique_ptr<QCPLayoutElement> element,
                                            const QRectF& rect);
     //! The handle forms move an element this plot already owns: a dead handle, an empty one, an
     //! element this plot does not own and one that holds this inset are misuse, and nothing moves.
     //! A null pointer names neither form.
-    [[nodiscard]] QCPHandle<QCPLayoutElement> addElement(const QCPHandle<QCPLayoutElement>& element,
+    QCPHandle<QCPLayoutElement> addElement(const QCPHandle<QCPLayoutElement>& element,
                                            Qt::Alignment alignment);
-    [[nodiscard]] QCPHandle<QCPLayoutElement> addElement(const QCPHandle<QCPLayoutElement>& element,
+    QCPHandle<QCPLayoutElement> addElement(const QCPHandle<QCPLayoutElement>& element,
                                            const QRectF& rect);
 
 protected:

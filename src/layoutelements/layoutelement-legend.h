@@ -301,9 +301,9 @@ public:
     [[nodiscard]] int itemCount() const;
     [[nodiscard]] bool hasItem(const QCPHandle<QCPLegendItem>& item) const;
     [[nodiscard]] bool hasItemWithPlottable(const QCPHandle<QCPPlottable>& plottable) const;
-    [[nodiscard]] QCPHandle<QCPLegendItem> addItem(std::unique_ptr<QCPLegendItem> item);
-    [[nodiscard]] Q_INVOKABLE bool removeItem(int index);
-    [[nodiscard]] bool removeItem(const QCPHandle<QCPLegendItem>& item);
+    QCPHandle<QCPLegendItem> addItem(std::unique_ptr<QCPLegendItem> item);
+    Q_INVOKABLE void removeItem(int index);
+    void removeItem(const QCPHandle<QCPLegendItem>& item);
     Q_INVOKABLE void clearItems();
     [[nodiscard]] QList<QCPHandle<QCPLegendItem>> selectedItems() const;
 

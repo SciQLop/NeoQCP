@@ -121,7 +121,7 @@ QCPLegendItem::QCPLegendItem(QCPLegend* parent)
 {
     // A plot-less row waits for its plot: parentPlotInitialized() puts it where a fresh row lands.
     if (mParentPlot && mParentPlot->layer(QLatin1String("legend")))
-        QCP_CHECK(setLayer(QLatin1String("legend")), "the legend row cannot join the legend layer");
+        setLayer(QLatin1String("legend"));
     setMargins(QMargins(0, 0, 0, 0));
 }
 
@@ -371,8 +371,7 @@ void QCPLegendItem::leaveLegendWhenDestroyed(QObject* subject)
                 [this]
                 {
                     if (QCPLegend* owner = legend())
-                        QCP_CHECK(owner->removeItem(QCPHandle<QCPLegendItem>(this)),
-                                  "the legend cannot remove the row that is being destroyed");
+                        owner->removeItem(QCPHandle<QCPLegendItem>(this));
                 });
 }
 
@@ -1150,7 +1149,7 @@ void QCPLegend::noteItemSelection()
 
   \see itemCount, clearItems
 */
-bool QCPLegend::removeItem(int index)
+void QCPLegend::removeItem(int index)
 {
     // The item's leaving may signal selectionChanged before the re-wrap: a slot runs at the end.
     const QCPEmissionScope scope(mParentPlot);
@@ -1159,10 +1158,10 @@ bool QCPLegend::removeItem(int index)
         bool success = remove(QCPHandle<QCPLayoutElement>(ali));
         if (success)
             setFillOrder(fillOrder(), true); // gets rid of empty cell by reordering
-        return success;
+        return;
     }
     else
-        return false;
+        return;
 }
 
 /*! \overload
@@ -1177,17 +1176,17 @@ bool QCPLegend::removeItem(int index)
 
   \see clearItems
 */
-bool QCPLegend::removeItem(const QCPHandle<QCPLegendItem>& itemHandle)
+void QCPLegend::removeItem(const QCPHandle<QCPLegendItem>& itemHandle)
 {
-    QCP_CHECK_OR_RETURN(!itemHandle.isUnset(), "no legend item given", false);
-    QCP_CHECK_OR_RETURN(itemHandle, "the legend item handle is dead", false);
+    QCP_CHECK_OR_RETURN(!itemHandle.isUnset(), "no legend item given");
+    QCP_CHECK_OR_RETURN(itemHandle, "the legend item handle is dead");
     QCPLegendItem* const item = itemHandle.get();
     // The item's leaving may signal selectionChanged before the re-wrap: a slot runs at the end.
     const QCPEmissionScope scope(mParentPlot);
     bool success = remove(QCPHandle<QCPLayoutElement>(item));
     if (success)
         setFillOrder(fillOrder(), true); // gets rid of empty cell by reordering
-    return success;
+    return;
 }
 
 /*!
@@ -1264,11 +1263,11 @@ void QCPLegend::makeTitle(const QString& text)
     mTitle = new QCPTextElement(mParentPlot);
     mTitle->setParentLayerable(this);
     if (layer())
-        QCP_CHECK(mTitle->setLayer(layer()), "the title cannot join the legend's layer");
+        mTitle->setLayer(layer());
     connect(this, &QCPLayerable::layerChanged, mTitle.data(),
             [this]
             {
-                QCP_CHECK(mTitle->setLayer(layer()), "the title cannot follow its legend's layer");
+                mTitle->setLayer(layer());
             });
     mTitle->setText(text);
     mTitle->setVisible(!text.isEmpty());
@@ -1504,11 +1503,10 @@ void QCPLegend::parentPlotInitialized(QCustomPlot* parentPlot)
     if (parentPlot)
         if (const QCPHandle<QCPLayer> legendLayer = parentPlot->layer(QLatin1String("legend")))
         {
-            QCP_CHECK(setLayer(legendLayer), "the legend cannot join the legend layer");
+            setLayer(legendLayer);
             for (QCPLayoutElement* row : elements(false))
                 if (row->parentPlot() == parentPlot)
-                    QCP_CHECK(row->setLayer(legendLayer),
-                              "a legend row cannot join the legend layer");
+                    row->setLayer(legendLayer);
         }
     if (parentPlot && !parentPlot->legend)
         parentPlot->legend = this;

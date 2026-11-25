@@ -807,14 +807,12 @@ QCPColorScaleAxisRectPrivate::QCPColorScaleAxisRectPrivate(QCPColorScale* parent
     // axis rect:
     connect(parentColorScale, &QCPLayerable::layerChanged, this, [this](QCPLayer* layer) {
         if (layer)
-            QCP_CHECK(setLayer(QCPHandle<QCPLayer>(layer)),
-                      "the colour scale cannot follow its axis rect");
+            setLayer(QCPHandle<QCPLayer>(layer));
     });
     for (QCPAxis::AxisType type : allAxisTypes)
         connect(parentColorScale, &QCPLayerable::layerChanged, axis(type), [this, type](QCPLayer* layer) {
             if (layer)
-                QCP_CHECK(axis(type)->setLayer(QCPHandle<QCPLayer>(layer)),
-                          "the colour scale axis cannot follow it");
+                axis(type)->setLayer(QCPHandle<QCPLayer>(layer));
         });
 }
 

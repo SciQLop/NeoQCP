@@ -329,8 +329,8 @@ public:
 
     // setters:
     void setVisible(bool on);
-    [[nodiscard]] bool setLayer(const QCPHandle<QCPLayer>& layer);
-    [[nodiscard]] bool setLayer(const QString& layerName);
+    void setLayer(const QCPHandle<QCPLayer>& layer);
+    void setLayer(const QString& layerName);
     void setAntialiased(bool enabled);
 
     void setMouseTransparent(bool transparent);
@@ -390,11 +390,12 @@ protected:
     // non-property methods:
     void initializeParentPlot(QCustomPlot* parentPlot);
     void setParentLayerable(QCPLayerable* parentLayerable);
-    [[nodiscard]] bool moveToLayer(QCPLayer* layer, bool prepend);
+    // Keeps its answer: moveBelow() aborts the reorder when the move was refused.
+    bool moveToLayer(QCPLayer* layer, bool prepend);
     //! Moves this layerable to just below \a other in its layer, so \a other draws over it; a
-    //! layerable on another layer moves to \a other's layer first. False when there is nothing to
-    //! do (already directly below it) or \a other has no layer.
-    [[nodiscard]] bool moveBelow(const QCPLayerable* other);
+    //! layerable on another layer moves to \a other's layer first. Nothing to do (already
+    //! directly below it) or \a other without a layer is a silent no-op.
+    void moveBelow(const QCPLayerable* other);
     void emitLayerChanged();
     //! Leaves the layer without a signal: for a destructor, where nothing may listen any more.
     void leaveLayerSilently();
@@ -405,7 +406,7 @@ private:
     //! The identity of this object raw, for the per-object view builders (K8).
     [[nodiscard]] QCustomPlot* parentPlotRaw() const { return mParentPlot; }
     [[nodiscard]] QCPLayer* layerRaw() const { return mLayer; }
-    bool setLayerRaw(QCPLayer* layer);
+    void setLayerRaw(QCPLayer* layer);
     //! The plot's theme raw, for the per-object view builders (K8). Defined in layer.cpp.
     [[nodiscard]] QCPTheme* themeRaw() const;
 

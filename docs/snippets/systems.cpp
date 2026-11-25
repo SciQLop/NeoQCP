@@ -105,8 +105,7 @@ DOC_SNIPPET(systems_shear, 600, 420)
     customPlot->plotLayout()->clear();   // drop the default axis rect
     auto sheared = std::make_unique<ShearRect>(customPlot);
     const QCPHandle<ShearRect> rect(sheared.get());
-    QCP_CHECK(customPlot->plotLayout()->addElement(0, 0, std::move(sheared)),
-              "the guide snippet's call was refused");
+    static_cast<void>(customPlot->plotLayout()->addElement(0, 0, std::move(sheared)));
     rect->xAxis().setRange(0, 10);
     rect->yAxis().setRange(-1.2, 1.2);
 

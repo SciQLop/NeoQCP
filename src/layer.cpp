@@ -909,7 +909,9 @@ QCPLayerable::QCPLayerable(QCustomPlot* plot, QString targetLayer, QCPLayerable*
     {
         if (targetLayer.isEmpty())
             setLayerRaw(mParentPlot->mCurrentLayer.get());
-        else if (!setLayer(targetLayer))
+        else if (const QCPHandle<QCPLayer> wanted = mParentPlot->layer(targetLayer))
+            setLayer(wanted);
+        else
             qDebug() << Q_FUNC_INFO << "setting QCPlayerable initial layer to" << targetLayer
                      << "failed.";
     }
@@ -990,42 +992,33 @@ void QCPLayerable::setVisible(bool on)
   already on \a layer.
 
   A dead handle or no handle at all is misuse and moves nothing.
-
-  Returns true if the layer of this layerable was successfully changed to \a layer.
 */
-bool QCPLayerable::setLayer(const QCPHandle<QCPLayer>& layer)
+void QCPLayerable::setLayer(const QCPHandle<QCPLayer>& layer)
 {
-    QCP_CHECK_OR_RETURN(!layer.isUnset(), "no layer given", false);
-    QCP_CHECK_OR_RETURN(layer, "the layer handle is dead", false);
-    return moveToLayer(layer.get(), false);
+    QCP_CHECK_OR_RETURN(!layer.isUnset(), "no layer given");
+    QCP_CHECK_OR_RETURN(layer, "the layer handle is dead");
+    moveToLayer(layer.get(), false);
 }
 
-bool QCPLayerable::setLayerRaw(QCPLayer* layer)
+void QCPLayerable::setLayerRaw(QCPLayer* layer)
 {
-    return moveToLayer(layer, false);
+    moveToLayer(layer, false);
 }
 
 /*! \overload
-  Sets the layer of this layerable object by name
-
-  Returns true on success, i.e. if \a layerName is a valid layer name.
+  Sets the layer of this layerable object by name. A name this plot does not know is a silent no-op.
 */
-bool QCPLayerable::setLayer(const QString& layerName)
+void QCPLayerable::setLayer(const QString& layerName)
 {
     if (!mParentPlot)
     {
         qDebug() << Q_FUNC_INFO << "no parent QCustomPlot set";
-        return false;
+        return;
     }
     if (QCPLayer* layer = mParentPlot->layer(layerName))
-    {
-        return setLayerRaw(layer);
-    }
+        setLayerRaw(layer);
     else
-    {
         qDebug() << Q_FUNC_INFO << "there is no layer with name" << layerName;
-        return false;
-    }
 }
 
 /*!
@@ -1212,22 +1205,21 @@ bool QCPLayerable::moveToLayer(QCPLayer* layer, bool prepend)
 // were added in (P-3). An index in the layer is a draw order, so inserting at other's index puts
 // this object immediately below it. A layerable on another layer moves to other's layer first: for
 // two lines on different layers, "below" means below the first line on that line's layer.
-bool QCPLayerable::moveBelow(const QCPLayerable* other)
+void QCPLayerable::moveBelow(const QCPLayerable* other)
 {
     if (!other || !other->mLayer)
-        return false;
+        return;
     if (mLayer != other->mLayer && !moveToLayer(other->mLayer, false))
-        return false;
+        return;
     QList<QCPLayerable*>& children = mLayer->mChildren;
     const int otherIndex = children.indexOf(const_cast<QCPLayerable*>(other));
     const int currentIndex = children.indexOf(this);
     if (otherIndex < 0 || currentIndex < 0 || currentIndex == otherIndex - 1)
-        return false;
+        return;
     children.removeAt(currentIndex);
     children.insert(children.indexOf(const_cast<QCPLayerable*>(other)), this);
     mLayer->childrenChanged();
     mLayer->invalidatePaintBuffer();
-    return true;
 }
 
 // qobject_cast: null when the plot is down to ~QObject, where nothing of it may be touched.

@@ -165,10 +165,9 @@ DOC_SNIPPET(axes_linked, 600, 400)
     // One x axis for both rects: whichever one moves, the other follows.
     lower->xAxis().linkTo(ax->xAxis());
 
-    QCP_CHECK(QCPAlignmentGroup::create({ QCPHandle<QCPLayoutElement>(ax),
-                                         QCPHandle<QCPLayoutElement>(lower) },
-                                       QCP::msLeft | QCP::msRight),
-              "the guide snippet's call was refused");
+    QCPAlignmentGroup::create(
+        { QCPHandle<QCPLayoutElement>(ax), QCPHandle<QCPLayoutElement>(lower) },
+        QCP::msLeft | QCP::msRight);
 
     QVector<double> t(500), position(500), speed(500);
     for (int i = 0; i < 500; ++i)

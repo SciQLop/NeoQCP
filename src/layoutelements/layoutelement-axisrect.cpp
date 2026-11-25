@@ -316,8 +316,7 @@ QCPAxisRect::~QCPAxisRect()
             continue;
         if (plotGone())
             axis->mParentPlot = nullptr;
-        QCP_CHECK(removeAxis(QCPHandle<QCPAxis>(axis.data())),
-                  "the axis cannot leave the rect it belongs to");
+        removeAxis(QCPHandle<QCPAxis>(axis.data()));
     }
 }
 
@@ -450,12 +449,10 @@ void QCPAxisRect::parentPlotInitialized(QCustomPlot* parentPlot)
     for (QCPAxis* axis : axesRaw())
     {
         if (!axis->layer())
-            QCP_CHECK(axis->setLayer(QLatin1String("axes")),
-                      "the axis cannot join the axes layer");
+            axis->setLayer(QLatin1String("axes"));
         if (QCPGrid* grid = axis->gridRaw())
             if (!grid->layer())
-                QCP_CHECK(grid->setLayer(QLatin1String("grid")),
-                          "the grid cannot join the grid layer");
+                grid->setLayer(QLatin1String("grid"));
     }
     for (QCPLayerable* decoration : { static_cast<QCPLayerable*>(mTitle.data()),
                                       static_cast<QCPLayerable*>(mColorScale.data()) })
@@ -467,8 +464,7 @@ void QCPAxisRect::parentPlotInitialized(QCustomPlot* parentPlot)
         if (!decoration->layer())
         {
             if (QCPLayer* layer = decorationLayer())
-                QCP_CHECK(decoration->setLayer(QCPHandle<QCPLayer>(layer)),
-                          "the rect's decoration cannot join its layer");
+                decoration->setLayer(QCPHandle<QCPLayer>(layer));
         }
     }
 }
@@ -502,8 +498,7 @@ void QCPAxisRect::removeDrawables()
             continue;
         if (!plot || plot->isBeingDestroyed()) // a destroyed slot took the plot
             return;
-        QCP_CHECK(plot->removePlottable(plottable),
-                  "the plottable cannot leave the plot that owns it");
+        plot->removePlottable(plottable);
     }
     for (const QCPHandle<QCPItem>& item : bound)
     {
@@ -511,7 +506,7 @@ void QCPAxisRect::removeDrawables()
             continue;
         if (!plot || plot->isBeingDestroyed())
             return;
-        QCP_CHECK(plot->removeItem(item), "the item cannot leave the plot that owns it");
+        plot->removeItem(item);
     }
 }
 
@@ -755,10 +750,10 @@ QList<qcp::HandleFor<QCPAxis>> QCPAxisRect::addAxes(QCPAxis::AxisTypes types)
 
   \see addAxis
 */
-bool QCPAxisRect::removeAxis(const QCPHandle<QCPAxis>& axis)
+void QCPAxisRect::removeAxis(const QCPHandle<QCPAxis>& axis)
 {
-    QCP_CHECK_OR_RETURN(!axis.isUnset(), "no axis given", false);
-    QCP_CHECK_OR_RETURN(axis, "the axis handle is dead", false);
+    QCP_CHECK_OR_RETURN(!axis.isUnset(), "no axis given");
+    QCP_CHECK_OR_RETURN(axis, "the axis handle is dead");
     // The handle may name the plot's own axis member, which unlistAxis empties: read the pointer
     // once, so the delete still has the axis the caller handed in.
     QCPAxis* const removed = axis.get();
@@ -770,10 +765,10 @@ bool QCPAxisRect::removeAxis(const QCPHandle<QCPAxis>& axis)
     if (!unlistAxis(removed))
     {
         qDebug() << Q_FUNC_INFO << "Axis isn't in axis rect:" << reinterpret_cast<quintptr>(removed);
-        return false;
+        return;
     }
     delete removed;
-    return true;
+    return;
 }
 
 QCPCoordinateSystem* QCPAxisRect::createSystem(QCPAxisBase* key, QCPAxisBase* value)
@@ -1209,8 +1204,7 @@ QCPColorScaleOps<QCPColorScale> QCPAxisRect::colorScale()
         // of shifting it. The axes layer repaints on a pan anyway, for its ticks. An inset's own
         // scale goes on its own axes layer, above its data, like its title.
         if (QCPLayer* layer = decorationLayer())
-            QCP_CHECK(mColorScale->setLayer(QCPHandle<QCPLayer>(layer)),
-                      "the colour scale cannot join its rect's layer");
+            mColorScale->setLayer(QCPHandle<QCPLayer>(layer));
         // A theme set before this scale existed must reach it like any other axis.
         if (mParentPlot->mTheme)
             mParentPlot->applyThemeToAxis(mColorScale->axis());
@@ -1324,8 +1318,7 @@ void QCPAxisRect::setTitle(const QString& title)
         mTitle = new QCPTextElement(mParentPlot);
         mTitle->setParentLayerable(this); // hidden with the rect, as its axes are
         if (QCPLayer* layer = decorationLayer())
-            QCP_CHECK(mTitle->setLayer(QCPHandle<QCPLayer>(layer)),
-                      "the title cannot join its rect's layer");
+            mTitle->setLayer(QCPHandle<QCPLayer>(layer));
         connect(mTitle, &QCPTextElement::textChanged, this,
                 [this](const QString& text) {
                     mTitle->setVisible(!text.isEmpty());
@@ -1403,8 +1396,7 @@ QCPAxisRectOps<QCPAxisRect> QCPAxisRect::addInset(const QRectF& axisRatio)
     }
     inset->setThemedBackground(mParentPlot->backgroundBrush());
     QCPLayoutInset* layout = mInsetLayout;
-    QCP_CHECK(layout->addElement(std::unique_ptr<QCPAxisRect>(inset), axisRatio),
-              "the layout refuses its inset rect");
+    layout->addElement(std::unique_ptr<QCPAxisRect>(inset), axisRatio);
     layout->setInsetPlacement(layout->elementCount() - 1, QCPLayoutInset::ipInnerRect);
     return QCPAxisRectOps<QCPAxisRect>(inset);
 }
@@ -1462,8 +1454,7 @@ bool QCPAxisRect::makeOwnLayers(const QCPAxisRect* container)
             // Half an inset is worse than none: the layers made before the failure go too.
             for (QCPLayer* layer : made)
                 if (layer)
-                    QCP_CHECK(mParentPlot->removeLayer(QCPHandle<QCPLayer>(layer)),
-                              "the plot cannot remove a layer of the failed inset");
+            mParentPlot->removeLayer(QCPHandle<QCPLayer>(layer));
             qcp::reportMisuse(Q_FUNC_INFO,
                               "an inset cannot make its own layers: a layer of that name exists");
             return false;
@@ -1474,13 +1465,11 @@ bool QCPAxisRect::makeOwnLayers(const QCPAxisRect* container)
     }
     mOwnLayers = { made[0], made[1], made[2] };
     mIsInset = true;
-    QCP_CHECK(setLayer(QCPHandle<QCPLayer>(made[0])), "the inset cannot join its own data layer");
+    setLayer(QCPHandle<QCPLayer>(made[0]));
     for (QCPAxis* axis : axesRaw())
     {
-        QCP_CHECK(axis->grid()->setLayer(QCPHandle<QCPLayer>(made[0])),
-                  "the inset grid cannot join its data layer");
-        QCP_CHECK(axis->setLayer(QCPHandle<QCPLayer>(made[2])),
-                  "the inset axis cannot join its own axes layer");
+        axis->grid()->setLayer(QCPHandle<QCPLayer>(made[0]));
+        axis->setLayer(QCPHandle<QCPLayer>(made[2]));
     }
     return true;
 }
@@ -1509,14 +1498,12 @@ void QCPAxisRect::removeOwnLayers()
     if (mOwnLayers.data)
         for (const QCPHandle<QCPLayerable>& child : mOwnLayers.data->children())
             if (child)
-                QCP_CHECK(child->setLayer(qobject_cast<QCPItem*>(child.get())
-                                              ? QStringLiteral("annotations")
-                                              : QStringLiteral("main")),
-                          "the inset's child cannot leave the inset's layers");
+                child->setLayer(qobject_cast<QCPItem*>(child.get())
+                ? QStringLiteral("annotations")
+                : QStringLiteral("main"));
     for (QCPLayer* layer : { mOwnLayers.axes.data(), mOwnLayers.data.data(), mOwnLayers.back.data() })
         if (layer)
-            QCP_CHECK(mParentPlot->removeLayer(QCPHandle<QCPLayer>(layer)),
-                      "the plot cannot remove an inset's own layer");
+                        mParentPlot->removeLayer(QCPHandle<QCPLayer>(layer));
     mOwnLayers = { };
 }
 

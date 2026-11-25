@@ -27,18 +27,16 @@ DOC_SNIPPET(concepts_anatomy, 720, 480)
     ax->axis(QCPAxis::atRight)->setLabel("yAxis2 (right, hidden by default)");
 
     customPlot->plotLayout()->insertRow(0);
-    QCP_CHECK(customPlot->plotLayout()->addElement(0, 0,
+    customPlot->plotLayout()->addElement(0, 0,
                                          std::make_unique<QCPTextElement>(
                                              customPlot, "layout element: QCPTextElement",
-                                             QFont("sans", 12, QFont::Bold))),
-    "the guide snippet's call was refused");
+                                             QFont("sans", 12, QFont::Bold)));
 
     auto note = customPlot->add<QCPItemText>();
     note->position->setCoords(3.9, 1.0);
     note->setText("items: QCPItemText, QCPItemLine");
     auto arrow = customPlot->add<QCPItemLine>();
-    QCP_CHECK(arrow->start->setParentAnchor(note->bottom),
-              "the guide snippet's call was refused");
+    arrow->start->setParentAnchor(note->bottom);
     arrow->end->setCoords(1.45, 0.79);
     arrow->setHead(QCPLineEnding::esSpikeArrow);
 
@@ -82,15 +80,12 @@ DOC_SNIPPET(concepts_layers, 600, 360)
     ax->yAxis().setRange(-1.5, 1.5);
 
     // Grid lines now draw over the filled graph instead of under it.
-    QCP_CHECK(customPlot->moveLayer(customPlot->layer("grid"), customPlot->layer("main")),
-              "the guide snippet's call was refused");
+    (void)customPlot->moveLayer(customPlot->layer("grid"), customPlot->layer("main"));
 
     // A new layer below "main": what goes on it stays behind the data.
-    QCP_CHECK(customPlot->addLayer("bands", customPlot->layer("main"), QCustomPlot::limBelow),
-              "the guide snippet's call was refused");
+    (void)customPlot->addLayer("bands", customPlot->layer("main"), QCustomPlot::limBelow);
     auto band = customPlot->add<QCPItemRect>();
-    QCP_CHECK(band->setLayer("bands"),
-              "the guide snippet's call was refused");
+    band->setLayer("bands");
     band->topLeft->setCoords(6, 10);
     band->bottomRight->setCoords(8, -10);
     band->setPen(Qt::NoPen);
@@ -116,8 +111,7 @@ DOC_SNIPPET(concepts_coordinates, 600, 360)
     marker->setSize(10);
     marker->setPen(QPen(QColor(214, 39, 40), 2));
     auto label = customPlot->add<QCPItemText>();
-    QCP_CHECK(label->position->setParentAnchor(marker->position),
-              "the guide snippet's call was refused");
+    label->position->setParentAnchor(marker->position);
     label->position->setCoords(0, -12);
     label->setPositionAlignment(Qt::AlignBottom | Qt::AlignHCenter);
     label->setText(QString("data (%1, 2.5) is pixel (%2, %3)").arg(key).arg(px).arg(py));
