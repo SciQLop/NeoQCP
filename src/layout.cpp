@@ -1030,15 +1030,14 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::take(const QCPHandle<QCPLayoutEleme
 {
     QCP_CHECK_OR_RETURN(!element.isUnset(), "no element given", nullptr);
     QCP_CHECK_OR_RETURN(element, "the element handle is dead", nullptr);
-    // A dying element is on its way out: there is nothing to hand over (see QCPTeardown).
-    if (element.get()->isBeingDestroyed())
-        return nullptr;
     const int index = indexOf(element.get());
     if (index < 0)
     {
         qDebug() << Q_FUNC_INFO << "Element not in this layout, couldn't take";
         return nullptr;
     }
+    // One answer for a dying element, in takeAt: it leaves, and nothing is handed over (see
+    // QCPTeardown).
     return takeAt(index);
 }
 

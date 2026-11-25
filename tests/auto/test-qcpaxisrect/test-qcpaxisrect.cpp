@@ -3275,7 +3275,9 @@ void TestQCPAxisRect::aReturningInsetPutsItsTitleBackOnItsOwnAxesLayer()
   QVERIFY(plot.axisRect()->insetLayout()->addElement(std::move(taken), QRectF(0.6, 0.1, 0.35, 0.35)));
 
   QVERIFY2(inset->titleElement()->layer(), "the returning inset's title has no layer");
-  // Exactly an "inset N axes" layer by name: a back or data layer also starts with "inset ".
+  // Exactly this inset's own axes layer, the one its axes draw on: another inset's layer is not it.
+  QCOMPARE(inset->titleElement()->layer().get(), inset->axis(QCPAxis::atBottom)->layer().get());
+  // And by name: a back or data layer also starts with "inset ".
   const QString titleLayer = inset->titleElement()->layer()->name();
   QVERIFY2(titleLayer.startsWith(QStringLiteral("inset "))
                && titleLayer.endsWith(QStringLiteral(" axes")),

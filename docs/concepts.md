@@ -97,7 +97,7 @@ You use a handle like the pointer it replaces.
 - A handle converts to `T*` by itself. The result is null when the object is gone. Pass a handle to any function that takes a pointer.
 - You can assign a `T*`, `nullptr` or a handle of a derived class to a handle. You cannot make a handle from a raw pointer by copy-initialisation: write `QCPHandle<QCPAxis> h(raw)`.
 - `h.get()` returns the pointer. `h.as<U>()` casts like `qobject_cast`. `h.remove()` takes the object out of the plot the way its owner does.
-- In a slot that an object's destructor runs, hold a handle of a base type (`QCPHandle<QCPItem>`, not `QCPHandle<QCPItemText>`). Converting to a derived type whose destructor has finished is undefined behaviour in C++. The type that is safe to hold, and to convert to, is the class whose destructor is running, or any base of it.
+- In a slot that an object's destructor runs, any handle is safe to hold: it is null once its object is gone. Converting one to a type whose destructor has finished is undefined behaviour in C++, so convert only to the class whose destructor is running, or to a base of it.
 - `h.isUnset()` tells a handle that names nothing on purpose (a default one, or one you cleared) from one that lost its object. A setter that treats `nullptr` as "unset" tells the two apart here, so a dead handle still gets its one misuse report.
 - `QObject::connect(h, ...)` works. On a dead handle Qt warns about a null sender and the connection is invalid.
 - `delete h` compiles, through the pointer conversion, and skips `remove()`. Do not do it; the plot owns the object.

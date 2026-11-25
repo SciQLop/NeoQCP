@@ -18,9 +18,8 @@ public:
     explicit TeardownRelay(QObject* parent = nullptr) : QObject(parent) { }
 
     std::function<void()> ask;
-    bool* delivered = nullptr;
     //! Set when the object is gone. A report the library holds past a removal arrives then, and a
-    //! dead handle is by design (the review's M4): the slot records and asks nothing.
+    //! dead handle is by design (the review's M4): the slot asks nothing.
     const QPointer<QObject>* alive = nullptr;
 
 public slots:
@@ -30,8 +29,6 @@ public slots:
     //! gone and a slot can only find a dead handle.
     void askAgain()
     {
-        if (delivered)
-            *delivered = true;
         if (ask && alive && !alive->isNull())
             ask();
     }

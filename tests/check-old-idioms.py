@@ -230,7 +230,7 @@ TEARDOWN_EXCLUDED = (
     ("QCPPlottable1D", "the template base of the 1D plottables: each concrete type has a row"),
     (
         "QCPColorMapped",
-        "an abstract base: the colour-mapped rows hook the scale it lets go",
+        "an abstract base: its destructor reaches no slot, and the colour-mapped rows prove that",
     ),
     ("QCPAxisBase", "an abstract base: the QCPAxis row covers the family"),
     ("QCPArea", "an abstract base: the QCPPolarArea row covers it"),
@@ -262,9 +262,15 @@ TEARDOWN_EXCLUDED = (
     ("QCPPolarGrid", "its angular axis deletes it"),
     ("QCPLegendItem", "the base of the legend rows: the QCPLegend row clears them"),
     ("QCPPlottableLegendItem", "made and cleared by the QCPLegend row"),
-    ("QCPGroupLegendItem", "made and cleared by the QCPLegend row"),
-    ("QCPIntervalsLegendItem", "made and cleared by the QCPLegend row"),
-    ("QCPPlottableGroupLegendItem", "made and cleared by the QCPLegend row"),
+    (
+        "QCPGroupLegendItem",
+        "the row QCPGraph joins a legend with: the legend clears it like any other",
+    ),
+    ("QCPIntervalsLegendItem", "the row QCPIntervals joins a legend with, cleared like any other"),
+    (
+        "QCPPlottableGroupLegendItem",
+        "the row QCPPlottableGroup makes and removes: the QCPPlottableGroup row's slot runs there",
+    ),
 )
 
 TEARDOWN_SELF_TEST = (

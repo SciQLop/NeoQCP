@@ -1017,11 +1017,9 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
     for (int i = 0; i < int(scene.paths.size()); ++i)
         QCOMPARE(scene.paths[i].name, spec.pathNames[i]);
 
-    bool delivered = false;
     bool asked = false;
     const QPointer<QObject> object(scene.object);
     TeardownRelay relay;
-    relay.delivered = &delivered;
     relay.alive = &object;
     relay.ask = [&]
     {
@@ -1066,10 +1064,7 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
     // (see connectEverySignal): it runs when nothing of the object is left. A library removal may
     // hold the report past the delete, and then no slot runs with the object alive.
     if (spec.reportsWhileDying && how == Ending::PlainDelete)
-    {
-        QVERIFY2(delivered, "no signal of the object reached the slot");
         QVERIFY2(asked, "the slot never asked for the removal while the object was dying");
-    }
     // A removal the library runs (its own, or the plot's teardown) may hold the report past the
     // delete (a group's membersChanged): the object is gone by then, so the slot asks nothing. The
     // row says which deletions run its slot while the object is still alive.
@@ -1077,10 +1072,7 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
         : how == Ending::PlotDeletion                     ? DuringPlotDeletion
                                                           : 0u;
     if (window != 0 && (spec.deletionWindows & window) != 0)
-    {
-        QVERIFY2(delivered, "the deletion held the report past the delete");
-        QVERIFY2(asked, "the slot never asked for the removal while the object was dying");
-    }
+        QVERIFY2(asked, "the deletion held the report past the delete");
     for (const auto& call : test_misuse::calls)
     {
         // Every path answers quietly, the plot's own teardown included: no report is expected at
