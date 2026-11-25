@@ -902,6 +902,7 @@ QCPLayerable::QCPLayerable(QCustomPlot* plot, QString targetLayer, QCPLayerable*
         : QObject(plot)
         , mVisible(true)
         , mParentPlot(plot)
+        , mPlotWatch(plot)
         , mParentLayerable(parentLayerable)
         , mLayer(nullptr)
         , mAntialiased(true)
@@ -921,7 +922,31 @@ QCPLayerable::QCPLayerable(QCustomPlot* plot, QString targetLayer, QCPLayerable*
 QCPLayerable::~QCPLayerable()
 {
     beginTeardown();
+    // Out of the plot's children: a slot that runs from here on (destroyed(), just below) may
+    // delete the plot, whose own teardown would otherwise free this object a second time (see
+    // QCPTeardown). A derived destructor that runs a slot does the same, earlier.
+    setParent(nullptr);
+    // The plot may be gone already: its layer went with it, and reading that memory is what a
+    // dying layerable would do last (see plotGone).
+    if (plotGone())
+        return; // its layer went with the plot
     leaveLayerSilently();
+}
+
+/*! \internal
+
+  Whether the plot this object names has gone. A destructor runs slots, and one of them may delete
+  the plot: every step after it that needs the plot asks this first, and the answer gives this
+  object no plot and no layer, so nothing reads the freed plot or the layer it owned (see
+  QCPTeardown).
+*/
+bool QCPLayerable::plotGone()
+{
+    if (!mParentPlot || mPlotWatch)
+        return false;
+    mParentPlot = nullptr;
+    mLayer = nullptr;
+    return true;
 }
 
 void QCPLayerable::leaveLayerSilently()
@@ -948,6 +973,7 @@ void QCPLayerable::leaveThePlot()
     leaveLayerSilently();
     QCustomPlot* plot = mParentPlot;
     mParentPlot = nullptr;
+    mPlotWatch = nullptr;
     if (plot)
         plot->clearGrabOf(this);
 }
@@ -1151,6 +1177,7 @@ void QCPLayerable::initializeParentPlot(QCustomPlot* parentPlot)
         return;
 
     mParentPlot = parentPlot;
+    mPlotWatch = parentPlot;
     parentPlotInitialized(mParentPlot);
 }
 
