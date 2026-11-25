@@ -438,6 +438,44 @@ const std::vector<Row>& teardownRows()
           { "QCPAxisRect::removeAxis", "QCPHandle::remove" },
           true,
           [](QCustomPlot& plot, Scene& scene) { buildAxis(plot, scene); } },
+        // The P1 window: a linked partner reports through its system while the link's source lets
+        // go, and that report is deferred to the end of detachLinks, before the source axis leaves
+        // its rect. Removing the source there is not a mistake.
+        { QStringLiteral("QCPAxis (a linked partner)"),
+          { "QCPAxisRect::removeAxis", "QCPHandle::remove" },
+          true,
+          [](QCustomPlot& plot, Scene& scene)
+          {
+              QCPAxisRect* const rect = plot.axisRect().get();
+              const int before = rect->axisCount(QCPAxis::atBottom);
+              QCPAxis* const user = rect->axis(QCPAxis::atBottom).get();
+              QCPAxis* const source = rect->addAxis(QCPAxis::atBottom).get();
+              user->linkTo(QCPHandle<QCPAxisBase>(source));
+              QCPCoordinateSystem* const system = qcp::detail::systemOfAxes(
+                  rect->axis(QCPAxis::atBottom).get(), rect->axis(QCPAxis::atLeft).get());
+              scene.object = source;
+              scene.paths = {
+                  { QStringLiteral("QCPAxisRect::removeAxis"),
+                    [rect, source] { rect->removeAxis(QCPHandle<QCPAxis>(source)); } },
+                  { QStringLiteral("QCPHandle::remove"),
+                    [source] { QCPHandle<QCPAxis>(source).remove(); } },
+              };
+              scene.onDeath = [system](Hook& hook)
+              {
+                  if (system)
+                      hook.on(system, &QCPCoordinateSystem::changed);
+              };
+              scene.removeThroughTheLibrary = [rect, source]
+              { rect->removeAxis(QCPHandle<QCPAxis>(source)); };
+              scene.complaint = [rect, before]
+              {
+                  if (rect->axisCount(QCPAxis::atBottom) != before)
+                      return QStringLiteral("the rect lists %1 bottom axes, not the %2 it had")
+                          .arg(rect->axisCount(QCPAxis::atBottom))
+                          .arg(before);
+                  return QString();
+              };
+          } },
         { QStringLiteral("QCPPolarAxisRadial"),
           { "QCPPolarArea::removeRadialAxis" },
           true,
