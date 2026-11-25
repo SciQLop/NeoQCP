@@ -146,7 +146,7 @@ void TestItemWithoutPlot::aUserItemIsBuiltWithoutAPlot()
     QVERIFY(item->selected());
     for (QCPItemAnchor* anchor : qcp::pointers(item->anchors()))
         QVERIFY(qIsFinite(anchor->pixelPosition().x()));
-    QVERIFY(item->selectTest(QPointF(10, 10), false) >= -1.0);
+    QCOMPARE(item->selectTest(QPointF(10, 10), false), -1.0);
     item->update();
     QCOMPARE(gMisuses, 0);
     QCOMPARE(item->mPosition->coords(), QPointF(4, 5));
@@ -203,7 +203,10 @@ void TestItemWithoutPlot::everyBuiltInItemIsBuiltWithoutAPlot()
             QVERIFY(qIsFinite(anchor->pixelPosition().x()));
         item->setSelected(true);
         item->update();
-        QVERIFY(item->selectTest(QPointF(5, 5), false) >= -1.0);
+        // Inert, not a crash: each item answers a number, some of them a plain 0, and none of
+        // them a distance measured against pixels it does not have.
+        QVERIFY2(qIsFinite(item->selectTest(QPointF(5, 5), false)),
+                 qPrintable(item->metaObject()->className()));
 
         const int before = mPlot->itemCount();
         auto placed = mPlot->add(std::unique_ptr<QCPItem>(item));

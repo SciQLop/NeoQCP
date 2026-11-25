@@ -200,8 +200,12 @@ void TestQCustomPlot::calculateMargin_staleTickVectors()
 
   // calculateMargin iterates mTickVector.size() and accesses mTickVectorLabels[i].
   // Without bounds check: crash. With bounds check: safe.
-  for (auto side : {QCP::msLeft, QCP::msRight, QCP::msTop, QCP::msBottom})
-      QVERIFY(mPlot->axisRect()->calculateAutoMargin(side) >= 0);
+  // The right and top axes are hidden and take no margin; the tick labels below and the axis
+  // offset on the left do, which is what a stale tick vector must not turn into an abort.
+  QCOMPARE(mPlot->axisRect()->calculateAutoMargin(QCP::msRight), 0);
+  QCOMPARE(mPlot->axisRect()->calculateAutoMargin(QCP::msTop), 0);
+  QVERIFY(mPlot->axisRect()->calculateAutoMargin(QCP::msBottom) > 0);
+  QVERIFY(mPlot->axisRect()->calculateAutoMargin(QCP::msLeft) > 0);
 
   // If we reach here without crashing, the bounds check works
 }

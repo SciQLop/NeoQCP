@@ -417,10 +417,17 @@ void TestDataSwap::multiGraphPendingWiderSourceDrawsSafely()
 
     bool found = false;
     const QCPRange valueRange = mg->getValueRange(found);
-    QVERIFY(qIsFinite(valueRange.lower) && qIsFinite(valueRange.upper));
+    // Both displayed columns are a sine and a cosine over the visible keys: the range stays inside
+    // their bounds and covers most of them. A read past the two packed columns would leave them.
+    QVERIFY2(valueRange.lower >= -1.0 && valueRange.upper <= 1.0,
+             qPrintable(QStringLiteral("the staged swap read outside the drawn data: [%1, %2]")
+                            .arg(valueRange.lower)
+                            .arg(valueRange.upper)));
+    QVERIFY(valueRange.size() > 1.5);
 
     QVariant details;
-    QVERIFY(mg->selectTest(mPlot->xAxis->axisRect()->rect().center(), false, &details) >= -1.0);
+    QVERIFY2(mg->selectTest(mPlot->xAxis->axisRect()->rect().center(), false, &details) >= 0.0,
+             "the drawn graph answers a hit distance during a staged swap");
 
     QVERIFY(mg->hasPendingData());
     QCOMPARE(mg->componentCount(), 3);

@@ -1263,8 +1263,9 @@ void TestUserSystem::hoveringASkewGraphDoesNotCrash()
         const QPointF pixel(20 + i * 18, 30 + i * 10);
         const QCPPlottable* hit = plot.plottableAt(pixel, false);
         QVERIFY(hit == nullptr || hit == graph);
-        QVERIFY(graph->selectTest(pixel, true) >= -1.0);
-        QVERIFY(graph->selectTest(pixelOf(system->pixelOf(5, 5)), true) >= -1.0);
+        QVERIFY2(graph->selectTest(pixel, true) >= 0.0, "the graph is not hittable in its rect");
+        // The point's own pixel is on the graph, so its distance is zero.
+        QCOMPARE(graph->selectTest(pixelOf(system->pixelOf(5, 5)), true), 0.0);
     }
     QCOMPARE(test_misuse::calls.size(), std::size_t(0));
 }

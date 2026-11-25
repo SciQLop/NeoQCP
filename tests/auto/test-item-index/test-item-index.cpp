@@ -621,7 +621,7 @@ void TestItemIndex::aDataExtentDoesNotBuildATransform()
 
     system.mCalls = 0;
     const auto extent = static_cast<const QCPItem*>(item)->indexExtent();
-    QVERIFY(!extent || extent->pixelPad >= 0.0);
+    QVERIFY2(!extent, "a user item's extent comes from its own positions, not the index");
     QCOMPARE(system.mCalls, 0);
 }
 
