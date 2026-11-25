@@ -162,7 +162,7 @@ void MainWindow::genItemBracket()
   bracket->setLength(12);
   labelItemAnchors(bracket, 8, true, false);
   savePng("QCPItemBracket.png", 230, 160);
-  customPlot->clearItems();
+  qDebug() << "cleared" << customPlot->clearItems() << "items";
   
   // generate image of multiple bracket lengths/styles:
   for (int i=0; i<4; ++i)

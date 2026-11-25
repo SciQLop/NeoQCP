@@ -248,7 +248,7 @@ void MainWindow::setupExportTest(QCustomPlot *customPlot)
   qDebug() << customPlot->savePng(dir.filePath("exportTest_2x.png"), 500, 400, 2);
   qDebug() << customPlot->saveJpg(dir.filePath("exportTest_1x.jpg"), 500, 400);
   qDebug() << customPlot->saveJpg(dir.filePath("exportTest_2x.jpg"), 500, 400, 2);
-  customPlot->clearPlottables();
+  qDebug() << "cleared" << customPlot->clearPlottables() << "plottables";
   
   // test floating-point precision of vectorized (pdf) export:
   QCPGraph *graph = customPlot->addGraph();
@@ -270,7 +270,7 @@ void MainWindow::setupExportTest(QCustomPlot *customPlot)
   qDebug() << customPlot->savePng(dir.filePath("float-precision-raster1x.png"), 500, 400);
   qDebug() << customPlot->savePng(dir.filePath("float-precision-raster5x.png"), 500, 400, 5);
   qDebug() << customPlot->savePdf(dir.filePath("float-precision-vector.pdf"), 500, 400);
-  customPlot->clearPlottables();
+  qDebug() << "cleared" << customPlot->clearPlottables() << "plottables";
   
   // test transparent/colored background:
   customPlot->addGraph();
@@ -289,7 +289,7 @@ void MainWindow::setupExportTest(QCustomPlot *customPlot)
   customPlot->setBackground(QColor(100, 100, 155));
   qDebug() << customPlot->savePng(dir.filePath("exportTest_bg_color.png"), 500, 400);
   qDebug() << customPlot->savePdf(dir.filePath("exportTest_bg_color.pdf"), 500, 400, QCP::epNoCosmetic);
-  customPlot->clearPlottables();
+  qDebug() << "cleared" << customPlot->clearPlottables() << "plottables";
   
   QTimer::singleShot(100, qApp, SLOT(quit()));
 }
@@ -325,8 +325,8 @@ void MainWindow::setupExportMapTest(QCustomPlot *customPlot)
   customPlot->yAxis->setRange(1, 10000);
   customPlot->setAntialiasedElement(QCP::aeAxes, true);
   customPlot->setAntialiasedElement(QCP::aeGrid, true);
-  customPlot->savePdf("./out.pdf", 400, 300);
-  customPlot->savePng("./out.png", 400, 300, 3.0);
+  qDebug() << customPlot->savePdf("./out.pdf", 400, 300);
+  qDebug() << customPlot->savePng("./out.png", 400, 300, 3.0);
 }
 
 void MainWindow::setupLogErrorsTest(QCustomPlot *customPlot)
@@ -515,7 +515,7 @@ void MainWindow::setupLayoutTest(QCustomPlot *customPlot)
 {
   
   QCPLayoutGrid *mainLayout = customPlot->plotLayout();
-  mainLayout->removeAt(0);
+  qDebug() << "removed" << mainLayout->removeAt(0);
   // create 3x3 grid:
   mainLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
   mainLayout->addElement(0, 1, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
@@ -1148,7 +1148,7 @@ void MainWindow::setupLargeDataSetDelete(QCustomPlot *customPlot)
   customPlot->replot(QCustomPlot::rpImmediateRefresh);
   
   timer.start();
-  customPlot->clearPlottables();
+  qDebug() << "cleared" << customPlot->clearPlottables() << "plottables";
   qDebug() << "remove" << timer.nsecsElapsed()/1e6 << "ms";
   
   customPlot->replot(QCustomPlot::rpImmediateRefresh);
