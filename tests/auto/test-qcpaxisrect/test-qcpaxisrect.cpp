@@ -3228,3 +3228,47 @@ void TestQCPAxisRect::theJoinAnnouncesTheFontsItTakes()
   QCOMPARE(ticks.count(), 1);
   QCOMPARE(ticks.at(0).at(0).value<QFont>(), plot.font());
 }
+
+// The title and the colour scale of a rect that joins a plot go where a rect keeps them, not on the
+// plot's current layer: a join assigns that layer before the rect can say otherwise.
+void TestQCPAxisRect::aJoinedRectKeepsItsTitleAndScaleOffTheCurrentLayer()
+{
+  QCustomPlot first;
+  QCustomPlot second;
+  auto rect = std::make_unique<QCPAxisRect>(&first);
+  QCPAxisRect* shared = rect.get();
+  QVERIFY(first.plotLayout()->addElement(1, 0, std::move(rect)));
+  shared->setTitle(QStringLiteral("Joined"));
+  const auto scale = shared->colorScale();
+  QVERIFY(scale);
+  QVERIFY(second.currentLayer()->name() != QStringLiteral("axes"));
+
+  std::unique_ptr<QCPLayoutElement> taken
+      = first.plotLayout()->take(QCPHandle<QCPLayoutElement>(shared));
+  QVERIFY(taken);
+  QVERIFY(second.plotLayout()->addElement(1, 0, std::move(taken)));
+
+  QCOMPARE(shared->titleElement()->layer(), second.layer(QStringLiteral("axes")));
+  QCOMPARE(scale->layer(), second.layer(QStringLiteral("axes")));
+}
+
+// An inset's title belongs on its own axes layer, above the data it covers: taken out and put back,
+// which remakes the inset's layers, it goes there again.
+void TestQCPAxisRect::aReturningInsetPutsItsTitleBackOnItsOwnAxesLayer()
+{
+  QCustomPlot plot;
+  const auto inset = plot.axisRect()->addInset(QRectF(0.6, 0.1, 0.35, 0.35));
+  QVERIFY(inset);
+  inset->setTitle(QStringLiteral("Inset"));
+  QVERIFY(inset->titleElement()->layer());
+  QVERIFY(inset->titleElement()->layer()->name().startsWith(QStringLiteral("inset ")));
+
+  std::unique_ptr<QCPLayoutElement> taken
+      = plot.axisRect()->insetLayout()->take(QCPHandle<QCPLayoutElement>(inset.get()));
+  QVERIFY(taken);
+  QVERIFY(plot.axisRect()->insetLayout()->addElement(std::move(taken), QRectF(0.6, 0.1, 0.35, 0.35)));
+
+  QVERIFY2(inset->titleElement()->layer(), "the returning inset's title has no layer");
+  QVERIFY2(inset->titleElement()->layer()->name().startsWith(QStringLiteral("inset ")),
+           "the returning inset's title went to a plot layer");
+}

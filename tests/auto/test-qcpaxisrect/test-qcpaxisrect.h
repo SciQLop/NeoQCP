@@ -16,6 +16,8 @@ private slots:
   void aPlotLessRectTakesThePlotsFontWhenItJoins();
   void aFontSetBeforeTheJoinStaysThroughIt();
   void theJoinAnnouncesTheFontsItTakes();
+  void aJoinedRectKeepsItsTitleAndScaleOffTheCurrentLayer();
+  void aReturningInsetPutsItsTitleBackOnItsOwnAxesLayer();
   void lineTakesDataAndOptions();
   void lineWithNoPenDrawsMarkersOnly();
   void aLineWithNoOptionsKeepsTheGraphsOwnColour();

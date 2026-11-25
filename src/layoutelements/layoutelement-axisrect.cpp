@@ -461,13 +461,14 @@ void QCPAxisRect::parentPlotInitialized(QCustomPlot* parentPlot)
     {
         if (!decoration)
             continue;
+        // The join puts it on the plot's current layer; a rect keeps its own on decorationLayer(),
+        // and a decoration that left a plot has no layer to keep.
+        const bool needsItsLayer = !decoration->layer();
         if (!decoration->parentPlot())
             decoration->initializeParentPlot(parentPlot);
-        if (!decoration->layer())
-        {
+        if (needsItsLayer)
             if (QCPLayer* layer = decorationLayer())
                 decoration->setLayer(QCPHandle<QCPLayer>(layer));
-        }
     }
 }
 
