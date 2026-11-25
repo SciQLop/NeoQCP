@@ -67,6 +67,7 @@ QCPPlottableGroup::QCPPlottableGroup(QCustomPlot* parentPlot, const QString& nam
 
 QCPPlottableGroup::~QCPPlottableGroup()
 {
+    beginTeardown();
     mParentPlot->mPlottableGroups.removeOne(this);
     if (mLegendRow && mLegendRow->parentLegend())
         mLegendRow->parentLegend()->removeItem(QCPHandle<QCPLegendItem>(mLegendRow.data()));

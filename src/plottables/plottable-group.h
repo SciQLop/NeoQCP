@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../teardown.h"
 #include "../handle-fwd.h"
 #include "../misuse.h"
 #include "../layoutelements/layoutelement-legend.h"
@@ -22,7 +23,7 @@ class QCPPlottableGroupLegendItem;
   so its owner decides what a double-click means.
 */
 
-class QCP_LIB_DECL QCPPlottableGroup : public QObject
+class QCP_LIB_DECL QCPPlottableGroup : public QObject, public QCPTeardown
 {
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(QCPPlottableGroup)

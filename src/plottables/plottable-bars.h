@@ -26,6 +26,7 @@
 #ifndef QCP_PLOTTABLE_BARS_H
 #define QCP_PLOTTABLE_BARS_H
 
+#include "../teardown.h"
 #include "../handle-fwd.h"
 #include "../axis/range.h"
 #include "../datacontainer.h"
@@ -37,7 +38,7 @@ class QCPPainter;
 class QCPAxis;
 class QCPBars;
 
-class QCP_LIB_DECL QCPBarsGroup : public QObject
+class QCP_LIB_DECL QCPBarsGroup : public QObject, public QCPTeardown
 {
     Q_OBJECT
     /// \cond INCLUDE_QPROPERTIES

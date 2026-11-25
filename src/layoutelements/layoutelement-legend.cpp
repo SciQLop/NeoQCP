@@ -659,6 +659,7 @@ QCPLegend::QCPLegend() : mIconTextPadding {}
 
 QCPLegend::~QCPLegend()
 {
+    beginTeardown();
     clearItems();
     delete mTitle.data();
     if (qobject_cast<QCustomPlot*>(
@@ -1181,6 +1182,9 @@ void QCPLegend::removeItem(const QCPHandle<QCPLegendItem>& itemHandle)
     QCP_CHECK_OR_RETURN(!itemHandle.isUnset(), "no legend item given");
     QCP_CHECK_OR_RETURN(itemHandle, "the legend item handle is dead");
     QCPLegendItem* const item = itemHandle.get();
+    // A slot a destructor ran may ask for this removal again (see QCPTeardown).
+    if (item->isBeingDestroyed())
+        return;
     // The item's leaving may signal selectionChanged before the re-wrap: a slot runs at the end.
     const QCPEmissionScope scope(mParentPlot);
     if (!remove(QCPHandle<QCPLayoutElement>(item)))

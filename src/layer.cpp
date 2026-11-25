@@ -163,6 +163,7 @@ QCPLayer::QCPLayer(QCustomPlot* parentPlot, const QString& layerName)
 
 QCPLayer::~QCPLayer()
 {
+    beginTeardown();
     // Not the plot's child any more: a slot that the scope below runs may delete the plot, which
     // would delete this layer a second time.
     if (qobject_cast<QCustomPlot*>(mParentPlot))
@@ -919,6 +920,7 @@ QCPLayerable::QCPLayerable(QCustomPlot* plot, QString targetLayer, QCPLayerable*
 
 QCPLayerable::~QCPLayerable()
 {
+    beginTeardown();
     leaveLayerSilently();
 }
 

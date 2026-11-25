@@ -39,6 +39,7 @@
 
 #include "global.h"
 #include "handle-ops.h"
+#include "teardown.h"
 Q_MOC_INCLUDE("core.h") // Qt6 needs this if using forward declared types in Q_PROPERTY
 #include "painting/paintbuffer.h"
 
@@ -60,7 +61,7 @@ struct QCPDrawFrame;
 struct QCPDrawList;
 struct QCPDrawnView;
 
-class QCP_LIB_DECL QCPLayer : public QObject
+class QCP_LIB_DECL QCPLayer : public QObject, public QCPTeardown
 {
     Q_OBJECT
     /// \cond INCLUDE_QPROPERTIES
@@ -290,7 +291,7 @@ private:
     friend class QCPDrawnCore;
 };
 
-class QCP_LIB_DECL QCPLayerable : public QObject
+class QCP_LIB_DECL QCPLayerable : public QObject, public QCPTeardown
 {
     Q_OBJECT
     /// \cond INCLUDE_QPROPERTIES
@@ -326,10 +327,6 @@ public:
     // beneath it. Use for purely decorative overlays (e.g. a crosshair) that
     // would otherwise steal clicks from the legend/plottables below.
     [[nodiscard]] bool mouseTransparent() const { return mMouseTransparent; }
-
-    //! Whether this object's destructor has started. A slot it runs then must not free it again,
-    //! nor report a removal it already made: the object is on its way out, not misused.
-    [[nodiscard]] bool isBeingDestroyed() const { return mBeingDestroyed; }
 
     // setters:
     void setVisible(bool on);
@@ -369,9 +366,6 @@ protected:
     QCPLayer* mLayer;
     bool mAntialiased;
     bool mMouseTransparent = false;
-    //! Set first by a destructor that runs user slots, so a slot that frees this object again
-    //! is refused instead of freeing it twice.
-    bool mBeingDestroyed = false;
 
     // introduced virtual methods:
     virtual void parentPlotInitialized(QCustomPlot* parentPlot);

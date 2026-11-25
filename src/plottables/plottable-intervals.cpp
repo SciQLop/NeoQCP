@@ -218,6 +218,7 @@ QVector<int> QCPIntervals::rowsWithIds(const QVector<qint64>& ids) const
 // Rows on a lane the layout did not know yet were dropped by groupByLane.
 QCPIntervals::~QCPIntervals()
 {
+    beginTeardown();
     delete mLabelLayer; // the plot owns it, so leaving does not take it
     if (mLayout)
         mLayout->removeLaneRows(this);

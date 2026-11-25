@@ -78,6 +78,7 @@ void QCPArea::detachFromSystem(QCPCoordinateSystem* system)
 
 QCPArea::~QCPArea()
 {
+    beginTeardown();
     // The systems go while the area still exists: an axis leaving later would report to a
     // half-destroyed area.
     for (const QPointer<QCPCoordinateSystem>& system : std::exchange(mSystems, { }))

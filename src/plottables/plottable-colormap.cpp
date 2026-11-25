@@ -821,6 +821,7 @@ QCPColorMap::QCPColorMap(const QCPColorMapData& data) : QCPColorMap()
 
 QCPColorMap::~QCPColorMap()
 {
+    beginTeardown();
     mMapData->mOwner = nullptr;
     delete mMapData;
 }

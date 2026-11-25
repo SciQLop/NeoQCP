@@ -193,6 +193,7 @@ QCPColorScale::QCPColorScale(QCustomPlot* parentPlot)
 
 QCPColorScale::~QCPColorScale()
 {
+    beginTeardown();
     const QPointer<QCPAxisRect> owner = mOwnerRect;
     for (const auto& user : liveUsers(std::exchange(mUsers, {})))
         if (user)

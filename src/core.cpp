@@ -1795,6 +1795,10 @@ void QCustomPlot::removePlottable(const QCPHandle<QCPPlottable>& plottable)
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
     QCP_CHECK_OR_RETURN(!plottable.isUnset(), "no plottable given");
     QCP_CHECK_OR_RETURN(plottable, "the plottable handle is dead");
+    // A slot a destructor ran may ask for this removal again: the plottable is on its way out, and
+    // freeing it again would free it twice (see QCPTeardown).
+    if (plottable.get()->isBeingDestroyed())
+        return;
     if (!mPlottables.contains(plottable.get()))
     {
         qcp::reportMisuse(Q_FUNC_INFO, "the plottable is not in this plot");
@@ -2241,6 +2245,9 @@ void QCustomPlot::removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group
     QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
     QCP_CHECK_OR_RETURN(!group.isUnset(), "no plottable group given");
     QCP_CHECK_OR_RETURN(group, "the plottable group handle is dead");
+    // A slot a destructor ran may ask for this removal again (see QCPTeardown).
+    if (group.get()->isBeingDestroyed())
+        return;
     QCP_CHECK_OR_RETURN(mPlottableGroups.contains(group.get()),
                         "the plottable group is not in this plot");
     delete group.get();
@@ -2829,6 +2836,9 @@ void QCustomPlot::removeLayer(const QCPHandle<QCPLayer>& layer)
     QCP_CHECK_OR_RETURN(!layer.isUnset(), "no layer given");
     QCP_CHECK_OR_RETURN(layer, "the layer handle is dead");
     QCPLayer* const removed = layer.get();
+    // A slot a destructor ran may ask for this removal again (see QCPTeardown).
+    if (removed->isBeingDestroyed())
+        return;
     QCP_CHECK_OR_RETURN(mLayers.contains(removed), "the layer is not a layer of this plot");
     QCP_CHECK_OR_RETURN(mLayers.size() >= 2, "can't remove the plot's last layer");
 
@@ -6148,19 +6158,37 @@ void QCustomPlot::toPainter(QCPPainter* painter, int width, int height)
 // The owner of each family removes its member (see qcp::detail::removeObject in handle.h).
 namespace qcp::detail
 {
-void removeObject(QCPPlottable& plottable) { delete &plottable; }
+void removeObject(QCPPlottable& plottable)
+{
+    // One rule for every family: a slot a destructor ran may ask for the removal again, and the
+    // object is already on its way out (see QCPTeardown).
+    if (plottable.isBeingDestroyed())
+        return;
+    delete &plottable;
+}
 void removeObject(QCPItem& item)
 {
-    // A changed() slot run by a plain delete reaches a dying item: it must not be deleted twice.
-    if (item.mDetachingAnchors)
+    if (item.isBeingDestroyed())
         return;
     deleteHoldingReports(item.parentPlot().get(), &item);
 }
-void removeObject(QCPBarsGroup& group) { delete &group; }
-void removeObject(QCPPlottableGroup& group) { delete &group; }
+void removeObject(QCPBarsGroup& group)
+{
+    if (group.isBeingDestroyed())
+        return;
+    delete &group;
+}
+void removeObject(QCPPlottableGroup& group)
+{
+    if (group.isBeingDestroyed())
+        return;
+    delete &group;
+}
 
 void removeObject(QCPAxis& axis)
 {
+    if (axis.isBeingDestroyed())
+        return;
     if (QCPAxisRect* rect = axis.axisRect())
         rect->removeAxis(QCPHandle<QCPAxis>(&axis));
     else
@@ -6169,6 +6197,8 @@ void removeObject(QCPAxis& axis)
 
 void removeObject(QCPLayer& layer)
 {
+    if (layer.isBeingDestroyed())
+        return;
     if (QCustomPlot* plot = layer.parentPlot())
     {
         plot->removeLayer(QCPHandle<QCPLayer>(&layer));

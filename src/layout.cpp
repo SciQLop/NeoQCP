@@ -163,6 +163,7 @@ QCPLayoutElement::QCPLayoutElement(QCustomPlot* parentPlot)
 
 QCPLayoutElement::~QCPLayoutElement()
 {
+    beginTeardown();
     // remove() clears every side the group holds, and may delete the group: read each slot afresh.
     for (const QPointer<QCPAlignmentGroup>& group : mAlignmentGroups)
         if (group)
@@ -799,6 +800,11 @@ bool QCPLayout::remove(const QCPHandle<QCPLayoutElement>& elementHandle)
     QCP_CHECK_OR_RETURN(!elementHandle.isUnset(), "no element given", false);
     QCP_CHECK_OR_RETURN(elementHandle, "the element handle is dead", false);
     QCPLayoutElement* const element = elementHandle.get();
+    // A slot a destructor ran may ask for this removal again: the element is leaving anyway, and
+    // freeing it again would free it twice (see QCPTeardown). It still leaves this layout here when
+    // it is in one, so the answer is whether the layout held it, as for an element already gone.
+    if (element->isBeingDestroyed())
+        return release(element);
     if (!release(element))
         return false;
     delete element;
@@ -1336,6 +1342,7 @@ QCPLayoutGrid::QCPLayoutGrid()
 
 QCPLayoutGrid::~QCPLayoutGrid()
 {
+    beginTeardown();
     // clear all child layout elements. This is important because only the specific layouts know how
     // to handle removing elements (clear calls virtual removeAt method to do that).
     clear();
@@ -2241,6 +2248,7 @@ QCPLayoutInset::QCPLayoutInset() { }
 
 QCPLayoutInset::~QCPLayoutInset()
 {
+    beginTeardown();
     // clear all child layout elements. This is important because only the specific layouts know how
     // to handle removing elements (clear calls virtual removeAt method to do that).
     clear();

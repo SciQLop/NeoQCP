@@ -300,11 +300,14 @@ QCPPolarAxisAngular::QCPPolarAxisAngular(QCPPolarArea* area)
 */
 QCPPolarAxisAngular::~QCPPolarAxisAngular()
 {
-    if (polarArea())
+    beginTeardown();
+    if (QCPPolarArea* area = polarArea())
     {
+        // Cleared first: a slot the removal below runs must not reach this axis through the area
+        // again, and the area must not free it a second time.
+        area->mAngularAxis = nullptr;
         // The systems that map through it go while it still exists.
-        polarArea()->axisRemoved(this);
-        polarArea()->mAngularAxis = nullptr;
+        area->axisRemoved(this);
     }
 }
 

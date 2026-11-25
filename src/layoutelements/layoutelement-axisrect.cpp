@@ -244,9 +244,10 @@ QCPAxisRect::QCPAxisRect(QCustomPlot* parentPlot, bool setupDefaultAxes)
 
 QCPAxisRect::~QCPAxisRect()
 {
+    beginTeardown();
     // A slot that a deletion below runs may delete this rect: it is going already, and the ways of
     // deleting it (its handle, its layout) ask isBeingDestroyed() before they free it again.
-    mBeingDestroyed = true;
+    beginTeardown();
     // It may also delete the plot, as the grid's own cell drop allows: every step below that needs
     // the plot is inert once it is gone, and a null parent plot is what says so.
     const QPointer<QCustomPlot> plot(mParentPlot);
@@ -404,7 +405,7 @@ void QCPAxisRect::forgetParentPlot(QCPLayoutElement* element)
 */
 void QCPAxisRect::leaveThePlot()
 {
-    if (QCustomPlot* plot = mParentPlot; plot && !mBeingDestroyed)
+    if (QCustomPlot* plot = mParentPlot; plot && !isBeingDestroyed())
     {
         if (QCPGridRhiLayer* grids = plot->gridRhiLayerIfExists())
             for (QCPAxis* axis : axesRaw())

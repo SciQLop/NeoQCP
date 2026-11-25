@@ -78,6 +78,7 @@ QCPPolarArea::QCPPolarArea(QCustomPlot* parentPlot)
 
 QCPPolarArea::~QCPPolarArea()
 {
+    beginTeardown();
     // Deleted mid-drag (by a rangeChanged slot): give the plot its antialiasing back. Without a
     // layer, the plot itself is being torn down.
     if (mParentPlot && layer() && mDragging && mParentPlot->noAntialiasingOnDrag())
@@ -99,8 +100,10 @@ QCPPolarArea::~QCPPolarArea()
         removeRadialAxisRaw(axis);
 
     // The axes are the plot's children, not the area's: they go with the area whose geometry they
-    // draw, or they would reach back into it once it is gone.
-    delete mAngularAxis;
+    // draw, or they would reach back into it once it is gone. An axis already on its way out (a
+    // slot this destructor ran removed this area) is not freed again: it dies by itself.
+    if (mAngularAxis && !mAngularAxis->isBeingDestroyed())
+        delete mAngularAxis;
     mAngularAxis = nullptr;
 }
 
@@ -226,6 +229,10 @@ bool QCPPolarArea::removeRadialAxisRaw(QCPPolarAxisRadial* axis)
     if (mRadialAxes.contains(axis))
     {
         mRadialAxes.removeOne(axis);
+        // A slot a destructor ran may have asked for this removal again: the axis is leaving
+        // anyway, and deleting it here would free it twice (see QCPTeardown).
+        if (axis->isBeingDestroyed())
+            return true;
         delete axis;
         return true;
     }

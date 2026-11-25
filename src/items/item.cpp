@@ -1605,10 +1605,11 @@ bool OwnerTeardown<QCPItem>::goingAway(const QCPItem& item)
 
 QCPItem::~QCPItem()
 {
+    beginTeardown();
     // Before any of them goes away: resolving the pixels a child keeps reads our positions, which
     // only these anchor functions can still do - the item's own virtuals are gone by now.
     mDetachingAnchors = true;
-    mBeingDestroyed = true;
+    beginTeardown();
     // The followers' reports (and a span's range) are held while the anchors let go. A removal
     // through the library holds them past the delete; a plain delete gets them as this scope closes,
     // the destructor's last statement, so a slot that deletes the plot, another follower or this

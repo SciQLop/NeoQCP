@@ -137,6 +137,7 @@ QCPSelectionRect::QCPSelectionRect(QCustomPlot* parentPlot)
 // layers detach their children before they are deleted.
 QCPSelectionRect::~QCPSelectionRect()
 {
+    beginTeardown();
     if (!mActive)
         return;
     mActive = false;

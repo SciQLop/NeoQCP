@@ -744,7 +744,7 @@ QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
 
 QCPAxis::~QCPAxis()
 {
-    mBeingDestroyed = true;
+    beginTeardown();
     // Before the parts the link's users would reach through: a detach refreshes and dirties them.
     detachLinks();
     if (mParentPlot)
