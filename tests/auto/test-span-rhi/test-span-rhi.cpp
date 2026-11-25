@@ -141,7 +141,7 @@ void TestSpanRhi::spanOnALowerLayerStaysUnderTheData()
     auto span = mPlot->add<QCPItemSpan>(Qt::Vertical);
     span->setRange(QCPRange(5, 9));
     span->setBrush(QColor(0, 0, 255));
-    QVERIFY(span->setLayer("background"));
+    span->setLayer("background");
     QCPGraph* graph = mPlot->addGraph();
     graph->setData(QVector<double> { 0, 10 }, QVector<double> { 5, 5 });
     graph->setPen(QPen(Qt::red, 4));

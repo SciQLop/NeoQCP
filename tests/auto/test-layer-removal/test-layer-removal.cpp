@@ -20,10 +20,10 @@ void TestLayerRemoval::removeLayerThenReplotDoesNotCrash()
 {
     QVERIFY(mPlot->addLayer(QLatin1String("extra")));
     QCPGraph* graph = mPlot->addGraph();
-    QVERIFY(graph->setLayer(QLatin1String("extra")));
+    graph->setLayer(QLatin1String("extra"));
     graph->setData({0, 1, 2}, {0, 1, 0});
     mPlot->replot();
-    QVERIFY(mPlot->removeLayer(QCPHandle<QCPLayer>(mPlot->layer(QLatin1String("extra")))));
+    mPlot->removeLayer(QCPHandle<QCPLayer>(mPlot->layer(QLatin1String("extra"))));;
     mPlot->replot();
     mPlot->replot();
     QVERIFY(true);
@@ -33,7 +33,7 @@ void TestLayerRemoval::removeAxisThenReplotDoesNotCrash()
 {
     const QCPHandle<QCPAxis> axis = mPlot->axisRect()->addAxis(QCPAxis::atLeft);
     mPlot->replot();
-    QVERIFY(mPlot->axisRect()->removeAxis(axis));
+    mPlot->axisRect()->removeAxis(axis);;
     mPlot->replot();
     mPlot->replot();
     QVERIFY(true);

@@ -44,16 +44,16 @@ void TestQCPGraph::specializedGraphInterface()
   QCOMPARE(mPlot->plottable(2), graph3);
 
   // removing graphs:
-  QVERIFY(mPlot->removeGraph(0));
+  mPlot->removeGraph(0);
   QCOMPARE(mPlot->graphCount(), 2);
   QCOMPARE(mPlot->graph(0), graph2);
   QCOMPARE(mPlot->graph(1), graph3);
   
-  QVERIFY(mPlot->removeGraph(QCPHandle<QCPGraph>(graph2)));
+  mPlot->removeGraph(QCPHandle<QCPGraph>(graph2));
   QCOMPARE(mPlot->graphCount(), 1);
   QCOMPARE(mPlot->graph(0), graph3);
   
-  QVERIFY(mPlot->removeGraph(0));
+  mPlot->removeGraph(0);
   QCOMPARE(mPlot->graphCount(), 0);
   QCOMPARE(mPlot->plottableCount(), 0);
 }

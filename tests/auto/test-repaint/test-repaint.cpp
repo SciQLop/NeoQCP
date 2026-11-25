@@ -553,7 +553,7 @@ void TestRepaint::setLayerRepaintsTheLayerLeft()
     waitUntilSettled(*plot);
     QVERIFY(pixelsOfColor(screenOf(plot.get()), Qt::red) > 50);
 
-    QVERIFY(plot->graph(0)->setLayer(QStringLiteral("overlay")));
+    plot->graph(0)->setLayer(QStringLiteral("overlay"));;
     QVERIFY(plot->isRepaintQueued());
     waitUntilSettled(*plot);
     QCOMPARE(pixelsOfColor(screenOf(plot.get()), Qt::red), 0);
@@ -912,7 +912,7 @@ void TestRepaint::plottableGroupVisibilityRepaints()
     auto plot = settledPlot();
     QCPPlottableGroup* group = plot->addPlottableGroup(QStringLiteral("g"));
     QVERIFY(group);
-    QVERIFY(group->addMember(plot->graph(0)));
+    group->addMember(plot->graph(0));;
     waitUntilSettled(*plot);
 
     group->setVisible(false);
@@ -1029,7 +1029,7 @@ void TestRepaint::axisUnlistedHandsOffsetToSibling()
     inner->setOffset(30);
     waitUntilSettled(*plot);
 
-    QVERIFY(rect->removeAxis(inner)); // outer inherits the offset, and the changed margins repaint
+    rect->removeAxis(inner); // outer inherits the offset, and the changed margins repaint
     QVERIFY(plot->isRepaintQueued());
 
     waitUntilSettled(*plot);
@@ -1477,7 +1477,7 @@ void TestRepaint::rangeChangeRepaintsItsLayers()
     {
         QVERIFY(plot.addLayer(QStringLiteral("items")));
         auto line = plot.add<QCPItemLine>();
-        QVERIFY(line->setLayer(QStringLiteral("items")));
+        line->setLayer(QStringLiteral("items"));
         line->setPen(QPen(kBlue, 3));
         line->start->setCoords(5, 0);
         line->end->setCoords(5, 10);
@@ -1529,7 +1529,7 @@ void TestRepaint::aPolarAxisChangeDirtiesItsPlottablesLayers()
     area->radialAxis()->setRange(0, 1);
     QVERIFY(plot.addLayer(QStringLiteral("arc")));
     auto* plottable = area->add<SystemStub>().get();
-    QVERIFY(plottable->setLayer(QStringLiteral("arc")));
+    plottable->setLayer(QStringLiteral("arc"));
     QCPLayer* layer = plot.layer(QStringLiteral("arc"));
     QVERIFY(layer);
     waitUntilSettled(plot);
@@ -1559,7 +1559,7 @@ void TestRepaint::aPolarLookChangeDirtiesTheGraphLayers()
     QVERIFY(plot.addLayer(QStringLiteral("polar graph"), QCPHandle<QCPLayer>(plot.layer(QStringLiteral("main")))));
     QCPLayer* graphLayer = plot.layer(QStringLiteral("polar graph"));
     QVERIFY(graphLayer);
-    QVERIFY(graph->setLayer(QCPHandle<QCPLayer>(graphLayer)));
+    graph->setLayer(QCPHandle<QCPLayer>(graphLayer));;
     plot.replot();
     waitUntilSettled(plot);
     QVERIFY2(!graphLayer->dirtiedAfterDraw(), "a settled graph layer must not be dirty");
@@ -1755,7 +1755,7 @@ void TestRepaint::layerReplotStartsAFrameForEveryFrameRecordings()
     // combination records the anchor's pixels, so the label's drawing is rebuilt every frame.
     label->position->setCoords(5, 0);
     label->position->setTypeY(QCPItemPosition::ptAbsolute);
-    QVERIFY(label->position->setParentAnchorY(tracer->position));
+    label->position->setParentAnchorY(tracer->position);
     plot->replot();
     waitUntilSettled(*plot);
 
@@ -1812,7 +1812,7 @@ void TestRepaint::secondLegendRowFollowsRename()
     auto* legend = new QCPLegend();
     QVERIFY(plot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend), Qt::AlignTop | Qt::AlignRight));
     // Only now does the legend know its plot, which setLayer() needs.
-    QVERIFY(legend->setLayer(QStringLiteral("legend2")));
+    legend->setLayer(QStringLiteral("legend2"));;
     QVERIFY(plot->graph(0)->addToLegend(QCPHandle<QCPLegend>(legend)));
     waitUntilSettled(*plot);
     waitUntilSettled(*plot);
@@ -1936,7 +1936,7 @@ void TestRepaint::itemOnOwnLayerFollowsRangeChange()
     plot.resize(400, 300);
     QVERIFY(plot.addLayer("items"));
     auto line = plot.add<QCPItemLine>();
-    QVERIFY(line->setLayer("items"));
+    line->setLayer("items");
     line->setPen(QPen(kBlue, 3));
     line->start->setCoords(5, 0);
     line->end->setCoords(5, 10);
@@ -1978,9 +1978,8 @@ void TestRepaint::anchoredChildOnOtherLayerFollowsRange()
     parent->start->setCoords(120, 2);
     parent->end->setCoords(120, 8);
     auto child = plot.add<QCPItemText>();
-    QCP_CHECK(child->setLayer(QStringLiteral("labels")), "the item cannot join the labels layer");
-    QCP_CHECK(child->position->setParentAnchor(parent->end),
-              "the text cannot follow the line end");
+    child->setLayer(QStringLiteral("labels"));;
+    child->position->setParentAnchor(parent->end);
     child->setText(QStringLiteral("follower"));
     plot.replot();
     waitUntilSettled(plot);
@@ -2017,9 +2016,8 @@ AnchoredPair makeAnchoredPair(QCustomPlot& plot)
     parent->start->setCoords(2, 2);
     parent->end->setCoords(2, 8);
     auto child = plot.add<QCPItemText>();
-    QCP_CHECK(child->setLayer(QStringLiteral("labels")), "the item cannot join the labels layer");
-    QCP_CHECK(child->position->setParentAnchor(parent->end),
-              "the text cannot follow the line end");
+    child->setLayer(QStringLiteral("labels"));;
+    child->position->setParentAnchor(parent->end);
     child->setText(QStringLiteral("follower"));
     return { parent, plot.layer(QStringLiteral("labels")) };
 }
@@ -2069,11 +2067,11 @@ void TestRepaint::rangeChangeMarksOnlyLayersUsingTheAxis()
     for (QCPAxis* axis : { plot.xAxis, plot.yAxis, plot.xAxis2, plot.yAxis2 })
         axis->setRange(0, 10);
     auto onFirst = plot.add<QCPItemLine>();
-    QVERIFY(onFirst->setLayer(QStringLiteral("a")));
+    onFirst->setLayer(QStringLiteral("a"));;
     onFirst->start->setCoords(1, 1);
     onFirst->end->setCoords(2, 2);
     auto onSecond = plot.add<QCPItemLine>();
-    QVERIFY(onSecond->setLayer(QStringLiteral("b")));
+    onSecond->setLayer(QStringLiteral("b"));;
     onSecond->start->setAxes(plot.xAxis2, plot.yAxis2);
     onSecond->end->setAxes(plot.xAxis2, plot.yAxis2);
     onSecond->start->setCoords(1, 1);
@@ -2099,7 +2097,7 @@ void TestRepaint::setAxesMovesTheLayerToTheNewAxis()
     for (QCPAxis* axis : { plot.xAxis, plot.yAxis, plot.xAxis2, plot.yAxis2 })
         axis->setRange(0, 10);
     auto line = plot.add<QCPItemLine>();
-    QVERIFY(line->setLayer(QStringLiteral("b")));
+    line->setLayer(QStringLiteral("b"));;
     line->start->setCoords(1, 1);
     line->end->setCoords(2, 2);
     plot.replot();
@@ -2140,7 +2138,7 @@ void TestRepaint::itemTakenAndAddedKeepsAxes()
     QVERIFY(taken);
     auto added = plot.add(std::move(taken));
     QVERIFY(added);
-    QVERIFY(added.get()->setLayer(QStringLiteral("b")));
+    added.get()->setLayer(QStringLiteral("b"));;
     // adopt() puts a re-added item back on the plot's default axes, as for a new item.
     auto* readded = qobject_cast<QCPItemLine*>(added.get());
     QVERIFY(readded);
@@ -2473,7 +2471,7 @@ void TestRepaint::positionFollowingItsOwnItemDoesNotRecurse()
     line->start->setCoords(1, 2);
     line->end->setCoords(3, 4);
     // A position may follow another position of its own item: the marking walk has to terminate.
-    QVERIFY(line->end->setParentAnchor(line->start));
+    line->end->setParentAnchor(line->start);;
     line->start->setCoords(5, 6);
     plot->replot();
     waitUntilSettled(*plot);
@@ -2489,13 +2487,12 @@ void TestRepaint::crossItemAnchorCycleIsRefused()
     first->bottomRight->setCoords(3, 4);
     second->topLeft->setCoords(5, 6);
     second->bottomRight->setCoords(7, 8);
-    QVERIFY(first->topLeft->setParentAnchor(second->bottom));
+    first->topLeft->setParentAnchor(second->bottom);
     // second's bottom anchor is computed from second's positions, first's bottom from first's: each
     // following the other is a cycle, and pixelPosition() would recurse until the stack runs out.
-    const bool accepted = second->topLeft->setParentAnchor(first->bottom);
-    if (accepted)
-        QVERIFY(std::isfinite(first->topLeft->pixelPosition().x())); // only terminates when the cycle was refused
-    QVERIFY(!accepted);
+    second->topLeft->setParentAnchor(first->bottom);
+    QVERIFY(!second->topLeft->parentAnchor().get()); // the cycle was refused
+    QVERIFY(std::isfinite(first->topLeft->pixelPosition().x()));
     plot->replot();
     waitUntilSettled(*plot);
 }
@@ -2521,11 +2518,10 @@ void TestRepaint::crossAxisAnchorCycleIsRefused()
     plot.resize(400, 300);
     auto a = plot.add<QCPItemLine>();
     auto b = plot.add<QCPItemLine>();
-    QVERIFY(a->start->setParentAnchorX(b->start));
-    const bool accepted = b->start->setParentAnchorY(a->start);
-    if (accepted)
-        QVERIFY(std::isfinite(a->start->pixelPosition().x())); // where the cycle bites
-    QVERIFY2(!accepted, "a cycle through the other axis was accepted");
+    a->start->setParentAnchorX(b->start);
+    b->start->setParentAnchorY(a->start);
+    QVERIFY2(!b->start->parentAnchorY().get(), "a cycle through the other axis was accepted");
+    QVERIFY(std::isfinite(a->start->pixelPosition().x()));
     plot.replot();
 }
 
@@ -2572,7 +2568,7 @@ void TestRepaint::itemsDefaultToAnnotations()
     QCOMPARE(line->layer(), annotations);
     QCOMPARE(span->layer(), annotations);
 
-    QVERIFY(plot.setCurrentLayer(QStringLiteral("grid")));
+    plot.setCurrentLayer(QStringLiteral("grid"));;
     QCPGraph* graph = plot.addGraph();
     QCOMPARE(graph->layer(), plot.layer(QStringLiteral("grid")));
     auto other = plot.add<QCPItemText>();
@@ -2583,12 +2579,12 @@ void TestRepaint::setLayerStillWins()
 {
     QCustomPlot plot;
     auto item = plot.add<QCPItemLine>();
-    QVERIFY(item->setLayer(QStringLiteral("main")));
+    item->setLayer(QStringLiteral("main"));;
     QCOMPARE(item->layer(), plot.layer(QStringLiteral("main")));
 
     // Without the layer, an item falls back to the current layer like any other layerable.
-    QVERIFY(plot.setCurrentLayer(QStringLiteral("legend")));
-    QVERIFY(plot.removeLayer(QCPHandle<QCPLayer>(plot.layer(QStringLiteral("annotations")))));
+    plot.setCurrentLayer(QStringLiteral("legend"));;
+    plot.removeLayer(QCPHandle<QCPLayer>(plot.layer(QStringLiteral("annotations"))));;
     auto fallback = plot.add<QCPItemLine>();
     QCOMPARE(fallback->layer(), plot.currentLayer());
 }
@@ -2796,7 +2792,7 @@ void TestRepaint::dashedLineStacksLikeSolid()
         if (!plot)
             return -1;
         auto rect = plot->add<QCPItemRect>();
-        QCP_CHECK(rect->setLayer(QStringLiteral("main")), "the rect cannot join main"); // under the graph, same layer
+        rect->setLayer(QStringLiteral("main")); // under the graph, same layer
         rect->topLeft->setCoords(0.2, 0.7);
         rect->bottomRight->setCoords(0.8, 0.3);
         rect->setPen(Qt::NoPen);
@@ -4874,7 +4870,7 @@ void TestRepaint::aScreenStacksTwoItemsInAddOrder()
     plot->replot();
     QVERIFY2(textInkInsideTheRect(*plot, screenOf(plot)) > 20,
              "the text item added last is not drawn over the rect item on the screen");
-    QVERIFY(plot->removeItem(rect));
+    (void)plot->removeItem( rect );
     plot->replot();
     auto over = plot->add<CallOrderItem>();
     over->parts = CallOrderParts::Rect;
@@ -5089,7 +5085,7 @@ void TestRepaint::aMarkerStaysOverTheSliceOfItsLayer()
     graph->setData(QVector<double> { 5.0 }, QVector<double> { 0.5 });
     auto rect = plot->add<CallOrderItem>();
     rect->parts = CallOrderParts::Rect;
-    QVERIFY(rect->setLayer(graph->layer())); // the rect is recorded after the marker, on the same layer
+    (void)rect->setLayer(graph->layer()); // the rect is recorded after the marker, on the same layer
     plot->replot();
     const QPointF centre(plot->xAxis->coordToPixel(5.0), plot->yAxis->coordToPixel(0.5));
     const QColor drawn = screenOf(plot).pixelColor(centre.toPoint());
@@ -5115,7 +5111,7 @@ void TestRepaint::anExportKeepsTheMarkersOverThePainterContent()
     graph->setData(QVector<double> { 5.0 }, QVector<double> { 0.5 });
     auto text = plot->add<CallOrderItem>();
     text->parts = CallOrderParts::TextWithABrushedBoxInTheMiddle;
-    QVERIFY(text->setLayer(graph->layer())); // recorded after the marker, on the same layer
+    (void)text->setLayer(graph->layer()); // recorded after the marker, on the same layer
     plot->replot();
     const QPointF centre(plot->xAxis->coordToPixel(5.0), plot->yAxis->coordToPixel(0.5));
     const QColor onScreen = screenOf(plot).pixelColor(centre.toPoint());

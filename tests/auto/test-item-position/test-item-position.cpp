@@ -114,7 +114,7 @@ void TestItemPosition::axisRectAbsoluteRespectsParentAnchor()
 
     QCPItemText* item = mPlot->add<QCPItemText>();
     item->position->setType(QCPItemPosition::ptAxisRectAbsolute);
-    QVERIFY(item->position->setParentAnchor(anchorItem->position));
+    item->position->setParentAnchor(anchorItem->position);;
     item->position->setCoords(10, 20);
 
     // A parent anchor takes precedence over the axis rect origin, mirroring
@@ -173,13 +173,13 @@ void TestItemPosition::textAnchorParentDeletedKeepsPlace()
 
     auto child = mPlot->add<QCPItemText>();
     child->position->setType(QCPItemPosition::ptAbsolute);
-    QVERIFY(child->position->setParentAnchor(parent->bottomRight));
+    child->position->setParentAnchor(parent->bottomRight);
     child->position->setCoords(5, 7); // an offset from the anchor, in pixels
     mPlot->replot();
     const QPointF before = child->position->pixelPosition();
     QVERIFY2(before.x() > 100 && before.y() > 100, "the child is not where the anchor is");
 
-    QVERIFY(mPlot->removeItem(QCPHandle<QCPItem>(parent))); // deletes it
+    mPlot->removeItem(QCPHandle<QCPItem>(parent)); // deletes it
     mPlot->replot();
     const QPointF after = child->position->pixelPosition();
     QVERIFY2(qAbs(after.x() - before.x()) <= 1.0,
@@ -204,7 +204,7 @@ void TestItemPosition::oneAxisAnchoredTextFollowsItsAnchor()
     text->setText(QStringLiteral("label"));
     text->position->setType(QCPItemPosition::ptAxisRectRatio);
     text->position->setCoords(0, 0.5);
-    QVERIFY(text->position->setParentAnchorX(anchorItem->bottomRight));
+    text->position->setParentAnchorX(anchorItem->bottomRight);;
     mPlot->replot();
 
     const int recorded = text->recordings();
@@ -252,9 +252,9 @@ void TestItemPosition::parentDeletedBeforeAnyFrameKeepsPlace()
     const auto attach = [](QCPItemText* parent, QCPItemPosition* child, int axes)
     {
         if (axes & 1)
-            QVERIFY(child->setParentAnchorX(parent->bottomRight));
+            child->setParentAnchorX(parent->bottomRight);
         if (axes & 2)
-            QVERIFY(child->setParentAnchorY(parent->bottomRight));
+            child->setParentAnchorY(parent->bottomRight);
     };
     const auto newText = [this]()
     {
@@ -283,7 +283,7 @@ void TestItemPosition::parentDeletedBeforeAnyFrameKeepsPlace()
         auto doomed = newText(); // the same box, so the same anchor pixel
         QCPItemText* orphan = newChild();
         attach(doomed, orphan->position, axes);
-        QVERIFY(mPlot->removeItem(QCPHandle<QCPItem>(doomed))); // no frame and no hit test between attach and delete
+        mPlot->removeItem(QCPHandle<QCPItem>(doomed));; // no frame and no hit test between attach and delete
 
         const QPointF after = orphan->position->pixelPosition();
         QVERIFY2(qAbs(after.x() - expected.x()) <= 1 && qAbs(after.y() - expected.y()) <= 1,
@@ -562,7 +562,7 @@ void TestItemPosition::anAnchorResolvedDuringAPaintKeepsTheOuterFrame()
     auto line = mPlot->add<QCPItemLine>();
     line->start->setAxes(mPlot->xAxis, mPlot->yAxis2);
     line->end->setAxes(mPlot->xAxis, mPlot->yAxis2);
-    QVERIFY(line->start->setParentAnchor(rect->bottom));
+    line->start->setParentAnchor(rect->bottom);;
     line->end->setCoords(2, 4);
     mPlot->replot();
 
@@ -593,7 +593,7 @@ void TestItemPosition::anAnchorMadeBeforeThePlot()
     QCOMPARE(item->at->pixelPosition(), expected);
 
     auto follower = mPlot->add<FollowerItem>();
-    QVERIFY(follower->position->setParentAnchor(item->at));
+    follower->position->setParentAnchor(item->at);;
     QCOMPARE(follower->position->pixelPosition(), expected);
 }
 
@@ -637,7 +637,7 @@ void TestItemPosition::aPositionHangingFromAFunctionAnchorRepaintsWhenItMoves()
 {
     auto source = mPlot->add<AnchorItem>(QCP::Data { 2, 3 });
     auto follower = mPlot->add<FollowerItem>();
-    QVERIFY(follower->position->setParentAnchor(source->at));
+    follower->position->setParentAnchor(source->at);;
 
     const quint64 quiet = follower->generation();
     mPlot->replot();

@@ -312,8 +312,8 @@ void TestItemRecording::anAnchoredArrowFollowsThePan()
     text->setText(QStringLiteral("label"));
     text->position->setCoords(1.0, 0.6);
     auto line = plot.add<RecordingItem<QCPItemLine>>();
-    QVERIFY(line->start->setParentAnchor(text->bottom));
-    QVERIFY(line->end->setParentAnchor(tracer->position));
+    line->start->setParentAnchor(text->bottom);
+    line->end->setParentAnchor(tracer->position);
     line->setHead(QCPLineEnding(QCPLineEnding::esDisc, 14));
     line->setPen(QPen(QColor(30, 80, 160), 2));
     plot.replot();
@@ -386,14 +386,14 @@ void TestItemRecording::aFollowerFollowsItsAnchorItem()
     tracer->setGraph(QCPHandle<QCPGraph>(graph));
     tracer->setGraphKey(2.0);
     tracer->setStyle(QCPItemTracer::tsNone);
-    QVERIFY(tracer->setLayer(plot.layer(QStringLiteral("main"))));
+    tracer->setLayer(plot.layer(QStringLiteral("main")));
     auto curve = plot.add<RecordingItem<QCPItemCurve>>();
     curve->start->setCoords(1.0, 0.9);
     curve->startDir->setCoords(2.0, 0.9);
     curve->endDir->setCoords(2.0, 0.1);
-    QVERIFY(curve->end->setParentAnchor(tracer->position));
+    curve->end->setParentAnchor(tracer->position);
     // The graph's layer is repainted, so this test is about the dependency and not the scheduling.
-    QVERIFY(curve->setLayer(plot.layer(QStringLiteral("main"))));
+    curve->setLayer(plot.layer(QStringLiteral("main")));
     plot.replot();
 
     const int before = curve->recordings();
@@ -459,7 +459,7 @@ void TestItemRecording::anErrorBarOnAnotherLayerFollowsItsGraph()
     for (int i = 0; i < 4; ++i)
         bars->addData(0.15, 0.15);
     bars->setPen(QPen(QColor(30, 80, 160), 2));
-    QVERIFY(bars->setLayer(QStringLiteral("annotations")));
+    bars->setLayer(QStringLiteral("annotations"));;
     QCOMPARE(graph->layer()->name(), QStringLiteral("main"));
     plot.replot();
     const QPointF atLowWhisker(plot.xAxis->coordToPixel(2.0), plot.yAxis->coordToPixel(0.05));
@@ -547,7 +547,7 @@ void TestItemRecording::aDataItemWithoutAxesDrawsNothing()
     const QList<qcp::HandleFor<QCPAxis>> axes = plot.axisRect()->axes();
     for (const qcp::HandleFor<QCPAxis>& axis : axes)
         if (axis)
-            QVERIFY(plot.axisRect()->removeAxis(axis));
+            plot.axisRect()->removeAxis(axis);
     rect->topLeft->setType(QCPItemPosition::ptPlotCoords);
     rect->topLeft->setCoords(1, 1);
     rect->bottomRight->setType(QCPItemPosition::ptPlotCoords);
@@ -1144,7 +1144,7 @@ void TestItemRecording::aSwappedGraphContainerReRecords()
     tracer->setPen(QPen(Qt::red, 2));
     // Items live on the annotations layer, which a plottable's data change does not repaint: put the
     // tracer where the graph is, so this test is about the dependency and not the layer scheduling.
-    QVERIFY(tracer->setLayer(plot.layer(QStringLiteral("main"))));
+    tracer->setLayer(plot.layer(QStringLiteral("main")));
     plot.replot();
     const int before = tracer->recordings();
     const QPointF low(plot.xAxis->coordToPixel(3.0), plot.yAxis->coordToPixel(0.2));
@@ -1272,7 +1272,7 @@ void TestItemRecording::aFollowerSlotDeletingTheSourceOnChanged()
     preparePlot(plot);
     const QCPHandle<SourceItem> source = plot.add<SourceItem>();
     const QCPHandle<QCPItemText> follower = plot.add<QCPItemText>();
-    QVERIFY(follower->position->setParentAnchor(source->at));
+    follower->position->setParentAnchor(source->at);;
     QObject::connect(follower.get(), &QCPItem::changed, &plot, [&] { source.remove(); });
 
     source->update();
@@ -1288,7 +1288,7 @@ void TestItemRecording::aFollowerSlotDeletingThePlotOnChanged()
     preparePlot(*plot);
     const QCPHandle<SourceItem> source = plot->add<SourceItem>();
     const QCPHandle<QCPItemText> follower = plot->add<QCPItemText>();
-    QVERIFY(follower->position->setParentAnchor(source->at));
+    follower->position->setParentAnchor(source->at);;
     QCustomPlot* raw = plot.get();
     QObject::connect(follower.get(), &QCPItem::changed, plot.get(), [raw] { delete raw; });
 
@@ -1307,8 +1307,8 @@ void TestItemRecording::aFollowerSlotDeletingAnotherFollowerOnChanged()
     const QCPHandle<SourceItem> source = plot.add<SourceItem>();
     const QCPHandle<QCPItemText> first = plot.add<QCPItemText>();
     const QCPHandle<QCPItemText> second = plot.add<QCPItemText>();
-    QVERIFY(first->position->setParentAnchor(source->at));
-    QVERIFY(second->position->setParentAnchor(source->at));
+    first->position->setParentAnchor(source->at);;
+    second->position->setParentAnchor(source->at);;
     QObject::connect(first.get(), &QCPItem::changed, &plot, [&] { second.remove(); });
 
     source->update();
@@ -1342,8 +1342,8 @@ void TestItemRecording::deletionPathsHoldTheFollowerEmissions()
     const QCPHandle<SourceItem> source = raw->add<SourceItem>();
     const QCPHandle<QCPItemText> first = raw->add<QCPItemText>();
     const QCPHandle<QCPItemText> second = raw->add<QCPItemText>();
-    QVERIFY(first->position->setParentAnchor(source->at));
-    QVERIFY(second->position->setParentAnchor(source->at));
+    first->position->setParentAnchor(source->at);;
+    second->position->setParentAnchor(source->at);;
     int heard = 0;
     bool sourceSeenAlive = false;
     // A plain delete runs the slot inside the destructor, where the item is no longer a SourceItem:
@@ -1364,7 +1364,7 @@ void TestItemRecording::deletionPathsHoldTheFollowerEmissions()
     });
 
     if (path == QLatin1String("removeItem"))
-        QVERIFY(raw->removeItem( source ));
+        raw->removeItem( source );
     else if (path == QLatin1String("clearItems"))
         QVERIFY(raw->clearItems());
     else if (path == QLatin1String("remove()"))
@@ -1412,11 +1412,10 @@ void TestItemRecording::anAnchorOfAnotherPlotIsRefused()
 
     const auto previous = qcp::setMisuseHandler(test_misuse::record);
     test_misuse::calls.clear();
-    const bool attached = follower->position->setParentAnchor(foreign->at);
+    follower->position->setParentAnchor(foreign->at);
     qcp::setMisuseHandler(previous);
 
-    QVERIFY2(!attached, "an anchor of another plot was attached");
-    QVERIFY(!follower->position->parentAnchor());
+    QVERIFY2(!follower->position->parentAnchor(), "an anchor of another plot was attached");
     // setParentAnchor asks the key and the value axis, and each refusal is reported on its own.
     QCOMPARE(test_misuse::calls.size(), std::size_t(2));
     QCOMPARE(plot.itemCount(), 1);
@@ -1432,11 +1431,10 @@ void TestItemRecording::anUnplacedItemCannotFollowAnother()
 
     const auto previous = qcp::setMisuseHandler(test_misuse::record);
     test_misuse::calls.clear();
-    const bool linked = follower->position->setParentAnchor(source->at);
+    follower->position->setParentAnchor(source->at);
     qcp::setMisuseHandler(previous);
 
-    QVERIFY2(!linked, "an unplaced item followed another one");
-    QVERIFY(!follower->position->parentAnchor());
+    QVERIFY2(!follower->position->parentAnchor(), "an unplaced item followed another one");
     QCOMPARE(test_misuse::calls.size(), std::size_t(2));
     QObject::connect(follower.get(), &QCPItem::changed, [&] { follower.reset(); });
     source->update();
@@ -1454,7 +1452,7 @@ void TestItemRecording::aLinkMadeBeforeThePlotsIsRefused()
     auto follower = std::make_unique<QCPItemText>();
 
     const auto previous = qcp::setMisuseHandler(test_misuse::record);
-    QVERIFY(!follower->position->setParentAnchor(source->at));
+    static_cast<void>(follower->position->setParentAnchor(source->at));
     qcp::setMisuseHandler(previous);
     plot.add(std::move(source));
     const auto placed = other.add(std::move(follower));
@@ -1467,7 +1465,7 @@ void TestItemRecording::anUnplacedItemMayFollowItself()
 {
     // Within one item a link reaches no other item's walk: it stays allowed before the plot.
     auto line = std::make_unique<QCPItemLine>();
-    QVERIFY(line->end->setParentAnchor(line->start));
+    line->end->setParentAnchor(line->start);;
     QCustomPlot plot;
     preparePlot(plot);
     const auto placed = plot.add(std::move(line));

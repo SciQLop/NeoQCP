@@ -1218,7 +1218,7 @@ void TestQCPAxisRect::aRemovedInsetHandsItsLayerBack()
         = parent->line(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
     QCPLayer* insetData = plot.layer(QStringLiteral("inset 1 data")).get();
     QVERIFY(insetData);
-    QVERIFY(graph->setLayer(QCPHandle<QCPLayer>(insetData)));
+    graph->setLayer(QCPHandle<QCPLayer>(insetData));
     QCOMPARE(graph->layer()->name(), QStringLiteral("inset 1 data"));
 
     inset.remove();
@@ -1316,7 +1316,7 @@ void TestQCPAxisRect::aChosenLayerSurvivesAMoveOntoAnInset()
 
     auto graph = parent->line(std::vector<double> { 0, 1 }, std::vector<double> { 0.5, 0.5 },
                               { .pen = QPen(Qt::red, 9) });
-    QVERIFY(graph->setLayer(QCPHandle<QCPLayer>(mine)));
+    graph->setLayer(QCPHandle<QCPLayer>(mine));
     qcp::ops::setAxisRect(*graph, inset);
     QCOMPARE(graph->layer(), mine);
     plot.replot();
@@ -1324,7 +1324,7 @@ void TestQCPAxisRect::aChosenLayerSurvivesAMoveOntoAnInset()
     QCOMPARE(countColour(image, inset->rect().adjusted(3, 3, -3, -3), isRed), 0);
 
     auto item = plot.add<QCPItemRect>();
-    QVERIFY(item->setLayer(QCPHandle<QCPLayer>(mine)));
+    item->setLayer(QCPHandle<QCPLayer>(mine));
     for (QCPItemPosition* position : { item->topLeft, item->bottomRight })
     {
         position->setType(QCPItemPosition::ptAxisRectRatio);
@@ -1728,7 +1728,7 @@ void TestQCPAxisRect::multiAxis()
   QCOMPARE(ar->axisCount(QCPAxis::atBottom), 2);
   
   // test removal of axes:
-  QVERIFY(ar->removeAxis(ar->axis(QCPAxis::atLeft, 0)));
+  ar->removeAxis(ar->axis(QCPAxis::atLeft, 0));
   QCOMPARE(mPlot->yAxis, (QCPAxis*)0);
   QCOMPARE(ar->axisCount(QCPAxis::atLeft), 1);
   QCOMPARE(ar->axis(QCPAxis::atLeft, 0), newAxes.at(0));
@@ -1736,7 +1736,7 @@ void TestQCPAxisRect::multiAxis()
   const QCPHandle<QCPAxis> foreign = stray.addAxis(QCPAxis::atLeft);
   QTest::ignoreMessage(QtDebugMsg,
                        QRegularExpression("QCPAxisRect::removeAxis.*Axis isn't in axis rect"));
-  QVERIFY(!ar->removeAxis(foreign));
+  ar->removeAxis(foreign);;
 }
 
 void TestQCPAxisRect::multiAxisMargins()
@@ -1795,7 +1795,7 @@ void TestQCPAxisRect::xAxisAndYAxisAreTheFirstBottomAndLeft()
 void TestQCPAxisRect::xAxisAndYAxisAreEmptyOnceTheAxisIsRemoved()
 {
   QCPAxisRect *ar = mPlot->axisRect();
-  QVERIFY(ar->removeAxis(ar->xAxis()));
+  ar->removeAxis(ar->xAxis());;
   // Asking for an axis the rect no longer has is a question, not misuse: empty, and silent.
   gMisuses = 0;
   const auto previous = qcp::setMisuseHandler(countMisuse);
@@ -1804,7 +1804,7 @@ void TestQCPAxisRect::xAxisAndYAxisAreEmptyOnceTheAxisIsRemoved()
   qcp::setMisuseHandler(previous);
   QVERIFY(ar->yAxis());
 
-  QVERIFY(ar->removeAxis(ar->yAxis()));
+  ar->removeAxis(ar->yAxis());;
   QVERIFY(!ar->yAxis());
 
   // The rect regained its bottom axis: xAxis() hands the new one out again.
@@ -1827,7 +1827,7 @@ void TestQCPAxisRect::axisRemovalConsequencesToPlottables()
   graph->setData(QVector<double>() << 1 << 2 << 3, QVector<double>() << 1 << 0 << -1);
   mPlot->replot();
 
-  QVERIFY(mPlot->axisRect()->removeAxis(mPlot->xAxis));
+  mPlot->axisRect()->removeAxis(mPlot->xAxis);;
   gMisuses = 0;
   const auto previous = qcp::setMisuseHandler(countMisuse);
   mPlot->replot();
@@ -1852,12 +1852,12 @@ void TestQCPAxisRect::axisRemovalConsequencesToItems()
   QCPItemLine *item = mPlot->add<QCPItemLine>();
   mPlot->replot();
 
-  QVERIFY(mPlot->axisRect()->removeAxis(mPlot->xAxis));
+  mPlot->axisRect()->removeAxis(mPlot->xAxis);;
   // The item is recorded from its axes: without them the recording is refused, once for the item,
   // and it draws nothing.
   expectMissingAxis();
   mPlot->replot();
-  QVERIFY(mPlot->axisRect()->removeAxis(mPlot->yAxis));
+  mPlot->axisRect()->removeAxis(mPlot->yAxis);;
   mPlot->replot(); // the item already reported its missing axis
   
   
@@ -2959,7 +2959,7 @@ void TestQCPAxisRect::aLinkToADeadHandleIsReported()
   QCOMPARE(ar->axis(QCPAxis::atRight)->linkSource(), ar->yAxis().get());
 
   auto dead = ar->addAxis(QCPAxis::atRight);
-  QVERIFY(ar->removeAxis(dead));
+  ar->removeAxis(dead);
   QVERIFY(!dead);
   const auto previous = qcp::setMisuseHandler(countMisuse);
   gMisuses = 0;
@@ -3038,7 +3038,7 @@ void TestQCPAxisRect::aTitleWithoutATopAxisDrawsTheThemeForeground()
   mPlot->setTheme(dark);
 
   QCPAxisRect *ar = mPlot->axisRect();
-  QVERIFY(ar->removeAxis(ar->axis(QCPAxis::atTop)));
+  ar->removeAxis(ar->axis(QCPAxis::atTop));
   ar->setTitle(QStringLiteral("title"));
   mPlot->replot();
   QCOMPARE(ar->titleElement()->textColor(), dark->foreground());

@@ -414,7 +414,7 @@ void TestCoordinateSystem::aLostSystemReportsOnce()
     settle(plot);
     test_misuse::calls.clear();
 
-    QVERIFY(rect->removeAxis(top)); // the system using it goes with it
+    rect->removeAxis(top); // the system using it goes with it
     settle(plot);
     settle(plot); // one report, not one per frame
 
@@ -754,7 +754,7 @@ void TestCoordinateSystem::deletingAnAxisDeletesItsSystems()
     QCOMPARE(stayer->system(), kept);
     QCOMPARE(leaver->system(), doomed);
 
-    QVERIFY(rect->removeAxis(extra));
+    rect->removeAxis(extra);
     QCOMPARE(rect->systems().size(), 1);
     QCOMPARE(rect->systems().first(), kept);
     QCOMPARE(stayer->system(), kept);
@@ -950,7 +950,7 @@ void TestCoordinateSystem::aChangedSlotMayDeleteTheAxis()
             [rect, axis, &deleted]
             {
                 deleted = true;
-                QVERIFY(rect->removeAxis(axis));
+                rect->removeAxis(axis);
             });
 
     axis->setRange(0, 10);

@@ -428,9 +428,9 @@ void TestCoords::positionSetMatchesSetters()
 
     auto sameInitialState = [&]
     {
-        // A position that is not anchored has nothing to detach: the call says so.
-        QVERIFY(position->setParentAnchor(nullptr, false) || !position->parentAnchorX().get());
-        QVERIFY(expected->setParentAnchor(nullptr, false) || !expected->parentAnchorX().get());
+        // A position that is not anchored has nothing to detach: the call leaves it alone.
+        position->setParentAnchor(nullptr, false);
+        expected->setParentAnchor(nullptr, false);
         position->setTypeX(QCPItemPosition::ptAbsolute);
         position->setTypeY(QCPItemPosition::ptAbsolute);
         expected->setTypeX(QCPItemPosition::ptAbsolute);
@@ -489,7 +489,7 @@ void TestCoords::positionSetMatchesSetters()
 
     sameInitialState();
     position->set(QCP::AnchorOffset { item->end, QCP::PixelOffset { 12.0, -7.0 } });
-    QVERIFY(expected->setParentAnchor(reference->end, false));
+    expected->setParentAnchor(reference->end, false);
     expected->setCoords(12.0, -7.0);
     QVERIFY2(samePixels("AnchorOffset"), "AnchorOffset must equal a parent anchor and an offset");
 
@@ -537,7 +537,7 @@ void TestCoords::refusedAnchorLeavesPositionUntouched()
     auto a = plot->add<QCPItemLine>();
     auto b = plot->add<QCPItemLine>();
     // b->end follows a->start, so pointing a->start at b->end would close a cycle.
-    QVERIFY(b->end->setParentAnchor(a->start));
+    b->end->setParentAnchor(a->start);;
     a->start->setType(QCPItemPosition::ptPlotCoords);
     a->start->setCoords(3.0, 4.0);
 
@@ -796,7 +796,7 @@ void TestCoords::dataOffsetItemPositionFollowsTheData()
 
     // An anchored position is the anchor's pixel: no offset rides on it.
     position->set(QCP::Data { 40, 60 } + QCP::PixelOffset { 7, -9 });
-    QVERIFY(position->setParentAnchor(item->end));
+    position->setParentAnchor(item->end);
     QVERIFY2(!std::holds_alternative<QCP::DataOffset>(position->asPosition()),
              "an anchored position cannot carry the offset");
 }

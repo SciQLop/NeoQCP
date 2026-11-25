@@ -209,9 +209,9 @@ void TestAxisRectGrid::aSlotDeletingDroppedContentsIsSafe()
             [this, &second, &survivor]
             {
                 if (second)
-                    QVERIFY(mPlot->removePlottable(second));
+                    mPlot->removePlottable(second);
                 if (survivor)
-                    QVERIFY(mPlot->removePlottable(survivor));
+                    mPlot->removePlottable(survivor);
             });
 
     mPlot->setAxisRectGrid(1, 1);

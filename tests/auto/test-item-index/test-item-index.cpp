@@ -141,7 +141,7 @@ void TestItemIndex::randomItemsMatchUnindexed()
 
         QVERIFY(plot.addLayer(QStringLiteral("items2")));
         if (round % 4 == 2)
-            QVERIFY(plot.setCurrentLayer(QStringLiteral("items2")));
+            plot.setCurrentLayer(QStringLiteral("items2"));
 
         const int count = 120 + round * 20;
         std::vector<QCPItem*> items;
@@ -158,7 +158,7 @@ void TestItemIndex::randomItemsMatchUnindexed()
                 item->setSelected(true);
             items.push_back(item);
         }
-        QVERIFY(plot.setCurrentLayer(QStringLiteral("main")));
+        plot.setCurrentLayer(QStringLiteral("main"));
 
         plot.replot();
         QCoreApplication::processEvents();
@@ -207,8 +207,8 @@ void TestItemIndex::randomItemsMatchUnindexed()
                     }
                     break;
                 case 3:
-                    QVERIFY(item->setLayer(plot.layer(step % 2 ? QStringLiteral("items2")
-                                                               : QStringLiteral("main"))));
+                    item->setLayer(plot.layer(step % 2 ? QStringLiteral("items2")
+                                                        : QStringLiteral("main")));
                     break;
                 case 4: // plain delete: the item unregisters itself (removeItem would delete it)
                     delete item;
@@ -540,7 +540,7 @@ void TestItemIndex::aDeletedAxisDropsItsGroup()
     QVERIFY(layer);
     const int builds = layer->mItemIndexBuilds;
 
-    QVERIFY(rect->removeAxis(plot.yAxis2));
+    rect->removeAxis(plot.yAxis2);;
     plot.replot();
     QCoreApplication::processEvents();
 

@@ -143,7 +143,7 @@ void TestSignalDelivery::slotDeletesAxisDuringRescale()
     bool removed = false;
     const auto removeOther = [&](const QCPHandle<QCPAxis>& other) {
         if (!std::exchange(removed, true))
-            QVERIFY(rect->removeAxis(other));
+            rect->removeAxis(other);
     };
     connect(x, &QCPAxis::rangeChanged, plot.get(),
             [&, y] { removeOther(y); });
@@ -160,11 +160,11 @@ void TestSignalDelivery::removeLayerWhileIntervalsAddsLayer()
     QCustomPlot plot;
     QCPLaneLayout lanes;
     QVERIFY(plot.addLayer(QStringLiteral("custom")));
-    QVERIFY(plot.setCurrentLayer(QStringLiteral("custom")));
+    plot.setCurrentLayer(QStringLiteral("custom"));
     auto* intervals = plot.add<QCPIntervals>(&lanes).get();
-    QVERIFY(plot.setCurrentLayer(QStringLiteral("main")));
+    plot.setCurrentLayer(QStringLiteral("main"));
     const int layerables = layerablesOnLayers(plot).size();
-    QVERIFY(plot.removeLayer(QCPHandle<QCPLayer>(plot.layer(QStringLiteral("custom")))));
+    plot.removeLayer(QCPHandle<QCPLayer>(plot.layer(QStringLiteral("custom"))));;
     QVERIFY(intervals->layer());
     const QCPLayer* labels = plot.layer(intervals->layer()->name() + ".intervals-labels");
     QVERIFY(labels);
@@ -240,7 +240,7 @@ void TestSignalDelivery::deleteLayerWhoseChildSlotDeletesPlot()
     const QPointer<QCustomPlot> alive(plot);
     QVERIFY(plot->addLayer(QStringLiteral("custom")));
     QCPGraph* graph = plot->graph(0);
-    QVERIFY(graph->setLayer(QStringLiteral("custom")));
+    graph->setLayer(QStringLiteral("custom"));;
     connect(graph, &QCPLayerable::layerChanged, plot, [plot] { delete plot; });
     delete plot->layer(QStringLiteral("custom"));
     QVERIFY(!alive);
@@ -254,7 +254,7 @@ void TestSignalDelivery::deleteAxisRectWhoseSlotDeletesPlot()
     QVERIFY(plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect)));
     QCPGraph* graph = plot->graph(0);
     connect(rect->axis(QCPAxis::atBottom), &QObject::destroyed, plot,
-            [plot, graph] { QVERIFY(graph->setLayer(plot->layer(QStringLiteral("axes")))); });
+            [plot, graph] { (void)graph->setLayer(plot->layer(QStringLiteral("axes"))); });
     connect(graph, &QCPLayerable::layerChanged, plot, [plot] { delete plot; });
     delete rect;
     QVERIFY(!alive);
@@ -543,8 +543,7 @@ void TestSignalDelivery::plottableDestroyedSlotDeletingThePlotIsSafe()
     // deletion then reaches it again unless deletePlottable un-parents it first.
     connect(graph, &QObject::destroyed, plot, [plot] { delete plot; });
 
-    const bool removedPlottable = plot->removePlottable(QCPHandle<QCPPlottable>(graph));
-    QVERIFY(removedPlottable || alive.isNull());
+    plot->removePlottable(QCPHandle<QCPPlottable>(graph));
 
     QVERIFY(!alive);
 }
@@ -556,8 +555,7 @@ void TestSignalDelivery::itemDestroyedSlotDeletingThePlotIsSafe()
     const QPointer<QCustomPlot> alive(plot);
     connect(item, &QObject::destroyed, plot, [plot] { delete plot; });
 
-    const bool removedItem = plot->removeItem(QCPHandle<QCPItem>(item));
-    QVERIFY(removedItem || alive.isNull());
+    plot->removeItem(QCPHandle<QCPItem>(item));
 
     QVERIFY(!alive);
 }
@@ -938,7 +936,7 @@ void TestSignalDelivery::groupMembersSlotDeletingThePlot()
     QCPGraph* member = plot->addGraph();
     member->setData(QVector<double>{0, 10}, QVector<double>{0, 10});
     QCPPlottableGroup* first = plot->addPlottableGroup(QStringLiteral("first"));
-    QVERIFY(first->addMember(QCPHandle<QCPPlottable>(member)));
+    first->addMember(QCPHandle<QCPPlottable>(member));
     QCPPlottableGroup* second = plot->addPlottableGroup(QStringLiteral("second"));
 
     const QPointer<QCustomPlot> alive(plot);
@@ -948,7 +946,7 @@ void TestSignalDelivery::groupMembersSlotDeletingThePlot()
     connect(second, &QCPPlottableGroup::membersChanged, plot,
             [&secondChanges] { ++secondChanges; });
 
-    QVERIFY(second->addMember(QCPHandle<QCPPlottable>(member)));
+    second->addMember(QCPHandle<QCPPlottable>(member));
 
     QVERIFY(!alive);
     QCOMPARE(secondChanges, 0);

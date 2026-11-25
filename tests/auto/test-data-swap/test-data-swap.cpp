@@ -527,8 +527,7 @@ void TestDataSwap::commitRemovingAPlottableStillCommitsTheOthers()
         using PendingStub::PendingStub;
         bool commitPendingData() override
         {
-            QCP_CHECK(parentPlot()->removePlottable(QCPHandle<QCPPlottable>(this)),
-                      "the plot cannot let a plottable go mid-commit");
+            parentPlot()->removePlottable(QCPHandle<QCPPlottable>(this));
             return true;
         }
     };

@@ -548,7 +548,7 @@ void TestIntervals::labelLayerFollowsThePlottablesLayer()
     QCPLaneLayout layout;
     auto* iv = mPlot->add<QCPIntervals>(&layout).get();
     QVERIFY(mPlot->addLayer(QStringLiteral("custom")));
-    QVERIFY(iv->setLayer(QStringLiteral("custom")));
+    iv->setLayer(QStringLiteral("custom"));;
     QCOMPARE(iv->labelLayer(), mPlot->layer(QStringLiteral("custom.intervals-labels")));
 }
 
@@ -1400,7 +1400,7 @@ void TestIntervals::waveStyleCutsTheBarCorners()
     const QImage bars = waveImage(mPlot, &layout, QCPIntervals::stBars);
     const double lane = layout.lanePixelHeight(mPlot->axisRect()->rect());
     QVERIFY(isRedish(pixelAt(bars, mPlot, 20.2, 3)));          // square corner
-    QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(mPlot->plottable(0)))); // not delete: the plot keeps a pointer to it
+    mPlot->removePlottable(QCPHandle<QCPPlottable>(mPlot->plottable(0))); // not delete: the plot keeps a pointer to it
     const QImage wave = waveImage(mPlot, &layout, QCPIntervals::stWave);
     QVERIFY(!isRedish(pixelAt(wave, mPlot, 20.2, 3)));         // cut corner
     QVERIFY(isRedish(pixelAt(wave, mPlot, 50, lane / 2)));     // body
@@ -1413,7 +1413,7 @@ void TestIntervals::waveStyleDrawsAnIdleBaseline()
     const double lane = layout.lanePixelHeight(mPlot->axisRect()->rect());
     QVERIFY(pixelAt(wave, mPlot, 10, lane / 2) != background(mPlot));    // idle line before the bar
     QCOMPARE(pixelAt(wave, mPlot, 10, lane / 2 - 4), pixelAt(wave, mPlot, 10, 3)); // only a thin line
-    QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(mPlot->plottable(0)))); // not delete: the plot keeps a pointer to it
+    mPlot->removePlottable(QCPHandle<QCPPlottable>(mPlot->plottable(0))); // not delete: the plot keeps a pointer to it
     const QImage bars = waveImage(mPlot, &layout, QCPIntervals::stBars);
     QCOMPARE(pixelAt(bars, mPlot, 10, lane / 2), pixelAt(bars, mPlot, 10, 3));    // no line with bars
 }
@@ -1762,7 +1762,7 @@ namespace {
 void removeOnSelection(QCustomPlot* plot, QCPIntervals* iv)
 {
     QObject::connect(iv, &QCPPlottable::selectionChanged, plot,
-                     [plot, iv] { QVERIFY(plot->removePlottable(QCPHandle<QCPPlottable>(iv))); });
+                     [plot, iv] { plot->removePlottable(QCPHandle<QCPPlottable>(iv));; });
 }
 } // namespace
 
@@ -1794,7 +1794,7 @@ void removeOnLanesChanged(QCustomPlot* plot, QCPLaneLayout* layout, QCPIntervals
         layout, &QCPLaneLayout::changed, plot,
         [plot, alive = QPointer<QCPIntervals>(iv)] {
             if (alive)
-                QVERIFY(plot->removePlottable(QCPHandle<QCPPlottable>(alive)));
+                plot->removePlottable(QCPHandle<QCPPlottable>(alive));
         },
         Qt::SingleShotConnection);
 }

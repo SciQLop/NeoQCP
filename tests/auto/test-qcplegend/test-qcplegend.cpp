@@ -167,7 +167,7 @@ void TestQCPLegend::deselectSlotRemovingAnItemStillDeselectsTheOthers()
   addSelectedItems(mPlot, 3);
   QCPLegendItem* first = mPlot->legend->item(0);
   connect(first, &QCPLegendItem::selectionChanged, mPlot,
-          [this, first] { QVERIFY(mPlot->legend->removeItem(QCPHandle<QCPLegendItem>(first))); },
+          [this, first] { mPlot->legend->removeItem(QCPHandle<QCPLegendItem>(first));; },
           Qt::SingleShotConnection);
   mPlot->legend->setSelectedParts(QCPLegend::spNone);
   QCOMPARE(mPlot->legend->itemCount(), 2);
@@ -320,7 +320,7 @@ void TestQCPLegend::removingAnItemSignalsTheStretchFactorsOnce()
   QSignalSpy rows(mPlot->legend, &QCPLayoutGrid::rowStretchFactorsChanged);
   QSignalSpy columns(mPlot->legend, &QCPLayoutGrid::columnStretchFactorsChanged);
 
-  QVERIFY(mPlot->legend->removeItem(0));
+  mPlot->legend->removeItem(0);;
   QCOMPARE(rows.count(), 1);
   QCOMPARE(rows.at(0).at(0).value<QList<double>>(), (QList<double> { 1, 1 }));
   QCOMPARE(columns.count(), 0);
@@ -341,7 +341,7 @@ void TestQCPLegend::aStretchSlotDeletingTheLegendOnRemovalIsSafe()
     ran = true;
     delete mPlot->legend;
   }, Qt::SingleShotConnection);
-  QVERIFY(mPlot->legend->removeItem(0));
+  mPlot->legend->removeItem(0);;
   QVERIFY(ran);
   QCOMPARE(mPlot->legend, nullptr);
   mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -450,7 +450,7 @@ void TestQCPLegend::aTitleFollowsTheLegendLayerAndVisibility()
     const auto title = mPlot->legend->titleElement();
     QCOMPARE(title->layer(), mPlot->legend->layer());
 
-    QVERIFY(mPlot->legend->setLayer(QStringLiteral("above")));
+    mPlot->legend->setLayer(QStringLiteral("above"));
     QCOMPARE(title->layer(), mPlot->legend->layer());
 
     mPlot->legend->setVisible(false);

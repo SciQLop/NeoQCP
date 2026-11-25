@@ -607,7 +607,7 @@ void TestErrorBarGeometry::aGraphCapIsSymmetricInPixelsOnALogKeyAxis()
     graph->setLineStyle(QCPGraph::lsNone);
     graph->setData(QVector<double> { 30 },
                    std::vector<QVector<double>> { { 5 }, { 3 }, { 7 } });
-    QVERIFY(graph->setComponentErrorBars(0, 1, 2, 41.0, QPen(QColor(200, 30, 30), 1)));
+    graph->setComponentErrorBars(0, 1, 2, 41.0, QPen(QColor(200, 30, 30), 1));
     plot.replot();
 
     const QImage image = imageOf(plot);

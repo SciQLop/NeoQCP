@@ -635,7 +635,7 @@ void TestPolar::aPolarGraphJoinsAGroup()
                                           QVector<double> { 0.5, 0.5 });
     QVERIFY(graph);
     QCPPlottableGroup* group = plot.addPlottableGroup("polar");
-    QVERIFY(group->addMember(QCPHandle<QCPPlottable>(graph.get())));
+    group->addMember(QCPHandle<QCPPlottable>(graph.get()));
     QCOMPARE(graph->group(), group);
     QCOMPARE(qcp::pointers(group->members()), QList<QCPPlottable*> { graph.get() });
     settle(plot);

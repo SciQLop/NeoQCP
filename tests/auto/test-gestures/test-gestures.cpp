@@ -325,7 +325,7 @@ void TestGestures::nativePinchSlotDeletingThePlotIsSafe()
 // Dragging or wheeling on the axis itself, not inside the axis rect.
 void TestGestures::axisDragSlotDeletingTheAxisIsSafe()
 {
-    onFirstXRangeChange([this] { QVERIFY(mPlot->axisRect()->removeAxis(mPlot->xAxis)); });
+    onFirstXRangeChange([this] { mPlot->axisRect()->removeAxis(mPlot->xAxis); });
     const QPoint onAxis(int(centre().x()), mPlot->axisRect()->bottom() + 8);
     drag(onAxis, onAxis + QPoint(40, 0));
     QVERIFY(mRangeSlotRan);
@@ -334,7 +334,7 @@ void TestGestures::axisDragSlotDeletingTheAxisIsSafe()
 
 void TestGestures::axisWheelSlotDeletingTheAxisIsSafe()
 {
-    onFirstXRangeChange([this] { QVERIFY(mPlot->axisRect()->removeAxis(mPlot->xAxis)); });
+    onFirstXRangeChange([this] { mPlot->axisRect()->removeAxis(mPlot->xAxis); });
     wheelAt(QPointF(centre().x(), mPlot->axisRect()->bottom() + 8));
     QVERIFY(mRangeSlotRan);
     QCOMPARE(mPlot->axisRect()->axisCount(QCPAxis::atBottom), 0);

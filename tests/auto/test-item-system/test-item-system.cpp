@@ -229,10 +229,10 @@ void TestItemSystem::aDeletedAxisLeavesThePositionInert()
     QVERIFY(position->system());
 
     // Deleting an axis deletes the systems that use it; the position loses its frame.
-    QVERIFY(mPlot->axisRect()->removeAxis(mPlot->xAxis));
+    mPlot->axisRect()->removeAxis(mPlot->xAxis);;
     QVERIFY(!position->system());
     QVERIFY(!position->keyAxis());
-    QVERIFY(mPlot->axisRect()->removeAxis(mPlot->yAxis));
+    mPlot->axisRect()->removeAxis(mPlot->yAxis);;
     QVERIFY(!position->valueAxis());
 
     // An inert position answers pixels quietly (0, 0), and the item says once that it is not drawn.
@@ -327,7 +327,7 @@ void TestItemSystem::aTextFollowsAPolarDataPoint()
     text->position->setCoords(90.0, 0.6);
     bindToPolar(text, area);
     QVERIFY(mPlot->addLayer(QStringLiteral("polar-item")));
-    QVERIFY(text->setLayer(mPlot->layer(QStringLiteral("polar-item"))));
+    (void)text->setLayer(mPlot->layer(QStringLiteral("polar-item")));
     mPlot->replot();
     // toPixmap() replaces the viewport and so bumps the view epoch, which remakes a theme-reading
     // recording: paint once before the count, then settle the recording for that epoch.

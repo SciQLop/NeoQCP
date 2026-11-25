@@ -348,7 +348,7 @@ void TestLinkedAxes::aLinksSourceCanBeLinkedAgain()
     first->linkTo(plot.xAxis, twice, half);
     QCOMPARE(first->linkSource(), plot.xAxis);
 
-    QVERIFY(plot.axisRect()->removeAxis(first)); // a dead link must not keep the source busy
+    plot.axisRect()->removeAxis(first); // a dead link must not keep the source busy
     plot.xAxis->linkTo(second, twice, half);
     QCOMPARE(gMisuses, 0);
     QCOMPARE(plot.xAxis->linkSource(), second);
@@ -432,7 +432,7 @@ void TestLinkedAxes::deletedSourceLeavesAPlainAxis()
     plot.xAxis2->linkTo(source, twice, half);
     QCOMPARE(plot.xAxis2->range(), QCPRange(2, 20));
 
-    QVERIFY(plot.axisRect()->removeAxis(source));
+    plot.axisRect()->removeAxis(source);
     QVERIFY(!plot.xAxis2->linkSource());
     QVERIFY(!plot.xAxis2->link());
     QCOMPARE(plot.xAxis2->range(), QCPRange(2, 20));
@@ -467,7 +467,7 @@ void TestLinkedAxes::slotDeletingAnAxisDuringDrag()
         const QPointer<QCPAxis> watcher(linked.get());
         connect(
             plot.xAxis, &QCPAxis::rangeChanged, &plot,
-            [&plot, linked] { QVERIFY(plot.axisRect()->removeAxis(linked)); }, Qt::SingleShotConnection);
+            [&plot, linked] { plot.axisRect()->removeAxis(linked); }, Qt::SingleShotConnection);
         const QRect rect = plot.axisRect()->rect();
         sendDrag(plot, rect.center(), rect.center() + QPoint(20, 0));
         QVERIFY2(!watcher, "the slot deleted the linked axis");
@@ -488,7 +488,7 @@ void TestLinkedAxes::slotDeletingAnAxisDuringDrag()
         const QPointer<QCPAxis> linkedWatcher(linked.get());
         connect(
             source, &QCPAxis::rangeChanged, &plot,
-            [&plot, source] { QVERIFY(plot.axisRect()->removeAxis(source)); }, Qt::SingleShotConnection);
+            [&plot, source] { plot.axisRect()->removeAxis(source); }, Qt::SingleShotConnection);
         const QRect rect = plot.axisRect()->rect();
         sendDrag(plot, rect.center(), rect.center() + QPoint(20, 0));
         QVERIFY2(!sourceWatcher, "the slot deleted the source");
@@ -510,7 +510,7 @@ void TestLinkedAxes::aSlotDeletingTheLinkedAxisDuringAWriteBackIsSafe()
     // A plain API call opens no emission scope: the source's signal runs inside the funnel.
     connect(
         source, &QCPAxis::rangeChanged, &plot,
-        [&plot, linked] { QVERIFY(plot.axisRect()->removeAxis(linked)); }, Qt::SingleShotConnection);
+        [&plot, linked] { plot.axisRect()->removeAxis(linked); }, Qt::SingleShotConnection);
     linked->setRange(5, 6);
     QVERIFY2(!linkedWatcher, "the slot deleted the linked axis");
     QCOMPARE(source->range(), QCPRange(5, 6));
@@ -539,7 +539,7 @@ void TestLinkedAxes::aSlotDeletingTheSourceDuringARefreshIsSafe()
     const QPointer<QCPAxis> linkedWatcher(linked.get());
     connect(
         linked, &QCPAxis::rangeChanged, &plot,
-        [&plot, source] { QVERIFY(plot.axisRect()->removeAxis(source)); }, Qt::SingleShotConnection);
+        [&plot, source] { plot.axisRect()->removeAxis(source); }, Qt::SingleShotConnection);
     source->setRange(2, 3);
     QVERIFY2(!sourceWatcher, "the slot deleted the source");
     QVERIFY(linkedWatcher);

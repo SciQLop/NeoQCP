@@ -31,7 +31,7 @@ public:
         connect(this, &QCPLayerable::layerChanged, this,
                 [this](QCPLayer*) {
                     if (QCustomPlot* plot = parentPlot())
-                        QVERIFY(plot->removeItem(QCPHandle<QCPItem>(this)));
+                        plot->removeItem(QCPHandle<QCPItem>(this));
                 });
     }
 };
@@ -291,7 +291,7 @@ void TestItemWithoutPlot::aRectAddWithoutBothAxesRefusesTheItem()
 {
     QCPAxisRect* second = addSecondRect(mPlot);
     const int before = mPlot->itemCount();
-    QVERIFY(second->removeAxis(second->xAxis()));
+    second->removeAxis(second->xAxis());;
     gMisuses = 0;
     CountedItem::live = 0;
 

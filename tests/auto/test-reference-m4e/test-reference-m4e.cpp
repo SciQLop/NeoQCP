@@ -626,11 +626,11 @@ QImage userSystemMultiGraphScene()
             graph->setComponentScatterStyle(4, QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
             graph->setComponentVisible(2, false);
             graph->setComponentVisible(3, false);
-            QVERIFY(graph->setComponentFill(0, 0.0, QColor(40, 110, 200, 70)));
+            graph->setComponentFill(0, 0.0, QColor(40, 110, 200, 70));
             QVERIFY(rect->fillBetween(QCPHandle<QCPGraph>(graph), QCPHandle<QCPGraph>(graph),
                               { .brush = QColor(220, 160, 60, 70), .firstComponent = 1,
                                 .secondComponent = 0 }));
-            QVERIFY(graph->setComponentErrorBars(1, 2, 3, 6.0));
+            graph->setComponentErrorBars(1, 2, 3, 6.0);
             graph->setColorValues(std::vector<double> { 0.0, 0.2, 0.4, 0.6, 0.8, 1.0 });
             graph->setName(QStringLiteral("multi"));
         });

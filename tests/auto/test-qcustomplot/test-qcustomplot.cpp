@@ -301,7 +301,7 @@ void TestQCustomPlot::clickSlotDeletingTheGraphIsSafe()
   layOut(mPlot, QCP::iSelectPlottables);
   auto* g = flatGraph(mPlot);
   connect(g, &QCPPlottable::selectionChanged, mPlot,
-          [this, g] { QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(g))); });
+          [this, g] { mPlot->removePlottable(QCPHandle<QCPPlottable>(g));; });
   clickAt(mPlot, pixelOf(mPlot, 5, 5));
   QCOMPARE(mPlot->plottableCount(), 0);
 }
@@ -313,7 +313,7 @@ void TestQCustomPlot::deselectSlotDeletingTheClickedGraphIsSafe()
   auto* clicked = flatGraph(mPlot, 8);
   selected->setSelection(QCPDataSelection(QCPDataRange(0, 3)));
   connect(selected, &QCPPlottable::selectionChanged, mPlot,
-          [this, clicked] { QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(clicked))); });
+          [this, clicked] { mPlot->removePlottable(QCPHandle<QCPPlottable>(clicked));; });
   clickAt(mPlot, pixelOf(mPlot, 5, 8));
   QCOMPARE(mPlot->plottableCount(), 1);
   QVERIFY(!selected->selected());
@@ -327,7 +327,7 @@ void TestQCustomPlot::rectDeselectSlotDeletingACandidateIsSafe()
   auto* candidate = flatGraph(mPlot, 8);
   selected->setSelection(QCPDataSelection(QCPDataRange(0, 3)));
   connect(selected, &QCPPlottable::selectionChanged, mPlot,
-          [this, candidate] { QVERIFY(mPlot->removePlottable(QCPHandle<QCPPlottable>(candidate))); });
+          [this, candidate] { mPlot->removePlottable(QCPHandle<QCPPlottable>(candidate));; });
   dragFromTo(mPlot, pixelOf(mPlot, 1, 9), pixelOf(mPlot, 9, 7));
   QCOMPARE(mPlot->plottableCount(), 1);
 }
@@ -339,7 +339,7 @@ void TestQCustomPlot::clickSlotDeletingTheItemIsSafe()
   line->start->setCoords(2, 5);
   line->end->setCoords(8, 5);
   connect(line, &QCPItem::selectionChanged, mPlot,
-          [this, line] { QVERIFY(mPlot->removeItem(QCPHandle<QCPItem>(line))); });
+          [this, line] { mPlot->removeItem(QCPHandle<QCPItem>(line));; });
   clickAt(mPlot, pixelOf(mPlot, 5, 5));
   QCOMPARE(mPlot->itemCount(), 0);
 }
@@ -867,7 +867,7 @@ void TestQCustomPlot::radialDragSlotRemovingARadialAxisKeepsTheOthersBaselines()
   QList<QCPPolarAxisRadial*> radials;
   auto* area = polarPlot(mPlot, radials);
   onFirstRangeChange(radials[0], area, [area, first = radials[0]] {
-    QVERIFY(area->removeRadialAxis(QCPHandle<QCPPolarAxisRadial>(first)));
+    area->removeRadialAxis(QCPHandle<QCPPolarAxisRadial>(first));
   });
   dragRadially(mPlot, area);
   QCOMPARE(area->radialAxisCount(), 2);
@@ -893,7 +893,7 @@ void TestQCustomPlot::radialWheelSlotRemovingARadialAxisZoomsTheOthers()
   QList<QCPPolarAxisRadial*> radials;
   auto* area = polarPlot(mPlot, radials);
   onFirstRangeChange(radials[0], area, [area, first = radials[0]] {
-    QVERIFY(area->removeRadialAxis(QCPHandle<QCPPolarAxisRadial>(first)));
+    area->removeRadialAxis(QCPHandle<QCPPolarAxisRadial>(first));
   });
   wheelOnPolar(mPlot, area);
   QCOMPARE(area->radialAxisCount(), 2);

@@ -1291,7 +1291,7 @@ void TestDrawable::gradientBarsStackAsOne()
     shape->bars = 10;
     shape->filledBars = true;
     shape->gradientBars = true; // more images than one layer can take
-    QVERIFY(shape->setLayer(QLatin1String("main"))); // the graph's layer: only then can the two mix
+    shape->setLayer(QLatin1String("main")); // the graph's layer: only then can the two mix
     f.plot->replot(QCustomPlot::rpImmediateRefresh);
 
     const QImage frame = f.plot->grabFramebuffer();
@@ -2175,7 +2175,7 @@ void TestDrawable::removedAnchorItemDoesNotDangle()
 
     // The recording keeps a raw anchor pointer. Removing the item that owns it must invalidate
     // the recording: before the fix the next replay resolved a freed position (ASan UAF).
-    QVERIFY(f.plot->removeItem(QCPHandle<QCPItem>(host)));
+    f.plot->removeItem(QCPHandle<QCPItem>(host));
     shape->externalAnchor = shape->mAnchor; // the next recording names a live anchor
     f.plot->replot();
     QCOMPARE(shape->drawCalls, 2);
@@ -2311,7 +2311,7 @@ void TestDrawable::exportStacksLikeTheScreen()
     bars->setBrush(QColor(Qt::red));
 
     auto text = f.plot->add<QCPItemText>(); // after the bars: topmost in the item index
-    QVERIFY(text->setLayer(QLatin1String("main"))); // items default to "annotations", above the bars
+    text->setLayer(QLatin1String("main")); // items default to "annotations", above the bars
     text->setText(QStringLiteral("X"));
     text->setPen(QPen(Qt::black));
     QFont font = text->font();

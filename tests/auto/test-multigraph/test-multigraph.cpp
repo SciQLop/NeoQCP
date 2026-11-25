@@ -472,7 +472,7 @@ void TestMultiGraph::theDataSpaceLineMeasuresItsGapsInTheFrameItDrawsIn()
     mg->setData(QVector<double>(keys.begin(), keys.end()),
                 QVector<double>(values.begin(), values.end()));
     mg->setComponentPens({QPen(Qt::black, 1)});
-    QVERIFY(mg->setComponentFill(0, 0.0, QBrush(Qt::red)));
+    mg->setComponentFill(0, 0.0, QBrush(Qt::red));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
     int lineBreaks = 0;
@@ -1491,7 +1491,7 @@ static QCPGraph* renderedMultiGraph(QCustomPlot* plot)
 static void dirtyOverlayBuffer(QCustomPlot* plot)
 {
     auto text = plot->add<QCPItemText>();
-    QVERIFY(text->setLayer(QLatin1String("overlay")));
+    text->setLayer(QLatin1String("overlay"));
     plot->replot(QCustomPlot::rpImmediateRefresh); // settle the add
     text->setVisible(false);                        // dirties only the overlay buffer
 }
@@ -1940,7 +1940,7 @@ void TestMultiGraph::logKeyCentreStepFillSitsHalfwayOnScreen()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double> { 1, 10, 100 }, std::vector<std::vector<double>> { { 1, 2, 1 } });
     mg->setLineStyle(QCPGraph::lsStepCenter);
-    QVERIFY(mg->setComponentFill(0, 0.0, QBrush(Qt::red)));
+    mg->setComponentFill(0, 0.0, QBrush(Qt::red));
     mPlot->xAxis->setScale(QCPScale::log());
     mPlot->xAxis->setRange(1, 100);
     mPlot->yAxis->setRange(-1, 3);
@@ -2119,7 +2119,7 @@ void TestMultiGraph::fillDefaultBrushIsTheOwnerColourAtQuarterAlpha()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentColors({Qt::red, Qt::green, Qt::blue});
-    QVERIFY(mg->setComponentFill(0, 0.0));
+    mg->setComponentFill(0, 0.0);
     const QBrush b = mg->effectiveFillBrush(*mg->componentFill(0));
     QCOMPARE(b.color().rgb(), QColor(Qt::red).rgb());
     QCOMPARE(b.color().alpha(), 64);
@@ -2188,7 +2188,7 @@ void TestMultiGraph::fillToZeroColoursBelowTheCurveOnly()
     for (int i = 0; i < 200; ++i) { x[i] = i; y[i] = 5.0; }
     mg->setData(std::move(x), std::vector<std::vector<double>>{std::move(y)});
     mg->setComponentColors({Qt::red});
-    QVERIFY(mg->setComponentFill(0, 0.0, QBrush(Qt::red)));
+    mg->setComponentFill(0, 0.0, QBrush(Qt::red));
     mPlot->xAxis->setRange(0, 199);
     mPlot->yAxis->setRange(-5, 10);
     const QImage img = renderOf(mPlot);
@@ -2236,7 +2236,7 @@ void TestMultiGraph::fillBreaksAtAKeyGap()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{0, 1, 2, 3, 20, 21, 22, 23},
                 std::vector<std::vector<double>>{{5, 5, 5, 5, 5, 5, 5, 5}});
-    QVERIFY(mg->setComponentFill(0, 0.0, QBrush(Qt::red)));
+    mg->setComponentFill(0, 0.0, QBrush(Qt::red));
     mPlot->xAxis->setRange(0, 23);
     mPlot->yAxis->setRange(-1, 6);
     const QImage img = renderOf(mPlot);
@@ -2252,7 +2252,7 @@ void TestMultiGraph::fillBreaksAtAKeyGapPastTheFirstRow()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{-100, -99, -98, -97, 0, 1, 2, 3, 20, 21, 22, 23},
                 std::vector<std::vector<double>>{std::vector<double>(12, 5.0)});
-    QVERIFY(mg->setComponentFill(0, 0.0, QBrush(Qt::red)));
+    mg->setComponentFill(0, 0.0, QBrush(Qt::red));
     mPlot->xAxis->setRange(0, 23);
     mPlot->yAxis->setRange(-1, 6);
     const QImage img = renderOf(mPlot);
@@ -2268,7 +2268,7 @@ void TestMultiGraph::fillOnALogAxisClampsAZeroBaseline()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1, 2, 3}, std::vector<std::vector<double>>{{10, 10, 10}});
-    QVERIFY(mg->setComponentFill(0, 0.0, QBrush(Qt::red)));
+    mg->setComponentFill(0, 0.0, QBrush(Qt::red));
     mPlot->yAxis->setScale(QCPScale::log());
     mPlot->xAxis->setRange(1, 3);
     mPlot->yAxis->setRange(0.1, 100);
@@ -2373,7 +2373,7 @@ void TestMultiGraph::fillFollowsADownsampledLine()
         values[i] = std::sin(2 * M_PI * i / period);
     }
     mg->setData(std::move(keys), std::vector<std::vector<double>>{std::move(values)});
-    QVERIFY(mg->setComponentFill(0, 0.0, QBrush(Qt::red)));
+    mg->setComponentFill(0, 0.0, QBrush(Qt::red));
     mPlot->xAxis->setRange(0, n);
     mPlot->yAxis->setRange(-1.5, 1.5);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -2391,7 +2391,7 @@ void TestMultiGraph::legendIconDrawsTheLineOverTheSwatch()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1, 2}, std::vector<std::vector<double>>{{1, 1}});
     mg->setComponentPens({QPen(Qt::blue, 3)});
-    QVERIFY(mg->setComponentFill(0, 0.0, QBrush(Qt::red)));
+    mg->setComponentFill(0, 0.0, QBrush(Qt::red));
     QImage img(40, 20, QImage::Format_ARGB32);
     img.fill(Qt::white);
     QCPPainter p(&img);
@@ -2412,7 +2412,7 @@ static QCPGraph* errorBarGraph(QCustomPlot* plot, int n, double spacing)
     mg->setComponentLineStyle(0, QCPGraph::lsNone);
     mg->setComponentLineStyle(1, QCPGraph::lsNone);
     mg->setComponentLineStyle(2, QCPGraph::lsNone);
-    QCP_CHECK(mg->setComponentErrorBars(0, 1, 2), "the graph cannot take the columns as error bars");
+    mg->setComponentErrorBars(0, 1, 2);
     return mg;
 }
 
@@ -2440,7 +2440,7 @@ void TestMultiGraph::verticalKeyErrorBarsRunAlongTheValue()
     mg->setComponentColors({ Qt::red, Qt::red, Qt::red });
     for (int c = 0; c < 3; ++c)
         mg->setComponentLineStyle(c, QCPGraph::lsNone);
-    QVERIFY(mg->setComponentErrorBars(0, 1, 2));
+    mg->setComponentErrorBars(0, 1, 2);
     mPlot->yAxis->setRange(-0.5, 4.5);
     mPlot->xAxis->setRange(0, 10);
     const QImage img = renderOf(mPlot);
@@ -2582,8 +2582,8 @@ void TestMultiGraph::errorBarsAreDroppedWhenABoundColumnDisappears()
 void TestMultiGraph::anEmptySourceKeepsFillsAndErrorBars()
 {
     auto* mg = threeColumnGraph(mPlot);
-    QVERIFY(mg->setComponentFill(2, 0.0));
-    QVERIFY(mg->setComponentErrorBars(0, 1, 2));
+    mg->setComponentFill(2, 0.0);
+    mg->setComponentErrorBars(0, 1, 2);
     mg->setData(std::vector<double>{}, std::vector<std::vector<double>>{{}});
     QCOMPARE(mg->componentCount(), 3);
     mg->setDataSource(std::shared_ptr<QCPMultiDataSource>());
@@ -2647,8 +2647,9 @@ void TestMultiGraph::aFirstEmptySourceAcceptsItsColumns()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{}, std::vector<std::vector<double>>(5));
     QCOMPARE(mg->componentCount(), 0);
-    QVERIFY(mg->setComponentFill(4, 0.0));
-    QVERIFY(!mg->setComponentFill(5, 0.0));
+    mg->setComponentFill(4, 0.0);
+    mg->setComponentFill(5, 0.0); // no such column: refused
+    QVERIFY(!mg->componentFill(5).has_value());
 }
 
 // A decoration set during an empty window must not wake on a later, unrelated wider source.
@@ -2656,8 +2657,8 @@ void TestMultiGraph::aNarrowerSourceDropsDecorationsSetDuringAnEmptyWindow()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{}, std::vector<std::vector<double>>(5));
-    QVERIFY(mg->setComponentFill(4, 0.0));
-    QVERIFY(mg->setComponentErrorBars(0, 3, 4));
+    mg->setComponentFill(4, 0.0);
+    mg->setComponentErrorBars(0, 3, 4);
     mg->setData(std::vector<double>{1, 2}, std::vector<std::vector<double>>{{1, 2}, {3, 4}});
     mg->setData(std::vector<double>{1, 2}, std::vector<std::vector<double>>(5, {1, 2}));
     QVERIFY(!mg->componentFill(4).has_value());
@@ -2668,18 +2669,21 @@ void TestMultiGraph::keptComponentsStayEditableDuringAnEmptyWindow()
 {
     auto* mg = threeColumnGraph(mPlot);
     QVERIFY(commitEmptyWindow(mPlot, mg));
-    QVERIFY(mg->setComponentErrorBars(0, 1, 2));
-    QVERIFY(!mg->setComponentFill(3, 0.0));
+    mg->setComponentErrorBars(0, 1, 2);
+    mg->setComponentFill(3, 0.0); // no such column: refused
+    QVERIFY(!mg->componentFill(3).has_value());
 }
 
 void TestMultiGraph::errorBarsRejectBadColumns()
 {
     auto* mg = threeColumnGraph(mPlot);
-    QVERIFY(!mg->setComponentErrorBars(0, 1, 1));
-    QVERIFY(!mg->setComponentErrorBars(0, 0, 2));
-    QVERIFY(!mg->setComponentErrorBars(0, 1, 5));
-    QVERIFY(!mg->setComponentErrorBars(5, 1, 2));
-    QVERIFY(!mg->setComponentErrorBars(0, 5, 2));
+    mg->setComponentErrorBars(0, 1, 1); // two edges on one column: refused
+    mg->setComponentErrorBars(0, 0, 2); // the line on an error column: refused
+    mg->setComponentErrorBars(0, 1, 5); // no such column: refused
+    mg->setComponentErrorBars(5, 1, 2); // the line on a missing column: refused
+    mg->setComponentErrorBars(0, 5, 2); // an edge on a missing column: refused
+    QVERIFY(!mg->componentErrorBars(0).has_value());
+    QVERIFY(!mg->componentErrorBars(5).has_value());
 }
 
 void TestMultiGraph::capWidthChangeShowsOnTheNextFrame()
@@ -2690,7 +2694,7 @@ void TestMultiGraph::capWidthChangeShowsOnTheNextFrame()
     renderOf(mPlot); // lays the axis rect out: pixel coordinates are meaningless before
     const QPoint capEdge(int(mPlot->xAxis->coordToPixel(2)) + 8, int(mPlot->yAxis->coordToPixel(7)));
     QVERIFY(!isRedish(renderOf(mPlot).pixelColor(capEdge)));
-    QVERIFY(mg->setComponentErrorBars(0, 1, 2, 20));
+    mg->setComponentErrorBars(0, 1, 2, 20);
     QVERIFY(redNear(renderOf(mPlot), capEdge));
 }
 
@@ -2699,7 +2703,7 @@ void TestMultiGraph::errorBarsAreDrawnOnTheGpuPath()
     if (!showWithRhi(mPlot))
         QSKIP("no QRhi available in this environment");
     auto* sparse = errorBarGraph(mPlot, 5, 1.0);
-    QVERIFY(sparse->setComponentErrorBars(0, 1, 2, 20)); // wide caps: a clear target at the top edge
+    sparse->setComponentErrorBars(0, 1, 2, 20); // wide caps: a clear target at the top edge
     mPlot->xAxis->setRange(-0.5, 4.5);
     mPlot->yAxis->setRange(0, 10);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -2724,7 +2728,7 @@ void TestMultiGraph::errorBarsAreDrawnOnTheGpuPath()
 void TestMultiGraph::errorBarsHideTheirBoundsFromTheLegend()
 {
     auto* mg = threeColumnGraph(mPlot);
-    QVERIFY(mg->setComponentErrorBars(0, 1, 2));
+    mg->setComponentErrorBars(0, 1, 2);
     QCOMPARE(mg->legendComponents(), (QVector<int>{0}));
 }
 
@@ -2733,7 +2737,7 @@ void TestMultiGraph::legendIconOfErrorBarsHasABarGlyph()
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentColors({Qt::red, Qt::red, Qt::red});
     mg->setComponentLineStyle(0, QCPGraph::lsNone);
-    QVERIFY(mg->setComponentErrorBars(0, 1, 2));
+    mg->setComponentErrorBars(0, 1, 2);
     QImage img(40, 20, QImage::Format_ARGB32);
     img.fill(Qt::white);
     QCPPainter p(&img);
@@ -2746,7 +2750,7 @@ void TestMultiGraph::legendIconOfErrorBarsHasABarGlyph()
 void TestMultiGraph::errorBoundsSetBeforeDataStayOutOfTheLegend()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
-    QVERIFY(mg->setComponentErrorBars(0, 1, 2));
+    mg->setComponentErrorBars(0, 1, 2);
     mg->setData(std::vector<double>{1, 2}, std::vector<std::vector<double>>{{1, 1}, {0, 0}, {2, 2}});
     QCOMPARE(mg->legendComponents(), (QVector<int>{0}));
 }
@@ -2803,14 +2807,14 @@ void TestMultiGraph::settingAFillRepaintsTheLayer()
 {
     auto* mg = settledThreeColumnGraph(mPlot);
     QVERIFY(layerKeepsItsPixelsAfterAPan(mPlot));
-    QVERIFY(mg->setComponentFill(0, 0.0));
+    mg->setComponentFill(0, 0.0);
     QVERIFY(!mPlot->layer("main")->canSkipRepaintForTranslation());
 }
 
 void TestMultiGraph::clearingAFillRepaintsTheLayer()
 {
     auto* mg = settledThreeColumnGraph(mPlot);
-    QVERIFY(mg->setComponentFill(0, 0.0));
+    mg->setComponentFill(0, 0.0);
     settleAndPan(mPlot);
     mg->clearComponentFill(0);
     QVERIFY(!mPlot->layer("main")->canSkipRepaintForTranslation());
@@ -2819,7 +2823,7 @@ void TestMultiGraph::clearingAFillRepaintsTheLayer()
 void TestMultiGraph::changingAFillBrushRepaintsTheLayerInTheNewBrush()
 {
     auto* mg = settledThreeColumnGraph(mPlot);
-    QVERIFY(mg->setComponentFill(0, 0.0, QBrush(Qt::red)));
+    mg->setComponentFill(0, 0.0, QBrush(Qt::red));
     settleAndPan(mPlot);
     mg->setComponentFillBrush(0, QBrush(Qt::blue));
     QCOMPARE(mg->componentFill(0)->brush.color(), QColor(Qt::blue));
@@ -2830,14 +2834,14 @@ void TestMultiGraph::settingErrorBarsRepaintsTheLayer()
 {
     auto* mg = settledThreeColumnGraph(mPlot);
     QVERIFY(layerKeepsItsPixelsAfterAPan(mPlot));
-    QVERIFY(mg->setComponentErrorBars(0, 1, 2));
+    mg->setComponentErrorBars(0, 1, 2);
     QVERIFY(!mPlot->layer("main")->canSkipRepaintForTranslation());
 }
 
 void TestMultiGraph::clearingErrorBarsRepaintsTheLayer()
 {
     auto* mg = settledThreeColumnGraph(mPlot);
-    QVERIFY(mg->setComponentErrorBars(0, 1, 2));
+    mg->setComponentErrorBars(0, 1, 2);
     settleAndPan(mPlot);
     mg->clearComponentErrorBars(0);
     QVERIFY(!mPlot->layer("main")->canSkipRepaintForTranslation());
@@ -2847,8 +2851,8 @@ void TestMultiGraph::errorBarsOfDifferentColumnsCoexist()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1, 2}, std::vector<std::vector<double>>(6, {1, 2}));
-    QVERIFY(mg->setComponentErrorBars(0, 1, 2));
-    QVERIFY(mg->setComponentErrorBars(3, 4, 5));
+    mg->setComponentErrorBars(0, 1, 2);
+    mg->setComponentErrorBars(3, 4, 5);
     QVERIFY(mg->componentErrorBars(0).has_value());
     QVERIFY(mg->componentErrorBars(3).has_value());
     mg->clearComponentErrorBars(0);
@@ -2859,15 +2863,15 @@ void TestMultiGraph::errorBarsOfDifferentColumnsCoexist()
 void TestMultiGraph::replacingErrorBarsKeepsOnlyTheNewOnes()
 {
     auto* mg = threeColumnGraph(mPlot);
-    QVERIFY(mg->setComponentErrorBars(0, 1, 2, 6));
-    QVERIFY(mg->setComponentErrorBars(0, 1, 2, 20));
+    mg->setComponentErrorBars(0, 1, 2, 6);
+    mg->setComponentErrorBars(0, 1, 2, 20);
     QCOMPARE(mg->componentErrorBars(0)->capWidthPx, 20.0);
 }
 
 void TestMultiGraph::clearedErrorBoundsComeBackToTheLegend()
 {
     auto* mg = threeColumnGraph(mPlot);
-    QVERIFY(mg->setComponentErrorBars(0, 1, 2, 6));
+    mg->setComponentErrorBars(0, 1, 2, 6);
     QCOMPARE(mg->legendComponents(), QVector<int>({0}));
     mg->clearComponentErrorBars(0);
     QCOMPARE(mg->legendComponents(), QVector<int>({0, 1, 2}));
@@ -2877,7 +2881,7 @@ void TestMultiGraph::aBoundTheUserHidFromTheLegendStaysHidden()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentInLegend(1, false);
-    QVERIFY(mg->setComponentErrorBars(0, 1, 2, 6));
+    mg->setComponentErrorBars(0, 1, 2, 6);
     mg->clearComponentErrorBars(0);
     QCOMPARE(mg->legendComponents(), QVector<int>({0, 2}));
 }
@@ -2887,15 +2891,15 @@ void TestMultiGraph::replacedErrorBoundsComeBackToTheLegend()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0},
                 std::vector<std::vector<double>>{{1, 2}, {0, 1}, {2, 3}, {3, 4}});
-    QVERIFY(mg->setComponentErrorBars(0, 1, 2, 6));
-    QVERIFY(mg->setComponentErrorBars(0, 1, 3, 6));
+    mg->setComponentErrorBars(0, 1, 2, 6);
+    mg->setComponentErrorBars(0, 1, 3, 6);
     QCOMPARE(mg->legendComponents(), QVector<int>({0, 2}));
 }
 
 void TestMultiGraph::errorBoundsOfBarsDroppedByANarrowerSourceComeBackToTheLegend()
 {
     auto* mg = threeColumnGraph(mPlot);
-    QVERIFY(mg->setComponentErrorBars(0, 1, 2, 6));
+    mg->setComponentErrorBars(0, 1, 2, 6);
     mg->setData(std::vector<double>{1.0, 2.0}, std::vector<std::vector<double>>{{1, 2}, {0, 1}});
     QCOMPARE(mg->legendComponents(), QVector<int>({0, 1}));
 }
@@ -2904,7 +2908,7 @@ void TestMultiGraph::aFillWithoutItsComponentYetIsGray()
 {
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{}, std::vector<std::vector<double>>(5));
-    QVERIFY(mg->setComponentFill(0, 0.0));
+    mg->setComponentFill(0, 0.0);
     const QColor fill = mg->effectiveFillBrush(*mg->componentFill(0)).color();
     QCOMPARE(fill.rgb(), QColor(Qt::gray).rgb());
     QCOMPARE(fill.alpha(), 64);
@@ -2967,7 +2971,7 @@ void TestMultiGraph::aFillOnAColumnOnlyTheStagedSourceHasIsNotDrawn()
 {
     auto* mg = graphWithAStagedSourceOfColumns(mPlot, 3, 5);
     stillPreparing(mg);
-    QVERIFY(mg->setComponentFill(3, 0.0, QBrush(Qt::red)));
+    mg->setComponentFill(3, 0.0, QBrush(Qt::red));
     QVERIFY(!isRedish(renderOf(mPlot).pixelColor(pixelOf(mPlot, 2, 0.5))));
 }
 
@@ -2975,7 +2979,7 @@ void TestMultiGraph::errorBarsOnAColumnOnlyTheStagedSourceHasAreNotDrawn()
 {
     auto* mg = graphWithAStagedSourceOfColumns(mPlot, 3, 5);
     stillPreparing(mg);
-    QVERIFY(mg->setComponentErrorBars(0, 1, 3, 6, QPen(Qt::red, 3)));
+    mg->setComponentErrorBars(0, 1, 3, 6, QPen(Qt::red, 3));
     QVERIFY(!isRedish(renderOf(mPlot).pixelColor(pixelOf(mPlot, 2, 1.5))));
 }
 
@@ -3251,7 +3255,7 @@ void TestMultiGraph::errorBarsOnResampledDataAreABand()
     for (int c = 0; c < 3; ++c)
         mg->setComponentLineStyle(c, QCPGraph::lsNone);
     mg->setComponentPens({ QPen(Qt::red, 2), QPen(Qt::red, 2), QPen(Qt::red, 2) });
-    QVERIFY(mg->setComponentErrorBars(0, 1, 2, 0.0)); // no cap: any spacing would fit as bars
+    mg->setComponentErrorBars(0, 1, 2, 0.0); // no cap: any spacing would fit as bars
     mPlot->xAxis->setRange(0, 20);
     mPlot->yAxis->setRange(0, 10);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -3301,8 +3305,7 @@ static QImage legendIconOfErrorBars(QCustomPlot* plot, const QPen& barPen)
     auto* mg = threeColumnGraph(plot);
     mg->setComponentPens({QPen(Qt::blue), QPen(Qt::blue), QPen(Qt::blue)});
     mg->setComponentLineStyle(0, QCPGraph::lsNone);
-    QCP_CHECK(mg->setComponentErrorBars(0, 1, 2, 6, barPen),
-              "the graph cannot take the columns as error bars");
+    mg->setComponentErrorBars(0, 1, 2, 6, barPen);
     QImage img(40, 20, QImage::Format_ARGB32);
     img.fill(Qt::white);
     QCPPainter p(&img);
@@ -3487,7 +3490,7 @@ void TestMultiGraph::setBrushAfterAComponentFillRefillsEveryComponent()
     auto* mg = redAndBlueHorizontalLines(mPlot);
     const QBrush brush(QColor(0, 160, 255, 120));
     mg->setBrush(brush);
-    QVERIFY(mg->setComponentFill(0, 0.0, QBrush(QColor(255, 0, 255, 120))));
+    mg->setComponentFill(0, 0.0, QBrush(QColor(255, 0, 255, 120)));
     const QImage overridden = renderOf(mPlot);
 
     mg->setBrush(brush);
@@ -4003,7 +4006,7 @@ void TestMultiGraph::aPartnerOnAnotherLayerRedrawsTheBand()
 {
     QVERIFY(mPlot->addLayer(QStringLiteral("partnerLayer")));
     FillPair pair = twoGraphs(mPlot, {0, 1, 2}, {1, 1, 1}, {3, 3, 3});
-    QVERIFY(pair.partner->setLayer(mPlot->layer(QStringLiteral("partnerLayer"))));
+    pair.partner->setLayer(mPlot->layer(QStringLiteral("partnerLayer")));
     QVERIFY(mPlot->axisRect()->fillBetween(QCPHandle<QCPGraph>(pair.owner),
                                             QCPHandle<QCPGraph>(pair.partner),
                                             { .brush = QBrush(Qt::blue) }));
@@ -4126,7 +4129,7 @@ void TestMultiGraph::aCrossingFillIsTwoLobesOnTheGpu()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double> { 0, 1 }, std::vector<std::vector<double>> { { -1, 1 } });
     mg->setComponentLineStyle(0, QCPGraph::lsNone);
-    QVERIFY(mg->setComponentFill(0, 0.0, QBrush(Qt::green)));
+    mg->setComponentFill(0, 0.0, QBrush(Qt::green));
     mPlot->xAxis->setRange(0, 1);
     mPlot->yAxis->setRange(-1, 1);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -4172,7 +4175,7 @@ void TestMultiGraph::errorBarsAreOneCommand()
 void TestMultiGraph::denseErrorBarsAreABand()
 {
     auto* mg = errorBarGraph(mPlot, 2000, 0.01);
-    QVERIFY(mg->setComponentErrorBars(0, 1, 2, 6));
+    mg->setComponentErrorBars(0, 1, 2, 6);
     mPlot->xAxis->setRange(0, 20);
     mPlot->yAxis->setRange(0, 10);
     renderOf(mPlot);
@@ -4381,7 +4384,7 @@ void TestMultiGraph::aGraphRowCastsToAPlottableRow()
 void TestMultiGraph::setBrushKeepsAFillsConstantTarget()
 {
     auto* mg = redAndBlueHorizontalLines(mPlot);
-    QVERIFY(mg->setComponentFill(0, 5.0, QBrush(Qt::green)));
+    mg->setComponentFill(0, 5.0, QBrush(Qt::green));
     const QBrush brush(QColor(255, 0, 0, 120));
     mg->setBrush(brush);
 

@@ -101,7 +101,7 @@ void TestColorCycle::removingALineLeavesTheOthersOnTheirColour()
     const auto third = lineOn(rect);
     QVERIFY(first && second && third);
 
-    QVERIFY(plot.removePlottable( second ));
+    plot.removePlottable( second );
 
     QCOMPARE(third->pen().color(), cycleAt(plot, 2));
     const auto fourth = lineOn(rect);

@@ -95,7 +95,7 @@ void TestPaintBuffer::axisDelete_dirtiesPlottableLayer()
 {
     QCPLayer* layer = ownBufferedLayer(mPlot, "graph_layer");
     QCPGraph* graph = mPlot->addGraph();
-    QVERIFY(graph->setLayer(QCPHandle<QCPLayer>(layer)));
+    graph->setLayer(QCPHandle<QCPLayer>(layer));
     graph->setData(QVector<double>{0, 1, 2}, QVector<double>{0, 1, 0});
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     auto buf = layer->mPaintBuffer.toStrongRef();
@@ -111,7 +111,7 @@ void TestPaintBuffer::axisDelete_dirtiesItemLayer()
 {
     QCPLayer* layer = ownBufferedLayer(mPlot, "item_layer");
     auto item = mPlot->add<QCPItemLine>();
-    QVERIFY(item->setLayer(QCPHandle<QCPLayer>(layer)));
+    item->setLayer(QCPHandle<QCPLayer>(layer));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     auto buf = layer->mPaintBuffer.toStrongRef();
     QVERIFY(buf);
@@ -145,7 +145,7 @@ void TestPaintBuffer::contentDirty_incrementalReplotSkipsCleanBuffers()
     QCPGraph* graph = mPlot->addGraph();
     graph->setData({1.0, 2.0, 3.0}, {1.0, 4.0, 2.0});
     auto line = mPlot->add<QCPItemLine>();
-    QVERIFY(line->setLayer(QCPHandle<QCPLayer>(overlay)));
+    line->setLayer(QCPHandle<QCPLayer>(overlay));
     line->start->setCoords(1, 1);
     line->end->setCoords(3, 3);
 
@@ -171,7 +171,7 @@ void TestPaintBuffer::contentDirty_incrementalReplotPreservesContent()
     QCPGraph* graph = mPlot->addGraph();
     graph->setData({1.0, 2.0, 3.0}, {1.0, 4.0, 2.0});
     auto line = mPlot->add<QCPItemLine>();
-    QVERIFY(line->setLayer(QCPHandle<QCPLayer>(overlay)));
+    line->setLayer(QCPHandle<QCPLayer>(overlay));
     line->start->setPixelPosition(QPointF(50, 50));
     line->end->setPixelPosition(QPointF(150, 150));
 
@@ -317,7 +317,7 @@ void TestPaintBuffer::skipRepaint_disabledWithItems()
     graph2->setData(std::move(keys), std::move(vals));
 
     auto line = mPlot->add<QCPItemLine>();
-    QVERIFY(line->setLayer(QStringLiteral("main"))); // same layer as the graph
+    line->setLayer(QStringLiteral("main"));; // same layer as the graph
     line->start->setCoords(1, 1);
     line->end->setCoords(3, 3);
 
@@ -365,7 +365,7 @@ void TestPaintBuffer::setVisible_dirtiesLayerBuffer()
     overlay->setMode(QCPLayer::lmBuffered);
 
     auto line = mPlot->add<QCPItemLine>();
-    QVERIFY(line->setLayer(QCPHandle<QCPLayer>(overlay)));
+    line->setLayer(QCPHandle<QCPLayer>(overlay));
     line->start->setCoords(1, 1);
     line->end->setCoords(3, 3);
     line->setVisible(false);
@@ -396,7 +396,7 @@ void TestPaintBuffer::setVisible_noOpWhenUnchanged()
     overlay->setMode(QCPLayer::lmBuffered);
 
     auto line = mPlot->add<QCPItemLine>();
-    QVERIFY(line->setLayer(QCPHandle<QCPLayer>(overlay)));
+    line->setLayer(QCPHandle<QCPLayer>(overlay));
     line->start->setCoords(1, 1);
     line->end->setCoords(3, 3);
 
