@@ -106,6 +106,13 @@ private slots:
     void aSlotThatDeletesTheAxisRectLeavesNothingToUnlist();
 
     void aLayoutWhosePlotDiedDoesNotTidy();
+
+    void aDyingPlottablesPartsAnswerWhileTheyAreAlive();
+    void aDyingPlottableStillHandsOutItsLiveDecorator();
+    void aFreedPartOfADyingPlottableIsEmpty();
+    void aDyingPlottableAskedForALegendRowIsQuiet();
+    void aDyingGraphAskedForANonRectSystemIsQuiet();
+    void aDyingPolarGraphAskedForACartesianSystemIsQuiet();
 };
 
 #endif // NEOQCP_TEST_TEARDOWN_H

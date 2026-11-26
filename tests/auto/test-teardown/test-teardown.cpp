@@ -3068,3 +3068,372 @@ void TestTeardown::anAlignmentGroupGivenADyingPlotlessMemberIsQuiet()
     QVERIFY2(test_misuse::calls.empty(),
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
 }
+
+
+namespace
+{
+//! What a graph's parts answer while its own teardown runs.
+struct GraphParts
+{
+    int rows = -1;
+    double gap = -1.0;
+    int points = -1;
+    QColor decoration;
+};
+
+//! A graph that reads and sets every part it holds from its own destructor. All of them are still
+//! alive there: the owner's flag is up, nothing has been freed yet, so the part handles must keep
+//! answering instead of reporting a part that is gone.
+class ProbePartReader : public QCPGraph
+{
+public:
+    explicit ProbePartReader(GraphParts& seen) : mSeen(seen) { }
+
+    ~ProbePartReader() override
+    {
+        beginTeardown(this);
+        auto source = dataSource();
+        mSeen.rows = source.size();
+        source.setGapThreshold(2.5);
+        mSeen.gap = source.gapThreshold();
+        mSeen.points = interface1D().dataCount();
+        auto decoration = selectionDecorator();
+        decoration.setPen(QPen(Qt::magenta, 2));
+        mSeen.decoration = decoration.pen().color();
+    }
+
+private:
+    GraphParts& mSeen;
+};
+
+//! A colour map that reads and sets its cells from its own destructor, before it frees them.
+class ProbeCellReader : public QCPColorMap
+{
+public:
+    ProbeCellReader(int& keySize, double& cell) : mKeySize(keySize), mCell(cell) { }
+
+    ~ProbeCellReader() override
+    {
+        beginTeardown(this);
+        auto cells = data();
+        mKeySize = cells.keySize();
+        cells.setCell(1, 2, 7.5);
+        mCell = cells.cell(1, 2);
+    }
+
+private:
+    int& mKeySize;
+    double& mCell;
+};
+
+//! A histogram that reads its bins from its own destructor.
+class ProbeBinReader : public QCPHistogram
+{
+public:
+    explicit ProbeBinReader(int& bins) : mBins(bins) { }
+
+    ~ProbeBinReader() override
+    {
+        beginTeardown(this);
+        mBins = histogram().binCount();
+    }
+
+private:
+    int& mBins;
+};
+
+//! A colour map that reads its grid from its own destructor.
+class ProbeGridReader : public QCPColorMap2
+{
+public:
+    explicit ProbeGridReader(int& columns) : mColumns(columns) { }
+
+    ~ProbeGridReader() override
+    {
+        beginTeardown(this);
+        mColumns = dataSource().xSize();
+    }
+
+private:
+    int& mColumns;
+};
+
+//! A 2D histogram that reads its samples from its own destructor.
+class ProbeSampleReader : public QCPHistogram2D
+{
+public:
+    explicit ProbeSampleReader(int& samples) : mSamples(samples) { }
+
+    ~ProbeSampleReader() override
+    {
+        beginTeardown(this);
+        mSamples = dataSource().size();
+    }
+
+private:
+    int& mSamples;
+};
+
+//! A graph that asks for another system from its own destructor: the dying answer must come before
+//! the graph's own colour check.
+class ProbeSystemAsker : public QCPGraph
+{
+public:
+    ProbeSystemAsker(const QCPHandle<QCPCoordinateSystem>& system, bool& accepted)
+        : mSystem(system), mAccepted(accepted)
+    {
+    }
+
+    ~ProbeSystemAsker() override
+    {
+        beginTeardown(this);
+        setSystem(mSystem);
+        mAccepted = system().get() == mSystem.get();
+    }
+
+private:
+    QCPHandle<QCPCoordinateSystem> mSystem;
+    bool& mAccepted;
+};
+
+//! A polar graph that asks for a cartesian system from its own destructor, for the same reason.
+class ProbePolarSystemAsker : public QCPPolarGraph
+{
+public:
+    ProbePolarSystemAsker(const QCPHandle<QCPCoordinateSystem>& system, bool& accepted)
+        : mSystem(system), mAccepted(accepted)
+    {
+    }
+
+    ~ProbePolarSystemAsker() override
+    {
+        beginTeardown(this);
+        setSystem(mSystem);
+        mAccepted = system().get() == mSystem.get();
+    }
+
+private:
+    QCPHandle<QCPCoordinateSystem> mSystem;
+    bool& mAccepted;
+};
+} // namespace
+
+// A plottable whose own teardown has started still hands out every part it holds: they are freed
+// later in the same destructor, and until then reading and setting them is no mistake.
+void TestTeardown::aDyingPlottablesPartsAnswerWhileTheyAreAlive()
+{
+    QCustomPlot plot;
+
+    GraphParts parts;
+    auto* const reader = plot.add(std::unique_ptr<ProbePartReader>(new ProbePartReader(parts))).get();
+    QVERIFY2(reader, "the plot did not take the graph probe");
+    reader->setData(QVector<double> { 1, 2, 3 }, QVector<double> { 4, 5, 6 });
+    delete reader;
+    QCOMPARE(parts.rows, 3);
+    QCOMPARE(parts.gap, 2.5);
+    QCOMPARE(parts.points, 3);
+    QCOMPARE(parts.decoration, QColor(Qt::magenta));
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+
+    int keySize = -1;
+    double cell = 0.0;
+    auto* const map
+        = plot.add(std::unique_ptr<ProbeCellReader>(new ProbeCellReader(keySize, cell))).get();
+    QVERIFY2(map, "the plot did not take the colour map probe");
+    map->setData(std::make_unique<QCPColorMapData>(2, 3, QCPRange(0, 1), QCPRange(0, 2)));
+    delete map;
+    QCOMPARE(keySize, 2);
+    QCOMPARE(cell, 7.5);
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+
+    int bins = -1;
+    auto* const histogram
+        = plot.add(std::unique_ptr<ProbeBinReader>(new ProbeBinReader(bins))).get();
+    QVERIFY2(histogram, "the plot did not take the histogram probe");
+    histogram->setBinned({ 0, 1, 2 }, { { 3, 5 } });
+    delete histogram;
+    QCOMPARE(bins, 2);
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+
+    int columns = -1;
+    auto* const grid
+        = plot.add(std::unique_ptr<ProbeGridReader>(new ProbeGridReader(columns))).get();
+    QVERIFY2(grid, "the plot did not take the colour map 2D probe");
+    grid->setData(std::vector<double> { 0, 1, 0, 1 }, std::vector<double> { 0, 0, 1, 1 },
+                  std::vector<double> { 1, 2, 3, 4 });
+    delete grid;
+    QCOMPARE(columns, 4);
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+
+    int samples = -1;
+    auto* const histogram2d
+        = plot.add(std::unique_ptr<ProbeSampleReader>(new ProbeSampleReader(samples))).get();
+    QVERIFY2(histogram2d, "the plot did not take the 2D histogram probe");
+    histogram2d->setData(std::vector<double> { 0, 1, 2 }, std::vector<double> { 0, 10, 20 });
+    delete histogram2d;
+    QCOMPARE(samples, 3);
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// The window a group's membersChanged slot runs in is a plottable being destroyed, and the
+// selection decorator it still holds is freed only after that slot: the handle keeps answering.
+void TestTeardown::aDyingPlottableStillHandsOutItsLiveDecorator()
+{
+    QCustomPlot plot;
+    QCPGraph* const graph = plot.add<QCPGraph>().get();
+    QVERIFY(graph);
+    QCPPlottableGroup* const group = plot.addPlottableGroup(QStringLiteral("group")).get();
+    QVERIFY(group);
+    group->addMember(QCPHandle<QCPPlottable>(graph));
+    bool asked = false;
+    bool wrote = false;
+    QObject::connect(
+        group, &QCPPlottableGroup::membersChanged, group,
+        [graph, &asked, &wrote]
+        {
+            if (asked)
+                return;
+            asked = true;
+            auto decoration = graph->selectionDecorator();
+            decoration.setPen(QPen(Qt::magenta, 2));
+            wrote = decoration.pen().color() == QColor(Qt::magenta);
+        },
+        Qt::DirectConnection);
+
+    delete graph;
+
+    QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
+    QVERIFY2(wrote, "a dying plottable's selection decorator did not take a pen");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// A part freed before the plottable's own destructor reaches its slots answers as gone: the handle
+// is empty and a read reports once, rather than reading a member that no longer exists.
+void TestTeardown::aFreedPartOfADyingPlottableIsEmpty()
+{
+    QCustomPlot plot;
+    QCPGraph* const graph = plot.add<QCPGraph>().get();
+    QVERIFY(graph);
+    graph->setData(QVector<double> { 1, 2, 3 }, QVector<double> { 4, 5, 6 });
+    QCPPlottableGroup* const group = plot.addPlottableGroup(QStringLiteral("group")).get();
+    QVERIFY(group);
+    group->addMember(QCPHandle<QCPPlottable>(graph));
+    bool asked = false;
+    bool empty = false;
+    int size = -1;
+    QObject::connect(
+        group, &QCPPlottableGroup::membersChanged, group,
+        [graph, &asked, &empty, &size]
+        {
+            if (asked)
+                return;
+            asked = true;
+            const auto source = graph->dataSource();
+            empty = !source;
+            size = source.size();
+        },
+        Qt::DirectConnection);
+
+    delete graph;
+
+    QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
+    QVERIFY2(empty, "a data source freed with its graph still answered");
+    QCOMPARE(size, 0);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+}
+
+// A dying plottable that asks for its legend row back is not reported: the row is refused quietly,
+// and setWantsLegend must not turn that quiet refusal into a mistake.
+void TestTeardown::aDyingPlottableAskedForALegendRowIsQuiet()
+{
+    QCustomPlot plot;
+    QCPGraph* const graph = plot.add<QCPGraph>().get();
+    QVERIFY(graph);
+    graph->setWantsLegend(false);
+    QCOMPARE(plot.legend->itemCount(), 0);
+    QCPPlottableGroup* const group = plot.addPlottableGroup(QStringLiteral("group")).get();
+    QVERIFY(group);
+    group->addMember(QCPHandle<QCPPlottable>(graph));
+    bool asked = false;
+    QObject::connect(
+        group, &QCPPlottableGroup::membersChanged, group,
+        [graph, &asked]
+        {
+            if (asked)
+                return;
+            asked = true;
+            graph->setWantsLegend(true);
+        },
+        Qt::DirectConnection);
+
+    delete graph;
+
+    QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
+    QCOMPARE(plot.legend->itemCount(), 0);
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// A graph being destroyed keeps the system it has: the dying answer comes before the graph's own
+// colour check, which would report the polar system it is offered.
+void TestTeardown::aDyingGraphAskedForANonRectSystemIsQuiet()
+{
+    QCustomPlot plot;
+    QCPPolarArea* const area = plot.add<QCPPolarArea>(1, 0).get();
+    QVERIFY2(area, "the plot did not take a polar area");
+    const QCPHandle<QCPPolarAxisRadial> radial = area->addRadialAxis();
+    QVERIFY(radial);
+    const QCPHandle<QCPCoordinateSystem> polarSystem
+        = area->system(area->angularAxis(), QCPHandle<QCPAxisBase>(radial));
+    QVERIFY2(polarSystem, "the area made no system");
+
+    bool accepted = true;
+    auto* const graph
+        = plot.add(std::unique_ptr<ProbeSystemAsker>(new ProbeSystemAsker(polarSystem, accepted)))
+              .get();
+    QVERIFY2(graph, "the plot did not take the graph probe");
+    graph->setData(QVector<double> { 1, 2 }, QVector<double> { 3, 4 });
+    graph->setColorValues(std::vector<double> { 0.0, 1.0 });
+    QVERIFY2(graph->hasColorValues(), "the probe has no colour values to guard");
+
+    delete graph;
+
+    QVERIFY2(!accepted, "a dying graph took another system");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// A polar graph being destroyed keeps its polar system: the base's dying answer must come before
+// the polar override's own check, which would report the cartesian system it is offered.
+void TestTeardown::aDyingPolarGraphAskedForACartesianSystemIsQuiet()
+{
+    QCustomPlot plot;
+    QCPAxisRect* const rect = plot.axisRect();
+    QVERIFY(rect);
+    const QCPHandle<QCPCoordinateSystem> cartesian
+        = rect->system(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft));
+    QVERIFY(cartesian);
+
+    QCPPolarArea* const area = plot.add<QCPPolarArea>(1, 0).get();
+    QVERIFY2(area, "the plot did not take a polar area");
+    QVERIFY(area->addRadialAxis());
+    bool accepted = true;
+    auto* const graph
+        = area->add(std::unique_ptr<ProbePolarSystemAsker>(
+                        new ProbePolarSystemAsker(cartesian, accepted)))
+              .get();
+    QVERIFY2(graph, "the area did not take the polar graph probe");
+    QVERIFY2(graph->system(), "the polar probe draws in no system");
+
+    delete graph;
+
+    QVERIFY2(!accepted, "a dying polar graph took a cartesian system");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
