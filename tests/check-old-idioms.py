@@ -265,6 +265,10 @@ TEARDOWN_EXCLUDED = (
     ),
     ("QCPCartesianSystem", "the concrete system an axis rect makes: the base's rule covers it"),
     ("QCPPolarSystem", "the concrete system a polar area makes: the base's rule covers it"),
+    (
+        "LabelLayer",
+        "QCPIntervals::LabelLayer, the intervals' lane layer: its destructor runs no user code",
+    ),
     ("QCPPolarGrid", "its angular axis deletes it"),
     ("QCPLegendItem", "the base of the legend rows: the QCPLegend row clears them"),
     ("QCPPlottableLegendItem", "made and cleared by the QCPLegend row"),
@@ -325,6 +329,44 @@ TEARDOWN_FAMILY_SELF_TEST = (
         "};\n",
         "QCPBars::~QCPBars()\n{\n    beginTeardown(this);\n    delete mData;\n}",
         False,
+    ),
+    # The out-of-line destructor of a class template: its name before ::~ ends with `>`.
+    (
+        "class QCPPlottable : public QCPTeardown\n"
+        "{\n"
+        "};\n"
+        "template <class DataType, class Base = QCPPlottable>\n"
+        "class QCPPlottable1D : public Base\n"
+        "{\n"
+        "};\n"
+        "class QCPBars : public QCPPlottable1D<QCPBarsData>\n"
+        "{\n"
+        "};\n",
+        "template <class DataType, class Base>\n"
+        "QCPPlottable1D<DataType, Base>::~QCPPlottable1D()\n{\n    delete mData;\n}",
+        True,
+    ),
+    # A destructor written inside the class body.
+    (
+        "class QCPPlottable : public QCPTeardown\n"
+        "{\n"
+        "};\n",
+        "class QCPBars : public QCPPlottable\n"
+        "{\n"
+        "    ~QCPBars() { delete mData; }\n"
+        "};\n",
+        True,
+    ),
+    # A class written in a .cpp, with a qualified name.
+    (
+        "class QCPLayerable : public QCPTeardown\n"
+        "{\n"
+        "};\n",
+        "class QCPIntervals::LabelLayer : public QCPLayerable\n"
+        "{\n"
+        "    ~LabelLayer() { delete mData; }\n"
+        "};\n",
+        True,
     ),
 )
 
@@ -439,7 +481,7 @@ def bases_in(text):
     defaults to."""
     bases = {}
     for match in re.finditer(
-        r"class\s+(?:QCP_LIB_DECL\s+)?(\w+)\s*(?:final\s*)?:\s*([^{]*?)\{",
+        r"class\s+(?:QCP_LIB_DECL\s+)?((?:\w+::)*\w+)\s*(?:final\s*)?:\s*([^{]*?)\{",
         text,
         re.S,
     ):
@@ -455,14 +497,15 @@ def bases_in(text):
             if name in defaults
         ]
         if found:
-            bases[match.group(1)] = found
+            bases[match.group(1).split("::")[-1]] = found
     return bases
 
 
 def class_bases(root):
     bases = {}
-    for path in sorted((root / "src").rglob("*.h")):
-        bases.update(bases_in(path.read_text()))
+    for pattern in ("*.h", "*.cpp"):
+        for path in sorted((root / "src").rglob(pattern)):
+            bases.update(bases_in(path.read_text()))
     return bases
 
 
@@ -483,31 +526,76 @@ def teardown_family(root):
     return family_of(class_bases(root))
 
 
+def body_end(masked, opening):
+    """The offset of the brace that closes the body \a opening starts, or None."""
+    depth = 0
+    for index in range(opening, len(masked)):
+        if masked[index] == "{":
+            depth += 1
+        elif masked[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return index
+    return None
+
+
+def class_bodies(masked):
+    """(name, body start) for every class \a masked declares, a qualified name allowed.
+
+    A class written in a .cpp counts too: QCPIntervals::LabelLayer is a layerable like any other.
+    """
+    for match in re.finditer(
+        r"\bclass\s+(?:QCP_LIB_DECL\s+)?((?:\w+::)*\w+)\s*(?:final\s*)?(?:\s*:[^{]*?)?\{",
+        masked,
+    ):
+        name = match.group(1).split("::")[-1]
+        opening = match.end() - 1
+        closing = body_end(masked, opening)
+        if closing is not None:
+            yield name, opening, closing
+
+
 def destructors_in(text, family):
-    """(line, class, its body) for every destructor \a text defines, of a class in \a family."""
+    """(line, class, its body) for every destructor \a text defines, of a class in \a family.
+
+    Out-of-line (a template's name included), and written inside the class body: both are as much
+    of a window as a plain out-of-line one.
+    """
     masked = mask(text)
-    for match in re.finditer(r"\b(\w+)::~(\w+)\(\)", masked):
+    found = []
+    for match in re.finditer(r"([^~;(){}]+)::~(\w+)\s*\(", masked):
         cls = match.group(2)
-        if match.group(1) != cls or cls not in family:
+        # The name before ::~ may be qualified and a template (QCPPlottable1D<DataType, Base>).
+        qualified = re.sub(r"<[^<>]*>", "", match.group(1)).rstrip()
+        if not qualified.endswith(cls) or cls not in family:
             continue
         opening = masked.find("{", match.end())
         semicolon = masked.find(";", match.end())
         if opening < 0 or (0 <= semicolon < opening):
             continue  # a declaration, = default or = delete
-        depth = 0
-        closing = None
-        for index in range(opening, len(masked)):
-            if masked[index] == "{":
-                depth += 1
-            elif masked[index] == "}":
-                depth -= 1
-                if depth == 0:
-                    closing = index
-                    break
+        closing = body_end(masked, opening)
         if closing is None:
             continue
-        line = text.count("\n", 0, match.start()) + 1
-        yield line, cls, text[match.start() : closing + 1]
+        start = match.start(1) + len(match.group(1)) - len(match.group(1).lstrip())
+        found.append((start, cls, closing))
+    for cls, opening, closing in class_bodies(masked):
+        if cls not in family:
+            continue
+        for match in re.finditer(r"~" + re.escape(cls) + r"\s*\(\s*\)", masked[opening:closing]):
+            start = opening + match.start()
+            body = masked.find("{", start)
+            semicolon = masked.find(";", start)
+            if body < 0 or body > closing or (0 <= semicolon < body):
+                continue  # a declaration, = default or = delete
+            end = body_end(masked, body)
+            if end is not None and end <= closing:
+                found.append((start, cls, end))
+    seen = set()
+    for start, cls, closing in sorted(found):
+        if start in seen:
+            continue
+        seen.add(start)
+        yield text.count("\n", 0, start) + 1, cls, text[start : closing + 1]
 
 
 def destructors(root, family):
@@ -545,7 +633,7 @@ def teardown_self_test():
     for header, cpp, expected in TEARDOWN_FAMILY_SELF_TEST:
         found = [
             problem
-            for _, _, snippet in destructors_in(cpp, family_of(bases_in(header)))
+            for _, _, snippet in destructors_in(cpp, family_of(bases_in(header + "\n" + cpp)))
             if (problem := teardown_problem(snippet))
         ]
         if bool(found) is not expected:
@@ -669,7 +757,9 @@ def main(argv):
         failures = teardown_self_test()
         print("\n".join(failures))
         print(
-            f"{len(failures)} of {len(TEARDOWN_SELF_TEST)} teardown self-test line(s) wrong"
+            f"{len(failures)} of "
+            f"{len(TEARDOWN_SELF_TEST) + len(TEARDOWN_FAMILY_SELF_TEST)} teardown self-test "
+            f"line(s) wrong"
         )
         root = Path(argv[2] if len(argv) > 2 else ".")
         found = teardown_findings(root)
