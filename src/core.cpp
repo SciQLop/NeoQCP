@@ -2178,7 +2178,7 @@ void QCustomPlot::deletePlottable(QCPPlottable* plottable)
     plottable->setParent(nullptr);
     // A slot the unlisting ran may ask for this removal again: the plottable is already on its way
     // out, and freeing it again would free it twice (see QCPTeardown).
-    if (!plottable->isBeingDestroyed())
+    if (!qcp::detail::goingAway(plottable))
         delete plottable;
     // Only now: a slot may call removePlottable again, and must find this one gone. The group is one
     // of the plot's children too: a slot that deleted the plot left a null QPointer here.
@@ -6205,32 +6205,32 @@ void removeObject(QCPPlottable& plottable)
 {
     // One rule for every family: a slot a destructor ran may ask for the removal again, and the
     // object is already on its way out (see QCPTeardown).
-    if (plottable.isBeingDestroyed())
+    if (qcp::detail::goingAway(&plottable))
         return;
     delete &plottable;
 }
 void removeObject(QCPItem& item)
 {
-    if (item.isBeingDestroyed())
+    if (qcp::detail::goingAway(&item))
         return;
     deleteHoldingReports(item.parentPlot().get(), &item);
 }
 void removeObject(QCPBarsGroup& group)
 {
-    if (group.isBeingDestroyed())
+    if (qcp::detail::goingAway(&group))
         return;
     delete &group;
 }
 void removeObject(QCPPlottableGroup& group)
 {
-    if (group.isBeingDestroyed())
+    if (qcp::detail::goingAway(&group))
         return;
     delete &group;
 }
 
 void removeObject(QCPAxis& axis)
 {
-    if (axis.isBeingDestroyed())
+    if (qcp::detail::goingAway(&axis))
         return;
     if (QCPAxisRect* rect = axis.axisRect())
         rect->removeAxis(QCPHandle<QCPAxis>(&axis));
@@ -6240,7 +6240,7 @@ void removeObject(QCPAxis& axis)
 
 void removeObject(QCPLayer& layer)
 {
-    if (layer.isBeingDestroyed())
+    if (qcp::detail::goingAway(&layer))
         return;
     if (QCustomPlot* plot = layer.parentPlot())
     {
@@ -6253,7 +6253,7 @@ void removeObject(QCPLayer& layer)
 void removeObject(QCPLayoutElement& element)
 {
     // A slot run by a destructor reaches an element that is going: it must not be deleted twice.
-    if (element.isBeingDestroyed())
+    if (qcp::detail::goingAway(&element))
         return;
     // The destructor gives up the plot itself (an area restores a drag's antialiasing there): only
     // the layout lets go of the element here.

@@ -202,7 +202,7 @@ void QCPItemAnchor::resolvePixelPosition() const
         mLastPixel = { };
         return;
     }
-    if (mParentItem->isBeingDestroyed()) // the item is going away, and so are its virtuals
+    if (qcp::detail::goingAway(mParentItem)) // the item is going away, and so are its virtuals
         return;
     const QCP::Position position = mWhere ? mWhere() : QCP::Position { QCP::Pixels { } };
     const QCP::Pixels pixels = mParentItem->mCore.pixelsOf(position, mParentItem->view());
@@ -1875,7 +1875,7 @@ quint64 QCPItem::dependencyRevision() const
              { position->parentAnchorXRaw(), position->parentAnchorYRaw() })
         {
             const QCPItem* parent = anchor ? anchor->mParentItem : nullptr;
-            if (!parent || parent->isBeingDestroyed() || parent == this)
+            if (!parent || qcp::detail::goingAway(parent) || parent == this)
                 continue;
             revision = qHashMulti(revision, quint64(parent->mCore.generation()),
                                   parent->dependencyRevision());
