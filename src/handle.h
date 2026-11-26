@@ -36,16 +36,17 @@ QCP_LIB_DECL void removeObject(QCPLayoutElement& element);
 QCP_LIB_DECL void removeObject(QCPBarsGroup& group);
 QCP_LIB_DECL void removeObject(QCPPlottableGroup& group);
 
-//! Whether an owner has already freed the parts it hands out, while its QObject still exists.
-//! That is narrower than "the owner's destructor started": most owners keep their parts until
-//! their destructor body ends, and a slot run from there (a group's membersChanged, a plot's
-//! plottableDestroyed) still reads and writes them normally. An owner answers true only when its
-//! destructor frees the parts before those reports go out, which is QCPItem's anchors - hence the
-//! specialisation in item.cpp.
+//! Whether an owner frees parts it hands out before its own destructor ends, while its QObject
+//! still exists. That is narrower than "the owner's destructor started": most owners keep their
+//! parts until their destructor body ends, and a slot run from there (a group's membersChanged, a
+//! plot's plottableDestroyed) still reads and writes them normally. The base class rule - a handle
+//! asks only while the owner's meta-object is still the owner's - covers every other window. An
+//! owner answers true here only when it frees a part before the reports that follow, which is
+//! QCPItem's anchors: the item still exists, its parts do not, so the item declares that window.
 template <typename Owner>
-struct OwnerTeardown
+struct PartsFreedEarly
 {
-    [[nodiscard]] static bool goingAway(const Owner&) { return false; }
+    [[nodiscard]] static bool freed(const Owner&) { return false; }
 };
 
 } // namespace qcp::detail
@@ -289,14 +290,14 @@ public:
 
     QCPPartHandle() = default;
 
-    QCPPartHandle(Owner* owner, Part* part) : mOwner(owner), mPart(part), mBound(owner != nullptr)
+    QCPPartHandle(Owner* owner, Part* part) : mObject(owner), mPart(part), mBound(owner != nullptr)
     {
     }
 
-    QCPPartHandle(Owner* owner, std::nullptr_t) : mOwner(owner), mBound(owner != nullptr) { }
+    QCPPartHandle(Owner* owner, std::nullptr_t) : mObject(owner), mBound(owner != nullptr) { }
 
     QCPPartHandle(Owner* owner, Resolver resolve)
-            : mOwner(owner), mResolve(resolve), mBound(owner != nullptr)
+            : mObject(owner), mResolve(resolve), mBound(owner != nullptr)
     {
     }
 
@@ -304,19 +305,23 @@ public:
     //! QCPHandle::get(). A handle built on a resolver asks the owner again on every call.
     [[nodiscard]] Part* get() const
     {
-        if (!mOwner || ownerIsGoingAway())
-            return nullptr;
-        return mResolve ? mResolve(*mOwner) : mPart;
+        if (const Owner* const owner = liveOwner())
+            return mResolve ? mResolve(*owner) : mPart;
+        return nullptr;
     }
 
-    //! The owning object, null on a default handle.
-    [[nodiscard]] Owner* owner() const { return mOwner.data(); }
+    //! The owning object, null on a default handle or once it no longer answers as its own type.
+    [[nodiscard]] Owner* owner() const { return liveOwner(); }
 
     //! True when the owner still exists but is tearing its parts down: what it hands out is gone.
     [[nodiscard]] bool ownerIsGoingAway() const
     {
-        const Owner* owner = mOwner.data();
-        return owner && qcp::detail::OwnerTeardown<Owner>::goingAway(*owner);
+        const QObject* const object = mObject.data();
+        if (!object)
+            return false;
+        if (!answersAsOwner(*object))
+            return true;
+        return qcp::detail::PartsFreedEarly<Owner>::freed(*static_cast<const Owner*>(object));
     }
 
     //! True once the handle was built on an owner, living or not. An empty handle built on nothing
@@ -386,17 +391,38 @@ protected:
     }
 
 private:
+    //! The owner answers for its parts while its meta-object is still an \a Owner's: a base
+    //! destructor reports the base, so the members a resolver reads are already gone. The cast runs
+    //! only once that holds, so no downcast ever lands on a half-destroyed object.
+    [[nodiscard]] static bool answersAsOwner(const QObject& object)
+    {
+        return object.metaObject()->inherits(&Owner::staticMetaObject);
+    }
+
+    //! The owner while it answers for its parts, null otherwise. \a Owner is a Q_OBJECT type: a
+    //! class without a meta-object does not compile here, which is the point - it could not answer.
+    [[nodiscard]] Owner* liveOwner() const
+    {
+        QObject* const object = mObject.data();
+        if (!object || !answersAsOwner(*object))
+            return nullptr;
+        const Owner* const owner = static_cast<const Owner*>(object);
+        return qcp::detail::PartsFreedEarly<Owner>::freed(*owner) ? nullptr
+                                                                  : const_cast<Owner*>(owner);
+    }
+
     [[nodiscard]] const char* misuseText() const
     {
-        const Owner* owner = mOwner.data();
-        if (!owner)
+        const QObject* const object = mObject.data();
+        if (!object)
             return "access through a part handle whose owner was deleted";
-        if (qcp::detail::OwnerTeardown<Owner>::goingAway(*owner))
+        if (!answersAsOwner(*object)
+            || qcp::detail::PartsFreedEarly<Owner>::freed(*static_cast<const Owner*>(object)))
             return "access through a part handle whose owner is tearing its parts down";
         return "access through a part handle whose owner has no such part";
     }
 
-    QPointer<Owner> mOwner;
+    QPointer<QObject> mObject;
     Part* mPart = nullptr;
     Resolver mResolve = nullptr;
     bool mBound = false;

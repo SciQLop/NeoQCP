@@ -530,7 +530,7 @@ private:
     void releaseAnchors();
 
     friend void qcp::detail::removeObject(QCPItem& item); // asks whether the item is already dying
-    friend struct qcp::detail::OwnerTeardown<QCPItem>;   // reads the same flag, from a part handle
+    friend struct qcp::detail::PartsFreedEarly<QCPItem>; // reads the same flag, from a part handle
 
 protected:
     //! Set by an item whose properties read its positions (the spans): its positions call
@@ -590,11 +590,12 @@ namespace qcp::detail
 {
 //! An item frees its anchors in its destructor, and the follower reports it holds are delivered
 //! before its QObject dies: until the destructor returns, a part handle on the item answers nothing
-//! rather than reading anchors that are already gone. Every other owner keeps its parts that long.
+//! rather than reading anchors that are already gone. Every other owner keeps its parts that long,
+//! and a freed part of one is covered by the handle's own rule (the owner's meta-object).
 template <>
-struct OwnerTeardown<QCPItem>
+struct PartsFreedEarly<QCPItem>
 {
-    [[nodiscard]] static bool goingAway(const QCPItem& item);
+    [[nodiscard]] static bool freed(const QCPItem& item);
 };
 } // namespace qcp::detail
 

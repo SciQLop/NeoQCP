@@ -1629,7 +1629,7 @@ QCPItem::QCPItem()
 
 namespace qcp::detail
 {
-bool OwnerTeardown<QCPItem>::goingAway(const QCPItem& item)
+bool PartsFreedEarly<QCPItem>::freed(const QCPItem& item)
 {
     return item.mAnchorsReleased;
 }
