@@ -300,14 +300,20 @@ public:
     //! QCPHandle::get(). A handle built on a resolver asks the owner again on every call.
     [[nodiscard]] Part* get() const
     {
-        const Owner* owner = mOwner.data();
-        if (!owner || qcp::detail::OwnerTeardown<Owner>::goingAway(*owner))
+        if (!mOwner || ownerIsGoingAway())
             return nullptr;
-        return mResolve ? mResolve(*owner) : mPart;
+        return mResolve ? mResolve(*mOwner) : mPart;
     }
 
     //! The owning object, null on a default handle.
     [[nodiscard]] Owner* owner() const { return mOwner.data(); }
+
+    //! True when the owner still exists but is tearing its parts down: what it hands out is gone.
+    [[nodiscard]] bool ownerIsGoingAway() const
+    {
+        const Owner* owner = mOwner.data();
+        return owner && qcp::detail::OwnerTeardown<Owner>::goingAway(*owner);
+    }
 
     //! True once the handle was built on an owner, living or not. An empty handle built on nothing
     //! means "none"; one built on an owner that has no such part is a refusal.

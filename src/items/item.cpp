@@ -79,6 +79,13 @@ std::optional<double> slotAlongScreenAxis(double coord, QCPItemPosition::Positio
 
 //! A plot-coordinate slot along one screen axis: the slot's own axis (the key for the X slot, the
 //! value for the Y slot), or whichever of the two runs along that axis. Empty when neither does.
+//! Whether the area an axis draws in is being destroyed: such an area makes no new system.
+bool axisAreaIsBeingDestroyed(const QCPAxis* axis)
+{
+    const QCPArea* const area = axis ? axis->area().get() : nullptr;
+    return area && area->isBeingDestroyed();
+}
+
 std::optional<double> plotSlotAlongScreenAxis(const QCPAxis* slotAxis, const QCPAxis* otherAxis,
                                               double coord, bool horizontal)
 {
@@ -1021,6 +1028,10 @@ void QCPItemPosition::setAxes(const QCPHandle<QCPAxis>& keyAxis,
                         "the axis handle is dead");
     QCPAxis* const key = keyAxis.get();
     QCPAxis* const value = valueAxis.get();
+    // The area of an axis being destroyed makes no system, and its adder says so quietly: a slot
+    // its teardown runs may still hand a position the pair it had. Binding then reports nothing.
+    if (axisAreaIsBeingDestroyed(key) || axisAreaIsBeingDestroyed(value))
+        return;
     // Both null is not a no-op: it unbinds a system whose projections are already null (a polar
     // one), and the take path relies on it.
     if (key == keyAxisRaw() && value == valueAxisRaw() && (key || value))
@@ -2103,6 +2114,10 @@ bool QCPItemPositionOps::refuses(const QCPItemAnchorOps& anchor, std::source_loc
 {
     if (!anchor.isBoundToAnOwner() || anchor.get())
         return false;
+    // The owner is still there but releasing its parts: the anchor is going with it, and a slot a
+    // held report runs cannot know that. Quiet, not a refusal.
+    if (anchor.ownerIsGoingAway())
+        return true;
     this->refuse(where);
     return true;
 }
