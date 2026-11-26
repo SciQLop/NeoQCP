@@ -71,6 +71,10 @@ void QCPColorMapped::setColorScale(const QCPHandle<QCPColorScale>& colorScale)
 {
     QCP_CHECK_OR_RETURN(colorScale.isUnset() || colorScale, "the colour scale handle is dead");
     QCPColorScale* const scale = colorScale.get();
+    // A scale whose destructor started has already handed its users back: taking it would keep a
+    // choice on a scale that is about to be freed.
+    if (scale && scale->isBeingDestroyed())
+        return;
     mScaleChoice = scale ? ScaleChoice::User : ScaleChoice::None;
     attachColorScale(scale);
 }
