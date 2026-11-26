@@ -439,11 +439,11 @@ QCPDataSelection QCPPolarGraph::selectTestRect(const QRectF& rect, bool onlySele
   A polar graph draws in a polar system: another one would be a frame it cannot use, so it keeps the
   system it has and says so.
 */
-void QCPPolarGraph::setSystemRaw(QCPCoordinateSystem* system)
+void QCPPolarGraph::doSetSystemRaw(QCPCoordinateSystem* system)
 {
     QCP_CHECK_OR_RETURN(!system || qobject_cast<QCPPolarSystem*>(system),
                         "a polar graph draws in a polar system, not in this one", );
-    QCPPlottable::setSystemRaw(system);
+    QCPPlottable::doSetSystemRaw(system);
 }
 
 /*! \internal

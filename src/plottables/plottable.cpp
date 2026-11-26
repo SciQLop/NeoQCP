@@ -1027,9 +1027,15 @@ void QCPPlottable::setSystemRaw(QCPCoordinateSystem* system)
         return;
     // A dying system, or the dying area it belongs to, is going away: joining it would leave this
     // plottable hanging on a frame that is being freed, and the plot check below would read the
-    // dying area's state. A dying plottable joins none either. Quiet.
+    // dying area's state. A dying plottable joins none either. Quiet. Asked here rather than in
+    // doSetSystemRaw so that no family's own refusal can report first.
     if (qcp::detail::goingAway(this) || qcp::detail::goingAwayWithArea(system))
         return;
+    doSetSystemRaw(system);
+}
+
+void QCPPlottable::doSetSystemRaw(QCPCoordinateSystem* system)
+{
     if (system)
     {
         QCP_CHECK_OR_RETURN(system->area() && system->area()->parentPlot() == mParentPlot,

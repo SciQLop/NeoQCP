@@ -69,7 +69,7 @@ signals:
 protected:
     //! A move to another rect's axes takes that rect's scale when this one followed its old rect's;
     //! a scale the user picked, or none, stays.
-    void setSystemRaw(QCPCoordinateSystem* system) override;
+    void doSetSystemRaw(QCPCoordinateSystem* system) override;
 
     //! Called after the gradient, range or data scale changed: repaint, or hand it to a renderer.
     virtual void colorMappingChanged() { update(); }

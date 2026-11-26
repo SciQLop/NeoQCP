@@ -1118,7 +1118,7 @@ void QCPGraph::updateBaseSelection()
 
 // --- Component API ---
 
-void QCPGraph::setSystemRaw(QCPCoordinateSystem* system)
+void QCPGraph::doSetSystemRaw(QCPCoordinateSystem* system)
 {
     // A9: an area that is not an axis rect hands out no colour scale to join, so colour values
     // need an explicit one before the frame is taken.
@@ -1130,7 +1130,7 @@ void QCPGraph::setSystemRaw(QCPCoordinateSystem* system)
     }
     // The base's signals wait for the colour scale join below: a slot may delete this graph.
     const QCPEmissionScope scope(mParentPlot);
-    QCPColorMapped::setSystemRaw(system);
+    QCPColorMapped::doSetSystemRaw(system);
     // I6: colour values join the colour scale of the area they are on. A move inside one plot is
     // not an adoption, so the join has to be redone here; an explicit scale is the user's and stays.
     if (mColor.hasValues() && !hasUserColorScale() && areaIsAxisRect())

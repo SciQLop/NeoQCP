@@ -298,7 +298,7 @@ protected:
     QCPPlottableInterface1D* doInterface1D() override { return this; }
     //! Colour values on a non-cartesian area that is not an axis rect need an explicit colour
     //! scale: the setter refuses them and setSystem refuses to join such a frame without one (A9).
-    void setSystemRaw(QCPCoordinateSystem* system) override;
+    void doSetSystemRaw(QCPCoordinateSystem* system) override;
     [[nodiscard]] bool doAddToLegend(QCPLegend* legend) override;
     [[nodiscard]] bool doRemoveFromLegend(QCPLegend* legend) const override;
     //! Records the lines and the markers: the pixels come from the replay.

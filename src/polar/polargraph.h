@@ -146,7 +146,7 @@ signals:
     void scatterStyleChanged(const QCPScatterStyle& scatterStyle);
 
 protected:
-    void setSystemRaw(QCPCoordinateSystem* system) override;
+    void doSetSystemRaw(QCPCoordinateSystem* system) override;
     // The keys the recording holds: 2.1's window (the whole container for a periodic graph).
     [[nodiscard]] std::pair<QCPGraphDataContainer::const_iterator,
                             QCPGraphDataContainer::const_iterator>

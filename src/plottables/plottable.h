@@ -362,7 +362,9 @@ signals:
 
 protected:
     //! The frame the handle setter hands over: the system this plottable joins, or null to detach.
-    virtual void setSystemRaw(QCPCoordinateSystem* system);
+    void setSystemRaw(QCPCoordinateSystem* system);
+    //! What a family does with the frame, once the base class answered for both ends going away.
+    virtual void doSetSystemRaw(QCPCoordinateSystem* system);
     //! What the scheduler handle setter hands over; a plottable without a pipeline ignores it.
     virtual void doSetPipelineScheduler(QCPPipelineScheduler* scheduler) { Q_UNUSED(scheduler) }
     //! The legend row, per family: a graph adds a group row, intervals their own.

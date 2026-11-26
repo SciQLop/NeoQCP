@@ -169,12 +169,12 @@ void QCPColorMapped::applyGradient(const QCPColorGradient& gradient)
     qcpEmit(this, mParentPlot, &QCPColorMapped::gradientChanged, mGradient);
 }
 
-void QCPColorMapped::setSystemRaw(QCPCoordinateSystem* system)
+void QCPColorMapped::doSetSystemRaw(QCPCoordinateSystem* system)
 {
     // The system's signals wait for the join below: a slot may delete this plottable.
     const QCPEmissionScope scope(mParentPlot);
     const bool follows = mScaleChoice == ScaleChoice::Rect && mColorScale;
-    QCPPlottable::setSystemRaw(system);
+    QCPPlottable::doSetSystemRaw(system);
     if (!follows || !system || mSystem != system)
         return;
     // The scale belonged to the rect it left: an area that is not an axis rect has none to give.
