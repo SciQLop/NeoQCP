@@ -141,6 +141,8 @@ template <typename T, typename... Args>
           && qcp::FirstArgumentIsNotAnAxis<Args...>
 qcp::HandleFor<T> QCPAxisRect::add(Args&&... args)
 {
+    if (isBeingDestroyed())
+        return qcp::HandleFor<T> { };
     const QCPHandle<QCPAxis> key = xAxis();
     const QCPHandle<QCPAxis> value = yAxis();
     QCP_CHECK_OR_RETURN(key && value, "the axis rect has no bottom or left axis",
@@ -154,6 +156,9 @@ qcp::HandleFor<T> QCPAxisRect::add(const QCPHandle<QCPAxis>& keyHandle,
                                    const QCPHandle<QCPAxis>& valueHandle, Args&&... args)
 {
     using Handle = qcp::HandleFor<T>;
+    // The rect is about to free its axes: a plottable built on them would outlive both.
+    if (isBeingDestroyed())
+        return Handle { };
     static_assert(std::constructible_from<T, Args...>,
                   "add<T>(args...): T has no constructor taking these arguments");
     QCP_CHECK_OR_RETURN(!keyHandle.isUnset(), "no key axis given", Handle { });
@@ -188,6 +193,8 @@ qcp::HandleFor<T> QCPAxisRect::add(Args&&... args)
     using Handle = qcp::HandleFor<T>;
     static_assert(std::constructible_from<T, Args...>,
                   "add<T>(args...): T has no constructor taking these arguments");
+    if (isBeingDestroyed())
+        return Handle { };
     QCP_CHECK_OR_RETURN(!mParentPlot->isBeingDestroyed(), "the plot is being destroyed", Handle { });
     // A slot of the item's own (a layerChanged, say) may delete it: deliver those signals once the
     // handle exists, as the plottable form does.
@@ -210,6 +217,8 @@ qcp::HandleFor<T> QCPPolarArea::add(Args&&... args)
 {
     static_assert(std::constructible_from<T, Args...>,
                   "add<T>(args...): T has no constructor taking these arguments");
+    if (isBeingDestroyed())
+        return qcp::HandleFor<T> { };
     if (!systemToAddTo())
         return qcp::HandleFor<T> { };
     return add(std::make_unique<T>(std::forward<Args>(args)...));
@@ -220,6 +229,9 @@ template <typename T>
 qcp::HandleFor<T> QCPPolarArea::add(std::unique_ptr<T> plottable)
 {
     using Handle = qcp::HandleFor<T>;
+    // The system it would join is the area's own, and the area is freeing it.
+    if (isBeingDestroyed())
+        return Handle { };
     QCP_CHECK_OR_RETURN(plottable, "there is no plottable to add", Handle { });
     QCP_CHECK_OR_RETURN(!plottable->parentPlot(),
                         "the object already belongs to a plot: take it first", Handle { });

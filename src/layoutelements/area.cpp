@@ -32,6 +32,7 @@
 #include "../painting/painter.h"
 #include "../plottables/plottable.h"
 #include "../signal-delivery.h"
+#include "layoutelement-axisrect.h"
 
 #include <utility>
 
@@ -114,6 +115,9 @@ QCPHandle<QCPCoordinateSystem> QCPArea::system(const QCPHandle<QCPAxisBase>& key
 */
 QCPCoordinateSystem* QCPArea::systemRaw(QCPAxisBase* key, QCPAxisBase* value)
 {
+    // allAxes() is the subclass's: a slot cannot ask a dying area for a system.
+    if (isBeingDestroyed())
+        return nullptr;
     pruneSystems();
     if (!key || !value)
     {
@@ -195,6 +199,9 @@ void QCPArea::axisRemoved(const QCPAxisBase* axis)
 {
     if (!axis)
         return;
+    // This area survives its plot when the plot is deleted from a slot of one of the parts going
+    // away: the area was unparented first, so nothing else forgot the plot for it.
+    forgetGonePlot();
     // The plottables of a dying system signal it: a slot runs once every system is gone.
     const QCPEmissionScope scope(mParentPlot);
     // Collect, then remove in place: emptying the list first would put a system that a slot creates

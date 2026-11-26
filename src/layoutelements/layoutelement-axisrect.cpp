@@ -734,6 +734,8 @@ qcp::HandleFor<QCPAxis> QCPAxisRect::addAxis(QCPAxis::AxisType type)
 QList<qcp::HandleFor<QCPAxis>> QCPAxisRect::addAxes(QCPAxis::AxisTypes types)
 {
     QList<qcp::HandleFor<QCPAxis>> result;
+    if (isBeingDestroyed())
+        return result;
     if (types.testFlag(QCPAxis::atLeft))
         result << addAxis(QCPAxis::atLeft);
     if (types.testFlag(QCPAxis::atRight))
@@ -1189,7 +1191,7 @@ QList<QCPHandle<QCPItem>> QCPAxisRect::ownedItems() const
 */
 QCPColorScaleOps<QCPColorScale> QCPAxisRect::colorScale()
 {
-    if (!mayOwnColorScale() || !mParentPlot)
+    if (!mayOwnColorScale() || !mParentPlot || isBeingDestroyed())
         return { };
     if (!mColorScale)
     {
@@ -1310,7 +1312,7 @@ void QCPAxisRect::colorScaleUsersChanged()
 */
 void QCPAxisRect::setTitle(const QString& title)
 {
-    if (title == this->title() || !mParentPlot)
+    if (title == this->title() || !mParentPlot || isBeingDestroyed())
         return;
     if (!mTitle)
     {
@@ -1380,6 +1382,10 @@ QCPTextStyle QCPAxisRect::titleStyle() const
 */
 QCPAxisRectOps<QCPAxisRect> QCPAxisRect::addInset(const QRectF& axisRatio)
 {
+    // The inset layout is the first thing this rect's destructor frees: an inset asked for after
+    // that has nowhere to go, and the answer is quiet like every other teardown refusal.
+    if (isBeingDestroyed())
+        return { };
     QCP_CHECK_OR_RETURN(mParentPlot && !mParentPlot->isBeingDestroyed(),
                         "an inset needs a rect of a live plot", QCPAxisRectOps<QCPAxisRect> { });
     const bool finite = std::isfinite(axisRatio.x()) && std::isfinite(axisRatio.y())

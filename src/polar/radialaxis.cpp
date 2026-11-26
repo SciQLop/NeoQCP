@@ -301,7 +301,9 @@
   create them for you with \ref QCPPolarArea::addRadialAxis.
 */
 QCPPolarAxisRadial::QCPPolarAxisRadial(QCPPolarArea* area)
-        : QCPAxisBase(area)
+        // An area whose destructor started takes no new child: the axis is built free-standing,
+        // like an axis made without a plot, instead of attaching to an object about to be freed.
+        : QCPAxisBase(area && area->isBeingDestroyed() ? nullptr : area)
         ,
         // axis base:
         mAngle(45)
@@ -354,7 +356,8 @@ QCPPolarAxisRadial::QCPPolarAxisRadial(QCPPolarArea* area)
     mTickLabelFontFromPlot = mParentPlot == nullptr;
     mSelectedTickLabelFontFromPlot = mParentPlot == nullptr;
     mRange = QCPRange(0, 5);
-    setParent(area);
+    if (area && !area->isBeingDestroyed())
+        setParent(area);
     setAntialiased(true);
 
     setTickLabelPadding(5);
@@ -374,9 +377,11 @@ QCPPolarAxisRadial::~QCPPolarAxisRadial()
     beginTeardown(this);
     // axisRemoved below reaches user slots with this axis still in the area's list: asking for its
     // removal again is not a mistake, it is the removal that is running.
-    // The area is the owner, not the plot. It outlives this axis: a radial axis is the area's QObject
-    // child, and the area deletes its axes in its own destructor, whether or not it still had a
-    // plot. The guarded pointer below covers the one slot that can delete the area first.
+    // The area is the owner, not the plot: a radial axis is the area's QObject child, so the area
+    // deletes its axes in its own destructor, whether or not it still had a plot. And the area does
+    // survive the plot: a slot can delete the plot while the area is already unparented, and then
+    // the area still holds a freed plot pointer. axisRemoved() forgets that plot before it opens a
+    // scope on it.
     forgetGonePlot();
     const QPointer<QCPPolarArea> area(polarArea());
     if (!area)

@@ -722,6 +722,10 @@ void QCPBars::setBarsGroup(const QCPHandle<QCPBarsGroup>& barsGroup)
 {
     QCP_CHECK_OR_RETURN(barsGroup.isUnset() || barsGroup, "the bars group handle is dead");
     QCPBarsGroup* const target = barsGroup.get();
+    // A group whose destructor started clears its members and is about to be freed: it takes no
+    // member, and the call answers quietly rather than reporting.
+    if (target && target->isBeingDestroyed())
+        return;
     if (target == mBarsGroup)
         return;
     // A group centres its members in key pixels only: one area and one key axis is its frame, the

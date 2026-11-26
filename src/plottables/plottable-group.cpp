@@ -131,6 +131,10 @@ void QCPPlottableGroup::addMember(const QCPHandle<QCPPlottable>& member)
     QCPPlottable* const plottable = member.get();
     QCP_CHECK_OR_RETURN(plottable->parentPlot().get() == mParentPlot,
                         "the plottable is in another plot");
+    // A group whose destructor started detaches its members and is about to be freed: it takes no
+    // member, and the call answers quietly.
+    if (isBeingDestroyed())
+        return;
     if (plottable->mGroup == this)
         return;
     // Taken over before anyone is told: a membersChanged slot may remove the plottable or delete

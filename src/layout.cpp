@@ -1417,6 +1417,9 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
 {
     const qcp::MisuseSite site(std::source_location::current());
     QCP_CHECK_OR_RETURN(element, "the pointer is empty", {});
+    // A dying layout takes nothing: the element stays the caller's and is deleted on return.
+    if (isBeingDestroyed())
+        return {};
     QCPLayoutElement* const added = element.get();
     // An area belongs to the plot that owns its axes and its systems: taking it into another plot's
     // layout would leave all of that behind. Moving an area means building a new one.
@@ -1450,6 +1453,10 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
 QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
                                                       const QCPHandle<QCPLayoutElement>& element)
 {
+    // A layout whose destructor started empties itself and is about to be freed: it takes nothing,
+    // and the answer is quiet like every other teardown refusal.
+    if (isBeingDestroyed())
+        return {};
     const qcp::MisuseSite site(std::source_location::current());
     QCPLayoutElement* const moved = movedElement(element);
     if (!moved)
@@ -1533,6 +1540,8 @@ void QCPLayoutGrid::placeElement(int row, int column, QCPLayoutElement* element)
 */
 QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(const QCPHandle<QCPLayoutElement>& element)
 {
+    if (isBeingDestroyed())
+        return {};
     const qcp::MisuseSite site(std::source_location::current());
     QCPLayoutElement* const moved = movedElement(element);
     if (!moved)
@@ -2527,6 +2536,8 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
 {
     const qcp::MisuseSite site(std::source_location::current());
     QCP_CHECK_OR_RETURN(element, "the pointer is empty", {});
+    if (isBeingDestroyed())
+        return {};
     QCPLayoutElement* const added = element.get();
     QCP_CHECK_OR_RETURN(
         !holdsThisLayout(added),
@@ -2560,6 +2571,8 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
 {
     const qcp::MisuseSite site(std::source_location::current());
     QCP_CHECK_OR_RETURN(element, "the pointer is empty", {});
+    if (isBeingDestroyed())
+        return {};
     QCPLayoutElement* const added = element.get();
     QCP_CHECK_OR_RETURN(
         !holdsThisLayout(added),
@@ -2589,6 +2602,8 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
 QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(
     const QCPHandle<QCPLayoutElement>& element, Qt::Alignment alignment)
 {
+    if (isBeingDestroyed())
+        return {};
     const qcp::MisuseSite site(std::source_location::current());
     QCPLayoutElement* const moved = movedElement(element);
     if (!moved)
@@ -2614,6 +2629,8 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(
 QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(const QCPHandle<QCPLayoutElement>& element,
                                                        const QRectF& rect)
 {
+    if (isBeingDestroyed())
+        return {};
     const qcp::MisuseSite site(std::source_location::current());
     QCPLayoutElement* const moved = movedElement(element);
     if (!moved)

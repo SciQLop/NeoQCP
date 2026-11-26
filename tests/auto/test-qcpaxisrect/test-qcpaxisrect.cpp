@@ -1478,8 +1478,8 @@ void TestQCPAxisRect::addInsetRefusesBadRatios()
                      });
     delete doomed;
     qcp::setMisuseHandler(previous);
-    QVERIFY2(refused, "an inset needs a live plot");
-    QCOMPARE(reported, 1);
+    QVERIFY2(refused, "an inset needs a live rect");
+    QVERIFY2(reported == 0, "a rect being destroyed refuses an inset quietly");
 }
 
 

@@ -1206,6 +1206,10 @@ void QCPLayerable::setParentLayerable(QCPLayerable* parentLayerable)
 */
 bool QCPLayerable::moveToLayer(QCPLayer* layer, bool prepend)
 {
+    // A layer whose destructor started takes nothing: it is empty and about to be freed, and the
+    // move answers quietly, as a removal asked for during teardown does.
+    if (layer && layer->isBeingDestroyed())
+        return false;
     if (layer && !mParentPlot)
     {
         qcp::reportMisuse(Q_FUNC_INFO, "this layerable has no plot to take a layer from");

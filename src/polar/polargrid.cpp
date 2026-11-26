@@ -107,16 +107,20 @@
   You shouldn't instantiate grids on their own, since every polar area brings its own grid.
 */
 QCPPolarGrid::QCPPolarGrid(QCPPolarArea* area)
-        : QCPLayerable(area->parentPlot(), QString(), area)
+        // An area whose destructor started takes no new child: the grid is built free-standing
+        // instead of attaching to an object about to be freed.
+        : QCPLayerable(area && !area->isBeingDestroyed() ? area->parentPlot() : nullptr, QString(),
+                       area && !area->isBeingDestroyed() ? area : nullptr)
         , mType(gtNone)
         , mSubGridType(gtNone)
         , mAntialiasedSubGrid(true)
         , mAntialiasedZeroLine(true)
-        , mArea(area)
+        , mArea(area && !area->isBeingDestroyed() ? area : nullptr)
 {
     // warning: this is called in QCPPolarArea constructor, so area members should not be
     // accessed/called
-    setParent(area);
+    if (mArea)
+        setParent(area);
     setType(gtAll);
     setSubGridType(gtNone);
 
