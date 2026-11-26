@@ -787,8 +787,9 @@ void TestSignalDelivery::aDestroyedPlotDeliversNothing()
     delete plot;
 
     // A slot of a plot being destroyed would see half of a plot: qcpEmit* drops those deliveries,
-    // the layout's teardown signals and the last layer's layerChanged(nullptr) included. Qt's own
-    // destroyed() is not one of ours and still arrives.
+    // the layout's teardown signals among them. A layer's teardown takes its children out without
+    // a layerChanged, so none arrives from there either. Qt's own destroyed() is not one of ours
+    // and still arrives.
     QCOMPARE(destroyed, 1);
     QCOMPARE(rowStretchChanges, 0);
     QCOMPARE(columnStretchChanges, 0);

@@ -1007,8 +1007,9 @@ auto holdForDelivery(Args&&... args)
 }
 
 // A plot being destroyed delivers nothing: a slot would be handed half a plot. Its layout's
-// teardown emits the stretch changes and its last layers a layerChanged(nullptr), for one. Qt's
-// own destroyed() is not sent through qcpEmit and still arrives.
+// teardown emits the stretch changes, for one, and a layer's teardown takes its children out
+// without a layerChanged, so none arrives from there either. Qt's own destroyed() is not sent
+// through qcpEmit and still arrives.
 inline bool plotIsBeingDestroyed(const QCustomPlot* plot)
 {
     return qcp::detail::goingAway(plot);
