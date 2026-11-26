@@ -114,7 +114,7 @@ QCPFillBetween::QCPFillBetween() : QCPPlottable(QCP::capStraightSegments)
 
 QCPFillBetween::~QCPFillBetween()
 {
-    beginTeardown();
+    beginTeardown(this);
     detachLines();
 }
 

@@ -371,10 +371,7 @@ QCPPolarAxisRadial::QCPPolarAxisRadial(QCPPolarArea* area)
 */
 QCPPolarAxisRadial::~QCPPolarAxisRadial()
 {
-    beginTeardown();
-    // A slot this destructor runs may delete the plot: out of its children, so the plot's own
-    // teardown cannot free this object a second time (see QCPTeardown).
-    setParent(nullptr);
+    beginTeardown(this);
     // axisRemoved below reaches user slots with this axis still in the area's list: asking for its
     // removal again is not a mistake, it is the removal that is running.
     if (QCPPolarArea* area = polarArea())

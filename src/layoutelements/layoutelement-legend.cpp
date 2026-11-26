@@ -670,10 +670,7 @@ QCPLegend::QCPLegend() : mIconTextPadding {}
 
 QCPLegend::~QCPLegend()
 {
-    beginTeardown();
-    // A slot this destructor runs may delete the plot: out of its children, so the plot's own
-    // teardown cannot free this object a second time (see QCPTeardown).
-    setParent(nullptr);
+    beginTeardown(this);
     clearItems();
     delete mTitle.data();
     // A row's or the title's slot may have deleted the plot: it kept no list to tell. The cast also

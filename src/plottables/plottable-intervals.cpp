@@ -218,10 +218,7 @@ QVector<int> QCPIntervals::rowsWithIds(const QVector<qint64>& ids) const
 // Rows on a lane the layout did not know yet were dropped by groupByLane.
 QCPIntervals::~QCPIntervals()
 {
-    beginTeardown();
-    // A slot this destructor runs may delete the plot: out of its children, so the plot's own
-    // teardown cannot free this object a second time (see QCPTeardown).
-    setParent(nullptr);
+    beginTeardown(this);
     delete mLabelLayer; // the plot owns it, so leaving does not take it
     // The layer's deletion reaches a slot, which may delete the plot: the layout it names went with
     // it (see QCPLayerable::plotGone).

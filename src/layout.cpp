@@ -163,10 +163,7 @@ QCPLayoutElement::QCPLayoutElement(QCustomPlot* parentPlot)
 
 QCPLayoutElement::~QCPLayoutElement()
 {
-    beginTeardown();
-    // A slot a part below runs may delete the plot: out of its children first, so the plot's own
-    // teardown cannot free this element a second time (see QCPTeardown).
-    setParent(nullptr);
+    beginTeardown(this);
     // remove() clears every side the group holds, and may delete the group: read each slot afresh.
     for (const QPointer<QCPAlignmentGroup>& group : mAlignmentGroups)
         if (group)
@@ -1363,10 +1360,7 @@ QCPLayoutGrid::QCPLayoutGrid()
 
 QCPLayoutGrid::~QCPLayoutGrid()
 {
-    beginTeardown();
-    // A slot this destructor runs may delete the plot: out of its children, so the plot's own
-    // teardown cannot free this object a second time (see QCPTeardown).
-    setParent(nullptr);
+    beginTeardown(this);
     // clear all child layout elements. This is important because only the specific layouts know how
     // to handle removing elements (clear calls virtual removeAt method to do that).
     clear();
@@ -2272,10 +2266,7 @@ QCPLayoutInset::QCPLayoutInset() { }
 
 QCPLayoutInset::~QCPLayoutInset()
 {
-    beginTeardown();
-    // A slot this destructor runs may delete the plot: out of its children, so the plot's own
-    // teardown cannot free this object a second time (see QCPTeardown).
-    setParent(nullptr);
+    beginTeardown(this);
     // clear all child layout elements. This is important because only the specific layouts know how
     // to handle removing elements (clear calls virtual removeAt method to do that).
     clear();

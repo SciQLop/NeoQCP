@@ -67,10 +67,7 @@ QCPPlottableGroup::QCPPlottableGroup(QCustomPlot* parentPlot, const QString& nam
 
 QCPPlottableGroup::~QCPPlottableGroup()
 {
-    beginTeardown();
-    // Out of the plot's children: the row below reaches a slot that may delete the plot, whose own
-    // teardown would otherwise free this group a second time (see QCPTeardown).
-    setParent(nullptr);
+    beginTeardown(this);
     // The row below reaches a slot that may delete the plot: a guarded pointer is what tells, and
     // the group is no layerable, so it keeps its own (see QCPLayerable::plotGone).
     const QPointer<QCustomPlot> plot(mParentPlot);

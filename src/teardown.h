@@ -14,10 +14,12 @@
   The answer must be true from the FIRST line of the most-derived destructor, because everything a
   destructor runs (a signal, a held report, an owner's callback) runs inside its body. A base class
   destructor is too late: the derived part is already gone by then. So a destructor that can run
-  anything calls beginTeardown() before its first statement, and the test table in
+  anything calls beginTeardown(this) before its first statement, and the test table in
   tests/auto/test-teardown proves each type needs nothing more.
 
-  A type covered by that table shares this flag: it does not keep one of its own.
+  Leaving the QObject parent is part of that first line: a slot the destructor runs may delete the
+  parent, whose own teardown would otherwise free this object a second time while its destructor is
+  still running. A type covered by that table shares this flag: it does not keep one of its own.
 */
 class QCP_LIB_DECL QCPTeardown
 {
@@ -31,9 +33,15 @@ public:
     [[nodiscard]] bool isBeingDestroyed() const { return mBeingDestroyed; }
 
 protected:
-    //! Marks the start of this object's destructor. The first line of every destructor that can run
-    //! user code.
-    void beginTeardown() { mBeingDestroyed = true; }
+    //! Marks the start of this object's destructor and takes it out of its QObject parent. The
+    //! first line of every destructor that can run user code: everything after it may run a slot
+    //! that deletes the parent, which would free this object again.
+    void beginTeardown(QObject* self)
+    {
+        mBeingDestroyed = true;
+        if (self)
+            self->setParent(nullptr);
+    }
 
 private:
     bool mBeingDestroyed = false;

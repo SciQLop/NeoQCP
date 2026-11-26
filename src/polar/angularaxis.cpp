@@ -300,10 +300,7 @@ QCPPolarAxisAngular::QCPPolarAxisAngular(QCPPolarArea* area)
 */
 QCPPolarAxisAngular::~QCPPolarAxisAngular()
 {
-    beginTeardown();
-    // Out of the plot's children: axisRemoved below deletes the systems, whose slots may delete the
-    // plot, whose own teardown would otherwise free this axis a second time (see QCPTeardown).
-    setParent(nullptr);
+    beginTeardown(this);
     if (QCPPolarArea* area = polarArea())
     {
         // Cleared first: a slot the removal below runs must not reach this axis through the area

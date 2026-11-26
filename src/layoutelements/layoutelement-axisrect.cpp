@@ -244,7 +244,7 @@ QCPAxisRect::QCPAxisRect(QCustomPlot* parentPlot, bool setupDefaultAxes)
 
 QCPAxisRect::~QCPAxisRect()
 {
-    beginTeardown();
+    beginTeardown(this);
     // A slot a parent destructor ran may have deleted the plot already: then this rect names none,
     // and the guarded pointer below is made from what is left of it (see QCPLayerable::plotGone).
     if (plotGone())
@@ -520,9 +520,6 @@ void QCPAxisRect::removeDrawables()
 void QCPAxisRect::detachFromOwners()
 {
     leaveLayoutOf(this);
-    // A slot the sweep below runs may delete the plot, which would delete this rect as one of its
-    // children while it is being destroyed.
-    setParent(nullptr);
 }
 
 /*!

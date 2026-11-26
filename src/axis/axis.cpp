@@ -744,10 +744,7 @@ QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
 
 QCPAxis::~QCPAxis()
 {
-    beginTeardown();
-    // A slot this destructor runs may delete the plot: out of its children, so the plot's own
-    // teardown cannot free this object a second time (see QCPTeardown).
-    setParent(nullptr);
+    beginTeardown(this);
     // Before the parts the link's users would reach through: a detach refreshes and dirties them.
     detachLinks();
     // A slot detachLinks() ran may have deleted the plot: its grid layer and the rect went with it,

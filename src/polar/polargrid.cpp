@@ -137,7 +137,7 @@ QCPPolarGrid::QCPPolarGrid(QCPPolarArea* area)
 */
 QCPPolarGrid::~QCPPolarGrid()
 {
-    beginTeardown();
+    beginTeardown(this);
     if (mArea && mArea->mGrid == this)
         mArea->mGrid = nullptr;
 }

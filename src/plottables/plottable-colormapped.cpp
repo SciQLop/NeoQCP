@@ -13,7 +13,7 @@ QCPColorMapped::QCPColorMapped(bool transparentNan, QCP::Capabilities required)
 
 QCPColorMapped::~QCPColorMapped()
 {
-    beginTeardown();
+    beginTeardown(this);
     const QPointer<QCPColorScale> scale(mColorScale);
     if (mColorScale)
         mColorScale->mUsers.removeOne(this);

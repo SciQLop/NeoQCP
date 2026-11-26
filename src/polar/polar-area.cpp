@@ -78,10 +78,7 @@ QCPPolarArea::QCPPolarArea(QCustomPlot* parentPlot)
 
 QCPPolarArea::~QCPPolarArea()
 {
-    beginTeardown();
-    // A slot this destructor runs may delete the plot: out of its children, so the plot's own
-    // teardown cannot free this object a second time (see QCPTeardown).
-    setParent(nullptr);
+    beginTeardown(this);
     // Deleted mid-drag (by a rangeChanged slot): give the plot its antialiasing back. Without a
     // layer, the plot itself is being torn down.
     if (mParentPlot && layer() && mDragging && mParentPlot->noAntialiasingOnDrag())

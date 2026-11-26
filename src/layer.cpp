@@ -163,11 +163,7 @@ QCPLayer::QCPLayer(QCustomPlot* parentPlot, const QString& layerName)
 
 QCPLayer::~QCPLayer()
 {
-    beginTeardown();
-    // Not the plot's child any more: a slot that the scope below runs may delete the plot, which
-    // would delete this layer a second time.
-    if (qobject_cast<QCustomPlot*>(mParentPlot))
-        setParent(nullptr);
+    beginTeardown(this);
     const QCPEmissionScope scope(mParentPlot);
     // A plain delete leaves the plot as removeLayer does. qobject_cast is null when the plot is in
     // ~QObject already, i.e. when it deletes this layer as a QObject child.
@@ -921,11 +917,7 @@ QCPLayerable::QCPLayerable(QCustomPlot* plot, QString targetLayer, QCPLayerable*
 
 QCPLayerable::~QCPLayerable()
 {
-    beginTeardown();
-    // Out of the plot's children: a slot that runs from here on (destroyed(), just below) may
-    // delete the plot, whose own teardown would otherwise free this object a second time (see
-    // QCPTeardown). A derived destructor that runs a slot does the same, earlier.
-    setParent(nullptr);
+    beginTeardown(this);
     // The plot may be gone already: its layer went with it, and reading that memory is what a
     // dying layerable would do last (see plotGone).
     if (plotGone())

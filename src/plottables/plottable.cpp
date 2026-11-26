@@ -543,7 +543,7 @@ QCPHandle<QCPArea> QCPPlottable::area() const
 
 QCPPlottable::~QCPPlottable()
 {
-    beginTeardown();
+    beginTeardown(this);
     // The group's membersChanged and the plot's plottableDestroyed reach user slots while this
     // object is on its way out: asking to remove it again is not a mistake.
     if (mRegisteredPlot)

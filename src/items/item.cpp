@@ -1605,7 +1605,7 @@ bool OwnerTeardown<QCPItem>::goingAway(const QCPItem& item)
 
 QCPItem::~QCPItem()
 {
-    beginTeardown();
+    beginTeardown(this);
     // Before any of them goes away: resolving the pixels a child keeps reads our positions, which
     // only these anchor functions can still do - the item's own virtuals are gone by now.
     mDetachingAnchors = true;

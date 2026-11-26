@@ -259,6 +259,12 @@ TEARDOWN_EXCLUDED = (
         "QCPPolarAxisAngular",
         "no public removal: it dies with its area, and the polar test deletes it by hand",
     ),
+    (
+        "QCPCoordinateSystem",
+        "its area makes and deletes it: the polar axis rows' slots run in that deletion",
+    ),
+    ("QCPCartesianSystem", "the concrete system an axis rect makes: the base's rule covers it"),
+    ("QCPPolarSystem", "the concrete system a polar area makes: the base's rule covers it"),
     ("QCPPolarGrid", "its angular axis deletes it"),
     ("QCPLegendItem", "the base of the legend rows: the QCPLegend row clears them"),
     ("QCPPlottableLegendItem", "made and cleared by the QCPLegend row"),
@@ -274,14 +280,15 @@ TEARDOWN_EXCLUDED = (
 )
 
 TEARDOWN_SELF_TEST = (
-    ("X::~X()\n{\n    beginTeardown();\n    leave();\n}", True),
+    ("X::~X()\n{\n    beginTeardown(this);\n    leave();\n}", True),
+    ("X::~X()\n{\n    beginTeardown();\n    leave();\n}", False),
     ("X::~X()\n{\n    // Runs no user code.\n    delete mData;\n}", True),
     ("X::~X()\n{\n    delete mData;\n}", False),
     ("X::~X() { }", True),
     ("X::~X() = default;", True),
-    ("X::~X()\n{\n    beginTeardown();\n    beginTeardown();\n}", False),
+    ("X::~X()\n{\n    beginTeardown(this);\n    beginTeardown(this);\n}", False),
     (
-        "X::~X()\n{\n    // the group's membersChanged reaches a slot\n    beginTeardown();\n}",
+        "X::~X()\n{\n    // the group's membersChanged reaches a slot\n    beginTeardown(this);\n}",
         True,
     ),
     ("X::~X()\n{\n    // the table covers this one\n    delete mData;\n}", False),
@@ -316,7 +323,7 @@ TEARDOWN_FAMILY_SELF_TEST = (
         "class QCPBars : public QCPPlottable1D<QCPBarsData>\n"
         "{\n"
         "};\n",
-        "QCPBars::~QCPBars()\n{\n    beginTeardown();\n    delete mData;\n}",
+        "QCPBars::~QCPBars()\n{\n    beginTeardown(this);\n    delete mData;\n}",
         False,
     ),
 )
@@ -380,15 +387,19 @@ def teardown_problem(snippet):
     calls = code.count("beginTeardown")
     if not statements:
         return None  # an empty destructor runs nothing
-    if statements[0] == "beginTeardown();":
-        return None if calls == 1 else "beginTeardown() is called more than once"
+    if statements[0].startswith("beginTeardown("):
+        if calls != 1:
+            return "beginTeardown() is called more than once"
+        if statements[0] != "beginTeardown(this);":
+            return "beginTeardown() does not leave the QObject parent: beginTeardown(this)"
+        return None
     if calls:
         return "beginTeardown() is not the first statement"
     first = next(index for index, line in enumerate(code.splitlines()) if line.strip())
     prefix = "\n".join(body.splitlines()[:first])
     if TEARDOWN_MARKER in prefix.lower():
         return None
-    return "its first statement is not beginTeardown()"
+    return "its first statement is not beginTeardown(this)"
 
 
 def declared_defaults(text, start):

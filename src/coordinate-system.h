@@ -16,6 +16,7 @@
 #include "global.h"
 #include "handle-fwd.h"
 #include "handle.h"
+#include "teardown.h"
 
 #include <QList>
 #include <QObject>
@@ -57,7 +58,7 @@ namespace qcp
 
   The area creates systems (QCPArea::system) and owns them; a system is never created any other way.
 */
-class QCP_LIB_DECL QCPCoordinateSystem : public QObject
+class QCP_LIB_DECL QCPCoordinateSystem : public QObject, public QCPTeardown
 {
     Q_OBJECT
     /// \cond INCLUDE_QPROPERTIES

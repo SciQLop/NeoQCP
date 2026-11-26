@@ -84,10 +84,7 @@ void QCPArea::detachFromSystem(QCPCoordinateSystem* system)
 
 QCPArea::~QCPArea()
 {
-    beginTeardown();
-    // Out of the plot's children: deleting a system below reaches a slot that may delete the plot,
-    // whose own teardown would otherwise free this area a second time (see QCPTeardown).
-    setParent(nullptr);
+    beginTeardown(this);
     // The systems go while the area still exists: an axis leaving later would report to a
     // half-destroyed area.
     for (const QPointer<QCPCoordinateSystem>& system : std::exchange(mSystems, { }))
