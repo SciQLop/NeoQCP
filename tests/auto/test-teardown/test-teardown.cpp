@@ -2392,9 +2392,6 @@ void TestTeardown::aGridAskedOfADyingAxisIsNotMade()
     QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
 }
 
-// A bars group holds its members raw. A dying bars leaves the group in ~QCPBars, but the legend row
-// it owns goes later, in ~QCPPlottable, and that row's destroyed() reaches a slot while the bars is
-// still alive: taking the bars back would list it in the group, which would then read it freed.
 // A bars group keeps a raw pointer to each member. Taking one whose destructor has started would
 // leave that pointer dangling the moment the destructor ends; the next draw of another member reads
 // it. The bars starts its own teardown first, the way a destructor that runs user code does, and
