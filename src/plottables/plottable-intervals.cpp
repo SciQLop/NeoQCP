@@ -220,10 +220,12 @@ QCPIntervals::~QCPIntervals()
 {
     beginTeardown(this);
     delete mLabelLayer; // the plot owns it, so leaving does not take it
-    // The layer's deletion reaches a slot, which may delete the plot: the layout it names went with
-    // it (see QCPLayerable::forgetGonePlot).
+    // The layer's deletion reaches a slot, which may delete the plot: a layout the plot owned went
+    // with it (see QCPLayerable::forgetGonePlot), and mLayout is guarded.
     forgetGonePlot();
-    if (mParentPlot && mLayout)
+    // The lane layout is the owner, not the plot: a plottable the caller made with no plot, or one
+    // the plot took out, still drops the rows it asked that shared layout for.
+    if (mLayout)
         mLayout->removeLaneRows(this);
 }
 

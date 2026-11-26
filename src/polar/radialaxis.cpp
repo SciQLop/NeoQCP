@@ -374,16 +374,23 @@ QCPPolarAxisRadial::~QCPPolarAxisRadial()
     beginTeardown(this);
     // axisRemoved below reaches user slots with this axis still in the area's list: asking for its
     // removal again is not a mistake, it is the removal that is running.
-    if (QCPPolarArea* area = polarArea())
-    {
-        // The systems that map through it go while it still exists.
-        area->axisRemoved(this);
-        // A slot axisRemoved() ran may have deleted the plot, and the area with it: then this axis
-        // left its list already (see QCPLayerable::forgetGonePlot).
-        forgetGonePlot();
-        if (mParentPlot)
-            area->mRadialAxes.removeOne(this);
-    }
+    // The area is the owner, not the plot: a radial axis that never had a plot, or whose area the
+    // layout took out, still leaves the area's list. A plot that was deleted, though, took the
+    // area and this axis's row with it, and mArea names freed memory then: ask before
+    // forgetGonePlot(), which drops the dead plot.
+    const bool itsPlotWent = plotDied();
+    forgetGonePlot();
+    if (itsPlotWent)
+        return;
+    const QPointer<QCPPolarArea> area(polarArea());
+    if (!area)
+        return;
+    // The systems that map through it go while it still exists.
+    area->axisRemoved(this);
+    // A slot axisRemoved() ran may have deleted the area, and with it this axis's row: ask the
+    // pointer again, and never the plot.
+    if (area)
+        area->mRadialAxes.removeOne(this);
 }
 
 QCPPolarAxisAngularOps<QCPPolarAxisAngular> QCPPolarAxisRadial::angularAxis() const

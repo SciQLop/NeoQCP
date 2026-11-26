@@ -521,7 +521,6 @@ private:
     void markLayersUsingAxisDirty(const QCPAxis* axis);
     // Only the item layers: markAffectedLayersDirty() already covers plottables.
     void markItemsUsingAxisDirty(const QCPAxis* axis);
-    void detachFromOwners();
 
     friend class QCPAxis; // rangeDidChange() -> markAffectedLayersDirty(), ~QCPAxis -> unlistAxis()
     friend class QCPColorScale; // it reports user and size changes that move this rect's margin

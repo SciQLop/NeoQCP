@@ -918,11 +918,10 @@ QCPLayerable::QCPLayerable(QCustomPlot* plot, QString targetLayer, QCPLayerable*
 QCPLayerable::~QCPLayerable()
 {
     beginTeardown(this);
-    // The plot may be gone already: its layer went with it, and reading that memory is what a
-    // dying layerable would do last (see forgetGonePlot).
+    // The plot may be gone already: its layer went with it, and forgetGonePlot() has dropped the
+    // pointer (see there). A layerable that never had a plot has no layer either. The layer is the
+    // owner, so ask it, not the plot: leaveLayerSilently() does nothing without one.
     forgetGonePlot();
-    if (!mParentPlot)
-        return; // its layer went with the plot
     leaveLayerSilently();
 }
 
