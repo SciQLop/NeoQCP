@@ -35,8 +35,8 @@
 
 #include "axis/axis.h"
 #include "core.h"
-#include "misuse.h"
 #include "layoutelements/layoutelement-axisrect.h"
+#include "misuse.h"
 #include "painting/draw-commands.h"
 #include "painting/draw-context.h"
 #include "painting/painter.h"
@@ -49,8 +49,7 @@ namespace
 //! when the slot's type needs an axis rect and none is set.
 std::optional<double> slotAlongScreenAxis(double coord, QCPItemPosition::PositionType type,
                                           bool horizontal, const QCustomPlot& plot,
-                                          const QCPArea* area,
-                                          const std::optional<double>& anchor)
+                                          const QCPArea* area, const std::optional<double>& anchor)
 {
     const double viewportLength = horizontal ? plot.viewport().width() : plot.viewport().height();
     const double viewportOrigin = horizontal ? plot.viewport().left() : plot.viewport().top();
@@ -77,15 +76,15 @@ std::optional<double> slotAlongScreenAxis(double coord, QCPItemPosition::Positio
     return std::nullopt;
 }
 
-//! A plot-coordinate slot along one screen axis: the slot's own axis (the key for the X slot, the
-//! value for the Y slot), or whichever of the two runs along that axis. Empty when neither does.
-//! Whether the area an axis draws in is being destroyed: such an area makes no new system.
+//! Whether the area an axis draws in has started its destructor: such an area makes no new system.
 bool axisAreaIsBeingDestroyed(const QCPAxis* axis)
 {
     const QCPArea* const area = axis ? axis->area().get() : nullptr;
     return area && area->isBeingDestroyed();
 }
 
+//! A plot-coordinate slot along one screen axis: the slot's own axis (the key for the X slot, the
+//! value for the Y slot), or whichever of the two runs along that axis. Empty when neither does.
 std::optional<double> plotSlotAlongScreenAxis(const QCPAxis* slotAxis, const QCPAxis* otherAxis,
                                               double coord, bool horizontal)
 {
@@ -145,7 +144,9 @@ std::optional<double> plotSlotAlongScreenAxis(const QCPAxis* slotAxis, const QCP
 */
 QCPItemAnchor::QCPItemAnchor(QCPItem* parentItem, const QString& name,
                              std::function<QCP::Position()> where)
-        : mName(name), mParentPlot(parentItem->parentPlot()), mParentItem(parentItem)
+        : mName(name)
+        , mParentPlot(parentItem->parentPlot())
+        , mParentItem(parentItem)
         , mWhere(std::move(where))
 {
 }
@@ -198,12 +199,12 @@ void QCPItemAnchor::resolvePixelPosition() const
     if (!mParentItem)
     {
         qDebug() << Q_FUNC_INFO << "no parent item set";
-        mLastPixel = {};
+        mLastPixel = { };
         return;
     }
     if (mParentItem->mDetachingAnchors) // the item is going away, and so are its virtuals
         return;
-    const QCP::Position position = mWhere ? mWhere() : QCP::Position { QCP::Pixels {} };
+    const QCP::Position position = mWhere ? mWhere() : QCP::Position { QCP::Pixels { } };
     const QCP::Pixels pixels = mParentItem->mCore.pixelsOf(position, mParentItem->view());
     mLastPixel = QPointF(pixels.x, pixels.y);
 }
@@ -388,11 +389,20 @@ QCPAxisRectOps<QCPAxisRect> QCPItemPosition::axisRect() const
     return qcp::makeHandle<QCPAxisRectOps<QCPAxisRect>>(mAxisRect);
 }
 
-QCPAxisRect* QCPItemPosition::axisRectRaw() const { return mAxisRect.get(); }
+QCPAxisRect* QCPItemPosition::axisRectRaw() const
+{
+    return mAxisRect.get();
+}
 
-QCPCoordinateSystem* QCPItemPosition::systemRaw() const { return mSystem.get(); }
+QCPCoordinateSystem* QCPItemPosition::systemRaw() const
+{
+    return mSystem.get();
+}
 
-QCPArea* QCPItemPosition::areaRaw() const { return mArea.get(); }
+QCPArea* QCPItemPosition::areaRaw() const
+{
+    return mArea.get();
+}
 
 //! Returns the system this position maps plot coordinates through, or null without one.
 QCPHandle<QCPCoordinateSystem> QCPItemPosition::system() const
@@ -502,8 +512,7 @@ void QCPItemPosition::setType(QCPItemPosition::PositionType type)
     // a mixed pair, and a mixed pair has no pixel under a frame that does not separate. Read the
     // pixel once, change both slots, place it once.
     const bool framed = needsFrame()
-        || (mSystem && mSystem->kind() != QCPTransform::Kind::Cartesian)
-        || (mArea && !mAxisRect);
+        || (mSystem && mSystem->kind() != QCPTransform::Kind::Cartesian) || (mArea && !mAxisRect);
     if (!framed)
     {
         setTypeX(type);
@@ -556,7 +565,7 @@ void QCPItemPosition::setTypeX(QCPItemPosition::PositionType type)
         if (retainPixelPosition)
             pixel = pixelPosition();
 
-        setPixelOffset(QCP::PixelOffset {}); // a type is not a QCP::DataOffset: the offset is gone
+        setPixelOffset(QCP::PixelOffset { }); // a type is not a QCP::DataOffset: the offset is gone
         mPositionTypeX = type;
 
         if (retainPixelPosition)
@@ -600,7 +609,7 @@ void QCPItemPosition::setTypeY(QCPItemPosition::PositionType type)
         if (retainPixelPosition)
             pixel = pixelPosition();
 
-        setPixelOffset(QCP::PixelOffset {}); // a type is not a QCP::DataOffset: the offset is gone
+        setPixelOffset(QCP::PixelOffset { }); // a type is not a QCP::DataOffset: the offset is gone
         mPositionTypeY = type;
 
         if (retainPixelPosition)
@@ -610,10 +619,10 @@ void QCPItemPosition::setTypeY(QCPItemPosition::PositionType type)
 
 bool QCPItemPosition::parentChainReachesThis(QCPItemAnchor* parent) const
 {
-    // Pixel dependency graph: a position's pixel comes from its parent anchors, a plain anchor's from
-    // the positions of its item. Walking it here is what keeps pixelPosition() from recursing. Both
-    // parents count after the first step: pixelPosition() asks a parent for its whole position, so
-    // a cycle may switch axes on the way.
+    // Pixel dependency graph: a position's pixel comes from its parent anchors, a plain anchor's
+    // from the positions of its item. Walking it here is what keeps pixelPosition() from recursing.
+    // Both parents count after the first step: pixelPosition() asks a parent for its whole
+    // position, so a cycle may switch axes on the way.
     std::vector<QCPItemAnchor*> pending { parent };
     std::vector<QCPItemAnchor*> visited;
     while (!pending.empty())
@@ -678,15 +687,13 @@ bool QCPItemPosition::refusesParentAnchor(QCPItemAnchor* parentAnchor) const
     }
     if (parentChainReachesThis(parentAnchor))
     {
-        qcp::reportMisuse(Q_FUNC_INFO,
-                          "an anchor cannot follow one of its own child anchors");
+        qcp::reportMisuse(Q_FUNC_INFO, "an anchor cannot follow one of its own child anchors");
         return true;
     }
     if (!mayFollow(parentAnchor))
     {
-        qcp::reportMisuse(
-            Q_FUNC_INFO,
-            "an anchor of another item is a parent anchor only on the same plot");
+        qcp::reportMisuse(Q_FUNC_INFO,
+                          "an anchor of another item is a parent anchor only on the same plot");
         return true;
     }
     return false;
@@ -708,8 +715,7 @@ void QCPItemPosition::setParentAnchorX(QCPItemAnchor* parentAnchor, bool keepPix
 }
 
 //! \internal The X half of \ref setParentAnchor, after the refusal check.
-void QCPItemPosition::setParentAnchorXUnchecked(QCPItemAnchor* parentAnchor,
-                                                bool keepPixelPosition)
+void QCPItemPosition::setParentAnchorXUnchecked(QCPItemAnchor* parentAnchor, bool keepPixelPosition)
 {
     // if previously no parent set and PosType is still ptPlotCoords, set to ptAbsolute:
     if (!mParentAnchorX && mPositionTypeX == ptPlotCoords)
@@ -762,8 +768,7 @@ void QCPItemPosition::setParentAnchorY(QCPItemAnchor* parentAnchor, bool keepPix
 }
 
 //! \internal The Y half of \ref setParentAnchor, after the refusal check.
-void QCPItemPosition::setParentAnchorYUnchecked(QCPItemAnchor* parentAnchor,
-                                                bool keepPixelPosition)
+void QCPItemPosition::setParentAnchorYUnchecked(QCPItemAnchor* parentAnchor, bool keepPixelPosition)
 {
     // if previously no parent set and PosType is still ptPlotCoords, set to ptAbsolute:
     if (!mParentAnchorY && mPositionTypeY == ptPlotCoords)
@@ -808,8 +813,8 @@ void QCPItemPosition::setParentAnchorYUnchecked(QCPItemAnchor* parentAnchor,
   on the QCustomPlot surface. In that case the origin (0, 0) is in the top left corner of the
   QCustomPlot viewport. If the type is \ref ptPlotCoords, \a key and \a value mean a point in the
   plot coordinate system defined by the axes set by \ref setAxes. By default those are the first
-  bottom and left axes of the area the item is placed in. See the documentation of \ref setType for other available
-  coordinate types and their meaning.
+  bottom and left axes of the area the item is placed in. See the documentation of \ref setType for
+  other available coordinate types and their meaning.
 
   If different types were configured for X and Y (\ref setTypeX, \ref setTypeY), \a key and \a
   value must also be provided in the different coordinate systems. Here, the X type refers to \a
@@ -855,7 +860,7 @@ void QCPItemPosition::setPixelOffset(const QCP::PixelOffset& offset)
 
 void QCPItemPosition::setCoords(double key, double value)
 {
-    setPixelOffset(QCP::PixelOffset {}); // the coordinates speak for the data point alone
+    setPixelOffset(QCP::PixelOffset { }); // the coordinates speak for the data point alone
     if (key == mKey && value == mValue)
         return;
     if (mParentItem)
@@ -912,8 +917,8 @@ QPointF QCPItemPosition::pixelPosition() const
         const QPointF anchorPixel(mParentAnchorX->pixelPosition().x(),
                                   mParentAnchorY->pixelPosition().y());
         const QCP::Data anchorData = mSystem->transform().inverse(anchorPixel);
-        const QCP::Pixels mapped = mSystem->transform().map(
-                QCP::Data { anchorData.x + mKey, anchorData.y + mValue });
+        const QCP::Pixels mapped
+            = mSystem->transform().map(QCP::Data { anchorData.x + mKey, anchorData.y + mValue });
         QPointF result(mapped.x, mapped.y);
         if (qIsNaN(result.x()))
             result.rx() = 0;
@@ -929,7 +934,8 @@ QPointF QCPItemPosition::pixelPosition() const
     if (frameResolved)
     {
         QCPDrawFrame frame;
-        frame.transform = mSystem ? mSystem->transform() : QCPTransform(keyAxisRaw(), valueAxisRaw());
+        frame.transform
+            = mSystem ? mSystem->transform() : QCPTransform(keyAxisRaw(), valueAxisRaw());
         frame.ratio = mArea ? mArea->ratioTransform() : QCPRatioTransform();
         frame.clip = mArea ? QRectF(mArea->rect()) : QRectF();
         // A pixel read never reports: a type transition asks before the position has landed.
@@ -1088,11 +1094,11 @@ void QCPItemPosition::setAxisRect(const QCPHandle<QCPAxisRect>& axisRect)
 */
 void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
 {
-    // A detached position has no viewport to invert into, and its pixel reads are (0, 0) by the same
-    // rule: the write is inert until the item is placed (see pixelPosition()).
+    // A detached position has no viewport to invert into, and its pixel reads are (0, 0) by the
+    // same rule: the write is inert until the item is placed (see pixelPosition()).
     if (!mParentPlot)
         return;
-    setPixelOffset(QCP::PixelOffset {}); // the pixel the caller names includes any offset
+    setPixelOffset(QCP::PixelOffset { }); // the pixel the caller names includes any offset
     const QPointF current = this->pixelPosition();
     if (qFuzzyCompare(current.x() + 1.0, pixelPosition.x() + 1.0)
         && qFuzzyCompare(current.y() + 1.0, pixelPosition.y() + 1.0))
@@ -1279,9 +1285,9 @@ void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
 /*! \internal
 
   Writes the position in one of the typed spaces of coords.h. Each branch is an ordering of the 2.x
-  setters, because leaving a parent anchor or a plot-coord type behind would silently combine with the
-  new numbers. An AnchorOffset whose anchor refuses the link (a cycle) leaves the position untouched
-  and says so: setParentAnchorX/Y report the refusal, and this says what was done with it.
+  setters, because leaving a parent anchor or a plot-coord type behind would silently combine with
+  the new numbers. An AnchorOffset whose anchor refuses the link (a cycle) leaves the position
+  untouched and says so: setParentAnchorX/Y report the refusal, and this says what was done with it.
 */
 void QCPItemPosition::set(const QCP::Position& position)
 {
@@ -1293,104 +1299,104 @@ void QCPItemPosition::set(const QCP::Position& position)
         setType(ptPlotCoords);
         setCoords(data->x, data->y);
     }
-  else if (const auto* pixels = std::get_if<QCP::Pixels>(&position))
-  {
-    detachFromParent();
-    setType(ptAbsolute);
-    setCoords(pixels->x, pixels->y);
-  }
-  else if (const auto* ratio = std::get_if<QCP::AxisRatio>(&position))
-  {
-    detachFromParent();
-    setType(ptAxisRectRatio);
-    setCoords(ratio->x, ratio->y);
-  }
-  else if (const auto* anchored = std::get_if<QCP::AnchorOffset>(&position))
-  {
-    if (!anchored->anchor)
+    else if (const auto* pixels = std::get_if<QCP::Pixels>(&position))
     {
-      setType(ptAbsolute);
-      detachFromParent();
-      setCoords(anchored->offset.dx, anchored->offset.dy);
-      return;
+        detachFromParent();
+        setType(ptAbsolute);
+        setCoords(pixels->x, pixels->y);
     }
-    // Attach first: a refused anchor (a cycle, this position) must leave the position untouched.
-    // Then the offset is pixels, whatever the old type (a ratio type would scale it by the rect).
-    setParentAnchor(anchored->anchor, false);
-    if (parentAnchor() != anchored->anchor)
+    else if (const auto* ratio = std::get_if<QCP::AxisRatio>(&position))
     {
-      qDebug() << Q_FUNC_INFO
-               << "the anchor was refused, so the position is left as it was";
-      return;
+        detachFromParent();
+        setType(ptAxisRectRatio);
+        setCoords(ratio->x, ratio->y);
     }
-    setType(ptAbsolute);
-    setCoords(anchored->offset.dx, anchored->offset.dy);
-  }
-  else if (const auto* offset = std::get_if<QCP::DataOffset>(&position))
-  {
-    // The slots hold a data point: the pixel offset rides beside them in mPixelOffset, so the
-    // position follows the data on a pan and keeps the offset (the callout target).
-    detachFromParent();
-    setType(ptPlotCoords);
-    setCoords(offset->at.x, offset->at.y);
-    setPixelOffset(offset->offset);
-  }
-  else if (const auto* mixed = std::get_if<QCP::DataXRatioY>(&position))
-  {
-    detachFromParent();
-    setTypeX(ptPlotCoords);
-    setTypeY(ptAxisRectRatio);
-    setCoords(mixed->x, mixed->y);
-  }
-  else if (const auto* mixed = std::get_if<QCP::RatioXDataY>(&position))
-  {
-    detachFromParent();
-    setTypeX(ptAxisRectRatio);
-    setTypeY(ptPlotCoords);
-    setCoords(mixed->x, mixed->y);
-  }
+    else if (const auto* anchored = std::get_if<QCP::AnchorOffset>(&position))
+    {
+        if (!anchored->anchor)
+        {
+            setType(ptAbsolute);
+            detachFromParent();
+            setCoords(anchored->offset.dx, anchored->offset.dy);
+            return;
+        }
+        // Attach first: a refused anchor (a cycle, this position) must leave the position
+        // untouched. Then the offset is pixels, whatever the old type (a ratio type would scale it
+        // by the rect).
+        setParentAnchor(anchored->anchor, false);
+        if (parentAnchor() != anchored->anchor)
+        {
+            qDebug() << Q_FUNC_INFO << "the anchor was refused, so the position is left as it was";
+            return;
+        }
+        setType(ptAbsolute);
+        setCoords(anchored->offset.dx, anchored->offset.dy);
+    }
+    else if (const auto* offset = std::get_if<QCP::DataOffset>(&position))
+    {
+        // The slots hold a data point: the pixel offset rides beside them in mPixelOffset, so the
+        // position follows the data on a pan and keeps the offset (the callout target).
+        detachFromParent();
+        setType(ptPlotCoords);
+        setCoords(offset->at.x, offset->at.y);
+        setPixelOffset(offset->offset);
+    }
+    else if (const auto* mixed = std::get_if<QCP::DataXRatioY>(&position))
+    {
+        detachFromParent();
+        setTypeX(ptPlotCoords);
+        setTypeY(ptAxisRectRatio);
+        setCoords(mixed->x, mixed->y);
+    }
+    else if (const auto* mixed = std::get_if<QCP::RatioXDataY>(&position))
+    {
+        detachFromParent();
+        setTypeX(ptAxisRectRatio);
+        setTypeY(ptPlotCoords);
+        setCoords(mixed->x, mixed->y);
+    }
 }
 
 /*! \internal
 
   Reads the position back in the space it was written in. The variant models data, pixels, an
-  axis-rect fraction, an anchor offset, a data point with a pixel offset on it, and the two half-data,
-  half-ratio spaces; every other 2.x combination
-  (ptViewportRatio, ptAxisRectAbsolute, an anchor on one axis only, an anchored data or ratio type)
-  comes back as the pixels the position has now, and \a snapshot says so: those pixels are this
-  frame's, and nothing in a recording that holds them moves them.
+  axis-rect fraction, an anchor offset, a data point with a pixel offset on it, and the two
+  half-data, half-ratio spaces; every other 2.x combination (ptViewportRatio, ptAxisRectAbsolute, an
+  anchor on one axis only, an anchored data or ratio type) comes back as the pixels the position has
+  now, and \a snapshot says so: those pixels are this frame's, and nothing in a recording that holds
+  them moves them.
 */
 QCP::Position QCPItemPosition::asPosition(bool* snapshot) const
 {
-  if (snapshot)
-    *snapshot = false;
-  const bool anchored = mParentAnchorX != nullptr || mParentAnchorY != nullptr;
-  if (mPositionTypeX == ptAbsolute && mPositionTypeY == ptAbsolute
-      && mParentAnchorX == mParentAnchorY)
-  {
-    if (anchored)
-      return QCP::AnchorOffset { mParentAnchorX, QCP::PixelOffset { mKey, mValue } };
-    return QCP::Pixels { mKey, mValue };
-  }
-  if (!anchored)
-  {
-    if (mPositionTypeX == ptPlotCoords && mPositionTypeY == ptPlotCoords)
+    if (snapshot)
+        *snapshot = false;
+    const bool anchored = mParentAnchorX != nullptr || mParentAnchorY != nullptr;
+    if (mPositionTypeX == ptAbsolute && mPositionTypeY == ptAbsolute
+        && mParentAnchorX == mParentAnchorY)
     {
-      if (mPixelOffset.dx != 0 || mPixelOffset.dy != 0)
-        return QCP::DataOffset { QCP::Data { mKey, mValue }, mPixelOffset };
-      return QCP::Data { mKey, mValue };
+        if (anchored)
+            return QCP::AnchorOffset { mParentAnchorX, QCP::PixelOffset { mKey, mValue } };
+        return QCP::Pixels { mKey, mValue };
     }
-    if (mPositionTypeX == ptAxisRectRatio && mPositionTypeY == ptAxisRectRatio)
-      return QCP::AxisRatio { mKey, mValue };
-    if (mPositionTypeX == ptPlotCoords && mPositionTypeY == ptAxisRectRatio)
-      return QCP::DataXRatioY { mKey, mValue };
-    if (mPositionTypeX == ptAxisRectRatio && mPositionTypeY == ptPlotCoords)
-      return QCP::RatioXDataY { mKey, mValue };
-  }
-  if (snapshot)
-    *snapshot = true;
-  const QPointF pixels = pixelPosition();
-  return QCP::Pixels { pixels.x(), pixels.y() };
+    if (!anchored)
+    {
+        if (mPositionTypeX == ptPlotCoords && mPositionTypeY == ptPlotCoords)
+        {
+            if (mPixelOffset.dx != 0 || mPixelOffset.dy != 0)
+                return QCP::DataOffset { QCP::Data { mKey, mValue }, mPixelOffset };
+            return QCP::Data { mKey, mValue };
+        }
+        if (mPositionTypeX == ptAxisRectRatio && mPositionTypeY == ptAxisRectRatio)
+            return QCP::AxisRatio { mKey, mValue };
+        if (mPositionTypeX == ptPlotCoords && mPositionTypeY == ptAxisRectRatio)
+            return QCP::DataXRatioY { mKey, mValue };
+        if (mPositionTypeX == ptAxisRectRatio && mPositionTypeY == ptPlotCoords)
+            return QCP::RatioXDataY { mKey, mValue };
+    }
+    if (snapshot)
+        *snapshot = true;
+    const QPointF pixels = pixelPosition();
+    return QCP::Pixels { pixels.x(), pixels.y() };
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1621,9 +1627,9 @@ QCPItem::~QCPItem()
     // only these anchor functions can still do - the item's own virtuals are gone by now.
     mDetachingAnchors = true;
     // The followers' reports (and a span's range) are held while the anchors let go. A removal
-    // through the library holds them past the delete; a plain delete gets them as this scope closes,
-    // the destructor's last statement, so a slot that deletes the plot, another follower or this
-    // item again finds nothing of this item's state to trip on.
+    // through the library holds them past the delete; a plain delete gets them as this scope
+    // closes, the destructor's last statement, so a slot that deletes the plot, another follower or
+    // this item again finds nothing of this item's state to trip on.
     const QCPEmissionScope deliverOnceReleased(leavePlot());
     releaseAnchors();
 }
@@ -1654,7 +1660,7 @@ void QCPItem::releaseAnchors()
     for (QCPItemAnchor* anchor : std::as_const(mAnchors))
         anchor->detachChildren(true);
     mPositions.clear();
-    qDeleteAll(std::exchange(mAnchors, {}));
+    qDeleteAll(std::exchange(mAnchors, { }));
 }
 
 /* can't make this a header inline function, because QPointer breaks with forward declared types,
@@ -1693,7 +1699,10 @@ QCPAxisRect* QCPItem::clipAxisRectRaw() const
     return qobject_cast<QCPAxisRect*>(mClipArea.get());
 }
 
-QCPArea* QCPItem::clipAreaRaw() const { return mClipArea.get(); }
+QCPArea* QCPItem::clipAreaRaw() const
+{
+    return mClipArea.get();
+}
 
 //! Returns the area this item is clipped to, or null when it clips to nothing but the viewport.
 QCPHandle<QCPArea> QCPItem::clipArea() const
@@ -1858,7 +1867,8 @@ quint64 QCPItem::dependencyRevision() const
         return 0;
     quint64 revision = 0;
     for (const QCPItemPosition* position : mPositions)
-        for (const QCPItemAnchor* anchor : { position->parentAnchorXRaw(), position->parentAnchorYRaw() })
+        for (const QCPItemAnchor* anchor :
+             { position->parentAnchorXRaw(), position->parentAnchorYRaw() })
         {
             const QCPItem* parent = anchor ? anchor->mParentItem : nullptr;
             if (!parent || parent->mDetachingAnchors || parent == this)
@@ -1907,13 +1917,15 @@ QRectF QCPItem::dataRect() const
 {
     const std::optional<QCPDataBox> data = mCore.dataRange(*this, view(), false);
     if (!data)
-        return {};
+        return { };
     const QCPDataBox& box = *data;
-    if (!std::isfinite(box.keyLower) || !std::isfinite(box.keyUpper) || !std::isfinite(box.valueLower)
-        || !std::isfinite(box.valueUpper))
-        return {};
-    const QPointF corner(std::min(box.keyLower, box.keyUpper), std::min(box.valueLower, box.valueUpper));
-    const QPointF opposite(std::max(box.keyLower, box.keyUpper), std::max(box.valueLower, box.valueUpper));
+    if (!std::isfinite(box.keyLower) || !std::isfinite(box.keyUpper)
+        || !std::isfinite(box.valueLower) || !std::isfinite(box.valueUpper))
+        return { };
+    const QPointF corner(std::min(box.keyLower, box.keyUpper),
+                         std::min(box.valueLower, box.valueUpper));
+    const QPointF opposite(std::max(box.keyLower, box.keyUpper),
+                           std::max(box.valueLower, box.valueUpper));
     return QRectF(corner, opposite);
 }
 
@@ -1950,7 +1962,10 @@ void QCPItem::setClipAxisRectRaw(QCPAxisRect* rect)
     setClipAxisRect(QCPHandle<QCPAxisRect>(rect));
 }
 
-void QCPItem::setClipAreaRaw(QCPArea* area) { setClipArea(QCPHandle<QCPArea>(area)); }
+void QCPItem::setClipAreaRaw(QCPArea* area)
+{
+    setClipArea(QCPHandle<QCPArea>(area));
+}
 
 void QCPItem::setClipArea(const QCPHandle<QCPArea>& area)
 {
@@ -2081,11 +2096,20 @@ QList<QCPItemAnchorOps> QCPItem::anchors() const
     return result;
 }
 
-QCPItemAnchorOps QCPItemPosition::parentAnchor() const { return parentAnchorX(); }
+QCPItemAnchorOps QCPItemPosition::parentAnchor() const
+{
+    return parentAnchorX();
+}
 
-QCPItemAnchorOps QCPItemPosition::parentAnchorX() const { return anchorHandle(parentAnchorXRaw()); }
+QCPItemAnchorOps QCPItemPosition::parentAnchorX() const
+{
+    return anchorHandle(parentAnchorXRaw());
+}
 
-QCPItemAnchorOps QCPItemPosition::parentAnchorY() const { return anchorHandle(parentAnchorYRaw()); }
+QCPItemAnchorOps QCPItemPosition::parentAnchorY() const
+{
+    return anchorHandle(parentAnchorYRaw());
+}
 
 QCPItemAnchorOps QCPItemPosition::anchorHandle(QCPItemAnchor* anchor) const
 {
@@ -2139,11 +2163,8 @@ QCPItemPositionOps QCPItemPositionOps::setParentAnchorX(const QCPItemAnchorOps& 
     if (refuses(anchor))
         return *this;
     QCPItemAnchor* raw = anchor.get();
-    this->change(
-        [&](QCPItemPosition& position)
-        {
-            position.setParentAnchorX(raw, keepPixelPosition);
-        });
+    this->change([&](QCPItemPosition& position)
+                 { position.setParentAnchorX(raw, keepPixelPosition); });
     return *this;
 }
 
@@ -2153,11 +2174,8 @@ QCPItemPositionOps QCPItemPositionOps::setParentAnchorY(const QCPItemAnchorOps& 
     if (refuses(anchor))
         return *this;
     QCPItemAnchor* raw = anchor.get();
-    this->change(
-        [&](QCPItemPosition& position)
-        {
-            position.setParentAnchorY(raw, keepPixelPosition);
-        });
+    this->change([&](QCPItemPosition& position)
+                 { position.setParentAnchorY(raw, keepPixelPosition); });
     return *this;
 }
 
@@ -2318,8 +2336,8 @@ QCPItem::positionsExtent(double pixelPad, const QList<QCPItemPosition*>& positio
     bool sawPlot = false;
     for (const QCPItemPosition* position : positions)
     {
-        const bool mapsPlots = (position->typeX() == QCPItemPosition::ptPlotCoords
-                                && !position->parentAnchorXRaw())
+        const bool mapsPlots
+            = (position->typeX() == QCPItemPosition::ptPlotCoords && !position->parentAnchorXRaw())
             || (position->typeY() == QCPItemPosition::ptPlotCoords
                 && !position->parentAnchorYRaw());
         if (!mapsPlots)
@@ -2359,17 +2377,15 @@ QCPItem::positionsExtent(double pixelPad, const QList<QCPItemPosition*>& positio
     {
         // A coordinate counts only as a plain plot coordinate: an anchored position follows another
         // anchor, a ratio or pixel position is not a data value. One such position makes that side
-        // infinite — its pixels are then unrelated to the axis range, so a box built from the others
-        // would cull the item while it is still drawn.
-        if (position->typeX() == QCPItemPosition::ptPlotCoords
-            && !position->parentAnchorXRaw())
+        // infinite — its pixels are then unrelated to the axis range, so a box built from the
+        // others would cull the item while it is still drawn.
+        if (position->typeX() == QCPItemPosition::ptPlotCoords && !position->parentAnchorXRaw())
         {
             box.keyLower = std::min(box.keyLower, position->key());
             box.keyUpper = std::max(box.keyUpper, position->key());
             ++keyPositions;
         }
-        if (position->typeY() == QCPItemPosition::ptPlotCoords
-            && !position->parentAnchorYRaw())
+        if (position->typeY() == QCPItemPosition::ptPlotCoords && !position->parentAnchorYRaw())
         {
             box.valueLower = std::min(box.valueLower, position->value());
             box.valueUpper = std::max(box.valueUpper, position->value());
@@ -2378,8 +2394,8 @@ QCPItem::positionsExtent(double pixelPad, const QList<QCPItemPosition*>& positio
     }
     bool keyBounded = keyPositions == std::size_t(positions.size());
     bool valueBounded = valuePositions == std::size_t(positions.size());
-    // A logarithmic axis has no pixel for a coordinate at or below zero, yet draw() still runs: such
-    // an item is left unindexed instead of being culled by a box the axis cannot map.
+    // A logarithmic axis has no pixel for a coordinate at or below zero, yet draw() still runs:
+    // such an item is left unindexed instead of being culled by a box the axis cannot map.
     if (keyBounded && keyAxis->scale().isLog() && !(box.keyLower > 0))
         keyBounded = false;
     if (valueBounded && valueAxis->scale().isLog() && !(box.valueLower > 0))
@@ -2400,8 +2416,9 @@ QCPItem::positionsExtent(double pixelPad, const QList<QCPItemPosition*>& positio
     // so the pad has to reach it, or the index drops an item that is still on screen and loses its
     // clicks with it.
     for (const QCPItemPosition* position : positions)
-        pixelPad = std::max(pixelPad, std::max(std::abs(position->mPixelOffset.dx),
-                                               std::abs(position->mPixelOffset.dy)));
+        pixelPad = std::max(
+            pixelPad,
+            std::max(std::abs(position->mPixelOffset.dx), std::abs(position->mPixelOffset.dy)));
     return QCPItemExtent { keyAxis, valueAxis, box, pixelPad, system };
 }
 
@@ -2451,8 +2468,7 @@ QCPItemPosition* QCPItem::createPosition(const QString& name)
 
   \see createPosition
 */
-QCPItemAnchor* QCPItem::createAnchor(const QString& name,
-                                      std::function<QCP::Position()> where)
+QCPItemAnchor* QCPItem::createAnchor(const QString& name, std::function<QCP::Position()> where)
 {
     if (hasAnchor(name))
         qDebug() << Q_FUNC_INFO << "anchor/position with name exists already:" << name;
@@ -2463,8 +2479,7 @@ QCPItemAnchor* QCPItem::createAnchor(const QString& name,
 
 /* inherits documentation from base class */
 void QCPItem::selectEvent([[maybe_unused]] QMouseEvent* event, bool additive,
-                                  [[maybe_unused]] const QVariant& details,
-                                  bool* selectionStateChanged)
+                          [[maybe_unused]] const QVariant& details, bool* selectionStateChanged)
 {
     if (mSelectable)
     {
