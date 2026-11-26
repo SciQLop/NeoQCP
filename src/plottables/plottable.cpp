@@ -1450,9 +1450,11 @@ bool QCPPlottable::addToLegend(const QCPHandle<QCPLegend>& legend)
 {
     QCP_CHECK_OR_RETURN(!legend.isUnset(), "no legend given", false);
     QCP_CHECK_OR_RETURN(legend, "the legend handle is dead", false);
-    // A dying plottable makes no row: it takes a cell that nothing would ever draw, and it would
-    // stay there after its plottable is gone. Quiet, as every teardown refusal is.
-    if (qcp::detail::goingAway(this))
+    // A dying plottable makes no row, and no more does one whose legend, or plot, is on its way
+    // out: the row would take a cell nothing would ever draw, or outlive the legend holding it.
+    // Quiet, as every teardown refusal is - no caller wraps a report around this answer.
+    if (qcp::detail::goingAway(this) || qcp::detail::goingAway(legend.get())
+        || qcp::detail::goingAway(mParentPlot))
         return false;
     return doAddToLegend(legend.get());
 }
@@ -1488,8 +1490,9 @@ void QCPPlottable::setWantsLegend(bool wants)
         return;
     // A dying plottable joins no legend, and says nothing: a group's membersChanged, run from its
     // destructor, asks for the row back, and the refusal is the answer rather than a misuse. Nor
-    // does one whose plot is being destroyed, whose legend takes no new row either.
-    if (qcp::detail::goingAway(this) || qcp::detail::goingAway(mParentPlot))
+    // does one whose plot is being destroyed, whose legend takes no new row either. Leaving is
+    // still answered: taking a row away harms nothing, and a detach the caller asked for is done.
+    if (wants && (qcp::detail::goingAway(this) || qcp::detail::goingAway(mParentPlot)))
         return;
     // The legend's rows signal before this one: a slot of theirs may delete this plottable.
     const QCPEmissionScope scope(mParentPlot);
@@ -1498,8 +1501,9 @@ void QCPPlottable::setWantsLegend(bool wants)
     if (mGroup)
         mRowOnLeave = wants;
     else if (wants && mParentPlot && mParentPlot->legend)
-        QCP_CHECK(addToLegend(), "the plottable cannot join the plot's legend");
+        addToLegend();
     else if (mParentPlot && mParentPlot->legend
+             && !qcp::detail::goingAway(mParentPlot->legend.get())
              && mParentPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(this)))
         QCP_CHECK(removeFromLegend(), "the plottable cannot leave the plot's legend");
     qcpEmit(this, mParentPlot, &QCPPlottable::wantsLegendChanged, mWantsLegend);
