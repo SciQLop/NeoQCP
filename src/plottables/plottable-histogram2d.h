@@ -42,6 +42,7 @@ public:
     using OpsFor = QCPHistogram2DOps<T>;
 
     QCPHistogram2D();
+    ~QCPHistogram2D() override;
     //! Keys and values, as setData() takes them: one sample per index.
     template <IndexableNumericRange KC, IndexableNumericRange VC>
     QCPHistogram2D(KC&& keys, VC&& values) : QCPHistogram2D()

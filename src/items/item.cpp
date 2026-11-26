@@ -1624,12 +1624,21 @@ QCPItem::QCPItem()
     // axis margins turns the flag off, before or after placing it, and keeps that choice.
 }
 
+namespace qcp::detail
+{
+bool OwnerTeardown<QCPItem>::goingAway(const QCPItem& item)
+{
+    return item.mAnchorsReleased;
+}
+} // namespace qcp::detail
+
 QCPItem::~QCPItem()
 {
     // Before any of them goes away: resolving the pixels a child keeps reads our positions, which
-    // only these anchor functions can still do - the item's own virtuals are gone by now. The
-    // teardown flag is that answer for every part handle on this item too (QCPTeardown).
+    // only these anchor functions can still do - the item's own virtuals are gone by now. From here
+    // a part handle on the item answers nothing, while the item's other state still reads normally.
     beginTeardown(this);
+    mAnchorsReleased = true;
     // The followers' reports (and a span's range) are held while the anchors let go. A removal
     // through the library holds them past the delete; a plain delete gets them as this scope
     // closes, the destructor's last statement, so a slot that deletes the plot, another follower or

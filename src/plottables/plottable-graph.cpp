@@ -56,7 +56,13 @@ QCPGraph::QCPGraph(QCP::Capabilities required)
     connect(&mViewportDebounce, &QTimer::timeout, this, [this] { linesChanged(); });
 }
 
-QCPGraph::~QCPGraph() = default;
+QCPGraph::~QCPGraph()
+{
+    beginTeardown(this);
+    // The data source is a member, gone before the base class reports this graph's destruction, while
+    // a part handle built on it may still be asked in that slot: let it answer "none" there.
+    mDataSource.reset();
+}
 
 bool QCPGraph::drawsInDataSpace() const
 {

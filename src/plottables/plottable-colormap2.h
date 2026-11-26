@@ -39,6 +39,7 @@ public:
     using OpsFor = QCPColorMap2Ops<T>;
 
     QCPColorMap2();
+    ~QCPColorMap2() override;
     //! One point per index of \a x, \a y and \a z, as setData() takes them.
     template <IndexableNumericRange XC, IndexableNumericRange YC, IndexableNumericRange ZC>
     QCPColorMap2(XC&& x, YC&& y, ZC&& z) : QCPColorMap2()

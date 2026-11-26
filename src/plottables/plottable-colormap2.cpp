@@ -38,6 +38,14 @@
   signals.
 */
 
+QCPColorMap2::~QCPColorMap2()
+{
+    beginTeardown(this);
+    // Gone before the base class reports this map's destruction, while a part handle on its data
+    // source may still be asked in that slot: let it answer "none" there.
+    mDataSource.reset();
+}
+
 QCPColorMap2::QCPColorMap2()
     : QCPColorMapped(true), mPipeline(nullptr, this), mRenderer(this)
 {

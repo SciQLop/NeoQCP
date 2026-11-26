@@ -110,7 +110,14 @@ void QCPHistogram::followKeyAxis()
         mKeyScaleLink = connect(keyAxisRaw(), &QCPAxis::scaleChanged, this, &QCPHistogram::resetEdges);
 }
 
-QCPHistogram::~QCPHistogram() = default;
+QCPHistogram::~QCPHistogram()
+{
+    beginTeardown(this);
+    // Gone before the base class reports this histogram's destruction, while a part handle on its
+    // result or its data source may still be asked in that slot: let it answer "none" there.
+    mResult.reset();
+    mDataSource.reset();
+}
 
 QCPScale QCPHistogram::keyScale() const
 {

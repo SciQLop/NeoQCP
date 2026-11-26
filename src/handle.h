@@ -36,19 +36,16 @@ QCP_LIB_DECL void removeObject(QCPLayoutElement& element);
 QCP_LIB_DECL void removeObject(QCPBarsGroup& group);
 QCP_LIB_DECL void removeObject(QCPPlottableGroup& group);
 
-//! Whether an owner can still answer for its parts. The owner's own teardown flag is the answer
-//! (QCPTeardown): a part handle asks it rather than keeping a flag of its own. An owner without one
-//! is never going away as far as this adapter can see.
+//! Whether an owner has already freed the parts it hands out, while its QObject still exists.
+//! That is narrower than "the owner's destructor started": most owners keep their parts until
+//! their destructor body ends, and a slot run from there (a group's membersChanged, a plot's
+//! plottableDestroyed) still reads and writes them normally. An owner answers true only when its
+//! destructor frees the parts before those reports go out, which is QCPItem's anchors - hence the
+//! specialisation in item.cpp.
 template <typename Owner>
 struct OwnerTeardown
 {
-    static bool goingAway(const Owner& owner)
-    {
-        if constexpr (requires { owner.isBeingDestroyed(); })
-            return qcp::detail::goingAway(&owner);
-        else
-            return false;
-    }
+    [[nodiscard]] static bool goingAway(const Owner&) { return false; }
 };
 
 } // namespace qcp::detail

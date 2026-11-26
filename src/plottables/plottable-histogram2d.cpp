@@ -39,6 +39,14 @@
   signals.
 */
 
+QCPHistogram2D::~QCPHistogram2D()
+{
+    beginTeardown(this);
+    // Gone before the base class reports this histogram's destruction, while a part handle on its
+    // data source may still be asked in that slot: let it answer "none" there.
+    mDataSource.reset();
+}
+
 QCPHistogram2D::QCPHistogram2D()
     : QCPColorMapped(true), mPipeline(nullptr, this), mRenderer(this)
 {

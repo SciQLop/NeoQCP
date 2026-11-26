@@ -824,6 +824,7 @@ QCPColorMap::~QCPColorMap()
     beginTeardown(this);
     mMapData->mOwner = nullptr;
     delete mMapData;
+    mMapData = nullptr; // a part handle may still be asked once the base class reports this map gone
 }
 
 // The data has no layer of its own; the map that draws it is the only thing that can schedule
