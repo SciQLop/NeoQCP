@@ -9,6 +9,7 @@ Run from the repository root: python3 tests/check-old-idioms.py [root]
 
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 ROOTS = ("examples", "docs/snippets")
@@ -381,16 +382,30 @@ TEARDOWN_FAMILY_SELF_TEST = (
 # point -- a check written by hand is a finding.
 DYING_HELPER = "src/teardown.h"
 
+# Each entry is (pattern, the finding, whether it spells a class's own flag). Only a class's own
+# flag is the point inside a destructor; asking another object from one is still a finding.
 DYING_PATTERNS = (
-    (r"(?:->|\.)\s*isBeingDestroyed\s*\(", "a dying check on another object, spelled by hand"),
-    (r"\bmBeingDestroyed\b", "a class's own teardown flag"),
-    (r"\bm(?:Detaching|GoingAway|Dying|Teardown)\w*\b", "an ad-hoc going-away flag"),
+    (
+        r"(?:->|\.)\s*(?:\w+::)*isBeingDestroyed\s*\(",
+        "a dying check on another object, spelled by hand",
+        False,
+    ),
+    (
+        r"\bm(?:BeingDestroyed|BeingDeleted|Destroying|InDestructor)\b",
+        "a class's own teardown flag",
+        True,
+    ),
+    (
+        r"\bm(?:Detaching|GoingAway|Dying|Teardown|TearingDown)\w*\b",
+        "an ad-hoc going-away flag",
+        True,
+    ),
 )
 
-# The three lines the one answer cannot spell for itself: the plot's flag and its accessor, and the
-# adapter a handle asks its owner through. The flag's one write sits in ~QCustomPlot, which the
-# destructor rule already exempts. Each entry is (file, the exact statement, reason): a line that
-# moves takes its entry with it, and a second copy is still a finding.
+# The two lines the one answer cannot spell for itself: the plot's flag and its accessor. The flag's
+# one write sits in ~QCustomPlot, which the destructor rule already exempts. Each entry is (file,
+# the exact statement, reason): a line that moves takes its entry with it, and a second copy is
+# still a finding.
 DYING_ALLOWED = (
     (
         "src/core.h",
@@ -398,11 +413,6 @@ DYING_ALLOWED = (
         "the accessor every helper asks",
     ),
     ("src/core.h", "bool mBeingDestroyed = false;", "the plot's one flag, declared"),
-    (
-        "src/handle.h",
-        "if constexpr (requires { owner.isBeingDestroyed(); })",
-        "the one adapter: a handle's owner answers for itself",
-    ),
 )
 
 # Each snippet is checked as if it sat in the named file, outside any destructor: a hand-written
@@ -415,8 +425,21 @@ DYING_SELF_TEST = (
     ("src/a.cpp", "if (mBeingDestroyed) return;", True),
     ("src/a.cpp", "if (mDetachingAnchors) return;", True),
     ("src/a.cpp", "if (mGoingAway) return;", True),
+    ("src/a.cpp", "if (mTearingDown) return;", True),
+    ("src/a.cpp", "if (mDestroying) return;", True),
+    ("src/a.cpp", "if (mBeingDeleted) return;", True),
+    ("src/a.cpp", "if (mInDestructor) return;", True),
+    ("src/a.cpp", "if (axis->QCPTeardown::isBeingDestroyed()) return;", True),
+    ("src/a.cpp", "if (mDestroyGuard) return;", False),
+    ("src/a.cpp", "if (mFirstDestroyed) return;", False),
+    ("src/a.cpp", "// if (axis->isBeingDestroyed()) return;", False),
+    ("src/a.cpp", 'qDebug() << "x->isBeingDestroyed()";', False),
     ("src/teardown.h", "return object->isBeingDestroyed();", False),
 )
+
+# What one snippet cannot state: an allowance holds for one statement, and a destructor exempts
+# only its own flag. Counted with DYING_SELF_TEST for the printed total.
+DYING_STRUCTURE_CHECKS = 4
 
 
 def mask(text):
@@ -745,50 +768,79 @@ def destructor_lines(text):
     return inside
 
 
-def dying_problem(relative, statement):
-    """The finding for \a statement in \a relative, or None."""
+def dying_findings_of_text(relative, text, allowed=DYING_ALLOWED):
+    """The dying findings in one file's \a text, as (line, problem, statement).
+
+    An allowance holds for one statement: the same allowed line twice in the same file leaves the
+    second one a finding, because its reason names one place rather than a pattern. Patterns run on
+    the masked statement, so a commented-out check or a literal that spells one is no finding.
+    """
     if relative == DYING_HELPER:
-        return None
-    excused = any(file == relative and text == statement for file, text, _reason in DYING_ALLOWED)
-    for pattern, problem in DYING_PATTERNS:
-        if re.search(pattern, statement):
-            return None if excused else problem
-    return None
+        return []
+    remaining = Counter(line for file, line, _reason in allowed if file == relative)
+    inside = destructor_lines(text)
+    found = []
+    for number, statement in statements(text):
+        spelled = mask(statement).strip()
+        problems = [
+            problem
+            for pattern, problem, own_flag in DYING_PATTERNS
+            if re.search(pattern, spelled) and not (own_flag and number in inside)
+        ]
+        if not problems:
+            continue
+        if remaining[spelled] > 0:
+            remaining[spelled] -= 1
+            continue
+        found.append((number, problems[0], statement))
+    return found
 
 
 def dying_findings(root):
     found = []
-    for pattern in ("*.h", "*.cpp"):
+    for pattern in ("*.h", "*.cpp", "*.hpp"):
         for path in sorted((root / "src").rglob(pattern)):
             relative = path.relative_to(root).as_posix()
-            if relative == DYING_HELPER:
-                continue
-            text = path.read_text()
-            inside = destructor_lines(text)
-            for number, statement in statements(text):
-                if number in inside:
-                    continue
-                problem = dying_problem(relative, statement)
-                if problem:
-                    found.append(f"{relative}:{number}: {problem}: {statement}")
+            for number, problem, statement in dying_findings_of_text(
+                relative, path.read_text()
+            ):
+                found.append(f"{relative}:{number}: {problem}: {statement}")
     return found
 
 
-def dying_self_test():
+def dying_structure_checks():
     failed = []
-    for relative, statement, expected in DYING_SELF_TEST:
-        got = dying_problem(relative, statement) is not None
-        if got is not expected:
-            failed.append(
-                f"{relative}: {statement!r}: expected a finding: {expected}, got {got}"
-            )
-    body = "X::~X()\n{\n    if (mDetachingAnchors)\n        return;\n}"
-    if not {3, 4} <= destructor_lines(body):
+    twice = (
+        "[[nodiscard]] bool isBeingDestroyed() const { return mBeingDestroyed; }\n"
+        "[[nodiscard]] bool isBeingDestroyed() const { return mBeingDestroyed; }\n"
+    )
+    count = len(dying_findings_of_text("src/core.h", twice))
+    if count != 1:
+        failed.append(f"an allowed line twice in one file: expected 1 finding, got {count}")
+    body = (
+        "X::~X()\n{\n    if (mDetachingAnchors)\n        return;\n"
+        "    if (plot->isBeingDestroyed())\n        return;\n}\n"
+    )
+    count = len(dying_findings_of_text("src/a.cpp", body))
+    if count != 1:
+        failed.append(f"a destructor asking another object: expected 1 finding, got {count}")
+    if not {3, 4, 5} <= destructor_lines(body):
         failed.append(f"{body!r}: its body lines are not inside the destructor")
     plain = "void f()\n{\n    if (mGoingAway)\n        return;\n}"
     if destructor_lines(plain):
         failed.append(f"{plain!r}: a plain function's body was taken for a destructor")
     return failed
+
+
+def dying_self_test():
+    failed = []
+    for relative, statement, expected in DYING_SELF_TEST:
+        got = bool(dying_findings_of_text(relative, statement + "\n"))
+        if got is not expected:
+            failed.append(
+                f"{relative}: {statement!r}: expected a finding: {expected}, got {got}"
+            )
+    return failed + dying_structure_checks()
 
 
 def sources(root):
@@ -894,10 +946,15 @@ def self_test():
     failed += teardown_self_test()
     failed += dying_self_test()
     print("\n".join(failed))
-    print(
-        f"{len(failed)} of "
-        f"{len(SELF_TEST) + len(JOIN_TEST) + len(TEARDOWN_SELF_TEST) + len(TEARDOWN_FAMILY_SELF_TEST) + len(DYING_SELF_TEST) + 2} self-test line(s) wrong"
+    checks = (
+        len(SELF_TEST)
+        + len(JOIN_TEST)
+        + len(TEARDOWN_SELF_TEST)
+        + len(TEARDOWN_FAMILY_SELF_TEST)
+        + len(DYING_SELF_TEST)
+        + DYING_STRUCTURE_CHECKS
     )
+    print(f"{len(failed)} of {checks} self-test line(s) wrong")
     return 1 if failed else 0
 
 
@@ -908,7 +965,8 @@ def main(argv):
         failures = dying_self_test()
         print("\n".join(failures))
         print(
-            f"{len(failures)} of {len(DYING_SELF_TEST) + 2} dying self-test line(s) wrong"
+            f"{len(failures)} of {len(DYING_SELF_TEST) + DYING_STRUCTURE_CHECKS} "
+            f"dying self-test line(s) wrong"
         )
         root = Path(argv[2] if len(argv) > 2 else ".")
         found = dying_findings(root)
