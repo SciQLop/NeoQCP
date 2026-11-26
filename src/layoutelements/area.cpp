@@ -32,7 +32,6 @@
 #include "../painting/painter.h"
 #include "../plottables/plottable.h"
 #include "../signal-delivery.h"
-#include "layoutelement-axisrect.h"
 
 #include <utility>
 
@@ -115,9 +114,6 @@ QCPHandle<QCPCoordinateSystem> QCPArea::system(const QCPHandle<QCPAxisBase>& key
 */
 QCPCoordinateSystem* QCPArea::systemRaw(QCPAxisBase* key, QCPAxisBase* value)
 {
-    // allAxes() is the subclass's: a slot cannot ask a dying area for a system.
-    if (isBeingDestroyed())
-        return nullptr;
     pruneSystems();
     if (!key || !value)
     {
@@ -140,6 +136,11 @@ QCPCoordinateSystem* QCPArea::systemRaw(QCPAxisBase* key, QCPAxisBase* value)
         qcp::reportMisuse(Q_FUNC_INFO, "both axes of a coordinate system must belong to the area");
         return nullptr;
     }
+    // A dying area still answers for the systems it already has, above: a slot its teardown runs
+    // may ask for one again. It makes no new one, and it reports nothing: allAxes() is the
+    // subclass's, and the systems it owns are already going.
+    if (isBeingDestroyed())
+        return nullptr;
     QCPCoordinateSystem* made = createSystem(key, value);
     if (!made)
         return nullptr;
