@@ -129,13 +129,17 @@ struct Row
 };
 
 // Every signal the object itself has, except destroyed(): that one runs from ~QObject, when the
-// object's own parts are already gone, so nothing can be asked there. Every other signal is a
-// window where the object still exists and the library must refuse a second removal.
-void connectEverySignal(QObject* object, TeardownRelay* relay, QList<QMetaObject::Connection>* into)
+// object's own parts are already gone, so nothing can be asked there. The others are windows
+// before the destructor starts, or a library removal that runs ahead of it: the object still
+// exists and the library must refuse a second removal. Inside the destructor the object's own
+// signals are blocked (see QCPTeardown), so none of them reaches a slot from there. Each one
+// reaches \a receiver's slot \a slot.
+void connectEverySignal(QObject* object, QObject* receiver, const char* slot,
+                        QList<QMetaObject::Connection>* into)
 {
-    const QMetaObject* const relayMetaObject = relay->metaObject();
-    const QMetaMethod askAgain
-        = relayMetaObject->method(relayMetaObject->indexOfSlot("askAgain()"));
+    const QMetaObject* const receiverMetaObject = receiver->metaObject();
+    const QMetaMethod connection
+        = receiverMetaObject->method(receiverMetaObject->indexOfSlot(slot));
 
     const QMetaObject* const metaObject = object->metaObject();
     for (int i = 0; i < metaObject->methodCount(); ++i)
@@ -146,7 +150,7 @@ void connectEverySignal(QObject* object, TeardownRelay* relay, QList<QMetaObject
         // destroyed() carries a QObject* parameter: match the name, not a parameterless signature.
         if (signal.methodSignature().startsWith(QByteArrayLiteral("destroyed(")))
             continue;
-        into->append(QObject::connect(object, signal, relay, askAgain, Qt::DirectConnection));
+        into->append(QObject::connect(object, signal, receiver, connection, Qt::DirectConnection));
     }
 }
 
@@ -279,7 +283,6 @@ void buildBars(QCustomPlot& plot, Scene& scene)
           [&plot, bars] { (void)plot.take(QCPHandle<QCPPlottable>(bars)); } },
         { QStringLiteral("QCustomPlot::clearPlottables"), [&plot] { plot.clearPlottables(); } },
     };
-    scene.onDeath = nullptr;
     scene.removeThroughTheLibrary
         = [&plot, bars] { plot.removePlottable(QCPHandle<QCPPlottable>(bars)); };
     scene.takeOut = plotTake(plot, QCPHandle<QCPPlottable>(bars));
@@ -1283,8 +1286,8 @@ const std::vector<Row>& teardownRows()
           [](QCustomPlot& plot, Scene& scene)
           {
               const auto layer = plot.addLayer(QStringLiteral("extra"));
-              // A layerable on it: ~QCPLayer moves its children off one at a time, and
-              // childrenChanged reaches a slot while the layer is still listed.
+              // A layerable on it: ~QCPLayer moves its children off one at a time, and the
+              // child's layerChanged reaches a slot while the layer is still listed.
               QCPGraph* const child = plot.add<QCPGraph>().get();
               child->setLayer(layer);
               scene.object = layer.get();
@@ -1483,13 +1486,18 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
 
     if (how == Ending::SlotDeletesThePlotAtItsSignal)
     {
-        if (!scene.onDeath)
-            QSKIP("the row names no signal its destructor emits");
-        scene.onDeath(hook);
+        scene.onDeath(hook); // every row that runs this ending names its death signal
+    }
+    else if (how == Ending::PlainDelete)
+    {
+        // Rule A for every row: a plain delete runs no slot from the object's own signals.
+        connectEverySignal(scene.object, &relay, "sawOwnSignal()", &connections);
+        if (scene.onDeath)
+            scene.onDeath(hook);
     }
     else
     {
-        connectEverySignal(scene.object, &relay, &connections);
+        connectEverySignal(scene.object, &relay, "askAgain()", &connections);
         if (scene.onDeath)
             scene.onDeath(hook);
     }
@@ -1515,11 +1523,14 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
         QVERIFY2(asked, "no signal of the object reached the slot");
         QVERIFY2(!ownedPlot, "the slot did not delete the plot");
     }
-    // A signal the object itself emits while it dies means a slot ran. destroyed() is not counted
-    // (see connectEverySignal): it runs when nothing of the object is left. A library removal may
-    // hold the report past the delete, and then no slot runs with the object alive.
-    if (spec.reportsWhileDying && how == Ending::PlainDelete)
-        QVERIFY2(asked, "the slot never asked for the removal while the object was dying");
+    // On a plain delete the object's own signals are blocked from the first line of its destructor
+    // (see connectEverySignal), so the only window is the death signal a row names.
+    if (how == Ending::PlainDelete)
+    {
+        QVERIFY2(relay.ownSignals == 0, "a dying object emitted one of its own signals");
+        if (spec.reportsWhileDying)
+            QVERIFY2(asked, "the slot never asked for the removal while the object was dying");
+    }
     // A removal the library runs (its own, or the plot's teardown) may hold the report past the
     // delete (a group's membersChanged): the object is gone by then, so the slot asks nothing. The
     // row says which deletions run its slot while the object is still alive.
@@ -1890,31 +1901,30 @@ void TestTeardown::aPartAskedOfARectBeingDestroyedAddsNothing()
     QCustomPlot plot;
     QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
     bool asked = false;
-    bool refused = false;
+    bool scaleRefused = false;
+    bool titleRefused = false;
+    bool axesRefused = false;
+    bool graphRefused = false;
     QObject::connect(
         rect->axis(QCPAxis::atBottom).get()->grid().get(), &QObject::destroyed, rect,
-        [rect, &asked, &refused]
+        [rect, &asked, &scaleRefused, &titleRefused, &axesRefused, &graphRefused]
         {
             asked = true;
-            bool eachRefused = true;
-            const auto scale = rect->colorScale();
-            eachRefused = eachRefused && !scale;
-            if (eachRefused)
-            {
-                rect->setTitle(QStringLiteral("late"));
-                eachRefused = !rect->titleElement();
-            }
-            const auto axes = rect->addAxes(QCPAxis::atTop | QCPAxis::atBottom);
-            eachRefused = eachRefused && axes.isEmpty();
-            const auto graph = rect->add<QCPGraph>();
-            refused = eachRefused && !graph;
+            scaleRefused = !rect->colorScale();
+            rect->setTitle(QStringLiteral("late"));
+            titleRefused = !rect->titleElement();
+            axesRefused = rect->addAxes(QCPAxis::atTop | QCPAxis::atBottom).isEmpty();
+            graphRefused = !rect->add<QCPGraph>();
         },
         Qt::DirectConnection);
 
     plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect));
 
     QVERIFY2(asked, "the slot never ran while the rect was being destroyed");
-    QVERIFY2(refused, "the rect made a part while it was being destroyed");
+    QVERIFY2(scaleRefused, "the rect made a colour scale while it was being destroyed");
+    QVERIFY2(titleRefused, "the rect made a title while it was being destroyed");
+    QVERIFY2(axesRefused, "the rect made axes while it was being destroyed");
+    QVERIFY2(graphRefused, "the rect made a plottable while it was being destroyed");
     QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
 }
 
@@ -2019,6 +2029,10 @@ void TestTeardown::aLayerBeingDestroyedTakesNoLayerable()
 
 // A plottable group being destroyed detaches its members, and the legend row it removes goes while
 // the group is still alive. A member added then would name a group about to be freed.
+// A group being destroyed takes no member: it holds them raw, so a member added from a slot its
+// teardown runs would be listed in a group about to be freed. The hook is the group's legend row,
+// whose destructor runs before the group takes its member snapshot: the refusal is what this test
+// proves, and the legend must end without a stray group row.
 void TestTeardown::aPlottableGroupBeingDestroyedTakesNoMembers()
 {
     QCustomPlot plot;
@@ -2050,5 +2064,263 @@ void TestTeardown::aPlottableGroupBeingDestroyedTakesNoMembers()
 
     QVERIFY2(asked, "the slot never ran while the group was being destroyed");
     QVERIFY2(refused, "the group took a member while it was being destroyed");
+    QVERIFY2(!late->group(), "a plottable stayed in the group being destroyed");
+    bool strayRow = false;
+    if (QCPLegend* const legend = plot.legend)
+        for (int i = 0; i < legend->itemCount() && !strayRow; ++i)
+            strayRow = qobject_cast<QCPPlottableGroupLegendItem*>(legend->item(i).get()) != nullptr;
+    QVERIFY2(!strayRow, "the group left an empty row in the legend");
+    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
+}
+
+// A dying area still answers for the systems it already made: a position rebinding to the same
+// pair finds it. A pair it would have to create is refused by the adder before the position
+// reports, so the slot is quiet either way. The item the rect removes is what runs the slot.
+void TestTeardown::anItemPositionReboundToTheAxesOfARectBeingDestroyedIsQuiet()
+{
+    QCustomPlot plot;
+    QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
+    const QCPHandle<QCPAxis> top = rect->axis(QCPAxis::atTop);
+    const QCPHandle<QCPAxis> left = rect->axis(QCPAxis::atLeft);
+    const QCPHandle<QCPAxis> bottom = rect->axis(QCPAxis::atBottom);
+    const QCPHandle<QCPCoordinateSystem> made = rect->system(top, left);
+    QVERIFY2(made, "the rect refused the system of two of its axes");
+    QCPItemStraightLine* const other = plot.add<QCPItemStraightLine>().get();
+    QCPItem* const owned = rect->add<QCPItemText>().get();
+    bool asked = false;
+    bool stillFound = false;
+    bool keptItsAxes = false;
+    QObject::connect(
+        owned, &QObject::destroyed, &plot,
+        [rect, top, left, bottom, made, other, &asked, &stillFound, &keptItsAxes]
+        {
+            asked = true;
+            const QCPHandle<QCPCoordinateSystem> found = rect->system(top, left);
+            stillFound = found && found.get() == made.get();
+            other->point1->setAxes(bottom, left);
+            keptItsAxes = other->point1->keyAxis().get() != bottom.get();
+        },
+        Qt::DirectConnection);
+
+    plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect));
+
+    QVERIFY2(asked, "the slot never ran while the rect was being destroyed");
+    QVERIFY2(stillFound, "the dying rect no longer found the system it made");
+    QVERIFY2(keptItsAxes, "the position rebound to the axes of a rect being destroyed");
+    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
+}
+
+// The angular axis is built like the radial one: made on an area being destroyed it must attach to
+// nothing, or the plot deletes it after the area it names is freed.
+void TestTeardown::aPolarAngularAxisMadeOnAnAreaBeingDestroyedAttachesNothing()
+{
+    QCustomPlot plot;
+    QCPPolarArea* const area = plot.add<QCPPolarArea>(1, 0).get();
+    bool asked = false;
+    bool attached = false;
+    QObject::connect(
+        area->grid().get(), &QObject::destroyed, area,
+        [area, &asked, &attached]
+        {
+            asked = true;
+            auto* const axis = new QCPPolarAxisAngular(area);
+            attached = axis->parent() != nullptr;
+            delete axis;
+        },
+        Qt::DirectConnection);
+
+    plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(area));
+
+    QVERIFY2(asked, "the slot never ran while the area was being destroyed");
+    QVERIFY2(!attached, "an angular axis became a child of the area being destroyed");
+    QVERIFY2(test_misuse::calls.empty(), "the library reported something");
+}
+
+// A free-standing angular axis made on a live area is the caller's: deleting it must leave the
+// area's own angular axis in place.
+void TestTeardown::aStrayAngularAxisLeavesTheRealOneInPlace()
+{
+    QCustomPlot plot;
+    QCPPolarArea* const area = plot.add<QCPPolarArea>(1, 0).get();
+    const auto real = area->angularAxis();
+    QVERIFY2(real, "the area has no angular axis");
+    auto* const stray = new QCPPolarAxisAngular(area);
+    delete stray;
+    QVERIFY2(area->angularAxis().get() == real.get(),
+             "a stray angular axis cleared the area's own");
+    QVERIFY2(test_misuse::calls.empty(), "the library reported something");
+}
+
+// The system of a follower reports while its source axis lets go, and a slot there may link the
+// follower to that source again. The source is going, so the link is refused quietly: a second
+// detach cannot turn it into "the linked axes must both be cartesian".
+void TestTeardown::aLinkAskedOfADyingAxisIsQuiet()
+{
+    QCustomPlot plot;
+    QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
+    QCPAxis* const user = rect->axis(QCPAxis::atBottom).get();
+    QCPAxis* const source = rect->addAxis(QCPAxis::atBottom).get();
+    const QCPHandle<QCPAxis> sourceHandle(source);
+    user->linkTo(QCPHandle<QCPAxisBase>(source));
+    QCPCoordinateSystem* const system = qcp::detail::systemOfAxes(
+        rect->axis(QCPAxis::atBottom).get(), rect->axis(QCPAxis::atLeft).get());
+    QVERIFY2(system, "the rect made no system to listen to");
+    bool asked = false;
+    QObject::connect(
+        system, &QCPCoordinateSystem::changed, &plot,
+        [user, source, sourceHandle, &asked]
+        {
+            asked = true;
+            // The relink is the slot's answer to every report; the link the first one makes
+            // reports again, so only a lost link is remade.
+            if (user->linkSource().get() != source)
+                user->linkTo(QCPHandle<QCPAxisBase>(sourceHandle));
+        },
+        Qt::DirectConnection);
+
+    delete source;
+
+    QVERIFY2(asked, "the slot never ran while the source axis was being destroyed");
+    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
+}
+
+// A dying item's anchors are already being released; a slot that a held report runs may still hold
+// one and ask a position to follow it. That is quiet, not a refusal: the owner is going away.
+void TestTeardown::anAnchorAskedOfADyingItemIsQuiet()
+{
+    QCustomPlot plot;
+    QCPItemEllipse* const target = plot.add<QCPItemEllipse>().get();
+    QCPItemStraightLine* const follower = plot.add<QCPItemStraightLine>().get();
+    QCPItemStraightLine* const other = plot.add<QCPItemStraightLine>().get();
+    const QCPItemAnchorOps center = target->anchor(QStringLiteral("center"));
+    QVERIFY2(center, "the ellipse has no center anchor");
+    follower->position(QStringLiteral("point1")).setParentAnchor(center);
+    bool asked = false;
+    QObject::connect(
+        follower, &QCPItem::changed, &plot,
+        [other, center, &asked]
+        {
+            if (asked)
+                return;
+            asked = true;
+            other->position(QStringLiteral("point1")).setParentAnchor(center);
+        },
+        Qt::DirectConnection);
+
+    delete target;
+
+    QVERIFY2(asked, "the follower's held report never ran while the item died");
+    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
+}
+
+// A member leaves its group from its own destructor, and membersChanged reaches a slot there: a
+// group asked to take the member back takes nothing, so it still empties and deletes itself.
+void TestTeardown::anAlignmentGroupGivenADyingMemberTakesNothing()
+{
+    QCustomPlot plot;
+    QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
+    QPointer<QCPAlignmentGroup> group
+        = QCPAlignmentGroup::create({ QCPHandle<QCPLayoutElement>(rect) }, QCP::msLeft);
+    QVERIFY2(group, "the alignment group was not made");
+    const QCPHandle<QCPLayoutElement> dying(rect);
+    bool asked = false;
+    bool tookNothing = false;
+    QObject::connect(
+        group.get(), &QCPAlignmentGroup::membersChanged, rect,
+        [group, dying, &asked, &tookNothing]
+        {
+            if (asked)
+                return;
+            asked = true;
+            group->add(dying);
+            tookNothing = group->elements().isEmpty();
+        },
+        Qt::DirectConnection);
+
+    plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect));
+
+    QVERIFY2(asked, "the slot never ran while the member was being destroyed");
+    QVERIFY2(tookNothing, "the group took a member that was being destroyed");
+    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
+}
+
+// A colour scale hands its users back while it dies, and a plottable asked to take it would keep a
+// choice that outlives the scale: it takes none, and the scale it had stays.
+void TestTeardown::aColourScaleAskedOfADyingScaleSticksToNoPlottable()
+{
+    QCustomPlot plot;
+    QCPColorMap* const map = plot.add<QCPColorMap>().get();
+    QCPColorScale* const mine = new QCPColorScale(&plot);
+    map->setColorScale(QCPHandle<QCPColorScale>(mine));
+    QCPColorScale* const dying = plot.add<QCPColorScale>(1, 0).get();
+    bool asked = false;
+    bool keptItsOwn = false;
+    QObject::connect(
+        dying->axis()->grid().get(), &QObject::destroyed, dying,
+        [map, dying, mine, &asked, &keptItsOwn]
+        {
+            asked = true;
+            map->setColorScale(QCPHandle<QCPColorScale>(dying));
+            keptItsOwn = map->colorScale().get() == mine;
+        },
+        Qt::DirectConnection);
+
+    plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(dying));
+
+    QVERIFY2(asked, "the slot never ran while the scale was being destroyed");
+    QVERIFY2(keptItsOwn, "the plottable took a colour scale that was being destroyed");
+    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
+    delete mine;
+}
+
+// An axis made on a rect that is being destroyed stays free-standing: it does not become a QObject
+// child of a rect that is deleting its children.
+void TestTeardown::anAxisMadeOnADyingRectIsNoChildOfIt()
+{
+    QCustomPlot plot;
+    QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
+    QPointer<QCPAxis> made;
+    bool asked = false;
+    bool childOfTheRect = true;
+    QObject::connect(
+        rect->axis(QCPAxis::atBottom).get()->grid().get(), &QObject::destroyed, rect,
+        [rect, &asked, &made, &childOfTheRect]
+        {
+            asked = true;
+            made = new QCPAxis(rect, QCPAxis::atTop);
+            childOfTheRect = made->parent() == rect;
+        },
+        Qt::DirectConnection);
+
+    plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect));
+
+    QVERIFY2(asked, "the slot never ran while the rect was being destroyed");
+    QVERIFY2(!childOfTheRect, "the axis made on a dying rect became its QObject child");
+    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
+    delete made;
+}
+
+// An axis being destroyed keeps no grid: asking for one would make a fresh grid on an axis whose
+// destructor already deleted its own.
+void TestTeardown::aGridAskedOfADyingAxisIsNotMade()
+{
+    QCustomPlot plot;
+    QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
+    QCPAxis* const axis = rect->axis(QCPAxis::atBottom).get();
+    bool asked = false;
+    bool madeNothing = false;
+    QObject::connect(
+        axis->grid().get(), &QObject::destroyed, rect,
+        [axis, &asked, &madeNothing]
+        {
+            asked = true;
+            madeNothing = !axis->grid();
+        },
+        Qt::DirectConnection);
+
+    plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect));
+
+    QVERIFY2(asked, "the slot never ran while the axis was being destroyed");
+    QVERIFY2(madeNothing, "a grid was made on an axis that was being destroyed");
     QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
 }

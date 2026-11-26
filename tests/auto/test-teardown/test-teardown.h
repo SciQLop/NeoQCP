@@ -18,6 +18,9 @@ public:
     explicit TeardownRelay(QObject* parent = nullptr) : QObject(parent) { }
 
     std::function<void()> ask;
+    //! How many signals the object under test emitted itself. A plain delete must leave it at 0:
+    //! its destructor blocks its own signals first (see QCPTeardown).
+    int ownSignals = 0;
     //! Set when the object is gone. A report the library holds past a removal arrives then, and a
     //! dead handle is by design (the review's M4): the slot asks nothing.
     const QPointer<QObject>* alive = nullptr;
@@ -32,6 +35,8 @@ public slots:
         if (ask && alive && !alive->isNull())
             ask();
     }
+
+    void sawOwnSignal() { ++ownSignals; }
 };
 
 // One row per concrete type the user can make: while its destruction runs, a slot asks the library
@@ -61,7 +66,16 @@ private slots:
     void aRadialAxisAddedToAnAreaBeingDestroyedIsRefused();
     void anInsetAddedToARectBeingDestroyedIsRefused();
     void aPartAskedOfARectBeingDestroyedAddsNothing();
+    void anItemPositionReboundToTheAxesOfARectBeingDestroyedIsQuiet();
     void aPolarPartMadeOnAnAreaBeingDestroyedAttachesNothing();
+    void aPolarAngularAxisMadeOnAnAreaBeingDestroyedAttachesNothing();
+    void aStrayAngularAxisLeavesTheRealOneInPlace();
+    void aLinkAskedOfADyingAxisIsQuiet();
+    void anAnchorAskedOfADyingItemIsQuiet();
+    void anAlignmentGroupGivenADyingMemberTakesNothing();
+    void aColourScaleAskedOfADyingScaleSticksToNoPlottable();
+    void anAxisMadeOnADyingRectIsNoChildOfIt();
+    void aGridAskedOfADyingAxisIsNotMade();
     void aDyingObjectsOwnSignalsAreBlocked();
     void aBarsGroupBeingDestroyedTakesNoMembers();
     void aLayerBeingDestroyedTakesNoLayerable();
