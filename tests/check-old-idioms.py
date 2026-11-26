@@ -270,6 +270,11 @@ TEARDOWN_EXCLUDED = (
         "QCPIntervals::LabelLayer, the intervals' lane layer: its destructor runs no user code",
     ),
     ("QCPPolarGrid", "its angular axis deletes it"),
+    (
+        "QCPAlignmentGroup",
+        "its last member's leave() deletes it through deleteLater, so no path removes it "
+        "synchronously; its destructor drops only its own bookkeeping",
+    ),
     ("QCPLegendItem", "the base of the legend rows: the QCPLegend row clears them"),
     ("QCPPlottableLegendItem", "made and cleared by the QCPLegend row"),
     (
