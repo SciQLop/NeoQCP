@@ -964,6 +964,12 @@ void QCPPlottable::setValueAxis(const QCPHandle<QCPAxis>& axis)
 //! projection a non-cartesian system cannot answer.
 void QCPPlottable::resolveAxes(QCPAxis* key, QCPAxis* value)
 {
+    // A dying axis, or the area it draws in, is going away: joining the system it still names would
+    // leave the live one this plottable has, for a rect that is already deleting its plottables, so
+    // the pair is refused quietly and the binding stays what it was.
+    if (qcp::detail::eitherDying(key, key ? key->area().get() : nullptr)
+        || qcp::detail::eitherDying(value, value ? value->area().get() : nullptr))
+        return;
     QCPCoordinateSystem* resolved = qcp::detail::systemOfAxes(key, value);
     const QCPAxis* keyBefore = keyAxisRaw();
     const QCPAxis* valueBefore = valueAxisRaw();
@@ -1013,6 +1019,10 @@ void QCPPlottable::setPipelineScheduler(const QCPHandle<QCPPipelineScheduler>& s
 void QCPPlottable::setSystemRaw(QCPCoordinateSystem* system)
 {
     if (mSystem.names(system))
+        return;
+    // The system of a dying area, or a dying system, is going away with it: joining it would be
+    // undone a moment later, and the plot check below would read the dying area's state. Quiet.
+    if (qcp::detail::eitherDying(system, system ? system->area().get() : nullptr))
         return;
     if (system)
     {

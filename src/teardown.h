@@ -21,14 +21,15 @@
   parent, whose own teardown would otherwise free this object a second time while its destructor is
   still running. A type covered by that table shares this flag: it does not keep one of its own.
 
-  Two answers meet in a setter. An argument the library cannot use -- an unset or dead handle, an
-  element of another plot, a taken cell -- is misuse and is reported, whether or not the target is
-  dying: the explicit checks run first. The target's own teardown is asked after them, and answers
-  quietly.
+  Two answers meet in a setter, and their order is fixed. An argument the library cannot even read
+  -- an unset or dead handle, an empty unique_ptr -- is misuse and is reported. Then either end's
+  teardown is asked: a dying object neither takes nor is taken, so the call answers quietly and
+  stores nothing. Only then run the checks that read the target's own state -- a cell already taken,
+  an element of another plot, an axis that is not this rect's -- and those report, because a live
+  target still has to refuse them.
 
-  take() is the one removal that still reports while the plot's own teardown runs: it hands the
-  object out whole, which a dying plot cannot do, so the misuse is real and is reported (see
-  QCustomPlot::take).
+  A plot is such an owner too: a call into a plot whose destructor has started answers quietly, and
+  so does a removal asked of it then, take() included (see QCustomPlot::take).
 */
 class QCP_LIB_DECL QCPTeardown
 {
@@ -60,5 +61,31 @@ protected:
 private:
     bool mBeingDestroyed = false;
 };
+
+namespace qcp::detail
+{
+//! Whether either end of an attachment is on its way out. Rule B is symmetric: a dying object
+//! neither takes nor is taken, so every setter that links two objects asks this before it stores
+//! anything, and answers quietly.
+template <typename T>
+[[nodiscard]] bool goingAway(const T* object)
+{
+    return object && object->isBeingDestroyed();
+}
+
+template <typename First, typename Second>
+[[nodiscard]] bool eitherDying(const First* first, const Second* second)
+{
+    return goingAway(first) || goingAway(second);
+}
+
+//! The pointer, unless its object is on its way out: a part built from a dying owner is built free
+//! of it instead of holding it.
+template <typename T>
+[[nodiscard]] T* liveOrNull(T* pointer)
+{
+    return pointer && pointer->isBeingDestroyed() ? nullptr : pointer;
+}
+} // namespace qcp::detail
 
 #endif // QCP_TEARDOWN_H

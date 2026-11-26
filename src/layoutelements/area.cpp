@@ -130,17 +130,19 @@ QCPCoordinateSystem* QCPArea::systemRaw(QCPAxisBase* key, QCPAxisBase* value)
     for (const QPointer<QCPCoordinateSystem>& existing : std::as_const(mSystems))
         if (existing && existing->mKeyAxis == key && existing->mValueAxis == value)
             return existing;
+    // A dying area still answers for the systems it already has, above: a slot its teardown runs
+    // may ask for one again. It makes no new one, and it reports nothing -- and neither does a pair
+    // holding a dying axis, which its area may already have unlisted: asking allAxes() below would
+    // reach the subclass's own, so the answer comes before it. The axes go with the area, so the
+    // pair is refused quietly rather than told it does not belong.
+    if (qcp::detail::eitherDying(this, key) || qcp::detail::eitherDying(this, value))
+        return nullptr;
     const QList<QCPAxisBase*> axes = allAxesRaw();
     if (!axes.contains(key) || !axes.contains(value))
     {
         qcp::reportMisuse(Q_FUNC_INFO, "both axes of a coordinate system must belong to the area");
         return nullptr;
     }
-    // A dying area still answers for the systems it already has, above: a slot its teardown runs
-    // may ask for one again. It makes no new one, and it reports nothing: allAxes() is the
-    // subclass's, and the systems it owns are already going.
-    if (isBeingDestroyed())
-        return nullptr;
     QCPCoordinateSystem* made = createSystem(key, value);
     if (!made)
         return nullptr;

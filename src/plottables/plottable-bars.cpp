@@ -722,9 +722,11 @@ void QCPBars::setBarsGroup(const QCPHandle<QCPBarsGroup>& barsGroup)
 {
     QCP_CHECK_OR_RETURN(barsGroup.isUnset() || barsGroup, "the bars group handle is dead");
     QCPBarsGroup* const target = barsGroup.get();
-    // A group whose destructor started clears its members and is about to be freed: it takes no
-    // member, and the call answers quietly rather than reporting.
-    if (target && target->isBeingDestroyed())
+    // A dying group clears its members and is about to be freed; a dying bars leaves its group in
+    // its own destructor and is freed later by ~QCPPlottable's legend row. Either way the join would
+    // list a freed bars in the group, so it answers quietly instead of reporting. A null target is
+    // the detach a destructor asks for and still runs.
+    if (target && qcp::detail::eitherDying(this, target))
         return;
     if (target == mBarsGroup)
         return;

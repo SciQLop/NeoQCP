@@ -662,9 +662,12 @@ void QCPGrid::drawSubGridLines(QCPPainter* painter) const
   Usually it isn't necessary to instantiate axes directly, because you can let QCustomPlot create
   them for you with \ref QCPAxisRect::addAxis. If you want to use own QCPAxis-subclasses however,
   create them manually and then inject them also via \ref QCPAxisRect::addAxis.
+
+  A \a parent whose destructor has started takes no new axis: the axis is built free-standing, is
+  no child of anything, and the caller owns it.
 */
 QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
-        : QCPAxisBase(parent && parent->isBeingDestroyed() ? nullptr : parent, orientation(type))
+        : QCPAxisBase(qcp::detail::liveOrNull(parent), orientation(type))
         ,
         // axis base:
         mAxisType(type)
@@ -714,7 +717,7 @@ QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
     // either way, since a renderer only diverts text with a `$...$` span.
     mLabelRenderer = &QCPLabelRenderer::defaultRenderer();
     // A rect being destroyed deletes its children: an axis made on it stays free-standing.
-    setParent(parent && parent->isBeingDestroyed() ? nullptr : parent);
+    setParent(qcp::detail::liveOrNull(parent));
     mGrid->setVisible(false);
     setAntialiased(false);
     // The axis is on that layer already, but it goes back in front of the grid.
@@ -768,8 +771,9 @@ QCPAxis::~QCPAxis()
   Returns the \ref QCPGrid instance belonging to this axis. Access it to set details about the way
   the grid is displayed.
 
-  It is never \c nullptr: if the grid was deleted, a new hidden one is made on the "grid" layer
-  (the QMainWindow::statusBar() pattern). The exception is a plot being destroyed: then it may be.
+  It is never \c nullptr while the axis lives: if the grid was deleted, a new hidden one is made on
+  the "grid" layer (the QMainWindow::statusBar() pattern). A grid asked of an axis whose destructor
+  has started, or of one in a plot being destroyed, is not made: the handle is empty.
 */
 QCPGridOps<QCPGrid> QCPAxis::grid() const
 {

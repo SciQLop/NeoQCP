@@ -49,6 +49,7 @@ QCPAlignmentGroup::QCPAlignmentGroup(QCP::MarginSides sides) : mSides(sides) { }
 // Deleted by hand while members remain: they lay their freed sides out on their own.
 QCPAlignmentGroup::~QCPAlignmentGroup()
 {
+    beginTeardown(this);
     invalidate();
 }
 
@@ -104,6 +105,13 @@ QCPAlignmentGroup::create(const QList<QCPHandle<QCPLayoutElement>>& members, QCP
     QPointer<QCPAlignmentGroup> group(new QCPAlignmentGroup(sides));
     for (const QCPHandle<QCPLayoutElement>& member : members)
         group->add(member);
+    // Every member was refused because its own teardown had started. A group with no member only
+    // frees itself from leave(), which nothing calls, so it would leak: hand out no group instead.
+    if (group->mMembers.isEmpty())
+    {
+        delete group.data();
+        return { };
+    }
     return group;
 }
 
@@ -112,8 +120,9 @@ void QCPAlignmentGroup::add(const QCPHandle<QCPLayoutElement>& element)
     QCP_CHECK_OR_RETURN(!element.isUnset(), "no element given", );
     QCP_CHECK_OR_RETURN(element, "the element handle is dead", );
     // A member whose destructor started is leaving every group it holds: it joins none again, and
-    // nothing is reported, as a removal asked for during teardown.
-    if (element->isBeingDestroyed())
+    // nothing is reported, as a removal asked for during teardown. The group's own teardown is
+    // answered the same way, so neither end takes the other.
+    if (qcp::detail::eitherDying(this, element.get()))
         return;
     QCP_CHECK_OR_RETURN(element->parentPlot(), "an alignment group's members need a plot", );
     for (QCP::MarginSide side : everySide)

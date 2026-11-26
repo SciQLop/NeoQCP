@@ -76,11 +76,11 @@ std::optional<double> slotAlongScreenAxis(double coord, QCPItemPosition::Positio
     return std::nullopt;
 }
 
-//! Whether the area an axis draws in has started its destructor: such an area makes no new system.
-bool axisAreaIsBeingDestroyed(const QCPAxis* axis)
+//! Whether an axis, or the area it draws in, has started its destructor: such a pair is no system,
+//! and a binding to it answers quietly.
+bool axisIsGoingAway(const QCPAxis* axis)
 {
-    const QCPArea* const area = axis ? axis->area().get() : nullptr;
-    return area && area->isBeingDestroyed();
+    return qcp::detail::eitherDying(axis, axis ? axis->area().get() : nullptr);
 }
 
 //! A plot-coordinate slot along one screen axis: the slot's own axis (the key for the X slot, the
@@ -420,6 +420,10 @@ void QCPItemPosition::setSystem(const QCPHandle<QCPCoordinateSystem>& system)
 {
     QCP_CHECK_OR_RETURN(system.isUnset() || system, "the system handle is dead");
     QCPCoordinateSystem* const frame = system.get();
+    // A dying system, or the dying area it belongs to, is going away: the position keeps the frame
+    // it has, quietly, rather than join one that is already deleting what hangs on it.
+    if (qcp::detail::eitherDying(frame, frame ? frame->areaRaw() : nullptr))
+        return;
     if (frame)
     {
         QCP_CHECK_OR_RETURN(!mParentPlot || frame->areaRaw()->parentPlot() == mParentPlot,
@@ -466,6 +470,9 @@ void QCPItemPosition::setArea(const QCPHandle<QCPArea>& area)
 {
     QCP_CHECK_OR_RETURN(area.isUnset() || area, "the area handle is dead");
     QCPArea* const resolved = area.get();
+    // A dying area is going away: the position keeps the one it has, quietly.
+    if (qcp::detail::goingAway(resolved))
+        return;
     if (mArea.names(resolved))
         return;
     if (mParentItem)
@@ -1034,9 +1041,10 @@ void QCPItemPosition::setAxes(const QCPHandle<QCPAxis>& keyAxis,
                         "the axis handle is dead");
     QCPAxis* const key = keyAxis.get();
     QCPAxis* const value = valueAxis.get();
-    // The area of an axis being destroyed makes no system, and its adder says so quietly: a slot
-    // its teardown runs may still hand a position the pair it had. Binding then reports nothing.
-    if (axisAreaIsBeingDestroyed(key) || axisAreaIsBeingDestroyed(value))
+    // A dying axis, or the area it draws in, makes no system: a slot a teardown runs may still hand
+    // a position the pair it had, and a dying axis is already unlisted, so binding to it answers
+    // quietly instead of being told the pair is not one area's.
+    if (axisIsGoingAway(key) || axisIsGoingAway(value))
         return;
     // Both null is not a no-op: it unbinds a system whose projections are already null (a polar
     // one), and the take path relies on it.
@@ -1971,6 +1979,9 @@ void QCPItem::setClipArea(const QCPHandle<QCPArea>& area)
 {
     QCP_CHECK_OR_RETURN(area.isUnset() || area, "the clip area handle is dead");
     QCPArea* const resolved = area.get();
+    // A dying area is going away: the item keeps the clip it has, quietly.
+    if (qcp::detail::goingAway(resolved))
+        return;
     if (mClipArea.names(resolved))
         return;
     // Two signals: a slot of the first may delete the item.

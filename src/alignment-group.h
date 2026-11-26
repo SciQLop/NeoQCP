@@ -7,6 +7,7 @@
 
 #include "global.h"
 #include "layout.h"
+#include "teardown.h"
 
 /*! \brief Aligns layout element edges, inside one plot and across plots.
 
@@ -31,7 +32,7 @@
 
   \see QCPLayoutElement::alignmentGroup
 */
-class QCP_LIB_DECL QCPAlignmentGroup : public QObject
+class QCP_LIB_DECL QCPAlignmentGroup : public QObject, public QCPTeardown
 {
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(QCPAlignmentGroup)
