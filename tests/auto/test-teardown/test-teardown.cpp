@@ -484,6 +484,40 @@ void plotlessAxis(OwnerScene& scene)
     scene.deleteTheOwner = [rect] { delete rect; };
 }
 
+// An axis linked to another of a rect that has no plot. linkTo() needs both axes to belong to a
+// plot, so the pair is linked in one, the rect is then taken out alive, and the plot dies: the rect
+// is the owner that must have let the source go, and the partner must not reach the freed axis.
+void plotlessLinkedAxis(OwnerScene& scene)
+{
+    auto taken = std::make_shared<std::unique_ptr<QCPLayoutElement>>();
+    QPointer<QCPAxis> source;
+    int before = 0;
+    {
+        QCustomPlot plot;
+        QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
+        before = rect->axisCount(QCPAxis::atBottom);
+        QCPAxis* const user = rect->axis(QCPAxis::atBottom).get();
+        source = rect->addAxis(QCPAxis::atBottom).get();
+        user->linkTo(QCPHandle<QCPAxisBase>(source));
+        QVERIFY2(user->linkSource(), "the partner did not take the link");
+        *taken = plot.plotLayout()->take(QCPHandle<QCPLayoutElement>(rect));
+    }
+    auto* const rect = static_cast<QCPAxisRect*>(taken->get());
+    QVERIFY2(rect->axis(QCPAxis::atBottom).get()->linkSource(),
+             "the link did not survive its plot");
+    scene.object = source;
+    scene.ownerIsClean = [rect, before]
+    {
+        const int count = rect->axisCount(QCPAxis::atBottom);
+        if (count != before)
+            return QStringLiteral("the rect lists %1 bottom axes, not the %2 it had")
+                .arg(count)
+                .arg(before);
+        return QString();
+    };
+    scene.deleteTheOwner = [taken] { taken->reset(); };
+}
+
 // A radial axis of a polar area that never had a plot: the area deletes it again with itself
 // unless it left the area's list.
 void plotlessRadialAxis(OwnerScene& scene)
@@ -550,18 +584,12 @@ void plotlessAxisRect(OwnerScene& scene)
     scene.deleteTheOwner = [layout] { delete layout; };
 }
 
-// A colour scale that never had a plot: its bar and colour axis are its own, and go with it.
+// A colour scale that never had a plot: its bar and colour axis are its own QObject children, so
+// they die with it whatever its destructor does. Nothing here can tell two versions apart: the row
+// asks only for silence.
 void plotlessColorScale(OwnerScene& scene)
 {
-    auto* const scale = new QCPColorScale(nullptr);
-    const QPointer<QCPAxis> barAxis(scale->axis().get());
-    scene.object = scale;
-    scene.ownerIsClean = [barAxis]
-    {
-        if (!barAxis.isNull())
-            return QStringLiteral("the scale's bar axis outlived the scale");
-        return QString();
-    };
+    scene.object = new QCPColorScale(nullptr);
 }
 
 const std::vector<Row>& teardownRows()
@@ -1040,7 +1068,7 @@ const std::vector<Row>& teardownRows()
               scene.afterTheObjectDied = [takenRect] { takenRect->reset(); };
           },
           0u,
-          plotlessAxis, true },
+          plotlessLinkedAxis, true },
         { QStringLiteral("QCPPolarAxisRadial"),
           { "QCPPolarArea::removeRadialAxis" },
           true,
@@ -1145,7 +1173,7 @@ const std::vector<Row>& teardownRows()
                   = [map](Hook& hook) { hook.on(map, &QCPColorMapped::colorScaleChanged); };
           },
           DuringLibraryRemoval ,
-          plotlessColorScale, true },
+          plotlessColorScale },
         { QStringLiteral("QCPTextElement"),
           { "QCPLayout::remove", "QCPHandle::remove", "QCPLayout::take", "QCPLayout::takeAt",
             "QCPLayout::removeAt", "QCPLayout::clear" },

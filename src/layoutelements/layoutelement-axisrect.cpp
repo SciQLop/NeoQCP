@@ -284,7 +284,8 @@ QCPAxisRect::~QCPAxisRect()
     {
         // A child's teardown deleted the plot, or it was already gone: what is left of the inset
         // layout still names it, so it is given none, recursively, before those destructors read
-        // it. A rect that never had a plot has nothing to drop, and its children still go below.
+        // it. A rect that never had a plot stops the same pass with nothing to drop; its children
+        // are freed below, all at once, by destroyInsetLayout().
         forgetParentPlot(mInsetLayout);
         mParentPlot = nullptr;
     }

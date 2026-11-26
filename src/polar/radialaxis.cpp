@@ -374,14 +374,10 @@ QCPPolarAxisRadial::~QCPPolarAxisRadial()
     beginTeardown(this);
     // axisRemoved below reaches user slots with this axis still in the area's list: asking for its
     // removal again is not a mistake, it is the removal that is running.
-    // The area is the owner, not the plot: a radial axis that never had a plot, or whose area the
-    // layout took out, still leaves the area's list. A plot that was deleted, though, took the
-    // area and this axis's row with it, and mArea names freed memory then: ask before
-    // forgetGonePlot(), which drops the dead plot.
-    const bool itsPlotWent = plotDied();
+    // The area is the owner, not the plot. It outlives this axis: a radial axis is the area's QObject
+    // child, and the area deletes its axes in its own destructor, whether or not it still had a
+    // plot. The guarded pointer below covers the one slot that can delete the area first.
     forgetGonePlot();
-    if (itsPlotWent)
-        return;
     const QPointer<QCPPolarArea> area(polarArea());
     if (!area)
         return;

@@ -408,11 +408,6 @@ protected:
     //! teardown deletes it, and a slot a destructor ran may delete it too. Both were the plot's, so
     //! no step after this one reads freed memory. A no-op while the plot lives.
     void forgetGonePlot();
-    //! Whether this object had a plot and the plot has been deleted. "It never had one" and "its
-    //! plot was deleted" are different questions: only the second means the plot's own parts (the
-    //! rect an axis names, the area a radial axis names, the layer) went with it. Ask this before
-    //! forgetGonePlot(), which drops the dead plot and the answer with it.
-    [[nodiscard]] bool plotDied() const { return mParentPlot && !mPlotWatch; }
     void applyAntialiasingHint(QCPPainter* painter, bool localAntialiased,
                                QCP::AntialiasedElement overrideElement) const;
 
