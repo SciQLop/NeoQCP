@@ -59,6 +59,14 @@ private slots:
     void anAxisAddedToARectBeingDestroyedIsRefused();
     void aFrameAskedOfARectBeingDestroyedAddsNothing();
     void aRadialAxisAddedToAnAreaBeingDestroyedIsRefused();
+    void anInsetAddedToARectBeingDestroyedIsRefused();
+    void aPartAskedOfARectBeingDestroyedAddsNothing();
+    void aPolarPartMadeOnAnAreaBeingDestroyedAttachesNothing();
+    void aDyingObjectsOwnSignalsAreBlocked();
+    void aBarsGroupBeingDestroyedTakesNoMembers();
+    void aLayerBeingDestroyedTakesNoLayerable();
+    void aPlottableGroupBeingDestroyedTakesNoMembers();
+    void aSlotThatDeletesThePolarAreaPlotLeavesItsOtherAxesNothingToAsk();
 
     void aSlotThatDeletesTheAxisRectLeavesNothingToUnlist();
 
