@@ -961,6 +961,10 @@ QCPLayoutElement* QCPLayout::movedElement(const QCPHandle<QCPLayoutElement>& ele
         return nullptr;
     }
     QCPLayoutElement* const moved = element.get();
+    // A dying layout neither takes nor is taken: the answer is quiet, and comes before the two
+    // checks below, which read the dying layout's own state (its plot is already gone).
+    if (refusesWhileDying())
+        return nullptr;
     if (!isThisPlotsElement(moved))
     {
         qcp::reportMisuse(Q_FUNC_INFO,
@@ -1417,6 +1421,9 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
 {
     const qcp::MisuseSite site(std::source_location::current());
     QCP_CHECK_OR_RETURN(element, "the pointer is empty", {});
+    // Before the checks that read this layout's own state: a dying layout answers quietly.
+    if (refusesWhileDying())
+        return {};
     QCPLayoutElement* const added = element.get();
     // An area belongs to the plot that owns its axes and its systems: taking it into another plot's
     // layout would leave all of that behind. Moving an area means building a new one.
@@ -1428,8 +1435,6 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
         "an element of another plot cannot join this layout: build a new one here", {});
     if (hasElement(row, column))
         QCP_CHECK_OR_RETURN(false, "that cell of the layout is taken", {});
-    if (refusesWhileDying())
-        return {};
     element.release(); // the layout owns it from here, before any slot can delete it
     // Growing the grid signals its stretch factors: the slots run once the element is in.
     const QCPEmissionScope scope(mParentPlot);
@@ -1479,6 +1484,8 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(std::unique_ptr<QCPLayoutE
 {
     const qcp::MisuseSite site(std::source_location::current());
     QCP_CHECK_OR_RETURN(element, "the pointer is empty", {});
+    if (refusesWhileDying())
+        return {};
     const QPoint cell = nextFreeCell();
     return addElement(cell.x(), cell.y(), std::move(element));
 }
@@ -1540,8 +1547,6 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(const QCPHandle<QCPLayoutE
     const qcp::MisuseSite site(std::source_location::current());
     QCPLayoutElement* const moved = movedElement(element);
     if (!moved)
-        return {};
-    if (refusesWhileDying())
         return {};
     const QPoint cell = nextFreeCell();
     placeElement(cell.x(), cell.y(), moved);
@@ -2533,6 +2538,9 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
 {
     const qcp::MisuseSite site(std::source_location::current());
     QCP_CHECK_OR_RETURN(element, "the pointer is empty", {});
+    // Before the checks that read this layout's own state: a dying layout answers quietly.
+    if (refusesWhileDying())
+        return {};
     QCPLayoutElement* const added = element.get();
     QCP_CHECK_OR_RETURN(
         !holdsThisLayout(added),
@@ -2540,8 +2548,6 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
     QCP_CHECK_OR_RETURN(
         !elementBelongsToAnotherPlot(added),
         "an element of another plot cannot join this layout: build a new one here", {});
-    if (refusesWhileDying())
-        return {};
     element.release(); // the layout owns it from here, before any slot can delete it
     leaveLayoutOf(added);
     mElements.append(added);
@@ -2568,6 +2574,9 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
 {
     const qcp::MisuseSite site(std::source_location::current());
     QCP_CHECK_OR_RETURN(element, "the pointer is empty", {});
+    // Before the checks that read this layout's own state: a dying layout answers quietly.
+    if (refusesWhileDying())
+        return {};
     QCPLayoutElement* const added = element.get();
     QCP_CHECK_OR_RETURN(
         !holdsThisLayout(added),
@@ -2575,8 +2584,6 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
     QCP_CHECK_OR_RETURN(
         !elementBelongsToAnotherPlot(added),
         "an element of another plot cannot join this layout: build a new one here", {});
-    if (refusesWhileDying())
-        return {};
     element.release(); // the layout owns it from here, before any slot can delete it
     leaveLayoutOf(added);
     mElements.append(added);
@@ -2603,8 +2610,6 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(
     QCPLayoutElement* const moved = movedElement(element);
     if (!moved)
         return {};
-    if (refusesWhileDying())
-        return {};
     leaveLayoutOf(moved);
     mElements.append(moved);
     mInsetPlacement.append(ipBorderAligned);
@@ -2629,8 +2634,6 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(const QCPHandle<QCPLayout
     const qcp::MisuseSite site(std::source_location::current());
     QCPLayoutElement* const moved = movedElement(element);
     if (!moved)
-        return {};
-    if (refusesWhileDying())
         return {};
     leaveLayoutOf(moved);
     mElements.append(moved);
