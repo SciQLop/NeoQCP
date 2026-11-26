@@ -21,6 +21,7 @@ private slots:
     void areaLaysOutCentreAndRadius();
     void theAreasAxesHandOutFluentHandles();
     void deletingTheAreaMidDragIsSafe();
+    void aSlotDeletingThePlotWhileTheAngularAxisDiesIsSafe();
     void aPolarGraphIsAPlottable();
     void aPolarGraphRecords();
     void aRotationDoesNotReRecord();

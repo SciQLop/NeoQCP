@@ -301,6 +301,9 @@ QCPPolarAxisAngular::QCPPolarAxisAngular(QCPPolarArea* area)
 QCPPolarAxisAngular::~QCPPolarAxisAngular()
 {
     beginTeardown();
+    // Out of the plot's children: axisRemoved below deletes the systems, whose slots may delete the
+    // plot, whose own teardown would otherwise free this axis a second time (see QCPTeardown).
+    setParent(nullptr);
     if (QCPPolarArea* area = polarArea())
     {
         // Cleared first: a slot the removal below runs must not reach this axis through the area
@@ -309,6 +312,10 @@ QCPPolarAxisAngular::~QCPPolarAxisAngular()
         // The systems that map through it go while it still exists.
         area->axisRemoved(this);
     }
+    // A system's slot may have deleted the plot, and the area with it: what is left names neither
+    // (see QCPLayerable::plotGone).
+    if (plotGone())
+        return;
 }
 
 QCPPolarAxisAngular::LabelMode QCPPolarAxisAngular::tickLabelMode() const

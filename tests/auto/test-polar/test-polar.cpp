@@ -253,6 +253,29 @@ void TestPolar::deletingTheAreaMidDragIsSafe()
     QVERIFY(!alive);
 }
 
+// A slot a system's destruction runs may delete the plot while the angular axis dies: the axis must
+// leave the plot's children before that, or the plot's own teardown frees it a second time.
+void TestPolar::aSlotDeletingThePlotWhileTheAngularAxisDiesIsSafe()
+{
+    auto plot = std::make_unique<QCustomPlot>();
+    auto* area = plot->add<QCPPolarArea>(1, 0).get();
+    const auto graph = area->add<QCPPolarGraph>(QVector<double> { 0, 90, 180 },
+                                                QVector<double> { 1, 2, 1 });
+    const auto system = graph->system();
+    QVERIFY(system);
+    QCPPolarAxisAngular* const axis = area->angularAxis().get();
+
+    bool deleted = false;
+    QObject::connect(system.get(), &QObject::destroyed,
+                     [&] {
+                         deleted = true;
+                         plot.reset();
+                     });
+    delete axis;
+    QVERIFY(deleted);
+    QVERIFY(!plot);
+}
+
 void TestPolar::aPolarGraphIsAPlottable()
 {
     QCustomPlot plot;

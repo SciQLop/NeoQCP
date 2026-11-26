@@ -257,7 +257,7 @@ TEARDOWN_EXCLUDED = (
     ),
     (
         "QCPPolarAxisAngular",
-        "no public removal: it dies with its area, as the table notes",
+        "no public removal: it dies with its area, and the polar test deletes it by hand",
     ),
     ("QCPPolarGrid", "its angular axis deletes it"),
     ("QCPLegendItem", "the base of the legend rows: the QCPLegend row clears them"),
