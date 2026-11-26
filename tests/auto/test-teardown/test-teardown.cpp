@@ -1968,6 +1968,24 @@ private:
     QCPBarsGroup* mGroup;
     int& mTaken;
 };
+
+// Stacking a bar above another rewires both bars' neighbours: a dying bar must not be stacked.
+class ProbeStack : public QCPBars
+{
+public:
+    ProbeStack(QCPBars* neighbour, bool& taken) : mNeighbour(neighbour), mTaken(taken) { }
+
+    ~ProbeStack() override
+    {
+        beginTeardown(this);
+        mNeighbour->moveAbove(QCPHandle<QCPBars>(this));
+        mTaken = mNeighbour->barAbove().get() == this || mNeighbour->barBelow().get() == this;
+    }
+
+private:
+    QCPBars* mNeighbour;
+    bool& mTaken;
+};
 } // namespace
 
 // A plottable's mDependents is a list of QObject-tracked pointers, so nothing dangles, but a dying
@@ -2354,6 +2372,25 @@ void TestTeardown::aBarsWhoseTeardownStartedIsNotTakenByItsGroup()
     delete bars;
 
     QCOMPARE(taken, 0);
+    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
+}
+
+// A bar whose teardown has started is leaving the stack it stands in; another bar must not take it
+// as a neighbour, or the restack leaves one live bar pointing at a freed one.
+void TestTeardown::aDyingBarsIsNotStackedOnALiveOne()
+{
+    QCustomPlot plot;
+    const auto live = plot.add<QCPBars>();
+    QVERIFY2(live, "the plot did not take the first bars");
+
+    bool taken = true;
+    ProbeStack* const dying
+        = plot.add(std::unique_ptr<ProbeStack>(new ProbeStack(live.get(), taken))).get();
+    QVERIFY2(dying, "the plot did not take the second bars");
+
+    delete dying;
+
+    QCOMPARE(taken, false);
     QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
 }
 

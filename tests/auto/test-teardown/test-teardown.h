@@ -80,6 +80,7 @@ private slots:
     void aLayerBeingDestroyedTakesNoLayerable();
     void aPlottableGroupBeingDestroyedTakesNoMembers();
     void aBarsWhoseTeardownStartedIsNotTakenByItsGroup();
+    void aDyingBarsIsNotStackedOnALiveOne();
     void aPositionAskedForTheAxesOfADyingAxisIsQuiet();
     void aPlottableAskedForTheSystemOfADyingRectKeepsTheOneItHad();
     void aPositionAskedForTheAreaOfADyingRectKeepsTheOneItHad();
