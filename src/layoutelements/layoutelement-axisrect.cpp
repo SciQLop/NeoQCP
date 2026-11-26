@@ -245,17 +245,11 @@ QCPAxisRect::QCPAxisRect(QCustomPlot* parentPlot, bool setupDefaultAxes)
 QCPAxisRect::~QCPAxisRect()
 {
     beginTeardown(this);
-    // A slot a parent destructor ran may have deleted the plot already: then this rect names none,
-    // and the guarded pointer below is made from what is left of it (see
-    // QCPLayerable::forgetGonePlot).
-    // A plot that was deleted took this rect's parts with it (they are its QObject children), and
-    // its layout with it. That is not the same question as "there is no plot": a rect that never
-    // had one, or one its layout handed out, still owns its parts below. Ask before
-    // forgetGonePlot(), which drops the dead plot.
-    const bool itsPlotWent = plotDied();
+    // A slot a parent destructor ran may have deleted the plot already. That changes nothing here:
+    // the parts below are this rect's own QObject children and are still there, and every step that
+    // needs the plot asks for one and finds none. The dead plot is dropped first, so the guarded
+    // pointer below names only a plot that is still alive.
     forgetGonePlot();
-    if (itsPlotWent)
-        return;
     // A slot that a deletion below runs may delete this rect: it is going already, and the ways of
     // deleting it (its handle, its layout) ask isBeingDestroyed() before they free it again.
     // It may also delete the plot, as the grid's own cell drop allows: every step below that needs
@@ -288,8 +282,9 @@ QCPAxisRect::~QCPAxisRect()
     // two.
     if (!qcp::detail::dropInsetChildren(plot, *this))
     {
-        // The plot went with one of them: what is left of the inset layout still names it, so it is
-        // given none, recursively, before those destructors read it.
+        // A child's teardown deleted the plot, or it was already gone: what is left of the inset
+        // layout still names it, so it is given none, recursively, before those destructors read
+        // it. A rect that never had a plot has nothing to drop, and its children still go below.
         forgetParentPlot(mInsetLayout);
         mParentPlot = nullptr;
     }
