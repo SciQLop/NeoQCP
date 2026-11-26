@@ -170,10 +170,9 @@ QCPLayer::~QCPLayer()
     if (auto* plot = qobject_cast<QCustomPlot*>(mParentPlot); plot && plot->mLayers.contains(this))
         plot->unlistLayer(this);
 
-    // Children still here (the last layer, or the plot destructor) are detached, so they don't try
-    // to reach back to this layer once they get deleted or moved themselves.
-    while (!mChildren.isEmpty())
-        mChildren.last()->setLayerRaw(nullptr); // removes itself from mChildren via removeChild()
+    // Children still here (the last layer, or the plot destructor) are detached and forget this
+    // layer in one pass, so they don't try to reach back to it once it is gone.
+    removeChildren(QSet<QCPLayerable*>(mChildren.begin(), mChildren.end()));
 }
 
 /*!
