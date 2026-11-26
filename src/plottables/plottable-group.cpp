@@ -129,12 +129,13 @@ void QCPPlottableGroup::addMember(const QCPHandle<QCPPlottable>& member)
     QCP_CHECK_OR_RETURN(!member.isUnset(), "no plottable given");
     QCP_CHECK_OR_RETURN(member, "the plottable handle is dead");
     QCPPlottable* const plottable = member.get();
+    // A group whose destructor started detaches its members and is about to be freed, and a
+    // plottable whose own teardown started is leaving every list it is on: neither takes the other,
+    // and the call answers quietly.
+    if (qcp::detail::eitherDying(this, plottable))
+        return;
     QCP_CHECK_OR_RETURN(plottable->parentPlot().get() == mParentPlot,
                         "the plottable is in another plot");
-    // A group whose destructor started detaches its members and is about to be freed: it takes no
-    // member, and the call answers quietly.
-    if (isBeingDestroyed())
-        return;
     if (plottable->mGroup == this)
         return;
     // Taken over before anyone is told: a membersChanged slot may remove the plottable or delete
