@@ -1642,6 +1642,83 @@ void TestTeardown::aDeletionAfterThePlotLetGoLeavesItsOwnerClean()
     }
 }
 
+// A slot run while a rect's axes go may ask it for another axis. The rect is already tearing its
+// parts down, and an axis added then would die in its QObject teardown with the rect no longer able
+// to answer for it: the adder answers quietly and adds nothing.
+void TestTeardown::anAxisAddedToARectBeingDestroyedIsRefused()
+{
+    QCustomPlot plot;
+    QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
+    bool asked = false;
+    bool refused = false;
+    QObject::connect(rect->axis(QCPAxis::atBottom).get()->grid().get(), &QObject::destroyed, rect,
+                     [rect, &asked, &refused]
+                     {
+                         asked = true;
+                         const int before = rect->axisCount(QCPAxis::atTop);
+                         const auto added = rect->addAxis(QCPAxis::atTop);
+                         refused = !added && rect->axisCount(QCPAxis::atTop) == before;
+                     },
+                     Qt::DirectConnection);
+
+    plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect));
+
+    QVERIFY2(asked, "the slot never ran while the rect was being destroyed");
+    QVERIFY2(refused, "the rect accepted an axis while it was being destroyed");
+    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
+}
+
+// setFrame() adds an axis on a side that has none: on a rect being destroyed it must add nothing,
+// though its four setters would otherwise run on axes that are leaving.
+void TestTeardown::aFrameAskedOfARectBeingDestroyedAddsNothing()
+{
+    QCustomPlot plot;
+    QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
+    rect->removeAxis(QCPHandle<QCPAxis>(rect->axis(QCPAxis::atTop)));
+    bool asked = false;
+    bool addedNothing = false;
+    QObject::connect(rect->axis(QCPAxis::atBottom).get()->grid().get(), &QObject::destroyed, rect,
+                     [rect, &asked, &addedNothing]
+                     {
+                         asked = true;
+                         const int before = rect->axisCount(QCPAxis::atTop);
+                         rect->setFrame();
+                         addedNothing = rect->axisCount(QCPAxis::atTop) == before;
+                     },
+                     Qt::DirectConnection);
+
+    plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect));
+
+    QVERIFY2(asked, "the slot never ran while the rect was being destroyed");
+    QVERIFY2(addedNothing, "setFrame() added an axis to a rect being destroyed");
+    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
+}
+
+// The same for a polar area: a radial axis added from a slot its own teardown runs would die in
+// its QObject teardown, with the area no longer able to answer for it.
+void TestTeardown::aRadialAxisAddedToAnAreaBeingDestroyedIsRefused()
+{
+    QCustomPlot plot;
+    QCPPolarArea* const area = plot.add<QCPPolarArea>(1, 0).get();
+    bool asked = false;
+    bool refused = false;
+    QObject::connect(area->radialAxis(0).get(), &QObject::destroyed, area,
+                     [area, &asked, &refused]
+                     {
+                         asked = true;
+                         const int before = area->radialAxisCount();
+                         const auto added = area->addRadialAxis();
+                         refused = !added && area->radialAxisCount() == before;
+                     },
+                     Qt::DirectConnection);
+
+    plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(area));
+
+    QVERIFY2(asked, "the slot never ran while the area was being destroyed");
+    QVERIFY2(refused, "the area accepted a radial axis while it was being destroyed");
+    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
+}
+
 // The system a link detach wakes reports while the source is still being destroyed, and a slot
 // there may delete the axis's rect: the rect is the owner the axis leaves, and it is gone then.
 // Reading it back to unlist the axis is a use after free, which the sanitizer run is what catches;

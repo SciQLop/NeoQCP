@@ -183,6 +183,10 @@ QCPPolarGridOps<QCPPolarGrid> QCPPolarArea::grid() const
 QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(
     const QCPHandle<QCPPolarAxisRadial>& axisHandle)
 {
+    // An area on its way out adds nothing: a slot one of its axes runs may ask, and a new radial
+    // axis would die in the area's QObject teardown, after the area could no longer hand it out.
+    if (isBeingDestroyed())
+        return { };
     QCP_CHECK_OR_RETURN(axisHandle.isUnset() || axisHandle, "the radial axis handle is dead", {});
     QCPPolarAxisRadial* const axis = axisHandle.get();
     if (!axis)

@@ -671,6 +671,10 @@ QCPRatioTransform QCPAxisRect::ratioTransform() const
 */
 qcp::HandleFor<QCPAxis> QCPAxisRect::addAxis(QCPAxis::AxisType type)
 {
+    // A rect on its way out adds nothing: a slot one of its parts runs may ask, and a new axis
+    // would die in the rect's QObject teardown, after the rect could no longer hand it out.
+    if (isBeingDestroyed())
+        return { };
     QCP_CHECK_OR_RETURN(!beingDestroyed(mParentPlot), "the plot is being destroyed", { });
     QCPAxis* newAxis = new QCPAxis(this, type);
     const QCPEmissionScope scope(mParentPlot);
@@ -974,6 +978,9 @@ void QCPAxisRect::zoom(const QRectF& pixelRect, const QList<QCPHandle<QCPAxis>>&
 */
 void QCPAxisRect::setFrame(QCPFrameOptions options)
 {
+    // A rect on its way out adds nothing on a side that has no axis, for the reason addAxis() gives.
+    if (isBeingDestroyed())
+        return;
     QCP_CHECK_OR_RETURN(!beingDestroyed(mParentPlot), "the plot is being destroyed");
     // Four axes get a dozen setters: their signals wait for the scope, a slot may delete one.
     const QCPEmissionScope scope(mParentPlot);

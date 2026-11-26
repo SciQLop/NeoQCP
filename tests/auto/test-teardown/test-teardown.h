@@ -56,6 +56,10 @@ private slots:
     void aDeletionAfterThePlotLetGoLeavesItsOwnerClean_data();
     void aDeletionAfterThePlotLetGoLeavesItsOwnerClean();
 
+    void anAxisAddedToARectBeingDestroyedIsRefused();
+    void aFrameAskedOfARectBeingDestroyedAddsNothing();
+    void aRadialAxisAddedToAnAreaBeingDestroyedIsRefused();
+
     void aSlotThatDeletesTheAxisRectLeavesNothingToUnlist();
 
     void aLayoutWhosePlotDiedDoesNotTidy();
