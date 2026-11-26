@@ -157,8 +157,10 @@ qcp::HandleFor<T> QCPAxisRect::add(const QCPHandle<QCPAxis>& keyHandle,
                                    const QCPHandle<QCPAxis>& valueHandle, Args&&... args)
 {
     using Handle = qcp::HandleFor<T>;
-    // The rect is about to free its axes: a plottable built on them would outlive both.
-    if (isBeingDestroyed())
+    // The rect is about to free its axes, and a plot that is being destroyed frees all of them: a
+    // plottable built on them would outlive both. Asked before the ownership check below, so a
+    // dying plot answers quietly instead of being told the pair is not this rect's.
+    if (isBeingDestroyed() || qcp::detail::goingAway(mParentPlot))
         return Handle { };
     static_assert(std::constructible_from<T, Args...>,
                   "add<T>(args...): T has no constructor taking these arguments");
@@ -175,8 +177,7 @@ qcp::HandleFor<T> QCPAxisRect::add(const QCPHandle<QCPAxis>& keyHandle,
     const QList<QCPAxis*> own = axesRaw();
     QCP_CHECK_OR_RETURN(own.contains(keyHandle.get()) && own.contains(valueHandle.get()),
                         "both axes of a plottable on this rect must belong to it", Handle { });
-    if (qcp::detail::goingAway(mParentPlot))
-        return Handle { };
+    QCP_CHECK_OR_RETURN(mParentPlot, "a plottable needs a plot to join", Handle { });
     QCPCoordinateSystem* system = this->system(keyHandle, valueHandle).get();
     if (!system)
         return Handle { };
@@ -199,10 +200,9 @@ qcp::HandleFor<T> QCPAxisRect::add(Args&&... args)
     using Handle = qcp::HandleFor<T>;
     static_assert(std::constructible_from<T, Args...>,
                   "add<T>(args...): T has no constructor taking these arguments");
-    if (isBeingDestroyed())
+    if (isBeingDestroyed() || qcp::detail::goingAway(mParentPlot))
         return Handle { };
-    if (qcp::detail::goingAway(mParentPlot))
-        return Handle { };
+    QCP_CHECK_OR_RETURN(mParentPlot, "an item needs a plot to join", Handle { });
     // A slot of the item's own (a layerChanged, say) may delete it: deliver those signals once the
     // handle exists, as the plottable form does.
     const QCPEmissionScope scope(mParentPlot);

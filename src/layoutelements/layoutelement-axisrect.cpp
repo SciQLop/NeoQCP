@@ -1194,7 +1194,9 @@ QList<QCPHandle<QCPItem>> QCPAxisRect::ownedItems() const
 */
 QCPColorScaleOps<QCPColorScale> QCPAxisRect::colorScale()
 {
-    if (!mayOwnColorScale() || !mParentPlot || isBeingDestroyed())
+    // A plot that is being destroyed takes no new element: the scale would die with it.
+    if (!mayOwnColorScale() || !mParentPlot || isBeingDestroyed()
+        || qcp::detail::goingAway(mParentPlot))
         return { };
     if (!mColorScale)
     {
@@ -1315,7 +1317,8 @@ void QCPAxisRect::colorScaleUsersChanged()
 */
 void QCPAxisRect::setTitle(const QString& title)
 {
-    if (title == this->title() || !mParentPlot || isBeingDestroyed())
+    if (title == this->title() || !mParentPlot || isBeingDestroyed()
+        || qcp::detail::goingAway(mParentPlot))
         return;
     if (!mTitle)
     {

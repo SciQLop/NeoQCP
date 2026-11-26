@@ -1422,8 +1422,9 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
 {
     const qcp::MisuseSite site(std::source_location::current());
     QCP_CHECK_OR_RETURN(element, "the pointer is empty", {});
-    // Before the checks that read this layout's own state: a dying layout answers quietly.
-    if (refusesWhileDying())
+    // Before the checks that read this layout's own state: a dying layout answers quietly, and so
+    // does the layout of a plot that is being destroyed.
+    if (refusesWhileDying() || qcp::detail::goingAway(mParentPlot))
         return {};
     QCPLayoutElement* const added = element.get();
     // An area belongs to the plot that owns its axes and its systems: taking it into another plot's
@@ -1483,7 +1484,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(std::unique_ptr<QCPLayoutE
 {
     const qcp::MisuseSite site(std::source_location::current());
     QCP_CHECK_OR_RETURN(element, "the pointer is empty", {});
-    if (refusesWhileDying())
+    if (refusesWhileDying() || qcp::detail::goingAway(mParentPlot))
         return {};
     const QPoint cell = nextFreeCell();
     return addElement(cell.x(), cell.y(), std::move(element));
@@ -2537,8 +2538,9 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
 {
     const qcp::MisuseSite site(std::source_location::current());
     QCP_CHECK_OR_RETURN(element, "the pointer is empty", {});
-    // Before the checks that read this layout's own state: a dying layout answers quietly.
-    if (refusesWhileDying())
+    // Before the checks that read this layout's own state: a dying layout answers quietly, and so
+    // does the layout of a plot that is being destroyed.
+    if (refusesWhileDying() || qcp::detail::goingAway(mParentPlot))
         return {};
     QCPLayoutElement* const added = element.get();
     QCP_CHECK_OR_RETURN(
@@ -2573,8 +2575,9 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
 {
     const qcp::MisuseSite site(std::source_location::current());
     QCP_CHECK_OR_RETURN(element, "the pointer is empty", {});
-    // Before the checks that read this layout's own state: a dying layout answers quietly.
-    if (refusesWhileDying())
+    // Before the checks that read this layout's own state: a dying layout answers quietly, and so
+    // does the layout of a plot that is being destroyed.
+    if (refusesWhileDying() || qcp::detail::goingAway(mParentPlot))
         return {};
     QCPLayoutElement* const added = element.get();
     QCP_CHECK_OR_RETURN(
