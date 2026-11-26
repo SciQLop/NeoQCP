@@ -171,11 +171,11 @@ QCPPolarGridOps<QCPPolarGrid> QCPPolarArea::grid() const
 }
 
 /*!
-  Adds a radial axis to this area. A null handle creates one; a radial axis comes from its area, so
-  a non-null \a axisHandle is one this area already holds, and naming it answers empty.
+  Adds a radial axis to this area. A null handle creates one.
 
   Returns an empty handle if this area, the plot, or \a axisHandle itself is being destroyed, and
-  for an axis that is not this area's or already in it.
+  for an axis this area already holds. An axis of another area is reported as misuse: the handle is
+  alive, so nothing quiet is asked of it.
 */
 QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(
     const QCPHandle<QCPPolarAxisRadial>& axisHandle)
@@ -197,8 +197,10 @@ QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(
         mRadialAxes.append(newAxis);
         return QCPPolarAxisRadialOps<QCPPolarAxisRadial>(newAxis);
     }
-    // Only this area builds its radial axes, so a non-null handle is one this area already holds:
-    // the empty handle the documentation promises.
+    // Another area's radial axis stays that area's: this one cannot take it, and silence would hide
+    // a caller that meant an axis of its own. Reported, then answered empty. An axis this area
+    // already holds is no misuse: the empty handle the documentation promises.
+    QCP_CHECK_OR_RETURN(mRadialAxes.contains(axis), "the radial axis belongs to another area", { });
     return { };
 }
 
