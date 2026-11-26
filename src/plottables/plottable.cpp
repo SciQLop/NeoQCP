@@ -1549,14 +1549,13 @@ void QCPPlottable::dropSystem()
 
   A plain delete of a plottable still in its plot: the plot unlists it, which signals (the legend's
   rows, the group). A slot may delete the plot, so everything that reaches the plot happens before
-  the scope delivers, and nothing after it does.
+  the scope delivers, and nothing after it does. The QObject parent is already gone:
+  beginTeardown() cleared it as the destructor's first line.
 */
 void QCPPlottable::leavePlotOnDestruction()
 {
     QCustomPlot* plot = mRegisteredPlot;
     const QCPEmissionScope scope(plot);
-    if (parent() == plot)
-        setParent(nullptr); // the plot's own deletion must not delete this a second time
     plot->plottableDestroyed(this);
     leaveLayerSilently();
 }

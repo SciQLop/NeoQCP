@@ -1619,13 +1619,13 @@ QCPItem::~QCPItem()
 
 /*! \internal
 
-  Takes the dying item out of everything its plot keeps: the QObject children (a slot that deletes
-  the plot must not free it a second time), the item list and the layer. Returns the plot it left,
-  and from then on the item answers to none.
+  Takes the dying item out of everything its plot keeps: the item list and the layer. The QObject
+  parent is already gone - beginTeardown() cleared it as the destructor's first line, so a slot that
+  deletes the plot cannot free this item a second time. Returns the plot it left, and from then on
+  the item answers to none.
 */
 QCustomPlot* QCPItem::leavePlot()
 {
-    setParent(nullptr);
     if (mRegisteredPlot)
         mRegisteredPlot->itemDestroyed(this);
     mRegisteredPlot.clear();
