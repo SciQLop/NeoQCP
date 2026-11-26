@@ -226,7 +226,9 @@
   Creates the angular axis belonging to \a area.
 */
 QCPPolarAxisAngular::QCPPolarAxisAngular(QCPPolarArea* area)
-        : QCPAxisBase(area)
+        // An area whose destructor started takes no new child: the axis is built free-standing,
+        // like the radial one, instead of naming an object about to be freed.
+        : QCPAxisBase(area && area->isBeingDestroyed() ? nullptr : area)
         ,
         // axis base:
         mAngle(-90)
@@ -301,7 +303,9 @@ QCPPolarAxisAngular::QCPPolarAxisAngular(QCPPolarArea* area)
 QCPPolarAxisAngular::~QCPPolarAxisAngular()
 {
     beginTeardown(this);
-    if (QCPPolarArea* area = polarArea())
+    // Only the area's own axis is the area's to forget: one made beside it, or one it never took,
+    // leaves the real mAngularAxis alone.
+    if (QCPPolarArea* area = polarArea(); area && area->mAngularAxis == this)
     {
         // Cleared first: a slot the removal below runs must not reach this axis through the area
         // again, and the area must not free it a second time.
