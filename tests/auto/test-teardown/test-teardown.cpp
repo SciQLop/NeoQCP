@@ -260,8 +260,8 @@ void buildColourMapped(QCustomPlot& plot, Scene& scene)
     };
 }
 
-// Bars report from their own destructor: ~QCPBars lets its bars group go, and barsGroupChanged
-// reaches a slot while the bars are still in the plot (the I2 window).
+// Bars have no dying window of their own: ~QCPBars lets its bars group go, and that
+// barsGroupChanged is blocked at the source (teardown.h), so no slot hears it.
 void buildBars(QCustomPlot& plot, Scene& scene)
 {
     QCPBars* const bars = plot.add<QCPBars>().get();
@@ -279,7 +279,7 @@ void buildBars(QCustomPlot& plot, Scene& scene)
           [&plot, bars] { (void)plot.take(QCPHandle<QCPPlottable>(bars)); } },
         { QStringLiteral("QCustomPlot::clearPlottables"), [&plot] { plot.clearPlottables(); } },
     };
-    scene.onDeath = [bars](Hook& hook) { hook.on(bars, &QCPBars::barsGroupChanged); };
+    scene.onDeath = nullptr;
     scene.removeThroughTheLibrary
         = [&plot, bars] { plot.removePlottable(QCPHandle<QCPPlottable>(bars)); };
     scene.takeOut = plotTake(plot, QCPHandle<QCPPlottable>(bars));
@@ -612,7 +612,7 @@ const std::vector<Row>& teardownRows()
         { QStringLiteral("QCPBars"),
           { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPBarsGroup::remove",
             "QCustomPlot::take", "QCustomPlot::clearPlottables" },
-          true,
+          false,
           [](QCustomPlot& plot, Scene& scene) { buildBars(plot, scene); },
           0u,
           plotlessBars,
@@ -1862,14 +1862,14 @@ void TestTeardown::anInsetAddedToARectBeingDestroyedIsRefused()
 {
     QCustomPlot plot;
     QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
-    const int rectsBefore = int(plot.axisRects().size());
     bool asked = false;
     bool refused = false;
     QObject::connect(
         rect->axis(QCPAxis::atBottom).get()->grid().get(), &QObject::destroyed, rect,
-        [rect, &plot, rectsBefore, &asked, &refused]
+        [rect, &plot, &asked, &refused]
         {
             asked = true;
+            const int rectsBefore = int(plot.axisRects().size());
             const auto inset = rect->addInset(QRectF(0.1, 0.1, 0.5, 0.5));
             refused = !inset && int(plot.axisRects().size()) == rectsBefore;
         },
@@ -1981,7 +1981,8 @@ void TestTeardown::aBarsGroupBeingDestroyedTakesNoMembers()
 }
 
 // A layer being destroyed moves its children off and empties its list, and the deferred
-// layerChanged reaches a slot while the layer is still alive. A layerable put back then would
+// layerChanged reaches a slot while the layer is still alive (removeLayer would flush after the
+// delete instead, which only proves a dead handle is refused). A layerable put back then would
 // name a layer about to be freed.
 void TestTeardown::aLayerBeingDestroyedTakesNoLayerable()
 {
@@ -2008,11 +2009,12 @@ void TestTeardown::aLayerBeingDestroyedTakesNoLayerable()
         },
         Qt::DirectConnection);
 
-    plot.removeLayer(dying);
+    delete dying.get();
 
     QVERIFY2(asked, "the slot never ran while the layer was being destroyed");
     QVERIFY2(refused, "the layer took a layerable while it was being destroyed");
-    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
 }
 
 // A plottable group being destroyed detaches its members, and the legend row it removes goes while

@@ -40,9 +40,15 @@ protected:
     //! Marks the start of this object's destructor and takes it out of its QObject parent. The
     //! first line of every destructor that can run user code: everything after it may run a slot
     //! that deletes the parent, which would free this object again.
+    //!
+    //! The object also stops emitting its own signals: a slot reached from its destructor cannot
+    //! be told about a change it is already undoing. destroyed() is the exception: ~QObject
+    //! unblocks the signals before emitting it (Qt 6.12, qobject.cpp:1062), so an owner still
+    //! hears that the object is gone.
     void beginTeardown(QObject* self)
     {
         mBeingDestroyed = true;
+        self->blockSignals(true);
         self->setParent(nullptr); // never null: every caller passes this, and the lint says so
     }
 

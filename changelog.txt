@@ -59,6 +59,9 @@ Behaviour changes for 2.x users:
   - Items added while clearItems() runs survive it.
   - A tracer whose graph is deleted is hidden; it used to become free.
   - A plot being destroyed refuses to add or remove anything (misuse).
+  - An object being destroyed emits only destroyed(): its destructor blocks its own signals first, so
+        a slot it would have run during teardown is never reached. destroyed() still arrives, because
+        ~QObject unblocks the signals before emitting it.
   - A slot on mousePress or mouseWheel runs after the plot handled the event, so it can no longer steer
         it (setRangeDragAxes from a press slot applies from the next press); do it from an event filter.
   - Input signals, and afterReplot from a replot inside an event handler, arrive at the end of the
