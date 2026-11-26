@@ -17,16 +17,17 @@ Safe to delete from user code (plot, axes and the objects below stay consistent)
   - The plot itself, from the slot of a mouse, wheel or key signal (use deleteLater() from resize, show
         and paint, see below).
 Refused, inert or reported as misuse (debug builds abort, release builds warn and refuse):
-  - Adding anything to a part that is itself being destroyed (a layout, an axis rect, a group, a colour
-        scale): nothing is taken and nothing is reported, and a unique_ptr it was given is deleted. An
-        axis, a grid or a polar part built on a dying owner is free-standing, and the caller owns it.
   - Using a plottable whose axis was removed. Deleting the plot inside a resize, show or paint event.
 Quiet while a destructor runs (no report, nothing stored, an empty handle):
   - A dying object neither takes nor is taken: an attach, link, anchor, member, system, colour scale
         or layer call answers quietly when either end is being destroyed, and nothing of a two-sided
-        link is half done. A plot is such an owner too: nothing is added to or removed from it while
-        it is being destroyed (a child's destroyed() slot, say), take() included, and objects built
-        during teardown are inert.
+        link is half done.
+  - A plot is such an owner too: nothing is added to or removed from it while it is being destroyed
+        (a child's destroyed() slot, say), take() included.
+  - Adding to a part that is itself being destroyed (a layout, an axis rect, a group, a colour scale)
+        stores nothing, and a unique_ptr it was given is deleted. What a teardown builds is inert:
+        an axis or a grid belongs to the owner that makes it, and the polar parts cannot be built by
+        hand, so nothing is left free-standing for the caller.
 
 New headers (included from qcp.h):
   - misuse.h: qcp::reportMisuse and QCP_CHECK, the one way invalid use is reported.

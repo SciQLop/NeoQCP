@@ -460,9 +460,10 @@ public:
     //    arguments after the cell go to the constructor after the plot;
     //  - group: add<QCPBarsGroup>(), add<QCPPlottableGroup>(name).
     // An axis is not built here: axisRect()->addAxis(type) adds it to the rect that owns it.
-    // A refusal (plot being destroyed, no default axes, a taken cell, ...) reports misuse
-    // (qcp::reportMisuse) and returns an empty handle; addGraph() logs with qDebug and returns
-    // nullptr.
+    // A refusal (no default axes, a taken cell, ...) reports misuse (qcp::reportMisuse) and
+    // returns an empty handle; a plot whose destructor started answers quietly with an empty
+    // handle instead, as every attach does (see teardown.h). addGraph() logs with qDebug and
+    // returns nullptr.
     template <typename T, typename... Args>
     qcp::HandleFor<T> add(Args&&... args);
 
@@ -472,16 +473,18 @@ public:
     // to the default axes and adds the legend row as addGraph() does; an item lands in the default
     // axis rect, which binds the positions that name no system and clips the item, and a plot
     // without an axis rect holds it unbound.
-    // An empty pointer, an object that already belongs to a plot, a plot being destroyed or one
-    // whose axes cannot take a plottable: one misuse and an empty handle. A refused add DESTROYS
-    // the object (it was moved in): keep no raw pointer to it.
+    // An empty pointer, an object that already belongs to a plot or a plot whose axes cannot take
+    // a plottable: one misuse and an empty handle. A refused add DESTROYS the object (it was moved
+    // in): keep no raw pointer to it. A plot whose destructor started answers quietly with an
+    // empty handle, and the object is deleted the same way.
     template <typename T>
     qcp::HandleFor<T> add(std::unique_ptr<T> object);
 
     // The inverse of add: removes the object from the plot without deleting it and returns the
     // ownership. It leaves the lists, its legend rows, its plottable group, bars group and stack,
-    // its colour scale, its layer and its axes (set to null); it is unparented. A dead handle, an
-    // object of another plot or a plot being destroyed: one misuse and an empty pointer.
+    // its colour scale, its layer and its axes (set to null); it is unparented. A dead handle or an
+    // object of another plot: one misuse and an empty pointer. A plot or an object whose destructor
+    // started answers quietly with an empty pointer.
     // Plottables, items and polar graphs. Axes and layers have no take: they leave only through
     // remove(), which deletes them. A layout part (axis rect, legend, text element, colour scale)
     // leaves through its layout's take() or takeAt(), which give it away.
