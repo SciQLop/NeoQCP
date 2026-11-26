@@ -3654,3 +3654,233 @@ void TestTeardown::aPlottableAskedForALegendRowWhileItsPlotDiesIsQuiet()
     QVERIFY2(test_misuse::calls.empty(),
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
 }
+
+// A graph's parts are gone once its own destructor has run, even though slots still run from the
+// plottable part of it: every part handle must answer empty instead of reading the L2 bins the
+// graph freed, and only the read that asks again reports.
+void TestTeardown::aDrawnGraphsPartsAreQuietWhileItsBaseDestructorRuns()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    QCPGraph* const graph = plot.add<QCPGraph>().get();
+    QVERIFY(graph);
+    const int count = 200'000;
+    std::vector<double> keys(static_cast<size_t>(count));
+    std::vector<double> values(static_cast<size_t>(count));
+    for (int i = 0; i < count; ++i)
+    {
+        keys[static_cast<size_t>(i)] = i;
+        values[static_cast<size_t>(i)] = std::sin(i * 0.001);
+    }
+    QSignalSpy finished(&graph->pipeline(), &QCPGraphPipeline::finished);
+    plot.xAxis->setRange(0, count - 1);
+    plot.yAxis->setRange(-1, 1);
+    graph->setData(std::move(keys), std::move(values));
+    plot.replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(QTest::qWaitFor([&] { return finished.count() >= 1; }, 30'000));
+    plot.replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY2(graph->drawnDataSource().size() < graph->dataSource().size(),
+             "the test needs the L2 bins");
+
+    QCPPlottableGroup* const group = plot.addPlottableGroup(QStringLiteral("group")).get();
+    QVERIFY(group);
+    group->addMember(QCPHandle<QCPPlottable>(graph));
+    bool asked = false;
+    bool sourceEmpty = false;
+    bool drawnEmpty = false;
+    int rows = -1;
+    bool decoratorAlive = false;
+    QObject::connect(
+        group, &QCPPlottableGroup::membersChanged, group,
+        [graph, &asked, &sourceEmpty, &drawnEmpty, &rows, &decoratorAlive]
+        {
+            if (asked)
+                return;
+            asked = true;
+            sourceEmpty = !graph->dataSource();
+            const auto drawn = graph->drawnDataSource();
+            drawnEmpty = !drawn;
+            rows = drawn.size();
+            decoratorAlive = graph->selectionDecorator().get() != nullptr;
+        },
+        Qt::DirectConnection);
+
+    delete graph;
+
+    QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
+    QVERIFY2(sourceEmpty, "the data source of a graph whose destructor ran still answered");
+    QVERIFY2(drawnEmpty, "the drawn data source of a graph whose destructor ran still answered");
+    QCOMPARE(rows, 0);
+    QVERIFY2(decoratorAlive, "the decorator lives until the plottable's destructor reaches it");
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+}
+
+// A plottable that asks for its legend row while the legend is being destroyed is answered
+// quietly: the legend takes nothing any more, and that is not a misuse.
+void TestTeardown::aPlottableAskedForItsRowWhileTheLegendDiesIsQuiet()
+{
+    QCustomPlot plot;
+    QCPGraph* const waiting = plot.addGraph();
+    QCPGraph* const asking = plot.addGraph();
+    QVERIFY(waiting && asking);
+    asking->setWantsLegend(false);
+    QCOMPARE(plot.legend->itemCount(), 1);
+    const QCPHandle<QCPLegendItem> row = plot.legend->item(0);
+    QVERIFY(row);
+    bool ran = false;
+    bool wants = false;
+    QObject::connect(
+        row.get(), &QObject::destroyed, &plot,
+        [&ran, &wants, asking]
+        {
+            ran = true;
+            asking->setWantsLegend(true);
+            wants = asking->wantsLegend();
+        },
+        Qt::DirectConnection);
+
+    delete plot.legend.get();
+
+    QVERIFY2(ran, "the slot never ran while the legend was being destroyed");
+    QVERIFY2(wants, "a plottable asking a dying legend for its row was not marked as wanting one");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// A member leaving a group while the legend dies gets no row back: the group's restore asks the
+// legend, which refuses quietly, and the detach reports nothing.
+void TestTeardown::aGroupedPlottableLeavesItsGroupWhileTheLegendDiesQuietly()
+{
+    QCustomPlot plot;
+    QCPGraph* const grouped = plot.addGraph();
+    QVERIFY(grouped);
+    QCPPlottableGroup* const group = plot.addPlottableGroup(QStringLiteral("group")).get();
+    QVERIFY(group);
+    group->addMember(QCPHandle<QCPPlottable>(grouped));
+    QCOMPARE(plot.legend->itemCount(), 1);
+    const QCPHandle<QCPLegendItem> row = plot.legend->item(0);
+    QVERIFY(row);
+    bool ran = false;
+    QObject::connect(
+        row.get(), &QObject::destroyed, &plot,
+        [&ran, group, grouped]
+        {
+            ran = true;
+            group->removeMember(QCPHandle<QCPPlottable>(grouped));
+        },
+        Qt::DirectConnection);
+
+    delete plot.legend.get();
+
+    QVERIFY2(ran, "the slot never ran while the legend was being destroyed");
+    QVERIFY2(group->members().isEmpty(), "the member stayed in its group");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// A detach asked of a plottable whose destructor started is answered: leaving takes nothing, so
+// the request is not refused, and the flag follows it.
+void TestTeardown::aDetachAskedOfADyingPlottableIsAnswered()
+{
+    QCustomPlot plot;
+    QCPGraph* const graph = plot.add<QCPGraph>().get();
+    QVERIFY(graph);
+    QCPPlottableGroup* const group = plot.addPlottableGroup(QStringLiteral("group")).get();
+    QVERIFY(group);
+    group->addMember(QCPHandle<QCPPlottable>(graph));
+    graph->setWantsLegend(true);
+    QVERIFY(graph->wantsLegend());
+    bool asked = false;
+    bool detached = false;
+    QObject::connect(
+        group, &QCPPlottableGroup::membersChanged, group,
+        [graph, &asked, &detached]
+        {
+            if (asked)
+                return;
+            asked = true;
+            graph->setWantsLegend(false);
+            detached = !graph->wantsLegend();
+        },
+        Qt::DirectConnection);
+
+    delete graph;
+
+    QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
+    QVERIFY2(detached, "a dying plottable refused to be told it wants no legend row");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// A legend row built for a plottable whose destructor started is refused, whatever kind of row it
+// is: the intervals' own row is no plottable row, and it used to slip past the guard.
+void TestTeardown::aLegendTakesNoRowForADyingIntervals()
+{
+    QCustomPlot plot;
+    QCPIntervals* const intervals = plot.add<QCPIntervals>().get();
+    QVERIFY(intervals);
+    QCOMPARE(plot.legend->itemCount(), 1);
+    QCPPlottableGroup* const group = plot.addPlottableGroup(QStringLiteral("group")).get();
+    QVERIFY(group);
+    group->addMember(QCPHandle<QCPPlottable>(intervals));
+    QCOMPARE(plot.legend->itemCount(), 1);
+    bool asked = false;
+    bool accepted = true;
+    bool freed = false;
+    int before = -1;
+    int after = -1;
+    QObject::connect(
+        group, &QCPPlottableGroup::membersChanged, group,
+        [&asked, &accepted, &freed, &before, &after, &plot, intervals]
+        {
+            if (asked)
+                return;
+            asked = true;
+            auto row = std::make_unique<QCPIntervalsLegendItem>(plot.legend.get(), intervals);
+            const QPointer<QCPIntervalsLegendItem> watch(row.get());
+            before = plot.legend->itemCount();
+            accepted = static_cast<bool>(plot.legend->addItem(std::move(row)));
+            after = plot.legend->itemCount();
+            freed = watch.isNull();
+        },
+        Qt::DirectConnection);
+
+    delete intervals;
+
+    QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
+    QVERIFY2(!accepted, "the legend took a row for a plottable whose destructor ran");
+    QCOMPARE(before, after);
+    QVERIFY2(freed, "the refused row was not freed");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// An alignment group asked for a live element whose plot is being destroyed takes nobody: the
+// element's plot is leaving, so the group is not made (it would watch a dying plot).
+void TestTeardown::anAlignmentGroupOfALiveMemberOfADyingPlotIsNotMade()
+{
+    auto ownedPlot = std::make_unique<QCustomPlot>();
+    QCPAxisRect* const rect = ownedPlot->add<QCPAxisRect>(1, 0).get();
+    QVERIFY2(rect, "the plot did not take a rect");
+    QCPGraph* const graph = ownedPlot->add<QCPGraph>().get();
+    QVERIFY2(graph, "the plot did not take a graph");
+    bool asked = false;
+    bool made = false;
+    QPointer<QCPAlignmentGroup> created;
+    QObject::connect(
+        graph, &QObject::destroyed, ownedPlot.get(),
+        [&asked, &made, &created, rect]
+        {
+            asked = true;
+            created = QCPAlignmentGroup::create({ QCPHandle<QCPLayoutElement>(rect) }, QCP::msLeft);
+            made = !created.isNull();
+        },
+        Qt::DirectConnection);
+
+    ownedPlot.reset();
+
+    QVERIFY2(asked, "the slot never ran while the plot was being destroyed");
+    QVERIFY2(!made, "a group was made of a live element of a dying plot");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}

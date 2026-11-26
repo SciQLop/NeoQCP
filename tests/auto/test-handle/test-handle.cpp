@@ -3859,6 +3859,20 @@ void TestHandle::thePolarAxesTakeHandles()
 
     area->removeRadialAxis(added);
     QCOMPARE(area->radialAxisCount(), axesBefore);
+
+    // Another area's radial axis is alive and not this area's: taking it is reported, and the
+    // handle answers empty like one this area already holds.
+    QCustomPlot otherPlot;
+    otherPlot.plotLayout()->clear();
+    auto* const otherArea = new QCPPolarArea(&otherPlot);
+    QVERIFY(otherPlot.plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(otherArea)));
+    const QCPHandle<QCPPolarAxisRadial> foreign = otherArea->radialAxis();
+    QVERIFY(foreign);
+    QVERIFY(!area->addRadialAxis(foreign));
+    QCOMPARE(gMisuses, 5);
+    QCOMPARE(area->radialAxisCount(), axesBefore);
+    QVERIFY(!area->addRadialAxis(QCPHandle<QCPPolarAxisRadial>(area->radialAxis().get())));
+    QCOMPARE(gMisuses, 5);
 }
 
 void TestHandle::aLegendTakesItemHandles()

@@ -119,6 +119,12 @@ private slots:
     void aRectOfADyingPlotTakesNoPlottable();
     void aLayoutOfADyingPlotTakesNoElement();
     void aPlottableAskedForALegendRowWhileItsPlotDiesIsQuiet();
+    void aDrawnGraphsPartsAreQuietWhileItsBaseDestructorRuns();
+    void aPlottableAskedForItsRowWhileTheLegendDiesIsQuiet();
+    void aGroupedPlottableLeavesItsGroupWhileTheLegendDiesQuietly();
+    void aDetachAskedOfADyingPlottableIsAnswered();
+    void aLegendTakesNoRowForADyingIntervals();
+    void anAlignmentGroupOfALiveMemberOfADyingPlotIsNotMade();
 };
 
 #endif // NEOQCP_TEST_TEARDOWN_H
