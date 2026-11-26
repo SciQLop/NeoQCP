@@ -1453,6 +1453,8 @@ void QCustomPlot::setSelectionRect(const QCPHandle<QCPSelectionRect>& selectionR
 
 void QCustomPlot::setSelectionRectRaw(QCPSelectionRect* selectionRect)
 {
+    if (mBeingDestroyed) // the plot takes nothing while it goes, this rect included
+        return;
     if (selectionRect == mSelectionRect)
         return;
     const QPointer<QCPSelectionRect> previous(mSelectionRect.get());
