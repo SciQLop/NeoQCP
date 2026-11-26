@@ -68,6 +68,7 @@ private slots:
     void aPartAskedOfARectBeingDestroyedAddsNothing();
     void anItemPositionReboundToTheAxesOfARectBeingDestroyedIsQuiet();
     void aDyingDependentJoinsNoList();
+    void aDyingPlottableJoinsNoGroup();
     void aPolarPartIsOnlyMadeByItsArea();
     void aLinkAskedOfADyingAxisIsQuiet();
     void anAnchorAskedOfADyingItemIsQuiet();

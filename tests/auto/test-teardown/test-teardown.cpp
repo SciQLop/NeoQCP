@@ -1986,6 +1986,25 @@ private:
     QCPBars* mNeighbour;
     bool& mTaken;
 };
+
+// A plottable group keeps its members and marks them: a dying plottable must not join one.
+class ProbeMember : public QCPGraph
+{
+public:
+    ProbeMember(QCPPlottableGroup* group, bool& taken) : mGroup(group), mTaken(taken) { }
+
+    ~ProbeMember() override
+    {
+        beginTeardown(this);
+        const int before = int(mGroup->members().size());
+        mGroup->addMember(QCPHandle<QCPPlottable>(this));
+        mTaken = int(mGroup->members().size()) != before;
+    }
+
+private:
+    QCPPlottableGroup* mGroup;
+    bool& mTaken;
+};
 } // namespace
 
 // A plottable's mDependents is a list of QObject-tracked pointers, so nothing dangles, but a dying
@@ -2003,6 +2022,24 @@ void TestTeardown::aDyingDependentJoinsNoList()
 
     QCOMPARE(dependent.updates, 0);
     QVERIFY2(test_misuse::calls.empty(), "a dying dependent was reported");
+}
+
+// A group's member list is what a plottable leaves on its way out. A call that arrives after its
+// teardown started must not put it back: the group would mark and report a plottable that is
+// freeing itself.
+void TestTeardown::aDyingPlottableJoinsNoGroup()
+{
+    QCustomPlot plot;
+    const auto group = plot.addPlottableGroup(QStringLiteral("live"));
+    bool taken = false;
+    QCPGraph* const probe =
+        plot.add(std::unique_ptr<ProbeMember>(new ProbeMember(group.get(), taken))).get();
+    QVERIFY2(probe, "the plot did not take the probe");
+
+    delete probe;
+
+    QCOMPARE(taken, false);
+    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
 }
 
 // A polar area's parts come from the area. The three constructors are private, so nothing can make
