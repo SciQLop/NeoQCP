@@ -197,20 +197,9 @@ QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(
         mRadialAxes.append(newAxis);
         return QCPPolarAxisRadialOps<QCPPolarAxisRadial>(newAxis);
     }
-    if (axis->angularAxis() != mAngularAxis)
-    {
-        qDebug() << Q_FUNC_INFO << "Radial axis isn't associated with this angular axis:"
-                 << reinterpret_cast<quintptr>(axis);
-        return { };
-    }
-    if (mRadialAxes.contains(axis))
-    {
-        qDebug() << Q_FUNC_INFO
-                 << "Radial axis already in list:" << reinterpret_cast<quintptr>(axis);
-        return { };
-    }
-    mRadialAxes.append(axis);
-    return QCPPolarAxisRadialOps<QCPPolarAxisRadial>(axis);
+    // Only this area builds its radial axes, so a non-null handle is one this area already holds:
+    // the empty handle the documentation promises.
+    return { };
 }
 
 /*!
