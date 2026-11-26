@@ -2615,14 +2615,20 @@ void TestTeardown::aCallIntoAPlotBeingDestroyedIsQuiet()
     bool refusedBuild = false;
     bool refusedLayer = false;
     bool refusedGroup = false;
+    bool refusedSelectionRect = false;
     QObject::connect(
         axis->grid().get(), &QObject::destroyed, plot,
-        [plot, &asked, &refusedBuild, &refusedLayer, &refusedGroup]
+        [plot, &asked, &refusedBuild, &refusedLayer, &refusedGroup, &refusedSelectionRect]
         {
             asked = true;
             refusedBuild = !plot->add<QCPGraph>() && !plot->add<QCPBarsGroup>();
             refusedLayer = !plot->addLayer(QStringLiteral("late"));
             refusedGroup = !plot->addPlottableGroup(QStringLiteral("late"));
+            auto* const rect = new QCPSelectionRect(plot);
+            plot->setSelectionRect(QCPHandle<QCPSelectionRect>(rect));
+            refusedSelectionRect = plot->selectionRect().get() != rect;
+            if (refusedSelectionRect) // a refused rect stays the caller's
+                delete rect;
         },
         Qt::DirectConnection);
 
@@ -2632,6 +2638,7 @@ void TestTeardown::aCallIntoAPlotBeingDestroyedIsQuiet()
     QVERIFY2(refusedBuild, "the dying plot built something");
     QVERIFY2(refusedLayer, "the dying plot added a layer");
     QVERIFY2(refusedGroup, "the dying plot added a plottable group");
+    QVERIFY2(refusedSelectionRect, "the dying plot took a selection rect");
     QVERIFY2(test_misuse::calls.empty(),
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
 }
