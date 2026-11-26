@@ -1250,6 +1250,25 @@ const std::vector<Row>& teardownRows()
     return table;
 }
 
+namespace
+{
+//! A grid that counts the tidies it is asked for: the test reads the count, not the cells.
+struct WitnessGrid : QCPLayoutGrid
+{
+    int simplifyCalls = 0;
+
+    //! initializeParentPlot is protected: the witness lends its grid a plot the way a layout join
+    //! does, without owning anything in it.
+    void join(QCustomPlot* plot) { initializeParentPlot(plot); }
+
+    void simplify() override
+    {
+        ++simplifyCalls;
+        QCPLayoutGrid::simplify();
+    }
+};
+} // namespace
+
 // Disconnects what the row connected before the plot goes away: those connections would otherwise
 // reach the slot once the test body is gone.
 struct DisconnectOnExit
@@ -1507,4 +1526,22 @@ void TestTeardown::aDeletionAfterThePlotLetGoLeavesItsOwnerClean()
                   .arg(QString::fromStdString(call.what), QString::fromStdString(call.where));
         QVERIFY2(false, qPrintable(reported));
     }
+}
+
+// "It had a plot, and the plot is gone" is the one case that skips the tidy after a clear: the
+// cells belong to a plot that already took them. A layout that never had a plot still tidies.
+// The grid outlives the plot it was joined to, so the count says which branch ran.
+void TestTeardown::aLayoutWhosePlotDiedDoesNotTidy()
+{
+    WitnessGrid grid;
+    {
+        QCustomPlot plot;
+        grid.join(&plot);
+    }
+    grid.clear();
+    QCOMPARE(grid.simplifyCalls, 0);
+
+    WitnessGrid fresh;
+    fresh.clear();
+    QCOMPARE(fresh.simplifyCalls, 1);
 }

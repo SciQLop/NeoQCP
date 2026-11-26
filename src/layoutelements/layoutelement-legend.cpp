@@ -1167,8 +1167,9 @@ void QCPLegend::removeItem(int index)
     // The item's leaving may signal selectionChanged before the re-wrap: a slot runs at the end,
     // and it may delete the plot, this legend with it. The guarded pointer answers after that, not a
     // member of this object.
-    forgetGonePlot();
+    // "It had a plot" is asked before the dead one is dropped (see QCPLayout::clear).
     const bool hadPlot = mParentPlot != nullptr;
+    forgetGonePlot();
     const QPointer<QCustomPlot> plot(mParentPlot);
     const QCPEmissionScope scope(mParentPlot);
     QCPLegendItem* const ali = itemRaw(index);
@@ -1205,8 +1206,9 @@ void QCPLegend::removeItem(const QCPHandle<QCPLegendItem>& itemHandle)
     // The item's leaving may signal selectionChanged before the re-wrap: a slot runs at the end,
     // and it may delete the plot, this legend with it. The guarded pointer answers after that, not a
     // member of this object.
-    forgetGonePlot();
+    // "It had a plot" is asked before the dead one is dropped (see QCPLayout::clear).
     const bool hadPlot = mParentPlot != nullptr;
+    forgetGonePlot();
     const QPointer<QCustomPlot> plot(mParentPlot);
     const QCPEmissionScope scope(mParentPlot);
     if (!remove(QCPHandle<QCPLayoutElement>(item)))
@@ -1229,8 +1231,9 @@ void QCPLegend::clearItems()
 {
     // A row's destroyed() reaches a slot while this runs, and that slot may delete the plot and this
     // legend with it: the guarded pointer is what answers at the end (see removeItem).
-    forgetGonePlot();
+    // "It had a plot" is asked before the dead one is dropped (see QCPLayout::clear).
     const bool hadPlot = mParentPlot != nullptr;
+    forgetGonePlot();
     const QPointer<QCustomPlot> plot(mParentPlot);
     const QCPEmissionScope scope(mParentPlot);
     for (int i = elementCount() - 1; i >= 0; --i)

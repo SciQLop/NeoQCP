@@ -821,8 +821,11 @@ void QCPLayout::clear()
     // The plot may be gone already (a slot a constructor above ran deleted it), and it may go while
     // this runs, taking this layout and its cells with it: the guarded pointer is what answers
     // then, never a member of an object a slot may have freed.
-    forgetGonePlot();
+    // "It had a plot" is asked before the dead one is dropped: a plot that was deleted before this
+    // call is the case that skips the tidy below, and reading mParentPlot after
+    // forgetGonePlot() would take it for a layout that never had one.
     const bool hadPlot = mParentPlot != nullptr;
+    forgetGonePlot();
     const QPointer<QCustomPlot> plot(mParentPlot);
     const QCPEmissionScope scope(mParentPlot);
     for (int i = elementCount() - 1; i >= 0; --i)

@@ -52,6 +52,8 @@ private slots:
 
     void aDeletionAfterThePlotLetGoLeavesItsOwnerClean_data();
     void aDeletionAfterThePlotLetGoLeavesItsOwnerClean();
+
+    void aLayoutWhosePlotDiedDoesNotTidy();
 };
 
 #endif // NEOQCP_TEST_TEARDOWN_H
