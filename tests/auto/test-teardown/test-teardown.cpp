@@ -82,12 +82,21 @@ struct Scene
     std::function<void(Hook&)> onDeath;
     //! Removes the object the way the library would, for the second run.
     std::function<void()> removeThroughTheLibrary;
-    //! Takes the object out of the plot alive, for the taken-out ending. Empty when no public call
-    //! takes the type out (axes, layers and groups only leave by being deleted).
+    //! Takes the object out of the plot alive, for the taken-out ending. An object the plot only
+    //! deletes is handed out by taking out the owner that holds it (the rect of an axis, the area of
+    //! a radial axis), which afterTheObjectDied then deletes. Empty when no public call takes the
+    //! type out (a layer, a group).
     std::function<QObject*()> takeOut;
     //! What must hold once it is gone, named after the path that ran; an empty string means
     //! "nothing to complain about".
     std::function<QString(const QString& path, bool asked)> complaint;
+    //! The complaint for the taken-out ending, when what was taken out is deleted with the object
+    //! and cannot be asked afterwards. Empty: complaint answers that ending too.
+    std::function<QString(const QString& path, bool asked)> complaintAfterTakeOut;
+    //! Runs once the object is deleted and before the complaint: the owner the taken-out ending
+    //! took out of the plot (an axis rect, a polar area) goes here, since the row built it and the
+    //! test does not hold it.
+    std::function<void()> afterTheObjectDied;
 };
 
 // A scene with no plot in it: the object under test and the owner that held it. The plot-less
@@ -115,6 +124,11 @@ struct Row
     //! Builds the row's object with no plot at all, next to the owner that holds it. Empty for a
     //! type whose constructor takes a plot (a layer, a group).
     std::function<void(OwnerScene&)> buildWithoutAPlot;
+    //! Whether that scene sets ownerIsClean: the object has an owner to answer for it with no plot
+    //! anywhere, and the row runs under aDeletionWithoutAPlotLeavesItsOwnerClean. A row without one
+    //! can only be asked for silence, and runs under aDeletionWithoutAPlotReportsNothing, which
+    //! says so in its name.
+    bool ownerWithoutAPlot = false;
 };
 
 // Every signal the object itself has, except destroyed(): that one runs from ~QObject, when the
@@ -314,10 +328,12 @@ void buildItem(QCustomPlot& plot, Scene& scene, T* item, Anchor anchor)
 }
 
 // An axis: its grid goes first in its destructor, and a slot on the grid's destroyed() finds the
-// axis still listed and going away.
+// axis still listed and going away. Its own rect, so that the taken-out ending can hand out the
+// owner - the plot never lists an axis itself - and delete it once the axis is gone.
 void buildAxis(QCustomPlot& plot, Scene& scene)
 {
-    QCPAxisRect* const rect = plot.axisRect().get();
+    auto takenRect = std::make_shared<std::unique_ptr<QCPLayoutElement>>();
+    QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
     const int before = rect->axisCount(QCPAxis::atTop);
     QCPAxis* const axis = rect->addAxis(QCPAxis::atTop).get();
 
@@ -329,6 +345,11 @@ void buildAxis(QCustomPlot& plot, Scene& scene)
     };
     scene.onDeath = [axis](Hook& hook) { hook.on(axis->grid().get(), &QObject::destroyed); };
     scene.removeThroughTheLibrary = [rect, axis] { rect->removeAxis(QCPHandle<QCPAxis>(axis)); };
+    scene.takeOut = [&plot, rect, axis, takenRect]() -> QObject*
+    {
+        *takenRect = plot.plotLayout()->take(QCPHandle<QCPLayoutElement>(rect));
+        return axis;
+    };
     scene.complaint = [rect, before](const QString&, bool)
     {
         if (rect->axisCount(QCPAxis::atTop) != before)
@@ -337,6 +358,13 @@ void buildAxis(QCustomPlot& plot, Scene& scene)
                 .arg(before);
         return QString();
     };
+    scene.complaintAfterTakeOut = [&plot](const QString&, bool)
+    {
+        if (plot.plotLayout()->hasElement(1, 0))
+            return QStringLiteral("the plot layout still holds the rect at (1, 0)");
+        return QString();
+    };
+    scene.afterTheObjectDied = [takenRect] { takenRect->reset(); };
 }
 
 // A layout part: every way the plot layout can remove or hand it out.
@@ -386,6 +414,41 @@ template <typename T>
 void plotlessPlottable(OwnerScene& scene)
 {
     scene.object = new T;
+}
+
+// Bars in a bars group that never had a plot: the group is the owner that must have let them go
+// (C1's site 4), and it is deleted after them.
+void plotlessBars(OwnerScene& scene)
+{
+    auto* const group = new QCPBarsGroup(nullptr);
+    auto* const bars = new QCPBars;
+    bars->setBarsGroup(QCPHandle<QCPBarsGroup>(group));
+    scene.object = bars;
+    scene.ownerIsClean = [group]
+    {
+        if (!group->bars().isEmpty())
+            return stillListed(QStringLiteral("the bars group"), int(group->bars().size()));
+        return QString();
+    };
+    scene.deleteTheOwner = [group] { delete group; };
+}
+
+// A colour-mapped plottable on a colour scale that never had a plot: ~QCPColorMapped leaves the
+// scale's user list (C1's site 5), next to the scale the caller made.
+template <typename T>
+void plotlessColourMapped(OwnerScene& scene)
+{
+    auto* const scale = new QCPColorScale(nullptr);
+    auto* const plottable = new T;
+    plottable->setColorScale(QCPHandle<QCPColorScale>(scale));
+    scene.object = plottable;
+    scene.ownerIsClean = [scale]
+    {
+        if (!scale->users().isEmpty())
+            return stillListed(QStringLiteral("the colour scale"), int(scale->users().size()));
+        return QString();
+    };
+    scene.deleteTheOwner = [scale] { delete scale; };
 }
 
 // The same for an item: its positions and anchors are its own, no plot made them.
@@ -534,7 +597,7 @@ const std::vector<Row>& teardownRows()
           true,
           [](QCustomPlot& plot, Scene& scene) { buildBars(plot, scene); },
           0u,
-          plotlessPlottable<QCPBars> },
+          plotlessBars, true },
         { QStringLiteral("QCPFinancial"),
           { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPPlottableGroup::removeMember",
             "QCustomPlot::take", "QCustomPlot::clearPlottables" },
@@ -635,7 +698,7 @@ const std::vector<Row>& teardownRows()
               };
           },
           0u,
-          plotlessIntervals},
+          plotlessIntervals, true },
         { QStringLiteral("QCPPolarGraph"),
           { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPPlottableGroup::removeMember",
             "QCustomPlot::take", "QCustomPlot::clearPlottables" },
@@ -662,35 +725,35 @@ const std::vector<Row>& teardownRows()
           false,
           [](QCustomPlot& plot, Scene& scene) { buildColourMapped<QCPGraph>(plot, scene); },
           0u,
-          plotlessPlottable<QCPGraph> },
+          plotlessColourMapped<QCPGraph>, true },
         { QStringLiteral("QCPCurve (a colour scale user)"),
           { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCustomPlot::take",
             "QCustomPlot::clearPlottables" },
           false,
           [](QCustomPlot& plot, Scene& scene) { buildColourMapped<QCPCurve>(plot, scene); },
           0u,
-          plotlessPlottable<QCPCurve> },
+          plotlessColourMapped<QCPCurve>, true },
         { QStringLiteral("QCPColorMap (a colour scale user)"),
           { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCustomPlot::take",
             "QCustomPlot::clearPlottables" },
           false,
           [](QCustomPlot& plot, Scene& scene) { buildColourMapped<QCPColorMap>(plot, scene); },
           0u,
-          plotlessPlottable<QCPColorMap> },
+          plotlessColourMapped<QCPColorMap>, true },
         { QStringLiteral("QCPColorMap2 (a colour scale user)"),
           { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCustomPlot::take",
             "QCustomPlot::clearPlottables" },
           false,
           [](QCustomPlot& plot, Scene& scene) { buildColourMapped<QCPColorMap2>(plot, scene); },
           0u,
-          plotlessPlottable<QCPColorMap2> },
+          plotlessColourMapped<QCPColorMap2>, true },
         { QStringLiteral("QCPHistogram2D (a colour scale user)"),
           { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCustomPlot::take",
             "QCustomPlot::clearPlottables" },
           false,
           [](QCustomPlot& plot, Scene& scene) { buildColourMapped<QCPHistogram2D>(plot, scene); },
           0u,
-          plotlessPlottable<QCPHistogram2D> },
+          plotlessColourMapped<QCPHistogram2D>, true },
         { QStringLiteral("QCPWaterfallGraph (a colour scale user)"),
           { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCustomPlot::take",
             "QCustomPlot::clearPlottables" },
@@ -698,7 +761,7 @@ const std::vector<Row>& teardownRows()
           [](QCustomPlot& plot, Scene& scene)
           { buildColourMapped<QCPWaterfallGraph>(plot, scene); },
           0u,
-          plotlessPlottable<QCPWaterfallGraph> },
+          plotlessColourMapped<QCPWaterfallGraph>, true },
         // ~QCPFillBetween detaches its lines: removeDependent() and QObject::disconnect() reach no
         // slot, so this row cannot show a window and says so. The guard in that destructor is kept
         // for the one rule (see check-old-idioms), not because a slot can run there.
@@ -939,7 +1002,7 @@ const std::vector<Row>& teardownRows()
           true,
           [](QCustomPlot& plot, Scene& scene) { buildAxis(plot, scene); },
           DuringLibraryRemoval | DuringPlotDeletion ,
-          plotlessAxis },
+          plotlessAxis, true },
         // The P1 window: a linked partner reports through its system while the link's source lets
         // go, and that report is deferred to the end of detachLinks, before the source axis leaves
         // its rect. Removing the source there is not a mistake.
@@ -948,7 +1011,8 @@ const std::vector<Row>& teardownRows()
           true,
           [](QCustomPlot& plot, Scene& scene)
           {
-              QCPAxisRect* const rect = plot.axisRect().get();
+              auto takenRect = std::make_shared<std::unique_ptr<QCPLayoutElement>>();
+              QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
               const int before = rect->axisCount(QCPAxis::atBottom);
               QCPAxis* const user = rect->axis(QCPAxis::atBottom).get();
               QCPAxis* const source = rect->addAxis(QCPAxis::atBottom).get();
@@ -977,14 +1041,27 @@ const std::vector<Row>& teardownRows()
                           .arg(before);
                   return QString();
               };
+              scene.takeOut = [&plot, rect, source, takenRect]() -> QObject*
+              {
+                  *takenRect = plot.plotLayout()->take(QCPHandle<QCPLayoutElement>(rect));
+                  return source;
+              };
+              scene.complaintAfterTakeOut = [&plot](const QString&, bool)
+              {
+                  if (plot.plotLayout()->hasElement(1, 0))
+                      return QStringLiteral("the plot layout still holds the rect at (1, 0)");
+                  return QString();
+              };
+              scene.afterTheObjectDied = [takenRect] { takenRect->reset(); };
           },
           0u,
-          plotlessAxis },
+          plotlessAxis, true },
         { QStringLiteral("QCPPolarAxisRadial"),
           { "QCPPolarArea::removeRadialAxis" },
           true,
           [](QCustomPlot& plot, Scene& scene)
           {
+              auto takenArea = std::make_shared<std::unique_ptr<QCPLayoutElement>>();
               auto area = plot.add<QCPPolarArea>(1, 0);
               QCPPolarAxisRadial* const axis = area->radialAxis(0).get();
               // A graph draws through the axis: its system goes as the axis leaves, and the
@@ -1004,9 +1081,23 @@ const std::vector<Row>& teardownRows()
                       return stillListed(QStringLiteral("the area"), area->radialAxisCount());
                   return QString();
               };
+              // The brief's scenario: the area - what the plot holds - is taken out, the axis is
+              // deleted, and the area goes after it, with the plot still alive.
+              scene.takeOut = [&plot, area, axis, takenArea]() -> QObject*
+              {
+                  *takenArea = plot.plotLayout()->take(QCPHandle<QCPLayoutElement>(area.get()));
+                  return axis;
+              };
+              scene.complaintAfterTakeOut = [&plot](const QString&, bool)
+              {
+                  if (plot.plotLayout()->hasElement(1, 0))
+                      return QStringLiteral("the plot layout still holds the area at (1, 0)");
+                  return QString();
+              };
+              scene.afterTheObjectDied = [takenArea] { takenArea->reset(); };
           },
           0u,
-          plotlessRadialAxis },
+          plotlessRadialAxis, true },
         // The angular axis has no removal of its own: QCPHandle<QCPPolarAxisAngular> is not
         // Removable, and no public call takes one. It dies with its area, and the QCPPolarArea row
         // removes the area from a slot its own destruction runs. Not a row in its place: the brief
@@ -1028,7 +1119,7 @@ const std::vector<Row>& teardownRows()
               };
           },
           DuringLibraryRemoval | DuringPlotDeletion ,
-          plotlessAxisRect },
+          plotlessAxisRect, true },
         { QStringLiteral("QCPLegend"),
           { "QCPLayout::remove", "QCPHandle::remove", "QCPLayout::take", "QCPLayout::takeAt",
             "QCPLayout::removeAt", "QCPLayout::clear" },
@@ -1059,7 +1150,7 @@ const std::vector<Row>& teardownRows()
               legend->addItem(std::unique_ptr<QCPLegendItem>(
                   new QCPPlottableLegendItem(legend, graph)));
               plotlessLayoutPart(scene, legend);
-          } },
+           }, true },
         { QStringLiteral("QCPColorScale"),
           { "QCPLayout::remove", "QCPHandle::remove", "QCPLayout::take", "QCPLayout::takeAt",
             "QCPLayout::removeAt", "QCPLayout::clear" },
@@ -1075,7 +1166,7 @@ const std::vector<Row>& teardownRows()
                   = [map](Hook& hook) { hook.on(map, &QCPColorMapped::colorScaleChanged); };
           },
           DuringLibraryRemoval ,
-          plotlessColorScale },
+          plotlessColorScale, true },
         { QStringLiteral("QCPTextElement"),
           { "QCPLayout::remove", "QCPHandle::remove", "QCPLayout::take", "QCPLayout::takeAt",
             "QCPLayout::removeAt", "QCPLayout::clear" },
@@ -1087,7 +1178,8 @@ const std::vector<Row>& teardownRows()
           },
           0u,
           [](OwnerScene& scene)
-          { plotlessLayoutPart(scene, new QCPTextElement(nullptr, QStringLiteral("t"))); } },
+          { plotlessLayoutPart(scene, new QCPTextElement(nullptr, QStringLiteral("t"))); },
+          true },
         { QStringLiteral("QCPLayoutGrid"),
           { "QCPLayout::remove", "QCPHandle::remove", "QCPLayout::take", "QCPLayout::takeAt",
             "QCPLayout::removeAt", "QCPLayout::clear" },
@@ -1114,7 +1206,7 @@ const std::vector<Row>& teardownRows()
               grid->addElement(0, 0, std::unique_ptr<QCPLayoutElement>(
                                          new QCPTextElement(nullptr, QStringLiteral("in"))));
               plotlessLayoutPart(scene, grid);
-          } },
+           }, true },
         { QStringLiteral("QCPLayoutInset"),
           { "QCPLayout::remove", "QCPHandle::remove", "QCPLayout::take", "QCPLayout::takeAt",
             "QCPLayout::removeAt", "QCPLayout::clear" },
@@ -1143,7 +1235,7 @@ const std::vector<Row>& teardownRows()
                                     new QCPTextElement(nullptr, QStringLiteral("in"))),
                                 Qt::AlignCenter);
               plotlessLayoutPart(scene, inset);
-          } },
+           }, true },
         { QStringLiteral("QCPPolarArea"),
           { "QCPLayout::remove", "QCPHandle::remove", "QCPLayout::take", "QCPLayout::takeAt",
             "QCPLayout::removeAt", "QCPLayout::clear" },
@@ -1162,7 +1254,7 @@ const std::vector<Row>& teardownRows()
           },
           DuringLibraryRemoval | DuringPlotDeletion ,
           [](OwnerScene& scene)
-          { plotlessLayoutPart(scene, new QCPPolarArea(nullptr)); } },
+          { plotlessLayoutPart(scene, new QCPPolarArea(nullptr)); }, true },
 
         // owners with no layout above them
         { QStringLiteral("QCPLayer"),
@@ -1442,14 +1534,14 @@ void TestTeardown::aDeletionWithoutAPlotLeavesItsOwnerClean_data()
 
     const std::vector<Row>& table = teardownRows();
     for (int row = 0; row < int(table.size()); ++row)
-        if (table[size_t(row)].buildWithoutAPlot)
+        if (table[size_t(row)].ownerWithoutAPlot)
             QTest::newRow(qPrintable(table[size_t(row)].name)) << row;
 }
 
-// A type that can exist with no plot at all - a plottable made by hand, an axis rect, a polar
-// area, a lane layout's intervals - is deleted with no plot anywhere. Every step of its destructor
-// must find none, the owner it belonged to must have let it go, and deleting that owner afterwards
-// must not read it again.
+// A type that can exist with no plot at all and has an owner that holds it there - bars in a bars
+// group, a plottable on a colour scale, an axis of a rect, a part of a layout - is deleted with no
+// plot anywhere. Every step of its destructor must find none, the owner it belonged to must have
+// let it go, and deleting that owner afterwards must not read it again.
 void TestTeardown::aDeletionWithoutAPlotLeavesItsOwnerClean()
 {
     QFETCH(int, row);
@@ -1458,18 +1550,55 @@ void TestTeardown::aDeletionWithoutAPlotLeavesItsOwnerClean()
     OwnerScene scene;
     spec.buildWithoutAPlot(scene);
     QVERIFY2(scene.object, "the row built nothing to destroy");
+    QVERIFY2(scene.ownerIsClean,
+             "the row says it has an owner with no plot, and builds none to answer for it");
     const QPointer<QObject> object(scene.object);
 
     delete scene.object;
     QVERIFY2(object.isNull(), "the object survived its deletion");
 
-    if (scene.ownerIsClean)
-    {
-        const QString complaint = scene.ownerIsClean();
-        QVERIFY2(complaint.isEmpty(), qPrintable(complaint));
-    }
+    const QString complaint = scene.ownerIsClean();
+    QVERIFY2(complaint.isEmpty(), qPrintable(complaint));
     if (scene.deleteTheOwner)
         scene.deleteTheOwner();
+
+    for (const auto& call : test_misuse::calls)
+    {
+        const QString reported
+            = QStringLiteral("the library reported \"%1\" from %2")
+                  .arg(QString::fromStdString(call.what), QString::fromStdString(call.where));
+        QVERIFY2(false, qPrintable(reported));
+    }
+}
+
+void TestTeardown::aDeletionWithoutAPlotReportsNothing_data()
+{
+    QTest::addColumn<int>("row");
+
+    const std::vector<Row>& table = teardownRows();
+    for (int row = 0; row < int(table.size()); ++row)
+        if (table[size_t(row)].buildWithoutAPlot && !table[size_t(row)].ownerWithoutAPlot)
+            QTest::newRow(qPrintable(table[size_t(row)].name)) << row;
+}
+
+// A type that can exist with no plot, and that nothing holds once it is made: no owner can answer
+// for it, so the only check left is that its destructor reports nothing while it runs. This ending
+// is named for what it checks, and it refuses a row that does have an owner, so that a row cannot
+// count as passing an owner check it never made.
+void TestTeardown::aDeletionWithoutAPlotReportsNothing()
+{
+    QFETCH(int, row);
+
+    const Row& spec = teardownRows()[size_t(row)];
+    OwnerScene scene;
+    spec.buildWithoutAPlot(scene);
+    QVERIFY2(scene.object, "the row built nothing to destroy");
+    QVERIFY2(!scene.ownerIsClean,
+             "the row has an owner with no plot: it belongs to the ending that asks it");
+    const QPointer<QObject> object(scene.object);
+
+    delete scene.object;
+    QVERIFY2(object.isNull(), "the object survived its deletion");
 
     for (const auto& call : test_misuse::calls)
     {
@@ -1490,8 +1619,10 @@ void TestTeardown::aDeletionAfterThePlotLetGoLeavesItsOwnerClean_data()
 }
 
 // The plot takes the object out of every list it keeps of it and hands it back whole: deleting it
-// then must not read the plot, and the plot's own deletion after it must be clean. A type the plot
-// only deletes (an axis, a layer, a group) has no such removal and says so.
+// then must not read the plot, and the plot's own deletion after it must be clean. An axis and a
+// radial axis have no removal of their own: the row takes out the owner the plot does hold (its
+// rect, its polar area), deletes the object, and lets the owner go after it. A type the plot only
+// deletes (a layer, a group) has no such removal and says so.
 void TestTeardown::aDeletionAfterThePlotLetGoLeavesItsOwnerClean()
 {
     QFETCH(int, row);
@@ -1512,10 +1643,16 @@ void TestTeardown::aDeletionAfterThePlotLetGoLeavesItsOwnerClean()
     delete takenOut;
     QVERIFY2(object.isNull(), "the object survived its deletion");
 
-    if (scene.complaint)
+    // The owner that was taken out goes with the object, after it, and cannot be asked afterwards:
+    // the row says what must hold for that ending instead.
+    if (scene.afterTheObjectDied)
+        scene.afterTheObjectDied();
+    const auto& complaint
+        = scene.complaintAfterTakeOut ? scene.complaintAfterTakeOut : scene.complaint;
+    if (complaint)
     {
-        const QString complaint = scene.complaint(QStringLiteral("QCustomPlot::take"), false);
-        QVERIFY2(complaint.isEmpty(), qPrintable(complaint));
+        const QString said = complaint(QStringLiteral("QCustomPlot::take"), false);
+        QVERIFY2(said.isEmpty(), qPrintable(said));
     }
     ownedPlot.reset();
 

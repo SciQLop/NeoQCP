@@ -50,6 +50,9 @@ private slots:
     void aDeletionWithoutAPlotLeavesItsOwnerClean_data();
     void aDeletionWithoutAPlotLeavesItsOwnerClean();
 
+    void aDeletionWithoutAPlotReportsNothing_data();
+    void aDeletionWithoutAPlotReportsNothing();
+
     void aDeletionAfterThePlotLetGoLeavesItsOwnerClean_data();
     void aDeletionAfterThePlotLetGoLeavesItsOwnerClean();
 
