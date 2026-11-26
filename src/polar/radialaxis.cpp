@@ -299,6 +299,9 @@
 
   Usually it isn't necessary to instantiate radial axes directly, because you can let the polar area
   create them for you with \ref QCPPolarArea::addRadialAxis.
+
+  An \a area whose destructor has started takes no new child: the axis is built free-standing, is
+  no child of anything, and the caller owns it.
 */
 QCPPolarAxisRadial::QCPPolarAxisRadial(QCPPolarArea* area)
         // An area whose destructor started takes no new child: the axis is built free-standing,

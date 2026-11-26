@@ -21,6 +21,11 @@
   parent, whose own teardown would otherwise free this object a second time while its destructor is
   still running. A type covered by that table shares this flag: it does not keep one of its own.
 
+  Two answers meet in a setter. An argument the library cannot use -- an unset or dead handle, an
+  element of another plot, a taken cell -- is misuse and is reported, whether or not the target is
+  dying: the explicit checks run first. The target's own teardown is asked after them, and answers
+  quietly.
+
   take() is the one removal that still reports while the plot's own teardown runs: it hands the
   object out whole, which a dying plot cannot do, so the misuse is real and is reported (see
   QCustomPlot::take).
@@ -42,9 +47,9 @@ protected:
     //! that deletes the parent, which would free this object again.
     //!
     //! The object also stops emitting its own signals: a slot reached from its destructor cannot
-    //! be told about a change it is already undoing. destroyed() is the exception: ~QObject
-    //! unblocks the signals before emitting it (Qt 6.12, qobject.cpp:1062), so an owner still
-    //! hears that the object is gone.
+    //! be told about a change it is already undoing. destroyed() is the exception: ~QObject sets
+    //! blockSig back to 0 at its top, before it emits anything, so an owner still hears that the
+    //! object is gone.
     void beginTeardown(QObject* self)
     {
         mBeingDestroyed = true;

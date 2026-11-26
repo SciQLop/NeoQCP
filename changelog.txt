@@ -19,6 +19,9 @@ Safe to delete from user code (plot, axes and the objects below stay consistent)
 Refused, inert or reported as misuse (debug builds abort, release builds warn and refuse):
   - Adding or removing anything while the plot is being destroyed (for example from a child's destroyed()
         slot). Objects built during teardown are inert.
+  - Adding anything to a part that is itself being destroyed (a layout, an axis rect, a group, a colour
+        scale): nothing is taken and nothing is reported, and a unique_ptr it was given is deleted. An
+        axis, a grid or a polar part built on a dying owner is free-standing, and the caller owns it.
   - Using a plottable whose axis was removed. Deleting the plot inside a resize, show or paint event.
 
 New headers (included from qcp.h):
@@ -58,7 +61,8 @@ Behaviour changes for 2.x users:
   - Debug builds abort at the next draw when a plottable's axis was removed; 2.x printed a debug message.
   - Items added while clearItems() runs survive it.
   - A tracer whose graph is deleted is hidden; it used to become free.
-  - A plot being destroyed refuses to add or remove anything (misuse).
+  - A plot being destroyed refuses to add or remove anything (misuse). A part being destroyed answers
+        both quietly, as a removal asked for it does.
   - An object being destroyed emits only destroyed(): its destructor blocks its own signals first, so
         a slot it would have run during teardown is never reached. destroyed() still arrives, because
         ~QObject unblocks the signals before emitting it.
