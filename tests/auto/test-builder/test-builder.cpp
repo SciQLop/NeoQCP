@@ -307,7 +307,7 @@ void TestBuilder::addRefusedDuringTeardown()
     delete plot;
 
     QVERIFY(refused);
-    QCOMPARE(gMisuses, 1);
+    QCOMPARE(gMisuses, 0); // quiet: the plot being destroyed takes nothing
 }
 
 void TestBuilder::addRefusedWithoutAxisRect()
@@ -811,6 +811,9 @@ void TestBuilder::takeDuringTeardown()
             [plot, second, &refused] { refused = plot->take(second) == nullptr; });
     delete plot;
     QVERIFY(refused);
+    // The plot deletes its plottables last first, so the second is already freed: the handle is
+    // dead, which is an argument misuse. The plot's own teardown is not reported: take() answers
+    // null quietly for it.
     QCOMPARE(gMisuses, 1);
 }
 
@@ -995,7 +998,7 @@ void TestBuilder::addPlottableDuringTeardownIsRefused()
             { refused = !plot->add(std::make_unique<QCPGraph>()); });
     delete plot;
     QVERIFY(refused);
-    QCOMPARE(gMisuses, 1);
+    QCOMPARE(gMisuses, 0); // quiet: the plot being destroyed takes nothing
 }
 
 void TestBuilder::anItemWithoutAxisRectJoinsUnbound()

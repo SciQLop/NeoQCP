@@ -67,9 +67,7 @@ private slots:
     void anInsetAddedToARectBeingDestroyedIsRefused();
     void aPartAskedOfARectBeingDestroyedAddsNothing();
     void anItemPositionReboundToTheAxesOfARectBeingDestroyedIsQuiet();
-    void aPolarPartMadeOnAnAreaBeingDestroyedAttachesNothing();
-    void aPolarAngularAxisMadeOnAnAreaBeingDestroyedAttachesNothing();
-    void aStrayAngularAxisLeavesTheRealOneInPlace();
+    void aPolarPartIsOnlyMadeByItsArea();
     void aLinkAskedOfADyingAxisIsQuiet();
     void anAnchorAskedOfADyingItemIsQuiet();
     void anAlignmentGroupGivenADyingMemberTakesNothing();

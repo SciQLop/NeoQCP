@@ -74,7 +74,6 @@ private slots:
     void newAxisRectDuringTeardown();
     void newColorScaleDuringTeardown();
     void aLooseColourScaleDiesWhileThePlotIsWhole();
-    void anExtraPolarGridDiesWhileItsAreaIsWhole();
 
 private:
     void draw();

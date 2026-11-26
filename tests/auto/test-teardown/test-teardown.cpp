@@ -6,6 +6,7 @@
 #include <concepts>
 #include <functional>
 #include <memory>
+#include <type_traits>
 #include <vector>
 
 /*
@@ -1928,33 +1929,24 @@ void TestTeardown::aPartAskedOfARectBeingDestroyedAddsNothing()
     QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
 }
 
-// The constructors are the last way in: made on an area being destroyed, a radial axis and a grid
-// would become its children and die in its QObject teardown, when it can no longer answer for
-// them. They attach to nothing instead: the caller owns what it made.
-void TestTeardown::aPolarPartMadeOnAnAreaBeingDestroyedAttachesNothing()
+// A polar area's parts come from the area. The three constructors are private, so nothing can make
+// a second angular axis, a second grid, or a radial axis beside the area's own: the call that used
+// to leave a stray naming a freed area no longer compiles.
+void TestTeardown::aPolarPartIsOnlyMadeByItsArea()
 {
+    QVERIFY2((!std::is_constructible_v<QCPPolarAxisAngular, QCPPolarArea*>),
+             "an angular axis can be made beside the area's own");
+    QVERIFY2((!std::is_constructible_v<QCPPolarAxisRadial, QCPPolarArea*>),
+             "a radial axis can be made without the area taking it");
+    QVERIFY2((!std::is_constructible_v<QCPPolarGrid, QCPPolarArea*>),
+             "a grid can be made beside the area's own");
+
     QCustomPlot plot;
     QCPPolarArea* const area = plot.add<QCPPolarArea>(1, 0).get();
-    bool asked = false;
-    bool attached = false;
-    QObject::connect(
-        area->grid().get(), &QObject::destroyed, area,
-        [area, &asked, &attached]
-        {
-            asked = true;
-            auto* const axis = new QCPPolarAxisRadial(area);
-            auto* const grid = new QCPPolarGrid(area);
-            attached = axis->parent() != nullptr || grid->parent() != nullptr;
-            delete axis;
-            delete grid;
-        },
-        Qt::DirectConnection);
-
-    plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(area));
-
-    QVERIFY2(asked, "the slot never ran while the area was being destroyed");
-    QVERIFY2(!attached, "a polar part became a child of the area being destroyed");
-    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
+    QVERIFY2(area->angularAxis() && area->grid(), "the area did not make its own parts");
+    const auto axis = area->addRadialAxis();
+    QVERIFY2(axis && area->radialAxes().contains(axis), "the area did not take the radial axis");
+    QVERIFY2(test_misuse::calls.empty(), "the library reported something");
 }
 
 // A bars group being destroyed clears its members, and the deferred barsGroupChanged reaches a
@@ -2028,8 +2020,8 @@ void TestTeardown::aLayerBeingDestroyedTakesNoLayerable()
 }
 
 // A plottable group being destroyed detaches its members, and the legend row it removes goes while
-// the group is still alive. A member added then would name a group about to be freed.
-// A group being destroyed takes no member: it holds them raw, so a member added from a slot its
+// the group is still alive, so a slot on that row runs while the group is still alive. A group
+// being destroyed takes no member: it holds them raw, so a member added from a slot its
 // teardown runs would be listed in a group about to be freed. The hook is the group's legend row,
 // whose destructor runs before the group takes its member snapshot: the refusal is what this test
 // proves, and the legend must end without a stray group row.
@@ -2074,8 +2066,8 @@ void TestTeardown::aPlottableGroupBeingDestroyedTakesNoMembers()
 }
 
 // A dying area still answers for the systems it already made: a position rebinding to the same
-// pair finds it. A pair it would have to create is refused by the adder before the position
-// reports, so the slot is quiet either way. The item the rect removes is what runs the slot.
+// pair finds it. A position asked for a pair of a rect being destroyed is refused before the rect
+// is asked anything, so the slot is quiet either way. The item the rect removes runs the slot.
 void TestTeardown::anItemPositionReboundToTheAxesOfARectBeingDestroyedIsQuiet()
 {
     QCustomPlot plot;
@@ -2108,47 +2100,6 @@ void TestTeardown::anItemPositionReboundToTheAxesOfARectBeingDestroyedIsQuiet()
     QVERIFY2(stillFound, "the dying rect no longer found the system it made");
     QVERIFY2(keptItsAxes, "the position rebound to the axes of a rect being destroyed");
     QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
-}
-
-// The angular axis is built like the radial one: made on an area being destroyed it must attach to
-// nothing, or the plot deletes it after the area it names is freed.
-void TestTeardown::aPolarAngularAxisMadeOnAnAreaBeingDestroyedAttachesNothing()
-{
-    QCustomPlot plot;
-    QCPPolarArea* const area = plot.add<QCPPolarArea>(1, 0).get();
-    bool asked = false;
-    bool attached = false;
-    QObject::connect(
-        area->grid().get(), &QObject::destroyed, area,
-        [area, &asked, &attached]
-        {
-            asked = true;
-            auto* const axis = new QCPPolarAxisAngular(area);
-            attached = axis->parent() != nullptr;
-            delete axis;
-        },
-        Qt::DirectConnection);
-
-    plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(area));
-
-    QVERIFY2(asked, "the slot never ran while the area was being destroyed");
-    QVERIFY2(!attached, "an angular axis became a child of the area being destroyed");
-    QVERIFY2(test_misuse::calls.empty(), "the library reported something");
-}
-
-// A free-standing angular axis made on a live area is the caller's: deleting it must leave the
-// area's own angular axis in place.
-void TestTeardown::aStrayAngularAxisLeavesTheRealOneInPlace()
-{
-    QCustomPlot plot;
-    QCPPolarArea* const area = plot.add<QCPPolarArea>(1, 0).get();
-    const auto real = area->angularAxis();
-    QVERIFY2(real, "the area has no angular axis");
-    auto* const stray = new QCPPolarAxisAngular(area);
-    delete stray;
-    QVERIFY2(area->angularAxis().get() == real.get(),
-             "a stray angular axis cleared the area's own");
-    QVERIFY2(test_misuse::calls.empty(), "the library reported something");
 }
 
 // The system of a follower reports while its source axis lets go, and a slot there may link the
@@ -2407,8 +2358,10 @@ void TestTeardown::aPositionAskedForTheAxesOfADyingAxisIsQuiet()
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
 }
 
-// A rect being destroyed still has the systems it made, and a plottable asked to join one would
-// hold a system that dies with the rect. It keeps the one it had.
+// A rect being destroyed still has the systems it made while its inset layout goes, and a plottable
+// asked to join one would hold a system that dies with the rect. It keeps the one it had. (The hook
+// is the inset layout, which goes before the axes unlist their systems, as an axis grid goes after:
+// that later handle is already dead, which is an argument misuse and reports.)
 void TestTeardown::aPlottableAskedForTheSystemOfADyingRectKeepsTheOneItHad()
 {
     QCustomPlot plot;
@@ -2422,8 +2375,9 @@ void TestTeardown::aPlottableAskedForTheSystemOfADyingRectKeepsTheOneItHad()
     QVERIFY2(mine && mine.get() != theirs.get(), "the graph already uses the rect's system");
     bool asked = false;
     bool keptItsOwn = false;
+    QVERIFY2(rect->insetLayout(), "the rect has no inset layout to hook");
     QObject::connect(
-        top->grid().get(), &QObject::destroyed, &plot,
+        rect->insetLayout().get(), &QObject::destroyed, &plot,
         [graph, theirs, mine, &asked, &keptItsOwn]
         {
             asked = true;

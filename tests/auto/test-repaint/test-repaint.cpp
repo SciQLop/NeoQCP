@@ -1312,9 +1312,7 @@ const QVector<RemainingCase>& remainingCases()
         { "polarGrid.setAngularPen",
           [](QCustomPlot& plot) -> QObject*
           {
-              auto* area = new QCPPolarArea(&plot);
-              auto* grid = new QCPPolarGrid(area);
-              return grid;
+              return (new QCPPolarArea(&plot))->grid().get();
           },
           [](QObject* o)
           { static_cast<QCPPolarGrid*>(o)->setAngularPen(QPen(Qt::darkGreen, 3)); } },
