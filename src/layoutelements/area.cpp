@@ -212,7 +212,7 @@ void QCPArea::axisRemoved(const QCPAxisBase* axis)
         mSystems.removeOne(system);
     pruneSystems();
     // Nothing below reads this area: deleting a system reaches a slot, and that slot may delete the
-    // plot, which deletes this area while its own method runs (see QCPLayerable::plotGone).
+    // plot, which deletes this area while its own method runs (see QCPLayerable::forgetGonePlot).
     for (const QPointer<QCPCoordinateSystem>& system : std::as_const(dying))
     {
         if (!system)

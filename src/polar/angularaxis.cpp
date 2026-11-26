@@ -310,9 +310,8 @@ QCPPolarAxisAngular::~QCPPolarAxisAngular()
         area->axisRemoved(this);
     }
     // A system's slot may have deleted the plot, and the area with it: what is left names neither
-    // (see QCPLayerable::plotGone).
-    if (plotGone())
-        return;
+    // (see QCPLayerable::forgetGonePlot).
+    forgetGonePlot();
 }
 
 QCPPolarAxisAngular::LabelMode QCPPolarAxisAngular::tickLabelMode() const

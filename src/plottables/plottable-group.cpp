@@ -69,7 +69,7 @@ QCPPlottableGroup::~QCPPlottableGroup()
 {
     beginTeardown(this);
     // The row below reaches a slot that may delete the plot: a guarded pointer is what tells, and
-    // the group is no layerable, so it keeps its own (see QCPLayerable::plotGone).
+    // the group is no layerable, so it keeps its own (see QCPLayerable::forgetGonePlot).
     const QPointer<QCustomPlot> plot(mParentPlot);
     mParentPlot->mPlottableGroups.removeOne(this);
     if (mLegendRow && mLegendRow->parentLegend())

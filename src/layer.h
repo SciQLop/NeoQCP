@@ -404,10 +404,10 @@ protected:
     void emitLayerChanged();
     //! Leaves the layer without a signal: for a destructor, where nothing may listen any more.
     void leaveLayerSilently();
-    //! Whether the plot this object names has gone: its own teardown deletes it, and a slot a
-    //! destructor ran may delete it too. Gives this object no plot and no layer then, both of which
-    //! the plot owned, so no step after this one reads freed memory. Always false while it lives.
-    [[nodiscard]] bool plotGone();
+    //! Drops the plot and the layer this object names when the plot has been deleted: its own
+    //! teardown deletes it, and a slot a destructor ran may delete it too. Both were the plot's, so
+    //! no step after this one reads freed memory. A no-op while the plot lives.
+    void forgetGonePlot();
     void applyAntialiasingHint(QCPPainter* painter, bool localAntialiased,
                                QCP::AntialiasedElement overrideElement) const;
 
@@ -421,8 +421,8 @@ private:
 
     Q_DISABLE_COPY_MOVE(QCPLayerable)
 
-    //! The plot as a guarded pointer, so plotGone() can tell that it was deleted. Follows
-    //! mParentPlot: null while this object has no plot.
+    //! The plot as a guarded pointer, so forgetGonePlot() can tell that it was deleted. Only asked
+    //! while mParentPlot is set: a path that clears mParentPlot leaves this one as it was.
     QPointer<QObject> mPlotWatch;
 
     friend class QCustomPlot;

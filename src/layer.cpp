@@ -919,26 +919,26 @@ QCPLayerable::~QCPLayerable()
 {
     beginTeardown(this);
     // The plot may be gone already: its layer went with it, and reading that memory is what a
-    // dying layerable would do last (see plotGone).
-    if (plotGone())
+    // dying layerable would do last (see forgetGonePlot).
+    forgetGonePlot();
+    if (!mParentPlot)
         return; // its layer went with the plot
     leaveLayerSilently();
 }
 
 /*! \internal
 
-  Whether the plot this object names has gone. A destructor runs slots, and one of them may delete
-  the plot: every step after it that needs the plot asks this first, and the answer gives this
-  object no plot and no layer, so nothing reads the freed plot or the layer it owned (see
-  QCPTeardown).
+  Drops the plot and the layer this object names when the plot has been deleted. A destructor runs
+  slots, and one of them may delete the plot: every step after it that needs the plot calls this
+  first, which gives this object no plot and no layer, so nothing reads the freed plot or the layer
+  it owned (see QCPTeardown).
 */
-bool QCPLayerable::plotGone()
+void QCPLayerable::forgetGonePlot()
 {
     if (!mParentPlot || mPlotWatch)
-        return false;
+        return;
     mParentPlot = nullptr;
     mLayer = nullptr;
-    return true;
 }
 
 void QCPLayerable::leaveLayerSilently()

@@ -821,7 +821,7 @@ void QCPLayout::clear()
     // The plot may be gone already (a slot a constructor above ran deleted it), and it may go while
     // this runs, taking this layout and its cells with it: the guarded pointer is what answers
     // then, never a member of an object a slot may have freed.
-    (void)plotGone();
+    forgetGonePlot();
     const bool hadPlot = mParentPlot != nullptr;
     const QPointer<QCustomPlot> plot(mParentPlot);
     const QCPEmissionScope scope(mParentPlot);
@@ -993,8 +993,9 @@ bool QCPLayout::release(QCPLayoutElement* element)
     // The plot keeps what no layout holds: an element between two cells is never an orphan. A
     // dying element is the exception: the plot's own teardown would free it a second time. So is a
     // layout whose plot a slot just deleted, this detach running in a destructor (see
-    // QCPLayerable::plotGone).
-    const bool noPlot = element->isBeingDestroyed() || plotGone();
+    // QCPLayerable::forgetGonePlot).
+    forgetGonePlot();
+    const bool noPlot = element->isBeingDestroyed() || !mParentPlot;
     released->setParent(noPlot ? nullptr : mParentPlot);
     elementLeft(released);
     return true;

@@ -748,12 +748,12 @@ QCPAxis::~QCPAxis()
     // Before the parts the link's users would reach through: a detach refreshes and dirties them.
     detachLinks();
     // A slot detachLinks() ran may have deleted the plot: its grid layer and the rect went with it,
-    // and there is nothing left to unlist (see QCPLayerable::plotGone).
-    if (!plotGone())
+    // and there is nothing left to unlist (see QCPLayerable::forgetGonePlot).
+    forgetGonePlot();
+    if (mParentPlot)
     {
-        if (mParentPlot)
-            if (auto* grl = mParentPlot->gridRhiLayerIfExists())
-                grl->unregisterAxis(this);
+        if (auto* grl = mParentPlot->gridRhiLayerIfExists())
+            grl->unregisterAxis(this);
         // removeAxis() unlists before it deletes, so only an axis still on its rect leaves it here.
         if (QCPAxisRect* rect = axisRect(); rect && rect->axesRaw().contains(this))
             QCP_CHECK(rect->unlistAxis(this), "the axis cannot leave the rect it belongs to");

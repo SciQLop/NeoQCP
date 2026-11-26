@@ -246,20 +246,16 @@ QCPAxisRect::~QCPAxisRect()
 {
     beginTeardown(this);
     // A slot a parent destructor ran may have deleted the plot already: then this rect names none,
-    // and the guarded pointer below is made from what is left of it (see QCPLayerable::plotGone).
-    if (plotGone())
+    // and the guarded pointer below is made from what is left of it (see
+    // QCPLayerable::forgetGonePlot).
+    forgetGonePlot();
+    if (!mParentPlot)
         return;
     // A slot that a deletion below runs may delete this rect: it is going already, and the ways of
     // deleting it (its handle, its layout) ask isBeingDestroyed() before they free it again.
     // It may also delete the plot, as the grid's own cell drop allows: every step below that needs
     // the plot is inert once it is gone, and a null parent plot is what says so.
     const QPointer<QCustomPlot> plot(mParentPlot);
-    const auto plotGone = [this, &plot]
-    {
-        if (!plot)
-            mParentPlot = nullptr;
-        return !plot;
-    };
     // Out of its layout and the plot's children: a slot that the scope below runs may delete the
     // plot, which would delete this rect a second time.
     if (qobject_cast<QCustomPlot*>(mParentPlot))
@@ -291,11 +287,11 @@ QCPAxisRect::~QCPAxisRect()
         mParentPlot = nullptr;
     }
     destroyInsetLayout();
-    plotGone();
+    forgetGonePlot();
     // The rect owns what is drawn in it: a plottable or an item left behind would draw into a frame
     // whose area is gone. The sweep refuses to run without a plot of its own.
     removeDrawables();
-    plotGone();
+    forgetGonePlot();
     // The rect owns its scale: it goes with the rect, and its users detach (they emit inside the
     // scope above).
     if (mColorScale)
@@ -305,14 +301,15 @@ QCPAxisRect::~QCPAxisRect()
         delete scale;
         mColorScale = nullptr;
     }
-    plotGone();
+    forgetGonePlot();
     delete mTitle.data();
-    plotGone();
+    forgetGonePlot();
     // Only a live plot can take objects off the layers it no longer has; a gone one took them with
     // it.
-    if (!plotGone())
+    forgetGonePlot();
+    if (mParentPlot)
         removeOwnLayers();
-    plotGone();
+    forgetGonePlot();
 
     // The axes go one at a time too: a slot run by one of their destructors may delete the plot,
     // and an axis that still names a freed plot reads it when it goes.
@@ -320,7 +317,8 @@ QCPAxisRect::~QCPAxisRect()
     {
         if (!axis)
             continue;
-        if (plotGone())
+        forgetGonePlot();
+        if (!mParentPlot)
             axis->mParentPlot = nullptr;
         removeAxis(QCPHandle<QCPAxis>(axis.data()));
     }

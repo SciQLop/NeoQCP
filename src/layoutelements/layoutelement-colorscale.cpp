@@ -199,8 +199,9 @@ QCPColorScale::~QCPColorScale()
         if (user)
             user->detachColorScale();
     // A user's detachColorScale() reaches a slot, which may delete the plot: the bar went with it,
-    // and the rect that holds this scale too (see QCPLayerable::plotGone).
-    if (plotGone())
+    // and the rect that holds this scale too (see QCPLayerable::forgetGonePlot).
+    forgetGonePlot();
+    if (!mParentPlot)
         return;
     delete mAxisRect;
     if (owner)

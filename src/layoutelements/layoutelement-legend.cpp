@@ -676,7 +676,8 @@ QCPLegend::~QCPLegend()
     // A row's or the title's slot may have deleted the plot: it kept no list to tell. The cast also
     // makes sure this isn't called from QObject dtor when QCustomPlot is already destructed (happens
     // when the legend is not in any layout and thus QObject-child of QCustomPlot).
-    if (!plotGone() && qobject_cast<QCustomPlot*>(mParentPlot))
+    forgetGonePlot();
+    if (mParentPlot && qobject_cast<QCustomPlot*>(mParentPlot))
         mParentPlot->legendRemoved(this);
 }
 
@@ -1166,7 +1167,7 @@ void QCPLegend::removeItem(int index)
     // The item's leaving may signal selectionChanged before the re-wrap: a slot runs at the end,
     // and it may delete the plot, this legend with it. The guarded pointer answers after that, not a
     // member of this object.
-    (void)plotGone();
+    forgetGonePlot();
     const bool hadPlot = mParentPlot != nullptr;
     const QPointer<QCustomPlot> plot(mParentPlot);
     const QCPEmissionScope scope(mParentPlot);
@@ -1204,7 +1205,7 @@ void QCPLegend::removeItem(const QCPHandle<QCPLegendItem>& itemHandle)
     // The item's leaving may signal selectionChanged before the re-wrap: a slot runs at the end,
     // and it may delete the plot, this legend with it. The guarded pointer answers after that, not a
     // member of this object.
-    (void)plotGone();
+    forgetGonePlot();
     const bool hadPlot = mParentPlot != nullptr;
     const QPointer<QCustomPlot> plot(mParentPlot);
     const QCPEmissionScope scope(mParentPlot);
@@ -1228,7 +1229,7 @@ void QCPLegend::clearItems()
 {
     // A row's destroyed() reaches a slot while this runs, and that slot may delete the plot and this
     // legend with it: the guarded pointer is what answers at the end (see removeItem).
-    (void)plotGone();
+    forgetGonePlot();
     const bool hadPlot = mParentPlot != nullptr;
     const QPointer<QCustomPlot> plot(mParentPlot);
     const QCPEmissionScope scope(mParentPlot);

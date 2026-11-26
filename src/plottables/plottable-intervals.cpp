@@ -221,8 +221,9 @@ QCPIntervals::~QCPIntervals()
     beginTeardown(this);
     delete mLabelLayer; // the plot owns it, so leaving does not take it
     // The layer's deletion reaches a slot, which may delete the plot: the layout it names went with
-    // it (see QCPLayerable::plotGone).
-    if (!plotGone() && mLayout)
+    // it (see QCPLayerable::forgetGonePlot).
+    forgetGonePlot();
+    if (mParentPlot && mLayout)
         mLayout->removeLaneRows(this);
 }
 
