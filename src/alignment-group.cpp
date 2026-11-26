@@ -99,11 +99,18 @@ QCPAlignmentGroup::create(const QList<QCPHandle<QCPLayoutElement>>& members, QCP
     for (const QCPHandle<QCPLayoutElement>& member : members)
         QCP_CHECK_OR_RETURN(member.isUnset() || member, "an element handle is dead", {});
     // The plot a member needs is asked before any member joins: a live one without a plot is
-    // reported here, and the group it would have left keeps every member that could join.
+    // reported here, and the group it would have left keeps every member that could join. A member
+    // of a plot that is going away is skipped like one already leaving: the plot is taking its
+    // elements, so a group made now would hold one only to lose it.
     for (const QCPHandle<QCPLayoutElement>& member : members)
-        if (!qcp::detail::goingAway(member.get()))
-            QCP_CHECK_OR_RETURN(member && member->parentPlot(),
-                                "an alignment group's members need a plot", {});
+    {
+        if (qcp::detail::goingAway(member.get()))
+            continue;
+        if (member && qcp::detail::goingAway(member->parentPlot().get()))
+            continue;
+        QCP_CHECK_OR_RETURN(member && member->parentPlot(),
+                            "an alignment group's members need a plot", {});
+    }
     QPointer<QCPAlignmentGroup> group(new QCPAlignmentGroup(sides));
     for (const QCPHandle<QCPLayoutElement>& member : members)
     {
@@ -130,8 +137,11 @@ void QCPAlignmentGroup::add(const QCPHandle<QCPLayoutElement>& element)
     QCP_CHECK_OR_RETURN(element, "the element handle is dead", );
     // A member whose destructor started is leaving every group it holds: it joins none again, and
     // nothing is reported, as a removal asked for during teardown. The group's own teardown is
-    // answered the same way, so neither end takes the other.
-    if (qcp::detail::eitherDying(this, element.get()))
+    // answered the same way, so neither end takes the other. A live member of a dying plot is
+    // answered quietly too: that plot is taking its elements, so a group made now would hold one
+    // only to lose it.
+    if (qcp::detail::eitherDying(this, element.get())
+        || qcp::detail::goingAway(element->parentPlot().get()))
         return;
     QCP_CHECK_OR_RETURN(element->parentPlot(), "an alignment group's members need a plot", );
     for (QCP::MarginSide side : everySide)
