@@ -1152,11 +1152,11 @@ void QCPPlottable::emitSelectionChanged()
 */
 QCPPlottableInterface1DOps QCPPlottable::interface1D()
 {
-    // Asked again on every access: the interface is one of the plottable's own bases, so the cast
-    // answers it while the object is whole and nothing once its destructor has taken it apart.
+    // Asked again on every access: the plottable itself says whether it has the interface, so the
+    // answer follows what its destructor has taken apart.
     return QCPPlottableInterface1DOps(
-        this, [](const QCPPlottable& plottable) -> QCPPlottableInterface1D* {
-            return dynamic_cast<QCPPlottableInterface1D*>(const_cast<QCPPlottable*>(&plottable));
+        this, [](const QCPPlottable& plottable) {
+            return const_cast<QCPPlottable&>(plottable).doInterface1D();
         });
 }
 
