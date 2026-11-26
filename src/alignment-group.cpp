@@ -98,8 +98,12 @@ QCPAlignmentGroup::create(const QList<QCPHandle<QCPLayoutElement>>& members, QCP
                         "an alignment group aligns at least one side", {});
     for (const QCPHandle<QCPLayoutElement>& member : members)
         QCP_CHECK_OR_RETURN(member.isUnset() || member, "an element handle is dead", {});
-    // The plot a member needs is add()'s check, and it runs after add()'s dying refusal: a member
-    // whose destructor started is refused quietly, and only a live one is told it has no plot.
+    // The plot a member needs is asked before any member joins: a live one without a plot is
+    // reported here, and the group it would have left keeps every member that could join.
+    for (const QCPHandle<QCPLayoutElement>& member : members)
+        if (!qcp::detail::goingAway(member.get()))
+            QCP_CHECK_OR_RETURN(member && member->parentPlot(),
+                                "an alignment group's members need a plot", {});
     QPointer<QCPAlignmentGroup> group(new QCPAlignmentGroup(sides));
     for (const QCPHandle<QCPLayoutElement>& member : members)
     {
