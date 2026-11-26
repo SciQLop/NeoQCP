@@ -664,7 +664,7 @@ void QCPGrid::drawSubGridLines(QCPPainter* painter) const
   create them manually and then inject them also via \ref QCPAxisRect::addAxis.
 */
 QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
-        : QCPAxisBase(parent, orientation(type))
+        : QCPAxisBase(parent && parent->isBeingDestroyed() ? nullptr : parent, orientation(type))
         ,
         // axis base:
         mAxisType(type)
@@ -713,7 +713,8 @@ QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
     // Opt out with setLabelRenderer(nullptr); plain labels are unaffected
     // either way, since a renderer only diverts text with a `$...$` span.
     mLabelRenderer = &QCPLabelRenderer::defaultRenderer();
-    setParent(parent);
+    // A rect being destroyed deletes its children: an axis made on it stays free-standing.
+    setParent(parent && parent->isBeingDestroyed() ? nullptr : parent);
     mGrid->setVisible(false);
     setAntialiased(false);
     // The axis is on that layer already, but it goes back in front of the grid.
@@ -772,7 +773,7 @@ QCPAxis::~QCPAxis()
 */
 QCPGridOps<QCPGrid> QCPAxis::grid() const
 {
-    if (!mGrid && !(mParentPlot && mParentPlot->isBeingDestroyed()))
+    if (!mGrid && !isBeingDestroyed() && !(mParentPlot && mParentPlot->isBeingDestroyed()))
     {
         mGrid = new QCPGrid(const_cast<QCPAxis*>(this));
         mGrid->setVisible(false);
