@@ -1480,6 +1480,11 @@ void QCPPlottable::setWantsLegend(bool wants)
 {
     if (mWantsLegend == wants)
         return;
+    // A dying plottable joins no legend, and says nothing: a group's membersChanged, run from its
+    // destructor, asks for the row back, and the refusal is the answer rather than a misuse. Nor
+    // does one whose plot is being destroyed, whose legend takes no new row either.
+    if (qcp::detail::goingAway(this) || qcp::detail::goingAway(mParentPlot))
+        return;
     // The legend's rows signal before this one: a slot of theirs may delete this plottable.
     const QCPEmissionScope scope(mParentPlot);
     update();

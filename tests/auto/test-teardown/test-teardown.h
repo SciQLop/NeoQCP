@@ -118,6 +118,7 @@ private slots:
     void aDyingItemTakesNoFrame();
     void aRectOfADyingPlotTakesNoPlottable();
     void aLayoutOfADyingPlotTakesNoElement();
+    void aPlottableAskedForALegendRowWhileItsPlotDiesIsQuiet();
 };
 
 #endif // NEOQCP_TEST_TEARDOWN_H

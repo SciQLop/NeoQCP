@@ -3627,3 +3627,30 @@ void TestTeardown::aLayoutOfADyingPlotTakesNoElement()
     QVERIFY2(test_misuse::calls.empty(),
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
 }
+
+// A graph whose plot is being destroyed is told nothing when it asks for its legend row: the plot
+// takes no new row, and that refusal is the answer rather than a misuse.
+void TestTeardown::aPlottableAskedForALegendRowWhileItsPlotDiesIsQuiet()
+{
+    auto plot = std::make_unique<QCustomPlot>();
+    QCPGraph* const asked = plot->addGraph();
+    QCPGraph* const last = plot->addGraph();
+    QVERIFY2(asked && last, "the plot did not take two graphs");
+    asked->setWantsLegend(false);
+    QCOMPARE(plot->legend->itemCount(), 1);
+    bool ran = false;
+    QObject::connect(
+        last, &QObject::destroyed, plot.get(),
+        [&ran, asked]
+        {
+            ran = true;
+            asked->setWantsLegend(true);
+        },
+        Qt::DirectConnection);
+
+    plot.reset();
+
+    QVERIFY2(ran, "the slot never ran while the plot was being destroyed");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
