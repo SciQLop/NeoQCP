@@ -111,6 +111,10 @@ void QCPAlignmentGroup::add(const QCPHandle<QCPLayoutElement>& element)
 {
     QCP_CHECK_OR_RETURN(!element.isUnset(), "no element given", );
     QCP_CHECK_OR_RETURN(element, "the element handle is dead", );
+    // A member whose destructor started is leaving every group it holds: it joins none again, and
+    // nothing is reported, as a removal asked for during teardown.
+    if (element->isBeingDestroyed())
+        return;
     QCP_CHECK_OR_RETURN(element->parentPlot(), "an alignment group's members need a plot", );
     for (QCP::MarginSide side : everySide)
     {
