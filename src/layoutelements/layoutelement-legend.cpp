@@ -1105,6 +1105,12 @@ bool QCPLegend::hasItemWithPlottable(const QCPHandle<QCPPlottable>& plottable) c
 QCPHandle<QCPLegendItem> QCPLegend::addItem(std::unique_ptr<QCPLegendItem> item)
 {
     QCP_CHECK_OR_RETURN(item, "the pointer is empty", {});
+    // A row for a plottable that is going away would outlive it: its destruction has already been
+    // announced, so nothing would ever remove the row. Refused quietly, like every attach to a
+    // dying object.
+    if (auto* row = dynamic_cast<QCPPlottableLegendItem*>(item.get());
+        row && qcp::detail::goingAway(row->plottableRaw()))
+        return { };
     // The grid's signals wait until the item knows its legend: a slot sees it whole, and may
     // delete the legend.
     const QCPEmissionScope scope(mParentPlot);

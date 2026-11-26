@@ -207,7 +207,10 @@ void QCPPlottableGroup::detach(QCPPlottable* plottable, bool restoreRow)
     disconnect(plottable, nullptr, this, nullptr);
     mMembers.removeAll(plottable);
     plottable->mGroup = nullptr;
-    if (restoreRow && plottable->mRowOnLeave && mParentPlot && mParentPlot->legend)
+    // A plot that is being destroyed takes no new row, and that refusal is the answer rather than a
+    // misuse: this group is being torn down with its plot, and no row outlives it to read.
+    if (restoreRow && plottable->mRowOnLeave && mParentPlot && mParentPlot->legend
+        && !qcp::detail::goingAway(mParentPlot))
         QCP_CHECK(plottable->addToLegend(), "the plottable cannot get its legend row back");
 }
 
