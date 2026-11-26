@@ -1461,25 +1461,30 @@ void TestQCPAxisRect::addInsetRefusesBadRatios()
     }
     QCOMPARE(plot.axisRects().size(), before);
 
-    // A rect whose plot is being torn down makes nothing either.
+    // A rect whose plot is being torn down makes nothing either. A rect being destroyed answers
+    // quietly (test-teardown holds that case); a rect of that plot that still lives reports it.
     auto* doomed = new QCustomPlot;
     doomed->resize(400, 300);
-    QCPAxisRect* rect = doomed->axisRect().get();
-    QCPAxis* axis = rect->xAxis();
+    const QPointer<QCPAxisRect> first = doomed->axisRect().get();
+    const QPointer<QCPAxisRect> second = doomed->add<QCPAxisRect>(1, 0).get();
     QObject collector;
     bool refused = false;
     int reported = 0;
-    QObject::connect(axis, &QObject::destroyed, &collector,
-                     [&]
-                     {
-                         gMisuses = 0;
-                         refused = !rect->addInset(QRectF(0.1, 0.1, 0.2, 0.2));
-                         reported = gMisuses;
-                     });
+    const auto askALiveRect = [&]
+    {
+        QCPAxisRect* const live = first && !first->isBeingDestroyed() ? first.get() : second.get();
+        if (!live || live->isBeingDestroyed())
+            return;
+        gMisuses = 0;
+        refused = !live->addInset(QRectF(0.1, 0.1, 0.2, 0.2));
+        reported = gMisuses;
+    };
+    QObject::connect(first->xAxis(), &QObject::destroyed, &collector, askALiveRect);
+    QObject::connect(second->xAxis(), &QObject::destroyed, &collector, askALiveRect);
     delete doomed;
     qcp::setMisuseHandler(previous);
-    QVERIFY2(refused, "an inset needs a live rect");
-    QVERIFY2(reported == 0, "a rect being destroyed refuses an inset quietly");
+    QVERIFY2(refused, "an inset needs a rect of a live plot");
+    QCOMPARE(reported, 1);
 }
 
 
