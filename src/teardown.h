@@ -43,8 +43,7 @@ protected:
     void beginTeardown(QObject* self)
     {
         mBeingDestroyed = true;
-        if (self)
-            self->setParent(nullptr);
+        self->setParent(nullptr); // never null: every caller passes this, and the lint says so
     }
 
 private:

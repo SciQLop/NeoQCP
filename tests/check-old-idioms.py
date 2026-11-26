@@ -476,25 +476,47 @@ def declared_defaults(text, start):
     return dict(re.findall(r"(\w+)\s*=\s*(QCP\w+)", head[opening:closing]))
 
 
+def base_names(declared):
+    """The names a base clause names, one per base: the access specifier is optional, and a
+    template argument is not a base of its own."""
+    names = []
+    depth = 0
+    part = ""
+    for char in declared + ",":
+        if char == "<":
+            depth += 1
+        elif char == ">":
+            depth -= 1
+        if char == "," and depth == 0:
+            head = part.split("<", 1)[0]
+            words = re.findall(r"\w+", head)
+            if words:
+                names.append(words[-1])
+            part = ""
+        else:
+            part += char
+    return names
+
+
 def bases_in(text):
-    """{class: bases} for the classes \a text declares: a template parameter counts as the base it
-    defaults to."""
+    """{class: bases} for the classes \a text declares, struct or class: a template parameter
+    counts as the base it defaults to."""
     bases = {}
+    # A base clause ends at the brace, never past a semicolon: a forward declaration is not a
+    # class with a base, and the next declaration's brace is not its own.
     for match in re.finditer(
-        r"class\s+(?:QCP_LIB_DECL\s+)?((?:\w+::)*\w+)\s*(?:final\s*)?:\s*([^{]*?)\{",
+        r"(?:class|struct)\s+(?:QCP_LIB_DECL\s+)?((?:\w+::)*\w+)\s*(?:final\s*)?:\s*([^;{}]*?)\{",
         text,
         re.S,
     ):
+        if match.group(1).split("::")[-1] in ("public", "protected", "private"):
+            continue
         declared = match.group(2)
         defaults = declared_defaults(text, match.start())
-        found = re.findall(
-            r"(?:public|protected|private)\s+(?:virtual\s+)?(QCP\w+)",
-            declared,
-        )
-        found += [
-            defaults[name]
-            for name in re.findall(r"(?:public|protected|private)\s+(?:virtual\s+)?(\w+)", declared)
-            if name in defaults
+        found = [
+            defaults.get(name, name)
+            for name in base_names(declared)
+            if name in defaults or name.startswith("QCP")
         ]
         if found:
             bases[match.group(1).split("::")[-1]] = found
@@ -502,10 +524,14 @@ def bases_in(text):
 
 
 def class_bases(root):
+    """The headers say what a class derives from; a class that only a .cpp declares is added
+    too, and a .cpp definition never replaces a header's answer."""
     bases = {}
-    for pattern in ("*.h", "*.cpp"):
-        for path in sorted((root / "src").rglob(pattern)):
-            bases.update(bases_in(path.read_text()))
+    for path in sorted((root / "src").rglob("*.h")):
+        bases.update(bases_in(path.read_text()))
+    for path in sorted((root / "src").rglob("*.cpp")):
+        for name, parents in bases_in(path.read_text()).items():
+            bases.setdefault(name, parents)
     return bases
 
 
@@ -545,7 +571,8 @@ def class_bodies(masked):
     A class written in a .cpp counts too: QCPIntervals::LabelLayer is a layerable like any other.
     """
     for match in re.finditer(
-        r"\bclass\s+(?:QCP_LIB_DECL\s+)?((?:\w+::)*\w+)\s*(?:final\s*)?(?:\s*:[^{]*?)?\{",
+        r"\b(?:class|struct)\s+(?:QCP_LIB_DECL\s+)?((?:\w+::)*\w+)\s*(?:final\s*)?"
+        r"(?:\s*:[^{]*?)?\{",
         masked,
     ):
         name = match.group(1).split("::")[-1]
@@ -571,7 +598,12 @@ def destructors_in(text, family):
         # starts after the last newline: a template header on the line above is not part of it.
         head = masked[max(0, match.start() - 300) : match.start()]
         head = head[head.rfind("\n") + 1 :]
-        plain = re.sub(r"<[^<>]*>", "", head)
+        plain = head
+        while True:
+            stripped = re.sub(r"<[^<>]*>", "", plain)
+            if stripped == plain:
+                break
+            plain = stripped
         names = re.findall(r"\w+", plain)
         if not names or names[-1] != cls:
             continue
@@ -582,7 +614,7 @@ def destructors_in(text, family):
         closing = body_end(masked, opening)
         if closing is None:
             continue
-        start = match.start() - len(head) + len(head) - len(head.lstrip())
+        start = match.start() - len(head.lstrip())
         found.append((start, cls, closing))
     for cls, opening, closing in class_bodies(masked):
         if cls not in family:
