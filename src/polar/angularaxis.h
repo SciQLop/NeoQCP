@@ -90,7 +90,7 @@ public:
 
 private:
     friend class QCPPolarArea;
-    QCPPolarAxisAngular(QCPPolarArea* area);
+    explicit QCPPolarAxisAngular(QCPPolarArea* area);
 
 public:
     // Out of line: it unlists from the area, whose definition needs this class complete.

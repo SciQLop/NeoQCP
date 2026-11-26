@@ -137,7 +137,9 @@ QCPPolarGrid::QCPPolarGrid(QCPPolarArea* area)
 QCPPolarGrid::~QCPPolarGrid()
 {
     beginTeardown(this);
-    if (mArea && mArea->mGrid == this)
+    // The area makes its grid and holds it until the area dies: the check is the area's, not
+    // whether this grid happens to be the one it lists.
+    if (mArea)
         mArea->mGrid = nullptr;
 }
 

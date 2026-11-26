@@ -184,7 +184,7 @@ namespace
 {
 bool beingDestroyed(const QCustomPlot* plot)
 {
-    return plot && plot->isBeingDestroyed();
+    return qcp::detail::goingAway(plot);
 }
 } // namespace
 
@@ -492,7 +492,7 @@ void QCPAxisRect::removeDrawables()
     // items and plottables; a bulk removal on the plot would make it linear if a rect ever holds
     // hundreds of them.
     const QPointer<QCustomPlot> plot(mParentPlot);
-    if (!plot || plot->isBeingDestroyed())
+    if (!plot || qcp::detail::goingAway(plot.data()))
         return;
     // Both listings while the plot is certainly alive: a slot a removal runs may take it, and the
     // listings themselves read the plot's own lists.
@@ -502,7 +502,7 @@ void QCPAxisRect::removeDrawables()
     {
         if (!plottable)
             continue;
-        if (!plot || plot->isBeingDestroyed()) // a destroyed slot took the plot
+        if (!plot || qcp::detail::goingAway(plot.data())) // a destroyed slot took the plot
             return;
         plot->removePlottable(plottable);
     }
@@ -510,7 +510,7 @@ void QCPAxisRect::removeDrawables()
     {
         if (!item)
             continue;
-        if (!plot || plot->isBeingDestroyed())
+        if (!plot || qcp::detail::goingAway(plot.data()))
             return;
         plot->removeItem(item);
     }
@@ -763,7 +763,7 @@ void QCPAxisRect::removeAxis(const QCPHandle<QCPAxis>& axis)
     QCPAxis* const removed = axis.get();
     // A plain delete of the axis reaches this from a slot it runs, the axis still listed: it is
     // already on its way out, and deleting it again would free it twice.
-    if (removed->isBeingDestroyed())
+    if (qcp::detail::goingAway(removed))
         return;
     // The next axis's offsetChanged waits until this one is deleted: a slot may delete the plot,
     // and with it this rect.
@@ -796,7 +796,7 @@ bool QCPAxisRect::unlistAxis(QCPAxis* axis)
     // Not from ~QObject of a plot already destroyed (a rect in no layout is its QObject child).
     // Nothing may be dirtied or re-laid out once the plot is going away.
     QCustomPlot* plot = qobject_cast<QCustomPlot*>(parentPlot());
-    const bool alive = plot && !plot->isBeingDestroyed();
+    const bool alive = plot && !qcp::detail::goingAway(plot);
     // don't access axis->axisType(): axis may be an invalid pointer, so go through all the lists
     for (auto it = mAxes.begin(); it != mAxes.end(); ++it)
     {
@@ -982,7 +982,8 @@ void QCPAxisRect::zoom(const QRectF& pixelRect, const QList<QCPHandle<QCPAxis>>&
 */
 void QCPAxisRect::setFrame(QCPFrameOptions options)
 {
-    // A rect on its way out adds nothing on a side that has no axis, for the reason addAxis() gives.
+    // A rect on its way out adds nothing on a side that has no axis, for the reason addAxis()
+    // gives.
     if (isBeingDestroyed())
         return;
     if (beingDestroyed(mParentPlot))
@@ -1388,11 +1389,13 @@ QCPAxisRectOps<QCPAxisRect> QCPAxisRect::addInset(const QRectF& axisRatio)
     // that has nowhere to go, and the answer is quiet like every other teardown refusal.
     if (isBeingDestroyed())
         return { };
-    // An inset needs a live plot to be made in, and a rect that has none (made without one, or
-    // forgotten by the one being destroyed) answers quietly: something being destroyed takes
-    // nothing, its own parts included.
-    if (!mParentPlot || mParentPlot->isBeingDestroyed())
+    // An inset needs a live plot to be made in. A plot being destroyed takes nothing, its own parts
+    // included, and answers quietly; a rect that has no plot at all (made without one, or forgotten
+    // by the one being destroyed) is a caller holding a rect it can no longer use, and is told so.
+    if (qcp::detail::goingAway(mParentPlot))
         return { };
+    QCP_CHECK_OR_RETURN(mParentPlot, "an inset needs a rect of a live plot",
+                        QCPAxisRectOps<QCPAxisRect> { });
     const bool finite = std::isfinite(axisRatio.x()) && std::isfinite(axisRatio.y())
         && std::isfinite(axisRatio.width()) && std::isfinite(axisRatio.height());
     QCP_CHECK_OR_RETURN(finite && axisRatio.width() > 0 && axisRatio.height() > 0,
@@ -1507,7 +1510,7 @@ QCPLayer* QCPAxisRect::decorationLayer() const
 */
 void QCPAxisRect::removeOwnLayers()
 {
-    if (!mParentPlot || mParentPlot->isBeingDestroyed())
+    if (!mParentPlot || qcp::detail::goingAway(mParentPlot))
         return;
     if (mOwnLayers.data)
         // The plot's own layers may be gone: a user who removed "main" or "annotations" gets the

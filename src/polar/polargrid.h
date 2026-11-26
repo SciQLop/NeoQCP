@@ -81,7 +81,7 @@ public:
 
 private:
     friend class QCPPolarArea;
-    QCPPolarGrid(QCPPolarArea* area);
+    explicit QCPPolarGrid(QCPPolarArea* area);
 
 public:
     // Out of line: it unlists from the area, whose definition needs this class complete.

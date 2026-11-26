@@ -40,7 +40,7 @@ concept LayoutPart = std::derived_from<T, QCPLayoutElement>;
 //! a slot one of its children's teardown runs may build something.
 inline bool plotIsUsable(const QCustomPlot& plot)
 {
-    return !plot.isBeingDestroyed();
+    return !qcp::detail::goingAway(&plot);
 }
 
 // A cell at most one row and one column past the grid: the grid grows by that much, no more.
@@ -166,12 +166,16 @@ qcp::HandleFor<T> QCPAxisRect::add(const QCPHandle<QCPAxis>& keyHandle,
     QCP_CHECK_OR_RETURN(!valueHandle.isUnset(), "no value axis given", Handle { });
     QCP_CHECK_OR_RETURN(keyHandle, "the key axis handle is dead", Handle { });
     QCP_CHECK_OR_RETURN(valueHandle, "the value axis handle is dead", Handle { });
+    // An axis whose destructor started has already left this rect's list, and the rect is freeing
+    // what hangs on it: the pair is refused quietly, before the ownership check reads it.
+    if (qcp::detail::eitherDying(keyHandle.get(), valueHandle.get()))
+        return Handle { };
     // The pair must be this rect's: another rect's axes would put the plottable in another area,
     // and half of this rect's arguments would be ignored.
     const QList<QCPAxis*> own = axesRaw();
     QCP_CHECK_OR_RETURN(own.contains(keyHandle.get()) && own.contains(valueHandle.get()),
                         "both axes of a plottable on this rect must belong to it", Handle { });
-    if (mParentPlot->isBeingDestroyed())
+    if (qcp::detail::goingAway(mParentPlot))
         return Handle { };
     QCPCoordinateSystem* system = this->system(keyHandle, valueHandle).get();
     if (!system)
@@ -197,7 +201,7 @@ qcp::HandleFor<T> QCPAxisRect::add(Args&&... args)
                   "add<T>(args...): T has no constructor taking these arguments");
     if (isBeingDestroyed())
         return Handle { };
-    if (mParentPlot->isBeingDestroyed())
+    if (qcp::detail::goingAway(mParentPlot))
         return Handle { };
     // A slot of the item's own (a layerChanged, say) may delete it: deliver those signals once the
     // handle exists, as the plottable form does.

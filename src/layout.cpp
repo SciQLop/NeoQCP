@@ -781,7 +781,7 @@ bool QCPLayout::removeAt(int index)
         return false;
     // A slot the release ran may ask for this removal again: the element is on its way out, and
     // freeing it again would free it twice (see QCPTeardown). It has left this layout anyway.
-    if (!element->isBeingDestroyed())
+    if (!qcp::detail::goingAway(element))
         delete element;
     return true;
 }
@@ -962,8 +962,9 @@ QCPLayoutElement* QCPLayout::movedElement(const QCPHandle<QCPLayoutElement>& ele
     }
     QCPLayoutElement* const moved = element.get();
     // A dying layout neither takes nor is taken: the answer is quiet, and comes before the two
-    // checks below, which read the dying layout's own state (its plot is already gone).
-    if (refusesWhileDying())
+    // checks below, which read the dying layout's own state (its plot is already gone). The moved
+    // element is asked the same way: its owner is deleting it, and a cell would hold it after.
+    if (refusesWhileDying() || qcp::detail::goingAway(moved))
         return nullptr;
     if (!isThisPlotsElement(moved))
     {
@@ -1002,7 +1003,7 @@ bool QCPLayout::release(QCPLayoutElement* element)
     // layout whose plot a slot just deleted, this detach running in a destructor (see
     // QCPLayerable::forgetGonePlot).
     forgetGonePlot();
-    const bool noPlot = element->isBeingDestroyed() || !mParentPlot;
+    const bool noPlot = qcp::detail::goingAway(element) || !mParentPlot;
     released->setParent(noPlot ? nullptr : mParentPlot);
     elementLeft(released);
     return true;
@@ -1024,7 +1025,7 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
         return nullptr;
     // A dying element has left this layout, and that is all it needs: handing it out would have the
     // caller free it again (see QCPTeardown).
-    if (element->isBeingDestroyed())
+    if (qcp::detail::goingAway(element))
         return nullptr;
     element->leaveThePlot();
     element->setParent(nullptr); // the caller owns it: the plot is no longer its parent

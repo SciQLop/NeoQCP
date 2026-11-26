@@ -970,10 +970,10 @@ void QCPPlottable::setValueAxis(const QCPHandle<QCPAxis>& axis)
 void QCPPlottable::resolveAxes(QCPAxis* key, QCPAxis* value)
 {
     // A dying axis, or the area it draws in, is going away: joining the system it still names would
-    // leave the live one this plottable has, for a rect that is already deleting its plottables, so
-    // the pair is refused quietly and the binding stays what it was.
-    if (qcp::detail::eitherDying(key, key ? key->area().get() : nullptr)
-        || qcp::detail::eitherDying(value, value ? value->area().get() : nullptr))
+    // leave the live one this plottable has, for a rect that is already deleting its plottables. A
+    // dying plottable is not handed a new binding either. Quiet, and the binding stays what it was.
+    if (qcp::detail::goingAway(this) || qcp::detail::goingAwayWithArea(key)
+        || qcp::detail::goingAwayWithArea(value))
         return;
     QCPCoordinateSystem* resolved = qcp::detail::systemOfAxes(key, value);
     const QCPAxis* keyBefore = keyAxisRaw();
@@ -1025,9 +1025,10 @@ void QCPPlottable::setSystemRaw(QCPCoordinateSystem* system)
 {
     if (mSystem.names(system))
         return;
-    // The system of a dying area, or a dying system, is going away with it: joining it would be
-    // undone a moment later, and the plot check below would read the dying area's state. Quiet.
-    if (qcp::detail::eitherDying(system, system ? system->area().get() : nullptr))
+    // A dying system, or the dying area it belongs to, is going away: joining it would leave this
+    // plottable hanging on a frame that is being freed, and the plot check below would read the
+    // dying area's state. A dying plottable joins none either. Quiet.
+    if (qcp::detail::goingAway(this) || qcp::detail::goingAwayWithArea(system))
         return;
     if (system)
     {
@@ -1438,6 +1439,10 @@ bool QCPPlottable::addToLegend(const QCPHandle<QCPLegend>& legend)
 {
     QCP_CHECK_OR_RETURN(!legend.isUnset(), "no legend given", false);
     QCP_CHECK_OR_RETURN(legend, "the legend handle is dead", false);
+    // A dying plottable makes no row: it takes a cell that nothing would ever draw, and it would
+    // stay there after its plottable is gone. Quiet, as every teardown refusal is.
+    if (qcp::detail::goingAway(this))
+        return false;
     return doAddToLegend(legend.get());
 }
 

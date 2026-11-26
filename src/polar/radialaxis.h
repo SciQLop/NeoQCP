@@ -125,7 +125,7 @@ public:
 
 private:
     friend class QCPPolarArea;
-    QCPPolarAxisRadial(QCPPolarArea* area);
+    explicit QCPPolarAxisRadial(QCPPolarArea* area);
 
 public:
     virtual ~QCPPolarAxisRadial();

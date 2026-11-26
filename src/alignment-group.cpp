@@ -97,14 +97,19 @@ QCPAlignmentGroup::create(const QList<QCPHandle<QCPLayoutElement>>& members, QCP
     QCP_CHECK_OR_RETURN(sides & (QCP::msLeft | QCP::msRight | QCP::msTop | QCP::msBottom),
                         "an alignment group aligns at least one side", {});
     for (const QCPHandle<QCPLayoutElement>& member : members)
-    {
         QCP_CHECK_OR_RETURN(member.isUnset() || member, "an element handle is dead", {});
-        QCP_CHECK_OR_RETURN(member && member->parentPlot(),
-                            "an alignment group's members need a plot", {});
-    }
+    // The plot a member needs is add()'s check, and it runs after add()'s dying refusal: a member
+    // whose destructor started is refused quietly, and only a live one is told it has no plot.
     QPointer<QCPAlignmentGroup> group(new QCPAlignmentGroup(sides));
     for (const QCPHandle<QCPLayoutElement>& member : members)
+    {
+        // add() emits membersChanged: a slot reached there may delete the group.
+        if (!group)
+            return { };
         group->add(member);
+    }
+    if (!group)
+        return { };
     // Every member was refused because its own teardown had started. A group with no member only
     // frees itself from leave(), which nothing calls, so it would leak: hand out no group instead.
     if (group->mMembers.isEmpty())
@@ -180,7 +185,7 @@ void QCPAlignmentGroup::leave(QCPLayoutElement* element, QCP::MarginSides sides)
     {
         // A plot being torn down may never run the event loop again: waiting for a deferred
         // delete would leak the group for the life of the process.
-        if (plot && plot->isBeingDestroyed())
+        if (qcp::detail::goingAway(plot))
             delete this;
         else
             deleteLater();

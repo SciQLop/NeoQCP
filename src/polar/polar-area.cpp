@@ -171,20 +171,26 @@ QCPPolarGridOps<QCPPolarGrid> QCPPolarArea::grid() const
 }
 
 /*!
-  Adds the given radial axis to this area. If \a axis is a null pointer, a new radial axis is
-  created.
+  Adds a radial axis to this area. A null handle creates one; a radial axis comes from its area, so
+  a non-null \a axisHandle is one this area already holds, and naming it answers empty.
 
-  Returns a null pointer if \a axis does not belong to this area, or already is in it.
+  Returns an empty handle if this area, the plot, or \a axisHandle itself is being destroyed, and
+  for an axis that is not this area's or already in it.
 */
 QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(
     const QCPHandle<QCPPolarAxisRadial>& axisHandle)
 {
-    // An area on its way out adds nothing: a slot one of its axes runs may ask, and a new radial
-    // axis would die in the area's QObject teardown, after the area could no longer hand it out.
-    if (isBeingDestroyed())
+    // An area on its way out adds nothing, and neither does a live area of a dying plot: a slot one
+    // of its axes runs may ask, and a new radial axis would die in a teardown that can no longer
+    // hand it out.
+    if (isBeingDestroyed() || !plotTakesNewParts())
         return { };
     QCP_CHECK_OR_RETURN(axisHandle.isUnset() || axisHandle, "the radial axis handle is dead", {});
     QCPPolarAxisRadial* const axis = axisHandle.get();
+    // An axis that left this area and started its destructor is not listed again: its own teardown
+    // unlisted it once already, and the row would outlive it.
+    if (qcp::detail::goingAwayWithArea(axis))
+        return { };
     if (!axis)
     {
         const auto newAxis = new QCPPolarAxisRadial(this);
@@ -217,7 +223,7 @@ void QCPPolarArea::removeRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axisHan
     QCP_CHECK_OR_RETURN(axisHandle, "the radial axis handle is dead");
     // Its destructor delivers axisRemoved with the axis still listed: a slot reached then asks for
     // the removal that is already running.
-    if (axisHandle.get()->isBeingDestroyed())
+    if (qcp::detail::goingAway(axisHandle.get()))
         return;
     QCP_CHECK_OR_RETURN(mRadialAxes.contains(axisHandle.get()),
                         "the radial axis is not one of this area's");
@@ -231,7 +237,7 @@ bool QCPPolarArea::removeRadialAxisRaw(QCPPolarAxisRadial* axis)
         mRadialAxes.removeOne(axis);
         // A slot a destructor ran may have asked for this removal again: the axis is leaving
         // anyway, and deleting it here would free it twice (see QCPTeardown).
-        if (axis->isBeingDestroyed())
+        if (qcp::detail::goingAway(axis))
             return true;
         delete axis;
         return true;
@@ -317,7 +323,7 @@ void QCPPolarArea::rescale(bool onlyVisiblePlottables)
 /* inherits documentation from base class */
 bool QCPPolarArea::plotTakesNewParts() const
 {
-    return mParentPlot && !mParentPlot->isBeingDestroyed();
+    return mParentPlot && !qcp::detail::goingAway(mParentPlot);
 }
 
 QCPCoordinateSystem* QCPPolarArea::systemToAddTo()
