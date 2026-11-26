@@ -563,11 +563,17 @@ def destructors_in(text, family):
     """
     masked = mask(text)
     found = []
-    for match in re.finditer(r"([^~;(){}]+)::~(\w+)\s*\(", masked):
-        cls = match.group(2)
-        # The name before ::~ may be qualified and a template (QCPPlottable1D<DataType, Base>).
-        qualified = re.sub(r"<[^<>]*>", "", match.group(1)).rstrip()
-        if not qualified.endswith(cls) or cls not in family:
+    for match in re.finditer(r"::~(\w+)\s*\(", masked):
+        cls = match.group(1)
+        if cls not in family:
+            continue
+        # The name before ::~ may be qualified and a template (QCPPlottable1D<DataType, Base>). It
+        # starts after the last newline: a template header on the line above is not part of it.
+        head = masked[max(0, match.start() - 300) : match.start()]
+        head = head[head.rfind("\n") + 1 :]
+        plain = re.sub(r"<[^<>]*>", "", head)
+        names = re.findall(r"\w+", plain)
+        if not names or names[-1] != cls:
             continue
         opening = masked.find("{", match.end())
         semicolon = masked.find(";", match.end())
@@ -576,16 +582,18 @@ def destructors_in(text, family):
         closing = body_end(masked, opening)
         if closing is None:
             continue
-        start = match.start(1) + len(match.group(1)) - len(match.group(1).lstrip())
+        start = match.start() - len(head) + len(head) - len(head.lstrip())
         found.append((start, cls, closing))
     for cls, opening, closing in class_bodies(masked):
         if cls not in family:
             continue
-        for match in re.finditer(r"~" + re.escape(cls) + r"\s*\(\s*\)", masked[opening:closing]):
-            start = opening + match.start()
-            body = masked.find("{", start)
-            semicolon = masked.find(";", start)
-            if body < 0 or body > closing or (0 <= semicolon < body):
+        for match in re.compile(r"~" + re.escape(cls) + r"\s*\(\s*\)").finditer(
+            masked, opening, closing
+        ):
+            start = match.start()
+            body = masked.find("{", start, closing)
+            semicolon = masked.find(";", start, closing)
+            if body < 0 or (0 <= semicolon < body):
                 continue  # a declaration, = default or = delete
             end = body_end(masked, body)
             if end is not None and end <= closing:
