@@ -1463,8 +1463,6 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
         return {};
     if (hasElement(row, column) && this->element(row, column).get() != moved)
         QCP_CHECK_OR_RETURN(false, "that cell of the layout is taken", {});
-    if (refusesWhileDying())
-        return {};
     placeElement(row, column, moved);
     return QCPHandle<QCPLayoutElement>(moved);
 }
