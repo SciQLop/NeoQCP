@@ -654,7 +654,12 @@ void QCPPlottable::update()
 void QCPPlottable::addDependent(const QCPHandle<QCPLayerable>& dependent)
 {
     QCP_CHECK_OR_RETURN(dependent.isUnset() || dependent, "the dependent handle is dead", );
-    if (QCPLayerable* added = dependent.get(); added && !mDependents.contains(added))
+    QCPLayerable* const added = dependent.get();
+    // mDependents holds QObject-tracked pointers, so a late entry would not dangle -- but a dying
+    // dependent is leaving every list it is on, and the plottable going away takes no new one.
+    if (qcp::detail::eitherDying(this, added))
+        return;
+    if (added && !mDependents.contains(added))
         mDependents.append(added);
 }
 
