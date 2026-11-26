@@ -1929,6 +1929,64 @@ void TestTeardown::aPartAskedOfARectBeingDestroyedAddsNothing()
     QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
 }
 
+// A layerable whose update() only counts: the graph below marks its dependents dirty, so a
+// dependent it took while dying shows up as one update too many.
+namespace
+{
+class CountingLayerable : public QCPLayerable
+{
+public:
+    using QCPLayerable::QCPLayerable;
+    int updates = 0;
+    void update() override { ++updates; }
+    void startDying() { beginTeardown(this); }
+
+protected:
+    void applyDefaultAntialiasingHint(QCPPainter*) const override { }
+    void draw(QCPPainter*) override { }
+};
+} // namespace
+
+// A bars that starts its own teardown and then asks its group to take it: the window the library's
+// own destructor opens, made reachable while the object is still a QCPBars.
+namespace
+{
+class ProbeBars : public QCPBars
+{
+public:
+    ProbeBars(QCPBarsGroup* group, int& taken) : mGroup(group), mTaken(taken) { }
+
+    ~ProbeBars() override
+    {
+        beginTeardown(this);
+        const int before = int(mGroup->bars().size());
+        mGroup->append(QCPHandle<QCPBars>(this));
+        mTaken = int(mGroup->bars().size()) - before;
+    }
+
+private:
+    QCPBarsGroup* mGroup;
+    int& mTaken;
+};
+} // namespace
+
+// A plottable's mDependents is a list of QObject-tracked pointers, so nothing dangles, but a dying
+// layerable must not join it either: it is leaving every list it is on, and its update() would run
+// during that teardown.
+void TestTeardown::aDyingDependentJoinsNoList()
+{
+    QCustomPlot plot;
+    const auto graph = plot.add<QCPGraph>();
+    CountingLayerable dependent(&plot, QStringLiteral("main"));
+
+    dependent.startDying();
+    graph->addDependent(QCPHandle<QCPLayerable>(&dependent));
+    graph->addData(1.0, 2.0);
+
+    QCOMPARE(dependent.updates, 0);
+    QVERIFY2(test_misuse::calls.empty(), "a dying dependent was reported");
+}
+
 // A polar area's parts come from the area. The three constructors are private, so nothing can make
 // a second angular axis, a second grid, or a radial axis beside the area's own: the call that used
 // to leave a stray naming a freed area no longer compiles.
@@ -2280,43 +2338,23 @@ void TestTeardown::aGridAskedOfADyingAxisIsNotMade()
 // A bars group holds its members raw. A dying bars leaves the group in ~QCPBars, but the legend row
 // it owns goes later, in ~QCPPlottable, and that row's destroyed() reaches a slot while the bars is
 // still alive: taking the bars back would list it in the group, which would then read it freed.
-void TestTeardown::aBarsAskedOfALiveGroupWhileTheBarsDiesIsNotTaken()
+// A bars group keeps a raw pointer to each member. Taking one whose destructor has started would
+// leave that pointer dangling the moment the destructor ends; the next draw of another member reads
+// it. The bars starts its own teardown first, the way a destructor that runs user code does, and asks
+// its group to take it from there.
+void TestTeardown::aBarsWhoseTeardownStartedIsNotTakenByItsGroup()
 {
-    auto* const plot = new QCustomPlot;
-    const auto group = plot->add<QCPBarsGroup>();
-    QCPBars* const bars = plot->add<QCPBars>().get();
-    bars->setBarsGroup(group);
-    QVERIFY2(bars->barsGroup().get() == group.get(), "the bars did not join the group");
-    QCPPlottableLegendItem* row = nullptr;
-    if (QCPLegend* const legend = plot->legend)
-        for (int i = 0; i < legend->itemCount() && !row; ++i)
-            if (auto* const item = qobject_cast<QCPPlottableLegendItem*>(legend->item(i).get());
-                item && item->plottable().get() == bars)
-                row = item;
-    QVERIFY2(row, "the bars has no legend row to hook");
-    bool asked = false;
-    bool refused = false;
-    QObject::connect(
-        row, &QObject::destroyed, group.get(),
-        [group, bars, &asked, &refused]
-        {
-            if (asked)
-                return;
-            asked = true;
-            const int before = int(group->bars().size());
-            group->append(QCPHandle<QCPBars>(bars));
-            refused = int(group->bars().size()) == before;
-        },
-        Qt::DirectConnection);
+    QCustomPlot plot;
+    const auto group = plot.add<QCPBarsGroup>();
+    int taken = 0;
+    ProbeBars* const bars
+        = plot.add(std::unique_ptr<ProbeBars>(new ProbeBars(group.get(), taken))).get();
+    QVERIFY2(bars, "the plot did not take the bars");
 
     delete bars;
 
-    QVERIFY2(asked, "the slot never ran while the bars was being destroyed");
-    QVERIFY2(refused, "the bars group took a bars that was being destroyed");
+    QCOMPARE(taken, 0);
     QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
-    // Reached only when the group took nothing: a group that took the bars lists it freed, so a
-    // failing run leaks this plot on purpose rather than read it in ~QCustomPlot.
-    delete plot;
 }
 
 // An axis dying on a live rect is unlisted before its destructor runs, so a system it asks for is

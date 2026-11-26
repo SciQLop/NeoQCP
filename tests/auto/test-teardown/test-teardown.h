@@ -67,6 +67,7 @@ private slots:
     void anInsetAddedToARectBeingDestroyedIsRefused();
     void aPartAskedOfARectBeingDestroyedAddsNothing();
     void anItemPositionReboundToTheAxesOfARectBeingDestroyedIsQuiet();
+    void aDyingDependentJoinsNoList();
     void aPolarPartIsOnlyMadeByItsArea();
     void aLinkAskedOfADyingAxisIsQuiet();
     void anAnchorAskedOfADyingItemIsQuiet();
@@ -78,7 +79,7 @@ private slots:
     void aBarsGroupBeingDestroyedTakesNoMembers();
     void aLayerBeingDestroyedTakesNoLayerable();
     void aPlottableGroupBeingDestroyedTakesNoMembers();
-    void aBarsAskedOfALiveGroupWhileTheBarsDiesIsNotTaken();
+    void aBarsWhoseTeardownStartedIsNotTakenByItsGroup();
     void aPositionAskedForTheAxesOfADyingAxisIsQuiet();
     void aPlottableAskedForTheSystemOfADyingRectKeepsTheOneItHad();
     void aPositionAskedForTheAreaOfADyingRectKeepsTheOneItHad();
