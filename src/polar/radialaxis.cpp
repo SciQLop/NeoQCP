@@ -295,18 +295,12 @@
 */
 
 /*!
-  Creates a radial axis belonging to \a area.
+  Creates a radial axis of \a area.
 
-  Usually it isn't necessary to instantiate radial axes directly, because you can let the polar area
-  create them for you with \ref QCPPolarArea::addRadialAxis.
-
-  An \a area whose destructor has started takes no new child: the axis is built free-standing, is
-  no child of anything, and the caller owns it.
+  Only the area makes one, through \ref QCPPolarArea::addRadialAxis, which is the call to use.
 */
 QCPPolarAxisRadial::QCPPolarAxisRadial(QCPPolarArea* area)
-        // An area whose destructor started takes no new child: the axis is built free-standing,
-        // like an axis made without a plot, instead of attaching to an object about to be freed.
-        : QCPAxisBase(area && area->isBeingDestroyed() ? nullptr : area)
+        : QCPAxisBase(area)
         ,
         // axis base:
         mAngle(45)
@@ -359,8 +353,7 @@ QCPPolarAxisRadial::QCPPolarAxisRadial(QCPPolarArea* area)
     mTickLabelFontFromPlot = mParentPlot == nullptr;
     mSelectedTickLabelFontFromPlot = mParentPlot == nullptr;
     mRange = QCPRange(0, 5);
-    if (area && !area->isBeingDestroyed())
-        setParent(area);
+    setParent(area);
     setAntialiased(true);
 
     setTickLabelPadding(5);

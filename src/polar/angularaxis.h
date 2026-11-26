@@ -88,7 +88,11 @@ public:
     template <typename T>
     using OpsFor = QCPPolarAxisAngularOps<T>;
 
-    explicit QCPPolarAxisAngular(QCPPolarArea* area);
+private:
+    friend class QCPPolarArea;
+    QCPPolarAxisAngular(QCPPolarArea* area);
+
+public:
     // Out of line: it unlists from the area, whose definition needs this class complete.
     virtual ~QCPPolarAxisAngular() override;
 

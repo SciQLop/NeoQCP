@@ -79,7 +79,11 @@ public:
     template <typename T>
     using OpsFor = QCPPolarGridOps<T>;
 
-    explicit QCPPolarGrid(QCPPolarArea* area);
+private:
+    friend class QCPPolarArea;
+    QCPPolarGrid(QCPPolarArea* area);
+
+public:
     // Out of line: it unlists from the area, whose definition needs this class complete.
     virtual ~QCPPolarGrid() override;
 

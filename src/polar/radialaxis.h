@@ -123,7 +123,11 @@ public:
     template <typename T>
     using OpsFor = QCPPolarAxisRadialOps<T>;
 
-    explicit QCPPolarAxisRadial(QCPPolarArea* area);
+private:
+    friend class QCPPolarArea;
+    QCPPolarAxisRadial(QCPPolarArea* area);
+
+public:
     virtual ~QCPPolarAxisRadial();
 
     // getters:

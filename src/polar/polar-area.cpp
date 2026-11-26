@@ -92,18 +92,14 @@ QCPPolarArea::~QCPPolarArea()
     delete mGrid; // delete grid here instead of via parent ~QObject for better defined deletion
                   // order
     mGrid = nullptr;
-    // A grid made on this area besides its own is its child too: it goes while the area is whole.
-    qDeleteAll(findChildren<QCPPolarGrid*>(Qt::FindDirectChildrenOnly));
 
     const QList<QCPPolarAxisRadial*> axes = mRadialAxes;
     for (QCPPolarAxisRadial* axis : axes)
         removeRadialAxisRaw(axis);
 
-    // The axes are the plot's children, not the area's: they go with the area whose geometry they
-    // draw, or they would reach back into it once it is gone. An axis already on its way out (a
-    // slot this destructor ran removed this area) is not freed again: it dies by itself.
-    if (mAngularAxis && !mAngularAxis->isBeingDestroyed())
-        delete mAngularAxis;
+    // The angular axis is the plot's child, not the area's: it goes with the area whose geometry
+    // it draws, or it would reach back into it once it is gone.
+    delete mAngularAxis;
     mAngularAxis = nullptr;
 }
 
@@ -326,7 +322,8 @@ bool QCPPolarArea::plotTakesNewParts() const
 
 QCPCoordinateSystem* QCPPolarArea::systemToAddTo()
 {
-    QCP_CHECK_OR_RETURN(plotTakesNewParts(), "the plot is being destroyed", nullptr);
+    if (!plotTakesNewParts())
+        return nullptr;
     QCP_CHECK_OR_RETURN(angularAxis() && radialAxis(0), "the polar area has no axes", nullptr);
     QCPCoordinateSystem* system = this->system(angularAxis(), radialAxis(0));
     QCP_CHECK_OR_RETURN(system, "the polar axes are not a system of this area", nullptr);
