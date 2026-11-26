@@ -36,10 +36,11 @@ template <typename T>
 concept Item = std::derived_from<T, QCPItem>;
 template <typename T>
 concept LayoutPart = std::derived_from<T, QCPLayoutElement>;
+//! Whether a plot takes new parts. A plot whose destructor started does not, and answers quietly:
+//! a slot one of its children's teardown runs may build something.
 inline bool plotIsUsable(const QCustomPlot& plot)
 {
-    QCP_CHECK_OR_RETURN(!plot.isBeingDestroyed(), "the plot is being destroyed", false);
-    return true;
+    return !plot.isBeingDestroyed();
 }
 
 // A cell at most one row and one column past the grid: the grid grows by that much, no more.
@@ -170,7 +171,8 @@ qcp::HandleFor<T> QCPAxisRect::add(const QCPHandle<QCPAxis>& keyHandle,
     const QList<QCPAxis*> own = axesRaw();
     QCP_CHECK_OR_RETURN(own.contains(keyHandle.get()) && own.contains(valueHandle.get()),
                         "both axes of a plottable on this rect must belong to it", Handle { });
-    QCP_CHECK_OR_RETURN(!mParentPlot->isBeingDestroyed(), "the plot is being destroyed", Handle { });
+    if (mParentPlot->isBeingDestroyed())
+        return Handle { };
     QCPCoordinateSystem* system = this->system(keyHandle, valueHandle).get();
     if (!system)
         return Handle { };
@@ -195,7 +197,8 @@ qcp::HandleFor<T> QCPAxisRect::add(Args&&... args)
                   "add<T>(args...): T has no constructor taking these arguments");
     if (isBeingDestroyed())
         return Handle { };
-    QCP_CHECK_OR_RETURN(!mParentPlot->isBeingDestroyed(), "the plot is being destroyed", Handle { });
+    if (mParentPlot->isBeingDestroyed())
+        return Handle { };
     // A slot of the item's own (a layerChanged, say) may delete it: deliver those signals once the
     // handle exists, as the plottable form does.
     const QCPEmissionScope scope(mParentPlot);

@@ -221,9 +221,9 @@ QCPAxisRect::QCPAxisRect(QCustomPlot* parentPlot, bool setupDefaultAxes)
     mAxes.insert(QCPAxis::atTop, QList<QCPAxis*>());
     mAxes.insert(QCPAxis::atBottom, QList<QCPAxis*>());
 
-    if (setupDefaultAxes && beingDestroyed(mParentPlot))
-        qcp::reportMisuse(Q_FUNC_INFO, "the plot is being destroyed");
-    else if (setupDefaultAxes)
+    // A rect made while the plot dies stays bare and quiet: the plot answered nothing, and so does
+    // its rect (a slot a child's teardown runs may still build one).
+    if (setupDefaultAxes && !beingDestroyed(mParentPlot))
     {
         QCPAxis* xAxis = addAxis(QCPAxis::atBottom);
         QCPAxis* yAxis = addAxis(QCPAxis::atLeft);
@@ -676,7 +676,8 @@ qcp::HandleFor<QCPAxis> QCPAxisRect::addAxis(QCPAxis::AxisType type)
     // would die in the rect's QObject teardown, after the rect could no longer hand it out.
     if (isBeingDestroyed())
         return { };
-    QCP_CHECK_OR_RETURN(!beingDestroyed(mParentPlot), "the plot is being destroyed", { });
+    if (beingDestroyed(mParentPlot))
+        return { };
     QCPAxis* newAxis = new QCPAxis(this, type);
     const QCPEmissionScope scope(mParentPlot);
     if (!mAxes[type].isEmpty()) // multiple axes on one side, add half-bar axis ending to additional
@@ -984,7 +985,8 @@ void QCPAxisRect::setFrame(QCPFrameOptions options)
     // A rect on its way out adds nothing on a side that has no axis, for the reason addAxis() gives.
     if (isBeingDestroyed())
         return;
-    QCP_CHECK_OR_RETURN(!beingDestroyed(mParentPlot), "the plot is being destroyed");
+    if (beingDestroyed(mParentPlot))
+        return;
     // Four axes get a dozen setters: their signals wait for the scope, a slot may delete one.
     const QCPEmissionScope scope(mParentPlot);
     QCPAxis *xAxis, *yAxis, *xAxis2, *yAxis2;
@@ -1386,8 +1388,11 @@ QCPAxisRectOps<QCPAxisRect> QCPAxisRect::addInset(const QRectF& axisRatio)
     // that has nowhere to go, and the answer is quiet like every other teardown refusal.
     if (isBeingDestroyed())
         return { };
-    QCP_CHECK_OR_RETURN(mParentPlot && !mParentPlot->isBeingDestroyed(),
-                        "an inset needs a rect of a live plot", QCPAxisRectOps<QCPAxisRect> { });
+    // An inset needs a live plot to be made in, and a rect that has none (made without one, or
+    // forgotten by the one being destroyed) answers quietly: something being destroyed takes
+    // nothing, its own parts included.
+    if (!mParentPlot || mParentPlot->isBeingDestroyed())
+        return { };
     const bool finite = std::isfinite(axisRatio.x()) && std::isfinite(axisRatio.y())
         && std::isfinite(axisRatio.width()) && std::isfinite(axisRatio.height());
     QCP_CHECK_OR_RETURN(finite && axisRatio.width() > 0 && axisRatio.height() > 0,

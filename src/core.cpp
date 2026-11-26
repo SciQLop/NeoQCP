@@ -836,7 +836,10 @@ void QCustomPlot::setTheme(const QCPHandle<QCPTheme>& theme)
 
 void QCustomPlot::setThemeRaw(QCPTheme* theme)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
+    // A plot whose destructor started answers quietly, like every dying object: a slot one of its
+    // children's teardown runs may still call into it.
+    if (mBeingDestroyed)
+        return;
     QCPTheme* resolved = theme ? theme : ownedTheme();
     if (mTheme == resolved)
         return;
@@ -1828,7 +1831,8 @@ void leaveSiblings(QCPPlottable* plottable)
 */
 bool QCustomPlot::detach(QCPPlottable* plottable)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    if (mBeingDestroyed)
+        return false;
     QCP_CHECK_OR_RETURN(mPlottables.contains(plottable), "the object is not in this plot", false);
     // Its setters emit: every signal waits for the scope, so a slot that deletes the plottable or
     // the plot runs once this call is done with it.
@@ -1898,7 +1902,8 @@ void QCustomPlot::forgetSystemOf(QCPPlottable* plottable)
 */
 bool QCustomPlot::adopt(QCPPlottable* plottable)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    if (mBeingDestroyed)
+        return false;
     QCP_CHECK_OR_RETURN(!plottable->parentPlot(), "the object already belongs to a plot: take it first",
                         false);
     // A polar graph draws through a polar area's frame: the default axes cannot carry it.
@@ -2047,7 +2052,8 @@ void QCustomPlot::cutAnchorLinks(QCPItem* item)
 */
 bool QCustomPlot::detach(QCPItem* item)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    if (mBeingDestroyed)
+        return false;
     QCP_CHECK_OR_RETURN(mItems.contains(item), "the object is not in this plot", false);
     // Its setters emit: every signal waits for the scope, so a slot that deletes the item or the
     // plot runs once this call is done with it.
@@ -2093,7 +2099,8 @@ bool positionBoundElsewhere(const QCPItemPosition* position, const QCustomPlot* 
 */
 bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    if (mBeingDestroyed)
+        return false;
     QCP_CHECK_OR_RETURN(!item->parentPlot(), "the object already belongs to a plot: take it first",
                         false);
     // A plot with no axis rect still holds items (a polar-only scene, or pixel-positioned ones):
@@ -2243,8 +2250,8 @@ void QCustomPlot::removePlottable(int index)
 */
 qcp::HandleFor<QCPPlottableGroup> QCustomPlot::addPlottableGroup(const QString& name)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed",
-                        qcp::HandleFor<QCPPlottableGroup> {});
+    if (mBeingDestroyed)
+        return qcp::HandleFor<QCPPlottableGroup> {};
     auto* group = new QCPPlottableGroup(this, name);
     mPlottableGroups.append(group);
     return qcp::HandleFor<QCPPlottableGroup>(group);
@@ -2391,7 +2398,8 @@ QCPGraphOps<QCPGraph> QCustomPlot::graph() const
 */
 std::pair<QCPAxis*, QCPAxis*> QCustomPlot::axesForAdd() const
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", {});
+    if (mBeingDestroyed)
+        return {};
     const QList<QCPAxisRect*> rects = axisRectsRaw();
     QCP_CHECK_OR_RETURN(!rects.isEmpty(), "the plot has no axis rect", {});
     const QList<QCPAxis*> keyAxes = rects.first()->axesRaw(QCPAxis::atBottom);
@@ -2404,7 +2412,8 @@ std::pair<QCPAxis*, QCPAxis*> QCustomPlot::axesForAdd() const
 QCPGraphOps<QCPGraph> QCustomPlot::addGraph(const QCPHandle<QCPAxis>& keyAxis,
                                             const QCPHandle<QCPAxis>& valueAxis)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", {});
+    if (mBeingDestroyed)
+        return {};
     QCP_CHECK_OR_RETURN(keyAxis.isUnset() || keyAxis, "the key axis handle is dead", {});
     QCP_CHECK_OR_RETURN(valueAxis.isUnset() || valueAxis, "the value axis handle is dead", {});
     QCPAxis* key = keyAxis ? keyAxis.get() : xAxis.get();
@@ -2751,7 +2760,8 @@ QCPHandle<QCPLayer> QCustomPlot::currentLayer() const
 */
 void QCustomPlot::setCurrentLayer(const QString& name)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
+    if (mBeingDestroyed)
+        return;
     if (const QCPHandle<QCPLayer> newCurrentLayer = layer(name))
         setCurrentLayer(newCurrentLayer);
     else
@@ -2774,7 +2784,8 @@ void QCustomPlot::setCurrentLayer(const QCPHandle<QCPLayer>& layer)
 
 void QCustomPlot::setCurrentLayerRaw(QCPLayer* layer)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed");
+    if (mBeingDestroyed)
+        return;
     if (!mLayers.contains(layer))
     {
         qcp::reportMisuse(Q_FUNC_INFO, "the layer is not a layer of this plot");
@@ -2814,7 +2825,8 @@ QCPHandle<QCPLayer> QCustomPlot::addLayer(const QString& name,
                                           const QCPHandle<QCPLayer>& otherLayer,
                                           QCustomPlot::LayerInsertMode insertMode)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", {});
+    if (mBeingDestroyed)
+        return {};
     QCP_CHECK_OR_RETURN(otherLayer.isUnset() || otherLayer, "the layer handle is dead", {});
     // A plain delete can remove every layer (removeLayer keeps one): the new one is then the only one.
     const bool onlyLayer = mLayers.isEmpty();
@@ -2918,7 +2930,8 @@ bool QCustomPlot::moveLayer(const QCPHandle<QCPLayer>& layer,
                             const QCPHandle<QCPLayer>& otherLayer,
                             QCustomPlot::LayerInsertMode insertMode)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    if (mBeingDestroyed)
+        return false;
     QCP_CHECK_OR_RETURN(!layer.isUnset(), "no layer given", false);
     QCP_CHECK_OR_RETURN(!otherLayer.isUnset(), "no other layer given", false);
     QCP_CHECK_OR_RETURN(layer, "the layer handle is dead", false);
@@ -2975,9 +2988,9 @@ bool QCustomPlot::moveLayer(const QCPHandle<QCPLayer>& layer,
   plot layout holding anything but axis rects in its cells (a title row from insertRow, a legend
   added to the main layout, a nested layout or a polar area), and a share that would replace or
   break a link through functions (an axis in other units following or followed by a shared axis) or
-  turn a user's link round (a source already following its follower). The call reports instead of doing
-  anything while the plot is being destroyed, and holds the signals its removals queue until it is
-  done, so a slot cannot run in the middle of the walk. A call made while one is running (from a
+  turn a user's link round (a source already following its follower). The call does nothing, quietly,
+  while the plot is being destroyed, and holds the signals its removals queue until it is done, so a
+  slot cannot run in the middle of the walk. A call made while one is running (from a
   destroyed() slot of something it removes, say) is refused the same way: the grid it is building
   is half done.
 
@@ -2985,7 +2998,8 @@ bool QCustomPlot::moveLayer(const QCPHandle<QCPLayer>& layer,
 */
 void QCustomPlot::setAxisRectGrid(int rows, int columns, const QCPAxisRectGridOptions& options)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", );
+    if (mBeingDestroyed)
+        return;
     const QCPEmissionScope scope(this);
     QCPLayoutGrid* layout = plotLayoutRaw(); // a user-deleted layout is made again
     QCP_CHECK_OR_RETURN(layout, "the plot has no layout", );
@@ -5766,7 +5780,8 @@ void QCustomPlot::announceUserSelection()
 */
 bool QCustomPlot::registerPlottable(QCPPlottable* plottable)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    if (mBeingDestroyed)
+        return false;
     if (mPlottables.contains(plottable))
     {
         qDebug() << Q_FUNC_INFO << "plottable already added to this QCustomPlot:"
@@ -5798,7 +5813,8 @@ bool QCustomPlot::registerJoinedPlottable(QCPPlottable* plottable)
         return false;
     if (plottable->mRegisteredPlot == this)
         return true;
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    if (mBeingDestroyed)
+        return false;
     if (!registerPlottable(plottable))
         return false;
     plottable->mRegisteredPlot = this;
@@ -5823,7 +5839,7 @@ bool QCustomPlot::registerJoinedPlottable(QCPPlottable* plottable)
 */
 bool QCustomPlot::registerGraph(QCPGraph* graph)
 {
-    if (mBeingDestroyed) // registerPlottable reported it already
+    if (mBeingDestroyed) // the plot is going: quiet, as registerPlottable is
         return false;
     if (!graph)
     {
@@ -5865,7 +5881,8 @@ void QCustomPlot::itemDestroyed(QCPItem* item)
 */
 bool QCustomPlot::registerItem(QCPItem* item)
 {
-    QCP_CHECK_OR_RETURN(!mBeingDestroyed, "the plot is being destroyed", false);
+    if (mBeingDestroyed)
+        return false;
     // A live item knows the plot that lists it (registerItem sets it below, detach clears it), so
     // the duplicate test needs no scan.
     if (item->mRegisteredPlot == this)
