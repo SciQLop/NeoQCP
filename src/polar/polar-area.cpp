@@ -182,8 +182,8 @@ QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(
 {
     // An area on its way out adds nothing, and neither does a live area of a dying plot: a slot one
     // of its axes runs may ask, and a new radial axis would die in a teardown that can no longer
-    // hand it out.
-    if (isBeingDestroyed() || !plotTakesNewParts())
+    // hand it out. An area without a plot takes axes all the same: it joins a plot later.
+    if (isBeingDestroyed() || qcp::detail::goingAway(mParentPlot))
         return { };
     QCP_CHECK_OR_RETURN(axisHandle.isUnset() || axisHandle, "the radial axis handle is dead", {});
     QCPPolarAxisRadial* const axis = axisHandle.get();

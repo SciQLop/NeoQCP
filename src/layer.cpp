@@ -1206,10 +1206,11 @@ void QCPLayerable::setParentLayerable(QCPLayerable* parentLayerable)
 */
 bool QCPLayerable::moveToLayer(QCPLayer* layer, bool prepend)
 {
-    // A layer whose destructor started takes nothing: it is empty and about to be freed, and the
-    // move answers quietly, as a removal asked for during teardown does. A dying layerable stays on
-    // the layer it is already leaving.
-    if (qcp::detail::eitherDying(this, layer))
+    // A layer whose destructor started takes nothing, and a dying layerable is not taken onto a
+    // layer: the move answers quietly, as a removal asked for during teardown does. A move to no
+    // layer is that removal, so it always goes through: a layer emptying itself in its destructor
+    // counts on it.
+    if (layer && qcp::detail::eitherDying(this, layer))
         return false;
     if (layer && !mParentPlot)
     {
