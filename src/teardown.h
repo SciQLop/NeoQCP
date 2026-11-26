@@ -20,6 +20,10 @@
   Leaving the QObject parent is part of that first line: a slot the destructor runs may delete the
   parent, whose own teardown would otherwise free this object a second time while its destructor is
   still running. A type covered by that table shares this flag: it does not keep one of its own.
+
+  take() is the one removal that still reports while the plot's own teardown runs: it hands the
+  object out whole, which a dying plot cannot do, so the misuse is real and is reported (see
+  QCustomPlot::take).
 */
 class QCP_LIB_DECL QCPTeardown
 {

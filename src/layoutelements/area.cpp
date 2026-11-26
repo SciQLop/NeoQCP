@@ -77,11 +77,6 @@ void QCPArea::detachSystemPlottables(QCPCoordinateSystem* system)
             plottable->dropSystem();
 }
 
-void QCPArea::detachFromSystem(QCPCoordinateSystem* system)
-{
-    detachSystemPlottables(system);
-}
-
 QCPArea::~QCPArea()
 {
     beginTeardown(this);
@@ -90,7 +85,7 @@ QCPArea::~QCPArea()
     for (const QPointer<QCPCoordinateSystem>& system : std::exchange(mSystems, { }))
     {
         if (system)
-            detachFromSystem(system);
+            detachSystemPlottables(system);
         delete system;
     }
     destroyInsetLayout();

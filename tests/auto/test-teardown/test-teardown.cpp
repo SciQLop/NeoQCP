@@ -40,6 +40,9 @@ enum class Ending
     LibraryRemoval,
     PlotDeletion,
     SlotDeletesThePlot,
+    // The same, but the slot listens only to the signal the row names: the row's destructor gets
+    // past the steps before that one with no plot left, which the first-signal ending never tests.
+    SlotDeletesThePlotAtItsSignal,
 };
 
 // One public way to ask the library to remove or take the object under test.
@@ -993,6 +996,9 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet_data()
         {
             QTest::newRow(qPrintable(spec.name + QStringLiteral("/the slot deletes the plot")))
                 << row << -1 << int(Ending::SlotDeletesThePlot);
+            QTest::newRow(qPrintable(
+                spec.name + QStringLiteral("/the slot deletes the plot at the signal it names")))
+                << row << -1 << int(Ending::SlotDeletesThePlotAtItsSignal);
         }
     }
 }
@@ -1026,7 +1032,8 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
         if (asked)
             return;
         asked = true;
-        if (how == Ending::SlotDeletesThePlot)
+        if (how == Ending::SlotDeletesThePlot
+            || how == Ending::SlotDeletesThePlotAtItsSignal)
             ownedPlot.reset(); // the slot deletes the plot, not the test
         else
             scene.paths[path].ask();
@@ -1036,15 +1043,26 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
     const DisconnectOnExit disconnect { &connections };
     Hook hook { &relay, &connections };
 
-    connectEverySignal(scene.object, &relay, &connections);
-    if (scene.onDeath)
+    if (how == Ending::SlotDeletesThePlotAtItsSignal)
+    {
+        if (!scene.onDeath)
+            QSKIP("the row names no signal its destructor emits");
         scene.onDeath(hook);
+    }
+    else
+    {
+        connectEverySignal(scene.object, &relay, &connections);
+        if (scene.onDeath)
+            scene.onDeath(hook);
+    }
 
     if (how == Ending::LibraryRemoval)
         scene.removeThroughTheLibrary();
-    else if (how == Ending::PlotDeletion || how == Ending::SlotDeletesThePlot)
+    else if (how == Ending::PlotDeletion || how == Ending::SlotDeletesThePlot
+             || how == Ending::SlotDeletesThePlotAtItsSignal)
     {
-        if (how == Ending::SlotDeletesThePlot)
+        if (how == Ending::SlotDeletesThePlot
+            || how == Ending::SlotDeletesThePlotAtItsSignal)
             delete scene.object; // its destructor runs the slot, which deletes the plot
         else
             ownedPlot.reset();
@@ -1055,7 +1073,8 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
     QVERIFY2(object.isNull(), "the object is still there after its removal");
     if (how == Ending::PlotDeletion)
         QVERIFY2(!ownedPlot, "the plot is still there after its deletion");
-    if (how == Ending::SlotDeletesThePlot)
+    if (how == Ending::SlotDeletesThePlot
+        || how == Ending::SlotDeletesThePlotAtItsSignal)
     {
         QVERIFY2(asked, "no signal of the object reached the slot");
         QVERIFY2(!ownedPlot, "the slot did not delete the plot");
@@ -1082,7 +1101,8 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
                   .arg(QString::fromStdString(call.what), QString::fromStdString(call.where));
         QVERIFY2(false, qPrintable(reported));
     }
-    if (how != Ending::PlotDeletion && how != Ending::SlotDeletesThePlot && scene.complaint)
+    if (how != Ending::PlotDeletion && how != Ending::SlotDeletesThePlot
+        && how != Ending::SlotDeletesThePlotAtItsSignal && scene.complaint)
     {
         const QString complaint = scene.complaint(scene.paths[path].name, asked);
         QVERIFY2(complaint.isEmpty(), qPrintable(complaint));

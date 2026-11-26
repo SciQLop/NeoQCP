@@ -185,8 +185,7 @@ protected:
     void initializeAxes(QCustomPlot* parentPlot);
 
 private:
-    void detachFromSystem(QCPCoordinateSystem* system);
-    //! The part of detachFromSystem() that reads only \a system: safe once a slot deleted this area.
+    //! Drops the plottables of \a system, reading only it: safe once a slot deleted this area.
     static void detachSystemPlottables(QCPCoordinateSystem* system);
     //! Drops the systems a direct `delete` left behind as null pointers.
     void pruneSystems() const;

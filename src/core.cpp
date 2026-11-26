@@ -2442,6 +2442,10 @@ QCPGraphOps<QCPGraph> QCustomPlot::addGraph(const QCPHandle<QCPAxis>& keyAxis,
 */
 void QCustomPlot::removeGraph(const QCPHandle<QCPGraph>& graph)
 {
+    // The quiet answers come first here too, so this path and removePlottable() agree (see
+    // QCPTeardown).
+    if (removalIsInProgress(graph.get()))
+        return;
     QCP_CHECK_OR_RETURN(!graph.isUnset(), "no graph given");
     return removePlottable(graph);
 }
