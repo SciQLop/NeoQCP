@@ -90,12 +90,9 @@ struct Scene
     //! What must hold once it is gone, named after the path that ran; an empty string means
     //! "nothing to complain about".
     std::function<QString(const QString& path, bool asked)> complaint;
-    //! The complaint for the taken-out ending, when what was taken out is deleted with the object
-    //! and cannot be asked afterwards. Empty: complaint answers that ending too.
-    std::function<QString(const QString& path, bool asked)> complaintAfterTakeOut;
-    //! Runs once the object is deleted and before the complaint: the owner the taken-out ending
-    //! took out of the plot (an axis rect, a polar area) goes here, since the row built it and the
-    //! test does not hold it.
+    //! Runs once the object is deleted and its complaint has been asked, still with the owner
+    //! alive: the owner the taken-out ending took out of the plot (an axis rect, a polar area) goes
+    //! here, since the row built it and the test does not hold it.
     std::function<void()> afterTheObjectDied;
 };
 
@@ -356,12 +353,6 @@ void buildAxis(QCustomPlot& plot, Scene& scene)
             return QStringLiteral("the rect lists %1 top axes, not the %2 it had")
                 .arg(rect->axisCount(QCPAxis::atTop))
                 .arg(before);
-        return QString();
-    };
-    scene.complaintAfterTakeOut = [&plot](const QString&, bool)
-    {
-        if (plot.plotLayout()->hasElement(1, 0))
-            return QStringLiteral("the plot layout still holds the rect at (1, 0)");
         return QString();
     };
     scene.afterTheObjectDied = [takenRect] { takenRect->reset(); };
@@ -1046,12 +1037,6 @@ const std::vector<Row>& teardownRows()
                   *takenRect = plot.plotLayout()->take(QCPHandle<QCPLayoutElement>(rect));
                   return source;
               };
-              scene.complaintAfterTakeOut = [&plot](const QString&, bool)
-              {
-                  if (plot.plotLayout()->hasElement(1, 0))
-                      return QStringLiteral("the plot layout still holds the rect at (1, 0)");
-                  return QString();
-              };
               scene.afterTheObjectDied = [takenRect] { takenRect->reset(); };
           },
           0u,
@@ -1087,12 +1072,6 @@ const std::vector<Row>& teardownRows()
               {
                   *takenArea = plot.plotLayout()->take(QCPHandle<QCPLayoutElement>(area.get()));
                   return axis;
-              };
-              scene.complaintAfterTakeOut = [&plot](const QString&, bool)
-              {
-                  if (plot.plotLayout()->hasElement(1, 0))
-                      return QStringLiteral("the plot layout still holds the area at (1, 0)");
-                  return QString();
               };
               scene.afterTheObjectDied = [takenArea] { takenArea->reset(); };
           },
@@ -1643,17 +1622,15 @@ void TestTeardown::aDeletionAfterThePlotLetGoLeavesItsOwnerClean()
     delete takenOut;
     QVERIFY2(object.isNull(), "the object survived its deletion");
 
-    // The owner that was taken out goes with the object, after it, and cannot be asked afterwards:
-    // the row says what must hold for that ending instead.
-    if (scene.afterTheObjectDied)
-        scene.afterTheObjectDied();
-    const auto& complaint
-        = scene.complaintAfterTakeOut ? scene.complaintAfterTakeOut : scene.complaint;
-    if (complaint)
+    // The owner the plot handed out is still alive here, so the row's own complaint is what says
+    // it let the object go. Only then does the owner go, which the row asked for above.
+    if (scene.complaint)
     {
-        const QString said = complaint(QStringLiteral("QCustomPlot::take"), false);
+        const QString said = scene.complaint(QStringLiteral("QCustomPlot::take"), false);
         QVERIFY2(said.isEmpty(), qPrintable(said));
     }
+    if (scene.afterTheObjectDied)
+        scene.afterTheObjectDied();
     ownedPlot.reset();
 
     for (const auto& call : test_misuse::calls)
