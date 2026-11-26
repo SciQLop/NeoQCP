@@ -105,20 +105,29 @@
   Creates a QCPPolarGrid instance and sets default values.
 
   You shouldn't instantiate grids on their own, since every polar area brings its own grid.
+
+  An \a area whose destructor has started takes no new child: the grid is built free-standing, is
+  no child of anything, and the caller owns it.
 */
+namespace
+{
+//! The area, or nullptr while its destructor runs: an object being freed takes no new child.
+QCPPolarArea* liveArea(QCPPolarArea* area)
+{
+    return area && !area->isBeingDestroyed() ? area : nullptr;
+}
+} // namespace
+
 QCPPolarGrid::QCPPolarGrid(QCPPolarArea* area)
-        // An area whose destructor started takes no new child: the grid is built free-standing
-        // instead of attaching to an object about to be freed.
-        : QCPLayerable(area && !area->isBeingDestroyed() ? area->parentPlot() : nullptr, QString(),
-                       area && !area->isBeingDestroyed() ? area : nullptr)
+        : QCPLayerable(liveArea(area) ? area->parentPlot() : nullptr, QString(), liveArea(area))
         , mType(gtNone)
         , mSubGridType(gtNone)
         , mAntialiasedSubGrid(true)
         , mAntialiasedZeroLine(true)
-        , mArea(area && !area->isBeingDestroyed() ? area : nullptr)
+        , mArea(liveArea(area))
 {
-    // warning: this is called in QCPPolarArea constructor, so area members should not be
-    // accessed/called
+    // This also runs from QCPPolarArea's own constructor, when the area's members are not set yet:
+    // only isBeingDestroyed() is read here.
     if (mArea)
         setParent(area);
     setType(gtAll);

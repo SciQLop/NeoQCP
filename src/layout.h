@@ -267,6 +267,11 @@ protected:
     //! The element a move form was handed, or nullptr after one misuse report: the checks every
     //! move shares, in the order a caller reads them.
     [[nodiscard]] QCPLayoutElement* movedElement(const QCPHandle<QCPLayoutElement>& element) const;
+    //! Whether every adder here answers quietly: this layout's destructor has started, so it holds
+    //! nothing more and is about to free what it holds (see QCPTeardown). The adders ask this once
+    //! their arguments are usable, so a real misuse is still reported. A unique_ptr handed to one of
+    //! them is deleted as the adder returns: it never became the layout's.
+    [[nodiscard]] bool refusesWhileDying() const { return isBeingDestroyed(); }
     [[nodiscard]] QVector<int> getSectionSizes(QVector<int> maxSizes, QVector<int> minSizes,
                                  QVector<double> stretchFactors, int totalSize) const;
     [[nodiscard]] static QSize getFinalMinimumOuterSize(const QCPLayoutElement* el);
