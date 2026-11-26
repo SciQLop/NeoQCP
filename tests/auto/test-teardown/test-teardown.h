@@ -46,6 +46,12 @@ private slots:
 
     void aRemovalAskedForWhileTheObjectDiesIsQuiet_data();
     void aRemovalAskedForWhileTheObjectDiesIsQuiet();
+
+    void aDeletionWithoutAPlotLeavesItsOwnerClean_data();
+    void aDeletionWithoutAPlotLeavesItsOwnerClean();
+
+    void aDeletionAfterThePlotLetGoLeavesItsOwnerClean_data();
+    void aDeletionAfterThePlotLetGoLeavesItsOwnerClean();
 };
 
 #endif // NEOQCP_TEST_TEARDOWN_H
