@@ -1528,6 +1528,34 @@ void TestTeardown::aDeletionAfterThePlotLetGoLeavesItsOwnerClean()
     }
 }
 
+// The system a link detach wakes reports while the source is still being destroyed, and a slot
+// there may delete the axis's rect: the rect is the owner the axis leaves, and it is gone then.
+// Reading it back to unlist the axis is a use after free, which the sanitizer run is what catches;
+// the asserts below say the slot did delete the rect, so the destructor took that path.
+void TestTeardown::aSlotThatDeletesTheAxisRectLeavesNothingToUnlist()
+{
+    QCustomPlot plot;
+    QCPAxis* const source = plot.xAxis.get();
+    QCPAxisRect* const rect = plot.axisRect().get();
+    plot.xAxis2->linkTo(plot.xAxis);
+    const QCPHandle<QCPCoordinateSystem> system = rect->system(plot.xAxis2, plot.yAxis);
+    QVERIFY2(system, "the rect refused the system of two of its axes");
+    const QPointer<QCPAxisRect> owner(rect);
+    const QPointer<QCustomPlot> alive(&plot);
+    QObject::connect(system.get(), &QCPCoordinateSystem::changed, rect,
+                     [&plot, owner]
+                     {
+                         if (!owner.isNull())
+                             plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(owner.data()));
+                     },
+                     Qt::DirectConnection);
+
+    delete source;
+
+    QVERIFY2(owner.isNull(), "the slot did not delete the rect");
+    QVERIFY2(!alive.isNull(), "the rect's deletion took the plot with it");
+}
+
 // "It had a plot, and the plot is gone" is the one case that skips the tidy after a clear: the
 // cells belong to a plot that already took them. A layout that never had a plot still tidies.
 // The grid outlives the plot it was joined to, so the count says which branch ran.

@@ -53,6 +53,8 @@ private slots:
     void aDeletionAfterThePlotLetGoLeavesItsOwnerClean_data();
     void aDeletionAfterThePlotLetGoLeavesItsOwnerClean();
 
+    void aSlotThatDeletesTheAxisRectLeavesNothingToUnlist();
+
     void aLayoutWhosePlotDiedDoesNotTidy();
 };
 

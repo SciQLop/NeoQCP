@@ -745,23 +745,20 @@ QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
 QCPAxis::~QCPAxis()
 {
     beginTeardown(this);
+    // The rect is the owner the axis leaves below, and a slot the detach runs may delete it: hold it
+    // guarded from before the first slot, so the step below asks whether it is still there.
+    const QPointer<QCPAxisRect> rect(axisRectRaw());
     // Before the parts the link's users would reach through: a detach refreshes and dirties them.
     detachLinks();
-    // A slot detachLinks() ran may have deleted the plot, and the rect with it. That is not the
-    // same question as "there is no plot": a rect the axis never had a plot for, or one the layout
-    // handed out of its plot, still holds the axis and must let it go. Ask before forgetGonePlot().
-    const bool itsPlotWent = plotDied();
     forgetGonePlot();
-    if (!itsPlotWent)
-    {
-        // Only the grid layer needs a live plot.
-        if (mParentPlot)
-            if (auto* grl = mParentPlot->gridRhiLayerIfExists())
-                grl->unregisterAxis(this);
-        // removeAxis() unlists before it deletes, so only an axis still on its rect leaves it here.
-        if (QCPAxisRect* const rect = axisRect(); rect && rect->axesRaw().contains(this))
-            QCP_CHECK(rect->unlistAxis(this), "the axis cannot leave the rect it belongs to");
-    }
+    // Only the grid layer needs a live plot.
+    if (mParentPlot)
+        if (auto* grl = mParentPlot->gridRhiLayerIfExists())
+            grl->unregisterAxis(this);
+    // removeAxis() unlists before it deletes, so only an axis still on its rect leaves it here. A
+    // rect whose plot went is still the owner unless a slot deleted it, and then it answers null.
+    if (rect && rect->axesRaw().contains(this))
+        QCP_CHECK(rect->unlistAxis(this), "the axis cannot leave the rect it belongs to");
     delete mAxisPainter;
     delete mGrid.get(); // here rather than in ~QObject, for a better defined deletion order
 }
