@@ -793,6 +793,11 @@ void QCPAxisBase::linkTo(const QCPHandle<QCPAxisBase>& sourceHandle, QCPAxisFunc
     QCP_CHECK_OR_RETURN(sourceHandle.isUnset() || sourceHandle, "the source axis handle is dead", );
     QCPAxisBase* source = sourceHandle.get();
     QCP_CHECK_OR_RETURN(source, "a link needs a source axis", );
+    // A slot a dying axis's detach runs may link a follower to that axis again: the detach has
+    // already let it go, and a second one finds the source down to its base class. Quiet, not a
+    // misuse report nobody can act on.
+    if (source->isBeingDestroyed() || isBeingDestroyed())
+        return;
     QCP_CHECK_OR_RETURN(source != this, "an axis cannot be linked to itself", );
     QCP_CHECK_OR_RETURN(mParentPlot && source->mParentPlot == mParentPlot,
                         "the linked axes must belong to the same plot", );
