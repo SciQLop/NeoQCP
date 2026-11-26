@@ -113,6 +113,11 @@ private slots:
     void aDyingPlottableAskedForALegendRowIsQuiet();
     void aDyingGraphAskedForANonRectSystemIsQuiet();
     void aDyingPolarGraphAskedForACartesianSystemIsQuiet();
+    void aGroupGivenAPlotlessMemberTakesNone();
+    void aLegendTakesNoRowForADyingPlottable();
+    void aDyingItemTakesNoFrame();
+    void aRectOfADyingPlotTakesNoPlottable();
+    void aLayoutOfADyingPlotTakesNoElement();
 };
 
 #endif // NEOQCP_TEST_TEARDOWN_H

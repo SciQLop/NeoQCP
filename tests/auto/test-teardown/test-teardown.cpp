@@ -3437,3 +3437,193 @@ void TestTeardown::aDyingPolarGraphAskedForACartesianSystemIsQuiet()
     QVERIFY2(test_misuse::calls.empty(),
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
 }
+
+
+namespace
+{
+//! An item that claims a frame, an area and a clip area while its own teardown runs. The item is
+//! going, so none of them is taken: what it already had stays, and nothing is reported.
+class ProbeFrameItem : public QCPItemLine
+{
+public:
+    ProbeFrameItem(const QCPHandle<QCPCoordinateSystem>& frame, const QCPHandle<QCPArea>& area,
+                   const QCPHandle<QCPArea>& clip, bool& tookFrame, bool& tookArea, bool& tookClip)
+        : mFrame(frame), mArea(area), mClip(clip), mPosition(positionsRaw().first()),
+          mTookFrame(tookFrame), mTookArea(tookArea), mTookClip(tookClip)
+    {
+    }
+
+    ~ProbeFrameItem() override
+    {
+        beginTeardown(this);
+        mPosition->setSystem(mFrame);
+        mTookFrame = mPosition->system().get() == mFrame.get();
+        mPosition->setArea(mArea);
+        mTookArea = mPosition->area().get() == mArea.get();
+        setClipArea(mClip);
+        mTookClip = clipArea().get() == mClip.get();
+    }
+
+private:
+    QCPHandle<QCPCoordinateSystem> mFrame;
+    QCPHandle<QCPArea> mArea;
+    QCPHandle<QCPArea> mClip;
+    QCPItemPosition* const mPosition;
+    bool& mTookFrame;
+    bool& mTookArea;
+    bool& mTookClip;
+};
+} // namespace
+
+// A group is made for all its members or for none: a member without a plot is reported before any
+// member joins, so the ones that could join stay where they are.
+void TestTeardown::aGroupGivenAPlotlessMemberTakesNone()
+{
+    QCustomPlot plot;
+    QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
+    QVERIFY2(rect, "the plot did not take a rect");
+    const QCPHandle<QCPLayoutElement> member(rect);
+    const QPointer<QCPAlignmentGroup> first = QCPAlignmentGroup::create({ member }, QCP::msLeft);
+    QVERIFY2(first, "the group did not take a live member");
+    QVERIFY2(rect->alignmentGroup(QCP::msLeft) == first,
+             "the live member did not join the first group");
+
+    QCPLayoutGrid plotless; // on the stack: the group refuses it, so nobody owns it
+    const QPointer<QCPAlignmentGroup> second
+        = QCPAlignmentGroup::create({ member, QCPHandle<QCPLayoutElement>(&plotless) }, QCP::msLeft);
+
+    QVERIFY2(!second, "a group was made for a member that has no plot");
+    QVERIFY2(rect->alignmentGroup(QCP::msLeft) == first,
+             "the group that was refused took the live member along");
+    QVERIFY2(test_misuse::calls.size() == 1, "the plotless member was not reported exactly once");
+}
+
+// A row for a plottable that is going away would never be removed again: its own destruction has
+// already been announced when the row is built, so the legend keeps it forever. It is refused, and
+// the refused row is deleted.
+void TestTeardown::aLegendTakesNoRowForADyingPlottable()
+{
+    QCustomPlot plot;
+    QCPGraph* const graph = plot.add<QCPGraph>().get();
+    QVERIFY2(graph, "the plot did not take a graph");
+    QCPPlottableGroup* const group = plot.addPlottableGroup(QStringLiteral("group")).get();
+    QVERIFY2(group, "the plot did not take a group");
+    group->addMember(QCPHandle<QCPPlottable>(graph));
+
+    bool asked = false;
+    bool freed = false;
+    int before = -1;
+    int after = -1;
+    QObject::connect(
+        group, &QCPPlottableGroup::membersChanged, group,
+        [&plot, graph, &asked, &freed, &before, &after]
+        {
+            if (asked)
+                return;
+            asked = true;
+            auto row = std::make_unique<QCPPlottableLegendItem>(plot.legend.get(), graph);
+            const QPointer<QCPPlottableLegendItem> watch(row.get());
+            before = plot.legend->itemCount();
+            plot.legend->addItem(std::move(row));
+            after = plot.legend->itemCount();
+            freed = watch.isNull();
+        },
+        Qt::DirectConnection);
+
+    delete graph;
+
+    QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
+    QCOMPARE(before, 0);
+    QCOMPARE(after, 0);
+    QVERIFY2(freed, "the legend kept the row it refused");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// A dying item takes no frame, no area and no clip area: the setters that write them ask the item
+// too, not only the object handed in.
+void TestTeardown::aDyingItemTakesNoFrame()
+{
+    QCustomPlot plot;
+    QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
+    QVERIFY2(rect, "the plot did not take a rect");
+    const QCPHandle<QCPCoordinateSystem> frame
+        = rect->system(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft));
+    QVERIFY2(frame, "the rect refused its own system");
+    const QCPHandle<QCPArea> area(rect);
+
+    bool tookFrame = true;
+    bool tookArea = true;
+    bool tookClip = true;
+    auto* const item = plot.add(std::unique_ptr<ProbeFrameItem>(
+                                    new ProbeFrameItem(frame, area, area, tookFrame, tookArea,
+                                                       tookClip)))
+                           .get();
+    QVERIFY2(item, "the plot did not take the item probe");
+
+    delete item;
+
+    QVERIFY2(!tookFrame, "a dying item took a frame");
+    QVERIFY2(!tookArea, "a dying item took an area");
+    QVERIFY2(!tookClip, "a dying item took a clip area");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// A rect of a plot that is being destroyed takes no plottable, whatever the pair of axes it is
+// handed: the dying plot is asked before the ownership check that would report the pair.
+void TestTeardown::aRectOfADyingPlotTakesNoPlottable()
+{
+    auto ownedPlot = std::make_unique<QCustomPlot>();
+    QCPAxisRect* const rect = ownedPlot->add<QCPAxisRect>(1, 0).get();
+    QVERIFY2(rect, "the plot did not take a rect");
+    // Another rect's pair: the ownership check would report it, the dying plot must answer first.
+    const QCPHandle<QCPAxis> key = ownedPlot->axisRect()->axis(QCPAxis::atBottom);
+    const QCPHandle<QCPAxis> value = ownedPlot->axisRect()->axis(QCPAxis::atLeft);
+    QCPGraph* const graph = ownedPlot->add<QCPGraph>().get();
+    QVERIFY2(graph, "the plot did not take a graph");
+    bool asked = false;
+    qcp::HandleFor<QCPGraph> taken;
+    QObject::connect(
+        graph, &QObject::destroyed, rect,
+        [&asked, &taken, rect, key, value]
+        {
+            asked = true;
+            taken = rect->add<QCPGraph>(key, value);
+        },
+        Qt::DirectConnection);
+
+    ownedPlot.reset();
+
+    QVERIFY2(asked, "the slot never ran while the rect was being destroyed");
+    QVERIFY2(!taken, "a rect of a dying plot took a plottable");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// The same for a layout that belongs to the plot being destroyed, whatever element it is handed.
+void TestTeardown::aLayoutOfADyingPlotTakesNoElement()
+{
+    auto ownedPlot = std::make_unique<QCustomPlot>();
+    QCPAxisRect* const rect = ownedPlot->add<QCPAxisRect>(1, 0).get();
+    QVERIFY2(rect, "the plot did not take a rect");
+    WitnessGrid grid;
+    grid.join(ownedPlot.get());
+    bool asked = false;
+    QCPHandle<QCPLayoutElement> taken;
+    QObject::connect(
+        rect->axis(QCPAxis::atBottom).get()->grid().get(), &QObject::destroyed, rect,
+        [&asked, &taken, &grid]
+        {
+            asked = true;
+            taken = grid.addElement(std::make_unique<QCPLayoutGrid>());
+        },
+        Qt::DirectConnection);
+
+    ownedPlot.reset();
+
+    QVERIFY2(asked, "the slot never ran while the rect was being destroyed");
+    QVERIFY2(!taken, "a layout of a dying plot took an element");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
