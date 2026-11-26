@@ -1461,8 +1461,9 @@ void TestQCPAxisRect::addInsetRefusesBadRatios()
     }
     QCOMPARE(plot.axisRects().size(), before);
 
-    // A rect whose plot is being torn down makes nothing either. A rect being destroyed answers
-    // quietly (test-teardown holds that case); a rect of that plot that still lives reports it.
+    // A rect whose plot is being torn down makes nothing either, and says nothing: a plot being
+    // destroyed is an owner under the same rule as any other, so a rect of it that still lives
+    // answers quietly too (test-teardown holds the plot's own case).
     auto* doomed = new QCustomPlot;
     doomed->resize(400, 300);
     const QPointer<QCPAxisRect> first = doomed->axisRect().get();
@@ -1484,7 +1485,7 @@ void TestQCPAxisRect::addInsetRefusesBadRatios()
     delete doomed;
     qcp::setMisuseHandler(previous);
     QVERIFY2(refused, "an inset needs a rect of a live plot");
-    QCOMPARE(reported, 1);
+    QCOMPARE(reported, 0);
 }
 
 

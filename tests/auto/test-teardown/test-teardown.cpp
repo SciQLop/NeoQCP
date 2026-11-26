@@ -2324,3 +2324,311 @@ void TestTeardown::aGridAskedOfADyingAxisIsNotMade()
     QVERIFY2(madeNothing, "a grid was made on an axis that was being destroyed");
     QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
 }
+
+
+// A bars group holds its members raw. A dying bars leaves the group in ~QCPBars, but the legend row
+// it owns goes later, in ~QCPPlottable, and that row's destroyed() reaches a slot while the bars is
+// still alive: taking the bars back would list it in the group, which would then read it freed.
+void TestTeardown::aBarsAskedOfALiveGroupWhileTheBarsDiesIsNotTaken()
+{
+    auto* const plot = new QCustomPlot;
+    const auto group = plot->add<QCPBarsGroup>();
+    QCPBars* const bars = plot->add<QCPBars>().get();
+    bars->setBarsGroup(group);
+    QVERIFY2(bars->barsGroup().get() == group.get(), "the bars did not join the group");
+    QCPPlottableLegendItem* row = nullptr;
+    if (QCPLegend* const legend = plot->legend)
+        for (int i = 0; i < legend->itemCount() && !row; ++i)
+            if (auto* const item = qobject_cast<QCPPlottableLegendItem*>(legend->item(i).get());
+                item && item->plottable().get() == bars)
+                row = item;
+    QVERIFY2(row, "the bars has no legend row to hook");
+    bool asked = false;
+    bool refused = false;
+    QObject::connect(
+        row, &QObject::destroyed, group.get(),
+        [group, bars, &asked, &refused]
+        {
+            if (asked)
+                return;
+            asked = true;
+            const int before = int(group->bars().size());
+            group->append(QCPHandle<QCPBars>(bars));
+            refused = int(group->bars().size()) == before;
+        },
+        Qt::DirectConnection);
+
+    delete bars;
+
+    QVERIFY2(asked, "the slot never ran while the bars was being destroyed");
+    QVERIFY2(refused, "the bars group took a bars that was being destroyed");
+    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
+    // Reached only when the group took nothing: a group that took the bars lists it freed, so a
+    // failing run leaks this plot on purpose rather than read it in ~QCustomPlot.
+    delete plot;
+}
+
+// An axis dying on a live rect is unlisted before its destructor runs, so a system it asks for is
+// no longer the rect's. A position and a plottable rebound to it must not be told the axes are not
+// one area's: the axis is going, which is the quiet case.
+void TestTeardown::aPositionAskedForTheAxesOfADyingAxisIsQuiet()
+{
+    QCustomPlot plot;
+    QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
+    QCPAxis* const top = rect->addAxis(QCPAxis::atTop).get();
+    const QCPHandle<QCPAxis> topHandle(top);
+    const QCPHandle<QCPAxis> left = rect->axis(QCPAxis::atLeft);
+    const QCPHandle<QCPAxis> bottom = rect->axis(QCPAxis::atBottom);
+    QCPGraph* const graph = rect->add<QCPGraph>().get();
+    QCPItemStraightLine* const line = rect->add<QCPItemStraightLine>().get();
+    line->point1->setAxes(bottom, left);
+    QVERIFY2(graph->keyAxis().get() == bottom.get(), "the graph is not on the bottom axis");
+    bool asked = false;
+    bool positionKeptItsAxes = false;
+    bool graphKeptItsAxes = false;
+    QObject::connect(
+        top->grid().get(), &QObject::destroyed, &plot,
+        [line, graph, topHandle, left, bottom, &asked, &positionKeptItsAxes, &graphKeptItsAxes]
+        {
+            asked = true;
+            line->point1->setAxes(topHandle, left);
+            positionKeptItsAxes = line->point1->keyAxis().get() == bottom.get();
+            graph->setKeyAxis(topHandle);
+            graphKeptItsAxes = graph->keyAxis().get() == bottom.get();
+        },
+        Qt::DirectConnection);
+
+    rect->removeAxis(QCPHandle<QCPAxis>(top));
+
+    QVERIFY2(asked, "the slot never ran while the axis was being destroyed");
+    QVERIFY2(positionKeptItsAxes, "the position rebound to a dying axis");
+    QVERIFY2(graphKeptItsAxes, "the plottable rebound to a dying axis");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// A rect being destroyed still has the systems it made, and a plottable asked to join one would
+// hold a system that dies with the rect. It keeps the one it had.
+void TestTeardown::aPlottableAskedForTheSystemOfADyingRectKeepsTheOneItHad()
+{
+    QCustomPlot plot;
+    QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
+    QCPAxis* const top = rect->addAxis(QCPAxis::atTop).get();
+    const QCPHandle<QCPCoordinateSystem> theirs
+        = rect->system(QCPHandle<QCPAxis>(top), rect->axis(QCPAxis::atLeft));
+    QVERIFY2(theirs, "the rect made no system for its extra top axis");
+    QCPGraph* const graph = plot.add<QCPGraph>().get();
+    const QCPHandle<QCPCoordinateSystem> mine = graph->system();
+    QVERIFY2(mine && mine.get() != theirs.get(), "the graph already uses the rect's system");
+    bool asked = false;
+    bool keptItsOwn = false;
+    QObject::connect(
+        top->grid().get(), &QObject::destroyed, &plot,
+        [graph, theirs, mine, &asked, &keptItsOwn]
+        {
+            asked = true;
+            graph->setSystem(theirs);
+            keptItsOwn = graph->system().get() == mine.get();
+        },
+        Qt::DirectConnection);
+
+    plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect));
+    if (!keptItsOwn)
+        graph->setSystem(mine);
+
+    QVERIFY2(asked, "the slot never ran while the rect was being destroyed");
+    QVERIFY2(keptItsOwn, "the plottable joined a system of a rect being destroyed");
+    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
+}
+
+// The same for an item position: setArea and setAxisRect name a rect that is going, so the position
+// keeps the area it had.
+void TestTeardown::aPositionAskedForTheAreaOfADyingRectKeepsTheOneItHad()
+{
+    QCustomPlot plot;
+    QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
+    QCPAxis* const top = rect->addAxis(QCPAxis::atTop).get();
+    QCPItemStraightLine* const line = plot.add<QCPItemStraightLine>().get();
+    const QCPHandle<QCPArea> mine = line->point1->area();
+    QVERIFY2(mine, "the position has no area to keep");
+    bool asked = false;
+    bool keptItsOwn = false;
+    QObject::connect(
+        top->grid().get(), &QObject::destroyed, &plot,
+        [line, rect, mine, &asked, &keptItsOwn]
+        {
+            asked = true;
+            line->point1->setArea(QCPHandle<QCPArea>(rect));
+            line->point1->setAxisRect(QCPHandle<QCPAxisRect>(rect));
+            keptItsOwn = line->point1->area().get() == mine.get();
+        },
+        Qt::DirectConnection);
+
+    plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect));
+    if (!keptItsOwn)
+        line->point1->setArea(mine);
+
+    QVERIFY2(asked, "the slot never ran while the rect was being destroyed");
+    QVERIFY2(keptItsOwn, "the position moved to the area of a rect being destroyed");
+    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
+}
+
+// And for the item itself: a clip area on a rect being destroyed would outlive the rect.
+void TestTeardown::anItemAskedForTheClipAreaOfADyingRectKeepsTheOneItHad()
+{
+    QCustomPlot plot;
+    QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
+    QCPAxis* const top = rect->addAxis(QCPAxis::atTop).get();
+    QCPItemText* const item = plot.add<QCPItemText>().get();
+    item->setClipAxisRect(QCPHandle<QCPAxisRect>(plot.axisRect()));
+    const QCPHandle<QCPArea> mine = item->clipArea();
+    QVERIFY2(mine, "the item has no clip area to keep");
+    bool asked = false;
+    bool keptItsOwn = false;
+    QObject::connect(
+        top->grid().get(), &QObject::destroyed, &plot,
+        [item, rect, mine, &asked, &keptItsOwn]
+        {
+            asked = true;
+            item->setClipArea(QCPHandle<QCPArea>(rect));
+            keptItsOwn = item->clipArea().get() == mine.get();
+            if (!keptItsOwn)
+                item->setClipArea(mine);
+        },
+        Qt::DirectConnection);
+
+    plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect));
+
+    QVERIFY2(asked, "the slot never ran while the rect was being destroyed");
+    QVERIFY2(keptItsOwn, "the item clipped itself to a rect being destroyed");
+    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
+}
+
+// A layout being destroyed still holds the cells it has not freed yet. A slot that its own clear()
+// runs may ask it to fill a cell that is still taken; that answer is quiet, like every answer a
+// dying object gives.
+void TestTeardown::anElementAddedToADyingLayoutWhereACellIsTakenIsQuiet()
+{
+    QCustomPlot plot;
+    auto sub = std::make_unique<QCPLayoutGrid>();
+    QCPLayoutGrid* const grid = sub.get();
+    const QCPHandle<QCPLayoutElement> first
+        = grid->addElement(0, 0, std::make_unique<QCPTextElement>(&plot, QStringLiteral("first")));
+    const QCPHandle<QCPLayoutElement> second
+        = grid->addElement(0, 1, std::make_unique<QCPTextElement>(&plot, QStringLiteral("second")));
+    QVERIFY2(first && second, "the sub-grid did not take both elements");
+    const QCPHandle<QCPLayoutElement> placed
+        = plot.plotLayout()->addElement(1, 0, std::move(sub));
+    QVERIFY2(placed && placed.get() == grid, "the plot layout did not take the sub-grid");
+    bool asked = false;
+    bool refused = false;
+    QObject::connect(
+        second.get(), &QObject::destroyed, &plot,
+        [grid, &plot, &asked, &refused]
+        {
+            asked = true;
+            const QCPHandle<QCPLayoutElement> late = grid->addElement(
+                0, 0, std::make_unique<QCPTextElement>(&plot, QStringLiteral("late")));
+            refused = !late;
+        },
+        Qt::DirectConnection);
+
+    plot.plotLayout()->remove(placed);
+
+    QVERIFY2(asked, "the slot never ran while the grid was being destroyed");
+    QVERIFY2(refused, "the dying grid took an element into a cell it still held");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// A layout that never joined a plot has no plot to compare an element against while it dies: the
+// handle form must answer quietly instead of reporting that the element is not this plot's.
+void TestTeardown::anElementMovedIntoAPlotlessDyingLayoutIsQuiet()
+{
+    auto source = std::make_unique<QCPLayoutGrid>();
+    auto dying = std::make_unique<QCPLayoutGrid>();
+    QCPLayoutGrid* const target = dying.get();
+    const QCPHandle<QCPLayoutElement> moved
+        = source->addElement(0, 0, std::make_unique<QCPLayoutGrid>());
+    QVERIFY2(moved, "the source grid took no element");
+    const QCPHandle<QCPLayoutElement> victim
+        = target->addElement(0, 0, std::make_unique<QCPLayoutGrid>());
+    QVERIFY2(victim, "the dying grid took no element");
+    bool asked = false;
+    bool refused = false;
+    QObject::connect(
+        victim.get(), &QObject::destroyed, target,
+        [target, moved, &asked, &refused]
+        {
+            asked = true;
+            const QCPHandle<QCPLayoutElement> late
+                = target->addElement(0, 0, moved);
+            refused = !late;
+        },
+        Qt::DirectConnection);
+
+    dying.reset();
+
+    QVERIFY2(asked, "the slot never ran while the grid was being destroyed");
+    QVERIFY2(refused, "the dying grid took an element it does not own");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+    source.reset();
+}
+
+// A plot being destroyed is an owner under the same rule: a slot on a child's destroyed() may ask
+// it to build, add or take, and every answer is quiet.
+void TestTeardown::aCallIntoAPlotBeingDestroyedIsQuiet()
+{
+    auto* const plot = new QCustomPlot;
+    QCPAxis* const axis = plot->axisRect()->axis(QCPAxis::atBottom).get();
+    bool asked = false;
+    bool refusedBuild = false;
+    bool refusedLayer = false;
+    bool refusedGroup = false;
+    QObject::connect(
+        axis->grid().get(), &QObject::destroyed, plot,
+        [plot, &asked, &refusedBuild, &refusedLayer, &refusedGroup]
+        {
+            asked = true;
+            refusedBuild = !plot->add<QCPGraph>() && !plot->add<QCPBarsGroup>();
+            refusedLayer = !plot->addLayer(QStringLiteral("late"));
+            refusedGroup = !plot->addPlottableGroup(QStringLiteral("late"));
+        },
+        Qt::DirectConnection);
+
+    delete plot;
+
+    QVERIFY2(asked, "the slot never ran while the plot was being destroyed");
+    QVERIFY2(refusedBuild, "the dying plot built something");
+    QVERIFY2(refusedLayer, "the dying plot added a layer");
+    QVERIFY2(refusedGroup, "the dying plot added a plottable group");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// An alignment group deletes itself once it holds no member. Made only of members that are going,
+// it holds none from the start: it is not handed out at all, rather than leaked.
+void TestTeardown::anAlignmentGroupOfDyingMembersIsNotMade()
+{
+    QCustomPlot plot;
+    QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
+    const QCPHandle<QCPLayoutElement> dying(rect);
+    bool asked = false;
+    QPointer<QCPAlignmentGroup> group;
+    QObject::connect(
+        rect->axis(QCPAxis::atBottom).get()->grid().get(), &QObject::destroyed, rect,
+        [dying, &asked, &group]
+        {
+            asked = true;
+            group = QCPAlignmentGroup::create({ dying }, QCP::msLeft);
+        },
+        Qt::DirectConnection);
+
+    plot.plotLayout()->remove(dying);
+
+    QVERIFY2(asked, "the slot never ran while the member was being destroyed");
+    QVERIFY2(!group, "an alignment group was made with no member that could join it");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}

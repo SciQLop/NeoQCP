@@ -80,6 +80,15 @@ private slots:
     void aBarsGroupBeingDestroyedTakesNoMembers();
     void aLayerBeingDestroyedTakesNoLayerable();
     void aPlottableGroupBeingDestroyedTakesNoMembers();
+    void aBarsAskedOfALiveGroupWhileTheBarsDiesIsNotTaken();
+    void aPositionAskedForTheAxesOfADyingAxisIsQuiet();
+    void aPlottableAskedForTheSystemOfADyingRectKeepsTheOneItHad();
+    void aPositionAskedForTheAreaOfADyingRectKeepsTheOneItHad();
+    void anItemAskedForTheClipAreaOfADyingRectKeepsTheOneItHad();
+    void anElementAddedToADyingLayoutWhereACellIsTakenIsQuiet();
+    void anElementMovedIntoAPlotlessDyingLayoutIsQuiet();
+    void aCallIntoAPlotBeingDestroyedIsQuiet();
+    void anAlignmentGroupOfDyingMembersIsNotMade();
     void aSlotThatDeletesThePolarAreaPlotLeavesItsOtherAxesNothingToAsk();
 
     void aSlotThatDeletesTheAxisRectLeavesNothingToUnlist();
