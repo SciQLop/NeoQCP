@@ -757,6 +757,24 @@ void TestQCPLayout::aTakenColorScaleKeepsItsBar()
 
 // A layout with no plot of its own adopts the rect without asking any plot for layers: the join
 // happens when the layout itself joins a plot, and the inset keeps its own stack above the rect.
+// A layout no plot owns collapses its empty cells on clear() as it always did: the tidy-up needs
+// no plot, and only a plot a slot deleted is skipped.
+void TestQCPLayout::aPlotlessGridCollapsesOnClear()
+{
+    auto grid = std::make_unique<QCPLayoutGrid>();
+    QVERIFY(grid->addElement(0, 0, std::unique_ptr<QCPLayoutElement>(
+                                       new QCPTextElement(nullptr, QStringLiteral("a")))));
+    QVERIFY(grid->addElement(0, 1, std::unique_ptr<QCPLayoutElement>(
+                                       new QCPTextElement(nullptr, QStringLiteral("b")))));
+    QCOMPARE(grid->rowCount(), 1);
+    QCOMPARE(grid->columnCount(), 2);
+
+    grid->clear();
+    QCOMPARE(grid->elementCount(), 0);
+    QCOMPARE(grid->rowCount(), 0);
+    QCOMPARE(grid->columnCount(), 0);
+}
+
 void TestQCPLayout::aRectWithAnInsetJoinsAPlotlessGrid()
 {
   auto* rect = new QCPAxisRect(mPlot, true);

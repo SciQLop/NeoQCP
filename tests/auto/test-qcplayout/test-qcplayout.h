@@ -27,6 +27,7 @@ private slots:
   void aTakenRectKeepsTheBarOfItsColorScale();
   void aTakenColorScaleKeepsItsBar();
   void aTakenRectJoinsAnotherPlot();
+  void aPlotlessGridCollapsesOnClear();
   void aRectWithAnInsetJoinsAPlotlessGrid();
   void anInsetWhoseLayerNamesAreTakenFallsBackToThePlotLayers();
   

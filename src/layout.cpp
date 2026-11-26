@@ -825,6 +825,7 @@ void QCPLayout::clear()
     // this runs, taking this layout and its cells with it: the guarded pointer is what answers
     // then, never a member of an object a slot may have freed.
     (void)plotGone();
+    const bool hadPlot = mParentPlot != nullptr;
     const QPointer<QCustomPlot> plot(mParentPlot);
     const QCPEmissionScope scope(mParentPlot);
     for (int i = elementCount() - 1; i >= 0; --i)
@@ -833,8 +834,8 @@ void QCPLayout::clear()
             QCP_CHECK(removeAt(i), "the layout cannot remove an element it holds");
     }
     // A removed element's slot may have deleted the plot, and this layout with it: there is nothing
-    // left to tidy.
-    if (plot)
+    // left to tidy. A layout that never had a plot still collapses its empty cells.
+    if (!hadPlot || plot)
         simplify();
 }
 

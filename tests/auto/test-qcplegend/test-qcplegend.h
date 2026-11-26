@@ -30,6 +30,9 @@ private slots:
   void aTitleFollowsTheLegendLayerAndVisibility();
   void aTitleDefaultsToTheLegendFontAndColour();
   void aTitleKeepsTheStyleItWasGiven();
+  void aPlotlessLegendPacksAgainAfterRemoveItemByIndex();
+  void aPlotlessLegendPacksAgainAfterRemoveItemByHandle();
+  void aPlotlessLegendEmptiesItsGridOnClearItems();
   void aTitleSetBeforeTheLegendHasAPlotIsKept();
   void aTitleOnAnEmptyLegendSetsItsWidth();
   void aDeletedTitleIsMadeAgain();

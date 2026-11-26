@@ -491,6 +491,55 @@ void TestQCPLegend::aTitleKeepsTheStyleItWasGiven()
     QVERIFY2(title->textColor() != QColor(Qt::green), "an empty style gives the default back");
 }
 
+// A legend no plot owns packs its cells as it always did: the re-wrap after a removal needs no
+// plot, and only a plot a slot deleted is skipped.
+void TestQCPLegend::aPlotlessLegendPacksAgainAfterRemoveItemByIndex()
+{
+    std::unique_ptr<QCPLegend> legend(new QCPLegend);
+    QCPGraph* const graph = mPlot->add<QCPGraph>().get();
+    for (int i = 0; i < 2; ++i)
+        QVERIFY(legend->addItem(std::unique_ptr<QCPLegendItem>(
+            new QCPPlottableLegendItem(legend.get(), graph))));
+    QCOMPARE(legend->itemCount(), 2);
+
+    legend->removeItem(0);
+    QCOMPARE(legend->itemCount(), 1);
+    QVERIFY(legend->item(0));
+}
+
+void TestQCPLegend::aPlotlessLegendPacksAgainAfterRemoveItemByHandle()
+{
+    std::unique_ptr<QCPLegend> legend(new QCPLegend);
+    QCPGraph* const graph = mPlot->add<QCPGraph>().get();
+    QCPHandle<QCPLegendItem> first;
+    for (int i = 0; i < 2; ++i)
+    {
+        const auto row = legend->addItem(std::unique_ptr<QCPLegendItem>(
+            new QCPPlottableLegendItem(legend.get(), graph)));
+        QVERIFY(row);
+        if (i == 0)
+            first = row;
+    }
+
+    legend->removeItem(first);
+    QCOMPARE(legend->itemCount(), 1);
+    QVERIFY(legend->item(0));
+}
+
+void TestQCPLegend::aPlotlessLegendEmptiesItsGridOnClearItems()
+{
+    std::unique_ptr<QCPLegend> legend(new QCPLegend);
+    QCPGraph* const graph = mPlot->add<QCPGraph>().get();
+    for (int i = 0; i < 2; ++i)
+        QVERIFY(legend->addItem(std::unique_ptr<QCPLegendItem>(
+            new QCPPlottableLegendItem(legend.get(), graph))));
+
+    legend->clearItems();
+    QCOMPARE(legend->itemCount(), 0);
+    QCOMPARE(legend->rowCount(), 0);
+    QCOMPARE(legend->columnCount(), 0);
+}
+
 void TestQCPLegend::aTitleSetBeforeTheLegendHasAPlotIsKept()
 {
     auto* legend = new QCPLegend;
