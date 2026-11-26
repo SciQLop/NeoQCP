@@ -386,18 +386,14 @@ DYING_HELPER = "src/teardown.h"
 # flag is the point inside a destructor; asking another object from one is still a finding.
 DYING_PATTERNS = (
     (
-        r"(?:->|\.)\s*(?:\w+::)*isBeingDestroyed\s*\(",
+        r"(?:->|\.)\s*(?:::)?(?:\w+::)*isBeingDestroyed\s*\(",
         "a dying check on another object, spelled by hand",
         False,
     ),
     (
-        r"\bm(?:BeingDestroyed|BeingDeleted|Destroying|InDestructor)\b",
+        r"\bm\w*(?:BeingDestroyed|BeingDeleted|Detaching|GoingAway|Dying|Released|Teardown"
+        r"|TearingDown|Destructing|Destroying|InDestructor)\w*\b",
         "a class's own teardown flag",
-        True,
-    ),
-    (
-        r"\bm(?:Detaching|GoingAway|Dying|Teardown|TearingDown)\w*\b",
-        "an ad-hoc going-away flag",
         True,
     ),
 )
@@ -413,6 +409,16 @@ DYING_ALLOWED = (
         "the accessor every helper asks",
     ),
     ("src/core.h", "bool mBeingDestroyed = false;", "the plot's one flag, declared"),
+    (
+        "src/items/item.h",
+        "bool mAnchorsReleased = false;",
+        "a hand-kept teardown flag named to dodge the lint: counted everywhere but here",
+    ),
+    (
+        "src/items/item.cpp",
+        "return item.mAnchorsReleased;",
+        "the one place that asks that flag, for the item's part handles",
+    ),
 )
 
 # Each snippet is checked as if it sat in the named file, outside any destructor: a hand-written
@@ -430,6 +436,10 @@ DYING_SELF_TEST = (
     ("src/a.cpp", "if (mBeingDeleted) return;", True),
     ("src/a.cpp", "if (mInDestructor) return;", True),
     ("src/a.cpp", "if (axis->QCPTeardown::isBeingDestroyed()) return;", True),
+    ("src/a.cpp", "if (mInTeardown) return;", True),
+    ("src/a.cpp", "if (mIsDying) return;", True),
+    ("src/a.cpp", "if (axis->::QCPTeardown::isBeingDestroyed()) return;", True),
+    ("src/a.cpp", "if (item.mAnchorsReleased) return;", True),
     ("src/a.cpp", "if (mDestroyGuard) return;", False),
     ("src/a.cpp", "if (mFirstDestroyed) return;", False),
     ("src/a.cpp", "// if (axis->isBeingDestroyed()) return;", False),
@@ -439,7 +449,7 @@ DYING_SELF_TEST = (
 
 # What one snippet cannot state: an allowance holds for one statement, and a destructor exempts
 # only its own flag. Counted with DYING_SELF_TEST for the printed total.
-DYING_STRUCTURE_CHECKS = 4
+DYING_STRUCTURE_CHECKS = 6
 
 
 def mask(text):
@@ -768,12 +778,26 @@ def destructor_lines(text):
     return inside
 
 
+def is_own_flag(spelled, match):
+    """Whether the flag \a match reached in \a spelled is the asking object's own.
+
+    A flag reached through -> or . is another object's. this-> is the one spelling that still
+    names its own.
+    """
+    before = spelled[: match.start()]
+    if re.search(r"\bthis\s*->\s*$", before):
+        return True
+    return not re.search(r"(?:->|\.)\s*$", before)
+
+
 def dying_findings_of_text(relative, text, allowed=DYING_ALLOWED):
     """The dying findings in one file's \a text, as (line, problem, statement).
 
     An allowance holds for one statement: the same allowed line twice in the same file leaves the
     second one a finding, because its reason names one place rather than a pattern. Patterns run on
     the masked statement, so a commented-out check or a literal that spells one is no finding.
+    Inside a destructor a flag is exempt only when it is that destructor's own: reached through
+    -> or ., it is another object's, and stays a finding.
     """
     if relative == DYING_HELPER:
         return []
@@ -782,11 +806,13 @@ def dying_findings_of_text(relative, text, allowed=DYING_ALLOWED):
     found = []
     for number, statement in statements(text):
         spelled = mask(statement).strip()
-        problems = [
-            problem
-            for pattern, problem, own_flag in DYING_PATTERNS
-            if re.search(pattern, spelled) and not (own_flag and number in inside)
-        ]
+        problems = []
+        for pattern, problem, own_flag in DYING_PATTERNS:
+            if any(
+                not (own_flag and number in inside and is_own_flag(spelled, match))
+                for match in re.finditer(pattern, spelled)
+            ):
+                problems.append(problem)
         if not problems:
             continue
         if remaining[spelled] > 0:
@@ -826,6 +852,20 @@ def dying_structure_checks():
         failed.append(f"a destructor asking another object: expected 1 finding, got {count}")
     if not {3, 4, 5} <= destructor_lines(body):
         failed.append(f"{body!r}: its body lines are not inside the destructor")
+    foreign = (
+        "X::~X()\n{\n    beginTeardown(this);\n    if (plot->mBeingDestroyed)\n"
+        "        return;\n}\n"
+    )
+    count = len(dying_findings_of_text("src/a.cpp", foreign))
+    if count != 1:
+        failed.append(f"a destructor asking another object's flag: expected 1 finding, got {count}")
+    own = (
+        "X::~X()\n{\n    beginTeardown(this);\n    if (this->mBeingDestroyed)\n"
+        "        return;\n}\n"
+    )
+    count = len(dying_findings_of_text("src/a.cpp", own))
+    if count != 0:
+        failed.append(f"a destructor asking its own flag through this: expected none, got {count}")
     plain = "void f()\n{\n    if (mGoingAway)\n        return;\n}"
     if destructor_lines(plain):
         failed.append(f"{plain!r}: a plain function's body was taken for a destructor")
