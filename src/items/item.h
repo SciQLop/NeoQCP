@@ -520,8 +520,6 @@ private:
     Q_DISABLE_COPY_MOVE(QCPItem)
 
     QPointer<QCustomPlot> mRegisteredPlot; // the plot whose item list holds this one
-    //! True while the destructor detaches the anchors: their item has lost its virtuals.
-    bool mDetachingAnchors = false;
     // What the Q_PROPERTY WRITEs name: Qt's property system hands a pointer, the public setters
     // take a handle and refuse a dead one.
     void setClipAxisRectRaw(QCPAxisRect* rect);
@@ -530,7 +528,6 @@ private:
     void releaseAnchors();
 
     friend void qcp::detail::removeObject(QCPItem& item); // asks whether the item is already dying
-    friend struct qcp::detail::OwnerTeardown<QCPItem>;   // reads the same flag, from a part handle
 
 protected:
     //! Set by an item whose properties read its positions (the spans): its positions call
@@ -585,18 +582,6 @@ public:
     }
 };
 
-
-namespace qcp::detail
-{
-//! An item frees its anchors in its destructor, and the follower reports it holds are delivered
-//! before its QObject dies: until the destructor returns, a part handle on the item answers nothing
-//! rather than reading anchors that are already gone.
-template <>
-struct OwnerTeardown<QCPItem>
-{
-    [[nodiscard]] static bool goingAway(const QCPItem& item);
-};
-} // namespace qcp::detail
 
 /*!
   The handle of one of an item's anchors: it is not a QObject, so the item that owns it watches it.

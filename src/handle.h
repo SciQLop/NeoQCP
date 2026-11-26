@@ -2,6 +2,7 @@
 #define QCP_HANDLE_H
 
 #include "misuse.h"
+#include "teardown.h"
 #include <QDebug>
 #include <QHashFunctions>
 #include <QList>
@@ -35,13 +36,19 @@ QCP_LIB_DECL void removeObject(QCPLayoutElement& element);
 QCP_LIB_DECL void removeObject(QCPBarsGroup& group);
 QCP_LIB_DECL void removeObject(QCPPlottableGroup& group);
 
-//! Whether an owner can still answer for its parts. False for every owner, except the ones a
-//! destructor walks through a window where the parts are already freed but the owner's QObject is
-//! not: an item does, between releaseAnchors() and the end of its destructor body.
+//! Whether an owner can still answer for its parts. The owner's own teardown flag is the answer
+//! (QCPTeardown): a part handle asks it rather than keeping a flag of its own. An owner without one
+//! is never going away as far as this adapter can see.
 template <typename Owner>
 struct OwnerTeardown
 {
-    static bool goingAway(const Owner&) { return false; }
+    static bool goingAway(const Owner& owner)
+    {
+        if constexpr (requires { owner.isBeingDestroyed(); })
+            return qcp::detail::goingAway(&owner);
+        else
+            return false;
+    }
 };
 
 } // namespace qcp::detail

@@ -796,7 +796,7 @@ void QCPAxisBase::linkTo(const QCPHandle<QCPAxisBase>& sourceHandle, QCPAxisFunc
     // A slot a dying axis's detach runs may link a follower to that axis again: the detach has
     // already let it go, and a second one finds the source down to its base class. Quiet, not a
     // misuse report nobody can act on.
-    if (source->isBeingDestroyed() || isBeingDestroyed())
+    if (qcp::detail::eitherDying(source, this))
         return;
     QCP_CHECK_OR_RETURN(source != this, "an axis cannot be linked to itself", );
     QCP_CHECK_OR_RETURN(mParentPlot && source->mParentPlot == mParentPlot,

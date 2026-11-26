@@ -178,7 +178,7 @@ void QCPPlottableGroup::removeMember(const QCPHandle<QCPPlottable>& member)
     QCPPlottable* const plottable = member.get();
     // The plot took it out already, as its destructor ran: a slot it reached asks for the removal
     // the plot just made, and that is no mistake.
-    if (plottable->isBeingDestroyed())
+    if (qcp::detail::goingAway(plottable))
         return;
     QCP_CHECK_OR_RETURN(plottable->mGroup == this, "the plottable is not a member of this group");
     detach(plottable, true);

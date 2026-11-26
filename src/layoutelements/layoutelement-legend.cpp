@@ -380,7 +380,7 @@ void QCPLegendItem::leaveLegendWhenDestroyed(QObject* subject)
                     // The plot's own teardown clears every legend: reshaping a legend while the plot
                     // is down to deleting its children reaches a layout it already tore down.
                     if (QCustomPlot* const plot = owner->parentPlot().get();
-                        plot && plot->isBeingDestroyed())
+                        qcp::detail::goingAway(plot))
                         return;
                     owner->removeItem(QCPHandle<QCPLegendItem>(item.data()));
                 });
@@ -1201,7 +1201,7 @@ void QCPLegend::removeItem(const QCPHandle<QCPLegendItem>& itemHandle)
     QCP_CHECK_OR_RETURN(itemHandle, "the legend item handle is dead");
     QCPLegendItem* const item = itemHandle.get();
     // A slot a destructor ran may ask for this removal again (see QCPTeardown).
-    if (item->isBeingDestroyed())
+    if (qcp::detail::goingAway(item))
         return;
     // The item's leaving may signal selectionChanged before the re-wrap: a slot runs at the end,
     // and it may delete the plot, this legend with it. The guarded pointer answers after that, not a

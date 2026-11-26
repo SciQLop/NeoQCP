@@ -80,7 +80,7 @@ std::optional<double> slotAlongScreenAxis(double coord, QCPItemPosition::Positio
 //! and a binding to it answers quietly.
 bool axisIsGoingAway(const QCPAxis* axis)
 {
-    return qcp::detail::eitherDying(axis, axis ? axis->area().get() : nullptr);
+    return qcp::detail::goingAwayWithArea(axis);
 }
 
 //! A plot-coordinate slot along one screen axis: the slot's own axis (the key for the X slot, the
@@ -202,7 +202,7 @@ void QCPItemAnchor::resolvePixelPosition() const
         mLastPixel = { };
         return;
     }
-    if (mParentItem->mDetachingAnchors) // the item is going away, and so are its virtuals
+    if (mParentItem->isBeingDestroyed()) // the item is going away, and so are its virtuals
         return;
     const QCP::Position position = mWhere ? mWhere() : QCP::Position { QCP::Pixels { } };
     const QCP::Pixels pixels = mParentItem->mCore.pixelsOf(position, mParentItem->view());
@@ -687,6 +687,10 @@ void QCPItemPosition::setParentAnchor(QCPItemAnchor* parentAnchor, bool keepPixe
 //! \internal The refusal every parent-anchor setter reports: self, a cycle, another plot.
 bool QCPItemPosition::refusesParentAnchor(QCPItemAnchor* parentAnchor) const
 {
+    // The anchor's item is going, and hands its anchors back: a child that joined now would keep
+    // one past its owner's teardown. The handle form asks this too (QCPItemAnchorOps::ownerIsGoingAway).
+    if (parentAnchor && qcp::detail::goingAway(parentAnchor->mParentItem))
+        return true;
     if (parentAnchor == this)
     {
         qcp::reportMisuse(Q_FUNC_INFO, "an item position cannot follow itself");
@@ -1620,20 +1624,12 @@ QCPItem::QCPItem()
     // axis margins turns the flag off, before or after placing it, and keeps that choice.
 }
 
-namespace qcp::detail
-{
-bool OwnerTeardown<QCPItem>::goingAway(const QCPItem& item)
-{
-    return item.mDetachingAnchors;
-}
-} // namespace qcp::detail
-
 QCPItem::~QCPItem()
 {
-    beginTeardown(this);
     // Before any of them goes away: resolving the pixels a child keeps reads our positions, which
-    // only these anchor functions can still do - the item's own virtuals are gone by now.
-    mDetachingAnchors = true;
+    // only these anchor functions can still do - the item's own virtuals are gone by now. The
+    // teardown flag is that answer for every part handle on this item too (QCPTeardown).
+    beginTeardown(this);
     // The followers' reports (and a span's range) are held while the anchors let go. A removal
     // through the library holds them past the delete; a plain delete gets them as this scope
     // closes, the destructor's last statement, so a slot that deletes the plot, another follower or
@@ -1879,7 +1875,7 @@ quint64 QCPItem::dependencyRevision() const
              { position->parentAnchorXRaw(), position->parentAnchorYRaw() })
         {
             const QCPItem* parent = anchor ? anchor->mParentItem : nullptr;
-            if (!parent || parent->mDetachingAnchors || parent == this)
+            if (!parent || parent->isBeingDestroyed() || parent == this)
                 continue;
             revision = qHashMulti(revision, quint64(parent->mCore.generation()),
                                   parent->dependencyRevision());
@@ -2315,7 +2311,7 @@ void QCPItem::update()
         markFollowersDirty();
     }
     // Last and once: an item being torn down has nothing left to report to.
-    if (!mDetachingAnchors)
+    if (!isBeingDestroyed())
         qcpEmit(this, mParentPlot, &QCPItem::changed);
 }
 

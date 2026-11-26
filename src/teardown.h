@@ -30,6 +30,9 @@
 
   A plot is such an owner too: a call into a plot whose destructor has started answers quietly, and
   so does a removal asked of it then, take() included (see QCustomPlot::take).
+
+  The question is asked through the three answers below, never written out by hand:
+  tests/check-old-idioms.py refuses a dying check spelled outside this file and these helpers.
 */
 class QCP_LIB_DECL QCPTeardown
 {
@@ -77,6 +80,16 @@ template <typename First, typename Second>
 [[nodiscard]] bool eitherDying(const First* first, const Second* second)
 {
     return goingAway(first) || goingAway(second);
+}
+
+//! Whether \a object, or the area it draws in, is on its way out: an axis is no anchor once either
+//! is going, because the area frees its axes and its systems together. The only spelling of that
+//! pair of questions: a setter that asks one of them by hand is what the lint in
+//! tests/check-old-idioms.py refuses.
+template <typename T>
+[[nodiscard]] bool goingAwayWithArea(const T* object)
+{
+    return goingAway(object) || (object && goingAway(object->area().get()));
 }
 
 //! The pointer, unless its object is on its way out: a part built from a dying owner is built free

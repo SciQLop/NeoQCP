@@ -777,7 +777,7 @@ QCPAxis::~QCPAxis()
 */
 QCPGridOps<QCPGrid> QCPAxis::grid() const
 {
-    if (!mGrid && !isBeingDestroyed() && !(mParentPlot && mParentPlot->isBeingDestroyed()))
+    if (!mGrid && !isBeingDestroyed() && !qcp::detail::goingAway(mParentPlot))
     {
         mGrid = new QCPGrid(const_cast<QCPAxis*>(this));
         mGrid->setVisible(false);

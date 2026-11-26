@@ -1008,7 +1008,7 @@ auto holdForDelivery(Args&&... args)
 // own destroyed() is not sent through qcpEmit and still arrives.
 inline bool plotIsBeingDestroyed(const QCustomPlot* plot)
 {
-    return plot && plot->isBeingDestroyed();
+    return qcp::detail::goingAway(plot);
 }
 } // namespace qcp::detail
 
@@ -1142,7 +1142,7 @@ std::unique_ptr<T> QCustomPlot::take(QCPHandle<T> handle)
     // A dying object is on its way out of every list: it cannot be handed out, and the caller must
     // not free it again (see QCPTeardown). Nothing is reported - a slot its own destructor ran may
     // ask for it, and that is the removal already running.
-    if (object->isBeingDestroyed())
+    if (qcp::detail::goingAway(object))
         return nullptr;
     return detach(object) ? std::unique_ptr<T>(object) : nullptr;
 }

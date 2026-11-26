@@ -280,7 +280,7 @@ void QCPBarsGroup::remove(const QCPHandle<QCPBars>& bars)
     QCP_CHECK_OR_RETURN(bars, "the bars handle is dead", );
     QCPBars* const target = bars.get();
     // A slot a destructor ran may ask for this removal again (see QCPTeardown).
-    if (target->isBeingDestroyed())
+    if (qcp::detail::goingAway(target))
         return;
     if (mBars.contains(target))
         target->setBarsGroup(nullptr);
