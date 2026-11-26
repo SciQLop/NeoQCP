@@ -898,6 +898,9 @@ void QCPBars::moveRelativeTo(QCPBars* bars, bool above)
 {
     if (bars == this)
         return;
+    // Stacking rewires both bars' neighbours, so it takes and is taken: a dying bar does neither.
+    if (bars && qcp::detail::eitherDying(this, bars))
+        return;
     // Stacking sums one bar's height onto another's: both must be drawn in the same frame.
     if (bars && bars->system() != system())
     {
