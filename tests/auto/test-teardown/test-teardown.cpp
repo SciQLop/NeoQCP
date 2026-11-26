@@ -2705,8 +2705,6 @@ void TestTeardown::anAlignmentGroupOfDyingMembersIsNotMade()
 
 namespace
 {
-//! An item that asks for a parent anchor while its own teardown runs: the anchor belongs to this
-//! item, which is going, and the raw setter must answer quietly.
 //! A plottable that asks for a legend row while its own teardown runs. A grouped plottable cannot
 //! reach that state (its group takes the row and turns wantsLegend off), and an ungrouped one has
 //! no list that reaches a slot during its destructor, so a probe is the only way to ask.
@@ -2753,6 +2751,8 @@ private:
     bool& mTook;
 };
 
+//! An item that asks for a parent anchor while its own teardown runs: the anchor belongs to this
+//! item, which is going, and the raw setter must answer quietly.
 class ProbeAnchoringItem : public QCPItemLine
 {
 public:

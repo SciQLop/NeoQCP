@@ -982,8 +982,7 @@ void QCPAxisRect::zoom(const QRectF& pixelRect, const QList<QCPHandle<QCPAxis>>&
 */
 void QCPAxisRect::setFrame(QCPFrameOptions options)
 {
-    // A rect on its way out adds nothing on a side that has no axis, for the reason addAxis()
-    // gives.
+    // A rect on its way out adds nothing on a side that has no axis, for the reason addAxis() gives.
     if (isBeingDestroyed())
         return;
     if (beingDestroyed(mParentPlot))
