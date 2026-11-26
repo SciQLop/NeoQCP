@@ -17,6 +17,7 @@ public:
     [[nodiscard]] QSize minimumOuterSizeHint() const override;
 
 protected:
+    [[nodiscard]] QCPTeardown* representedRaw() const override { return mIntervals.get(); }
     void draw(QCPPainter* painter) override;
 
 private:

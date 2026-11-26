@@ -98,6 +98,7 @@ public:
     [[nodiscard]] QColor effectiveTextColor() const;
 
 protected:
+    [[nodiscard]] QCPTeardown* representedRaw() const override { return mGroup.data(); }
     void draw(QCPPainter* painter) override;
     [[nodiscard]] QSize minimumOuterSizeHint() const override;
 

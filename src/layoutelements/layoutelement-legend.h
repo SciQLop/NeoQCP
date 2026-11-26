@@ -61,6 +61,11 @@ public:
     // getters:
     [[nodiscard]] QCPLegendOps<QCPLegend> parentLegend() const;
 
+    //! The object this row stands for, null for a row about none (a title, a caller's own row).
+    //! The legend asks before taking a row: one standing for an object on its way out would outlive
+    //! it, and is refused quietly.
+    [[nodiscard]] virtual QCPTeardown* representedRaw() const { return nullptr; }
+
     [[nodiscard]] QFont font() const { return mFont; }
 
     [[nodiscard]] QColor textColor() const { return mTextColor; }
@@ -151,6 +156,7 @@ protected:
     QPointer<QCPPlottable> mPlottable;
 
     // reimplemented virtual methods:
+    [[nodiscard]] QCPTeardown* representedRaw() const override { return mPlottable.data(); }
     virtual void draw(QCPPainter* painter) override;
     [[nodiscard]] virtual QSize minimumOuterSizeHint() const override;
 
