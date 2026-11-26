@@ -35,7 +35,7 @@ QCustomPlot* QCPEmissionScope::openOn(QCustomPlot* plot, Kind kind)
     if (!plot)
         return nullptr;
     auto* live = qobject_cast<QCustomPlot*>(plot);
-    if (qcp::detail::goingAway(live))
+    if (!live || qcp::detail::goingAway(live))
         return nullptr;
     live->mEmissions.open();
     if (kind == Kind::WidgetEvent)
