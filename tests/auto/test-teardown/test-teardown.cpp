@@ -2734,6 +2734,28 @@ private:
     bool& mAdded;
 };
 
+//! A colour-mapped plottable that asks for a scale while its own teardown runs. A slot reached from
+//! the base destructor cannot make that call: by then the object is a QCPPlottable and the setter is
+//! virtual, so it would dispatch through a vtable that no longer has it.
+class ProbeColourMapped : public QCPColorMap
+{
+public:
+    ProbeColourMapped(QCPColorScale* scale, bool& took) : mScale(scale), mTook(took) { }
+
+    ~ProbeColourMapped() override
+    {
+        beginTeardown(this);
+        setColorScale(QCPHandle<QCPColorScale>(mScale));
+        mTook = colorScale().get() == mScale;
+        if (mTook) // a run that took it hands it back, so the scale keeps no user of a dead map
+            setColorScale(QCPHandle<QCPColorScale>(nullptr));
+    }
+
+private:
+    QCPColorScale* const mScale;
+    bool& mTook;
+};
+
 class ProbeAnchoringItem : public QCPItemLine
 {
 public:
@@ -2867,28 +2889,14 @@ void TestTeardown::aDyingPlottableKeepsItsAxesAndItsSystem()
 void TestTeardown::aColourScaleAskedOfADyingPlottableIsNotTaken()
 {
     QCustomPlot plot;
-    QCPColorMap* const map = plot.add<QCPColorMap>().get();
     QCPColorScale* const scale = plot.add<QCPColorScale>(1, 0).get();
-    bool asked = false;
     bool took = false;
-    QCPPlottableGroup* const group = plot.addPlottableGroup(QStringLiteral("group")).get();
-    QVERIFY(group);
-    group->addMember(QCPHandle<QCPPlottable>(map));
-    QObject::connect(
-        group, &QCPPlottableGroup::membersChanged, group,
-        [map, scale, &asked, &took]
-        {
-            if (asked)
-                return;
-            asked = true;
-            map->setColorScale(QCPHandle<QCPColorScale>(scale));
-            took = map->colorScale().get() == scale;
-        },
-        Qt::DirectConnection);
+    QCPColorMap* const map
+        = plot.add(std::unique_ptr<ProbeColourMapped>(new ProbeColourMapped(scale, took))).get();
+    QVERIFY2(map, "the plot did not take the probe");
 
     delete map;
 
-    QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
     QVERIFY2(!took, "a dying plottable took a colour scale");
     QVERIFY2(test_misuse::calls.empty(),
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
@@ -2993,8 +3001,10 @@ void TestTeardown::aRadialAxisAskedWhileItIsDyingIsNotListed()
 void TestTeardown::aRadialAxisAskedOfALiveAreaOfADyingPlotIsNotMade()
 {
     auto plot = std::make_unique<QCustomPlot>();
-    QCPPolarArea* const dying = plot->add<QCPPolarArea>(1, 0).get();
-    QCPPolarArea* const area = plot->add<QCPPolarArea>(1, 1).get();
+    // The area that asks is made first, so the other one is deleted first and the slot runs while
+    // this one is still whole.
+    QCPPolarArea* const area = plot->add<QCPPolarArea>(1, 0).get();
+    QCPPolarArea* const dying = plot->add<QCPPolarArea>(1, 1).get();
     const int before = area->radialAxisCount();
     bool asked = false;
     bool made = false;
@@ -3037,14 +3047,16 @@ void TestTeardown::aParentAnchorOfADyingItemIsRefusedQuietly()
 void TestTeardown::anAlignmentGroupGivenADyingPlotlessMemberIsQuiet()
 {
     auto grid = std::make_unique<QCPLayoutGrid>();
-    QCPLayoutGrid* const member = new QCPLayoutGrid;
-    const QCPHandle<QCPLayoutElement> dying
-        = grid->addElement(0, 0, std::unique_ptr<QCPLayoutGrid>(member));
-    QVERIFY2(dying.get() == member, "the grid took no member");
+    auto child = std::make_unique<QCPLayoutGrid>();
+    QCPLayoutGrid* const childRaw = child.get();
+    QVERIFY2(grid->addElement(0, 0, std::move(child)), "the grid took no child");
+    const QCPHandle<QCPLayoutElement> dying(grid.get());
     bool asked = false;
     QPointer<QCPAlignmentGroup> group;
+    // The member is a child of no plot, and its child's teardown is a slot its own destructor
+    // runs: the member is dying there, and a dead handle would be a different answer.
     QObject::connect(
-        member, &QObject::destroyed, member,
+        childRaw, &QObject::destroyed, childRaw,
         [dying, &asked, &group]
         {
             asked = true;
