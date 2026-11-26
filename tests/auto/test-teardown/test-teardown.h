@@ -90,6 +90,17 @@ private slots:
     void anElementMovedIntoAPlotlessDyingLayoutIsQuiet();
     void aCallIntoAPlotBeingDestroyedIsQuiet();
     void anAlignmentGroupOfDyingMembersIsNotMade();
+
+    void aMovedElementThatIsDyingIsNotTaken();
+    void aPlottableAddedToARectWithADyingAxisIsQuiet();
+    void aDyingPlottableKeepsItsAxesAndItsSystem();
+    void aColourScaleAskedOfADyingPlottableIsNotTaken();
+    void aDyingLayerableStaysOnItsLayer();
+    void aDyingPlottableLeavesNoLegendRow();
+    void aRadialAxisAskedWhileItIsDyingIsNotListed();
+    void aRadialAxisAskedOfALiveAreaOfADyingPlotIsNotMade();
+    void aParentAnchorOfADyingItemIsRefusedQuietly();
+    void anAlignmentGroupGivenADyingPlotlessMemberIsQuiet();
     void aSlotThatDeletesThePolarAreaPlotLeavesItsOtherAxesNothingToAsk();
 
     void aSlotThatDeletesTheAxisRectLeavesNothingToUnlist();
