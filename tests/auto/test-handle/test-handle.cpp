@@ -4961,7 +4961,9 @@ void TestHandle::aLegendClearSurvivesASlotThatDeletesThePlot()
     plot->addGraph()->setName(QStringLiteral("second row"));
     plot->legend->setVisible(true);
     QCOMPARE(plot->legend->itemCount(), 2);
-    QCPLegendItem* const first = plot->legend->item(0).get();
+    // clearItems() deletes the newest row first: the slot runs while the other row, and its
+    // plottable, are still listed.
+    QCPLegendItem* const first = plot->legend->item(plot->legend->itemCount() - 1).get();
     QVERIFY(first);
     bool asked = false;
     connect(
@@ -5015,18 +5017,21 @@ void TestHandle::aPlottableGroupTeardownSurvivesASlotThatDeletesAMember()
     group->addMember(QCPHandle<QCPGraph>(second));
     QVERIFY(plot->legend->itemCount() >= 1);
     bool asked = false;
+    // The group row is deleted first, and its slot deletes a member the destructor's member loop has
+    // not reached yet: the guarded snapshot is what it walks afterwards.
+    const QPointer<QCPGraph> firstGuard(first);
     connect(
         plot->legend->item(0).get(), &QObject::destroyed, plot,
-        [plot, second, &asked]
+        [firstGuard, &asked]
         {
             asked = true;
-            plot->removeGraph(QCPHandle<QCPGraph>(second));
+            delete firstGuard.data();
         },
         Qt::DirectConnection);
 
     delete group.get();
 
-    QVERIFY2(asked, "the slot never ran while the group's row was deleted");
+    QVERIFY2(asked, "the slot never ran while the group's row was deleted, before its member loop");
     QCOMPARE(gMisuses, 0);
 }
 

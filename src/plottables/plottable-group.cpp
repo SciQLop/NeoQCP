@@ -242,6 +242,11 @@ void QCPPlottableGroup::noteVisibility()
 
 void QCPPlottableGroup::updateLegendRow()
 {
+    // A group on its way out makes no row, and says nothing: its members leave one by one in its
+    // destructor, and a member's removal reaching here would leave a row nothing owns. Quiet, as
+    // every teardown refusal is.
+    if (qcp::detail::goingAway(this) || !mParentPlot)
+        return;
     QCPLegend* legend = mParentPlot->legend;
     const bool wantsRow = legend && !membersRaw().isEmpty();
     if (wantsRow && !mLegendRow)
