@@ -1152,6 +1152,11 @@ std::unique_ptr<T> QCustomPlot::take(QCPHandle<T> handle)
 {
     static_assert(std::derived_from<T, QCPPlottable> || std::derived_from<T, QCPItem>,
                   "take(handle) works on plottables and items");
+    // The quiet answers come first here too, so this path and removeGraph() agree (see
+    // QCPTeardown): a plot taking itself down deletes every plottable and item anyway, and a take
+    // asked of it changes nothing and reports nothing.
+    if (qcp::detail::goingAway(this))
+        return nullptr;
     T* const target = handle.read("no object given", "the object handle is dead").live();
     if (!target)
         return nullptr;

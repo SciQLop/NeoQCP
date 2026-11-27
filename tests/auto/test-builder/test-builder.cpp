@@ -811,10 +811,9 @@ void TestBuilder::takeDuringTeardown()
             [plot, second, &refused] { refused = plot->take(second) == nullptr; });
     delete plot;
     QVERIFY(refused);
-    // The plot deletes its plottables last first, so the second is already freed: the handle is
-    // dead, which is an argument misuse. The plot's own teardown is not reported: take() answers
-    // null quietly for it.
-    QCOMPARE(gMisuses, 1);
+    // A plot taking itself down answers every take with null, and reports nothing: the objects it
+    // would hand out are the ones it is deleting (see removeGraph on a dying plot).
+    QCOMPARE(gMisuses, 0);
 }
 
 void TestBuilder::addUserBuilt()
