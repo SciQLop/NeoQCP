@@ -1166,7 +1166,8 @@ Other behaviour changes:
         the legend's quiet refusal is the answer, not a mistake.
   - Deleting the last layer of a live plot takes its children out and each of them hears
         layerChanged(nullptr); the detach used to be silent, and only a move to a neighbour layer
-        was heard.
+        was heard. The items QCustomPlot::clearItems() takes out hear nothing, like the one
+        removeItem() removes: a batch detach never runs a slot while it walks the layers.
   - QCPContourExtractor::extract() returns segments in the image's UV [0,1] space, subsampled to at
         most 300x300 cells by default; it used to return full-resolution segments in data units.
   - QCPColorMap2::draw queues its viewport change: the first resample after a show or resize comes one
@@ -1183,6 +1184,9 @@ Bugfixes:
   - A legend row for QCPIntervals went through a handle on the derived plottable type to ask
         whether its plottable is dying: the downcast landed on a base destructor that had already
         torn the derived part down. The row keeps a QPointer to the plottable base instead.
+  - A QCPItemTracer read its graph through a QCPGraph pointer, which still answered as a graph
+        once the graph's own destructor level was gone; it reads the graph through a QPointer to
+        the plottable base and detaches when the answer is no longer a graph.
   - Dragging a QCPItemVSpan, QCPItemHSpan or QCPItemRSpan moves each edge by the mouse delta in pixels,
         whatever the edge's position type is. Pixels-mode edges (ptAxisRectAbsolute) used to move
         by the delta converted to data units. If the axis moves during the drag (a live or synced
