@@ -17,10 +17,16 @@ public:
     [[nodiscard]] QSize minimumOuterSizeHint() const override;
 
 protected:
-    [[nodiscard]] QCPTeardown* representedRaw() const override { return mIntervals.get(); }
+    //! The plottable this row stands for, held as the base class it is: reading it back through a
+    //! handle on the derived class would downcast an object a base destructor already tore down.
+    [[nodiscard]] QCPTeardown* representedRaw() const override
+    {
+        return mRepresented.isNull() ? nullptr : static_cast<QCPTeardown*>(mRepresented.data());
+    }
     void draw(QCPPainter* painter) override;
 
 private:
     [[nodiscard]] QFont effectiveFont() const;
     QCPHandle<QCPIntervals> mIntervals;
+    QPointer<QCPPlottable> mRepresented;
 };

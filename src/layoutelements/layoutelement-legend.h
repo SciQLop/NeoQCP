@@ -61,11 +61,6 @@ public:
     // getters:
     [[nodiscard]] QCPLegendOps<QCPLegend> parentLegend() const;
 
-    //! The object this row stands for, null for a row about none (a title, a caller's own row).
-    //! The legend asks before taking a row: one standing for an object on its way out would outlive
-    //! it, and is refused quietly.
-    [[nodiscard]] virtual QCPTeardown* representedRaw() const { return nullptr; }
-
     [[nodiscard]] QFont font() const { return mFont; }
 
     [[nodiscard]] QColor textColor() const { return mTextColor; }
@@ -123,6 +118,11 @@ protected:
     [[nodiscard]] QPen legendIconBorderPen() const;
     //! Selectable as a row: the row allows it and its legend selects items. Never outside a legend.
     [[nodiscard]] bool selectableAsItem() const;
+
+    //! The object this row stands for, null for a row about none (a title, a caller's own row).
+    //! The legend asks before taking a row: one standing for an object on its way out would outlive
+    //! it, and is refused quietly. Not part of the surface: only the legend and the row itself ask.
+    [[nodiscard]] virtual QCPTeardown* representedRaw() const { return nullptr; }
 
     // reimplemented virtual methods:
     [[nodiscard]] virtual QCP::Interaction selectionCategory() const override;
