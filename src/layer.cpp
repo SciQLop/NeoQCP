@@ -23,26 +23,26 @@
 **          Version: 2.1.1                                                **
 ****************************************************************************/
 
+#include "Profiling.hpp"
 #include <QScopeGuard>
 #include <optional>
-#include "Profiling.hpp"
 
 #include "layer.h"
 
-#include "core.h"
 #include "coordinate-system.h"
+#include "core.h"
 #include "drawable.h"
+#include "items/item.h"
 #include "layout.h"
-#include "misuse.h"
 #include "layoutelements/area.h"
 #include "layoutelements/layoutelement-axisrect.h"
 #include "layoutelements/layoutelement-legend.h"
+#include "misuse.h"
 #include "painting/draw-commands.h"
 #include "painting/painter.h"
 #include "painting/plottable-rhi-layer.h"
 #include "painting/rhi-utils.h"
 #include "painting/scatter-rhi-layer.h"
-#include "items/item.h"
 #include "plottables/plottable.h"
 #include "theme.h"
 
@@ -266,9 +266,8 @@ void QCPLayer::draw(QCPPainter* painter)
             // grid too, and one that paints.
             // simplify: the slice is opened for a child that may paint nothing at all; opening it
             // on the first painter call would need the painter to report one.
-            const bool paintsLayerable
-                = !dynamic_cast<QCPDrawable*>(child)
-                  && !(qobject_cast<QCPLayout*>(child) && !qobject_cast<QCPLegend*>(child));
+            const bool paintsLayerable = !dynamic_cast<QCPDrawable*>(child)
+                && !(qobject_cast<QCPLayout*>(child) && !qobject_cast<QCPLegend*>(child));
             if (mGpuContentSeen && paintsLayerable)
                 if (QCPPainter* slice = painterSlice(*painter))
                     target = slice;
@@ -322,8 +321,8 @@ void QCPLayer::drawToPaintBuffer()
                 // slice 0 again, and its image is reused.
                 mSliceCount = 0;
                 mScreenPass = true;
-                // A child that throws out of draw() ends the pass half way: the next export must not
-                // inherit the flags of this one, and the open slice must not keep its saves.
+                // A child that throws out of draw() ends the pass half way: the next export must
+                // not inherit the flags of this one, and the open slice must not keep its saves.
                 const auto endPass = qScopeGuard(
                     [this]
                     {
@@ -563,7 +562,8 @@ void QCPLayer::closePainterSlice(QCPPainter& bufferPainter)
 */
 void QCPLayer::replot()
 {
-    if (mParentPlot->skipReplotsWhenHidden() && mParentPlot->wasShown() && !mParentPlot->isVisible())
+    if (mParentPlot->skipReplotsWhenHidden() && mParentPlot->wasShown()
+        && !mParentPlot->isVisible())
         return; // deferred to the first visible replot; dirty flags preserved
     if (mMode == lmBuffered && !mParentPlot->hasInvalidatedPaintBuffers())
     {
@@ -635,18 +635,29 @@ void QCPLayer::addChild(QCPLayerable* layerable, bool prepend)
 */
 void QCPLayer::removeChildren(const QSet<QCPLayerable*>& dying)
 {
-    const bool any = mChildren.removeIf([&dying](QCPLayerable* child) {
-        if (!dying.contains(child))
-            return false;
-        child->mLayer = nullptr;
-        return true;
-    }) > 0;
-    if (any)
-    {
-        // The payload is a child position: the ones behind a removed child just shifted.
-        childrenChanged();
-        invalidatePaintBuffer();
-    }
+    QList<QPointer<QCPLayerable>> detached;
+    const bool any = mChildren.removeIf(
+                         [&dying, &detached](QCPLayerable* child)
+                         {
+                             if (!dying.contains(child))
+                                 return false;
+                             child->mLayer = nullptr;
+                             detached.append(child);
+                             return true;
+                         })
+        > 0;
+    if (!any)
+        return;
+    // The payload is a child position: the ones behind a removed child just shifted.
+    childrenChanged();
+    invalidatePaintBuffer();
+    // Each child hears it left the layer, with no layer. This batch is the only path a last layer's
+    // teardown takes: with no neighbour layer to move them to, the detach itself must say so. A
+    // slot may delete another child of the batch, hence the weak pointers; a dying plot delivers
+    // nothing.
+    for (const QPointer<QCPLayerable>& child : std::as_const(detached))
+        if (child)
+            child->emitLayerChanged();
 }
 
 /*! \internal
@@ -694,7 +705,7 @@ QPointF QCPLayer::pixelOffset() const
         auto* axisRect = keyAxis ? QCPPlottable::axisRectOf(keyAxis) : nullptr;
         if (offset.isNull()
             || (result && (axisRect != resultAxisRect || !samePixelOffset(*result, offset))))
-            return {};
+            return { };
         result = offset;
         resultAxisRect = axisRect;
     }
@@ -843,10 +854,10 @@ QCPLayerableOps<QCPLayerable> QCPLayerable::parentLayerable() const
 
   <b>Example:</b> QCPItemLine consists only of a line so there is only one antialiasing
   setting which can be controlled with QCPItemLine::setAntialiased. (This function is inherited by
-  all layerables.) Consequently it only has the normal QCPItemLine::applyDefaultAntialiasingHint. The \ref QCPItemLine::draw function doesn't need to
-  care about setting any antialiasing states, because the default antialiasing hint is already set
-  on the painter when the \ref draw function is called, and that's the state it wants to draw the
-  line with.
+  all layerables.) Consequently it only has the normal QCPItemLine::applyDefaultAntialiasingHint.
+  The \ref QCPItemLine::draw function doesn't need to care about setting any antialiasing states,
+  because the default antialiasing hint is already set on the painter when the \ref draw function is
+  called, and that's the state it wants to draw the line with.
 */
 
 /*! \fn virtual void QCPLayerable::draw(QCPPainter *painter) const = 0
@@ -1146,7 +1157,7 @@ double QCPLayerable::selectTest([[maybe_unused]] const QPointF& pos,
 QCPHandle<QCPLayer> QCPLayerable::standardLayer(const QCustomPlot* plot, const QString& name)
 {
     if (!plot)
-        return {};
+        return { };
     if (const QCPHandle<QCPLayer> named = plot->layer(name))
         return named;
     return plot->currentLayer();
@@ -1233,10 +1244,10 @@ bool QCPLayerable::moveToLayer(QCPLayer* layer, bool prepend)
     return true;
 }
 
-// The z order within one layer: an object placed below another draws under it, whatever order the two
-// were added in (P-3). An index in the layer is a draw order, so inserting at other's index puts
-// this object immediately below it. A layerable on another layer moves to other's layer first: for
-// two lines on different layers, "below" means below the first line on that line's layer.
+// The z order within one layer: an object placed below another draws under it, whatever order the
+// two were added in (P-3). An index in the layer is a draw order, so inserting at other's index
+// puts this object immediately below it. A layerable on another layer moves to other's layer first:
+// for two lines on different layers, "below" means below the first line on that line's layer.
 void QCPLayerable::moveBelow(const QCPLayerable* other)
 {
     if (!other || !other->mLayer)
@@ -1295,9 +1306,7 @@ void QCPLayerable::applyAntialiasingHint(QCPPainter* painter, bool localAntialia
 
   \see initializeParentPlot
 */
-void QCPLayerable::parentPlotInitialized([[maybe_unused]] QCustomPlot* parentPlot)
-{
-}
+void QCPLayerable::parentPlotInitialized([[maybe_unused]] QCustomPlot* parentPlot) { }
 
 /*! \internal
 
@@ -1329,7 +1338,7 @@ QRect QCPLayerable::clipRect() const
     if (mParentPlot)
         return mParentPlot->viewport();
     else
-        return {};
+        return { };
 }
 
 /*! \internal
@@ -1378,9 +1387,7 @@ void QCPLayerable::selectEvent([[maybe_unused]] QMouseEvent* event, [[maybe_unus
 
   \see selectTest, selectEvent
 */
-void QCPLayerable::deselectEvent([[maybe_unused]] bool* selectionStateChanged)
-{
-}
+void QCPLayerable::deselectEvent([[maybe_unused]] bool* selectionStateChanged) { }
 
 /*!
   This event gets called when the user presses a mouse button while the cursor is over the
@@ -1391,8 +1398,9 @@ void QCPLayerable::deselectEvent([[maybe_unused]] bool* selectionStateChanged)
   event->pos(). The parameter \a details contains layerable-specific details about the hit, which
   were generated in the previous call to \ref selectTest. For example, One-dimensional plottables
   like \ref QCPBars convey the clicked data point in the \a details parameter, as
-  \ref QCPDataSelection packed as QVariant (a \ref QCPGraph: a QVariantMap, see \ref selectTest). Multi-part objects convey the specific \c
-  SelectablePart that was hit (e.g. \ref QCPAxis::SelectablePart in the case of axes).
+  \ref QCPDataSelection packed as QVariant (a \ref QCPGraph: a QVariantMap, see \ref selectTest).
+  Multi-part objects convey the specific \c SelectablePart that was hit (e.g. \ref
+  QCPAxis::SelectablePart in the case of axes).
 
   QCustomPlot uses an event propagation system that works the same as Qt's system. If your
   layerable doesn't reimplement the \ref mousePressEvent or explicitly calls \c event->ignore() in
@@ -1459,8 +1467,9 @@ void QCPLayerable::mouseReleaseEvent(QMouseEvent* event, [[maybe_unused]] const 
   event->pos(). The parameter \a details contains layerable-specific details about the hit, which
   were generated in the previous call to \ref selectTest. For example, One-dimensional plottables
   like \ref QCPBars convey the clicked data point in the \a details parameter, as
-  \ref QCPDataSelection packed as QVariant (a \ref QCPGraph: a QVariantMap, see \ref selectTest). Multi-part objects convey the specific \c
-  SelectablePart that was hit (e.g. \ref QCPAxis::SelectablePart in the case of axes).
+  \ref QCPDataSelection packed as QVariant (a \ref QCPGraph: a QVariantMap, see \ref selectTest).
+  Multi-part objects convey the specific \c SelectablePart that was hit (e.g. \ref
+  QCPAxis::SelectablePart in the case of axes).
 
   Similarly to \ref mousePressEvent, once a layerable has accepted the \ref mouseDoubleClickEvent,
   it is considered the mouse grabber and will receive all following calls to \ref mouseMoveEvent
@@ -1472,7 +1481,8 @@ void QCPLayerable::mouseReleaseEvent(QMouseEvent* event, [[maybe_unused]] const 
 
   \see mousePressEvent, mouseMoveEvent, mouseReleaseEvent, wheelEvent
 */
-void QCPLayerable::mouseDoubleClickEvent(QMouseEvent* event, [[maybe_unused]] const QVariant& details)
+void QCPLayerable::mouseDoubleClickEvent(QMouseEvent* event,
+                                         [[maybe_unused]] const QVariant& details)
 {
     event->ignore();
 }
@@ -1563,9 +1573,9 @@ void QCPLayer::collectItemFrames(QCPItem* item, std::vector<QPointer<QCPAxis>>& 
                                  std::vector<QPointer<QCPCoordinateSystem>>& systems,
                                  std::vector<QPointer<QCPArea>>& areas) const
 {
-    // A position can follow an anchor of another item, and that item's pixels move when its own axes
-    // do, so the chain is walked. `seen` ends a cycle (two items anchoring on each other).
-    std::vector<QCPItem*> pending{item};
+    // A position can follow an anchor of another item, and that item's pixels move when its own
+    // axes do, so the chain is walked. `seen` ends a cycle (two items anchoring on each other).
+    std::vector<QCPItem*> pending { item };
     std::vector<QCPItem*> seen;
     while (!pending.empty())
     {
@@ -1608,8 +1618,7 @@ bool QCPLayer::itemsUseAxis(const QCPAxis* axis) const
 {
     if (mItemFramesDirty)
         rebuildItemFrames();
-    if (std::any_of(mItemAxes.cbegin(), mItemAxes.cend(),
-                    [axis](const QPointer<QCPAxis>& candidate)
+    if (std::any_of(mItemAxes.cbegin(), mItemAxes.cend(), [axis](const QPointer<QCPAxis>& candidate)
                     { return candidate.data() == axis; }))
         return true;
     // An axis of a system some item maps through also counts, even when the position keeps no
@@ -1624,7 +1633,8 @@ bool QCPLayer::itemsUseArea(const QCPArea* area) const
     if (mItemFramesDirty)
         rebuildItemFrames();
     return std::any_of(mItemAreas.cbegin(), mItemAreas.cend(),
-                       [area](const QPointer<QCPArea>& candidate) { return candidate.data() == area; });
+                       [area](const QPointer<QCPArea>& candidate)
+                       { return candidate.data() == area; });
 }
 
 void QCPLayer::noteItemFrames(QCPItem* item)
@@ -1680,10 +1690,11 @@ void QCPLayer::rebuildItemIndex() const
         // Cached child slot: a move is O(1) instead of an indexOf over the whole layer.
         item->mItemSlot = i;
         const std::optional<QCPItemExtent> extent = item->indexExtent();
-        // A NaN side describes nothing drawable: such an item stays unindexed and is tested as before.
-        const bool indexable
-            = extent && !std::isnan(extent->box.keyLower) && !std::isnan(extent->box.keyUpper)
-              && !std::isnan(extent->box.valueLower) && !std::isnan(extent->box.valueUpper);
+        // A NaN side describes nothing drawable: such an item stays unindexed and is tested as
+        // before.
+        const bool indexable = extent && !std::isnan(extent->box.keyLower)
+            && !std::isnan(extent->box.keyUpper) && !std::isnan(extent->box.valueLower)
+            && !std::isnan(extent->box.valueUpper);
         if (!indexable)
         {
             moved = moved || item->mIndexExtentValid;
@@ -1707,8 +1718,12 @@ void QCPLayer::rebuildItemIndex() const
         }
         if (group < 0)
         {
-            groups.push_back(ItemIndexGroup { extent->keyAxis, extent->valueAxis, extent->system,
-                                              extent->system != nullptr, {}, extent->pixelPad });
+            groups.push_back(ItemIndexGroup { extent->keyAxis,
+                                              extent->valueAxis,
+                                              extent->system,
+                                              extent->system != nullptr,
+                                              { },
+                                              extent->pixelPad });
             group = int(groups.size()) - 1;
         }
         groups[group].maxPad = std::max(groups[group].maxPad, extent->pixelPad);
@@ -1717,11 +1732,11 @@ void QCPLayer::rebuildItemIndex() const
         extents.emplace_back(i, *extent);
         const QCPItemExtent& seen = item->mIndexExtent;
         moved = moved || !item->mIndexExtentValid || seen.keyAxis != extent->keyAxis
-                || seen.valueAxis != extent->valueAxis || seen.system != extent->system
-                || seen.box.keyLower != extent->box.keyLower
-                || seen.box.keyUpper != extent->box.keyUpper
-                || seen.box.valueLower != extent->box.valueLower
-                || seen.box.valueUpper != extent->box.valueUpper;
+            || seen.valueAxis != extent->valueAxis || seen.system != extent->system
+            || seen.box.keyLower != extent->box.keyLower
+            || seen.box.keyUpper != extent->box.keyUpper
+            || seen.box.valueLower != extent->box.valueLower
+            || seen.box.valueUpper != extent->box.valueUpper;
         item->mIndexExtent = *extent;
         item->mIndexExtentValid = true;
     }
@@ -1763,8 +1778,7 @@ const std::vector<std::uint8_t>& QCPLayer::itemCandidates(const QRectF& pixelAre
     mItemCandidates.assign(static_cast<std::size_t>(mChildren.size()), 1);
     // Equal after a rebuild; the clamp keeps a child list changed behind the index's back from
     // turning a stale entry into a write past the array.
-    const std::size_t indexed
-        = std::min(mItemKind.size(), mItemCandidates.size());
+    const std::size_t indexed = std::min(mItemKind.size(), mItemCandidates.size());
     for (std::size_t i = 0; i < indexed; ++i)
         if (mItemKind[i] == 1)
             mItemCandidates[i] = 0;
@@ -1776,8 +1790,7 @@ const std::vector<std::uint8_t>& QCPLayer::itemCandidates(const QRectF& pixelAre
         // item of it stays a candidate, exactly as for a dead axis.
         // simplify: a system-side dataBoxOf(pixelRect) (a polar disc query) replaces the axis-pair
         // conversion when the index learns non-rectangular systems (4j).
-        const std::optional<QCPDataBox> query =
-            group.systemKeyed && group.system.isNull()
+        const std::optional<QCPDataBox> query = group.systemKeyed && group.system.isNull()
             ? std::nullopt
             : dataBoxOfRect(group.keyAxis.data(), group.valueAxis.data(),
                             pixelArea.adjusted(-pad, -pad, pad, pad));
@@ -1789,10 +1802,12 @@ const std::vector<std::uint8_t>& QCPLayer::itemCandidates(const QRectF& pixelAre
                     mItemCandidates[i] = 1;
             continue;
         }
-        group.index.query(*query, [this](int payload) {
-            if (payload >= 0 && payload < int(mItemCandidates.size()))
-                mItemCandidates[static_cast<std::size_t>(payload)] = 1;
-        });
+        group.index.query(*query,
+                          [this](int payload)
+                          {
+                              if (payload >= 0 && payload < int(mItemCandidates.size()))
+                                  mItemCandidates[static_cast<std::size_t>(payload)] = 1;
+                          });
     }
     return mItemCandidates;
 }

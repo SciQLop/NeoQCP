@@ -3973,3 +3973,35 @@ void TestTeardown::aPlottableAddedWhileItsLegendDiesIsQuiet()
     QVERIFY2(test_misuse::calls.empty(),
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
 }
+
+// A layer deleted on a live plot takes its children out of it, and they hear it: no neighbour
+// layer takes them (this was the plot's last), so the detach itself must say the layer is gone.
+void TestTeardown::aChildOfALivePlotsLastLayerHearsItGo()
+{
+    QCustomPlot plot;
+    QCPGraph* const child = plot.add<QCPGraph>().get();
+    QVERIFY(child);
+    QCPLayer* const only = child->layer().get();
+    QVERIFY2(only, "the graph is on no layer");
+    while (plot.layerCount() > 1)
+    {
+        QCPLayer* const spare = plot.layer(plot.layerCount() - 1).get() == only
+            ? plot.layer(0).get()
+            : plot.layer(plot.layerCount() - 1).get();
+        plot.removeLayer(QCPHandle<QCPLayer>(spare));
+    }
+    QCOMPARE(plot.layerCount(), 1);
+
+    QList<QPointer<QCPLayer>> heard;
+    QObject::connect(
+        child, &QCPLayerable::layerChanged, &plot,
+        [&heard](QCPLayer* layer) { heard.append(layer); });
+
+    delete only;
+
+    QVERIFY2(!heard.isEmpty(), "the child of a deleted last layer never heard it go");
+    QVERIFY2(heard.last().isNull(), "the child was told a layer it no longer has");
+    QVERIFY2(!child->layer(), "the child stayed on the deleted layer");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
