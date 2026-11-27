@@ -5,6 +5,7 @@
 #include <items/connector.h>
 #include <items/item-annotation.h>
 #include <items/item-text.h>
+#include <layoutelements/axisrect-shortcuts.h>
 #include <layoutelements/layoutelement-axisrect.h>
 #include <painting/draw-commands.h>
 #include <theme.h>
