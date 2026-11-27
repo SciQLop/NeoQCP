@@ -1,4 +1,5 @@
 #include "test-signal-delivery.h"
+#include "../misuse-recorder.h"
 #include <QBindable>
 #include <QTemporaryDir>
 #include <QtTest/qtestspontaneevent.h>
@@ -577,6 +578,7 @@ void TestSignalDelivery::clearItemsWithDestroyedSlotDeletingThePlotIsSafe()
 void TestSignalDelivery::clearItemsDeliversNoLayerChanged()
 {
     QFETCH(QString, action);
+    const test_misuse::Scoped misuse;
     auto* plot = new QCustomPlot;
     auto* item = plot->add<QCPItemText>().get();
     const QPointer<QCustomPlot> alive(plot);
@@ -599,6 +601,8 @@ void TestSignalDelivery::clearItemsDeliversNoLayerChanged()
     QVERIFY(alive);
     QCOMPARE(heard, 0);
     QCOMPARE(plot->layerCount(), layersBefore);
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().what.c_str());
     delete plot;
 }
 
@@ -612,6 +616,7 @@ void TestSignalDelivery::clearItemsDeliversNoLayerChanged_data()
 
 void TestSignalDelivery::clearedAndRemovedItemsBothHearNoLayerChanged()
 {
+    const test_misuse::Scoped misuse;
     QCustomPlot plot;
     auto removed = plot.add<QCPItemText>();
     int heard = 0;
@@ -623,6 +628,8 @@ void TestSignalDelivery::clearedAndRemovedItemsBothHearNoLayerChanged()
     connect(cleared.get(), &QCPLayerable::layerChanged, &plot, [&heard](QCPLayer*) { ++heard; });
     QCOMPARE(plot.clearItems(), 1);
     QCOMPARE(heard, 0);
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().what.c_str());
 }
 
 void TestSignalDelivery::deleteLaterAndDeleteDeliverNoTeardownSignals()
