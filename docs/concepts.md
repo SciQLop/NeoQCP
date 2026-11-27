@@ -92,7 +92,7 @@ It never dangles: when the object is deleted, the handle reads as null.
 
 You use a handle like the pointer it replaces.
 
-- `h->setLabel("x")` calls through it. While the object's destructor runs the call is still answered, and the setters it reaches refuse quietly; once the object has left `T` there is no `T` to call, and `h->` is fatal. Test `if (h)` first when it can happen.
+- `h->setLabel("x")` calls through it. While the object's destructor runs the call is still answered, and the setters it reaches refuse quietly; once the object has left `T` there is no `T` to call, and `h->` is fatal. It is fatal for an empty handle and for one whose object was deleted too: `->` never answers a null pointer, it reports which case it was. Test `if (h)` first when it can happen.
 - A chained setter, `h.setLabel("x")`, is the quiet form: on a dead handle it reports misuse and changes nothing, and on an object that is going away it does nothing and reports nothing. Use it, not `h->`, in a slot a destructor runs. The report names that setter. The default handler stops a debug build; a release build logs and goes on.
 - A handle converts to `T*` by itself. The result is null once the object has left `T`, and `operator bool()` answers that same question, so a `T*` is never handed out for an object that is no longer a `T`. `h == nullptr` is a different question: whether the handle still names an object at all, a dying one included.
 - You can assign a `T*`, `nullptr` or a handle of a derived class to a handle. You cannot make a handle from a raw pointer by copy-initialisation: write `QCPHandle<QCPAxis> h(raw)`.

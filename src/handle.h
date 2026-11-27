@@ -298,11 +298,24 @@ public:
         // started leaves its setters to answer the call quietly, and teardown code reaches a dying
         // object through children it walks. Once the object has left \a T there is no \a T to call:
         // the quiet form is the fluent setter (handle-ops.h), which returns the handle without
-        // calling. Only a deleted object is reported here, and that report is fatal.
+        // calling. Every other answer is fatal, and never a null pointer to call through: the case
+        // is asked below, so the report names what the caller did.
         if (T* const typed = get())
             return typed;
-        if (state() != qcp::HandleState::Gone)
-            return nullptr;
+        // The object is still there, but no \a T: a destructor of a class derived from \a T has
+        // reached a base of it. It is not deleted, it has left its type.
+        if (!mObject.isNull())
+        {
+            QCP_CHECK(false,
+                      "call through a handle whose object has left its type: it is being destroyed");
+            qFatal("NeoQCP: call through a handle whose object has left its type: it is being "
+                   "destroyed");
+        }
+        if (isUnset())
+        {
+            QCP_CHECK(false, "call through a handle that names nothing");
+            qFatal("NeoQCP: call through a handle that names nothing");
+        }
         QCP_CHECK(false, "call through a handle whose object was deleted");
         qFatal("NeoQCP: call through a handle whose object was deleted");
     }

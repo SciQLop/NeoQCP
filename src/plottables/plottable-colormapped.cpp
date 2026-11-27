@@ -15,8 +15,10 @@ QCPColorMapped::~QCPColorMapped()
 {
     beginTeardown(this);
     const QPointer<QCPColorScale> scale(mColorScale);
-    if (mColorScale)
-        mColorScale->mUsers.removeOne(this);
+    // A scale that is going away is not written to: the read is the quiet one, like every other
+    // teardown step, and the guarded pointer below still tells whether to report the change.
+    if (QCPColorScale* const attached = mColorScale.read(nullptr, nullptr).live())
+        attached->mUsers.removeOne(this);
     if (scale)
         scale->usersChanged();
 }

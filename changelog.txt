@@ -1161,7 +1161,8 @@ Other behaviour changes:
         can come from another thread).
   - A QCPHandle answers for the type its object still is: get(), operator T*() and operator bool()
         answer null/false once the object has left T, and operator-> is fatal then, because there is
-        no T to call. While only the destructor has started and the object still is a T, the call is
+        no T to call. It is fatal for an empty handle and for one whose object was deleted too:
+        operator-> never answers a null pointer. While only the destructor has started and the object still is a T, the call is
         answered and its setters refuse quietly; the fluent form, h.setLabel(...), is the quiet one
         in that window: it changes nothing and reports nothing. comparison with nullptr still asks
         whether the handle names an object at all, dying or not, and isUnset() asks only whether it

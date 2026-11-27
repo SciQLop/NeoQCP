@@ -2,6 +2,7 @@
 #include "expect-debug.h"
 #include "misuse-recorder.h"
 #include <QDebug>
+#include <QProcess>
 #include <QSet>
 #include <functional>
 #include <memory>
@@ -5080,4 +5081,78 @@ void TestHandle::anAlignmentGroupLeaveSurvivesASlotThatDeletesThePlot()
 
     QVERIFY2(asked, "the slot never ran while the member left");
     QCOMPARE(gMisuses, 0);
+}
+
+namespace
+{
+//! A call through a handle with no object to call stops the process. The test makes the call in a
+//! child, so the suite survives it and reads the message the report wrote.
+struct ChildRun
+{
+    bool died = false;
+    QByteArray output;
+};
+
+ChildRun runInAChild(const char* function)
+{
+    QProcess process;
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("QCP_TEST_CLASS"), QStringLiteral("TestHandle"));
+    env.insert(QStringLiteral("QCP_TEST_FUNCTION"), QLatin1String(function));
+    env.insert(QStringLiteral("QCP_HANDLE_FATAL_CHILD"), QStringLiteral("1"));
+    env.remove(QStringLiteral("QCP_TEST_LOG_DIR"));
+    process.setProcessEnvironment(env);
+    process.setProcessChannelMode(QProcess::MergedChannels);
+    process.start(QCoreApplication::applicationFilePath(), { QStringLiteral("auto-tests") });
+    process.waitForFinished(120000);
+    return { process.exitStatus() == QProcess::CrashExit || process.exitCode() != 0,
+             process.readAll() };
+}
+} // namespace
+
+void TestHandle::callThroughAnEmptyHandle()
+{
+    if (qEnvironmentVariableIsEmpty("QCP_HANDLE_FATAL_CHILD"))
+        QSKIP("the parent runs this one in a child process");
+    QCPHandle<QCPAxis> none;
+    none->setVisible(false);
+    QFAIL("the call through an empty handle went on");
+}
+
+void TestHandle::callThroughAHandlePastItsType()
+{
+    if (qEnvironmentVariableIsEmpty("QCP_HANDLE_FATAL_CHILD"))
+        QSKIP("the parent runs this one in a child process");
+    QCustomPlot plot;
+    plot.setAutoAddPlottableToLegend(false);
+    auto grouped = plot.addGraph();
+    // The plain handle, not the fluent one: the fluent form forwards the getters and answers
+    // quietly, and this test is about the call through `->`.
+    const QCPHandle<QCPGraph> plain(grouped.get());
+    const QCPHandle<QCPPlottableGroup> group = plot.addPlottableGroup(QStringLiteral("dying"));
+    group->addMember(grouped);
+    // The slot runs in ~QCPPlottable: the object is still there, and no QCPGraph any more.
+    connect(
+        group.get(), &QCPPlottableGroup::membersChanged, &plot,
+        [&] { [[maybe_unused]] const QPen pen = plain->pen(); });
+    delete grouped.get();
+    QFAIL("the call through a handle past its type went on");
+}
+
+// A handle that names nothing has no object to call: the call reports and stops the process. Once
+// the object has left T, there is no T to call, and the process stops the same way.
+void TestHandle::aCallThroughAnEmptyHandleIsFatal()
+{
+    const ChildRun child = runInAChild("callThroughAnEmptyHandle");
+    QVERIFY2(child.died, child.output.constData());
+    QVERIFY2(child.output.contains("call through a handle that names nothing"),
+             child.output.constData());
+}
+
+void TestHandle::aCallThroughAHandlePastItsTypeIsFatal()
+{
+    const ChildRun child = runInAChild("callThroughAHandlePastItsType");
+    QVERIFY2(child.died, child.output.constData());
+    QVERIFY2(child.output.contains("call through a handle whose object has left its type"),
+             child.output.constData());
 }

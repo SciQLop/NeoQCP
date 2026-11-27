@@ -108,8 +108,9 @@ protected:
                       "Self must be the complete handle type deriving from these ops (CRTP)");
         // The quiet form of a call: an object on its way out is not called and reports nothing
         // (Rule B), while a handle that names nothing, or lost its object, is still misuse.
-        const char* const nothing = "call through a handle whose object was deleted";
-        T* const object = this->read(nothing, nothing, where).live();
+        const char* const object_is_gone = "call through a handle whose object was deleted";
+        const char* const names_nothing = "call through a handle that names nothing";
+        T* const object = this->read(names_nothing, object_is_gone, where).live();
         if (!object)
             return static_cast<const Ret&>(*this);
         {

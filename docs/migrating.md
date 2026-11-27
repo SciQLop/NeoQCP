@@ -177,7 +177,7 @@ NeoQCP 3.0 draws every plottable and item through a `QCPCoordinateSystem`. The c
 ## Getters return handles
 
 Getters that hand out an object the plot owns now return a `QCPHandle<T>`, not a `T*`.
-A handle is a weak pointer: `get()` and the conversion to `T*` read null once the object has left `T`, and calling through one whose object has left its type is fatal. `state()` names which of the four cases a handle is in (`Live`, `Unset`, `Gone`, `GoingAway`), and `read()` is the gate every setter uses: its `live()` is the object, non-null exactly for a live one, and `refused()` says the setter must stop. A chained setter, `h.setLabel("x")`, is the quiet form in a slot a destructor runs: an object that is going away changes nothing and reports nothing, while a dead or empty handle is reported.
+A handle is a weak pointer: `get()` and the conversion to `T*` read null once the object has left `T`, and calling through one that is empty, whose object was deleted, or whose object has left its type is fatal: `->` never answers a null pointer. `state()` names which of the four cases a handle is in (`Live`, `Unset`, `Gone`, `GoingAway`), and `read()` is the gate every setter uses: its `live()` is the object, non-null exactly for a live one, and `refused()` says the setter must stop. A chained setter, `h.setLabel("x")`, is the quiet form in a slot a destructor runs: an object that is going away changes nothing and reports nothing, while a dead or empty handle is reported.
 The members `xAxis`, `yAxis`, `xAxis2`, `yAxis2` and `legend` are handles too, under the same names.
 {doc}`concepts` explains handles, and which getters stay raw.
 

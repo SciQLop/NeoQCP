@@ -164,4 +164,9 @@ private slots:
     void aPlottableGroupTeardownSurvivesASlotThatDeletesAMember();
     void anAlignmentGroupAddSurvivesASlotThatDeletesThePlot();
     void anAlignmentGroupLeaveSurvivesASlotThatDeletesThePlot();
+
+    void aCallThroughAnEmptyHandleIsFatal();
+    void aCallThroughAHandlePastItsTypeIsFatal();
+    void callThroughAnEmptyHandle();
+    void callThroughAHandlePastItsType();
 };
