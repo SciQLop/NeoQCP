@@ -48,11 +48,13 @@ QThreadPool* QCPPipelineScheduler::browserPool()
 
 QCPPipelineScheduler::~QCPPipelineScheduler()
 {
+    // First, before the lock: a job submitted from another thread while this destructor waits for
+    // it is refused, and the flag is atomic for exactly that read.
+    beginTeardown(this);
     // Queued jobs belong to plottables that may already be deleted by the time
     // the scheduler dies (~QCustomPlot destroys plottables first): drop them,
     // then wait for the running ones (only ours: the pool may be shared).
     QMutexLocker lock(&mMutex);
-    mShuttingDown = true;
     mFastQueue.clear();
     mHeavyQueue.clear();
     while (mRunning > 0)
@@ -62,7 +64,7 @@ QCPPipelineScheduler::~QCPPipelineScheduler()
 void QCPPipelineScheduler::submit(Priority priority, std::function<void()> work)
 {
     QMutexLocker lock(&mMutex);
-    if (mShuttingDown)
+    if (isBeingDestroyed())
         return;
     if (priority == Fast)
         mFastQueue.push_back(std::move(work));
@@ -81,7 +83,7 @@ void QCPPipelineScheduler::scheduleNext()
 
 void QCPPipelineScheduler::scheduleNextLocked()
 {
-    if (mShuttingDown)
+    if (isBeingDestroyed())
         return;
     while (mRunning < mMaxThreads)
     {

@@ -276,6 +276,11 @@ TEARDOWN_EXCLUDED = (
         "its destructor runs no user code: create() frees an empty group at once, and leave() "
         "deletes it at once only when its plot is already dying",
     ),
+    (
+        "QCPPipelineScheduler",
+        "the worker queue behind every pipeline: it runs no user slot while it dies, and the "
+        "graph rows' deletion reaches it through the plot",
+    ),
     ("QCPLegendItem", "the base of the legend rows: the QCPLegend row clears them"),
     ("QCPPlottableLegendItem", "made and cleared by the QCPLegend row"),
     (
@@ -392,9 +397,21 @@ DYING_PATTERNS = (
     ),
     (
         r"\bm\w*(?:BeingDestroyed|BeingDeleted|Detaching|GoingAway|Dying|Released|Teardown"
-        r"|TearingDown|Destructing|Destroying|InDestructor)\w*\b",
+        r"|TearingDown|Destructing|Destroying|InDestructor|PartsFreed)\w*\b",
         "a class's own teardown flag",
         True,
+    ),
+    # The past-tense spellings, with the prefixes that keep the name a teardown flag: mFirstDestroyed
+    # and mDestroyGuard are neither, and stay clean.
+    (
+        r"\bm(?:Is|Was|Are|AboutToBe)?(?:Destroyed|Deleted|Deleting|ShuttingDown)\b",
+        "a class's own teardown flag",
+        True,
+    ),
+    (
+        r"(?:->|\.)\s*(?:::)?(?:\w+::)*partsFreed\s*[<(]",
+        "a parts-freed check spelled by hand",
+        False,
     ),
 )
 
@@ -410,14 +427,9 @@ DYING_ALLOWED = (
     ),
     ("src/core.h", "bool mBeingDestroyed = false;", "the plot's one flag, declared"),
     (
-        "src/items/item.h",
-        "bool mAnchorsReleased = false;",
-        "a hand-kept teardown flag named to dodge the lint: counted everywhere but here",
-    ),
-    (
-        "src/items/item.cpp",
-        "return item.mAnchorsReleased;",
-        "the one place that asks that flag, for the item's part handles",
+        "src/handle.h",
+        "not (own_flag and number in inside and is_own_flag(spelled, match))",
+        "the lint's own line: it spells the rule, not a check",
     ),
 )
 
@@ -439,9 +451,15 @@ DYING_SELF_TEST = (
     ("src/a.cpp", "if (mInTeardown) return;", True),
     ("src/a.cpp", "if (mIsDying) return;", True),
     ("src/a.cpp", "if (axis->::QCPTeardown::isBeingDestroyed()) return;", True),
-    ("src/a.cpp", "if (item.mAnchorsReleased) return;", True),
+    ("src/a.cpp", "if (item.mPartsFreed) return;", True),
     ("src/a.cpp", "if (mDestroyGuard) return;", False),
     ("src/a.cpp", "if (mFirstDestroyed) return;", False),
+    ("src/a.cpp", "if (mDestroyed) return;", True),
+    ("src/a.cpp", "if (mDeleted) return;", True),
+    ("src/a.cpp", "if (mDeleting) return;", True),
+    ("src/a.cpp", "if (mAboutToBeDestroyed) return;", True),
+    ("src/a.cpp", "if (mShuttingDown) return;", True),
+    ("src/a.cpp", "if (axis->partsFreed<QCPAxis>()) return;", True),
     ("src/a.cpp", "// if (axis->isBeingDestroyed()) return;", False),
     ("src/a.cpp", 'qDebug() << "x->isBeingDestroyed()";', False),
     ("src/teardown.h", "return object->isBeingDestroyed();", False),
@@ -449,7 +467,7 @@ DYING_SELF_TEST = (
 
 # What one snippet cannot state: an allowance holds for one statement, and a destructor exempts
 # only its own flag. Counted with DYING_SELF_TEST for the printed total.
-DYING_STRUCTURE_CHECKS = 6
+DYING_STRUCTURE_CHECKS = 7
 
 
 def mask(text):
@@ -787,7 +805,9 @@ def is_own_flag(spelled, match):
     before = spelled[: match.start()]
     if re.search(r"\bthis\s*->\s*$", before):
         return True
-    return not re.search(r"(?:->|\.)\s*$", before)
+    # A qualifier after the access operator does not make the flag one's own:
+    # plot->QCPTeardown::mBeingDestroyed asks the plot's.
+    return not re.search(r"(?:->|\.)\s*(?:::)?(?:\w+::)*$", before)
 
 
 def dying_findings_of_text(relative, text, allowed=DYING_ALLOWED):
@@ -866,6 +886,15 @@ def dying_structure_checks():
     count = len(dying_findings_of_text("src/a.cpp", own))
     if count != 0:
         failed.append(f"a destructor asking its own flag through this: expected none, got {count}")
+    qualified = (
+        "X::~X()\n{\n    beginTeardown(this);\n    if (plot->QCPTeardown::mBeingDestroyed)\n"
+        "        return;\n}\n"
+    )
+    count = len(dying_findings_of_text("src/a.cpp", qualified))
+    if count != 1:
+        failed.append(
+            f"a destructor asking a qualified foreign flag: expected 1 finding, got {count}"
+        )
     plain = "void f()\n{\n    if (mGoingAway)\n        return;\n}"
     if destructor_lines(plain):
         failed.append(f"{plain!r}: a plain function's body was taken for a destructor")

@@ -1,4 +1,6 @@
 #pragma once
+#include "../teardown.h"
+
 #include <QObject>
 #include <QThreadPool>
 #include <QMutex>
@@ -7,7 +9,7 @@
 #include <functional>
 #include <deque>
 
-class QCPPipelineScheduler : public QObject
+class QCPPipelineScheduler : public QObject, public QCPTeardown
 {
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(QCPPipelineScheduler)
@@ -40,5 +42,4 @@ private:
     std::deque<std::function<void()>> mFastQueue;
     std::deque<std::function<void()>> mHeavyQueue;
     int mRunning = 0;
-    bool mShuttingDown = false;
 };
