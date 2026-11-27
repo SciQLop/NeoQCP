@@ -961,9 +961,24 @@ HANDLE_SELF_TEST = (
         1,
     ),
     (
-        "void f()\n{\n    const qcp::HandleRead<T> read = x.read(\"no x\", \"dead\");\n"
-        "    if (!read)\n        return;\n    T* const object = read.object;\n}\n",
+        "void f()\n{\n    const auto read = x.read(\"no x\", \"dead\");\n"
+        "    if (read.refused())\n        return;\n    T* const object = read.live();\n}\n",
         0,
+    ),
+    (
+        "void f()\n{\n    QCPHandle<QCPAxis> x;\n    if (!x)\n        return;\n"
+        "    x->setVisible(true);\n}\n",
+        1,
+    ),
+    (
+        "void f()\n{\n    QCP_CHECK_OR_RETURN(first && second, \"a handle is dead\");\n"
+        "    use(*first);\n}\n",
+        1,
+    ),
+    (
+        "void f()\n{\n    QCP_CHECK_OR_RETURN(x, \"the x handle is dead\");\n"
+        "    T* const object = x;\n}\n",
+        1,
     ),
     (
         "void f()\n{\n    QCP_CHECK_OR_RETURN(x, \"the x handle is dead\");\n}\n"
@@ -982,43 +997,92 @@ HANDLE_SELF_TEST = (
 )
 
 
-def handle_names_checked_by_hand(statement):
-    """The handle names \a statement tests by hand: '!x.isUnset()', 'x.isUnset() || x', 'x'."""
+def handle_names_checked_by_hand(statement, declared=frozenset()):
+    """The handle names \a statement tests by hand: '!x.isUnset()', 'x.isUnset() || x', 'x'.
+
+    A bare identifier is how a std::unique_ptr is tested too: through QCP_CHECK it only counts when
+    the message says "handle", and through `if (!x)` only when the same text declares x as a
+    QCPHandle.
+    """
     names = {
         match.group(1)
         for match in re.finditer(r"\b([A-Za-z_]\w*)\s*\.\s*isUnset\s*\(\s*\)", statement)
     }
-    # A bare identifier is also how a std::unique_ptr is tested: only a message that says
-    # "handle" makes the same spelling a handle's liveness check.
-    bare = re.match(r"(?:QCP_CHECK_OR_RETURN|QCP_CHECK)\(\s*([A-Za-z_]\w*)\s*[,)]", statement)
+    bare = re.match(
+        r"(?:QCP_CHECK_OR_RETURN|QCP_CHECK)\(\s*!?\s*([A-Za-z_]\w*)\s*(?=[,)&|])", statement
+    )
     if bare and "handle" in statement:
         names.add(bare.group(1))
+    tested = re.match(r"if\s*\(\s*!\s*([A-Za-z_]\w*)\s*\)", statement)
+    if tested and tested.group(1) in declared:
+        names.add(tested.group(1))
     return names
 
 
-def hand_written_handle_reads(text):
-    """(line, handle) for each hand-written liveness check whose body then reads the handle.
+def handle_names_declared(text):
+    """The names \a text declares as a QCPHandle or a fluent handle variable."""
+    return set(re.findall(r"QCPHandle<[^<>;]*>\s+(\w+)\b", text)) | set(
+        re.findall(r"\b(?:auto|\w+::Handle)\s+(\w+)\s*=\s*[^;]*\bread\(", text)
+    )
 
-    The read is looked for in the block the check sits in: a function body ends where the block
-    ends, so another function's read of a handle of the same name is not this check's.
+
+def block_ids(lines):
+    """(the block each line sits in, each block's parent): a statement's block ends where the brace
+    that opened it closes."""
+    ids = []
+    parents = {0: 0}
+    stack = [0]
+    next_id = 1
+    for line in lines:
+        ids.append(stack[-1])
+        for character in line:
+            if character == "{":
+                parents[next_id] = stack[-1]
+                stack.append(next_id)
+                next_id += 1
+            elif character == "}" and len(stack) > 1:
+                stack.pop()
+    return ids, parents
+
+
+def hand_written_handle_reads(text):
+    """(line, name) for each hand-written liveness check whose block then reads the handle.
+
+    A read is get(), a call through ->, a dereference, or the handle assigned to a pointer: the
+    four spellings that hand out an object a check cannot vouch for while it is dying.
     """
     masked = mask(text)
-    depth = []
-    level = 0
-    for line in masked.splitlines():
-        depth.append(level)
-        level += line.count("{") - line.count("}")
+    raw = text.splitlines()
+    masked_lines = masked.splitlines()
+    ids, parents = block_ids(masked_lines)
+
+    def in_block(inner, outer):
+        while inner:
+            if inner == outer:
+                return True
+            inner = parents[inner]
+        return False
+
     found = set()
     listed = list(statements(masked))
+    declared = {}
+    for number, statement in listed:
+        declared.setdefault(ids[number - 1], set()).update(handle_names_declared(statement))
     for position, (number, statement) in enumerate(listed):
-        here = depth[number - 1] if 0 < number <= len(depth) else 0
-        if here <= 0:
+        here = ids[number - 1] if 0 < number <= len(ids) else 0
+        if here == 0:
             continue  # outside a body: no block to end
-        for name in handle_names_checked_by_hand(statement):
+        raw_statement = "\n".join(raw[number - 1 : number]).strip()
+        for name in handle_names_checked_by_hand(raw_statement, declared.get(here, frozenset())):
             for later_number, later in listed[position + 1 :]:
-                if depth[later_number - 1] < here:
+                if not in_block(ids[later_number - 1], here):
                     break
-                if re.search(rf"\b{re.escape(name)}\s*\.\s*get\s*\(\s*\)", later):
+                if (
+                    re.search(rf"\b{re.escape(name)}\s*\.\s*get\s*\(", later)
+                    or re.search(rf"\b{re.escape(name)}\s*->", later)
+                    or re.search(rf"\*\s*{re.escape(name)}\b", later)
+                    or re.search(rf"\*\s*(?:const\s+)?\w+\s*=\s*{re.escape(name)}\b", later)
+                ):
                     found.add((later_number, name))  # one finding per read, not per check
                     break
     return sorted(found)
