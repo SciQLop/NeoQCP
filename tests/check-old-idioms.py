@@ -391,7 +391,7 @@ DYING_HELPER = "src/teardown.h"
 # flag is the point inside a destructor; asking another object from one is still a finding.
 DYING_PATTERNS = (
     (
-        r"(?:->|\.)\s*(?:::)?(?:\w+::)*isBeingDestroyed\s*\(",
+        r"(?:->|\.)\s*(?:template\s+)?(?:::)?(?:\w+::)*isBeingDestroyed\s*\(",
         "a dying check on another object, spelled by hand",
         False,
     ),
@@ -409,7 +409,7 @@ DYING_PATTERNS = (
         True,
     ),
     (
-        r"(?:->|\.)\s*(?:::)?(?:\w+::)*partsFreed\s*[<(]",
+        r"(?:->|\.)\s*(?:template\s+)?(?:::)?(?:\w+::)*partsFreed\s*[<(]",
         "a parts-freed check spelled by hand",
         False,
     ),
@@ -426,11 +426,6 @@ DYING_ALLOWED = (
         "the accessor every helper asks",
     ),
     ("src/core.h", "bool mBeingDestroyed = false;", "the plot's one flag, declared"),
-    (
-        "src/handle.h",
-        "not (own_flag and number in inside and is_own_flag(spelled, match))",
-        "the lint's own line: it spells the rule, not a check",
-    ),
 )
 
 # Each snippet is checked as if it sat in the named file, outside any destructor: a hand-written
@@ -460,6 +455,9 @@ DYING_SELF_TEST = (
     ("src/a.cpp", "if (mAboutToBeDestroyed) return;", True),
     ("src/a.cpp", "if (mShuttingDown) return;", True),
     ("src/a.cpp", "if (axis->partsFreed<QCPAxis>()) return;", True),
+    ("src/a.cpp", "if (axis->template partsFreed<QCPAxis>()) return;", True),
+    ("src/a.cpp", "if (owner.template partsFreed<QCPOwner>()) return;", True),
+    ("src/a.cpp", "if (axis->template isBeingDestroyed()) return;", True),
     ("src/a.cpp", "// if (axis->isBeingDestroyed()) return;", False),
     ("src/a.cpp", 'qDebug() << "x->isBeingDestroyed()";', False),
     ("src/teardown.h", "return object->isBeingDestroyed();", False),
@@ -467,7 +465,7 @@ DYING_SELF_TEST = (
 
 # What one snippet cannot state: an allowance holds for one statement, and a destructor exempts
 # only its own flag. Counted with DYING_SELF_TEST for the printed total.
-DYING_STRUCTURE_CHECKS = 7
+DYING_STRUCTURE_CHECKS = 9
 
 
 def mask(text):
@@ -854,6 +852,54 @@ def dying_findings(root):
     return found
 
 
+def parts_freed_window_missing(owner, source):
+    """Whether \a source lacks a destructor of \a owner that opens its parts-freed window.
+
+    A QCPPartHandle answers \"no part\" only inside the window beginPartsFreed opens, so an
+    owner whose destructor does not call it hands a dangling part out for the rest of its
+    teardown.
+    """
+    bodies = [snippet for _, _, snippet in destructors_in(source, {owner})]
+    return not bodies or not any(
+        re.search(rf"beginPartsFreed<\s*{owner}\s*>", body) for body in bodies
+    )
+
+
+def part_handle_owners(root):
+    """{owner: the header naming it} for every class a QCPPartHandle is made of in src.
+
+    Only a class src declares counts: handle.h's doc names the pattern's parameters
+    (QCPPartHandle<Owner, Part>), which own no part.
+    """
+    declared = {
+        name
+        for path in sorted((root / "src").rglob("*.h"))
+        for name, _, _ in class_bodies(mask(path.read_text()))
+    }
+    owners = {}
+    for path in sorted((root / "src").rglob("*.h")):
+        for match in re.finditer(r"QCPPartHandle<\s*(\w+)", mask(path.read_text())):
+            owner = match.group(1)
+            if owner in declared:
+                owners.setdefault(owner, path.relative_to(root).as_posix())
+    return owners
+
+
+def part_handle_findings(root):
+    """One finding per part-handle owner whose destructor opens no parts-freed window."""
+    text = "\n".join(
+        path.read_text()
+        for pattern in ("*.h", "*.cpp")
+        for path in sorted((root / "src").rglob(pattern))
+    )
+    return [
+        f"{header}: {owner} is a part-handle owner whose destructor does not call "
+        f"beginPartsFreed<{owner}>()"
+        for owner, header in sorted(part_handle_owners(root).items())
+        if parts_freed_window_missing(owner, text)
+    ]
+
+
 def dying_structure_checks():
     failed = []
     twice = (
@@ -898,6 +944,12 @@ def dying_structure_checks():
     plain = "void f()\n{\n    if (mGoingAway)\n        return;\n}"
     if destructor_lines(plain):
         failed.append(f"{plain!r}: a plain function's body was taken for a destructor")
+    window = "QCPThing::~QCPThing()\n{\n    beginPartsFreed<QCPThing>();\n}\n"
+    if parts_freed_window_missing("QCPThing", window):
+        failed.append(f"{window!r}: an owner that opens its window was called missing")
+    no_window = "QCPThing::~QCPThing()\n{\n    beginTeardown(this);\n}\n"
+    if not parts_freed_window_missing("QCPThing", no_window):
+        failed.append(f"{no_window!r}: an owner that never opens its window was called whole")
     return failed
 
 
@@ -1041,7 +1093,10 @@ def main(argv):
         found = dying_findings(root)
         print("\n".join(found))
         print(f"{len(found)} hand-written dying check(s) in src")
-        return 1 if found or failures else 0
+        parts = part_handle_findings(root)
+        print("\n".join(parts))
+        print(f"{len(parts)} part-handle owner(s) without a parts-freed window")
+        return 1 if found or failures or parts else 0
     if len(argv) > 1 and argv[1] == "--teardown":
         failures = teardown_self_test()
         print("\n".join(failures))
@@ -1065,7 +1120,10 @@ def main(argv):
     dying = dying_findings(root)
     print("\n".join(dying))
     print(f"{len(dying)} hand-written dying check(s) in src")
-    return 1 if found or teardown or dying else 0
+    parts = part_handle_findings(root)
+    print("\n".join(parts))
+    print(f"{len(parts)} part-handle owner(s) without a parts-freed window")
+    return 1 if found or teardown or dying or parts else 0
 
 
 if __name__ == "__main__":
