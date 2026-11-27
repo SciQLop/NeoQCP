@@ -24,6 +24,9 @@ class QCPLayer;
 class QCPLayoutElement;
 class QCPPlottableGroup;
 
+template <typename>
+class QCPHandle;
+
 namespace qcp::detail
 {
 // The owner of each family removes its member: a plottable, an item or a group unlists itself
@@ -62,6 +65,7 @@ namespace detail
         else
             return dynamic_cast<T*>(object);
     }
+
     //! Whether \a object - which still answers as \a T - has started its teardown. A type that is
     //! no QCPTeardown cannot say, and is taken as live.
     template <typename T>
@@ -73,63 +77,84 @@ namespace detail
             return false;
     }
 
-    //! Whether \a object answers as something else because a base destructor is running, rather
-    //! than because the handle was given the wrong type. The meta-object still names \a T or one of
-    //! its bases in that window; a class without Q_OBJECT says nothing, and is taken as dying so
-    //! that its teardown stays quiet.
+    //! Whether \a object answers as something less than \a T because a base destructor is running,
+    //! rather than because the handle was given the wrong type. Two answers are needed, and the
+    //! second one is what tells a dying object from a live one of a base class: the meta-object
+    //! still names \a T or one of its bases in that window, and the object really is tearing down.
+    //! While a base destructor runs the object is no \a T any more, but it is not destroyed either
+    //! (class.cdtor/6): QObject, a base of the class whose destructor runs, is still there, so the
+    //! dynamic cast below reaches the QCPTeardown part of it. An object that is down to its QObject
+    //! part has no QCPTeardown left, and is taken as dying too. A class without Q_OBJECT says
+    //! nothing through its meta-object; its RTTI has already shown that it left \a T, and the same
+    //! teardown test decides.
     template <typename T>
-    [[nodiscard]] bool leftItsTypeAsABase(const QObject* object)
+    [[nodiscard]] bool dyingAsABase(const QObject* object)
     {
         if constexpr (QtPrivate::HasQ_OBJECT_Macro<T>::Value)
-            return T::staticMetaObject.inherits(object->metaObject());
-        else
-            return true;
+        {
+            if (!T::staticMetaObject.inherits(object->metaObject()))
+                return false;
+        }
+        return tearingDownAcrossABase(object);
     }
 } // namespace detail
 
 //! The four answers a handle read can give; see QCPHandle::read().
 enum class HandleState
 {
-    Live,      //!< names a \a T the caller may use now
-    Unset,     //!< names nothing on purpose (a `nullptr`, a default handle)
-    Gone,      //!< named an object that is deleted, or never was a \a T: misuse
+    Live, //!< names a \a T the caller may use now
+    Unset, //!< names nothing on purpose (a `nullptr`, a default handle)
+    Gone, //!< named an object that is deleted, or never was a \a T: misuse
     GoingAway, //!< the object still exists but is tearing down: Rule B, quiet
 };
 
-/*! What QCPHandle::read() found: the live object, which of the four states answered, and whether
-  the caller may go on. A setter that takes "unset" for an answer (detach, "no target") tells it
-  from a dying object through \ref state; every other setter only reads the conversion to bool.
-*/
+//! What one read of a handle found. The live object is reachable only through live(), which is
+//! non-null exactly when the handle names a live T: no caller can "go on" holding a null.
 template <typename T>
-struct HandleRead
+class [[nodiscard]] HandleRead
 {
-    T* object = nullptr;
-    HandleState state = HandleState::Unset;
-    //! Whether the caller may go on: live, or unset and not refused. A dying object (quiet) and a
-    //! lost one (reported) both stop it.
-    bool accepted = false;
+public:
+    [[nodiscard]] T* live() const noexcept { return mLive; } // non-null iff Live
 
-    explicit operator bool() const noexcept { return accepted; }
-    [[nodiscard]] bool isLive() const noexcept { return state == HandleState::Live; }
-    [[nodiscard]] bool isUnset() const noexcept { return state == HandleState::Unset; }
+    [[nodiscard]] HandleState state() const noexcept { return mState; }
+
+    [[nodiscard]] bool isUnset() const noexcept { return mState == HandleState::Unset; }
+
+    //! The setter must stop: the object is going away (quiet, Rule B) or was lost (already
+    //! reported when the caller gave a message). A setter that accepts "unset" as "detach" asks
+    //! this first, then treats live() == nullptr as the detach.
+    [[nodiscard]] bool refused() const noexcept
+    {
+        return mState == HandleState::GoingAway || mState == HandleState::Gone;
+    }
+
+private:
+    template <typename>
+    friend class ::QCPHandle;
+
+    HandleRead(T* live, HandleState state) : mLive(live), mState(state) { }
+
+    T* mLive = nullptr;
+    HandleState mState = HandleState::Unset;
 };
 } // namespace qcp
 
 class TestHandle;
 
-/*! A weak reference to an object the library owns,  T being the type it is read as.
+/*! A weak reference to an object the library owns, T being the type it is read as.
 
-  **One invariant.** Whenever the typed accessor can answer null, the caller learns which of three
+  **One invariant.** Whenever the typed accessor can answer null, the caller learns which of four
   things happened before it can reach the object: the handle names a live \a T, the object is
   going away (its destructor started or it has left \a T: the quiet answer of Rule B, see
-  teardown.h), or the handle names nothing - never the object, or nothing on purpose. get(),
-  operator bool() and operator-> answer the first case; state() names all four; read() is the one
-  gate every setter uses, so no setter compares the handle itself and then reads it.
+  teardown.h), it named an object that is deleted or was never a \a T, or it names nothing on
+  purpose. state() names all four, and read() is the one gate every setter uses: its live() is the
+  object, non-null exactly for the first case, so no caller can go on holding a null.
 
   get() is the silent query, and operator bool() agrees with it: both answer only while \a T can
-  be used. A dying object is named by objectIsGoingAway(), a handle that names nothing on purpose
-  by isUnset(). A setter that would link to an object takes read() instead: it reports what the
-  caller did wrong, stays quiet for a dying object, and hands out the live \a T.
+  be used. A handle that names nothing on purpose is isUnset(); operator== against nullptr asks
+  the other question - whether an object is named at all, a dying one included. A setter that
+  would link to an object takes read() instead: it reports what the caller did wrong, stays quiet
+  for a dying object, and hands out the live \a T through live().
 */
 
 template <typename T>
@@ -229,41 +254,38 @@ public:
         if (const T* const typed = qcp::detail::typedObject<T>(mObject.data()))
             return qcp::detail::tearingDown(typed) ? qcp::HandleState::GoingAway
                                                    : qcp::HandleState::Live;
-        return qcp::detail::leftItsTypeAsABase<T>(object) ? qcp::HandleState::GoingAway
-                                                          : qcp::HandleState::Gone;
+        return qcp::detail::dyingAsABase<T>(object) ? qcp::HandleState::GoingAway
+                                                    : qcp::HandleState::Gone;
     }
 
-    /*! The one gate a setter uses. Returns the live \a T when there is one. An unset handle is
-      reported with \a ifUnset - unless that is null, which says the caller takes "unset" for an
-      answer - and a lost object with \a ifGone (null to stay quiet, for a documented no-op). A
-      dying object answers quietly and stores nothing (Rule B). The report names the caller's
-      function, \a where, so a misuse points at the setter and not at this helper.
+    /*! The one gate a setter uses. Its live() is the live \a T when there is one, and null
+      otherwise: no caller can go on with a null. An unset handle is reported with \a ifUnset -
+      unless that is null, which says the caller takes "unset" for an answer - and a lost object
+      with \a ifGone (null to stay quiet, for a documented no-op). A dying object answers quietly
+      and stores nothing (Rule B). The report names the caller's function, \a where, so a misuse
+      points at the setter and not at this helper.
     */
-    [[nodiscard]] qcp::HandleRead<T> read(
-        const char* ifUnset, const char* ifGone,
-        std::source_location where = std::source_location::current()) const
+    [[nodiscard]] qcp::HandleRead<T> read(const char* ifUnset, const char* ifGone,
+                                          std::source_location where
+                                          = std::source_location::current()) const
     {
-        qcp::HandleRead<T> answer;
-        answer.state = state();
-        switch (answer.state)
+        const qcp::HandleState found = state();
+        switch (found)
         {
-        case qcp::HandleState::Live:
-            answer.object = get();
-            answer.accepted = true;
-            break;
-        case qcp::HandleState::Unset:
-            if (ifUnset)
-                qcp::reportMisuse(where.function_name(), ifUnset);
-            answer.accepted = ifUnset == nullptr;
-            break;
-        case qcp::HandleState::Gone:
-            if (ifGone)
-                qcp::reportMisuse(where.function_name(), ifGone);
-            break;
-        case qcp::HandleState::GoingAway:
-            break;
+            case qcp::HandleState::Live:
+                break;
+            case qcp::HandleState::Unset:
+                if (ifUnset)
+                    qcp::reportMisuse(where.function_name(), ifUnset);
+                break;
+            case qcp::HandleState::Gone:
+                if (ifGone)
+                    qcp::reportMisuse(where.function_name(), ifGone);
+                break;
+            case qcp::HandleState::GoingAway:
+                break;
         }
-        return answer;
+        return qcp::HandleRead<T>(found == qcp::HandleState::Live ? get() : nullptr, found);
     }
 
     //! Whether the object still exists and is tearing down: its destructor has started, or it has
@@ -275,16 +297,13 @@ public:
     {
         // A call is answered for as long as the object still is a \a T: a destructor that has
         // started leaves its setters to answer the call quietly, and teardown code reaches a dying
-        // object through children it walks. Once the object has left \a T there is no \a T to call.
+        // object through children it walks. Once the object has left \a T there is no \a T to call:
+        // the quiet form is the fluent setter (handle-ops.h), which returns the handle without
+        // calling. Only a deleted object is reported here, and that report is fatal.
         if (T* const typed = get())
             return typed;
-        if (object())
-        {
-            QCP_CHECK(false,
-                      "call through a handle whose object has left its type: it is being destroyed");
-            qFatal("NeoQCP: call through a handle whose object has left its type: it is being "
-                   "destroyed");
-        }
+        if (state() != qcp::HandleState::Gone)
+            return nullptr;
         QCP_CHECK(false, "call through a handle whose object was deleted");
         qFatal("NeoQCP: call through a handle whose object was deleted");
     }
@@ -312,9 +331,8 @@ public:
     void remove() const
         requires qcp::Removable<T>
     {
-        const qcp::HandleRead<T> read = this->read(nullptr, nullptr);
-        if (read)
-            qcp::detail::removeObject(*read.object);
+        if (T* const object = read(nullptr, nullptr).live())
+            qcp::detail::removeObject(*object);
     }
 
     friend bool operator==(const QCPHandle& a, const QCPHandle& b) { return a.get() == b.get(); }
@@ -344,13 +362,6 @@ private:
     static void requireQObject()
     {
         static_assert(std::derived_from<T, QObject>, "QCPHandle<T> needs T derived from QObject");
-    }
-
-    [[nodiscard]] bool checkAlive() const
-    {
-        QCP_CHECK_OR_RETURN(get() != nullptr, "call through a handle whose object was deleted",
-                            false);
-        return true;
     }
 
     // Stored untyped, so every reader can ask the object itself before naming a type it may have
@@ -517,8 +528,6 @@ public:
 
 protected:
     friend class ::TestHandle;
-
-    [[nodiscard]] bool checkAlive() const { return get() != nullptr; }
 
     //! One misuse report naming the caller: the default argument reads the call site, so what is
     //! reported is the setter the user called rather than this function.

@@ -830,10 +830,13 @@ QCPHandle<QCPTheme> QCustomPlot::theme() const
 
 void QCustomPlot::setTheme(const QCPHandle<QCPTheme>& theme)
 {
-    const qcp::HandleRead<QCPTheme> read = theme.read(nullptr, "the theme handle is dead");
-    if (!read)
+    // The plot's own teardown answers quietly, before the handle is read.
+    if (qcp::detail::goingAway(this))
         return;
-    setThemeRaw(read.object);
+    const auto read = theme.read(nullptr, "the theme handle is dead");
+    if (read.refused())
+        return;
+    setThemeRaw(read.live());
 }
 
 void QCustomPlot::setThemeRaw(QCPTheme* theme)
@@ -1448,11 +1451,12 @@ void QCustomPlot::setSelectionRectMode(QCP::SelectionRectMode mode)
 */
 void QCustomPlot::setSelectionRect(const QCPHandle<QCPSelectionRect>& selectionRect)
 {
-    const qcp::HandleRead<QCPSelectionRect> read =
-        selectionRect.read(nullptr, "the selection rect handle is dead");
-    if (!read)
+    if (qcp::detail::goingAway(this))
         return;
-    setSelectionRectRaw(read.object);
+    const auto read = selectionRect.read(nullptr, "the selection rect handle is dead");
+    if (read.refused())
+        return;
+    setSelectionRectRaw(read.live());
 }
 
 void QCustomPlot::setSelectionRectRaw(QCPSelectionRect* selectionRect)
@@ -1805,16 +1809,16 @@ void QCustomPlot::removePlottable(const QCPHandle<QCPPlottable>& plottable)
     // this plot's own teardown, which deletes every plottable anyway (see QCPTeardown).
     if (qcp::detail::goingAway(this))
         return;
-    const qcp::HandleRead<QCPPlottable> read =
-        plottable.read("no plottable given", "the plottable handle is dead");
-    if (!read)
+    QCPPlottable* const target
+        = plottable.read("no plottable given", "the plottable handle is dead").live();
+    if (!target)
         return;
-    if (!mPlottables.contains(read.object))
+    if (!mPlottables.contains(target))
     {
         qcp::reportMisuse(Q_FUNC_INFO, "the plottable is not in this plot");
         return;
     }
-    deletePlottable(read.object);
+    deletePlottable(target);
     return;
 }
 
@@ -2194,6 +2198,43 @@ void QCustomPlot::deletePlottable(QCPPlottable* plottable)
 
 /*! \internal
 
+  Deletes the \a dying plottables, all of them unlisted before the first delete: a slot a deletion
+  runs finds none of them listed, and one that deletes this plot is answered by the guarded
+  pointers (see qcp::drain).
+*/
+void QCustomPlot::deletePlottables(const QList<QPointer<QCPPlottable>>& dying)
+{
+    const QPointer<QCustomPlot> alive(this);
+    // Un-parented and unregistered first, before anything runs user code: a slot that deletes this
+    // plot must not free them as its children, and a destructor that no longer has a plot must not
+    // convert the QObject it kept (once the plot is down to QWidget, that cast is undefined).
+    for (const QPointer<QCPPlottable>& plottable : dying)
+        if (plottable)
+        {
+            plottable->mRegisteredPlot = nullptr;
+            plottable->setParent(nullptr);
+        }
+    QList<QPointer<QCPPlottableGroup>> groups;
+    qcp::drain(
+        dying,
+        [this, &groups, alive](QCPPlottable* plottable)
+        {
+            if (alive)
+                groups.append(unlistPlottable(plottable));
+        },
+        [](QCPPlottable* plottable)
+        {
+            if (!qcp::detail::goingAway(plottable))
+                delete plottable;
+        });
+    // Only now: a slot may have asked for a member to leave, and must find it gone.
+    for (const QPointer<QCPPlottableGroup>& group : groups)
+        if (group)
+            group->memberLeft();
+}
+
+/*! \internal
+
   Takes \a plottable out of its group, the plot's legend and the plottable and graph lists, and
   returns the group it left (null if none). Safe to call twice: the second call finds nothing.
 
@@ -2275,13 +2316,13 @@ void QCustomPlot::removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group
     // The quiet answers come first, as in removePlottable (see QCPTeardown).
     if (qcp::detail::goingAway(this))
         return;
-    const qcp::HandleRead<QCPPlottableGroup> read =
-        group.read("no plottable group given", "the plottable group handle is dead");
-    if (!read)
+    QCPPlottableGroup* const target
+        = group.read("no plottable group given", "the plottable group handle is dead").live();
+    if (!target)
         return;
-    QCP_CHECK_OR_RETURN(mPlottableGroups.contains(read.object),
+    QCP_CHECK_OR_RETURN(mPlottableGroups.contains(target),
                         "the plottable group is not in this plot");
-    delete read.object;
+    delete target;
     return;
 }
 
@@ -2291,9 +2332,9 @@ int QCustomPlot::clearPlottables()
         return 0; // the plot's own teardown deletes them all
     // One delivery after the loop: a slot may delete the plot.
     const QCPEmissionScope scope(this);
-    int c = mPlottables.size();
-    while (!mPlottables.isEmpty())
-        deletePlottable(mPlottables.last());
+    const QList<QPointer<QCPPlottable>> dying = guarded(mPlottables);
+    const int c = int(dying.size());
+    deletePlottables(dying);
     return c;
 }
 
@@ -2357,7 +2398,7 @@ qcp::HandleFor<QCPPlottable> QCustomPlot::plottableAt(const QPointF& pos,
 bool QCustomPlot::hasPlottable(const QCPHandle<QCPPlottable>& plottable) const
 {
     const qcp::HandleRead<QCPPlottable> read = plottable.read(nullptr, nullptr);
-    return read && mPlottables.contains(read.object);
+    return read.live() && mPlottables.contains(read.live());
 }
 
 /*!
@@ -2426,14 +2467,14 @@ QCPGraphOps<QCPGraph> QCustomPlot::addGraph(const QCPHandle<QCPAxis>& keyAxis,
     if (isBeingDestroyed())
         return {};
     const qcp::HandleRead<QCPAxis> keyRead = keyAxis.read(nullptr, "the key axis handle is dead");
-    if (!keyRead)
+    if (keyRead.refused())
         return {};
     const qcp::HandleRead<QCPAxis> valueRead =
         valueAxis.read(nullptr, "the value axis handle is dead");
-    if (!valueRead)
+    if (valueRead.refused())
         return {};
-    QCPAxis* key = keyRead.object ? keyRead.object : xAxis.get();
-    QCPAxis* value = valueRead.object ? valueRead.object : yAxis.get();
+    QCPAxis* key = keyRead.live() ? keyRead.live() : xAxis.get();
+    QCPAxis* value = valueRead.live() ? valueRead.live() : yAxis.get();
     if (!key || !value)
     {
         qDebug() << Q_FUNC_INFO
@@ -2469,10 +2510,12 @@ void QCustomPlot::removeGraph(const QCPHandle<QCPGraph>& graph)
 {
     // The quiet answers come first here too, so this path and removePlottable() agree (see
     // QCPTeardown).
-    const qcp::HandleRead<QCPGraph> read = graph.read("no graph given", "the graph handle is dead");
-    if (!read)
+    if (qcp::detail::goingAway(this))
         return;
-    return removePlottable(QCPHandle<QCPGraph>(read.object));
+    QCPGraph* const target = graph.read("no graph given", "the graph handle is dead").live();
+    if (!target)
+        return;
+    return removePlottable(QCPHandle<QCPGraph>(target));
 }
 
 /*! \overload
@@ -2503,9 +2546,10 @@ int QCustomPlot::clearGraphs()
         return 0; // the plot's own teardown deletes them all
     // One delivery after the loop: a slot may delete the plot.
     const QCPEmissionScope scope(this);
-    int c = mGraphs.size();
-    while (!mGraphs.isEmpty())
-        removeGraph(QCPHandle<QCPGraph>(mGraphs.last()));
+    const QList<QPointer<QCPGraph>> listed = guarded(mGraphs);
+    const QList<QPointer<QCPPlottable>> dying(listed.cbegin(), listed.cend());
+    const int c = int(dying.size());
+    deletePlottables(dying);
     return c;
 }
 
@@ -2594,17 +2638,17 @@ void QCustomPlot::removeItem(const QCPHandle<QCPItem>& item)
     // inside its destructor), and the plot's own teardown, which deletes every item anyway.
     if (qcp::detail::goingAway(this))
         return;
-    const qcp::HandleRead<QCPItem> read = item.read("no item given", "the item handle is dead");
-    if (!read)
+    QCPItem* const target = item.read("no item given", "the item handle is dead").live();
+    if (!target)
         return;
     // One search, not contains() then removeOne();
-    if (const qsizetype index = mItems.indexOf(read.object); index >= 0)
+    if (const qsizetype index = mItems.indexOf(target); index >= 0)
     {
         // Unlisted first: a slot on destroyed() that calls removeItem or clearItems must find it gone.
         mItems.removeAt(index);
-        read.object->mRegisteredPlot = nullptr;
+        target->mRegisteredPlot = nullptr;
         ++mItemsEpoch;
-        deleteHoldingReports(this, read.object);
+        deleteHoldingReports(this, target);
         return;
     }
     else
@@ -2727,7 +2771,7 @@ qcp::HandleFor<QCPItem> QCustomPlot::itemAt(const QPointF& pos, bool onlySelecta
 bool QCustomPlot::hasItem(const QCPHandle<QCPItem>& item) const
 {
     const qcp::HandleRead<QCPItem> read = item.read(nullptr, nullptr);
-    return read && mItems.contains(read.object);
+    return read.live() && mItems.contains(read.live());
 }
 
 /*!
@@ -2806,15 +2850,21 @@ void QCustomPlot::setCurrentLayer(const QString& name)
 */
 void QCustomPlot::setCurrentLayer(const QCPHandle<QCPLayer>& layer)
 {
-    const qcp::HandleRead<QCPLayer> read = layer.read(nullptr, "the layer handle is dead");
-    if (!read)
+    if (qcp::detail::goingAway(this))
         return;
-    setCurrentLayerRaw(read.object);
+    const auto read = layer.read(nullptr, "the layer handle is dead");
+    if (read.refused())
+        return;
+    setCurrentLayerRaw(read.live());
 }
 
 void QCustomPlot::setCurrentLayerRaw(QCPLayer* layer)
 {
     if (isBeingDestroyed())
+        return;
+    // A layer whose destructor started has already left this plot's list: its own teardown asking
+    // for it again is not a mistake (see removeLayer).
+    if (qcp::detail::goingAway(layer))
         return;
     if (!mLayers.contains(layer))
     {
@@ -2859,11 +2909,14 @@ QCPHandle<QCPLayer> QCustomPlot::addLayer(const QString& name,
         return {};
     const qcp::HandleRead<QCPLayer> otherRead =
         otherLayer.read(nullptr, "the layer handle is dead");
-    if (!otherRead)
+    if (otherRead.refused())
         return {};
     // A plain delete can remove every layer (removeLayer keeps one): the new one is then the only one.
     const bool onlyLayer = mLayers.isEmpty();
-    QCPLayer* below = otherRead.object;
+    QCPLayer* below = otherRead.live();
+    // A layer on its way out has left the list and names no position: it is taken as none, quietly.
+    if (below && qcp::detail::goingAway(below))
+        below = nullptr;
     if (!below && !onlyLayer)
         below = mLayers.last();
     if (!onlyLayer && !mLayers.contains(below))
@@ -2905,10 +2958,9 @@ void QCustomPlot::removeLayer(const QCPHandle<QCPLayer>& layer)
     if (qcp::detail::goingAway(this))
         return;
     const QCPEmissionScope scope(this);
-    const qcp::HandleRead<QCPLayer> read = layer.read("no layer given", "the layer handle is dead");
-    if (!read)
+    QCPLayer* const removed = layer.read("no layer given", "the layer handle is dead").live();
+    if (!removed)
         return;
-    QCPLayer* const removed = read.object;
     QCP_CHECK_OR_RETURN(mLayers.contains(removed), "the layer is not a layer of this plot");
     QCP_CHECK_OR_RETURN(mLayers.size() >= 2, "can't remove the plot's last layer");
 
@@ -2966,16 +3018,18 @@ bool QCustomPlot::moveLayer(const QCPHandle<QCPLayer>& layer,
 {
     if (isBeingDestroyed())
         return false;
-    const qcp::HandleRead<QCPLayer> layerRead =
-        layer.read("no layer given", "the layer handle is dead");
-    if (!layerRead)
+    QCPLayer* const layerTarget = layer.read("no layer given", "the layer handle is dead").live();
+    if (!layerTarget)
         return false;
-    const qcp::HandleRead<QCPLayer> otherRead =
-        otherLayer.read("no other layer given", "the other layer handle is dead");
-    if (!otherRead)
+    QCPLayer* const otherTarget
+        = otherLayer.read("no other layer given", "the other layer handle is dead").live();
+    if (!otherTarget)
         return false;
-    QCPLayer* moved = layerRead.object;
-    QCPLayer* other = otherRead.object;
+    QCPLayer* moved = layerTarget;
+    QCPLayer* other = otherTarget;
+    // A dying layer is no layer of this plot any more: the quiet answer, as in removeLayer.
+    if (qcp::detail::goingAway(moved) || qcp::detail::goingAway(other))
+        return false;
     if (!mLayers.contains(moved))
         QCP_CHECK_OR_RETURN(false, "the layer is not a layer of this plot", false);
     if (!mLayers.contains(other))

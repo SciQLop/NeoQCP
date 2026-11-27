@@ -95,13 +95,13 @@ QCPAxisRect::fillFrameOf(const QCPGraph& line) const
 inline void QCPAxisRect::placeBelowTheLowerLine(QCPFillBetween& fill, const QCPGraph& first,
                                                const QCPGraph& second) const
 {
-    const QCPHandle<QCPLayer> layer = first.layer();
+    QCPLayer* const layer = first.layer().read(nullptr, nullptr).live();
     if (!layer)
         return;
     // The fill stays on the first line's layer: below both is below the first, unless the second
     // draws on that layer before it.
     const QCPGraph* lower = &first;
-    if (second.layer() && second.layer().get() == layer.get())
+    if (second.layer() && second.layer().get() == layer)
     {
         for (const QCPHandle<QCPLayerable>& child : layer->children())
             if (child.get() == &first || child.get() == &second)
@@ -130,22 +130,23 @@ inline qcp::HandleFor<QCPFillBetween> QCPAxisRect::fillBetween(const QCPHandle<Q
                                                                const QCPHandle<QCPGraph>& second,
                                                                const QCPFillOptions& options)
 {
-    const qcp::HandleRead<QCPGraph> firstRead =
-        first.read("a fill needs two lines", "the first line handle is dead");
-    if (!firstRead)
+    QCPGraph* const firstTarget
+        = first.read("a fill needs two lines", "the first line handle is dead").live();
+    if (!firstTarget)
         return { };
-    const qcp::HandleRead<QCPGraph> secondRead =
-        second.read("a fill needs two lines", "the second line handle is dead");
-    if (!secondRead)
+    QCPGraph* const secondTarget
+        = second.read("a fill needs two lines", "the second line handle is dead").live();
+    if (!secondTarget)
         return { };
-    QCP_CHECK_OR_RETURN(first.get() != second.get()
+    QCP_CHECK_OR_RETURN(firstTarget != secondTarget
                             || options.firstComponent != options.secondComponent,
                         "a fill of a line with itself needs two components of it", { });
-    QCP_CHECK_OR_RETURN(first.get() == second.get() || qcp::fill::canFillTo(*first, *second),
+    QCP_CHECK_OR_RETURN(firstTarget == secondTarget
+                            || qcp::fill::canFillTo(*firstTarget, *secondTarget),
                         "the two lines of a fill must fill to each other", { });
-    const std::optional<FillFrame> frame = fillFrameOf(*first);
+    const std::optional<FillFrame> frame = fillFrameOf(*firstTarget);
     const std::optional<FillFrame> otherFrame
-        = first.get() == second.get() ? frame : fillFrameOf(*second);
+        = firstTarget == secondTarget ? frame : fillFrameOf(*secondTarget);
     QCP_CHECK_OR_RETURN(frame && otherFrame, "the two lines of a fill must be on this rect", { });
     const auto namesAColumn = [](const QCPGraph& line, int component)
     {
@@ -154,8 +155,8 @@ inline qcp::HandleFor<QCPFillBetween> QCPAxisRect::fillBetween(const QCPHandle<Q
             || (component >= 0 && component < source->columnCount()
                 && component < line.componentCount());
     };
-    QCP_CHECK_OR_RETURN(namesAColumn(*first, options.firstComponent)
-                            && namesAColumn(*second, options.secondComponent),
+    QCP_CHECK_OR_RETURN(namesAColumn(*firstTarget, options.firstComponent)
+                            && namesAColumn(*secondTarget, options.secondComponent),
                         "the fill's component does not name a column of its line", { });
 
     const qcp::HandleFor<QCPFillBetween> fill
@@ -169,10 +170,10 @@ inline qcp::HandleFor<QCPFillBetween> QCPAxisRect::fillBetween(const QCPHandle<Q
         fill->setBrush(options.brush); // no brush given keeps the cycle's translucent band
     fill->setBelowBrush(options.belowBrush);
     fill->setName(options.name);
-    if (first.get() == second.get())
-        fill->moveBelow(first.get());
+    if (firstTarget == secondTarget)
+        fill->moveBelow(firstTarget);
     else
-        placeBelowTheLowerLine(*fill, *first, *second);
+        placeBelowTheLowerLine(*fill, *firstTarget, *secondTarget);
     return fill;
 }
 

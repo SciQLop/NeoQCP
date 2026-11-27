@@ -880,6 +880,8 @@ protected:
     [[nodiscard]] QPointer<QCPPlottableGroup> unlistPlottable(QCPPlottable* plottable);
     void plottableDestroyed(QCPPlottable* plottable);
     void deletePlottable(QCPPlottable* plottable);
+    //! Unlists all of  dying first, then deletes each (see qcp::drain).
+    void deletePlottables(const QList<QPointer<QCPPlottable>>& dying);
     //! Whether a removal asked for \a object answers quietly: its destructor has started, or this
     //! plot's own teardown is deleting everything anyway (see QCPTeardown).
     [[nodiscard]] bool removalIsInProgress(const QCPTeardown* object) const;
@@ -1140,10 +1142,10 @@ std::unique_ptr<T> QCustomPlot::take(QCPHandle<T> handle)
 {
     static_assert(std::derived_from<T, QCPPlottable> || std::derived_from<T, QCPItem>,
                   "take(handle) works on plottables and items");
-    const qcp::HandleRead<T> read = handle.read("no object given", "the object handle is dead");
-    if (!read)
+    T* const target = handle.read("no object given", "the object handle is dead").live();
+    if (!target)
         return nullptr;
-    T* object = read.object;
+    T* object = target;
     return detach(object) ? std::unique_ptr<T>(object) : nullptr;
 }
 

@@ -6,8 +6,8 @@
 #include <QMetaMethod>
 #include <QObject>
 #include <QPointer>
-#include <functional>
 #include <cstddef>
+#include <functional>
 #include <utility>
 #include <vector>
 
@@ -22,17 +22,39 @@ QList<QPointer<T>> guarded(const QList<T*>& objects)
     return QList<QPointer<T>>(objects.cbegin(), objects.cend());
 }
 
+// The one pattern for a list a slot can change: every entry is unlisted first, before any of them
+// runs user code, then each still-live entry is deleted through its guarded pointer. A slot that
+// deleted an entry, or the owner holding the rest, is answered by the null pointers: the walk never
+// reads the list it was taken from again.
+template <typename T, typename Unlist, typename Remove>
+void drain(const QList<QPointer<T>>& entries, Unlist&& unlist, Remove&& remove)
+{
+    for (const QPointer<T>& entry : entries)
+        if (entry)
+            unlist(entry.data());
+    for (const QPointer<T>& entry : entries)
+        if (entry)
+            remove(entry.data());
+}
+
+//! The same pattern over the list itself: the snapshot is guarded before anything is unlisted.
+template <typename T, typename Unlist, typename Remove>
+void drain(const QList<T*>& list, Unlist&& unlist, Remove&& remove)
+{
+    drain(guarded(list), std::forward<Unlist>(unlist), std::forward<Remove>(remove));
+}
+
 namespace detail
 {
-// QObject::isSignalConnected is protected; a member pointer formed through a derived class is the
-// standard way to call it on any object.
-struct SignalProbe : QObject
-{
-    [[nodiscard]] static bool connected(const QObject* sender, const QMetaMethod& signal)
+    // QObject::isSignalConnected is protected; a member pointer formed through a derived class is
+    // the standard way to call it on any object.
+    struct SignalProbe : QObject
     {
-        return (sender->*&SignalProbe::isSignalConnected)(signal);
-    }
-};
+        [[nodiscard]] static bool connected(const QObject* sender, const QMetaMethod& signal)
+        {
+            return (sender->*&SignalProbe::isSignalConnected)(signal);
+        }
+    };
 } // namespace detail
 
 // Whether anything receives \a signal of \a sender. A QBindable(obj, "x") adaptor and a QSignalSpy
@@ -50,20 +72,29 @@ class QCP_LIB_DECL QCPEmissionQueue
 {
 public:
     void open() { ++mDepth; }
+
     // True when the outermost scope closed.
     bool close() { return --mDepth == 0; }
+
     [[nodiscard]] bool isOpen() const { return mDepth > 0; }
+
     [[nodiscard]] std::size_t size() const { return mPending.size(); }
+
     void enterWidgetEvent() { ++mWidgetEventDepth; }
+
     void leaveWidgetEvent() { --mWidgetEventDepth; }
+
     // At any nesting depth: a widget event can open under a method scope (processEvents() from a
     // rangeChanged slot).
     [[nodiscard]] bool insideWidgetEvent() const { return mWidgetEventDepth > 0; }
+
     void push(QObject* sender, std::function<void()> emission)
     {
-        mPending.push_back({QPointer<QObject>(sender), std::move(emission)});
+        mPending.push_back({ QPointer<QObject>(sender), std::move(emission) });
     }
+
     void discard() { mPending.clear(); }
+
     // Runs the emissions queued since \a mark whose sender is alive. May delete the plot holding
     // this queue: it touches nothing of the queue after the first emission.
     void flushFrom(std::size_t mark);
@@ -80,8 +111,8 @@ private:
     std::vector<Pending> mPending;
 };
 
-// Holds back the plot's deferred signals; the outermost scope delivers them as it closes. Inert on a
-// plot being destroyed, and safe when a delivered slot deletes the plot.
+// Holds back the plot's deferred signals; the outermost scope delivers them as it closes. Inert on
+// a plot being destroyed, and safe when a delivered slot deletes the plot.
 class QCP_LIB_DECL QCPEmissionScope
 {
 public:

@@ -104,13 +104,14 @@ QCPAlignmentGroup::create(const QList<QCPHandle<QCPLayoutElement>>& members, QCP
     {
         if (member.state() == qcp::HandleState::GoingAway)
             continue;
-        const qcp::HandleRead<QCPLayoutElement> read =
-            member.read("an alignment group's members need a plot", "an element handle is dead");
-        if (!read)
+        QCPLayoutElement* const target
+            = member.read("an alignment group's members need a plot", "an element handle is dead")
+                  .live();
+        if (!target)
             return { };
-        if (qcp::detail::goingAway(read.object->parentPlot().get()))
+        if (qcp::detail::goingAway(target->parentPlot().get()))
             continue;
-        QCP_CHECK_OR_RETURN(read.object->parentPlot(),
+        QCP_CHECK_OR_RETURN(target->parentPlot(),
                             "an alignment group's members need a plot", {});
     }
     QPointer<QCPAlignmentGroup> group(new QCPAlignmentGroup(sides));
@@ -135,28 +136,36 @@ QCPAlignmentGroup::create(const QList<QCPHandle<QCPLayoutElement>>& members, QCP
 
 void QCPAlignmentGroup::add(const QCPHandle<QCPLayoutElement>& element)
 {
-    const qcp::HandleRead<QCPLayoutElement> read =
-        element.read("no element given", "the element handle is dead");
-    if (!read)
+    QCPLayoutElement* const moving
+        = element.read("no element given", "the element handle is dead").live();
+    if (!moving)
         return;
     // A member whose destructor started is leaving every group it holds: it joins none again, and
     // nothing is reported, as a removal asked for during teardown. The group's own teardown is
     // answered the same way, so neither end takes the other. A live member of a dying plot is
     // answered quietly too: that plot is taking its elements, so a group made now would hold one
     // only to lose it.
-    if (qcp::detail::goingAway(this) || qcp::detail::goingAway(read.object->parentPlot().get()))
+    if (qcp::detail::goingAway(this) || qcp::detail::goingAway(moving->parentPlot().get()))
         return;
-    QCP_CHECK_OR_RETURN(read.object->parentPlot(), "an alignment group's members need a plot", );
+    QCP_CHECK_OR_RETURN(moving->parentPlot(), "an alignment group's members need a plot", );
+    // A leave() in the loop emits: a slot there may delete this group, or the plot, and everything
+    // this call reads afterwards: the guarded pointers answer for that.
+    const QPointer<QCPAlignmentGroup> alive(this);
+    const QPointer<QCustomPlot> plot(moving->parentPlot().get());
     for (QCP::MarginSide side : everySide)
     {
+        if (!alive || !plot)
+            return;
         if (!mSides.testFlag(side))
             continue;
         QCPAlignmentGroup* previous
-            = read.object->mAlignmentGroups[QCPLayoutElement::alignmentSlot(side)];
+            = moving->mAlignmentGroups[QCPLayoutElement::alignmentSlot(side)];
         if (previous && previous != this)
-            previous->leave(read.object, side);
+            previous->leave(moving, side);
     }
-    QCPLayoutElement* const target = read.object;
+    if (!alive || !plot)
+        return;
+    QCPLayoutElement* const target = moving;
     auto member = findMember(target);
     if (member == mMembers.end())
         member = mMembers.insert(mMembers.end(), Member { target, QCP::msNone });
@@ -166,18 +175,18 @@ void QCPAlignmentGroup::add(const QCPHandle<QCPLayoutElement>& element)
     for (QCP::MarginSide side : everySide)
         if (mSides.testFlag(side))
             target->mAlignmentGroups[QCPLayoutElement::alignmentSlot(side)] = this;
-    target->parentPlot()->watchAncestors();
+    plot->watchAncestors();
     invalidate();
-    qcpEmit(this, target->parentPlot(), &QCPAlignmentGroup::membersChanged);
+    qcpEmit(this, plot.data(), &QCPAlignmentGroup::membersChanged);
 }
 
 void QCPAlignmentGroup::remove(const QCPHandle<QCPLayoutElement>& element)
 {
-    const qcp::HandleRead<QCPLayoutElement> read =
-        element.read("no element given", "the element handle is dead");
-    if (!read)
+    QCPLayoutElement* const target
+        = element.read("no element given", "the element handle is dead").live();
+    if (!target)
         return;
-    leave(read.object, QCP::msAll);
+    leave(target, QCP::msAll);
 }
 
 void QCPAlignmentGroup::leave(QCPLayoutElement* element, QCP::MarginSides sides)
@@ -199,12 +208,18 @@ void QCPAlignmentGroup::leave(QCPLayoutElement* element, QCP::MarginSides sides)
     if (plot)
         plot->watchAncestors();
     invalidate();
+    // The emission runs a slot that may delete this group, or the plot: neither member is read
+    // after it, only the guarded pointers.
+    const QPointer<QCPAlignmentGroup> alive(this);
+    const QPointer<QCustomPlot> plotGuard(plot);
     qcpEmit(this, plot, &QCPAlignmentGroup::membersChanged);
+    if (!alive)
+        return;
     if (mMembers.isEmpty())
     {
         // A plot being torn down may never run the event loop again: waiting for a deferred
         // delete would leak the group for the life of the process.
-        if (qcp::detail::goingAway(plot))
+        if (qcp::detail::goingAway(plotGuard.data()))
             delete this;
         else
             deleteLater();

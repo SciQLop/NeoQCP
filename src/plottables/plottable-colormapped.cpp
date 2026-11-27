@@ -69,11 +69,10 @@ void QCPColorMapped::setGradient(const QCPColorGradient& gradient)
 
 void QCPColorMapped::setColorScale(const QCPHandle<QCPColorScale>& colorScale)
 {
-    const qcp::HandleRead<QCPColorScale> read =
-        colorScale.read(nullptr, "the colour scale handle is dead");
-    if (!read)
+    const auto read = colorScale.read(nullptr, "the colour scale handle is dead");
+    if (read.refused())
         return;
-    QCPColorScale* const scale = read.object;
+    QCPColorScale* const scale = read.live();
     // A plottable whose destructor started is leaving every raw list: taking a scale then would
     // keep a choice on an object that is about to be freed.
     if (qcp::detail::goingAway(this))

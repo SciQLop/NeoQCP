@@ -418,11 +418,10 @@ QCPHandle<QCPArea> QCPItemPosition::area() const
 
 void QCPItemPosition::setSystem(const QCPHandle<QCPCoordinateSystem>& system)
 {
-    const qcp::HandleRead<QCPCoordinateSystem> read =
-        system.read(nullptr, "the system handle is dead");
-    if (!read)
+    const auto read = system.read(nullptr, "the system handle is dead");
+    if (read.refused())
         return;
-    QCPCoordinateSystem* const frame = read.object;
+    QCPCoordinateSystem* const frame = read.live();
     // The dying area a system belongs to is going away, and so is the item this position belongs
     // to: the position keeps the frame it has, quietly, rather than join one that is already
     // deleting what hangs on it. A detach, which names no frame, still goes through.
@@ -472,10 +471,10 @@ bool QCPItemPosition::needsFrame() const
 
 void QCPItemPosition::setArea(const QCPHandle<QCPArea>& area)
 {
-    const qcp::HandleRead<QCPArea> read = area.read(nullptr, "the area handle is dead");
-    if (!read)
+    const auto read = area.read(nullptr, "the area handle is dead");
+    if (read.refused())
         return;
-    QCPArea* const resolved = read.object;
+    QCPArea* const resolved = read.live();
     // A dying item is going away: the position keeps the area it has, quietly.
     if (resolved && qcp::detail::goingAway(mParentItem))
         return;
@@ -1047,15 +1046,14 @@ QPointF QCPItemPosition::pixelPosition() const
 void QCPItemPosition::setAxes(const QCPHandle<QCPAxis>& keyAxis,
                               const QCPHandle<QCPAxis>& valueAxis)
 {
-    const qcp::HandleRead<QCPAxis> keyRead = keyAxis.read(nullptr, "the axis handle is dead");
-    if (!keyRead)
+    const auto keyRead = keyAxis.read(nullptr, "the axis handle is dead");
+    if (keyRead.refused())
         return;
-    const qcp::HandleRead<QCPAxis> valueRead =
-        valueAxis.read(nullptr, "the axis handle is dead");
-    if (!valueRead)
+    const auto valueRead = valueAxis.read(nullptr, "the axis handle is dead");
+    if (valueRead.refused())
         return;
-    QCPAxis* const key = keyRead.object;
-    QCPAxis* const value = valueRead.object;
+    QCPAxis* const key = keyRead.live();
+    QCPAxis* const value = valueRead.live();
     // A dying axis, or the area it draws in, makes no system: a slot a teardown runs may still hand
     // a position the pair it had, and a dying axis is already unlisted, so binding to it answers
     // quietly instead of being told the pair is not one area's.
@@ -1103,11 +1101,10 @@ void QCPItemPosition::setAxes(const QCPHandle<QCPAxis>& keyAxis,
 */
 void QCPItemPosition::setAxisRect(const QCPHandle<QCPAxisRect>& axisRect)
 {
-    const qcp::HandleRead<QCPAxisRect> read =
-        axisRect.read(nullptr, "the axis rect handle is dead");
-    if (!read)
+    const auto read = axisRect.read(nullptr, "the axis rect handle is dead");
+    if (read.refused())
         return;
-    setArea(QCPHandle<QCPAxisRect>(read.object));
+    setArea(QCPHandle<QCPAxisRect>(read.live()));
 }
 
 /*!
@@ -1990,10 +1987,10 @@ void QCPItem::setClipAreaRaw(QCPArea* area)
 
 void QCPItem::setClipArea(const QCPHandle<QCPArea>& area)
 {
-    const qcp::HandleRead<QCPArea> read = area.read(nullptr, "the clip area handle is dead");
-    if (!read)
+    const auto read = area.read(nullptr, "the clip area handle is dead");
+    if (read.refused())
         return;
-    QCPArea* const resolved = read.object;
+    QCPArea* const resolved = read.live();
     // A dying item is going away: the item keeps the clip it has, quietly.
     if (resolved && qcp::detail::goingAway(this))
         return;

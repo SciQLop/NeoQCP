@@ -166,18 +166,18 @@ qcp::HandleFor<T> QCPAxisRect::add(const QCPHandle<QCPAxis>& keyHandle,
                   "add<T>(args...): T has no constructor taking these arguments");
     // An axis whose destructor started has already left this rect's list, and the rect is freeing
     // what hangs on it: the pair is refused quietly, before the ownership check reads it.
-    const qcp::HandleRead<QCPAxis> keyRead =
-        keyHandle.read("no key axis given", "the key axis handle is dead");
-    if (!keyRead)
+    QCPAxis* const keyTarget
+        = keyHandle.read("no key axis given", "the key axis handle is dead").live();
+    if (!keyTarget)
         return Handle { };
-    const qcp::HandleRead<QCPAxis> valueRead =
-        valueHandle.read("no value axis given", "the value axis handle is dead");
-    if (!valueRead)
+    QCPAxis* const valueTarget
+        = valueHandle.read("no value axis given", "the value axis handle is dead").live();
+    if (!valueTarget)
         return Handle { };
     // The pair must be this rect's: another rect's axes would put the plottable in another area,
     // and half of this rect's arguments would be ignored.
     const QList<QCPAxis*> own = axesRaw();
-    QCP_CHECK_OR_RETURN(own.contains(keyRead.object) && own.contains(valueRead.object),
+    QCP_CHECK_OR_RETURN(own.contains(keyTarget) && own.contains(valueTarget),
                         "both axes of a plottable on this rect must belong to it", Handle { });
     QCP_CHECK_OR_RETURN(mParentPlot, "a plottable needs a plot to join", Handle { });
     QCPCoordinateSystem* system = this->system(keyHandle, valueHandle).get();

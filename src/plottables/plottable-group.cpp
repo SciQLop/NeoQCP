@@ -78,8 +78,11 @@ QCPPlottableGroup::~QCPPlottableGroup()
     // plot: the members went with it, so none of them is left to detach.
     if (!plot)
         return;
-    for (auto* member : membersRaw())
-        detach(member, true);
+    // A detach re-wraps the members' legend rows, and a slot there may delete a member listed after
+    // this one: the guarded snapshot answers, not the raw list (see qcp::drain).
+    for (const QPointer<QCPPlottable>& member : qcp::guarded(membersRaw()))
+        if (member)
+            detach(member.data(), true);
 }
 
 void QCPPlottableGroup::setName(const QString& name)
@@ -126,11 +129,10 @@ QCPPlottableGroupOps<QCPPlottableGroup> QCPPlottable::group() const
 
 void QCPPlottableGroup::addMember(const QCPHandle<QCPPlottable>& member)
 {
-    const qcp::HandleRead<QCPPlottable> read =
-        member.read("no plottable given", "the plottable handle is dead");
-    if (!read)
+    QCPPlottable* const plottable
+        = member.read("no plottable given", "the plottable handle is dead").live();
+    if (!plottable)
         return;
-    QCPPlottable* const plottable = read.object;
     // A group whose destructor started detaches its members and is about to be freed: it takes no
     // new one, and the call answers quietly.
     if (qcp::detail::goingAway(this))
@@ -174,11 +176,10 @@ void QCPPlottableGroup::addMember(const QCPHandle<QCPPlottable>& member)
 
 void QCPPlottableGroup::removeMember(const QCPHandle<QCPPlottable>& member)
 {
-    const qcp::HandleRead<QCPPlottable> read =
-        member.read("no plottable given", "the plottable handle is dead");
-    if (!read)
+    QCPPlottable* const plottable
+        = member.read("no plottable given", "the plottable handle is dead").live();
+    if (!plottable)
         return;
-    QCPPlottable* const plottable = read.object;
     QCP_CHECK_OR_RETURN(plottable->mGroup == this, "the plottable is not a member of this group");
     detach(plottable, true);
     memberLeft();

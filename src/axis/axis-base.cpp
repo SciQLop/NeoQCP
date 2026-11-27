@@ -790,11 +790,10 @@ void QCPAxisBase::markFitCurrent()
 void QCPAxisBase::linkTo(const QCPHandle<QCPAxisBase>& sourceHandle, QCPAxisFunction forward,
                          QCPAxisFunction inverse)
 {
-    const qcp::HandleRead<QCPAxisBase> read =
-        sourceHandle.read(nullptr, "the source axis handle is dead");
-    if (!read)
+    const auto read = sourceHandle.read(nullptr, "the source axis handle is dead");
+    if (read.refused())
         return;
-    QCPAxisBase* source = read.object;
+    QCPAxisBase* source = read.live();
     QCP_CHECK_OR_RETURN(source, "a link needs a source axis", );
     // A slot a dying axis's detach runs may link a follower to that axis again: this axis going
     // away takes no link either. Quiet, not a misuse report nobody can act on.

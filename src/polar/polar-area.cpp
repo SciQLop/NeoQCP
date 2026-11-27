@@ -187,9 +187,9 @@ QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(
         return { };
     const qcp::HandleRead<QCPPolarAxisRadial> read =
         axisHandle.read(nullptr, "the radial axis handle is dead");
-    if (!read)
+    if (read.refused())
         return { };
-    QCPPolarAxisRadial* const axis = read.object;
+    QCPPolarAxisRadial* const axis = read.live();
     // An axis that left this area and started its destructor is not listed again: its own teardown
     // unlisted it once already, and the row would outlive it.
     if (qcp::detail::goingAwayWithArea(axis))
@@ -213,17 +213,17 @@ QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(
 */
 void QCPPolarArea::removeRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axisHandle)
 {
-    const qcp::HandleRead<QCPPolarAxisRadial> read =
-        axisHandle.read("no radial axis given", "the radial axis handle is dead");
-    if (!read)
+    QCPPolarAxisRadial* const target
+        = axisHandle.read("no radial axis given", "the radial axis handle is dead").live();
+    if (!target)
         return;
     // The area's own teardown delivers axisRemoved with the axis still listed: a slot reached then
     // asks for the removal that is already running.
     if (qcp::detail::goingAway(this))
         return;
-    QCP_CHECK_OR_RETURN(mRadialAxes.contains(read.object),
+    QCP_CHECK_OR_RETURN(mRadialAxes.contains(target),
                         "the radial axis is not one of this area's");
-    removeRadialAxisRaw(read.object);
+    removeRadialAxisRaw(target);
 }
 
 bool QCPPolarArea::removeRadialAxisRaw(QCPPolarAxisRadial* axis)

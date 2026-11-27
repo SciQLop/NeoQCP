@@ -276,7 +276,7 @@ bool QCPItemAnnotation::hiddenForItsTarget() const
     if (target->typeX() != QCPItemPosition::ptPlotCoords
         || target->typeY() != QCPItemPosition::ptPlotCoords)
         return false;
-    const QCPHandle<QCPAxisRect> rect = target->axisRect();
+    QCPAxisRect* const rect = target->axisRect().read(nullptr, nullptr).live();
     if (!rect)
         return false;
     // Grown by a pixel, as matplotlib's contains_point(..., radius=1.0): a vertical axis maps its

@@ -402,7 +402,7 @@ std::vector<StripPoint> steppedOnScreen(std::vector<StripPoint> rows, Step step,
 
 bool binsWhenDense(const QCPAxis& keyAxis, std::size_t rowCount)
 {
-    const QCPHandle<QCPAxisRect> axisRect = keyAxis.axisRect();
+    QCPAxisRect* const axisRect = keyAxis.axisRect().read(nullptr, nullptr).live();
     if (!axisRect)
         return false;
     const QRect rect = axisRect->rect();

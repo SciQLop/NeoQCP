@@ -1183,8 +1183,9 @@ void QCPLegend::removeItem(int index)
         qcp::reportMisuse(Q_FUNC_INFO, "no legend item at that index");
         return;
     }
+    const QPointer<QCPLegend> alive(this);
     bool success = remove(QCPHandle<QCPLayoutElement>(ali));
-    if (success && (!hadPlot || plot))
+    if (success && alive && (!hadPlot || plot))
         setFillOrder(fillOrder(), true); // gets rid of empty cell by reordering
 }
 
@@ -1202,11 +1203,10 @@ void QCPLegend::removeItem(int index)
 */
 void QCPLegend::removeItem(const QCPHandle<QCPLegendItem>& itemHandle)
 {
-    const qcp::HandleRead<QCPLegendItem> read =
-        itemHandle.read("no legend item given", "the legend item handle is dead");
-    if (!read)
+    QCPLegendItem* const item
+        = itemHandle.read("no legend item given", "the legend item handle is dead").live();
+    if (!item)
         return;
-    QCPLegendItem* const item = read.object;
     // The item's leaving may signal selectionChanged before the re-wrap: a slot runs at the end,
     // and it may delete the plot, this legend with it. The guarded pointer answers after that, not a
     // member of this object.
@@ -1214,6 +1214,7 @@ void QCPLegend::removeItem(const QCPHandle<QCPLegendItem>& itemHandle)
     const bool hadPlot = mParentPlot != nullptr;
     forgetGonePlot();
     const QPointer<QCustomPlot> plot(mParentPlot);
+    const QPointer<QCPLegend> alive(this);
     const QCPEmissionScope scope(mParentPlot);
     if (!remove(QCPHandle<QCPLayoutElement>(item)))
     {
@@ -1223,7 +1224,7 @@ void QCPLegend::removeItem(const QCPHandle<QCPLegendItem>& itemHandle)
     // The row's destroyed() reaches a slot, which may delete the plot and this legend with it: the
     // re-wrap needs a plot, and this object may not be read any more. A legend that never had a
     // plot still re-wraps.
-    if (hadPlot && !plot)
+    if (!alive || (hadPlot && !plot))
         return;
     setFillOrder(fillOrder(), true); // gets rid of empty cell by reordering
 }
@@ -1239,17 +1240,32 @@ void QCPLegend::clearItems()
     const bool hadPlot = mParentPlot != nullptr;
     forgetGonePlot();
     const QPointer<QCustomPlot> plot(mParentPlot);
+    const QPointer<QCPLegend> alive(this);
     const QCPEmissionScope scope(mParentPlot);
+    // Newest first, as the per-index loop this replaces.
+    QList<QPointer<QCPLayoutElement>> rows;
     for (int i = elementCount() - 1; i >= 0; --i)
-    {
-        if (itemRaw(i))
-            QCP_CHECK(removeAt(i), "the legend cannot remove a row it holds"); // don't use removeItem() because it would unnecessarily reorder the whole
-                         // legend for each item
-    }
-    // A row's destroyed() reaches a slot while this runs, and that slot may delete the plot: there
-    // is no legend left to rewrap, and this object may not be read any more. A legend that never
-    // had a plot still re-wraps.
-    if (hadPlot && !plot)
+        if (QCPLegendItem* const row = itemRaw(i))
+            rows.append(row);
+    // Every row leaves the legend before the first is deleted, so a slot a deletion runs cannot
+    // change the cells this call reads (see qcp::drain). removeItem() is not used: it would reorder
+    // the whole legend for each row.
+    qcp::drain(
+        rows,
+        [this, alive](QCPLayoutElement* row)
+        {
+            if (alive)
+                QCP_CHECK(release(row), "the legend cannot remove a row it holds");
+        },
+        [](QCPLayoutElement* row)
+        {
+            if (!qcp::detail::goingAway(row))
+                delete row;
+        });
+    // A row's destroyed() reaches a slot while this runs, and that slot may delete the plot, or this
+    // legend with it: there is no legend left to rewrap. A legend that never had a plot still
+    // re-wraps.
+    if (!alive || (hadPlot && !plot))
         return;
     setFillOrder(fillOrder(),
                  true); // get rid of empty cells by reordering once after all items are removed

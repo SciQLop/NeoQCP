@@ -1659,11 +1659,10 @@ void QCPAxis::setUpperEnding(const QCPLineEnding& ending)
 */
 void QCPAxis::setScaleRatio(const QCPHandle<QCPAxis>& otherHandle, double ratio)
 {
-    const qcp::HandleRead<QCPAxis> read =
-        otherHandle.read("no other axis given", "the other axis handle is dead");
-    if (!read)
+    const QCPAxis* const otherAxis
+        = otherHandle.read("no other axis given", "the other axis handle is dead").live();
+    if (!otherAxis)
         return;
-    const QCPAxis* otherAxis = read.object;
     int otherPixelSize, ownPixelSize;
 
     if (otherAxis->orientation() == Qt::Horizontal)

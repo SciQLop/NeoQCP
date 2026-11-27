@@ -1141,12 +1141,11 @@ void QCPGraph::doSetSystemRaw(QCPCoordinateSystem* system)
 
 void QCPGraph::setColorScale(const QCPHandle<QCPColorScale>& colorScale)
 {
-    const qcp::HandleRead<QCPColorScale> read =
-        colorScale.read(nullptr, "the colour scale handle is dead");
-    if (!read)
+    const auto read = colorScale.read(nullptr, "the colour scale handle is dead");
+    if (read.refused())
         return;
     // Taking away the only scale on a non-rect frame would leave its colour values unmappable.
-    if (!read.object && drawsInDataSpace() && mColor.hasValues() && !areaIsAxisRect())
+    if (!read.live() && drawsInDataSpace() && mColor.hasValues() && !areaIsAxisRect())
     {
         QCP_CHECK_OR_RETURN(false,
                             "colour values on a non-rect area need an explicit colour scale");

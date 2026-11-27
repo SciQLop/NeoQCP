@@ -262,12 +262,12 @@ void QCPItemTracer::setGraph(const QCPHandle<QCPGraph>& graphHandle, int compone
     // Rule B: a graph on its way out is refused quietly before any misuse report, and nothing is
     // stored. A dying graph is not "no graph": the tracer keeps the graph it follows until that one
     // goes. A dying tracer takes no graph either, but a detach, which names none, still runs.
-    const qcp::HandleRead<QCPGraph> read = graphHandle.read(nullptr, "the graph handle is dead");
-    if (!read)
+    const auto read = graphHandle.read(nullptr, "the graph handle is dead");
+    if (read.refused())
         return;
-    if (read.object && qcp::detail::goingAway(this))
+    if (read.live() && qcp::detail::goingAway(this))
         return;
-    QCPGraph* const graph = read.object;
+    QCPGraph* const graph = read.live();
     if (graph)
         QCP_CHECK_OR_RETURN(graph->isValidColumn(component),
                             "the component is outside the graph's columns");

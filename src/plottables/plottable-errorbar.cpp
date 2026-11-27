@@ -246,11 +246,10 @@ void QCPErrorBars::setData(const QVector<double>& errorMinus, const QVector<doub
 */
 void QCPErrorBars::setDataPlottable(const QCPHandle<QCPPlottable>& plottableHandle)
 {
-    const qcp::HandleRead<QCPPlottable> read =
-        plottableHandle.read(nullptr, "the plottable handle is dead");
-    if (!read)
+    const auto read = plottableHandle.read(nullptr, "the plottable handle is dead");
+    if (read.refused())
         return;
-    QCPPlottable* const plottable = read.object;
+    QCPPlottable* const plottable = read.live();
     if (plottable && qobject_cast<QCPErrorBars*>(plottable))
     {
         detachDataPlottable();

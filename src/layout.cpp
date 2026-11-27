@@ -800,13 +800,13 @@ bool QCPLayout::removeAt(int index)
 bool QCPLayout::remove(const QCPHandle<QCPLayoutElement>& elementHandle)
 {
     const qcp::MisuseSite site(std::source_location::current());
-    const qcp::HandleRead<QCPLayoutElement> read =
-        elementHandle.read("no element given", "the element handle is dead");
-    if (!read)
+    QCPLayoutElement* const target
+        = elementHandle.read("no element given", "the element handle is dead").live();
+    if (!target)
         return false;
     // One path, like clear(): removeAt answers whether this layout held the element, and it frees
     // it only when it is not already on its way out (see QCPTeardown).
-    const int index = indexOf(read.object);
+    const int index = indexOf(target);
     if (index < 0)
         return false;
     return removeAt(index);
@@ -829,15 +829,32 @@ void QCPLayout::clear()
     const bool hadPlot = mParentPlot != nullptr;
     forgetGonePlot();
     const QPointer<QCustomPlot> plot(mParentPlot);
+    const QPointer<QCPLayout> alive(this);
     const QCPEmissionScope scope(mParentPlot);
+    // Newest first, as the per-index loop this replaces: a slot sees the elements in the order it
+    // used to, and a layout made first outlives the ones made after it.
+    QList<QPointer<QCPLayoutElement>> elements;
     for (int i = elementCount() - 1; i >= 0; --i)
-    {
-        if (elementAt(i))
-            QCP_CHECK(removeAt(i), "the layout cannot remove an element it holds");
-    }
+        if (QCPLayoutElement* const element = elementAtRaw(i))
+            elements.append(element);
+    // Every element leaves the layout before the first is deleted: a slot a deletion runs finds no
+    // cell it can still take (see qcp::drain). A released element goes to the plot, or nowhere once
+    // the plot is gone, so a slot that deletes the plot frees the rest as its children.
+    qcp::drain(
+        elements,
+        [this, alive](QCPLayoutElement* element)
+        {
+            if (alive)
+                QCP_CHECK(release(element), "the layout cannot remove an element it holds");
+        },
+        [](QCPLayoutElement* element)
+        {
+            if (!qcp::detail::goingAway(element))
+                delete element;
+        });
     // A removed element's slot may have deleted the plot, and this layout with it: there is nothing
     // left to tidy. A layout that never had a plot still collapses its empty cells.
-    if (!hadPlot || plot)
+    if (alive && (!hadPlot || plot))
         simplify();
 }
 
@@ -952,11 +969,10 @@ bool QCPLayout::holdsThisLayout(const QCPLayoutElement* el) const
 //! The element a move form was handed, or nullptr after one misuse report.
 QCPLayoutElement* QCPLayout::movedElement(const QCPHandle<QCPLayoutElement>& element) const
 {
-    const qcp::HandleRead<QCPLayoutElement> read =
-        element.read("no element given", "the element handle is dead");
-    if (!read)
+    QCPLayoutElement* const moved
+        = element.read("no element given", "the element handle is dead").live();
+    if (!moved)
         return nullptr;
-    QCPLayoutElement* const moved = read.object;
     // A dying layout neither takes nor is taken: the answer is quiet, and comes before the two
     // checks below, which read the dying layout's own state (its plot is already gone).
     if (refusesWhileDying())
@@ -1030,11 +1046,11 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
 /* inherits documentation from base class */
 std::unique_ptr<QCPLayoutElement> QCPLayout::take(const QCPHandle<QCPLayoutElement>& element)
 {
-    const qcp::HandleRead<QCPLayoutElement> read =
-        element.read("no element given", "the element handle is dead");
-    if (!read)
+    QCPLayoutElement* const target
+        = element.read("no element given", "the element handle is dead").live();
+    if (!target)
         return nullptr;
-    const int index = indexOf(read.object);
+    const int index = indexOf(target);
     if (index < 0)
     {
         qDebug() << Q_FUNC_INFO << "Element not in this layout, couldn't take";
@@ -2367,10 +2383,14 @@ void QCPLayoutInset::setInsetAlignment(int index, Qt::Alignment alignment)
     mInsetAlignment[index] = alignment;
 }
 
-void QCPLayoutInset::setInsetAlignment(const QCPHandle<QCPLayoutElement>& element,
+void QCPLayoutInset::setInsetAlignment(const QCPHandle<QCPLayoutElement>& elementHandle,
                                        Qt::Alignment alignment)
 {
-    QCP_CHECK_OR_RETURN(element, "the element is not in this inset layout");
+    // The gate first: an element past its type is a dead handle, not an element of this inset.
+    QCPLayoutElement* const element
+        = elementHandle.read("no element given", "the element handle is dead").live();
+    if (!element)
+        return;
     for (int i = 0; i < elementCount(); ++i)
         if (elementAt(i) == element)
         {

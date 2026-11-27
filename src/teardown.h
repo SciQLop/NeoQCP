@@ -3,6 +3,7 @@
 
 #include "global.h"
 
+#include <QObject>
 #include <QVarLengthArray>
 
 #include <algorithm>
@@ -129,14 +130,15 @@ template <typename First, typename Second>
     return goingAway(first) || goingAway(second);
 }
 
-//! Rule B for a setter that takes a handle: either end on its way out refuses quietly. The handle is
-//! asked through its untyped object, so a target that has already left its own type is refused here
-//! rather than downcast. A handle that names no object answers nothing.
-template <typename T, typename Handle>
-    requires requires(const Handle& handle) { handle.objectIsGoingAway(); }
-[[nodiscard]] bool eitherDying(const T* object, const Handle& handle)
+//! Whether \a object, which no longer answers as its own type, is really tearing down. While a base
+//! destructor runs the object is no longer the class it was, but it is not destroyed either
+//! (class.cdtor/6): QObject, a base of the class whose destructor runs, is still there, so the
+//! dynamic cast reaches the QCPTeardown part. Null means only the QObject level is left, which is
+//! the last window of a teardown.
+[[nodiscard]] inline bool tearingDownAcrossABase(const QObject* object)
 {
-    return goingAway(object) || handle.objectIsGoingAway();
+    const auto* const teardown = dynamic_cast<const QCPTeardown*>(object);
+    return teardown == nullptr || teardown->isBeingDestroyed();
 }
 
 //! Whether \a object, or the area it draws in, is on its way out: an axis is no anchor once either

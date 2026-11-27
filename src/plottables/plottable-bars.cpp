@@ -229,10 +229,9 @@ void QCPBarsGroup::clear()
 */
 void QCPBarsGroup::append(const QCPHandle<QCPBars>& bars)
 {
-    const qcp::HandleRead<QCPBars> read = bars.read("no bars given", "the bars handle is dead");
-    if (!read)
+    QCPBars* const target = bars.read("no bars given", "the bars handle is dead").live();
+    if (!target)
         return;
-    QCPBars* const target = read.object;
     if (!mBars.contains(target))
         target->setBarsGroup(QCPHandle<QCPBarsGroup>(this));
     else
@@ -251,10 +250,9 @@ void QCPBarsGroup::append(const QCPHandle<QCPBars>& bars)
 */
 void QCPBarsGroup::insert(int i, const QCPHandle<QCPBars>& bars)
 {
-    const qcp::HandleRead<QCPBars> read = bars.read("no bars given", "the bars handle is dead");
-    if (!read)
+    QCPBars* const target = bars.read("no bars given", "the bars handle is dead").live();
+    if (!target)
         return;
-    QCPBars* const target = read.object;
 
     // barsGroupChanged waits for the scope: its slot may delete the bars or this group.
     const QCPEmissionScope scope(mParentPlot);
@@ -278,10 +276,9 @@ void QCPBarsGroup::insert(int i, const QCPHandle<QCPBars>& bars)
 */
 void QCPBarsGroup::remove(const QCPHandle<QCPBars>& bars)
 {
-    const qcp::HandleRead<QCPBars> read = bars.read("no bars given", "the bars handle is dead");
-    if (!read)
+    QCPBars* const target = bars.read("no bars given", "the bars handle is dead").live();
+    if (!target)
         return;
-    QCPBars* const target = read.object;
     if (mBars.contains(target))
         target->setBarsGroup(nullptr);
     else
@@ -720,10 +717,10 @@ void QCPBars::setWidthType(QCPBars::WidthType widthType)
 */
 void QCPBars::setBarsGroup(const QCPHandle<QCPBarsGroup>& barsGroup)
 {
-    const qcp::HandleRead<QCPBarsGroup> read = barsGroup.read(nullptr, "the bars group handle is dead");
-    if (!read)
+    const auto read = barsGroup.read(nullptr, "the bars group handle is dead");
+    if (read.refused())
         return;
-    QCPBarsGroup* const target = read.object;
+    QCPBarsGroup* const target = read.live();
     // A dying bars leaves its group in its own destructor, while its legend row (if any) goes
     // later, in ~QCPPlottable, and a slot reached from that row still finds the bars alive. The join
     // would list a freed bars in the group, so it answers quietly instead of reporting. A null
@@ -867,10 +864,10 @@ void QCPBars::systemWillChange(QCPCoordinateSystem* next)
 */
 void QCPBars::moveBelow(const QCPHandle<QCPBars>& bars)
 {
-    const qcp::HandleRead<QCPBars> read = bars.read(nullptr, "the bar handle is dead");
-    if (!read)
+    const auto read = bars.read(nullptr, "the bar handle is dead");
+    if (read.refused())
         return;
-    moveRelativeTo(read.object, false);
+    moveRelativeTo(read.live(), false);
 }
 
 /*!
@@ -889,10 +886,10 @@ void QCPBars::moveBelow(const QCPHandle<QCPBars>& bars)
 */
 void QCPBars::moveAbove(const QCPHandle<QCPBars>& bars)
 {
-    const qcp::HandleRead<QCPBars> read = bars.read(nullptr, "the bar handle is dead");
-    if (!read)
+    const auto read = bars.read(nullptr, "the bar handle is dead");
+    if (read.refused())
         return;
-    moveRelativeTo(read.object, true);
+    moveRelativeTo(read.live(), true);
 }
 
 /*! \internal

@@ -212,10 +212,11 @@ public:
         requires std::derived_from<Graph, QCPPlottable>
     qcp::HandleFor<Graph> add(Args&&... args)
     {
-        const qcp::HandleRead<QCPPolarArea> read = this->read(nullptr, "the handle is dead");
-        if (!read)
+        QCPPolarArea* const area
+            = this->read("no polar area given", "the polar area handle is dead").live();
+        if (!area)
             return qcp::HandleFor<Graph> { };
-        return read.object->template add<Graph>(std::forward<Args>(args)...);
+        return area->template add<Graph>(std::forward<Args>(args)...);
     }
 
     // The handle form of readding an object taken out of another area, as the area's own add.
@@ -223,10 +224,11 @@ public:
         requires std::derived_from<Graph, QCPPlottable>
     qcp::HandleFor<Graph> add(std::unique_ptr<Graph> plottable)
     {
-        const qcp::HandleRead<QCPPolarArea> read = this->read(nullptr, "the handle is dead");
-        if (!read)
+        QCPPolarArea* const area
+            = this->read("no polar area given", "the polar area handle is dead").live();
+        if (!area)
             return qcp::HandleFor<Graph> { };
-        return read.object->template add<Graph>(std::move(plottable));
+        return area->template add<Graph>(std::move(plottable));
     }
 };
 

@@ -25,26 +25,28 @@ using OpsRet = std::conditional_t<std::is_void_v<Self>, Own, Self>;
 
 namespace detail
 {
-template <typename T>
-concept HasOps = requires { typename T::template OpsFor<T>; };
+    template <typename T>
+    concept HasOps = requires { typename T::template OpsFor<T>; };
 
-// An inherited Handle wraps a base type: it is not T's own handle.
-template <typename T>
-concept DeclaresOwnHandle
-    = requires { typename T::Handle; } && std::is_base_of_v<QCPHandle<T>, typename T::Handle>;
+    // An inherited Handle wraps a base type: it is not T's own handle.
+    template <typename T>
+    concept DeclaresOwnHandle
+        = requires { typename T::Handle; } && std::is_base_of_v<QCPHandle<T>, typename T::Handle>;
 
-template <typename T>
-struct HandleFor
-{
-    static_assert(HasOps<T>, "add<T> needs T::OpsFor<T> (every layerable and group declares one) or T::Handle");
-    using type = typename T::template OpsFor<T>;
-};
+    template <typename T>
+    struct HandleFor
+    {
+        static_assert(
+            HasOps<T>,
+            "add<T> needs T::OpsFor<T> (every layerable and group declares one) or T::Handle");
+        using type = typename T::template OpsFor<T>;
+    };
 
-template <DeclaresOwnHandle T>
-struct HandleFor<T>
-{
-    using type = typename T::Handle;
-};
+    template <DeclaresOwnHandle T>
+    struct HandleFor<T>
+    {
+        using type = typename T::Handle;
+    };
 } // namespace detail
 
 // What QCustomPlot::add<T>() returns: T::Handle when T declares one, else T::OpsFor<T>.
@@ -106,13 +108,12 @@ protected:
     {
         static_assert(std::is_base_of_v<QCPObjectOps, Ret>,
                       "Self must be the complete handle type deriving from these ops (CRTP)");
-        T* object = this->get();
+        // The quiet form of a call: an object on its way out is not called and reports nothing
+        // (Rule B), while a handle that names nothing, or lost its object, is still misuse.
+        const char* const nothing = "call through a handle whose object was deleted";
+        T* const object = this->read(nothing, nothing, where).live();
         if (!object)
-        {
-            qcp::reportMisuse(where.function_name(),
-                              "call through a handle whose object was deleted");
             return static_cast<const Ret&>(*this);
-        }
         {
             const qcp::MisuseSite site(where);
             change(*object);
@@ -131,17 +132,19 @@ class QCPLayerableOps : public QCPObjectOps<T, qcp::OpsRet<Self, QCPLayerableOps
     using Base = QCPObjectOps<T, qcp::OpsRet<Self, QCPLayerableOps<T>>>;
 
 public:
-    using typename Base::Ret;
     using Base::Base;
+    using typename Base::Ret;
 
     Ret setVisible(bool visible)
     {
         return this->apply([&](T& l) { l.setVisible(visible); });
     }
+
     Ret setLayer(const QString& layerName)
     {
         return this->apply([&](T& l) { qcp::ops::setLayer(l, layerName); });
     }
+
     //! Chains \ref QCPLayerable::setAntialiased.
     Ret setAntialiased(bool enabled)
     {
