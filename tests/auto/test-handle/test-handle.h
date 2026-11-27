@@ -163,6 +163,7 @@ private slots:
     void aLegendRemoveSurvivesASlotThatDeletesTheLegend();
     void aPlottableGroupTeardownSurvivesASlotThatDeletesAMember();
     void anAlignmentGroupAddSurvivesASlotThatDeletesThePlot();
+    void anAlignmentGroupAddSurvivesASlotThatDeletesTheElement();
     void anAlignmentGroupLeaveSurvivesASlotThatDeletesThePlot();
 
     void aLegendRowsDeleteWaitsForThePlottablesToBeGone();

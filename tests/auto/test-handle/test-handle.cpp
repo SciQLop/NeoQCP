@@ -5062,6 +5062,36 @@ void TestHandle::anAlignmentGroupAddSurvivesASlotThatDeletesThePlot()
     QCOMPARE(gMisuses, 0);
 }
 
+// The element a group is given leaves the group it was in, which signals: a slot that deletes the
+// element leaves nothing of it for this call to read afterwards.
+void TestHandle::anAlignmentGroupAddSurvivesASlotThatDeletesTheElement()
+{
+    auto* const plot = new QCustomPlot;
+    plot->resize(300, 200);
+    const QCPHandle<QCPLayoutElement> first = plot->axisRect();
+    const QCPHandle<QCPLayoutElement> second
+        = plot->plotLayout()->addElement(1, 0, std::make_unique<QCPAxisRect>(plot, false));
+    const QPointer<QCPAlignmentGroup> group = QCPAlignmentGroup::create({ first }, QCP::msLeft);
+    const QPointer<QCPAlignmentGroup> other = QCPAlignmentGroup::create({ second }, QCP::msLeft);
+    QVERIFY(group);
+    QVERIFY(other);
+    bool asked = false;
+    connect(
+        other.get(), &QCPAlignmentGroup::membersChanged, plot,
+        [second, &asked]
+        {
+            asked = true;
+            delete second.get();
+        },
+        Qt::DirectConnection);
+
+    group->add(second);
+
+    QVERIFY2(asked, "the slot never ran while the other group let its member go");
+    QCOMPARE(gMisuses, 0);
+    delete plot;
+}
+
 void TestHandle::anAlignmentGroupLeaveSurvivesASlotThatDeletesThePlot()
 {
     auto* const plot = new QCustomPlot;

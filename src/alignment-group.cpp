@@ -152,9 +152,12 @@ void QCPAlignmentGroup::add(const QCPHandle<QCPLayoutElement>& element)
     // this call reads afterwards: the guarded pointers answer for that.
     const QPointer<QCPAlignmentGroup> alive(this);
     const QPointer<QCustomPlot> plot(moving->parentPlot().get());
+    // A leave() below signals, and a slot may delete the element as well as this group: nothing is
+    // read or written on it after an emission, the snapshot of the element is what says so.
+    const QPointer<QCPLayoutElement> movingGuard(moving);
     for (QCP::MarginSide side : everySide)
     {
-        if (!alive || !plot)
+        if (!alive || !plot || !movingGuard)
             return;
         if (!mSides.testFlag(side))
             continue;
@@ -163,7 +166,7 @@ void QCPAlignmentGroup::add(const QCPHandle<QCPLayoutElement>& element)
         if (previous && previous != this)
             previous->leave(moving, side);
     }
-    if (!alive || !plot)
+    if (!alive || !plot || !movingGuard)
         return;
     QCPLayoutElement* const target = moving;
     auto member = findMember(target);
