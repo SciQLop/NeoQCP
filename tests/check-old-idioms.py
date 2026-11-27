@@ -409,7 +409,7 @@ DYING_PATTERNS = (
         True,
     ),
     (
-        r"(?:->|\.)\s*(?:template\s+)?(?:::)?(?:\w+::)*partsFreed\s*[<(]",
+        r"(?:->|\.)\s*(?:::)?(?:\w+::)*(?:template\s+)?partsFreed\s*[<(]",
         "a parts-freed check spelled by hand",
         False,
     ),
@@ -456,6 +456,7 @@ DYING_SELF_TEST = (
     ("src/a.cpp", "if (mShuttingDown) return;", True),
     ("src/a.cpp", "if (axis->partsFreed<QCPAxis>()) return;", True),
     ("src/a.cpp", "if (axis->template partsFreed<QCPAxis>()) return;", True),
+    ("src/a.cpp", "if (axis->QCPTeardown::template partsFreed<QCPAxis>()) return;", True),
     ("src/a.cpp", "if (owner.template partsFreed<QCPOwner>()) return;", True),
     ("src/a.cpp", "if (axis->template isBeingDestroyed()) return;", True),
     ("src/a.cpp", "// if (axis->isBeingDestroyed()) return;", False),
@@ -465,7 +466,7 @@ DYING_SELF_TEST = (
 
 # What one snippet cannot state: an allowance holds for one statement, and a destructor exempts
 # only its own flag. Counted with DYING_SELF_TEST for the printed total.
-DYING_STRUCTURE_CHECKS = 9
+DYING_STRUCTURE_CHECKS = 12
 
 
 def mask(text):
@@ -857,19 +858,28 @@ def parts_freed_window_missing(owner, source):
 
     A QCPPartHandle answers \"no part\" only inside the window beginPartsFreed opens, so an
     owner whose destructor does not call it hands a dangling part out for the rest of its
-    teardown.
+    teardown. The body is searched masked: a commented-out or quoted call is no window.
     """
     bodies = [snippet for _, _, snippet in destructors_in(source, {owner})]
     return not bodies or not any(
-        re.search(rf"beginPartsFreed<\s*{owner}\s*>", body) for body in bodies
+        re.search(rf"beginPartsFreed<\s*{owner}\s*>", mask(body)) for body in bodies
     )
 
 
-def part_handle_owners(root):
-    """{owner: the header naming it} for every class a QCPPartHandle is made of in src.
+def part_handle_owner_names(text):
+    """The owner names \a text spells in a QCPPartHandle, qualified ones included."""
+    return [
+        match.group(1)
+        for match in re.finditer(r"QCPPartHandle<\s*((?:\w+::)*\w+)", mask(text))
+    ]
 
-    Only a class src declares counts: handle.h's doc names the pattern's parameters
-    (QCPPartHandle<Owner, Part>), which own no part.
+
+def part_handle_owners(root):
+    """({owner: the header naming it}, {unresolved name: the header naming it}) for src.
+
+    Only a class src declares counts, and handle.h's documented template parameter (\a Owner)
+    is the one name that is no class: any other name that resolves to no declared class is
+    returned as unresolved, so a new owner is never dropped without a word.
     """
     declared = {
         name
@@ -877,12 +887,16 @@ def part_handle_owners(root):
         for name, _, _ in class_bodies(mask(path.read_text()))
     }
     owners = {}
+    unresolved = {}
     for path in sorted((root / "src").rglob("*.h")):
-        for match in re.finditer(r"QCPPartHandle<\s*(\w+)", mask(path.read_text())):
-            owner = match.group(1)
+        relative = path.relative_to(root).as_posix()
+        for spelled in part_handle_owner_names(path.read_text()):
+            owner = spelled.split("::")[-1]
             if owner in declared:
-                owners.setdefault(owner, path.relative_to(root).as_posix())
-    return owners
+                owners.setdefault(owner, relative)
+            elif not (owner == "Owner" and relative == "src/handle.h"):
+                unresolved.setdefault(spelled, relative)
+    return owners, unresolved
 
 
 def part_handle_findings(root):
@@ -892,11 +906,16 @@ def part_handle_findings(root):
         for pattern in ("*.h", "*.cpp")
         for path in sorted((root / "src").rglob(pattern))
     )
+    owners, unresolved = part_handle_owners(root)
     return [
         f"{header}: {owner} is a part-handle owner whose destructor does not call "
         f"beginPartsFreed<{owner}>()"
-        for owner, header in sorted(part_handle_owners(root).items())
+        for owner, header in sorted(owners.items())
         if parts_freed_window_missing(owner, text)
+    ] + [
+        f"{header}: the part-handle owner {name} names no class src declares, so its "
+        f"destructor's window cannot be checked"
+        for name, header in sorted(unresolved.items())
     ]
 
 
@@ -950,6 +969,18 @@ def dying_structure_checks():
     no_window = "QCPThing::~QCPThing()\n{\n    beginTeardown(this);\n}\n"
     if not parts_freed_window_missing("QCPThing", no_window):
         failed.append(f"{no_window!r}: an owner that never opens its window was called whole")
+    commented = "QCPThing::~QCPThing()\n{\n    // beginPartsFreed<QCPThing>();\n}\n"
+    if not parts_freed_window_missing("QCPThing", commented):
+        failed.append(f"{commented!r}: a commented-out window was called whole")
+    quoted = (
+        "QCPThing::~QCPThing()\n{\n"
+        '    qDebug() << "beginPartsFreed<QCPThing>";\n}\n'
+    )
+    if not parts_freed_window_missing("QCPThing", quoted):
+        failed.append(f"{quoted!r}: a quoted window was called whole")
+    names = part_handle_owner_names("QCPPartHandle<qcp::Foo, int> h;")
+    if names != ["qcp::Foo"]:
+        failed.append(f"a qualified part-handle owner: expected ['qcp::Foo'], got {names}")
     return failed
 
 
