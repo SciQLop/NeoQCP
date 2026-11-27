@@ -2568,6 +2568,10 @@ qcp::HandleFor<QCPItem> QCustomPlot::item() const
 
   An item of another plot is reported as misuse; nothing is deleted.
 
+  It delivers no \ref QCPLayerable::layerChanged for the item, as \ref clearItems does not: the
+  item is unlisted before it is deleted, so a slot on its destroyed() cannot change the plot's
+  lists while they are walked.
+
   \see clearItems
 */
 void QCustomPlot::removeItem(const QCPHandle<QCPItem>& item)
@@ -2617,6 +2621,10 @@ void QCustomPlot::removeItem(int index)
   Removes all items from the plot and deletes them.
 
   Returns the number of items removed.
+
+  No \ref QCPLayerable::layerChanged is delivered, exactly as with \ref removeItem: the items are
+  unlisted before the first of them is deleted, so a slot on a destroyed() cannot change the
+  lists this call walks.
 
   \see removeItem
 */
