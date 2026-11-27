@@ -1159,14 +1159,15 @@ Other behaviour changes:
   - A QCPPipelineScheduler refuses a job submitted while it is being destroyed; the destructor's
         flag is the teardown answer every other removal path asks (and is atomic, since the submit
         can come from another thread).
-  - A QCPHandle answers for the type its object still is: get(), operator T*() and comparison with
-        T* answer null once the object's destructor has started, and operator-> is a fatal misuse
-        once the object has left T (a call is still answered while the destructor runs and the
-        object still is a T, so teardown code that reaches a dying object answers quietly). The
-        handle used to answer the object in all of these once the object existed. operator bool(),
-        isUnset() and == nullptr ask whether the handle names a live T, a handle converted to a base
-        handle keeps a dying object's identity, and state() and read() name the four cases for a
-        caller that must tell "unset" from "gone" from "going away".
+  - A QCPHandle answers for the type its object still is: get(), operator T*() and operator bool()
+        answer null/false once the object has left T, and operator-> is fatal then, because there is
+        no T to call. While only the destructor has started and the object still is a T, the call is
+        answered and its setters refuse quietly; the fluent form, h.setLabel(...), is the quiet one
+        in that window: it changes nothing and reports nothing. comparison with nullptr still asks
+        whether the handle names an object at all, dying or not, and isUnset() asks only whether it
+        names nothing on purpose. read() answers a qcp::HandleRead whose live() is the object,
+        non-null exactly for a live T, so no caller can go on with a null; an empty or lost handle
+        removes nothing. A handle converted to a base handle keeps a dying object's identity.
   - A part handle answers for its part until the class that owns the part declares it freed, then
         reads none: a graph's data source and drawn source no longer answer from a slot a QObject
         member (its pipeline) runs while the graph's members are being freed.
