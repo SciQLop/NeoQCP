@@ -3918,13 +3918,16 @@ void TestTeardown::aGraphsPartsAreQuietWhileItsPipelineDies()
     bool sourceEmpty = false;
     bool decoratorAlive = false;
     bool interfaceAlive = false;
+    int rows = -1;
     QObject::connect(
         &graph->pipeline(), &QObject::destroyed, &plot,
-        [graph, &asked, &drawnEmpty, &sourceEmpty, &decoratorAlive, &interfaceAlive]
+        [graph, &asked, &drawnEmpty, &sourceEmpty, &decoratorAlive, &interfaceAlive, &rows]
         {
             asked = true;
             drawnEmpty = !graph->drawnDataSource();
             sourceEmpty = !graph->dataSource();
+            // A read through the handle: none reports once, where the freed bins answered the size.
+            rows = graph->drawnDataSource().size();
             // The graph's own parts are gone; the base class's are freed later, by its destructor,
             // and still answer here.
             auto decoration = graph->selectionDecorator();
@@ -3939,10 +3942,11 @@ void TestTeardown::aGraphsPartsAreQuietWhileItsPipelineDies()
     QVERIFY2(asked, "the slot never ran while the graph's pipeline was being destroyed");
     QVERIFY2(drawnEmpty, "the drawn data source of a graph whose destructor ran still answered");
     QVERIFY2(sourceEmpty, "the data source of a graph whose destructor ran still answered");
+    QCOMPARE(rows, 0);
     QVERIFY2(decoratorAlive, "a decorator the base destructor still holds was already gone");
     QVERIFY2(interfaceAlive, "a data interface the object still holds was already gone");
-    QVERIFY2(test_misuse::calls.empty(),
-             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+    // One read asked a part that is gone, and said so once; nothing else reported.
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
 }
 
 // A plottable added while the plot's legend is being destroyed joins the plot and is told nothing
