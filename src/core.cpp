@@ -5802,10 +5802,16 @@ bool QCustomPlot::registerPlottable(QCPPlottable* plottable)
     mPlottables.append(plottable);
     // possibly add plottable to legend:
     if (mAutoAddPlottableToLegend && legend && plottable->legendAllowed())
+    {
+        const bool added = plottable->addToLegend(QCPHandle<QCPLegend>(legend));
         // The legend here may be on its way out: a slot the legend's teardown runs can add a
-        // plottable, and the row is then refused quietly. The answer needs no re-check - the checks
-        // this registration could make read the legend, and a dying legend answers none of them.
-        plottable->addToLegend(QCPHandle<QCPLegend>(legend));
+        // plottable, and the row is then refused quietly. Every live participant answers, so the
+        // row is there (or the legend already had one) or the registration is a real misuse.
+        if (!qcp::detail::goingAway(legend.get()) && !qcp::detail::goingAway(this)
+            && !qcp::detail::goingAway(plottable))
+            QCP_CHECK(added || legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable)),
+                      "a live legend takes every plottable it allows");
+    }
     if (!plottable->layer()) // usually the layer is already set in the constructor of the plottable
                              // (via QCPLayerable constructor)
         plottable->setLayerRaw(mCurrentLayer.get());
