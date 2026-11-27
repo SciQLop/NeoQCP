@@ -113,8 +113,10 @@ void QCPHistogram::followKeyAxis()
 QCPHistogram::~QCPHistogram()
 {
     beginTeardown(this);
-    // Gone before the base class reports this histogram's destruction, while a part handle on its
-    // result or its data source may still be asked in that slot: let it answer "none" there.
+    // The bins and the data source are the parts this level hands out, freed inside this body -
+    // before its own members (the pipeline and the renderer) and before the base class's report:
+    // declare them gone first.
+    beginPartsFreed<QCPHistogram>();
     mResult.reset();
     mDataSource.reset();
 }

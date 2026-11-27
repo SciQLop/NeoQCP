@@ -3,6 +3,11 @@
 
 #include "global.h"
 
+#include <algorithm>
+#include <atomic>
+#include <cstddef>
+#include <type_traits>
+
 /*!
   The one answer every removal path asks while an object may be dying: is this object's destructor
   running?
@@ -31,6 +36,15 @@
   A plot is such an owner too: a call into a plot whose destructor has started answers quietly, and
   so does a removal asked of it then, take() included (see QCustomPlot::take).
 
+  An owner that hands out parts (see QCPPartHandle) has a second window: the parts may go while the
+  owner's QObject still exists. A class's members are freed right after its own destructor body,
+  before the base class destructors run, and a QObject member among them (a graph's pipeline) can
+  run a slot from its own destructor, after the parts it served are gone. The window is per class:
+  the parts a class hands out belong to that class, and its destructor body declares them gone with
+  beginPartsFreed<TheClass>() before the first of them is freed. A handle asks the level it was
+  built on, so a graph's data source reads none in that window while the base class's selection
+  decorator - freed later, by the base destructor - still answers there.
+
   The question is asked through the three answers below, never written out by hand:
   tests/check-old-idioms.py refuses a dying check spelled outside this file and these helpers.
 */
@@ -43,7 +57,25 @@ public:
 
     //! Whether this object's destructor has started. A removal asked for then is not a mistake: the
     //! object is on its way out, and freeing it again would free it twice.
-    [[nodiscard]] bool isBeingDestroyed() const { return mBeingDestroyed; }
+    [[nodiscard]] bool isBeingDestroyed() const
+    {
+        return mBeingDestroyed.load(std::memory_order_relaxed);
+    }
+
+    //! Whether \a Level has declared the parts it hands out gone (see beginPartsFreed). A part
+    //! handle built on a \a Level owner reads this before anything else, so a window in which a part
+    //! is freed while the owner still answers as its own type (a member, freed after the destructor
+    //! body) reads as none. A level that declares nothing - every level before the object is dying -
+    //! answers quickly, without reading the list.
+    template <typename Level>
+    [[nodiscard]] bool partsFreed() const
+    {
+        // simplify: four levels, which is deeper than any part owner's chain; a fifth would answer
+        // "not freed" here. A QVector lifts the ceiling and costs one allocation per owner.
+        return std::find(std::begin(mFreedLevels), std::begin(mFreedLevels) + mFreedLevelCount,
+                         &Level::staticMetaObject)
+            != std::begin(mFreedLevels) + mFreedLevelCount;
+    }
 
 protected:
     //! Marks the start of this object's destructor and takes it out of its QObject parent. The
@@ -56,13 +88,30 @@ protected:
     //! object is gone.
     void beginTeardown(QObject* self)
     {
-        mBeingDestroyed = true;
+        mBeingDestroyed.store(true, std::memory_order_relaxed);
         self->blockSignals(true);
         self->setParent(nullptr); // never null: every caller passes this, and the lint says so
     }
 
+    //! Declares the parts \a Level hands out gone, before the first of them is freed. A destructor
+    //! whose class owns part members (a graph's caches, freed after its destructor body, before the
+    //! pipeline member that can still run a slot) or frees a part in its body (an item's anchors, a
+    //! colour map's data) calls this at that point: from there every part handle built on that
+    //! level reads as none, quietly, instead of finding a freed part. The parts stay readable before
+    //! the call, so a slot the destructor body runs still writes them normally.
+    template <typename Level>
+    void beginPartsFreed()
+    {
+        mFreedLevels[mFreedLevelCount++] = &Level::staticMetaObject;
+    }
+
 private:
-    bool mBeingDestroyed = false;
+    // Atomic, relaxed: a scheduler another thread submits to asks this while its destructor runs.
+    std::atomic<bool> mBeingDestroyed { false };
+    // The classes whose parts are gone, in the order their destructors declared them: at most one
+    // per level of the object's chain that hands parts out.
+    const QMetaObject* mFreedLevels[4] = { };
+    std::size_t mFreedLevelCount = 0;
 };
 
 namespace qcp::detail
@@ -98,6 +147,19 @@ template <typename T>
 [[nodiscard]] T* liveOrNull(T* pointer)
 {
     return pointer && pointer->isBeingDestroyed() ? nullptr : pointer;
+}
+
+//! Whether \a owner has declared the parts it hands out gone. The one spelling of that question: a
+//! part handle asks it before reading anything from the owner, so no downcast lands on a half-torn
+//! object. The level asked is the handle's own owner type, which is the class the part belongs to.
+//! An owner that is no QCPTeardown cannot free a part before its destructor ends and answers false.
+template <typename Owner>
+[[nodiscard]] bool partsFreed(const Owner& owner)
+{
+    if constexpr (std::is_base_of_v<QCPTeardown, Owner>)
+        return owner.template partsFreed<Owner>();
+    else
+        return false;
 }
 } // namespace qcp::detail
 

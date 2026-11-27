@@ -36,19 +36,6 @@ QCP_LIB_DECL void removeObject(QCPLayoutElement& element);
 QCP_LIB_DECL void removeObject(QCPBarsGroup& group);
 QCP_LIB_DECL void removeObject(QCPPlottableGroup& group);
 
-//! Whether an owner frees parts it hands out before its own destructor ends, while its QObject
-//! still exists. That is narrower than "the owner's destructor started": most owners keep their
-//! parts until their destructor body ends, and a slot run from there (a group's membersChanged, a
-//! plot's plottableDestroyed) still reads and writes them normally. The base class rule - a handle
-//! asks only while the owner's meta-object is still the owner's - covers every other window. An
-//! owner answers true here only when it frees a part before the reports that follow, which is
-//! QCPItem's anchors: the item still exists, its parts do not, so the item declares that window.
-template <typename Owner>
-struct PartsFreedEarly
-{
-    [[nodiscard]] static bool freed(const Owner&) { return false; }
-};
-
 } // namespace qcp::detail
 
 namespace qcp
@@ -145,8 +132,8 @@ public:
         return mObject.data();
     }
 
-    //! A cast keeps the dead state: a handle whose object was deleted, and a cast that does not fit,
-    //! both stay "not unset", so a setter handed the result still reports it.
+    //! A cast keeps the dead state: a handle whose object was deleted, and a cast that does not
+    //! fit, both stay "not unset", so a setter handed the result still reports it.
     template <typename U>
     QCPHandle<U> as() const
     {
@@ -277,11 +264,21 @@ QDebug operator<<(QDebug debug, const QCPHandle<T>& handle)
   what the getter hands out (an item position, a colour map data, a data source, ...). The owner is
   watched, so a handle whose owner was deleted reads nothing: every access reports one misuse and
   returns a default, exactly as a dead QCPHandle does. A part that is a QObject gets a QCPHandle.
+
+  \a Owner is the class the part belongs to, which is also the class the part's destructor declares
+  freed (QCPTeardown::beginPartsFreed). The handle asks that level, so a graph's data source reads
+  none once ~QCPGraph's body ends, while the plottable's selection decorator - freed later, by the
+  base class - still answers in that same window.
 */
 template <typename Owner, typename Part>
 class QCPPartHandle
 {
 public:
+    //! An owner that is a QObject subclass without Q_OBJECT could not say which type still answers
+    //! for its parts, which is the rule the handle reads before every access: refuse it here.
+    static_assert(QtPrivate::HasQ_OBJECT_Macro<Owner>::Value,
+                  "a part handle's owner must carry Q_OBJECT");
+
     using OwnerType = Owner;
     using PartType = Part;
 
@@ -310,7 +307,9 @@ public:
         return nullptr;
     }
 
-    //! The owning object, null on a default handle or once it no longer answers as its own type.
+    //! The owning object, null on a default handle, once it no longer answers as its own type (it
+    //! is down to a base destructor), or once it has declared its parts freed (a member-phase
+    //! window: the part is gone, the owner still exists).
     [[nodiscard]] Owner* owner() const { return liveOwner(); }
 
     //! True when the owner still exists but is tearing its parts down: what it hands out is gone.
@@ -321,7 +320,7 @@ public:
             return false;
         if (!answersAsOwner(*object))
             return true;
-        return qcp::detail::PartsFreedEarly<Owner>::freed(*static_cast<const Owner*>(object));
+        return qcp::detail::partsFreed(*static_cast<const Owner*>(object));
     }
 
     //! True once the handle was built on an owner, living or not. An empty handle built on nothing
@@ -399,16 +398,15 @@ private:
         return object.metaObject()->inherits(&Owner::staticMetaObject);
     }
 
-    //! The owner while it answers for its parts, null otherwise. \a Owner is a Q_OBJECT type: a
-    //! class without a meta-object does not compile here, which is the point - it could not answer.
+    //! The owner while it answers for its parts, null otherwise. \a Owner carries Q_OBJECT: without
+    //! it the owner could not say which type still answers, which is the point of the rule.
     [[nodiscard]] Owner* liveOwner() const
     {
         QObject* const object = mObject.data();
         if (!object || !answersAsOwner(*object))
             return nullptr;
         const Owner* const owner = static_cast<const Owner*>(object);
-        return qcp::detail::PartsFreedEarly<Owner>::freed(*owner) ? nullptr
-                                                                  : const_cast<Owner*>(owner);
+        return qcp::detail::partsFreed(*owner) ? nullptr : const_cast<Owner*>(owner);
     }
 
     [[nodiscard]] const char* misuseText() const
@@ -416,8 +414,7 @@ private:
         const QObject* const object = mObject.data();
         if (!object)
             return "access through a part handle whose owner was deleted";
-        if (!answersAsOwner(*object)
-            || qcp::detail::PartsFreedEarly<Owner>::freed(*static_cast<const Owner*>(object)))
+        if (!answersAsOwner(*object) || qcp::detail::partsFreed(*static_cast<const Owner*>(object)))
             return "access through a part handle whose owner is tearing its parts down";
         return "access through a part handle whose owner has no such part";
     }

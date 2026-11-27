@@ -3884,3 +3884,63 @@ void TestTeardown::anAlignmentGroupOfALiveMemberOfADyingPlotIsNotMade()
     QVERIFY2(test_misuse::calls.empty(),
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
 }
+
+// A graph's L2 bins and L1 cache are members freed before the pipeline QObject member they serve:
+// a slot on the pipeline's destroyed() runs while the meta-object still says QCPGraph, so the
+// handle's own rule cannot cover that window. The graph declares its parts freed before the first
+// of them goes, and every part handle answers none there instead of reading freed bins.
+void TestTeardown::aGraphsPartsAreQuietWhileItsPipelineDies()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    QCPGraph* const graph = plot.add<QCPGraph>().get();
+    QVERIFY(graph);
+    const int count = 200'000;
+    std::vector<double> keys(static_cast<size_t>(count));
+    std::vector<double> values(static_cast<size_t>(count));
+    for (int i = 0; i < count; ++i)
+    {
+        keys[static_cast<size_t>(i)] = i;
+        values[static_cast<size_t>(i)] = std::sin(i * 0.001);
+    }
+    QSignalSpy finished(&graph->pipeline(), &QCPGraphPipeline::finished);
+    plot.xAxis->setRange(0, count - 1);
+    plot.yAxis->setRange(-1, 1);
+    graph->setData(std::move(keys), std::move(values));
+    plot.replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(QTest::qWaitFor([&] { return finished.count() >= 1; }, 30'000));
+    plot.replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY2(graph->drawnDataSource().size() < graph->dataSource().size(),
+             "the test needs the L2 bins");
+
+    bool asked = false;
+    bool drawnEmpty = false;
+    bool sourceEmpty = false;
+    bool decoratorAlive = false;
+    bool interfaceAlive = false;
+    QObject::connect(
+        &graph->pipeline(), &QObject::destroyed, &plot,
+        [graph, &asked, &drawnEmpty, &sourceEmpty, &decoratorAlive, &interfaceAlive]
+        {
+            asked = true;
+            drawnEmpty = !graph->drawnDataSource();
+            sourceEmpty = !graph->dataSource();
+            // The graph's own parts are gone; the base class's are freed later, by its destructor,
+            // and still answer here.
+            auto decoration = graph->selectionDecorator();
+            decoration.setPen(QPen(Qt::magenta, 2));
+            decoratorAlive = decoration.pen().color() == QColor(Qt::magenta);
+            interfaceAlive = graph->interface1D().get() != nullptr;
+        },
+        Qt::DirectConnection);
+
+    delete graph;
+
+    QVERIFY2(asked, "the slot never ran while the graph's pipeline was being destroyed");
+    QVERIFY2(drawnEmpty, "the drawn data source of a graph whose destructor ran still answered");
+    QVERIFY2(sourceEmpty, "the data source of a graph whose destructor ran still answered");
+    QVERIFY2(decoratorAlive, "a decorator the base destructor still holds was already gone");
+    QVERIFY2(interfaceAlive, "a data interface the object still holds was already gone");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}

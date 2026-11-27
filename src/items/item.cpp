@@ -689,7 +689,8 @@ void QCPItemPosition::setParentAnchor(QCPItemAnchor* parentAnchor, bool keepPixe
 bool QCPItemPosition::refusesParentAnchor(QCPItemAnchor* parentAnchor) const
 {
     // The anchor's item is going, and hands its anchors back: a child that joined now would keep
-    // one past its owner's teardown. The handle form asks this too (QCPItemAnchorOps::ownerIsGoingAway).
+    // one past its owner's teardown. The handle form asks this too
+    // (QCPItemAnchorOps::ownerIsGoingAway).
     if (parentAnchor && qcp::detail::goingAway(parentAnchor->mParentItem))
         return true;
     if (parentAnchor == this)
@@ -1627,21 +1628,13 @@ QCPItem::QCPItem()
     // axis margins turns the flag off, before or after placing it, and keeps that choice.
 }
 
-namespace qcp::detail
-{
-bool PartsFreedEarly<QCPItem>::freed(const QCPItem& item)
-{
-    return item.mAnchorsReleased;
-}
-} // namespace qcp::detail
-
 QCPItem::~QCPItem()
 {
     // Before any of them goes away: resolving the pixels a child keeps reads our positions, which
     // only these anchor functions can still do - the item's own virtuals are gone by now. From here
     // a part handle on the item answers nothing, while the item's other state still reads normally.
     beginTeardown(this);
-    mAnchorsReleased = true;
+    beginPartsFreed<QCPItem>();
     // The followers' reports (and a span's range) are held while the anchors let go. A removal
     // through the library holds them past the delete; a plain delete gets them as this scope
     // closes, the destructor's last statement, so a slot that deletes the plot, another follower or

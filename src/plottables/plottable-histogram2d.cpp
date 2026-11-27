@@ -42,8 +42,10 @@
 QCPHistogram2D::~QCPHistogram2D()
 {
     beginTeardown(this);
-    // Gone before the base class reports this histogram's destruction, while a part handle on its
-    // data source may still be asked in that slot: let it answer "none" there.
+    // The data source is the part this level hands out, freed inside this body - before its own
+    // members (the pipeline and the renderer) and before the base class's report: declare it gone
+    // first.
+    beginPartsFreed<QCPHistogram2D>();
     mDataSource.reset();
 }
 

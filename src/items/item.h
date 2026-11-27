@@ -26,8 +26,8 @@
 #ifndef QCP_ITEM_H
 #define QCP_ITEM_H
 
-#include "../handle-fwd.h"
 #include "../drawable.h"
+#include "../handle-fwd.h"
 #include "axis/axis.h"
 #include "coords.h"
 #include "global.h"
@@ -44,6 +44,7 @@ class QCPPainter;
 class QCustomPlot;
 class QCPItemPosition;
 class QCPItem;
+
 namespace qcp::detail
 {
 // Declared so the item's destructor can friend it: it stops a remove() that a changed() slot makes
@@ -63,7 +64,7 @@ class QCP_LIB_DECL QCPItemAnchor
 
 public:
     QCPItemAnchor(QCPItem* parentItem, const QString& name,
-                  std::function<QCP::Position()> where = {});
+                  std::function<QCP::Position()> where = { });
     virtual ~QCPItemAnchor();
 
     // getters:
@@ -78,7 +79,8 @@ protected:
     // non-property members:
     QCustomPlot* mParentPlot;
     QCPItem* mParentItem;
-    //! Where the anchor sits, in whatever terms the item names it; resolved through the item's frame.
+    //! Where the anchor sits, in whatever terms the item names it; resolved through the item's
+    //! frame.
     std::function<QCP::Position()> mWhere;
     QSet<QCPItemPosition*> mChildrenX, mChildrenY;
     //! The pixel position last reported, kept because a dying item can no longer compute one.
@@ -253,12 +255,17 @@ private:
     //! data point and nothing else. The tracer's silent coordinate write keeps it, for the same
     //! reason: it writes the data point the offset rides on.
     QCP::PixelOffset mPixelOffset;
+
     // K8: the per-item-per-frame paths read the frame raw instead of building a handle per
     // position. keyAxisRaw and valueAxisRaw are inline; the other three are out of line.
     [[nodiscard]] QCPAxis* keyAxisRaw() const { return mKeyAxis.get(); }
+
     [[nodiscard]] QCPAxis* valueAxisRaw() const { return mValueAxis.get(); }
+
     [[nodiscard]] QCPItemAnchor* parentAnchorXRaw() const { return mParentAnchorX; }
+
     [[nodiscard]] QCPItemAnchor* parentAnchorYRaw() const { return mParentAnchorY; }
+
     //! The handle of \a anchor, owned by the item the anchor belongs to, not by this position's.
     [[nodiscard]] QCPItemAnchorOps anchorHandle(QCPItemAnchor* anchor) const;
     // Out of line, so a PIC build does not inline it even in item.cpp (+6 % on item creation):
@@ -280,8 +287,8 @@ private:
     friend class QCPItemPositionOps; // builds the anchor handle of the parent anchor
     friend QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip);
 
-    // True when the pixel dependency graph above  parent comes back here: a position depends on its
-    // own parent anchor on the same axis, a plain anchor on every position of its item.
+    // True when the pixel dependency graph above  parent comes back here: a position depends on
+    // its own parent anchor on the same axis, a plain anchor on every position of its item.
     [[nodiscard]] bool parentChainReachesThis(QCPItemAnchor* parent) const;
 
     //! Whether this position needs its frame (system transform + area ratio) rather than the 2.x
@@ -336,21 +343,22 @@ public:
     }
 
     [[nodiscard]] bool selected() const { return mSelected; }
+
     [[nodiscard]] bool mayBeSelected() const override { return mSelected; }
 
     // setters:
     void setClipToAxisRect(bool clip);
     void setClipAxisRect(const QCPHandle<QCPAxisRect>& rect);
-    //! Clips this item to \a area: any area, so a polar item clips to its disc. setClipAxisRect() is
-    //! the cartesian form. A null area means the plot viewport.
+    //! Clips this item to \a area: any area, so a polar item clips to its disc. setClipAxisRect()
+    //! is the cartesian form. A null area means the plot viewport.
     void setClipArea(const QCPHandle<QCPArea>& area);
     Q_SLOT void setSelectable(QCP::SelectionType selectable);
     Q_SLOT void setSelected(bool selected);
     // Tells the layer that this item may have moved (see QCPLayer::noteItemExtentChanged).
     void update() override;
 
-    //! The data box this item's recording covers, in the axes it measures in: left is the lower key,
-    //! top the lower value, width and height positive. Empty when the recording holds no data
+    //! The data box this item's recording covers, in the axes it measures in: left is the lower
+    //! key, top the lower value, width and height positive. Empty when the recording holds no data
     //! position, and empty for an item that draws through positions alone. Answering before the
     //! first replot records the item, so it is the box the item is about to draw.
     [[nodiscard]] QRectF dataRect() const;
@@ -358,7 +366,7 @@ public:
     // reimplemented virtual methods:
     //! The click path: the distance to the recording, or -1 when the click misses it.
     [[nodiscard]] double selectTest(const QPointF& pos, bool onlySelectable,
-                      QVariant* details = nullptr) const override;
+                                    QVariant* details = nullptr) const override;
 
     // introduced virtual methods:
     //! The recording: append what this item draws to \a context. Pure: an item that forgot it would
@@ -389,7 +397,6 @@ public:
 
     //! The legend icon: the recording, unless the class records its own.
     void drawLegendIcon(QCPDrawContext& icon) const override { draw(icon); }
-
 
     // Child slot in the owning layer, written when that layer rebuilds its index (QCPLayer).
     mutable int mItemSlot = -1;
@@ -472,7 +479,7 @@ protected:
     mutable QCPDrawnCore mCore;
 
     //! Where the previous mouse event of the drag was: the press for the first move.
-    QCP::Pixels mMouseLastPixels {};
+    QCP::Pixels mMouseLastPixels { };
     //! The part the press hit, kept for the whole drag.
     int mMousePressPart = -1;
     //! What the press's hitTest answered, for an item whose details are its own.
@@ -481,12 +488,14 @@ protected:
     friend class QCPMouseEvent; // reads the recording's frame for data() and lastData()
     void markFollowersDirty();
     bool mMarking = false;
+
     //! How many of the positions hang from another item's anchor, so that an item that hangs from
     //! nothing can answer dependencyRevision() without walking them.
     void noteAnchoredPosition(int change) { mAnchoredPositions += change; }
+
     int mAnchoredPositions = 0;
-    //! What the layer's index saw of this item at its last build. A restyle marks the item and moves
-    //! no box, and comparing against this one is what lets the index keep its sort.
+    //! What the layer's index saw of this item at its last build. A restyle marks the item and
+    //! moves no box, and comparing against this one is what lets the index keep its sort.
     QCPItemExtent mIndexExtent;
     bool mIndexExtentValid = false;
     // The extent of these positions, or nullopt when they do not share one axis pair or when both
@@ -503,6 +512,7 @@ protected:
     //! Called when a plot takes this item out, after its positions forgot that plot: a subclass
     //! drops what it holds of the plot's other objects (a graph it follows, an inset it points at).
     virtual void didLeavePlot() { }
+
     //! Called by \a position after its coordinates moved from \a before, as its last action, when
     //! \ref mPositionsSignal is set: an item whose properties read its positions signals them here.
     virtual void positionMoved(const QCPItemPosition* position, QPointF before)
@@ -512,16 +522,16 @@ protected:
     }
 
     // non-virtual methods:
-    [[nodiscard]] double rectDistance(const QRectF& rect, const QPointF& pos, bool filledRect) const;
+    [[nodiscard]] double rectDistance(const QRectF& rect, const QPointF& pos,
+                                      bool filledRect) const;
     [[nodiscard]] QCPItemPosition* createPosition(const QString& name);
-    [[nodiscard]] QCPItemAnchor* createAnchor(const QString& name, std::function<QCP::Position()> where);
+    [[nodiscard]] QCPItemAnchor* createAnchor(const QString& name,
+                                              std::function<QCP::Position()> where);
 
 private:
     Q_DISABLE_COPY_MOVE(QCPItem)
 
     QPointer<QCustomPlot> mRegisteredPlot; // the plot whose item list holds this one
-    //! True once the destructor freed the anchors: the item still exists, its parts do not.
-    bool mAnchorsReleased = false;
     // What the Q_PROPERTY WRITEs name: Qt's property system hands a pointer, the public setters
     // take a handle and refuse a dead one.
     void setClipAxisRectRaw(QCPAxisRect* rect);
@@ -530,7 +540,6 @@ private:
     void releaseAnchors();
 
     friend void qcp::detail::removeObject(QCPItem& item); // asks whether the item is already dying
-    friend struct qcp::detail::PartsFreedEarly<QCPItem>; // reads the same flag, from a part handle
 
 protected:
     //! Set by an item whose properties read its positions (the spans): its positions call
@@ -541,13 +550,15 @@ protected:
     friend class QCustomPlot;
     friend class QCPItemAnchor;
     friend class QCPItemPosition; // keeps mAnchoredPositions true
-    friend class QCPAxis;         // asks which items hang from it, on a range change
-    friend class QCPAxisRect;     // the frames an item follows, at a range change
+    friend class QCPAxis; // asks which items hang from it, on a range change
+    friend class QCPAxisRect; // the frames an item follows, at a range change
     friend class QCPItemCreationState; // moves the positions of the item being created
 
     // K8: the per-frame paths read the lists raw, the public getters build a handle per element.
     [[nodiscard]] const QList<QCPItemPosition*>& positionsRaw() const { return mPositions; }
+
     [[nodiscard]] const QList<QCPItemAnchor*>& anchorsRaw() const { return mAnchors; }
+
     [[nodiscard]] const QCPItemPosition* firstPositionRaw() const { return mPositions.value(0); }
     // Writes mItemSlot at rebuild, so a move costs no search, and reads mIndexExtent to see whether
     // a rebuild has anything to re-sort.
@@ -560,9 +571,10 @@ protected:
 };
 
 /*!
-  The fluent handle of an item: what QCustomPlot::add<T>() and QCPAxisRect::add<T>() return. The item
-  is built from the arguments of add<T>(args...), then placed and bound to the area it lands in.
-  Subclass contract as in QCPObjectOps; the position setters of a concrete item (setStart/setEnd,
+  The fluent handle of an item: what QCustomPlot::add<T>() and QCPAxisRect::add<T>() return. The
+  item is built from the arguments of add<T>(args...), then placed and bound to the area it lands
+  in. Subclass contract as in QCPObjectOps; the position setters of a concrete item
+  (setStart/setEnd,
   ...) take coordinates in the position's current type, which is ptPlotCoords for a new item
   (QCPItem::createPosition).
 */
@@ -572,36 +584,24 @@ class QCPItemOps : public QCPLayerableOps<T, qcp::OpsRet<Self, QCPItemOps<T>>>
     using Base = QCPLayerableOps<T, qcp::OpsRet<Self, QCPItemOps<T>>>;
 
 public:
-    using typename Base::Ret;
     using Base::Base;
+    using typename Base::Ret;
 
     Ret setClipToAxisRect(bool clip)
     {
         return this->apply([&](T& i) { i.setClipToAxisRect(clip); });
     }
+
     Ret setPen(const QPen& pen)
     {
         return this->apply([&](T& i) { i.setPen(pen); });
     }
 };
 
-
-namespace qcp::detail
-{
-//! An item frees its anchors in its destructor, and the follower reports it holds are delivered
-//! before its QObject dies: until the destructor returns, a part handle on the item answers nothing
-//! rather than reading anchors that are already gone. Every other owner keeps its parts that long,
-//! and a freed part of one is covered by the handle's own rule (the owner's meta-object).
-template <>
-struct PartsFreedEarly<QCPItem>
-{
-    [[nodiscard]] static bool freed(const QCPItem& item);
-};
-} // namespace qcp::detail
-
 /*!
   The handle of one of an item's anchors: it is not a QObject, so the item that owns it watches it.
-  \c anchor.name() is the fluent, refusal-checked read; \c anchor-> is the QCPHandle-style fast path.
+  \c anchor.name() is the fluent, refusal-checked read; \c anchor-> is the QCPHandle-style fast
+  path.
 */
 class QCPItemAnchorOps : public QCPPartHandle<QCPItem, QCPItemAnchor>
 {
@@ -613,6 +613,7 @@ public:
     {
         return this->read(QString(), [](const QCPItemAnchor& anchor) { return anchor.name(); });
     }
+
     [[nodiscard]] QPointF pixelPosition() const
     {
         return this->read(QPointF(),
@@ -621,8 +622,8 @@ public:
 };
 
 /*!
-  The handle of one of an item's positions. The setters chain, each one a misuse report and no change
-  once the item is gone; the reads answer their default there.
+  The handle of one of an item's positions. The setters chain, each one a misuse report and no
+  change once the item is gone; the reads answer their default there.
 */
 class QCPItemPositionOps : public QCPPartHandle<QCPItem, QCPItemPosition>
 {
@@ -635,62 +636,78 @@ public:
     {
         return this->read(QString(), [](const QCPItemPosition& p) { return p.name(); });
     }
+
     [[nodiscard]] QCPItemPosition::PositionType type() const
     {
-        return this->read(QCPItemPosition::ptAbsolute, [](const QCPItemPosition& p) { return p.type(); });
+        return this->read(QCPItemPosition::ptAbsolute,
+                          [](const QCPItemPosition& p) { return p.type(); });
     }
+
     [[nodiscard]] QCPItemPosition::PositionType typeX() const
     {
         return this->read(QCPItemPosition::ptAbsolute,
                           [](const QCPItemPosition& p) { return p.typeX(); });
     }
+
     [[nodiscard]] QCPItemPosition::PositionType typeY() const
     {
         return this->read(QCPItemPosition::ptAbsolute,
                           [](const QCPItemPosition& p) { return p.typeY(); });
     }
+
     [[nodiscard]] double key() const
     {
         return this->read(0.0, [](const QCPItemPosition& p) { return p.key(); });
     }
+
     [[nodiscard]] double value() const
     {
         return this->read(0.0, [](const QCPItemPosition& p) { return p.value(); });
     }
+
     [[nodiscard]] QPointF coords() const
     {
         return this->read(QPointF(), [](const QCPItemPosition& p) { return p.coords(); });
     }
+
     [[nodiscard]] QPointF pixelPosition() const
     {
         return this->read(QPointF(), [](const QCPItemPosition& p) { return p.pixelPosition(); });
     }
+
     [[nodiscard]] QCP::Position asPosition(bool* snapshot = nullptr) const
     {
         return this->read(QCP::Position(),
                           [&](const QCPItemPosition& p) { return p.asPosition(snapshot); });
     }
+
     [[nodiscard]] qcp::HandleFor<QCPAxis> keyAxis() const
     {
         return this->read(qcp::HandleFor<QCPAxis>(),
                           [](const QCPItemPosition& p) { return p.keyAxis(); });
     }
+
     [[nodiscard]] qcp::HandleFor<QCPAxis> valueAxis() const
     {
         return this->read(qcp::HandleFor<QCPAxis>(),
                           [](const QCPItemPosition& p) { return p.valueAxis(); });
     }
+
     [[nodiscard]] QCPAxisRectOps<QCPAxisRect> axisRect() const;
+
     [[nodiscard]] QCPHandle<QCPCoordinateSystem> system() const
     {
         return this->read(QCPHandle<QCPCoordinateSystem>(),
                           [](const QCPItemPosition& p) { return p.system(); });
     }
+
     [[nodiscard]] QCPHandle<QCPArea> area() const
     {
         return this->read(QCPHandle<QCPArea>(), [](const QCPItemPosition& p) { return p.area(); });
     }
+
     [[nodiscard]] QCPItemAnchorOps parentAnchor() const { return parentAnchorX(); }
+
     [[nodiscard]] QCPItemAnchorOps parentAnchorX() const;
     [[nodiscard]] QCPItemAnchorOps parentAnchorY() const;
 
@@ -700,57 +717,68 @@ public:
         this->change([&](QCPItemPosition& p) { p.set(position); });
         return *this;
     }
+
     QCPItemPositionOps setCoords(double key, double value)
     {
         this->change([&](QCPItemPosition& p) { p.setCoords(key, value); });
         return *this;
     }
+
     QCPItemPositionOps setCoords(const QPointF& coords)
     {
         this->change([&](QCPItemPosition& p) { p.setCoords(coords); });
         return *this;
     }
+
     QCPItemPositionOps setType(QCPItemPosition::PositionType type)
     {
         this->change([&](QCPItemPosition& p) { p.setType(type); });
         return *this;
     }
+
     QCPItemPositionOps setTypeX(QCPItemPosition::PositionType type)
     {
         this->change([&](QCPItemPosition& p) { p.setTypeX(type); });
         return *this;
     }
+
     QCPItemPositionOps setTypeY(QCPItemPosition::PositionType type)
     {
         this->change([&](QCPItemPosition& p) { p.setTypeY(type); });
         return *this;
     }
+
     QCPItemPositionOps setAxes(const QCPHandle<QCPAxis>& keyAxis,
                                const QCPHandle<QCPAxis>& valueAxis)
     {
         this->change([&](QCPItemPosition& p) { p.setAxes(keyAxis, valueAxis); });
         return *this;
     }
+
     QCPItemPositionOps setAxisRect(const QCPHandle<QCPAxisRect>& axisRect)
     {
         this->change([&](QCPItemPosition& p) { p.setAxisRect(axisRect); });
         return *this;
     }
+
     QCPItemPositionOps setSystem(const QCPHandle<QCPCoordinateSystem>& system)
     {
         this->change([&](QCPItemPosition& p) { p.setSystem(system); });
         return *this;
     }
+
     QCPItemPositionOps setArea(const QCPHandle<QCPArea>& area)
     {
         this->change([&](QCPItemPosition& p) { p.setArea(area); });
         return *this;
     }
+
     QCPItemPositionOps setPixelPosition(const QPointF& pixels)
     {
         this->change([&](QCPItemPosition& p) { p.setPixelPosition(pixels); });
         return *this;
     }
+
     QCPItemPositionOps setParentAnchor(const QCPItemAnchorOps& anchor,
                                        bool keepPixelPosition = false);
     QCPItemPositionOps setParentAnchorX(const QCPItemAnchorOps& anchor,
@@ -760,7 +788,8 @@ public:
 
 private:
     //! One misuse, and no change, when the handle names an owner that hands out no such anchor. An
-    //! empty handle built on nothing detaches instead, which is what a caller asking for "none" means.
+    //! empty handle built on nothing detaches instead, which is what a caller asking for "none"
+    //! means.
     bool refuses(const QCPItemAnchorOps& anchor,
                  std::source_location where = std::source_location::current());
 };

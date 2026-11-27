@@ -822,6 +822,9 @@ QCPColorMap::QCPColorMap(const QCPColorMapData& data) : QCPColorMap()
 QCPColorMap::~QCPColorMap()
 {
     beginTeardown(this);
+    // The data is the part this level hands out, and it is freed here: a handle built on the map
+    // answers "none" from this point, the base class's report included.
+    beginPartsFreed<QCPColorMap>();
     mMapData->mOwner = nullptr;
     delete mMapData;
     mMapData = nullptr; // a part handle may still be asked once the base class reports this map gone

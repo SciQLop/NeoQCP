@@ -59,8 +59,10 @@ QCPGraph::QCPGraph(QCP::Capabilities required)
 QCPGraph::~QCPGraph()
 {
     beginTeardown(this);
-    // The data source is a member, gone before the base class reports this graph's destruction, while
-    // a part handle built on it may still be asked in that slot: let it answer "none" there.
+    // Every part this level hands out is a member, freed right after this body - before the base
+    // class reports the graph's destruction and before the pipeline member, whose destroyed() a slot
+    // may read them from. Declare them gone first: the data source, the L1 cache and the L2 bins.
+    beginPartsFreed<QCPGraph>();
     mDataSource.reset();
 }
 

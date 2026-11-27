@@ -548,6 +548,11 @@ QCPPlottable::~QCPPlottable()
     // object is on its way out: asking to remove it again is not a mistake.
     if (mRegisteredPlot)
         leavePlotOnDestruction();
+    // The parts this level hands out go now: the decorator below, and the member a resolver reads
+    // for interface1D(). The reports above still read the decorator (a slot may set its pen), so
+    // this level declares them gone only once they have run. A derived class that freed its own
+    // parts earlier declared its own level: this call covers the base class's window.
+    beginPartsFreed<QCPPlottable>();
     if (mSelectionDecorator)
     {
         delete mSelectionDecorator;
