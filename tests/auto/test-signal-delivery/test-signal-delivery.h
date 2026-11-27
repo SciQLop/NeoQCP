@@ -51,6 +51,9 @@ private slots:
     void plottableDestroyedSlotDeletingThePlotIsSafe();
     void itemDestroyedSlotDeletingThePlotIsSafe();
     void clearItemsWithDestroyedSlotDeletingThePlotIsSafe();
+    void clearItemsDeliversNoLayerChanged_data();
+    void clearItemsDeliversNoLayerChanged();
+    void clearedAndRemovedItemsBothHearNoLayerChanged();
     void oneArgumentRangeSlotConnects();
     void slotReenteringAScopedSetterLeavesTheLastSignalCurrent();
     void linkedAxisLastRangeSignalIsItsRange();

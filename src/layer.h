@@ -197,7 +197,9 @@ protected:
     void drawToPaintBuffer();
     void addChild(QCPLayerable* layerable, bool prepend);
     void removeChild(QCPLayerable* layerable);
-    void removeChildren(const QSet<QCPLayerable*>& dying);
+    //! Detaches every child in \a dying in one pass; returns them weakly, so the caller says
+    //! who hears it (a slot here would run inside a loop it can change).
+    [[nodiscard]] QList<QPointer<QCPLayerable>> removeChildren(const QSet<QCPLayerable*>& dying);
 
 private:
     // The image of the next slice, and the painter that fills it: does not touch the state of the

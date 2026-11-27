@@ -172,7 +172,14 @@ QCPLayer::~QCPLayer()
 
     // Children still here (the last layer, or the plot destructor) are detached and forget this
     // layer in one pass, so they don't try to reach back to it once it is gone.
-    removeChildren(QSet<QCPLayerable*>(mChildren.begin(), mChildren.end()));
+    const QList<QPointer<QCPLayerable>> detached
+        = removeChildren(QSet<QCPLayerable*>(mChildren.begin(), mChildren.end()));
+    // Only now, the pass over the children is done: each one hears it left the layer, with no
+    // layer. A slot may delete another child of the batch, hence the weak pointers; a dying plot
+    // delivers nothing.
+    for (const QPointer<QCPLayerable>& child : detached)
+        if (child)
+            child->emitLayerChanged();
 }
 
 /*!
@@ -632,8 +639,13 @@ void QCPLayer::addChild(QCPLayerable* layerable, bool prepend)
 
   Removes every child in \a dying in one pass and clears its layer, so the destructor that follows
   does not call removeChild() again. One repaint request for the whole batch.
+
+  It emits nothing and returns the detached children, weakly: the caller says who hears it.
+  A slot here would run inside a loop over the plot's layers (or this layer's children),
+  which it can change, so the batch never delivers. ~QCPLayer reports after its pass;
+  clearItems keeps the items it takes out silent, like removeItem.
 */
-void QCPLayer::removeChildren(const QSet<QCPLayerable*>& dying)
+QList<QPointer<QCPLayerable>> QCPLayer::removeChildren(const QSet<QCPLayerable*>& dying)
 {
     QList<QPointer<QCPLayerable>> detached;
     const bool any = mChildren.removeIf(
@@ -647,16 +659,11 @@ void QCPLayer::removeChildren(const QSet<QCPLayerable*>& dying)
                          })
         > 0;
     if (!any)
-        return;
+        return detached;
     // The payload is a child position: the ones behind a removed child just shifted.
     childrenChanged();
     invalidatePaintBuffer();
-    // Each child hears it left the layer, with no layer. This batch is the only path a last layer's
-    // teardown takes: with no neighbour layer to move them to, the detach itself must say so. A slot
-    // may delete another child of the batch, hence the weak pointers; a dying plot delivers nothing.
-    for (const QPointer<QCPLayerable>& child : std::as_const(detached))
-        if (child)
-            child->emitLayerChanged();
+    return detached;
 }
 
 /*! \internal

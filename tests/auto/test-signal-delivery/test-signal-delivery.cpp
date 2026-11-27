@@ -574,6 +574,57 @@ void TestSignalDelivery::clearItemsWithDestroyedSlotDeletingThePlotIsSafe()
     QVERIFY(!alive);
 }
 
+void TestSignalDelivery::clearItemsDeliversNoLayerChanged()
+{
+    QFETCH(QString, action);
+    auto* plot = new QCustomPlot;
+    auto* item = plot->add<QCPItemText>().get();
+    const QPointer<QCustomPlot> alive(plot);
+    const int layersBefore = plot->layerCount();
+    int heard = 0;
+    // The item hears nothing while the plot walks its layers: a slot that changed that walk
+    // would free what the loop still reads.
+    connect(item, &QCPLayerable::layerChanged, plot, [&](QCPLayer*) {
+        ++heard;
+        if (action == QLatin1String("deletePlot"))
+            delete plot;
+        else if (action == QLatin1String("removeLayer"))
+            plot->removeLayer(plot->layer("legend"));
+        else
+            plot->addLayer(QStringLiteral("added"), plot->layer("main"));
+    });
+
+    QCOMPARE(plot->clearItems(), 1);
+
+    QVERIFY(alive);
+    QCOMPARE(heard, 0);
+    QCOMPARE(plot->layerCount(), layersBefore);
+    delete plot;
+}
+
+void TestSignalDelivery::clearItemsDeliversNoLayerChanged_data()
+{
+    QTest::addColumn<QString>("action");
+    QTest::newRow("slot deletes the plot") << QStringLiteral("deletePlot");
+    QTest::newRow("slot removes a layer") << QStringLiteral("removeLayer");
+    QTest::newRow("slot adds a layer") << QStringLiteral("addLayer");
+}
+
+void TestSignalDelivery::clearedAndRemovedItemsBothHearNoLayerChanged()
+{
+    QCustomPlot plot;
+    auto removed = plot.add<QCPItemText>();
+    int heard = 0;
+    connect(removed.get(), &QCPLayerable::layerChanged, &plot, [&heard](QCPLayer*) { ++heard; });
+    plot.removeItem(removed);
+    QCOMPARE(heard, 0);
+
+    auto cleared = plot.add<QCPItemText>();
+    connect(cleared.get(), &QCPLayerable::layerChanged, &plot, [&heard](QCPLayer*) { ++heard; });
+    QCOMPARE(plot.clearItems(), 1);
+    QCOMPARE(heard, 0);
+}
+
 void TestSignalDelivery::deleteLaterAndDeleteDeliverNoTeardownSignals()
 {
     const auto teardownOf = [](bool later)
