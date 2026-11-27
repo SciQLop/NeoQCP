@@ -3944,3 +3944,32 @@ void TestTeardown::aGraphsPartsAreQuietWhileItsPipelineDies()
     QVERIFY2(test_misuse::calls.empty(),
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
 }
+
+// A plottable added while the plot's legend is being destroyed joins the plot and is told nothing
+// about its row: the legend answers quietly, so the plot's registration must not re-check that
+// answer as a mistake.
+void TestTeardown::aPlottableAddedWhileItsLegendDiesIsQuiet()
+{
+    QCustomPlot plot;
+    QCPGraph* const first = plot.add<QCPGraph>().get();
+    QVERIFY(first);
+    const QCPHandle<QCPLegendItem> row = plot.legend->item(0);
+    QVERIFY(row);
+    bool asked = false;
+    QPointer<QCPGraph> added;
+    QObject::connect(
+        row.get(), &QObject::destroyed, &plot,
+        [&asked, &added, &plot]
+        {
+            asked = true;
+            added = plot.add<QCPGraph>().get();
+        },
+        Qt::DirectConnection);
+
+    delete plot.legend.get();
+
+    QVERIFY2(asked, "the slot never ran while the legend was being destroyed");
+    QVERIFY2(added, "the plot refused a plottable because its legend was on its way out");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}

@@ -126,6 +126,7 @@ private slots:
     void aLegendTakesNoRowForADyingIntervals();
     void anAlignmentGroupOfALiveMemberOfADyingPlotIsNotMade();
     void aGraphsPartsAreQuietWhileItsPipelineDies();
+    void aPlottableAddedWhileItsLegendDiesIsQuiet();
 };
 
 #endif // NEOQCP_TEST_TEARDOWN_H
