@@ -3597,6 +3597,212 @@ void TestHandle::aTracerKeepsItsGraphWhenADyingGraphIsHandedIn()
     QCOMPARE(gMisuses, 0);
 }
 
+// The same window for a bars plottable: a slot on a plottable group runs inside ~QCPPlottable, once
+// the bars has left its own type and while it is still tearing down. A bars group that is handed
+// that dying bars must answer quietly -- no member added, no misuse, nothing dereferenced -- whether
+// it is asked to append it or to insert it.
+void TestHandle::aBarsGroupRefusesADyingBarsWhenAppending()
+{
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    auto group = plot.add<QCPBarsGroup>();
+    auto live = plot.add<QCPBars>();
+    auto dying = plot.add<QCPBars>();
+    group->append(live);
+    QCOMPARE(group->size(), 1);
+
+    auto plottables = plot.addPlottableGroup(QStringLiteral("dying"));
+    plottables->addMember(dying);
+    bool asked = false;
+    bool containsDying = true;
+    connect(plottables.get(), &QCPPlottableGroup::membersChanged, &plot, [&] {
+        asked = true;
+        group->append(dying);
+        containsDying = group->contains(dying);
+    });
+
+    delete dying.get();
+
+    QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
+    QVERIFY2(!containsDying, "a dying bars was added to the group");
+    QCOMPARE(group->size(), 1);
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::aBarsGroupRefusesADyingBarsWhenInserting()
+{
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    auto group = plot.add<QCPBarsGroup>();
+    auto live = plot.add<QCPBars>();
+    auto dying = plot.add<QCPBars>();
+    group->append(live);
+
+    auto plottables = plot.addPlottableGroup(QStringLiteral("dying"));
+    plottables->addMember(dying);
+    bool asked = false;
+    bool containsDying = true;
+    connect(plottables.get(), &QCPPlottableGroup::membersChanged, &plot, [&] {
+        asked = true;
+        group->insert(0, dying);
+        containsDying = group->contains(dying);
+    });
+
+    delete dying.get();
+
+    QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
+    QVERIFY2(!containsDying, "a dying bars was inserted into the group");
+    QCOMPARE(group->size(), 1);
+    QCOMPARE(gMisuses, 0);
+}
+
+// Stacking too: a dying bar is not "no bar". Asking a live bar to stack on it must leave the live
+// bar where it is, instead of taking it out of the stack it is in.
+void TestHandle::aDyingBarDoesNotUnstackALiveOneAbove()
+{
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    auto base = plot.add<QCPBars>();
+    auto live = plot.add<QCPBars>();
+    auto dying = plot.add<QCPBars>();
+    live->moveAbove(base);
+    QVERIFY(live->barAbove().get() == base.get());
+
+    auto plottables = plot.addPlottableGroup(QStringLiteral("dying"));
+    plottables->addMember(dying);
+    bool asked = false;
+    bool kept = false;
+    connect(plottables.get(), &QCPPlottableGroup::membersChanged, &plot, [&] {
+        asked = true;
+        live->moveAbove(dying);
+        kept = live->barAbove().get() == base.get() && live->barBelow().get() == nullptr;
+    });
+
+    delete dying.get();
+
+    QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
+    QVERIFY2(kept, "a dying bar took a live bar out of its stack");
+    QVERIFY(live->barAbove().get() == base.get());
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::aDyingBarDoesNotUnstackALiveOneBelow()
+{
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    auto base = plot.add<QCPBars>();
+    auto live = plot.add<QCPBars>();
+    auto dying = plot.add<QCPBars>();
+    live->moveAbove(base);
+    QVERIFY(live->barAbove().get() == base.get());
+
+    auto plottables = plot.addPlottableGroup(QStringLiteral("dying"));
+    plottables->addMember(dying);
+    bool asked = false;
+    bool kept = false;
+    connect(plottables.get(), &QCPPlottableGroup::membersChanged, &plot, [&] {
+        asked = true;
+        live->moveBelow(dying);
+        kept = live->barAbove().get() == base.get() && live->barBelow().get() == nullptr;
+    });
+
+    delete dying.get();
+
+    QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
+    QVERIFY2(kept, "a dying bar took a live bar out of its stack");
+    QVERIFY(live->barAbove().get() == base.get());
+    QCOMPARE(gMisuses, 0);
+}
+
+// The plot's own removers used to take a handle of the more specific type, and the round-19 change
+// broke that upcast: a dying graph reached through a QCPHandle<QCPGraph> was converted into a dead
+// QCPHandle<QCPPlottable> and reported as misuse. Both removers must stay quiet in that window.
+void TestHandle::aDyingGraphIsRemovedQuietly()
+{
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    auto graph = plot.addGraph();
+    auto group = plot.addPlottableGroup(QStringLiteral("dying"));
+    group->addMember(graph);
+    bool asked = false;
+    connect(group.get(), &QCPPlottableGroup::membersChanged, &plot, [&] {
+        asked = true;
+        plot.removeGraph(graph);
+        plot.removePlottable(graph);
+    });
+
+    delete graph.get();
+
+    QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
+    QCOMPARE(plot.plottableCount(), 0);
+    QCOMPARE(gMisuses, 0);
+}
+
+// The quiet answers above must not swallow the live misuse: a handle that names nothing, and a
+// live object of another plot, are still reported on the same calls.
+void TestHandle::aLiveMisuseOnTheBarCallsIsStillReported()
+{
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    auto group = plot.add<QCPBarsGroup>();
+    auto bars = plot.add<QCPBars>();
+    group->append(bars);
+    QCOMPARE(gMisuses, 0);
+
+    QCPHandle<QCPBars> deadBars;
+    {
+        auto other = std::make_unique<QCustomPlot>();
+        deadBars = other->add<QCPBars>();
+    }
+    QVERIFY(!deadBars);
+
+    group->append(deadBars);
+    QCOMPARE(gMisuses, 1);
+    group->insert(0, deadBars);
+    QCOMPARE(gMisuses, 2);
+    bars->moveAbove(deadBars);
+    QCOMPARE(gMisuses, 3);
+    bars->moveBelow(deadBars);
+    QCOMPARE(gMisuses, 4);
+    QCOMPARE(group->size(), 1);
+    QVERIFY(bars->barAbove().get() == nullptr && bars->barBelow().get() == nullptr);
+
+    QCustomPlot other;
+    other.resize(200, 200);
+    auto foreign = other.add<QCPBars>();
+    group->append(foreign);
+    QCOMPARE(gMisuses, 5);
+    bars->moveAbove(foreign);
+    QCOMPARE(gMisuses, 6);
+    QCOMPARE(group->size(), 1);
+}
+
+void TestHandle::aLiveMisuseOnThePlotRemoversIsStillReported()
+{
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    auto graph = plot.addGraph();
+    QCOMPARE(gMisuses, 0);
+
+    QCPHandle<QCPGraph> deadGraph;
+    {
+        auto other = std::make_unique<QCustomPlot>();
+        deadGraph = other->addGraph();
+    }
+    QVERIFY(!deadGraph);
+    plot.removeGraph(deadGraph);
+    QCOMPARE(gMisuses, 1);
+
+    QCustomPlot other;
+    other.resize(200, 200);
+    auto foreign = other.addGraph();
+    plot.removeGraph(foreign);
+    QCOMPARE(gMisuses, 2);
+    plot.removePlottable(foreign);
+    QCOMPARE(gMisuses, 3);
+    QCOMPARE(plot.plottableCount(), 1);
+}
+
 void TestHandle::aDataLocatorTakesHandles()
 {
     static_assert(aLocatorTakesNoRawPlottable<QCPDataLocator>());

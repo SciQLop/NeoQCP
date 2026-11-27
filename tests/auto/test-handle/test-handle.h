@@ -122,6 +122,13 @@ private slots:
     void aTracerTakesAHandleGraph();
     void aTracerRefusesAGraphWhosePipelineIsDying();
     void aTracerKeepsItsGraphWhenADyingGraphIsHandedIn();
+    void aBarsGroupRefusesADyingBarsWhenAppending();
+    void aBarsGroupRefusesADyingBarsWhenInserting();
+    void aDyingBarDoesNotUnstackALiveOneAbove();
+    void aDyingBarDoesNotUnstackALiveOneBelow();
+    void aDyingGraphIsRemovedQuietly();
+    void aLiveMisuseOnTheBarCallsIsStillReported();
+    void aLiveMisuseOnThePlotRemoversIsStillReported();
     void aDataLocatorTakesHandles();
     void anAlignmentGroupTakesHandles();
     void aBarsGroupTakesHandles();
