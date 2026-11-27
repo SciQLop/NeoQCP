@@ -214,7 +214,7 @@ void QCPPolarArea::removeRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axisHan
     QCP_CHECK_OR_RETURN(axisHandle, "the radial axis handle is dead");
     // Its destructor delivers axisRemoved with the axis still listed: a slot reached then asks for
     // the removal that is already running.
-    if (qcp::detail::goingAway(axisHandle.get()))
+    if (qcp::detail::eitherDying(this, axisHandle))
         return;
     QCP_CHECK_OR_RETURN(mRadialAxes.contains(axisHandle.get()),
                         "the radial axis is not one of this area's");

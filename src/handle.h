@@ -44,6 +44,24 @@ namespace qcp
 // of them: close the window or call deleteLater().
 template <typename T>
 concept Removable = requires(T& object) { detail::removeObject(object); };
+
+namespace detail
+{
+    //! \a object as a \a T, or null once it no longer answers as one. A class that carries Q_OBJECT
+    //! answers through its meta-object, so the cast runs only once that check passed; a user
+    //! subclass without the macro (a QCPGraph subclass, say) answers through its RTTI instead,
+    //! because the meta-object it inherits cannot tell it from its base.
+    template <typename T>
+    [[nodiscard]] T* typedObject(QObject* object)
+    {
+        if (!object)
+            return nullptr;
+        if constexpr (QtPrivate::HasQ_OBJECT_Macro<T>::Value)
+            return qobject_cast<T*>(object);
+        else
+            return dynamic_cast<T*>(object);
+    }
+} // namespace detail
 } // namespace qcp
 
 class TestHandle;
@@ -80,8 +98,11 @@ public:
     // QObject::connect(h, ...) reaches the object. It is null when the object is gone, so a handle
     // never hands out a dangling pointer; a raw pointer kept beside it can still dangle. `delete h`
     // therefore compiles through this conversion and bypasses remove().
-    operator T*() const noexcept { return mObject.data(); }
+    operator T*() const noexcept { return get(); }
 
+    // Whether the object still exists: a dying object is still named here, so a setter's
+    // dead-handle report stays for an object that is gone, and the quiet teardown question is
+    // objectIsGoingAway()'s, asked after it.
     explicit operator bool() const { return !mObject.isNull(); }
 
     //! Whether this handle names nothing on purpose (a `nullptr`, a default one) rather than having
@@ -122,14 +143,34 @@ public:
     [[nodiscard]] T* get() const
     {
         requireQObject();
-        return mObject.data();
+        return qcp::detail::typedObject<T>(mObject.data());
+    }
+
+    //! The object untyped, as every teardown path reads it: a handle asked about a target that may
+    //! be gone asks this first, so no downcast lands on an object that has left its own type.
+    [[nodiscard]] QObject* object() const noexcept { return mObject.data(); }
+
+    //! Whether the object still exists and is tearing down: its destructor has started, or it has
+    //! already left \a T (a base destructor is running). A setter that would link to it refuses
+    //! quietly then (Rule B), and nothing is stored.
+    [[nodiscard]] bool objectIsGoingAway() const
+    {
+        QObject* const object = this->object();
+        if (!object)
+            return false;
+        const T* const typed = qcp::detail::typedObject<T>(object);
+        if (!typed)
+            return true;
+        if constexpr (std::is_base_of_v<QCPTeardown, T>)
+            return qcp::detail::goingAway(typed);
+        return false;
     }
 
     T* operator->() const
     {
         if (!checkAlive())
             qFatal("NeoQCP: call through a handle whose object was deleted");
-        return mObject.data();
+        return get();
     }
 
     //! A cast keeps the dead state: a handle whose object was deleted, and a cast that does not fit,
@@ -137,7 +178,7 @@ public:
     template <typename U>
     QCPHandle<U> as() const
     {
-        QCPHandle<U> cast(qobject_cast<U*>(mObject.data()));
+        QCPHandle<U> cast(qcp::detail::typedObject<U>(mObject.data()));
         cast.mOnPurpose = mOnPurpose;
         return cast;
     }
@@ -152,7 +193,7 @@ public:
     void remove() const
         requires qcp::Removable<T>
     {
-        if (T* object = mObject.data())
+        if (T* object = get())
             qcp::detail::removeObject(*object);
     }
 
@@ -187,12 +228,14 @@ private:
 
     [[nodiscard]] bool checkAlive() const
     {
-        QCP_CHECK_OR_RETURN(!mObject.isNull(), "call through a handle whose object was deleted",
+        QCP_CHECK_OR_RETURN(get() != nullptr, "call through a handle whose object was deleted",
                             false);
         return true;
     }
 
-    QPointer<T> mObject;
+    // Stored untyped, so every reader can ask the object itself before naming a type it may have
+    // left: a QPointer<T> would downcast on its own data() while the object is tearing down.
+    QPointer<QObject> mObject;
     // Set when the handle was given nothing on purpose; an object that dies afterwards leaves it
     // false, which is how isUnset() tells the two apart.
     bool mOnPurpose = true;

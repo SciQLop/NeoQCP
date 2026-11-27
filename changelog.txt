@@ -1185,8 +1185,9 @@ Bugfixes:
         whether its plottable is dying: the downcast landed on a base destructor that had already
         torn the derived part down. The row keeps a QPointer to the plottable base instead.
   - A QCPItemTracer read its graph through a QCPGraph pointer, which still answered as a graph
-        once the graph's own destructor level was gone; it reads the graph through a QPointer to
-        the plottable base and detaches when the answer is no longer a graph.
+        once the graph's own destructor level was gone; a handle now hands its object out untyped
+        and names the type only while the meta-object still says it. setGraph refuses a graph that
+        is being destroyed quietly, storing nothing and keeping the graph the tracer follows.
   - Dragging a QCPItemVSpan, QCPItemHSpan or QCPItemRSpan moves each edge by the mouse delta in pixels,
         whatever the edge's position type is. Pixels-mode edges (ptAxisRectAbsolute) used to move
         by the delta converted to data units. If the axis moves during the drag (a live or synced

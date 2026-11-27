@@ -3536,30 +3536,64 @@ void TestHandle::aTracerTakesAHandleGraph()
     QCOMPARE(gMisuses, 1);
 }
 
-void TestHandle::aTracerDetachesFromAGraphThatIsBeingDestroyed()
+// A slot on the graph pipeline's destroyed() runs while the meta-object still says QCPGraph, so the
+// graph still answers as its own type: a tracer asked to follow it then must refuse the dying graph
+// quietly -- nothing stored, no graphChanged, no misuse -- rather than take a half-updated link.
+void TestHandle::aTracerRefusesAGraphWhosePipelineIsDying()
 {
     QCustomPlot plot;
     plot.resize(200, 200);
     auto graph = plot.addGraph();
-    graph->setData(QVector<double>{0, 1}, QVector<double>{0, 1});
     auto tracer = plot.add<QCPItemTracer>();
-    tracer->setGraph(graph);
-    QVERIFY(tracer->graph() == graph.get());
+    const QSignalSpy changes(tracer.get(), &QCPItemTracer::graphChanged);
 
-    // The group's signal reaches a slot while the graph is down to its base: a tracer asked to
-    // follow it again must see no graph, not a QCPGraph that is half gone.
-    auto group = plot.addPlottableGroup(QStringLiteral("traced"));
-    group->addMember(graph);
-    bool detached = false;
-    connect(group.get(), &QCPPlottableGroup::membersChanged, &plot, [&] {
-        if (graph)
-            tracer->setGraph(graph);
-        detached = graph && !tracer->graph();
-    });
+    bool asked = false;
+    bool stored = true;
+    connect(&graph->pipeline(), &QObject::destroyed, &plot, [&] {
+        asked = true;
+        tracer->setGraph(graph);
+        stored = tracer->graph() != nullptr;
+    }, Qt::DirectConnection);
 
     delete graph.get();
 
-    QVERIFY(detached);
+    QVERIFY2(asked, "the slot never ran while the graph's pipeline was being destroyed");
+    QVERIFY2(!stored, "a dying graph was stored by the tracer");
+    QCOMPARE(changes.count(), 0);
+    QCOMPARE(gMisuses, 0);
+}
+
+// A slot on the group runs inside ~QCPPlottable, once the graph's own level is gone: a tracer that
+// follows another, live graph must keep it. The dying graph is not "no graph", so the call is not
+// setGraph(nullptr).
+void TestHandle::aTracerKeepsItsGraphWhenADyingGraphIsHandedIn()
+{
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    auto followed = plot.addGraph();
+    followed->setData(QVector<double>{0, 1}, QVector<double>{0, 1});
+    auto dying = plot.addGraph();
+    auto tracer = plot.add<QCPItemTracer>();
+    tracer->setGraph(followed);
+    QVERIFY(tracer->graph() == followed.get());
+    const QSignalSpy changes(tracer.get(), &QCPItemTracer::graphChanged);
+
+    auto group = plot.addPlottableGroup(QStringLiteral("dying"));
+    group->addMember(dying);
+    bool asked = false;
+    bool kept = false;
+    connect(group.get(), &QCPPlottableGroup::membersChanged, &plot, [&] {
+        asked = true;
+        tracer->setGraph(dying);
+        kept = tracer->graph() == followed.get();
+    });
+
+    delete dying.get();
+
+    QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
+    QVERIFY2(kept, "a dying graph took the place of the graph the tracer follows");
+    QCOMPARE(changes.count(), 0);
+    QVERIFY(tracer->graph() == followed.get());
     QCOMPARE(gMisuses, 0);
 }
 

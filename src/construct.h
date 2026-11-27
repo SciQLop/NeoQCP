@@ -170,7 +170,7 @@ qcp::HandleFor<T> QCPAxisRect::add(const QCPHandle<QCPAxis>& keyHandle,
     QCP_CHECK_OR_RETURN(valueHandle, "the value axis handle is dead", Handle { });
     // An axis whose destructor started has already left this rect's list, and the rect is freeing
     // what hangs on it: the pair is refused quietly, before the ownership check reads it.
-    if (qcp::detail::eitherDying(keyHandle.get(), valueHandle.get()))
+    if (qcp::detail::eitherDying(this, keyHandle) || qcp::detail::eitherDying(this, valueHandle))
         return Handle { };
     // The pair must be this rect's: another rect's axes would put the plottable in another area,
     // and half of this rect's arguments would be ignored.

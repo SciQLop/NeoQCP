@@ -129,6 +129,16 @@ template <typename First, typename Second>
     return goingAway(first) || goingAway(second);
 }
 
+//! Rule B for a setter that takes a handle: either end on its way out refuses quietly. The handle is
+//! asked through its untyped object, so a target that has already left its own type is refused here
+//! rather than downcast. A handle that names no object answers nothing.
+template <typename T, typename Handle>
+    requires requires(const Handle& handle) { handle.objectIsGoingAway(); }
+[[nodiscard]] bool eitherDying(const T* object, const Handle& handle)
+{
+    return goingAway(object) || handle.objectIsGoingAway();
+}
+
 //! Whether \a object, or the area it draws in, is on its way out: an axis is no anchor once either
 //! is going, because the area frees its axes and its systems together. The only spelling of that
 //! pair of questions: a setter that asks one of them by hand is what the lint in

@@ -251,18 +251,22 @@ void QCPItemTracer::setStyle(QCPItemTracer::TracerStyle style)
   attached to it, or whose graph lost the followed component, is neither drawn nor selectable, and
   \ref graph returns an empty handle once the graph is gone, until the next call of this function.
 
-  A component outside the graph's columns is a misuse and nothing changes.
+  A component outside the graph's columns is a misuse and nothing changes. A graph whose destructor
+  has started is refused quietly, and the tracer keeps the graph it follows: a dying graph is not
+  \c nullptr.
 
   \see setGraphKey, setComponent
 */
 void QCPItemTracer::setGraph(const QCPHandle<QCPGraph>& graphHandle, int component)
 {
+    // Rule B: a graph on its way out, or a tracer that is, is refused quietly before any misuse
+    // report, and nothing is stored. A dying graph is not "no graph": the tracer keeps the graph it
+    // follows until that one goes. The handle is asked through its untyped object, so no downcast
+    // lands on a graph that has left its own type.
+    if (qcp::detail::eitherDying(this, graphHandle))
+        return;
     QCP_CHECK_OR_RETURN(graphHandle.isUnset() || graphHandle, "the graph handle is dead");
-    // Read as a plottable first: the handle's own downcast would read as a graph while the
-    // graph's level is gone, and qobject_cast is the answer that follows the levels.
-    QCPGraph* const graph
-        = graphHandle ? qobject_cast<QCPGraph*>(static_cast<QCPPlottable*>(graphHandle.get()))
-                      : nullptr;
+    QCPGraph* const graph = graphHandle.get();
     if (graph)
         QCP_CHECK_OR_RETURN(graph->isValidColumn(component),
                             "the component is outside the graph's columns");
