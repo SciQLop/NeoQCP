@@ -3666,7 +3666,7 @@ void TestHandle::aDyingBarDoesNotUnstackALiveOneAbove()
     auto live = plot.add<QCPBars>();
     auto dying = plot.add<QCPBars>();
     live->moveAbove(base);
-    QVERIFY(live->barAbove().get() == base.get());
+    QVERIFY(live->barBelow().get() == base.get() && live->barAbove().get() == nullptr);
 
     auto plottables = plot.addPlottableGroup(QStringLiteral("dying"));
     plottables->addMember(dying);
@@ -3675,14 +3675,14 @@ void TestHandle::aDyingBarDoesNotUnstackALiveOneAbove()
     connect(plottables.get(), &QCPPlottableGroup::membersChanged, &plot, [&] {
         asked = true;
         live->moveAbove(dying);
-        kept = live->barAbove().get() == base.get() && live->barBelow().get() == nullptr;
+        kept = live->barBelow().get() == base.get() && live->barAbove().get() == nullptr;
     });
 
     delete dying.get();
 
     QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
     QVERIFY2(kept, "a dying bar took a live bar out of its stack");
-    QVERIFY(live->barAbove().get() == base.get());
+    QVERIFY(live->barBelow().get() == base.get() && live->barAbove().get() == nullptr);
     QCOMPARE(gMisuses, 0);
 }
 
@@ -3694,7 +3694,7 @@ void TestHandle::aDyingBarDoesNotUnstackALiveOneBelow()
     auto live = plot.add<QCPBars>();
     auto dying = plot.add<QCPBars>();
     live->moveAbove(base);
-    QVERIFY(live->barAbove().get() == base.get());
+    QVERIFY(live->barBelow().get() == base.get() && live->barAbove().get() == nullptr);
 
     auto plottables = plot.addPlottableGroup(QStringLiteral("dying"));
     plottables->addMember(dying);
@@ -3703,14 +3703,14 @@ void TestHandle::aDyingBarDoesNotUnstackALiveOneBelow()
     connect(plottables.get(), &QCPPlottableGroup::membersChanged, &plot, [&] {
         asked = true;
         live->moveBelow(dying);
-        kept = live->barAbove().get() == base.get() && live->barBelow().get() == nullptr;
+        kept = live->barBelow().get() == base.get() && live->barAbove().get() == nullptr;
     });
 
     delete dying.get();
 
     QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
     QVERIFY2(kept, "a dying bar took a live bar out of its stack");
-    QVERIFY(live->barAbove().get() == base.get());
+    QVERIFY(live->barBelow().get() == base.get() && live->barAbove().get() == nullptr);
     QCOMPARE(gMisuses, 0);
 }
 
