@@ -3,9 +3,10 @@
 
 #include "global.h"
 
+#include <QVarLengthArray>
+
 #include <algorithm>
 #include <atomic>
-#include <cstddef>
 #include <type_traits>
 
 /*!
@@ -70,11 +71,8 @@ public:
     template <typename Level>
     [[nodiscard]] bool partsFreed() const
     {
-        // simplify: four levels, which is deeper than any part owner's chain; a fifth would answer
-        // "not freed" here. A QVector lifts the ceiling and costs one allocation per owner.
-        return std::find(std::begin(mFreedLevels), std::begin(mFreedLevels) + mFreedLevelCount,
-                         &Level::staticMetaObject)
-            != std::begin(mFreedLevels) + mFreedLevelCount;
+        return std::find(mFreedLevels.cbegin(), mFreedLevels.cend(), &Level::staticMetaObject)
+            != mFreedLevels.cend();
     }
 
 protected:
@@ -102,16 +100,16 @@ protected:
     template <typename Level>
     void beginPartsFreed()
     {
-        mFreedLevels[mFreedLevelCount++] = &Level::staticMetaObject;
+        mFreedLevels.append(&Level::staticMetaObject);
     }
 
 private:
     // Atomic, relaxed: a scheduler another thread submits to asks this while its destructor runs.
     std::atomic<bool> mBeingDestroyed { false };
-    // The classes whose parts are gone, in the order their destructors declared them: at most one
-    // per level of the object's chain that hands parts out.
-    const QMetaObject* mFreedLevels[4] = { };
-    std::size_t mFreedLevelCount = 0;
+    // The classes whose parts are gone, in the order their destructors declared them: one entry per
+    // level of the object's chain that hands parts out. A vector, so the list grows with the chain
+    // instead of overrunning a fixed bound.
+    QVarLengthArray<const QMetaObject*, 4> mFreedLevels;
 };
 
 namespace qcp::detail
