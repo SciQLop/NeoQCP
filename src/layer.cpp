@@ -171,12 +171,20 @@ QCPLayer::~QCPLayer()
         plot->unlistLayer(this);
 
     // Children still here (the last layer, or the plot destructor) are detached and forget this
-    // layer in one pass, so they don't try to reach back to it once it is gone.
-    const QList<QPointer<QCPLayerable>> detached
-        = removeChildren(QSet<QCPLayerable*>(mChildren.begin(), mChildren.end()));
+    // layer in one pass, so they don't try to reach back to it once it is gone. The weak snapshot
+    // is taken before the pass, because the pass is what changes mChildren.
+    QSet<QCPLayerable*> dying;
+    QList<QPointer<QCPLayerable>> detached;
+    detached.reserve(mChildren.size());
+    for (QCPLayerable* const child : std::as_const(mChildren))
+    {
+        dying.insert(child);
+        detached.append(child);
+    }
+    removeChildren(dying);
     // Only now, the pass over the children is done: each one hears it left the layer, with no
-    // layer. A slot may delete another child of the batch, hence the weak pointers; a dying plot
-    // delivers nothing.
+    // layer. A dying plot delivers nothing, and the delivery queue holds each sender weakly, so a
+    // child a slot deletes meanwhile is skipped there.
     for (const QPointer<QCPLayerable>& child : detached)
         if (child)
             child->emitLayerChanged();
@@ -640,30 +648,28 @@ void QCPLayer::addChild(QCPLayerable* layerable, bool prepend)
   Removes every child in \a dying in one pass and clears its layer, so the destructor that follows
   does not call removeChild() again. One repaint request for the whole batch.
 
-  It emits nothing and returns the detached children, weakly: the caller says who hears it.
+  It emits nothing: the caller says who hears it, and one that reports takes its own weak snapshot
+  before the call, since the pass is what changes \a mChildren.
   A slot here would run inside a loop over the plot's layers (or this layer's children),
   which it can change, so the batch never delivers. ~QCPLayer reports after its pass;
   clearItems keeps the items it takes out silent, like removeItem.
 */
-QList<QPointer<QCPLayerable>> QCPLayer::removeChildren(const QSet<QCPLayerable*>& dying)
+void QCPLayer::removeChildren(const QSet<QCPLayerable*>& dying)
 {
-    QList<QPointer<QCPLayerable>> detached;
     const bool any = mChildren.removeIf(
-                         [&dying, &detached](QCPLayerable* child)
+                         [&dying](QCPLayerable* child)
                          {
                              if (!dying.contains(child))
                                  return false;
                              child->mLayer = nullptr;
-                             detached.append(child);
                              return true;
                          })
         > 0;
     if (!any)
-        return detached;
+        return;
     // The payload is a child position: the ones behind a removed child just shifted.
     childrenChanged();
     invalidatePaintBuffer();
-    return detached;
 }
 
 /*! \internal

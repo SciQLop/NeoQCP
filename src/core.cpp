@@ -2647,7 +2647,7 @@ int QCustomPlot::deleteAllItems()
     // No signal while this loop walks mLayers: a slot would free the list it is reading. The
     // cleared items hear no layerChanged, as for a removeItem()'s one.
     for (QCPLayer* layer : std::as_const(mLayers))
-        (void)layer->removeChildren(dying);
+        layer->removeChildren(dying);
     // Oldest first: Qt's children indexOf finds each at the front, where erase is a pointer bump.
     // A live item means a live plot: a slot that deletes this plot takes the rest of them with it.
     for (const auto& item : items)
