@@ -258,24 +258,29 @@ void QCPItemTracer::setStyle(QCPItemTracer::TracerStyle style)
 void QCPItemTracer::setGraph(const QCPHandle<QCPGraph>& graphHandle, int component)
 {
     QCP_CHECK_OR_RETURN(graphHandle.isUnset() || graphHandle, "the graph handle is dead");
-    QCPGraph* const graph = graphHandle.get();
+    // Read as a plottable first: the handle's own downcast would read as a graph while the
+    // graph's level is gone, and qobject_cast is the answer that follows the levels.
+    QCPGraph* const graph
+        = graphHandle ? qobject_cast<QCPGraph*>(static_cast<QCPPlottable*>(graphHandle.get()))
+                      : nullptr;
     if (graph)
         QCP_CHECK_OR_RETURN(graph->isValidColumn(component),
                             "the component is outside the graph's columns");
-    if (!graph && !mGraph && !mFollowsGraph)
+    if (!graph && !liveTarget() && !mFollowsGraph)
         return;
     // Two signals: a slot of the first may delete the tracer.
     const QCPEmissionScope scope(mParentPlot);
-    const QCPGraph* before = mGraph.get();
+    const QCPGraph* const before = liveTarget();
     const int componentBefore = mComponent;
-    if (mGraph)
-        mGraph->removeDependent(QCPHandle<QCPLayerable>(this));
+    if (QCPGraph* const previous = liveTarget())
+        previous->removeDependent(QCPHandle<QCPLayerable>(this));
     update();
     if (graph && graph->parentPlot() == mParentPlot)
     {
         position->setType(QCPItemPosition::ptPlotCoords);
         position->setSystem(graph->system());
         mGraph = graph;
+        mGraphBase = graph;
         mComponent = component;
         mFollowsGraph = true;
         // The tracer follows the graph's data wherever its own layer is: a data change must
@@ -288,10 +293,11 @@ void QCPItemTracer::setGraph(const QCPHandle<QCPGraph>& graphHandle, int compone
         if (graph)
             qDebug() << Q_FUNC_INFO << "graph isn't in same QCustomPlot instance as this item";
         mGraph = nullptr;
+        mGraphBase = nullptr;
         mFollowsGraph = false;
     }
-    if (mGraph != before)
-        qcpEmit(this, mParentPlot, &QCPItemTracer::graphChanged, mGraph.get());
+    if (liveTarget() != before)
+        qcpEmit(this, mParentPlot, &QCPItemTracer::graphChanged, liveTarget());
     if (mComponent != componentBefore)
         qcpEmit(this, mParentPlot, &QCPItemTracer::componentChanged, mComponent);
 }
@@ -303,11 +309,12 @@ void QCPItemTracer::setGraphRaw(QCPGraph* graph, int component)
 
 void QCPItemTracer::setComponent(int component)
 {
-    if (!mGraph)
+    QCPGraph* const graph = liveTarget();
+    if (!graph)
         return; // no target: nothing to select a column of
     if (component == mComponent)
         return;
-    QCP_CHECK_OR_RETURN(component >= 0 && mGraph->isValidColumn(component),
+    QCP_CHECK_OR_RETURN(component >= 0 && graph->isValidColumn(component),
                         "the component is outside the graph's columns");
     update();
     mComponent = component;
@@ -473,7 +480,9 @@ void QCPItemTracer::draw(QCPDrawContext& context) const
 */
 quint64 QCPItemTracer::dependencyRevision() const
 {
-    const quint64 graph = mGraph ? qHashMulti(qcpDependencyKey(mGraph.get()), mComponent) : 0;
+    const QCPGraph* const followed = liveTarget();
+    const quint64 graph
+        = followed ? qHashMulti(qcpDependencyKey(followed), mComponent) : 0;
     return qHashMulti(graph, QCPItem::dependencyRevision());
 }
 
@@ -491,15 +500,16 @@ quint64 QCPItemTracer::dependencyRevision() const
 */
 void QCPItemTracer::updatePosition()
 {
-    if (mGraph && mParentPlot)
+    QCPGraph* const graph = liveTarget();
+    if (graph && mParentPlot)
     {
-        if (!mParentPlot->plottablesRaw().contains(mGraph))
+        if (!mParentPlot->plottablesRaw().contains(graph))
         {
             qDebug() << Q_FUNC_INFO << "graph not contained in QCustomPlot instance (anymore)";
             return;
         }
-        QCPPlottableInterface1D* data = mGraph->interface1D().get();
-        if (!data || mComponent < 0 || mComponent >= mGraph->componentCount())
+        QCPPlottableInterface1D* data = graph->interface1D().get();
+        if (!data || mComponent < 0 || mComponent >= graph->componentCount())
             return;
         const int count = data->dataCount();
         if (count > 1)
@@ -507,10 +517,10 @@ void QCPItemTracer::updatePosition()
             const double firstKey = data->dataSortKey(0);
             const double lastKey = data->dataSortKey(count - 1);
             if (mGraphKey <= firstKey)
-                position->assignCoords(firstKey, mGraph->componentValueAt(mComponent, 0));
+                position->assignCoords(firstKey, graph->componentValueAt(mComponent, 0));
             else if (mGraphKey >= lastKey)
                 position->assignCoords(lastKey,
-                                       mGraph->componentValueAt(mComponent, count - 1));
+                                       graph->componentValueAt(mComponent, count - 1));
             else
             {
                 int previous = data->findBegin(mGraphKey);
@@ -519,14 +529,14 @@ void QCPItemTracer::updatePosition()
                 const int next = previous + 1;
                 if (next >= count)
                     position->assignCoords(lastKey,
-                                           mGraph->componentValueAt(mComponent, count - 1));
+                                           graph->componentValueAt(mComponent, count - 1));
                 else
                 {
                     const double previousKey = data->dataSortKey(previous);
                     const double nextKey = data->dataSortKey(next);
                     const double previousValue
-                        = mGraph->componentValueAt(mComponent, previous);
-                    const double nextValue = mGraph->componentValueAt(mComponent, next);
+                        = graph->componentValueAt(mComponent, previous);
+                    const double nextValue = graph->componentValueAt(mComponent, next);
                     if (mInterpolating)
                     {
                         double slope = 0;
@@ -545,7 +555,7 @@ void QCPItemTracer::updatePosition()
         }
         else if (count == 1)
             position->assignCoords(data->dataSortKey(0),
-                                   mGraph->componentValueAt(mComponent, 0));
+                                   graph->componentValueAt(mComponent, 0));
         else
             qDebug() << Q_FUNC_INFO << "graph has no data";
     }

@@ -125,7 +125,7 @@ public:
     void draw(QCPDrawContext& context) const override;
 
     //! The graph the recorded position comes from: another one makes the recording stale.
-    [[nodiscard]] const void* dataSourceIdentity() const override { return mGraph.get(); }
+    [[nodiscard]] const void* dataSourceIdentity() const override { return liveTarget(); }
 
     //! The graph's revision: a new sample moves the tracer without a call on it.
     [[nodiscard]] quint64 dependencyRevision() const override;
@@ -154,6 +154,9 @@ protected:
     double mSize;
     TracerStyle mStyle;
     QCPHandle<QCPGraph> mGraph;
+    //! The same target as a base pointer: a stored QCPGraph pointer still reads as a graph while
+    //! the graph's own destructor level is gone, so every read goes through the base's answer.
+    QPointer<QCPPlottable> mGraphBase;
     int mComponent = 0;
     bool mFollowsGraph = false; // set by setGraph, so a graph's death is told from no graph
     double mGraphKey;
@@ -163,10 +166,11 @@ protected:
     {
         if (!mFollowsGraph)
             return false;
-        if (!mGraph)
+        const QCPGraph* const graph = liveTarget();
+        if (!graph)
             return true;
         // M3: the graph lost the column the tracer followed: the last sample is not the target.
-        return mComponent < 0 || mComponent >= mGraph->componentCount();
+        return mComponent < 0 || mComponent >= graph->componentCount();
     }
 
     //! The graph it follows belongs to the plot it is leaving.
@@ -177,8 +181,15 @@ protected:
     [[nodiscard]] QBrush mainBrush() const;
 
 private:
+    //! The followed graph, or null once it is no longer a graph (a dying QCPGraph answers as its
+    //! base in the window its own level's parts are freed).
+    [[nodiscard]] QCPGraph* liveTarget() const
+    {
+        return qobject_cast<QCPGraph*>(mGraphBase.data());
+    }
+
     // Raw, for the plot's walk over every item when it lets a graph go (no handle per item).
-    [[nodiscard]] QCPGraph* graphRaw() const { return mGraph.get(); }
+    [[nodiscard]] QCPGraph* graphRaw() const { return liveTarget(); }
     //! What the Q_PROPERTY WRITE names: Qt's property system hands a pointer, the public setter
     //! takes a handle and refuses a dead one.
     void setGraphRaw(QCPGraph* graph, int component = 0);

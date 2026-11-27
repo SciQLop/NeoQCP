@@ -3536,6 +3536,33 @@ void TestHandle::aTracerTakesAHandleGraph()
     QCOMPARE(gMisuses, 1);
 }
 
+void TestHandle::aTracerDetachesFromAGraphThatIsBeingDestroyed()
+{
+    QCustomPlot plot;
+    plot.resize(200, 200);
+    auto graph = plot.addGraph();
+    graph->setData(QVector<double>{0, 1}, QVector<double>{0, 1});
+    auto tracer = plot.add<QCPItemTracer>();
+    tracer->setGraph(graph);
+    QVERIFY(tracer->graph() == graph.get());
+
+    // The group's signal reaches a slot while the graph is down to its base: a tracer asked to
+    // follow it again must see no graph, not a QCPGraph that is half gone.
+    auto group = plot.addPlottableGroup(QStringLiteral("traced"));
+    group->addMember(graph);
+    bool detached = false;
+    connect(group.get(), &QCPPlottableGroup::membersChanged, &plot, [&] {
+        if (graph)
+            tracer->setGraph(graph);
+        detached = graph && !tracer->graph();
+    });
+
+    delete graph.get();
+
+    QVERIFY(detached);
+    QCOMPARE(gMisuses, 0);
+}
+
 void TestHandle::aDataLocatorTakesHandles()
 {
     static_assert(aLocatorTakesNoRawPlottable<QCPDataLocator>());

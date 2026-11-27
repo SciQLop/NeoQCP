@@ -120,6 +120,7 @@ private slots:
     void aPositionTakesHandles();
     void anItemClipTakesHandles();
     void aTracerTakesAHandleGraph();
+    void aTracerDetachesFromAGraphThatIsBeingDestroyed();
     void aDataLocatorTakesHandles();
     void anAlignmentGroupTakesHandles();
     void aBarsGroupTakesHandles();
