@@ -1033,13 +1033,14 @@ QCPLegendItem* QCPLegend::itemRaw(int index) const
 QCPHandle<QCPPlottableLegendItem>
 QCPLegend::itemWithPlottable(const QCPHandle<QCPPlottable>& plottable) const
 {
-    if (!plottable)
+    QCPPlottable* const livePlottable = plottable.read(nullptr, nullptr).live();
+    if (!livePlottable)
         return { };
     for (int i = 0; i < itemCount(); ++i)
     {
         if (QCPPlottableLegendItem* pli = qobject_cast<QCPPlottableLegendItem*>(itemRaw(i)))
         {
-            if (pli->plottableRaw() == plottable.get())
+            if (pli->plottableRaw() == livePlottable)
                 return QCPHandle<QCPPlottableLegendItem>(pli);
         }
     }

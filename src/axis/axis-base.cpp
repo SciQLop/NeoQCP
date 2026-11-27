@@ -695,17 +695,19 @@ bool QCPAxisBase::ownDataRange(bool onlyVisiblePlottables, QCP::SignDomain signD
     // Through the virtual list: a user axis that drops a plottable must be honoured (M1).
     for (const QCPHandle<QCPPlottable>& plottable : plottables())
     {
-        if (!plottable)
+        QCPPlottable* const livePlottable = plottable.read(nullptr, nullptr).live();
+        if (!livePlottable)
             continue;
-        if (onlyVisiblePlottables && !plottable->realVisibility())
+        if (onlyVisiblePlottables && !livePlottable->realVisibility())
             continue;
-        const QCPCoordinateSystem* system = plottable->systemRaw();
+        const QCPCoordinateSystem* system = livePlottable->systemRaw();
         if (!system)
             continue;
         const QCPDrawnSide side =
             system->keyAxis().get() == this ? QCPDrawnSide::Key : QCPDrawnSide::Value;
         bool foundRange = false;
-        const QCPRange found = qcpDrawnRange(plottable->drawnDataRange(), side, foundRange, signDomain);
+        const QCPRange found
+            = qcpDrawnRange(livePlottable->drawnDataRange(), side, foundRange, signDomain);
         if (!foundRange)
             continue;
         if (haveRange)

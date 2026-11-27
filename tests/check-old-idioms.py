@@ -994,6 +994,42 @@ HANDLE_SELF_TEST = (
         "T* f() const\n{\n    return mBar.get();\n}\n",
         0,
     ),
+    (
+        # A check the formatter split over lines: the whole statement is read, message included.
+        "void f()\n{\n    QCP_CHECK_OR_RETURN(\n        x, \"the x handle is dead\");\n"
+        "    x->setVisible(true);\n}\n",
+        1,
+    ),
+    (
+        # A handle parameter: declared by the signature, read inside the body it opens.
+        "void f(const QCPHandle<QCPAxis>& x)\n{\n    if (!x)\n        return;\n"
+        "    x->setVisible(true);\n}\n",
+        1,
+    ),
+    (
+        # A handle member: declared by the class, read inside a method.
+        "class A\n{\n    QCPHandle<QCPAxis> mAxis;\n\n    void f()\n    {\n"
+        "        if (!mAxis)\n            return;\n        mAxis->setVisible(true);\n    }\n};\n",
+        1,
+    ),
+    (
+        # The positive `if (x)`: the same answer as `if (!x)`, and the same misuse after it.
+        "void f()\n{\n    QCPHandle<QCPAxis> x;\n    if (x)\n        x->setVisible(true);\n}\n",
+        1,
+    ),
+    (
+        # A fluent handle variable: an `auto` made by a call, read through .get().
+        "void f()\n{\n    auto h = plot.addGraph();\n    if (h)\n"
+        "        h.get()->setVisible(true);\n}\n",
+        1,
+    ),
+    (
+        # A comparison with nullptr, inside QCP_CHECK.
+        "void f()\n{\n    QCPHandle<QCPAxis> x;\n"
+        "    QCP_CHECK_OR_RETURN(x != nullptr, \"the x handle is dead\");\n"
+        "    x->setVisible(true);\n}\n",
+        1,
+    ),
 )
 
 
@@ -1001,8 +1037,8 @@ def handle_names_checked_by_hand(statement, declared=frozenset()):
     """The handle names \a statement tests by hand: '!x.isUnset()', 'x.isUnset() || x', 'x'.
 
     A bare identifier is how a std::unique_ptr is tested too: through QCP_CHECK it only counts when
-    the message says "handle", and through `if (!x)` only when the same text declares x as a
-    QCPHandle.
+    the message says "handle", and through `if (x)`, `if (!x)` or `x != nullptr` only when the same
+    text declares x as a handle.
     """
     names = {
         match.group(1)
@@ -1013,36 +1049,66 @@ def handle_names_checked_by_hand(statement, declared=frozenset()):
     )
     if bare and "handle" in statement:
         names.add(bare.group(1))
-    tested = re.match(r"if\s*\(\s*!\s*([A-Za-z_]\w*)\s*\)", statement)
-    if tested and tested.group(1) in declared:
-        names.add(tested.group(1))
+    compared = re.match(
+        r"(?:QCP_CHECK_OR_RETURN|QCP_CHECK)\(\s*([A-Za-z_]\w*)\s*!=\s*nullptr\s*(?=[,)&|])",
+        statement,
+    )
+    if compared and ("handle" in statement or compared.group(1) in declared):
+        names.add(compared.group(1))
+    tested = re.match(r"if\s*\(\s*(!?\s*[A-Za-z_]\w*)\s*(?:!=\s*nullptr\s*)?\)", statement)
+    if tested:
+        name = tested.group(1).lstrip("!").strip()
+        if name in declared:
+            names.add(name)
     return names
 
 
 def handle_names_declared(text):
-    """The names \a text declares as a QCPHandle or a fluent handle variable."""
-    return set(re.findall(r"QCPHandle<[^<>;]*>\s+(\w+)\b", text)) | set(
-        re.findall(r"\b(?:auto|\w+::Handle)\s+(\w+)\s*=\s*[^;]*\bread\(", text)
-    )
+    """({name: only a .get() read counts} for the handles \a text declares).
+
+    A parameter or a member is declared in the block its class or function signature opens, so the
+    caller asks every enclosing block. An `auto` variable is taken as a handle when a call
+    initialises it, and then only its `.get()` read counts: a raw pointer has no such read, and a
+    `->` cannot tell the two apart.
+    """
+    typed = {
+        name: False
+        for name in set(re.findall(r"QCPHandle<[^<>;]*>\s*(?:const\s*)?&?\s*(\w+)\b", text))
+        | set(re.findall(r"\b(?:auto|\w+::Handle)\s+(\w+)\s*=\s*[^;]*\bread\(", text))
+    }
+    for match in re.finditer(r"\bauto\s+(\w+)\s*=\s*([^;]*);", text):
+        initialiser = match.group(2)
+        if any(word in initialiser for word in ("make_unique", "make_shared", "new ")):
+            continue
+        if "(" in initialiser:
+            typed.setdefault(match.group(1), True)
+    return typed
 
 
 def block_ids(lines):
-    """(the block each line sits in, each block's parent): a statement's block ends where the brace
-    that opened it closes."""
+    """(the block each line sits in, each block's parent, the block each line opens).
+
+    A statement's block ends where the brace that opened it closes, and a line that opens a block
+    names the block it opens, so a signature's parameters can be placed in the body it introduces.
+    """
     ids = []
     parents = {0: 0}
+    opens = []
     stack = [0]
     next_id = 1
     for line in lines:
         ids.append(stack[-1])
+        opened = None
         for character in line:
             if character == "{":
                 parents[next_id] = stack[-1]
                 stack.append(next_id)
+                opened = next_id
                 next_id += 1
             elif character == "}" and len(stack) > 1:
                 stack.pop()
-    return ids, parents
+        opens.append(opened)
+    return ids, parents, opens
 
 
 def hand_written_handle_reads(text):
@@ -1054,7 +1120,14 @@ def hand_written_handle_reads(text):
     masked = mask(text)
     raw = text.splitlines()
     masked_lines = masked.splitlines()
-    ids, parents = block_ids(masked_lines)
+    ids, parents, opens = block_ids(masked_lines)
+
+    def body_after(line):
+        """The block a signature's parameters belong to: the first block opened from \a line on."""
+        for index in range(line - 1, min(line + 3, len(opens))):
+            if opens[index]:
+                return opens[index]
+        return None
 
     def in_block(inner, outer):
         while inner:
@@ -1063,25 +1136,59 @@ def hand_written_handle_reads(text):
             inner = parents[inner]
         return False
 
+    def enclosing(block):
+        while True:
+            yield block
+            if block == 0:
+                return
+            block = parents[block]
+
     found = set()
-    listed = list(statements(masked))
+    spans = list(statement_spans(masked))
+    listed = [(number, statement) for number, _, statement in spans]
     declared = {}
-    for number, statement in listed:
-        declared.setdefault(ids[number - 1], set()).update(handle_names_declared(statement))
+    for number, last, statement in spans:
+        names = handle_names_declared(statement)
+        owner = ids[number - 1]
+        # The names a statement introduces belong to one block: a parameter belongs to the body its
+        # signature opens, and is never left in the class or file scope around it, where every
+        # other function would read them as its own. File scope declares no object a body reads.
+        # A declaration that ends with `;` introduces no body: its names belong to its block.
+        body = None if raw[last - 1].strip().endswith(";") else body_after(last)
+        if body is not None:
+            declared.setdefault(body, {}).update(names)
+        elif owner != 0:
+            # A function declaration's parameters are its body's, never this block's: a name left
+            # in a class would be read as its own by every method of the class.
+            head = statement.split("(", 1)[0]
+            if "(" not in statement or "=" in head:
+                declared.setdefault(owner, {}).update(names)
     for position, (number, statement) in enumerate(listed):
         here = ids[number - 1] if 0 < number <= len(ids) else 0
         if here == 0:
             continue  # outside a body: no block to end
-        raw_statement = "\n".join(raw[number - 1 : number]).strip()
-        for name in handle_names_checked_by_hand(raw_statement, declared.get(here, frozenset())):
+        # The raw text, over the whole span: a check the formatter split over lines is one check,
+        # and its message (blanked in the mask) is what says the name is a handle.
+        raw_statement = " ".join(
+            line.strip() for line in raw[spans[position][0] - 1 : spans[position][1]]
+        )
+        known = {}
+        for block in enclosing(here):
+            known.update(declared.get(block, {}))
+        for name in handle_names_checked_by_hand(raw_statement, frozenset(known)):
+            get_only = known.get(name, False)
             for later_number, later in listed[position + 1 :]:
                 if not in_block(ids[later_number - 1], here):
                     break
-                if (
-                    re.search(rf"\b{re.escape(name)}\s*\.\s*get\s*\(", later)
-                    or re.search(rf"\b{re.escape(name)}\s*->", later)
-                    or re.search(rf"\*\s*{re.escape(name)}\b", later)
-                    or re.search(rf"\*\s*(?:const\s+)?\w+\s*=\s*{re.escape(name)}\b", later)
+                if re.search(rf"\b{re.escape(name)}\s*\.\s*get\s*\(", later) or (
+                    not get_only
+                    and (
+                        re.search(rf"\b{re.escape(name)}\s*->", later)
+                        or re.search(rf"\*\s*{re.escape(name)}\b", later)
+                        or re.search(
+                            rf"\*\s*(?:const\s+)?\w+\s*=\s*{re.escape(name)}\b", later
+                        )
+                    )
                 ):
                     found.add((later_number, name))  # one finding per read, not per check
                     break
@@ -1245,28 +1352,37 @@ def code_of(line, state):
     return "".join(out)
 
 
-def statements(text):
-    """Each statement as (first line number, its text on one line).
+def statement_spans(text):
+    """Each statement as (first line, last line, its text on one line).
 
     A call the formatter split over several lines is one statement: a pattern that expects its
-    argument in one piece still sees it, and the report names the line the call starts on.
+    argument in one piece still sees it, the report names the line the call starts on, and the raw
+    text can be read over the same span.
     """
     state = {"block": False}
     buffer = []
     depth = 0
     number = 0
+    last = 0
     for index, line in enumerate(text.splitlines()):
         if not buffer:
             number = index + 1
+        last = index + 1
         buffer.append(line.strip())
         code = code_of(line, state)
         depth = max(depth + code.count("(") - code.count(")"), 0)
         if depth > 0:
             continue
-        yield number, " ".join(buffer)
+        yield number, last, " ".join(buffer)
         buffer = []
     if buffer:
-        yield number, " ".join(buffer)
+        yield number, last, " ".join(buffer)
+
+
+def statements(text):
+    """Each statement as (first line number, its text on one line)."""
+    for number, _, joined in statement_spans(text):
+        yield number, joined
 
 
 def hits(root):

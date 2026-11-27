@@ -338,9 +338,10 @@ bool dropInsetChildren(const QPointer<QCustomPlot>& plot, QCPArea& area)
     {
         if (!plot)
             return false;
-        if (!child)
+        QCPLayoutElement* const element = child.read(nullptr, nullptr).live();
+        if (!element)
             continue;
-        if (!dropElement(plot, child.get()))
+        if (!dropElement(plot, element))
             return false;
     }
     return true;
@@ -376,9 +377,10 @@ bool dropElement(const QPointer<QCustomPlot>& plot, QCPLayoutElement* element)
         {
             if (!plot)
                 return false;
-            if (!child)
+            QCPLayoutElement* const element = child.read(nullptr, nullptr).live();
+            if (!element)
                 continue;
-            if (!dropElement(plot, child.get()))
+            if (!dropElement(plot, element))
                 return false;
         }
         if (!alive)
@@ -1515,11 +1517,11 @@ void QCPAxisRect::removeOwnLayers()
         // The plot's own layers may be gone: a user who removed "main" or "annotations" gets the
         // children on the layer the plot falls back to instead of a report.
         for (const QCPHandle<QCPLayerable>& child : mOwnLayers.data->children())
-            if (child)
-                child->setLayer(standardLayer(mParentPlot,
-                                              qobject_cast<QCPItem*>(child.get())
-                                                  ? QStringLiteral("annotations")
-                                                  : QStringLiteral("main")));
+            if (QCPLayerable* const layerable = child.read(nullptr, nullptr).live())
+                layerable->setLayer(standardLayer(mParentPlot,
+                                                  qobject_cast<QCPItem*>(layerable)
+                                                      ? QStringLiteral("annotations")
+                                                      : QStringLiteral("main")));
     for (QCPLayer* layer :
          { mOwnLayers.axes.data(), mOwnLayers.data.data(), mOwnLayers.back.data() })
         if (layer)
@@ -1630,8 +1632,8 @@ QList<QCPAxis*> QCPAxisRect::effectiveRangeAxes(bool drag, Qt::Orientation orien
     if (explicitSet)
     {
         for (const QCPHandle<QCPAxis>& axis : stored)
-            if (axis)
-                result.append(axis.get());
+            if (QCPAxis* const liveAxis = axis.read(nullptr, nullptr).live())
+                result.append(liveAxis);
         return result;
     }
     const QList<QCPAxis::AxisType> sides = orientation == Qt::Horizontal

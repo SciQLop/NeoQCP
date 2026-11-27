@@ -152,20 +152,20 @@ void QCPItemZoomIndicator::setInset(QCPHandle<QCPAxisRect> inset)
     for (const QMetaObject::Connection& link : std::exchange(mInsetLinks, { }))
         disconnect(link);
     mInset = inset;
-    if (inset)
+    if (QCPAxisRect* const liveInset = inset.read(nullptr, nullptr).live())
     {
-        for (QCPAxis* axis : { inset->xAxis().get(), inset->yAxis().get() })
+        for (QCPAxis* axis : { liveInset->xAxis().get(), liveInset->yAxis().get() })
             if (axis)
                 mInsetLinks << connect(axis, &QCPAxis::rangeChanged, this, [this] { update(); });
         // The connectors end on the inset's rect: a layout that moves it must remake them.
-        mInsetLinks << connect(inset.get(), &QCPLayoutElement::outerRectChanged, this,
+        mInsetLinks << connect(liveInset, &QCPLayoutElement::outerRectChanged, this,
                                [this] { update(); });
-        mInsetLinks << connect(inset.get(), &QCPLayoutElement::marginsChanged, this,
+        mInsetLinks << connect(liveInset, &QCPLayoutElement::marginsChanged, this,
                                [this] { update(); });
-        mInsetLinks << connect(inset.get(), &QCPLayerable::visibleChanged, this,
+        mInsetLinks << connect(liveInset, &QCPLayerable::visibleChanged, this,
                                [this] { update(); });
         // A deleted inset leaves the box empty, and the replot that follows draws nothing.
-        mInsetLinks << connect(inset.get(), &QObject::destroyed, this, [this] { update(); });
+        mInsetLinks << connect(liveInset, &QObject::destroyed, this, [this] { update(); });
     }
     qcpEmit(this, mParentPlot, &QCPItemZoomIndicator::insetChanged, inset.get());
 }

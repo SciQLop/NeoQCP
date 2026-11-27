@@ -209,7 +209,8 @@ void QCPColorMapped::followKeyAxisRectScale()
         return;
     const bool madeHere = !rect->mColorScale;
     const auto scale = rect->colorScale();
-    if (!scale)
+    QCPColorScale* const liveScale = scale.read(nullptr, nullptr).live();
+    if (!liveScale)
         return;
     // A scale this plottable made has no state of its own: it starts as its first user, so this
     // plottable's own defaults (such as transparent NaN) are not silently dropped. A plottable
@@ -218,15 +219,15 @@ void QCPColorMapped::followKeyAxisRectScale()
     const QPointer<QCPColorMapped> alive(this);
     if (madeHere)
     {
-        scale->setGradient(mGradient);
+        liveScale->setGradient(mGradient);
         if (!alive)
             return;
         if (QCPRange::validRange(mDataRange))
-            scale->setDataRange(mDataRange);
+            liveScale->setDataRange(mDataRange);
         if (!alive)
             return;
     }
-    attachColorScale(scale.get(), true);
+    attachColorScale(liveScale, true);
     if (!alive)
         return;
     colorMappingChanged();
