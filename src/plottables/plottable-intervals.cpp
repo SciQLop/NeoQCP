@@ -950,6 +950,7 @@ void QCPIntervals::drawPreview(QCPPainter* painter) const
 
 void QCPIntervals::setEditable(bool editable)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (editable == mEditable)
         return;
     update();
@@ -960,6 +961,7 @@ void QCPIntervals::setEditable(bool editable)
 }
 
 void QCPIntervals::setEditModes(EditModes modes) {
+    const QCPEmissionScope scope(mParentPlot);
     if (mEditModes == modes)
         return;
     update();
@@ -1342,6 +1344,7 @@ QColor QCPIntervals::fillColor(int category) const
 
 void QCPIntervals::setForbidOverlap(bool forbid)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (forbid == mForbid)
         return;
     mForbid = forbid;
@@ -1350,6 +1353,7 @@ void QCPIntervals::setForbidOverlap(bool forbid)
 
 void QCPIntervals::setStyle(Style style)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mStyle == style)
         return;
     update(); // it marks the label layer too

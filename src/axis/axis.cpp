@@ -749,6 +749,10 @@ QCPAxis::QCPAxis(QCPAxisRect* parent, AxisType type)
 QCPAxis::~QCPAxis()
 {
     beginTeardown(this);
+    // The axis hands its offset to the next one as it leaves the rect, and a slot on that signal may
+    // delete the plot, and this rect with it. Delivered at the end, the new offset waits until this
+    // axis is gone, as it does when the rect's removeAxis does the deletion.
+    const QCPEmissionScope scope(mParentPlot);
     // The rect is the owner the axis leaves below, and a slot the detach runs may delete it: hold it
     // guarded from before the first slot, so the step below asks whether it is still there.
     const QPointer<QCPAxisRect> rect(axisRectRaw());
@@ -1490,6 +1494,7 @@ void QCPAxis::setOffset(int offset)
 {
     if (offset == mAxisPainter->offset)
         return;
+    const QCPEmissionScope scope(mParentPlot);
     mAxisPainter->offset = offset;
     markAppearanceDirty();
     qcpEmit(this, mParentPlot, &QCPAxis::offsetChanged, mAxisPainter->offset);

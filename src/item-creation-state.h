@@ -36,8 +36,8 @@ private:
     QCustomPlot* mPlot;
     State mState = Idle;
     QPointer<QCPItem> mCurrentItem;
-    QCPAxis* mKeyAxis = nullptr;
-    QCPAxis* mValueAxis = nullptr;
+    QPointer<QCPAxis> mKeyAxis;
+    QPointer<QCPAxis> mValueAxis;
     double mAnchorKey = 0;
     double mAnchorValue = 0;
 
@@ -46,7 +46,7 @@ private:
     void cancelItem();
     void updateItemPosition(const QPointF& pixelPos);
     void drawBadge(QCPPainter* painter, const QRect& axisRectArea);
-    static void rebindPositions(QCPItem* item, QCPAxis* keyAxis,
+    static bool rebindPositions(QCPItem* item, QCPAxis* keyAxis,
                                 QCPAxis* valueAxis, QCPAxisRect* axisRect);
     [[nodiscard]] QCPAxisRect* axisRectAt(const QPointF& pos) const;
 };

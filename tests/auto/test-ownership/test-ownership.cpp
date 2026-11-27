@@ -13,6 +13,24 @@ void countMisuse(const char* where, const char* what)
 {
     ++gMisuses;
 }
+
+//! Connects \a item's \a signal to a slot that takes it out of \a plot, then runs \a set. A setter
+//! that reads the item after its emission would touch it once the slot returned.
+template <typename Item, typename Signal, typename Setter>
+bool aSlotTakesTheItemOut(QCustomPlot* plot, Item* item, Signal signal, Setter&& set)
+{
+    const QPointer<Item> itemGuard(item);
+    QObject::connect(item, signal, plot,
+                     [plot, item] { plot->removeItem(QCPHandle<QCPItem>(item)); });
+    set();
+    return itemGuard.isNull() && plot->itemCount() == 0;
+}
+
+template <typename Item, typename Setter>
+bool aChangedSlotTakesTheItemOut(QCustomPlot* plot, Item* item, Setter&& set)
+{
+    return aSlotTakesTheItemOut(plot, item, &QCPItem::changed, std::forward<Setter>(set));
+}
 } // namespace
 
 void TestOwnership::init()
@@ -1453,4 +1471,90 @@ void TestOwnership::aLooseColourScaleDiesWhileThePlotIsWhole()
 
     QVERIFY(died);
     QVERIFY2(plotWhole, "the scale's axis died after ~QCustomPlot, during ~QWidget");
+}
+
+// A setter that emits changed() and then goes on reading its item is reading a deleted object when
+// the changed() slot takes the item out. Each item class gets the same slot: the setter must return
+// with nothing left to read, and the plot keeps drawing.
+void TestOwnership::aSetterSurvivesASlotThatTakesTheItemOut()
+{
+    {
+        auto line = mPlot->add<QCPItemLine>();
+        QVERIFY(aChangedSlotTakesTheItemOut(mPlot, line.get(), [&] { line->setSelected(true); }));
+    }
+    {
+        auto line = mPlot->add<QCPItemLine>();
+        QVERIFY(aChangedSlotTakesTheItemOut(
+            mPlot, line.get(), [&] { line->start->setType(QCPItemPosition::ptAbsolute); }));
+    }
+    {
+        auto line = mPlot->add<QCPItemLine>();
+        QVERIFY(aChangedSlotTakesTheItemOut(mPlot, line.get(),
+                                            [&] { line->setHead(QCPLineEnding(QCPLineEnding::esSpikeArrow)); }));
+    }
+    {
+        auto straight = mPlot->add<QCPItemStraightLine>();
+        QVERIFY(aChangedSlotTakesTheItemOut(mPlot, straight.get(),
+                                            [&] { straight->setPen(QPen(Qt::red)); }));
+    }
+    {
+        auto text = mPlot->add<QCPItemText>();
+        QVERIFY(aChangedSlotTakesTheItemOut(mPlot, text.get(),
+                                            [&] { text->setText(QStringLiteral("x")); }));
+    }
+    {
+        auto rect = mPlot->add<QCPItemRect>();
+        QVERIFY(aChangedSlotTakesTheItemOut(mPlot, rect.get(),
+                                            [&] { rect->setBrush(QBrush(Qt::blue)); }));
+    }
+    {
+        auto ellipse = mPlot->add<QCPItemEllipse>();
+        QVERIFY(aChangedSlotTakesTheItemOut(mPlot, ellipse.get(),
+                                            [&] { ellipse->setBrush(QBrush(Qt::blue)); }));
+    }
+    {
+        auto curve = mPlot->add<QCPItemCurve>();
+        QVERIFY(aChangedSlotTakesTheItemOut(mPlot, curve.get(),
+                                            [&] { curve->setTail(QCPLineEnding(QCPLineEnding::esDisc)); }));
+    }
+    {
+        auto annotation = mPlot->add<QCPItemAnnotation>();
+        QVERIFY(aChangedSlotTakesTheItemOut(
+            mPlot, annotation.get(), [&] { annotation->setText(QStringLiteral("x")); }));
+    }
+    {
+        auto bracket = mPlot->add<QCPItemBracket>();
+        QVERIFY(aChangedSlotTakesTheItemOut(
+            mPlot, bracket.get(), [&] { bracket->setStyle(QCPItemBracket::bsCurly); }));
+    }
+    {
+        auto tracer = mPlot->add<QCPItemTracer>();
+        QVERIFY(aChangedSlotTakesTheItemOut(mPlot, tracer.get(), [&] { tracer->setSize(12); }));
+    }
+    {
+        auto pixmap = mPlot->add<QCPItemPixmap>();
+        QVERIFY(aChangedSlotTakesTheItemOut(mPlot, pixmap.get(), [&] { pixmap->setScaled(true); }));
+    }
+    {
+        auto zoom = mPlot->add<QCPItemZoomIndicator>();
+        QVERIFY(aChangedSlotTakesTheItemOut(mPlot, zoom.get(),
+                                            [&] { zoom->setBrush(QBrush(Qt::blue)); }));
+    }
+    {
+        auto rich = mPlot->add<QCPItemRichText>();
+        QVERIFY(aChangedSlotTakesTheItemOut(
+            mPlot, rich.get(), [&] { rich->setHtml(QStringLiteral("<b>x</b>")); }));
+    }
+    {
+        auto span = mPlot->add<QCPItemSpan>(Qt::Vertical);
+        QVERIFY(aSlotTakesTheItemOut(mPlot, span.get(), &QCPItemSpan::rangeChanged,
+                                     [&] { span->setRange(QCPRange(2, 3)); }));
+    }
+    {
+        auto rspan = mPlot->add<QCPItemRSpan>();
+        QVERIFY(aSlotTakesTheItemOut(mPlot, rspan.get(), &QCPItemRSpan::keyRangeChanged,
+                                     [&] { rspan->setKeyRange(QCPRange(2, 3)); }));
+    }
+    QCOMPARE(gMisuses, 0);
+    draw();
 }

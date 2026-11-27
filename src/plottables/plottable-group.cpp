@@ -87,6 +87,7 @@ QCPPlottableGroup::~QCPPlottableGroup()
 
 void QCPPlottableGroup::setName(const QString& name)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (name == mName)
         return;
     markRowDirty(); // the only surface a group draws: its legend row

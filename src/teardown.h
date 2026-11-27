@@ -159,6 +159,16 @@ template <typename T>
     return pointer && pointer->isBeingDestroyed() ? nullptr : pointer;
 }
 
+//! Deletes \a pointer unless its object has already begun to go: a destructor runs once, so a
+//! second delete would pull the same object down over itself. The one spelling of that deletion: a
+//! caller that hands an object back while it tears down asks this, not its own check.
+template <typename T>
+void deleteUnlessDying(T* pointer)
+{
+    if (pointer && !pointer->isBeingDestroyed())
+        delete pointer;
+}
+
 //! Whether \a owner has declared the parts it hands out gone. The one spelling of that question: a
 //! part handle asks it before reading anything from the owner, so no downcast lands on a half-torn
 //! object. The level asked is the handle's own owner type, which is the class the part belongs to.

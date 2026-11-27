@@ -196,6 +196,7 @@ QCPItemText::~QCPItemText() { }
 */
 void QCPItemText::setColor(const QColor& color)
 {
+    const QCPEmissionScope scope(mParentPlot);
     const QColor drawnBefore = this->color();
     mColor = color.isValid() ? std::optional<QColor>(color) : std::nullopt;
     if (this->color() == drawnBefore)
@@ -210,6 +211,7 @@ void QCPItemText::setColor(const QColor& color)
 */
 void QCPItemText::setSelectedColor(const QColor& color)
 {
+    const QCPEmissionScope scope(mParentPlot);
     const QColor drawnBefore = selectedColor();
     mSelectedColor = color.isValid() ? std::optional<QColor>(color) : std::nullopt;
     if (selectedColor() == drawnBefore)
@@ -253,6 +255,7 @@ QColor QCPItemText::selectedColor() const
 */
 void QCPItemText::setPen(const QPen& pen)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (pen == mPen)
         return;
     update();
@@ -268,6 +271,7 @@ void QCPItemText::setPen(const QPen& pen)
 */
 void QCPItemText::setSelectedPen(const QPen& pen)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (pen == mSelectedPen)
         return;
     update();
@@ -283,6 +287,7 @@ void QCPItemText::setSelectedPen(const QPen& pen)
 */
 void QCPItemText::setBrush(const QBrush& brush)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (brush == mBrush)
         return;
     update();
@@ -298,6 +303,7 @@ void QCPItemText::setBrush(const QBrush& brush)
 */
 void QCPItemText::setSelectedBrush(const QBrush& brush)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (brush == mSelectedBrush)
         return;
     update();
@@ -312,6 +318,7 @@ void QCPItemText::setSelectedBrush(const QBrush& brush)
 */
 void QCPItemText::setFont(const QFont& font)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (font == mFont)
         return;
     update();
@@ -326,6 +333,7 @@ void QCPItemText::setFont(const QFont& font)
 */
 void QCPItemText::setSelectedFont(const QFont& font)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (font == mSelectedFont)
         return;
     update();
@@ -341,6 +349,7 @@ void QCPItemText::setSelectedFont(const QFont& font)
 */
 void QCPItemText::setText(const QString& text)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (text == mText)
         return;
     update();
@@ -362,6 +371,7 @@ void QCPItemText::setText(const QString& text)
 */
 void QCPItemText::setPositionAlignment(Qt::Alignment alignment)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (alignment == mPositionAlignment)
         return;
     update();
@@ -375,6 +385,7 @@ void QCPItemText::setPositionAlignment(Qt::Alignment alignment)
 */
 void QCPItemText::setTextAlignment(Qt::Alignment alignment)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (alignment == mTextAlignment)
         return;
     update();
@@ -388,6 +399,7 @@ void QCPItemText::setTextAlignment(Qt::Alignment alignment)
 */
 void QCPItemText::setRotation(double degrees)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (degrees == mRotation)
         return;
     update();
@@ -401,6 +413,7 @@ void QCPItemText::setRotation(double degrees)
 */
 void QCPItemText::setPadding(const QMargins& padding)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (padding == mPadding)
         return;
     update();
@@ -416,6 +429,7 @@ void QCPItemText::setPadding(const QMargins& padding)
 */
 void QCPItemText::setMathText(bool mathText)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mathText == mMathText)
         return;
     update();

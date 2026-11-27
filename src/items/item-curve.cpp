@@ -108,6 +108,7 @@ QCPItemCurve::~QCPItemCurve() { }
 */
 void QCPItemCurve::setPen(const QPen& pen)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (pen == mPen)
         return;
     update();
@@ -122,6 +123,7 @@ void QCPItemCurve::setPen(const QPen& pen)
 */
 void QCPItemCurve::setSelectedPen(const QPen& pen)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (pen == mSelectedPen)
         return;
     update();
@@ -139,6 +141,7 @@ void QCPItemCurve::setSelectedPen(const QPen& pen)
 */
 void QCPItemCurve::setHead(const QCPLineEnding& head)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mHead == head)
         return;
     update();
@@ -156,6 +159,7 @@ void QCPItemCurve::setHead(const QCPLineEnding& head)
 */
 void QCPItemCurve::setTail(const QCPLineEnding& tail)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mTail == tail)
         return;
     update();

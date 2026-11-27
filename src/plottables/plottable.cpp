@@ -774,6 +774,7 @@ void QCPPlottable::markLegendRows(QCPLayoutElement* element, QCPPlottable* plott
 
 void QCPPlottable::setName(const QString& name)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (name == mName)
         return;
     if (mParentPlot) // an orphan plottable has no legend to mark, but still has a name
@@ -790,6 +791,7 @@ void QCPPlottable::setName(const QString& name)
 */
 void QCPPlottable::setAntialiasedFill(bool enabled)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mAntialiasedFill == enabled)
         return;
     update();
@@ -805,6 +807,7 @@ void QCPPlottable::setAntialiasedFill(bool enabled)
 */
 void QCPPlottable::setAntialiasedScatters(bool enabled)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mAntialiasedScatters == enabled)
         return;
     update();
@@ -823,6 +826,7 @@ void QCPPlottable::setAntialiasedScatters(bool enabled)
 */
 void QCPPlottable::setPen(const QPen& pen)
 {
+    const QCPEmissionScope scope(mParentPlot);
     mPenThemed = false; // a colour named here is the plottable's own, even one it already shows
     if (mPen == pen)
         return;
@@ -842,6 +846,7 @@ void QCPPlottable::setPen(const QPen& pen)
 */
 void QCPPlottable::setBrush(const QBrush& brush)
 {
+    const QCPEmissionScope scope(mParentPlot);
     mBrushThemed = false; // as with the pen: naming a brush claims it
     if (mBrush == brush)
         return;
@@ -1209,6 +1214,7 @@ QCPSelectionDecoratorOps QCPPlottable::selectionDecorator() const
 */
 void QCPPlottable::setSelectionDecorator(std::unique_ptr<QCPSelectionDecorator> decorator)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (decorator && !decorator->registerWithPlottable(this))
     {
         decorator.release(); // it already watches another plottable, which keeps it

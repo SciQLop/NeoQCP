@@ -113,6 +113,7 @@ QCPItemLine::~QCPItemLine() { }
 */
 void QCPItemLine::setPen(const QPen& pen)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (pen == mPen)
         return;
     update();
@@ -127,6 +128,7 @@ void QCPItemLine::setPen(const QPen& pen)
 */
 void QCPItemLine::setSelectedPen(const QPen& pen)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (pen == mSelectedPen)
         return;
     update();
@@ -144,6 +146,7 @@ void QCPItemLine::setSelectedPen(const QPen& pen)
 */
 void QCPItemLine::setHead(const QCPLineEnding& head)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mHead == head)
         return;
     update();
@@ -161,6 +164,7 @@ void QCPItemLine::setHead(const QCPLineEnding& head)
 */
 void QCPItemLine::setTail(const QCPLineEnding& tail)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mTail == tail)
         return;
     update();

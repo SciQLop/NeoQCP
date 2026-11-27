@@ -106,6 +106,7 @@ void QCPLine::setComponentPens(const QList<QPen>& pens)
 // another pen since the last call (setComponentPens, setComponentColors, component(i).pen).
 void QCPLine::setPen(const QPen& pen)
 {
+    const QCPEmissionScope scope(mParentPlot);
     // An equal pen everywhere draws nothing new (2.x's setPen did not repaint either).
     const QPen selected = defaultSelectedPen(pen);
     if (mExplicitPen == pen
@@ -132,6 +133,7 @@ void QCPLine::setPen(const QPen& pen)
 // fill since the last call.
 void QCPLine::setBrush(const QBrush& brush)
 {
+    const QCPEmissionScope scope(mParentPlot);
     mBrushThemed = false; // a fill named here is the plottable's own, even one it already shows
     // brush() is mBrush: re-filling components that drifted repaints without a brushChanged.
     const bool brushMoved = mBrush != brush;
@@ -151,6 +153,7 @@ void QCPLine::setBrush(const QBrush& brush)
 */
 void QCPLine::setPenWidth(QCP::PixelLength width)
 {
+    const QCPEmissionScope scope(mParentPlot);
     QCP_CHECK_OR_RETURN(std::isfinite(width.px) && width.px >= 0.0, "a pen width is zero or more");
     const bool penMoved = mPen.widthF() != width.px;
     mPen.setWidthF(width.px);
@@ -205,6 +208,7 @@ void QCPLine::applyRememberedStyle(int index)
 
 void QCPLine::setComponentInLegend(int index, bool inLegend)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (index < 0 || index >= mComponents.size())
         return;
     const bool hidden = mComponents[index].hiddenByErrorBars;
@@ -230,6 +234,7 @@ QVector<int> QCPLine::legendComponents() const
 
 void QCPLine::setComponentVisible(int index, bool visible)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (index < 0 || index >= mComponents.size() || mComponents[index].visible == visible)
         return;
     mComponents[index].visible = visible;
@@ -239,6 +244,7 @@ void QCPLine::setComponentVisible(int index, bool visible)
 
 void QCPLine::setLineStyle(LineStyle style)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (!acceptsLineStyle(style))
         return;
     // mLineStyle alone is not enough: a component may have been given its own style since.
@@ -297,6 +303,7 @@ void QCPLine::scatterStyleMoved(const QCPScatterStyle& before)
 
 void QCPLine::setScatterSkip(int skip)
 {
+    const QCPEmissionScope scope(mParentPlot);
     skip = qMax(0, skip);
     if (skip == mScatterSkip)
         return;

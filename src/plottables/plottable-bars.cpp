@@ -145,6 +145,7 @@ QCPBarsGroup::~QCPBarsGroup()
 */
 void QCPBarsGroup::setSpacingType(SpacingType spacingType)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mSpacingType == spacingType)
         return;
     for (QCPBars* bar : bars())
@@ -162,6 +163,7 @@ void QCPBarsGroup::setSpacingType(SpacingType spacingType)
 */
 void QCPBarsGroup::setSpacing(double spacing)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mSpacing == spacing)
         return;
     for (QCPBars* bar : bars())
@@ -683,6 +685,7 @@ void QCPBars::setData(const QVector<double>& keys, const QVector<double>& values
 */
 void QCPBars::setWidth(double width)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mWidth == width)
         return;
     update();
@@ -701,6 +704,7 @@ void QCPBars::setWidth(double width)
 */
 void QCPBars::setWidthType(QCPBars::WidthType widthType)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mWidthType == widthType)
         return;
     update();
@@ -717,6 +721,7 @@ void QCPBars::setWidthType(QCPBars::WidthType widthType)
 */
 void QCPBars::setBarsGroup(const QCPHandle<QCPBarsGroup>& barsGroup)
 {
+    const QCPEmissionScope scope(mParentPlot);
     const auto read = barsGroup.read(nullptr, "the bars group handle is dead");
     if (read.refused())
         return;
@@ -765,6 +770,7 @@ void QCPBars::setBarsGroup(const QCPHandle<QCPBarsGroup>& barsGroup)
 */
 void QCPBars::setBaseValue(double baseValue)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mBaseValue == baseValue)
         return;
     update();
@@ -779,6 +785,7 @@ void QCPBars::setBaseValue(double baseValue)
 */
 void QCPBars::setStackingGap(double pixels)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mStackingGap == pixels)
         return;
     update();

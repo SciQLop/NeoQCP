@@ -1306,6 +1306,118 @@ def dying_self_test():
     return failed + dying_structure_checks()
 
 
+EMISSION_SELF_TEST = (
+    (
+        "void QCPFoo::setBar(int bar)\n{\n"
+        "    const QCPEmissionScope scope(mParentPlot);\n"
+        "    mBar = bar;\n"
+        "    qcpEmit(this, mParentPlot, &QCPFoo::barChanged, mBar);\n}\n",
+        0,
+    ),
+    (
+        "void QCPFoo::setBar(int bar)\n{\n"
+        "    mBar = bar;\n"
+        "    qcpEmit(this, mParentPlot, &QCPFoo::barChanged, mBar);\n}\n",
+        1,
+    ),
+    (
+        "void QCPFoo::setBar(int bar)\n{\n"
+        "    mBar = bar;\n"
+        "    Q_EMIT barChanged(mBar);\n}\n",
+        1,
+    ),
+    (
+        # update() only invalidates the paint buffer: it delivers no signal and runs no user code.
+        "void QCPFoo::setBar(int bar)\n{\n    mBar = bar;\n    update();\n}\n",
+        0,
+    ),
+    (
+        "void QCPFoo::barChangedLater()\n{\n    qcpEmit(this, mParentPlot, &QCPFoo::x);\n}\n",
+        0,
+    ),
+    (
+        "void QCPFoo::setBar(int bar)\n{\n    if (bar == mBar)\n        return;\n"
+        "    mBar = bar;\n    qcpEmit(this, mParentPlot, &QCPFoo::barChanged, mBar);\n}\n",
+        1,
+    ),
+)
+
+EMISSION_ROOTS = ("src/items", "src/plottables", "src/datasource")
+EMISSION_ALLOWED = {
+    ("src/datasource/async-pipeline.cpp", "startJob"): "busyChanged is its last statement, and "
+    "every call site returns at once",
+}
+
+
+def functions_defining(text):
+    """(name, first line, body text) of every function defined at file scope in \a text."""
+    lines = text.splitlines()
+    before = []
+    after = []
+    depth = 0
+    for line in lines:
+        before.append(depth)
+        if not line.lstrip().startswith(("//", "*", "/*", "#")):
+            depth += line.count("{") - line.count("}")
+        after.append(depth)
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        match = re.match(r"^[A-Za-z_][\w:<>,&\* ]*?([A-Za-z_]\w*(?:::~?[A-Za-z_]\w*)?)\s*\(", line)
+        if (
+            before[index] == 0
+            and match
+            and ";" not in line
+            and not line.startswith((" ", "\t", "}", "//", "#"))
+        ):
+            brace = index
+            while brace < len(lines) and after[brace] == 0 and "{" not in lines[brace]:
+                brace += 1
+            if brace < len(lines) and "{" in lines[brace] and after[brace] > 0:
+                end = brace
+                while end < len(lines) and after[end] > 0:
+                    end += 1
+                yield match.group(1).split("::")[-1], index + 1, "\n".join(lines[index : end + 1])
+                index = end + 1
+                continue
+        index += 1
+
+
+def emission_findings_of_text(relative, text):
+    found = []
+    for name, number, body in functions_defining(text):
+        if not re.match(r"set[A-Z_]", name) or "QCPEmissionScope" in body:
+            continue
+        if not re.search(r"\b(qcpEmit\w*\s*\(|Q_EMIT\b)", body):
+            continue
+        if (relative, name) in EMISSION_ALLOWED:
+            continue
+        found.append(
+            f"{relative}:{number}: {name} delivers a signal without opening a QCPEmissionScope "
+            f"first: the slot runs before the setter is done with this object"
+        )
+    return found
+
+
+def emission_findings(root):
+    found = []
+    for directory in EMISSION_ROOTS:
+        for path in sorted((root / directory).rglob("*.cpp")):
+            found += emission_findings_of_text(path.relative_to(root).as_posix(), path.read_text())
+    return found
+
+
+def emission_self_test():
+    failed = []
+    for snippet, expected in EMISSION_SELF_TEST:
+        got = len(emission_findings_of_text("src/plottables/a.cpp", snippet))
+        if got != expected:
+            failed.append(
+                f"{snippet.splitlines()[0]!r}: expected {expected} finding(s), got {got}"
+            )
+    return failed
+
+
 def sources(root):
     for name in ROOTS:
         for path in sorted((root / name).rglob("*")):
@@ -1418,6 +1530,7 @@ def self_test():
     failed += teardown_self_test()
     failed += dying_self_test()
     failed += handle_self_test()
+    failed += emission_self_test()
     print("\n".join(failed))
     checks = (
         len(SELF_TEST)
@@ -1427,6 +1540,7 @@ def self_test():
         + len(DYING_SELF_TEST)
         + DYING_STRUCTURE_CHECKS
         + len(HANDLE_SELF_TEST)
+        + len(EMISSION_SELF_TEST)
         + 2
     )
     print(f"{len(failed)} of {checks} self-test line(s) wrong")
@@ -1451,7 +1565,7 @@ def main(argv):
         print("\n".join(parts))
         print(f"{len(parts)} part-handle owner(s) without a parts-freed window")
         handles = hand_written_handle_findings(root)
-        handle_failures = handle_self_test()
+        handle_failures = handle_self_test() + emission_self_test()
         print("\n".join(handle_failures))
         print(f"{len(handle_failures)} of {len(HANDLE_SELF_TEST) + 2} handle self-test line(s) wrong")
         print("\n".join(handles))
@@ -1486,7 +1600,10 @@ def main(argv):
     handles = hand_written_handle_findings(root)
     print("\n".join(handles))
     print(f"{len(handles)} hand-written handle read(s) in src")
-    return 1 if found or teardown or dying or parts or handles else 0
+    emissions = emission_findings(root)
+    print("\n".join(emissions))
+    print(f"{len(emissions)} setter(s) that deliver without an emission scope")
+    return 1 if found or teardown or dying or parts or handles or emissions else 0
 
 
 if __name__ == "__main__":

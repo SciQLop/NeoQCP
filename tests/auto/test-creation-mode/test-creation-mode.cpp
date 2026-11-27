@@ -3,6 +3,7 @@
 #include "../../../src/item-creation-state.h"
 #include <QMouseEvent>
 #include <QKeyEvent>
+#include <QPointer>
 
 namespace {
 void sendMouseClick(QWidget* w, Qt::MouseButton button, Qt::KeyboardModifiers mods, const QPoint& pos)
@@ -438,4 +439,41 @@ void TestCreationMode::itemDeletedByAPressSlotIsNotAnnounced()
     QCOMPARE(presses, 2);
     QCOMPARE(mPlot->itemCount(), 0);
     QVERIFY2(announced.isEmpty(), "itemCreated announced an item a mousePress slot had deleted");
+}
+
+void TestCreationMode::aCreatorThatDeletesThePlotIsSurvived()
+{
+    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) {
+        delete p;
+        return nullptr;
+    });
+    mPlot->setCreationModeEnabled(true);
+    QPointer<QCustomPlot> alive(mPlot);
+
+    // Only the press: it deletes the plot, so there is no widget left to take the release.
+    const QPoint pos = mPlot->axisRect()->rect().center();
+    QMouseEvent press(QEvent::MouseButtonPress, pos, mPlot->mapToGlobal(pos), Qt::LeftButton,
+                      Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(mPlot, &press);
+
+    QVERIFY(alive.isNull());
+    mPlot = nullptr; // cleanup must not delete it again
+}
+
+void TestCreationMode::aPositionerThatDeletesTheItemIsSurvived()
+{
+    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Vertical); });
+    mPlot->setItemPositioner([](QCPItem* item, double, double, double, double) {
+        QCustomPlot* const plot = item->parentPlot().get();
+        plot->removeItem(QCPHandle<QCPItem>(item));
+    });
+    mPlot->setCreationModeEnabled(true);
+
+    const int y = mPlot->axisRect()->center().y();
+    sendMouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, QPoint(mPlot->xAxis->coordToPixel(2), y));
+    QCOMPARE(mPlot->itemCount(), 0);
+
+    sendMouseMove(mPlot, QPoint(mPlot->xAxis->coordToPixel(6), y));
+    sendMouseMove(mPlot, QPoint(mPlot->xAxis->coordToPixel(8), y));
+    QCOMPARE(mPlot->itemCount(), 0);
 }

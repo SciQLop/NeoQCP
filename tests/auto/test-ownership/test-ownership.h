@@ -31,6 +31,7 @@ private slots:
     void itemOrderAfterRemove();
     void layerOrderAfterMoves();
     void deleteParentAnchorItem();
+    void aSetterSurvivesASlotThatTakesTheItemOut();
 
     void deleteAxisLeavesRectAndShortcuts();
     void plottablesOfAnotherRectAfterAxisRemoval();

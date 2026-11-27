@@ -82,6 +82,7 @@ QCPItemStraightLine::~QCPItemStraightLine() { }
 */
 void QCPItemStraightLine::setPen(const QPen& pen)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (pen == mPen)
         return;
     update();
@@ -96,6 +97,7 @@ void QCPItemStraightLine::setPen(const QPen& pen)
 */
 void QCPItemStraightLine::setSelectedPen(const QPen& pen)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (pen == mSelectedPen)
         return;
     update();

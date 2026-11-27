@@ -295,6 +295,7 @@ void QCPHistogram::setNormalization(QCP::HistogramNormalization norm)
 
 void QCPHistogram::setStyle(Style style)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (style == mStyle)
         return;
     mStyle = style;
@@ -304,6 +305,7 @@ void QCPHistogram::setStyle(Style style)
 
 void QCPHistogram::setColumnColors(const QList<QColor>& colors)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (colors == mColors)
         return;
     mColors = colors;

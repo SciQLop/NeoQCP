@@ -61,6 +61,8 @@ private slots:
     void colorMapGradientSlotDeletingThePlot();
     void spanDragSlotDeletingThePlot();
     void selectionRectSlotDeletingThePlot();
+    void anActiveSelectionRectDeletedDirectlyRunsNoUserCode();
+    void aDirectlyDeletedAxisReportsTheOffsetAfterItIsGone();
     void groupMembersSlotDeletingThePlot();
     void overlayMessageSlotDeletingThePlot();
     void overlayCollapseSlotDeletingThePlot();

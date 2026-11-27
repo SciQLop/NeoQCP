@@ -231,7 +231,6 @@ protected:
     // reimplemented virtual methods:
     virtual QCPItemPosition* toQCPItemPosition() override { return this; }
 
-    [[nodiscard]] std::optional<QCPEmissionScope> signallingScope() const;
     [[nodiscard]] bool mayFollow(const QCPItemAnchor* parentAnchor) const;
     //! The one refusal check of setParentAnchor/X/Y: a report per misused call.
     [[nodiscard]] bool refusesParentAnchor(QCPItemAnchor* parentAnchor) const;

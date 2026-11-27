@@ -124,6 +124,7 @@ QCPItemRect::~QCPItemRect() { }
 */
 void QCPItemRect::setPen(const QPen& pen)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (pen == mPen)
         return;
     update();
@@ -138,6 +139,7 @@ void QCPItemRect::setPen(const QPen& pen)
 */
 void QCPItemRect::setSelectedPen(const QPen& pen)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (pen == mSelectedPen)
         return;
     update();
@@ -153,6 +155,7 @@ void QCPItemRect::setSelectedPen(const QPen& pen)
 */
 void QCPItemRect::setBrush(const QBrush& brush)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (brush == mBrush)
         return;
     update();
@@ -168,6 +171,7 @@ void QCPItemRect::setBrush(const QBrush& brush)
 */
 void QCPItemRect::setSelectedBrush(const QBrush& brush)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (brush == mSelectedBrush)
         return;
     update();

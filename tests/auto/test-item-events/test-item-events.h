@@ -24,6 +24,7 @@ private slots:
     void aNewPressReplacesTheGrabber();
     void aPressNothingAcceptsLeavesNoGrabber();
     void anItemDeletedInItsMoveHandler();
+    void anItemDeletedInItsPressHandler();
     void aPlotDeletedInAPressHandler();
     void anItemTakenByItsPressHandlerLosesTheGrab();
     void anItemTakenDuringTheDragLosesTheGrab();

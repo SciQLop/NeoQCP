@@ -418,6 +418,7 @@ QCPHandle<QCPArea> QCPItemPosition::area() const
 
 void QCPItemPosition::setSystem(const QCPHandle<QCPCoordinateSystem>& system)
 {
+    const QCPEmissionScope scope(mParentPlot);
     const auto read = system.read(nullptr, "the system handle is dead");
     if (read.refused())
         return;
@@ -471,6 +472,7 @@ bool QCPItemPosition::needsFrame() const
 
 void QCPItemPosition::setArea(const QCPHandle<QCPArea>& area)
 {
+    const QCPEmissionScope scope(mParentPlot);
     const auto read = area.read(nullptr, "the area handle is dead");
     if (read.refused())
         return;
@@ -518,8 +520,7 @@ void QCPItemPosition::setArea(const QCPHandle<QCPArea>& area)
 */
 void QCPItemPosition::setType(QCPItemPosition::PositionType type)
 {
-    // A span signals its range from each coordinate write: a slot may delete the item mid-call.
-    const auto scope = signallingScope();
+    const QCPEmissionScope scope(mParentPlot);
     // A framed position cannot retain through the per-slot setters: the first of the two calls sees
     // a mixed pair, and a mixed pair has no pixel under a frame that does not separate. Read the
     // pixel once, change both slots, place it once.
@@ -550,6 +551,7 @@ void QCPItemPosition::setType(QCPItemPosition::PositionType type)
 */
 void QCPItemPosition::setTypeX(QCPItemPosition::PositionType type)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mPositionTypeX != type)
     {
         if (mParentItem)
@@ -594,6 +596,7 @@ void QCPItemPosition::setTypeX(QCPItemPosition::PositionType type)
 */
 void QCPItemPosition::setTypeY(QCPItemPosition::PositionType type)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mPositionTypeY != type)
     {
         if (mParentItem)
@@ -680,8 +683,7 @@ bool QCPItemPosition::parentChainReachesThis(QCPItemAnchor* parent) const
 */
 void QCPItemPosition::setParentAnchor(QCPItemAnchor* parentAnchor, bool keepPixelPosition)
 {
-    // A span signals its range from each coordinate write: a slot may delete the item mid-call.
-    const auto scope = signallingScope();
+    const QCPEmissionScope scope(mParentPlot);
     // One check for both axes: a misused anchor is one mistake, not two.
     if (refusesParentAnchor(parentAnchor))
         return;
@@ -733,6 +735,7 @@ void QCPItemPosition::setParentAnchorX(QCPItemAnchor* parentAnchor, bool keepPix
 //! \internal The X half of \ref setParentAnchor, after the refusal check.
 void QCPItemPosition::setParentAnchorXUnchecked(QCPItemAnchor* parentAnchor, bool keepPixelPosition)
 {
+    const QCPEmissionScope scope(mParentPlot);
     // if previously no parent set and PosType is still ptPlotCoords, set to ptAbsolute:
     if (!mParentAnchorX && mPositionTypeX == ptPlotCoords)
         setTypeX(ptAbsolute);
@@ -786,6 +789,7 @@ void QCPItemPosition::setParentAnchorY(QCPItemAnchor* parentAnchor, bool keepPix
 //! \internal The Y half of \ref setParentAnchor, after the refusal check.
 void QCPItemPosition::setParentAnchorYUnchecked(QCPItemAnchor* parentAnchor, bool keepPixelPosition)
 {
+    const QCPEmissionScope scope(mParentPlot);
     // if previously no parent set and PosType is still ptPlotCoords, set to ptAbsolute:
     if (!mParentAnchorY && mPositionTypeY == ptPlotCoords)
         setTypeY(ptAbsolute);
@@ -853,20 +857,9 @@ bool QCPItemPosition::mayFollow(const QCPItemAnchor* parentAnchor) const
     return plot && parentAnchor->mParentItem->parentPlot().get() == plot;
 }
 
-/*! \internal
-
-  The scope a multi-step setter holds when its item signals from its positions (\ref
-  QCPItem::positionMoved), none otherwise.
-*/
-std::optional<QCPEmissionScope> QCPItemPosition::signallingScope() const
-{
-    if (mParentItem && mParentItem->mPositionsSignal)
-        return std::optional<QCPEmissionScope>(std::in_place, mParentPlot);
-    return std::nullopt;
-}
-
 void QCPItemPosition::setPixelOffset(const QCP::PixelOffset& offset)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (offset.dx == mPixelOffset.dx && offset.dy == mPixelOffset.dy)
         return;
     mPixelOffset = offset;
@@ -876,6 +869,7 @@ void QCPItemPosition::setPixelOffset(const QCP::PixelOffset& offset)
 
 void QCPItemPosition::setCoords(double key, double value)
 {
+    const QCPEmissionScope scope(mParentPlot);
     setPixelOffset(QCP::PixelOffset { }); // the coordinates speak for the data point alone
     if (key == mKey && value == mValue)
         return;
@@ -1046,6 +1040,7 @@ QPointF QCPItemPosition::pixelPosition() const
 void QCPItemPosition::setAxes(const QCPHandle<QCPAxis>& keyAxis,
                               const QCPHandle<QCPAxis>& valueAxis)
 {
+    const QCPEmissionScope scope(mParentPlot);
     const auto keyRead = keyAxis.read(nullptr, "the axis handle is dead");
     if (keyRead.refused())
         return;
@@ -1119,6 +1114,7 @@ void QCPItemPosition::setAxisRect(const QCPHandle<QCPAxisRect>& axisRect)
 */
 void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
 {
+    const QCPEmissionScope scope(mParentPlot);
     // A detached position has no viewport to invert into, and its pixel reads are (0, 0) by the
     // same rule: the write is inert until the item is placed (see pixelPosition()).
     if (!mParentPlot)
@@ -1316,8 +1312,7 @@ void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
 */
 void QCPItemPosition::set(const QCP::Position& position)
 {
-    // A span signals its range from each coordinate write: a slot may delete the item mid-call.
-    const auto scope = signallingScope();
+    const QCPEmissionScope scope(mParentPlot);
     if (const auto* data = std::get_if<QCP::Data>(&position))
     {
         detachFromParent();
@@ -1955,6 +1950,7 @@ QRectF QCPItem::dataRect() const
 */
 void QCPItem::setClipToAxisRect(bool clip)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mClipToAxisRect == clip)
         return;
     update();
@@ -2024,6 +2020,7 @@ void QCPItem::setClipArea(const QCPHandle<QCPArea>& area)
 */
 void QCPItem::setSelectable(QCP::SelectionType selectable)
 {
+    const QCPEmissionScope scope(mParentPlot);
     QCP_CHECK_OR_RETURN(selectable == QCP::stNone || selectable == QCP::stWhole,
                         "an item is either stNone or stWhole selectable");
     const bool selectableWhole = selectable == QCP::stWhole;
@@ -2051,6 +2048,7 @@ void QCPItem::setSelectable(QCP::SelectionType selectable)
 */
 void QCPItem::setSelected(bool selected)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mSelected == selected)
         return;
     update();

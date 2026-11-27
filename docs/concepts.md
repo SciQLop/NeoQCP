@@ -239,6 +239,10 @@ Use `rpQueuedReplot` in code that may run many times per event: slots connected 
 
 The plot replots by itself on resize, and when the user drags, zooms or selects.
 It emits `beforeReplot()`, `afterLayout()` and `afterReplot()` around each replot.
+
+A slot may delete anything it likes, the plot included.
+The one exception is code that runs inside a paint, layout or mapping virtual: `draw()`, `drawLegendIcon()`, a ticker, a label renderer, an axis link's `forward()` or `inverse()`.
+Those run while the plot is walking the objects they read, so a slot they reach must not delete or add plot objects, exactly as a Qt slot must not delete a widget from inside `paintEvent()`.
 `replotTime()` returns how long the last one took, in milliseconds.
 {doc}`performance` explains what makes a replot cheap or expensive.
 

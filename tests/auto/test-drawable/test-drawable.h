@@ -21,6 +21,7 @@ private slots:
     void itemTextMeasuresOnceForItsQueries();
     void contentChangedInsideDrawIsAMisuse();
     void contentChangedInsideLegendIconIsAMisuse();
+    void anIconHoldingAnAnchorIsRemadeWhenItsItemGoes();
     void recordingFromInsideDrawIsAMisuse();
     void missingAxisHidesWithAMessage();
 

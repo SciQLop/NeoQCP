@@ -258,6 +258,27 @@ private:
     [[nodiscard]] bool recordingIsStale(const QCPDrawable& object, const QCPDrawnView& view,
                                        const QCPDrawFrame* known = nullptr) const;
 
+    //! The facts one of an object's recordings read when it was made: the generation it was made in,
+    //! the data behind it, and the view and item epochs it followed.
+    struct RecordedFacts
+    {
+        quint64 generation = 0;
+        quint64 epoch = 0;
+        quint64 itemsEpoch = 0;
+        quint64 dependency = 0;
+        const void* source = nullptr;
+        bool viewDependent = false;
+        bool anchorDependent = false;
+        bool recorded = false;
+    };
+
+    //! Whether a recording made at \a recorded still answers what the object reads now. The one
+    //! spelling of that question: the frame's recording and the legend icon ask it both, or an icon
+    //! would keep an anchor whose item is gone while the frame recording lets go of it.
+    [[nodiscard]] static bool factsAreStale(const RecordedFacts& recorded, quint64 generation,
+                                            quint64 epoch, quint64 itemsEpoch, quint64 dependency,
+                                            const void* source);
+
     //! True when \a recorded is the transform of the frame \a view describes, without building it when
     //! the caller hands over the frame it already has.
     static bool frameTransformMatches(const QCPDrawnView& view, const QCPDrawFrame* known,

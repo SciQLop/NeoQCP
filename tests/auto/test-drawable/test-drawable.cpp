@@ -495,6 +495,43 @@ public:
             std::initializer_list<QPointF> { { 1, 1 }, { 9, 9 } });
 };
 
+//! An icon that holds an item's anchor: the item may be removed, and the icon must not replay the
+//! anchor it held.
+class AnchoredIcon : public QCPPlottable
+{
+public:
+    AnchoredIcon() : QCPPlottable() { }
+
+    using QCPPlottable::drawLegendIcon; // the painter overload stays reachable
+
+    void draw(QCPDrawContext& context) const override
+    {
+        context.polyline(mLine, QPen(Qt::black, 2));
+    }
+
+    void drawLegendIcon(QCPDrawContext& context) const override
+    {
+        ++iconCalls;
+        QCPTextStyle style;
+        style.color = QColor(Qt::black);
+        if (anchorOwner && anchor)
+            context.text(QCP::AnchorOffset { anchor, QCP::PixelOffset { 2, 2 } },
+                         QStringLiteral("W"), style);
+        else
+            context.text(QCP::Data { 5, 5 }, QStringLiteral("W"), style);
+    }
+
+    //! The adapter's old virtual, which the core's icon path hangs off.
+    void paintIcon(QCPPainter* painter, const QRectF& rect) const { drawLegendIcon(painter, rect); }
+
+    mutable int iconCalls = 0;
+    QPointer<QCPItem> anchorOwner;
+    QCPItemAnchor* anchor = nullptr;
+    std::shared_ptr<const std::vector<QPointF>> mLine
+        = std::make_shared<const std::vector<QPointF>>(
+            std::initializer_list<QPointF> { { 1, 1 }, { 9, 9 } });
+};
+
 //! A plottable with nothing but a recording: the base answers every old virtual from it.
 class BareLine : public QCPPlottable1D<QCPGraphData>
 {
@@ -856,6 +893,29 @@ void TestDrawable::contentChangedInsideLegendIconIsAMisuse()
 
     f.plot->replot(); // a bumped generation would re-record the screen list too
     QCOMPARE(line->drawCalls, 1);
+}
+
+// An icon that holds an item's anchor is remade once that item is removed: replaying the recording
+// would read the anchor through a freed position.
+void TestDrawable::anIconHoldingAnAnchorIsRemadeWhenItsItemGoes()
+{
+    Fixture f;
+    auto* line = f.plot->add<AnchoredIcon>().get();
+    auto* item = f.plot->add<QCPItemText>().get();
+    line->anchorOwner = item;
+    line->anchor = item->position;
+
+    QImage image(100, 50, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::white);
+    QCPPainter painter(&image);
+    line->paintIcon(&painter, QRectF(0, 0, 100, 50));
+    QCOMPARE(line->iconCalls, 1);
+
+    f.plot->removeItem(QCPHandle<QCPItem>(item));
+    line->paintIcon(&painter, QRectF(0, 0, 100, 50));
+    QCOMPARE(line->iconCalls, 2); // remade, not replayed with the anchor that is gone
+    painter.end();
+    QCOMPARE(gMisuseCount, 0);
 }
 
 void TestDrawable::recordingFromInsideDrawIsAMisuse()

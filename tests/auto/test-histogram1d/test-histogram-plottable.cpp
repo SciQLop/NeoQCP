@@ -152,6 +152,25 @@ void TestHistogramPlottable::binsInTheBackground()
 
 
 // The bins follow the key axis scale: no histogram-specific scale setting.
+// The rebinning setter starts a job, and the busy report reaches the slots inside it. A slot that
+// deletes the histogram must leave the rest of the setter nothing to touch.
+void TestHistogramPlottable::aBusySlotMayDeleteTheHistogramMidSetter()
+{
+    auto histogram = mPlot->add<QCPHistogram>();
+    histogram->setBins(4);
+    histogram->setDataSource(values({ 0, 1, 2, 3, 4 }));
+    QVERIFY(waitForResult(histogram.get())); // the first job's busy edge is over
+    const QPointer<QCPHistogram> guard(histogram.get());
+    connect(histogram.get(), &QCPPlottable::busyChanged, mPlot,
+            [histogram] { delete histogram.get(); });
+
+    histogram->setBins(8);
+
+    QVERIFY(guard.isNull());
+    QCOMPARE(mPlot->plottableCount(), 0);
+    QCOMPARE(gRefusals, 0);
+}
+
 void TestHistogramPlottable::binsFollowALogKeyAxis()
 {
     auto* h = mPlot->add<QCPHistogram>().get();

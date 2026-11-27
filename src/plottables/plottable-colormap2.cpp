@@ -437,6 +437,7 @@ void QCPColorMap2::contoursChanged()
 
 void QCPColorMap2::setContourLevels(const QVector<double>& levels)
 {
+    const QCPEmissionScope scope(mParentPlot);
     // Always applied: it also turns automatic levels off, which the levels alone do not show.
     const QVector<double> before = contourLevels();
     update();
@@ -449,6 +450,7 @@ void QCPColorMap2::setContourLevels(const QVector<double>& levels)
 
 void QCPColorMap2::setContourPen(const QPen& pen)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (pen == contourPen())
         return;
     update();
@@ -459,6 +461,7 @@ void QCPColorMap2::setContourPen(const QPen& pen)
 
 void QCPColorMap2::setContourLabelEnabled(bool enabled)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (enabled == mContours.labelsEnabled())
         return;
     update();
@@ -469,6 +472,7 @@ void QCPColorMap2::setContourLabelEnabled(bool enabled)
 
 void QCPColorMap2::setAutoContourLevels(int count)
 {
+    const QCPEmissionScope scope(mParentPlot);
     // Automatic levels drop the explicit ones.
     const QVector<double> before = contourLevels();
     update();

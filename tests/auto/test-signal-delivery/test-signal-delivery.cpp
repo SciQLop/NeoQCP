@@ -971,6 +971,77 @@ void TestSignalDelivery::selectionRectSlotDeletingThePlot()
     QVERIFY2(plottableSelections > 0, "the rect must reach the plottable before accepted returns");
 }
 
+// Deleting the rect while the user drags it must not run a beforeReplot slot from inside the
+// destructor: the plot only marks the layer stale and redraws it on the next turn.
+// An axis deleted straight, outside the rect's removeAxis, still passes its offset to the next one
+// on its side. That signal must wait until the axis is gone: its slot deletes the plot, which
+// deletes the rect, which would delete the axis again while its destructor runs.
+void TestSignalDelivery::aDirectlyDeletedAxisReportsTheOffsetAfterItIsGone()
+{
+    auto* plot = new QCustomPlot;
+    plot->resize(400, 300);
+    plot->addGraph()->setData(QVector<double>{0, 10}, QVector<double>{0, 10});
+    plot->xAxis->setOffset(9);
+    // A second axis on the same side is the one that inherits the offset of the first.
+    auto* second = plot->axisRect()->addAxis(QCPAxis::atBottom).get();
+    second->setOffset(2);
+
+    const QPointer<QCustomPlot> alive(plot);
+    int offsets = 0;
+    int inherited = -1;
+    connect(second, &QCPAxis::offsetChanged, plot,
+            [&offsets, &inherited, plot](int offset)
+            {
+                ++offsets;
+                inherited = offset;
+                delete plot;
+            });
+    delete plot->xAxis.get();
+
+    QVERIFY(!alive);
+    QCOMPARE(offsets, 1);
+    QCOMPARE(inherited, 9);
+}
+
+void TestSignalDelivery::anActiveSelectionRectDeletedDirectlyRunsNoUserCode()
+{
+    auto* plot = new QCustomPlot;
+    plot->resize(400, 300);
+    plot->addGraph()->setData(QVector<double>{0, 10}, QVector<double>{0, 10});
+    plot->xAxis->setRange(0, 10);
+    plot->yAxis->setRange(0, 10);
+    plot->setSelectionRectMode(QCP::srmSelect);
+    plot->replot();
+
+    QCPSelectionRect* const rect = plot->selectionRect().get();
+    QVERIFY(rect);
+    sendMouse(plot, QEvent::MouseButtonPress, pixelOf(*plot, 2, 8), Qt::LeftButton);
+    sendMouse(plot, QEvent::MouseMove, pixelOf(*plot, 7, 3), Qt::LeftButton);
+    QVERIFY(rect->isActive());
+
+    int replots = 0;
+    QCPSelectionRect* installed = nullptr;
+    connect(plot, &QCustomPlot::beforeReplot, plot,
+            [plot, &replots, &installed]
+            {
+                ++replots;
+                if (!installed)
+                {
+                    installed = new QCPSelectionRect(plot);
+                    plot->setSelectionRect(QCPHandle<QCPSelectionRect>(installed));
+                }
+            });
+    const QPointer<QCustomPlot> alive(plot);
+    delete rect; // the band of the ongoing drag, straight from the user
+    QCOMPARE(replots, 0); // and nothing of the user's ran inside that destructor
+    QVERIFY(alive);
+
+    QVERIFY(QTest::qWaitFor([&replots] { return replots > 0; }, 2000));
+    QCOMPARE(plot->selectionRect().get(), installed);
+    QVERIFY(!installed->isActive());
+    delete plot;
+}
+
 void TestSignalDelivery::overlayCollapseSlotDeletingThePlot()
 {
     auto* plot = new QCustomPlot;

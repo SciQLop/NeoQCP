@@ -378,6 +378,7 @@ struct QCPDrawnCore::State
     bool movesWithTheData = false;
     quint64 iconGeneration = 0;
     quint64 iconEpoch = 0;
+    quint64 iconItemsEpoch = 0;
     quint64 iconDependency = 0;
     const void* iconSource = nullptr;
     int recordings = 0;
@@ -649,6 +650,10 @@ bool QCPDrawnCore::recordingIsStale(const QCPDrawable& object, const QCPDrawnVie
         return true; // it has never recorded, so nothing it holds can be replayed
     const quint64 epoch = view.plot ? view.plot->viewEpoch() : 0;
     const quint64 itemsEpoch = view.plot ? view.plot->itemsEpoch() : 0;
+    const RecordedFacts recorded { mState->recordedGeneration, mState->recordedEpoch,
+                                   mState->recordedItemsEpoch, mState->recordedDependency,
+                                   mState->recordedSource, mState->viewDependent,
+                                   mState->anchorDependent, mState->recorded };
     // An everyFrame() recording reads something the object cannot declare, so it is rebuilt by each
     // frame - once: the frame's paint and the queries it makes see the recording it built.
     const bool everyFrame = mState->recording.everyFrame
@@ -668,15 +673,22 @@ bool QCPDrawnCore::recordingIsStale(const QCPDrawable& object, const QCPDrawnVie
         const QCPRange keys = view.keyAxis->range();
         return keys.lower < window.keys.lower || keys.upper > window.keys.upper;
     }();
-    return !mState->recorded || everyFrame || mState->recordedGeneration != mGeneration
-        || mState->recordedSource != object.dataSourceIdentity()
-        || mState->recordedDependency != object.dependencyRevision()
+    return everyFrame
+        || factsAreStale(recorded, mGeneration, epoch, itemsEpoch, object.dependencyRevision(),
+                         object.dataSourceIdentity())
         || (object.resolvesForTheExport() && mState->recordedExporting != view.exporting)
-        || (mState->viewDependent && mState->recordedEpoch != epoch)
-        || (mState->anchorDependent && mState->recordedItemsEpoch != itemsEpoch)
         || (mState->transformDependent
             && !frameTransformMatches(view, known, mState->recordedTransform))
         || windowStale;
+}
+
+bool QCPDrawnCore::factsAreStale(const RecordedFacts& recorded, quint64 generation, quint64 epoch,
+                                 quint64 itemsEpoch, quint64 dependency, const void* source)
+{
+    return !recorded.recorded || recorded.generation != generation
+        || recorded.source != source || recorded.dependency != dependency
+        || (recorded.viewDependent && recorded.epoch != epoch)
+        || (recorded.anchorDependent && recorded.itemsEpoch != itemsEpoch);
 }
 
 QPointF QCPDrawnCore::stallOffset(const QCPDrawable& object, const QCPDrawnView& view) const
@@ -1326,14 +1338,17 @@ void QCPDrawnCore::paintIcon(const QCPDrawable& object, QCPPainter& painter, con
 {
     ensureState();
     const quint64 epoch = view.plot ? view.plot->viewEpoch() : 0;
+    const quint64 itemsEpoch = view.plot ? view.plot->itemsEpoch() : 0;
     const void* source = object.dataSourceIdentity();
     const quint64 dependency = object.dependencyRevision();
     // The icon is a recording of its own, so it outlives a frame only when none of the facts it
-    // read changed: its generation, the data it reads, and the view epoch a theme reader needs.
-    const bool stale = !mState->iconRecorded || mState->iconGeneration != mGeneration
-        || mState->iconSource != source || mState->iconDependency != dependency
-        || (mState->icon.viewDependent && mState->iconEpoch != epoch);
-    if (stale)
+    // read changed: the generation, the data it reads, the view epoch a theme reader needs, and the
+    // item epoch an icon that holds an anchor needs - the item owning it may have been removed.
+    const RecordedFacts recorded { mState->iconGeneration, mState->iconEpoch,
+                                   mState->iconItemsEpoch, mState->iconDependency,
+                                   mState->iconSource, mState->icon.viewDependent,
+                                   mState->icon.anchorDependent, mState->iconRecorded };
+    if (factsAreStale(recorded, mGeneration, epoch, itemsEpoch, dependency, source))
     {
         // An icon records through the same door, into a list of its own: the axes only feed the
         // context's unused frame, so an object outside a plot still gets its icon.
@@ -1343,6 +1358,7 @@ void QCPDrawnCore::paintIcon(const QCPDrawable& object, QCPPainter& painter, con
         mState->icon = context.drawList();
         mState->iconGeneration = mGeneration;
         mState->iconEpoch = epoch;
+        mState->iconItemsEpoch = itemsEpoch;
         mState->iconSource = source;
         mState->iconDependency = dependency;
         mState->iconRecorded = true;

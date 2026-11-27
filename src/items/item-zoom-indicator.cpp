@@ -108,6 +108,7 @@ QCPItemZoomIndicator::~QCPItemZoomIndicator() { }
 */
 void QCPItemZoomIndicator::setPen(const QPen& pen)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (pen == mPen)
         return;
     update();
@@ -120,6 +121,7 @@ void QCPItemZoomIndicator::setPen(const QPen& pen)
 */
 void QCPItemZoomIndicator::setBrush(const QBrush& brush)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (brush == mBrush)
         return;
     update();
@@ -136,6 +138,7 @@ void QCPItemZoomIndicator::setBrush(const QBrush& brush)
 */
 void QCPItemZoomIndicator::setInset(QCPHandle<QCPAxisRect> inset)
 {
+    const QCPEmissionScope scope(mParentPlot);
     const QCPAxisRect* frame = clipAxisRect().get();
     QCP_CHECK_OR_RETURN(!inset
                             || (frame && inset->parentPlot() == mParentPlot && inset->isInset()

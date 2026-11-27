@@ -69,16 +69,28 @@ bool QCPItemCreationState::handleMousePress(QMouseEvent* event)
         if (!mKeyAxis || !mValueAxis)
             return false;
 
-        mCurrentItem = creator(mPlot, mKeyAxis, mValueAxis);
+        // The creator is user code: it may delete the plot, and this state with it.
+        const QPointer<QCPItemCreationState> self(this);
+        QCPItem* const created = creator(mPlot, mKeyAxis, mValueAxis);
+        if (self.isNull())
+            return true;
+        mCurrentItem = created;
         if (!mCurrentItem)
             return false;
 
-        rebindPositions(mCurrentItem, mKeyAxis, mValueAxis, axisRect);
+        if (!rebindPositions(mCurrentItem, mKeyAxis, mValueAxis, axisRect))
+            return true;
+        if (self.isNull())
+            return true;
 
         const QCP::Data data = dataAt(mKeyAxis, mValueAxis, event->pos());
         mAnchorKey = data.x;
         mAnchorValue = data.y;
         applyPositioner(mAnchorKey, mAnchorValue);
+        if (self.isNull())
+            return true;
+        if (!mCurrentItem)
+            return true; // the positioner took the item out: nothing is left to draw
 
         mState = Drawing;
         mPlot->setCursor(Qt::CrossCursor);
@@ -100,7 +112,17 @@ bool QCPItemCreationState::handleMouseMove(QMouseEvent* event)
     if (mState != Drawing || !mCurrentItem)
         return false;
 
+    const QPointer<QCPItemCreationState> self(this);
     updateItemPosition(event->pos());
+    if (self.isNull())
+        return true; // the positioner deleted the plot, and this state with it
+    if (!mCurrentItem)
+    {
+        mState = Idle;
+        mKeyAxis = nullptr;
+        mValueAxis = nullptr;
+        return true;
+    }
     mPlot->replot(QCustomPlot::rpQueuedReplot);
     return true;
 }
@@ -135,7 +157,10 @@ void QCPItemCreationState::applyPositioner(double key, double value)
     // Default fallback: 2-position items (e.g. QCPItemLine)
     auto positions = mCurrentItem->positions();
     if (positions.size() == 2) {
+        const QPointer<QCPItem> alive(mCurrentItem);
         positions[0].setType(QCPItemPosition::ptPlotCoords).setCoords(mAnchorKey, mAnchorValue);
+        if (alive.isNull())
+            return;
         positions[1].setType(QCPItemPosition::ptPlotCoords).setCoords(key, value);
     }
 }
@@ -157,8 +182,11 @@ void QCPItemCreationState::commitItem()
 
 void QCPItemCreationState::cancelItem()
 {
+    const QPointer<QCPItemCreationState> self(this);
     if (mCurrentItem) {
         mPlot->removeItem(QCPHandle<QCPItem>(mCurrentItem));
+        if (self.isNull())
+            return; // a destroyed() slot deleted the plot, and this state with it
         mCurrentItem = nullptr;
     }
     mKeyAxis = nullptr;
@@ -178,15 +206,21 @@ void QCPItemCreationState::updateItemPosition(const QPointF& pixelPos)
     applyPositioner(data.x, data.y);
 }
 
-void QCPItemCreationState::rebindPositions(QCPItem* item, QCPAxis* keyAxis,
+bool QCPItemCreationState::rebindPositions(QCPItem* item, QCPAxis* keyAxis,
                                             QCPAxis* valueAxis, QCPAxisRect* axisRect)
 {
     const QCPHandle<QCPAxisRect> target(axisRect);
+    const QPointer<QCPItem> alive(item);
     for (auto pos : item->positions())
+    {
         pos.setAxes(QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis))
             .setAxisRect(target);
+        if (alive.isNull())
+            return false; // a slot took the item out under the loop
+    }
     // The item draws in that rect too: spans take their full height or width from the clip rect.
     item->setClipAxisRect(target);
+    return true;
 }
 
 QCPAxisRect* QCPItemCreationState::axisRectAt(const QPointF& pos) const

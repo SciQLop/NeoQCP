@@ -150,6 +150,7 @@ QCPItemEllipse::~QCPItemEllipse() { }
 */
 void QCPItemEllipse::setPen(const QPen& pen)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (pen == mPen)
         return;
     update();
@@ -164,6 +165,7 @@ void QCPItemEllipse::setPen(const QPen& pen)
 */
 void QCPItemEllipse::setSelectedPen(const QPen& pen)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (pen == mSelectedPen)
         return;
     update();
@@ -179,6 +181,7 @@ void QCPItemEllipse::setSelectedPen(const QPen& pen)
 */
 void QCPItemEllipse::setBrush(const QBrush& brush)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (brush == mBrush)
         return;
     update();
@@ -194,6 +197,7 @@ void QCPItemEllipse::setBrush(const QBrush& brush)
 */
 void QCPItemEllipse::setSelectedBrush(const QBrush& brush)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (brush == mSelectedBrush)
         return;
     update();

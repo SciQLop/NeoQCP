@@ -132,9 +132,10 @@ QCPSelectionRect::QCPSelectionRect(QCustomPlot* parentPlot)
 }
 
 // No canceled signal: a canceled slot would see this half-destroyed rect as the plot's current
-// one. Not silent for the plot: the layer replot may fall back to a full synchronous replot, which
-// runs beforeReplot/afterReplot slots. A null layer means the whole plot is being torn down: the
-// layers detach their children before they are deleted.
+// one. No replot either: a layer replot would fall back to a full synchronous one and run its
+// beforeReplot slots from inside this destructor. The layer only marks itself stale; the plot
+// redraws it on the next turn. A null layer means the whole plot is being torn down: the layers
+// detach their children before they are deleted.
 QCPSelectionRect::~QCPSelectionRect()
 {
     beginTeardown(this);
@@ -142,7 +143,7 @@ QCPSelectionRect::~QCPSelectionRect()
         return;
     mActive = false;
     if (QCPLayer* band = layer())
-        band->replot();
+        band->invalidatePaintBuffer();
 }
 
 /*!

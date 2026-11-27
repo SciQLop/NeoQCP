@@ -390,6 +390,23 @@ void TestItemEvents::anItemDeletedInItsMoveHandler()
     mPlot->replot();
 }
 
+void TestItemEvents::anItemDeletedInItsPressHandler()
+{
+    // The handler accepted the press by returning, and took the item out while the plot still holds
+    // it as the candidate to grab: nothing is grabbed, and the drag that follows reaches no item.
+    Probe* probe = mPlot->add<Probe>().get();
+    probe->onPress = [](Probe& self) { delete &self; };
+    mPlot->replot();
+
+    const QPoint from = mPlot->viewport().center();
+    sendMouse(mPlot, QEvent::MouseButtonPress, from, Qt::LeftButton);
+    QCOMPARE(mPlot->itemCount(), 0);
+
+    sendMouse(mPlot, QEvent::MouseMove, from + QPoint(10, 0), Qt::LeftButton);
+    sendMouse(mPlot, QEvent::MouseButtonRelease, from + QPoint(10, 0), Qt::NoButton);
+    mPlot->replot();
+}
+
 void TestItemEvents::aPlotDeletedInAPressHandler()
 {
     Probe* probe = mPlot->add<Probe>().get();

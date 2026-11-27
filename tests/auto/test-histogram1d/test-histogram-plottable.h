@@ -14,6 +14,7 @@ private slots:
     void cleanup();
 
     void binsInTheBackground();
+    void aBusySlotMayDeleteTheHistogramMidSetter();
     void binsFollowALogKeyAxis();
     void preBinnedNeedsNoPipeline();
     void preBinnedWithBadEdgesIsIgnored();

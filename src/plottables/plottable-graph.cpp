@@ -1181,6 +1181,7 @@ void QCPGraph::setColorValues(std::vector<double> values)
 
 void QCPGraph::setAdaptiveSampling(bool enabled)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mAdaptiveSampling == enabled)
         return;
     update();
@@ -1191,6 +1192,7 @@ void QCPGraph::setAdaptiveSampling(bool enabled)
 
 void QCPGraph::setGapThreshold(double threshold)
 {
+    const QCPEmissionScope scope(mParentPlot);
     if (mGapThreshold == threshold)
         return;
     update();

@@ -1485,7 +1485,7 @@ void QCustomPlot::setSelectionRectRaw(QCPSelectionRect* selectionRect)
     if (previous)
         previous->cancel();
     if (alive && previous && previous != mSelectionRect)
-        delete previous.data();
+        qcp::detail::deleteUnlessDying(previous.data());
     // A canceled slot that installed another rect signaled it itself.
     if (alive && mSelectionRect == selectionRect)
         qcpEmit(this, this, &QCustomPlot::selectionRectChanged, selectionRect);
@@ -4878,13 +4878,17 @@ void QCustomPlot::mousePressEvent(QMouseEvent* event)
         return;
     }
 
-    // Item creation intercept (highest priority)
+    // Item creation intercept (highest priority). The creator is user code: it may delete the plot.
     if (mCreationState)
     {
+        const QPointer<QCustomPlot> alive(this);
         bool creationActive = (mCreationState->state() == QCPItemCreationState::Drawing)
             || (mCreationModeEnabled && mItemCreator)
             || ((event->modifiers() & mCreationModifier) && mItemCreator);
-        if (creationActive && mCreationState->handleMousePress(event))
+        const bool creationHandled = creationActive && mCreationState->handleMousePress(event);
+        if (!alive)
+            return;
+        if (creationHandled)
         {
             event->accept();
             return;
@@ -4953,10 +4957,18 @@ void QCustomPlot::mouseMoveEvent(QMouseEvent* event)
         mMouseHasMoved = true; // moved too far from mouse press position, don't handle as click on
                                // mouse release
 
-    if (mCreationState && mCreationState->handleMouseMove(event))
+    // The positioner is user code: it may delete the plot.
+    if (mCreationState)
     {
-        event->accept();
-        return;
+        const QPointer<QCustomPlot> alive(this);
+        const bool creationHandled = mCreationState->handleMouseMove(event);
+        if (!alive)
+            return;
+        if (creationHandled)
+        {
+            event->accept();
+            return;
+        }
     }
 
     if (mSelectionRect && mSelectionRect->isActive())
@@ -5083,10 +5095,11 @@ void QCustomPlot::clearGrabOf(const QCPLayerable* layerable)
 }
 
 // A press grabs a layerable only while it still belongs to this plot: its handler may have taken it
-// to another one, and the drags here must not reach it.
+// to another one, or deleted it, and the drags here must not reach it. The candidate list hands a
+// deleted one over as a null pointer.
 void QCustomPlot::grabIfOurs(QCPLayerable* layerable, const QVariant& details)
 {
-    if (layerable->parentPlot().get() != this)
+    if (!layerable || layerable->parentPlot().get() != this)
         return;
     mMouseEventLayerable = layerable;
     mMouseEventLayerableDetails = details;
@@ -5318,7 +5331,10 @@ void QCustomPlot::keyPressEvent(QKeyEvent* event)
     // A rubber band being dragged gets the key first: Escape cancels it.
     if (mSelectionRect && mSelectionRect->isActive())
     {
+        const QPointer<QCustomPlot> alive(this);
         mSelectionRect->keyPressEvent(event);
+        if (!alive)
+            return;
         if (!mSelectionRect || !mSelectionRect->isActive())
         {
             event->accept();
@@ -5326,10 +5342,18 @@ void QCustomPlot::keyPressEvent(QKeyEvent* event)
         }
     }
 
-    if (mCreationState && mCreationState->handleKeyPress(event))
+    // A cancel emits itemCanceled, and a slot may delete the plot.
+    if (mCreationState)
     {
-        event->accept();
-        return;
+        const QPointer<QCustomPlot> alive(this);
+        const bool creationHandled = mCreationState->handleKeyPress(event);
+        if (!alive)
+            return;
+        if (creationHandled)
+        {
+            event->accept();
+            return;
+        }
     }
 
     // Delivered before the built-in handling below, so that a slot accepting the key stops it.
