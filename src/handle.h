@@ -132,8 +132,8 @@ public:
         return mObject.data();
     }
 
-    //! A cast keeps the dead state: a handle whose object was deleted, and a cast that does not
-    //! fit, both stay "not unset", so a setter handed the result still reports it.
+    //! A cast keeps the dead state: a handle whose object was deleted, and a cast that does not fit,
+    //! both stay "not unset", so a setter handed the result still reports it.
     template <typename U>
     QCPHandle<U> as() const
     {

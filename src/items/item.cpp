@@ -689,8 +689,7 @@ void QCPItemPosition::setParentAnchor(QCPItemAnchor* parentAnchor, bool keepPixe
 bool QCPItemPosition::refusesParentAnchor(QCPItemAnchor* parentAnchor) const
 {
     // The anchor's item is going, and hands its anchors back: a child that joined now would keep
-    // one past its owner's teardown. The handle form asks this too
-    // (QCPItemAnchorOps::ownerIsGoingAway).
+    // one past its owner's teardown. The handle form asks this too (QCPItemAnchorOps::ownerIsGoingAway).
     if (parentAnchor && qcp::detail::goingAway(parentAnchor->mParentItem))
         return true;
     if (parentAnchor == this)
