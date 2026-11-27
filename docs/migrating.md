@@ -177,7 +177,7 @@ NeoQCP 3.0 draws every plottable and item through a `QCPCoordinateSystem`. The c
 ## Getters return handles
 
 Getters that hand out an object the plot owns now return a `QCPHandle<T>`, not a `T*`.
-A handle is a weak pointer: it reads as null when the object is deleted, and calling through a dead one aborts with a message.
+A handle is a weak pointer: it reads as null when the object is deleted or has started to be destroyed, and calling through one whose object has left its type aborts with a message (a call made while the destructor runs is answered, and its setters stay quiet). `state()` and `read()` name which of the four cases a handle is in.
 The members `xAxis`, `yAxis`, `xAxis2`, `yAxis2` and `legend` are handles too, under the same names.
 {doc}`concepts` explains handles, and which getters stay raw.
 

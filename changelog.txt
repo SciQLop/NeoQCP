@@ -1159,6 +1159,14 @@ Other behaviour changes:
   - A QCPPipelineScheduler refuses a job submitted while it is being destroyed; the destructor's
         flag is the teardown answer every other removal path asks (and is atomic, since the submit
         can come from another thread).
+  - A QCPHandle answers for the type its object still is: get(), operator T*() and comparison with
+        T* answer null once the object's destructor has started, and operator-> is a fatal misuse
+        once the object has left T (a call is still answered while the destructor runs and the
+        object still is a T, so teardown code that reaches a dying object answers quietly). The
+        handle used to answer the object in all of these once the object existed. operator bool(),
+        isUnset() and == nullptr ask whether the handle names a live T, a handle converted to a base
+        handle keeps a dying object's identity, and state() and read() name the four cases for a
+        caller that must tell "unset" from "gone" from "going away".
   - A part handle answers for its part until the class that owns the part declares it freed, then
         reads none: a graph's data source and drawn source no longer answer from a slot a QObject
         member (its pipeline) runs while the graph's members are being freed.
@@ -1186,8 +1194,9 @@ Bugfixes:
         torn the derived part down. The row keeps a QPointer to the plottable base instead.
   - A QCPItemTracer read its graph through a QCPGraph pointer, which still answered as a graph
         once the graph's own destructor level was gone; a handle now hands its object out untyped
-        and names the type only while the meta-object still says it. setGraph refuses a graph that
-        is being destroyed quietly, storing nothing and keeping the graph the tracer follows.
+        and names the type only while the meta-object still says it (for a class without Q_OBJECT
+        it is the RTTI). setGraph refuses a graph that is being destroyed quietly, storing nothing
+        and keeping the graph the tracer follows.
   - Dragging a QCPItemVSpan, QCPItemHSpan or QCPItemRSpan moves each edge by the mouse delta in pixels,
         whatever the edge's position type is. Pixels-mode edges (ptAxisRectAbsolute) used to move
         by the delta converted to data units. If the axis moves during the drag (a live or synced

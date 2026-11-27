@@ -92,13 +92,13 @@ It never dangles: when the object is deleted, the handle reads as null.
 
 You use a handle like the pointer it replaces.
 
-- `h->setLabel("x")` calls through it. If the object is gone, the program aborts with a message. Test `if (h)` first when it can happen.
+- `h->setLabel("x")` calls through it. While the object's destructor runs the call is still answered, and the setters it reaches refuse quietly; once the object has left `T` the program aborts with a message. Test `if (h)` first when it can happen.
 - A chained setter, `h.setLabel("x")`, reports misuse on a dead handle, like `h->`, and changes nothing. The report names that setter. The default handler stops a debug build; a release build logs and goes on.
-- A handle converts to `T*` by itself. The result is null when the object is gone. Pass a handle to any function that takes a pointer.
+- A handle converts to `T*` by itself. The result is null once the object is gone or has left `T`, and `operator bool()` answers the same question, so a dying object is never handed out as a `T*`. Pass a handle to any function that takes a pointer.
 - You can assign a `T*`, `nullptr` or a handle of a derived class to a handle. You cannot make a handle from a raw pointer by copy-initialisation: write `QCPHandle<QCPAxis> h(raw)`.
-- `h.get()` returns the pointer. `h.as<U>()` casts like `qobject_cast`. `h.remove()` takes the object out of the plot the way its owner does.
-- In a slot that an object's destructor runs, any handle is safe to hold: it is null once its object is gone. Converting one to a type whose destructor has finished is undefined behaviour in C++, so convert only to the class whose destructor is running, or to a base of it.
-- `h.isUnset()` tells a handle that names nothing on purpose (a default one, or one you cleared) from one that lost its object. A setter that treats `nullptr` as "unset" tells the two apart here, so a dead handle still gets its one misuse report.
+- `h.get()` returns the live `T*`, and null for anything else. `h.state()` names the case: `Live`, `Unset`, `Gone`, or `GoingAway` (the destructor has started, or the object has left `T`). `h.read(ifUnset, ifGone)` is the one gate a setter uses: it answers the live `T*`, refuses quietly for an object that is going away, and reports the two cases it was given a message for. `h.as<U>()` casts like `qobject_cast`. `h.remove()` takes the object out of the plot the way its owner does.
+- In a slot that an object's destructor runs, any handle is safe to hold: it answers none once its object has left `T`, and its setters stay quiet while the destructor runs. Converting one to a type whose destructor has finished is undefined behaviour in C++, so convert only to the class whose destructor is running, or to a base of it.
+- `h.isUnset()` tells a handle that names nothing on purpose (a default one, or one you cleared) from one that lost its object: it is `state() == Unset`. A setter that treats `nullptr` as "unset" tells the two apart here, so a dead handle still gets its one misuse report.
 - `QObject::connect(h, ...)` works. On a dead handle Qt warns about a null sender and the connection is invalid.
 - `delete h` compiles, through the pointer conversion, and skips `remove()`. Do not do it; the plot owns the object.
 - Handles print to `QDebug`, and hash by the pointer they hold. A set of handles must not outlive its objects: the hash of a handle changes when its object dies.
