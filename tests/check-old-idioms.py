@@ -409,7 +409,8 @@ DYING_PATTERNS = (
         True,
     ),
     (
-        r"(?:->|\.)\s*(?:::)?(?:\w+::)*(?:template\s+)?partsFreed\s*[<(]",
+        r"(?:->|\.)\s*(?:template\s+)?(?:::)?(?:\w+::)*(?:template\s+)?"
+        r"partsFreed\s*[<(]",
         "a parts-freed check spelled by hand",
         False,
     ),
@@ -426,6 +427,11 @@ DYING_ALLOWED = (
         "the accessor every helper asks",
     ),
     ("src/core.h", "bool mBeingDestroyed = false;", "the plot's one flag, declared"),
+    (
+        "src/handle.h",
+        "return object->isBeingDestroyed();",
+        "the handle's own teardown question, read for the object it names",
+    ),
 )
 
 # Each snippet is checked as if it sat in the named file, outside any destructor: a hand-written
@@ -457,6 +463,7 @@ DYING_SELF_TEST = (
     ("src/a.cpp", "if (axis->partsFreed<QCPAxis>()) return;", True),
     ("src/a.cpp", "if (axis->template partsFreed<QCPAxis>()) return;", True),
     ("src/a.cpp", "if (axis->QCPTeardown::template partsFreed<QCPAxis>()) return;", True),
+    ("src/a.cpp", "if (axis->template QCPTeardown::partsFreed<QCPAxis>()) return;", True),
     ("src/a.cpp", "if (owner.template partsFreed<QCPOwner>()) return;", True),
     ("src/a.cpp", "if (axis->template isBeingDestroyed()) return;", True),
     ("src/a.cpp", "// if (axis->isBeingDestroyed()) return;", False),
@@ -870,8 +877,31 @@ def part_handle_owner_names(text):
     """The owner names \a text spells in a QCPPartHandle, qualified ones included."""
     return [
         match.group(1)
-        for match in re.finditer(r"QCPPartHandle<\s*((?:\w+::)*\w+)", mask(text))
+        for match in re.finditer(r"QCPPartHandle<\s*(?:::)?((?:\w+::)*\w+)", mask(text))
     ]
+
+
+def owner_kind(spelled, relative, declared):
+    """What a part-handle owner name is: "owner", "unresolved", or None for handle.h's parameter."""
+    owner = spelled.split("::")[-1]
+    if owner in declared:
+        return "owner"
+    if owner == "Owner" and relative == "src/handle.h":
+        return None  # the documented template parameter, no class
+    return "unresolved"
+
+
+def partition_owners(spelled_and_files, declared):
+    """({"owner": header}, {"unresolved name": header}) for (spelled name, header) pairs."""
+    owners = {}
+    unresolved = {}
+    for spelled, relative in spelled_and_files:
+        kind = owner_kind(spelled, relative, declared)
+        if kind == "owner":
+            owners.setdefault(spelled.split("::")[-1], relative)
+        elif kind == "unresolved":
+            unresolved.setdefault(spelled, relative)
+    return owners, unresolved
 
 
 def part_handle_owners(root):
@@ -886,17 +916,12 @@ def part_handle_owners(root):
         for path in sorted((root / "src").rglob("*.h"))
         for name, _, _ in class_bodies(mask(path.read_text()))
     }
-    owners = {}
-    unresolved = {}
-    for path in sorted((root / "src").rglob("*.h")):
-        relative = path.relative_to(root).as_posix()
-        for spelled in part_handle_owner_names(path.read_text()):
-            owner = spelled.split("::")[-1]
-            if owner in declared:
-                owners.setdefault(owner, relative)
-            elif not (owner == "Owner" and relative == "src/handle.h"):
-                unresolved.setdefault(spelled, relative)
-    return owners, unresolved
+    spelled = [
+        (name, path.relative_to(root).as_posix())
+        for path in sorted((root / "src").rglob("*.h"))
+        for name in part_handle_owner_names(path.read_text())
+    ]
+    return partition_owners(spelled, declared)
 
 
 def part_handle_findings(root):
@@ -917,6 +942,121 @@ def part_handle_findings(root):
         f"destructor's window cannot be checked"
         for name, header in sorted(unresolved.items())
     ]
+
+
+# The one gate a setter asks is QCPHandle::read(): a liveness check written by hand, followed by a
+# typed read of the same handle, is the shape that crashed in round 19 -- a dying object answered
+# "exists" to the check and null to the read, and the setter dereferenced the null. Each snippet is
+# (text, the number of findings it holds).
+HANDLE_SELF_TEST = (
+    (
+        "void f()\n{\n    QCP_CHECK_OR_RETURN(!x.isUnset(), \"no x given\");\n"
+        "    QCP_CHECK_OR_RETURN(x, \"the x handle is dead\");\n"
+        "    T* const object = x.get();\n}\n",
+        1,
+    ),
+    (
+        "void f()\n{\n    QCP_CHECK_OR_RETURN(x.isUnset() || x, \"the x handle is dead\");\n"
+        "    move(x.get());\n}\n",
+        1,
+    ),
+    (
+        "void f()\n{\n    const qcp::HandleRead<T> read = x.read(\"no x\", \"dead\");\n"
+        "    if (!read)\n        return;\n    T* const object = read.object;\n}\n",
+        0,
+    ),
+    (
+        "void f()\n{\n    QCP_CHECK_OR_RETURN(x, \"the x handle is dead\");\n}\n"
+        "void g()\n{\n    T* const object = x.get();\n}\n",
+        0,
+    ),
+    (
+        "void f()\n{\n    QCP_CHECK_OR_RETURN(holder, \"the pointer is empty\", {});\n"
+        "    T* const object = holder.get();\n}\n",
+        0,
+    ),
+    (
+        "T* f() const\n{\n    return mBar.get();\n}\n",
+        0,
+    ),
+)
+
+
+def handle_names_checked_by_hand(statement):
+    """The handle names \a statement tests by hand: '!x.isUnset()', 'x.isUnset() || x', 'x'."""
+    names = {
+        match.group(1)
+        for match in re.finditer(r"\b([A-Za-z_]\w*)\s*\.\s*isUnset\s*\(\s*\)", statement)
+    }
+    # A bare identifier is also how a std::unique_ptr is tested: only a message that says
+    # "handle" makes the same spelling a handle's liveness check.
+    bare = re.match(r"(?:QCP_CHECK_OR_RETURN|QCP_CHECK)\(\s*([A-Za-z_]\w*)\s*[,)]", statement)
+    if bare and "handle" in statement:
+        names.add(bare.group(1))
+    return names
+
+
+def hand_written_handle_reads(text):
+    """(line, handle) for each hand-written liveness check whose body then reads the handle.
+
+    The read is looked for in the block the check sits in: a function body ends where the block
+    ends, so another function's read of a handle of the same name is not this check's.
+    """
+    masked = mask(text)
+    depth = []
+    level = 0
+    for line in masked.splitlines():
+        depth.append(level)
+        level += line.count("{") - line.count("}")
+    found = set()
+    listed = list(statements(masked))
+    for position, (number, statement) in enumerate(listed):
+        here = depth[number - 1] if 0 < number <= len(depth) else 0
+        if here <= 0:
+            continue  # outside a body: no block to end
+        for name in handle_names_checked_by_hand(statement):
+            for later_number, later in listed[position + 1 :]:
+                if depth[later_number - 1] < here:
+                    break
+                if re.search(rf"\b{re.escape(name)}\s*\.\s*get\s*\(\s*\)", later):
+                    found.add((later_number, name))  # one finding per read, not per check
+                    break
+    return sorted(found)
+
+
+def hand_written_handle_findings(root):
+    found = []
+    for pattern in ("*.h", "*.cpp", "*.hpp"):
+        for path in sorted((root / "src").rglob(pattern)):
+            relative = path.relative_to(root).as_posix()
+            for number, name in hand_written_handle_reads(path.read_text()):
+                found.append(
+                    f"{relative}:{number}: {name} is read by hand after a liveness check: ask "
+                    f"QCPHandle::read() for the live object"
+                )
+    return found
+
+
+def handle_self_test():
+    failed = []
+    for snippet, expected in HANDLE_SELF_TEST:
+        got = len(hand_written_handle_reads(snippet))
+        if got != expected:
+            failed.append(f"{snippet!r}: expected {expected} finding(s), got {got}")
+    names = part_handle_owner_names("QCPPartHandle<::qcp::Foo, int> h;")
+    if names != ["qcp::Foo"]:
+        failed.append(f"a globally qualified part-handle owner: expected ['qcp::Foo'], got {names}")
+    kinds = (
+        owner_kind("QCPFoo", "src/a.h", {"QCPFoo"}),
+        owner_kind("QCPFoo", "src/a.h", set()),
+        owner_kind("Owner", "src/handle.h", set()),
+    )
+    if kinds != ("owner", "unresolved", None):
+        failed.append(f"part-handle owner kinds: expected ('owner', 'unresolved', None), got {kinds}")
+    partitioned = partition_owners([("QCPFoo", "src/a.h"), ("Owner", "src/handle.h")], set())
+    if partitioned != ({}, {"QCPFoo": "src/a.h"}):
+        failed.append(f"an unresolved owner was dropped: expected {{'QCPFoo': 'src/a.h'}}, got {partitioned[1]}")
+    return failed
 
 
 def dying_structure_checks():
@@ -1097,6 +1237,7 @@ def self_test():
     ]
     failed += teardown_self_test()
     failed += dying_self_test()
+    failed += handle_self_test()
     print("\n".join(failed))
     checks = (
         len(SELF_TEST)
@@ -1105,6 +1246,8 @@ def self_test():
         + len(TEARDOWN_FAMILY_SELF_TEST)
         + len(DYING_SELF_TEST)
         + DYING_STRUCTURE_CHECKS
+        + len(HANDLE_SELF_TEST)
+        + 2
     )
     print(f"{len(failed)} of {checks} self-test line(s) wrong")
     return 1 if failed else 0
@@ -1127,7 +1270,13 @@ def main(argv):
         parts = part_handle_findings(root)
         print("\n".join(parts))
         print(f"{len(parts)} part-handle owner(s) without a parts-freed window")
-        return 1 if found or failures or parts else 0
+        handles = hand_written_handle_findings(root)
+        handle_failures = handle_self_test()
+        print("\n".join(handle_failures))
+        print(f"{len(handle_failures)} of {len(HANDLE_SELF_TEST) + 2} handle self-test line(s) wrong")
+        print("\n".join(handles))
+        print(f"{len(handles)} hand-written handle read(s) in src")
+        return 1 if found or failures or parts or handles or handle_failures else 0
     if len(argv) > 1 and argv[1] == "--teardown":
         failures = teardown_self_test()
         print("\n".join(failures))
@@ -1154,7 +1303,10 @@ def main(argv):
     parts = part_handle_findings(root)
     print("\n".join(parts))
     print(f"{len(parts)} part-handle owner(s) without a parts-freed window")
-    return 1 if found or teardown or dying or parts else 0
+    handles = hand_written_handle_findings(root)
+    print("\n".join(handles))
+    print(f"{len(handles)} hand-written handle read(s) in src")
+    return 1 if found or teardown or dying or parts or handles else 0
 
 
 if __name__ == "__main__":
