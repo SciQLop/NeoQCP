@@ -148,4 +148,20 @@ private slots:
     void aTakenLegendComesBackOnTheLegendLayer();
     void aPlotLessLegendRowIsQuiet();
     void aUniquePtrMoveCannotMakeAnElementItsOwnAncestor();
+
+    void anEmptyHandleRemovesNothing();
+    void aReadOfAnUnsetHandleHasNoLiveObject();
+    void aLiveWrongTypeCastIsGoneAndReported();
+    void anUpcastOfADyingObjectStaysGoingAway();
+    void aFluentCallOnADyingObjectIsQuiet();
+    void thePolarAreaChainedAddWithAnEmptyHandleDoesNotCrash();
+    void removeGraphOnADyingPlotIsQuiet();
+    void aClearOfPlottablesSurvivesASlotThatDeletesThePlot();
+    void aClearOfGraphsSurvivesASlotThatDeletesThePlot();
+    void aLayoutClearSurvivesASlotThatDeletesThePlot();
+    void aLegendClearSurvivesASlotThatDeletesThePlot();
+    void aLegendRemoveSurvivesASlotThatDeletesTheLegend();
+    void aPlottableGroupTeardownSurvivesASlotThatDeletesAMember();
+    void anAlignmentGroupAddSurvivesASlotThatDeletesThePlot();
+    void anAlignmentGroupLeaveSurvivesASlotThatDeletesThePlot();
 };

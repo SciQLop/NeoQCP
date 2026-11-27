@@ -2419,10 +2419,12 @@ void TestHandle::deadHandleReportsMisuse()
 {
     QCustomPlot plot;
     QCPHandle<QCPGraph> h(plot.addGraph());
-    QVERIFY(h.checkAlive());
+    QCOMPARE(h.read(nullptr, nullptr).state(), qcp::HandleState::Live);
     QCOMPARE(gMisuses, 0);
     delete h.get();
-    QVERIFY(!h.checkAlive());
+    const auto read = h.read(nullptr, "the graph handle is dead");
+    QVERIFY(read.refused());
+    QCOMPARE(read.state(), qcp::HandleState::Gone);
     QCOMPARE(gMisuses, 1);
 }
 
@@ -4639,4 +4641,443 @@ void TestHandle::aUniquePtrMoveCannotMakeAnElementItsOwnAncestor()
              "a subgrid that holds the layout cannot join it");
     QCOMPARE(gMisuses, 2);
     QVERIFY2(!subWatch, "the refused element and the layout it held are deleted");
+}
+
+// --- round 21: one gate, no caller holds a null -------------------------------
+
+// The gate used to accept an unset handle ("accepted" true) while handing out no object: every
+// remover went on and dereferenced null. An empty handle removes nothing now, in every family.
+void TestHandle::anEmptyHandleRemovesNothing()
+{
+    QCPHandle<QCPAxis> axis;
+    QCPHandle<QCPItemText> item;
+    QCPHandle<QCPLayer> layer;
+    QCPHandle<QCPLayoutElement> element;
+    axis.remove();
+    item.remove();
+    layer.remove();
+    element.remove();
+    QCOMPARE(gMisuses, 0);
+}
+
+namespace
+{
+template <typename Read>
+concept ConvertibleToBool = requires(Read read) { static_cast<bool>(read); };
+
+template <typename Read>
+concept ExposesARawObject = requires(Read read) { read.object; };
+} // namespace
+
+void TestHandle::aReadOfAnUnsetHandleHasNoLiveObject()
+{
+    static_assert(!ConvertibleToBool<qcp::HandleRead<QCPAxis>>,
+                  "if (read) must not compile: only live() hands out an object");
+    static_assert(!ExposesARawObject<qcp::HandleRead<QCPAxis>>,
+                  "the read no longer exposes a raw object");
+
+    QCPHandle<QCPAxis> empty;
+    const auto read = empty.read(nullptr, nullptr);
+    QCOMPARE(read.live(), nullptr);
+    QCOMPARE(read.state(), qcp::HandleState::Unset);
+    QVERIFY(read.isUnset());
+    QVERIFY(!read.refused());
+
+    QCOMPARE(empty.read("no axis given", "the axis handle is dead").live(), nullptr);
+    QCOMPARE(gMisuses, 1);
+}
+
+// A live object of a strict base class of T is not a dying T: it never was one.
+void TestHandle::aLiveWrongTypeCastIsGoneAndReported()
+{
+    QCustomPlot plot;
+    plot.setAutoAddPlottableToLegend(false);
+    const QCPHandle<QCPLegend> layoutAsLegend = plot.plotLayout().as<QCPLegend>();
+    QCOMPARE(layoutAsLegend.state(), qcp::HandleState::Gone);
+    QVERIFY2(!layoutAsLegend.objectIsGoingAway(), "a live layout is not a dying legend");
+
+    const QCPHandle<QCPGraph> graph = plot.addGraph();
+    QVERIFY2(!graph->addToLegend(layoutAsLegend), "a layout is not a legend");
+    QCOMPARE(gMisuses, 1);
+
+    QCPHandle<QCPLegend> deadLegend;
+    {
+        QCustomPlot other;
+        deadLegend = other.legend;
+    }
+    QVERIFY(!deadLegend);
+    QVERIFY2(!graph->addToLegend(deadLegend), "a dead legend is still refused");
+    QCOMPARE(gMisuses, 2);
+}
+
+namespace
+{
+//! A QObject with no Q_OBJECT: the handle reaches it through its RTTI, and the slot runs in the
+//! base destructor, once the object has left its own type.
+class WithoutAMetaObjectBase : public QObject
+{
+public:
+    std::function<void()> whenBaseDies;
+
+    ~WithoutAMetaObjectBase() override
+    {
+        if (whenBaseDies)
+            whenBaseDies();
+    }
+};
+
+class WithoutAMetaObject : public WithoutAMetaObjectBase
+{
+};
+} // namespace
+
+void TestHandle::anUpcastOfADyingObjectStaysGoingAway()
+{
+    QCustomPlot plot;
+    plot.setAutoAddPlottableToLegend(false);
+    const QCPHandle<QCPGraph> graph = plot.addGraph();
+    bool askedAtGraph = false;
+    bool upcastAtGraph = false;
+    connect(
+        &graph->pipeline(), &QObject::destroyed, &plot,
+        [&]
+        {
+            askedAtGraph = true;
+            const QCPHandle<QCPPlottable> upcast(graph);
+            upcastAtGraph = upcast.state() == qcp::HandleState::GoingAway;
+        },
+        Qt::DirectConnection);
+
+    const QCPHandle<QCPGraph> grouped = plot.addGraph();
+    const QCPHandle<QCPPlottableGroup> group = plot.addPlottableGroup(QStringLiteral("dying"));
+    group->addMember(grouped);
+    bool askedAtPlottable = false;
+    bool upcastAtPlottable = false;
+    connect(
+        group.get(), &QCPPlottableGroup::membersChanged, &plot,
+        [&]
+        {
+            askedAtPlottable = true;
+            const QCPHandle<QCPPlottable> upcast(grouped);
+            upcastAtPlottable = upcast.state() == qcp::HandleState::GoingAway;
+        });
+
+    delete graph.get();
+    delete grouped.get();
+
+    QVERIFY2(askedAtGraph, "the slot never ran inside ~QCPGraph");
+    QVERIFY2(upcastAtGraph, "an upcast of a dying graph read Live");
+    QVERIFY2(askedAtPlottable, "the slot never ran inside ~QCPPlottable");
+    QVERIFY2(upcastAtPlottable, "an upcast of a dying plottable read Live");
+
+    auto noMeta = std::make_unique<WithoutAMetaObject>();
+    const QCPHandle<WithoutAMetaObject> noMetaHandle(noMeta.get());
+    bool askedWithoutMetaObject = false;
+    bool dyingWithoutMetaObject = false;
+    noMeta->whenBaseDies = [&]
+    {
+        askedWithoutMetaObject = true;
+        dyingWithoutMetaObject = noMetaHandle.state() == qcp::HandleState::GoingAway;
+    };
+    noMeta.reset();
+
+    QVERIFY2(askedWithoutMetaObject, "the slot never ran in the base destructor");
+    QVERIFY2(dyingWithoutMetaObject, "the RTTI path did not see the object going away");
+}
+
+// A fluent call is the quiet form: a setter chained through a handle whose object is tearing down
+// changes nothing and reports nothing.
+void TestHandle::aFluentCallOnADyingObjectIsQuiet()
+{
+    QCustomPlot plot;
+    plot.setAutoAddPlottableToLegend(false);
+    auto graph = plot.addGraph();
+    const QPen before = graph->pen();
+    bool askedAtGraph = false;
+    bool keptItsPen = false;
+    connect(
+        &graph->pipeline(), &QObject::destroyed, &plot,
+        [&]
+        {
+            askedAtGraph = true;
+            graph.setPen(QPen(Qt::red));
+            keptItsPen = graph->pen() == before;
+        },
+        Qt::DirectConnection);
+
+    auto grouped = plot.addGraph();
+    const QCPHandle<QCPPlottableGroup> group = plot.addPlottableGroup(QStringLiteral("dying"));
+    group->addMember(grouped);
+    bool askedAtPlottable = false;
+    connect(
+        group.get(), &QCPPlottableGroup::membersChanged, &plot,
+        [&]
+        {
+            askedAtPlottable = true;
+            grouped.setPen(QPen(Qt::blue));
+        });
+
+    delete graph.get();
+    delete grouped.get();
+
+    QVERIFY2(askedAtGraph, "the slot never ran inside ~QCPGraph");
+    QVERIFY2(keptItsPen, "a fluent call on a dying graph changed it");
+    QVERIFY2(askedAtPlottable, "the slot never ran inside ~QCPPlottable");
+    QCOMPARE(gMisuses, 0);
+}
+
+// The chained add of a polar area handed an empty handle: the read accepted it and the object was
+// null. It is the "no area given" misuse, and no graph is made.
+void TestHandle::thePolarAreaChainedAddWithAnEmptyHandleDoesNotCrash()
+{
+    qcp::HandleFor<QCPPolarArea> empty;
+    const auto none
+        = empty.add<QCPPolarGraph>(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
+    QVERIFY(!none);
+    QCOMPARE(gMisuses, 1);
+
+    qcp::HandleFor<QCPPolarArea> dead;
+    {
+        QCustomPlot other;
+        dead = other.add<QCPPolarArea>(1, 0);
+        QVERIFY(dead);
+    }
+    const auto late
+        = dead.add<QCPPolarGraph>(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
+    QVERIFY(!late);
+    QCOMPARE(gMisuses, 2);
+}
+
+// A plot being destroyed is an owner that answers quietly: the removers must not report the handle
+// they were given before they ask the plot.
+void TestHandle::removeGraphOnADyingPlotIsQuiet()
+{
+    QCPHandle<QCPGraph> deadGraph;
+    {
+        QCustomPlot other;
+        other.setAutoAddPlottableToLegend(false);
+        deadGraph = other.addGraph();
+    }
+    QVERIFY(!deadGraph);
+
+    auto* const plot = new QCustomPlot;
+    plot->setAutoAddPlottableToLegend(false);
+    QCPAxis* const axis = plot->axisRect()->axis(QCPAxis::atBottom).get();
+    bool asked = false;
+    connect(
+        axis->grid().get(), &QObject::destroyed, plot,
+        [plot, deadGraph, &asked]
+        {
+            asked = true;
+            plot->removeGraph(deadGraph);
+            plot->removeGraph(QCPHandle<QCPGraph> { });
+        },
+        Qt::DirectConnection);
+
+    delete plot;
+
+    QVERIFY2(asked, "the slot never ran while the plot was being destroyed");
+    QCOMPARE(gMisuses, 0);
+}
+
+// --- round 21: a list a slot can change --------------------------------------
+
+// Every clear walks a snapshot taken first and unlists before it deletes: a slot on the first
+// destroyed() may delete the plot, and the walk is answered by the guarded pointers.
+void TestHandle::aClearOfPlottablesSurvivesASlotThatDeletesThePlot()
+{
+    auto* const plot = new QCustomPlot;
+    plot->resize(200, 200);
+    QCPGraph* const first = plot->addGraph().get();
+    plot->addGraph();
+    bool asked = false;
+    connect(
+        first, &QObject::destroyed, plot,
+        [plot, &asked]
+        {
+            asked = true;
+            delete plot;
+        },
+        Qt::DirectConnection);
+
+    QCOMPARE(plot->clearPlottables(), 2);
+    QVERIFY2(asked, "the slot never ran while the first plottable was deleted");
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::aClearOfGraphsSurvivesASlotThatDeletesThePlot()
+{
+    auto* const plot = new QCustomPlot;
+    plot->resize(200, 200);
+    QCPGraph* const first = plot->addGraph().get();
+    plot->addGraph();
+    bool asked = false;
+    connect(
+        first, &QObject::destroyed, plot,
+        [plot, &asked]
+        {
+            asked = true;
+            delete plot;
+        },
+        Qt::DirectConnection);
+
+    QCOMPARE(plot->clearGraphs(), 2);
+    QVERIFY2(asked, "the slot never ran while the first graph was deleted");
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::aLayoutClearSurvivesASlotThatDeletesThePlot()
+{
+    auto* const plot = new QCustomPlot;
+    plot->resize(300, 200);
+    QCPAxisRect* const rect
+        = plot->plotLayout()
+              ->addElement(1, 0, std::make_unique<QCPAxisRect>(plot, false))
+              .as<QCPAxisRect>()
+              .get();
+    QVERIFY(rect);
+    bool asked = false;
+    connect(
+        rect, &QObject::destroyed, plot,
+        [plot, &asked]
+        {
+            asked = true;
+            delete plot;
+        },
+        Qt::DirectConnection);
+
+    plot->plotLayout()->clear();
+
+    QVERIFY2(asked, "the slot never ran while the layout's element was deleted");
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::aLegendClearSurvivesASlotThatDeletesThePlot()
+{
+    auto* const plot = new QCustomPlot;
+    plot->resize(300, 200);
+    plot->addGraph()->setName(QStringLiteral("first row"));
+    plot->addGraph()->setName(QStringLiteral("second row"));
+    plot->legend->setVisible(true);
+    QCOMPARE(plot->legend->itemCount(), 2);
+    QCPLegendItem* const first = plot->legend->item(0).get();
+    QVERIFY(first);
+    bool asked = false;
+    connect(
+        first, &QObject::destroyed, plot,
+        [plot, &asked]
+        {
+            asked = true;
+            delete plot;
+        },
+        Qt::DirectConnection);
+
+    plot->legend->clearItems();
+
+    QVERIFY2(asked, "the slot never ran while the legend's first row was deleted");
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::aLegendRemoveSurvivesASlotThatDeletesTheLegend()
+{
+    auto* const plot = new QCustomPlot;
+    plot->resize(300, 200);
+    plot->addGraph()->setName(QStringLiteral("row"));
+    plot->legend->setVisible(true);
+    QCPLegend* const legend = plot->legend.get();
+    QCPLegendItem* const row = legend->item(0).get();
+    QVERIFY(row);
+    bool asked = false;
+    connect(
+        row, &QObject::destroyed, legend,
+        [legend, &asked]
+        {
+            asked = true;
+            delete legend;
+        },
+        Qt::DirectConnection);
+
+    legend->removeItem(QCPHandle<QCPLegendItem>(row));
+
+    QVERIFY2(asked, "the slot never ran while the row was deleted");
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::aPlottableGroupTeardownSurvivesASlotThatDeletesAMember()
+{
+    auto* const plot = new QCustomPlot;
+    plot->resize(300, 200);
+    QCPGraph* const first = plot->addGraph().get();
+    QCPGraph* const second = plot->addGraph().get();
+    const QCPHandle<QCPPlottableGroup> group = plot->addPlottableGroup(QStringLiteral("group"));
+    group->addMember(QCPHandle<QCPGraph>(first));
+    group->addMember(QCPHandle<QCPGraph>(second));
+    QVERIFY(plot->legend->itemCount() >= 1);
+    bool asked = false;
+    connect(
+        plot->legend->item(0).get(), &QObject::destroyed, plot,
+        [plot, second, &asked]
+        {
+            asked = true;
+            plot->removeGraph(QCPHandle<QCPGraph>(second));
+        },
+        Qt::DirectConnection);
+
+    delete group.get();
+
+    QVERIFY2(asked, "the slot never ran while the group's row was deleted");
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::anAlignmentGroupAddSurvivesASlotThatDeletesThePlot()
+{
+    auto* const plot = new QCustomPlot;
+    plot->resize(300, 200);
+    const QCPHandle<QCPLayoutElement> first = plot->axisRect();
+    const QCPHandle<QCPLayoutElement> second
+        = plot->plotLayout()->addElement(1, 0, std::make_unique<QCPAxisRect>(plot, false));
+    const QPointer<QCPAlignmentGroup> group = QCPAlignmentGroup::create({ first }, QCP::msLeft);
+    const QPointer<QCPAlignmentGroup> other = QCPAlignmentGroup::create({ second }, QCP::msLeft);
+    QVERIFY(group);
+    QVERIFY(other);
+    bool asked = false;
+    connect(
+        other.get(), &QCPAlignmentGroup::membersChanged, plot,
+        [plot, &asked]
+        {
+            asked = true;
+            delete plot;
+        },
+        Qt::DirectConnection);
+
+    group->add(second);
+
+    QVERIFY2(asked, "the slot never ran while the other group let its member go");
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestHandle::anAlignmentGroupLeaveSurvivesASlotThatDeletesThePlot()
+{
+    auto* const plot = new QCustomPlot;
+    plot->resize(300, 200);
+    const QCPHandle<QCPLayoutElement> first = plot->axisRect();
+    const QCPHandle<QCPLayoutElement> second
+        = plot->plotLayout()->addElement(1, 0, std::make_unique<QCPAxisRect>(plot, false));
+    const QPointer<QCPAlignmentGroup> group
+        = QCPAlignmentGroup::create({ first, second }, QCP::msLeft);
+    QVERIFY(group);
+    bool asked = false;
+    connect(
+        group.get(), &QCPAlignmentGroup::membersChanged, plot,
+        [plot, &asked]
+        {
+            asked = true;
+            delete plot;
+        },
+        Qt::DirectConnection);
+
+    group->remove(first);
+
+    QVERIFY2(asked, "the slot never ran while the member left");
+    QCOMPARE(gMisuses, 0);
 }
