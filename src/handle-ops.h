@@ -25,28 +25,26 @@ using OpsRet = std::conditional_t<std::is_void_v<Self>, Own, Self>;
 
 namespace detail
 {
-    template <typename T>
-    concept HasOps = requires { typename T::template OpsFor<T>; };
+template <typename T>
+concept HasOps = requires { typename T::template OpsFor<T>; };
 
-    // An inherited Handle wraps a base type: it is not T's own handle.
-    template <typename T>
-    concept DeclaresOwnHandle
-        = requires { typename T::Handle; } && std::is_base_of_v<QCPHandle<T>, typename T::Handle>;
+// An inherited Handle wraps a base type: it is not T's own handle.
+template <typename T>
+concept DeclaresOwnHandle
+    = requires { typename T::Handle; } && std::is_base_of_v<QCPHandle<T>, typename T::Handle>;
 
-    template <typename T>
-    struct HandleFor
-    {
-        static_assert(
-            HasOps<T>,
-            "add<T> needs T::OpsFor<T> (every layerable and group declares one) or T::Handle");
-        using type = typename T::template OpsFor<T>;
-    };
+template <typename T>
+struct HandleFor
+{
+    static_assert(HasOps<T>, "add<T> needs T::OpsFor<T> (every layerable and group declares one) or T::Handle");
+    using type = typename T::template OpsFor<T>;
+};
 
-    template <DeclaresOwnHandle T>
-    struct HandleFor<T>
-    {
-        using type = typename T::Handle;
-    };
+template <DeclaresOwnHandle T>
+struct HandleFor<T>
+{
+    using type = typename T::Handle;
+};
 } // namespace detail
 
 // What QCustomPlot::add<T>() returns: T::Handle when T declares one, else T::OpsFor<T>.
@@ -132,19 +130,17 @@ class QCPLayerableOps : public QCPObjectOps<T, qcp::OpsRet<Self, QCPLayerableOps
     using Base = QCPObjectOps<T, qcp::OpsRet<Self, QCPLayerableOps<T>>>;
 
 public:
-    using Base::Base;
     using typename Base::Ret;
+    using Base::Base;
 
     Ret setVisible(bool visible)
     {
         return this->apply([&](T& l) { l.setVisible(visible); });
     }
-
     Ret setLayer(const QString& layerName)
     {
         return this->apply([&](T& l) { qcp::ops::setLayer(l, layerName); });
     }
-
     //! Chains \ref QCPLayerable::setAntialiased.
     Ret setAntialiased(bool enabled)
     {

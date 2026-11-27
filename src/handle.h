@@ -65,7 +65,6 @@ namespace detail
         else
             return dynamic_cast<T*>(object);
     }
-
     //! Whether \a object - which still answers as \a T - has started its teardown. A type that is
     //! no QCPTeardown cannot say, and is taken as live.
     template <typename T>
@@ -102,9 +101,9 @@ namespace detail
 //! The four answers a handle read can give; see QCPHandle::read().
 enum class HandleState
 {
-    Live, //!< names a \a T the caller may use now
-    Unset, //!< names nothing on purpose (a `nullptr`, a default handle)
-    Gone, //!< named an object that is deleted, or never was a \a T: misuse
+    Live,      //!< names a \a T the caller may use now
+    Unset,     //!< names nothing on purpose (a `nullptr`, a default handle)
+    Gone,      //!< named an object that is deleted, or never was a \a T: misuse
     GoingAway, //!< the object still exists but is tearing down: Rule B, quiet
 };
 
@@ -265,25 +264,25 @@ public:
       and stores nothing (Rule B). The report names the caller's function, \a where, so a misuse
       points at the setter and not at this helper.
     */
-    [[nodiscard]] qcp::HandleRead<T> read(const char* ifUnset, const char* ifGone,
-                                          std::source_location where
-                                          = std::source_location::current()) const
+    [[nodiscard]] qcp::HandleRead<T> read(
+        const char* ifUnset, const char* ifGone,
+        std::source_location where = std::source_location::current()) const
     {
         const qcp::HandleState found = state();
         switch (found)
         {
-            case qcp::HandleState::Live:
-                break;
-            case qcp::HandleState::Unset:
-                if (ifUnset)
-                    qcp::reportMisuse(where.function_name(), ifUnset);
-                break;
-            case qcp::HandleState::Gone:
-                if (ifGone)
-                    qcp::reportMisuse(where.function_name(), ifGone);
-                break;
-            case qcp::HandleState::GoingAway:
-                break;
+        case qcp::HandleState::Live:
+            break;
+        case qcp::HandleState::Unset:
+            if (ifUnset)
+                qcp::reportMisuse(where.function_name(), ifUnset);
+            break;
+        case qcp::HandleState::Gone:
+            if (ifGone)
+                qcp::reportMisuse(where.function_name(), ifGone);
+            break;
+        case qcp::HandleState::GoingAway:
+            break;
         }
         return qcp::HandleRead<T>(found == qcp::HandleState::Live ? get() : nullptr, found);
     }
