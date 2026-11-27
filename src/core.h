@@ -109,6 +109,15 @@ struct QCPHit
     QVariant details;
 };
 
+//! What unlisting a plottable left behind: the group it was in, and its legend row, detached but
+//! not deleted. The caller owns the row and deletes it in its own delete pass, where a slot the
+//! deletion runs can be answered (see QCustomPlot::deletePlottables).
+struct QCPUnlistedPlottable
+{
+    QPointer<QCPPlottableGroup> group;
+    std::unique_ptr<QCPLayoutElement> legendRow;
+};
+
 class QCP_LIB_DECL QCustomPlot : public QRhiWidget
 {
     Q_OBJECT
@@ -877,7 +886,8 @@ protected:
     //! accepts later, or an adopted one): the one path both go through.
     [[nodiscard]] bool registerJoinedPlottable(QCPPlottable* plottable);
     //! Takes \a plottable out of every list, its group and the legend; safe to call twice.
-    [[nodiscard]] QPointer<QCPPlottableGroup> unlistPlottable(QCPPlottable* plottable);
+    [[nodiscard]] QCPUnlistedPlottable unlistPlottable(QCPPlottable* plottable);
+    void deleteALegendRow(std::unique_ptr<QCPLayoutElement>& row);
     void plottableDestroyed(QCPPlottable* plottable);
     void deletePlottable(QCPPlottable* plottable);
     //! Unlists all of  dying first, then deletes each (see qcp::drain).

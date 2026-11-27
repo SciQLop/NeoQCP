@@ -22,10 +22,11 @@ QList<QPointer<T>> guarded(const QList<T*>& objects)
     return QList<QPointer<T>>(objects.cbegin(), objects.cend());
 }
 
-// The one pattern for a list a slot can change: every entry is unlisted first, before any of them
-// runs user code, then each still-live entry is deleted through its guarded pointer. A slot that
-// deleted an entry, or the owner holding the rest, is answered by the null pointers: the walk never
-// reads the list it was taken from again.
+// The one pattern for a list a slot can change: every entry is unlisted first, then each still-live
+// entry is deleted through its guarded pointer. A slot that deleted an entry, or the owner holding
+// the rest, is answered by the null pointers: the walk never reads the list it was taken from again.
+// A delete in the unlist pass is the caller's to avoid: a destroyed() reaches a slot at once, with no
+// scope to hold it back, so what an entry owns is deleted in the delete pass, not while unlisting.
 template <typename T, typename Unlist, typename Remove>
 void drain(const QList<QPointer<T>>& entries, Unlist&& unlist, Remove&& remove)
 {

@@ -5083,6 +5083,31 @@ void TestHandle::anAlignmentGroupLeaveSurvivesASlotThatDeletesThePlot()
     QCOMPARE(gMisuses, 0);
 }
 
+// A row leaves the legend in the unlist pass, but is deleted in the delete pass: a slot the
+// deletion runs finds every plottable gone already, never one still waiting to be unlisted.
+void TestHandle::aLegendRowsDeleteWaitsForThePlottablesToBeGone()
+{
+    for (const bool graphsOnly : { true, false })
+    {
+        auto* const plot = new QCustomPlot;
+        plot->resize(200, 200);
+        plot->addGraph();
+        plot->addGraph();
+        QCOMPARE(plot->legend->itemCount(), 2);
+        QCPLegendItem* const row = plot->legend->item(0).get();
+        QVERIFY(row);
+        int listedDuringTheDelete = -1;
+        connect(
+            row, &QObject::destroyed, plot,
+            [plot, &listedDuringTheDelete] { listedDuringTheDelete = plot->plottableCount(); },
+            Qt::DirectConnection);
+        QCOMPARE(graphsOnly ? plot->clearGraphs() : plot->clearPlottables(), 2);
+        QCOMPARE(listedDuringTheDelete, 0);
+        delete plot;
+    }
+    QCOMPARE(gMisuses, 0);
+}
+
 namespace
 {
 //! A call through a handle with no object to call stops the process. The test makes the call in a

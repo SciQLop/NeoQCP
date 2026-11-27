@@ -165,6 +165,7 @@ private slots:
     void anAlignmentGroupAddSurvivesASlotThatDeletesThePlot();
     void anAlignmentGroupLeaveSurvivesASlotThatDeletesThePlot();
 
+    void aLegendRowsDeleteWaitsForThePlottablesToBeGone();
     void aCallThroughAnEmptyHandleIsFatal();
     void aCallThroughAHandlePastItsTypeIsFatal();
     void callThroughAnEmptyHandle();

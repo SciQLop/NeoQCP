@@ -31,6 +31,7 @@
 #include <memory>
 #include <algorithm>
 #include <utility>
+#include <vector>
 #include "misuse.h"
 #include "plottables/plottable-bars.h"
 #include "plottables/plottable-group.h"
@@ -1869,7 +1870,8 @@ bool QCustomPlot::detach(QCPPlottable* plottable)
         if (auto* bars = qobject_cast<QCPErrorBars*>(other);
             bars && bars->dataPlottable().get() == plottable)
             bars->detachDataPlottable();
-    const QPointer<QCPPlottableGroup> group = unlistPlottable(plottable);
+    QCPUnlistedPlottable left = unlistPlottable(plottable);
+    deleteALegendRow(left.legendRow);
     plottable->moveToLayer(nullptr, false);
     plottable->setParentLayerable(nullptr);
     forgetSystemOf(plottable);
@@ -1881,8 +1883,8 @@ bool QCustomPlot::detach(QCPPlottable* plottable)
     clearGrabOf(plottable);
     // What follows it (a band filled to it) learns it left: it drops the link.
     plottable->markDependentsDirty();
-    if (group)
-        group->memberLeft();
+    if (left.group)
+        left.group->memberLeft();
     return true;
 }
 
@@ -2181,19 +2183,23 @@ void QCustomPlot::deletePlottable(QCPPlottable* plottable)
     // plottable, so it runs once the plottable is gone.
     const QCPEmissionScope scope(this);
     // Unlisted while still whole, so a subclass's own legend row goes too; the destructor skips it.
-    QPointer<QCPPlottableGroup> group = unlistPlottable(plottable);
+    QCPUnlistedPlottable left = unlistPlottable(plottable);
     plottable->mRegisteredPlot = nullptr;
     // Un-parented first: ~QObject sends destroyed() before it unregisters from its parent, so a
     // slot that deletes the plot would reach this plottable again and free it twice.
     plottable->setParent(nullptr);
-    // A slot the unlisting ran may ask for this removal again: the plottable is already on its way
+    // The row goes in this, the delete pass: its destroyed() reaches a slot at once, and that slot
+    // may delete this plot, with this plottable.
+    const QPointer<QCPPlottable> alivePlottable(plottable);
+    deleteALegendRow(left.legendRow);
+    // A slot the deletions ran may ask for this removal again: the plottable is already on its way
     // out, and freeing it again would free it twice (see QCPTeardown).
-    if (!qcp::detail::goingAway(plottable))
+    if (alivePlottable && !qcp::detail::goingAway(plottable))
         delete plottable;
     // Only now: a slot may call removePlottable again, and must find this one gone. The group is one
     // of the plot's children too: a slot that deleted the plot left a null QPointer here.
-    if (group)
-        group->memberLeft();
+    if (left.group)
+        left.group->memberLeft();
 }
 
 /*! \internal
@@ -2205,6 +2211,9 @@ void QCustomPlot::deletePlottable(QCPPlottable* plottable)
 void QCustomPlot::deletePlottables(const QList<QPointer<QCPPlottable>>& dying)
 {
     const QPointer<QCustomPlot> alive(this);
+    // The legend notes a row leaving through a signal, and that waits for the scope: the unlist pass
+    // below runs no user code, so the pass is one the deletes can be told apart from.
+    const QCPEmissionScope scope(this);
     // Un-parented and unregistered first, before anything runs user code: a slot that deletes this
     // plot must not free them as its children, and a destructor that no longer has a plot must not
     // convert the QObject it kept (once the plot is down to QWidget, that cast is undefined).
@@ -2215,18 +2224,31 @@ void QCustomPlot::deletePlottables(const QList<QPointer<QCPPlottable>>& dying)
             plottable->setParent(nullptr);
         }
     QList<QPointer<QCPPlottableGroup>> groups;
+    std::vector<std::unique_ptr<QCPLayoutElement>> rows;
     qcp::drain(
         dying,
-        [this, &groups, alive](QCPPlottable* plottable)
+        [this, &groups, &rows, alive](QCPPlottable* plottable)
         {
-            if (alive)
-                groups.append(unlistPlottable(plottable));
+            if (!alive)
+                return;
+            QCPUnlistedPlottable left = unlistPlottable(plottable);
+            if (left.group)
+                groups.append(left.group);
+            if (left.legendRow)
+                rows.push_back(std::move(left.legendRow));
         },
         [](QCPPlottable* plottable)
         {
             if (!qcp::detail::goingAway(plottable))
                 delete plottable;
         });
+    // The rows are this call's own: their destroyed() reaches a slot at once, and the rows are
+    // deleted after every plottable, each one still guarded by its own pointer.
+    const QPointer<QCPLegend> aliveLegend(legend.read(nullptr, nullptr).live());
+    for (std::unique_ptr<QCPLayoutElement>& row : rows)
+        row.reset();
+    if (aliveLegend && !rows.empty())
+        aliveLegend->setFillOrder(aliveLegend->fillOrder(), true);
     // Only now: a slot may have asked for a member to leave, and must find it gone.
     for (const QPointer<QCPPlottableGroup>& group : groups)
         if (group)
@@ -2242,17 +2264,37 @@ void QCustomPlot::deletePlottables(const QList<QPointer<QCPPlottable>>& dying)
   calls reach the base versions and qobject_cast sees a QCPPlottable, so neither is relied
   on here. A subclass's own legend row leaves by itself (QCPLegendItem::leaveLegendWhenDestroyed).
 */
-QPointer<QCPPlottableGroup> QCustomPlot::unlistPlottable(QCPPlottable* plottable)
+QCPUnlistedPlottable QCustomPlot::unlistPlottable(QCPPlottable* plottable)
 {
-    QPointer<QCPPlottableGroup> group(plottable->group().get());
-    if (group)
-        group->detach(plottable, false);
-    if (legend && legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable)))
-        QCP_CHECK(plottable->removeFromLegend(QCPHandle<QCPLegend>(legend)),
-                  "the plottable cannot leave the legend it is in");
+    QCPUnlistedPlottable left;
+    left.group = plottable->group().get();
+    if (left.group)
+        left.group->detach(plottable, false);
+    // The row leaves here, but is not deleted: its destroyed() reaches a slot at once, which no
+    // scope holds back, so the delete belongs to the caller's delete pass.
+    if (QCPLegend* const liveLegend = legend.read(nullptr, nullptr).live())
+        if (QCPPlottableLegendItem* const row
+            = liveLegend->itemWithPlottable(QCPHandle<QCPPlottable>(plottable)))
+            left.legendRow = liveLegend->take(QCPHandle<QCPLayoutElement>(row));
     mGraphs.removeIf([plottable](const QCPGraph* graph) { return graph == plottable; });
     mPlottables.removeOne(plottable);
-    return group;
+    return left;
+}
+
+/*! \internal
+
+  Deletes a legend row unlistPlottable() detached, and puts the legend's cells back together. The
+  row's destroyed() reaches a slot at once, which may delete this plot and its legend: the guarded
+  pointer is taken before the delete, and nothing of this object is read after it.
+*/
+void QCustomPlot::deleteALegendRow(std::unique_ptr<QCPLayoutElement>& row)
+{
+    if (!row)
+        return;
+    const QPointer<QCPLegend> aliveLegend(legend.read(nullptr, nullptr).live());
+    row.reset();
+    if (aliveLegend)
+        aliveLegend->setFillOrder(aliveLegend->fillOrder(), true);
 }
 
 /*! \internal
@@ -2262,9 +2304,11 @@ QPointer<QCPPlottableGroup> QCustomPlot::unlistPlottable(QCPPlottable* plottable
 */
 void QCustomPlot::plottableDestroyed(QCPPlottable* plottable)
 {
-    QPointer<QCPPlottableGroup> group = unlistPlottable(plottable);
-    if (group)
-        group->memberLeft();
+    QCPUnlistedPlottable left = unlistPlottable(plottable);
+    // This is the delete pass: the plottable is already going, and its row leaves with it.
+    deleteALegendRow(left.legendRow);
+    if (left.group)
+        left.group->memberLeft();
 }
 
 /*! \overload
