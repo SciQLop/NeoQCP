@@ -101,11 +101,15 @@ QCPArea::~QCPArea()
 QCPHandle<QCPCoordinateSystem> QCPArea::system(const QCPHandle<QCPAxisBase>& key,
                                                const QCPHandle<QCPAxisBase>& value)
 {
-    QCP_CHECK_OR_RETURN(!key.isUnset(), "no key axis given", { });
-    QCP_CHECK_OR_RETURN(!value.isUnset(), "no value axis given", { });
-    QCP_CHECK_OR_RETURN(key, "the key axis handle is dead", { });
-    QCP_CHECK_OR_RETURN(value, "the value axis handle is dead", { });
-    return QCPHandle<QCPCoordinateSystem>(systemRaw(key.get(), value.get()));
+    const qcp::HandleRead<QCPAxisBase> keyRead =
+        key.read("no key axis given", "the key axis handle is dead");
+    if (!keyRead)
+        return { };
+    const qcp::HandleRead<QCPAxisBase> valueRead =
+        value.read("no value axis given", "the value axis handle is dead");
+    if (!valueRead)
+        return { };
+    return QCPHandle<QCPCoordinateSystem>(systemRaw(keyRead.object, valueRead.object));
 }
 
 /*! \internal

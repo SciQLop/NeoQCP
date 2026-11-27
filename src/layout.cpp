@@ -800,11 +800,13 @@ bool QCPLayout::removeAt(int index)
 bool QCPLayout::remove(const QCPHandle<QCPLayoutElement>& elementHandle)
 {
     const qcp::MisuseSite site(std::source_location::current());
-    QCP_CHECK_OR_RETURN(!elementHandle.isUnset(), "no element given", false);
-    QCP_CHECK_OR_RETURN(elementHandle, "the element handle is dead", false);
+    const qcp::HandleRead<QCPLayoutElement> read =
+        elementHandle.read("no element given", "the element handle is dead");
+    if (!read)
+        return false;
     // One path, like clear(): removeAt answers whether this layout held the element, and it frees
     // it only when it is not already on its way out (see QCPTeardown).
-    const int index = indexOf(elementHandle.get());
+    const int index = indexOf(read.object);
     if (index < 0)
         return false;
     return removeAt(index);
@@ -950,21 +952,14 @@ bool QCPLayout::holdsThisLayout(const QCPLayoutElement* el) const
 //! The element a move form was handed, or nullptr after one misuse report.
 QCPLayoutElement* QCPLayout::movedElement(const QCPHandle<QCPLayoutElement>& element) const
 {
-    if (element.isUnset())
-    {
-        qcp::reportMisuse(Q_FUNC_INFO, "no element given");
+    const qcp::HandleRead<QCPLayoutElement> read =
+        element.read("no element given", "the element handle is dead");
+    if (!read)
         return nullptr;
-    }
-    if (!element)
-    {
-        qcp::reportMisuse(Q_FUNC_INFO, "the element handle is dead");
-        return nullptr;
-    }
-    QCPLayoutElement* const moved = element.get();
+    QCPLayoutElement* const moved = read.object;
     // A dying layout neither takes nor is taken: the answer is quiet, and comes before the two
-    // checks below, which read the dying layout's own state (its plot is already gone). The moved
-    // element is asked the same way: its owner is deleting it, and a cell would hold it after.
-    if (refusesWhileDying() || qcp::detail::goingAway(moved))
+    // checks below, which read the dying layout's own state (its plot is already gone).
+    if (refusesWhileDying())
         return nullptr;
     if (!isThisPlotsElement(moved))
     {
@@ -1035,9 +1030,11 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
 /* inherits documentation from base class */
 std::unique_ptr<QCPLayoutElement> QCPLayout::take(const QCPHandle<QCPLayoutElement>& element)
 {
-    QCP_CHECK_OR_RETURN(!element.isUnset(), "no element given", nullptr);
-    QCP_CHECK_OR_RETURN(element, "the element handle is dead", nullptr);
-    const int index = indexOf(element.get());
+    const qcp::HandleRead<QCPLayoutElement> read =
+        element.read("no element given", "the element handle is dead");
+    if (!read)
+        return nullptr;
+    const int index = indexOf(read.object);
     if (index < 0)
     {
         qDebug() << Q_FUNC_INFO << "Element not in this layout, couldn't take";

@@ -756,15 +756,12 @@ QList<qcp::HandleFor<QCPAxis>> QCPAxisRect::addAxes(QCPAxis::AxisTypes types)
 */
 void QCPAxisRect::removeAxis(const QCPHandle<QCPAxis>& axis)
 {
-    QCP_CHECK_OR_RETURN(!axis.isUnset(), "no axis given");
-    QCP_CHECK_OR_RETURN(axis, "the axis handle is dead");
-    // The handle may name the plot's own axis member, which unlistAxis empties: read the pointer
-    // once, so the delete still has the axis the caller handed in.
-    QCPAxis* const removed = axis.get();
-    // A plain delete of the axis reaches this from a slot it runs, the axis still listed: it is
-    // already on its way out, and deleting it again would free it twice.
-    if (qcp::detail::goingAway(removed))
+    const qcp::HandleRead<QCPAxis> read = axis.read("no axis given", "the axis handle is dead");
+    if (!read)
         return;
+    // The handle may name the plot's own axis member, which unlistAxis empties: keep the pointer
+    // read once, so the delete still has the axis the caller handed in.
+    QCPAxis* const removed = read.object;
     // The next axis's offsetChanged waits until this one is deleted: a slot may delete the plot,
     // and with it this rect.
     const QCPEmissionScope scope(mParentPlot);
@@ -1841,12 +1838,8 @@ void QCPAxisRect::forgetRangeAxis(const QCPAxis* axis)
 bool QCPAxisRect::refuseRangeAxes(const QList<QCPHandle<QCPAxis>>& axes)
 {
     for (const QCPHandle<QCPAxis>& axis : axes)
-    {
-        if (axis)
-            continue;
-        qcp::reportMisuse(Q_FUNC_INFO, axis.isUnset() ? "no axis given" : "a passed axis was dead");
-        return true;
-    }
+        if (!axis.read("no axis given", "a passed axis was dead"))
+            return true;
     return false;
 }
 
@@ -1854,13 +1847,18 @@ void QCPAxisRect::setRangeDragAxes(const QCPHandle<QCPAxis>& horizontal,
                                    const QCPHandle<QCPAxis>& vertical)
 {
     const qcp::MisuseSite site(std::source_location::current());
-    QCP_CHECK_OR_RETURN(horizontal.isUnset() || horizontal,
-                        "the horizontal drag axis handle is dead", );
-    QCP_CHECK_OR_RETURN(vertical.isUnset() || vertical, "the vertical drag axis handle is dead", );
+    const qcp::HandleRead<QCPAxis> horizontalRead =
+        horizontal.read(nullptr, "the horizontal drag axis handle is dead");
+    if (!horizontalRead)
+        return;
+    const qcp::HandleRead<QCPAxis> verticalRead =
+        vertical.read(nullptr, "the vertical drag axis handle is dead");
+    if (!verticalRead)
+        return;
     QList<QCPHandle<QCPAxis>> horz, vert;
-    if (horizontal)
+    if (horizontalRead.object)
         horz.append(horizontal);
-    if (vertical)
+    if (verticalRead.object)
         vert.append(vertical);
     setRangeDragAxes(horz, vert);
 }
@@ -1918,13 +1916,18 @@ void QCPAxisRect::setRangeZoomAxes(const QCPHandle<QCPAxis>& horizontal,
                                    const QCPHandle<QCPAxis>& vertical)
 {
     const qcp::MisuseSite site(std::source_location::current());
-    QCP_CHECK_OR_RETURN(horizontal.isUnset() || horizontal,
-                        "the horizontal zoom axis handle is dead", );
-    QCP_CHECK_OR_RETURN(vertical.isUnset() || vertical, "the vertical zoom axis handle is dead", );
+    const qcp::HandleRead<QCPAxis> horizontalRead =
+        horizontal.read(nullptr, "the horizontal zoom axis handle is dead");
+    if (!horizontalRead)
+        return;
+    const qcp::HandleRead<QCPAxis> verticalRead =
+        vertical.read(nullptr, "the vertical zoom axis handle is dead");
+    if (!verticalRead)
+        return;
     QList<QCPHandle<QCPAxis>> horz, vert;
-    if (horizontal)
+    if (horizontalRead.object)
         horz.append(horizontal);
-    if (vertical)
+    if (verticalRead.object)
         vert.append(vertical);
     setRangeZoomAxes(horz, vert);
 }

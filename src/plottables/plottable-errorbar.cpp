@@ -246,9 +246,11 @@ void QCPErrorBars::setData(const QVector<double>& errorMinus, const QVector<doub
 */
 void QCPErrorBars::setDataPlottable(const QCPHandle<QCPPlottable>& plottableHandle)
 {
-    QCP_CHECK_OR_RETURN(plottableHandle.isUnset() || plottableHandle,
-                        "the plottable handle is dead");
-    QCPPlottable* const plottable = plottableHandle.get();
+    const qcp::HandleRead<QCPPlottable> read =
+        plottableHandle.read(nullptr, "the plottable handle is dead");
+    if (!read)
+        return;
+    QCPPlottable* const plottable = read.object;
     if (plottable && qobject_cast<QCPErrorBars*>(plottable))
     {
         detachDataPlottable();
@@ -292,7 +294,7 @@ void QCPErrorBars::detachDataPlottable()
     update();
     // A data plottable that died still leaves the member set: clearing it is what ends its dead
     // state, so this path stops at "nothing to clear", not at "there is no pointer".
-    if (mDataPlottable.isUnset())
+    if (mDataPlottable.state() == qcp::HandleState::Unset)
         return;
     if (QCPPlottable* previous = mDataPlottable.get())
         previous->removeDependent(QCPHandle<QCPLayerable>(this));

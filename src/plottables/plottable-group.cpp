@@ -126,13 +126,14 @@ QCPPlottableGroupOps<QCPPlottableGroup> QCPPlottable::group() const
 
 void QCPPlottableGroup::addMember(const QCPHandle<QCPPlottable>& member)
 {
-    QCP_CHECK_OR_RETURN(!member.isUnset(), "no plottable given");
-    QCP_CHECK_OR_RETURN(member, "the plottable handle is dead");
-    QCPPlottable* const plottable = member.get();
-    // A group whose destructor started detaches its members and is about to be freed, and a
-    // plottable whose own teardown started is leaving every list it is on: neither takes the other,
-    // and the call answers quietly.
-    if (qcp::detail::eitherDying(this, plottable))
+    const qcp::HandleRead<QCPPlottable> read =
+        member.read("no plottable given", "the plottable handle is dead");
+    if (!read)
+        return;
+    QCPPlottable* const plottable = read.object;
+    // A group whose destructor started detaches its members and is about to be freed: it takes no
+    // new one, and the call answers quietly.
+    if (qcp::detail::goingAway(this))
         return;
     QCP_CHECK_OR_RETURN(plottable->parentPlot().get() == mParentPlot,
                         "the plottable is in another plot");
@@ -173,13 +174,11 @@ void QCPPlottableGroup::addMember(const QCPHandle<QCPPlottable>& member)
 
 void QCPPlottableGroup::removeMember(const QCPHandle<QCPPlottable>& member)
 {
-    QCP_CHECK_OR_RETURN(!member.isUnset(), "no plottable given");
-    QCP_CHECK_OR_RETURN(member, "the plottable handle is dead");
-    QCPPlottable* const plottable = member.get();
-    // The plot took it out already, as its destructor ran: a slot it reached asks for the removal
-    // the plot just made, and that is no mistake.
-    if (qcp::detail::goingAway(plottable))
+    const qcp::HandleRead<QCPPlottable> read =
+        member.read("no plottable given", "the plottable handle is dead");
+    if (!read)
         return;
+    QCPPlottable* const plottable = read.object;
     QCP_CHECK_OR_RETURN(plottable->mGroup == this, "the plottable is not a member of this group");
     detach(plottable, true);
     memberLeft();

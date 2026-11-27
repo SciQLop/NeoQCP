@@ -185,8 +185,11 @@ QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(
     // hand it out. An area without a plot takes axes all the same: it joins a plot later.
     if (isBeingDestroyed() || qcp::detail::goingAway(mParentPlot))
         return { };
-    QCP_CHECK_OR_RETURN(axisHandle.isUnset() || axisHandle, "the radial axis handle is dead", {});
-    QCPPolarAxisRadial* const axis = axisHandle.get();
+    const qcp::HandleRead<QCPPolarAxisRadial> read =
+        axisHandle.read(nullptr, "the radial axis handle is dead");
+    if (!read)
+        return { };
+    QCPPolarAxisRadial* const axis = read.object;
     // An axis that left this area and started its destructor is not listed again: its own teardown
     // unlisted it once already, and the row would outlive it.
     if (qcp::detail::goingAwayWithArea(axis))
@@ -210,15 +213,17 @@ QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(
 */
 void QCPPolarArea::removeRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axisHandle)
 {
-    QCP_CHECK_OR_RETURN(!axisHandle.isUnset(), "no radial axis given");
-    QCP_CHECK_OR_RETURN(axisHandle, "the radial axis handle is dead");
-    // Its destructor delivers axisRemoved with the axis still listed: a slot reached then asks for
-    // the removal that is already running.
-    if (qcp::detail::eitherDying(this, axisHandle))
+    const qcp::HandleRead<QCPPolarAxisRadial> read =
+        axisHandle.read("no radial axis given", "the radial axis handle is dead");
+    if (!read)
         return;
-    QCP_CHECK_OR_RETURN(mRadialAxes.contains(axisHandle.get()),
+    // The area's own teardown delivers axisRemoved with the axis still listed: a slot reached then
+    // asks for the removal that is already running.
+    if (qcp::detail::goingAway(this))
+        return;
+    QCP_CHECK_OR_RETURN(mRadialAxes.contains(read.object),
                         "the radial axis is not one of this area's");
-    removeRadialAxisRaw(axisHandle.get());
+    removeRadialAxisRaw(read.object);
 }
 
 bool QCPPolarArea::removeRadialAxisRaw(QCPPolarAxisRadial* axis)

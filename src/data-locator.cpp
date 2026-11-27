@@ -20,8 +20,11 @@ QCPPlottableOps<QCPPlottable> QCPDataLocator::hitPlottable() const
 
 void QCPDataLocator::setPlottable(const QCPHandle<QCPPlottable>& plottable)
 {
-    QCP_CHECK_OR_RETURN(plottable.isUnset() || plottable, "the plottable handle is dead");
-    mPlottable = plottable;
+    const qcp::HandleRead<QCPPlottable> read =
+        plottable.read(nullptr, "the plottable handle is dead");
+    if (!read)
+        return;
+    mPlottable = QCPHandle<QCPPlottable>(read.object);
     mHitPlottable = nullptr;
     mValid = false;
     mKey = 0;
@@ -184,9 +187,11 @@ bool QCPDataLocator::locateGraph(const QPointF& pixelPos)
 bool QCPDataLocator::locateAtKey(const QCPHandle<QCPPlottable>& plottableHandle, double key,
                                  double value)
 {
-    QCP_CHECK_OR_RETURN(plottableHandle.isUnset() || plottableHandle,
-                        "the plottable handle is dead", false);
-    QCPPlottable* const plottable = plottableHandle.get();
+    const qcp::HandleRead<QCPPlottable> read =
+        plottableHandle.read(nullptr, "the plottable handle is dead");
+    if (!read)
+        return false;
+    QCPPlottable* const plottable = read.object;
     mValid = false;
     mKey = 0;
     mValue = 0;

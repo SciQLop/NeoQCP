@@ -790,13 +790,15 @@ void QCPAxisBase::markFitCurrent()
 void QCPAxisBase::linkTo(const QCPHandle<QCPAxisBase>& sourceHandle, QCPAxisFunction forward,
                          QCPAxisFunction inverse)
 {
-    QCP_CHECK_OR_RETURN(sourceHandle.isUnset() || sourceHandle, "the source axis handle is dead", );
-    QCPAxisBase* source = sourceHandle.get();
+    const qcp::HandleRead<QCPAxisBase> read =
+        sourceHandle.read(nullptr, "the source axis handle is dead");
+    if (!read)
+        return;
+    QCPAxisBase* source = read.object;
     QCP_CHECK_OR_RETURN(source, "a link needs a source axis", );
-    // A slot a dying axis's detach runs may link a follower to that axis again: the detach has
-    // already let it go, and a second one finds the source down to its base class. Quiet, not a
-    // misuse report nobody can act on.
-    if (qcp::detail::eitherDying(source, this))
+    // A slot a dying axis's detach runs may link a follower to that axis again: this axis going
+    // away takes no link either. Quiet, not a misuse report nobody can act on.
+    if (qcp::detail::goingAway(this))
         return;
     QCP_CHECK_OR_RETURN(source != this, "an axis cannot be linked to itself", );
     QCP_CHECK_OR_RETURN(mParentPlot && source->mParentPlot == mParentPlot,

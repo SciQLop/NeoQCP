@@ -658,11 +658,14 @@ void QCPPlottable::update()
 */
 void QCPPlottable::addDependent(const QCPHandle<QCPLayerable>& dependent)
 {
-    QCP_CHECK_OR_RETURN(dependent.isUnset() || dependent, "the dependent handle is dead", );
-    QCPLayerable* const added = dependent.get();
-    // mDependents holds QObject-tracked pointers, so a late entry would not dangle -- but a dying
-    // dependent is leaving every list it is on, and the plottable going away takes no new one.
-    if (qcp::detail::eitherDying(this, added))
+    const qcp::HandleRead<QCPLayerable> read =
+        dependent.read(nullptr, "the dependent handle is dead");
+    if (!read)
+        return;
+    QCPLayerable* const added = read.object;
+    // mDependents holds QObject-tracked pointers, so a late entry would not dangle -- but the
+    // plottable going away takes no new dependent.
+    if (qcp::detail::goingAway(this))
         return;
     if (added && !mDependents.contains(added))
         mDependents.append(added);
@@ -674,9 +677,11 @@ void QCPPlottable::addDependent(const QCPHandle<QCPLayerable>& dependent)
 */
 void QCPPlottable::removeDependent(const QCPHandle<QCPLayerable>& dependent)
 {
-    QCP_CHECK_OR_RETURN(!dependent.isUnset(), "no dependent given", );
-    QCP_CHECK_OR_RETURN(dependent, "the dependent handle is dead", );
-    mDependents.removeAll(dependent.get());
+    const qcp::HandleRead<QCPLayerable> read =
+        dependent.read("no dependent given", "the dependent handle is dead");
+    if (!read)
+        return;
+    mDependents.removeAll(read.object);
 }
 
 /*!
@@ -960,14 +965,18 @@ void QCPPlottable::applyCycleColors()
 */
 void QCPPlottable::setKeyAxis(const QCPHandle<QCPAxis>& axis)
 {
-    QCP_CHECK_OR_RETURN(axis.isUnset() || axis, "the key axis handle is dead", );
-    resolveAxes(axis.get(), valueAxisRaw());
+    const qcp::HandleRead<QCPAxis> read = axis.read(nullptr, "the key axis handle is dead");
+    if (!read)
+        return;
+    resolveAxes(read.object, valueAxisRaw());
 }
 
 void QCPPlottable::setValueAxis(const QCPHandle<QCPAxis>& axis)
 {
-    QCP_CHECK_OR_RETURN(axis.isUnset() || axis, "the value axis handle is dead", );
-    resolveAxes(keyAxisRaw(), axis.get());
+    const qcp::HandleRead<QCPAxis> read = axis.read(nullptr, "the value axis handle is dead");
+    if (!read)
+        return;
+    resolveAxes(keyAxisRaw(), read.object);
 }
 
 //! The 2.x pair resolves to the system of that pair on the axes' area; the pair itself stays the
@@ -1016,14 +1025,20 @@ void QCPPlottable::resolveAxes(QCPAxis* key, QCPAxis* value)
 
 void QCPPlottable::setSystem(const QCPHandle<QCPCoordinateSystem>& system)
 {
-    QCP_CHECK_OR_RETURN(system.isUnset() || system, "the coordinate system handle is dead", );
-    setSystemRaw(system.get());
+    const qcp::HandleRead<QCPCoordinateSystem> read =
+        system.read(nullptr, "the coordinate system handle is dead");
+    if (!read)
+        return;
+    setSystemRaw(read.object);
 }
 
 void QCPPlottable::setPipelineScheduler(const QCPHandle<QCPPipelineScheduler>& scheduler)
 {
-    QCP_CHECK_OR_RETURN(scheduler.isUnset() || scheduler, "the scheduler handle is dead", );
-    doSetPipelineScheduler(scheduler.get());
+    const qcp::HandleRead<QCPPipelineScheduler> read =
+        scheduler.read(nullptr, "the scheduler handle is dead");
+    if (!read)
+        return;
+    doSetPipelineScheduler(read.object);
 }
 
 void QCPPlottable::setSystemRaw(QCPCoordinateSystem* system)
@@ -1453,15 +1468,15 @@ QVector<double> QCPPlottable::stickyDataRange(QCPDrawnSide side) const
 */
 bool QCPPlottable::addToLegend(const QCPHandle<QCPLegend>& legend)
 {
-    QCP_CHECK_OR_RETURN(!legend.isUnset(), "no legend given", false);
-    QCP_CHECK_OR_RETURN(legend, "the legend handle is dead", false);
-    // A dying plottable makes no row, and no more does one whose legend, or plot, is on its way
-    // out: the row would take a cell nothing would ever draw, or outlive the legend holding it.
-    // Quiet, as every teardown refusal is - no caller wraps a report around this answer.
-    if (qcp::detail::goingAway(this) || qcp::detail::goingAway(legend.get())
-        || qcp::detail::goingAway(mParentPlot))
+    const qcp::HandleRead<QCPLegend> read = legend.read("no legend given", "the legend handle is dead");
+    if (!read)
         return false;
-    return doAddToLegend(legend.get());
+    // A dying plottable makes no row, and no more does one whose plot is on its way out: the row
+    // would take a cell nothing would ever draw, or outlive the legend holding it. Quiet, as every
+    // teardown refusal is - no caller wraps a report around this answer.
+    if (qcp::detail::goingAway(this) || qcp::detail::goingAway(mParentPlot))
+        return false;
+    return doAddToLegend(read.object);
 }
 
 bool QCPPlottable::doAddToLegend(QCPLegend* legend)
@@ -1540,9 +1555,10 @@ bool QCPPlottable::addToLegend()
 */
 bool QCPPlottable::removeFromLegend(const QCPHandle<QCPLegend>& legend) const
 {
-    QCP_CHECK_OR_RETURN(!legend.isUnset(), "no legend given", false);
-    QCP_CHECK_OR_RETURN(legend, "the legend handle is dead", false);
-    return doRemoveFromLegend(legend.get());
+    const qcp::HandleRead<QCPLegend> read = legend.read("no legend given", "the legend handle is dead");
+    if (!read)
+        return false;
+    return doRemoveFromLegend(read.object);
 }
 
 bool QCPPlottable::doRemoveFromLegend(QCPLegend* legend) const
@@ -1841,13 +1857,19 @@ void setLayer(QCPLayerable& layerable, const QString& layerName)
 void setAxes(QCPPlottable& plottable, const QCPHandle<QCPAxis>& keyAxis,
              const QCPHandle<QCPAxis>& valueAxis)
 {
-    QCP_CHECK_OR_RETURN(keyAxis.isUnset() || keyAxis, "the key axis handle is dead", );
-    QCP_CHECK_OR_RETURN(valueAxis.isUnset() || valueAxis, "the value axis handle is dead", );
-    QCP_CHECK_OR_RETURN(keyAxis && valueAxis, "a plottable needs a key axis and a value axis");
-    QCP_CHECK_OR_RETURN(keyAxis->parentPlot() == plottable.parentPlot()
-                            && valueAxis->parentPlot() == plottable.parentPlot(),
+    const qcp::HandleRead<QCPAxis> keyRead = keyAxis.read(nullptr, "the key axis handle is dead");
+    if (!keyRead)
+        return;
+    const qcp::HandleRead<QCPAxis> valueRead =
+        valueAxis.read(nullptr, "the value axis handle is dead");
+    if (!valueRead)
+        return;
+    QCP_CHECK_OR_RETURN(keyRead.object && valueRead.object,
+                        "a plottable needs a key axis and a value axis");
+    QCP_CHECK_OR_RETURN(keyRead.object->parentPlot() == plottable.parentPlot()
+                            && valueRead.object->parentPlot() == plottable.parentPlot(),
                         "the axes belong to another plot");
-    QCP_CHECK_OR_RETURN(keyAxis->orientation() != valueAxis->orientation(),
+    QCP_CHECK_OR_RETURN(keyRead.object->orientation() != valueRead.object->orientation(),
                         "the key and value axes must be orthogonal");
     plottable.setKeyAxis(keyAxis);
     plottable.setValueAxis(valueAxis);
@@ -1883,9 +1905,11 @@ void setAxes(QCPPlottable& plottable, QCPAxis::AxisType keyType,
 
 void setAxisRect(QCPPlottable& plottable, const QCPHandle<QCPAxisRect>& rect)
 {
-    QCP_CHECK_OR_RETURN(rect.isUnset() || rect, "the axis rect handle is dead", );
-    QCP_CHECK_OR_RETURN(rect && rect->parentPlot() == plottable.parentPlot(),
+    const qcp::HandleRead<QCPAxisRect> read = rect.read(nullptr, "the axis rect handle is dead");
+    if (!read)
+        return;
+    QCP_CHECK_OR_RETURN(read.object && read.object->parentPlot() == plottable.parentPlot(),
                         "the axis rect belongs to another plot");
-    setAxesOfRect(plottable, rect.get(), QCPAxis::atBottom, QCPAxis::atLeft);
+    setAxesOfRect(plottable, read.object, QCPAxis::atBottom, QCPAxis::atLeft);
 }
 } // namespace qcp::ops

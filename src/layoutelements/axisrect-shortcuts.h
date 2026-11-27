@@ -130,7 +130,14 @@ inline qcp::HandleFor<QCPFillBetween> QCPAxisRect::fillBetween(const QCPHandle<Q
                                                                const QCPHandle<QCPGraph>& second,
                                                                const QCPFillOptions& options)
 {
-    QCP_CHECK_OR_RETURN(first && second, "a fill needs two lines", { });
+    const qcp::HandleRead<QCPGraph> firstRead =
+        first.read("a fill needs two lines", "the first line handle is dead");
+    if (!firstRead)
+        return { };
+    const qcp::HandleRead<QCPGraph> secondRead =
+        second.read("a fill needs two lines", "the second line handle is dead");
+    if (!secondRead)
+        return { };
     QCP_CHECK_OR_RETURN(first.get() != second.get()
                             || options.firstComponent != options.secondComponent,
                         "a fill of a line with itself needs two components of it", { });

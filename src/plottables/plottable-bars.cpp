@@ -229,9 +229,10 @@ void QCPBarsGroup::clear()
 */
 void QCPBarsGroup::append(const QCPHandle<QCPBars>& bars)
 {
-    QCP_CHECK_OR_RETURN(!bars.isUnset(), "no bars given", );
-    QCP_CHECK_OR_RETURN(bars, "the bars handle is dead", );
-    QCPBars* const target = bars.get();
+    const qcp::HandleRead<QCPBars> read = bars.read("no bars given", "the bars handle is dead");
+    if (!read)
+        return;
+    QCPBars* const target = read.object;
     if (!mBars.contains(target))
         target->setBarsGroup(QCPHandle<QCPBarsGroup>(this));
     else
@@ -250,9 +251,10 @@ void QCPBarsGroup::append(const QCPHandle<QCPBars>& bars)
 */
 void QCPBarsGroup::insert(int i, const QCPHandle<QCPBars>& bars)
 {
-    QCP_CHECK_OR_RETURN(!bars.isUnset(), "no bars given", );
-    QCP_CHECK_OR_RETURN(bars, "the bars handle is dead", );
-    QCPBars* const target = bars.get();
+    const qcp::HandleRead<QCPBars> read = bars.read("no bars given", "the bars handle is dead");
+    if (!read)
+        return;
+    QCPBars* const target = read.object;
 
     // barsGroupChanged waits for the scope: its slot may delete the bars or this group.
     const QCPEmissionScope scope(mParentPlot);
@@ -276,12 +278,10 @@ void QCPBarsGroup::insert(int i, const QCPHandle<QCPBars>& bars)
 */
 void QCPBarsGroup::remove(const QCPHandle<QCPBars>& bars)
 {
-    QCP_CHECK_OR_RETURN(!bars.isUnset(), "no bars given", );
-    QCP_CHECK_OR_RETURN(bars, "the bars handle is dead", );
-    QCPBars* const target = bars.get();
-    // A slot a destructor ran may ask for this removal again (see QCPTeardown).
-    if (qcp::detail::goingAway(target))
+    const qcp::HandleRead<QCPBars> read = bars.read("no bars given", "the bars handle is dead");
+    if (!read)
         return;
+    QCPBars* const target = read.object;
     if (mBars.contains(target))
         target->setBarsGroup(nullptr);
     else
@@ -720,14 +720,15 @@ void QCPBars::setWidthType(QCPBars::WidthType widthType)
 */
 void QCPBars::setBarsGroup(const QCPHandle<QCPBarsGroup>& barsGroup)
 {
-    QCP_CHECK_OR_RETURN(barsGroup.isUnset() || barsGroup, "the bars group handle is dead");
-    QCPBarsGroup* const target = barsGroup.get();
-    // A dying group clears its members and is about to be freed; a dying bars leaves its group in
-    // its own destructor, while its legend row (if any) goes later, in ~QCPPlottable, and a slot
-    // reached from that row still finds the bars alive. Either way the join would list a freed bars
-    // in the group, so it answers quietly instead of reporting. A null target is the detach a
-    // destructor asks for and still runs.
-    if (target && qcp::detail::eitherDying(this, target))
+    const qcp::HandleRead<QCPBarsGroup> read = barsGroup.read(nullptr, "the bars group handle is dead");
+    if (!read)
+        return;
+    QCPBarsGroup* const target = read.object;
+    // A dying bars leaves its group in its own destructor, while its legend row (if any) goes
+    // later, in ~QCPPlottable, and a slot reached from that row still finds the bars alive. The join
+    // would list a freed bars in the group, so it answers quietly instead of reporting. A null
+    // target is the detach a destructor asks for and still runs.
+    if (target && qcp::detail::goingAway(this))
         return;
     if (target == mBarsGroup)
         return;
@@ -866,8 +867,10 @@ void QCPBars::systemWillChange(QCPCoordinateSystem* next)
 */
 void QCPBars::moveBelow(const QCPHandle<QCPBars>& bars)
 {
-    QCP_CHECK_OR_RETURN(bars.isUnset() || bars, "the bar handle is dead");
-    moveRelativeTo(bars.get(), false);
+    const qcp::HandleRead<QCPBars> read = bars.read(nullptr, "the bar handle is dead");
+    if (!read)
+        return;
+    moveRelativeTo(read.object, false);
 }
 
 /*!
@@ -886,8 +889,10 @@ void QCPBars::moveBelow(const QCPHandle<QCPBars>& bars)
 */
 void QCPBars::moveAbove(const QCPHandle<QCPBars>& bars)
 {
-    QCP_CHECK_OR_RETURN(bars.isUnset() || bars, "the bar handle is dead");
-    moveRelativeTo(bars.get(), true);
+    const qcp::HandleRead<QCPBars> read = bars.read(nullptr, "the bar handle is dead");
+    if (!read)
+        return;
+    moveRelativeTo(read.object, true);
 }
 
 /*! \internal

@@ -1202,12 +1202,11 @@ void QCPLegend::removeItem(int index)
 */
 void QCPLegend::removeItem(const QCPHandle<QCPLegendItem>& itemHandle)
 {
-    QCP_CHECK_OR_RETURN(!itemHandle.isUnset(), "no legend item given");
-    QCP_CHECK_OR_RETURN(itemHandle, "the legend item handle is dead");
-    QCPLegendItem* const item = itemHandle.get();
-    // A slot a destructor ran may ask for this removal again (see QCPTeardown).
-    if (qcp::detail::goingAway(item))
+    const qcp::HandleRead<QCPLegendItem> read =
+        itemHandle.read("no legend item given", "the legend item handle is dead");
+    if (!read)
         return;
+    QCPLegendItem* const item = read.object;
     // The item's leaving may signal selectionChanged before the re-wrap: a slot runs at the end,
     // and it may delete the plot, this legend with it. The guarded pointer answers after that, not a
     // member of this object.

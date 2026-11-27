@@ -1036,9 +1036,10 @@ void QCPLayerable::setVisible(bool on)
 */
 void QCPLayerable::setLayer(const QCPHandle<QCPLayer>& layer)
 {
-    QCP_CHECK_OR_RETURN(!layer.isUnset(), "no layer given");
-    QCP_CHECK_OR_RETURN(layer, "the layer handle is dead");
-    moveToLayer(layer.get(), false);
+    const qcp::HandleRead<QCPLayer> read = layer.read("no layer given", "the layer handle is dead");
+    if (!read)
+        return;
+    moveToLayer(read.object, false);
 }
 
 void QCPLayerable::setLayerRaw(QCPLayer* layer)

@@ -96,19 +96,21 @@ QCPAlignmentGroup::create(const QList<QCPHandle<QCPLayoutElement>>& members, QCP
     QCP_CHECK_OR_RETURN(!members.isEmpty(), "an alignment group needs at least one member", {});
     QCP_CHECK_OR_RETURN(sides & (QCP::msLeft | QCP::msRight | QCP::msTop | QCP::msBottom),
                         "an alignment group aligns at least one side", {});
-    for (const QCPHandle<QCPLayoutElement>& member : members)
-        QCP_CHECK_OR_RETURN(member.isUnset() || member, "an element handle is dead", {});
     // The plot a member needs is asked before any member joins: a live one without a plot is
     // reported here, and the group it would have left keeps every member that could join. A member
     // of a plot that is going away is skipped like one already leaving: the plot is taking its
     // elements, so a group made now would hold one only to lose it.
     for (const QCPHandle<QCPLayoutElement>& member : members)
     {
-        if (qcp::detail::goingAway(member.get()))
+        if (member.state() == qcp::HandleState::GoingAway)
             continue;
-        if (member && qcp::detail::goingAway(member->parentPlot().get()))
+        const qcp::HandleRead<QCPLayoutElement> read =
+            member.read("an alignment group's members need a plot", "an element handle is dead");
+        if (!read)
+            return { };
+        if (qcp::detail::goingAway(read.object->parentPlot().get()))
             continue;
-        QCP_CHECK_OR_RETURN(member && member->parentPlot(),
+        QCP_CHECK_OR_RETURN(read.object->parentPlot(),
                             "an alignment group's members need a plot", {});
     }
     QPointer<QCPAlignmentGroup> group(new QCPAlignmentGroup(sides));
@@ -133,27 +135,28 @@ QCPAlignmentGroup::create(const QList<QCPHandle<QCPLayoutElement>>& members, QCP
 
 void QCPAlignmentGroup::add(const QCPHandle<QCPLayoutElement>& element)
 {
-    QCP_CHECK_OR_RETURN(!element.isUnset(), "no element given", );
-    QCP_CHECK_OR_RETURN(element, "the element handle is dead", );
+    const qcp::HandleRead<QCPLayoutElement> read =
+        element.read("no element given", "the element handle is dead");
+    if (!read)
+        return;
     // A member whose destructor started is leaving every group it holds: it joins none again, and
     // nothing is reported, as a removal asked for during teardown. The group's own teardown is
     // answered the same way, so neither end takes the other. A live member of a dying plot is
     // answered quietly too: that plot is taking its elements, so a group made now would hold one
     // only to lose it.
-    if (qcp::detail::eitherDying(this, element.get())
-        || qcp::detail::goingAway(element->parentPlot().get()))
+    if (qcp::detail::goingAway(this) || qcp::detail::goingAway(read.object->parentPlot().get()))
         return;
-    QCP_CHECK_OR_RETURN(element->parentPlot(), "an alignment group's members need a plot", );
+    QCP_CHECK_OR_RETURN(read.object->parentPlot(), "an alignment group's members need a plot", );
     for (QCP::MarginSide side : everySide)
     {
         if (!mSides.testFlag(side))
             continue;
         QCPAlignmentGroup* previous
-            = element->mAlignmentGroups[QCPLayoutElement::alignmentSlot(side)];
+            = read.object->mAlignmentGroups[QCPLayoutElement::alignmentSlot(side)];
         if (previous && previous != this)
-            previous->leave(element.get(), side);
+            previous->leave(read.object, side);
     }
-    QCPLayoutElement* const target = element.get();
+    QCPLayoutElement* const target = read.object;
     auto member = findMember(target);
     if (member == mMembers.end())
         member = mMembers.insert(mMembers.end(), Member { target, QCP::msNone });
@@ -170,9 +173,11 @@ void QCPAlignmentGroup::add(const QCPHandle<QCPLayoutElement>& element)
 
 void QCPAlignmentGroup::remove(const QCPHandle<QCPLayoutElement>& element)
 {
-    QCP_CHECK_OR_RETURN(!element.isUnset(), "no element given", );
-    QCP_CHECK_OR_RETURN(element, "the element handle is dead", );
-    leave(element.get(), QCP::msAll);
+    const qcp::HandleRead<QCPLayoutElement> read =
+        element.read("no element given", "the element handle is dead");
+    if (!read)
+        return;
+    leave(read.object, QCP::msAll);
 }
 
 void QCPAlignmentGroup::leave(QCPLayoutElement* element, QCP::MarginSides sides)

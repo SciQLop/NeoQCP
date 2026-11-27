@@ -1140,14 +1140,10 @@ std::unique_ptr<T> QCustomPlot::take(QCPHandle<T> handle)
 {
     static_assert(std::derived_from<T, QCPPlottable> || std::derived_from<T, QCPItem>,
                   "take(handle) works on plottables and items");
-    QCP_CHECK_OR_RETURN(!handle.isUnset(), "no object given", nullptr);
-    QCP_CHECK_OR_RETURN(handle, "the object handle is dead", nullptr);
-    T* object = handle.get();
-    // A dying object is on its way out of every list: it cannot be handed out, and the caller must
-    // not free it again (see QCPTeardown). Nothing is reported - a slot its own destructor ran may
-    // ask for it, and that is the removal already running.
-    if (qcp::detail::goingAway(object))
+    const qcp::HandleRead<T> read = handle.read("no object given", "the object handle is dead");
+    if (!read)
         return nullptr;
+    T* object = read.object;
     return detach(object) ? std::unique_ptr<T>(object) : nullptr;
 }
 
