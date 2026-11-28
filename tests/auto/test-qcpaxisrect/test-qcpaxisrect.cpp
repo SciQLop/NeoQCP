@@ -3,6 +3,7 @@
 
 #include "misuse.h"
 #include "../misuse-recorder.h"
+#include "../retire-helper.h"
 
 #include "plottables/plottable-draw-utils.h"
 
@@ -735,6 +736,7 @@ void TestQCPAxisRect::anInsetDiesWithItsParent()
     auto graph = inset->line(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
     QVERIFY(graph);
     plot.setAxisRectGrid(1, 1);
+    runDeferredDeletes(); // the graph leaves at once, and is freed after the operation
     QVERIFY2(!inset, "the inset goes with its parent");
     QVERIFY2(!graph, "and so does its plottable");
     QCOMPARE(plot.axisRectCount(), 1);
@@ -1174,6 +1176,7 @@ void TestQCPAxisRect::aDestroyedSlotMayDeleteThePlotUnderTwoInsets()
     // and the two insets are left to the plot's own sweep.
     QCustomPlot* const owner = plot;
     QVERIFY(owner->plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect.get())));
+    runDeferredDeletes(); // the graph's destroyed() slot deletes the plot
 
     QVERIFY2(!plot, "the slot did not delete the plot");
     QVERIFY(!rect);
@@ -1248,6 +1251,8 @@ void TestQCPAxisRect::aDestroyedSlotMayDeleteThePlotUnderARect()
             });
 
     inset.remove();
+    // The graph's destroyed() slot runs with its free, and deletes the plot there.
+    runDeferredDeletes();
 
     QVERIFY2(!plot, "the slot did not delete the plot");
     QVERIFY(!graph);
@@ -1268,6 +1273,7 @@ void TestQCPAxisRect::aDestroyedSlotMayRemoveTheRectBeingDeleted()
         connect(graph.get(), &QObject::destroyed, &plot, [inset]() mutable { inset.remove(); });
 
         inset.remove();
+        runDeferredDeletes(); // the graph's destroyed() slot runs with its free
 
         QVERIFY(!inset);
         QVERIFY(!graph);
@@ -1292,6 +1298,7 @@ void TestQCPAxisRect::aDestroyedSlotMayRemoveTheRectBeingDeleted()
                 });
 
         inset.remove();
+        runDeferredDeletes(); // the graph's destroyed() slot runs with its free
 
         QVERIFY(!inset);
         QVERIFY(!graph);
@@ -1933,6 +1940,7 @@ void TestQCPAxisRect::axisRectRemovalConsequencesToPlottables()
   QVERIFY(mPlot->plotLayout()->removeAt(0));
   mPlot->plotLayout()->simplify();
   QCOMPARE(mPlot->plotLayout()->elementCount(), 0);
+  runDeferredDeletes(); // the rect let its graph go at once; Qt frees it after the removal
   QVERIFY2(!graph, "the graph outlived the rect it was drawn in");
   gMisuses = 0;
   const auto previous = qcp::setMisuseHandler(countMisuse);
@@ -1963,6 +1971,7 @@ void TestQCPAxisRect::axisRectRemovalConsequencesToItems()
   QVERIFY(mPlot->plotLayout()->removeAt(0));
   mPlot->plotLayout()->simplify();
   QCOMPARE(mPlot->plotLayout()->elementCount(), 0);
+  runDeferredDeletes(); // the rect let its item go at once; Qt frees it after the removal
   QVERIFY2(!item, "the item outlived the rect it was drawn in");
 
   gMisuses = 0;
@@ -2956,6 +2965,7 @@ void TestQCPAxisRect::aRemovedInsetTakesItsDataWithIt()
     QCOMPARE(item->layer()->name(), QStringLiteral("inset 1 data"));
 
     inset.remove();
+    runDeferredDeletes(); // both leave at once and are freed after the removal
     QVERIFY2(!graph, "the inset's graph outlived it");
     QVERIFY2(!item, "the item drawn in the inset outlived it");
     gMisuses = 0;

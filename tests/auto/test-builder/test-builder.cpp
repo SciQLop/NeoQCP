@@ -1,4 +1,5 @@
 #include "test-builder.h"
+#include "../retire-helper.h"
 #include "polar/angularaxis.h"
 #include "polar/polar-area.h"
 #include "polar/polargraph.h"
@@ -183,6 +184,7 @@ void TestBuilder::deadHandleSettersReportMisuse()
     QCustomPlot plot;
     auto g = plot.add<QCPGraph>(kKeys, kValues);
     g.remove();
+    runDeferredDeletes(); // the graph leaves at once and is freed after the removal
     g.setName("x").setPen(QPen()).setLineStyle(QCPGraph::lsNone).setData(kKeys, kValues);
     QVERIFY(!g);
     QCOMPARE(plot.plottableCount(), 0);
@@ -197,10 +199,11 @@ void TestBuilder::slotDeletesMidChain()
     auto g = plot.add<QCPGraph>(kKeys, kValues);
     connect(g.get(), &QCPLayerable::visibleChanged, &plot, [g]() mutable { g.remove(); });
     auto after = g.setVisible(false).setName("x").setPen(QPen());
+    runDeferredDeletes(); // the graph leaves at once and is freed after the chain
     QVERIFY(!g);
     QVERIFY(!after);
     QCOMPARE(plot.plottableCount(), 0);
-    QCOMPARE(gMisuses, 2); // setName and setPen ran on the handle the slot killed
+    QCOMPARE(gMisuses, 0); // setName and setPen found a retired graph: their calls are quiet
     QSignalSpy replots(&plot, &QCustomPlot::afterReplot);
     plot.replot();
     QCOMPARE(replots.count(), 1);
@@ -338,6 +341,7 @@ void TestBuilder::withReachesAnySetter()
 
     int calls = 0;
     g.remove();
+    runDeferredDeletes(); // the graph leaves at once and is freed after the removal
     g.with([&calls](QCPGraph&) { ++calls; });
     QCOMPARE(calls, 0);
     QCOMPARE(gMisuses, 1);
@@ -352,10 +356,11 @@ void TestBuilder::setterSlotDeletesInsideTheSetter()
             [g]() mutable { g.remove(); });
     auto after = g.with([](QCPGraph& graph) { graph.setSelection(QCPDataSelection(QCPDataRange(0, 1))); })
                      .setName("gone");
+    runDeferredDeletes(); // the graph leaves at once and is freed after the chain
     QVERIFY(!g);
     QVERIFY(!after);
     QCOMPARE(plot.plottableCount(), 0);
-    QCOMPARE(gMisuses, 1); // setName ran on the handle the slot killed
+    QCOMPARE(gMisuses, 0); // setName found a retired graph: its call is quiet
 }
 
 using Check = std::function<bool(QCustomPlot&)>;
@@ -672,6 +677,7 @@ void TestBuilder::groupHandlesSetAndAddMembers()
     QVERIFY(!group->visible());
     QVERIFY(!b->visible());
     a.remove();
+    runDeferredDeletes(); // the graph leaves at once and is freed after the removal
     group.addMember(a);
     QCOMPARE(gMisuses, 1);
 }
@@ -786,6 +792,7 @@ void TestBuilder::takeDeadHandle()
     QCustomPlot plot;
     auto g = plot.add<QCPGraph>(kKeys, kValues);
     g.remove();
+    runDeferredDeletes(); // the graph leaves at once and is freed after the removal
     QVERIFY(!plot.take(g));
     QCOMPARE(gMisuses, 1);
 }
@@ -1095,6 +1102,7 @@ void TestBuilder::errorBarsTakeTheirPlottableByHandle()
     QCOMPARE(gMisuses, 0);
 
     graph.remove();
+    runDeferredDeletes(); // the graph leaves at once and is freed after the removal
     bars.setDataPlottable(graph);
     QCOMPARE(gMisuses, 1);
 }
@@ -1108,6 +1116,7 @@ void TestBuilder::tracerTakesItsGraphByHandle()
     QCOMPARE(gMisuses, 0);
 
     graph.remove();
+    runDeferredDeletes(); // the graph leaves at once and is freed after the removal
     tracer.setGraph(graph);
     QCOMPARE(gMisuses, 1);
 }

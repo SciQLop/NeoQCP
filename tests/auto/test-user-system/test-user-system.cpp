@@ -1,4 +1,5 @@
 #include "test-user-system.h"
+#include "../retire-helper.h"
 #include "../misuse-recorder.h"
 #include "drawable.h"
 #include "painting/draw-commands.h"
@@ -1776,6 +1777,7 @@ void TestUserSystem::deletingTheSkewRectTakesWhatIsDrawnInIt()
     // the rect, with its axes and its systems
     std::unique_ptr<QCPLayoutElement> gone = plot.plotLayout()->takeAt(0);
 
+    runDeferredDeletes(); // the rect let its graph go at once; Qt frees it after the removal
     QVERIFY2(!graphWatch, "the graph outlived the rect it was drawn in");
     QVERIFY2(!curveWatch, "the curve outlived the rect it was drawn in");
     QVERIFY2(!text, "the item outlived the rect it was drawn in");

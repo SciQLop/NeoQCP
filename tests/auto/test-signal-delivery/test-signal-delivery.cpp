@@ -1,5 +1,6 @@
 #include "test-signal-delivery.h"
 #include "../misuse-recorder.h"
+#include "../retire-helper.h"
 #include <QBindable>
 #include <QTemporaryDir>
 #include <QtTest/qtestspontaneevent.h>
@@ -545,6 +546,7 @@ void TestSignalDelivery::plottableDestroyedSlotDeletingThePlotIsSafe()
     connect(graph, &QObject::destroyed, plot, [plot] { delete plot; });
 
     plot->removePlottable(QCPHandle<QCPPlottable>(graph));
+    runDeferredDeletes(); // the graph leaves at once; its free runs the slot that deletes the plot
 
     QVERIFY(!alive);
 }
@@ -557,6 +559,7 @@ void TestSignalDelivery::itemDestroyedSlotDeletingThePlotIsSafe()
     connect(item, &QObject::destroyed, plot, [plot] { delete plot; });
 
     plot->removeItem(QCPHandle<QCPItem>(item));
+    runDeferredDeletes(); // the item leaves at once; its free runs the slot that deletes the plot
 
     QVERIFY(!alive);
 }
@@ -570,6 +573,7 @@ void TestSignalDelivery::clearItemsWithDestroyedSlotDeletingThePlotIsSafe()
     connect(first, &QObject::destroyed, plot, [plot] { delete plot; });
 
     const int removed = plot->clearItems();
+    runDeferredDeletes(); // the items leave at once; their free runs the slot that deletes the plot
 
     QCOMPARE(removed, 2);
     QVERIFY(!alive);

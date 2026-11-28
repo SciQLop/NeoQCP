@@ -60,7 +60,8 @@ QRectF pixelsOf(const QCPTransform& transform, const QRectF& box)
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /*! \class QCPItemZoomIndicator
-  \brief The box an inset's ranges cover in its parent, and the connectors that join it to the inset.
+  \brief The box an inset's ranges cover in its parent, and the connectors that join it to the
+  inset.
 
   A line, an inset on a sub-range, and this call: the "An inset" section of the layout guide has the
   example. A layout that moves the inset, or a parent axis that pans, remakes the recording; a move
@@ -178,13 +179,13 @@ void QCPItemZoomIndicator::setInset(QCPHandle<QCPAxisRect> inset)
   corner of the inset's data rect.
 
   Both ends of a connector are pixels: the visibility rule picks a corner of the box as it is drawn,
-  which is the box's pixel corner, and a reversed axis turns the data corners round. That is also why
-  this reads the transform: the recording holds pixel positions, so a moved frame remakes it.
+  which is the box's pixel corner, and a reversed axis turns the data corners round. That is also
+  why this reads the transform: the recording holds pixel positions, so a moved frame remakes it.
 */
 void QCPItemZoomIndicator::draw(QCPDrawContext& context) const
 {
     const QCPAxisRect* inset = mInset.get();
-    if (!inset || !inset->visible())
+    if (!inset || qcp::detail::goingAway(inset) || !inset->visible())
         return;
     const QCPAxis* keyAxis = inset->xAxis().get();
     const QCPAxis* valueAxis = inset->yAxis().get();
@@ -202,8 +203,7 @@ void QCPItemZoomIndicator::draw(QCPDrawContext& context) const
     const std::array<QPointF, 4> boxCorners { boxPixels.bottomLeft(), boxPixels.topLeft(),
                                               boxPixels.bottomRight(), boxPixels.topRight() };
     const std::array<QPointF, 4> insetCorners { insetPixels.bottomLeft(), insetPixels.topLeft(),
-                                                insetPixels.bottomRight(),
-                                                insetPixels.topRight() };
+                                                insetPixels.bottomRight(), insetPixels.topRight() };
     for (std::size_t i = 0; i < boxCorners.size(); ++i)
         if (shown[i])
             context.line(QCP::Pixels { boxCorners[i].x(), boxCorners[i].y() },

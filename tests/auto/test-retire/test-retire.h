@@ -21,6 +21,16 @@ private slots:
     void plotDestructionDeletesPendingRetiredObjects();
     void theRetiredListHoldsOnlyWhatIsStillPending();
     void aRetiredDestructorMayRetireAnotherObject();
+
+    void aGraphRemovedFromASlotIsGoneAtOnce();
+    void aSecondRemoveIsQuiet();
+    void clearGraphsFromASlotFreesLater();
+    void aRemoveFromAnUnscopedBusySlotWaitsForTheEventLoop();
+    void aRemoveFromATimerSlotIsSafe();
+    void aFillStopsUsingARemovedGraphAtOnce();
+    void aLegendRowLeavesWithItsRemovedSubjectAtOnce();
+    void aZoomIndicatorForgetsARemovedInsetAtOnce();
+    void aPlotDestroyedWithoutAnEventLoopFreesEverything();
 };
 
 #endif // NEOQCP_TEST_RETIRE_H

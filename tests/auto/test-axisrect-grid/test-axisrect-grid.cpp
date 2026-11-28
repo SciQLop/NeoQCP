@@ -1,5 +1,7 @@
 #include "test-axisrect-grid.h"
 
+#include "../retire-helper.h"
+
 #include <vector>
 
 #include "qcustomplot.h"
@@ -166,6 +168,7 @@ void TestAxisRectGrid::aSecondCallGrowsAndShrinks()
     mPlot->setAxisRectGrid(2, 1);
     QTest::mouseMove(mPlot, pressed + QPoint(24, 16));
     QTest::mouseRelease(mPlot, Qt::LeftButton, Qt::NoModifier, pressed + QPoint(24, 16));
+    runDeferredDeletes(); // what the dropped rect held left at once and is freed after the call
 
     QVERIFY(!rect);
     QVERIFY(!graph);
@@ -203,8 +206,8 @@ void TestAxisRectGrid::aSlotDeletingDroppedContentsIsSafe()
     QVERIFY(second);
     QVERIFY(survivor);
 
-    // A destroyed slot runs while the dropped rect is emptied, not when the call returns: it
-    // removes the next plottable of that rect and one of a kept rect.
+    // The dropped contents leave the plot at once and are freed after the call: the slot on the
+    // first one's destroyed() runs with that free, when the rect it was drawn in is already gone.
     connect(first.get(), &QObject::destroyed, mPlot,
             [this, &second, &survivor]
             {
@@ -215,6 +218,9 @@ void TestAxisRectGrid::aSlotDeletingDroppedContentsIsSafe()
             });
 
     mPlot->setAxisRectGrid(1, 1);
+    runDeferredDeletes(); // what the dropped rect held leaves at once and is freed after the call
+    // The plottable the slot removed in turn waits for the next turn of the event loop.
+    runDeferredDeletes();
 
     QVERIFY(!first);
     QVERIFY(!second);
@@ -313,10 +319,13 @@ void TestAxisRectGrid::aDestroyedSlotMayDeleteTheDroppedRect()
     const QCPHandle<QCPGraph> graph = dropped->add<QCPGraph>(std::vector<double> { 0.0, 1.0 },
                                                              std::vector<double> { 0.0, 1.0 });
     QVERIFY(graph);
-    connect(graph.get(), &QObject::destroyed, mPlot, [dropped]() mutable { dropped.remove(); });
+    // The rect itself is dropped inside the call: its destroyed() slot runs while the walk is
+    // still going, and must find the removal of a rect already on its way out quiet.
+    connect(dropped.get(), &QObject::destroyed, mPlot, [dropped]() mutable { dropped.remove(); });
 
     const int before = gMisuses;
     mPlot->setAxisRectGrid(1, 1);
+    runDeferredDeletes(); // the graph leaves at once and is freed after the dropped rect
 
     QVERIFY(!dropped);
     QVERIFY(!graph);
@@ -328,11 +337,10 @@ void TestAxisRectGrid::aDestroyedSlotMayDeleteTheDroppedRect()
 void TestAxisRectGrid::aReentrantCallIsRefused()
 {
     mPlot->setAxisRectGrid(2, 1);
-    const QCPHandle<QCPGraph> graph = mPlot->axisRect(1, 0)->add<QCPGraph>(
-        std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.0, 1.0 });
-    QVERIFY(graph);
+    const QCPHandle<QCPAxisRect> dropped = mPlot->axisRect(1, 0);
+    QVERIFY(dropped);
     int reentered = 0;
-    connect(graph.get(), &QObject::destroyed, mPlot,
+    connect(dropped.get(), &QObject::destroyed, mPlot,
             [this, &reentered]
             {
                 ++reentered;
@@ -351,10 +359,9 @@ void TestAxisRectGrid::aReentrantCallIsRefused()
 void TestAxisRectGrid::aDestroyedSlotMayDeleteThePlot()
 {
     mPlot->setAxisRectGrid(2, 1);
-    const QCPHandle<QCPGraph> graph = mPlot->axisRect(1, 0)->add<QCPGraph>(
-        std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.0, 1.0 });
-    QVERIFY(graph);
-    connect(graph.get(), &QObject::destroyed, mPlot,
+    const QCPHandle<QCPAxisRect> dropped = mPlot->axisRect(1, 0);
+    QVERIFY(dropped);
+    connect(dropped.get(), &QObject::destroyed, mPlot,
             [this]
             {
                 QCustomPlot* const plot = mPlot;
@@ -366,7 +373,6 @@ void TestAxisRectGrid::aDestroyedSlotMayDeleteThePlot()
     mPlot->setAxisRectGrid(1, 1);
 
     QVERIFY(!mPlot);
-    QVERIFY(!graph);
 }
 
 void TestAxisRectGrid::columnsAndRowsAlign()

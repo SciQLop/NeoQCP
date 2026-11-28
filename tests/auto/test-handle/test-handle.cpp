@@ -1,5 +1,6 @@
 #include "test-handle.h"
 #include "expect-debug.h"
+#include "retire-helper.h"
 #include "misuse-recorder.h"
 #include <QDebug>
 #include <QProcess>
@@ -458,6 +459,7 @@ void TestHandle::aDerivedHandleConvertsToABaseHandle()
     QVERIFY(direct);
 
     base.remove();
+    runDeferredDeletes(); // the graph leaves at once and is freed after the removal
     QVERIFY(!base);
     QVERIFY(!graph);
     QVERIFY(!direct);
@@ -1902,6 +1904,7 @@ void TestHandle::aCrossItemAnchorHandleKeepsTheAnchorsOwnItem()
     QCOMPARE(anchor.name(), QStringLiteral("topLeft"));
 
     doomed.remove();
+    runDeferredDeletes(); // the item leaves at once and is freed after the removal
     QVERIFY(!position);
     QVERIFY(anchor);
     QCOMPARE(anchor.name(), QStringLiteral("topLeft"));
@@ -1909,6 +1912,7 @@ void TestHandle::aCrossItemAnchorHandleKeepsTheAnchorsOwnItem()
     QCOMPARE(test_misuse::calls.size(), size_t(0));
 
     keeper.remove();
+    runDeferredDeletes(); // the item leaves at once and is freed after the removal
     QVERIFY(!anchor);
     QVERIFY(anchor.name().isEmpty());
     QCOMPARE(test_misuse::calls.size(), size_t(1));
@@ -2028,6 +2032,7 @@ void TestHandle::aLegendQueryAnswersNothingForADeadPlottable()
     QVERIFY(!plot.legend->itemWithPlottable(QCPHandle<QCPPlottable>()));
     QVERIFY(!plot.legend->hasItemWithPlottable(QCPHandle<QCPPlottable>()));
     graph.remove();
+    runDeferredDeletes(); // the graph leaves at once and is freed after the removal
     QVERIFY(!graph);
     QVERIFY(!plot.legend->itemWithPlottable(graph));
     QVERIFY(!plot.legend->hasItemWithPlottable(graph));
@@ -2212,6 +2217,7 @@ void TestHandle::aParentAnchorHandleThatIsDeadChangesNothing()
     QCPItemAnchorOps dead = doomed->anchor("topLeft");
     QVERIFY(dead);
     doomed.remove();
+    runDeferredDeletes(); // the item leaves at once and is freed after the removal
     QVERIFY(!dead);
     QCOMPARE(test_misuse::calls.size(), size_t(0));
 
@@ -2410,6 +2416,7 @@ void TestHandle::handleRemove()
     QCPHandle<QCPGraph> h(plot.addGraph());
     QCOMPARE(plot.plottableCount(), 1);
     h.remove();
+    runDeferredDeletes(); // the graph leaves at once and is freed after the removal
     QVERIFY(!h);
     QCOMPARE(plot.plottableCount(), 0);
     h.remove();
@@ -2436,6 +2443,7 @@ void TestHandle::aChainedSetterOnADeadHandleReportsTheSetter()
     QCustomPlot plot;
     auto graph = plot.add<QCPGraph>();
     graph.remove();
+    runDeferredDeletes(); // the graph leaves at once and is freed after the removal
     graph.setName(QStringLiteral("x")).setVisible(false);
     QCOMPARE(test_misuse::calls.size(), size_t(2));
     QCOMPARE(test_misuse::calls[0].what,
@@ -2633,6 +2641,7 @@ void TestHandle::removeAxisRectThroughHandle()
     QVERIFY(!axis);
     QVERIFY(!plot.plotLayout()->element(1, 0));
     // The rect takes what is drawn in it, so the graph goes with it.
+    runDeferredDeletes(); // the rect let its graph go at once; Qt frees it after the removal
     QVERIFY2(!graph, "the graph outlived the rect it was drawn in");
     QCOMPARE(gMisuses, 0);
 
@@ -2729,6 +2738,7 @@ void TestHandle::removeThroughAConstHandle()
     const QCPHandle<QCPItemText> text = plot.add<QCPItemText>();
     QCOMPARE(plot.itemCount(), 1);
     text.remove();
+    runDeferredDeletes(); // the item leaves at once and is freed after the removal
     QVERIFY(!text);
     QCOMPARE(plot.itemCount(), 0);
 }
@@ -2926,14 +2936,16 @@ void TestHandle::thePlotOwnershipTakesHandles()
     QVERIFY(!plot.hasPlottable(graph));
     QCOMPARE(gMisuses, 2);
     plot.removeGraph(graph);
-    QCOMPARE(gMisuses, 3);
+    // The graph is retired, not dead: a removal asked twice is quiet.
+    QCOMPARE(gMisuses, 2);
 
     const auto item = plot.add<QCPItemText>();
     QVERIFY(plot.hasItem(item));
     plot.removeItem(item);
     QVERIFY(!plot.hasItem(item));
     plot.removeItem(item);
-    QCOMPARE(gMisuses, 4);
+    // The item is retired, not dead: a removal asked twice is quiet.
+    QCOMPARE(gMisuses, 2);
 
     QVERIFY(plot.addLayer(QStringLiteral("extra"), nullptr));
     plot.setCurrentLayer(plot.layer(QStringLiteral("extra")));
@@ -2943,7 +2955,7 @@ void TestHandle::thePlotOwnershipTakesHandles()
     QVERIFY(extra);
     plot.removeLayer(extra);
     plot.setCurrentLayer(extra);
-    QCOMPARE(gMisuses, 5);
+    QCOMPARE(gMisuses, 3);
 }
 
 void TestHandle::thePlottableWiringTakesHandles()
@@ -4314,17 +4326,21 @@ void TestHandle::aStoredMemberKeepsItsDeadState()
     const QCPHandle<QCPErrorBars> bars = plot.add<QCPErrorBars>();
     tracer->setGraph(graph);
     bars->setDataPlottable(graph);
+    // What the items stored, read before the graph leaves: the removal clears their members.
+    const QCPHandle<QCPGraph> storedByTheTracer = tracer->graph();
+    const QCPHandle<QCPPlottable> storedByTheBars = bars->dataPlottable();
     graph.remove();
+    runDeferredDeletes(); // the graph leaves at once and is freed after the removal
     QVERIFY(!graph);
     gMisuses = 0;
 
     const QCPHandle<QCPItemTracer> otherTracer = plot.add<QCPItemTracer>();
-    otherTracer->setGraph(tracer->graph());
+    otherTracer->setGraph(storedByTheTracer);
     QCOMPARE(gMisuses, 1);
     QVERIFY2(!otherTracer->graph(), "a dead graph is refused, not read as 'no graph'");
 
     const QCPHandle<QCPErrorBars> otherBars = plot.add<QCPErrorBars>();
-    otherBars->setDataPlottable(bars->dataPlottable());
+    otherBars->setDataPlottable(storedByTheBars);
     QCOMPARE(gMisuses, 2);
     QVERIFY2(!otherBars->dataPlottable(), "a dead data plottable is refused");
 
@@ -4902,7 +4918,8 @@ void TestHandle::aClearOfPlottablesSurvivesASlotThatDeletesThePlot()
         Qt::DirectConnection);
 
     QCOMPARE(plot->clearPlottables(), 2);
-    QVERIFY2(asked, "the slot never ran while the first plottable was deleted");
+    runDeferredDeletes(); // the plottables leave at once; their free runs the slot
+    QVERIFY2(asked, "the slot never ran with the first plottable's free");
     QCOMPARE(gMisuses, 0);
 }
 
@@ -4923,7 +4940,8 @@ void TestHandle::aClearOfGraphsSurvivesASlotThatDeletesThePlot()
         Qt::DirectConnection);
 
     QCOMPARE(plot->clearGraphs(), 2);
-    QVERIFY2(asked, "the slot never ran while the first graph was deleted");
+    runDeferredDeletes(); // the graphs leave at once; their free runs the slot
+    QVERIFY2(asked, "the slot never ran with the first graph's free");
     QCOMPARE(gMisuses, 0);
 }
 
@@ -5129,15 +5147,17 @@ void TestHandle::aLegendRowsDeleteWaitsForThePlottablesToBeGone()
         plot->addGraph();
         plot->addGraph();
         QCOMPARE(plot->legend->itemCount(), 2);
-        QCPLegendItem* const row = plot->legend->item(0).get();
+        auto* const row = qobject_cast<QCPPlottableLegendItem*>(plot->legend->item(0).get());
         QVERIFY(row);
-        int listedDuringTheDelete = -1;
+        const QCPHandle<QCPPlottable> subject = row->plottable();
+        bool stillListed = true;
         connect(
             row, &QObject::destroyed, plot,
-            [plot, &listedDuringTheDelete] { listedDuringTheDelete = plot->plottableCount(); },
+            [plot, subject, &stillListed] { stillListed = plot->hasPlottable(subject); },
             Qt::DirectConnection);
         QCOMPARE(graphsOnly ? plot->clearGraphs() : plot->clearPlottables(), 2);
-        QCOMPARE(listedDuringTheDelete, 0);
+        runDeferredDeletes(); // the rows go with their plottable, freed after the call
+        QVERIFY2(!stillListed, "a row was destroyed while its plottable was still listed");
         delete plot;
     }
     QCOMPARE(gMisuses, 0);

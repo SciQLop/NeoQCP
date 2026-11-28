@@ -1,5 +1,6 @@
 #include "test-item-recording.h"
 #include "../misuse-recorder.h"
+#include "../retire-helper.h"
 
 #include <QElapsedTimer>
 #include <functional>
@@ -1187,8 +1188,9 @@ void TestItemRecording::aSlotDeletingTheItemOnChanged()
     const QCPHandle<DataBoxItem> item = plot.add<DataBoxItem>();
     connect(item.get(), &QCPItem::changed, &plot, [&] { item.remove(); });
     item->update();
-    QVERIFY(!item);
     QCOMPARE(plot.itemCount(), 0);
+    runDeferredDeletes(); // the item left at once and is freed after the operation
+    QVERIFY(!item);
 
     // The same for a slot that deletes the plot.
     auto* owned = new QCustomPlot;
@@ -1276,6 +1278,9 @@ void TestItemRecording::aFollowerSlotDeletingTheSourceOnChanged()
     QObject::connect(follower.get(), &QCPItem::changed, &plot, [&] { source.remove(); });
 
     source->update();
+    // The source left during the walk; its free waits for the deferred delete.
+    QVERIFY(!static_cast<bool>(source.read(nullptr, nullptr).live()));
+    runDeferredDeletes();
     QVERIFY(!source);
     QVERIFY(static_cast<bool>(follower));
     QCOMPARE(plot.itemCount(), 1);
@@ -1314,8 +1319,9 @@ void TestItemRecording::aFollowerSlotDeletingAnotherFollowerOnChanged()
     source->update();
     QVERIFY(static_cast<bool>(source));
     QVERIFY(static_cast<bool>(first));
-    QVERIFY(!second);
     QCOMPARE(plot.itemCount(), 2);
+    runDeferredDeletes(); // the follower the slot removed is freed after the operation
+    QVERIFY(!second);
     plot.replot();
 }
 
@@ -1345,13 +1351,15 @@ void TestItemRecording::deletionPathsHoldTheFollowerEmissions()
     first->position->setParentAnchor(source->at);
     second->position->setParentAnchor(source->at);
     int heard = 0;
-    bool sourceSeenAlive = false;
+    bool sourceSeenLive = false;
     // A plain delete runs the slot inside the destructor, where the item is no longer a SourceItem:
     // a QCPHandle<SourceItem> would downcast it. The base handle is what such a slot can use.
     const QCPHandle<QCPItem> sourceAsItem = source;
     QObject::connect(first.get(), &QCPItem::changed, raw, [&] {
         ++heard;
-        sourceSeenAlive = sourceSeenAlive || static_cast<bool>(sourceAsItem);
+        // A retired item still answers as itself, so read both bool and state: only Live is a slot
+        // reaching the object it reported on.
+        sourceSeenLive = sourceSeenLive || (sourceAsItem && sourceAsItem.state() == qcp::HandleState::Live);
         if (action == QLatin1String("remove again"))
             sourceAsItem.remove();
         else if (action == QLatin1String("delete follower"))
@@ -1372,25 +1380,33 @@ void TestItemRecording::deletionPathsHoldTheFollowerEmissions()
     else
         delete source.get();
 
-    // Every path delivers the follower's report: a held emission that dies with its sender proves
-    // nothing about the slot.
+    if (path == QLatin1String("clearItems"))
+    {
+        // clearItems takes every item in one operation: the follower that would report left with
+        // the source, and a retired object emits nothing, so the report is dropped and the slot
+        // never runs.
+        QCOMPARE(heard, 0);
+        QVERIFY(static_cast<bool>(plot));
+        runDeferredDeletes();
+        QVERIFY(!source);
+        QVERIFY(!first);
+        QVERIFY(!second);
+        return;
+    }
+    // Every other path delivers the follower's report: a held emission that dies with its sender
+    // proves nothing about the slot.
     QVERIFY(heard > 0);
-    // Through the library, the reports wait until the item is gone, so a slot finds its handle null
+    // Through the library, the reports wait until the item has left, so a slot finds it GoingAway
     // and never reaches a half-destroyed object. A plain delete has no outer call to wait for.
     if (path != QLatin1String("delete"))
-        QVERIFY2(!sourceSeenAlive, "a follower's slot ran while the removed item was being destroyed");
+        QVERIFY2(!sourceSeenLive, "a follower's slot ran while the removed item was still live");
     if (action == QLatin1String("delete plot"))
     {
         QVERIFY(!plot);
         return;
     }
+    runDeferredDeletes(); // a removal is freed after the operation
     QVERIFY(!source);
-    if (path == QLatin1String("clearItems"))
-    {
-        QVERIFY(!first);
-        QVERIFY(!second);
-        return;
-    }
     QVERIFY2(static_cast<bool>(first), "the follower whose slot ran was removed");
     if (action == QLatin1String("delete follower"))
         QVERIFY2(!second, "the follower the slot deleted is still listed");

@@ -297,8 +297,9 @@ void TestPlottableGroup::membersChangedSlotMayRemoveAgain()
             [this, watched] { mPlot->removePlottable(watched); });
 
     mPlot->removePlottable(watched);
-    QCOMPARE(test_misuse::calls.size(), size_t(1));
-    QCOMPARE(test_misuse::calls.front().what, "the plottable handle is dead");
+    // The re-entry finds the plottable retired rather than half-deleted: a removal of something
+    // already on its way out is quiet, so nothing is reported and nothing changes.
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
     QCOMPARE(mPlot->plottableCount(), 1);
     QCOMPARE(qcp::pointers(group->members()), QList<QCPPlottable*> { b });
     qcp::setMisuseHandler(nullptr);

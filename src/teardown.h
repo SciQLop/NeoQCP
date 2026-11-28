@@ -68,16 +68,13 @@ public:
     //! Whether this object has been retired: taken out of its owner and handed to deleteLater.
     //! It still exists and a slot may run inside the operation that removed it, but nothing finds
     //! it again: every handle to it reads GoingAway (see qcp::detail::retire).
-    [[nodiscard]] bool isRetired() const
-    {
-        return mRetired.load(std::memory_order_relaxed);
-    }
+    [[nodiscard]] bool isRetired() const { return mRetired.load(std::memory_order_relaxed); }
 
     //! Whether \a Level has declared the parts it hands out gone (see beginPartsFreed). A part
-    //! handle built on a \a Level owner reads this before anything else, so a window in which a part
-    //! is freed while the owner still answers as its own type (a member, freed after the destructor
-    //! body) reads as none. A level that declares nothing - every level before the object is dying -
-    //! answers quickly, without reading the list.
+    //! handle built on a \a Level owner reads this before anything else, so a window in which a
+    //! part is freed while the owner still answers as its own type (a member, freed after the
+    //! destructor body) reads as none. A level that declares nothing - every level before the
+    //! object is dying - answers quickly, without reading the list.
     template <typename Level>
     [[nodiscard]] bool partsFreed() const
     {
@@ -105,8 +102,8 @@ protected:
     //! whose class owns part members (a graph's caches, freed after its destructor body, before the
     //! pipeline member that can still run a slot) or frees a part in its body (an item's anchors, a
     //! colour map's data) calls this at that point: from there every part handle built on that
-    //! level reads as none, quietly, instead of finding a freed part. The parts stay readable before
-    //! the call, so a slot the destructor body runs still writes them normally.
+    //! level reads as none, quietly, instead of finding a freed part. The parts stay readable
+    //! before the call, so a slot the destructor body runs still writes them normally.
     template <typename Level>
     void beginPartsFreed()
     {
@@ -115,6 +112,7 @@ protected:
 
 private:
     friend void qcp::detail::retire(std::unique_ptr<QObject> object, QCustomPlot* plot);
+    friend void qcp::detail::markRetired(QObject& object);
 
     //! Marks this object retired, before qcp::detail::retire posts its deletion. Only retire calls
     //! it: a caller that took the object out of its owner does not mark it a second time.
@@ -134,11 +132,19 @@ namespace qcp::detail
 {
 //! Whether either end of an attachment is on its way out. Rule B is symmetric: a dying object
 //! neither takes nor is taken, so every setter that links two objects asks this before it stores
-//! anything, and answers quietly.
+//! anything, and answers quietly. A retired object counts: it has left the plot and is only waiting
+//! for its deferred free, so nothing may attach to it or use it again.
 template <typename T>
 [[nodiscard]] bool goingAway(const T* object)
 {
-    return object && object->isBeingDestroyed();
+    if (!object)
+        return false;
+    if (object->isBeingDestroyed())
+        return true;
+    // The plot itself is no QCPTeardown: it never retires, it drains.
+    if constexpr (requires { object->isRetired(); })
+        return object->isRetired();
+    return false;
 }
 
 template <typename First, typename Second>

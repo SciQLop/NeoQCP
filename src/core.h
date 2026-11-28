@@ -669,9 +669,11 @@ private:
     void fitAutoscalingAxes();
     // The axes add<T>() puts a new plottable on; both null (one misuse) when it must refuse.
     [[nodiscard]] std::pair<QCPAxis*, QCPAxis*> axesForAdd() const;
-    bool detach(QCPPlottable* plottable);
+    // \a leaving marks the object retired before its leave path runs: the slots that path runs
+    // must find it gone from the plot, not unlisted but live. take() leaves it alone.
+    bool detach(QCPPlottable* plottable, bool leaving = false);
     void forgetSystemOf(QCPPlottable* plottable);
-    bool detach(QCPItem* item);
+    bool detach(QCPItem* item, bool leaving = false);
     bool adopt(QCPPlottable* plottable);
     // Both the plot's add<T> and QCPAxisRect::add<T> go through here: \a rect is the area the item
     // lands in (null when the plot has none), and its first bottom and left axes are the pair bound

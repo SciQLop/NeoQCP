@@ -5,6 +5,7 @@
 #include "../../../src/qcp.h"
 #include "../../../src/misuse.h"
 #include "../expect-debug.h"
+#include "../retire-helper.h"
 #include <QApplication>
 #include <QImage>
 #include <QMouseEvent>
@@ -654,6 +655,7 @@ void TestItemSystem::anItemGoesWithItsRectAndFollowsAMoveToAnotherPlot()
     item->position->setAxes(lower->axis(QCPAxis::atBottom), lower->axis(QCPAxis::atLeft));
     QCOMPARE(item->position->axisRect(), lower);
     delete lower;
+    runDeferredDeletes(); // the rect let its item go at once; Qt frees it after the removal
     QVERIFY2(!item, "the item outlived the rect its position named");
 
     QCustomPlot other;

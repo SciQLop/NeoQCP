@@ -23,6 +23,13 @@ namespace qcp::detail
   teardown part, when there is one, is marked so handles read GoingAway.
 */
 QCP_LIB_DECL void retire(std::unique_ptr<QObject> object, QCustomPlot* plot);
+
+/*! Marks \a object retired before its leave path runs, without blocking its signals or queueing its
+  free: a removal calls this first, because the leave path runs slots (a destroyed() listener on
+  something the object owns) and they must find it gone from its owner, not unlisted but live.
+  retire() completes the job afterwards and may be called after this.
+*/
+QCP_LIB_DECL void markRetired(QObject& object);
 } // namespace qcp::detail
 
 #endif // QCP_RETIRE_H

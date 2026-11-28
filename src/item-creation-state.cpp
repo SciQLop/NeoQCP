@@ -151,7 +151,13 @@ void QCPItemCreationState::applyPositioner(double key, double value)
 
     const auto& positioner = mPlot->itemPositioner();
     if (positioner) {
+        const QPointer<QCPItemCreationState> self(this);
         positioner(mCurrentItem, mAnchorKey, mAnchorValue, key, value);
+        if (self.isNull())
+            return; // the positioner deleted the plot, and this state with it
+        // A retired item is still alive: it left the plot all the same, so nothing is left to place.
+        if (qcp::detail::goingAway(mCurrentItem.data()))
+            mCurrentItem = nullptr;
         return;
     }
     // Default fallback: 2-position items (e.g. QCPItemLine)
@@ -177,7 +183,8 @@ void QCPItemCreationState::commitItem()
     mPlot->replot(QCustomPlot::rpQueuedReplot);
     if (item)
         qcpEmitIf(this, mPlot, &QCPItemCreationState::itemCreated,
-                  [alive = QPointer<QCPItem>(item)] { return !alive.isNull(); }, item);
+                  [alive = QPointer<QCPItem>(item)]
+                  { return !alive.isNull() && !qcp::detail::goingAway(alive.data()); }, item);
 }
 
 void QCPItemCreationState::cancelItem()

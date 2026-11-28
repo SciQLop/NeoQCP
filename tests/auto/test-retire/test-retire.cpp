@@ -4,9 +4,14 @@
 #include "../retire-helper.h"
 #include "retire.h"
 
+#include <datasource/soa-multi-datasource.h>
+#include <plottables/plottable-histogram.h>
+
 #include <QEventLoop>
 #include <QPointer>
 #include <QTimer>
+
+#include <cmath>
 
 namespace
 {
@@ -40,6 +45,34 @@ private:
     QCustomPlot* mPlot;
     std::unique_ptr<QObject> mNext;
 };
+
+QImage rendered(QCustomPlot& plot)
+{
+    return plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
+}
+
+QColor pixelAt(const QImage& image, const QCPAxis& keyAxis, const QCPAxis& valueAxis, double key,
+               double value)
+{
+    return image.pixelColor(qRound(keyAxis.coordToPixel(key)),
+                            qRound(valueAxis.coordToPixel(value)));
+}
+
+bool isGreen(const QColor& colour)
+{
+    return colour.green() > 150 && colour.red() < 100;
+}
+
+using Src = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
+
+std::shared_ptr<Src> values(std::vector<double> v)
+{
+    std::vector<double> keys(v.size());
+    for (std::size_t i = 0; i < keys.size(); ++i)
+        keys[i] = double(i);
+    return std::make_shared<Src>(std::move(keys),
+                                 std::vector<std::vector<double>> { std::move(v) });
+}
 } // namespace
 
 void TestRetire::cleanup()
@@ -145,7 +178,8 @@ void TestRetire::theRetiredListHoldsOnlyWhatIsStillPending()
 
     const QCPHandle<QCPGraph> pending = plot.addGraph();
     qcp::detail::retire(plot.take(pending), &plot);
-    QCOMPARE(plot.retiredObjectCount(), 1);
+    // The graph and the legend row it leaves are both pending.
+    QCOMPARE(plot.retiredObjectCount(), 2);
 }
 
 void TestRetire::aRetiredDestructorMayRetireAnotherObject()
@@ -165,4 +199,262 @@ void TestRetire::aRetiredDestructorMayRetireAnotherObject()
     QVERIFY(secondAlive.isNull());
     QCOMPARE(firstDestroyed.count(), 1);
     QCOMPARE(secondDestroyed.count(), 1);
+}
+
+void TestRetire::aGraphRemovedFromASlotIsGoneAtOnce()
+{
+    QCustomPlot plot;
+    const QCPHandle<QCPGraph> graph = plot.addGraph();
+    const QCPHandle<QCPGraph> kept = plot.addGraph();
+    QVERIFY(plot.legend->hasItemWithPlottable(graph));
+
+    int destroyed = 0;
+    connect(graph.object(), &QObject::destroyed, &plot, [&destroyed] { ++destroyed; });
+    bool ran = false;
+    int graphsInSlot = -1;
+    int itemsInSlot = -1;
+    bool rowInSlot = true;
+    qcp::HandleState stateInSlot = qcp::HandleState::Live;
+    int destroyedInSlot = -1;
+    connect(plot.xAxis, &QCPAxis::rangeChanged, &plot,
+            [&](const QCPRange&, const QCPRange&)
+            {
+                if (ran)
+                    return;
+                ran = true;
+                plot.removeGraph(graph);
+                graphsInSlot = plot.graphCount();
+                itemsInSlot = plot.legend->itemCount();
+                rowInSlot = plot.legend->hasItemWithPlottable(graph);
+                stateInSlot = graph.state();
+                destroyedInSlot = destroyed;
+            });
+
+    plot.xAxis->setRange(1, 5);
+
+    QVERIFY(ran);
+    QCOMPARE(graphsInSlot, 1); // the other one stays
+    QCOMPARE(itemsInSlot, 1); // its legend row only
+    QVERIFY(!rowInSlot);
+    QVERIFY(stateInSlot == qcp::HandleState::GoingAway);
+    QCOMPARE(destroyedInSlot, 0);
+    QCOMPARE(destroyed, 0);
+
+    runDeferredDeletes();
+    QCOMPARE(destroyed, 1);
+}
+
+void TestRetire::aSecondRemoveIsQuiet()
+{
+    test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    const QCPHandle<QCPGraph> graph = plot.addGraph();
+    int destroyed = 0;
+    connect(graph.object(), &QObject::destroyed, &plot, [&destroyed] { ++destroyed; });
+    bool ran = false;
+    connect(plot.xAxis, &QCPAxis::rangeChanged, &plot,
+            [&](const QCPRange&, const QCPRange&)
+            {
+                if (ran)
+                    return;
+                ran = true;
+                plot.removeGraph(graph);
+                plot.removeGraph(graph); // quiet: it is on its way out
+                graph.remove(); // and so is this one
+            });
+
+    plot.xAxis->setRange(1, 5);
+
+    QVERIFY(ran);
+    QVERIFY(test_misuse::calls.empty());
+    QCOMPARE(destroyed, 0);
+    runDeferredDeletes();
+    QCOMPARE(destroyed, 1);
+    QVERIFY(test_misuse::calls.empty());
+}
+
+void TestRetire::clearGraphsFromASlotFreesLater()
+{
+    auto* plot = new QCustomPlot;
+    const QPointer<QCustomPlot> alive(plot);
+    for (int i = 0; i < 3; ++i)
+    {
+        const QCPHandle<QCPGraph> graph = plot->addGraph();
+        // The plot goes with the first graph Qt frees, while the other two are still pending: its
+        // destructor frees them, so their slot must not delete a plot that is already going.
+        connect(graph.object(), &QObject::destroyed, plot,
+                [alive]
+                {
+                    if (alive && !alive->isBeingDestroyed())
+                        delete alive.data();
+                });
+    }
+    bool ran = false;
+    connect(plot->xAxis, &QCPAxis::rangeChanged, plot,
+            [plot, &ran](const QCPRange&, const QCPRange&)
+            {
+                if (ran)
+                    return;
+                ran = true;
+                plot->clearGraphs();
+            });
+
+    plot->xAxis->setRange(1, 5);
+
+    QVERIFY(ran);
+    QVERIFY(!alive.isNull()); // the graphs are gone from the plot, not freed yet
+    QCOMPARE(plot->graphCount(), 0);
+    runDeferredDeletes();
+    QVERIFY(alive.isNull());
+}
+
+void TestRetire::aRemoveFromAnUnscopedBusySlotWaitsForTheEventLoop()
+{
+    QCustomPlot plot;
+    const QCPHandle<QCPHistogram> histogram = plot.add<QCPHistogram>();
+    histogram->setBins(4);
+    histogram->setDataSource(values({ 0, 1, 2, 3, 4 }));
+    {
+        QSignalSpy ready(histogram.get(), &QCPHistogram::histogramReady);
+        QVERIFY(ready.count() > 0 || ready.wait(5000));
+    }
+    const QPointer<QCPHistogram> alive(histogram.get());
+    connect(&histogram->pipeline(), &QCPHistogram1DPipeline::busyChanged, &plot,
+            [histogram](bool) { histogram.remove(); });
+
+    histogram->setBins(8);
+
+    QCOMPARE(plot.plottableCount(), 0); // out of the plot at once
+    QVERIFY(!alive.isNull()); // but still alive for the setter
+    QVERIFY(histogram.state() == qcp::HandleState::GoingAway);
+    runDeferredDeletes();
+    QVERIFY(alive.isNull());
+}
+
+void TestRetire::aRemoveFromATimerSlotIsSafe()
+{
+    QCustomPlot plot;
+    const QCPHandle<QCPItemText> item = plot.add<QCPItemText>();
+    const QPointer<QCPItemText> alive(item.get());
+    QSignalSpy destroyed(item.get(), &QObject::destroyed);
+
+    QTimer::singleShot(0, &plot, [item] { item.remove(); });
+    QCoreApplication::processEvents();
+
+    QCOMPARE(plot.itemCount(), 0);
+    QVERIFY(!alive.isNull());
+    plot.replot(); // the paint after the removal, before the free
+    QCOMPARE(destroyed.count(), 0);
+
+    runDeferredDeletes();
+    QVERIFY(alive.isNull());
+    QCOMPARE(destroyed.count(), 1);
+}
+
+void TestRetire::aFillStopsUsingARemovedGraphAtOnce()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    plot.xAxis->setRange(0, 3);
+    plot.yAxis->setRange(-0.2, 1.2);
+    const QCPHandle<QCPGraph> first = plot.add<QCPGraph>();
+    first->setData({ 0.0, 1.0, 2.0, 3.0 }, { 0.8, 0.8, 0.2, 0.2 });
+    const QCPHandle<QCPGraph> second = plot.add<QCPGraph>();
+    second->setData({ 0.0, 1.0, 2.0, 3.0 }, { 0.0, 0.0, 1.0, 1.0 });
+    QCPFillOptions options;
+    options.brush = QColor(0, 170, 0);
+    QVERIFY(plot.axisRect()->fillBetween(first, second, options));
+    plot.replot();
+    QVERIFY(isGreen(pixelAt(rendered(plot), *plot.xAxis, *plot.yAxis, 0.5, 0.4)));
+
+    bool ran = false;
+    connect(plot.xAxis, &QCPAxis::rangeChanged, &plot,
+            [&](const QCPRange&, const QCPRange&)
+            {
+                if (ran)
+                    return;
+                ran = true;
+                plot.removeGraph(first);
+            });
+    plot.xAxis->setRange(0.1, 2.9);
+
+    QVERIFY(ran);
+    QVERIFY(!isGreen(pixelAt(rendered(plot), *plot.xAxis, *plot.yAxis, 0.5, 0.4)));
+}
+
+void TestRetire::aLegendRowLeavesWithItsRemovedSubjectAtOnce()
+{
+    QCustomPlot plot;
+    const QCPHandle<QCPGraph> graph = plot.addGraph();
+    QVERIFY(plot.legend->hasItemWithPlottable(graph));
+    bool ran = false;
+    bool rowGone = false;
+    int itemsAfter = -1;
+    connect(plot.xAxis, &QCPAxis::rangeChanged, &plot,
+            [&](const QCPRange&, const QCPRange&)
+            {
+                if (ran)
+                    return;
+                ran = true;
+                plot.removeGraph(graph);
+                rowGone = !plot.legend->hasItemWithPlottable(graph);
+                itemsAfter = plot.legend->itemCount();
+            });
+
+    plot.xAxis->setRange(1, 5);
+
+    QVERIFY(ran);
+    QVERIFY(rowGone);
+    QCOMPARE(itemsAfter, 0);
+}
+
+void TestRetire::aZoomIndicatorForgetsARemovedInsetAtOnce()
+{
+    QCustomPlot plot;
+    plot.resize(560, 540);
+    QCPAxisRect* const area = plot.axisRect().get();
+    area->xAxis()->setRange(-3, 4);
+    area->yAxis()->setRange(-4, 3);
+    const QCPHandle<QCPAxisRect> inset = area->addInset(QRectF(0.5, 0.03, 0.47, 0.47));
+    inset->xAxis()->setRange(-1.5, -0.9);
+    inset->yAxis()->setRange(-2.5, -1.9);
+    const QCPHandle<QCPItemZoomIndicator> indicator
+        = area->zoomIndicator(QCPHandle<QCPAxisRect>(inset.get()));
+    QVERIFY(indicator);
+
+    // What the layout code will do in the next task: out of the layout now, freed later.
+    std::unique_ptr<QCPLayoutElement> taken
+        = area->insetLayout()->take(QCPHandle<QCPLayoutElement>(inset.get()));
+    QVERIFY(taken);
+    qcp::detail::retire(std::move(taken), &plot);
+
+    indicator->setVisible(false);
+    plot.replot();
+    const QImage control = rendered(plot);
+    indicator->setVisible(true);
+    plot.replot();
+    const QImage after = rendered(plot);
+
+    QVERIFY2(after == control, "the indicator still draws an inset that left the plot");
+}
+
+void TestRetire::aPlotDestroyedWithoutAnEventLoopFreesEverything()
+{
+    auto* plot = new QCustomPlot;
+    const QCPHandle<QCPGraph> removed = plot->addGraph();
+    const QCPHandle<QCPGraph> kept = plot->addGraph();
+    const QCPHandle<QCPItemText> item = plot->add<QCPItemText>();
+    QVERIFY(plot->legend->hasItemWithPlottable(removed));
+    QSignalSpy removedDestroyed(removed.object(), &QObject::destroyed);
+    QSignalSpy keptDestroyed(kept.object(), &QObject::destroyed);
+    QSignalSpy itemDestroyed(item.object(), &QObject::destroyed);
+
+    plot->removeGraph(removed);
+    QCOMPARE(removedDestroyed.count(), 0);
+
+    delete plot;
+
+    QCOMPARE(removedDestroyed.count(), 1);
+    QCOMPARE(keptDestroyed.count(), 1);
+    QCOMPARE(itemDestroyed.count(), 1);
 }

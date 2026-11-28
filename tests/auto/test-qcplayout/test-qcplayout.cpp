@@ -1,5 +1,6 @@
 #include "test-qcplayout.h"
 #include "../expect-debug.h"
+#include "../retire-helper.h"
 
 #include <memory>
 
@@ -469,6 +470,7 @@ void TestQCPLayout::aTakenRectOutlivesThePlot()
 
   std::unique_ptr<QCPLayoutElement> taken = mPlot->plotLayout()->takeAt(1);
   QVERIFY(taken);
+  runDeferredDeletes(); // what the rect held leaves at once and is freed after the take
   QVERIFY2(!graph, "a plottable drawn in the rect goes with it");
   QVERIFY2(!item, "an item bound to the rect goes with it");
 

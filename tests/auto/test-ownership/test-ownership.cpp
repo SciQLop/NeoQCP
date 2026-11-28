@@ -4,6 +4,7 @@
 
 #include <memory>
 #include "misuse.h"
+#include "retire-helper.h"
 
 namespace
 {
@@ -23,6 +24,7 @@ bool aSlotTakesTheItemOut(QCustomPlot* plot, Item* item, Signal signal, Setter&&
     QObject::connect(item, signal, plot,
                      [plot, item] { plot->removeItem(QCPHandle<QCPItem>(item)); });
     set();
+    runDeferredDeletes(); // the removal leaves the item at once and frees it after the setter
     return itemGuard.isNull() && plot->itemCount() == 0;
 }
 
@@ -282,6 +284,7 @@ void TestOwnership::removePlottableStillDeletes()
     QPointer<QCPGraph> graph = mPlot->addGraph().get();
 
     mPlot->removePlottable(QCPHandle<QCPPlottable>(graph));
+    runDeferredDeletes(); // the graph leaves at once and is freed after the removal
 
     QVERIFY(graph.isNull());
     QCOMPARE(mPlot->plottableCount(), 0);
@@ -382,6 +385,7 @@ void TestOwnership::removeItemFromDestroyedSlot()
     connect(line, &QObject::destroyed, mPlot, [this] { QVERIFY(mPlot->clearItems() > 0); });
 
     mPlot->removeItem(QCPHandle<QCPItem>(line));
+    runDeferredDeletes(); // the item leaves at once; its free runs the slot that clears the rest
 
     QCOMPARE(mPlot->itemCount(), 0);
     draw();
@@ -816,9 +820,13 @@ void TestOwnership::polarRemoveGraphUnlistsFirst()
     // its destruction may remove another. The slot of the second then holds a dead handle, which
     // reports once and changes nothing.
     mPlot->removePlottable(firstHandle);
+    runDeferredDeletes(); // the first graph leaves at once; its free removes the second
+    runDeferredDeletes(); // and the second's free runs its own slot
 
     QVERIFY(firstAlive.isNull());
     QVERIFY(secondAlive.isNull());
+    // The second graph's free runs its slot with a handle whose subject is already gone: that
+    // read reports once, and the explicit removal below reports the dead handle again.
     QCOMPARE(gMisuses, 1);
     mPlot->removePlottable(secondHandle);
     QCOMPARE(gMisuses, 2);
@@ -1364,8 +1372,10 @@ void TestOwnership::mutatorsRefuseDuringTeardown()
 
     QVERIFY2(unrefused.isEmpty(), qPrintable(unrefused.join(QStringLiteral(", "))));
     QVERIFY2(reported.isEmpty(), qPrintable(reported.join(QStringLiteral(", "))));
-    QCOMPARE(seenPlottables, plottables - 1); // only the watched graph went
-    QCOMPARE(seenItems, items);
+    // Everything left the lists before the first free, so the slot finds no plottable or item
+    // waiting; the layers are still there.
+    QCOMPARE(seenPlottables, 0);
+    QCOMPARE(seenItems, 0);
     QCOMPARE(seenLayers, layers);
 }
 

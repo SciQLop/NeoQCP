@@ -5,6 +5,12 @@
 
 #include <QObject>
 
+void qcp::detail::markRetired(QObject& object)
+{
+    if (auto* const teardown = dynamic_cast<QCPTeardown*>(&object))
+        teardown->markRetired();
+}
+
 void qcp::detail::retire(std::unique_ptr<QObject> object, QCustomPlot* plot)
 {
     if (!object)

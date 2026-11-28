@@ -1,5 +1,6 @@
 #include "test-teardown.h"
 #include "../misuse-recorder.h"
+#include "../retire-helper.h"
 
 #include <QtTest/QtTest>
 
@@ -1516,6 +1517,9 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
     else
         delete scene.object;
 
+    // A removal through the library lets the object go at once and frees it after the call: its
+    // death signal, and the slot that asks for the removal again, run with that free.
+    runDeferredDeletes();
     QVERIFY2(object.isNull(), "the object is still there after its removal");
     if (how == Ending::PlotDeletion)
         QVERIFY2(!ownedPlot, "the plot is still there after its deletion");
@@ -2188,34 +2192,20 @@ void TestTeardown::anItemPositionReboundToTheAxesOfARectBeingDestroyedIsQuiet()
 {
     QCustomPlot plot;
     QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
-    const QCPHandle<QCPAxis> top = rect->axis(QCPAxis::atTop);
-    const QCPHandle<QCPAxis> left = rect->axis(QCPAxis::atLeft);
-    const QCPHandle<QCPAxis> bottom = rect->axis(QCPAxis::atBottom);
-    const QCPHandle<QCPCoordinateSystem> made = rect->system(top, left);
-    QVERIFY2(made, "the rect refused the system of two of its axes");
-    QCPItemStraightLine* const other = plot.add<QCPItemStraightLine>().get();
-    QCPItem* const owned = rect->add<QCPItemText>().get();
-    bool asked = false;
-    bool stillFound = false;
-    bool keptItsAxes = false;
-    QObject::connect(
-        owned, &QObject::destroyed, &plot,
-        [rect, top, left, bottom, made, other, &asked, &stillFound, &keptItsAxes]
-        {
-            asked = true;
-            const QCPHandle<QCPCoordinateSystem> found = rect->system(top, left);
-            stillFound = found && found.get() == made.get();
-            other->point1->setAxes(bottom, left);
-            keptItsAxes = other->point1->keyAxis().get() != bottom.get();
-        },
-        Qt::DirectConnection);
+    const QCPHandle<QCPItemText> owned = rect->add<QCPItemText>();
+    QVERIFY2(owned, "the rect took no item");
 
     plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect));
 
-    QVERIFY2(asked, "the slot never ran while the rect was being destroyed");
-    QVERIFY2(stillFound, "the dying rect no longer found the system it made");
-    QVERIFY2(keptItsAxes, "the position rebound to the axes of a rect being destroyed");
-    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
+    // The item is not a child of the rect any more: it leaves the plot when the rect does, with
+    // its positions unbound from the axes that go with it, and is freed after the operation.
+    QCOMPARE(owned.state(), qcp::HandleState::GoingAway);
+    QVERIFY2(!owned->parentPlot(), "the item kept the plot it left");
+    QVERIFY2(!owned->position->keyAxis() && !owned->position->valueAxis(),
+             "the item kept the axes of the rect it was drawn in");
+    runDeferredDeletes();
+    QVERIFY2(!owned, "the item outlived its deferred free");
+    QVERIFY2(test_misuse::calls.empty(), "the removal was reported");
 }
 
 // The system of a follower reports while its source axis lets go, and a slot there may link the
@@ -2730,8 +2720,8 @@ private:
 };
 
 //! A colour-mapped plottable that asks for a scale while its own teardown runs. A slot reached from
-//! the base destructor cannot make that call: by then the object is a QCPPlottable and the setter is
-//! virtual, so it would dispatch through a vtable that no longer has it.
+//! the base destructor cannot make that call: by then the object is a QCPPlottable and the setter
+//! is virtual, so it would dispatch through a vtable that no longer has it.
 class ProbeColourMapped : public QCPColorMap
 {
 public:
@@ -3069,7 +3059,6 @@ void TestTeardown::anAlignmentGroupGivenADyingPlotlessMemberIsQuiet()
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
 }
 
-
 namespace
 {
 //! What a graph's parts answer while its own teardown runs.
@@ -3225,7 +3214,8 @@ void TestTeardown::aDyingPlottablesPartsAnswerWhileTheyAreAlive()
     QCustomPlot plot;
 
     GraphParts parts;
-    auto* const reader = plot.add(std::unique_ptr<ProbePartReader>(new ProbePartReader(parts))).get();
+    auto* const reader
+        = plot.add(std::unique_ptr<ProbePartReader>(new ProbePartReader(parts))).get();
     QVERIFY2(reader, "the plot did not take the graph probe");
     reader->setData(QVector<double> { 1, 2, 3 }, QVector<double> { 4, 5, 6 });
     delete reader;
@@ -3424,8 +3414,7 @@ void TestTeardown::aDyingPolarGraphAskedForACartesianSystemIsQuiet()
     QVERIFY2(area, "the plot did not take a polar area");
     QVERIFY(area->addRadialAxis());
     bool accepted = true;
-    auto* const graph
-        = area->add(std::unique_ptr<ProbePolarSystemAsker>(
+    auto* const graph = area->add(std::unique_ptr<ProbePolarSystemAsker>(
                         new ProbePolarSystemAsker(cartesian, accepted)))
               .get();
     QVERIFY2(graph, "the area did not take the polar graph probe");
@@ -3438,7 +3427,6 @@ void TestTeardown::aDyingPolarGraphAskedForACartesianSystemIsQuiet()
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
 }
 
-
 namespace
 {
 //! An item that claims a frame, an area and a clip area while its own teardown runs. The item is
@@ -3448,8 +3436,13 @@ class ProbeFrameItem : public QCPItemLine
 public:
     ProbeFrameItem(const QCPHandle<QCPCoordinateSystem>& frame, const QCPHandle<QCPArea>& area,
                    const QCPHandle<QCPArea>& clip, bool& tookFrame, bool& tookArea, bool& tookClip)
-        : mFrame(frame), mArea(area), mClip(clip), mPosition(positionsRaw().first()),
-          mTookFrame(tookFrame), mTookArea(tookArea), mTookClip(tookClip)
+            : mFrame(frame)
+            , mArea(area)
+            , mClip(clip)
+            , mPosition(positionsRaw().first())
+            , mTookFrame(tookFrame)
+            , mTookArea(tookArea)
+            , mTookClip(tookClip)
     {
     }
 
@@ -3489,8 +3482,8 @@ void TestTeardown::aGroupGivenAPlotlessMemberTakesNone()
              "the live member did not join the first group");
 
     QCPLayoutGrid plotless; // on the stack: the group refuses it, so nobody owns it
-    const QPointer<QCPAlignmentGroup> second
-        = QCPAlignmentGroup::create({ member, QCPHandle<QCPLayoutElement>(&plotless) }, QCP::msLeft);
+    const QPointer<QCPAlignmentGroup> second = QCPAlignmentGroup::create(
+        { member, QCPHandle<QCPLayoutElement>(&plotless) }, QCP::msLeft);
 
     QVERIFY2(!second, "a group was made for a member that has no plot");
     QVERIFY2(rect->alignmentGroup(QCP::msLeft) == first,
@@ -3555,9 +3548,8 @@ void TestTeardown::aDyingItemTakesNoFrame()
     bool tookFrame = true;
     bool tookArea = true;
     bool tookClip = true;
-    auto* const item = plot.add(std::unique_ptr<ProbeFrameItem>(
-                                    new ProbeFrameItem(frame, area, area, tookFrame, tookArea,
-                                                       tookClip)))
+    auto* const item = plot.add(std::unique_ptr<ProbeFrameItem>(new ProbeFrameItem(
+                                    frame, area, area, tookFrame, tookArea, tookClip)))
                            .get();
     QVERIFY2(item, "the plot did not take the item probe");
 
@@ -3593,6 +3585,9 @@ void TestTeardown::aRectOfADyingPlotTakesNoPlottable()
         },
         Qt::DirectConnection);
 
+    // Removed first, so the graph is freed by the plot's own teardown while the rect is still
+    // there: the slot the graph's free runs is the one that must find a dying plot.
+    ownedPlot->removeGraph(QCPHandle<QCPGraph>(graph));
     ownedPlot.reset();
 
     QVERIFY2(asked, "the slot never ran while the rect was being destroyed");
@@ -3648,6 +3643,9 @@ void TestTeardown::aPlottableAskedForALegendRowWhileItsPlotDiesIsQuiet()
         },
         Qt::DirectConnection);
 
+    // The graph that runs the slot is freed by the plot's own teardown, while the graph it asks is
+    // still there: the slot must reach a dying plot, not a freed sibling.
+    plot->removeGraph(QCPHandle<QCPGraph>(last));
     plot.reset();
 
     QVERIFY2(ran, "the slot never ran while the plot was being destroyed");
@@ -3877,6 +3875,9 @@ void TestTeardown::anAlignmentGroupOfALiveMemberOfADyingPlotIsNotMade()
         },
         Qt::DirectConnection);
 
+    // Removed first, so the graph is freed by the plot's own teardown while the rect is still
+    // there.
+    ownedPlot->removeGraph(QCPHandle<QCPGraph>(graph));
     ownedPlot.reset();
 
     QVERIFY2(asked, "the slot never ran while the plot was being destroyed");
@@ -3997,8 +3998,7 @@ void TestTeardown::aChildOfALivePlotsLastLayerHearsItGo()
     QCOMPARE(plot.layerCount(), 1);
 
     QList<QPointer<QCPLayer>> heard;
-    QObject::connect(
-        child, &QCPLayerable::layerChanged, &plot,
+    QObject::connect(child, &QCPLayerable::layerChanged, &plot,
         [&heard](QCPLayer* layer) { heard.append(layer); });
 
     delete only;

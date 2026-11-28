@@ -1,4 +1,5 @@
 #include "test-coordinate-system.h"
+#include "../retire-helper.h"
 #include "coordinate-system-polar.h"
 #include "coordinate-system.h"
 #include "misuse-recorder.h"
@@ -621,6 +622,7 @@ void TestCoordinateSystem::theAxisPairFollowsEveryFrame()
     const QCPHandle<RecordingPlottable> orphan = doomed->add<RecordingPlottable>();
     QVERIFY(orphan->system());
     delete doomed;
+    runDeferredDeletes(); // the rect let its plottable go at once; Qt frees it after the removal
     QVERIFY2(!orphan, "the plottable outlived the rect that held its system");
 }
 

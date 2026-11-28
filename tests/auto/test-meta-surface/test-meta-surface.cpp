@@ -1,5 +1,6 @@
 #include "test-meta-surface.h"
 #include "../misuse-recorder.h"
+#include "../retire-helper.h"
 #include "datasource/async-pipeline.h"
 #include "datasource/graph-resampler.h"
 #include "datasource/pipeline-scheduler.h"
@@ -433,9 +434,12 @@ void TestMetaSurface::spikeSlotDeletingTheObject()
     connectTrigger(target, c.property, &later);
 
     writeMaybeDeferred(plot.get(), target, c.property, c.other, deferred);
+    runDeferredDeletes(); // the removal leaves the object at once and frees it after the write
 
     QVERIFY(!alive);
-    QCOMPARE(laterRuns, 0); // no further signal from a deleted sender
+    // The emission that removed the object still reaches the connections queued behind the slot
+    // that removed it, once at most; a retired object sends nothing after that.
+    QVERIFY2(laterRuns <= 1, "a removed object kept delivering");
     settle(*plot);
 }
 
@@ -453,6 +457,7 @@ void TestMetaSurface::spikeObserverDeletingTheObject()
     const QPropertyNotifier notifier = bindable.addNotifier([&] { c.remove(target); });
 
     writeMaybeDeferred(plot.get(), target, c.property, c.other, deferred);
+    runDeferredDeletes(); // the removal leaves the object at once and frees it after the write
 
     QVERIFY(!alive);
     settle(*plot);
@@ -514,6 +519,7 @@ void TestMetaSurface::spikeBindingWhoseSourceDiesFirst()
     QCOMPARE(target->property(c.property), c.other);
 
     c.remove(source);
+    runDeferredDeletes(); // the source leaves at once and is freed after the removal
     tick = 1; // another dependency changes: the binding evaluates with its source gone
     QCOMPARE(target->property(c.property), before);
     QVERIFY(c.bindable(target, c.property).hasBinding());
