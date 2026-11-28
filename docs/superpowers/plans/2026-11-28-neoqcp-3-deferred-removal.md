@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Every removal takes the object out at once and frees it at the next safe point, never inside the removal call.
+**Goal:** Every removal takes the object out at once, announces it with a *removed* signal, and frees it with Qt's `deleteLater()` — the Qt model, nothing of our own on top.
 
-**Architecture:** One per-thread free list and operation depth (`src/retire.h/.cpp`). Every removal path becomes "take it, mark it retired, queue the `unique_ptr`". The list is drained when the outermost `QCPEmissionScope` of the thread closes (after its signals), by a posted event when nothing closes, at `~QCustomPlot` and at thread exit. Guards that existed only to survive a mid-operation delete are then removed.
+**Architecture:** One function, `qcp::detail::retire(std::unique_ptr<QObject>)` in `src/retire.h/.cpp`: mark retired, block signals, `release()->deleteLater()`. Every removal path becomes "take it, then retire it". The plot keeps `QPointer`s to what it retired so `~QCustomPlot` deletes those still pending. Guards that existed only to survive a mid-operation delete are then removed.
 
 **Tech Stack:** C++23, Qt 6.12, meson, QtTest (one `auto-tests` executable), ASan build on Coder.
 
@@ -22,62 +22,56 @@
 
 ## Review Focus
 
-1. A removal from a slot of a signal emitted with no scope open (pipeline `busyChanged`, a timer, Qt's own `objectNameChanged`) — the object stays valid until the posted drain; no UAF. Test in Task 2.
-2. A `destroyed()` slot of a drained object that removes another object, or deletes the plot — the drain loops and stops touching the plot once it is gone. Test in Task 1.
-3. A cross-plot colour scale or alignment group removed from a slot of the other plot — freed by the thread's drain, not the plot's. Test in Task 3.
+1. A removal from a slot of a signal emitted with no scope open (pipeline `busyChanged`, a timer, Qt's own `objectNameChanged`) — the object stays valid until Qt's deferred delete; no UAF. Test in Task 2.
+2. A user slot that calls `QCoreApplication::processEvents()` in the middle of a library operation — Qt must not run the deferred delete of an object the operation still uses (Qt 6 ties deferred deletes to the loop level that posted them). Test in Task 1.
+3. A cross-plot colour scale or alignment group removed from a slot of the other plot — deferred like any other, no UAF. Test in Task 3.
 4. A batch export with no event loop, then plot destruction — nothing leaks (ASan leak check on). Test in Task 1.
 5. A removal of a retired object, a setter through its handle, and a queued signal of it — all quiet, nothing delivered. Test in Task 4.
 
 ---
 
-### Task 1: The free list and its safe points
+### Task 1: `retire` and the retired state
 
 **Files:**
-- Create: `src/retire.h`, `src/retire.cpp` (add to `meson.build` sources next to `src/signal-delivery.cpp`, and to the headers list the same way)
-- Modify: `src/signal-delivery.h/.cpp` (thread depth in `QCPEmissionScope`), `src/teardown.h` (retired state), `src/handle.h` (`state()`), `src/core.cpp` (`~QCustomPlot` drains first)
+- Create: `src/retire.h`, `src/retire.cpp` (add to `meson.build` next to `src/signal-delivery.cpp`, headers list too)
+- Modify: `src/teardown.h` (retired state), `src/handle.h` (`state()`), `src/core.h/.cpp` (the plot's list of retired objects; `~QCustomPlot` deletes the pending ones first)
 - Test: `tests/auto/test-retire/test-retire.{h,cpp}` (register in `tests/auto/meson.build` and `autotest.cpp` like `test-teardown`)
 
 **Interfaces:**
 - Produces:
-  - `namespace qcp::detail { QCP_LIB_DECL void retire(std::unique_ptr<QObject> object); }` — marks retired, `blockSignals(true)`, appends to the thread's list, schedules one posted drain if none is pending. Never deletes.
-  - `QCP_LIB_DECL void drainRetired();` — if the thread depth is 0: holds depth 1, deletes queued objects in order through `QPointer`, loops until empty, then drops the depth. At depth > 0: does nothing.
-  - `[[nodiscard]] QCP_LIB_DECL bool freeingRetired();` — true while `drainRetired` deletes (child destructors use it).
-  - `[[nodiscard]] QCP_LIB_DECL int operationDepth();` — the thread's open `QCPEmissionScope` count.
-  - `QCPTeardown`: `[[nodiscard]] bool isRetired() const;` and `void markRetired();` (called only by `retire`).
+  - `namespace qcp::detail { QCP_LIB_DECL void retire(std::unique_ptr<QObject> object, QCustomPlot* plot); }` — `markRetired()`, `blockSignals(true)`, records a `QPointer` in `plot` (if any), `release()->deleteLater()`. Never deletes synchronously. A null `object` is a no-op.
+  - `QCPTeardown`: `[[nodiscard]] bool isRetired() const;` and `void markRetired();` (only `retire` calls it).
   - `QCPHandle<T>::state()`: a retired object reads `HandleState::GoingAway`.
-  - Test helper in `tests/auto/retire-helper.h`: `inline void drainNow() { QCoreApplication::sendPostedEvents(); qcp::detail::drainRetired(); }`.
+  - `QCustomPlot` (private): `void rememberRetired(QObject*)`; `~QCustomPlot` deletes every still-live remembered object before anything else.
+  - Test helper `tests/auto/retire-helper.h`: `inline void runDeferredDeletes() { QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete); }`.
 
-Every `QCPEmissionScope` counts in the thread depth, inert ones included (plotless, dying plot). Its destructor: existing plot flush first, then, if the thread depth drops to 0, `drainRetired()`. The posted drain is one `QMetaObject::invokeMethod(qApp-independent per-thread QObject, ..., Qt::QueuedConnection)`. `~QCustomPlot` calls `drainRetired()` before any child goes. A `thread_local` list holder deletes what is left at thread exit.
-
-- [ ] **Step 1: Write the failing tests** in `TestRetire` (retire a `QObject` subclass that records its destruction, and a real `QCPGraph` taken from a plot):
-  - `aRetiredObjectLivesUntilTheOutermostScopeCloses`: inside `QCPEmissionScope outer(&plot)` and a nested one, `retire(...)`; still alive after the inner closes; dead after `outer` closes.
-  - `aRetireOutsideAnyScopeWaitsForTheEventLoop`: `retire(...)` at depth 0 → still alive; `QCoreApplication::sendPostedEvents()` → dead.
-  - `aRetiredHandleReadsGoingAway`: handle to a retired graph: `state() == GoingAway`, `read(nullptr, nullptr).live() == nullptr`, no misuse.
-  - `theDrainLoopsWhileDestroyedSlotsRetireMore`: A's `destroyed()` retires B, B's retires C → all three dead after one drain.
-  - `aDestroyedSlotThatDeletesThePlotEndsTheDrainSafely`: under ASan, a retired graph's `destroyed()` deletes the plot; the rest of the list is still freed; no UAF.
-  - `destructorScopesDoNotFlushInsideTheDrain`: a retired object whose destructor opens a scope and emits: the emission is delivered after its destructor returned (`operationDepth()` seen as ≥ 1 inside the destructor).
-  - `plotDestructionDrainsTheList`: retire a graph of `plot`, delete `plot` at depth 0 before any event → graph freed, no leak (run with `detect_leaks=1` in this test's Coder run).
+- [ ] **Step 1: Write the failing tests** in `TestRetire`:
+  - `aRetiredObjectLivesUntilTheDeferredDelete`: retire a recording `QObject` subclass; alive after `retire`; dead after `runDeferredDeletes()`.
+  - `aRetiredHandleReadsGoingAway`: a graph taken from a plot then retired: `state() == GoingAway`, `read(nullptr, nullptr).live() == nullptr`, no misuse.
+  - `aRetiredObjectEmitsNothing`: connect to its `objectNameChanged`, retire, `setObjectName("x")` → no delivery; `destroyed()` still fires at the deferred delete (Qt: cannot be blocked).
+  - `processEventsInsideAnOperationDoesNotFreeWhatItUses`: inside `QCPEmissionScope scope(&plot)`, retire a graph, call `QCoreApplication::processEvents()` → graph still alive; freed after the scope closes and the loop returns (`runDeferredDeletes()` at the test's top level).
+  - `plotDestructionDeletesPendingRetiredObjects`: retire a graph of `plot`, delete `plot` before any event → graph's `destroyed()` fired; ASan leak check on for this test's Coder run (`ASAN_OPTIONS=detect_leaks=1`).
 - [ ] **Step 2: Run** `QCP_TEST_CLASS=TestRetire build-asan/tests/auto/auto-tests` on Coder. Expected: does not compile (no `retire`) — the red.
-- [ ] **Step 3: Implement** `src/retire.{h,cpp}`, the depth in `QCPEmissionScope`, `markRetired`/`isRetired`, the `state()` rule, `~QCustomPlot`'s first-line drain.
+- [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** `TestRetire`, then the full suite on Coder (`build` and `build-asan`). Expected: all pass, totals = before + new.
-- [ ] **Step 5: Commit** `feat(retire): a free list the thread drains at its safe points`.
+- [ ] **Step 5: Commit** `feat(retire): remove takes the object and hands it to deleteLater`.
 
 ### Task 2: Plottables and items retire
 
 **Files:** Modify `src/core.cpp` (`removeObject(QCPPlottable&)`, `removeObject(QCPItem&)`, `removePlottable`, `removeGraph`, `removeItem`, `clearPlottables`, `clearGraphs`, `clearItems`, `deletePlottable(s)`, `deleteALegendRow`, `deleteUnlistedItems`), `src/core.h`. Test: `tests/auto/test-retire`.
 
-**Interfaces:** Consumes `qcp::detail::retire`. Produces: every plottable/item removal = `retire(take(handle))` (the existing `take`/`detach` already leaves lists, legend rows, groups, bars stack, colour scale, layer, axes, and unparents). A removal of a retired or dying object is quiet.
+**Interfaces:** Consumes `qcp::detail::retire`. Produces: every plottable/item removal = `retire(take(handle), plot)` (the existing `take`/`detach` already leaves lists, legend rows, groups, bars stack, colour scale, layer, axes, and unparents). A removal of a retired or dying object is quiet.
 
 - [ ] **Step 1: Failing tests:**
-  - `aGraphRemovedFromASlotIsGoneAtOnce`: from a `rangeChanged` slot, `plot.removeGraph(g)`; right after, in the slot: `graphCount()` dropped, `legend` has no row for it, `g.state() == GoingAway`; `destroyed()` not yet fired; fires once after the operation.
+  - `aGraphRemovedFromASlotIsGoneAtOnce`: from a `rangeChanged` slot, `plot.removeGraph(g)`; right after, in the slot: `graphCount()` dropped, `legend` has no row for it, `g.state() == GoingAway`; `destroyed()` not yet fired; fires once after `runDeferredDeletes()`.
   - `aSecondRemoveIsQuiet`: remove twice in one slot → no misuse, one `destroyed()`.
-  - `clearGraphsFromASlotFreesAfterTheOperation`: `clearGraphs()` from a slot; each graph's `destroyed()` slot deletes the plot → ASan clean.
-  - `aRemoveFromAnUnscopedBusySlotWaitsForTheEventLoop`: slot on `histogram.pipeline().busyChanged` calls `plot.remove(histogram)` during `setBins(8)` → ASan clean, histogram freed after `sendPostedEvents()`. (Red at BASE: the round-22 review's UAF.)
+  - `clearGraphsFromASlotFreesLater`: `clearGraphs()` from a slot; each graph's `destroyed()` slot deletes the plot → ASan clean.
+  - `aRemoveFromAnUnscopedBusySlotWaitsForTheEventLoop`: slot on `histogram.pipeline().busyChanged` calls `plot.remove(histogram)` during `setBins(8)` → ASan clean, histogram freed after `runDeferredDeletes()`. (Red at BASE: the round-22 review's UAF.)
   - `aRemoveFromATimerSlotIsSafe`: `QTimer::singleShot(0, ...)` removes an item mid `replot` cycle → ASan clean.
-  - Internal `destroyed()` listeners react at removal, not at the free (`destroyed()` now fires later): `aFillStopsUsingARemovedGraphAtOnce` (plottable-fillbetween.cpp:165/170: remove one side from a slot, render before the drain → the fill draws nothing from it); `aLegendRowLeavesWithItsRemovedSubjectAtOnce` (layoutelement-legend.cpp:370); `aZoomIndicatorForgetsARemovedInsetAtOnce` (item-zoom-indicator.cpp:171). Grep every `QObject::destroyed` connect in `src/` and list each in the report with the test that covers it; each one's work moves into the leave path that `take` runs.
+  - Internal `destroyed()` listeners react at removal, not at the free (`destroyed()` now fires later): `aFillStopsUsingARemovedGraphAtOnce` (plottable-fillbetween.cpp:165/170: remove one side from a slot, render before `runDeferredDeletes()` → the fill draws nothing from it); `aLegendRowLeavesWithItsRemovedSubjectAtOnce` (layoutelement-legend.cpp:370); `aZoomIndicatorForgetsARemovedInsetAtOnce` (item-zoom-indicator.cpp:171). Grep every `QObject::destroyed` connect in `src/` and list each in the report with the test that covers it; each one's work moves into the leave path that `take` runs.
 - [ ] **Step 2: Run on Coder build-asan** → red (UAF / wrong timing). Paste the ASan top frames into the report.
 - [ ] **Step 3: Implement** the removal paths on `retire(take(...))`; `clear*` become a plain loop over a copy of the list calling the same path; `qcp::drain` is no longer called by them.
-- [ ] **Step 4: Full suite on Coder, both builds.** Fix tests that checked synchronous destruction by calling `drainNow()` or checking the handle state; list each changed test in the report.
+- [ ] **Step 4: Full suite on Coder, both builds.** Fix tests that checked synchronous destruction by calling `runDeferredDeletes()` or checking the handle state; list each changed test in the report.
 - [ ] **Step 5: Commit** `fix(retire): plottables and items leave at once and are freed after the operation`.
 
 ### Task 3: Axes, layers, groups and layout elements retire
@@ -98,11 +92,11 @@ Every `QCPEmissionScope` counts in the thread depth, inert ones included (plotle
 
 ### Task 4: A retired object is inert
 
-**Files:** Modify `src/signal-delivery.cpp` (`flushFrom` skips retired senders), `src/retire.cpp`, the pipeline owners if a landed job emits (`src/plottables/plottable.cpp` debounce timer, `src/datasource/async-pipeline.cpp`). Test: `tests/auto/test-retire`.
+**Files:** Modify `src/signal-delivery.cpp` (`flushFrom` skips retired senders), the pipeline owners if a landed job emits (`src/plottables/plottable.cpp` debounce timer, `src/datasource/async-pipeline.cpp`). Test: `tests/auto/test-retire`.
 
-**Interfaces:** Consumes `isRetired()`. Produces: a retired object's queued emissions are dropped; its pending pipeline job landing before the drain changes nothing visible and emits nothing; its debounce timer is stopped at retire (`retire` calls a `QCPTeardown` hook `virtual void retireParts() {}` overridden where a timer or pipeline lives — the only virtual this plan adds).
+**Interfaces:** Consumes `isRetired()`. Produces: a retired object's queued emissions are dropped; its pending pipeline job landing before the deferred delete changes nothing visible and emits nothing; its debounce timer is stopped at retire (`retire` calls a `QCPTeardown` hook `virtual void retireParts() {}` overridden where a timer or pipeline lives — the only virtual this plan adds; `QCPTeardown` gets a virtual destructor if it lacks one).
 
-- [ ] **Step 1: Failing tests:** `aRetiredObjectsQueuedSignalIsNotDelivered`; `aJobLandingOnARetiredGraphDoesNothing` (start a heavy job, remove from a slot, let the job land before `drainNow()`: no `dataChanged`, no repaint request, no crash); `aFluentSetterOnARetiredGraphIsQuiet`; `aRemoveOfARetiredLayerIsQuiet`.
+- [ ] **Step 1: Failing tests:** `aRetiredObjectsQueuedSignalIsNotDelivered`; `aJobLandingOnARetiredGraphDoesNothing` (start a heavy job, remove from a slot, let the job land before `runDeferredDeletes()`: no `dataChanged`, no repaint request, no crash); `aFluentSetterOnARetiredGraphIsQuiet`; `aRemoveOfARetiredLayerIsQuiet`.
 - [ ] **Step 2: Run** → red.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Full suite, both builds.**
@@ -112,13 +106,25 @@ Every `QCPEmissionScope` counts in the thread depth, inert ones included (plotle
 
 **Files:** Modify `src/teardown.h` (or `src/retire.cpp`: one helper the part destructors call), part destructors that already call `beginTeardown` (the helper goes inside `beginTeardown`, not per class), the inside-draw flag users (`src/drawable.cpp`, layer draw, hit test, layout). Test: `tests/auto/test-retire`, misuse recorder from `tests/auto/misuse-recorder.h`.
 
-**Interfaces:** Produces: `beginTeardown` reports "a part was deleted inside an operation: use remove()" when `operationDepth() > 0 && !freeingRetired()` and the plot is not itself being destroyed; `retire` reports "removed inside a draw, hit test or layout pass" when the inside-draw flag of its plot is set, and still retires (the object is unlisted only after the pass: queue the take for the end of the pass).
+**Interfaces:** Produces: `beginTeardown` reports "a part was deleted inside an operation: use remove() or deleteLater()" when the part is not retired, its plot is not being destroyed, and its plot's emission queue is open; `retire` reports "removed inside a draw, hit test or layout pass" when the inside-draw flag of its plot is set, and still retires (the object is unlisted only after the pass: queue the take for the end of the pass).
 
-- [ ] **Step 1: Failing tests:** `aPlainDeleteInsideAnOperationIsReported` (direct-emit slot deletes a graph: one misuse); `aPlainDeleteInADeferredSlotIsFine` (no misuse); `aPlainDeleteInPlainCodeIsFine`; `aCascadeInsideTheDrainIsNotReported` (retire an axis rect with axes and plottables: no misuse); `aRemoveInsideADrawOverrideIsReportedAndSafe` (ASan clean).
+- [ ] **Step 1: Failing tests:** `aPlainDeleteInsideAnOperationIsReported` (direct-emit slot deletes a graph: one misuse); `aPlainDeleteInADeferredSlotIsFine` (no misuse); `aPlainDeleteInPlainCodeIsFine`; `aCascadeOfARetiredOwnerIsNotReported` (retire an axis rect with axes and plottables, run the deferred delete inside a scope of another plot: no misuse); `aRemoveInsideADrawOverrideIsReportedAndSafe` (ASan clean).
 - [ ] **Step 2: Run** → red.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Full suite, both builds; the ~98 test sites that delete inside a `connect` lambda must stay green without change except those in direct-emit slots — list every test changed and why.**
-- [ ] **Step 5: Commit** `feat(retire): report a delete or removal the safe point cannot cover`.
+- [ ] **Step 5: Commit** `feat(retire): report a delete or removal deleteLater cannot cover`.
+
+### Task 5b: The *removed* signals
+
+**Files:** Modify `src/core.h/.cpp` (`signals:` `void plottableRemoved(QCPPlottable* plottable); void itemRemoved(QCPItem* item);`), `src/layoutelements/layoutelement-axisrect.h/.cpp` (`void axisRemoved(QCPAxis* axis);` signal — the plot's private virtual of the same name keeps its role), `src/layout.h/.cpp` (`void elementRemoved(QCPLayoutElement* element);`). Test: `tests/auto/test-retire`.
+
+**Interfaces:** Consumes the removal paths of Tasks 2–3. Produces: each removal emits its signal once, through `qcpEmit` on the plot's queue, after the object left every list and before it is retired; `take()` emits it too (the object left). Not emitted for a plot tearing down (a dying plot is quiet).
+
+- [ ] **Step 1: Failing tests:** `removingAGraphSignalsPlottableRemovedOnce` (the slot sees `graphCount()` already dropped and the pointer still valid); `takingAnItemSignalsItemRemoved`; `removingAnAxisSignalsAxisRemoved`; `aLayoutRemoveSignalsElementRemoved`; `clearGraphsSignalsEachGraph`; `noRemovedSignalWhileThePlotDies`.
+- [ ] **Step 2: Run** → red (no such signals).
+- [ ] **Step 3: Implement**; document each signal in its header and in `docs/concepts.md` ("removed now, `destroyed()` later — the Qt model").
+- [ ] **Step 4: Full suite, both builds.**
+- [ ] **Step 5: Commit** `feat(api): removed signals, as Qt models announce removals`.
 
 ### Task 6: Remove what only survived mid-operation deletes; docs; lint
 
@@ -130,7 +136,7 @@ Every `QCPEmissionScope` counts in the thread depth, inert ones included (plotle
 - [ ] **Step 2:** Remove them in small commits, full suite on Coder (both builds) after each batch.
 - [ ] **Step 3:** Lint: a `delete` of a plottable, item, axis, layer, group or layout element in `src/` outside `retire.cpp` and destructors is flagged; one self-test line, proven by mutation.
 - [ ] **Step 4:** Docs: rewrite the contract in `concepts.md`, `migrating.md`, `interactions.md` to the spec's seven points; changelog entry under 3.0 ("removal is deferred: `destroyed()` fires after the operation").
-- [ ] **Step 5:** Drop the stash `round23-partial-busy-queued` (`git stash list` first: drop only that one). Commit `refactor(retire): drop the guards the safe point replaced` and `docs: remove means gone now, freed later`.
+- [ ] **Step 5:** Drop the stash `round23-partial-busy-queued` (`git stash list` first: drop only that one). Commit `refactor(retire): drop the guards deleteLater replaced` and `docs: remove means gone now, freed later`.
 
 ## Report contract (every task)
 
