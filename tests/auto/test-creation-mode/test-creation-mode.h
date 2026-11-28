@@ -11,6 +11,7 @@ private slots:
     void itemDeletedByAPressSlotIsNotAnnounced();
     void aCreatorThatDeletesThePlotIsSurvived();
     void aPositionerThatDeletesTheItemIsSurvived();
+    void aPositionerThatDeletesThePlotIsSurvived();
 
     // State machine basics
     void initialStateIsIdle();

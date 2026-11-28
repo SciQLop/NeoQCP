@@ -477,3 +477,21 @@ void TestCreationMode::aPositionerThatDeletesTheItemIsSurvived()
     sendMouseMove(mPlot, QPoint(mPlot->xAxis->coordToPixel(8), y));
     QCOMPARE(mPlot->itemCount(), 0);
 }
+
+void TestCreationMode::aPositionerThatDeletesThePlotIsSurvived()
+{
+    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Vertical); });
+    QCustomPlot* const plot = mPlot;
+    mPlot->setItemPositioner([plot](QCPItem*, double, double, double, double) { delete plot; });
+    mPlot->setCreationModeEnabled(true);
+    QPointer<QCustomPlot> alive(mPlot);
+
+    // Only the press: the positioner deletes the plot, so no widget is left for the release.
+    const QPoint pos = mPlot->axisRect()->rect().center();
+    QMouseEvent press(QEvent::MouseButtonPress, pos, mPlot->mapToGlobal(pos), Qt::LeftButton,
+                      Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(mPlot, &press);
+
+    QVERIFY(alive.isNull());
+    mPlot = nullptr; // cleanup must not delete it again
+}

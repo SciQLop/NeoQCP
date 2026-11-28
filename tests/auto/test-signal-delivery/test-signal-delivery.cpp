@@ -1003,6 +1003,30 @@ void TestSignalDelivery::aDirectlyDeletedAxisReportsTheOffsetAfterItIsGone()
     QCOMPARE(inherited, 9);
 }
 
+namespace
+{
+//! Counts its own draws, in a counter that outlives it: a destructor that redraws the layer shows
+//! up as a draw inside the delete.
+class CountingSelectionRect : public QCPSelectionRect
+{
+public:
+    CountingSelectionRect(QCustomPlot* plot, int* draws)
+        : QCPSelectionRect(plot)
+        , mDraws(draws)
+    {
+    }
+
+    void draw(QCPPainter* painter) override
+    {
+        ++*mDraws;
+        QCPSelectionRect::draw(painter);
+    }
+
+private:
+    int* mDraws;
+};
+} // namespace
+
 void TestSignalDelivery::anActiveSelectionRectDeletedDirectlyRunsNoUserCode()
 {
     auto* plot = new QCustomPlot;
@@ -1011,10 +1035,13 @@ void TestSignalDelivery::anActiveSelectionRectDeletedDirectlyRunsNoUserCode()
     plot->xAxis->setRange(0, 10);
     plot->yAxis->setRange(0, 10);
     plot->setSelectionRectMode(QCP::srmSelect);
+    int draws = 0;
+    auto* const rect = new CountingSelectionRect(plot, &draws);
+    plot->setSelectionRect(QCPHandle<QCPSelectionRect>(rect));
     plot->replot();
+    draws = 0;
 
-    QCPSelectionRect* const rect = plot->selectionRect().get();
-    QVERIFY(rect);
+    QVERIFY(rect->isActive() == false);
     sendMouse(plot, QEvent::MouseButtonPress, pixelOf(*plot, 2, 8), Qt::LeftButton);
     sendMouse(plot, QEvent::MouseMove, pixelOf(*plot, 7, 3), Qt::LeftButton);
     QVERIFY(rect->isActive());
@@ -1032,8 +1059,13 @@ void TestSignalDelivery::anActiveSelectionRectDeletedDirectlyRunsNoUserCode()
                 }
             });
     const QPointer<QCustomPlot> alive(plot);
+    draws = 0; // the press and the move replotted the band already
+    // One dirty buffer and a buffered layer must redraw itself through the whole plot, slots and
+    // all: exactly what a destructor may not start.
+    plot->layer(QStringLiteral("main"))->invalidatePaintBuffer();
     delete rect; // the band of the ongoing drag, straight from the user
-    QCOMPARE(replots, 0); // and nothing of the user's ran inside that destructor
+    QCOMPARE(draws, 0); // the layer only marked itself dirty: no draw, and nothing of the user's
+    QCOMPARE(replots, 0);
     QVERIFY(alive);
 
     QVERIFY(QTest::qWaitFor([&replots] { return replots > 0; }, 2000));
