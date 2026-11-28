@@ -19,6 +19,8 @@ private slots:
     void aRetiredObjectEmitsNothing();
     void processEventsInsideAnOperationDoesNotFreeWhatItUses();
     void plotDestructionDeletesPendingRetiredObjects();
+    void theRetiredListHoldsOnlyWhatIsStillPending();
+    void aRetiredDestructorMayRetireAnotherObject();
 };
 
 #endif // NEOQCP_TEST_RETIRE_H

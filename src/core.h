@@ -929,7 +929,13 @@ protected:
     //! Remembers \a object as retired, so ~QCustomPlot frees it if the deferred delete never ran.
     //! Called only by qcp::detail::retire().
     void rememberRetired(QObject* object);
+    //! Frees every retired object still pending, until the list is empty: a destructor may retire
+    //! another. Called at both points of ~QCustomPlot where earlier work may have retired one.
+    void drainRetired();
+    //! How many retired objects are still pending. The tests that prove the list drains read it.
+    [[nodiscard]] int retiredObjectCount() const { return mRetiredObjects.size(); }
     friend void qcp::detail::retire(std::unique_ptr<QObject> object, QCustomPlot* plot);
+    friend class TestRetire; // reads retiredObjectCount()
     [[nodiscard]] QCPTheme* ownedTheme();
     void updateLayerIndices() const;
     [[nodiscard]] bool deselectAllExcept(const QCPLayerable* kept);

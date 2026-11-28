@@ -712,7 +712,19 @@ QCustomPlot::QCustomPlot(QWidget* parent)
 
 void QCustomPlot::rememberRetired(QObject* object)
 {
+    // The list holds only what is still pending: a null QPointer names an object Qt already freed.
+    // simplify: O(pending) per removal; the list stays short because it is trimmed here.
+    mRetiredObjects.removeIf([](const QPointer<QObject>& retired) { return retired.isNull(); });
     mRetiredObjects.append(object);
+}
+
+void QCustomPlot::drainRetired()
+{
+    while (!mRetiredObjects.isEmpty())
+    {
+        const QPointer<QObject> retired = mRetiredObjects.takeFirst();
+        delete retired.data();
+    }
 }
 
 QCustomPlot::~QCustomPlot()
@@ -720,8 +732,7 @@ QCustomPlot::~QCustomPlot()
     mBeingDestroyed = true;
     // A retired object whose deferred delete never ran would outlive the plot that owned it. Free
     // it first, while mBeingDestroyed is set so its destructor sees a quiet plot.
-    for (const QPointer<QObject>& retired : std::exchange(mRetiredObjects, QList<QPointer<QObject>>()))
-        delete retired.data();
+    drainRetired();
     watchAncestors(); // stops filtering the ancestors, which outlive this plot
     if (mEmissions.insideWidgetEvent())
         qcp::reportMisuse(Q_FUNC_INFO, "QCustomPlot deleted inside its own resize, show or "
@@ -745,6 +756,8 @@ QCustomPlot::~QCustomPlot()
 
     delete mPlotLayout.data();
     deleteLooseElements();
+    // The steps above may have retired objects too: none may outlive the plot.
+    drainRetired();
 
     mCurrentLayer = nullptr;
     // Unlisted first: a layer still listed would move its children to its neighbour as it dies.

@@ -4,7 +4,9 @@
 #include "../retire-helper.h"
 #include "retire.h"
 
+#include <QEventLoop>
 #include <QPointer>
+#include <QTimer>
 
 namespace
 {
@@ -18,6 +20,26 @@ public:
 };
 
 int RetirementRecorder::destructions = 0;
+
+//! Retires another object into the same plot while its own destructor runs.
+class RetireOnDestruction : public QObject
+{
+public:
+    RetireOnDestruction(QCustomPlot* plot, std::unique_ptr<QObject> next)
+        : mPlot(plot), mNext(std::move(next))
+    {
+    }
+
+    ~RetireOnDestruction() override
+    {
+        if (mNext)
+            qcp::detail::retire(std::move(mNext), mPlot);
+    }
+
+private:
+    QCustomPlot* mPlot;
+    std::unique_ptr<QObject> mNext;
+};
 } // namespace
 
 void TestRetire::cleanup()
@@ -77,14 +99,20 @@ void TestRetire::processEventsInsideAnOperationDoesNotFreeWhatItUses()
     QCustomPlot plot;
     const QCPHandle<QCPGraph> graph = plot.addGraph();
     const QPointer<QObject> alive(graph.object());
-    {
+    bool aliveInsideTheOperation = false;
+
+    QEventLoop loop;
+    QTimer::singleShot(0, &loop, [&] {
         const QCPEmissionScope scope(&plot);
         std::unique_ptr<QCPGraph> taken = plot.take(graph);
         qcp::detail::retire(std::move(taken), &plot);
         QCoreApplication::processEvents();
-        QVERIFY(!alive.isNull());
-    }
-    QVERIFY(!alive.isNull());
+        aliveInsideTheOperation = !alive.isNull();
+        loop.quit();
+    });
+    loop.exec();
+
+    QVERIFY(aliveInsideTheOperation);
     runDeferredDeletes();
     QVERIFY(alive.isNull());
 }
@@ -103,4 +131,38 @@ void TestRetire::plotDestructionDeletesPendingRetiredObjects()
 
     QVERIFY(alive.isNull());
     QCOMPARE(destroyed.count(), 1);
+}
+
+void TestRetire::theRetiredListHoldsOnlyWhatIsStillPending()
+{
+    QCustomPlot plot;
+    for (int i = 0; i < 100; ++i)
+    {
+        const QCPHandle<QCPGraph> graph = plot.addGraph();
+        qcp::detail::retire(plot.take(graph), &plot);
+        runDeferredDeletes();
+    }
+
+    const QCPHandle<QCPGraph> pending = plot.addGraph();
+    qcp::detail::retire(plot.take(pending), &plot);
+    QCOMPARE(plot.retiredObjectCount(), 1);
+}
+
+void TestRetire::aRetiredDestructorMayRetireAnotherObject()
+{
+    auto* plot = new QCustomPlot;
+    auto second = std::make_unique<QObject>();
+    const QPointer<QObject> secondAlive(second.get());
+    QSignalSpy secondDestroyed(second.get(), &QObject::destroyed);
+    auto first = std::make_unique<RetireOnDestruction>(plot, std::move(second));
+    const QPointer<QObject> firstAlive(first.get());
+    QSignalSpy firstDestroyed(first.get(), &QObject::destroyed);
+
+    qcp::detail::retire(std::move(first), plot);
+    delete plot;
+
+    QVERIFY(firstAlive.isNull());
+    QVERIFY(secondAlive.isNull());
+    QCOMPARE(firstDestroyed.count(), 1);
+    QCOMPARE(secondDestroyed.count(), 1);
 }

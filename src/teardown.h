@@ -113,12 +113,12 @@ protected:
         mFreedLevels.append(&Level::staticMetaObject);
     }
 
+private:
+    friend void qcp::detail::retire(std::unique_ptr<QObject> object, QCustomPlot* plot);
+
     //! Marks this object retired, before qcp::detail::retire posts its deletion. Only retire calls
     //! it: a caller that took the object out of its owner does not mark it a second time.
     void markRetired() { mRetired.store(true, std::memory_order_relaxed); }
-
-private:
-    friend void qcp::detail::retire(std::unique_ptr<QObject> object, QCustomPlot* plot);
 
     // Atomic, relaxed: a scheduler another thread submits to asks this while its destructor runs.
     std::atomic<bool> mBeingDestroyed { false };
