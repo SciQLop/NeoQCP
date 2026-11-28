@@ -710,9 +710,18 @@ QCustomPlot::QCustomPlot(QWidget* parent)
     // the RHI backend is ready, avoiding throwaway pixmap buffer creation.
 }
 
+void QCustomPlot::rememberRetired(QObject* object)
+{
+    mRetiredObjects.append(object);
+}
+
 QCustomPlot::~QCustomPlot()
 {
     mBeingDestroyed = true;
+    // A retired object whose deferred delete never ran would outlive the plot that owned it. Free
+    // it first, while mBeingDestroyed is set so its destructor sees a quiet plot.
+    for (const QPointer<QObject>& retired : std::exchange(mRetiredObjects, QList<QPointer<QObject>>()))
+        delete retired.data();
     watchAncestors(); // stops filtering the ancestors, which outlive this plot
     if (mEmissions.insideWidgetEvent())
         qcp::reportMisuse(Q_FUNC_INFO, "QCustomPlot deleted inside its own resize, show or "

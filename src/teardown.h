@@ -2,6 +2,7 @@
 #define QCP_TEARDOWN_H
 
 #include "global.h"
+#include "retire.h"
 
 #include <QObject>
 #include <QVarLengthArray>
@@ -64,6 +65,14 @@ public:
         return mBeingDestroyed.load(std::memory_order_relaxed);
     }
 
+    //! Whether this object has been retired: taken out of its owner and handed to deleteLater.
+    //! It still exists and a slot may run inside the operation that removed it, but nothing finds
+    //! it again: every handle to it reads GoingAway (see qcp::detail::retire).
+    [[nodiscard]] bool isRetired() const
+    {
+        return mRetired.load(std::memory_order_relaxed);
+    }
+
     //! Whether \a Level has declared the parts it hands out gone (see beginPartsFreed). A part
     //! handle built on a \a Level owner reads this before anything else, so a window in which a part
     //! is freed while the owner still answers as its own type (a member, freed after the destructor
@@ -104,9 +113,17 @@ protected:
         mFreedLevels.append(&Level::staticMetaObject);
     }
 
+    //! Marks this object retired, before qcp::detail::retire posts its deletion. Only retire calls
+    //! it: a caller that took the object out of its owner does not mark it a second time.
+    void markRetired() { mRetired.store(true, std::memory_order_relaxed); }
+
 private:
+    friend void qcp::detail::retire(std::unique_ptr<QObject> object, QCustomPlot* plot);
+
     // Atomic, relaxed: a scheduler another thread submits to asks this while its destructor runs.
     std::atomic<bool> mBeingDestroyed { false };
+    // Atomic, relaxed: read by a handle from whichever thread held the owner when it was retired.
+    std::atomic<bool> mRetired { false };
     // The classes whose parts are gone, in the order their destructors declared them: one entry per
     // level of the object's chain that hands parts out. A vector, so the list grows with the chain
     // instead of overrunning a fixed bound.

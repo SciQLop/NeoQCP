@@ -65,6 +65,7 @@
 #include "test-qcustomplot/test-qcustomplot.h"
 #include "test-reference-m4e/test-reference-m4e.h"
 #include "test-repaint/test-repaint.h"
+#include "test-retire/test-retire.h"
 #include "test-richtext/test-richtext.h"
 #include "test-rspan/test-rspan.h"
 #include "test-scale/test-scale.h"
@@ -228,6 +229,7 @@ QCPTEST(TestPlottableWithoutAxes);
     QCPTEST(TestPlottableGroup);
     QCPTEST(TestMisuse);
     QCPTEST(TestTeardown);
+    QCPTEST(TestRetire);
     QCPTEST(TestHandle);
     QCPTEST(TestLinkedAxes);
     QCPTEST(TestReferenceM4e);

@@ -1,0 +1,24 @@
+#ifndef NEOQCP_TEST_RETIRE_H
+#define NEOQCP_TEST_RETIRE_H
+
+#include <QtTest/QtTest>
+
+#include "qcustomplot.h"
+
+// One rule: a plot takes an object out of its lists now and hands it to deleteLater. Until Qt runs
+// the posted delete the object is still alive, it emits nothing, and a handle to it reads
+// GoingAway instead of Gone.
+class TestRetire : public QObject
+{
+    Q_OBJECT
+private slots:
+    void cleanup();
+
+    void aRetiredObjectLivesUntilTheDeferredDelete();
+    void aRetiredHandleReadsGoingAway();
+    void aRetiredObjectEmitsNothing();
+    void processEventsInsideAnOperationDoesNotFreeWhatItUses();
+    void plotDestructionDeletesPendingRetiredObjects();
+};
+
+#endif // NEOQCP_TEST_RETIRE_H

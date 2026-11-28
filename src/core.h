@@ -36,6 +36,7 @@
 #include "painting/paintbuffer.h"
 #include "plottables/plottable-group.h"
 #include "plottables/plottable.h"
+#include "retire.h"
 #include "selectionrect.h"
 #include "signal-delivery.h"
 #include "theme.h"
@@ -698,6 +699,9 @@ private:
     void layoutAdopted(QCPLayoutElement* element);
     // The widgets between this plot and its window, filtered while an element is aligned.
     QList<QPointer<QWidget>> mWatchedAncestors;
+    // The objects retire() handed to deleteLater and that are still pending: the destructor frees
+    // them, before any other teardown work, so a plot never outlives what it removed.
+    QList<QPointer<QObject>> mRetiredObjects;
 
 protected:
     // property members:
@@ -922,6 +926,10 @@ protected:
     [[nodiscard]] QCPAxisRect* createAxisRect();
     void deleteLooseElements();
     void deleteUnlistedItems();
+    //! Remembers \a object as retired, so ~QCustomPlot frees it if the deferred delete never ran.
+    //! Called only by qcp::detail::retire().
+    void rememberRetired(QObject* object);
+    friend void qcp::detail::retire(std::unique_ptr<QObject> object, QCustomPlot* plot);
     [[nodiscard]] QCPTheme* ownedTheme();
     void updateLayerIndices() const;
     [[nodiscard]] bool deselectAllExcept(const QCPLayerable* kept);

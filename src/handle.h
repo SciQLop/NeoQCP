@@ -71,7 +71,11 @@ namespace detail
     [[nodiscard]] bool tearingDown(const T* object)
     {
         if constexpr (std::is_base_of_v<QCPTeardown, T>)
+        {
+            if (object->isRetired())
+                return true;
             return object->isBeingDestroyed();
+        }
         else
             return false;
     }
