@@ -27,6 +27,8 @@ private slots:
     void clearGraphsFromASlotFreesLater();
     void aRemoveFromAnUnscopedBusySlotWaitsForTheEventLoop();
     void aRemoveFromATimerSlotIsSafe();
+    void aRemoveThatDeletesThePlotAtALegendRowIsSafe();
+    void aRemoveThatDeletesThePlotAtAnIntervalsLabelLayerIsSafe();
     void aFillStopsUsingARemovedGraphAtOnce();
     void aLegendRowLeavesWithItsRemovedSubjectAtOnce();
     void aZoomIndicatorForgetsARemovedInsetAtOnce();

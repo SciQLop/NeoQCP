@@ -2938,6 +2938,10 @@ void TestHandle::thePlotOwnershipTakesHandles()
     plot.removeGraph(graph);
     // The graph is retired, not dead: a removal asked twice is quiet.
     QCOMPARE(gMisuses, 2);
+    runDeferredDeletes();
+    // A freed graph is reported: a handle that reads Gone names nothing this plot can remove.
+    plot.removeGraph(graph);
+    QCOMPARE(gMisuses, 3);
 
     const auto item = plot.add<QCPItemText>();
     QVERIFY(plot.hasItem(item));
@@ -2945,7 +2949,10 @@ void TestHandle::thePlotOwnershipTakesHandles()
     QVERIFY(!plot.hasItem(item));
     plot.removeItem(item);
     // The item is retired, not dead: a removal asked twice is quiet.
-    QCOMPARE(gMisuses, 2);
+    QCOMPARE(gMisuses, 3);
+    runDeferredDeletes();
+    plot.removeItem(item);
+    QCOMPARE(gMisuses, 4);
 
     QVERIFY(plot.addLayer(QStringLiteral("extra"), nullptr));
     plot.setCurrentLayer(plot.layer(QStringLiteral("extra")));
@@ -2955,7 +2962,7 @@ void TestHandle::thePlotOwnershipTakesHandles()
     QVERIFY(extra);
     plot.removeLayer(extra);
     plot.setCurrentLayer(extra);
-    QCOMPARE(gMisuses, 3);
+    QCOMPARE(gMisuses, 5);
 }
 
 void TestHandle::thePlottableWiringTakesHandles()
@@ -5156,6 +5163,7 @@ void TestHandle::aLegendRowsDeleteWaitsForThePlottablesToBeGone()
             [plot, subject, &stillListed] { stillListed = plot->hasPlottable(subject); },
             Qt::DirectConnection);
         QCOMPARE(graphsOnly ? plot->clearGraphs() : plot->clearPlottables(), 2);
+        QCOMPARE(plot->plottableCount(), 0); // every plottable has left, not only the row's subject
         runDeferredDeletes(); // the rows go with their plottable, freed after the call
         QVERIFY2(!stillListed, "a row was destroyed while its plottable was still listed");
         delete plot;

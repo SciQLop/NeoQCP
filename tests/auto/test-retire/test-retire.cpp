@@ -338,17 +338,106 @@ void TestRetire::aRemoveFromATimerSlotIsSafe()
     const QPointer<QCPItemText> alive(item.get());
     QSignalSpy destroyed(item.get(), &QObject::destroyed);
 
-    QTimer::singleShot(0, &plot, [item] { item.remove(); });
-    QCoreApplication::processEvents();
+    // The timer is posted, and run, from inside the replot it will be removed during: the removal
+    // happens mid-cycle, with the paint still to come.
+    bool posted = false;
+    connect(&plot, &QCustomPlot::beforeReplot, &plot,
+            [&posted, item]
+            {
+                if (posted)
+                    return;
+                posted = true;
+                QTimer::singleShot(0, [item] { item.remove(); });
+                QCoreApplication::processEvents();
+            });
+    plot.replot();
+    QVERIFY2(posted, "the replot never reached the slot that posts the timer");
 
     QCOMPARE(plot.itemCount(), 0);
     QVERIFY(!alive.isNull());
-    plot.replot(); // the paint after the removal, before the free
-    QCOMPARE(destroyed.count(), 0);
+    QCOMPARE(destroyed.count(), 0); // the free waits for the event loop, after the paint
 
     runDeferredDeletes();
     QVERIFY(alive.isNull());
     QCOMPARE(destroyed.count(), 1);
+}
+
+// A row of a second legend is deleted at once while the subject is removed: its destroyed() runs a
+// slot, and that slot may delete the plot. The removal must not touch the plot afterwards, and must
+// still free its subject.
+void TestRetire::aRemoveThatDeletesThePlotAtALegendRowIsSafe()
+{
+    auto ownedPlot = std::make_unique<QCustomPlot>();
+    auto* const second = new QCPLegend;
+    QVERIFY2(ownedPlot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(second),
+                                                              Qt::AlignLeft | Qt::AlignBottom),
+             "the plot cannot take a second legend");
+    QCPGraph* const graph = ownedPlot->addGraph();
+    QVERIFY2(graph, "the plot did not take a graph");
+    const QCPHandle<QCPLegendItem> added = second->addItem(
+        std::unique_ptr<QCPLegendItem>(new QCPPlottableLegendItem(second, graph)));
+    QVERIFY2(added, "the second legend took no row");
+    QCPPlottableLegendItem* const row = qobject_cast<QCPPlottableLegendItem*>(added.get());
+    QVERIFY2(row, "the second legend's row is not a plottable row");
+    const QPointer<QCPGraph> alive(graph);
+
+    bool deleted = false;
+    QObject::connect(
+        row, &QObject::destroyed, ownedPlot.get(),
+        [&deleted, &ownedPlot]
+        {
+            deleted = true;
+            ownedPlot.reset(); // the slot deletes the plot
+        },
+        Qt::DirectConnection);
+
+    ownedPlot->removeGraph(QCPHandle<QCPGraph>(graph));
+
+    QVERIFY2(deleted, "the row was not deleted during the removal");
+    QVERIFY2(!ownedPlot, "the plot outlived the slot that deleted it");
+    runDeferredDeletes();
+    QVERIFY2(alive.isNull(), "the graph outlived its deferred free");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// The same with an intervals: its label layer is deleted from its own leave path, and the slot on
+// the layerable's destroyed() deletes the plot.
+void TestRetire::aRemoveThatDeletesThePlotAtAnIntervalsLabelLayerIsSafe()
+{
+    auto ownedPlot = std::make_unique<QCustomPlot>();
+    QCPIntervals* const intervals = ownedPlot->add<QCPIntervals>();
+    QVERIFY2(intervals, "the plot did not take an intervals");
+    QCPLayer* const labelLayer = intervals->labelLayer().get();
+    QVERIFY2(labelLayer, "the intervals made no label layer");
+    QCPLayerable* label = nullptr;
+    for (QCPLayerable* layerable : ownedPlot->findChildren<QCPLayerable*>())
+        if (layerable->layer() == labelLayer)
+        {
+            label = layerable;
+            break;
+        }
+    QVERIFY2(label, "no layerable draws the intervals labels");
+    const QPointer<QCPIntervals> alive(intervals);
+
+    bool deleted = false;
+    QObject::connect(
+        label, &QObject::destroyed, ownedPlot.get(),
+        [&deleted, &ownedPlot]
+        {
+            deleted = true;
+            ownedPlot.reset(); // the slot deletes the plot
+        },
+        Qt::DirectConnection);
+
+    ownedPlot->removePlottable(QCPHandle<QCPPlottable>(intervals));
+
+    QVERIFY2(deleted, "the label layerable was not deleted during the removal");
+    QVERIFY2(!ownedPlot, "the plot outlived the slot that deleted it");
+    runDeferredDeletes();
+    QVERIFY2(alive.isNull(), "the intervals outlived its deferred free");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
 }
 
 void TestRetire::aFillStopsUsingARemovedGraphAtOnce()

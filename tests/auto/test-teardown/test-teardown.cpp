@@ -45,6 +45,9 @@ enum class Ending
     // The same, but the slot listens only to the signal the row names: the row's destructor gets
     // past the steps before that one with no plot left, which the first-signal ending never tests.
     SlotDeletesThePlotAtItsSignal,
+    // A library removal runs the row's own death signal mid-call, and the slot there deletes the
+    // plot: the removal path must not touch the plot again, and must still free the object.
+    LibraryRemovalSlotDeletesThePlot,
 };
 
 // One public way to ask the library to remove or take the object under test.
@@ -128,6 +131,9 @@ struct Row
     //! can only be asked for silence, and runs under aDeletionWithoutAPlotReportsNothing, which
     //! says so in its name.
     bool ownerWithoutAPlot = false;
+    //! Whether the row's own death signal fires inside a library removal, so the slot on it can
+    //! delete the plot mid-call (the intervals' label layer does).
+    bool deathSignalRunsDuringRemoval = false;
 };
 
 // Every signal the object itself has, except destroyed(): that one runs from ~QObject, when the
@@ -876,7 +882,9 @@ const std::vector<Row>& teardownRows()
               };
           },
           DuringLibraryRemoval | DuringPlotDeletion,
-          plotlessPlottable<QCPIntervals> },
+          plotlessPlottable<QCPIntervals>,
+          false,
+          true },
 
         // items
         { QStringLiteral("QCPItemText"),
@@ -1444,6 +1452,14 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet_data()
                 spec.name + QStringLiteral("/the slot deletes the plot at the signal it names")))
                 << row << -1 << int(Ending::SlotDeletesThePlotAtItsSignal);
         }
+        // A row whose own death signal runs inside a library removal: the slot there deletes the
+        // plot while the removal is still on the stack.
+        if (spec.deathSignalRunsDuringRemoval)
+        {
+            QTest::newRow(qPrintable(
+                spec.name + QStringLiteral("/library removal, the slot deletes the plot")))
+                << row << -1 << int(Ending::LibraryRemovalSlotDeletesThePlot);
+        }
     }
 }
 
@@ -1476,7 +1492,8 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
         if (asked)
             return;
         asked = true;
-        if (how == Ending::SlotDeletesThePlot || how == Ending::SlotDeletesThePlotAtItsSignal)
+        if (how == Ending::SlotDeletesThePlot || how == Ending::SlotDeletesThePlotAtItsSignal
+            || how == Ending::LibraryRemovalSlotDeletesThePlot)
             ownedPlot.reset(); // the slot deletes the plot, not the test
         else
             scene.paths[path].ask();
@@ -1486,7 +1503,8 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
     const DisconnectOnExit disconnect { &connections };
     Hook hook { &relay, &connections };
 
-    if (how == Ending::SlotDeletesThePlotAtItsSignal)
+    if (how == Ending::SlotDeletesThePlotAtItsSignal
+        || how == Ending::LibraryRemovalSlotDeletesThePlot)
     {
         scene.onDeath(hook); // every row that runs this ending names its death signal
     }
@@ -1506,6 +1524,8 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
 
     if (how == Ending::LibraryRemoval)
         scene.removeThroughTheLibrary();
+    else if (how == Ending::LibraryRemovalSlotDeletesThePlot)
+        scene.removeThroughTheLibrary(); // its death signal's slot deletes the plot mid-call
     else if (how == Ending::PlotDeletion || how == Ending::SlotDeletesThePlot
              || how == Ending::SlotDeletesThePlotAtItsSignal)
     {
@@ -1523,7 +1543,8 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
     QVERIFY2(object.isNull(), "the object is still there after its removal");
     if (how == Ending::PlotDeletion)
         QVERIFY2(!ownedPlot, "the plot is still there after its deletion");
-    if (how == Ending::SlotDeletesThePlot || how == Ending::SlotDeletesThePlotAtItsSignal)
+    if (how == Ending::SlotDeletesThePlot || how == Ending::SlotDeletesThePlotAtItsSignal
+        || how == Ending::LibraryRemovalSlotDeletesThePlot)
     {
         QVERIFY2(asked, "no signal of the object reached the slot");
         QVERIFY2(!ownedPlot, "the slot did not delete the plot");
@@ -1539,9 +1560,11 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
     // A removal the library runs (its own, or the plot's teardown) may hold the report past the
     // delete (a group's membersChanged): the object is gone by then, so the slot asks nothing. The
     // row says which deletions run its slot while the object is still alive.
-    const unsigned window = how == Ending::LibraryRemoval ? DuringLibraryRemoval
-        : how == Ending::PlotDeletion                     ? DuringPlotDeletion
-                                                          : 0u;
+    const unsigned window = how == Ending::LibraryRemoval
+            || how == Ending::LibraryRemovalSlotDeletesThePlot
+        ? DuringLibraryRemoval
+        : how == Ending::PlotDeletion ? DuringPlotDeletion
+                                      : 0u;
     if (window != 0 && (spec.deletionWindows & window) != 0)
         QVERIFY2(asked, "the deletion held the report past the delete");
     for (const auto& call : test_misuse::calls)
@@ -1554,7 +1577,8 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet()
         QVERIFY2(false, qPrintable(reported));
     }
     if (how != Ending::PlotDeletion && how != Ending::SlotDeletesThePlot
-        && how != Ending::SlotDeletesThePlotAtItsSignal && scene.complaint)
+        && how != Ending::SlotDeletesThePlotAtItsSignal
+        && how != Ending::LibraryRemovalSlotDeletesThePlot && scene.complaint)
     {
         const QString complaint = scene.complaint(scene.paths[path].name, asked);
         QVERIFY2(complaint.isEmpty(), qPrintable(complaint));
@@ -2192,13 +2216,49 @@ void TestTeardown::anItemPositionReboundToTheAxesOfARectBeingDestroyedIsQuiet()
 {
     QCustomPlot plot;
     QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
+    const QCPHandle<QCPAxis> top = rect->axis(QCPAxis::atTop);
+    const QCPHandle<QCPAxis> left = rect->axis(QCPAxis::atLeft);
+    const QCPHandle<QCPAxis> bottom = rect->axis(QCPAxis::atBottom);
+    const QCPHandle<QCPCoordinateSystem> made = rect->system(top, left);
+    QVERIFY2(made, "the rect refused the system of two of its axes");
+    QCPItemStraightLine* const other = plot.add<QCPItemStraightLine>().get();
+    bool asked = false;
+    bool stillFound = false;
+    bool keptItsAxes = false;
+    // The rect's inset layout is freed inside ~QCPAxisRect, before the axes: every axis is still
+    // alive there, and the rect is already dying. An axis's own destroyed() cannot carry the slot:
+    // the axes go in hash order, so the pair might be freed before it.
+    QObject::connect(
+        rect->insetLayout().get(), &QObject::destroyed, &plot,
+        [rect, top, left, bottom, made, other, &asked, &stillFound, &keptItsAxes]
+        {
+            asked = true;
+            const QCPHandle<QCPCoordinateSystem> found = rect->system(top, left);
+            stillFound = found && found.get() == made.get();
+            other->point1->setAxes(bottom, left);
+            keptItsAxes = other->point1->keyAxis().get() != bottom.get();
+        },
+        Qt::DirectConnection);
+
+    plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect));
+
+    QVERIFY2(asked, "the slot never ran while the rect was being destroyed");
+    QVERIFY2(stillFound, "the dying rect no longer found the system it made");
+    QVERIFY2(keptItsAxes, "the position rebound to the axes of a rect being destroyed");
+    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
+}
+
+// An item drawn in a rect leaves the plot with it: it is not a child of the rect any more, so it
+// leaves at once, with its positions unbound, and is freed after the operation.
+void TestTeardown::anItemOfARemovedRectLeavesWithItAndIsFreedAfter()
+{
+    QCustomPlot plot;
+    QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
     const QCPHandle<QCPItemText> owned = rect->add<QCPItemText>();
     QVERIFY2(owned, "the rect took no item");
 
     plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect));
 
-    // The item is not a child of the rect any more: it leaves the plot when the rect does, with
-    // its positions unbound from the axes that go with it, and is freed after the operation.
     QCOMPARE(owned.state(), qcp::HandleState::GoingAway);
     QVERIFY2(!owned->parentPlot(), "the item kept the plot it left");
     QVERIFY2(!owned->position->keyAxis() && !owned->position->valueAxis(),

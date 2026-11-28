@@ -1368,14 +1368,16 @@ void TestOwnership::mutatorsRefuseDuringTeardown()
                 seenLayers = plot->layerCount();
             });
 
+    // Removed first, so its free runs inside the plot's own teardown while the sibling and the
+    // item are still listed: the removals below then test the plot's own guards, not an empty plot.
+    plot->removeGraph(QCPHandle<QCPGraph>(watched));
     delete plot;
 
     QVERIFY2(unrefused.isEmpty(), qPrintable(unrefused.join(QStringLiteral(", "))));
     QVERIFY2(reported.isEmpty(), qPrintable(reported.join(QStringLiteral(", "))));
-    // Everything left the lists before the first free, so the slot finds no plottable or item
-    // waiting; the layers are still there.
-    QCOMPARE(seenPlottables, 0);
-    QCOMPARE(seenItems, 0);
+    // The watched graph left the list, and the rest is still there at its free; the layers too.
+    QCOMPARE(seenPlottables, plottables - 1);
+    QCOMPARE(seenItems, items);
     QCOMPARE(seenLayers, layers);
 }
 

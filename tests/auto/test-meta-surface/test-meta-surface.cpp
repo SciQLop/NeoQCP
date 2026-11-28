@@ -242,6 +242,9 @@ struct SpikeCase
     QVariant other; // accepted by the setter, different from the default
     QUntypedBindable (*bindable)(QObject*, const char*);
     void (*bindToSource)(QObject*, QObject*, const char*, QProperty<int>&);
+    //! How many times the connection queued behind the deleting slot runs: once for a plottable,
+    //! which leaves at once and is freed later, and never for an axis, deleted inside the emission.
+    int laterRunsAfterTheDeletion = 0;
 };
 
 const QVector<SpikeCase>& spikeCases()
@@ -255,17 +258,17 @@ const QVector<SpikeCase>& spikeCases()
           [](QCustomPlot& plot) {
               return std::pair<QObject*, QObject*>(graphOn(plot), graphOn(plot));
           },
-          removePlottable, QVariant(QPen(Qt::blue, 3)), bindableOf<QPen>, bindGuarded<QPen> },
+          removePlottable, QVariant(QPen(Qt::blue, 3)), bindableOf<QPen>, bindGuarded<QPen>, 1 },
         { "curve pen", "pen",
           [](QCustomPlot& plot) {
               return std::pair<QObject*, QObject*>(curveOn(plot), curveOn(plot));
           },
-          removePlottable, QVariant(QPen(Qt::blue, 3)), bindableOf<QPen>, bindGuarded<QPen> },
+          removePlottable, QVariant(QPen(Qt::blue, 3)), bindableOf<QPen>, bindGuarded<QPen>, 1 },
         { "bars pen", "pen",
           [](QCustomPlot& plot) {
               return std::pair<QObject*, QObject*>(barsOn(plot), barsOn(plot));
           },
-          removePlottable, QVariant(QPen(Qt::blue, 3)), bindableOf<QPen>, bindGuarded<QPen> },
+          removePlottable, QVariant(QPen(Qt::blue, 3)), bindableOf<QPen>, bindGuarded<QPen>, 1 },
         { "axis scale", "scale",
           [](QCustomPlot& plot) { return std::pair<QObject*, QObject*>(plot.xAxis, plot.yAxis); },
           removeAxis, QVariant::fromValue(QCPScale::log()),
@@ -437,9 +440,10 @@ void TestMetaSurface::spikeSlotDeletingTheObject()
     runDeferredDeletes(); // the removal leaves the object at once and frees it after the write
 
     QVERIFY(!alive);
-    // The emission that removed the object still reaches the connections queued behind the slot
-    // that removed it, once at most; a retired object sends nothing after that.
-    QVERIFY2(laterRuns <= 1, "a removed object kept delivering");
+    // The emission that removed the object reaches the connections queued behind the deleting slot
+    // when the object leaves at once and its free is pending; an axis deleted inside the emission
+    // stops the rest. Both timings agree today.
+    QCOMPARE(laterRuns, c.laterRunsAfterTheDeletion);
     settle(*plot);
 }
 
