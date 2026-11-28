@@ -2242,6 +2242,8 @@ void QCustomPlot::deletePlottables(const QList<QPointer<QCPPlottable>>& dying)
             if (!qcp::detail::goingAway(plottable))
                 delete plottable;
         });
+    if (!alive)
+        return; // a destroyed() slot deleted this plot, and the legend with it
     // The rows are this call's own: their destroyed() reaches a slot at once, and the rows are
     // deleted after every plottable, each one still guarded by its own pointer.
     const QPointer<QCPLegend> aliveLegend(legend.read(nullptr, nullptr).live());
