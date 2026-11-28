@@ -193,7 +193,7 @@ void QCPItemCreationState::cancelItem()
     if (mCurrentItem) {
         mPlot->removeItem(QCPHandle<QCPItem>(mCurrentItem));
         if (self.isNull())
-            return; // a destroyed() slot deleted the plot, and this state with it
+            return; // a signal's slot deleted the plot, and this state with it
         mCurrentItem = nullptr;
     }
     mKeyAxis = nullptr;

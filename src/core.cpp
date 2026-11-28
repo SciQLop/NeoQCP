@@ -765,15 +765,13 @@ QCustomPlot::~QCustomPlot()
 
 /*! \internal
 
-  Deletes the items still parented to the plot that no list holds any more: a slot that deletes the
-  plot while clearItems() walks its unlisted snapshot leaves the rest of it here. They go while the
-  plot is whole, not in ~QObject, where their destructors would reach a plot that is no longer a
-  QCustomPlot.
+  Retires the items still parented to the plot that no list holds: an adopt() that refused after it
+  had taken the item in leaves one here. They go while the plot is whole, not in ~QObject, where
+  their destructors would reach a plot that is no longer a QCustomPlot, and the drain below frees
+  them before the layers go.
 */
 void QCustomPlot::deleteUnlistedItems()
 {
-    // An item still parented here is one no list holds: it leaves like any other, and the second
-    // drain of the destructor frees it before the layers go.
     const QCPEmissionScope scope(this);
     for (const QPointer<QCPItem>& item :
          guarded(findChildren<QCPItem*>(Qt::FindDirectChildrenOnly)))
@@ -781,6 +779,7 @@ void QCustomPlot::deleteUnlistedItems()
         if (!item || qcp::detail::goingAway(item.data()))
             continue;
         item->mRegisteredPlot = nullptr;
+        item->mParentPlot = nullptr;
         item->setParent(nullptr);
         qcp::detail::retire(std::unique_ptr<QCPItem>(item.data()), this);
     }
@@ -1882,13 +1881,24 @@ bool QCustomPlot::detach(QCPPlottable* plottable, bool leaving)
         mapped->attachColorScale(nullptr);
     leaveSiblings(plottable);
     plottable->setPipelineScheduler(nullptr);
-    // Unlisted first: a row removed below leaves its subject's list at once, so a slot its removal
-    // runs already finds the plottable gone.
     QCPUnlistedPlottable left = unlistPlottable(plottable);
+    plottable->mRegisteredPlot = nullptr;
+    // Un-parented first: ~QObject sends destroyed() before it unregisters from its parent, so a
+    // slot that deletes the plot would reach this plottable again and free it twice. It keeps its
+    // parent plot until the last signal below, which must still be held by that plot's scope.
+    plottable->setParent(nullptr);
+    const QPointer<QCustomPlot> alive(this);
     for (QCPLegend* legend : findChildren<QCPLegend*>())
         if (legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable)))
             QCP_CHECK(plottable->removeFromLegend(QCPHandle<QCPLegend>(legend)),
                       "the plottable cannot leave the legend it is in");
+    // A row removed above is deleted at once: its destroyed() runs a slot, and that slot may
+    // delete this plot. The plottable has already left it, so only its free is still owed.
+    if (!alive)
+    {
+        plottable->mParentPlot = nullptr;
+        return true;
+    }
     // A tracer keeps the graph it follows as a QPointer: the taken graph outlives the take, so the
     // pointer would stay valid while the graph is no longer in this plot.
     for (QCPItem* item : std::as_const(mItems))
@@ -1907,10 +1917,12 @@ bool QCustomPlot::detach(QCPPlottable* plottable, bool leaving)
     if (leaving)
         qcp::detail::markRetired(*plottable);
     plottable->didLeavePlot();
-    plottable->mReportedLostAxis = true;
-    plottable->mRegisteredPlot = nullptr;
+    // Cleared after the leave path: its emissions must still be held by the plot's scope, not run
+    // at once. A slot here that deleted the plot is answered below.
     plottable->mParentPlot = nullptr;
-    plottable->setParent(nullptr);
+    plottable->mReportedLostAxis = true;
+    if (!alive)
+        return true;
     clearGrabOf(plottable);
     // What follows it (a band filled to it) learns it left: it drops the link.
     plottable->markDependentsDirty();
@@ -2105,6 +2117,11 @@ bool QCustomPlot::detach(QCPItem* item, bool leaving)
     mItems.removeOne(item);
     ++mItemsEpoch;
     item->mRegisteredPlot = nullptr;
+    // Un-parented first: the leave path below runs slots, and one that deletes the plot must not
+    // find this item among its children, to free it again. It keeps its parent plot until its
+    // setters are done, which emit through that plot's scope.
+    item->setParent(nullptr);
+    const QPointer<QCustomPlot> alive(this);
     item->setClipAxisRect(nullptr);
     item->moveToLayer(nullptr, false);
     item->setParentLayerable(nullptr);
@@ -2118,8 +2135,11 @@ bool QCustomPlot::detach(QCPItem* item, bool leaving)
     if (leaving)
         qcp::detail::markRetired(*item);
     item->didLeavePlot();
+    // Cleared after the leave path, which may emit through the plot's scope; a slot it ran that
+    // deleted the plot is answered below.
     item->mParentPlot = nullptr;
-    item->setParent(nullptr);
+    if (!alive)
+        return true;
     clearGrabOf(item);
     return true;
 }
@@ -2195,20 +2215,21 @@ bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
 
 /*! \internal
 
-  Unlists and deletes \a plottable, one of this plot's.
-*/
-/*! \internal
-
   Whether a removal asked for \a object answers quietly: the object's destructor has started (a slot
-  it ran asks for the removal again), or this plot's own teardown runs and deletes everything
-  anyway. Both are a deletion in progress, not a mistake, so every removal asks this before its own
-  checks (see QCPTeardown).
+  it ran asks for the removal again), or this plot's own teardown runs and deletes everything anyway.
+  Both are a deletion in progress, not a mistake, so every removal asks this before its own checks
+  (see QCPTeardown).
 */
 bool QCustomPlot::removalIsInProgress(const QCPTeardown* object) const
 {
     return qcp::detail::eitherDying(this, object);
 }
 
+/*! \internal
+
+  Removes \a plottable, one of this plot's: it leaves at once, and it is freed later (see
+  qcp::detail::retire).
+*/
 void QCustomPlot::deletePlottable(QCPPlottable* plottable)
 {
     // Retired or already on its way out: it has left, and its free is pending. Asking again is not
@@ -2217,11 +2238,26 @@ void QCustomPlot::deletePlottable(QCPPlottable* plottable)
         return;
     // The legend re-wraps as the row leaves and signals: a slot may delete the plot or another
     // plottable, so it runs once this plottable has left and is pending its free. Nested scopes do
-    // not deliver, so detach's own scope waits for this one.
-    const QCPEmissionScope scope(this);
-    if (!detach(plottable, true))
-        return;
-    qcp::detail::retire(std::unique_ptr<QCPPlottable>(plottable), this);
+    // not deliver, so detach's own scope waits for this one. The retire stays inside it: the object
+    // stops emitting before the scope delivers, so a queued signal is never heard for a removed
+    // plottable.
+    const QPointer<QCustomPlot> alive(this);
+    bool retired = false;
+    {
+        const QCPEmissionScope scope(this);
+        if (!detach(plottable, true))
+            return;
+        if (alive)
+        {
+            qcp::detail::retire(std::unique_ptr<QCPPlottable>(plottable), this);
+            retired = true;
+        }
+    }
+    // The plot was already gone when the plottable left, or a slot deleted it at the scope's
+    // delivery (its teardown already freed what was pending): only the first case still owes a
+    // free, and Qt's queue gives it.
+    if (!retired)
+        qcp::detail::retire(std::unique_ptr<QCPPlottable>(plottable), nullptr);
 }
 
 /*! \internal
@@ -2236,9 +2272,14 @@ void QCustomPlot::deletePlottables(const QList<QPointer<QCPPlottable>>& dying)
     // One scope for the whole list: no delivery runs between two removals, so a slot cannot see a
     // half-removed set.
     const QCPEmissionScope scope(this);
+    const QPointer<QCustomPlot> alive(this);
     for (const QPointer<QCPPlottable>& plottable : dying)
+    {
+        if (!alive)
+            return; // a row's destroyed() slot deleted this plot, and the rest of the list with it
         if (plottable)
             deletePlottable(plottable.data());
+    }
 }
 
 /*! \internal
@@ -2256,8 +2297,8 @@ QCPUnlistedPlottable QCustomPlot::unlistPlottable(QCPPlottable* plottable)
     left.group = plottable->group().get();
     if (left.group)
         left.group->detach(plottable, false);
-    // The row leaves here, but is not deleted: its destroyed() reaches a slot at once, which no
-    // scope holds back, so the delete belongs to the caller's delete pass.
+    // The row leaves here, but is not deleted: the caller retires it, so a slot on its destroyed()
+    // runs when the deferred free comes.
     if (QCPLegend* const liveLegend = legend.read(nullptr, nullptr).live())
         if (QCPPlottableLegendItem* const row
             = liveLegend->itemWithPlottable(QCPHandle<QCPPlottable>(plottable)))
@@ -2657,8 +2698,8 @@ qcp::HandleFor<QCPItem> QCustomPlot::item() const
   An item of another plot is reported as misuse; nothing is deleted.
 
   It delivers no \ref QCPLayerable::layerChanged for the item, as \ref clearItems does not: the
-  item is unlisted before it is deleted, so a slot on its destroyed() cannot change the plot's
-  lists while they are walked.
+  item is unlisted before the call returns, and its destroyed() is delivered with its deferred free
+  (see qcp::detail::retire).
 
   \see clearItems
 */
@@ -2671,7 +2712,6 @@ void QCustomPlot::removeItem(const QCPHandle<QCPItem>& item)
     QCPItem* const target = item.read("no item given", "the item handle is dead").live();
     if (!target)
         return;
-    // One search, not contains() then removeOne();
     if (!mItems.contains(target))
     {
         // A live item that this plot does not list: the removal names something that is not here.
@@ -2681,9 +2721,23 @@ void QCustomPlot::removeItem(const QCPHandle<QCPItem>& item)
     // Unlisted before any signal: a slot on destroyed() that calls removeItem or clearItems must
     // find it gone. Its free, and that signal, wait for the deferred delete (see
     // qcp::detail::retire).
-    const QCPEmissionScope scope(this);
-    if (detach(target, true))
-        qcp::detail::retire(std::unique_ptr<QCPItem>(target), this);
+    const QPointer<QCustomPlot> alive(this);
+    bool retired = false;
+    {
+        const QCPEmissionScope scope(this);
+        if (!detach(target, true))
+            return;
+        // Inside the scope: the item stops emitting before the queued layerChanged is delivered.
+        if (alive)
+        {
+            qcp::detail::retire(std::unique_ptr<QCPItem>(target), this);
+            retired = true;
+        }
+    }
+    // The plot was already gone when the item left, or a slot deleted it at the scope's delivery
+    // (its teardown already freed what was pending): only the first case still owes a free.
+    if (!retired)
+        qcp::detail::retire(std::unique_ptr<QCPItem>(target), nullptr);
 }
 
 /*! \overload
@@ -2723,17 +2777,25 @@ int QCustomPlot::clearItems()
 
 int QCustomPlot::deleteAllItems()
 {
+    // simplify: one detach per item costs O(n) each (mItems.removeOne, the layer walk, the anchor
+    // walk), so clearing or tearing down a plot with n items is O(n²). Batch the layer removal on
+    // the leaving path if clearing plots with thousands of items becomes hot.
     // One scope for the whole list: no delivery runs between two removals, so a slot cannot see a
     // half-cleared set. Each item leaves at once and is freed after this call, the same way as in
     // removeItem, and the guarded copy skips one a slot already removed.
     const QCPEmissionScope scope(this);
+    const QPointer<QCustomPlot> alive(this);
     int removed = 0;
     for (const QPointer<QCPItem>& item : guarded(mItems))
+    {
+        if (!alive)
+            break; // a leave path's slot deleted this plot, and the rest of the items with it
         if (item && detach(item.data(), true))
         {
-            qcp::detail::retire(std::unique_ptr<QCPItem>(item.data()), this);
+            qcp::detail::retire(std::unique_ptr<QCPItem>(item.data()), alive.data());
             ++removed;
         }
+    }
     return removed;
 }
 

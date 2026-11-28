@@ -117,8 +117,9 @@ private:
     friend void qcp::detail::retire(std::unique_ptr<QObject> object, QCustomPlot* plot);
     friend void qcp::detail::markRetired(QObject& object);
 
-    //! Marks this object retired, before qcp::detail::retire posts its deletion. Only retire calls
-    //! it: a caller that took the object out of its owner does not mark it a second time.
+    //! Marks this object retired, before qcp::detail::retire posts its deletion. A removal marks it
+    //! first, because its leave path runs slots that must find it gone; retire() marks it again and
+    //! completes the job.
     void markRetired() { mRetired.store(true, std::memory_order_relaxed); }
 
     // Atomic, relaxed: a scheduler another thread submits to asks this while its destructor runs.
