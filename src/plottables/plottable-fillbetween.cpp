@@ -254,8 +254,8 @@ void QCPFillBetween::draw(QCPDrawContext& context) const
     if (rows.empty())
         return;
     // A value a log axis cannot place closes on the range bound on zero's side, as the graph's own
-    // fills do: the polygon then follows a bound that moves with the range. A user system whose
-    // value axis is no axis at all places every value it is given.
+    // fills do: the polygon then follows a bound that moves with the range. A user system whose value
+    // axis is no axis at all places every value it is given.
     QCPAxis* valueAxis = qobject_cast<QCPAxis*>(valueAxisBase().get());
     if (valueAxis)
         for (qcp::fill::StripPoint& row : rows)
@@ -273,9 +273,9 @@ void QCPFillBetween::draw(QCPDrawContext& context) const
     // drawn edges swap, not at the crossing of the straight segments the data would draw.
     const std::vector<qcp::fill::StripPoint> shaped
         = qcp::fill::steppedOnScreen(std::move(rows), step, keyScale);
-    // One command per brush: crossings change nothing a shared brush would draw, and two brushes
-    // are two bands, each joined across its own runs. Binning comes after the joining, so a band
-    // that crosses a thousand times still bins once.
+    // One command per brush: crossings change nothing a shared brush would draw, and two brushes are
+    // two bands, each joined across its own runs. Binning comes after the joining, so a band that
+    // crosses a thousand times still bins once.
     if (!mBelowBrush)
     {
         recordBand(context, keyAxisRaw(), above, shaped);

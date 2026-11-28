@@ -2720,8 +2720,8 @@ private:
 };
 
 //! A colour-mapped plottable that asks for a scale while its own teardown runs. A slot reached from
-//! the base destructor cannot make that call: by then the object is a QCPPlottable and the setter
-//! is virtual, so it would dispatch through a vtable that no longer has it.
+//! the base destructor cannot make that call: by then the object is a QCPPlottable and the setter is
+//! virtual, so it would dispatch through a vtable that no longer has it.
 class ProbeColourMapped : public QCPColorMap
 {
 public:
@@ -3059,6 +3059,7 @@ void TestTeardown::anAlignmentGroupGivenADyingPlotlessMemberIsQuiet()
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
 }
 
+
 namespace
 {
 //! What a graph's parts answer while its own teardown runs.
@@ -3214,8 +3215,7 @@ void TestTeardown::aDyingPlottablesPartsAnswerWhileTheyAreAlive()
     QCustomPlot plot;
 
     GraphParts parts;
-    auto* const reader
-        = plot.add(std::unique_ptr<ProbePartReader>(new ProbePartReader(parts))).get();
+    auto* const reader = plot.add(std::unique_ptr<ProbePartReader>(new ProbePartReader(parts))).get();
     QVERIFY2(reader, "the plot did not take the graph probe");
     reader->setData(QVector<double> { 1, 2, 3 }, QVector<double> { 4, 5, 6 });
     delete reader;
@@ -3414,7 +3414,8 @@ void TestTeardown::aDyingPolarGraphAskedForACartesianSystemIsQuiet()
     QVERIFY2(area, "the plot did not take a polar area");
     QVERIFY(area->addRadialAxis());
     bool accepted = true;
-    auto* const graph = area->add(std::unique_ptr<ProbePolarSystemAsker>(
+    auto* const graph
+        = area->add(std::unique_ptr<ProbePolarSystemAsker>(
                         new ProbePolarSystemAsker(cartesian, accepted)))
               .get();
     QVERIFY2(graph, "the area did not take the polar graph probe");
@@ -3427,6 +3428,7 @@ void TestTeardown::aDyingPolarGraphAskedForACartesianSystemIsQuiet()
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
 }
 
+
 namespace
 {
 //! An item that claims a frame, an area and a clip area while its own teardown runs. The item is
@@ -3436,13 +3438,8 @@ class ProbeFrameItem : public QCPItemLine
 public:
     ProbeFrameItem(const QCPHandle<QCPCoordinateSystem>& frame, const QCPHandle<QCPArea>& area,
                    const QCPHandle<QCPArea>& clip, bool& tookFrame, bool& tookArea, bool& tookClip)
-            : mFrame(frame)
-            , mArea(area)
-            , mClip(clip)
-            , mPosition(positionsRaw().first())
-            , mTookFrame(tookFrame)
-            , mTookArea(tookArea)
-            , mTookClip(tookClip)
+        : mFrame(frame), mArea(area), mClip(clip), mPosition(positionsRaw().first()),
+          mTookFrame(tookFrame), mTookArea(tookArea), mTookClip(tookClip)
     {
     }
 
@@ -3482,8 +3479,8 @@ void TestTeardown::aGroupGivenAPlotlessMemberTakesNone()
              "the live member did not join the first group");
 
     QCPLayoutGrid plotless; // on the stack: the group refuses it, so nobody owns it
-    const QPointer<QCPAlignmentGroup> second = QCPAlignmentGroup::create(
-        { member, QCPHandle<QCPLayoutElement>(&plotless) }, QCP::msLeft);
+    const QPointer<QCPAlignmentGroup> second
+        = QCPAlignmentGroup::create({ member, QCPHandle<QCPLayoutElement>(&plotless) }, QCP::msLeft);
 
     QVERIFY2(!second, "a group was made for a member that has no plot");
     QVERIFY2(rect->alignmentGroup(QCP::msLeft) == first,
@@ -3548,8 +3545,9 @@ void TestTeardown::aDyingItemTakesNoFrame()
     bool tookFrame = true;
     bool tookArea = true;
     bool tookClip = true;
-    auto* const item = plot.add(std::unique_ptr<ProbeFrameItem>(new ProbeFrameItem(
-                                    frame, area, area, tookFrame, tookArea, tookClip)))
+    auto* const item = plot.add(std::unique_ptr<ProbeFrameItem>(
+                                    new ProbeFrameItem(frame, area, area, tookFrame, tookArea,
+                                                       tookClip)))
                            .get();
     QVERIFY2(item, "the plot did not take the item probe");
 
@@ -3998,7 +3996,8 @@ void TestTeardown::aChildOfALivePlotsLastLayerHearsItGo()
     QCOMPARE(plot.layerCount(), 1);
 
     QList<QPointer<QCPLayer>> heard;
-    QObject::connect(child, &QCPLayerable::layerChanged, &plot,
+    QObject::connect(
+        child, &QCPLayerable::layerChanged, &plot,
         [&heard](QCPLayer* layer) { heard.append(layer); });
 
     delete only;

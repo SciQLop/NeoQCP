@@ -68,13 +68,16 @@ public:
     //! Whether this object has been retired: taken out of its owner and handed to deleteLater.
     //! It still exists and a slot may run inside the operation that removed it, but nothing finds
     //! it again: every handle to it reads GoingAway (see qcp::detail::retire).
-    [[nodiscard]] bool isRetired() const { return mRetired.load(std::memory_order_relaxed); }
+    [[nodiscard]] bool isRetired() const
+    {
+        return mRetired.load(std::memory_order_relaxed);
+    }
 
     //! Whether \a Level has declared the parts it hands out gone (see beginPartsFreed). A part
-    //! handle built on a \a Level owner reads this before anything else, so a window in which a
-    //! part is freed while the owner still answers as its own type (a member, freed after the
-    //! destructor body) reads as none. A level that declares nothing - every level before the
-    //! object is dying - answers quickly, without reading the list.
+    //! handle built on a \a Level owner reads this before anything else, so a window in which a part
+    //! is freed while the owner still answers as its own type (a member, freed after the destructor
+    //! body) reads as none. A level that declares nothing - every level before the object is dying -
+    //! answers quickly, without reading the list.
     template <typename Level>
     [[nodiscard]] bool partsFreed() const
     {
@@ -102,8 +105,8 @@ protected:
     //! whose class owns part members (a graph's caches, freed after its destructor body, before the
     //! pipeline member that can still run a slot) or frees a part in its body (an item's anchors, a
     //! colour map's data) calls this at that point: from there every part handle built on that
-    //! level reads as none, quietly, instead of finding a freed part. The parts stay readable
-    //! before the call, so a slot the destructor body runs still writes them normally.
+    //! level reads as none, quietly, instead of finding a freed part. The parts stay readable before
+    //! the call, so a slot the destructor body runs still writes them normally.
     template <typename Level>
     void beginPartsFreed()
     {

@@ -25,57 +25,57 @@
 
 /*! \file */
 
-#include "core.h"
 #include "alignment-group.h"
 #include "construct.h"
-#include "item-creation-state.h"
-#include "misuse.h"
-#include "overlay.h"
-#include "plottables/plottable-bars.h"
-#include "plottables/plottable-group.h"
-#include <algorithm>
+#include "core.h"
 #include <memory>
+#include <algorithm>
 #include <utility>
 #include <vector>
+#include "misuse.h"
+#include "plottables/plottable-bars.h"
+#include "plottables/plottable-group.h"
+#include "item-creation-state.h"
+#include "overlay.h"
 
 #include "Profiling.hpp"
 #include "axis/axis.h"
 #include "coordinate-system.h"
-#include "embedded_shaders.h"
+#include "items/item.h"
 #include "items/item-text.h"
 #include "items/item-tracer.h"
-#include "items/item.h"
+#include "polar/angularaxis.h"
+#include "polar/polargraph.h"
 #include "layer.h"
 #include "layoutelements/area.h"
 #include "layoutelements/layoutelement-axisrect.h"
-#include "layoutelements/layoutelement-colorscale.h"
 #include "layoutelements/layoutelement-legend.h"
-#include "layoutelements/layoutelement-textelement.h"
-#include "painting/grid-rhi-layer.h"
+#include "painting/painter.h"
+#include "painting/paintbuffer.h"
 #include "painting/paintbuffer-pixmap.h"
 #include "painting/paintbuffer-rhi.h"
-#include "painting/paintbuffer.h"
-#include "painting/painter.h"
 #include "painting/plottable-rhi-layer.h"
-#include "painting/rhi-utils.h"
+#include "painting/grid-rhi-layer.h"
 #include "painting/scatter-rhi-layer.h"
+#include <QSet>
+#include <QQueue>
+#include <rhi/qrhi.h>
+#include "embedded_shaders.h"
+#include "painting/rhi-utils.h"
+#include "plottables/plottable.h"
 #include "plottables/plottable-bars.h"
 #include "plottables/plottable-colormap.h"
 #include "plottables/plottable-colormap2.h"
 #include "plottables/plottable-errorbar.h"
 #include "plottables/plottable-graph.h"
 #include "plottables/plottable-histogram2d.h"
-#include "plottables/plottable.h"
-#include "polar/angularaxis.h"
-#include "polar/polargraph.h"
 #include "selectionrect.h"
 #include "theme.h"
-#include <QQueue>
-#include <QSet>
-#include <rhi/qrhi.h>
+#include "layoutelements/layoutelement-textelement.h"
+#include "layoutelements/layoutelement-colorscale.h"
 
-#include "datasource/pipeline-scheduler.h"
 #include <QTimer>
+#include "datasource/pipeline-scheduler.h"
 
 #include <atomic>
 
@@ -93,6 +93,7 @@ namespace
 {
 using qcp::guarded;
 } // namespace
+
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCustomPlot
@@ -632,18 +633,12 @@ QCustomPlot::QCustomPlot(QWidget* parent)
     setAttribute(Qt::WA_NoMousePropagation);
     // Allow forcing a specific RHI backend via environment variable.
     // NEOQCP_RHI_BACKEND=opengl|metal|vulkan|d3d11|d3d12
-    if (const QByteArray backend = qgetenv("NEOQCP_RHI_BACKEND").toLower(); !backend.isEmpty())
-    {
-        if (backend == "opengl")
-            setApi(Api::OpenGL);
-        else if (backend == "vulkan")
-            setApi(Api::Vulkan);
-        else if (backend == "metal")
-            setApi(Api::Metal);
-        else if (backend == "d3d11")
-            setApi(Api::Direct3D11);
-        else if (backend == "d3d12")
-            setApi(Api::Direct3D12);
+    if (const QByteArray backend = qgetenv("NEOQCP_RHI_BACKEND").toLower(); !backend.isEmpty()) {
+        if (backend == "opengl")       setApi(Api::OpenGL);
+        else if (backend == "vulkan")  setApi(Api::Vulkan);
+        else if (backend == "metal")   setApi(Api::Metal);
+        else if (backend == "d3d11")   setApi(Api::Direct3D11);
+        else if (backend == "d3d12")   setApi(Api::Direct3D12);
     }
     // HiDPI displays (DPR >= 2) already provide sub-pixel smoothness, so MSAA=1 saves
     // bandwidth. Non-HiDPI gets 4x MSAA for proper antialiasing of GPU-rendered lines.
@@ -731,8 +726,7 @@ QCustomPlot::~QCustomPlot()
     drainRetired();
     watchAncestors(); // stops filtering the ancestors, which outlive this plot
     if (mEmissions.insideWidgetEvent())
-        qcp::reportMisuse(Q_FUNC_INFO,
-                          "QCustomPlot deleted inside its own resize, show or "
+        qcp::reportMisuse(Q_FUNC_INFO, "QCustomPlot deleted inside its own resize, show or "
                                        "paint event (a replot signal's slot?): use deleteLater()");
     mEmissions.discard(); // a plot being destroyed delivers nothing it held back
     // Release paint buffer GPU resources before QRhiWidget tears down the RHI
@@ -897,15 +891,10 @@ void QCustomPlot::setThemeRaw(QCPTheme* theme)
 
 void QCustomPlot::connectThemeSignal()
 {
-    connect(mTheme, &QCPTheme::changed, this,
-            [this]()
-            {
-                if (!mThemeDirty)
-                {
+    connect(mTheme, &QCPTheme::changed, this, [this]() {
+        if (!mThemeDirty) {
             mThemeDirty = true;
-                    QTimer::singleShot(0, this,
-                                       [this]()
-                                       {
+            QTimer::singleShot(0, this, [this]() {
                 if (!mThemeDirty) // settle() already applied it
                     return;
                 mThemeDirty = false;
@@ -921,11 +910,7 @@ void QCustomPlot::applyThemeToAxis(QCPAxis* axis)
 {
     const QColor fg = mTheme->foreground();
     const QColor sel = mTheme->selection();
-    auto recoloredPen = [](QPen pen, const QColor& c)
-    {
-        pen.setColor(c);
-        return pen;
-    };
+    auto recoloredPen = [](QPen pen, const QColor& c) { pen.setColor(c); return pen; };
 
     axis->setBasePen(recoloredPen(axis->basePen(), fg));
     axis->setTickPen(recoloredPen(axis->tickPen(), fg));
@@ -954,11 +939,7 @@ void QCustomPlot::applyTheme()
 
     ++mViewEpoch;
 
-    auto recoloredPen = [](QPen pen, const QColor& c)
-    {
-        pen.setColor(c);
-        return pen;
-    };
+    auto recoloredPen = [](QPen pen, const QColor& c) { pen.setColor(c); return pen; };
 
     mBackgroundBrush.setColor(mTheme->background());
 
@@ -978,8 +959,7 @@ void QCustomPlot::applyTheme()
             rect->setThemedBackground(mBackgroundBrush);
     }
 
-    if (legend)
-    {
+    if (legend) {
         legend->setBrush(QBrush(mTheme->legendBackground()));
         legend->setBorderPen(recoloredPen(legend->borderPen(), mTheme->legendBorder()));
         legend->setTextColor(fg);
@@ -987,12 +967,9 @@ void QCustomPlot::applyTheme()
         legend->setSelectedBorderPen(recoloredPen(legend->selectedBorderPen(), sel));
     }
 
-    std::function<void(QCPLayoutElement*)> walkLayout = [&](QCPLayoutElement* el)
-    {
-        if (!el)
-            return;
-        if (auto* te = qobject_cast<QCPTextElement*>(el))
-        {
+    std::function<void(QCPLayoutElement*)> walkLayout = [&](QCPLayoutElement* el) {
+        if (!el) return;
+        if (auto* te = qobject_cast<QCPTextElement*>(el)) {
             te->setTextColor(fg);
             te->setSelectedTextColor(sel);
         }
@@ -1020,82 +997,26 @@ void QCustomPlot::applyTheme()
     requestRepaint();
 }
 
-QColor QCustomPlot::themeBackground() const
-{
-    return mTheme ? mTheme->background() : QColor();
-}
+QColor QCustomPlot::themeBackground() const { return mTheme ? mTheme->background() : QColor(); }
+void QCustomPlot::setThemeBackground(const QColor& c) { if (mTheme) mTheme->setBackground(c); }
 
-void QCustomPlot::setThemeBackground(const QColor& c)
-{
-    if (mTheme)
-        mTheme->setBackground(c);
-}
+QColor QCustomPlot::themeForeground() const { return mTheme ? mTheme->foreground() : QColor(); }
+void QCustomPlot::setThemeForeground(const QColor& c) { if (mTheme) mTheme->setForeground(c); }
 
-QColor QCustomPlot::themeForeground() const
-{
-    return mTheme ? mTheme->foreground() : QColor();
-}
+QColor QCustomPlot::themeGrid() const { return mTheme ? mTheme->grid() : QColor(); }
+void QCustomPlot::setThemeGrid(const QColor& c) { if (mTheme) mTheme->setGrid(c); }
 
-void QCustomPlot::setThemeForeground(const QColor& c)
-{
-    if (mTheme)
-        mTheme->setForeground(c);
-}
+QColor QCustomPlot::themeSubGrid() const { return mTheme ? mTheme->subGrid() : QColor(); }
+void QCustomPlot::setThemeSubGrid(const QColor& c) { if (mTheme) mTheme->setSubGrid(c); }
 
-QColor QCustomPlot::themeGrid() const
-{
-    return mTheme ? mTheme->grid() : QColor();
-}
+QColor QCustomPlot::themeSelection() const { return mTheme ? mTheme->selection() : QColor(); }
+void QCustomPlot::setThemeSelection(const QColor& c) { if (mTheme) mTheme->setSelection(c); }
 
-void QCustomPlot::setThemeGrid(const QColor& c)
-{
-    if (mTheme)
-        mTheme->setGrid(c);
-}
+QColor QCustomPlot::themeLegendBackground() const { return mTheme ? mTheme->legendBackground() : QColor(); }
+void QCustomPlot::setThemeLegendBackground(const QColor& c) { if (mTheme) mTheme->setLegendBackground(c); }
 
-QColor QCustomPlot::themeSubGrid() const
-{
-    return mTheme ? mTheme->subGrid() : QColor();
-}
-
-void QCustomPlot::setThemeSubGrid(const QColor& c)
-{
-    if (mTheme)
-        mTheme->setSubGrid(c);
-}
-
-QColor QCustomPlot::themeSelection() const
-{
-    return mTheme ? mTheme->selection() : QColor();
-}
-
-void QCustomPlot::setThemeSelection(const QColor& c)
-{
-    if (mTheme)
-        mTheme->setSelection(c);
-}
-
-QColor QCustomPlot::themeLegendBackground() const
-{
-    return mTheme ? mTheme->legendBackground() : QColor();
-}
-
-void QCustomPlot::setThemeLegendBackground(const QColor& c)
-{
-    if (mTheme)
-        mTheme->setLegendBackground(c);
-}
-
-QColor QCustomPlot::themeLegendBorder() const
-{
-    return mTheme ? mTheme->legendBorder() : QColor();
-}
-
-void QCustomPlot::setThemeLegendBorder(const QColor& c)
-{
-    if (mTheme)
-        mTheme->setLegendBorder(c);
-}
+QColor QCustomPlot::themeLegendBorder() const { return mTheme ? mTheme->legendBorder() : QColor(); }
+void QCustomPlot::setThemeLegendBorder(const QColor& c) { if (mTheme) mTheme->setLegendBorder(c); }
 
 void QCustomPlot::setMaxPipelineThreads(int count)
 {
@@ -1109,14 +1030,12 @@ QCPHandle<QCPPipelineScheduler> QCustomPlot::pipelineScheduler() const
 
 QCPHandle<QCPOverlay> QCustomPlot::overlay()
 {
-    if (!mOverlay && !isBeingDestroyed())
-    {
+    if (!mOverlay && !isBeingDestroyed()) {
         // The layer's mode signals: a slot may delete the plot. It runs once the overlay is made
         // and the handle taken, which then reads null.
         const QCPEmissionScope scope(this);
         QCPLayer* notifLayer = layer(QLatin1String("notification"));
-        if (!notifLayer)
-        {
+        if (!notifLayer) {
             addLayer(QLatin1String("notification"));
             notifLayer = layer(QLatin1String("notification"));
         }
@@ -1531,19 +1450,15 @@ void QCustomPlot::setSelectionRectMode(QCP::SelectionRectMode mode)
     {
         // disconnect old connections:
         if (mSelectionRectMode == QCP::srmSelect)
-            disconnect(mSelectionRect, &QCPSelectionRect::accepted, this,
-                       &QCustomPlot::processRectSelection);
+            disconnect(mSelectionRect, &QCPSelectionRect::accepted, this, &QCustomPlot::processRectSelection);
         else if (mSelectionRectMode == QCP::srmZoom)
-            disconnect(mSelectionRect, &QCPSelectionRect::accepted, this,
-                       &QCustomPlot::processRectZoom);
+            disconnect(mSelectionRect, &QCPSelectionRect::accepted, this, &QCustomPlot::processRectZoom);
 
         // establish new ones:
         if (mode == QCP::srmSelect)
-            connect(mSelectionRect, &QCPSelectionRect::accepted, this,
-                    &QCustomPlot::processRectSelection);
+            connect(mSelectionRect, &QCPSelectionRect::accepted, this, &QCustomPlot::processRectSelection);
         else if (mode == QCP::srmZoom)
-            connect(mSelectionRect, &QCPSelectionRect::accepted, this,
-                    &QCustomPlot::processRectZoom);
+            connect(mSelectionRect, &QCPSelectionRect::accepted, this, &QCustomPlot::processRectZoom);
     }
 
     mSelectionRectMode = mode;
@@ -1590,8 +1505,8 @@ void QCustomPlot::setSelectionRectRaw(QCPSelectionRect* selectionRect)
             connect(mSelectionRect, &QCPSelectionRect::accepted, this,
                     &QCustomPlot::processRectSelection, Qt::UniqueConnection);
         else if (mSelectionRectMode == QCP::srmZoom)
-            connect(mSelectionRect, &QCPSelectionRect::accepted, this,
-                    &QCustomPlot::processRectZoom, Qt::UniqueConnection);
+            connect(mSelectionRect, &QCPSelectionRect::accepted, this, &QCustomPlot::processRectZoom,
+                    Qt::UniqueConnection);
     }
     // Last: a canceled slot may install another rect, delete this one, reinstall it, or delete
     // the plot.
@@ -1607,13 +1522,12 @@ void QCustomPlot::setSelectionRectRaw(QCPSelectionRect* selectionRect)
 
 void QCustomPlot::setItemCreator(ItemCreator creator)
 {
-    if (!mCreationState)
-    {
+    if (!mCreationState) {
         mCreationState = new QCPItemCreationState(this);
-        connect(mCreationState, &QCPItemCreationState::itemCreated, this,
-                &QCustomPlot::itemCreated);
-        connect(mCreationState, &QCPItemCreationState::itemCanceled, this,
-                &QCustomPlot::itemCanceled);
+        connect(mCreationState, &QCPItemCreationState::itemCreated,
+                this, &QCustomPlot::itemCreated);
+        connect(mCreationState, &QCPItemCreationState::itemCanceled,
+                this, &QCustomPlot::itemCanceled);
     }
     mItemCreator = std::move(creator);
     if (!mItemCreator && mCreationState->state() == QCPItemCreationState::Drawing)
@@ -1622,15 +1536,13 @@ void QCustomPlot::setItemCreator(ItemCreator creator)
 
 void QCustomPlot::setCreationModeEnabled(bool enabled)
 {
-    if (mCreationModeEnabled == enabled)
-        return;
+    if (mCreationModeEnabled == enabled) return;
     // A slot of the cancel below may delete the plot before the replot and the signal.
     const QCPEmissionScope scope(this);
     mCreationModeEnabled = enabled;
     if (enabled)
         setCursor(Qt::CrossCursor);
-    else
-    {
+    else {
         setCursor(Qt::ArrowCursor);
         if (mCreationState)
             mCreationState->cancel();
@@ -2022,9 +1934,11 @@ void QCustomPlot::forgetSystemOf(QCPPlottable* plottable)
         qcpEmit(plottable, this, &QCPPlottable::systemChanged,
                 static_cast<QCPCoordinateSystem*>(nullptr));
     if (hadKeyAxis)
-        qcpEmit(plottable, this, &QCPPlottable::keyAxisChanged, static_cast<QCPAxis*>(nullptr));
+        qcpEmit(plottable, this, &QCPPlottable::keyAxisChanged,
+                static_cast<QCPAxis*>(nullptr));
     if (hadValueAxis)
-        qcpEmit(plottable, this, &QCPPlottable::valueAxisChanged, static_cast<QCPAxis*>(nullptr));
+        qcpEmit(plottable, this, &QCPPlottable::valueAxisChanged,
+                static_cast<QCPAxis*>(nullptr));
 }
 
 /*! \internal
@@ -2035,8 +1949,8 @@ bool QCustomPlot::adopt(QCPPlottable* plottable)
 {
     if (isBeingDestroyed())
         return false;
-    QCP_CHECK_OR_RETURN(!plottable->parentPlot(),
-                        "the object already belongs to a plot: take it first", false);
+    QCP_CHECK_OR_RETURN(!plottable->parentPlot(), "the object already belongs to a plot: take it first",
+                        false);
     // A polar graph draws through a polar area's frame: the default axes cannot carry it.
     QCP_CHECK_OR_RETURN(!qobject_cast<QCPPolarGraph*>(plottable),
                         "a polar graph is readded through a polar area, not on the default axes",
@@ -2044,7 +1958,8 @@ bool QCustomPlot::adopt(QCPPlottable* plottable)
     const auto [keyAxis, valueAxis] = axesForAdd();
     if (!keyAxis)
         return false;
-    QCPCoordinateSystem* system = keyAxis->axisRect()->system(QCPHandle<QCPAxisBase>(keyAxis),
+    QCPCoordinateSystem* system
+        = keyAxis->axisRect()->system(QCPHandle<QCPAxisBase>(keyAxis),
                                      QCPHandle<QCPAxisBase>(valueAxis));
     QCP_CHECK_OR_RETURN(system, "the default axes have no coordinate system", false);
     return adoptPlottable(plottable, system, keyAxis->axisRect());
@@ -2113,8 +2028,7 @@ void QCustomPlot::followAreaLayer(QCPLayerable* object, const QCPArea* area)
     {
         if (!isInsetDataLayer(object->layer()))
             return;
-        target
-            = item ? layer(QLatin1String("annotations")).get() : layer(QLatin1String("main")).get();
+        target = item ? layer(QLatin1String("annotations")).get() : layer(QLatin1String("main")).get();
     }
     else if (!isDefaultOrInsetDataLayer(object->layer(), item))
         return;
@@ -2125,8 +2039,7 @@ void QCustomPlot::followAreaLayer(QCPLayerable* object, const QCPArea* area)
 /*! \internal
 
   Whether a move onto an area may take \a layer away from an object: its default layer ("main" for a
-  plottable, "annotations" for an item) or an inset's data layer. Anything else is the user's
-  choice.
+  plottable, "annotations" for an item) or an inset's data layer. Anything else is the user's choice.
 */
 bool QCustomPlot::isDefaultOrInsetDataLayer(const QCPLayer* layer, bool item) const
 {
@@ -2157,8 +2070,8 @@ bool QCustomPlot::isInsetDataLayer(const QCPLayer* layer) const
 // chain; a self-anchor only keeps the relative offset, so the item collapses onto (0, 0).
 void QCustomPlot::cutAnchorLinks(QCPItem* item)
 {
-    const auto elsewhere
-        = [item](const QCPItemAnchor* anchor) { return anchor && anchor->mParentItem != item; };
+    const auto elsewhere = [item](const QCPItemAnchor* anchor)
+    { return anchor && anchor->mParentItem != item; };
     for (QCPItemPosition* position : item->positionsRaw())
     {
         if (elsewhere(position->parentAnchorXRaw()))
@@ -2225,10 +2138,10 @@ bool positionBoundElsewhere(const QCPItemPosition* position, const QCustomPlot* 
 /*! \internal
 
   QCustomPlot::add(std::unique_ptr) for an item: the item joins this plot, clipped to \a rect unless
-  it asked not to be, on the annotations layer (see registerItem). A position that names no system,
-  or one of another plot, is bound to \a rect's first bottom and left axes (unbound with no rect); a
-  position that names this plot's axes keeps them, and one that already has an area of this plot
-  keeps it too.
+  it asked not to be, on the annotations layer (see registerItem). A position that names no system, or
+  one of another plot, is bound to \a rect's first bottom and left axes (unbound with no rect); a
+  position that names this plot's axes keeps them, and one that already has an area of this plot keeps
+  it too.
 */
 bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
 {
@@ -2503,8 +2416,8 @@ QList<QCPPlottableOps<QCPPlottable>> QCustomPlot::selectedPlottables() const
 
   \see plottableAt<PlottableType>(), itemAt, layoutElementAt
 */
-qcp::HandleFor<QCPPlottable> QCustomPlot::plottableAt(const QPointF& pos, bool onlySelectable,
-                                                      int* dataIndex) const
+qcp::HandleFor<QCPPlottable> QCustomPlot::plottableAt(const QPointF& pos,
+                                                         bool onlySelectable, int* dataIndex) const
 {
     return plottableAt<QCPPlottable>(pos, onlySelectable, dataIndex);
 }
@@ -2606,8 +2519,8 @@ QCPGraphOps<QCPGraph> QCustomPlot::addGraph(const QCPHandle<QCPAxis>& keyAxis,
         return {};
     }
 
-    auto newGraph
-        = key->axisRect()->add<QCPGraph>(QCPHandle<QCPAxis>(key), QCPHandle<QCPAxis>(value));
+    auto newGraph = key->axisRect()->add<QCPGraph>(QCPHandle<QCPAxis>(key),
+                                                   QCPHandle<QCPAxis>(value));
     if (!newGraph)
         return { };
     newGraph->setName(QLatin1String("Graph ") + QString::number(mGraphs.size()));
@@ -3113,7 +3026,8 @@ void QCustomPlot::unlistLayer(QCPLayer* layer)
 
   \see layer, addLayer, moveLayer
 */
-bool QCustomPlot::moveLayer(const QCPHandle<QCPLayer>& layer, const QCPHandle<QCPLayer>& otherLayer,
+bool QCustomPlot::moveLayer(const QCPHandle<QCPLayer>& layer,
+                            const QCPHandle<QCPLayer>& otherLayer,
                             QCustomPlot::LayerInsertMode insertMode)
 {
     if (isBeingDestroyed())
@@ -3180,9 +3094,9 @@ bool QCustomPlot::moveLayer(const QCPHandle<QCPLayer>& layer, const QCPHandle<QC
   plot layout holding anything but axis rects in its cells (a title row from insertRow, a legend
   added to the main layout, a nested layout or a polar area), and a share that would replace or
   break a link through functions (an axis in other units following or followed by a shared axis) or
-  turn a user's link round (a source already following its follower). The call does nothing,
-  quietly, while the plot is being destroyed, and holds the signals its removals queue until it is
-  done, so a slot cannot run in the middle of the walk. A call made while one is running (from a
+  turn a user's link round (a source already following its follower). The call does nothing, quietly,
+  while the plot is being destroyed, and holds the signals its removals queue until it is done, so a
+  slot cannot run in the middle of the walk. A call made while one is running (from a
   destroyed() slot of something it removes, say) is refused the same way: the grid it is building
   is half done.
 
@@ -3515,7 +3429,8 @@ QList<QCPLegendOps<QCPLegend>> QCustomPlot::selectedLegends() const
   simplify: still one virtual call per child, ~15 us per click at 10 000 items; a plot-wide set of
   selected layerables is the upgrade if clicks over 100 000 items matter.
 */
-QList<QPointer<QCPLayerable>> QCustomPlot::guardedSelectedLayerables(const QList<QCPLayer*>& layers,
+QList<QPointer<QCPLayerable>>
+QCustomPlot::guardedSelectedLayerables(const QList<QCPLayer*>& layers,
                                        const QCPLayerable* kept) const
 {
     QList<QPointer<QCPLayerable>> result;
@@ -3552,7 +3467,8 @@ bool QCustomPlot::deselectAllExcept(const QCPLayerable* kept)
     bool changed = false;
     for (const auto& layerable : guardedSelectedLayerables(mLayers, kept))
     {
-        if (layerable && mInteractions.testFlag(layerable->selectionCategory()))
+        if (layerable
+            && mInteractions.testFlag(layerable->selectionCategory()))
         {
             bool selChanged = false;
             layerable->deselectEvent(&selChanged);
@@ -3579,9 +3495,9 @@ bool QCustomPlot::deselectAllExcept(const QCPLayerable* kept)
   QCustomPlot widget and user interactions (object selection and range dragging/zooming).
 
   Before the replot happens, the signal \ref beforeReplot is emitted. After the replot, \ref
-  afterReplot is delivered when the outermost NeoQCP call returns (\ref deliver). It is safe to
-  mutually connect the replot slot with any of those signals on two QCustomPlots to make them replot
-  synchronously, it won't cause an infinite recursion.
+  afterReplot is delivered when the outermost NeoQCP call returns (\ref deliver). It is safe to mutually connect the replot slot
+  with any of those signals on two QCustomPlots to make them replot synchronously, it won't cause
+  an infinite recursion.
 
   If a layer is in mode \ref QCPLayer::lmBuffered (\ref QCPLayer::setMode), it is also possible to
   replot only that specific layer via \ref QCPLayer::replot. See the documentation there for
@@ -3621,8 +3537,8 @@ void QCustomPlot::commitPendingData()
     // Swapping mid-pan costs one full repaint in the middle of a drag; wait for
     // the view to be still for one window, but never longer than the cap so an
     // auto-scrolling plot still gets its data.
-    const bool panning
-        = mLastTranslation.isValid() && mLastTranslation.elapsed() < mDataSwapDebounceMs;
+    const bool panning = mLastTranslation.isValid()
+        && mLastTranslation.elapsed() < mDataSwapDebounceMs;
     const bool capped = mDataSwapRequested.elapsed() >= mDataSwapMaxWaitMs;
     if (panning && !capped)
     {
@@ -3669,9 +3585,7 @@ void QCustomPlot::scheduleRepaint()
     // A synchronous replot() in between already drew it, and a later request posts its own timer:
     // only the latest request's timer replots.
     const quint64 ticket = ++mRepaintTicket;
-    QTimer::singleShot(0, this,
-                       [this, ticket]
-                       {
+    QTimer::singleShot(0, this, [this, ticket] {
         if (mReplotQueued && ticket == mRepaintTicket)
             replot();
     });
@@ -3932,9 +3846,8 @@ void QCustomPlot::rescaleAxesWith(bool onlyVisiblePlottables, std::optional<doub
     const QCPEmissionScope scope(this);
     const QList<QPointer<QCPAxisBase>> axes = allAxes();
 
-    // An identity follower is fitted with its source, once per link (decision 13), unless the
-    // source is outside the layout (a rect taken out and still held): then the follower fits the
-    // link.
+    // An identity follower is fitted with its source, once per link (decision 13), unless the source
+    // is outside the layout (a rect taken out and still held): then the follower fits the link.
     const auto walked = [&](const QCPAxisBase* source)
     {
         return std::any_of(axes.cbegin(), axes.cend(),
@@ -4289,7 +4202,8 @@ void QCustomPlot::initialize(QRhiCommandBuffer* cb)
     }
 
     // Create sampler for texture compositing
-    mSampler = mRhi->newSampler(QRhiSampler::Linear, QRhiSampler::Linear, QRhiSampler::None,
+    mSampler = mRhi->newSampler(QRhiSampler::Linear, QRhiSampler::Linear,
+                                 QRhiSampler::None,
                                  QRhiSampler::ClampToEdge, QRhiSampler::ClampToEdge);
     mSampler->create();
 
@@ -4299,15 +4213,18 @@ void QCustomPlot::initialize(QRhiCommandBuffer* cb)
     const float v0 = mRhi->isYUpInNDC() ? 1.0f : 0.0f; // V at NDC bottom
     const float v1 = mRhi->isYUpInNDC() ? 0.0f : 1.0f; // V at NDC top
     const float quadVertices[] = {
-        -1.0f, -1.0f, 0.0f, v0, 1.0f, -1.0f, 1.0f, v0, 1.0f, 1.0f, 1.0f, v1, -1.0f, 1.0f, 0.0f, v1,
+        -1.0f, -1.0f,  0.0f, v0,
+         1.0f, -1.0f,  1.0f, v0,
+         1.0f,  1.0f,  1.0f, v1,
+        -1.0f,  1.0f,  0.0f, v1,
     };
-    mQuadVertexBuffer
-        = mRhi->newBuffer(QRhiBuffer::Immutable, QRhiBuffer::VertexBuffer, sizeof(quadVertices));
+    mQuadVertexBuffer = mRhi->newBuffer(QRhiBuffer::Immutable, QRhiBuffer::VertexBuffer,
+                                         sizeof(quadVertices));
     mQuadVertexBuffer->create();
 
     static const quint16 quadIndices[] = { 0, 1, 2, 0, 2, 3 };
-    mQuadIndexBuffer
-        = mRhi->newBuffer(QRhiBuffer::Immutable, QRhiBuffer::IndexBuffer, sizeof(quadIndices));
+    mQuadIndexBuffer = mRhi->newBuffer(QRhiBuffer::Immutable, QRhiBuffer::IndexBuffer,
+                                        sizeof(quadIndices));
     mQuadIndexBuffer->create();
 
     // Upload vertex/index data
@@ -4342,10 +4259,8 @@ void QCustomPlot::ensureCompositePipeline()
     if (mCompositePipeline)
         return;
 
-    auto vertShader
-        = qcp::rhi::loadEmbeddedShader(composite_vert_qsb_data, composite_vert_qsb_data_len);
-    auto fragShader
-        = qcp::rhi::loadEmbeddedShader(composite_frag_qsb_data, composite_frag_qsb_data_len);
+    auto vertShader = qcp::rhi::loadEmbeddedShader(composite_vert_qsb_data, composite_vert_qsb_data_len);
+    auto fragShader = qcp::rhi::loadEmbeddedShader(composite_frag_qsb_data, composite_frag_qsb_data_len);
 
     if (!vertShader.isValid() || !fragShader.isValid())
     {
@@ -4354,13 +4269,17 @@ void QCustomPlot::ensureCompositePipeline()
     }
 
     mCompositePipeline = mRhi->newGraphicsPipeline();
-    mCompositePipeline->setShaderStages(
-        { { QRhiShaderStage::Vertex, vertShader }, { QRhiShaderStage::Fragment, fragShader } });
+    mCompositePipeline->setShaderStages({
+        { QRhiShaderStage::Vertex, vertShader },
+        { QRhiShaderStage::Fragment, fragShader }
+    });
 
     QRhiVertexInputLayout inputLayout;
     inputLayout.setBindings({ { 4 * sizeof(float) } });
-    inputLayout.setAttributes({ { 0, 0, QRhiVertexInputAttribute::Float2, 0 },
-                                { 0, 1, QRhiVertexInputAttribute::Float2, 2 * sizeof(float) } });
+    inputLayout.setAttributes({
+        { 0, 0, QRhiVertexInputAttribute::Float2, 0 },
+        { 0, 1, QRhiVertexInputAttribute::Float2, 2 * sizeof(float) }
+    });
     mCompositePipeline->setVertexInputLayout(inputLayout);
 
     mCompositePipeline->setTargetBlends({qcp::rhi::premultipliedAlphaBlend()});
@@ -4368,14 +4287,19 @@ void QCustomPlot::ensureCompositePipeline()
     mCompositePipeline->setRenderPassDescriptor(renderTarget()->renderPassDescriptor());
     delete mLayoutSrb;
     mLayoutSrb = mRhi->newShaderResourceBindings();
-    mLayoutSrb->setBindings({ QRhiShaderResourceBinding::sampledTexture(
-                                  0, QRhiShaderResourceBinding::FragmentStage, nullptr, mSampler),
+    mLayoutSrb->setBindings({
+        QRhiShaderResourceBinding::sampledTexture(
+            0, QRhiShaderResourceBinding::FragmentStage,
+            nullptr, mSampler),
         QRhiShaderResourceBinding::uniformBuffer(
-                                  1, QRhiShaderResourceBinding::VertexStage, mCompositeUbo) });
+            1, QRhiShaderResourceBinding::VertexStage,
+            mCompositeUbo)
+    });
     mLayoutSrb->create();
     mCompositePipeline->setShaderResourceBindings(mLayoutSrb);
     mCompositePipeline->setSampleCount(sampleCount());
-    mCompositePipeline->setFlags(mCompositePipeline->flags() | QRhiGraphicsPipeline::UsesScissor);
+    mCompositePipeline->setFlags(mCompositePipeline->flags()
+                                 | QRhiGraphicsPipeline::UsesScissor);
     mCompositePipeline->create();
 }
 
@@ -4425,7 +4349,8 @@ void QCustomPlot::uploadLayerTextures(QRhiResourceUpdateBatch* updates, const QS
         if (rhiBuffer->texture() && rhiBuffer->needsUpload())
         {
             QRhiTextureSubresourceUploadDescription subDesc(rhiBuffer->stagingImage());
-            QRhiTextureUploadDescription uploadDesc(QRhiTextureUploadEntry(0, 0, subDesc));
+            QRhiTextureUploadDescription uploadDesc(
+                QRhiTextureUploadEntry(0, 0, subDesc));
             updates->uploadTexture(rhiBuffer->texture(), uploadDesc);
             rhiBuffer->setUploaded();
         }
@@ -4434,14 +4359,16 @@ void QCustomPlot::uploadLayerTextures(QRhiResourceUpdateBatch* updates, const QS
     for (auto* prl : mPlottableRhiLayers)
     {
         prl->ensurePipeline(renderTarget()->renderPassDescriptor(), sampleCount());
-        prl->uploadResources(updates, outputSize, mBufferDevicePixelRatio, mRhi->isYUpInNDC());
+        prl->uploadResources(updates, outputSize, mBufferDevicePixelRatio,
+                              mRhi->isYUpInNDC());
     }
 
     for (auto* srl : mScatterRhiLayers)
     {
         if (!srl->ensurePipeline(renderTarget()->renderPassDescriptor(), sampleCount()))
             continue;
-        srl->uploadResources(updates, outputSize, mBufferDevicePixelRatio, mRhi->isYUpInNDC());
+        srl->uploadResources(updates, outputSize, mBufferDevicePixelRatio,
+                              mRhi->isYUpInNDC());
     }
 
     if (!mCompositeUbo)
@@ -4480,8 +4407,8 @@ void QCustomPlot::uploadLayerTextures(QRhiResourceUpdateBatch* updates, const QS
 void QCustomPlot::executeRenderPass(QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* updates,
                                      const QSize& outputSize)
 {
-    QColor clearColor
-        = (mBackgroundBrush.style() == Qt::SolidPattern) ? mBackgroundBrush.color() : Qt::white;
+    QColor clearColor = (mBackgroundBrush.style() == Qt::SolidPattern)
+        ? mBackgroundBrush.color() : Qt::white;
 
     cb->beginPass(renderTarget(), clearColor, { 1.0f, 0 }, updates);
 
@@ -4506,28 +4433,30 @@ void QCustomPlot::executeRenderPass(QRhiCommandBuffer* cb, QRhiResourceUpdateBat
                     if (!rhiBuffer->srb() || !rhiBuffer->srbMatchesTexture())
                     {
                         auto* srb = mRhi->newShaderResourceBindings();
-                        srb->setBindings(
-                            { QRhiShaderResourceBinding::sampledTexture(
-                                  0, QRhiShaderResourceBinding::FragmentStage, rhiBuffer->texture(),
-                                  mSampler),
+                        srb->setBindings({
+                            QRhiShaderResourceBinding::sampledTexture(
+                                0, QRhiShaderResourceBinding::FragmentStage,
+                                rhiBuffer->texture(), mSampler),
                             QRhiShaderResourceBinding::uniformBuffer(
-                                  1, QRhiShaderResourceBinding::VertexStage, mCompositeUbo) });
+                                1, QRhiShaderResourceBinding::VertexStage,
+                                mCompositeUbo)
+                        });
                         srb->create();
                         rhiBuffer->setSrb(srb, rhiBuffer->texture());
                     }
-                    QPointF layerOffset
-                        = layer->canTranslateInsteadOfRepaint() ? layer->pixelOffset() : QPointF();
-
-                    struct
-                    {
+                    QPointF layerOffset = layer->canTranslateInsteadOfRepaint()
+                        ? layer->pixelOffset() : QPointF();
+                    struct {
                         float translateX, translateY, viewportW, viewportH, yFlip;
-                    } compositeParams = { float(layerOffset.x()), float(layerOffset.y()),
-                                          float(outputSize.width()), float(outputSize.height()),
-                                          mRhi->isYUpInNDC() ? -1.0f : 1.0f };
-
+                    } compositeParams = {
+                        float(layerOffset.x()),
+                        float(layerOffset.y()),
+                        float(outputSize.width()),
+                        float(outputSize.height()),
+                        mRhi->isYUpInNDC() ? -1.0f : 1.0f
+                    };
                     QRhiResourceUpdateBatch* uboUpdates = mRhi->nextResourceUpdateBatch();
-                    uboUpdates->updateDynamicBuffer(mCompositeUbo, 0, sizeof(compositeParams),
-                                                    &compositeParams);
+                    uboUpdates->updateDynamicBuffer(mCompositeUbo, 0, sizeof(compositeParams), &compositeParams);
                     cb->resourceUpdate(uboUpdates);
 
                     bool needsScissor = !layerOffset.isNull();
@@ -4555,8 +4484,7 @@ void QCustomPlot::executeRenderPass(QRhiCommandBuffer* cb, QRhiResourceUpdateBat
                     }
 
                     cb->setGraphicsPipeline(mCompositePipeline);
-                    cb->setViewport(
-                        { 0, 0, float(outputSize.width()), float(outputSize.height()) });
+                    cb->setViewport({0, 0, float(outputSize.width()), float(outputSize.height())});
                     if (!needsScissor)
                         cb->setScissor({0, 0, outputSize.width(), outputSize.height()});
                     cb->setShaderResources(rhiBuffer->srb());
@@ -4582,13 +4510,13 @@ void QCustomPlot::executeRenderPass(QRhiCommandBuffer* cb, QRhiResourceUpdateBat
         }
 
         // Draw GPU grid lines on the "grid" layer
-        if (layer == this->layer(QLatin1String("grid")) && mGridRhiLayer
-            && mGridRhiLayer->hasContent())
+        if (layer == this->layer(QLatin1String("grid"))
+            && mGridRhiLayer && mGridRhiLayer->hasContent())
             mGridRhiLayer->renderGridLines(cb, outputSize);
 
         // Draw GPU tick marks on the "axes" layer
-        if (layer == this->layer(QLatin1String("axes")) && mGridRhiLayer
-            && mGridRhiLayer->hasContent())
+        if (layer == this->layer(QLatin1String("axes"))
+            && mGridRhiLayer && mGridRhiLayer->hasContent())
             mGridRhiLayer->renderTickMarks(cb, outputSize);
     }
 
@@ -4726,9 +4654,9 @@ bool QCustomPlot::eventFilter(QObject* watched, QEvent* event)
 
 bool QCustomPlot::isAligned(const QCPLayoutElement* element)
 {
-    return element
-        && std::ranges::any_of(element->mAlignmentGroups,
-                               [](const auto& group) { return !group.isNull(); });
+    return element && std::ranges::any_of(element->mAlignmentGroups, [](const auto& group) {
+        return !group.isNull();
+    });
 }
 
 bool QCustomPlot::hasAlignedElements() const
@@ -5068,10 +4996,7 @@ void QCustomPlot::releaseAsClick(QMouseEvent* event)
 
 namespace
 {
-int clickedDataIndex(const QVariant& details)
-{
-    return qcp::hitDataIndex(details).value_or(0);
-}
+int clickedDataIndex(const QVariant& details) { return qcp::hitDataIndex(details).value_or(0); }
 } // namespace
 
 // Each is delivered only while the clicked object lives.
@@ -5080,11 +5005,13 @@ void QCustomPlot::emitClickSignal(QMouseEvent* event)
     QCPLayerable* clicked = std::exchange(mMouseSignalLayerable, nullptr);
     const QVariant details = mMouseSignalLayerableDetails;
     if (auto* ap = qobject_cast<QCPPlottable*>(clicked))
-        deliver(ap, [this, ap, i = clickedDataIndex(details), event]
-                { emit plottableClick(ap, i, event); });
+        deliver(ap, [this, ap, i = clickedDataIndex(details), event] {
+            emit plottableClick(ap, i, event);
+        });
     else if (auto* ax = qobject_cast<QCPAxis*>(clicked))
-        deliver(ax, [this, ax, part = details.value<QCPAxis::SelectablePart>(), event]
-                { emit axisClick(ax, part, event); });
+        deliver(ax, [this, ax, part = details.value<QCPAxis::SelectablePart>(), event] {
+            emit axisClick(ax, part, event);
+        });
     else if (auto* ai = qobject_cast<QCPItem*>(clicked))
         deliver(ai, [this, ai, event] { emit itemClick(ai, event); });
     else if (auto* lg = qobject_cast<QCPLegend*>(clicked))
@@ -5097,11 +5024,13 @@ void QCustomPlot::emitDoubleClickSignal(QCPLayerable* clicked, const QVariant& d
                                         QMouseEvent* event)
 {
     if (auto* ap = qobject_cast<QCPPlottable*>(clicked))
-        deliver(ap, [this, ap, i = clickedDataIndex(details), event]
-                { emit plottableDoubleClick(ap, i, event); });
+        deliver(ap, [this, ap, i = clickedDataIndex(details), event] {
+            emit plottableDoubleClick(ap, i, event);
+        });
     else if (auto* ax = qobject_cast<QCPAxis*>(clicked))
-        deliver(ax, [this, ax, part = details.value<QCPAxis::SelectablePart>(), event]
-                { emit axisDoubleClick(ax, part, event); });
+        deliver(ax, [this, ax, part = details.value<QCPAxis::SelectablePart>(), event] {
+            emit axisDoubleClick(ax, part, event);
+        });
     else if (auto* ai = qobject_cast<QCPItem*>(clicked))
         deliver(ai, [this, ai, event] { emit itemDoubleClick(ai, event); });
     else if (auto* lg = qobject_cast<QCPLegend*>(clicked))
@@ -5543,8 +5472,7 @@ void QCustomPlot::settleAlignment(QCPLayoutGrid* layout)
     if (mUnsettledLayouts == 1)
         requestRepaint();
     else if (mUnsettledLayouts == 2)
-        qcp::reportMisuse(Q_FUNC_INFO,
-                          "an aligned layout never settles: an element's size follows "
+        qcp::reportMisuse(Q_FUNC_INFO, "an aligned layout never settles: an element's size follows "
                                        "its own margin");
 }
 
@@ -5823,9 +5751,7 @@ void QCustomPlot::legendRemoved(QCPLegend* legend)
 void QCustomPlot::processRectSelection(QRect rect, QMouseEvent* event)
 {
     using SelectionCandidate = QPair<QPointer<QCPPlottable>, QCPDataSelection>;
-    using SelectionCandidates
-        = QMultiMap<int, SelectionCandidate>; // map key is number of selected data points, so we
-                                              // have selections sorted by size
+    using SelectionCandidates = QMultiMap<int, SelectionCandidate>; // map key is number of selected data points, so we have selections sorted by size
 
     const QPointer<QCustomPlot> alive(this); // a (de)selection slot may delete the plot
     bool selectionStateChanged = false;
@@ -6033,7 +5959,8 @@ bool QCustomPlot::registerJoinedPlottable(QCPPlottable* plottable)
         QCP_CHECK(registerGraph(graph), "the plot cannot register a graph it made");
     // The scale it followed belonged to the plot it left: join the new rect's, as a fresh one does,
     // unless it chose a scale or none (followKeyAxisRectScale() then does nothing).
-    if (auto* mapped = qobject_cast<QCPColorMapped*>(plottable); mapped && mapped->joinsOnArrival())
+    if (auto* mapped = qobject_cast<QCPColorMapped*>(plottable);
+        mapped && mapped->joinsOnArrival())
         mapped->followKeyAxisRectScale();
     return true;
 }
@@ -6161,8 +6088,8 @@ QList<QCPHit> QCustomPlot::hitsAt(const QPointF& pos, QCPHitAction action) const
         // indexed item whose box misses it cannot be hit, so its selectTest() is not called.
         const std::vector<std::uint8_t>* candidates = nullptr;
         if (mItemIndexing && !layerables.isEmpty())
-            candidates
-                = &layer->itemCandidates(QRectF(pos, QSizeF(0, 0)).adjusted(-tol, -tol, tol, tol));
+            candidates = &layer->itemCandidates(
+                QRectF(pos, QSizeF(0, 0)).adjusted(-tol, -tol, tol, tol));
         for (int i = layerables.size() - 1; i >= 0; --i)
         {
             QCPLayerable* layerable = layerables.at(i);
@@ -6420,7 +6347,6 @@ void removeObject(QCPPlottable& plottable)
     else
         retire(std::unique_ptr<QCPPlottable>(&plottable), nullptr);
 }
-
 void removeObject(QCPItem& item)
 {
     if (qcp::detail::goingAway(&item))
@@ -6430,14 +6356,12 @@ void removeObject(QCPItem& item)
     else
         retire(std::unique_ptr<QCPItem>(&item), nullptr);
 }
-
 void removeObject(QCPBarsGroup& group)
 {
     if (qcp::detail::goingAway(&group))
         return;
     delete &group;
 }
-
 void removeObject(QCPPlottableGroup& group)
 {
     if (qcp::detail::goingAway(&group))
