@@ -32,6 +32,7 @@
 #include "../handle-ops.h"
 #include "../layoutelements/area.h"
 #include <QPointer>
+#include <memory>
 
 class QCustomPlot;
 class QCPPlottable;
@@ -178,6 +179,9 @@ private:
 
     // The teardown path: the destructor unlists the axes it is about to delete.
     bool removeRadialAxisRaw(QCPPolarAxisRadial* axis);
+    //! Takes the axis out without freeing it: retired, out of the list, its systems gone, out of
+    //! the area. removeRadialAxis() retires the result.
+    [[nodiscard]] std::unique_ptr<QCPPolarAxisRadial> takeRadialAxis(QCPPolarAxisRadial* axis);
 
     friend class QCustomPlot;
     friend class QCPPolarAxisAngular;

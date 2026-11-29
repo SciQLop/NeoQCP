@@ -22,3 +22,15 @@ void qcp::detail::retire(std::unique_ptr<QObject> object, QCustomPlot* plot)
         plot->rememberRetired(object.get());
     object.release()->deleteLater();
 }
+
+void qcp::detail::retireOrDelete(std::unique_ptr<QObject> object, QCustomPlot* plot)
+{
+    if (!object)
+        return;
+    if (!plot || qcp::detail::destructorStarted(plot))
+    {
+        object.reset();
+        return;
+    }
+    retire(std::move(object), plot);
+}

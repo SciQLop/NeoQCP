@@ -541,12 +541,21 @@ QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip)
     view.clip = clip;
     // simplify: an item mixing axis pairs across its positions is drawn through the first pair;
     // per-position frames when an item needs them.
+    // A frame that left the plot names none: an area or a system on its way out measures and clips
+    // nothing any more, and what it served is recorded in the viewport, as before the free.
+    // A system whose area went names none either: it maps into a rect that is not there.
+    const auto liveSystem = [](QCPCoordinateSystem* system) {
+        return system && !qcp::detail::goingAwayWithArea(system) ? system : nullptr;
+    };
+    const auto liveArea = [](QCPArea* area) {
+        return area && !qcp::detail::goingAway(area) ? area : nullptr;
+    };
     const QCPItemPosition* first = item.firstPositionRaw();
     if (first)
     {
-        view.keyAxis = first->keyAxisRaw();
-        view.valueAxis = first->valueAxisRaw();
-        view.system = first->systemRaw();
+        view.keyAxis = first->liveKeyAxis();
+        view.valueAxis = first->liveValueAxis();
+        view.system = liveSystem(first->systemRaw());
         // The frame is the one of the first position that maps plot coordinates through a system;
         // a position that only measures ratios does not name the frame.
         const bool firstMapsPlots = view.system
@@ -554,19 +563,24 @@ QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip)
                 || first->typeY() == QCPItemPosition::ptPlotCoords);
         if (!firstMapsPlots)
             for (const QCPItemPosition* position : item.positionsRaw())
-                if (position->systemRaw()
+                if (QCPCoordinateSystem* const system = liveSystem(position->systemRaw());
+                    system
                     && (position->typeX() == QCPItemPosition::ptPlotCoords
                         || position->typeY() == QCPItemPosition::ptPlotCoords))
                 {
-                    view.system = position->systemRaw();
+                    view.system = system;
                     break;
                 }
     }
     // The frame's ratio is the position's area; the clip shape is the item's clip area, and only
     // while the item clips. An unclipped item draws anywhere, exactly as it does on an axis rect.
-    view.area = first ? first->areaRaw() : nullptr;
-    view.clipArea = item.clipToAxisRect() ? item.clipAreaRaw() : nullptr;
-    view.axisRect = item.clipAxisRectRaw();
+    view.area = first ? liveArea(first->areaRaw()) : nullptr;
+    // A clip area that left the plot clips nothing: it has no rect left, and an item clipped to it
+    // draws as an unclipped one did before it was freed.
+    view.clipArea = item.clipToAxisRect() && !qcp::detail::goingAway(item.clipAreaRaw())
+        ? item.clipAreaRaw()
+        : nullptr;
+    view.axisRect = qcp::detail::goingAway(item.clipAxisRectRaw()) ? nullptr : item.clipAxisRectRaw();
     if (!view.axisRect && view.keyAxis)
         view.axisRect = view.keyAxis->axisRectRaw();
     // An item with no position at all still measures in the rect it lives in: the callout hangs

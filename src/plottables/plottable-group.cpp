@@ -68,21 +68,48 @@ QCPPlottableGroup::QCPPlottableGroup(QCustomPlot* parentPlot, const QString& nam
 QCPPlottableGroup::~QCPPlottableGroup()
 {
     beginTeardown(this);
+    // A group on its way out takes its leave itself: its destructor and removePlottableGroup() run
+    // the same path.
+    leaveThePlot();
+}
+
+/*! \internal
+
+  Takes the group out of the plot and out of its members, without freeing it: it is marked retired
+  first (a slot the detach runs must find it gone), its row goes, and every member that stays gets
+  its own row back.
+*/
+std::unique_ptr<QCPPlottableGroup> QCPPlottableGroup::takeGroup()
+{
+    qcp::detail::markRetired(*this);
+    leaveThePlot();
+    return std::unique_ptr<QCPPlottableGroup>(this);
+}
+
+void QCPPlottableGroup::leaveThePlot()
+{
     // The row below reaches a slot that may delete the plot: a guarded pointer is what tells, and
     // the group is no layerable, so it keeps its own (see QCPLayerable::forgetGonePlot).
     const QPointer<QCustomPlot> plot(mParentPlot);
-    mParentPlot->mPlottableGroups.removeOne(this);
+    if (mParentPlot)
+        mParentPlot->mPlottableGroups.removeOne(this);
     if (mLegendRow && mLegendRow->parentLegend())
         mLegendRow->parentLegend()->removeItem(QCPHandle<QCPLegendItem>(mLegendRow.data()));
-    // The row's destroyed() reaches a slot while this destructor runs, and that slot may delete the
-    // plot: the members went with it, so none of them is left to detach.
+    // The row's destroyed() reaches a slot while this runs, and that slot may delete the plot: the
+    // members went with it, so none of them is left to detach.
     if (!plot)
+    {
+        mParentPlot = nullptr;
+        setParent(nullptr);
         return;
+    }
     // A detach re-wraps the members' legend rows, and a slot there may delete a member listed after
     // this one: the guarded snapshot answers, not the raw list (see qcp::drain).
     for (const QPointer<QCPPlottable>& member : qcp::guarded(membersRaw()))
         if (member)
             detach(member.data(), true);
+    mParentPlot = nullptr;
+    setParent(nullptr);
 }
 
 void QCPPlottableGroup::setName(const QString& name)
@@ -257,7 +284,12 @@ void QCPPlottableGroup::updateLegendRow()
         legend->addItem(std::move(row));
     }
     else if (!wantsRow && mLegendRow && legend)
+    {
         legend->removeItem(QCPHandle<QCPLegendItem>(mLegendRow.data()));
+        // The row left the legend at once and is freed later: the group names it no more, or a row
+        // nothing shows would keep a member from making a new one.
+        mLegendRow = nullptr;
+    }
     else
         markRowDirty();
 }

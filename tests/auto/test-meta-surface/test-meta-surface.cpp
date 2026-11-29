@@ -242,9 +242,10 @@ struct SpikeCase
     QVariant other; // accepted by the setter, different from the default
     QUntypedBindable (*bindable)(QObject*, const char*);
     void (*bindToSource)(QObject*, QObject*, const char*, QProperty<int>&);
-    //! How many times the connection queued behind the deleting slot runs: once for a plottable,
-    //! which leaves at once and is freed later, and never for an axis, deleted inside the emission.
-    int laterRunsAfterTheDeletion = 0;
+    //! How many times the connection queued behind the deleting slot runs: once, for every family.
+    //! What the deleting slot removes leaves the plot at once and is freed later, so the emission it
+    //! was delivered for still reaches the connections behind it, as a plottable's always did.
+    int laterRunsAfterTheDeletion = 1;
 };
 
 const QVector<SpikeCase>& spikeCases()
@@ -258,17 +259,17 @@ const QVector<SpikeCase>& spikeCases()
           [](QCustomPlot& plot) {
               return std::pair<QObject*, QObject*>(graphOn(plot), graphOn(plot));
           },
-          removePlottable, QVariant(QPen(Qt::blue, 3)), bindableOf<QPen>, bindGuarded<QPen>, 1 },
+          removePlottable, QVariant(QPen(Qt::blue, 3)), bindableOf<QPen>, bindGuarded<QPen> },
         { "curve pen", "pen",
           [](QCustomPlot& plot) {
               return std::pair<QObject*, QObject*>(curveOn(plot), curveOn(plot));
           },
-          removePlottable, QVariant(QPen(Qt::blue, 3)), bindableOf<QPen>, bindGuarded<QPen>, 1 },
+          removePlottable, QVariant(QPen(Qt::blue, 3)), bindableOf<QPen>, bindGuarded<QPen> },
         { "bars pen", "pen",
           [](QCustomPlot& plot) {
               return std::pair<QObject*, QObject*>(barsOn(plot), barsOn(plot));
           },
-          removePlottable, QVariant(QPen(Qt::blue, 3)), bindableOf<QPen>, bindGuarded<QPen>, 1 },
+          removePlottable, QVariant(QPen(Qt::blue, 3)), bindableOf<QPen>, bindGuarded<QPen> },
         { "axis scale", "scale",
           [](QCustomPlot& plot) { return std::pair<QObject*, QObject*>(plot.xAxis, plot.yAxis); },
           removeAxis, QVariant::fromValue(QCPScale::log()),

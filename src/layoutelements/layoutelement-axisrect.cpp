@@ -34,6 +34,7 @@
 #include "../coordinate-system.h"
 #include "../core.h"
 #include "../items/item.h"
+#include "../items/item-zoom-indicator.h"
 #include "../misuse.h"
 #include "../painting/grid-rhi-layer.h"
 #include "../painting/painter.h"
@@ -262,21 +263,9 @@ QCPAxisRect::~QCPAxisRect()
     // rect a second time.
     leaveLayoutOf(this);
     const QCPEmissionScope scope(mParentPlot);
-    // Deleted mid-gesture (by a rangeChanged slot): give the plot its antialiasing back. Without a
-    // layer, the plot itself is being torn down.
-    if (mParentPlot && layer())
-    {
-        if (mWheelZooming)
-        {
-            mParentPlot->setAntialiasedElements(mAAWheelBackup);
-            mParentPlot->setNotAntialiasedElements(mNotAAWheelBackup);
-        }
-        if (mDragging && mParentPlot->noAntialiasingOnDrag())
-        {
-            mParentPlot->setAntialiasedElements(mAADragBackup);
-            mParentPlot->setNotAntialiasedElements(mNotAADragBackup);
-        }
-    }
+    // The drag's and the wheel's antialiasing went back when the rect left the plot, or with the
+    // plot's own teardown; a rect still on its plot gives nothing back here (it still holds a layer,
+    // and the drag it backs up is still running).
     // Elements leave the inset layout by emitting, so they go while the plot still delivers. They
     // go one at a time, as the grid's own cell drop takes them: a slot may delete the plot between
     // two.
@@ -411,6 +400,19 @@ void QCPAxisRect::leaveThePlot()
 {
     if (QCustomPlot* plot = mParentPlot; plot && !isBeingDestroyed())
     {
+        // Removed mid-gesture (by a rangeChanged slot): give the plot its antialiasing back before
+        // the drag that turned it off returns.
+        if (mWheelZooming)
+        {
+            plot->setAntialiasedElements(mAAWheelBackup);
+            plot->setNotAntialiasedElements(mNotAAWheelBackup);
+            mWheelZooming = false;
+        }
+        if (mDragging && plot->noAntialiasingOnDrag())
+        {
+            plot->setAntialiasedElements(mAADragBackup);
+            plot->setNotAntialiasedElements(mNotAADragBackup);
+        }
         if (QCPGridRhiLayer* grids = plot->gridRhiLayerIfExists())
             for (QCPAxis* axis : axesRaw())
                 grids->unregisterAxis(axis);
@@ -419,6 +421,7 @@ void QCPAxisRect::leaveThePlot()
         removeDrawables();
         removeOwnLayers();
     }
+    updateZoomIndicators();
     // The title and the scale belong to the rect, not to the plot it was built in.
     for (QCPLayerable* decoration : { static_cast<QCPLayerable*>(mTitle.data()),
                                       static_cast<QCPLayerable*>(mColorScale.data()) })
@@ -428,6 +431,17 @@ void QCPAxisRect::leaveThePlot()
             decoration->setParent(this);
         }
     QCPLayoutElement::leaveThePlot();
+}
+
+/*! \internal
+
+  A decoration that leaves (the title, removed on its own rather than with the rect) is dropped
+  here: the rect holds it weakly, and a pending free would keep answering otherwise.
+*/
+void QCPAxisRect::decorationLeft(QCPLayerable* decoration)
+{
+    if (mTitle && decoration == static_cast<QCPLayerable*>(mTitle.data()))
+        mTitle = nullptr;
 }
 
 /*! \internal
@@ -754,24 +768,88 @@ QList<qcp::HandleFor<QCPAxis>> QCPAxisRect::addAxes(QCPAxis::AxisTypes types)
   Removes the specified \a axis from the axis rect and deletes it. An axis of another rect is
   reported as misuse; nothing is deleted.
 
-  \see addAxis
+  The axis leaves at once and is freed later, like every other removal: a slot it runs finds it
+  gone from the rect, its handle reads GoingAway, and \ref QObject::destroyed fires when the event
+  loop frees it.
+
+  \see addAxis, takeAxis
 */
 void QCPAxisRect::removeAxis(const QCPHandle<QCPAxis>& axis)
 {
     QCPAxis* const target = axis.read("no axis given", "the axis handle is dead").live();
     if (!target)
         return;
-    // The handle may name the plot's own axis member, which unlistAxis empties: keep the pointer
-    // read once, so the delete still has the axis the caller handed in.
-    QCPAxis* const removed = target;
-    // The next axis's offsetChanged waits until this one is deleted: a slot may delete the plot,
-    // and with it this rect.
+    // The handle may name the plot's own axis member, which takeAxis empties: the membership check
+    // reads the target once, before anything is unlisted.
+    if (!axesRaw().contains(target))
+    {
+        qcp::reportMisuse(Q_FUNC_INFO, "the axis is not in this axis rect");
+        return;
+    }
+    const QPointer<QCustomPlot> plot(mParentPlot);
+    // Both answers are taken before the take runs any slot: a slot there may delete the plot, and
+    // the rect with it, so nothing of this may be read afterwards.
+    const bool ownTeardown = isBeingDestroyed();
+    std::unique_ptr<QCPAxis> taken = takeAxis(target);
+    // A rect on its way out (its own destructor, or a plot's) takes its axes with it: nothing is
+    // left behind to free later.
+    qcp::detail::retireOrDelete(std::move(taken), ownTeardown ? nullptr : plot.data());
+}
+
+/*! \internal
+
+  Takes \a axis out of this rect and out of everything that reaches it, without freeing it: it is
+  marked retired first (a slot the unlisting runs must find it gone), unlisted, off the grid layer,
+  unlinked, and out of the plot and the rect it names. Null if \a axis is not this rect's.
+*/
+std::unique_ptr<QCPAxis> QCPAxisRect::takeAxis(QCPAxis* axis)
+{
+    if (!axis || !axesRaw().contains(axis))
+        return {};
+    // The next axis's offsetChanged waits until the caller has retired this one: a slot may delete
+    // the plot, and with it this rect.
     const QCPEmissionScope scope(mParentPlot);
-    // Unlisted first, so the state is the one a plain delete leaves, and a slot on destroyed()
-    // finds it gone.
-    QCP_CHECK_OR_RETURN(unlistAxis(removed), "the axis is not in this axis rect");
-    delete removed;
-    return;
+    qcp::detail::markRetired(*axis);
+    QCP_CHECK(unlistAxis(axis), "the axis is not in this axis rect");
+    // What ~QCPAxis does for a plain delete, done now: nothing it runs later may reach back into a
+    // rect or a plot that is gone by then.
+    if (QCustomPlot* const plot = mParentPlot; plot && !qcp::detail::goingAway(plot))
+        if (QCPGridRhiLayer* const grids = plot->gridRhiLayerIfExists())
+            grids->unregisterAxis(axis);
+    axis->detachLinks();
+    // The axis and its grid leave the plot as any layerable does, before the plot can go: off their
+    // layers, out of the hit test and out of the grab. A layer that still listed them would draw
+    // them until they are freed, and neither answers any more (no rect, no plot); an axis the plot
+    // still routes mouse events to would map through the rect it no longer has.
+    axis->forgetGonePlot();
+    if (QCPGrid* const grid = axis->mGrid.get())
+        grid->forgetGonePlot();
+    axis->leaveThePlot();
+    axis->setParent(nullptr);
+    axis->mArea = nullptr;
+    return std::unique_ptr<QCPAxis>(axis);
+}
+
+/*! \internal
+
+  The zoom indicators that frame this rect are told to repaint: their handle reads this rect as
+  gone from the moment it leaves, so the box draws no more, and the layer it was drawn on is
+  invalidated here rather than at the next unrelated replot.
+*/
+void QCPAxisRect::updateZoomIndicators()
+{
+    QCustomPlot* const plot = mParentPlot;
+    if (!plot || qcp::detail::goingAway(plot))
+        return;
+    for (int i = 0; i < plot->itemCount(); ++i)
+    {
+        // The indicator's handle reads the inset as gone from here on: its box draws no more. This
+        // repaints the layer it was drawn on, so the frame loses the box with the removal rather
+        // than at the next unrelated replot.
+        auto* const indicator = qobject_cast<QCPItemZoomIndicator*>(plot->item(i).get());
+        if (indicator && indicator->inset().object() == this)
+            indicator->update();
+    }
 }
 
 QCPCoordinateSystem* QCPAxisRect::createSystem(QCPAxisBase* key, QCPAxisBase* value)
@@ -873,7 +951,9 @@ void forEachAxis(const QPointer<QCPAxisRect>& rect, const QList<QPointer<QCPAxis
     {
         if (!rect)
             return;
-        if (axis)
+        // An axis a slot removed during this very gesture is still there until the event loop frees
+        // it, and answers nothing: it has no rect to map through any more.
+        if (axis && !qcp::detail::goingAway(axis.data()))
             step(axis.data());
     }
 }
@@ -904,14 +984,20 @@ void dragAxes(const QPointer<QCPAxisRect>& rect, const QList<QPointer<QCPAxis>> 
               const QList<QCPRange> starts, double fromPixel, double toPixel)
 {
     for (qsizetype i = 0; i < std::min(axes.size(), starts.size()) && rect; ++i)
-        if (QCPAxis* axis = axes.at(i))
-        {
-            // A linked axis drags its source, through the source's pixels: the pointer's travel is
-            // mapped onto the source's rect, which may be longer or shorter than this one.
-            QCPAxis* target = axis->moveTarget().get();
-            dragAxis(target, starts.at(i), axis->pixelOnMoveTarget(fromPixel),
-                     axis->pixelOnMoveTarget(toPixel));
-        }
+    {
+        QCPAxis* const axis = axes.at(i);
+        // An axis a slot removed during this very gesture moves nothing, and neither does one whose
+        // source went: both left the plot, and have no rect left to map a pixel through.
+        if (!axis || qcp::detail::goingAway(axis))
+            continue;
+        // A linked axis drags its source, through the source's pixels: the pointer's travel is
+        // mapped onto the source's rect, which may be longer or shorter than this one.
+        QCPAxis* const target = axis->moveTarget().get();
+        if (!target)
+            continue;
+        dragAxis(target, starts.at(i), axis->pixelOnMoveTarget(fromPixel),
+                 axis->pixelOnMoveTarget(toPixel));
+    }
 }
 }
 
@@ -1127,14 +1213,16 @@ QList<QCPItemOps<QCPItem>> QCPAxisRect::items() const
     QList<QCPItemOps<QCPItem>> result;
     for (QCPItem* item : mParentPlot->mItems)
     {
-        if (item->clipAxisRect().get() == this)
+        if (item->clipAxisRect().object() == this)
         {
             result.append(QCPItemOps<QCPItem>(item));
             continue;
         }
         for (QCPItemPosition* position : item->positionsRaw())
         {
-            if (position->axisRectRaw() == this || isOn(position->keyAxisRaw(), this)
+            // The rect each names, not the live answer: an item still drawn in a rect that left is
+            // found by the rect's own bookkeeping.
+            if (position->axisRect().object() == this || isOn(position->keyAxisRaw(), this)
                 || isOn(position->valueAxisRaw(), this))
             {
                 result.append(QCPItemOps<QCPItem>(item));
@@ -1154,7 +1242,7 @@ QList<QCPHandle<QCPItem>> QCPAxisRect::ownedItems() const
     {
         if (item->positionsRaw().isEmpty())
         {
-            if (item->clipAxisRect().get() == this)
+            if (item->clipAxisRect().object() == this)
                 result.append(QCPHandle<QCPItem>(item));
             continue;
         }
@@ -1163,7 +1251,9 @@ QList<QCPHandle<QCPItem>> QCPAxisRect::ownedItems() const
             if (!namesAFrame(position))
                 continue;
             const QCPHandle<QCPCoordinateSystem> system = position->system();
-            if (position->axisRectRaw() == this || isOn(position->keyAxisRaw(), this)
+            // The rect each names, not the live answer: this runs while the rect is leaving, when
+            // it already reads as gone through a handle.
+            if (position->axisRect().object() == this || isOn(position->keyAxisRaw(), this)
                 || isOn(position->valueAxisRaw(), this) || (system && system->area() == this))
             {
                 result.append(QCPHandle<QCPItem>(item));
@@ -1834,7 +1924,9 @@ void QCPAxisRect::forgetRangeAxis(const QCPAxis* axis)
 {
     for (QList<QCPHandle<QCPAxis>>* axes :
          { &mRangeDragHorzAxis, &mRangeDragVertAxis, &mRangeZoomHorzAxis, &mRangeZoomVertAxis })
-        axes->removeIf([axis](const QCPHandle<QCPAxis>& held) { return held.get() == axis; });
+        // The object it names, not the live answer: the axis forgets its range row while leaving,
+        // when it already reads as gone through a handle.
+        axes->removeIf([axis](const QCPHandle<QCPAxis>& held) { return held.object() == axis; });
 }
 
 bool QCPAxisRect::refuseRangeAxes(const QList<QCPHandle<QCPAxis>>& axes)

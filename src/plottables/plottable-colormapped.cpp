@@ -91,7 +91,7 @@ void QCPColorMapped::leaveRectScale()
 
 bool QCPColorMapped::hasUserColorScale() const
 {
-    return mScaleChoice == ScaleChoice::User && mColorScale;
+    return mScaleChoice == ScaleChoice::User && namedColorScale();
 }
 
 void QCPColorMapped::attachColorScale(QCPColorScale* colorScale, bool keepsChosenValues)
@@ -100,8 +100,8 @@ void QCPColorMapped::attachColorScale(QCPColorScale* colorScale, bool keepsChose
         return;
     update();
     const QPointer<QCPColorScale> previous(mColorScale);
-    if (mColorScale)
-        mColorScale->mUsers.removeOne(this);
+    if (QCPColorScale* const held = namedColorScale())
+        held->mUsers.removeOne(this);
     mColorScale = colorScale;
     if (previous)
         previous->usersChanged(); // a scale nobody uses takes no room
@@ -176,7 +176,7 @@ void QCPColorMapped::doSetSystemRaw(QCPCoordinateSystem* system)
 {
     // The system's signals wait for the join below: a slot may delete this plottable.
     const QCPEmissionScope scope(mParentPlot);
-    const bool follows = mScaleChoice == ScaleChoice::Rect && mColorScale;
+    const bool follows = mScaleChoice == ScaleChoice::Rect && namedColorScale();
     QCPPlottable::doSetSystemRaw(system);
     if (!follows || !system || mSystem != system)
         return;
@@ -189,7 +189,9 @@ void QCPColorMapped::doSetSystemRaw(QCPCoordinateSystem* system)
 
 void QCPColorMapped::detachColorScale()
 {
-    if (!mColorScale)
+    // The object it names, not the live answer: a scale being destroyed detaches its users, and
+    // reads as gone through a handle by then.
+    if (!namedColorScale())
         return;
     mColorScale = nullptr;
     qcpEmit(this, mParentPlot, &QCPColorMapped::colorScaleChanged);

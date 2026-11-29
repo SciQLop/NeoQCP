@@ -1205,6 +1205,11 @@ void TestQCPAxisRect::anAxisDestroyedSlotMayDeleteThePlot()
     QCustomPlot* const owner = plot;
     QVERIFY(owner->plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect.get())));
 
+    // The rect leaves at once and is freed by the event loop; its axes go with its own destructor,
+    // so the slot runs at the deferred delete and no longer inside the removal.
+    QVERIFY2(plot, "the axes of a rect that left are freed with it, after the operation");
+    runDeferredDeletes();
+
     QVERIFY2(!plot, "the slot did not delete the plot");
     QVERIFY(!rect);
     QVERIFY(!axis);
@@ -2965,7 +2970,10 @@ void TestQCPAxisRect::aRemovedInsetTakesItsDataWithIt()
     QCOMPARE(item->layer()->name(), QStringLiteral("inset 1 data"));
 
     inset.remove();
-    runDeferredDeletes(); // both leave at once and are freed after the removal
+    // Both leave at once; the rect is freed first, and what it took with it is freed by the round
+    // that frees it.
+    runDeferredDeletes();
+    runDeferredDeletes();
     QVERIFY2(!graph, "the inset's graph outlived it");
     QVERIFY2(!item, "the item drawn in the inset outlived it");
     gMisuses = 0;
@@ -3010,6 +3018,9 @@ void TestQCPAxisRect::aLinkToADeadHandleIsReported()
 
   auto dead = ar->addAxis(QCPAxis::atRight);
   ar->removeAxis(dead);
+  // The axis left at once and is freed by the event loop: until then the handle is going away.
+  QCOMPARE(dead.state(), qcp::HandleState::GoingAway);
+  runDeferredDeletes();
   QVERIFY(!dead);
   const auto previous = qcp::setMisuseHandler(countMisuse);
   gMisuses = 0;

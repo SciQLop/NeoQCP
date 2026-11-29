@@ -4,6 +4,8 @@
 
 #include "items/item-span.h"
 
+#include "../retire-helper.h"
+
 #include <QGuiApplication>
 
 #include <QSet>
@@ -448,6 +450,9 @@ void TestLinkedAxes::deletedSourceLeavesAPlainAxis()
     plot.xAxis2->linkTo(QCPHandle<QCPAxis>(bottom), twice, half);
     QCOMPARE(plot.xAxis2->range(), QCPRange(2, 20));
     QVERIFY(plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(second)));
+    // The rect leaves at once and takes its axis with it when the event loop frees it: the link the
+    // other axis held goes with that free.
+    runDeferredDeletes();
     QVERIFY(!plot.xAxis2->linkSource());
     QCOMPARE(plot.xAxis2->range(), QCPRange(2, 20));
     QCOMPARE(gMisuses, 0);
@@ -470,6 +475,8 @@ void TestLinkedAxes::slotDeletingAnAxisDuringDrag()
             [&plot, linked] { plot.axisRect()->removeAxis(linked); }, Qt::SingleShotConnection);
         const QRect rect = plot.axisRect()->rect();
         sendDrag(plot, rect.center(), rect.center() + QPoint(20, 0));
+        // The slot took the axis out of the plot: it is freed when the drag that removed it is over.
+        runDeferredDeletes();
         QVERIFY2(!watcher, "the slot deleted the linked axis");
     }
     {
@@ -491,6 +498,8 @@ void TestLinkedAxes::slotDeletingAnAxisDuringDrag()
             [&plot, source] { plot.axisRect()->removeAxis(source); }, Qt::SingleShotConnection);
         const QRect rect = plot.axisRect()->rect();
         sendDrag(plot, rect.center(), rect.center() + QPoint(20, 0));
+        // The slot took the source out of the plot: it is freed when the drag that removed it is over.
+        runDeferredDeletes();
         QVERIFY2(!sourceWatcher, "the slot deleted the source");
         QVERIFY(linkedWatcher);
         QVERIFY2(!linkedWatcher->linkSource(), "the linked axis became plain");
@@ -512,6 +521,8 @@ void TestLinkedAxes::aSlotDeletingTheLinkedAxisDuringAWriteBackIsSafe()
         source, &QCPAxis::rangeChanged, &plot,
         [&plot, linked] { plot.axisRect()->removeAxis(linked); }, Qt::SingleShotConnection);
     linked->setRange(5, 6);
+    // The slot took the axis out of the plot: it is freed when the call that removed it is over.
+    runDeferredDeletes();
     QVERIFY2(!linkedWatcher, "the slot deleted the linked axis");
     QCOMPARE(source->range(), QCPRange(5, 6));
     QCOMPARE(gMisuses, 0);
@@ -541,6 +552,8 @@ void TestLinkedAxes::aSlotDeletingTheSourceDuringARefreshIsSafe()
         linked, &QCPAxis::rangeChanged, &plot,
         [&plot, source] { plot.axisRect()->removeAxis(source); }, Qt::SingleShotConnection);
     source->setRange(2, 3);
+    // The slot took the source out of the plot: it is freed when the call that removed it is over.
+    runDeferredDeletes();
     QVERIFY2(!sourceWatcher, "the slot deleted the source");
     QVERIFY(linkedWatcher);
     QVERIFY2(!linkedWatcher->linkSource(), "the linked axis became plain");

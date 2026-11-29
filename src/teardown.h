@@ -151,6 +151,15 @@ template <typename T>
     return false;
 }
 
+//! Whether \a object has started its destructor, as opposed to being retired and only waiting for
+//! its free: the question a teardown path asks before it frees something directly instead of
+//! leaving it to the event loop.
+template <typename T>
+[[nodiscard]] bool destructorStarted(const T* object)
+{
+    return object && object->isBeingDestroyed();
+}
+
 template <typename First, typename Second>
 [[nodiscard]] bool eitherDying(const First* first, const Second* second)
 {
@@ -175,7 +184,17 @@ template <typename First, typename Second>
 template <typename T>
 [[nodiscard]] bool goingAwayWithArea(const T* object)
 {
-    return goingAway(object) || (object && goingAway(object->area().get()));
+    if (goingAway(object))
+        return true;
+    if (!object)
+        return false;
+    // The area it names, live or on its way out: an area that left the plot answers nothing through
+    // a handle any more, and one only waiting for its free is gone all the same.
+    const auto area = object->area();
+    if (area.isUnset())
+        return false;
+    const auto* const teardown = dynamic_cast<const QCPTeardown*>(area.object());
+    return !teardown || goingAway(teardown);
 }
 
 //! The pointer, unless its object is on its way out: a part built from a dying owner is built free

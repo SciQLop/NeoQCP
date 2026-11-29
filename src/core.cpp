@@ -714,6 +714,11 @@ void QCustomPlot::drainRetired()
     while (!mRetiredObjects.isEmpty())
     {
         const QPointer<QObject> retired = mRetiredObjects.takeFirst();
+        // An object whose deferred delete is already running (a slot run by its destructor freed the
+        // plot) is freed by that delete: freeing it here would destroy it a second time.
+        const auto* const teardown = dynamic_cast<const QCPTeardown*>(retired.data());
+        if (qcp::detail::destructorStarted(teardown))
+            continue;
         delete retired.data();
     }
 }
@@ -813,7 +818,9 @@ QCPHandle<QCPLayoutGrid> QCustomPlot::plotLayout() const
 */
 QCPLayoutGrid* QCustomPlot::plotLayoutRaw() const
 {
-    if (!mPlotLayout && !isBeingDestroyed())
+    // A layout the user removed is gone even before its free: it takes nothing any more, so the
+    // plot makes a new one.
+    if ((!mPlotLayout || qcp::detail::goingAway(mPlotLayout.data())) && !isBeingDestroyed())
         const_cast<QCustomPlot*>(this)->createPlotLayout();
     return mPlotLayout.data();
 }
@@ -1865,13 +1872,20 @@ bool QCustomPlot::detach(QCPPlottable* plottable, bool leaving)
     // parent plot until the last signal below, which must still be held by that plot's scope.
     plottable->setParent(nullptr);
     const QPointer<QCustomPlot> alive(this);
-    // A row removed from a second legend is deleted at once: its destroyed() runs a slot, and that
-    // slot may delete this plot, and with it every legend the walk has not reached yet.
-    for (QCPLegend* legend : findChildren<QCPLegend*>())
+    // A row removed from a second legend is retired, and its destroyed() may run a slot now (a plot
+    // past its last drain frees at once) or later: that slot may delete this plot, and with it every
+    // legend the walk has not reached yet. The walk holds them weakly for that reason: a null entry
+    // is a legend the slot took.
+    const QList<QCPLegend*> foundLegends(findChildren<QCPLegend*>());
+    QList<QPointer<QCPLegend>> legends;
+    legends.reserve(foundLegends.size());
+    for (QCPLegend* legend : foundLegends)
+        legends.append(legend);
+    for (const QPointer<QCPLegend>& legend : legends)
     {
         if (!alive)
             break;
-        if (legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable)))
+        if (legend && legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable)))
             QCP_CHECK(plottable->removeFromLegend(QCPHandle<QCPLegend>(legend)),
                       "the plottable cannot leave the legend it is in");
     }
@@ -2366,6 +2380,10 @@ qcp::HandleFor<QCPPlottableGroup> QCustomPlot::addPlottableGroup(const QString& 
 /*!
   Deletes \a group. Its members stay, and get their own legend rows back.
 
+  The group leaves at once and is freed later, like every other removal: a slot it runs finds it
+  gone from the plot, its handle reads GoingAway, and \ref QObject::destroyed fires when the event
+  loop frees it.
+
   A group of another plot is reported as misuse; nothing is deleted.
 */
 void QCustomPlot::removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group)
@@ -2379,8 +2397,11 @@ void QCustomPlot::removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group
         return;
     QCP_CHECK_OR_RETURN(mPlottableGroups.contains(target),
                         "the plottable group is not in this plot");
-    delete target;
-    return;
+    const QPointer<QCustomPlot> alive(this);
+    // The take runs the group's leave path, and a slot there may delete the plot: the guard is read
+    // after it, when the QPointer above has had its chance to go empty.
+    std::unique_ptr<QCPPlottableGroup> taken = target->takeGroup();
+    qcp::detail::retireOrDelete(std::move(taken), alive.data());
 }
 
 int QCustomPlot::clearPlottables()
@@ -3013,9 +3034,13 @@ QCPHandle<QCPLayer> QCustomPlot::addLayer(const QString& name,
   If \a layer is the current layer (\ref setCurrentLayer), the layer below (or above, if bottom
   layer) becomes the new current layer.
 
+  The layer leaves at once and is freed later, like every other removal: a slot it runs finds it
+  gone from the plot, its handle reads GoingAway, and \ref QObject::destroyed fires when the event
+  loop frees it.
+
   It is not possible to remove the last layer of the plot.
 
-  \see layer, addLayer, moveLayer
+  \see layer, addLayer, moveLayer, takeLayer
 */
 void QCustomPlot::removeLayer(const QCPHandle<QCPLayer>& layer)
 {
@@ -3023,16 +3048,37 @@ void QCustomPlot::removeLayer(const QCPHandle<QCPLayer>& layer)
     // deletes every layer anyway (see QCPTeardown).
     if (qcp::detail::goingAway(this))
         return;
-    const QCPEmissionScope scope(this);
     QCPLayer* const removed = layer.read("no layer given", "the layer handle is dead").live();
     if (!removed)
         return;
     QCP_CHECK_OR_RETURN(mLayers.contains(removed), "the layer is not a layer of this plot");
     QCP_CHECK_OR_RETURN(mLayers.size() >= 2, "can't remove the plot's last layer");
 
-    unlistLayer(removed);
-    delete removed;
-    return;
+    const QPointer<QCustomPlot> alive(this);
+    // The take runs the unlisting, and a slot there may delete the plot: the guard is read after it,
+    // when the QPointer above has had its chance to go empty.
+    std::unique_ptr<QCPLayer> taken = takeLayer(removed);
+    qcp::detail::retireOrDelete(std::move(taken), alive.data());
+}
+
+/*! \internal
+
+  Takes \a layer out of the plot without freeing it: it is marked retired first (a slot the
+  unlisting runs must find it gone), its layerables go to the neighbouring layer, and it leaves
+  the plot that would otherwise name it. Null if \a layer is not this plot's, or is its last.
+*/
+std::unique_ptr<QCPLayer> QCustomPlot::takeLayer(QCPLayer* layer)
+{
+    if (!layer || !mLayers.contains(layer) || mLayers.size() < 2)
+        return {};
+    // The currentLayerChanged slot waits until the caller has retired this one: it may delete the
+    // plot, and with it every layer.
+    const QCPEmissionScope scope(this);
+    qcp::detail::markRetired(*layer);
+    unlistLayer(layer);
+    layer->setParent(nullptr);
+    layer->mParentPlot = nullptr;
+    return std::unique_ptr<QCPLayer>(layer);
 }
 
 void QCustomPlot::unlistLayer(QCPLayer* layer)
@@ -5762,13 +5808,15 @@ void QCustomPlot::ensureAtLeastOneBufferDirty()
 */
 void QCustomPlot::axisRemoved(QCPAxis* axis)
 {
-    if (xAxis.get() == axis)
+    // The object each member names, not the live answer: the axis is reported while it leaves, and
+    // reads as gone through a handle by then.
+    if (xAxis.object() == axis)
         xAxis = nullptr;
-    if (yAxis.get() == axis)
+    if (yAxis.object() == axis)
         yAxis = nullptr;
-    if (xAxis2.get() == axis)
+    if (xAxis2.object() == axis)
         xAxis2 = nullptr;
-    if (yAxis2.get() == axis)
+    if (yAxis2.object() == axis)
         yAxis2 = nullptr;
 }
 
@@ -5779,7 +5827,7 @@ void QCustomPlot::axisRemoved(QCPAxis* axis)
 */
 void QCustomPlot::legendRemoved(QCPLegend* legend)
 {
-    if (this->legend.get() == legend)
+    if (this->legend.object() == legend)
         this->legend = nullptr;
 }
 
@@ -6412,13 +6460,21 @@ void removeObject(QCPBarsGroup& group)
 {
     if (qcp::detail::goingAway(&group))
         return;
-    delete &group;
+    // The plot owns no group list, and a group is a child of the plot that built it: the parent
+    // answers which destructor would drain a pending free.
+    const QPointer<QCustomPlot> plot(qobject_cast<QCustomPlot*>(group.parent()));
+    // The take clears the group, and a slot there may delete the plot: the guard is read after it.
+    std::unique_ptr<QCPBarsGroup> taken = group.takeGroup();
+    retireOrDelete(std::move(taken), plot.data());
 }
 void removeObject(QCPPlottableGroup& group)
 {
     if (qcp::detail::goingAway(&group))
         return;
-    delete &group;
+    if (QCustomPlot* const plot = group.parentPlot().get())
+        plot->removePlottableGroup(QCPHandle<QCPPlottableGroup>(&group));
+    else
+        retireOrDelete(group.takeGroup(), nullptr);
 }
 
 void removeObject(QCPAxis& axis)
@@ -6428,7 +6484,7 @@ void removeObject(QCPAxis& axis)
     if (QCPAxisRect* rect = axis.axisRect())
         rect->removeAxis(QCPHandle<QCPAxis>(&axis));
     else
-        delete &axis;
+        retire(std::unique_ptr<QCPAxis>(&axis), nullptr);
 }
 
 void removeObject(QCPLayer& layer)
@@ -6440,7 +6496,7 @@ void removeObject(QCPLayer& layer)
         plot->removeLayer(QCPHandle<QCPLayer>(&layer));
     }
     else
-        delete &layer;
+        retire(std::unique_ptr<QCPLayer>(&layer), nullptr);
 }
 
 void removeObject(QCPLayoutElement& element)
@@ -6448,10 +6504,25 @@ void removeObject(QCPLayoutElement& element)
     // A slot run by a destructor reaches an element that is going: it must not be deleted twice.
     if (qcp::detail::goingAway(&element))
         return;
-    // The destructor gives up the plot itself (an area restores a drag's antialiasing there): only
-    // the layout lets go of the element here.
+    // The element's layout takes it out and frees it later, like its own remove() (see
+    // QCPLayout::removeAt). An element no layout holds leaves on its own: it leaves the plot, then
+    // it is freed by the event loop.
     if (QCPLayout* layout = element.layout())
-        QCP_CHECK(layout->release(&element), "the layout cannot let the element go");
-    delete &element;
+        QCP_CHECK(layout->remove(QCPHandle<QCPLayoutElement>(&element)),
+                  "the layout cannot let the element go");
+    else
+    {
+        // The owner a decoration names (a rect's title) drops it before its free: a pending free
+        // would keep answering for a title that no longer belongs to anything.
+        const QPointer<QCPLayerable> owner(element.parentLayerable().get());
+        // A layout takes what it holds with it: its cells leave the plot here, so that nothing reads
+        // them through a layout that is only waiting for its free.
+        if (auto* const layout = dynamic_cast<QCPLayout*>(&element))
+            layout->clear();
+        element.leaveThePlot();
+        if (owner)
+            owner->decorationLeft(&element);
+        retire(std::unique_ptr<QCPLayoutElement>(&element), nullptr);
+    }
 }
 } // namespace qcp::detail

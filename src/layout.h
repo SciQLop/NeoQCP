@@ -197,6 +197,8 @@ private:
     // Its own title and colour scale are QObject children of the plot: it takes them out itself.
     friend class QCPAxisRect;
     friend class QCPAlignmentGroup;
+    //! An element no layout holds (a rect's title element) leaves the plot before its free.
+    friend void qcp::detail::removeObject(QCPLayoutElement& element);
     friend class QCPPlottable; // walks the layout for the legend rows a name change touches
 };
 
@@ -246,6 +248,9 @@ protected:
     //! Takes \a element out of this layout and leaves it in the plot, which keeps it: a move
     //! between cells goes through here, and takeAt() is the one that gives it away.
     [[nodiscard]] bool release(QCPLayoutElement* element);
+    //! Gives \a element away: it leaves the plot (its layer, its groups, its grab) and returns
+    //! unparented. Null when a slot the leave path ran deleted it (see QCPTeardown).
+    [[nodiscard]] std::unique_ptr<QCPLayoutElement> handOver(QCPLayoutElement* element);
     //! Called once \a element has left this layout, whether it was deleted or handed over: a
     //! subclass keeps its own bookkeeping here (a legend rewraps its selection).
     virtual void elementLeft([[maybe_unused]] QCPLayoutElement* element) { }

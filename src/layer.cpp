@@ -1797,14 +1797,19 @@ const std::vector<std::uint8_t>& QCPLayer::itemCandidates(const QRectF& pixelAre
         const ItemIndexGroup& group = mItemGroups[groupIndex];
         const double pad = group.maxPad;
         // A group keyed by a system whose QPointer went null cannot map its box any more: every
-        // item of it stays a candidate, exactly as for a dead axis.
+        // item of it stays a candidate, exactly as for a dead axis. An axis that left the plot is
+        // dead even before its free: it has no rect left to map through.
         // simplify: a system-side dataBoxOf(pixelRect) (a polar disc query) replaces the axis-pair
         // conversion when the index learns non-rectangular systems (4j).
+        const bool dead = group.systemKeyed
+            ? group.system.isNull()
+            : group.keyAxis.isNull() || group.valueAxis.isNull()
+                  || qcp::detail::goingAway(group.keyAxis.data())
+                  || qcp::detail::goingAway(group.valueAxis.data());
         const std::optional<QCPDataBox> query =
-            group.systemKeyed && group.system.isNull()
-            ? std::nullopt
-            : dataBoxOfRect(group.keyAxis.data(), group.valueAxis.data(),
-                            pixelArea.adjusted(-pad, -pad, pad, pad));
+            dead ? std::nullopt
+                 : dataBoxOfRect(group.keyAxis.data(), group.valueAxis.data(),
+                                 pixelArea.adjusted(-pad, -pad, pad, pad));
         if (!query)
         {
             // No usable axis pair (an axis was removed): nothing of this group is culled.

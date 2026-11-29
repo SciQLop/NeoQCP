@@ -1,4 +1,5 @@
 #include "test-gestures.h"
+#include "../retire-helper.h"
 
 void TestGestures::init()
 {
@@ -249,6 +250,11 @@ void TestGestures::deleteAxisRect()
 {
     const QPointer<QCPAxisRect> rect(mPlot->axisRect());
     QVERIFY(mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect.data())));
+    // The rect leaves the plot at once, and its free comes with the event loop: a gesture that holds
+    // one must survive both.
+    if (rect)
+        QVERIFY(!rect->layout());
+    runDeferredDeletes();
     QVERIFY(!rect);
 }
 

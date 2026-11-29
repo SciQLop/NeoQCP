@@ -38,6 +38,7 @@
 #include "area.h"
 #include "layoutelement-textelement.h"
 #include <concepts>
+#include <memory>
 #include <optional>
 #include <tuple>
 
@@ -432,6 +433,7 @@ protected:
     virtual void layoutChanged() override;
     virtual void parentPlotInitialized(QCustomPlot* parentPlot) override;
     virtual void leaveThePlot() override;
+    virtual void decorationLeft(QCPLayerable* decoration) override;
 
     // A rect inside a QCPColorScale must not make a scale of its own.
     virtual bool mayOwnColorScale() const { return true; }
@@ -517,6 +519,11 @@ private:
 
     // Takes axis out of mAxes and the plot's shortcuts, without deleting it. False if not listed.
     [[nodiscard]] bool unlistAxis(QCPAxis* axis);
+    // Takes the axis out without freeing it: retired, unlisted, unlinked, out of the plot. Null if
+    // it is not this rect's.
+    [[nodiscard]] std::unique_ptr<QCPAxis> takeAxis(QCPAxis* axis);
+    // The zoom indicators that frame this rect lose it before the rect is gone.
+    void updateZoomIndicators();
     // Afterwards the plottables' and items' axis pointers are null and nothing can find them.
     void markLayersUsingAxisDirty(const QCPAxis* axis);
     // Only the item layers: markAffectedLayersDirty() already covers plottables.

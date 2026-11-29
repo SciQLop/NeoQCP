@@ -83,6 +83,13 @@ bool axisIsGoingAway(const QCPAxis* axis)
     return qcp::detail::goingAwayWithArea(axis);
 }
 
+//! \a axis, unless it left the plot: a pending free keeps a removed axis' pointer alive, and nothing
+//! maps through it any more.
+QCPAxis* liveAxis(QCPAxis* axis)
+{
+    return axis && !axisIsGoingAway(axis) ? axis : nullptr;
+}
+
 //! A plot-coordinate slot along one screen axis: the slot's own axis (the key for the X slot, the
 //! value for the Y slot), or whichever of the two runs along that axis. Empty when neither does.
 std::optional<double> plotSlotAlongScreenAxis(const QCPAxis* slotAxis, const QCPAxis* otherAxis,
@@ -391,17 +398,19 @@ QCPAxisRectOps<QCPAxisRect> QCPItemPosition::axisRect() const
 
 QCPAxisRect* QCPItemPosition::axisRectRaw() const
 {
-    return mAxisRect.get();
+    // The object it names, not the live answer: a raw getter hands out the pointer, and what to do
+    // with one that left the plot is the caller's decision.
+    return static_cast<QCPAxisRect*>(mAxisRect.object());
 }
 
 QCPCoordinateSystem* QCPItemPosition::systemRaw() const
 {
-    return mSystem.get();
+    return static_cast<QCPCoordinateSystem*>(mSystem.object());
 }
 
 QCPArea* QCPItemPosition::areaRaw() const
 {
-    return mArea.get();
+    return static_cast<QCPArea*>(mArea.object());
 }
 
 //! Returns the system this position maps plot coordinates through, or null without one.
@@ -462,7 +471,7 @@ bool QCPItemPosition::needsFrame() const
     const auto slot = [this](PositionType type)
     {
         if (type == ptPlotCoords)
-            return !(keyAxisRaw() && valueAxisRaw()) && mSystem;
+            return !(liveKeyAxis() && liveValueAxis()) && mSystem;
         if (type == ptAxisRectRatio)
             return !mAxisRect && mArea && !mArea->ratioTransform().separable();
         return false;
@@ -561,7 +570,7 @@ void QCPItemPosition::setTypeX(QCPItemPosition::PositionType type)
         // warning.
         bool retainPixelPosition = true;
         if ((mPositionTypeX == ptPlotCoords || type == ptPlotCoords) && !mSystem
-            && (!keyAxisRaw() || !valueAxisRaw()))
+            && (!liveKeyAxis() || !liveValueAxis()))
             retainPixelPosition = false;
         const bool areaReady = mArea && !mArea->rect().isEmpty();
         if ((mPositionTypeX == ptAxisRectRatio || type == ptAxisRectRatio
@@ -606,7 +615,7 @@ void QCPItemPosition::setTypeY(QCPItemPosition::PositionType type)
         // warning.
         bool retainPixelPosition = true;
         if ((mPositionTypeY == ptPlotCoords || type == ptPlotCoords) && !mSystem
-            && (!keyAxisRaw() || !valueAxisRaw()))
+            && (!liveKeyAxis() || !liveValueAxis()))
             retainPixelPosition = false;
         const bool areaReady = mArea && !mArea->rect().isEmpty();
         if ((mPositionTypeY == ptAxisRectRatio || type == ptAxisRectRatio
@@ -904,6 +913,9 @@ void QCPItemPosition::setCoords(const QPointF& pos)
 
   \see setPixelPosition
 */
+QCPAxis* QCPItemPosition::liveKeyAxis() const { return liveAxis(keyAxisRaw()); }
+QCPAxis* QCPItemPosition::liveValueAxis() const { return liveAxis(valueAxisRaw()); }
+
 QPointF QCPItemPosition::pixelPosition() const
 {
     if (!mParentPlot) // an item taken out of its plot has no pixels to be at
@@ -913,15 +925,18 @@ QPointF QCPItemPosition::pixelPosition() const
     const bool dataAndRatio = (mPositionTypeX == ptPlotCoords && mPositionTypeY == ptAxisRectRatio)
         || (mPositionTypeX == ptAxisRectRatio && mPositionTypeY == ptPlotCoords);
     QCPAxisRect* const rect = mAxisRect.get(); // not axisRectRaw(): see item.h
-    if (dataAndRatio && !mParentAnchorX && !mParentAnchorY && keyAxisRaw() && valueAxisRaw()
-        && rect)
-        return qcpResolvePosition(qcpMakeFrame(keyAxisRaw(), valueAxisRaw(), rect, rect->rect()),
+    // An axis that left the plot maps nothing any more: a pending free keeps its pointer alive, so
+    // the pair is asked here, and the slots below see what a hard delete would have left them.
+    const QCPAxis* const keyAxis = liveKeyAxis();
+    const QCPAxis* const valueAxis = liveValueAxis();
+    if (dataAndRatio && !mParentAnchorX && !mParentAnchorY && keyAxis && valueAxis && rect)
+        return qcpResolvePosition(qcpMakeFrame(keyAxis, valueAxis, rect, rect->rect()),
                                   asPosition(), false); // a position may ask before it has landed
 
     // An anchored pair of plot coordinates on a frame that has no axis pair is an offset in that
     // frame's data space: the anchor pixel is read back, the offset added, and the result mapped.
     // This is what 2.x does on a linear cartesian frame, and the only reading left on a skewed one.
-    if (mSystem && !keyAxisRaw() && !valueAxisRaw() && mParentAnchorX && mParentAnchorY
+    if (mSystem && !keyAxis && !valueAxis && mParentAnchorX && mParentAnchorY
         && mPositionTypeX == ptPlotCoords && mPositionTypeY == ptPlotCoords)
     {
         const QPointF anchorPixel(mParentAnchorX->pixelPosition().x(),
@@ -945,7 +960,7 @@ QPointF QCPItemPosition::pixelPosition() const
     {
         QCPDrawFrame frame;
         frame.transform
-            = mSystem ? mSystem->transform() : QCPTransform(keyAxisRaw(), valueAxisRaw());
+            = mSystem ? mSystem->transform() : QCPTransform(keyAxis, valueAxis);
         frame.ratio = mArea ? mArea->ratioTransform() : QCPRatioTransform();
         frame.clip = mArea ? QRectF(mArea->rect()) : QRectF();
         // A pixel read never reports: a type transition asks before the position has landed.
@@ -964,10 +979,10 @@ QPointF QCPItemPosition::pixelPosition() const
     // axis every slot stays on the screen axis it names.
     const bool xPlot = mPositionTypeX == ptPlotCoords;
     const bool yPlot = mPositionTypeY == ptPlotCoords;
-    const bool keyVertical = keyAxisRaw() && keyAxisRaw()->orientation() == Qt::Vertical;
+    const bool keyVertical = keyAxis && keyAxis->orientation() == Qt::Vertical;
     const bool crossing = keyVertical && xPlot != yPlot
         && !(xPlot ? mParentAnchorX : mParentAnchorY) // an anchor on the plot slot keeps its axis
-        && (xPlot || (valueAxisRaw() && valueAxisRaw()->orientation() == Qt::Horizontal));
+        && (xPlot || (valueAxis && valueAxis->orientation() == Qt::Horizontal));
 
     // A slot whose axes or area went away answers 0, quietly: a taken or inert item must not report
     // on a pixel read. Drawing reports the missing frame once.
@@ -995,11 +1010,11 @@ QPointF QCPItemPosition::pixelPosition() const
     if (crossing && xPlot)
     {
         result.rx() = otherSlot(mValue, mPositionTypeY, true, mParentAnchorY);
-        result.ry() = plotSlot(keyAxisRaw(), nullptr, mKey, false);
+        result.ry() = plotSlot(keyAxis, nullptr, mKey, false);
     }
     else if (crossing)
     {
-        result.rx() = plotSlot(valueAxisRaw(), nullptr, mValue, true);
+        result.rx() = plotSlot(valueAxis, nullptr, mValue, true);
         result.ry() = otherSlot(mKey, mPositionTypeX, false, mParentAnchorX);
     }
     else
@@ -1008,12 +1023,12 @@ QPointF QCPItemPosition::pixelPosition() const
         // key runs along, the Y slot (the value) on the value axis's. With a vertical key that
         // swaps the screen axes, the same crossing the one-plot-slot branch above resolves.
         if (xPlot)
-            result.rx() = plotSlot(keyVertical ? valueAxisRaw() : keyAxisRaw(), nullptr,
+            result.rx() = plotSlot(keyVertical ? valueAxis : keyAxis, nullptr,
                                    keyVertical ? mValue : mKey, true);
         else
             result.rx() = otherSlot(mKey, mPositionTypeX, true, mParentAnchorX);
         if (yPlot)
-            result.ry() = plotSlot(keyVertical ? keyAxisRaw() : valueAxisRaw(), nullptr,
+            result.ry() = plotSlot(keyVertical ? keyAxis : valueAxis, nullptr,
                                    keyVertical ? mKey : mValue, false);
         else
             result.ry() = otherSlot(mValue, mPositionTypeY, false, mParentAnchorY);
@@ -1128,7 +1143,7 @@ void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
         mParentItem->update();
     // The inverse of the anchored frame above: the pixel read back, the anchor read back, and the
     // difference stored as the offset in data space.
-    if (mSystem && !keyAxisRaw() && !valueAxisRaw() && mParentAnchorX && mParentAnchorY
+    if (mSystem && !liveKeyAxis() && !liveValueAxis() && mParentAnchorX && mParentAnchorY
         && mPositionTypeX == ptPlotCoords && mPositionTypeY == ptPlotCoords)
     {
         const QPointF anchorPixel(mParentAnchorX->pixelPosition().x(),
@@ -1167,7 +1182,7 @@ void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
     }
     // A frame without the 2.x axis pair can place only the anchored pair above. Everything else
     // (a one-sided anchor while a child detaches, say) is inert: a pixel write is not reported.
-    if (mSystem && !keyAxisRaw() && !valueAxisRaw()
+    if (mSystem && !liveKeyAxis() && !liveValueAxis()
         && (mPositionTypeX == ptPlotCoords || mPositionTypeY == ptPlotCoords))
         return;
     // The screen coordinates as asked: a slot's branch may translate the numbers it reads, and the
@@ -1227,10 +1242,11 @@ void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
         }
         case ptPlotCoords:
         {
-            if (keyAxisRaw() && keyAxisRaw()->orientation() == Qt::Horizontal)
-                x = keyAxisRaw()->pixelToCoord(x);
-            else if (valueAxisRaw() && valueAxisRaw()->orientation() == Qt::Horizontal)
-                y = valueAxisRaw()->pixelToCoord(pixelX);
+            if (QCPAxis* const axis = liveKeyAxis(); axis && axis->orientation() == Qt::Horizontal)
+                x = axis->pixelToCoord(x);
+            else if (QCPAxis* const axis = liveValueAxis();
+                     axis && axis->orientation() == Qt::Horizontal)
+                y = axis->pixelToCoord(pixelX);
             else
                 resolvedX = false;
             break;
@@ -1283,10 +1299,11 @@ void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
         }
         case ptPlotCoords:
         {
-            if (keyAxisRaw() && keyAxisRaw()->orientation() == Qt::Vertical)
-                x = keyAxisRaw()->pixelToCoord(pixelY);
-            else if (valueAxisRaw() && valueAxisRaw()->orientation() == Qt::Vertical)
-                y = valueAxisRaw()->pixelToCoord(y);
+            if (QCPAxis* const axis = liveKeyAxis(); axis && axis->orientation() == Qt::Vertical)
+                x = axis->pixelToCoord(pixelY);
+            else if (QCPAxis* const axis = liveValueAxis();
+                     axis && axis->orientation() == Qt::Vertical)
+                y = axis->pixelToCoord(y);
             else
                 resolvedY = false;
             break;
@@ -1709,12 +1726,12 @@ QCPAxisRectOps<QCPAxisRect> QCPItem::clipAxisRect() const
 
 QCPAxisRect* QCPItem::clipAxisRectRaw() const
 {
-    return qobject_cast<QCPAxisRect*>(mClipArea.get());
+    return qobject_cast<QCPAxisRect*>(mClipArea.object());
 }
 
 QCPArea* QCPItem::clipAreaRaw() const
 {
-    return mClipArea.get();
+    return static_cast<QCPArea*>(mClipArea.object());
 }
 
 //! Returns the area this item is clipped to, or null when it clips to nothing but the viewport.
@@ -2229,7 +2246,9 @@ bool QCPItem::hasAnchor(const QString& name) const
 */
 QRect QCPItem::clipRect() const
 {
-    if (mClipToAxisRect && mClipArea)
+    // A clip area that left the plot clips nothing: its rect is no window any more, and what it
+    // held draws as an unclipped item did before the area was freed.
+    if (mClipToAxisRect && mClipArea && !qcp::detail::goingAway(mClipArea.get()))
         return mClipArea.get()->rect();
     if (!mParentPlot) // built but not placed: there is no viewport yet
         return { };

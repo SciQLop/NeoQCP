@@ -1108,6 +1108,8 @@ void TestHandle::aRemovedLayersHandleDetachesNothing()
     const QCPHandle<QCPLayer> main = plot.layer("main");
     QCOMPARE(graph->layer().get(), main.get());
     plot.removeLayer(doomed);
+    runDeferredDeletes(); // the layer leaves at once and is freed after the removal
+    QVERIFY(!doomed);
     gMisuses = 0;
     gWhat.clear();
     gWhere.clear();
@@ -2003,6 +2005,7 @@ void TestHandle::aDeadAxisIsRefusedByTheCacheAndTheBuilder()
     QCPHandle<QCPAxis> value = rect->axis(QCPAxis::atLeft);
     key.remove();
     QVERIFY(!key);
+    runDeferredDeletes(); // the axis leaves at once and is freed after the removal
 
     QVERIFY(!rect->system(key, value));
     QCOMPARE(test_misuse::calls.size(), size_t(1));
@@ -2465,6 +2468,7 @@ void TestHandle::aGetterWhoseTargetWasDeletedChainsIntoOneMisuse()
     QVERIFY(rect);
     rect.remove();
     QVERIFY(!rect);
+    runDeferredDeletes(); // the rect leaves at once and is freed after the removal
     rect.setVisible(false);
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QCOMPARE(test_misuse::calls[0].what,
@@ -2581,6 +2585,7 @@ void TestHandle::removeAxisThroughHandle()
     QCOMPARE(rect->axisCount(QCPAxis::atRight), before + 1);
     axis.remove();
     QVERIFY(!axis);
+    runDeferredDeletes(); // the axis leaves at once and is freed after the removal
     QVERIFY(!tracked);
     QCOMPARE(rect->axisCount(QCPAxis::atRight), before);
     plot.replot();
@@ -2638,8 +2643,9 @@ void TestHandle::removeAxisRectThroughHandle()
 
     rect.remove();
     QVERIFY(!rect);
-    QVERIFY(!axis);
     QVERIFY(!plot.plotLayout()->element(1, 0));
+    runDeferredDeletes(); // the rect leaves at once and is freed after the removal
+    QVERIFY(!axis);
     // The rect takes what is drawn in it, so the graph goes with it.
     runDeferredDeletes(); // the rect let its graph go at once; Qt frees it after the removal
     QVERIFY2(!graph, "the graph outlived the rect it was drawn in");
@@ -2961,6 +2967,10 @@ void TestHandle::thePlotOwnershipTakesHandles()
     const QCPHandle<QCPLayer> extra = plot.layer(QStringLiteral("extra"));
     QVERIFY(extra);
     plot.removeLayer(extra);
+    plot.setCurrentLayer(extra);
+    // The layer is retired, not dead: asking for it is quiet.
+    QCOMPARE(gMisuses, 4);
+    runDeferredDeletes();
     plot.setCurrentLayer(extra);
     QCOMPARE(gMisuses, 5);
 }
@@ -4359,6 +4369,7 @@ void TestHandle::aStoredMemberKeepsItsDeadState()
     area->grid()->setRadialAxis(radial);
     donor->removeRadialAxis(radial);
     QVERIFY(!radial);
+    runDeferredDeletes(); // the axis leaves at once and is freed after the removal
 
     const QCPHandle<QCPPolarGrid> grid = area->grid();
     grid->setRadialAxis(grid->radialAxis());
@@ -4974,7 +4985,11 @@ void TestHandle::aLayoutClearSurvivesASlotThatDeletesThePlot()
 
     plot->plotLayout()->clear();
 
-    QVERIFY2(asked, "the slot never ran while the layout's element was deleted");
+    // The element leaves at once and is freed by the event loop: the slot runs with the clear long
+    // over, and the plot it deletes takes the rest.
+    QVERIFY2(!asked, "the element is freed after the clear, not during it");
+    runDeferredDeletes();
+    QVERIFY2(asked, "the slot never ran for the element the event loop freed");
     QCOMPARE(gMisuses, 0);
 }
 
@@ -4986,8 +5001,8 @@ void TestHandle::aLegendClearSurvivesASlotThatDeletesThePlot()
     plot->addGraph()->setName(QStringLiteral("second row"));
     plot->legend->setVisible(true);
     QCOMPARE(plot->legend->itemCount(), 2);
-    // clearItems() deletes the newest row first: the slot runs while the other row, and its
-    // plottable, are still listed.
+    // The rows leave at once and are freed by the event loop: the slot runs after clearItems(),
+    // with the legend and its plottables still there.
     QCPLegendItem* const first = plot->legend->item(plot->legend->itemCount() - 1).get();
     QVERIFY(first);
     bool asked = false;
@@ -5002,7 +5017,9 @@ void TestHandle::aLegendClearSurvivesASlotThatDeletesThePlot()
 
     plot->legend->clearItems();
 
-    QVERIFY2(asked, "the slot never ran while the legend's first row was deleted");
+    QVERIFY2(!asked, "the row is freed after the clear, not during it");
+    runDeferredDeletes();
+    QVERIFY2(asked, "the slot never ran for the row the event loop freed");
     QCOMPARE(gMisuses, 0);
 }
 
@@ -5027,7 +5044,9 @@ void TestHandle::aLegendRemoveSurvivesASlotThatDeletesTheLegend()
 
     legend->removeItem(QCPHandle<QCPLegendItem>(row));
 
-    QVERIFY2(asked, "the slot never ran while the row was deleted");
+    QVERIFY2(!asked, "the row is freed after the removal, not during it");
+    runDeferredDeletes();
+    QVERIFY2(asked, "the slot never ran for the row the event loop freed");
     QCOMPARE(gMisuses, 0);
 }
 
@@ -5042,8 +5061,8 @@ void TestHandle::aPlottableGroupTeardownSurvivesASlotThatDeletesAMember()
     group->addMember(QCPHandle<QCPGraph>(second));
     QVERIFY(plot->legend->itemCount() >= 1);
     bool asked = false;
-    // The group row is deleted first, and its slot deletes a member the destructor's member loop has
-    // not reached yet: the guarded snapshot is what it walks afterwards.
+    // The group row leaves with it and is freed by the event loop: its slot runs after the member
+    // loop, and the member it deletes has already been detached.
     const QPointer<QCPGraph> firstGuard(first);
     connect(
         plot->legend->item(0).get(), &QObject::destroyed, plot,
@@ -5056,7 +5075,9 @@ void TestHandle::aPlottableGroupTeardownSurvivesASlotThatDeletesAMember()
 
     delete group.get();
 
-    QVERIFY2(asked, "the slot never ran while the group's row was deleted, before its member loop");
+    QVERIFY2(!asked, "the row is freed after the group is gone, not during its teardown");
+    runDeferredDeletes();
+    QVERIFY2(asked, "the slot never ran for the row the event loop freed");
     QCOMPARE(gMisuses, 0);
 }
 

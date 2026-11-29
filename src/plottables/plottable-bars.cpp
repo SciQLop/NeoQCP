@@ -136,6 +136,20 @@ QCPBarsGroup::~QCPBarsGroup()
     clear();
 }
 
+/*! \internal
+
+  Takes the group out of its plot without freeing it: it is marked retired first (a slot the clear
+  runs must find it gone), its members leave it, and it leaves the plot that parented it.
+*/
+std::unique_ptr<QCPBarsGroup> QCPBarsGroup::takeGroup()
+{
+    qcp::detail::markRetired(*this);
+    clear();
+    setParent(nullptr);
+    mParentPlot = nullptr;
+    return std::unique_ptr<QCPBarsGroup>(this);
+}
+
 /*!
   Sets how the spacing between adjacent bars is interpreted. See \ref SpacingType.
 

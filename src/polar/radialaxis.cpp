@@ -380,14 +380,15 @@ QCPPolarAxisRadial::~QCPPolarAxisRadial()
     // scope on it.
     forgetGonePlot();
     const QPointer<QCPPolarArea> area(polarArea());
+    mArea = nullptr;
     if (!area)
         return;
+    // Its row goes before the systems that map through it: axisRemoved() below reaches user slots,
+    // and one of them can delete the plot, whose teardown walks the area's list - a list that must
+    // not answer with this axis any more, or the walk frees it a second time.
+    area->mRadialAxes.removeOne(this);
     // The systems that map through it go while it still exists.
     area->axisRemoved(this);
-    // A slot axisRemoved() ran may have deleted the area, and with it this axis's row: ask the
-    // pointer again, and never the plot.
-    if (area)
-        area->mRadialAxes.removeOne(this);
 }
 
 QCPPolarAxisAngularOps<QCPPolarAxisAngular> QCPPolarAxisRadial::angularAxis() const

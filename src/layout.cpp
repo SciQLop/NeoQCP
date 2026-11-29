@@ -765,10 +765,11 @@ void QCPLayout::simplify() { }
   Removes and deletes the element at the provided \a index. Returns true on success. If \a index is
   invalid or points to an empty cell, returns false.
 
-  This function internally uses \ref takeAt to remove the element from the layout and then deletes
-  the returned element. Note that some layouts don't remove the respective cell right away but leave
-  an empty cell after successful removal of the layout element. To collapse empty cells, use \ref
-  simplify.
+  The element leaves the layout at once and is freed later, like every other removal: a slot it
+  runs finds it gone from the layout, its handle reads GoingAway, and \ref QObject::destroyed fires
+  when the event loop frees it. Note that some layouts don't remove the respective cell right away
+  but leave an empty cell after successful removal of the layout element. To collapse empty cells,
+  use \ref simplify.
 
   \see remove, takeAt
 */
@@ -780,9 +781,20 @@ bool QCPLayout::removeAt(int index)
     if (!element || !release(element))
         return false;
     // A slot the release ran may ask for this removal again: the element is on its way out, and
-    // freeing it again would free it twice (see QCPTeardown). It has left this layout anyway.
-    if (!qcp::detail::goingAway(element))
-        delete element;
+    // handing it over would free it twice (see QCPTeardown). It has left this layout anyway.
+    if (qcp::detail::goingAway(element))
+        return true;
+    // Marked before the hand-over runs its leave path: a slot there must find it gone, not unlisted
+    // but live.
+    qcp::detail::markRetired(*element);
+    const QPointer<QCustomPlot> plot(mParentPlot);
+    // Both answers are taken before the hand-over runs its slots: one there may delete the plot, and
+    // the layout with it, so nothing of this may be read afterwards.
+    const bool ownTeardown = isBeingDestroyed();
+    std::unique_ptr<QCPLayoutElement> taken = handOver(element);
+    // A layout on its way out (its own destructor) takes its elements with it: nothing is left
+    // behind to free later.
+    qcp::detail::retireOrDelete(std::move(taken), ownTeardown ? nullptr : plot.data());
     return true;
 }
 
@@ -816,6 +828,8 @@ bool QCPLayout::remove(const QCPHandle<QCPLayoutElement>& elementHandle)
   Removes and deletes all layout elements in this layout. Finally calls \ref simplify to make sure
   all empty cells are collapsed.
 
+  Every element leaves the layout at once and is freed later, as \ref removeAt does.
+
   \see remove, removeAt
 */
 void QCPLayout::clear()
@@ -837,21 +851,30 @@ void QCPLayout::clear()
     for (int i = elementCount() - 1; i >= 0; --i)
         if (QCPLayoutElement* const element = elementAtRaw(i))
             elements.append(element);
-    // Every element leaves the layout before the first is deleted: a slot a deletion runs finds no
-    // cell it can still take (see qcp::drain). A released element goes to the plot, or nowhere once
-    // the plot is gone, so a slot that deletes the plot frees the rest as its children.
-    qcp::drain(
-        elements,
-        [this, alive](QCPLayoutElement* element)
-        {
-            if (alive)
-                QCP_CHECK(release(element), "the layout cannot remove an element it holds");
-        },
-        [](QCPLayoutElement* element)
-        {
-            if (!qcp::detail::goingAway(element))
-                delete element;
-        });
+    // Every element leaves the layout before the first is handed over: a slot the hand-over runs
+    // finds no cell it can still take. A released element goes to the plot, or nowhere once the
+    // plot is gone, so a slot that deletes the plot frees the rest as its children.
+    for (const QPointer<QCPLayoutElement>& element : std::as_const(elements))
+    {
+        if (!alive)
+            return;
+        if (element)
+            QCP_CHECK(release(element), "the layout cannot remove an element it holds");
+    }
+    for (const QPointer<QCPLayoutElement>& element : std::as_const(elements))
+    {
+        if (!alive)
+            return;
+        if (!element || qcp::detail::goingAway(element.data()))
+            continue;
+        qcp::detail::markRetired(*element);
+        // Both answers are taken before the hand-over runs its slots: one there may delete the plot,
+        // and the layout with it.
+        const bool ownTeardown = isBeingDestroyed();
+        std::unique_ptr<QCPLayoutElement> taken = handOver(element);
+        qcp::detail::retireOrDelete(std::move(taken),
+                                    ownTeardown ? nullptr : plot.data());
+    }
     // A removed element's slot may have deleted the plot, and this layout with it: there is nothing
     // left to tidy. A layout that never had a plot still collapses its empty cells.
     if (alive && (!hadPlot || plot))
@@ -1038,7 +1061,16 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
     // caller free it again (see QCPTeardown).
     if (qcp::detail::goingAway(element))
         return nullptr;
+    return handOver(element);
+}
+
+/* inherits documentation from base class */
+std::unique_ptr<QCPLayoutElement> QCPLayout::handOver(QCPLayoutElement* element)
+{
     element->leaveThePlot();
+    // A slot the leave path ran may have deleted it, and its layout and plot with it.
+    if (qcp::detail::destructorStarted(element))
+        return nullptr;
     element->setParent(nullptr); // the caller owns it: the plot is no longer its parent
     return std::unique_ptr<QCPLayoutElement>(element);
 }

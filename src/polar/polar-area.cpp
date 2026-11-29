@@ -79,13 +79,8 @@ QCPPolarArea::QCPPolarArea(QCustomPlot* parentPlot)
 QCPPolarArea::~QCPPolarArea()
 {
     beginTeardown(this);
-    // Deleted mid-drag (by a rangeChanged slot): give the plot its antialiasing back. Without a
-    // layer, the plot itself is being torn down.
-    if (mParentPlot && layer() && mDragging && mParentPlot->noAntialiasingOnDrag())
-    {
-        mParentPlot->setAntialiasedElements(mAADragBackup);
-        mParentPlot->setNotAntialiasedElements(mNotAADragBackup);
-    }
+    // The drag's antialiasing went back when the area left the plot, or with the plot's own teardown.
+
     // Elements leave the inset layout by emitting, so it goes while the plot still delivers.
     destroyInsetLayout();
 
@@ -210,6 +205,10 @@ QCPPolarAxisRadialOps<QCPPolarAxisRadial> QCPPolarArea::addRadialAxis(
 /*!
   Removes the given radial axis from this area and deletes it. An axis of another area, and one
   this area does not hold, is reported as misuse; nothing is deleted.
+
+  The axis leaves at once and is freed later, like every other removal: a slot it runs finds it
+  gone from the area, its handle reads GoingAway, and \ref QObject::destroyed fires when the event
+  loop frees it.
 */
 void QCPPolarArea::removeRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axisHandle)
 {
@@ -226,20 +225,53 @@ void QCPPolarArea::removeRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axisHan
     removeRadialAxisRaw(target);
 }
 
+/*! \internal
+
+  Takes \a axis out of the area without freeing it: it is marked retired first (a slot the removal
+  runs must find it gone), the systems that map through it go, and it leaves the area and the plot
+  it named. Null if \a axis is not this area's.
+*/
+std::unique_ptr<QCPPolarAxisRadial> QCPPolarArea::takeRadialAxis(QCPPolarAxisRadial* axis)
+{
+    if (!axis || !mRadialAxes.contains(axis))
+        return {};
+    // The systems go while the axis still exists, and a slot a destructor runs may delete the axis
+    // or this area: the guarded pointer is what answers afterwards.
+    const QPointer<QCPPolarAxisRadial> alive(axis);
+    qcp::detail::markRetired(*axis);
+    mRadialAxes.removeOne(axis);
+    axisRemoved(axis);
+    if (!alive || qcp::detail::destructorStarted(axis))
+        return {};
+    axis->setParent(nullptr);
+    axis->mParentPlot = nullptr;
+    axis->mArea = nullptr;
+    return std::unique_ptr<QCPPolarAxisRadial>(axis);
+}
+
 bool QCPPolarArea::removeRadialAxisRaw(QCPPolarAxisRadial* axis)
 {
-    if (mRadialAxes.contains(axis))
+    if (!mRadialAxes.contains(axis))
+    {
+        qDebug() << Q_FUNC_INFO << "Radial axis not in list:" << reinterpret_cast<quintptr>(axis);
+        return false;
+    }
+    // A destructor frees its own parts: the area's teardown, and with it the plot's, is not the
+    // place to queue anything.
+    if (isBeingDestroyed())
     {
         mRadialAxes.removeOne(axis);
         // A slot a destructor ran may have asked for this removal again: the axis is leaving
         // anyway, and deleting it here would free it twice (see QCPTeardown).
-        if (qcp::detail::goingAway(axis))
-            return true;
-        delete axis;
+        if (!qcp::detail::goingAway(axis))
+            delete axis;
         return true;
     }
-    qDebug() << Q_FUNC_INFO << "Radial axis not in list:" << reinterpret_cast<quintptr>(axis);
-    return false;
+    const QPointer<QCustomPlot> plot(mParentPlot);
+    // The take tells the systems, and a slot there may delete the plot: the guard is read after it.
+    std::unique_ptr<QCPPolarAxisRadial> taken = takeRadialAxis(axis);
+    qcp::detail::retireOrDelete(std::move(taken), plot.data());
+    return true;
 }
 
 /*!
@@ -348,6 +380,14 @@ QList<QCPLayerable*> QCPPolarArea::ownedLayerables() const
 /* inherits documentation from base class */
 void QCPPolarArea::leaveThePlot()
 {
+    // A drag that ends because the area leaves gives the plot its antialiasing back. Without a
+    // layer, the plot itself is being torn down.
+    if (mParentPlot && layer() && mDragging && mParentPlot->noAntialiasingOnDrag())
+    {
+        mParentPlot->setAntialiasedElements(mAADragBackup);
+        mParentPlot->setNotAntialiasedElements(mNotAADragBackup);
+        mDragging = false;
+    }
     for (QCPLayerable* part : ownedLayerables())
         if (part)
         {

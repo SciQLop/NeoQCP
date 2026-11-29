@@ -238,7 +238,12 @@ public:
     [[nodiscard]] T* get() const
     {
         requireQObject();
-        return qcp::detail::typedObject<T>(mObject.data());
+        T* const typed = qcp::detail::typedObject<T>(mObject.data());
+        // A live \a T, and nothing else: an object that left the plot, or started its destructor,
+        // answers through no handle any more. It is still there until the event loop frees it,
+        // which is what state() tells apart; a teardown path that must reach it asks object() or
+        // the raw pointer it already held.
+        return typed && !qcp::detail::tearingDown(typed) ? typed : nullptr;
     }
 
     //! The object untyped, as every teardown path reads it: a handle asked about a target that may
@@ -304,7 +309,10 @@ public:
         // the quiet form is the fluent setter (handle-ops.h), which returns the handle without
         // calling. Every other answer is fatal, and never a null pointer to call through: the case
         // is asked below, so the report names what the caller did.
-        if (T* const typed = get())
+        // A dying object answers: teardown code calls through a handle to reach an object that is
+        // going, which is what its setters are for. get(), the live question, says nothing about
+        // it, so the object is named here directly.
+        if (T* const typed = qcp::detail::typedObject<T>(mObject.data()))
             return typed;
         // The object is still there, but no \a T: a destructor of a class derived from \a T has
         // reached a base of it. It is not deleted, it has left its type.
@@ -351,7 +359,12 @@ public:
             qcp::detail::removeObject(*object);
     }
 
-    friend bool operator==(const QCPHandle& a, const QCPHandle& b) { return a.get() == b.get(); }
+    // Identity, not liveness: two handles are equal when they name the same object, whether it is
+    // still in the plot or on its way out. The live question is get()'s, and nullptr's below.
+    friend bool operator==(const QCPHandle& a, const QCPHandle& b)
+    {
+        return a.mObject.data() == b.mObject.data();
+    }
 
     // A handle still compares against nullptr and 0 without ambiguity: these overloads are exact
     // matches and beat the pointer comparison, which needs the handle's pointer conversion.
@@ -367,7 +380,7 @@ public:
         requires std::derived_from<std::remove_cv_t<U>, T>
     friend bool operator==(const QCPHandle& a, U* b)
     {
-        return a.get() == b;
+        return a.mObject.data() == static_cast<const QObject*>(b);
     }
 
 private:

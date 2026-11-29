@@ -256,6 +256,10 @@ private:
     // position. keyAxisRaw and valueAxisRaw are inline; the other three are out of line.
     [[nodiscard]] QCPAxis* keyAxisRaw() const { return mKeyAxis.get(); }
     [[nodiscard]] QCPAxis* valueAxisRaw() const { return mValueAxis.get(); }
+    //! The key axis, unless it left the plot: a removed axis maps nothing, and a position that named
+    //! one names none any more (the same answer a free leaves).
+    [[nodiscard]] QCPAxis* liveKeyAxis() const;
+    [[nodiscard]] QCPAxis* liveValueAxis() const;
     [[nodiscard]] QCPItemAnchor* parentAnchorXRaw() const { return mParentAnchorX; }
     [[nodiscard]] QCPItemAnchor* parentAnchorYRaw() const { return mParentAnchorY; }
     //! The handle of \a anchor, owned by the item the anchor belongs to, not by this position's.

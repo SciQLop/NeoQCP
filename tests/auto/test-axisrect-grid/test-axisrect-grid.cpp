@@ -312,29 +312,45 @@ void TestAxisRectGrid::aDeletedPlotLayoutIsBuiltAgain()
     QVERIFY(mPlot->axisRect(1, 0));
 }
 
-void TestAxisRectGrid::aDestroyedSlotMayDeleteTheDroppedRect()
+void TestAxisRectGrid::aDestroyedSlotFindsTheDroppedRectAlreadyOutOfThePlot()
 {
     mPlot->setAxisRectGrid(2, 1);
     QCPHandle<QCPAxisRect> dropped = mPlot->axisRect(1, 0);
     const QCPHandle<QCPGraph> graph = dropped->add<QCPGraph>(std::vector<double> { 0.0, 1.0 },
                                                              std::vector<double> { 0.0, 1.0 });
     QVERIFY(graph);
-    // The rect itself is dropped inside the call: its destroyed() slot runs while the walk is
-    // still going, and must find the removal of a rect already on its way out quiet.
-    connect(dropped.get(), &QObject::destroyed, mPlot, [dropped]() mutable { dropped.remove(); });
+    // The rect leaves the plot at once and is freed after the call, so its destroyed() slot runs
+    // once the walk is over and the plot holds the new grid: the rect is out of the plot, and the
+    // handle already dead.
+    int reached = 0;
+    int rectsInSlot = 0;
+    bool heldInSlot = true;
+    connect(dropped.get(), &QObject::destroyed, mPlot,
+            [this, &dropped, &reached, &rectsInSlot, &heldInSlot]
+            {
+                ++reached;
+                rectsInSlot = mPlot->axisRectCount();
+                heldInSlot = bool(dropped);
+            });
 
     const int before = gMisuses;
     mPlot->setAxisRectGrid(1, 1);
-    runDeferredDeletes(); // the graph leaves at once and is freed after the dropped rect
 
+    QCOMPARE(reached, 0); // the rect only left, its free has not come yet
+    QCOMPARE(mPlot->axisRectCount(), 1);
+    runDeferredDeletes(); // the rect goes, and its contents leave with it
+    runDeferredDeletes(); // ... and those are freed on the next turn
+
+    QCOMPARE(reached, 1);
+    QCOMPARE(rectsInSlot, 1);
+    QVERIFY(!heldInSlot);
     QVERIFY(!dropped);
     QVERIFY(!graph);
     QCOMPARE(gMisuses, before);
-    QCOMPARE(mPlot->axisRectCount(), 1);
     QVERIFY(mPlot->axisRect(0, 0));
 }
 
-void TestAxisRectGrid::aReentrantCallIsRefused()
+void TestAxisRectGrid::aDestroyedSlotRunsAfterTheCall()
 {
     mPlot->setAxisRectGrid(2, 1);
     const QCPHandle<QCPAxisRect> dropped = mPlot->axisRect(1, 0);
@@ -349,9 +365,14 @@ void TestAxisRectGrid::aReentrantCallIsRefused()
 
     const int before = gMisuses;
     mPlot->setAxisRectGrid(1, 1);
+    QCOMPARE(reentered, 0);
+
+    // The rect is freed after the call, so its slot re-enters a plot that is not changing its grid
+    // any more: a fresh call, not a re-entry the guard has to refuse.
+    runDeferredDeletes();
 
     QCOMPARE(reentered, 1);
-    QCOMPARE(gMisuses, before + 1);
+    QCOMPARE(gMisuses, before);
     QCOMPARE(mPlot->axisRectCount(), 1);
     QVERIFY(mPlot->axisRect(0, 0));
 }
@@ -369,8 +390,11 @@ void TestAxisRectGrid::aDestroyedSlotMayDeleteThePlot()
                 delete plot;
             });
 
-    // The walk must not write into the plot its slot just deleted.
+    // The rect is freed after the call, so the walk is over when the slot runs; the plot the slot
+    // deletes must still come down cleanly with the rect already out of it.
     mPlot->setAxisRectGrid(1, 1);
+    QVERIFY(mPlot);
+    runDeferredDeletes();
 
     QVERIFY(!mPlot);
 }
@@ -706,6 +730,7 @@ void TestAxisRectGrid::aLegendWithNoKeptCellGoesWithItsDroppedRect()
     const int before = gMisuses;
     mPlot->setAxisRectGrid(1, 1);
 
+    runDeferredDeletes(); // the rect and its legend leave at once and are freed after the call
     QVERIFY2(!legend, "the legend outlived the only rect that held it");
     QVERIFY(!mPlot->legend);
     QCOMPARE(gMisuses, before);

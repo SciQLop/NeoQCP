@@ -24,8 +24,8 @@ private slots:
     void aLegendTheUserTookOutStaysOut();
     void aLegendWithNoKeptCellGoesWithItsDroppedRect();
     void aDeletedPlotLayoutIsBuiltAgain();
-    void aDestroyedSlotMayDeleteTheDroppedRect();
-    void aReentrantCallIsRefused();
+    void aDestroyedSlotFindsTheDroppedRectAlreadyOutOfThePlot();
+    void aDestroyedSlotRunsAfterTheCall();
     void aDestroyedSlotMayDeleteThePlot();
     void shareXLinksEachColumn();
     void shareYLinksEachRow();

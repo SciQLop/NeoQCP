@@ -133,7 +133,12 @@ protected:
 private:
     Q_DISABLE_COPY_MOVE(QCPBarsGroup)
 
+    //! Takes the group out of its plot without freeing it: retired, emptied, out of the plot's
+    //! parent. removeObject() retires the result.
+    [[nodiscard]] std::unique_ptr<QCPBarsGroup> takeGroup();
+
     friend class QCPBars;
+    friend void qcp::detail::removeObject(QCPBarsGroup& group); // takeGroup()
 };
 
 class QCP_LIB_DECL QCPBarsData

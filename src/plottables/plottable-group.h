@@ -63,6 +63,11 @@ private:
     //! The live members raw (K8): the classes that read them per legend-row draw build no handles.
     [[nodiscard]] QList<QCPPlottable*> membersRaw() const;
     void detach(QCPPlottable* plottable, bool restoreRow);
+    //! Takes the group out without freeing it: retired, out of the plot's list, out of its row, its
+    //! members detached. removePlottableGroup() retires the result.
+    [[nodiscard]] std::unique_ptr<QCPPlottableGroup> takeGroup();
+    //! The leave path both the destructor and takeGroup() run; it is idempotent.
+    void leaveThePlot();
     void updateLegendRow();
     void memberLeft();
     void markRowDirty();
@@ -77,6 +82,7 @@ private:
 
     friend class QCustomPlot;
     friend class QCPPlottableGroupLegendItem; // reads membersRaw() per legend-row draw
+    friend void qcp::detail::removeObject(QCPPlottableGroup& group); // takeGroup()
 };
 
 /*! \class QCPPlottableGroupLegendItem

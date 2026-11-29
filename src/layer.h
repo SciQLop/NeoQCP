@@ -58,6 +58,12 @@ class QCPTheme;
 class QCPContourOverlay;
 class QCPColormapRenderer;
 struct QCPDrawFrame;
+
+namespace qcp::detail
+{
+//! The one place that lets an element no layout holds leave before a plain delete.
+void removeObject(class QCPLayoutElement& element);
+} // namespace qcp::detail
 struct QCPDrawList;
 struct QCPDrawnView;
 
@@ -376,6 +382,9 @@ protected:
     //! first, then the layer, the mouse grab and the plot link. Nothing signals, so the caller may
     //! keep the object.
     virtual void leaveThePlot();
+    //! Called on the layerable a decoration named as its parent, when that decoration leaves the
+    //! plot: the owner drops what it still names (an axis rect's title). Both are alive here.
+    virtual void decorationLeft([[maybe_unused]] QCPLayerable* decoration) { }
     [[nodiscard]] virtual QCP::Interaction selectionCategory() const;
     [[nodiscard]] virtual QRect clipRect() const;
     virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const = 0;
@@ -437,6 +446,8 @@ private:
     friend class QCPCoordinateSystem; // reads its area's plot raw on the per-frame paths
     friend class QCPContourOverlay; // reads the parent plot raw while recording label tiles
     friend class QCPColormapRenderer; // reads the layer raw when invalidating its map image
+    //! An element no layout holds tells the owner it named as its parent that it left.
+    friend void qcp::detail::removeObject(QCPLayoutElement& element);
     friend QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip);
     friend QCPDrawnView qcpDrawnViewOf(const QCPPlottable& plottable, QRect clip);
 };

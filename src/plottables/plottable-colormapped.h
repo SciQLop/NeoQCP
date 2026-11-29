@@ -37,6 +37,14 @@ public:
         return qcp::makeHandle<qcp::HandleFor<QCPColorScale>>(mColorScale);
     }
 
+    //! The scale this map names, whether it is still in the plot or on its way out: the map's own
+    //! bookkeeping (its row in the scale's user list, a detach as the scale leaves) needs the
+    //! object, and only the live question is get()'s.
+    [[nodiscard]] QCPColorScale* namedColorScale() const
+    {
+        return static_cast<QCPColorScale*>(mColorScale.object());
+    }
+
     // setters:
     Q_SLOT void setDataRange(const QCPRange& dataRange);
     Q_SLOT void setDataScale(const QCPScale& scale);

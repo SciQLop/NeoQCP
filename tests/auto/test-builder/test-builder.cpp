@@ -690,6 +690,7 @@ void TestBuilder::barsHandleGroupsAndStacks()
     auto bar = plot.add<QCPBars>(kKeys, kValues).setBarsGroup(bars);
     QCOMPARE(bar->barsGroup(), bars.get());
     bars.remove();
+    runDeferredDeletes(); // the group leaves at once and is freed after the removal
     bar.setBarsGroup(bars);
     QCOMPARE(gMisuses, 1);
 }

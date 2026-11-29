@@ -2095,7 +2095,8 @@ void QCPAxis::mouseMoveEvent(QMouseEvent* event, const QPointF& startPos)
                 - scale.toScale(target->pixelToCoord(to));
             target->setRange(scale.shifted(mDragStartRange, travelled));
         }
-        if (!alive || !targetAlive)
+        if (!alive || !targetAlive || qcp::detail::goingAway(alive.data())
+            || qcp::detail::goingAway(targetAlive.data()))
             return;
 
         if (mParentPlot->noAntialiasingOnDrag())
@@ -2167,7 +2168,9 @@ void QCPAxis::wheelEvent(QWheelEvent* event)
     target->scaleRange(factor,
                        target->pixelToCoord(
                            pixelOnMoveTarget(orientation() == Qt::Horizontal ? pos.x() : pos.y())));
-    if (alive && targetAlive)
+    // A zoom whose axis left the plot stops here: neither it nor the plot it named is left to replot.
+    if (alive && targetAlive && !qcp::detail::goingAway(alive.data())
+        && !qcp::detail::goingAway(targetAlive.data()))
         mParentPlot->replot(QCustomPlot::rpQueuedReplot);
 }
 

@@ -2,6 +2,7 @@
 #include <QTest>
 #include <QtTest/qtestspontaneevent.h>
 #include "test-qcustomplot.h"
+#include "../retire-helper.h"
 
 void TestQCustomPlot::init()
 {
@@ -888,6 +889,8 @@ void TestQCustomPlot::radialDragSlotDeletingTheAreaIsSafe()
     QVERIFY(mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data())));
   });
   dragRadially(mPlot, area);
+  // The removal takes the area out of the layout at once; its free comes with the event loop.
+  runDeferredDeletes();
   QVERIFY(!area);
 }
 
@@ -913,6 +916,8 @@ void TestQCustomPlot::radialWheelSlotDeletingTheAreaIsSafe()
     QVERIFY(mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data())));
   });
   wheelOnPolar(mPlot, area);
+  // The removal takes the area out of the layout at once; its free comes with the event loop.
+  runDeferredDeletes();
   QVERIFY(!area);
 }
 
@@ -933,6 +938,8 @@ void TestQCustomPlot::angularDragSlotDeletingTheAreaIsSafe()
   sendMouse(mPlot, QEvent::MouseButtonPress, from, Qt::LeftButton);
   sendMouse(mPlot, QEvent::MouseMove, to, Qt::LeftButton);
   sendMouse(mPlot, QEvent::MouseButtonRelease, to, Qt::NoButton);
+  // The removal takes the area out of the layout at once; its free comes with the event loop.
+  runDeferredDeletes();
   QVERIFY(!area);
 }
 
@@ -948,6 +955,8 @@ void TestQCustomPlot::angularWheelSlotDeletingTheAreaIsSafe()
           },
           Qt::SingleShotConnection);
   wheelOnPolar(mPlot, area);
+  // The removal takes the area out of the layout at once; its free comes with the event loop.
+  runDeferredDeletes();
   QVERIFY(!area);
 }
 
@@ -969,6 +978,8 @@ void TestQCustomPlot::radialDragSlotDeletingTheAreaRestoresAntialiasing()
   sendMouse(mPlot, QEvent::MouseMove, polarPoint(area, 0.4), Qt::LeftButton);
   sendMouse(mPlot, QEvent::MouseMove, polarPoint(area, 0.3), Qt::LeftButton);
   sendMouse(mPlot, QEvent::MouseButtonRelease, from, Qt::NoButton);
+  // The removal takes the area out of the layout at once; its free comes with the event loop.
+  runDeferredDeletes();
   QVERIFY(!area);
   QCOMPARE(mPlot->antialiasedElements().toInt(), on.toInt());
   QCOMPARE(mPlot->notAntialiasedElements().toInt(), off.toInt());

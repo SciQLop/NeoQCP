@@ -515,7 +515,10 @@ void TestZoomIndicator::theIndicatorGoesWithItsRect()
     const auto previous = qcp::setMisuseHandler(test_misuse::record);
     test_misuse::calls.clear();
     QVERIFY(cell->layout()->remove(QCPHandle<QCPLayoutElement>(cell.get())));
-    runDeferredDeletes(); // the rect let its indicator go at once; Qt frees it after the removal
+    // The rect left at once and is freed by the event loop; the indicator goes with that free, and
+    // its own deferred delete lands in the round after it.
+    runDeferredDeletes();
+    runDeferredDeletes();
     QVERIFY2(!indicator, "the indicator outlived the rect it is drawn in");
     grid.replot();
     qcp::setMisuseHandler(previous);

@@ -921,6 +921,9 @@ protected:
     //! Moves the layer's children to the layer below (above for the bottom one) and drops every
     //! reference to the layer, without deleting it. Called by removeLayer and ~QCPLayer.
     void unlistLayer(QCPLayer* layer);
+    //! Takes the layer out of the plot without freeing it: retired, unlisted, out of the plot's
+    //! parent. Null if it is not this plot's, or is its last layer. Called by removeLayer.
+    [[nodiscard]] std::unique_ptr<QCPLayer> takeLayer(QCPLayer* layer);
     void createPlotLayout();
     //! A full axis rect the way the constructor makes the default one: four axes on the axes layer,
     //! their grids on the grid layer, the rect on the background layer, themed and with the default

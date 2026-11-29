@@ -1,5 +1,6 @@
 #include "test-misuse.h"
 #include "../misuse-recorder.h"
+#include "../retire-helper.h"
 
 namespace
 {
@@ -468,6 +469,8 @@ void TestMisuse::removingAnAxisMidDeletionKeepsQuiet()
 
     plot.axisRect()->removeAxis(axis);
 
+    // The axis leaves at once and is freed by the event loop: its grid goes with that free.
+    runDeferredDeletes();
     QVERIFY2(ran, "the deletion never reached the slot, so nothing was asked for twice");
     QCOMPARE(test_misuse::calls.size(), size_t(0));
     QCOMPARE(plot.axisRect()->axisCount(QCPAxis::atBottom), 0);
@@ -517,7 +520,9 @@ void TestMisuse::removingARadialAxisMidDeletionKeepsQuiet()
             [&]
             {
                 ran = true;
-                area->removeRadialAxis(QCPHandle<QCPPolarAxisRadial>(axis.get()));
+                // The axis the slot asks for is the one being removed: its handle reads it gone, and
+                // asking again is quiet.
+                area->removeRadialAxis(axis);
             });
 
     area->removeRadialAxis(axis);

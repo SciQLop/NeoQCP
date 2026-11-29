@@ -362,9 +362,9 @@ void TestRetire::aRemoveFromATimerSlotIsSafe()
     QCOMPARE(destroyed.count(), 1);
 }
 
-// A row of a second legend is deleted at once while the subject is removed: its destroyed() runs a
-// slot, and that slot may delete the plot. The removal must not touch the plot afterwards, and must
-// still free its subject.
+// A row of a second legend leaves at once while the subject is removed and is freed by the event
+// loop: its destroyed() runs a slot, and that slot may delete the plot. The removal must not touch
+// the plot afterwards, and must still free its subject.
 void TestRetire::aRemoveThatDeletesThePlotAtALegendRowIsSafe()
 {
     auto ownedPlot = std::make_unique<QCustomPlot>();
@@ -393,9 +393,10 @@ void TestRetire::aRemoveThatDeletesThePlotAtALegendRowIsSafe()
 
     ownedPlot->removeGraph(QCPHandle<QCPGraph>(graph));
 
-    QVERIFY2(deleted, "the row was not deleted during the removal");
-    QVERIFY2(!ownedPlot, "the plot outlived the slot that deleted it");
+    QVERIFY2(!deleted, "the row is freed with the event loop, not during the removal");
     runDeferredDeletes();
+    QVERIFY2(deleted, "the slot did not run for the row the event loop freed");
+    QVERIFY2(!ownedPlot, "the plot outlived the slot that deleted it");
     QVERIFY2(alive.isNull(), "the graph outlived its deferred free");
     QVERIFY2(test_misuse::calls.empty(),
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
@@ -443,9 +444,10 @@ void TestRetire::aRemoveThatDeletesThePlotAtAFirstLegendRowIsSafe()
 
     ownedPlot->removeGraph(QCPHandle<QCPGraph>(graph));
 
-    QVERIFY2(deleted, "no row was deleted during the removal");
-    QVERIFY2(!ownedPlot, "the plot outlived the slot that deleted it");
+    QVERIFY2(!deleted, "no row is freed during the removal");
     runDeferredDeletes();
+    QVERIFY2(deleted, "no row's slot ran while the plot was still there");
+    QVERIFY2(!ownedPlot, "the plot outlived the slot that deleted it");
     QVERIFY2(alive.isNull(), "the graph outlived its deferred free");
     QVERIFY2(test_misuse::calls.empty(),
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
@@ -482,9 +484,11 @@ void TestRetire::aRemoveThatDeletesThePlotAtAnIntervalsLabelLayerIsSafe()
 
     ownedPlot->removePlottable(QCPHandle<QCPPlottable>(intervals));
 
+    // Its label layerable is deleted in the plottable's own destructor, a plain delete: the slot
+    // runs during the removal, before the plot that may go with it.
     QVERIFY2(deleted, "the label layerable was not deleted during the removal");
     QVERIFY2(!ownedPlot, "the plot outlived the slot that deleted it");
-    runDeferredDeletes();
+    runDeferredDeletes(); // the plottable left a plot that was already gone: Qt's queue frees it
     QVERIFY2(alive.isNull(), "the intervals outlived its deferred free");
     QVERIFY2(test_misuse::calls.empty(),
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
@@ -560,21 +564,351 @@ void TestRetire::aZoomIndicatorForgetsARemovedInsetAtOnce()
     const QCPHandle<QCPItemZoomIndicator> indicator
         = area->zoomIndicator(QCPHandle<QCPAxisRect>(inset.get()));
     QVERIFY(indicator);
+    QVERIFY(indicator->inset() == inset);
 
-    // What the layout code will do in the next task: out of the layout now, freed later.
-    std::unique_ptr<QCPLayoutElement> taken
-        = area->insetLayout()->take(QCPHandle<QCPLayoutElement>(inset.get()));
-    QVERIFY(taken);
-    qcp::detail::retire(std::move(taken), &plot);
+    bool ran = false;
+    bool forgottenInSlot = false;
+    connect(plot.xAxis, &QCPAxis::rangeChanged, &plot,
+            [&](const QCPRange&, const QCPRange&)
+            {
+                if (ran)
+                    return;
+                ran = true;
+                inset.remove();
+                forgottenInSlot = !indicator->inset();
+            });
+    plot.xAxis->setRange(-2.9, 3.9);
 
-    indicator->setVisible(false);
-    plot.replot();
-    const QImage control = rendered(plot);
-    indicator->setVisible(true);
-    plot.replot();
-    const QImage after = rendered(plot);
+    QVERIFY(ran);
+    QVERIFY2(forgottenInSlot, "the indicator still names an inset that left the plot");
+    QVERIFY(!indicator->inset());
+}
 
-    QVERIFY2(after == control, "the indicator still draws an inset that left the plot");
+// A slot that removes an axis: the axis leaves the rect at once, its handle reads GoingAway, and
+// the plottable that drew against it follows the axis-removal rule in that same slot. The free
+// waits for the event loop.
+void TestRetire::anAxisRemovedFromASlotIsGoneAtOnce()
+{
+    QCustomPlot plot;
+    QCPAxisRect* const rect = plot.axisRect().get();
+    const QCPHandle<QCPAxis> axis = rect->axis(QCPAxis::atLeft);
+    QVERIFY(axis);
+    const QCPHandle<QCPGraph> graph = plot.addGraph();
+    graph->setValueAxis(axis);
+    QVERIFY(graph->valueAxis() == axis);
+
+    int destroyed = 0;
+    connect(axis.object(), &QObject::destroyed, &plot, [&destroyed] { ++destroyed; });
+    bool ran = false;
+    int axesInSlot = -1;
+    qcp::HandleState stateInSlot = qcp::HandleState::Live;
+    int destroyedInSlot = -1;
+    bool plottableLostAxisInSlot = false;
+    connect(plot.xAxis, &QCPAxis::rangeChanged, &plot,
+            [&](const QCPRange&, const QCPRange&)
+            {
+                if (ran)
+                    return;
+                ran = true;
+                rect->removeAxis(axis);
+                axesInSlot = rect->axisCount(QCPAxis::atLeft);
+                stateInSlot = axis.state();
+                destroyedInSlot = destroyed;
+                plottableLostAxisInSlot = !graph->valueAxis();
+            });
+
+    plot.xAxis->setRange(1, 5);
+
+    QVERIFY(ran);
+    QCOMPARE(axesInSlot, 0);
+    QVERIFY(stateInSlot == qcp::HandleState::GoingAway);
+    QCOMPARE(destroyedInSlot, 0);
+    QVERIFY(plottableLostAxisInSlot);
+    QCOMPARE(destroyed, 0);
+
+    runDeferredDeletes();
+    QCOMPARE(destroyed, 1);
+}
+
+void TestRetire::aLayerRemovedFromASlotIsGoneAtOnce()
+{
+    QCustomPlot plot;
+    const QCPHandle<QCPLayer> layer = plot.addLayer(QStringLiteral("extra"));
+    QVERIFY(layer);
+    const int layersBefore = plot.layerCount();
+
+    int destroyed = 0;
+    connect(layer.object(), &QObject::destroyed, &plot, [&destroyed] { ++destroyed; });
+    bool ran = false;
+    int layersInSlot = -1;
+    qcp::HandleState stateInSlot = qcp::HandleState::Live;
+    int destroyedInSlot = -1;
+    connect(plot.xAxis, &QCPAxis::rangeChanged, &plot,
+            [&](const QCPRange&, const QCPRange&)
+            {
+                if (ran)
+                    return;
+                ran = true;
+                plot.removeLayer(layer);
+                layersInSlot = plot.layerCount();
+                stateInSlot = layer.state();
+                destroyedInSlot = destroyed;
+            });
+
+    plot.xAxis->setRange(1, 5);
+
+    QVERIFY(ran);
+    QCOMPARE(layersInSlot, layersBefore - 1);
+    QVERIFY(stateInSlot == qcp::HandleState::GoingAway);
+    QCOMPARE(destroyedInSlot, 0);
+    QCOMPARE(destroyed, 0);
+
+    runDeferredDeletes();
+    QCOMPARE(destroyed, 1);
+}
+
+void TestRetire::aLegendRowRemovedFromASlotIsGoneAtOnce()
+{
+    QCustomPlot plot;
+    const QCPHandle<QCPGraph> graph = plot.addGraph();
+    const QCPHandle<QCPPlottableLegendItem> row = plot.legend->itemWithPlottable(graph);
+    QVERIFY(row);
+    QCOMPARE(plot.legend->itemCount(), 1);
+
+    int destroyed = 0;
+    connect(row.object(), &QObject::destroyed, &plot, [&destroyed] { ++destroyed; });
+    bool ran = false;
+    int itemsInSlot = -1;
+    qcp::HandleState stateInSlot = qcp::HandleState::Live;
+    int destroyedInSlot = -1;
+    connect(plot.xAxis, &QCPAxis::rangeChanged, &plot,
+            [&](const QCPRange&, const QCPRange&)
+            {
+                if (ran)
+                    return;
+                ran = true;
+                plot.legend->removeItem(row);
+                itemsInSlot = plot.legend->itemCount();
+                stateInSlot = row.state();
+                destroyedInSlot = destroyed;
+            });
+
+    plot.xAxis->setRange(1, 5);
+
+    QVERIFY(ran);
+    QCOMPARE(itemsInSlot, 0);
+    QVERIFY(stateInSlot == qcp::HandleState::GoingAway);
+    QCOMPARE(destroyedInSlot, 0);
+    QCOMPARE(destroyed, 0);
+
+    runDeferredDeletes();
+    QCOMPARE(destroyed, 1);
+}
+
+// Clearing a layout from a slot takes every element out at once and frees them after the call: a
+// slot on the first element's destroyed() deletes the plot, and nothing in clear() reads it after.
+void TestRetire::aLayoutClearFromASlotFreesAfterTheOperation()
+{
+    auto ownedPlot = std::make_unique<QCustomPlot>();
+    QCPAxisRect* const area = ownedPlot->axisRect().get();
+    const QCPHandle<QCPAxisRect> first = area->addInset(QRectF(0.02, 0.02, 0.4, 0.4));
+    const QCPHandle<QCPAxisRect> second = area->addInset(QRectF(0.55, 0.02, 0.4, 0.4));
+    QVERIFY(first && second);
+    const int insetsBefore = area->insetLayout()->elementCount();
+
+    bool clearReturned = false;
+    bool freedDuringTheClear = false;
+    int freed = 0;
+    QObject::connect(
+        first.object(), &QObject::destroyed, ownedPlot.get(),
+        [&clearReturned, &freedDuringTheClear, &freed, &ownedPlot]
+        {
+            ++freed;
+            if (!clearReturned)
+            {
+                freedDuringTheClear = true;
+                return;
+            }
+            ownedPlot.reset(); // the slot deletes the plot
+        },
+        Qt::DirectConnection);
+
+    area->insetLayout()->clear();
+    clearReturned = true;
+
+    QVERIFY2(!freedDuringTheClear, "an inset was freed inside clear()");
+    QCOMPARE(freed, 0);
+    QVERIFY(insetsBefore >= 2);
+    QCOMPARE(area->insetLayout()->elementCount(), 0);
+    QCOMPARE(first.state(), qcp::HandleState::GoingAway);
+    QCOMPARE(second.state(), qcp::HandleState::GoingAway);
+
+    runDeferredDeletes();
+    QVERIFY2(!first, "the inset handle outlived its free");
+    QVERIFY2(!second, "the inset handle outlived its free");
+    QVERIFY2(!ownedPlot, "the plot outlived the slot that deleted it");
+    QCOMPARE(freed, 1);
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// A colour scale of one plot, used by a colour map of another: removing it from a slot of the map's
+// plot detaches the map in that slot, and nothing reads the scale's owner rect after it is gone.
+void TestRetire::aColourScaleOfAnotherPlotRemovedFromASlotIsSafe()
+{
+    QCustomPlot other;
+    auto colorScale = std::unique_ptr<QCPColorScale>(new QCPColorScale(&other));
+    QCPColorScale* const scaleRaw = colorScale.get();
+    QVERIFY(other.plotLayout()->addElement(0, 1, std::move(colorScale)));
+    const QCPHandle<QCPColorScale> scale(scaleRaw);
+
+    QCustomPlot plot;
+    const QCPHandle<QCPColorMap> map = plot.add<QCPColorMap>();
+    map->setColorScale(scale);
+    QVERIFY(map->colorScale() == scale);
+
+    int destroyed = 0;
+    connect(scale.object(), &QObject::destroyed, &other, [&destroyed] { ++destroyed; });
+    bool ran = false;
+    bool detachedInSlot = false;
+    qcp::HandleState stateInSlot = qcp::HandleState::Live;
+    int destroyedInSlot = -1;
+    connect(plot.xAxis, &QCPAxis::rangeChanged, &plot,
+            [&](const QCPRange&, const QCPRange&)
+            {
+                if (ran)
+                    return;
+                ran = true;
+                scale.remove();
+                detachedInSlot = !map->colorScale();
+                stateInSlot = scale.state();
+                destroyedInSlot = destroyed;
+            });
+
+    plot.xAxis->setRange(1, 5);
+
+    QVERIFY(ran);
+    QVERIFY(detachedInSlot);
+    QVERIFY(stateInSlot == qcp::HandleState::GoingAway);
+    QCOMPARE(destroyedInSlot, 0);
+    QCOMPARE(destroyed, 0);
+
+    runDeferredDeletes();
+    QCOMPARE(destroyed, 1);
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// An alignment group member taken out of its layout from a slot leaves the group in that slot, so
+// nothing the group lays out still names it while its free waits for the event loop.
+void TestRetire::anAlignmentGroupMemberRemovedFromASlotIsSafe()
+{
+    QCustomPlot plot;
+    plot.resize(500, 500);
+    QCPAxisRect* const area = plot.axisRect().get();
+    const QCPHandle<QCPAxisRect> first = area->addInset(QRectF(0.02, 0.02, 0.4, 0.4));
+    const QCPHandle<QCPAxisRect> second = area->addInset(QRectF(0.55, 0.02, 0.4, 0.4));
+    QVERIFY(first && second);
+    const QPointer<QCPAlignmentGroup> group
+        = QCPAlignmentGroup::create({ first.as<QCPLayoutElement>(), second.as<QCPLayoutElement>() },
+                                    QCP::msTop | QCP::msBottom);
+    QVERIFY(group);
+    QCOMPARE(group->elements().size(), 2);
+
+    int destroyed = 0;
+    connect(first.object(), &QObject::destroyed, &plot, [&destroyed] { ++destroyed; });
+    bool ran = false;
+    int membersInSlot = -1;
+    qcp::HandleState stateInSlot = qcp::HandleState::Live;
+    int destroyedInSlot = -1;
+    connect(plot.xAxis, &QCPAxis::rangeChanged, &plot,
+            [&](const QCPRange&, const QCPRange&)
+            {
+                if (ran)
+                    return;
+                ran = true;
+                first.remove();
+                membersInSlot = group ? group->elements().size() : -1;
+                stateInSlot = first.state();
+                destroyedInSlot = destroyed;
+            });
+
+    plot.xAxis->setRange(1, 5);
+
+    QVERIFY(ran);
+    QCOMPARE(membersInSlot, 1);
+    QVERIFY(stateInSlot == qcp::HandleState::GoingAway);
+    QCOMPARE(destroyedInSlot, 0);
+
+    runDeferredDeletes();
+    QCOMPARE(destroyed, 1);
+}
+
+// A plottable's removal takes its row from every legend, at once; the rows are freed by the event
+// loop, and a row's destroyed() slot may remove another legend - one the walk has long finished
+// with. The removal must survive it: the walk holds the legends weakly, and none of them is read
+// once a slot has taken it. Whatever order the walk takes, no legend it still names is dangling.
+void TestRetire::aRemoveThatDeletesAnotherLegendFromARowIsSafe()
+{
+    auto ownedPlot = std::make_unique<QCustomPlot>();
+    QCPGraph* const graph = ownedPlot->addGraph();
+    QVERIFY2(graph, "the plot did not take a graph");
+    const QPointer<QCPLegend> mainLegend(ownedPlot->legend.get());
+    QList<QPointer<QCPLegend>> legends;
+    for (int i = 0; i < 3; ++i)
+    {
+        auto legend = std::make_unique<QCPLegend>();
+        QCPLegend* const raw = legend.get();
+        QVERIFY2(ownedPlot->axisRect()->insetLayout()->addElement(
+                     std::move(legend), Qt::AlignLeft | Qt::AlignBottom),
+                 "the plot cannot take another legend");
+        QVERIFY2(raw->addItem(
+                     std::unique_ptr<QCPLegendItem>(new QCPPlottableLegendItem(raw, graph))),
+                 "the extra legend took no row");
+        legends.append(raw);
+    }
+
+    for (const QPointer<QCPLegend>& legend : std::as_const(legends))
+    {
+        QObject::connect(
+            legend->item(0).get(), &QObject::destroyed, ownedPlot.get(),
+            [&legends]
+            {
+                // The walk is over when a row is freed: the slot takes the next legend still in the
+                // layout, and its own rows leave for the event loop to free.
+                for (const QPointer<QCPLegend>& candidate : legends)
+                {
+                    if (!candidate || !candidate->layout())
+                        continue;
+                    QCPHandle<QCPLegend>(candidate.data()).remove();
+                    return;
+                }
+            },
+            Qt::DirectConnection);
+    }
+    const QPointer<QCPGraph> alive(graph);
+
+    ownedPlot->removeGraph(QCPHandle<QCPGraph>(graph));
+
+    // The rows leave the legends during the removal; their free, and the slots it runs, come later.
+    for (const QPointer<QCPLegend>& legend : std::as_const(legends))
+        QVERIFY2(legend && !legend->hasItemWithPlottable(QCPHandle<QCPGraph>(graph)),
+                 "a legend kept the row of the removed graph");
+    QVERIFY2(mainLegend && !mainLegend->hasItemWithPlottable(QCPHandle<QCPGraph>(graph)),
+             "the main legend kept the row of the removed graph");
+    QVERIFY2(ownedPlot, "the plot went with a legend it did not own");
+
+    // Each freed row's slot removes one legend, whose own rows are freed in turn: the cascade takes
+    // a few event loop turns, and it never reaches the plot.
+    for (int round = 0; round < 6; ++round)
+        runDeferredDeletes();
+    for (const QPointer<QCPLegend>& legend : std::as_const(legends))
+        QVERIFY2(legend.isNull(), "a legend the slot removed outlived its free");
+    QVERIFY2(ownedPlot, "the plot went with its deferred deletes");
+    QVERIFY2(mainLegend, "the main legend went with the others");
+    QVERIFY2(alive.isNull(), "the removed graph outlived its deferred free");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
 }
 
 void TestRetire::aPlotDestroyedWithoutAnEventLoopFreesEverything()

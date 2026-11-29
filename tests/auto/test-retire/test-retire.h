@@ -33,6 +33,13 @@ private slots:
     void aFillStopsUsingARemovedGraphAtOnce();
     void aLegendRowLeavesWithItsRemovedSubjectAtOnce();
     void aZoomIndicatorForgetsARemovedInsetAtOnce();
+    void anAxisRemovedFromASlotIsGoneAtOnce();
+    void aLayerRemovedFromASlotIsGoneAtOnce();
+    void aLegendRowRemovedFromASlotIsGoneAtOnce();
+    void aLayoutClearFromASlotFreesAfterTheOperation();
+    void aColourScaleOfAnotherPlotRemovedFromASlotIsSafe();
+    void anAlignmentGroupMemberRemovedFromASlotIsSafe();
+    void aRemoveThatDeletesAnotherLegendFromARowIsSafe();
     void aPlotDestroyedWithoutAnEventLoopFreesEverything();
 };
 
