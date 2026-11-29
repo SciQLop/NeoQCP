@@ -847,4 +847,17 @@ void TestQCPLayout::aLegendTakesNothingButItsRows()
   QCOMPARE(raw->elementCount(), 0);
   QVERIFY2(raw->layer(), "the legend left the plot over the refusal");
   QVERIFY2(raw->parentPlot(), "the legend lost its plot over the refusal");
+
+  // The move form asks the same question: an element this plot already owns is refused, and stays
+  // where it was.
+  auto moving = std::make_unique<QCPTextElement>(mPlot, QStringLiteral("mine"));
+  QCPTextElement* const text = moving.get();
+  QVERIFY(mPlot->plotLayout()->addElement(2, 0, std::move(moving)));
+  gMisuses = 0;
+  QVERIFY2(!raw->addElement(0, 0, QCPHandle<QCPLayoutElement>(text)),
+           "a legend took an element that is not a row, by move");
+  QCOMPARE(gMisuses, 1);
+  QCOMPARE(raw->elementCount(), 0);
+  QCOMPARE(text->layout().get(), static_cast<QCPLayout*>(mPlot->plotLayout()));
+  QCOMPARE(mPlot->plotLayout()->element(2, 0).get(), static_cast<QCPLayoutElement*>(text));
 }

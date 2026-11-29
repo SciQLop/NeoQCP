@@ -288,6 +288,37 @@ void TestQCPLegend::aRowTakenOutOfItsLegendOutlivesIt()
   mPlot->replot(QCustomPlot::rpImmediateRefresh);
 }
 
+// A row taken out of a legend goes back to the plot for a moment, and that step tells the legend its
+// selection changed: a slot there may delete the plot, and the take must survive it.
+void TestQCPLegend::aSelectedLegendRowTakeWhoseSlotDeletesThePlotIsSafe()
+{
+  auto ownedPlot = std::make_unique<QCustomPlot>();
+  QCustomPlot *const plot = ownedPlot.get();
+  plot->legend->setVisible(true);
+  QVERIFY(plot->addGraph());
+  plot->legend->setSelectableParts(QCPLegend::spItems);
+  QCPLegendItem *const row = plot->legend->item(0);
+  row->setSelected(true);
+  QVERIFY(plot->legend->selectedParts().testFlag(QCPLegend::spItems));
+
+  bool deleted = false;
+  QObject::connect(plot->legend.get(), &QCPLegend::selectionChanged, plot, [&deleted, &ownedPlot] {
+    deleted = true;
+    ownedPlot.reset();
+  }, Qt::SingleShotConnection);
+
+  std::unique_ptr<QCPLayoutElement> taken = plot->legend->take(QCPHandle<QCPLayoutElement>(row));
+  QVERIFY2(deleted, "the row's unlisting never reached the selection slot");
+  QVERIFY2(!ownedPlot, "the plot outlived the slot that deleted it");
+  // The row was unparented before the slot ran, so the plot's deletion did not take it: it comes
+  // back to the caller out of every list, and freeing it is the caller's business.
+  QVERIFY2(taken, "the row the take handed back was lost");
+  QVERIFY2(!taken->parentPlot(), "a row handed back still names a plot");
+  QVERIFY2(!taken->layout(), "a row handed back is still in a layout");
+  QVERIFY2(!taken->parent(), "a row handed back is still a child of something");
+  taken.reset();
+}
+
 void TestQCPLegend::aSlotDeletingTheLegendARowJoinsIsSafe()
 {
   mPlot->setAutoAddPlottableToLegend(false);

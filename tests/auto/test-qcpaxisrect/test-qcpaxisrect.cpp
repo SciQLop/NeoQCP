@@ -3111,6 +3111,19 @@ void TestQCPAxisRect::aTitleInALayoutLeavesTheRectsMarginAtOnce()
 
   mPlot->replot();
   QVERIFY2(ar->margins().top() < withTitle, "the margin the title needed went with it");
+
+  // And it is gone for good: a title that left is never reparented to the rect again, nor joined to a
+  // plot again when the rect is.
+  QVERIFY(!ar->titleElement());
+  auto taken = mPlot->plotLayout()->take(QCPHandle<QCPLayoutElement>(ar));
+  QVERIFY(taken);
+  QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::move(taken)));
+  mPlot->replot();
+  QCOMPARE(ar->title(), QString());
+  QVERIFY2(!ar->titleElement(), "a title that left came back with the rect");
+  QVERIFY2(title.object() && title->parent() == nullptr,
+           "a title that left was made a child of the rect again");
+  QVERIFY2(!title->parentPlot(), "a title that left was joined to a plot again");
 }
 
 void TestQCPAxisRect::aTitleAfterAnApplicationFontChangeStaysScaled()

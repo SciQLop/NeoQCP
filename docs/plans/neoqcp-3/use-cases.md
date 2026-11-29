@@ -463,6 +463,8 @@ A title in SQP. `SQP/src/SciQLopPlot.cpp:705-724`
     legendTitle->setLayer(customPlot->legend->layer()); // else the legend background hides it
     customPlot->legend->addElement(0, 0, legendTitle);
 ```
+That pattern is now refused (a legend takes legend rows only, so the title goes through its own
+setter): `customPlot->legend->setTitle("Signals", QCPTextStyle{ QFont("sans", 9, QFont::Bold) });`.
 SQP searches for the legend's slot every time. `SQP/src/SciQLopPlotLegend.cpp:48-56, 72-81`
 ```cpp
 std::pair<QCPLayoutInset*, int> inset_slot(QCPLegend* legend)

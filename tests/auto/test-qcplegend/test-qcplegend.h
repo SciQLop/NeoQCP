@@ -20,6 +20,7 @@ private slots:
   void aRowAddedAsAnElementBelongsToItsNewLegend();
   void aSlotDeletingTheLegendARowJoinsIsSafe();
   void aRowTakenOutOfItsLegendOutlivesIt();
+  void aSelectedLegendRowTakeWhoseSlotDeletesThePlotIsSafe();
   void removingAnItemSignalsTheStretchFactorsOnce();
   void aStretchSlotDeletingTheLegendOnRemovalIsSafe();
   void aRatioOnlyIconIsDrawn();

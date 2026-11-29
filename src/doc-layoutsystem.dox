@@ -78,9 +78,9 @@
   </td></tr></table>
 
   <br><br>
-  <b>Adding custom elements to the legend</b> is quite simple, since the \ref QCPLegend is itself
-  just a subclass of \ref QCPLayoutGrid. So we can manipulate it just like the main plot layout as
-  before:
+  <b>Adding a title to the legend</b> goes through \ref QCPLegend::setTitle. A legend holds its rows
+  and nothing else (a layout element that is not a legend item is refused, as misuse), so its title
+  is not a cell of it: it is the text the legend lays out above its rows, on the legend's layer.
   <table><tr><td>
     \image html layoutsystem-addinglegendtitle.png
   </td><td>

@@ -135,6 +135,10 @@ void QCPItemZoomIndicator::setBrush(const QBrush& brush)
   A rect that is not an inset of this item's own rect, in the same plot, is misuse: one report, and
   the inset stays as it was. The item's own rect is the one it was added to, the area its positions
   and its clip area are measured in.
+
+  A handle whose inset was lost (freed, or freed with the layout that held it) is misuse too, one
+  report, while a handle naming an inset on its way out is ignored quietly: neither names an inset
+  this item can point at, and the second one already reads as gone.
 */
 void QCPItemZoomIndicator::setInset(QCPHandle<QCPAxisRect> inset)
 {

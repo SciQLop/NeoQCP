@@ -777,9 +777,8 @@ bool QCPLayout::removeAt(int index)
 {
     QCP_CHECK_OR_RETURN(index >= 0 && index < elementCount(),
                         "the index is not a cell of this layout", false);
-    // The scope is the plot's, as in clear(): the release, the leave path and the free are one
-    // operation, and a slot any of them runs is delivered when it is over. handOver() opens one too,
-    // for the paths that reach it without this one (takeAt, take); a nested scope delivers nothing.
+    // The scope is the plot's, as in clear() and takeAt(): the release, the leave path and the free
+    // are one operation, and a slot any of them runs is delivered when it is over.
     const QCPEmissionScope scope(mParentPlot);
     QCPLayoutElement* element = elementAtRaw(index);
     if (!element || !release(element))
@@ -1048,8 +1047,19 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
 {
     QCP_CHECK_OR_RETURN(index >= 0 && index < elementCount(),
                         "the index is not a cell of this layout", nullptr);
+    // The plot's scope covers the release as well as the hand-over: a legend's elementLeft() reaches
+    // selectionChanged, and a slot there may delete the plot, this layout and the element a release
+    // just gave back to the plot.
+    const QCPEmissionScope scope(mParentPlot);
+    const QPointer<QCPLayout> alive(this);
     QCPLayoutElement* element = elementAtRaw(index);
-    if (!element || !release(element))
+    if (!element)
+        return nullptr;
+    const QPointer<QCPLayoutElement> taken(element);
+    if (!release(element))
+        return nullptr;
+    // A slot the release ran may have deleted the plot: this layout and the element went with it.
+    if (!alive || !taken)
         return nullptr;
     // A dying element has left this layout, and that is all it needs: handing it out would have the
     // caller free it again (see QCPTeardown).
@@ -1061,13 +1071,10 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
 /* inherits documentation from base class */
 std::unique_ptr<QCPLayoutElement> QCPLayout::handOver(QCPLayoutElement* element)
 {
-    // The plot's scope, opened here because every path shares this function: a take() has none of
-    // its own, and a rect's leave path gives its gesture's antialiasing back through a setter that
-    // delivers on a scope of its own. A slot that deletes the plot must meet a leave path that has
-    // not half run on a freed plot.
-    const QCPEmissionScope scope(mParentPlot);
     // Unparented before the leave path runs, which may run slots: a slot that deletes the plot must
-    // not free the element as its child, half way through the leave.
+    // not free the element as its child, half way through the leave. Every path here comes through
+    // takeAt(), which already holds the plot's scope; the leave path's own setters deliver nothing
+    // before it closes.
     const QPointer<QCPLayoutElement> alive(element);
     element->setParent(nullptr);
     element->leaveThePlot();

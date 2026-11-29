@@ -557,15 +557,9 @@ void MainWindow::genLayoutsystem_AddingLegendTitle()
   customPlot->addGraph()->setName("Torque");
   customPlot->addGraph()->setName("Power");
   customPlot->addGraph()->setName("Efficiency");
-  // create and prepare a text layout element:
-  QCPTextElement *legendTitle = new QCPTextElement(customPlot);
-  legendTitle->setLayer(customPlot->legend->layer()); // place text element on same layer as legend, or it ends up below legend
-  legendTitle->setText("Engine Status");
-  legendTitle->setFont(QFont("sans", 7, QFont::Bold));
-  // then we add it to the QCPLegend (which is a subclass of QCPLayoutGrid):
-  if (customPlot->legend->hasElement(0, 0)) // if top cell isn't empty, insert an empty row at top
-    customPlot->legend->insertRow(0);
-  customPlot->legend->addElement(0, 0, std::unique_ptr<QCPTextElement>(legendTitle)); // place the text element into the empty cell
+  // a legend holds its rows and nothing else: its title has a setter of its own, which lays the text
+  // out above them on the legend's layer
+  customPlot->legend->setTitle("Engine Status", QCPTextStyle{ QFont("sans", 7, QFont::Bold) });
   //! [legendtitle-example]
   
   savePng("layoutsystem-addinglegendtitle.png", 300, 200);
