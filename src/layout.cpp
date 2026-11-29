@@ -1099,13 +1099,11 @@ void QCPLayout::retireElement(QCPLayoutElement* element)
     if (!element || qcp::detail::goingAway(element))
         return;
     // Marked before the hand-over runs its leave path: a slot there must find it gone, not unlisted
-    // but live.
+    // but live. Both answers for the helper are read before it, whose slots may delete the plot and
+    // this layout with it.
     qcp::detail::markRetired(*element);
-    // Both answers are taken before the hand-over runs its slots: one there may delete the plot, and
-    // this layout with it, so nothing of this is read afterwards.
-    const QPointer<QCustomPlot> plot(mParentPlot);
-    const bool ownTeardown = isBeingDestroyed();
-    qcp::detail::retireOrDelete(handOver(element), plot.data(), ownTeardown);
+    qcp::detail::takeAndRetire([this, element] { return handOver(element); }, mParentPlot,
+                               isBeingDestroyed());
 }
 
 /* inherits documentation from base class */

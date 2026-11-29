@@ -269,10 +269,8 @@ bool QCPPolarArea::removeRadialAxisRaw(QCPPolarAxisRadial* axis)
             delete axis;
         return true;
     }
-    const QPointer<QCustomPlot> plot(mParentPlot);
-    // The take tells the systems, and a slot there may delete the plot: the guard is read after it.
-    std::unique_ptr<QCPPolarAxisRadial> taken = takeRadialAxis(axis);
-    qcp::detail::retireOrDelete(std::move(taken), plot.data(), false);
+    // The take tells the systems, and a slot there may delete the plot: takeAndRetire() guards it.
+    qcp::detail::takeAndRetire([this, axis] { return takeRadialAxis(axis); }, mParentPlot);
     return true;
 }
 

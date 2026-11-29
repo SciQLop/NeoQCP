@@ -3,6 +3,7 @@
 
 #include "global.h"
 
+#include <functional>
 #include <memory>
 
 class QObject;
@@ -41,6 +42,14 @@ QCP_LIB_DECL void retireOrDelete(std::unique_ptr<QObject> object, QCustomPlot* p
   retire() completes the job afterwards and may be called after this.
 */
 QCP_LIB_DECL void markRetired(QObject& object);
+
+/*! Retires what \a take hands back, inside \a plot's emission scope: the take/leave rule of every
+  removal in one place. The scope is opened before \a take runs, so a slot any of it runs is
+  delivered when this returns, and \a take must unlist and unparent its object before the first of
+  them; \a plot is guarded here, because such a slot may delete it.
+*/
+QCP_LIB_DECL void takeAndRetire(std::function<std::unique_ptr<QObject>()> take, QCustomPlot* plot,
+                                bool ownerTeardown = false);
 } // namespace qcp::detail
 
 #endif // QCP_RETIRE_H

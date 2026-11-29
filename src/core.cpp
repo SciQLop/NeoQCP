@@ -2397,12 +2397,9 @@ void QCustomPlot::removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group
         return;
     QCP_CHECK_OR_RETURN(mPlottableGroups.contains(target),
                         "the plottable group is not in this plot");
-    const QPointer<QCustomPlot> alive(this);
-    // The scope is the plot's: the take unparents the group and runs its leave path, whose slots
-    // wait for it to close.
-    const QCPEmissionScope scope(this);
-    std::unique_ptr<QCPPlottableGroup> taken = target->takeGroup();
-    qcp::detail::retireOrDelete(std::move(taken), alive.data(), false);
+    // The take unparents the group and runs its leave path; takeAndRetire() guards this plot and
+    // opens the scope those slots wait for.
+    qcp::detail::takeAndRetire([target] { return target->takeGroup(); }, this);
 }
 
 int QCustomPlot::clearPlottables()
@@ -3055,11 +3052,8 @@ void QCustomPlot::removeLayer(const QCPHandle<QCPLayer>& layer)
     QCP_CHECK_OR_RETURN(mLayers.contains(removed), "the layer is not a layer of this plot");
     QCP_CHECK_OR_RETURN(mLayers.size() >= 2, "can't remove the plot's last layer");
 
-    const QPointer<QCustomPlot> alive(this);
-    // The take runs the unlisting, and a slot there may delete the plot: the guard is read after it,
-    // when the QPointer above has had its chance to go empty.
-    std::unique_ptr<QCPLayer> taken = takeLayer(removed);
-    qcp::detail::retireOrDelete(std::move(taken), alive.data(), false);
+    // The take runs the unlisting, and a slot there may delete this plot: takeAndRetire() guards it.
+    qcp::detail::takeAndRetire([this, removed] { return takeLayer(removed); }, this);
 }
 
 /*! \internal
@@ -3072,9 +3066,8 @@ std::unique_ptr<QCPLayer> QCustomPlot::takeLayer(QCPLayer* layer)
 {
     if (!layer || !mLayers.contains(layer) || mLayers.size() < 2)
         return {};
-    // The currentLayerChanged slot waits until the caller has retired this one: it may delete the
-    // plot, and with it every layer.
-    const QCPEmissionScope scope(this);
+    // The caller holds the plot's scope (see takeAndRetire): the currentLayerChanged slot waits until
+    // this layer has been retired.
     qcp::detail::markRetired(*layer);
     unlistLayer(layer);
     layer->setParent(nullptr);
@@ -6461,14 +6454,10 @@ void removeObject(QCPBarsGroup& group)
 {
     if (qcp::detail::goingAway(&group))
         return;
-    // The plot owns no group list, and a group is a child of the plot that built it: the parent
-    // answers which destructor would drain a pending free.
-    const QPointer<QCustomPlot> plot(qobject_cast<QCustomPlot*>(group.parent()));
-    // The scope is the plot's: the take unparents the group and clears it, and every member's
-    // barsGroupChanged waits for this scope to close.
-    const QCPEmissionScope scope(plot.data());
-    std::unique_ptr<QCPBarsGroup> taken = group.takeGroup();
-    retireOrDelete(std::move(taken), plot.data(), false);
+    // The plot owns no group list, and a group is a child of the plot that built it: the parent is
+    // the plot whose scope the clears wait for. The take unparents the group and clears it.
+    qcp::detail::takeAndRetire([&group] { return group.takeGroup(); },
+                               qobject_cast<QCustomPlot*>(group.parent()));
 }
 void removeObject(QCPPlottableGroup& group)
 {
@@ -6477,7 +6466,7 @@ void removeObject(QCPPlottableGroup& group)
     if (QCustomPlot* const plot = group.parentPlot().get())
         plot->removePlottableGroup(QCPHandle<QCPPlottableGroup>(&group));
     else
-        retireOrDelete(group.takeGroup(), nullptr, false);
+        qcp::detail::takeAndRetire([&group] { return group.takeGroup(); }, nullptr);
 }
 
 void removeObject(QCPAxis& axis)

@@ -1180,24 +1180,13 @@ void QCPLegend::noteItemSelection()
 */
 void QCPLegend::removeItem(int index)
 {
-    // The item's leaving may signal selectionChanged before the re-wrap: a slot runs at the end,
-    // and it may delete the plot, this legend with it. The guarded pointer answers after that, not a
-    // member of this object.
-    // "It had a plot" is asked before the dead one is dropped (see QCPLayout::clear).
-    const bool hadPlot = mParentPlot != nullptr;
-    forgetGonePlot();
-    const QPointer<QCustomPlot> plot(mParentPlot);
-    const QCPEmissionScope scope(mParentPlot);
-    QCPLegendItem* const ali = itemRaw(index);
-    if (!ali)
+    QCPLegendItem* const item = itemRaw(index);
+    if (!item)
     {
         qcp::reportMisuse(Q_FUNC_INFO, "no legend item at that index");
         return;
     }
-    const QPointer<QCPLegend> alive(this);
-    bool success = remove(QCPHandle<QCPLayoutElement>(ali));
-    if (success && alive && (!hadPlot || plot))
-        setFillOrder(fillOrder(), true); // gets rid of empty cell by reordering
+    removeItem(QCPHandle<QCPLegendItem>(item));
 }
 
 /*! \overload

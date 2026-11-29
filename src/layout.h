@@ -249,8 +249,9 @@ protected:
     //! between cells goes through here, and takeAt() is the one that gives it away.
     [[nodiscard]] bool release(QCPLayoutElement* element);
     //! Gives \a element away: it leaves the plot (its layer, its groups, its grab) and returns
-    //! unparented. Null when a slot the leave path ran deleted it (see QCPTeardown).
-    [[nodiscard]] std::unique_ptr<QCPLayoutElement> handOver(QCPLayoutElement* element);
+    //! unparented. Null when a slot the leave path ran deleted it (see QCPTeardown). Static: a take
+    //! whose layout a slot deleted with no plot still hands its element over, and reads no member.
+    [[nodiscard]] static std::unique_ptr<QCPLayoutElement> handOver(QCPLayoutElement* element);
     //! Marks \a element retired and hands it over: it is out of the layout and the plot at once,
     //! freed later, or now when this layout tears down (see qcp::detail::retireOrDelete).
     void retireElement(QCPLayoutElement* element);

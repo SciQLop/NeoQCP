@@ -826,14 +826,11 @@ void QCPAxisRect::removeAxis(const QCPHandle<QCPAxis>& axis)
         qcp::reportMisuse(Q_FUNC_INFO, "the axis is not in this axis rect");
         return;
     }
-    const QPointer<QCustomPlot> plot(mParentPlot);
-    // Both answers are taken before the take runs any slot: a slot there may delete the plot, and
-    // the rect with it, so nothing of this may be read afterwards.
-    const bool ownTeardown = isBeingDestroyed();
-    std::unique_ptr<QCPAxis> taken = takeAxis(target);
-    // A rect on its way out (its own destructor, or a plot's) takes its axes with it: nothing is
-    // left behind to free later.
-    qcp::detail::retireOrDelete(std::move(taken), plot.data(), ownTeardown);
+    // A rect on its way out (its own destructor, or a plot's) takes its axes with it, and nothing is
+    // left behind to free later. Both answers are read before the take, whose slots may delete the
+    // plot and this rect.
+    qcp::detail::takeAndRetire([this, target] { return takeAxis(target); }, mParentPlot,
+                               isBeingDestroyed());
 }
 
 /*! \internal
@@ -846,9 +843,8 @@ std::unique_ptr<QCPAxis> QCPAxisRect::takeAxis(QCPAxis* axis)
 {
     if (!axis || !axesRaw().contains(axis))
         return {};
-    // The next axis's offsetChanged waits until the caller has retired this one: a slot may delete
-    // the plot, and with it this rect.
-    const QCPEmissionScope scope(mParentPlot);
+    // The caller holds the plot's scope (see takeAndRetire): the next axis's offsetChanged waits
+    // until this one has been retired.
     qcp::detail::markRetired(*axis);
     QCP_CHECK(unlistAxis(axis), "the axis is not in this axis rect");
     // What ~QCPAxis does for a plain delete, done now: nothing it runs later may reach back into a

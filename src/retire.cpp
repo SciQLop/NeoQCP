@@ -35,3 +35,14 @@ void qcp::detail::retireOrDelete(std::unique_ptr<QObject> object, QCustomPlot* p
     }
     retire(std::move(object), plot);
 }
+
+void qcp::detail::takeAndRetire(std::function<std::unique_ptr<QObject>()> take, QCustomPlot* plot,
+                                bool ownerTeardown)
+{
+    // A slot the take runs may delete the plot: the guard is what answers afterwards.
+    const QPointer<QCustomPlot> alive(plot);
+    const QCPEmissionScope scope(plot);
+    // Alone: the order of a take and a guard read in one expression is not fixed.
+    std::unique_ptr<QObject> taken = take();
+    retireOrDelete(std::move(taken), alive.data(), ownerTeardown);
+}
