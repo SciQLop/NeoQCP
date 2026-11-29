@@ -896,3 +896,226 @@ void TestQCPLayout::anInsetMoveWhoseSlotDeletesThePlotIsSafe()
     QVERIFY2(!ownedPlot, "the plot outlived the slot that deleted it");
   }
 }
+
+// One matrix for every door an element goes through: the trigger is always a selected legend row,
+// whose release emits selectionChanged, and the slot deletes the source layout, the destination, the
+// plot, or moves the released row into a third layout. However the door opens and whatever it reads
+// afterwards, the row is either owned by exactly one layout or freed exactly once.
+void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe_data()
+{
+  QTest::addColumn<QString>("door");
+  QTest::addColumn<bool>("sourcePlotted");
+  QTest::addColumn<bool>("destinationPlotted");
+  QTest::addColumn<QString>("victim");
+
+  const auto row = [](const char *door, bool sourcePlotted, bool destinationPlotted,
+                      const char *victim) {
+    const QString name = QStringLiteral("%1/%2/%3/%4")
+                             .arg(QString::fromLatin1(door),
+                                  sourcePlotted ? QStringLiteral("plotted")
+                                                : QStringLiteral("plotless"),
+                                  destinationPlotted ? QStringLiteral("plotted")
+                                                     : QStringLiteral("plotless"),
+                                  QString::fromLatin1(victim));
+    QTest::newRow(qPrintable(name)) << QString::fromLatin1(door) << sourcePlotted
+                                    << destinationPlotted << QString::fromLatin1(victim);
+  };
+
+  row("grid-add", false, true, "source");
+  row("grid-add", false, true, "plot");
+  row("grid-add", false, false, "destination");
+  row("grid-add", true, true, "adopt");
+  row("grid-add", true, true, "source");
+  row("grid-move", true, true, "source");
+  row("grid-move", true, true, "plot");
+  row("inset-add", false, true, "source");
+  row("inset-add", true, false, "destination");
+  row("inset-add-rect", false, false, "destination");
+  row("inset-move", true, true, "plot");
+  row("inset-move", true, true, "adopt");
+  row("inset-move-rect", true, true, "destination");
+  row("remove-at", false, false, "source");
+  row("remove-at", true, false, "plot");
+  row("remove", false, false, "source");
+  row("take", false, false, "source");
+  row("take", true, false, "plot");
+  row("clear", false, false, "source");
+  row("clear", true, false, "plot");
+}
+
+void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe()
+{
+  QFETCH(QString, door);
+  QFETCH(bool, sourcePlotted);
+  QFETCH(bool, destinationPlotted);
+  QFETCH(QString, victim);
+
+  auto ownedPlot = std::make_unique<QCustomPlot>();
+  QCustomPlot *const plot = ownedPlot.get();
+  QVERIFY(plot->addGraph());
+  QVERIFY(plot->addGraph());
+  QCPGraph *const graph = plot->graph(0);
+  QCPGraph *const other = plot->graph(1);
+  const bool insetDoor = door.startsWith(QStringLiteral("inset"));
+  const bool removalDoor = door == QStringLiteral("remove-at") || door == QStringLiteral("remove")
+      || door == QStringLiteral("take") || door == QStringLiteral("clear");
+
+  auto plotlessLegend = std::make_unique<QCPLegend>();
+  QCPLegend *source = plotlessLegend.get();
+  if (sourcePlotted)
+  {
+    auto legend = std::make_unique<QCPLegend>();
+    source = legend.get();
+    QVERIFY(plot->axisRect()->insetLayout()->addElement(std::move(legend),
+                                                        Qt::AlignLeft | Qt::AlignTop));
+  }
+  QVERIFY(source);
+
+  // The row that moves, and a filler so a re-wrap has something to keep.
+  auto item = std::make_unique<QCPPlottableLegendItem>(source, graph);
+  QCPLegendItem *const row = item.get();
+  QVERIFY(source->addItem(std::move(item)));
+  QVERIFY(source->addItem(std::make_unique<QCPPlottableLegendItem>(source, other)));
+  row->setSelected(true);
+  QVERIFY(source->selectedParts().testFlag(QCPLegend::spItems));
+
+  auto plotlessGrid = std::make_unique<QCPLayoutGrid>();
+  auto plotlessInset = std::make_unique<QCPLayoutInset>();
+  auto third = std::make_unique<QCPLayoutGrid>();
+  QCPLayout *destination = nullptr;
+  if (insetDoor)
+  {
+    if (destinationPlotted)
+    {
+      auto inset = std::make_unique<QCPLayoutInset>();
+      destination = inset.get();
+      QVERIFY(plot->plotLayout()->addElement(1, 0, std::move(inset)));
+    }
+    else
+      destination = plotlessInset.get();
+  }
+  else
+  {
+    if (destinationPlotted)
+    {
+      auto grid = std::make_unique<QCPLayoutGrid>();
+      destination = grid.get();
+      QVERIFY(plot->plotLayout()->addElement(1, 0, std::move(grid)));
+    }
+    else
+      destination = plotlessGrid.get();
+  }
+
+  int destroyed = 0;
+  QObject::connect(row, &QObject::destroyed, [&destroyed] { ++destroyed; });
+
+  bool ran = false;
+  QObject::connect(source, &QCPLegend::selectionChanged, plot,
+                   [&, this]
+                   {
+                     ran = true;
+                     if (victim == QStringLiteral("source"))
+                     {
+                       if (sourcePlotted)
+                         delete source;
+                       else
+                         delete plotlessLegend.release();
+                     }
+                     else if (victim == QStringLiteral("destination"))
+                     {
+                       if (destinationPlotted)
+                         delete destination;
+                       else if (insetDoor)
+                         delete plotlessInset.release();
+                       else
+                         delete plotlessGrid.release();
+                     }
+                     else if (victim == QStringLiteral("plot"))
+                       ownedPlot.reset();
+                     else if (victim == QStringLiteral("adopt"))
+                       third->addElement(0, 0, std::unique_ptr<QCPLayoutElement>(row));
+                     else
+                       QVERIFY(false); // a victim the data has not named
+                   },
+                   Qt::SingleShotConnection);
+
+  // The door: "handedOver" says it gave the row a new home (or gave it back), which every insertion
+  // path can do only while the destination survived; the removal paths always take it out.
+  bool handedOver = false;
+  bool removed = false;
+  std::unique_ptr<QCPLayoutElement> taken;
+  const QPointer<QCPLegend> sourceGuard(source);
+  if (door == QStringLiteral("grid-add"))
+    handedOver
+        = bool(static_cast<QCPLayoutGrid *>(destination)
+                   ->addElement(0, 0, std::unique_ptr<QCPLayoutElement>(row)));
+  else if (door == QStringLiteral("grid-move"))
+    handedOver = bool(static_cast<QCPLayoutGrid *>(destination)
+                          ->addElement(1, 1, QCPHandle<QCPLayoutElement>(row)));
+  else if (door == QStringLiteral("inset-add"))
+    handedOver = bool(static_cast<QCPLayoutInset *>(destination)
+                          ->addElement(std::unique_ptr<QCPLayoutElement>(row), Qt::AlignLeft));
+  else if (door == QStringLiteral("inset-add-rect"))
+    handedOver = bool(static_cast<QCPLayoutInset *>(destination)
+                          ->addElement(std::unique_ptr<QCPLayoutElement>(row),
+                                       QRectF(0.1, 0.1, 0.3, 0.3)));
+  else if (door == QStringLiteral("inset-move"))
+    handedOver = bool(static_cast<QCPLayoutInset *>(destination)
+                          ->addElement(QCPHandle<QCPLayoutElement>(row), Qt::AlignLeft));
+  else if (door == QStringLiteral("inset-move-rect"))
+    handedOver = bool(static_cast<QCPLayoutInset *>(destination)
+                          ->addElement(QCPHandle<QCPLayoutElement>(row), QRectF(0.1, 0.1, 0.3, 0.3)));
+  else if (door == QStringLiteral("remove-at"))
+  {
+    source->removeItem(0);
+    removed = !sourceGuard || !sourceGuard->hasItemWithPlottable(QCPHandle<QCPPlottable>(graph));
+  }
+  else if (door == QStringLiteral("remove"))
+  {
+    source->removeItem(QCPHandle<QCPLegendItem>(row));
+    removed = !sourceGuard || row->layout().object() != static_cast<QCPLayout *>(sourceGuard.data());
+  }
+  else if (door == QStringLiteral("take"))
+  {
+    taken = source->take(QCPHandle<QCPLayoutElement>(row));
+    handedOver = bool(taken);
+  }
+  else if (door == QStringLiteral("clear"))
+  {
+    source->clearItems();
+    removed = !sourceGuard || sourceGuard->itemCount() == 0;
+  }
+  else
+    QVERIFY(false); // a door the data has not named
+
+  QVERIFY2(ran, "the row's release never reached the selection slot");
+  const bool doomedDestination = victim == QStringLiteral("destination")
+      || victim == QStringLiteral("plot");
+  if (door == QStringLiteral("remove-at") || door == QStringLiteral("remove")
+      || door == QStringLiteral("clear"))
+    QVERIFY2(removed, "the removal did not take the row out of the legend it named");
+  else if (door == QStringLiteral("take"))
+    QVERIFY2(handedOver || destroyed == 1,
+             "a take that refused a row the plot freed left it in no list");
+  else
+    QVERIFY2(handedOver == !doomedDestination,
+             "a door did not answer for the layouts a slot deleted");
+  if (taken)
+    taken.reset();
+  runDeferredDeletes();
+  runDeferredDeletes();
+
+  QCOMPARE(gMisuses, 0);
+  QVERIFY2(destroyed <= 1, "the row was freed twice");
+  if (destroyed)
+    return; // freed once, by whoever owned it when its layout went: nothing is left to check
+  const QCPHandle<QCPLayout> owner = row->layout();
+  const bool landed = victim == QStringLiteral("adopt")
+      || (!doomedDestination && victim != QStringLiteral("source"));
+  if (landed)
+    QVERIFY2(owner, "the row ended in no layout and was not freed either");
+  else if (owner)
+    QVERIFY2(owner.object() != static_cast<QCPLayout *>(destination)
+                 || victim == QStringLiteral("source"),
+             "a row the door refused stayed in the layout a slot deleted");
+}

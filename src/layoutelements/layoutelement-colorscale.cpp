@@ -819,8 +819,10 @@ QCPColorScaleAxisRectPrivate::QCPColorScaleAxisRectPrivate(QCPColorScale* parent
     });
     for (QCPAxis::AxisType type : allAxisTypes)
         connect(parentColorScale, &QCPLayerable::layerChanged, axis(type), [this, type](QCPLayer* layer) {
-            if (layer && axis(type)->parentPlot())
-                axis(type)->setLayer(QCPHandle<QCPLayer>(layer));
+            // The axis this rect has for that type: a rect whose private axes are gone names none.
+            const QCPHandle<QCPAxis> target = axis(type);
+            if (layer && target && target->parentPlot())
+                target->setLayer(QCPHandle<QCPLayer>(layer));
         });
 }
 

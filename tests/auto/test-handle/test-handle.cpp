@@ -2123,6 +2123,21 @@ void TestHandle::aHandleSpellsLivenessAndIdentityTheSameWay()
     QVERIFY(graph == raw);
     QVERIFY(!(graph != raw));
     QVERIFY(!graph.names(nullptr));
+
+    // A handle is a key for the object it names, not for its liveness: while the object exists, a
+    // retired handle keeps its hash and stays findable in a set. Once it is freed the handle names
+    // nothing, and no longer finds its entry: a container keyed by handles is emptied before that
+    // free, because a freed handle cannot tell itself from every other freed one.
+    QSet<QCPHandle<QCPGraph>> keys;
+    keys.insert(graph);
+    QVERIFY(keys.contains(graph));
+    QVERIFY(keys.contains(QCPHandle<QCPGraph>(raw)));
+    QCOMPARE(qHash(graph), qHash(QCPHandle<QCPGraph>(raw)));
+    runDeferredDeletes();
+    QVERIFY2(!graph, "the graph outlived its deferred free");
+    QCOMPARE(keys.size(), 1);
+    QVERIFY2(!keys.contains(graph),
+             "a freed object's handle names nothing, so it is no key any more");
 }
 
 void TestHandle::anEmptyLegendIsNotTheDefaultOne()

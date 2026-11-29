@@ -365,7 +365,12 @@ public:
     // One rule per spelling. Liveness: operator bool, get(), operator T*, this comparison and the
     // nullptr ones below, which all answer "names a live T". Identity: object(), names() and
     // operator==(U*), below, which answer "names that object", retired included.
-    friend bool operator==(const QCPHandle& a, const QCPHandle& b) { return a.get() == b.get(); }
+    // Identity, as the pointer overload below: a handle is a key for the object it names, and stays
+    // one while that object is on its way out or gone. Liveness is asked with get() or operator bool.
+    friend bool operator==(const QCPHandle& a, const QCPHandle& b)
+    {
+        return a.mObject.data() == b.mObject.data();
+    }
 
     // A handle still compares against nullptr and 0 without ambiguity: these overloads are exact
     // matches and beat the pointer comparison, which needs the handle's pointer conversion. They
@@ -443,7 +448,9 @@ QList<typename detail::Handled<H>::type*> pointers(const QList<H>& handles)
 template <typename T>
 size_t qHash(const QCPHandle<T>& handle, size_t seed = 0) noexcept
 {
-    return qHash(handle.get(), seed);
+    // The object it names, as operator== compares: a key keeps its hash when the object is retired or
+    // freed, so it is still found in the set that holds it.
+    return qHash(handle.object(), seed);
 }
 
 namespace std
@@ -453,7 +460,8 @@ struct hash<QCPHandle<T>>
 {
     size_t operator()(const QCPHandle<T>& handle) const noexcept
     {
-        return hash<T*> { }(handle.get());
+        // The object it names, as operator== compares, so a key outlives its object's liveness.
+        return hash<const QObject*> { }(handle.object());
     }
 };
 } // namespace std

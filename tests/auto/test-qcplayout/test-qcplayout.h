@@ -32,6 +32,8 @@ private slots:
   void anInsetWhoseLayerNamesAreTakenFallsBackToThePlotLayers();
   void aLegendTakesNothingButItsRows();
   void anInsetMoveWhoseSlotDeletesThePlotIsSafe();
+  void aSlotThatDeletesDuringALayoutHandOverIsSafe();
+  void aSlotThatDeletesDuringALayoutHandOverIsSafe_data();
   
   
 private:

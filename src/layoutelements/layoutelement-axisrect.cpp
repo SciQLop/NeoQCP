@@ -1480,7 +1480,8 @@ void QCPAxisRect::setTitle(const QString& title)
 
 qcp::HandleFor<QCPTextElement> QCPAxisRect::titleElement() const
 {
-    return qcp::HandleFor<QCPTextElement>(mTitle.data());
+    // Built from the title this rect still has: one that left the plot names none, as everywhere else.
+    return qcp::HandleFor<QCPTextElement>(usedTitle());
 }
 
 /*!

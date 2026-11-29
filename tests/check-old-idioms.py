@@ -1418,6 +1418,57 @@ def emission_self_test():
     return failed
 
 
+LEAVE_FUNNEL = "src/layout.cpp"
+LEAVE_ALLOWED = {
+    ("src/layout.cpp", "void QCPLayoutElement::leaveLayoutOf(QCPLayoutElement* element)",
+     "the definition"),
+    ("src/layout.cpp", "leaveLayoutOf(element);", "adoptFromPreviousLayout, the one door"),
+    ("src/layout.cpp", "leaveLayoutOf(this);", "~QCPLayoutElement"),
+    ("src/layoutelements/layoutelement-axisrect.cpp", "leaveLayoutOf(this);", "~QCPAxisRect"),
+}
+LEAVE_SELF_TEST = (
+    ("src/layout.cpp", "    leaveLayoutOf(element);", 0),
+    ("src/layout.cpp", "    leaveLayoutOf(added);", 1),
+    ("src/layout.cpp", "void QCPLayoutElement::leaveLayoutOf(QCPLayoutElement* element)", 0),
+    ("src/layoutelements/layoutelement-axisrect.cpp", "    leaveLayoutOf(this);", 0),
+    ("src/plottables/a.cpp", "    leaveLayoutOf(added);", 1),
+)
+
+
+def leave_findings_of_text(relative, text):
+    allowed = { (file, line) for file, line, _why in LEAVE_ALLOWED }
+    found = []
+    for number, line in enumerate(text.splitlines(), 1):
+        code = line.strip()
+        if "leaveLayoutOf(" not in code or code.startswith(("//", "*", "/*")):
+            continue
+        if (relative, code) in allowed:
+            continue
+        found.append(
+            f"{relative}:{number}: leaveLayoutOf() outside QCPLayout::adoptFromPreviousLayout: "
+            f"an insertion path takes an element in through that one door, which hands it back when "
+            f"a slot the release runs deletes this layout"
+        )
+    return found
+
+
+def leave_findings(root):
+    return [
+        finding
+        for path in sorted((root / "src").rglob("*.cpp"))
+        for finding in leave_findings_of_text(path.relative_to(root).as_posix(), path.read_text())
+    ]
+
+
+def leave_self_test():
+    failed = []
+    for relative, snippet, expected in LEAVE_SELF_TEST:
+        got = len(leave_findings_of_text(relative, snippet))
+        if got != expected:
+            failed.append(f"{relative}: {snippet!r}: expected {expected} finding(s), got {got}")
+    return failed
+
+
 def sources(root):
     for name in ROOTS:
         for path in sorted((root / name).rglob("*")):
@@ -1531,6 +1582,7 @@ def self_test():
     failed += dying_self_test()
     failed += handle_self_test()
     failed += emission_self_test()
+    failed += leave_self_test()
     print("\n".join(failed))
     checks = (
         len(SELF_TEST)
@@ -1541,6 +1593,7 @@ def self_test():
         + DYING_STRUCTURE_CHECKS
         + len(HANDLE_SELF_TEST)
         + len(EMISSION_SELF_TEST)
+        + len(LEAVE_SELF_TEST)
         + 2
     )
     print(f"{len(failed)} of {checks} self-test line(s) wrong")
@@ -1603,7 +1656,10 @@ def main(argv):
     emissions = emission_findings(root)
     print("\n".join(emissions))
     print(f"{len(emissions)} setter(s) that deliver without an emission scope")
-    return 1 if found or teardown or dying or parts or handles or emissions else 0
+    leaves = leave_findings(root)
+    print("\n".join(leaves))
+    print(f"{len(leaves)} insertion path(s) that release an element outside the one door")
+    return 1 if found or teardown or dying or parts or handles or emissions or leaves else 0
 
 
 if __name__ == "__main__":
