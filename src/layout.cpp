@@ -1051,20 +1051,24 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
     // selectionChanged, and a slot there may delete the plot, this layout and the element a release
     // just gave back to the plot.
     const QCPEmissionScope scope(mParentPlot);
-    const QPointer<QCPLayout> alive(this);
     QCPLayoutElement* element = elementAtRaw(index);
     if (!element)
         return nullptr;
     const QPointer<QCPLayoutElement> taken(element);
     if (!release(element))
         return nullptr;
-    // A slot the release ran may have deleted the plot: this layout and the element went with it.
-    if (!alive || !taken)
+    // A slot the release ran took the element with it: the plot it was given back to freed it as its
+    // child.
+    if (!taken)
         return nullptr;
     // A dying element has left this layout, and that is all it needs: handing it out would have the
     // caller free it again (see QCPTeardown).
     if (qcp::detail::goingAway(element))
         return nullptr;
+    // A slot the release ran may also have freed this layout: a layout with no plot queues nothing,
+    // so its slot runs inside the release. It let the element go before that (release() unparents it
+    // first), so the element is nobody's and is still the caller's to keep: it is handed over all the
+    // same, and nothing of this layout is read below.
     return handOver(element);
 }
 
@@ -1072,9 +1076,9 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
 std::unique_ptr<QCPLayoutElement> QCPLayout::handOver(QCPLayoutElement* element)
 {
     // Unparented before the leave path runs, which may run slots: a slot that deletes the plot must
-    // not free the element as its child, half way through the leave. Every path here comes through
-    // takeAt(), which already holds the plot's scope; the leave path's own setters deliver nothing
-    // before it closes.
+    // not free the element as its child, half way through the leave. Every caller holds the plot's
+    // scope: takeAt(), and removeAt()/clear() through retireElement(); the leave path's own setters
+    // deliver nothing before it closes.
     const QPointer<QCPLayoutElement> alive(element);
     element->setParent(nullptr);
     element->leaveThePlot();

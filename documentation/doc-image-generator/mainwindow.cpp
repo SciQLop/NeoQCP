@@ -559,7 +559,7 @@ void MainWindow::genLayoutsystem_AddingLegendTitle()
   customPlot->addGraph()->setName("Efficiency");
   // a legend holds its rows and nothing else: its title has a setter of its own, which lays the text
   // out above them on the legend's layer
-  customPlot->legend->setTitle("Engine Status", QCPTextStyle{ QFont("sans", 7, QFont::Bold) });
+  customPlot->legend->setTitle("Engine Status", { .font = QFont("sans", 7, QFont::Bold) });
   //! [legendtitle-example]
   
   savePng("layoutsystem-addinglegendtitle.png", 300, 200);

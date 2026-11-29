@@ -319,6 +319,41 @@ void TestQCPLegend::aSelectedLegendRowTakeWhoseSlotDeletesThePlotIsSafe()
   taken.reset();
 }
 
+// A legend out of its plot has no plot to queue its emissions on: the slot a release runs runs at
+// once, deletes the legend, and the row it had already let go is the caller's. Nothing is lost.
+void TestQCPLegend::aPlotlessLegendTakeWhoseSlotDeletesTheLegendHandsTheRowOver()
+{
+  auto ownedPlot = std::make_unique<QCustomPlot>();
+  QVERIFY(ownedPlot->addGraph());
+  QCPGraph *const graph = ownedPlot->graph(0);
+  QVERIFY(graph);
+
+  QPointer<QCPLegend> legend = new QCPLegend; // no plot, and none is ever given to it
+  QPointer<QCPLegendItem> row = new QCPPlottableLegendItem(legend.data(), graph);
+  QVERIFY(legend->addItem(std::unique_ptr<QCPLegendItem>(row.data())));
+  QVERIFY(!legend->parentPlot());
+  row->setSelected(true); // the legend notices: its remembered parts now say spItems
+  QVERIFY(legend->selectedParts().testFlag(QCPLegend::spItems));
+
+  bool deleted = false;
+  QObject::connect(legend.data(), &QCPLegend::selectionChanged, legend.data(), [&deleted, &legend] {
+    deleted = true;
+    delete legend.data(); // no plot, no scope: the slot runs inside the release, and may delete the legend
+  }, Qt::SingleShotConnection);
+
+  std::unique_ptr<QCPLayoutElement> handed = legend->take(QCPHandle<QCPLayoutElement>(row.data()));
+  QVERIFY2(deleted, "the row's unlisting never reached the selection slot");
+  QVERIFY2(legend.isNull(), "the legend outlived the slot that deleted it");
+  // The row was unparented before the slot ran, and it is the caller's now: a take that returned
+  // nothing here would leave it in no list and free it nowhere.
+  QVERIFY2(handed, "the row a plotless take let go was lost");
+  QVERIFY2(handed.get() == static_cast<QCPLayoutElement *>(row.data()), "the take handed something else over");
+  QVERIFY2(!handed->parent(), "a row handed back is still a child of something");
+  // The caller holds it: dropping it frees it. A take that lost it would leave it alive forever.
+  handed.reset();
+  QVERIFY2(row.isNull(), "the row handed over outlived the caller's hold on it");
+}
+
 void TestQCPLegend::aSlotDeletingTheLegendARowJoinsIsSafe()
 {
   mPlot->setAutoAddPlottableToLegend(false);

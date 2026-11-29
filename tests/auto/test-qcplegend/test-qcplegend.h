@@ -21,6 +21,7 @@ private slots:
   void aSlotDeletingTheLegendARowJoinsIsSafe();
   void aRowTakenOutOfItsLegendOutlivesIt();
   void aSelectedLegendRowTakeWhoseSlotDeletesThePlotIsSafe();
+  void aPlotlessLegendTakeWhoseSlotDeletesTheLegendHandsTheRowOver();
   void removingAnItemSignalsTheStretchFactorsOnce();
   void aStretchSlotDeletingTheLegendOnRemovalIsSafe();
   void aRatioOnlyIconIsDrawn();
