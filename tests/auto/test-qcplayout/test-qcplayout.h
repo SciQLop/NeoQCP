@@ -31,6 +31,7 @@ private slots:
   void aRectWithAnInsetJoinsAPlotlessGrid();
   void anInsetWhoseLayerNamesAreTakenFallsBackToThePlotLayers();
   void aLegendTakesNothingButItsRows();
+  void anInsetMoveWhoseSlotDeletesThePlotIsSafe();
   
   
 private:

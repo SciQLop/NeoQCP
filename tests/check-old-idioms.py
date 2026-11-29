@@ -1418,46 +1418,6 @@ def emission_self_test():
     return failed
 
 
-RETIRE_HELPER = "src/retire.cpp"
-
-RETIRE_SELF_TEST = (
-    ("qcp::detail::retireOrDelete(std::move(taken), plot, false);", 1),
-    ("qcp::detail::takeAndRetire([&] { return take(); }, plot);", 0),
-    ("// qcp::detail::retireOrDelete is the helper's own call", 0),
-)
-
-
-def retire_findings_of_text(relative, text):
-    if relative == RETIRE_HELPER:
-        return []
-    found = []
-    for number, line in enumerate(mask(text).splitlines(), 1):
-        if "retireOrDelete(" in line:
-            found.append(
-                f"{relative}:{number}: retireOrDelete() outside {RETIRE_HELPER}: a removal calls "
-                f"takeAndRetire(), which owns the scope, the guards and the free"
-            )
-    return found
-
-
-def retire_findings(root):
-    found = []
-    for path in sorted((root / "src").rglob("*.cpp")):
-        found += retire_findings_of_text(path.relative_to(root).as_posix(), path.read_text())
-    return found
-
-
-def retire_self_test():
-    failed = []
-    for snippet, expected in RETIRE_SELF_TEST:
-        got = len(retire_findings_of_text("src/plottables/a.cpp", snippet))
-        if got != expected:
-            failed.append(
-                f"{snippet.splitlines()[0]!r}: expected {expected} finding(s), got {got}"
-            )
-    return failed
-
-
 def sources(root):
     for name in ROOTS:
         for path in sorted((root / name).rglob("*")):
@@ -1571,7 +1531,6 @@ def self_test():
     failed += dying_self_test()
     failed += handle_self_test()
     failed += emission_self_test()
-    failed += retire_self_test()
     print("\n".join(failed))
     checks = (
         len(SELF_TEST)
@@ -1582,7 +1541,6 @@ def self_test():
         + DYING_STRUCTURE_CHECKS
         + len(HANDLE_SELF_TEST)
         + len(EMISSION_SELF_TEST)
-        + len(RETIRE_SELF_TEST)
         + 2
     )
     print(f"{len(failed)} of {checks} self-test line(s) wrong")
@@ -1645,10 +1603,7 @@ def main(argv):
     emissions = emission_findings(root)
     print("\n".join(emissions))
     print(f"{len(emissions)} setter(s) that deliver without an emission scope")
-    retires = retire_findings(root)
-    print("\n".join(retires))
-    print(f"{len(retires)} hand-written retire in src")
-    return 1 if found or teardown or dying or parts or handles or emissions or retires else 0
+    return 1 if found or teardown or dying or parts or handles or emissions else 0
 
 
 if __name__ == "__main__":

@@ -1054,3 +1054,34 @@ void TestRetire::aPlotDestroyedWithoutAnEventLoopFreesEverything()
     QCOMPARE(keptDestroyed.count(), 1);
     QCOMPARE(itemDestroyed.count(), 1);
 }
+
+// The takes used to retire after their scope had closed; they now retire inside it, as the rule says.
+// A slot the take delivers may therefore delete the plot, whose own drain frees what was retired
+// during it: the axis dies once, and never after the plot's last drain.
+void TestRetire::anAxisRemovalWhoseSlotDeletesThePlotFreesTheAxisOnce()
+{
+  auto ownedPlot = std::make_unique<QCustomPlot>();
+  QCPAxisRect *const rect = ownedPlot->axisRect();
+  QVERIFY(rect->addAxis(QCPAxis::atBottom));
+  QVERIFY(rect->addAxis(QCPAxis::atBottom));
+  // The rect's first axis on a side hands its offset to the one after it: that write is the signal
+  // the slot below hears, and it runs while the axis is already out of the rect.
+  const QCPHandle<QCPAxis> removed = rect->axis(QCPAxis::atBottom, 0);
+  QVERIFY(removed);
+  QCPAxis *const next = rect->axis(QCPAxis::atBottom, 1).get();
+  QVERIFY(next);
+  removed->setOffset(7); // the axis after it takes the offset over, which is the signal the slot hears
+
+  int destroyed = 0;
+  QObject::connect(removed.object(), &QObject::destroyed, [&destroyed] { ++destroyed; });
+  QObject::connect(next, &QCPAxis::offsetChanged, ownedPlot.get(), [&ownedPlot] { ownedPlot.reset(); });
+
+  rect->removeAxis(removed);
+  QVERIFY2(!ownedPlot, "the slot never deleted the plot");
+  // Freed once: the plot's own teardown takes the axis with the rect, and the retire that follows
+  // finds nothing left to queue.
+  QCOMPARE(destroyed, 1);
+  runDeferredDeletes();
+  QCOMPARE(destroyed, 1);
+  QVERIFY(!removed);
+}

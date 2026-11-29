@@ -45,6 +45,7 @@ private slots:
     void aRemovedLegendStopsBeingThePlotsLegendAtOnce();
     void aPlotlessLayoutRemovalWaitsForTheEventLoop();
     void aPlotlessBarsGroupRemovalWaitsForTheEventLoop();
+    void anAxisRemovalWhoseSlotDeletesThePlotFreesTheAxisOnce();
     void aPlotDestroyedWithoutAnEventLoopFreesEverything();
 };
 

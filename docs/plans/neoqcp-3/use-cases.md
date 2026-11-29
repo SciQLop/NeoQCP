@@ -453,18 +453,15 @@ A title in SQP. `SQP/src/SciQLopPlot.cpp:705-724`
 
 **Frequency.** `legend->`: 35 in docs, 32 in examples. SQP: 217 mentions of "legend". `SciQLopPlotLegend.cpp` reaches the inset slot 4 times.
 
-**Excerpt.** `NQ/docs/snippets/layout.cpp:46-52`
+**Excerpt.** `NQ/docs/snippets/layout.cpp:86-89` (`layout_legend_inside`)
 ```cpp
     customPlot->legend->setVisible(true);
-    customPlot->axisRect()->insetLayout()->setInsetAlignment(0, Qt::AlignBottom | Qt::AlignLeft);
+    ax->insetLayout()->setInsetAlignment(customPlot->legend, Qt::AlignBottom | Qt::AlignLeft);
 
-    customPlot->legend->insertRow(0);
-    auto* legendTitle = new QCPTextElement(customPlot, "Signals", QFont("sans", 9, QFont::Bold));
-    legendTitle->setLayer(customPlot->legend->layer()); // else the legend background hides it
-    customPlot->legend->addElement(0, 0, legendTitle);
+    customPlot->legend->setTitle("Signals", { .font = QFont("sans", 9, QFont::Bold) });
 ```
-That pattern is now refused (a legend takes legend rows only, so the title goes through its own
-setter): `customPlot->legend->setTitle("Signals", { .font = QFont("sans", 9, QFont::Bold) });`.
+A legend takes legend rows only: a title added as a row is refused, and the text goes through
+`setTitle`, which lays it out above the rows on the legend's layer.
 SQP searches for the legend's slot every time. `SQP/src/SciQLopPlotLegend.cpp:48-56, 72-81`
 ```cpp
 std::pair<QCPLayoutInset*, int> inset_slot(QCPLegend* legend)

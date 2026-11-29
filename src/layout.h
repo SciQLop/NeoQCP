@@ -253,8 +253,11 @@ protected:
     //! whose layout a slot deleted with no plot still hands its element over, and reads no member.
     [[nodiscard]] static std::unique_ptr<QCPLayoutElement> handOver(QCPLayoutElement* element);
     //! Marks \a element retired and hands it over: it is out of the layout and the plot at once,
-    //! freed later, or now when this layout tears down (see qcp::detail::retireOrDelete).
+    //! freed later, or now when this layout tears down (see qcp::detail::takeAndRetire).
     void retireElement(QCPLayoutElement* element);
+    //! The same for an element release() let go when a slot of it deleted this layout: no member of
+    //! this object is read, and the element is retired into nothing but the event loop.
+    static void retireReleased(QCPLayoutElement* element);
     //! Called once \a element has left this layout, whether it was deleted or handed over: a
     //! subclass keeps its own bookkeeping here (a legend rewraps its selection).
     virtual void elementLeft([[maybe_unused]] QCPLayoutElement* element) { }

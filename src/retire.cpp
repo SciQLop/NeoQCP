@@ -23,8 +23,11 @@ void qcp::detail::retire(std::unique_ptr<QObject> object, QCustomPlot* plot)
     object.release()->deleteLater();
 }
 
-void qcp::detail::retireOrDelete(std::unique_ptr<QObject> object, QCustomPlot* plot,
-                                 bool ownerTeardown)
+namespace
+{
+//! Frees \a object now when nothing may queue it (ruling 1: its own owner is tearing down, or the
+//! plot has run its last drain), and retires it otherwise, with a null \a plot included.
+void retireOrDelete(std::unique_ptr<QObject> object, QCustomPlot* plot, bool ownerTeardown)
 {
     if (!object)
         return;
@@ -33,8 +36,9 @@ void qcp::detail::retireOrDelete(std::unique_ptr<QObject> object, QCustomPlot* p
         object.reset();
         return;
     }
-    retire(std::move(object), plot);
+    qcp::detail::retire(std::move(object), plot);
 }
+} // namespace
 
 void qcp::detail::takeAndRetire(std::function<std::unique_ptr<QObject>()> take, QCustomPlot* plot,
                                 bool ownerTeardown)

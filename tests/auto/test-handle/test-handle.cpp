@@ -4526,7 +4526,11 @@ void TestHandle::aClearedMemberReadsUnset()
     QCustomPlot plot;
     plot.setAutoAddPlottableToLegend(false);
     // Every clearing setter below runs after the object it clears was freed, not only retired: the
-    // handle names the null a setter hands, and the member reads unset rather than dead.
+    // handle names the null a setter hands, and the member reads unset rather than dead. Four of the
+    // members are already unset by the removal itself (a data plottable, a system, a key axis, a
+    // colour scale detach and clear the member as they go), so those cases pin the answer, not the
+    // dead-member read: the clip area, the position's area, the radial axis and the zoom indicator's
+    // inset keep naming the freed object until the setter clears them.
     const QCPHandle<QCPGraph> graph = plot.add<QCPGraph>();
     const QCPHandle<QCPErrorBars> bars = plot.add<QCPErrorBars>();
     bars->setDataPlottable(graph);

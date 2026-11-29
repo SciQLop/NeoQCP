@@ -861,3 +861,38 @@ void TestQCPLayout::aLegendTakesNothingButItsRows()
   QCOMPARE(text->layout().get(), static_cast<QCPLayout*>(mPlot->plotLayout()));
   QCOMPARE(mPlot->plotLayout()->element(2, 0).get(), static_cast<QCPLayoutElement*>(text));
 }
+
+// Moving a selected legend row into an inset runs the legend's selection slot while the move is half
+// done: the release that takes the row out of the legend is what tells it. A slot that deletes the
+// plot must not leave the move writing into a freed inset.
+void TestQCPLayout::anInsetMoveWhoseSlotDeletesThePlotIsSafe()
+{
+  const QList<bool> byRect { false, true };
+  for (bool byRect : byRect)
+  {
+    auto ownedPlot = std::make_unique<QCustomPlot>();
+    QCustomPlot *const plot = ownedPlot.get();
+    QVERIFY(plot->addGraph());
+    plot->legend->setVisible(true);
+    plot->legend->setSelectableParts(QCPLegend::spItems);
+    QCPLegendItem *const row = plot->legend->item(0);
+    QVERIFY(row);
+    row->setSelected(true);
+    QVERIFY(plot->legend->selectedParts().testFlag(QCPLegend::spItems));
+
+    bool deleted = false;
+    QObject::connect(plot->legend.get(), &QCPLegend::selectionChanged, plot, [&deleted, &ownedPlot] {
+      deleted = true;
+      ownedPlot.reset();
+    }, Qt::SingleShotConnection);
+
+    QCPLayoutInset *const inset = plot->axisRect()->insetLayout();
+    const QCPHandle<QCPLayoutElement> moved(row);
+    if (byRect)
+      QVERIFY(!inset->addElement(moved, QRectF(0.1, 0.1, 0.3, 0.3)).get());
+    else
+      QVERIFY(!inset->addElement(moved, Qt::AlignLeft | Qt::AlignTop).get());
+    QVERIFY2(deleted, "the row's unlisting never reached the selection slot");
+    QVERIFY2(!ownedPlot, "the plot outlived the slot that deleted it");
+  }
+}

@@ -25,17 +25,6 @@ namespace qcp::detail
 */
 QCP_LIB_DECL void retire(std::unique_ptr<QObject> object, QCustomPlot* plot);
 
-/*! Frees \a object now when nothing may queue it, and retires it otherwise.
-
-  Ruling 1 is the only case that frees at once: \a ownerTeardown says the caller is inside its own
-  destructor, and a \a plot that has started its destructor has run its last drain, so anything
-  queued after it would outlive the list that remembers it. Every other case is retire()'s, \a plot
-  included when it is null: Qt's own deleteLater frees the object then, and a removal must never
-  free inside the operation (see retire()).
-*/
-QCP_LIB_DECL void retireOrDelete(std::unique_ptr<QObject> object, QCustomPlot* plot,
-                                 bool ownerTeardown);
-
 /*! Marks \a object retired before its leave path runs, without blocking its signals or queueing its
   free: a removal calls this first, because the leave path runs slots (a destroyed() listener on
   something the object owns) and they must find it gone from its owner, not unlisted but live.

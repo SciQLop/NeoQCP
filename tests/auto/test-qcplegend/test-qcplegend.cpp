@@ -1,5 +1,7 @@
 #include "test-qcplegend.h"
 
+#include "../retire-helper.h"
+
 namespace {
 using namespace QCP::Literals;
 
@@ -349,9 +351,69 @@ void TestQCPLegend::aPlotlessLegendTakeWhoseSlotDeletesTheLegendHandsTheRowOver(
   QVERIFY2(handed, "the row a plotless take let go was lost");
   QVERIFY2(handed.get() == static_cast<QCPLayoutElement *>(row.data()), "the take handed something else over");
   QVERIFY2(!handed->parent(), "a row handed back is still a child of something");
+  QVERIFY2(!handed->layout(), "a row handed back is still in a layout");
+  QVERIFY2(!handed->parentPlot(), "a row handed back still names a plot");
   // The caller holds it: dropping it frees it. A take that lost it would leave it alive forever.
   handed.reset();
   QVERIFY2(row.isNull(), "the row handed over outlived the caller's hold on it");
+}
+
+// The same plotless release, through a removal this time: its slot deletes the legend, and the row it
+// had already let go is in no list any more. It is freed once, by the event loop.
+void TestQCPLegend::aPlotlessLegendRemoveWhoseSlotDeletesTheLegendIsSafe()
+{
+  auto ownedPlot = std::make_unique<QCustomPlot>();
+  QVERIFY(ownedPlot->addGraph());
+  QCPGraph *const graph = ownedPlot->graph(0);
+  QVERIFY(graph);
+
+  QPointer<QCPLegend> legend = new QCPLegend;
+  QPointer<QCPLegendItem> row = new QCPPlottableLegendItem(legend.data(), graph);
+  QVERIFY(legend->addItem(std::unique_ptr<QCPLegendItem>(row.data())));
+  row->setSelected(true);
+  QVERIFY(legend->selectedParts().testFlag(QCPLegend::spItems));
+
+  QObject::connect(legend.data(), &QCPLegend::selectionChanged, legend.data(),
+                   [&legend] { delete legend.data(); }, Qt::SingleShotConnection);
+
+  legend->removeItem(QCPHandle<QCPLegendItem>(row.data()));
+  QVERIFY2(legend.isNull(), "the legend outlived the slot that deleted it");
+  // A removal nobody owns any more is retired, never dropped: nothing is read through the freed
+  // legend, and the row is freed once, later.
+  QVERIFY(row);
+  runDeferredDeletes();
+  QVERIFY2(row.isNull(), "the row a plotless removal let go was never freed");
+}
+
+// And through a clear: every row it had let go before the slot ran is freed once.
+void TestQCPLegend::aPlotlessLegendClearWhoseSlotDeletesTheLegendLeaksNothing()
+{
+  auto ownedPlot = std::make_unique<QCustomPlot>();
+  QVERIFY(ownedPlot->addGraph());
+  QCPGraph *const graph = ownedPlot->graph(0);
+  QVERIFY(graph);
+
+  QPointer<QCPLegend> legend = new QCPLegend;
+  QPointer<QCPLegendItem> first = new QCPPlottableLegendItem(legend.data(), graph);
+  QPointer<QCPLegendItem> second = new QCPPlottableLegendItem(legend.data(), graph);
+  QVERIFY(legend->addItem(std::unique_ptr<QCPLegendItem>(first.data())));
+  QVERIFY(legend->addItem(std::unique_ptr<QCPLegendItem>(second.data())));
+  second->setSelected(true);
+  QVERIFY(legend->selectedParts().testFlag(QCPLegend::spItems));
+
+  int selected = 0;
+  QObject::connect(legend.data(), &QCPLegend::selectionChanged, legend.data(),
+                   [&legend, &selected] {
+                     ++selected;
+                     if (selected == 1)
+                       delete legend.data();
+                   });
+
+  legend->clearItems();
+  QVERIFY2(legend.isNull(), "the legend outlived the slot that deleted it");
+  runDeferredDeletes();
+  QVERIFY2(first.isNull(), "a row a plotless clear let go was never freed");
+  QVERIFY2(second.isNull(), "a row a plotless clear let go was never freed");
 }
 
 void TestQCPLegend::aSlotDeletingTheLegendARowJoinsIsSafe()
