@@ -23,11 +23,12 @@ void qcp::detail::retire(std::unique_ptr<QObject> object, QCustomPlot* plot)
     object.release()->deleteLater();
 }
 
-void qcp::detail::retireOrDelete(std::unique_ptr<QObject> object, QCustomPlot* plot)
+void qcp::detail::retireOrDelete(std::unique_ptr<QObject> object, QCustomPlot* plot,
+                                 bool ownerTeardown)
 {
     if (!object)
         return;
-    if (!plot || qcp::detail::destructorStarted(plot))
+    if (ownerTeardown || qcp::detail::destructorStarted(plot))
     {
         object.reset();
         return;

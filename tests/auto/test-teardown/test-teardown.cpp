@@ -1323,10 +1323,10 @@ const std::vector<Row>& teardownRows()
           0 },
         { QStringLiteral("QCPPlottableGroup"),
           { "QCustomPlot::removePlottableGroup", "QCPHandle::remove" },
-          // The group's own removal runs no user slot: its legend row leaves at once and is freed
-          // by the event loop, after the group is gone, so the row's destroyed() reaches the slot
-          // with nothing left to tear down. A group is a QObject that is not a layerable: nothing
-          // in its body reaches a slot.
+          // A plain delete of the group runs no user slot: its legend row leaves at once and is
+          // freed by the event loop, so the row's destroyed() reaches the slot after the group is
+          // gone. The plot's own teardown is the exception: it frees the row inside its death path,
+          // while the group still lives, so the slot runs then (deletionWindows below).
           false,
           [](QCustomPlot& plot, Scene& scene)
           {
@@ -1358,7 +1358,7 @@ const std::vector<Row>& teardownRows()
                   return QString();
               };
           },
-          DuringLibraryRemoval | DuringPlotDeletion },
+          DuringPlotDeletion },
         { QStringLiteral("QCPBarsGroup"),
           { "QCPHandle::remove" },
           true,
@@ -1442,7 +1442,9 @@ void TestTeardown::aRemovalAskedForWhileTheObjectDiesIsQuiet_data()
                 << row << path << int(Ending::PlainDelete);
             QTest::newRow(qPrintable(name + QStringLiteral("/library removal")))
                 << row << path << int(Ending::LibraryRemoval);
-            if (spec.reportsWhileDying)
+            // A row that runs no slot from its own signals can still reach one when the plot frees
+            // what it holds (the group's row leaves inside the plot's teardown).
+            if (spec.reportsWhileDying || (spec.deletionWindows & DuringPlotDeletion) != 0)
             {
                 QTest::newRow(
                     qPrintable(name + QStringLiteral("/the plot is deleted while it dies")))
@@ -2172,8 +2174,6 @@ void TestTeardown::aLayerBeingDestroyedTakesNoLayerable()
         Qt::DirectConnection);
 
     delete dying.get();
-
-    runDeferredDeletes(); // the teardown the slot watches runs with the free
     QVERIFY2(asked, "the slot never ran while the layer was being destroyed");
     QVERIFY2(refused, "the layer took a layerable while it was being destroyed");
     QVERIFY2(test_misuse::calls.empty(),
@@ -2710,8 +2710,6 @@ void TestTeardown::anElementMovedIntoAPlotlessDyingLayoutIsQuiet()
         Qt::DirectConnection);
 
     dying.reset();
-
-    runDeferredDeletes(); // the teardown the slot watches runs with the free
     QVERIFY2(asked, "the slot never ran while the grid was being destroyed");
     QVERIFY2(refused, "the dying grid took an element it does not own");
     QVERIFY2(test_misuse::calls.empty(),
@@ -2747,8 +2745,6 @@ void TestTeardown::aCallIntoAPlotBeingDestroyedIsQuiet()
         Qt::DirectConnection);
 
     delete plot;
-
-    runDeferredDeletes(); // the teardown the slot watches runs with the free
     QVERIFY2(asked, "the slot never ran while the plot was being destroyed");
     QVERIFY2(refusedBuild, "the dying plot built something");
     QVERIFY2(refusedLayer, "the dying plot added a layer");
@@ -2957,8 +2953,6 @@ void TestTeardown::aDyingPlottableKeepsItsAxesAndItsSystem()
         Qt::DirectConnection);
 
     delete graph;
-
-    runDeferredDeletes(); // the teardown the slot watches runs with the free
     QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
     QVERIFY2(keptAxes, "a dying plottable took other axes");
     QVERIFY2(keptSystem, "a dying plottable joined another system");
@@ -3012,8 +3006,6 @@ void TestTeardown::aDyingLayerableStaysOnItsLayer()
         Qt::DirectConnection);
 
     delete graph;
-
-    runDeferredDeletes(); // the teardown the slot watches runs with the free
     QVERIFY2(asked, "the slot never ran while the layerable was being destroyed");
     QVERIFY2(!moved, "a dying layerable moved to another layer");
     QVERIFY2(test_misuse::calls.empty(),
@@ -3102,8 +3094,6 @@ void TestTeardown::aRadialAxisAskedOfALiveAreaOfADyingPlotIsNotMade()
         Qt::DirectConnection);
 
     plot.reset();
-
-    runDeferredDeletes(); // the teardown the slot watches runs with the free
     QVERIFY2(asked, "the slot never ran while the plot was being destroyed");
     QVERIFY2(!made, "a live area of a dying plot made a radial axis");
     QVERIFY2(test_misuse::calls.empty(),
@@ -3150,8 +3140,6 @@ void TestTeardown::anAlignmentGroupGivenADyingPlotlessMemberIsQuiet()
         Qt::DirectConnection);
 
     grid.reset();
-
-    runDeferredDeletes(); // the teardown the slot watches runs with the free
     QVERIFY2(asked, "the slot never ran while the member was being destroyed");
     QVERIFY2(!group, "an alignment group was made with no member that could join it");
     QVERIFY2(test_misuse::calls.empty(),
@@ -3395,8 +3383,6 @@ void TestTeardown::aDyingPlottableStillHandsOutItsLiveDecorator()
         Qt::DirectConnection);
 
     delete graph;
-
-    runDeferredDeletes(); // the teardown the slot watches runs with the free
     QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
     QVERIFY2(wrote, "a dying plottable's selection decorator did not take a pen");
     QVERIFY2(test_misuse::calls.empty(),
@@ -3431,8 +3417,6 @@ void TestTeardown::aFreedPartOfADyingPlottableIsEmpty()
         Qt::DirectConnection);
 
     delete graph;
-
-    runDeferredDeletes(); // the teardown the slot watches runs with the free
     QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
     QVERIFY2(empty, "a data source freed with its graph still answered");
     QCOMPARE(size, 0);
@@ -3464,8 +3448,6 @@ void TestTeardown::aDyingPlottableAskedForALegendRowIsQuiet()
         Qt::DirectConnection);
 
     delete graph;
-
-    runDeferredDeletes(); // the teardown the slot watches runs with the free
     QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
     QCOMPARE(plot.legend->itemCount(), 0);
     QVERIFY2(test_misuse::calls.empty(),
@@ -3623,8 +3605,6 @@ void TestTeardown::aLegendTakesNoRowForADyingPlottable()
         Qt::DirectConnection);
 
     delete graph;
-
-    runDeferredDeletes(); // the teardown the slot watches runs with the free
     QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
     QCOMPARE(before, 0);
     QCOMPARE(after, 0);
@@ -3690,8 +3670,6 @@ void TestTeardown::aRectOfADyingPlotTakesNoPlottable()
     // there: the slot the graph's free runs is the one that must find a dying plot.
     ownedPlot->removeGraph(QCPHandle<QCPGraph>(graph));
     ownedPlot.reset();
-
-    runDeferredDeletes(); // the teardown the slot watches runs with the free
     QVERIFY2(asked, "the slot never ran while the rect was being destroyed");
     QVERIFY2(!taken, "a rect of a dying plot took a plottable");
     QVERIFY2(test_misuse::calls.empty(),
@@ -3718,8 +3696,6 @@ void TestTeardown::aLayoutOfADyingPlotTakesNoElement()
         Qt::DirectConnection);
 
     ownedPlot.reset();
-
-    runDeferredDeletes(); // the teardown the slot watches runs with the free
     QVERIFY2(asked, "the slot never ran while the rect was being destroyed");
     QVERIFY2(!taken, "a layout of a dying plot took an element");
     QVERIFY2(test_misuse::calls.empty(),
@@ -3807,8 +3783,6 @@ void TestTeardown::aDrawnGraphsPartsAreQuietWhileItsBaseDestructorRuns()
         Qt::DirectConnection);
 
     delete graph;
-
-    runDeferredDeletes(); // the teardown the slot watches runs with the free
     QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
     QVERIFY2(sourceEmpty, "the data source of a graph whose destructor ran still answered");
     QVERIFY2(drawnEmpty, "the drawn data source of a graph whose destructor ran still answered");
@@ -3907,8 +3881,6 @@ void TestTeardown::aDetachAskedOfADyingPlottableIsAnswered()
         Qt::DirectConnection);
 
     delete graph;
-
-    runDeferredDeletes(); // the teardown the slot watches runs with the free
     QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
     QVERIFY2(detached, "a dying plottable refused to be told it wants no legend row");
     QVERIFY2(test_misuse::calls.empty(),
@@ -3949,8 +3921,6 @@ void TestTeardown::aLegendTakesNoRowForADyingIntervals()
         Qt::DirectConnection);
 
     delete intervals;
-
-    runDeferredDeletes(); // the teardown the slot watches runs with the free
     QVERIFY2(asked, "the slot never ran while the plottable was being destroyed");
     QVERIFY2(!accepted, "the legend took a row for a plottable whose destructor ran");
     QCOMPARE(before, after);
@@ -3985,8 +3955,6 @@ void TestTeardown::anAlignmentGroupOfALiveMemberOfADyingPlotIsNotMade()
     // there.
     ownedPlot->removeGraph(QCPHandle<QCPGraph>(graph));
     ownedPlot.reset();
-
-    runDeferredDeletes(); // the teardown the slot watches runs with the free
     QVERIFY2(asked, "the slot never ran while the plot was being destroyed");
     QVERIFY2(!made, "a group was made of a live element of a dying plot");
     QVERIFY2(test_misuse::calls.empty(),
@@ -4046,8 +4014,6 @@ void TestTeardown::aGraphsPartsAreQuietWhileItsPipelineDies()
         Qt::DirectConnection);
 
     delete graph;
-
-    runDeferredDeletes(); // the teardown the slot watches runs with the free
     QVERIFY2(asked, "the slot never ran while the graph's pipeline was being destroyed");
     QVERIFY2(drawnEmpty, "the drawn data source of a graph whose destructor ran still answered");
     QVERIFY2(sourceEmpty, "the data source of a graph whose destructor ran still answered");
@@ -4080,8 +4046,6 @@ void TestTeardown::aPlottableAddedWhileItsLegendDiesIsQuiet()
         Qt::DirectConnection);
 
     delete plot.legend.get();
-
-    runDeferredDeletes(); // the teardown the slot watches runs with the free
     QVERIFY2(asked, "the slot never ran while the legend was being destroyed");
     QVERIFY2(added, "the plot refused a plottable because its legend was on its way out");
     QVERIFY2(test_misuse::calls.empty(),

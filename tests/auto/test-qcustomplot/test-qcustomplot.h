@@ -51,6 +51,7 @@ private slots:
   void radialRangeSlotDeletingTheAreaIsSafe();
   void radialDragSlotRemovingARadialAxisKeepsTheOthersBaselines();
   void radialDragSlotDeletingTheAreaIsSafe();
+  void aPolarAreaDeletedLaterMidDragRestoresAntialiasing();
   void radialWheelSlotRemovingARadialAxisZoomsTheOthers();
   void radialWheelSlotDeletingTheAreaIsSafe();
   void angularDragSlotDeletingTheAreaIsSafe();

@@ -40,6 +40,11 @@ private slots:
     void aColourScaleOfAnotherPlotRemovedFromASlotIsSafe();
     void anAlignmentGroupMemberRemovedFromASlotIsSafe();
     void aRemoveThatDeletesAnotherLegendFromARowIsSafe();
+    void aBarsGroupRemovalWhoseSlotDeletesThePlotIsSafe();
+    void aPlottableGroupRemovalWhoseSlotDeletesThePlotIsSafe();
+    void aRemovedLegendStopsBeingThePlotsLegendAtOnce();
+    void aPlotlessLayoutRemovalWaitsForTheEventLoop();
+    void aPlotlessBarsGroupRemovalWaitsForTheEventLoop();
     void aPlotDestroyedWithoutAnEventLoopFreesEverything();
 };
 

@@ -894,6 +894,25 @@ void TestQCustomPlot::radialDragSlotDeletingTheAreaIsSafe()
   QVERIFY(!area);
 }
 
+// A polar area freed with deleteLater() inside its drag gives the plot its antialiasing back: it
+// left no plot behind it to do that.
+void TestQCustomPlot::aPolarAreaDeletedLaterMidDragRestoresAntialiasing()
+{
+  QList<QCPPolarAxisRadial*> radials;
+  auto* area = polarPlot(mPlot, radials);
+  mPlot->setAntialiasedElements(QCP::aePlottables);
+  const auto on = mPlot->antialiasedElements(), off = mPlot->notAntialiasedElements();
+  QPointer<QCPPolarArea> alive(area);
+  onFirstRangeChange(radials[0], area, [raw = area] {
+    raw->deleteLater();
+    runDeferredDeletes(); // the free lands inside the drag
+  });
+  dragRadially(mPlot, area);
+  QVERIFY(!alive);
+  QCOMPARE(mPlot->antialiasedElements().toInt(), on.toInt());
+  QCOMPARE(mPlot->notAntialiasedElements().toInt(), off.toInt());
+}
+
 // Before: removing an axis shifted the list under the loop, so the next axis was skipped.
 void TestQCustomPlot::radialWheelSlotRemovingARadialAxisZoomsTheOthers()
 {

@@ -2101,6 +2101,30 @@ void TestHandle::aHandleOfADeletedPartStaysDead()
     QVERIFY(!plot.xAxis->gridIfExists().isUnset());
 }
 
+// One rule per spelling: every liveness spelling agrees that a retired object names nothing live,
+// and every identity spelling still names the object.
+void TestHandle::aHandleSpellsLivenessAndIdentityTheSameWay()
+{
+    QCustomPlot plot;
+    const QCPHandle<QCPGraph> graph = plot.addGraph();
+    QCPGraph* const raw = graph.get();
+    QVERIFY(raw);
+    plot.removeGraph(graph);
+
+    QVERIFY(!graph);
+    QVERIFY(graph == nullptr);
+    QVERIFY(nullptr == graph);
+    QVERIFY(!(graph != nullptr));
+    QVERIFY(graph.get() == nullptr);
+    QVERIFY(static_cast<QCPGraph*>(graph) == nullptr);
+
+    QVERIFY(graph.object() == raw);
+    QVERIFY(graph.names(raw));
+    QVERIFY(graph == raw);
+    QVERIFY(!(graph != raw));
+    QVERIFY(!graph.names(nullptr));
+}
+
 void TestHandle::anEmptyLegendIsNotTheDefaultOne()
 {
     test_misuse::calls.clear();

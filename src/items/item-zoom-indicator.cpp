@@ -144,7 +144,8 @@ void QCPItemZoomIndicator::setInset(QCPHandle<QCPAxisRect> inset)
                             || (frame && inset->parentPlot() == mParentPlot && inset->isInset()
                                 && inset->layout().get() == frame->insetLayout().get()),
                         "the rect a zoom indicator points at must be an inset of this item's rect");
-    if (inset.get() == mInset.get())
+    // The object each names: two insets that left the plot would compare equal as nulls.
+    if (inset.object() == mInset.object())
         return;
     // First, and alone on its own this: a slot a connection below runs may delete this item, and
     // nothing may touch it afterwards.

@@ -79,8 +79,10 @@ QCPPolarArea::QCPPolarArea(QCustomPlot* parentPlot)
 QCPPolarArea::~QCPPolarArea()
 {
     beginTeardown(this);
-    // The drag's antialiasing went back when the area left the plot, or with the plot's own teardown.
-
+    // An area deleted mid-drag, by delete or deleteLater(), gives the plot its antialiasing back
+    // here: it left no plot behind it to do that.
+    const QCPEmissionScope scope(mParentPlot);
+    restoreGestureAntialiasing();
     // Elements leave the inset layout by emitting, so it goes while the plot still delivers.
     destroyInsetLayout();
 
@@ -268,9 +270,10 @@ bool QCPPolarArea::removeRadialAxisRaw(QCPPolarAxisRadial* axis)
         return true;
     }
     const QPointer<QCustomPlot> plot(mParentPlot);
+    const bool ownTeardown = isBeingDestroyed();
     // The take tells the systems, and a slot there may delete the plot: the guard is read after it.
     std::unique_ptr<QCPPolarAxisRadial> taken = takeRadialAxis(axis);
-    qcp::detail::retireOrDelete(std::move(taken), plot.data());
+    qcp::detail::retireOrDelete(std::move(taken), plot.data(), ownTeardown);
     return true;
 }
 
@@ -378,16 +381,29 @@ QList<QCPLayerable*> QCPPolarArea::ownedLayerables() const
 }
 
 /* inherits documentation from base class */
+/*! \internal
+
+  Gives the plot the antialiasing a drag forced off. Called when the area leaves the plot and from
+  its destructor, so an area deleted mid-drag gives it back too.
+*/
+void QCPPolarArea::restoreGestureAntialiasing()
+{
+    QCustomPlot* const plot = mParentPlot;
+    if (!plot || qcp::detail::goingAway(plot))
+        return;
+    if (mDragging && plot->noAntialiasingOnDrag())
+    {
+        plot->setAntialiasedElements(mAADragBackup);
+        plot->setNotAntialiasedElements(mNotAADragBackup);
+    }
+    mDragging = false;
+}
+
+/* inherits documentation from base class */
 void QCPPolarArea::leaveThePlot()
 {
-    // A drag that ends because the area leaves gives the plot its antialiasing back. Without a
-    // layer, the plot itself is being torn down.
-    if (mParentPlot && layer() && mDragging && mParentPlot->noAntialiasingOnDrag())
-    {
-        mParentPlot->setAntialiasedElements(mAADragBackup);
-        mParentPlot->setNotAntialiasedElements(mNotAADragBackup);
-        mDragging = false;
-    }
+    // A drag that ends because the area leaves gives the plot its antialiasing back.
+    restoreGestureAntialiasing();
     for (QCPLayerable* part : ownedLayerables())
         if (part)
         {

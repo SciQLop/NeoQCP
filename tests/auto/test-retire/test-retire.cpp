@@ -911,6 +911,129 @@ void TestRetire::aRemoveThatDeletesAnotherLegendFromARowIsSafe()
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
 }
 
+// A member's barsGroupChanged slot deletes the plot. The group has left the plot before that slot
+// runs, so it is not freed as the plot's child, and its own free waits for the event loop.
+void TestRetire::aBarsGroupRemovalWhoseSlotDeletesThePlotIsSafe()
+{
+    auto ownedPlot = std::make_unique<QCustomPlot>();
+    const QCPHandle<QCPBars> bars = ownedPlot->add<QCPBars>();
+    const QCPHandle<QCPBarsGroup> group(new QCPBarsGroup(ownedPlot.get()));
+    bars->setBarsGroup(group);
+    QVERIFY(bars->barsGroup() == group);
+
+    bool deleted = false;
+    int destroyed = 0;
+    QObject receiver;
+    connect(group.object(), &QObject::destroyed, &receiver, [&destroyed] { ++destroyed; });
+    connect(bars.get(), &QCPBars::barsGroupChanged, ownedPlot.get(),
+            [&]
+            {
+                deleted = true;
+                ownedPlot.reset();
+            },
+            Qt::DirectConnection);
+
+    group.remove();
+
+    QVERIFY2(deleted, "the member's slot did not run during the removal");
+    QVERIFY2(!ownedPlot, "the slot did not delete the plot");
+    QVERIFY2(!bars, "the member outlived the plot that owned it");
+    // The slot runs when the removal is over, and the plot it deleted drains what it was asked to
+    // free: the group is freed once, by that drain or by the event loop.
+    QVERIFY2(destroyed <= 1, "the group was freed twice in one removal");
+    runDeferredDeletes();
+    QCOMPARE(destroyed, 1);
+    QVERIFY(!group);
+}
+
+// The group row is selected, so removing it emits the legend's selectionChanged; that slot deletes
+// the plot. The group has left the plot before the row goes, so the plot's teardown misses it.
+void TestRetire::aPlottableGroupRemovalWhoseSlotDeletesThePlotIsSafe()
+{
+    auto ownedPlot = std::make_unique<QCustomPlot>();
+    const QCPHandle<QCPGraph> member = ownedPlot->addGraph();
+    const QCPHandle<QCPPlottableGroup> group = ownedPlot->addPlottableGroup(QStringLiteral("g"));
+    group->addMember(member);
+    QCPLegend* const legend = ownedPlot->legend.get();
+    legend->setSelectableParts(QCPLegend::spItems);
+    QCPPlottableGroupLegendItem* row = nullptr;
+    for (int i = 0; i < legend->itemCount() && !row; ++i)
+        row = qobject_cast<QCPPlottableGroupLegendItem*>(legend->item(i));
+    QVERIFY(row);
+    row->setSelected(true);
+    QVERIFY(legend->selected());
+
+    bool deleted = false;
+    int destroyed = 0;
+    QObject receiver;
+    connect(group.object(), &QObject::destroyed, &receiver, [&destroyed] { ++destroyed; });
+    connect(legend, &QCPLegend::selectionChanged, ownedPlot.get(),
+            [&]
+            {
+                deleted = true;
+                ownedPlot.reset();
+            },
+            Qt::DirectConnection);
+
+    group.remove();
+
+    QVERIFY2(deleted, "the row's slot did not run during the removal");
+    QVERIFY2(!ownedPlot, "the slot did not delete the plot");
+    QVERIFY2(destroyed <= 1, "the group was freed twice in one removal");
+    runDeferredDeletes();
+    QCOMPARE(destroyed, 1);
+    QVERIFY(!group);
+}
+
+// A legend that leaves is no longer the plot's legend: the member names nothing again, at once and
+// after its free.
+void TestRetire::aRemovedLegendStopsBeingThePlotsLegendAtOnce()
+{
+    const test_misuse::Scoped recorder;
+    QCustomPlot plot;
+    const QCPHandle<QCPLegend> legend = plot.legend;
+    QVERIFY(legend);
+
+    legend.remove();
+
+    QCOMPARE(plot.legend.state(), qcp::HandleState::Unset);
+    QVERIFY(!plot.legend);
+    runDeferredDeletes();
+    QCOMPARE(plot.legend.state(), qcp::HandleState::Unset);
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// A layout no plot owns frees what it gives up by the event loop: nothing there to drain it, which
+// Qt's own rule covers.
+void TestRetire::aPlotlessLayoutRemovalWaitsForTheEventLoop()
+{
+    QCPLayoutGrid layout;
+    auto rect = std::unique_ptr<QCPAxisRect>(new QCPAxisRect(nullptr));
+    QCPAxisRect* const raw = rect.get();
+    QVERIFY(layout.addElement(std::move(rect)));
+    QSignalSpy destroyed(raw, &QObject::destroyed);
+
+    QVERIFY(layout.removeAt(0));
+
+    QCOMPARE(destroyed.count(), 0);
+    runDeferredDeletes();
+    QCOMPARE(destroyed.count(), 1);
+}
+
+// The same for a group built outside a plot.
+void TestRetire::aPlotlessBarsGroupRemovalWaitsForTheEventLoop()
+{
+    const QCPHandle<QCPBarsGroup> group(new QCPBarsGroup(nullptr));
+    QSignalSpy destroyed(group.object(), &QObject::destroyed);
+
+    group.remove();
+
+    QCOMPARE(destroyed.count(), 0);
+    runDeferredDeletes();
+    QCOMPARE(destroyed.count(), 1);
+}
+
 void TestRetire::aPlotDestroyedWithoutAnEventLoopFreesEverything()
 {
     auto* plot = new QCustomPlot;

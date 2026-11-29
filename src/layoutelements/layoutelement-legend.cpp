@@ -1139,7 +1139,9 @@ void QCPLegend::elementLeft(QCPLayoutElement* element)
 */
 void QCPLegend::leaveThePlot()
 {
-    if (mParentPlot && mParentPlot->legend.get() == this)
+    // The object it names, not the live answer: this legend already reads as gone through a handle
+    // when it leaves.
+    if (mParentPlot && mParentPlot->legend.object() == this)
         mParentPlot->legend = QCPHandle<QCPLegend>();
     QCPLayoutGrid::leaveThePlot();
 }
@@ -1242,35 +1244,9 @@ void QCPLegend::clearItems()
     forgetGonePlot();
     const QPointer<QCustomPlot> plot(mParentPlot);
     const QPointer<QCPLegend> alive(this);
-    const QCPEmissionScope scope(mParentPlot);
-    // Newest first, as the per-index loop this replaces.
-    QList<QPointer<QCPLayoutElement>> rows;
-    for (int i = elementCount() - 1; i >= 0; --i)
-        if (QCPLegendItem* const row = itemRaw(i))
-            rows.append(row);
-    // Every row leaves the legend before the first is handed over, so a slot the hand-over runs
-    // cannot change the cells this call reads. removeItem() is not used: it would reorder the whole
-    // legend for each row.
-    for (const QPointer<QCPLayoutElement>& row : std::as_const(rows))
-    {
-        if (!alive)
-            return;
-        if (row)
-            QCP_CHECK(release(row), "the legend cannot remove a row it holds");
-    }
-    for (const QPointer<QCPLayoutElement>& row : std::as_const(rows))
-    {
-        if (!alive)
-            return;
-        if (!row || qcp::detail::goingAway(row.data()))
-            continue;
-        qcp::detail::markRetired(*row);
-        // Both answers are taken before the hand-over runs its slots: one there may delete the plot,
-        // and this legend with it.
-        const bool ownTeardown = isBeingDestroyed();
-        std::unique_ptr<QCPLayoutElement> taken = handOver(row);
-        qcp::detail::retireOrDelete(std::move(taken), ownTeardown ? nullptr : plot.data());
-    }
+    // A legend holds rows and nothing else, so the layout's own clear is this removal once per row:
+    // every row out of the legend before the first is handed over, and one free path.
+    QCPLayout::clear();
     // A row's destroyed() reaches a slot while this runs, and that slot may delete the plot, or this
     // legend with it: there is no legend left to rewrap. A legend that never had a plot still
     // re-wraps.

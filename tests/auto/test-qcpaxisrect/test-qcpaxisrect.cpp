@@ -2970,8 +2970,11 @@ void TestQCPAxisRect::aRemovedInsetTakesItsDataWithIt()
     QCOMPARE(item->layer()->name(), QStringLiteral("inset 1 data"));
 
     inset.remove();
-    // Both leave at once; the rect is freed first, and what it took with it is freed by the round
-    // that frees it.
+    // The rect takes its content out of the plot at once: what it held is retired with it, not
+    // still listed until its own free.
+    QCOMPARE(graph.state(), qcp::HandleState::GoingAway);
+    QCOMPARE(item.state(), qcp::HandleState::GoingAway);
+    // The rect is freed first, and what it took with it is freed by the round that frees it.
     runDeferredDeletes();
     runDeferredDeletes();
     QVERIFY2(!graph, "the inset's graph outlived it");
@@ -3074,6 +3077,21 @@ void TestQCPAxisRect::aClearedTitleComesBackWhenItsElementIsWritten()
   ar->setTitle(QStringLiteral("y"));
   QCOMPARE(ar->title(), QStringLiteral("y"));
   QVERIFY2(ar->titleElement()->visible(), "a title set after the element went draws");
+}
+
+void TestQCPAxisRect::aTitleInALayoutIsDroppedWhenItLeaves()
+{
+  // The title in a cell leaves through the layout, and the rect stops naming it then, not when the
+  // pending free lands.
+  QCPAxisRect *ar = mPlot->axisRect();
+  ar->setTitle(QStringLiteral("x"));
+  auto title = ar->titleElement();
+  QVERIFY(title);
+  QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPTextElement>(title.get())));
+
+  title.remove();
+
+  QCOMPARE(ar->title(), QString());
 }
 
 void TestQCPAxisRect::aTitleAfterAnApplicationFontChangeStaysScaled()

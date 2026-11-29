@@ -1908,7 +1908,7 @@ bool QCustomPlot::detach(QCPPlottable* plottable, bool leaving)
     // Error bars read their data plottable's points: they would keep drawing the taken one's.
     for (QCPPlottable* other : std::as_const(mPlottables))
         if (auto* bars = qobject_cast<QCPErrorBars*>(other);
-            bars && bars->dataPlottable().get() == plottable)
+            bars && bars->dataPlottable().object() == plottable)
             bars->detachDataPlottable();
     deleteALegendRow(left.legendRow);
     plottable->moveToLayer(nullptr, false);
@@ -2398,10 +2398,11 @@ void QCustomPlot::removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group
     QCP_CHECK_OR_RETURN(mPlottableGroups.contains(target),
                         "the plottable group is not in this plot");
     const QPointer<QCustomPlot> alive(this);
-    // The take runs the group's leave path, and a slot there may delete the plot: the guard is read
-    // after it, when the QPointer above has had its chance to go empty.
+    // The scope is the plot's: the take unparents the group and runs its leave path, whose slots
+    // wait for it to close.
+    const QCPEmissionScope scope(this);
     std::unique_ptr<QCPPlottableGroup> taken = target->takeGroup();
-    qcp::detail::retireOrDelete(std::move(taken), alive.data());
+    qcp::detail::retireOrDelete(std::move(taken), alive.data(), false);
 }
 
 int QCustomPlot::clearPlottables()
@@ -3058,7 +3059,7 @@ void QCustomPlot::removeLayer(const QCPHandle<QCPLayer>& layer)
     // The take runs the unlisting, and a slot there may delete the plot: the guard is read after it,
     // when the QPointer above has had its chance to go empty.
     std::unique_ptr<QCPLayer> taken = takeLayer(removed);
-    qcp::detail::retireOrDelete(std::move(taken), alive.data());
+    qcp::detail::retireOrDelete(std::move(taken), alive.data(), false);
 }
 
 /*! \internal
@@ -6463,9 +6464,11 @@ void removeObject(QCPBarsGroup& group)
     // The plot owns no group list, and a group is a child of the plot that built it: the parent
     // answers which destructor would drain a pending free.
     const QPointer<QCustomPlot> plot(qobject_cast<QCustomPlot*>(group.parent()));
-    // The take clears the group, and a slot there may delete the plot: the guard is read after it.
+    // The scope is the plot's: the take unparents the group and clears it, and every member's
+    // barsGroupChanged waits for this scope to close.
+    const QCPEmissionScope scope(plot.data());
     std::unique_ptr<QCPBarsGroup> taken = group.takeGroup();
-    retireOrDelete(std::move(taken), plot.data());
+    retireOrDelete(std::move(taken), plot.data(), false);
 }
 void removeObject(QCPPlottableGroup& group)
 {
@@ -6474,7 +6477,7 @@ void removeObject(QCPPlottableGroup& group)
     if (QCustomPlot* const plot = group.parentPlot().get())
         plot->removePlottableGroup(QCPHandle<QCPPlottableGroup>(&group));
     else
-        retireOrDelete(group.takeGroup(), nullptr);
+        retireOrDelete(group.takeGroup(), nullptr, false);
 }
 
 void removeObject(QCPAxis& axis)

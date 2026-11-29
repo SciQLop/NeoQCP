@@ -576,11 +576,10 @@ QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip)
     // while the item clips. An unclipped item draws anywhere, exactly as it does on an axis rect.
     view.area = first ? liveArea(first->areaRaw()) : nullptr;
     // A clip area that left the plot clips nothing: it has no rect left, and an item clipped to it
-    // draws as an unclipped one did before it was freed.
-    view.clipArea = item.clipToAxisRect() && !qcp::detail::goingAway(item.clipAreaRaw())
-        ? item.clipAreaRaw()
-        : nullptr;
-    view.axisRect = qcp::detail::goingAway(item.clipAxisRectRaw()) ? nullptr : item.clipAxisRectRaw();
+    // draws as an unclipped one did before it was freed. A *Raw() accessor answers liveness, so the
+    // retired area is null here already.
+    view.clipArea = item.clipToAxisRect() ? item.clipAreaRaw() : nullptr;
+    view.axisRect = item.clipAxisRectRaw();
     if (!view.axisRect && view.keyAxis)
         view.axisRect = view.keyAxis->axisRectRaw();
     // An item with no position at all still measures in the rect it lives in: the callout hangs

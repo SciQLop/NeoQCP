@@ -433,6 +433,9 @@ protected:
     virtual void layoutChanged() override;
     virtual void parentPlotInitialized(QCustomPlot* parentPlot) override;
     virtual void leaveThePlot() override;
+    //! Gives the plot the antialiasing a wheel zoom or a drag forced off; called on leaving and from
+    //! the destructor.
+    void restoreGestureAntialiasing();
     virtual void decorationLeft(QCPLayerable* decoration) override;
 
     // A rect inside a QCPColorScale must not make a scale of its own.

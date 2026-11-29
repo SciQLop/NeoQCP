@@ -263,9 +263,9 @@ QCPAxisRect::~QCPAxisRect()
     // rect a second time.
     leaveLayoutOf(this);
     const QCPEmissionScope scope(mParentPlot);
-    // The drag's and the wheel's antialiasing went back when the rect left the plot, or with the
-    // plot's own teardown; a rect still on its plot gives nothing back here (it still holds a layer,
-    // and the drag it backs up is still running).
+    // A rect deleted mid-gesture, by delete or deleteLater(), gives the plot its antialiasing back
+    // here: it left no plot behind it to do that.
+    restoreGestureAntialiasing();
     // Elements leave the inset layout by emitting, so they go while the plot still delivers. They
     // go one at a time, as the grid's own cell drop takes them: a slot may delete the plot between
     // two.
@@ -294,7 +294,10 @@ QCPAxisRect::~QCPAxisRect()
         mColorScale = nullptr;
     }
     forgetGonePlot();
-    delete mTitle.data();
+    // A title that left the plot is freed by the event loop; deleting it here would free it twice.
+    if (mTitle && !qcp::detail::goingAway(mTitle.data()))
+        delete mTitle.data();
+    mTitle = nullptr;
     // Only a live plot can take objects off the layers it no longer has; a gone one took them with
     // it.
     forgetGonePlot();
@@ -396,22 +399,53 @@ void QCPAxisRect::forgetParentPlot(QCPLayoutElement* element)
   inset, and the axes the grid layer draws. Then its own title and colour scale leave, and the
   layerables under it; see \ref QCPLayerable::leaveThePlot.
 */
+void QCPAxisRect::restoreGestureAntialiasing()
+{
+    QCustomPlot* const plot = mParentPlot;
+    if (!plot || qcp::detail::goingAway(plot))
+        return;
+    if (mWheelZooming)
+    {
+        plot->setAntialiasedElements(mAAWheelBackup);
+        plot->setNotAntialiasedElements(mNotAAWheelBackup);
+        mWheelZooming = false;
+    }
+    if (mDragging && plot->noAntialiasingOnDrag())
+    {
+        plot->setAntialiasedElements(mAADragBackup);
+        plot->setNotAntialiasedElements(mNotAADragBackup);
+    }
+    mDragging = false;
+}
+
 void QCPAxisRect::leaveThePlot()
 {
     if (QCustomPlot* plot = mParentPlot; plot && !isBeingDestroyed())
     {
         // Removed mid-gesture (by a rangeChanged slot): give the plot its antialiasing back before
         // the drag that turned it off returns.
-        if (mWheelZooming)
+        restoreGestureAntialiasing();
+        // An inset is content of this rect: a rect that leaves the plot takes its insets, and the
+        // zoom indicators that frame them, out at once, so nothing they draw stays listed until
+        // the free. The legend this layout holds is the plot's, not the rect's, and stays. A rect
+        // handed over by take() keeps its insets.
+        if (qcp::detail::goingAway(this))
         {
-            plot->setAntialiasedElements(mAAWheelBackup);
-            plot->setNotAntialiasedElements(mNotAAWheelBackup);
-            mWheelZooming = false;
-        }
-        if (mDragging && plot->noAntialiasingOnDrag())
-        {
-            plot->setAntialiasedElements(mAADragBackup);
-            plot->setNotAntialiasedElements(mNotAADragBackup);
+            if (mInsetLayout)
+                for (const QCPHandle<QCPLayoutElement>& child : mInsetLayout->elements(false))
+                    if (auto* inset = qobject_cast<QCPAxisRect*>(child.object());
+                        inset && !qcp::detail::goingAway(inset))
+                        qcp::detail::removeObject(*inset);
+            // A zoom indicator is made on the rect it is drawn in, and names its inset only to
+            // read the box: the one made on this rect goes with it, whether or not its inset is
+            // already gone. One made on another rect stays, and draws nothing.
+            for (int i = plot->itemCount() - 1; i >= 0; --i)
+            {
+                auto* const indicator
+                    = qobject_cast<QCPItemZoomIndicator*>(plot->item(i).object());
+                if (indicator && indicator->parentLayerable().object() == this)
+                    plot->removeItem(QCPHandle<QCPItem>(indicator));
+            }
         }
         if (QCPGridRhiLayer* grids = plot->gridRhiLayerIfExists())
             for (QCPAxis* axis : axesRaw())
@@ -793,7 +827,7 @@ void QCPAxisRect::removeAxis(const QCPHandle<QCPAxis>& axis)
     std::unique_ptr<QCPAxis> taken = takeAxis(target);
     // A rect on its way out (its own destructor, or a plot's) takes its axes with it: nothing is
     // left behind to free later.
-    qcp::detail::retireOrDelete(std::move(taken), ownTeardown ? nullptr : plot.data());
+    qcp::detail::retireOrDelete(std::move(taken), plot.data(), ownTeardown);
 }
 
 /*! \internal
@@ -1408,6 +1442,10 @@ void QCPAxisRect::setTitle(const QString& title)
     if (title == this->title() || !mParentPlot || isBeingDestroyed()
         || qcp::detail::goingAway(mParentPlot))
         return;
+    // A title that left the plot, through a layout or on its own, is no title of this rect any more:
+    // it is dropped, and the text asked for goes into a new one.
+    if (mTitle && qcp::detail::goingAway(mTitle.data()))
+        mTitle = nullptr;
     if (!mTitle)
     {
         mTitle = new QCPTextElement(mParentPlot);
@@ -1452,7 +1490,8 @@ void QCPAxisRect::setTitle(const QString& title, const QCPTextStyle& style)
 
 QString QCPAxisRect::title() const
 {
-    return mTitle ? mTitle->text() : QString();
+    // A title that left the plot names no text any more, even before its free.
+    return mTitle && !qcp::detail::goingAway(mTitle.data()) ? mTitle->text() : QString();
 }
 
 QCPTextStyle QCPAxisRect::titleStyle() const

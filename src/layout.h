@@ -251,6 +251,9 @@ protected:
     //! Gives \a element away: it leaves the plot (its layer, its groups, its grab) and returns
     //! unparented. Null when a slot the leave path ran deleted it (see QCPTeardown).
     [[nodiscard]] std::unique_ptr<QCPLayoutElement> handOver(QCPLayoutElement* element);
+    //! Marks \a element retired and hands it over: it is out of the layout and the plot at once,
+    //! freed later, or now when this layout tears down (see qcp::detail::retireOrDelete).
+    void retireElement(QCPLayoutElement* element);
     //! Called once \a element has left this layout, whether it was deleted or handed over: a
     //! subclass keeps its own bookkeeping here (a legend rewraps its selection).
     virtual void elementLeft([[maybe_unused]] QCPLayoutElement* element) { }

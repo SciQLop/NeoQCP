@@ -777,24 +777,13 @@ bool QCPLayout::removeAt(int index)
 {
     QCP_CHECK_OR_RETURN(index >= 0 && index < elementCount(),
                         "the index is not a cell of this layout", false);
+    // The scope is the plot's, as in clear(): the release, the leave path and the free are one
+    // operation, and a slot any of them runs is delivered when it is over.
+    const QCPEmissionScope scope(mParentPlot);
     QCPLayoutElement* element = elementAtRaw(index);
     if (!element || !release(element))
         return false;
-    // A slot the release ran may ask for this removal again: the element is on its way out, and
-    // handing it over would free it twice (see QCPTeardown). It has left this layout anyway.
-    if (qcp::detail::goingAway(element))
-        return true;
-    // Marked before the hand-over runs its leave path: a slot there must find it gone, not unlisted
-    // but live.
-    qcp::detail::markRetired(*element);
-    const QPointer<QCustomPlot> plot(mParentPlot);
-    // Both answers are taken before the hand-over runs its slots: one there may delete the plot, and
-    // the layout with it, so nothing of this may be read afterwards.
-    const bool ownTeardown = isBeingDestroyed();
-    std::unique_ptr<QCPLayoutElement> taken = handOver(element);
-    // A layout on its way out (its own destructor) takes its elements with it: nothing is left
-    // behind to free later.
-    qcp::detail::retireOrDelete(std::move(taken), ownTeardown ? nullptr : plot.data());
+    retireElement(element);
     return true;
 }
 
@@ -865,15 +854,8 @@ void QCPLayout::clear()
     {
         if (!alive)
             return;
-        if (!element || qcp::detail::goingAway(element.data()))
-            continue;
-        qcp::detail::markRetired(*element);
-        // Both answers are taken before the hand-over runs its slots: one there may delete the plot,
-        // and the layout with it.
-        const bool ownTeardown = isBeingDestroyed();
-        std::unique_ptr<QCPLayoutElement> taken = handOver(element);
-        qcp::detail::retireOrDelete(std::move(taken),
-                                    ownTeardown ? nullptr : plot.data());
+        if (element)
+            retireElement(element);
     }
     // A removed element's slot may have deleted the plot, and this layout with it: there is nothing
     // left to tidy. A layout that never had a plot still collapses its empty cells.
@@ -970,7 +952,7 @@ bool QCPLayout::isThisPlotsElement(const QCPLayoutElement* el) const
     // The plot's legend is the one element no layout has to hold yet: a fresh legend joins a layout
     // before it belongs to any plot, and one that left the plot is no longer this legend, because
     // taking it out clears the member.
-    if (mParentPlot->legend.get() == el
+    if (mParentPlot->legend.object() == el
         && (!el->parentPlot() || el->parentPlot() == mParentPlot))
         return true;
     const QCPHandle<QCPLayout> layout = el->layout();
@@ -1031,7 +1013,6 @@ bool QCPLayout::release(QCPLayoutElement* element)
         return false;
     QCPLayoutElement* released = detachAt(index);
     released->mParentLayout = nullptr;
-    released->setParentLayerable(nullptr);
     // The plot keeps what no layout holds: an element between two cells is never an orphan. A
     // dying element is the exception: the plot's own teardown would free it a second time. So is a
     // layout whose plot a slot just deleted, this detach running in a destructor (see
@@ -1067,12 +1048,39 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
 /* inherits documentation from base class */
 std::unique_ptr<QCPLayoutElement> QCPLayout::handOver(QCPLayoutElement* element)
 {
+    // Unparented before the leave path runs, which may run slots: a slot that deletes the plot must
+    // not free the element as its child, half way through the leave.
+    const QPointer<QCPLayoutElement> alive(element);
+    // The owner a decoration names (a rect's title) drops it below, once it has left.
+    const QPointer<QCPLayerable> owner(element->parentLayerable().get());
+    element->setParent(nullptr);
     element->leaveThePlot();
-    // A slot the leave path ran may have deleted it, and its layout and plot with it.
-    if (qcp::detail::destructorStarted(element))
+    element->setParentLayerable(nullptr);
+    if (!alive)
         return nullptr;
-    element->setParent(nullptr); // the caller owns it: the plot is no longer its parent
+    if (owner)
+        owner->decorationLeft(element);
     return std::unique_ptr<QCPLayoutElement>(element);
+}
+
+/*! \internal
+
+  Marks \a element retired and hands it over: it is out of this layout and out of the plot when this
+  returns, and it is freed later, or now when this layout is itself tearing down (see
+  qcp::detail::retireOrDelete). Every removal of an element goes through it.
+*/
+void QCPLayout::retireElement(QCPLayoutElement* element)
+{
+    if (!element || qcp::detail::goingAway(element))
+        return;
+    // Marked before the hand-over runs its leave path: a slot there must find it gone, not unlisted
+    // but live.
+    qcp::detail::markRetired(*element);
+    // Both answers are taken before the hand-over runs its slots: one there may delete the plot, and
+    // this layout with it, so nothing of this is read afterwards.
+    const QPointer<QCustomPlot> plot(mParentPlot);
+    const bool ownTeardown = isBeingDestroyed();
+    qcp::detail::retireOrDelete(handOver(element), plot.data(), ownTeardown);
 }
 
 /* inherits documentation from base class */

@@ -210,9 +210,10 @@ public:
     //! member that lost its object was set again instead of staying dead.
     [[nodiscard]] bool names(const T* object) const
     {
-        if (const T* const named = get())
-            return named == object;
-        return isUnset() && object == nullptr;
+        // Identity, not liveness: the question every caller here asks is whether this handle already
+        // names that object, on its way out included. get() and the nullptr comparisons ask the
+        // other question, whether the object is still live.
+        return mObject.data() == static_cast<const QObject*>(object);
     }
 
     // QPointer's assignment. A raw pointer, nullptr, 0 and {} all take this operator: without a
@@ -359,20 +360,21 @@ public:
             qcp::detail::removeObject(*object);
     }
 
-    // Identity, not liveness: two handles are equal when they name the same object, whether it is
-    // still in the plot or on its way out. The live question is get()'s, and nullptr's below.
-    friend bool operator==(const QCPHandle& a, const QCPHandle& b)
-    {
-        return a.mObject.data() == b.mObject.data();
-    }
+    // One rule per spelling. Liveness: operator bool, get(), operator T*, this comparison and the
+    // nullptr ones below, which all answer "names a live T". Identity: object(), names() and
+    // operator==(U*), below, which answer "names that object", retired included.
+    friend bool operator==(const QCPHandle& a, const QCPHandle& b) { return a.get() == b.get(); }
 
     // A handle still compares against nullptr and 0 without ambiguity: these overloads are exact
-    // matches and beat the pointer comparison, which needs the handle's pointer conversion.
-    friend bool operator==(const QCPHandle& a, std::nullptr_t) { return a.mObject.isNull(); }
+    // matches and beat the pointer comparison, which needs the handle's pointer conversion. They
+    // answer what operator bool answers.
+    friend bool operator==(const QCPHandle& a, std::nullptr_t) { return a.get() == nullptr; }
 
-    friend bool operator==(std::nullptr_t, const QCPHandle& b) { return b.mObject.isNull(); }
+    friend bool operator==(std::nullptr_t, const QCPHandle& b) { return b.get() == nullptr; }
 
-    // A raw pointer to T or a subclass, const or not. GCC and Clang reach the built-in pointer
+    // A raw pointer to T or a subclass, const or not. This is the identity comparison, and the only
+    // operator that compares identity: a raw pointer is what code holding one asks about, retired
+    // included, and it agrees with object() == b. GCC and Clang reach the built-in pointer
     // comparison through operator T*, MSVC does not when the pointer is to a const subclass
     // (`area() == this` in a const QCPAxisRect method). U* rather than const U*: an exact match
     // that beats the built-in for a plain T* too, where const U* would be ambiguous with it.
@@ -542,6 +544,8 @@ public:
         return nullptr;
     }
 
+    // Every spelling of a part handle answers liveness: a part has no identity of its own once its
+    // owner stops handing it out, and owner() is what names the object.
     friend bool operator==(const QCPPartHandle& a, const QCPPartHandle& b)
     {
         return a.get() == b.get();

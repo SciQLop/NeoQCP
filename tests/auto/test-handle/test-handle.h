@@ -74,6 +74,7 @@ private slots:
     void anEmptyTakeSaysWhatIsMissing();
     void anOccupiedCellIsReportedOnce();
     void aHandleOfADeletedPartStaysDead();
+    void aHandleSpellsLivenessAndIdentityTheSameWay();
     void anEmptyLegendIsNotTheDefaultOne();
     void aPlotlessElementIsQuiet();
     void aGraphDataSourceHandleFollowsItsData();

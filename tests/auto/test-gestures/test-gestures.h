@@ -41,6 +41,9 @@ private slots:
     void wheelSlotDeletingTheAxisRectRestoresAntialiasing();
     void dragRightAfterAWheelZoomRestoresAntialiasing();
     void wheelZoomDuringADragRestoresAntialiasing();
+    void aRectRemovalWhoseAntialiasSlotDeletesThePlotIsSafe();
+    void aRectDeletedMidWheelRestoresAntialiasing();
+    void aRectDeletedLaterMidDragRestoresAntialiasing();
 
 private:
     QPointF centre() const;

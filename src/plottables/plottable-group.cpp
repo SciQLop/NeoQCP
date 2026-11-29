@@ -76,12 +76,14 @@ QCPPlottableGroup::~QCPPlottableGroup()
 /*! \internal
 
   Takes the group out of the plot and out of its members, without freeing it: it is marked retired
-  first (a slot the detach runs must find it gone), its row goes, and every member that stays gets
-  its own row back.
+  first (a slot the detach runs must find it gone), it is unparented before its row goes (a slot
+  that deletes the plot must not free the group as its child, mid-leave), its row goes, and every
+  member that stays gets its own row back.
 */
 std::unique_ptr<QCPPlottableGroup> QCPPlottableGroup::takeGroup()
 {
     qcp::detail::markRetired(*this);
+    setParent(nullptr);
     leaveThePlot();
     return std::unique_ptr<QCPPlottableGroup>(this);
 }
@@ -89,11 +91,13 @@ std::unique_ptr<QCPPlottableGroup> QCPPlottableGroup::takeGroup()
 void QCPPlottableGroup::leaveThePlot()
 {
     // The row below reaches a slot that may delete the plot: a guarded pointer is what tells, and
-    // the group is no layerable, so it keeps its own (see QCPLayerable::forgetGonePlot).
+    // the group is no layerable, so it keeps its own (see QCPLayerable::forgetGonePlot). It is
+    // already unparented here, either by beginTeardown() or by takeGroup(): the plot's teardown
+    // cannot free it under this leave.
     const QPointer<QCustomPlot> plot(mParentPlot);
     if (mParentPlot)
         mParentPlot->mPlottableGroups.removeOne(this);
-    if (mLegendRow && mLegendRow->parentLegend())
+    if (mLegendRow && plot && mLegendRow->parentLegend())
         mLegendRow->parentLegend()->removeItem(QCPHandle<QCPLegendItem>(mLegendRow.data()));
     // The row's destroyed() reaches a slot while this runs, and that slot may delete the plot: the
     // members went with it, so none of them is left to detach.

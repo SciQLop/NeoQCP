@@ -182,6 +182,8 @@ private:
     //! Takes the axis out without freeing it: retired, out of the list, its systems gone, out of
     //! the area. removeRadialAxis() retires the result.
     [[nodiscard]] std::unique_ptr<QCPPolarAxisRadial> takeRadialAxis(QCPPolarAxisRadial* axis);
+    //! Gives the plot the antialiasing a drag forced off; called on leaving and from the destructor.
+    void restoreGestureAntialiasing();
 
     friend class QCustomPlot;
     friend class QCPPolarAxisAngular;

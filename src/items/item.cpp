@@ -85,7 +85,7 @@ bool axisIsGoingAway(const QCPAxis* axis)
 
 //! \a axis, unless it left the plot: a pending free keeps a removed axis' pointer alive, and nothing
 //! maps through it any more.
-QCPAxis* liveAxis(QCPAxis* axis)
+[[nodiscard]] QCPAxis* liveAxis(QCPAxis* axis)
 {
     return axis && !axisIsGoingAway(axis) ? axis : nullptr;
 }
@@ -396,21 +396,22 @@ QCPAxisRectOps<QCPAxisRect> QCPItemPosition::axisRect() const
     return qcp::makeHandle<QCPAxisRectOps<QCPAxisRect>>(mAxisRect);
 }
 
+// A *Raw() answers liveness, like get(): a caller that needs the object it names, retired included,
+// asks the handle for object() instead (see QCPHandle).
+
 QCPAxisRect* QCPItemPosition::axisRectRaw() const
 {
-    // The object it names, not the live answer: a raw getter hands out the pointer, and what to do
-    // with one that left the plot is the caller's decision.
-    return static_cast<QCPAxisRect*>(mAxisRect.object());
+    return mAxisRect.get();
 }
 
 QCPCoordinateSystem* QCPItemPosition::systemRaw() const
 {
-    return static_cast<QCPCoordinateSystem*>(mSystem.object());
+    return mSystem.get();
 }
 
 QCPArea* QCPItemPosition::areaRaw() const
 {
-    return static_cast<QCPArea*>(mArea.object());
+    return mArea.get();
 }
 
 //! Returns the system this position maps plot coordinates through, or null without one.
@@ -907,15 +908,18 @@ void QCPItemPosition::setCoords(const QPointF& pos)
     setCoords(pos.x(), pos.y()); // the (double, double) overload decides whether anything changed
 }
 
+// simplify: both ask goingAwayWithArea per call, which builds the area handle and walks one
+// dynamic_cast; a position is asked once or twice per draw, which is cheap at the sizes a plot
+// draws. A per-frame cache is the upgrade path if a profile ever shows it.
+QCPAxis* QCPItemPosition::liveKeyAxis() const { return liveAxis(keyAxisRaw()); }
+QCPAxis* QCPItemPosition::liveValueAxis() const { return liveAxis(valueAxisRaw()); }
+
 /*!
   Returns the final absolute pixel position of the QCPItemPosition on the QCustomPlot surface. It
   includes all effects of type (\ref setType) and possible parent anchors (\ref setParentAnchor).
 
   \see setPixelPosition
 */
-QCPAxis* QCPItemPosition::liveKeyAxis() const { return liveAxis(keyAxisRaw()); }
-QCPAxis* QCPItemPosition::liveValueAxis() const { return liveAxis(valueAxisRaw()); }
-
 QPointF QCPItemPosition::pixelPosition() const
 {
     if (!mParentPlot) // an item taken out of its plot has no pixels to be at
@@ -1726,12 +1730,12 @@ QCPAxisRectOps<QCPAxisRect> QCPItem::clipAxisRect() const
 
 QCPAxisRect* QCPItem::clipAxisRectRaw() const
 {
-    return qobject_cast<QCPAxisRect*>(mClipArea.object());
+    return qobject_cast<QCPAxisRect*>(mClipArea.get());
 }
 
 QCPArea* QCPItem::clipAreaRaw() const
 {
-    return static_cast<QCPArea*>(mClipArea.object());
+    return mClipArea.get();
 }
 
 //! Returns the area this item is clipped to, or null when it clips to nothing but the viewport.
@@ -2248,7 +2252,7 @@ QRect QCPItem::clipRect() const
 {
     // A clip area that left the plot clips nothing: its rect is no window any more, and what it
     // held draws as an unclipped item did before the area was freed.
-    if (mClipToAxisRect && mClipArea && !qcp::detail::goingAway(mClipArea.get()))
+    if (mClipToAxisRect && mClipArea)
         return mClipArea.get()->rect();
     if (!mParentPlot) // built but not placed: there is no viewport yet
         return { };

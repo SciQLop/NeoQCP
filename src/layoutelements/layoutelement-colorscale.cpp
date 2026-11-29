@@ -811,13 +811,15 @@ QCPColorScaleAxisRectPrivate::QCPColorScaleAxisRectPrivate(QCPColorScale* parent
     // make layer transfers of color scale transfer to axis rect and axes
     // the axes must be set after axis rect, such that they appear above color gradient drawn by
     // axis rect:
+    // A layer the scale was given while it left the plot is no business of this rect any more: it
+    // has no plot left to take a layer from. The emission may reach here after the leave.
     connect(parentColorScale, &QCPLayerable::layerChanged, this, [this](QCPLayer* layer) {
-        if (layer)
+        if (layer && parentPlot())
             setLayer(QCPHandle<QCPLayer>(layer));
     });
     for (QCPAxis::AxisType type : allAxisTypes)
         connect(parentColorScale, &QCPLayerable::layerChanged, axis(type), [this, type](QCPLayer* layer) {
-            if (layer)
+            if (layer && axis(type)->parentPlot())
                 axis(type)->setLayer(QCPHandle<QCPLayer>(layer));
         });
 }

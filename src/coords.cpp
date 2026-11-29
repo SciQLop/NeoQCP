@@ -146,7 +146,9 @@ QCPTransform QCPTransform::fitted(const QCPDataBox& box, const QRectF& rect)
 QCPTransform QCPTransform::polar(const QCPPolarAxisAngular& angular,
                                  const QCPPolarAxisRadial& radial)
 {
-    QCP_CHECK_OR_RETURN(radial.area().get() == angular.area().get(),
+    // The object each names, not the live answer: two areas that left the plot are not one disc,
+    // and as nulls they would compare equal.
+    QCP_CHECK_OR_RETURN(radial.area().object() == angular.area().object(),
                         "the two polar axes belong to two areas: one disc has one centre",
                         QCPTransform());
     QCPTransform transform;

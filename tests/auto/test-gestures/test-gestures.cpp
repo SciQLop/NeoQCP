@@ -418,3 +418,61 @@ void TestGestures::wheelSlotDeletingTheAxisRectRestoresAntialiasing()
     QVERIFY(mRangeSlotRan);
     expectAntialiasing(on, off);
 }
+
+// The leave path gives the plot its antialiasing back while the plot is still named, and the slot
+// that does the giving deletes the plot: the rect has left the plot and is unparented before that
+// path runs, so neither it nor the plot is reached after the deletion.
+void TestGestures::aRectRemovalWhoseAntialiasSlotDeletesThePlotIsSafe()
+{
+    mPlot->setAntialiasedElements(QCP::aePlottables);
+    wheel({0, 40}, {0, 120}); // the wheel's restore window, which the leave path closes
+    // The restore puts this back, and that emission is the slot's turn.
+    mPlot->setAntialiasedElements(QCP::aeNone);
+    auto* const plot = mPlot;
+    const QPointer<QCPAxisRect> rect(plot->axisRect());
+    connect(plot, &QCustomPlot::antialiasedElementsChanged, plot,
+            [this]
+            {
+                delete mPlot;
+                mPlot = nullptr;
+            },
+            Qt::DirectConnection);
+
+    QVERIFY(plot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect.data())));
+
+    QVERIFY2(!mPlot, "the slot did not delete the plot");
+    QVERIFY(!rect);
+}
+
+// A rect deleted from a rangeChanged slot lands inside the wheel's restore window: its destructor
+// gives the plot its antialiasing back before the drag that turned it off returns.
+void TestGestures::aRectDeletedMidWheelRestoresAntialiasing()
+{
+    mPlot->setAntialiasedElements(QCP::aePlottables);
+    const auto on = mPlot->antialiasedElements(), off = mPlot->notAntialiasedElements();
+    const QPointer<QCPAxisRect> rect(mPlot->axisRect());
+    onFirstXRangeChange([raw = rect.data()] { delete raw; });
+    wheel({0, 40}, {0, 120});
+    QVERIFY(mRangeSlotRan);
+    QVERIFY(!rect);
+    expectAntialiasing(on, off);
+}
+
+// The same with deleteLater() freed inside the drag, the path a slot is told to use.
+void TestGestures::aRectDeletedLaterMidDragRestoresAntialiasing()
+{
+    mPlot->setAntialiasedElements(QCP::aePlottables);
+    const auto on = mPlot->antialiasedElements(), off = mPlot->notAntialiasedElements();
+    const QPointer<QCPAxisRect> rect(mPlot->axisRect());
+    connect(mPlot->xAxis, &QCPAxis::rangeChanged, this,
+            [raw = rect.data()]
+            {
+                raw->deleteLater();
+                runDeferredDeletes(); // the free lands inside the drag
+            },
+            Qt::SingleShotConnection);
+    const QPoint c = centre().toPoint();
+    drag(c, c + QPoint(40, 20));
+    QVERIFY(!rect);
+    expectAntialiasing(on, off);
+}

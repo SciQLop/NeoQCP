@@ -139,14 +139,15 @@ QCPBarsGroup::~QCPBarsGroup()
 /*! \internal
 
   Takes the group out of its plot without freeing it: it is marked retired first (a slot the clear
-  runs must find it gone), its members leave it, and it leaves the plot that parented it.
+  runs must find it gone), it is unparented before that clear runs a slot (a slot that deletes the
+  plot must not free the group as its child, mid-clear), and its members leave it.
 */
 std::unique_ptr<QCPBarsGroup> QCPBarsGroup::takeGroup()
 {
     qcp::detail::markRetired(*this);
-    clear();
     setParent(nullptr);
     mParentPlot = nullptr;
+    clear();
     return std::unique_ptr<QCPBarsGroup>(this);
 }
 
