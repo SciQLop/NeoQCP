@@ -753,7 +753,9 @@ void QCPBars::setBarsGroup(const QCPHandle<QCPBarsGroup>& barsGroup)
     // value axes may differ (side by side bars of two quantities, as 2.x allowed).
     if (target)
         for (QCPBars* member : target->bars())
-            if (member != this && (member->area() != area() || member->keyAxis() != keyAxis()))
+            if (member != this
+                && (member->area().object() != area().object()
+                    || member->keyAxis().object() != keyAxis().object()))
             {
                 qcp::reportMisuse(
                     Q_FUNC_INFO,
@@ -864,7 +866,7 @@ void QCPBars::systemWillChange(QCPCoordinateSystem* next)
     // A bar keeps its stack and its group while it stays in its area, as 2.x did: a two-step axis
     // swap walks it through the systems of one area. Leaving the area (or losing its system) leaves
     // both, since a stack and a group are drawn in key and value pixels of one area.
-    if (next && next->area() == area())
+    if (next && next->area().object() == area().object())
         return;
     moveBelow(nullptr);
     setBarsGroup(nullptr);
@@ -927,7 +929,7 @@ void QCPBars::moveRelativeTo(QCPBars* bars, bool above)
     if (bars && qcp::detail::eitherDying(this, bars))
         return;
     // Stacking sums one bar's height onto another's: both must be drawn in the same frame.
-    if (bars && bars->system() != system())
+    if (bars && bars->system().object() != system().object())
     {
         qcp::reportMisuse(Q_FUNC_INFO, "stacked bars need one coordinate system");
         return;

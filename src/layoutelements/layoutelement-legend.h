@@ -348,6 +348,8 @@ protected:
     virtual void parentPlotInitialized(QCustomPlot* parentPlot) override;
     virtual void initializeOwnedParts(QCustomPlot* parentPlot) override;
     virtual void leaveThePlot() override;
+    //! A legend holds its rows and nothing else: an item of another kind is refused, one misuse.
+    [[nodiscard]] virtual bool admitsElement(const QCPLayoutElement* element) const override;
     //! An item leaving can take the last selected one with it: selectedParts may move.
     virtual void elementLeft(QCPLayoutElement* element) override;
     [[nodiscard]] virtual QCP::Interaction selectionCategory() const override;

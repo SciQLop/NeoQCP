@@ -280,6 +280,10 @@ protected:
     //! their arguments are usable, so a real misuse is still reported. A unique_ptr handed to one of
     //! them is deleted as the adder returns: it never became the layout's.
     [[nodiscard]] bool refusesWhileDying() const { return isBeingDestroyed(); }
+    //! Whether this layout can hold \a el at all: a legend takes its own rows and nothing else, and
+    //! every other layout takes any element. The forms that add or move an element ask it before the
+    //! element joins.
+    [[nodiscard]] virtual bool admitsElement(const QCPLayoutElement* el) const;
     [[nodiscard]] QVector<int> getSectionSizes(QVector<int> maxSizes, QVector<int> minSizes,
                                  QVector<double> stretchFactors, int totalSize) const;
     [[nodiscard]] static QSize getFinalMinimumOuterSize(const QCPLayoutElement* el);

@@ -205,15 +205,17 @@ public:
     //! handle whose object was deleted still gets its one misuse report.
     [[nodiscard]] bool isUnset() const noexcept { return mObject.isNull() && mOnPurpose; }
 
-    //! Whether this handle names \a object. A dead handle names nothing, not even a null pointer:
-    //! a setter that compared a stored member to its new value let a cleared one through, so the
-    //! member that lost its object was set again instead of staying dead.
+    //! Whether this handle names \a object. Identity for a named object, and only a handle that
+    //! names nothing on purpose names a null pointer: a member that lost its object and one that
+    //! was cleared to none are different answers, and a setter comparing its stored member to the
+    //! value it is given lets a cleared one through (the member that lost its object stays dead
+    //! instead of being set again).
     [[nodiscard]] bool names(const T* object) const
     {
         // Identity, not liveness: the question every caller here asks is whether this handle already
         // names that object, on its way out included. get() and the nullptr comparisons ask the
         // other question, whether the object is still live.
-        return mObject.data() == static_cast<const QObject*>(object);
+        return object ? mObject.data() == static_cast<const QObject*>(object) : isUnset();
     }
 
     // QPointer's assignment. A raw pointer, nullptr, 0 and {} all take this operator: without a

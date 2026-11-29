@@ -827,3 +827,24 @@ void TestQCPLayout::anInsetWhoseLayerNamesAreTakenFallsBackToThePlotLayers()
   QCOMPARE(inset->axis(QCPAxis::atBottom)->layer()->name(), QStringLiteral("axes"));
   mPlot->replot();
 }
+
+// A legend holds rows and nothing else: anything else is refused with one misuse report, and the
+// legend is left as it was. What clearItems() relies on when it clears every cell.
+void TestQCPLayout::aLegendTakesNothingButItsRows()
+{
+  auto holder = std::make_unique<QCPLayoutGrid>();
+  auto legend = std::make_unique<QCPLegend>();
+  QCPLegend* const raw = legend.get();
+  QVERIFY(holder->addElement(0, 0, std::move(legend)));
+  QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::move(holder)));
+  QCOMPARE(raw->itemCount(), 0);
+
+  gMisuses = 0;
+  QVERIFY2(!raw->addElement(0, 0, std::make_unique<QCPTextElement>(mPlot, QStringLiteral("no"))),
+           "a legend took an element that is not a row");
+  QCOMPARE(gMisuses, 1);
+  QCOMPARE(raw->itemCount(), 0);
+  QCOMPARE(raw->elementCount(), 0);
+  QVERIFY2(raw->layer(), "the legend left the plot over the refusal");
+  QVERIFY2(raw->parentPlot(), "the legend lost its plot over the refusal");
+}

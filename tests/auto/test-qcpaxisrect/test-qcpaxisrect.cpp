@@ -3094,6 +3094,25 @@ void TestQCPAxisRect::aTitleInALayoutIsDroppedWhenItLeaves()
   QCOMPARE(ar->title(), QString());
 }
 
+void TestQCPAxisRect::aTitleInALayoutLeavesTheRectsMarginAtOnce()
+{
+  // The room the title took goes with it, not with its pending free: the rect reads a title that
+  // left as none, wherever it reads one.
+  QCPAxisRect *ar = mPlot->axisRect();
+  ar->setTitle(QStringLiteral("a title that takes room"));
+  auto title = ar->titleElement();
+  QVERIFY(title);
+  QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPTextElement>(title.get())));
+  mPlot->replot();
+  const qreal withTitle = ar->margins().top();
+  QVERIFY2(withTitle > 0, "the title took no room to begin with");
+
+  title.remove();
+
+  mPlot->replot();
+  QVERIFY2(ar->margins().top() < withTitle, "the margin the title needed went with it");
+}
+
 void TestQCPAxisRect::aTitleAfterAnApplicationFontChangeStaysScaled()
 {
   QCPAxisRect *ar = mPlot->axisRect();

@@ -1146,6 +1146,14 @@ void QCPLegend::leaveThePlot()
     QCPLayoutGrid::leaveThePlot();
 }
 
+//! Whether the legend can hold \a element: its own rows are the only elements a legend takes. A text
+//! element or a rect added here would draw among the rows and survive \ref clearItems, so it is
+//! refused with one misuse report instead.
+bool QCPLegend::admitsElement(const QCPLayoutElement* element) const
+{
+    return qobject_cast<const QCPLegendItem*>(element) != nullptr;
+}
+
 void QCPLegend::noteItemSelection()
 {
     if (mApplyingSelection)

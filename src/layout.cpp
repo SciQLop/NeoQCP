@@ -778,7 +778,8 @@ bool QCPLayout::removeAt(int index)
     QCP_CHECK_OR_RETURN(index >= 0 && index < elementCount(),
                         "the index is not a cell of this layout", false);
     // The scope is the plot's, as in clear(): the release, the leave path and the free are one
-    // operation, and a slot any of them runs is delivered when it is over.
+    // operation, and a slot any of them runs is delivered when it is over. handOver() opens one too,
+    // for the paths that reach it without this one (takeAt, take); a nested scope delivers nothing.
     const QCPEmissionScope scope(mParentPlot);
     QCPLayoutElement* element = elementAtRaw(index);
     if (!element || !release(element))
@@ -959,6 +960,13 @@ bool QCPLayout::isThisPlotsElement(const QCPLayoutElement* el) const
     return layout && layout->parentPlot() == mParentPlot;
 }
 
+//! Whether this layout can hold \a el at all: any element, unless a subclass says otherwise (a
+//! legend takes its own rows and nothing else).
+bool QCPLayout::admitsElement([[maybe_unused]] const QCPLayoutElement* el) const
+{
+    return true;
+}
+
 //! Whether \a el is this layout or holds it: a move of one of those in would make the element its
 //! own ancestor, and the walks over it would not end.
 bool QCPLayout::holdsThisLayout(const QCPLayoutElement* el) const
@@ -991,6 +999,11 @@ QCPLayoutElement* QCPLayout::movedElement(const QCPHandle<QCPLayoutElement>& ele
     if (holdsThisLayout(moved))
     {
         qcp::reportMisuse(Q_FUNC_INFO, "an element cannot be moved into itself");
+        return nullptr;
+    }
+    if (!admitsElement(moved))
+    {
+        qcp::reportMisuse(Q_FUNC_INFO, "this layout does not take that element");
         return nullptr;
     }
     return moved;
@@ -1048,18 +1061,19 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
 /* inherits documentation from base class */
 std::unique_ptr<QCPLayoutElement> QCPLayout::handOver(QCPLayoutElement* element)
 {
+    // The plot's scope, opened here because every path shares this function: a take() has none of
+    // its own, and a rect's leave path gives its gesture's antialiasing back through a setter that
+    // delivers on a scope of its own. A slot that deletes the plot must meet a leave path that has
+    // not half run on a freed plot.
+    const QCPEmissionScope scope(mParentPlot);
     // Unparented before the leave path runs, which may run slots: a slot that deletes the plot must
     // not free the element as its child, half way through the leave.
     const QPointer<QCPLayoutElement> alive(element);
-    // The owner a decoration names (a rect's title) drops it below, once it has left.
-    const QPointer<QCPLayerable> owner(element->parentLayerable().get());
     element->setParent(nullptr);
     element->leaveThePlot();
-    element->setParentLayerable(nullptr);
     if (!alive)
         return nullptr;
-    if (owner)
-        owner->decorationLeft(element);
+    element->setParentLayerable(nullptr);
     return std::unique_ptr<QCPLayoutElement>(element);
 }
 
@@ -1488,6 +1502,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
     QCP_CHECK_OR_RETURN(
         !elementBelongsToAnotherPlot(added),
         "an element of another plot cannot join this layout: build a new one here", {});
+    QCP_CHECK_OR_RETURN(admitsElement(added), "this layout does not take that element", {});
     if (hasElement(row, column))
         QCP_CHECK_OR_RETURN(false, "that cell of the layout is taken", {});
     element.release(); // the layout owns it from here, before any slot can delete it
@@ -2606,6 +2621,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
     QCP_CHECK_OR_RETURN(
         !elementBelongsToAnotherPlot(added),
         "an element of another plot cannot join this layout: build a new one here", {});
+    QCP_CHECK_OR_RETURN(admitsElement(added), "this layout does not take that element", {});
     element.release(); // the layout owns it from here, before any slot can delete it
     leaveLayoutOf(added);
     mElements.append(added);
@@ -2643,6 +2659,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
     QCP_CHECK_OR_RETURN(
         !elementBelongsToAnotherPlot(added),
         "an element of another plot cannot join this layout: build a new one here", {});
+    QCP_CHECK_OR_RETURN(admitsElement(added), "this layout does not take that element", {});
     element.release(); // the layout owns it from here, before any slot can delete it
     leaveLayoutOf(added);
     mElements.append(added);

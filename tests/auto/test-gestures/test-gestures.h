@@ -42,6 +42,7 @@ private slots:
     void dragRightAfterAWheelZoomRestoresAntialiasing();
     void wheelZoomDuringADragRestoresAntialiasing();
     void aRectRemovalWhoseAntialiasSlotDeletesThePlotIsSafe();
+    void aRectTakeWhoseAntialiasSlotDeletesThePlotIsSafe();
     void aRectDeletedMidWheelRestoresAntialiasing();
     void aRectDeletedLaterMidDragRestoresAntialiasing();
 

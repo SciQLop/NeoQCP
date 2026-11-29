@@ -482,6 +482,8 @@ private:
                                 const QCPGraph& second) const;
     // The rect's own scale while at least one user colours through it, otherwise null.
     [[nodiscard]] QCPColorScale* usedColorScale() const;
+    // The rect's own title while it has not left the plot, otherwise null.
+    [[nodiscard]] QCPTextElement* usedTitle() const;
     // The width a vertical scale takes in the margin, or the height of a horizontal one.
     [[nodiscard]] int colorScaleExtent() const;
     void placeColorScale();

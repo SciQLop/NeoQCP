@@ -49,6 +49,7 @@ private slots:
   void aTitleElementIsTheOneTheTitleMade();
   void aClearedTitleComesBackWhenItsElementIsWritten();
   void aTitleInALayoutIsDroppedWhenItLeaves();
+  void aTitleInALayoutLeavesTheRectsMarginAtOnce();
   void aTitleElementHearsADoubleClick();
   void anInsetTakesItsElementToAlign();
   void shortcutsChainTheirSetters();

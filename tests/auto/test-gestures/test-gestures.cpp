@@ -444,6 +444,31 @@ void TestGestures::aRectRemovalWhoseAntialiasSlotDeletesThePlotIsSafe()
     QVERIFY(!rect);
 }
 
+// The same window, reached by take(): that path runs the leave path too, with the caller holding the
+// rect.
+void TestGestures::aRectTakeWhoseAntialiasSlotDeletesThePlotIsSafe()
+{
+    mPlot->setAntialiasedElements(QCP::aePlottables);
+    wheel({0, 40}, {0, 120}); // the wheel's restore window, which the leave path closes
+    mPlot->setAntialiasedElements(QCP::aeNone);
+    auto* const plot = mPlot;
+    const QPointer<QCPAxisRect> rect(plot->axisRect());
+    connect(plot, &QCustomPlot::antialiasedElementsChanged, plot,
+            [this]
+            {
+                delete mPlot;
+                mPlot = nullptr;
+            },
+            Qt::DirectConnection);
+
+    std::unique_ptr<QCPLayoutElement> taken
+        = plot->plotLayout()->take(QCPHandle<QCPLayoutElement>(rect.data()));
+    taken.reset();
+
+    QVERIFY2(!mPlot, "the slot did not delete the plot");
+    QVERIFY(!rect);
+}
+
 // A rect deleted from a rangeChanged slot lands inside the wheel's restore window: its destructor
 // gives the plot its antialiasing back before the drag that turned it off returns.
 void TestGestures::aRectDeletedMidWheelRestoresAntialiasing()

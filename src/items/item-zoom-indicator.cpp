@@ -140,12 +140,18 @@ void QCPItemZoomIndicator::setInset(QCPHandle<QCPAxisRect> inset)
 {
     const QCPEmissionScope scope(mParentPlot);
     const QCPAxisRect* frame = clipAxisRect().get();
-    QCP_CHECK_OR_RETURN(!inset
-                            || (frame && inset->parentPlot() == mParentPlot && inset->isInset()
-                                && inset->layout().get() == frame->insetLayout().get()),
+    const auto read = inset.read(nullptr, "the inset handle is dead");
+    if (read.refused())
+        return; // a handle that lost its inset, or names one on its way out
+    QCPAxisRect* const live = read.live();
+    QCP_CHECK_OR_RETURN(!live
+                            || (frame && live->parentPlot() == mParentPlot && live->isInset()
+                                && live->layout().get() == frame->insetLayout().get()),
                         "the rect a zoom indicator points at must be an inset of this item's rect");
-    // The object each names: two insets that left the plot would compare equal as nulls.
-    if (inset.object() == mInset.object())
+    // The object each names, and "nothing" only for a handle that names nothing on purpose: a member
+    // whose inset was freed still has to become unset when it is cleared to none, where a handle that
+    // already names no inset stays as it is.
+    if (mInset.names(live))
         return;
     // First, and alone on its own this: a slot a connection below runs may delete this item, and
     // nothing may touch it afterwards.

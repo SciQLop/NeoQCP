@@ -96,7 +96,7 @@ bool QCPColorMapped::hasUserColorScale() const
 
 void QCPColorMapped::attachColorScale(QCPColorScale* colorScale, bool keepsChosenValues)
 {
-    if (mColorScale == colorScale)
+    if (mColorScale.names(colorScale))
         return;
     update();
     const QPointer<QCPColorScale> previous(mColorScale);

@@ -4525,11 +4525,15 @@ void TestHandle::aClearedMemberReadsUnset()
 {
     QCustomPlot plot;
     plot.setAutoAddPlottableToLegend(false);
+    // Every clearing setter below runs after the object it clears was freed, not only retired: the
+    // handle names the null a setter hands, and the member reads unset rather than dead.
     const QCPHandle<QCPGraph> graph = plot.add<QCPGraph>();
     const QCPHandle<QCPErrorBars> bars = plot.add<QCPErrorBars>();
     bars->setDataPlottable(graph);
     graph.remove();
     QVERIFY(!bars->dataPlottable());
+    runDeferredDeletes();
+    QVERIFY(!graph);
     gMisuses = 0;
     bars->setDataPlottable(nullptr);
     QVERIFY2(bars->dataPlottable().isUnset(), "a cleared data plottable is unset, not dead");
@@ -4543,23 +4547,97 @@ void TestHandle::aClearedMemberReadsUnset()
     line->setClipArea(spare);
     QVERIFY(plot.plotLayout()->remove(spare));
     QVERIFY(!line->clipArea());
+    runDeferredDeletes();
+    QVERIFY(!spare);
     gMisuses = 0;
     line->setClipArea(nullptr);
     QVERIFY2(line->clipArea().isUnset(), "a cleared clip area is unset, not dead");
     QCOMPARE(gMisuses, 0);
 
+    // A position whose area left and was freed while the item stayed: a rect sweeps the items drawn
+    // in it when it goes, a polar area does not, so this is the reachable "area gone, position
+    // alive" window.
+    auto* const vanished = new QCPPolarArea(&plot);
+    QVERIFY(plot.plotLayout()->addElement(3, 0, std::unique_ptr<QCPPolarArea>(vanished)));
+    const QCPHandle<QCPItemLine> ruler = plot.add<QCPItemLine>();
+    QCPItemPosition* const start = ruler->position("start").get();
+    start->setArea(QCPHandle<QCPArea>(vanished));
+    QVERIFY(plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(vanished)));
+    runDeferredDeletes();
+    QVERIFY2(!start->area(), "the area went with the rect that held it");
+    QVERIFY(ruler);
+    gMisuses = 0;
+    start->setArea(QCPHandle<QCPArea>());
+    QVERIFY2(start->area().isUnset(), "a cleared area is unset, not dead");
+    QCOMPARE(gMisuses, 0);
+
     auto* const area = new QCPPolarArea(&plot);
-    QVERIFY(plot.plotLayout()->addElement(3, 0, std::unique_ptr<QCPPolarArea>(area)));
+    QVERIFY(plot.plotLayout()->addElement(4, 0, std::unique_ptr<QCPPolarArea>(area)));
     auto* const donor = new QCPPolarArea(&plot);
-    QVERIFY(plot.plotLayout()->addElement(4, 0, std::unique_ptr<QCPPolarArea>(donor)));
+    QVERIFY(plot.plotLayout()->addElement(5, 0, std::unique_ptr<QCPPolarArea>(donor)));
     const QCPHandle<QCPPolarAxisRadial> radial = donor->addRadialAxis();
     const QCPHandle<QCPPolarGrid> grid = area->grid();
     grid->setRadialAxis(radial);
     donor->removeRadialAxis(radial);
     QVERIFY(!grid->radialAxis());
+    runDeferredDeletes();
+    QVERIFY(!radial);
     gMisuses = 0;
     grid->setRadialAxis(nullptr);
     QVERIFY2(grid->radialAxis().isUnset(), "a cleared radial axis is unset, not dead");
+    QCOMPARE(gMisuses, 0);
+
+    // A system its area dropped when one of its axes left: the plottable that named it stays, and
+    // hands the memory back the same way. A plot of its own, so that the axis it loses is only this
+    // graph's.
+    QCustomPlot oneAxisLess;
+    const QCPHandle<QCPGraph> stranded = oneAxisLess.add<QCPGraph>();
+    const QCPHandle<QCPCoordinateSystem> system = stranded->system();
+    QVERIFY(system);
+    oneAxisLess.axisRect()->removeAxis(oneAxisLess.axisRect()->axis(QCPAxis::atBottom));
+    QVERIFY2(!system, "the system went with the axis it mapped through");
+    gMisuses = 0;
+    stranded->setSystem(nullptr);
+    QVERIFY2(stranded->system().isUnset(), "a cleared system is unset, not dead");
+    QCOMPARE(gMisuses, 0);
+
+    // The same through the axis pair, which resolves a system of its own.
+    QCustomPlot otherAxisLess;
+    const QCPHandle<QCPGraph> orphaned = otherAxisLess.add<QCPGraph>();
+    const QCPHandle<QCPCoordinateSystem> gone = orphaned->system();
+    QVERIFY(gone);
+    otherAxisLess.axisRect()->removeAxis(otherAxisLess.axisRect()->axis(QCPAxis::atLeft));
+    QVERIFY2(!gone, "the system went with the axis it mapped through");
+    gMisuses = 0;
+    orphaned->setKeyAxis(QCPHandle<QCPAxis>());
+    QVERIFY2(orphaned->system().isUnset(), "an axis pair with no system is unset, not dead");
+    QCOMPARE(gMisuses, 0);
+
+    // The same rule at the two setters that compare a stored handle to a plain null pointer: a
+    // colour scale and a zoom indicator's inset, both freed before the member is cleared to none.
+    const QCPHandle<QCPColorScale> scale
+        = plot.plotLayout()
+              ->addElement(6, 0, std::make_unique<QCPColorScale>(&plot))
+              .as<QCPColorScale>();
+    const QCPHandle<QCPColorMap> colourMap = plot.add<QCPColorMap>();
+    colourMap->setColorScale(scale);
+    QVERIFY(plot.plotLayout()->remove(scale));
+    runDeferredDeletes();
+    QVERIFY(!scale);
+    gMisuses = 0;
+    colourMap->setColorScale(nullptr);
+    QVERIFY2(colourMap->colorScale().isUnset(), "a cleared colour scale is unset, not dead");
+    QCOMPARE(gMisuses, 0);
+
+    const QCPHandle<QCPAxisRect> frame = plot.axisRect()->addInset(QRectF(0.55, 0.55, 0.35, 0.35));
+    const QCPHandle<QCPItemZoomIndicator> indicator = plot.axisRect()->zoomIndicator(frame);
+    QVERIFY(indicator);
+    QVERIFY(plot.axisRect()->insetLayout()->remove(frame));
+    runDeferredDeletes();
+    QVERIFY(!frame);
+    gMisuses = 0;
+    indicator->setInset(nullptr);
+    QVERIFY2(indicator->inset().isUnset(), "a cleared inset is unset, not dead");
     QCOMPARE(gMisuses, 0);
 }
 

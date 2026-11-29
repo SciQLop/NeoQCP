@@ -394,10 +394,9 @@ void QCPAxisRect::forgetParentPlot(QCPLayoutElement* element)
 
 /*! \internal
 
-  A rect that leaves the plot gives up what the plot owns through it first: its plottables and the
-  items bound to it (they are deleted from the plot, as when the rect is deleted), the layers of an
-  inset, and the axes the grid layer draws. Then its own title and colour scale leave, and the
-  layerables under it; see \ref QCPLayerable::leaveThePlot.
+  Gives the plot back the antialiasing a wheel zoom or a drag of this rect forced off, and forgets
+  both gestures: called when the rect leaves the plot, and again from its destructor for a rect
+  deleted mid-gesture, which never leaves.
 */
 void QCPAxisRect::restoreGestureAntialiasing()
 {
@@ -418,6 +417,13 @@ void QCPAxisRect::restoreGestureAntialiasing()
     mDragging = false;
 }
 
+/*! \internal
+
+  A rect that leaves the plot gives up what the plot owns through it first: its plottables and the
+  items bound to it (they are deleted from the plot, as when the rect is deleted), the layers of an
+  inset, and the axes the grid layer draws. Then its own title and colour scale leave, and the
+  layerables under it; see \ref QCPLayerable::leaveThePlot.
+*/
 void QCPAxisRect::leaveThePlot()
 {
     if (QCustomPlot* plot = mParentPlot; plot && !isBeingDestroyed())
@@ -457,7 +463,7 @@ void QCPAxisRect::leaveThePlot()
     }
     updateZoomIndicators();
     // The title and the scale belong to the rect, not to the plot it was built in.
-    for (QCPLayerable* decoration : { static_cast<QCPLayerable*>(mTitle.data()),
+    for (QCPLayerable* decoration : { static_cast<QCPLayerable*>(usedTitle()),
                                       static_cast<QCPLayerable*>(mColorScale.data()) })
         if (decoration)
         {
@@ -509,7 +515,7 @@ void QCPAxisRect::parentPlotInitialized(QCustomPlot* parentPlot)
             if (!grid->layer())
                 grid->setLayer(standardLayer(parentPlot, QLatin1String("grid")));
     }
-    for (QCPLayerable* decoration : { static_cast<QCPLayerable*>(mTitle.data()),
+    for (QCPLayerable* decoration : { static_cast<QCPLayerable*>(usedTitle()),
                                       static_cast<QCPLayerable*>(mColorScale.data()) })
     {
         if (!decoration)
@@ -1343,6 +1349,17 @@ QCPColorScaleOps<QCPColorScale> QCPAxisRect::colorScale()
 
 /*! \internal
 
+  Returns the rect's own title while it has not left the plot, otherwise null: a title that left
+  names nothing any more, even before its free, so it takes no margin and is never restyled, placed
+  or reparented to this rect again.
+*/
+QCPTextElement* QCPAxisRect::usedTitle() const
+{
+    return mTitle && !qcp::detail::goingAway(mTitle.data()) ? mTitle.data() : nullptr;
+}
+
+/*! \internal
+
   Returns the rect's own scale while at least one of its users colours through it, otherwise null.
   A curve whose colour values no longer match its data is a user that colours nothing. A hidden
   scale costs nothing per replot.
@@ -1490,8 +1507,8 @@ void QCPAxisRect::setTitle(const QString& title, const QCPTextStyle& style)
 
 QString QCPAxisRect::title() const
 {
-    // A title that left the plot names no text any more, even before its free.
-    return mTitle && !qcp::detail::goingAway(mTitle.data()) ? mTitle->text() : QString();
+    const QCPTextElement* const title = usedTitle();
+    return title ? title->text() : QString();
 }
 
 QCPTextStyle QCPAxisRect::titleStyle() const
@@ -1664,11 +1681,12 @@ void QCPAxisRect::removeOwnLayers()
 */
 int QCPAxisRect::titleExtent() const
 {
-    if (!mTitle || mTitle->text().isEmpty())
+    const QCPTextElement* const title = usedTitle();
+    if (!title || title->text().isEmpty())
         return 0;
     const QSize text = QCPLabelRenderer::measureWith(&QCPLabelRenderer::defaultRenderer(),
-                                                     mTitle->font(), mTitle->text());
-    return text.height() + mTitle->margins().top() + mTitle->margins().bottom();
+                                                     title->font(), title->text());
+    return text.height() + title->margins().top() + title->margins().bottom();
 }
 
 /*! \internal
@@ -1678,6 +1696,9 @@ int QCPAxisRect::titleExtent() const
 */
 void QCPAxisRect::styleTitle()
 {
+    QCPTextElement* const title = usedTitle();
+    if (!title)
+        return;
     const QCPAxis* top = mAxes.value(QCPAxis::atTop).value(0);
     QFont font = top ? top->labelFont() : mParentPlot->font();
     if (mTitleStyle.font.resolveMask() != 0)
@@ -1690,10 +1711,10 @@ void QCPAxisRect::styleTitle()
     const QColor color = mTitleStyle.color.isValid()
         ? mTitleStyle.color
         : (top ? top->labelColor() : (themed.isValid() ? themed : QColor(Qt::black)));
-    if (mTitle->font() != font)
-        mTitle->setFont(font);
-    if (mTitle->textColor() != color)
-        mTitle->setTextColor(color);
+    if (title->font() != font)
+        title->setFont(font);
+    if (title->textColor() != color)
+        title->setTextColor(color);
 }
 
 /*! \internal
@@ -1703,7 +1724,9 @@ void QCPAxisRect::styleTitle()
 */
 void QCPAxisRect::placeTitle()
 {
-    mTitle->setOuterRect(QRect(rect().left(), outerRect().top(), rect().width(), titleExtent()));
+    QCPTextElement* const title = usedTitle();
+    if (title)
+        title->setOuterRect(QRect(rect().left(), outerRect().top(), rect().width(), titleExtent()));
 }
 
 /*!
@@ -1723,7 +1746,7 @@ void QCPAxisRect::updateLayout(UpdatePhase phase)
     // A hidden scale is not touched at all: no layout pass, no draw, no cost per replot.
     if (scale && phase == upMargins)
         scale->updateLayout(phase); // its minimum size is the margin this rect has to add
-    if (mTitle && phase == upMargins)
+    if (usedTitle() && phase == upMargins)
         styleTitle(); // its font is the top margin it adds
 
     QCPArea::updateLayout(phase);
@@ -1732,7 +1755,7 @@ void QCPAxisRect::updateLayout(UpdatePhase phase)
         for (QCPAxis* axis : axesRaw())
             axis->setupTickVectors();
 
-    if (mTitle && phase == upLayout)
+    if (usedTitle() && phase == upLayout)
         placeTitle();
 
     if (scale)

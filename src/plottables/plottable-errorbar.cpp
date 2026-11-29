@@ -267,7 +267,7 @@ void QCPErrorBars::setDataPlottable(const QCPHandle<QCPPlottable>& plottableHand
     }
 
     // The whiskers are read off the data plottable's pixels, so both live in one area.
-    if (plottable && plottable->area() != area())
+    if (plottable && plottable->area().object() != area().object())
     {
         detachDataPlottable();
         qcp::reportMisuse(Q_FUNC_INFO, "error bars need a data plottable in their area");
