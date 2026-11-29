@@ -401,6 +401,56 @@ void TestRetire::aRemoveThatDeletesThePlotAtALegendRowIsSafe()
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
 }
 
+// The same, with legends the walk reaches after the deleting one: it must stop at the plot's death
+// instead of reading the next legend, which went with it. Every row's destroyed() tries to delete
+// the plot, once, so the test does not depend on the order findChildren lists the legends in.
+void TestRetire::aRemoveThatDeletesThePlotAtAFirstLegendRowIsSafe()
+{
+    auto ownedPlot = std::make_unique<QCustomPlot>();
+    QCPGraph* const graph = ownedPlot->addGraph();
+    QVERIFY2(graph, "the plot did not take a graph");
+    const QPointer<QCPGraph> alive(graph);
+    QCPPlottableLegendItem* const mainRow
+        = ownedPlot->legend->itemWithPlottable(QCPHandle<QCPPlottable>(graph));
+    QVERIFY2(mainRow, "the main legend shows no row for the graph");
+    QList<QPointer<QCPLegendItem>> rows;
+    rows.append(mainRow);
+    for (int i = 0; i < 2; ++i)
+    {
+        auto extra = std::make_unique<QCPLegend>();
+        QCPLegend* const legend = extra.get();
+        QVERIFY2(ownedPlot->axisRect()->insetLayout()->addElement(
+                     std::move(extra), Qt::AlignLeft | Qt::AlignBottom),
+                 "the plot cannot take another legend");
+        const QCPHandle<QCPLegendItem> added = legend->addItem(
+            std::unique_ptr<QCPLegendItem>(new QCPPlottableLegendItem(legend, graph)));
+        QVERIFY2(added, "the extra legend took no row");
+        rows.append(added.get());
+    }
+
+    bool deleted = false;
+    for (const QPointer<QCPLegendItem>& row : std::as_const(rows))
+        QObject::connect(
+            row.data(), &QObject::destroyed, ownedPlot.get(),
+            [&deleted, &ownedPlot]
+            {
+                if (!ownedPlot)
+                    return; // a row freed with the plot: the plot is already gone
+                deleted = true;
+                ownedPlot.reset(); // the slot deletes the plot
+            },
+            Qt::DirectConnection);
+
+    ownedPlot->removeGraph(QCPHandle<QCPGraph>(graph));
+
+    QVERIFY2(deleted, "no row was deleted during the removal");
+    QVERIFY2(!ownedPlot, "the plot outlived the slot that deleted it");
+    runDeferredDeletes();
+    QVERIFY2(alive.isNull(), "the graph outlived its deferred free");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
 // The same with an intervals: its label layer is deleted from its own leave path, and the slot on
 // the layerable's destroyed() deletes the plot.
 void TestRetire::aRemoveThatDeletesThePlotAtAnIntervalsLabelLayerIsSafe()

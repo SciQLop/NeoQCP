@@ -746,7 +746,6 @@ QCustomPlot::~QCustomPlot()
             deletePlottable(plottable.data());
     const int itemsWanted = mItems.size();
     QCP_CHECK(deleteAllItems() == itemsWanted, "the plot cannot delete every item it holds");
-    deleteUnlistedItems();
 
     // Free what the removals above retired while the layout still stands: a destroyed() slot of a
     // plottable or an item sees the whole plot, as it did when the plot deleted them one by one.
@@ -761,28 +760,6 @@ QCustomPlot::~QCustomPlot()
     qDeleteAll(std::exchange(mLayers, {}));
     // Last: the spans and axes deleted above unregister from the span and grid GPU layers.
     releaseCompositeResources();
-}
-
-/*! \internal
-
-  Retires the items still parented to the plot that no list holds: an adopt() that refused after it
-  had taken the item in leaves one here. They go while the plot is whole, not in ~QObject, where
-  their destructors would reach a plot that is no longer a QCustomPlot, and the drain below frees
-  them before the layers go.
-*/
-void QCustomPlot::deleteUnlistedItems()
-{
-    const QCPEmissionScope scope(this);
-    for (const QPointer<QCPItem>& item :
-         guarded(findChildren<QCPItem*>(Qt::FindDirectChildrenOnly)))
-    {
-        if (!item || qcp::detail::goingAway(item.data()))
-            continue;
-        item->mRegisteredPlot = nullptr;
-        item->mParentPlot = nullptr;
-        item->setParent(nullptr);
-        qcp::detail::retire(std::unique_ptr<QCPItem>(item.data()), this);
-    }
 }
 
 /*! \internal
@@ -1888,14 +1865,23 @@ bool QCustomPlot::detach(QCPPlottable* plottable, bool leaving)
     // parent plot until the last signal below, which must still be held by that plot's scope.
     plottable->setParent(nullptr);
     const QPointer<QCustomPlot> alive(this);
+    // A row removed from a second legend is deleted at once: its destroyed() runs a slot, and that
+    // slot may delete this plot, and with it every legend the walk has not reached yet.
     for (QCPLegend* legend : findChildren<QCPLegend*>())
+    {
+        if (!alive)
+            break;
         if (legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable)))
             QCP_CHECK(plottable->removeFromLegend(QCPHandle<QCPLegend>(legend)),
                       "the plottable cannot leave the legend it is in");
+    }
     // A row removed above is deleted at once: its destroyed() runs a slot, and that slot may
     // delete this plot. The plottable has already left it, so only its free is still owed.
     if (!alive)
     {
+        // The main legend's row is off the plot already: it goes the way every removal goes, freed
+        // by the event loop, not inside this call.
+        qcp::detail::retire(std::move(left.legendRow), nullptr);
         plottable->mParentPlot = nullptr;
         return true;
     }
@@ -2401,6 +2387,10 @@ int QCustomPlot::clearPlottables()
 {
     if (removalIsInProgress(nullptr))
         return 0; // the plot's own teardown deletes them all
+    // simplify: one detach per plottable costs O(n) each (a legend walk, a scan of mItems and one of
+    // mPlottables), so clearing or tearing down a plot with n plottables is O(n²), as it is for
+    // items. Batch the walks on the leaving path if clearing plots with thousands of plottables
+    // becomes hot.
     // One delivery after the loop: a slot may delete the plot.
     const QCPEmissionScope scope(this);
     const QList<QPointer<QCPPlottable>> dying = guarded(mPlottables);

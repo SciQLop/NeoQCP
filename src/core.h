@@ -927,7 +927,6 @@ protected:
     //! inset-layout margins. The grid and the constructor both build through here (C9).
     [[nodiscard]] QCPAxisRect* createAxisRect();
     void deleteLooseElements();
-    void deleteUnlistedItems();
     //! Remembers \a object as retired, so ~QCustomPlot frees it if the deferred delete never ran.
     //! Called only by qcp::detail::retire().
     void rememberRetired(QObject* object);

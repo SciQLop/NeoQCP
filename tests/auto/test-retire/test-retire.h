@@ -28,6 +28,7 @@ private slots:
     void aRemoveFromAnUnscopedBusySlotWaitsForTheEventLoop();
     void aRemoveFromATimerSlotIsSafe();
     void aRemoveThatDeletesThePlotAtALegendRowIsSafe();
+    void aRemoveThatDeletesThePlotAtAFirstLegendRowIsSafe();
     void aRemoveThatDeletesThePlotAtAnIntervalsLabelLayerIsSafe();
     void aFillStopsUsingARemovedGraphAtOnce();
     void aLegendRowLeavesWithItsRemovedSubjectAtOnce();
