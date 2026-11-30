@@ -713,6 +713,33 @@ void TestSignalDelivery::deadSenderIsNotDelivered()
     QCOMPARE(received, 0);
 }
 
+// The entry is decided by its sender, not by the plot it was queued under: a sender that leaves its
+// plot inside the same scope still delivers, even when an earlier slot deletes the plot.
+void TestSignalDelivery::aSenderThatLeftItsPlotStillDelivers()
+{
+    auto ownedPlot = std::make_unique<QCustomPlot>();
+    QCustomPlot* const plot = ownedPlot.get();
+    QCPAxis* const axis = plot->xAxis;
+    int received = 0;
+    connect(axis, &QCPAxis::labelChanged, axis, [&received] { ++received; });
+    connect(plot, &QCustomPlot::afterReplot, plot, [&ownedPlot] { ownedPlot.reset(); },
+            Qt::SingleShotConnection);
+
+    std::unique_ptr<QCPLayoutElement> taken;
+    {
+        const QCPEmissionScope scope(plot);
+        qcpEmitHeard(plot, plot, &QCustomPlot::afterReplot); // delivers first and deletes the plot
+        qcpEmitHeard(axis, plot, &QCPAxis::labelChanged, QStringLiteral("after the plot"));
+        taken = plot->plotLayout()->take(plot->axisRect()); // the axis leaves, and lives
+        QVERIFY(taken);
+        QCOMPARE(received, 0);
+    }
+    QVERIFY2(!ownedPlot, "the slot did not delete the plot");
+    QCOMPARE(received, 1);
+    QVERIFY2(!axis->parentPlot(), "the axis still names the plot it left");
+    taken.reset();
+}
+
 // E-4c: layout passes set properties inside replot's scope, so an emission nobody receives must not
 // be queued. A slot, a spy and a QBindable adaptor are receivers.
 void TestSignalDelivery::noReceiverEmitQueuesNothing()

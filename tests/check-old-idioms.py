@@ -1463,7 +1463,30 @@ LEAVE_SELF_TEST = (
     ("src/plottables/a.cpp",
      "void QCPLayoutElement::leaveLayoutOf(QCPLayoutElement* element) { leaveLayoutOf(element); }",
      0),
+    # A statement in front of the call does not make it a declaration: only a return type does.
+    ("src/plottables/a.cpp", "    if (e) leaveLayoutOf(e);", 1),
+    ("src/plottables/a.cpp", "    else leaveLayoutOf(e);", 1),
+    ("src/plottables/a.cpp", "    return leaveLayoutOf(e);", 1),
+    # A whole definition on one line whose body calls the funnel is a call, not a declaration.
+    ("src/plottables/a.cpp", "void QCPFoo::bar(QCPLayoutElement* x) { leaveLayoutOf(x); }", 1),
 )
+
+# A line declares or defines the funnel when a return type, and the space that separates it from the
+# name, come first: "void QCPLayoutElement::leaveLayoutOf(...)" does, "QCPLayoutElement::leaveLayoutOf(x)"
+# and every statement in front of a call do not.
+LEAVE_DECLARATION = re.compile(
+    r"^(?:static\s+)?(?P<type>[A-Za-z_]\w*(?:::\w+)*)(?:\s*<[^(){};]*>)?[\s*&]+"
+    r"(?:[A-Za-z_]\w*::)*leaveLayoutOf\s*\("
+)
+LEAVE_STATEMENT_KEYWORDS = {
+    "if", "else", "for", "while", "do", "switch", "case", "default", "return", "throw",
+    "new", "delete", "sizeof", "and", "or", "not",
+}
+
+
+def declares_leave_layout_of(code):
+    match = LEAVE_DECLARATION.match(code)
+    return match is not None and match.group("type") not in LEAVE_STATEMENT_KEYWORDS
 
 
 def leave_findings_of_text(relative, text):
@@ -1477,12 +1500,7 @@ def leave_findings_of_text(relative, text):
         code = line.strip()
         if "leaveLayoutOf(" not in code or code.startswith(("//", "*", "/*", "#")):
             continue
-        call = re.search(r"\bleaveLayoutOf\s*\(", code)
-        # A return type before the name (with the space that separates them) makes a declaration or
-        # a definition; a call has only the class qualification, or nothing, before it:
-        # QCPLayoutElement::leaveLayoutOf(x) is a call, void QCPLayoutElement::leaveLayoutOf(...) is
-        # not.
-        if call and re.search(r"\s", code[: call.start()]):
+        if declares_leave_layout_of(code):
             continue
         if owner.get(number) is not None and (relative, owner[number]) in allowed:
             continue

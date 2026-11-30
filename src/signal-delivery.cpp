@@ -2,6 +2,22 @@
 #include "core.h"
 #include <iterator>
 
+#if defined(QCUSTOMPLOT_COMPILE_LIBRARY) || defined(QCUSTOMPLOT_USE_LIBRARY)
+namespace qcp::detail
+{
+// The library's one copy of the thread's queue (see the header): a function-local thread_local is
+// defined here alone, so every module that calls the exported accessor opens the same queue.
+// simplify: one queue per thread, never freed, for the reason the header gives.
+QCPEmissionQueue& threadEmissions()
+{
+    static thread_local QCPEmissionQueue* queue = nullptr;
+    if (!queue)
+        queue = new QCPEmissionQueue;
+    return *queue;
+}
+} // namespace qcp::detail
+#endif
+
 void QCPEmissionQueue::flushFrom(std::size_t mark)
 {
     // A slot may queue more for this same scope: what it queued is delivered after the emissions
@@ -12,7 +28,7 @@ void QCPEmissionQueue::flushFrom(std::size_t mark)
         const auto first = mPending.begin() + static_cast<std::ptrdiff_t>(mark);
         std::vector<Pending> due(std::make_move_iterator(first),
                                  std::make_move_iterator(mPending.end()));
-        mPending.resize(mark);
+        mPending.erase(first, mPending.end());
         for (auto& [sender, plot, namesAPlot, emission] : due)
             if (sender && !(namesAPlot && (!plot || qcp::detail::goingAway(plot.data()))))
                 emission();

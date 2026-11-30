@@ -81,7 +81,9 @@ public:
     [[nodiscard]] std::size_t size() const { return mPending.size(); }
     // \a plot is the plot the emission belongs to, null when it names none. A plot that is gone, or
     // on its way out, by the time the queue is flushed delivers nothing; an emission that names no
-    // plot waits for no plot.
+    // plot waits for no plot. Only QCustomPlot::deliver passes a plot: its lambda captures it, while
+    // every qcpEmit* lambda captures its sender and is decided by that. Holding the plot costs a
+    // QPointer, one atomic step on its weak refcount, per entry.
     void push(QCustomPlot* plot, QObject* sender, std::function<void()> emission)
     {
         mPending.push_back(
@@ -98,7 +100,7 @@ private:
     {
         QPointer<QObject> sender;
         QPointer<QCustomPlot> plot; // null when the emission names no plot
-        bool namesAPlot;
+        bool namesAPlot = false;
         std::function<void()> emission;
     };
 
@@ -110,12 +112,22 @@ private:
 // sender with no plot wait together, and the outermost scope delivers them.
 namespace qcp::detail
 {
+// One queue per thread, never freed. A static build keeps the whole path inline. The documented
+// shared-library mode cannot: an inline variable would be a copy per module, and MSVC cannot export
+// a thread_local (C2492). There the accessor is one exported function whose function-local
+// thread_local lives in the library's one image, so a qcpEmit instantiated in user code opens the
+// same queue as the library.
+#if defined(QCUSTOMPLOT_COMPILE_LIBRARY) || defined(QCUSTOMPLOT_USE_LIBRARY)
+QCP_LIB_DECL QCPEmissionQueue& threadEmissions();
+#else
 // simplify: one queue per thread, never freed. A thread_local object would be destroyed at thread
 // exit, before the static objects that may still emit through it (a static plot, a theme), and the
 // order between them is not ours to rely on; a depth counter and a vector cost a page per thread.
 inline thread_local QCPEmissionQueue* qcpEmissionQueue = nullptr;
 
-// Inline: an emit with no scope open pays one thread-local load and one compare for this.
+// Inline: an emit with no scope open pays one thread-local access (a plain load, or a
+// __tls_get_addr/TLSDESC call when NeoQCP is linked into a PIC shared object such as SciQLopPlots'
+// extension module) and two compares: the lazy allocation and the depth.
 [[nodiscard]] inline QCPEmissionQueue& threadEmissions()
 {
     QCPEmissionQueue*& queue = qcpEmissionQueue;
@@ -123,6 +135,7 @@ inline thread_local QCPEmissionQueue* qcpEmissionQueue = nullptr;
         queue = new QCPEmissionQueue;
     return *queue;
 }
+#endif
 } // namespace qcp::detail
 
 // Holds back every sender's signals on the thread while it is open. The outermost scope delivers

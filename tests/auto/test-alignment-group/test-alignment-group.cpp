@@ -874,22 +874,24 @@ void TestAlignmentGroup::anElementPutBackInItsLayoutIsWatched()
     QScopedPointer<QWidget> window(makeContainedStack({ a, b }, 24));
     window->show();
     QVERIFY(QTest::qWaitForWindowExposed(window.data()));
-    // Taken out through a plot-less grid, which takes it out of its plot too, and put back: the group
-    // made after its return is what lines it up, and it follows its container from there.
-    QCPAxisRect* rect = b->axisRect();
-    QCPLayoutGrid aside;
-    QVERIFY(aside.addElement(0, 0, std::unique_ptr<QCPAxisRect>(rect)));
-    QVERIFY(b->plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(rect)));
+    // The member names its plot but sits outside the plot's layout tree, where nothing of the plot is
+    // aligned yet: only its return to the layout installs the watch (QCustomPlot::layoutAdopted), and
+    // it follows its container from there.
+    const int unaligned = innerLeft(b);
+    auto kept = std::make_unique<QCPAxisRect>(b, true);
+    QCPAxisRect* const rect = kept.get();
     const auto group = QCPAlignmentGroup::create(
         { a->axisRect(), QCPHandle<QCPLayoutElement>(rect) });
     QVERIFY(group);
+    QVERIFY(b->plotLayout()->addElement(1, 0, std::move(kept)));
     QVERIFY(settle({ a, b }));
-    QCOMPARE(innerLeft(a), innerLeft(b));
+    QVERIFY2(innerEdge(rect, b, QCP::msLeft) != unaligned, "the member was never watched");
+    QCOMPARE(innerEdge(rect, b, QCP::msLeft), innerLeft(a));
 
     QWidget* container = b->parentWidget();
     container->move(container->x() + 30, container->y());
     QTest::qWait(200);
-    QCOMPARE(innerLeft(a), innerLeft(b));
+    QCOMPARE(innerEdge(rect, b, QCP::msLeft), innerLeft(a));
 }
 
 void TestAlignmentGroup::anAncestorThatBecameAWindowIsLeftAlone()

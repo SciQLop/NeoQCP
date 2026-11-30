@@ -1221,6 +1221,8 @@ const std::vector<Row>& teardownRows()
           {
               auto grid = std::unique_ptr<QCPLayoutGrid>(new QCPLayoutGrid);
               QCPLayoutGrid* const raw = grid.get();
+              // Attached to the plot first: a grid with no plot refuses an element that names one.
+              QVERIFY(plot.plotLayout()->addElement(1, 0, std::move(grid)));
               raw->addElement(0, 0,
                               std::unique_ptr<QCPLayoutElement>(
                                   new QCPTextElement(&plot, QStringLiteral("in"))));
@@ -1228,7 +1230,6 @@ const std::vector<Row>& teardownRows()
               // is still to be released.
               QCPLayoutElement* const second = new QCPTextElement(&plot, QStringLiteral("in2"));
               raw->addElement(0, 1, std::unique_ptr<QCPLayoutElement>(second));
-              plot.plotLayout()->addElement(1, 0, std::move(grid));
               buildLayoutPart(plot, scene, raw);
               scene.onDeath = [second](Hook& hook) { hook.on(second, &QObject::destroyed); };
           },
@@ -1250,6 +1251,8 @@ const std::vector<Row>& teardownRows()
           {
               auto inset = std::unique_ptr<QCPLayoutInset>(new QCPLayoutInset);
               QCPLayoutInset* const raw = inset.get();
+              // Attached to the plot first: an inset with no plot refuses an element that names one.
+              QVERIFY(plot.plotLayout()->addElement(1, 0, std::move(inset)));
               raw->addElement(std::unique_ptr<QCPLayoutElement>(
                                   new QCPTextElement(&plot, QStringLiteral("in"))),
                               Qt::AlignCenter);
@@ -1257,7 +1260,6 @@ const std::vector<Row>& teardownRows()
               // still to be released.
               QCPLayoutElement* const second = new QCPTextElement(&plot, QStringLiteral("in2"));
               raw->addElement(std::unique_ptr<QCPLayoutElement>(second), Qt::AlignTop);
-              plot.plotLayout()->addElement(1, 0, std::move(inset));
               buildLayoutPart(plot, scene, raw);
               // The inset clears its elements in its destructor, one at a time.
               scene.onDeath = [second](Hook& hook) { hook.on(second, &QObject::destroyed); };
@@ -2655,13 +2657,14 @@ void TestTeardown::anElementAddedToADyingLayoutWhereACellIsTakenIsQuiet()
     QCustomPlot plot;
     auto sub = std::make_unique<QCPLayoutGrid>();
     QCPLayoutGrid* const grid = sub.get();
+    // Attached to the plot first: a grid with no plot refuses an element that names one.
+    const QCPHandle<QCPLayoutElement> placed = plot.plotLayout()->addElement(1, 0, std::move(sub));
+    QVERIFY2(placed && placed.get() == grid, "the plot layout did not take the sub-grid");
     const QCPHandle<QCPLayoutElement> first
         = grid->addElement(0, 0, std::make_unique<QCPTextElement>(&plot, QStringLiteral("first")));
     const QCPHandle<QCPLayoutElement> second
         = grid->addElement(0, 1, std::make_unique<QCPTextElement>(&plot, QStringLiteral("second")));
     QVERIFY2(first && second, "the sub-grid did not take both elements");
-    const QCPHandle<QCPLayoutElement> placed = plot.plotLayout()->addElement(1, 0, std::move(sub));
-    QVERIFY2(placed && placed.get() == grid, "the plot layout did not take the sub-grid");
     bool asked = false;
     bool refused = false;
     QObject::connect(

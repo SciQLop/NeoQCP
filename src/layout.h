@@ -266,9 +266,12 @@ protected:
     // non-virtual methods:
     void sizeConstraintsChanged() const;
     void adoptElement(QCPLayoutElement* el);
-    //! True when \a el already belongs to a plot other than this layout's: an area lives in the
-    //! plot it was built in, and moving one means building a new one there.
-    [[nodiscard]] bool elementBelongsToAnotherPlot(const QCPLayoutElement* el) const;
+    //! Why \a el may not join this layout, or nullptr when it may: the one refusal every insertion
+    //! path shares. A layout with a plot refuses another plot's element, since an area lives in the
+    //! plot that owns its axes and systems and moving one means building a new one there. A layout
+    //! with no plot refuses any element that still names one: attach the layout to the plot first,
+    //! then fill it.
+    [[nodiscard]] const char* insertionRefusal(const QCPLayoutElement* el) const;
     //! Whether \a el is this plot's to move: it sits in a layout of this plot, or it is the plot's
     //! legend. Everything else is handed over with a unique_ptr, the form that may take ownership.
     [[nodiscard]] bool isThisPlotsElement(const QCPLayoutElement* el) const;

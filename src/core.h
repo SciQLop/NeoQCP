@@ -965,7 +965,8 @@ protected:
     // is deleted by then.
     void deliver(QObject* sender, std::function<void()> emission);
     // Where an emission is held right now: the thread's queue while any scope is open on it, else
-    // null (deliver at once). One thread-local load and one compare when no scope is open.
+    // null (deliver at once). One thread-local access and two compares when no scope is open: the
+    // queue's lazy allocation and its depth.
     [[nodiscard]] static QCPEmissionQueue* holdingQueue()
     {
         QCPEmissionQueue& queue = qcp::detail::threadEmissions();
@@ -1069,7 +1070,7 @@ void qcpEmitHeard(Sender* sender, QCustomPlot* plot, void (Sender::*signal)(Sign
         return;
     // Nothing is deferred, so the tuple and the std::function (a heap allocation per emit) would be
     // pure overhead. Every range setter of a drag or a pan lands here: it pays the one thread-local
-    // load and compare that holdingQueue() is.
+    // access and two compares that holdingQueue() is (see threadEmissions()).
     QCPEmissionQueue* queue = QCustomPlot::holdingQueue();
     if (!queue)
     {
@@ -1077,7 +1078,10 @@ void qcpEmitHeard(Sender* sender, QCustomPlot* plot, void (Sender::*signal)(Sign
         return;
     }
     auto copied = qcp::detail::holdForDelivery(std::forward<Args>(args)...);
-    queue->push(plot, sender,
+    // The entry is decided by its sender, which the lambda captures: it names no plot, so a sender
+    // that left its plot inside the same scope still delivers. The emit-time check above already
+    // refused a plot that is dying.
+    queue->push(nullptr, sender,
                 [sender, signal, copied = std::move(copied)]() mutable
                 {
                     std::apply([&](auto&... values)
@@ -1118,7 +1122,8 @@ void qcpEmitCurrent(Sender* sender, QCustomPlot* plot, void (Sender::*signal)(Ar
     QCPEmissionQueue* queue = QCustomPlot::holdingQueue();
     if (!queue)
         return (sender->*signal)(current());
-    queue->push(plot, sender, [sender, signal, current]() { (sender->*signal)(current()); });
+    // Decided by the sender, as qcpEmitHeard does.
+    queue->push(nullptr, sender, [sender, signal, current]() { (sender->*signal)(current()); });
 }
 
 /*!
@@ -1136,7 +1141,8 @@ void qcpEmitIf(Sender* sender, QCustomPlot* plot, void (Sender::*signal)(SignalA
     if (!queue)
         return (sender->*signal)(std::forward<Args>(args)...);
     auto copied = qcp::detail::holdForDelivery(std::forward<Args>(args)...);
-    queue->push(plot, sender,
+    // Decided by the sender, as qcpEmitHeard does.
+    queue->push(nullptr, sender,
                 [sender, signal, stillValid, copied = std::move(copied)]() mutable
                 {
                     if (stillValid())

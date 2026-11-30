@@ -57,7 +57,7 @@ private slots:
     void aResizeMovesTheRevision();
 
     void anAreaIsNotAdoptedByAnotherPlot();
-    void aPlotlessLayoutTakesAnElementOutOfItsPlot();
+    void aNestedLayoutCannotMoveAnElementOfAnotherPlot();
     void itemsFollowTheSkewMapping();
     void theTracerFollowsASkewGraph();
     void theTracerFollowsAMultiGraphOnASkewRect();

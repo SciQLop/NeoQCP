@@ -933,7 +933,6 @@ void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe_data()
   row("grid-move", true, true, "source");
   row("grid-move", true, true, "plot");
   row("inset-add", false, true, "source");
-  row("inset-add", true, false, "destination");
   row("inset-add-rect", false, false, "destination");
   row("inset-move", true, true, "plot");
   row("inset-move", true, true, "adopt");
@@ -946,15 +945,11 @@ void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe_data()
   row("clear", false, false, "source");
   row("clear", true, false, "plot");
 
-  // A plotted source with a plotless destination: the release emits through the plot's queue while
-  // the insertion's scope is open on a layout that has no plot.
-  row("grid-add", true, false, "plot");
-  // No grid-add-next row with a plotless destination: the next-free-cell form of the handle door
-  // refuses a destination that has no plot (isThisPlotsElement), so the move cannot be asked for.
-  // grid-move-next below covers the handle that move builds, in the plot both objects share.
-  row("inset-add", true, false, "plot");
-  row("inset-add-rect", true, false, "plot");
-  row("legend-addItem", true, false, "plot");
+  // No row inserts a plotted element into a layout that has no plot: that door refuses it, with one
+  // misuse and the element untouched (see aPlottedElementIsRefusedByAPlotlessLayout), so neither the
+  // release nor a slot on it runs. The handle doors refuse a plotless destination earlier still
+  // (isThisPlotsElement), so a grid-add-next row with one cannot be asked for; grid-move-next below
+  // covers the handle that move builds, in the plot both objects share.
 
   // The slot deletes the row itself; a plotless source leaves it unparented, so nothing else frees
   // it and the insertion's own writes must not run after it.
@@ -964,11 +959,10 @@ void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe_data()
   // The grid move through the next free cell returns a handle built inside its scope (C2).
   row("grid-move-next", true, true, "plot");
 
-  // The slot moves the released row into a third layout while the door still writes it.
+  // The slot moves the released row into a third layout of the same plot while the door still
+  // writes it.
   row("grid-add", false, true, "adopt");
-  row("grid-add", true, false, "adopt");
   row("inset-add", false, true, "adopt");
-  row("inset-add", true, false, "adopt");
 
   // Re-wrapping and re-ordering release and re-place the selected row from inside the legend.
   row("rewrap", false, false, "source");
@@ -976,15 +970,12 @@ void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe_data()
   row("legend-addItem", false, false, "plot");
 
   // A second trigger family: the slot sits on the destination's own emission, not on the release.
-  row("grid-add", true, false, "plot", "stretch");
   row("inset-add", false, true, "plot", "layer");
 
   // A third: the door itself runs from a slot of the plot's flush, so the insertion's own scope is
   // the first one open under an emission that is already being delivered.
-  row("grid-add", true, false, "plot", "flushed");
-  row("inset-add", true, false, "plot", "flushed");
-  row("inset-add-rect", true, false, "plot", "flushed");
-  row("legend-addItem", true, false, "plot", "flushed");
+  row("grid-add", false, true, "plot", "flushed");
+  row("inset-add", false, true, "plot", "flushed");
 }
 
 void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe()
@@ -1031,7 +1022,11 @@ void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe()
   auto plotlessGrid = std::make_unique<QCPLayoutGrid>();
   auto plotlessInset = std::make_unique<QCPLayoutInset>();
   auto plotlessDestinationLegend = std::make_unique<QCPLegend>();
-  auto third = std::make_unique<QCPLayoutGrid>();
+  // The third layout the slot moves the row into belongs to the plot: a layout with no plot refuses
+  // a plotted row, so the adopt scenario needs a home the plot allows.
+  auto thirdHolder = std::make_unique<QCPLayoutGrid>();
+  QCPLayoutGrid *const third = thirdHolder.get();
+  QVERIFY(plot->plotLayout()->addElement(2, 0, std::move(thirdHolder)));
   QCPLayout *destination = nullptr;
   if (legendDoor)
   {
@@ -1137,7 +1132,7 @@ void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe()
   std::unique_ptr<QCPLayoutElement> taken;
   const QPointer<QCPLegend> sourceGuard(source);
   const QPointer<QCPLayout> destinationGuard(destination);
-  const QPointer<QCPLayout> thirdGuard(third.get());
+  const QPointer<QCPLayout> thirdGuard(third);
   const auto openDoor = [&]
   {
     if (door == QStringLiteral("grid-add"))
@@ -1218,6 +1213,10 @@ void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe()
   QVERIFY2(!unknownDoor, "a door the data has not named");
 
   QVERIFY2(ran, "the row's release never reached the slot");
+  // The next-free-cell move returned its handle, and whatever the slot read, it read a row whose
+  // destination already listed it: neither a freed row nor one still on its way.
+  if (door == QStringLiteral("grid-move-next"))
+    QVERIFY2(placedWhenTheSlotRan, "the slot ran before the moved row reached its cell");
   if (door == QStringLiteral("remove-at") || door == QStringLiteral("remove")
       || door == QStringLiteral("clear") || door == QStringLiteral("rewrap"))
     QVERIFY2(removed, "the removal did not take the row out of the legend it named");
@@ -1251,13 +1250,11 @@ void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe()
   QVERIFY2(expected && lists(expected),
            "the row survived outside the layout the door placed it in");
   QCOMPARE(owner.object(), static_cast<QObject *>(expected));
-  // The next-free-cell move returned its handle, and whatever the slot read, it read a row whose
-  // destination already listed it: neither a freed row nor one still on its way.
-  if (door == QStringLiteral("grid-move-next"))
-    QVERIFY2(placedWhenTheSlotRan, "the slot ran before the moved row reached its cell");
-  // A row in a layout that has no plot names no plot: the adoption took it out of the one it left.
-  if (!destinationPlotted)
-    QVERIFY2(!row->parentPlot(), "a row in a plotless layout still points at a plot");
+  // A removal door hands nothing back, so only an insertion's handle is asked here.
+  if (!removalDoor)
+    QCOMPARE(handed.object(), static_cast<QObject *>(row));
+  // The plot the row names is the one its home has: a row in a plotless layout names none.
+  QCOMPARE(row->parentPlot().object(), expected->parentPlot().object());
   int listings = 0;
   const QCPLayout *const layouts[] = {sourceGuard.data(), destinationGuard.data(), thirdGuard.data()};
   for (const QCPLayout *const layout : layouts)
@@ -1266,9 +1263,10 @@ void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe()
   QCOMPARE(listings, 1);
 }
 
-// An element moved into a layout that has no plot of its own leaves the plot it came from: it never
-// names a plot it does not belong to, so the plot's death leaves nothing of it to read.
-void TestQCPLayout::anElementMovedIntoAPlotlessLayoutForgetsItsPlot_data()
+// A layout that has no plot of its own refuses an element that still belongs to one: one misuse,
+// and the element stays in its layout and in its plot. Every insertion door passes the same check,
+// so a grid, an inset and a legend all answer the same thing.
+void TestQCPLayout::aPlottedElementIsRefusedByAPlotlessLayout_data()
 {
   QTest::addColumn<QString>("element");
   QTest::newRow("axis rect") << QStringLiteral("axis rect");
@@ -1276,7 +1274,7 @@ void TestQCPLayout::anElementMovedIntoAPlotlessLayoutForgetsItsPlot_data()
   QTest::newRow("legend") << QStringLiteral("legend");
 }
 
-void TestQCPLayout::anElementMovedIntoAPlotlessLayoutForgetsItsPlot()
+void TestQCPLayout::aPlottedElementIsRefusedByAPlotlessLayout()
 {
   QFETCH(QString, element);
 
@@ -1284,50 +1282,74 @@ void TestQCPLayout::anElementMovedIntoAPlotlessLayoutForgetsItsPlot()
   QCustomPlot *const plot = ownedPlot.get();
   QVERIFY(plot->addGraph());
 
-  QCPLayoutElement *moving = nullptr;
-  const bool thePlotsLegend = element == QStringLiteral("legend");
+  QCPLayoutElement *refused = nullptr;
+  QCPLayout *source = nullptr;
   if (element == QStringLiteral("axis rect"))
   {
     auto* rect = new QCPAxisRect(plot, true);
-    moving = rect;
+    refused = rect;
     QVERIFY(plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(rect)));
     QVERIFY(rect->addInset(QRectF(0.1, 0.1, 0.4, 0.4)));
+    source = plot->plotLayout();
   }
-  else if (thePlotsLegend)
+  else if (element == QStringLiteral("legend"))
   {
-    moving = plot->legend.get();
-    QVERIFY(moving);
+    refused = plot->legend.get();
+    QVERIFY(refused);
+    source = plot->axisRect()->insetLayout().get();
   }
   else
   {
     auto legend = std::make_unique<QCPLegend>();
-    QCPLegend *const source = legend.get();
+    QCPLegend *const owner = legend.get();
     QVERIFY(plot->axisRect()->insetLayout()->addElement(std::move(legend),
                                                         Qt::AlignLeft | Qt::AlignTop));
-    auto item = std::make_unique<QCPPlottableLegendItem>(source, plot->graph(0));
-    moving = item.get();
-    item->setSelected(true);
-    QVERIFY(source->addItem(std::move(item)));
+    auto item = std::make_unique<QCPPlottableLegendItem>(owner, plot->graph(0));
+    refused = item.get();
+    QVERIFY(owner->addItem(std::move(item)));
+    source = owner;
   }
-  QVERIFY(moving->parentPlot());
+  QVERIFY(refused->parentPlot());
 
+  // Handed as a handle, so the refusal leaves it exactly where it was.
   auto grid = std::make_unique<QCPLayoutGrid>();
+  auto inset = std::make_unique<QCPLayoutInset>();
+  auto legend = std::make_unique<QCPLegend>();
   gMisuses = 0;
-  QVERIFY(grid->addElement(0, 0, std::unique_ptr<QCPLayoutElement>(moving)));
-  QCOMPARE(gMisuses, 0);
-  if (thePlotsLegend)
-    QVERIFY2(!plot->legend, "the legend that left the plot is still the plot's legend");
+  QVERIFY(!grid->addElement(QCPHandle<QCPLayoutElement>(refused)).get());
+  QVERIFY(!inset->addElement(QCPHandle<QCPLayoutElement>(refused), Qt::AlignCenter).get());
+  QVERIFY(!inset->addElement(QCPHandle<QCPLayoutElement>(refused), QRectF(0.1, 0.1, 0.3, 0.3))
+               .get());
+  QCOMPARE(gMisuses, 3);
+  QVERIFY2(grid->elementCount() == 0 && inset->elementCount() == 0,
+           "a plotless layout took a plotted element");
+  QCOMPARE(refused->parentPlot().object(), static_cast<QObject *>(plot));
+  QCOMPARE(refused->layout().object(), static_cast<QObject *>(source));
+  if (element == QStringLiteral("legend row"))
+    QCOMPARE(static_cast<QCPLegend *>(source)->itemCount(), 1); // still the row it held
+  if (element == QStringLiteral("legend"))
+    QCOMPARE(plot->legend.get(), static_cast<QCPLegend *>(refused)); // still the plot's own
 
-  ownedPlot.reset();
-  QVERIFY2(!moving->parentPlot(), "an element in a plotless layout still points at the plot it left");
-  moving->setVisible(false);
-  grid->removeAt(0);
-  runDeferredDeletes();
-  QCOMPARE(gMisuses, 0);
+  // A unique_ptr handed to a refusing door is freed as it returns, as every other refusal of that
+  // form does: the caller owns the pointer, so only a fresh element can be handed in.
+  int destroyed = 0;
+  auto fresh = std::make_unique<QCPAxisRect>(plot, true);
+  QObject::connect(fresh.get(), &QObject::destroyed, [&destroyed] { ++destroyed; });
+  QVERIFY2(!grid->addElement(0, 0, std::move(fresh)), "a plotless grid took a fresh plotted rect");
+  QCOMPARE(destroyed, 1);
+  QCOMPARE(gMisuses, 4);
+
+  // The element still works in its plot: the refusal changed nothing it holds.
+  if (element == QStringLiteral("axis rect"))
+  {
+    QCPAxisRect *const rect = static_cast<QCPAxisRect *>(refused);
+    QVERIFY(rect->add<QCPGraph>(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.0, 1.0 }));
+  }
+  plot->replot();
 }
 
-// A slot of the plot's own flush moves a selected legend row into a plotless grid, and a second slot
-// on the row's unlisting deletes the plot: the move must be over before that slot runs.
+// A slot of the plot's own flush moves a selected legend row into another layout of the plot, and a
+// second slot on the row's unlisting deletes the plot: the move must be over before that slot runs.
 void TestQCPLayout::aDoorRunFromAFlushedSlotHoldsItsOwnEmissions()
 {
   auto ownedPlot = std::make_unique<QCustomPlot>();
@@ -1344,18 +1366,22 @@ void TestQCPLayout::aDoorRunFromAFlushedSlotHoldsItsOwnEmissions()
   row->setSelected(true);
   QVERIFY(source->selectedParts().testFlag(QCPLegend::spItems));
 
-  auto grid = std::make_unique<QCPLayoutGrid>();
+  // The destination belongs to the plot, since a layout with no plot refuses the row. What the test
+  // asks is that the door is over before the slot it sets off runs.
+  QCPLayoutInset *const destination = plot->axisRect()->insetLayout().get();
   int destroyed = 0;
-  QObject::connect(row, &QObject::destroyed, [&destroyed] { ++destroyed; });
   bool moved = false;
   bool deleted = false;
+  bool placedWhenDeleted = false;
+  QObject::connect(row, &QObject::destroyed, [&destroyed] { ++destroyed; });
 
   QObject::connect(plot->xAxis.get(), &QCPAxis::rangeChanged, plot, [&] {
     moved = true;
-    grid->addElement(0, 0, std::unique_ptr<QCPLayoutElement>(row));
+    destination->addElement(std::unique_ptr<QCPLayoutElement>(row), Qt::AlignRight | Qt::AlignBottom);
   }, Qt::SingleShotConnection);
   QObject::connect(source, &QCPLegend::selectionChanged, plot, [&] {
     deleted = true;
+    placedWhenDeleted = row->layout().object() == static_cast<QObject *>(destination);
     ownedPlot.reset();
   }, Qt::SingleShotConnection);
 
@@ -1363,19 +1389,14 @@ void TestQCPLayout::aDoorRunFromAFlushedSlotHoldsItsOwnEmissions()
 
   QVERIFY2(moved, "the flush never ran the slot that moves the row");
   QVERIFY2(deleted, "the row's unlisting never reached the slot that deletes the plot");
-  QCOMPARE(destroyed, 0);
-  QVERIFY2(grid->elementAt(0).object() == static_cast<QObject *>(row),
-           "the row did not stay in the plotless grid");
-  QVERIFY(!row->parentPlot());
+  QVERIFY2(placedWhenDeleted, "the slot deleting the plot ran before the row reached its cell");
+  QCOMPARE(destroyed, 1); // the row went with the plot it joined
   QCOMPARE(gMisuses, 0);
-
-  grid.reset(); // the row goes with the grid
-  QCOMPARE(destroyed, 1);
 }
 
-// A plot scope opened inside a plotless one (an axis rect leaving a plotless grid removes the
-// plottable drawn in it from the plot, and the legend row with it) delivers nothing before the
-// outermost scope closes.
+// A plot scope opened inside a plotless one (take() of a rect that carries a plottable removes the
+// plottable from the plot, and the legend row with it) delivers nothing before the outermost scope
+// closes.
 void TestQCPLayout::aPlotScopeInsideAPlotlessScopeDoesNotFlushEarly()
 {
   auto ownedPlot = std::make_unique<QCustomPlot>();
@@ -1393,7 +1414,6 @@ void TestQCPLayout::aPlotScopeInsideAPlotlessScopeDoesNotFlushEarly()
   row->setSelected(true);
   QVERIFY(plot->legend->selectedParts().testFlag(QCPLegend::spItems));
 
-  auto grid = std::make_unique<QCPLayoutGrid>();
   bool deleted = false;
   QObject::connect(plot->legend.get(), &QCPLegend::selectionChanged, plot,
                    [&deleted, &ownedPlot] {
@@ -1402,13 +1422,48 @@ void TestQCPLayout::aPlotScopeInsideAPlotlessScopeDoesNotFlushEarly()
                    },
                    Qt::SingleShotConnection);
 
+  std::unique_ptr<QCPLayoutElement> taken;
   {
     const QCPEmissionScope outer(nullptr); // the plotless scope a caller opened
-    QVERIFY(grid->addElement(0, 0, std::unique_ptr<QCPLayoutElement>(rect)));
-    grid->removeAt(0);
+    taken = plot->plotLayout()->take(QCPHandle<QCPLayoutElement>(rect));
+    QVERIFY(taken);
     QVERIFY2(!deleted, "a plot scope inside a plotless scope flushed the plot's emissions early");
   }
   runDeferredDeletes();
   QVERIFY2(deleted, "the row's unlisting never reached the slot that deletes the plot");
   QCOMPARE(gMisuses, 0);
+  taken.reset();
 }
+
+// Taking a sub-layout out of a plot takes what it holds out too: the taken layout holds no element
+// that still names the plot, so deleting the plot leaves nothing of it to read.
+void TestQCPLayout::aTakenSubLayoutTakesItsElementsOutOfThePlot()
+{
+  auto ownedPlot = std::make_unique<QCustomPlot>();
+  QCustomPlot *const plot = ownedPlot.get();
+
+  auto* sub = new QCPLayoutGrid();
+  QVERIFY(plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPLayoutGrid>(sub)));
+  auto* rect = new QCPAxisRect(plot, true);
+  QVERIFY(sub->addElement(0, 0, std::unique_ptr<QCPAxisRect>(rect)));
+  QVERIFY(rect->add<QCPGraph>(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.0, 1.0 }));
+  QCOMPARE(rect->parentPlot().object(), static_cast<QObject *>(plot));
+  QCOMPARE(sub->parentPlot().object(), static_cast<QObject *>(plot));
+
+  gMisuses = 0;
+  std::unique_ptr<QCPLayoutElement> taken
+      = plot->plotLayout()->take(QCPHandle<QCPLayoutElement>(sub));
+  QVERIFY2(taken, "the plot's layout refused to hand its sub-grid over");
+  QCOMPARE(gMisuses, 0);
+
+  ownedPlot.reset(); // nothing under the taken grid may still name the plot
+  QVERIFY2(!sub->parentPlot(), "a taken sub-grid still names the plot it left");
+  QVERIFY2(!rect->parentPlot(), "an element of a taken sub-grid still names the plot it left");
+  QCOMPARE(sub->elementCount(), 1); // and it still holds its element
+  sub->setOuterRect(QRect(0, 0, 10, 10));
+  rect->setBackground(QBrush(Qt::blue));
+  taken.reset();
+  runDeferredDeletes();
+  QCOMPARE(gMisuses, 0);
+}
+

@@ -18,7 +18,8 @@ Benchmarks: `baseline.md` ("End of milestone 4a").
   - `qcpEmitIf` drops an emission that is no longer true at delivery.
 
   All three emit at once when no scope is open on the thread, so a plain setter builds nothing.
-  While any scope is open, a sender with no plot queues on the thread's fallback queue instead.
+  While any scope is open, the emission is queued on the thread's one queue instead, and the
+  outermost scope delivers it.
 
 ## Plan rulings
 

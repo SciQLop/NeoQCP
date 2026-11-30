@@ -730,7 +730,7 @@ QCustomPlot::~QCustomPlot()
     // it first, while mBeingDestroyed is set so its destructor sees a quiet plot.
     drainRetired();
     watchAncestors(); // stops filtering the ancestors, which outlive this plot
-    if (mWidgetEventDepth > 0)
+    if (insideWidgetEvent())
         qcp::reportMisuse(Q_FUNC_INFO, "QCustomPlot deleted inside its own resize, show or "
                                        "paint event (a replot signal's slot?): use deleteLater()");
     // Release paint buffer GPU resources before QRhiWidget tears down the RHI

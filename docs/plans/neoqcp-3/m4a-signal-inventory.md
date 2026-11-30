@@ -34,9 +34,10 @@ void QCustomPlot::deliver(QObject* sender, std::function<void()> emission)
 ```
 
 Deferred emission is queued on `QCPEmissionQueue` and flushed by the emission scope. Outside a
-scope it runs inline. A sender with no plot (or whose plot's queue is closed) queues on the
-thread's fallback queue while any scope is open on that thread, so a public method that opens a
-scope holds every emission it can reach, whatever the sender's plot.
+scope it runs inline. The queue is the thread's one, so a public method that opens a scope holds
+every emission it can reach, whatever the sender's plot. An entry is decided by its sender, never
+by a plot: `deliver` records the plot its lambda captures, `qcpEmit*` records none, and a sender
+that leaves its plot inside the same scope still delivers.
 
 Legend for the **Plot** column: `yes` = the emitter holds or reaches a `QCustomPlot` (so `deliver`
 is reachable); `no` = no plot pointer in the class at all.

@@ -1524,20 +1524,28 @@ void TestUserSystem::anAreaIsNotAdoptedByAnotherPlot()
              "the area stopped working in its own plot");
 }
 
-void TestUserSystem::aPlotlessLayoutTakesAnElementOutOfItsPlot()
+void TestUserSystem::aNestedLayoutCannotMoveAnElementOfAnotherPlot()
 {
     QCustomPlot owner;
     SkewRect* rect = skewRect(owner);
 
     QCustomPlot other;
     auto* sub = new QCPLayoutGrid;
-    QVERIFY(sub->addElement(0, 0, std::unique_ptr<SkewRect>(rect)));
-    // A plot-less layout takes an element out of its plot as it adopts it, so the nested layout
-    // carries no other plot's element into other: it carries one of no plot at all.
-    QPointer<SkewRect> carried(rect);
-    QVERIFY2(!rect->parentPlot(), "the plot-less layout kept the element of another plot");
+    // A layout with no plot refuses an element that still belongs to one, so the refusal answers at
+    // the first hop: the nested layout never carries the area into another plot. Handed as a handle,
+    // it stays untouched in owner.
+    {
+        const QPointer<SkewRect> carried(rect);
+        QVERIFY2(!sub->addElement(QCPHandle<QCPLayoutElement>(rect)),
+                 "a plot-less layout took an element of another plot");
+        QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+        QCOMPARE(carried->parentPlot().object(), static_cast<QObject*>(&owner));
+        QCOMPARE(sub->elementCount(), 0);
+    }
+    test_misuse::calls.clear();
+    // The plot-less layout is empty, so another plot can take it, and the area stays where it was.
     QVERIFY(other.plotLayout()->addElement(0, 1, std::unique_ptr<QCPLayoutGrid>(sub)));
-    QCOMPARE(carried->parentPlot().object(), static_cast<QObject*>(&other));
+    QCOMPARE(rect->parentPlot().object(), static_cast<QObject*>(&owner));
     QCOMPARE(test_misuse::calls.size(), std::size_t(0));
 
     settle(owner);
