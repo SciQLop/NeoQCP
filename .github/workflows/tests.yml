@@ -21,6 +21,7 @@ jobs:
             arch: x86_64
             qt_host: linux
             qt_dir: gcc_64
+            shared: true  # the one job that compiles the shared branch of src/global.h
           - os: ubuntu-24.04-arm
             arch: aarch64
             qt_host: linux_arm64
@@ -116,9 +117,11 @@ jobs:
           # uses that session.
 
       # Linux only: the adapter tests fetch Eigen, xtensor and mdspan through meson wraps.
+      # One Linux leg (x86_64, ubuntu-latest) also builds NeoQCP as a shared library, so the
+      # exported branch of src/global.h is compiled and tested in CI; every other leg stays static.
       - name: Build
         run: |
-          meson setup --buildtype debugoptimized build ${{ runner.os == 'Linux' && '-Dwith_third_party_tests=true' || '' }}
+          meson setup --buildtype debugoptimized build ${{ runner.os == 'Linux' && '-Dwith_third_party_tests=true' || '' }} ${{ matrix.shared && '-Dshared=true' || '' }}
           meson compile -C build
       - name: Test
         shell: bash
