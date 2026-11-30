@@ -31,11 +31,18 @@ else()
 endif()
 configure_file(cmake/neoqcp_config.h.in neoqcp_config.h @ONLY)
 
-add_library(NeoQCP STATIC
+# BUILD_SHARED_LIBS, CMake's equivalent of meson's default_library: unset means static, as in
+# meson.build. A shared build exports its classes and its consumers import them; a static build sees
+# neither macro (src/global.h keys the one per-module signal queue on them).
+add_library(NeoQCP
     ${NEOQCP_SOURCES}
     ${NEOQCP_MOC_HEADERS}
     ${CMAKE_CURRENT_BINARY_DIR}/embedded_shaders.h)
 add_library(NeoQCP::NeoQCP ALIAS NeoQCP)
+if(BUILD_SHARED_LIBS)
+    target_compile_definitions(NeoQCP PRIVATE QCUSTOMPLOT_COMPILE_LIBRARY)
+    target_compile_definitions(NeoQCP INTERFACE QCUSTOMPLOT_USE_LIBRARY)
+endif()
 # No fused multiply-add contraction, as in meson.build: the same colours on every architecture.
 # clang-cl is CMAKE_CXX_COMPILER_ID Clang with the MSVC command line, where the flag needs /clang:
 # (older CMake leaves the front-end variant empty for GCC, so test for MSVC, not for GNU). MSVC

@@ -1,6 +1,7 @@
 project('NeoQCP', 'cpp',
   version : '2.1.1',
-  default_options : ['warning_level=3', 'cpp_std=c++23,c++latest', 'buildtype=release'],
+  default_options : ['warning_level=3', 'cpp_std=c++23,c++latest', 'buildtype=release',
+                     'default_library=static'],
   meson_version : '>=1.3.0',
   license : 'GPL3',
   )
@@ -27,6 +28,20 @@ add_project_arguments(meson.get_compiler('cpp').get_supported_arguments('-ffp-co
                       language: 'cpp')
 # A browser build (Qt for WebAssembly, see examples/wasm-gallery) makes the library and the gallery.
 is_wasm = host_machine.system() == 'emscripten'
+
+# One library kind, chosen by meson's default_library option: a shared build exports its classes and
+# its consumers import them, while a static build must see neither macro (src/global.h keys the one
+# per-module signal queue on them). 'both' would compile one set of objects for two kinds, and the
+# shared copy would then miss the export macros: build the kind you want instead.
+if get_option('default_library') == 'both'
+  error('NeoQCP builds one library kind: set default_library to static or shared')
+endif
+library_compile_args = []
+consumer_compile_args = []
+if get_option('default_library') == 'shared'
+  library_compile_args += ['-DQCUSTOMPLOT_COMPILE_LIBRARY']
+  consumer_compile_args += ['-DQCUSTOMPLOT_USE_LIBRARY']
+endif
 
 optional_deps = []
 cpp_args = []
@@ -295,7 +310,7 @@ if get_option('zone_stats')
 endif
 profiling_hook_dep = dependency('neoqcp-profiling-hook', required: false)
 
-NeoQCP = static_library('NeoQCP',
+NeoQCP = library('NeoQCP',
            'src/axis/labelrenderer.cpp',
            'src/colorgradient.cpp',
            'src/theme.cpp',
@@ -409,7 +424,7 @@ NeoQCP = static_library('NeoQCP',
            embedded_shaders,
            neoqcp_moc_files,
            include_directories: NEOQCP_INCLUDE_DIR,
-           cpp_args:cpp_args,
+           cpp_args: cpp_args + library_compile_args,
            dependencies: [qtdeps, profiling_hook_dep] + optional_deps + latex_deps,
            install: true,
            extra_files: [neoqcp_moc_headers, 'src/handle-ops.h', 'src/construct.h', 'src/layoutelements/axisrect-shortcuts.h', 'src/plottables/graph-fill.h', 'src/datasource/histogram-binner-1d.h', 'src/plottables/graph-errorbars.h', 'src/plottables/plottable-geometry-utils.h', 'src/Profiling.hpp', 'src/painting/paintbuffer-rhi.h', 'src/painting/plottable-rhi-layer.h', 'src/painting/raster-fallback.h', 'src/painting/grid-rhi-layer.h', 'src/painting/scatter-rhi-layer.h']
@@ -420,7 +435,7 @@ NeoQCP = static_library('NeoQCP',
 NeoQCP_dep = declare_dependency(link_with: NeoQCP,
                                 include_directories: NEOQCP_INCLUDE_DIR,
                                 dependencies: [qtdeps, profiling_hook_dep] + optional_deps,
-                                compile_args: cpp_args)
+                                compile_args: cpp_args + consumer_compile_args)
 
 subdir('docs/snippets')
 

@@ -26,6 +26,7 @@ These build options change what is built:
 | `with_tests` | `true` | Build the tests, including the examples of this guide. |
 | `with_examples` | `false` | Build the example applications in `examples/`. |
 | `tracy_enable` | `false` | Instrument for the [Tracy](https://github.com/wolfpld/tracy) profiler. Use with `--buildtype=debugoptimized`. |
+| `default_library` | `static` | `static` or `shared`. A shared build exports its classes and their consumers import them, which the build files handle. |
 
 Pass them to `meson setup`, for example `meson setup build -Dwith_latex=false`.
 
