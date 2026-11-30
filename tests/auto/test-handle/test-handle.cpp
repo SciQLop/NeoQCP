@@ -2071,7 +2071,8 @@ void TestHandle::anOccupiedCellIsReportedOnce()
 
     QCOMPARE(gDebugMessages, 0);
     QCOMPARE(test_misuse::calls.size(), size_t(1));
-    QCOMPARE(test_misuse::calls[0].what, std::string("that cell of the layout is taken"));
+    QCOMPARE(test_misuse::calls[0].what,
+             std::string("that cell of the layout is taken — the element handed in was deleted"));
 }
 
 void TestHandle::aHandleOfADeletedPartStaysDead()
@@ -4825,8 +4826,31 @@ void TestHandle::aUniquePtrMoveCannotMakeAnElementItsOwnAncestor()
     QVERIFY2(!innerRaw->addElement(0, 0, std::move(outer)),
              "a grid cannot be added to a layout it holds");
     QCOMPARE(gMisuses, 1);
+    QVERIFY2(lastWhat().contains("cannot join it"), qPrintable(lastWhat()));
+    QVERIFY2(lastWhat().endsWith("the element handed in was deleted"), qPrintable(lastWhat()));
     QVERIFY2(!outerWatch, "a refused element is deleted");
     QVERIFY2(!innerWatch, "and the layout it held with it");
+
+    // The two inset doors ask the same question and say the same thing.
+    for (const bool byRect : { false, true })
+    {
+        auto inset = std::make_unique<QCPLayoutInset>();
+        QCPLayoutInset* const insetRaw = inset.get();
+        auto wrapper = std::make_unique<QCPLayoutGrid>();
+        QVERIFY(wrapper->addElement(0, 0, std::move(inset)));
+        const QPointer<QCPLayoutGrid> wrapperWatch(wrapper.get());
+        gMisuses = 0;
+        if (byRect)
+            QVERIFY2(!insetRaw->addElement(std::move(wrapper), QRectF(0.1, 0.1, 0.4, 0.4)),
+                     "an inset took a layout that holds it");
+        else
+            QVERIFY2(!insetRaw->addElement(std::move(wrapper), Qt::AlignCenter),
+                     "an inset took a layout that holds it");
+        QCOMPARE(gMisuses, 1);
+        QVERIFY2(lastWhat().contains("cannot join it"), qPrintable(lastWhat()));
+        QVERIFY2(lastWhat().endsWith("the element handed in was deleted"), qPrintable(lastWhat()));
+        QVERIFY2(!wrapperWatch, "the refused element and the inset it held are deleted");
+    }
 
     QCustomPlot plot;
     const QCPHandle<QCPLayoutGrid> holder

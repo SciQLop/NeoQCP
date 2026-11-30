@@ -919,41 +919,40 @@ void QCPLayout::adoptElement(QCPLayoutElement* el)
         qDebug() << Q_FUNC_INFO << "Null element passed";
 }
 
-namespace
-{
-//! The misuse text of a refusal: \a reason, then what a \c unique_ptr door does with the element it
-//! was handed. One wording wherever such a door refuses an element. The buffer is the thread's, so a
-//! handler that keeps the pointer copies it.
-const char* refusalText(const char* reason, bool deletesElement)
-{
-    if (!deletesElement)
-        return reason;
-    static thread_local std::string text;
-    text = reason;
-    text += " — the element handed in was deleted";
-    return text.c_str();
-}
-} // namespace
-
-//! Why \a el may not join this layout, or nullptr when it may: the one refusal every insertion path
-//! shares. A layout with a plot refuses another plot's element: an area lives in the plot that owns
-//! its axes and its systems, and moving one means building a new one there. A layout with no plot
-//! refuses any element that still names one: it could not give that plot back to the element on its
-//! own, so the layout joins the plot first and is filled after. \a deletesElement says which door
-//! asks: a \c unique_ptr door deletes the element it was handed when it refuses it, so the text says
-//! so, while a handle door leaves it where it is.
-const char* QCPLayout::insertionRefusal(const QCPLayoutElement* el, bool deletesElement) const
+//! Why \a el may not join this layout, or an empty text when it may: the one refusal every insertion
+//! path shares. A layout with a plot refuses another plot's element: an area lives in the plot that
+//! owns its axes and its systems, and moving one means building a new one there. A layout with no
+//! plot refuses any element that still names one: it could not give that plot back to the element on
+//! its own, so the layout joins the plot first and is filled after.
+QCPLayout::RefusalText QCPLayout::insertionRefusal(const QCPLayoutElement* el) const
 {
     if (!el || !el->parentPlot())
-        return nullptr;
+        return { nullptr, nullptr };
     if (!mParentPlot)
-        return refusalText("a layout with no plot cannot take a plotted element: add the layout to "
-                           "the plot first, then fill it",
-                           deletesElement);
+        return { "a layout with no plot cannot take a plotted element: add the layout to the plot "
+                 "first, then fill it",
+                 "a layout with no plot cannot take a plotted element: add the layout to the plot "
+                 "first, then fill it — the element handed in was deleted" };
     if (el->parentPlot() != mParentPlot)
-        return refusalText("an element of another plot cannot join this layout: build a new one "
-                           "here",
-                           deletesElement);
+        return { "an element of another plot cannot join this layout: build a new one here",
+                 "an element of another plot cannot join this layout: build a new one here — the "
+                 "element handed in was deleted" };
+    return { nullptr, nullptr };
+}
+
+//! Why \a el may not join this layout, written for a \c unique_ptr door: nullptr when it may,
+//! otherwise the text that ends by saying the element handed in was deleted. One wording wherever
+//! such a door refuses an element.
+const char* QCPLayout::handedInRefusal(const QCPLayoutElement* el) const
+{
+    if (holdsThisLayout(el))
+        return "an element that holds this layout cannot join it: it would become its own ancestor"
+               " — the element handed in was deleted";
+    const RefusalText refusal = insertionRefusal(el);
+    if (refusal.deleted)
+        return refusal.deleted;
+    if (!admitsElement(el))
+        return "this layout does not take that element — the element handed in was deleted";
     return nullptr;
 }
 
@@ -1003,9 +1002,9 @@ QCPLayoutElement* QCPLayout::movedElement(const QCPHandle<QCPLayoutElement>& ele
     // checks below, which read the dying layout's own state (its plot is already gone).
     if (refusesWhileDying())
         return nullptr;
-    if (const char* refusal = insertionRefusal(moved, /*deletesElement=*/false))
+    if (const RefusalText refusal = insertionRefusal(moved); refusal.kept)
     {
-        qcp::reportMisuse(Q_FUNC_INFO, refusal);
+        qcp::reportMisuse(Q_FUNC_INFO, refusal.kept);
         return nullptr;
     }
     if (!isThisPlotsElement(moved))
@@ -1503,9 +1502,9 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::element(int row, int column) const
   layout is expanded accordingly.
 
   A layout that has no plot refuses an element that still belongs to one: attach the layout to the
-  plot first, then fill it. A refused \c unique_ptr is deleted, and so is the element it holds: an
-  element that sits in a layout of that plot loses its cell with it. The handle form, below, is how
-  an element that already sits in a layout is moved; it leaves a refused element where it is.
+  plot first, then fill it. A refused \c unique_ptr is deleted, and so is the element it holds. The
+  handle form, below, is how an element that already sits in a layout is moved; it leaves a refused
+  element where it is.
 
   Returns the added element as a handle, empty when the element was refused.
 
@@ -1524,14 +1523,12 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
     if (refusesWhileDying() || qcp::detail::goingAway(mParentPlot))
         return {};
     QCPLayoutElement* const added = element.get();
-    QCP_CHECK_OR_RETURN(
-        !holdsThisLayout(added),
-        "an element that holds this layout cannot join it: it would become its own ancestor", {});
-    if (const char* refusal = insertionRefusal(added, /*deletesElement=*/true))
+    if (const char* refusal = handedInRefusal(added))
         QCP_CHECK_OR_RETURN(false, refusal, {});
-    QCP_CHECK_OR_RETURN(admitsElement(added), "this layout does not take that element", {});
     if (hasElement(row, column))
-        QCP_CHECK_OR_RETURN(false, "that cell of the layout is taken", {});
+        QCP_CHECK_OR_RETURN(false, "that cell of the layout is taken — the element handed in was "
+                                   "deleted",
+                            {});
     element.release(); // the layout owns it from here, before any slot can delete it
     return placeElement(row, column, added);
 }
@@ -2645,12 +2642,8 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
     if (refusesWhileDying() || qcp::detail::goingAway(mParentPlot))
         return {};
     QCPLayoutElement* const added = element.get();
-    QCP_CHECK_OR_RETURN(
-        !holdsThisLayout(added),
-        "an element that holds this layout cannot join it: it would become its own ancestor", {});
-    if (const char* refusal = insertionRefusal(added, /*deletesElement=*/true))
+    if (const char* refusal = handedInRefusal(added))
         QCP_CHECK_OR_RETURN(false, refusal, {});
-    QCP_CHECK_OR_RETURN(admitsElement(added), "this layout does not take that element", {});
     element.release(); // the layout owns it from here, before any slot can delete it
     // The scope covers the move and the adoption: the leave path and the layer change emit, and a
     // slot there may delete this inset, the element or the plot.
@@ -2689,12 +2682,8 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
     if (refusesWhileDying() || qcp::detail::goingAway(mParentPlot))
         return {};
     QCPLayoutElement* const added = element.get();
-    QCP_CHECK_OR_RETURN(
-        !holdsThisLayout(added),
-        "an element that holds this layout cannot join it: it would become its own ancestor", {});
-    if (const char* refusal = insertionRefusal(added, /*deletesElement=*/true))
+    if (const char* refusal = handedInRefusal(added))
         QCP_CHECK_OR_RETURN(false, refusal, {});
-    QCP_CHECK_OR_RETURN(admitsElement(added), "this layout does not take that element", {});
     element.release(); // the layout owns it from here, before any slot can delete it
     // See the alignment form above: the scope covers the move and the adoption.
     const QCPEmissionScope scope(mParentPlot);

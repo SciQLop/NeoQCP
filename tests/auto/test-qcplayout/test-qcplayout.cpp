@@ -850,6 +850,10 @@ void TestQCPLayout::aLegendTakesNothingButItsRows()
   QVERIFY2(!raw->addElement(0, 0, std::make_unique<QCPTextElement>(mPlot, QStringLiteral("no"))),
            "a legend took an element that is not a row");
   QCOMPARE(gMisuses, 1);
+  QVERIFY2(gLastMisuse.find("does not take that element") != std::string::npos,
+           gLastMisuse.c_str());
+  QVERIFY2(gLastMisuse.find("the element handed in was deleted") != std::string::npos,
+           gLastMisuse.c_str());
   QCOMPARE(raw->itemCount(), 0);
   QCOMPARE(raw->elementCount(), 0);
   QVERIFY2(raw->layer(), "the legend left the plot over the refusal");
@@ -1365,6 +1369,9 @@ void TestQCPLayout::aPlottedElementIsRefusedByAPlotlessLayout()
   QVERIFY2(!grid->addElement(0, 0, std::move(fresh)), "a plotless grid took a fresh plotted rect");
   QCOMPARE(destroyed, 1);
   QCOMPARE(gMisuses, 5);
+  QVERIFY2(gLastMisuse.find("a layout with no plot") != std::string::npos, gLastMisuse.c_str());
+  QVERIFY2(gLastMisuse.find("the element handed in was deleted") != std::string::npos,
+           gLastMisuse.c_str());
 
   // The element still works in its plot: the refusal changed nothing it holds.
   if (element == QStringLiteral("axis rect"))

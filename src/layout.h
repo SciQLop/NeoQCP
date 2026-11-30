@@ -266,13 +266,24 @@ protected:
     // non-virtual methods:
     void sizeConstraintsChanged() const;
     void adoptElement(QCPLayoutElement* el);
-    //! Why \a el may not join this layout, or nullptr when it may: the one refusal every insertion
-    //! path shares. A layout with a plot refuses another plot's element, since an area lives in the
-    //! plot that owns its axes and systems and moving one means building a new one there. A layout
-    //! with no plot refuses any element that still names one: attach the layout to the plot first,
-    //! then fill it. \a deletesElement adds what a \c unique_ptr door does with the refused element.
-    [[nodiscard]] const char* insertionRefusal(const QCPLayoutElement* el,
-                                               bool deletesElement) const;
+    //! A refusal in its two forms: \c kept leaves the element where it is, the text a handle door
+    //! reports, and \c deleted adds what a \c unique_ptr door did with the element it was handed,
+    //! which it deletes.
+    struct RefusalText
+    {
+        const char* kept;
+        const char* deleted;
+    };
+    //! Why \a el may not join this layout, or an empty text when it may: the one refusal every
+    //! insertion path shares. A layout with a plot refuses another plot's element, since an area
+    //! lives in the plot that owns its axes and systems and moving one means building a new one
+    //! there. A layout with no plot refuses any element that still names one: attach the layout to
+    //! the plot first, then fill it.
+    [[nodiscard]] RefusalText insertionRefusal(const QCPLayoutElement* el) const;
+    //! Why \a el may not join this layout, written for a \c unique_ptr door: nullptr when it may,
+    //! otherwise the text that ends by saying the element handed in was deleted. Every \c unique_ptr
+    //! adder asks this once, in place of the three checks it shares with the move forms.
+    [[nodiscard]] const char* handedInRefusal(const QCPLayoutElement* el) const;
     //! Whether \a el is this plot's to move: it sits in a layout of this plot, or it is the plot's
     //! legend. Everything else is handed over with a unique_ptr, the form that may take ownership.
     [[nodiscard]] bool isThisPlotsElement(const QCPLayoutElement* el) const;
