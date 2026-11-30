@@ -4401,6 +4401,35 @@ void TestHandle::aLayoutTakesElementOwnership()
     QCOMPARE(gMisuses, 10);
 }
 
+void TestHandle::aCrossPlotRefusalNamesTheDeletionOnlyForAUniquePtr()
+{
+    gMisuses = 0;
+    QCustomPlot plot;
+    QCustomPlot neighbour;
+    const QCPHandle<QCPLayoutGrid> grid = plot.plotLayout();
+    const QCPHandle<QCPLayoutElement> foreign = neighbour.plotLayout()->addElement(
+        1, 0, std::make_unique<QCPTextElement>(&neighbour, "foreign"));
+    QVERIFY(foreign);
+
+    // The handle form moves an element the plot already owns, so it deletes nothing and says so.
+    QVERIFY2(!grid->addElement(0, 1, foreign), "another plot's element is refused");
+    QCOMPARE(gMisuses, 1);
+    QCOMPARE(lastWhat(), QStringLiteral("an element of another plot cannot join this layout: build "
+                                        "a new one here"));
+    QVERIFY2(!lastWhat().contains("deleted"), "a refused move deletes nothing");
+    QVERIFY2(bool(foreign), "the refused element stays in its plot");
+
+    // The unique_ptr door takes ownership: it deletes the element it was handed, and says so.
+    auto stray = std::make_unique<QCPTextElement>(&neighbour, "stray");
+    const QPointer<QCPTextElement> strayWatcher(stray.get());
+    QVERIFY2(!grid->addElement(0, 1, std::move(stray)), "another plot's element is refused");
+    QCOMPARE(gMisuses, 2);
+    QCOMPARE(lastWhat(), QStringLiteral("an element of another plot cannot join this layout: build "
+                                        "a new one here — the element handed in was deleted"));
+    QVERIFY2(strayWatcher.isNull(), "the element handed in was deleted");
+    QVERIFY2(bool(foreign), "the other plot keeps its own element");
+}
+
 void TestHandle::aLegendItemLookupNeedsALiveItem()
 {
     QCustomPlot plot;
