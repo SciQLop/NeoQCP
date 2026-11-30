@@ -81,6 +81,14 @@
 #define QCP_LIB_DECL
 #endif
 
+// Whether this translation unit is part of a shared NeoQCP, or uses one. QT_STATIC_BUILD wins, as it
+// does above: the shared-library code would then export nothing. The two macros keep the same
+// precedence, so code that must differ in a shared build asks this one.
+#if !defined(QT_STATIC_BUILD) \
+    && (defined(QCUSTOMPLOT_COMPILE_LIBRARY) || defined(QCUSTOMPLOT_USE_LIBRARY))
+#define QCP_SHARED_LIBRARY
+#endif
+
 
 /*!
   The QCP Namespace contains general enums, QFlags and functions used throughout the QCustomPlot

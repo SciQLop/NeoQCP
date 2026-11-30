@@ -2,7 +2,7 @@
 #include "core.h"
 #include <iterator>
 
-#if defined(QCUSTOMPLOT_COMPILE_LIBRARY) || defined(QCUSTOMPLOT_USE_LIBRARY)
+#if defined(QCP_SHARED_LIBRARY)
 namespace qcp::detail
 {
 // The library's one copy of the thread's queue (see the header): a function-local thread_local is

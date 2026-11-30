@@ -117,8 +117,8 @@ namespace qcp::detail
 // a thread_local (C2492). There the accessor is one exported function whose function-local
 // thread_local lives in the library's one image, so a qcpEmit instantiated in user code opens the
 // same queue as the library.
-#if defined(QCUSTOMPLOT_COMPILE_LIBRARY) || defined(QCUSTOMPLOT_USE_LIBRARY)
-QCP_LIB_DECL QCPEmissionQueue& threadEmissions();
+#if defined(QCP_SHARED_LIBRARY)
+[[nodiscard]] QCP_LIB_DECL QCPEmissionQueue& threadEmissions();
 #else
 // simplify: one queue per thread, never freed. A thread_local object would be destroyed at thread
 // exit, before the static objects that may still emit through it (a static plot, a theme), and the
