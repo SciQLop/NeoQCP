@@ -3739,9 +3739,10 @@ bool QCustomPlot::remarkLayersDirtiedAfterDraw()
 
 void QCustomPlot::deliver(QObject* sender, std::function<void()> emission)
 {
-    if (!mEmissions.isOpen())
-        return emission();
-    mEmissions.push(sender, std::move(emission));
+    if (QCPEmissionQueue* queue = holdingQueue(this))
+        queue->push(sender, std::move(emission));
+    else
+        emission();
 }
 
 void QCustomPlot::replot(QCustomPlot::RefreshPriority refreshPriority)

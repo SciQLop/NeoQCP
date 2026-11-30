@@ -2124,20 +2124,68 @@ void TestHandle::aHandleSpellsLivenessAndIdentityTheSameWay()
     QVERIFY(!(graph != raw));
     QVERIFY(!graph.names(nullptr));
 
-    // A handle is a key for the object it names, not for its liveness: while the object exists, a
-    // retired handle keeps its hash and stays findable in a set. Once it is freed the handle names
-    // nothing, and no longer finds its entry: a container keyed by handles is emptied before that
-    // free, because a freed handle cannot tell itself from every other freed one.
+    // A handle is a key for the address it was made for, not for its liveness: while the object
+    // exists, a retired handle keeps its hash and stays findable in a set. Once it is freed the
+    // handle is still that key, found by its own dead copies, and a live handle to an object at the
+    // reused address does not match it.
     QSet<QCPHandle<QCPGraph>> keys;
     keys.insert(graph);
     QVERIFY(keys.contains(graph));
     QVERIFY(keys.contains(QCPHandle<QCPGraph>(raw)));
     QCOMPARE(qHash(graph), qHash(QCPHandle<QCPGraph>(raw)));
+    QVERIFY2(graph.identity() == raw, "a live handle keeps the address it was made for");
     runDeferredDeletes();
     QVERIFY2(!graph, "the graph outlived its deferred free");
     QCOMPARE(keys.size(), 1);
-    QVERIFY2(!keys.contains(graph),
-             "a freed object's handle names nothing, so it is no key any more");
+    QVERIFY2(keys.contains(graph), "a freed object's handle is still the key it was");
+    QVERIFY2(keys.contains(QCPHandle<QCPGraph>(graph)), "a copy of the dead key finds it too");
+    QCOMPARE(qHash(graph), qHash(QCPHandle<QCPGraph>(graph)));
+    QVERIFY2(!(graph == QCPHandle<QCPGraph>()), "a freed key is not an empty handle");
+    QVERIFY2(graph.identity() == raw, "the dead key kept its address");
+
+    // Simulated address reuse: another graph already there, carrying the freed handle's identity,
+    // as the allocator would hand it out. Same hash, still not the dead key.
+    QCPHandle<QCPGraph> atTheReusedAddress = plot.addGraph();
+    atTheReusedAddress.mIdentity = graph.mIdentity;
+    QVERIFY(atTheReusedAddress);
+    QVERIFY2(!(atTheReusedAddress == graph), "a live handle at the reused address is not the key");
+    QVERIFY2(!keys.contains(atTheReusedAddress), "the set still holds the dead key alone");
+}
+
+// Identity is captured, never read back: a handle for a dying object and one for an object of
+// another type made through as<U>() each differ from an empty handle, and two spellings of one
+// object agree.
+void TestHandle::handleIdentityIsKeptThroughDyingAndWrongCasts()
+{
+    QCustomPlot plot;
+    plot.setAutoAddPlottableToLegend(false);
+    const QCPHandle<QCPGraph> graph = plot.addGraph();
+
+    const QCPHandle<QCPTheme> wrongCast = graph.as<QCPTheme>();
+    const QCPHandle<QCPTheme> sameWrongCast = graph.as<QCPTheme>();
+    QVERIFY(!wrongCast.get());
+    QVERIFY(!wrongCast.isUnset());
+    QVERIFY2(!(wrongCast == QCPHandle<QCPTheme>()), "a failed cast is not an empty handle");
+    QVERIFY(wrongCast == sameWrongCast);
+    QCOMPARE(qHash(wrongCast), qHash(sameWrongCast));
+    QVERIFY(wrongCast.identity() == graph.identity());
+
+    bool askedWhileDying = false;
+    bool dyingIsNotEmpty = false;
+    QObject::connect(
+        &graph->pipeline(), &QObject::destroyed, &plot,
+        [&]
+        {
+            askedWhileDying = true;
+            const QCPHandle<QCPGraph> dying(graph);
+            dyingIsNotEmpty = dying.state() == qcp::HandleState::GoingAway
+                              && !(dying == QCPHandle<QCPGraph>());
+        },
+        Qt::DirectConnection);
+
+    delete graph.get();
+    QVERIFY2(askedWhileDying, "the slot never ran inside the graph's teardown");
+    QVERIFY2(dyingIsNotEmpty, "a handle for a dying object read as an empty one");
 }
 
 void TestHandle::anEmptyLegendIsNotTheDefaultOne()

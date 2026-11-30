@@ -26,14 +26,17 @@ complete). Comment-only mentions of "emit" are excluded.
 ```cpp
 void QCustomPlot::deliver(QObject* sender, std::function<void()> emission)
 {
-    if (!mEmissions.isOpen())
-        return emission();
-    mEmissions.push(sender, std::move(emission));
+    if (QCPEmissionQueue* queue = holdingQueue(this))
+        queue->push(sender, std::move(emission));
+    else
+        emission();
 }
 ```
 
-Deferred emission is queued on `sender` and flushed by the emission scope; outside a scope (or
-with no plot) it runs inline.
+Deferred emission is queued on `QCPEmissionQueue` and flushed by the emission scope. Outside a
+scope it runs inline. A sender with no plot (or whose plot's queue is closed) queues on the
+thread's fallback queue while any scope is open on that thread, so a public method that opens a
+scope holds every emission it can reach, whatever the sender's plot.
 
 Legend for the **Plot** column: `yes` = the emitter holds or reaches a `QCustomPlot` (so `deliver`
 is reachable); `no` = no plot pointer in the class at all.

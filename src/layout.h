@@ -249,18 +249,14 @@ protected:
     //! between cells goes through here, and takeAt() is the one that gives it away.
     [[nodiscard]] bool release(QCPLayoutElement* element);
     //! Gives \a element away: it leaves the plot (its layer, its groups, its grab) and returns
-    //! unparented. Null when a slot the leave path ran deleted it (see QCPTeardown). Static: a take
-    //! whose layout a slot deleted with no plot still hands its element over, and reads no member.
+    //! unparented. The callers hold a scope, so their leave paths deliver nothing before it.
     [[nodiscard]] static std::unique_ptr<QCPLayoutElement> handOver(QCPLayoutElement* element);
-    // The one door every insertion path takes an element through: it releases it from the layout that
-    // holds it, and retires it when that release ran a slot that deleted this layout.
-    [[nodiscard]] bool adoptFromPreviousLayout(QCPLayoutElement* element);
+    // The one door every insertion path takes an element through: it releases it from the layout
+    // that holds it. Its last step, so the insertion's own scope still holds the release's slots.
+    void leavePreviousLayout(QCPLayoutElement* element);
     //! Marks \a element retired and hands it over: it is out of the layout and the plot at once,
     //! freed later, or now when this layout tears down (see qcp::detail::takeAndRetire).
     void retireElement(QCPLayoutElement* element);
-    //! The same for an element release() let go when a slot of it deleted this layout: no member of
-    //! this object is read, and the element is retired into nothing but the event loop.
-    static void retireReleased(QCPLayoutElement* element);
     //! Called once \a element has left this layout, whether it was deleted or handed over: a
     //! subclass keeps its own bookkeeping here (a legend rewraps its selection).
     virtual void elementLeft([[maybe_unused]] QCPLayoutElement* element) { }
@@ -426,7 +422,9 @@ private:
     //! The next cell the fill order and the wrap give, without an element in it.
     QPoint nextFreeCell();
     //! Puts \a element in a cell without asking whether it may move: the move forms have asked.
-    [[nodiscard]] bool placeElement(int row, int column, QCPLayoutElement* element);
+    //! Returns the element as a handle, built inside its scope, so a slot the growth runs cannot
+    //! leave the caller a raw pointer to read.
+    QCPHandle<QCPLayoutElement> placeElement(int row, int column, QCPLayoutElement* element);
     //! setFillOrder() takes every element out and back: it signals the lists once, at the end.
     bool mRearranging = false;
 

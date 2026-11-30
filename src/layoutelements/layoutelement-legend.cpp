@@ -1207,10 +1207,11 @@ void QCPLegend::removeItem(const QCPHandle<QCPLegendItem>& itemHandle)
         = itemHandle.read("no legend item given", "the legend item handle is dead").live();
     if (!item)
         return;
-    // The item's leaving may signal selectionChanged before the re-wrap: a slot runs at the end,
-    // and it may delete the plot, this legend with it. The guarded pointer answers after that, not a
-    // member of this object.
-    // "It had a plot" is asked before the dead one is dropped (see QCPLayout::clear).
+    // The item's leaving signals selectionChanged, and the rewrap below signals once more: the
+    // scope holds both until the legend has its final shape, so a slot sees no half-rewrapped row.
+    // A row this legend frees at once (a plot past its last drain, or one already being destroyed)
+    // runs its destroyed() slot inside remove(): that is no qcpEmit, so the scope cannot hold it,
+    // and the slot may delete this legend. The guarded pointers are what answer afterwards.
     const bool hadPlot = mParentPlot != nullptr;
     forgetGonePlot();
     const QPointer<QCustomPlot> plot(mParentPlot);
@@ -1221,9 +1222,6 @@ void QCPLegend::removeItem(const QCPHandle<QCPLegendItem>& itemHandle)
         qcp::reportMisuse(Q_FUNC_INFO, "the legend item is not in this legend");
         return;
     }
-    // The row's destroyed() reaches a slot, which may delete the plot and this legend with it: the
-    // re-wrap needs a plot, and this object may not be read any more. A legend that never had a
-    // plot still re-wraps.
     if (!alive || (hadPlot && !plot))
         return;
     setFillOrder(fillOrder(), true); // gets rid of empty cell by reordering
@@ -1234,19 +1232,21 @@ void QCPLegend::removeItem(const QCPHandle<QCPLegendItem>& itemHandle)
 */
 void QCPLegend::clearItems()
 {
-    // A row's destroyed() reaches a slot while this runs, and that slot may delete the plot and this
-    // legend with it: the guarded pointer is what answers at the end (see removeItem).
+    // A row freed synchronously because this legend is tearing down reaches its destroyed() slot at
+    // once, and that slot may delete the plot: the guarded pointer is what answers for the rewrap.
     // "It had a plot" is asked before the dead one is dropped (see QCPLayout::clear).
     const bool hadPlot = mParentPlot != nullptr;
     forgetGonePlot();
     const QPointer<QCustomPlot> plot(mParentPlot);
     const QPointer<QCPLegend> alive(this);
+    // Every row's leave path is held back, so the rewrap runs before any of their slots does.
+    const QCPEmissionScope scope(mParentPlot);
     // A legend holds rows and nothing else, so the layout's own clear is this removal once per row:
     // every row out of the legend before the first is handed over, and one free path.
     QCPLayout::clear();
-    // A row's destroyed() reaches a slot while this runs, and that slot may delete the plot, or this
-    // legend with it: there is no legend left to rewrap. A legend that never had a plot still
-    // re-wraps.
+    // A legend that never had a plot still re-wraps. A row freed at once runs its destroyed()
+    // slot inside the clear above (no qcpEmit, so the scope cannot hold it): it may take the plot
+    // or this legend with it.
     if (!alive || (hadPlot && !plot))
         return;
     setFillOrder(fillOrder(),

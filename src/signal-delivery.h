@@ -67,8 +67,8 @@ bool hasReceivers(const Sender* sender, void (Sender::*signal)(SignalArgs...))
 }
 } // namespace qcp
 
-// The emissions a plot holds back while one of its scopes is open. It lives in the plot, so it dies
-// with it: nothing queued for a deleted plot ever runs.
+// The emissions held back while a scope is open. A plot owns one, so what it queued dies with it;
+// the thread owns the fallback for senders with no plot of their own, which outlives every plot.
 class QCP_LIB_DECL QCPEmissionQueue
 {
 public:
@@ -76,6 +76,9 @@ public:
     // True when the outermost scope closed.
     bool close() { return --mDepth == 0; }
     [[nodiscard]] bool isOpen() const { return mDepth > 0; }
+    // True while flushFrom runs the emissions: a slot it runs reaches its own plot's signals at
+    // once, as before the fallback queue existed, since the scope that held them back is over.
+    [[nodiscard]] bool isFlushing() const;
     [[nodiscard]] std::size_t size() const { return mPending.size(); }
     void enterWidgetEvent() { ++mWidgetEventDepth; }
     void leaveWidgetEvent() { --mWidgetEventDepth; }
@@ -103,8 +106,18 @@ private:
     std::vector<Pending> mPending;
 };
 
-// Holds back the plot's deferred signals; the outermost scope delivers them as it closes. Inert on a
-// plot being destroyed, and safe when a delivered slot deletes the plot.
+// The queue of the senders that have no open queue of their own: every scope opens it, on every
+// thread, so a plotless setter called inside a layout change is deferred like a plotted one. The
+// outermost scope on the thread flushes it.
+namespace qcp::detail
+{
+QCP_LIB_DECL QCPEmissionQueue& threadEmissions();
+} // namespace qcp::detail
+
+// Holds back the signals of every sender in the thread's call: the plot's own deferred ones, and
+// through threadEmissions() those of senders with no plot. The outermost scope delivers them as it
+// closes; a scope on a plot being destroyed is no longer inert, since the plotless ones still wait
+// for it. Safe when a delivered slot deletes the plot.
 class QCP_LIB_DECL QCPEmissionScope
 {
 public:
@@ -130,6 +143,7 @@ private:
     QPointer<QCustomPlot> mPlot;
     Kind mKind;
     std::size_t mMark;
+    std::size_t mFallbackMark;
 };
 
 #endif // QCP_SIGNAL_DELIVERY_H

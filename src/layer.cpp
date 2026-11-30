@@ -979,6 +979,9 @@ void QCPLayerable::leaveLayerSilently()
 */
 void QCPLayerable::leaveThePlot()
 {
+    // The plot may already be gone: this object was taken out of it and unparented, so the plot's
+    // death did not take this object with it, and mParentPlot still names freed memory.
+    forgetGonePlot();
     const QObjectList owned = children();
     for (QObject* child : owned)
         if (QCPLayerable* layerable = qobject_cast<QCPLayerable*>(child))

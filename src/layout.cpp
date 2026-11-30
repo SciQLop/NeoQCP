@@ -778,19 +778,13 @@ bool QCPLayout::removeAt(int index)
     QCP_CHECK_OR_RETURN(index >= 0 && index < elementCount(),
                         "the index is not a cell of this layout", false);
     // The scope is the plot's, as in clear() and takeAt(): the release, the leave path and the free
-    // are one operation, and a slot any of them runs is delivered when it is over.
+    // are one operation, and a slot any of them runs is delivered when it is over, whether the
+    // emissions go to the plot's queue or to the thread's fallback (a layout with no plot).
     const QCPEmissionScope scope(mParentPlot);
-    // A layout with no plot queues nothing, so its release delivers at once and a slot there may
-    // delete it: the guarded pointers say what is left to work with, and the element the release let
-    // go is nobody's (see retireReleased).
-    const QPointer<QCPLayout> alive(this);
-    const QPointer<QCPLayoutElement> taken(elementAtRaw(index));
-    if (!taken || !release(taken.data()))
+    QCPLayoutElement* const element = elementAtRaw(index);
+    if (!element || !release(element))
         return false;
-    if (alive)
-        retireElement(taken.data());
-    else
-        retireReleased(taken.data());
+    retireElement(element);
     return true;
 }
 
@@ -830,12 +824,8 @@ bool QCPLayout::remove(const QCPHandle<QCPLayoutElement>& elementHandle)
 */
 void QCPLayout::clear()
 {
-    // The plot may be gone already (a slot a constructor above ran deleted it), and it may go while
-    // this runs, taking this layout and its cells with it: the guarded pointer is what answers
-    // then, never a member of an object a slot may have freed.
-    // "It had a plot" is asked before the dead one is dropped: a plot that was deleted before this
-    // call is the case that skips the tidy below, and reading mParentPlot after
-    // forgetGonePlot() would take it for a layout that never had one.
+    // The plot may already be gone (a slot a constructor above ran deleted it): a stale pointer is
+    // dropped before anything asks it for a queue.
     const bool hadPlot = mParentPlot != nullptr;
     forgetGonePlot();
     const QPointer<QCustomPlot> plot(mParentPlot);
@@ -848,29 +838,17 @@ void QCPLayout::clear()
         if (QCPLayoutElement* const element = elementAtRaw(i))
             elements.append(element);
     // Every element leaves the layout before the first is handed over: a slot the hand-over runs
-    // finds no cell it can still take. A released element goes to the plot, or nowhere once the
-    // plot is gone, so a slot that deletes the plot frees the rest as its children.
+    // finds no cell it can still take.
     for (const QPointer<QCPLayoutElement>& element : std::as_const(elements))
-    {
-        if (!alive)
-            break;
-        if (element)
+        if (alive && element)
             QCP_CHECK(release(element), "the layout cannot remove an element it holds");
-    }
-    // Every element a release let go is retired here, whether this layout survived or not: one that
-    // did not has lost its plot too, and what it already released is nobody's then (see
-    // retireReleased). The ones it never reached went with it as its children.
+    // Then every released element is retired. The scope holds the slots of the leave paths back, so
+    // nothing of this layout runs between the two passes. A destroyed() of an element retired
+    // synchronously during teardown is not a qcpEmit, so the scope cannot hold it: that slot may
+    // delete the plot or this layout, which is why both are asked before the last step.
     for (const QPointer<QCPLayoutElement>& element : std::as_const(elements))
-    {
-        if (!element || qcp::detail::goingAway(element.data()))
-            continue;
-        if (alive)
+        if (alive && element && !qcp::detail::goingAway(element.data()))
             retireElement(element.data());
-        else
-            retireReleased(element.data());
-    }
-    // A removed element's slot may have deleted the plot, and this layout with it: there is nothing
-    // left to tidy. A layout that never had a plot still collapses its empty cells.
     if (alive && (!hadPlot || plot))
         simplify();
 }
@@ -1060,43 +1038,28 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
     QCP_CHECK_OR_RETURN(index >= 0 && index < elementCount(),
                         "the index is not a cell of this layout", nullptr);
     // The plot's scope covers the release as well as the hand-over: a legend's elementLeft() reaches
-    // selectionChanged, and a slot there may delete the plot, this layout and the element a release
-    // just gave back to the plot.
+    // selectionChanged, and a slot there may delete the plot or the element a release just gave back
+    // to the plot. Held until this returns, it finds the element already handed over.
     const QCPEmissionScope scope(mParentPlot);
-    QCPLayoutElement* element = elementAtRaw(index);
-    if (!element)
-        return nullptr;
-    const QPointer<QCPLayoutElement> taken(element);
-    if (!release(element))
-        return nullptr;
-    // A slot the release ran took the element with it: the plot it was given back to freed it as its
-    // child.
-    if (!taken)
+    QCPLayoutElement* const element = elementAtRaw(index);
+    if (!element || !release(element))
         return nullptr;
     // A dying element has left this layout, and that is all it needs: handing it out would have the
     // caller free it again (see QCPTeardown).
     if (qcp::detail::goingAway(element))
         return nullptr;
-    // A slot the release ran may also have freed this layout: a layout with no plot queues nothing,
-    // so its slot runs inside the release. It let the element go before that (release() unparents it
-    // first), so the element is nobody's and is still the caller's to keep: it is handed over all the
-    // same, and nothing of this layout is read below.
     return handOver(element);
 }
 
 /* inherits documentation from base class */
 std::unique_ptr<QCPLayoutElement> QCPLayout::handOver(QCPLayoutElement* element)
 {
-    // Unparented before the leave path runs, which may run slots: a slot that deletes the plot must
-    // not free the element as its child, half way through the leave. Every caller holds the plot's
-    // scope, or has no plot at all: takeAt(), removeAt()/clear() through retireElement(), and
-    // retireReleased() on a layout a slot deleted; the leave path's own setters deliver nothing
-    // before the scope closes.
-    const QPointer<QCPLayoutElement> alive(element);
+    // Unparented before the leave path runs, which queues slots: a slot that deletes the plot must
+    // not free the element as its child, half way through the leave. Every caller holds a scope -
+    // takeAt(), and retireElement() through takeAndRetire() - and the leave path's own setters
+    // deliver nothing before it closes.
     element->setParent(nullptr);
     element->leaveThePlot();
-    if (!alive)
-        return nullptr;
     element->setParentLayerable(nullptr);
     return std::unique_ptr<QCPLayoutElement>(element);
 }
@@ -1105,11 +1068,12 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::handOver(QCPLayoutElement* element)
 
   Marks \a element retired and hands it over: it is out of this layout and out of the plot when this
   returns, and it is freed later, or now when this layout is itself tearing down (see
-  qcp::detail::takeAndRetire). Every removal of an element goes through it. An element a slot put
-  into another layout in the meantime is that layout's now, and is left alone.
+  qcp::detail::takeAndRetire). Every removal of an element goes through it.
 */
 void QCPLayout::retireElement(QCPLayoutElement* element)
 {
+    // A killed element is not retreated, and one a destroyed() slot adopted into another layout is
+    // no longer this layout's to give away: taking it would leave that layout listing a freed cell.
     if (!element || qcp::detail::goingAway(element) || element->layout().object())
         return;
     // Marked before the hand-over runs its leave path: a slot there must find it gone, not unlisted
@@ -1122,36 +1086,13 @@ void QCPLayout::retireElement(QCPLayoutElement* element)
 
 /*! \internal
 
-  Retires \a element a release let go when the layout that released it is gone: the plot went with
-  it, so Qt's loop is the only owner left. Reads no member of the freed layout, which is what makes
-  it the answer for every caller of release() whose slot deleted the layout.
-*/
-void QCPLayout::retireReleased(QCPLayoutElement* element)
-{
-    // A slot may have put it into another layout, which owns it from here.
-    if (!element || qcp::detail::goingAway(element) || element->layout().object())
-        return;
-    qcp::detail::markRetired(*element);
-    qcp::detail::takeAndRetire([element] { return handOver(element); }, nullptr);
-}
-
-/*! \internal
-
   Takes \a element out of the layout that holds it, on its way into this one: the one door every
-  insertion path uses. Returns false when this layout did not survive the release, which happens
-  when the layout it takes from has no plot to queue its notification on (or a plot whose queue is
-  not open) and a slot there deleted this layout: the element it had already let go is then retired
-  here, by a call that reads no member of the freed layout, and the caller returns without touching
-  this object again.
+  insertion path uses. The scope of the insertion is still open around it, so nothing the previous
+  layout's leave path emits is delivered before the caller has put \a element in its cell.
 */
-bool QCPLayout::adoptFromPreviousLayout(QCPLayoutElement* element)
+void QCPLayout::leavePreviousLayout(QCPLayoutElement* element)
 {
-    const QPointer<QCPLayout> alive(this);
     leaveLayoutOf(element);
-    if (alive)
-        return true;
-    retireReleased(element);
-    return false;
 }
 
 /* inherits documentation from base class */
@@ -1563,14 +1504,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
     if (hasElement(row, column))
         QCP_CHECK_OR_RETURN(false, "that cell of the layout is taken", {});
     element.release(); // the layout owns it from here, before any slot can delete it
-    // Growing the grid signals its stretch factors: the slots run once the element is in.
-    const QCPEmissionScope scope(mParentPlot);
-    if (!adoptFromPreviousLayout(added))
-        return {};
-    expandTo(row + 1, column + 1);
-    mElements[row][column] = added;
-    adoptElement(added);
-    return QCPHandle<QCPLayoutElement>(added);
+    return placeElement(row, column, added);
 }
 
 /*! \overload
@@ -1591,12 +1525,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
         return {};
     if (hasElement(row, column) && this->element(row, column).get() != moved)
         QCP_CHECK_OR_RETURN(false, "that cell of the layout is taken", {});
-    // The scope placeElement() opens delivers its slots when it closes, so the element may be gone by
-    // the time it returns: a handle built from it then would read freed memory.
-    const QPointer<QCPLayoutElement> alive(moved);
-    if (!placeElement(row, column, moved) || !alive)
-        return {};
-    return QCPHandle<QCPLayoutElement>(moved);
+    return placeElement(row, column, moved);
 }
 
 /*! \overload
@@ -1653,18 +1582,18 @@ QPoint QCPLayoutGrid::nextFreeCell()
 }
 
 //! Puts \a element in a cell without asking whether it may move: the move forms have asked, and the
-//! rearranging grid re-places elements it has just released. False when this grid did not survive
-//! the release it took \a element from (see QCPLayout::adoptFromPreviousLayout).
-bool QCPLayoutGrid::placeElement(int row, int column, QCPLayoutElement* element)
+//! rearranging grid re-places elements it has just released. The handle is built before the scope
+//! closes: a slot the growth runs may delete the element, and the caller must not read it raw.
+QCPHandle<QCPLayoutElement> QCPLayoutGrid::placeElement(int row, int column,
+                                                        QCPLayoutElement* element)
 {
     // Growing the grid signals its stretch factors: the slots run once the element is in.
     const QCPEmissionScope scope(mParentPlot);
-    if (!QCPLayout::adoptFromPreviousLayout(element))
-        return false;
+    leavePreviousLayout(element);
     expandTo(row + 1, column + 1);
     mElements[row][column] = element;
     adoptElement(element);
-    return true;
+    return QCPHandle<QCPLayoutElement>(element);
 }
 
 /*! \overload
@@ -1682,9 +1611,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(const QCPHandle<QCPLayoutE
     if (!moved)
         return {};
     const QPoint cell = nextFreeCell();
-    if (!placeElement(cell.x(), cell.y(), moved))
-        return {};
-    return QCPHandle<QCPLayoutElement>(moved);
+    return placeElement(cell.x(), cell.y(), moved);
 }
 
 /*!
@@ -1917,9 +1844,6 @@ void QCPLayoutGrid::setFillOrder(FillOrder order, bool rearrange)
         return;
     // Rearranging moves elements and may reshape the grid: every signal waits for the scope.
     const QCPEmissionScope scope(mParentPlot);
-    // A grid with no plot queues nothing, so a slot a release runs arrives at once and may delete
-    // this grid, and the plot with it: the guarded pointer says what is left to work with.
-    const QPointer<QCPLayoutGrid> alive(this);
     const bool moved = order != mFillOrder;
     markLayoutAppearanceDirty();
     const QList<double> columns = mColumnStretchFactors, rows = mRowStretchFactors;
@@ -1930,18 +1854,11 @@ void QCPLayoutGrid::setFillOrder(FillOrder order, bool rearrange)
     if (rearrange)
     {
         tempElements.reserve(elCount);
-        for (int i = 0; i < elCount && alive; ++i)
+        for (int i = 0; i < elCount; ++i)
         {
             QCPLayoutElement* const element = elementAtRaw(i);
             if (element && release(element))
                 tempElements.append(element);
-        }
-        if (!alive)
-        {
-            // What it let go is nobody's now, and this object may not be read any more.
-            for (const QPointer<QCPLayoutElement>& element : std::as_const(tempElements))
-                retireReleased(element.data());
-            return;
         }
         simplify();
     }
@@ -1951,19 +1868,11 @@ void QCPLayoutGrid::setFillOrder(FillOrder order, bool rearrange)
     if (rearrange)
     {
         for (const QPointer<QCPLayoutElement>& tempElement : std::as_const(tempElements))
-        {
-            if (!alive || !tempElement)
-                continue;
-            const QPoint cell = nextFreeCell();
-            if (!placeElement(cell.x(), cell.y(), tempElement.data()))
-                return;
-        }
-        if (!alive)
-        {
-            for (const QPointer<QCPLayoutElement>& element : std::as_const(tempElements))
-                retireReleased(element.data());
-            return;
-        }
+            if (tempElement)
+            {
+                const QPoint cell = nextFreeCell();
+                placeElement(cell.x(), cell.y(), tempElement.data());
+            }
     }
     mRearranging = false;
     stretchFactorsMoved(columns, rows);
@@ -2708,8 +2617,10 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
         "an element of another plot cannot join this layout: build a new one here", {});
     QCP_CHECK_OR_RETURN(admitsElement(added), "this layout does not take that element", {});
     element.release(); // the layout owns it from here, before any slot can delete it
-    if (!adoptFromPreviousLayout(added))
-        return {};
+    // The scope covers the move and the adoption: the leave path and the layer change emit, and a
+    // slot there may delete this inset, the element or the plot.
+    const QCPEmissionScope scope(mParentPlot);
+    leavePreviousLayout(added);
     mElements.append(added);
     mInsetPlacement.append(ipBorderAligned);
     mInsetAlignment.append(alignment);
@@ -2747,8 +2658,9 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
         "an element of another plot cannot join this layout: build a new one here", {});
     QCP_CHECK_OR_RETURN(admitsElement(added), "this layout does not take that element", {});
     element.release(); // the layout owns it from here, before any slot can delete it
-    if (!adoptFromPreviousLayout(added))
-        return {};
+    // See the alignment form above: the scope covers the move and the adoption.
+    const QCPEmissionScope scope(mParentPlot);
+    leavePreviousLayout(added);
     mElements.append(added);
     mInsetPlacement.append(ipFree);
     mInsetAlignment.append(Qt::AlignRight | Qt::AlignTop);
@@ -2773,12 +2685,10 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(
     QCPLayoutElement* const moved = movedElement(element);
     if (!moved)
         return {};
-    // The leaving element's release runs a slot at once when there is no plot to queue it on, and a
-    // slot there may delete the plot and this inset: the scope covers the move, and the guarded
-    // pointer below stops before the append.
+    // The scope covers the move: the element's leave path and its adoption emit, and a slot there
+    // must not run before the element is in this inset's lists.
     const QCPEmissionScope scope(mParentPlot);
-    if (!adoptFromPreviousLayout(moved))
-        return {};
+    leavePreviousLayout(moved);
     mElements.append(moved);
     mInsetPlacement.append(ipBorderAligned);
     mInsetAlignment.append(alignment);
@@ -2803,11 +2713,9 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(const QCPHandle<QCPLayout
     QCPLayoutElement* const moved = movedElement(element);
     if (!moved)
         return {};
-    // See the alignment form above: the scope covers the move, and a slot that deletes this inset
-    // ends it before anything is appended.
+    // See the alignment form above: the scope covers the move.
     const QCPEmissionScope scope(mParentPlot);
-    if (!adoptFromPreviousLayout(moved))
-        return {};
+    leavePreviousLayout(moved);
     mElements.append(moved);
     mInsetPlacement.append(ipFree);
     mInsetAlignment.append(Qt::AlignRight | Qt::AlignTop);

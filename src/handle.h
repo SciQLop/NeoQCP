@@ -172,7 +172,9 @@ public:
     // Take a handle while its object is alive: this ctor reads the object to reach its
     // weak-reference block, so a pointer the plot already deleted is a use-after-free. A handle for
     // an object that may go away first is a getter's job.
-    explicit QCPHandle(T* object) : mObject(object), mOnPurpose(object == nullptr)
+    explicit QCPHandle(T* object)
+        : mObject(object), mOnPurpose(object == nullptr),
+          mIdentity(static_cast<const QObject*>(object))
     {
         requireQObject();
     }
@@ -185,7 +187,8 @@ public:
     // its quiet answer) through the conversion.
     template <typename U>
         requires std::derived_from<U, T>
-    QCPHandle(const QCPHandle<U>& other) : mObject(other.object()), mOnPurpose(other.isUnset())
+    QCPHandle(const QCPHandle<U>& other)
+        : mObject(other.object()), mOnPurpose(other.isUnset()), mIdentity(other.mIdentity)
     {
     }
 
@@ -224,6 +227,7 @@ public:
     {
         mObject = object;
         mOnPurpose = object == nullptr;
+        mIdentity = static_cast<const QObject*>(object);
         return *this;
     }
 
@@ -235,6 +239,7 @@ public:
     {
         mObject = other.object();
         mOnPurpose = other.isUnset();
+        mIdentity = other.mIdentity;
         return *this;
     }
 
@@ -252,6 +257,12 @@ public:
     //! The object untyped, as every teardown path reads it: a handle asked about a target that may
     //! be gone asks this first, so no downcast lands on an object that has left its own type.
     [[nodiscard]] QObject* object() const noexcept { return mObject.data(); }
+
+    //! The address this handle was made for, kept even after that object was freed: the key QSet
+    //! and std::unordered_set hash, so a key outlives its object. Never dereference it, and never
+    //! compare it with a pointer: the address may name another object by now, which is why
+    //! operator== also asks whether both handles have lost their object.
+    [[nodiscard]] const QObject* identity() const noexcept { return mIdentity; }
 
     //! Which of the four states this handle is in. The silent question behind read(): a setter
     //! that must tell "unset means detach" from "dying means keep" asks this, everything else uses
@@ -345,6 +356,7 @@ public:
         QCPHandle<U> cast;
         cast.mObject = mObject;
         cast.mOnPurpose = mOnPurpose;
+        cast.mIdentity = mIdentity;
         return cast;
     }
 
@@ -365,11 +377,13 @@ public:
     // One rule per spelling. Liveness: operator bool, get(), operator T*, this comparison and the
     // nullptr ones below, which all answer "names a live T". Identity: object(), names() and
     // operator==(U*), below, which answer "names that object", retired included.
-    // Identity, as the pointer overload below: a handle is a key for the object it names, and stays
-    // one while that object is on its way out or gone. Liveness is asked with get() or operator bool.
+    // A key for the object it was made for, and one while that object is on its way out or gone: the
+    // stored address, plus whether both handles still have their object. The second half is what
+    // keeps a freed key from matching a live handle to a new object at the reused address, while
+    // the freed key is still found by the dead handle that names it. Liveness is asked with get().
     friend bool operator==(const QCPHandle& a, const QCPHandle& b)
     {
-        return a.mObject.data() == b.mObject.data();
+        return a.mIdentity == b.mIdentity && a.mObject.isNull() == b.mObject.isNull();
     }
 
     // A handle still compares against nullptr and 0 without ambiguity: these overloads are exact
@@ -408,6 +422,11 @@ private:
     // Set when the handle was given nothing on purpose; an object that dies afterwards leaves it
     // false, which is how isUnset() tells the two apart.
     bool mOnPurpose = true;
+    // The address mObject was given, kept past its death: never dereferenced, only hashed and
+    // compared together with whether the object is still there. Captured at every construction and
+    // assignment, including as<U>() and the converting constructor, so every spelling of a handle
+    // for one object carries one identity.
+    const QObject* mIdentity = nullptr;
 };
 
 namespace qcp
@@ -444,13 +463,13 @@ QList<typename detail::Handled<H>::type*> pointers(const QList<H>& handles)
 }
 } // namespace qcp
 
-// A handle hashes as the pointer it holds, so QSet<QCPHandle<T>> and std::unordered_set work.
+// A handle hashes as the address it was made for, so QSet<QCPHandle<T>> and std::unordered_set
+// work: a key keeps its hash when its object is retired or freed, so the set that holds it still
+// finds it, and operator== keeps a new object at that address from matching.
 template <typename T>
 size_t qHash(const QCPHandle<T>& handle, size_t seed = 0) noexcept
 {
-    // The object it names, as operator== compares: a key keeps its hash when the object is retired or
-    // freed, so it is still found in the set that holds it.
-    return qHash(handle.object(), seed);
+    return qHash(handle.identity(), seed);
 }
 
 namespace std
@@ -460,8 +479,8 @@ struct hash<QCPHandle<T>>
 {
     size_t operator()(const QCPHandle<T>& handle) const noexcept
     {
-        // The object it names, as operator== compares, so a key outlives its object's liveness.
-        return hash<const QObject*> { }(handle.object());
+        // The address it was made for, as operator== compares, so a key outlives its object.
+        return hash<const QObject*> { }(handle.identity());
     }
 };
 } // namespace std

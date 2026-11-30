@@ -17,7 +17,8 @@ Benchmarks: `baseline.md` ("End of milestone 4a").
   - `qcpEmitCurrent` reads the value at delivery;
   - `qcpEmitIf` drops an emission that is no longer true at delivery.
 
-  All three emit at once when no scope is open, so a plain setter builds nothing.
+  All three emit at once when no scope is open on the thread, so a plain setter builds nothing.
+  While any scope is open, a sender with no plot queues on the thread's fallback queue instead.
 
 ## Plan rulings
 

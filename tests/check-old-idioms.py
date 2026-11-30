@@ -1419,35 +1419,61 @@ def emission_self_test():
 
 
 LEAVE_FUNNEL = "src/layout.cpp"
+# Allowed by enclosing function, never by line text: a second call in the same file does not slip
+# through, and the funnel is the only insertion door that leaves another layout.
 LEAVE_ALLOWED = {
-    ("src/layout.cpp", "void QCPLayoutElement::leaveLayoutOf(QCPLayoutElement* element)",
-     "the definition"),
-    ("src/layout.cpp", "leaveLayoutOf(element);", "adoptFromPreviousLayout, the one door"),
-    ("src/layout.cpp", "leaveLayoutOf(this);", "~QCPLayoutElement"),
-    ("src/layoutelements/layoutelement-axisrect.cpp", "leaveLayoutOf(this);", "~QCPAxisRect"),
+    ("src/layout.cpp", "leaveLayoutOf", "its own definition"),
+    ("src/layout.cpp", "leavePreviousLayout", "the one door"),
+    ("src/layout.cpp", "~QCPLayoutElement", "a destructor leaving its parent"),
+    ("src/layoutelements/layoutelement-axisrect.cpp", "~QCPAxisRect", "a destructor leaving its parent"),
 }
 LEAVE_SELF_TEST = (
-    ("src/layout.cpp", "    leaveLayoutOf(element);", 0),
-    ("src/layout.cpp", "    leaveLayoutOf(added);", 1),
+    ("src/layout.cpp", "    leaveLayoutOf(element);", 1),
+    ("src/layout.cpp",
+     "void QCPLayout::leavePreviousLayout(QCPLayoutElement* element)\n"
+     "{\n"
+     "    leaveLayoutOf(element);\n"
+     "}\n", 0),
+    ("src/layout.cpp",
+     "void QCPLayout::leavePreviousLayout(QCPLayoutElement* element)\n"
+     "{\n"
+     "    leaveLayoutOf(element);\n"
+     "}\n"
+     "\n"
+     "void QCPLayout::anotherDoor(QCPLayoutElement* element)\n"
+     "{\n"
+     "    leaveLayoutOf(element);\n"
+     "}\n", 1),
     ("src/layout.cpp", "void QCPLayoutElement::leaveLayoutOf(QCPLayoutElement* element)", 0),
-    ("src/layoutelements/layoutelement-axisrect.cpp", "    leaveLayoutOf(this);", 0),
+    ("src/layoutelements/layoutelement-axisrect.cpp",
+     "void QCPAxisRect::~QCPAxisRect()\n{\n    leaveLayoutOf(this);\n}\n", 0),
     ("src/plottables/a.cpp", "    leaveLayoutOf(added);", 1),
+    ("src/layout.cpp", "void anotherDoor(QCPLayoutElement* element)\n"
+                       "{\n"
+                       "    leaveLayoutOf(element);\n"
+                       "}\n", 1),
 )
 
 
 def leave_findings_of_text(relative, text):
-    allowed = { (file, line) for file, line, _why in LEAVE_ALLOWED }
+    allowed = { (file, name) for file, name, _why in LEAVE_ALLOWED }
+    owner = {}
+    for name, first_line, body in functions_defining(text):
+        for offset in range(len(body.splitlines())):
+            owner[first_line + offset] = name
     found = []
     for number, line in enumerate(text.splitlines(), 1):
         code = line.strip()
-        if "leaveLayoutOf(" not in code or code.startswith(("//", "*", "/*")):
+        if "leaveLayoutOf(" not in code or code.startswith(("//", "*", "/*", "#")):
             continue
-        if (relative, code) in allowed:
+        if re.match(r"^(?:static\s+)?(?:void|bool|QCP\w+)\b.*\bleaveLayoutOf\s*\(", code):
+            continue # a declaration, not a call
+        if owner.get(number) is not None and (relative, owner[number]) in allowed:
             continue
         found.append(
-            f"{relative}:{number}: leaveLayoutOf() outside QCPLayout::adoptFromPreviousLayout: "
-            f"an insertion path takes an element in through that one door, which hands it back when "
-            f"a slot the release runs deletes this layout"
+            f"{relative}:{number}: leaveLayoutOf() outside QCPLayout::leavePreviousLayout: "
+            f"an insertion path takes an element in through that one door, which leaves the "
+            f"layout it came from before the caller writes anything"
         )
     return found
 
@@ -1455,7 +1481,8 @@ def leave_findings_of_text(relative, text):
 def leave_findings(root):
     return [
         finding
-        for path in sorted((root / "src").rglob("*.cpp"))
+        for suffix in ("*.cpp", "*.h")
+        for path in sorted((root / "src").rglob(suffix))
         for finding in leave_findings_of_text(path.relative_to(root).as_posix(), path.read_text())
     ]
 
