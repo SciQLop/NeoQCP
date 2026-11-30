@@ -162,7 +162,9 @@ Other grid tools:
 - `addElement(element)` without a cell fills the next free cell, following `setFillOrder()` and `setWrap()`.
 - `addElement(row, column, std::unique_ptr<QCPLayoutElement>)` takes an element over: the layout
   owns it from then on, and hands it back as a handle. An occupied cell, an element of another plot
-  and an empty pointer are each one misuse report, and a refused element is deleted.
+  and an empty pointer are each one misuse report, and a refused element is deleted. A layout that
+  has no plot of its own refuses a plotted element too: attach the layout to the plot first, then
+  fill it.
 - `remove(element)` and `removeAt(index)` delete the element.
 - `take(element)` and `takeAt(index)` hand the element over: it leaves the layout and the plot, and
   the caller owns the returned `std::unique_ptr`. The plottables and items drawn in a taken axis rect
@@ -172,7 +174,8 @@ Other grid tools:
   `addElement(row, column, std::move(taken))`: the layout owns it again.
 - A move inside the plot is the handle form: `addElement(row, column, element)`, with the handle a
   getter handed out. The layout moves the element out of the cell it sits in, and refuses an element
-  of another plot.
+  of another plot, or any plotted element when the layout has no plot of its own; a refused element
+  stays where it was.
 - `simplify()` removes empty rows and columns.
 - `clear()` deletes every element.
 
