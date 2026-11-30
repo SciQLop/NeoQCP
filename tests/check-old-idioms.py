@@ -1452,6 +1452,17 @@ LEAVE_SELF_TEST = (
                        "{\n"
                        "    leaveLayoutOf(element);\n"
                        "}\n", 1),
+    # A qualified call is a call: only a return type before the name makes a declaration.
+    ("src/plottables/a.cpp", "    QCPLayoutElement::leaveLayoutOf(element);", 1),
+    ("src/layout.cpp",
+     "void anotherDoor(QCPLayoutElement* element)\n"
+     "{\n"
+     "    QCPLayoutElement::leaveLayoutOf(element);\n"
+     "}\n", 1),
+    # A whole definition on one line is not a call, and its body neither.
+    ("src/plottables/a.cpp",
+     "void QCPLayoutElement::leaveLayoutOf(QCPLayoutElement* element) { leaveLayoutOf(element); }",
+     0),
 )
 
 
@@ -1466,8 +1477,13 @@ def leave_findings_of_text(relative, text):
         code = line.strip()
         if "leaveLayoutOf(" not in code or code.startswith(("//", "*", "/*", "#")):
             continue
-        if re.match(r"^(?:static\s+)?(?:void|bool|QCP\w+)\b.*\bleaveLayoutOf\s*\(", code):
-            continue # a declaration, not a call
+        call = re.search(r"\bleaveLayoutOf\s*\(", code)
+        # A return type before the name (with the space that separates them) makes a declaration or
+        # a definition; a call has only the class qualification, or nothing, before it:
+        # QCPLayoutElement::leaveLayoutOf(x) is a call, void QCPLayoutElement::leaveLayoutOf(...) is
+        # not.
+        if call and re.search(r"\s", code[: call.start()]):
+            continue
         if owner.get(number) is not None and (relative, owner[number]) in allowed:
             continue
         found.append(

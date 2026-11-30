@@ -34,6 +34,10 @@ private slots:
   void anInsetMoveWhoseSlotDeletesThePlotIsSafe();
   void aSlotThatDeletesDuringALayoutHandOverIsSafe();
   void aSlotThatDeletesDuringALayoutHandOverIsSafe_data();
+  void anElementMovedIntoAPlotlessLayoutForgetsItsPlot();
+  void anElementMovedIntoAPlotlessLayoutForgetsItsPlot_data();
+  void aDoorRunFromAFlushedSlotHoldsItsOwnEmissions();
+  void aPlotScopeInsideAPlotlessScopeDoesNotFlushEarly();
   
   
 private:

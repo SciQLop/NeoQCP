@@ -470,7 +470,7 @@ void TestSignalDelivery::replotSignalOfAWidgetEventRunsInsideIt()
     int runsOutsideWidgetEvent = 0;
     connect(plot.get(), &QCustomPlot::afterReplot, plot.get(), [&] {
         ++runs;
-        runsOutsideWidgetEvent += !plot->mEmissions.insideWidgetEvent();
+        runsOutsideWidgetEvent += !plot->insideWidgetEvent();
     });
     if (byShow)
         plot->show();
@@ -721,30 +721,30 @@ void TestSignalDelivery::noReceiverEmitQueuesNothing()
     QCPAxis* axis = plot.xAxis;
     const QCPEmissionScope scope(&plot);
 
-    std::size_t before = plot.mEmissions.size();
+    std::size_t before = qcp::detail::threadEmissions().size();
     axis->setLabel(QStringLiteral("nobody listens"));
     qcpEmit(axis, &plot, &QCPAxis::labelChanged, QStringLiteral("nobody"));
-    QCOMPARE(plot.mEmissions.size(), before);
+    QCOMPARE(qcp::detail::threadEmissions().size(), before);
 
     QSignalSpy spy(axis, &QCPAxis::labelChanged);
     axis->setLabel(QStringLiteral("a spy listens"));
-    QCOMPARE(plot.mEmissions.size(), before + 1);
+    QCOMPARE(qcp::detail::threadEmissions().size(), before + 1);
     QCOMPARE(spy.count(), 0);
 
     QCPAxis* other = plot.yAxis;
     QBindable<QString> label(other, "label");
     int notified = 0;
     const QPropertyNotifier notifier = label.addNotifier([&notified] { ++notified; });
-    before = plot.mEmissions.size();
+    before = qcp::detail::threadEmissions().size();
     other->setLabel(QStringLiteral("a binding listens"));
-    QCOMPARE(plot.mEmissions.size(), before + 1);
+    QCOMPARE(qcp::detail::threadEmissions().size(), before + 1);
     QCOMPARE(notified, 0);
 
     // A sender counting its own receivers skips the probe: the emission is queued as it asks.
-    before = plot.mEmissions.size();
+    before = qcp::detail::threadEmissions().size();
     auto* nobodyHears = new QCPTheme(&plot);
     qcpEmitHeard(nobodyHears, &plot, &QCPTheme::changed);
-    QCOMPARE(plot.mEmissions.size(), before + 1);
+    QCOMPARE(qcp::detail::threadEmissions().size(), before + 1);
 }
 
 void TestSignalDelivery::rangeSlotSeesTheNewScaleType()

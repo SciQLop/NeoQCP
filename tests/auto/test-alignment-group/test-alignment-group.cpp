@@ -874,14 +874,15 @@ void TestAlignmentGroup::anElementPutBackInItsLayoutIsWatched()
     QScopedPointer<QWidget> window(makeContainedStack({ a, b }, 24));
     window->show();
     QVERIFY(QTest::qWaitForWindowExposed(window.data()));
-    // Grouped while out of its layout: the plot has nothing aligned in its tree at that moment.
+    // Taken out through a plot-less grid, which takes it out of its plot too, and put back: the group
+    // made after its return is what lines it up, and it follows its container from there.
     QCPAxisRect* rect = b->axisRect();
     QCPLayoutGrid aside;
     QVERIFY(aside.addElement(0, 0, std::unique_ptr<QCPAxisRect>(rect)));
+    QVERIFY(b->plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(rect)));
     const auto group = QCPAlignmentGroup::create(
         { a->axisRect(), QCPHandle<QCPLayoutElement>(rect) });
     QVERIFY(group);
-    QVERIFY(b->plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(rect)));
     QVERIFY(settle({ a, b }));
     QCOMPARE(innerLeft(a), innerLeft(b));
 
