@@ -270,8 +270,9 @@ protected:
     //! path shares. A layout with a plot refuses another plot's element, since an area lives in the
     //! plot that owns its axes and systems and moving one means building a new one there. A layout
     //! with no plot refuses any element that still names one: attach the layout to the plot first,
-    //! then fill it.
-    [[nodiscard]] const char* insertionRefusal(const QCPLayoutElement* el) const;
+    //! then fill it. \a deletesElement adds what a \c unique_ptr door does with the refused element.
+    [[nodiscard]] const char* insertionRefusal(const QCPLayoutElement* el,
+                                               bool deletesElement) const;
     //! Whether \a el is this plot's to move: it sits in a layout of this plot, or it is the plot's
     //! legend. Everything else is handed over with a unique_ptr, the form that may take ownership.
     [[nodiscard]] bool isThisPlotsElement(const QCPLayoutElement* el) const;

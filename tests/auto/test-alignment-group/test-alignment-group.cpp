@@ -885,7 +885,7 @@ void TestAlignmentGroup::anElementPutBackInItsLayoutIsWatched()
     QVERIFY(group);
     QVERIFY(b->plotLayout()->addElement(1, 0, std::move(kept)));
     QVERIFY(settle({ a, b }));
-    QVERIFY2(innerEdge(rect, b, QCP::msLeft) != unaligned, "the member was never watched");
+    QVERIFY2(innerEdge(rect, b, QCP::msLeft) != unaligned, "the member was never aligned");
     QCOMPARE(innerEdge(rect, b, QCP::msLeft), innerLeft(a));
 
     QWidget* container = b->parentWidget();

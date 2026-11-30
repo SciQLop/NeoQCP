@@ -1098,12 +1098,12 @@ bool QCPLegend::hasItemWithPlottable(const QCPHandle<QCPPlottable>& plottable) c
   Returns the handle of the item now in the legend, empty when the legend refused it (it was in the
   list already).
 
-  A legend that has no plot refuses an item that still belongs to a plot: add the legend to the plot
-  first, then fill it. The item is untouched when it is handed as a handle, and deleted when it is
-  handed as a \c unique_ptr, as with every other refusal of that form.
+  A legend that has no plot refuses an item that still belongs to a plot: attach the legend to the
+  plot first, then fill it. \c addItem takes a \c unique_ptr only, so a refused item is deleted with
+  it; there is no handle form that would leave it where it is.
 
-  The legend takes ownership of the item and deletes it when it refuses it (its cell is taken): the
-  returned handle is empty then.
+  The legend takes ownership of the item and deletes it whenever it refuses it, a taken cell
+  included: the returned handle is empty then.
 
   \see removeItem, item, hasItem
 */

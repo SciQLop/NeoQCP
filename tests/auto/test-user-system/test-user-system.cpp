@@ -1539,6 +1539,9 @@ void TestUserSystem::aNestedLayoutCannotMoveAnElementOfAnotherPlot()
         QVERIFY2(!sub->addElement(QCPHandle<QCPLayoutElement>(rect)),
                  "a plot-less layout took an element of another plot");
         QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+        // Which refusal fired: the plot-less layout's own, not the later "not this plot's".
+        QVERIFY2(test_misuse::calls.front().what.find("a layout with no plot") != std::string::npos,
+                 test_misuse::calls.front().what.c_str());
         QCOMPARE(carried->parentPlot().object(), static_cast<QObject*>(&owner));
         QCOMPARE(sub->elementCount(), 0);
     }

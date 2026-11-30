@@ -26,6 +26,7 @@
 #include "layout.h"
 
 #include <memory>
+#include <string>
 
 #include "alignment-group.h"
 #include "core.h"
@@ -918,20 +919,41 @@ void QCPLayout::adoptElement(QCPLayoutElement* el)
         qDebug() << Q_FUNC_INFO << "Null element passed";
 }
 
+namespace
+{
+//! The misuse text of a refusal: \a reason, then what a \c unique_ptr door does with the element it
+//! was handed. One wording wherever such a door refuses an element. The buffer is the thread's, so a
+//! handler that keeps the pointer copies it.
+const char* refusalText(const char* reason, bool deletesElement)
+{
+    if (!deletesElement)
+        return reason;
+    static thread_local std::string text;
+    text = reason;
+    text += " — the element handed in was deleted";
+    return text.c_str();
+}
+} // namespace
+
 //! Why \a el may not join this layout, or nullptr when it may: the one refusal every insertion path
 //! shares. A layout with a plot refuses another plot's element: an area lives in the plot that owns
 //! its axes and its systems, and moving one means building a new one there. A layout with no plot
 //! refuses any element that still names one: it could not give that plot back to the element on its
-//! own, so the layout joins the plot first and is filled after.
-const char* QCPLayout::insertionRefusal(const QCPLayoutElement* el) const
+//! own, so the layout joins the plot first and is filled after. \a deletesElement says which door
+//! asks: a \c unique_ptr door deletes the element it was handed when it refuses it, so the text says
+//! so, while a handle door leaves it where it is.
+const char* QCPLayout::insertionRefusal(const QCPLayoutElement* el, bool deletesElement) const
 {
     if (!el || !el->parentPlot())
         return nullptr;
     if (!mParentPlot)
-        return "a layout with no plot cannot take a plotted element: add the layout to the plot "
-               "first, then fill it";
+        return refusalText("a layout with no plot cannot take a plotted element: add the layout to "
+                           "the plot first, then fill it",
+                           deletesElement);
     if (el->parentPlot() != mParentPlot)
-        return "an element of another plot cannot join this layout: build a new one here";
+        return refusalText("an element of another plot cannot join this layout: build a new one "
+                           "here",
+                           deletesElement);
     return nullptr;
 }
 
@@ -981,7 +1003,7 @@ QCPLayoutElement* QCPLayout::movedElement(const QCPHandle<QCPLayoutElement>& ele
     // checks below, which read the dying layout's own state (its plot is already gone).
     if (refusesWhileDying())
         return nullptr;
-    if (const char* refusal = insertionRefusal(moved))
+    if (const char* refusal = insertionRefusal(moved, /*deletesElement=*/false))
     {
         qcp::reportMisuse(Q_FUNC_INFO, refusal);
         return nullptr;
@@ -1477,16 +1499,15 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::element(int row, int column) const
 
 /*! \overload
 
-  Adds the \a element to cell with \a row and \a column. If \a element is already in a layout, it
-  is first removed from there. If \a row or \a column don't exist yet, the layout is expanded
-  accordingly.
+  Adds the \a element to cell with \a row and \a column. If \a row or \a column don't exist yet, the
+  layout is expanded accordingly.
 
-  A layout that has no plot refuses an element that still belongs to one: add the layout to the
-  plot first, then fill it. The element is untouched, and the \c unique_ptr handed in is deleted as
-  the call returns, as with every other refusal of this form.
+  A layout that has no plot refuses an element that still belongs to one: attach the layout to the
+  plot first, then fill it. A refused \c unique_ptr is deleted, and so is the element it holds: an
+  element that sits in a layout of that plot loses its cell with it. The handle form, below, is how
+  an element that already sits in a layout is moved; it leaves a refused element where it is.
 
-  Returns true if the element was added successfully, i.e. if the cell at \a row and \a column
-  didn't already have an element.
+  Returns the added element as a handle, empty when the element was refused.
 
   Use the overload of this method without explicit row/column index to place the element according
   to the configured fill order and wrapping settings.
@@ -1503,12 +1524,10 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
     if (refusesWhileDying() || qcp::detail::goingAway(mParentPlot))
         return {};
     QCPLayoutElement* const added = element.get();
-    // An area belongs to the plot that owns its axes and its systems: taking it into another plot's
-    // layout would leave all of that behind. Moving an area means building a new one.
     QCP_CHECK_OR_RETURN(
         !holdsThisLayout(added),
         "an element that holds this layout cannot join it: it would become its own ancestor", {});
-    if (const char* refusal = insertionRefusal(added))
+    if (const char* refusal = insertionRefusal(added, /*deletesElement=*/true))
         QCP_CHECK_OR_RETURN(false, refusal, {});
     QCP_CHECK_OR_RETURN(admitsElement(added), "this layout does not take that element", {});
     if (hasElement(row, column))
@@ -1541,15 +1560,14 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
 /*! \overload
 
   Adds the \a element to the next empty cell according to the current fill order (\ref
-  setFillOrder) and wrapping (\ref setWrap). If \a element is already in a layout, it is first
-  removed from there. If necessary, the layout is expanded to hold the new element.
+  setFillOrder) and wrapping (\ref setWrap). If necessary, the layout is expanded to hold the new
+  element.
 
-  A layout that has no plot refuses an element that still belongs to one: add the layout to the
-  plot first, then fill it. The element is untouched, and the \c unique_ptr handed in is deleted as
-  the call returns.
+  A layout that has no plot refuses an element that still belongs to one: attach the layout to the
+  plot first, then fill it. A refused \c unique_ptr is deleted, and so is the element it holds. The
+  handle form moves an element that already sits in a layout, and leaves a refused one where it is.
 
-  Returns the added element as a handle, empty when the element was refused: a refused element is
-  deleted.
+  Returns the added element as a handle, empty when the element was refused.
 
   \see setFillOrder, setWrap, element, hasElement, take, remove
 */
@@ -2611,9 +2629,9 @@ double QCPLayoutInset::selectTest(const QPointF& pos, bool onlySelectable,
   Qt::AlignHCenter, Qt::AlighRight, Qt::AlignTop, Qt::AlignVCenter, Qt::AlignBottom. Any other
   alignment flags will be ignored.
 
-  A layout that has no plot refuses an element that still belongs to one: add the layout to the
-  plot first, then fill it. The element is untouched, and the \c unique_ptr handed in is deleted as
-  the call returns.
+  A layout that has no plot refuses an element that still belongs to one: attach the layout to the
+  plot first, then fill it. A refused \c unique_ptr is deleted, and so is the element it holds. The
+  handle forms move an element that already sits in a layout, and leave a refused one where it is.
 
   \see addElement(QCPLayoutElement *element, const QRectF &rect)
 */
@@ -2630,7 +2648,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
     QCP_CHECK_OR_RETURN(
         !holdsThisLayout(added),
         "an element that holds this layout cannot join it: it would become its own ancestor", {});
-    if (const char* refusal = insertionRefusal(added))
+    if (const char* refusal = insertionRefusal(added, /*deletesElement=*/true))
         QCP_CHECK_OR_RETURN(false, refusal, {});
     QCP_CHECK_OR_RETURN(admitsElement(added), "this layout does not take that element", {});
     element.release(); // the layout owns it from here, before any slot can delete it
@@ -2655,9 +2673,9 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
   will span the entire layout. An inset with rect (0.6, 0.1, 0.35, 0.35) will be in the top right
   corner of the layout, with 35% width and height of the parent layout.
 
-  A layout that has no plot refuses an element that still belongs to one: add the layout to the
-  plot first, then fill it. The element is untouched, and the \c unique_ptr handed in is deleted as
-  the call returns.
+  A layout that has no plot refuses an element that still belongs to one: attach the layout to the
+  plot first, then fill it. A refused \c unique_ptr is deleted, and so is the element it holds. The
+  handle forms move an element that already sits in a layout, and leave a refused one where it is.
 
   \see addElement(QCPLayoutElement *element, Qt::Alignment alignment)
 */
@@ -2674,7 +2692,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
     QCP_CHECK_OR_RETURN(
         !holdsThisLayout(added),
         "an element that holds this layout cannot join it: it would become its own ancestor", {});
-    if (const char* refusal = insertionRefusal(added))
+    if (const char* refusal = insertionRefusal(added, /*deletesElement=*/true))
         QCP_CHECK_OR_RETURN(false, refusal, {});
     QCP_CHECK_OR_RETURN(admitsElement(added), "this layout does not take that element", {});
     element.release(); // the layout owns it from here, before any slot can delete it

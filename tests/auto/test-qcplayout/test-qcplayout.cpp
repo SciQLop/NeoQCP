@@ -3,12 +3,18 @@
 #include "../retire-helper.h"
 
 #include <memory>
+#include <string>
 
 namespace
 {
 int gMisuses = 0;
+std::string gLastMisuse;
 
-void recordMisuse(const char*, const char*) { ++gMisuses; }
+void recordMisuse(const char*, const char* what)
+{
+  ++gMisuses;
+  gLastMisuse = what;
+}
 
 // The red a graph painted with a Qt::red pen leaves in the rendered image.
 int redPixels(const QPixmap& pixmap)
@@ -29,6 +35,7 @@ int redPixels(const QPixmap& pixmap)
 void TestQCPLayout::init()
 {
   gMisuses = 0;
+  gLastMisuse.clear();
   qcp::setMisuseHandler(recordMisuse);
   mPlot = new QCustomPlot(0);
   mPlot->show();
@@ -945,11 +952,14 @@ void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe_data()
   row("clear", false, false, "source");
   row("clear", true, false, "plot");
 
-  // No row inserts a plotted element into a layout that has no plot: that door refuses it, with one
-  // misuse and the element untouched (see aPlottedElementIsRefusedByAPlotlessLayout), so neither the
-  // release nor a slot on it runs. The handle doors refuse a plotless destination earlier still
-  // (isThisPlotsElement), so a grid-add-next row with one cannot be asked for; grid-move-next below
-  // covers the handle that move builds, in the plot both objects share.
+  // No row inserts a plotted element into a layout that has no plot: the door refuses it with one
+  // misuse (see aPlottedElementIsRefusedByAPlotlessLayout) before any scope of its own opens. A
+  // handle door leaves the element where it is, so no release runs. A unique_ptr door deletes the
+  // row, so its release does run: the caller wrapped a row its legend still owns, and a slot on
+  // that plain delete is the teardown matrix's case, not a hand-over. The handle doors refuse a
+  // plotless destination earlier still (isThisPlotsElement), so a grid-add-next row with one cannot
+  // be asked for; grid-move-next below covers the handle that move builds, in the plot both objects
+  // share.
 
   // The slot deletes the row itself; a plotless source leaves it unparented, so nothing else frees
   // it and the insertion's own writes must not run after it.
@@ -971,6 +981,7 @@ void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe_data()
 
   // A second trigger family: the slot sits on the destination's own emission, not on the release.
   row("inset-add", false, true, "plot", "layer");
+  row("grid-add", false, true, "plot", "stretch");
 
   // A third: the door itself runs from a slot of the plot's flush, so the insertion's own scope is
   // the first one open under an emission that is already being delivered.
@@ -1330,6 +1341,22 @@ void TestQCPLayout::aPlottedElementIsRefusedByAPlotlessLayout()
   if (element == QStringLiteral("legend"))
     QCOMPARE(plot->legend.get(), static_cast<QCPLegend *>(refused)); // still the plot's own
 
+  // The legend door: addItem takes a unique_ptr only, so a refused row is deleted, and the plot-less
+  // legend takes nothing.
+  {
+    auto item = std::make_unique<QCPPlottableLegendItem>(plot->legend.get(), plot->graph(0));
+    const QPointer<QCPLegendItem> refusedItem(item.get());
+    QVERIFY2(!legend->addItem(std::move(item)), "a plot-less legend took a plotted row");
+    QCOMPARE(gMisuses, 4);
+    // The plot-less refusal, and what the door then does with the pointer: both said.
+    QVERIFY2(gLastMisuse.find("a layout with no plot") != std::string::npos,
+             gLastMisuse.c_str());
+    QVERIFY2(gLastMisuse.find("the element handed in was deleted") != std::string::npos,
+             gLastMisuse.c_str());
+    QVERIFY2(refusedItem.isNull(), "the refused row was not deleted");
+    QCOMPARE(legend->itemCount(), 0);
+  }
+
   // A unique_ptr handed to a refusing door is freed as it returns, as every other refusal of that
   // form does: the caller owns the pointer, so only a fresh element can be handed in.
   int destroyed = 0;
@@ -1337,7 +1364,7 @@ void TestQCPLayout::aPlottedElementIsRefusedByAPlotlessLayout()
   QObject::connect(fresh.get(), &QObject::destroyed, [&destroyed] { ++destroyed; });
   QVERIFY2(!grid->addElement(0, 0, std::move(fresh)), "a plotless grid took a fresh plotted rect");
   QCOMPARE(destroyed, 1);
-  QCOMPARE(gMisuses, 4);
+  QCOMPARE(gMisuses, 5);
 
   // The element still works in its plot: the refusal changed nothing it holds.
   if (element == QStringLiteral("axis rect"))
