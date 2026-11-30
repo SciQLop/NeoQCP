@@ -1467,6 +1467,9 @@ LEAVE_SELF_TEST = (
     ("src/plottables/a.cpp", "    if (e) leaveLayoutOf(e);", 1),
     ("src/plottables/a.cpp", "    else leaveLayoutOf(e);", 1),
     ("src/plottables/a.cpp", "    return leaveLayoutOf(e);", 1),
+    ("src/plottables/a.cpp", "    co_return leaveLayoutOf(e);", 1),
+    ("src/plottables/a.cpp", "    co_await leaveLayoutOf(e);", 1),
+    ("src/plottables/a.cpp", "    co_yield leaveLayoutOf(e);", 1),
     # A whole definition on one line whose body calls the funnel is a call, not a declaration.
     ("src/plottables/a.cpp", "void QCPFoo::bar(QCPLayoutElement* x) { leaveLayoutOf(x); }", 1),
 )
@@ -1480,7 +1483,7 @@ LEAVE_DECLARATION = re.compile(
 )
 LEAVE_STATEMENT_KEYWORDS = {
     "if", "else", "for", "while", "do", "switch", "case", "default", "return", "throw",
-    "new", "delete", "sizeof", "and", "or", "not",
+    "co_return", "co_await", "co_yield", "new", "delete", "sizeof", "and", "or", "not",
 }
 
 
