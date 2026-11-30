@@ -902,6 +902,11 @@ void QCPLayout::adoptElement(QCPLayoutElement* el)
         el->mParentLayout = this;
         el->setParentLayerable(this);
         el->setParent(this);
+        // A layout with no plot takes the element out of its plot: an element in a plotless layout
+        // names no plot, as one a take handed over does, so nothing it holds outlives the plot with
+        // a pointer to it. This is the element's own leave path, overrides included.
+        if (!mParentPlot)
+            el->leaveThePlot();
         // A layout with no plot adopts now and initialises when it joins one (see
         // QCPLayerable::initializeParentPlot).
         if (mParentPlot && !el->parentPlot())
