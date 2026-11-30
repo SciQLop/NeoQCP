@@ -24,8 +24,10 @@ if get_option('with_tests') and not is_wasm
                            dependencies: [NeoQCP_dep, qtdeps],
                            override_options: ['unity=off'])
     # Every guide page draws its figure here, which is slow with a sanitizer: 186 s in the ASan build
-    # on 8 cores, close enough to 300 s that a loaded machine timed it out. 600 s leaves the margin.
-    test('doc-snippets', doc_shots, env: ['QT_QPA_PLATFORM=offscreen'], timeout: 600)
+    # on 8 cores, close enough to 300 s that a loaded machine timed it out. 600 s under a sanitizer
+    # leaves that margin; a normal build keeps 300 s, where it needs 19 s.
+    test('doc-snippets', doc_shots, env: ['QT_QPA_PLATFORM=offscreen'],
+         timeout: 'address' in get_option('b_sanitize') ? 600 : 300)
 
     # The guide's complete programs. The window one blocks in app.exec(), so it is only built.
     executable('doc-first-window', 'programs/first-window.cpp', dependencies: [NeoQCP_dep, qtdeps])
