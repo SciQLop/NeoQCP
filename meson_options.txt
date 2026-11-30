@@ -1,3 +1,4 @@
+option('shared', type : 'boolean', value : false , description : 'Build NeoQCP as a shared library')
 option('tracy_enable', type : 'boolean', value : false , description : 'Enable profiling')
 option('with_examples', type : 'boolean', value : false , description : 'Enable examples')
 option('with_tests', type : 'boolean', value : true , description : 'Enable tests')

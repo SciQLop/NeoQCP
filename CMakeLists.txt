@@ -31,15 +31,20 @@ else()
 endif()
 configure_file(cmake/neoqcp_config.h.in neoqcp_config.h @ONLY)
 
-# BUILD_SHARED_LIBS, CMake's equivalent of meson's default_library: unset means static, as in
-# meson.build. A shared build exports its classes and its consumers import them; a static build sees
-# neither macro (src/global.h keys the one per-module signal queue on them).
-add_library(NeoQCP
+# NEOQCP_SHARED, NeoQCP's own switch: a shared build exports its classes and its consumers import
+# them; a static build sees neither macro (src/global.h keys the one per-module signal queue on
+# them). BUILD_SHARED_LIBS belongs to a parent project's own libraries and is deliberately ignored.
+option(NEOQCP_SHARED "Build NeoQCP as a shared library" OFF)
+set(NEOQCP_LIBRARY_KIND STATIC)
+if(NEOQCP_SHARED)
+    set(NEOQCP_LIBRARY_KIND SHARED)
+endif()
+add_library(NeoQCP ${NEOQCP_LIBRARY_KIND}
     ${NEOQCP_SOURCES}
     ${NEOQCP_MOC_HEADERS}
     ${CMAKE_CURRENT_BINARY_DIR}/embedded_shaders.h)
 add_library(NeoQCP::NeoQCP ALIAS NeoQCP)
-if(BUILD_SHARED_LIBS)
+if(NEOQCP_SHARED)
     target_compile_definitions(NeoQCP PRIVATE QCUSTOMPLOT_COMPILE_LIBRARY)
     target_compile_definitions(NeoQCP INTERFACE QCUSTOMPLOT_USE_LIBRARY)
 endif()

@@ -1,7 +1,6 @@
 project('NeoQCP', 'cpp',
   version : '2.1.1',
-  default_options : ['warning_level=3', 'cpp_std=c++23,c++latest', 'buildtype=release',
-                     'default_library=static'],
+  default_options : ['warning_level=3', 'cpp_std=c++23,c++latest', 'buildtype=release'],
   meson_version : '>=1.3.0',
   license : 'GPL3',
   )
@@ -29,16 +28,14 @@ add_project_arguments(meson.get_compiler('cpp').get_supported_arguments('-ffp-co
 # A browser build (Qt for WebAssembly, see examples/wasm-gallery) makes the library and the gallery.
 is_wasm = host_machine.system() == 'emscripten'
 
-# One library kind, chosen by meson's default_library option: a shared build exports its classes and
+# One library kind, chosen by NeoQCP's own `shared` option: a shared build exports its classes and
 # its consumers import them, while a static build must see neither macro (src/global.h keys the one
-# per-module signal queue on them). 'both' would compile one set of objects for two kinds, and the
-# shared copy would then miss the export macros: build the kind you want instead.
-if get_option('default_library') == 'both'
-  error('NeoQCP builds one library kind: set default_library to static or shared')
-endif
+# per-module signal queue on them). A parent project's default_library / BUILD_SHARED_LIBS is about
+# the parent's own libraries and must not change NeoQCP's kind, so the option below is consulted
+# directly and `default_library` is ignored.
 library_compile_args = []
 consumer_compile_args = []
-if get_option('default_library') == 'shared'
+if get_option('shared')
   library_compile_args += ['-DQCUSTOMPLOT_COMPILE_LIBRARY']
   consumer_compile_args += ['-DQCUSTOMPLOT_USE_LIBRARY']
 endif
@@ -310,7 +307,7 @@ if get_option('zone_stats')
 endif
 profiling_hook_dep = dependency('neoqcp-profiling-hook', required: false)
 
-NeoQCP = library('NeoQCP',
+NeoQCP = build_target('NeoQCP',
            'src/axis/labelrenderer.cpp',
            'src/colorgradient.cpp',
            'src/theme.cpp',
@@ -424,6 +421,7 @@ NeoQCP = library('NeoQCP',
            embedded_shaders,
            neoqcp_moc_files,
            include_directories: NEOQCP_INCLUDE_DIR,
+           target_type: get_option('shared') ? 'shared_library' : 'static_library',
            cpp_args: cpp_args + library_compile_args,
            dependencies: [qtdeps, profiling_hook_dep] + optional_deps + latex_deps,
            install: true,
