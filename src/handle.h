@@ -381,6 +381,8 @@ public:
     // stored address, plus whether both handles still have their object. The second half is what
     // keeps a freed key from matching a live handle to a new object at the reused address, while
     // the freed key is still found by the dead handle that names it. Liveness is asked with get().
+    // Its limit: once both objects are gone, two keys for one reused address are equal, and no live
+    // object is left to tell them apart.
     friend bool operator==(const QCPHandle& a, const QCPHandle& b)
     {
         return a.mIdentity == b.mIdentity && a.mObject.isNull() == b.mObject.isNull();

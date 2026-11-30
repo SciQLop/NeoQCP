@@ -26,8 +26,8 @@ complete). Comment-only mentions of "emit" are excluded.
 ```cpp
 void QCustomPlot::deliver(QObject* sender, std::function<void()> emission)
 {
-    if (QCPEmissionQueue* queue = holdingQueue(this))
-        queue->push(sender, std::move(emission));
+    if (QCPEmissionQueue* queue = holdingQueue())
+        queue->push(this, sender, std::move(emission));
     else
         emission();
 }
@@ -268,7 +268,7 @@ while it is alive").
 | file:line | emitter | signal (args) | deliver? | Plot | Thread |
 |---|---|---|---|---|---|
 | layer.cpp:652 | `QCPLayerable::setVisible` | `visibleChanged(bool visible)` | no | yes | GUI |
-| layer.cpp:858 | `QCPLayerable::emitLayerChanged` | `layerChanged(QCPLayer* newLayer)` | **yes** — `plot->deliver(this, emission)`, inline when no plot | yes (cast from `mParentPlot`) | GUI |
+| layer.cpp:858 | `QCPLayerable::emitLayerChanged` | `layerChanged(QCPLayer* newLayer)` | **yes** — `plot->deliver(this, emission)`, inline when no scope is open | yes (cast from `mParentPlot`) | GUI |
 
 ## QCPTheme — `src/theme.cpp` (no plot)
 
