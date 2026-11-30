@@ -67,8 +67,10 @@ bool hasReceivers(const Sender* sender, void (Sender::*signal)(SignalArgs...))
 }
 } // namespace qcp
 
-// The emissions held back while a scope is open. A plot owns one, so what it queued dies with it;
-// the thread owns the fallback for senders with no plot of their own, which outlives every plot.
+// The emissions held back while a scope is open: one queue per thread, holding the signals of every
+// sender, plotted or not, in the order they were made, so a slot never hears a later emission before
+// an earlier one and a nested scope cannot deliver what its caller is still holding. The queue
+// outlives the plots whose emissions it holds: one of a plot that died meanwhile is dropped.
 class QCP_LIB_DECL QCPEmissionQueue
 {
 public:
@@ -76,48 +78,58 @@ public:
     // True when the outermost scope closed.
     bool close() { return --mDepth == 0; }
     [[nodiscard]] bool isOpen() const { return mDepth > 0; }
-    // True while flushFrom runs the emissions: a slot it runs reaches its own plot's signals at
-    // once, as before the fallback queue existed, since the scope that held them back is over.
-    [[nodiscard]] bool isFlushing() const;
     [[nodiscard]] std::size_t size() const { return mPending.size(); }
-    void enterWidgetEvent() { ++mWidgetEventDepth; }
-    void leaveWidgetEvent() { --mWidgetEventDepth; }
-    // At any nesting depth: a widget event can open under a method scope (processEvents() from a
-    // rangeChanged slot).
-    [[nodiscard]] bool insideWidgetEvent() const { return mWidgetEventDepth > 0; }
-    void push(QObject* sender, std::function<void()> emission)
+    // \a plot is the plot the emission belongs to, null when it names none. A plot that is gone, or
+    // on its way out, by the time the queue is flushed delivers nothing; an emission that names no
+    // plot waits for no plot.
+    void push(QCustomPlot* plot, QObject* sender, std::function<void()> emission)
     {
-        mPending.push_back({QPointer<QObject>(sender), std::move(emission)});
+        mPending.push_back(
+            {QPointer<QObject>(sender), QPointer<QCustomPlot>(plot), plot != nullptr,
+             std::move(emission)});
     }
-    void discard() { mPending.clear(); }
-    // Runs the emissions queued since \a mark whose sender is alive. May delete the plot holding
-    // this queue: it touches nothing of the queue after the first emission.
+    // Runs the emissions queued since \a mark whose sender is alive, then those their slots queue
+    // while it runs: what a slot queues is delivered after the emissions already due. May delete
+    // anything, this queue included, which is never freed (see threadEmissions()).
     void flushFrom(std::size_t mark);
 
 private:
     struct Pending
     {
         QPointer<QObject> sender;
+        QPointer<QCustomPlot> plot; // null when the emission names no plot
+        bool namesAPlot;
         std::function<void()> emission;
     };
 
     int mDepth = 0;
-    int mWidgetEventDepth = 0;
     std::vector<Pending> mPending;
 };
 
-// The queue of the senders that have no open queue of their own: every scope opens it, on every
-// thread, so a plotless setter called inside a layout change is deferred like a plotted one. The
-// outermost scope on the thread flushes it.
+// The one queue of the thread. Every scope opens it, so a plot's own emissions and those of a
+// sender with no plot wait together, and the outermost scope delivers them.
 namespace qcp::detail
 {
-QCP_LIB_DECL QCPEmissionQueue& threadEmissions();
+// simplify: one queue per thread, never freed. A thread_local object would be destroyed at thread
+// exit, before the static objects that may still emit through it (a static plot, a theme), and the
+// order between them is not ours to rely on; a depth counter and a vector cost a page per thread.
+inline thread_local QCPEmissionQueue* qcpEmissionQueue = nullptr;
+
+// Inline: an emit with no scope open pays one thread-local load and one compare for this.
+[[nodiscard]] inline QCPEmissionQueue& threadEmissions()
+{
+    QCPEmissionQueue*& queue = qcpEmissionQueue;
+    if (!queue)
+        queue = new QCPEmissionQueue;
+    return *queue;
+}
 } // namespace qcp::detail
 
-// Holds back the signals of every sender in the thread's call: the plot's own deferred ones, and
-// through threadEmissions() those of senders with no plot. The outermost scope delivers them as it
-// closes; a scope on a plot being destroyed is no longer inert, since the plotless ones still wait
-// for it. Safe when a delivered slot deletes the plot.
+// Holds back every sender's signals on the thread while it is open. The outermost scope delivers
+// them as it closes, in the order they were made. An Event or WidgetEvent scope delivers what it
+// queued as it closes, even nested, and leaves what an outer scope queued to that scope. A slot the
+// flush runs is outside every scope, so what it emits arrives at once; a scope it opens holds its
+// own emissions until it closes. Safe when a delivered slot deletes any object.
 class QCP_LIB_DECL QCPEmissionScope
 {
 public:
@@ -138,12 +150,11 @@ public:
     QCPEmissionScope& operator=(const QCPEmissionScope&) = delete;
 
 private:
-    [[nodiscard]] static QCustomPlot* openOn(QCustomPlot* plot, Kind kind);
+    [[nodiscard]] static QCustomPlot* enterWidgetEvent(QCustomPlot* plot);
 
-    QPointer<QCustomPlot> mPlot;
+    QPointer<QCustomPlot> mPlot; // set for a WidgetEvent only, whose plot counts its depth
     Kind mKind;
     std::size_t mMark;
-    std::size_t mFallbackMark;
 };
 
 #endif // QCP_SIGNAL_DELIVERY_H

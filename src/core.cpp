@@ -730,10 +730,9 @@ QCustomPlot::~QCustomPlot()
     // it first, while mBeingDestroyed is set so its destructor sees a quiet plot.
     drainRetired();
     watchAncestors(); // stops filtering the ancestors, which outlive this plot
-    if (mEmissions.insideWidgetEvent())
+    if (mWidgetEventDepth > 0)
         qcp::reportMisuse(Q_FUNC_INFO, "QCustomPlot deleted inside its own resize, show or "
                                        "paint event (a replot signal's slot?): use deleteLater()");
-    mEmissions.discard(); // a plot being destroyed delivers nothing it held back
     // Release paint buffer GPU resources before QRhiWidget tears down the RHI
     qDeleteAll(std::exchange(mPlottableRhiLayers, {}));
     qDeleteAll(std::exchange(mScatterRhiLayers, {}));
@@ -3739,8 +3738,8 @@ bool QCustomPlot::remarkLayersDirtiedAfterDraw()
 
 void QCustomPlot::deliver(QObject* sender, std::function<void()> emission)
 {
-    if (QCPEmissionQueue* queue = holdingQueue(this))
-        queue->push(sender, std::move(emission));
+    if (QCPEmissionQueue* queue = holdingQueue())
+        queue->push(this, sender, std::move(emission));
     else
         emission();
 }

@@ -231,7 +231,7 @@ void QCPBarsGroup::clear()
 {
     // Every member's barsGroupChanged waits for the loop: a slot may delete a member or the group.
     const QCPEmissionScope scope(mParentPlot);
-    // Guarded: during the plot's teardown the scope is inert and a slot runs at once.
+    // Guarded: a slot may delete another member, or the plot, whose signals are then dropped.
     const QList<QPointer<QCPBars>> oldBars(mBars.cbegin(), mBars.cend());
     for (const QPointer<QCPBars>& bars : oldBars)
         if (bars)

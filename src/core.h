@@ -810,7 +810,8 @@ protected:
     Qt::KeyboardModifier mCreationModifier = Qt::ShiftModifier;
     QCPItemCreationState* mCreationState = nullptr;
     bool mBeingDestroyed = false;
-    QCPEmissionQueue mEmissions;
+    // The widget events open on this plot right now: deleting the plot inside one is misuse.
+    int mWidgetEventDepth = 0;
     bool mDeliveringReplotSignal = false; // a replot() from its slot is ignored, as in 2.x
     // reimplemented virtual methods:
     [[nodiscard]] virtual QSize minimumSizeHint() const override;
@@ -963,23 +964,15 @@ protected:
     // one closes (or the innermost event scope, see QCPEmissionScope::Kind); skipped if \a sender
     // is deleted by then.
     void deliver(QObject* sender, std::function<void()> emission);
-    // Where an emission is held right now: the plot's own queue when its scope is open, else the
-    // thread's fallback while any scope is open, else null (deliver at once).
-    [[nodiscard]] static QCPEmissionQueue* holdingQueue(QCustomPlot* plot)
+    // Where an emission is held right now: the thread's queue while any scope is open on it, else
+    // null (deliver at once). One thread-local load and one compare when no scope is open.
+    [[nodiscard]] static QCPEmissionQueue* holdingQueue()
     {
-        if (plot && plot->mEmissions.isOpen())
-            return &plot->mEmissions;
-        // The plot's queue is closed, but its flush is running a slot: the scope that held those
-        // emissions back is over, so the slot reaches its own plot's signals at once, as it did
-        // before the fallback queue existed. A selection the flush applies must reach the graph
-        // before the next queued slot deletes the plot.
-        if (plot && plot->mEmissions.isFlushing())
-            return nullptr;
-        QCPEmissionQueue& fallback = qcp::detail::threadEmissions();
-        if (!fallback.isOpen())
-            return nullptr;
-        return &fallback;
+        QCPEmissionQueue& queue = qcp::detail::threadEmissions();
+        return queue.isOpen() ? &queue : nullptr;
     }
+    // A widget event can open under a method scope (processEvents() from a rangeChanged slot).
+    [[nodiscard]] bool insideWidgetEvent() const { return mWidgetEventDepth > 0; }
     friend class QCPLegend;
     friend class QCPPlottableGroup;
     friend class QCPAxis;
@@ -1075,16 +1068,16 @@ void qcpEmitHeard(Sender* sender, QCustomPlot* plot, void (Sender::*signal)(Sign
     if (qcp::detail::plotIsBeingDestroyed(plot))
         return;
     // Nothing is deferred, so the tuple and the std::function (a heap allocation per emit) would be
-    // pure overhead. Every range setter of a drag or a pan lands here: it pays one thread-local
-    // depth read, and the plot's own depth only while a scope is open on the thread.
-    QCPEmissionQueue* queue = QCustomPlot::holdingQueue(plot);
+    // pure overhead. Every range setter of a drag or a pan lands here: it pays the one thread-local
+    // load and compare that holdingQueue() is.
+    QCPEmissionQueue* queue = QCustomPlot::holdingQueue();
     if (!queue)
     {
         (sender->*signal)(std::forward<Args>(args)...);
         return;
     }
     auto copied = qcp::detail::holdForDelivery(std::forward<Args>(args)...);
-    queue->push(sender,
+    queue->push(plot, sender,
                 [sender, signal, copied = std::move(copied)]() mutable
                 {
                     std::apply([&](auto&... values)
@@ -1093,11 +1086,10 @@ void qcpEmitHeard(Sender* sender, QCustomPlot* plot, void (Sender::*signal)(Sign
 }
 
 /*!
-  Emits \a signal of \a sender, through the queue that holds it while a scope is open, so its slots
-  run when the outermost scope closes rather than inside the setter. The arguments are copied, so a
-  deferred slot sees the values the setter emitted. A sender with no plot is held too: while any
-  scope is open on the thread, nothing is delivered at once, whatever its sender. Outside every
-  scope the signal is emitted at once. A deferred emission nobody receives is not queued.
+  Emits \a signal of \a sender, through the thread's queue while a scope is open, so its slots run
+  when the outermost scope closes rather than inside the setter. The arguments are copied, so a
+  deferred slot sees the values the setter emitted. Outside every scope the signal is emitted at
+  once. A deferred emission nobody receives is not queued.
 */
 template <typename Sender, typename... SignalArgs, typename... Args>
 void qcpEmit(Sender* sender, QCustomPlot* plot, void (Sender::*signal)(SignalArgs...),
@@ -1123,10 +1115,10 @@ void qcpEmitCurrent(Sender* sender, QCustomPlot* plot, void (Sender::*signal)(Ar
 {
     if (qcp::detail::plotIsBeingDestroyed(plot))
         return;
-    QCPEmissionQueue* queue = QCustomPlot::holdingQueue(plot);
+    QCPEmissionQueue* queue = QCustomPlot::holdingQueue();
     if (!queue)
         return (sender->*signal)(current());
-    queue->push(sender, [sender, signal, current]() { (sender->*signal)(current()); });
+    queue->push(plot, sender, [sender, signal, current]() { (sender->*signal)(current()); });
 }
 
 /*!
@@ -1140,11 +1132,11 @@ void qcpEmitIf(Sender* sender, QCustomPlot* plot, void (Sender::*signal)(SignalA
 {
     if (qcp::detail::plotIsBeingDestroyed(plot))
         return;
-    QCPEmissionQueue* queue = QCustomPlot::holdingQueue(plot);
+    QCPEmissionQueue* queue = QCustomPlot::holdingQueue();
     if (!queue)
         return (sender->*signal)(std::forward<Args>(args)...);
     auto copied = qcp::detail::holdForDelivery(std::forward<Args>(args)...);
-    queue->push(sender,
+    queue->push(plot, sender,
                 [sender, signal, stillValid, copied = std::move(copied)]() mutable
                 {
                     if (stillValid())
