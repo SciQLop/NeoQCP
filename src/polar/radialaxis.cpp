@@ -371,24 +371,24 @@ QCPPolarAxisRadial::QCPPolarAxisRadial(QCPPolarArea* area)
 QCPPolarAxisRadial::~QCPPolarAxisRadial()
 {
     beginTeardown(this);
-    // axisRemoved below reaches user slots with this axis still in the area's list: asking for its
+    // dropSystemsUsing below reaches user slots with this axis still in the area's list: asking for its
     // removal again is not a mistake, it is the removal that is running.
     // The area is the owner, not the plot: a radial axis is the area's QObject child, so the area
     // deletes its axes in its own destructor, whether or not it still had a plot. And the area does
     // survive the plot: a slot can delete the plot while the area is already unparented, and then
-    // the area still holds a freed plot pointer. axisRemoved() forgets that plot before it opens a
+    // the area still holds a freed plot pointer. dropSystemsUsing() forgets that plot before it opens a
     // scope on it.
     forgetGonePlot();
     const QPointer<QCPPolarArea> area(polarArea());
     mArea = nullptr;
     if (!area)
         return;
-    // Its row goes before the systems that map through it: axisRemoved() below reaches user slots,
+    // Its row goes before the systems that map through it: dropSystemsUsing() below reaches user slots,
     // and one of them can delete the plot, whose teardown walks the area's list - a list that must
     // not answer with this axis any more, or the walk frees it a second time.
     area->mRadialAxes.removeOne(this);
     // The systems that map through it go while it still exists.
-    area->axisRemoved(this);
+    area->dropSystemsUsing(this);
 }
 
 QCPPolarAxisAngularOps<QCPPolarAxisAngular> QCPPolarAxisRadial::angularAxis() const

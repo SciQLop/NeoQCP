@@ -1099,8 +1099,8 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
 /*! \internal
 
   One place, so that every element removal is announced once: the signal names this layout as its
-  sender, which is what lets a container removed in the same operation drop the announcements of its
-  own cells (a retired sender is skipped) and a dying layout keep quiet.
+  sender. A container removed in the same operation frees its cells in its own teardown, and the
+  guard below keeps those quiet - the children of a removed container are not announced.
 */
 void QCPLayout::announceRemoval(QCPLayoutElement* element)
 {

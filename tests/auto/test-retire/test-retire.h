@@ -85,6 +85,11 @@ private slots:
     void noRemovedSignalWhileThePlotDies();
     void removingASubLayoutSignalsOnceFromItsParent();
     void removingAnAxisRectSignalsItsPlottables();
+    void removingAnAxisRectSignalsItsInsets();
+    void takingAPlottableSignalsPlottableRemoved();
+    void aLayoutTakeAnnouncesTheElement();
+    void aLegendAnnouncesEachRowItRemoves();
+    void aRewrapAndAMoveBetweenLayoutsStayQuiet();
 };
 
 #endif // NEOQCP_TEST_RETIRE_H

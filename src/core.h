@@ -657,9 +657,13 @@ signals:
     //! Announces that \a plottable has left this plot, the way a Qt model announces a removal: it is
     //! out of every list of the plot when the signal runs, and it is still there to be read. It is
     //! freed when the event loop gets to it, and its QObject::destroyed follows that. Every removal
-    //! goes through this one signal, take() included, and the plot is the sender, never the object.
-    //! A dying plot announces nothing; a plottable removed with the axis rect it was drawn in is
-    //! announced, since the plot is not the one dying.
+    //! through the plot goes through this one signal, take() included, and the plot is the sender,
+    //! never the object. A plain `delete` of the plottable is not announced: it unlists itself and
+    //! the only thing that fires is its own destroyed(). A direct connection reads the object while
+    //! it is still there; a queued one may be delivered after the deferred delete, when the pointer
+    //! already dangles, so it may use the argument only as a key. A dying plot announces nothing; a
+    //! plottable removed with the axis rect it was drawn in is announced, since the plot is not the
+    //! one dying.
     void plottableRemoved(QCPPlottable* plottable);
     //! Announces that \a item has left this plot: the contract is plottableRemoved's.
     void itemRemoved(QCPItem* item);

@@ -36,6 +36,8 @@ Remove them through the plot instead: `removePlottable()`, `removeItem()`, or `r
 Removal is announced the way a Qt model announces one: the container sends the signal (`plottableRemoved()`, `itemRemoved()`, `QCPAxisRect::axisRemoved()`, `QCPLayout::elementRemoved()`) once the object has left its lists, and the object is still there to read when the slot runs.
 It is freed later, when the event loop gets to it, and its `destroyed()` comes then: removed now, `destroyed()` later.
 `take()` announces too, since the object left the plot.
+Read the object in a direct connection. A queued connection may deliver the call after the deferred delete, when the pointer is already dangling: use it only as a key, and keep a `QPointer` to the object if the slot needs to reach it later.
+A plain `delete` is not announced: the object leaves the lists on its way out and only its own `destroyed()` fires.
 A plot being destroyed announces nothing, and an axis rect removed with the graphs drawn in it announces each of them.
 
 ## The four default axes

@@ -218,7 +218,7 @@ void QCPPolarArea::removeRadialAxis(const QCPHandle<QCPPolarAxisRadial>& axisHan
         = axisHandle.read("no radial axis given", "the radial axis handle is dead").live();
     if (!target)
         return;
-    // The area's own teardown delivers axisRemoved with the axis still listed: a slot reached then
+    // The area's own teardown drops the systems with the axis still listed: a slot reached then
     // asks for the removal that is already running.
     if (qcp::detail::goingAway(this))
         return;
@@ -242,7 +242,7 @@ std::unique_ptr<QCPPolarAxisRadial> QCPPolarArea::takeRadialAxis(QCPPolarAxisRad
     const QPointer<QCPPolarAxisRadial> alive(axis);
     qcp::detail::markRetired(*axis);
     mRadialAxes.removeOne(axis);
-    axisRemoved(axis);
+    dropSystemsUsing(axis);
     if (!alive || qcp::detail::destructorStarted(axis))
         return {};
     axis->setParent(nullptr);

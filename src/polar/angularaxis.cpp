@@ -310,7 +310,7 @@ QCPPolarAxisAngular::~QCPPolarAxisAngular()
         // again, and the area must not free it a second time.
         area->mAngularAxis = nullptr;
         // The systems that map through it go while it still exists.
-        area->axisRemoved(this);
+        area->dropSystemsUsing(this);
     }
     // A system's slot may have deleted the plot, and the area with it: what is left names neither
     // (see QCPLayerable::forgetGonePlot).

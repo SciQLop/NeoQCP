@@ -67,7 +67,7 @@ QCPArea::QCPArea(QCustomPlot* parentPlot)
 
 //! Frees the plottables of \a system: a plottable must not outlive the frame it is drawn in, so it
 //! leaves the system before the system goes (it then draws nothing and no click hits it). Static, so
-//! a caller may run it after a slot deleted the area (see axisRemoved).
+//! a caller may run it after a slot deleted the area (see dropSystemsUsing).
 void QCPArea::detachSystemPlottables(QCPCoordinateSystem* system)
 {
     // Dropping a system tells the plottable so, and a hook may delete another plottable of the same
@@ -202,7 +202,7 @@ void QCPArea::axisMappingChanged(QCPAxisBase* axis)
   \a axis is leaving the area and still exists: the systems that used it are deleted now, so nothing
   maps through an axis that is about to dangle.
 */
-void QCPArea::axisRemoved(const QCPAxisBase* axis)
+void QCPArea::dropSystemsUsing(const QCPAxisBase* axis)
 {
     if (!axis)
         return;

@@ -939,9 +939,8 @@ bool QCPAxisRect::unlistAxis(QCPAxis* axis)
             }
             plot->axisRemoved(axis);
         }
-        // The systems that map through it go while it still exists. Qualified: the signal of the
-        // same name below would be called instead.
-        QCPArea::axisRemoved(axis);
+        // The systems that map through it go while it still exists.
+        dropSystemsUsing(axis);
         return true;
     }
     return false;

@@ -2261,7 +2261,6 @@ void TestRetire::removingAGraphSignalsPlottableRemovedOnce()
     QVERIFY(graph);
     QCPGraph* const raw = graph.get();
     const QPointer<QCPGraph> alive(raw);
-    QSignalSpy removed(&plot, &QCustomPlot::plottableRemoved);
     int calls = 0;
     int graphsWhenSignalled = -1;
     QCPPlottable* announced = nullptr;
@@ -2302,7 +2301,8 @@ void TestRetire::takingAnItemSignalsItemRemoved()
     QCOMPARE(plot.itemCount(), 0);
 }
 
-// The rect owns an axis, so the rect is the container that announces it.
+// The rect owns an axis, so the rect is the container that announces it: as with a plottable, the
+// slot runs once the axis has left the rect's lists, and while it can still be read.
 void TestRetire::removingAnAxisSignalsAxisRemoved()
 {
     QCustomPlot plot;
@@ -2311,13 +2311,28 @@ void TestRetire::removingAnAxisSignalsAxisRemoved()
     const QCPHandle<QCPAxis> axis = rect->addAxis(QCPAxis::atTop);
     QVERIFY(axis);
     QCPAxis* const raw = axis.get();
+    const QPointer<QCPAxis> alive(raw);
     QSignalSpy removed(rect, &QCPAxisRect::axisRemoved);
+    int calls = 0;
+    bool listedWhenSignalled = true;
+    QCPAxis* announced = nullptr;
+    connect(rect, &QCPAxisRect::axisRemoved, rect,
+            [&](QCPAxis* gone)
+            {
+                ++calls;
+                announced = gone;
+                listedWhenSignalled = rect->axes().contains(gone);
+            });
 
     rect->removeAxis(axis);
 
-    QCOMPARE(removed.count(), 1);
-    QCOMPARE(removed.front().at(0).value<QCPAxis*>(), raw);
+    QCOMPARE(calls, 1);
+    QVERIFY2(announced == raw, "the signal named another axis");
+    QVERIFY2(!listedWhenSignalled, "the axis was still in the rect's list when the slot ran");
+    QVERIFY2(axis.state() == qcp::HandleState::GoingAway, "the axis is not reported as gone");
+    QVERIFY2(!alive.isNull(), "the axis was freed inside its own removal");
     runDeferredDeletes();
+    QVERIFY2(alive.isNull(), "the axis outlived the event loop");
 }
 
 // A layout announces what leaves it, once, from itself.
@@ -2390,14 +2405,17 @@ void TestRetire::removingASubLayoutSignalsOnceFromItsParent()
     QVERIFY(sub->addElement(std::unique_ptr<QCPLayoutElement>(new QCPLayoutElement)));
     QVERIFY(sub->addElement(std::unique_ptr<QCPLayoutElement>(new QCPLayoutElement)));
     QSignalSpy removed(parent.get(), &QCPLayout::elementRemoved);
+    QSignalSpy fromTheSub(sub, &QCPLayout::elementRemoved);
 
     QVERIFY(parent->remove(QCPHandle<QCPLayoutElement>(sub)));
 
     QCOMPARE(removed.count(), 1);
     QCOMPARE(removed.front().at(0).value<QCPLayoutElement*>(),
              static_cast<QCPLayoutElement*>(sub));
+    QCOMPARE(fromTheSub.count(), 0);
     runDeferredDeletes(); // the sub-layout frees its cells on the way out, and stays quiet
     QCOMPARE(removed.count(), 1);
+    QCOMPARE(fromTheSub.count(), 0);
 }
 
 // A rect removed with its content is not the plot dying: every graph and item it held is announced,
@@ -2436,4 +2454,138 @@ void TestRetire::removingAnAxisRectSignalsItsPlottables()
     QCOMPARE(plottables.count(), 2);
     QCOMPARE(items.count(), 1);
     QVERIFY2(test_misuse::calls.empty(), "the cascade was reported as misuse");
+}
+
+// A nested rect is content of the rect it sits in, and it is announced as that rect takes it with
+// it, like its graphs: the inset layout belongs to the rect, it is not a layout element removed from
+// a layout, so a rect going away announces what it takes (ruling 3 of 5b) and ruling 2, which is
+// about a container removed from a layout, does not apply to it.
+void TestRetire::removingAnAxisRectSignalsItsInsets()
+{
+    QCustomPlot plot;
+    const QCPHandle<QCPLayoutGrid> layout = plot.plotLayout();
+    QVERIFY(layout);
+    auto rectCell = std::unique_ptr<QCPAxisRect>(new QCPAxisRect(&plot));
+    QCPAxisRect* const rect = rectCell.get();
+    QVERIFY(layout->addElement(std::move(rectCell)));
+    QCPLayoutInset* const insetsLayout = rect->insetLayout();
+    auto insetCell = std::unique_ptr<QCPAxisRect>(new QCPAxisRect(&plot));
+    QCPAxisRect* const inset = insetCell.get();
+    QVERIFY(insetsLayout->addElement(std::move(insetCell), QRectF(0.1, 0.1, 0.4, 0.4)));
+    QSignalSpy insets(insetsLayout, &QCPLayout::elementRemoved);
+
+    QVERIFY(layout->remove(QCPHandle<QCPLayoutElement>(rect)));
+
+    QCOMPARE(insets.count(), 1);
+    QCOMPARE(insets.front().at(0).value<QCPLayoutElement*>(),
+             static_cast<QCPLayoutElement*>(inset));
+    runDeferredDeletes();
+    QCOMPARE(insets.count(), 1);
+}
+
+// A take is a removal of a plottable too, exactly as for an item: the plot announces it once and
+// hands it over.
+void TestRetire::takingAPlottableSignalsPlottableRemoved()
+{
+    QCustomPlot plot;
+    const QCPHandle<QCPGraph> graph = plot.addGraph();
+    QVERIFY(graph);
+    QCPGraph* const raw = graph.get();
+    QSignalSpy removed(&plot, &QCustomPlot::plottableRemoved);
+
+    const std::unique_ptr<QCPGraph> taken = plot.take(graph);
+
+    QVERIFY2(taken.get() == raw, "the caller was handed nothing");
+    QCOMPARE(removed.count(), 1);
+    QCOMPARE(removed.front().at(0).value<QCPPlottable*>(),
+             static_cast<QCPPlottable*>(raw));
+    QCOMPARE(plot.graphCount(), 0);
+}
+
+// takeAt() and take() are removals from a layout: each announces the element once, from the layout,
+// and the caller keeps what it was handed.
+void TestRetire::aLayoutTakeAnnouncesTheElement()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    const QCPHandle<QCPLayoutGrid> layout = plot.plotLayout();
+    QVERIFY(layout);
+    auto first = std::unique_ptr<QCPLayoutElement>(new QCPLayoutElement);
+    auto second = std::unique_ptr<QCPLayoutElement>(new QCPLayoutElement);
+    QCPLayoutElement* const firstRaw = first.get();
+    QCPLayoutElement* const secondRaw = second.get();
+    QVERIFY(layout->addElement(std::move(first)));
+    QVERIFY(layout->addElement(std::move(second)));
+    QSignalSpy removed(layout.get(), &QCPLayout::elementRemoved);
+
+    const std::unique_ptr<QCPLayoutElement> takenAt = layout->takeAt(1);
+    QVERIFY2(takenAt.get() == firstRaw, "takeAt handed the wrong cell back");
+    QCOMPARE(removed.count(), 1);
+    QCOMPARE(removed.front().at(0).value<QCPLayoutElement*>(), firstRaw);
+
+    const std::unique_ptr<QCPLayoutElement> taken
+        = layout->take(QCPHandle<QCPLayoutElement>(secondRaw));
+    QVERIFY2(taken.get() == secondRaw, "take handed the wrong element back");
+    QCOMPARE(removed.count(), 2);
+    QCOMPARE(removed.at(1).at(0).value<QCPLayoutElement*>(), secondRaw);
+    QVERIFY2(test_misuse::calls.empty(), "a take was reported as misuse");
+    runDeferredDeletes();
+}
+
+// A legend is a layout, so it announces the rows it frees itself: one per row, the legend as sender.
+void TestRetire::aLegendAnnouncesEachRowItRemoves()
+{
+    QCustomPlot plot;
+    QVERIFY(plot.addGraph());
+    QVERIFY(plot.addGraph());
+    QCPLegend* const legend = plot.legend.get();
+    QVERIFY(legend);
+    QCOMPARE(legend->itemCount(), 2);
+    QCPLegendItem* const first = legend->item(0).get();
+    QVERIFY(first);
+    QSignalSpy removed(legend, &QCPLayout::elementRemoved);
+
+    legend->removeItem(0);
+
+    QCOMPARE(removed.count(), 1);
+    QCOMPARE(removed.front().at(0).value<QCPLayoutElement*>(),
+             static_cast<QCPLayoutElement*>(first));
+
+    legend->clearItems();
+
+    QCOMPARE(removed.count(), 2);
+    QCOMPARE(legend->itemCount(), 0);
+    runDeferredDeletes();
+    QCOMPARE(removed.count(), 2);
+}
+
+// A rewrap and a move between layouts are not removals: setFillOrder(rearrange) takes its own cells
+// out and puts them back, and a move announces the take alone, never the add.
+void TestRetire::aRewrapAndAMoveBetweenLayoutsStayQuiet()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    const QCPHandle<QCPLayoutGrid> layout = plot.plotLayout();
+    QVERIFY(layout);
+    for (int i = 0; i < 3; ++i)
+        QVERIFY(layout->addElement(std::unique_ptr<QCPLayoutElement>(new QCPLayoutElement)));
+    auto otherCell = std::unique_ptr<QCPLayoutGrid>(new QCPLayoutGrid);
+    QCPLayoutGrid* const other = otherCell.get();
+    QVERIFY(layout->addElement(std::move(otherCell)));
+    QSignalSpy removed(layout.get(), &QCPLayout::elementRemoved);
+
+    layout->setFillOrder(QCPLayoutGrid::foColumnsFirst, true);
+
+    QCOMPARE(removed.count(), 0);
+
+    QCPLayoutElement* const moving = layout->elementAt(1).get();
+    QVERIFY(moving);
+    std::unique_ptr<QCPLayoutElement> moved
+        = layout->take(QCPHandle<QCPLayoutElement>(moving));
+    QVERIFY2(moved.get() == moving, "the move took the wrong element");
+    QCOMPARE(removed.count(), 1);
+    QVERIFY(other->addElement(std::move(moved)));
+    QCOMPARE(removed.count(), 1); // the add is not a removal
+    QVERIFY2(test_misuse::calls.empty(), "a move was reported as misuse");
+    runDeferredDeletes();
 }

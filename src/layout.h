@@ -243,7 +243,8 @@ signals:
     //! out of its cell when the signal runs, and it is still there to be read. It is freed when the
     //! event loop gets to it, and its QObject::destroyed follows that. take() and takeAt() announce
     //! too, and a container removed in the same call drops the announcements for its own children.
-    //! A layout being destroyed announces nothing.
+    //! A plain `delete` of the element is not announced: only its own destroyed() fires. A layout
+    //! being destroyed announces nothing.
     void elementRemoved(QCPLayoutElement* element);
 
 protected:

@@ -131,9 +131,10 @@ public:
     // Called by an axis whose mapping moved without a range setter (a link, a direction, an angle):
     // the systems that use it are stale from now on.
     void axisMappingChanged(QCPAxisBase* axis);
-    // Called while an axis that is leaving the area still exists: the systems that used it go too,
-    // before their axes dangle.
-    void axisRemoved(const QCPAxisBase* axis);
+    // Called while an axis that is leaving the area still exists: the systems that used it are
+    // dropped, before their axes dangle. Named apart from the removed-axis signals, so a call on an
+    // axis cannot silently pick the signal and leave the systems behind.
+    void dropSystemsUsing(const QCPAxisBase* axis);
 
 signals:
     void backgroundChanged(const QPixmap& background);

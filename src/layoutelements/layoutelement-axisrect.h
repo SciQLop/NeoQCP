@@ -389,7 +389,8 @@ signals:
     //! Announces that \a axis has left this rect, the way a Qt model announces a removal: it is out
     //! of the rect's lists, the plot's and the grid's when the signal runs, and it is still there to
     //! be read. It is freed when the event loop gets to it, and its QObject::destroyed follows that.
-    //! takeAxis() announces too. A rect being destroyed announces nothing.
+    //! A plain `delete` of the axis is not announced: only its own destroyed() fires. A rect being
+    //! destroyed announces nothing.
     void axisRemoved(QCPAxis* axis);
 
 protected:
