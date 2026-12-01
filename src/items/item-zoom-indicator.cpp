@@ -157,12 +157,6 @@ void QCPItemZoomIndicator::setInset(QCPHandle<QCPAxisRect> inset)
     // already names no inset stays as it is.
     if (mInset.names(live))
         return;
-    // First, and alone on its own this: a slot a connection below runs may delete this item, and
-    // nothing may touch it afterwards.
-    const QPointer<QCPItemZoomIndicator> alive(this);
-    update();
-    if (!alive)
-        return;
     for (const QMetaObject::Connection& link : std::exchange(mInsetLinks, { }))
         disconnect(link);
     mInset = inset;
@@ -181,6 +175,9 @@ void QCPItemZoomIndicator::setInset(QCPHandle<QCPAxisRect> inset)
         // A deleted inset leaves the box empty, and the replot that follows draws nothing.
         mInsetLinks << connect(liveInset, &QObject::destroyed, this, [this] { update(); });
     }
+    // The box is whole before anyone hears of it: the scope at the top holds every emission
+    // update() makes until this one returns.
+    update();
     qcpEmit(this, mParentPlot, &QCPItemZoomIndicator::insetChanged, inset.get());
 }
 
