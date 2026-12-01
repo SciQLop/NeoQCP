@@ -35,9 +35,11 @@ Make them with `add<T>()` on the plot or on an axis rect (`new` with the plot po
 Remove them through the plot instead: `removePlottable()`, `removeItem()`, or `remove()` on their layout.
 Removal is announced the way a Qt model announces one: the container sends the signal (`plottableRemoved()`, `itemRemoved()`, `QCPAxisRect::axisRemoved()`, `QCPLayout::elementRemoved()`) once the object has left its lists, and the object is still there to read when the slot runs.
 It is freed later, when the event loop gets to it, and its `destroyed()` comes then: removed now, `destroyed()` later.
+`~QCustomPlot` frees whatever is still pending, so a batch that removes objects and never returns to the event loop leaks nothing.
 `take()` announces too, since the object left the plot.
 Read the object in a direct connection. A queued connection may deliver the call after the deferred delete, when the pointer is already dangling: use it only as a key, and keep a `QPointer` to the object if the slot needs to reach it later.
 A plain `delete` is not announced: the object leaves the lists on its way out and only its own `destroyed()` fires.
+Written while the plot has an operation open, a plain `delete` is reported, and still works: the plot walks snapshots, so the rest of the operation never reads the object. The report asks for `remove()` or `deleteLater()`.
 A plot being destroyed announces nothing, and an axis rect removed with the graphs drawn in it announces each of them.
 
 ## The four default axes
@@ -249,6 +251,7 @@ It emits `beforeReplot()`, `afterLayout()` and `afterReplot()` around each replo
 A slot may delete anything it likes, the plot included.
 The one exception is code that runs inside a paint, layout or mapping virtual: `draw()`, `drawLegendIcon()`, a ticker, a label renderer, an axis link's `forward()` or `inverse()`.
 Those run while the plot is walking the objects they read, so a slot they reach must not delete or add plot objects, exactly as a Qt slot must not delete a widget from inside `paintEvent()`.
+A removal made there stays out of contract and is reported; the free is still deferred, so the rest of the pass reads a snapshot and never the freed object.
 `replotTime()` returns how long the last one took, in milliseconds.
 {doc}`performance` explains what makes a replot cheap or expensive.
 

@@ -598,6 +598,30 @@ Behaviour changes for 2.1 polar users:
   - Clicking inside a polar graph's fill selects it, as for cartesian graphs.
   - setSystem() with a non-polar system is refused as misuse.
 
+Milestone 6h (removal is deferred). A removal, from a slot or not, takes effect at once and frees later.
+  - Removing a plottable, item, axis, layer, group or layout element takes it out of every list, layer,
+        legend, group, stack and colour-scale link, and off the screen, before any slot hears of it. The
+        container that held it sends the signal (plottableRemoved, itemRemoved,
+        QCPAxisRect::axisRemoved, QCPLayout::elementRemoved) through the plot's deferred delivery, and
+        the removed object emits nothing more.
+  - The object is freed with deleteLater(): its destroyed() fires then, once the operation that removed
+        it has returned. ~QCustomPlot frees what is still pending first, so a batch that removes and
+        never returns to the event loop leaks nothing.
+  - Removal works from anywhere: plain code, a slot of any signal, an input handler, a destroyed() slot,
+        or the object's own signal. A second removal of the same object is quiet.
+  - A plain delete stays Qt's business and is not announced: only the object's own destroyed() fires.
+        NeoQCP keeps the guards that make one work inside a deferred slot, and reports a plain delete of
+        a part made while its plot has an operation open (the message says to use remove() or
+        deleteLater()); the delete still works.
+  - Removing from inside a draw, hit test or layout override stays out of contract and is reported; the
+        free is still deferred, so the rest of the pass never reads the object.
+Behaviour changes for 2.x users:
+  - destroyed() now fires after the operation returns, not inside remove(). Code that watched it to
+        know a removal was done watches the removed signal instead, or calls
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete) first.
+  - Every removal through the plot is announced once, by the container: 2.x announced nothing, and a
+        plain delete announces nothing still.
+
 Milestone 6e (multi-panel plots). Step 1 of the panel design.
   - QCustomPlot::setAxisRectGrid(rows, columns, options) makes the plot layout a grid of axis rects
         in one call. A rect already in a kept cell stays there with what it owns; a rect outside the

@@ -229,6 +229,19 @@ For example:
 :dedent:
 ```
 
+### Removing from a slot
+
+Every signal above may be answered by a removal, including the signal's own sender: remove a plottable, an item, an axis rect, a legend, a colour scale or the whole plot from the slot, through `removePlottable()`, `removeItem()`, `remove()` or `removeAxis()`.
+The removal takes effect at once: the object leaves every list, layer, legend row, group and colour-scale link before the slot runs, so the slot reads it as gone from the plot, and it may still read its own members.
+The container that held it announces the removal with `plottableRemoved()`, `itemRemoved()`, `QCPAxisRect::axisRemoved()` or `QCPLayout::elementRemoved()`, and the object is readable there.
+It is freed when the event loop gets to it, so its `destroyed()` comes after the slot returned: to wait for that, call `QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete)`, or watch the removed signal instead.
+A second removal of the same object does nothing.
+
+A queued connection is the one place to be careful: its call may be delivered after the deferred delete, so hold the object in a `QPointer` and treat the argument as a key rather than a pointer to read.
+
+Deleting an object with a plain `delete` from a slot stays Qt's business: Qt's rule there is `deleteLater()`, and NeoQCP keeps it working, but a plain delete is not announced, only the object's own `destroyed()` fires.
+One place a removal is not allowed is inside a paint, layout or mapping virtual: `draw()`, `drawLegendIcon()`, a ticker, a label renderer, or an axis link's `forward()` or `inverse()`. The plot is walking the objects it reads there, so a removal from one of them stays out of contract and is reported, as a plain delete made while the plot has an operation open is reported.
+
 ## Find the data point under the mouse
 
 `QCPDataLocator` answers "which data point is here?".
