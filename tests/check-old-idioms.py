@@ -1533,6 +1533,147 @@ def leave_self_test():
     return failed
 
 
+# A part the plot owns leaves through remove() or retire(): a plain `delete` of one unlists it with
+# nothing announced and, inside an operation, frees it under the pass still reading it. The rule reads
+# the class hierarchy, so it knows a part by what it derives from rather than by a list of names.
+PLAIN_DELETE_PARTS = (
+    "QCPLayerable",
+    "QCPPlottable",
+    "QCPItem",
+    "QCPAxisBase",
+    "QCPLayer",
+    "QCPPlottableGroup",
+    "QCPLayoutElement",
+)
+PLAIN_DELETE_SKIPPED = ("src/retire.cpp",)
+CLASS_DECLARATION = re.compile(
+    r"\b(?:class|struct)\s+(?:QCP_LIB_DECL\s+)?(\w+)\s*(?::([^;{]*))?\{"
+)
+DELETE_STATEMENT = re.compile(r"\bdelete(?!Later)\s+([^;]+);")
+DECLARED_POINTER = re.compile(r"\b(QCP\w+)\s*(?:const\s*)?\*\s*(?:const\s+)?(\w+)\b")
+ASSIGNED_PART = re.compile(r"\b(\w+)\s*=\s*new\s+(QCP\w+)\b")
+# Allowed by enclosing function, never by line: a second delete in the same function is still
+# reported. Both are a destructor's own teardown, which frees what it owns together with itself.
+PLAIN_DELETE_ALLOWED = {
+    ("src/layoutelements/area.cpp", "destroyInsetLayout"): "the destructors' helper: an area's inset "
+    "layout is freed with the area, not removed from it",
+    ("src/polar/polar-area.cpp", "removeRadialAxisRaw"): "the area's own teardown: it frees a part "
+    "that is already going away, and goingAway() reads it before the free",
+}
+PLAIN_DELETE_SELF_TEST = (
+    (
+        "src/plottables/a.cpp",
+        "void QCPGraph::drop()\n{\n    QCPLayer* band = layer();\n    delete band;\n}\n",
+        1,
+    ),
+    (
+        "src/plottables/a.cpp",
+        "void QCPGraph::drop()\n{\n    QCPLayer* band = layer();\n    deleteLater(band);\n}\n",
+        0,
+    ),
+    (
+        "src/plottables/a.cpp",
+        "void QCPGraph::drop()\n{\n    QCPPainter* painter = new QCPPainter;\n    delete painter;\n}\n",
+        0,
+    ),
+    (
+        "src/plottables/a.cpp",
+        "QCPGraph::~QCPGraph()\n{\n    delete mInsetLayout;\n}\n",
+        0,
+    ),
+    (
+        "src/plottables/a.cpp",
+        "void QCPGraph::drop()\n{\n    QCPGraph* other = sibling();\n"
+        "    delete other; // a graph is a plottable\n}\n",
+        1,
+    ),
+)
+
+
+def part_classes(root):
+    """Every class in the library that is a plot part: a layerable, or a layout element."""
+    parents = {}
+    code = header_code(root)
+    for match in CLASS_DECLARATION.finditer(code):
+        parents.setdefault(match.group(1), set()).update(
+            re.findall(r"QCP\w+", match.group(2) or "")
+        )
+    parts = set(PLAIN_DELETE_PARTS)
+    while True:
+        grown = {name for name, bases in parents.items() if bases & parts} - parts
+        if not grown:
+            return parts
+        parts |= grown
+
+
+def header_code(root):
+    state = {"block": False}
+    lines = []
+    for path in sorted((root / "src").rglob("*.h")):
+        for line in path.read_text(errors="replace").splitlines():
+            lines.append(code_of(line, state))
+    return "\n".join(lines)
+
+
+def declared_parts(text, parts):
+    """The part types each name is declared with in \\a text."""
+    found = {}
+    for match in DECLARED_POINTER.finditer(text):
+        if match.group(1) in parts:
+            found.setdefault(match.group(2), set()).add(match.group(1))
+    for match in ASSIGNED_PART.finditer(text):
+        if match.group(2) in parts:
+            found.setdefault(match.group(1), set()).add(match.group(2))
+    return found
+
+
+def plain_delete_findings_of_text(relative, text, parts, header_text=""):
+    if relative in PLAIN_DELETE_SKIPPED:
+        return []
+    declared = declared_parts(text + "\n" + header_text, parts)
+    found = []
+    for name, number, body in functions_defining(text):
+        if name.startswith("~") or (relative, name) in PLAIN_DELETE_ALLOWED:
+            continue
+        state = {"block": False}
+        for offset, raw in enumerate(body.splitlines()):
+            for match in DELETE_STATEMENT.finditer(code_of(raw, state)):
+                operand = re.sub(r"\.get\(\)$", "", match.group(1).strip())
+                named = operand.split("(")[0].split(".")[-1].split("->")[-1]
+                if not declared.get(named):
+                    continue
+                found.append(
+                    f"{relative}:{number + offset}: delete {operand}: a "
+                    f"{', '.join(sorted(declared[named]))} is a plot part, so it leaves through "
+                    f"remove() or retire()"
+                )
+    return found
+
+
+def plain_delete_findings(root):
+    parts = part_classes(root)
+    found = []
+    for path in sorted((root / "src").rglob("*.cpp")):
+        header = path.with_suffix(".h")
+        found += plain_delete_findings_of_text(
+            path.relative_to(root).as_posix(),
+            path.read_text(errors="replace"),
+            parts,
+            header.read_text(errors="replace") if header.exists() else "",
+        )
+    return found
+
+
+def plain_delete_self_test(root):
+    parts = part_classes(root)
+    failed = []
+    for relative, snippet, expected in PLAIN_DELETE_SELF_TEST:
+        got = len(plain_delete_findings_of_text(relative, snippet, parts))
+        if got != expected:
+            failed.append(f"{relative}: {snippet!r}: expected {expected} finding(s), got {got}")
+    return failed
+
+
 def sources(root):
     for name in ROOTS:
         for path in sorted((root / name).rglob("*")):
@@ -1631,7 +1772,7 @@ def matched(text):
     )
 
 
-def self_test():
+def self_test(root):
     failed = [
         f"{line!r}: expected {expected}, got {matched(line)}"
         for line, expected in SELF_TEST
@@ -1647,6 +1788,7 @@ def self_test():
     failed += handle_self_test()
     failed += emission_self_test()
     failed += leave_self_test()
+    failed += plain_delete_self_test(root)
     print("\n".join(failed))
     checks = (
         len(SELF_TEST)
@@ -1658,6 +1800,7 @@ def self_test():
         + len(HANDLE_SELF_TEST)
         + len(EMISSION_SELF_TEST)
         + len(LEAVE_SELF_TEST)
+        + len(PLAIN_DELETE_SELF_TEST)
         + 2
     )
     print(f"{len(failed)} of {checks} self-test line(s) wrong")
@@ -1666,7 +1809,7 @@ def self_test():
 
 def main(argv):
     if len(argv) > 1 and argv[1] == "--self-test":
-        return self_test()
+        return self_test(Path(argv[2]) if len(argv) > 2 else Path("."))
     if len(argv) > 1 and argv[1] == "--dying":
         failures = dying_self_test()
         print("\n".join(failures))
@@ -1723,7 +1866,14 @@ def main(argv):
     leaves = leave_findings(root)
     print("\n".join(leaves))
     print(f"{len(leaves)} insertion path(s) that release an element outside the one door")
-    return 1 if found or teardown or dying or parts or handles or emissions or leaves else 0
+    deletes = plain_delete_findings(root)
+    print("\n".join(deletes))
+    print(f"{len(deletes)} plain delete(s) of a plot part in src")
+    return (
+        1
+        if found or teardown or dying or parts or handles or emissions or leaves or deletes
+        else 0
+    )
 
 
 if __name__ == "__main__":
