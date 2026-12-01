@@ -164,7 +164,7 @@ QCPItemTracer::~QCPItemTracer() { }
 */
 void QCPItemTracer::setPen(const QPen& pen)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (pen == mPen)
         return;
     update();
@@ -179,7 +179,7 @@ void QCPItemTracer::setPen(const QPen& pen)
 */
 void QCPItemTracer::setSelectedPen(const QPen& pen)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (pen == mSelectedPen)
         return;
     update();
@@ -194,7 +194,7 @@ void QCPItemTracer::setSelectedPen(const QPen& pen)
 */
 void QCPItemTracer::setBrush(const QBrush& brush)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (brush == mBrush)
         return;
     update();
@@ -209,7 +209,7 @@ void QCPItemTracer::setBrush(const QBrush& brush)
 */
 void QCPItemTracer::setSelectedBrush(const QBrush& brush)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (brush == mSelectedBrush)
         return;
     update();
@@ -223,7 +223,7 @@ void QCPItemTracer::setSelectedBrush(const QBrush& brush)
 */
 void QCPItemTracer::setSize(double size)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (size == mSize)
         return;
     update();
@@ -239,7 +239,7 @@ void QCPItemTracer::setSize(double size)
 */
 void QCPItemTracer::setStyle(QCPItemTracer::TracerStyle style)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mStyle == style)
         return;
     update();
@@ -280,7 +280,7 @@ void QCPItemTracer::setGraph(const QCPHandle<QCPGraph>& graphHandle, int compone
     if (!graph && !liveTarget() && !mFollowsGraph)
         return;
     // Two signals: a slot of the first may delete the tracer.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     const QCPGraph* const before = liveTarget();
     const int componentBefore = mComponent;
     if (QCPGraph* const previous = liveTarget())
@@ -320,7 +320,7 @@ void QCPItemTracer::setGraphRaw(QCPGraph* graph, int component)
 
 void QCPItemTracer::setComponent(int component)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     QCPGraph* const graph = liveTarget();
     if (!graph)
         return; // no target: nothing to select a column of
@@ -345,7 +345,7 @@ void QCPItemTracer::setComponent(int component)
 */
 void QCPItemTracer::setGraphKey(double key)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (key == mGraphKey)
         return;
     update();
@@ -366,7 +366,7 @@ void QCPItemTracer::setGraphKey(double key)
 */
 void QCPItemTracer::setInterpolating(bool enabled)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (enabled == mInterpolating)
         return;
     update();

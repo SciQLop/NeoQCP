@@ -222,7 +222,7 @@ void QCPLegendItem::setSelected(bool selected)
         return;
     // The legend's selectedParts moves with it: two signals, and a slot of the first may delete
     // this item.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     update();
     mSelected = selected;
     qcpEmit(this, mParentPlot, &QCPLegendItem::selectionChanged);
@@ -738,7 +738,7 @@ void QCPLegend::setFont(const QFont& font)
     if (font == mFont)
         return;
     // The items' signals and ours wait for the scope: a slot may delete the legend mid-loop.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     update();
     mFont = font;
     for (int i = 0; i < itemCount(); ++i)
@@ -763,7 +763,7 @@ void QCPLegend::setTextColor(const QColor& color)
     if (color == mTextColor)
         return;
     // The items' signals and ours wait for the scope: a slot may delete the legend mid-loop.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     update();
     mTextColor = color;
     for (int i = 0; i < itemCount(); ++i)
@@ -886,7 +886,7 @@ void QCPLegend::setSelectedParts(const SelectableParts& selected)
 
     if (mSelectedParts != newSelected)
     {
-        const QCPEmissionScope scope(mParentPlot);
+        const QCPEmissionScope scope;
         update();
         if (!mSelectedParts.testFlag(spItems)
             && newSelected.testFlag(spItems)) // attempt to set spItems flag (can't do that)
@@ -963,7 +963,7 @@ void QCPLegend::setSelectedFont(const QFont& font)
     if (font == mSelectedFont)
         return;
     // The items' signals and ours wait for the scope: a slot may delete the legend mid-loop.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     update();
     mSelectedFont = font;
     for (int i = 0; i < itemCount(); ++i)
@@ -986,7 +986,7 @@ void QCPLegend::setSelectedTextColor(const QColor& color)
     if (color == mSelectedTextColor)
         return;
     // The items' signals and ours wait for the scope: a slot may delete the legend mid-loop.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     update();
     mSelectedTextColor = color;
     for (int i = 0; i < itemCount(); ++i)
@@ -1123,7 +1123,7 @@ QCPHandle<QCPLegendItem> QCPLegend::addItem(std::unique_ptr<QCPLegendItem> item)
     }
     // The grid's signals wait until the item knows its legend: a slot sees it whole, and may
     // delete the legend.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     QCPLegendItem* const added = item.get();
     const QCPHandle<QCPLayoutElement> placed = addElement(std::move(item));
     if (!placed)
@@ -1226,7 +1226,7 @@ void QCPLegend::removeItem(const QCPHandle<QCPLegendItem>& itemHandle)
     forgetGonePlot();
     const QPointer<QCustomPlot> plot(mParentPlot);
     const QPointer<QCPLegend> alive(this);
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (!remove(QCPHandle<QCPLayoutElement>(item)))
     {
         qcp::reportMisuse(Q_FUNC_INFO, "the legend item is not in this legend");
@@ -1250,7 +1250,7 @@ void QCPLegend::clearItems()
     const QPointer<QCustomPlot> plot(mParentPlot);
     const QPointer<QCPLegend> alive(this);
     // Every row's leave path is held back, so the rewrap runs before any of their slots does.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // A legend holds rows and nothing else, so the layout's own clear is this removal once per row:
     // every row out of the legend before the first is handed over, and one free path.
     QCPLayout::clear();

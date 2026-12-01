@@ -153,7 +153,7 @@ QCPItemAnnotation::~QCPItemAnnotation() { }
 */
 void QCPItemAnnotation::setText(const QString& text)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (text == mText)
         return;
     update();
@@ -167,7 +167,7 @@ void QCPItemAnnotation::setText(const QString& text)
 */
 void QCPItemAnnotation::setTextStyle(const QCPTextStyle& textStyle)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (textStyle == mTextStyle)
         return;
     update();
@@ -181,7 +181,7 @@ void QCPItemAnnotation::setTextStyle(const QCPTextStyle& textStyle)
 */
 void QCPItemAnnotation::setConnector(const QCPConnector& connector)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (connector == mConnector)
         return;
     update();
@@ -196,7 +196,7 @@ void QCPItemAnnotation::setConnector(const QCPConnector& connector)
 */
 void QCPItemAnnotation::setPen(const QPen& pen)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (pen == mPen)
         return;
     update();
@@ -210,7 +210,7 @@ void QCPItemAnnotation::setPen(const QPen& pen)
 */
 void QCPItemAnnotation::setSelectedPen(const QPen& selectedPen)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (selectedPen == mSelectedPen)
         return;
     update();
@@ -224,7 +224,7 @@ void QCPItemAnnotation::setSelectedPen(const QPen& selectedPen)
 */
 void QCPItemAnnotation::setHead(const QCPLineEnding& head)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (head == mHead)
         return;
     update();
@@ -238,7 +238,7 @@ void QCPItemAnnotation::setHead(const QCPLineEnding& head)
 */
 void QCPItemAnnotation::setShrink(QCP::PixelLength shrink)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (shrink.px == mShrink.px || (std::isnan(shrink.px) && std::isnan(mShrink.px)))
         return;
     update();

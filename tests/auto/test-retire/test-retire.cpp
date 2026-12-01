@@ -459,7 +459,7 @@ void TestRetire::aRetiredObjectsQueuedSignalIsNotDelivered()
     bool delivered = false;
 
     {
-        const QCPEmissionScope scope(&plot);
+        const QCPEmissionScope scope;
         qcp::detail::threadEmissions().push(nullptr, graph.object(),
                                             [&delivered] { delivered = true; });
         plot.removeGraph(graph); // retired before the scope closes
@@ -582,7 +582,7 @@ void TestRetire::processEventsInsideAnOperationDoesNotFreeWhatItUses()
 
     QEventLoop loop;
     QTimer::singleShot(0, &loop, [&] {
-        const QCPEmissionScope scope(&plot);
+        const QCPEmissionScope scope;
         std::unique_ptr<QCPGraph> taken = plot.take(graph);
         qcp::detail::retire(std::move(taken), &plot);
         QCoreApplication::processEvents();
@@ -793,7 +793,7 @@ void TestRetire::aPlainDeleteInsideAnOperationIsReported()
     connect(plot.theme().get(), &QCPTheme::changed, &plot, [graph] { delete graph; });
 
     {
-        const QCPEmissionScope scope(&plot); // an operation holds the plot
+        const QCPEmissionScope scope; // an operation holds the plot
         plot.theme()->setBackground(QColor(17, 34, 51));
     }
 
@@ -819,7 +819,7 @@ void TestRetire::aPlainDeleteInADeferredSlotIsFine()
             });
 
     {
-        const QCPEmissionScope scope(&plot);
+        const QCPEmissionScope scope;
         plot.xAxis->setRange(0, 10);
         QVERIFY(!ran); // the emission waits for the scope to close
     }
@@ -858,7 +858,7 @@ void TestRetire::aCascadeOfARetiredOwnerIsNotReported()
     QVERIFY(inset.state() == qcp::HandleState::GoingAway);
 
     {
-        const QCPEmissionScope scope(&other);
+        const QCPEmissionScope scope;
         runDeferredDeletes(); // the rect's destructor runs inside another plot's operation
     }
 
@@ -1015,7 +1015,7 @@ void TestRetire::aDeleteInABeforeReplotSlotOfAReplotInsideAFlushedSlotIsReported
                          plot.replot();
                      });
     {
-        const QCPEmissionScope scope(&plot);
+        const QCPEmissionScope scope;
         plot.xAxis->setRange(0.5, 5.5);
     }
     QVERIFY(replotted);
@@ -1032,8 +1032,8 @@ void TestRetire::nestedScopesOfTwoPlotsReportTheInnerPlotsGraph()
     QCPGraph* const graph = inner.addGraph().get();
     QObject::connect(inner.theme().get(), &QCPTheme::changed, &inner, [graph] { delete graph; });
     {
-        const QCPEmissionScope outerScope(&outer);
-        const QCPEmissionScope innerScope(&inner);
+        const QCPEmissionScope outerScope;
+        const QCPEmissionScope innerScope;
         inner.theme()->setBackground(QColor(11, 22, 33));
     }
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
@@ -2596,4 +2596,207 @@ void TestRetire::aRewrapAndAMoveBetweenLayoutsStayQuiet()
     QCOMPARE(fromTheOther.count(), 1);
     QVERIFY2(test_misuse::calls.empty(), "a move was reported as misuse");
     runDeferredDeletes();
+}
+
+// An area's inset layout is a piece of the area, like a label layer, not a part the plot hands out:
+// removing it on its own is refused with one report, and the area keeps using it afterwards. What
+// the refusal must leave intact is the area's own free of it when the area goes.
+void TestRetire::anAreaInsetLayoutCannotBeRemovedOnItsOwn()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    const QCPHandle<QCPAxisRect> rect = plot.axisRect();
+    QVERIFY(rect);
+    QCPLayoutInset* const insets = rect->insetLayout();
+    QVERIFY(insets);
+    QVERIFY2(insets->elementCount() > 0, "the default inset layout no longer holds the legend");
+
+    rect->insetLayout().remove();
+
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QVERIFY2(rect->insetLayout().object() == insets,
+             "the refused removal took the area's inset layout away");
+    plot.resize(400, 300);
+    plot.replot();
+    runDeferredDeletes();
+    QVERIFY2(rect->insetLayout().object() == insets, "the inset layout went with the next replot");
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+
+    // The area still frees its own inset layout, once.
+    const QCPHandle<QCPLayoutGrid> layout = plot.plotLayout();
+    QVERIFY(layout->remove(QCPHandle<QCPLayoutElement>(rect.get())));
+    runDeferredDeletes();
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+}
+
+// A decoration a rect owns is in no layout: it leaves the plot through the shared take, and the
+// rect stops naming it before it is freed.
+void TestRetire::aLooseDecorationLeavesThroughTheSharedStep()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    const QCPHandle<QCPAxisRect> rect = plot.axisRect();
+    QVERIFY(rect);
+    rect->setTitle(QStringLiteral("gone soon"));
+    const QCPHandle<QCPTextElement> title = rect->titleElement();
+    QVERIFY(title);
+    QVERIFY2(title->parentLayerable().object() == static_cast<QCPLayerable*>(rect.get()),
+             "the title is not the rect's decoration");
+    const QPointer<QCPTextElement> alive(title.get());
+
+    title.remove();
+
+    QVERIFY2(!title, "the decoration was not removed");
+    QVERIFY2(rect->titleElement().get() == nullptr, "the rect still names a removed title");
+    runDeferredDeletes();
+    QVERIFY2(!alive, "the decoration was never freed");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+
+    // And the rect still goes with nothing of the title left behind.
+    const QCPHandle<QCPLayoutGrid> layout = plot.plotLayout();
+    QVERIFY(layout->remove(QCPHandle<QCPLayoutElement>(rect.get())));
+    runDeferredDeletes();
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// A layout nothing holds still holds elements, and taking it out clears them. A slot listening for
+// those rows is not reached: the layout that would announce them is the one being removed, so it is
+// already retired when the queue flushes. Nothing reads the layout after the take, which is what
+// makes the removal safe even for a slot that would delete the plot.
+void TestRetire::aLooseSubLayoutIsRemovedWithoutReachingItsOwnSlots()
+{
+    const test_misuse::Scoped misuse;
+    auto ownedPlot = std::make_unique<QCustomPlot>();
+    QCustomPlot* const plot = ownedPlot.get();
+    auto* const sub = new QCPLayoutGrid();
+    QVERIFY(plot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPLayoutGrid>(sub)));
+    QVERIFY(sub->addElement(0, 0, std::unique_ptr<QCPTextElement>(new QCPTextElement(plot))));
+    std::unique_ptr<QCPLayoutElement> taken
+        = plot->plotLayout()->take(QCPHandle<QCPLayoutElement>(sub));
+    QVERIFY2(taken, "the plot's layout refused to hand its sub-grid over");
+    taken.release(); // the handle below is the one removal door this test asks
+
+    bool reached = false;
+    QObject::connect(
+        sub, &QCPLayout::elementRemoved, sub,
+        [&]
+        {
+            reached = true;
+            ownedPlot.reset();
+        },
+        Qt::DirectConnection);
+
+    QCPHandle<QCPLayoutElement>(sub).remove();
+
+    QVERIFY2(ownedPlot, "a slot of the removed layout ran against the plot");
+    QVERIFY2(!reached, "the removed layout still announced the rows it took with it");
+    QCOMPARE(sub->elementCount(), 0);
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+    runDeferredDeletes();
+}
+
+// A radial axis is removed like an axis of an axis rect: it leaves its layer and drops the mouse
+// grab before anything freed it.
+void TestRetire::removingARadialAxisLeavesItsLayerAndGrab()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    plot.plotLayout()->clear();
+    const auto area = plot.add<QCPPolarArea>(0, 0);
+    QVERIFY(area);
+    const auto axis = area->radialAxis();
+    QVERIFY(axis);
+    QCPLayer* const layer = axis->layer();
+    QVERIFY(layer);
+    QVERIFY2(layer->children().contains(axis.get()), "the radial axis is not on a layer");
+    // A press that landed on the axis leaves it the plot's grabber; the removal's job is to drop
+    // that, so the state a press leaves is set directly.
+    plot.mMouseEventLayerable = axis.get();
+
+    area->removeRadialAxis(axis);
+
+    QVERIFY2(!layer->children().contains(axis.get()), "the removed radial axis stayed on its layer");
+    QVERIFY2(plot.mMouseEventLayerable == nullptr, "the removed radial axis kept the mouse grab");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+    runDeferredDeletes();
+}
+
+// The one axis removal that had no signal now has one, sent by the area.
+void TestRetire::removingARadialAxisIsAnnounced()
+{
+    QCustomPlot plot;
+    plot.plotLayout()->clear();
+    const auto area = plot.add<QCPPolarArea>(0, 0);
+    QVERIFY(area);
+    const auto axis = area->radialAxis();
+    QVERIFY(axis);
+    QCPPolarAxisRadial* const raw = axis.get();
+    // As for the other pointer signals (QCPItem*, one queue per thread): a spy needs the type.
+    qRegisterMetaType<QCPPolarAxisRadial*>("QCPPolarAxisRadial*");
+    QSignalSpy removed(area.get(), &QCPPolarArea::radialAxisRemoved);
+
+    area->removeRadialAxis(axis);
+
+    QCOMPARE(removed.count(), 1);
+    QCOMPARE(removed.front().at(0).value<QCPPolarAxisRadial*>(), raw);
+    QCOMPARE(area->radialAxisCount(), 0);
+    runDeferredDeletes();
+}
+
+// Every removal the plot performs is announced, layers included: the signal names the plot as its
+// sender, and the layer is out of the plot when it runs.
+void TestRetire::removingALayerIsAnnounced()
+{
+    QCustomPlot plot;
+    const QCPHandle<QCPLayer> layer = plot.addLayer(QStringLiteral("doomed"));
+    QVERIFY(layer);
+    QCPLayer* const raw = layer.get();
+    QSignalSpy removed(&plot, &QCustomPlot::layerRemoved);
+
+    plot.removeLayer(layer);
+
+    QCOMPARE(removed.count(), 1);
+    QCOMPARE(removed.front().at(0).value<QCPLayer*>(), raw);
+    QVERIFY2(!plot.layer(QStringLiteral("doomed")), "the announced layer is still in the plot");
+    runDeferredDeletes();
+    QCOMPARE(removed.count(), 1);
+}
+
+// A plottable group is a part the plot hands out, so its removal is announced the same way.
+void TestRetire::removingAPlottableGroupIsAnnounced()
+{
+    QCustomPlot plot;
+    const QCPHandle<QCPPlottableGroup> group = plot.addPlottableGroup(QStringLiteral("g"));
+    QVERIFY(group);
+    QCPPlottableGroup* const raw = group.get();
+    QSignalSpy removed(&plot, &QCustomPlot::plottableGroupRemoved);
+
+    plot.removePlottableGroup(group);
+
+    QCOMPARE(removed.count(), 1);
+    QCOMPARE(removed.front().at(0).value<QCPPlottableGroup*>(), raw);
+    runDeferredDeletes();
+    QCOMPARE(removed.count(), 1);
+}
+
+// The bars group the caller makes is announced too, from the plot that held it.
+void TestRetire::removingABarsGroupIsAnnounced()
+{
+    QCustomPlot plot;
+    auto* const raw = new QCPBarsGroup(&plot);
+    const QCPHandle<QCPBarsGroup> group(raw);
+    QVERIFY(group);
+    qRegisterMetaType<QCPBarsGroup*>("QCPBarsGroup*");
+    QSignalSpy removed(&plot, &QCustomPlot::barsGroupRemoved);
+
+    group.remove();
+
+    QCOMPARE(removed.count(), 1);
+    QCOMPARE(removed.front().at(0).value<QCPBarsGroup*>(), raw);
+    runDeferredDeletes();
+    QCOMPARE(removed.count(), 1);
 }

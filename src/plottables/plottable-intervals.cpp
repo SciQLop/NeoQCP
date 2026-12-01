@@ -534,7 +534,7 @@ void QCPIntervals::deselectEvent(bool* selectionStateChanged)
 */
 void QCPIntervals::emitSelectionChanged()
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     QCPPlottable::emitSelectionChanged();
     QVector<int> rows = selectedRows();
     if (rows == mNotifiedRows)
@@ -950,7 +950,7 @@ void QCPIntervals::drawPreview(QCPPainter* painter) const
 
 void QCPIntervals::setEditable(bool editable)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (editable == mEditable)
         return;
     update();
@@ -961,7 +961,7 @@ void QCPIntervals::setEditable(bool editable)
 }
 
 void QCPIntervals::setEditModes(EditModes modes) {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mEditModes == modes)
         return;
     update();
@@ -983,7 +983,7 @@ void QCPIntervals::setStackMode(StackMode mode)
     if (mStack == mode)
         return;
     // Outlives the batch: the lane layout's signal and this one are delivered together.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     update();
     const QCPLaneLayout::Batch lanesChangedLast(mLayout);
     mStack = mode;
@@ -1344,7 +1344,7 @@ QColor QCPIntervals::fillColor(int category) const
 
 void QCPIntervals::setForbidOverlap(bool forbid)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (forbid == mForbid)
         return;
     mForbid = forbid;
@@ -1353,7 +1353,7 @@ void QCPIntervals::setForbidOverlap(bool forbid)
 
 void QCPIntervals::setStyle(Style style)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mStyle == style)
         return;
     update(); // it marks the label layer too

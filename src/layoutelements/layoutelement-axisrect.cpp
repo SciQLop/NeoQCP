@@ -263,7 +263,7 @@ QCPAxisRect::~QCPAxisRect()
     // Out of its layout; a slot the scope below runs may delete the plot, which would delete this
     // rect a second time.
     leaveLayoutOf(this);
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // A rect deleted mid-gesture, by delete or deleteLater(), gives the plot its antialiasing back
     // here: it left no plot behind it to do that.
     restoreGestureAntialiasing();
@@ -736,7 +736,7 @@ qcp::HandleFor<QCPAxis> QCPAxisRect::addAxis(QCPAxis::AxisType type)
     if (beingDestroyed(mParentPlot))
         return { };
     QCPAxis* newAxis = new QCPAxis(this, type);
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (!mAxes[type].isEmpty()) // multiple axes on one side, add half-bar axis ending to additional
                                 // axes with offset
     {
@@ -1115,7 +1115,7 @@ void QCPAxisRect::setFrame(QCPFrameOptions options)
     if (beingDestroyed(mParentPlot))
         return;
     // Four axes get a dozen setters: their signals wait for the scope, a slot may delete one.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     QCPAxis *xAxis, *yAxis, *xAxis2, *yAxis2;
     if (axisCount(QCPAxis::atBottom) == 0)
         xAxis = addAxis(QCPAxis::atBottom);
@@ -1551,7 +1551,7 @@ QCPAxisRectOps<QCPAxisRect> QCPAxisRect::addInset(const QRectF& axisRatio)
     QCP_CHECK_OR_RETURN(finite && axisRatio.width() > 0 && axisRatio.height() > 0,
                         "an inset needs a ratio rect of positive, finite size",
                         QCPAxisRectOps<QCPAxisRect> { });
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     QCPAxisRect* inset = mParentPlot->createAxisRect();
     if (!inset->makeOwnLayers(this))
     {

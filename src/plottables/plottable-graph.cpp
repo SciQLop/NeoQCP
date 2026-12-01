@@ -368,7 +368,7 @@ void QCPGraph::installSource(std::shared_ptr<QCPMultiDataSource> source)
 {
     // Dropping the colour scale signals colorScaleChanged: deliver it once this graph is done,
     // so a slot may delete it.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // Keep the displayed geometry (and its GPU translation) alive while the
     // replacement is prepared; the plot commits it in one debounced swap.
     const bool canDefer = mDeferredDataSwap && source && mDataSource && hasRenderedRange()
@@ -620,7 +620,7 @@ void QCPGraph::setDeferredDataSwap(bool enabled)
 {
     if (enabled == mDeferredDataSwap)
         return;
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     mDeferredDataSwap = enabled;
     const QPointer<QCPGraph> alive(this);
     if (!enabled && mPendingSource && !commitPendingData())
@@ -726,7 +726,7 @@ bool QCPGraph::commitPendingData()
     if (!mPendingSource || !mPendingReady)
         return false;
     // A busyChanged or colorScaleChanged slot may delete this graph mid-commit.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     mDataSource = std::move(mPendingSource);
     mDataSource->setGapThreshold(mGapThreshold);
     mL1Cache = std::move(mPendingL1);
@@ -805,7 +805,7 @@ const QCPMultiDataSource* QCPGraph::drawnDataSourceRaw() const
 void QCPGraph::dataChanged()
 {
     // The colour size rule may drop the scale and signal: deliver once this graph is done.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // A mutated displayed source supersedes whatever replacement was staged:
     // stage it like any other new data so the on-screen geometry stays put.
     if (mPendingSource)
@@ -1079,7 +1079,7 @@ void QCPGraph::setComponentErrorBars(int value, int lower, int upper, double cap
                         "an error bar needs three different columns");
     // Hiding a bound signals componentVisibilityChanged: deliver it once this graph is done, so a
     // slot may delete it.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     clearComponentErrorBars(value);
     mErrorBars.append({ value, lower, upper, std::move(pen), capWidthPx });
     hideErrorBound(lower);
@@ -1094,7 +1094,7 @@ void QCPGraph::clearComponentErrorBars(int value)
         return;
     // Showing a bound again signals componentVisibilityChanged: deliver it once this graph is
     // done, so a slot may delete it.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     mErrorBars.erase(std::remove_if(mErrorBars.begin(), mErrorBars.end(),
                                     [value](const ErrorBars& e) { return e.value == value; }),
                      mErrorBars.end());
@@ -1140,7 +1140,7 @@ void QCPGraph::doSetSystemRaw(QCPCoordinateSystem* system)
                             "colour values on a non-rect area need an explicit colour scale");
     }
     // The base's signals wait for the colour scale join below: a slot may delete this graph.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     QCPColorMapped::doSetSystemRaw(system);
     // I6: colour values join the colour scale of the area they are on. A move inside one plot is
     // not an adoption, so the join has to be redone here; an explicit scale is the user's and stays.
@@ -1190,7 +1190,7 @@ void QCPGraph::setColorValues(std::vector<double> values)
 
 void QCPGraph::setAdaptiveSampling(bool enabled)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mAdaptiveSampling == enabled)
         return;
     update();
@@ -1201,7 +1201,7 @@ void QCPGraph::setAdaptiveSampling(bool enabled)
 
 void QCPGraph::setGapThreshold(double threshold)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mGapThreshold == threshold)
         return;
     update();

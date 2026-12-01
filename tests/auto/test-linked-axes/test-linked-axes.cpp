@@ -102,7 +102,7 @@ void TestLinkedAxes::writeBackSettles()
     connect(plot.xAxis, &QCPAxis::rangeChanged, &plot, [&sourceSignals] { ++sourceSignals; });
 
     {
-        const QCPEmissionScope scope(&plot);
+        const QCPEmissionScope scope;
         plot.xAxis2->setRange(1, 2);
     }
     QCOMPARE(sourceSignals, 1);

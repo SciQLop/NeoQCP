@@ -1220,7 +1220,7 @@ void TestQCPLayout::aSlotThatDeletesDuringALayoutHandOverIsSafe()
     graph->setData({0.0, 1.0}, {0.0, 1.0});
     QObject::connect(graph, &QCPPlottable::selectionChanged, plot, openDoor,
                      Qt::SingleShotConnection);
-    const QCPEmissionScope scope(plot); // the flush the door runs in
+    const QCPEmissionScope scope; // the flush the door runs in
     graph->setSelection(QCPDataSelection(QCPDataRange(0, 1)));
   }
   else
@@ -1458,7 +1458,7 @@ void TestQCPLayout::aPlotScopeInsideAPlotlessScopeDoesNotFlushEarly()
 
   std::unique_ptr<QCPLayoutElement> taken;
   {
-    const QCPEmissionScope outer(nullptr); // the plotless scope a caller opened
+    const QCPEmissionScope outer; // the plotless scope a caller opened
     taken = plot->plotLayout()->take(QCPHandle<QCPLayoutElement>(rect));
     QVERIFY(taken);
     QVERIFY2(!deleted, "a plot scope inside a plotless scope flushed the plot's emissions early");

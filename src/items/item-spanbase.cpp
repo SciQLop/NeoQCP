@@ -49,7 +49,7 @@ bool QCPSpanItem::refusesAPixelOffset(const QCPItemPosition* edge) const
 
 void QCPSpanItem::setBrush(const QBrush& brush)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (brush == mBrush)
         return;
     update();
@@ -59,7 +59,7 @@ void QCPSpanItem::setBrush(const QBrush& brush)
 
 void QCPSpanItem::setSelectedBrush(const QBrush& brush)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (brush == mSelectedBrush)
         return;
     update();
@@ -69,7 +69,7 @@ void QCPSpanItem::setSelectedBrush(const QBrush& brush)
 
 void QCPSpanItem::setBorderPen(const QPen& pen)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (pen == mBorderPen)
         return;
     update();
@@ -79,7 +79,7 @@ void QCPSpanItem::setBorderPen(const QPen& pen)
 
 void QCPSpanItem::setSelectedBorderPen(const QPen& pen)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (pen == mSelectedBorderPen)
         return;
     update();
@@ -89,7 +89,7 @@ void QCPSpanItem::setSelectedBorderPen(const QPen& pen)
 
 void QCPSpanItem::setMovable(bool movable)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (movable == mMovable)
         return;
     mMovable = movable;

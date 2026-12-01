@@ -90,7 +90,7 @@ void QCPAxisBase::detachLinks()
         // Their systems' changed() is deferred past the loop: a slot may delete one of them.
         std::optional<QCPEmissionScope> scope;
         if (defersEmissions())
-            scope.emplace(mParentPlot);
+            scope.emplace();
         for (const QPointer<QCPAxisBase>& user : users)
             if (user)
             {
@@ -140,7 +140,7 @@ void QCPAxisBase::applyScale(const QCPScale& scale)
 {
     std::optional<QCPEmissionScope> scope;
     if (defersEmissions())
-        scope.emplace(mParentPlot);
+        scope.emplace();
     const bool changes = mScale != scale;
     if (changes && !scaleWillChange(scale))
         return;
@@ -318,7 +318,7 @@ void QCPAxisBase::setRangeReversed(bool reversed)
     // delete this axis and the linked axes are still to be told.
     std::optional<QCPEmissionScope> scope;
     if (defersEmissions())
-        scope.emplace(mParentPlot);
+        scope.emplace();
     notifyMappingChanged();
     markAppearanceDirty();
     // No signal carries a reversal, so the linked axes are told here.
@@ -828,7 +828,7 @@ void QCPAxisBase::linkTo(const QCPHandle<QCPAxisBase>& sourceHandle, QCPAxisFunc
     }
     // Every signal of the link (the re-pointed followers' and this axis' scale and range) waits for
     // the end of the call: a slot may delete this axis or the source.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mLink)
         unlink();
     auto link = std::make_shared<QCPAxisLink>();
@@ -895,7 +895,7 @@ void QCPAxisBase::refreshFromLink()
     // Both signals wait for the scope: a rangeChanged slot may delete this axis.
     std::optional<QCPEmissionScope> scope;
     if (reversalChanged)
-        scope.emplace(mParentPlot);
+        scope.emplace();
     mRangeReversed = reversed;
     if (reversalChanged)
         markAppearanceDirty();
@@ -931,7 +931,7 @@ void QCPAxisBase::rangeDidChange(const QCPRange& oldRange)
     // this call, as its slots may delete this axis, and the layers are still to be dirtied.
     std::optional<QCPEmissionScope> scope;
     if (defersEmissions())
-        scope.emplace(mParentPlot);
+        scope.emplace();
     notifyMappingChanged();
     // Before the signal: a slot that reads a linked axis sees the range it was told about.
     refreshLinkedAxes();
@@ -1001,7 +1001,7 @@ void QCPAxisBase::commitRange(const QCPRange& range, bool byTheUser)
     QCP_CHECK_OR_RETURN(source, "the source of the link is gone", );
     std::optional<QCPEmissionScope> scope;
     if (defersEmissions())
-        scope.emplace(mParentPlot);
+        scope.emplace();
     // Without a scope the source's rangeChanged runs inside this call, and its slot may delete us.
     const QPointer<QCPAxisBase> alive(this);
     source->commitRange(sourceRange, byTheUser);
@@ -1022,7 +1022,7 @@ void QCPAxisBase::unlink()
     mLinked = false;
     std::optional<QCPEmissionScope> scope;
     if (defersEmissions())
-        scope.emplace(mParentPlot);
+        scope.emplace();
     notifyMappingChanged();
     markAppearanceDirty();
 }

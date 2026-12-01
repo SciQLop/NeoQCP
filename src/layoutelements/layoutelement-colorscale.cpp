@@ -307,7 +307,7 @@ void QCPColorScale::setType(QCPAxis::AxisType type)
     {
         // The type moves rangeDrag, rangeZoom and the axis the label lives on: every signal waits
         // for the scope, so a slot that deletes the scale runs after the last is queued.
-        QCPEmissionScope scope(mParentPlot);
+        QCPEmissionScope scope;
         const bool drag = mColorAxis && rangeDrag(), zoom = mColorAxis && rangeZoom();
         update();
         mType = type;
@@ -380,7 +380,7 @@ void QCPColorScale::setDataRange(const QCPRange& dataRange)
 {
     if (mDataRange.lower != dataRange.lower || mDataRange.upper != dataRange.upper)
     {
-        const QCPEmissionScope scope(mParentPlot);
+        const QCPEmissionScope scope;
         mDataRange = dataRange;
         if (mColorAxis)
             mColorAxis.get()->setRange(mDataRange); // emits the axis rangeChanged too
@@ -421,7 +421,7 @@ void QCPColorScale::setDataScale(const QCPScale& scale)
 {
     if (mDataScale != scale)
     {
-        const QCPEmissionScope scope(mParentPlot);
+        const QCPEmissionScope scope;
         update();
         mDataScale = scale;
         // An axis already on this scale keeps its ticker: setScale would install a fresh default one.
@@ -453,7 +453,7 @@ void QCPColorScale::setGradient(const QCPColorGradient& gradient)
 {
     if (mGradient != gradient)
     {
-        const QCPEmissionScope scope(mParentPlot);
+        const QCPEmissionScope scope;
         update();
         if (mColorAxis)
             mColorAxis.get()->update(); // the axis draws the tick labels beside the bar
@@ -523,7 +523,7 @@ void QCPColorScale::setRangeDrag(bool enabled)
     if (enabled == rangeDrag())
         return;
     // The inner rect's signal and ours wait for the scope: a slot may delete the scale.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
 
     if (enabled)
     {
@@ -552,7 +552,7 @@ void QCPColorScale::setRangeZoom(bool enabled)
     if (enabled == rangeZoom())
         return;
     // The inner rect's signal and ours wait for the scope: a slot may delete the scale.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
 
     if (enabled)
     {

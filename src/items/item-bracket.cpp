@@ -111,7 +111,7 @@ QCPItemBracket::~QCPItemBracket() { }
 */
 void QCPItemBracket::setPen(const QPen& pen)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (pen == mPen)
         return;
     update();
@@ -126,7 +126,7 @@ void QCPItemBracket::setPen(const QPen& pen)
 */
 void QCPItemBracket::setSelectedPen(const QPen& pen)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (pen == mSelectedPen)
         return;
     update();
@@ -144,7 +144,7 @@ void QCPItemBracket::setSelectedPen(const QPen& pen)
 */
 void QCPItemBracket::setLength(double length)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (length == mLength)
         return;
     update();
@@ -159,7 +159,7 @@ void QCPItemBracket::setLength(double length)
 */
 void QCPItemBracket::setStyle(QCPItemBracket::BracketStyle style)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (style == mStyle)
         return;
     update();

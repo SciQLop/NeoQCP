@@ -794,7 +794,7 @@ bool QCPLayout::removeAt(int index)
     // The scope is the plot's, as in clear() and takeAt(): the release, the leave path and the free
     // are one operation, and a slot any of them runs is delivered when it is over: the queue is the
     // thread's one, whether or not this layout has a plot.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     QCPLayoutElement* const element = elementAtRaw(index);
     if (!element || !release(element))
         return false;
@@ -806,10 +806,10 @@ bool QCPLayout::removeAt(int index)
   Removes and deletes the provided \a element. Returns true on success. If \a element is not in the
   layout, returns false.
 
-  This function internally uses \ref takeAt to remove the element from the layout and then deletes
-  the element. Note that some layouts don't remove the respective cell right away but leave an
-  empty cell after successful removal of the layout element. To collapse empty cells, use \ref
-  simplify.
+  This function goes through \ref removeAt and \ref retireElement: the element leaves the layout at
+  once and is freed when the event loop gets to it, as every removal of the plot is. Note that some
+  layouts don't remove the respective cell right away but leave an empty cell after successful
+  removal of the layout element. To collapse empty cells, use \ref simplify.
 
   \see removeAt, take
 */
@@ -844,7 +844,7 @@ void QCPLayout::clear()
     forgetGonePlot();
     const QPointer<QCustomPlot> plot(mParentPlot);
     const QPointer<QCPLayout> alive(this);
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // Newest first, as the per-index loop this replaces: a slot sees the elements in the order it
     // used to, and a layout made first outlives the ones made after it.
     QList<QPointer<QCPLayoutElement>> elements;
@@ -1084,7 +1084,7 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
     // The plot's scope covers the release as well as the hand-over: a legend's elementLeft() reaches
     // selectionChanged, and a slot there may delete the plot or the element a release just gave back
     // to the plot. Held until this returns, it finds the element already handed over.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     QCPLayoutElement* const element = elementAtRaw(index);
     if (!element || !release(element))
         return nullptr;
@@ -1148,6 +1148,9 @@ void QCPLayout::retireElement(QCPLayoutElement* element)
   Takes \a element out of the layout that holds it, on its way into this one: the one door every
   insertion path uses. The scope of the insertion is still open around it, so nothing the previous
   layout's leave path emits is delivered before the caller has put \a element in its cell.
+
+  It forwards to the layout's own leave and stays as the one name every insertion calls: the lint's
+  insertion-funnel rule uses it as that marker.
 */
 void QCPLayout::leavePreviousLayout(QCPLayoutElement* element)
 {
@@ -1659,7 +1662,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::placeElement(int row, int column,
                                                         QCPLayoutElement* element)
 {
     // Growing the grid signals its stretch factors: the slots run once the element is in.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     leavePreviousLayout(element);
     expandTo(row + 1, column + 1);
     mElements[row][column] = element;
@@ -1914,7 +1917,7 @@ void QCPLayoutGrid::setFillOrder(FillOrder order, bool rearrange)
     if (order == mFillOrder && !rearrange)
         return;
     // Rearranging moves elements and may reshape the grid: every signal waits for the scope.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     const bool moved = order != mFillOrder;
     markLayoutAppearanceDirty();
     const QList<double> columns = mColumnStretchFactors, rows = mRowStretchFactors;
@@ -2261,7 +2264,7 @@ void QCPLayoutGrid::stretchFactorsMoved(const QList<double>& columns, const QLis
     const bool rowsMoved = rows != mRowStretchFactors;
     if (!columnsMoved && !rowsMoved)
         return;
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (columnsMoved)
         qcpEmit(this, mParentPlot, &QCPLayoutGrid::columnStretchFactorsChanged,
                 mColumnStretchFactors);
@@ -2725,7 +2728,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
     element.release(); // the layout owns it from here, before any slot can delete it
     // The scope covers the move and the adoption: the leave path and the layer change emit, and a
     // slot there may delete this inset, the element or the plot.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     leavePreviousLayout(added);
     mElements.append(added);
     mInsetPlacement.append(ipBorderAligned);
@@ -2772,7 +2775,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
         QCP_CHECK_OR_RETURN(false, refusal, refuse({}));
     element.release(); // the layout owns it from here, before any slot can delete it
     // See the alignment form above: the scope covers the move and the adoption.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     leavePreviousLayout(added);
     mElements.append(added);
     mInsetPlacement.append(ipFree);
@@ -2800,7 +2803,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(
         return {};
     // The scope covers the move: the element's leave path and its adoption emit, and a slot there
     // must not run before the element is in this inset's lists.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     leavePreviousLayout(moved);
     mElements.append(moved);
     mInsetPlacement.append(ipBorderAligned);
@@ -2827,7 +2830,7 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(const QCPHandle<QCPLayout
     if (!moved)
         return {};
     // See the alignment form above: the scope covers the move.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     leavePreviousLayout(moved);
     mElements.append(moved);
     mInsetPlacement.append(ipFree);

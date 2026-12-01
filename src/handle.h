@@ -374,9 +374,9 @@ public:
             qcp::detail::removeObject(*object);
     }
 
-    // One rule per spelling. Liveness: operator bool, get(), operator T*, this comparison and the
-    // nullptr ones below, which all answer "names a live T". Identity: object(), names() and
-    // operator==(U*), below, which answer "names that object", retired included.
+    // One rule per spelling. Liveness: operator bool, get(), operator T* and the nullptr comparisons
+    // below, which all answer "names a live T". Identity: object(), names(), operator==(U*) and the
+    // handle comparison below, which answer "names that object", retired included.
     // A key for the object it was made for, and one while that object is on its way out or gone: the
     // stored address, plus whether both handles still have their object. The second half is what
     // keeps a freed key from matching a live handle to a new object at the reused address, while

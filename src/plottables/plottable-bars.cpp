@@ -145,9 +145,13 @@ QCPBarsGroup::~QCPBarsGroup()
 std::unique_ptr<QCPBarsGroup> QCPBarsGroup::takeGroup()
 {
     qcp::detail::markRetired(*this);
+    // Held before the take drops it: the plot announces the removal, as it does for every part.
+    const QPointer<QCustomPlot> plot(mParentPlot);
     setParent(nullptr);
     mParentPlot = nullptr;
     clear();
+    if (plot && !qcp::detail::goingAway(plot.data()))
+        qcpEmit(plot.data(), plot.data(), &QCustomPlot::barsGroupRemoved, this);
     return std::unique_ptr<QCPBarsGroup>(this);
 }
 
@@ -160,7 +164,7 @@ std::unique_ptr<QCPBarsGroup> QCPBarsGroup::takeGroup()
 */
 void QCPBarsGroup::setSpacingType(SpacingType spacingType)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mSpacingType == spacingType)
         return;
     for (QCPBars* bar : bars())
@@ -178,7 +182,7 @@ void QCPBarsGroup::setSpacingType(SpacingType spacingType)
 */
 void QCPBarsGroup::setSpacing(double spacing)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mSpacing == spacing)
         return;
     for (QCPBars* bar : bars())
@@ -230,7 +234,7 @@ QCPBarsOps<QCPBars> QCPBarsGroup::bars(int index) const
 void QCPBarsGroup::clear()
 {
     // Every member's barsGroupChanged waits for the loop: a slot may delete a member or the group.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // Guarded: a slot may delete another member, or the plot, whose signals are then dropped.
     const QList<QPointer<QCPBars>> oldBars(mBars.cbegin(), mBars.cend());
     for (const QPointer<QCPBars>& bars : oldBars)
@@ -272,7 +276,7 @@ void QCPBarsGroup::insert(int i, const QCPHandle<QCPBars>& bars)
         return;
 
     // barsGroupChanged waits for the scope: its slot may delete the bars or this group.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // first append to bars list normally:
     if (!mBars.contains(target))
     {
@@ -700,7 +704,7 @@ void QCPBars::setData(const QVector<double>& keys, const QVector<double>& values
 */
 void QCPBars::setWidth(double width)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mWidth == width)
         return;
     update();
@@ -719,7 +723,7 @@ void QCPBars::setWidth(double width)
 */
 void QCPBars::setWidthType(QCPBars::WidthType widthType)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mWidthType == widthType)
         return;
     update();
@@ -736,7 +740,7 @@ void QCPBars::setWidthType(QCPBars::WidthType widthType)
 */
 void QCPBars::setBarsGroup(const QCPHandle<QCPBarsGroup>& barsGroup)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     const auto read = barsGroup.read(nullptr, "the bars group handle is dead");
     if (read.refused())
         return;
@@ -787,7 +791,7 @@ void QCPBars::setBarsGroup(const QCPHandle<QCPBarsGroup>& barsGroup)
 */
 void QCPBars::setBaseValue(double baseValue)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mBaseValue == baseValue)
         return;
     update();
@@ -802,7 +806,7 @@ void QCPBars::setBaseValue(double baseValue)
 */
 void QCPBars::setStackingGap(double pixels)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mStackingGap == pixels)
         return;
     update();

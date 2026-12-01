@@ -1173,7 +1173,7 @@ void TestItemRecording::updateEmitsChanged()
     item->update();
     QCOMPARE(spy.count(), 2);
     {
-        const QCPEmissionScope scope(&plot);
+        const QCPEmissionScope scope;
         item->update();
         QCOMPARE(spy.count(), 2);
     }

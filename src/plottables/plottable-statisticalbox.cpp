@@ -344,7 +344,7 @@ void QCPStatisticalBox::setData(const QVector<double>& keys, const QVector<doubl
 */
 void QCPStatisticalBox::setWidth(double width)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mWidth == width)
         return;
     update();
@@ -362,7 +362,7 @@ void QCPStatisticalBox::setWidth(double width)
 */
 void QCPStatisticalBox::setWhiskerWidth(double width)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mWhiskerWidth == width)
         return;
     update();
@@ -383,7 +383,7 @@ void QCPStatisticalBox::setWhiskerWidth(double width)
 */
 void QCPStatisticalBox::setWhiskerPen(const QPen& pen)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mWhiskerPen == pen)
         return;
     update();
@@ -402,7 +402,7 @@ void QCPStatisticalBox::setWhiskerPen(const QPen& pen)
 */
 void QCPStatisticalBox::setWhiskerBarPen(const QPen& pen)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mWhiskerBarPen == pen)
         return;
     update();
@@ -418,7 +418,7 @@ void QCPStatisticalBox::setWhiskerBarPen(const QPen& pen)
 */
 void QCPStatisticalBox::setWhiskerAntialiased(bool enabled)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mWhiskerAntialiased == enabled)
         return;
     update();
@@ -431,7 +431,7 @@ void QCPStatisticalBox::setWhiskerAntialiased(bool enabled)
 */
 void QCPStatisticalBox::setMedianPen(const QPen& pen)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mMedianPen == pen)
         return;
     update();
@@ -448,7 +448,7 @@ void QCPStatisticalBox::setMedianPen(const QPen& pen)
 */
 void QCPStatisticalBox::setOutlierStyle(const QCPScatterStyle& style)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (style == mOutlierStyle)
         return;
     update();

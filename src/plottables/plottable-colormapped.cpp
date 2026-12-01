@@ -156,7 +156,7 @@ void QCPColorMapped::applyDataScale(const QCPScale& scale)
     colorMappingChanged();
     if (!alive)
         return;
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     qcpEmitCurrent(this, mParentPlot, &QCPColorMapped::dataScaleChanged,
                    [this] { return mDataScale; });
     if (mDataScale.isLog())
@@ -175,7 +175,7 @@ void QCPColorMapped::applyGradient(const QCPColorGradient& gradient)
 void QCPColorMapped::doSetSystemRaw(QCPCoordinateSystem* system)
 {
     // The system's signals wait for the join below: a slot may delete this plottable.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     const bool follows = mScaleChoice == ScaleChoice::Rect && namedColorScale();
     QCPPlottable::doSetSystemRaw(system);
     if (!follows || !system || mSystem != system)

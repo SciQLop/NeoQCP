@@ -887,7 +887,7 @@ void QCPColorMap::setData(const QCPColorMapData& data)
 */
 void QCPColorMap::setInterpolate(bool enabled)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (enabled == mInterpolate)
         return;
     update();
@@ -909,7 +909,7 @@ void QCPColorMap::setInterpolate(bool enabled)
 */
 void QCPColorMap::setTightBoundary(bool enabled)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mTightBoundary == enabled)
         return;
     update();

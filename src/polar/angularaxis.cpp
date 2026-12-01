@@ -499,7 +499,7 @@ void QCPPolarAxisAngular::setAngle(double degrees)
     if (degrees == mAngle)
         return;
     // The area's systems signal the new frame: a slot there may delete the axis.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     markAppearanceDirty();
     mAngle = degrees;
     mAngleRad = mAngle / 180.0 * M_PI;
@@ -739,7 +739,7 @@ void QCPPolarAxisAngular::setNumberPrecision(int precision)
 void QCPPolarAxisAngular::setTickLength(int inside, int outside)
 {
     // Both signals wait for the scope: a slot of the first may delete the axis.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     setTickLengthIn(inside);
     setTickLengthOut(outside);
 }
@@ -807,7 +807,7 @@ void QCPPolarAxisAngular::setSubTicks(bool show)
 void QCPPolarAxisAngular::setSubTickLength(int inside, int outside)
 {
     // Both signals wait for the scope: a slot of the first may delete the axis.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     setSubTickLengthIn(inside);
     setSubTickLengthOut(outside);
 }

@@ -83,8 +83,13 @@ QCPPlottableGroup::~QCPPlottableGroup()
 std::unique_ptr<QCPPlottableGroup> QCPPlottableGroup::takeGroup()
 {
     qcp::detail::markRetired(*this);
+    // Held before the leave path clears it: the removal is announced by the plot, like every other,
+    // and the take's scope keeps that plot alive for the emission below.
+    const QPointer<QCustomPlot> plot(mParentPlot);
     setParent(nullptr);
     leaveThePlot();
+    if (plot && !qcp::detail::goingAway(plot.data()))
+        qcpEmit(plot.data(), plot.data(), &QCustomPlot::plottableGroupRemoved, this);
     return std::unique_ptr<QCPPlottableGroup>(this);
 }
 
@@ -118,7 +123,7 @@ void QCPPlottableGroup::leaveThePlot()
 
 void QCPPlottableGroup::setName(const QString& name)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (name == mName)
         return;
     markRowDirty(); // the only surface a group draws: its legend row
@@ -195,7 +200,7 @@ void QCPPlottableGroup::addMember(const QCPHandle<QCPPlottable>& member)
     updateLegendRow();
 
     // Two groups are told, and a slot may delete either: deliver at the outermost call.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (previous)
     {
         previous->updateLegendRow();
@@ -225,7 +230,7 @@ void QCPPlottableGroup::removeMember(const QCPHandle<QCPPlottable>& member)
 */
 void QCPPlottableGroup::memberLeft()
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     updateLegendRow();
     qcpEmit(this, mParentPlot, &QCPPlottableGroup::membersChanged);
     noteVisibility();
@@ -255,7 +260,7 @@ void QCPPlottableGroup::setVisible(bool visible)
 {
     // The members' signals, and this group's relayed from them, wait for the loop: a slot may
     // delete a member, this group or the plot.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     markRowDirty();
     for (QCPPlottable* member : membersRaw())
         setShown(member, visible);

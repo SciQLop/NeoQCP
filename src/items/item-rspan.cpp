@@ -63,7 +63,7 @@ QCPRange QCPItemRSpan::valueRange() const
 
 void QCPItemRSpan::setKeyRange(const QCPRange& range)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (keyRange() == range)
         return;
     update();
@@ -79,7 +79,7 @@ void QCPItemRSpan::setKeyRange(const QCPRange& range)
 
 void QCPItemRSpan::setValueRange(const QCPRange& range)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (valueRange() == range)
         return;
     update();
@@ -95,7 +95,7 @@ void QCPItemRSpan::setValueRange(const QCPRange& range)
 
 void QCPItemRSpan::positionMoved(const QCPItemPosition* position, QPointF before)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mEdgesQuiet)
         return;
     const QPointF now = position->coords();
@@ -298,7 +298,7 @@ void QCPItemRSpan::emitDraggedRanges()
 {
     const bool keyMoved = mDragPart == hpLeft || mDragPart == hpRight || mDragPart == hpFill;
     const bool valueMoved = mDragPart == hpTop || mDragPart == hpBottom || mDragPart == hpFill;
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (keyMoved)
         qcpEmit(this, mParentPlot, &QCPItemRSpan::keyRangeChanged, keyRange());
     if (valueMoved)

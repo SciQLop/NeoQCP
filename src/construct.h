@@ -184,7 +184,7 @@ qcp::HandleFor<T> QCPAxisRect::add(const QCPHandle<QCPAxis>& keyHandle,
     if (!system)
         return Handle { };
     // The caller's slots run once the handle exists, not before it: the plottable is whole here.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     auto created = std::make_unique<T>(std::forward<Args>(args)...);
     if (!mParentPlot->adoptPlottable(created.get(), system, this))
         return Handle { };
@@ -207,7 +207,7 @@ qcp::HandleFor<T> QCPAxisRect::add(Args&&... args)
     QCP_CHECK_OR_RETURN(mParentPlot, "an item needs a plot to join", Handle { });
     // A slot of the item's own (a layerChanged, say) may delete it: deliver those signals once the
     // handle exists, as the plottable form does.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     auto created = std::make_unique<T>(std::forward<Args>(args)...);
     // adopt() reports the refusal itself: one report per refused item, not two.
     if (!mParentPlot->adopt(created.get(), this))
@@ -248,7 +248,7 @@ qcp::HandleFor<T> QCPPolarArea::add(std::unique_ptr<T> plottable)
     if (!system)
         return Handle { };
     // The frame is the gate: a system that refuses this plottable's capabilities reports once.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     T* object = plottable.get();
     if (!mParentPlot->adoptPlottable(object, system, this))
         return Handle { };

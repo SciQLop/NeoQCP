@@ -268,7 +268,7 @@ void QCPHistogram::setBins(int bins)
     if (bins == mBins)
         return;
     // The rebinning may signal busyChanged: a slot may delete this histogram.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     update();
     mBins = bins;
     refreshBinning();
@@ -292,7 +292,7 @@ void QCPHistogram::setNormalization(QCP::HistogramNormalization norm)
     if (norm == mNormalization)
         return;
     // The rebinning may signal busyChanged: a slot may delete this histogram.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     update();
     mNormalization = norm;
     refreshBinning();
@@ -301,7 +301,7 @@ void QCPHistogram::setNormalization(QCP::HistogramNormalization norm)
 
 void QCPHistogram::setStyle(Style style)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (style == mStyle)
         return;
     mStyle = style;
@@ -311,7 +311,7 @@ void QCPHistogram::setStyle(Style style)
 
 void QCPHistogram::setColumnColors(const QList<QColor>& colors)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (colors == mColors)
         return;
     mColors = colors;
@@ -349,7 +349,7 @@ void QCPHistogram::takeResult(std::shared_ptr<Histogram1D> result)
     storeResult(std::move(result));
     requestReplot();
     // A slot may delete this histogram: deliver at the outermost call.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     qcpEmit(this, mParentPlot, &QCPHistogram::histogramReady);
 }
 

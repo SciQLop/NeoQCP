@@ -61,6 +61,7 @@ class QCPAxisRect;
 class QCPGraph;
 class QCPLegend;
 class QCPLegendItem;
+class QCPBarsGroup;
 class QCPPlottableGroup;
 class QRhi;
 class QRhiCommandBuffer;
@@ -667,6 +668,15 @@ signals:
     void plottableRemoved(QCPPlottable* plottable);
     //! Announces that \a item has left this plot: the contract is plottableRemoved's.
     void itemRemoved(QCPItem* item);
+    //! Announces that \a layer has left this plot: the contract is plottableRemoved's. Its
+    //! children have left it by the time a direct slot runs.
+    void layerRemoved(QCPLayer* layer);
+    //! Announces that \a group has left this plot: the contract is plottableRemoved's. Its members
+    //! have been ungrouped by the time a direct slot runs.
+    void plottableGroupRemoved(QCPPlottableGroup* group);
+    //! Announces that \a group has left this plot: the contract is plottableRemoved's. The bars it
+    //! grouped have left it by the time a direct slot runs.
+    void barsGroupRemoved(QCPBarsGroup* group);
 
 private:
     template <typename T>
@@ -1198,7 +1208,7 @@ qcp::HandleFor<T> QCustomPlot::add(std::unique_ptr<T> object)
     QCP_CHECK_OR_RETURN(object, "the pointer is empty", Handle { });
     // Joining signals (its layer, the legend's rows): they wait until the object is dirtied, as a
     // slot may delete it or the plot.
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     // An item lands in the plot's axis rect; a plottable resolves its system in its own adopt().
     const bool joined = [&]
     {

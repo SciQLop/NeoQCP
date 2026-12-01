@@ -90,6 +90,14 @@ private slots:
     void aLayoutTakeAnnouncesTheElement();
     void aLegendAnnouncesEachRowItRemoves();
     void aRewrapAndAMoveBetweenLayoutsStayQuiet();
+    void anAreaInsetLayoutCannotBeRemovedOnItsOwn();
+    void aLooseDecorationLeavesThroughTheSharedStep();
+    void aLooseSubLayoutIsRemovedWithoutReachingItsOwnSlots();
+    void removingARadialAxisLeavesItsLayerAndGrab();
+    void removingARadialAxisIsAnnounced();
+    void removingALayerIsAnnounced();
+    void removingAPlottableGroupIsAnnounced();
+    void removingABarsGroupIsAnnounced();
 };
 
 #endif // NEOQCP_TEST_RETIRE_H

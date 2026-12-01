@@ -312,7 +312,7 @@ void writeMaybeDeferred(QCustomPlot* plot, QObject* object, const char* name,
 {
     if (!deferred)
         return write(object, name, value);
-    QCPEmissionScope scope(plot);
+    QCPEmissionScope scope;
     write(object, name, value);
 }
 
@@ -354,7 +354,7 @@ void TestMetaSurface::spikeSignalIsDeferredAndFiresOnce()
     QSignalSpy spy(target, metaProperty(target, c.property).notifySignal());
     QVERIFY(spy.isValid());
     {
-        QCPEmissionScope scope(plot.get());
+        QCPEmissionScope scope;
         write(target, c.property, c.other);
         QCOMPARE(spy.count(), 0);
     }
@@ -383,7 +383,7 @@ void TestMetaSurface::spikeSubscriberSeesTheChangeAfterDelivery()
         seen = target->property(c.property);
     });
     {
-        QCPEmissionScope scope(plot.get());
+        QCPEmissionScope scope;
         write(target, c.property, c.other);
         QCOMPARE(notified, 0);
     }
@@ -1723,7 +1723,7 @@ void TestMetaSurface::everyWriterBesidesTheSetterNotifies()
         still.push_back(
             std::make_unique<QSignalSpy>(object, metaProperty(object, name).notifySignal()));
     {
-        QCPEmissionScope scope(plot.get());
+        QCPEmissionScope scope;
         w.write(object);
         for (const auto& spy : moved)
             QCOMPARE(spy->count(), 0);
@@ -2638,7 +2638,7 @@ void TestMetaSurface::deferredPointerToADeadObjectArrivesNull()
     QCPGraph* graph = graphOn(*plot);
     QSignalSpy spy(tracer, &QCPItemTracer::graphChanged);
     {
-        QCPEmissionScope scope(plot.get());
+        QCPEmissionScope scope;
         tracer->setGraph(QCPHandle<QCPGraph>(graph));
         delete graph; // a plain delete inside an operation: safe, and reported (one report)
     }
@@ -2816,7 +2816,7 @@ void TestMetaSurface::everyNotifyPropertyNotifiesOncePerChange()
     }
 
     {
-        QCPEmissionScope scope(plot.get());
+        QCPEmissionScope scope;
         QVERIFY(meta.write(object, other));
         QCOMPARE(spy.count(), fixtures()[fixture].deferred ? 0 : 1);
     }
@@ -2886,7 +2886,7 @@ void TestMetaSurface::exceptionRulesHold()
         {
             const QVariant before = meta.read(object);
             {
-                QCPEmissionScope scope(plot.get());
+                QCPEmissionScope scope;
                 meta.write(object, ex.probe(object));
             }
             QCOMPARE(meta.read(object), before);
@@ -2899,7 +2899,7 @@ void TestMetaSurface::exceptionRulesHold()
         {
             const QVariant probe = ex.probe(object);
             {
-                QCPEmissionScope scope(plot.get());
+                QCPEmissionScope scope;
                 QVERIFY(meta.write(object, probe));
             }
             const QVariant clamped = meta.read(object);

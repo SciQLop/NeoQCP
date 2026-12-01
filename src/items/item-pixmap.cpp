@@ -139,7 +139,7 @@ QCPItemPixmap::~QCPItemPixmap() { }
 */
 void QCPItemPixmap::setPixmap(const QPixmap& pixmap)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (pixmap.cacheKey() == mPixmap.cacheKey())
         return;
     update();
@@ -162,7 +162,7 @@ void QCPItemPixmap::setPixmap(const QPixmap& pixmap)
 void QCPItemPixmap::setScaled(bool scaled, Qt::AspectRatioMode aspectRatioMode,
                               Qt::TransformationMode transformationMode)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (scaled == mScaled && aspectRatioMode == mAspectRatioMode
         && transformationMode == mTransformationMode)
         return;
@@ -184,7 +184,7 @@ void QCPItemPixmap::setScaled(bool scaled, Qt::AspectRatioMode aspectRatioMode,
 */
 void QCPItemPixmap::setPen(const QPen& pen)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (pen == mPen)
         return;
     update();
@@ -199,7 +199,7 @@ void QCPItemPixmap::setPen(const QPen& pen)
 */
 void QCPItemPixmap::setSelectedPen(const QPen& pen)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (pen == mSelectedPen)
         return;
     update();

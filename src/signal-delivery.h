@@ -109,6 +109,9 @@ namespace qcp::detail
 // simplify: one queue per thread, never freed. A thread_local object would be destroyed at thread
 // exit, before the static objects that may still emit through it (a static plot, a theme), and the
 // order between them is not ours to rely on; a depth counter and a vector cost a page per thread.
+// Note for leak checking: LSan reports the queue a thread allocated and left behind as a direct
+// leak. No worker thread touches it today (no pipeline job or scheduler calls qcpEmit), so only a
+// thread the user starts and ends does; add a suppression for it if leak checks come to CI.
 inline thread_local QCPEmissionQueue* qcpEmissionQueue = nullptr;
 
 // Inline: an emit with no scope open pays one thread-local access (a plain load, or a
@@ -143,7 +146,11 @@ public:
         WidgetEvent
     };
 
-    explicit QCPEmissionScope(QCustomPlot* plot, Kind kind = Kind::Method);
+    //! A method's scope: the slots it queues wait for the method to return. The queue is the
+    //! thread's one, so a method scope names no plot.
+    QCPEmissionScope();
+    //! An event's scope. Only a WidgetEvent reads \a plot, whose depth it counts.
+    explicit QCPEmissionScope(Kind kind, QCustomPlot* plot = nullptr);
     ~QCPEmissionScope();
     QCPEmissionScope(const QCPEmissionScope&) = delete;
     QCPEmissionScope& operator=(const QCPEmissionScope&) = delete;

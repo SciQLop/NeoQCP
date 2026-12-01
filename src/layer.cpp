@@ -164,7 +164,7 @@ QCPLayer::QCPLayer(QCustomPlot* parentPlot, const QString& layerName)
 QCPLayer::~QCPLayer()
 {
     beginTeardown(this);
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // A plain delete leaves the plot as removeLayer does. qobject_cast is null when the plot is in
     // ~QObject already, i.e. when it deletes this layer as a QObject child.
     if (auto* plot = qobject_cast<QCustomPlot*>(mParentPlot); plot && plot->mLayers.contains(this))

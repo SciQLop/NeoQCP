@@ -206,7 +206,7 @@ A Qt event filter sees the press first:
 
 `QCustomPlot` re-emits the raw mouse events, then more specific ones:
 
-- `mousePress`, `mouseMove`, `mouseRelease`, `mouseDoubleClick`, `mouseWheel`: every event, passed as is. They arrive once the plot has handled the event, before Qt goes on with it, so a slot may delete the plot. `event->ignore()` in a slot passes a mouse event or wheel on to the parent widget only if you clear `Qt::WA_NoMousePropagation`, which the plot sets by default, as in 2.x. The click signals below arrive the same way.
+- `mousePress`, `mouseMove`, `mouseRelease`, `mouseDoubleClick`, `mouseWheel`: every event, passed as is. They arrive once the plot has handled the event, before Qt goes on with it, so a slot may delete the plot, preferably with `deleteLater()`. `event->ignore()` in a slot passes a mouse event or wheel on to the parent widget only if you clear `Qt::WA_NoMousePropagation`, which the plot sets by default, as in 2.x. The click signals below arrive the same way.
 - `plottableClick(plottable, dataIndex, event)` and `plottableDoubleClick`: `dataIndex` is the data point that was hit.
 - `axisClick(axis, part, event)`, `legendClick(legend, item, event)`, `itemClick(item, event)` and their double-click versions.
 - `selectionChangedByUser()`: a click or a selection rect changed what is selected. It is not emitted for changes made from code.
@@ -231,16 +231,16 @@ For example:
 
 ### Removing from a slot
 
-Every signal above may be answered by a removal, including the signal's own sender: remove a plottable, an item, an axis rect, a legend, a colour scale or a layer through the plot's removal calls (`removePlottable()`, `removeItem()`, `removeLayer()`), an axis rect's `removeAxis()`, a layout's `remove()` or `take()`, or one of the `clear` calls; the plot itself goes with `delete plot`.
+Every signal above may be answered by a removal, including the signal's own sender: remove a plottable, an item, an axis rect, a legend, a colour scale or a layer through the plot's removal calls (`removePlottable()`, `removeItem()`, `removeLayer()`), an axis rect's `removeAxis()`, a layout's `remove()` or `take()`, or one of the `clear` calls. The plot itself is not removed but deleted, preferably with `deleteLater()`.
 The removal takes effect when the call returns: the object leaves every list, layer, legend row, group and colour-scale link at that moment, so the next slot runs with it gone from the plot, while the code that asked may still read its own members.
-The container that held it announces the removal with `plottableRemoved()`, `itemRemoved()`, `QCPAxisRect::axisRemoved()` or `QCPLayout::elementRemoved()`, and the object is readable there.
+The container that held it announces the removal with `plottableRemoved()`, `itemRemoved()`, `QCPAxisRect::axisRemoved()`, `QCPLayout::elementRemoved()`, `QCustomPlot::layerRemoved()`, `QCustomPlot::plottableGroupRemoved()`, `QCustomPlot::barsGroupRemoved()` or `QCPPolarArea::radialAxisRemoved()`, and the object is readable there.
 It is freed when the event loop gets to it, so its `destroyed()` comes after the slot returned: to wait for that, call `QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete)`, or watch the removed signal instead.
 A second removal of the same object does nothing.
 
 A queued connection is the one place to be careful: its call may be delivered after the deferred delete, so hold the object in a `QPointer` taken while it was alive and treat the argument as a key rather than a pointer to read.
 
 Deleting an object with a plain `delete` from a slot stays Qt's business: Qt's rule there is `deleteLater()`, and NeoQCP keeps it working, but a plain delete is not announced, only the object's own `destroyed()` fires.
-One place a removal is not allowed is inside a paint, layout or mapping virtual: `draw()`, `drawLegendIcon()`, a ticker, a label renderer, or an axis link's `forward()` or `inverse()`. The plot is walking the objects it reads there, so a removal from one of them stays out of contract and is reported, as a plain delete made while the plot has an operation open is reported.
+One place a removal is not allowed is inside a paint, layout or mapping virtual: `draw()`, `drawLegendIcon()`, a ticker, a label renderer, or an axis link's `forward()` or `inverse()`. The plot is walking the objects it reads there, so a removal from one of them stays out of contract and is reported, as a plain delete made while an operation is open is reported.
 
 ## Find the data point under the mouse
 

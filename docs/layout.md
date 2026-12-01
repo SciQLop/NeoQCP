@@ -165,7 +165,8 @@ Other grid tools:
   and an empty pointer are each one misuse report, and a refused element is deleted. A layout that
   has no plot of its own refuses a plotted element too: attach the layout to the plot first, then
   fill it.
-- `remove(element)` and `removeAt(index)` delete the element.
+- `remove(element)` and `removeAt(index)` remove the element: it leaves the layout and the plot at
+  once, is announced by `elementRemoved()`, and is freed when the event loop gets to it.
 - `take(element)` and `takeAt(index)` hand the element over: it leaves the layout and the plot, and
   the caller owns the returned `std::unique_ptr`. The plottables and items drawn in a taken axis rect
   go with it, as they do when the rect is deleted; a taken colour scale lets its colour maps go, and
@@ -177,7 +178,7 @@ Other grid tools:
   of another plot, or any plotted element when the layout has no plot of its own; a refused element
   stays where it was.
 - `simplify()` removes empty rows and columns.
-- `clear()` deletes every element.
+- `clear()` removes every element, each freed the same way.
 
 Deleting an axis rect deletes its axes, so a handle to one of them reports the object is gone.
 The default legend lives in the first rect too, and goes with it.

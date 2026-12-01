@@ -529,7 +529,7 @@ private:
     // take a handle and refuse a dead one.
     void setClipAxisRectRaw(QCPAxisRect* rect);
     void setClipAreaRaw(QCPArea* area);
-    [[nodiscard]] QCustomPlot* leavePlot();
+    void leavePlot();
     void releaseAnchors();
 
     friend void qcp::detail::removeObject(QCPItem& item); // asks whether the item is already dying

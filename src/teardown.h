@@ -112,8 +112,9 @@ public:
 
     //! The plot this object belongs to, for the report beginTeardown makes: a plain delete inside a
     //! draw, hit test or layout pass of that plot is the caller's to avoid. Null for a part that
-    //! never joined a plot, or whose class holds no plot pointer (a pipeline scheduler, an
-    //! alignment group); such a part is never reported.
+    //! never joined a plot, or whose class does not override this: a pipeline scheduler, an
+    //! alignment group, a plottable group and a bars group (the last two hold a plot pointer but
+    //! never answer with it). Such a part is never reported.
     [[nodiscard]] virtual QCustomPlot* teardownPlot() const { return nullptr; }
 
     //! Whether this object is one of the parts the plot hands out (a layer, a plottable, an item, an

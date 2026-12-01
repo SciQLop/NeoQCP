@@ -123,6 +123,10 @@ public:
 
 signals:
     void rangeZoomFactorChanged(double rangeZoomFactor);
+    //! Announces that \a axis has left this area: the contract is QCustomPlot::plottableRemoved's,
+    //! with this area as the sender. A polar area announces its own signal rather than reusing
+    //! QCPAxisRect::axisRemoved, so that a slot written for a rect's axis keeps its exact type.
+    void radialAxisRemoved(QCPPolarAxisRadial* axis);
 
 protected:
     [[nodiscard]] QList<QCPAxisBase*> allAxesRaw() const override;

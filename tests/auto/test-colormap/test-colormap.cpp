@@ -921,7 +921,7 @@ void TestColorMap::QCPColorMap2_dataScaleSignalCarriesTheCurrentScale()
   connect(cm, &QCPColorMap2::dataScaleChanged, mPlot,
           [&heard](const QCPScale& scale) { heard.append(scale); });
   {
-    const QCPEmissionScope scope(mPlot);
+    const QCPEmissionScope scope;
     cm->setDataScale(QCPScale::log());
     cm->setDataScale(QCPScale::symlog(1));
     QVERIFY2(heard.isEmpty(), "the open scope defers the signal");

@@ -246,7 +246,7 @@ void QCPErrorBars::setData(const QVector<double>& errorMinus, const QVector<doub
 */
 void QCPErrorBars::setDataPlottable(const QCPHandle<QCPPlottable>& plottableHandle)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     const auto read = plottableHandle.read(nullptr, "the plottable handle is dead");
     if (read.refused())
         return;
@@ -309,7 +309,7 @@ void QCPErrorBars::detachDataPlottable()
 */
 void QCPErrorBars::setErrorType(ErrorType type)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mErrorType == type)
         return;
     update();
@@ -323,7 +323,7 @@ void QCPErrorBars::setErrorType(ErrorType type)
 */
 void QCPErrorBars::setWhiskerWidth(double pixels)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mWhiskerWidth == pixels)
         return;
     update();
@@ -338,7 +338,7 @@ void QCPErrorBars::setWhiskerWidth(double pixels)
 */
 void QCPErrorBars::setSymbolGap(double pixels)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mSymbolGap == pixels)
         return;
     update();

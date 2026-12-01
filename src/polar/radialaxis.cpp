@@ -461,7 +461,7 @@ void QCPPolarAxisRadial::setAngle(double degrees)
     if (degrees == mAngle)
         return;
     // The area's systems signal the new frame: a slot there may delete the axis.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     markAppearanceDirty();
     mAngle = degrees;
     // Where the spoke points is part of the frame: no range moved, so the area is told here.
@@ -475,7 +475,7 @@ void QCPPolarAxisRadial::setAngleReference(AngleReference reference)
     if (reference == mAngleReference)
         return;
     // The area's systems signal the new frame: a slot there may delete the axis.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     markAppearanceDirty();
     mAngleReference = reference;
     if (polarArea())
@@ -717,7 +717,7 @@ void QCPPolarAxisRadial::setNumberPrecision(int precision)
 void QCPPolarAxisRadial::setTickLength(int inside, int outside)
 {
     // Both signals wait for the scope: a slot of the first may delete the axis.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     setTickLengthIn(inside);
     setTickLengthOut(outside);
 }
@@ -785,7 +785,7 @@ void QCPPolarAxisRadial::setSubTicks(bool show)
 void QCPPolarAxisRadial::setSubTickLength(int inside, int outside)
 {
     // Both signals wait for the scope: a slot of the first may delete the axis.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     setSubTickLengthIn(inside);
     setSubTickLengthOut(outside);
 }

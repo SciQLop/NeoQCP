@@ -37,7 +37,7 @@ void QCPOverlay::showMessage(const QString& text, Level level,
     mPosition = position;
     // setVisible signals too, and a slot may delete this overlay: deliver at the outermost call,
     // after the redraw it asks for.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     setVisible(!text.isEmpty());
     redraw();
     qcpEmit(this, mParentPlot, &QCPOverlay::messageChanged, mText, mLevel);
@@ -46,7 +46,7 @@ void QCPOverlay::showMessage(const QString& text, Level level,
 void QCPOverlay::clearMessage()
 {
     mText.clear();
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     setVisible(false);
     redraw();
     qcpEmit(this, mParentPlot, &QCPOverlay::messageChanged, mText, mLevel);
@@ -57,7 +57,7 @@ void QCPOverlay::setCollapsible(bool enabled)
     if (mCollapsible == enabled)
         return;
     // Two signals: a slot of the first may delete the overlay.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     mCollapsible = enabled;
     const bool unsetting = !mCollapsible && mCollapsed;
     if (unsetting)

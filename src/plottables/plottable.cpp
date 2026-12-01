@@ -774,7 +774,7 @@ void QCPPlottable::markLegendRows(QCPLayoutElement* element, QCPPlottable* plott
 
 void QCPPlottable::setName(const QString& name)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (name == mName)
         return;
     if (mParentPlot) // an orphan plottable has no legend to mark, but still has a name
@@ -791,7 +791,7 @@ void QCPPlottable::setName(const QString& name)
 */
 void QCPPlottable::setAntialiasedFill(bool enabled)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mAntialiasedFill == enabled)
         return;
     update();
@@ -807,7 +807,7 @@ void QCPPlottable::setAntialiasedFill(bool enabled)
 */
 void QCPPlottable::setAntialiasedScatters(bool enabled)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mAntialiasedScatters == enabled)
         return;
     update();
@@ -826,7 +826,7 @@ void QCPPlottable::setAntialiasedScatters(bool enabled)
 */
 void QCPPlottable::setPen(const QPen& pen)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     mPenThemed = false; // a colour named here is the plottable's own, even one it already shows
     if (mPen == pen)
         return;
@@ -846,7 +846,7 @@ void QCPPlottable::setPen(const QPen& pen)
 */
 void QCPPlottable::setBrush(const QBrush& brush)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     mBrushThemed = false; // as with the pen: naming a brush claims it
     if (mBrush == brush)
         return;
@@ -1015,7 +1015,7 @@ void QCPPlottable::resolveAxes(QCPAxis* key, QCPAxis* value)
     if (!resolved)
     {
         // The system and the axes signal: a slot of the first may delete this plottable.
-        const QCPEmissionScope scope(mParentPlot);
+        const QCPEmissionScope scope;
         const bool hadSystem = mSystem;
         if (hadSystem)
             systemWillChange(nullptr);
@@ -1075,7 +1075,7 @@ void QCPPlottable::doSetSystemRaw(QCPCoordinateSystem* system)
     const QCPAxis* valueBefore = valueAxisRaw();
     // A late join (registerJoinedPlottable) and the axes signal: everything waits until the frame
     // is taken, as a slot may delete this plottable or the plot.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     systemWillChange(system);
     mSystem = system;
     // The area it draws in is the one it hangs on: hiding the area it left must not hide it, and
@@ -1115,7 +1115,7 @@ void QCPPlottable::axesMoved(const QCPAxis* key, const QCPAxis* value)
     const bool valueMoved = valueAxisRaw() != value;
     if (!keyMoved && !valueMoved)
         return;
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (keyMoved)
         qcpEmit(this, mParentPlot, &QCPPlottable::keyAxisChanged, keyAxisRaw());
     if (valueMoved)
@@ -1214,7 +1214,7 @@ QCPSelectionDecoratorOps QCPPlottable::selectionDecorator() const
 */
 void QCPPlottable::setSelectionDecorator(std::unique_ptr<QCPSelectionDecorator> decorator)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (decorator && !decorator->registerWithPlottable(this))
     {
         decorator.release(); // it already watches another plottable, which keeps it
@@ -1249,7 +1249,7 @@ void QCPPlottable::setSelectable(QCP::SelectionType selectable)
         const bool selectionTrimmed = trimmed != mSelection && assignSelection(trimmed);
         if (selectionTrimmed)
             update();
-        const QCPEmissionScope scope(mParentPlot);
+        const QCPEmissionScope scope;
         qcpEmit(this, mParentPlot, &QCPPlottable::selectableChanged);
         if (selectionTrimmed)
             emitSelectionChanged();
@@ -1523,7 +1523,7 @@ void QCPPlottable::setWantsLegend(bool wants)
     if (wants && (qcp::detail::goingAway(this) || qcp::detail::goingAway(mParentPlot)))
         return;
     // The legend's rows signal before this one: a slot of theirs may delete this plottable.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     update();
     mWantsLegend = wants;
     if (mGroup)
@@ -1608,7 +1608,7 @@ bool QCPPlottable::removeFromLegend() const
 void QCPPlottable::dropSystem()
 {
     // setSystem's signals wait for the write below: a slot may delete this plottable.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mSystem)
         setSystem(nullptr);
     mReportedLostAxis = false;
@@ -1624,7 +1624,7 @@ void QCPPlottable::dropSystem()
 void QCPPlottable::leavePlotOnDestruction()
 {
     QCustomPlot* plot = mRegisteredPlot;
-    const QCPEmissionScope scope(plot);
+    const QCPEmissionScope scope;
     plot->plottableDestroyed(this);
     leaveLayerSilently();
 }

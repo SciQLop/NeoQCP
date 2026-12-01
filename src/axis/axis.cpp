@@ -752,7 +752,7 @@ QCPAxis::~QCPAxis()
     // The axis hands its offset to the next one as it leaves the rect, and a slot on that signal may
     // delete the plot, and this rect with it. Delivered at the end, the new offset waits until this
     // axis is gone, as it does when the rect's removeAxis does the deletion.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // The rect is the owner the axis leaves below, and a slot the detach runs may delete it: hold it
     // guarded from before the first slot, so the step below asks whether it is still there.
     const QPointer<QCPAxisRect> rect(axisRectRaw());
@@ -1199,7 +1199,7 @@ void QCPAxis::setNumberPrecision(int precision)
 void QCPAxis::setTickLength(int inside, int outside)
 {
     // Both signals wait for the scope: a slot of the first may delete the axis.
-    QCPEmissionScope scope(mParentPlot);
+    QCPEmissionScope scope;
     setTickLengthIn(inside);
     setTickLengthOut(outside);
 }
@@ -1267,7 +1267,7 @@ void QCPAxis::setSubTicks(bool show)
 void QCPAxis::setSubTickLength(int inside, int outside)
 {
     // Both signals wait for the scope: a slot of the first may delete the axis.
-    QCPEmissionScope scope(mParentPlot);
+    QCPEmissionScope scope;
     setSubTickLengthIn(inside);
     setSubTickLengthOut(outside);
 }
@@ -1392,7 +1392,7 @@ void QCPAxis::setColor(const QColor& color)
         return;
     // Five properties move at once: their signals wait for the scope, so a slot that deletes the
     // axis runs after the last of them is queued.
-    QCPEmissionScope scope(mParentPlot);
+    QCPEmissionScope scope;
     const auto moved = [&color](const QColor& old) { return old != color; };
     const bool label = moved(mLabelColor), tickLabel = moved(mTickLabelColor),
                base = moved(mBasePen.color()), tick = moved(mTickPen.color()),
@@ -1494,7 +1494,7 @@ void QCPAxis::setOffset(int offset)
 {
     if (offset == mAxisPainter->offset)
         return;
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     mAxisPainter->offset = offset;
     markAppearanceDirty();
     qcpEmit(this, mParentPlot, &QCPAxis::offsetChanged, mAxisPainter->offset);

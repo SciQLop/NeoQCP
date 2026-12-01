@@ -428,7 +428,7 @@ QCPHandle<QCPArea> QCPItemPosition::area() const
 
 void QCPItemPosition::setSystem(const QCPHandle<QCPCoordinateSystem>& system)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     const auto read = system.read(nullptr, "the system handle is dead");
     if (read.refused())
         return;
@@ -482,7 +482,7 @@ bool QCPItemPosition::needsFrame() const
 
 void QCPItemPosition::setArea(const QCPHandle<QCPArea>& area)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     const auto read = area.read(nullptr, "the area handle is dead");
     if (read.refused())
         return;
@@ -530,7 +530,7 @@ void QCPItemPosition::setArea(const QCPHandle<QCPArea>& area)
 */
 void QCPItemPosition::setType(QCPItemPosition::PositionType type)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // A framed position cannot retain through the per-slot setters: the first of the two calls sees
     // a mixed pair, and a mixed pair has no pixel under a frame that does not separate. Read the
     // pixel once, change both slots, place it once.
@@ -561,7 +561,7 @@ void QCPItemPosition::setType(QCPItemPosition::PositionType type)
 */
 void QCPItemPosition::setTypeX(QCPItemPosition::PositionType type)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mPositionTypeX != type)
     {
         if (mParentItem)
@@ -606,7 +606,7 @@ void QCPItemPosition::setTypeX(QCPItemPosition::PositionType type)
 */
 void QCPItemPosition::setTypeY(QCPItemPosition::PositionType type)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mPositionTypeY != type)
     {
         if (mParentItem)
@@ -693,7 +693,7 @@ bool QCPItemPosition::parentChainReachesThis(QCPItemAnchor* parent) const
 */
 void QCPItemPosition::setParentAnchor(QCPItemAnchor* parentAnchor, bool keepPixelPosition)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // One check for both axes: a misused anchor is one mistake, not two.
     if (refusesParentAnchor(parentAnchor))
         return;
@@ -745,7 +745,7 @@ void QCPItemPosition::setParentAnchorX(QCPItemAnchor* parentAnchor, bool keepPix
 //! \internal The X half of \ref setParentAnchor, after the refusal check.
 void QCPItemPosition::setParentAnchorXUnchecked(QCPItemAnchor* parentAnchor, bool keepPixelPosition)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // if previously no parent set and PosType is still ptPlotCoords, set to ptAbsolute:
     if (!mParentAnchorX && mPositionTypeX == ptPlotCoords)
         setTypeX(ptAbsolute);
@@ -799,7 +799,7 @@ void QCPItemPosition::setParentAnchorY(QCPItemAnchor* parentAnchor, bool keepPix
 //! \internal The Y half of \ref setParentAnchor, after the refusal check.
 void QCPItemPosition::setParentAnchorYUnchecked(QCPItemAnchor* parentAnchor, bool keepPixelPosition)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // if previously no parent set and PosType is still ptPlotCoords, set to ptAbsolute:
     if (!mParentAnchorY && mPositionTypeY == ptPlotCoords)
         setTypeY(ptAbsolute);
@@ -855,9 +855,10 @@ void QCPItemPosition::setParentAnchorYUnchecked(QCPItemAnchor* parentAnchor, boo
 /*! \internal
 
   Whether this position may hang from \a parentAnchor. Within one item, always. From another item,
-  only when both are on the same plot: the walk that follows a move holds every follower's report in
-  that plot's queue, and an item outside a plot has none (a slot would run inside the walk). A link
-  made before add() would also cross plots once the two items are placed apart.
+  only when both are on the same plot: a link made before add() would cross plots once the two items
+  are placed apart, and the walk that follows a move then reaches an item of another plot, whose
+  report a slot gets while a third plot's operation is open. The one queue per thread does not make
+  that safe; the shared plot is what does.
 */
 bool QCPItemPosition::mayFollow(const QCPItemAnchor* parentAnchor) const
 {
@@ -869,7 +870,7 @@ bool QCPItemPosition::mayFollow(const QCPItemAnchor* parentAnchor) const
 
 void QCPItemPosition::setPixelOffset(const QCP::PixelOffset& offset)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (offset.dx == mPixelOffset.dx && offset.dy == mPixelOffset.dy)
         return;
     mPixelOffset = offset;
@@ -879,7 +880,7 @@ void QCPItemPosition::setPixelOffset(const QCP::PixelOffset& offset)
 
 void QCPItemPosition::setCoords(double key, double value)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     setPixelOffset(QCP::PixelOffset { }); // the coordinates speak for the data point alone
     if (key == mKey && value == mValue)
         return;
@@ -1059,7 +1060,7 @@ QPointF QCPItemPosition::pixelPosition() const
 void QCPItemPosition::setAxes(const QCPHandle<QCPAxis>& keyAxis,
                               const QCPHandle<QCPAxis>& valueAxis)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     const auto keyRead = keyAxis.read(nullptr, "the axis handle is dead");
     if (keyRead.refused())
         return;
@@ -1133,7 +1134,7 @@ void QCPItemPosition::setAxisRect(const QCPHandle<QCPAxisRect>& axisRect)
 */
 void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // A detached position has no viewport to invert into, and its pixel reads are (0, 0) by the
     // same rule: the write is inert until the item is placed (see pixelPosition()).
     if (!mParentPlot)
@@ -1333,7 +1334,7 @@ void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
 */
 void QCPItemPosition::set(const QCP::Position& position)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (const auto* data = std::get_if<QCP::Data>(&position))
     {
         detachFromParent();
@@ -1664,7 +1665,8 @@ QCPItem::~QCPItem()
     // through the library holds them past the delete; a plain delete gets them as this scope
     // closes, the destructor's last statement, so a slot that deletes the plot, another follower or
     // this item again finds nothing of this item's state to trip on.
-    const QCPEmissionScope deliverOnceReleased(leavePlot());
+    leavePlot();
+    const QCPEmissionScope deliverOnceReleased;
     releaseAnchors();
 }
 
@@ -1672,16 +1674,15 @@ QCPItem::~QCPItem()
 
   Takes the dying item out of everything its plot keeps: the item list and the layer. The QObject
   parent is already gone - beginTeardown() cleared it as the destructor's first line, so a slot that
-  deletes the plot cannot free this item a second time. Returns the plot it left, and from then on
-  the item answers to none.
+  deletes the plot cannot free this item a second time. From then on the item answers to no plot.
 */
-QCustomPlot* QCPItem::leavePlot()
+void QCPItem::leavePlot()
 {
     if (mRegisteredPlot)
         mRegisteredPlot->itemDestroyed(this);
     mRegisteredPlot.clear();
     leaveLayerSilently();
-    return std::exchange(mParentPlot, nullptr);
+    mParentPlot = nullptr;
 }
 
 /*! \internal
@@ -1971,7 +1972,7 @@ QRectF QCPItem::dataRect() const
 */
 void QCPItem::setClipToAxisRect(bool clip)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mClipToAxisRect == clip)
         return;
     update();
@@ -2014,7 +2015,7 @@ void QCPItem::setClipArea(const QCPHandle<QCPArea>& area)
     if (mClipArea.names(resolved))
         return;
     // Two signals: a slot of the first may delete the item.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     const QCPAxisRect* rectBefore = clipAxisRectRaw();
     update();
     mClipArea = resolved;
@@ -2041,7 +2042,7 @@ void QCPItem::setClipArea(const QCPHandle<QCPArea>& area)
 */
 void QCPItem::setSelectable(QCP::SelectionType selectable)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     QCP_CHECK_OR_RETURN(selectable == QCP::stNone || selectable == QCP::stWhole,
                         "an item is either stNone or stWhole selectable");
     const bool selectableWhole = selectable == QCP::stWhole;
@@ -2069,7 +2070,7 @@ void QCPItem::setSelectable(QCP::SelectionType selectable)
 */
 void QCPItem::setSelected(bool selected)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mSelected == selected)
         return;
     update();
@@ -2337,7 +2338,7 @@ void QCPItem::update()
     // deletes this item would leave the walk reading anchors that went with it. The scope delivers
     // every emission once the rollback has run and the walk is over; a slot may still delete the
     // item or the plot there, and the queue drops what it can no longer deliver.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     {
         QScopedValueRollback<bool> marking(mMarking, true);
         QCPLayerable::update();

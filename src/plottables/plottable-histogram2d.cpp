@@ -58,7 +58,7 @@ QCPHistogram2D::QCPHistogram2D()
             this, [this](uint64_t) {
                 invalidateShown();
                 update(); // marking schedules the repaint
-                const QCPEmissionScope scope(mParentPlot);
+                const QCPEmissionScope scope;
                 qcpEmit(this, mParentPlot, &QCPHistogram2D::histogramReady);
             });
     connect(&mPipeline, &QCPHistogramPipeline::busyChanged,
@@ -176,7 +176,7 @@ void QCPHistogram2D::setBins(int keyBins, int valueBins)
 
 void QCPHistogram2D::setNormalization(QCP::HistogramNormalization norm)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (norm == mNormalization)
         return;
     update();
@@ -187,7 +187,7 @@ void QCPHistogram2D::setNormalization(QCP::HistogramNormalization norm)
 
 void QCPHistogram2D::setColumnNormalized(bool normalized)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mColumnNormalized == normalized)
         return;
     update();
@@ -392,7 +392,7 @@ void QCPHistogram2D::contoursChanged()
 
 void QCPHistogram2D::setContourLevels(const QVector<double>& levels)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // Always applied: it also turns automatic levels off, which the levels alone do not show.
     const QVector<double> before = contourLevels();
     update();
@@ -405,7 +405,7 @@ void QCPHistogram2D::setContourLevels(const QVector<double>& levels)
 
 void QCPHistogram2D::setAutoContourLevels(int count)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // Automatic levels drop the explicit ones.
     const QVector<double> before = contourLevels();
     update();
@@ -417,7 +417,7 @@ void QCPHistogram2D::setAutoContourLevels(int count)
 
 void QCPHistogram2D::setContourPen(const QPen& pen)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (pen == contourPen())
         return;
     update();
@@ -428,7 +428,7 @@ void QCPHistogram2D::setContourPen(const QPen& pen)
 
 void QCPHistogram2D::setContourLabelEnabled(bool enabled)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (enabled == mContours.labelsEnabled())
         return;
     update();

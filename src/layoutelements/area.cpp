@@ -210,7 +210,7 @@ void QCPArea::dropSystemsUsing(const QCPAxisBase* axis)
     // away: the area was unparented first, so nothing else forgot the plot for it.
     forgetGonePlot();
     // The plottables of a dying system signal it: a slot runs once every system is gone.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // Collect, then remove in place: emptying the list first would put a system that a slot creates
     // during the detach in front of the ones that were already there.
     QList<QPointer<QCPCoordinateSystem>> dying;
@@ -460,7 +460,7 @@ void QCPArea::setBackground(const QPixmap& pm, bool scaled, Qt::AspectRatioMode 
         && mode == mBackgroundScaledMode)
         return;
     // Three properties at once: their signals wait for the scope, a slot may delete the area.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     mScaledBackgroundPixmap = QPixmap(); // a new mode alone must rescale too
     setBackground(pm);
     setBackgroundScaled(scaled);

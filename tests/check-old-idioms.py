@@ -1552,6 +1552,11 @@ CLASS_DECLARATION = re.compile(
 DELETE_STATEMENT = re.compile(r"\bdelete(?!Later)\s+([^;]+);")
 DECLARED_POINTER = re.compile(r"\b(QCP\w+)\s*(?:const\s*)?\*\s*(?:const\s+)?(\w+)\b")
 ASSIGNED_PART = re.compile(r"\b(\w+)\s*=\s*new\s+(QCP\w+)\b")
+# A part held through a smart pointer: QPointer<QCPLayoutElement> element, qcp::HandleFor<QCPAxis>
+# axis, QCPHandle<QCPLayer> layer. `delete element.data()` is a plain delete like any other.
+WRAPPED_POINTER = re.compile(
+    r"\b(?:QPointer|(?:qcp::)?QCPHandle|(?:qcp::)?HandleFor)\s*<\s*(QCP\w+)\s*>\s*(\w+)"
+)
 # Allowed by enclosing function, never by line: a second delete in the same function is still
 # reported. Both are a destructor's own teardown, which frees what it owns together with itself.
 PLAIN_DELETE_ALLOWED = {
@@ -1559,6 +1564,13 @@ PLAIN_DELETE_ALLOWED = {
     "layout is freed with the area, not removed from it",
     ("src/polar/polar-area.cpp", "freeRadialAxisOnTeardown"): "the destructor's own free: only "
     "removeRadialAxisRaw's teardown branch reaches it, and goingAway() is read before the free",
+    ("src/core.cpp", "drainRetired"): "the plot's last drain: it frees what it retired and Qt has not, "
+    "and skips an object whose own deferred delete already started",
+    ("src/core.cpp", "deleteLooseElements"): "~QCustomPlot's pass over elements no layout holds: the "
+    "plot is dying, so nothing is announceable and no pass can still read them",
+    ("src/layoutelements/layoutelement-colorscale.cpp", "QCPColorScale"): "the "
+    "constructor's own free: the scale's private axis rect could not be built on a dying plot, and "
+    "the scale owns it the way an area owns its inset layout",
 }
 PLAIN_DELETE_SELF_TEST = (
     (
@@ -1594,6 +1606,18 @@ PLAIN_DELETE_SELF_TEST = (
         "    delete other; // a graph is a plottable\n}\n",
         1,
     ),
+    (
+        "src/plottables/a.cpp",
+        "void QCPGraph::drop()\n{\n    QPointer<QCPLayoutElement> element = loose();\n"
+        "    delete element.data();\n}\n",
+        1,
+    ),
+    (
+        "src/plottables/a.cpp",
+        "void QCPGraph::drop()\n{\n    qcp::HandleFor<QCPLayer> layer = ownLayer();\n"
+        "    delete layer.data();\n}\n",
+        1,
+    ),
 )
 
 
@@ -1625,9 +1649,10 @@ def header_code(root):
 def declared_parts(text, parts):
     """The part types each name is declared with in \\a text."""
     found = {}
-    for match in DECLARED_POINTER.finditer(text):
-        if match.group(1) in parts:
-            found.setdefault(match.group(2), set()).add(match.group(1))
+    for pattern in (DECLARED_POINTER, WRAPPED_POINTER):
+        for match in pattern.finditer(text):
+            if match.group(1) in parts:
+                found.setdefault(match.group(2), set()).add(match.group(1))
     for match in ASSIGNED_PART.finditer(text):
         if match.group(2) in parts:
             found.setdefault(match.group(1), set()).add(match.group(2))
@@ -1645,7 +1670,7 @@ def plain_delete_findings_of_text(relative, text, parts, header_text=""):
         state = {"block": False}
         for offset, raw in enumerate(body.splitlines()):
             for match in DELETE_STATEMENT.finditer(code_of(raw, state)):
-                operand = re.sub(r"\.get\(\)$", "", match.group(1).strip())
+                operand = re.sub(r"\.(?:get|data)\(\)$", "", match.group(1).strip())
                 named = operand.split("(")[0].split(".")[-1].split("->")[-1]
                 if not declared.get(named):
                     continue

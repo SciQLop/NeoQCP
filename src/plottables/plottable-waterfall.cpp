@@ -142,7 +142,7 @@ void QCPWaterfallGraph::setOffsetMode(OffsetMode mode)
     if (mode == mOffsetMode)
         return;
     // The new source restarts the pipeline, which may signal: a slot may delete this graph.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     update();
     mOffsetMode = mode;
     rebuildAdapter();
@@ -153,7 +153,7 @@ void QCPWaterfallGraph::setUniformSpacing(double spacing)
     if (spacing == mUniformSpacing)
         return;
     // The new source restarts the pipeline, which may signal: a slot may delete this graph.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     update();
     mUniformSpacing = spacing;
     rebuildAdapter();
@@ -164,7 +164,7 @@ void QCPWaterfallGraph::setOffsets(const QVector<double>& offsets)
     if (offsets == mUserOffsets)
         return;
     // The new source restarts the pipeline, which may signal: a slot may delete this graph.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     update();
     mUserOffsets = offsets;
     rebuildAdapter();
@@ -175,7 +175,7 @@ void QCPWaterfallGraph::setNormalize(bool enabled)
     if (enabled == mNormalize)
         return;
     // The new source restarts the pipeline, which may signal: a slot may delete this graph.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     update();
     mNormalize = enabled;
     mNormDirty = true;
@@ -187,7 +187,7 @@ void QCPWaterfallGraph::setGain(double gain)
     if (gain == mGain)
         return;
     // The new source restarts the pipeline, which may signal: a slot may delete this graph.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     update();
     mGain = gain;
     rebuildAdapter();

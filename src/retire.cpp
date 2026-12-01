@@ -146,7 +146,7 @@ void qcp::detail::takeAndRetire(QObject* object, std::function<std::unique_ptr<Q
     if (object && !ownerTeardown)
         reportARemovalInsideAPass(*object, plot);
     // The scope holds every slot the take runs, so \a plot is still whatever it was afterwards.
-    const QCPEmissionScope scope(plot);
+    const QCPEmissionScope scope;
     const LibraryFree libraryFree;
     retireOrDelete(take(), plot, ownerTeardown);
 }

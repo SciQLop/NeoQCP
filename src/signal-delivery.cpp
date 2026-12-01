@@ -41,7 +41,12 @@ void QCPEmissionQueue::flushFrom(std::size_t mark)
     }
 }
 
-QCPEmissionScope::QCPEmissionScope(QCustomPlot* plot, Kind kind)
+QCPEmissionScope::QCPEmissionScope()
+        : QCPEmissionScope(Kind::Method)
+{
+}
+
+QCPEmissionScope::QCPEmissionScope(Kind kind, QCustomPlot* plot)
         : mPlot(enterWidgetEvent(kind == Kind::WidgetEvent ? plot : nullptr)), mKind(kind),
           mMark(qcp::detail::threadEmissions().size())
 {

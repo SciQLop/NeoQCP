@@ -80,7 +80,7 @@ QCPRange QCPItemSpan::range() const
 
 void QCPItemSpan::setRange(const QCPRange& range)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (range == this->range())
         return;
     update();
@@ -97,7 +97,7 @@ void QCPItemSpan::setRange(const QCPRange& range)
 
 void QCPItemSpan::positionMoved(const QCPItemPosition* position, QPointF before)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mEdgesQuiet || (position != lowerEdge && position != upperEdge))
         return;
     const bool vertical = mOrientation == Qt::Vertical;
@@ -203,7 +203,7 @@ void QCPItemSpan::mousePressEvent(QCPMouseEvent* event)
 
 void QCPItemSpan::mouseMoveEvent(QCPMouseEvent* event)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mDragPart == hpNone)
         return;
     // The drag signals the range itself, once, below.

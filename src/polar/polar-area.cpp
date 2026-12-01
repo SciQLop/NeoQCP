@@ -81,7 +81,7 @@ QCPPolarArea::~QCPPolarArea()
     beginTeardown(this);
     // An area deleted mid-drag, by delete or deleteLater(), gives the plot its antialiasing back
     // here: it left no plot behind it to do that.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     restoreGestureAntialiasing();
     // Elements leave the inset layout by emitting, so it goes while the plot still delivers.
     destroyInsetLayout();
@@ -246,8 +246,12 @@ std::unique_ptr<QCPPolarAxisRadial> QCPPolarArea::takeRadialAxis(QCPPolarAxisRad
     if (!alive || qcp::detail::destructorStarted(axis))
         return {};
     axis->setParent(nullptr);
-    axis->mParentPlot = nullptr;
+    // The shared leave path, as QCPAxisRect::takeAxis uses it: the axis leaves its layer and drops
+    // the mouse grab before anything frees it, and the plot it named is still readable here.
+    axis->leaveThePlot();
     axis->mArea = nullptr;
+    if (!isBeingDestroyed())
+        qcpEmit(this, mParentPlot, &QCPPolarArea::radialAxisRemoved, axis);
     return std::unique_ptr<QCPPolarAxisRadial>(axis);
 }
 

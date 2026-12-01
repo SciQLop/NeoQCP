@@ -132,7 +132,7 @@ qcp::HandleFor<QCPGraph> QCPFillBetween::secondLine() const
 void QCPFillBetween::setLines(QCPHandle<QCPGraph> first, int firstComponent,
                               QCPHandle<QCPGraph> second, int secondComponent)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mFirstLine == first.get() && mFirstComponent == firstComponent
         && mSecondLine == second.get() && mSecondComponent == secondComponent)
         return;
@@ -148,7 +148,7 @@ void QCPFillBetween::setLines(QCPHandle<QCPGraph> first, int firstComponent,
 
 void QCPFillBetween::setBelowBrush(std::optional<QBrush> brush)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (mBelowBrush == brush)
         return;
     update();

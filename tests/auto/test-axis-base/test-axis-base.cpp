@@ -154,7 +154,7 @@ void TestAxisBase::everyAxisSharesTheRangeModel()
     // Queued emissions report the latest range once, and a superseded one is dropped.
     const int queuedBefore = changes;
     {
-        const QCPEmissionScope scope(&plot);
+        const QCPEmissionScope scope;
         axis->setRange(3, 4);
         axis->setRange(5, 6);
     }

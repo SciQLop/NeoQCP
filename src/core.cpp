@@ -870,7 +870,7 @@ void QCustomPlot::setThemeRaw(QCPTheme* theme)
         return;
     // Re-theming walks every axis, element and item and calls their emitting setters: their
     // signals and themeChanged wait for the scope, as a slot may delete any of them or the plot.
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     if (mTheme)
         disconnect(mTheme, &QCPTheme::changed, this, nullptr);
     mTheme = resolved;
@@ -923,7 +923,7 @@ void QCustomPlot::applyThemeToAxis(QCPAxis* axis)
 void QCustomPlot::applyTheme()
 {
     // The walk over the axes, elements and items must outlive every setter's signal (see setTheme).
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     if (!mTheme || isBeingDestroyed())
         return;
 
@@ -1023,7 +1023,7 @@ QCPHandle<QCPOverlay> QCustomPlot::overlay()
     if (!mOverlay && !isBeingDestroyed()) {
         // The layer's mode signals: a slot may delete the plot. It runs once the overlay is made
         // and the handle taken, which then reads null.
-        const QCPEmissionScope scope(this);
+        const QCPEmissionScope scope;
         QCPLayer* notifLayer = layer(QLatin1String("notification"));
         if (!notifLayer) {
             addLayer(QLatin1String("notification"));
@@ -1207,7 +1207,7 @@ void QCustomPlot::notifyAntialiasing(const AntialiasingState& before)
     const bool notAaMoved = mNotAntialiasedElements != before.notAntialiased;
     if (!aaMoved && !notAaMoved)
         return;
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     if (aaMoved)
         qcpEmit(this, this, &QCustomPlot::antialiasedElementsChanged, mAntialiasedElements);
     if (notAaMoved)
@@ -1528,7 +1528,7 @@ void QCustomPlot::setCreationModeEnabled(bool enabled)
 {
     if (mCreationModeEnabled == enabled) return;
     // A slot of the cancel below may delete the plot before the replot and the signal.
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     mCreationModeEnabled = enabled;
     if (enabled)
         setCursor(Qt::CrossCursor);
@@ -1588,7 +1588,7 @@ void QCustomPlot::syncViewportToWidgetSize()
 void QCustomPlot::setViewport(const QRect& rect)
 {
     // The layout's outerRectChanged waits for the scope: its slot may delete the plot.
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     ++mViewEpoch;
     const bool moved = rect != mViewport;
     mViewport = rect;
@@ -1738,7 +1738,7 @@ void QCustomPlot::setBackground(const QBrush& brush)
 void QCustomPlot::setBackground(const QPixmap& pm, bool scaled, Qt::AspectRatioMode mode)
 {
     // Three properties at once: their signals wait for the scope, a slot may delete the plot.
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     mScaledBackgroundPixmap = QPixmap(); // a new mode alone must rescale too
     setBackground(pm);
     setBackgroundScaled(scaled);
@@ -1866,7 +1866,7 @@ bool QCustomPlot::detach(QCPPlottable* plottable, bool leaving)
     QCP_CHECK_OR_RETURN(mPlottables.contains(plottable), "the object is not in this plot", false);
     // Its setters emit: every signal waits for the scope, so a slot that deletes the plottable or
     // the plot runs once this call is done with it.
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     // The scale stays the old plot's; the choice of one stays the plottable's (see adopt).
     if (auto* mapped = qobject_cast<QCPColorMapped*>(plottable))
         mapped->attachColorScale(nullptr);
@@ -2005,7 +2005,7 @@ bool QCustomPlot::adoptPlottable(QCPPlottable* plottable, QCPCoordinateSystem* s
         return false;
     // Its setters emit: every signal waits for the scope, so a slot that deletes the plottable or
     // the plot runs once this call is done with it.
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     plottable->setParent(this);
     plottable->initializeParentPlot(this);
     // It joins the frame of the area it arrives in, like a plottable built there, through setSystem
@@ -2123,7 +2123,7 @@ bool QCustomPlot::detach(QCPItem* item, bool leaving)
     QCP_CHECK_OR_RETURN(mItems.contains(item), "the object is not in this plot", false);
     // Its setters emit: every signal waits for the scope, so a slot that deletes the item or the
     // plot runs once this call is done with it.
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     cutAnchorLinks(item);
     mItems.removeOne(item);
     ++mItemsEpoch;
@@ -2198,7 +2198,7 @@ bool QCustomPlot::adopt(QCPItem* item, QCPAxisRect* rect)
                         "the area the item is placed in has no bottom and left axis", false);
     // registerItem's layer and colours signal: they wait until the item is in, as a slot may
     // delete it or the plot.
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     item->setParent(this);
     item->initializeParentPlot(this);
     for (QCPItemAnchor* anchor : item->mAnchors)
@@ -2261,7 +2261,7 @@ void QCustomPlot::deletePlottable(QCPPlottable* plottable)
     const QPointer<QCustomPlot> alive(this);
     bool retired = false;
     {
-        const QCPEmissionScope scope(this);
+        const QCPEmissionScope scope;
         if (!detach(plottable, true))
             return;
         if (alive)
@@ -2288,7 +2288,7 @@ void QCustomPlot::deletePlottables(const QList<QPointer<QCPPlottable>>& dying)
 {
     // One scope for the whole list: no delivery runs between two removals, so a slot cannot see a
     // half-removed set.
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     const QPointer<QCustomPlot> alive(this);
     for (const QPointer<QCPPlottable>& plottable : dying)
     {
@@ -2428,7 +2428,7 @@ int QCustomPlot::clearPlottables()
     // items. Batch the walks on the leaving path if clearing plots with thousands of plottables
     // becomes hot.
     // One delivery after the loop: a slot may delete the plot.
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     const QList<QPointer<QCPPlottable>> dying = guarded(mPlottables);
     const int c = int(dying.size());
     deletePlottables(dying);
@@ -2642,7 +2642,7 @@ int QCustomPlot::clearGraphs()
     if (removalIsInProgress(nullptr))
         return 0; // the plot's own teardown deletes them all
     // One delivery after the loop: a slot may delete the plot.
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     const QList<QPointer<QCPGraph>> listed = guarded(mGraphs);
     const QList<QPointer<QCPPlottable>> dying(listed.cbegin(), listed.cend());
     const int c = int(dying.size());
@@ -2752,7 +2752,7 @@ void QCustomPlot::removeItem(const QCPHandle<QCPItem>& item)
     const QPointer<QCustomPlot> alive(this);
     bool retired = false;
     {
-        const QCPEmissionScope scope(this);
+        const QCPEmissionScope scope;
         if (!detach(target, true))
             return;
         // Inside the scope: the item stops emitting before the queued layerChanged is delivered.
@@ -2811,7 +2811,7 @@ int QCustomPlot::deleteAllItems()
     // One scope for the whole list: no delivery runs between two removals, so a slot cannot see a
     // half-cleared set. Each item leaves at once and is freed after this call, the same way as in
     // removeItem, and the guarded copy skips one a slot already removed.
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     const QPointer<QCustomPlot> alive(this);
     int removed = 0;
     for (const QPointer<QCPItem>& item : guarded(mItems))
@@ -3096,6 +3096,8 @@ std::unique_ptr<QCPLayer> QCustomPlot::takeLayer(QCPLayer* layer)
     unlistLayer(layer);
     layer->setParent(nullptr);
     layer->mParentPlot = nullptr;
+    if (!isBeingDestroyed())
+        qcpEmit(this, this, &QCustomPlot::layerRemoved, layer);
     return std::unique_ptr<QCPLayer>(layer);
 }
 
@@ -3222,7 +3224,7 @@ void QCustomPlot::setAxisRectGrid(int rows, int columns, const QCPAxisRectGridOp
 {
     if (isBeingDestroyed())
         return;
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     QCPLayoutGrid* layout = plotLayoutRaw(); // a user-deleted layout is made again
     QCP_CHECK_OR_RETURN(layout, "the plot has no layout", );
     if (!qcp::applyAxisRectGrid(*layout, rows, columns, options, mAxisRectGrid,
@@ -3711,7 +3713,7 @@ void QCustomPlot::scheduleRepaint()
 // needed: it would draw a second time, at the widget's size. The screen catches up next turn.
 void QCustomPlot::settle()
 {
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     if (isBeingDestroyed() || mReplotting)
         return;
     if (mThemeDirty) // a theme change waits for the event loop; settling means the new picture
@@ -3772,7 +3774,7 @@ void QCustomPlot::deliver(QObject* sender, std::function<void()> emission)
 void QCustomPlot::replot(QCustomPlot::RefreshPriority refreshPriority)
 {
     PROFILE_HERE;
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     if (isBeingDestroyed())
         return;
     if (refreshPriority == QCustomPlot::rpQueuedReplot)
@@ -3977,7 +3979,7 @@ void QCustomPlot::rescaleAxesWith(bool onlyVisiblePlottables, std::optional<doub
     // One report for the call, not one per axis: the axes' own rescale() would report it again.
     QCP_CHECK_OR_RETURN(!margin || qcp::validRescaleMargin(*margin),
                         "a rescale margin is a fraction: finite and not negative", );
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     const QList<QPointer<QCPAxisBase>> axes = allAxes();
 
     // An identity follower is fitted with its source, once per link (decision 13), unless the source
@@ -4062,7 +4064,7 @@ bool QCustomPlot::savePdf([[maybe_unused]] const QString& fileName, [[maybe_unus
     qDebug() << Q_FUNC_INFO
              << "Qt was built without printer support (QT_NO_PRINTER). PDF not created.";
 #else
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     const QPointer<QCustomPlot> alive(this); // an afterLayout slot may delete the plot
     settle();
     if (!alive)
@@ -4296,7 +4298,7 @@ void QCustomPlot::initialize(QRhiCommandBuffer* cb)
 {
     // Delivers at its own return, also under a method scope (grabFramebuffer() from an export):
     // the paint event's scope does not cover that path.
-    const QCPEmissionScope scope(this, QCPEmissionScope::Kind::WidgetEvent);
+    const QCPEmissionScope scope(QCPEmissionScope::Kind::WidgetEvent, this);
     PROFILE_HERE_N("QCustomPlot::initialize");
 
     // QRhiWidget calls initialize() on resize (when the backing texture is recreated).
@@ -4661,7 +4663,7 @@ void QCustomPlot::render(QRhiCommandBuffer* cb)
 {
     // Delivers at its own return, also under a method scope (grabFramebuffer() from an export):
     // the paint event's scope does not cover that path.
-    const QCPEmissionScope scope(this, QCPEmissionScope::Kind::WidgetEvent);
+    const QCPEmissionScope scope(QCPEmissionScope::Kind::WidgetEvent, this);
     PROFILE_FRAME_MARK;
     PROFILE_HERE_N("QCustomPlot::render");
 
@@ -5247,7 +5249,7 @@ bool QCustomPlot::event(QEvent* event)
 
 bool QCustomPlot::handleInScope(QEvent* event)
 {
-    const QCPEmissionScope scope(this, scopeKindOf(event->type()));
+    const QCPEmissionScope scope(scopeKindOf(event->type()), this);
     return handleEvent(event);
 }
 
@@ -5341,7 +5343,7 @@ void QCustomPlot::forwardTouchAsMouse(QEvent::Type type, const QEventPoint& poin
                       QPointingDevice::primaryPointingDevice());
     mTouch.mouseDown = !release; // first: the mouse handlers may delete the plot
     // Delivers before the event on this stack dies.
-    const QCPEmissionScope scope(this, QCPEmissionScope::Kind::Event);
+    const QCPEmissionScope scope(QCPEmissionScope::Kind::Event);
     if (type == QEvent::MouseButtonPress)
         mousePressEvent(&mouse);
     else if (release)
@@ -5500,7 +5502,7 @@ bool QCustomPlot::offerKey(QKeyEvent* event, void (QCustomPlot::*signal)(QKeyEve
     event->ignore(); // the plot hands the key to its parent, unless a slot takes it
     const QPointer<QCustomPlot> alive(this);
     {
-        const QCPEmissionScope scope(this, QCPEmissionScope::Kind::Event);
+        const QCPEmissionScope scope(QCPEmissionScope::Kind::Event);
         deliver(this, [this, event, signal] { (this->*signal)(event); });
     }
     return bool(alive);
@@ -5522,7 +5524,7 @@ void QCustomPlot::draw(QCPPainter* painter)
     // The scope first: a slot its flush runs is delivered after every pass closed, so a removal
     // from one is not a removal inside a pass. Each phase then holds its own pass, and the signals
     // between them (afterLayout) see none open: they are the documented hooks to remove from.
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     const QPointer<QCustomPlot> alive(this); // an afterLayout slot may delete the plot
     mFrameEpoch = qcp::nextFrameEpoch(); // an export frame remakes everyFrame() recordings once
     // No pass around the fit: getKeyRange()/getValueRange() are range queries, not draw, hit test or
@@ -6434,7 +6436,7 @@ bool QCustomPlot::saveRastered(const QString& fileName, int width, int height, d
 */
 QPixmap QCustomPlot::toPixmap(int width, int height, double scale)
 {
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     const QPointer<QCustomPlot> alive(this); // an afterLayout slot may delete the plot
     settle();
     if (!alive)
@@ -6503,7 +6505,7 @@ QPixmap QCustomPlot::toPixmap(int width, int height, double scale)
 */
 void QCustomPlot::toPainter(QCPPainter* painter, int width, int height)
 {
-    const QCPEmissionScope scope(this);
+    const QCPEmissionScope scope;
     const QPointer<QCustomPlot> alive(this); // an afterLayout slot may delete the plot
     settle();
     if (!alive)
@@ -6610,24 +6612,49 @@ void removeObject(QCPLayoutElement& element)
     if (qcp::detail::goingAway(&element))
         return;
     // The element's layout takes it out and frees it later, like its own remove() (see
-    // QCPLayout::removeAt). An element no layout holds leaves on its own: it leaves the plot, then
-    // it is freed by the event loop.
+    // QCPLayout::removeAt).
     if (QCPLayout* layout = element.layout())
+    {
         QCP_CHECK(layout->remove(QCPHandle<QCPLayoutElement>(&element)),
                   "the layout cannot let the element go");
-    else
-    {
-        // The owner a decoration names (a rect's title) drops it before its free: a pending free
-        // would keep answering for a title that no longer belongs to anything.
-        const QPointer<QCPLayerable> owner(element.parentLayerable().get());
-        // A layout takes what it holds with it: its cells leave the plot here, so that nothing reads
-        // them through a layout that is only waiting for its free.
-        if (auto* const layout = dynamic_cast<QCPLayout*>(&element))
-            layout->clear();
-        element.leaveThePlot();
-        if (owner)
-            owner->decorationLeft(&element);
-        retire(std::unique_ptr<QCPLayoutElement>(&element), nullptr);
+        return;
     }
+    // An area's inset layout is a piece of the area, like a label layer, not a part the plot hands
+    // out: the area keeps its raw pointer to it and draws into it on every layout pass, so freeing
+    // it on its own would leave the area writing into freed memory and freeing it a second time.
+    if (const auto* const area = qobject_cast<QCPArea*>(element.parentLayerable().get());
+        area && area->insetLayout().object() == &element)
+    {
+        qcp::reportMisuse(Q_FUNC_INFO,
+                          "an area's inset layout goes with its area: remove its elements instead");
+        return;
+    }
+    // What is left is a decoration its owner names (a rect's title) or an element no layout holds.
+    // It leaves through the one take funnel, so the scope its slots wait for, the pass report and
+    // the plot's memory of the retired object are the ones every other removal has. The element is
+    // marked retired by the take, once the lambda returns. A loose layout clears its rows there and
+    // is itself the announcer they would come from, so those announcements are queued and then
+    // skipped: the object that would send them is already on its way out.
+    const QPointer<QCPLayerable> owner(element.parentLayerable().get());
+    const QCPHandle<QCustomPlot> plot = element.parentPlot();
+    qcp::detail::takeAndRetire(
+        &element,
+        [&element, owner] {
+            // A layout takes what it holds with it: its cells leave the plot here, so that nothing
+            // reads them through a layout that is only waiting for its free.
+            if (auto* const layout = dynamic_cast<QCPLayout*>(&element))
+                layout->clear();
+            // Unparented before the leave path runs, which queues slots: a slot that deletes the
+            // plot must not free the element as its child, half way through the leave.
+            element.setParent(nullptr);
+            element.leaveThePlot();
+            element.setParentLayerable(nullptr);
+            // The owner drops the decoration before its free: a pending free would keep answering
+            // for a title that no longer belongs to anything.
+            if (owner)
+                owner->decorationLeft(&element);
+            return std::unique_ptr<QObject>(&element);
+        },
+        plot.get());
 }
 } // namespace qcp::detail

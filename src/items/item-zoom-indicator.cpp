@@ -108,7 +108,7 @@ QCPItemZoomIndicator::~QCPItemZoomIndicator() { }
 */
 void QCPItemZoomIndicator::setPen(const QPen& pen)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (pen == mPen)
         return;
     update();
@@ -121,7 +121,7 @@ void QCPItemZoomIndicator::setPen(const QPen& pen)
 */
 void QCPItemZoomIndicator::setBrush(const QBrush& brush)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (brush == mBrush)
         return;
     update();
@@ -142,7 +142,7 @@ void QCPItemZoomIndicator::setBrush(const QBrush& brush)
 */
 void QCPItemZoomIndicator::setInset(QCPHandle<QCPAxisRect> inset)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     const QCPAxisRect* frame = clipAxisRect().get();
     const auto read = inset.read(nullptr, "the inset handle is dead");
     if (read.refused())

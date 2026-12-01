@@ -190,7 +190,7 @@ void QCPColorMap2::setGapThreshold(double threshold)
     if (mGapThreshold == threshold)
         return;
     // The pipeline restart below may signal: a slot may delete this colour map.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     update();
     mGapThreshold = threshold;
     installResampleTransform();
@@ -443,7 +443,7 @@ void QCPColorMap2::contoursChanged()
 
 void QCPColorMap2::setContourLevels(const QVector<double>& levels)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // Always applied: it also turns automatic levels off, which the levels alone do not show.
     const QVector<double> before = contourLevels();
     update();
@@ -456,7 +456,7 @@ void QCPColorMap2::setContourLevels(const QVector<double>& levels)
 
 void QCPColorMap2::setContourPen(const QPen& pen)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (pen == contourPen())
         return;
     update();
@@ -467,7 +467,7 @@ void QCPColorMap2::setContourPen(const QPen& pen)
 
 void QCPColorMap2::setContourLabelEnabled(bool enabled)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (enabled == mContours.labelsEnabled())
         return;
     update();
@@ -478,7 +478,7 @@ void QCPColorMap2::setContourLabelEnabled(bool enabled)
 
 void QCPColorMap2::setAutoContourLevels(int count)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // Automatic levels drop the explicit ones.
     const QVector<double> before = contourLevels();
     update();

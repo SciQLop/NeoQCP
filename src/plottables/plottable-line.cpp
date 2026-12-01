@@ -106,7 +106,7 @@ void QCPLine::setComponentPens(const QList<QPen>& pens)
 // another pen since the last call (setComponentPens, setComponentColors, component(i).pen).
 void QCPLine::setPen(const QPen& pen)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // An equal pen everywhere draws nothing new (2.x's setPen did not repaint either).
     const QPen selected = defaultSelectedPen(pen);
     if (mExplicitPen == pen
@@ -133,7 +133,7 @@ void QCPLine::setPen(const QPen& pen)
 // fill since the last call.
 void QCPLine::setBrush(const QBrush& brush)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     mBrushThemed = false; // a fill named here is the plottable's own, even one it already shows
     // brush() is mBrush: re-filling components that drifted repaints without a brushChanged.
     const bool brushMoved = mBrush != brush;
@@ -153,7 +153,7 @@ void QCPLine::setBrush(const QBrush& brush)
 */
 void QCPLine::setPenWidth(QCP::PixelLength width)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     QCP_CHECK_OR_RETURN(std::isfinite(width.px) && width.px >= 0.0, "a pen width is zero or more");
     const bool penMoved = mPen.widthF() != width.px;
     mPen.setWidthF(width.px);
@@ -208,7 +208,7 @@ void QCPLine::applyRememberedStyle(int index)
 
 void QCPLine::setComponentInLegend(int index, bool inLegend)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (index < 0 || index >= mComponents.size())
         return;
     const bool hidden = mComponents[index].hiddenByErrorBars;
@@ -234,7 +234,7 @@ QVector<int> QCPLine::legendComponents() const
 
 void QCPLine::setComponentVisible(int index, bool visible)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (index < 0 || index >= mComponents.size() || mComponents[index].visible == visible)
         return;
     mComponents[index].visible = visible;
@@ -244,7 +244,7 @@ void QCPLine::setComponentVisible(int index, bool visible)
 
 void QCPLine::setLineStyle(LineStyle style)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (!acceptsLineStyle(style))
         return;
     // mLineStyle alone is not enough: a component may have been given its own style since.
@@ -303,7 +303,7 @@ void QCPLine::scatterStyleMoved(const QCPScatterStyle& before)
 
 void QCPLine::setScatterSkip(int skip)
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     skip = qMax(0, skip);
     if (skip == mScatterSkip)
         return;
@@ -318,7 +318,7 @@ void QCPLine::setColorValues(std::shared_ptr<const std::vector<double>> values)
 {
     // Joining or leaving a scale signals colorScaleChanged: deliver it once this line is done,
     // so a slot may delete it.
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     if (!values || values->empty())
         return clearColorValues();
     // A pending source (staged but not yet committed) is what the values will apply to
@@ -365,7 +365,7 @@ void QCPLine::setColorValues(std::vector<double> values)
 
 void QCPLine::clearColorValues()
 {
-    const QCPEmissionScope scope(mParentPlot);
+    const QCPEmissionScope scope;
     // Every "uncolour" route (wrong length, an empty vector, or an explicit call) must
     // also drop a stash left by an earlier, valid setColorValues() while a source was
     // pending -- otherwise a line "coloured" only through that stash survives this call

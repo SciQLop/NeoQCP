@@ -80,9 +80,9 @@ void TestSignalDelivery::nestedScopeDeliversAtOutermost()
     int runs = 0;
     bool ranWhileClosing = false;
     {
-        QCPEmissionScope outer(&plot);
+        QCPEmissionScope outer;
         {
-            QCPEmissionScope inner(&plot);
+            QCPEmissionScope inner;
             plot.deliver(&plot, [&] {
                 ++runs;
                 ranWhileClosing = closing;
@@ -101,7 +101,7 @@ void TestSignalDelivery::deadSenderSkipped()
     auto* sender = new QObject;
     bool ran = false;
     {
-        QCPEmissionScope scope(&plot);
+        QCPEmissionScope scope;
         plot.deliver(sender, [&] { ran = true; });
         delete sender;
     }
@@ -205,7 +205,7 @@ void TestSignalDelivery::deletedChildSkipsQueuedEmission()
     connect(other, &QObject::destroyed, &plot, [queued] { delete queued; });
     bool ran = false;
     {
-        QCPEmissionScope scope(&plot);
+        QCPEmissionScope scope;
         plot.deliver(queued, [&ran] { ran = true; });
         delete other;
     }
@@ -302,38 +302,38 @@ void TestSignalDelivery::deleteInsideOwnEventReportsMisuse()
     const auto previous = qcp::setMisuseHandler(countMisuse);
     {
         auto* plot = new QCustomPlot;
-        const QCPEmissionScope scope(plot, Kind::WidgetEvent);
+        const QCPEmissionScope scope(QCPEmissionScope::Kind::WidgetEvent, plot);
         delete plot;
     }
     const int insideEvent = gMisuses;
     {
         // A widget event nested under a method scope: processEvents() from a rangeChanged slot.
         auto* plot = new QCustomPlot;
-        const QCPEmissionScope methodScope(plot);
-        const QCPEmissionScope nested(plot, Kind::WidgetEvent);
+        const QCPEmissionScope methodScope;
+        const QCPEmissionScope nested(QCPEmissionScope::Kind::WidgetEvent, plot);
         delete plot;
     }
     const int nestedEvent = gMisuses - insideEvent;
     {
         // Once the widget event closed, the open method scope alone does not report.
         auto* plot = new QCustomPlot;
-        const QCPEmissionScope methodScope(plot);
+        const QCPEmissionScope methodScope;
         {
-            const QCPEmissionScope closed(plot, Kind::WidgetEvent);
+            const QCPEmissionScope closed(QCPEmissionScope::Kind::WidgetEvent, plot);
         }
         delete plot;
     }
     {
         auto* plot = new QCustomPlot;
-        const QCPEmissionScope event(plot, Kind::WidgetEvent);
-        const QCPEmissionScope nestedInput(plot, Kind::Event);
+        const QCPEmissionScope event(QCPEmissionScope::Kind::WidgetEvent, plot);
+        const QCPEmissionScope nestedInput(QCPEmissionScope::Kind::Event);
         delete plot;
     }
     {
         // Closing a panel from a click slot stays allowed: Qt does not touch the widget after a
         // mouse handler returns.
         auto* plot = new QCustomPlot;
-        const QCPEmissionScope mouseScope(plot, Kind::Event);
+        const QCPEmissionScope mouseScope(QCPEmissionScope::Kind::Event);
         delete plot;
     }
     delete new QCustomPlot;
@@ -373,7 +373,7 @@ void TestSignalDelivery::pendingSignalsDieWithThePlot()
     QObject outlivesThePlot;
     bool ran = false;
     {
-        QCPEmissionScope scope(plot);
+        QCPEmissionScope scope;
         plot->deliver(&outlivesThePlot, [&ran] { ran = true; });
         delete plot;
     }
@@ -527,10 +527,10 @@ void TestSignalDelivery::nestedEventKeepsOuterEntriesQueued()
     bool ranA = false;
     bool ranB = false;
     {
-        const QCPEmissionScope outer(&plot);
+        const QCPEmissionScope outer;
         plot.deliver(&plot, [&ranA] { ranA = true; });
         {
-            const QCPEmissionScope nested(&plot, QCPEmissionScope::Kind::Event);
+            const QCPEmissionScope nested(QCPEmissionScope::Kind::Event);
             plot.deliver(&plot, [&ranB] { ranB = true; });
         }
         QVERIFY(ranB);
@@ -683,7 +683,7 @@ void TestSignalDelivery::qcpEmitHoldsUntilTheScopeCloses()
             });
     const int before = received;
     {
-        const QCPEmissionScope scope(&plot);
+        const QCPEmissionScope scope;
         QCPRange range(3, 7);
         qcpEmit(static_cast<QCPAxisBase*>(axis), &plot, &QCPAxisBase::rangeChanged, range,
                 QCPRange(2, 6));
@@ -710,7 +710,7 @@ void TestSignalDelivery::deadSenderIsNotDelivered()
     int received = 0;
     connect(sender, &QCPTheme::changed, &plot, [&received] { ++received; });
     {
-        const QCPEmissionScope scope(&plot);
+        const QCPEmissionScope scope;
         qcpEmit(sender, &plot, &QCPTheme::changed);
         delete sender;
     }
@@ -731,7 +731,7 @@ void TestSignalDelivery::aSenderThatLeftItsPlotStillDelivers()
 
     std::unique_ptr<QCPLayoutElement> taken;
     {
-        const QCPEmissionScope scope(plot);
+        const QCPEmissionScope scope;
         qcpEmitHeard(plot, plot, &QCustomPlot::afterReplot); // delivers first and deletes the plot
         qcpEmitHeard(axis, plot, &QCPAxis::labelChanged, QStringLiteral("after the plot"));
         taken = plot->plotLayout()->take(plot->axisRect()); // the axis leaves, and lives
@@ -750,7 +750,7 @@ void TestSignalDelivery::noReceiverEmitQueuesNothing()
 {
     QCustomPlot plot;
     QCPAxis* axis = plot.xAxis;
-    const QCPEmissionScope scope(&plot);
+    const QCPEmissionScope scope;
 
     std::size_t before = qcp::detail::threadEmissions().size();
     axis->setLabel(QStringLiteral("nobody listens"));
@@ -1201,7 +1201,7 @@ void TestSignalDelivery::linkedAxisLastRangeSignalIsItsRange()
     connect(plot.xAxis2, &QCPAxis::rangeChanged, &plot,
             [&lastHeard](const QCPRange& range, const QCPRange&) { lastHeard = range; });
     {
-        const QCPEmissionScope scope(&plot);
+        const QCPEmissionScope scope;
         plot.xAxis->setRange(1, 2);
         plot.xAxis2->setRange(5, 6);
     }

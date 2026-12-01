@@ -354,7 +354,7 @@ void TestCoordinateSystem::revisionBumpsOnAnyMappingChange()
 
     // Deferred, but still once: the delivery comes when the scope closes.
     {
-        const QCPEmissionScope scope(&plot);
+        const QCPEmissionScope scope;
         key->setRange(10, 100);
         QCOMPARE(system->revision(), start + 3);
         QCOMPARE(changed.count(), 2);

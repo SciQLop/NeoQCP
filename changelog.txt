@@ -598,12 +598,25 @@ Behaviour changes for 2.1 polar users:
   - Clicking inside a polar graph's fill selects it, as for cartesian graphs.
   - setSystem() with a non-polar system is refused as misuse.
 
+Shared builds. `-Dshared=true` (meson) or `-DNEOQCP_SHARED=ON` (CMake) builds NeoQCP as a shared
+library: its classes export while building and import in the consumer, and a static build sees neither
+macro. A parent project's `BUILD_SHARED_LIBS` is deliberately ignored. The deferred-delivery queue is
+keyed per process image, so a shared build still delivers through one queue.
+
 Milestone 6h (removal is deferred). A removal, from a slot or not, takes effect at once and frees later.
   - Removing a plottable, item, axis, layer, group or layout element takes it out of every list, layer,
         legend, group, stack and colour-scale link, and off the screen, before any slot hears of it. The
-        container that held it sends the signal (plottableRemoved, itemRemoved,
-        QCPAxisRect::axisRemoved, QCPLayout::elementRemoved) through the plot's deferred delivery, and
-        the removed object emits nothing more.
+        container that held it sends the removal signal through one deferred delivery per thread, and
+        the removed object emits nothing more. Announced: plottableRemoved, itemRemoved,
+        QCPAxisRect::axisRemoved, QCPLayout::elementRemoved, QCustomPlot::layerRemoved,
+        QCustomPlot::plottableGroupRemoved, QCustomPlot::barsGroupRemoved and
+        QCPPolarArea::radialAxisRemoved.
+  - Refused removals, each reported as misuse once, with the object left in place where it was: a plot's
+        last layer, and an area's own inset layout (it goes with its area: remove its elements
+        instead). Two insertion refusals grew a unique_ptr door: a layout with no plot refuses an
+        element that still names one, and a legend refuses anything but its own rows
+        (QCPLegend::admitsElement) — an element handed in as a unique_ptr is deleted by the refusal, so
+        nothing leaks.
   - The object is freed with deleteLater(): its destroyed() fires then, once the operation that removed
         it has returned. ~QCustomPlot frees what is still pending first, so a batch that removes and
         never returns to the event loop leaks nothing.
@@ -611,8 +624,8 @@ Milestone 6h (removal is deferred). A removal, from a slot or not, takes effect 
         or the object's own signal. A second removal of the same object is quiet.
   - A plain delete stays Qt's business and is not announced: only the object's own destroyed() fires.
         NeoQCP keeps the guards that make one work inside a deferred slot, and reports a plain delete of
-        a part made while its plot has an operation open (the message says to use remove() or
-        deleteLater()); the delete still works.
+        a part made while an operation is open (the message says to use remove() or deleteLater()); the
+        delete still works.
   - Removing from inside a draw, hit test or layout override stays out of contract and is reported; the
         free is still deferred, so the rest of the pass never reads the object.
 Behaviour changes for 2.x users:

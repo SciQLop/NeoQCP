@@ -33,7 +33,7 @@ NeoQCP 3.0 follows exactly that, and adds nothing of its own on top.
    and colour-scale link, off screen, and unparented; every query already reflects it. Its handle reads
    `GoingAway`: not live, quiet for setters and removals. The plot emits the matching *removed* signal
    (`plottableRemoved(QCPPlottable*)`, `itemRemoved(QCPItem*)`; the axis rect `axisRemoved(QCPAxis*)`;
-   the layout `elementRemoved(QCPLayoutElement*)`), through the plot's emission queue like every other
+   the layout `elementRemoved(QCPLayoutElement*)`), through the thread's emission queue like every other
    plot signal. The object emits nothing afterwards.
 3. **Freed with `deleteLater()`.** The library calls `deleteLater()` on the removed object: Qt deletes
    it when control returns to the event loop, and `destroyed()` fires then, with its Qt meaning.
@@ -42,7 +42,8 @@ NeoQCP 3.0 follows exactly that, and adds nothing of its own on top.
    batch export that destroys its plot leaks nothing.
 4. **Plain `delete`** is Qt's business: fine in plain code; from a slot, Qt's rule is `deleteLater()`.
    NeoQCP keeps today's guards so a plain delete in a deferred slot still works, and reports a plain
-   delete of a part while its plot has an operation open ("use remove() or deleteLater()").
+   delete of a part while an operation is open ("use remove() or deleteLater()"); the queue is the
+   thread's, so an operation on one plot holds a part of another just the same.
 5. **The plot widget** follows the same Qt rule; the existing guards for a plot deleted from a mouse
    slot stay.
 6. Removing inside a draw, hit-test or layout virtual stays out of contract (round-22 ruling), reported.
@@ -66,7 +67,7 @@ NeoQCP 3.0 follows exactly that, and adds nothing of its own on top.
 - **The plot remembers what it retired** (a list of `QPointer<QObject>`) only so `~QCustomPlot` can
   delete those still pending; nothing else reads it.
 - **Detecting rule 4:** a part's `beginTeardown` reports when the part is not retired (so the delete is
-  not the library's own `deleteLater()`), its plot is not tearing down, and its plot's emission queue is
+  not the library's own `deleteLater()`), its plot is not tearing down, and the thread's emission queue is
   open.
 
 ## What this removes, and what stays
@@ -83,7 +84,7 @@ Recorded debt, so it is not read as an oversight: about twenty `alive` guards st
 `plottable-colormapped.cpp`. What they cover is not a `qcpEmit` but `QCPAsyncPipeline::submit()`,
 which may run its job inline, and the pipeline's own `busyChanged(true)`, a direct Qt signal no
 emission scope can hold: a slot reached there can still plain-delete the plottable. The way out is to
-send `busyChanged` through the plot's emission queue, after which the same rule as below applies to
+send `busyChanged` through the thread's emission queue, after which the same rule as below applies to
 them.
 
 ## Behaviour changes (accepted)
