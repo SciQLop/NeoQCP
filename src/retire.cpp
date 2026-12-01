@@ -36,6 +36,8 @@ bool qcp::detail::aPartIsDying()
 
 QCPTeardown::~QCPTeardown()
 {
+    // Runs no user code: it only closes the chain the object's beginTeardown opened, so a part freed
+    // inside this destructor was the cascade of this part, not a delete the caller wrote.
     if (isBeingDestroyed())
         qcp::detail::leavePartTeardown();
 }

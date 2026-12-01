@@ -331,8 +331,12 @@ public:
 
     [[nodiscard]] QCPHandle<QCustomPlot> parentPlot() const;
 
-    //! The plot this layerable draws in, for the report beginTeardown makes.
-    [[nodiscard]] QCustomPlot* teardownPlot() const override { return mParentPlot; }
+    //! The plot this layerable draws in, for the report beginTeardown makes: null once the plot is
+    //! gone, which the watcher tells without reading the freed object.
+    [[nodiscard]] QCustomPlot* teardownPlot() const override
+    {
+        return mPlotWatch ? mParentPlot : nullptr;
+    }
 
     [[nodiscard]] QCPLayerableOps<QCPLayerable> parentLayerable() const;
 
