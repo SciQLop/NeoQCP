@@ -45,7 +45,6 @@ const auto rspanPositioner = [](QCPItem* item, double ak, double av, double ck, 
 
 void TestCreationMode::init()
 {
-    qRegisterMetaType<QCPItem*>();
     mPlot = new QCustomPlot();
     mPlot->resize(400, 300);
     mPlot->xAxis->setRange(0, 10);

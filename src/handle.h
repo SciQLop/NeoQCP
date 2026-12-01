@@ -363,10 +363,11 @@ public:
 
     /*! Removes the object the way its owner does: a plottable, an item or a group
       unlists itself when deleted, an axis goes through QCPAxisRect::removeAxis, a layer through
-      QCustomPlot::removeLayer (the plot's last layer is refused with one misuse and stays), a
-      layout element is taken out of its layout before it is deleted. A widget is not removable:
-      QCPHandle<QCustomPlot> has no remove(), close the window or call deleteLater(). A dead handle
-      makes it a no-op.
+      QCustomPlot::removeLayer (the plot's last layer is refused with one misuse and stays), an
+      area's own inset layout through its area (its remove() is refused with one misuse, the layout
+      left in place), a layout element is taken out of its layout before it is deleted. A widget is
+      not removable: QCPHandle<QCustomPlot> has no remove(), close the window or call
+      deleteLater(). A dead handle makes it a no-op.
     */
     void remove() const
         requires qcp::Removable<T>
@@ -396,10 +397,10 @@ public:
 
     friend bool operator==(std::nullptr_t, const QCPHandle& b) { return b.get() == nullptr; }
 
-    // A raw pointer to T or a subclass, const or not. This is the identity comparison, and the only
-    // operator that compares identity: a raw pointer is what code holding one asks about, retired
-    // included, and it agrees with object() == b. GCC and Clang reach the built-in pointer
-    // comparison through operator T*, MSVC does not when the pointer is to a const subclass
+    // A raw pointer to T or a subclass, const or not. It compares identity, like the handle
+    // comparison above: a raw pointer is what code holding one asks about, retired included, and it
+    // agrees with object() == b. GCC and Clang reach the built-in pointer comparison through
+    // operator T*, MSVC does not when the pointer is to a const subclass
     // (`area() == this` in a const QCPAxisRect method). U* rather than const U*: an exact match
     // that beats the built-in for a plain T* too, where const U* would be ambiguous with it.
     template <typename U>

@@ -112,7 +112,6 @@ QList<QCPItem*> builtInItems()
 
 void TestItemWithoutPlot::init()
 {
-    qRegisterMetaType<QCPItem*>();
     gMisuses = 0;
     mMisuseHandler = qcp::setMisuseHandler(countMisuse);
     mPlot = new QCustomPlot(nullptr);

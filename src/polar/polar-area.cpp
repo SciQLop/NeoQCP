@@ -245,6 +245,9 @@ std::unique_ptr<QCPPolarAxisRadial> QCPPolarArea::takeRadialAxis(QCPPolarAxisRad
     dropSystemsUsing(axis);
     if (!alive || qcp::detail::destructorStarted(axis))
         return {};
+    // What ~QCPAxisBase does for a deferred free, done now, as QCPAxisRect::takeAxis does it: no
+    // link outlives the removal, and a slot the removal runs never reads a link to a retired axis.
+    axis->detachLinks();
     axis->setParent(nullptr);
     // The shared leave path, as QCPAxisRect::takeAxis uses it: the axis leaves its layer and drops
     // the mouse grab before anything frees it, and the plot it named is still readable here.

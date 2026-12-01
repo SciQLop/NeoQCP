@@ -75,6 +75,7 @@ It can be made selectable with `setSelectable(QCP::stWhole)`, and emits `clicked
 The legend is element 0 of the axis rect's inset layout.
 `setInsetAlignment(customPlot->legend, ...)` moves it to another corner or side: it takes the element itself, so there is no index to keep.
 The inset layout keeps a 12 pixel margin around it.
+It belongs to its axis rect: `remove()` on it is refused with one misuse and it stays, because it goes only when the rect goes. Remove its elements instead.
 
 The inset layout has two placement modes, set per element with `setInsetPlacement()`:
 

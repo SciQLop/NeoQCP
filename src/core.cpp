@@ -40,12 +40,14 @@
 
 #include "Profiling.hpp"
 #include "axis/axis.h"
+#include "axis/labelrenderer.h"
 #include "coordinate-system.h"
 #include "items/item.h"
 #include "items/item-text.h"
 #include "items/item-tracer.h"
 #include "polar/angularaxis.h"
 #include "polar/polargraph.h"
+#include "polar/radialaxis.h"
 #include "layer.h"
 #include "layoutelements/area.h"
 #include "layoutelements/layoutelement-axisrect.h"
@@ -92,6 +94,38 @@ quint64 qcp::nextFrameEpoch()
 namespace
 {
 using qcp::guarded;
+} // namespace
+
+namespace
+{
+//! Registers the pointer types the library's signals carry, once, at load: moc files such a pointer
+//! as an unresolved metatype, so a reader that resolves it by name (a QSignalSpy, a queued call,
+//! QMetaType::fromName) finds a registered type instead of relying on what Qt infers by itself.
+struct SignalPointerTypes
+{
+    SignalPointerTypes()
+    {
+        qRegisterMetaType<QCPPlottable*>();
+        qRegisterMetaType<QCPItem*>();
+        qRegisterMetaType<QCPAxis*>();
+        qRegisterMetaType<QCPLabelRenderer*>();
+        qRegisterMetaType<QCPPolarAxisRadial*>();
+        qRegisterMetaType<QCPLegend*>();
+        qRegisterMetaType<QCPLegendItem*>();
+        qRegisterMetaType<QCPSelectionRect*>();
+        qRegisterMetaType<QCPSelectionDecorator*>();
+        qRegisterMetaType<QCPCoordinateSystem*>();
+        qRegisterMetaType<QCPLayer*>();
+        qRegisterMetaType<QCPPlottableGroup*>();
+        qRegisterMetaType<QCPBarsGroup*>();
+        qRegisterMetaType<QCPAxisRect*>();
+        qRegisterMetaType<QCPArea*>();
+        qRegisterMetaType<QCPGraph*>();
+        qRegisterMetaType<QCPLayoutElement*>();
+    }
+};
+
+const SignalPointerTypes signalPointerTypes;
 } // namespace
 
 
@@ -6622,9 +6656,14 @@ void removeObject(QCPLayoutElement& element)
     // An area's inset layout is a piece of the area, like a label layer, not a part the plot hands
     // out: the area keeps its raw pointer to it and draws into it on every layout pass, so freeing
     // it on its own would leave the area writing into freed memory and freeing it a second time.
-    if (const auto* const area = qobject_cast<QCPArea*>(element.parentLayerable().get());
+    // The question is identity, not liveness: a retired area still owns its inset layout, and its
+    // own free is what frees it, so a slot running then must be answered quietly (Rule B) instead of
+    // taking the inset out from under the area that is about to free it.
+    if (const auto* const area = qobject_cast<QCPArea*>(element.parentLayerable().object());
         area && area->insetLayout().object() == &element)
     {
+        if (qcp::detail::goingAway(area))
+            return;
         qcp::reportMisuse(Q_FUNC_INFO,
                           "an area's inset layout goes with its area: remove its elements instead");
         return;

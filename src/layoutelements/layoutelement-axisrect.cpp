@@ -105,6 +105,9 @@
   Returns the inset layout of this axis rect. It can be used to place other layout elements (or
   even layouts with multiple other elements) inside/on top of an axis rect.
 
+  The inset layout belongs to its axis rect: it goes when the rect goes, and its own remove() is
+  refused with one misuse, the layout left in place. Remove its elements instead.
+
   \see QCPLayoutInset
 */
 

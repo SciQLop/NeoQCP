@@ -11,6 +11,7 @@
 
 #include <QEventLoop>
 #include <QPointer>
+#include <QSignalSpy>
 #include <QTimer>
 
 #include <cmath>
@@ -2629,6 +2630,100 @@ void TestRetire::anAreaInsetLayoutCannotBeRemovedOnItsOwn()
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
 }
 
+// The refusal asks who owns the element by identity, not whether the owner can still be reached: a
+// slot that runs once the area is retired must not take the area's inset layout out from under it.
+// The area's own free frees the inset, so the removal is answered quietly, like every removal of a
+// dying object.
+void TestRetire::anAreaInsetLayoutIsLeftAloneOnceItsAreaIsRetired()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    const QCPHandle<QCPAxisRect> rect = plot.axisRect();
+    QVERIFY(rect);
+    const QCPHandle<QCPLayoutInset> inset = rect->insetLayout();
+    QVERIFY(inset);
+    const int rows = inset->elementCount();
+    QVERIFY2(rows > 0, "the default inset layout no longer holds the legend");
+
+    bool reached = false;
+    int rowsInSlot = -1;
+    bool ownerStayed = false;
+    QObject::connect(plot.plotLayout().get(), &QCPLayout::elementRemoved, &plot,
+                     [&](QCPLayoutElement* element)
+                     {
+                         if (element != rect.object())
+                             return;
+                         reached = true;
+                         inset.remove();
+                         rowsInSlot = inset->elementCount();
+                         ownerStayed = inset->parentLayerable().object() == rect.object();
+                     });
+
+    const QCPHandle<QCPLayoutGrid> layout = plot.plotLayout();
+    QVERIFY2(layout->remove(QCPHandle<QCPLayoutElement>(rect.get())),
+             "the plot's layout refused to remove its rect");
+    runDeferredDeletes();
+
+    QVERIFY2(reached, "the rect removal was not announced");
+    QVERIFY2(rowsInSlot == rows, "the inset lost its rows before its area freed it");
+    QVERIFY2(ownerStayed, "the inset left its area before the area freed it");
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+// moc names a signal's pointer parameters by name and Qt resolves that name when the connection or
+// the spy needs the type, so the library registers the pointer types its signals carry, once, at
+// load: no user code registers them.
+void TestRetire::everySignalPointerTypeResolvesByName()
+{
+    QVERIFY2(QMetaType::fromName("QCPItem*") == QMetaType::fromType<QCPItem*>(),
+             "QCPItem* is not registered under the name its signals use");
+    QVERIFY2(QMetaType::fromName("QCPPolarAxisRadial*") == QMetaType::fromType<QCPPolarAxisRadial*>(),
+             "QCPPolarAxisRadial* is not registered under the name its signals use");
+    QVERIFY2(QMetaType::fromName("QCPBarsGroup*") == QMetaType::fromType<QCPBarsGroup*>(),
+             "QCPBarsGroup* is not registered under the name its signals use");
+}
+
+// A queued connection copies its argument through the metatype, so the library registers the pointer
+// types its signals carry: a user connects without registering anything.
+void TestRetire::aQueuedSlotHearsAnItemRemovalWithoutRegistration()
+{
+    QCustomPlot plot;
+    const qcp::HandleFor<QCPItem> item = plot.add<QCPItemText>();
+    QVERIFY(item);
+    QCPItem* const raw = item.get();
+    bool heard = false;
+    QCPItem* argument = nullptr;
+    QEventLoop loop;
+    QObject::connect(
+        &plot, &QCustomPlot::itemRemoved, &loop,
+        [&](QCPItem* removed)
+        {
+            heard = true;
+            argument = removed;
+            loop.quit();
+        },
+        Qt::QueuedConnection);
+    QTimer::singleShot(5000, &loop, &QEventLoop::quit);
+
+    plot.removeItem(item);
+    loop.exec();
+
+    QVERIFY2(heard, "the queued slot never ran: the pointer type was not registered");
+    QVERIFY2(argument == raw, "the queued slot was handed another object");
+
+    QSignalSpy spy(&plot, &QCustomPlot::itemRemoved);
+    QVERIFY(spy.isValid());
+    const qcp::HandleFor<QCPItem> other = plot.add<QCPItemText>();
+    QVERIFY(other);
+    const QObject* const otherRaw = other.object();
+    plot.removeItem(other);
+    QCOMPARE(spy.count(), 1);
+    QVERIFY2(spy.at(0).at(0).value<QCPItem*>() == otherRaw,
+             "the spy did not keep the removed item: the pointer type was not registered");
+    runDeferredDeletes();
+}
+
 // A decoration a rect owns is in no layout: it leaves the plot through the shared take, and the
 // rect stops naming it before it is freed.
 void TestRetire::aLooseDecorationLeavesThroughTheSharedStep()
@@ -2735,8 +2830,6 @@ void TestRetire::removingARadialAxisIsAnnounced()
     const auto axis = area->radialAxis();
     QVERIFY(axis);
     QCPPolarAxisRadial* const raw = axis.get();
-    // As for the other pointer signals (QCPItem*, one queue per thread): a spy needs the type.
-    qRegisterMetaType<QCPPolarAxisRadial*>("QCPPolarAxisRadial*");
     QSignalSpy removed(area.get(), &QCPPolarArea::radialAxisRemoved);
 
     area->removeRadialAxis(axis);
@@ -2790,7 +2883,6 @@ void TestRetire::removingABarsGroupIsAnnounced()
     auto* const raw = new QCPBarsGroup(&plot);
     const QCPHandle<QCPBarsGroup> group(raw);
     QVERIFY(group);
-    qRegisterMetaType<QCPBarsGroup*>("QCPBarsGroup*");
     QSignalSpy removed(&plot, &QCustomPlot::barsGroupRemoved);
 
     group.remove();

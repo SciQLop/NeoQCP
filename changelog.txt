@@ -612,9 +612,9 @@ Milestone 6h (removal is deferred). A removal, from a slot or not, takes effect 
         QCustomPlot::plottableGroupRemoved, QCustomPlot::barsGroupRemoved and
         QCPPolarArea::radialAxisRemoved.
   - Refused removals, each reported as misuse once, with the object left in place where it was: a plot's
-        last layer, and an area's own inset layout (it goes with its area: remove its elements
-        instead). Two insertion refusals grew a unique_ptr door: a layout with no plot refuses an
-        element that still names one, and a legend refuses anything but its own rows
+        last layer (as before this change), and an area's own inset layout (it goes with its area:
+        remove its elements instead). Two insertion refusals grew a unique_ptr door: a layout with no
+        plot refuses an element that still names one, and a legend refuses anything but its own rows
         (QCPLegend::admitsElement) — an element handed in as a unique_ptr is deleted by the refusal, so
         nothing leaks.
   - The object is freed with deleteLater(): its destroyed() fires then, once the operation that removed

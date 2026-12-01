@@ -91,6 +91,9 @@ private slots:
     void aLegendAnnouncesEachRowItRemoves();
     void aRewrapAndAMoveBetweenLayoutsStayQuiet();
     void anAreaInsetLayoutCannotBeRemovedOnItsOwn();
+    void anAreaInsetLayoutIsLeftAloneOnceItsAreaIsRetired();
+    void aQueuedSlotHearsAnItemRemovalWithoutRegistration();
+    void everySignalPointerTypeResolvesByName();
     void aLooseDecorationLeavesThroughTheSharedStep();
     void aLooseSubLayoutIsRemovedWithoutReachingItsOwnSlots();
     void removingARadialAxisLeavesItsLayerAndGrab();

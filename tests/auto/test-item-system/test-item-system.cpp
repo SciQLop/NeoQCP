@@ -117,7 +117,6 @@ public:
 
 void TestItemSystem::init()
 {
-    qRegisterMetaType<QCPItem*>();
     mPlot = new QCustomPlot(nullptr);
     mPlot->resize(640, 480);
     mPlot->show();

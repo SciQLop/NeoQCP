@@ -1309,7 +1309,7 @@ def dying_self_test():
 EMISSION_SELF_TEST = (
     (
         "void QCPFoo::setBar(int bar)\n{\n"
-        "    const QCPEmissionScope scope(mParentPlot);\n"
+        "    const QCPEmissionScope scope;\n"
         "    mBar = bar;\n"
         "    qcpEmit(this, mParentPlot, &QCPFoo::barChanged, mBar);\n}\n",
         0,
