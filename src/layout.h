@@ -55,6 +55,8 @@ class QCP_LIB_DECL QCPLayoutElement : public QCPLayerable
     /// \endcond
 
 public:
+    //! A layout element is one of the parts the plot hands out.
+    [[nodiscard]] bool isAPlotPart() const override { return true; }
     /*!
       Defines the phases of the update process, that happens just before a replot. At each phase,
       \ref updateLayout is called with the according UpdatePhase value.

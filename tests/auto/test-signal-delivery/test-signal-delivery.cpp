@@ -196,6 +196,9 @@ void TestSignalDelivery::deletePlotFromBeforeReplotWithHandle()
 
 void TestSignalDelivery::deletedChildSkipsQueuedEmission()
 {
+    // Deleting a part inside an operation is reported, twice here: the graph the test deletes, and
+    // the child its destroyed() slot deletes. Both are still safe, which is what this test proves.
+    test_misuse::Scoped misuse;
     QCustomPlot plot;
     QCPGraph* queued = plot.addGraph();
     QCPGraph* other = plot.addGraph();
@@ -208,6 +211,7 @@ void TestSignalDelivery::deletedChildSkipsQueuedEmission()
     }
     QVERIFY(!ran);
     QCOMPARE(plot.graphCount(), 0);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(2));
 }
 
 void TestSignalDelivery::beforeReplotChangesShowInSameReplot()

@@ -82,6 +82,8 @@ class QCP_LIB_DECL QCPAxisBase : public QCPLayerable
     /// \endcond
 
 public:
+    //! An axis is one of the parts the plot hands out.
+    [[nodiscard]] bool isAPlotPart() const override { return true; }
     /*!
       Defines the selectable parts of an axis.
       \see setSelectableParts, setSelectedParts

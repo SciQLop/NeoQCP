@@ -320,6 +320,8 @@ class QCP_LIB_DECL QCPItem : public QCPLayerable, public QCPDrawable
     /// \endcond
 
 public:
+    //! An item is one of the parts the plot hands out.
+    [[nodiscard]] bool isAPlotPart() const override { return true; }
     template <typename T>
     using OpsFor = QCPItemOps<T>;
 

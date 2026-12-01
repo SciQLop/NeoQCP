@@ -11,6 +11,24 @@
 #include <atomic>
 #include <type_traits>
 
+class QCPTeardown;
+
+namespace qcp::detail
+{
+//! Reports the plain delete of \a part when \a plot has an operation open: a part the caller could
+//! have removed with remove() or deleteLater() instead. Defined in retire.cpp, which knows the
+//! plot: this header cannot include core.h. A part freed while another part dies is that part's
+//! cascade, and a part freed by the plot's own removal is not reported: see aPartIsDying.
+QCP_LIB_DECL void reportAPlainDeleteInsideAnOperation(const QCPTeardown& part, QCustomPlot* plot);
+//! Opens and closes the chain of parts dying on this thread (see QCPTeardown::beginTeardown). A part
+//! freed while another part dies is that part's cascade: the library freeing what a destructor owns,
+//! not the caller deleting inside an operation.
+QCP_LIB_DECL void enterPartTeardown();
+QCP_LIB_DECL void leavePartTeardown();
+//! Whether a part's destructor is running on this thread right now, below this one.
+QCP_LIB_DECL [[nodiscard]] bool aPartIsDying();
+} // namespace qcp::detail
+
 /*!
   The one answer every removal path asks while an object may be dying: is this object's destructor
   running?
@@ -55,7 +73,7 @@ class QCP_LIB_DECL QCPTeardown
 {
 public:
     QCPTeardown() = default;
-    virtual ~QCPTeardown() = default;
+    virtual ~QCPTeardown();
     QCPTeardown(const QCPTeardown&) = delete;
     QCPTeardown& operator=(const QCPTeardown&) = delete;
 
@@ -86,6 +104,19 @@ public:
             != mFreedLevels.cend();
     }
 
+    //! The plot this object belongs to, for the report beginTeardown makes: a plain delete inside a
+    //! draw, hit test or layout pass of that plot is the caller's to avoid. Null for a part that
+    //! never joined a plot, or whose class holds no plot pointer (a pipeline scheduler, an
+    //! alignment group); such a part is never reported.
+    [[nodiscard]] virtual QCustomPlot* teardownPlot() const { return nullptr; }
+
+    //! Whether this object is one of the parts the plot hands out (a layer, a plottable, an item, an
+    //! axis, a layout element), rather than a piece one of those owns (a label layer, a coordinate
+    //! system, an anchor, a legend row's subject link). Only the former is the caller's to delete:
+    //! the library creates and frees the latter itself, inside its own operations, so beginTeardown
+    //! never reports those. A class that hands its objects to the caller overrides this.
+    [[nodiscard]] virtual bool isAPlotPart() const { return false; }
+
 protected:
     //! Stops what this object owns that can still run on its own after it leaves its owner: a
     //! debounce timer, a pipeline job waiting for a scheduler. retire() calls it once, before the
@@ -104,7 +135,11 @@ protected:
     //! object is gone.
     void beginTeardown(QObject* self)
     {
-        mBeingDestroyed.store(true, std::memory_order_relaxed);
+        qcp::detail::reportAPlainDeleteInsideAnOperation(*this, teardownPlot());
+        // Only the first call opens the chain: a class that calls this again from a base destructor
+        // finds the object already dying, and its ~QCPTeardown leaves the chain once.
+        if (!mBeingDestroyed.exchange(true, std::memory_order_relaxed))
+            qcp::detail::enterPartTeardown();
         self->blockSignals(true);
         self->setParent(nullptr); // never null: every caller passes this, and the lint says so
     }

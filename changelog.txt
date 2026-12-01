@@ -45,6 +45,10 @@ Deferred delivery rule (signals that run user code at a moment the plot may be h
         QCPLayerable::layerChanged.
   - A *Click names the target its press found: a press or release slot that takes that target out
         of the plot cancels the click.
+  - A part deleted with plain delete while its plot has an operation open is reported (the message
+        says to use remove() or deleteLater()); the delete still works. A part removed from inside a
+        draw, hit test or layout override is out of contract and reported too, and its free is still
+        deferred, so the rest of the pass never reads it.
   - Emitted from a method call (replot(), setLayer(), ...): delivered when the outermost call returns.
         A replot() you call yourself delivers afterReplot before it returns.
   - Emitted while the plot handles a Qt event (mouse, wheel, key, resize, show, paint), including a

@@ -41,6 +41,7 @@
 #include "../plottables/plottable-colormapped.h"
 #include "../plottables/plottable-graph.h"
 #include "../plottables/plottable.h"
+#include "../retire.h"
 #include <QSet>
 #include <algorithm>
 
@@ -1549,7 +1550,9 @@ QCPAxisRectOps<QCPAxisRect> QCPAxisRect::addInset(const QRectF& axisRatio)
     QCPAxisRect* inset = mParentPlot->createAxisRect();
     if (!inset->makeOwnLayers(this))
     {
-        delete inset; // no element yet: the rect is the only thing that was made
+        // No element yet: the rect is the only thing that was made, and it leaves like every other
+        // part of a plot that is busy.
+        qcp::detail::retire(std::unique_ptr<QObject>(inset), mParentPlot);
         return { };
     }
     inset->setThemedBackground(mParentPlot->backgroundBrush());

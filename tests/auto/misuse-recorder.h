@@ -30,7 +30,12 @@ struct Scoped
         calls.clear();
         qcp::setMisuseHandler(record);
     }
-    ~Scoped() { qcp::setMisuseHandler(nullptr); }
+    // Leaves nothing behind: a test that asserts the vector is empty later must not read this one.
+    ~Scoped()
+    {
+        calls.clear();
+        qcp::setMisuseHandler(nullptr);
+    }
     Scoped(const Scoped&) = delete;
     Scoped& operator=(const Scoped&) = delete;
 };

@@ -75,6 +75,27 @@ std::shared_ptr<Src> values(std::vector<double> v)
     return std::make_shared<Src>(std::move(keys),
                                  std::vector<std::vector<double>> { std::move(v) });
 }
+
+//! Removes another graph from its own draw: a removal inside a draw pass, reported and safe.
+class RemovingGraph : public QCPGraph
+{
+public:
+    using QCPGraph::QCPGraph;
+    mutable QCPHandle<QCPGraph> victim;
+    QCustomPlot* plot = nullptr;
+
+protected:
+    void draw(QCPDrawContext& context) const override
+    {
+        if (victim)
+        {
+            const QCPHandle<QCPGraph> doomed = victim;
+            victim = QCPHandle<QCPGraph>();
+            plot->removeGraph(doomed);
+        }
+        QCPGraph::draw(context);
+    }
+};
 } // namespace
 
 void TestRetire::cleanup()
@@ -421,6 +442,114 @@ void TestRetire::aSecondRemoveIsQuiet()
     runDeferredDeletes();
     QCOMPARE(destroyed, 1);
     QVERIFY(test_misuse::calls.empty());
+}
+
+// A direct-emit slot runs inside the operation that emitted: a plain delete there is reported.
+void TestRetire::aPlainDeleteInsideAnOperationIsReported()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    QCPGraph* const graph = plot.addGraph().get();
+    const QPointer<QCPGraph> alive(graph);
+    connect(plot.theme().get(), &QCPTheme::changed, &plot, [graph] { delete graph; });
+
+    {
+        const QCPEmissionScope scope(&plot); // an operation holds the plot
+        plot.theme()->setBackground(QColor(17, 34, 51));
+    }
+
+    QVERIFY(alive.isNull());
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(test_misuse::calls.front().what,
+             std::string("a part was deleted inside an operation: use remove() or deleteLater()"));
+}
+
+// A deferred slot runs when the operation has closed, at queue depth zero: a plain delete is fine.
+void TestRetire::aPlainDeleteInADeferredSlotIsFine()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    QCPGraph* const graph = plot.addGraph().get();
+    const QPointer<QCPGraph> alive(graph);
+    bool ran = false;
+    connect(plot.xAxis, &QCPAxis::rangeChanged, &plot,
+            [&ran, graph](const QCPRange&, const QCPRange&)
+            {
+                ran = true;
+                delete graph;
+            });
+
+    {
+        const QCPEmissionScope scope(&plot);
+        plot.xAxis->setRange(0, 10);
+        QVERIFY(!ran); // the emission waits for the scope to close
+    }
+
+    QVERIFY(ran);
+    QVERIFY(alive.isNull());
+    QVERIFY(test_misuse::calls.empty());
+}
+
+void TestRetire::aPlainDeleteInPlainCodeIsFine()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    QCPGraph* const graph = plot.addGraph().get();
+    const QPointer<QCPGraph> alive(graph);
+
+    delete graph;
+
+    QVERIFY(alive.isNull());
+    QVERIFY(test_misuse::calls.empty());
+}
+
+// A retired owner frees its children with it: their teardown is a cascade, not a delete the caller
+// of an operation made, even when the free runs inside another plot's operation.
+void TestRetire::aCascadeOfARetiredOwnerIsNotReported()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    QCustomPlot other;
+    QCPAxisRect* const area = plot.axisRect().get();
+    const QCPHandle<QCPAxisRect> inset = area->addInset(QRectF(0.02, 0.02, 0.4, 0.4));
+    QVERIFY(inset);
+    inset->add<QCPGraph>(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.0, 1.0 });
+
+    inset.remove(); // the rect leaves the layout now, its children are freed with it later
+    QVERIFY(inset.state() == qcp::HandleState::GoingAway);
+
+    {
+        const QCPEmissionScope scope(&other);
+        runDeferredDeletes(); // the rect's destructor runs inside another plot's operation
+    }
+
+    QVERIFY(test_misuse::calls.empty());
+}
+
+// Removing from a draw override leaves the drawing object's pass: reported for the graph and for
+// the legend row that leaves with it, and the deferred free keeps the pass from running into freed
+// memory.
+void TestRetire::aRemoveInsideADrawOverrideIsReportedAndSafe()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    const QCPHandle<QCPGraph> victim = plot.addGraph();
+    victim->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.0, 1.0 });
+    const QCPHandle<RemovingGraph> remover = plot.add<RemovingGraph>();
+    remover->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 1.0, 0.0 });
+    remover->plot = &plot;
+    remover->victim = victim;
+    plot.xAxis->setRange(0, 1);
+    plot.yAxis->setRange(0, 1);
+
+    plot.replot();
+
+    QVERIFY(victim.state() == qcp::HandleState::GoingAway);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(2));
+    for (const test_misuse::Call& call : test_misuse::calls)
+        QCOMPARE(call.what, std::string("removed inside a draw, hit test or layout pass"));
+    runDeferredDeletes();
 }
 
 void TestRetire::clearGraphsFromASlotFreesLater()

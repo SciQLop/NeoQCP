@@ -101,6 +101,12 @@ public:
     // getters:
     [[nodiscard]] QCPHandle<QCustomPlot> parentPlot() const;
 
+    //! The plot this layer draws in, for the report beginTeardown makes.
+    [[nodiscard]] QCustomPlot* teardownPlot() const override { return mParentPlot; }
+
+    //! A layer is one of the parts the plot hands out.
+    [[nodiscard]] bool isAPlotPart() const override { return true; }
+
     [[nodiscard]] QString name() const { return mName; }
 
     [[nodiscard]] int index() const { return mIndex; }
@@ -324,6 +330,9 @@ public:
     [[nodiscard]] bool visible() const { return mVisible; }
 
     [[nodiscard]] QCPHandle<QCustomPlot> parentPlot() const;
+
+    //! The plot this layerable draws in, for the report beginTeardown makes.
+    [[nodiscard]] QCustomPlot* teardownPlot() const override { return mParentPlot; }
 
     [[nodiscard]] QCPLayerableOps<QCPLayerable> parentLayerable() const;
 

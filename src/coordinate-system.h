@@ -84,6 +84,9 @@ public:
     //! Whether \a axis is one of the two this system maps through.
     [[nodiscard]] bool usesAxis(const QCPAxisBase* axis) const;
 
+    //! The plot the area this system maps in belongs to, for the report beginTeardown makes.
+    [[nodiscard]] QCustomPlot* teardownPlot() const override;
+
     //! The frame to map data with and to map pixels back; taken once per paint, not per point.
     [[nodiscard]] virtual QCPTransform transform() const = 0;
     //! The pixels this system draws in: the buffers, the damage and the GPU scissor use it.

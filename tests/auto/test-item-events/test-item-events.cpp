@@ -1,11 +1,13 @@
 #include "test-item-events.h"
 
 #include "../../../src/qcp.h"
+#include "../misuse-recorder.h"
 
 #include <QCoreApplication>
 #include <QMouseEvent>
 
 #include <cmath>
+#include <cstddef>
 #include <functional>
 
 using namespace QCP::Literals;
@@ -376,6 +378,9 @@ void TestItemEvents::aPressNothingAcceptsLeavesNoGrabber()
 
 void TestItemEvents::anItemDeletedInItsMoveHandler()
 {
+    // The caller's delete is safe, and reported: a handler runs inside the plot's event operation,
+    // where the documented way out is remove() or deleteLater() (see the deferred-removal contract).
+    test_misuse::Scoped misuse;
     Probe* probe = mPlot->add<Probe>().get();
     probe->onMove = [](Probe& self) { delete &self; };
     mPlot->replot();
@@ -387,6 +392,7 @@ void TestItemEvents::anItemDeletedInItsMoveHandler()
     sendMouse(mPlot, QEvent::MouseButtonRelease, from + QPoint(20, 0), Qt::NoButton);
 
     QCOMPARE(mPlot->itemCount(), 0);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     mPlot->replot();
 }
 
@@ -394,6 +400,8 @@ void TestItemEvents::anItemDeletedInItsPressHandler()
 {
     // The handler accepted the press by returning, and took the item out while the plot still holds
     // it as the candidate to grab: nothing is grabbed, and the drag that follows reaches no item.
+    // The delete is safe and reported, as in any part deleted inside an operation.
+    test_misuse::Scoped misuse;
     Probe* probe = mPlot->add<Probe>().get();
     probe->onPress = [](Probe& self) { delete &self; };
     mPlot->replot();
@@ -401,6 +409,7 @@ void TestItemEvents::anItemDeletedInItsPressHandler()
     const QPoint from = mPlot->viewport().center();
     sendMouse(mPlot, QEvent::MouseButtonPress, from, Qt::LeftButton);
     QCOMPARE(mPlot->itemCount(), 0);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
 
     sendMouse(mPlot, QEvent::MouseMove, from + QPoint(10, 0), Qt::LeftButton);
     sendMouse(mPlot, QEvent::MouseButtonRelease, from + QPoint(10, 0), Qt::NoButton);

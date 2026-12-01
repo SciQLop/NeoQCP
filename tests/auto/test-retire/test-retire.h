@@ -29,6 +29,12 @@ private slots:
     void aGraphRemovedFromASlotIsGoneAtOnce();
     void aClickOnATargetRemovedOnPressIsNotEmitted();
     void aSecondRemoveIsQuiet();
+
+    void aPlainDeleteInsideAnOperationIsReported();
+    void aPlainDeleteInADeferredSlotIsFine();
+    void aPlainDeleteInPlainCodeIsFine();
+    void aCascadeOfARetiredOwnerIsNotReported();
+    void aRemoveInsideADrawOverrideIsReportedAndSafe();
     void clearGraphsFromASlotFreesLater();
     void aRemoveFromAnUnscopedBusySlotWaitsForTheEventLoop();
     void aRemoveFromATimerSlotIsSafe();

@@ -129,6 +129,8 @@ class QCP_LIB_DECL QCPPlottable : public QCPLayerable, public QCPDrawable
     /// \endcond
 
 public:
+    //! A plottable is one of the parts the plot hands out.
+    [[nodiscard]] bool isAPlotPart() const override { return true; }
     // The handle QCustomPlot::add<T>() returns for a T that declares no Handle (see QCPPlottableOps).
     template <typename T>
     using OpsFor = QCPPlottableOps<T>;

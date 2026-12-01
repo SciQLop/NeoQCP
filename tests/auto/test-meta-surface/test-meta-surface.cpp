@@ -1435,7 +1435,7 @@ const QVector<Writer>& writers()
           {
               QCustomPlot* plot = qobject_cast<QCPPlottableGroup*>(o)->parentPlot().get();
               if (plot->plottableCount() > 0)
-                  delete plot->plottable(0).get();
+                  plot->removePlottable(plot->plottable(0));
           },
           { "visible" },
           { "name" } },
@@ -2640,8 +2640,10 @@ void TestMetaSurface::deferredPointerToADeadObjectArrivesNull()
     {
         QCPEmissionScope scope(plot.get());
         tracer->setGraph(QCPHandle<QCPGraph>(graph));
-        delete graph;
+        delete graph; // a plain delete inside an operation: safe, and reported (one report)
     }
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    test_misuse::calls.clear();
     QVERIFY(spy.count() >= 1);
     // QVERIFY, not QCOMPARE: a failing QCOMPARE would print the dangling object.
     QVERIFY(spy.first().first().value<QCPGraph*>() == nullptr);

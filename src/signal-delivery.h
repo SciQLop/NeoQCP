@@ -74,10 +74,27 @@ bool hasReceivers(const Sender* sender, void (Sender::*signal)(SignalArgs...))
 class QCP_LIB_DECL QCPEmissionQueue
 {
 public:
-    void open() { ++mDepth; }
+    // \a plot is the plot the operation belongs to, null when it names none: the outermost scope
+    // decides it for every nested one, since an inner scope may know less than its caller.
+    void open(QCustomPlot* plot)
+    {
+        if (mDepth++ == 0)
+            mOperationPlot = plot;
+    }
     // True when the outermost scope closed.
-    bool close() { return --mDepth == 0; }
+    bool close()
+    {
+        if (--mDepth > 0)
+            return false;
+        mOperationPlot.clear();
+        return true;
+    }
     [[nodiscard]] bool isOpen() const { return mDepth > 0; }
+    //! The plot the operation open right now belongs to, null when it names none.
+    [[nodiscard]] QCustomPlot* operationPlot() const { return mOperationPlot.data(); }
+    //! Whether a slot a flush is running may be on the stack right now. A delete then is the
+    //! library's, not the caller's: the operation that emitted is closed before the slot runs.
+    [[nodiscard]] bool delivering() const { return mDelivering > 0; }
     [[nodiscard]] std::size_t size() const { return mPending.size(); }
     // \a plot is the plot the emission belongs to, null when it names none. A plot that is gone, or
     // on its way out, by the time the queue is flushed delivers nothing; an emission that names no
@@ -106,6 +123,10 @@ private:
     };
 
     int mDepth = 0;
+    QPointer<QCustomPlot> mOperationPlot;
+    // The flushes on the stack: a slot one runs is outside every scope, even the event scope that
+    // flushed while an outer method scope was still open.
+    int mDelivering = 0;
     std::vector<Pending> mPending;
 };
 

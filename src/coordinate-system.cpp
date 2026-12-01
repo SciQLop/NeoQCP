@@ -53,6 +53,11 @@ bool QCPCoordinateSystem::usesAxis(const QCPAxisBase* axis) const
     return axis && (axis == mKeyAxis || axis == mValueAxis);
 }
 
+QCustomPlot* QCPCoordinateSystem::teardownPlot() const
+{
+    return mArea ? mArea->teardownPlot() : nullptr;
+}
+
 /*! \internal
 
   The default clip is the system's rect: a system whose drawing is shaped says so by overriding

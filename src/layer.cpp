@@ -248,6 +248,7 @@ void QCPLayer::setMode(QCPLayer::LayerMode mode)
 void QCPLayer::draw(QCPPainter* painter)
 {
     PROFILE_HERE_N("QCPLayer::draw");
+    const qcp::detail::PassScope pass(mParentPlot);
     // Markers a child defers are painted at the end of this pass, and never carried into the next.
     const auto clearDeferredMarkers = qScopeGuard([this] { mDeferredMarkers.clear(); });
     // One tree lookup per axis pair for the whole frame; the answer says which indexed children

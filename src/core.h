@@ -812,6 +812,12 @@ protected:
     bool mBeingDestroyed = false;
     // The widget events open on this plot right now: deleting the plot inside one is misuse.
     int mWidgetEventDepth = 0;
+    // The draw, hit test and layout passes open on this plot right now: removing a part inside one
+    // is reported (see qcp::detail::PassScope).
+    int mPassDepth = 0;
+    // The removals of this plot's parts running right now: the library frees what a removal makes it
+    // free itself, so a delete inside one is not the caller's to report (see takeAndRetire).
+    int mRemovalDepth = 0;
     bool mDeliveringReplotSignal = false; // a replot() from its slot is ignored, as in 2.x
     // reimplemented virtual methods:
     [[nodiscard]] virtual QSize minimumSizeHint() const override;
@@ -940,6 +946,10 @@ protected:
     //! How many retired objects are still pending. The tests that prove the list drains read it.
     [[nodiscard]] int retiredObjectCount() const { return mRetiredObjects.size(); }
     friend void qcp::detail::retire(std::unique_ptr<QObject> object, QCustomPlot* plot);
+    friend void qcp::detail::takeAndRetire(std::function<std::unique_ptr<QObject>()> take,
+                                           QCustomPlot* plot, bool ownerTeardown);
+    friend void qcp::detail::reportAPlainDeleteInsideAnOperation(const QCPTeardown& part,
+                                                                QCustomPlot* plot);
     friend class TestRetire; // reads retiredObjectCount()
     [[nodiscard]] QCPTheme* ownedTheme();
     void updateLayerIndices() const;
@@ -994,6 +1004,7 @@ protected:
     friend class QCPLayout; // an element put back in the tree may be aligned
     friend class QCPLayoutElement; // marks the alignment unsettled during the layout pass
     friend class QCPEmissionScope;
+    friend class qcp::detail::PassScope;
     template <typename Sender, typename... SignalArgs, typename... Args>
     friend void qcpEmit(Sender* sender, QCustomPlot* plot, void (Sender::*signal)(SignalArgs...),
                         Args&&... args);

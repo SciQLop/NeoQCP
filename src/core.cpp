@@ -5477,6 +5477,7 @@ bool QCustomPlot::offerKey(QKeyEvent* event, void (QCustomPlot::*signal)(QKeyEve
 void QCustomPlot::draw(QCPPainter* painter)
 {
     PROFILE_HERE_N("QCustomPlot::draw");
+    const qcp::detail::PassScope pass(this);
     const QCPEmissionScope scope(this);
     const QPointer<QCustomPlot> alive(this); // an afterLayout slot may delete the plot
     mFrameEpoch = qcp::nextFrameEpoch(); // an export frame remakes everyFrame() recordings once
@@ -5523,6 +5524,7 @@ void QCustomPlot::restoreViewportAfterExport(const QRect& screenViewport)
 void QCustomPlot::updateLayout()
 {
     PROFILE_HERE_N("QCustomPlot::updateLayout");
+    const qcp::detail::PassScope pass(this);
     // run through layout phases:
     QCPLayoutGrid* layout = plotLayoutRaw();
     if (!layout)
@@ -6171,6 +6173,7 @@ void QCustomPlot::updateLayerIndices() const
 */
 QList<QCPHit> QCustomPlot::hitsAt(const QPointF& pos, QCPHitAction action) const
 {
+    const qcp::detail::PassScope pass(this);
     const bool onlySelectable = action == QCPHitAction::Select;
     const double tol = selectionTolerance();
     QList<QCPHit> result;
