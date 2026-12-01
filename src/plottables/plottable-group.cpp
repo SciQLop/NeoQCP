@@ -108,7 +108,7 @@ void QCPPlottableGroup::leaveThePlot()
         return;
     }
     // A detach re-wraps the members' legend rows, and a slot there may delete a member listed after
-    // this one: the guarded snapshot answers, not the raw list (see qcp::drain).
+    // this one: the guarded snapshot answers, not the raw list.
     for (const QPointer<QCPPlottable>& member : qcp::guarded(membersRaw()))
         if (member)
             detach(member.data(), true);

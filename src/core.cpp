@@ -1880,7 +1880,7 @@ bool QCustomPlot::detach(QCPPlottable* plottable, bool leaving)
     plottable->setParent(nullptr);
     const QPointer<QCustomPlot> alive(this);
     // A row removed from a second legend is retired, and its destroyed() may run a slot now (a plot
-    // past its last drain frees at once) or later: that slot may delete this plot, and with it every
+    // already tearing down frees it at once) or later: that slot may delete this plot, and with it
     // legend the walk has not reached yet. The walk holds them weakly for that reason: a null entry
     // is a legend the slot took.
     const QList<QCPLegend*> foundLegends(findChildren<QCPLegend*>());
