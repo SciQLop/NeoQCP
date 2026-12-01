@@ -55,9 +55,9 @@ See {doc}`items`.
 - **An unclipped tracer's crosshair spans the axis rect**, not the whole widget as in 2.x.
 - **Adding an item taken from a plot resets its positions to the default axes**, even on the same plot.
   Set its axes again after `add()`.
-- **During `clearItems()`, a `destroyed()` slot sees `itemCount() == 0`.**
-  All items are unlisted before the first one is deleted.
-- **An item a `destroyed()` slot adds during `clearItems()` survives the clear.**
+- **A removed item's `destroyed()` runs after `clearItems()` returns.**
+  The clear unlists and retires every item, then returns; each one is freed by the deferred delete, so a `destroyed()` slot sees `itemCount() == 0`.
+- **An item a `destroyed()` slot adds then survives the clear.**
 
 ## Interactions
 

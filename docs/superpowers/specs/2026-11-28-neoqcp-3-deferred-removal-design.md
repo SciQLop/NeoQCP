@@ -78,6 +78,14 @@ discipline in setters of plot-owned objects; the round-23 queued `busyChanged` (
 is a widget a slot may still delete); guards on paths where a *plain* delete can still happen; the
 handle gate; the teardown rules. A guard is removed only when a test shows the removal path covers it.
 
+Recorded debt, so it is not read as an oversight: about twenty `alive` guards stay in
+`plottable-graph.cpp`, `plottable-histogram.cpp`, `plottable-colormap2.cpp` and
+`plottable-colormapped.cpp`. What they cover is not a `qcpEmit` but `QCPAsyncPipeline::submit()`,
+which may run its job inline, and the pipeline's own `busyChanged(true)`, a direct Qt signal no
+emission scope can hold: a slot reached there can still plain-delete the plottable. The way out is to
+send `busyChanged` through the plot's emission queue, after which the same rule as below applies to
+them.
+
 ## Behaviour changes (accepted)
 
 - `destroyed()` of a removed object fires when Qt runs the deferred delete, as with any `deleteLater()`.
