@@ -546,3 +546,63 @@ void TestZoomIndicator::aTakenIndicatorForgetsTheOldInset()
     other.replot();
     QVERIFY2(moved->dataRect().isEmpty(), "the moved indicator draws the old plot's inset box");
 }
+
+void TestZoomIndicator::aChangedSlotMayDeleteTheIndicator()
+{
+    // The item's own changed() is delivered when setInset() returns, not inside it: a slot may
+    // therefore delete the item, and what follows in setInset() has already run.
+    QCustomPlot other;
+    other.resize(400, 300);
+    const QCPHandle<QCPAxisRect> parent = other.axisRect();
+    const QCPHandle<QCPAxisRect> first = parent->addInset(QRectF(0.05, 0.05, 0.3, 0.3));
+    const QCPHandle<QCPAxisRect> second = parent->addInset(QRectF(0.55, 0.05, 0.32, 0.3));
+    QVERIFY(first && second);
+    const QCPHandle<QCPItemZoomIndicator> indicator = parent->zoomIndicator(first);
+    QVERIFY(indicator);
+    auto* const raw = indicator.get();
+    int changes = 0;
+
+    const auto previous = qcp::setMisuseHandler(test_misuse::record);
+    test_misuse::calls.clear();
+    QObject::connect(raw, &QCPItem::changed, &other, [&changes, raw] {
+        ++changes;
+        delete raw;
+    });
+    indicator->setInset(second);
+    qcp::setMisuseHandler(previous);
+
+    QCOMPARE(changes, 1);
+    QVERIFY2(!indicator, "the handle outlived the indicator its own slot deleted");
+    QCOMPARE(other.itemCount(), 0);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(0));
+}
+
+void TestZoomIndicator::aChangedSlotMayRemoveTheIndicator()
+{
+    QCustomPlot other;
+    other.resize(400, 300);
+    const QCPHandle<QCPAxisRect> parent = other.axisRect();
+    const QCPHandle<QCPAxisRect> first = parent->addInset(QRectF(0.05, 0.05, 0.3, 0.3));
+    const QCPHandle<QCPAxisRect> second = parent->addInset(QRectF(0.55, 0.05, 0.32, 0.3));
+    QVERIFY(first && second);
+    const QCPHandle<QCPItemZoomIndicator> indicator = parent->zoomIndicator(first);
+    QVERIFY(indicator);
+    auto* const raw = indicator.get();
+    QSignalSpy removed(&other, &QCustomPlot::itemRemoved);
+
+    const auto previous = qcp::setMisuseHandler(test_misuse::record);
+    test_misuse::calls.clear();
+    QObject::connect(raw, &QCPItem::changed, &other, [&other, raw] {
+        other.removeItem(QCPHandle<QCPItem>(raw));
+    });
+    indicator->setInset(second);
+    qcp::setMisuseHandler(previous);
+
+    QCOMPARE(removed.count(), 1);
+    QCOMPARE(indicator.state(), qcp::HandleState::GoingAway);
+    QVERIFY2(!indicator, "a removed item reads as gone from the plot, quietly");
+    QCOMPARE(other.itemCount(), 0);
+    runDeferredDeletes();
+    QVERIFY(!indicator);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(0));
+}

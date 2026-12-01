@@ -30,6 +30,8 @@ private slots:
     void aRectGoesWithWhatIsDrawnInIt();
     void theIndicatorGoesWithItsRect();
     void aTakenIndicatorForgetsTheOldInset();
+    void aChangedSlotMayDeleteTheIndicator();
+    void aChangedSlotMayRemoveTheIndicator();
 
 private:
     QCustomPlot* mPlot = nullptr;

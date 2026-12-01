@@ -2560,7 +2560,8 @@ void TestRetire::aLegendAnnouncesEachRowItRemoves()
 }
 
 // A rewrap and a move between layouts are not removals: setFillOrder(rearrange) takes its own cells
-// out and puts them back, and a move announces the take alone, never the add.
+// out and puts them back, and a cell the grid takes over changes owner where it stands, so only a
+// take announces.
 void TestRetire::aRewrapAndAMoveBetweenLayoutsStayQuiet()
 {
     const test_misuse::Scoped misuse;
@@ -2572,20 +2573,27 @@ void TestRetire::aRewrapAndAMoveBetweenLayoutsStayQuiet()
     auto otherCell = std::unique_ptr<QCPLayoutGrid>(new QCPLayoutGrid);
     QCPLayoutGrid* const other = otherCell.get();
     QVERIFY(layout->addElement(std::move(otherCell)));
-    QSignalSpy removed(layout.get(), &QCPLayout::elementRemoved);
+    QSignalSpy fromThePlot(layout.get(), &QCPLayout::elementRemoved);
+    QSignalSpy fromTheOther(other, &QCPLayout::elementRemoved);
 
     layout->setFillOrder(QCPLayoutGrid::foColumnsFirst, true);
 
-    QCOMPARE(removed.count(), 0);
+    QCOMPARE(fromThePlot.count(), 0);
 
-    QCPLayoutElement* const moving = layout->elementAt(1).get();
+    const QCPHandle<QCPLayoutElement> moving = layout->elementAt(1);
     QVERIFY(moving);
-    std::unique_ptr<QCPLayoutElement> moved
-        = layout->take(QCPHandle<QCPLayoutElement>(moving));
-    QVERIFY2(moved.get() == moving, "the move took the wrong element");
-    QCOMPARE(removed.count(), 1);
-    QVERIFY(other->addElement(std::move(moved)));
-    QCOMPARE(removed.count(), 1); // the add is not a removal
+    QVERIFY(other->addElement(0, 0, moving));
+    QVERIFY2(moving->layout().object() == static_cast<QCPLayout*>(other),
+             "the move left the cell in its old layout");
+    QCOMPARE(fromThePlot.count(), 0); // the move is not a removal
+    QCOMPARE(fromTheOther.count(), 0);
+
+    std::unique_ptr<QCPLayoutElement> taken = other->take(moving);
+    QVERIFY2(taken.get() == moving.object(), "the take took the wrong element");
+    QCOMPARE(fromTheOther.count(), 1); // only a take announces
+    QVERIFY(layout->addElement(std::move(taken)));
+    QCOMPARE(fromThePlot.count(), 0); // and the add that follows is not a removal either
+    QCOMPARE(fromTheOther.count(), 1);
     QVERIFY2(test_misuse::calls.empty(), "a move was reported as misuse");
     runDeferredDeletes();
 }
