@@ -709,12 +709,18 @@ void QCPLayout::updateLayout(UpdatePhase phase)
     // A child's updateLayout is a virtual a user class may reimplement: it may remove, or plainly
     // delete, another cell. A removal retires (the memory stays readable); a plain delete frees at
     // once, so the walk asks the live cells every turn whether the element is still one of theirs,
-    // before it reads it. indexOf compares pointers only, and a grid's cell is emptied as the
-    // element leaves, so a freed one is never dereferenced.
+    // before it reads it. The snapshot is index-aligned with the live cells, and a cell that
+    // empties stays in place, so the same index answers in one step; a move shifts the cells, and
+    // indexOf answers then. Both compare pointers only, so a freed one is never dereferenced.
     const QList<QCPLayoutElement*> elements = elementsRaw(false);
-    for (QCPLayoutElement* const el : elements)
+    for (int i = 0; i < elements.size(); ++i)
     {
-        if (!el || indexOf(el) < 0 || qcp::detail::goingAway(el))
+        QCPLayoutElement* const el = elements.at(i);
+        // Both tests compare pointers only: a plainly deleted cell frees at once, so the walk may
+        // not read one before the live cells have said they still hold it.
+        if (!el || (elementAtRaw(i) != el && indexOf(el) < 0))
+            continue;
+        if (qcp::detail::goingAway(el))
             continue;
         el->updateLayout(phase);
     }
@@ -2535,7 +2541,9 @@ void QCPLayoutInset::layoutChildren()
     for (int i = 0; i < elements.size(); ++i)
     {
         QCPLayoutElement* el = elements.at(i);
-        if (!el || (elements.size() != mElements.size() && !mElements.contains(el)))
+        // A plain delete frees at once: a changed list of cells means the walk asks them whether
+        // this one is still theirs, before it reads it.
+        if (!el || (elements.constData() != mElements.constData() && !mElements.contains(el)))
             continue;
         if (qcp::detail::goingAway(el) || el->layout().get() != this)
             continue;
@@ -2646,7 +2654,7 @@ double QCPLayoutInset::selectTest(const QPointF& pos, bool onlySelectable,
     for (QCPLayoutElement* el : elements)
     {
         // A plain delete frees at once: ask the live cells before reading one that may be gone.
-        if (!el || (elements.size() != mElements.size() && !mElements.contains(el)))
+        if (!el || (elements.constData() != mElements.constData() && !mElements.contains(el)))
             continue;
         if (qcp::detail::goingAway(el) || el->layout().get() != this)
             continue;

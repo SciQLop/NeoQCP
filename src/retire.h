@@ -50,9 +50,10 @@ QCP_LIB_DECL void takeAndRetire(QObject* object,
                                 bool ownerTeardown = false);
 
 /*! Reports a removal of \a object asked for while \a plot is inside a draw, hit test or layout
-  pass, once: the caller's own removal, not what the removal frees on its way (a legend row, an
-  axis's bookkeeping), which goes through retire() and is quiet. Called by the removal entry points,
-  before the object is marked retired.
+  pass, once: the caller's own removal, not what it frees on its way (a legend row, an axis's
+  bookkeeping, the graphs of an axis rect). Those run inside the same qcp::detail::LibraryFree
+  bracket the removal opened, and a destructor's cascade under one of its own, which is what keeps
+  them quiet. Called by the removal entry points, before the object is marked retired.
 */
 QCP_LIB_DECL void reportARemovalInsideAPass(const QObject& object, const QCustomPlot* plot);
 
@@ -72,8 +73,8 @@ public:
 
 /*! Marks \a plot as being inside a draw, hit test or layout pass for as long as it lives: a part
   removed from it meanwhile is reported, and leaves its lists at once all the same (see
-  takeAndRetire). Nothing is freed during the pass either, since every removal is retired: a list
-  the pass walks may change under it, but the entry it held is still readable.
+  takeAndRetire). No removal frees during the pass either, since it is retired: a list the pass
+  walks may change under it, but the entry it held is still readable.
 
   A plot deleted during the pass is out of contract, and reported by ~QCustomPlot: the frames the
   pass holds (a layer's draw, a layout element's virtual, a selectTest) return into objects that went

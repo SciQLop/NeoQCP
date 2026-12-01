@@ -336,6 +336,67 @@ public:
     }
 };
 
+//! Deletes the layer it was handed from its own selectTest: a plain delete of a layer inside a
+//! hit-test pass, after a layer above already gave a hit.
+class LayerDeletingGraph : public QCPGraph
+{
+public:
+    using QCPGraph::QCPGraph;
+    mutable QCPLayer* layerToDelete = nullptr;
+
+    double selectTest(const QPointF& pos, bool onlySelectable, QVariant* details) const override
+    {
+        if (layerToDelete)
+        {
+            QCPLayer* const doomed = layerToDelete;
+            layerToDelete = nullptr;
+            delete doomed;
+        }
+        return QCPGraph::selectTest(pos, onlySelectable, details);
+    }
+};
+
+//! Counts the layout passes it takes part in, to see whether a walk reached it at all.
+class CountingElement : public QCPLayoutElement
+{
+public:
+    using QCPLayoutElement::QCPLayoutElement;
+    mutable int layouts = 0;
+
+    void updateLayout(UpdatePhase phase) override
+    {
+        if (phase == upLayout)
+            ++layouts;
+        QCPLayoutElement::updateLayout(phase);
+    }
+};
+
+//! Removes a graph from its own key range query, then asks the legend for a row that still stands
+//! for it: the legend refuses it, quietly, because its subject is on its way out.
+class RowReAddingGraph : public QCPGraph
+{
+public:
+    using QCPGraph::QCPGraph;
+    mutable QCPHandle<QCPGraph> victim;
+    mutable QCustomPlot* plot = nullptr;
+    mutable QCPHandle<QCPLegendItem> added;
+
+    QCPRange getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain) const override
+    {
+        if (victim && plot)
+        {
+            // The identity, kept before the removal: the handle answers nothing once it is retired.
+            QCPPlottable* const raw = victim.get();
+            const QCPHandle<QCPGraph> doomed = victim;
+            victim = QCPHandle<QCPGraph>();
+            plot->removeGraph(doomed);
+            added = plot->legend->addItem(
+                std::make_unique<QCPPlottableLegendItem>(plot->legend.get(), raw));
+        }
+        return QCPGraph::getKeyRange(foundRange, inSignDomain);
+    }
+};
+
 } // namespace
 
 void TestRetire::cleanup()
@@ -1960,8 +2021,8 @@ void TestRetire::aPlainlyDeletedCellInALayoutPassIsSkippedAndReported()
     QCPLayoutElement* const victim = victimCell.get();
     QVERIFY(layout->addElement(std::move(victimCell)));
     // A third cell behind the deleted one: the walk must still reach it.
-    auto lastCell = std::unique_ptr<QCPLayoutElement>(new QCPLayoutElement);
-    QCPLayoutElement* const last = lastCell.get();
+    auto lastCell = std::unique_ptr<CountingElement>(new CountingElement);
+    CountingElement* const last = lastCell.get();
     QVERIFY(layout->addElement(std::move(lastCell)));
     const QPointer<QCPLayoutElement> alive(victim);
     deleter->victim = victim;
@@ -1969,6 +2030,7 @@ void TestRetire::aPlainlyDeletedCellInALayoutPassIsSkippedAndReported()
     plot.replot();
 
     QVERIFY2(alive.isNull(), "a plain delete frees at once");
+    QVERIFY2(last->layouts > 0, "the walk did not reach the cell behind the deleted one");
     int live = 0;
     for (const QCPHandle<QCPLayoutElement>& element : layout->elements(false))
         if (element)
@@ -2082,5 +2144,109 @@ void TestRetire::aRangeQueryRemovingAGraphIsTreatedTheSameOnScreenAndInAnExport(
     QVERIFY(!image.isNull());
     QVERIFY2(other.state() == qcp::HandleState::GoingAway, "the export fit removed no graph");
     QVERIFY2(test_misuse::calls.empty(), "the export fit reported a removal from a range query");
+    runDeferredDeletes();
+}
+
+// A hit whose layer was plainly deleted by a later selectTest: the filter asks the live layer list
+// before it reads the layer that hit came from, so what is left of the layer is never touched.
+void TestRetire::aHitFromAPlainlyDeletedLayerIsDropped()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    const QCPHandle<QCPLayer> doomed = plot.addLayer(QStringLiteral("doomed"));
+    QVERIFY(doomed);
+    const QCPHandle<QCPGraph> top = plot.addGraph();
+    top->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.5, 0.5 });
+    top->setLayer(doomed);
+    const QCPHandle<LayerDeletingGraph> lower = plot.add<LayerDeletingGraph>();
+    lower->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.5, 0.5 });
+    QVERIFY(lower->layer() != doomed);
+    plot.xAxis->setRange(0, 1);
+    plot.yAxis->setRange(0, 1);
+    lower->layerToDelete = doomed.get();
+    const QPointer<QCPLayer> alive(doomed.get());
+    plot.replot(); // the axis rect has its frame only after a layout
+
+    const QList<QCPHit> hits = plot.hitsAt(QPointF(200, 150), QCPHitAction::Press);
+
+    QVERIFY2(alive.isNull(), "the selectTest did not delete the layer");
+    bool lowerHit = false;
+    for (const QCPHit& hit : hits)
+    {
+        QVERIFY2(hit.layerable != top.get(), "a hit from the deleted layer survived");
+        if (hit.layerable == lower.get())
+            lowerHit = true;
+    }
+    QVERIFY2(lowerHit, "the walk dropped the layer below the deleted one as well");
+    runDeferredDeletes();
+}
+
+// A plain delete of an axis rect that draws a graph and holds an item, from a draw override: the
+// rect's delete is reported once, and what it frees on the way is that one delete.
+void TestRetire::aRectWithDrawablesDeletedInsideADrawPassIsReportedOnce()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    const QCPHandle<QCPLayoutGrid> layout = plot.plotLayout();
+    QVERIFY(layout);
+    auto rectCell = std::unique_ptr<QCPAxisRect>(new QCPAxisRect(&plot));
+    QCPAxisRect* const rect = rectCell.get();
+    QVERIFY(layout->addElement(std::move(rectCell)));
+    const QCPHandle<QCPGraph> drawn
+        = plot.addGraph(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft));
+    QVERIFY(drawn);
+    drawn->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.0, 1.0 });
+    const qcp::HandleFor<QCPItem> item = plot.add<QCPItemText>();
+    QVERIFY(item);
+    item->setClipAxisRect(QCPHandle<QCPAxisRect>(rect));
+    static_cast<QCPItemText*>(item.get())
+        ->position->setAxisRect(QCPHandle<QCPAxisRect>(rect));
+    QCOMPARE(rect->plottables().size(), 1);
+
+    auto deleting = std::unique_ptr<RectDeletingGraph>(new RectDeletingGraph);
+    RectDeletingGraph* const deleter = deleting.get();
+    QVERIFY(plot.add(std::move(deleting)));
+    deleter->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.5, 0.5 });
+    deleter->rect = rect;
+    plot.xAxis->setRange(0, 1);
+    plot.yAxis->setRange(0, 1);
+    const QPointer<QCPAxisRect> alive(rect);
+
+    plot.replot();
+
+    QVERIFY2(alive.isNull(), "the rect outlived the draw that deleted it");
+    QCOMPARE(plot.plottableCount(), 1); // the deleter only
+    QCOMPARE(plot.itemCount(), 0);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(test_misuse::calls.front().what,
+             std::string("a part was deleted inside an operation: use remove() or deleteLater()"));
+    runDeferredDeletes();
+}
+
+// A legend asked for a row that still stands for a graph removed a moment earlier refuses it, and
+// quietly: the row would outlive its subject.
+void TestRetire::aRowForARemovedGraphIsRefusedQuietly()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    const QCPHandle<QCPGraph> victim = plot.addGraph();
+    victim->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.0, 1.0 });
+    const QCPHandle<RowReAddingGraph> remover = plot.add<RowReAddingGraph>();
+    QVERIFY(remover);
+    remover->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 1.0, 0.0 });
+    remover->plot = &plot;
+    remover->victim = victim;
+    const int rowsBefore = plot.legend->itemCount();
+    QCOMPARE(rowsBefore, 2);
+
+    plot.replot();
+
+    QVERIFY2(victim.state() == qcp::HandleState::GoingAway, "the range query removed no graph");
+    QVERIFY2(!remover->added, "the legend took a row for a graph on its way out");
+    QCOMPARE(plot.legend->itemCount(), rowsBefore - 1); // the victim's row left, none came back
+    QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
     runDeferredDeletes();
 }

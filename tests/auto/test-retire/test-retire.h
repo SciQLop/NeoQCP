@@ -74,6 +74,9 @@ private slots:
     void aPlotDeletedInsideAHitTestPassIsReported();
     void aRectRemovalInsideAPassReportsOnce();
     void aRangeQueryRemovingAGraphIsTreatedTheSameOnScreenAndInAnExport();
+    void aHitFromAPlainlyDeletedLayerIsDropped();
+    void aRectWithDrawablesDeletedInsideADrawPassIsReportedOnce();
+    void aRowForARemovedGraphIsRefusedQuietly();
 };
 
 #endif // NEOQCP_TEST_RETIRE_H

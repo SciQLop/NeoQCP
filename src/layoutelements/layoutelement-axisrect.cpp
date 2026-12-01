@@ -2239,14 +2239,11 @@ int QCPAxisRect::calculateAutoMargin(QCP::MarginSide side)
     int margin = 0;
     if (!axesList.isEmpty())
     {
-        // The walk above runs calculateMargin(), a virtual: it may have removed the outer axis, so
-        // the live list names the outermost one still there.
+        // The list is the live one, taken after the walk: calculateMargin() is a virtual that may
+        // have removed the outer axis, so the last entry is the outermost one still there.
         QCPAxis* const outer = axesList.last();
-        if (mAxes.value(QCPAxis::marginSideToAxisType(side)).contains(outer))
-        {
-            margin = outer->offset();
-            margin += outer->calculateMargin();
-        }
+        margin = outer->offset();
+        margin += outer->calculateMargin();
     }
     if (const QCPColorScale* scale = usedColorScale())
         if (QCPAxis::marginSideToAxisType(side) == scale->type())

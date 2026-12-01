@@ -6283,7 +6283,9 @@ QList<QCPHit> QCustomPlot::hitsAt(const QPointF& pos, QCPHitAction action) const
             QVariant details;
             const double dist = layerable->selectTest(pos, onlySelectable, &details);
             if (!alive)
-                return result; // the selectTest deleted the plot, and every layerable with it
+                return {}; // the selectTest deleted the plot, and every hit with it
+            if (!mLayers.contains(layer))
+                break; // ... or removed the layer this one came from, so no hit above survives
             if (dist >= 0 && dist < tol)
             {
                 result.append({ layerable, details });
@@ -6292,13 +6294,15 @@ QList<QCPHit> QCustomPlot::hitsAt(const QPointF& pos, QCPHitAction action) const
         }
     }
     // A later selectTest may have removed, or plainly deleted, a layerable an earlier one hit: its
-    // layer's live list answers for it, by pointer, without reading it. What left is not handed to
-    // the mouse handlers.
+    // layer's live list answers for it, by pointer, without reading it. A layer that left takes its
+    // hits with it. What left is not handed to the mouse handlers.
     QList<QCPHit> kept;
     for (int i = 0; i < result.size(); ++i)
     {
         const QCPHit& hit = result.at(i);
-        if (owners.at(i)->hasChild(hit.layerable) && !qcp::detail::goingAway(hit.layerable))
+        const QCPLayer* const owner = owners.at(i);
+        if (mLayers.contains(owner) && owner->hasChild(hit.layerable)
+            && !qcp::detail::goingAway(hit.layerable))
             kept.append(hit);
     }
     return kept;
