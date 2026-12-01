@@ -26,7 +26,7 @@ These build options change what is built:
 | `with_tests` | `true` | Build the tests, including the examples of this guide. |
 | `with_examples` | `false` | Build the example applications in `examples/`. |
 | `tracy_enable` | `false` | Instrument for the [Tracy](https://github.com/wolfpld/tracy) profiler. Use with `--buildtype=debugoptimized`. |
-| `shared` | `false` | Build a shared library (`libNeoQCP.so`/`.dll`). A shared build exports its classes and their consumers import them, which the build files handle. NeoQCP's own option: a parent project's `default_library` does not change it. |
+| `shared` | `false` | Build a shared library (`libNeoQCP.so`/`.dll`). A shared build exports its classes and their consumers import them, which the build files handle. NeoQCP's own option: a parent project's `default_library` does not change it. Tested on Linux only: an MSVC DLL does not export every class yet. |
 
 Pass them to `meson setup`, for example `meson setup build -Dwith_latex=false`.
 

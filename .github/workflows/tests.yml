@@ -21,7 +21,7 @@ jobs:
             arch: x86_64
             qt_host: linux
             qt_dir: gcc_64
-            shared: true  # compiles the shared branch of src/global.h (with Windows and a macOS leg)
+            shared: true  # the one shared leg: compiles the shared branch of src/global.h
           - os: ubuntu-24.04-arm
             arch: aarch64
             qt_host: linux_arm64
@@ -30,12 +30,10 @@ jobs:
             arch: x86_64
             qt_host: windows
             qt_dir: msvc2022_64
-            shared: true  # the MSVC branch of threadEmissions(), which no other job compiles
           - os: macos-15-intel  # Intel
             arch: x86_64
             qt_host: mac
             qt_dir: macos
-            shared: true  # the Clang branch of src/global.h, in a dylib
           - os: macos-latest # Apple Silicon; follows GitHub's current macOS, no migration per release
             arch: arm64
             qt_host: mac

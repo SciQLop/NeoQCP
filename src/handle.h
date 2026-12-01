@@ -155,7 +155,8 @@ class TestHandle;
 
   get() is the silent query, and operator bool() agrees with it: both answer only while \a T can
   be used. A handle that names nothing on purpose is isUnset(); operator== against nullptr asks
-  the other question - whether an object is named at all, a dying one included. A setter that
+  the same liveness question as get(). Whether an object is named at all, a dying one included, is
+  identity: object() and names(). A setter that
   would link to an object takes read() instead: it reports what the caller did wrong, stays quiet
   for a dying object, and hands out the live \a T through live().
 */
