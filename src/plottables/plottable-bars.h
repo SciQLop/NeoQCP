@@ -71,9 +71,6 @@ public:
     virtual ~QCPBarsGroup();
 
     // getters:
-    //! The plot this group belongs to, for the report beginTeardown makes.
-    [[nodiscard]] QCustomPlot* teardownPlot() const override { return mParentPlot; }
-
     [[nodiscard]] SpacingType spacingType() const { return mSpacingType; }
 
     [[nodiscard]] double spacing() const { return mSpacing; }

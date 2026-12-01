@@ -15,10 +15,10 @@ class QCPTeardown;
 
 namespace qcp::detail
 {
-//! Reports the plain delete of \a part when \a plot has an operation open: a part the caller could
-//! have removed with remove() or deleteLater() instead. Defined in retire.cpp, which knows the
-//! plot: this header cannot include core.h. A part freed while another part dies is that part's
-//! cascade, and a part freed by the plot's own removal is not reported: see aPartIsDying.
+//! Reports the plain delete of \a part when \a plot has an operation of the caller's open: a part
+//! the caller could have removed with remove() or deleteLater() instead. Defined in retire.cpp,
+//! which knows the plot: this header cannot include core.h. A part the library is freeing (another
+//! part's cascade, a take, a refusing door) is not reported: see aPartIsDying.
 QCP_LIB_DECL void reportAPlainDeleteInsideAnOperation(const QCPTeardown& part, QCustomPlot* plot);
 //! Opens and closes the chain of parts dying on this thread (see QCPTeardown::beginTeardown). A part
 //! freed while another part dies is that part's cascade: the library freeing what a destructor owns,
@@ -26,7 +26,7 @@ QCP_LIB_DECL void reportAPlainDeleteInsideAnOperation(const QCPTeardown& part, Q
 QCP_LIB_DECL void enterPartTeardown();
 QCP_LIB_DECL void leavePartTeardown();
 //! Whether a part's destructor is running on this thread right now, below this one.
-QCP_LIB_DECL [[nodiscard]] bool aPartIsDying();
+[[nodiscard]] QCP_LIB_DECL bool aPartIsDying();
 } // namespace qcp::detail
 
 /*!
@@ -135,11 +135,16 @@ protected:
     //! object is gone.
     void beginTeardown(QObject* self)
     {
-        qcp::detail::reportAPlainDeleteInsideAnOperation(*this, teardownPlot());
-        // Only the first call opens the chain: a class that calls this again from a base destructor
-        // finds the object already dying, and its ~QCPTeardown leaves the chain once.
+        // Only the first call reports and opens the chain: a class that calls this again from a base
+        // destructor finds the object already dying, and its ~QCPTeardown leaves the chain once.
+        // The report runs with the object already marked dying, because the misuse handler is user
+        // code: it asks isBeingDestroyed() and must be told the truth. It runs before the chain
+        // opens, so a part freed by another part's destructor still reads as that part's cascade.
         if (!mBeingDestroyed.exchange(true, std::memory_order_relaxed))
+        {
+            qcp::detail::reportAPlainDeleteInsideAnOperation(*this, teardownPlot());
             qcp::detail::enterPartTeardown();
+        }
         self->blockSignals(true);
         self->setParent(nullptr); // never null: every caller passes this, and the lint says so
     }
@@ -159,6 +164,11 @@ protected:
 private:
     friend void qcp::detail::retire(std::unique_ptr<QObject> object, QCustomPlot* plot);
     friend void qcp::detail::markRetired(QObject& object);
+    friend void qcp::detail::takeAndRetire(QObject* object,
+                                           std::function<std::unique_ptr<QObject>()> take,
+                                           QCustomPlot* plot, bool ownerTeardown);
+    friend bool qcp::detail::parkRemoval(QObject& object, QCustomPlot* plot,
+                                         std::function<void()> removal);
 
     //! Marks this object retired, before qcp::detail::retire posts its deletion. A removal marks it
     //! first, because its leave path runs slots that must find it gone; retire() marks it again and

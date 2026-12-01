@@ -815,9 +815,10 @@ protected:
     // The draw, hit test and layout passes open on this plot right now: removing a part inside one
     // is reported (see qcp::detail::PassScope).
     int mPassDepth = 0;
-    // The removals of this plot's parts running right now: the library frees what a removal makes it
-    // free itself, so a delete inside one is not the caller's to report (see takeAndRetire).
-    int mRemovalDepth = 0;
+    // The removals a pass asked for, whose unlisting waits for the outermost pass to close: the
+    // objects are already retired, so nothing finds them, and no list the pass walks changes under
+    // it (see qcp::detail::takeAndRetire). A plot freed during the pass drops them, not runs them.
+    std::vector<std::function<void()>> mParkedTakes;
     bool mDeliveringReplotSignal = false; // a replot() from its slot is ignored, as in 2.x
     // reimplemented virtual methods:
     [[nodiscard]] virtual QSize minimumSizeHint() const override;
@@ -880,6 +881,7 @@ protected:
     // introduced virtual methods:
     virtual void draw(QCPPainter* painter);
     virtual void updateLayout();
+    [[nodiscard]] bool runLayoutPass();
     void settleAlignment(QCPLayoutGrid* layout);
     void notifyAlignmentGroups();
     void relayoutAlignmentGroups();
@@ -903,6 +905,7 @@ protected:
     void deleteALegendRow(std::unique_ptr<QCPLayoutElement>& row);
     void plottableDestroyed(QCPPlottable* plottable);
     void deletePlottable(QCPPlottable* plottable);
+    void deleteItem(QCPItem* item);
     //! Unlists all of  dying first, then deletes each (see qcp::drain).
     void deletePlottables(const QList<QPointer<QCPPlottable>>& dying);
     //! Whether a removal asked for \a object answers quietly: its destructor has started, or this
@@ -946,8 +949,12 @@ protected:
     //! How many retired objects are still pending. The tests that prove the list drains read it.
     [[nodiscard]] int retiredObjectCount() const { return mRetiredObjects.size(); }
     friend void qcp::detail::retire(std::unique_ptr<QObject> object, QCustomPlot* plot);
-    friend void qcp::detail::takeAndRetire(std::function<std::unique_ptr<QObject>()> take,
+    friend void qcp::detail::takeAndRetire(QObject* object,
+                                           std::function<std::unique_ptr<QObject>()> take,
                                            QCustomPlot* plot, bool ownerTeardown);
+    friend class qcp::detail::PassScope; // runs the takes a pass parked
+    friend bool qcp::detail::parkRemoval(QObject& object, QCustomPlot* plot,
+                                         std::function<void()> removal);
     friend void qcp::detail::reportAPlainDeleteInsideAnOperation(const QCPTeardown& part,
                                                                 QCustomPlot* plot);
     friend class TestRetire; // reads retiredObjectCount()
@@ -1004,7 +1011,6 @@ protected:
     friend class QCPLayout; // an element put back in the tree may be aligned
     friend class QCPLayoutElement; // marks the alignment unsettled during the layout pass
     friend class QCPEmissionScope;
-    friend class qcp::detail::PassScope;
     template <typename Sender, typename... SignalArgs, typename... Args>
     friend void qcpEmit(Sender* sender, QCustomPlot* plot, void (Sender::*signal)(SignalArgs...),
                         Args&&... args);

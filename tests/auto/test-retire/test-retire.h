@@ -30,10 +30,17 @@ private slots:
     void aClickOnATargetRemovedOnPressIsNotEmitted();
     void aSecondRemoveIsQuiet();
 
+    void aDrawOverrideRemovingTheTopLayerIsSafe();
+    void aDrawOverrideRemovingALaterSiblingStillDrawsIt();
+    void aLayoutHookRemovingAGraphIsReportedAndSafe();
+    void aRemoveFromAnAfterLayoutSlotIsNotReported();
+    void aDeleteInABeforeReplotSlotOfAReplotInsideAFlushedSlotIsReported();
+    void nestedScopesOfTwoPlotsReportTheInnerPlotsGraph();
     void aPlainDeleteInsideAnOperationIsReported();
     void aPlainDeleteInADeferredSlotIsFine();
     void aPlainDeleteInPlainCodeIsFine();
     void aCascadeOfARetiredOwnerIsNotReported();
+    void aCascadeOfARetiredOwnerIsNotReportedWithoutAnOuterScope();
     void aRemoveInsideADrawOverrideIsReportedAndSafe();
     void clearGraphsFromASlotFreesLater();
     void aRemoveFromAnUnscopedBusySlotWaitsForTheEventLoop();

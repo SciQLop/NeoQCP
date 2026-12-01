@@ -270,7 +270,7 @@ bool QCPPolarArea::removeRadialAxisRaw(QCPPolarAxisRadial* axis)
         return true;
     }
     // The take tells the systems, and a slot there may delete the plot: takeAndRetire() guards it.
-    qcp::detail::takeAndRetire([this, axis] { return takeRadialAxis(axis); }, mParentPlot);
+    qcp::detail::takeAndRetire(axis, [this, axis] { return takeRadialAxis(axis); }, mParentPlot);
     return true;
 }
 

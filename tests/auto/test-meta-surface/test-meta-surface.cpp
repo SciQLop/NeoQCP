@@ -1429,7 +1429,7 @@ const QVector<Writer>& writers()
           },
           { "visible" },
           { "name" } },
-        { "deleting a group's last member",
+        { "removing a group's last member",
           [](QCustomPlot& plot) -> QObject* { return groupOfOneOn(plot); },
           [](QObject* o)
           {

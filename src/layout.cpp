@@ -30,6 +30,7 @@
 
 #include "alignment-group.h"
 #include "core.h"
+#include "retire.h"
 #include "misuse.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1108,7 +1109,7 @@ void QCPLayout::retireElement(QCPLayoutElement* element)
     // but live. Both answers for the helper are read before it, whose slots may delete the plot and
     // this layout with it.
     qcp::detail::markRetired(*element);
-    qcp::detail::takeAndRetire([element] { return handOver(element); }, mParentPlot,
+    qcp::detail::takeAndRetire(element, [element] { return handOver(element); }, mParentPlot,
                                isBeingDestroyed());
 }
 
@@ -1522,13 +1523,21 @@ QCPHandle<QCPLayoutElement> QCPLayoutGrid::addElement(int row, int column,
     // does the layout of a plot that is being destroyed.
     if (refusesWhileDying() || qcp::detail::goingAway(mParentPlot))
         return {};
+    // A refusal deletes the element the caller handed in: the library's free, not the caller's. The
+    // parameter dies after the body's locals, so a refused one is reset here, under the bracket.
+    const auto refuse = [&element](QCPHandle<QCPLayoutElement> answer)
+    {
+        const qcp::detail::LibraryFree libraryFree;
+        element.reset();
+        return answer;
+    };
     QCPLayoutElement* const added = element.get();
     if (const char* refusal = handedInRefusal(added))
-        QCP_CHECK_OR_RETURN(false, refusal, {});
+        QCP_CHECK_OR_RETURN(false, refusal, refuse({}));
     if (hasElement(row, column))
         QCP_CHECK_OR_RETURN(false, "that cell of the layout is taken — the element handed in was "
                                    "deleted",
-                            {});
+                            refuse({}));
     element.release(); // the layout owns it from here, before any slot can delete it
     return placeElement(row, column, added);
 }
@@ -2641,9 +2650,17 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
     // does the layout of a plot that is being destroyed.
     if (refusesWhileDying() || qcp::detail::goingAway(mParentPlot))
         return {};
+    // A refusal deletes the element the caller handed in: the library's free, not the caller's. The
+    // parameter dies after the body's locals, so a refused one is reset here, under the bracket.
+    const auto refuse = [&element](QCPHandle<QCPLayoutElement> answer)
+    {
+        const qcp::detail::LibraryFree libraryFree;
+        element.reset();
+        return answer;
+    };
     QCPLayoutElement* const added = element.get();
     if (const char* refusal = handedInRefusal(added))
-        QCP_CHECK_OR_RETURN(false, refusal, {});
+        QCP_CHECK_OR_RETURN(false, refusal, refuse({}));
     element.release(); // the layout owns it from here, before any slot can delete it
     // The scope covers the move and the adoption: the leave path and the layer change emit, and a
     // slot there may delete this inset, the element or the plot.
@@ -2681,9 +2698,17 @@ QCPHandle<QCPLayoutElement> QCPLayoutInset::addElement(std::unique_ptr<QCPLayout
     // does the layout of a plot that is being destroyed.
     if (refusesWhileDying() || qcp::detail::goingAway(mParentPlot))
         return {};
+    // A refusal deletes the element the caller handed in: the library's free, not the caller's. The
+    // parameter dies after the body's locals, so a refused one is reset here, under the bracket.
+    const auto refuse = [&element](QCPHandle<QCPLayoutElement> answer)
+    {
+        const qcp::detail::LibraryFree libraryFree;
+        element.reset();
+        return answer;
+    };
     QCPLayoutElement* const added = element.get();
     if (const char* refusal = handedInRefusal(added))
-        QCP_CHECK_OR_RETURN(false, refusal, {});
+        QCP_CHECK_OR_RETURN(false, refusal, refuse({}));
     element.release(); // the layout owns it from here, before any slot can delete it
     // See the alignment form above: the scope covers the move and the adoption.
     const QCPEmissionScope scope(mParentPlot);

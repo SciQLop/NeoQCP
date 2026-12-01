@@ -96,6 +96,80 @@ protected:
         QCPGraph::draw(context);
     }
 };
+
+//! Removes the plot's top layer from its own draw: the layer list is walked by the replot loop.
+class LayerRemovingGraph : public QCPGraph
+{
+public:
+    using QCPGraph::QCPGraph;
+    QCustomPlot* plot = nullptr;
+
+protected:
+    void draw(QCPDrawContext& context) const override
+    {
+        if (plot)
+            if (const QCPHandle<QCPLayer> top = plot->layer(plot->layerCount() - 1))
+                plot->removeLayer(top);
+        QCPGraph::draw(context);
+    }
+};
+
+//! Removes the graph that follows it in its layer from its own draw: the layer's children list is
+//! walked by the same pass.
+class SiblingRemovingGraph : public QCPGraph
+{
+public:
+    using QCPGraph::QCPGraph;
+    mutable QCPHandle<QCPGraph> victim;
+    QCustomPlot* plot = nullptr;
+
+protected:
+    void draw(QCPDrawContext& context) const override
+    {
+        if (victim)
+        {
+            const QCPHandle<QCPGraph> doomed = victim;
+            victim = QCPHandle<QCPGraph>();
+            plot->removeGraph(doomed);
+        }
+        QCPGraph::draw(context);
+    }
+};
+
+//! Counts the draws it takes part in, to see whether a pass reached it at all.
+class SiblingRecordingGraph : public QCPGraph
+{
+public:
+    using QCPGraph::QCPGraph;
+    mutable int draws = 0;
+
+protected:
+    void draw(QCPDrawContext& context) const override
+    {
+        ++draws;
+        QCPGraph::draw(context);
+    }
+};
+
+//! A layout element that removes a graph from its own layout pass.
+class LayoutRemovingElement : public QCPLayoutElement
+{
+public:
+    using QCPLayoutElement::QCPLayoutElement;
+    mutable QCPHandle<QCPGraph> victim;
+    QCustomPlot* plot = nullptr;
+
+    void updateLayout(UpdatePhase phase) override
+    {
+        if (victim && phase == upLayout)
+        {
+            const QCPHandle<QCPGraph> doomed = victim;
+            victim = QCPHandle<QCPGraph>();
+            plot->removeGraph(doomed);
+        }
+        QCPLayoutElement::updateLayout(phase);
+    }
+};
 } // namespace
 
 void TestRetire::cleanup()
@@ -413,6 +487,44 @@ void TestRetire::aClickOnATargetRemovedOnPressIsNotEmitted()
     QVERIFY2(graph.state() == qcp::HandleState::GoingAway,
              "the press slot did not take the graph out of the plot");
     QCOMPARE(clicks, 0);
+
+    // The positive control: the very same press and release, with nothing in between, does emit one
+    // click, so the zero above is the cancellation and not a press that missed the graph.
+    QCustomPlot other;
+    other.resize(400, 300);
+    const QCPHandle<QCPGraph> kept = other.addGraph();
+    kept->setData(QVector<double> { 0.0, 10.0 }, QVector<double> { 0.0, 10.0 });
+    other.xAxis->setRange(0, 10);
+    other.yAxis->setRange(0, 10);
+    other.replot();
+    int keptClicks = 0;
+    connect(&other, &QCustomPlot::plottableClick, &other, [&keptClicks] { ++keptClicks; });
+    const QPoint onTheKeptGraph(qRound(other.xAxis->coordToPixel(5.0)),
+                                qRound(other.yAxis->coordToPixel(5.0)));
+    QTest::mousePress(&other, Qt::LeftButton, Qt::NoModifier, onTheKeptGraph);
+    QTest::mouseRelease(&other, Qt::LeftButton, Qt::NoModifier, onTheKeptGraph);
+    QCOMPARE(keptClicks, 1);
+}
+
+// A retired owner freed by the event loop opens its own operation while its destructor runs: the
+// parts it frees are its cascade, not a delete the caller wrote, so nothing is reported even with
+// no outer scope.
+void TestRetire::aCascadeOfARetiredOwnerIsNotReportedWithoutAnOuterScope()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    const QCPHandle<QCPAxisRect> area = plot.axisRect();
+    QVERIFY(area);
+    const QCPHandle<QCPAxisRect> inset = area->addInset(QRectF(0.02, 0.02, 0.4, 0.4));
+    QVERIFY(inset);
+    QVERIFY(inset->add<QCPGraph>(std::vector<double> { 0.0, 1.0 },
+                                 std::vector<double> { 0.0, 1.0 }));
+    inset.remove();
+    QVERIFY(inset.state() == qcp::HandleState::GoingAway);
+
+    runDeferredDeletes();
+
+    QVERIFY(test_misuse::calls.empty());
 }
 
 void TestRetire::aSecondRemoveIsQuiet()
@@ -546,10 +658,152 @@ void TestRetire::aRemoveInsideADrawOverrideIsReportedAndSafe()
     plot.replot();
 
     QVERIFY(victim.state() == qcp::HandleState::GoingAway);
-    QCOMPARE(test_misuse::calls.size(), std::size_t(2));
-    for (const test_misuse::Call& call : test_misuse::calls)
-        QCOMPARE(call.what, std::string("removed inside a draw, hit test or layout pass"));
+    // One report for the removal the caller asked for: the legend row leaves with the graph, and
+    // that is the same removal.
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(test_misuse::calls.front().what,
+             std::string("removed inside a draw, hit test or layout pass"));
     runDeferredDeletes();
+}
+
+// A draw override removes the plot's top layer: the replot loop walks mLayers, so the layer must
+// still be there for the rest of the frame, and gone when the pass closes.
+void TestRetire::aDrawOverrideRemovingTheTopLayerIsSafe()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    const QCPHandle<LayerRemovingGraph> remover = plot.add<LayerRemovingGraph>();
+    remover->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.0, 1.0 });
+    remover->plot = &plot;
+    plot.xAxis->setRange(0, 1);
+    plot.yAxis->setRange(0, 1);
+    const int layersBefore = plot.layerCount();
+
+    plot.replot();
+
+    QCOMPARE(plot.layerCount(), layersBefore - 1);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    runDeferredDeletes();
+}
+
+// The same for a layer's children list: the drawing graph removes the graph after it, which the
+// pass must still reach this frame.
+void TestRetire::aDrawOverrideRemovingALaterSiblingStillDrawsIt()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    const QCPHandle<SiblingRemovingGraph> remover = plot.add<SiblingRemovingGraph>();
+    remover->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.9, 0.9 });
+    const QCPHandle<SiblingRecordingGraph> victim = plot.add<SiblingRecordingGraph>();
+    victim->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.5, 0.5 });
+    remover->plot = &plot;
+    remover->victim = QCPHandle<QCPGraph>(victim.get());
+    plot.xAxis->setRange(0, 1);
+    plot.yAxis->setRange(0, 1);
+
+    plot.replot();
+
+    QVERIFY2(victim->draws > 0, "the pass skipped the sibling removed behind it");
+    QVERIFY(victim.state() == qcp::HandleState::GoingAway);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    runDeferredDeletes();
+}
+
+// A layout element removes a graph from its own updateLayout: the layout pass is reported, and the
+// element's cell list stays intact for the rest of the pass.
+void TestRetire::aLayoutHookRemovingAGraphIsReportedAndSafe()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    const QCPHandle<QCPGraph> victim = plot.addGraph();
+    victim->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.0, 1.0 });
+    const QCPHandle<QCPLayoutGrid> layout = plot.plotLayout();
+    QVERIFY(layout);
+    auto element = std::unique_ptr<LayoutRemovingElement>(new LayoutRemovingElement);
+    LayoutRemovingElement* const remover = element.get();
+    QVERIFY(layout->addElement(std::move(element)));
+    remover->plot = &plot;
+    remover->victim = victim;
+    plot.xAxis->setRange(0, 1);
+    plot.yAxis->setRange(0, 1);
+
+    plot.replot();
+
+    QVERIFY(victim.state() == qcp::HandleState::GoingAway);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(test_misuse::calls.front().what,
+             std::string("removed inside a draw, hit test or layout pass"));
+    runDeferredDeletes();
+}
+
+// afterLayout is a documented hook: a removal from its slot is not a removal inside the pass.
+void TestRetire::aRemoveFromAnAfterLayoutSlotIsNotReported()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    QCPGraph* const graph = plot.addGraph().get();
+    bool removed = false;
+    QObject::connect(&plot, &QCustomPlot::afterLayout, &plot,
+                     [&]
+                     {
+                         if (!removed)
+                         {
+                             removed = true;
+                             plot.removeGraph(QCPHandle<QCPGraph>(graph));
+                         }
+                     });
+    plot.replot();
+    QVERIFY(removed);
+    QVERIFY(test_misuse::calls.empty());
+    runDeferredDeletes();
+}
+
+// A slot the flush runs sits at depth 0, so an operation it opens itself (a replot it calls) is the
+// caller's: a delete from that replot's beforeReplot is reported.
+void TestRetire::aDeleteInABeforeReplotSlotOfAReplotInsideAFlushedSlotIsReported()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    QCPGraph* const graph = plot.addGraph().get();
+    QObject::connect(&plot, &QCustomPlot::beforeReplot, &plot, [graph] { delete graph; },
+                     Qt::SingleShotConnection);
+    bool replotted = false;
+    QObject::connect(plot.xAxis, &QCPAxis::rangeChanged, &plot,
+                     [&]
+                     {
+                         if (replotted)
+                             return;
+                         replotted = true;
+                         plot.replot();
+                     });
+    {
+        const QCPEmissionScope scope(&plot);
+        plot.xAxis->setRange(0.5, 5.5);
+    }
+    QVERIFY(replotted);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+}
+
+// Two plots, two nested scopes: the operation the caller opened around the inner plot counts, even
+// though the outer scope names another plot.
+void TestRetire::nestedScopesOfTwoPlotsReportTheInnerPlotsGraph()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot outer;
+    QCustomPlot inner;
+    QCPGraph* const graph = inner.addGraph().get();
+    QObject::connect(inner.theme().get(), &QCPTheme::changed, &inner, [graph] { delete graph; });
+    {
+        const QCPEmissionScope outerScope(&outer);
+        const QCPEmissionScope innerScope(&inner);
+        inner.theme()->setBackground(QColor(11, 22, 33));
+    }
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
 }
 
 void TestRetire::clearGraphsFromASlotFreesLater()

@@ -6,6 +6,7 @@
 #include "layer.h"
 #include "layoutelements/layoutelement-axisrect.h"
 #include "misuse.h"
+#include "retire.h"
 #include "painting/command-replay-rhi.h"
 #include "painting/draw-commands.h"
 #include "painting/draw-context.h"
@@ -810,6 +811,10 @@ int QCPDrawnCore::rasterCount() const
 bool QCPDrawnCore::ensureRecording(const QCPDrawable& object, const QCPDrawnView& view,
                                    const QCPDrawFrame* known)
 {
+    // Recording runs the object's draw() override, from a paint, a hit test, a layout or a plain
+    // autoscale (replot() fits the ranges before it opens any pass): every one of them is a pass,
+    // so a removal from the override is reported and parked wherever it is recorded.
+    const qcp::detail::PassScope pass(view.plot);
     ensureState();
     if (mInsideDraw)
     {

@@ -1,5 +1,7 @@
 #include "signal-delivery.h"
 #include "core.h"
+#include <QScopeGuard>
+
 #include <iterator>
 
 #if defined(QCP_SHARED_LIBRARY)
@@ -23,7 +25,9 @@ void QCPEmissionQueue::flushFrom(std::size_t mark)
     // A slot may queue more for this same scope: what it queued is delivered after the emissions
     // already due, and none is lost. A slot may also delete anything, this queue included, which is
     // never freed.
-    ++mDelivering;
+    const int outerBase = mFlushBase;
+    mFlushBase = mDepth;
+    const auto restoreBase = qScopeGuard([this, outerBase] { mFlushBase = outerBase; });
     while (mPending.size() > mark)
     {
         const auto first = mPending.begin() + static_cast<std::ptrdiff_t>(mark);
@@ -35,14 +39,13 @@ void QCPEmissionQueue::flushFrom(std::size_t mark)
                 && !(namesAPlot && (!plot || qcp::detail::goingAway(plot.data()))))
                 emission();
     }
-    --mDelivering;
 }
 
 QCPEmissionScope::QCPEmissionScope(QCustomPlot* plot, Kind kind)
         : mPlot(enterWidgetEvent(kind == Kind::WidgetEvent ? plot : nullptr)), mKind(kind),
           mMark(qcp::detail::threadEmissions().size())
 {
-    qcp::detail::threadEmissions().open(plot);
+    qcp::detail::threadEmissions().open();
 }
 
 QCPEmissionScope::~QCPEmissionScope()

@@ -830,7 +830,7 @@ void QCPAxisRect::removeAxis(const QCPHandle<QCPAxis>& axis)
     // A rect on its way out (its own destructor, or a plot's) takes its axes with it, and nothing is
     // left behind to free later. Both answers are read before the take, whose slots may delete the
     // plot and this rect.
-    qcp::detail::takeAndRetire([this, target] { return takeAxis(target); }, mParentPlot,
+    qcp::detail::takeAndRetire(target, [this, target] { return takeAxis(target); }, mParentPlot,
                                isBeingDestroyed());
 }
 

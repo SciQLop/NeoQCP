@@ -726,6 +726,9 @@ void QCustomPlot::drainRetired()
 QCustomPlot::~QCustomPlot()
 {
     mBeingDestroyed = true;
+    // A take a pass parked belongs to this plot's lists: they go with the plot, so running it here
+    // would read what the destructor is freeing. Dropped, not run.
+    mParkedTakes.clear();
     // A retired object whose deferred delete never ran would outlive the plot that owned it. Free
     // it first, while mBeingDestroyed is set so its destructor sees a quiet plot.
     drainRetired();
@@ -2235,6 +2238,11 @@ void QCustomPlot::deletePlottable(QCPPlottable* plottable)
     // a mistake (see QCPTeardown), and retiring it twice would free it twice.
     if (qcp::detail::goingAway(plottable))
         return;
+    // A removal asked of a pass leaves the plot's lists only when the pass closes: the pass may be
+    // walking them (see qcp::detail::parkRemoval).
+    if (qcp::detail::parkRemoval(*plottable, this,
+                                 [this, plottable] { deletePlottable(plottable); }))
+        return;
     // The legend re-wraps as the row leaves and signals: a slot may delete the plot or another
     // plottable, so it runs once this plottable has left and is pending its free. Nested scopes do
     // not deliver, so detach's own scope waits for this one. The retire stays inside it: the object
@@ -2398,7 +2406,7 @@ void QCustomPlot::removePlottableGroup(const QCPHandle<QCPPlottableGroup>& group
                         "the plottable group is not in this plot");
     // The take unparents the group and runs its leave path; takeAndRetire() guards this plot and
     // opens the scope those slots wait for.
-    qcp::detail::takeAndRetire([target] { return target->takeGroup(); }, this);
+    qcp::detail::takeAndRetire(target, [target] { return target->takeGroup(); }, this);
 }
 
 int QCustomPlot::clearPlottables()
@@ -2726,6 +2734,18 @@ void QCustomPlot::removeItem(const QCPHandle<QCPItem>& item)
         qcp::reportMisuse(Q_FUNC_INFO, "the item is not in this plot");
         return;
     }
+    if (qcp::detail::parkRemoval(*target, this, [this, target] { deleteItem(target); }))
+        return;
+    deleteItem(target);
+}
+
+/*! \internal
+
+  Takes \a target out of this plot and frees it later: the second half of removeItem(), also run
+  when the removal was parked by a pass.
+*/
+void QCustomPlot::deleteItem(QCPItem* target)
+{
     // Unlisted before any signal: a slot on destroyed() that calls removeItem or clearItems must
     // find it gone. Its free, and that signal, wait for the deferred delete (see
     // qcp::detail::retire).
@@ -3052,7 +3072,7 @@ void QCustomPlot::removeLayer(const QCPHandle<QCPLayer>& layer)
     QCP_CHECK_OR_RETURN(mLayers.size() >= 2, "can't remove the plot's last layer");
 
     // The take runs the unlisting, and a slot there may delete this plot: takeAndRetire() guards it.
-    qcp::detail::takeAndRetire([this, removed] { return takeLayer(removed); }, this);
+    qcp::detail::takeAndRetire(removed, [this, removed] { return takeLayer(removed); }, this);
 }
 
 /*! \internal
@@ -3787,6 +3807,9 @@ void QCustomPlot::replot(QCustomPlot::RefreshPriority refreshPriority)
     updateLayout();
     if (!alive)
         return;
+    // The whole paint is one pass: a layer, a plottable or an item removed from a draw override
+    // stays in the lists this frame walks, and leaves when the frame is done (see takeAndRetire).
+    const qcp::detail::PassScope pass(this);
     ensureAtLeastOneBufferDirty();
     // draw all layered objects (grid, axes, plottables, items, legend,...) into their buffers:
     setupPaintBuffers();
@@ -3851,7 +3874,6 @@ void QCustomPlot::replot(QCustomPlot::RefreshPriority refreshPriority)
         buffer->setInvalidated(false);
         buffer->setContentDirty(false);
     }
-
     // QRhiWidget rendering is compositor-driven; always use update() to schedule the next frame.
     // repaint() would attempt a synchronous paint which is not compatible with QRhiWidget.
     update();
@@ -5477,21 +5499,28 @@ bool QCustomPlot::offerKey(QKeyEvent* event, void (QCustomPlot::*signal)(QKeyEve
 void QCustomPlot::draw(QCPPainter* painter)
 {
     PROFILE_HERE_N("QCustomPlot::draw");
-    const qcp::detail::PassScope pass(this);
+    // The scope first: a slot its flush runs is delivered after every pass closed, so a removal
+    // from one is not a removal inside a pass. Each phase then holds its own pass, and the signals
+    // between them (afterLayout) see none open: they are the documented hooks to remove from.
     const QCPEmissionScope scope(this);
     const QPointer<QCustomPlot> alive(this); // an afterLayout slot may delete the plot
     mFrameEpoch = qcp::nextFrameEpoch(); // an export frame remakes everyFrame() recordings once
-    fitAutoscalingAxes(); // an export draws the data the widgets would: fit it first
+    {
+        const qcp::detail::PassScope pass(this);
+        fitAutoscalingAxes(); // an export draws the data the widgets would: fit it first
+    }
+    if (!alive)
+        return;
     updateLayout();
     if (!alive)
         return;
-
-    // draw viewport background pixmap:
-    drawBackground(painter);
-
-    // draw all layered objects (grid, axes, plottables, items, legend,...):
-    for (QCPLayer* layer : mLayers)
-        layer->draw(painter);
+    {
+        const qcp::detail::PassScope pass(this);
+        drawBackground(painter);
+        // draw all layered objects (grid, axes, plottables, items, legend,...):
+        for (QCPLayer* layer : mLayers)
+            layer->draw(painter);
+    }
 
     /* Debug code to draw all layout element rects
     for (QCPLayoutElement *el : findChildren<QCPLayoutElement*>())
@@ -5524,19 +5553,32 @@ void QCustomPlot::restoreViewportAfterExport(const QRect& screenViewport)
 void QCustomPlot::updateLayout()
 {
     PROFILE_HERE_N("QCustomPlot::updateLayout");
+    if (!runLayoutPass())
+        return;
+    // afterLayout is a documented hook, like beforeReplot: a slot that removes a part is legitimate,
+    // so it runs after the pass closed, not inside it (see qcp::detail::PassScope).
+    if (!emitReplotSignal(&QCustomPlot::afterLayout))
+        return;
+}
+
+/*! \internal
+
+  Places every layout element, inside one draw/hit test/layout pass. Returns false when the plot has
+  no layout to place; a removal asked of an element's own updateLayout is reported, and its unlisting
+  waits for this pass to close (see qcp::detail::takeAndRetire).
+*/
+bool QCustomPlot::runLayoutPass()
+{
     const qcp::detail::PassScope pass(this);
-    // run through layout phases:
     QCPLayoutGrid* layout = plotLayoutRaw();
     if (!layout)
-        return;
+        return false;
     mAlignmentUnsettled = false;
     layout->updateLayout(QCPLayoutElement::upPreparation);
     layout->updateLayout(QCPLayoutElement::upMargins);
     layout->updateLayout(QCPLayoutElement::upLayout);
     settleAlignment(layout);
-
-    if (!emitReplotSignal(&QCustomPlot::afterLayout))
-        return;
+    return true;
 }
 
 /*! \internal
@@ -6459,7 +6501,7 @@ void removeObject(QCPBarsGroup& group)
         return;
     // The plot owns no group list, and a group is a child of the plot that built it: the parent is
     // the plot whose scope the clears wait for. The take unparents the group and clears it.
-    qcp::detail::takeAndRetire([&group] { return group.takeGroup(); },
+    qcp::detail::takeAndRetire(&group, [&group] { return group.takeGroup(); },
                                qobject_cast<QCustomPlot*>(group.parent()));
 }
 void removeObject(QCPPlottableGroup& group)
@@ -6469,7 +6511,7 @@ void removeObject(QCPPlottableGroup& group)
     if (QCustomPlot* const plot = group.parentPlot().get())
         plot->removePlottableGroup(QCPHandle<QCPPlottableGroup>(&group));
     else
-        qcp::detail::takeAndRetire([&group] { return group.takeGroup(); }, nullptr);
+        qcp::detail::takeAndRetire(&group, [&group] { return group.takeGroup(); }, nullptr);
 }
 
 void removeObject(QCPAxis& axis)

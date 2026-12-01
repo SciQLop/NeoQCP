@@ -40,8 +40,6 @@ public:
 
     //! Out of line: a handle of the forward-declared QCustomPlot needs its complete type.
     [[nodiscard]] QCPHandle<QCustomPlot> parentPlot() const;
-    //! The plot this group belongs to, for the report beginTeardown makes.
-    [[nodiscard]] QCustomPlot* teardownPlot() const override { return mParentPlot; }
     [[nodiscard]] QString name() const { return mName; }
     void setName(const QString& name);
 
