@@ -26,6 +26,12 @@ QCP_LIB_DECL void reportAPlainDeleteInsideAnOperation(const QCPTeardown& part, Q
 QCP_LIB_DECL void enterPartTeardown();
 QCP_LIB_DECL void leavePartTeardown();
 //! Whether a part's destructor is running on this thread right now, below this one.
+//!
+//! simplify: one thread-local count for both, because both mean the same thing to the report. It is
+//! the whole story for the destructor chain; a delete the library runs outside one (the take inside
+//! a removal, a refusing door) is bracketed by hand. Known ceiling: a part freed by Qt's ~QObject
+//! child pass, after the part's own ~QCPTeardown left the chain, is not covered; it is a library
+//! free too, but nothing raises the count then.
 [[nodiscard]] QCP_LIB_DECL bool aPartIsDying();
 } // namespace qcp::detail
 
@@ -167,8 +173,6 @@ private:
     friend void qcp::detail::takeAndRetire(QObject* object,
                                            std::function<std::unique_ptr<QObject>()> take,
                                            QCustomPlot* plot, bool ownerTeardown);
-    friend bool qcp::detail::parkRemoval(QObject& object, QCustomPlot* plot,
-                                         std::function<void()> removal);
 
     //! Marks this object retired, before qcp::detail::retire posts its deletion. A removal marks it
     //! first, because its leave path runs slots that must find it gone; retire() marks it again and

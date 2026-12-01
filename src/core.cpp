@@ -726,9 +726,6 @@ void QCustomPlot::drainRetired()
 QCustomPlot::~QCustomPlot()
 {
     mBeingDestroyed = true;
-    // A take a pass parked belongs to this plot's lists: they go with the plot, so running it here
-    // would read what the destructor is freeing. Dropped, not run.
-    mParkedTakes.clear();
     // A retired object whose deferred delete never ran would outlive the plot that owned it. Free
     // it first, while mBeingDestroyed is set so its destructor sees a quiet plot.
     drainRetired();
@@ -2238,22 +2235,9 @@ void QCustomPlot::deletePlottable(QCPPlottable* plottable)
     // a mistake (see QCPTeardown), and retiring it twice would free it twice.
     if (qcp::detail::goingAway(plottable))
         return;
-    // A removal asked of a pass leaves the plot's lists only when the pass closes: the pass may be
-    // walking them (see qcp::detail::parkRemoval). The parked continuation skips the guard above,
-    // which now reads the object retired.
-    if (qcp::detail::parkRemoval(*plottable, this,
-                                 [this, plottable] { deletePlottableNow(plottable); }))
-        return;
-    deletePlottableNow(plottable);
-}
-
-/*! \internal
-
-  The second half of deletePlottable(), also run when the removal was parked by a pass: the
-  plottable leaves this plot and is freed later.
-*/
-void QCustomPlot::deletePlottableNow(QCPPlottable* plottable)
-{
+    // A removal asked of a pass leaves the lists at once, like any other; the pass reports it and
+    // walks a snapshot, so it never reads what left (see qcp::detail::PassScope).
+    qcp::detail::reportARemovalInsideAPass(*plottable, this);
     // The legend re-wraps as the row leaves and signals: a slot may delete the plot or another
     // plottable, so it runs once this plottable has left and is pending its free. Nested scopes do
     // not deliver, so detach's own scope waits for this one. The retire stays inside it: the object
@@ -2745,18 +2729,8 @@ void QCustomPlot::removeItem(const QCPHandle<QCPItem>& item)
         qcp::reportMisuse(Q_FUNC_INFO, "the item is not in this plot");
         return;
     }
-    if (qcp::detail::parkRemoval(*target, this, [this, target] { deleteItem(target); }))
-        return;
-    deleteItem(target);
-}
-
-/*! \internal
-
-  Takes \a target out of this plot and frees it later: the second half of removeItem(), also run
-  when the removal was parked by a pass.
-*/
-void QCustomPlot::deleteItem(QCPItem* target)
-{
+    qcp::detail::reportARemovalInsideAPass(*target, this);
+    // The item leaves at once, as outside a pass: the passes walk snapshots and skip what left.
     // Unlisted before any signal: a slot on destroyed() that calls removeItem or clearItems must
     // find it gone. Its free, and that signal, wait for the deferred delete (see
     // qcp::detail::retire).
@@ -2829,7 +2803,12 @@ int QCustomPlot::deleteAllItems()
     {
         if (!alive)
             break; // a leave path's slot deleted this plot, and the rest of the items with it
-        if (item && detach(item.data(), true))
+        if (!item)
+            continue;
+        // One report per item removed, as removeItem makes: clearing a plot from inside a pass is
+        // one removal per item, and each leaves at once like any other.
+        qcp::detail::reportARemovalInsideAPass(*item, alive.data());
+        if (detach(item.data(), true))
         {
             qcp::detail::retire(std::unique_ptr<QCPItem>(item.data()), alive.data());
             ++removed;
@@ -3818,73 +3797,84 @@ void QCustomPlot::replot(QCustomPlot::RefreshPriority refreshPriority)
     updateLayout();
     if (!alive)
         return;
-    // The whole paint is one pass: a layer, a plottable or an item removed from a draw override
-    // stays in the lists this frame walks, and leaves when the frame is done (see takeAndRetire).
-    const qcp::detail::PassScope pass(this);
-    ensureAtLeastOneBufferDirty();
-    // draw all layered objects (grid, axes, plottables, items, legend,...) into their buffers:
-    setupPaintBuffers();
-    for (auto it = mPlottableRhiLayers.begin(); it != mPlottableRhiLayers.end(); ++it)
     {
-        QCPLayer* layer = it.key();
-        auto pb = layer->mPaintBuffer.toStrongRef();
-        if (!pb || !pb->contentDirty())
-            continue;
-        if (layer->canSkipRepaintForTranslation())
+        // The whole paint is one pass: a layer, a plottable or an item removed from a draw override
+        // leaves its lists at once and is reported, so every list this frame walks is a snapshot
+        // (see qcp::detail::PassScope).
+        const qcp::detail::PassScope pass(this);
+        ensureAtLeastOneBufferDirty();
+        // draw all layered objects (grid, axes, plottables, items, legend,...) into their buffers:
+        setupPaintBuffers();
+        for (auto it = mPlottableRhiLayers.begin(); it != mPlottableRhiLayers.end(); ++it)
         {
-            // Paint buffer skipped (compositor shifts old texture).
-            // PRL geometry is unchanged — update per-draw offsets
-            // to match the current pixel offset.
-            QPointF offset = layer->pixelOffset();
-            it.value()->setAllOffsets(static_cast<float>(offset.x()),
-                                      static_cast<float>(offset.y()));
-        }
-        else
-        {
-            it.value()->clear();
-        }
-    }
-    for (auto it = mScatterRhiLayers.begin(); it != mScatterRhiLayers.end(); ++it)
-    {
-        QCPLayer* layer = it.key();
-        auto pb = layer->mPaintBuffer.toStrongRef();
-        if (!pb || !pb->contentDirty())
-            continue;
-        if (layer->canSkipRepaintForTranslation())
-        {
-            QPointF offset = layer->pixelOffset();
-            it.value()->setAllOffsets(static_cast<float>(offset.x()),
-                                      static_cast<float>(offset.y()));
-        }
-        else
-        {
-            it.value()->clear();
-        }
-    }
-    // One frame for the layer paints below: an everyFrame() recording is rebuilt once for it, and
-    // the queries made while painting it read what it built.
-    mFrameEpoch = qcp::nextFrameEpoch();
-    bool translated = false;
-    for (auto& layer : mLayers)
-    {
-        // Drawn, translated or kept as it is: this replot has dealt with every mark made so far.
-        layer->mDrawnGeneration = mPaintGeneration;
-        if (QSharedPointer<QCPAbstractPaintBuffer> pb = layer->mPaintBuffer.toStrongRef();
-            pb && pb->contentDirty())
-        {
+            QCPLayer* layer = it.key();
+            auto pb = layer->mPaintBuffer.toStrongRef();
+            if (!pb || !pb->contentDirty())
+                continue;
             if (layer->canSkipRepaintForTranslation())
-                translated = true;
+            {
+                // Paint buffer skipped (compositor shifts old texture).
+                // PRL geometry is unchanged — update per-draw offsets
+                // to match the current pixel offset.
+                QPointF offset = layer->pixelOffset();
+                it.value()->setAllOffsets(static_cast<float>(offset.x()),
+                                          static_cast<float>(offset.y()));
+            }
             else
-                layer->drawToPaintBuffer();
+            {
+                it.value()->clear();
+            }
+        }
+        for (auto it = mScatterRhiLayers.begin(); it != mScatterRhiLayers.end(); ++it)
+        {
+            QCPLayer* layer = it.key();
+            auto pb = layer->mPaintBuffer.toStrongRef();
+            if (!pb || !pb->contentDirty())
+                continue;
+            if (layer->canSkipRepaintForTranslation())
+            {
+                QPointF offset = layer->pixelOffset();
+                it.value()->setAllOffsets(static_cast<float>(offset.x()),
+                                          static_cast<float>(offset.y()));
+            }
+            else
+            {
+                it.value()->clear();
+            }
+        }
+        // One frame for the layer paints below: an everyFrame() recording is rebuilt once for it, and
+        // the queries made while painting it read what it built.
+        mFrameEpoch = qcp::nextFrameEpoch();
+        bool translated = false;
+        // A snapshot: a draw override may remove a layer, and the one after it is the next to paint.
+        const QList<QCPLayer*> layers = mLayers;
+        for (QCPLayer* const layer : layers)
+        {
+            if (!mLayers.contains(layer))
+                continue; // removed by a draw of an earlier layer: it is retired, not painted again
+            // Drawn, translated or kept as it is: this replot has dealt with every mark made so far.
+            layer->mDrawnGeneration = mPaintGeneration;
+            if (QSharedPointer<QCPAbstractPaintBuffer> pb = layer->mPaintBuffer.toStrongRef();
+                pb && pb->contentDirty())
+            {
+                if (layer->canSkipRepaintForTranslation())
+                    translated = true;
+                else
+                    layer->drawToPaintBuffer();
+            }
+        }
+        if (translated)
+            mLastTranslation.start();
+        for (auto& buffer : mPaintBuffers)
+        {
+            buffer->setInvalidated(false);
+            buffer->setContentDirty(false);
         }
     }
-    if (translated)
-        mLastTranslation.start();
-    for (auto& buffer : mPaintBuffers)
-    {
-        buffer->setInvalidated(false);
-        buffer->setContentDirty(false);
-    }
+    // A draw override may have deleted the plot: the paint's pass is closed, and nothing below
+    // writes to a plot that went with it.
+    if (!alive)
+        return;
     // QRhiWidget rendering is compositor-driven; always use update() to schedule the next frame.
     // repaint() would attempt a synchronous paint which is not compatible with QRhiWidget.
     update();
@@ -5528,9 +5518,12 @@ void QCustomPlot::draw(QCPPainter* painter)
     {
         const qcp::detail::PassScope pass(this);
         drawBackground(painter);
-        // draw all layered objects (grid, axes, plottables, items, legend,...):
-        for (QCPLayer* layer : mLayers)
-            layer->draw(painter);
+        // draw all layered objects (grid, axes, plottables, items, legend,...), over a snapshot: a
+        // draw override may remove a layer, and the one after it is the next to paint.
+        const QList<QCPLayer*> layers = mLayers;
+        for (QCPLayer* const layer : layers)
+            if (mLayers.contains(layer))
+                layer->draw(painter);
     }
 
     /* Debug code to draw all layout element rects
@@ -5564,10 +5557,13 @@ void QCustomPlot::restoreViewportAfterExport(const QRect& screenViewport)
 void QCustomPlot::updateLayout()
 {
     PROFILE_HERE_N("QCustomPlot::updateLayout");
+    const QPointer<QCustomPlot> alive(this); // a layout element's virtual may delete the plot
     if (!runLayoutPass())
         return;
     // afterLayout is a documented hook, like beforeReplot: a slot that removes a part is legitimate,
     // so it runs after the pass closed, not inside it (see qcp::detail::PassScope).
+    if (!alive)
+        return;
     if (!emitReplotSignal(&QCustomPlot::afterLayout))
         return;
 }
@@ -5575,8 +5571,9 @@ void QCustomPlot::updateLayout()
 /*! \internal
 
   Places every layout element, inside one draw/hit test/layout pass. Returns false when the plot has
-  no layout to place; a removal asked of an element's own updateLayout is reported, and its unlisting
-  waits for this pass to close (see qcp::detail::takeAndRetire).
+  no layout to place; a removal asked of an element's own updateLayout is reported, and it leaves
+  the lists at once like any other removal, so the walk over the cells is a snapshot (see
+  qcp::detail::PassScope).
 */
 bool QCustomPlot::runLayoutPass()
 {
@@ -6227,12 +6224,19 @@ void QCustomPlot::updateLayerIndices() const
 QList<QCPHit> QCustomPlot::hitsAt(const QPointF& pos, QCPHitAction action) const
 {
     const qcp::detail::PassScope pass(this);
+    // A selectTest is a user virtual: it may remove what it is asked about, or delete the plot.
+    const QPointer<QCustomPlot> alive(const_cast<QCustomPlot*>(this));
     const bool onlySelectable = action == QCPHitAction::Select;
     const double tol = selectionTolerance();
     QList<QCPHit> result;
-    for (int layerIndex = mLayers.size() - 1; layerIndex >= 0; --layerIndex)
+    // A snapshot, topmost first: a selectTest may remove a layer or a layerable, and the walk must
+    // neither skip the next entry nor read one that left (a removal is retired, not freed).
+    const QList<QCPLayer*> layers = mLayers;
+    for (int layerIndex = layers.size() - 1; layerIndex >= 0; --layerIndex)
     {
-        const QCPLayer* layer = mLayers.at(layerIndex);
+        const QCPLayer* layer = layers.at(layerIndex);
+        if (!mLayers.contains(layer))
+            continue; // removed by a selectTest of a layerable above
         const QList<QCPLayerable*> layerables = layer->childrenRaw();
         // One tree lookup per layer, for the click point inflated by the selection tolerance: an
         // indexed item whose box misses it cannot be hit, so its selectTest() is not called.
@@ -6245,12 +6249,20 @@ QList<QCPHit> QCustomPlot::hitsAt(const QPointF& pos, QCPHitAction action) const
             QCPLayerable* layerable = layerables.at(i);
             if (candidates && !(*candidates)[static_cast<std::size_t>(i)])
                 continue;
+            // A plain delete frees at once, where a removal only retires: ask the layer's list
+            // before reading the object, then whether it is still the one this layer holds.
+            if (!layer->hasChild(layerable))
+                continue;
+            if (qcp::detail::goingAway(layerable) || layerable->layer().get() != layer)
+                continue;
             if (!layerable->realVisibility())
                 continue;
             if (layerable->mouseTransparent())
                 continue;
             QVariant details;
             const double dist = layerable->selectTest(pos, onlySelectable, &details);
+            if (!alive)
+                return result; // the selectTest deleted the plot, and every layerable with it
             if (dist >= 0 && dist < tol)
                 result.append({ layerable, details });
         }

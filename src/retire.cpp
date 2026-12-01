@@ -35,24 +35,18 @@ void qcp::detail::markRetired(QObject& object)
         teardown->markRetired();
 }
 
-bool qcp::detail::parkRemoval(QObject& object, QCustomPlot* plot, std::function<void()> removal)
+void qcp::detail::reportARemovalInsideAPass(const QObject& object, const QCustomPlot* plot)
 {
-    if (!plot || goingAway(plot) || plot->mPassDepth == 0)
-        return false;
+    if (!plot || plot->mPassDepth == 0 || goingAway(plot))
+        return;
     // One report for the removal the caller asked for: what it frees on its way (a legend row, an
-    // axis's bookkeeping) is the same removal, and those path go through retire(), not here.
+    // axis's bookkeeping) goes through retire(), which does not report. A removal has already
+    // marked its object retired by the time it takes it (see QCPLayout::retireElement), so the
+    // retired flag is not what tells a second ask apart: the entry points refuse that first.
     const auto* const teardown = dynamic_cast<const QCPTeardown*>(&object);
-    if (teardown && teardown->isAPlotPart())
-        qcp::reportMisuse(Q_FUNC_INFO, "removed inside a draw, hit test or layout pass");
-    // The object leaves no list the pass walks, but it is gone from the caller's point of view at
-    // once, as every removal promises: handles read GoingAway, signals are blocked and what it owns
-    // that can still run on its own stops.
-    markRetired(object);
-    if (auto* const dying = dynamic_cast<QCPTeardown*>(&object))
-        dying->retireParts();
-    object.blockSignals(true);
-    plot->mParkedTakes.push_back(std::move(removal));
-    return true;
+    if (!teardown || !teardown->isAPlotPart())
+        return;
+    qcp::reportMisuse(Q_FUNC_INFO, "removed inside a draw, hit test or layout pass");
 }
 
 void qcp::detail::enterPartTeardown()
@@ -118,24 +112,10 @@ qcp::detail::PassScope::PassScope(const QCustomPlot* plot)
 
 qcp::detail::PassScope::~PassScope()
 {
+    // A plot that died in the pass has nothing to count: the count went with it.
     auto* const live = static_cast<QCustomPlot*>(mPlot.data());
-    if (!live)
-        return;
-    if (live->mPassDepth > 0)
+    if (live && live->mPassDepth > 0)
         --live->mPassDepth;
-    if (live->mPassDepth > 0)
-        return;
-    // The outermost pass closed: what it parked leaves its lists now, and a take here may delete the
-    // plot, so the loop asks the guarded pointer again on every turn. A plot that died in the pass
-    // took its parked takes with it: they are dropped, not run.
-    while (auto* const plot = static_cast<QCustomPlot*>(mPlot.data()))
-    {
-        if (plot->mParkedTakes.empty())
-            return;
-        const std::function<void()> parked = std::move(plot->mParkedTakes.front());
-        plot->mParkedTakes.erase(plot->mParkedTakes.begin());
-        parked();
-    }
 }
 
 void qcp::detail::retire(std::unique_ptr<QObject> object, QCustomPlot* plot)
@@ -156,16 +136,11 @@ void qcp::detail::retire(std::unique_ptr<QObject> object, QCustomPlot* plot)
 void qcp::detail::takeAndRetire(QObject* object, std::function<std::unique_ptr<QObject>()> take,
                                 QCustomPlot* plot, bool ownerTeardown)
 {
-    // The take is moved into the parked removal only when one is parked: asking parkRemoval with it
-    // as an argument would leave an empty take behind when no pass is open.
-    if (plot && !goingAway(plot) && plot->mPassDepth > 0)
-    {
-        std::function<std::unique_ptr<QObject>()> parked = std::move(take);
-        if (parkRemoval(*object, plot,
-                        [object, parked = std::move(parked), plot, ownerTeardown]() mutable
-                        { takeAndRetire(object, std::move(parked), plot, ownerTeardown); }))
-            return;
-    }
+    // A removal asked for from inside a pass leaves the lists at once, as one asked for outside: the
+    // passes walk snapshots, so they never read what the removal freed (see PassScope). An owner
+    // freeing its own part answers to the plain-delete report instead.
+    if (object && !ownerTeardown)
+        reportARemovalInsideAPass(*object, plot);
     // The scope holds every slot the take runs, so \a plot is still whatever it was afterwards.
     const QCPEmissionScope scope(plot);
     const LibraryFree libraryFree;

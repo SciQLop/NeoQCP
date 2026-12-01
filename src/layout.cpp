@@ -706,11 +706,18 @@ void QCPLayout::updateLayout(UpdatePhase phase)
         layoutChildren();
 
     // propagate update call to child elements:
-    const int elCount = elementCount();
-    for (int i = 0; i < elCount; ++i)
+    // A child's updateLayout is a virtual a user class may reimplement: it may remove another cell,
+    // so the walk is a snapshot, and one that left is skipped (a removal is retired, not freed).
+    const QList<QCPLayoutElement*> elements = elementsRaw(false);
+    for (QCPLayoutElement* const el : elements)
     {
-        if (QCPLayoutElement* el = elementAtRaw(i))
-            el->updateLayout(phase);
+        // A plain delete frees at once, where a removal only retires: when the cells changed under
+        // the snapshot, ask the live ones whether this element is still theirs before reading it.
+        if (!el || (elements.size() != elementCount() && !elementsRaw(false).contains(el)))
+            continue;
+        if (qcp::detail::goingAway(el) || el->layout().get() != this)
+            continue;
+        el->updateLayout(phase);
     }
 }
 
@@ -2514,18 +2521,28 @@ void QCPLayoutInset::setInsetRect(int index, const QRectF& rect)
 /* inherits documentation from base class */
 void QCPLayoutInset::layoutChildren()
 {
-    for (int i = 0; i < mElements.size(); ++i)
+    // The cells are placed from a snapshot of the four parallel lists: a placement may run a hook
+    // that removes one of them (see qcp::detail::PassScope), and the lists must stay aligned.
+    const QList<QCPLayoutElement*> elements = mElements;
+    const QList<InsetPlacement> placements = mInsetPlacement;
+    const QList<Qt::Alignment> alignments = mInsetAlignment;
+    const QList<QRectF> rects = mInsetRect;
+    for (int i = 0; i < elements.size(); ++i)
     {
-        QCPLayoutElement* el = mElements.at(i);
+        QCPLayoutElement* el = elements.at(i);
+        if (!el || (elements.size() != mElements.size() && !mElements.contains(el)))
+            continue;
+        if (qcp::detail::goingAway(el) || el->layout().get() != this)
+            continue;
         QRect insetRect;
         QSize finalMinSize = getFinalMinimumOuterSize(el);
         QSize finalMaxSize = getFinalMaximumOuterSize(el);
-        if (mInsetPlacement.at(i) == ipFree)
+        if (placements.at(i) == ipFree)
         {
-            insetRect = QRect(int(rect().x() + rect().width() * mInsetRect.at(i).x()),
-                              int(rect().y() + rect().height() * mInsetRect.at(i).y()),
-                              int(rect().width() * mInsetRect.at(i).width()),
-                              int(rect().height() * mInsetRect.at(i).height()));
+            insetRect = QRect(int(rect().x() + rect().width() * rects.at(i).x()),
+                              int(rect().y() + rect().height() * rects.at(i).y()),
+                              int(rect().width() * rects.at(i).width()),
+                              int(rect().height() * rects.at(i).height()));
             if (insetRect.size().width() < finalMinSize.width())
                 insetRect.setWidth(finalMinSize.width());
             if (insetRect.size().height() < finalMinSize.height())
@@ -2535,21 +2552,21 @@ void QCPLayoutInset::layoutChildren()
             if (insetRect.size().height() > finalMaxSize.height())
                 insetRect.setHeight(finalMaxSize.height());
         }
-        else if (mInsetPlacement.at(i) == ipInnerRect)
+        else if (placements.at(i) == ipInnerRect)
         {
             const auto* area = qobject_cast<const QCPLayoutElement*>(mParentLayerable.data());
             const QRect base = area ? area->rect() : rect();
-            const QRectF& ratio = mInsetRect.at(i);
+            const QRectF& ratio = rects.at(i);
             const QRect inner(int(base.x() + base.width() * ratio.x()),
                               int(base.y() + base.height() * ratio.y()),
                               int(base.width() * ratio.width()),
                               int(base.height() * ratio.height()));
             insetRect = inner.marginsAdded(el->margins());
         }
-        else if (mInsetPlacement.at(i) == ipBorderAligned)
+        else if (placements.at(i) == ipBorderAligned)
         {
             insetRect.setSize(finalMinSize);
-            Qt::Alignment al = mInsetAlignment.at(i);
+            Qt::Alignment al = alignments.at(i);
             if (al.testFlag(Qt::AlignLeft))
                 insetRect.moveLeft(rect().x());
             else if (al.testFlag(Qt::AlignRight))
@@ -2567,7 +2584,7 @@ void QCPLayoutInset::layoutChildren()
                     int(rect().y() + rect().height() * 0.5
                         - finalMinSize.height() * 0.5)); // default to Qt::AlignVCenter
         }
-        mElements.at(i)->setOuterRect(insetRect);
+        el->setOuterRect(insetRect);
     }
 }
 
@@ -2616,12 +2633,26 @@ double QCPLayoutInset::selectTest(const QPointF& pos, bool onlySelectable,
     if (onlySelectable)
         return -1;
 
-    for (QCPLayoutElement* el : mElements)
+    // A child's selectTest is a user virtual: it may remove another inset, or delete the plot, so
+    // the walk is a snapshot and the tolerance is read through a guarded pointer (see
+    // qcp::detail::PassScope).
+    const QPointer<QCustomPlot> plot(mParentPlot);
+    const QList<QCPLayoutElement*> elements = mElements;
+    for (QCPLayoutElement* el : elements)
     {
+        // A plain delete frees at once: ask the live cells before reading one that may be gone.
+        if (!el || (elements.size() != mElements.size() && !mElements.contains(el)))
+            continue;
+        if (qcp::detail::goingAway(el) || el->layout().get() != this)
+            continue;
         // inset layout shall only return positive selectTest, if actually an inset object is at pos
         // else it would block the entire underlying QCPAxisRect with its surface.
         if (el->realVisibility() && el->selectTest(pos, onlySelectable) >= 0)
-            return mParentPlot->selectionTolerance() * 0.99;
+        {
+            if (!plot)
+                return -1;
+            return plot->selectionTolerance() * 0.99;
+        }
     }
     return -1;
 }

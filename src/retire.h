@@ -7,7 +7,6 @@
 
 #include <functional>
 #include <memory>
-#include <vector>
 
 class QObject;
 class QCustomPlot;
@@ -36,24 +35,26 @@ QCP_LIB_DECL void retire(std::unique_ptr<QObject> object, QCustomPlot* plot);
 QCP_LIB_DECL void markRetired(QObject& object);
 
 /*! Removes \a object from \a plot through \a take: the take/leave rule of every removal in one
-  place. Inside a pass (a draw, a hit test, a layout) the unlisting is parked instead of run: \a
-  object is marked retired and stops emitting at once, but it leaves no list the pass walks until
-  the outermost pass closes (see PassScope). Outside a pass the take runs here, inside \a plot's
-  emission scope: a slot any of it runs is delivered when this returns, and \a take must unlist and
-  unparent its object before the first of them; \a plot is guarded here, because such a slot may
-  delete it. A removal inside a pass is reported, once, for the object the caller asked about.
+  place. The take runs here, inside \a plot's emission scope: a slot any of it runs is delivered
+  when this returns, and \a take must unlist and unparent its object before the first of them; \a
+  plot is guarded here, because such a slot may delete it.
+
+  A removal asked for from inside a draw, hit test or layout pass runs exactly as one asked for
+  outside: the object leaves every list at once, and is freed later. That is out of contract (the
+  pass may still be walking those lists), so it is reported, once, and every pass walks a snapshot
+  and skips what left. \a ownerTeardown is the object's own owner freeing it: the plain-delete
+  report already covers that deletion, so no removal report is made for it.
 */
 QCP_LIB_DECL void takeAndRetire(QObject* object,
                                 std::function<std::unique_ptr<QObject>()> take, QCustomPlot* plot,
                                 bool ownerTeardown = false);
 
-/*! Parks \a removal when \a plot is inside a pass, and reports it once: the object is marked
-  retired and stops emitting at once, but its removal (the unlisting take, or the whole removal for
-  a plottable or an item) runs when the outermost pass closes, so no list the pass walks changes
-  under it. Returns false when no pass is open, and the caller runs \a removal itself.
+/*! Reports a removal of \a object asked for while \a plot is inside a draw, hit test or layout
+  pass, once: the caller's own removal, not what the removal frees on its way (a legend row, an
+  axis's bookkeeping), which goes through retire() and is quiet. Called by the removal entry points,
+  before the object is marked retired.
 */
-[[nodiscard]] QCP_LIB_DECL bool parkRemoval(QObject& object, QCustomPlot* plot,
-                                            std::function<void()> removal);
+QCP_LIB_DECL void reportARemovalInsideAPass(const QObject& object, const QCustomPlot* plot);
 
 /*! Marks the library's own freeing of a part for as long as it lives: the take a removal runs, the
   element a refusing door deletes. The plain-delete report asks it (and the chain of parts dying on
@@ -69,23 +70,13 @@ public:
     LibraryFree& operator=(const LibraryFree&) = delete;
 };
 
-/*! Whether the library is freeing a part on this thread right now: another part's destructor, or a
-  bracket LibraryFree (see reportAPlainDeleteInsideAnOperation).
-
-  simplify: one thread-local count for both, because both mean the same thing to the report. It is
-  the whole story for the destructor chain; a delete the library runs outside one (the take inside
-  a removal, a refusing door) is bracketed by hand. Known ceiling: a part freed by Qt's ~QObject
-  child pass, after the part's own ~QCPTeardown left the chain, is not covered; it is a library
-  free too, but nothing raises the count then.
-*/
-QCP_LIB_DECL [[nodiscard]] bool aPartIsDying();
-
 /*! Marks \a plot as being inside a draw, hit test or layout pass for as long as it lives: a part
-  removed from it meanwhile is reported, and its unlisting waits for the pass to close, so no list
-  the pass walks changes under it. A plot deleted during the pass is answered by the guarded
-  pointer: nothing is written to it afterwards, and the takes it still held are dropped with it.
-  Every pass entry point opens one, and the count nests, since a pass may open another (an
-  export's draw from inside a layout pass).
+  removed from it meanwhile is reported, and leaves its lists at once all the same (see
+  takeAndRetire). Nothing is freed during the pass either, since every removal is retired: a list
+  the pass walks may change under it, but the entry it held is still readable. A plot deleted during
+  the pass is answered by the guarded pointer: nothing is written to it afterwards. Every pass entry
+  point opens one, and the count nests, since a pass may open another (an export's draw from inside
+  a layout pass).
 */
 class QCP_LIB_DECL PassScope
 {

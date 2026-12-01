@@ -65,6 +65,11 @@ private slots:
     void aPlotlessBarsGroupRemovalWaitsForTheEventLoop();
     void anAxisRemovalWhoseSlotDeletesThePlotFreesTheAxisOnce();
     void aPlotDestroyedWithoutAnEventLoopFreesEverything();
+    void aLayoutElementRemovedFromALayoutPassIsReportedAndSafe();
+    void aLegendRowLeavesWithAGraphRemovedInADrawAtOnce();
+    void aRectDeletedInsideADrawPassIsSafe();
+    void aPlotDeletedAfterAPassRemovalFreesEverythingOnce();
+    void aLayerReplottedAfterItsOwnDrawRemovedItIsSafe();
 };
 
 #endif // NEOQCP_TEST_RETIRE_H

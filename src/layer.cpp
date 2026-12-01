@@ -251,19 +251,30 @@ void QCPLayer::draw(QCPPainter* painter)
     const qcp::detail::PassScope pass(mParentPlot);
     // Markers a child defers are painted at the end of this pass, and never carried into the next.
     const auto clearDeferredMarkers = qScopeGuard([this] { mDeferredMarkers.clear(); });
+    // A snapshot of the children, with the candidate bits that go with it: a draw override may
+    // remove another child, and the walk must neither skip the next one nor read a freed entry (a
+    // removal is retired, not freed).
+    const QList<QCPLayerable*> children = mChildren;
     // One tree lookup per axis pair for the whole frame; the answer says which indexed children
     // can be on screen at all. Items outside it are skipped before the painter is touched.
-    const bool useIndex = mParentPlot && mParentPlot->itemIndexing() && !mChildren.isEmpty();
-    const std::vector<std::uint8_t>* candidates
-        = useIndex ? &itemCandidates(QRectF(mParentPlot->viewport())) : nullptr;
+    const bool useIndex = mParentPlot && mParentPlot->itemIndexing() && !children.isEmpty();
+    const std::vector<std::uint8_t> candidates
+        = useIndex ? itemCandidates(QRectF(mParentPlot->viewport())) : std::vector<std::uint8_t>();
     // What is already on the GPU where this layer's painter-only content lands, asked once for the
     // whole pass: the children of the pass itself keep it up to date (noteGpuContent).
     mGpuContentSeen = mScreenPass && mParentPlot && mParentPlot->gpuContentBefore(this);
-    for (int childIndex = 0; childIndex < mChildren.size(); ++childIndex)
+    for (int childIndex = 0; childIndex < children.size(); ++childIndex)
     {
-        QCPLayerable* child = mChildren.at(childIndex);
+        QCPLayerable* child = children.at(childIndex);
         // The candidate bit is one array read; visibility and the cast are a walk up the parents.
-        if (candidates && !(*candidates)[static_cast<std::size_t>(childIndex)])
+        if (!candidates.empty() && !candidates[static_cast<std::size_t>(childIndex)])
+            continue;
+        // A plain delete frees at once, where a removal only retires: ask the live list before
+        // reading the child, then whether it is still the one this layer paints.
+        if (!hasChild(child))
+            continue;
+        // Removed, or moved to another layer, by a draw above it: it is not this layer's to paint.
+        if (child->mLayer != this || qcp::detail::goingAway(child))
             continue;
         if (child->realVisibility())
         {
@@ -579,32 +590,38 @@ void QCPLayer::closePainterSlice(QCPPainter& bufferPainter)
 */
 void QCPLayer::replot()
 {
-    if (mParentPlot->skipReplotsWhenHidden() && mParentPlot->wasShown() && !mParentPlot->isVisible())
+    // A draw override may remove this layer, and takeLayer() clears its parent plot: the frame it
+    // just painted still has to reach the screen, so the plot is read through a guarded pointer.
+    const QPointer<QCustomPlot> plot(mParentPlot);
+    if (!plot)
+        return;
+    if (plot->skipReplotsWhenHidden() && plot->wasShown() && !plot->isVisible())
         return; // deferred to the first visible replot; dirty flags preserved
-    if (mMode == lmBuffered && !mParentPlot->hasInvalidatedPaintBuffers())
+    if (mMode == lmBuffered && !plot->hasInvalidatedPaintBuffers())
     {
         if (QSharedPointer<QCPAbstractPaintBuffer> pb = mPaintBuffer.toStrongRef())
         {
             pb->clear(Qt::transparent);
             // As in QCustomPlot::replot(): the plottables re-add their GPU lines and markers
             // while drawing, so the old ones go first, or each layer replot stacks a copy.
-            if (auto* prl = mParentPlot->mPlottableRhiLayers.value(this))
+            if (auto* prl = plot->mPlottableRhiLayers.value(this))
                 prl->clear();
-            if (auto* srl = mParentPlot->mScatterRhiLayers.value(this))
+            if (auto* srl = plot->mScatterRhiLayers.value(this))
                 srl->clear();
             // This is a frame of its own: an everyFrame() recording (a label that holds the pixels
             // of its anchor, for one) is rebuilt in it, as it is in QCustomPlot::replot().
-            mParentPlot->mFrameEpoch = qcp::nextFrameEpoch();
+            plot->mFrameEpoch = qcp::nextFrameEpoch();
             drawToPaintBuffer();
             pb->setInvalidated(false); // since layer is lmBuffered, we know only this layer is on
                                        // buffer and we can reset invalidated flag
-            mParentPlot->update();
+            if (plot)
+                plot->update();
         }
         else
             qDebug() << Q_FUNC_INFO << "no valid paint buffer associated with this layer";
     }
     else
-        mParentPlot->replot();
+        plot->replot();
 }
 
 void QCPLayer::markDirty()

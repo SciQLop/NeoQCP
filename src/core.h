@@ -813,12 +813,8 @@ protected:
     // The widget events open on this plot right now: deleting the plot inside one is misuse.
     int mWidgetEventDepth = 0;
     // The draw, hit test and layout passes open on this plot right now: removing a part inside one
-    // is reported (see qcp::detail::PassScope).
+    // is reported, and runs like any other removal (see qcp::detail::PassScope).
     int mPassDepth = 0;
-    // The removals a pass asked for, whose unlisting waits for the outermost pass to close: the
-    // objects are already retired, so nothing finds them, and no list the pass walks changes under
-    // it (see qcp::detail::takeAndRetire). A plot freed during the pass drops them, not runs them.
-    std::vector<std::function<void()>> mParkedTakes;
     bool mDeliveringReplotSignal = false; // a replot() from its slot is ignored, as in 2.x
     // reimplemented virtual methods:
     [[nodiscard]] virtual QSize minimumSizeHint() const override;
@@ -905,8 +901,6 @@ protected:
     void deleteALegendRow(std::unique_ptr<QCPLayoutElement>& row);
     void plottableDestroyed(QCPPlottable* plottable);
     void deletePlottable(QCPPlottable* plottable);
-    void deleteItem(QCPItem* item);
-    void deletePlottableNow(QCPPlottable* plottable);
     //! Unlists all of  dying first, then deletes each (see qcp::drain).
     void deletePlottables(const QList<QPointer<QCPPlottable>>& dying);
     //! Whether a removal asked for \a object answers quietly: its destructor has started, or this
@@ -953,9 +947,9 @@ protected:
     friend void qcp::detail::takeAndRetire(QObject* object,
                                            std::function<std::unique_ptr<QObject>()> take,
                                            QCustomPlot* plot, bool ownerTeardown);
-    friend class qcp::detail::PassScope; // runs the takes a pass parked
-    friend bool qcp::detail::parkRemoval(QObject& object, QCustomPlot* plot,
-                                         std::function<void()> removal);
+    friend class qcp::detail::PassScope; // counts the passes open on this plot
+    friend void qcp::detail::reportARemovalInsideAPass(const QObject& object,
+                                                       const QCustomPlot* plot);
     friend void qcp::detail::reportAPlainDeleteInsideAnOperation(const QCPTeardown& part,
                                                                 QCustomPlot* plot);
     friend class TestRetire; // reads retiredObjectCount()

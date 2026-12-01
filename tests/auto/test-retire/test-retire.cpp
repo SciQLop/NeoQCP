@@ -170,6 +170,90 @@ public:
         QCPLayoutElement::updateLayout(phase);
     }
 };
+//! Removes a sibling element from its own layout pass: a layout-element removal inside a pass.
+class LayoutElementRemovingElement : public QCPLayoutElement
+{
+public:
+    using QCPLayoutElement::QCPLayoutElement;
+    mutable QCPHandle<QCPLayoutElement> victim;
+    QCPLayout* layout = nullptr;
+
+    void updateLayout(UpdatePhase phase) override
+    {
+        if (victim && layout && phase == upLayout)
+        {
+            const QCPHandle<QCPLayoutElement> doomed = victim;
+            victim = QCPHandle<QCPLayoutElement>();
+            layout->remove(doomed);
+        }
+        QCPLayoutElement::updateLayout(phase);
+    }
+};
+
+//! Deletes another axis rect from its own draw: a plain delete of a part inside a draw pass.
+class RectDeletingGraph : public QCPGraph
+{
+public:
+    using QCPGraph::QCPGraph;
+    mutable QCPAxisRect* rect = nullptr;
+
+protected:
+    void draw(QCPDrawContext& context) const override
+    {
+        if (rect)
+        {
+            QCPAxisRect* const doomed = rect;
+            rect = nullptr;
+            delete doomed;
+        }
+        QCPGraph::draw(context);
+    }
+};
+
+//! Asks for the plot to be deleted from its own draw, after removing a graph: the plot frees
+//! everything the pass left pending, once.
+class PlotDeletingGraph : public QCPGraph
+{
+public:
+    using QCPGraph::QCPGraph;
+    mutable QCPHandle<QCPGraph> victim;
+    mutable QCustomPlot* plot = nullptr;
+    mutable bool done = false;
+
+protected:
+    void draw(QCPDrawContext& context) const override
+    {
+        if (plot && !done)
+        {
+            done = true;
+            if (victim)
+                plot->removeGraph(victim);
+            plot->deleteLater();
+        }
+        QCPGraph::draw(context);
+    }
+};
+
+//! Removes the layer it is drawn on from its own draw: the layer's own replot reads its plot after.
+class OwnLayerRemovingGraph : public QCPGraph
+{
+public:
+    using QCPGraph::QCPGraph;
+    QCustomPlot* plot = nullptr;
+    bool armed = false;
+    mutable int draws = 0;
+
+protected:
+    void draw(QCPDrawContext& context) const override
+    {
+        ++draws;
+        if (plot && armed)
+            if (const QCPHandle<QCPLayer> own = layer())
+                plot->removeLayer(own);
+        QCPGraph::draw(context);
+    }
+};
+
 } // namespace
 
 void TestRetire::cleanup()
@@ -1623,4 +1707,157 @@ void TestRetire::anAxisRemovalWhoseSlotDeletesThePlotFreesTheAxisOnce()
   runDeferredDeletes();
   QCOMPARE(destroyed, 1);
   QVERIFY(!removed);
+}
+
+// A layout element removes another from its own updateLayout: the cell walk is a snapshot, so it
+// skips what left, and the removal is reported once.
+void TestRetire::aLayoutElementRemovedFromALayoutPassIsReportedAndSafe()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    const QCPHandle<QCPLayoutGrid> layout = plot.plotLayout();
+    QVERIFY(layout);
+    auto victim = std::unique_ptr<LayoutElementRemovingElement>(new LayoutElementRemovingElement);
+    const QCPHandle<QCPLayoutElement> doomed(victim.get());
+    QVERIFY(layout->addElement(std::move(victim)));
+    auto removing = std::unique_ptr<LayoutElementRemovingElement>(new LayoutElementRemovingElement);
+    LayoutElementRemovingElement* const remover = removing.get();
+    QVERIFY(layout->addElement(std::move(removing)));
+    remover->layout = layout.get();
+    remover->victim = doomed;
+    plot.xAxis->setRange(0, 1);
+    plot.yAxis->setRange(0, 1);
+
+    plot.replot();
+
+    QVERIFY2(doomed.state() == qcp::HandleState::GoingAway,
+             "the pass did not remove the element it was asked to");
+    // The grid leaves the cell empty until its next simplify(): only the axis rect and the remover
+    // are still listed.
+    int listed = 0;
+    for (const QCPHandle<QCPLayoutElement>& element : layout->elements(false))
+        if (element)
+            ++listed;
+    QCOMPARE(listed, 2);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(test_misuse::calls.front().what,
+             std::string("removed inside a draw, hit test or layout pass"));
+    runDeferredDeletes();
+}
+
+// A graph removed from a draw override leaves its legend row at once too: the row goes with the
+// graph, not with the deferred free.
+void TestRetire::aLegendRowLeavesWithAGraphRemovedInADrawAtOnce()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    const QCPHandle<QCPGraph> victim = plot.addGraph();
+    victim->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.0, 1.0 });
+    const QCPHandle<RemovingGraph> remover = plot.add<RemovingGraph>();
+    remover->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 1.0, 0.0 });
+    remover->plot = &plot;
+    remover->victim = victim;
+    plot.xAxis->setRange(0, 1);
+    plot.yAxis->setRange(0, 1);
+    const int rowsBefore = plot.legend->itemCount();
+
+    plot.replot();
+
+    QCOMPARE(plot.legend->itemCount(), rowsBefore - 1);
+    QVERIFY(victim.state() == qcp::HandleState::GoingAway);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    runDeferredDeletes();
+}
+
+// An axis rect plainly deleted from a draw override is reported once and leaves every list at once:
+// the pass walks snapshots, so it does not read the freed rect afterwards.
+void TestRetire::aRectDeletedInsideADrawPassIsSafe()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    auto extra = std::unique_ptr<QCPAxisRect>(new QCPAxisRect(&plot));
+    QCPAxisRect* const rect = extra.get();
+    QVERIFY(plot.plotLayout()->addElement(std::move(extra)));
+    const QCPHandle<RemovingGraph> remover = plot.add<RemovingGraph>();
+    remover->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 1.0, 0.0 });
+    remover->plot = &plot;
+    auto deleting = std::unique_ptr<RectDeletingGraph>(new RectDeletingGraph);
+    RectDeletingGraph* const deleter = deleting.get();
+    QVERIFY(plot.add(std::move(deleting)));
+    deleter->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.5, 0.5 });
+    deleter->rect = rect;
+    plot.xAxis->setRange(0, 1);
+    plot.yAxis->setRange(0, 1);
+    const QPointer<QCPAxisRect> alive(rect);
+
+    plot.replot();
+
+    QVERIFY2(alive.isNull(), "the rect outlived the draw that deleted it");
+    QCOMPARE(plot.axisRectCount(), 1);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(test_misuse::calls.front().what,
+             std::string("a part was deleted inside an operation: use remove() or deleteLater()"));
+    runDeferredDeletes();
+}
+
+// The plot asked to go from its own draw: the removal it made in the pass left at once, and the
+// plot's teardown frees everything still pending, once.
+void TestRetire::aPlotDeletedAfterAPassRemovalFreesEverythingOnce()
+{
+    const test_misuse::Scoped misuse;
+    auto* const plot = new QCustomPlot;
+    const QPointer<QCustomPlot> alive(plot);
+    plot->resize(400, 300);
+    const QCPHandle<QCPGraph> victim = plot->addGraph();
+    victim->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.0, 1.0 });
+    const QCPHandle<PlotDeletingGraph> remover = plot->add<PlotDeletingGraph>();
+    remover->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 1.0, 0.0 });
+    remover->plot = plot;
+    remover->victim = victim;
+    int victimFreed = 0;
+    QObject::connect(victim.object(), &QObject::destroyed, [&victimFreed] { ++victimFreed; });
+    plot->xAxis->setRange(0, 1);
+    plot->yAxis->setRange(0, 1);
+
+    plot->replot();
+
+    QVERIFY(alive); // the pass did not free the plot: the delete is deferred
+    QCOMPARE(plot->plottableCount(), 1); // the victim left at once
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1)); // the removal, not the deferred delete
+    runDeferredDeletes();
+    QVERIFY2(alive.isNull(), "the plot outlived its deferred delete");
+    QCOMPARE(victimFreed, 1);
+}
+
+// A buffered layer whose own draw removes it: the layer's replot reads its plot afterwards through
+// a guarded pointer, instead of dereferencing the null takeLayer() left behind.
+void TestRetire::aLayerReplottedAfterItsOwnDrawRemovedItIsSafe()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    const QCPHandle<OwnLayerRemovingGraph> remover = plot.add<OwnLayerRemovingGraph>();
+    remover->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.0, 1.0 });
+    remover->plot = &plot;
+    plot.xAxis->setRange(0, 1);
+    plot.yAxis->setRange(0, 1);
+    const QCPHandle<QCPLayer> drawn = remover->layer();
+    QVERIFY(drawn);
+    drawn->setMode(QCPLayer::lmBuffered);
+    plot.replot(); // a full frame first: the layer's buffer is valid, and nothing is armed
+    QVERIFY(drawn);
+
+    remover->armed = true;
+    // A recording that still holds replays its draw list: new data makes the layer record again,
+    // which runs the override that removes it.
+    remover->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 1.0, 0.0 });
+    drawn->replot(); // the buffered branch: it draws the layer, whose draw removes it
+
+    QVERIFY2(remover->draws > 1, "the layer did not draw the graph a second time");
+    QVERIFY2(drawn.state() == qcp::HandleState::GoingAway, "the layer did not leave the plot");
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    runDeferredDeletes();
 }
