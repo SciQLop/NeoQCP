@@ -442,8 +442,8 @@ void TestMetaSurface::spikeSlotDeletingTheObject()
 
     QVERIFY(!alive);
     // The emission that removed the object reaches the connections queued behind the deleting slot
-    // when the object leaves at once and its free is pending; an axis deleted inside the emission
-    // stops the rest. Both timings agree today.
+    // when the object leaves at once and its free is pending: the connection behind it runs once,
+    // for every family.
     QCOMPARE(laterRuns, c.laterRunsAfterTheDeletion);
     settle(*plot);
 }

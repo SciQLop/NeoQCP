@@ -27,6 +27,7 @@ private slots:
     void aRetiredDestructorMayRetireAnotherObject();
 
     void aGraphRemovedFromASlotIsGoneAtOnce();
+    void aClickOnATargetRemovedOnPressIsNotEmitted();
     void aSecondRemoveIsQuiet();
     void clearGraphsFromASlotFreesLater();
     void aRemoveFromAnUnscopedBusySlotWaitsForTheEventLoop();

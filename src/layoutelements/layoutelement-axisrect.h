@@ -388,9 +388,12 @@ signals:
     void colorScaleGapChanged(QCP::PixelLength gap);
 
 protected:
-    //! Stops the wheel-zoom restore: a timer that fires on a rect that already left its layout
-    //! would move the axes of a retired inset (QCPTeardown::retireParts).
-    void retireParts() override { mWheelZoomRestoreTimer.stop(); }
+    //! Stops the wheel-zoom restore timer, which a rect that left its layout no longer needs.
+    void retireParts() override
+    {
+        mWheelZoomRestoreTimer.stop();
+        QCPArea::retireParts();
+    }
 
     // The pair the rect maps, refused as misuse when both axes grow the same way.
     QCPCoordinateSystem* createSystem(QCPAxisBase* key, QCPAxisBase* value) override;

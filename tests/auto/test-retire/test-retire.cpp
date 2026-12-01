@@ -188,15 +188,17 @@ void TestRetire::aJobLandingOnARetiredGraphDoesNothing()
 
     QVERIFY(removed);
     QVERIFY(graph.state() == qcp::HandleState::GoingAway);
+    QVERIFY2(!graph->pipeline().isBusy(), "the retired pipeline still reports busy");
     QVERIFY(!alive.isNull()); // the free waits for the event loop
     plot.replot(); // clear whatever the data write queued, so a later request is the job's
+    QSignalSpy replotted(&plot, &QCustomPlot::afterReplot);
 
     QCoreApplication::processEvents(); // the posted result lands on the retired graph
 
     QCOMPARE(finished.count(), 0);
     QCOMPARE(busy.count(), 0);
     QVERIFY2(graph->pipeline().result() == nullptr, "the retired graph installed a late result");
-    QVERIFY2(!plot.isRepaintQueued(), "the retired graph asked for a repaint");
+    QCOMPARE(replotted.count(), 0);
 
     runDeferredDeletes();
     QVERIFY(alive.isNull());
@@ -364,6 +366,32 @@ void TestRetire::aGraphRemovedFromASlotIsGoneAtOnce()
 
     runDeferredDeletes();
     QCOMPARE(destroyed, 1);
+}
+
+// A press finds a click target; a slot of that press takes the target out of the plot. The click is
+// not emitted for something that no longer belongs to the plot.
+void TestRetire::aClickOnATargetRemovedOnPressIsNotEmitted()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    const QCPHandle<QCPGraph> graph = plot.addGraph();
+    graph->setData(QVector<double> { 0.0, 10.0 }, QVector<double> { 0.0, 10.0 });
+    plot.xAxis->setRange(0, 10);
+    plot.yAxis->setRange(0, 10);
+    plot.replot();
+
+    int clicks = 0;
+    connect(&plot, &QCustomPlot::plottableClick, &plot, [&clicks] { ++clicks; });
+    connect(&plot, &QCustomPlot::mousePress, &plot, [&plot, graph] { plot.removeGraph(graph); });
+
+    const QPoint onTheGraph(qRound(plot.xAxis->coordToPixel(5.0)),
+                            qRound(plot.yAxis->coordToPixel(5.0)));
+    QTest::mousePress(&plot, Qt::LeftButton, Qt::NoModifier, onTheGraph);
+    QTest::mouseRelease(&plot, Qt::LeftButton, Qt::NoModifier, onTheGraph);
+
+    QVERIFY2(graph.state() == qcp::HandleState::GoingAway,
+             "the press slot did not take the graph out of the plot");
+    QCOMPARE(clicks, 0);
 }
 
 void TestRetire::aSecondRemoveIsQuiet()

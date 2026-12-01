@@ -26,7 +26,7 @@ if get_option('with_tests') and not is_wasm
     # Every guide page draws its figure here, which is slow with a sanitizer: 186 s in the ASan build
     # on 8 cores, close enough to 300 s that a loaded machine timed it out. 600 s under any sanitizer
     # leaves that margin; a normal build keeps 300 s, where it needs 19 s. get_option('b_sanitize')
-    # answers one string (Meson 1.3 returns the array joined, 'none' when unset), so this form works
+    # answers one string ('none' when unset; newer Meson joins an array), so this form works
     # on every Meson version.
     test('doc-snippets', doc_shots, env: ['QT_QPA_PLATFORM=offscreen'],
          timeout: get_option('b_sanitize') != 'none' ? 600 : 300)

@@ -94,6 +94,8 @@ void QCPAsyncPipelineBase::retire()
     mDeferredJob = nullptr;
     mPending = nullptr;
     mPendingViewport = false;
+    // No result is coming for the newest generation, so isBusy() must not wait for one.
+    mDisplayedGeneration = mGeneration.load();
 }
 
 bool QCPAsyncPipelineBase::waitsForScheduler() const

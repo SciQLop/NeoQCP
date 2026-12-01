@@ -43,6 +43,8 @@ Deferred delivery rule (signals that run user code at a moment the plot may be h
   - Converted so far: mousePress, mouseMove, mouseRelease, mouseDoubleClick, mouseWheel, the *Click
         and *DoubleClick signals, QCPItem::deleteRequested, afterReplot and
         QCPLayerable::layerChanged.
+  - A *Click names the target its press found: a press or release slot that takes that target out
+        of the plot cancels the click.
   - Emitted from a method call (replot(), setLayer(), ...): delivered when the outermost call returns.
         A replot() you call yourself delivers afterReplot before it returns.
   - Emitted while the plot handles a Qt event (mouse, wheel, key, resize, show, paint), including a
