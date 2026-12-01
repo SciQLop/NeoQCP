@@ -696,17 +696,22 @@ void TestRetire::aDrawOverrideRemovingALaterSiblingStillDrawsIt()
     plot.resize(400, 300);
     const QCPHandle<SiblingRemovingGraph> remover = plot.add<SiblingRemovingGraph>();
     remover->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.9, 0.9 });
-    const QCPHandle<SiblingRecordingGraph> victim = plot.add<SiblingRecordingGraph>();
-    victim->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.5, 0.5 });
+    const QCPHandle<QCPGraph> removed = plot.addGraph();
+    removed->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.5, 0.5 });
+    // After the removed graph in its layer: removing the one before it shifts the list, and the
+    // walk would skip this one for the rest of the frame.
+    const QCPHandle<SiblingRecordingGraph> witness = plot.add<SiblingRecordingGraph>();
+    witness->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.2, 0.2 });
     remover->plot = &plot;
-    remover->victim = QCPHandle<QCPGraph>(victim.get());
+    remover->victim = removed;
     plot.xAxis->setRange(0, 1);
     plot.yAxis->setRange(0, 1);
 
     plot.replot();
 
-    QVERIFY2(victim->draws > 0, "the pass skipped the sibling removed behind it");
-    QVERIFY(victim.state() == qcp::HandleState::GoingAway);
+    QVERIFY2(witness->draws > 0, "the pass skipped the sibling behind the removed one");
+    QVERIFY(removed.state() == qcp::HandleState::GoingAway);
+    QCOMPARE(plot.plottableCount(), 2); // the remover and the witness: the removed one left at the end
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     runDeferredDeletes();
 }
@@ -733,6 +738,7 @@ void TestRetire::aLayoutHookRemovingAGraphIsReportedAndSafe()
     plot.replot();
 
     QVERIFY(victim.state() == qcp::HandleState::GoingAway);
+    QCOMPARE(plot.plottableCount(), 0); // it left when the pass closed, not when it was asked
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     QCOMPARE(test_misuse::calls.front().what,
              std::string("removed inside a draw, hit test or layout pass"));

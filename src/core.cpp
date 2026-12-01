@@ -2239,10 +2239,21 @@ void QCustomPlot::deletePlottable(QCPPlottable* plottable)
     if (qcp::detail::goingAway(plottable))
         return;
     // A removal asked of a pass leaves the plot's lists only when the pass closes: the pass may be
-    // walking them (see qcp::detail::parkRemoval).
+    // walking them (see qcp::detail::parkRemoval). The parked continuation skips the guard above,
+    // which now reads the object retired.
     if (qcp::detail::parkRemoval(*plottable, this,
-                                 [this, plottable] { deletePlottable(plottable); }))
+                                 [this, plottable] { deletePlottableNow(plottable); }))
         return;
+    deletePlottableNow(plottable);
+}
+
+/*! \internal
+
+  The second half of deletePlottable(), also run when the removal was parked by a pass: the
+  plottable leaves this plot and is freed later.
+*/
+void QCustomPlot::deletePlottableNow(QCPPlottable* plottable)
+{
     // The legend re-wraps as the row leaves and signals: a slot may delete the plot or another
     // plottable, so it runs once this plottable has left and is pending its free. Nested scopes do
     // not deliver, so detach's own scope waits for this one. The retire stays inside it: the object

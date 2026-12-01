@@ -906,6 +906,7 @@ protected:
     void plottableDestroyed(QCPPlottable* plottable);
     void deletePlottable(QCPPlottable* plottable);
     void deleteItem(QCPItem* item);
+    void deletePlottableNow(QCPPlottable* plottable);
     //! Unlists all of  dying first, then deletes each (see qcp::drain).
     void deletePlottables(const QList<QPointer<QCPPlottable>>& dying);
     //! Whether a removal asked for \a object answers quietly: its destructor has started, or this
