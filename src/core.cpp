@@ -1935,6 +1935,9 @@ bool QCustomPlot::detach(QCPPlottable* plottable, bool leaving)
     plottable->markDependentsDirty();
     if (left.group)
         left.group->memberLeft();
+    // The removal is announced here, the one place every plottable removal passes: the object has
+    // left every list above and is not freed yet, and the scope holds the signal until this returns.
+    qcpEmit(this, this, &QCustomPlot::plottableRemoved, plottable);
     return true;
 }
 
@@ -2148,6 +2151,9 @@ bool QCustomPlot::detach(QCPItem* item, bool leaving)
     if (!alive)
         return true;
     clearGrabOf(item);
+    // The one place every item removal passes: the object has left every list above and is not
+    // freed yet, and the scope holds the signal until this returns.
+    qcpEmit(this, this, &QCustomPlot::itemRemoved, item);
     return true;
 }
 

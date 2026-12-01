@@ -33,6 +33,10 @@ To force a backend, set the `NEOQCP_RHI_BACKEND` environment variable to `opengl
 The widget owns every plottable, item and layout element added to it.
 Make them with `add<T>()` on the plot or on an axis rect (`new` with the plot pointer works too), and never delete them yourself.
 Remove them through the plot instead: `removePlottable()`, `removeItem()`, or `remove()` on their layout.
+Removal is announced the way a Qt model announces one: the container sends the signal (`plottableRemoved()`, `itemRemoved()`, `QCPAxisRect::axisRemoved()`, `QCPLayout::elementRemoved()`) once the object has left its lists, and the object is still there to read when the slot runs.
+It is freed later, when the event loop gets to it, and its `destroyed()` comes then: removed now, `destroyed()` later.
+`take()` announces too, since the object left the plot.
+A plot being destroyed announces nothing, and an axis rect removed with the graphs drawn in it announces each of them.
 
 ## The four default axes
 
@@ -136,7 +140,7 @@ Some getters hand out something else:
 
 What stays raw, and why:
 
-- **Signals.** A signal carries a raw pointer, as in 2.x: the object is alive when the signal is emitted. Connect through the handle, `QObject::connect(h, ...)`, and the slot receives the same pointer 2.x had. Once the library's part of an object's destructor starts, it emits only `destroyed()`: `beginTeardown()` blocks the rest first, so a slot cannot be reached halfway through a teardown. A subclass's own destructor body runs before that, and can still emit.
+- **Signals.** A signal carries a raw pointer, as in 2.x: the object is alive when the signal is emitted. Connect through the handle, `QObject::connect(h, ...)`, and the slot receives the same pointer 2.x had. Once the library's part of an object's destructor starts, it emits only `destroyed()`: `beginTeardown()` blocks the rest first, so a slot cannot be reached halfway through a teardown. A subclass's own destructor body runs before that, and can still emit. A removal is the exception that proves the rule: the container that held the object sends the signal, not the object, so a slot that reads it is reading something already gone from every list and not yet freed.
 - **Properties.** An object-typed `Q_PROPERTY` keeps its pointer type, so `QObject::property()` and `setProperty()` read and write a `T*` as before, and the property's `READ` may go through a private raw accessor.
 - **Protected subclass-author helpers.** A subclass reads its parts raw: `keyAxisRaw()`, `valueAxisRaw()` and `systemRaw()` on a plottable, `dataSourceRaw()` and `drawnDataSourceRaw()` on a graph, `positionsRaw()`, `anchorsRaw()` and `clipAreaRaw()` on an item, `elementsRaw()` on a layout. So does the raw hook a subclass implements behind a public handle: `doInterface1D()` behind `interface1D()`, `doLinkSource()` and `doMoveTarget()` behind `linkSource()` and `moveTarget()`. The library's own per-frame paths go further and use private raw accessors of their class, which a subclass cannot reach: `QCPAxis::axisRectRaw()`, `QCPItemPosition`'s.
 - **Non-`QObject` parameters that stay the caller's.** An anchor (`setParentAnchor()`) and a label renderer (`setLabelRenderer()`) are neither `QObject`s nor owned by the object they are set on, so those setters take a raw pointer. The position's fluent handle takes a part handle instead, `QCPItemPositionOps::setParentAnchor(anchor)`.

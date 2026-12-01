@@ -2250,3 +2250,190 @@ void TestRetire::aRowForARemovedGraphIsRefusedQuietly()
     QVERIFY2(test_misuse::calls.empty(), "the refusal was reported");
     runDeferredDeletes();
 }
+
+// The plot announces a removal the way a Qt model does: the object has left every list when the
+// signal runs, and it is still there to read until the event loop frees it.
+void TestRetire::removingAGraphSignalsPlottableRemovedOnce()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    const QCPHandle<QCPGraph> graph = plot.addGraph();
+    QVERIFY(graph);
+    QCPGraph* const raw = graph.get();
+    const QPointer<QCPGraph> alive(raw);
+    QSignalSpy removed(&plot, &QCustomPlot::plottableRemoved);
+    int calls = 0;
+    int graphsWhenSignalled = -1;
+    QCPPlottable* announced = nullptr;
+    connect(&plot, &QCustomPlot::plottableRemoved, &plot,
+            [&](QCPPlottable* plottable)
+            {
+                ++calls;
+                announced = plottable;
+                graphsWhenSignalled = plot.graphCount();
+            });
+
+    plot.removeGraph(graph);
+
+    QCOMPARE(calls, 1);
+    QVERIFY2(announced == raw, "the signal named another object");
+    QCOMPARE(graphsWhenSignalled, 0);
+    QVERIFY2(graph.state() == qcp::HandleState::GoingAway, "the graph is not reported as gone");
+    QVERIFY2(!alive.isNull(), "the graph was freed inside its own removal");
+    QVERIFY2(test_misuse::calls.empty(), "the removal was reported as misuse");
+    runDeferredDeletes();
+    QVERIFY2(alive.isNull(), "the graph outlived the event loop");
+}
+
+// A take is a removal too: the object leaves the plot, so the plot says so, and the caller keeps it.
+void TestRetire::takingAnItemSignalsItemRemoved()
+{
+    QCustomPlot plot;
+    const qcp::HandleFor<QCPItem> item = plot.add<QCPItemText>();
+    QVERIFY(item);
+    QCPItem* const raw = item.get();
+    QSignalSpy removed(&plot, &QCustomPlot::itemRemoved);
+
+    const std::unique_ptr<QCPItem> taken = plot.take(item);
+
+    QVERIFY2(taken.get() == raw, "the caller was handed nothing");
+    QCOMPARE(removed.count(), 1);
+    QCOMPARE(removed.front().at(0).value<QCPItem*>(), raw);
+    QCOMPARE(plot.itemCount(), 0);
+}
+
+// The rect owns an axis, so the rect is the container that announces it.
+void TestRetire::removingAnAxisSignalsAxisRemoved()
+{
+    QCustomPlot plot;
+    QCPAxisRect* const rect = plot.axisRect().get();
+    QVERIFY(rect);
+    const QCPHandle<QCPAxis> axis = rect->addAxis(QCPAxis::atTop);
+    QVERIFY(axis);
+    QCPAxis* const raw = axis.get();
+    QSignalSpy removed(rect, &QCPAxisRect::axisRemoved);
+
+    rect->removeAxis(axis);
+
+    QCOMPARE(removed.count(), 1);
+    QCOMPARE(removed.front().at(0).value<QCPAxis*>(), raw);
+    runDeferredDeletes();
+}
+
+// A layout announces what leaves it, once, from itself.
+void TestRetire::aLayoutRemoveSignalsElementRemoved()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    const QCPHandle<QCPLayoutGrid> layout = plot.plotLayout();
+    QVERIFY(layout);
+    auto cell = std::unique_ptr<QCPLayoutElement>(new QCPLayoutElement);
+    QCPLayoutElement* const raw = cell.get();
+    QVERIFY(layout->addElement(std::move(cell)));
+    QSignalSpy removed(layout.get(), &QCPLayout::elementRemoved);
+
+    QVERIFY(layout->remove(QCPHandle<QCPLayoutElement>(raw)));
+
+    QCOMPARE(removed.count(), 1);
+    QCOMPARE(removed.front().at(0).value<QCPLayoutElement*>(), raw);
+    // The axis rect and the cell the removal emptied, which the next simplify() drops.
+    QCOMPARE(layout->elementCount(), 2);
+    QVERIFY2(test_misuse::calls.empty(), "the removal was reported as misuse");
+    runDeferredDeletes();
+}
+
+// One announcement per removed object, however many a single call takes.
+void TestRetire::clearGraphsSignalsEachGraph()
+{
+    QCustomPlot plot;
+    for (int i = 0; i < 3; ++i)
+        QVERIFY(plot.addGraph());
+    QSignalSpy removed(&plot, &QCustomPlot::plottableRemoved);
+
+    plot.clearGraphs();
+
+    QCOMPARE(removed.count(), 3);
+    QCOMPARE(plot.graphCount(), 0);
+    runDeferredDeletes();
+}
+
+// A dying plot is quiet: nothing can act on it any more, and its parts go with it.
+void TestRetire::noRemovedSignalWhileThePlotDies()
+{
+    auto plot = std::unique_ptr<QCustomPlot>(new QCustomPlot);
+    QVERIFY(plot->addGraph());
+    QVERIFY(plot->add<QCPItemText>());
+    QVERIFY(plot->axisRect()->addAxis(QCPAxis::atTop));
+    QSignalSpy plottables(plot.get(), &QCustomPlot::plottableRemoved);
+    QSignalSpy items(plot.get(), &QCustomPlot::itemRemoved);
+    QSignalSpy axes(plot->axisRect().get(), &QCPAxisRect::axisRemoved);
+    QSignalSpy elements(plot->plotLayout().get(), &QCPLayout::elementRemoved);
+
+    plot.reset();
+
+    QCOMPARE(plottables.count(), 0);
+    QCOMPARE(items.count(), 0);
+    QCOMPARE(axes.count(), 0);
+    QCOMPARE(elements.count(), 0);
+}
+
+// A container removed in the same operation drops the announcements for its own children: the
+// parent announces the sub-layout once, and the cells inside it go quietly.
+void TestRetire::removingASubLayoutSignalsOnceFromItsParent()
+{
+    QCustomPlot plot;
+    const QCPHandle<QCPLayoutGrid> parent = plot.plotLayout();
+    QVERIFY(parent);
+    auto inner = std::unique_ptr<QCPLayoutGrid>(new QCPLayoutGrid);
+    QCPLayoutGrid* const sub = inner.get();
+    QVERIFY(parent->addElement(std::move(inner)));
+    QVERIFY(sub->addElement(std::unique_ptr<QCPLayoutElement>(new QCPLayoutElement)));
+    QVERIFY(sub->addElement(std::unique_ptr<QCPLayoutElement>(new QCPLayoutElement)));
+    QSignalSpy removed(parent.get(), &QCPLayout::elementRemoved);
+
+    QVERIFY(parent->remove(QCPHandle<QCPLayoutElement>(sub)));
+
+    QCOMPARE(removed.count(), 1);
+    QCOMPARE(removed.front().at(0).value<QCPLayoutElement*>(),
+             static_cast<QCPLayoutElement*>(sub));
+    runDeferredDeletes(); // the sub-layout frees its cells on the way out, and stays quiet
+    QCOMPARE(removed.count(), 1);
+}
+
+// A rect removed with its content is not the plot dying: every graph and item it held is announced,
+// one each, as the rect takes them with it.
+void TestRetire::removingAnAxisRectSignalsItsPlottables()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    const QCPHandle<QCPLayoutGrid> layout = plot.plotLayout();
+    QVERIFY(layout);
+    auto rectCell = std::unique_ptr<QCPAxisRect>(new QCPAxisRect(&plot));
+    QCPAxisRect* const rect = rectCell.get();
+    QVERIFY(layout->addElement(std::move(rectCell)));
+    const QCPHandle<QCPGraph> first
+        = plot.addGraph(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft));
+    const QCPHandle<QCPGraph> second
+        = plot.addGraph(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft));
+    QVERIFY(first);
+    QVERIFY(second);
+    const qcp::HandleFor<QCPItem> item = plot.add<QCPItemText>();
+    QVERIFY(item);
+    item->setClipAxisRect(QCPHandle<QCPAxisRect>(rect));
+    static_cast<QCPItemText*>(item.get())
+        ->position->setAxisRect(QCPHandle<QCPAxisRect>(rect));
+    QCOMPARE(rect->plottables().size(), 2);
+    QSignalSpy plottables(&plot, &QCustomPlot::plottableRemoved);
+    QSignalSpy items(&plot, &QCustomPlot::itemRemoved);
+
+    QVERIFY(layout->remove(QCPHandle<QCPLayoutElement>(rect)));
+
+    QCOMPARE(plottables.count(), 2); // the rect took them with it as it left
+    QCOMPARE(items.count(), 1);
+    QCOMPARE(plot.plottableCount(), 0);
+    QCOMPARE(plot.itemCount(), 0);
+    runDeferredDeletes();
+    QCOMPARE(plottables.count(), 2);
+    QCOMPARE(items.count(), 1);
+    QVERIFY2(test_misuse::calls.empty(), "the cascade was reported as misuse");
+}

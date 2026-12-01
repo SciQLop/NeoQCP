@@ -238,6 +238,14 @@ public:
     // introduced virtual methods:
     void markLayoutAppearanceDirty() override;
 
+signals:
+    //! Announces that \a element has left this layout, the way a Qt model announces a removal: it is
+    //! out of its cell when the signal runs, and it is still there to be read. It is freed when the
+    //! event loop gets to it, and its QObject::destroyed follows that. take() and takeAt() announce
+    //! too, and a container removed in the same call drops the announcements for its own children.
+    //! A layout being destroyed announces nothing.
+    void elementRemoved(QCPLayoutElement* element);
+
 protected:
     virtual void layoutChildren();
     //! The child elements raw, for the layout's own passes (K8).
@@ -259,6 +267,9 @@ protected:
     //! Marks \a element retired and hands it over: it is out of the layout and the plot at once,
     //! freed later, or now when this layout tears down (see qcp::detail::takeAndRetire).
     void retireElement(QCPLayoutElement* element);
+    //! Tells whoever listens that \a element has left this layout: the one place both doors
+    //! (retireElement and takeAt) go through, so no removal of an element misses it.
+    void announceRemoval(QCPLayoutElement* element);
     //! Called once \a element has left this layout, whether it was deleted or handed over: a
     //! subclass keeps its own bookkeeping here (a legend rewraps its selection).
     virtual void elementLeft([[maybe_unused]] QCPLayoutElement* element) { }

@@ -864,6 +864,11 @@ std::unique_ptr<QCPAxis> QCPAxisRect::takeAxis(QCPAxis* axis)
     axis->leaveThePlot();
     axis->setParent(nullptr);
     axis->mArea = nullptr;
+    // The one place every axis removal passes, takeAxis included: the axis has left the rect, the
+    // plot and the grid above, and it is not freed yet. A rect on its way out says nothing, since
+    // its own destructor takes the axes with it.
+    if (!isBeingDestroyed())
+        qcpEmit(this, mParentPlot, &QCPAxisRect::axisRemoved, axis);
     return std::unique_ptr<QCPAxis>(axis);
 }
 
@@ -934,8 +939,9 @@ bool QCPAxisRect::unlistAxis(QCPAxis* axis)
             }
             plot->axisRemoved(axis);
         }
-        // The systems that map through it go while it still exists.
-        axisRemoved(axis);
+        // The systems that map through it go while it still exists. Qualified: the signal of the
+        // same name below would be called instead.
+        QCPArea::axisRemoved(axis);
         return true;
     }
     return false;

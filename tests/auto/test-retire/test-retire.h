@@ -77,6 +77,14 @@ private slots:
     void aHitFromAPlainlyDeletedLayerIsDropped();
     void aRectWithDrawablesDeletedInsideADrawPassIsReportedOnce();
     void aRowForARemovedGraphIsRefusedQuietly();
+    void removingAGraphSignalsPlottableRemovedOnce();
+    void takingAnItemSignalsItemRemoved();
+    void removingAnAxisSignalsAxisRemoved();
+    void aLayoutRemoveSignalsElementRemoved();
+    void clearGraphsSignalsEachGraph();
+    void noRemovedSignalWhileThePlotDies();
+    void removingASubLayoutSignalsOnceFromItsParent();
+    void removingAnAxisRectSignalsItsPlottables();
 };
 
 #endif // NEOQCP_TEST_RETIRE_H

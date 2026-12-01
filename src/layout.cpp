@@ -1092,7 +1092,21 @@ std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
     // caller free it again (see QCPTeardown).
     if (qcp::detail::goingAway(element))
         return nullptr;
+    announceRemoval(element);
     return handOver(element);
+}
+
+/*! \internal
+
+  One place, so that every element removal is announced once: the signal names this layout as its
+  sender, which is what lets a container removed in the same operation drop the announcements of its
+  own cells (a retired sender is skipped) and a dying layout keep quiet.
+*/
+void QCPLayout::announceRemoval(QCPLayoutElement* element)
+{
+    if (isBeingDestroyed())
+        return;
+    qcpEmit(this, mParentPlot, &QCPLayout::elementRemoved, element);
 }
 
 /* inherits documentation from base class */
@@ -1124,6 +1138,7 @@ void QCPLayout::retireElement(QCPLayoutElement* element)
     // but live. Both answers for the helper are read before it, whose slots may delete the plot and
     // this layout with it.
     qcp::detail::markRetired(*element);
+    announceRemoval(element);
     qcp::detail::takeAndRetire(element, [element] { return handOver(element); }, mParentPlot,
                                isBeingDestroyed());
 }
