@@ -69,6 +69,7 @@ prefix in `CMAKE_PREFIX_PATH`. These options change what is built:
 |---|---|---|
 | `NEOQCP_WITH_LATEX` | `ON` | Typeset `$...$` spans in labels. `OFF` leaves out JKQTMathText. |
 | `NEOQCP_TRACY` | `OFF` | Instrument for the [Tracy](https://github.com/wolfpld/tracy) profiler. |
+| `NEOQCP_SHARED` | `OFF` | Build a shared library (`libNeoQCP.so`/`.dll`) and export its classes, as the Meson `shared` option does. |
 | `NEOQCP_INSTALL` | `ON` when built on its own | Install the library, its headers and its CMake package files. |
 
 On Linux, Qt's CMake package for its private Gui API needs the xkbcommon development headers
