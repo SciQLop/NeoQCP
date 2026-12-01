@@ -367,6 +367,10 @@ protected:
     virtual void doSetSystemRaw(QCPCoordinateSystem* system);
     //! What the scheduler handle setter hands over; a plottable without a pipeline ignores it.
     virtual void doSetPipelineScheduler(QCPPipelineScheduler* scheduler) { Q_UNUSED(scheduler) }
+    //! Stops the busy debounce, which would otherwise fire on a retired plottable and ask for a
+    //! repaint of one that has left the plot (QCPTeardown::retireParts). A family with a pipeline
+    //! or a timer of its own overrides this and calls it.
+    void retireParts() override { mBusyDebounceTimer.stop(); }
     //! The legend row, per family: a graph adds a group row, intervals their own.
     [[nodiscard]] virtual bool doAddToLegend(QCPLegend* legend);
     [[nodiscard]] virtual bool doRemoveFromLegend(QCPLegend* legend) const;

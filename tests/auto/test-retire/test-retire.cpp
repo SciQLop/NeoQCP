@@ -2,7 +2,9 @@
 
 #include "../misuse-recorder.h"
 #include "../retire-helper.h"
+#include "datasource/graph-resampler.h"
 #include "retire.h"
+#include "signal-delivery.h"
 
 #include <datasource/soa-multi-datasource.h>
 #include <plottables/plottable-histogram.h>
@@ -125,6 +127,126 @@ void TestRetire::aRetiredObjectEmitsNothing()
     runDeferredDeletes();
     QVERIFY(alive.isNull());
     QCOMPARE(destroyed.count(), 1);
+}
+
+void TestRetire::aRetiredObjectsQueuedSignalIsNotDelivered()
+{
+    QCustomPlot plot;
+    const QCPHandle<QCPGraph> graph = plot.addGraph();
+    const QPointer<QCPGraph> alive(graph.get());
+    bool delivered = false;
+
+    {
+        const QCPEmissionScope scope(&plot);
+        qcp::detail::threadEmissions().push(nullptr, graph.object(),
+                                            [&delivered] { delivered = true; });
+        plot.removeGraph(graph); // retired before the scope closes
+    }
+
+    QVERIFY2(!delivered, "the queued emission of a retired sender was delivered");
+    QVERIFY2(graph.state() == qcp::HandleState::GoingAway, "the graph did not leave the plot");
+    QVERIFY(!alive.isNull()); // still waiting for its deferred free
+    runDeferredDeletes();
+    QVERIFY(alive.isNull());
+}
+
+// A graph retired while its resample job is in flight: the job lands before the deferred delete,
+// and must change nothing. Its result is not installed, the pipeline emits nothing (finished,
+// busyChanged) and the retired graph asks for no repaint.
+void TestRetire::aJobLandingOnARetiredGraphDoesNothing()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    auto graph = plot.add<QCPGraph>();
+    graph->pipeline().setScheduler(nullptr); // the job runs now, its result waits for the loop
+
+    const int count = qcp::algo::kResampleThreshold / 2; // three columns: above the threshold
+    QVector<double> keys(count), values(count);
+    for (int i = 0; i < count; ++i)
+    {
+        keys[i] = i * 0.0005;
+        values[i] = i % 7;
+    }
+    graph->setData(keys, std::vector<QVector<double>> { values, values, values });
+    QVERIFY2(graph->pipeline().isBusy(), "the resample job did not start");
+    QVERIFY2(graph->pipeline().result() == nullptr, "the job was installed before it landed");
+
+    const QPointer<QCPGraph> alive(graph.get());
+    QSignalSpy finished(&graph->pipeline(), &QCPGraphPipeline::finished);
+    QSignalSpy busy(&graph->pipeline(), &QCPGraphPipeline::busyChanged);
+
+    bool removed = false;
+    connect(plot.xAxis, &QCPAxis::rangeChanged, &plot,
+            [&](const QCPRange&, const QCPRange&)
+            {
+                if (removed)
+                    return;
+                removed = true;
+                plot.removeGraph(graph); // the removal a slot asks for
+            });
+    plot.xAxis->setRange(0, 10);
+
+    QVERIFY(removed);
+    QVERIFY(graph.state() == qcp::HandleState::GoingAway);
+    QVERIFY(!alive.isNull()); // the free waits for the event loop
+    plot.replot(); // clear whatever the data write queued, so a later request is the job's
+
+    QCoreApplication::processEvents(); // the posted result lands on the retired graph
+
+    QCOMPARE(finished.count(), 0);
+    QCOMPARE(busy.count(), 0);
+    QVERIFY2(graph->pipeline().result() == nullptr, "the retired graph installed a late result");
+    QVERIFY2(!plot.isRepaintQueued(), "the retired graph asked for a repaint");
+
+    runDeferredDeletes();
+    QVERIFY(alive.isNull());
+}
+
+void TestRetire::aFluentSetterOnARetiredGraphIsQuiet()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    auto graph = plot.add<QCPGraph>();
+    graph->setData({ 0.0, 1.0 }, { 1.0, 2.0 });
+    const QPen pen = graph->pen();
+    const QPointer<QCPGraph> alive(graph.get());
+    plot.removeGraph(graph);
+    QVERIFY(graph.state() == qcp::HandleState::GoingAway);
+
+    graph.setData({ 0.0, 1.0 }, { 5.0, 6.0 });
+    graph.setPen(QPen(Qt::red, 3));
+
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+    QVERIFY(!alive.isNull());
+    QCOMPARE(alive->dataCount(), 2);
+    QCOMPARE(alive->pen(), pen);
+
+    runDeferredDeletes();
+    QVERIFY(alive.isNull());
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+}
+
+void TestRetire::aRemoveOfARetiredLayerIsQuiet()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    const QCPHandle<QCPLayer> layer = plot.addLayer(QStringLiteral("extra"));
+    QVERIFY(layer);
+    const int layersBefore = plot.layerCount();
+    plot.removeLayer(layer);
+    QCOMPARE(plot.layerCount(), layersBefore - 1);
+    QVERIFY(layer.state() == qcp::HandleState::GoingAway);
+
+    plot.removeLayer(layer); // quiet: it has left the plot
+    layer.remove(); // and so is this one
+
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
+    runDeferredDeletes();
+    QVERIFY2(test_misuse::calls.empty(),
+             test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());
 }
 
 void TestRetire::processEventsInsideAnOperationDoesNotFreeWhatItUses()

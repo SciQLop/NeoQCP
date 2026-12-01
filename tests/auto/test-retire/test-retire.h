@@ -17,6 +17,10 @@ private slots:
     void aRetiredObjectLivesUntilTheDeferredDelete();
     void aRetiredHandleReadsGoingAway();
     void aRetiredObjectEmitsNothing();
+    void aRetiredObjectsQueuedSignalIsNotDelivered();
+    void aJobLandingOnARetiredGraphDoesNothing();
+    void aFluentSetterOnARetiredGraphIsQuiet();
+    void aRemoveOfARetiredLayerIsQuiet();
     void processEventsInsideAnOperationDoesNotFreeWhatItUses();
     void plotDestructionDeletesPendingRetiredObjects();
     void theRetiredListHoldsOnlyWhatIsStillPending();

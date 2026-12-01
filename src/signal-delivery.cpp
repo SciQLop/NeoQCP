@@ -30,7 +30,8 @@ void QCPEmissionQueue::flushFrom(std::size_t mark)
                                  std::make_move_iterator(mPending.end()));
         mPending.erase(first, mPending.end());
         for (auto& [sender, plot, namesAPlot, emission] : due)
-            if (sender && !(namesAPlot && (!plot || qcp::detail::goingAway(plot.data()))))
+            if (sender && !qcp::detail::goingAway(sender.data())
+                && !(namesAPlot && (!plot || qcp::detail::goingAway(plot.data()))))
                 emission();
     }
 }

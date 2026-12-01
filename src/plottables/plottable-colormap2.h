@@ -152,6 +152,8 @@ protected:
     void drawLegendIcon(QCPDrawContext& icon) const override;
     void colorMappingChanged() override;
     bool pipelineBusy() const override { return mPipeline.isBusy(); }
+    //! Turns a resample still in flight into a no-op once this plottable has left the plot.
+    void retireParts() override;
     void doSetPipelineScheduler(QCPPipelineScheduler* scheduler) override
     {
         if (scheduler)

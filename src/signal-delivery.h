@@ -90,9 +90,10 @@ public:
             {QPointer<QObject>(sender), QPointer<QCustomPlot>(plot), plot != nullptr,
              std::move(emission)});
     }
-    // Runs the emissions queued since \a mark whose sender is alive, then those their slots queue
-    // while it runs: what a slot queues is delivered after the emissions already due. May delete
-    // anything, this queue included, which is never freed (see threadEmissions()).
+    // Runs the emissions queued since \a mark whose sender is still there and not retired, then
+    // those their slots queue while it runs: what a slot queues is delivered after the emissions
+    // already due. May delete anything, this queue included, which is never freed (see
+    // threadEmissions()).
     void flushFrom(std::size_t mark);
 
 private:

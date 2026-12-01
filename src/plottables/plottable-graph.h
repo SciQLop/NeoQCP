@@ -318,6 +318,8 @@ protected:
     void drawLegendIcon(QCPDrawContext& icon) const override;
     void systemDidChange() override;
     void didLeavePlot() override;
+    //! Stops the viewport debounce and turns a resample still in flight into a no-op.
+    void retireParts() override;
 
     //! B5: the graph draws through its system's transform when that system is not cartesian.
     [[nodiscard]] bool drawsInDataSpace() const;

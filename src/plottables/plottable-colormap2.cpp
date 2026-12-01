@@ -64,6 +64,12 @@ QCPColorMap2::QCPColorMap2()
 
 }
 
+void QCPColorMap2::retireParts()
+{
+    mPipeline.retire();
+    QCPPlottable::retireParts();
+}
+
 void QCPColorMap2::systemDidChange()
 {
     followAxes();

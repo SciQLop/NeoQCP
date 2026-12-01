@@ -55,6 +55,7 @@ class QCP_LIB_DECL QCPTeardown
 {
 public:
     QCPTeardown() = default;
+    virtual ~QCPTeardown() = default;
     QCPTeardown(const QCPTeardown&) = delete;
     QCPTeardown& operator=(const QCPTeardown&) = delete;
 
@@ -86,6 +87,13 @@ public:
     }
 
 protected:
+    //! Stops what this object owns that can still run on its own after it leaves its owner: a
+    //! debounce timer, a pipeline job waiting for a scheduler. retire() calls it once, before the
+    //! deferred free; an override that has parts of its own calls the base class's too. A timer
+    //! that was already running would otherwise fire on a retired object, and a job that lands
+    //! later would install its result and emit (see QCPAsyncPipelineBase::retire).
+    virtual void retireParts() { }
+
     //! Marks the start of this object's destructor and takes it out of its QObject parent. The
     //! first line of every destructor that can run user code: everything after it may run a slot
     //! that deletes the parent, which would free this object again.
@@ -149,6 +157,14 @@ template <typename T>
     if constexpr (requires { object->isRetired(); })
         return object->isRetired();
     return false;
+}
+
+//! The same question for a sender known only as a QObject (a queued emission's): the teardown part
+//! answers when there is one, and a plain QObject is live. A retired sender's emission is dropped.
+[[nodiscard]] inline bool goingAway(const QObject* object)
+{
+    const auto* const teardown = dynamic_cast<const QCPTeardown*>(object);
+    return teardown != nullptr && goingAway(teardown);
 }
 
 //! Whether \a object has started its destructor, as opposed to being retired and only waiting for

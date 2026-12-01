@@ -65,6 +65,12 @@ QCPHistogram2D::QCPHistogram2D()
             this, [this](bool) { updateEffectiveBusy(); });
 }
 
+void QCPHistogram2D::retireParts()
+{
+    mPipeline.retire();
+    QCPPlottable::retireParts();
+}
+
 // The renderer can't reposition cells itself: a log/linear toggle needs a re-bin.
 void QCPHistogram2D::followAxisScales()
 {

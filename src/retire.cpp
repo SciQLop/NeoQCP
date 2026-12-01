@@ -16,7 +16,10 @@ void qcp::detail::retire(std::unique_ptr<QObject> object, QCustomPlot* plot)
     if (!object)
         return;
     if (auto* const teardown = dynamic_cast<QCPTeardown*>(object.get()))
+    {
         teardown->markRetired();
+        teardown->retireParts();
+    }
     object->blockSignals(true);
     if (plot)
         plot->rememberRetired(object.get());

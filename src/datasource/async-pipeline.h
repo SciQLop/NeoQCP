@@ -58,6 +58,12 @@ public:
     //! taken from one. Nothing runs on the calling thread, so a data constructor never blocks it.
     void deferJobs();
 
+    //! Stops what this pipeline still holds and turns anything that lands afterwards into a no-op:
+    //! the jobs waiting for a scheduler or pending behind a running one are dropped, no new job is
+    //! submitted, and deliverResult() returns before installing its result or emitting. A retired
+    //! plottable's pipeline must not change data, emit finished/busyChanged or ask for a repaint.
+    void retire();
+
     //! Whether a transform waits for a scheduler: the plottable is outside a plot.
     [[nodiscard]] bool waitsForScheduler() const;
 
@@ -106,6 +112,8 @@ protected:
     std::function<void()> mPending;  // pre-baked job for data changes
     // Whether the jobs wait for a scheduler instead of running in step with the caller.
     bool mDeferJobs;
+    //! Set by retire(): no new job is submitted, and a result that lands is a no-op.
+    bool mRetired = false;
     // Submitted while they wait: kept until one arrives (setScheduler).
     std::function<void()> mDeferredJob;
     QCPPipelineScheduler::Priority mDeferredPriority = QCPPipelineScheduler::Heavy;

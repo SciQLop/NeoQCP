@@ -102,6 +102,12 @@ QCPHistogram::QCPHistogram() : QCPPlottable(), mPipeline(nullptr, this)
             this, [this](bool) { updateEffectiveBusy(); });
 }
 
+void QCPHistogram::retireParts()
+{
+    mPipeline.retire();
+    QCPPlottable::retireParts();
+}
+
 // Edges in one scale mean nothing in the other: re-fit them when the key axis toggles.
 void QCPHistogram::followKeyAxis()
 {

@@ -141,6 +141,15 @@ void QCPGraph::didLeavePlot()
         disconnect(link);
 }
 
+// A retired graph draws nothing more: the pan that would rebuild its bins, and the resample that
+// would install a recording, must not touch it (QCPTeardown::retireParts).
+void QCPGraph::retireParts()
+{
+    mViewportDebounce.stop();
+    mPipeline.retire();
+    QCPPlottable::retireParts();
+}
+
 void QCPGraph::followAxes()
 {
     for (const auto& link : std::exchange(mAxisLinks, {}))

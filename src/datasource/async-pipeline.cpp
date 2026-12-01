@@ -62,6 +62,8 @@ void QCPAsyncPipelineBase::setScheduler(QCPPipelineScheduler* scheduler)
     QCPPipelineScheduler::Priority priority = QCPPipelineScheduler::Heavy;
     {
         QMutexLocker lock(&mMutex);
+        if (mRetired)
+            return;
         if (mScheduler == scheduler && !mDeferJobs)
             return;
         mScheduler = scheduler;
@@ -85,6 +87,15 @@ void QCPAsyncPipelineBase::deferJobs()
     mDeferJobs = true;
 }
 
+void QCPAsyncPipelineBase::retire()
+{
+    QMutexLocker lock(&mMutex);
+    mRetired = true;
+    mDeferredJob = nullptr;
+    mPending = nullptr;
+    mPendingViewport = false;
+}
+
 bool QCPAsyncPipelineBase::waitsForScheduler() const
 {
     QMutexLocker lock(&mMutex);
@@ -98,6 +109,8 @@ void QCPAsyncPipelineBase::submit(QCPPipelineScheduler::Priority priority,
 {
     {
         QMutexLocker lock(&mMutex);
+        if (mRetired)
+            return;
         if (mScheduler)
         {
             QCPPipelineScheduler* scheduler = mScheduler;
@@ -138,6 +151,8 @@ void QCPAsyncPipelineBase::onDataChanged()
     PROFILE_HERE_N("Pipeline::onDataChanged");
     // Bumped under the lock: a result landing in between would count this generation as shown.
     QMutexLocker lock(&mMutex);
+    if (mRetired)
+        return;
     uint64_t gen = ++mGeneration;
     mCache = std::any{};
 
@@ -224,11 +239,15 @@ void QCPAsyncPipelineBase::onViewportChanged(const ViewportParams& vp)
     if (mKind == TransformKind::ViewportIndependent)
     {
         QMutexLocker lock(&mMutex);
+        if (mRetired)
+            return;
         mLastViewport = vp;
         return;
     }
 
     QMutexLocker lock(&mMutex);
+    if (mRetired)
+        return;
     uint64_t gen = ++mGeneration;
     mLastViewport = vp;
 
@@ -274,6 +293,10 @@ void QCPAsyncPipelineBase::deliverResult(uint64_t generation, std::any cache, st
     // No destroyed-check needed: this only runs as a queued metacall on a live
     // object (Qt purges pending metacalls when the receiver is deleted).
     QMutexLocker lock(&mMutex);
+    // The shared landing point of every pipeline: a retired owner's job changes nothing, emits
+    // nothing and asks for no repaint (QCPTeardown::retireParts).
+    if (mRetired)
+        return;
     mCache = std::move(cache);
 
     bool idle = false;

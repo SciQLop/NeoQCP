@@ -92,6 +92,8 @@ protected:
     [[nodiscard]] int cycleSlots() const override;
     void drawLegendIcon(QCPDrawContext& icon) const override;
     bool pipelineBusy() const override { return mPipeline.isBusy(); }
+    //! Turns a binning still in flight into a no-op once this plottable has left the plot.
+    void retireParts() override;
     void doSetPipelineScheduler(QCPPipelineScheduler* scheduler) override
     {
         if (scheduler)
