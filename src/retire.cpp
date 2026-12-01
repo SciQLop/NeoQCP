@@ -39,6 +39,11 @@ void qcp::detail::reportARemovalInsideAPass(const QObject& object, const QCustom
 {
     if (!plot || plot->mPassDepth == 0 || goingAway(plot))
         return;
+    // A removal runs its leave path under a LibraryFree bracket (and a destructor's cascade under
+    // its own): what it removes on the way - the graphs and items of an axis rect, a group's legend
+    // rows, the layers it owns - is that one removal, not a removal per part.
+    if (aPartIsDying())
+        return;
     // One report for the removal the caller asked for: what it frees on its way (a legend row, an
     // axis's bookkeeping) goes through retire(), which does not report. A removal has already
     // marked its object retired by the time it takes it (see QCPLayout::retireElement), so the

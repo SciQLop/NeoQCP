@@ -706,16 +706,15 @@ void QCPLayout::updateLayout(UpdatePhase phase)
         layoutChildren();
 
     // propagate update call to child elements:
-    // A child's updateLayout is a virtual a user class may reimplement: it may remove another cell,
-    // so the walk is a snapshot, and one that left is skipped (a removal is retired, not freed).
+    // A child's updateLayout is a virtual a user class may reimplement: it may remove, or plainly
+    // delete, another cell. A removal retires (the memory stays readable); a plain delete frees at
+    // once, so the walk asks the live cells every turn whether the element is still one of theirs,
+    // before it reads it. indexOf compares pointers only, and a grid's cell is emptied as the
+    // element leaves, so a freed one is never dereferenced.
     const QList<QCPLayoutElement*> elements = elementsRaw(false);
     for (QCPLayoutElement* const el : elements)
     {
-        // A plain delete frees at once, where a removal only retires: when the cells changed under
-        // the snapshot, ask the live ones whether this element is still theirs before reading it.
-        if (!el || (elements.size() != elementCount() && !elementsRaw(false).contains(el)))
-            continue;
-        if (qcp::detail::goingAway(el) || el->layout().get() != this)
+        if (!el || indexOf(el) < 0 || qcp::detail::goingAway(el))
             continue;
         el->updateLayout(phase);
     }
@@ -1067,6 +1066,9 @@ bool QCPLayout::release(QCPLayoutElement* element)
   plot (its layer, its groups, its mouse grab), and the caller owns the returned pointer. An
   invalid \a index is misuse and returns \c nullptr, as does an empty cell.
 
+  A take asked for inside a draw, hit test or layout pass is not reported, unlike remove(): the
+  caller keeps the element, and the passes walk snapshots anyway.
+
   \see removeAt, take, release
 */
 std::unique_ptr<QCPLayoutElement> QCPLayout::takeAt(int index)
@@ -1131,7 +1133,10 @@ void QCPLayout::leavePreviousLayout(QCPLayoutElement* element)
     leaveLayoutOf(element);
 }
 
-/* inherits documentation from base class */
+/* inherits documentation from base class
+
+  Like takeAt(), not reported when asked for inside a draw, hit test or layout pass.
+*/
 std::unique_ptr<QCPLayoutElement> QCPLayout::take(const QCPHandle<QCPLayoutElement>& element)
 {
     QCPLayoutElement* const target
@@ -2647,12 +2652,14 @@ double QCPLayoutInset::selectTest(const QPointF& pos, bool onlySelectable,
             continue;
         // inset layout shall only return positive selectTest, if actually an inset object is at pos
         // else it would block the entire underlying QCPAxisRect with its surface.
-        if (el->realVisibility() && el->selectTest(pos, onlySelectable) >= 0)
-        {
-            if (!plot)
-                return -1;
+        const double childDistance
+            = el->realVisibility() ? el->selectTest(pos, onlySelectable) : -1;
+        // Asked after every child, hit or miss: the plot may have gone with the call, and the next
+        // turn would read this inset's own cells, which went with it.
+        if (!plot)
+            return -1;
+        if (childDistance >= 0)
             return plot->selectionTolerance() * 0.99;
-        }
     }
     return -1;
 }

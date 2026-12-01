@@ -811,9 +811,9 @@ int QCPDrawnCore::rasterCount() const
 bool QCPDrawnCore::ensureRecording(const QCPDrawable& object, const QCPDrawnView& view,
                                    const QCPDrawFrame* known)
 {
-    // Recording runs the object's draw() override, from a paint, a hit test, a layout or a plain
-    // autoscale (replot() fits the ranges before it opens any pass): every one of them is a pass,
-    // so a removal from the override is reported and parked wherever it is recorded.
+    // Recording runs the object's draw() override, from a paint, a hit test or a layout: every one
+    // of them is a pass, so a removal from the override is reported wherever it is recorded. A plain
+    // autoscale is not (replot() and draw() fit the ranges before they open any pass).
     const qcp::detail::PassScope pass(view.plot);
     ensureState();
     if (mInsideDraw)

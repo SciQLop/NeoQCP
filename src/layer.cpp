@@ -271,7 +271,7 @@ void QCPLayer::draw(QCPPainter* painter)
             continue;
         // A plain delete frees at once, where a removal only retires: ask the live list before
         // reading the child, then whether it is still the one this layer paints.
-        if (!hasChild(child))
+        if (!stillHolds(child, children))
             continue;
         // Removed, or moved to another layer, by a draw above it: it is not this layer's to paint.
         if (child->mLayer != this || qcp::detail::goingAway(child))

@@ -1114,7 +1114,13 @@ QCPHandle<QCPLegendItem> QCPLegend::addItem(std::unique_ptr<QCPLegendItem> item)
     // been announced, so nothing would ever remove the row. Every kind of row says what it stands
     // for, and the refusal is quiet, like every attach to a dying object.
     if (qcp::detail::goingAway(item->representedRaw()))
+    {
+        // The row is the library's to free here, not the caller's delete: the same bracket a
+        // refusing door uses, so the plain-delete report stays quiet (see QCPTeardown).
+        const qcp::detail::LibraryFree libraryFree;
+        item.reset();
         return { };
+    }
     // The grid's signals wait until the item knows its legend: a slot sees it whole, and may
     // delete the legend.
     const QCPEmissionScope scope(mParentPlot);

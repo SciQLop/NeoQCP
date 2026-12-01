@@ -73,10 +73,14 @@ public:
 /*! Marks \a plot as being inside a draw, hit test or layout pass for as long as it lives: a part
   removed from it meanwhile is reported, and leaves its lists at once all the same (see
   takeAndRetire). Nothing is freed during the pass either, since every removal is retired: a list
-  the pass walks may change under it, but the entry it held is still readable. A plot deleted during
-  the pass is answered by the guarded pointer: nothing is written to it afterwards. Every pass entry
-  point opens one, and the count nests, since a pass may open another (an export's draw from inside
-  a layout pass).
+  the pass walks may change under it, but the entry it held is still readable.
+
+  A plot deleted during the pass is out of contract, and reported by ~QCustomPlot: the frames the
+  pass holds (a layer's draw, a layout element's virtual, a selectTest) return into objects that went
+  with the plot. The passes keep the cheap guards that let a frame return quietly when it can (a
+  guarded pointer asked after a user virtual, a snapshot that keeps its own buffer alive), and no
+  promise beyond that. Every pass entry point opens one, and the count nests, since a pass may open
+  another (an export's draw from inside a layout pass).
 */
 class QCP_LIB_DECL PassScope
 {

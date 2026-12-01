@@ -733,6 +733,14 @@ QCustomPlot::~QCustomPlot()
     if (insideWidgetEvent())
         qcp::reportMisuse(Q_FUNC_INFO, "QCustomPlot deleted inside its own resize, show or "
                                        "paint event (a replot signal's slot?): use deleteLater()");
+    // A pass holds its own frames on the stack (a layer's draw, a layout element's virtual, a
+    // selectTest): deleting the plot inside one frees what they return into, so it is out of
+    // contract and said here, once, instead of showing up as a crash somewhere else. The parts it
+    // frees stay quiet (their own report skips a plot being destroyed), which is why this is the
+    // one place that speaks.
+    if (mPassDepth > 0)
+        qcp::reportMisuse(Q_FUNC_INFO, "QCustomPlot deleted inside a draw, hit test or layout pass: "
+                                       "use deleteLater()");
     // Release paint buffer GPU resources before QRhiWidget tears down the RHI
     qDeleteAll(std::exchange(mPlottableRhiLayers, {}));
     qDeleteAll(std::exchange(mScatterRhiLayers, {}));
@@ -3850,6 +3858,10 @@ void QCustomPlot::replot(QCustomPlot::RefreshPriority refreshPriority)
         const QList<QCPLayer*> layers = mLayers;
         for (QCPLayer* const layer : layers)
         {
+            // A draw may delete the plot, which frees every layer: the snapshot keeps its own
+            // buffer alive, and this is the last turn that may run.
+            if (!alive)
+                return;
             if (!mLayers.contains(layer))
                 continue; // removed by a draw of an earlier layer: it is retired, not painted again
             // Drawn, translated or kept as it is: this replot has dealt with every mark made so far.
@@ -5506,10 +5518,9 @@ void QCustomPlot::draw(QCPPainter* painter)
     const QCPEmissionScope scope(this);
     const QPointer<QCustomPlot> alive(this); // an afterLayout slot may delete the plot
     mFrameEpoch = qcp::nextFrameEpoch(); // an export frame remakes everyFrame() recordings once
-    {
-        const qcp::detail::PassScope pass(this);
-        fitAutoscalingAxes(); // an export draws the data the widgets would: fit it first
-    }
+    // No pass around the fit: getKeyRange()/getValueRange() are range queries, not draw, hit test or
+    // layout virtuals, so a removal from one is treated here as it is on screen (see replot()).
+    fitAutoscalingAxes(); // an export draws the data the widgets would: fit it first
     if (!alive)
         return;
     updateLayout();
@@ -5522,8 +5533,12 @@ void QCustomPlot::draw(QCPPainter* painter)
         // draw override may remove a layer, and the one after it is the next to paint.
         const QList<QCPLayer*> layers = mLayers;
         for (QCPLayer* const layer : layers)
+        {
+            if (!alive)
+                return; // a draw deleted the plot, and every layer with it
             if (mLayers.contains(layer))
                 layer->draw(painter);
+        }
     }
 
     /* Debug code to draw all layout element rects
@@ -5557,7 +5572,9 @@ void QCustomPlot::restoreViewportAfterExport(const QRect& screenViewport)
 void QCustomPlot::updateLayout()
 {
     PROFILE_HERE_N("QCustomPlot::updateLayout");
-    const QPointer<QCustomPlot> alive(this); // a layout element's virtual may delete the plot
+    // A layout element's virtual may delete the plot: that is out of contract and reported by
+    // ~QCustomPlot, and this check only keeps the afterLayout signal off a freed plot.
+    const QPointer<QCustomPlot> alive(this);
     if (!runLayoutPass())
         return;
     // afterLayout is a documented hook, like beforeReplot: a slot that removes a part is legitimate,
@@ -6229,6 +6246,9 @@ QList<QCPHit> QCustomPlot::hitsAt(const QPointF& pos, QCPHitAction action) const
     const bool onlySelectable = action == QCPHitAction::Select;
     const double tol = selectionTolerance();
     QList<QCPHit> result;
+    // The layer each hit came from, one per entry of \a result: a later selectTest may remove that
+    // layerable, and only its layer's live list can tell without reading it.
+    QList<const QCPLayer*> owners;
     // A snapshot, topmost first: a selectTest may remove a layer or a layerable, and the walk must
     // neither skip the next entry nor read one that left (a removal is retired, not freed).
     const QList<QCPLayer*> layers = mLayers;
@@ -6239,19 +6259,20 @@ QList<QCPHit> QCustomPlot::hitsAt(const QPointF& pos, QCPHitAction action) const
             continue; // removed by a selectTest of a layerable above
         const QList<QCPLayerable*> layerables = layer->childrenRaw();
         // One tree lookup per layer, for the click point inflated by the selection tolerance: an
-        // indexed item whose box misses it cannot be hit, so its selectTest() is not called.
-        const std::vector<std::uint8_t>* candidates = nullptr;
-        if (mItemIndexing && !layerables.isEmpty())
-            candidates = &layer->itemCandidates(
-                QRectF(pos, QSizeF(0, 0)).adjusted(-tol, -tol, tol, tol));
+        // indexed item whose box misses it cannot be hit, so its selectTest() is not called. A copy,
+        // because a selectTest may add a child and have the layer rebuild that cache underneath.
+        const std::vector<std::uint8_t> candidates
+            = mItemIndexing && !layerables.isEmpty()
+            ? layer->itemCandidates(QRectF(pos, QSizeF(0, 0)).adjusted(-tol, -tol, tol, tol))
+            : std::vector<std::uint8_t>();
         for (int i = layerables.size() - 1; i >= 0; --i)
         {
             QCPLayerable* layerable = layerables.at(i);
-            if (candidates && !(*candidates)[static_cast<std::size_t>(i)])
+            if (!candidates.empty() && !candidates[static_cast<std::size_t>(i)])
                 continue;
             // A plain delete frees at once, where a removal only retires: ask the layer's list
             // before reading the object, then whether it is still the one this layer holds.
-            if (!layer->hasChild(layerable))
+            if (!layer->stillHolds(layerable, layerables))
                 continue;
             if (qcp::detail::goingAway(layerable) || layerable->layer().get() != layer)
                 continue;
@@ -6264,10 +6285,23 @@ QList<QCPHit> QCustomPlot::hitsAt(const QPointF& pos, QCPHitAction action) const
             if (!alive)
                 return result; // the selectTest deleted the plot, and every layerable with it
             if (dist >= 0 && dist < tol)
+            {
                 result.append({ layerable, details });
+                owners.append(layer);
+            }
         }
     }
-    return result;
+    // A later selectTest may have removed, or plainly deleted, a layerable an earlier one hit: its
+    // layer's live list answers for it, by pointer, without reading it. What left is not handed to
+    // the mouse handlers.
+    QList<QCPHit> kept;
+    for (int i = 0; i < result.size(); ++i)
+    {
+        const QCPHit& hit = result.at(i);
+        if (owners.at(i)->hasChild(hit.layerable) && !qcp::detail::goingAway(hit.layerable))
+            kept.append(hit);
+    }
+    return kept;
 }
 
 /*! \internal

@@ -2191,22 +2191,37 @@ void QCPAxisRect::updateAxesOffset(QCPAxis::AxisType type)
     if (axesList.isEmpty())
         return;
 
-    bool isFirstVisible
-        = !axesList.first()
-               ->visible(); // if the first axis is visible, the second axis (which is where the
-                            // loop starts) isn't the first visible axis, so initialize with false
-    for (int i = 1; i < axesList.size(); ++i)
+    // calculateMargin() is a virtual a user class may reimplement: it may remove an axis, or plainly
+    // delete one (which unlists it here). Every turn asks the live list before it reads an axis, so
+    // a freed one is only ever compared, never dereferenced; the previous axis is the last one that
+    // is still there.
+    QCPAxis* previous = nullptr;
+    bool isFirstVisible = false;
+    for (QCPAxis* const axis : axesList)
     {
-        int offset = axesList.at(i - 1)->offset() + axesList.at(i - 1)->calculateMargin();
-        if (axesList.at(i)->visible()) // only add inner tick length to offset if this axis is
-                                       // visible and it's not the first visible one (might happen
-                                       // if true first axis is invisible)
+        if (!mAxes.value(type).contains(axis))
+            continue;
+        if (!previous)
+        {
+            // if the first axis is visible, the second axis isn't the first visible axis
+            previous = axis;
+            isFirstVisible = !axis->visible();
+            continue;
+        }
+        int offset = previous->offset();
+        offset += previous->calculateMargin();
+        if (!mAxes.value(type).contains(axis))
+            continue; // the margin above removed this axis
+        if (axis->visible()) // only add inner tick length to offset if this axis is visible and
+                             // it's not the first visible one (might happen if true first axis is
+                             // invisible)
         {
             if (!isFirstVisible)
-                offset += axesList.at(i)->tickLengthIn();
+                offset += axis->tickLengthIn();
             isFirstVisible = false;
         }
-        axesList.at(i)->setOffset(offset);
+        axis->setOffset(offset);
+        previous = axis;
     }
 }
 
@@ -2221,8 +2236,18 @@ int QCPAxisRect::calculateAutoMargin(QCP::MarginSide side)
     // note: only need to look at the last (outer most) axis to determine the total margin, due to
     // updateAxisOffset call
     const QList<QCPAxis*> axesList = mAxes.value(QCPAxis::marginSideToAxisType(side));
-    int margin
-        = axesList.isEmpty() ? 0 : axesList.last()->offset() + axesList.last()->calculateMargin();
+    int margin = 0;
+    if (!axesList.isEmpty())
+    {
+        // The walk above runs calculateMargin(), a virtual: it may have removed the outer axis, so
+        // the live list names the outermost one still there.
+        QCPAxis* const outer = axesList.last();
+        if (mAxes.value(QCPAxis::marginSideToAxisType(side)).contains(outer))
+        {
+            margin = outer->offset();
+            margin += outer->calculateMargin();
+        }
+    }
     if (const QCPColorScale* scale = usedColorScale())
         if (QCPAxis::marginSideToAxisType(side) == scale->type())
             margin += colorScaleExtent() + qRound(colorScaleGap().px);

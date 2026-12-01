@@ -254,6 +254,88 @@ protected:
     }
 };
 
+//! Deletes a later cell from its own layout pass: a plain delete of a grid cell inside a pass.
+class CellDeletingElement : public QCPLayoutElement
+{
+public:
+    using QCPLayoutElement::QCPLayoutElement;
+    mutable QCPLayoutElement* victim = nullptr;
+
+    void updateLayout(UpdatePhase phase) override
+    {
+        if (victim && phase == upLayout)
+        {
+            QCPLayoutElement* const doomed = victim;
+            victim = nullptr;
+            delete doomed;
+        }
+        QCPLayoutElement::updateLayout(phase);
+    }
+};
+
+//! Deletes the plot from its own selectTest: a plain delete of the plot inside a hit-test pass.
+class HitDeletingGraph : public QCPGraph
+{
+public:
+    using QCPGraph::QCPGraph;
+    mutable QCustomPlot* plot = nullptr;
+    mutable bool done = false;
+
+    double selectTest(const QPointF& pos, bool onlySelectable, QVariant* details) const override
+    {
+        if (plot && !done)
+        {
+            done = true;
+            QCustomPlot* const doomed = plot;
+            plot = nullptr;
+            delete doomed;
+            return -1; // it is gone: the base answer would read it
+        }
+        return QCPGraph::selectTest(pos, onlySelectable, details);
+    }
+};
+
+//! Removes another axis rect from the layout in its own draw: a rect leaves, with what it draws.
+class RectRemovingGraph : public QCPGraph
+{
+public:
+    using QCPGraph::QCPGraph;
+    mutable QCPHandle<QCPLayoutElement> victim;
+    mutable QCPLayout* layout = nullptr;
+
+protected:
+    void draw(QCPDrawContext& context) const override
+    {
+        if (victim && layout)
+        {
+            const QCPHandle<QCPLayoutElement> doomed = victim;
+            victim = QCPHandle<QCPLayoutElement>();
+            layout->remove(doomed);
+        }
+        QCPGraph::draw(context);
+    }
+};
+
+//! Removes another graph from its own key range query: a removal from a range query, not a pass.
+class RangeRemovingGraph : public QCPGraph
+{
+public:
+    using QCPGraph::QCPGraph;
+    mutable QCPHandle<QCPGraph> victim;
+    mutable QCustomPlot* plot = nullptr;
+
+    QCPRange getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain) const override
+    {
+        if (victim)
+        {
+            const QCPHandle<QCPGraph> doomed = victim;
+            victim = QCPHandle<QCPGraph>();
+            plot->removeGraph(doomed);
+        }
+        return QCPGraph::getKeyRange(foundRange, inSignDomain);
+    }
+};
+
 } // namespace
 
 void TestRetire::cleanup()
@@ -1859,5 +1941,146 @@ void TestRetire::aLayerReplottedAfterItsOwnDrawRemovedItIsSafe()
     QVERIFY2(remover->draws > 1, "the layer did not draw the graph a second time");
     QVERIFY2(drawn.state() == qcp::HandleState::GoingAway, "the layer did not leave the plot");
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    runDeferredDeletes();
+}
+
+// A plain delete of a later cell from a layout pass: the walk must not read the freed cell, and the
+// delete is reported once. Runs under ASan too: nothing freed is read.
+void TestRetire::aPlainlyDeletedCellInALayoutPassIsSkippedAndReported()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    const QCPHandle<QCPLayoutGrid> layout = plot.plotLayout();
+    QVERIFY(layout);
+    auto deleterCell = std::unique_ptr<CellDeletingElement>(new CellDeletingElement);
+    CellDeletingElement* const deleter = deleterCell.get();
+    QVERIFY(layout->addElement(std::move(deleterCell)));
+    auto victimCell = std::unique_ptr<QCPLayoutElement>(new QCPLayoutElement);
+    QCPLayoutElement* const victim = victimCell.get();
+    QVERIFY(layout->addElement(std::move(victimCell)));
+    // A third cell behind the deleted one: the walk must still reach it.
+    auto lastCell = std::unique_ptr<QCPLayoutElement>(new QCPLayoutElement);
+    QCPLayoutElement* const last = lastCell.get();
+    QVERIFY(layout->addElement(std::move(lastCell)));
+    const QPointer<QCPLayoutElement> alive(victim);
+    deleter->victim = victim;
+
+    plot.replot();
+
+    QVERIFY2(alive.isNull(), "a plain delete frees at once");
+    int live = 0;
+    for (const QCPHandle<QCPLayoutElement>& element : layout->elements(false))
+        if (element)
+            ++live;
+    QCOMPARE(live, 3); // the plot's own axis rect, the deleter and the cell behind the deleted one
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(test_misuse::calls.front().what,
+             std::string("a part was deleted inside an operation: use remove() or deleteLater()"));
+}
+
+// A plot deleted from inside a hit-test pass: out of contract (the pass frames return into what the
+// plot freed), and said once by ~QCustomPlot. This shape is ASan clean: hitsAt asks its guarded
+// pointer after every selectTest and returns before it reads anything else, and the snapshot of the
+// layer list keeps its own buffer alive.
+void TestRetire::aPlotDeletedInsideAHitTestPassIsReported()
+{
+    const test_misuse::Scoped misuse;
+    // The plot is the graph's to delete, so nothing here owns it as well.
+    QCustomPlot* const plot = new QCustomPlot;
+    plot->resize(400, 300);
+    const QCPHandle<HitDeletingGraph> graph = plot->add<HitDeletingGraph>();
+    QVERIFY(graph);
+    graph->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.0, 1.0 });
+    graph->plot = plot;
+    plot->xAxis->setRange(0, 1);
+    plot->yAxis->setRange(0, 1);
+    const QPointer<QCustomPlot> alive(plot);
+
+    const QList<QCPHit> hits = plot->hitsAt(QPointF(200, 150), QCPHitAction::Press);
+
+    QVERIFY2(alive.isNull(), "the selectTest did not delete the plot");
+    QVERIFY2(hits.isEmpty(), "the walk answered after the plot went");
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(test_misuse::calls.front().what,
+             std::string("QCustomPlot deleted inside a draw, hit test or layout pass: use "
+                         "deleteLater()"));
+}
+
+// One removal inside a pass reports once, whatever its leave path removes on the way: the rect's
+// two graphs and its item go with it, and that is the same removal.
+void TestRetire::aRectRemovalInsideAPassReportsOnce()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    const QCPHandle<QCPLayoutGrid> layout = plot.plotLayout();
+    QVERIFY(layout);
+    auto rectCell = std::unique_ptr<QCPAxisRect>(new QCPAxisRect(&plot));
+    QCPAxisRect* const rect = rectCell.get();
+    QVERIFY(layout->addElement(std::move(rectCell)));
+    const QCPHandle<QCPGraph> first
+        = plot.addGraph(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft));
+    const QCPHandle<QCPGraph> second
+        = plot.addGraph(rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft));
+    QVERIFY(first);
+    QVERIFY(second);
+    first->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.0, 1.0 });
+    second->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 1.0, 0.0 });
+    const qcp::HandleFor<QCPItem> item = plot.add<QCPItemText>();
+    QVERIFY(item);
+    // Both ways an item names a rect: what it clips to, and where it is placed.
+    item->setClipAxisRect(QCPHandle<QCPAxisRect>(rect));
+    static_cast<QCPItemText*>(item.get())
+        ->position->setAxisRect(QCPHandle<QCPAxisRect>(rect));
+    QCOMPARE(rect->plottables().size(), 2);
+    QVERIFY2(item->clipAxisRect().object() == rect, "the item is not bound to the rect");
+
+    const QCPHandle<RectRemovingGraph> remover = plot.add<RectRemovingGraph>();
+    QVERIFY(remover);
+    remover->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.5, 0.5 });
+    remover->layout = layout.get();
+    remover->victim = QCPHandle<QCPLayoutElement>(rect);
+    plot.xAxis->setRange(0, 1);
+    plot.yAxis->setRange(0, 1);
+
+    plot.replot();
+
+    QVERIFY2(QCPHandle<QCPAxisRect>(rect).state() == qcp::HandleState::GoingAway,
+             "the rect did not leave");
+    QCOMPARE(plot.plottableCount(), 1); // the remover only
+    QCOMPARE(plot.itemCount(), 0);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(test_misuse::calls.front().what,
+             std::string("removed inside a draw, hit test or layout pass"));
+    runDeferredDeletes();
+}
+
+// A range query is not a draw, hit test or layout virtual: a removal from one is treated the same
+// on screen and in an export, which used to open a pass around its fit.
+void TestRetire::aRangeQueryRemovingAGraphIsTreatedTheSameOnScreenAndInAnExport()
+{
+    const test_misuse::Scoped misuse;
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    const QCPHandle<QCPGraph> victim = plot.addGraph();
+    victim->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.0, 1.0 });
+    const QCPHandle<RangeRemovingGraph> remover = plot.add<RangeRemovingGraph>();
+    remover->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 1.0, 0.0 });
+    remover->plot = &plot;
+    // No explicit range: the replot fits the axes, and the fit asks every graph for its key range.
+
+    remover->victim = victim;
+    plot.replot();
+    QVERIFY2(victim.state() == qcp::HandleState::GoingAway, "the range query removed no graph");
+    QVERIFY2(test_misuse::calls.empty(), "the screen fit reported a removal from a range query");
+
+    const QCPHandle<QCPGraph> other = plot.addGraph();
+    other->setData(QVector<double> { 0.0, 1.0 }, QVector<double> { 0.2, 0.8 });
+    remover->victim = other;
+    const QImage image = plot.toPixmap(400, 300).toImage();
+    QVERIFY(!image.isNull());
+    QVERIFY2(other.state() == qcp::HandleState::GoingAway, "the export fit removed no graph");
+    QVERIFY2(test_misuse::calls.empty(), "the export fit reported a removal from a range query");
     runDeferredDeletes();
 }

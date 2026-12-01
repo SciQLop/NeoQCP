@@ -258,6 +258,15 @@ private:
     {
         return mChildren.contains(layerable);
     }
+    //! The same, asked against \a snapshot, a copy of this list a pass took before it ran: the two
+    //! share their data until one of them is written, so a list no removal touched is one pointer
+    //! compare, and only a detached one is searched. A per-child scan of the live list would make
+    //! every layer draw and every hit test quadratic in the number of children.
+    [[nodiscard]] bool stillHolds(const QCPLayerable* layerable,
+                                  const QList<QCPLayerable*>& snapshot) const
+    {
+        return mChildren.constData() == snapshot.constData() || mChildren.contains(layerable);
+    }
     void childrenChanged();
     void invalidateItemIndex();
     void noteItemExtentChanged(QCPItem* item);

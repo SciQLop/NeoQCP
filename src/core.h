@@ -501,6 +501,9 @@ public:
     // The plot has
     // no item-removed signal, so taking an item emits none (plottables leave their group with
     // membersChanged, as when deleted).
+    // A take asked for inside a draw, hit test or layout pass is not reported, unlike remove(): the
+    // caller keeps the object, so nothing the pass walks loses one it owns, and the passes walk
+    // snapshots anyway.
     template <typename T>
     [[nodiscard]] std::unique_ptr<T> take(QCPHandle<T> handle);
 

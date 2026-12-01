@@ -70,6 +70,10 @@ private slots:
     void aRectDeletedInsideADrawPassIsSafe();
     void aPlotDeletedAfterAPassRemovalFreesEverythingOnce();
     void aLayerReplottedAfterItsOwnDrawRemovedItIsSafe();
+    void aPlainlyDeletedCellInALayoutPassIsSkippedAndReported();
+    void aPlotDeletedInsideAHitTestPassIsReported();
+    void aRectRemovalInsideAPassReportsOnce();
+    void aRangeQueryRemovingAGraphIsTreatedTheSameOnScreenAndInAnExport();
 };
 
 #endif // NEOQCP_TEST_RETIRE_H
