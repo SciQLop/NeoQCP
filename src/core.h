@@ -918,7 +918,7 @@ protected:
     void deleteALegendRow(std::unique_ptr<QCPLayoutElement>& row);
     void plottableDestroyed(QCPPlottable* plottable);
     void deletePlottable(QCPPlottable* plottable);
-    //! Unlists every plottable in \a dying first, then hands each to its removal.
+    //! Removes each plottable in \a dying through deletePlottable, inside one scope.
     void deletePlottables(const QList<QPointer<QCPPlottable>>& dying);
     //! Whether a removal asked for \a object answers quietly: its destructor has started, or this
     //! plot's own teardown is deleting everything anyway (see QCPTeardown).

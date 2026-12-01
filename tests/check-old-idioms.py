@@ -1557,8 +1557,8 @@ ASSIGNED_PART = re.compile(r"\b(\w+)\s*=\s*new\s+(QCP\w+)\b")
 PLAIN_DELETE_ALLOWED = {
     ("src/layoutelements/area.cpp", "destroyInsetLayout"): "the destructors' helper: an area's inset "
     "layout is freed with the area, not removed from it",
-    ("src/polar/polar-area.cpp", "removeRadialAxisRaw"): "the area's own teardown: it frees a part "
-    "that is already going away, and goingAway() reads it before the free",
+    ("src/polar/polar-area.cpp", "freeRadialAxisOnTeardown"): "the destructor's own free: only "
+    "removeRadialAxisRaw's teardown branch reaches it, and goingAway() is read before the free",
 }
 PLAIN_DELETE_SELF_TEST = (
     (
@@ -1578,8 +1578,15 @@ PLAIN_DELETE_SELF_TEST = (
     ),
     (
         "src/plottables/a.cpp",
-        "QCPGraph::~QCPGraph()\n{\n    delete mInsetLayout;\n}\n",
+        "QCPGraph::~QCPGraph()\n{\n    QCPLayoutInset* mInsetLayout = insetLayout();\n"
+        "    delete mInsetLayout;\n}\n",
         0,
+    ),
+    (
+        "src/plottables/a.cpp",
+        "void QCPGraph::drop()\n{\n    QCPLayoutInset* inset = insetLayout();\n"
+        "    delete inset;\n}\n",
+        1,
     ),
     (
         "src/plottables/a.cpp",
@@ -1809,7 +1816,7 @@ def self_test(root):
 
 def main(argv):
     if len(argv) > 1 and argv[1] == "--self-test":
-        return self_test(Path(argv[2]) if len(argv) > 2 else Path("."))
+        return self_test(Path(argv[2]) if len(argv) > 2 else Path(__file__).resolve().parents[1])
     if len(argv) > 1 and argv[1] == "--dying":
         failures = dying_self_test()
         print("\n".join(failures))

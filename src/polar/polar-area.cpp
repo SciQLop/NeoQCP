@@ -258,20 +258,29 @@ bool QCPPolarArea::removeRadialAxisRaw(QCPPolarAxisRadial* axis)
         qDebug() << Q_FUNC_INFO << "Radial axis not in list:" << reinterpret_cast<quintptr>(axis);
         return false;
     }
-    // A destructor frees its own parts: the area's teardown, and with it the plot's, is not the
-    // place to queue anything.
     if (isBeingDestroyed())
     {
-        mRadialAxes.removeOne(axis);
-        // A slot a destructor ran may have asked for this removal again: the axis is leaving
-        // anyway, and deleting it here would free it twice (see QCPTeardown).
-        if (!qcp::detail::goingAway(axis))
-            delete axis;
+        freeRadialAxisOnTeardown(axis);
         return true;
     }
     // The take tells the systems, and a slot there may delete the plot: takeAndRetire() guards it.
     qcp::detail::takeAndRetire(axis, [this, axis] { return takeRadialAxis(axis); }, mParentPlot);
     return true;
+}
+
+/*! \internal
+
+  The area's own teardown, and the plot's through it: a destructor frees what it owns, so nothing is
+  queued here. Only the branch of removeRadialAxisRaw that runs while this area is being destroyed
+  reaches this call.
+*/
+void QCPPolarArea::freeRadialAxisOnTeardown(QCPPolarAxisRadial* axis)
+{
+    mRadialAxes.removeOne(axis);
+    // A slot a destructor ran may have asked for this removal again: the axis is leaving anyway,
+    // and deleting it here would free it twice (see QCPTeardown).
+    if (!qcp::detail::goingAway(axis))
+        delete axis;
 }
 
 /*!

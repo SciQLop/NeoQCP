@@ -1896,8 +1896,9 @@ bool QCustomPlot::detach(QCPPlottable* plottable, bool leaving)
             QCP_CHECK(plottable->removeFromLegend(QCPHandle<QCPLegend>(legend)),
                       "the plottable cannot leave the legend it is in");
     }
-    // A row removed above is deleted at once: its destroyed() runs a slot, and that slot may
-    // delete this plot. The plottable has already left it, so only its free is still owed.
+    // A row removed above is retired: its destroyed() runs later, or at once while the plot tears
+    // down, and that slot may delete this plot. The plottable has already left it, so only its free
+    // is still owed.
     if (!alive)
     {
         // The main legend's row is off the plot already: it goes the way every removal goes, freed

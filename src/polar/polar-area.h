@@ -179,6 +179,8 @@ private:
 
     // The teardown path: the destructor unlists the axes it is about to delete.
     bool removeRadialAxisRaw(QCPPolarAxisRadial* axis);
+    //! The destructor's own free of one axis: only removeRadialAxisRaw's teardown branch reaches it.
+    void freeRadialAxisOnTeardown(QCPPolarAxisRadial* axis);
     //! Takes the axis out without freeing it: retired, out of the list, its systems gone, out of
     //! the area. removeRadialAxis() retires the result.
     [[nodiscard]] std::unique_ptr<QCPPolarAxisRadial> takeRadialAxis(QCPPolarAxisRadial* axis);
