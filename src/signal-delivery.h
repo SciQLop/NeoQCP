@@ -51,6 +51,8 @@ bool hasReceivers(const Sender* sender, void (Sender::*signal)(SignalArgs...))
 class QCP_LIB_DECL QCPEmissionQueue
 {
 public:
+    QCPEmissionQueue();
+    ~QCPEmissionQueue();
     void open() { ++mDepth; }
     // True when the outermost scope closed.
     bool close() { return --mDepth == 0; }
@@ -74,8 +76,8 @@ public:
     }
     // Runs the emissions queued since \a mark whose sender is still there and not retired, then
     // those their slots queue while it runs: what a slot queues is delivered after the emissions
-    // already due. May delete anything, this queue included, which is never freed (see
-    // threadEmissions()).
+    // already due. May delete anything, this queue included; the queue's own free is its thread's
+    // exit (see threadEmissions()), which is not happening while the thread flushes.
     void flushFrom(std::size_t mark);
 
 private:
@@ -98,21 +100,40 @@ private:
 // sender with no plot wait together, and the outermost scope delivers them.
 namespace qcp::detail
 {
-// One queue per thread, never freed. A static build keeps the whole path inline. The documented
+// One queue per thread, freed at the thread's exit. A static build keeps the whole path inline. The documented
 // shared-library mode cannot: an inline variable would be a copy per module, and MSVC cannot export
-// a thread_local (C2492). There the accessor is one exported function whose function-local
-// thread_local lives in the library's one image, so a qcpEmit instantiated in user code opens the
-// same queue as the library.
+// a thread_local (C2492). There the accessor is one exported function whose thread_locals live in
+// the library's one image, so a qcpEmit instantiated in user code opens the same queue as the
+// library.
+// The queue is a plain, trivially destructible thread_local pointer: it is never destroyed, so a
+// late emit (a static object destroyed after the guard, at thread exit) may always use it. The
+// guard frees it at the thread's exit and sets qcpEmissionQueueGuardGone, so the guard is never
+// armed again.
+struct EmissionQueueGuard
+{
+    ~EmissionQueueGuard();   // delete qcpEmissionQueue; qcpEmissionQueue = nullptr; qcpEmissionQueueGuardGone = true
+};
+
+// The process's live queues: a thread's queue dying is observable only process-wide, and the
+// queue's own count of itself is the smallest handle on it. Defined once in the .cpp for both
+// build modes.
+[[nodiscard]] QCP_LIB_DECL std::size_t liveEmissionQueues();
+
 #if defined(QCP_SHARED_LIBRARY)
 [[nodiscard]] QCP_LIB_DECL QCPEmissionQueue& threadEmissions();
 #else
-// simplify: one queue per thread, never freed. A thread_local object would be destroyed at thread
-// exit, before the static objects that may still emit through it (a static plot, a theme), and the
-// order between them is not ours to rely on; a depth counter and a vector cost a page per thread.
-// Note for leak checking: LSan reports the queue a thread allocated and left behind as a direct
-// leak. No worker thread touches it today (no pipeline job or scheduler calls qcpEmit), so only a
-// thread the user starts and ends does; add a suppression for it if leak checks come to CI.
 inline thread_local QCPEmissionQueue* qcpEmissionQueue = nullptr;
+inline thread_local bool qcpEmissionQueueGuardGone = false;
+inline thread_local EmissionQueueGuard qcpEmissionQueueGuard;   // touched only to arm it
+
+// simplify: a queue made after the guard ran lives to the process's end, the thread that would
+// free it being gone.
+[[nodiscard]] inline QCPEmissionQueue* newThreadQueue()
+{
+    if (!qcpEmissionQueueGuardGone)
+        [[maybe_unused]] auto& guard = qcpEmissionQueueGuard;
+    return new QCPEmissionQueue;
+}
 
 // Inline: an emit with no scope open pays one thread-local access (a plain load, or a
 // __tls_get_addr/TLSDESC call when NeoQCP is linked into a PIC shared object such as SciQLopPlots'
@@ -121,7 +142,7 @@ inline thread_local QCPEmissionQueue* qcpEmissionQueue = nullptr;
 {
     QCPEmissionQueue*& queue = qcpEmissionQueue;
     if (!queue)
-        queue = new QCPEmissionQueue;
+        queue = newThreadQueue();
     return *queue;
 }
 #endif

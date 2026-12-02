@@ -78,7 +78,9 @@ now. Everything else in the fix list was a consequence.
 - **One QObject per part.** Each axis, layer and item is a QObject with signals. That is the root
   of the "a slot runs mid-operation" exposure, and the reason the emission queue is needed at all.
 - **Shared library on Windows.** MSVC does not export every class yet (backlog d1).
-- **Still owed:** a LeakSanitizer run (it cannot run on Coder), and one doc picture to regenerate locally.
+- **Leak check (done 12-02).** Valgrind over 36 classes found one leak of ours: a thread's signal
+  queue was never freed, 32 B per ended worker thread. It is now freed at thread exit. All 94 doc
+  pictures were redrawn and match. LeakSanitizer still cannot run on Coder (no ptrace).
 
 ## 3.0 or a new library?
 

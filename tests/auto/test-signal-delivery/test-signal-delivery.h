@@ -43,6 +43,8 @@ private slots:
     void deadSenderIsNotDelivered();
     void aSenderThatLeftItsPlotStillDelivers();
     void noReceiverEmitQueuesNothing();
+    void aWorkerThreadFreesItsQueueWhenItEnds();
+    void anEmitAfterTheGuardRanDelivers();
 
     void rangeSlotSeesTheNewScaleType();
     void slotReenteringTheSetterDeliversInOrder();

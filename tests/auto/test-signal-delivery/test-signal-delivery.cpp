@@ -4,6 +4,8 @@
 #include <QBindable>
 #include <QTemporaryDir>
 #include <QtTest/qtestspontaneevent.h>
+#include <QThread>
+#include <atomic>
 #include <memory>
 #include <utility>
 
@@ -776,6 +778,57 @@ void TestSignalDelivery::noReceiverEmitQueuesNothing()
     auto* nobodyHears = new QCPTheme(&plot);
     qcpEmitHeard(nobodyHears, &plot, &QCPTheme::changed);
     QCOMPARE(qcp::detail::threadEmissions().size(), before + 1);
+}
+
+void TestSignalDelivery::aWorkerThreadFreesItsQueueWhenItEnds()
+{
+    const std::size_t before = qcp::detail::liveEmissionQueues();
+    QThread worker;
+    QObject::connect(&worker, &QThread::started, [&worker]
+                     {
+                         const QCPEmissionScope scope;
+                         worker.quit();
+                     });
+    worker.start();
+    worker.wait(); // joins the thread: its thread-locals are destroyed by the time it returns
+    QCOMPARE(qcp::detail::liveEmissionQueues(), before);
+}
+
+namespace
+{
+// Emits as the thread ends, after the queue's guard has run: its scope must open a fresh queue
+// and deliver.
+struct ThreadEndEmitter
+{
+    QCPTheme theme;
+    ~ThreadEndEmitter()
+    {
+        const QCPEmissionScope scope;
+        qcpEmit(&theme, nullptr, &QCPTheme::changed);
+    }
+};
+}
+
+void TestSignalDelivery::anEmitAfterTheGuardRanDelivers()
+{
+    std::atomic<int> delivered{0};
+    QThread worker;
+    QObject::connect(&worker,
+                     &QThread::started,
+                     [&delivered, &worker]
+                     {
+                         static thread_local ThreadEndEmitter emitter;
+                         QObject::connect(&emitter.theme,
+                                          &QCPTheme::changed,
+                                          &emitter.theme,
+                                          [&delivered] { ++delivered; });
+                         const QCPEmissionScope scope;
+                         qcpEmit(&emitter.theme, nullptr, &QCPTheme::changed);
+                         worker.quit();
+                     });
+    worker.start();
+    worker.wait(); // joins the thread: the emitter's destructor has run by the time it returns
+    QCOMPARE(delivered.load(), 2);
 }
 
 void TestSignalDelivery::rangeSlotSeesTheNewScaleType()
