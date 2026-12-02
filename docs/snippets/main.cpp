@@ -30,7 +30,9 @@ bool wait_until_idle(QCustomPlot& plot)
         QApplication::processEvents(QEventLoop::AllEvents, 20);
         bool busy = false;
         for (int i = 0; i < plot.plottableCount(); ++i)
-            busy = busy || plot.plottable(i)->busy();
+            // The busy fade clears after its hide delay, later than busy(): a picture taken in
+            // between draws the faded plottable.
+            busy = busy || plot.plottable(i)->busy() || plot.plottable(i)->visuallyBusy();
         if (!busy)
             return true;
     }

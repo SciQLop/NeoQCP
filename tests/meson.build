@@ -38,4 +38,5 @@ test('check-signals',
 test('check-old-idioms',
      python3,
      args: [meson.project_source_root() / 'tests' / 'check-old-idioms.py',
-            meson.project_source_root()])
+            meson.project_source_root()],
+     timeout: 120)

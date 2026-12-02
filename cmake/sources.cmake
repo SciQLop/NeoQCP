@@ -6,6 +6,7 @@ set(NEOQCP_SOURCES
     src/theme.cpp
     src/misuse.cpp
     src/signal-delivery.cpp
+    src/retire.cpp
     src/core.cpp
     src/layer.cpp
     src/spatial-index.cpp
@@ -133,6 +134,7 @@ set(NEOQCP_MOC_HEADERS
     src/handle.h
     src/handle-fwd.h
     src/signal-delivery.h
+    src/retire.h
     src/core.h
     src/data-adapters.h
     src/datacontainer.h

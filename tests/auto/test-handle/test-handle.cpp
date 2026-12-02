@@ -3,8 +3,10 @@
 #include "retire-helper.h"
 #include "misuse-recorder.h"
 #include <QDebug>
+#include <QFile>
 #include <QProcess>
 #include <QSet>
+#include <QTemporaryDir>
 #include <functional>
 #include <memory>
 #include <type_traits>
@@ -5431,13 +5433,20 @@ ChildRun runInAChild(const char* function)
     env.insert(QStringLiteral("QCP_TEST_CLASS"), QStringLiteral("TestHandle"));
     env.insert(QStringLiteral("QCP_TEST_FUNCTION"), QLatin1String(function));
     env.insert(QStringLiteral("QCP_HANDLE_FATAL_CHILD"), QStringLiteral("1"));
-    env.remove(QStringLiteral("QCP_TEST_LOG_DIR"));
+    // A Windows runner has no console: Qt sends the child's messages to the debugger and its
+    // test output does not reach the pipe. The child also writes its log to a file, read here.
+    const QTemporaryDir logDir;
+    env.insert(QStringLiteral("QCP_TEST_LOG_DIR"), logDir.path());
+    env.insert(QStringLiteral("QT_FORCE_STDERR_LOGGING"), QStringLiteral("1"));
     process.setProcessEnvironment(env);
     process.setProcessChannelMode(QProcess::MergedChannels);
     process.start(QCoreApplication::applicationFilePath(), { QStringLiteral("auto-tests") });
     process.waitForFinished(120000);
-    return { process.exitStatus() == QProcess::CrashExit || process.exitCode() != 0,
-             process.readAll() };
+    QFile log(logDir.filePath(QStringLiteral("TestHandle.txt")));
+    QByteArray output = process.readAll();
+    if (log.open(QIODevice::ReadOnly))
+        output += log.readAll();
+    return { process.exitStatus() == QProcess::CrashExit || process.exitCode() != 0, output };
 }
 } // namespace
 
