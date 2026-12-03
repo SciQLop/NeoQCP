@@ -387,6 +387,9 @@ private:
     // applyRange, or the inverse function of a link and back through the source. \a origin says
     // where the range came from: an answer (code or the mouse) stops autoscale, a fit does not.
     void commitRange(const QCPRange& range, RangeOrigin origin);
+    // The one body of scaleRange: the public setter and the derived paths differ only in origin,
+    // and the log-domain refusal is reported once.
+    void scaleRange(double factor, double center, RangeOrigin origin);
 
     // The paths that derive a range: the mouse, the wheel, a gesture, a fit the plottable or the
     // graph ran. They commit and scale it past the public setters, whose origin they do not know.

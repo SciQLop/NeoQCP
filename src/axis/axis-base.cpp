@@ -501,6 +501,11 @@ void QCPAxisBase::scaleRange(double factor)
 */
 void QCPAxisBase::scaleRange(double factor, double center)
 {
+    scaleRange(factor, center, RangeOrigin::Asked);
+}
+
+void QCPAxisBase::scaleRange(double factor, double center, RangeOrigin origin)
+{
     PROFILE_HERE_N("QCPAxisBase::scaleRange");
     QCPRange scaled = mRange;
     if (!scaledRange(mScale, mRange, factor, center, scaled))
@@ -511,7 +516,7 @@ void QCPAxisBase::scaleRange(double factor, double center)
                  << center;
         return;
     }
-    commitRange(scaled, RangeOrigin::Asked);
+    commitRange(scaled, origin);
 }
 
 /*!
@@ -1045,16 +1050,7 @@ void commitRange(QCPAxisBase& axis, const QCPRange& range, QCPAxisBase::RangeOri
 
 void scaleRange(QCPAxisBase& axis, double factor, double center)
 {
-    QCPRange scaled = axis.range();
-    if (!scaledRange(axis.scale(), axis.range(), factor, center, scaled))
-    {
-        qDebug() << Q_FUNC_INFO
-                 << "Center of scaling operation doesn't lie in same logarithmic sign domain "
-                    "as range:"
-                 << center;
-        return;
-    }
-    axis.commitRange(scaled, QCPAxisBase::RangeOrigin::Derived);
+    axis.scaleRange(factor, center, QCPAxisBase::RangeOrigin::Derived);
 }
 }
 
