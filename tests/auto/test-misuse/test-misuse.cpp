@@ -2,6 +2,8 @@
 #include "../misuse-recorder.h"
 #include "../retire-helper.h"
 
+#include <functional>
+
 namespace
 {
 void other(const char*, const char*) { }
@@ -215,6 +217,43 @@ void TestMisuse::legendRemoveItemRefusesAForeignItem()
 
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QCOMPARE(other.legend->itemCount(), 1);
+}
+
+void TestMisuse::setRangeRefusesTheRangeItCannotShow()
+{
+    test_misuse::Scoped scoped;
+    QCustomPlot plot;
+    QCPAxis* axis = plot.axisRect()->axis(QCPAxis::atBottom);
+
+    axis->setRange(1e300, 1e301);
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(axis->range(), QCPRange(0, 5));
+    QCOMPARE(test_misuse::calls[0].what,
+             std::string("the range (1e+300, 1e+301) is outside the bounds the axis can show"));
+}
+
+void TestMisuse::everyRangeSetterRefusesTheRangeItCannotShow()
+{
+    test_misuse::Scoped scoped;
+    QCustomPlot plot;
+    QCPAxis* axis = plot.axisRect()->axis(QCPAxis::atBottom);
+    const auto refuse = [axis](const std::function<void(QCPAxis*)>& ask)
+    {
+        ask(axis);
+        QCOMPARE(test_misuse::calls.size(), size_t(1));
+        QCOMPARE(axis->range(), QCPRange(0, 5));
+        test_misuse::calls.clear();
+    };
+    refuse([](QCPAxis* a) { a->setRange(QCPRange(1e300, 1e301)); });
+    refuse([](QCPAxis* a) { a->setRange(1e300, 1e301); });
+    refuse([](QCPAxis* a) { a->setRange(1e300, 10.0, Qt::AlignLeft); });
+    refuse([](QCPAxis* a) { a->setRangeLower(1e300); });
+    refuse([](QCPAxis* a) { a->setRangeUpper(1e301); });
+    refuse([](QCPAxis* a) { a->moveRange(1e300); });
+    refuse([](QCPAxis* a) { a->scaleRange(1e250); });
+    // The tiny side: a span below QCPRange::minRange.
+    refuse([](QCPAxis* a) { a->setRange(1e-300, 2e-300); });
 }
 
 void TestMisuse::setComponentFillRefusesAnUnknownColumn()

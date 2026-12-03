@@ -27,6 +27,8 @@ private slots:
     void removeItemRefusesAForeignItem();
     void removeAxisRefusesAForeignAxis();
     void legendRemoveItemRefusesAForeignItem();
+    void setRangeRefusesTheRangeItCannotShow();
+    void everyRangeSetterRefusesTheRangeItCannotShow();
     void setComponentFillRefusesAnUnknownColumn();
     void setComponentErrorBarsRefusesBadColumns();
     void addMemberRefusesAForeignPlottable();

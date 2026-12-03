@@ -972,6 +972,20 @@ void QCPAxisBase::applyRange(const QCPRange& range)
 */
 void QCPAxisBase::commitRange(const QCPRange& range, bool byTheUser)
 {
+    if (!QCPRange::validRange(range))
+    {
+        // A fit that runs past the bounds is the data's fault, not the program's, so only a
+        // user-requested range is reported, and the axis keeps the range it showed.
+        if (byTheUser)
+        {
+            const QByteArray message =
+                QStringLiteral("the range (%1, %2) is outside the bounds the axis can show")
+                    .arg(QString::number(range.lower, 'g', 10), QString::number(range.upper, 'g', 10))
+                    .toUtf8();
+            qcp::reportMisuse(Q_FUNC_INFO, message.constData());
+        }
+        return;
+    }
     // A range the code or the mouse asks for is an answer to "which range": from here on the axis
     // stops following its data, even when it names the range the axis already shows.
     if (byTheUser)
