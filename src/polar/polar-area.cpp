@@ -592,7 +592,10 @@ void QCPPolarArea::mouseMoveEvent(QMouseEvent* event, const QPointF& startPos)
             mAngularAxis->pixelToCoord(startPos, angleCoordStart, radiusCoordStart);
             mAngularAxis->pixelToCoord(event->pos(), angleCoord, radiusCoord);
             double diff = angleCoordStart - angleCoord;
-            mAngularAxis->setRange(mDragAngularStart.lower + diff, mDragAngularStart.upper + diff);
+            qcp::detail::commitRange(*mAngularAxis,
+                                     QCPRange(mDragAngularStart.lower + diff,
+                                              mDragAngularStart.upper + diff),
+                                     QCPAxisBase::RangeOrigin::Derived);
             if (!alive)
                 return;
         }
@@ -613,14 +616,17 @@ void QCPPolarArea::mouseMoveEvent(QMouseEvent* event, const QPointF& startPos)
             if (axis->scale().isLinear())
             {
                 double diff = radiusCoordStart - radiusCoord;
-                axis->setRange(start.lower + diff, start.upper + diff);
+                qcp::detail::commitRange(*axis, QCPRange(start.lower + diff, start.upper + diff),
+                                         QCPAxisBase::RangeOrigin::Derived);
             }
             else if (axis->scale().isLog())
             {
                 if (radiusCoord != 0)
                 {
                     double diff = radiusCoordStart / radiusCoord;
-                    axis->setRange(start.lower * diff, start.upper * diff);
+                    qcp::detail::commitRange(*axis, QCPRange(start.lower * diff,
+                                                              start.upper * diff),
+                                             QCPAxisBase::RangeOrigin::Derived);
                 }
             }
             else // symlog: the pointer's travel is an offset in scale space
@@ -628,7 +634,8 @@ void QCPPolarArea::mouseMoveEvent(QMouseEvent* event, const QPointF& startPos)
                 const QCPScale& scale = axis->scale();
                 const double travelled
                     = scale.toScale(radiusCoordStart) - scale.toScale(radiusCoord);
-                axis->setRange(scale.shifted(start, travelled));
+                qcp::detail::commitRange(*axis, scale.shifted(start, travelled),
+                                         QCPAxisBase::RangeOrigin::Derived);
             }
         }
         if (alive && doReplot)
@@ -667,7 +674,7 @@ void QCPPolarArea::wheelEvent(QWheelEvent* event)
         {
             double angleCoord, radiusCoord;
             mAngularAxis->pixelToCoord(pos, angleCoord, radiusCoord);
-            mAngularAxis->scaleRange(qPow(mRangeZoomFactor, wheelSteps), angleCoord);
+            qcp::detail::scaleRange(*mAngularAxis, qPow(mRangeZoomFactor, wheelSteps), angleCoord);
             if (!alive)
                 return;
         }
@@ -681,7 +688,7 @@ void QCPPolarArea::wheelEvent(QWheelEvent* event)
             doReplot = true;
             double angleCoord, radiusCoord;
             axis->pixelToCoord(pos, angleCoord, radiusCoord);
-            axis->scaleRange(qPow(mRangeZoomFactor, wheelSteps), radiusCoord);
+            qcp::detail::scaleRange(*axis, qPow(mRangeZoomFactor, wheelSteps), radiusCoord);
         }
     }
     if (alive && doReplot)

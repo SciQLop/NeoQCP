@@ -2,6 +2,7 @@
 #include "../misuse-recorder.h"
 #include "../retire-helper.h"
 
+#include <cmath>
 #include <functional>
 
 namespace
@@ -254,6 +255,73 @@ void TestMisuse::everyRangeSetterRefusesTheRangeItCannotShow()
     refuse([](QCPAxis* a) { a->scaleRange(1e250); });
     // The tiny side: a span below QCPRange::minRange.
     refuse([](QCPAxis* a) { a->setRange(1e-300, 2e-300); });
+}
+
+void TestMisuse::wheelZoomPastTheBoundIsSilent()
+{
+    test_misuse::Scoped scoped;
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    plot.setInteractions(QCP::iRangeZoom);
+    QCPGraph* graph = plot.addGraph();
+    graph->setData(QVector<double> { 0.25, 0.75 }, QVector<double> { 1.0, 2.0 });
+    plot.replot(QCustomPlot::rpImmediateRefresh);
+    plot.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&plot));
+    plot.replot(QCustomPlot::rpImmediateRefresh);   // the layout of the shown plot
+
+    QCPAxis* axis = plot.axisRect()->axis(QCPAxis::atBottom);
+    // A range the program asked for, symmetric on 0: the axis stops following, and every
+    // wheel step at the centre scales the span about 0, so the span can cross the bound.
+    // (About any other centre the span stalls at the double precision floor, ~1e-16,
+    // still far above QCPRange::minRange.)
+    axis->setRange(-1, 1);
+
+    // Every wheel step at the centre scales the span by the rect's zoom factor.
+    // Far enough in, the span the mouse derives is one the axis cannot show.
+    const double factor = plot.axisRect()->rangeZoomFactor(Qt::Horizontal);
+    const int steps = int(std::ceil(std::log(QCPRange::minRange) / std::log(factor))) + 10;
+    const QPointF centre = QRectF(plot.axisRect()->rect()).center();
+    for (int i = 0; i < steps; ++i)
+    {
+        QWheelEvent event(centre, plot.mapToGlobal(centre), QPoint(), QPoint(0, 120),
+                          Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+        QCoreApplication::sendEvent(&plot, &event);
+    }
+
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+    QVERIFY(QCPRange::validRange(axis->range()));
+}
+
+void TestMisuse::aFitPastTheBoundIsSilent()
+{
+    test_misuse::Scoped scoped;
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    QCPGraph* graph = plot.addGraph();
+    graph->addData(0.0, 9e299);
+    graph->addData(1e-300, 1e300);
+    QCPAxis* xAxis = plot.axisRect()->axis(QCPAxis::atBottom);
+    QCPAxis* yAxis = plot.axisRect()->axis(QCPAxis::atLeft);
+
+    // The fit the library derives lies outside the bounds the axis can show:
+    // the key span is below QCPRange::minRange...
+    QVERIFY(!QCPRange::validRange(QCPRange(0.0, 1e-300)));
+    // ...and the fitted value range does not fit in QCPRange::maxRange.
+    QVERIFY(!QCPRange::validRange(qcp::fittedRange(yAxis->scale(), QCPRange(9e299, 1e300),
+                                                   QCPRange(0, 5), yAxis->rescaleMargin(), false, {})));
+
+    plot.replot(QCustomPlot::rpImmediateRefresh); // the replot's fit
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+
+    graph->rescaleAxes(); // an explicit fit
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+
+    plot.rescaleAxes();
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+
+    QVERIFY(QCPRange::validRange(xAxis->range()));
+    QVERIFY(QCPRange::validRange(yAxis->range()));
 }
 
 void TestMisuse::setComponentFillRefusesAnUnknownColumn()

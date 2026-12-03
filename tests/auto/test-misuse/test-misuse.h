@@ -29,6 +29,8 @@ private slots:
     void legendRemoveItemRefusesAForeignItem();
     void setRangeRefusesTheRangeItCannotShow();
     void everyRangeSetterRefusesTheRangeItCannotShow();
+    void wheelZoomPastTheBoundIsSilent();
+    void aFitPastTheBoundIsSilent();
     void setComponentFillRefusesAnUnknownColumn();
     void setComponentErrorBarsRefusesBadColumns();
     void addMemberRefusesAForeignPlottable();

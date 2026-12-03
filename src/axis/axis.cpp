@@ -2081,19 +2081,26 @@ void QCPAxis::mouseMoveEvent(QMouseEvent* event, const QPointF& startPos)
         if (target->mScaleKind == QCPScale::Kind::Linear)
         {
             const double diff = target->pixelToCoord(from) - target->pixelToCoord(to);
-            target->setRange(mDragStartRange.lower + diff, mDragStartRange.upper + diff);
+            qcp::detail::commitRange(*target,
+                                     QCPRange(mDragStartRange.lower + diff,
+                                              mDragStartRange.upper + diff),
+                                     QCPAxisBase::RangeOrigin::Derived);
         }
         else if (target->mScaleKind == QCPScale::Kind::Log)
         {
             const double ratio = target->pixelToCoord(from) / target->pixelToCoord(to);
-            target->setRange(mDragStartRange.lower * ratio, mDragStartRange.upper * ratio);
+            qcp::detail::commitRange(*target,
+                                     QCPRange(mDragStartRange.lower * ratio,
+                                              mDragStartRange.upper * ratio),
+                                     QCPAxisBase::RangeOrigin::Derived);
         }
         else // symlog: the pointer's travel is an offset in scale space
         {
             const QCPScale& scale = target->mScale;
             const double travelled = scale.toScale(target->pixelToCoord(from))
                 - scale.toScale(target->pixelToCoord(to));
-            target->setRange(scale.shifted(mDragStartRange, travelled));
+            qcp::detail::commitRange(*target, scale.shifted(mDragStartRange, travelled),
+                                     QCPAxisBase::RangeOrigin::Derived);
         }
         if (!alive || !targetAlive || qcp::detail::goingAway(alive.data())
             || qcp::detail::goingAway(targetAlive.data()))
@@ -2165,9 +2172,10 @@ void QCPAxis::wheelEvent(QWheelEvent* event)
     // A linked axis zooms its source, around the source value the cursor points at.
     QCPAxis* target = doMoveTarget();
     const QPointer<QCPAxis> targetAlive(target);
-    target->scaleRange(factor,
-                       target->pixelToCoord(
-                           pixelOnMoveTarget(orientation() == Qt::Horizontal ? pos.x() : pos.y())));
+    qcp::detail::scaleRange(*target, factor,
+                            target->pixelToCoord(
+                                pixelOnMoveTarget(orientation() == Qt::Horizontal ? pos.x()
+                                                                                   : pos.y())));
     // A zoom whose axis left the plot stops here: neither it nor the plot it named is left to replot.
     if (alive && targetAlive && !qcp::detail::goingAway(alive.data())
         && !qcp::detail::goingAway(targetAlive.data()))

@@ -223,7 +223,7 @@ void QCPPolarGraph::rescaleKeyAxis(bool onlyEnlarge) const
             newRange.lower = center - keyAxis->range().size() / 2.0;
             newRange.upper = center + keyAxis->range().size() / 2.0;
         }
-        keyAxis->setRange(newRange);
+        qcp::detail::commitRange(*keyAxis, newRange, QCPAxisBase::RangeOrigin::Derived);
     }
 }
 
@@ -263,7 +263,7 @@ void QCPPolarGraph::rescaleValueAxis(bool onlyEnlarge, bool inKeyRange) const
                 newRange.upper = center * factor;
             }
         }
-        valueAxis->setRange(newRange);
+        qcp::detail::commitRange(*valueAxis, newRange, QCPAxisBase::RangeOrigin::Derived);
     }
 }
 

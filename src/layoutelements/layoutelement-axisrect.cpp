@@ -1015,18 +1015,21 @@ void dragAxis(QCPAxis* axis, const QCPRange& start, double fromPixel, double toP
     if (scale.isLinear())
     {
         const double diff = axis->pixelToCoord(fromPixel) - axis->pixelToCoord(toPixel);
-        axis->setRange(start.lower + diff, start.upper + diff);
+        qcp::detail::commitRange(*axis, QCPRange(start.lower + diff, start.upper + diff),
+                                 QCPAxisBase::RangeOrigin::Derived);
     }
     else if (scale.isLog())
     {
         const double ratio = axis->pixelToCoord(fromPixel) / axis->pixelToCoord(toPixel);
-        axis->setRange(start.lower * ratio, start.upper * ratio);
+        qcp::detail::commitRange(*axis, QCPRange(start.lower * ratio, start.upper * ratio),
+                                 QCPAxisBase::RangeOrigin::Derived);
     }
     else // symlog: the pointer's travel is an offset in scale space
     {
         const double travelled = scale.toScale(axis->pixelToCoord(fromPixel))
             - scale.toScale(axis->pixelToCoord(toPixel));
-        axis->setRange(scale.shifted(start, travelled));
+        qcp::detail::commitRange(*axis, scale.shifted(start, travelled),
+                                 QCPAxisBase::RangeOrigin::Derived);
     }
 }
 
@@ -1087,7 +1090,8 @@ void QCPAxisRect::zoom(const QRectF& pixelRect, const QList<QCPHandle<QCPAxis>>&
                         = target->pixelToCoord(axis->pixelOnMoveTarget(pixelRange.upper));
                     if (target->scale().sanitized(QCPRange(lower, upper)) == target->range())
                         return; // a rect with no span is no answer: the axis keeps following
-                    target->setRange(lower, upper);
+                    qcp::detail::commitRange(*target, QCPRange(lower, upper),
+                                             QCPAxisBase::RangeOrigin::Derived);
                 });
 }
 
@@ -2403,18 +2407,21 @@ void followPointer(QCPAxis* axis, double pixels)
     if (scale.isLog())
     {
         const double ratio = target->pixelToCoord(from) / target->pixelToCoord(to);
-        target->setRange(range.lower * ratio, range.upper * ratio);
+        qcp::detail::commitRange(*target, QCPRange(range.lower * ratio, range.upper * ratio),
+                                 QCPAxisBase::RangeOrigin::Derived);
     }
     else if (scale.isLinear())
     {
         const double diff = target->pixelToCoord(from) - target->pixelToCoord(to);
-        target->setRange(range.lower + diff, range.upper + diff);
+        qcp::detail::commitRange(*target, QCPRange(range.lower + diff, range.upper + diff),
+                                 QCPAxisBase::RangeOrigin::Derived);
     }
     else // symlog: the pointer's travel is an offset in scale space
     {
         const double travelled
             = scale.toScale(target->pixelToCoord(from)) - scale.toScale(target->pixelToCoord(to));
-        target->setRange(scale.shifted(range, travelled));
+        qcp::detail::commitRange(*target, scale.shifted(range, travelled),
+                                 QCPAxisBase::RangeOrigin::Derived);
     }
 }
 
@@ -2464,8 +2471,9 @@ void QCPAxisRect::zoomAxesAt(const QPointF& pos, double horizontalFactor, double
                     [&](QCPAxis* axis)
                     {
                         QCPAxis* target = axis->doMoveTarget(); // a linked axis zooms its source
-                        target->scaleRange(horizontalFactor,
-                                           target->pixelToCoord(axis->pixelOnMoveTarget(pos.x())));
+                        qcp::detail::scaleRange(*target, horizontalFactor,
+                                                target->pixelToCoord(
+                                                    axis->pixelOnMoveTarget(pos.x())));
                     });
     }
     if (alive && mRangeZoom.testFlag(Qt::Vertical))
@@ -2477,8 +2485,9 @@ void QCPAxisRect::zoomAxesAt(const QPointF& pos, double horizontalFactor, double
                     [&](QCPAxis* axis)
                     {
                         QCPAxis* target = axis->doMoveTarget(); // a linked axis zooms its source
-                        target->scaleRange(verticalFactor,
-                                           target->pixelToCoord(axis->pixelOnMoveTarget(pos.y())));
+                        qcp::detail::scaleRange(*target, verticalFactor,
+                                                target->pixelToCoord(
+                                                    axis->pixelOnMoveTarget(pos.y())));
                     });
     }
 }

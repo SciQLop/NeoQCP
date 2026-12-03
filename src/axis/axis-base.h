@@ -43,6 +43,28 @@ class QCPArea;
 class QCPAxisBase;
 struct QCPAxisLink;
 
+namespace qcp::detail
+{
+// Where a range that reaches the axis came from:
+enum class RangeOrigin
+{
+    //! The program asked for it, through one of the public setters. If the axis cannot show
+    //! it, the refusal is reported and autoscale stops.
+    Asked,
+    //! The library derived it: the mouse, the wheel, a gesture, a fit the plottable or the
+    //! graph ran. If the axis cannot show it, the refusal is silent and autoscale stops.
+    Derived,
+    //! The replot's fit. If the axis cannot show it, the refusal is silent and the axis
+    //! keeps following.
+    Followed
+};
+
+// The entries the paths that derive a range (the mouse, the wheel, a gesture, a fit) take instead
+// of the public setters: a refusal there stays silent. Defined in axis-base.cpp.
+QCP_LIB_DECL void commitRange(QCPAxisBase& axis, const QCPRange& range, RangeOrigin origin);
+QCP_LIB_DECL void scaleRange(QCPAxisBase& axis, double factor, double center);
+} // namespace qcp::detail
+
 //! The mapping a link applies to the source axis' coordinates.
 using QCPAxisFunction = std::function<double(double)>;
 
@@ -147,6 +169,9 @@ public:
     {
         return mSelectableParts != spNone ? QCP::stWhole : QCP::stNone;
     }
+
+    // Where a range that reaches commitRange() came from:
+    using RangeOrigin = qcp::detail::RangeOrigin;
 
     // setters:
     Q_SLOT void setScale(const QCPScale& scale);
@@ -359,9 +384,15 @@ private:
     void notifyMappingChanged();
     // The one place that writes a range: every mutator ends here.
     void applyRange(const QCPRange& range);
-    // applyRange, or the inverse function of a link and back through the source. \a byTheUser says
-    // the range is an answer (code or the mouse) and not a fit: only the first stops autoscale.
-    void commitRange(const QCPRange& range, bool byTheUser = true);
+    // applyRange, or the inverse function of a link and back through the source. \a origin says
+    // where the range came from: an answer (code or the mouse) stops autoscale, a fit does not.
+    void commitRange(const QCPRange& range, RangeOrigin origin);
+
+    // The paths that derive a range: the mouse, the wheel, a gesture, a fit the plottable or the
+    // graph ran. They commit and scale it past the public setters, whose origin they do not know.
+    friend void qcp::detail::commitRange(QCPAxisBase& axis, const QCPRange& range,
+                                         RangeOrigin origin);
+    friend void qcp::detail::scaleRange(QCPAxisBase& axis, double factor, double center);
 };
 Q_DECLARE_OPERATORS_FOR_FLAGS(QCPAxisBase::SelectableParts)
 

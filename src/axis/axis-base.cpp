@@ -49,6 +49,31 @@
   deferred signals.
 */
 
+namespace
+{
+// The range scaled by \a factor around \a center, in \a scale's own space. A log scale needs the
+// center to lie in the range's sign domain, and reports it back with false.
+bool scaledRange(const QCPScale& scale, const QCPRange& range, double factor, double center,
+                 QCPRange& scaled)
+{
+    if (scale.isLinear())
+    {
+        scaled.lower = (range.lower - center) * factor + center;
+        scaled.upper = (range.upper - center) * factor + center;
+    }
+    else if (scale.isLog())
+    {
+        if (!((range.upper < 0 && center < 0) || (range.upper > 0 && center > 0)))
+            return false;
+        scaled.lower = qPow(range.lower / center, factor) * center;
+        scaled.upper = qPow(range.upper / center, factor) * center;
+    }
+    else // symlog: a scale-space scaling about the center, on either side of the band
+        scaled = scale.scaled(range, factor, center);
+    return true;
+}
+}
+
 QCPAxisBase::QCPAxisBase(QCPArea* area, Qt::Orientation orientation)
         : QCPLayerable(area ? area->parentPlot() : nullptr, QString(), area)
         , mArea(area)
@@ -255,7 +280,7 @@ bool QCPAxisBase::checkLinkSource([[maybe_unused]] const QCPAxisBase* source) co
 */
 void QCPAxisBase::setRange(const QCPRange& range)
 {
-    commitRange(range);
+    commitRange(range, RangeOrigin::Asked);
 }
 
 /*!
@@ -266,7 +291,7 @@ void QCPAxisBase::setRange(const QCPRange& range)
 */
 void QCPAxisBase::setRange(double lower, double upper)
 {
-    commitRange(QCPRange(lower, upper));
+    commitRange(QCPRange(lower, upper), RangeOrigin::Asked);
 }
 
 /*!
@@ -291,7 +316,7 @@ void QCPAxisBase::setRange(double position, double size, Qt::AlignmentFlag align
 */
 void QCPAxisBase::setRangeLower(double lower)
 {
-    commitRange(QCPRange(lower, mRange.upper));
+    commitRange(QCPRange(lower, mRange.upper), RangeOrigin::Asked);
 }
 
 /*!
@@ -300,7 +325,7 @@ void QCPAxisBase::setRangeLower(double lower)
 */
 void QCPAxisBase::setRangeUpper(double upper)
 {
-    commitRange(QCPRange(mRange.lower, upper));
+    commitRange(QCPRange(mRange.lower, upper), RangeOrigin::Asked);
 }
 
 /*!
@@ -458,7 +483,7 @@ void QCPAxisBase::moveRange(double diff)
     }
     else // symlog: the offset is in scale space
         moved = mScale.shifted(mRange, diff);
-    commitRange(moved);
+    commitRange(moved, RangeOrigin::Asked);
 }
 
 /*!
@@ -478,31 +503,15 @@ void QCPAxisBase::scaleRange(double factor, double center)
 {
     PROFILE_HERE_N("QCPAxisBase::scaleRange");
     QCPRange scaled = mRange;
-    if (mScaleKind == QCPScale::Kind::Linear)
+    if (!scaledRange(mScale, mRange, factor, center, scaled))
     {
-        scaled.lower = (mRange.lower - center) * factor + center;
-        scaled.upper = (mRange.upper - center) * factor + center;
+        qDebug() << Q_FUNC_INFO
+                 << "Center of scaling operation doesn't lie in same logarithmic sign domain "
+                    "as range:"
+                 << center;
+        return;
     }
-    else if (mScaleKind == QCPScale::Kind::Log)
-    {
-        if ((mRange.upper < 0 && center < 0)
-            || (mRange.upper > 0 && center > 0)) // make sure center has same sign as range
-        {
-            scaled.lower = qPow(mRange.lower / center, factor) * center;
-            scaled.upper = qPow(mRange.upper / center, factor) * center;
-        }
-        else
-        {
-            qDebug() << Q_FUNC_INFO
-                     << "Center of scaling operation doesn't lie in same logarithmic sign domain "
-                        "as range:"
-                     << center;
-            return;
-        }
-    }
-    else // symlog: a scale-space scaling about the center, on either side of the band
-        scaled = mScale.scaled(mRange, factor, center);
-    commitRange(scaled);
+    commitRange(scaled, RangeOrigin::Asked);
 }
 
 /*!
@@ -732,7 +741,8 @@ void QCPAxisBase::rescaleTo(const QCPRange& range, bool haveRange, double margin
 {
     if (!haveRange)
         return;
-    commitRange(qcp::fittedRange(mScale, range, mRange, margin, false, sticky), false);
+    commitRange(qcp::fittedRange(mScale, range, mRange, margin, false, sticky),
+                RangeOrigin::Followed);
 }
 
 /*! \internal
@@ -970,13 +980,13 @@ void QCPAxisBase::applyRange(const QCPRange& range)
 
   applyRange, or the inverse function of a link and back through the source.
 */
-void QCPAxisBase::commitRange(const QCPRange& range, bool byTheUser)
+void QCPAxisBase::commitRange(const QCPRange& range, RangeOrigin origin)
 {
     if (!QCPRange::validRange(range))
     {
-        // A fit that runs past the bounds is the data's fault, not the program's, so only a
-        // user-requested range is reported, and the axis keeps the range it showed.
-        if (byTheUser)
+        // A range past the bounds is the data's fault, not the program's: only a range the
+        // program asked for is reported, and the axis keeps the range it showed either way.
+        if (origin == RangeOrigin::Asked)
         {
             const QByteArray message =
                 QStringLiteral("the range (%1, %2) is outside the bounds the axis can show")
@@ -987,8 +997,9 @@ void QCPAxisBase::commitRange(const QCPRange& range, bool byTheUser)
         return;
     }
     // A range the code or the mouse asks for is an answer to "which range": from here on the axis
-    // stops following its data, even when it names the range the axis already shows.
-    if (byTheUser)
+    // stops following its data, even when it names the range the axis already shows. Only the
+    // replot's fit is no answer, and the axis keeps following through it.
+    if (origin != RangeOrigin::Followed)
         doMoveTarget()->applyAutoscale(false);
     if (!mLink)
     {
@@ -1018,9 +1029,33 @@ void QCPAxisBase::commitRange(const QCPRange& range, bool byTheUser)
         scope.emplace();
     // Without a scope the source's rangeChanged runs inside this call, and its slot may delete us.
     const QPointer<QCPAxisBase> alive(this);
-    source->commitRange(sourceRange, byTheUser);
+    source->commitRange(sourceRange, origin);
     if (alive)
         refreshFromLink();
+}
+
+namespace qcp::detail
+{
+// The entries the paths that derive a range (the mouse, the wheel, a gesture, a fit the plottable
+// or the graph ran) take instead of the public setters: a refusal there stays silent.
+void commitRange(QCPAxisBase& axis, const QCPRange& range, QCPAxisBase::RangeOrigin origin)
+{
+    axis.commitRange(range, origin);
+}
+
+void scaleRange(QCPAxisBase& axis, double factor, double center)
+{
+    QCPRange scaled = axis.range();
+    if (!scaledRange(axis.scale(), axis.range(), factor, center, scaled))
+    {
+        qDebug() << Q_FUNC_INFO
+                 << "Center of scaling operation doesn't lie in same logarithmic sign domain "
+                    "as range:"
+                 << center;
+        return;
+    }
+    axis.commitRange(scaled, QCPAxisBase::RangeOrigin::Derived);
+}
 }
 
 /*!
