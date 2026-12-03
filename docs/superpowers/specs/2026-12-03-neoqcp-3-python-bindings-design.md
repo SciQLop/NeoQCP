@@ -68,7 +68,7 @@ The C++ API was shaped first ("NeoQCP API first", maintainer rule) and passed a 
 
 ## Constraints
 
-- PySide6 and shiboken6 pinned to one exact version, 6.12.1 (maintainer, 2026-12-03); the wheels require that version. The Qt version is PySide6's.
+- PySide6 and shiboken6 pinned to one exact version, 6.12.0 (maintainer, 2026-12-03); the wheels require that version. The Qt version is PySide6's.
 - The extension module links NeoQCP **statically**. That keeps the Windows DLL-export gap (backlog `d1`) out of the
   wheels.
 - C++23 and the GCC 14 floor stay. Shiboken parses the headers with libclang: whether it reads NeoQCP 3.0's

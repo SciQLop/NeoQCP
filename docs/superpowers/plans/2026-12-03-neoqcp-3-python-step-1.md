@@ -10,16 +10,16 @@ re-exports it and holds the thin Python layer. The build is the NeoQCP meson pro
 driven by meson-python from a root `pyproject.toml`. The shiboken build helpers come from SciQLopPlots, which already
 ships this toolchain.
 
-**Tech Stack:** C++23, Qt 6.12.1, PySide6 / shiboken6 / shiboken6-generator 6.12.1, meson + meson-python,
+**Tech Stack:** C++23, Qt 6.12.0, PySide6 / shiboken6 / shiboken6-generator 6.12.0, meson + meson-python,
 cibuildwheel, pytest + pytest-qt, numpy.
 
 **Spec:** `docs/superpowers/specs/2026-12-03-neoqcp-3-python-bindings-design.md` (step 1 of its five).
 
 ## Global Constraints
 
-- PySide6, shiboken6 and shiboken6-generator pinned to exactly `6.12.1`; the wheel requires `pyside6==6.12.1` and
-  `shiboken6==6.12.1`. Build against Qt `6.12.1` (NeoQCP uses Qt private headers, whose ABI is not kept across patch
-  releases, so the Qt the library is built with must be the one PySide6 ships).
+- PySide6, shiboken6 and shiboken6-generator pinned to exactly `6.12.0`; the wheel requires `pyside6==6.12.0` and
+  `shiboken6==6.12.0`. Build against Qt `6.12.0`, the Qt PySide6 6.12.0 ships (NeoQCP uses Qt private headers,
+  whose ABI is not kept across patch releases).
 - Distribution name `neoqcp`; import module `NeoQCP`. Class and method names exactly as in C++ (`QCustomPlot`,
   `setAxisRectGrid`, `axisRect`, `setLabel`).
 - NeoQCP is linked **statically** into the extension module.
@@ -72,9 +72,8 @@ cibuildwheel, pytest + pytest-qt, numpy.
 
 ## Coder setup (once, before Task 1)
 
-Python environment at `~/NeoQCP-3.0/.venv-py` (uv, Python 3.13 and 3.11) with `pyside6==6.12.1 shiboken6==6.12.1
-shiboken6-generator==6.12.1 meson==1.10.2 ninja meson-python numpy pytest pytest-qt`. Qt 6.12.1 under `~/Qt` with
-`aqtinstall` (gcc_64, plus `qtshadertools`). Build directory `~/NeoQCP-3.0/build-py`, set up with that venv's meson
+Python environment at `~/NeoQCP-3.0/.venv-py` (uv, Python 3.13 and 3.11) with `pyside6==6.12.0 shiboken6==6.12.0
+shiboken6-generator==6.12.0 meson==1.10.2 ninja meson-python numpy pytest pytest-qt`. Qt 6.12.0 is the image's own, in `/opt/Qt`. Build directory `~/NeoQCP-3.0/build-py`, set up with that venv's meson
 and `-Dwith_python=true -Dwith_tests=false -Dbuildtype=release`. Tests run from `/tmp` with the build directory on
 `PYTHONPATH` and `QT_QPA_PLATFORM=offscreen`, never from the repo root.
 
@@ -246,7 +245,7 @@ def test_a_refused_range_warns_and_keeps_the_range(qapp, capfd):
 **Interfaces:** consumes the package and `python/tests/`.
 
 - [ ] **Step 1: Write the workflow**, modelled on SciQLopPlots's `.github/workflows/build_wheels.yml`:
-  cibuildwheel on `ubuntu-latest`, `macos-latest` (arm64) and `windows-latest`; Qt 6.12.1 from `aqtinstall`
+  cibuildwheel on `ubuntu-latest`, `macos-latest` (arm64) and `windows-latest`; Qt 6.12.0 from `aqtinstall`
   (run aqt on Python 3.14: older Pythons misdetect the Qt `.7z` archives as zip, see the SciQLopPlots notes);
   one abi3 wheel per platform; `test-command` runs `pytest {project}/python/tests` against the installed wheel with
   `QT_QPA_PLATFORM=offscreen`; `actions/upload-artifact` keeps the wheels. Triggers: push and pull request on
