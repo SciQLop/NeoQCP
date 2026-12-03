@@ -42,20 +42,64 @@ Source of truth: `build-py/python/mjb_rejected_{classes,enums,fields,functions}.
 Intermediate NeoQCP base classes: known to shiboken so it can set up inheritance for the
 four bound classes, but not bound themselves (Task 1's slice is the four classes plus the
 QCP namespace's enums). Members declared on a rejected base are silently skipped (no log
-line) — that is how `QCPAxis::range`/`setRange` (declared on `QCPAxisBase`) disappear.
+line); the full cost is listed in the next section.
 
 | construct | location | shiboken said | declared around | blocks Task 2? |
 |---|---|---|---|---|
 | `QCPTeardown` | src/teardown.h:78 | "Generation disabled by type system" | `<rejection class="QCPTeardown"/>` | no |
 | `QCPDrawable` | src/drawable.h:95 | "Generation disabled by type system" | `<rejection class="QCPDrawable"/>` | no |
 | `QCPLayerable` | src/layer.h:324 | "Generation disabled by type system" | `<rejection class="QCPLayerable"/>` | no |
-| `QCPLayoutElement` | src/layoutelements/layout.h:41 | "Generation disabled by type system" | `<rejection class="QCPLayoutElement"/>` | no |
+| `QCPLayoutElement` | src/layout.h:41 | "Generation disabled by type system" | `<rejection class="QCPLayoutElement"/>` | no |
 | `QCPArea` | src/layoutelements/area.h:53 | "Generation disabled by type system" | `<rejection class="QCPArea"/>` | no |
 | `QCPAxisBase` | src/axis/axis-base.h:82 | "Generation disabled by type system" | `<rejection class="QCPAxisBase"/>` | **yes** — `range`/`setRange` (axis-base.h:135,178-180) are declared here and get skipped; Task 2 must un-reject or re-expose them |
 | `QCPPlottable` | src/plottables/plottable.h:109 | "Generation disabled by type system" | `<rejection class="QCPPlottable"/>` | no |
 | `QCPColorMapped` | src/plottables/plottable-colormapped.h:8 | "Generation disabled by type system" | `<rejection class="QCPColorMapped"/>` | no |
 | `QCPLine` | src/plottables/plottable-line.h:17 | "Generation disabled by type system" | `<rejection class="QCPLine"/>` | no |
 | `QCPPlottableInterface1D` | src/plottables/plottable1d.h:43 | "Generation disabled by type system" | `<rejection class="QCPPlottableInterface1D"/>` | no |
+
+### What the base-class rejections actually cost
+
+The table's `blocks Task 2?` column reads only the six Task 2 functions, but the rejections
+cost much more: a member declared on a rejected base is inherited by the bound classes yet
+never bound, so `QCPAxis`, `QCPAxisRect`, and `QCPGraph` lose the whole inherited API of
+their base chains — `visible`, `layer`, `parentPlot`, `name`, `pen`, `brush`, `selectable`,
+the 1D data accessors, and the rest — and `isinstance(x, <base>)` is impossible because the
+bases have no Python class. (`QCustomPlot`'s own chain, `QRhiWidget` → `QWidget`, is fully
+bound by PySide6 and unaffected.) Main lost calls per base, read from the headers:
+
+- **QCPLayerable** (src/layer.h:324): `visible`/`setVisible`, `layer`/`setLayer`,
+  `parentPlot`, `antialiased`/`setAntialiased`, `mouseTransparent`/`setMouseTransparent`,
+  `update()`.
+- **QCPLayoutElement** (src/layout.h:41): `layout()`, `rect()`, `outerRect`/`setOuterRect`,
+  `margins`/`setMargins`, `autoMargins`, `minimumSize`/`setMinimumSize`,
+  `maximumSize`/`setMaximumSize`, `updateLayout`.
+- **QCPArea** (src/layoutelements/area.h:53): `background`/`setBackground` (QPixmap and
+  QBrush overloads), `backgroundBrush`, `backgroundScaled`/`setBackgroundScaled`,
+  `insetLayout`, `systems`.
+- **QCPAxisBase** (src/axis/axis-base.h:82): `range`/`setRange` (+ the `range` property),
+  `selectedParts`/`setSelectedParts`, `selectableParts`/`setSelectableParts`,
+  `selected()`, `selectable()`.
+- **QCPPlottable** (src/plottables/plottable.h:109): `name`/`setName`, `pen`/`setPen`,
+  `brush`/`setBrush`, `antialiasedFill`/`setAntialiasedFill`, `antialiasedScatters`/
+  `setAntialiasedScatters`, `selectable`/`setSelectable`, `selected()`,
+  `selection`/`setSelection`, `keyAxis`/`valueAxis`, `system()`, `area()`.
+- **QCPColorMapped** (src/plottables/plottable-colormapped.h:8): `dataRange`/`setDataRange`,
+  `gradient`/`setGradient`, `rescaleDataRange`.
+- **QCPLine** (src/plottables/plottable-line.h:17): `lineStyle`/`setLineStyle`,
+  `scatterStyle`/`setScatterStyle`, `scatterSkip`/`setScatterSkip`,
+  `componentCount`/`component`.
+- **QCPPlottableInterface1D** (src/plottables/plottable1d.h:43): `dataCount()`,
+  `dataMainKey(index)`, `dataMainValue(index)`, `findBegin(sortKey)`, `findEnd(sortKey)`,
+  `sortKeyIsMainKey()`.
+- **QCPDrawable** (src/drawable.h:95): the drawing interface only (`draw`, `hitTest`,
+  `drawLegendIcon`); no user-facing calls.
+- **QCPTeardown** (src/teardown.h:78): teardown bookkeeping (`isBeingDestroyed`,
+  `isRetired`); no user-facing calls.
+
+Several of these also take or return types the generator cannot bind (QCPRange, QCPHandle,
+`qcp::HandleFor`, QCPDataSelection, ...), so some of the calls need those types even once
+the bases are bound. Task 2 un-rejects the bases as object types (controller ruling), which
+restores the inherited API and makes `isinstance(x, <base>)` work.
 
 ### Functions dropped — untranslatable parameter/return type
 
