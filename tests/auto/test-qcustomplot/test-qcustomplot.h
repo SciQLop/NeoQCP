@@ -7,7 +7,9 @@ class TestQCustomPlot : public QObject
 private slots:
   void init();
   void cleanup();
-  
+
+  void anEmptyPlotReplotsQuietly();
+
   void interface_plottables();
   void interface_items();
   void rescaleAxes_GraphVisibility();

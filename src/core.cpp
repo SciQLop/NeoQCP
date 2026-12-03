@@ -3848,6 +3848,8 @@ void QCustomPlot::replot(QCustomPlot::RefreshPriority refreshPriority)
     updateLayout();
     if (!alive)
         return;
+    // An empty plot has nothing to draw, and a zero-sized buffer is not a paint device.
+    if (!size().isEmpty())
     {
         // The whole paint is one pass: a layer, a plottable or an item removed from a draw override
         // leaves its lists at once and is reported, so every list this frame walks is a snapshot
@@ -6490,6 +6492,8 @@ QPixmap QCustomPlot::toPixmap(int width, int height, double scale)
     }
     int scaledWidth = qRound(scale * newWidth);
     int scaledHeight = qRound(scale * newHeight);
+    QCP_CHECK_OR_RETURN(scaledWidth > 0 && scaledHeight > 0,
+                        "cannot export a plot with a zero size", QPixmap());
 
     QPixmap result(scaledWidth, scaledHeight);
     result.fill(mBackgroundBrush.style() == Qt::SolidPattern

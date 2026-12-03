@@ -1,8 +1,20 @@
+#include <QDir>
 #include <QSignalSpy>
 #include <QTest>
+#include <QtDebug>
 #include <QtTest/qtestspontaneevent.h>
 #include "test-qcustomplot.h"
+#include "../misuse-recorder.h"
 #include "../retire-helper.h"
+
+namespace
+{
+QStringList gMessages;
+void collectMessage(QtMsgType, const QMessageLogContext&, const QString& message)
+{
+    gMessages << message;
+}
+} // namespace
 
 void TestQCustomPlot::init()
 {
@@ -14,6 +26,41 @@ void TestQCustomPlot::init()
 void TestQCustomPlot::cleanup()
 {
   delete mPlot;
+}
+
+void TestQCustomPlot::anEmptyPlotReplotsQuietly()
+{
+    test_misuse::Scoped scoped;
+    gMessages.clear();
+    const QtMessageHandler previous = qInstallMessageHandler(collectMessage);
+
+    QCustomPlot plot;
+    plot.resize(640, 480);
+    QCPGraph* graph = plot.axisRect()->add<QCPGraph>();
+    graph->setData(QVector<double> { 0.0, 1.0, 2.0 }, QVector<double> { 0.0, 1.0, 0.0 });
+    plot.replot();
+    const QImage before = plot.toPixmap(640, 480).toImage();
+    QVERIFY(!before.isNull());
+
+    // A replot at an empty size draws nothing and says nothing.
+    gMessages.clear(); // the offscreen platform's one-time QRhi notice is not the plot's business
+    plot.resize(0, 0);
+    plot.replot();
+    QVERIFY2(gMessages.isEmpty(), qPrintable(gMessages.join(QLatin1Char('\n'))));
+
+    // An export at an empty size refuses once, without a Qt warning.
+    const bool saved = plot.savePng(QDir::tempPath() + "/neoqcp-empty-export.png");
+    qInstallMessageHandler(previous);
+    QVERIFY(!saved);
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QVERIFY2(gMessages.isEmpty(), qPrintable(gMessages.join(QLatin1Char('\n'))));
+    QFile::remove(QDir::tempPath() + "/neoqcp-empty-export.png");
+
+    // A real size again draws what it drew before.
+    plot.resize(640, 480);
+    plot.replot();
+    const QImage after = plot.toPixmap(640, 480).toImage();
+    QCOMPARE(after, before);
 }
 
 void TestQCustomPlot::interface_plottables()
