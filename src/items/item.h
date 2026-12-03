@@ -278,7 +278,6 @@ private:
     friend class QCPAxisRect;
     friend class QCPLayer;
     friend class QCPItemAnchor; // detaches its children by the raw link, while the item tears down
-    friend class QCPItemPosition; // resolves a parent anchor by the raw link
     friend class QCustomPlot; // cuts the anchor links of an item it removes
     friend class QCPItemPositionOps; // builds the anchor handle of the parent anchor
     friend QCPDrawnView qcpDrawnViewOf(const QCPItem& item, QRect clip);
