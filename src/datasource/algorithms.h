@@ -265,6 +265,8 @@ QCPRange valueRange(const KC& keys, const VC& values, bool& foundRange,
     for (int i = i0; i < i1; ++i)
     {
         double v = static_cast<double>(values[i]);
+        // A fit must not stretch to a non-finite value, the way it must not stretch to a NaN.
+        if (!std::isfinite(v)) continue;
         if (sd == QCP::sdPositive && v <= 0) continue;
         if (sd == QCP::sdNegative && v >= 0) continue;
         if (v < lower) lower = v;

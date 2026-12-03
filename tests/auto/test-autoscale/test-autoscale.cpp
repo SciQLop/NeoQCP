@@ -9,7 +9,9 @@
 #include "polar/polargraph.h"
 #include "polar/radialaxis.h"
 
+#include <cmath>
 #include <functional>
+#include <limits>
 #include <vector>
 
 namespace
@@ -581,4 +583,33 @@ void TestAutoscale::aPolarRescaleSkipsHiddenGraphs()
 
     area->rescale();
     verifyRange(area->radialAxis()->range(), 0.0, 1.0);
+}
+
+void TestAutoscale::anInfiniteValueIsSkippedByTheFit()
+{
+    // y = sign / (x - 5) on x = 0..10: x = 5 is +inf (or -inf), the rest is finite -1..1. One
+    // point is NaN as well, as the fit already skips it.
+    const auto fit = [](double sign)
+    {
+        QCustomPlot plot;
+        prepare(plot);
+        QCPGraph* graph = plot.addGraph();
+        std::vector<double> keys, values;
+        for (int x = 0; x <= 10; ++x)
+        {
+            keys.push_back(double(x));
+            values.push_back(sign / (x - 5));
+        }
+        keys.push_back(7.0);
+        values.push_back(std::numeric_limits<double>::quiet_NaN());
+        graph->setData(keys, values);
+        plot.replot();
+
+        const QCPRange y = plot.yAxis->range();
+        QVERIFY2(std::isfinite(y.lower) && std::isfinite(y.upper),
+                 "the fit took an infinite bound: the non-finite value must be skipped, as NaN is");
+        QVERIFY2(y.lower <= -1.0 && y.upper >= 1.0, "the finite values are out of view");
+    };
+    fit(1.0);
+    fit(-1.0);
 }

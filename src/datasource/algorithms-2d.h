@@ -52,7 +52,7 @@ QCPRange zRange(const ZC& z, int ySize, bool& found, int xBegin = 0, int xEnd = 
         for (int j = 0; j < ySize; ++j)
         {
             double v = static_cast<double>(z[i * ySize + j]);
-            if (std::isnan(v))
+            if (!std::isfinite(v))
                 continue;
             if (v < minVal) minVal = v;
             if (v > maxVal) maxVal = v;

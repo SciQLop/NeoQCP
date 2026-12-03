@@ -35,4 +35,5 @@ private slots:
     void setAutoscaleBackOnFitsTheNextReplot();
     void aHiddenPlottableDoesNotStretchTheAxis();
     void hidingAPlottableDoesNotRefit();
+    void anInfiniteValueIsSkippedByTheFit();
 };
