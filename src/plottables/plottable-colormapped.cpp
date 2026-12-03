@@ -2,6 +2,7 @@
 #include <QPointer>
 #include <core.h>
 #include <layoutelements/layoutelement-colorscale.h>
+#include <misuse.h>
 
 QCPColorMapped::QCPColorMapped(bool transparentNan, QCP::Capabilities required)
         : QCPPlottable(required)
@@ -26,7 +27,15 @@ QCPColorMapped::~QCPColorMapped()
 void QCPColorMapped::setDataRange(const QCPRange& dataRange)
 {
     if (!QCPRange::validRange(dataRange))
+    {
+        const QByteArray message = QStringLiteral("the range (%1, %2) is outside the bounds the "
+                                                   "colour map can show")
+                                      .arg(QString::number(dataRange.lower, 'g', 10),
+                                           QString::number(dataRange.upper, 'g', 10))
+                                      .toUtf8();
+        qcp::reportMisuse(Q_FUNC_INFO, message.constData());
         return;
+    }
     mDataRangeChosen = true;
     if (!mColorScale)
     {

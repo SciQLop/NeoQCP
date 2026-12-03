@@ -562,3 +562,75 @@ void TestColorScale::aPlotlessScaleJoinsAnInsetQuietly()
     QCOMPARE(bar->layer(), mPlot->axisRect()->insetLayout()->layer());
     mPlot->replot();
 }
+
+// A map whose data lies past the bound the bar can show: the fits must not tell the program off,
+// and the bar and its axis must still agree on the range they had.
+void TestColorScale::aColourFitPastTheBoundIsSilent()
+{
+    const test_misuse::Scoped recorder;
+    auto* map = mapWithRange(mPlot->xAxis, mPlot->yAxis, 1e299, 1e300);
+    QVERIFY2(!QCPRange::validRange(QCPRange(1e299, 1e300)),
+             "the fitted range must lie past the bound");
+    const auto scale = mPlot->axisRect()->colorScale();
+    QVERIFY(scale);
+    const QCPRange before = scale->dataRange();
+
+    scale->rescaleDataRange(true);
+    map->rescaleDataRange(true);
+    mPlot->replot();
+
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+    QCOMPARE(scale->dataRange().lower, before.lower);
+    QCOMPARE(scale->dataRange().upper, before.upper);
+    QCOMPARE(scale->axis()->range().lower, scale->dataRange().lower);
+    QCOMPARE(scale->axis()->range().upper, scale->dataRange().upper);
+}
+
+// The program asked the bar for a range it cannot show: it is reported once, and the bar and its
+// axis keep the range they had, still agreeing with each other.
+void TestColorScale::aRefusedColourRangeChangesNothing()
+{
+    const test_misuse::Scoped recorder;
+    const auto scale = mPlot->axisRect()->colorScale();
+    QVERIFY(scale);
+    const QCPRange before = scale->dataRange();
+
+    scale->setDataRange(QCPRange(1e300, 1e301));
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QVERIFY2(test_misuse::calls[0].what.find("1e+300") != std::string::npos,
+             "the refusal names the range it refused");
+    QCOMPARE(scale->dataRange().lower, before.lower);
+    QCOMPARE(scale->dataRange().upper, before.upper);
+    QCOMPARE(scale->axis()->range().lower, before.lower);
+    QCOMPARE(scale->axis()->range().upper, before.upper);
+}
+
+// The program asked the map for a range it cannot show: it is reported once, with or without a
+// scale, and the map keeps the range it had.
+void TestColorScale::aColourMapRefusesTheRangeItCannotShow()
+{
+    auto* map = mapWithRange(mPlot->xAxis, mPlot->yAxis, 0, 1);
+    const QCPRange before = map->dataRange();
+
+    {
+        const test_misuse::Scoped recorder;
+        map->setDataRange(QCPRange(1e300, 1e301));
+        QCOMPARE(test_misuse::calls.size(), size_t(1));
+        QVERIFY2(test_misuse::calls[0].what.find("1e+300") != std::string::npos,
+                 "the refusal names the range it refused");
+        QCOMPARE(map->dataRange().lower, before.lower);
+        QCOMPARE(map->dataRange().upper, before.upper);
+    }
+
+    map->setColorScale(nullptr);
+    {
+        const test_misuse::Scoped recorder;
+        map->setDataRange(QCPRange(1e300, 1e301));
+        QCOMPARE(test_misuse::calls.size(), size_t(1));
+        QVERIFY2(test_misuse::calls[0].what.find("1e+300") != std::string::npos,
+                 "the refusal names the range it refused");
+        QCOMPARE(map->dataRange().lower, before.lower);
+        QCOMPARE(map->dataRange().upper, before.upper);
+    }
+}

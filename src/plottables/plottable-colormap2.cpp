@@ -492,6 +492,6 @@ void QCPColorMap2::rescaleDataRange(bool recalc)
 {
     bool found = false;
     const QCPRange range = colorDataBounds(found, recalc);
-    if (found && range.lower < range.upper)
+    if (found && QCPRange::validRange(range))
         setDataRange(range);
 }

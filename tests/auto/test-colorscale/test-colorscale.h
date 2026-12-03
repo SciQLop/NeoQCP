@@ -55,6 +55,16 @@ private slots:
     // The bar must not share the data layer, or a pan repaints that layer instead of shifting it.
     void theScaleIsNotOnTheDataLayer();
 
+    // A fit of the bar's range that lies past what it can show is refused quietly: the fit is the
+    // library's choice, not the program's.
+    void aColourFitPastTheBoundIsSilent();
+    // A range the program asks the bar for that it cannot show is reported once, and nothing
+    // changes.
+    void aRefusedColourRangeChangesNothing();
+    // A range the program asks the map for that it cannot show is reported once, with or without
+    // a scale, and nothing changes.
+    void aColourMapRefusesTheRangeItCannotShow();
+
 private:
     QCustomPlot* mPlot = nullptr;
 };

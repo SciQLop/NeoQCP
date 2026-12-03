@@ -953,7 +953,9 @@ void QCPColorMap::rescaleDataRange(bool recalculateDataBounds)
 {
     if (recalculateDataBounds)
         mMapData->recalculateDataBounds();
-    setDataRange(mMapData->dataBounds());
+    const QCPRange bounds = mMapData->dataBounds();
+    if (QCPRange::validRange(bounds))
+        setDataRange(bounds);
 }
 
 /*!

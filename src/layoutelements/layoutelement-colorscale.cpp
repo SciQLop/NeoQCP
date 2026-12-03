@@ -378,6 +378,16 @@ void QCPColorScale::setType(QCPAxis::AxisType type)
 */
 void QCPColorScale::setDataRange(const QCPRange& dataRange)
 {
+    if (!QCPRange::validRange(dataRange))
+    {
+        const QByteArray message = QStringLiteral("the range (%1, %2) is outside the bounds the "
+                                                   "colour scale can show")
+                                      .arg(QString::number(dataRange.lower, 'g', 10),
+                                           QString::number(dataRange.upper, 'g', 10))
+                                      .toUtf8();
+        qcp::reportMisuse(Q_FUNC_INFO, message.constData());
+        return;
+    }
     if (mDataRange.lower != dataRange.lower || mDataRange.upper != dataRange.upper)
     {
         const QCPEmissionScope scope;
@@ -652,7 +662,10 @@ void QCPColorScale::rescaleDataRange(bool onlyVisibleMaps)
                 newRange.upper = center + mDataRange.size() / 2.0;
             }
         }
-        setDataRange(newRange);
+        // The fit is the library's call, so its refusal stays silent: a range the axis cannot
+        // show changes nothing, and an accepted one echoes back through the axis' rangeChanged.
+        if (mColorAxis)
+            qcp::detail::commitRange(*mColorAxis.get(), newRange, QCPAxisBase::RangeOrigin::Derived);
     }
 }
 
