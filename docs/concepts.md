@@ -249,7 +249,7 @@ Use `rpQueuedReplot` in code that may run many times per event: slots connected 
 The plot replots by itself on resize, and when the user drags, zooms or selects.
 It emits `beforeReplot()`, `afterLayout()` and `afterReplot()` around each replot.
 
-A slot may remove any object of the plot: the object leaves the plot before the slot returns, and is freed when the event loop gets to it. The plot itself is not removed but deleted, preferably with `deleteLater()`.
+A slot may remove any object of the plot: the object leaves the plot before the slot returns, and is freed when the event loop gets to it. The plot itself is not removed but deleted, preferably with `deleteLater()`. That is for a plot made with `new` or owned by a parent widget. A plot on the stack dies with its scope; it must not be deleted from a slot at all.
 So a slot reached from a signal may remove that signal's sender, and asking a second time is quiet.
 A `delete` from a slot stays Qt's business — Qt's rule there is `deleteLater()` — and the object leaves the plot on its way out, without an announcement; a plain `delete` made while an operation is open is reported as misuse.
 The one exception is code that runs inside a paint, layout or mapping virtual: `draw()`, `drawLegendIcon()`, a ticker, a label renderer, an axis link's `forward()` or `inverse()`.

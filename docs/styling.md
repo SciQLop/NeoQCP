@@ -200,6 +200,9 @@ An `EndingStyle` converts to a `QCPLineEnding` on its own, so `axis->setUpperEnd
 
 The legend is a layout element inside the axis rect, in the top right corner by default.
 
+Every plottable a plot takes in joins its default legend, while `autoAddPlottableToLegend()` stays true.
+A helper plottable that must stay out of the legend keeps its row out with `setWantsLegend(false)`.
+
 ```{literalinclude} snippets/styling.cpp
 :start-after: // [styling_legend]
 :end-before: // [/styling_legend]

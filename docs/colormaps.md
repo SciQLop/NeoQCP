@@ -176,6 +176,7 @@ Binning runs on a worker thread.
 Right after `setData()` there are no counts yet, so `rescaleDataRange()` has nothing to read.
 That is why the example connects it to the pipeline's `finished` signal.
 If you know the range in advance, `setDataRange()` works at any time.
+The `finished` signal is delivered by the event loop, so a program that saves a picture without running the loop never sees it. Such a program sets the range itself with `setDataRange()`, or runs the binning in step with itself: `setPipelineScheduler(nullptr)` keeps the transform on the calling thread, so the counts are there when `setData()` returns.
 
 A 2D histogram draws contour lines too, with the same functions as `QCPColorMap2`: `setContourLevels()`, `setAutoContourLevels()`, `setContourPen()` and `setContourLabelEnabled()`.
 The levels apply to the values shown. With column normalization those are the column fractions, not the counts.
@@ -195,6 +196,7 @@ With column normalization, a column without points shows as zero. It does not co
 
 Every axis rect owns one <a href="api/classQCPColorScale.html">QCPColorScale</a>, reached with `axisRect()->colorScale()`.
 It is shown while something colours through it, in the rect's right margin by default.
+To hide the bar, detach what colours through it: `setColorScale(nullptr)` on each map. The rect takes the bar's space back, and shows it again once a map colours through it.
 The bar sits 8 px away from the data: `axisRect()->setColorScaleGap(4_px)` closes it up and
 `setColorScaleGap(0_px)` puts the bar flush against the axes, the way 2.x drew it.
 The rect's margin grows by the gap, so the data area shrinks by as much.

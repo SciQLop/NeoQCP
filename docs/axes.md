@@ -121,6 +121,7 @@ The default is 5 % per side, so a marker or a lollipop disc sitting on an extrem
 
 `setScale(QCPScale::log())` makes the axis logarithmic.
 A log axis cannot reach or cross zero. When asked for a range that does, the axis keeps the wider side of zero and replaces zero with a small value.
+A point is the same: a value at or below zero is stored in the plottable, but the axis cannot place it. `coordToPixel` puts it 200 pixels outside the rect, so every such value lands at the same single pixel, outside the plot.
 
 A log axis brings a `QCPAxisTickerLog` with it: `setScale()` installs the ticker of its
 scale, so the log ticks above are the axis' own. The example sets one explicitly anyway,
@@ -238,7 +239,7 @@ An axis rect can hold any number of axes on each side.
 - Pass the axes to the handle: `plot->add<QCPGraph>().setAxes(keyAxis, valueAxis)`.
 - An added axis shows its grid. With several value axes, keep only one grid, as above.
 - Colour each axis like its graph, so the reader knows which goes with which.
-- `axisRect()->axis(QCPAxis::atLeft, 1)` finds an axis again by side and index. `removeAxis()` deletes one.
+- `axisRect()->axis(QCPAxis::atLeft, 1)` finds an axis again by side and index. `removeAxis()` deletes one. Removing an axis leaves the plottables that mapped through it in the plot without a coordinate system: they are not drawn and report it once, until given a system again with `setSystem()`. Removing the rect afterwards does not remove them, since they are no longer in it.
 
 For a second plot, rather than a second axis, add a second axis rect. {doc}`layout` shows how.
 

@@ -302,6 +302,9 @@ The inner rect holds the main content.
 The margins hold what goes around it, or nothing.
 An axis rect draws data in its inner rect and puts the axes, tick labels and axis labels in its margins.
 
+Until the first `replot()` the layout has not run, so the inner rect — and every size computed from it — is 0×0.
+Place pixel-based items after a replot, or anchor them in plot coordinates.
+
 ### Margins
 
 An element can compute its own margins.
@@ -330,6 +333,9 @@ To give a plot fixed margins, for example to line it up with something outside t
 A grid first gives each row and column its minimum size.
 Then it shares what is left by stretch factor, without going over any maximum.
 If the widget is too small for all the minimum sizes, the minimums are ignored and everything shrinks in proportion.
+
+A stretch factor must be positive: a factor of 0 or below is refused with a warning, and the previous factor stays (the list form replaces it with 1).
+To give a row or column a fixed size, set its minimum and maximum size equal, or leave it at its minimum with a tiny stretch factor.
 
 Inside a cell, an element gets the whole cell.
 A maximum size limits the row or column it is in, not just the element.

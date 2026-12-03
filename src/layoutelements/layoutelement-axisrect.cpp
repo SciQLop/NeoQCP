@@ -816,6 +816,11 @@ QList<qcp::HandleFor<QCPAxis>> QCPAxisRect::addAxes(QCPAxis::AxisTypes types)
   gone from the rect, its handle reads GoingAway, and \ref QObject::destroyed fires when the event
   loop frees it.
 
+  The plottables that mapped through the axis keep their place in the plot, but lose their
+  coordinate system: they are not drawn and report it once, until given a system again with
+  \ref QCPPlottable::setSystem. Removing the rect afterwards does not remove them: they are no
+  longer in it.
+
   \see addAxis, takeAxis
 */
 void QCPAxisRect::removeAxis(const QCPHandle<QCPAxis>& axis)
