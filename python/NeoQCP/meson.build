@@ -1,0 +1,37 @@
+# The shiboken-generated bindings, compiled into the NeoQCP extension module.
+#
+# The link flags are computed here so their rpath entries are relative to this target's
+# build dir (<build>/python/NeoQCP/), where the .so actually lives: the dynamic linker
+# resolves relative RUNPATH entries from the loaded library's own directory.
+shiboken_link_flags = run_command(python3, shiboken_helper,
+    '--build-dir', meson.current_build_dir(),
+    '--libs', modules_arg).stdout().strip('\n').split(';')
+shiboken_dep = declare_dependency(compile_args: shiboken_build_flags,
+                                  link_args: shiboken_link_flags)
+
+# Build-tree package: copy __init__.py into this target's build dir so that
+# <build>/python/NeoQCP/ is an importable package next to the extension module
+# (the wheel's copy is handled by install_sources in the parent directory).
+configure_file(input: '__init__.py', output: '__init__.py', copy: true)
+
+neoqcp_bindings = python3.extension_module('NeoQCPBindings',
+    shiboken_generator_out,
+    dependencies: [python3_dep, shiboken_dep, qtdeps, NeoQCP_dep],
+    # Only PyInit_NeoQCPBindings may be exported; abi3audit fails a wheel on
+    # shiboken's exported "Python*" converter functions.
+    gnu_symbol_visibility: 'inlineshidden',
+    limited_api: py_limited_api,
+    subdir: 'NeoQCP',
+    install: true,
+    # The generated files include their own headers per TU; a unity chunk duplicates
+    # their definitions.
+    override_options: ['unity=off'],
+    # shiboken calls PySide::Signal::registerSignals in every wrapper of a QObject-derived
+    # class but emits '#include <pysidesignal.h>' in only one of them, so force-include it
+    # per TU (the header guard makes the duplication harmless).
+    cpp_args: ['-include', 'pysidesignal.h'],
+    # extra_files track the generator script (and __init__.py) so the module
+    # relinks when they change; they are not themselves copied (that is the
+    # configure_file above and, for the wheel, install_sources).
+    extra_files: [files('__init__.py'),
+                  meson.current_source_dir() / '..' / 'NeoQCPBindings' / 'helper_scripts' / 'shiboken-gen.py'])

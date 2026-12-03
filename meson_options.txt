@@ -4,4 +4,5 @@ option('with_examples', type : 'boolean', value : false , description : 'Enable 
 option('with_tests', type : 'boolean', value : true , description : 'Enable tests')
 option('with_third_party_tests', type : 'boolean', value : false, description : 'Build the Eigen/xtensor/mdspan adapter tests (downloads them)')
 option('with_latex', type : 'boolean', value : true , description : 'Typeset $...$ spans in axis labels via JKQTMathText')
+option('with_python', type : 'boolean', value : false , description : 'Build the Python bindings (shiboken6/PySide6)')
 option('zone_stats', type : 'boolean', value : false, description : 'Per-zone time and call counts, dumped at exit to $NEOQCP_ZONE_STATS (development)')

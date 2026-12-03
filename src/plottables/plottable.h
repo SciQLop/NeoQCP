@@ -299,7 +299,7 @@ public:
 
     // non-property methods:
     void coordsToPixels(double key, double value, double& x, double& y) const;
-    [[nodiscard]] const QPointF coordsToPixels(double key, double value) const;
+    [[nodiscard]] QPointF coordsToPixels(double key, double value) const;
     void pixelsToCoords(double x, double y, double& key, double& value) const;
     void pixelsToCoords(const QPointF& pixelPos, double& key, double& value) const;
     void rescaleAxes(bool onlyEnlarge = false) const;

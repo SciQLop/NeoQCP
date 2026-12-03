@@ -132,7 +132,7 @@ public:
     // getters:
     [[nodiscard]] const QCPScale& scale() const { return mScale; }
 
-    [[nodiscard]] const QCPRange range() const { return mRange; }
+    [[nodiscard]] QCPRange range() const { return mRange; }
 
     [[nodiscard]] bool rangeReversed() const { return mRangeReversed; }
 

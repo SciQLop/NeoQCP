@@ -1297,7 +1297,7 @@ void QCPPlottable::coordsToPixels(double key, double value, double& x, double& y
 
   Transforms the given \a key and \a value to pixel coordinates and returns them in a QPointF.
 */
-const QPointF QCPPlottable::coordsToPixels(double key, double value) const
+QPointF QCPPlottable::coordsToPixels(double key, double value) const
 {
     QCPAxis* keyAxis = keyAxisRaw();
     QCPAxis* valueAxis = valueAxisRaw();

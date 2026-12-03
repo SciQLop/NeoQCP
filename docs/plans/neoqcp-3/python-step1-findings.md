@@ -1,0 +1,252 @@
+# Python bindings, step 1 — findings
+
+Task 1: the package skeleton (`NeoQCP` importing `QCustomPlot`, `QCPAxisRect`, `QCPAxis`,
+`QCPGraph`, and the `QCP` namespace's enums). Built on Coder, Qt 6.12.0,
+pyside6==shiboken6==shiboken6-generator==6.12.0, Python 3.13.
+
+## Python floor: 3.12, not 3.11
+
+The brief's floor is 3.11 with abi3. The pinned `pyside6==6.12.0` makes 3.11 abort the
+interpreter: PySide6 6.12.0 drops one reference to `None`/`True`/`False` on some calls
+(at least `Signal.emit`), corrupting their refcount. On 3.12+ the singletons are immortal
+so it is harmless; on 3.10/3.11 it aborts. This is PYSIDE-3474; SciQLopPlots hit the same
+and pins its floor to 3.12 with a comment citing it. Upstream issues: samovar-lite #2
+(minimal `getrefcount` repro: 100 emits → −100 on 6.12.0, 0 on 6.11.2) and f1-race-replay
+#364.
+
+Per the dispatch, the floor drops to the lowest that works when the generator forbids it:
+`requires-python = ">=3.12, <3.15"`, `py_limited_api = '3.12'`
+(`-DPy_LIMITED_API=0x030C0000`).
+
+Reproduction (`.venv-py-311`, Python 3.11.18, pyside6==6.12.0; script: a `QObject` with a
+signal, 100 emits, then an infinite emit loop):
+
+```
+refcount(None) after 100 emits: 0 (expected 0 on a healthy build)
+Fatal Python error: bool_dealloc: deallocating True or False: bug likely caused by a
+refcount error in a C extension
+Python runtime state: initialized
+Current thread 0x00007f... (most recent call last):
+  File "/tmp/py311_demo.py", line 17 in <module>
+Extension modules: shiboken6.Shiboken, PySide6.QtCore (total: 2)
+```
+
+## Shiboken rejections (the libclang probe)
+
+Every parse error or rejected function over `bindings.h`, and how it was declared around.
+Source of truth: `build-py/python/mjb_rejected_{classes,enums,fields,functions}.log` and
+`mjb_shiboken.log` (shiboken's warnings).
+
+### Declared around with `<rejection class="..."/>` in `typesystem.xml`
+
+Intermediate NeoQCP base classes: known to shiboken so it can set up inheritance for the
+four bound classes, but not bound themselves (Task 1's slice is the four classes plus the
+QCP namespace's enums). Members declared on a rejected base are silently skipped (no log
+line) — that is how `QCPAxis::range`/`setRange` (declared on `QCPAxisBase`) disappear.
+
+| construct | location | shiboken said | declared around | blocks Task 2? |
+|---|---|---|---|---|
+| `QCPTeardown` | src/teardown.h:78 | "Generation disabled by type system" | `<rejection class="QCPTeardown"/>` | no |
+| `QCPDrawable` | src/drawable.h:95 | "Generation disabled by type system" | `<rejection class="QCPDrawable"/>` | no |
+| `QCPLayerable` | src/layer.h:324 | "Generation disabled by type system" | `<rejection class="QCPLayerable"/>` | no |
+| `QCPLayoutElement` | src/layoutelements/layout.h:41 | "Generation disabled by type system" | `<rejection class="QCPLayoutElement"/>` | no |
+| `QCPArea` | src/layoutelements/area.h:53 | "Generation disabled by type system" | `<rejection class="QCPArea"/>` | no |
+| `QCPAxisBase` | src/axis/axis-base.h:82 | "Generation disabled by type system" | `<rejection class="QCPAxisBase"/>` | **yes** — `range`/`setRange` (axis-base.h:135,178-180) are declared here and get skipped; Task 2 must un-reject or re-expose them |
+| `QCPPlottable` | src/plottables/plottable.h:109 | "Generation disabled by type system" | `<rejection class="QCPPlottable"/>` | no |
+| `QCPColorMapped` | src/plottables/plottable-colormapped.h:8 | "Generation disabled by type system" | `<rejection class="QCPColorMapped"/>` | no |
+| `QCPLine` | src/plottables/plottable-line.h:17 | "Generation disabled by type system" | `<rejection class="QCPLine"/>` | no |
+| `QCPPlottableInterface1D` | src/plottables/plottable1d.h:43 | "Generation disabled by type system" | `<rejection class="QCPPlottableInterface1D"/>` | no |
+
+### Functions dropped — untranslatable parameter/return type
+
+Shiboken's wording (mjb_rejected_functions.log): `unmatched type '<T>' in parameter #N:
+Unable to translate type "<T>": Cannot find type entry for "<T>"` (or `unmatched return
+type ...`). The "declared around" for all of these is: none — the type is outside Task 1's
+slice, the function is dropped.
+
+| construct | location | missing type | blocks Task 2? |
+|---|---|---|---|
+| `QCustomPlot::axisRect(int) const` | core.h:559 | `QCPAxisRectOps<QCPAxisRect>` (= `qcp::HandleFor<QCPAxisRect>`) | **yes** |
+| `QCustomPlot::axisRect(int,int) const` | core.h:562 | `QCPAxisRectOps<QCPAxisRect>` | **yes** |
+| `QCustomPlot::axisRectAt(const QPointF&) const` | core.h | `QCPAxisRectOps<QCPAxisRect>` | no |
+| `QCustomPlot::axisRects() const` | core.h | `QList<QCPAxisRectOps<QCPAxisRect>>` | no |
+| `QCPAxis::axisRect() const` | axis.h | `QCPAxisRectOps<QCPAxisRect>` | **yes** (Task 2's `axisRect`) |
+| `QCPAxis::setRange(const QCPRange&)` / `setRange(double,double)` / `setRange(double,double,Qt::AlignmentFlag)` | axis-base.h:178-180 | `QCPRange` (also: declared on rejected `QCPAxisBase`) | **yes** |
+| `QCPAxis::range() const` + `Q_PROPERTY(range ...)` | axis-base.h:135, 87 | `QCPRange` (also: rejected base) | **yes** |
+| `QCPAxis::QCPAxis(QCPAxisRect*, QCPAxis::AxisType)` | axis.h | `QCPAxis::AxisType` | no |
+| `QCPAxis::rangeDidChange(const QCPRange&)` | axis.h | `QCPRange` | no |
+| `QCPAxis::axisType` / `orientation(AxisType)` | axis.h:250 | `QCPAxis::AxisType` | no |
+| `QCPAxis::setTickLabelSide` / `tickLabelSideChanged` / property `tickLabelSide` | axis.h:270 | `QCPAxis::LabelSide` | no |
+| `QCPAxis::setLowerEnding` / `setUpperEnding` / `lowerEndingChanged` / `upperEndingChanged` / properties `lowerEnding`/`upperEnding` | axis.h | `QCPLineEnding` | no |
+| `QCPAxis::setLabelRenderer` / `labelRendererChanged` / property `labelRenderer` | axis.h | `QCPLabelRenderer` | no |
+| `QCPAxis::setScaleRatio` | axis.h | `QCPHandle<QCPAxis>` | no |
+| `QCPAxis::scaleWillChange` | axis.h | `QCPScale` | no |
+| `QCPAxis::applyDefaultAntialiasingHint` / `draw` | axis.h | `QCPPainter` | no |
+| `QCPAxisRect::axesRaw` / `axisCount` / `updateAxesOffset` | axisrect | `QCPAxis::AxisType(s)` | no |
+| `QCPAxisRect::colorScaleGapChanged` / `setColorScaleGap` / property `colorScaleGap` | axisrect | `QCP::PixelLength` | no |
+| `QCPAxisRect::decorationLeft` / `forgetParentPlot` | axisrect | `QCPLayerable` / `QCPLayoutElement` | no |
+| `QCPAxisRect::placeBelowTheLowerLine` | axisrect | `QCPFillBetween` | no |
+| `QCPAxisRect::refuseRangeAxes` / `removeAxis` / `setRangeDragAxes` (×3) / `setRangeZoomAxes` (×3) / `zoom` / `rangeAxes` / `rangeDragAxes` / `rangeDragAxis` / `rangeZoomAxes` / `rangeZoomAxis` | axisrect | `QCPHandle<QCPAxis>` / `QCPAxisOps<QCPAxis>` | no |
+| `QCPAxisRect::setTitle` | axisrect | `QCPTextStyle` | no |
+| `QCPAxisRect::updateLayout` | axisrect | `QCPLayoutElement::UpdatePhase` | no |
+| `QCPGraph::addData(double, std::span<const double>)` | plottable-graph.h | `std::span` | no |
+| `QCPGraph::applySourceNow` | plottable-graph.h | `std::shared_ptr<QCPMultiDataSource>` | no |
+| `QCPGraph::assignSelection` / `selectTestRect` | plottable-graph.h | `QCPDataSelection` | no |
+| `QCPGraph::bakeL1Transform` / `doSetPipelineScheduler` / `doSetSystemRaw` | plottable-graph.h | (internal pipeline types) | no |
+| `QCPGraph::doAddToLegend` / `doRemoveFromLegend` | plottable-graph.h | `QCPLegend` | no |
+| `QCPGraph::draw` / `drawInDataSpace` / `drawLegendIcon` | plottable-graph.h | `QCPDrawContext` | no |
+| `QCPGraph::drawComponentLegendIcon` / `drawEmptyLegendIcon` / `drawLegendGlyph` | plottable-graph.h | `QCPPainter` | no |
+| `QCPGraph::editOwnedSource` | plottable-graph.h | `std::function<...>` | no |
+| `QCPGraph::effectiveFillBrush` / `errorBarPen` / `errorBarsDrawable` / `fillDrawable` / `fillRunBrush` | plottable-graph.h | `QCPGraph::Fill` | no |
+| `QCPGraph::errorBarsFitInView` | plottable-graph.h | `std::span<const qcp::errorbars::Bar>` | no |
+| `QCPGraph::lineIndices` | plottable-graph.h | `QCPLine::LineStyle` | no |
+| `QCPGraph::coordsToPixels(double,double)` + the `(double,double,double&,double&)` overload set | plottable.h:301-302 | the reference out-arg overload makes shiboken drop the whole set ("no user provided way to handle ... 'double *'") | no |
+| `QCustomPlot::selectionRect` property | core.h | `QCPSelectionRect` | no |
+| `QCustomPlot::theme` property | core.h | `QCPTheme` | no |
+| `QCustomPlot::currentLayer` property | core.h | `QCPLayer` | no |
+
+### Functions dropped — pointer out-arguments
+
+mjb_shiboken.log, verbatim (build8.log:54-56):
+
+```
+plottable-graph.h:351: There's no user provided way (conversion rule, argument removal,
+custom code, etc) to handle the primitive type 'bool *' of argument 1 in function
+'QCPGraph::deselectEvent(bool *selectionStateChanged)'.
+plottable-graph.h:344: ... 'bool *' of argument 4 in function
+'QCPGraph::selectEvent(QMouseEvent *event, bool additive, const QVariant &details,
+bool *selectionStateChanged)'.
+plottable-graph.h:275: ... 'QVariant *' of argument 3 in function
+'QCPGraph::selectTest(const QPointF &pos, bool onlySelectable, QVariant *details) const'.
+```
+
+Declared around: none (no conversion rule in Task 1's slice). Blocks Task 2: no.
+
+### Functions dropped — generator rules (no log-line detail beyond the rule)
+
+mjb_rejected_functions.log, "Generation disabled by type system":
+
+| construct | rule | blocks Task 2? |
+|---|---|---|
+| `QCPGraph::setData(std::initializer_list<double>, std::initializer_list<double>, bool)` | PySide rule `^std::initializer_list<.*$` | no |
+| `QCustomPlot::detach(QCPItem*, bool)` / `detach(QCPPlottable*, bool)` | Qt rule `^detach$` | no |
+| `QCustomPlot::tr(...)` overloads | Qt rule `^tr$` | no |
+
+### Argument stripped (function kept, narrowed)
+
+mjb_shiboken.log:245, verbatim:
+
+```
+src/core.h:557: Stripping argument #3 of
+void QCustomPlot::setAxisRectGrid(int,int,const QCPAxisRectGridOptions&) due to unmatched
+type "const QCPAxisRectGridOptions&" with default expression "{ }": Unable to translate
+type "const QCPAxisRectGridOptions&": Cannot find type entry for "QCPAxisRectGridOptions".
+```
+
+`setAxisRectGrid` is therefore bound as `setAxisRectGrid(int rows, int columns)`; the
+C++ default `{}` applies. **Blocks Task 2 (partially):** the function is usable, but the
+`options` argument cannot be passed until `QCPAxisRectGridOptions` gets a value-type
+entry (its designated-initialiser default is what makes the argument untranslatable).
+
+### Dropped enums (no type entry)
+
+mjb_rejected_enums.log, "Not in type system":
+
+| construct | location |
+|---|---|
+| `QCPAxis::AxisType` | src/axis/axis.h:250 |
+| `QCPAxis::LabelSide` | src/axis/axis.h:270 |
+| `QCPDrawnSide` | src/drawable.h:305 |
+| `QCPHitAction` | src/core.h:101 |
+| `QCustomPlot::LayerInsertMode` | src/core.h:190 |
+| `QCustomPlot::RefreshPriority` | src/core.h:203 |
+| `TransformKind` | src/datasource/async-pipeline.h:33 |
+
+(Plus Qt-internal enums; not ours.)
+
+## Task 2's six functions — probe verdict
+
+| function | status |
+|---|---|
+| `QCPAxis::setLabel` | **bound** (qcpaxis_wrapper.cpp:1710) — no blocker |
+| `QCustomPlot::setAxisRectGrid` | bound, **options argument stripped** — options blocked until `QCPAxisRectGridOptions` is a value type |
+| `QCustomPlot::axisRect` (both overloads) | **blocked** — returns `qcp::HandleFor<QCPAxisRect>` (handle-ops.h:51, alias to `QCPAxisRectOps<QCPAxisRect>`), a template the generator cannot bind |
+| `QCPAxisRect::line` | **blocked** — concept-constrained template (`QCPNumberRange`/`QCPNumbersOnly`, axisrect-shortcuts.h:56) returning `qcp::HandleFor<QCPGraph>`; shiboken never considers templates |
+| `QCPAxis::setRange` / `range` | **blocked** — `QCPRange` unbound, and both are declared on the rejected base `QCPAxisBase` (silently skipped) |
+
+## Workarounds (declared around, no rejections)
+
+1. **`-std=c++20`, not c++23.** The shiboken6 CLI (a Python wrapper around a bundled ~97 MB
+   clang v20 binary) rejects `c++23` ("Invalid argument for language level"), as well as
+   `c++23preview` and `c++latest`. The NeoQCP headers parse as C++20: concepts and
+   `std::ranges` are C++20, and a grep found no C++23-only syntax in `src/`
+   (no `to_underlying`/`std::expected`/mdspan/`char8_t`/`consteval`/static operator
+   overloads). `shiboken-gen.py` passes `-std=c++20`; the library itself still compiles as
+   C++23 (that flag only affects the generation step).
+2. **`--force-process-system-include-paths=<Qt include dirs>`.** NeoQCP's include dirs come
+   from `NeoQCP_dep` as `-isystem`, so libclang skipped all Qt headers; Qt classes
+   (QPointF, QRhiCommandBuffer, ...) existed in the code model only as forward
+   declarations ("Could not find a minimal constructor for type 'QPointF'", "Base class
+   'QRhiWidget' ... not found in the code"). The flag marks those already-system paths for
+   extraction. `shiboken-gen.py` collects the `-isystem` flags from
+   `intro-targets.json` and passes them.
+3. **`#include <rhi/qrhi.h>` in `bindings.h`.** `core.h` forward-declares
+   `QRhiCommandBuffer` (core.h:67); the full definition is in Qt's versioned include
+   dir (`QtGui/6.12.0/QtGui/rhi/qrhi.h:1726`), included as `<rhi/qrhi.h>` exactly as
+   `core.cpp` does. Without it: "Internal Error: Class 'QRhiCommandBuffer' for
+   'QCustomPlot::render(...)' not found". The QRhi classes stay private/opaque via
+   PySide's typesystem — no extra bindings are generated.
+4. **`cpp_args: ['-include', 'pysidesignal.h']` on the extension module.** The generated
+   code calls `PySide::Signal::registerSignals` in every QObject-derived wrapper's
+   `init_*` function, but shiboken emits `#include <pysidesignal.h>` in only one of the
+   six wrappers (qcustomplot_wrapper.cpp); the other three QObject-derived wrappers failed
+   with "'PySide::Signal' has not been declared". The forced include per TU is harmless
+   (header guard).
+5. **Four meaning-neutral const-return header fixes.** Shiboken copies the C++ return type
+   verbatim into a function-style cast (`const QFlags<QCP::Interaction> cppResult = const
+   QFlags<QCP::Interaction>(...)`) — invalid C++ for `const`-qualified return-by-value.
+   Top-level const on a return-by-value is a semantic no-op, so:
+   - `src/core.h:290`: `const QCP::Interactions interactions() const` → `QCP::Interactions interactions() const`
+   - `src/plottables/plottable.h:302` + `src/plottables/plottable.cpp:1300`: `const QPointF coordsToPixels(...)` → `QPointF coordsToPixels(...)`
+   - `src/axis/axis-base.h:135`: `const QCPRange range() const` → `QCPRange range() const` — this one also unblocks Task 2's `range` getter for when `QCPRange` is bound.
+   (The same pattern exists in `src/polar/polargraph.h:124` + `polargraph.cpp:172`,
+   `QCPPolarGraph` — not bound in this slice, left alone.)
+6. **QRhiWidget object-type removed from the typesystem.** It is already bound in PySide6
+   6.12 (`typesystem_widgets_common.xml:3395`, `since="6.7"`); our duplicate entry caused
+   "Duplicate type entry: 'QRhiWidget'". With fix 2 the definition is in the code model
+   and PySide's entry is sufficient.
+
+## Other observations
+
+- **Zero-member enum quirk.** Shiboken drops enum members with an explicit zero
+  initialiser and keeps implicitly-zero members. Dropped here: `QCP::iNone`
+  (global.h:259, `=0x000`), `QCP::msNone` (`=0x00`), `QCP::aeNone` (`=0x0000`),
+  `QCP::phNone` (`=0x000`). Kept (implicit 0): `epNoCosmetic`, `srmNone`, `stNone`.
+  PySide6's own enums behave identically (`Qt.KeyboardModifier` has no `NoModifier`,
+  `Qt.FocusPolicy` has no `NoFocus`), so this is a generator convention, not a defect;
+  zero is expressible as a plain int / empty flag.
+- **QCP enum kinds are correct without an anchor trick.** `NeoQCP.QCP.ResolutionUnit`
+  is an `IntEnum`, `NeoQCP.QCP.Interaction` an `IntFlag` (with `Interactions` etc. as
+  their flag types). SciQLopPlots' enum-kind-anchor workaround was not needed.
+- **Layout.** Shiboken writes its wrappers to `<--output-directory>/<package>/`; the
+  custom target's subdir is named after the package (`python/NeoQCPBindings/`) so the
+  outputs land in the target's own build dir (`build-py/python/NeoQCPBindings/`). The
+  extension module's build dir (`build-py/python/NeoQCP/`) holds the `.so`; the build-tree
+  package needs `__init__.py` copied there via `configure_file(copy: true)` (meson's
+  `extra_files` does not copy).
+- **RUNPATH.** The rpath entries from `shiboken-helper.py --libs` are relative to the
+  `--build-dir` argument; they must be computed against the extension module target's
+  build dir (where the `.so` lives) or the relative entries resolve to the wrong place.
+  Belt and braces: `__init__.py` imports `PySide6.QtWidgets` first, which loads
+  `libshiboken6` into the process before the `.so` is dlopened.
+- **`shiboken-gen.py` `cpp_flags` filter.** `intro-targets.json` stores include flags as
+  attached strings (`-I<dir>`, `-isystem<dir>`); the filter must match attached forms and
+  skip lookalikes (the meson `-include pysidesignal.h` flag otherwise leaks to shiboken:
+  "Unprocessed arguments: -include").
+- **`shiboken-helper.py` `--modules` fix.** The SciQLop original crashes with
+  `AttributeError` when `--typesystem` is called without `--modules`
+  (`args.modules.split` on `None`); our meson calls `--typesystem` bare. Fixed to
+  `(args.modules or '').split(',')`.
+- **Harmless clang diagnostics** during generation: `draw` overrides without `override`
+  (item.h:370, plottable.h:238); `QCborStreamReader::StringResult<...>` template base not
+  known (Qt internal).

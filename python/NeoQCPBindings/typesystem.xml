@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<typesystem package="NeoQCPBindings" exception-handling="auto-on">
+    <!-- PySide6's own typesystems: their classes are known (parseable, castable) but
+         not generated into this module. -->
+    <load-typesystem name="typesystem_core.xml" generate="no"/>
+    <load-typesystem name="typesystem_gui.xml" generate="no"/>
+    <load-typesystem name="typesystem_widgets.xml" generate="no"/>
+
+    <primitive-type name="std::string"/>
+    <primitive-type name="std::size_t"/>
+    <primitive-type name="long"/>
+
+    <!-- Intermediate NeoQCP base classes: known to shiboken so it can set up
+         inheritance for the bound classes, but not bound themselves (Task 1's slice
+         is the four classes above plus the QCP namespace's enums). -->
+    <rejection class="QCPTeardown"/>
+    <rejection class="QCPDrawable"/>
+    <rejection class="QCPLayerable"/>
+    <rejection class="QCPLayoutElement"/>
+    <rejection class="QCPArea"/>
+    <rejection class="QCPAxisBase"/>
+    <rejection class="QCPPlottable"/>
+    <rejection class="QCPColorMapped"/>
+    <rejection class="QCPLine"/>
+    <rejection class="QCPPlottableInterface1D"/>
+
+    <object-type name="QCustomPlot" parent-management="yes"/>
+    <object-type name="QCPAxisRect" parent-management="yes"/>
+    <object-type name="QCPAxis" parent-management="yes"/>
+    <object-type name="QCPGraph" parent-management="yes"/>
+
+    <namespace-type name="QCP">
+        <enum-type name="ResolutionUnit" python-type="IntEnum"/>
+        <enum-type name="ExportPen" python-type="IntEnum"/>
+        <enum-type name="SignDomain" python-type="IntEnum"/>
+        <enum-type name="HistogramNormalization" python-type="IntEnum"/>
+        <enum-type name="MarginSide" python-type="IntFlag" flags="MarginSides"/>
+        <enum-type name="AntialiasedElement" python-type="IntFlag" flags="AntialiasedElements"/>
+        <enum-type name="PlottingHint" python-type="IntFlag" flags="PlottingHints"/>
+        <enum-type name="Interaction" python-type="IntFlag" flags="Interactions"/>
+        <enum-type name="Capability" python-type="IntFlag" flags="Capabilities"/>
+        <enum-type name="SelectionRectMode" python-type="IntEnum"/>
+        <enum-type name="SelectionType" python-type="IntEnum"/>
+    </namespace-type>
+</typesystem>

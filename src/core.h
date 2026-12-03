@@ -287,7 +287,7 @@ public:
 
     [[nodiscard]] bool autoAddPlottableToLegend() const { return mAutoAddPlottableToLegend; }
 
-    [[nodiscard]] const QCP::Interactions interactions() const { return mInteractions; }
+    [[nodiscard]] QCP::Interactions interactions() const { return mInteractions; }
 
     [[nodiscard]] int selectionTolerance() const { return mSelectionTolerance; }
 

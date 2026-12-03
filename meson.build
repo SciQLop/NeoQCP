@@ -455,5 +455,8 @@ else
         subdir('tests')
         subdir('documentation/doc-image-generator')
     endif
+    if get_option ( 'with_python')
+        subdir('python')
+    endif
 endif
 
