@@ -536,6 +536,16 @@ public:
     {
     }
 
+    //! The same owner's part seen as a base part, a position as an anchor. It keeps the owner
+    //! watch and the binding, so a dead position stays a refused handle rather than a none. A
+    //! resolver answers with the derived part type, so only a handle on a fixed part converts.
+    template <typename OtherPart>
+        requires std::derived_from<OtherPart, Part>
+    QCPPartHandle(const QCPPartHandle<Owner, OtherPart>& other)
+            : mObject(other.mObject), mPart(other.mPart), mBound(other.mBound)
+    {
+    }
+
     //! The part, or null once its owner is gone or hands out none. A query: it reports nothing, as
     //! QCPHandle::get(). A handle built on a resolver asks the owner again on every call.
     [[nodiscard]] Part* get() const
@@ -594,6 +604,8 @@ public:
 
 protected:
     friend class ::TestHandle;
+    template <typename, typename>
+    friend class QCPPartHandle;
 
     //! One misuse report naming the caller: the default argument reads the call site, so what is
     //! reported is the setter the user called rather than this function.
@@ -628,6 +640,11 @@ protected:
     }
 
 private:
+    //! The part a handle built on a fixed part names, without the owner check. The owner's own
+    //! per-frame code reads its parts this way: the owner is alive while its code runs (R-6).
+    [[nodiscard]] Part* rawPart() const { return mPart; }
+    friend Owner;
+
     //! The owner answers for its parts while its meta-object is still an \a Owner's: a base
     //! destructor reports the base, so the members a resolver reads are already gone. The cast runs
     //! only once that holds, so no downcast ever lands on a half-destroyed object.

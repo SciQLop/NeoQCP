@@ -290,10 +290,10 @@ DOC_CODE(items_mouse)
     class Marker : public QCPItem
     {
     public:
-        Marker() : mAt(createPosition(QStringLiteral("at"))) { mAt->setCoords(4, 4); }
+        Marker() : mAt(createPosition(QStringLiteral("at"))) { mAt.setCoords(4, 4); }
 
         //! Sits wherever the function says: another item's position can hang from it.
-        QCPItemAnchor* const centre
+        const QCPItemAnchorOps centre
             = createAnchor(QStringLiteral("centre"),
                            [this] { return QCP::Data { mAt->coords().x(), mAt->coords().y() }; });
 
@@ -306,7 +306,7 @@ DOC_CODE(items_mouse)
 
         void draw(QCPDrawContext& context) const override
         {
-            const QPointF at = mAt->coords();
+            const QPointF at = mAt.coords();
             const QPen pen(QColor(31, 119, 180), 2);
             context.setPart(Stem);
             context.line(QCP::Data { at.x(), 0 }, QCP::Data { at.x(), at.y() }, pen);
@@ -324,12 +324,12 @@ DOC_CODE(items_mouse)
         {
             const QCP::Data to = event->data();
             const QCP::Data from = event->lastData();
-            mAt->setCoords(mAt->coords() + QPointF(to.x - from.x, to.y - from.y));
+            mAt.setCoords(mAt.coords() + QPointF(to.x - from.x, to.y - from.y));
             update();
         }
 
     private:
-        QCPItemPosition* const mAt;
+        const QCPItemPositionOps mAt;
     };
 
     auto ax = customPlot->axisRect();

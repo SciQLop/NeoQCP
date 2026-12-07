@@ -61,8 +61,8 @@ public:
     // reimplemented virtual methods:
     void draw(QCPDrawContext& context) const override;
 
-    QCPItemPosition* const point1;
-    QCPItemPosition* const point2;
+    const QCPItemPositionOps point1;
+    const QCPItemPositionOps point2;
 
 signals:
     void penChanged(const QPen& pen);
@@ -90,12 +90,12 @@ public:
 
     Ret setPoint1(double key, double value)
     {
-        return this->apply([&](T& i) { i.point1->setCoords(key, value); });
+        return this->apply([&](T& i) { i.point1.setCoords(key, value); });
     }
 
     Ret setPoint2(double key, double value)
     {
-        return this->apply([&](T& i) { i.point2->setCoords(key, value); });
+        return this->apply([&](T& i) { i.point2.setCoords(key, value); });
     }
 
     Ret setSelectedPen(const QPen& pen)

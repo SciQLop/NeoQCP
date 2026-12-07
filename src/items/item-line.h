@@ -71,8 +71,8 @@ public:
     void draw(QCPDrawContext& context) const override;
 
 
-    QCPItemPosition* const start;
-    QCPItemPosition* const end;
+    const QCPItemPositionOps start;
+    const QCPItemPositionOps end;
 
 signals:
     void penChanged(const QPen& pen);
@@ -103,11 +103,11 @@ public:
 
     Ret setStart(double key, double value)
     {
-        return this->apply([&](T& i) { i.start->setCoords(key, value); });
+        return this->apply([&](T& i) { i.start.setCoords(key, value); });
     }
     Ret setEnd(double key, double value)
     {
-        return this->apply([&](T& i) { i.end->setCoords(key, value); });
+        return this->apply([&](T& i) { i.end.setCoords(key, value); });
     }
     Ret setHead(const QCPLineEnding& head)
     {

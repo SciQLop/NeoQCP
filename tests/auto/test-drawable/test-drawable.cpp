@@ -163,12 +163,12 @@ public:
         }
         if (mode == Anchored)
         {
-            QCPItemPosition* anchor = externalAnchor ? externalAnchor : mAnchor;
+            const QCPItemPositionOps anchor = externalAnchor ? externalAnchor : mAnchor;
             const QCP::Position corners[]
-                = { QCP::AnchorOffset { anchor, QCP::PixelOffset { } },
-                    QCP::AnchorOffset { anchor, QCP::PixelOffset { 20, 0 } },
-                    QCP::AnchorOffset { anchor, QCP::PixelOffset { 20, 20 } },
-                    QCP::AnchorOffset { anchor, QCP::PixelOffset { 0, 20 } } };
+                = { anchor + QCP::PixelOffset { },
+                    anchor + QCP::PixelOffset { 20, 0 },
+                    anchor + QCP::PixelOffset { 20, 20 },
+                    anchor + QCP::PixelOffset { 0, 20 } };
             context.polygon(corners, QPen(Qt::black, 4), QBrush(fill));
             return;
         }
@@ -291,9 +291,9 @@ public:
     //! The adapter's indexExtent(), which the layer index reads.
     [[nodiscard]] std::optional<QCPItemExtent> extent() const { return indexExtent(); }
 
-    QCPItemPosition* mAnchor = nullptr;
+    QCPItemPositionOps mAnchor;
     //! An anchor owned by another item, for the lifetime test.
-    QCPItemPosition* externalAnchor = nullptr;
+    QCPItemPositionOps externalAnchor;
     std::shared_ptr<const std::vector<QPointF>> mLine
         = std::make_shared<const std::vector<QPointF>>(
             std::initializer_list<QPointF> { { 1, 1 }, { 3, 5 }, { 5, 2 }, { 7, 6 }, { 9, 1 } });
@@ -515,7 +515,7 @@ public:
         QCPTextStyle style;
         style.color = QColor(Qt::black);
         if (anchorOwner && anchor)
-            context.text(QCP::AnchorOffset { anchor, QCP::PixelOffset { 2, 2 } },
+            context.text(anchor + QCP::PixelOffset { 2, 2 },
                          QStringLiteral("W"), style);
         else
             context.text(QCP::Data { 5, 5 }, QStringLiteral("W"), style);
@@ -526,7 +526,7 @@ public:
 
     mutable int iconCalls = 0;
     QPointer<QCPItem> anchorOwner;
-    QCPItemAnchor* anchor = nullptr;
+    QCPItemAnchorOps anchor;
     std::shared_ptr<const std::vector<QPointF>> mLine
         = std::make_shared<const std::vector<QPointF>>(
             std::initializer_list<QPointF> { { 1, 1 }, { 9, 9 } });
@@ -578,7 +578,7 @@ public:
     int recordedCommands() const { return mCore.recordedCommandCount(); }
 
     mutable int drawCalls = 0;
-    QCPItemPosition* mAnchor = nullptr;
+    QCPItemPositionOps mAnchor;
     std::shared_ptr<const std::vector<QPointF>> mLine
         = std::make_shared<const std::vector<QPointF>>(
             std::initializer_list<QPointF> { { 1, 1 }, { 9, 9 } });

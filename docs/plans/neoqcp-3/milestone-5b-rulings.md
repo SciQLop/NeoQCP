@@ -34,6 +34,7 @@ amendments K1-K12 after an opencode plan review). Inventory: `m5b-inventory.md`.
   `QCPColorMapData`, `labelRenderer()`, the RHI layers and paint buffers, the virtual getters whose overrides return
   a derived pointer (`linkSource`, `moveTarget`, the axis `area()`), `takeAt()` (it hands ownership out), and the margin-group getters (`marginGroup`, `marginGroups`, `QCPMarginGroup::elements`), which 5d deletes with the class. Cost:
   a raw pointer from those can dangle, as in 2.x.
+  2026-12-03: positions and anchors moved to part handles (review fixes Task 1).
 - R-4 (K5): list setters keep `QList<T*>`; `qcp::pointers()` converts. Cost: `QList<T*> x = getter()` stops
   compiling (the migration page has the fix).
 - R-5 (K6): `QCPLayer::children`'s property reads through a private raw accessor (moc cannot convert a list).

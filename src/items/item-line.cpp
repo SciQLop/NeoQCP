@@ -97,8 +97,8 @@ QCPItemLine::QCPItemLine()
         , start(createPosition(QLatin1String("start")))
         , end(createPosition(QLatin1String("end")))
 {
-    start->setCoords(0, 0);
-    end->setCoords(1, 1);
+    raw(start)->setCoords(0, 0);
+    raw(end)->setCoords(1, 1);
 
     setPen(QPen(Qt::black));
     setSelectedPen(QPen(Qt::blue, 2));
@@ -176,8 +176,8 @@ void QCPItemLine::setTail(const QCPLineEnding& tail)
 void QCPItemLine::draw(QCPDrawContext& context) const
 {
     bool snapshot = false;
-    const QCP::Position from = start->asPosition(&snapshot);
-    const QCP::Position to = end->asPosition(&snapshot);
+    const QCP::Position from = raw(start)->asPosition(&snapshot);
+    const QCP::Position to = raw(end)->asPosition(&snapshot);
     if (snapshot)
         context.recordEveryFrame();
     // A plain line is data on both ends: it is recorded as data and a pan only shifts it.
@@ -190,8 +190,8 @@ void QCPItemLine::draw(QCPDrawContext& context) const
     // whenever the view changes (a pan included), as P-6 allows. Reading the transform says so even
     // when both ends are anchored or ratios: their pixel is the view's, not the position's.
     context.noteTransformDependency();
-    const QPointF startPixel = pixelOf(context, from, start);
-    const QPointF endPixel = pixelOf(context, to, end);
+    const QPointF startPixel = pixelOf(context, from, raw(start));
+    const QPointF endPixel = pixelOf(context, to, raw(end));
     const QCPVector2D startVec(startPixel);
     const QCPVector2D endVec(endPixel);
     if (qFuzzyIsNull((startVec - endVec).lengthSquared()))

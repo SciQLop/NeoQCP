@@ -280,16 +280,16 @@ QPen QCPItemAnnotation::mainPen(const QColor& foreground) const
 */
 bool QCPItemAnnotation::hiddenForItsTarget() const
 {
-    if (target->typeX() != QCPItemPosition::ptPlotCoords
-        || target->typeY() != QCPItemPosition::ptPlotCoords)
+    if (raw(target)->typeX() != QCPItemPosition::ptPlotCoords
+        || raw(target)->typeY() != QCPItemPosition::ptPlotCoords)
         return false;
-    QCPAxisRect* const rect = target->axisRect().read(nullptr, nullptr).live();
+    QCPAxisRect* const rect = raw(target)->axisRect().read(nullptr, nullptr).live();
     if (!rect)
         return false;
     // Grown by a pixel, as matplotlib's contains_point(..., radius=1.0): a vertical axis maps its
     // upper value to one pixel above the rect, and that target sits on the edge, not outside it.
     const QRectF inside = QRectF(rect->rect()).adjusted(-1, -1, 1, 1);
-    return !inside.contains(target->pixelPosition());
+    return !inside.contains(raw(target)->pixelPosition());
 }
 
 /* inherits documentation from base class */
@@ -301,7 +301,7 @@ void QCPItemAnnotation::draw(QCPDrawContext& context) const
         return;
 
     bool snapshot = false;
-    const QCP::Position at = position->asPosition(&snapshot);
+    const QCP::Position at = raw(position)->asPosition(&snapshot);
     if (snapshot)
         context.recordEveryFrame();
 
@@ -310,12 +310,12 @@ void QCPItemAnnotation::draw(QCPDrawContext& context) const
     const bool hasText = !mText.isEmpty();
     const QSize glyphs = hasText ? glyphSize(style) : QSize();
     const QRectF box = hasText ? QRectF(qcpTextLayout(style, glyphs).box) : QRectF();
-    const QPointF anchor = position->pixelPosition();
+    const QPointF anchor = raw(position)->pixelPosition();
     const QTransform frame = textFrame(anchor, style.rotationDegrees);
     const QPointF start = hasText ? frame.map(box.center()) : anchor;
     const QPen pen = mainPen(foreground);
 
-    recordConnector(context, frame, mConnector.path(start, target->pixelPosition()), box,
+    recordConnector(context, frame, mConnector.path(start, raw(target)->pixelPosition()), box,
                     style.rotationDegrees, pen);
 
     if (hasText)

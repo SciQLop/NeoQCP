@@ -74,9 +74,9 @@ public:
     void draw(QCPDrawContext& context) const override;
 
     //! The target the connector points at, in whatever space it names.
-    QCPItemPosition* const target;
+    const QCPItemPositionOps target;
     //! Where the text sits, in whatever space it names.
-    QCPItemPosition* const position;
+    const QCPItemPositionOps position;
 
 signals:
     void textChanged(const QString& text);

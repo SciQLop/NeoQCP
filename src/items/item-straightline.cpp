@@ -66,8 +66,8 @@ QCPItemStraightLine::QCPItemStraightLine()
         , point1(createPosition(QLatin1String("point1")))
         , point2(createPosition(QLatin1String("point2")))
 {
-    point1->setCoords(0, 0);
-    point2->setCoords(1, 1);
+    raw(point1)->setCoords(0, 0);
+    raw(point2)->setCoords(1, 1);
 
     setPen(QPen(Qt::black));
     setSelectedPen(QPen(Qt::blue, 2));
@@ -110,8 +110,8 @@ void QCPItemStraightLine::draw(QCPDrawContext& context) const
 {
     // The line fills the view: it is cut to the clip rect, which moves with the view.
     context.recordEveryFrame();
-    const QCPVector2D start(point1->pixelPosition());
-    const QCPVector2D end(point2->pixelPosition());
+    const QCPVector2D start(raw(point1)->pixelPosition());
+    const QCPVector2D end(raw(point2)->pixelPosition());
     const int clipPad = qCeil(mainPen().widthF());
     const QLineF line = getRectClippedStraightLine(
         start, end - start, clipRect().adjusted(-clipPad, -clipPad, clipPad, clipPad));

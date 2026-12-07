@@ -423,14 +423,14 @@ void TestCoords::positionSetMatchesSetters()
     auto plot = layoutPlot();
     auto item = plot->add<QCPItemLine>();
     auto reference = plot->add<QCPItemLine>();
-    QCPItemPosition* position = item->start;
-    QCPItemPosition* expected = reference->start;
+    auto position = item->start;
+    auto expected = reference->start;
 
     auto sameInitialState = [&]
     {
         // A position that is not anchored has nothing to detach: the call leaves it alone.
-        position->setParentAnchor(nullptr, false);
-        expected->setParentAnchor(nullptr, false);
+        position->setParentAnchor(QCPItemAnchorOps(), false);
+        expected->setParentAnchor(QCPItemAnchorOps(), false);
         position->setTypeX(QCPItemPosition::ptAbsolute);
         position->setTypeY(QCPItemPosition::ptAbsolute);
         expected->setTypeX(QCPItemPosition::ptAbsolute);
@@ -488,7 +488,7 @@ void TestCoords::positionSetMatchesSetters()
     QVERIFY2(samePixels("RatioXDataY"), "RatioXDataY must mix a rect ratio and plot coords");
 
     sameInitialState();
-    position->set(QCP::AnchorOffset { item->end, QCP::PixelOffset { 12.0, -7.0 } });
+    position->set(item->end + QCP::PixelOffset { 12.0, -7.0 });
     expected->setParentAnchor(reference->end, false);
     expected->setCoords(12.0, -7.0);
     QVERIFY2(samePixels("AnchorOffset"), "AnchorOffset must equal a parent anchor and an offset");
@@ -522,11 +522,11 @@ void TestCoords::positionSetMatchesSetters()
     QCOMPARE(pixels->x, 33.0);
     QCOMPARE(pixels->y, 44.0);
 
-    position->set(QCP::AnchorOffset { item->end, QCP::PixelOffset { 5.0, 6.0 } });
+    position->set(item->end + QCP::PixelOffset { 5.0, 6.0 });
     read = position->asPosition();
     const auto anchored = std::get_if<QCP::AnchorOffset>(&read);
     QVERIFY(anchored);
-    QCOMPARE(anchored->anchor, item->end);
+    QCOMPARE(anchored->anchor, static_cast<QCPItemAnchor*>(item->end.get()));
     QCOMPARE(anchored->offset.dx, 5.0);
     QCOMPARE(anchored->offset.dy, 6.0);
 }
@@ -543,7 +543,7 @@ void TestCoords::refusedAnchorLeavesPositionUntouched()
 
     const auto previous = qcp::setMisuseHandler(countMisuse);
     gMisuses = 0;
-    a->start->set(QCP::AnchorOffset { b->end, QCP::PixelOffset { 5.0, 6.0 } });
+    a->start->set(b->end + QCP::PixelOffset { 5.0, 6.0 });
     qcp::setMisuseHandler(previous);
     QCOMPARE(gMisuses, 1);
 
@@ -642,7 +642,7 @@ void TestCoords::mixingSpacesDoesNotCompile()
                   "a data point and a pixel point are different spaces: no operator may join them");
     static_assert(!Addable<QCP::Pixels, QCP::Data>);
     static_assert(Addable<QCP::Pixels, QCP::PixelOffset>);
-    static_assert(Addable<QCPItemAnchor*, QCP::PixelOffset>);
+    static_assert(Addable<QCPItemAnchorOps, QCP::PixelOffset>);
     // A pixel offset is the one thing that joins a space: it rides on a data point instead of
     // mapping it, which is what DataOffset is. Two points of one space still do not add up, and
     // only pixels subtract into the offset between them.
@@ -668,7 +668,7 @@ void TestCoords::anchorOffsetIsPixelsWhateverTheOldType()
     item->start->setType(QCPItemPosition::ptAxisRectRatio);
     item->start->setCoords(0.5, 0.5);
 
-    item->start->set(QCP::AnchorOffset { anchorItem->start, { 5, 6 } });
+    item->start->set(anchorItem->start + QCP::PixelOffset { 5, 6 });
     const QPointF expected = anchorItem->start->pixelPosition() + QPointF(5, 6);
     QCOMPARE(item->start->pixelPosition(), expected);
     QCOMPARE(item->start->typeX(), QCPItemPosition::ptAbsolute);
@@ -750,7 +750,7 @@ void TestCoords::dataOffsetItemPositionFollowsTheData()
 {
     auto plot = layoutPlot();
     auto item = plot->add<QCPItemLine>();
-    QCPItemPosition* position = item->start;
+    auto position = item->start;
     position->setAxisRect(plot->axisRect());
     position->setAxes(plot->xAxis, plot->yAxis);
     plot->xAxis->setRange(0, 200);

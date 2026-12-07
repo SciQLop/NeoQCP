@@ -3,9 +3,12 @@
 #include "../../../src/polar/polar-area.h"
 #include "../../../src/polar/radialaxis.h"
 #include "../misuse-recorder.h"
+#include "../retire-helper.h"
 #include "qcustomplot.h"
 #include <functional>
+#include <concepts>
 #include <limits>
+#include <type_traits>
 #include <optional>
 
 namespace
@@ -28,7 +31,7 @@ public:
     explicit AnchorItem(QCP::Position where) : where(std::move(where)) { }
 
     QCP::Position where;
-    QCPItemAnchor* const at = createAnchor(QStringLiteral("at"), [this] { return where; });
+    const QCPItemAnchorOps at = createAnchor(QStringLiteral("at"), [this] { return where; });
 
     quint64 generation() const { return mCore.generation(); }
 
@@ -38,7 +41,7 @@ public:
 class FollowerItem : public QCPItem
 {
 public:
-    QCPItemPosition* const position = createPosition(QStringLiteral("position"));
+    const QCPItemPositionOps position = createPosition(QStringLiteral("position"));
 
     quint64 generation() const { return mCore.generation(); }
 
@@ -250,12 +253,12 @@ void TestItemPosition::parentDeletedBeforeAnyFrameKeepsPlace()
     // A child of a live parent reports where it is; the one whose parent is deleted before any frame
     // or hit test asked for a pixel must keep exactly that pixel, not zero. Each way of attaching
     // holds its own side, so all three are checked.
-    const auto attach = [](QCPItemText* parent, QCPItemPosition* child, int axes)
+    const auto attach = [](QCPItemText* parent, const QCPItemPositionOps child, int axes)
     {
         if (axes & 1)
-            child->setParentAnchorX(parent->bottomRight);
+            child.setParentAnchorX(parent->bottomRight);
         if (axes & 2)
-            child->setParentAnchorY(parent->bottomRight);
+            child.setParentAnchorY(parent->bottomRight);
     };
     const auto newText = [this]()
     {
@@ -312,7 +315,7 @@ void TestItemPosition::setRefusedAnchorIsReported()
     child->position->setCoords(200, 200);
 
     // The child follows the parent: an anchor the plot can resolve.
-    child->position->set(QCP::AnchorOffset { parent->position, QCP::PixelOffset { 5, 6 } });
+    child->position->set(parent->position + QCP::PixelOffset { 5, 6 });
     QCOMPARE(child->position->parentAnchor(), parent->position);
 
     // The reverse link closes a cycle: set() must leave the position alone and say why.
@@ -320,7 +323,7 @@ void TestItemPosition::setRefusedAnchorIsReported()
     test_misuse::calls.clear();
     const auto previous = qcp::setMisuseHandler(test_misuse::record);
     const QPointF before = parent->position->pixelPosition();
-    parent->position->set(QCP::AnchorOffset { child->position, QCP::PixelOffset { 5, 6 } });
+    parent->position->set(child->position + QCP::PixelOffset { 5, 6 });
     qcp::setMisuseHandler(previous);
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     QVERIFY2(!parent->position->parentAnchor(), "a refused anchor was attached");
@@ -649,4 +652,50 @@ void TestItemPosition::aPositionHangingFromAFunctionAnchorRepaintsWhenItMoves()
     source->where = QCP::Data { 4, 1 };
     source->update();
     QVERIFY2(follower->generation() > quiet, "the follower follows the anchor's move");
+}
+
+void TestItemPosition::positionMemberIsAHandle()
+{
+    static_assert(std::same_as<std::remove_cv_t<decltype(QCPItemText::position)>,
+                               QCPItemPositionOps>);
+}
+
+void TestItemPosition::memberHandleReadsNoneAfterRemoval()
+{
+    test_misuse::Scoped misuse;
+    QCPItemText* text = mPlot->add<QCPItemText>();
+    auto kept = text->position;
+    mPlot->removeItem(QCPHandle<QCPItem>(text));
+    runDeferredDeletes();
+
+    QVERIFY(!kept);
+    kept.setCoords(1, 2);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+}
+
+void TestItemPosition::deadPositionAsParentAnchorIsRefused()
+{
+    test_misuse::Scoped misuse;
+    QCPItemText* parent = mPlot->add<QCPItemText>();
+    auto deadPosition = parent->position;
+    QCPItemText* child = mPlot->add<QCPItemText>();
+    child->position->setType(QCPItemPosition::ptAbsolute);
+    child->position->setCoords(200, 200);
+    const QPointF before = child->position->pixelPosition();
+
+    mPlot->removeItem(QCPHandle<QCPItem>(parent));
+    runDeferredDeletes();
+    child->position->setParentAnchor(deadPosition);
+
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QVERIFY2(!child->position->parentAnchor(), "a dead position was attached as a parent");
+    QCOMPARE(child->position->pixelPosition(), before);
+}
+
+void TestItemPosition::parentAnchorTakesAHandle()
+{
+    QCPItemText* label = mPlot->add<QCPItemText>();
+    QCPItemLine* arrow = mPlot->add<QCPItemLine>();
+    arrow->start->setParentAnchor(label->left);
+    QCOMPARE(arrow->start->parentAnchor().name(), QStringLiteral("left"));
 }

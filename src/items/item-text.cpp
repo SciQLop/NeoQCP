@@ -179,7 +179,7 @@ QCPItemText::QCPItemText()
         , mTextAlignment(Qt::AlignTop | Qt::AlignHCenter)
         , mRotation(0)
 {
-    position->setCoords(0, 0);
+    raw(position)->setCoords(0, 0);
 
     setPen(Qt::NoPen);
     setSelectedPen(Qt::NoPen);
@@ -441,7 +441,7 @@ void QCPItemText::setMathText(bool mathText)
 /* inherits documentation from base class */
 void QCPItemText::setPosition(const QCP::Position& position)
 {
-    this->position->set(position);
+    raw(this->position)->set(position);
 }
 
 /*! \internal
@@ -486,7 +486,7 @@ QRectF QCPItemText::textBoxAtOrigin() const
 void QCPItemText::draw(QCPDrawContext& context) const
 {
     bool snapshot = false;
-    const QCP::Position at = position->asPosition(&snapshot);
+    const QCP::Position at = raw(position)->asPosition(&snapshot);
     if (snapshot) // the position's space had to become pixels: they go stale without a new read
         context.recordEveryFrame();
     const QCPTextStyle style = textStyle();
@@ -499,7 +499,7 @@ std::optional<double> QCPItemText::hitTest(QCP::Pixels at, [[maybe_unused]] QVar
     // The rect may be rotated, so the query point goes into the unrotated frame, where the plain
     // rectDistance applies. An item reports its distance past the selection tolerance too: the
     // plot decides whether it is a hit.
-    const QPointF pixels(position->pixelPosition());
+    const QPointF pixels(raw(position)->pixelPosition());
     QPointF local(at.x, at.y);
     if (!qFuzzyIsNull(mRotation))
     {
@@ -522,7 +522,7 @@ std::optional<double> QCPItemText::hitTest(QCP::Pixels at, [[maybe_unused]] QVar
 */
 QPolygonF QCPItemText::anchorPolygon() const
 {
-    const QPointF pos(position->pixelPosition());
+    const QPointF pos(raw(position)->pixelPosition());
     QTransform transform;
     transform.translate(pos.x(), pos.y());
     if (!qFuzzyIsNull(mRotation))

@@ -2842,12 +2842,12 @@ public:
     ~ProbeAnchoringItem() override
     {
         beginTeardown(this);
-        const QList<QCPItemPosition*>& positions = positionsRaw();
-        if (positions.size() < 2)
+        const QList<QCPItemPositionOps> handles = positions();
+        if (handles.size() < 2)
             return;
         mAsked = true;
-        QCPItemPosition* const child = positions.at(0);
-        QCPItemAnchor* const parent = positions.at(1);
+        const QCPItemPositionOps child = handles.at(0);
+        const QCPItemAnchorOps parent = handles.at(1);
         child->setParentAnchor(parent, false);
         mAccepted = child->parentAnchor().get() == parent;
     }
@@ -3525,7 +3525,7 @@ class ProbeFrameItem : public QCPItemLine
 public:
     ProbeFrameItem(const QCPHandle<QCPCoordinateSystem>& frame, const QCPHandle<QCPArea>& area,
                    const QCPHandle<QCPArea>& clip, bool& tookFrame, bool& tookArea, bool& tookClip)
-        : mFrame(frame), mArea(area), mClip(clip), mPosition(positionsRaw().first()),
+        : mFrame(frame), mArea(area), mClip(clip), mPosition(positions().first()),
           mTookFrame(tookFrame), mTookArea(tookArea), mTookClip(tookClip)
     {
     }
@@ -3545,7 +3545,7 @@ private:
     QCPHandle<QCPCoordinateSystem> mFrame;
     QCPHandle<QCPArea> mArea;
     QCPHandle<QCPArea> mClip;
-    QCPItemPosition* const mPosition;
+    const QCPItemPositionOps mPosition;
     bool& mTookFrame;
     bool& mTookArea;
     bool& mTookClip;

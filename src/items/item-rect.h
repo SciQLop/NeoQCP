@@ -71,14 +71,14 @@ public:
     void draw(QCPDrawContext& context) const override;
 
 
-    QCPItemPosition* const topLeft;
-    QCPItemPosition* const bottomRight;
-    QCPItemAnchor* const top;
-    QCPItemAnchor* const topRight;
-    QCPItemAnchor* const right;
-    QCPItemAnchor* const bottom;
-    QCPItemAnchor* const bottomLeft;
-    QCPItemAnchor* const left;
+    const QCPItemPositionOps topLeft;
+    const QCPItemPositionOps bottomRight;
+    const QCPItemAnchorOps top;
+    const QCPItemAnchorOps topRight;
+    const QCPItemAnchorOps right;
+    const QCPItemAnchorOps bottom;
+    const QCPItemAnchorOps bottomLeft;
+    const QCPItemAnchorOps left;
 
 signals:
     void penChanged(const QPen& pen);
@@ -112,12 +112,12 @@ public:
 
     Ret setTopLeft(double key, double value)
     {
-        return this->apply([&](T& i) { i.topLeft->setCoords(key, value); });
+        return this->apply([&](T& i) { i.topLeft.setCoords(key, value); });
     }
 
     Ret setBottomRight(double key, double value)
     {
-        return this->apply([&](T& i) { i.bottomRight->setCoords(key, value); });
+        return this->apply([&](T& i) { i.bottomRight.setCoords(key, value); });
     }
 
     Ret setSelectedPen(const QPen& pen)

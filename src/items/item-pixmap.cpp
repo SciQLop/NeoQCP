@@ -125,8 +125,8 @@ QCPItemPixmap::QCPItemPixmap()
         , mAspectRatioMode(Qt::KeepAspectRatio)
         , mTransformationMode(Qt::SmoothTransformation)
 {
-    topLeft->setCoords(0, 1);
-    bottomRight->setCoords(1, 0);
+    raw(topLeft)->setCoords(0, 1);
+    raw(bottomRight)->setCoords(1, 0);
 
     setPen(Qt::NoPen);
     setSelectedPen(QPen(Qt::blue));
@@ -344,8 +344,8 @@ QRectF QCPItemPixmap::getFinalRect(bool* flippedHorz, bool* flippedVert) const
     QRectF result;
     bool flipHorz = false;
     bool flipVert = false;
-    const QPointF p1 = rounded(topLeft->pixelPosition());
-    const QPointF p2 = rounded(bottomRight->pixelPosition());
+    const QPointF p1 = rounded(raw(topLeft)->pixelPosition());
+    const QPointF p2 = rounded(raw(bottomRight)->pixelPosition());
     if (p1 == p2)
         return { p1, QSizeF(0, 0) };
     if (mScaled)

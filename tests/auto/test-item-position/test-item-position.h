@@ -25,6 +25,10 @@ private slots:
     void setRefusedAnchorIsReported();
     void mixedPlotCoordinatePairsKeepTheKeyAndValueRole();
     void setPixelPositionWithAVerticalKeyRoundTrips();
+    void positionMemberIsAHandle();
+    void memberHandleReadsNoneAfterRemoval();
+    void parentAnchorTakesAHandle();
+    void deadPositionAsParentAnchorIsRefused();
 
     void aFunctionAnchorFollowsData();
     void aFunctionAnchorWithAPixelOffset();

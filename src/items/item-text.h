@@ -119,15 +119,15 @@ public:
     //! Places the item, the way QCPItemPosition::set does: a QCP::Data position follows a pan.
     void setPosition(const QCP::Position& position);
 
-    QCPItemPosition* const position;
-    QCPItemAnchor* const topLeft;
-    QCPItemAnchor* const top;
-    QCPItemAnchor* const topRight;
-    QCPItemAnchor* const right;
-    QCPItemAnchor* const bottomRight;
-    QCPItemAnchor* const bottom;
-    QCPItemAnchor* const bottomLeft;
-    QCPItemAnchor* const left;
+    const QCPItemPositionOps position;
+    const QCPItemAnchorOps topLeft;
+    const QCPItemAnchorOps top;
+    const QCPItemAnchorOps topRight;
+    const QCPItemAnchorOps right;
+    const QCPItemAnchorOps bottomRight;
+    const QCPItemAnchorOps bottom;
+    const QCPItemAnchorOps bottomLeft;
+    const QCPItemAnchorOps left;
 
 signals:
     //! Not emitted when a theme change alters the colour drawn of a text given no colour.
@@ -194,7 +194,7 @@ public:
 
     Ret setPosition(double key, double value)
     {
-        return this->apply([&](T& i) { i.position->setCoords(key, value); });
+        return this->apply([&](T& i) { i.position.setCoords(key, value); });
     }
 
     Ret setColor(const QColor& color)

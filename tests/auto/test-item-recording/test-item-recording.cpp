@@ -63,7 +63,7 @@ public:
 class SourceItem : public QCPItem
 {
 public:
-    QCPItemAnchor* const at
+    const QCPItemAnchorOps at
         = createAnchor(QStringLiteral("at"), []() -> QCP::Position { return QCP::Data { 2, 3 }; });
 
     void draw(QCPDrawContext& context) const override
@@ -1231,7 +1231,7 @@ void TestItemRecording::dataRectOfAPositionlessItem()
 
     // An item drawn in pixels alone holds no data position, so there is no data box.
     auto pixel = plot.add<QCPItemRect>();
-    for (QCPItemPosition* position : { pixel->topLeft, pixel->bottomRight })
+    for (const QCPItemPositionOps position : { pixel->topLeft, pixel->bottomRight })
     {
         position->setType(QCPItemPosition::ptAbsolute);
     }
@@ -1492,5 +1492,5 @@ void TestItemRecording::anUnplacedItemMayFollowItself()
     QCustomPlot plot;
     preparePlot(plot);
     const auto placed = plot.add(std::move(line));
-    QCOMPARE(placed->end->parentAnchor(), static_cast<QCPItemAnchor*>(placed->start));
+    QCOMPARE(placed->end->parentAnchor(), placed->start);
 }

@@ -33,17 +33,17 @@ QCPItemRSpan::QCPItemRSpan()
 {
     mPositionsSignal = true; // its ranges read the edges
     const QScopedValueRollback quiet(mEdgesQuiet, true);
-    leftEdge->setType(QCPItemPosition::ptPlotCoords);
-    leftEdge->setCoords(0, 0);
+    raw(leftEdge)->setType(QCPItemPosition::ptPlotCoords);
+    raw(leftEdge)->setCoords(0, 0);
 
-    rightEdge->setType(QCPItemPosition::ptPlotCoords);
-    rightEdge->setCoords(1, 0);
+    raw(rightEdge)->setType(QCPItemPosition::ptPlotCoords);
+    raw(rightEdge)->setCoords(1, 0);
 
-    topEdge->setType(QCPItemPosition::ptPlotCoords);
-    topEdge->setCoords(0, 1);
+    raw(topEdge)->setType(QCPItemPosition::ptPlotCoords);
+    raw(topEdge)->setCoords(0, 1);
 
-    bottomEdge->setType(QCPItemPosition::ptPlotCoords);
-    bottomEdge->setCoords(0, 0);
+    raw(bottomEdge)->setType(QCPItemPosition::ptPlotCoords);
+    raw(bottomEdge)->setCoords(0, 0);
 
     setBrush(QBrush(QColor(0, 0, 255, 50)));
     setSelectedBrush(QBrush(QColor(0, 0, 255, 80)));
@@ -53,12 +53,12 @@ QCPItemRSpan::QCPItemRSpan()
 
 QCPRange QCPItemRSpan::keyRange() const
 {
-    return QCPRange(leftEdge->coords().x(), rightEdge->coords().x());
+    return QCPRange(raw(leftEdge)->coords().x(), raw(rightEdge)->coords().x());
 }
 
 QCPRange QCPItemRSpan::valueRange() const
 {
-    return QCPRange(bottomEdge->coords().y(), topEdge->coords().y());
+    return QCPRange(raw(bottomEdge)->coords().y(), raw(topEdge)->coords().y());
 }
 
 void QCPItemRSpan::setKeyRange(const QCPRange& range)
@@ -70,8 +70,8 @@ void QCPItemRSpan::setKeyRange(const QCPRange& range)
     {
         // Quiet only while it writes: a slot of the signal below that moves an edge is heard.
         const QScopedValueRollback quiet(mEdgesQuiet, true);
-        leftEdge->setCoords(range.lower, leftEdge->coords().y());
-        rightEdge->setCoords(range.upper, rightEdge->coords().y());
+        raw(leftEdge)->setCoords(range.lower, raw(leftEdge)->coords().y());
+        raw(rightEdge)->setCoords(range.upper, raw(rightEdge)->coords().y());
     }
     // Emit last: a slot may delete this span.
     qcpEmit(this, mParentPlot, &QCPItemRSpan::keyRangeChanged, range);
@@ -86,8 +86,8 @@ void QCPItemRSpan::setValueRange(const QCPRange& range)
     {
         // Quiet only while it writes: a slot of the signal below that moves an edge is heard.
         const QScopedValueRollback quiet(mEdgesQuiet, true);
-        bottomEdge->setCoords(bottomEdge->coords().x(), range.lower);
-        topEdge->setCoords(topEdge->coords().x(), range.upper);
+        raw(bottomEdge)->setCoords(raw(bottomEdge)->coords().x(), range.lower);
+        raw(topEdge)->setCoords(raw(topEdge)->coords().x(), range.upper);
     }
     // Emit last: a slot may delete this span.
     qcpEmit(this, mParentPlot, &QCPItemRSpan::valueRangeChanged, range);
@@ -99,9 +99,9 @@ void QCPItemRSpan::positionMoved(const QCPItemPosition* position, QPointF before
     if (mEdgesQuiet)
         return;
     const QPointF now = position->coords();
-    if ((position == leftEdge || position == rightEdge) && now.x() != before.x())
+    if ((position == raw(leftEdge) || position == raw(rightEdge)) && now.x() != before.x())
         qcpEmit(this, mParentPlot, &QCPItemRSpan::keyRangeChanged, keyRange());
-    else if ((position == topEdge || position == bottomEdge) && now.y() != before.y())
+    else if ((position == raw(topEdge) || position == raw(bottomEdge)) && now.y() != before.y())
         qcpEmit(this, mParentPlot, &QCPItemRSpan::valueRangeChanged, valueRange());
 }
 
@@ -112,10 +112,10 @@ std::optional<double> QCPItemRSpan::hitTest(QCP::Pixels at, QVariant* details) c
     // Resolve through the positions so their type (plot coords, absolute pixels,
     // axis-rect pixels, ...) is honoured; coordToPixel() would reinterpret
     // already-pixel coords as data values.
-    const double leftPx = leftEdge->pixelPosition().x();
-    const double rightPx = rightEdge->pixelPosition().x();
-    const double topPx = topEdge->pixelPosition().y();
-    const double bottomPx = bottomEdge->pixelPosition().y();
+    const double leftPx = raw(leftEdge)->pixelPosition().x();
+    const double rightPx = raw(rightEdge)->pixelPosition().x();
+    const double topPx = raw(topEdge)->pixelPosition().y();
+    const double bottomPx = raw(bottomEdge)->pixelPosition().y();
 
     const double pxLeft = qMin(leftPx, rightPx);
     const double pxRight = qMax(leftPx, rightPx);
@@ -173,8 +173,8 @@ std::optional<double> QCPItemRSpan::hitTest(QCP::Pixels at, QVariant* details) c
 
 void QCPItemRSpan::draw(QCPDrawContext& context) const
 {
-    if (refusesAPixelOffset(leftEdge) || refusesAPixelOffset(rightEdge)
-        || refusesAPixelOffset(topEdge) || refusesAPixelOffset(bottomEdge))
+    if (refusesAPixelOffset(raw(leftEdge)) || refusesAPixelOffset(raw(rightEdge))
+        || refusesAPixelOffset(raw(topEdge)) || refusesAPixelOffset(raw(bottomEdge)))
         return;
     // A corner is data only when both of its edges are: an edge in pixels or on an anchor is
     // placed against the axis rect, which moves, so the recording cannot outlive the frame.
@@ -186,10 +186,10 @@ void QCPItemRSpan::draw(QCPDrawContext& context) const
             return *data;
         return std::nullopt;
     };
-    const std::optional<QCP::Data> left = dataOf(leftEdge);
-    const std::optional<QCP::Data> right = dataOf(rightEdge);
-    const std::optional<QCP::Data> top = dataOf(topEdge);
-    const std::optional<QCP::Data> bottom = dataOf(bottomEdge);
+    const std::optional<QCP::Data> left = dataOf(raw(leftEdge));
+    const std::optional<QCP::Data> right = dataOf(raw(rightEdge));
+    const std::optional<QCP::Data> top = dataOf(raw(topEdge));
+    const std::optional<QCP::Data> bottom = dataOf(raw(bottomEdge));
     const bool allData = left && right && top && bottom;
     if (!allData)
         context.recordEveryFrame();
@@ -205,10 +205,10 @@ void QCPItemRSpan::draw(QCPDrawContext& context) const
         return QCP::Pixels { xEdge->pixelPosition().x(), yEdge->pixelPosition().y() };
     };
 
-    const QCP::Position leftTop = at(left, top, leftEdge, topEdge);
-    const QCP::Position leftBottom = at(left, bottom, leftEdge, bottomEdge);
-    const QCP::Position rightTop = at(right, top, rightEdge, topEdge);
-    const QCP::Position rightBottom = at(right, bottom, rightEdge, bottomEdge);
+    const QCP::Position leftTop = at(left, top, raw(leftEdge), raw(topEdge));
+    const QCP::Position leftBottom = at(left, bottom, raw(leftEdge), raw(bottomEdge));
+    const QCP::Position rightTop = at(right, top, raw(rightEdge), raw(topEdge));
+    const QCP::Position rightBottom = at(right, bottom, raw(rightEdge), raw(bottomEdge));
     context.rect(leftTop, rightBottom, QPen(Qt::NoPen), mainBrush());
 
     // The band is filled and its edges are the border lines, as on screen (the GPU path): an
@@ -227,11 +227,11 @@ void QCPItemRSpan::draw(QCPDrawContext& context) const
 */
 QRectF QCPItemRSpan::anchorRect() const
 {
-    if (!leftEdge->keyAxisRaw() || !leftEdge->valueAxisRaw())
+    if (!raw(leftEdge)->keyAxisRaw() || !raw(leftEdge)->valueAxisRaw())
         return {};
     return QRectF(
-        QPointF(leftEdge->pixelPosition().x(), topEdge->pixelPosition().y()),
-        QPointF(rightEdge->pixelPosition().x(), bottomEdge->pixelPosition().y()));
+        QPointF(raw(leftEdge)->pixelPosition().x(), raw(topEdge)->pixelPosition().y()),
+        QPointF(raw(rightEdge)->pixelPosition().x(), raw(bottomEdge)->pixelPosition().y()));
 }
 
 void QCPItemRSpan::mousePressEvent(QCPMouseEvent* event)
@@ -244,10 +244,10 @@ void QCPItemRSpan::mousePressEvent(QCPMouseEvent* event)
     // The span names its own parts: a press's details are one of HitPart, not a tagged map.
     mDragPart = static_cast<HitPart>(event->details().toInt());
     mDragPressPixels = event->pixels();
-    mDragStartLeft = leftEdge->pixelPosition().x();
-    mDragStartRight = rightEdge->pixelPosition().x();
-    mDragStartTop = topEdge->pixelPosition().y();
-    mDragStartBottom = bottomEdge->pixelPosition().y();
+    mDragStartLeft = raw(leftEdge)->pixelPosition().x();
+    mDragStartRight = raw(rightEdge)->pixelPosition().x();
+    mDragStartTop = raw(topEdge)->pixelPosition().y();
+    mDragStartBottom = raw(bottomEdge)->pixelPosition().y();
     event->accept();
 }
 
@@ -265,22 +265,22 @@ void QCPItemRSpan::mouseMoveEvent(QCPMouseEvent* event)
     switch (mDragPart)
     {
         case hpLeft:
-            setEdgePixel(leftEdge, Qt::Horizontal, mDragStartLeft + dx);
+            setEdgePixel(raw(leftEdge), Qt::Horizontal, mDragStartLeft + dx);
             break;
         case hpRight:
-            setEdgePixel(rightEdge, Qt::Horizontal, mDragStartRight + dx);
+            setEdgePixel(raw(rightEdge), Qt::Horizontal, mDragStartRight + dx);
             break;
         case hpTop:
-            setEdgePixel(topEdge, Qt::Vertical, mDragStartTop + dy);
+            setEdgePixel(raw(topEdge), Qt::Vertical, mDragStartTop + dy);
             break;
         case hpBottom:
-            setEdgePixel(bottomEdge, Qt::Vertical, mDragStartBottom + dy);
+            setEdgePixel(raw(bottomEdge), Qt::Vertical, mDragStartBottom + dy);
             break;
         case hpFill:
-            setEdgePixel(leftEdge, Qt::Horizontal, mDragStartLeft + dx);
-            setEdgePixel(rightEdge, Qt::Horizontal, mDragStartRight + dx);
-            setEdgePixel(topEdge, Qt::Vertical, mDragStartTop + dy);
-            setEdgePixel(bottomEdge, Qt::Vertical, mDragStartBottom + dy);
+            setEdgePixel(raw(leftEdge), Qt::Horizontal, mDragStartLeft + dx);
+            setEdgePixel(raw(rightEdge), Qt::Horizontal, mDragStartRight + dx);
+            setEdgePixel(raw(topEdge), Qt::Vertical, mDragStartTop + dy);
+            setEdgePixel(raw(bottomEdge), Qt::Vertical, mDragStartBottom + dy);
             break;
         default:
             break;

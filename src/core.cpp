@@ -2132,18 +2132,18 @@ void QCustomPlot::cutAnchorLinks(QCPItem* item)
     for (QCPItemPosition* position : item->positionsRaw())
     {
         if (elsewhere(position->parentAnchorXRaw()))
-            position->setParentAnchorX(nullptr, true);
+            position->setParentAnchorX(QCPItemAnchorOps(), true);
         if (elsewhere(position->parentAnchorYRaw()))
-            position->setParentAnchorY(nullptr, true);
+            position->setParentAnchorY(QCPItemAnchorOps(), true);
     }
     for (QCPItemAnchor* anchor : item->anchorsRaw())
     {
         for (QCPItemPosition* child : anchor->mChildrenX.values())
             if (elsewhere(child))
-                child->setParentAnchorX(nullptr, true);
+                child->setParentAnchorX(QCPItemAnchorOps(), true);
         for (QCPItemPosition* child : anchor->mChildrenY.values())
             if (elsewhere(child))
-                child->setParentAnchorY(nullptr, true);
+                child->setParentAnchorY(QCPItemAnchorOps(), true);
     }
 }
 

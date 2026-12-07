@@ -813,13 +813,13 @@ QImage polarItemsScene()
             area->angularAxis()->setRange(0, 360);
             area->radialAxis()->setRange(0, 1.05);
             QCPCoordinateSystem* system = area->system(area->angularAxis(), area->radialAxis());
-            const auto place = [&](QCPItemPosition* position, double angle, double radius)
+            const auto place = [&](const QCPItemPositionOps position, double angle, double radius)
             {
                 position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
                 position->setType(QCPItemPosition::ptPlotCoords);
                 position->setCoords(angle, radius);
             };
-            const auto ratio = [&](QCPItemPosition* position, double x, double y)
+            const auto ratio = [&](const QCPItemPositionOps position, double x, double y)
             {
                 position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
                 position->setType(QCPItemPosition::ptAxisRectRatio);
@@ -869,8 +869,8 @@ class Callout : public QCPItem
 public:
     Callout(QCP::Data tip, QString text) : mTip(tip), mText(std::move(text)) { }
 
-    QCPItemAnchor* const tip = createAnchor("tip", [this] { return mTip; });
-    QCPItemAnchor* const box = createAnchor("box", [this] { return mTip + offset(mBox.center()); });
+    const QCPItemAnchorOps tip = createAnchor("tip", [this] { return mTip; });
+    const QCPItemAnchorOps box = createAnchor("box", [this] { return mTip + offset(mBox.center()); });
 
     //! Where the drags land: the box's centre and its bottom-right corner, in plot pixels.
     QPointF boxCentrePixels() const

@@ -1537,14 +1537,14 @@ void TestHandle::itemPositionsAndAnchorsArePartHandles()
     QCOMPARE(start.value(), 4.0);
     QCOMPARE(line->start->key(), 3.0);
     QCOMPARE(start.setParentAnchor(line->anchor("end")).parentAnchor().get(),
-             static_cast<QCPItemAnchor*>(line->end));
+             line->end.get());
 
     QCPItemAnchorOps end = line->anchor("end");
     QVERIFY(end);
     QCOMPARE(end.name(), QStringLiteral("end"));
     QCOMPARE(end.pixelPosition(), line->end->pixelPosition());
-    QCOMPARE(line->anchors().first().get(), static_cast<QCPItemAnchor*>(line->start));
-    QCOMPARE(line->positions().first().get(), static_cast<QCPItemPosition*>(line->start));
+    QCOMPARE(line->anchors().first().get(), line->start.get());
+    QCOMPARE(line->positions().first().get(), line->start.get());
     QCOMPARE(gMisuses, 0);
 }
 
@@ -4659,7 +4659,7 @@ void TestHandle::aClearedMemberReadsUnset()
     auto* const vanished = new QCPPolarArea(&plot);
     QVERIFY(plot.plotLayout()->addElement(3, 0, std::unique_ptr<QCPPolarArea>(vanished)));
     const QCPHandle<QCPItemLine> ruler = plot.add<QCPItemLine>();
-    QCPItemPosition* const start = ruler->position("start").get();
+    const QCPItemPositionOps start = ruler->position("start");
     start->setArea(QCPHandle<QCPArea>(vanished));
     QVERIFY(plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(vanished)));
     runDeferredDeletes();

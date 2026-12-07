@@ -206,7 +206,7 @@ void TestRSpan::pixelModeDragMovesByPixels()
     mPlot->yAxis->setRange(0, 1000);
     mPlot->replot();
     auto span = mPlot->add<QCPItemRSpan>();
-    for (auto* edge : {span->leftEdge, span->rightEdge, span->topEdge, span->bottomEdge})
+    for (const auto& edge : { span->leftEdge, span->rightEdge, span->topEdge, span->bottomEdge})
     {
         edge->setTypeX(QCPItemPosition::ptAxisRectAbsolute);
         edge->setTypeY(QCPItemPosition::ptAxisRectAbsolute);
@@ -271,7 +271,7 @@ void TestRSpan::severalMovesKeepTheWholeDrag()
     mPlot->replot();
     const QRect axRect = mPlot->axisRect()->rect();
     auto span = mPlot->add<QCPItemRSpan>();
-    for (auto* edge : { span->leftEdge, span->rightEdge, span->topEdge, span->bottomEdge })
+    for (const auto& edge : { span->leftEdge, span->rightEdge, span->topEdge, span->bottomEdge })
     {
         edge->setTypeX(QCPItemPosition::ptAxisRectAbsolute);
         edge->setTypeY(QCPItemPosition::ptAxisRectAbsolute);

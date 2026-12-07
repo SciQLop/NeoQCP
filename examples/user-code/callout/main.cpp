@@ -16,8 +16,9 @@ class Callout : public QCPItem
 public:
     Callout(QCP::Data tip, QString text) : mTip(tip), mText(std::move(text)) { }
 
-    QCPItemAnchor* const tip = createAnchor("tip", [this] { return mTip; });
-    QCPItemAnchor* const box = createAnchor("box", [this] { return mTip + offset(mBox.center()); });
+    const QCPItemAnchorOps tip = createAnchor("tip", [this] { return mTip; });
+    const QCPItemAnchorOps box
+        = createAnchor("box", [this] { return mTip + offset(mBox.center()); });
 
 protected:
     enum Part { Pointer, Box, Corner };

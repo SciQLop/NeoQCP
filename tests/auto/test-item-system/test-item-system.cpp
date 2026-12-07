@@ -689,7 +689,7 @@ void TestItemSystem::theProjectionsFollowEveryFrame()
     QCPAxisRect* rect = mPlot->axisRect();
     auto* polar = secondPolar(mPlot);
     auto item = mPlot->add<QCPItemTracer>();
-    QCPItemPosition* position = item->position;
+    auto position = item->position;
 
     position->setAxes(mPlot->xAxis, mPlot->yAxis);
     QCOMPARE(position->keyAxis(), mPlot->xAxis);

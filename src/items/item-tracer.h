@@ -133,7 +133,7 @@ public:
     // non-virtual methods:
     void updatePosition();
 
-    QCPItemPosition* const position;
+    const QCPItemPositionOps position;
 
 signals:
     void penChanged(const QPen& pen);
@@ -209,7 +209,7 @@ public:
 
     Ret setPosition(double key, double value)
     {
-        return this->apply([&](T& i) { i.position->setCoords(key, value); });
+        return this->apply([&](T& i) { i.position.setCoords(key, value); });
     }
 
     Ret setSelectedPen(const QPen& pen)

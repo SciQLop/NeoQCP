@@ -90,10 +90,10 @@ QCPItemCurve::QCPItemCurve()
         , endDir(createPosition(QLatin1String("endDir")))
         , end(createPosition(QLatin1String("end")))
 {
-    start->setCoords(0, 0);
-    startDir->setCoords(0.5, 0);
-    endDir->setCoords(0, 0.5);
-    end->setCoords(1, 1);
+    raw(start)->setCoords(0, 0);
+    raw(startDir)->setCoords(0.5, 0);
+    raw(endDir)->setCoords(0, 0.5);
+    raw(end)->setCoords(1, 1);
 
     setPen(QPen(Qt::black));
     setSelectedPen(QPen(Qt::blue, 2));
@@ -170,10 +170,10 @@ void QCPItemCurve::setTail(const QCPLineEnding& tail)
 /* inherits documentation from base class */
 void QCPItemCurve::draw(QCPDrawContext& context) const
 {
-    const QPointF startPixel(start->pixelPosition());
-    const QPointF startDirPixel(startDir->pixelPosition());
-    const QPointF endDirPixel(endDir->pixelPosition());
-    const QPointF endPixel(end->pixelPosition());
+    const QPointF startPixel(raw(start)->pixelPosition());
+    const QPointF startDirPixel(raw(startDir)->pixelPosition());
+    const QPointF endDirPixel(raw(endDir)->pixelPosition());
+    const QPointF endPixel(raw(end)->pixelPosition());
     if ((QCPVector2D(endPixel) - QCPVector2D(startPixel)).length()
         > 1e10) // too large curves cause crash
         return;

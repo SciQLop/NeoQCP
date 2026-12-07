@@ -194,7 +194,7 @@ What you can hang on:
 - Every position is also an anchor.
 - Items have named anchors besides their positions. A text has `topLeft`, `top`, `topRight`, `right`, `bottomRight`, `bottom`, `bottomLeft` and `left`. A rect has its corners and side centres. An ellipse and a bracket have a `center`.
 - `setParentAnchorX()` and `setParentAnchorY()` hang each coordinate on a different anchor.
-- `setParentAnchor(nullptr)` detaches the position.
+- `setParentAnchor(QCPItemAnchorOps())`, an empty anchor handle, detaches the position.
 
 When you hang a position that uses `ptPlotCoords`, its type becomes `ptAbsolute`, because plot coordinates make no sense relative to an anchor.
 Pass `true` as the second argument to keep the position where it is on screen instead of moving it onto the anchor.

@@ -132,8 +132,8 @@ QCPItemEllipse::QCPItemEllipse()
         , center(createAnchor(QLatin1String("center"),
                               [this] { return toPixels(anchorRect().center()); }))
 {
-    topLeft->setCoords(0, 1);
-    bottomRight->setCoords(1, 0);
+    raw(topLeft)->setCoords(0, 1);
+    raw(bottomRight)->setCoords(1, 0);
 
     setPen(QPen(Qt::black));
     setSelectedPen(QPen(Qt::blue, 2));
@@ -209,8 +209,8 @@ void QCPItemEllipse::setSelectedBrush(const QBrush& brush)
 void QCPItemEllipse::draw(QCPDrawContext& context) const
 {
     bool snapshot = false;
-    const QCP::Position from = topLeft->asPosition(&snapshot);
-    const QCP::Position to = bottomRight->asPosition(&snapshot);
+    const QCP::Position from = raw(topLeft)->asPosition(&snapshot);
+    const QCP::Position to = raw(bottomRight)->asPosition(&snapshot);
     if (snapshot)
         context.recordEveryFrame();
     // Both corners move with the data: the recording is data, so a pan only shifts it.
@@ -231,7 +231,8 @@ void QCPItemEllipse::draw(QCPDrawContext& context) const
         const QPointF pixels = position->pixelPosition();
         return QCP::Pixels { pixels.x(), pixels.y() };
     };
-    context.ellipse(pixelOf(from, topLeft), pixelOf(to, bottomRight), mainPen(), mainBrush());
+    context.ellipse(pixelOf(from, raw(topLeft)), pixelOf(to, raw(bottomRight)), mainPen(),
+                    mainBrush());
 }
 
 /*! \internal
@@ -240,7 +241,7 @@ void QCPItemEllipse::draw(QCPDrawContext& context) const
 */
 QRectF QCPItemEllipse::anchorRect() const
 {
-    return QRectF(topLeft->pixelPosition(), bottomRight->pixelPosition());
+    return QRectF(raw(topLeft)->pixelPosition(), raw(bottomRight)->pixelPosition());
 }
 
 /*! \internal

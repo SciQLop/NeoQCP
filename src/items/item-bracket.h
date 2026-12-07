@@ -88,9 +88,9 @@ public:
     void draw(QCPDrawContext& context) const override;
 
 
-    QCPItemPosition* const left;
-    QCPItemPosition* const right;
-    QCPItemAnchor* const center;
+    const QCPItemPositionOps left;
+    const QCPItemPositionOps right;
+    const QCPItemAnchorOps center;
 
 signals:
     void penChanged(const QPen& pen);
@@ -124,12 +124,12 @@ public:
 
     Ret setLeft(double key, double value)
     {
-        return this->apply([&](T& i) { i.left->setCoords(key, value); });
+        return this->apply([&](T& i) { i.left.setCoords(key, value); });
     }
 
     Ret setRight(double key, double value)
     {
-        return this->apply([&](T& i) { i.right->setCoords(key, value); });
+        return this->apply([&](T& i) { i.right.setCoords(key, value); });
     }
 
     Ret setSelectedPen(const QPen& pen)

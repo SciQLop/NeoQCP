@@ -30,16 +30,16 @@ public:
     virtual void draw(QCPDrawContext& context) const override;
     [[nodiscard]] virtual std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
 
-    QCPItemPosition* const leftEdge;
-    QCPItemPosition* const rightEdge;
-    QCPItemPosition* const topEdge;
-    QCPItemPosition* const bottomEdge;
+    const QCPItemPositionOps leftEdge;
+    const QCPItemPositionOps rightEdge;
+    const QCPItemPositionOps topEdge;
+    const QCPItemPositionOps bottomEdge;
 
-    QCPItemAnchor* const topLeft;
-    QCPItemAnchor* const topRight;
-    QCPItemAnchor* const bottomRight;
-    QCPItemAnchor* const bottomLeft;
-    QCPItemAnchor* const center;
+    const QCPItemAnchorOps topLeft;
+    const QCPItemAnchorOps topRight;
+    const QCPItemAnchorOps bottomRight;
+    const QCPItemAnchorOps bottomLeft;
+    const QCPItemAnchorOps center;
 
     enum HitPart { hpNone = -2, hpFill = -1, hpLeft = 0, hpRight = 1, hpTop = 2, hpBottom = 3 };
     Q_ENUM(HitPart)
@@ -78,22 +78,22 @@ public:
 
     Ret setLeftEdge(double key, double value)
     {
-        return this->apply([&](T& i) { i.leftEdge->setCoords(key, value); });
+        return this->apply([&](T& i) { i.leftEdge.setCoords(key, value); });
     }
 
     Ret setRightEdge(double key, double value)
     {
-        return this->apply([&](T& i) { i.rightEdge->setCoords(key, value); });
+        return this->apply([&](T& i) { i.rightEdge.setCoords(key, value); });
     }
 
     Ret setTopEdge(double key, double value)
     {
-        return this->apply([&](T& i) { i.topEdge->setCoords(key, value); });
+        return this->apply([&](T& i) { i.topEdge.setCoords(key, value); });
     }
 
     Ret setBottomEdge(double key, double value)
     {
-        return this->apply([&](T& i) { i.bottomEdge->setCoords(key, value); });
+        return this->apply([&](T& i) { i.bottomEdge.setCoords(key, value); });
     }
 
     Ret setKeyRange(const QCPRange& range)

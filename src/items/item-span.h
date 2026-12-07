@@ -37,9 +37,9 @@ public:
     virtual void draw(QCPDrawContext& context) const override;
     [[nodiscard]] virtual std::optional<double> hitTest(QCP::Pixels at, QVariant* details) const override;
 
-    QCPItemPosition* const lowerEdge;
-    QCPItemPosition* const upperEdge;
-    QCPItemAnchor* const center;
+    const QCPItemPositionOps lowerEdge;
+    const QCPItemPositionOps upperEdge;
+    const QCPItemAnchorOps center;
 
     enum HitPart
     {
@@ -85,12 +85,12 @@ public:
 
     Ret setLowerEdge(double key, double value)
     {
-        return this->apply([&](T& i) { i.lowerEdge->setCoords(key, value); });
+        return this->apply([&](T& i) { i.lowerEdge.setCoords(key, value); });
     }
 
     Ret setUpperEdge(double key, double value)
     {
-        return this->apply([&](T& i) { i.upperEdge->setCoords(key, value); });
+        return this->apply([&](T& i) { i.upperEdge.setCoords(key, value); });
     }
 
     Ret setRange(const QCPRange& range)

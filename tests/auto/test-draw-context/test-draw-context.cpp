@@ -226,7 +226,7 @@ void TestDrawContext::polylinePositionsMatchesHandPainting()
 
     const std::vector<QCP::Position> positions {
         QCP::Data { 10, 10 }, QCP::Pixels { 40, 60 }, QCP::AxisRatio { 0.5, 0.4 },
-        QCP::AnchorOffset { item->start, QCP::PixelOffset { 5, 7 } }
+        item->start + QCP::PixelOffset { 5, 7 }
     };
     context.polyline(std::span<const QCP::Position>(positions), kPen);
 

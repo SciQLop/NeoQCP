@@ -1130,7 +1130,7 @@ void TestQCPAxisRect::anItemFollowsTheAreaItIsIn()
     QCPAxisRect* parent = plot.axisRect().get();
     auto inset = parent->addInset(QRectF(0.25, 0.25, 0.5, 0.5));
     auto item = plot.add<QCPItemRect>();
-    for (QCPItemPosition* position : { item->topLeft, item->bottomRight })
+    for (const QCPItemPositionOps position : { item->topLeft, item->bottomRight })
     {
         position->setType(QCPItemPosition::ptAxisRectRatio);
         position->setAxisRect(inset);
@@ -1145,7 +1145,7 @@ void TestQCPAxisRect::anItemFollowsTheAreaItIsIn()
     QVERIFY2(countColour(image, inset->rect().adjusted(4, 4, -4, -4), isRed) > 100,
              "an item placed on an inset is drawn in it");
 
-    for (QCPItemPosition* position : { item->topLeft, item->bottomRight })
+    for (const QCPItemPositionOps position : { item->topLeft, item->bottomRight })
         position->setAxisRect(QCPHandle<QCPAxisRect>(parent));
     plot.replot();
     image = plot.toPixmap(400, 300).toImage().convertToFormat(QImage::Format_ARGB32);
@@ -1340,7 +1340,7 @@ void TestQCPAxisRect::aChosenLayerSurvivesAMoveOntoAnInset()
 
     auto item = plot.add<QCPItemRect>();
     item->setLayer(QCPHandle<QCPLayer>(mine));
-    for (QCPItemPosition* position : { item->topLeft, item->bottomRight })
+    for (const QCPItemPositionOps position : { item->topLeft, item->bottomRight })
     {
         position->setType(QCPItemPosition::ptAxisRectRatio);
         position->setAxisRect(inset);
@@ -1350,7 +1350,7 @@ void TestQCPAxisRect::aChosenLayerSurvivesAMoveOntoAnInset()
     item->bottomRight->setCoords(0.8, 0.8);
     item->setBrush(QBrush(Qt::blue));
     item->setPen(QPen(Qt::NoPen));
-    for (QCPItemPosition* position : { item->topLeft, item->bottomRight })
+    for (const QCPItemPositionOps position : { item->topLeft, item->bottomRight })
     {
         position->setAxisRect(QCPHandle<QCPAxisRect>(parent));
         QCOMPARE(item->layer(), mine);
@@ -2963,7 +2963,7 @@ void TestQCPAxisRect::aRemovedInsetTakesItsDataWithIt()
     auto inset = plot.axisRect()->addInset(QRectF(0.25, 0.25, 0.5, 0.5));
     auto graph = inset->line(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 });
     auto item = plot.add<QCPItemRect>();
-    for (QCPItemPosition* position : { item->topLeft, item->bottomRight })
+    for (const QCPItemPositionOps position : { item->topLeft, item->bottomRight })
     {
         position->setType(QCPItemPosition::ptAxisRectRatio);
         position->setAxisRect(inset);

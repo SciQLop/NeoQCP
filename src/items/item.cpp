@@ -177,14 +177,14 @@ void QCPItemAnchor::detachChildren(bool keepPixelPosition)
     {
         // This acts back on this anchor and the child removes itself from mChildrenX.
         if (child->parentAnchorXRaw() == this)
-            child->setParentAnchorX(nullptr, keepPixelPosition);
+            child->setParentAnchorX(QCPItemAnchorOps(), keepPixelPosition);
     }
     const QSet<QCPItemPosition*> childrenY = mChildrenY;
     for (QCPItemPosition* child : childrenY)
     {
         // This acts back on this anchor and the child removes itself from mChildrenY.
         if (child->parentAnchorYRaw() == this)
-            child->setParentAnchorY(nullptr, keepPixelPosition);
+            child->setParentAnchorY(QCPItemAnchorOps(), keepPixelPosition);
     }
 }
 
@@ -355,12 +355,12 @@ QCPItemPosition::QCPItemPosition(QCPItem* parentItem, const QString& name)
 {
 }
 
-// setParentAnchor(nullptr, false) also turns a ptPlotCoords type into ptAbsolute, so only call it
-// when an anchor is actually attached.
+// setParentAnchor(QCPItemAnchorOps(), false) also turns a ptPlotCoords type into ptAbsolute, so only
+// call it when an anchor is actually attached.
 void QCPItemPosition::detachFromParent()
 {
     if (mParentAnchorX || mParentAnchorY)
-        setParentAnchor(nullptr, false);
+        setParentAnchor(QCPItemAnchorOps(), false);
 }
 
 QCPItemPosition::~QCPItemPosition()
@@ -375,12 +375,12 @@ QCPItemPosition::~QCPItemPosition()
     for (QCPItemPosition* child : mChildrenX.values())
     {
         if (child->parentAnchorXRaw() == this)
-            child->setParentAnchorX(nullptr, false); // the child leaves mChildrenX
+            child->setParentAnchorX(QCPItemAnchorOps(), false); // the child leaves mChildrenX
     }
     for (QCPItemPosition* child : mChildrenY.values())
     {
         if (child->parentAnchorYRaw() == this)
-            child->setParentAnchorY(nullptr, false); // the child leaves mChildrenY
+            child->setParentAnchorY(QCPItemAnchorOps(), false); // the child leaves mChildrenY
     }
     // unregister as child in parent:
     if (mParentAnchorX)
@@ -691,19 +691,29 @@ bool QCPItemPosition::parentChainReachesThis(QCPItemAnchor* parent) const
   This method sets the parent anchor for both X and Y directions. It is also possible to set
   different parents for X and Y, see \ref setParentAnchorX, \ref setParentAnchorY.
 */
-void QCPItemPosition::setParentAnchor(QCPItemAnchor* parentAnchor, bool keepPixelPosition)
+void QCPItemPosition::setParentAnchor(const QCPItemAnchorOps& parentAnchor, bool keepPixelPosition)
 {
     const QCPEmissionScope scope;
     // One check for both axes: a misused anchor is one mistake, not two.
     if (refusesParentAnchor(parentAnchor))
         return;
-    setParentAnchorXUnchecked(parentAnchor, keepPixelPosition);
-    setParentAnchorYUnchecked(parentAnchor, keepPixelPosition);
+    setParentAnchorXUnchecked(parentAnchor.get(), keepPixelPosition);
+    setParentAnchorYUnchecked(parentAnchor.get(), keepPixelPosition);
 }
 
-//! \internal The refusal every parent-anchor setter reports: self, a cycle, another plot.
-bool QCPItemPosition::refusesParentAnchor(QCPItemAnchor* parentAnchor) const
+//! \internal The refusal every parent-anchor setter reports: a dead anchor handle, self, a cycle,
+//! another plot.
+bool QCPItemPosition::refusesParentAnchor(const QCPItemAnchorOps& anchor) const
 {
+    QCPItemAnchor* parentAnchor = anchor.get();
+    if (!parentAnchor && anchor.isBoundToAnOwner())
+    {
+        // The owner is releasing its parts: the anchor goes with it, and a slot a held report runs
+        // cannot know that. Quiet, not a refusal.
+        if (!anchor.ownerIsGoingAway())
+            qcp::reportMisuse(Q_FUNC_INFO, "a parent anchor that its item no longer hands out");
+        return true;
+    }
     // The anchor's item is going, and hands its anchors back: a child that joined now would keep
     // one past its owner's teardown. The handle form asks this too (QCPItemAnchorOps::ownerIsGoingAway).
     if (parentAnchor && qcp::detail::goingAway(parentAnchor->mParentItem))
@@ -735,11 +745,11 @@ bool QCPItemPosition::refusesParentAnchor(QCPItemAnchor* parentAnchor) const
 
   \see setParentAnchor, setParentAnchorY
 */
-void QCPItemPosition::setParentAnchorX(QCPItemAnchor* parentAnchor, bool keepPixelPosition)
+void QCPItemPosition::setParentAnchorX(const QCPItemAnchorOps& parentAnchor, bool keepPixelPosition)
 {
     if (refusesParentAnchor(parentAnchor))
         return;
-    setParentAnchorXUnchecked(parentAnchor, keepPixelPosition);
+    setParentAnchorXUnchecked(parentAnchor.get(), keepPixelPosition);
 }
 
 //! \internal The X half of \ref setParentAnchor, after the refusal check.
@@ -789,11 +799,11 @@ void QCPItemPosition::setParentAnchorXUnchecked(QCPItemAnchor* parentAnchor, boo
 
   \see setParentAnchor, setParentAnchorX
 */
-void QCPItemPosition::setParentAnchorY(QCPItemAnchor* parentAnchor, bool keepPixelPosition)
+void QCPItemPosition::setParentAnchorY(const QCPItemAnchorOps& parentAnchor, bool keepPixelPosition)
 {
     if (refusesParentAnchor(parentAnchor))
         return;
-    setParentAnchorYUnchecked(parentAnchor, keepPixelPosition);
+    setParentAnchorYUnchecked(parentAnchor.get(), keepPixelPosition);
 }
 
 //! \internal The Y half of \ref setParentAnchor, after the refusal check.
@@ -1365,7 +1375,7 @@ void QCPItemPosition::set(const QCP::Position& position)
         // Attach first: a refused anchor (a cycle, this position) must leave the position
         // untouched. Then the offset is pixels, whatever the old type (a ratio type would scale it
         // by the rect).
-        setParentAnchor(anchored->anchor, false);
+        setParentAnchor(anchorHandle(anchored->anchor), false);
         if (parentAnchor() != anchored->anchor)
         {
             qDebug() << Q_FUNC_INFO << "the anchor was refused, so the position is left as it was";
@@ -2177,51 +2187,6 @@ QCPItemAnchorOps QCPItemPositionOps::parentAnchorY() const
                       [](const QCPItemPosition& position) { return position.parentAnchorY(); });
 }
 
-bool QCPItemPositionOps::refuses(const QCPItemAnchorOps& anchor, std::source_location where)
-{
-    if (!anchor.isBoundToAnOwner() || anchor.get())
-        return false;
-    // The owner is still there but releasing its parts: the anchor is going with it, and a slot a
-    // held report runs cannot know that. Quiet, not a refusal.
-    if (anchor.ownerIsGoingAway())
-        return true;
-    this->refuse(where);
-    return true;
-}
-
-QCPItemPositionOps QCPItemPositionOps::setParentAnchor(const QCPItemAnchorOps& anchor,
-                                                       bool keepPixelPosition)
-{
-    if (refuses(anchor))
-        return *this;
-    QCPItemAnchor* raw = anchor.get();
-    this->change([&](QCPItemPosition& position)
-                 { position.setParentAnchor(raw, keepPixelPosition); });
-    return *this;
-}
-
-QCPItemPositionOps QCPItemPositionOps::setParentAnchorX(const QCPItemAnchorOps& anchor,
-                                                        bool keepPixelPosition)
-{
-    if (refuses(anchor))
-        return *this;
-    QCPItemAnchor* raw = anchor.get();
-    this->change([&](QCPItemPosition& position)
-                 { position.setParentAnchorX(raw, keepPixelPosition); });
-    return *this;
-}
-
-QCPItemPositionOps QCPItemPositionOps::setParentAnchorY(const QCPItemAnchorOps& anchor,
-                                                        bool keepPixelPosition)
-{
-    if (refuses(anchor))
-        return *this;
-    QCPItemAnchor* raw = anchor.get();
-    this->change([&](QCPItemPosition& position)
-                 { position.setParentAnchorY(raw, keepPixelPosition); });
-    return *this;
-}
-
 /*!
   Returns whether this item has an anchor with the specified \a name.
 
@@ -2481,7 +2446,7 @@ QCPItem::positionsExtent(double pixelPad, const QList<QCPItemPosition*>& positio
 
   \see createAnchor
 */
-QCPItemPosition* QCPItem::createPosition(const QString& name)
+QCPItemPositionOps QCPItem::createPosition(const QString& name)
 {
     if (hasAnchor(name))
         qDebug() << Q_FUNC_INFO << "anchor/position with name exists already:" << name;
@@ -2490,7 +2455,7 @@ QCPItemPosition* QCPItem::createPosition(const QString& name)
     mAnchors.append(newPosition); // every position is also an anchor
     newPosition->setType(QCPItemPosition::ptPlotCoords);
     newPosition->setCoords(0, 0);
-    return newPosition;
+    return QCPItemPositionOps(this, newPosition);
 }
 
 /*! \internal
@@ -2513,13 +2478,13 @@ QCPItemPosition* QCPItem::createPosition(const QString& name)
 
   \see createPosition
 */
-QCPItemAnchor* QCPItem::createAnchor(const QString& name, std::function<QCP::Position()> where)
+QCPItemAnchorOps QCPItem::createAnchor(const QString& name, std::function<QCP::Position()> where)
 {
     if (hasAnchor(name))
         qDebug() << Q_FUNC_INFO << "anchor/position with name exists already:" << name;
     QCPItemAnchor* newAnchor = new QCPItemAnchor(this, name, std::move(where));
     mAnchors.append(newAnchor);
-    return newAnchor;
+    return QCPItemAnchorOps(this, newAnchor);
 }
 
 /* inherits documentation from base class */

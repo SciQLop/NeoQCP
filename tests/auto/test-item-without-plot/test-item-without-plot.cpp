@@ -49,7 +49,7 @@ public:
 
     void draw(QCPDrawContext&) const override {}
 
-    QCPItemPosition* const mPosition;
+    const QCPItemPositionOps mPosition;
     const double mTag;
 };
 
@@ -66,8 +66,8 @@ public:
 
     void draw(QCPDrawContext&) const override {}
 
-    QCPItemPosition* const mBound;
-    QCPItemPosition* const mFree;
+    const QCPItemPositionOps mBound;
+    const QCPItemPositionOps mFree;
 };
 
 //! Counts its instances, so a refused add can prove the object is gone.
@@ -85,7 +85,7 @@ public:
     void draw(QCPDrawContext&) const override {}
 
     static int live;
-    QCPItemPosition* const mPosition;
+    const QCPItemPositionOps mPosition;
 };
 
 int CountedItem::live = 0;

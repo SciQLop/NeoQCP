@@ -117,7 +117,7 @@ public:
         Q_UNUSED(event)
     }
 
-    QCPItemPosition* const mFrame;
+    const QCPItemPositionOps mFrame;
     //! Where the oneBox shape (or the pixel box) is drawn, in ratio units or in pixels.
     QRectF box { 0.25, 0.25, 0.5, 0.5 };
     bool pixelBoxes = false;

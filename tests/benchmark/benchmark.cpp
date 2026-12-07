@@ -2565,7 +2565,7 @@ public:
         context.rect(mA, mB, mPen, QBrush(Qt::NoBrush));
     }
 
-    QCPItemPosition* mAnchor = nullptr;
+    QCPItemPositionOps mAnchor;
     QCP::Data mA;
     QCP::Data mB;
     QPen mPen = QPen(Qt::black);
@@ -2584,7 +2584,7 @@ class BenchDrawnBarSet : public QCPItem
 public:
     BenchDrawnBarSet(int count, double xMax) : QCPItem()
     {
-        auto* anchor = createPosition(QStringLiteral("anchor"));
+        const auto anchor = createPosition(QStringLiteral("anchor"));
         anchor->setCoords(xMax / 2, 0);
         mBars.reserve(std::size_t(count));
         for (int i = 0; i < count; ++i)

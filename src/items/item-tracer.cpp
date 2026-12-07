@@ -147,7 +147,7 @@ QCPItemTracer::QCPItemTracer()
         , mGraphKey(0)
         , mInterpolating(false)
 {
-    position->assignCoords(0, 0);
+    raw(position)->assignCoords(0, 0);
 
     setBrush(Qt::NoBrush);
     setSelectedBrush(Qt::NoBrush);
@@ -288,8 +288,8 @@ void QCPItemTracer::setGraph(const QCPHandle<QCPGraph>& graphHandle, int compone
     update();
     if (graph && graph->parentPlot() == mParentPlot)
     {
-        position->setType(QCPItemPosition::ptPlotCoords);
-        position->setSystem(graph->system());
+        raw(position)->setType(QCPItemPosition::ptPlotCoords);
+        raw(position)->setSystem(graph->system());
         mGraph = graph;
         mGraphBase = graph;
         mComponent = component;
@@ -403,7 +403,7 @@ void QCPItemTracer::draw(QCPDrawContext& context) const
         return;
 
     bool snapshot = false;
-    const QCP::Position at = position->asPosition(&snapshot);
+    const QCP::Position at = raw(position)->asPosition(&snapshot);
     // A tracer that follows a graph sits on plot coordinates: what it draws is data, so a pan only
     // shifts it and the recording is kept. The graph's revision makes it stale when the data moves.
     if (!snapshot && std::holds_alternative<QCP::Data>(at))
@@ -430,7 +430,7 @@ void QCPItemTracer::draw(QCPDrawContext& context) const
     // A position in pixels or anchored is a snapshot of this frame: the recording is remade every
     // frame (P-5).
     context.recordEveryFrame();
-    const QPointF center(position->pixelPosition());
+    const QPointF center(raw(position)->pixelPosition());
     const double w = mSize / 2.0;
     const QRect clip = clipRect();
     const QPen pen = mainPen();
@@ -531,9 +531,9 @@ void QCPItemTracer::updatePosition()
             const double firstKey = data->dataSortKey(0);
             const double lastKey = data->dataSortKey(count - 1);
             if (mGraphKey <= firstKey)
-                position->assignCoords(firstKey, graph->componentValueAt(mComponent, 0));
+                raw(position)->assignCoords(firstKey, graph->componentValueAt(mComponent, 0));
             else if (mGraphKey >= lastKey)
-                position->assignCoords(lastKey,
+                raw(position)->assignCoords(lastKey,
                                        graph->componentValueAt(mComponent, count - 1));
             else
             {
@@ -542,7 +542,7 @@ void QCPItemTracer::updatePosition()
                     previous = 0;
                 const int next = previous + 1;
                 if (next >= count)
-                    position->assignCoords(lastKey,
+                    raw(position)->assignCoords(lastKey,
                                            graph->componentValueAt(mComponent, count - 1));
                 else
                 {
@@ -556,19 +556,19 @@ void QCPItemTracer::updatePosition()
                         double slope = 0;
                         if (!qFuzzyCompare(nextKey, previousKey))
                             slope = (nextValue - previousValue) / (nextKey - previousKey);
-                        position->assignCoords(
+                        raw(position)->assignCoords(
                             mGraphKey,
                             (mGraphKey - previousKey) * slope + previousValue);
                     }
                     else if (mGraphKey < (previousKey + nextKey) * 0.5)
-                        position->assignCoords(previousKey, previousValue);
+                        raw(position)->assignCoords(previousKey, previousValue);
                     else
-                        position->assignCoords(nextKey, nextValue);
+                        raw(position)->assignCoords(nextKey, nextValue);
                 }
             }
         }
         else if (count == 1)
-            position->assignCoords(data->dataSortKey(0),
+            raw(position)->assignCoords(data->dataSortKey(0),
                                    graph->componentValueAt(mComponent, 0));
         else
             qDebug() << Q_FUNC_INFO << "graph has no data";

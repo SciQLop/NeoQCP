@@ -50,13 +50,13 @@ QCPItemSpan::QCPItemSpan(Qt::Orientation orientation)
     mPositionsSignal = true; // its range reads the edges
     const QScopedValueRollback quiet(mEdgesQuiet, true);
     const bool vertical = mOrientation == Qt::Vertical;
-    for (QCPItemPosition* edge : { lowerEdge, upperEdge })
+    for (QCPItemPosition* edge : { raw(lowerEdge), raw(upperEdge) })
     {
         edge->setTypeX(vertical ? QCPItemPosition::ptPlotCoords : QCPItemPosition::ptAxisRectRatio);
         edge->setTypeY(vertical ? QCPItemPosition::ptAxisRectRatio : QCPItemPosition::ptPlotCoords);
     }
-    lowerEdge->setCoords(0, 0);
-    upperEdge->setCoords(1, 1);
+    raw(lowerEdge)->setCoords(0, 0);
+    raw(upperEdge)->setCoords(1, 1);
 
     setBrush(QBrush(QColor(0, 0, 255, 50)));
     setSelectedBrush(QBrush(QColor(0, 0, 255, 80)));
@@ -72,8 +72,8 @@ double QCPItemSpan::rangePixel(const QCPItemPosition* edge) const
 
 QCPRange QCPItemSpan::range() const
 {
-    const QPointF lower = lowerEdge->coords();
-    const QPointF upper = upperEdge->coords();
+    const QPointF lower = raw(lowerEdge)->coords();
+    const QPointF upper = raw(upperEdge)->coords();
     const bool vertical = mOrientation == Qt::Vertical;
     return QCPRange(vertical ? lower.x() : lower.y(), vertical ? upper.x() : upper.y());
 }
@@ -88,8 +88,8 @@ void QCPItemSpan::setRange(const QCPRange& range)
         // Quiet only while it writes: a slot of the signal below that moves an edge is heard.
         const QScopedValueRollback quiet(mEdgesQuiet, true);
         const bool vertical = mOrientation == Qt::Vertical;
-        lowerEdge->setCoords(vertical ? range.lower : 0, vertical ? 0 : range.lower);
-        upperEdge->setCoords(vertical ? range.upper : 1, vertical ? 1 : range.upper);
+        raw(lowerEdge)->setCoords(vertical ? range.lower : 0, vertical ? 0 : range.lower);
+        raw(upperEdge)->setCoords(vertical ? range.upper : 1, vertical ? 1 : range.upper);
     }
     // Emit last: a slot may delete this span.
     qcpEmit(this, mParentPlot, &QCPItemSpan::rangeChanged, range);
@@ -98,7 +98,7 @@ void QCPItemSpan::setRange(const QCPRange& range)
 void QCPItemSpan::positionMoved(const QCPItemPosition* position, QPointF before)
 {
     const QCPEmissionScope scope;
-    if (mEdgesQuiet || (position != lowerEdge && position != upperEdge))
+    if (mEdgesQuiet || (position != raw(lowerEdge) && position != raw(upperEdge)))
         return;
     const bool vertical = mOrientation == Qt::Vertical;
     const QPointF now = position->coords();
@@ -108,12 +108,12 @@ void QCPItemSpan::positionMoved(const QCPItemPosition* position, QPointF before)
 
 void QCPItemSpan::draw(QCPDrawContext& context) const
 {
-    if (refusesAPixelOffset(lowerEdge) || refusesAPixelOffset(upperEdge))
+    if (refusesAPixelOffset(raw(lowerEdge)) || refusesAPixelOffset(raw(upperEdge)))
         return;
-    const QCP::Position lowStart = pinnedToRatio(lowerEdge, mOrientation, 0.0);
-    const QCP::Position lowEnd = pinnedToRatio(lowerEdge, mOrientation, 1.0);
-    const QCP::Position highStart = pinnedToRatio(upperEdge, mOrientation, 0.0);
-    const QCP::Position highEnd = pinnedToRatio(upperEdge, mOrientation, 1.0);
+    const QCP::Position lowStart = pinnedToRatio(raw(lowerEdge), mOrientation, 0.0);
+    const QCP::Position lowEnd = pinnedToRatio(raw(lowerEdge), mOrientation, 1.0);
+    const QCP::Position highStart = pinnedToRatio(raw(upperEdge), mOrientation, 0.0);
+    const QCP::Position highEnd = pinnedToRatio(raw(upperEdge), mOrientation, 1.0);
     // An edge in pixels or on an anchor is placed against the axis rect, which moves: the recording
     // cannot outlive the frame.
     if (!pinnedToTheRatio(lowStart) || !pinnedToTheRatio(highStart))
@@ -141,8 +141,8 @@ std::optional<double> QCPItemSpan::hitTest(QCP::Pixels at, QVariant* details) co
     const double acrossEnd = vertical ? axisRect.bottom() : axisRect.right();
     const bool insideTheBand = acrossStart <= across && across <= acrossEnd;
 
-    const double lowerPx = rangePixel(lowerEdge);
-    const double upperPx = rangePixel(upperEdge);
+    const double lowerPx = rangePixel(raw(lowerEdge));
+    const double upperPx = rangePixel(raw(upperEdge));
     const double tolerance = mParentPlot ? mParentPlot->selectionTolerance() : 0.0;
 
     const double distLower = qAbs(along - lowerPx);
@@ -179,7 +179,7 @@ std::optional<double> QCPItemSpan::hitTest(QCP::Pixels at, QVariant* details) co
 */
 QCP::Pixels QCPItemSpan::centerPixel() const
 {
-    const double mid = (rangePixel(lowerEdge) + rangePixel(upperEdge)) * 0.5;
+    const double mid = (rangePixel(raw(lowerEdge)) + rangePixel(raw(upperEdge))) * 0.5;
     const QRectF axRect = clipRect();
     return mOrientation == Qt::Vertical
         ? QCP::Pixels { mid, (axRect.top() + axRect.bottom()) * 0.5 }
@@ -196,8 +196,8 @@ void QCPItemSpan::mousePressEvent(QCPMouseEvent* event)
     // The span names its own parts: a press's details are one of HitPart, not a tagged map.
     mDragPart = static_cast<HitPart>(event->details().toInt());
     mDragPressPixels = event->pixels();
-    mDragStartLower = rangePixel(lowerEdge);
-    mDragStartUpper = rangePixel(upperEdge);
+    mDragStartLower = rangePixel(raw(lowerEdge));
+    mDragStartUpper = rangePixel(raw(upperEdge));
     event->accept();
 }
 
@@ -217,14 +217,14 @@ void QCPItemSpan::mouseMoveEvent(QCPMouseEvent* event)
     switch (mDragPart)
     {
         case hpLowerEdge:
-            setEdgePixel(lowerEdge, edgeAxis, mDragStartLower + delta);
+            setEdgePixel(raw(lowerEdge), edgeAxis, mDragStartLower + delta);
             break;
         case hpUpperEdge:
-            setEdgePixel(upperEdge, edgeAxis, mDragStartUpper + delta);
+            setEdgePixel(raw(upperEdge), edgeAxis, mDragStartUpper + delta);
             break;
         case hpFill:
-            setEdgePixel(lowerEdge, edgeAxis, mDragStartLower + delta);
-            setEdgePixel(upperEdge, edgeAxis, mDragStartUpper + delta);
+            setEdgePixel(raw(lowerEdge), edgeAxis, mDragStartLower + delta);
+            setEdgePixel(raw(upperEdge), edgeAxis, mDragStartUpper + delta);
             break;
         default:
             break;

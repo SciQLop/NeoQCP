@@ -71,10 +71,10 @@ public:
     void draw(QCPDrawContext& context) const override;
 
 
-    QCPItemPosition* const start;
-    QCPItemPosition* const startDir;
-    QCPItemPosition* const endDir;
-    QCPItemPosition* const end;
+    const QCPItemPositionOps start;
+    const QCPItemPositionOps startDir;
+    const QCPItemPositionOps endDir;
+    const QCPItemPositionOps end;
 
 signals:
     void penChanged(const QPen& pen);
@@ -105,22 +105,22 @@ public:
 
     Ret setStart(double key, double value)
     {
-        return this->apply([&](T& i) { i.start->setCoords(key, value); });
+        return this->apply([&](T& i) { i.start.setCoords(key, value); });
     }
 
     Ret setStartDir(double key, double value)
     {
-        return this->apply([&](T& i) { i.startDir->setCoords(key, value); });
+        return this->apply([&](T& i) { i.startDir.setCoords(key, value); });
     }
 
     Ret setEndDir(double key, double value)
     {
-        return this->apply([&](T& i) { i.endDir->setCoords(key, value); });
+        return this->apply([&](T& i) { i.endDir.setCoords(key, value); });
     }
 
     Ret setEnd(double key, double value)
     {
-        return this->apply([&](T& i) { i.end->setCoords(key, value); });
+        return this->apply([&](T& i) { i.end.setCoords(key, value); });
     }
 
     Ret setSelectedPen(const QPen& pen)

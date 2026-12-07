@@ -195,9 +195,9 @@ public:
     void setType(PositionType type);
     void setTypeX(PositionType type);
     void setTypeY(PositionType type);
-    void setParentAnchor(QCPItemAnchor* parentAnchor, bool keepPixelPosition = false);
-    void setParentAnchorX(QCPItemAnchor* parentAnchor, bool keepPixelPosition = false);
-    void setParentAnchorY(QCPItemAnchor* parentAnchor, bool keepPixelPosition = false);
+    void setParentAnchor(const QCPItemAnchorOps& parentAnchor, bool keepPixelPosition = false);
+    void setParentAnchorX(const QCPItemAnchorOps& parentAnchor, bool keepPixelPosition = false);
+    void setParentAnchorY(const QCPItemAnchorOps& parentAnchor, bool keepPixelPosition = false);
     void setCoords(double key, double value);
     void setCoords(const QPointF& pos);
     //! Names the two axes the plot-coordinate slots map through; two null axes unbind. A dead
@@ -233,7 +233,7 @@ protected:
 
     [[nodiscard]] bool mayFollow(const QCPItemAnchor* parentAnchor) const;
     //! The one refusal check of setParentAnchor/X/Y: a report per misused call.
-    [[nodiscard]] bool refusesParentAnchor(QCPItemAnchor* parentAnchor) const;
+    [[nodiscard]] bool refusesParentAnchor(const QCPItemAnchorOps& parentAnchor) const;
     void setParentAnchorXUnchecked(QCPItemAnchor* parentAnchor, bool keepPixelPosition);
     void setParentAnchorYUnchecked(QCPItemAnchor* parentAnchor, bool keepPixelPosition);
 
@@ -517,8 +517,9 @@ protected:
 
     // non-virtual methods:
     [[nodiscard]] double rectDistance(const QRectF& rect, const QPointF& pos, bool filledRect) const;
-    [[nodiscard]] QCPItemPosition* createPosition(const QString& name);
-    [[nodiscard]] QCPItemAnchor* createAnchor(const QString& name, std::function<QCP::Position()> where);
+    [[nodiscard]] QCPItemPositionOps createPosition(const QString& name);
+    [[nodiscard]] QCPItemAnchorOps createAnchor(const QString& name,
+                                                std::function<QCP::Position()> where);
 
 private:
     Q_DISABLE_COPY_MOVE(QCPItem)
@@ -550,6 +551,13 @@ protected:
     [[nodiscard]] const QList<QCPItemPosition*>& positionsRaw() const { return mPositions; }
     [[nodiscard]] const QList<QCPItemAnchor*>& anchorsRaw() const { return mAnchors; }
     [[nodiscard]] const QCPItemPosition* firstPositionRaw() const { return mPositions.value(0); }
+    //! The part a member handle names, for the item's own per-frame code (R-6). The item is alive
+    //! while its own code runs, so the handle's owner check is skipped.
+    template <typename Handle>
+    [[nodiscard]] static auto raw(const Handle& handle)
+    {
+        return handle.rawPart();
+    }
     // Writes mItemSlot at rebuild, so a move costs no search, and reads mIndexExtent to see whether
     // a rebuild has anything to re-sort.
     friend class QCPLayer;
@@ -605,6 +613,14 @@ public:
     {
         return this->read(QPointF(),
                           [](const QCPItemAnchor& anchor) { return anchor.pixelPosition(); });
+    }
+    //! The anchor plus a pixel offset, the 2.x `anchor + offset`: a position takes it as its
+    //! coordinates. A dead handle is a misuse, as in every read.
+    [[nodiscard]] QCP::AnchorOffset operator+(QCP::PixelOffset offset) const
+    {
+        return QCP::AnchorOffset { this->read(static_cast<QCPItemAnchor*>(nullptr),
+                                              [](QCPItemAnchor& anchor) { return &anchor; }),
+                                   offset };
     }
 };
 
@@ -682,75 +698,93 @@ public:
     [[nodiscard]] QCPItemAnchorOps parentAnchorX() const;
     [[nodiscard]] QCPItemAnchorOps parentAnchorY() const;
 
+    //! Every position is also an anchor: the handle hands it out as one.
+    operator QCPItemAnchorOps() const { return QCPItemAnchorOps(*this); }
+    //! The position as an anchor plus a pixel offset, the 2.x `position + offset` (see
+    //! QCP::AnchorOffset).
+    [[nodiscard]] QCP::AnchorOffset operator+(QCP::PixelOffset offset) const
+    {
+        return QCP::AnchorOffset { this->read(static_cast<QCPItemPosition*>(nullptr),
+                                              [](QCPItemPosition& position) { return &position; }),
+                                   offset };
+    }
+
     // setters:
-    QCPItemPositionOps set(const QCP::Position& position)
+    // Setters are const, as the handle is: a const member handle still moves its part.
+    QCPItemPositionOps set(const QCP::Position& position) const
     {
         this->change([&](QCPItemPosition& p) { p.set(position); });
         return *this;
     }
-    QCPItemPositionOps setCoords(double key, double value)
+    QCPItemPositionOps setCoords(double key, double value) const
     {
         this->change([&](QCPItemPosition& p) { p.setCoords(key, value); });
         return *this;
     }
-    QCPItemPositionOps setCoords(const QPointF& coords)
+    QCPItemPositionOps setCoords(const QPointF& coords) const
     {
         this->change([&](QCPItemPosition& p) { p.setCoords(coords); });
         return *this;
     }
-    QCPItemPositionOps setType(QCPItemPosition::PositionType type)
+    QCPItemPositionOps setType(QCPItemPosition::PositionType type) const
     {
         this->change([&](QCPItemPosition& p) { p.setType(type); });
         return *this;
     }
-    QCPItemPositionOps setTypeX(QCPItemPosition::PositionType type)
+    QCPItemPositionOps setTypeX(QCPItemPosition::PositionType type) const
     {
         this->change([&](QCPItemPosition& p) { p.setTypeX(type); });
         return *this;
     }
-    QCPItemPositionOps setTypeY(QCPItemPosition::PositionType type)
+    QCPItemPositionOps setTypeY(QCPItemPosition::PositionType type) const
     {
         this->change([&](QCPItemPosition& p) { p.setTypeY(type); });
         return *this;
     }
     QCPItemPositionOps setAxes(const QCPHandle<QCPAxis>& keyAxis,
-                               const QCPHandle<QCPAxis>& valueAxis)
+                               const QCPHandle<QCPAxis>& valueAxis) const
     {
         this->change([&](QCPItemPosition& p) { p.setAxes(keyAxis, valueAxis); });
         return *this;
     }
-    QCPItemPositionOps setAxisRect(const QCPHandle<QCPAxisRect>& axisRect)
+    QCPItemPositionOps setAxisRect(const QCPHandle<QCPAxisRect>& axisRect) const
     {
         this->change([&](QCPItemPosition& p) { p.setAxisRect(axisRect); });
         return *this;
     }
-    QCPItemPositionOps setSystem(const QCPHandle<QCPCoordinateSystem>& system)
+    QCPItemPositionOps setSystem(const QCPHandle<QCPCoordinateSystem>& system) const
     {
         this->change([&](QCPItemPosition& p) { p.setSystem(system); });
         return *this;
     }
-    QCPItemPositionOps setArea(const QCPHandle<QCPArea>& area)
+    QCPItemPositionOps setArea(const QCPHandle<QCPArea>& area) const
     {
         this->change([&](QCPItemPosition& p) { p.setArea(area); });
         return *this;
     }
-    QCPItemPositionOps setPixelPosition(const QPointF& pixels)
+    QCPItemPositionOps setPixelPosition(const QPointF& pixels) const
     {
         this->change([&](QCPItemPosition& p) { p.setPixelPosition(pixels); });
         return *this;
     }
     QCPItemPositionOps setParentAnchor(const QCPItemAnchorOps& anchor,
-                                       bool keepPixelPosition = false);
+                                       bool keepPixelPosition = false) const
+    {
+        this->change([&](QCPItemPosition& p) { p.setParentAnchor(anchor, keepPixelPosition); });
+        return *this;
+    }
     QCPItemPositionOps setParentAnchorX(const QCPItemAnchorOps& anchor,
-                                        bool keepPixelPosition = false);
+                                        bool keepPixelPosition = false) const
+    {
+        this->change([&](QCPItemPosition& p) { p.setParentAnchorX(anchor, keepPixelPosition); });
+        return *this;
+    }
     QCPItemPositionOps setParentAnchorY(const QCPItemAnchorOps& anchor,
-                                        bool keepPixelPosition = false);
-
-private:
-    //! One misuse, and no change, when the handle names an owner that hands out no such anchor. An
-    //! empty handle built on nothing detaches instead, which is what a caller asking for "none" means.
-    bool refuses(const QCPItemAnchorOps& anchor,
-                 std::source_location where = std::source_location::current());
+                                        bool keepPixelPosition = false) const
+    {
+        this->change([&](QCPItemPosition& p) { p.setParentAnchorY(anchor, keepPixelPosition); });
+        return *this;
+    }
 };
 
 #endif // QCP_ITEM_H

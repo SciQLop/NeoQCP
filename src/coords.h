@@ -126,12 +126,6 @@ struct RatioXDataY
 using Position
     = std::variant<Data, Pixels, AxisRatio, AnchorOffset, DataOffset, DataXRatioY, RatioXDataY>;
 
-//! Pixels relative to an anchor: the 2.x spelling of an anchored position.
-[[nodiscard]] inline AnchorOffset operator+(QCPItemAnchor* anchor, PixelOffset offset)
-{
-    return AnchorOffset { anchor, offset };
-}
-
 //! Moves a pixel point.
 [[nodiscard]] inline Pixels operator+(Pixels pixels, PixelOffset offset)
 {

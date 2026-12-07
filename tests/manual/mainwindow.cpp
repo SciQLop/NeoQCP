@@ -1572,7 +1572,7 @@ void MainWindow::presetInteractive(QCustomPlot *customPlot)
 
 void MainWindow::labelItemAnchors(QCPItem *item, int fontSize, bool circle, bool labelBelow)
 {
-  QList<QCPItemAnchor*> anchors = qcp::pointers(item->anchors());
+  const auto anchors = item->anchors();
   for (int i=0; i<anchors.size(); ++i)
   {
     if (circle)
@@ -1589,7 +1589,7 @@ void MainWindow::labelItemAnchors(QCPItem *item, int fontSize, bool circle, bool
       p.setDashPattern(QVector<qreal>()<<1<<3);
 #endif
       circ->setPen(p);
-      if (dynamic_cast<QCPItemPosition*>(anchors.at(i)))
+      if (dynamic_cast<QCPItemPosition*>(anchors.at(i).get()))
       {
         QCPItemEllipse *circ2 = item->parentPlot()->add<QCPItemEllipse>();
         circ2->topLeft->setParentAnchor(anchors.at(i));

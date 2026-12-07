@@ -1569,7 +1569,7 @@ void TestUserSystem::itemsFollowTheSkewMapping()
     text->setClipArea(QCPHandle<QCPArea>(rect));
 
     auto line = plot.add<QCPItemLine>();
-    for (QCPItemPosition* position : { line->start, line->end })
+    for (const QCPItemPositionOps position : { line->start, line->end })
     {
         position->setSystem(QCPHandle<QCPCoordinateSystem>(system));
         position->setType(QCPItemPosition::ptPlotCoords);

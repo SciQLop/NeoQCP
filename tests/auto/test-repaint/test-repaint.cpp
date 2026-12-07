@@ -2199,7 +2199,7 @@ public:
     }
 
     QPointF mCentre;
-    QCPItemPosition* mAnchor = nullptr;
+    QCPItemPositionOps mAnchor;
     mutable int mDrawCalls = 0;
     mutable int mSelectCalls = 0;
 };

@@ -91,8 +91,8 @@ QCPItemBracket::QCPItemBracket()
         , mLength(8)
         , mStyle(bsCalligraphic)
 {
-    left->setCoords(0, 0);
-    right->setCoords(1, 1);
+    raw(left)->setCoords(0, 0);
+    raw(right)->setCoords(1, 1);
 
     setPen(QPen(Qt::black));
     setSelectedPen(QPen(Qt::blue, 2));
@@ -170,8 +170,8 @@ void QCPItemBracket::setStyle(QCPItemBracket::BracketStyle style)
 /* inherits documentation from base class */
 void QCPItemBracket::draw(QCPDrawContext& context) const
 {
-    QCPVector2D leftVec(left->pixelPosition());
-    QCPVector2D rightVec(right->pixelPosition());
+    QCPVector2D leftVec(raw(left)->pixelPosition());
+    QCPVector2D rightVec(raw(right)->pixelPosition());
     if (leftVec.toPoint() == rightVec.toPoint())
         return;
 
@@ -262,8 +262,8 @@ void QCPItemBracket::draw(QCPDrawContext& context) const
 */
 QCP::Pixels QCPItemBracket::centerPixel() const
 {
-    const QCPVector2D leftVec(left->pixelPosition());
-    const QCPVector2D rightVec(right->pixelPosition());
+    const QCPVector2D leftVec(raw(left)->pixelPosition());
+    const QCPVector2D rightVec(raw(right)->pixelPosition());
     if (leftVec.toPoint() == rightVec.toPoint())
         return { leftVec.x(), leftVec.y() };
 
