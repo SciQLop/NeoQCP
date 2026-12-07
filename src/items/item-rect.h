@@ -53,13 +53,13 @@ public:
     virtual ~QCPItemRect() override;
 
     // getters:
-    QPen pen() const { return mPen; }
+    [[nodiscard]] QPen pen() const { return mPen; }
 
-    QPen selectedPen() const { return mSelectedPen; }
+    [[nodiscard]] QPen selectedPen() const { return mSelectedPen; }
 
-    QBrush brush() const { return mBrush; }
+    [[nodiscard]] QBrush brush() const { return mBrush; }
 
-    QBrush selectedBrush() const { return mSelectedBrush; }
+    [[nodiscard]] QBrush selectedBrush() const { return mSelectedBrush; }
 
     // setters;
     void setPen(const QPen& pen);

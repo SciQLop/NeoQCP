@@ -2810,30 +2810,24 @@ void QCPGraph::drawLegendGlyph(QCPPainter* painter, const QCPGraphComponent& com
 
 // --- Legend ---
 
-bool QCPGraph::doAddToLegend(QCPLegend* legend)
+void QCPGraph::doAddToLegend(QCPLegend* legend)
 {
-    if (!legendAllowed())
-        return false;
-    if (!legend) {
-        if (mParentPlot)
-            legend = mParentPlot->legend;
-        else
-            return false;
-    }
-    if (legend->parentPlot() != mParentPlot
-        || legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(this)))
-        return false;
-    return static_cast<bool>(legend->addItem(std::make_unique<QCPGroupLegendItem>(legend, this)));
+    QCP_CHECK_OR_RETURN(legendAllowed(), "the graph is grouped or does not want a legend row");
+    QCP_CHECK_OR_RETURN(legend->parentPlot() == mParentPlot,
+                        "the legend isn't in the same QCustomPlot as this graph");
+    if (legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(this)))
+        return;
+    legend->addItem(std::make_unique<QCPGroupLegendItem>(legend, this));
 }
 
-bool QCPGraph::doRemoveFromLegend(QCPLegend* legend) const
+void QCPGraph::doRemoveFromLegend(QCPLegend* legend) const
 {
     if (!legend) {
         if (mParentPlot)
             legend = mParentPlot->legend;
         else
-            return false;
+            return;
     }
-    return QCPPlottable::doRemoveFromLegend(legend);
+    QCPPlottable::doRemoveFromLegend(legend);
 }
 

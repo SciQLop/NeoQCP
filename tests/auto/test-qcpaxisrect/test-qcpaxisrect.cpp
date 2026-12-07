@@ -1177,7 +1177,8 @@ void TestQCPAxisRect::aDestroyedSlotMayDeleteThePlotUnderTwoInsets()
     // The insets go oldest first, so the graph's inset is the last one dropped: the plot goes with it,
     // and the two insets are left to the plot's own sweep.
     QCustomPlot* const owner = plot;
-    QVERIFY(owner->plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect.get())));
+    owner->plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect.get()));
+    QVERIFY(!rect->layout());
     runDeferredDeletes(); // the graph's destroyed() slot deletes the plot
 
     QVERIFY2(!plot, "the slot did not delete the plot");
@@ -1205,7 +1206,8 @@ void TestQCPAxisRect::anAxisDestroyedSlotMayDeleteThePlot()
             });
 
     QCustomPlot* const owner = plot;
-    QVERIFY(owner->plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect.get())));
+    owner->plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect.get()));
+    QVERIFY(!rect->layout());
 
     // The rect leaves at once and is freed by the event loop; its axes go with its own destructor,
     // so the slot runs at the deferred delete and no longer inside the removal.
@@ -1300,8 +1302,7 @@ void TestQCPAxisRect::aDestroyedSlotMayRemoveTheRectBeingDeleted()
                 [layout, inset]
                 {
                     // The rect has already gone by then: the layout has nothing to remove.
-                    QVERIFY(!inset.get()
-                            || !layout->remove(QCPHandle<QCPLayoutElement>(inset.get())));
+                    QVERIFY(!inset.get());
                 });
 
         inset.remove();
@@ -1944,7 +1945,7 @@ void TestQCPAxisRect::axisRectRemovalConsequencesToPlottables()
   graph->setData(QVector<double>() << 1 << 2 << 3, QVector<double>() << 1 << 0 << -1);
   mPlot->replot();
 
-  QVERIFY(mPlot->plotLayout()->removeAt(0));
+  mPlot->plotLayout()->removeAt(0);
   mPlot->plotLayout()->simplify();
   QCOMPARE(mPlot->plotLayout()->elementCount(), 0);
   runDeferredDeletes(); // the rect let its graph go at once; Qt frees it after the removal
@@ -1975,7 +1976,7 @@ void TestQCPAxisRect::axisRectRemovalConsequencesToItems()
   item->start->setType(QCPItemPosition::ptAxisRectRatio);
   mPlot->replot();
 
-  QVERIFY(mPlot->plotLayout()->removeAt(0));
+  mPlot->plotLayout()->removeAt(0);
   mPlot->plotLayout()->simplify();
   QCOMPARE(mPlot->plotLayout()->elementCount(), 0);
   runDeferredDeletes(); // the rect let its item go at once; Qt frees it after the removal
@@ -1998,7 +1999,7 @@ void TestQCPAxisRect::axisRectRemovalConsequencesToItems()
 
 void TestQCPAxisRect::axisRectRemovalConveniencePointers()
 {
-  QVERIFY(mPlot->plotLayout()->removeAt(0));
+  mPlot->plotLayout()->removeAt(0);
   mPlot->plotLayout()->simplify();
   QCOMPARE(mPlot->plotLayout()->elementCount(), 0);
   

@@ -246,7 +246,7 @@ namespace detail
 {
 //! toDoubles() for the calls that hand the numbers to a Qt container: one pass, one allocation.
 template <typename Container, QCPNumberRange R>
-auto toContainer(const R& r) -> Container
+[[nodiscard]] auto toContainer(const R& r) -> Container
 {
     // Not const: a view such as std::views::filter iterates a non-const object only, and the
     // adaptor's copy is this local's.
@@ -265,7 +265,7 @@ auto toContainer(const R& r) -> Container
   size up front when the range is sized.
 */
 template <QCPNumberRange R>
-auto toDoubles(const R& r) -> std::vector<double>
+[[nodiscard]] auto toDoubles(const R& r) -> std::vector<double>
 {
     return detail::toContainer<std::vector<double>>(r);
 }

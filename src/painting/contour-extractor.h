@@ -24,13 +24,13 @@ struct ContourLine
 //! to the final row/column so the tail strip stays covered.
 //! Saddle cells (cases 5/10) use the cell-center-average heuristic, not the
 //! bilinear asymptotic decider -- deterministic, documented approximation.
-QVector<ContourLine> extract(const QCPColorMapData* data, const QVector<double>& levels,
+[[nodiscard]] QVector<ContourLine> extract(const QCPColorMapData* data, const QVector<double>& levels,
                              int maxDim = 300);
 
 //! Flat (u1,v1, u2,v2, ...) pairs for GL_LINES.
-QVector<float> flatten(const QVector<ContourLine>& lines);
+[[nodiscard]] QVector<float> flatten(const QVector<ContourLine>& lines);
 
-QVector<float> extractUv(const QCPColorMapData* data,
+[[nodiscard]] QVector<float> extractUv(const QCPColorMapData* data,
                          const QVector<double>& levels,
                          int maxDim = 300);
 

@@ -80,9 +80,12 @@ void TestIntervals::renameKeepsTheIndex()
 {
     QCPLaneLayout layout;
     layout.laneIndex("A");
-    QVERIFY(layout.renameLane("A", "Z"));
+    layout.renameLane("A", "Z");
     QCOMPARE(layout.laneIndex("Z"), 0);
-    QVERIFY(!layout.renameLane("missing", "Y"));
+    test_misuse::Scoped misuse;
+    layout.renameLane("missing", "Y");
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(layout.laneNames(), QStringList { "Z" });
 }
 
 void TestIntervals::laneAtInvertsLaneBand()
@@ -630,7 +633,7 @@ void TestIntervals::recordedIntervalsMatchTheirReferences()
     {
         plot.legend->setVisible(true);
         // The plottable joined the legend as it was made; a second row is refused.
-        QVERIFY(!intervals->addToLegend());
+        intervals->addToLegend();
         QCOMPARE(plot.legend->itemCount(), 1);
     }
     plot.replot();
@@ -1635,8 +1638,9 @@ void TestIntervals::legendItemHasARowPerCategory()
     iv->setData(std::move(c));
     iv->setCategoryNames({ "BASE", "HKM" });
     mPlot->legend->clearItems();
-    QVERIFY(iv->addToLegend(QCPHandle<QCPLegend>(mPlot->legend)));
+    iv->addToLegend(QCPHandle<QCPLegend>(mPlot->legend));
     QCOMPARE(mPlot->legend->itemCount(), 1);
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(iv)));
     auto* item = qobject_cast<QCPIntervalsLegendItem*>(mPlot->legend->item(0));
     QVERIFY(item);
     const int twoRows = item->minimumOuterSizeHint().height();
@@ -1645,8 +1649,9 @@ void TestIntervals::legendItemHasARowPerCategory()
     more.category = { 0, 1, 2 };
     iv->setData(std::move(more));
     QVERIFY(item->minimumOuterSizeHint().height() > twoRows);
-    QVERIFY(!iv->addToLegend(QCPHandle<QCPLegend>(mPlot->legend))); // only once
-    QVERIFY(iv->removeFromLegend(QCPHandle<QCPLegend>(mPlot->legend)));
+    iv->addToLegend(QCPHandle<QCPLegend>(mPlot->legend)); // only once
+    QCOMPARE(mPlot->legend->itemCount(), 1);
+    iv->removeFromLegend(QCPHandle<QCPLegend>(mPlot->legend));
     QCOMPARE(mPlot->legend->itemCount(), 0);
 }
 
@@ -1927,7 +1932,7 @@ void TestIntervals::aPlainLegendRowForAnIntervalsPlottableLeaves()
     mPlot->legend->clearItems();
     // A group's row for a member is a plain plottable row, not the category list.
     QVERIFY(mPlot->legend->addItem(std::make_unique<QCPPlottableLegendItem>(mPlot->legend, iv)));
-    QVERIFY(iv->removeFromLegend(QCPHandle<QCPLegend>(mPlot->legend)));
+    iv->removeFromLegend(QCPHandle<QCPLegend>(mPlot->legend));
     QVERIFY(!mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(iv)));
     QCOMPARE(mPlot->legend->itemCount(), 0);
 }

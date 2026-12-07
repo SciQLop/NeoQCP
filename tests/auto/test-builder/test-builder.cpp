@@ -1246,7 +1246,7 @@ void TestBuilder::deletedPolarGraphLeavesNoLegendRow()
 
     auto graph = area.add<QCPPolarGraph>(kKeys, kValues);
     QVERIFY(graph);
-    QVERIFY(graph->addToLegend(QCPHandle<QCPLegend>(&second)));
+    graph->addToLegend(QCPHandle<QCPLegend>(&second));
     QCOMPARE(plot.legend->itemCount(), 1);
     QCOMPARE(second.itemCount(), 1);
 

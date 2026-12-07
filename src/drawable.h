@@ -130,7 +130,7 @@ public:
   data's revision, hashed in order. A revision alone misses a container swapped for another one that
   happens to be at the same revision, as two refilled buffers are.
 */
-inline quint64 qcpDependencyKey(const QCPDrawable* source)
+[[nodiscard]] inline quint64 qcpDependencyKey(const QCPDrawable* source)
 {
     if (!source)
         return 0;

@@ -5,7 +5,7 @@
 
 namespace qcp {
 
-inline QVector<QPointF> toStepLeftLines(const QVector<QPointF>& lines, bool keyIsVertical)
+[[nodiscard]] inline QVector<QPointF> toStepLeftLines(const QVector<QPointF>& lines, bool keyIsVertical)
 {
     if (lines.size() < 2)
         return lines;
@@ -38,7 +38,7 @@ inline QVector<QPointF> toStepLeftLines(const QVector<QPointF>& lines, bool keyI
     return result;
 }
 
-inline QVector<QPointF> toStepRightLines(const QVector<QPointF>& lines, bool keyIsVertical)
+[[nodiscard]] inline QVector<QPointF> toStepRightLines(const QVector<QPointF>& lines, bool keyIsVertical)
 {
     if (lines.size() < 2)
         return lines;
@@ -71,7 +71,7 @@ inline QVector<QPointF> toStepRightLines(const QVector<QPointF>& lines, bool key
     return result;
 }
 
-inline QVector<QPointF> toStepCenterLines(const QVector<QPointF>& lines, bool keyIsVertical)
+[[nodiscard]] inline QVector<QPointF> toStepCenterLines(const QVector<QPointF>& lines, bool keyIsVertical)
 {
     if (lines.size() < 2)
         return lines;
@@ -112,7 +112,7 @@ inline QVector<QPointF> toStepCenterLines(const QVector<QPointF>& lines, bool ke
     return result;
 }
 
-inline QVector<QPointF> toImpulseLines(const QVector<QPointF>& lines, bool keyIsVertical, double zeroPixel)
+[[nodiscard]] inline QVector<QPointF> toImpulseLines(const QVector<QPointF>& lines, bool keyIsVertical, double zeroPixel)
 {
     QVector<QPointF> result;
     result.resize(lines.size() * 2);
@@ -139,7 +139,7 @@ inline QVector<QPointF> toImpulseLines(const QVector<QPointF>& lines, bool keyIs
 }
 
 // Index maps: the data index behind each point the matching to…Lines transform emits.
-inline QVector<int> stepLeftIndices(const QVector<int>& d)
+[[nodiscard]] inline QVector<int> stepLeftIndices(const QVector<int>& d)
 {
     if (d.size() < 2)
         return d;
@@ -154,7 +154,7 @@ inline QVector<int> stepLeftIndices(const QVector<int>& d)
     return r;
 }
 
-inline QVector<int> stepRightIndices(const QVector<int>& d)
+[[nodiscard]] inline QVector<int> stepRightIndices(const QVector<int>& d)
 {
     if (d.size() < 2)
         return d;
@@ -164,7 +164,7 @@ inline QVector<int> stepRightIndices(const QVector<int>& d)
     return r;
 }
 
-inline QVector<int> stepCenterIndices(const QVector<int>& d)
+[[nodiscard]] inline QVector<int> stepCenterIndices(const QVector<int>& d)
 {
     if (d.size() < 2)
         return d;
@@ -179,7 +179,7 @@ inline QVector<int> stepCenterIndices(const QVector<int>& d)
     return r;
 }
 
-inline QVector<int> impulseIndices(const QVector<int>& d)
+[[nodiscard]] inline QVector<int> impulseIndices(const QVector<int>& d)
 {
     QVector<int> r(d.size() * 2);
     for (int i = 0; i < d.size(); ++i)

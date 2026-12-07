@@ -1927,8 +1927,7 @@ bool QCustomPlot::detach(QCPPlottable* plottable, bool leaving)
         if (!alive)
             break;
         if (legend && legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable)))
-            QCP_CHECK(plottable->removeFromLegend(QCPHandle<QCPLegend>(legend)),
-                      "the plottable cannot leave the legend it is in");
+            plottable->removeFromLegend(QCPHandle<QCPLegend>(legend));
     }
     // A row removed above is retired: its destroyed() runs later, or at once while the plot tears
     // down, and that slot may delete this plot. The plottable has already left it, so only its free
@@ -3173,33 +3172,33 @@ void QCustomPlot::unlistLayer(QCPLayer* layer)
   Moves the specified \a layer either above or below \a otherLayer. Whether it's placed above or
   below is controlled with \a insertMode.
 
-  Returns true when the layer moved. A \a layer or \a otherLayer that is not one of this plot's is
-  reported as misuse and leaves the stack as it was.
+  A \a layer or \a otherLayer that is not one of this plot's is reported as misuse and leaves the
+  stack as it was.
 
   \see layer, addLayer, moveLayer
 */
-bool QCustomPlot::moveLayer(const QCPHandle<QCPLayer>& layer,
+void QCustomPlot::moveLayer(const QCPHandle<QCPLayer>& layer,
                             const QCPHandle<QCPLayer>& otherLayer,
                             QCustomPlot::LayerInsertMode insertMode)
 {
     if (isBeingDestroyed())
-        return false;
+        return;
     QCPLayer* const layerTarget = layer.read("no layer given", "the layer handle is dead").live();
     if (!layerTarget)
-        return false;
+        return;
     QCPLayer* const otherTarget
         = otherLayer.read("no other layer given", "the other layer handle is dead").live();
     if (!otherTarget)
-        return false;
+        return;
     QCPLayer* moved = layerTarget;
     QCPLayer* other = otherTarget;
     // A dying layer is no layer of this plot any more: the quiet answer, as in removeLayer.
     if (qcp::detail::goingAway(moved) || qcp::detail::goingAway(other))
-        return false;
+        return;
     if (!mLayers.contains(moved))
-        QCP_CHECK_OR_RETURN(false, "the layer is not a layer of this plot", false);
+        QCP_CHECK_OR_RETURN(false, "the layer is not a layer of this plot");
     if (!mLayers.contains(other))
-        QCP_CHECK_OR_RETURN(false, "the other layer is not a layer of this plot", false);
+        QCP_CHECK_OR_RETURN(false, "the other layer is not a layer of this plot");
 
     if (moved->index() > other->index())
         mLayers.move(moved->index(), other->index() + (insertMode == limAbove ? 1 : 0));
@@ -3213,7 +3212,6 @@ bool QCustomPlot::moveLayer(const QCPHandle<QCPLayer>& layer,
         pb->setInvalidated();
 
     updateLayerIndices();
-    return true;
 }
 
 /*!
@@ -3261,9 +3259,8 @@ void QCustomPlot::setAxisRectGrid(int rows, int columns, const QCPAxisRectGridOp
     const QCPEmissionScope scope;
     QCPLayoutGrid* layout = plotLayoutRaw(); // a user-deleted layout is made again
     QCP_CHECK_OR_RETURN(layout, "the plot has no layout", );
-    if (!qcp::applyAxisRectGrid(*layout, rows, columns, options, mAxisRectGrid,
-                                [this] { return createAxisRect(); }))
-        return;
+    qcp::applyAxisRectGrid(*layout, rows, columns, options, mAxisRectGrid,
+                           [this] { return createAxisRect(); });
 }
 
 /*!
@@ -4530,7 +4527,8 @@ void QCustomPlot::uploadLayerTextures(QRhiResourceUpdateBatch* updates, const QS
 
     for (auto* prl : mPlottableRhiLayers)
     {
-        prl->ensurePipeline(renderTarget()->renderPassDescriptor(), sampleCount());
+        if (!prl->ensurePipeline(renderTarget()->renderPassDescriptor(), sampleCount()))
+            continue;
         prl->uploadResources(updates, outputSize, mBufferDevicePixelRatio,
                               mRhi->isYUpInNDC());
     }
@@ -6137,13 +6135,13 @@ bool QCustomPlot::registerPlottable(QCPPlottable* plottable)
     // possibly add plottable to legend:
     if (mAutoAddPlottableToLegend && legend && plottable->legendAllowed())
     {
-        const bool added = plottable->addToLegend(QCPHandle<QCPLegend>(legend));
+        plottable->addToLegend(QCPHandle<QCPLegend>(legend));
         // The legend here may be on its way out: a slot the legend's teardown runs can add a
         // plottable, and the row is then refused quietly. Every live participant answers, so the
         // row is there (or the legend already had one) or the registration is a real misuse.
         if (!qcp::detail::goingAway(legend.get()) && !qcp::detail::goingAway(this)
             && !qcp::detail::goingAway(plottable))
-            QCP_CHECK(added || legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable)),
+            QCP_CHECK(legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable)),
                       "a live legend takes every plottable it allows");
     }
     if (!plottable->layer()) // usually the layer is already set in the constructor of the plottable
@@ -6653,8 +6651,7 @@ void removeObject(QCPLayoutElement& element)
     // QCPLayout::removeAt).
     if (QCPLayout* layout = element.layout())
     {
-        QCP_CHECK(layout->remove(QCPHandle<QCPLayoutElement>(&element)),
-                  "the layout cannot let the element go");
+        layout->remove(QCPHandle<QCPLayoutElement>(&element));
         return;
     }
     // An area's inset layout is a piece of the area, like a label layer, not a part the plot hands

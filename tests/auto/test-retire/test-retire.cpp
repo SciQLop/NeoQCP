@@ -1781,7 +1781,8 @@ void TestRetire::aPlotlessLayoutRemovalWaitsForTheEventLoop()
     QVERIFY(layout.addElement(std::move(rect)));
     QSignalSpy destroyed(raw, &QObject::destroyed);
 
-    QVERIFY(layout.removeAt(0));
+    layout.removeAt(0);
+    QVERIFY(!layout.elementAt(0));
 
     QCOMPARE(destroyed.count(), 0);
     runDeferredDeletes();
@@ -2348,7 +2349,8 @@ void TestRetire::aLayoutRemoveSignalsElementRemoved()
     QVERIFY(layout->addElement(std::move(cell)));
     QSignalSpy removed(layout.get(), &QCPLayout::elementRemoved);
 
-    QVERIFY(layout->remove(QCPHandle<QCPLayoutElement>(raw)));
+    layout->remove(QCPHandle<QCPLayoutElement>(raw));
+    QVERIFY(!raw->layout());
 
     QCOMPARE(removed.count(), 1);
     QCOMPARE(removed.front().at(0).value<QCPLayoutElement*>(), raw);
@@ -2408,7 +2410,8 @@ void TestRetire::removingASubLayoutSignalsOnceFromItsParent()
     QSignalSpy removed(parent.get(), &QCPLayout::elementRemoved);
     QSignalSpy fromTheSub(sub, &QCPLayout::elementRemoved);
 
-    QVERIFY(parent->remove(QCPHandle<QCPLayoutElement>(sub)));
+    parent->remove(QCPHandle<QCPLayoutElement>(sub));
+    QVERIFY(!sub->layout());
 
     QCOMPARE(removed.count(), 1);
     QCOMPARE(removed.front().at(0).value<QCPLayoutElement*>(),
@@ -2445,7 +2448,8 @@ void TestRetire::removingAnAxisRectSignalsItsPlottables()
     QSignalSpy plottables(&plot, &QCustomPlot::plottableRemoved);
     QSignalSpy items(&plot, &QCustomPlot::itemRemoved);
 
-    QVERIFY(layout->remove(QCPHandle<QCPLayoutElement>(rect)));
+    layout->remove(QCPHandle<QCPLayoutElement>(rect));
+    QVERIFY(!rect->layout());
 
     QCOMPARE(plottables.count(), 2); // the rect took them with it as it left
     QCOMPARE(items.count(), 1);
@@ -2475,7 +2479,8 @@ void TestRetire::removingAnAxisRectSignalsItsInsets()
     QVERIFY(insetsLayout->addElement(std::move(insetCell), QRectF(0.1, 0.1, 0.4, 0.4)));
     QSignalSpy insets(insetsLayout, &QCPLayout::elementRemoved);
 
-    QVERIFY(layout->remove(QCPHandle<QCPLayoutElement>(rect)));
+    layout->remove(QCPHandle<QCPLayoutElement>(rect));
+    QVERIFY(!rect->layout());
 
     QCOMPARE(insets.count(), 1);
     QCOMPARE(insets.front().at(0).value<QCPLayoutElement*>(),
@@ -2625,7 +2630,8 @@ void TestRetire::anAreaInsetLayoutCannotBeRemovedOnItsOwn()
 
     // The area still frees its own inset layout, once.
     const QCPHandle<QCPLayoutGrid> layout = plot.plotLayout();
-    QVERIFY(layout->remove(QCPHandle<QCPLayoutElement>(rect.get())));
+    layout->remove(QCPHandle<QCPLayoutElement>(rect.get()));
+    QVERIFY(!rect || !rect->layout());
     runDeferredDeletes();
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
 }
@@ -2660,8 +2666,8 @@ void TestRetire::anAreaInsetLayoutIsLeftAloneOnceItsAreaIsRetired()
                      });
 
     const QCPHandle<QCPLayoutGrid> layout = plot.plotLayout();
-    QVERIFY2(layout->remove(QCPHandle<QCPLayoutElement>(rect.get())),
-             "the plot's layout refused to remove its rect");
+    layout->remove(QCPHandle<QCPLayoutElement>(rect.get()));
+    QVERIFY2(!rect || !rect->layout(), "the plot's layout refused to remove its rect");
     runDeferredDeletes();
 
     QVERIFY2(reached, "the rect removal was not announced");
@@ -2750,7 +2756,8 @@ void TestRetire::aLooseDecorationLeavesThroughTheSharedStep()
 
     // And the rect still goes with nothing of the title left behind.
     const QCPHandle<QCPLayoutGrid> layout = plot.plotLayout();
-    QVERIFY(layout->remove(QCPHandle<QCPLayoutElement>(rect.get())));
+    layout->remove(QCPHandle<QCPLayoutElement>(rect.get()));
+    QVERIFY(!rect || !rect->layout());
     runDeferredDeletes();
     QVERIFY2(test_misuse::calls.empty(),
              test_misuse::calls.empty() ? "" : test_misuse::calls.front().where.c_str());

@@ -249,7 +249,7 @@ void TestGestures::deleteAxisRectOnRangeChange()
 void TestGestures::deleteAxisRect()
 {
     const QPointer<QCPAxisRect> rect(mPlot->axisRect());
-    QVERIFY(mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect.data())));
+    mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect.data()));
     // The rect leaves the plot at once, and its free comes with the event loop: a gesture that holds
     // one must survive both.
     if (rect)
@@ -438,7 +438,7 @@ void TestGestures::aRectRemovalWhoseAntialiasSlotDeletesThePlotIsSafe()
             },
             Qt::DirectConnection);
 
-    QVERIFY(plot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect.data())));
+    plot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect.data()));
 
     QVERIFY2(!mPlot, "the slot did not delete the plot");
     QVERIFY(!rect);

@@ -93,16 +93,16 @@ public:
 
     void setDataSource(std::shared_ptr<QCPMultiDataSource> source) override;
 
-    OffsetMode offsetMode() const { return mOffsetMode; }
+    [[nodiscard]] OffsetMode offsetMode() const { return mOffsetMode; }
     void setOffsetMode(OffsetMode mode);
-    double uniformSpacing() const { return mUniformSpacing; }
+    [[nodiscard]] double uniformSpacing() const { return mUniformSpacing; }
     void setUniformSpacing(double spacing);
-    QVector<double> offsets() const { return mUserOffsets; }
+    [[nodiscard]] QVector<double> offsets() const { return mUserOffsets; }
     void setOffsets(const QVector<double>& offsets);
 
-    bool normalize() const { return mNormalize; }
+    [[nodiscard]] bool normalize() const { return mNormalize; }
     void setNormalize(bool enabled);
-    double gain() const { return mGain; }
+    [[nodiscard]] double gain() const { return mGain; }
     void setGain(double gain);
 
     void invalidateNormalization();

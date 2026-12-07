@@ -67,14 +67,14 @@ public:
     virtual ~QCPArea() override;
 
     // getters:
-    QPixmap background() const { return mBackgroundPixmap; }
+    [[nodiscard]] QPixmap background() const { return mBackgroundPixmap; }
 
-    QBrush backgroundBrush() const { return mBackgroundBrush; }
+    [[nodiscard]] QBrush backgroundBrush() const { return mBackgroundBrush; }
 
     //! Whether the user named the background (brush or pixmap) itself, so a theme leaves it alone.
-    bool backgroundSetByUser() const { return mBackgroundSetByUser; }
+    [[nodiscard]] bool backgroundSetByUser() const { return mBackgroundSetByUser; }
 
-    bool backgroundScaled() const { return mBackgroundScaled; }
+    [[nodiscard]] bool backgroundScaled() const { return mBackgroundScaled; }
 
     Qt::AspectRatioMode backgroundScaledMode() const { return mBackgroundScaledMode; }
 

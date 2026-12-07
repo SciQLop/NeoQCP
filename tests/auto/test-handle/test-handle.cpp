@@ -2199,14 +2199,14 @@ void TestHandle::anEmptyLegendIsNotTheDefaultOne()
     auto graph = plot.add<QCPGraph>();
     const int rows = plot.legend->itemCount();
 
-    QVERIFY(!graph->addToLegend(QCPHandle<QCPLegend>()));
+    graph->addToLegend(QCPHandle<QCPLegend>());
     QCOMPARE(plot.legend->itemCount(), rows);
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QCOMPARE(test_misuse::calls[0].what, std::string("no legend given"));
 
-    QVERIFY(graph->removeFromLegend());
+    graph->removeFromLegend();
     QCOMPARE(plot.legend->itemCount(), rows - 1);
-    QVERIFY2(graph->addToLegend(), "the argument-less form names the plot's legend");
+    graph->addToLegend(); // the argument-less form names the plot's legend
     QCOMPARE(plot.legend->itemCount(), rows);
 }
 
@@ -3052,8 +3052,8 @@ void TestHandle::thePlotOwnershipTakesHandles()
 
     QVERIFY(plot.addLayer(QStringLiteral("extra"), nullptr));
     plot.setCurrentLayer(plot.layer(QStringLiteral("extra")));
-    QVERIFY(
-        plot.moveLayer(plot.layer(QStringLiteral("extra")), plot.layer(QStringLiteral("main"))));
+    plot.moveLayer(plot.layer(QStringLiteral("extra")), plot.layer(QStringLiteral("main")));
+    QVERIFY(plot.layer(QStringLiteral("extra"))->index() > plot.layer(QStringLiteral("main"))->index());
     const QCPHandle<QCPLayer> extra = plot.layer(QStringLiteral("extra"));
     QVERIFY(extra);
     plot.removeLayer(extra);
@@ -3137,13 +3137,15 @@ void TestHandle::thePlottableWiringTakesHandles()
     QCOMPARE(gMisuses, 6);
 
     const QCPHandle<QCPLegend> legend = plot.legend;
-    QVERIFY(graph->removeFromLegend(legend));
-    QVERIFY(graph->addToLegend(legend));
-    QVERIFY(!graph->addToLegend(deadLegend));
+    graph->removeFromLegend(legend);
+    QVERIFY(!plot.legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(graph.get())));
+    graph->addToLegend(legend);
+    QVERIFY(plot.legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(graph.get())));
+    graph->addToLegend(deadLegend);
     QCOMPARE(gMisuses, 7);
-    QVERIFY(!graph->removeFromLegend(deadLegend));
+    graph->removeFromLegend(deadLegend);
     QCOMPARE(gMisuses, 8);
-    QVERIFY(graph->removeFromLegend(legend));
+    graph->removeFromLegend(legend);
 }
 
 void TestHandle::theAxisPlacementTakesHandles()
@@ -3420,10 +3422,10 @@ void TestHandle::anEmptyHandleIsNotADeadOne()
     plot.removeLayer(QCPHandle<QCPLayer>());
     QCOMPARE(gMisuses, 5);
     QCOMPARE(lastWhat(), QStringLiteral("no layer given"));
-    QVERIFY(!plot.moveLayer(QCPHandle<QCPLayer>(), plot.layer(QStringLiteral("main"))));
+    plot.moveLayer(QCPHandle<QCPLayer>(), plot.layer(QStringLiteral("main")));
     QCOMPARE(gMisuses, 6);
     QCOMPARE(lastWhat(), QStringLiteral("no layer given"));
-    QVERIFY(!plot.moveLayer(plot.layer(QStringLiteral("main")), QCPHandle<QCPLayer>()));
+    plot.moveLayer(plot.layer(QStringLiteral("main")), QCPHandle<QCPLayer>());
     QCOMPARE(gMisuses, 7);
     QCOMPARE(lastWhat(), QStringLiteral("no other layer given"));
     plot.axisRect()->removeAxis(QCPHandle<QCPAxis>());
@@ -3433,7 +3435,7 @@ void TestHandle::anEmptyHandleIsNotADeadOne()
     graph->removeDependent(QCPHandle<QCPLayerable>());
     QCOMPARE(gMisuses, 9);
     QCOMPARE(lastWhat(), QStringLiteral("no dependent given"));
-    QVERIFY(!graph->removeFromLegend(QCPHandle<QCPLegend>()));
+    graph->removeFromLegend(QCPHandle<QCPLegend>());
     QCOMPARE(gMisuses, 10);
     QCOMPARE(lastWhat(), QStringLiteral("no legend given"));
     QCOMPARE(plot.plottableCount(), 1);
@@ -4334,11 +4336,11 @@ void TestHandle::aLayoutTakesElementOwnership()
     }
     QVERIFY(!deadElement);
 
-    QVERIFY(!grid->remove(deadElement));
+    grid->remove(deadElement);
     QCOMPARE(gMisuses, 2);
     QCOMPARE(grid->elementCount(), 2);
 
-    QVERIFY(!grid->remove(QCPHandle<QCPLayoutElement>()));
+    grid->remove(QCPHandle<QCPLayoutElement>());
     QCOMPARE(gMisuses, 3);
     QCOMPARE(grid->elementCount(), 2);
 
@@ -4398,7 +4400,8 @@ void TestHandle::aLayoutTakesElementOwnership()
     QCOMPARE(inset->elementCount(), insetBefore + 2);
     QCOMPARE(gMisuses, 10);
 
-    QVERIFY(grid->remove(moved));
+    grid->remove(moved);
+    QVERIFY(!moved->layout());
     QVERIFY2(!grid->element(1, 1), "the removed element leaves its cell empty");
     QCOMPARE(gMisuses, 10);
 }
@@ -4644,7 +4647,8 @@ void TestHandle::aClearedMemberReadsUnset()
               .as<QCPAxisRect>();
     const QCPHandle<QCPItemLine> line = plot.add<QCPItemLine>();
     line->setClipArea(spare);
-    QVERIFY(plot.plotLayout()->remove(spare));
+    plot.plotLayout()->remove(spare);
+    QVERIFY(!spare->layout());
     QVERIFY(!line->clipArea());
     runDeferredDeletes();
     QVERIFY(!spare);
@@ -4661,7 +4665,8 @@ void TestHandle::aClearedMemberReadsUnset()
     const QCPHandle<QCPItemLine> ruler = plot.add<QCPItemLine>();
     const QCPItemPositionOps start = ruler->position("start");
     start->setArea(QCPHandle<QCPArea>(vanished));
-    QVERIFY(plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(vanished)));
+    plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(vanished));
+    QVERIFY(!vanished->layout());
     runDeferredDeletes();
     QVERIFY2(!start->area(), "the area went with the rect that held it");
     QVERIFY(ruler);
@@ -4720,7 +4725,8 @@ void TestHandle::aClearedMemberReadsUnset()
               .as<QCPColorScale>();
     const QCPHandle<QCPColorMap> colourMap = plot.add<QCPColorMap>();
     colourMap->setColorScale(scale);
-    QVERIFY(plot.plotLayout()->remove(scale));
+    plot.plotLayout()->remove(scale);
+    QVERIFY(!scale->layout());
     runDeferredDeletes();
     QVERIFY(!scale);
     gMisuses = 0;
@@ -4731,7 +4737,8 @@ void TestHandle::aClearedMemberReadsUnset()
     const QCPHandle<QCPAxisRect> frame = plot.axisRect()->addInset(QRectF(0.55, 0.55, 0.35, 0.35));
     const QCPHandle<QCPItemZoomIndicator> indicator = plot.axisRect()->zoomIndicator(frame);
     QVERIFY(indicator);
-    QVERIFY(plot.axisRect()->insetLayout()->remove(frame));
+    plot.axisRect()->insetLayout()->remove(frame);
+    QVERIFY(!frame->layout());
     runDeferredDeletes();
     QVERIFY(!frame);
     gMisuses = 0;
@@ -4956,7 +4963,9 @@ void TestHandle::aLiveWrongTypeCastIsGoneAndReported()
     QVERIFY2(!layoutAsLegend.objectIsGoingAway(), "a live layout is not a dying legend");
 
     const QCPHandle<QCPGraph> graph = plot.addGraph();
-    QVERIFY2(!graph->addToLegend(layoutAsLegend), "a layout is not a legend");
+    graph->addToLegend(layoutAsLegend);
+    QVERIFY2(!plot.legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(graph.get())),
+             "a layout is not a legend");
     QCOMPARE(gMisuses, 1);
 
     QCPHandle<QCPLegend> deadLegend;
@@ -4965,7 +4974,7 @@ void TestHandle::aLiveWrongTypeCastIsGoneAndReported()
         deadLegend = other.legend;
     }
     QVERIFY(!deadLegend);
-    QVERIFY2(!graph->addToLegend(deadLegend), "a dead legend is still refused");
+    graph->addToLegend(deadLegend); // a dead legend is still refused
     QCOMPARE(gMisuses, 2);
 }
 

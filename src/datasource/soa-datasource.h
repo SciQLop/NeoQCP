@@ -28,8 +28,8 @@ public:
         }
     }
 
-    const KeyContainer& keys() const { return mKeys; }
-    const ValueContainer& values() const { return mValues; }
+    [[nodiscard]] const KeyContainer& keys() const { return mKeys; }
+    [[nodiscard]] const ValueContainer& values() const { return mValues; }
 
     [[nodiscard]] int size() const override
     {

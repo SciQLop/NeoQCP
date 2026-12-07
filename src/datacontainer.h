@@ -36,7 +36,7 @@
   \see QCPDataContainer::sort
 */
 template <class DataType>
-inline bool qcpLessThanSortKey(const DataType& a, const DataType& b)
+[[nodiscard]] inline bool qcpLessThanSortKey(const DataType& a, const DataType& b)
 {
     return a.sortKey() < b.sortKey();
 }

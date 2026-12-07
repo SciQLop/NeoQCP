@@ -1148,8 +1148,8 @@ void TestMultiGraph::addToLegendCreatesGroupItem()
     mg->setData(std::vector<double>{1.0, 2.0},
                 std::vector<std::vector<double>>{{10.0, 20.0}, {-1.0, -2.0}});
     mg->setName("B field");
-    QVERIFY(mg->addToLegend()
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
+    mg->addToLegend();
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
     QCOMPARE(mPlot->legend->itemCount(), 1);
     auto* item = qobject_cast<QCPGroupLegendItem*>(mPlot->legend->item(0));
     QVERIFY(item != nullptr);
@@ -1162,8 +1162,8 @@ void TestMultiGraph::legendHeaderDoesNotLeakClassNameWhenEmpty()
     // C++ class name ("QCPGraph") to the user in the legend.
     auto* mg = mPlot->add<QCPGraph>().get();
     QCOMPARE(mg->componentCount(), 0);
-    QVERIFY(mg->addToLegend()
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
+    mg->addToLegend();
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
     auto* item = qobject_cast<QCPGroupLegendItem*>(mPlot->legend->item(0));
     QVERIFY(item != nullptr);
     QVERIFY(item->headerName()
@@ -1178,8 +1178,8 @@ void TestMultiGraph::legendHeaderShowsNameWhileEmpty()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setName("b_gse");
     QCOMPARE(mg->componentCount(), 0);
-    QVERIFY(mg->addToLegend()
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
+    mg->addToLegend();
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
     auto* item = qobject_cast<QCPGroupLegendItem*>(mPlot->legend->item(0));
     QVERIFY(item != nullptr);
     QCOMPARE(item->headerName(), QStringLiteral("b_gse"));
@@ -1190,8 +1190,8 @@ void TestMultiGraph::aOneComponentGraphRowShowsTheGraphName()
     // 2.x showed the plottable's name; the default component name is not a name the user gave.
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setData(QVector<double> { 1, 2 }, QVector<double> { 3, 4 });
-    QVERIFY(graph->addToLegend()
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(graph)));
+    graph->addToLegend();
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(graph)));
     auto* row = qobject_cast<QCPGroupLegendItem*>(mPlot->legend->item(0));
     QVERIFY(row);
     QCOMPARE(row->headerName(), QString());
@@ -1207,8 +1207,8 @@ void TestMultiGraph::anEmptyGraphRowDrawsThePenLine()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setName("loading");
     mg->setPen(QPen(Qt::blue, 4));
-    QVERIFY(mg->addToLegend(QCPHandle<QCPLegend>(mPlot->legend))
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
+    mg->addToLegend(QCPHandle<QCPLegend>(mPlot->legend));
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
     mPlot->legend->setVisible(true);
     QCOMPARE(mg->componentCount(), 0);
     auto* row = groupItemOf(mPlot, mg);
@@ -1228,8 +1228,8 @@ void TestMultiGraph::anExplicitComponentNameWins()
     graph->setData(QVector<double> { 1, 2 }, QVector<double> { 3, 4 });
     graph->setName("density");
     graph->setComponentNames({ "n_e" });
-    QVERIFY(graph->addToLegend()
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(graph)));
+    graph->addToLegend();
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(graph)));
     auto* row = qobject_cast<QCPGroupLegendItem*>(mPlot->legend->item(0));
     QVERIFY(row);
     QCOMPARE(row->headerName(), QStringLiteral("n_e"));
@@ -1253,8 +1253,8 @@ void TestMultiGraph::legendCollapsedFitsExpanderMarker()
     mg->setData(std::vector<double> { 1.0, 2.0 },
                 std::vector<std::vector<double>> { { 10.0, 20.0 }, { 1.0, 2.0 } });
     mg->setName("H_hi");
-    QVERIFY(mg->addToLegend()
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
+    mg->addToLegend();
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
     auto* item = qobject_cast<QCPGroupLegendItem*>(mPlot->legend->item(0));
     QVERIFY(item);
     QVERIFY(!item->expanded());
@@ -1276,8 +1276,8 @@ void TestMultiGraph::legendCollapsedFitsBusyIndicator()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setName("b_gse");
     mg->setBusyShowDelayMs(10);
-    QVERIFY(mg->addToLegend()
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
+    mg->addToLegend();
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
     mg->setBusy(true);
     QTRY_VERIFY_WITH_TIMEOUT(mg->visuallyBusy(), 2000);
 
@@ -1299,10 +1299,10 @@ void TestMultiGraph::removeFromLegendWorks()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0},
                 std::vector<std::vector<double>>{{10.0, 20.0}});
-    QVERIFY(mg->addToLegend()
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
+    mg->addToLegend();
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
     QCOMPARE(mPlot->legend->itemCount(), 1);
-    QVERIFY(mg->removeFromLegend());
+    mg->removeFromLegend();
     QCOMPARE(mPlot->legend->itemCount(), 0);
 }
 
@@ -1313,8 +1313,8 @@ void TestMultiGraph::legendOneComponentHasNoExpander()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0}, std::vector<std::vector<double>>{{10.0, 20.0}});
     mg->setName("B");
-    QVERIFY(mg->addToLegend()
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
+    mg->addToLegend();
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
     auto* item = qobject_cast<QCPGroupLegendItem*>(mPlot->legend->item(0));
     QVERIFY(item);
     QCOMPARE(item->headerRowText(false), QStringLiteral("B"));
@@ -1345,8 +1345,8 @@ void TestMultiGraph::legendExpandCollapse()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0},
                 std::vector<std::vector<double>>{{10.0, 20.0}, {-1.0, -2.0}});
-    QVERIFY(mg->addToLegend()
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
+    mg->addToLegend();
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
     auto* item = qobject_cast<QCPGroupLegendItem*>(mPlot->legend->item(0));
     QVERIFY(item);
     QVERIFY(!item->expanded());
@@ -1366,8 +1366,8 @@ void TestMultiGraph::legendGroupSelectsAll()
     mg->setData(std::vector<double>{1.0, 2.0, 3.0},
                 std::vector<std::vector<double>>{{10.0, 20.0, 30.0}, {-1.0, -2.0, -3.0}});
     mPlot->replot();
-    QVERIFY(mg->addToLegend()
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
+    mg->addToLegend();
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
     auto* item = qobject_cast<QCPGroupLegendItem*>(mPlot->legend->item(0));
     QVERIFY(item);
 }
@@ -2086,8 +2086,8 @@ void TestMultiGraph::legendSkipsComponentsOutOfTheLegend()
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentInLegend(2, false);
     QCOMPARE(mg->legendComponents(), (QVector<int>{0, 1}));
-    QVERIFY(mg->addToLegend(QCPHandle<QCPLegend>(mPlot->legend))
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
+    mg->addToLegend(QCPHandle<QCPLegend>(mPlot->legend));
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
     auto* gi = groupItemOf(mPlot, mg);
     QVERIFY(gi);
     gi->setExpanded(true);
@@ -2100,8 +2100,8 @@ void TestMultiGraph::legendClickMapsRowsToInLegendComponents()
 {
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentInLegend(1, false);
-    QVERIFY(mg->addToLegend(QCPHandle<QCPLegend>(mPlot->legend))
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
+    mg->addToLegend(QCPHandle<QCPLegend>(mPlot->legend));
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
     auto* gi = groupItemOf(mPlot, mg);
     gi->setExpanded(true);
     mPlot->replot();
@@ -2117,8 +2117,8 @@ void TestMultiGraph::legendOneInLegendComponentHasNoExpander()
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentInLegend(1, false);
     mg->setComponentInLegend(2, false);
-    QVERIFY(mg->addToLegend(QCPHandle<QCPLegend>(mPlot->legend))
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
+    mg->addToLegend(QCPHandle<QCPLegend>(mPlot->legend));
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
     auto* gi = groupItemOf(mPlot, mg);
     gi->setExpanded(true);
     QVERIFY(!gi->shownExpanded());
@@ -2130,8 +2130,8 @@ void TestMultiGraph::legendHeaderClickSelectsTheOnlyInLegendComponent()
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentInLegend(0, false);
     mg->setComponentInLegend(2, false);
-    QVERIFY(mg->addToLegend(QCPHandle<QCPLegend>(mPlot->legend))
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
+    mg->addToLegend(QCPHandle<QCPLegend>(mPlot->legend));
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
     auto* gi = groupItemOf(mPlot, mg);
     QSignalSpy clicked(gi, &QCPGroupLegendItem::componentClicked);
     QVariantMap details;

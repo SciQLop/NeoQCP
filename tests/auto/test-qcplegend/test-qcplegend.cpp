@@ -91,14 +91,14 @@ void TestQCPLegend::addAndRemove()
   QCPBars *b1 = mPlot->add<QCPBars>().get();
   QCOMPARE(mPlot->legend->itemCount(), 0);
   
-  QVERIFY(g1->addToLegend());
+  g1->addToLegend();
   QCOMPARE(mPlot->legend->itemCount(), 1);
   QVERIFY(mPlot->legend->addItem(std::make_unique<QCPPlottableLegendItem>(mPlot->legend, g2))); // explicit way of adding to legend
   QCOMPARE(mPlot->legend->itemCount(), 2);
-  QVERIFY(b1->addToLegend());
+  b1->addToLegend();
   QCOMPARE(mPlot->legend->itemCount(), 3);
   
-  QVERIFY(g1->removeFromLegend());
+  g1->removeFromLegend();
   QCOMPARE(mPlot->legend->itemCount(), 2);
   
   mPlot->legend->clearItems();
@@ -116,8 +116,8 @@ void TestQCPLegend::itemTextColorRepaintsTheLegend()
   // something else repaints the legend.
   auto *graph = mPlot->add<QCPGraph>().get();
   graph->setName("dimmed");
-  QVERIFY(graph->addToLegend()
-          || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(graph)));
+  graph->addToLegend();
+  QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(graph)));
   mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
   const auto buffer = mPlot->layer("legend")->mPaintBuffer.toStrongRef();
@@ -140,8 +140,8 @@ void TestQCPLegend::groupRowFollowsComponentVisibility()
   auto *mg = mPlot->add<QCPGraph>().get();
   mg->setData(std::vector<double>{1.0, 2.0, 3.0},
               std::vector<std::vector<double>>{{10.0, 20.0, 30.0}, {-1.0, -2.0, -3.0}});
-  QVERIFY(mg->addToLegend()
-          || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
+  mg->addToLegend();
+  QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
   mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
   const auto buffer = mPlot->layer("legend")->mPaintBuffer.toStrongRef();

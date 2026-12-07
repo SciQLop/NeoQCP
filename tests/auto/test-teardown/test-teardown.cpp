@@ -397,7 +397,7 @@ void buildLayoutPart(QCustomPlot& plot, Scene& scene, QCPLayoutElement* element)
           {
               QCPLayout* const layout = plot.plotLayout().get();
               if (const int index = layoutIndexOf(layout, element); index >= 0)
-                  (void)layout->removeAt(index);
+                  layout->removeAt(index);
           } },
         { QStringLiteral("QCPLayout::clear"), [&plot] { plot.plotLayout()->clear(); } },
     };

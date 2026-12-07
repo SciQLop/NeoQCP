@@ -102,62 +102,62 @@ public:
         return QCPPolarAreaOps<QCPPolarArea>(polarArea());
     }
 
-    double angle() const { return mAngle; }
+    [[nodiscard]] double angle() const { return mAngle; }
 
-    bool ticks() const { return mTicks; }
+    [[nodiscard]] bool ticks() const { return mTicks; }
 
-    bool tickLabels() const { return mTickLabels; }
+    [[nodiscard]] bool tickLabels() const { return mTickLabels; }
 
-    int tickLabelPadding() const { return mLabelPainter.padding(); }
+    [[nodiscard]] int tickLabelPadding() const { return mLabelPainter.padding(); }
 
-    QFont tickLabelFont() const { return mTickLabelFont; }
+    [[nodiscard]] QFont tickLabelFont() const { return mTickLabelFont; }
 
-    QColor tickLabelColor() const { return mTickLabelColor; }
+    [[nodiscard]] QColor tickLabelColor() const { return mTickLabelColor; }
 
-    double tickLabelRotation() const { return mLabelPainter.rotation(); }
+    [[nodiscard]] double tickLabelRotation() const { return mLabelPainter.rotation(); }
 
     [[nodiscard]] LabelMode tickLabelMode() const;
     [[nodiscard]] QString numberFormat() const;
 
-    int numberPrecision() const { return mNumberPrecision; }
+    [[nodiscard]] int numberPrecision() const { return mNumberPrecision; }
 
-    int tickLengthIn() const { return mTickLengthIn; }
+    [[nodiscard]] int tickLengthIn() const { return mTickLengthIn; }
 
-    int tickLengthOut() const { return mTickLengthOut; }
+    [[nodiscard]] int tickLengthOut() const { return mTickLengthOut; }
 
-    bool subTicks() const { return mSubTicks; }
+    [[nodiscard]] bool subTicks() const { return mSubTicks; }
 
-    int subTickLengthIn() const { return mSubTickLengthIn; }
+    [[nodiscard]] int subTickLengthIn() const { return mSubTickLengthIn; }
 
-    int subTickLengthOut() const { return mSubTickLengthOut; }
+    [[nodiscard]] int subTickLengthOut() const { return mSubTickLengthOut; }
 
-    QPen basePen() const { return mBasePen; }
+    [[nodiscard]] QPen basePen() const { return mBasePen; }
 
-    QPen tickPen() const { return mTickPen; }
+    [[nodiscard]] QPen tickPen() const { return mTickPen; }
 
-    QPen subTickPen() const { return mSubTickPen; }
+    [[nodiscard]] QPen subTickPen() const { return mSubTickPen; }
 
-    QFont labelFont() const { return mLabelFont; }
+    [[nodiscard]] QFont labelFont() const { return mLabelFont; }
 
-    QColor labelColor() const { return mLabelColor; }
+    [[nodiscard]] QColor labelColor() const { return mLabelColor; }
 
-    QString label() const { return mLabel; }
+    [[nodiscard]] QString label() const { return mLabel; }
 
-    int labelPadding() const { return mLabelPadding; }
+    [[nodiscard]] int labelPadding() const { return mLabelPadding; }
 
-    QFont selectedTickLabelFont() const { return mSelectedTickLabelFont; }
+    [[nodiscard]] QFont selectedTickLabelFont() const { return mSelectedTickLabelFont; }
 
-    QFont selectedLabelFont() const { return mSelectedLabelFont; }
+    [[nodiscard]] QFont selectedLabelFont() const { return mSelectedLabelFont; }
 
-    QColor selectedTickLabelColor() const { return mSelectedTickLabelColor; }
+    [[nodiscard]] QColor selectedTickLabelColor() const { return mSelectedTickLabelColor; }
 
-    QColor selectedLabelColor() const { return mSelectedLabelColor; }
+    [[nodiscard]] QColor selectedLabelColor() const { return mSelectedLabelColor; }
 
-    QPen selectedBasePen() const { return mSelectedBasePen; }
+    [[nodiscard]] QPen selectedBasePen() const { return mSelectedBasePen; }
 
-    QPen selectedTickPen() const { return mSelectedTickPen; }
+    [[nodiscard]] QPen selectedTickPen() const { return mSelectedTickPen; }
 
-    QPen selectedSubTickPen() const { return mSelectedSubTickPen; }
+    [[nodiscard]] QPen selectedSubTickPen() const { return mSelectedSubTickPen; }
 
     // setters:
     void setAngle(double degrees);
@@ -209,7 +209,7 @@ public:
             + (coord - mRange.lower) / mRange.size() * (mRangeReversed ? -2.0 * M_PI : 2.0 * M_PI);
     } // mention in doc that return doesn't wrap
 
-    double angleRadToCoord(double angleRad) const
+    [[nodiscard]] double angleRadToCoord(double angleRad) const
     {
         return mRange.lower
             + (angleRad - mAngleRad) / (mRangeReversed ? -2.0 * M_PI : 2.0 * M_PI) * mRange.size();

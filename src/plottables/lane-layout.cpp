@@ -1,4 +1,5 @@
 #include "lane-layout.h"
+#include "../misuse.h"
 #include <algorithm>
 #include <utility>
 
@@ -41,14 +42,13 @@ QStringList QCPLaneLayout::displayOrder() const
     return names;
 }
 
-bool QCPLaneLayout::renameLane(const QString& from, const QString& to)
+void QCPLaneLayout::renameLane(const QString& from, const QString& to)
 {
     const int i = mNames.indexOf(from);
-    if (i < 0 || mNames.contains(to))
-        return false;
+    QCP_CHECK_OR_RETURN(i >= 0, "the lane to rename is not in this layout");
+    QCP_CHECK_OR_RETURN(!mNames.contains(to), "the new lane name is already used");
     mNames[i] = to;
     notify();
-    return true;
 }
 
 // The setters notify only on a change: a changed slot re-applying the current value would

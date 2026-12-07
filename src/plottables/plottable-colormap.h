@@ -64,7 +64,7 @@ public:
     //! reallocate, so this pointer dangles after them.
     [[nodiscard]] const double* rawData() const { return mData; }
 
-    double* rawData() { return mData; }
+    [[nodiscard]] double* rawData() { return mData; }
 
     [[nodiscard]] double data(double key, double value);
     [[nodiscard]] double cell(int keyIndex, int valueIndex) const;

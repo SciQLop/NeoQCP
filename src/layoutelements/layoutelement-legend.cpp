@@ -1088,7 +1088,14 @@ bool QCPLegend::hasItem(const QCPHandle<QCPLegendItem>& itemHandle) const
 */
 bool QCPLegend::hasItemWithPlottable(const QCPHandle<QCPPlottable>& plottable) const
 {
-    return itemWithPlottable(plottable);
+    // Any row that stands for the plottable counts: an intervals row is not a QCPPlottableLegendItem.
+    QCPPlottable* const livePlottable = plottable.read(nullptr, nullptr).live();
+    if (!livePlottable)
+        return false;
+    for (int i = 0; i < itemCount(); ++i)
+        if (const QCPLegendItem* item = itemRaw(i); item && item->representedRaw() == livePlottable)
+            return true;
+    return false;
 }
 
 /*!
@@ -1227,11 +1234,8 @@ void QCPLegend::removeItem(const QCPHandle<QCPLegendItem>& itemHandle)
     const QPointer<QCustomPlot> plot(mParentPlot);
     const QPointer<QCPLegend> alive(this);
     const QCPEmissionScope scope;
-    if (!remove(QCPHandle<QCPLayoutElement>(item)))
-    {
-        qcp::reportMisuse(Q_FUNC_INFO, "the legend item is not in this legend");
-        return;
-    }
+    QCP_CHECK_OR_RETURN(indexOf(item) >= 0, "the legend item is not in this legend");
+    remove(QCPHandle<QCPLayoutElement>(item));
     if (!alive || (hadPlot && !plot))
         return;
     setFillOrder(fillOrder(), true); // gets rid of empty cell by reordering

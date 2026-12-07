@@ -77,9 +77,9 @@ public:
     virtual ~QCPItemZoomIndicator() override;
 
     // getters:
-    QPen pen() const { return mPen; }
+    [[nodiscard]] QPen pen() const { return mPen; }
 
-    QBrush brush() const { return mBrush; }
+    [[nodiscard]] QBrush brush() const { return mBrush; }
 
     [[nodiscard]] qcp::HandleFor<QCPAxisRect> inset() const
     {

@@ -96,17 +96,17 @@ public:
     }
 
     // getters:
-    bool periodic() const { return mPeriodic; }
+    [[nodiscard]] bool periodic() const { return mPeriodic; }
 
     [[nodiscard]] qcp::HandleFor<QCPPolarAxisAngular> angularAxis() const;
 
     [[nodiscard]] qcp::HandleFor<QCPPolarAxisRadial> radialAxis() const;
 
-    QSharedPointer<QCPGraphDataContainer> data() const { return mDataContainer; }
+    [[nodiscard]] QSharedPointer<QCPGraphDataContainer> data() const { return mDataContainer; }
 
-    LineStyle lineStyle() const { return mLineStyle; }
+    [[nodiscard]] LineStyle lineStyle() const { return mLineStyle; }
 
-    QCPScatterStyle scatterStyle() const { return mScatterStyle; }
+    [[nodiscard]] QCPScatterStyle scatterStyle() const { return mScatterStyle; }
 
     // setters:
     void setPeriodic(bool enabled);

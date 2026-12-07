@@ -787,24 +787,23 @@ void QCPLayout::simplify() { }
 
   \see remove, takeAt
 */
-bool QCPLayout::removeAt(int index)
+void QCPLayout::removeAt(int index)
 {
     QCP_CHECK_OR_RETURN(index >= 0 && index < elementCount(),
-                        "the index is not a cell of this layout", false);
+                        "the index is not a cell of this layout");
     // The scope is the plot's, as in clear() and takeAt(): the release, the leave path and the free
     // are one operation, and a slot any of them runs is delivered when it is over: the queue is the
     // thread's one, whether or not this layout has a plot.
     const QCPEmissionScope scope;
     QCPLayoutElement* const element = elementAtRaw(index);
     if (!element || !release(element))
-        return false;
+        return;
     retireElement(element);
-    return true;
 }
 
 /*!
-  Removes and deletes the provided \a element. Returns true on success. If \a element is not in the
-  layout, returns false.
+  Removes and deletes the provided \a element. An element that is not in this layout is reported as
+  misuse and nothing changes.
 
   This function goes through \ref removeAt and \ref retireElement: the element leaves the layout at
   once and is freed when the event loop gets to it, as every removal of the plot is. Note that some
@@ -813,19 +812,18 @@ bool QCPLayout::removeAt(int index)
 
   \see removeAt, take
 */
-bool QCPLayout::remove(const QCPHandle<QCPLayoutElement>& elementHandle)
+void QCPLayout::remove(const QCPHandle<QCPLayoutElement>& elementHandle)
 {
     const qcp::MisuseSite site(std::source_location::current());
     QCPLayoutElement* const target
         = elementHandle.read("no element given", "the element handle is dead").live();
     if (!target)
-        return false;
-    // One path, like clear(): removeAt answers whether this layout held the element, and it frees
-    // it only when it is not already on its way out (see QCPTeardown).
+        return;
+    // One path, like clear(): removeAt frees the element only when it is not already on its way
+    // out (see QCPTeardown).
     const int index = indexOf(target);
-    if (index < 0)
-        return false;
-    return removeAt(index);
+    QCP_CHECK_OR_RETURN(index >= 0, "the element is not in this layout");
+    removeAt(index);
 }
 
 /*!

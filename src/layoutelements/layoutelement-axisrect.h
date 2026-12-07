@@ -529,29 +529,29 @@ public:
     [[nodiscard]] bool isInset() const { return mIsInset; }
 
     // read-only interface imitating a QRect:
-    int left() const { return mRect.left(); }
+    [[nodiscard]] int left() const { return mRect.left(); }
 
-    int right() const { return mRect.right(); }
+    [[nodiscard]] int right() const { return mRect.right(); }
 
-    int top() const { return mRect.top(); }
+    [[nodiscard]] int top() const { return mRect.top(); }
 
-    int bottom() const { return mRect.bottom(); }
+    [[nodiscard]] int bottom() const { return mRect.bottom(); }
 
-    int width() const { return mRect.width(); }
+    [[nodiscard]] int width() const { return mRect.width(); }
 
-    int height() const { return mRect.height(); }
+    [[nodiscard]] int height() const { return mRect.height(); }
 
-    QSize size() const { return mRect.size(); }
+    [[nodiscard]] QSize size() const { return mRect.size(); }
 
-    QPoint topLeft() const { return mRect.topLeft(); }
+    [[nodiscard]] QPoint topLeft() const { return mRect.topLeft(); }
 
-    QPoint topRight() const { return mRect.topRight(); }
+    [[nodiscard]] QPoint topRight() const { return mRect.topRight(); }
 
-    QPoint bottomLeft() const { return mRect.bottomLeft(); }
+    [[nodiscard]] QPoint bottomLeft() const { return mRect.bottomLeft(); }
 
-    QPoint bottomRight() const { return mRect.bottomRight(); }
+    [[nodiscard]] QPoint bottomRight() const { return mRect.bottomRight(); }
 
-    QPoint center() const { return mRect.center(); }
+    [[nodiscard]] QPoint center() const { return mRect.center(); }
 
     // reimplemented virtual methods:
     virtual void updateLayout(UpdatePhase phase) override;

@@ -664,11 +664,11 @@ QCPColorMapData* resample(
     };
     bool ranRaw = false;
     if (const double* rawX = src.rawX())
-        visitRawColumn(src.rawY(), [&](auto y) {
-            ranRaw = visitRawColumn(src.rawZ(), [&](auto z) {
-                run(RawAccessor<decltype(y), decltype(z)>{rawX, y, z, ys, variableY});
-            });
-        });
+        ranRaw = visitRawColumn(src.rawY(), [&](auto y) {
+                     ranRaw = visitRawColumn(src.rawZ(), [&](auto z) {
+                         run(RawAccessor<decltype(y), decltype(z)>{rawX, y, z, ys, variableY});
+                     });
+                 }) && ranRaw;
     if (!ranRaw)
         run(VirtualAccessor{src, ys, variableY});
 

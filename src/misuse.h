@@ -29,7 +29,7 @@ private:
 };
 
 template <class First, class... Rest>
-bool sameSize(const First& first, const Rest&... rest)
+[[nodiscard]] bool sameSize(const First& first, const Rest&... rest)
 {
     return ((first.size() == rest.size()) && ...);
 }

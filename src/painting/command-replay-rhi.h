@@ -119,7 +119,7 @@ public:
       False when a rasterised command was clipped by the view it was painted for: shifting its image
       moves what it holds, it cannot reveal what the clip cut away, so the recording is replayed.
     */
-    bool reuse(const QCPDrawList& list, const QCPTransform& transform, double dpr, int outputHeight,
+    [[nodiscard]] bool reuse(const QCPDrawList& list, const QCPTransform& transform, double dpr, int outputHeight,
                const QRect& clip, QPointF* delta);
 
     //! Drops the runs and starts a new build for \a list. Returns whether the build is kept: not
@@ -215,7 +215,7 @@ void qcpReplayWithRhi(const QCPDrawList& list, QCPPlottableRhiLayer& plottables,
 
 //! Test hook: how many fill vertex sets the replay has built (a pan must not add one). Counts the
 //! fan and ribbon fills together, like QCPLineExtruder::extruderCallCount() counts strokes.
-quint64 qcpFillBuildCount();
+[[nodiscard]] quint64 qcpFillBuildCount();
 
 /*!
   True when \\a list holds GPU vertex geometry only, every position of it a data one, so a pan moves

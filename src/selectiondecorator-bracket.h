@@ -95,7 +95,7 @@ public:
       style is a custom one: the caller then draws \ref drawDecoration through a painter callback,
       which lands with the plottable's other painted content.
     */
-    bool recordDecoration(QCPDrawContext& context, QCPDataSelection selection) const;
+    [[nodiscard]] bool recordDecoration(QCPDrawContext& context, QCPDataSelection selection) const;
 
     // virtual methods:
     virtual void drawDecoration(QCPPainter* painter, QCPDataSelection selection) override;

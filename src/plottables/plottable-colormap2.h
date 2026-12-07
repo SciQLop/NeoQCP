@@ -91,8 +91,8 @@ public:
     //! (or before the first resample). \a found is false when there is none.
     [[nodiscard]] QCPRange colorDataBounds(bool& found, bool recalc) const;
 
-    QCPColormapPipeline& pipeline() { return mPipeline; }
-    const QCPColormapPipeline& pipeline() const { return mPipeline; }
+    [[nodiscard]] QCPColormapPipeline& pipeline() { return mPipeline; }
+    [[nodiscard]] const QCPColormapPipeline& pipeline() const { return mPipeline; }
 
     [[nodiscard]] bool hasRenderedRange() const { return mCore.recordedCommandCount() > 0; }
 
@@ -127,7 +127,7 @@ public:
 
     using QCPColorMapped::drawLegendIcon;
 public Q_SLOTS:
-    double selectTest(const QPointF& pos, bool onlySelectable, QVariant* details = nullptr) const override;
+    [[nodiscard]] double selectTest(const QPointF& pos, bool onlySelectable, QVariant* details = nullptr) const override;
 
     [[nodiscard]] QCPRange getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
     [[nodiscard]] QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,

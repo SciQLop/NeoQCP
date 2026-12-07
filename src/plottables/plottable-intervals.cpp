@@ -313,32 +313,28 @@ std::vector<std::pair<QString, QColor>> QCPIntervals::legendEntries() const
     return entries;
 }
 
-bool QCPIntervals::doAddToLegend(QCPLegend* legend)
+void QCPIntervals::doAddToLegend(QCPLegend* legend)
 {
-    if (!legendAllowed())
-        return false;
-    if (!legend || legend->parentPlot() != mParentPlot)
-        return false;
+    QCP_CHECK_OR_RETURN(legendAllowed(), "the intervals are grouped or do not want a legend row");
+    QCP_CHECK_OR_RETURN(legend->parentPlot() == mParentPlot,
+                        "the legend isn't in the same QCustomPlot as these intervals");
     for (int i = 0; i < legend->itemCount(); ++i)
         if (auto* item = qobject_cast<QCPIntervalsLegendItem*>(legend->item(i)); item && item->intervals() == this)
-            return false;
-    return static_cast<bool>(
-        legend->addItem(std::make_unique<QCPIntervalsLegendItem>(legend, this)));
+            return;
+    legend->addItem(std::make_unique<QCPIntervalsLegendItem>(legend, this));
 }
 
-bool QCPIntervals::doRemoveFromLegend(QCPLegend* legend) const
+void QCPIntervals::doRemoveFromLegend(QCPLegend* legend) const
 {
-    if (!legend)
-        return false;
     for (int i = 0; i < legend->itemCount(); ++i)
         if (auto* item = qobject_cast<QCPIntervalsLegendItem*>(legend->item(i));
             item && item->intervals() == this)
         {
             legend->removeItem(QCPHandle<QCPLegendItem>(item));
-            return true;
+            return;
         }
     // A plain row for this plottable (a group's, say) still names it: the base finds that one.
-    return QCPPlottable::doRemoveFromLegend(legend);
+    QCPPlottable::doRemoveFromLegend(legend);
 }
 
 void QCPIntervals::setCategoryColors(const QVector<QColor>& colors)

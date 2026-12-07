@@ -100,8 +100,8 @@ QImage errorBarsScene(bool verticalKey, bool logValue, bool selected, bool legen
             if (legend)
             {
                 plot.legend->setVisible(true);
-                QVERIFY(bars->addToLegend()
-                        || plot.legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(bars)));
+                bars->addToLegend();
+                QVERIFY(plot.legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(bars)));
             }
             if (logValue)
                 value->setScale(QCPScale::log());
@@ -146,8 +146,8 @@ QImage financialScene(bool ohlc, bool verticalKey, bool logValue, bool selected,
             if (legend)
             {
                 plot.legend->setVisible(true);
-                QVERIFY(financial->addToLegend()
-                        || plot.legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(financial)));
+                financial->addToLegend();
+                QVERIFY(plot.legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(financial)));
             }
             if (logValue)
                 value->setScale(QCPScale::log());
@@ -177,8 +177,8 @@ QImage statisticalBoxScene(bool verticalKey, bool selected, bool legend, bool lo
             if (legend)
             {
                 plot.legend->setVisible(true);
-                QVERIFY(box->addToLegend()
-                        || plot.legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(box)));
+                box->addToLegend();
+                QVERIFY(plot.legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(box)));
             }
             if (logValue)
                 value->setScale(QCPScale::log());
@@ -219,7 +219,7 @@ QImage intervalsScene(bool lanes, bool selected, bool legend)
             {
                 plot.legend->setVisible(true);
                 // The plottable joined the legend as it was made; a second row is refused.
-                QVERIFY(!intervals->addToLegend());
+                intervals->addToLegend();
                 QCOMPARE(plot.legend->itemCount(), 1);
             }
         });

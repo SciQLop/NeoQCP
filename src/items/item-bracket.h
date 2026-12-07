@@ -70,13 +70,13 @@ public:
     virtual ~QCPItemBracket() override;
 
     // getters:
-    QPen pen() const { return mPen; }
+    [[nodiscard]] QPen pen() const { return mPen; }
 
-    QPen selectedPen() const { return mSelectedPen; }
+    [[nodiscard]] QPen selectedPen() const { return mSelectedPen; }
 
-    double length() const { return mLength; }
+    [[nodiscard]] double length() const { return mLength; }
 
-    BracketStyle style() const { return mStyle; }
+    [[nodiscard]] BracketStyle style() const { return mStyle; }
 
     // setters;
     void setPen(const QPen& pen);

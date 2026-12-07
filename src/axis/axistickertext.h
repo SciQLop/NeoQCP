@@ -34,7 +34,7 @@ public:
     QCPAxisTickerText();
 
     // getters:
-    QMap<double, QString>& ticks() { return mTicks; }
+    [[nodiscard]] QMap<double, QString>& ticks() { return mTicks; }
 
     [[nodiscard]] int subTickCount() const { return mSubTickCount; }
 

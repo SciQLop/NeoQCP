@@ -383,7 +383,8 @@ void TestZoomIndicator::anIndicatorOutlivesItsInset()
     mIndicator = mAx->zoomIndicator(QCPHandle<QCPAxisRect>(mInset));
     mPlot->replot();
     QVERIFY2(hasInkNear(rendered(*mPlot), edge), "the remade indicator does not draw");
-    QVERIFY2(mAx->insetLayout()->remove(QCPHandle<QCPLayoutElement>(mInset)), "the inset is not in its rect's inset layout");
+    mAx->insetLayout()->remove(QCPHandle<QCPLayoutElement>(mInset));
+    QVERIFY2(!mInset->layout(), "the inset is not in its rect's inset layout");
     runDeferredDeletes(); // the inset let its colour map go at once; Qt frees it after the removal
     QVERIFY2(!mInsetMap, "the inset's colour map outlived the inset");
     mInset = nullptr;
@@ -471,7 +472,8 @@ void TestZoomIndicator::aRectGoesWithWhatIsDrawnInIt()
 {
     // The scene's inset holds a colour map, as the target program's does: the inset takes it.
     QVERIFY(mInsetMap);
-    QVERIFY2(mAx->insetLayout()->remove(QCPHandle<QCPLayoutElement>(mInset)), "the inset is not in its rect's inset layout");
+    mAx->insetLayout()->remove(QCPHandle<QCPLayoutElement>(mInset));
+    QVERIFY2(!mInset->layout(), "the inset is not in its rect's inset layout");
     mInset = nullptr;
     runDeferredDeletes(); // the inset let its colour map go at once; Qt frees it after the removal
     QVERIFY2(!mInsetMap, "the inset's colour map outlived the inset");
@@ -493,7 +495,8 @@ void TestZoomIndicator::aRectGoesWithWhatIsDrawnInIt()
     QVERIFY(cell && line);
     const auto again = qcp::setMisuseHandler(test_misuse::record);
     test_misuse::calls.clear();
-    QVERIFY(cell->layout()->remove(QCPHandle<QCPLayoutElement>(cell.get())));
+    cell->layout()->remove(QCPHandle<QCPLayoutElement>(cell.get()));
+    QVERIFY(!cell || !cell->layout());
     runDeferredDeletes(); // the cell let its line go at once; Qt frees it after the removal
     QVERIFY2(!line, "the cell's line outlived its rect");
     grid.replot();
@@ -514,7 +517,8 @@ void TestZoomIndicator::theIndicatorGoesWithItsRect()
 
     const auto previous = qcp::setMisuseHandler(test_misuse::record);
     test_misuse::calls.clear();
-    QVERIFY(cell->layout()->remove(QCPHandle<QCPLayoutElement>(cell.get())));
+    cell->layout()->remove(QCPHandle<QCPLayoutElement>(cell.get()));
+    QVERIFY(!cell || !cell->layout());
     // The rect takes its indicator out of the plot at once: it is retired with the rect, not listed
     // until the rect's own free.
     QCOMPARE(indicator.state(), qcp::HandleState::GoingAway);

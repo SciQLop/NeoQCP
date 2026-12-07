@@ -54,7 +54,7 @@ public:
     void setDisplayOrder(const QStringList& names);
     [[nodiscard]] QStringList displayOrder() const;
     [[nodiscard]] const std::vector<int>& displayLanes() const { return mOrder; }
-    bool renameLane(const QString& from, const QString& to);
+    void renameLane(const QString& from, const QString& to);
 
     [[nodiscard]] bool laneVisible(int lane) const { return displayPosition(lane) >= 0; }
     [[nodiscard]] int visibleLaneCount() const { return static_cast<int>(mOrder.size()); }

@@ -66,7 +66,7 @@ public:
     // getters:
     [[nodiscard]] QCPPolarAxisAngularOps<QCPPolarAxisAngular> angularAxis() const;
 
-    int radialAxisCount() const { return int(mRadialAxes.size()); }
+    [[nodiscard]] int radialAxisCount() const { return int(mRadialAxes.size()); }
 
     [[nodiscard]] QCPPolarAxisRadialOps<QCPPolarAxisRadial> radialAxis(int index = 0) const;
 
@@ -74,11 +74,11 @@ public:
 
     [[nodiscard]] QCPPolarGridOps<QCPPolarGrid> grid() const;
 
-    QPointF center() const { return mCenter; }
+    [[nodiscard]] QPointF center() const { return mCenter; }
 
-    double radius() const { return mRadius; }
+    [[nodiscard]] double radius() const { return mRadius; }
 
-    double rangeZoomFactor() const { return mRangeZoomFactor; }
+    [[nodiscard]] double rangeZoomFactor() const { return mRangeZoomFactor; }
 
     [[nodiscard]] QRegion exactClipRegion() const;
 
@@ -135,10 +135,10 @@ protected:
     [[nodiscard]] QCPCoordinateSystem* systemToAddTo();
 public:
     //! The disc as an axis ratio: x a fraction of the angular span, y a fraction of the radius.
-    QCPRatioTransform ratioTransform() const override;
+    [[nodiscard]] QCPRatioTransform ratioTransform() const override;
     //! The disc, clipped as a smooth path rather than a jagged region.
     [[nodiscard]] QPainterPath clipPath() const override;
-    bool clipsToPath() const override { return true; }
+    [[nodiscard]] bool clipsToPath() const override { return true; }
 
 protected:
     void drawBackgroundBrush(QCPPainter* painter) override;

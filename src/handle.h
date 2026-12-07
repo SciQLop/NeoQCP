@@ -471,7 +471,7 @@ QList<typename detail::Handled<H>::type*> pointers(const QList<H>& handles)
 // work: a key keeps its hash when its object is retired or freed, so the set that holds it still
 // finds it, and operator== keeps a new object at that address from matching.
 template <typename T>
-size_t qHash(const QCPHandle<T>& handle, size_t seed = 0) noexcept
+[[nodiscard]] size_t qHash(const QCPHandle<T>& handle, size_t seed = 0) noexcept
 {
     return qHash(handle.identity(), seed);
 }
@@ -685,7 +685,7 @@ private:
 // a new one, so a handle already in a QSet sits under a stale hash and must be removed or rehashed
 // after the part it follows is replaced.
 template <typename Owner, typename Part>
-size_t qHash(const QCPPartHandle<Owner, Part>& handle, size_t seed = 0)
+[[nodiscard]] size_t qHash(const QCPPartHandle<Owner, Part>& handle, size_t seed = 0)
 {
     return qHash(handle.get(), seed);
 }

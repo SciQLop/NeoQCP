@@ -725,8 +725,7 @@ void TestAxisRectGrid::aLegendWithNoKeptCellGoesWithItsDroppedRect()
                                                Qt::AlignRight | Qt::AlignTop));
     QCOMPARE(legend->layout(), dropped->insetLayout().get());
 
-    QVERIFY(
-        mPlot->plotLayout()->removeAt(0)); // the kept cell goes: there is no home to rescue into
+    mPlot->plotLayout()->removeAt(0); // the kept cell goes: there is no home to rescue into
     const int before = gMisuses;
     mPlot->setAxisRectGrid(1, 1);
 

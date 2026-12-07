@@ -640,7 +640,7 @@ public:
                                  const QCPHandle<QCPLayer>& otherLayer = nullptr,
                                  LayerInsertMode insertMode = limAbove);
     void removeLayer(const QCPHandle<QCPLayer>& layer);
-    bool moveLayer(const QCPHandle<QCPLayer>& layer,
+    void moveLayer(const QCPHandle<QCPLayer>& layer,
                    const QCPHandle<QCPLayer>& otherLayer,
                    LayerInsertMode insertMode = limAbove);
 

@@ -1470,9 +1470,8 @@ QVector<double> QCPPlottable::stickyDataRange(QCPDrawnSide side) const
   Adds this plottable to the specified \a legend. An empty or dead handle is misuse and adds
   nothing; the argument-less overload names the plot's legend.
 
-  Creates a QCPPlottableLegendItem which is inserted into the legend. Returns true on success, i.e.
-  when the legend exists and a legend item associated with this plottable isn't already in the
-  legend.
+  Creates a QCPPlottableLegendItem which is inserted into the legend. A plottable that already has
+  a row in the legend is left as it is.
 
   If the plottable needs a more specialized representation in the legend, you can create a
   corresponding subclass of \ref QCPPlottableLegendItem and add it to the legend manually instead
@@ -1480,37 +1479,27 @@ QVector<double> QCPPlottable::stickyDataRange(QCPDrawnSide side) const
 
   \see removeFromLegend, QCPLegend::addItem
 */
-bool QCPPlottable::addToLegend(const QCPHandle<QCPLegend>& legend)
+void QCPPlottable::addToLegend(const QCPHandle<QCPLegend>& legend)
 {
     QCPLegend* const target = legend.read("no legend given", "the legend handle is dead").live();
     if (!target)
-        return false;
+        return;
     // A dying plottable makes no row, and no more does one whose plot is on its way out: the row
     // would take a cell nothing would ever draw, or outlive the legend holding it. Quiet, as every
-    // teardown refusal is - no caller wraps a report around this answer.
+    // teardown refusal is.
     if (qcp::detail::goingAway(this) || qcp::detail::goingAway(mParentPlot))
-        return false;
-    return doAddToLegend(target);
+        return;
+    doAddToLegend(target);
 }
 
-bool QCPPlottable::doAddToLegend(QCPLegend* legend)
+void QCPPlottable::doAddToLegend(QCPLegend* legend)
 {
-    if (!legendAllowed())
-        return false;
-    if (!legend)
-    {
-        qDebug() << Q_FUNC_INFO << "passed legend is null";
-        return false;
-    }
-    if (legend->parentPlot() != mParentPlot)
-    {
-        qDebug() << Q_FUNC_INFO << "passed legend isn't in the same QCustomPlot as this plottable";
-        return false;
-    }
-
+    QCP_CHECK_OR_RETURN(legendAllowed(), "the plottable is grouped or does not want a legend row");
+    QCP_CHECK_OR_RETURN(legend->parentPlot() == mParentPlot,
+                        "the legend isn't in the same QCustomPlot as this plottable");
     if (legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(this)))
-        return false;
-    return static_cast<bool>(legend->addItem(std::make_unique<QCPPlottableLegendItem>(legend, this)));
+        return;
+    legend->addItem(std::make_unique<QCPPlottableLegendItem>(legend, this));
 }
 
 /*!
@@ -1539,7 +1528,7 @@ void QCPPlottable::setWantsLegend(bool wants)
     else if (mParentPlot && mParentPlot->legend
              && !qcp::detail::goingAway(mParentPlot->legend.get())
              && mParentPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(this)))
-        QCP_CHECK(removeFromLegend(), "the plottable cannot leave the plot's legend");
+        removeFromLegend();
     qcpEmit(this, mParentPlot, &QCPPlottable::wantsLegendChanged, mWantsLegend);
 }
 
@@ -1549,47 +1538,33 @@ void QCPPlottable::setWantsLegend(bool wants)
 
   \see removeFromLegend
 */
-bool QCPPlottable::addToLegend()
+void QCPPlottable::addToLegend()
 {
-    if (!mParentPlot || !mParentPlot->legend)
-        return false;
-    else
-        return addToLegend(mParentPlot->legend);
+    if (mParentPlot && mParentPlot->legend)
+        addToLegend(mParentPlot->legend);
 }
 
 /*! \overload
 
   Removes the plottable from the specifed \a legend. This means the \ref QCPPlottableLegendItem
-  that is associated with this plottable is removed.
-
-  Returns true on success, i.e. if the legend exists and a legend item associated with this
-  plottable was found and removed.
+  that is associated with this plottable is removed. A plottable without a row there is left as it
+  is.
 
   \see addToLegend, QCPLegend::removeItem
 */
-bool QCPPlottable::removeFromLegend(const QCPHandle<QCPLegend>& legend) const
+void QCPPlottable::removeFromLegend(const QCPHandle<QCPLegend>& legend) const
 {
     QCPLegend* const target = legend.read("no legend given", "the legend handle is dead").live();
     if (!target)
-        return false;
-    return doRemoveFromLegend(target);
+        return;
+    doRemoveFromLegend(target);
 }
 
-bool QCPPlottable::doRemoveFromLegend(QCPLegend* legend) const
+void QCPPlottable::doRemoveFromLegend(QCPLegend* legend) const
 {
-    if (!legend)
-    {
-        qDebug() << Q_FUNC_INFO << "passed legend is null";
-        return false;
-    }
-
     if (QCPPlottableLegendItem* lip
         = legend->itemWithPlottable(QCPHandle<QCPPlottable>(const_cast<QCPPlottable*>(this))))
-    {
         legend->removeItem(QCPHandle<QCPLegendItem>(lip));
-        return true;
-    }
-    return false;
 }
 
 /*! \overload
@@ -1598,12 +1573,10 @@ bool QCPPlottable::doRemoveFromLegend(QCPLegend* legend) const
 
   \see addToLegend
 */
-bool QCPPlottable::removeFromLegend() const
+void QCPPlottable::removeFromLegend() const
 {
-    if (!mParentPlot || !mParentPlot->legend)
-        return false;
-    else
-        return removeFromLegend(mParentPlot->legend);
+    if (mParentPlot && mParentPlot->legend)
+        removeFromLegend(mParentPlot->legend);
 }
 
 /*! \internal

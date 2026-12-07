@@ -24,15 +24,15 @@ public:
     QCPItemRichText();
     virtual ~QCPItemRichText() override;
 
-    QString html() const { return mHtml; }
+    [[nodiscard]] QString html() const { return mHtml; }
     void setHtml(const QString& html);
     void clearHtml();
 
-    double cornerRadius() const { return mCornerRadius; }
+    [[nodiscard]] double cornerRadius() const { return mCornerRadius; }
 
     void setCornerRadius(double radius);
 
-    QSizeF contentSize() const { return mBoundingRect.size().grownBy(mPadding); }
+    [[nodiscard]] QSizeF contentSize() const { return mBoundingRect.size().grownBy(mPadding); }
 
 signals:
     void htmlChanged(const QString& html);

@@ -23,20 +23,20 @@ namespace qcp
 
 /// The icon rect a unit-box recording is replayed into: \a transform maps the box's corners onto
 /// it. For an icon a painter draws inside the rect a unit rect was fitted to.
-QRectF unitBoxPixels(const QCPTransform& transform);
+[[nodiscard]] QRectF unitBoxPixels(const QCPTransform& transform);
 
 /// The GPU layer a plottable on @a layer draws into, or nullptr: no QRhi, or exporting.
-QCPPlottableRhiLayer* gpuLayer(QCustomPlot* parentPlot, QCPLayer* layer, bool exporting);
+[[nodiscard]] QCPPlottableRhiLayer* gpuLayer(QCustomPlot* parentPlot, QCPLayer* layer, bool exporting);
 
 /// True when the GPU can stroke \a pen: a visible style whose brush is one solid colour. A
 /// non-solid style takes the dashed pipeline, so the pen's style never changes where the line
 /// stacks; a brush the GPU cannot fill (a gradient, a texture) cannot be a vertex colour, so that
 /// stroke goes through the painter instead of vanishing.
-bool canStrokeOnGpu(const QPen& pen);
+[[nodiscard]] bool canStrokeOnGpu(const QPen& pen);
 
 /// True when \a brush's colour alone can stand in for it: a solid pattern with a visible colour.
 /// Anything else (a texture, a gradient, a hatch) has to become an image.
-bool gpuCanFill(const QBrush& brush);
+[[nodiscard]] bool gpuCanFill(const QBrush& brush);
 
 /// The dash pattern of \a pen in pixels: QPen's on/off lengths multiplied by the pen width (a
 /// cosmetic pen uses 1). \a count is 0 for a solid pen; patterns longer than eight entries are cut.
@@ -48,11 +48,11 @@ struct DashPattern
     float total = 0; //!< the length of one period, pixels
 };
 
-DashPattern dashPatternOf(const QPen& pen, float penWidth);
+[[nodiscard]] DashPattern dashPatternOf(const QPen& pen, float penWidth);
 
 /// One definition of "this pen is dashed": the pattern the GPU can draw has at least one entry.
 /// A CustomDashLine with an empty or all-zero pattern is solid (QPainter agrees).
-bool isDashed(const QPen& pen);
+[[nodiscard]] bool isDashed(const QPen& pen);
 
 /// Extrudes \a pts in the format \a pen needs: 6 floats, or 7 with the arc length when dashed.
 /// The one place that chooses the extruder for a stroke.
@@ -61,7 +61,7 @@ void extrudeStroke(std::span<const QPointF> pts, const QPen& pen, float penWidth
 
 /// Strokes \a pts on the GPU, solid or dashed. False means the caller must paint them itself
 /// (no QRhi, exporting, no layer, or nothing to stroke).
-bool strokePolylineOnGpu(QCPPainter* painter, QCustomPlot* parentPlot, QCPLayer* layer,
+[[nodiscard]] bool strokePolylineOnGpu(QCPPainter* painter, QCustomPlot* parentPlot, QCPLayer* layer,
                          std::span<const QPointF> pts, const QPen& pen, const QPointF& gpuOffset,
                          const QRect& clipRect);
 
@@ -91,7 +91,7 @@ struct ExtrusionCache
 /// Adds already-extruded stroke vertices to \a layer: the dashed pipeline when \a pen is not
 /// solid, the solid one otherwise. Shared by the plottable paths and the command replay.
 /// False when a dashed pen has no dashed pipeline (it failed to build): the caller paints it.
-bool addGpuStroke(QCPPlottableRhiLayer& layer, std::span<const float> verts, const QPen& pen,
+[[nodiscard]] bool addGpuStroke(QCPPlottableRhiLayer& layer, std::span<const float> verts, const QPen& pen,
                   float penWidth, const QRect& clipRect, double dpr, int outputHeight,
                   const QPointF& offset = QPointF(), float alpha = 1);
 
@@ -105,12 +105,12 @@ void drawPolylineWithGpuFallback(QCPPainter* painter, QCustomPlot* parentPlot, Q
                                  const QPointF& gpuOffset, const QRect& clipRect);
 
 /// GPU stroke width for @a pen: cosmetic or zero-width pens are one device pixel.
-float extrusionPenWidth(const QPen& pen, double devicePixelRatio);
+[[nodiscard]] float extrusionPenWidth(const QPen& pen, double devicePixelRatio);
 
 /// A plain cache survives pans; it is rebuilt on fresh lines or any pen change
 /// (e.g. selection). Callers that pass pre-transformed points (steps) must pass them
 /// whenever this is true, since the cache is then re-extruded from those points.
-bool needsReextrusion(const ExtrusionCache& cache, bool freshLines, const QPen& pen,
+[[nodiscard]] bool needsReextrusion(const ExtrusionCache& cache, bool freshLines, const QPen& pen,
                       double devicePixelRatio);
 
 /// The vertex storage the uncached stroke's thread-local scratch hands back above, in floats: a

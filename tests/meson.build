@@ -40,3 +40,10 @@ test('check-old-idioms',
      args: [meson.project_source_root() / 'tests' / 'check-old-idioms.py',
             meson.project_source_root()],
      timeout: 120)
+
+# Guards the [[nodiscard]] rule: every public value-returning declaration in src is marked, or exempt.
+test('check-nodiscard',
+     python3,
+     args: [meson.project_source_root() / 'tests' / 'check-nodiscard.py',
+            meson.project_source_root()],
+     timeout: 120)

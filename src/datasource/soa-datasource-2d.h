@@ -44,9 +44,9 @@ public:
         }
     }
 
-    const XC& x() const { return mX; }
-    const YC& y() const { return mY; }
-    const ZC& z() const { return mZ; }
+    [[nodiscard]] const XC& x() const { return mX; }
+    [[nodiscard]] const YC& y() const { return mY; }
+    [[nodiscard]] const ZC& z() const { return mZ; }
 
     [[nodiscard]] int xSize() const override { return static_cast<int>(std::ranges::size(mX)); }
     [[nodiscard]] int ySize() const override { return mYSize; }

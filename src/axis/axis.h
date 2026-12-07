@@ -282,48 +282,48 @@ public:
     // getters:
     //! True while the destructor runs: a removal a slot asks for during it is no mistake, the axis
     //! being already unlisted. \see QCPLayerable::isBeingDestroyed()
-    AxisType axisType() const { return mAxisType; }
+    [[nodiscard]] AxisType axisType() const { return mAxisType; }
 
     // Out of line: it reads the base's area pointer, and the rect type is complete in the .cpp.
     [[nodiscard]] QCPAxisRectOps<QCPAxisRect> axisRect() const;
 
     [[nodiscard]] QCPAxisRectOps<QCPAxisRect> area() const;
 
-    bool ticks() const { return mTicks; }
+    [[nodiscard]] bool ticks() const { return mTicks; }
 
-    bool tickLabels() const { return mTickLabels; }
+    [[nodiscard]] bool tickLabels() const { return mTickLabels; }
 
     [[nodiscard]] int tickLabelPadding() const;
 
-    QFont tickLabelFont() const { return mTickLabelFont; }
+    [[nodiscard]] QFont tickLabelFont() const { return mTickLabelFont; }
 
-    QColor tickLabelColor() const { return mTickLabelColor; }
+    [[nodiscard]] QColor tickLabelColor() const { return mTickLabelColor; }
 
     [[nodiscard]] double tickLabelRotation() const;
     [[nodiscard]] LabelSide tickLabelSide() const;
     [[nodiscard]] QString numberFormat() const;
 
-    int numberPrecision() const { return mNumberPrecision; }
+    [[nodiscard]] int numberPrecision() const { return mNumberPrecision; }
 
     [[nodiscard]] int tickLengthIn() const;
     [[nodiscard]] int tickLengthOut() const;
 
-    bool subTicks() const { return mSubTicks; }
+    [[nodiscard]] bool subTicks() const { return mSubTicks; }
 
     [[nodiscard]] int subTickLengthIn() const;
     [[nodiscard]] int subTickLengthOut() const;
 
-    QPen basePen() const { return mBasePen; }
+    [[nodiscard]] QPen basePen() const { return mBasePen; }
 
-    QPen tickPen() const { return mTickPen; }
+    [[nodiscard]] QPen tickPen() const { return mTickPen; }
 
-    QPen subTickPen() const { return mSubTickPen; }
+    [[nodiscard]] QPen subTickPen() const { return mSubTickPen; }
 
-    QFont labelFont() const { return mLabelFont; }
+    [[nodiscard]] QFont labelFont() const { return mLabelFont; }
 
-    QColor labelColor() const { return mLabelColor; }
+    [[nodiscard]] QColor labelColor() const { return mLabelColor; }
 
-    QString label() const { return mLabel; }
+    [[nodiscard]] QString label() const { return mLabel; }
 
     //! The typesetter this axis labels through: what \ref setLabelRenderer installed, or
     //! QCPLabelRenderer::defaultRenderer() while it installed none. Never null.
@@ -331,23 +331,23 @@ public:
 
     [[nodiscard]] int labelPadding() const;
 
-    int padding() const { return mPadding; }
+    [[nodiscard]] int padding() const { return mPadding; }
 
     [[nodiscard]] int offset() const;
 
-    QFont selectedTickLabelFont() const { return mSelectedTickLabelFont; }
+    [[nodiscard]] QFont selectedTickLabelFont() const { return mSelectedTickLabelFont; }
 
-    QFont selectedLabelFont() const { return mSelectedLabelFont; }
+    [[nodiscard]] QFont selectedLabelFont() const { return mSelectedLabelFont; }
 
-    QColor selectedTickLabelColor() const { return mSelectedTickLabelColor; }
+    [[nodiscard]] QColor selectedTickLabelColor() const { return mSelectedTickLabelColor; }
 
-    QColor selectedLabelColor() const { return mSelectedLabelColor; }
+    [[nodiscard]] QColor selectedLabelColor() const { return mSelectedLabelColor; }
 
-    QPen selectedBasePen() const { return mSelectedBasePen; }
+    [[nodiscard]] QPen selectedBasePen() const { return mSelectedBasePen; }
 
-    QPen selectedTickPen() const { return mSelectedTickPen; }
+    [[nodiscard]] QPen selectedTickPen() const { return mSelectedTickPen; }
 
-    QPen selectedSubTickPen() const { return mSelectedSubTickPen; }
+    [[nodiscard]] QPen selectedSubTickPen() const { return mSelectedSubTickPen; }
 
     [[nodiscard]] QCPLineEnding lowerEnding() const;
     [[nodiscard]] QCPLineEnding upperEnding() const;
@@ -424,7 +424,7 @@ public:
     //! The axis a range move of this one acts on: the link's source when linked.
     [[nodiscard]] QCPAxisOps<QCPAxis> moveTarget() const;
     /*! \internal \a pixel seen on the move target's rect, at the same fraction of the axis. */
-    double pixelOnMoveTarget(double pixel) const;
+    [[nodiscard]] double pixelOnMoveTarget(double pixel) const;
     [[nodiscard]] QList<QCPGraphOps<QCPGraph>> graphs() const;
     [[nodiscard]] QList<QCPItemOps<QCPItem>> items() const;
 
@@ -619,11 +619,11 @@ public:
     //! another one, and the cached labels were measured for the old one.
     void setParentPlot(QCustomPlot* parentPlot);
 
-    QRect axisSelectionBox() const { return mAxisSelectionBox; }
+    [[nodiscard]] QRect axisSelectionBox() const { return mAxisSelectionBox; }
 
-    QRect tickLabelsSelectionBox() const { return mTickLabelsSelectionBox; }
+    [[nodiscard]] QRect tickLabelsSelectionBox() const { return mTickLabelsSelectionBox; }
 
-    QRect labelSelectionBox() const { return mLabelSelectionBox; }
+    [[nodiscard]] QRect labelSelectionBox() const { return mLabelSelectionBox; }
 
     // public property members:
     QCPAxis::AxisType type;

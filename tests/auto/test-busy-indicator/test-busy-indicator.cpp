@@ -164,8 +164,8 @@ void TestBusyIndicator::legendShowsPrefixWhenBusy()
     auto* g = mPlot->add<QCPGraph>().get();
     g->setName("TestGraph");
     g->setData(std::vector<double>{1.0, 2.0}, std::vector<double>{1.0, 2.0});
-    QVERIFY(g->addToLegend()
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(g)));
+    g->addToLegend();
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(g)));
     mPlot->replot();
 
     QPixmap normalPix = mPlot->toPixmap(400, 300);
@@ -184,8 +184,8 @@ void TestBusyIndicator::legendSizeHintAccountsForPrefix()
 {
     auto* g = mPlot->add<QCPGraph>().get();
     g->setName("TestGraph");
-    QVERIFY(g->addToLegend()
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(g)));
+    g->addToLegend();
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(g)));
 
     QCPLayoutElement* legendItem = mPlot->legend->item(0);
     QVERIFY(legendItem);
@@ -207,8 +207,8 @@ void TestBusyIndicator::groupLegendShowsBusyPrefix()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0, 3.0},
                 std::vector<std::vector<double>>{{10.0, 20.0, 30.0}, {-1.0, -2.0, -3.0}});
-    QVERIFY(mg->addToLegend()
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
+    mg->addToLegend();
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(mg)));
     mPlot->replot();
 
     QPixmap normalPix = mPlot->toPixmap(400, 300);
@@ -227,8 +227,8 @@ void TestBusyIndicator::fullLifecycleExternalBusy()
     // Simulate SciQLopPlots usage: download starts, data arrives, resampling finishes
     auto* g = mPlot->add<QCPGraph>().get();
     g->setName("Magnetic Field Bx");
-    QVERIFY(g->addToLegend()
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(g)));
+    g->addToLegend();
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(g)));
     g->setBusyShowDelayMs(50);
     g->setBusyHideDelayMs(50);
 
@@ -320,8 +320,8 @@ void TestBusyIndicator::visualBusyToggleRepaintsTheLegend()
     auto* graph = mPlot->add<QCPGraph>().get();
     graph->setName("legend busy");
     graph->setData(std::vector<double>{1.0, 2.0}, std::vector<double>{1.0, 2.0});
-    QVERIFY(graph->addToLegend()
-            || mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(graph)));
+    graph->addToLegend();
+    QVERIFY(mPlot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(graph)));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
     QCPLayer* legendLayer = mPlot->layer("legend");

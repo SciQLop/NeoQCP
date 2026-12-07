@@ -50,9 +50,9 @@ public:
     virtual ~QCPItemStraightLine() override;
 
     // getters:
-    QPen pen() const { return mPen; }
+    [[nodiscard]] QPen pen() const { return mPen; }
 
-    QPen selectedPen() const { return mSelectedPen; }
+    [[nodiscard]] QPen selectedPen() const { return mSelectedPen; }
 
     // setters;
     void setPen(const QPen& pen);

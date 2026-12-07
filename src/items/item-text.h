@@ -76,29 +76,29 @@ public:
 
     [[nodiscard]] QColor selectedColor() const;
 
-    QPen pen() const { return mPen; }
+    [[nodiscard]] QPen pen() const { return mPen; }
 
-    QPen selectedPen() const { return mSelectedPen; }
+    [[nodiscard]] QPen selectedPen() const { return mSelectedPen; }
 
-    QBrush brush() const { return mBrush; }
+    [[nodiscard]] QBrush brush() const { return mBrush; }
 
-    QBrush selectedBrush() const { return mSelectedBrush; }
+    [[nodiscard]] QBrush selectedBrush() const { return mSelectedBrush; }
 
-    QFont font() const { return mFont; }
+    [[nodiscard]] QFont font() const { return mFont; }
 
-    QFont selectedFont() const { return mSelectedFont; }
+    [[nodiscard]] QFont selectedFont() const { return mSelectedFont; }
 
-    QString text() const { return mText; }
+    [[nodiscard]] QString text() const { return mText; }
 
     Qt::Alignment positionAlignment() const { return mPositionAlignment; }
 
     Qt::Alignment textAlignment() const { return mTextAlignment; }
 
-    double rotation() const { return mRotation; }
+    [[nodiscard]] double rotation() const { return mRotation; }
 
-    QMargins padding() const { return mPadding; }
+    [[nodiscard]] QMargins padding() const { return mPadding; }
 
-    bool mathText() const { return mMathText; }
+    [[nodiscard]] bool mathText() const { return mMathText; }
 
     // setters;
     void setColor(const QColor& color);

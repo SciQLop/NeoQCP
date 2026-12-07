@@ -515,7 +515,8 @@ void MainWindow::setupLayoutTest(QCustomPlot *customPlot)
 {
   
   QCPLayoutGrid *mainLayout = customPlot->plotLayout();
-  qDebug() << "removed" << mainLayout->removeAt(0);
+  mainLayout->removeAt(0);
+  qDebug() << "removed";
   // create 3x3 grid:
   mainLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));
   mainLayout->addElement(0, 1, std::unique_ptr<QCPAxisRect>(new QCPAxisRect(customPlot)));

@@ -47,17 +47,17 @@ public:
     virtual ~QCPItemAnnotation() override;
 
     // getters:
-    QString text() const { return mText; }
+    [[nodiscard]] QString text() const { return mText; }
 
-    QCPTextStyle textStyle() const { return mTextStyle; }
+    [[nodiscard]] QCPTextStyle textStyle() const { return mTextStyle; }
 
-    QCPConnector connector() const { return mConnector; }
+    [[nodiscard]] QCPConnector connector() const { return mConnector; }
 
-    QPen pen() const { return mPen; }
+    [[nodiscard]] QPen pen() const { return mPen; }
 
-    QPen selectedPen() const { return mSelectedPen; }
+    [[nodiscard]] QPen selectedPen() const { return mSelectedPen; }
 
-    QCPLineEnding head() const { return mHead; }
+    [[nodiscard]] QCPLineEnding head() const { return mHead; }
 
     QCP::PixelLength shrink() const { return mShrink; }
 

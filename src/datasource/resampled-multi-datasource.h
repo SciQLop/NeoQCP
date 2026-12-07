@@ -12,10 +12,10 @@ public:
     explicit QCPResampledMultiDataSource(qcp::algo::MultiColumnBinResult bins)
         : mBins(std::move(bins)) {}
 
-    int columnCount() const override { return mBins.numColumns; }
-    int size() const override { return static_cast<int>(mBins.keys.size()); }
+    [[nodiscard]] int columnCount() const override { return mBins.numColumns; }
+    [[nodiscard]] int size() const override { return static_cast<int>(mBins.keys.size()); }
 
-    double keyAt(int i) const override { return mBins.keys[i]; }
+    [[nodiscard]] double keyAt(int i) const override { return mBins.keys[i]; }
 
     [[nodiscard]] double valueAt(int column, int i) const override
     {
@@ -129,7 +129,7 @@ public:
         return mGapCache.gaps;
     }
 
-    const double* rawKeyData() const override { return mBins.keys.data(); }
+    [[nodiscard]] const double* rawKeyData() const override { return mBins.keys.data(); }
     [[nodiscard]] QCPRawColumn rawColumn(int column) const override
     {
         if (column < 0 || column >= mBins.numColumns) return {};

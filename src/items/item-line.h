@@ -53,13 +53,13 @@ public:
     virtual ~QCPItemLine() override;
 
     // getters:
-    QPen pen() const { return mPen; }
+    [[nodiscard]] QPen pen() const { return mPen; }
 
-    QPen selectedPen() const { return mSelectedPen; }
+    [[nodiscard]] QPen selectedPen() const { return mSelectedPen; }
 
-    QCPLineEnding head() const { return mHead; }
+    [[nodiscard]] QCPLineEnding head() const { return mHead; }
 
-    QCPLineEnding tail() const { return mTail; }
+    [[nodiscard]] QCPLineEnding tail() const { return mTail; }
 
     // setters;
     void setPen(const QPen& pen);

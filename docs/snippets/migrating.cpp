@@ -15,7 +15,7 @@ DOC_CODE(migrating_nodiscard)
     const QString previous = QDir::currentPath();
     QDir::setCurrent(dir.path());
     // [migrating_nodiscard]
-    customPlot->removeGraph(0);                  // warning: result ignored
+    customPlot->savePng("plot.png");             // warning: result ignored
     if (!customPlot->savePng("plot.png"))        // fine
         qWarning() << "export failed";
     // [/migrating_nodiscard]

@@ -139,7 +139,7 @@ public:
 
     // GPU resource management
     void invalidatePipeline(); // call on resize (render pass descriptor change)
-    bool ensurePipeline(QRhiRenderPassDescriptor* rpDesc, int sampleCount);
+    [[nodiscard]] bool ensurePipeline(QRhiRenderPassDescriptor* rpDesc, int sampleCount);
     void uploadResources(QRhiResourceUpdateBatch* updates, const QSize& outputSize, float dpr,
                          bool isYUpInNDC);
     void render(QRhiCommandBuffer* cb, const QSize& outputSize);

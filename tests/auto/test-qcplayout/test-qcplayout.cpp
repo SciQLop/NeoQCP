@@ -270,7 +270,8 @@ void TestQCPLayout::layoutGridLayout()
 {
   mPlot->setGeometry(50, 50, 500, 500);
   QCPLayoutGrid *mainLayout = qobject_cast<QCPLayoutGrid*>(mPlot->plotLayout());
-  QVERIFY(mainLayout->removeAt(0)); // remove initial axis rect
+  mainLayout->removeAt(0); // remove initial axis rect
+  QVERIFY(!mainLayout->elementAt(0));
   // create 3x3 grid:
   for (int i=0; i<3*3; ++i)
     QVERIFY(mainLayout->addElement(i/3, i%3, std::make_unique<QCPAxisRect>(mPlot)));

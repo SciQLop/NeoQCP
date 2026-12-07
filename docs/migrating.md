@@ -91,7 +91,7 @@ the theme. `QCPLineOptions::width` sets a line's width without naming its colour
 
 ## `[[nodiscard]]` results
 
-The functions that answer something are `[[nodiscard]]`: `take()`/`takeAt()`, `addToLegend()` and `removeFromLegend()`, the `save...()` functions, `toPixmap()`, and most getters and queries. Code that ignores the answer still compiles, with a warning:
+The functions that answer something are `[[nodiscard]]`: `take()`/`takeAt()`, the `save...()` functions, `toPixmap()`, and the getters and queries. Code that ignores the answer still compiles, with a warning:
 
 ```{literalinclude} snippets/migrating.cpp
 :start-after: // [migrating_nodiscard]
@@ -102,11 +102,14 @@ The functions that answer something are `[[nodiscard]]`: `take()`/`takeAt()`, `a
 
 The actions whose only answer repeated a misuse report return `void`: `setLayer()`, `moveBelow()`,
 `setParentAnchor()`, `addMember()`, `removeMember()`, `removeGraph()`, `removePlottable()`,
-`removeItem()`, `removeAxis()`, `removeLayer()`, `removeRadialAxis()`, `setCurrentLayer()` and
-`setComponentFill()`. A refusal is reported as misuse, and the state (`graphCount()`, `layer()`, a
-handle) says whether it happened. The creators that hand back what they made (`addGraph()`,
-`addLayer()`, `addElement()`, `addAxis()`, `addItem()`, `fillBetween()`, …) are not `[[nodiscard]]`
-either: dropping their handle is normal.
+`removeItem()`, `removeAxis()`, `removeLayer()`, `removeRadialAxis()`, `setCurrentLayer()`,
+`setComponentFill()`, `addToLegend()`, `removeFromLegend()`, `moveLayer()`, `removeAt()`, `remove()`,
+`renameLane()` and `applyAxisRectGrid()`. A refusal is reported as misuse, and the state (`graphCount()`,
+`layer()`, `elementCount()`, a handle, `hasItemWithPlottable()`) says whether it happened. Adding a
+plottable that already has its legend row changes nothing, and is not misuse. The count returned by
+`clearPlottables()`, `clearGraphs()` and `clearItems()` may be ignored. The creators that hand back what
+they made (`addGraph()`, `addLayer()`, `addElement()`, `addAxis()`, `addItem()`, `fillBetween()`, …) are
+not `[[nodiscard]]` either: dropping their handle is normal.
 
 ## Behaviour that changed
 

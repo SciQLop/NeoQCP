@@ -79,15 +79,15 @@ public:
     // Binning. Bins follow the axis scales: a logarithmic axis bins in log10 (dropping
     // non-positive samples), so the grid re-distributes when an axis scale is toggled.
     void setBins(int keyBins, int valueBins);
-    int keyBins() const { return mKeyBins; }
-    int valueBins() const { return mValueBins; }
+    [[nodiscard]] int keyBins() const { return mKeyBins; }
+    [[nodiscard]] int valueBins() const { return mValueBins; }
 
     // Normalization
     void setNormalization(QCP::HistogramNormalization norm);
     QCP::HistogramNormalization normalization() const { return mNormalization; }
     //! Scale every key column to sum to one; overrides the normalization while on.
     void setColumnNormalized(bool normalized);
-    bool columnNormalized() const { return mColumnNormalized; }
+    [[nodiscard]] bool columnNormalized() const { return mColumnNormalized; }
 
     // Re-read the key/value axis scale type and re-bin. Wired to the axes'
     // scaleChanged, but also callable directly for callers that change the
@@ -122,8 +122,8 @@ public:
     }
 
     // Pipeline access
-    QCPHistogramPipeline& pipeline() { return mPipeline; }
-    const QCPHistogramPipeline& pipeline() const { return mPipeline; }
+    [[nodiscard]] QCPHistogramPipeline& pipeline() { return mPipeline; }
+    [[nodiscard]] const QCPHistogramPipeline& pipeline() const { return mPipeline; }
 
     //! The recording is the data: new data makes it stale, a pan does not.
     [[nodiscard]] const void* dataSourceIdentity() const override { return mDataSource.get(); }
@@ -131,7 +131,7 @@ public:
     [[nodiscard]] bool resolvesForTheExport() const override { return true; }
     using QCPColorMapped::drawLegendIcon;
 public Q_SLOTS:
-    double selectTest(const QPointF& pos, bool onlySelectable, QVariant* details = nullptr) const override;
+    [[nodiscard]] double selectTest(const QPointF& pos, bool onlySelectable, QVariant* details = nullptr) const override;
     [[nodiscard]] QCPRange getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
     [[nodiscard]] QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
                            const QCPRange& inKeyRange = QCPRange()) const override;

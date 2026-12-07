@@ -259,36 +259,33 @@ bool rescueLegend(QCPLayoutGrid& layout, const QPointer<QCPLayoutElement>& legen
 }
 } // namespace
 
-bool qcp::applyAxisRectGrid(QCPLayoutGrid& layout, int rows, int columns,
+void qcp::applyAxisRectGrid(QCPLayoutGrid& layout, int rows, int columns,
                             const QCPAxisRectGridOptions& options, QCPAxisRectGridState& state,
                             const std::function<QCPAxisRect*()>& makeRect)
 {
     const QPointer<QCustomPlot> plot(layout.parentPlot().get());
     QCP_CHECK_OR_RETURN(!state.running,
                         "setAxisRectGrid is already running (re-entered from a slot?): nothing "
-                        "changed",
-                        false);
+                        "changed");
     const RunningGuard running(plot, state.running);
-    QCP_CHECK_OR_RETURN(rows > 0, "a grid needs at least one row", false);
-    QCP_CHECK_OR_RETURN(columns > 0, "a grid needs at least one column", false);
+    QCP_CHECK_OR_RETURN(rows > 0, "a grid needs at least one row");
+    QCP_CHECK_OR_RETURN(columns > 0, "a grid needs at least one column");
     QCP_CHECK_OR_RETURN(options.rowStretch.size() <= rows,
-                        "more row stretch factors than the grid has rows", false);
+                        "more row stretch factors than the grid has rows");
     QCP_CHECK_OR_RETURN(options.columnStretch.size() <= columns,
-                        "more column stretch factors than the grid has columns", false);
+                        "more column stretch factors than the grid has columns");
     QCP_CHECK_OR_RETURN(usableStretch(options.rowStretch),
-                        "row stretch factors must be finite and greater than zero", false);
+                        "row stretch factors must be finite and greater than zero");
     QCP_CHECK_OR_RETURN(usableStretch(options.columnStretch),
-                        "column stretch factors must be finite and greater than zero", false);
-    QCP_CHECK_OR_RETURN(plot, "the layout belongs to no plot", false);
+                        "column stretch factors must be finite and greater than zero");
+    QCP_CHECK_OR_RETURN(plot, "the layout belongs to no plot");
     QCP_CHECK_OR_RETURN(gridCellsAreRects(layout),
                         "the plot layout holds something that is not an axis rect (a title row, a "
-                        "nested layout, a polar area): setAxisRectGrid builds from axis rects only",
-                        false);
+                        "nested layout, a polar area): setAxisRectGrid builds from axis rects only");
     QCP_CHECK_OR_RETURN(sharesAreLinkable(plannedShares(layout, rows, columns, options)),
                         "an axis the grid would share follows or drives a link through functions "
                         "(an axis in other units), or a source already follows the axis that would "
-                        "follow it: unlink it first",
-                        false);
+                        "follow it: unlink it first");
 
     // Undo the previous call's groups: their members are about to be regrouped by row and column.
     const QList<QPointer<QCPAlignmentGroup>> oldColumnGroups = state.columnGroups;
@@ -297,17 +294,17 @@ bool qcp::applyAxisRectGrid(QCPLayoutGrid& layout, int rows, int columns,
     state.rowGroups.clear();
     unshare(state.shares); // the shares are rebuilt below from the new options
     if (!plot)
-        return false;
+        return;
     for (const QPointer<QCPAlignmentGroup>& group : oldColumnGroups)
     {
         if (!plot)
-            return false;
+            return;
         dissolveGroup(group);
     }
     for (const QPointer<QCPAlignmentGroup>& group : oldRowGroups)
     {
         if (!plot)
-            return false;
+            return;
         dissolveGroup(group);
     }
 
@@ -325,14 +322,14 @@ bool qcp::applyAxisRectGrid(QCPLayoutGrid& layout, int rows, int columns,
             if (!layout.hasElement(row, column))
                 continue;
             if (!qcp::detail::dropElement(plot, layout.element(row, column).get()))
-                return false;
+                return;
         }
 
     if (!plot)
-        return false;
+        return;
     layout.setFillOrder(QCPLayoutGrid::foColumnsFirst, false);
     if (!plot)
-        return false;
+        return;
 
     // Fill the missing cells, keeping the rects already in the kept cells.
     for (int row = 0; row < rows; ++row)
@@ -344,15 +341,15 @@ bool qcp::applyAxisRectGrid(QCPLayoutGrid& layout, int rows, int columns,
             if (!rect)
                 continue;
             if (!layout.addElement(row, column, std::move(rect)))
-                return false;
+                return;
         }
 
     // Only the rows and columns past the new grid are empty now: the kept ones were just filled.
     if (!plot)
-        return false;
+        return;
     layout.simplify();
     if (!plot)
-        return false;
+        return;
 
     QList<double> rowStretch;
     rowStretch.reserve(rows);
@@ -360,7 +357,7 @@ bool qcp::applyAxisRectGrid(QCPLayoutGrid& layout, int rows, int columns,
         rowStretch.append(options.rowStretch.value(row, 1.0));
     layout.setRowStretchFactors(rowStretch);
     if (!plot)
-        return false;
+        return;
 
     QList<double> columnStretch;
     columnStretch.reserve(columns);
@@ -368,7 +365,7 @@ bool qcp::applyAxisRectGrid(QCPLayoutGrid& layout, int rows, int columns,
         columnStretch.append(options.columnStretch.value(column, 1.0));
     layout.setColumnStretchFactors(columnStretch);
     if (!plot)
-        return false;
+        return;
 
     // One group per column and per row: every column's data edges share a left and a right edge,
     // every row's a top and a bottom one, shared axes or not (P-1). A single rect needs no group.
@@ -388,10 +385,9 @@ bool qcp::applyAxisRectGrid(QCPLayoutGrid& layout, int rows, int columns,
 
     shareAxes(layout, rows, columns, options, state.shares);
     if (!plot)
-        return false;
+        return;
 
     state.options = options;
     state.rows = rows;
     state.columns = columns;
-    return true;
 }

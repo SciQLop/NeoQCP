@@ -83,27 +83,27 @@ public:
     virtual ~QCPItemTracer() override;
 
     // getters:
-    QPen pen() const { return mPen; }
+    [[nodiscard]] QPen pen() const { return mPen; }
 
-    QPen selectedPen() const { return mSelectedPen; }
+    [[nodiscard]] QPen selectedPen() const { return mSelectedPen; }
 
-    QBrush brush() const { return mBrush; }
+    [[nodiscard]] QBrush brush() const { return mBrush; }
 
-    QBrush selectedBrush() const { return mSelectedBrush; }
+    [[nodiscard]] QBrush selectedBrush() const { return mSelectedBrush; }
 
-    double size() const { return mSize; }
+    [[nodiscard]] double size() const { return mSize; }
 
-    TracerStyle style() const { return mStyle; }
+    [[nodiscard]] TracerStyle style() const { return mStyle; }
 
     //! The graph this tracer follows, or an empty handle.
     [[nodiscard]] QCPGraphOps<QCPGraph> graph() const;
 
     //! The followed component index (0 when none).
-    int component() const { return mComponent; }
+    [[nodiscard]] int component() const { return mComponent; }
 
-    double graphKey() const { return mGraphKey; }
+    [[nodiscard]] double graphKey() const { return mGraphKey; }
 
-    bool interpolating() const { return mInterpolating; }
+    [[nodiscard]] bool interpolating() const { return mInterpolating; }
 
     // setters;
     void setPen(const QPen& pen);

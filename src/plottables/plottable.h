@@ -286,7 +286,7 @@ public:
     // Returns false when draw() would bail out early (e.g. async pipeline
     // hasn't delivered data yet).  Used by setupPaintBuffers to preserve
     // stale buffer content instead of clearing to transparent.
-    virtual bool canProduceContent() const { return true; }
+    [[nodiscard]] virtual bool canProduceContent() const { return true; }
 
     [[nodiscard]] virtual QCPRange getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth) const;
     [[nodiscard]] virtual QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,
@@ -305,21 +305,21 @@ public:
     void rescaleAxes(bool onlyEnlarge = false) const;
     void rescaleKeyAxis(bool onlyEnlarge = false) const;
     void rescaleValueAxis(bool onlyEnlarge = false, bool inKeyRange = false) const;
-    bool addToLegend(const QCPHandle<QCPLegend>& legend);
-    bool addToLegend();
-    bool removeFromLegend(const QCPHandle<QCPLegend>& legend) const;
-    bool removeFromLegend() const;
+    void addToLegend(const QCPHandle<QCPLegend>& legend);
+    void addToLegend();
+    void removeFromLegend(const QCPHandle<QCPLegend>& legend) const;
+    void removeFromLegend() const;
 
     // A grouped plottable has no legend row of its own: its group has one (QCPPlottableGroup).
     //! The group whose members include it; out of line, where QCPPlottableGroup is complete.
     [[nodiscard]] QCPPlottableGroupOps<QCPPlottableGroup> group() const;
     // False keeps the plottable out of the legend, also after it leaves a group.
-    bool wantsLegend() const { return mWantsLegend; }
+    [[nodiscard]] bool wantsLegend() const { return mWantsLegend; }
     void setWantsLegend(bool wants);
 
     // busy indicator
     [[nodiscard]] bool busy() const;
-    bool visuallyBusy() const { return mVisuallyBusy; }
+    [[nodiscard]] bool visuallyBusy() const { return mVisuallyBusy; }
     void setBusy(bool busy);
 
     // Deferred data: a replacement source staged while the displayed one keeps
@@ -327,8 +327,8 @@ public:
     // commitPendingData() returns true only when it actually committed a
     // replacement, so QCustomPlot::commitPendingData() can skip the replot
     // when every plottable's pending source was superseded (no-op commit).
-    virtual bool hasPendingData() const { return false; }
-    virtual bool commitPendingData() { return false; }
+    [[nodiscard]] virtual bool hasPendingData() const { return false; }
+    [[nodiscard]] virtual bool commitPendingData() { return false; }
 
     // per-plottable overrides (std::optional -- nullopt falls through to theme)
     void setBusyIndicatorSymbol(const QString& symbol);
@@ -374,8 +374,8 @@ protected:
     //! or a timer of its own overrides this and calls it.
     void retireParts() override { mBusyDebounceTimer.stop(); }
     //! The legend row, per family: a graph adds a group row, intervals their own.
-    [[nodiscard]] virtual bool doAddToLegend(QCPLegend* legend);
-    [[nodiscard]] virtual bool doRemoveFromLegend(QCPLegend* legend) const;
+    virtual void doAddToLegend(QCPLegend* legend);
+    virtual void doRemoveFromLegend(QCPLegend* legend) const;
 
     // The axis rect raw, for the per-draw, per-lane and per-bar paths (K8): the public
     // QCPAxis::axisRect() hands out a handle. Defined in plottable.cpp, where QCPAxisRect is
@@ -728,7 +728,7 @@ inline std::optional<int> hitDataIndex(const QVariant& details)
 
 //! The selection a hit's \a details ask for: a plain selection, or the "selection" a part-only hit
 //! carries beside its part. Empty when the details name no selection at all.
-inline QCPDataSelection hitSelection(const QVariant& details)
+[[nodiscard]] inline QCPDataSelection hitSelection(const QVariant& details)
 {
     if (details.metaType() == QMetaType::fromType<QCPDataSelection>())
         return details.value<QCPDataSelection>();

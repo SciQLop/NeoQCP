@@ -324,7 +324,7 @@ struct CommandKind
 
 //! True when \a position moves with the data: a data point, with or without a pixel offset riding
 //! on it. One predicate, because every question below must agree on it.
-inline bool qcpMovesWithData(const QCP::Position& position)
+[[nodiscard]] inline bool qcpMovesWithData(const QCP::Position& position)
 {
     return std::holds_alternative<QCP::Data>(position)
         || std::holds_alternative<QCP::DataOffset>(position);
@@ -332,7 +332,7 @@ inline bool qcpMovesWithData(const QCP::Position& position)
 
 //! True when every position of \a positions is a \a Space.
 template <class Space>
-bool allPositionsIn(const std::vector<QCP::Position>& positions)
+[[nodiscard]] bool allPositionsIn(const std::vector<QCP::Position>& positions)
 {
     return std::all_of(positions.begin(), positions.end(),
                        [](const QCP::Position& position)
@@ -340,12 +340,12 @@ bool allPositionsIn(const std::vector<QCP::Position>& positions)
 }
 
 //! True when every position of \a positions moves with the data.
-inline bool allPositionsMoveWithData(const std::vector<QCP::Position>& positions)
+[[nodiscard]] inline bool allPositionsMoveWithData(const std::vector<QCP::Position>& positions)
 {
     return std::all_of(positions.begin(), positions.end(), qcpMovesWithData);
 }
 
-inline CommandKind commandKind(const QCPDrawCommand& command)
+[[nodiscard]] inline CommandKind commandKind(const QCPDrawCommand& command)
 {
     return std::visit(
         [](const auto& cmd)
@@ -385,7 +385,7 @@ inline CommandKind commandKind(const QCPDrawCommand& command)
 //! True when the GPU replay draws \a command. Answered by type, so a polygon or a long position
 //! list does not pay the per-point scans of commandKind() on a painter pass. An image is the
 //! exception: its two corners decide it, and there are only two.
-inline bool isGpuCommand(const QCPDrawCommand& command)
+[[nodiscard]] inline bool isGpuCommand(const QCPDrawCommand& command)
 {
     return std::visit(
         [](const auto& cmd)
@@ -407,7 +407,7 @@ inline bool isGpuCommand(const QCPDrawCommand& command)
   construction. Pixels, axis-rect fractions and anchor offsets replay on a plot whose layout holds
   no axis at all.
 */
-inline bool qcpCommandNeedsAxes(const QCPDrawCommand& command)
+[[nodiscard]] inline bool qcpCommandNeedsAxes(const QCPDrawCommand& command)
 {
     const auto needsAxes = [](const QCP::Position& position)
     {
@@ -468,7 +468,7 @@ inline bool qcpCommandNeedsAxes(const QCPDrawCommand& command)
 [[nodiscard]] QCP_LIB_DECL quint64 qcpTextMeasureCount();
 
 //! A new identity per recording; copies and re-records take a fresh one.
-inline quint64 qcpNextDrawListId()
+[[nodiscard]] inline quint64 qcpNextDrawListId()
 {
     static std::atomic<quint64> next { 1 };
     return next.fetch_add(1, std::memory_order_relaxed);
@@ -620,7 +620,7 @@ struct QCP_LIB_DECL QCPDrawList
 
 //! True when any command of \a list needs a key and a value axis (see qcpCommandNeedsAxes): the
 //! answer a recording made without axes has to give before it may be replayed.
-inline bool qcpNeedsAxes(const QCPDrawList& list)
+[[nodiscard]] inline bool qcpNeedsAxes(const QCPDrawList& list)
 {
     return std::any_of(list.commands.begin(), list.commands.end(), qcp::qcpCommandNeedsAxes);
 }
@@ -657,7 +657,7 @@ inline std::vector<QPointF> qcpRingOf(std::span<const QPointF> open)
 }
 
 //! \a command's place in \a list: with the list's id it names the command across replays.
-inline quint64 qcpCommandIndex(const QCPDrawList& list, const qcp::QCPDrawCommand& command)
+[[nodiscard]] inline quint64 qcpCommandIndex(const QCPDrawList& list, const qcp::QCPDrawCommand& command)
 {
     return quint64(&command - list.commands.data());
 }
@@ -847,7 +847,7 @@ inline void qcpErrorBarPixels(const QCPDrawFrame& frame, const qcp::ErrorBarsCmd
 namespace qcp
 {
 //! How far the stroke of \a pen reaches beyond the geometry it strokes, in pixels.
-inline double qcpStrokePad(const QPen& pen)
+[[nodiscard]] inline double qcpStrokePad(const QPen& pen)
 {
     return pen.style() == Qt::NoPen ? 1.0 : std::max(1.0, pen.widthF()) + 1.0;
 }
@@ -856,7 +856,7 @@ inline double qcpStrokePad(const QPen& pen)
 //! between two error bars never widens the box to infinity. The corners are tracked by hand: a box
 //! of points has no extent, and QRectF::united() returns the other rect when either is null, so it
 //! would keep the last point alone.
-inline QRectF qcpPixelBox(std::span<const QPointF> pixels)
+[[nodiscard]] inline QRectF qcpPixelBox(std::span<const QPointF> pixels)
 {
     QPointF low;
     QPointF high;
@@ -874,14 +874,14 @@ inline QRectF qcpPixelBox(std::span<const QPointF> pixels)
 
 //! \a positions resolved through \a frame and boxed; \a points mapped through \a transform and
 //! boxed: the extent of one command's geometry either way.
-inline QRectF qcpPositionBox(std::span<const QCP::Position> positions, const QCPDrawFrame& frame)
+[[nodiscard]] inline QRectF qcpPositionBox(std::span<const QCP::Position> positions, const QCPDrawFrame& frame)
 {
     static thread_local std::vector<QPointF> pixels;
     qcpResolveInto(positions, frame, pixels);
     return qcpPixelBox(pixels);
 }
 
-inline QRectF qcpDataBox(std::span<const QPointF> points, const QCPTransform& transform)
+[[nodiscard]] inline QRectF qcpDataBox(std::span<const QPointF> points, const QCPTransform& transform)
 {
     static thread_local std::vector<QPointF> pixels;
     qcpMapDataInto(points, transform, pixels);
@@ -907,7 +907,7 @@ struct CommandExtent
 //! Whether commandExtent() can cull \a command at all: the kinds it boxes and strokes. Asking the
 //! extent of a command costs a visit, a pen copy and the box of its geometry, and a frame is mostly
 //! data series, which it never boxes - so the test is asked first.
-inline bool qcpCullsByExtent(const QCPDrawCommand& command)
+[[nodiscard]] inline bool qcpCullsByExtent(const QCPDrawCommand& command)
 {
     return std::visit(
         [](const auto& cmd)
@@ -925,7 +925,7 @@ inline bool qcpCullsByExtent(const QCPDrawCommand& command)
 }
 
 //! \a command's extent at \a frame; \a mapSeries boxes a data series too.
-inline CommandExtent commandExtent(const QCPDrawCommand& command, const QCPDrawFrame& frame,
+[[nodiscard]] inline CommandExtent commandExtent(const QCPDrawCommand& command, const QCPDrawFrame& frame,
                                    bool mapSeries = false)
 {
     return std::visit(

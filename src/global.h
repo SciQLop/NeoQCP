@@ -374,7 +374,7 @@ enum SelectionType
   is \e nan or \e +/-inf). This function is used to check data validity upon replots, when the
   compiler flag \c QCUSTOMPLOT_CHECK_DATA is set.
 */
-inline bool isInvalidData(double value)
+[[nodiscard]] inline bool isInvalidData(double value)
 {
     return qIsNaN(value) || qIsInf(value);
 }
@@ -384,7 +384,7 @@ inline bool isInvalidData(double value)
 
   Checks two arguments instead of one.
 */
-inline bool isInvalidData(double value1, double value2)
+[[nodiscard]] inline bool isInvalidData(double value1, double value2)
 {
     return isInvalidData(value1) || isInvalidData(value2);
 }
@@ -426,7 +426,7 @@ inline void setMarginValue(QMargins& margins, QCP::MarginSide side, int value)
 
   \see setMarginValue
 */
-inline int getMarginValue(const QMargins& margins, QCP::MarginSide side)
+[[nodiscard]] inline int getMarginValue(const QMargins& margins, QCP::MarginSide side)
 {
     switch (side)
     {
@@ -450,13 +450,13 @@ inline int getMarginValue(const QMargins& margins, QCP::MarginSide side)
   printers, which all have Qt's default dpi; but a font taken from a widget keeps the dpi of the
   widget's screen (72 on macOS, or another screen's), and QFontMetrics(font) measures at that dpi.
 */
-inline QFontMetrics paintedMetrics(const QFont& font)
+[[nodiscard]] inline QFontMetrics paintedMetrics(const QFont& font)
 {
     return QFontMetrics(font, nullptr);
 }
 
 //! \internal \ref paintedMetrics with fractional sizes.
-inline QFontMetricsF paintedMetricsF(const QFont& font)
+[[nodiscard]] inline QFontMetricsF paintedMetricsF(const QFont& font)
 {
     return QFontMetricsF(font, nullptr);
 }
@@ -465,7 +465,7 @@ inline QFontMetricsF paintedMetricsF(const QFont& font)
 
   \a font in bold, every other setting kept: its size whether in points or pixels, its hinting.
 */
-inline QFont boldFont(QFont font)
+[[nodiscard]] inline QFont boldFont(QFont font)
 {
     font.setBold(true);
     return font;

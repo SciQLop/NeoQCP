@@ -63,10 +63,10 @@ struct QCPAxisRectGridState
 
 namespace qcp
 {
-//! Builds the grid of axis rects in \a layout: validates first (one misuse and false on bad input),
+//! Builds the grid of axis rects in \a layout: validates first (one misuse and nothing changes on bad input),
 //! drops the rects outside the new grid, fills the missing cells with \a makeRect and aligns every
 //! column and row. Keeps the rects already in the kept cells.
-bool applyAxisRectGrid(QCPLayoutGrid& layout, int rows, int columns,
+void applyAxisRectGrid(QCPLayoutGrid& layout, int rows, int columns,
                        const QCPAxisRectGridOptions& options, QCPAxisRectGridState& state,
                        const std::function<QCPAxisRect*()>& makeRect);
 } // namespace qcp

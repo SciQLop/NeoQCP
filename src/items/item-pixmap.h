@@ -53,17 +53,17 @@ public:
     virtual ~QCPItemPixmap() override;
 
     // getters:
-    QPixmap pixmap() const { return mPixmap; }
+    [[nodiscard]] QPixmap pixmap() const { return mPixmap; }
 
-    bool scaled() const { return mScaled; }
+    [[nodiscard]] bool scaled() const { return mScaled; }
 
     Qt::AspectRatioMode aspectRatioMode() const { return mAspectRatioMode; }
 
     Qt::TransformationMode transformationMode() const { return mTransformationMode; }
 
-    QPen pen() const { return mPen; }
+    [[nodiscard]] QPen pen() const { return mPen; }
 
-    QPen selectedPen() const { return mSelectedPen; }
+    [[nodiscard]] QPen selectedPen() const { return mSelectedPen; }
 
     // setters;
     void setPixmap(const QPixmap& pixmap);

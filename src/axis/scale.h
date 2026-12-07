@@ -110,7 +110,7 @@ private:
 };
 
 //! Hash key for QHash and dependency revisions.
-QCP_LIB_DECL size_t qHash(const QCPScale& scale, size_t seed = 0);
+QCP_LIB_DECL [[nodiscard]] size_t qHash(const QCPScale& scale, size_t seed = 0);
 
 namespace qcp
 {
@@ -126,12 +126,12 @@ namespace qcp
   The one place a fit that is not exact is computed: QCPAxisBase::rescaleTo and the plottable
   rescale functions both end here.
 */
-QCP_LIB_DECL QCPRange fittedRange(const QCPScale& scale, const QCPRange& fitted,
+QCP_LIB_DECL [[nodiscard]] QCPRange fittedRange(const QCPScale& scale, const QCPRange& fitted,
                                   const QCPRange& current, double margin, bool onlyEnlarge = false,
                                   const QVector<double>& sticky = {});
 
 //! Whether \a fraction is a rescale margin: finite and not negative.
-QCP_LIB_DECL bool validRescaleMargin(double fraction);
+QCP_LIB_DECL [[nodiscard]] bool validRescaleMargin(double fraction);
 } // namespace qcp
 
 #endif // QCP_SCALE_H

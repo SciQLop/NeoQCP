@@ -77,7 +77,7 @@ public:
       this need that offset; callers that only need a size can use \ref
       measureWith.
     */
-    static QRect measureRectWith(const QCPLabelRenderer* renderer, const QFont& font,
+    [[nodiscard]] static QRect measureRectWith(const QCPLabelRenderer* renderer, const QFont& font,
                                  const QString& text, int flags);
     //! \ref elide through \a renderer, or a plain middle elision when it is null.
     [[nodiscard]] static QString elideWith(const QCPLabelRenderer* renderer, const QFont& font,

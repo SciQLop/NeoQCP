@@ -32,8 +32,8 @@ public:
         }
     }
 
-    int columnCount() const override { return static_cast<int>(mValues.size()); }
-    int size() const override { return static_cast<int>(std::ranges::size(mKeys)); }
+    [[nodiscard]] int columnCount() const override { return static_cast<int>(mValues.size()); }
+    [[nodiscard]] int size() const override { return static_cast<int>(std::ranges::size(mKeys)); }
 
     [[nodiscard]] double keyAt(int i) const override
     {

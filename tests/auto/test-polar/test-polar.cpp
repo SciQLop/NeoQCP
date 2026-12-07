@@ -1548,7 +1548,8 @@ void TestPolar::deletingAPolarChildIsSafe()
         QCOMPARE(area->angularAxis(), nullptr);
         settle(plot); // the graph lost its system: it reports that once, then stays inert
         test_misuse::calls.clear();
-        QVERIFY(plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(area)));
+        plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(area));
+        QVERIFY(!area->layout());
         settle(plot);
     }
     {
@@ -1557,7 +1558,8 @@ void TestPolar::deletingAPolarChildIsSafe()
         delete area->radialAxis(0);
         QCOMPARE(area->radialAxisCount(), 0);
         settle(plot);
-        QVERIFY(plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(area)));
+        plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(area));
+        QVERIFY(!area->layout());
         settle(plot);
     }
     {
@@ -1566,7 +1568,8 @@ void TestPolar::deletingAPolarChildIsSafe()
         delete area->grid();
         QCOMPARE(area->grid(), nullptr);
         settle(plot);
-        QVERIFY(plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(area)));
+        plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(area));
+        QVERIFY(!area->layout());
         settle(plot);
     }
 }

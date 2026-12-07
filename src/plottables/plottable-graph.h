@@ -87,13 +87,13 @@ public:
     //! A content change: drops a fill whose partner lost its component, then marks the layer.
     void update() override;
 
-    QCPGraphPipeline& pipeline() { return mPipeline; }
-    const QCPGraphPipeline& pipeline() const { return mPipeline; }
+    [[nodiscard]] QCPGraphPipeline& pipeline() { return mPipeline; }
+    [[nodiscard]] const QCPGraphPipeline& pipeline() const { return mPipeline; }
 
     [[nodiscard]] bool hasRenderedRange() const { return mCore.hasRecording(); }
 
     [[nodiscard]] bool canProduceContent() const override;
-    bool hasPendingData() const override { return mPendingSource != nullptr; }
+    [[nodiscard]] bool hasPendingData() const override { return mPendingSource != nullptr; }
     [[nodiscard]] bool commitPendingData() override;
     //! Whether a new source waits for the plot's debounced swap instead of replacing the
     //! displayed one at once. Off (default): setDataSource() applies before it returns.
@@ -299,8 +299,8 @@ protected:
     //! Colour values on a non-cartesian area that is not an axis rect need an explicit colour
     //! scale: the setter refuses them and setSystem refuses to join such a frame without one (A9).
     void doSetSystemRaw(QCPCoordinateSystem* system) override;
-    [[nodiscard]] bool doAddToLegend(QCPLegend* legend) override;
-    [[nodiscard]] bool doRemoveFromLegend(QCPLegend* legend) const override;
+    void doAddToLegend(QCPLegend* legend) override;
+    void doRemoveFromLegend(QCPLegend* legend) const override;
     //! Records the lines and the markers: the pixels come from the replay.
     void draw(QCPDrawContext& context) const override;
     //! The data point under \a at: today's selectTest, without the gates around it.

@@ -18,7 +18,7 @@ namespace QCPLineExtruder
 // Each vertex: (x, y, r, g, b, a) — 6 floats.
 // NaN points in the input create gaps.
 // Miter joins with bevel fallback at sharp angles.
-QVector<float> extrudePolyline(const QVector<QPointF>& points, float penWidth,
+[[nodiscard]] QVector<float> extrudePolyline(const QVector<QPointF>& points, float penWidth,
                                 const QColor& color);
 
 // Same, but writes into caller-owned buffer (retains capacity across frames → zero alloc on reuse).
@@ -42,6 +42,6 @@ float appendPolylineWithDistance(std::span<const QPointF> points, float penWidth
 // Tessellate a baseline fill polygon into a triangle-list vertex buffer.
 // The polygon structure is: basePoint0, curvePoint0..N, basePoint1.
 // Uses trapezoid decomposition between consecutive curve points.
-QVector<float> tessellateFillPolygon(const QPolygonF& polygon, const QColor& color);
+[[nodiscard]] QVector<float> tessellateFillPolygon(const QPolygonF& polygon, const QColor& color);
 
 } // namespace QCPLineExtruder

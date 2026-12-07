@@ -439,7 +439,7 @@ void TestMisuse::moveLayerRefusesAForeignLayer()
     const int before = plot.layerCount();
     const QString first = plot.layer(0)->name();
 
-    QVERIFY(!plot.moveLayer(other.layer(QLatin1String("main")), plot.layer(QLatin1String("main"))));
+    plot.moveLayer(other.layer(QLatin1String("main")), plot.layer(QLatin1String("main")));
 
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QCOMPARE(plot.layerCount(), before);
@@ -452,7 +452,7 @@ void TestMisuse::moveLayerRefusesAForeignOtherLayer()
     QCustomPlot other;
     const QString first = plot.layer(0)->name();
 
-    QVERIFY(!plot.moveLayer(plot.layer(QLatin1String("main")), other.layer(QLatin1String("main"))));
+    plot.moveLayer(plot.layer(QLatin1String("main")), other.layer(QLatin1String("main")));
 
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QCOMPARE(plot.layer(0)->name(), first);

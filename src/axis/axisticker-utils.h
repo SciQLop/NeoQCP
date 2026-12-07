@@ -11,7 +11,7 @@ inline constexpr double kTickCountEpsilon = 1e-10;
 
 /// Returns the hand-chosen sub-tick count for minute/hour tick intervals
 /// (5 min through 24 h). Returns -1 if tickStep doesn't match any known interval.
-inline int minuteHourSubTickCount(double tickStep)
+[[nodiscard]] inline int minuteHourSubTickCount(double tickStep)
 {
     // Guard: tickStep must fit in int for qRound (Qt 6.10+ asserts this).
     // The largest case is 86400 (24h), so anything beyond that can't match.

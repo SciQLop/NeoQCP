@@ -191,8 +191,8 @@ QCPIntervals* intervalsInLegend(QCustomPlot* plot, QCPLaneLayout* layout)
 {
     layout->laneIndices({ "A" });
     auto* intervals = plot->add<QCPIntervals>(QCPHandle<QCPLaneLayout>(layout)).get();
-    const bool added = intervals->addToLegend(QCPHandle<QCPLegend>(plot->legend));
-    QCP_CHECK(added || findRow<QCPIntervalsLegendItem>(plot->legend),
+    intervals->addToLegend(QCPHandle<QCPLegend>(plot->legend));
+    QCP_CHECK(findRow<QCPIntervalsLegendItem>(plot->legend),
               "the intervals plottable cannot join the legend");
     return intervals;
 }
@@ -217,7 +217,8 @@ void TestOwnership::deleteIntervalsLeavesItsRows()
     auto* intervals = intervalsInLegend(mPlot, &layout);
     QVERIFY(findRow<QCPIntervalsLegendItem>(mPlot->legend));
     auto* second = addSecondLegend();
-    QVERIFY(intervals->addToLegend(QCPHandle<QCPLegend>(second)));
+    intervals->addToLegend(QCPHandle<QCPLegend>(second));
+    QVERIFY(findRow<QCPIntervalsLegendItem>(second));
     draw();
 
     delete intervals;
@@ -1041,11 +1042,13 @@ void TestOwnership::movePolarGraphKeepsOneLegendRow()
     graph->setSystem(QCPHandle<QCPCoordinateSystem>(other->system(other->angularAxis(), other->radialAxis())));
     QCOMPARE(mPlot->legend->itemCount(), rows);
 
-    QVERIFY(!graph->addToLegend());
+    graph->addToLegend();
     QCOMPARE(mPlot->legend->itemCount(), rows);
-    QVERIFY(graph->removeFromLegend());
-    QVERIFY(graph->addToLegend());
-    QVERIFY(!graph->addToLegend());
+    graph->removeFromLegend();
+    QCOMPARE(mPlot->legend->itemCount(), rows - 1);
+    graph->addToLegend();
+    QCOMPARE(mPlot->legend->itemCount(), rows);
+    graph->addToLegend();
     QCOMPARE(mPlot->legend->itemCount(), rows);
     draw();
 }
@@ -1317,8 +1320,7 @@ void TestOwnership::mutatorsRefuseDuringTeardown()
         { "moveLayer",
           [&]
           {
-              QVERIFY(!plot->moveLayer(QCPHandle<QCPLayer>(extra.data()),
-                                       QCPHandle<QCPLayer>(main.data())));
+              plot->moveLayer(QCPHandle<QCPLayer>(extra.data()), QCPHandle<QCPLayer>(main.data()));
           } },
         { "setCurrentLayer(name)", [&] { plot->setCurrentLayer("extra");; } },
         { "setCurrentLayer(layer)",

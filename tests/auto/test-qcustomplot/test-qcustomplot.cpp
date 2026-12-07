@@ -933,7 +933,8 @@ void TestQCustomPlot::radialDragSlotDeletingTheAreaIsSafe()
   QList<QCPPolarAxisRadial*> radials;
   QPointer<QCPPolarArea> area = polarPlot(mPlot, radials);
   onFirstRangeChange(radials[0], mPlot, [this, area] {
-    QVERIFY(mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data())));
+    mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data()));
+    QVERIFY(!area->layout());
   });
   dragRadially(mPlot, area);
   // The removal takes the area out of the layout at once; its free comes with the event loop.
@@ -979,7 +980,8 @@ void TestQCustomPlot::radialWheelSlotDeletingTheAreaIsSafe()
   QList<QCPPolarAxisRadial*> radials;
   QPointer<QCPPolarArea> area = polarPlot(mPlot, radials);
   onFirstRangeChange(radials[0], mPlot, [this, area] {
-    QVERIFY(mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data())));
+    mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data()));
+    QVERIFY(!area->layout());
   });
   wheelOnPolar(mPlot, area);
   // The removal takes the area out of the layout at once; its free comes with the event loop.
@@ -996,7 +998,8 @@ void TestQCustomPlot::angularDragSlotDeletingTheAreaIsSafe()
   angular->setRangeDraggable(true);
   connect(angular, &QCPPolarAxisAngular::rangeChanged, mPlot,
           [this, area] {
-              QVERIFY(mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data())));
+              mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data()));
+              QVERIFY(!area->layout());
           },
           Qt::SingleShotConnection);
   const QPoint from = polarPoint(area, 0.6);
@@ -1017,7 +1020,8 @@ void TestQCustomPlot::angularWheelSlotDeletingTheAreaIsSafe()
   angular->setRangeZoomable(true);
   connect(angular, &QCPPolarAxisAngular::rangeChanged, mPlot,
           [this, area] {
-              QVERIFY(mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data())));
+              mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data()));
+              QVERIFY(!area->layout());
           },
           Qt::SingleShotConnection);
   wheelOnPolar(mPlot, area);
@@ -1037,7 +1041,10 @@ void TestQCustomPlot::radialDragSlotDeletingTheAreaRestoresAntialiasing()
   connect(radials[0], &QCPPolarAxisRadial::rangeChanged, mPlot,
           [this, area, &changes] {
             if (++changes == 2)
-              QVERIFY(mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data())));
+            {
+              mPlot->plotLayout()->remove(QCPHandle<QCPLayoutElement>(area.data()));
+              QVERIFY(!area->layout());
+            }
           });
   const QPoint from = polarPoint(area, 0.6);
   sendMouse(mPlot, QEvent::MouseButtonPress, from, Qt::LeftButton);

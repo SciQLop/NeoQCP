@@ -449,7 +449,8 @@ void TestLinkedAxes::deletedSourceLeavesAPlainAxis()
     bottom->setRange(1, 10);
     plot.xAxis2->linkTo(QCPHandle<QCPAxis>(bottom), twice, half);
     QCOMPARE(plot.xAxis2->range(), QCPRange(2, 20));
-    QVERIFY(plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(second)));
+    plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(second));
+    QVERIFY(!second->layout());
     // The rect leaves at once and takes its axis with it when the event loop frees it: the link the
     // other axis held goes with that free.
     runDeferredDeletes();

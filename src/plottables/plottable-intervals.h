@@ -176,8 +176,8 @@ signals:
 
 protected:
     QCPPlottableInterface1D* doInterface1D() override { return this; }
-    [[nodiscard]] bool doAddToLegend(QCPLegend* legend) override;
-    [[nodiscard]] bool doRemoveFromLegend(QCPLegend* legend) const override;
+    void doAddToLegend(QCPLegend* legend) override;
+    void doRemoveFromLegend(QCPLegend* legend) const override;
 
     //! The label layer, raw: the area marks it dirty with the plottable's own (K8).
     [[nodiscard]] QList<QCPLayer*> dependentLayersRaw() const override;

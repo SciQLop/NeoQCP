@@ -1812,7 +1812,8 @@ void TestRepaint::secondLegendRowFollowsRename()
     QVERIFY(plot->axisRect()->insetLayout()->addElement(std::unique_ptr<QCPLegend>(legend), Qt::AlignTop | Qt::AlignRight));
     // Only now does the legend know its plot, which setLayer() needs.
     legend->setLayer(QStringLiteral("legend2"));
-    QVERIFY(plot->graph(0)->addToLegend(QCPHandle<QCPLegend>(legend)));
+    plot->graph(0)->addToLegend(QCPHandle<QCPLegend>(legend));
+    QVERIFY(legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plot->graph(0))));
     waitUntilSettled(*plot);
     waitUntilSettled(*plot);
     QCPPlottableLegendItem* row = legend->itemWithPlottable(plot->graph(0));

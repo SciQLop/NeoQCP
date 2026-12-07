@@ -99,27 +99,27 @@ public:
     void setCacheSize(int labelCount);
 
     // getters:
-    AnchorMode anchorMode() const { return mAnchorMode; }
+    [[nodiscard]] AnchorMode anchorMode() const { return mAnchorMode; }
 
-    AnchorSide anchorSide() const { return mAnchorSide; }
+    [[nodiscard]] AnchorSide anchorSide() const { return mAnchorSide; }
 
-    QPointF anchorReference() const { return mAnchorReference; }
+    [[nodiscard]] QPointF anchorReference() const { return mAnchorReference; }
 
-    AnchorReferenceType anchorReferenceType() const { return mAnchorReferenceType; }
+    [[nodiscard]] AnchorReferenceType anchorReferenceType() const { return mAnchorReferenceType; }
 
-    QFont font() const { return mFont; }
+    [[nodiscard]] QFont font() const { return mFont; }
 
-    QColor color() const { return mColor; }
+    [[nodiscard]] QColor color() const { return mColor; }
 
-    int padding() const { return mPadding; }
+    [[nodiscard]] int padding() const { return mPadding; }
 
-    double rotation() const { return mRotation; }
+    [[nodiscard]] double rotation() const { return mRotation; }
 
-    bool substituteExponent() const { return mSubstituteExponent; }
+    [[nodiscard]] bool substituteExponent() const { return mSubstituteExponent; }
 
-    QChar multiplicationSymbol() const { return mMultiplicationSymbol; }
+    [[nodiscard]] QChar multiplicationSymbol() const { return mMultiplicationSymbol; }
 
-    bool abbreviateDecimalPowers() const { return mAbbreviateDecimalPowers; }
+    [[nodiscard]] bool abbreviateDecimalPowers() const { return mAbbreviateDecimalPowers; }
 
     [[nodiscard]] int cacheSize() const;
 

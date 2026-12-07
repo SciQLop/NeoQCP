@@ -10,7 +10,7 @@
 namespace qcp
 {
 
-inline QColor runColor(const ColorScalarMapper& mapper, int bucket)
+[[nodiscard]] inline QColor runColor(const ColorScalarMapper& mapper, int bucket)
 {
     return QColor::fromRgba(qUnpremultiply(mapper.color(bucket)));
 }

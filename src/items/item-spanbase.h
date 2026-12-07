@@ -26,15 +26,15 @@ public:
     using QCPItem::QCPItem;
     virtual ~QCPSpanItem() override;
 
-    QBrush brush() const { return mBrush; }
+    [[nodiscard]] QBrush brush() const { return mBrush; }
 
-    QBrush selectedBrush() const { return mSelectedBrush; }
+    [[nodiscard]] QBrush selectedBrush() const { return mSelectedBrush; }
 
-    QPen borderPen() const { return mBorderPen; }
+    [[nodiscard]] QPen borderPen() const { return mBorderPen; }
 
-    QPen selectedBorderPen() const { return mSelectedBorderPen; }
+    [[nodiscard]] QPen selectedBorderPen() const { return mSelectedBorderPen; }
 
-    bool movable() const { return mMovable; }
+    [[nodiscard]] bool movable() const { return mMovable; }
 
     // A span is drawn as a band (brush) and its edge lines (border pen).
     void setBrush(const QBrush& brush);

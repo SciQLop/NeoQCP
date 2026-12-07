@@ -69,7 +69,7 @@ public:
 
     // Generation bumped by every data/viewport change; finished(gen) reports
     // the generation a delivered result belongs to.
-    uint64_t currentGeneration() const { return mGeneration.load(); }
+    [[nodiscard]] uint64_t currentGeneration() const { return mGeneration.load(); }
 
     void onDataChanged();
     void onViewportChanged(const ViewportParams& vp);
@@ -213,7 +213,7 @@ public:
         return mResult.get();
     }
 
-    bool hasTransform() const { return !!mTransform; }
+    [[nodiscard]] bool hasTransform() const { return !!mTransform; }
 
     // Run the transform synchronously (blocking) and store the result.
     // Use this during export (savePdf/toPixmap) where the event loop is not running.

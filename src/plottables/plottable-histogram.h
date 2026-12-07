@@ -60,7 +60,7 @@ public:
     [[nodiscard]] QList<QColor> columnColors() const { return mColors; }
     //! The drawn result, or nullptr when there is nothing to draw.
     [[nodiscard]] QCPHistogram1DOps histogram() const;
-    QCPHistogram1DPipeline& pipeline() { return mPipeline; }
+    [[nodiscard]] QCPHistogram1DPipeline& pipeline() { return mPipeline; }
 
     [[nodiscard]] QCPRange getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth) const override;
     [[nodiscard]] QCPRange getValueRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth,

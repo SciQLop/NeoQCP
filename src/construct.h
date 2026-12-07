@@ -38,13 +38,13 @@ template <typename T>
 concept LayoutPart = std::derived_from<T, QCPLayoutElement>;
 //! Whether a plot takes new parts. A plot whose destructor started does not, and answers quietly:
 //! a slot one of its children's teardown runs may build something.
-inline bool plotIsUsable(const QCustomPlot& plot)
+[[nodiscard]] inline bool plotIsUsable(const QCustomPlot& plot)
 {
     return !qcp::detail::goingAway(&plot);
 }
 
 // A cell at most one row and one column past the grid: the grid grows by that much, no more.
-inline bool cellIsNearTheGrid(const QCPLayoutGrid& layout, int row, int column)
+[[nodiscard]] inline bool cellIsNearTheGrid(const QCPLayoutGrid& layout, int row, int column)
 {
     QCP_CHECK_OR_RETURN(row >= 0 && row <= layout.rowCount() && column >= 0
                             && column <= layout.columnCount(),

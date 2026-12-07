@@ -29,12 +29,12 @@ void sweepUnused(std::deque<Entry>& entries, Expired&& expired)
 
 //! True when \a pen's brush is not a solid colour: the GPU strokes it in one colour, so the stroke
 //! has to be part of the command's image.
-bool strokeNeedsRaster(const QPen& pen);
+[[nodiscard]] bool strokeNeedsRaster(const QPen& pen);
 
 //! True when \a brush paints something the GPU cannot fill from a vertex colour, so a command that
 //! uses it needs an image for its fill. A brush that paints nothing (none, or a transparent solid)
 //! needs none.
-bool fillNeedsRaster(const QBrush& brush);
+[[nodiscard]] bool fillNeedsRaster(const QBrush& brush);
 
 //! What \a command needs from the raster: a fill that cannot become a GPU vertex colour (a texture,
 //! gradient or hatch brush, a free-form polygon, a series pair that is not a ribbon), a stroke the
@@ -54,7 +54,7 @@ struct RasterNeeds
 [[nodiscard]] RasterNeeds rasterNeedsOf(const QCPDrawCommand& command);
 
 //! True when \a command is an image (or the painter's) rather than GPU triangles.
-inline bool needsRaster(const QCPDrawCommand& command)
+[[nodiscard]] inline bool needsRaster(const QCPDrawCommand& command)
 {
     return rasterNeedsOf(command).any();
 }
@@ -65,7 +65,7 @@ inline bool needsRaster(const QCPDrawCommand& command)
 
 //! The pixel bounds the raster has to cover; \a withStroke adds the outline's outer half and its
 //! antialiasing.
-QRectF fallbackPixelBounds(const QCPDrawCommand& command, const QCPDrawFrame& frame, double dpr,
+[[nodiscard]] QRectF fallbackPixelBounds(const QCPDrawCommand& command, const QCPDrawFrame& frame, double dpr,
                            bool withStroke);
 
 //! Paints \a command into \a painter: the fill, plus the outline when \a withStroke. Pixels, no
@@ -75,7 +75,7 @@ void paintFallback(QCPPainter& painter, const QCPDrawCommand& command, const QCP
 
 //! Rasterises \a command over \a bounds (logical pixels) at \a dpr: premultiplied ARGB,
 //! antialiased.
-QImage rasterizeFallback(const QCPDrawCommand& command, const QRectF& bounds,
+[[nodiscard]] QImage rasterizeFallback(const QCPDrawCommand& command, const QRectF& bounds,
                          const QCPDrawFrame& frame, double dpr, bool withStroke);
 
 //! How a cached image follows the frame when the transform only translates: a command in data space
@@ -103,7 +103,7 @@ public:
       how the frame's transform has to match: a zoom repaints, a pan hits and \a delta then holds
       the pixels the image has to be drawn shifted by.
     */
-    const QImage& image(quint64 list, quint64 index, const QCPDrawCommand& command,
+    [[nodiscard]] const QImage& image(quint64 list, quint64 index, const QCPDrawCommand& command,
                         const QCPDrawFrame& frame, const QRectF& bounds, double dpr,
                         quint64 generation, PanBehaviour behaviour, bool withStroke,
                         QPointF* delta = nullptr);

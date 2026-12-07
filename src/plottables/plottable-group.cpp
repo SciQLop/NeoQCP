@@ -10,6 +10,15 @@
 
 namespace
 {
+// Whether the plottable has its row in its plot's legend. Asked before the row goes, so a later
+// restore knows to give it back.
+bool hasDefaultLegendRow(QCPPlottable* plottable)
+{
+    QCustomPlot* plot = plottable->parentPlot().get();
+    return plot && plot->legend
+           && plot->legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plottable));
+}
+
 // Same dimming as a hidden plottable's row in SciQLopPlots.
 constexpr int kHiddenRowAlpha = 90;
 
@@ -184,7 +193,10 @@ void QCPPlottableGroup::addMember(const QCPHandle<QCPPlottable>& member)
     if (previous)
         previous->detach(plottable, false); // still out of the legend; its row-on-leave stays
     else
-        plottable->mRowOnLeave = plottable->removeFromLegend();
+    {
+        plottable->mRowOnLeave = hasDefaultLegendRow(plottable);
+        plottable->removeFromLegend();
+    }
     plottable->mGroup = this;
     mMembers.append(plottable);
     const auto shownChanged = [this]

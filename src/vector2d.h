@@ -44,9 +44,9 @@ public:
 
     [[nodiscard]] constexpr double y() const { return mY; }
 
-    constexpr double& rx() { return mX; }
+    [[nodiscard]] constexpr double& rx() { return mX; }
 
-    constexpr double& ry() { return mY; }
+    [[nodiscard]] constexpr double& ry() { return mY; }
 
     // setters:
     constexpr void setX(double x) { mX = x; }

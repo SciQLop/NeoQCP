@@ -49,7 +49,7 @@ public:
         return QCPFinancialData(sortKey, 0, 0, 0, 0);
     }
 
-    inline static bool sortKeyIsMainKey() { return true; }
+    [[nodiscard]] inline static bool sortKeyIsMainKey() { return true; }
 
     [[nodiscard]] inline double mainKey() const { return key; }
 

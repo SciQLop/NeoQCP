@@ -58,7 +58,7 @@ struct QCPStridedValues
 // Calls f with a QCPStridedValues<double> or <float> over col. False (f not called) when
 // col is empty: the caller falls back to the virtual accessors.
 template <typename F>
-bool visitRawColumn(const QCPRawColumn& col, F&& f)
+[[nodiscard]] bool visitRawColumn(const QCPRawColumn& col, F&& f)
 {
     switch (col ? col.type : QCPRawColumn::Type::None)
     {

@@ -13,7 +13,7 @@ namespace qcp {
 // (e.g. [1,10]->[2,20] is 2x), so comparing linear sizes would misread a pan as
 // a zoom. Use the span in the axis' own scale space, where a pure pan yields
 // ratio == 1 on every non-linear scale.
-inline double axisRangeSizeRatio(const QCPAxis* axis, const QCPRange& renderedRange)
+[[nodiscard]] inline double axisRangeSizeRatio(const QCPAxis* axis, const QCPRange& renderedRange)
 {
     if (!axis)
         return 1.0;
@@ -29,7 +29,7 @@ inline double axisRangeSizeRatio(const QCPAxis* axis, const QCPRange& renderedRa
     return renderedRange.size() != 0.0 ? cur.size() / renderedRange.size() : 1.0;
 }
 
-inline QPointF computeViewportOffset(
+[[nodiscard]] inline QPointF computeViewportOffset(
     const QCPAxis* keyAxis, const QCPAxis* valueAxis,
     const QCPRange& oldKeyRange, const QCPRange& oldValueRange)
 {

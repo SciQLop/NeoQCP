@@ -1991,7 +1991,8 @@ const QVector<Deleting>& deletingWriters()
           [](QCustomPlot& plot)
           {
               const QPointer<QCustomPlot> alive(&plot);
-              QVERIFY(plot.plottable(0)->addToLegend() || alive.isNull());
+              plot.plottable(0)->addToLegend();
+              QVERIFY(alive.isNull() || plot.legend->hasItemWithPlottable(QCPHandle<QCPPlottable>(plot.plottable(0))));
           } },
         { "QCPLegend::removeItem",
           [](QCustomPlot& plot)

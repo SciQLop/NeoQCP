@@ -17,7 +17,7 @@ namespace qcp
 {
 // A snapshot to walk while slots may delete objects or edit the list it was taken from.
 template <typename T>
-QList<QPointer<T>> guarded(const QList<T*>& objects)
+[[nodiscard]] QList<QPointer<T>> guarded(const QList<T*>& objects)
 {
     return QList<QPointer<T>>(objects.cbegin(), objects.cend());
 }
@@ -38,7 +38,7 @@ struct SignalProbe : QObject
 // Whether anything receives \a signal of \a sender. A QBindable(obj, "x") adaptor and a QSignalSpy
 // count: both are connections.
 template <typename Sender, typename... SignalArgs>
-bool hasReceivers(const Sender* sender, void (Sender::*signal)(SignalArgs...))
+[[nodiscard]] bool hasReceivers(const Sender* sender, void (Sender::*signal)(SignalArgs...))
 {
     return detail::SignalProbe::connected(sender, QMetaMethod::fromSignal(signal));
 }
@@ -55,7 +55,7 @@ public:
     ~QCPEmissionQueue();
     void open() { ++mDepth; }
     // True when the outermost scope closed.
-    bool close() { return --mDepth == 0; }
+    [[nodiscard]] bool close() { return --mDepth == 0; }
     [[nodiscard]] bool isOpen() const { return mDepth > 0; }
     //! Whether an operation the caller opened is open right now. A slot a flush runs sits at the
     //! depth the flush started at: the operation that emitted closed before it, so a plain delete

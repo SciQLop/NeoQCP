@@ -100,8 +100,8 @@ public:
         }
     }
 
-    int columnCount() const override { return mColumns; }
-    int size() const override { return mRows; }
+    [[nodiscard]] int columnCount() const override { return mColumns; }
+    [[nodiscard]] int size() const override { return mRows; }
 
     [[nodiscard]] double keyAt(int i) const override
     {

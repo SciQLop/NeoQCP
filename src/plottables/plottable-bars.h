@@ -151,7 +151,7 @@ public:
 
     inline static QCPBarsData fromSortKey(double sortKey) { return QCPBarsData(sortKey, 0); }
 
-    inline static bool sortKeyIsMainKey() { return true; }
+    [[nodiscard]] inline static bool sortKeyIsMainKey() { return true; }
 
     [[nodiscard]] inline double mainKey() const { return key; }
 
