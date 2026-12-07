@@ -1544,7 +1544,7 @@ void QCustomPlot::setSelectionRectRaw(QCPSelectionRect* selectionRect)
         qcpEmit(this, this, &QCustomPlot::selectionRectChanged, selectionRect);
 }
 
-void QCustomPlot::setItemCreator(ItemCreator creator)
+void QCustomPlot::installItemCreator(ItemCreator creator)
 {
     if (!mCreationState) {
         mCreationState = new QCPItemCreationState(this);
@@ -1583,7 +1583,7 @@ void QCustomPlot::setCreationModifier(Qt::KeyboardModifier mod)
     qcpEmit(this, this, &QCustomPlot::creationModifierChanged, mCreationModifier);
 }
 
-void QCustomPlot::setItemPositioner(ItemPositioner positioner)
+void QCustomPlot::installItemPositioner(ItemPositioner positioner)
 {
     mItemPositioner = std::move(positioner);
 }

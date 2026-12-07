@@ -2075,8 +2075,8 @@ const QVector<Deleting>& deletingWriters()
         { "QCustomPlot::setCreationModeEnabled while drawing",
           [](QCustomPlot& plot)
           {
-              plot.setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*)
-                                  { return p->add<QCPItemSpan>(Qt::Vertical); });
+              plot.setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>)
+                                  { return p.add<QCPItemSpan>(Qt::Vertical); });
               plot.setCreationModeEnabled(true);
               plot.replot();
               const QPoint center = plot.axisRect()->rect().center();

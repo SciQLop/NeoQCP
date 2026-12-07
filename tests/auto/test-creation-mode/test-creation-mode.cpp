@@ -1,6 +1,7 @@
 #include "test-creation-mode.h"
 #include "../../../src/qcp.h"
 #include "../../../src/item-creation-state.h"
+#include "../misuse-recorder.h"
 #include <QMouseEvent>
 #include <QKeyEvent>
 #include <QPointer>
@@ -28,16 +29,15 @@ void sendKeyClick(QWidget* w, Qt::Key key)
     QApplication::sendEvent(w, &release);
 }
 
-const auto vspanPositioner = [](QCPItem* item, double ak, double, double ck, double) {
-    static_cast<QCPItemSpan*>(item)->setRange(QCPRange(ak, ck));
+const auto vspanPositioner = [](QCPItemSpan* span, double ak, double, double ck, double) {
+    span->setRange(QCPRange(ak, ck));
 };
 
-const auto hspanPositioner = [](QCPItem* item, double, double av, double, double cv) {
-    static_cast<QCPItemSpan*>(item)->setRange(QCPRange(av, cv));
+const auto hspanPositioner = [](QCPItemSpan* span, double, double av, double, double cv) {
+    span->setRange(QCPRange(av, cv));
 };
 
-const auto rspanPositioner = [](QCPItem* item, double ak, double av, double ck, double cv) {
-    auto* rs = static_cast<QCPItemRSpan*>(item);
+const auto rspanPositioner = [](QCPItemRSpan* rs, double ak, double av, double ck, double cv) {
     rs->setKeyRange(QCPRange(ak, ck));
     rs->setValueRange(QCPRange(av, cv));
 };
@@ -61,7 +61,6 @@ void TestCreationMode::cleanup()
 void TestCreationMode::initialStateIsIdle()
 {
     QVERIFY(!mPlot->creationModeEnabled());
-    QVERIFY(mPlot->itemCreator() == nullptr);
 }
 
 void TestCreationMode::noCreatorSetClickDoesNothing()
@@ -74,7 +73,7 @@ void TestCreationMode::noCreatorSetClickDoesNothing()
 
 void TestCreationMode::vspanCreationClickMoveClick()
 {
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Vertical); });
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemSpan>(Qt::Vertical); });
     mPlot->setItemPositioner(vspanPositioner);
     mPlot->setCreationModeEnabled(true);
 
@@ -100,7 +99,7 @@ void TestCreationMode::vspanCreationClickMoveClick()
 
 void TestCreationMode::hspanCreationClickMoveClick()
 {
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Horizontal); });
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemSpan>(Qt::Horizontal); });
     mPlot->setItemPositioner(hspanPositioner);
     mPlot->setCreationModeEnabled(true);
 
@@ -123,7 +122,7 @@ void TestCreationMode::hspanCreationClickMoveClick()
 
 void TestCreationMode::rspanCreationClickMoveClick()
 {
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemRSpan>(); });
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemRSpan>(); });
     mPlot->setItemPositioner(rspanPositioner);
     mPlot->setCreationModeEnabled(true);
 
@@ -146,7 +145,7 @@ void TestCreationMode::rspanCreationClickMoveClick()
 
 void TestCreationMode::cancelWithEscape()
 {
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Vertical); });
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemSpan>(Qt::Vertical); });
     mPlot->setCreationModeEnabled(true);
 
     QSignalSpy canceled(mPlot, &QCustomPlot::itemCanceled);
@@ -162,7 +161,7 @@ void TestCreationMode::cancelWithEscape()
 
 void TestCreationMode::cancelWithRightClick()
 {
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Vertical); });
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemSpan>(Qt::Vertical); });
     mPlot->setCreationModeEnabled(true);
 
     QSignalSpy canceled(mPlot, &QCustomPlot::itemCanceled);
@@ -178,7 +177,7 @@ void TestCreationMode::cancelWithRightClick()
 
 void TestCreationMode::cancelCleansUpItem()
 {
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Vertical); });
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemSpan>(Qt::Vertical); });
     mPlot->setCreationModeEnabled(true);
 
     QSignalSpy canceled(mPlot, &QCustomPlot::itemCanceled);
@@ -194,7 +193,7 @@ void TestCreationMode::cancelCleansUpItem()
 
 void TestCreationMode::modifierTriggerCreatesItem()
 {
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Vertical); });
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemSpan>(Qt::Vertical); });
     QVERIFY(!mPlot->creationModeEnabled());
 
     QSignalSpy created(mPlot, &QCustomPlot::itemCreated);
@@ -211,7 +210,7 @@ void TestCreationMode::modifierTriggerCreatesItem()
 
 void TestCreationMode::modifierNotHeldDoesNothing()
 {
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Vertical); });
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemSpan>(Qt::Vertical); });
     QVERIFY(!mPlot->creationModeEnabled());
 
     QPoint center = mPlot->axisRect()->rect().center();
@@ -221,7 +220,7 @@ void TestCreationMode::modifierNotHeldDoesNothing()
 
 void TestCreationMode::batchModeStaysActiveAfterCommit()
 {
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Vertical); });
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemSpan>(Qt::Vertical); });
     mPlot->setCreationModeEnabled(true);
 
     QSignalSpy created(mPlot, &QCustomPlot::itemCreated);
@@ -244,7 +243,7 @@ void TestCreationMode::batchModeStaysActiveAfterCommit()
 
 void TestCreationMode::creationTakesPriorityOverSelectionRect()
 {
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Vertical); });
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemSpan>(Qt::Vertical); });
     mPlot->setSelectionRectMode(QCP::srmZoom);
     mPlot->setCreationModeEnabled(true);
 
@@ -262,7 +261,7 @@ void TestCreationMode::creationTakesPriorityOverSelectionRect()
 
 void TestCreationMode::fallbackTwoPositionItem()
 {
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemLine>(); });
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemLine>(); });
     // No positioner — uses default 2-position fallback
     mPlot->setCreationModeEnabled(true);
 
@@ -283,7 +282,7 @@ void TestCreationMode::fallbackTwoPositionItem()
 
 void TestCreationMode::cursorChangesInCreationMode()
 {
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Vertical); });
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemSpan>(Qt::Vertical); });
 
     mPlot->setCreationModeEnabled(true);
     QCOMPARE(mPlot->cursor().shape(), Qt::CrossCursor);
@@ -302,7 +301,7 @@ void TestCreationMode::cursorChangesInCreationMode()
 
 void TestCreationMode::clickOutsideAxisRectDoesNothing()
 {
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Vertical); });
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemSpan>(Qt::Vertical); });
     mPlot->setCreationModeEnabled(true);
 
     sendMouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, QPoint(2, 2));
@@ -311,7 +310,7 @@ void TestCreationMode::clickOutsideAxisRectDoesNothing()
 
 void TestCreationMode::creatorReturnsNullDoesNotCrash()
 {
-    mPlot->setItemCreator([](QCustomPlot*, QCPAxis*, QCPAxis*) -> QCPItem* { return nullptr; });
+    mPlot->setItemCreator([](QCustomPlot&, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return QCPHandle<QCPItemSpan>(); });
     mPlot->setCreationModeEnabled(true);
 
     QPoint center = mPlot->axisRect()->rect().center();
@@ -321,7 +320,7 @@ void TestCreationMode::creatorReturnsNullDoesNotCrash()
 
 void TestCreationMode::disableCreationModeDuringDrawingCancels()
 {
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Vertical); });
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemSpan>(Qt::Vertical); });
     mPlot->setCreationModeEnabled(true);
 
     QSignalSpy canceled(mPlot, &QCustomPlot::itemCanceled);
@@ -343,7 +342,7 @@ void TestCreationMode::batchModeIgnoresExistingItems()
     mPlot->replot();
     QCOMPARE(mPlot->itemCount(), 1);
 
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Vertical); });
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemSpan>(Qt::Vertical); });
     mPlot->setCreationModeEnabled(true);
 
     QSignalSpy created(mPlot, &QCustomPlot::itemCreated);
@@ -369,8 +368,8 @@ void TestCreationMode::multiAxisRectCreation()
     axisRect2->axis(QCPAxis::atLeft)->setRange(0, 100);
     mPlot->replot();
 
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis* keyAxis, QCPAxis*) {
-        auto span = p->add<QCPItemSpan>(Qt::Vertical);
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis> keyAxis, QCPHandle<QCPAxis>) {
+        auto span = p.add<QCPItemSpan>(Qt::Vertical);
         span->setClipAxisRect(keyAxis->axisRect());
         span->setClipToAxisRect(true);
         return span;
@@ -400,7 +399,7 @@ void TestCreationMode::itemCreatedInASecondAxisRectIsClippedToIt()
     QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPAxisRect>(second)));
     second->axis(QCPAxis::atBottom)->setRange(0, 10);
     mPlot->replot();
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Vertical); });
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemSpan>(Qt::Vertical); });
     mPlot->setItemPositioner(vspanPositioner);
     mPlot->setCreationModeEnabled(true);
 
@@ -416,7 +415,7 @@ void TestCreationMode::itemCreatedInASecondAxisRectIsClippedToIt()
 
 void TestCreationMode::itemDeletedByAPressSlotIsNotAnnounced()
 {
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Vertical); });
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemSpan>(Qt::Vertical); });
     mPlot->setItemPositioner(vspanPositioner);
     mPlot->setCreationModeEnabled(true);
     int presses = 0;
@@ -442,9 +441,9 @@ void TestCreationMode::itemDeletedByAPressSlotIsNotAnnounced()
 
 void TestCreationMode::aCreatorThatDeletesThePlotIsSurvived()
 {
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) {
-        delete p;
-        return nullptr;
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) {
+        delete &p;
+        return QCPHandle<QCPItemSpan>();
     });
     mPlot->setCreationModeEnabled(true);
     QPointer<QCustomPlot> alive(mPlot);
@@ -461,7 +460,7 @@ void TestCreationMode::aCreatorThatDeletesThePlotIsSurvived()
 
 void TestCreationMode::aPositionerThatDeletesTheItemIsSurvived()
 {
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Vertical); });
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemSpan>(Qt::Vertical); });
     mPlot->setItemPositioner([](QCPItem* item, double, double, double, double) {
         QCustomPlot* const plot = item->parentPlot().get();
         plot->removeItem(QCPHandle<QCPItem>(item));
@@ -479,7 +478,7 @@ void TestCreationMode::aPositionerThatDeletesTheItemIsSurvived()
 
 void TestCreationMode::aPositionerThatDeletesThePlotIsSurvived()
 {
-    mPlot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemSpan>(Qt::Vertical); });
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemSpan>(Qt::Vertical); });
     QCustomPlot* const plot = mPlot;
     mPlot->setItemPositioner([plot](QCPItem*, double, double, double, double) { delete plot; });
     mPlot->setCreationModeEnabled(true);
@@ -493,4 +492,85 @@ void TestCreationMode::aPositionerThatDeletesThePlotIsSurvived()
 
     QVERIFY(alive.isNull());
     mPlot = nullptr; // cleanup must not delete it again
+}
+
+void TestCreationMode::creatorReturnsAHandle()
+{
+    QCPHandle<QCPAxis> keyGiven;
+    QCPHandle<QCPAxis> valueGiven;
+    mPlot->setItemCreator([&](QCustomPlot& p, QCPHandle<QCPAxis> key, QCPHandle<QCPAxis> value) {
+        keyGiven = key;
+        valueGiven = value;
+        return p.add<QCPItemSpan>(Qt::Vertical);
+    });
+    mPlot->setCreationModeEnabled(true);
+    QSignalSpy created(mPlot, &QCustomPlot::itemCreated);
+
+    const QPoint center = mPlot->axisRect()->rect().center();
+    sendMouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, center);
+    sendMouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, center);
+
+    QCOMPARE(created.count(), 1);
+    QCOMPARE(keyGiven.get(), mPlot->xAxis);
+    QCOMPARE(valueGiven.get(), mPlot->yAxis);
+}
+
+void TestCreationMode::positionerGetsTheTypedItem()
+{
+    QCPItemSpan* seen = nullptr;
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) {
+        return p.add<QCPItemSpan>(Qt::Vertical);
+    });
+    mPlot->setItemPositioner([&seen](QCPItemSpan* span, double ak, double, double ck, double) {
+        seen = span;
+        span->setRange(QCPRange(ak, ck));
+    });
+    mPlot->setCreationModeEnabled(true);
+    QSignalSpy created(mPlot, &QCustomPlot::itemCreated);
+
+    const int y = mPlot->axisRect()->center().y();
+    sendMouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, QPoint(mPlot->xAxis->coordToPixel(2), y));
+    sendMouseMove(mPlot, QPoint(mPlot->xAxis->coordToPixel(6), y));
+    QApplication::processEvents();
+    sendMouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, QPoint(mPlot->xAxis->coordToPixel(6), y));
+
+    QCOMPARE(created.count(), 1);
+    auto* span = qobject_cast<QCPItemSpan*>(created.at(0).at(0).value<QCPItem*>());
+    QVERIFY(span);
+    QCOMPARE(seen, span);
+    QVERIFY(qAbs(span->range().upper - 6.0) < 0.5);
+}
+
+// A positioner for another item type is never called; the press that asked for it reports once.
+void TestCreationMode::positionerTypeMismatchReportsOnce()
+{
+    test_misuse::Scoped misuse;
+    bool called = false;
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) {
+        return p.add<QCPItemLine>();
+    });
+    mPlot->setItemPositioner([&called](QCPItemSpan*, double, double, double, double) { called = true; });
+    mPlot->setCreationModeEnabled(true);
+
+    sendMouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, mPlot->axisRect()->rect().center());
+
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QVERIFY(!called);
+}
+
+void TestCreationMode::refusedCreatorCancels()
+{
+    bool called = false;
+    mPlot->setItemCreator([](QCustomPlot&, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) {
+        return QCPHandle<QCPItemSpan>();
+    });
+    mPlot->setItemPositioner([&called](QCPItemSpan*, double, double, double, double) { called = true; });
+    mPlot->setCreationModeEnabled(true);
+    QSignalSpy canceled(mPlot, &QCustomPlot::itemCanceled);
+
+    sendMouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, mPlot->axisRect()->rect().center());
+
+    QCOMPARE(canceled.count(), 1);
+    QVERIFY(!called);
+    QCOMPARE(mPlot->itemCount(), 0);
 }

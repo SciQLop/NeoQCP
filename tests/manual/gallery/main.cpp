@@ -143,20 +143,20 @@ static QWidget* createSpansTab()
     // Wire up creator and positioner based on combo selection
     auto updateCreator = [plot, typeCombo]() {
         int type = typeCombo->currentData().toInt();
-        plot->setItemCreator([plot, type](QCustomPlot* p, QCPAxis*, QCPAxis*) -> QCPItem* {
+        plot->setItemCreator([plot, type](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) -> QCPHandle<QCPItem> {
             QCPItem* item = nullptr;
             if (type == 0) {
-                auto s = p->add<QCPItemSpan>(Qt::Vertical);
+                auto s = p.add<QCPItemSpan>(Qt::Vertical);
                 s->setBrush(QBrush(QColor(0, 100, 255, 50)));
                 s->setBorderPen(QPen(QColor(0, 100, 255), 2));
                 item = s;
             } else if (type == 1) {
-                auto s = p->add<QCPItemSpan>(Qt::Horizontal);
+                auto s = p.add<QCPItemSpan>(Qt::Horizontal);
                 s->setBrush(QBrush(QColor(255, 100, 0, 50)));
                 s->setBorderPen(QPen(QColor(255, 100, 0), 2));
                 item = s;
             } else {
-                auto s = p->add<QCPItemRSpan>();
+                auto s = p.add<QCPItemRSpan>();
                 s->setBrush(QBrush(QColor(0, 180, 0, 50)));
                 s->setBorderPen(QPen(QColor(0, 180, 0), 2));
                 item = s;
@@ -165,19 +165,18 @@ static QWidget* createSpansTab()
                 plot->removeItem(QCPHandle<QCPItem>(item));
                 plot->replot();
             });
-            return item;
+            return QCPHandle<QCPItem>(item);
         });
         if (type == 0) {
-            plot->setItemPositioner([](QCPItem* item, double ak, double, double ck, double) {
-                static_cast<QCPItemSpan*>(item)->setRange(QCPRange(ak, ck));
+            plot->setItemPositioner([](QCPItemSpan* item, double ak, double, double ck, double) {
+                item->setRange(QCPRange(ak, ck));
             });
         } else if (type == 1) {
-            plot->setItemPositioner([](QCPItem* item, double, double av, double, double cv) {
-                static_cast<QCPItemSpan*>(item)->setRange(QCPRange(av, cv));
+            plot->setItemPositioner([](QCPItemSpan* item, double, double av, double, double cv) {
+                item->setRange(QCPRange(av, cv));
             });
         } else {
-            plot->setItemPositioner([](QCPItem* item, double ak, double av, double ck, double cv) {
-                auto* rs = static_cast<QCPItemRSpan*>(item);
+            plot->setItemPositioner([](QCPItemRSpan* rs, double ak, double av, double ck, double cv) {
                 rs->setKeyRange(QCPRange(ak, ck));
                 rs->setValueRange(QCPRange(av, cv));
             });
@@ -666,8 +665,8 @@ static QWidget* createItemsTab()
     tracerLabel->setPadding(QMargins(4, 2, 4, 2));
 
     // Shift+click to draw a line item
-    plot->setItemCreator([](QCustomPlot* p, QCPAxis*, QCPAxis*) -> QCPItem* {
-        auto l = p->add<QCPItemLine>();
+    plot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) {
+        auto l = p.add<QCPItemLine>();
         l->setPen(QPen(QColor(200, 50, 50), 2));
         l->setHead(QCPLineEnding::esSpikeArrow);
         return l;

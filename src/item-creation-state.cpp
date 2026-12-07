@@ -74,9 +74,12 @@ bool QCPItemCreationState::handleMousePress(QMouseEvent* event)
         QCPItem* const created = creator(mPlot, mKeyAxis, mValueAxis);
         if (self.isNull())
             return true;
-        mCurrentItem = created;
-        if (!mCurrentItem)
+        if (!created)
+        {
+            cancelItem(); // a refused creation says so, as a canceled one does
             return false;
+        }
+        mCurrentItem = created;
 
         if (!rebindPositions(mCurrentItem, mKeyAxis, mValueAxis, axisRect))
             return true;

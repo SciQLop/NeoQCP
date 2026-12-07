@@ -45,6 +45,7 @@
 #include <QPointer>
 #include <QRhiWidget>
 #include <QTimer>
+#include <concepts>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -82,6 +83,84 @@ using ItemCreator
     = std::function<QCPItem*(QCustomPlot* plot, QCPAxis* keyAxis, QCPAxis* valueAxis)>;
 using ItemPositioner = std::function<void(QCPItem* item, double anchorKey, double anchorValue,
                                           double currentKey, double currentValue)>;
+
+namespace qcp::detail
+{
+// The item type a creator or positioner takes: T for a T*, the Object of a handle to T otherwise.
+template <typename Arg>
+struct ItemArgument
+{
+    using type = typename std::remove_cvref_t<Arg>::Object;
+};
+template <typename T>
+struct ItemArgument<T*>
+{
+    using type = T;
+};
+template <typename Arg>
+using ItemOf = typename ItemArgument<Arg>::type;
+
+// The first parameter of a callable, whether its call operator is const or not.
+template <typename Call>
+struct FirstParameter;
+template <typename C, typename R, typename First, typename... Rest>
+struct FirstParameter<R (C::*)(First, Rest...)>
+{
+    using type = First;
+};
+template <typename C, typename R, typename First, typename... Rest>
+struct FirstParameter<R (C::*)(First, Rest...) const>
+{
+    using type = First;
+};
+template <typename F>
+using FirstParameterOf
+    = typename FirstParameter<decltype(&std::remove_cvref_t<F>::operator())>::type;
+
+// The item as the type the positioner takes: the raw pointer, or a handle made for it.
+template <typename Arg, typename T>
+Arg asPositionerArgument(T* item)
+{
+    if constexpr (std::is_pointer_v<Arg>)
+        return item;
+    else
+        return makeHandle<Arg>(item);
+}
+
+// Adapts a creator taking handles to the stored callable, which the creation state calls with raw
+// pointers. A creator returning an empty handle gives nullptr, which refuses the creation.
+template <typename F>
+ItemCreator creatorAdapter(F creator)
+{
+    return [creator = std::move(creator)](QCustomPlot* plot, QCPAxis* keyAxis,
+                                          QCPAxis* valueAxis) mutable -> QCPItem*
+    { return creator(*plot, QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis)).get(); };
+}
+
+// Adapts a positioner taking the item type it names. An item of another type is not passed on: the
+// positioner is skipped and one misuse is reported.
+template <typename F>
+ItemPositioner positionerAdapter(F positioner)
+{
+    using Arg = FirstParameterOf<F>;
+    using Item = ItemOf<Arg>;
+    static_assert(std::derived_from<Item, QCPItem>,
+                  "a positioner takes a QCPItem subclass, or a handle to one");
+    return [positioner = std::move(positioner)](QCPItem* item, double anchorKey, double anchorValue,
+                                                double currentKey, double currentValue) mutable
+    {
+        Item* const typed = typedObject<Item>(item);
+        if (!typed)
+        {
+            reportMisuse("setItemPositioner",
+                         "the positioner takes another item type than the item created: not called");
+            return;
+        }
+        positioner(asPositionerArgument<Arg>(typed), anchorKey, anchorValue, currentKey,
+                   currentValue);
+    };
+}
+} // namespace qcp::detail
 
 namespace qcp
 {
@@ -301,14 +380,22 @@ public:
 
     [[nodiscard]] QCPHandle<QCPSelectionRect> selectionRect() const { return mSelectionRect; }
 
-    // Item creation mode
-    void setItemCreator(ItemCreator creator);
+    // Item creation mode. The creator takes the plot and its two axes as handles and returns a handle
+    // to the item it made (empty: the creation is refused and canceled). The positioner takes the
+    // item type its first parameter names; an item of another type is refused with one misuse.
+    template <typename F>
+    void setItemCreator(F creator)
+    {
+        installItemCreator(qcp::detail::creatorAdapter(std::move(creator)));
+    }
+    void setItemCreator(std::nullptr_t) { installItemCreator(nullptr); }
 
-    [[nodiscard]] const ItemCreator& itemCreator() const { return mItemCreator; }
-
-    void setItemPositioner(ItemPositioner positioner);
-
-    [[nodiscard]] const ItemPositioner& itemPositioner() const { return mItemPositioner; }
+    template <typename F>
+    void setItemPositioner(F positioner)
+    {
+        installItemPositioner(qcp::detail::positionerAdapter(std::move(positioner)));
+    }
+    void setItemPositioner(std::nullptr_t) { installItemPositioner(nullptr); }
 
     void setCreationModeEnabled(bool enabled);
 
@@ -688,6 +775,11 @@ private:
     // take a handle and refuse a dead one.
     void setSelectionRectRaw(QCPSelectionRect* selectionRect);
     void setThemeRaw(QCPTheme* theme);
+    // The stored callables the templates above adapt: the creation state calls them with raw items.
+    void installItemCreator(ItemCreator creator);
+    [[nodiscard]] const ItemCreator& itemCreator() const { return mItemCreator; }
+    void installItemPositioner(ItemPositioner positioner);
+    [[nodiscard]] const ItemPositioner& itemPositioner() const { return mItemPositioner; }
     void setCurrentLayerRaw(QCPLayer* layer);
     // Every axis of the plot's areas, in the layout's order: what rescaleAxes() walks and what the
     // replot fits.

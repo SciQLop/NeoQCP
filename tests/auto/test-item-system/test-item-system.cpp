@@ -296,8 +296,8 @@ void TestItemSystem::aCreatedItemBindsTheNewRectsSystem()
     QCPAxisRect* second = addSecondRect(mPlot);
     QVERIFY(second->rect().isValid());
 
-    mPlot->setItemCreator([](QCustomPlot* plot, QCPAxis*, QCPAxis*)
-                          { return plot->add<QCPItemLine>(); });
+    mPlot->setItemCreator([](QCustomPlot& plot, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>)
+                          { return plot.add<QCPItemLine>(); });
     mPlot->setCreationModeEnabled(true);
 
     QSignalSpy created(mPlot, &QCustomPlot::itemCreated);

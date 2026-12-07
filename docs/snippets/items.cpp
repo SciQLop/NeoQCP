@@ -260,23 +260,26 @@ DOC_SNIPPET(items_creation, 600, 360)
     ax->xAxis().setRange(0, 100);
     ax->yAxis().setRange(-2, 2);
 
-    customPlot->setItemCreator([](QCustomPlot* plot, QCPAxis*, QCPAxis*) -> QCPItem*
+    customPlot->setItemCreator([](QCustomPlot& plot, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>)
     {
-        auto span = plot->add<QCPItemSpan>(Qt::Vertical);
+        auto span = plot.add<QCPItemSpan>(Qt::Vertical);
         span->setBrush(QColor(255, 127, 14, 50));
         span->setBorderPen(QPen(QColor(255, 127, 14), 2));
         return span;
     });
-    customPlot->setItemPositioner([](QCPItem* item, double anchorKey, double,
+    customPlot->setItemPositioner([](QCPItemSpan* span, double anchorKey, double,
                                      double currentKey, double)
     {
-        static_cast<QCPItemSpan*>(item)->setRange(QCPRange(anchorKey, currentKey));
+        span->setRange(QCPRange(anchorKey, currentKey));
     });
     customPlot->setCreationModeEnabled(true); // or hold Shift on the first click
 
     QObject::connect(customPlot, &QCustomPlot::itemCreated, customPlot,
                      [](QCPItem* item)
-                     { qDebug() << "new span:" << static_cast<QCPItemSpan*>(item)->range().lower; });
+                     {
+                         if (auto* span = qobject_cast<QCPItemSpan*>(item))
+                             qDebug() << "new span:" << span->range().lower;
+                     });
     // [/items_creation]
 }
 

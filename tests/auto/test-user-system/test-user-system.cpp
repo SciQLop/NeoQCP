@@ -635,7 +635,7 @@ void TestUserSystem::interactiveCreationOnASkewRectLandsOnTheMapping()
     SkewRect* rect = skewRect(plot);
     SkewSystem* system = rect->skew();
     plot.setItemCreator(
-            [](QCustomPlot* p, QCPAxis*, QCPAxis*) { return p->add<QCPItemLine>(); });
+            [](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemLine>(); });
     plot.setCreationModeEnabled(true);
 
     const QPointF click = pixelOf(system->pixelOf(5, 5));

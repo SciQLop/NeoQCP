@@ -45,6 +45,12 @@ private slots:
     void batchModeIgnoresExistingItems();
     void multiAxisRectCreation();
 
+    // Typed creator and positioner
+    void creatorReturnsAHandle();
+    void positionerGetsTheTypedItem();
+    void positionerTypeMismatchReportsOnce();
+    void refusedCreatorCancels();
+
 private:
     QCustomPlot* mPlot = nullptr;
 };
