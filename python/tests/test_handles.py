@@ -2,6 +2,7 @@
 and the plot's own deletion or re-gridding invalidates a held object without a crash."""
 
 import gc
+import weakref
 
 import numpy as np
 import pytest
@@ -69,3 +70,14 @@ def test_deleting_the_plot_invalidates_a_held_layer(qapp):
     shiboken6.delete(plot)
     with pytest.raises(RuntimeError):
         layer.name()
+
+
+def test_parent_plot_does_not_keep_the_plot_alive_forever(qapp):
+    def make_plot_with_parent_call():
+        plot = NeoQCP.QCustomPlot()
+        plot.currentLayer().parentPlot()
+        return weakref.ref(plot)
+
+    plot_ref = make_plot_with_parent_call()
+    gc.collect()
+    assert plot_ref() is None

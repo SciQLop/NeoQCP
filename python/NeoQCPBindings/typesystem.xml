@@ -50,7 +50,7 @@
         <add-function signature="parentPlot()const" return-type="QCustomPlot*">
             <inject-code class="target" position="beginning">
                 QCustomPlot* result = %CPPSELF->parentPlot();
-                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCustomPlot_IDX]), result, self);
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCustomPlot_IDX]), result, nullptr);
             </inject-code>
         </add-function>
     </object-type>
@@ -71,7 +71,7 @@
         <add-function signature="parentPlot()const" return-type="QCustomPlot*">
             <inject-code class="target" position="beginning">
                 QCustomPlot* result = %CPPSELF->parentPlot();
-                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCustomPlot_IDX]), result, self);
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCustomPlot_IDX]), result, nullptr);
             </inject-code>
         </add-function>
     </object-type>
