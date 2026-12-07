@@ -81,3 +81,12 @@ def test_parent_plot_does_not_keep_the_plot_alive_forever(qapp):
     plot_ref = make_plot_with_parent_call()
     gc.collect()
     assert plot_ref() is None
+
+
+def test_watcher_attaches_even_when_wrapper_came_from_find_children(qapp):
+    plot = NeoQCP.QCustomPlot()
+    held = plot.findChildren(NeoQCP.QCPAxisRect)[0]
+    plot.axisRect()
+    shiboken6.delete(plot)
+    with pytest.raises(RuntimeError):
+        held.objectName()
