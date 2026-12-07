@@ -56,4 +56,26 @@ def test_a_rect_collected_in_a_cycle_does_not_crash_the_next_plot(qapp):
     cycle.append(cycle)
     del cycle
     gc.collect()
-    assert NeoQCP.QCustomPlot() is not None
+    NeoQCP.QCustomPlot().axisRect().xAxis().range()
+
+
+def test_a_new_rect_at_a_freed_address_is_usable(qapp):
+    # A freed rect's address is reused by the next rect; the new rect must not get the dead wrapper.
+    plot = NeoQCP.QCustomPlot()
+    plot.setAxisRectGrid(2, 1)
+    lower = plot.axisRect(1, 0)
+    address = shiboken6.getCppPointer(lower)[0]
+    plot.setAxisRectGrid(1, 1)
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    for _ in range(100):
+        plot.setAxisRectGrid(2, 1)
+        rect = plot.axisRect(1, 0)
+        if shiboken6.getCppPointer(rect)[0] == address:
+            break
+        plot.setAxisRectGrid(1, 1)
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert shiboken6.getCppPointer(rect)[0] == address
+    assert rect.xAxis() is not None
+    del lower
+    gc.collect()
+    assert rect.xAxis() is not None

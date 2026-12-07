@@ -410,3 +410,10 @@ Fix: the hook calls `Shiboken::Object::setValidCpp(wrapper, false)` instead. It 
 validity flag, so every later use still raises RuntimeError. Each plot-owned QObject has its own hook,
 so the child walk was not needed. Regression: `test_a_rect_collected_in_a_cycle_does_not_crash_the_next_plot`.
 The Python suite is 27 passed.
+
+### Fix round 2: a freed address must not hand back the dead wrapper
+
+`setValidCpp(false)` alone left the dead wrapper in the address-to-wrapper map. A rect allocated at
+the freed address then got that wrapper and raised "already deleted" on a live object. Red and green:
+`test_a_new_rect_at_a_freed_address_is_usable` (address reuse at the first try). Fix: the hook also
+calls `unregisterWrapper` (map entry only; no child walk). The suite runs 28 passed, ten times.

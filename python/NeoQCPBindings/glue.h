@@ -2,9 +2,19 @@
 // return an object the plot owns (see typesystem.xml); nothing else converts such an object.
 
 // @snippet owned-to-python
-// Watches \a object once, whichever wrapper exists. The flag is a dynamic property, so
-// wrappers made by other paths (findChildren, signals) are covered too. When the C++ object
-// dies, the live wrapper, if any, is invalidated, so using it raises RuntimeError.
+// Only the flag is cleared here, not the children: invalidating the children walks a wrapper that the
+// collector may be clearing (crash, fix round 1).
+template <typename W>
+void invalidateAndUnregister(W *wrapper)
+{
+    Shiboken::Object::setValidCpp(wrapper, false);
+    Shiboken::BindingManager::instance().unregisterWrapper(wrapper);
+}
+
+// Watches \a object once, for the wrapper made by neoqcpOwnedToPython. A wrapper made by another
+// path (findChildren, signals) is not watched here. When the C++ object dies, that wrapper is
+// invalidated, so using it raises RuntimeError. Its map entry is dropped too, so a new object at
+// the same address gets a new wrapper.
 template <typename T>
 void invalidateOnDestroy(T *object)
 {
@@ -15,7 +25,7 @@ void invalidateOnDestroy(T *object)
     QObject::connect(object, &QObject::destroyed, [key = static_cast<const void *>(object)] {
         Shiboken::GilState gil;
         if (SbkObject *wrapper = Shiboken::BindingManager::instance().retrieveWrapper(key))
-            Shiboken::Object::setValidCpp(wrapper, false);
+            invalidateAndUnregister(wrapper);
     });
 }
 
