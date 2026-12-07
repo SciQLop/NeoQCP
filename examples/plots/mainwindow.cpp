@@ -514,19 +514,15 @@ void MainWindow::setupMultiAxisDemo(QCustomPlot *customPlot)
   errorBars->setData(y1err);
 
   // graph 2: key axis top, value axis right, high frequency sine with low frequency beating
-  ax->add<QCPGraph>(top, right)
-      .setData(x2, y2)
-      .setPen(QPen(Qt::blue))
-      .setName("High frequency sine");
+  ax->line(x2, y2, { .pen = QPen(Qt::blue), .name = "High frequency sine",
+                     .keyAxis = top, .valueAxis = right });
 
   // graph 3: same axes as graph 2, the beating envelope
   QPen blueDotPen(QColor(30, 40, 255, 150));
   blueDotPen.setStyle(Qt::DotLine);
   blueDotPen.setWidthF(4);
-  ax->add<QCPGraph>(top, right)
-      .setData(x3, y3)
-      .setPen(blueDotPen)
-      .setName("Sine envelope");
+  ax->line(x3, y3, { .pen = blueDotPen, .name = "Sine envelope",
+                     .keyAxis = top, .valueAxis = right });
 
   // graph 4: key axis right, value axis top, points around a quadratic function
   auto scattered = ax->add<QCPGraph>(right, top);

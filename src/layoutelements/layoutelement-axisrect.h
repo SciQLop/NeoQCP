@@ -91,12 +91,13 @@ struct QCPFrameOptions
 };
 
 /*!
-  How QCPAxisRect::line() styles the graph it makes: the graph setters a one-call line needs.
-  Each field is named after the setter it feeds, so a designated initialiser list reads as the
-  setters it replaces. A field left at its default leaves the graph's own: no pen keeps the
-  plottable colour the rect's cycle gives a new graph, no width the pen's own, no name an unnamed
-  graph, no scatter style a plain line. A pen that is set is used as it is, a plain \c Qt::black
-  one included; \c Qt::NoPen draws the markers of \a scatterStyle only.
+  How QCPAxisRect::line() styles the graph it makes, and which axes it uses: the graph setters a
+  one-call line needs, and its two axes. Each field is named after the setter it feeds, so a
+  designated initialiser list reads as the setters it replaces. A field left at its default leaves
+  the graph's own: no pen keeps the plottable colour the rect's cycle gives a new graph, no width
+  the pen's own, no name an unnamed graph, no scatter style a plain line. A pen that is set is used
+  as it is, a plain \c Qt::black one included; \c Qt::NoPen draws the markers of \a scatterStyle
+  only.
 */
 struct QCPLineOptions
 {
@@ -105,6 +106,10 @@ struct QCPLineOptions
     std::optional<QCP::PixelLength> width = std::nullopt;
     QString name = { };
     QCPScatterStyle scatterStyle = { };
+    //! The key axis of the line; empty keeps the rect's bottom axis. Must be one of this rect's axes.
+    QCPHandle<QCPAxis> keyAxis = { };
+    //! The value axis of the line; empty keeps the rect's left axis. Must be one of this rect's axes.
+    QCPHandle<QCPAxis> valueAxis = { };
 };
 
 /*!

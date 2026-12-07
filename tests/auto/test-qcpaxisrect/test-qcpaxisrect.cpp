@@ -2636,6 +2636,33 @@ void TestQCPAxisRect::aLineWithABlackPenDrawsBlack()
   QCOMPARE(black->component(0).pen.width(), 1);
 }
 
+void TestQCPAxisRect::lineOnSecondValueAxis()
+{
+  QCPAxisRect *ar = mPlot->axisRect();
+  const QCPHandle<QCPAxis> right = ar->axis(QCPAxis::atRight);
+  const QCPHandle<QCPGraph> graph = ar->line(std::vector<double> { 0, 1 },
+                                            std::vector<double> { 5, 7 },
+                                            { .valueAxis = right });
+  QVERIFY(graph);
+  QCOMPARE(graph->keyAxis().get(), ar->xAxis().get());
+  QCOMPARE(graph->valueAxis().get(), right.get());
+}
+
+void TestQCPAxisRect::lineOnForeignAxisRefused()
+{
+  QCustomPlot other;
+  const QCPHandle<QCPAxis> foreign = other.axisRect()->axis(QCPAxis::atRight);
+  QCPAxisRect *ar = mPlot->axisRect();
+  gMisuses = 0;
+  const auto previous = qcp::setMisuseHandler(recordMisuse);
+  const QCPHandle<QCPGraph> graph = ar->line(std::vector<double> { 0, 1 },
+                                            std::vector<double> { 0, 1 },
+                                            { .valueAxis = foreign });
+  qcp::setMisuseHandler(previous);
+  QVERIFY2(!graph, "a line on another rect's axis was made");
+  QCOMPARE(gMisuses, 1);
+}
+
 void TestQCPAxisRect::colorMapInOneCall()
 {
     QCPAxisRect *ar = mPlot->axisRect();

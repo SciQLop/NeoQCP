@@ -75,7 +75,7 @@ DOC_SNIPPET(axes_extra_axis, 600, 360)
     };
     for (const auto& [axis, values, color, label] : series)
     {
-        ax->add<QCPGraph>(ax->xAxis(), axis, hour, values).setPen(QPen(color, 2));
+        ax->line(hour, values, { .pen = QPen(color, 2), .valueAxis = axis });
         axis->setLabel(label);
         axis->setLabelColor(color);
         axis->setTickLabelColor(color);

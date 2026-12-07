@@ -55,7 +55,7 @@ Call `setVisible(true)` on the top or right axis to show it.
 `axisRect()->setFrame()` shows all four at once, hides the top and right tick labels, and makes the top and right axes follow the bottom and left ones.
 
 `add<T>()` draws on the rect's bottom and left axes.
-Pass other axes to plot against them, for example `rect->add<QCPGraph>(rect->xAxis(), rect->axis(QCPAxis::atRight), x, y)` for a second y scale on the right.
+Pass other axes to plot against them, for example `rect->line(x, y, { .valueAxis = rect->axis(QCPAxis::atRight) })` for a second y scale on the right.
 {doc}`axes` covers ranges, tickers and log scales.
 
 `customPlot->axisRect()` is the default rect, cell (0, 0).

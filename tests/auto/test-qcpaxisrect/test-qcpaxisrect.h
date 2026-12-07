@@ -22,6 +22,8 @@ private slots:
   void lineWithNoPenDrawsMarkersOnly();
   void aLineWithNoOptionsKeepsTheGraphsOwnColour();
   void aLineWithABlackPenDrawsBlack();
+  void lineOnSecondValueAxis();
+  void lineOnForeignAxisRefused();
   void colorMapInOneCall();
   void colorMapFromColumns();
   void raggedColumnsAreRefused();

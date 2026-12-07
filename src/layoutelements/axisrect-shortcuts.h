@@ -39,10 +39,24 @@ inline qcp::HandleFor<QCPGraph> styled(qcp::HandleFor<QCPGraph> graph, const QCP
         graph->setScatterStyle(options.scatterStyle);
     return graph;
 }
+
+// The axis a line is drawn on: the one its options name, or the rect's default when they name none.
+// isUnset() tells an empty handle from a dead one, so a dead axis still reaches add() and is refused
+// there.
+inline QCPHandle<QCPAxis> keyAxisOf(const QCPAxisRect& rect, const QCPLineOptions& options)
+{
+    return options.keyAxis.isUnset() ? rect.xAxis() : options.keyAxis;
+}
+
+inline QCPHandle<QCPAxis> valueAxisOf(const QCPAxisRect& rect, const QCPLineOptions& options)
+{
+    return options.valueAxis.isUnset() ? rect.yAxis() : options.valueAxis;
+}
 } // namespace qcp::detail
 
 /*!
-  Draws \a values against \a keys on this rect's first bottom and left axes, styled by \a options.
+  Draws \a values against \a keys on the axes \a options names: by default this rect's first bottom
+  and left axes, styled by \a options.
   The data goes into the graph's data constructor, which is setData() without the call: the same
   copy, one expression.
 
@@ -57,7 +71,9 @@ template <QCPNumberRange K, QCPNumbersOnly V>
 qcp::HandleFor<QCPGraph> QCPAxisRect::line(const K& keys, const V& values,
                                           const QCPLineOptions& options)
 {
-    return qcp::detail::styled(add<QCPGraph>(keys, values), options);
+    return qcp::detail::styled(add<QCPGraph>(qcp::detail::keyAxisOf(*this, options),
+                                             qcp::detail::valueAxisOf(*this, options), keys, values),
+                               options);
 }
 
 /*!
@@ -68,7 +84,9 @@ template <QCPNumberRange K, QCPColumns C>
 qcp::HandleFor<QCPGraph> QCPAxisRect::line(const K& keys, const C& columns,
                                           const QCPLineOptions& options)
 {
-    return qcp::detail::styled(add<QCPGraph>(keys, columns), options);
+    return qcp::detail::styled(add<QCPGraph>(qcp::detail::keyAxisOf(*this, options),
+                                             qcp::detail::valueAxisOf(*this, options), keys, columns),
+                               options);
 }
 
 inline std::optional<QCPAxisRect::FillFrame>
