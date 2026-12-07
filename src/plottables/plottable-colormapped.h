@@ -18,6 +18,10 @@ class QCP_LIB_DECL QCPColorMapped : public QCPPlottable
     /// \endcond
 
 public:
+    // Re-declared pure virtual (semantics unchanged): the Python bindings stub it via a
+    // type-system removal, which can only match a declaration in this class's own scope.
+    virtual void draw(QCPDrawContext& context) const override = 0;
+
     explicit QCPColorMapped(bool transparentNan = false,
                             QCP::Capabilities required = QCP::capRectangular
                                 | QCP::capStraightKey | QCP::capColourScale);

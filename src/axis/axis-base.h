@@ -104,6 +104,11 @@ class QCP_LIB_DECL QCPAxisBase : public QCPLayerable
     /// \endcond
 
 public:
+    // Re-declared pure virtuals (semantics unchanged): the Python bindings stub them via
+    // type-system removals, which can only match declarations in this class's own scope.
+    virtual void applyDefaultAntialiasingHint(QCPPainter* painter) const override = 0;
+    virtual void draw(QCPPainter* painter) override = 0;
+
     //! An axis is one of the parts the plot hands out.
     [[nodiscard]] bool isAPlotPart() const override { return true; }
     /*!

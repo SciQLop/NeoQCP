@@ -10,26 +10,251 @@
     <primitive-type name="std::size_t"/>
     <primitive-type name="long"/>
 
-    <!-- Intermediate NeoQCP base classes: known to shiboken so it can set up
-         inheritance for the bound classes, but not bound themselves (Task 1's slice
-         is the four classes above plus the QCP namespace's enums). -->
-    <rejection class="QCPTeardown"/>
-    <rejection class="QCPDrawable"/>
-    <rejection class="QCPLayerable"/>
-    <rejection class="QCPLayoutElement"/>
-    <rejection class="QCPArea"/>
-    <rejection class="QCPAxisBase"/>
-    <rejection class="QCPPlottable"/>
-    <rejection class="QCPColorMapped"/>
-    <rejection class="QCPLine"/>
-    <rejection class="QCPPlottableInterface1D"/>
+    <!-- QCPRange: a value with lower/upper (range(), setRange()). -->
+    <value-type name="QCPRange"/>
 
-    <object-type name="QCustomPlot" parent-management="yes"/>
-    <object-type name="QCPAxisRect" parent-management="yes"/>
-    <object-type name="QCPAxis" parent-management="yes"/>
-    <object-type name="QCPGraph" parent-management="yes"/>
+    <!-- QCPScatterStyle: declared for completeness; line()'s scatterStyle keyword is
+          not supported yet (a bare value type has no settable fields). -->
+    <value-type name="QCPScatterStyle"/>
+
+    <!-- Global enum class (QCustomPlot::hitsAt); no Q_ENUM, so the kind is explicit. -->
+    <enum-type name="QCPHitAction" python-type="IntEnum"/>
+
+    <!-- Opaque drawing types, declared as primitives mapped to a raw PyObject (the SciQLop
+         idiom). They exist so that the pure virtuals using them are translatable and
+         re-enter the code model; only then do the remove="all" entries below match and
+         shiboken emits a stub implementation in the wrapper, keeping the wrapper concrete
+         so the generated constructor compiles. Every non-pure use is removed as well, so
+         no PyObject-cast conversion is ever generated. -->
+    <primitive-type name="QCPDrawContext" target-lang-api-name="PyObject"/>
+    <primitive-type name="QCPPainter" target-lang-api-name="PyObject"/>
+    <primitive-type name="QCPDataSelection" target-lang-api-name="PyObject"/>
+
+    <!-- QCPHandle<T>: non-owning handle, the QObject parent owns the pointee. Explicit
+         instantiations: each gets a wrapper file, which src_list.py predicts from this list. -->
+    <smart-pointer-type name="QCPHandle" type="value-handle" getter="get"
+        instantiations="QCPAxis,QCPGraph,QCPLayer,QCustomPlot"/>
+    <!-- Base-class handles (QCPAxisBase, QCPLayerable, QCPPlottable, QCPLayoutElement) are not
+         instantiated: shiboken makes each derived handle look up its base handle's converter at
+         import, and the base is created later, so the lookup returns null and the import segfaults. -->
+
+    <!-- NeoQCP base classes, bound (Task 2): the derived classes keep their inherited
+         API and isinstance(x, <base>) works. The plain (non-QObject) bases carry no
+         parent-management. QCPDrawable and QCPArea are not declared here: shiboken then
+         reports "Base class ... not found in the type system for setting up inheritance"
+         (see the findings file), and the derived classes bind without them. -->
+    <object-type name="QCPTeardown"/>
+    <object-type name="QCPLayer" parent-management="yes"/>
+    <object-type name="QCPLayerable" parent-management="yes" force-abstract="yes">
+        <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
+        <modify-function signature="draw(QCPPainter*)" remove="all"/>
+    </object-type>
+    <object-type name="QCPLayoutElement" parent-management="yes" force-abstract="yes"/>
+    <object-type name="QCPAxisBase" parent-management="yes" force-abstract="yes">
+        <enum-type name="SelectablePart" flags="SelectableParts"/>
+        <!-- draw/applyDefaultAntialiasingHint are pure virtuals inherited from QCPLayerable,
+             re-declared as pure in axis-base.h (meaning-neutral) so the removals below match
+             and shiboken emits stub implementations in the wrapper, keeping it concrete. -->
+        <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
+        <modify-function signature="draw(QCPPainter*)" remove="all"/>
+    </object-type>
+    <object-type name="QCPPlottable" parent-management="yes" force-abstract="yes">
+        <!-- draw is the pure virtual: the removal makes shiboken emit the wrapper stub. -->
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <!-- Non-pure users of the opaque types: removed so they never generate
+             PyObject-cast conversions. -->
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="drawDecoration(QCPPainter*,QCPDataSelection)" remove="all"/>
+        <modify-function signature="selection()const" remove="all"/>
+        <modify-function signature="setSelection(QCPDataSelection)" remove="all"/>
+        <modify-function signature="assignSelection(QCPDataSelection)" remove="all"/>
+    </object-type>
+    <!-- QCPColorMapped/QCPLine inherit QCPPlottable::draw, which is not in their own
+         code model: the add-function adds the override stub to each wrapper. -->
+    <!-- QCPColorMapped/QCPLine: draw is the pure virtual inherited from QCPPlottable,
+         re-declared as pure in the headers (meaning-neutral) so the removal matches and
+         shiboken emits a stub implementation in the wrapper, keeping it concrete. -->
+    <object-type name="QCPColorMapped" parent-management="yes" force-abstract="yes">
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+    </object-type>
+    <object-type name="QCPLine" parent-management="yes" force-abstract="yes">
+        <!-- legendComponents() returns QList<int>: its opaque container type is created at import and
+             fails (SbkType_FromSpec returns null, segfault), so the method is removed. Not Task 2 scope. -->
+        <modify-function signature="legendComponents()const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+    </object-type>
+    <object-type name="QCPPlottableInterface1D" force-abstract="yes">
+        <modify-function signature="selectTestRect(const QRectF&amp;, bool)const" remove="all"/>
+    </object-type>
+
+    <!-- Handles (qcp::HandleFor<T>, i.e. T::OpsFor<T>) cross as the plain T* wrapper: one
+         conversion per handle type, so a function returning one needs no add-function. The
+         conversion goes through the handle's implicit get(); C++ keeps ownership, and a null
+         handle becomes None. -->
+    <primitive-type name="QCPAxisRectOps&lt;QCPAxisRect&gt;" target-lang-api-name="PyObject">
+        <conversion-rule>
+            <native-to-target>
+                QCPAxisRect* object = %in.get();
+                return %CONVERTTOPYTHON[QCPAxisRect*](object);
+            </native-to-target>
+        </conversion-rule>
+    </primitive-type>
+    <primitive-type name="QCPAxisOps&lt;QCPAxis&gt;" target-lang-api-name="PyObject">
+        <conversion-rule>
+            <native-to-target>
+                QCPAxis* object = %in.get();
+                return %CONVERTTOPYTHON[QCPAxis*](object);
+            </native-to-target>
+        </conversion-rule>
+    </primitive-type>
+    <primitive-type name="QCPGraphOps&lt;QCPGraph&gt;" target-lang-api-name="PyObject">
+        <conversion-rule>
+            <native-to-target>
+                QCPGraph* object = %in.get();
+                return %CONVERTTOPYTHON[QCPGraph*](object);
+            </native-to-target>
+        </conversion-rule>
+    </primitive-type>
+
+    <object-type name="QCustomPlot" parent-management="yes">
+        <!-- axisRect() returns a handle: an add-function returns the object (and keeps the plot alive
+             while the returned rect lives, so NeoQCP.QCustomPlot().axisRect() stays valid). The
+             native overloads are removed, since the handle conversion cannot express that link. -->
+        <modify-function signature="axisRect(int)const" remove="all"/>
+        <modify-function signature="axisRect(int,int)const" remove="all"/>
+        <add-function signature="axisRect(int@index@ = 0)const" return-type="QCPAxisRect*">
+            <inject-code class="target" position="beginning">
+                QCPAxisRect* result = %CPPSELF->axisRect(%1);
+                %PYARG_0 = %CONVERTTOPYTHON[QCPAxisRect*](result);
+                Shiboken::Object::keepReference(reinterpret_cast&lt;SbkObject *&gt;(%PYARG_0), "owner", self);
+            </inject-code>
+        </add-function>
+        <add-function signature="axisRect(int@row@, int@column@)const" return-type="QCPAxisRect*">
+            <inject-code class="target" position="beginning">
+                QCPAxisRect* result = %CPPSELF->axisRect(%1, %2);
+                %PYARG_0 = %CONVERTTOPYTHON[QCPAxisRect*](result);
+                Shiboken::Object::keepReference(reinterpret_cast&lt;SbkObject *&gt;(%PYARG_0), "owner", self);
+            </inject-code>
+        </add-function>
+        <!-- setAxisRectGrid's options struct becomes keyword arguments (ruling 6). -->
+        <add-function signature="setAxisRectGrid(int@rows@, int@columns@, bool@shareX@ = false, bool@shareY@ = false, QList&lt;double&gt;@rowStretch@ = QList&lt;double&gt;(), QList&lt;double&gt;@columnStretch@ = QList&lt;double&gt;())" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCPAxisRectGridOptions options;
+                options.shareX = %3;
+                options.shareY = %4;
+                options.rowStretch = %5;
+                options.columnStretch = %6;
+                %CPPSELF->setAxisRectGrid(%1, %2, options);
+            </inject-code>
+        </add-function>
+    </object-type>
+
+    <object-type name="QCPAxisRect" parent-management="yes">
+        <modify-function signature="xAxis()const" remove="all"/>
+        <modify-function signature="yAxis()const" remove="all"/>
+        <add-function signature="xAxis()const" return-type="QCPAxis*">
+            <inject-code class="target" position="beginning">
+                QCPAxis* result = %CPPSELF->xAxis();
+                %PYARG_0 = %CONVERTTOPYTHON[QCPAxis*](result);
+                Shiboken::Object::keepReference(reinterpret_cast&lt;SbkObject *&gt;(%PYARG_0), "owner", self);
+            </inject-code>
+        </add-function>
+        <add-function signature="yAxis()const" return-type="QCPAxis*">
+            <inject-code class="target" position="beginning">
+                QCPAxis* result = %CPPSELF->yAxis();
+                %PYARG_0 = %CONVERTTOPYTHON[QCPAxis*](result);
+                Shiboken::Object::keepReference(reinterpret_cast&lt;SbkObject *&gt;(%PYARG_0), "owner", self);
+            </inject-code>
+        </add-function>
+        <!-- The C++ line() is a concept-constrained template: shiboken cannot see it, so this
+             add-function calls it. The template's definition lives in axisrect-shortcuts.h,
+             which the wrapper must include itself. pen is a pointer so None means "no pen";
+             width is a pixel count, a negative value meaning "the default width". -->
+        <inject-code class="native" position="beginning">#include &lt;qcustomplot.h&gt;
+
+// Reads a Python sequence of numbers into \a out. A buffer whose ndim is not 1 is a ValueError;
+// an element that is not a number is a TypeError. Raised here, not by shiboken's conversion,
+// so the message is ours rather than a signature-evaluation NameError.
+static bool neoqcpNumbersFrom(PyObject *sequence, QList&lt;double&gt; &amp;out, const char *name)
+{
+    if (PyObject *ndim = PyObject_GetAttrString(sequence, "ndim")) {
+        const long dimensions = PyLong_AsLong(ndim);
+        Py_DECREF(ndim);
+        if (dimensions != 1) {
+            PyErr_Format(PyExc_ValueError, "%s must be 1-dimensional", name);
+            return false;
+        }
+    } else {
+        PyErr_Clear();
+    }
+    Shiboken::AutoDecRef iterator(PyObject_GetIter(sequence));
+    if (iterator.isNull())
+        return false;
+    while (PyObject *item = PyIter_Next(iterator.object())) {
+        Shiboken::AutoDecRef element(item);
+        const double value = PyFloat_AsDouble(item);
+        if (value == -1.0 &amp;&amp; PyErr_Occurred()) {
+            PyErr_Format(PyExc_TypeError, "%s must contain numbers, got %s", name, Py_TYPE(item)-&gt;tp_name);
+            return false;
+        }
+        out.append(value);
+    }
+    return !PyErr_Occurred();
+}
+</inject-code>
+        <add-function signature="line(PyObject@keys@, PyObject@values@, QPen*@pen@ = nullptr, double@width@ = -1, QString@name@ = QString())" return-type="QCPGraph*">
+            <inject-code class="target" position="beginning">
+                QList&lt;double&gt; keys;
+                QList&lt;double&gt; values;
+                if (!neoqcpNumbersFrom(%1, keys, "keys") || !neoqcpNumbersFrom(%2, values, "values"))
+                    return nullptr;
+                if (keys.size() != values.size()) {
+                    PyErr_SetString(PyExc_ValueError, "keys and values must have equal length");
+                    return nullptr;
+                }
+                QCPLineOptions options;
+                if (%3)
+                    options.pen = *%3;
+                if (%4 >= 0)
+                    options.width = QCP::PixelLength{%4};
+                options.name = %5;
+                QCPGraph* graph = %CPPSELF->line(keys, values, options);
+                %PYARG_0 = %CONVERTTOPYTHON[QCPGraph*](graph);
+                Shiboken::Object::keepReference(reinterpret_cast&lt;SbkObject *&gt;(%PYARG_0), "owner", self);
+            </inject-code>
+        </add-function>
+    </object-type>
+
+    <object-type name="QCPAxis" parent-management="yes">
+        <enum-type name="AxisType" flags="AxisTypes"/>
+        <enum-type name="LabelSide"/>
+        <!-- Non-pure users of the opaque types: removed so they never generate
+             PyObject-cast conversions. -->
+        <modify-function signature="drawGridLines(QCPPainter*)const" remove="all"/>
+        <modify-function signature="drawSubGridLines(QCPPainter*)const" remove="all"/>
+        <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
+        <modify-function signature="draw(QCPPainter*)" remove="all"/>
+    </object-type>
+    <object-type name="QCPGraph" parent-management="yes">
+        <!-- Non-pure users of the opaque types: removed so they never generate
+             PyObject-cast conversions. -->
+        <modify-function signature="componentSelection(int)const" remove="all"/>
+        <modify-function signature="setComponentSelection(int, QCPDataSelection)" remove="all"/>
+        <modify-function signature="selectTestRect(QRectF, bool)const" remove="all"/>
+        <modify-function signature="drawComponentLegendIcon(QCPPainter*, int, QLineF)const" remove="all"/>
+        <modify-function signature="drawEmptyLegendIcon(QCPPainter*, QLineF)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="drawInDataSpace(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="recordSelectionDecoration(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="componentHits(QVariant)const" remove="all"/>
+        <modify-function signature="assignSelection(QCPDataSelection)" remove="all"/>
+    </object-type>
 
     <namespace-type name="QCP">
+        <!-- QCP::PixelLength: a value with px (colorScaleGap, line's width). Nested:
+             shiboken 6.12 rejects '::' in type names. -->
+        <value-type name="PixelLength"/>
         <enum-type name="ResolutionUnit" python-type="IntEnum"/>
         <enum-type name="ExportPen" python-type="IntEnum"/>
         <enum-type name="SignDomain" python-type="IntEnum"/>

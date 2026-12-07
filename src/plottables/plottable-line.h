@@ -25,6 +25,10 @@ class QCP_LIB_DECL QCPLine : public QCPColorMapped
     Q_PROPERTY(int scatterSkip READ scatterSkip WRITE setScatterSkip NOTIFY scatterSkipChanged)
     /// \endcond
 public:
+    // Re-declared pure virtual (semantics unchanged): the Python bindings stub it via a
+    // type-system removal, which can only match a declaration in this class's own scope.
+    virtual void draw(QCPDrawContext& context) const override = 0;
+
     enum LineStyle { lsNone, lsLine, lsStepLeft, lsStepRight, lsStepCenter, lsImpulse };
     Q_ENUM(LineStyle)
 

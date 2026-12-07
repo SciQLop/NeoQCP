@@ -19,14 +19,17 @@ build_system = args.build_system
 
 
 def fix_name(name):
-    return name.replace('<','_').replace('>','_')
+    # shiboken turns '::' (and template brackets) into '_' in wrapper file names
+    return name.replace('::','_').replace('<','_').replace('>','_')
 
 def find_all_objects(node, found=None):
     found = found or []
     found += list(map(lambda t:fix_name(t.attrib['name']), filter(lambda n: n.get('generate','yes') == 'yes' , node.findall('object-type')+node.findall('value-type')+node.findall('interface-type'))))
+    # Only smart pointers with explicit instantiations get a wrapper file; without that
+    # attribute split(',') yields one empty name and a phantom output.
     smart_ptrs = node.findall('smart-pointer-type')
     for sp in smart_ptrs:
-        classes = sp.attrib.get('instantiations', '').split(',')
+        classes = [c for c in sp.attrib.get('instantiations', '').split(',') if c.strip()]
         for c in classes:
             c = c.split('=')[0].strip()
             found.append(f"{sp.attrib['name']}_{c}")
@@ -39,7 +42,11 @@ def find_all_objects(node, found=None):
 
 def get_cpp_files_gen(include_package=True):
     with open(bindings,'r') as f:
-        clean = '\n'.join(only_xml.findall(f.read()))
+        # Strip comments first: the scrub below keeps only tag lines, and a comment
+        # containing angle brackets (e.g. "HandleFor<T>") would be truncated at its
+        # first '>' and left unterminated, which breaks the XML parse.
+        text = re.sub('<!--.*?-->', '', f.read(), flags=re.DOTALL)
+        clean = '\n'.join(only_xml.findall(text))
         xml=Et.fromstring(clean)
         types = find_all_objects(xml)
         package = xml.attrib['package']
