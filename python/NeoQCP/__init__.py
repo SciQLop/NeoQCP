@@ -1,3 +1,4 @@
+import contextlib
 import sys
 
 import PySide6.QtGui
@@ -5,8 +6,34 @@ import PySide6.QtWidgets
 import PySide6.QtPrintSupport
 import PySide6.QtSvg
 
-from . import NeoQCPBindings
-from .NeoQCPBindings import *
+
+@contextlib.contextmanager
+def _no_pyside_features_while_importing():
+    """PySide picks a feature set (true_property, snake_case) from the calling frame's module. The
+    bindings' init runs in importlib's frames, which reuse the user's true_property once a
+    QApplication exists. Building that set during our init (likely from the lazy PySide class
+    loading in the bindings) asks for our method signatures before they are registered and aborts
+    Python ("failed to create a new feature set"). Pinning importlib's frames to none avoids it."""
+    table = getattr(sys.modules.get("__feature__"), "pyside_feature_dict", None)
+    if table is None:
+        yield
+        return
+    frames = ("importlib._bootstrap", "importlib._bootstrap_external")
+    saved = {name: table.get(name) for name in frames}
+    table.update(dict.fromkeys(frames, 0))
+    try:
+        yield
+    finally:
+        for name, value in saved.items():
+            if value is None:
+                table.pop(name, None)
+            else:
+                table[name] = value
+
+
+with _no_pyside_features_while_importing():
+    from . import NeoQCPBindings
+    from .NeoQCPBindings import *
 
 # `import NeoQCPBindings` works too, as with PySide6's own modules.
 sys.modules["NeoQCPBindings"] = NeoQCPBindings
