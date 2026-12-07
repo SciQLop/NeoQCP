@@ -294,3 +294,75 @@ mjb_rejected_enums.log, "Not in type system":
 - **Harmless clang diagnostics** during generation: `draw` overrides without `override`
   (item.h:370, plottable.h:238); `QCborStreamReader::StringResult<...>` template base not
   known (Qt internal).
+
+## Task 2: shared-x runs from Python
+
+### Base classes un-rejected
+
+`QCPTeardown`, `QCPLayer`, `QCPLayerable`, `QCPLayoutElement`, `QCPAxisBase`, `QCPPlottable`,
+`QCPColorMapped`, `QCPLine`, `QCPPlottableInterface1D` are object-types now; their inherited API
+binds and `isinstance(x, <base>)` works. Each one drops the members that need the opaque drawing
+types (`QCPDrawContext`, `QCPPainter`, `QCPDataSelection`) with `remove="all"`.
+
+Not bound. Shiboken's exact message (from the build log):
+
+- `QCPDrawable`: "Base class 'QCPDrawable' of class 'QCPPlottable' not found in the type system for
+  setting up inheritance." Its `drawnDataRange()` returns `std::optional<QCPDataBox>`; no conversion
+  rule for `std::optional` exists in shiboken 6.12.
+- `QCPArea`: "Base class 'QCPArea' of class 'QCPAxisRect' not found in the type system for setting up
+  inheritance."
+
+### Handles cross as the plain object
+
+`qcp::HandleFor<T>` returns (`QCPAxisRectOps<QCPAxisRect>`, `QCPAxisOps<QCPAxis>`,
+`QCPGraphOps<QCPGraph>`) have one conversion rule each, in `typesystem.xml`. The rule is
+`%CONVERTTOPYTHON[T*](%in.get())`.
+
+Those rules cannot serve `axisRect`, `xAxis`, `yAxis` or `line`, for two reasons:
+
+1. The generated signature text names the handle type (`->QCPAxisRectOps<QCPAxisRect>`), which
+   Python cannot evaluate. Every bad-argument call then fails with a NameError instead of a
+   TypeError. So those four are add-functions that return `QCPAxisRect*`, `QCPAxis*` or `QCPGraph*`.
+2. A conversion cannot keep the plot alive. `NeoQCP.QCustomPlot().axisRect()` needs the rect to hold
+   its plot. `<parent action="add">` made the plot own the rect and the rect died with the plot.
+   `<reference-count action="add" index="this"/>` did nothing. The add-functions now call
+   `Shiboken::Object::keepReference(rect, "owner", self)` explicitly.
+
+### Import crashes found on the way
+
+1. Base-class handle instantiations: shiboken makes a derived handle (`QCPHandle<QCPGraph>`) look up
+   its base's converter (`QCPHandle<QCPPlottable>`) in its init. The base is created later, so the
+   lookup returns null and the import segfaults (`init_QCPHandle_QCPGraph`, a `getConverter` null).
+   The base-class instantiations (`QCPAxisBase`, `QCPLayerable`, `QCPPlottable`, `QCPLayoutElement`)
+   were removed. Functions that need them are dropped.
+2. `QCPLine::legendComponents()` returns `QList<int>`. Its opaque container type is created at
+   import, `SbkType_FromSpec` returns null, and `createQIntListType` dereferences it (segfault in
+   `exec_NeoQCPBindings`). The method is removed. The root cause is not diagnosed.
+
+Debugging aid: a 20-line `LD_PRELOAD` helper that calls `backtrace_symbols_fd` from a SIGSEGV
+handler, then `nm -n`/`objdump -d` on the faulting offset, found both sites. gdb cannot attach in the
+Coder container (ptrace is not permitted).
+
+### Keyword arguments
+
+`setAxisRectGrid(rows, columns, shareX, shareY, rowStretch, columnStretch)` and
+`line(keys, values, pen, width, name)` are add-functions with `@name@` keywords and C++ defaults.
+Shiboken's own argument conversion cannot produce the TypeError/ValueError the tests need for
+`keys`/`values`, so both take `PyObject`. A native helper, `neoqcpNumbersFrom`, checks `ndim` and
+each element and raises. `pen` is `QPen*` (None is nullptr). `width` is a double, and a negative value
+means the default width. That is a deviation from the brief's `float | None`: shiboken has no None
+conversion for `double`.
+
+`scatterStyle` is not bound. The `QCPScatterStyle` value-type has no settable fields yet.
+
+### C++ header changes (meaning-neutral)
+
+Each one re-declares a pure virtual so the type-system `remove="all"` lines match a declaration in
+the class's own scope. Shiboken emits the stub only then.
+
+- `src/axis/axis-base.h`: `applyDefaultAntialiasingHint(QCPPainter*) const override = 0` and
+  `draw(QCPPainter*) override = 0`, both inherited pure from `QCPLayerable`.
+- `src/plottables/plottable-colormapped.h` and `plottable-line.h`:
+  `draw(QCPDrawContext&) const override = 0`, inherited pure from `QCPPlottable`.
+
+None of the three classes has a definition of the re-declared method, so each stays abstract as before.
