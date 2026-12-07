@@ -74,7 +74,8 @@ def test_a_new_rect_at_a_freed_address_is_usable(qapp):
             break
         plot.setAxisRectGrid(1, 1)
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-    assert shiboken6.getCppPointer(rect)[0] == address
+    else:
+        pytest.skip("the allocator never reused the freed rect's address (seen on macOS)")
     assert rect.xAxis() is not None
     del lower
     gc.collect()

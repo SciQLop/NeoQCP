@@ -21,6 +21,10 @@ force_include_pysidesignal = meson.get_compiler('cpp').get_argument_syntax() == 
     ? ['/FIpysidesignal.h'] \
     : ['-include', 'pysidesignal.h']
 
+# The Python and PySide headers include windows.h, whose min/max macros break every
+# std::min(...) / std::max(...) in the NeoQCP headers.
+windows_no_minmax = host_machine.system() == 'windows' ? ['-DNOMINMAX'] : []
+
 neoqcp_bindings = python3.extension_module('NeoQCPBindings',
     shiboken_generator_out,
     dependencies: [python3_dep, shiboken_dep, qtdeps, NeoQCP_dep],
@@ -36,7 +40,7 @@ neoqcp_bindings = python3.extension_module('NeoQCPBindings',
     # shiboken calls PySide::Signal::registerSignals in every wrapper of a QObject-derived
     # class but emits '#include <pysidesignal.h>' in only one of them, so force-include it
     # per TU (the header guard makes the duplication harmless).
-    cpp_args: force_include_pysidesignal,
+    cpp_args: force_include_pysidesignal + windows_no_minmax,
     # extra_files track the generator script (and __init__.py) so the module
     # relinks when they change; they are not themselves copied (that is the
     # configure_file above and, for the wheel, install_sources).
