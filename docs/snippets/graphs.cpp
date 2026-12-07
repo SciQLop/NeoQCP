@@ -336,7 +336,7 @@ DOC_SNIPPET(graphs_error_bars, 600, 300)
         .setData(std::move(x), std::move(columns))
         .setComponentNames({ "measured", "lower", "upper" })
         .setComponentLineStyle(0, QCPGraph::lsNone);
-    measured->component(0).scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, 6);
+    measured->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, 6));
     measured->setComponentErrorBars(0, 1, 2);   // also takes "lower" and "upper" out of the legend
     measured->setComponentVisible(1, false);     // draw the bounds as bars only, not as lines
     measured->setComponentVisible(2, false);

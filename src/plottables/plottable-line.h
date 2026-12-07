@@ -39,7 +39,7 @@ public:
 
     // Components
     [[nodiscard]] int componentCount() const;
-    [[nodiscard]] QCPGraphComponent& component(int index);
+    //! Reads one component. Change it through the setComponent<Field>() setters: they redraw.
     [[nodiscard]] const QCPGraphComponent& component(int index) const;
     //! Shows or hides one component and repaints the layer. Setting `component(i).visible`
     //! directly is not observed: a layer that translates after a pan would keep the old
@@ -49,6 +49,9 @@ public:
     //! and counts for auto-scale.
     void setComponentInLegend(int index, bool inLegend);
     [[nodiscard]] QVector<int> legendComponents() const;
+    void setComponentName(int index, const QString& name);
+    void setComponentPen(int index, const QPen& pen);
+    void setComponentSelectedPen(int index, const QPen& pen);
     void setComponentNames(const QStringList& names);
     void setComponentColors(const QList<QColor>& colors);
     void setComponentPens(const QList<QPen>& pens);
@@ -180,7 +183,6 @@ struct QCPGraphComponent {
 };
 
 inline int QCPLine::componentCount() const { return mComponents.size(); }
-inline QCPGraphComponent& QCPLine::component(int index) { return mComponents[index]; }
 inline const QCPGraphComponent& QCPLine::component(int index) const
 {
     return mComponents[index];

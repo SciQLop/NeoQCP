@@ -213,6 +213,8 @@ private slots:
     void renderZoomRepaintsWhenAnotherBufferIsDirty();
     void renderSetRangeRepaintsWhenAnotherBufferIsDirty();
     void componentVisibilityToggleForcesLayerRepaint();
+    void componentIsReadOnly();
+    void setComponentPenRedraws();
     void componentShownAfterARebuildIsDrawnAgain();
 
     // Line style is per component, like the marker

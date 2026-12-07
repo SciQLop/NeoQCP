@@ -56,15 +56,37 @@ QPen QCPLine::defaultSelectedPen(const QPen& pen)
 
 // --- Component API ---
 
-void QCPLine::setComponentNames(const QStringList& names)
+void QCPLine::setComponentName(int index, const QString& name)
 {
-    int n = qMin(names.size(), mComponents.size());
-    if (std::equal(names.cbegin(), names.cbegin() + n, mComponents.cbegin(),
-                   [](const QString& name, const auto& c) { return c.name == name; }))
+    if (index < 0 || index >= mComponents.size() || mComponents[index].name == name)
         return;
     update();
-    for (int i = 0; i < n; ++i)
-        mComponents[i].name = names[i];
+    mComponents[index].name = name;
+}
+
+void QCPLine::setComponentPen(int index, const QPen& pen)
+{
+    if (index < 0 || index >= mComponents.size() || mComponents[index].pen == pen)
+        return;
+    update();
+    auto& c = mComponents[index];
+    c.pen = pen;
+    c.selectedPen = defaultSelectedPen(pen);
+    c.themed = false; // a pen named here is the component's own
+}
+
+void QCPLine::setComponentSelectedPen(int index, const QPen& pen)
+{
+    if (index < 0 || index >= mComponents.size() || mComponents[index].selectedPen == pen)
+        return;
+    update();
+    mComponents[index].selectedPen = pen;
+}
+
+void QCPLine::setComponentNames(const QStringList& names)
+{
+    for (int i = 0; i < names.size(); ++i)
+        setComponentName(i, names[i]);
 }
 
 void QCPLine::setComponentColors(const QList<QColor>& colors)
@@ -90,16 +112,8 @@ QCPScatterStyle QCPLine::scatterStyle() const
 
 void QCPLine::setComponentPens(const QList<QPen>& pens)
 {
-    int n = qMin(pens.size(), mComponents.size());
-    if (std::equal(pens.cbegin(), pens.cbegin() + n, mComponents.cbegin(),
-                   [](const QPen& pen, const auto& c) { return c.pen == pen; }))
-        return;
-    update();
-    for (int i = 0; i < n; ++i) {
-        mComponents[i].pen = pens[i];
-        mComponents[i].selectedPen = defaultSelectedPen(pens[i]);
-        mComponents[i].themed = false;
-    }
+    for (int i = 0; i < pens.size(); ++i)
+        setComponentPen(i, pens[i]);
 }
 
 // The early return compares every component, not mPen alone: the components can have been given

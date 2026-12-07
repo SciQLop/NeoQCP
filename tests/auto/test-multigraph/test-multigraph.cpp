@@ -10,6 +10,9 @@
 #include "misuse.h"
 #include "qcustomplot.h"
 #include <painting/draw-commands.h>
+#include <concepts>
+#include <type_traits>
+#include <utility>
 #include <QtWidgets/qtestsupport_widgets.h> // QTest::qWaitForWindowExposed
 #include <algorithm>
 #include <cmath>
@@ -1326,7 +1329,7 @@ void TestMultiGraph::legendIconDrawsScatterMarkers()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0}, std::vector<std::vector<double>>{{10.0, 20.0}});
     mg->setComponentLineStyle(0, QCPGraph::lsNone);
-    mg->component(0).scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::black, Qt::black, 6);
+    mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::black, Qt::black, 6));
     QImage icon(40, 20, QImage::Format_ARGB32);
     icon.fill(Qt::white);
     {
@@ -1437,7 +1440,7 @@ void TestMultiGraph::renderHiddenComponent()
     auto* mg = mPlot->add<QCPGraph>().get();
     mg->setData(std::vector<double>{1.0, 2.0, 3.0},
                 std::vector<std::vector<double>>{{10.0, 20.0, 30.0}, {-1.0, -2.0, -3.0}});
-    mg->component(1).visible = false;
+    mg->setComponentVisible(1, false);
     mPlot->xAxis->setRange(0, 4);
     mPlot->yAxis->setRange(-5, 35);
     mPlot->replot(); // Should not crash, should only draw component 0
@@ -1569,6 +1572,39 @@ void TestMultiGraph::componentVisibilityToggleForcesLayerRepaint()
     mPlot->xAxis->setRange(100, 1100);
     mg->setComponentVisible(1, true);
     QVERIFY2(!mainLayer->canSkipRepaintForTranslation(), "showing a component must repaint");
+}
+
+namespace
+{
+// Writing a component's field through component(i) must not compile outside the line.
+template <class T>
+concept CanWriteComponentPen = requires(T& line) { line.component(0).pen = QPen(); };
+}
+
+void TestMultiGraph::componentIsReadOnly()
+{
+    static_assert(std::is_same_v<decltype(std::declval<QCPGraph&>().component(0)),
+                                 const QCPGraphComponent&>,
+                  "component(i) on a non-const line must give a const reference");
+    static_assert(!CanWriteComponentPen<QCPGraph>, "component(i) must be read-only");
+}
+
+void TestMultiGraph::setComponentPenRedraws()
+{
+    auto* mg = rampGraph(mPlot, 1000, 3);
+    mPlot->xAxis->setRange(0, 1000);
+    mPlot->yAxis->setRange(-1.5, 1.5);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 5000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+
+    QCPLayer* mainLayer = mPlot->layer("main");
+    QVERIFY(mainLayer);
+    mPlot->xAxis->setRange(50, 1050);
+    QVERIFY(mainLayer->canSkipRepaintForTranslation());
+    mg->setComponentPen(1, QPen(Qt::red, 2));
+    QVERIFY2(!mainLayer->canSkipRepaintForTranslation(), "a component's pen must repaint");
+    QCOMPARE(mg->component(1).pen, QPen(Qt::red, 2));
 }
 
 void TestMultiGraph::zoomedOutLinesAreThinnedToThePixelWidth_data()
@@ -2507,8 +2543,7 @@ void TestMultiGraph::errorBandBoundsBelowZeroOnALogAxisAreClampedLikeABaseline()
 void TestMultiGraph::selectedErrorBarsUseTheSelectedPen()
 {
     auto* mg = errorBarGraph(mPlot, 5, 1.0);
-    auto& comp = mg->component(0);
-    comp.selectedPen = QPen(Qt::blue, 2);
+    mg->setComponentSelectedPen(0, QPen(Qt::blue, 2));
     mg->setComponentSelection(0, QCPDataSelection(QCPDataRange(0, 5)));
     mPlot->xAxis->setRange(-0.5, 4.5);
     mPlot->yAxis->setRange(0, 10);
@@ -4271,7 +4306,7 @@ QCPGraph* selectableLines(QCustomPlot* plot)
     auto* mg = redAndBlueHorizontalLines(plot);
     mg->setSelectable(QCP::stDataRange);
     for (int i = 0; i < mg->componentCount(); ++i)
-        mg->component(i).selectedPen = QPen(Qt::green, 5);
+        mg->setComponentSelectedPen(i, QPen(Qt::green, 5));
     return mg;
 }
 
@@ -4448,7 +4483,7 @@ QCPGraph* oneRedLine(QCustomPlot* plot, std::optional<QCP::SelectionType> type =
     auto* mg = plot->add<QCPGraph>().get();
     mg->setData(std::vector<double> { 0, 1, 2, 3, 4 }, std::vector<double> { 1, 1, 1, 1, 1 });
     mg->setComponentPens({ QPen(Qt::red, 5) });
-    mg->component(0).selectedPen = QPen(Qt::green, 5);
+    mg->setComponentSelectedPen(0, QPen(Qt::green, 5));
     if (type)
         mg->setSelectable(*type);
     plot->xAxis->setRange(0, 4);

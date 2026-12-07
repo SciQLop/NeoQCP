@@ -329,7 +329,7 @@ A graph with one column has one row, which shows the graph's name.
 - `viewRowMajorData(keys, values, columns, stride)` views a C-order 2D array, like a NumPy array. `stride` counts elements, not bytes.
 - The components exist once the data is set. Name and style them after `setData()`.
 - `setComponentNames()`, `setComponentColors()` and `setComponentPens()` take one entry per component.
-- `component(i)` gives access to one component. Use `setComponentVisible()` and `setComponentLineStyle()` to change those two: writing the fields directly does not redraw.
+- `component(i)` reads one component. Change one with `setComponentName()`, `setComponentPen()`, `setComponentSelectedPen()`, `setComponentVisible()`, `setComponentInLegend()`, `setComponentLineStyle()` or `setComponentScatterStyle()`.
 - `setLineStyle()` sets the style of every component.
 
 A graph can also colour its lines by a scalar shared by all components, with `setColorValues()`, `setGradient()` and `setDataRange()`.

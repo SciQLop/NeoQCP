@@ -953,7 +953,7 @@ void TestColorByScalar::coloredMarkersTakeTheirPointsColour()
     for (int i = 0; i < 20; ++i) keys[i] = i * 10.0;
     auto* mg = rampGraph(mPlot, makeSource(keys, {values}), ramp(20));
     mg->setLineStyle(QCPGraph::lsNone);
-    mg->component(0).scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, 12);
+    mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, 12));
     // Key 0 is also the x-axis range's lower bound, so it sits under the y-axis
     // spine, which paints over the graph (see coloredImpulsesRenderTheGradient).
     // Widen the range so the first marker renders clear of it.

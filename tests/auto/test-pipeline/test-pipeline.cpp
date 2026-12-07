@@ -3111,7 +3111,7 @@ void TestPipeline::multiGraphHiddenComponentsStillResampled()
     mg->setDataSource(source);
 
     // Hide component 1 before L1 finishes
-    mg->component(1).visible = false;
+    mg->setComponentVisible(1, false);
 
     // Pipeline should still resample all columns
     QVERIFY(mg->pipeline().hasTransform());

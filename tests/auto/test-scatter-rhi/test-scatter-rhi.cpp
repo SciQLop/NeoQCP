@@ -394,8 +394,8 @@ void TestScatterRhi::multiGraphScatterDoesNotCrash()
     mg->setComponentPens({QPen(Qt::red), QPen(Qt::blue)});
 
     // Set scatter styles on components
-    mg->component(0).scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::red, 6);
-    mg->component(1).scatterStyle = QCPScatterStyle(QCPScatterStyle::ssSquare, Qt::blue, 6);
+    mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, Qt::red, 6));
+    mg->setComponentScatterStyle(1, QCPScatterStyle(QCPScatterStyle::ssSquare, Qt::blue, 6));
 
     mPlot->rescaleAxes();
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -465,8 +465,8 @@ void TestScatterRhi::multiGraphComponentsKeepTheirOwnMarker()
     mg->setData(std::vector<double>{1, 2, 3},
                 std::vector<std::vector<float>>{{1, 1, 1}, {2, 2, 2}});
     mg->setComponentPens({QPen(Qt::red), QPen(Qt::blue)});
-    mg->component(0).scatterStyle = filledSquare(Qt::red);
-    mg->component(1).scatterStyle = filledSquare(Qt::blue);
+    mg->setComponentScatterStyle(0, filledSquare(Qt::red));
+    mg->setComponentScatterStyle(1, filledSquare(Qt::blue));
     setFixedRanges(mPlot);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 
@@ -573,7 +573,7 @@ void TestScatterRhi::uncolouredMarkersCommandDrawsEveryMarker()
     const std::vector<double> values { 0.5, 1.5, 2.5 };
     mg->setData(keys, std::vector<std::vector<double>> { values });
     mg->setComponentPens({ QPen(Qt::red) });
-    mg->component(0).scatterStyle = filledSquare(Qt::red);
+    mg->setComponentScatterStyle(0, filledSquare(Qt::red));
     setFixedRanges(mPlot);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 

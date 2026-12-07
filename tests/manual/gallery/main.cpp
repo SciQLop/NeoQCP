@@ -501,7 +501,7 @@ static QWidget* createColoredMultiGraphTab()
     }
     mg->setData(std::move(keys), std::vector<std::vector<double>>{std::move(a), std::move(b)});
     mg->setComponentPens({QPen(Qt::black, 2), QPen(Qt::black, 2)});
-    mg->component(0).scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc, 5);
+    mg->setComponentScatterStyle(0, QCPScatterStyle(QCPScatterStyle::ssDisc, 5));
     mg->setGradient(QCPColorGradient(QCPColorGradient::gpJet));
     mg->setDataRange(QCPRange(-1, 1));
     mg->setColorValues(std::move(scalar));
