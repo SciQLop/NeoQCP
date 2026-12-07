@@ -1,5 +1,6 @@
 #pragma once
 #include "../global.h"
+#include "../handle-fwd.h"
 #include <QObject>
 #include <QPointer>
 #include <QRect>
@@ -21,6 +22,11 @@ class QCP_LIB_DECL QCPLaneLayout : public QObject
     Q_OBJECT
     Q_DISABLE_COPY_MOVE(QCPLaneLayout)
 public:
+    // The handle add<QCPLaneLayout>() returns: the plain object handle, as for any QObject with no
+    // setters of its own (see QCPObjectOps).
+    template <typename T>
+    using OpsFor = QCPObjectOps<T>;
+
     enum Placement { plStrip, plLanes };
     Q_ENUM(Placement)
 

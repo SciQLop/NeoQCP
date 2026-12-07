@@ -627,7 +627,7 @@ value axes: the plottable is built detached and `add<T>()` joins it to a system.
 |---|---|
 | `new QCPGraph(customPlot->xAxis, customPlot->yAxis)` | `customPlot->add<QCPGraph>()` |
 | `new QCPBars(keyAxis, valueAxis)` | `rect->add<QCPBars>(keyAxis, valueAxis)` (or `rect->add<QCPBars>()` for its first bottom and left axes) |
-| `new QCPIntervals(keyAxis, valueAxis, &lanes)` | `rect->add<QCPIntervals>(&lanes)` |
+| `new QCPIntervals(keyAxis, valueAxis, &lanes)` | `rect->add<QCPIntervals>(lanes)`, with `auto lanes = customPlot->add<QCPLaneLayout>();` |
 | `new QCPPolarGraph(area->angularAxis(), area->radialAxis())` | `area->add<QCPPolarGraph>()` |
 | `MyPlottable : QCPPlottable` with `QCPPlottable(keyAxis, valueAxis)` | `: QCPPlottable()` (or `: QCPPlottable1D<D>()` for a data type), `customPlot->add<MyPlottable>(...)` |
 | `MyItem : QCPItem` with `QCPItem(customPlot)` | `: QCPItem()`, `customPlot->add<MyItem>(...)`; `QCPItemAnchor`/`QCPItemPosition` take the parent item, not the plot |
@@ -650,7 +650,7 @@ Every built-in plottable takes its data in the constructor now, in the ranges it
 customPlot->add<QCPGraph>(keys, values);
 customPlot->add<QCPFinancial>(keys, open, high, low, close);
 customPlot->add<QCPColorMap>(&mapData, true /* copy */);
-rect->add<QCPIntervals>(columns, &lanes);
+rect->add<QCPIntervals>(columns, lanes);
 ```
 
 A user plottable that inherits from `QCPPlottable1D<D>` takes the key/value constructor with
@@ -669,7 +669,7 @@ it is added back.
 
 An intervals plottable added without a lane layout gets one, as before: `rect->add<QCPIntervals>()` and
 `rect->add<QCPIntervals>(columns)` draw their rows in the lanes of a layout the plot owns, and a layout
-given to the constructor is the one it keeps. The default layout is the plot's, so a plottable taken and
+given to the constructor (a handle from `add<QCPLaneLayout>()`) is the one it keeps. The default layout is the plot's, so a plottable taken and
 added to another plot gets that plot's layout (the old one stays behind with its plot).
 
 A taken plottable or item lets go of every other object of the plot it left. Error bars drop their data

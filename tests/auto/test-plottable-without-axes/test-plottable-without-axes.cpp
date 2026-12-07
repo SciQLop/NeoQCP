@@ -206,7 +206,7 @@ void TestPlottableWithoutAxes::everyBuiltInPlottableTakesItsData()
 
     QCPLaneLayout lanes;
     lanes.laneIndices({ QStringLiteral("A") });
-    const auto intervals = rect->add<QCPIntervals>(columns({ 0, 1 }, { 1, 2 }), &lanes);
+    const auto intervals = rect->add<QCPIntervals>(columns({ 0, 1 }, { 1, 2 }), QCPHandle<QCPLaneLayout>(&lanes));
     QVERIFY(intervals);
     QCOMPARE(intervals->rowCount(), 2);
 
@@ -415,7 +415,7 @@ void TestPlottableWithoutAxes::anIntervalsAddedWithoutALaneLayoutGetsOne()
     // A layout the caller gave is the one it keeps.
     QCPLaneLayout lanes;
     lanes.laneIndices({ QStringLiteral("A") });
-    const auto given = rect->add<QCPIntervals>(&lanes);
+    const auto given = rect->add<QCPIntervals>(QCPHandle<QCPLaneLayout>(&lanes));
     QVERIFY(given);
     QVERIFY(given->laneLayout() == &lanes);
     QCOMPARE(gMisuses, 0);
@@ -486,7 +486,7 @@ void TestPlottableWithoutAxes::aMovedIntervalsGetsTheNewPlotsLaneLayout()
 
     // A layout the caller gave is never replaced by a move.
     QCPLaneLayout lanes;
-    const auto given = other.axisRect()->add<QCPIntervals>(columns({ 0 }, { 1 }), &lanes);
+    const auto given = other.axisRect()->add<QCPIntervals>(columns({ 0 }, { 1 }), QCPHandle<QCPLaneLayout>(&lanes));
     const auto moved = mPlot->add(other.take(given));
     QVERIFY(moved);
     QVERIFY(moved->laneLayout() == &lanes);

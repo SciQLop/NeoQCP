@@ -165,7 +165,7 @@ void TestSignalDelivery::removeLayerWhileIntervalsAddsLayer()
     QCPLaneLayout lanes;
     QVERIFY(plot.addLayer(QStringLiteral("custom")));
     plot.setCurrentLayer(QStringLiteral("custom"));
-    auto* intervals = plot.add<QCPIntervals>(&lanes).get();
+    auto* intervals = plot.add<QCPIntervals>(QCPHandle<QCPLaneLayout>(&lanes)).get();
     plot.setCurrentLayer(QStringLiteral("main"));
     const int layerables = layerablesOnLayers(plot).size();
     plot.removeLayer(QCPHandle<QCPLayer>(plot.layer(QStringLiteral("custom"))));

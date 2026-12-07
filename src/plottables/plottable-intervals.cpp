@@ -105,8 +105,17 @@ QCPLayer* layerAbove(QCustomPlot* plot, QCPLayer* base)
   signals.
 */
 
-QCPIntervals::QCPIntervals(QCPLaneLayout* layout, QCP::Capabilities required)
-        : QCPPlottable(required), mLayout(layout), mCallerLayout(layout != nullptr)
+namespace {
+//! The layout a caller named, or none. An unset handle is none. A dead one is reported once and
+//! also means none: the intervals then get the default layout that a null one gets.
+QCPLaneLayout* givenLaneLayout(const QCPHandle<QCPLaneLayout>& layout)
+{
+    return layout.read(nullptr, "the lane layout handle is dead").live();
+}
+} // namespace
+
+QCPIntervals::QCPIntervals(QCPHandle<QCPLaneLayout> layout, QCP::Capabilities required)
+        : QCPPlottable(required), mLayout(givenLaneLayout(layout)), mCallerLayout(!mLayout.isNull())
 {
     setSelectable(QCP::stMultipleDataRanges);
     followLaneLayout();
@@ -118,7 +127,7 @@ QCPIntervals::QCPIntervals(QCPLaneLayout* layout, QCP::Capabilities required)
     });
 }
 
-QCPIntervals::QCPIntervals(qcp::intervals::Columns columns, QCPLaneLayout* layout)
+QCPIntervals::QCPIntervals(qcp::intervals::Columns columns, QCPHandle<QCPLaneLayout> layout)
         : QCPIntervals(layout)
 {
     setData(std::move(columns));

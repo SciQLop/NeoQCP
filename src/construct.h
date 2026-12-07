@@ -119,6 +119,20 @@ struct Construct<QCPBarsGroup>
     }
 };
 
+// add<QCPLaneLayout>(): a QObject child of the plot, so deleting the plot frees it. The intervals
+// that share it take its handle.
+template <>
+struct Construct<QCPLaneLayout>
+{
+    static HandleFor<QCPLaneLayout> make(QCustomPlot& plot)
+    {
+        using Handle = HandleFor<QCPLaneLayout>;
+        if (!detail::plotIsUsable(plot))
+            return Handle{};
+        return makeHandle<Handle>(new QCPLaneLayout(&plot));
+    }
+};
+
 // add<QCPPlottableGroup>(name): created by the plot, deleted with it.
 template <>
 struct Construct<QCPPlottableGroup>

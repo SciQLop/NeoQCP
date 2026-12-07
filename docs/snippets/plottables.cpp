@@ -182,7 +182,7 @@ DOC_SNIPPET(plottables_waterfall, 600, 420)
 DOC_SNIPPET(plottables_intervals, 600, 240)
 {
     // [plottables_intervals]
-    auto* lanes = new QCPLaneLayout(customPlot);
+    auto lanes = customPlot->add<QCPLaneLayout>();
     lanes->setLaneHeight(24);
     const QVector<int> lane = lanes->laneIndices({ "Probe A", "Probe B", "Ground" });
 

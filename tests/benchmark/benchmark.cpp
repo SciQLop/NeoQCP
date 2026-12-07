@@ -2763,8 +2763,7 @@ void Benchmark::QCPStatisticalBox_Pan1k()
 void Benchmark::QCPIntervals_Pan10k()
 {
     // 10 000 intervals in two lanes, every one of them inside the one-key window below.
-    auto* layout = new QCPLaneLayout();
-    layout->setParent(mPlot);
+    auto layout = mPlot->add<QCPLaneLayout>();
     const int laneA = layout->laneIndex(QStringLiteral("A"));
     const int laneB = layout->laneIndex(QStringLiteral("B"));
     auto* intervals = mPlot->add<QCPIntervals>(layout).get();
@@ -2799,8 +2798,7 @@ void Benchmark::QCPIntervals_Pan10kLabelled()
 {
     // QCPIntervals_Pan10k with a short text on every interval: the real timeline of SciQLop,
     // where the labels are made from the same merged bars the recording draws.
-    auto* layout = new QCPLaneLayout();
-    layout->setParent(mPlot);
+    auto layout = mPlot->add<QCPLaneLayout>();
     const int laneA = layout->laneIndex(QStringLiteral("A"));
     const int laneB = layout->laneIndex(QStringLiteral("B"));
     auto* intervals = mPlot->add<QCPIntervals>(layout).get();

@@ -35,11 +35,12 @@ public:
     template <typename T>
     using OpsFor = QCPIntervalsOps<T>;
 
-    QCPIntervals(QCPLaneLayout* layout = nullptr,
+    //! The layout is made with add<QCPLaneLayout>() and shared by the intervals that take its handle.
+    QCPIntervals(QCPHandle<QCPLaneLayout> layout = {},
                  QCP::Capabilities required = QCP::capRectangular | QCP::capStraightKey
                      | QCP::capLanes);
     //! The columns, as setData() takes them: one bar per row.
-    QCPIntervals(qcp::intervals::Columns columns, QCPLaneLayout* layout = nullptr);
+    QCPIntervals(qcp::intervals::Columns columns, QCPHandle<QCPLaneLayout> layout = {});
     ~QCPIntervals() override;
 
     void setData(qcp::intervals::Columns columns);

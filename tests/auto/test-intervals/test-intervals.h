@@ -69,6 +69,10 @@ private slots:
     void shiftDragSelectsRowsInTheRect();
     void selectTestRectFindsRows();
 
+    void laneLayoutFromAdd();
+    void intervalsTakeTheLayoutHandle();
+    void deadLayoutHandleReportsOnce();
+
     void moveShiftsBothEdges();
     void resizeNeverCrossesTheOtherEdge();
     void laneDeltaClampsAtEdges();

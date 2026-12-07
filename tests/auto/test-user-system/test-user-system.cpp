@@ -776,7 +776,7 @@ void TestUserSystem::aRefusedIntervalsLeavesNoLayerOrLegendRow()
 {
     QCustomPlot plot;
     BendRect* rect = bendRect(plot);
-    auto* layout = new QCPLaneLayout(&plot);
+    auto layout = plot.add<QCPLaneLayout>();
 
     auto intervals = rect->axis(QCPAxis::atBottom)->axisRect()->add<QCPIntervals>(
             rect->axis(QCPAxis::atBottom), rect->axis(QCPAxis::atLeft), layout);

@@ -190,7 +190,7 @@ Row* findRow(QCPLegend* legend)
 QCPIntervals* intervalsInLegend(QCustomPlot* plot, QCPLaneLayout* layout)
 {
     layout->laneIndices({ "A" });
-    auto* intervals = plot->add<QCPIntervals>(layout).get();
+    auto* intervals = plot->add<QCPIntervals>(QCPHandle<QCPLaneLayout>(layout)).get();
     const bool added = intervals->addToLegend(QCPHandle<QCPLegend>(plot->legend));
     QCP_CHECK(added || findRow<QCPIntervalsLegendItem>(plot->legend),
               "the intervals plottable cannot join the legend");
@@ -304,7 +304,7 @@ void TestOwnership::aPlottableBuiltWithoutAxesIsDetached()
     auto* graph = new QCPGraph();
     auto* histogram = new QCPHistogram2D();
     QCPLaneLayout lanes;
-    auto* intervals = new QCPIntervals(&lanes);
+    auto* intervals = new QCPIntervals(QCPHandle<QCPLaneLayout>(&lanes));
     QCOMPARE(gMisuses, 0);
     for (QCPPlottable* plottable :
          std::initializer_list<QCPPlottable*> { orphan, graph, histogram, intervals })
@@ -921,7 +921,7 @@ void TestOwnership::intervalsWithoutLaneLayout()
     gMisuses = 0;
     auto* layout = new QCPLaneLayout;
     layout->laneIndices({ "A", "B" });
-    auto* orphaned = mPlot->add<QCPIntervals>(layout).get();
+    auto* orphaned = mPlot->add<QCPIntervals>(QCPHandle<QCPLaneLayout>(layout)).get();
     orphaned->setData(twoIntervals());
     orphaned->setEditable(true);
     mPlot->replot();
@@ -972,7 +972,7 @@ void TestOwnership::intervalsWithoutAxes()
 {
     QCPLaneLayout layout;
     layout.laneIndices({ "A", "B" });
-    auto* inert = new QCPIntervals(&layout);
+    auto* inert = new QCPIntervals(QCPHandle<QCPLaneLayout>(&layout));
     QCOMPARE(gMisuses, 0);
     exerciseIntervals(inert, mPlot);
     QCOMPARE(gMisuses, 0);
@@ -981,7 +981,7 @@ void TestOwnership::intervalsWithoutAxes()
     gMisuses = 0;
     mPlot->xAxis->setRange(0, 100);
     mPlot->setInteractions(QCP::iSelectPlottables | QCP::iMultiSelect);
-    auto* bereft = mPlot->add<QCPIntervals>(&layout).get();
+    auto* bereft = mPlot->add<QCPIntervals>(QCPHandle<QCPLaneLayout>(&layout)).get();
     bereft->setData(twoIntervals());
     bereft->setEditable(true);
     mPlot->replot();
@@ -1077,7 +1077,7 @@ void TestOwnership::takenIntervalsReleaseTheLabelLayerOfTheOldPlot()
 {
     QCPLaneLayout layout;
     layout.laneIndices({ "A" });
-    auto intervals = mPlot->add<QCPIntervals>(&layout);
+    auto intervals = mPlot->add<QCPIntervals>(QCPHandle<QCPLaneLayout>(&layout));
     QVERIFY(intervals->labelLayer());
 
     auto taken = mPlot->take(intervals);
@@ -1093,7 +1093,7 @@ void TestOwnership::takenIntervalsStopListeningToTheOldPlotKeys()
 {
     QCPLaneLayout layout;
     layout.laneIndices({ "A" });
-    auto intervals = mPlot->add<QCPIntervals>(&layout);
+    auto intervals = mPlot->add<QCPIntervals>(QCPHandle<QCPLaneLayout>(&layout));
     auto* raw = intervals.get();
     auto taken = mPlot->take(intervals);
 

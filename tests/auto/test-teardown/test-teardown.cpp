@@ -563,7 +563,7 @@ qcp::intervals::Columns twoBarsInOneLane(QCPLaneLayout& layout)
 void plotlessIntervals(OwnerScene& scene)
 {
     auto* const layout = new QCPLaneLayout;
-    auto* const intervals = new QCPIntervals(layout);
+    auto* const intervals = new QCPIntervals(QCPHandle<QCPLaneLayout>(layout));
     intervals->setStackMode(QCPIntervals::skTime);
     intervals->setData(twoBarsInOneLane(*layout));
     scene.object = intervals;
@@ -709,10 +709,10 @@ const std::vector<Row>& teardownRows()
           false,
           [](QCustomPlot& plot, Scene& scene)
           {
-              auto* const layout = new QCPLaneLayout(&plot);
+              auto layout = plot.add<QCPLaneLayout>();
               QCPIntervals* const intervals = plot.add<QCPIntervals>(layout).get();
               intervals->setStackMode(QCPIntervals::skTime);
-              intervals->setData(twoBarsInOneLane(*layout));
+              intervals->setData(twoBarsInOneLane(*layout.get()));
               const auto group = plot.addPlottableGroup(QStringLiteral("g"));
               group->addMember(QCPHandle<QCPPlottable>(intervals));
               scene.object = intervals;

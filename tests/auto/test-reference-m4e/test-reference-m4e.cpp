@@ -209,7 +209,7 @@ QImage intervalsScene(bool lanes, bool selected, bool legend)
         {
             plot.xAxis->setRange(0, 6);
             plot.yAxis->setRange(-0.5, 2.5);
-            auto* intervals = plot.add<QCPIntervals>(&layout).get();
+            auto* intervals = plot.add<QCPIntervals>(QCPHandle<QCPLaneLayout>(&layout)).get();
             intervals->setData(intervalColumns(layout));
             intervals->setCategoryNames(QStringList { QStringLiteral("A") });
             intervals->setCategoryColors(QVector<QColor> { QColor(70, 130, 200) });
@@ -234,7 +234,7 @@ QImage intervalsIconScene()
         {
             plot.xAxis->setRange(0, 6);
             plot.yAxis->setRange(-0.5, 2.5);
-            auto* intervals = plot.add<QCPIntervals>(&layout).get();
+            auto* intervals = plot.add<QCPIntervals>(QCPHandle<QCPLaneLayout>(&layout)).get();
             intervals->setData(intervalColumns(layout));
             intervals->setCategoryColors(QVector<QColor> { QColor(70, 130, 200) });
             intervals->setName(QStringLiteral("intervals"));

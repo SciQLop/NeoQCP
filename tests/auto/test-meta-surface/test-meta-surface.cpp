@@ -56,7 +56,7 @@ QCPGraph* threeColumnGraphOn(QCustomPlot& plot)
 
 QCPIntervals* intervalsOn(QCustomPlot& plot)
 {
-    auto* layout = new QCPLaneLayout(&plot);
+    auto layout = plot.add<QCPLaneLayout>();
     auto* intervals = plot.add<QCPIntervals>(layout).get();
     qcp::intervals::Columns columns;
     columns.start = { 10, 60 };

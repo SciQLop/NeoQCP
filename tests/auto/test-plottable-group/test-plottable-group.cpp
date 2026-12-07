@@ -376,7 +376,7 @@ void TestPlottableGroup::showingRestoresHiddenComponents()
 
 void TestPlottableGroup::intervalsCanBeGrouped()
 {
-    auto* layout = new QCPLaneLayout(mPlot);
+    auto layout = mPlot->add<QCPLaneLayout>();
     auto* intervals = mPlot->add<QCPIntervals>(layout).get();
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
     group->addMember(QCPHandle<QCPPlottable>(intervals));

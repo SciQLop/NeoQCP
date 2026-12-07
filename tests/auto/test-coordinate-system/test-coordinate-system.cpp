@@ -794,7 +794,7 @@ void TestCoordinateSystem::barsAreRefusedInAPolarSystem()
     else if (kind == QStringLiteral("multigraph"))
         plottable = key->axisRect()->add<QCPGraph>(QCPHandle<QCPAxis>(key), QCPHandle<QCPAxis>(value)).get();
     else
-        plottable = key->axisRect()->add<QCPIntervals>(QCPHandle<QCPAxis>(key), QCPHandle<QCPAxis>(value), new QCPLaneLayout(&plot)).get();
+        plottable = key->axisRect()->add<QCPIntervals>(QCPHandle<QCPAxis>(key), QCPHandle<QCPAxis>(value), plot.add<QCPLaneLayout>()).get();
 
     // What each class needs: the cartesian pair, plus the flags its drawing assumes. A
     // multigraph needs the straight segment only (P-3); a polar system offers none of these.
