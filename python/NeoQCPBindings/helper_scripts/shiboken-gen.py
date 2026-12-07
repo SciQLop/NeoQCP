@@ -10,6 +10,7 @@ import sys
 import argparse
 import subprocess
 import json
+import re
 import platform
 
 parser = argparse.ArgumentParser(description='PySide/shiboken generator wrapper')
@@ -24,6 +25,9 @@ args = parser.parse_args()
 
 env = os.environ.copy()
 
+# -I<dir> / -F<dir> / MSVC /I<dir>, with any path style (C:\..., /usr/...). '-include' does not match: its letter after -i is lower case.
+INCLUDE_FLAG = re.compile(r'(-I|-F|/I)\S')
+
 def cpp_flags(build_dir, ref_build_target):
     with open(f"{build_dir}/meson-info/intro-targets.json", 'r') as targets_f:
         targets = json.load(targets_f)
@@ -32,7 +36,7 @@ def cpp_flags(build_dir, ref_build_target):
         params = ref_target['target_sources'][0]['parameters']
         # -I<dir> / -F<dir> / -isystem<dir> flags (attached form); the prefix checks
         # skip lookalikes such as -include, which meson adds for force-included headers.
-        inc = list(filter(lambda p: p.startswith('-I/') or p.startswith('-F/') or p.startswith('-isystem'), params))
+        inc = list(filter(lambda p: INCLUDE_FLAG.match(p) or p.startswith('-isystem'), params))
         # Qt headers arrive as -isystem: the C++ parser skips system headers, so Qt
         # classes (QPointF, QRhiWidget, ...) would only exist as forward declarations.
         # --force-process-system-include-paths makes shiboken still extract them.

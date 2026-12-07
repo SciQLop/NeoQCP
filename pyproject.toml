@@ -32,11 +32,13 @@ limited-api = true
 
 [tool.meson-python.args]
 install = ['--tags=runtime,python-runtime']
-setup = ['-Dwith_python=true', '-Dwith_tests=false', '-Dbuildtype=release']
+setup = ['-Dwith_python=true', '-Dwith_tests=false', '-Dbuildtype=release', '--vsenv']
 
 [tool.cibuildwheel]
 # One abi3 wheel: built once with CPython 3.12 (the floor), installed and tested on every selected Python.
 build = "cp312-*"
+# 64-bit only: no 32-bit Windows or Linux, no musl (no Qt or PySide6 for those).
+skip = ["*-win32", "*i686", "*musllinux*", "*314t*"]
 manylinux-x86_64-image = "manylinux_2_34"
 test-requires = ["pytest", "pytest-qt", "numpy"]
 test-command = "pytest {project}/python/tests"
@@ -45,7 +47,7 @@ test-environment = "QT_QPA_PLATFORM=offscreen"
 [tool.cibuildwheel.linux]
 # Qt is installed inside the manylinux container (the host's Qt cannot be seen there). aqt runs on
 # Python 3.14: older Pythons take some Qt .7z archives for zips and fail to open them.
-before-build = """dnf install -y llvm15-devel clang15 \
+before-build = """dnf install -y /usr/lib64/libxkbcommon.so.0 /usr/lib64/libxslt.so.1 llvm15-devel clang15 \
   && alternatives --install /usr/bin/llvm-config llvm-config /usr/lib64/llvm15/bin/llvm-config-15-64 100 \
   && alternatives --set llvm-config /usr/lib64/llvm15/bin/llvm-config-15-64 \
   && /opt/python/cp314-cp314/bin/pip install "aqtinstall @ git+https://github.com/miurahr/aqtinstall.git@master" \
@@ -56,6 +58,7 @@ environment = { PATH = "/opt/Qt/6.12.0/gcc_64/bin:$PATH", LD_LIBRARY_PATH = "/op
 repair-wheel-command = """auditwheel repair -w {dest_dir} \
   --exclude libpyside6.abi3.so.6.12 --exclude libshiboken6.abi3.so.6.12 \
   --exclude libQt6Core.so.6 --exclude libQt6Gui.so.6 --exclude libQt6Widgets.so.6 \
+  --exclude libQt6PrintSupport.so.6 --exclude libQt6Svg.so.6 \
   --exclude libGLX.so.0 --exclude libOpenGL.so.0 --exclude libxcb.so.1 {wheel}"""
 
 [tool.cibuildwheel.macos]
@@ -70,4 +73,4 @@ test-environment = "QT_QPA_PLATFORM=offscreen QT_QPA_FONTDIR=C:/Windows/Fonts"
 before-build = "pip install delvewheel"
 repair-wheel-command = """delvewheel repair -w {dest_dir} \
   --include "msvcp140.dll;msvcp140_1.dll;msvcp140_2.dll;vcruntime140.dll;vcruntime140_1.dll;concrt140.dll" \
-  --exclude "Qt6Core.dll;Qt6Gui.dll;Qt6Widgets.dll;pyside6.abi3.dll;shiboken6.abi3.dll" {wheel}"""
+  --exclude "Qt6Core.dll;Qt6Gui.dll;Qt6Widgets.dll;Qt6Svg.dll;Qt6PrintSupport.dll;pyside6.abi3.dll;shiboken6.abi3.dll" {wheel}"""

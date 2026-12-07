@@ -16,7 +16,7 @@ configure_file(input: '__init__.py', output: '__init__.py', copy: true)
 
 # MSVC (and clang-cl) spell a forced include /FI; GCC and Clang take -include.
 force_include_pysidesignal = meson.get_compiler('cpp').get_argument_syntax() == 'msvc' \
-    ? ['/FI', 'pysidesignal.h'] \
+    ? ['/FIpysidesignal.h'] \
     : ['-include', 'pysidesignal.h']
 
 neoqcp_bindings = python3.extension_module('NeoQCPBindings',
