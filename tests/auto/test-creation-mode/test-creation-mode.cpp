@@ -541,7 +541,8 @@ void TestCreationMode::positionerGetsTheTypedItem()
     QVERIFY(qAbs(span->range().upper - 6.0) < 0.5);
 }
 
-// A positioner for another item type is never called; the press that asked for it reports once.
+// A positioner for another item type is never called, and one creation reports once however many
+// moves follow.
 void TestCreationMode::positionerTypeMismatchReportsOnce()
 {
     test_misuse::Scoped misuse;
@@ -552,7 +553,11 @@ void TestCreationMode::positionerTypeMismatchReportsOnce()
     mPlot->setItemPositioner([&called](QCPItemSpan*, double, double, double, double) { called = true; });
     mPlot->setCreationModeEnabled(true);
 
-    sendMouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, mPlot->axisRect()->rect().center());
+    const QPoint center = mPlot->axisRect()->rect().center();
+    sendMouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, center); // press: the item is created
+    sendMouseMove(mPlot, center + QPoint(20, 0));
+    QApplication::processEvents();
+    sendMouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, center + QPoint(40, 0)); // commit
 
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
     QVERIFY(!called);

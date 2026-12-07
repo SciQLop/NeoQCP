@@ -138,7 +138,9 @@ ItemCreator creatorAdapter(F creator)
 }
 
 // Adapts a positioner taking the item type it names. An item of another type is not passed on: the
-// positioner is skipped and one misuse is reported.
+// positioner is skipped. The misuse is reported once per item, so one creation reports once, however
+// many moves follow. The check cannot cancel the creation: the positioner is type-erased, and only
+// the creation state can cancel, so it sees a refusal only through the report.
 template <typename F>
 ItemPositioner positionerAdapter(F positioner)
 {
@@ -146,14 +148,19 @@ ItemPositioner positionerAdapter(F positioner)
     using Item = ItemOf<Arg>;
     static_assert(std::derived_from<Item, QCPItem>,
                   "a positioner takes a QCPItem subclass, or a handle to one");
-    return [positioner = std::move(positioner)](QCPItem* item, double anchorKey, double anchorValue,
-                                                double currentKey, double currentValue) mutable
+    return [positioner = std::move(positioner), reported = QPointer<QCPItem>()](
+               QCPItem* item, double anchorKey, double anchorValue, double currentKey,
+               double currentValue) mutable
     {
         Item* const typed = typedObject<Item>(item);
         if (!typed)
         {
-            reportMisuse("setItemPositioner",
-                         "the positioner takes another item type than the item created: not called");
+            if (reported.data() != item)
+            {
+                reportMisuse("setItemPositioner",
+                             "the positioner takes another item type than the item created: not called");
+                reported = item;
+            }
             return;
         }
         positioner(asPositionerArgument<Arg>(typed), anchorKey, anchorValue, currentKey,
