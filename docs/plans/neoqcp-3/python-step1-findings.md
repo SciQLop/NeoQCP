@@ -396,3 +396,17 @@ Fix round: none in the binding or the C++ removal model.
 
 A run where the failing test was still in place segfaulted during garbage collection after
 the failure. It did not recur once the test passed, and the full suite is green (26 passed).
+
+### Fix round 1: a rect in a garbage cycle crashed the next plot
+
+Cause, from a native backtrace (LD_PRELOAD SIGSEGV handler, no gdb):
+1. The collector clears a cycle that holds a rect wrapper. The rect's owner reference is the plot
+   wrapper, so the plot wrapper is freed inside the clear.
+2. The plot's C++ destructor deletes the rect, which emits `destroyed`.
+3. Our hook called `Shiboken::Object::invalidate` on the rect wrapper, which is still being cleared.
+   `invalidate` walks the wrapper's children, and that walk runs into the half-cleared state.
+
+Fix: the hook calls `Shiboken::Object::setValidCpp(wrapper, false)` instead. It only flips the
+validity flag, so every later use still raises RuntimeError. Each plot-owned QObject has its own hook,
+so the child walk was not needed. Regression: `test_a_rect_collected_in_a_cycle_does_not_crash_the_next_plot`.
+The Python suite is 27 passed.

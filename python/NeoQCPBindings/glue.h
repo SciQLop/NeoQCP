@@ -15,7 +15,7 @@ void invalidateOnDestroy(T *object)
     QObject::connect(object, &QObject::destroyed, [key = static_cast<const void *>(object)] {
         Shiboken::GilState gil;
         if (SbkObject *wrapper = Shiboken::BindingManager::instance().retrieveWrapper(key))
-            Shiboken::Object::invalidate(wrapper);
+            Shiboken::Object::setValidCpp(wrapper, false);
     });
 }
 

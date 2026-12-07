@@ -47,3 +47,13 @@ def test_a_refused_range_warns_and_keeps_the_range(qapp):
         mode == QtMsgType.QtWarningMsg and "outside the bounds the axis can show" in message
         for mode, message in messages
     )
+
+
+def test_a_rect_collected_in_a_cycle_does_not_crash_the_next_plot(qapp):
+    # The cycle's garbage collection frees the rect's plot, whose C++ teardown invalidates the rect
+    # wrapper while the collector is still clearing it.
+    cycle = [NeoQCP.QCustomPlot().axisRect()]
+    cycle.append(cycle)
+    del cycle
+    gc.collect()
+    assert NeoQCP.QCustomPlot() is not None
