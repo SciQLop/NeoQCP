@@ -66,7 +66,7 @@ inc_flags, sys_inc = cpp_flags(args.build_directory, args.ref_build_target)
 
 cmd = [args.shiboken, args.input_header, args.input_xml] + shiboken_constant_args + \
       inc_flags + \
-      ([f'--force-process-system-include-paths={":".join(sys_inc)}'] if sys_inc else []) + \
+      ([f'--force-process-system-include-paths={os.pathsep.join(sys_inc)}'] if sys_inc else []) + \
       [f'--typesystem-paths={args.typesystem_paths}', f'--output-directory={args.output_directory}']
 
 try:

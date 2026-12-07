@@ -1,0 +1,80 @@
+name: Python wheels
+
+on:
+  push:
+    branches: [neoqcp-3.0]
+    paths:
+      - 'python/**'
+      - 'src/**'
+      - 'pyproject.toml'
+      - 'meson*'
+      - '.github/workflows/python-wheels.yml'
+  pull_request:
+    branches: [neoqcp-3.0]
+    paths:
+      - 'python/**'
+      - 'src/**'
+      - 'pyproject.toml'
+      - 'meson*'
+      - '.github/workflows/python-wheels.yml'
+  workflow_dispatch:
+
+env:
+  QT_VERSION: 6.12.0
+
+jobs:
+  build_wheels:
+    name: Build wheel on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            qt_host: linux
+            qt_dir: gcc_64
+          - os: macos-latest  # Apple Silicon
+            qt_host: mac
+            qt_dir: macos
+          - os: windows-latest
+            qt_host: windows
+            qt_arch: win64_msvc2022_64
+            qt_dir: msvc2022_64
+    steps:
+      - uses: actions/checkout@v7
+
+      # Linux installs Qt inside the manylinux container (see pyproject.toml).
+      - name: Set up Python 3.14 for aqt
+        if: runner.os != 'Linux'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Cache Qt
+        if: runner.os != 'Linux'
+        id: cache-qt
+        uses: actions/cache@v6
+        with:
+          path: Qt
+          key: qt-${{ env.QT_VERSION }}-${{ matrix.qt_host }}-${{ matrix.qt_dir }}
+      - name: Install Qt
+        if: runner.os != 'Linux' && steps.cache-qt.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          pip install "aqtinstall @ git+https://github.com/miurahr/aqtinstall.git@master"
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            aqt install-qt -O Qt ${{ matrix.qt_host }} desktop ${{ env.QT_VERSION }} ${{ matrix.qt_arch }} -m qtshadertools
+          else
+            aqt install-qt -O Qt ${{ matrix.qt_host }} desktop ${{ env.QT_VERSION }} -m qtshadertools
+          fi
+      - name: Put Qt's tools on PATH (macOS, Windows)
+        if: runner.os != 'Linux'
+        shell: bash
+        run: echo "$GITHUB_WORKSPACE/Qt/${{ env.QT_VERSION }}/${{ matrix.qt_dir }}/bin" >> "$GITHUB_PATH"
+
+      - name: Build wheels
+        uses: pypa/cibuildwheel@v4.3.1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wheel-${{ matrix.os }}
+          path: ./wheelhouse/*.whl

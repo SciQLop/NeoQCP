@@ -14,6 +14,11 @@ shiboken_dep = declare_dependency(compile_args: shiboken_build_flags,
 # (the wheel's copy is handled by install_sources in the parent directory).
 configure_file(input: '__init__.py', output: '__init__.py', copy: true)
 
+# MSVC (and clang-cl) spell a forced include /FI; GCC and Clang take -include.
+force_include_pysidesignal = meson.get_compiler('cpp').get_argument_syntax() == 'msvc' \
+    ? ['/FI', 'pysidesignal.h'] \
+    : ['-include', 'pysidesignal.h']
+
 neoqcp_bindings = python3.extension_module('NeoQCPBindings',
     shiboken_generator_out,
     dependencies: [python3_dep, shiboken_dep, qtdeps, NeoQCP_dep],
@@ -29,7 +34,7 @@ neoqcp_bindings = python3.extension_module('NeoQCPBindings',
     # shiboken calls PySide::Signal::registerSignals in every wrapper of a QObject-derived
     # class but emits '#include <pysidesignal.h>' in only one of them, so force-include it
     # per TU (the header guard makes the duplication harmless).
-    cpp_args: ['-include', 'pysidesignal.h'],
+    cpp_args: force_include_pysidesignal,
     # extra_files track the generator script (and __init__.py) so the module
     # relinks when they change; they are not themselves copied (that is the
     # configure_file above and, for the wheel, install_sources).
