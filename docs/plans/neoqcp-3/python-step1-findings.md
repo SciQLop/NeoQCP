@@ -281,8 +281,9 @@ mjb_rejected_enums.log, "Not in type system":
 - **RUNPATH.** The rpath entries from `shiboken-helper.py --libs` are relative to the
   `--build-dir` argument; they must be computed against the extension module target's
   build dir (where the `.so` lives) or the relative entries resolve to the wrong place.
-  Belt and braces: `__init__.py` imports `PySide6.QtWidgets` first, which loads
-  `libshiboken6` into the process before the `.so` is dlopened.
+  A relative RUNPATH resolves from the process's working directory, so these entries do not find
+  PySide's libraries by themselves. `__init__.py` imports `PySide6` first, which loads `libshiboken6`
+  and `libpyside6` by soname before the `.so` is dlopened. That is what makes loading work.
 - **`shiboken-gen.py` `cpp_flags` filter.** `intro-targets.json` stores include flags as
   attached strings (`-I<dir>`, `-isystem<dir>`); the filter must match attached forms and
   skip lookalikes (the meson `-include pysidesignal.h` flag otherwise leaks to shiboken:
@@ -315,8 +316,8 @@ Not bound. Shiboken's exact message (from the build log):
 ### Handles cross as the plain object
 
 `qcp::HandleFor<T>` returns (`QCPAxisRectOps<QCPAxisRect>`, `QCPAxisOps<QCPAxis>`,
-`QCPGraphOps<QCPGraph>`) have one conversion rule each, in `typesystem.xml`. The rule is
-`%CONVERTTOPYTHON[T*](%in.get())`.
+`QCPGraphOps<QCPGraph>`) were first given one conversion rule each. Fix round 1 removed those
+rules; the functions now go through add-functions that return the object.
 
 Those rules cannot serve `axisRect`, `xAxis`, `yAxis` or `line`, for two reasons:
 
@@ -349,9 +350,9 @@ Coder container (ptrace is not permitted).
 `line(keys, values, pen, width, name)` are add-functions with `@name@` keywords and C++ defaults.
 Shiboken's own argument conversion cannot produce the TypeError/ValueError the tests need for
 `keys`/`values`, so both take `PyObject`. A native helper, `neoqcpNumbersFrom`, checks `ndim` and
-each element and raises. `pen` is `QPen*` (None is nullptr). `width` is a double, and a negative value
-means the default width. That is a deviation from the brief's `float | None`: shiboken has no None
-conversion for `double`.
+each element and raises. `pen` is `QPen*` (None is nullptr). `width` is a double; None keeps the default
+width. That is a deviation from the brief's `float | None`: shiboken has no None conversion for `double`,
+so the argument is a `PyObject` checked by hand.
 
 `scatterStyle` is not bound. The `QCPScatterStyle` value-type has no settable fields yet.
 
@@ -408,7 +409,7 @@ Cause, from a native backtrace (LD_PRELOAD SIGSEGV handler, no gdb):
 
 Fix: the hook calls `Shiboken::Object::setValidCpp(wrapper, false)` instead. It only flips the
 validity flag, so every later use still raises RuntimeError. Each plot-owned QObject has its own hook,
-so the child walk was not needed. Regression: `test_a_rect_collected_in_a_cycle_does_not_crash_the_next_plot`.
+and the hook does not walk children. Regression: `test_a_rect_collected_in_a_cycle_does_not_crash_the_next_plot`.
 The Python suite is 27 passed.
 
 ### Fix round 2: a freed address must not hand back the dead wrapper
@@ -417,3 +418,35 @@ The Python suite is 27 passed.
 the freed address then got that wrapper and raised "already deleted" on a live object. Red and green:
 `test_a_new_rect_at_a_freed_address_is_usable` (address reuse at the first try). Fix: the hook also
 calls `unregisterWrapper` (map entry only; no child walk). The suite runs 28 passed, ten times.
+
+### Final review fixes (2026-12-07)
+
+- **I1, the destroyed hook.** The review said PySide invalidates every QObject wrapper it made, so the
+  hook might be redundant. Test: the hook removed, `python/tests` run on Coder. Result: three tests
+  failed, each with `DID NOT RAISE RuntimeError`:
+  - `test_a_rect_removed_by_a_new_grid_raises`
+  - `test_a_rect_of_a_deleted_plot_raises`
+  - `test_deleting_the_plot_invalidates_held_objects`
+
+  So the hook stays, with a `Py_IsInitialized()` guard before the GIL. Ten runs with the hook: 29 passed
+  each time. Why PySide's own tracking misses a wrapper made by `pointerToPython` in the glue is not
+  established. The test result decides.
+- **findChildren test.** `test_watcher_attaches_even_when_wrapper_came_from_find_children` now gets the rect
+  only through `findChildren`. It passes with the hook, and the `RuntimeError` after the plot is deleted is checked.
+- **I2, feature import.** `test_import_under_pyside_features_after_a_qapplication` runs in a fresh interpreter
+  with `true_property` and `snake_case`, a QApplication, then `import NeoQCP`. Red without a guard: Python aborts
+  (`Fatal Python error: libshiboken: failed to create a new feature set!`, exit -6). Green after the guard in
+  `python/NeoQCP/__init__.py`, the same guard SciQLopPlots uses. Under `snake_case` the methods are `axis_rect()`
+  and `x_axis()`.
+- **M4, opaque drawing types.** Probing the built module found more exposed members than the review listed:
+  `QCustomPlot.toPainter`, `draw` and `drawBackground`; `QCPLayer.draw`, `painterSlice` and `closePainterSlice`;
+  `QCPLayerable.applyAntialiasingHint`; `QCPPlottable.drawLegendIcon`; `QCPScatterStyle.applyTo` and `drawShape`
+  (both overloads); `QCPGraph.selectComponentRows`; and the protected fields `QCPPlottable.mSelection` and
+  `QCPGraph.mLastRectSelections`. Each one took a Python object as the C++ type. All are removed in the
+  typesystem. `python/tests/test_opaque_types.py` pins them absent: red 13 of 13 before the removal, green after.
+  The `QCPPlottable` keyword `selection=` still appears in a signature. Calling it raises a `NameError` from
+  signature evaluation; it did not crash in the probe.
+- **Protected data members.** Every protected member is bound as a Python attribute (for example `QCPAxis.mTicks`).
+  Only the opaque-typed ones were removed here. The rest are a step 2 decision (review M5).
+- **M2, wheel selection.** `build` now lists `cp312-*`, `cp313-*` and `cp314-*`, as SciQLopPlots does by
+  building abi3 once and testing on each later Python.

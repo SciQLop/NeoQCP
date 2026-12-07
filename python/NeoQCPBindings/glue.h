@@ -11,10 +11,11 @@ void invalidateAndUnregister(W *wrapper)
     Shiboken::BindingManager::instance().unregisterWrapper(wrapper);
 }
 
-// Watches \a object once, for the wrapper made by neoqcpOwnedToPython. A wrapper made by another
-// path (findChildren, signals) is not watched here. When the C++ object dies, that wrapper is
-// invalidated, so using it raises RuntimeError. Its map entry is dropped too, so a new object at
-// the same address gets a new wrapper.
+// Watches \a object once, for the wrapper made by neoqcpOwnedToPython. When the C++ object dies, that
+// wrapper is invalidated, so using it raises RuntimeError. Its map entry is dropped too, so a new object
+// at the same address gets a new wrapper. PySide also invalidates wrappers it made itself (findChildren),
+// but not this one: test_deleting_the_plot_invalidates_held_objects fails without this hook. If the
+// interpreter is already gone (shutdown), there is no GIL to take and nothing left to invalidate.
 template <typename T>
 void invalidateOnDestroy(T *object)
 {
@@ -23,6 +24,8 @@ void invalidateOnDestroy(T *object)
         return;
     object->setProperty(watchedFlag, true);
     QObject::connect(object, &QObject::destroyed, [key = static_cast<const void *>(object)] {
+        if (!Py_IsInitialized())
+            return;
         Shiboken::GilState gil;
         if (SbkObject *wrapper = Shiboken::BindingManager::instance().retrieveWrapper(key))
             invalidateAndUnregister(wrapper);

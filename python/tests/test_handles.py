@@ -7,7 +7,6 @@ import weakref
 import numpy as np
 import pytest
 import shiboken6
-from PySide6.QtWidgets import QApplication
 
 import NeoQCP
 
@@ -35,19 +34,6 @@ def test_deleting_the_plot_invalidates_held_objects(qapp):
         rect.yAxis()
     with pytest.raises(RuntimeError):
         axis.range()
-
-
-def test_regridding_the_plot_does_not_crash_a_held_rect(qapp):
-    # NeoQCP retires the rect it drops rather than deleting it, so it stays usable.
-    plot = NeoQCP.QCustomPlot()
-    plot.setAxisRectGrid(2, 1)
-    rect = plot.axisRect(1, 0)
-    plot.setAxisRectGrid(1, 1)
-    QApplication.processEvents()
-    try:
-        rect.yAxis()
-    except RuntimeError:
-        pass
 
 
 def test_base_classes_are_python_classes(qapp):
@@ -86,7 +72,6 @@ def test_parent_plot_does_not_keep_the_plot_alive_forever(qapp):
 def test_watcher_attaches_even_when_wrapper_came_from_find_children(qapp):
     plot = NeoQCP.QCustomPlot()
     held = plot.findChildren(NeoQCP.QCPAxisRect)[0]
-    plot.axisRect()
     shiboken6.delete(plot)
     with pytest.raises(RuntimeError):
         held.objectName()

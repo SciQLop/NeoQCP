@@ -36,7 +36,7 @@ setup = ['-Dwith_python=true', '-Dwith_tests=false', '-Dbuildtype=release', '--v
 
 [tool.cibuildwheel]
 # One abi3 wheel: built once with CPython 3.12 (the floor), installed and tested on every selected Python.
-build = "cp312-*"
+build = ["cp312-*", "cp313-*", "cp314-*"]
 # 64-bit only: no 32-bit Windows or Linux, no musl (no Qt or PySide6 for those).
 skip = ["*-win32", "*i686", "*musllinux*", "*314t*"]
 manylinux-x86_64-image = "manylinux_2_34"

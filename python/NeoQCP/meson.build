@@ -1,8 +1,10 @@
 # The shiboken-generated bindings, compiled into the NeoQCP extension module.
 #
 # The link flags are computed here so their rpath entries are relative to this target's
-# build dir (<build>/python/NeoQCP/), where the .so actually lives: the dynamic linker
-# resolves relative RUNPATH entries from the loaded library's own directory.
+# build dir (<build>/python/NeoQCP/), where the .so lives. A relative RUNPATH resolves from the
+# process's working directory, not from the library's directory, so these entries do not find
+# PySide's libraries by themselves. `__init__.py` imports PySide6 first, which loads libshiboken6
+# and libpyside6 by soname before the extension is dlopened, and that is what makes loading work.
 shiboken_link_flags = run_command(python3, shiboken_helper,
     '--build-dir', meson.current_build_dir(),
     '--libs', modules_arg).stdout().strip('\n').split(';')
