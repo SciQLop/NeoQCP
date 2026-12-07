@@ -133,6 +133,14 @@ QCPHandle<QCPTheme> QCPTheme::light(QObject* parent)
 }
 
 /*!
+  Returns a theme with the light defaults, as a handle: \a owner owns it, as \ref light's.
+*/
+QCPHandle<QCPTheme> QCPTheme::create(QObject* owner)
+{
+    return light(owner);
+}
+
+/*!
   Returns a dark theme, light grey on #1e1e1e, as a handle: \a parent owns it, as \ref light's.
 */
 QCPHandle<QCPTheme> QCPTheme::dark(QObject* parent)

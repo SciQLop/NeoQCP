@@ -78,6 +78,8 @@ public:
     [[nodiscard]] static QCPHandle<QCPTheme> light(QObject* parent);
     //! A dark theme, owned by \a parent: light grey on #1e1e1e.
     [[nodiscard]] static QCPHandle<QCPTheme> dark(QObject* parent);
+    //! A theme with the light defaults, owned by \a owner: the same as \ref light.
+    [[nodiscard]] static QCPHandle<QCPTheme> create(QObject* owner);
 
 signals:
     void changed();

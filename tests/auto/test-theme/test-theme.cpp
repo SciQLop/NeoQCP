@@ -28,6 +28,19 @@ void TestTheme::aThemeFactoryNeedsAnOwner()
     QCOMPARE(test_misuse::calls.size(), 2);
 }
 
+void TestTheme::createGivesAnOwnedHandle()
+{
+    auto owner = std::make_unique<QObject>();
+    const auto theme = QCPTheme::create(owner.get());
+    QVERIFY(theme);
+    QCOMPARE(theme->parent(), owner.get());
+    QCOMPARE(theme->background(), QColor(Qt::white));
+    QCOMPARE(theme->foreground(), QColor(Qt::black));
+
+    owner.reset();
+    QVERIFY(!theme);
+}
+
 void TestTheme::darkFactoryColors()
 {
     const auto theme = QCPTheme::dark(mPlot);
