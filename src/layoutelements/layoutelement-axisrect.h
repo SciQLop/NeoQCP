@@ -38,6 +38,7 @@
 #include "area.h"
 #include "layoutelement-textelement.h"
 #include <concepts>
+#include <ranges>
 #include <memory>
 #include <optional>
 #include <tuple>
@@ -63,6 +64,12 @@ class QCPColorScale;
 class QCPTextElement;
 class QCPColorMap2;
 class QCPFillBetween;
+class QCPBars;
+class QCPFinancial;
+struct QCPCandlestickOptions;
+class QCPCurve;
+class QCPHistogram;
+class QCPStatisticalBox;
 class QCPItemAnnotation;
 class QCPItemZoomIndicator;
 
@@ -174,6 +181,77 @@ struct QCPColorMapOptions
     bool colorBar = true;
     std::optional<QCPRange> dataRange = std::nullopt;
     QString name = { };
+};
+
+/*!
+  How QCPAxisRect::bar() styles the bars it makes: the brush and pen of the bars, their width in key
+  units, and their name. A field left unset keeps the bars' own, as QCPLineOptions does.
+*/
+struct QCPBarOptions
+{
+    std::optional<QBrush> brush = std::nullopt;
+    std::optional<QPen> pen = std::nullopt;
+    std::optional<double> width = std::nullopt;
+    QString name = { };
+    //! The key axis of the bars; empty keeps the rect's bottom axis. Must be one of this rect's axes.
+    QCPHandle<QCPAxis> keyAxis = { };
+    //! The value axis of the bars; empty keeps the rect's left axis. Must be one of this rect's axes.
+    QCPHandle<QCPAxis> valueAxis = { };
+};
+
+/*!
+  How QCPAxisRect::scatter() styles the markers it makes: their scatter style, the pen they are drawn
+  with when set, and the graph's name. The graph draws no line, only the markers.
+*/
+struct QCPScatterOptions
+{
+    QCPScatterStyle scatterStyle = QCPScatterStyle(QCPScatterStyle::ssDisc);
+    std::optional<QPen> pen = std::nullopt;
+    QString name = { };
+    QCPHandle<QCPAxis> keyAxis = { };
+    QCPHandle<QCPAxis> valueAxis = { };
+};
+
+/*!
+  How QCPAxisRect::errorbar() styles the error bars it makes: the pen of the bars (unset takes the
+  value's pen), the full width of their caps in pixels, and the graph's name. The graph draws no
+  line, only the bars.
+*/
+struct QCPErrorbarOptions
+{
+    std::optional<QPen> pen = std::nullopt;
+    double capWidth = 6;
+    QString name = { };
+    QCPHandle<QCPAxis> keyAxis = { };
+    QCPHandle<QCPAxis> valueAxis = { };
+};
+
+/*!
+  How QCPAxisRect::hist() styles the histogram it makes: the number of bins, the brush and pen of
+  the bars, and the name. Unset brush and pen keep the plottable colour the rect's cycle gives.
+*/
+struct QCPHistOptions
+{
+    int bins = 10;
+    std::optional<QBrush> brush = std::nullopt;
+    std::optional<QPen> pen = std::nullopt;
+    QString name = { };
+    QCPHandle<QCPAxis> keyAxis = { };
+    QCPHandle<QCPAxis> valueAxis = { };
+};
+
+/*!
+  How QCPAxisRect::boxplot() styles the boxes it makes: their width in key units, the brush and pen
+  of the box, and the name. Unset fields keep the box's own.
+*/
+struct QCPBoxOptions
+{
+    std::optional<double> width = std::nullopt;
+    std::optional<QBrush> brush = std::nullopt;
+    std::optional<QPen> pen = std::nullopt;
+    QString name = { };
+    QCPHandle<QCPAxis> keyAxis = { };
+    QCPHandle<QCPAxis> valueAxis = { };
 };
 
 class QCP_LIB_DECL QCPAxisRect : public QCPArea
@@ -305,6 +383,54 @@ public:
     template <QCPNumberRange X, QCPNumberRange Y, QCPColumns Z>
     QCPColorMap2Ops<QCPColorMap2, void> colorMap(const X& x, const Y& y, const Z& z,
                                                  const QCPColorMapOptions& options = { });
+
+    // Bars of \a values at \a keys, one bar per pair, on the axes \a options names. Defined in
+    // axisrect-shortcuts.h.
+    template <QCPNumberRange K, QCPNumbersOnly V>
+    QCPBarsOps<QCPBars, void> bar(const K& keys, const V& values, const QCPBarOptions& options = { });
+    // Markers of \a values at \a keys, with no line between them. Defined in axisrect-shortcuts.h.
+    template <QCPNumberRange K, QCPNumbersOnly V>
+    QCPGraphOps<QCPGraph, void> scatter(const K& keys, const V& values,
+                                        const QCPScatterOptions& options = { });
+    // Error bars of \a errors either side of \a values, at \a keys: the bars run from value - error
+    // to value + error. The bounds form takes the two ends of each bar, \a lower and \a upper, as
+    // they are. Both are one graph with the bars drawn through setComponentErrorBars(). Defined in
+    // axisrect-shortcuts.h.
+    template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly E>
+    QCPGraphOps<QCPGraph, void> errorbar(const K& keys, const V& values, const E& errors,
+                                         const QCPErrorbarOptions& options = { });
+    template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly L, QCPNumbersOnly U>
+    QCPGraphOps<QCPGraph, void> errorbar(const K& keys, const V& values, const L& lower,
+                                         const U& upper, const QCPErrorbarOptions& options = { });
+    // The histogram of \a samples, NaN and infinities left out, binned by options.bins. Empty
+    // samples give an empty histogram. Defined in axisrect-shortcuts.h.
+    template <QCPNumbersOnly S>
+    QCPHistogramOps<QCPHistogram, void> hist(const S& samples, const QCPHistOptions& options = { });
+    // One box per key from its samples: quartiles and 1.5 IQR whiskers, as matplotlib draws them,
+    // with the outliers beyond the whiskers. A key without a finite sample gets no box. The other
+    // form takes the five statistics as they are. Defined in axisrect-shortcuts.h.
+    template <QCPNumberRange K, std::ranges::forward_range S>
+    QCPStatisticalBoxOps<QCPStatisticalBox, void> boxplot(const K& keys, const S& samplesPerKey,
+                                                          const QCPBoxOptions& options = { });
+    template <QCPNumberRange K, QCPNumbersOnly MN, QCPNumbersOnly LQ, QCPNumbersOnly MD,
+              QCPNumbersOnly UQ, QCPNumbersOnly MX>
+    QCPStatisticalBoxOps<QCPStatisticalBox, void> boxplot(const K& keys, const MN& minimum,
+                                                          const LQ& lowerQuartile, const MD& median,
+                                                          const UQ& upperQuartile, const MX& maximum,
+                                                          const QCPBoxOptions& options = { });
+    // The curve through \a t, \a keys and \a values, styled by \a options. Defined in
+    // axisrect-shortcuts.h.
+    template <QCPNumberRange T, QCPNumberRange K, QCPNumbersOnly V>
+    QCPCurveOps<QCPCurve, void> curve(const T& t, const K& keys, const V& values,
+                                      const QCPLineOptions& options = { });
+    // The candles of open, high, low and close at \a keys, styled by \a options. Defined in
+    // axisrect-shortcuts.h.
+    // The options are required: the struct is defined in axisrect-shortcuts.h, after this class.
+    template <QCPNumberRange K, QCPNumbersOnly O, QCPNumbersOnly H, QCPNumbersOnly L,
+              QCPNumbersOnly C>
+    QCPFinancialOps<QCPFinancial, void> candlestick(const K& keys, const O& open, const H& high,
+                                                    const L& low, const C& close,
+                                                    const QCPCandlestickOptions& options);
 
     qcp::HandleFor<QCPAxis> addAxis(QCPAxis::AxisType type);
     QList<qcp::HandleFor<QCPAxis>> addAxes(QCPAxis::AxisTypes types);

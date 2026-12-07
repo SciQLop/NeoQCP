@@ -184,6 +184,7 @@ neoqcp_moc_headers = [
             'src/plottables/plottable-colormap2.h',
             'src/plottables/plottable-histogram2d.h',
             'src/plottables/plottable-histogram.h',
+            'src/plottables/box-stats.h',
             'src/qcp.h',
             'src/scatterstyle.h',
             'src/selection.h',

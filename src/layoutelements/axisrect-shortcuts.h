@@ -8,6 +8,9 @@
 #ifndef QCP_LAYOUTELEMENT_AXISRECT_SHORTCUTS_H
 #define QCP_LAYOUTELEMENT_AXISRECT_SHORTCUTS_H
 
+#include <functional>
+#include <memory>
+#include <numeric>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -19,38 +22,167 @@
 #include "../plottables/graph-fill.h"
 #include "../plottables/plottable-graph.h"
 #include "../plottables/plottable-fillbetween.h"
+#include "../plottables/plottable-bars.h"
 #include "../plottables/plottable-colormap2.h"
+#include "../plottables/plottable-curve.h"
+#include "../plottables/plottable-financial.h"
+#include "../plottables/plottable-histogram.h"
+#include "../plottables/plottable-statisticalbox.h"
+#include "../plottables/box-stats.h"
+#include "../datasource/soa-multi-datasource.h"
 #include "construct.h"
 #include "layoutelement-axisrect.h"
 
+/*!
+  How QCPAxisRect::candlestick() styles the candles it makes: their chart style, their width in key
+  units, and the name. Unset width keeps the candles' own.
+*/
+struct QCPCandlestickOptions
+{
+    QCPFinancial::ChartStyle style = QCPFinancial::csCandlestick;
+    std::optional<double> width = std::nullopt;
+    QString name = { };
+    QCPHandle<QCPAxis> keyAxis = { };
+    QCPHandle<QCPAxis> valueAxis = { };
+};
+
 namespace qcp::detail
 {
+// The one place a line's options reach a line: the pen, width, name and marker style it names.
+template <typename Line>
+void styleLine(Line* line, const QCPLineOptions& options)
+{
+    if (options.pen)
+        line->setPen(*options.pen);
+    if (options.width)
+        line->setPenWidth(*options.width);
+    if (!options.name.isEmpty())
+        line->setName(options.name);
+    if (options.scatterStyle.shape() != QCPScatterStyle::ssNone)
+        line->setScatterStyle(options.scatterStyle);
+}
+
 inline qcp::HandleFor<QCPGraph> styled(qcp::HandleFor<QCPGraph> graph, const QCPLineOptions& options)
 {
     if (!graph)
         return graph;
-    if (options.pen)
-        graph->setPen(*options.pen);
-    if (options.width)
-        graph->setPenWidth(*options.width);
-    if (!options.name.isEmpty())
-        graph->setName(options.name);
-    if (options.scatterStyle.shape() != QCPScatterStyle::ssNone)
-        graph->setScatterStyle(options.scatterStyle);
+    styleLine(graph.get(), options);
     return graph;
 }
 
-// The axis a line is drawn on: the one its options name, or the rect's default when they name none.
-// isUnset() tells an empty handle from a dead one, so a dead axis still reaches add() and is refused
-// there.
-inline QCPHandle<QCPAxis> keyAxisOf(const QCPAxisRect& rect, const QCPLineOptions& options)
+inline void styleBars(QCPBars* bars, const QCPBarOptions& options)
+{
+    if (options.brush)
+        bars->setBrush(*options.brush);
+    if (options.pen)
+        bars->setPen(*options.pen);
+    if (options.width)
+        bars->setWidth(*options.width);
+    if (!options.name.isEmpty())
+        bars->setName(options.name);
+}
+
+// The pen of the markers is the graph's: a scatter style that names no pen takes the graph's.
+inline void styleScatter(QCPGraph* graph, const QCPScatterOptions& options)
+{
+    graph->setLineStyle(QCPGraph::lsNone);
+    graph->setScatterStyle(options.scatterStyle);
+    if (options.pen)
+        graph->setPen(*options.pen);
+    if (!options.name.isEmpty())
+        graph->setName(options.name);
+}
+
+// The bars run between the graph's columns 1 and 2, drawn at column 0; the line is hidden.
+inline void styleErrorbars(QCPGraph* graph, const QCPErrorbarOptions& options)
+{
+    graph->setLineStyle(QCPGraph::lsNone);
+    graph->setComponentErrorBars(0, 1, 2, options.capWidth, options.pen);
+    if (!options.name.isEmpty())
+        graph->setName(options.name);
+}
+
+inline void styleHist(QCPHistogram* histogram, const QCPHistOptions& options)
+{
+    if (options.brush)
+        histogram->setBrush(*options.brush);
+    if (options.pen)
+        histogram->setPen(*options.pen);
+    if (!options.name.isEmpty())
+        histogram->setName(options.name);
+}
+
+inline void styleBoxes(QCPStatisticalBox* box, const QCPBoxOptions& options)
+{
+    if (options.width)
+        box->setWidth(*options.width);
+    if (options.brush)
+        box->setBrush(*options.brush);
+    if (options.pen)
+        box->setPen(*options.pen);
+    if (!options.name.isEmpty())
+        box->setName(options.name);
+}
+
+inline void styleCandles(QCPFinancial* candles, const QCPCandlestickOptions& options)
+{
+    candles->setChartStyle(options.style);
+    if (options.width)
+        candles->setWidth(*options.width);
+    if (!options.name.isEmpty())
+        candles->setName(options.name);
+}
+
+// The axis a plottable is drawn on: the one its options name, or the rect's default when they name
+// none. isUnset() tells an empty handle from a dead one, so a dead axis still reaches add() and is
+// refused there.
+template <typename Options>
+QCPHandle<QCPAxis> keyAxisOf(const QCPAxisRect& rect, const Options& options)
 {
     return options.keyAxis.isUnset() ? rect.xAxis() : options.keyAxis;
 }
 
-inline QCPHandle<QCPAxis> valueAxisOf(const QCPAxisRect& rect, const QCPLineOptions& options)
+template <typename Options>
+QCPHandle<QCPAxis> valueAxisOf(const QCPAxisRect& rect, const Options& options)
 {
     return options.valueAxis.isUnset() ? rect.yAxis() : options.valueAxis;
+}
+
+// The samples as a multi data source: one value column, keyed by position.
+inline std::shared_ptr<QCPMultiDataSource> samplesSource(std::vector<double> samples)
+{
+    std::vector<double> positions(samples.size());
+    std::iota(positions.begin(), positions.end(), 0.0);
+    return std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+        std::move(positions), std::vector<std::vector<double>> { std::move(samples) });
+}
+
+// One box per key that has a finite sample; a key without one gets no box.
+template <std::ranges::forward_range S>
+QVector<QCPStatisticalBoxData> boxesOf(const std::vector<double>& keys, const S& samplesPerKey)
+{
+    QVector<QCPStatisticalBoxData> boxes;
+    std::size_t index = 0;
+    for (const auto& samples : samplesPerKey)
+    {
+        const std::optional<qcp::stats::BoxStats> stats
+            = qcp::stats::boxStats(qcp::toDoubles(samples));
+        if (stats)
+            boxes.append(QCPStatisticalBoxData(keys[index], stats->minimum, stats->lowerQuartile,
+                                               stats->median, stats->upperQuartile, stats->maximum,
+                                               QVector<double>(stats->outliers.begin(),
+                                                               stats->outliers.end())));
+        ++index;
+    }
+    return boxes;
+}
+
+inline QSharedPointer<QCPStatisticalBoxDataContainer>
+boxContainer(const QVector<QCPStatisticalBoxData>& boxes)
+{
+    auto container = QSharedPointer<QCPStatisticalBoxDataContainer>::create();
+    container->set(boxes);
+    return container;
 }
 } // namespace qcp::detail
 
@@ -376,6 +508,178 @@ QCPAxisRect::zoomIndicator(const QCPHandle<QCPAxisRect>& inset, const QCPShapeOp
         return qcp::HandleFor<QCPItemZoomIndicator>();
     }
     return item;
+}
+
+/*!
+  Bars of \a values at \a keys, one bar per pair, styled by \a options. Returns an empty handle
+  as add<QCPBars>() does.
+*/
+template <QCPNumberRange K, QCPNumbersOnly V>
+qcp::HandleFor<QCPBars> QCPAxisRect::bar(const K& keys, const V& values, const QCPBarOptions& options)
+{
+    const qcp::HandleFor<QCPBars> bars = add<QCPBars>(qcp::detail::keyAxisOf(*this, options),
+                                                      qcp::detail::valueAxisOf(*this, options),
+                                                      keys, values);
+    if (bars)
+        qcp::detail::styleBars(bars.get(), options);
+    return bars;
+}
+
+/*!
+  Markers of \a values at \a keys, styled by \a options: the graph draws no line, only the
+  markers of its scatter style, in the pen \a options names or the graph's own.
+*/
+template <QCPNumberRange K, QCPNumbersOnly V>
+qcp::HandleFor<QCPGraph> QCPAxisRect::scatter(const K& keys, const V& values,
+                                             const QCPScatterOptions& options)
+{
+    const qcp::HandleFor<QCPGraph> graph = add<QCPGraph>(qcp::detail::keyAxisOf(*this, options),
+                                                         qcp::detail::valueAxisOf(*this, options),
+                                                         keys, values);
+    if (graph)
+        qcp::detail::styleScatter(graph.get(), options);
+    return graph;
+}
+
+/*!
+  Error bars of \a errors either side of \a values at \a keys: each bar runs from value - error to
+  value + error. The graph holds the value and both bounds as its three columns, and the bars are
+  drawn between the two bounds through setComponentErrorBars(). A value and an error of a different
+  count are misuse: one report and an empty handle.
+*/
+template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly E>
+qcp::HandleFor<QCPGraph> QCPAxisRect::errorbar(const K& keys, const V& values, const E& errors,
+                                              const QCPErrorbarOptions& options)
+{
+    const std::vector<double> value = qcp::toDoubles(values);
+    const std::vector<double> error = qcp::toDoubles(errors);
+    QCP_CHECK_OR_RETURN(error.size() == value.size(),
+                        "each value needs one error: the errors and values differ in length",
+                        qcp::HandleFor<QCPGraph> { });
+    std::vector<double> lower(value.size()), upper(value.size());
+    std::ranges::transform(value, error, lower.begin(), std::minus<> {});
+    std::ranges::transform(value, error, upper.begin(), std::plus<> {});
+    return errorbar(keys, value, lower, upper, options);
+}
+
+/*!
+  Error bars at \a keys from \a lower to \a upper, around \a values, styled by \a options. Each
+  bound is a value of its own, as the bars are drawn between them. Bounds of a count other than the
+  values' are misuse: one report and an empty handle.
+*/
+template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly L, QCPNumbersOnly U>
+qcp::HandleFor<QCPGraph> QCPAxisRect::errorbar(const K& keys, const V& values, const L& lower,
+                                              const U& upper, const QCPErrorbarOptions& options)
+{
+    const std::vector<double> value = qcp::toDoubles(values);
+    const std::vector<double> low = qcp::toDoubles(lower);
+    const std::vector<double> high = qcp::toDoubles(upper);
+    QCP_CHECK_OR_RETURN(low.size() == value.size() && high.size() == value.size(),
+                        "each bound needs one value per point", qcp::HandleFor<QCPGraph> { });
+    const std::vector<std::vector<double>> columns { value, low, high };
+    const qcp::HandleFor<QCPGraph> graph = add<QCPGraph>(qcp::detail::keyAxisOf(*this, options),
+                                                         qcp::detail::valueAxisOf(*this, options),
+                                                         keys, columns);
+    if (graph)
+        qcp::detail::styleErrorbars(graph.get(), options);
+    return graph;
+}
+
+/*!
+  The histogram of \a samples, binned into options.bins bins, styled by \a options. NaN and
+  infinite samples are left out. Samples that are empty once they are left out give a histogram
+  with nothing to draw; the bins come in the background, as they do for any histogram.
+*/
+template <QCPNumbersOnly S>
+qcp::HandleFor<QCPHistogram> QCPAxisRect::hist(const S& samples, const QCPHistOptions& options)
+{
+    const qcp::HandleFor<QCPHistogram> histogram
+        = add<QCPHistogram>(qcp::detail::keyAxisOf(*this, options),
+                            qcp::detail::valueAxisOf(*this, options));
+    if (!histogram)
+        return histogram;
+    histogram->setBins(options.bins);
+    const std::vector<double> values = qcp::stats::finiteValues(qcp::toDoubles(samples));
+    if (!values.empty())
+        histogram->setDataSource(qcp::detail::samplesSource(values));
+    qcp::detail::styleHist(histogram.get(), options);
+    return histogram;
+}
+
+/*!
+  One box per key from its samples, styled by \a options: the quartiles, whiskers at the most
+  extreme samples within 1.5 IQR of the box, and the samples beyond them as outliers. A key with no
+  finite sample gets no box. \a samplesPerKey needs one list of samples per key, or the call is
+  misuse: one report and an empty handle.
+*/
+template <QCPNumberRange K, std::ranges::forward_range S>
+qcp::HandleFor<QCPStatisticalBox> QCPAxisRect::boxplot(const K& keys, const S& samplesPerKey,
+                                                      const QCPBoxOptions& options)
+{
+    const std::vector<double> keyValues = qcp::toDoubles(keys);
+    QCP_CHECK_OR_RETURN(std::ranges::distance(samplesPerKey) == std::ssize(keyValues),
+                        "boxplot needs one list of samples per key",
+                        qcp::HandleFor<QCPStatisticalBox> { });
+    const qcp::HandleFor<QCPStatisticalBox> box
+        = add<QCPStatisticalBox>(qcp::detail::keyAxisOf(*this, options),
+                                 qcp::detail::valueAxisOf(*this, options));
+    if (!box)
+        return box;
+    box->setData(qcp::detail::boxContainer(qcp::detail::boxesOf(keyValues, samplesPerKey)));
+    qcp::detail::styleBoxes(box.get(), options);
+    return box;
+}
+
+/*!
+  One box per key from the five statistics as they are: the minimum, the lower quartile, the median,
+  the upper quartile and the maximum, styled by \a options. Each list needs one value per key.
+*/
+template <QCPNumberRange K, QCPNumbersOnly MN, QCPNumbersOnly LQ, QCPNumbersOnly MD,
+          QCPNumbersOnly UQ, QCPNumbersOnly MX>
+qcp::HandleFor<QCPStatisticalBox> QCPAxisRect::boxplot(const K& keys, const MN& minimum,
+                                                      const LQ& lowerQuartile, const MD& median,
+                                                      const UQ& upperQuartile, const MX& maximum,
+                                                      const QCPBoxOptions& options)
+{
+    const qcp::HandleFor<QCPStatisticalBox> box
+        = add<QCPStatisticalBox>(qcp::detail::keyAxisOf(*this, options),
+                                 qcp::detail::valueAxisOf(*this, options), keys, minimum,
+                                 lowerQuartile, median, upperQuartile, maximum);
+    if (box)
+        qcp::detail::styleBoxes(box.get(), options);
+    return box;
+}
+
+/*!
+  The curve through \a t, \a keys and \a values, styled by \a options as line() styles a graph.
+*/
+template <QCPNumberRange T, QCPNumberRange K, QCPNumbersOnly V>
+qcp::HandleFor<QCPCurve> QCPAxisRect::curve(const T& t, const K& keys, const V& values,
+                                           const QCPLineOptions& options)
+{
+    const qcp::HandleFor<QCPCurve> curve
+        = add<QCPCurve>(qcp::detail::keyAxisOf(*this, options),
+                        qcp::detail::valueAxisOf(*this, options), t, keys, values);
+    if (curve)
+        qcp::detail::styleLine(curve.get(), options);
+    return curve;
+}
+
+/*!
+  The candles of \a open, \a high, \a low and \a close at \a keys, one per key, styled by
+  \a options.
+*/
+template <QCPNumberRange K, QCPNumbersOnly O, QCPNumbersOnly H, QCPNumbersOnly L, QCPNumbersOnly C>
+qcp::HandleFor<QCPFinancial> QCPAxisRect::candlestick(const K& keys, const O& open, const H& high,
+                                                     const L& low, const C& close,
+                                                     const QCPCandlestickOptions& options)
+{
+    const qcp::HandleFor<QCPFinancial> candles
+        = add<QCPFinancial>(qcp::detail::keyAxisOf(*this, options),
+                            qcp::detail::valueAxisOf(*this, options), keys, open, high, low, close);
+    if (candles)
+        qcp::detail::styleCandles(candles.get(), options);
+    return candles;
 }
 
 #endif // QCP_LAYOUTELEMENT_AXISRECT_SHORTCUTS_H

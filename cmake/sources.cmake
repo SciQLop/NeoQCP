@@ -206,6 +206,7 @@ set(NEOQCP_MOC_HEADERS
     src/plottables/plottable-colormapped.h
     src/plottables/plottable-histogram2d.h
     src/plottables/plottable-histogram.h
+    src/plottables/box-stats.h
     src/qcp.h
     src/scatterstyle.h
     src/selection.h
