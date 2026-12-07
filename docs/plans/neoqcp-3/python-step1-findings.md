@@ -450,3 +450,44 @@ calls `unregisterWrapper` (map entry only; no child walk). The suite runs 28 pas
   Only the opaque-typed ones were removed here. The rest are a step 2 decision (review M5).
 - **M2, wheel selection.** `build` now lists `cp312-*`, `cp313-*` and `cp314-*`, as SciQLopPlots does by
   building abi3 once and testing on each later Python.
+
+## Left for step 2
+
+Step 1's reviews deferred these. None breaks a user today.
+
+**Surface to decide**
+- Protected members are bound: `*Raw` getters (`keyAxisRaw`, `plottablesRaw`, `axisRectsRaw`, ...) return parts
+  without the owner link, and protected data members show as attributes (`QCPAxis.mTicks`). Remove them.
+- Public part constructors are bound (`QCPAxisRect(plot)`, `QCPLayer(plot, name)`, `QCPAxis(rect, type)`,
+  `QCPGraph()`): a Python-built part is owned by Python, outside the plot's `add<T>` flow. Remove them or route
+  them to the plot's factory.
+- `QCPHandle<QCPAxis|QCPGraph|QCPLayer|QCustomPlot>` are bound, but no bound function returns one.
+- `legendComponents` was dropped undiagnosed (needs `QList<int>`); `drawnDataRange` keeps `QCPDrawable` from
+  binding; the functions dropped with the base handle instantiations are not listed.
+- `QCPGraph(selection=...)` still names `QCPDataSelection` in its signature and raises `NameError`.
+- `true_property` maps some `Q_PROPERTY` WRITEs to private `*Raw` setters (`layer.h:329`).
+
+**Data path and misuse**
+- `line()` copies per element and accepts `bytes` as numbers: replace with the numpy path.
+- Calls from a worker thread, and how misuse reaches Python: dev builds (`debugoptimized`, no `QT_NO_DEBUG`) abort
+  on misuse; the wheel warns.
+
+**Glue**
+- The destroyed hook looks up only the first wrapper at an address (`retrieveWrapper`).
+- It sets a dynamic property `neoqcpWatched`, visible in `dynamicPropertyNames()`.
+- `__init__.py` aliases `sys.modules["NeoQCPBindings"]`; SciQLopPlots does the same. Check whether shiboken's
+  signature lookups need it, and fix the comment's reason.
+
+**Build and CI**
+- The generator does not rerun when NeoQCP headers change (`NeoQCPBindings/meson.build` `depend_files` lists only
+  `bindings.h` and `glue.h`): dev builds go stale.
+- `shiboken-gen.py` finds its flags in `intro-targets.json` by target-name prefix (fragile).
+- Linux wheel tests run with aqt's Qt on `LD_LIBRARY_PATH`, not PySide6's Qt.
+- macOS deployment target 12.0; PySide6 6.12 needs 13 or later, as SciQLopPlots uses (13.3).
+- On macOS the allocator sometimes never reuses a freed rect's address; the address-reuse test then skips.
+- `shiboken-helper.py` has unused imports.
+
+**Tests**
+- No test checks that `QCPAxisRect`/`QCPAxis`/`QCPGraph`/`QCP` are exported, or that a saved PNG is not blank.
+- The garbage-cycle test can only fail by crashing; the refused-range test does not assert the warning text.
+- The `parentPlot` cycle and `findChildren` guard tests did not fail before their fixes.
