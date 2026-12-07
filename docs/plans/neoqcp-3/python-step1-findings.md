@@ -374,3 +374,25 @@ None of the three classes has a definition of the re-declared method, so each st
 - `line()` width: optional, None means default. `scatterStyle`: deferred.
 - Access: `axis-base.h` keeps the two protected pure virtuals protected. `draw` on colormapped and line plottables is public, as in QCPPlottable.
 - C++ suite: 8/8 OK on Coder. Python tests: 21 passed.
+
+## Task 3: removed parts and refused ranges (`python/tests/test_lifetime.py`)
+
+Before any change (Coder, `test_lifetime.py` with the brief's tests, the deleted-plot test
+using `shiboken6.delete` per ruling 1):
+
+- `test_a_rect_removed_by_a_new_grid_raises`: passed. `setAxisRectGrid(1, 1)` frees the
+  lower rect, so no call change was needed.
+- `test_a_rect_of_a_deleted_plot_raises`: passed. `del plot` is not used: the rect keeps the
+  plot alive by design, so the test deletes the plot with `shiboken6.delete(plot)`.
+- `test_a_refused_range_warns_and_keeps_the_range`: failed. The range was kept, but the
+  warning did not reach `capfd`. Cause: Qt's default message handler output bypasses
+  `capfd` under pytest's fd capture. `os.write(2, ...)` is captured, and `-s` captures the
+  Qt output, but the default run does not. `QT_LOGGING_TO_CONSOLE=1` does not change it.
+  The warning itself is emitted (`QtWarningMsg: NeoQCP misuse in ... outside the bounds ...`).
+  Fix in the test only: read the warning through `qInstallMessageHandler`. The C++ check
+  is unchanged. The test still proves it is a warning and the range is kept.
+
+Fix round: none in the binding or the C++ removal model.
+
+A run where the failing test was still in place segfaulted during garbage collection after
+the failure. It did not recur once the test passed, and the full suite is green (26 passed).
