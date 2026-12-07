@@ -15,7 +15,12 @@
 
     <!-- QCPScatterStyle: declared for completeness; line()'s scatterStyle keyword is
           not supported yet (a bare value type has no settable fields). -->
-    <value-type name="QCPScatterStyle"/>
+    <value-type name="QCPScatterStyle">
+        <!-- Take a QCPPainter (opaque): removed, see the drawing-types note above. -->
+        <modify-function signature="applyTo(QCPPainter*,const QPen&amp;)const" remove="all"/>
+        <modify-function signature="drawShape(QCPPainter*,const QPointF&amp;)const" remove="all"/>
+        <modify-function signature="drawShape(QCPPainter*,double,double)const" remove="all"/>
+    </value-type>
 
     <!-- Global enum class (QCustomPlot::hitsAt); no Q_ENUM, so the kind is explicit. -->
     <enum-type name="QCPHitAction" python-type="IntEnum"/>
@@ -24,8 +29,8 @@
          idiom). They exist so that the pure virtuals using them are translatable and
          re-enter the code model; only then do the remove="all" entries below match and
          shiboken emits a stub implementation in the wrapper, keeping the wrapper concrete
-         so the generated constructor compiles. Every non-pure use is removed as well, so
-         no PyObject-cast conversion is ever generated. -->
+         so the generated constructor compiles. Each member that takes or holds one is removed
+         (python/tests/test_opaque_types.py lists them), so no PyObject-cast conversion is generated. -->
     <primitive-type name="QCPDrawContext" target-lang-api-name="PyObject"/>
     <primitive-type name="QCPPainter" target-lang-api-name="PyObject"/>
     <primitive-type name="QCPDataSelection" target-lang-api-name="PyObject"/>
@@ -45,6 +50,10 @@
          (see the findings file), and the derived classes bind without them. -->
     <object-type name="QCPTeardown"/>
     <object-type name="QCPLayer" parent-management="yes">
+        <!-- Take a QCPPainter (opaque): removed, see the drawing-types note above. -->
+        <modify-function signature="draw(QCPPainter*)" remove="all"/>
+        <modify-function signature="painterSlice(const QCPPainter&amp;)" remove="all"/>
+        <modify-function signature="closePainterSlice(QCPPainter&amp;)" remove="all"/>
         <inject-code class="native" position="beginning" file="glue.h" snippet="owned-to-python"/>
         <modify-function signature="parentPlot()const" remove="all"/>
         <add-function signature="parentPlot()const" return-type="QCustomPlot*">
@@ -59,6 +68,7 @@
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
         <!-- standardLayer() is static and returns a handle; it has no owner to keep alive, so it is removed. -->
+        <modify-function signature="applyAntialiasingHint(QCPPainter*,bool,QCP::AntialiasedElement)const" remove="all"/>
         <modify-function signature="standardLayer(const QCustomPlot*, const QString&amp;)" remove="all"/>
         <modify-function signature="layer()const" remove="all"/>
         <modify-function signature="parentPlot()const" remove="all"/>
@@ -89,6 +99,9 @@
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
         <!-- dependentLayers() returns a list of layer handles; a list has no owner link, so it is removed. -->
         <modify-function signature="dependentLayers()const" remove="all"/>
+        <!-- mSelection is a QCPDataSelection (opaque): the protected field would be copied as a PyObject. -->
+        <modify-field name="mSelection" remove="all"/>
+        <modify-function signature="drawLegendIcon(QCPPainter*,const QRectF&amp;)const" remove="all"/>
         <!-- Non-pure users of the opaque types: removed so they never generate
              PyObject-cast conversions. -->
         <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
@@ -97,8 +110,6 @@
         <modify-function signature="setSelection(QCPDataSelection)" remove="all"/>
         <modify-function signature="assignSelection(QCPDataSelection)" remove="all"/>
     </object-type>
-    <!-- QCPColorMapped/QCPLine inherit QCPPlottable::draw, which is not in their own
-         code model: the add-function adds the override stub to each wrapper. -->
     <!-- QCPColorMapped/QCPLine: draw is the pure virtual inherited from QCPPlottable,
          re-declared as pure in the headers (meaning-neutral) so the removal matches and
          shiboken emits a stub implementation in the wrapper, keeping it concrete. -->
@@ -120,6 +131,10 @@
          handle returns go through neoqcpOwnedToPython (glue.h) in an add-function. -->
 
     <object-type name="QCustomPlot" parent-management="yes">
+        <!-- Take a QCPPainter (opaque): removed, see the drawing-types note above. -->
+        <modify-function signature="draw(QCPPainter*)" remove="all"/>
+        <modify-function signature="drawBackground(QCPPainter*)" remove="all"/>
+        <modify-function signature="toPainter(QCPPainter*,int,int)" remove="all"/>
         <inject-code class="native" position="beginning" file="glue.h" snippet="owned-to-python"/>
         <!-- axisRect() returns a handle: an add-function returns the object (and keeps the plot alive
              while the returned rect lives, so NeoQCP.QCustomPlot().axisRect() stays valid). The
@@ -190,7 +205,7 @@
         <!-- The C++ line() is a concept-constrained template: shiboken cannot see it, so this
              add-function calls it. The template's definition lives in axisrect-shortcuts.h,
              which the wrapper must include itself. pen is a pointer so None means "no pen";
-             width is a pixel count, a negative value meaning "the default width". -->
+             width is a pixel count; None keeps the default width. -->
         <inject-code class="native" position="beginning" file="glue.h" snippet="owned-to-python"/>
         <inject-code class="native" position="beginning">#include &lt;qcustomplot.h&gt;
 
@@ -261,6 +276,9 @@ static bool neoqcpNumbersFrom(PyObject *sequence, QList&lt;double&gt; &amp;out, 
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
     </object-type>
     <object-type name="QCPGraph" parent-management="yes">
+        <!-- Take QCPDataSelection (opaque) or hold one: removed, see the drawing-types note above. -->
+        <modify-function signature="selectComponentRows(QList&lt;QCPDataSelection&gt;,bool,bool*)" remove="all"/>
+        <modify-field name="mLastRectSelections" remove="all"/>
         <!-- Non-pure users of the opaque types: removed so they never generate
              PyObject-cast conversions. -->
         <modify-function signature="componentSelection(int)const" remove="all"/>
