@@ -366,3 +366,11 @@ the class's own scope. Shiboken emits the stub only then.
   `draw(QCPDrawContext&) const override = 0`, inherited pure from `QCPPlottable`.
 
 None of the three classes has a definition of the re-declared method, so each stays abstract as before.
+
+## Fix round 1 (Task 2 review)
+
+- Owned objects: every C++ object returned to Python goes through `neoqcpOwnedToPython` (glue.h). It is the only place that handles null, keepReference to the owner, and invalidation on destroy.
+- Refused by shiboken: generic handle conversions (QCPAxisRectOps, QCPAxisOps, QCPGraphOps) and handle-typed signatures that raise NameError on bad arguments. Replaced by add-functions with object returns.
+- `line()` width: optional, None means default. `scatterStyle`: deferred.
+- Access: `axis-base.h` keeps the two protected pure virtuals protected. `draw` on colormapped and line plottables is public, as in QCPPlottable.
+- C++ suite: 8/8 OK on Coder. Python tests: 21 passed.

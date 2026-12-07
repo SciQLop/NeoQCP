@@ -44,10 +44,36 @@
          reports "Base class ... not found in the type system for setting up inheritance"
          (see the findings file), and the derived classes bind without them. -->
     <object-type name="QCPTeardown"/>
-    <object-type name="QCPLayer" parent-management="yes"/>
+    <object-type name="QCPLayer" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h" snippet="owned-to-python"/>
+        <modify-function signature="parentPlot()const" remove="all"/>
+        <add-function signature="parentPlot()const" return-type="QCustomPlot*">
+            <inject-code class="target" position="beginning">
+                QCustomPlot* result = %CPPSELF->parentPlot();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCustomPlot_IDX]), result, self);
+            </inject-code>
+        </add-function>
+    </object-type>
     <object-type name="QCPLayerable" parent-management="yes" force-abstract="yes">
+        <inject-code class="native" position="beginning" file="glue.h" snippet="owned-to-python"/>
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
+        <!-- standardLayer() is static and returns a handle; it has no owner to keep alive, so it is removed. -->
+        <modify-function signature="standardLayer(const QCustomPlot*, const QString&amp;)" remove="all"/>
+        <modify-function signature="layer()const" remove="all"/>
+        <modify-function signature="parentPlot()const" remove="all"/>
+        <add-function signature="layer()const" return-type="QCPLayer*">
+            <inject-code class="target" position="beginning">
+                QCPLayer* result = %CPPSELF->layer();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPLayer_IDX]), result, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="parentPlot()const" return-type="QCustomPlot*">
+            <inject-code class="target" position="beginning">
+                QCustomPlot* result = %CPPSELF->parentPlot();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCustomPlot_IDX]), result, self);
+            </inject-code>
+        </add-function>
     </object-type>
     <object-type name="QCPLayoutElement" parent-management="yes" force-abstract="yes"/>
     <object-type name="QCPAxisBase" parent-management="yes" force-abstract="yes">
@@ -61,6 +87,8 @@
     <object-type name="QCPPlottable" parent-management="yes" force-abstract="yes">
         <!-- draw is the pure virtual: the removal makes shiboken emit the wrapper stub. -->
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <!-- dependentLayers() returns a list of layer handles; a list has no owner link, so it is removed. -->
+        <modify-function signature="dependentLayers()const" remove="all"/>
         <!-- Non-pure users of the opaque types: removed so they never generate
              PyObject-cast conversions. -->
         <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
@@ -87,53 +115,48 @@
         <modify-function signature="selectTestRect(const QRectF&amp;, bool)const" remove="all"/>
     </object-type>
 
-    <!-- Handles (qcp::HandleFor<T>, i.e. T::OpsFor<T>) cross as the plain T* wrapper: one
-         conversion per handle type, so a function returning one needs no add-function. The
-         conversion goes through the handle's implicit get(); C++ keeps ownership, and a null
-         handle becomes None. -->
-    <primitive-type name="QCPAxisRectOps&lt;QCPAxisRect&gt;" target-lang-api-name="PyObject">
-        <conversion-rule>
-            <native-to-target>
-                QCPAxisRect* object = %in.get();
-                return %CONVERTTOPYTHON[QCPAxisRect*](object);
-            </native-to-target>
-        </conversion-rule>
-    </primitive-type>
-    <primitive-type name="QCPAxisOps&lt;QCPAxis&gt;" target-lang-api-name="PyObject">
-        <conversion-rule>
-            <native-to-target>
-                QCPAxis* object = %in.get();
-                return %CONVERTTOPYTHON[QCPAxis*](object);
-            </native-to-target>
-        </conversion-rule>
-    </primitive-type>
-    <primitive-type name="QCPGraphOps&lt;QCPGraph&gt;" target-lang-api-name="PyObject">
-        <conversion-rule>
-            <native-to-target>
-                QCPGraph* object = %in.get();
-                return %CONVERTTOPYTHON[QCPGraph*](object);
-            </native-to-target>
-        </conversion-rule>
-    </primitive-type>
+    <!-- Handles (qcp::HandleFor<T>) are not converted generically: a generic conversion has no owner to
+         keep alive and no destruction hook, so functions returning a handle are dropped. The bound
+         handle returns go through neoqcpOwnedToPython (glue.h) in an add-function. -->
 
     <object-type name="QCustomPlot" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h" snippet="owned-to-python"/>
         <!-- axisRect() returns a handle: an add-function returns the object (and keeps the plot alive
              while the returned rect lives, so NeoQCP.QCustomPlot().axisRect() stays valid). The
              native overloads are removed, since the handle conversion cannot express that link. -->
         <modify-function signature="axisRect(int)const" remove="all"/>
         <modify-function signature="axisRect(int,int)const" remove="all"/>
+        <modify-function signature="layer(const QString&amp;)const" remove="all"/>
+        <modify-function signature="layer(int)const" remove="all"/>
+        <modify-function signature="currentLayer()const" remove="all"/>
+        <add-function signature="layer(QString@name@)const" return-type="QCPLayer*">
+            <inject-code class="target" position="beginning">
+                QCPLayer* result = %CPPSELF->layer(%1);
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPLayer_IDX]), result, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="layer(int@index@)const" return-type="QCPLayer*">
+            <inject-code class="target" position="beginning">
+                QCPLayer* result = %CPPSELF->layer(%1);
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPLayer_IDX]), result, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="currentLayer()const" return-type="QCPLayer*">
+            <inject-code class="target" position="beginning">
+                QCPLayer* result = %CPPSELF->currentLayer();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPLayer_IDX]), result, self);
+            </inject-code>
+        </add-function>
         <add-function signature="axisRect(int@index@ = 0)const" return-type="QCPAxisRect*">
             <inject-code class="target" position="beginning">
                 QCPAxisRect* result = %CPPSELF->axisRect(%1);
-                %PYARG_0 = %CONVERTTOPYTHON[QCPAxisRect*](result);
-                Shiboken::Object::keepReference(reinterpret_cast&lt;SbkObject *&gt;(%PYARG_0), "owner", self);
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxisRect_IDX]), result, self);
             </inject-code>
         </add-function>
         <add-function signature="axisRect(int@row@, int@column@)const" return-type="QCPAxisRect*">
             <inject-code class="target" position="beginning">
                 QCPAxisRect* result = %CPPSELF->axisRect(%1, %2);
-                %PYARG_0 = %CONVERTTOPYTHON[QCPAxisRect*](result);
-                Shiboken::Object::keepReference(reinterpret_cast&lt;SbkObject *&gt;(%PYARG_0), "owner", self);
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxisRect_IDX]), result, self);
             </inject-code>
         </add-function>
         <!-- setAxisRectGrid's options struct becomes keyword arguments (ruling 6). -->
@@ -155,21 +178,20 @@
         <add-function signature="xAxis()const" return-type="QCPAxis*">
             <inject-code class="target" position="beginning">
                 QCPAxis* result = %CPPSELF->xAxis();
-                %PYARG_0 = %CONVERTTOPYTHON[QCPAxis*](result);
-                Shiboken::Object::keepReference(reinterpret_cast&lt;SbkObject *&gt;(%PYARG_0), "owner", self);
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxis_IDX]), result, self);
             </inject-code>
         </add-function>
         <add-function signature="yAxis()const" return-type="QCPAxis*">
             <inject-code class="target" position="beginning">
                 QCPAxis* result = %CPPSELF->yAxis();
-                %PYARG_0 = %CONVERTTOPYTHON[QCPAxis*](result);
-                Shiboken::Object::keepReference(reinterpret_cast&lt;SbkObject *&gt;(%PYARG_0), "owner", self);
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxis_IDX]), result, self);
             </inject-code>
         </add-function>
         <!-- The C++ line() is a concept-constrained template: shiboken cannot see it, so this
              add-function calls it. The template's definition lives in axisrect-shortcuts.h,
              which the wrapper must include itself. pen is a pointer so None means "no pen";
              width is a pixel count, a negative value meaning "the default width". -->
+        <inject-code class="native" position="beginning" file="glue.h" snippet="owned-to-python"/>
         <inject-code class="native" position="beginning">#include &lt;qcustomplot.h&gt;
 
 // Reads a Python sequence of numbers into \a out. A buffer whose ndim is not 1 is a ValueError;
@@ -202,7 +224,7 @@ static bool neoqcpNumbersFrom(PyObject *sequence, QList&lt;double&gt; &amp;out, 
     return !PyErr_Occurred();
 }
 </inject-code>
-        <add-function signature="line(PyObject@keys@, PyObject@values@, QPen*@pen@ = nullptr, double@width@ = -1, QString@name@ = QString())" return-type="QCPGraph*">
+        <add-function signature="line(PyObject@keys@, PyObject@values@, QPen*@pen@ = nullptr, PyObject@width@ = nullptr, QString@name@ = QString())" return-type="QCPGraph*">
             <inject-code class="target" position="beginning">
                 QList&lt;double&gt; keys;
                 QList&lt;double&gt; values;
@@ -215,12 +237,15 @@ static bool neoqcpNumbersFrom(PyObject *sequence, QList&lt;double&gt; &amp;out, 
                 QCPLineOptions options;
                 if (%3)
                     options.pen = *%3;
-                if (%4 >= 0)
-                    options.width = QCP::PixelLength{%4};
+                if (%4 &amp;&amp; %4 != Py_None) {
+                    const double width = PyFloat_AsDouble(%4);
+                    if (width == -1.0 &amp;&amp; PyErr_Occurred())
+                        return nullptr;
+                    options.width = QCP::PixelLength{width};
+                }
                 options.name = %5;
                 QCPGraph* graph = %CPPSELF->line(keys, values, options);
-                %PYARG_0 = %CONVERTTOPYTHON[QCPGraph*](graph);
-                Shiboken::Object::keepReference(reinterpret_cast&lt;SbkObject *&gt;(%PYARG_0), "owner", self);
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPGraph_IDX]), graph, self);
             </inject-code>
         </add-function>
     </object-type>
