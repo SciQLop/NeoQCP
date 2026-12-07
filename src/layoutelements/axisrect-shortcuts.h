@@ -666,6 +666,17 @@ qcp::HandleFor<QCPCurve> QCPAxisRect::curve(const T& t, const K& keys, const V& 
 }
 
 /*!
+  The candles of \a open, \a high, \a low and \a close at \a keys with the default style, width and
+  name: candlestick(keys, open, high, low, close, {}).
+*/
+template <QCPNumberRange K, QCPNumbersOnly O, QCPNumbersOnly H, QCPNumbersOnly L, QCPNumbersOnly C>
+qcp::HandleFor<QCPFinancial> QCPAxisRect::candlestick(const K& keys, const O& open, const H& high,
+                                                     const L& low, const C& close)
+{
+    return candlestick(keys, open, high, low, close, QCPCandlestickOptions {});
+}
+
+/*!
   The candles of \a open, \a high, \a low and \a close at \a keys, one per key, styled by
   \a options.
 */

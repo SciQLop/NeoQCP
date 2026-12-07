@@ -134,11 +134,41 @@ void TestShortcutsMpl::histOfNoSamplesIsEmpty()
 {
     QCPAxisRect* rect = mPlot->axisRect();
     const QCPHandle<QCPHistogram> empty = rect->hist(std::vector<double> {}, { .bins = 3 });
-    QVERIFY(empty);
     const QCPHandle<QCPHistogram> allNaN = rect->hist(std::vector<double> { kNaN, kNaN }, { .bins = 3 });
+    QVERIFY(empty);
     QVERIFY(allNaN);
-    QVERIFY(!empty->histogram() || empty->histogram()->heights.empty());
-    QVERIFY(!allNaN->histogram() || allNaN->histogram()->heights.empty());
+    test_misuse::Scoped misuse;
+    mPlot->rescaleAxes();
+    mPlot->replot();
+    for (const QCPHandle<QCPHistogram>& histogram : { empty, allNaN })
+    {
+        bool found = true;
+        QVERIFY(!histogram->histogram());
+        histogram->getKeyRange(found);
+        QVERIFY(!found);
+    }
+    QVERIFY(test_misuse::calls.empty());
+}
+
+void TestShortcutsMpl::histOfIdenticalSamplesHasOneBin()
+{
+    QCPAxisRect* rect = mPlot->axisRect();
+    const QCPHandle<QCPHistogram> histogram = rect->hist(std::vector<double> { 5, 5, 5 }, { .bins = 4 });
+    QVERIFY(histogram);
+    mPlot->rescaleAxes();
+    mPlot->replot();
+    QVERIFY(waitForHistogram(histogram.get()));
+    const std::vector<double>& heights = histogram->histogram()->heights[0];
+    int filled = 0;
+    double total = 0;
+    for (double height : heights)
+    {
+        QVERIFY(std::isfinite(height));
+        filled += height > 0 ? 1 : 0;
+        total += height;
+    }
+    QCOMPARE(filled, 1);
+    QCOMPARE(total, 3.0);
 }
 
 void TestShortcutsMpl::boxplotComputesQuartilesAndOutliers()
@@ -218,6 +248,32 @@ void TestShortcutsMpl::candlestickKeepsStyleAndWidth()
     QCOMPARE(candles->data()->size(), 2);
 }
 
+void TestShortcutsMpl::candlestickWithoutOptionsDraws()
+{
+    QCPAxisRect* rect = mPlot->axisRect();
+    const std::vector<double> xs { 0, 1 }, ys { 1, 2 };
+    const QCPHandle<QCPFinancial> candles = rect->candlestick(xs, ys, ys, ys, ys);
+    QVERIFY(candles);
+    QCOMPARE(candles->data()->size(), 2);
+    QCOMPARE(candles->chartStyle(), QCPFinancial::csCandlestick);
+    mPlot->rescaleAxes();
+    mPlot->replot();
+}
+
+void TestShortcutsMpl::errorbarIsOneLegendEntryWithHiddenBounds()
+{
+    QCPAxisRect* rect = mPlot->axisRect();
+    const QCPHandle<QCPGraph> graph = rect->errorbar(std::vector<double> { 1, 2 },
+                                                     std::vector<double> { 10, 20 },
+                                                     std::vector<double> { 1, 2 });
+    QVERIFY(graph);
+    mPlot->replot();
+    QCOMPARE(mPlot->legend->itemCount(), 1);
+    QVERIFY(mPlot->legend->hasItemWithPlottable(graph));
+    for (int column = 0; column < graph->componentCount(); ++column)
+        QCOMPARE(graph->component(column).lineStyle, QCPLine::lsNone);
+}
+
 void TestShortcutsMpl::foreignAxesAreRefusedWithOneReport()
 {
     QCustomPlot other;
@@ -268,6 +324,25 @@ void TestShortcutsMpl::boxStatsMatchMatplotlib()
     QVERIFY(whiskers.has_value());
     QCOMPARE(whiskers->maximum, 9.0);
     QCOMPARE(whiskers->outliers, std::vector<double> { 100.0 });
+}
+
+void TestShortcutsMpl::boxStatsOfExtremeSamples()
+{
+    const auto opposite = qcp::stats::boxStats({ -1e308, 1e308 });
+    QVERIFY(opposite.has_value());
+    QVERIFY(std::isfinite(opposite->lowerQuartile));
+    QVERIFY(std::isfinite(opposite->median));
+    QVERIFY(std::isfinite(opposite->upperQuartile));
+    QCOMPARE(opposite->minimum, -1e308);
+    QCOMPARE(opposite->maximum, 1e308);
+    QVERIFY(opposite->outliers.empty());
+
+    const auto spread = qcp::stats::boxStats({ -1e308, 0, 1e308 });
+    QVERIFY(spread.has_value());
+    QCOMPARE(spread->median, 0.0);
+    QCOMPARE(spread->minimum, -1e308);
+    QCOMPARE(spread->maximum, 1e308);
+    QVERIFY(spread->outliers.empty());
 }
 
 void TestShortcutsMpl::boxStatsOfNoFiniteSampleIsNone()

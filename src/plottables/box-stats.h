@@ -27,17 +27,19 @@ inline std::vector<double> finiteValues(std::vector<double> samples)
     return samples;
 }
 
-// The quantile q of sorted samples, between the two ranks around q * (n - 1).
+// The quantile q of sorted samples, between the two ranks around q * (n - 1). A weighted sum, not
+// a + t * (b - a): the difference of two extreme samples overflows to infinity, the weighted sum
+// of two finite values stays finite.
 inline double quantileOfSorted(const std::vector<double>& sorted, double q)
 {
     const double rank = q * double(sorted.size() - 1);
     const std::size_t lower = std::size_t(std::floor(rank));
     const std::size_t upper = std::min(lower + 1, sorted.size() - 1);
-    return sorted[lower] + (rank - double(lower)) * (sorted[upper] - sorted[lower]);
+    const double t = rank - double(lower);
+    return (1.0 - t) * sorted[lower] + t * sorted[upper];
 }
 
-// Empty when no sample is finite. The whiskers always exist: the largest sample is at least the
-// upper quartile, which is at least the lower fence, and symmetrically for the smallest sample.
+// Empty when no sample is finite.
 inline std::optional<BoxStats> boxStats(std::vector<double> samples)
 {
     samples = finiteValues(std::move(samples));
@@ -54,9 +56,13 @@ inline std::optional<BoxStats> boxStats(std::vector<double> samples)
     stats.lowerQuartile = lowerQuartile;
     stats.median = quantileOfSorted(samples, 0.5);
     stats.upperQuartile = upperQuartile;
-    stats.minimum = *std::ranges::find_if(samples, [lowFence](double v) { return v >= lowFence; });
-    stats.maximum = *std::ranges::find_if(std::views::reverse(samples),
-                                          [highFence](double v) { return v <= highFence; });
+    // The fences are finite, so a whisker always exists; the fallbacks keep a broken fence from
+    // reading past the samples.
+    const auto first = std::ranges::find_if(samples, [lowFence](double v) { return v >= lowFence; });
+    const auto descending = std::views::reverse(samples);
+    const auto last = std::ranges::find_if(descending, [highFence](double v) { return v <= highFence; });
+    stats.minimum = first != samples.end() ? *first : samples.front();
+    stats.maximum = last != descending.end() ? *last : samples.back();
     std::ranges::copy_if(samples, std::back_inserter(stats.outliers),
                          [lowFence, highFence](double v) { return v < lowFence || v > highFence; });
     return stats;

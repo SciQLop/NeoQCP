@@ -425,7 +425,12 @@ public:
                                       const QCPLineOptions& options = { });
     // The candles of open, high, low and close at \a keys, styled by \a options. Defined in
     // axisrect-shortcuts.h.
-    // The options are required: the struct is defined in axisrect-shortcuts.h, after this class.
+    // The options struct is defined in axisrect-shortcuts.h, after this class, so the form with
+    // options is declared here and the one without takes its defaults there.
+    template <QCPNumberRange K, QCPNumbersOnly O, QCPNumbersOnly H, QCPNumbersOnly L,
+              QCPNumbersOnly C>
+    QCPFinancialOps<QCPFinancial, void> candlestick(const K& keys, const O& open, const H& high,
+                                                    const L& low, const C& close);
     template <QCPNumberRange K, QCPNumbersOnly O, QCPNumbersOnly H, QCPNumbersOnly L,
               QCPNumbersOnly C>
     QCPFinancialOps<QCPFinancial, void> candlestick(const K& keys, const O& open, const H& high,

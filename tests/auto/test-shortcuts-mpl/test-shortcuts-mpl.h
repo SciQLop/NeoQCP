@@ -23,6 +23,7 @@ private slots:
     void histBinsItsSamples();
     void histLeavesNaNOut();
     void histOfNoSamplesIsEmpty();
+    void histOfIdenticalSamplesHasOneBin();
     void boxplotComputesQuartilesAndOutliers();
     void boxplotLeavesOutKeysWithoutFiniteSamples();
     void boxplotWithUnequalKeysAndSamplesIsRefused();
@@ -32,6 +33,9 @@ private slots:
     void foreignAxesAreRefusedWithOneReport();
     void boxStatsMatchMatplotlib();
     void boxStatsOfNoFiniteSampleIsNone();
+    void boxStatsOfExtremeSamples();
+    void candlestickWithoutOptionsDraws();
+    void errorbarIsOneLegendEntryWithHiddenBounds();
 
 private:
     QCustomPlot* mPlot = nullptr;
