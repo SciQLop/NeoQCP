@@ -67,11 +67,17 @@ class QCPFillBetween;
 class QCPBars;
 class QCPFinancial;
 struct QCPCandlestickOptions;
+struct QCPTracerOptions;
 class QCPCurve;
 class QCPHistogram;
 class QCPStatisticalBox;
 class QCPItemAnnotation;
 class QCPItemZoomIndicator;
+class QCPItemStraightLine;
+class QCPItemSpan;
+class QCPItemRect;
+class QCPItemLine;
+class QCPItemTracer;
 
 namespace qcp::detail
 {
@@ -143,6 +149,16 @@ struct QCPShapeOptions
 {
     QPen pen = { };
     QBrush brush = { };
+};
+
+/*!
+  How QCPAxisRect::arrow() styles the arrow it makes: the pen of its shaft and the ending of its
+  head, which sits at the \a to end.
+*/
+struct QCPArrowOptions
+{
+    QPen pen = { };
+    QCPLineEnding head = QCPLineEnding::esSpikeArrow;
 };
 
 /*!
@@ -362,6 +378,30 @@ public:
     // The built-in ellipse item between the corners \a a and \a b, each in its own space.
     QCPItemEllipseOps<QCPItemEllipse, void> ellipse(QCP::Position a, QCP::Position b,
                                                     const QCPShapeOptions& options = { });
+    // The vertical line through \a key and the horizontal line through \a value, each across the
+    // whole rect. Defined in axisrect-shortcuts.h.
+    QCPItemStraightLineOps<QCPItemStraightLine, void> axvline(double key,
+                                                              const QCPShapeOptions& options = { });
+    QCPItemStraightLineOps<QCPItemStraightLine, void> axhline(double value,
+                                                              const QCPShapeOptions& options = { });
+    // The band between two keys, or between two values, across the whole rect.
+    QCPItemSpanOps<QCPItemSpan, void> axvspan(double lower, double upper,
+                                              const QCPShapeOptions& options = { });
+    QCPItemSpanOps<QCPItemSpan, void> axhspan(double lower, double upper,
+                                              const QCPShapeOptions& options = { });
+    // The rectangle between the corners \a a and \b, each in its own space, like ellipse().
+    // The using keeps QCPLayoutElement::rect() visible beside this overload.
+    using QCPLayoutElement::rect;
+    QCPItemRectOps<QCPItemRect, void> rect(QCP::Position a, QCP::Position b,
+                                           const QCPShapeOptions& options = { });
+    // The line from \a from to \a to with an arrow head at \a to, each end in its own space.
+    QCPItemLineOps<QCPItemLine, void> arrow(QCP::Position from, QCP::Position to,
+                                            const QCPArrowOptions& options = { });
+    // A tracer on \a key of \a graph, which must be on this rect: a dead or foreign graph is misuse,
+    // one report and an empty handle. Defined in axisrect-shortcuts.h, after the tracer exists.
+    QCPItemTracerOps<QCPItemTracer, void> tracer(const QCPHandle<QCPGraph>& graph, double key);
+    QCPItemTracerOps<QCPItemTracer, void> tracer(const QCPHandle<QCPGraph>& graph, double key,
+                                                 const QCPTracerOptions& options);
     // The zoom indicator of \a inset: the box its ranges cover in this rect, and the connectors
     // that join the box to the inset's corners. A rect that is not an inset of this one is misuse:
     // one report and an empty handle. Defined in axisrect-shortcuts.h.

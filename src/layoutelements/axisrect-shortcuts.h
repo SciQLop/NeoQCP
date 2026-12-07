@@ -17,7 +17,12 @@
 
 #include "../items/item-annotation.h"
 #include "../items/item-ellipse.h"
+#include "../items/item-line.h"
+#include "../items/item-rect.h"
+#include "../items/item-span.h"
+#include "../items/item-straightline.h"
 #include "../items/item-text.h"
+#include "../items/item-tracer.h"
 #include "../items/item-zoom-indicator.h"
 #include "../plottables/graph-fill.h"
 #include "../plottables/plottable-graph.h"
@@ -507,6 +512,144 @@ QCPAxisRect::zoomIndicator(const QCPHandle<QCPAxisRect>& inset, const QCPShapeOp
         item.remove();
         return qcp::HandleFor<QCPItemZoomIndicator>();
     }
+    return item;
+}
+
+/*!
+  The line through \a key across the whole rect. A line is two points, so both sit on \a key, at
+  the bottom and the top of the value ratio: the line spans the rect on any value scale. Its brush
+  is unused, a line having none.
+*/
+inline qcp::HandleFor<QCPItemStraightLine> QCPAxisRect::axvline(double key,
+                                                               const QCPShapeOptions& options)
+{
+    const qcp::HandleFor<QCPItemStraightLine> item = add<QCPItemStraightLine>();
+    if (!item)
+        return item;
+    item->point1->set(QCP::DataXRatioY { key, 0 });
+    item->point2->set(QCP::DataXRatioY { key, 1 });
+    item->setPen(options.pen);
+    return item;
+}
+
+/*!
+  The line through \a value across the whole rect: axvline() turned about, its points on the key
+  ratio's ends. Its brush is unused, as for axvline().
+*/
+inline qcp::HandleFor<QCPItemStraightLine> QCPAxisRect::axhline(double value,
+                                                               const QCPShapeOptions& options)
+{
+    const qcp::HandleFor<QCPItemStraightLine> item = add<QCPItemStraightLine>();
+    if (!item)
+        return item;
+    item->point1->set(QCP::RatioXDataY { 0, value });
+    item->point2->set(QCP::RatioXDataY { 1, value });
+    item->setPen(options.pen);
+    return item;
+}
+
+/*!
+  The band between \a lower and \a upper keys, over the whole height of the rect. The order of the
+  two does not matter: the range is normalised.
+*/
+inline qcp::HandleFor<QCPItemSpan> QCPAxisRect::axvspan(double lower, double upper,
+                                                       const QCPShapeOptions& options)
+{
+    const qcp::HandleFor<QCPItemSpan> item = add<QCPItemSpan>(Qt::Vertical);
+    if (!item)
+        return item;
+    item->setRange(QCPRange(lower, upper));
+    item->setBorderPen(options.pen);
+    item->setBrush(options.brush);
+    return item;
+}
+
+/*!
+  The band between \a lower and \a upper values, over the whole width of the rect.
+*/
+inline qcp::HandleFor<QCPItemSpan> QCPAxisRect::axhspan(double lower, double upper,
+                                                       const QCPShapeOptions& options)
+{
+    const qcp::HandleFor<QCPItemSpan> item = add<QCPItemSpan>(Qt::Horizontal);
+    if (!item)
+        return item;
+    item->setRange(QCPRange(lower, upper));
+    item->setBorderPen(options.pen);
+    item->setBrush(options.brush);
+    return item;
+}
+
+/*!
+  The rectangle between the corners \a a and \b, each in its own space, styled by \a options.
+*/
+inline qcp::HandleFor<QCPItemRect> QCPAxisRect::rect(QCP::Position a, QCP::Position b,
+                                                    const QCPShapeOptions& options)
+{
+    const qcp::HandleFor<QCPItemRect> item = add<QCPItemRect>();
+    if (!item)
+        return item;
+    item->topLeft->set(a);
+    item->bottomRight->set(b);
+    item->setPen(options.pen);
+    item->setBrush(options.brush);
+    return item;
+}
+
+/*!
+  The line from \a from to \a to, each end in its own space, with the head \a options names at \a to.
+*/
+inline qcp::HandleFor<QCPItemLine> QCPAxisRect::arrow(QCP::Position from, QCP::Position to,
+                                                     const QCPArrowOptions& options)
+{
+    const qcp::HandleFor<QCPItemLine> item = add<QCPItemLine>();
+    if (!item)
+        return item;
+    item->start->set(from);
+    item->end->set(to);
+    item->setPen(options.pen);
+    item->setHead(options.head);
+    return item;
+}
+
+/*!
+  How QCPAxisRect::tracer() styles the tracer it makes: its appearance, its size, and its pen and
+  brush. The defaults are the item's own.
+*/
+struct QCPTracerOptions
+{
+    QCPItemTracer::TracerStyle style = QCPItemTracer::tsCrosshair;
+    double size = 6;
+    QPen pen = { };
+    QBrush brush = { };
+};
+
+/*!
+  A tracer that follows \a graph at \a key, styled by \a options. The graph must be on this rect: a
+  dead or foreign graph is misuse, reported once, and gives an empty handle.
+*/
+inline qcp::HandleFor<QCPItemTracer> QCPAxisRect::tracer(const QCPHandle<QCPGraph>& graph,
+                                                        double key)
+{
+    return tracer(graph, key, QCPTracerOptions {});
+}
+
+inline qcp::HandleFor<QCPItemTracer> QCPAxisRect::tracer(const QCPHandle<QCPGraph>& graph,
+                                                        double key, const QCPTracerOptions& options)
+{
+    QCPGraph* const target
+        = graph.read("a tracer needs a graph", "the graph handle is dead").live();
+    if (!target)
+        return { };
+    QCP_CHECK_OR_RETURN(fillFrameOf(*target), "the tracer's graph must be on this rect", { });
+    const qcp::HandleFor<QCPItemTracer> item = add<QCPItemTracer>();
+    if (!item)
+        return item;
+    item->setGraph(graph);
+    item->setGraphKey(key);
+    item->setStyle(options.style);
+    item->setSize(options.size);
+    item->setPen(options.pen);
+    item->setBrush(options.brush);
     return item;
 }
 

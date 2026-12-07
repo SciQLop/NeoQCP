@@ -1,10 +1,12 @@
 #include "test-shortcuts-mpl.h"
 
 #include "../misuse-recorder.h"
+#include "../retire-helper.h"
 #include "plottables/box-stats.h"
 
 #include <cmath>
 #include <limits>
+#include <variant>
 #include <vector>
 
 namespace
@@ -349,4 +351,132 @@ void TestShortcutsMpl::boxStatsOfNoFiniteSampleIsNone()
 {
     QVERIFY(!qcp::stats::boxStats({}).has_value());
     QVERIFY(!qcp::stats::boxStats({ kNaN, kInf }).has_value());
+}
+
+void TestShortcutsMpl::axvlineIsAStraightLineThroughTheKey()
+{
+    QCPAxisRect* rect = mPlot->axisRect();
+    const QCPHandle<QCPItemStraightLine> line = rect->axvline(2.5, { .pen = QPen(Qt::red) });
+    QVERIFY(line);
+    QCOMPARE(line->clipAxisRect(), rect);
+    QCOMPARE(line->pen().color(), QColor(Qt::red));
+    QCOMPARE(line->point1.key(), 2.5);
+    QCOMPARE(line->point2.key(), 2.5);
+    QCOMPARE(line->point1.typeX(), QCPItemPosition::ptPlotCoords);
+    QCOMPARE(line->point1.typeY(), QCPItemPosition::ptAxisRectRatio);
+    QCOMPARE(std::get<QCP::DataXRatioY>(line->point1.asPosition()).y, 0.0);
+    QCOMPARE(std::get<QCP::DataXRatioY>(line->point2.asPosition()).y, 1.0);
+}
+
+void TestShortcutsMpl::axhlineIsAStraightLineThroughTheValue()
+{
+    QCPAxisRect* rect = mPlot->axisRect();
+    const QCPHandle<QCPItemStraightLine> line = rect->axhline(0.7, { .pen = QPen(Qt::blue) });
+    QVERIFY(line);
+    QCOMPARE(line->clipAxisRect(), rect);
+    QCOMPARE(line->pen().color(), QColor(Qt::blue));
+    QCOMPARE(line->point1.value(), 0.7);
+    QCOMPARE(line->point2.value(), 0.7);
+    QCOMPARE(std::get<QCP::RatioXDataY>(line->point1.asPosition()).x, 0.0);
+    QCOMPARE(std::get<QCP::RatioXDataY>(line->point2.asPosition()).x, 1.0);
+}
+
+void TestShortcutsMpl::axvspanIsAVerticalBandBetweenTwoKeys()
+{
+    QCPAxisRect* rect = mPlot->axisRect();
+    const QCPHandle<QCPItemSpan> band = rect->axvspan(3, 1, { .brush = QBrush(Qt::green) });
+    QVERIFY(band);
+    QCOMPARE(band->clipAxisRect(), rect);
+    QCOMPARE(band->orientation(), Qt::Vertical);
+    QCOMPARE(band->range().lower, 1.0);
+    QCOMPARE(band->range().upper, 3.0);
+    QCOMPARE(band->brush().color(), QColor(Qt::green));
+}
+
+void TestShortcutsMpl::axhspanIsAHorizontalBandBetweenTwoValues()
+{
+    QCPAxisRect* rect = mPlot->axisRect();
+    const QCPHandle<QCPItemSpan> band = rect->axhspan(2, 4, { .pen = QPen(Qt::yellow) });
+    QVERIFY(band);
+    QCOMPARE(band->clipAxisRect(), rect);
+    QCOMPARE(band->orientation(), Qt::Horizontal);
+    QCOMPARE(band->range().lower, 2.0);
+    QCOMPARE(band->range().upper, 4.0);
+    QCOMPARE(band->borderPen().color(), QColor(Qt::yellow));
+}
+
+void TestShortcutsMpl::rectJoinsItsCorners()
+{
+    QCPAxisRect* rect = mPlot->axisRect();
+    const QCPHandle<QCPItemRect> box = rect->rect(QCP::Data { 1, 2 }, QCP::Data { 3, 4 },
+                                                  { .pen = QPen(Qt::red), .brush = QBrush(Qt::cyan) });
+    QVERIFY(box);
+    QCOMPARE(box->clipAxisRect(), rect);
+    QCOMPARE(box->topLeft.coords(), QPointF(1, 2));
+    QCOMPARE(box->bottomRight.coords(), QPointF(3, 4));
+    QCOMPARE(box->pen().color(), QColor(Qt::red));
+    QCOMPARE(box->brush().color(), QColor(Qt::cyan));
+}
+
+void TestShortcutsMpl::arrowPointsFromStartToEndWithASpikeHead()
+{
+    QCPAxisRect* rect = mPlot->axisRect();
+    const QCPHandle<QCPItemLine> arrow = rect->arrow(QCP::Data { 1, 1 }, QCP::Data { 2, 5 },
+                                                     { .pen = QPen(Qt::green) });
+    QVERIFY(arrow);
+    QCOMPARE(arrow->clipAxisRect(), rect);
+    QCOMPARE(arrow->start.coords(), QPointF(1, 1));
+    QCOMPARE(arrow->end.coords(), QPointF(2, 5));
+    QCOMPARE(arrow->pen().color(), QColor(Qt::green));
+    QCOMPARE(arrow->head().style(), QCPLineEnding::esSpikeArrow);
+}
+
+void TestShortcutsMpl::tracerFollowsItsGraphAtAKey()
+{
+    QCPAxisRect* rect = mPlot->axisRect();
+    const QCPHandle<QCPGraph> graph = rect->line(std::vector<double> { 1, 2, 3 },
+                                                 std::vector<double> { 4, 5, 6 });
+    const QCPHandle<QCPItemTracer> tracer = rect->tracer(graph, 2.0,
+                                                         { .style = QCPItemTracer::tsCircle,
+                                                           .size = 9, .pen = QPen(Qt::red) });
+    QVERIFY(tracer);
+    QCOMPARE(tracer->clipAxisRect(), rect);
+    QCOMPARE(tracer->graph(), graph.get());
+    QCOMPARE(tracer->graphKey(), 2.0);
+    QCOMPARE(tracer->style(), QCPItemTracer::tsCircle);
+    QCOMPARE(tracer->size(), 9.0);
+    QCOMPARE(tracer->pen().color(), QColor(Qt::red));
+}
+
+void TestShortcutsMpl::tracerRefusesAGraphThatIsNotOnThisRect()
+{
+    QCustomPlot other;
+    const QCPHandle<QCPGraph> foreign = other.axisRect()->line(std::vector<double> { 1, 2 },
+                                                               std::vector<double> { 1, 2 });
+    const QCPHandle<QCPGraph> dead = mPlot->axisRect()->line(std::vector<double> { 1, 2 },
+                                                             std::vector<double> { 1, 2 });
+    QCPAxisRect* rect = mPlot->axisRect();
+    test_misuse::Scoped misuse;
+
+    QVERIFY(!rect->tracer(foreign, 1.0));
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    test_misuse::calls.clear();
+
+    dead.remove();
+    runDeferredDeletes(); // the graph leaves at once and is freed after the removal
+    QVERIFY(!rect->tracer(dead, 1.0));
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+}
+
+void TestShortcutsMpl::tracerWithoutOptionsTakesTheItemDefaults()
+{
+    QCPAxisRect* rect = mPlot->axisRect();
+    const QCPHandle<QCPGraph> graph = rect->line(std::vector<double> { 1, 2, 3 },
+                                                 std::vector<double> { 4, 5, 6 });
+    const QCPHandle<QCPItemTracer> tracer = rect->tracer(graph, 1.5);
+    QVERIFY(tracer);
+    QCOMPARE(tracer->graph(), graph.get());
+    QCOMPARE(tracer->graphKey(), 1.5);
+    QCOMPARE(tracer->style(), QCPItemTracer::tsCrosshair);
+    QCOMPARE(tracer->size(), 6.0);
 }

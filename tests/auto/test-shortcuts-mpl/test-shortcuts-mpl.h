@@ -36,6 +36,15 @@ private slots:
     void boxStatsOfExtremeSamples();
     void candlestickWithoutOptionsDraws();
     void errorbarIsOneLegendEntryWithHiddenBounds();
+    void axvlineIsAStraightLineThroughTheKey();
+    void axhlineIsAStraightLineThroughTheValue();
+    void axvspanIsAVerticalBandBetweenTwoKeys();
+    void axhspanIsAHorizontalBandBetweenTwoValues();
+    void rectJoinsItsCorners();
+    void arrowPointsFromStartToEndWithASpikeHead();
+    void tracerFollowsItsGraphAtAKey();
+    void tracerRefusesAGraphThatIsNotOnThisRect();
+    void tracerWithoutOptionsTakesTheItemDefaults();
 
 private:
     QCustomPlot* mPlot = nullptr;
