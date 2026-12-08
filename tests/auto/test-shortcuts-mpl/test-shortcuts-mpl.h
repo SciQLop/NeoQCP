@@ -18,6 +18,7 @@ private slots:
     void barKeepsDataAndOptions();
     void scatterDrawsMarkersWithoutALine();
     void errorbarRunsBetweenValueAndErrorBounds();
+    void errorbarDrawsTheLineThroughTheValues();
     void errorbarBoundsFormKeepsBoundsAsGiven();
     void errorbarWithMismatchedErrorsIsRefused();
     void histBinsItsSamples();

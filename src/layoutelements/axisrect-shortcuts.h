@@ -98,10 +98,12 @@ inline void styleScatter(QCPGraph* graph, const QCPScatterOptions& options)
         graph->setName(options.name);
 }
 
-// The bars run between the graph's columns 1 and 2, drawn at column 0; the line is hidden.
+// The bars run between the graph's columns 1 and 2, drawn at column 0: only that column takes the
+// line through the values, the bounds stay undrawn.
 inline void styleErrorbars(QCPGraph* graph, const QCPErrorbarOptions& options)
 {
     graph->setLineStyle(QCPGraph::lsNone);
+    graph->setComponentLineStyle(0, options.line ? QCPGraph::lsLine : QCPGraph::lsNone);
     graph->setComponentErrorBars(0, 1, 2, options.capWidth, options.pen);
     if (!options.name.isEmpty())
         graph->setName(options.name);

@@ -82,7 +82,21 @@ void TestShortcutsMpl::errorbarRunsBetweenValueAndErrorBounds()
     QCOMPARE(bars->lower, 1);
     QCOMPARE(bars->upper, 2);
     QCOMPARE(bars->capWidthPx, 4.0);
-    QCOMPARE(graph->lineStyle(), QCPGraph::lsNone);
+}
+
+void TestShortcutsMpl::errorbarDrawsTheLineThroughTheValues()
+{
+    QCPAxisRect* rect = mPlot->axisRect();
+    const std::vector<double> xs { 1, 2 }, ys { 10, 20 }, errors { 1, 2 };
+    const QCPHandle<QCPGraph> graph = rect->errorbar(xs, ys, errors);
+    QVERIFY(graph);
+    QCOMPARE(graph->component(0).lineStyle, QCPLine::lsLine);
+    QCOMPARE(graph->component(1).lineStyle, QCPLine::lsNone);
+    QCOMPARE(graph->component(2).lineStyle, QCPLine::lsNone);
+
+    const QCPHandle<QCPGraph> bare = rect->errorbar(xs, ys, errors, { .line = false });
+    QVERIFY(bare);
+    QCOMPARE(bare->component(0).lineStyle, QCPLine::lsNone);
 }
 
 void TestShortcutsMpl::errorbarBoundsFormKeepsBoundsAsGiven()
@@ -272,7 +286,7 @@ void TestShortcutsMpl::errorbarIsOneLegendEntryWithHiddenBounds()
     mPlot->replot();
     QCOMPARE(mPlot->legend->itemCount(), 1);
     QVERIFY(mPlot->legend->hasItemWithPlottable(graph));
-    for (int column = 0; column < graph->componentCount(); ++column)
+    for (int column = 1; column < graph->componentCount(); ++column)
         QCOMPARE(graph->component(column).lineStyle, QCPLine::lsNone);
 }
 

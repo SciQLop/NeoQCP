@@ -230,13 +230,14 @@ struct QCPScatterOptions
 
 /*!
   How QCPAxisRect::errorbar() styles the error bars it makes: the pen of the bars (unset takes the
-  value's pen), the full width of their caps in pixels, and the graph's name. The graph draws no
-  line, only the bars.
+  value's pen), the full width of their caps in pixels, the graph's name, and whether the values are
+  joined by a line, as in matplotlib. \c line false leaves only the bars.
 */
 struct QCPErrorbarOptions
 {
     std::optional<QPen> pen = std::nullopt;
     double capWidth = 6;
+    bool line = true;
     QString name = { };
     QCPHandle<QCPAxis> keyAxis = { };
     QCPHandle<QCPAxis> valueAxis = { };
@@ -434,8 +435,8 @@ public:
                                         const QCPScatterOptions& options = { });
     // Error bars of \a errors either side of \a values, at \a keys: the bars run from value - error
     // to value + error. The bounds form takes the two ends of each bar, \a lower and \a upper, as
-    // they are. Both are one graph with the bars drawn through setComponentErrorBars(). Defined in
-    // axisrect-shortcuts.h.
+    // they are. Both are one graph with the bars drawn through setComponentErrorBars(), and a line
+    // through the values unless options.line is false. Defined in axisrect-shortcuts.h.
     template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly E>
     QCPGraphOps<QCPGraph, void> errorbar(const K& keys, const V& values, const E& errors,
                                          const QCPErrorbarOptions& options = { });
