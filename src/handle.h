@@ -556,8 +556,8 @@ public:
     }
 
     //! The owning object, null on a default handle, once it no longer answers as its own type (it
-    //! is down to a base destructor), or once it has declared its parts freed (a member-phase
-    //! window: the part is gone, the owner still exists).
+    //! is down to a base destructor), once it has declared its parts freed (a member-phase
+    //! window: the part is gone, the owner still exists), or once it was removed.
     [[nodiscard]] Owner* owner() const { return liveOwner(); }
 
     //! True when the owner still exists but is tearing its parts down: what it hands out is gone.
@@ -661,7 +661,19 @@ private:
         if (!object || !answersAsOwner(*object))
             return nullptr;
         const Owner* const owner = static_cast<const Owner*>(object);
-        return qcp::detail::partsFreed(*owner) ? nullptr : const_cast<Owner*>(owner);
+        if (qcp::detail::partsFreed(*owner) || isRetired(*owner))
+            return nullptr;
+        return const_cast<Owner*>(owner);
+    }
+
+    //! A removed owner still exists until the event loop frees it, but nothing finds it again: its
+    //! own handle reads none at once, so its parts do too. An owner that never retires is live.
+    [[nodiscard]] static bool isRetired(const Owner& owner)
+    {
+        if constexpr (requires { owner.isRetired(); })
+            return owner.isRetired();
+        else
+            return false;
     }
 
     [[nodiscard]] const char* misuseText() const
@@ -671,6 +683,8 @@ private:
             return "access through a part handle whose owner was deleted";
         if (!answersAsOwner(*object) || qcp::detail::partsFreed(*static_cast<const Owner*>(object)))
             return "access through a part handle whose owner is tearing its parts down";
+        if (isRetired(*static_cast<const Owner*>(object)))
+            return "access through a part handle whose owner was removed";
         return "access through a part handle whose owner has no such part";
     }
 

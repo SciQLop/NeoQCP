@@ -2277,12 +2277,13 @@ void TestTeardown::anItemOfARemovedRectLeavesWithItAndIsFreedAfter()
     QCPAxisRect* const rect = plot.add<QCPAxisRect>(1, 0).get();
     const QCPHandle<QCPItemText> owned = rect->add<QCPItemText>();
     QVERIFY2(owned, "the rect took no item");
+    const QCPItemPosition* const position = owned->position.get();
 
     plot.plotLayout()->remove(QCPHandle<QCPLayoutElement>(rect));
 
     QCOMPARE(owned.state(), qcp::HandleState::GoingAway);
     QVERIFY2(!owned->parentPlot(), "the item kept the plot it left");
-    QVERIFY2(!owned->position->keyAxis() && !owned->position->valueAxis(),
+    QVERIFY2(!position->keyAxis() && !position->valueAxis(),
              "the item kept the axes of the rect it was drawn in");
     runDeferredDeletes();
     QVERIFY2(!owned, "the item outlived its deferred free");

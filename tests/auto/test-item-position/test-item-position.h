@@ -29,6 +29,8 @@ private slots:
     void nanCoordsGiveZeroPixel();
     void positionMemberIsAHandle();
     void memberHandleReadsNoneAfterRemoval();
+    void memberHandleReadsNoneRightAfterRemoval();
+    void attachingToARemovedItemsAnchorReports();
     void parentAnchorTakesAHandle();
     void deadPositionAsParentAnchorIsRefused();
 

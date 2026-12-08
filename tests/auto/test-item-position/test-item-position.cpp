@@ -726,6 +726,34 @@ void TestItemPosition::memberHandleReadsNoneAfterRemoval()
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
 }
 
+void TestItemPosition::memberHandleReadsNoneRightAfterRemoval()
+{
+    test_misuse::Scoped misuse;
+    QCPItemText* text = mPlot->add<QCPItemText>();
+    auto kept = text->position;
+    auto keptAnchor = text->left;
+    mPlot->removeItem(QCPHandle<QCPItem>(text));
+
+    QVERIFY(!kept);
+    QVERIFY(!keptAnchor);
+    kept.setCoords(1, 2);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+}
+
+void TestItemPosition::attachingToARemovedItemsAnchorReports()
+{
+    test_misuse::Scoped misuse;
+    QCPItemText* parent = mPlot->add<QCPItemText>();
+    auto keptAnchor = parent->left;
+    QCPItemText* child = mPlot->add<QCPItemText>();
+    mPlot->removeItem(QCPHandle<QCPItem>(parent));
+
+    child->position->setParentAnchor(keptAnchor);
+
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QVERIFY(!child->position->parentAnchor());
+}
+
 void TestItemPosition::deadPositionAsParentAnchorIsRefused()
 {
     test_misuse::Scoped misuse;
