@@ -15,6 +15,7 @@
 #include "global.h"
 
 #include "axis/scale.h"
+#include "handle.h"
 #include "spatial-index.h"
 
 #include <QPointF>
@@ -92,10 +93,16 @@ struct PixelLength
     return a.px == b.px;
 }
 
-//! Pixels relative to an anchor: the item position type ptAbsolute with a parent anchor.
+//! The handle an AnchorOffset holds on its anchor.
+using AnchorHandle = QCPPartHandle<QCPItem, QCPItemAnchor>;
+
+//! Pixels relative to an anchor: the item position type ptAbsolute with a parent anchor. The anchor
+//! is a handle, so a value kept past its item's removal is refused when it is used, not read. The
+//! handle is shared, not held: a handle is 40 bytes, and a Position sits twice in a draw command,
+//! whose size is budgeted (see test-draw-context). Null is no anchor: the offset is plain pixels.
 struct AnchorOffset
 {
-    QCPItemAnchor* anchor = nullptr;
+    std::shared_ptr<const AnchorHandle> anchor;
     PixelOffset offset;
 };
 

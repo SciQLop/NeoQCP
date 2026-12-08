@@ -325,9 +325,9 @@ public:
     /*!
       Bumped whenever an item is removed or deleted from the plot.
 
-      A recording that holds a QCP::AnchorOffset keeps the anchor's raw pointer. The item that owns
-      that anchor may be gone, and replaying the old pointer would read freed memory, so such a
-      recording is keyed on this epoch as well.
+      A recording that holds a QCP::AnchorOffset keeps a handle on the anchor. The item that owns
+      that anchor may be gone, and the handle then reads none, but the recording would still show
+      the old picture, so such a recording is keyed on this epoch as well.
     */
     [[nodiscard]] quint64 itemsEpoch() const { return mItemsEpoch; }
 

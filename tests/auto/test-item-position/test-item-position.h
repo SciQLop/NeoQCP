@@ -31,6 +31,7 @@ private slots:
     void memberHandleReadsNoneAfterRemoval();
     void memberHandleReadsNoneRightAfterRemoval();
     void attachingToARemovedItemsAnchorReports();
+    void anchorOffsetKeptPastRemovalIsRefused();
     void parentAnchorTakesAHandle();
     void deadPositionAsParentAnchorIsRefused();
 

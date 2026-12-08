@@ -740,6 +740,25 @@ void TestItemPosition::memberHandleReadsNoneRightAfterRemoval()
     QCOMPARE(test_misuse::calls.size(), std::size_t(1));
 }
 
+void TestItemPosition::anchorOffsetKeptPastRemovalIsRefused()
+{
+    test_misuse::Scoped misuse;
+    QCPItemText* label = mPlot->add<QCPItemText>();
+    QCPItemText* other = mPlot->add<QCPItemText>();
+    other->position->setType(QCPItemPosition::ptAbsolute);
+    other->position->setCoords(40, 50);
+    const QCP::Position stored = label->left + QCP::PixelOffset { 5, 5 };
+    const QPointF before = other->position->pixelPosition();
+
+    mPlot->removeItem(QCPHandle<QCPItem>(label));
+    runDeferredDeletes();
+    other->position->set(stored);
+
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    QCOMPARE(other->position->pixelPosition(), before);
+    QVERIFY(!other->position->parentAnchor());
+}
+
 void TestItemPosition::attachingToARemovedItemsAnchorReports()
 {
     test_misuse::Scoped misuse;

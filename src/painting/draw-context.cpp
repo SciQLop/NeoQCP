@@ -438,8 +438,9 @@ QPointF qcpResolvePosition(const QCPDrawFrame& frame, const QCP::Position& posit
     }
     if (const auto* anchored = std::get_if<QCP::AnchorOffset>(&position))
     {
-        const QPointF anchor = anchored->anchor ? anchored->anchor->pixelPosition() : QPointF();
-        return anchor + QPointF(anchored->offset.dx, anchored->offset.dy);
+        const QCPItemAnchor* const anchor = anchored->anchor ? anchored->anchor->get() : nullptr;
+        return (anchor ? anchor->pixelPosition() : QPointF())
+            + QPointF(anchored->offset.dx, anchored->offset.dy);
     }
     if (const auto* offset = std::get_if<QCP::DataOffset>(&position))
     {

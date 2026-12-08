@@ -1331,11 +1331,12 @@ void QCPItemPosition::set(const QCP::Position& position)
             setCoords(anchored->offset.dx, anchored->offset.dy);
             return;
         }
-        // Attach first: a refused anchor (a cycle, this position) must leave the position
-        // untouched. Then the offset is pixels, whatever the old type (a ratio type would scale it
-        // by the rect).
-        setParentAnchor(anchorHandle(anchored->anchor), false);
-        if (parentAnchor() != anchored->anchor)
+        // Attach first: a refused anchor (a cycle, this position, one whose item is gone) must
+        // leave the position untouched. Then the offset is pixels, whatever the old type (a ratio
+        // type would scale it by the rect).
+        const QCPItemAnchorOps anchor(*anchored->anchor);
+        setParentAnchor(anchor, false);
+        if (!anchor || parentAnchor() != anchor)
         {
             qDebug() << Q_FUNC_INFO << "the anchor was refused, so the position is left as it was";
             return;
@@ -1386,7 +1387,8 @@ QCP::Position QCPItemPosition::asPosition(bool* snapshot) const
         && mParentAnchorX == mParentAnchorY)
     {
         if (anchored)
-            return QCP::AnchorOffset { mParentAnchorX, QCP::PixelOffset { mKey, mValue } };
+            return QCP::AnchorOffset { std::make_shared<const QCP::AnchorHandle>(anchorHandle(mParentAnchorX)),
+                                       QCP::PixelOffset { mKey, mValue } };
         return QCP::Pixels { mKey, mValue };
     }
     if (!anchored)

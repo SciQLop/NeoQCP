@@ -606,6 +606,9 @@ class QCPItemAnchorOps : public QCPPartHandle<QCPItem, QCPItemAnchor>
 public:
     using Base = QCPPartHandle<QCPItem, QCPItemAnchor>;
     using Base::Base;
+    QCPItemAnchorOps() = default;
+    //! The handle a QCP::AnchorOffset keeps, as the ops that take an anchor.
+    QCPItemAnchorOps(const Base& base) : Base(base) { }
 
     [[nodiscard]] QString name() const
     {
@@ -617,12 +620,10 @@ public:
                           [](const QCPItemAnchor& anchor) { return anchor.pixelPosition(); });
     }
     //! The anchor plus a pixel offset, the 2.x `anchor + offset`: a position takes it as its
-    //! coordinates. A dead handle is a misuse, as in every read.
+    //! coordinates, and refuses it once the anchor's item is gone.
     [[nodiscard]] QCP::AnchorOffset operator+(QCP::PixelOffset offset) const
     {
-        return QCP::AnchorOffset { this->read(static_cast<QCPItemAnchor*>(nullptr),
-                                              [](QCPItemAnchor& anchor) { return &anchor; }),
-                                   offset };
+        return QCP::AnchorOffset { std::make_shared<const Base>(*this), offset };
     }
 };
 
@@ -706,9 +707,7 @@ public:
     //! QCP::AnchorOffset).
     [[nodiscard]] QCP::AnchorOffset operator+(QCP::PixelOffset offset) const
     {
-        return QCP::AnchorOffset { this->read(static_cast<QCPItemPosition*>(nullptr),
-                                              [](QCPItemPosition& position) { return &position; }),
-                                   offset };
+        return QCP::AnchorOffset { std::make_shared<const QCP::AnchorHandle>(QCPItemAnchorOps(*this)), offset };
     }
 
     // setters:

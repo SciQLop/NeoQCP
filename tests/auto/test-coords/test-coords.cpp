@@ -526,7 +526,7 @@ void TestCoords::positionSetMatchesSetters()
     read = position->asPosition();
     const auto anchored = std::get_if<QCP::AnchorOffset>(&read);
     QVERIFY(anchored);
-    QCOMPARE(anchored->anchor, static_cast<QCPItemAnchor*>(item->end.get()));
+    QCOMPARE(anchored->anchor->get(), static_cast<QCPItemAnchor*>(item->end.get()));
     QCOMPARE(anchored->offset.dx, 5.0);
     QCOMPARE(anchored->offset.dy, 6.0);
 }

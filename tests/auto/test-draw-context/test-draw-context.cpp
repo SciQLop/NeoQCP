@@ -249,7 +249,7 @@ void TestDrawContext::polylinePositionsMatchesHandPainting()
                 else
                 {
                     const auto& anchored = std::get<QCP::AnchorOffset>(position);
-                    pixels.append(anchored.anchor->pixelPosition()
+                    pixels.append(anchored.anchor->get()->pixelPosition()
                                   + QPointF(anchored.offset.dx, anchored.offset.dy));
                 }
             }

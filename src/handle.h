@@ -512,11 +512,6 @@ template <typename Owner, typename Part>
 class QCPPartHandle
 {
 public:
-    //! An owner that is a QObject subclass without Q_OBJECT could not say which type still answers
-    //! for its parts, which is the rule the handle reads before every access: refuse it here.
-    static_assert(QtPrivate::HasQ_OBJECT_Macro<Owner>::Value,
-                  "a part handle's owner must carry Q_OBJECT");
-
     using OwnerType = Owner;
     using PartType = Part;
 
@@ -650,6 +645,10 @@ private:
     //! only once that holds, so no downcast ever lands on a half-destroyed object.
     [[nodiscard]] static bool answersAsOwner(const QObject& object)
     {
+        // Asked at the first access, not at the class: a value type that only keeps a handle (a
+        // position's anchor) may name an owner that is still incomplete there.
+        static_assert(QtPrivate::HasQ_OBJECT_Macro<Owner>::Value,
+                      "a part handle's owner must carry Q_OBJECT");
         return object.metaObject()->inherits(&Owner::staticMetaObject);
     }
 
