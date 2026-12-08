@@ -266,6 +266,8 @@ private slots:
     void aGraphIsSelectableBeyondTheRectWhenAsked();
     void aFillBrushWithoutAFillDoesNotDirty();
     void removeDataWithAnEmptyIntervalRemovesNothing();
+    void componentSetterOutOfRangeReportsOnce();
+    void longComponentListsStopAtTheLastComponent();
 
 private:
     // The staged source stays staged, as while its pipeline prepares it: exports commit ready ones.

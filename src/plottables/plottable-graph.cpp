@@ -1318,7 +1318,7 @@ QCPDataSelection QCPGraph::componentSelection(int index) const
 
 void QCPGraph::setComponentSelection(int index, QCPDataSelection sel)
 {
-    if (index < 0 || index >= mComponents.size())
+    if (!hasComponent(index))
         return;
     sel.simplify(); // the draw searches the ranges: sorted and disjoint
     if (mComponents[index].selection == sel)

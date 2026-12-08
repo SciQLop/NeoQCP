@@ -56,9 +56,17 @@ QPen QCPLine::defaultSelectedPen(const QPen& pen)
 
 // --- Component API ---
 
+bool QCPLine::hasComponent(int index, std::source_location where) const
+{
+    if (index >= 0 && index < mComponents.size())
+        return true;
+    qcp::reportMisuse(where.function_name(), "component index out of range");
+    return false;
+}
+
 void QCPLine::setComponentName(int index, const QString& name)
 {
-    if (index < 0 || index >= mComponents.size() || mComponents[index].name == name)
+    if (!hasComponent(index) || mComponents[index].name == name)
         return;
     update();
     mComponents[index].name = name;
@@ -66,7 +74,7 @@ void QCPLine::setComponentName(int index, const QString& name)
 
 void QCPLine::setComponentPen(int index, const QPen& pen)
 {
-    if (index < 0 || index >= mComponents.size() || mComponents[index].pen == pen)
+    if (!hasComponent(index) || mComponents[index].pen == pen)
         return;
     update();
     auto& c = mComponents[index];
@@ -77,7 +85,7 @@ void QCPLine::setComponentPen(int index, const QPen& pen)
 
 void QCPLine::setComponentSelectedPen(int index, const QPen& pen)
 {
-    if (index < 0 || index >= mComponents.size() || mComponents[index].selectedPen == pen)
+    if (!hasComponent(index) || mComponents[index].selectedPen == pen)
         return;
     update();
     mComponents[index].selectedPen = pen;
@@ -85,7 +93,7 @@ void QCPLine::setComponentSelectedPen(int index, const QPen& pen)
 
 void QCPLine::setComponentNames(const QStringList& names)
 {
-    for (int i = 0; i < names.size(); ++i)
+    for (int i = 0; i < qMin(names.size(), mComponents.size()); ++i)
         setComponentName(i, names[i]);
 }
 
@@ -112,7 +120,7 @@ QCPScatterStyle QCPLine::scatterStyle() const
 
 void QCPLine::setComponentPens(const QList<QPen>& pens)
 {
-    for (int i = 0; i < pens.size(); ++i)
+    for (int i = 0; i < qMin(pens.size(), mComponents.size()); ++i)
         setComponentPen(i, pens[i]);
 }
 
@@ -223,7 +231,7 @@ void QCPLine::applyRememberedStyle(int index)
 void QCPLine::setComponentInLegend(int index, bool inLegend)
 {
     const QCPEmissionScope scope;
-    if (index < 0 || index >= mComponents.size())
+    if (!hasComponent(index))
         return;
     const bool hidden = mComponents[index].hiddenByErrorBars;
     if (mComponents[index].inLegend == inLegend && !hidden)
@@ -249,7 +257,7 @@ QVector<int> QCPLine::legendComponents() const
 void QCPLine::setComponentVisible(int index, bool visible)
 {
     const QCPEmissionScope scope;
-    if (index < 0 || index >= mComponents.size() || mComponents[index].visible == visible)
+    if (!hasComponent(index) || mComponents[index].visible == visible)
         return;
     mComponents[index].visible = visible;
     componentVisibilityToggled();
@@ -279,7 +287,7 @@ void QCPLine::setComponentLineStyle(int index, LineStyle style)
 {
     if (!acceptsLineStyle(style))
         return;
-    if (index < 0 || index >= mComponents.size() || mComponents[index].lineStyle == style)
+    if (!hasComponent(index) || mComponents[index].lineStyle == style)
         return;
     mComponents[index].lineStyle = style;
     lineChanged();
@@ -301,7 +309,7 @@ void QCPLine::setScatterStyle(const QCPScatterStyle& style)
 
 void QCPLine::setComponentScatterStyle(int index, const QCPScatterStyle& style)
 {
-    if (index < 0 || index >= mComponents.size() || mComponents[index].scatterStyle == style)
+    if (!hasComponent(index) || mComponents[index].scatterStyle == style)
         return;
     const QCPScatterStyle before = scatterStyle();
     mComponents[index].scatterStyle = style;

@@ -1,4 +1,5 @@
 #pragma once
+#include <source_location>
 #include "plottable-colormapped.h"
 #include "plottable-color-mapper.h"
 #include <QStringList>
@@ -115,6 +116,10 @@ protected:
     //! Gives a component created after a setter the pen, fill and marker style that setter
     //! installed: subclasses call it when their data brings a new component.
     void applyRememberedStyle(int index);
+    //! Whether \a index names a component. A setter that takes an index asks this: a miss is a
+    //! caller bug, reported once under the setter's name, and the setter changes nothing.
+    [[nodiscard]] bool hasComponent(
+        int index, std::source_location where = std::source_location::current()) const;
     //! How many colour values the data takes: one per point, none before any data.
     [[nodiscard]] virtual std::optional<int> colorValueCount() const { return std::nullopt; }
     //! Whether this line can draw \a style; a subclass refuses the others as misuse.

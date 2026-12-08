@@ -2798,9 +2798,11 @@ void TestMultiGraph::errorBoundsSetBeforeDataStayOutOfTheLegend()
 
 void TestMultiGraph::anInLegendIndexPastTheEndIsIgnored()
 {
+    test_misuse::Scoped misuse;
     auto* mg = threeColumnGraph(mPlot);
     mg->setComponentInLegend(3, false);
     mg->setComponentInLegend(-1, false);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(2));
     QCOMPARE(mg->legendComponents(), (QVector<int>{0, 1, 2}));
 }
 
@@ -4689,4 +4691,46 @@ void TestMultiGraph::removeDataWithAnEmptyIntervalRemovesNothing()
     auto* mg = rampGraph(mPlot, 6);
     mg->removeData(2.0, 2.0);
     QCOMPARE(mg->dataCount(), 6);
+}
+
+void TestMultiGraph::componentSetterOutOfRangeReportsOnce()
+{
+    test_misuse::Scoped misuse;
+    auto* mg = rampGraph(mPlot, 4, 2);
+    const QString name = mg->component(0).name;
+    const QPen pen = mg->component(0).pen;
+    const auto change = [&](const char* what, const std::function<void(int)>& setter)
+    {
+        for (const int index : { -1, 2, 5 })
+        {
+            test_misuse::calls.clear();
+            setter(index);
+            QVERIFY2(test_misuse::calls.size() == 1, what);
+        }
+    };
+
+    change("setComponentName", [&](int i) { mg->setComponentName(i, "x"); });
+    change("setComponentPen", [&](int i) { mg->setComponentPen(i, QPen(Qt::red, 3)); });
+    change("setComponentSelectedPen", [&](int i) { mg->setComponentSelectedPen(i, QPen(Qt::red)); });
+    change("setComponentInLegend", [&](int i) { mg->setComponentInLegend(i, false); });
+    change("setComponentVisible", [&](int i) { mg->setComponentVisible(i, false); });
+    change("setComponentLineStyle", [&](int i) { mg->setComponentLineStyle(i, QCPGraph::lsStepLeft); });
+    change("setComponentScatterStyle",
+           [&](int i) { mg->setComponentScatterStyle(i, QCPScatterStyle(QCPScatterStyle::ssCross)); });
+    change("setComponentSelection",
+           [&](int i) { mg->setComponentSelection(i, QCPDataSelection(QCPDataRange(0, 1))); });
+    QCOMPARE(mg->component(0).name, name);
+    QCOMPARE(mg->component(0).pen, pen);
+    QVERIFY(mg->component(1).visible);
+    QVERIFY(mg->component(1).inLegend);
+}
+
+void TestMultiGraph::longComponentListsStopAtTheLastComponent()
+{
+    test_misuse::Scoped misuse;
+    auto* mg = rampGraph(mPlot, 4, 2);
+    mg->setComponentNames({ "a", "b", "c" });
+    mg->setComponentPens({ QPen(Qt::red), QPen(Qt::blue), QPen(Qt::green) });
+    QCOMPARE(mg->component(1).name, QStringLiteral("b"));
+    QCOMPARE(test_misuse::calls.size(), std::size_t(0));
 }
