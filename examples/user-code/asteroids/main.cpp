@@ -14,6 +14,8 @@
 #include <set>
 #include <vector>
 
+#include "run.h"
+
 // The rules: plain data and arithmetic, no NeoQCP type.
 struct Body
 {
@@ -242,6 +244,5 @@ int main(int argc, char** argv)
     });
     tick.start(16);
 
-    plot.show();
-    return app.exec();
+    return run(app, plot);
 }

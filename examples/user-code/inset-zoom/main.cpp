@@ -9,6 +9,8 @@
 #include <numbers>
 #include <vector>
 
+#include "run.h"
+
 double bivariateNormal(double x, double y, double sx, double sy, double mx, double my)
 {
     const double u = (x - mx) / sx, v = (y - my) / sy;
@@ -56,6 +58,5 @@ int main(int argc, char** argv)
 
     ax->zoomIndicator(inset, { .pen = QPen(Qt::black) });
 
-    plot.show();
-    return app.exec();
+    return run(app, plot);
 }

@@ -8,6 +8,8 @@
 
 #include <vector>
 
+#include "run.h"
+
 int main(int argc, char** argv)
 {
     QApplication app(argc, argv);
@@ -35,6 +37,5 @@ int main(int argc, char** argv)
         second->setData(x, y2);
     });
 
-    plot.show();
-    return app.exec();
+    return run(app, plot);
 }

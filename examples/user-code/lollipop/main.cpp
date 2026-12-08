@@ -4,6 +4,8 @@
 
 #include <QApplication>
 
+#include "run.h"
+
 using namespace QCP::Literals;
 
 // A stem from zero to each value and a disc at its tip. Click picks one lollipop.
@@ -53,6 +55,5 @@ int main(int argc, char** argv)
     plot.setInteraction(QCP::iSelectPlottables, true); // keeps pan and zoom
     plot.legend->setVisible(true);
     ax->xAxis()->setLabel("month");
-    plot.show();
-    return app.exec();
+    return run(app, plot);
 }

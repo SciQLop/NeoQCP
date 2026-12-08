@@ -9,6 +9,8 @@
 #include <numbers>
 #include <vector>
 
+#include "run.h"
+
 int main(int argc, char** argv)
 {
     QApplication app(argc, argv);
@@ -37,6 +39,5 @@ int main(int argc, char** argv)
     ax2->yAxis()->setLabel("Signal 2");
     ax2->xAxis()->setLabel("Time (s)");
 
-    plot.show();
-    return app.exec();
+    return run(app, plot);
 }

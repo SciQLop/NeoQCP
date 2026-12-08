@@ -4,6 +4,7 @@ foreach target : ['shared-x', 'symlog', 'spectrogram', 'lollipop', 'callout', 'p
                   'brick-breaker', 'asteroids', 'fill-between', 'inset-zoom', 'annotations']
   executable('user-code-' + target,
     target / 'main.cpp',
-    dependencies: [NeoQCP_dep]
+    dependencies: [NeoQCP_dep],
+    include_directories: include_directories('.')
   )
 endforeach

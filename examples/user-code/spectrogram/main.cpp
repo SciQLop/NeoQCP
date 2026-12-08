@@ -11,6 +11,8 @@
 #include <random>
 #include <vector>
 
+#include "run.h"
+
 constexpr double pi = std::numbers::pi;
 
 struct Spectrogram
@@ -81,6 +83,5 @@ int main(int argc, char** argv)
 
     plot.rescaleAxes();
     signal->xAxis()->setRange(0, 20);
-    plot.show();
-    return app.exec();
+    return run(app, plot);
 }

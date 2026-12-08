@@ -8,6 +8,8 @@
 #include <numbers>
 #include <vector>
 
+#include "run.h"
+
 using namespace QCP::Literals;
 
 // A rounded text box in pixels from a data point, with a pointer whose tip sits on the point.
@@ -92,6 +94,5 @@ int main(int argc, char** argv)
     ax->text(peak->box + QCP::PixelOffset { 0, 50 }, "hangs below the box",
              { .alignment = Qt::AlignHCenter | Qt::AlignTop });
 
-    plot.show();
-    return app.exec();
+    return run(app, plot);
 }

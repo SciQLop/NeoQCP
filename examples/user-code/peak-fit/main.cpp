@@ -9,6 +9,8 @@
 #include <random>
 #include <vector>
 
+#include "run.h"
+
 // The fit: plain data and arithmetic, no NeoQCP type. Centres and widths are the user's; a linear
 // least-squares solve finds the baseline and the three amplitudes.
 struct Gaussian
@@ -173,6 +175,5 @@ int main(int argc, char** argv)
         QObject::connect(peak, &QCPItem::changed, &plot, refit);
 
     plot.legend->setVisible(true);
-    plot.show();
-    return app.exec();
+    return run(app, plot);
 }

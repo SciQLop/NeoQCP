@@ -8,6 +8,8 @@
 #include <cmath>
 #include <vector>
 
+#include "run.h"
+
 int main(int argc, char** argv)
 {
     QApplication app(argc, argv);
@@ -43,6 +45,5 @@ int main(int argc, char** argv)
     ax2->yAxis().setScale(QCPScale::symlog(0.015)).setLabel("symlog both");
 
     plot.rescaleAxes();
-    plot.show();
-    return app.exec();
+    return run(app, plot);
 }

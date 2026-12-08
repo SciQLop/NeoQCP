@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "run.h"
+
 // The rules: plain data and arithmetic, no NeoQCP type. The world is 100 x 60 data units.
 struct Breakout
 {
@@ -174,6 +176,5 @@ int main(int argc, char** argv)
     });
     tick.start(16);
 
-    plot.show();
-    return app.exec();
+    return run(app, plot);
 }

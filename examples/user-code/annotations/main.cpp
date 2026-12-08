@@ -7,6 +7,8 @@
 
 #include <array>
 
+#include "run.h"
+
 using namespace QCP::Literals;
 
 const QCP::Data point { 0.3, 0.2 }, label { 0.8, 0.6 };
@@ -70,6 +72,5 @@ int main(int argc, char** argv)
                         .textStyle = { .pen = QPen(grey), .brush = Qt::white,
                                        .padding = QMarginsF(4, 2, 4, 2) } });
 
-    plot.show();
-    return app.exec();
+    return run(app, plot);
 }
