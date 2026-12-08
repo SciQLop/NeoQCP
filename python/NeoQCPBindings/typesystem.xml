@@ -353,11 +353,62 @@
         </add-function>
     </value-type>
 
+    <!-- QCPItemAnchorOps and QCPItemPositionOps: the handles of an item's anchors and positions. They are values, not
+         parts: a handle refuses (misuse report, default answer) once its item is gone. Setters that take a position
+         take a Python object; positionFromPython names the forms it accepts. -->
+    <value-type name="QCPItemAnchorOps" default-constructor="QCPItemAnchorOps()"/>
+    <value-type name="QCPItemPositionOps" default-constructor="QCPItemPositionOps()">
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <modify-function signature="set(const QCP::Position&amp;)const" remove="all"/>
+        <modify-function signature="asPosition(bool*)const" remove="all"/>
+        <modify-function signature="keyAxis()const" remove="all"/>
+        <modify-function signature="valueAxis()const" remove="all"/>
+        <modify-function signature="axisRect()const" remove="all"/>
+        <modify-function signature="system()const" remove="all"/>
+        <modify-function signature="area()const" remove="all"/>
+        <modify-function signature="setAxes(const QCPHandle&lt;QCPAxis&gt;&amp;,const QCPHandle&lt;QCPAxis&gt;&amp;)const" remove="all"/>
+        <modify-function signature="setAxisRect(const QCPHandle&lt;QCPAxisRect&gt;&amp;)const" remove="all"/>
+        <modify-function signature="setSystem(const QCPHandle&lt;QCPCoordinateSystem&gt;&amp;)const" remove="all"/>
+        <modify-function signature="setArea(const QCPHandle&lt;QCPArea&gt;&amp;)const" remove="all"/>
+        <modify-function signature="type()const" remove="all"/>
+        <modify-function signature="typeX()const" remove="all"/>
+        <modify-function signature="typeY()const" remove="all"/>
+        <modify-function signature="setType(QCPItemPosition::PositionType)const" remove="all"/>
+        <modify-function signature="setTypeX(QCPItemPosition::PositionType)const" remove="all"/>
+        <modify-function signature="setTypeY(QCPItemPosition::PositionType)const" remove="all"/>
+        <add-function signature="set(PyObject@position@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCP::Position position;
+                if (!positionFromPython(%1, position))
+                    return nullptr;
+                %CPPSELF->set(position);
+            </inject-code>
+        </add-function>
+        <add-function signature="asPosition()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">%PYARG_0 = positionToPython(%CPPSELF->asPosition());</inject-code>
+        </add-function>
+        <add-function signature="asAnchor()const" return-type="QCPItemAnchorOps">
+            <inject-code class="target" position="beginning">
+                QCPItemAnchorOps anchor {QCPPartHandle&lt;QCPItem, QCPItemAnchor&gt;(*%CPPSELF)};
+                %PYARG_0 = %CONVERTTOPYTHON[QCPItemAnchorOps](anchor);
+            </inject-code>
+        </add-function>
+    </value-type>
+
     <!-- QCPTextStyle: the style of a text or an annotation's text. Its keywords are the fields a caller sets; the
          rest keep the struct's defaults (no border, no background). -->
-    <value-type name="QCPTextStyle">
+    <value-type name="QCPTextStyle" default-constructor="QCPTextStyle()">
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
         <modify-function signature="QCPTextStyle(const QCPTextStyle&amp;)" remove="all"/>
-        <modify-function signature="operator==(const QCPTextStyle&amp;)const" remove="all"/>
+            <add-function signature="QCPTextStyle(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCPTextStyle value;
+                if (!copyValueFromPython("QCPTextStyle", %1, value))
+                    return -1;
+                cptr = new ::QCPTextStyle(value);</inject-code>
+            </add-function>
+        <add-function signature="operator==(QCPTextStyle@other@) const" return-type="bool">
+            <inject-code class="target" position="beginning">%PYARG_0 = PyBool_FromLong(%CPPSELF.operator==(%1));</inject-code>
+        </add-function>
         <add-function signature="QCPTextStyle()">
             <inject-code class="target" position="beginning">cptr = new ::QCPTextStyle;</inject-code>
         </add-function>
@@ -503,10 +554,24 @@
     <!-- The text and annotation items, returned by QCPAxisRect.text() and annotation(). Their draw overrides take the
          opaque painter types, so draw is removed, as QCPLine's is. -->
     <object-type name="QCPItemText" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <modify-function signature="setPosition(const QCP::Position&amp;)" remove="all"/>
+        <add-function signature="setPosition(PyObject@at@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCP::Position at;
+                if (!positionFromPython(%1, at))
+                    return nullptr;
+                %CPPSELF->setPosition(at);
+            </inject-code>
+        </add-function>
         <modify-function signature="glyphSize(const QCPTextStyle&amp;)const" remove="all"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPItemAnnotation" parent-management="yes">
+        <modify-function signature="setTextStyle(const QCPTextStyle&amp;)" remove="all"/>
+        <add-function signature="setTextStyle(QCPTextStyle@textStyle@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->setTextStyle(%1);</inject-code>
+        </add-function>
         <modify-function signature="glyphSize(const QCPTextStyle&amp;)const" remove="all"/>
         <modify-function signature="setTextStyle(const QCPTextStyle&amp;)" remove="all"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
@@ -731,6 +796,9 @@
         <!-- The style overload of setTitle takes a QCPTextStyle the wrapper cannot default-build; the one-argument
              setTitle stays. -->
         <modify-function signature="setTitle(const QString&amp;,const QCPTextStyle&amp;)" remove="all"/>
+        <add-function signature="setTitle(QString@title@, QCPTextStyle@style@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->setTitle(%1, %2);</inject-code>
+        </add-function>
         <modify-function signature="setFrame(QCPFrameOptions)" remove="all"/>
         <add-function signature="setFrame(bool@ticks@ = true, bool@grid@ = true)" return-type="void">
             <inject-code class="target" position="beginning">
@@ -897,8 +965,10 @@
         <!-- QCP::PixelLength: a value with px (colorScaleGap, line's width). Nested:
              shiboken 6.12 rejects '::' in type names. -->
         <value-type name="PixelLength"/>
-        <!-- QCP::Data and QCP::AxisRatio: the positions texts and annotations take. Aggregates, so the constructors are added. -->
-        <value-type name="Data">
+        <!-- The seven QCP::Position forms and the pixel offset: each is constructible from Python. Aggregates, so the
+             constructors are added; copies are by value (a const reference would need a default-built local). -->
+        <value-type name="Data" default-constructor="QCP::Data()">
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
             <modify-function signature="Data(const QCP::Data&amp;)" remove="all"/>
             <add-function signature="Data()">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::Data{};</inject-code>
@@ -906,14 +976,117 @@
             <add-function signature="Data(double@x@, double@y@)">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::Data{%1, %2};</inject-code>
             </add-function>
+            <add-function signature="Data(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCP::Data value;
+                if (!copyValueFromPython("QCP::Data", %1, value))
+                    return -1;
+                cptr = new ::QCP::Data(value);</inject-code>
+            </add-function>
         </value-type>
-        <value-type name="AxisRatio">
+        <value-type name="AxisRatio" default-constructor="QCP::AxisRatio()">
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
             <modify-function signature="AxisRatio(const QCP::AxisRatio&amp;)" remove="all"/>
             <add-function signature="AxisRatio()">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::AxisRatio{};</inject-code>
             </add-function>
             <add-function signature="AxisRatio(double@x@, double@y@)">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::AxisRatio{%1, %2};</inject-code>
+            </add-function>
+            <add-function signature="AxisRatio(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCP::AxisRatio value;
+                if (!copyValueFromPython("QCP::AxisRatio", %1, value))
+                    return -1;
+                cptr = new ::QCP::AxisRatio(value);</inject-code>
+            </add-function>
+        </value-type>
+        <value-type name="Pixels" default-constructor="QCP::Pixels()">
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+            <modify-function signature="Pixels(const QCP::Pixels&amp;)" remove="all"/>
+            <add-function signature="Pixels()">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::Pixels{};</inject-code>
+            </add-function>
+            <add-function signature="Pixels(double@x@, double@y@)">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::Pixels{%1, %2};</inject-code>
+            </add-function>
+            <add-function signature="Pixels(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCP::Pixels value;
+                if (!copyValueFromPython("QCP::Pixels", %1, value))
+                    return -1;
+                cptr = new ::QCP::Pixels(value);</inject-code>
+            </add-function>
+        </value-type>
+        <value-type name="PixelOffset" default-constructor="QCP::PixelOffset()">
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+            <modify-function signature="PixelOffset(const QCP::PixelOffset&amp;)" remove="all"/>
+            <add-function signature="PixelOffset()">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::PixelOffset{};</inject-code>
+            </add-function>
+            <add-function signature="PixelOffset(double@dx@, double@dy@)">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::PixelOffset{%1, %2};</inject-code>
+            </add-function>
+            <add-function signature="PixelOffset(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCP::PixelOffset value;
+                if (!copyValueFromPython("QCP::PixelOffset", %1, value))
+                    return -1;
+                cptr = new ::QCP::PixelOffset(value);</inject-code>
+            </add-function>
+        </value-type>
+        <value-type name="DataXRatioY" default-constructor="QCP::DataXRatioY()">
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+            <modify-function signature="DataXRatioY(const QCP::DataXRatioY&amp;)" remove="all"/>
+            <add-function signature="DataXRatioY()">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::DataXRatioY{};</inject-code>
+            </add-function>
+            <add-function signature="DataXRatioY(double@x@, double@y@)">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::DataXRatioY{%1, %2};</inject-code>
+            </add-function>
+            <add-function signature="DataXRatioY(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCP::DataXRatioY value;
+                if (!copyValueFromPython("QCP::DataXRatioY", %1, value))
+                    return -1;
+                cptr = new ::QCP::DataXRatioY(value);</inject-code>
+            </add-function>
+        </value-type>
+        <value-type name="RatioXDataY" default-constructor="QCP::RatioXDataY()">
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+            <modify-function signature="RatioXDataY(const QCP::RatioXDataY&amp;)" remove="all"/>
+            <add-function signature="RatioXDataY()">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::RatioXDataY{};</inject-code>
+            </add-function>
+            <add-function signature="RatioXDataY(double@x@, double@y@)">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::RatioXDataY{%1, %2};</inject-code>
+            </add-function>
+            <add-function signature="RatioXDataY(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCP::RatioXDataY value;
+                if (!copyValueFromPython("QCP::RatioXDataY", %1, value))
+                    return -1;
+                cptr = new ::QCP::RatioXDataY(value);</inject-code>
+            </add-function>
+        </value-type>
+        <value-type name="DataOffset" default-constructor="QCP::DataOffset()">
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+            <modify-function signature="DataOffset(const QCP::DataOffset&amp;)" remove="all"/>
+            <add-function signature="DataOffset(QCP::Data@at@, QCP::PixelOffset@offset@)">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::DataOffset{%1, %2};</inject-code>
+            </add-function>
+            <add-function signature="DataOffset(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCP::DataOffset value;
+                if (!copyValueFromPython("QCP::DataOffset", %1, value))
+                    return -1;
+                cptr = new ::QCP::DataOffset(value);</inject-code>
+            </add-function>
+        </value-type>
+        <value-type name="AnchorOffset" default-constructor="QCP::AnchorOffset()">
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+            <modify-function signature="AnchorOffset(const QCP::AnchorOffset&amp;)" remove="all"/>
+            <add-function signature="AnchorOffset(QCPItemAnchorOps@anchor@, QCP::PixelOffset@offset@)">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::AnchorOffset{std::make_shared&lt;const ::QCP::AnchorHandle&gt;(%1), %2};</inject-code>
+            </add-function>
+            <add-function signature="AnchorOffset(PyObject@other@)">
+                <inject-code class="target" position="beginning">QCP::AnchorOffset value;
+                if (!copyValueFromPython("QCP::AnchorOffset", %1, value))
+                    return -1;
+                cptr = new ::QCP::AnchorOffset(value);</inject-code>
             </add-function>
         </value-type>
         <enum-type name="ResolutionUnit" python-type="IntEnum"/>

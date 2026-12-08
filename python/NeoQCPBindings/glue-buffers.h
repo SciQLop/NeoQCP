@@ -597,11 +597,20 @@ inline QCPColorMap2* colorMapInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y
 }
 
 
-// The value of a Python object as a position, when its type is \a typeName (a value type of the typesystem).
+// The C++ type name each position form converts under (its shiboken converter).
+inline const char* positionTypeName(const QCP::Data&) { return "QCP::Data"; }
+inline const char* positionTypeName(const QCP::AxisRatio&) { return "QCP::AxisRatio"; }
+inline const char* positionTypeName(const QCP::Pixels&) { return "QCP::Pixels"; }
+inline const char* positionTypeName(const QCP::AnchorOffset&) { return "QCP::AnchorOffset"; }
+inline const char* positionTypeName(const QCP::DataOffset&) { return "QCP::DataOffset"; }
+inline const char* positionTypeName(const QCP::DataXRatioY&) { return "QCP::DataXRatioY"; }
+inline const char* positionTypeName(const QCP::RatioXDataY&) { return "QCP::RatioXDataY"; }
+
+// Sets \a position to the Python object as \a Point when the object is one, and reports whether it was.
 template <typename Point>
-bool pointFromPython(const char* typeName, PyObject* object, QCP::Position& position)
+bool pointFromPython(PyObject* object, QCP::Position& position)
 {
-    SbkConverter* converter = Shiboken::Conversions::getConverter(typeName);
+    SbkConverter* converter = Shiboken::Conversions::getConverter(positionTypeName(Point {}));
     if (!converter || !Shiboken::Conversions::isPythonToCppConvertible(converter, object))
         return false;
     Point point;
@@ -610,14 +619,42 @@ bool pointFromPython(const char* typeName, PyObject* object, QCP::Position& posi
     return true;
 }
 
-// The position a QCP.Data or a QCP.AxisRatio names. Another object is a TypeError, and false is returned.
+// A copy of the value a Python object holds, when the object is a \a typeName (a value type of the typesystem).
+// Another object is a TypeError, and false is returned.
+template <typename Value>
+bool copyValueFromPython(const char* typeName, PyObject* object, Value& value)
+{
+    SbkConverter* converter = Shiboken::Conversions::getConverter(typeName);
+    if (converter && Shiboken::Conversions::isPythonToCppConvertible(converter, object)) {
+        Shiboken::Conversions::pythonToCppCopy(converter, object, &value);
+        return true;
+    }
+    PyErr_Format(PyExc_TypeError, "expected a %s", typeName);
+    return false;
+}
+
+// The position a Python object names: any of the seven QCP.Position forms. Another object is a TypeError, and
+// false is returned.
 inline bool positionFromPython(PyObject* object, QCP::Position& position)
 {
-    if (pointFromPython<QCP::Data>("QCP::Data", object, position)
-        || pointFromPython<QCP::AxisRatio>("QCP::AxisRatio", object, position))
+    if (pointFromPython<QCP::Data>(object, position) || pointFromPython<QCP::AxisRatio>(object, position)
+        || pointFromPython<QCP::Pixels>(object, position) || pointFromPython<QCP::AnchorOffset>(object, position)
+        || pointFromPython<QCP::DataOffset>(object, position) || pointFromPython<QCP::DataXRatioY>(object, position)
+        || pointFromPython<QCP::RatioXDataY>(object, position))
         return true;
-    PyErr_SetString(PyExc_TypeError, "a position must be a QCP.Data or a QCP.AxisRatio");
+    PyErr_SetString(PyExc_TypeError, "a position must be a QCP.Data, QCP.AxisRatio, QCP.Pixels, QCP.AnchorOffset, "
+                                     "QCP.DataOffset, QCP.DataXRatioY or QCP.RatioXDataY");
     return false;
+}
+
+// The Python object of a position, in the form it is held.
+inline PyObject* positionToPython(const QCP::Position& position)
+{
+    return std::visit(
+        [](const auto& form) {
+            return Shiboken::Conversions::copyToPython(Shiboken::Conversions::getConverter(positionTypeName(form)), &form);
+        },
+        position);
 }
 
 #endif

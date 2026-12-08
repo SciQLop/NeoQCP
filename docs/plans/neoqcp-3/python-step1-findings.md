@@ -773,18 +773,23 @@ Task 11 (`annotations` twin). Bound for the twin and its tests:
 - `QCPConnector`: value type. `arc(bend)` and `curve(start, end)` bound as they are. `elbow`, `arms` and `bracket`
   take plain pixel numbers (add-functions, static). The `std::optional` angle of `bracket` is two overloads.
 - `QCPLineEnding`: value type with `EndingStyle` (IntEnum). Default and style constructors are native.
-- `QCPTextStyle`: value type. Constructors with keywords `pen`, `brush`, `padding`; the equality operator is removed
-  (its argument needs a default-built local).
+- `QCPTextStyle`: value type. Constructors with keywords `pen`, `brush`, `padding`, a copy constructor and `==`
+  (by-value add-functions; the native copy and `==` need a default-built local shiboken cannot make).
 - `QCPAxisRect.text(at, text, style=)` and `annotation(target, at, text, connector=, pen=, head=, shrink=, textStyle=)`:
   add-functions returning `QCPItemText*` and `QCPItemAnnotation*`. Both items are owned by the plot (as `addInset`).
   `shrink` is a number of pixels.
 - `QCPAxisRect.setFrame(ticks=, grid=)`: add-function over `QCPFrameOptions`.
-- `QCPItemText`, `QCPItemAnnotation`: object types (`draw` removed). Their `glyphSize`, `setTextStyle` and
-  `recordConnector` are removed. `QCPAxisRect.setTitle(text, style)` is removed; the one-argument form stays.
-- Not bound, not needed by the picture: item positions and anchors (`target`, `position`, `AnchorOffset`), `setPadding`
-  and other item setters.
-- Positions: `glue-buffers.h` `positionFromPython` takes a QCP.Data or a QCP.AxisRatio and refuses anything else with
-  TypeError.
+- `QCPItemText`, `QCPItemAnnotation`: object types (`draw` removed). `glyphSize` stays unbound: it is protected in
+  both C++ classes, so Python must not reach it. `setTextStyle` (annotation), `setTitle(text, style)` (axis rect) and
+  `QCPItemText.setPosition` are restored as by-value add-functions.
+- All seven `QCP::Position` forms build from Python and come back as getters through `positionToPython`
+  (`glue-buffers.h`). A tuple is refused with TypeError.
+- Item positions and anchors are value handles, `QCPItemPositionOps` and `QCPItemAnchorOps`, not object wrappers.
+  Their C++ classes are not QObjects, so the destroyed-hook used for parts cannot invalidate them. A handle reads
+  as the library's own default when its item is gone. `asPosition()`, `asAnchor()`, `set(position)` are bound.
+  `AnchorOffset` takes another item's anchor, so an item can sit relative to another item.
+- Copy constructors of the value types take a Python object, not a `const&`. A by-value copy constructor
+  made shiboken drop every other constructor overload of the class.
 - Protected members of the new classes are rejected (`mText`, `mConnector`, `mInverted`, ...), as the surface test requires.
 
 Tests: `annotations` in `TWINS`; `test_annotations.py` (each of the fourteen connector styles set and read back, text

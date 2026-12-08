@@ -17,7 +17,7 @@ import NeoQCP
 from NeoQCP import NeoQCPBindings as B
 
 # Bound classes that are parts of a plot. Value types and handle wrappers are not.
-VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPConnector", "QCPHitAction", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown"}
+VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPConnector", "QCPHitAction", "QCPItemAnchorOps", "QCPItemPositionOps", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown"}
 PART_CLASSES = {
     name: cls
     for name, cls in vars(B).items()
