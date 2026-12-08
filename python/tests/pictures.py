@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 
 import numpy as np
+import pytest
 from PySide6.QtGui import QImage
 
 # The rule of tests/auto/reference-image.h (Tolerance, default {20, 32}): at most 20 pixels may differ
@@ -12,20 +13,32 @@ from PySide6.QtGui import QImage
 MAX_PIXELS = 20
 MAX_CHANNEL = 32
 RGBA = QImage.Format.Format_RGBA8888
+TIMEOUT_S = 60
 
 
-def cpp_build_dir() -> Path:
-    try:
-        return Path(os.environ["NEOQCP_CPP_BUILD"])
-    except KeyError:
-        raise RuntimeError("NEOQCP_CPP_BUILD must name the C++ build dir, with the examples built") from None
+def require_cpp_build() -> Path:
+    """The C++ build dir from NEOQCP_CPP_BUILD; skips the test when it is unset (no examples built here)."""
+    build = os.environ.get("NEOQCP_CPP_BUILD")
+    if not build:
+        pytest.skip("NEOQCP_CPP_BUILD is unset: no C++ examples to compare with")
+    return Path(build)
 
 
 def cpp_picture(target: str, tmp_path: Path) -> QImage:
-    exe = cpp_build_dir() / "examples" / "user-code" / f"user-code-{target}"
+    exe = require_cpp_build() / "examples" / "user-code" / f"user-code-{target}"
+    if not exe.exists():
+        raise FileNotFoundError(f"no C++ example {exe}: build examples/user-code")
     out = tmp_path / f"cpp-{target}.png"
-    subprocess.run([str(exe), "--png", str(out)], check=True, timeout=60)
-    return QImage(str(out))
+    try:
+        run = subprocess.run([str(exe), "--png", str(out)], capture_output=True, text=True, timeout=TIMEOUT_S)
+    except subprocess.TimeoutExpired as hung:
+        raise AssertionError(f"{exe} timed out after {TIMEOUT_S} s\nstdout: {hung.stdout}\nstderr: {hung.stderr}") from None
+    if run.returncode != 0:
+        raise AssertionError(f"{exe} exited {run.returncode}\nstdout: {run.stdout}\nstderr: {run.stderr}")
+    image = QImage(str(out))
+    if image.isNull():
+        raise AssertionError(f"could not read the C++ picture {out}")
+    return image
 
 
 def pixels(image: QImage) -> np.ndarray:

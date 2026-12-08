@@ -36,5 +36,9 @@ def make() -> QCustomPlot:
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     plot = make()
+    if "--png" in sys.argv:
+        plot.replot()
+        png = sys.argv[sys.argv.index("--png") + 1]
+        sys.exit(0 if plot.savePng(png, plot.width(), plot.height()) else 1)
     plot.show()
     app.exec()
