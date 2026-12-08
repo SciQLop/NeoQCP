@@ -26,7 +26,10 @@
 #include "colorgradient.h"
 #include "colorgradient-tables.h"
 #include <algorithm>
+#include <array>
+#include <cstdint>
 #include <limits>
+#include <span>
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////// QCPColorGradient
@@ -508,140 +511,134 @@ QRgb QCPColorGradient::color(double position, const QCPRange& range, const QCPSc
 */
 namespace
 {
-template <std::size_t N>
-void load_table(QCPColorGradient& gradient,
-                const std::array<std::array<std::uint8_t, 3>, N>& table)
+// One colour stop of a preset: its position on the gradient and its 8-bit colour.
+struct Stop
 {
-    gradient.setColorInterpolation(QCPColorGradient::ciRGB);
+    double position;
+    std::array<std::uint8_t, 3> rgb;
+};
+
+// Stops at evenly spaced positions, as the 8-bit tables are sampled.
+template <std::size_t N>
+constexpr std::array<Stop, N> evenlySpaced(const std::array<std::array<std::uint8_t, 3>, N>& table)
+{
+    std::array<Stop, N> stops {};
     for (std::size_t i = 0; i < N; ++i)
-        gradient.setColorStopAt(double(i) / double(N - 1),
-                                QColor(table[i][0], table[i][1], table[i][2]));
+        stops[i] = { double(i) / double(N - 1), table[i] };
+    return stops;
+}
+
+constexpr std::array<Stop, 2> kGrayscaleStops { { { 0.0, { 0, 0, 0 } }, { 1.0, { 255, 255, 255 } } } };
+constexpr std::array<Stop, 6> kHotStops { { { 0.0, { 50, 0, 0 } },
+                                            { 0.2, { 180, 10, 0 } },
+                                            { 0.4, { 245, 50, 0 } },
+                                            { 0.6, { 255, 150, 10 } },
+                                            { 0.8, { 255, 255, 50 } },
+                                            { 1.0, { 255, 255, 255 } } } };
+constexpr std::array<Stop, 6> kColdStops { { { 0.0, { 0, 0, 50 } },
+                                             { 0.2, { 0, 10, 180 } },
+                                             { 0.4, { 0, 50, 245 } },
+                                             { 0.6, { 10, 150, 255 } },
+                                             { 0.8, { 50, 255, 255 } },
+                                             { 1.0, { 255, 255, 255 } } } };
+constexpr std::array<Stop, 2> kNightStops { { { 0.0, { 10, 20, 30 } }, { 1.0, { 250, 255, 250 } } } };
+constexpr std::array<Stop, 2> kCandyStops { { { 0.0, { 0, 0, 255 } }, { 1.0, { 255, 250, 250 } } } };
+constexpr std::array<Stop, 9> kGeographyStops { { { 0.0, { 70, 170, 210 } },
+                                                  { 0.20, { 90, 160, 180 } },
+                                                  { 0.25, { 45, 130, 175 } },
+                                                  { 0.30, { 100, 140, 125 } },
+                                                  { 0.5, { 100, 140, 100 } },
+                                                  { 0.6, { 130, 145, 120 } },
+                                                  { 0.7, { 140, 130, 120 } },
+                                                  { 0.9, { 180, 190, 190 } },
+                                                  { 1.0, { 210, 210, 230 } } } };
+constexpr std::array<Stop, 4> kIonStops { { { 0.0, { 50, 10, 10 } },
+                                            { 0.45, { 0, 0, 255 } },
+                                            { 0.8, { 0, 255, 255 } },
+                                            { 1.0, { 0, 255, 0 } } } };
+constexpr std::array<Stop, 6> kThermalStops { { { 0.0, { 0, 0, 50 } },
+                                                { 0.15, { 20, 0, 120 } },
+                                                { 0.33, { 200, 30, 140 } },
+                                                { 0.6, { 255, 100, 0 } },
+                                                { 0.85, { 255, 255, 40 } },
+                                                { 1.0, { 255, 255, 255 } } } };
+constexpr std::array<Stop, 7> kPolarStops { { { 0.0, { 50, 255, 255 } },
+                                              { 0.18, { 10, 70, 255 } },
+                                              { 0.28, { 10, 10, 190 } },
+                                              { 0.5, { 0, 0, 0 } },
+                                              { 0.72, { 190, 10, 10 } },
+                                              { 0.82, { 255, 70, 10 } },
+                                              { 1.0, { 255, 255, 50 } } } };
+constexpr std::array<Stop, 6> kSpectrumStops { { { 0.0, { 50, 0, 50 } },
+                                                 { 0.15, { 0, 0, 255 } },
+                                                 { 0.35, { 0, 255, 255 } },
+                                                 { 0.6, { 255, 255, 0 } },
+                                                 { 0.75, { 255, 30, 0 } },
+                                                 { 1.0, { 50, 0, 0 } } } };
+constexpr std::array<Stop, 6> kJetStops { { { 0.0, { 0, 0, 100 } },
+                                            { 0.15, { 0, 50, 255 } },
+                                            { 0.35, { 0, 255, 255 } },
+                                            { 0.65, { 255, 255, 0 } },
+                                            { 0.85, { 255, 30, 0 } },
+                                            { 1.0, { 100, 0, 0 } } } };
+constexpr std::array<Stop, 4> kHuesStops { { { 0.0, { 255, 0, 0 } },
+                                             { 1.0 / 3.0, { 0, 0, 255 } },
+                                             { 2.0 / 3.0, { 0, 255, 0 } },
+                                             { 1.0, { 255, 0, 0 } } } };
+
+constexpr auto kViridisStops = evenlySpaced(qcp::gradient_tables::kViridis);
+constexpr auto kCividisStops = evenlySpaced(qcp::gradient_tables::kCividis);
+constexpr auto kMagmaStops = evenlySpaced(qcp::gradient_tables::kMagma);
+constexpr auto kInfernoStops = evenlySpaced(qcp::gradient_tables::kInferno);
+constexpr auto kPlasmaStops = evenlySpaced(qcp::gradient_tables::kPlasma);
+constexpr auto kTurboStops = evenlySpaced(qcp::gradient_tables::kTurbo);
+constexpr auto kCoolwarmStops = evenlySpaced(qcp::gradient_tables::kCoolwarm);
+
+// What loadPreset sets for one preset.
+struct PresetSpec
+{
+    QCPColorGradient::GradientPreset preset;
+    QCPColorGradient::ColorInterpolation interpolation;
+    std::span<const Stop> stops;
+};
+
+constexpr std::array kPresetSpecs { PresetSpec { QCPColorGradient::gpGrayscale, QCPColorGradient::ciRGB, kGrayscaleStops },
+                                    PresetSpec { QCPColorGradient::gpHot, QCPColorGradient::ciRGB, kHotStops },
+                                    PresetSpec { QCPColorGradient::gpCold, QCPColorGradient::ciRGB, kColdStops },
+                                    PresetSpec { QCPColorGradient::gpNight, QCPColorGradient::ciHSV, kNightStops },
+                                    PresetSpec { QCPColorGradient::gpCandy, QCPColorGradient::ciHSV, kCandyStops },
+                                    PresetSpec { QCPColorGradient::gpGeography, QCPColorGradient::ciRGB, kGeographyStops },
+                                    PresetSpec { QCPColorGradient::gpIon, QCPColorGradient::ciHSV, kIonStops },
+                                    PresetSpec { QCPColorGradient::gpThermal, QCPColorGradient::ciRGB, kThermalStops },
+                                    PresetSpec { QCPColorGradient::gpPolar, QCPColorGradient::ciRGB, kPolarStops },
+                                    PresetSpec { QCPColorGradient::gpSpectrum, QCPColorGradient::ciHSV, kSpectrumStops },
+                                    PresetSpec { QCPColorGradient::gpJet, QCPColorGradient::ciRGB, kJetStops },
+                                    PresetSpec { QCPColorGradient::gpHues, QCPColorGradient::ciHSV, kHuesStops },
+                                    PresetSpec { QCPColorGradient::gpViridis, QCPColorGradient::ciRGB, kViridisStops },
+                                    PresetSpec { QCPColorGradient::gpCividis, QCPColorGradient::ciRGB, kCividisStops },
+                                    PresetSpec { QCPColorGradient::gpMagma, QCPColorGradient::ciRGB, kMagmaStops },
+                                    PresetSpec { QCPColorGradient::gpInferno, QCPColorGradient::ciRGB, kInfernoStops },
+                                    PresetSpec { QCPColorGradient::gpPlasma, QCPColorGradient::ciRGB, kPlasmaStops },
+                                    PresetSpec { QCPColorGradient::gpTurbo, QCPColorGradient::ciRGB, kTurboStops },
+                                    PresetSpec { QCPColorGradient::gpCoolwarm, QCPColorGradient::ciRGB, kCoolwarmStops } };
+
+// Null for a preset that has no spec.
+const PresetSpec* findPresetSpec(QCPColorGradient::GradientPreset preset)
+{
+    const auto it = std::ranges::find(kPresetSpecs, preset, &PresetSpec::preset);
+    return it == kPresetSpecs.end() ? nullptr : &*it;
 }
 }
 
 void QCPColorGradient::loadPreset(GradientPreset preset)
 {
     clearColorStops();
-    switch (preset)
-    {
-        case gpGrayscale:
-            setColorInterpolation(ciRGB);
-            setColorStopAt(0, Qt::black);
-            setColorStopAt(1, Qt::white);
-            break;
-        case gpHot:
-            setColorInterpolation(ciRGB);
-            setColorStopAt(0, QColor(50, 0, 0));
-            setColorStopAt(0.2, QColor(180, 10, 0));
-            setColorStopAt(0.4, QColor(245, 50, 0));
-            setColorStopAt(0.6, QColor(255, 150, 10));
-            setColorStopAt(0.8, QColor(255, 255, 50));
-            setColorStopAt(1, QColor(255, 255, 255));
-            break;
-        case gpCold:
-            setColorInterpolation(ciRGB);
-            setColorStopAt(0, QColor(0, 0, 50));
-            setColorStopAt(0.2, QColor(0, 10, 180));
-            setColorStopAt(0.4, QColor(0, 50, 245));
-            setColorStopAt(0.6, QColor(10, 150, 255));
-            setColorStopAt(0.8, QColor(50, 255, 255));
-            setColorStopAt(1, QColor(255, 255, 255));
-            break;
-        case gpNight:
-            setColorInterpolation(ciHSV);
-            setColorStopAt(0, QColor(10, 20, 30));
-            setColorStopAt(1, QColor(250, 255, 250));
-            break;
-        case gpCandy:
-            setColorInterpolation(ciHSV);
-            setColorStopAt(0, QColor(0, 0, 255));
-            setColorStopAt(1, QColor(255, 250, 250));
-            break;
-        case gpGeography:
-            setColorInterpolation(ciRGB);
-            setColorStopAt(0, QColor(70, 170, 210));
-            setColorStopAt(0.20, QColor(90, 160, 180));
-            setColorStopAt(0.25, QColor(45, 130, 175));
-            setColorStopAt(0.30, QColor(100, 140, 125));
-            setColorStopAt(0.5, QColor(100, 140, 100));
-            setColorStopAt(0.6, QColor(130, 145, 120));
-            setColorStopAt(0.7, QColor(140, 130, 120));
-            setColorStopAt(0.9, QColor(180, 190, 190));
-            setColorStopAt(1, QColor(210, 210, 230));
-            break;
-        case gpIon:
-            setColorInterpolation(ciHSV);
-            setColorStopAt(0, QColor(50, 10, 10));
-            setColorStopAt(0.45, QColor(0, 0, 255));
-            setColorStopAt(0.8, QColor(0, 255, 255));
-            setColorStopAt(1, QColor(0, 255, 0));
-            break;
-        case gpThermal:
-            setColorInterpolation(ciRGB);
-            setColorStopAt(0, QColor(0, 0, 50));
-            setColorStopAt(0.15, QColor(20, 0, 120));
-            setColorStopAt(0.33, QColor(200, 30, 140));
-            setColorStopAt(0.6, QColor(255, 100, 0));
-            setColorStopAt(0.85, QColor(255, 255, 40));
-            setColorStopAt(1, QColor(255, 255, 255));
-            break;
-        case gpPolar:
-            setColorInterpolation(ciRGB);
-            setColorStopAt(0, QColor(50, 255, 255));
-            setColorStopAt(0.18, QColor(10, 70, 255));
-            setColorStopAt(0.28, QColor(10, 10, 190));
-            setColorStopAt(0.5, QColor(0, 0, 0));
-            setColorStopAt(0.72, QColor(190, 10, 10));
-            setColorStopAt(0.82, QColor(255, 70, 10));
-            setColorStopAt(1, QColor(255, 255, 50));
-            break;
-        case gpSpectrum:
-            setColorInterpolation(ciHSV);
-            setColorStopAt(0, QColor(50, 0, 50));
-            setColorStopAt(0.15, QColor(0, 0, 255));
-            setColorStopAt(0.35, QColor(0, 255, 255));
-            setColorStopAt(0.6, QColor(255, 255, 0));
-            setColorStopAt(0.75, QColor(255, 30, 0));
-            setColorStopAt(1, QColor(50, 0, 0));
-            break;
-        case gpJet:
-            setColorInterpolation(ciRGB);
-            setColorStopAt(0, QColor(0, 0, 100));
-            setColorStopAt(0.15, QColor(0, 50, 255));
-            setColorStopAt(0.35, QColor(0, 255, 255));
-            setColorStopAt(0.65, QColor(255, 255, 0));
-            setColorStopAt(0.85, QColor(255, 30, 0));
-            setColorStopAt(1, QColor(100, 0, 0));
-            break;
-        case gpHues:
-            setColorInterpolation(ciHSV);
-            setColorStopAt(0, QColor(255, 0, 0));
-            setColorStopAt(1.0 / 3.0, QColor(0, 0, 255));
-            setColorStopAt(2.0 / 3.0, QColor(0, 255, 0));
-            setColorStopAt(1, QColor(255, 0, 0));
-            break;
-        case gpViridis:
-            load_table(*this, qcp::gradient_tables::kViridis);
-            break;
-        case gpCividis:
-            load_table(*this, qcp::gradient_tables::kCividis);
-            break;
-        case gpMagma:
-            load_table(*this, qcp::gradient_tables::kMagma);
-            break;
-        case gpInferno:
-            load_table(*this, qcp::gradient_tables::kInferno);
-            break;
-        case gpPlasma:
-            load_table(*this, qcp::gradient_tables::kPlasma);
-            break;
-        case gpTurbo:
-            load_table(*this, qcp::gradient_tables::kTurbo);
-            break;
-        case gpCoolwarm:
-            load_table(*this, qcp::gradient_tables::kCoolwarm);
-            break;
-    }
+    const PresetSpec* spec = findPresetSpec(preset);
+    if (!spec)
+        return;
+    setColorInterpolation(spec->interpolation);
+    for (const Stop& stop : spec->stops)
+        setColorStopAt(stop.position, QColor(stop.rgb[0], stop.rgb[1], stop.rgb[2]));
 }
 
 /*!
