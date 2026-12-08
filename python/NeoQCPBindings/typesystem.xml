@@ -2,6 +2,24 @@
 <typesystem package="NeoQCPBindings" exception-handling="auto-on">
     <!-- The module wrapper also converts parts (the handle rules below), so it gets the glue too. -->
     <inject-code class="native" position="beginning" file="glue.h"/>
+    <!-- Converts every part type through glue.h, so each part keeps its plot alive and is invalidated when
+         destroyed, whatever conversion carries it (return, signal argument, list element). Run once on
+         import: the module init has no per-type hook. -->
+    <add-function signature="installPartConverters()">
+        <inject-code class="target" position="beginning">
+                installPartConverter&lt;QCustomPlot&gt;("QCustomPlot", Shiboken::SbkType&lt;QCustomPlot&gt;());
+                installPartConverter&lt;QCPLayer&gt;("QCPLayer", Shiboken::SbkType&lt;QCPLayer&gt;());
+                installPartConverter&lt;QCPLayerable&gt;("QCPLayerable", Shiboken::SbkType&lt;QCPLayerable&gt;());
+                installPartConverter&lt;QCPLayoutElement&gt;("QCPLayoutElement", Shiboken::SbkType&lt;QCPLayoutElement&gt;());
+                installPartConverter&lt;QCPAxisRect&gt;("QCPAxisRect", Shiboken::SbkType&lt;QCPAxisRect&gt;());
+                installPartConverter&lt;QCPAxisBase&gt;("QCPAxisBase", Shiboken::SbkType&lt;QCPAxisBase&gt;());
+                installPartConverter&lt;QCPAxis&gt;("QCPAxis", Shiboken::SbkType&lt;QCPAxis&gt;());
+                installPartConverter&lt;QCPPlottable&gt;("QCPPlottable", Shiboken::SbkType&lt;QCPPlottable&gt;());
+                installPartConverter&lt;QCPGraph&gt;("QCPGraph", Shiboken::SbkType&lt;QCPGraph&gt;());
+                installPartConverter&lt;QCPLine&gt;("QCPLine", Shiboken::SbkType&lt;QCPLine&gt;());
+                installPartConverter&lt;QCPColorMapped&gt;("QCPColorMapped", Shiboken::SbkType&lt;QCPColorMapped&gt;());
+        </inject-code>
+    </add-function>
     <!-- PySide6's own typesystems: their classes are known (parseable, castable) but
          not generated into this module. -->
     <load-typesystem name="typesystem_core.xml" generate="no"/>
@@ -256,7 +274,7 @@
     <primitive-type name="QCPAxisOps&lt;QCPAxis&gt;" target-lang-api-name="PyObject">
         <conversion-rule>
             <native-to-target>
-                return neoqcpHandlePartToPython(Shiboken::SbkType&lt;QCPAxis&gt;(), Shiboken::SbkType&lt;QCustomPlot&gt;(), %in);
+                return neoqcpHandlePartToPython(Shiboken::SbkType&lt;QCPAxis&gt;(), %in);
             </native-to-target>
         </conversion-rule>
     </primitive-type>
@@ -321,13 +339,6 @@
     </object-type>
     <object-type name="QCPPlottable" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
-        <modify-function signature="axisRectOf(const QCPAxis*)">
-            <modify-argument index="return">
-                <conversion-rule>
-                    <native-to-target>return neoqcpPartToPython(Shiboken::SbkType&lt;QCPAxisRect&gt;(), Shiboken::SbkType&lt;QCustomPlot&gt;(), %0);</native-to-target>
-                </conversion-rule>
-            </modify-argument>
-        </modify-function>
         <!-- draw is the pure virtual: the removal makes shiboken emit the wrapper stub. -->
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
         <!-- dependentLayers() returns a list of layer handles; a list has no owner link, so it is removed. -->
@@ -356,46 +367,16 @@
         <modify-function signature="selectTestRect(const QRectF&amp;, bool)const" remove="all"/>
     </object-type>
 
-    <!-- Part returns (handles and raw pointers) convert through the rules in this file: each rule calls
-         glue.h with the part's Python type and its plot's, so the part keeps its plot alive and is
-         invalidated when the C++ object dies. Handle types need a primitive-type entry, pointers a
-         modify-argument rule on the returning function. -->
+    <!-- Part returns: raw pointers and lists convert through their part type's converter (installed by
+         installPartConverters). Handles are not pointers, so each handle type keeps a primitive-type entry. -->
 
     <object-type name="QCustomPlot" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <!-- Take a QCPPainter (opaque): removed, see the drawing-types note above. -->
-        <modify-function signature="firstAxisRect()const">
-            <modify-argument index="return">
-                <conversion-rule>
-                    <native-to-target>return neoqcpPartToPython(Shiboken::SbkType&lt;QCPAxisRect&gt;(), Shiboken::SbkType&lt;QCustomPlot&gt;(), %0);</native-to-target>
-                </conversion-rule>
-            </modify-argument>
-        </modify-function>
-        <modify-function signature="createAxisRect()">
-            <modify-argument index="return">
-                <conversion-rule>
-                    <native-to-target>return neoqcpPartToPython(Shiboken::SbkType&lt;QCPAxisRect&gt;(), Shiboken::SbkType&lt;QCustomPlot&gt;(), %0);</native-to-target>
-                </conversion-rule>
-            </modify-argument>
-        </modify-function>
         <modify-function signature="addLayer(const QString&amp;,const QCPHandle&lt;QCPLayer&gt;&amp;,QCustomPlot::LayerInsertMode)">
             <modify-argument index="return">
                 <conversion-rule>
-                    <native-to-target>return neoqcpHandlePartToPython(Shiboken::SbkType&lt;QCPLayer&gt;(), Shiboken::SbkType&lt;QCustomPlot&gt;(), %0);</native-to-target>
-                </conversion-rule>
-            </modify-argument>
-        </modify-function>
-        <modify-function signature="layerableAt(const QPointF&amp;,bool,QVariant*)const">
-            <modify-argument index="return">
-                <conversion-rule>
-                    <native-to-target>return neoqcpPartToPython(Shiboken::SbkType&lt;QCPLayerable&gt;(), Shiboken::SbkType&lt;QCustomPlot&gt;(), %0);</native-to-target>
-                </conversion-rule>
-            </modify-argument>
-        </modify-function>
-        <modify-function signature="layerableListAt(const QPointF&amp;,bool,QList&lt;QVariant&gt;*)const">
-            <modify-argument index="return">
-                <conversion-rule>
-                    <native-to-target>return neoqcpPartListToPython(Shiboken::SbkType&lt;QCPLayerable&gt;(), Shiboken::SbkType&lt;QCustomPlot&gt;(), %0);</native-to-target>
+                    <native-to-target>return neoqcpHandlePartToPython(Shiboken::SbkType&lt;QCPLayer&gt;(), %0);</native-to-target>
                 </conversion-rule>
             </modify-argument>
         </modify-function>

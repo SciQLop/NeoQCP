@@ -86,50 +86,143 @@ def test_a_new_rect_at_a_freed_address_is_usable(qapp):
     assert rect.xAxis() is not None
 
 
-# A plottable that reaches Python only as a plottableClick argument, fired by a real mouse click
-# from C++. The script runs in a subprocess: a use-after-free there crashes the child, not pytest.
-CLICKED_THEN_REMOVED = textwrap.dedent("""
-    import gc, sys
+# A part that reaches Python as a C++-emitted click argument, fired by a real mouse click. Each case
+# runs in a subprocess: a use-after-free there crashes the child, not pytest.
+# The script prints "RESULT <outcome>": RAISED (a stored part used after its part or plot is
+# gone), KEPT VALID (the stored part keeps its plot alive and still works).
+CLICK_SCRIPT = textwrap.dedent("""
+    import gc, sys, weakref
+    import shiboken6
     from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
     import NeoQCP
 
+    def scenario(case, mode):
+        stored = []
+        plot = NeoQCP.QCustomPlot()
+        plot.resize(400, 300)
+        plot.show()
+        QTest.qWaitForWindowExposed(plot)
+        rect = plot.axisRect()
+        x, y = rect.xAxis(), rect.yAxis()
+        x.setRange(0, 10)
+        y.setRange(-1, 1)
+        rect.line([0.0, 10.0], [0.0, 0.0])
+        plot.replot()
+        if case == "plottable":
+            plot.plottableClick.connect(lambda part, index, event: stored.append(part))
+            pixel = QPoint(round(x.coordToPixel(5.0)), round(y.coordToPixel(0.0)))
+        else:
+            plot.axisClick.connect(lambda axis, part, event: stored.append(axis))
+            pixel = QPoint(round(x.coordToPixel(5.0)), rect.bottom() + 4)
+        QTest.mouseClick(plot, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pixel)
+        if not stored:
+            sys.exit("NO_CLICK")
+        getattr(plot, "plottableClick" if case == "plottable" else "axisClick").disconnect()
+        if mode == "remove":
+            plot.removePlottable(0)
+        return weakref.ref(plot), stored
+
+
+    def touch(case, part):
+        return part.name() if case == "plottable" else part.label()
+
+
+    case, mode = sys.argv[1], sys.argv[2]
     app = QApplication([])
-    plot = NeoQCP.QCustomPlot()
-    plot.resize(400, 300)
-    plot.show()
-    QTest.qWaitForWindowExposed(plot)
-    rect = plot.axisRect()
-    x, y = rect.xAxis(), rect.yAxis()
-    x.setRange(0, 10)
-    y.setRange(-1, 1)
-    rect.line([0.0, 10.0], [0.0, 0.0])
-    plot.replot()
-    stored = []
-    plot.plottableClick.connect(lambda part, index, event: stored.append(part))
-    pixel = QPoint(round(x.coordToPixel(5.0)), round(y.coordToPixel(0.0)))
-    QTest.mouseClick(plot, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pixel)
-    if len(stored) != 1:
-        sys.exit("NO_CLICK")
+    plot_ref, stored = scenario(case, mode)
     gc.collect()
-    plot.removePlottable(0)
-    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-    try:
-        stored[0].name()
-    except RuntimeError:
-        print("RAISED")
+    part = stored[0]
+    if mode == "remove":
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    if mode == "delete":
+        shiboken6.delete(plot_ref())
+    gc.collect()
+    if mode == "keep":
+        alive = plot_ref() is not None
+        valid = touch(case, part) is not None
+        print("RESULT", "KEPT VALID" if alive and valid else f"FREED alive={alive}")
         sys.exit(0)
-    print("NO_ERROR")
+    try:
+        touch(case, part)
+    except RuntimeError:
+        print("RESULT RAISED")
+        sys.exit(0)
+    print("RESULT NO_ERROR")
     sys.exit(3)
 """)
 
 
-def test_a_part_from_a_cpp_click_is_invalidated_when_removed(qapp):
+# axisClick's QCPAxis::SelectablePart argument cannot be converted to Python, so the signal never
+# reaches the slot. Separate bug, see the findings file. Strict: flips to a failure once fixed.
+AXIS_SIGNAL_XFAIL = pytest.mark.xfail(
+    strict=True, reason="axisClick SelectablePart argument does not convert to Python (separate bug)")
+
+
+@pytest.mark.parametrize(
+    "case, mode, expected",
+    [
+        ("plottable", "remove", "RAISED"),
+        ("plottable", "delete", "RAISED"),
+        pytest.param("axis", "delete", "RAISED", marks=AXIS_SIGNAL_XFAIL),
+    ],
+)
+def test_a_part_from_a_cpp_click_follows_its_plot(case, mode, expected):
     result = subprocess.run(
-        [sys.executable, "-c", CLICKED_THEN_REMOVED],
+        [sys.executable, "-c", CLICK_SCRIPT, case, mode],
         capture_output=True, text=True, timeout=120,
         env={**os.environ, "QT_QPA_PLATFORM": "offscreen"},
     )
     assert result.returncode == 0, (result.returncode, result.stdout, result.stderr[-500:])
-    assert "RAISED" in result.stdout
+    assert f"RESULT {expected}" in result.stdout, result.stdout
+
+
+# A click part held by the caller, with the plot's only other reference dropped. Nothing else holds
+# the plot here: the stored part must keep it alive, or the part is left pointing at a freed plot.
+HELD_PART_SCRIPT = textwrap.dedent("""
+    import gc, weakref
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    import NeoQCP
+
+    app = QApplication([])
+
+
+    def clicked_part():
+        plot = NeoQCP.QCustomPlot()
+        plot.resize(400, 300)
+        plot.show()
+        QTest.qWaitForWindowExposed(plot)
+        rect = plot.axisRect()
+        x, y = rect.xAxis(), rect.yAxis()
+        x.setRange(0, 10)
+        y.setRange(-1, 1)
+        rect.line([0.0, 10.0], [0.0, 0.0])
+        plot.replot()
+        stored = []
+        plot.plottableClick.connect(lambda part, index, event: stored.append(part))
+        QTest.mouseClick(plot, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                         QPoint(round(x.coordToPixel(5.0)), round(y.coordToPixel(0.0))))
+        plot.plottableClick.disconnect()
+        return weakref.ref(plot), stored[0]
+
+
+    plot_ref, part = clicked_part()
+    gc.collect()
+    if plot_ref() is None:
+        print("RESULT FREED")
+        raise SystemExit(0)
+    print("RESULT", "KEPT VALID" if part.name() is not None else "INVALID")
+""")
+
+
+def test_a_held_click_part_keeps_its_plot_alive():
+    result = subprocess.run(
+        [sys.executable, "-c", HELD_PART_SCRIPT],
+        capture_output=True, text=True, timeout=120,
+        env={**os.environ, "QT_QPA_PLATFORM": "offscreen"},
+    )
+    assert result.returncode == 0, (result.returncode, result.stdout, result.stderr[-500:])
+    assert "RESULT KEPT VALID" in result.stdout, result.stdout

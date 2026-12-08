@@ -608,14 +608,10 @@ What changed from the first pass:
 - Still not converted: the `axisRect`, `xAxis`, `yAxis`, `line`, `layer` and `parentPlot` add-functions.
   They already own their object. A rule would only change the signature name.
 
-Known gap, not fixed:
-- A part that reaches Python only as a signal argument (for example `plottableClick`, emitted from
-  C++) gets a wrapper with no plot keep-alive. The destroyed hook is not attached either. PySide's
-  QObject tracking does invalidate it when the part is removed. A probe showed the stored wrapper
-  stays valid after its plot is dropped, so it is not kept alive.
-- A shiboken-side hook is the only fix. `setCppPointerToPythonFunction` would recurse through
-  `pointerToPython`, and shiboken 6.12 refuses conversion rules on `<object-type>`. So the hook
-  cannot be placed once per type in the typesystem.
+Known gap, closed in fix round 2 (see below): a part that reaches Python only as a signal argument
+(`plottableClick`, emitted from C++) had no plot keep-alive and no destroyed hook of its own.
+Superseded: the first-pass note that a shiboken-side hook was the only fix. The per-type converter
+in fix round 2 is that hook.
 - The C++ click test (`test_a_part_from_a_cpp_click_is_invalidated_when_removed`) passes on the
   first-pass code too. It pins the invalidation behaviour, so it is not a red test.
 
@@ -630,3 +626,49 @@ Tests added or changed in this round:
 - `glue.h`: a `simplify:` comment on the watched set (GUI-thread only; upgrade path is a mutex).
 
 Result: `pytest python/tests` on Coder, 109 passed, exit 0.
+
+### Fix round 2 (signal arguments keep their plot)
+
+Contract: a part gets its plot keep-alive and its destroyed hook from its own type's converter, so a
+return, a signal argument and a list element all behave the same. `installPartConverters` (run on
+import) replaces the C++ pointer to Python function of each part type. glue.h has the function:
+`partPointerToPython`. It takes the wrapper of the object's dynamic type from PySide, keeps the plot
+alive through `owner`, and hooks the destroyed signal.
+
+Probe facts (build-py on Coder, first-pass build):
+- A plottable from `plottableClick`, stored by the caller, did not keep its plot alive. The plot was
+  freed while the stored graph was held. A later use raised RuntimeError. Deterministic, see
+  `test_a_held_click_part_keeps_its_plot_alive` (RED: `RESULT FREED`).
+- An earlier version of the test passed for the wrong reason. The plot stayed alive through a
+  `QCPAxisRect` wrapper's `__dict__` (an owner link left by the `axisRect()` add-function), not
+  through the part. The test now uses the flow above, which has no such link.
+- Calling `removePlottable(<plottable object>)` raises NameError in this build ("name 'NeoQCPBindings'
+  is not defined" while evaluating the signature). Binding the name in `__main__` or in the module does
+  not help. The cause is not pinned down. The test removes by index (`removePlottable(0)`).
+- `axisClick` never reaches Python: its `QCPAxis::SelectablePart` argument does not convert. The axis
+  cases are `xfail(strict=True)` with that reason.
+
+Changes:
+- glue.h: `partPointerToPython<Part>`, `installPartConverter<Part>`, and `plotOf` (owner per part; the
+  plot is the root). `neoqcpPartToPython` and `neoqcpPartListToPython` are gone. Handles convert
+  through the part's converter (`neoqcpHandlePartToPython` is now a null check and `pointerToPython`).
+- typesystem.xml: `installPartConverters()` for 11 part types. Return rules removed for `firstAxisRect`,
+  `createAxisRect`, `axisRectOf`, `layerableAt`, `layerableListAt`. Kept, because each is needed for its
+  signature or for a handle: the `keyAxis`/`valueAxis` and `addLayer` handle rules, and the
+  `layer()`, `parentPlot()` add-functions on QCPLayerable and `parentPlot()` on QCPLayer. (QCPLayer has
+  no native `parentPlot`. For QCPLayerable, removing its add-function left no native `parentPlot`
+  in Python; the cause was not pinned down.)
+- `__init__.py`: calls `NeoQCPBindings.installPartConverters()` on import. The `sys.modules` alias
+  removed in the first pass is back (it changes no behaviour here, but nothing is lost either).
+
+Tests: `test_lifetime.py` now has the parametrised click test (plottable: removed / deleted; axis:
+deleted, xfail), and the held-part test. `test_part_returns.py` and `test_handles.py` are unchanged; the
+inventory test passes with the rules removed.
+
+Result: `pytest python/tests` on Coder: 111 passed, 1 xfailed, exit 0.
+
+Concerns, not fixed here:
+1. `removePlottable(<object>)` raises NameError (see probe facts). Separate bug.
+2. `axisClick` argument conversion. Separate bug, the axis cases are xfail until it is fixed.
+3. Three add-functions remain: `parentPlot()` on QCPLayer, `parentPlot()` and `layer()` on QCPLayerable.
+   They stay per function because the native signature is missing or changes.

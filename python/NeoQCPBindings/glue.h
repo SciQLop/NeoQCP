@@ -1,11 +1,10 @@
 // Native glue, included by bindings.h so every wrapper sees it. A part the plot owns crosses to Python
-// through neoqcpOwnedToPython: the wrapper keeps its plot alive, and the wrapper is invalidated when the
-// C++ object dies. Nothing else converts such an object.
+// with its plot kept alive and its wrapper invalidated when the C++ object dies. Every part type gets
+// that from its converter (installPartConverter), so returns, signal arguments and list elements agree.
 #ifndef NEOQCP_BINDINGS_GLUE_H
 #define NEOQCP_BINDINGS_GLUE_H
 
 #include <shiboken.h>
-#include <QList>
 #include <QObject>
 #include <unordered_set>
 
@@ -62,43 +61,72 @@ PyObject *neoqcpOwnedToPython(PyTypeObject *type, T *object, PyObject *owner)
     return wrapper;
 }
 
-// A part as its object, owned by the part's own plot: the part lives as long as its plot. The types
-// come from the typesystem rule that calls this (SbkType<...>() is declared only in the module header).
+// The plot a part belongs to, which keeps the part's Python wrapper alive. The plot is the root.
 template <typename Part>
-PyObject *neoqcpPartToPython(PyTypeObject *partType, PyTypeObject *plotType, Part *part)
+QCustomPlot *plotOf(Part *part)
 {
+    return part->teardownPlot();
+}
+
+inline QCustomPlot *plotOf(QCustomPlot *) { return nullptr; }
+
+inline QCustomPlot *plotOf(QCPLayer *layer) { return layer->parentPlot(); }
+
+// The Python type each part converts to when PySide has no wrapper for the object yet.
+template <typename Part>
+PyTypeObject *&partType()
+{
+    static PyTypeObject *type = nullptr;
+    return type;
+}
+
+// PySide's lookup returns the wrapper of the object's dynamic type (existing or new). It is declared
+// here, not included: the generator parses this header without PySide's include path.
+namespace PySide {
+PyObject *getWrapperForQObject(QObject *cppSelf, PyTypeObject *sbkType);
+}
+
+// The C++ pointer to Python conversion of a part type. A part's plot is its owner: the wrapper keeps the
+// plot alive. The part is hooked, so its wrapper is invalidated when the C++ object is destroyed.
+template <typename Part>
+PyObject *partPointerToPython(const void *cppIn)
+{
+    Part *part = static_cast<Part *>(const_cast<void *>(cppIn));
     if (!part)
         Py_RETURN_NONE;
-    QCustomPlot *plot = part->teardownPlot();
-    PyObject *owner = plot ? Shiboken::Conversions::pointerToPython(plotType, plot) : nullptr;
-    PyObject *wrapper = neoqcpOwnedToPython(partType, part, owner);
-    Py_XDECREF(owner);
+    PyObject *wrapper = PySide::getWrapperForQObject(part, partType<Part>());
+    if (!wrapper)
+        return nullptr;
+    QCustomPlot *plot = plotOf(part);
+    PyObject *owner = plot ? partPointerToPython<QCustomPlot>(plot) : nullptr;
+    if (owner) {
+        Shiboken::Object::keepReference(reinterpret_cast<SbkObject *>(wrapper), "owner", owner);
+        Py_DECREF(owner);
+    }
+    invalidateOnDestroy(part);
     return wrapper;
 }
 
-// A list of parts, element by element: each one is kept alive and hooked like a single return.
+// Replaces the conversion of the type named \a name. Called once per part type, when the module is
+// imported (installPartConverters in the typesystem); a missing converter is skipped.
 template <typename Part>
-PyObject *neoqcpPartListToPython(PyTypeObject *partType, PyTypeObject *plotType, const QList<Part *> &parts)
+void installPartConverter(const char *name, PyTypeObject *type)
 {
-    PyObject *list = PyList_New(parts.size());
-    if (!list)
-        return nullptr;
-    for (qsizetype i = 0; i < parts.size(); ++i) {
-        PyObject *item = neoqcpPartToPython(partType, plotType, parts[i]);
-        if (!item) {
-            Py_DECREF(list);
-            return nullptr;
-        }
-        PyList_SetItem(list, i, item);
-    }
-    return list;
+    SbkConverter *converter = Shiboken::Conversions::getConverter(name);
+    if (!converter)
+        return;
+    partType<Part>() = type;
+    Shiboken::Conversions::setCppPointerToPythonFunction(converter, &partPointerToPython<Part>);
 }
 
-// A part handle as its object (a handle names nothing once its part is gone: None).
+// A part handle as its object (a handle names nothing once its part is gone: None). The part's
+// converter does the keep-alive and the hook.
 template <typename Handle>
-PyObject *neoqcpHandlePartToPython(PyTypeObject *partType, PyTypeObject *plotType, const Handle &handle)
+PyObject *neoqcpHandlePartToPython(PyTypeObject *type, const Handle &handle)
 {
-    return neoqcpPartToPython(partType, plotType, handle.get());
+    if (!handle.get())
+        Py_RETURN_NONE;
+    return Shiboken::Conversions::pointerToPython(type, handle.get());
 }
 
 #endif

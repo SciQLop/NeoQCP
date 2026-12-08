@@ -34,3 +34,7 @@ def _no_pyside_features_while_importing():
 with _no_pyside_features_while_importing():
     from . import NeoQCPBindings
     from .NeoQCPBindings import *
+    NeoQCPBindings.installPartConverters()
+
+# `import NeoQCPBindings` works too, as with PySide6's own modules.
+sys.modules["NeoQCPBindings"] = NeoQCPBindings
