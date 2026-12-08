@@ -5,6 +5,9 @@
 #include <QMouseEvent>
 #include <QKeyEvent>
 #include <QPointer>
+#include <functional>
+
+Q_DECLARE_METATYPE(std::function<void(QCustomPlot*)>)
 
 namespace {
 void sendMouseClick(QWidget* w, Qt::MouseButton button, Qt::KeyboardModifiers mods, const QPoint& pos)
@@ -32,6 +35,11 @@ void sendKeyClick(QWidget* w, Qt::Key key)
 const auto vspanPositioner = [](QCPItemSpan* span, double ak, double, double ck, double) {
     span->setRange(QCPRange(ak, ck));
 };
+
+void freeSpanPositioner(const qcp::HandleFor<QCPItemSpan>& span, double ak, double, double ck, double)
+{
+    span->setRange(QCPRange(ak, ck));
+}
 
 const auto hspanPositioner = [](QCPItemSpan* span, double, double av, double, double cv) {
     span->setRange(QCPRange(av, cv));
@@ -95,6 +103,52 @@ void TestCreationMode::vspanCreationClickMoveClick()
     QVERIFY(span);
     QVERIFY(qAbs(span->range().lower - 2.0) < 0.5);
     QVERIFY(qAbs(span->range().upper - 6.0) < 0.5);
+}
+
+void TestCreationMode::positionerTakesAHandle_data()
+{
+    using Installer = std::function<void(QCustomPlot*)>;
+    QTest::addColumn<Installer>("install");
+    QTest::newRow("by value") << Installer([](QCustomPlot* plot) {
+        plot->setItemPositioner([](qcp::HandleFor<QCPItemSpan> span, double ak, double, double ck, double)
+                                { span->setRange(QCPRange(ak, ck)); });
+    });
+    QTest::newRow("by const reference") << Installer([](QCustomPlot* plot) {
+        plot->setItemPositioner([](const qcp::HandleFor<QCPItemSpan>& span, double ak, double, double ck,
+                                   double) { span->setRange(QCPRange(ak, ck)); });
+    });
+    QTest::newRow("free function") << Installer([](QCustomPlot* plot) {
+        plot->setItemPositioner(freeSpanPositioner);
+    });
+    QTest::newRow("generic lambda") << Installer([](QCustomPlot* plot) {
+        plot->setItemPositioner([](auto* item, double ak, double, double ck, double) {
+            qobject_cast<QCPItemSpan*>(item)->setRange(QCPRange(ak, ck));
+        });
+    });
+}
+
+void TestCreationMode::positionerTakesAHandle()
+{
+    QFETCH(std::function<void(QCustomPlot*)>, install);
+    test_misuse::Scoped misuse;
+    mPlot->setItemCreator([](QCustomPlot& p, QCPHandle<QCPAxis>, QCPHandle<QCPAxis>) { return p.add<QCPItemSpan>(Qt::Vertical); });
+    install(mPlot);
+    mPlot->setCreationModeEnabled(true);
+    QSignalSpy created(mPlot, &QCustomPlot::itemCreated);
+    const QPoint p1(mPlot->xAxis->coordToPixel(2), mPlot->axisRect()->center().y());
+    const QPoint p2(mPlot->xAxis->coordToPixel(6), mPlot->axisRect()->center().y());
+
+    sendMouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, p1);
+    sendMouseMove(mPlot, p2);
+    QApplication::processEvents();
+    sendMouseClick(mPlot, Qt::LeftButton, Qt::NoModifier, p2);
+
+    QCOMPARE(created.count(), 1);
+    auto* span = qobject_cast<QCPItemSpan*>(created.at(0).at(0).value<QCPItem*>());
+    QVERIFY(span);
+    QVERIFY(qAbs(span->range().lower - 2.0) < 0.5);
+    QVERIFY(qAbs(span->range().upper - 6.0) < 0.5);
+    QCOMPARE(test_misuse::calls.size(), std::size_t(0));
 }
 
 void TestCreationMode::hspanCreationClickMoveClick()

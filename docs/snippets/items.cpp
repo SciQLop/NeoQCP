@@ -254,8 +254,8 @@ DOC_SNIPPET(items_creation, 600, 360)
         span->setBorderPen(QPen(QColor(255, 127, 14), 2));
         return span;
     });
-    customPlot->setItemPositioner([](QCPItemSpan* span, double anchorKey, double,
-                                     double currentKey, double)
+    customPlot->setItemPositioner([](const qcp::HandleFor<QCPItemSpan>& span, double anchorKey,
+                                     double, double currentKey, double)
     {
         span->setRange(QCPRange(anchorKey, currentKey));
     });

@@ -19,6 +19,8 @@ private slots:
 
     // Click-move-click creation
     void vspanCreationClickMoveClick();
+    void positionerTakesAHandle_data();
+    void positionerTakesAHandle();
     void itemCreatedInASecondAxisRectIsClippedToIt();
     void hspanCreationClickMoveClick();
     void rspanCreationClickMoveClick();

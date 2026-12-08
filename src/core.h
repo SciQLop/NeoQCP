@@ -87,21 +87,28 @@ using ItemPositioner = std::function<void(QCPItem* item, double anchorKey, doubl
 
 namespace qcp::detail
 {
-// The item type a creator or positioner takes: T for a T*, the Object of a handle to T otherwise.
-template <typename Arg>
+// The item type a positioner takes: T for a T*, the Object of a handle to T (by value, by const
+// reference) otherwise. void for anything else, which the adapter refuses with a message.
+template <typename Arg, typename = void>
 struct ItemArgument
+{
+    using type = void;
+};
+template <typename Arg>
+struct ItemArgument<Arg, std::void_t<typename std::remove_cvref_t<Arg>::Object>>
 {
     using type = typename std::remove_cvref_t<Arg>::Object;
 };
 template <typename T>
-struct ItemArgument<T*>
+struct ItemArgument<T*, void>
 {
     using type = T;
 };
 template <typename Arg>
 using ItemOf = typename ItemArgument<Arg>::type;
 
-// The first parameter of a callable, whether its call operator is const or not.
+// The first parameter of a callable: a lambda or functor with one call operator (const or not), or
+// a function pointer. A generic lambda has no single call operator and takes the item untyped.
 template <typename Call>
 struct FirstParameter;
 template <typename C, typename R, typename First, typename... Rest>
@@ -114,18 +121,38 @@ struct FirstParameter<R (C::*)(First, Rest...) const>
 {
     using type = First;
 };
+template <typename R, typename First, typename... Rest>
+struct FirstParameter<R (*)(First, Rest...)>
+{
+    using type = First;
+};
+template <typename F, typename = void>
+struct FirstParameterOfCallable
+{
+    using type = QCPItem*;
+};
 template <typename F>
-using FirstParameterOf
-    = typename FirstParameter<decltype(&std::remove_cvref_t<F>::operator())>::type;
+struct FirstParameterOfCallable<F, std::void_t<decltype(&F::operator())>>
+{
+    using type = typename FirstParameter<decltype(&F::operator())>::type;
+};
+template <typename R, typename First, typename... Rest>
+struct FirstParameterOfCallable<R (*)(First, Rest...), void>
+{
+    using type = First;
+};
+template <typename F>
+using FirstParameterOf = typename FirstParameterOfCallable<std::remove_cvref_t<F>>::type;
 
-// The item as the type the positioner takes: the raw pointer, or a handle made for it.
+// The item as what the positioner takes: the raw pointer, or a handle built here by value, which
+// binds to a by-value and to a const reference parameter alike.
 template <typename Arg, typename T>
-Arg asPositionerArgument(T* item)
+std::remove_cvref_t<Arg> asPositionerArgument(T* item)
 {
     if constexpr (std::is_pointer_v<Arg>)
         return item;
     else
-        return makeHandle<Arg>(item);
+        return makeHandle<std::remove_cvref_t<Arg>>(item);
 }
 
 // Adapts a creator taking handles to the stored callable, which the creation state calls with raw
@@ -147,8 +174,12 @@ ItemPositioner positionerAdapter(F positioner)
 {
     using Arg = FirstParameterOf<F>;
     using Item = ItemOf<Arg>;
-    static_assert(std::derived_from<Item, QCPItem>,
-                  "a positioner takes a QCPItem subclass, or a handle to one");
+    static_assert(!std::is_void_v<Item> && std::derived_from<Item, QCPItem>,
+                  "a positioner's first parameter is a pointer to a QCPItem subclass, or a handle "
+                  "to one taken by value or by const reference");
+    static_assert(!std::is_lvalue_reference_v<Arg> || std::is_const_v<std::remove_reference_t<Arg>>,
+                  "a positioner takes its item handle by value or by const reference, not by a "
+                  "non-const reference");
     return [positioner = std::move(positioner), reported = QPointer<QCPItem>()](
                QCPItem* item, double anchorKey, double anchorValue, double currentKey,
                double currentValue) mutable

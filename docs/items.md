@@ -286,6 +286,8 @@ The creator receives the plot and the axes under the click.
 The positions of the new item are bound to those axes and that axis rect before the positioner runs.
 If you set no positioner, an item with exactly two positions, such as a `QCPItemLine`, gets them set to the first and current points.
 
+The positioner's first parameter names the item type: a handle to it, by value or by `const&`, or a pointer to it. A lambda or a free function both work. An item of another type is not passed on: the positioner is skipped, with one misuse report.
+
 ## Show a message over the plot
 
 <a href="api/classQCPOverlay.html">QCPOverlay</a> shows a status message on top of the whole plot: loading, no data, an error.
