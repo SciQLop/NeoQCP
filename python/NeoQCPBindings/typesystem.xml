@@ -722,6 +722,10 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPPlottable_IDX]), result, self);
             </inject-code>
         </add-function>
+        <!-- removePlottable(const QCPHandle&lt;QCPPlottable&gt;&amp;) takes a handle that is not bound: the Python overload takes the plottable itself. -->
+        <add-function signature="removePlottable(QCPPlottable*@plottable@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->removePlottable(QCPHandle&lt;QCPPlottable&gt;(%1));</inject-code>
+        </add-function>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
         <modify-function signature="drawBackground(QCPPainter*)" remove="all"/>
         <modify-function signature="toPainter(QCPPainter*,int,int)" remove="all"/>

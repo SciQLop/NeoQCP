@@ -38,7 +38,6 @@ def test_writing_none_resets_the_theme_to_the_plots_own(plot):
     assert plot.themeBackground == light_background
 
 
-@pytest.mark.xfail(strict=True, reason="a wrong argument raises NameError, the open shiboken bug of test_misuse")
 def test_writing_a_non_theme_is_a_type_error(plot):
     with pytest.raises(TypeError):
         plot.setTheme(3)

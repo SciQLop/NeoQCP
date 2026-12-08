@@ -17,6 +17,28 @@ def test_import_without_pyside_first():
     assert r.returncode == 0, r.stderr
 
 
+def test_import_prints_no_unrecognized_signature():
+    # shiboken reports "UNRECOGNIZED" on stderr when it cannot resolve a type named in a signature
+    r = subprocess.run([sys.executable, "-W", "error", "-c", "import NeoQCP"], capture_output=True, text=True)
+    assert (r.returncode, "UNRECOGNIZED" in r.stderr) == (0, False), r.stderr[-2000:]
+
+
+@pytest.mark.xfail(strict=True, reason="the signatures of the plot's own value types (QCPRange, QCPScale, handle lists,"
+                   " QVariant*) still name C++ types shiboken prints bare; see the task 13a report")
+def test_every_signature_resolves_without_warnings():
+    script = (
+        "import inspect, NeoQCP\n"
+        "for item in vars(NeoQCP.NeoQCPBindings).values():\n"
+        "    for name in dir(item):\n"
+        "        try:\n"
+        "            inspect.signature(getattr(item, name))\n"
+        "        except (TypeError, ValueError):\n"
+        "            pass\n"
+    )
+    r = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+    assert (r.returncode, "UNRECOGNIZED" in r.stderr) == (0, False), r.stderr[-2000:]
+
+
 @pytest.mark.parametrize("name", ["QCustomPlot", "QCPAxisRect", "QCPAxis", "QCPGraph", "QCP"])
 def test_public_names_are_exported(name):
     assert hasattr(NeoQCP, name)

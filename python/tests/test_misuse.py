@@ -157,7 +157,6 @@ def test_daemon_thread_misusing_during_exit_does_not_hang_the_interpreter():
 
 
 # r3_delete_from_slot: removal from a mouse slot does nothing wrong. The mouse signals are not bound.
-@pytest.mark.xfail(strict=True, reason="needs the mouse signals bound to Python, bound in a later task")
 def test_delete_from_slot_is_quiet(qapp):
     plot = NeoQCP.QCustomPlot()
     graph = plot.axisRect().line([0.0, 1.0], [0.0, 1.0])
@@ -224,11 +223,17 @@ def test_one_point_rescales_quietly(qapp):
 
 
 # r3_remove_twice: a second removal of the same plottable does nothing.
-@pytest.mark.xfail(strict=True, reason="removePlottable(<plottable object>) raises NameError, a known open bug")
 def test_removing_a_plottable_twice_is_quiet(qapp):
     plot = NeoQCP.QCustomPlot()
     graph = plot.axisRect().line([0.0, 1.0], [0.0, 1.0])
     assert _catch(lambda: (plot.removePlottable(graph), plot.removePlottable(graph))) is None
+
+
+def test_removing_a_plottable_object_takes_it_out(qapp):
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line([0.0, 1.0], [0.0, 1.0])
+    plot.removePlottable(graph)
+    assert plot.plottableCount() == 0
 
 
 # r3_resize_0x0: a replot at 0x0 is quiet; an export at 0x0 is refused as a misuse.

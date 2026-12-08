@@ -5,6 +5,7 @@ The walk finds those methods from the bound signatures. The table below must nam
 each entry must produce a real object, so a new part-returning method fails until it is covered."""
 
 import gc
+import typing
 import weakref
 from types import SimpleNamespace
 
@@ -34,6 +35,8 @@ def type_name(annotation):
 
 
 def returns_a_part(annotation):
+    if typing.get_origin(annotation) is list:
+        annotation = typing.get_args(annotation)[0]
     name = type_name(annotation)
     return name in PART_CLASSES or name.startswith("QCPHandle_") or name.startswith("QCPAxisOps<")
 
@@ -52,7 +55,7 @@ def part_returning_methods():
                 unreadable.add(name)
                 continue
             for sig in signatures if isinstance(signatures, list) else [signatures]:
-                if sig is not None and returns_a_part(str(sig.return_annotation)):
+                if sig is not None and returns_a_part(sig.return_annotation):
                     found.add(name)
     return found, unreadable
 

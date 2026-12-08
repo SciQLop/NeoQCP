@@ -1,5 +1,6 @@
 import atexit
 import contextlib
+import importlib.util
 import sys
 
 import PySide6.QtGui
@@ -38,13 +39,22 @@ class MisuseWarning(UserWarning):
     sys.unraisablehook instead, and the call is still refused."""
 
 
+def _load_bindings_as_top_level():
+    """The extension is loaded under its top-level name. PySide resolves the names in its signatures
+    ("NeoQCPBindings.QCPRange") through the modules it finds by __name__, so under the package name
+    ("NeoQCP.NeoQCPBindings") every such name is unresolved, and removePlottable(plot) raises NameError."""
+    origin = importlib.util.find_spec(f"{__name__}.NeoQCPBindings").origin
+    spec = importlib.util.spec_from_file_location("NeoQCPBindings", origin)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
 with _no_pyside_features_while_importing():
-    from . import NeoQCPBindings
-    from .NeoQCPBindings import *
+    NeoQCPBindings = _load_bindings_as_top_level()
+    from NeoQCPBindings import *
     NeoQCPBindings.installPartConverters()
     NeoQCPBindings.installKeyEventHandler()
     NeoQCPBindings.installMisuseHandler(MisuseWarning)
     atexit.register(NeoQCPBindings.stopMisuseWarnings)
-
-# `import NeoQCPBindings` works too, as with PySide6's own modules.
-sys.modules["NeoQCPBindings"] = NeoQCPBindings
