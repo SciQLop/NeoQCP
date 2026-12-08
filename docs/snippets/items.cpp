@@ -231,15 +231,11 @@ DOC_SNIPPET(items_spans, 600, 360)
     ax->xAxis().setRange(0, 100);
     ax->yAxis().setRange(-2, 2);
 
-    auto event = customPlot->add<QCPItemSpan>(Qt::Vertical);
-    event->setRange(QCPRange(20, 35));
-    event->setBrush(QColor(255, 127, 14, 50));
-    event->setBorderPen(QPen(QColor(255, 127, 14), 2));
+    auto event = ax->axvspan(20, 35, { .pen = QPen(QColor(255, 127, 14), 2),
+                                       .brush = QColor(255, 127, 14, 50) });
 
-    auto band = customPlot->add<QCPItemSpan>(Qt::Horizontal);
-    band->setRange(QCPRange(-0.5, 0.5));
-    band->setBrush(QColor(44, 160, 44, 40));
-    band->setBorderPen(QPen(QColor(44, 160, 44), 1));
+    auto band = ax->axhspan(-0.5, 0.5, { .pen = QPen(QColor(44, 160, 44), 1),
+                                         .brush = QColor(44, 160, 44, 40) });
     band->setMovable(false);
 
     auto box = customPlot->add<QCPItemRSpan>();

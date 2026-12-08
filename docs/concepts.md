@@ -31,7 +31,7 @@ You use it like any `QWidget`: put it in a layout, resize it, show it.
 To force a backend, set the `NEOQCP_RHI_BACKEND` environment variable to `opengl`, `vulkan`, `metal`, `d3d11` or `d3d12` before the widget is created.
 
 The widget owns every plottable, item and layout element added to it.
-Make them with `add<T>()` on the plot or on an axis rect (`new` with the plot pointer works too), and never delete them yourself.
+Make them with `add<T>()` on the plot or on an axis rect, or with a shortcut such as `bar()` on an axis rect, and never delete them yourself.
 Remove them through the plot instead: `removePlottable()`, `removeItem()`, or `remove()` on their layout.
 Removal is announced the way a Qt model announces one: the container sends the signal (`plottableRemoved()`, `itemRemoved()`, `layerRemoved()`, `plottableGroupRemoved()`, `barsGroupRemoved()`, `QCPAxisRect::axisRemoved()`, `QCPLayout::elementRemoved()`, `QCPPolarArea::radialAxisRemoved()`) once the object has left its lists, and the object is still there to read when the slot runs.
 It is freed later, when the event loop gets to it, and its `destroyed()` comes then: removed now, `destroyed()` later.

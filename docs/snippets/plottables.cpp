@@ -17,10 +17,8 @@ DOC_SNIPPET(plottables_curve, 480, 420)
         x[i] = std::sin(3 * t[i]);
         y[i] = std::sin(4 * t[i]);
     }
-    auto lissajous = customPlot->add<QCPCurve>();
-    lissajous->setData(t, x, y);
-    lissajous->setPen(QPen(QColor(148, 103, 189), 2));
     auto ax = customPlot->axisRect();
+    ax->curve(t, x, y, { .pen = QPen(QColor(148, 103, 189), 2) });
     ax->xAxis().setRange(-1.2, 1.2);
     ax->yAxis().setRange(-1.2, 1.2);
     // [/plottables_curve]

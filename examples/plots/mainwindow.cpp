@@ -1017,21 +1017,21 @@ void MainWindow::setupAdvancedAxesDemo(QCustomPlot *customPlot)
   
   // configure axis rect:
   customPlot->plotLayout()->clear(); // clear default axis rect so we can start from scratch
-  QCPAxisRect *wideAxisRect = new QCPAxisRect(customPlot);
+  auto wideAxisRect = customPlot->add<QCPAxisRect>(0, 0); // insert axis rect in first row
   wideAxisRect->setFrame();
   wideAxisRect->axis(QCPAxis::atRight, 0)->setTickLabels(true);
   wideAxisRect->addAxis(QCPAxis::atLeft)->setTickLabelColor(QColor("#6050F8")); // add an extra axis on the left and color its numbers
-  QCPLayoutGrid *subLayout = new QCPLayoutGrid;
-  // insert axis rect in first row
-  customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPAxisRect>(wideAxisRect));
   // sub layout in second row (grid layout will grow accordingly)
-  customPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPLayoutGrid>(subLayout));
+  auto subLayout = customPlot->plotLayout()
+                       ->addElement(1, 0, std::make_unique<QCPLayoutGrid>())
+                       .as<QCPLayoutGrid>();
   //customPlot->plotLayout()->setRowStretchFactor(1, 2);
   // prepare axis rects that will be placed in the sublayout:
-  QCPAxisRect *subRectLeft = new QCPAxisRect(customPlot, false); // false means to not setup default axes
-  QCPAxisRect *subRectRight = new QCPAxisRect(customPlot, false);
-  subLayout->addElement(0, 0, std::unique_ptr<QCPAxisRect>(subRectLeft));
-  subLayout->addElement(0, 1, std::unique_ptr<QCPAxisRect>(subRectRight));
+  // false means to not setup default axes
+  auto subRectLeft = subLayout->addElement(0, 0, std::make_unique<QCPAxisRect>(customPlot, false))
+                         .as<QCPAxisRect>();
+  auto subRectRight = subLayout->addElement(0, 1, std::make_unique<QCPAxisRect>(customPlot, false))
+                          .as<QCPAxisRect>();
   subRectRight->setMaximumSize(100, 100); // make bottom right axis rect size fixed 100x100
   subRectRight->setMinimumSize(100, 100); // make bottom right axis rect size fixed 100x100
   // setup axes in sub layout axis rects:
@@ -1241,9 +1241,8 @@ void MainWindow::setupPolarPlotDemo(QCustomPlot *customPlot)
   demoName = "Polar Plot Demo";
   
   customPlot->plotLayout()->clear();
-  QCPPolarArea *area = new QCPPolarArea(customPlot);
-  customPlot->plotLayout()->addElement(0, 0, std::unique_ptr<QCPPolarArea>(area));
-  QCPPolarAxisAngular *angularAxis = area->angularAxis();
+  auto area = customPlot->add<QCPPolarArea>(0, 0);
+  auto angularAxis = area->angularAxis();
   /* This is how we could set the angular axis to show pi symbols instead of degree numbers:
   auto ticker = QSharedPointer<QCPAxisTickerPi>::create();
   ticker->setPiValue(180);

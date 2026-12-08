@@ -2,7 +2,7 @@
 
 Not all data is a line over time. This page covers the other plottables:
 parametric curves, bars, financial charts, error bars, box plots, histograms, waterfalls and interval timelines.
-Each one is created with `new`, on a key axis and a value axis. The plot owns it from then on.
+Each one is made with a shortcut on an axis rect, such as `bar()`, or with `add<T>()`, on a key axis and a value axis. The plot owns it from then on; you keep its handle.
 Colormaps and 2D histograms have their own page: {doc}`colormaps`.
 
 ## Parametric curves: QCPCurve
