@@ -710,6 +710,14 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPSelectionRect_IDX]), result, self);
             </inject-code>
         </add-function>
+        <!-- Replacing the rubber band: the plot takes ownership of the new one, as in C++. A Python-made rect is
+             handed over through a handle, the same way setTheme passes its theme. -->
+        <modify-function signature="setSelectionRect(const QCPHandle&lt;QCPSelectionRect&gt;&amp;)" remove="all"/>
+        <add-function signature="setSelectionRect(QCPSelectionRect*@selectionRect@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                %CPPSELF->setSelectionRect(QCPHandle&lt;QCPSelectionRect&gt;(%1));
+            </inject-code>
+        </add-function>
         <!-- The plot's own legend, a public member in C++; the legend is owned by the plot. -->
         <add-function signature="legend()const" return-type="QCPLegend*">
             <inject-code class="target" position="beginning">

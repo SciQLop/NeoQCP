@@ -126,7 +126,7 @@ def test_a_selection_rect_a_slot_kept_raises_once_its_plot_is_deleted(qapp):
     plot = NeoQCP.QCustomPlot()
     kept = []
     plot.selectionRectChanged.connect(kept.append)
-    plot.selectionRectChanged.emit(plot.selectionRect())
+    plot.setSelectionRect(NeoQCP.QCPSelectionRect(plot))
     assert len(kept) == 1 and isinstance(kept[0], NeoQCP.QCPSelectionRect)
     shiboken6.delete(plot)
     with pytest.raises(RuntimeError):
