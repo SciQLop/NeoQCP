@@ -1,6 +1,6 @@
 #include "plottable-fillbetween.h"
 
-#include "../datasource/abstract-multi-datasource.h"
+#include "../datasource/multi-datasource.h"
 #include "../drawable.h"
 #include "../misuse.h"
 #include "../painting/draw-context.h"

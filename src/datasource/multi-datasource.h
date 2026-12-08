@@ -1,5 +1,5 @@
 #pragma once
-#include "abstract-datasource.h"
+#include "datasource.h"
 #include "algorithms.h"
 #include <atomic>
 
@@ -35,10 +35,9 @@ public:
     // Element i is set when the step into row begin + i is a key gap under
     // gapThreshold(), exactly what linesInData breaks on. Generic and slow here. cacheGaps = false
     // computes the gaps for this call only: what a reader a worker may run beside uses.
-    [[nodiscard]] virtual qcp::algo::GapVector gapsBefore(int begin, int end, bool cacheGaps = true,
+    [[nodiscard]] virtual qcp::algo::GapVector gapsBefore(int begin, int end, [[maybe_unused]] bool cacheGaps = true,
                                             const QCPScale& keyScale = QCPScale()) const
     {
-        (void)cacheGaps;
         std::vector<double> keys(std::max(0, end - begin));
         for (int i = begin; i < end; ++i)
             keys[i - begin] = keyAt(i);

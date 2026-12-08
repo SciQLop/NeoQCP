@@ -1,6 +1,6 @@
 #pragma once
-#include "abstract-datasource.h"
-#include "abstract-multi-datasource.h"
+#include "datasource.h"
+#include "multi-datasource.h"
 #include "async-pipeline.h"
 #include "thread-naming.h"
 #include "../Profiling.hpp"
@@ -40,12 +40,11 @@ inline int innerThreadCount()
 inline QThreadPool& innerPool()
 {
     static QThreadPool pool;
-    static bool init = [&] {
+    [[maybe_unused]] static bool init = [&] {
         pool.setMaxThreadCount(innerThreadCount());
         pool.setExpiryTimeout(-1);
         return true;
     }();
-    (void)init;
     return pool;
 }
 

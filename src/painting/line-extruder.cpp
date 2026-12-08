@@ -26,7 +26,7 @@ struct WriteCursor
     int pos = 0;
 
     //! \a arcLength is written only when the format carries it.
-    void vertex(float x, float y, const std::array<float, 4>& rgba, float arcLength)
+    void vertex(float x, float y, const std::array<float, 4>& rgba, [[maybe_unused]] float arcLength)
     {
         float* p = data + pos;
         p[0] = x;  p[1] = y;
@@ -38,7 +38,6 @@ struct WriteCursor
         }
         else
         {
-            (void)arcLength;
             pos += 6;
         }
     }

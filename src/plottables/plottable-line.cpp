@@ -2,7 +2,7 @@
 
 #include <cmath>
 #include "../core.h"
-#include "../datasource/abstract-multi-datasource.h"
+#include "../datasource/multi-datasource.h"
 #include "../misuse.h"
 #include <algorithm>
 

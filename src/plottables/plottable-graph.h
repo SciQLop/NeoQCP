@@ -2,7 +2,7 @@
 #include "../handle-fwd.h"
 #include "../drawable.h"
 #include "../misuse.h"
-#include "datasource/abstract-multi-datasource.h"
+#include "datasource/multi-datasource.h"
 #include "datasource/async-pipeline.h"
 #include "datasource/graph-resampler.h"
 #include "datasource/growable-multi-datasource.h"

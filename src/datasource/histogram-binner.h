@@ -1,5 +1,5 @@
 #pragma once
-#include "abstract-datasource.h"
+#include "datasource.h"
 #include <plottables/plottable-colormap.h>
 #include <cmath>
 #include <algorithm>

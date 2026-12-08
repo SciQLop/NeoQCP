@@ -221,6 +221,6 @@ Exports don't wait for the worker: a draw in export mode with no usable result r
 | `src/datasource/algorithms-2d.h` | Range queries and binary search for 2D data |
 | `src/plottables/plottable-colormap2.h/.cpp` | QCPColorMap2 plottable; the resample transform and output size selection |
 | `src/painting/colormap-renderer.h/.cpp` | Colorization and image management, shared with QCPHistogram2D |
-| `src/datasource/abstract-datasource-2d.h` | QCPDataSource2D interface |
+| `src/datasource/datasource-2d.h` | QCPDataSource2D interface |
 | `src/datasource/soa-datasource-2d.h` | QCPSoADataSource2D template |
 | `src/datasource/async-pipeline.h` | QCPColormapPipeline type alias |

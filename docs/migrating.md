@@ -428,7 +428,7 @@ The base classes of the 3.0 line lose the word. No alias is kept: rename the nam
 | `QCPAbstractDataSource2D` | `QCPDataSource2D` |
 | `QCPAbstractMultiDataSource` | `QCPMultiDataSource` |
 
-`QCPAbstractPaintBuffer` is internal and keeps its name. Source files such as `abstract-datasource.h` keep their names.
+`QCPAbstractPaintBuffer` is internal and keeps its name. The source files are named after the new classes: `datasource.h`, `datasource-2d.h` and `multi-datasource.h`.
 
 ## `update()` redraws, `updateLayout()` lays out
 

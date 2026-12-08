@@ -1,5 +1,5 @@
 #pragma once
-#include "abstract-multi-datasource.h"
+#include "multi-datasource.h"
 #include "histogram-binner.h"
 #include <algorithm>
 #include <cmath>

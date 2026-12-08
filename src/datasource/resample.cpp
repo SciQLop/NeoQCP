@@ -1,5 +1,5 @@
 #include "resample.h"
-#include "abstract-datasource-2d.h"
+#include "datasource-2d.h"
 #include "Profiling.hpp"
 #include "graph-resampler.h" // qcp::algo::innerPool(), innerThreadCount()
 #include <axis/range.h>

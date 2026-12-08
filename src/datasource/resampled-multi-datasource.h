@@ -1,6 +1,6 @@
 #pragma once
 #include "../Profiling.hpp"
-#include "abstract-multi-datasource.h"
+#include "multi-datasource.h"
 #include "algorithms.h"
 #include "graph-resampler.h"
 #include <algorithm>

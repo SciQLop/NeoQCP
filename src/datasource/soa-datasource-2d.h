@@ -1,5 +1,5 @@
 #pragma once
-#include "abstract-datasource-2d.h"
+#include "datasource-2d.h"
 #include "algorithms-2d.h"
 #include <QtGlobal>
 #include <memory>

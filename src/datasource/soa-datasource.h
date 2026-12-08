@@ -1,5 +1,5 @@
 #pragma once
-#include "abstract-datasource.h"
+#include "datasource.h"
 #include "algorithms.h"
 #include "../Profiling.hpp"
 #include <QtGlobal>

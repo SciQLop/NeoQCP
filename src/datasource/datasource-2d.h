@@ -1,5 +1,5 @@
 #pragma once
-#include "abstract-datasource.h" // for IndexableNumericRange concept, QCPRange
+#include "datasource.h" // for IndexableNumericRange concept, QCPRange
 #include "global.h"              // for QCP::SignDomain
 
 class QCPDataSource2D
