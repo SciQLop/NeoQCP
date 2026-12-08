@@ -41,6 +41,28 @@ QCPPolarArea* polarArea(QCustomPlot& plot)
     settle(plot);
     return area;
 }
+//! Range, and one known value with the fraction of the axis it lands at, per scale kind.
+struct ScaleCase
+{
+    QCPScale scale;
+    QCPRange range;
+    double knownValue;
+    double knownFraction;
+};
+
+ScaleCase scaleCase(const QString& name)
+{
+    if (name == QLatin1String("log"))
+        return {QCPScale::log(), QCPRange(1, 100), qSqrt(10.0), 0.25};
+    if (name == QLatin1String("symlog"))
+        return {QCPScale::symlog(), QCPRange(-100, 100), 0.0, 0.5};
+    return {QCPScale::linear(), QCPRange(-10, 30), 0.0, 0.25};
+}
+
+bool nearly(double a, double b)
+{
+    return qAbs(a - b) <= 1e-9 * qMax(1.0, qAbs(b));
+}
 } // namespace
 
 void TestAxisBase::init()
@@ -271,4 +293,56 @@ void TestAxisBase::selectedFontsAreTheAxisFontInBold()
         QVERIFY2(f == bold, qPrintable(QStringLiteral("%1: %2").arg(QLatin1String(what), f.toString())));
     delete area;
     delete rect;
+}
+
+void TestAxisBase::coordToPixelRoundTrips_data()
+{
+    QTest::addColumn<QString>("scale");
+    QTest::addColumn<bool>("reversed");
+    QTest::addColumn<bool>("horizontal");
+    for (const char* scale : {"linear", "log", "symlog"})
+        for (bool reversed : {false, true})
+            for (bool horizontal : {true, false})
+                QTest::addRow("%s-%s-%s", scale, reversed ? "reversed" : "forward",
+                              horizontal ? "bottom" : "left")
+                    << QString::fromLatin1(scale) << reversed << horizontal;
+}
+
+void TestAxisBase::coordToPixelRoundTrips()
+{
+    QFETCH(QString, scale);
+    QFETCH(bool, reversed);
+    QFETCH(bool, horizontal);
+
+    const ScaleCase expected = scaleCase(scale);
+    QCustomPlot plot;
+    settle(plot);
+    QCPAxis* axis = horizontal ? plot.xAxis : plot.yAxis;
+    axis->setScale(expected.scale);
+    axis->setRange(expected.range);
+    axis->setRangeReversed(reversed);
+    settle(plot);
+
+    const QRect area = axis->axisRect()->rect();
+    const double span = expected.range.size();
+    const QList<double> coords = {expected.range.lower, expected.range.upper,
+                                  expected.range.lower + 0.3 * span,
+                                  expected.range.upper + 0.5 * span};
+    for (double coord : coords)
+    {
+        const double pixel = axis->coordToPixel(coord);
+        QVERIFY2(nearly(axis->pixelToCoord(pixel), coord),
+                 qPrintable(QStringLiteral("round trip of %1 gave %2")
+                                .arg(coord)
+                                .arg(axis->pixelToCoord(pixel))));
+    }
+
+    const double fraction = reversed ? 1.0 - expected.knownFraction : expected.knownFraction;
+    const double knownPixel = horizontal ? area.left() + fraction * area.width()
+                                         : area.bottom() - fraction * area.height();
+    QVERIFY2(nearly(axis->coordToPixel(expected.knownValue), knownPixel),
+             qPrintable(QStringLiteral("known value %1 maps to %2, expected %3")
+                            .arg(expected.knownValue)
+                            .arg(axis->coordToPixel(expected.knownValue))
+                            .arg(knownPixel)));
 }
