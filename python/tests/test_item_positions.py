@@ -2,12 +2,22 @@
 read and moved, and the style and title setters that were removed for shiboken come back."""
 
 import gc
+import warnings
 
 import pytest
 from PySide6.QtCore import QPointF
-from PySide6.QtGui import QBrush, QColor
+from PySide6.QtGui import QBrush, QColor, QPen
 
 from NeoQCP import QCP, QCPItemAnnotation, QCPItemText, QCPTextStyle, QCustomPlot
+from NeoQCP import MisuseWarning
+
+
+def _catch(call):
+    """The MisuseWarning the call raised as a warning, or None when it raised none."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        call()
+    return next((w.message for w in caught if isinstance(w.message, MisuseWarning)), None)
 
 
 def rect_with_text():
@@ -116,3 +126,19 @@ def test_a_negative_shrink_is_accepted(qapp):
     rect = QCustomPlot().axisRect()
     item = rect.annotation(QCP.Data(0.3, 0.2), QCP.Data(0.8, 0.6), "x", shrink=-1)
     assert isinstance(item, QCPItemAnnotation)
+
+
+def test_anchor_of_a_deleted_item_is_misuse_and_reads_the_default(qapp):
+    plot = QCustomPlot()
+    anchor = plot.axisRect().text(QCP.Data(0.3, 0.2), "anchor").top
+    plot.removeItem(0)  # the text is the plot's only item
+    assert _catch(lambda: anchor.pixelPosition()) is not None
+    assert anchor.pixelPosition() == QPointF(0, 0)
+    assert _catch(lambda: anchor.name()) is not None
+    assert anchor.name() == ""
+
+
+def test_positional_pen_is_the_pen_not_a_copied_style(qapp):
+    pen = QPen(QColor(255, 0, 0))
+    assert QCPTextStyle(pen) == QCPTextStyle(pen=pen)
+    assert QCPTextStyle(pen) != QCPTextStyle()

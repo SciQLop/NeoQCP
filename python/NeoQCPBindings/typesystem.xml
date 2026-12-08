@@ -642,7 +642,6 @@
             <inject-code class="target" position="beginning">%CPPSELF->setTextStyle(%1);</inject-code>
         </add-function>
         <modify-function signature="glyphSize(const QCPTextStyle&amp;)const" remove="all"/>
-        <modify-function signature="setTextStyle(const QCPTextStyle&amp;)" remove="all"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
         <modify-function signature="recordConnector(QCPDrawContext&amp;,const QTransform&amp;,const QPainterPath&amp;,const QRectF&amp;,double,const QPen&amp;)const" remove="all"/>
     </object-type>
