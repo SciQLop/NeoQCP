@@ -633,6 +633,27 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPColorMap2_IDX]), result, self);
             </inject-code>
         </add-function>
+        <!-- addInset() returns a fluent handle. The inset's Python object is owned by the plot, not by this rect:
+             the generic return heuristic makes the inset a Python child of this rect, and an owner link back to
+             this rect would then close a cycle that gc tears down with a crash. -->
+        <add-function signature="addInset(QRectF@axisRatio@)" return-type="QCPAxisRect*">
+            <inject-code class="target" position="beginning">
+                QCPAxisRect* result = %CPPSELF->addInset(%1).get();
+                PyObject* plot = partPointerToPython&lt;QCustomPlot&gt;(%CPPSELF->parentPlot());
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxisRect_IDX]), result, plot);
+                Py_XDECREF(plot);
+            </inject-code>
+        </add-function>
+        <!-- zoomIndicator()'s options become keyword arguments: pen is a pointer so None keeps the theme's pen. -->
+        <add-function signature="zoomIndicator(QCPAxisRect*@inset@, QPen*@pen@ = nullptr, QBrush@brush@ = QBrush())" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCPShapeOptions options;
+                if (%2)
+                    options.pen = *%2;
+                options.brush = %3;
+                %CPPSELF->zoomIndicator(QCPHandle&lt;QCPAxisRect&gt;(%1), options);
+            </inject-code>
+        </add-function>
     </object-type>
 
     <!-- The grid of an axis: owned by the axis, handed out by QCPAxis.grid() (an add-function below). -->

@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 import shiboken6
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt
 from shibokensupport.signature import get_signature
 
 import NeoQCP
@@ -88,6 +88,7 @@ COVERED = {
     "line": (lambda e: e.rect.line([0.0, 1.0], [0.0, 1.0]), B.QCPGraph),
     "colorMap": (lambda e: e.rect.colorMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0]), B.QCPColorMap2),
     "colorScale": (lambda e: e.rect.colorScale(), B.QCPColorScale),
+    "addInset": (lambda e: e.rect.addInset(QRectF(0.5, 0.03, 0.47, 0.47)), B.QCPAxisRect),
     "namedColorScale": (lambda e: e.rect.colorMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0]).namedColorScale(), B.QCPColorScale),
     "layer": (lambda e: e.graph.layer(), B.QCPLayer),
     "currentLayer": (lambda e: e.plot.currentLayer(), B.QCPLayer),
@@ -143,6 +144,15 @@ def test_part_return_is_owned_and_invalid_once_its_plot_is_freed(qapp, name):
 def test_grid_is_the_same_object_on_each_access(qapp):
     env = make_env()
     assert env.rect.xAxis().grid() is env.rect.xAxis().grid()
+
+
+def test_dropped_inset_frees_without_crashing_gc(qapp):
+    """An inset's wrapper must not point back at its rect: the cycle crashed gc at teardown."""
+    env = make_env()
+    inset = env.rect.addInset(QRectF(0.5, 0.03, 0.47, 0.47))
+    del inset
+    del env
+    gc.collect()
 
 
 def touch(part):

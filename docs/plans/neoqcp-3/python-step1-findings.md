@@ -756,3 +756,13 @@ unchanged. `test_part_returns` covers `colorMap` and `colorScale`.
 The twin reproduces main.cpp's noise: the numbers `std::uniform_real_distribution` draws from `std::mt19937`
 (two 32-bit words per number, low word first) come from numpy's legacy `RandomState` raw words. The first
 word of `RandomState(5489)` is 3499211612, the first output of std::mt19937's default seed.
+
+Task 10 (`inset-zoom` twin). Bound for the twin and its tests:
+- `QCPAxisRect.addInset(QRectF)`: add-function returning the inset as a `QCPAxisRect`. The inset's Python object
+  is owned by the plot. Owning it by the rect closed a cycle with the rect's child link: gc then crashed at
+  teardown once the inset object was dropped.
+- `QCPAxisRect.zoomIndicator(inset, pen=None, brush=)`: add-function returning None. `pen` is a pointer, so
+  None keeps the theme's pen. The indicator is not a bound object type.
+- `colorMap` takes the 2-D `z` already (Task 9). The twin passes `image.T`, x-major.
+- `test_part_returns` covers `addInset`. `test_dropped_inset_frees_without_crashing_gc` is the reproducer for
+  the teardown crash.
