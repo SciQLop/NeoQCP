@@ -683,6 +683,7 @@ Task 7 (`symlog` twin). Bound for the twin:
 - `QCPGrid` (object type, parent-managed): setters inherited from QCPLayerable (`setVisible`) and its own
   `setSubGridVisible`. Protected members rejected: `mPen`, `mSubGridPen`, `mZeroLinePen`, `mSubGridVisible`,
   `mAntialiasedSubGrid`, `mAntialiasedZeroLine`, `mParentAxis`.
+- `QCPGrid` registered in `installPartConverters` (like the other part types).
 - Protected scale members rejected: `QCPAxisBase.mScale`, `mScaleKind`; `QCPColorMapped.mDataScale`;
   `QCPGraph.mL1Scale`.
 - `QCPAxis` needs `glue.h` (for `neoqcpOwnedToPython`), like `QCPAxisRect`.
@@ -690,6 +691,8 @@ Task 7 (`symlog` twin). Bound for the twin:
 Tests: `symlog` in `TWINS`; the strict xfail on `test_log_axis_with_negative_values_is_quiet` removed (it passes);
 `test_part_returns` classifies `QCPScale` as a value and covers `grid`.
 
-Debug-build segfault during Task 7: `QCustomPlot.currentLayer()` crashed in `build-py-dbg` after `QCPAxis.grid()`
-was bound. It came from stale generated wrappers left by repeated incremental builds, not from the code. Deleting the
-generated `NeoQCPBindings` sources and regenerating fixed it; the debug suite passes (175 passed, 6 xfailed).
+Debug-build segfault during Task 7: `QCustomPlot.currentLayer()` crashed in an incrementally built debug tree once
+`QCPAxis.grid()` was bound. A from-scratch debug build with the same options passes the full suite (175 passed,
+6 xfailed) and five repeats of the grid, layers and symlog tests. Deleting the generated `NeoQCPBindings` sources of
+the old tree also made it pass. The wrapper object does record `neoqcpbindings_python.h` as a dependency, so why the
+old tree kept a stale wrapper is not proven.

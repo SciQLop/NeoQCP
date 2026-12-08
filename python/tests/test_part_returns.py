@@ -136,6 +136,11 @@ def test_part_return_is_owned_and_invalid_once_its_plot_is_freed(qapp, name):
         touch(part)
 
 
+def test_grid_is_the_same_object_on_each_access(qapp):
+    env = make_env()
+    assert env.rect.xAxis().grid() is env.rect.xAxis().grid()
+
+
 def touch(part):
     """A call through the wrapper: it raises RuntimeError once the C++ object is gone."""
     if isinstance(part, B.QCPAxisRect):
