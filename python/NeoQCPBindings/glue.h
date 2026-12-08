@@ -1,9 +1,21 @@
-// Native glue for the typesystem. Each @snippet below is injected into the wrappers that
-// return an object the plot owns (see typesystem.xml); nothing else converts such an object.
+// Native glue, included by bindings.h so every wrapper sees it. A part the plot owns crosses to Python
+// through neoqcpOwnedToPython: the wrapper keeps its plot alive, and the wrapper is invalidated when the
+// C++ object dies. Nothing else converts such an object.
+#ifndef NEOQCP_BINDINGS_GLUE_H
+#define NEOQCP_BINDINGS_GLUE_H
 
-// @snippet owned-to-python
-// Only the flag is cleared here, not the children: invalidating the children walks a wrapper that the
-// collector may be clearing (crash, fix round 1).
+#include <shiboken.h>
+#include <QObject>
+#include <unordered_set>
+
+// The objects whose destruction hook is connected, one entry each. Kept beside the object, not in
+// its properties, so the QObject's dynamic property list stays what the user put there.
+inline std::unordered_set<const QObject *> &watchedObjects()
+{
+    static std::unordered_set<const QObject *> watched;
+    return watched;
+}
+
 template <typename W>
 void invalidateAndUnregister(W *wrapper)
 {
@@ -13,21 +25,19 @@ void invalidateAndUnregister(W *wrapper)
 
 // Watches \a object once, for the wrapper made by neoqcpOwnedToPython. When the C++ object dies, that
 // wrapper is invalidated, so using it raises RuntimeError. Its map entry is dropped too, so a new object
-// at the same address gets a new wrapper. PySide also invalidates wrappers it made itself (findChildren),
-// but not this one: test_deleting_the_plot_invalidates_held_objects fails without this hook. If the
-// interpreter is already gone (shutdown), there is no GIL to take and nothing left to invalidate.
+// at the same address gets a new wrapper. If the interpreter is already gone (shutdown), there is no GIL
+// to take and nothing left to invalidate.
 template <typename T>
 void invalidateOnDestroy(T *object)
 {
-    constexpr const char *watchedFlag = "neoqcpWatched";
-    if (object->property(watchedFlag).isValid())
+    if (!watchedObjects().insert(object).second)
         return;
-    object->setProperty(watchedFlag, true);
-    QObject::connect(object, &QObject::destroyed, [key = static_cast<const void *>(object)] {
+    QObject::connect(object, &QObject::destroyed, [key = static_cast<const QObject *>(object)] {
+        watchedObjects().erase(key);
         if (!Py_IsInitialized())
             return;
         Shiboken::GilState gil;
-        if (SbkObject *wrapper = Shiboken::BindingManager::instance().retrieveWrapper(key))
+        if (SbkObject *wrapper = Shiboken::BindingManager::instance().retrieveWrapper(static_cast<const void *>(key)))
             invalidateAndUnregister(wrapper);
     });
 }
@@ -48,4 +58,26 @@ PyObject *neoqcpOwnedToPython(PyTypeObject *type, T *object, PyObject *owner)
     invalidateOnDestroy(object);
     return wrapper;
 }
-// @snippet owned-to-python
+
+// A part as its object, owned by the part's own plot: the part lives as long as its plot. The types
+// come from the typesystem rule that calls this (SbkType<...>() is declared only in the module header).
+template <typename Part>
+PyObject *neoqcpPartToPython(PyTypeObject *partType, PyTypeObject *plotType, Part *part)
+{
+    if (!part)
+        Py_RETURN_NONE;
+    QCustomPlot *plot = part->teardownPlot();
+    PyObject *owner = plot ? Shiboken::Conversions::pointerToPython(plotType, plot) : nullptr;
+    PyObject *wrapper = neoqcpOwnedToPython(partType, part, owner);
+    Py_XDECREF(owner);
+    return wrapper;
+}
+
+// A part handle as its object (a handle names nothing once its part is gone: None).
+template <typename Handle>
+PyObject *neoqcpHandlePartToPython(PyTypeObject *partType, PyTypeObject *plotType, const Handle &handle)
+{
+    return neoqcpPartToPython(partType, plotType, handle.get());
+}
+
+#endif

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <typesystem package="NeoQCPBindings" exception-handling="auto-on">
+    <!-- The module wrapper also converts parts (the handle rules below), so it gets the glue too. -->
+    <inject-code class="native" position="beginning" file="glue.h"/>
     <!-- PySide6's own typesystems: their classes are known (parseable, castable) but
          not generated into this module. -->
     <load-typesystem name="typesystem_core.xml" generate="no"/>
@@ -250,6 +252,14 @@
          instantiations: each gets a wrapper file, which src_list.py predicts from this list. -->
     <smart-pointer-type name="QCPHandle" type="value-handle" getter="get"
         instantiations="QCPAxis,QCPLayer"/>
+    <!-- A part handle returned by value: the conversion hands Python the part itself. -->
+    <primitive-type name="QCPAxisOps&lt;QCPAxis&gt;" target-lang-api-name="PyObject">
+        <conversion-rule>
+            <native-to-target>
+                return neoqcpHandlePartToPython(Shiboken::SbkType&lt;QCPAxis&gt;(), Shiboken::SbkType&lt;QCustomPlot&gt;(), %in);
+            </native-to-target>
+        </conversion-rule>
+    </primitive-type>
     <!-- Base-class handles (QCPAxisBase, QCPLayerable, QCPPlottable, QCPLayoutElement) are not
          instantiated: shiboken makes each derived handle look up its base handle's converter at
          import, and the base is created later, so the lookup returns null and the import segfaults. -->
@@ -261,12 +271,12 @@
          (see the findings file), and the derived classes bind without them. -->
     <object-type name="QCPTeardown"/>
     <object-type name="QCPLayer" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="QCPLayer(QCustomPlot*,QString)" remove="all"/>
         <!-- Take a QCPPainter (opaque): removed, see the drawing-types note above. -->
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
         <modify-function signature="painterSlice(const QCPPainter&amp;)" remove="all"/>
         <modify-function signature="closePainterSlice(QCPPainter&amp;)" remove="all"/>
-        <inject-code class="native" position="beginning" file="glue.h" snippet="owned-to-python"/>
         <modify-function signature="parentPlot()const" remove="all"/>
         <add-function signature="parentPlot()const" return-type="QCustomPlot*">
             <inject-code class="target" position="beginning">
@@ -276,7 +286,7 @@
         </add-function>
     </object-type>
     <object-type name="QCPLayerable" parent-management="yes" force-abstract="yes">
-        <inject-code class="native" position="beginning" file="glue.h" snippet="owned-to-python"/>
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
         <!-- standardLayer() is static and returns a handle; it has no owner to keep alive, so it is removed. -->
@@ -307,6 +317,14 @@
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
     </object-type>
     <object-type name="QCPPlottable" parent-management="yes" force-abstract="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="axisRectOf(const QCPAxis*)">
+            <modify-argument index="return">
+                <conversion-rule>
+                    <native-to-target>return neoqcpPartToPython(Shiboken::SbkType&lt;QCPAxisRect&gt;(), Shiboken::SbkType&lt;QCustomPlot&gt;(), %0);</native-to-target>
+                </conversion-rule>
+            </modify-argument>
+        </modify-function>
         <!-- draw is the pure virtual: the removal makes shiboken emit the wrapper stub. -->
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
         <!-- dependentLayers() returns a list of layer handles; a list has no owner link, so it is removed. -->
@@ -335,19 +353,42 @@
         <modify-function signature="selectTestRect(const QRectF&amp;, bool)const" remove="all"/>
     </object-type>
 
-    <!-- Handles (qcp::HandleFor<T>) are not converted generically: a generic conversion has no owner to
-         keep alive and no destruction hook, so functions returning a handle are dropped. The bound
-         handle returns go through neoqcpOwnedToPython (glue.h) in an add-function. -->
+    <!-- Part returns (handles and raw pointers) convert through the rules in this file: each rule calls
+         glue.h with the part's Python type and its plot's, so the part keeps its plot alive and is
+         invalidated when the C++ object dies. Handle types need a primitive-type entry, pointers a
+         modify-argument rule on the returning function. -->
 
     <object-type name="QCustomPlot" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <!-- Take a QCPPainter (opaque): removed, see the drawing-types note above. -->
+        <modify-function signature="firstAxisRect()const">
+            <modify-argument index="return">
+                <conversion-rule>
+                    <native-to-target>return neoqcpPartToPython(Shiboken::SbkType&lt;QCPAxisRect&gt;(), Shiboken::SbkType&lt;QCustomPlot&gt;(), %0);</native-to-target>
+                </conversion-rule>
+            </modify-argument>
+        </modify-function>
+        <modify-function signature="createAxisRect()">
+            <modify-argument index="return">
+                <conversion-rule>
+                    <native-to-target>return neoqcpPartToPython(Shiboken::SbkType&lt;QCPAxisRect&gt;(), Shiboken::SbkType&lt;QCustomPlot&gt;(), %0);</native-to-target>
+                </conversion-rule>
+            </modify-argument>
+        </modify-function>
+        <modify-function signature="addLayer(const QString&amp;,const QCPHandle&lt;QCPLayer&gt;&amp;,QCustomPlot::LayerInsertMode)">
+            <modify-argument index="return">
+                <conversion-rule>
+                    <native-to-target>return neoqcpHandlePartToPython(Shiboken::SbkType&lt;QCPLayer&gt;(), Shiboken::SbkType&lt;QCustomPlot&gt;(), %0);</native-to-target>
+                </conversion-rule>
+            </modify-argument>
+        </modify-function>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
         <modify-function signature="drawBackground(QCPPainter*)" remove="all"/>
         <modify-function signature="toPainter(QCPPainter*,int,int)" remove="all"/>
-        <inject-code class="native" position="beginning" file="glue.h" snippet="owned-to-python"/>
         <!-- axisRect() returns a handle: an add-function returns the object (and keeps the plot alive
              while the returned rect lives, so NeoQCP.QCustomPlot().axisRect() stays valid). The
-             native overloads are removed, since the handle conversion cannot express that link. -->
+             native overloads are removed: a conversion rule would name the handle type in the signature,
+             which Python cannot evaluate. -->
         <modify-function signature="axisRect(int)const" remove="all"/>
         <modify-function signature="axisRect(int,int)const" remove="all"/>
         <modify-function signature="layer(const QString&amp;)const" remove="all"/>
@@ -397,6 +438,7 @@
     </object-type>
 
     <object-type name="QCPAxisRect" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="QCPAxisRect(QCustomPlot*,bool)" remove="all"/>
         <modify-function signature="xAxis()const" remove="all"/>
         <modify-function signature="yAxis()const" remove="all"/>
@@ -416,7 +458,6 @@
              add-function calls it. The template's definition lives in axisrect-shortcuts.h,
              which the wrapper must include itself. pen is a pointer so None means "no pen";
              width is a pixel count; None keeps the default width. -->
-        <inject-code class="native" position="beginning" file="glue.h" snippet="owned-to-python"/>
         <inject-code class="native" position="beginning">#include &lt;qcustomplot.h&gt;
 
 // Reads a Python sequence of numbers into \a out. A buffer whose ndim is not 1 is a ValueError;

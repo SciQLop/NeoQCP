@@ -526,3 +526,63 @@ Task 2 of the step-2 plan: the bound surface is the public API. Removals in `typ
   cannot expose them. Their names are not in any test yet, because they are not visible today.
 - Not removed by hand: shiboken has no option that drops protected members wholesale (`--avoid-protected-hack`
   only changes how wrappers reach them), so each member is listed.
+
+## Step 2, Task 3: part returns are objects
+
+Path: a generic conversion, not generated add-functions. Shiboken takes the conversion on two
+kinds of entry, and the typesystem uses both:
+
+1. A `<primitive-type>` per handle type, with a `native-to-target` rule. Used for
+   `qcp::HandleFor<QCPAxis>` (`QCPAxisOps<QCPAxis>`, the return of `keyAxis()` and `valueAxis()`).
+2. A `<modify-argument index="return">` rule on a function that returns a raw part pointer
+   (`firstAxisRect`, `createAxisRect`, `axisRectOf`) or a handle (`addLayer`). Use `%0` for the
+   return value. `%in` is empty there.
+
+Shiboken refuses a conversion rule on an `<object-type>`: "Conversion rules can only be specified
+for argument modification, value-type, primitive-type, ...". So raw pointers need the per-function
+rule above.
+
+Each rule calls glue.h with the Python type of the part and of its plot, `Shiboken::SbkType<T>()`.
+That call only works inside a wrapper, not in bindings.h, which shiboken also parses. The plot
+is the owner: `teardownPlot()` gives it for any part, so no per-family code is needed.
+
+Why the earlier rules failed: step 1 could not keep the plot alive, because a conversion had no
+owner. The owner now comes from the part. The signature problem is unchanged: a handle return is
+still named in the signature (`QCPAxisOps<QCPAxis>`), which Python cannot evaluate. Only
+introspection warns. Calls work.
+
+Layout changes:
+- glue.h is included by bindings.h as a plain header, not through `snippet=` injections. Each
+  class with a rule injects the file (`file="glue.h"`), and so does the module wrapper.
+- The destroyed hook keeps its watched objects in a set in glue.h, not in a dynamic property.
+  The hook erases its own entry.
+- The `sys.modules["NeoQCPBindings"]` alias in `__init__.py` is removed. Signature lookup prints
+  the same warnings with and without it, and the suite passes both ways. Nothing in the repo
+  imports the top-level name.
+
+Not converted (kept as they were):
+- The `axisRect`, `xAxis`, `yAxis`, `line`, `layer` and `parentPlot` add-functions. A rule there
+  would only change the signature name; the add-function already owns the object.
+- `doLinkSource` and `doMoveTarget` (protected virtuals returning axis pointers).
+- List returns of parts (`layerableListAt`, `elements`). A list needs a container conversion, and
+  none is written yet.
+- Handle returns for types that are not bound yet (`plottable(int)`, `item`, `area`, `theme`).
+
+Tests: `python/tests/test_handles.py`, four new tests.
+- `test_generic_handle_return_keeps_plot_alive` (red: `keyAxis` missing).
+- `test_raw_part_return_keeps_plot_alive_and_is_invalidated` (red: `firstAxisRect` not invalidated).
+- `test_added_layer_is_an_owned_object` (red: `addLayer` returned the handle wrapper).
+- `test_signal_part_argument_after_removal_raises` and `test_destroyed_hook_finds_every_wrapper_at_an_address`
+  pass on the baseline too. They pin behaviour, so they are not red.
+
+Deviations from the brief:
+- `test_watch_mark_is_not_a_dynamic_property` is dropped. The NeoQCP wrappers do not expose
+  QObject's property API (`dynamicPropertyNames`, `property`), so the test cannot run from Python.
+  The mark is a set in glue.h now, so no dynamic property exists to find.
+- The signal test emits from Python. The argument is then the wrapper the test already holds, so it
+  does not exercise a click from C++. A C++-emitted `plottableClick` is not covered.
+- Shiboken keeps one wrapper per address. The "walk every wrapper at an address" step is not
+  implemented, because there is no second wrapper to walk. The destroyed-hook test stays as a
+  regression check.
+
+Result: `pytest python/tests` on Coder, 83 passed (78 before, plus the 5 new tests).

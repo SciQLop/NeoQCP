@@ -5,6 +5,9 @@
 
 #include <qcustomplot.h>
 
+// The owned-object conversions (glue.h) every wrapper uses: parts cross to Python through them.
+#include "glue.h"
+
 // QCustomPlot overrides render/initialize/executeRenderPass with QRhiCommandBuffer
 // pointers, but core.h only forward-declares QRhiCommandBuffer. shiboken needs the
 // real class definition in the code model to bind those methods. Pulling the QRhi
