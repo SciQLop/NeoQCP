@@ -1351,15 +1351,30 @@
         <modify-function signature="setData(QVector&lt;double&gt;,QVector&lt;double&gt;,bool)" remove="all"/>
         <modify-function signature="setData(std::vector&lt;double&gt;,std::vector&lt;double&gt;,bool)" remove="all"/>
         <!-- Appends and removals on a graph that shows a caller's array copy the data into the graph first. -->
-        <modify-function signature="addData(double,double)">
-            <inject-code class="target" position="beginning">ownDataForAppend(*%CPPSELF);</inject-code>
-        </modify-function>
         <modify-function signature="addData(QVector&lt;double&gt;,QVector&lt;double&gt;,bool)">
             <inject-code class="target" position="beginning">ownDataForAppend(*%CPPSELF);</inject-code>
         </modify-function>
         <modify-function signature="addData(QVector&lt;double&gt;,std::vector&lt;QVector&lt;double&gt;&gt;,bool)">
             <inject-code class="target" position="beginning">ownDataForAppend(*%CPPSELF);</inject-code>
         </modify-function>
+        <modify-function signature="addData(double,double)" remove="all"/>
+        <!-- One point or one row at one key. A Python number is one point; any other sequence is one value
+             per component. Both paths own the data first. This replaces the (double, double) overload:
+             shiboken picks that one even for a list, and then refuses it with a misuse. -->
+        <add-function signature="addData(double@key@, PyObject@value@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (PyFloat_Check(%2) || PyLong_Check(%2)) {
+                    ownDataForAppend(*%CPPSELF);
+                    %CPPSELF->addData(%1, PyFloat_AsDouble(%2));
+                } else {
+                    const auto row = doublesOf(%2, "value");
+                    if (!row)
+                        return nullptr;
+                    ownDataForAppend(*%CPPSELF);
+                    %CPPSELF->addData(%1, std::span&lt;const double&gt;(*row));
+                }
+            </inject-code>
+        </add-function>
         <modify-function signature="removeData(double,double)">
             <inject-code class="target" position="beginning">ownDataForAppend(*%CPPSELF);</inject-code>
         </modify-function>

@@ -393,3 +393,13 @@ def test_unsorted_axis_with_a_non_finite_entry_gives_the_clean_picture(qapp, tmp
     dirty = picture_image(tmp_path, np.array([3.0, np.nan, 0.0, 2.0]), y, z)
     clean = picture_image(tmp_path, np.array([0.0, 2.0, 3.0]), y, z[[2, 3, 0]])
     pictures.assert_same_picture(dirty, clean, tmp_path)
+
+
+def test_one_row_appends_at_one_key_across_components(qapp):
+    values = np.asfortranarray(np.arange(20.0).reshape(10, 2))     # a numpy view, not a copy
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line(np.arange(10.0), values)
+    graph.addData(10.0, np.array([7.0, 8.0]))
+    assert graph.componentValueAt(0, 10) == 7.0
+    assert graph.componentValueAt(1, 10) == 8.0
+    assert graph.componentValueAt(1, 9) == values[9, 1]
