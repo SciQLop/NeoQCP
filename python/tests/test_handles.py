@@ -120,3 +120,14 @@ def test_added_layer_is_an_owned_object(qapp):
 def test_selection_rect_is_a_readable_part(qapp):
     plot = NeoQCP.QCustomPlot()
     assert isinstance(plot.selectionRect(), NeoQCP.QCPSelectionRect)
+
+
+def test_a_selection_rect_a_slot_kept_raises_once_its_plot_is_deleted(qapp):
+    plot = NeoQCP.QCustomPlot()
+    kept = []
+    plot.selectionRectChanged.connect(kept.append)
+    plot.selectionRectChanged.emit(plot.selectionRect())
+    assert len(kept) == 1 and isinstance(kept[0], NeoQCP.QCPSelectionRect)
+    shiboken6.delete(plot)
+    with pytest.raises(RuntimeError):
+        kept[0].pen()

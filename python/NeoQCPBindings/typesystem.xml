@@ -30,6 +30,7 @@
                 installPartConverter&lt;QCPLayerable&gt;("QCPLayerable", Shiboken::SbkType&lt;QCPLayerable&gt;());
                 installPartConverter&lt;QCPLayoutElement&gt;("QCPLayoutElement", Shiboken::SbkType&lt;QCPLayoutElement&gt;());
                 installPartConverter&lt;QCPAxisRect&gt;("QCPAxisRect", Shiboken::SbkType&lt;QCPAxisRect&gt;());
+                installPartConverter&lt;QCPSelectionRect&gt;("QCPSelectionRect", Shiboken::SbkType&lt;QCPSelectionRect&gt;());
                 installPartConverter&lt;QCPAxisBase&gt;("QCPAxisBase", Shiboken::SbkType&lt;QCPAxisBase&gt;());
                 installPartConverter&lt;QCPAxis&gt;("QCPAxis", Shiboken::SbkType&lt;QCPAxis&gt;());
                 installPartConverter&lt;QCPGrid&gt;("QCPGrid", Shiboken::SbkType&lt;QCPGrid&gt;());
