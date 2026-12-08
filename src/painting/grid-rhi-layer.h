@@ -64,6 +64,8 @@ public:
 
 private:
     void rebuildGeometry(float dpr, int outputHeight);
+    void appendDrawGroup(QCPAxisRect* ar, int vertexOffset, int vertexCount, QRect scissorRect,
+                         bool isGridLines);
     void appendTickVertices(QCPAxis* axis, QCPAxisRect* ar, QVector<float>& out) const;
     QVector<QCPAxis*> orderedAxesForRect(QCPAxisRect* ar) const;
     void renderGroups(QRhiCommandBuffer* cb, const QSize& outputSize, bool gridLines);

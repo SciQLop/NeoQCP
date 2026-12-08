@@ -192,6 +192,41 @@ QVector<QCPAxis*> QCPGridRhiLayer::orderedAxesForRect(QCPAxisRect* ar) const
     return axes;
 }
 
+// The uniform buffer and binding of one run of grid vertices, recorded as a draw group. A run whose
+// buffer or binding cannot be created is left out.
+void QCPGridRhiLayer::appendDrawGroup(QCPAxisRect* ar, int vertexOffset, int vertexCount,
+                                      QRect scissorRect, bool isGridLines)
+{
+    const char* label = isGridLines ? "grid" : "grid tick";
+    auto* ubo = mRhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, kUniformBufferSize);
+    if (!ubo->create())
+    {
+        qDebug() << Q_FUNC_INFO << "Failed to create" << label << "UBO";
+        delete ubo;
+        return;
+    }
+
+    // Without its own ranges the group would be drawn with the layout's, another axis
+    // rect's grid over this one's lines.
+    const char* srbFailure = isGridLines ? "Failed to create grid SRB" : "Failed to create grid tick SRB";
+    auto* srb = qcp::rhi::createSrb(mRhi, ubo, 0, QRhiShaderResourceBinding::VertexStage, srbFailure);
+    if (!srb)
+    {
+        delete ubo;
+        return;
+    }
+
+    DrawGroup group;
+    group.axisRect = ar;
+    group.vertexOffset = vertexOffset;
+    group.vertexCount = vertexCount;
+    group.scissorRect = scissorRect;
+    group.uniformBuffer = ubo;
+    group.srb = srb;
+    group.isGridLines = isGridLines;
+    mDrawGroups.append(group);
+}
+
 void QCPGridRhiLayer::rebuildGeometry(float dpr, int outputHeight)
 {
     PROFILE_HERE_N("QCPGridRhiLayer::rebuildGeometry");
@@ -281,33 +316,11 @@ void QCPGridRhiLayer::rebuildGeometry(float dpr, int outputHeight)
         int sh = int(ar->height() * dpr);
         sy = outputHeight - sy - sh;
 
-        auto* ubo = mRhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, kUniformBufferSize);
-        if (!ubo->create())
-        {
-            qDebug() << Q_FUNC_INFO << "Failed to create grid UBO";
-            delete ubo;
+        const int groupCountBefore = mDrawGroups.size();
+        appendDrawGroup(ar, groupVertexStart, groupVertexCount, QRect(sx, sy, sw, sh), true);
+        // Without its grid lines' group the tick marks would be drawn with nothing to belong to.
+        if (mDrawGroups.size() == groupCountBefore)
             continue;
-        }
-
-        auto* srb = qcp::rhi::createSrb(mRhi, ubo, 0, QRhiShaderResourceBinding::VertexStage,
-                                        "Failed to create grid SRB");
-        if (!srb)
-        {
-            // Without its own ranges the group would be drawn with the layout's, another axis
-            // rect's grid over this one's lines.
-            delete ubo;
-            continue;
-        }
-
-        DrawGroup group;
-        group.axisRect = ar;
-        group.vertexOffset = groupVertexStart;
-        group.vertexCount = groupVertexCount;
-        group.scissorRect = QRect(sx, sy, sw, sh);
-        group.uniformBuffer = ubo;
-        group.srb = srb;
-        group.isGridLines = true;
-        mDrawGroups.append(group);
 
         // --- Tick marks (second pass, per axis rect) ---
         int tickGroupVertexStart = mStagingVertices.size() / kFloatsPerVertex;
@@ -317,34 +330,7 @@ void QCPGridRhiLayer::rebuildGeometry(float dpr, int outputHeight)
 
         int tickGroupVertexCount = mStagingVertices.size() / kFloatsPerVertex - tickGroupVertexStart;
         if (tickGroupVertexCount > 0)
-        {
-            auto* tickUbo = mRhi->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, kUniformBufferSize);
-            if (!tickUbo->create())
-            {
-                qDebug() << Q_FUNC_INFO << "Failed to create grid tick UBO";
-                delete tickUbo;
-                continue;
-            }
-
-            auto* tickSrb = qcp::rhi::createSrb(mRhi, tickUbo, 0,
-                                                QRhiShaderResourceBinding::VertexStage,
-                                                "Failed to create grid tick SRB");
-            if (!tickSrb)
-            {
-                delete tickUbo;
-                continue;
-            }
-
-            DrawGroup tickGroup;
-            tickGroup.axisRect     = ar;
-            tickGroup.vertexOffset = tickGroupVertexStart;
-            tickGroup.vertexCount  = tickGroupVertexCount;
-            tickGroup.scissorRect  = QRect();
-            tickGroup.uniformBuffer = tickUbo;
-            tickGroup.srb          = tickSrb;
-            tickGroup.isGridLines  = false;
-            mDrawGroups.append(tickGroup);
-        }
+            appendDrawGroup(ar, tickGroupVertexStart, tickGroupVertexCount, QRect(), false);
     }
 
     mLastAxisRectBounds.clear();
