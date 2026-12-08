@@ -197,6 +197,7 @@
     <rejection class="QCPScatterStyle" field-name="mPen"/>
     <rejection class="QCPScatterStyle" field-name="mPenDefined"/>
     <rejection class="QCPScatterStyle" field-name="mPixmap"/>
+    <rejection class="QCPScatterStyle" field-name="mShape"/>
     <rejection class="QCPScatterStyle" field-name="mSize"/>
     <rejection class="QCustomPlot" function-name="axisRectsRaw"/>
     <rejection class="QCustomPlot" field-name="mViewport"/>
@@ -282,9 +283,9 @@
         <enum-type name="Kind" python-type="IntEnum"/>
     </value-type>
 
-    <!-- QCPScatterStyle: declared for completeness; line()'s scatterStyle keyword is
-          not supported yet (a bare value type has no settable fields). -->
+    <!-- QCPScatterStyle: line()'s scatterStyle keyword takes one (a pointer, so None keeps a plain line). -->
     <value-type name="QCPScatterStyle">
+        <enum-type name="ScatterShape" python-type="IntEnum"/>
         <!-- Take a QCPPainter (opaque): removed, see the drawing-types note above. -->
         <modify-function signature="applyTo(QCPPainter*,const QPen&amp;)const" remove="all"/>
         <modify-function signature="drawShape(QCPPainter*,const QPointF&amp;)const" remove="all"/>
@@ -420,6 +421,14 @@
         </modify-function>
         <!-- Empty unless an axis is selected, and selection is not bound, so no owned object can be shown. -->
         <modify-function signature="selectedAxes()const" remove="all"/>
+        <!-- plottable(int) returns a handle: an add-function hands out the plottable, as QCPAxis.grid() does. -->
+        <modify-function signature="plottable(int)" remove="all"/>
+        <add-function signature="plottable(int@index@)" return-type="QCPPlottable*">
+            <inject-code class="target" position="beginning">
+                QCPPlottable* result = %CPPSELF->plottable(%1).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPPlottable_IDX]), result, self);
+            </inject-code>
+        </add-function>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
         <modify-function signature="drawBackground(QCPPainter*)" remove="all"/>
         <modify-function signature="toPainter(QCPPainter*,int,int)" remove="all"/>
@@ -492,13 +501,35 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxis_IDX]), result, self);
             </inject-code>
         </add-function>
+        <!-- fillBetween's options become keyword arguments. belowBrush is a Python object: None (the default)
+             fills both sides with brush, any other value must convert to a QBrush (a QColor does). It is
+             not a QBrush* because a QColor does not convert to a pointer. -->
+        <add-function signature="fillBetween(QCPGraph*@first@, QCPGraph*@second@, QBrush@brush@ = QBrush(), PyObject@belowBrush@ = nullptr, int@firstComponent@ = 0, int@secondComponent@ = 0, QString@name@ = QString())" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCPFillOptions options;
+                options.brush = %3;
+                options.firstComponent = %5;
+                options.secondComponent = %6;
+                options.name = %7;
+                if (%4 &amp;&amp; %4 != Py_None) {
+                    if (!Shiboken::Conversions::isPythonToCppValueConvertible(Shiboken::SbkType&lt;QBrush&gt;(), %4)) {
+                        PyErr_SetString(PyExc_TypeError, "belowBrush must be a QBrush or a QColor");
+                        return nullptr;
+                    }
+                    QBrush below;
+                    Shiboken::Conversions::pythonToCppCopy(Shiboken::SbkType&lt;QBrush&gt;(), %4, &amp;below);
+                    options.belowBrush = below;
+                }
+                %CPPSELF->fillBetween(QCPHandle&lt;QCPGraph&gt;(%1), QCPHandle&lt;QCPGraph&gt;(%2), options);
+            </inject-code>
+        </add-function>
         <!-- The C++ line() is a concept-constrained template: shiboken cannot see it, so this
              add-function calls it. The template's definition lives in axisrect-shortcuts.h,
              which the wrapper must include itself. pen is a pointer so None means "no pen";
              width is a pixel count; None keeps the default width. -->
         <inject-code class="native" position="beginning">#include &lt;qcustomplot.h&gt;</inject-code>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
-        <add-function signature="line(PyObject@keys@, PyObject@values@, QPen*@pen@ = nullptr, PyObject@width@ = nullptr, QString@name@ = QString())" return-type="QCPGraph*">
+        <add-function signature="line(PyObject@keys@, PyObject@values@, QPen*@pen@ = nullptr, PyObject@width@ = nullptr, QString@name@ = QString(), QCPScatterStyle*@scatterStyle@ = nullptr, QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPGraph*">
             <inject-code class="target" position="beginning">
                 const auto keys = neoqcpColumn(%1, "keys");
                 if (!keys)
@@ -520,6 +551,12 @@
                     options.width = QCP::PixelLength{width};
                 }
                 options.name = %5;
+                if (%6)
+                    options.scatterStyle = *%6;
+                if (%7)
+                    options.keyAxis = QCPHandle&lt;QCPAxis&gt;(%7);
+                if (%8)
+                    options.valueAxis = QCPHandle&lt;QCPAxis&gt;(%8);
                 // line() makes the styled graph with no data; setDataInPlace then gives it the columns.
                 QCPGraph* graph = %CPPSELF->line(std::span&lt;const double&gt;(), std::span&lt;const double&gt;(), options);
                 if (graph)

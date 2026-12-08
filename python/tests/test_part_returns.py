@@ -97,6 +97,7 @@ COVERED = {
     "layerableAt": (lambda e: e.plot.layerableAt(e.pixel, False), B.QCPLayerable),
     "layerableListAt": (lambda e: e.plot.layerableListAt(e.pixel, False), B.QCPLayerable),
     "grid": (lambda e: e.rect.xAxis().grid(), B.QCPGrid),
+    "plottable": (lambda e: e.plot.plottable(0), B.QCPPlottable),
     "axes": (lambda e: e.rect.axes(), B.QCPAxis),
     "moveTarget": (lambda e: e.x.moveTarget(), B.QCPAxis),
     "axis": (lambda e: e.rect.axis(AXIS.atLeft), B.QCPAxis),

@@ -696,3 +696,31 @@ Debug-build segfault during Task 7: `QCustomPlot.currentLayer()` crashed in an i
 6 xfailed) and five repeats of the grid, layers and symlog tests. Deleting the generated `NeoQCPBindings` sources of
 the old tree also made it pass. The wrapper object does record `neoqcpbindings_python.h` as a dependency, so why the
 old tree kept a stale wrapper is not proven.
+
+Task 8 (`fill-between` twin). Bound for the twin and its tests:
+- `QCPScatterStyle`: nested enum `ScatterShape` (IntEnum, so `QCPScatterStyle.ssDisc` works). The shape,
+  size and colour constructors come with the value type. Protected `mShape` rejected.
+- `QCPAxisRect.line()`: the rest of `QCPLineOptions` as keywords: `scatterStyle` (pointer, None keeps a plain
+  line), `keyAxis` and `valueAxis` (`QCPAxis`, None keeps the rect's own). `pen`, `width` and `name` were
+  already there.
+- `QCPAxisRect.fillBetween(first, second, brush=, belowBrush=, firstComponent=, secondComponent=, name=)`:
+  add-function returning None. `belowBrush` is a Python object (None means both sides use `brush`; any
+  value that converts to a QBrush, such as a QColor, is accepted). Anything else raises TypeError.
+  Returns None: the fill is not a bound object type.
+- `QCustomPlot.plottable(index)`: add-function returning the plottable through `.get()`, like `grid()`.
+- Axis click signals: `QCPAxis::SelectablePart` converter registered under the signal's name in
+  `installPartConverters` (see the Task 8 fix below). The xfail on the axis click test is gone.
+- Already bound and used by the twin, no change: `QCPGraph.setData`, `QCustomPlot.keyPress` (QKeyEvent),
+  `QCPAxisRect.setTitle`.
+
+Axis click fix (why the Python slot was never called). `QCustomPlot.axisClick` is declared with
+`QCPAxis::SelectablePart`, an enum that QCPAxis inherits from QCPAxisBase. Shiboken can only declare an enum in
+the class that owns it, so `<enum-type>` under QCPAxis is reported as "not declared" and does nothing. PySide
+then looks up the argument type under the name `QCPAxis::SelectablePart`, finds no converter, and refuses the
+slot. The fix registers the existing converter (for `QCPAxisBase::SelectablePart`) under that name with
+`Shiboken::Conversions::registerConverterName`, in `installPartConverters`. A metatype registration by name
+was tried first and was not enough.
+
+Tests: `test_fill_between.py` (two arrow keys, other keys, the line and fill keyword options, belowBrush);
+`test_pictures.py` adds `fill-between`; `test_lifetime.py` has the axis click case without xfail and a new
+test that the click hands back the rect's own axis object (`is`).
