@@ -80,13 +80,14 @@ class QCPOverlay;
 class QCPItemCreationState;
 class QCustomPlot;
 
+namespace qcp::detail
+{
+// What the plot stores: the creation state calls both with raw pointers.
 using ItemCreator
     = std::function<QCPItem*(QCustomPlot* plot, QCPAxis* keyAxis, QCPAxis* valueAxis)>;
 using ItemPositioner = std::function<void(QCPItem* item, double anchorKey, double anchorValue,
                                           double currentKey, double currentValue)>;
 
-namespace qcp::detail
-{
 // The item type a positioner takes: T for a T*, the Object of a handle to T (by value, by const
 // reference) otherwise. void for anything else, which the adapter refuses with a message.
 template <typename Arg, typename = void>
@@ -815,10 +816,10 @@ private:
     void setSelectionRectRaw(QCPSelectionRect* selectionRect);
     void setThemeRaw(QCPTheme* theme);
     // The stored callables the templates above adapt: the creation state calls them with raw items.
-    void installItemCreator(ItemCreator creator);
-    [[nodiscard]] const ItemCreator& itemCreator() const { return mItemCreator; }
-    void installItemPositioner(ItemPositioner positioner);
-    [[nodiscard]] const ItemPositioner& itemPositioner() const { return mItemPositioner; }
+    void installItemCreator(qcp::detail::ItemCreator creator);
+    [[nodiscard]] const qcp::detail::ItemCreator& itemCreator() const { return mItemCreator; }
+    void installItemPositioner(qcp::detail::ItemPositioner positioner);
+    [[nodiscard]] const qcp::detail::ItemPositioner& itemPositioner() const { return mItemPositioner; }
     void setCurrentLayerRaw(QCPLayer* layer);
     // Every axis of the plot's areas, in the layout's order: what rescaleAxes() walks and what the
     // replot fits.
@@ -971,8 +972,8 @@ protected:
     int mInsetLayerOrdinal = 0;
     QCPPipelineScheduler* mPipelineScheduler = nullptr;
     QPointer<QCPOverlay> mOverlay;
-    ItemCreator mItemCreator;
-    ItemPositioner mItemPositioner;
+    qcp::detail::ItemCreator mItemCreator;
+    qcp::detail::ItemPositioner mItemPositioner;
     bool mCreationModeEnabled = false;
     Qt::KeyboardModifier mCreationModifier = Qt::ShiftModifier;
     QCPItemCreationState* mCreationState = nullptr;
