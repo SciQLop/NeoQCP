@@ -801,7 +801,7 @@
         <!-- fillBetween's options become keyword arguments. belowBrush is a Python object: None (the default)
              fills both sides with brush, any other value must convert to a QBrush (a QColor does). It is
              not a QBrush* because a QColor does not convert to a pointer. -->
-        <add-function signature="fillBetween(QCPGraph*@first@, QCPGraph*@second@, QBrush@brush@ = QBrush(), PyObject@belowBrush@ = nullptr, int@firstComponent@ = 0, int@secondComponent@ = 0, QString@name@ = QString())" return-type="void">
+        <add-function signature="fillBetween(QCPGraph*@first@, QCPGraph*@second@, QBrush@brush@ = QBrush(), PyObject@belowBrush@ = nullptr, int@firstComponent@ = 0, int@secondComponent@ = 0, QString@name@ = QString())" return-type="QCPPlottable*">
             <inject-code class="target" position="beginning">
                 QCPFillOptions options;
                 options.brush = %3;
@@ -817,7 +817,8 @@
                     Shiboken::Conversions::pythonToCppCopy(Shiboken::SbkType&lt;QBrush&gt;(), %4, &amp;below);
                     options.belowBrush = below;
                 }
-                %CPPSELF->fillBetween(QCPHandle&lt;QCPGraph&gt;(%1), QCPHandle&lt;QCPGraph&gt;(%2), options);
+                QCPPlottable* fill = %CPPSELF->fillBetween(QCPHandle&lt;QCPGraph&gt;(%1), QCPHandle&lt;QCPGraph&gt;(%2), options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPPlottable_IDX]), fill, self);
             </inject-code>
         </add-function>
         <!-- The C++ line() is a concept-constrained template: shiboken cannot see it, so this

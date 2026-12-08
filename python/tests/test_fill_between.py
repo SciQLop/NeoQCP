@@ -46,3 +46,13 @@ def test_fill_below_brush_is_none_or_a_brush(qapp):
     plot.axisRect().fillBetween(first, second, brush=QColor(44, 160, 44, 76), belowBrush=None)
     with pytest.raises(TypeError, match="belowBrush"):
         plot.axisRect().fillBetween(first, second, belowBrush=3)
+
+
+def test_fill_between_returns_the_fill_to_restyle_or_remove(qapp):
+    plot = fill_between.make()
+    first, second = plot.plottable(0), plot.plottable(1)
+    fill = plot.axisRect().fillBetween(first, second, brush=QColor(44, 160, 44, 76))
+    assert fill is not None
+    count = plot.plottableCount()
+    plot.removePlottable(fill)
+    assert plot.plottableCount() == count - 1
