@@ -102,8 +102,10 @@ SPECIFIERS = re.compile(
     r"\b(?:static|virtual|inline|constexpr|consteval|explicit|Q_INVOKABLE|mutable)\b\s*"
 )
 ATTRIBUTE = re.compile(r"\[\[[^\]]*\]\]\s*")
-# Return types that hand back a handle or a fluent ops object, or the enclosing class itself.
-CREATOR_OR_CHAINABLE = re.compile(r"QCPHandle|HandleFor|Ops(?:Ret)?\b|Ops<|\bSelf\b|\bRet\b")
+# A fluent ops object chains setters; it is a setter whether or not the member is const.
+FLUENT_OPS = re.compile(r"Ops(?:Ret)?\b|Ops<")
+# A handle or the enclosing class is a creator or chainable setter only when the member changes state.
+CREATOR_OR_SELF = re.compile(r"QCPHandle|HandleFor|\bSelf\b|\bRet\b")
 
 SELF_TEST = (
     ("class A {\npublic:\n  int size() const;\n};", 1),
@@ -116,6 +118,9 @@ SELF_TEST = (
     ("class A {\npublic:\n  Q_OBJECT\n  Q_PROPERTY(int size READ size)\n  int size() const;\n};", 1),
     ("class A {\npublic:\n  // int hidden() const;\n  int shown(const char* s = \"x;y\") const;\n};", 1),
     ("class A : public B {\npublic:\n  Ops<A> at(int i);\n  QCPHandle<A> make();\n};", 0),
+    ("class A {\npublic:\n  QCPHandle<A> get() const;\n};", 1),
+    ("class A {\npublic:\n  QList<QCPHandle<A>> owned() const;\n};", 1),
+    ("class A {\npublic:\n  const A& self() const;\n};", 1),
     ("class A {\npublic signals:\n  int sig();\n};", 1),
     ("class A {\npublic:\n  A() : mA(1), mB{2} {}\n};", 0),
 )
@@ -209,7 +214,7 @@ def _class_name(stack):
 
 
 def parse(statement, class_name):
-    """Return (return type, name, has [[nodiscard]]) for a function declaration, else None."""
+    """Return (return type, name, has [[nodiscard]], is const) for a function declaration, else None."""
     text = " ".join(statement.split())
     if "(" not in text:
         return None
@@ -226,13 +231,18 @@ def parse(statement, class_name):
     return_type = prefix[: name.start()].strip()
     if re.search(r"::$|[):]", return_type):
         return None
-    return return_type, name.group(1), nodiscard
+    is_const = re.search(r"\)\s*const\b", text) is not None
+    return return_type, name.group(1), nodiscard, is_const
 
 
-def is_exempt(return_type, name, class_name):
+def is_exempt(return_type, name, class_name, is_const):
     if not return_type or name.startswith("~") or return_type == "void":
         return True
-    if CREATOR_OR_CHAINABLE.search(return_type):
+    if FLUENT_OPS.search(return_type):
+        return True
+    if is_const:
+        return False  # a const member answers a query, even when it returns a handle
+    if CREATOR_OR_SELF.search(return_type):
         return True
     return re.sub(r"[&*\s]|const", "", return_type) == class_name
 
@@ -242,8 +252,8 @@ def gaps_in(text):
         parsed = parse(statement, class_name)
         if not parsed:
             continue
-        return_type, name, nodiscard = parsed
-        if nodiscard or is_exempt(return_type, name, class_name):
+        return_type, name, nodiscard, is_const = parsed
+        if nodiscard or is_exempt(return_type, name, class_name, is_const):
             continue
         yield offset, " ".join(statement.split())
 

@@ -352,7 +352,7 @@ public:
     //! a use of it is reported like a dead handle's), and a handle whose object was deleted stays
     //! "not unset".
     template <typename U>
-    QCPHandle<U> as() const
+    [[nodiscard]] QCPHandle<U> as() const
     {
         QCPHandle<U> cast;
         cast.mObject = mObject;

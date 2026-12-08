@@ -88,6 +88,18 @@ void TestIntervals::renameKeepsTheIndex()
     QCOMPARE(layout.laneNames(), QStringList { "Z" });
 }
 
+// A name another lane holds is refused: one misuse report, and the lane names stay as they were.
+void TestIntervals::renameToAUsedNameIsMisuse()
+{
+    QCPLaneLayout layout;
+    layout.laneIndex("A");
+    layout.laneIndex("B");
+    test_misuse::Scoped misuse;
+    layout.renameLane("A", "B");
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(layout.laneNames(), QStringList({ "A", "B" }));
+}
+
 void TestIntervals::laneAtInvertsLaneBand()
 {
     QCPLaneLayout layout;

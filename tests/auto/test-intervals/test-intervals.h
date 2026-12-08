@@ -15,6 +15,7 @@ private slots:
     void hiddenLaneHasNoBand();
     void displayOrderReordersAndHides();
     void renameKeepsTheIndex();
+    void renameToAUsedNameIsMisuse();
     void laneAtInvertsLaneBand();
     void lanesPlacementSplitsTheAxisRect();
     void busShapeHasAngledEnds();

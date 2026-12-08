@@ -17,6 +17,7 @@ private slots:
   void aTakenRectOutlivesThePlot();
   void aTakenRectGoesBackAndDraws();
   void aBadIndexIsMisuse();
+  void anElementOfAnotherLayoutIsMisuse();
   void aDeadHandleIsMisuse();
   void aTakenDefaultRectEmptiesThePlotsAxisShorthands();
   void aTakenRectKeepsItsTitleAndColourScale();

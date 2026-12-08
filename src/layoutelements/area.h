@@ -78,7 +78,7 @@ public:
 
     Qt::AspectRatioMode backgroundScaledMode() const { return mBackgroundScaledMode; }
 
-    QCPHandle<QCPLayoutInset> insetLayout() const { return QCPHandle<QCPLayoutInset>(mInsetLayout); }
+    [[nodiscard]] QCPHandle<QCPLayoutInset> insetLayout() const { return QCPHandle<QCPLayoutInset>(mInsetLayout); }
 
     //! The index the next plottable added here takes in the theme's colour cycle.
     [[nodiscard]] int nextCycleIndex() const { return mNextCycleIndex; }

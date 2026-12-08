@@ -60,6 +60,7 @@ void TestPlottableGroup::groupedPlottableCannotRejoinTheLegend()
         test_misuse::Scoped misuse;
         graph->addToLegend();
         QCOMPARE(test_misuse::calls.size(), size_t(1));
+        QCOMPARE(plottableRows(), 0);
     }
     QCOMPARE(plottableRows(), 0);
 }
@@ -177,6 +178,7 @@ void TestPlottableGroup::multiGraphUnwantedLegendStaysOut()
         test_misuse::Scoped misuse;
         mg->addToLegend();
         QCOMPARE(test_misuse::calls.size(), size_t(1));
+        QCOMPARE(mPlot->legend->itemCount(), 0);
     }
 
     QCPPlottableGroup* group = mPlot->addPlottableGroup("g");
@@ -394,6 +396,7 @@ void TestPlottableGroup::intervalsCanBeGrouped()
         test_misuse::Scoped misuse;
         intervals->addToLegend();
         QCOMPARE(test_misuse::calls.size(), size_t(1));
+        QCOMPARE(mPlot->legend->itemCount(), 1);
     }
     group->removeMember(QCPHandle<QCPPlottable>(intervals));
     QCOMPARE(mPlot->legend->itemCount(), 1);

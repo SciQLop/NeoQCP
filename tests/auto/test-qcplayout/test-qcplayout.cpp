@@ -536,6 +536,24 @@ void TestQCPLayout::aBadIndexIsMisuse()
   delete other;
 }
 
+// An element that lives in another layout is refused: one misuse report, and neither layout changes.
+void TestQCPLayout::anElementOfAnotherLayoutIsMisuse()
+{
+  QCPLayoutGrid* mainLayout = mPlot->plotLayout();
+  QCPLayoutGrid* sub = new QCPLayoutGrid;
+  QVERIFY(mainLayout->addElement(1, 0, std::unique_ptr<QCPLayoutGrid>(sub)));
+  QCPAxisRect* rect = new QCPAxisRect(mPlot, true);
+  QVERIFY(sub->addElement(0, 0, std::unique_ptr<QCPAxisRect>(rect)));
+  const int mainCount = mainLayout->elementCount();
+  gMisuses = 0;
+  gLastMisuse.clear();
+  mainLayout->remove(QCPHandle<QCPLayoutElement>(rect));
+  QCOMPARE(gMisuses, 1);
+  QCOMPARE(QString::fromStdString(gLastMisuse), QString("the element is not in this layout"));
+  QCOMPARE(mainLayout->elementCount(), mainCount);
+  QCOMPARE(sub->elementCount(), 1);
+}
+
 // A handle whose element is gone takes nothing: one misuse report and an empty pointer.
 void TestQCPLayout::aDeadHandleIsMisuse()
 {

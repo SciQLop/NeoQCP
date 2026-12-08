@@ -654,7 +654,7 @@ private:
 
     // The items whose positions name this rect, one of its axes or one of its systems: the ones
     // that go with it. An item that only clips to it stays (its clip falls back to the viewport).
-    QList<QCPHandle<QCPItem>> ownedItems() const;
+    [[nodiscard]] QList<QCPHandle<QCPItem>> ownedItems() const;
 
     // The axes one of a fill's lines draws through on this rect: its own pair, or the pair its user
     // system maps through. Null when the line is drawn elsewhere, or has no pair of axes here.
