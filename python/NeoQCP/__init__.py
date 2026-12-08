@@ -34,7 +34,8 @@ def _no_pyside_features_while_importing():
 
 class MisuseWarning(UserWarning):
     """A call the library refused: a wrong argument, a wrong state or a call from the wrong thread. The
-    message names the call. Under a warnings filter that makes it an error, the call raises it."""
+    message names the call. Under a warnings filter that makes it an error, the report goes to
+    sys.unraisablehook instead, and the call is still refused."""
 
 
 with _no_pyside_features_while_importing():

@@ -1,7 +1,9 @@
-"""Misuse reaches Python as NeoQCP.MisuseWarning: a warning, an error under a warnings filter that
-refuses the call, never an abort. Each test is one program of the user test's misuse set (r3_*), with
-the outcome it expects: a warning, a RuntimeError, or nothing."""
+"""Misuse reaches Python as NeoQCP.MisuseWarning: a warning, or under a warnings filter that makes it an
+error, a report through sys.unraisablehook. Never an abort, and never an error left set for later code.
+Each test is one program of the user test's misuse set (r3_*), with the outcome it expects: a warning,
+a RuntimeError, or nothing."""
 
+import contextlib
 import os
 import subprocess
 import sys
@@ -11,10 +13,24 @@ import warnings
 
 import pytest
 import shiboken6
+from PySide6.QtCore import QTimer
+from PySide6.QtTest import QTest
 
 import NeoQCP
 
 MisuseWarning = NeoQCP.MisuseWarning
+
+
+@contextlib.contextmanager
+def _unraisable_reports():
+    """The exceptions reported through sys.unraisablehook while the block runs."""
+    reports = []
+    previous = sys.unraisablehook
+    sys.unraisablehook = lambda unraisable: reports.append(unraisable.exc_value)
+    try:
+        yield reports
+    finally:
+        sys.unraisablehook = previous
 
 
 def _catch(call):
@@ -29,13 +45,13 @@ def test_misuse_is_a_user_warning():
     assert issubclass(MisuseWarning, UserWarning)
 
 
-def test_misuse_as_error_raises_and_refuses(qapp):          # Review Focus 4
+def test_misuse_as_error_is_reported_unraisable_and_refuses(qapp):          # Review Focus 4
     axis = NeoQCP.QCustomPlot().axisRect().xAxis()
     before = axis.range()
-    with warnings.catch_warnings():
+    with _unraisable_reports() as reports, warnings.catch_warnings():
         warnings.simplefilter("error")
-        with pytest.raises(MisuseWarning):
-            axis.setRange(NeoQCP.QCPRange(5, float("nan")))
+        axis.setRange(NeoQCP.QCPRange(5, float("nan")))      # must not raise into the caller
+    assert [type(error) for error in reports] == [MisuseWarning]
     assert (axis.range().lower, axis.range().upper) == (before.lower, before.upper)
 
 
@@ -78,26 +94,44 @@ def test_debug_module_without_the_handler_aborts_on_misuse():
     assert "keys must be finite" in result.stderr
 
 
-def test_misuse_from_a_worker_under_an_error_filter_does_not_leak_into_the_next_call(qapp):
-    # The worker's bound call raises the error and returns it to the worker. Nothing is left set on
-    # the thread, so the main thread's next bound call returns normally, not with a SystemError.
+def test_misuse_from_a_worker_under_an_error_filter_is_unraisable_and_leaves_nothing_set(qapp):
+    # The worker's refused call returns normally; the report goes to the unraisable hook. Nothing is
+    # left set on any thread, so the main thread's next bound call returns normally too.
     rect = NeoQCP.QCustomPlot().axisRect()
-    raised = []
+    returned = []
 
     def worker():
-        try:
-            rect.line([0, 1], [0, 1])
-        except NeoQCP.MisuseWarning as error:
-            raised.append(error)
+        returned.append(rect.line([0, 1], [0, 1]))
 
-    with warnings.catch_warnings():
+    with _unraisable_reports() as reports, warnings.catch_warnings():
         warnings.simplefilter("error")
         thread = threading.Thread(target=worker)
         thread.start()
         thread.join()
         graph = rect.line([0, 1], [0, 1])
-    assert len(raised) == 1
+    assert [type(error) for error in reports] == [MisuseWarning]
+    assert len(returned) == 1
     assert graph is not None
+
+
+def test_misuse_in_an_event_loop_slot_is_unraisable_and_later_slots_run(qapp):
+    # Python pumps the event loop; the misuse happens in a slot the loop runs, while Python code is
+    # on the stack below it. Each misuse is reported, and the slot after it runs without SystemError.
+    axis = NeoQCP.QCustomPlot().axisRect().xAxis()
+    ran = []
+
+    def misuse():
+        axis.setRange(NeoQCP.QCPRange(5, float("nan")))
+
+    with _unraisable_reports() as reports, warnings.catch_warnings():
+        warnings.simplefilter("error")
+        QTimer.singleShot(0, misuse)
+        QTimer.singleShot(0, misuse)
+        QTimer.singleShot(0, lambda: ran.append(axis.range()))
+        QTest.qWait(50)
+    assert [type(error) for error in reports] == [MisuseWarning, MisuseWarning]
+    assert len(ran) == 1
+    assert NeoQCP.QCustomPlot().axisRect().line([0, 1], [0, 1]) is not None
 
 
 def test_daemon_thread_misusing_during_exit_does_not_hang_the_interpreter():

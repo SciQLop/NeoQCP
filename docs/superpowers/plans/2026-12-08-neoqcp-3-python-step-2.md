@@ -48,7 +48,7 @@ list in `docs/plans/neoqcp-3/python-step1-findings.md`.
 3. **The last Python reference to a data guard dropped while the interpreter is finalizing** (a plot alive at exit).
    No crash at `Py_Finalize`. Test in Task 5.
 4. **A misuse warning turned into an error by the user** (`warnings.simplefilter("error")`): the call raises the
-   warning as an exception and the plot is left as the refusal left it. Test in Task 4.
+   warning goes to `sys.unraisablehook`, the call is refused, and no error stays set for later code. Test in Task 4.
 5. **A Qt signal emitted with a part argument after the part was removed** (a slot holding the Python object):
    reading it raises `RuntimeError`, never a crash. Test in Task 3.
 

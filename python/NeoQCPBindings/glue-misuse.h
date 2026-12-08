@@ -25,19 +25,10 @@ inline std::atomic<bool> &misuseWarningsStopped()
     return stopped;
 }
 
-// True when the calling thread has a Python frame: a bound call, or a Python callback, is on its stack.
-inline bool threadRunsPython()
-{
-    PyFrameObject *frame = PyThreadState_GetFrame(PyThreadState_Get());
-    Py_XDECREF(reinterpret_cast<PyObject *>(frame));
-    return frame != nullptr;
-}
-
-// Runs on the thread that made the report, which may not hold the GIL. Under a warnings filter that
-// makes the warning an error, PyErr_WarnFormat leaves the error set. A bound call on this thread
-// returns it to the caller, which raises it. A thread with no Python frame has no bound call to return
-// it: the error is written as unraisable (sys.unraisablehook) and cleared, so no later call finds it.
-// A second report while an error is already set is dropped: the first one stands.
+// Runs on the thread that made the report, which may not hold the GIL. The warning is raised as a
+// Python exception only if a warnings filter makes it an error; that exception is reported through
+// sys.unraisablehook at once and cleared, so no error is ever left set for later code. A report made
+// while Python already holds an error is dropped: the warning cannot run with an error set.
 inline void warnMisuse(const char *where, const char *what)
 {
     if (misuseWarningsStopped().load() || !Py_IsInitialized() || !misuseWarningClass())
@@ -45,9 +36,7 @@ inline void warnMisuse(const char *where, const char *what)
     Shiboken::GilState gil;
     if (PyErr_Occurred())
         return;
-    if (PyErr_WarnFormat(misuseWarningClass(), 1, "%s: %s", where, what) >= 0)
-        return;
-    if (!threadRunsPython())
+    if (PyErr_WarnFormat(misuseWarningClass(), 1, "%s: %s", where, what) < 0)
         PyErr_WriteUnraisable(nullptr);
 }
 
