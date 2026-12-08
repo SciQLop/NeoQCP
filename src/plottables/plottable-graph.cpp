@@ -1721,6 +1721,38 @@ std::optional<double> QCPGraph::hitTest(QCP::Pixels at, QVariant* details) const
     return nearestDataPoint(QPointF(at.x, at.y), details);
 }
 
+namespace
+{
+//! The nearest candidate so far: its squared pixel distance and where it sits in the data.
+struct NearestHit
+{
+    double distSqr = (std::numeric_limits<double>::max)();
+    int index = -1;
+    int component = -1;
+};
+
+//! Keeps the candidate when it is nearer than the best so far.
+void updateNearest(NearestHit& best, double distSqr, int index, int component)
+{
+    if (distSqr < best.distSqr)
+        best = {distSqr, index, component};
+}
+
+//! Fills \a details with the hit's component, row, key and value. Keys and values are read only
+//! for the winning row, not for every candidate.
+void setHitDetails(QVariant* details, const NearestHit& hit, const QCPMultiDataSource& source)
+{
+    if (!details)
+        return;
+    QVariantMap map;
+    map["componentIndex"] = hit.component;
+    map["dataIndex"] = hit.index;
+    map["key"] = source.keyAt(hit.index);
+    map["value"] = source.valueAt(hit.component, hit.index);
+    details->setValue(map);
+}
+} // namespace
+
 // B3: on the data-space branch a click is a 2D nearest search over the mapped rows, with no key
 // window: the click's x is not the key under a shear.
 std::optional<double> QCPGraph::nearestMappedPoint(const QPointF& pos, QVariant* details) const
@@ -1753,11 +1785,7 @@ std::optional<double> QCPGraph::nearestMappedPoint(const QPointF& pos, QVariant*
     mSystem->transform().map(std::span<const double>(keys), std::span<const double>(values),
                              std::span<QPointF>(pixels));
 
-    double minDistSqr = (std::numeric_limits<double>::max)();
-    int minIndex = -1;
-    int minComponent = -1;
-    double minKey = 0.0;
-    double minValue = 0.0;
+    NearestHit best;
     for (std::size_t k = 0; k < shown.size(); ++k)
     {
         const int c = shown[k];
@@ -1768,47 +1796,26 @@ std::optional<double> QCPGraph::nearestMappedPoint(const QPointF& pos, QVariant*
             const QPointF& pixel = pixels[offset + std::size_t(i)];
             if (!std::isfinite(pixel.x()) || !std::isfinite(pixel.y()))
                 continue;
-            const double distance = QCPVector2D(pixel - pos).lengthSquared();
-            if (distance < minDistSqr)
-            {
-                minDistSqr = distance;
-                minIndex = i;
-                minComponent = c;
-                minKey = mDataSource->keyAt(i);
-                minValue = mDataSource->valueAt(c, i);
-            }
+            updateNearest(best, QCPVector2D(pixel - pos).lengthSquared(), i, c);
             if (!segments || i + 1 >= count)
                 continue;
             const QPointF& next = pixels[offset + std::size_t(i + 1)];
             if (!std::isfinite(next.x()) || !std::isfinite(next.y()))
                 continue;
             const double lineDistance = QCPVector2D(pos).distanceSquaredToLine(pixel, next);
-            if (lineDistance < minDistSqr)
+            if (lineDistance < best.distSqr)
             {
                 const bool nearerFirst = QCPVector2D(pixel - pos).lengthSquared()
                                          <= QCPVector2D(next - pos).lengthSquared();
-                const int end = nearerFirst ? i : i + 1;
-                minDistSqr = lineDistance;
-                minIndex = end;
-                minComponent = c;
-                minKey = mDataSource->keyAt(end);
-                minValue = mDataSource->valueAt(c, end);
+                updateNearest(best, lineDistance, nearerFirst ? i : i + 1, c);
             }
         }
     }
 
-    if (minIndex < 0)
+    if (best.index < 0)
         return std::nullopt;
-    if (details)
-    {
-        QVariantMap map;
-        map["componentIndex"] = minComponent;
-        map["dataIndex"] = minIndex;
-        map["key"] = minKey;
-        map["value"] = minValue;
-        details->setValue(map);
-    }
-    return qSqrt(minDistSqr);
+    setHitDetails(details, best, *mDataSource);
+    return qSqrt(best.distSqr);
 }
 
 // The nearest data point of any visible component, in pixels: the point itself, or the segment
@@ -1831,25 +1838,14 @@ std::optional<double> QCPGraph::nearestDataPoint(const QPointF& pos, QVariant* d
     int lo = qMax(0, idx - 1);
     int hi = qMin(idx, n - 1);
 
-    double minDistSqr = (std::numeric_limits<double>::max)();
-    int minDistIndex = -1;
-    int minDistComponent = -1;
-    double minKey = 0, minValue = 0;
-
+    NearestHit best;
     const int nComponents = qMin(mComponents.size(), ds->columnCount());
     for (int i = lo; i <= hi; ++i) {
         double k = ds->keyAt(i);
         for (int c = 0; c < nComponents; ++c) {
             if (!mComponents[c].visible) continue;
-            double v = ds->valueAt(c, i);
-            double distSqr = QCPVector2D(coordsToPixels(k, v) - pos).lengthSquared();
-            if (distSqr < minDistSqr) {
-                minDistSqr = distSqr;
-                minDistIndex = i;
-                minDistComponent = c;
-                minKey = k;
-                minValue = v;
-            }
+            const double v = ds->valueAt(c, i);
+            updateNearest(best, QCPVector2D(coordsToPixels(k, v) - pos).lengthSquared(), i, c);
         }
     }
 
@@ -1860,31 +1856,18 @@ std::optional<double> QCPGraph::nearestDataPoint(const QPointF& pos, QVariant* d
             QPointF pLo = coordsToPixels(ds->keyAt(lo), ds->valueAt(c, lo));
             QPointF pHi = coordsToPixels(ds->keyAt(hi), ds->valueAt(c, hi));
             double lineDistSqr = QCPVector2D(pos).distanceSquaredToLine(pLo, pHi);
-            if (lineDistSqr < minDistSqr) {
+            if (lineDistSqr < best.distSqr) {
                 const bool nearerLo = QCPVector2D(pLo - pos).lengthSquared()
                                       <= QCPVector2D(pHi - pos).lengthSquared();
-                const int end = nearerLo ? lo : hi;
-                minDistSqr = lineDistSqr;
-                minDistComponent = c;
-                minDistIndex = end;
-                minKey = ds->keyAt(end);
-                minValue = ds->valueAt(c, end);
+                updateNearest(best, lineDistSqr, nearerLo ? lo : hi, c);
             }
         }
     }
 
-    if (minDistIndex < 0)
+    if (best.index < 0)
         return std::nullopt;
-    if (details)
-    {
-        QVariantMap map;
-        map["componentIndex"] = minDistComponent;
-        map["dataIndex"] = minDistIndex;
-        map["key"] = minKey;
-        map["value"] = minValue;
-            details->setValue(map);
-    }
-    return qSqrt(minDistSqr);
+    setHitDetails(details, best, *ds);
+    return qSqrt(best.distSqr);
 }
 
 namespace
