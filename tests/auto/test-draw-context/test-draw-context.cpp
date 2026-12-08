@@ -294,8 +294,11 @@ void TestDrawContext::shapeEndingOutsideTheClipIsDrawn()
     QCPDrawContext context(fixture.plot->xAxis, fixture.plot->yAxis, fixture.plot->axisRect(),
                            nullptr);
     const double far = 10.0 * kWidth;
-    const std::vector<QCP::Position> corners { QCP::Data { 20, 20 }, QCP::Data { 120, 30 },
-                                               QCP::Data { far, far } };
+    // Pushed one by one: GCC 14 on ARM ICEd on a braced list of these variants (likely
+    // https://gcc.gnu.org/bugzilla/show_bug.cgi?id=117985)
+    std::vector<QCP::Position> corners;
+    for (const QCP::Data corner : { QCP::Data { 20, 20 }, QCP::Data { 120, 30 }, QCP::Data { far, far } })
+        corners.emplace_back(corner);
     context.polygon(std::span<const QCP::Position>(corners), kPen, kBrush);
     const QCPScatterStyle style(QCPScatterStyle::ssDisc, kPen, kBrush, 9.0);
     context.markers(sharedPoints({ { 60, 90 }, { far, far } }), style);
