@@ -4734,3 +4734,11 @@ void TestMultiGraph::longComponentListsStopAtTheLastComponent()
     QCOMPARE(mg->component(1).name, QStringLiteral("b"));
     QCOMPARE(test_misuse::calls.size(), std::size_t(0));
 }
+
+void TestMultiGraph::setComponentPenToItsThemedPenSticks()
+{
+    auto* mg = rampGraph(mPlot, 4, 1);
+    QVERIFY(mg->component(0).themed);
+    mg->setComponentPen(0, mg->component(0).pen);
+    QVERIFY2(!mg->component(0).themed, "a pen named here is the component's own, even one it shows");
+}

@@ -74,13 +74,15 @@ void QCPLine::setComponentName(int index, const QString& name)
 
 void QCPLine::setComponentPen(int index, const QPen& pen)
 {
-    if (!hasComponent(index) || mComponents[index].pen == pen)
+    if (!hasComponent(index))
+        return;
+    auto& c = mComponents[index];
+    c.themed = false; // a pen named here is the component's own, even one it already shows
+    if (c.pen == pen)
         return;
     update();
-    auto& c = mComponents[index];
     c.pen = pen;
     c.selectedPen = defaultSelectedPen(pen);
-    c.themed = false; // a pen named here is the component's own
 }
 
 void QCPLine::setComponentSelectedPen(int index, const QPen& pen)

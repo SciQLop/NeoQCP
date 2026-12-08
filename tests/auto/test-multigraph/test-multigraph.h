@@ -268,6 +268,7 @@ private slots:
     void removeDataWithAnEmptyIntervalRemovesNothing();
     void componentSetterOutOfRangeReportsOnce();
     void longComponentListsStopAtTheLastComponent();
+    void setComponentPenToItsThemedPenSticks();
 
 private:
     // The staged source stays staged, as while its pipeline prepares it: exports commit ready ones.
