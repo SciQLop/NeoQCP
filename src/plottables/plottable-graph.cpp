@@ -20,6 +20,7 @@
 #include <QPointer>
 #include <algorithm>
 #include <cmath>
+#include <concepts>
 #include <typeinfo>
 #include <utility>
 
@@ -1477,6 +1478,35 @@ double QCPGraph::selectTest(const QPointF& pos, bool onlySelectable, QVariant* d
     return nearestDataPoint(pos, details).value_or(-1);
 }
 
+namespace
+{
+//! The runs of rows in [begin, end) that \a inside keeps. A run ends at the first row it drops.
+template <std::invocable<int> Inside>
+QCPDataSelection collectRuns(int begin, int end, Inside inside)
+{
+    QCPDataSelection runs;
+    int segmentBegin = -1;
+    for (int i = begin; i < end; ++i)
+    {
+        const bool kept = inside(i);
+        if (segmentBegin == -1)
+        {
+            if (kept)
+                segmentBegin = i;
+        }
+        else if (!kept)
+        {
+            runs.addDataRange(QCPDataRange(segmentBegin, i), false);
+            segmentBegin = -1;
+        }
+    }
+    if (segmentBegin != -1)
+        runs.addDataRange(QCPDataRange(segmentBegin, end), false);
+    runs.simplify();
+    return runs;
+}
+} // namespace
+
 QCPDataSelection QCPGraph::selectTestRect(const QRectF& rect, bool onlySelectable) const
 {
     QCPDataSelection unionResult;
@@ -1515,27 +1545,10 @@ QCPDataSelection QCPGraph::selectTestRect(const QRectF& rect, bool onlySelectabl
         {
             const int c = shown[k];
             const std::size_t offset = k * std::size_t(count);
-            QCPDataSelection colSel;
-            int segmentBegin = -1;
-            for (int i = 0; i < count; ++i)
-            {
+            const QCPDataSelection colSel = collectRuns(0, count, [&](int i) {
                 const QPointF& pixel = pixels[offset + std::size_t(i)];
-                const bool inside = std::isfinite(pixel.x()) && std::isfinite(pixel.y())
-                    && rect.contains(pixel);
-                if (segmentBegin == -1)
-                {
-                    if (inside)
-                        segmentBegin = i;
-                }
-                else if (!inside)
-                {
-                    colSel.addDataRange(QCPDataRange(segmentBegin, i), false);
-                    segmentBegin = -1;
-                }
-            }
-            if (segmentBegin != -1)
-                colSel.addDataRange(QCPDataRange(segmentBegin, count), false);
-            colSel.simplify();
+                return std::isfinite(pixel.x()) && std::isfinite(pixel.y()) && rect.contains(pixel);
+            });
             mLastRectSelections[c] = colSel;
             for (int r = 0; r < colSel.dataRangeCount(); ++r)
                 unionResult.addDataRange(colSel.dataRange(r), false);
@@ -1564,22 +1577,10 @@ QCPDataSelection QCPGraph::selectTestRect(const QRectF& rect, bool onlySelectabl
     const int nc = qMin(mComponents.size(), mDataSource->columnCount());
     for (int c = 0; c < nc; ++c) {
         if (!mComponents[c].visible) continue;
-        QCPDataSelection colSel;
-        int segBegin = -1;
-        for (int i = begin; i < end; ++i) {
-            double k = mDataSource->keyAt(i);
-            double v = mDataSource->valueAt(c, i);
-            if (segBegin == -1) {
-                if (keyRange.contains(k) && valueRange.contains(v))
-                    segBegin = i;
-            } else if (!keyRange.contains(k) || !valueRange.contains(v)) {
-                colSel.addDataRange(QCPDataRange(segBegin, i), false);
-                segBegin = -1;
-            }
-        }
-        if (segBegin != -1)
-            colSel.addDataRange(QCPDataRange(segBegin, end), false);
-        colSel.simplify();
+        const QCPDataSelection colSel = collectRuns(begin, end, [&](int i) {
+            return keyRange.contains(mDataSource->keyAt(i))
+                && valueRange.contains(mDataSource->valueAt(c, i));
+        });
         mLastRectSelections[c] = colSel;
         for (int r = 0; r < colSel.dataRangeCount(); ++r)
             unionResult.addDataRange(colSel.dataRange(r), false);
