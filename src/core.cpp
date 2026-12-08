@@ -4103,9 +4103,7 @@ bool QCustomPlot::savePdf([[maybe_unused]] const QString& fileName, [[maybe_unus
     printer.setColorMode(QPrinter::Color);
     printer.printEngine()->setProperty(QPrintEngine::PPK_Creator, pdfCreator);
     printer.printEngine()->setProperty(QPrintEngine::PPK_DocumentName, pdfTitle);
-    syncViewportToWidgetSize();
-    QRect oldViewport = viewport();
-    setViewport(QRect(0, 0, newWidth, newHeight));
+    const ExportViewport exportViewport(this, newWidth, newHeight);
 
     QPageLayout pageLayout;
     pageLayout.setMode(QPageLayout::FullPageMode);
@@ -4131,8 +4129,6 @@ bool QCustomPlot::savePdf([[maybe_unused]] const QString& fileName, [[maybe_unus
         printpainter.end();
         success = alive;
     }
-    if (alive)
-        restoreViewportAfterExport(oldViewport);
 #endif // QT_NO_PRINTER
     return success;
 }
@@ -5572,6 +5568,20 @@ void QCustomPlot::draw(QCPPainter* painter)
   Here, the layout elements calculate their positions and margins, and prepare for the following
   draw call.
 */
+QCustomPlot::ExportViewport::ExportViewport(QCustomPlot* plot, int width, int height)
+    : mPlot(plot)
+{
+    plot->syncViewportToWidgetSize();
+    mScreenViewport = plot->viewport();
+    plot->setViewport(QRect(0, 0, width, height));
+}
+
+QCustomPlot::ExportViewport::~ExportViewport()
+{
+    if (mPlot)
+        mPlot->restoreViewportAfterExport(mScreenViewport);
+}
+
 // An export lays the plot out at its own size. Laying it out again for the screen keeps
 // coordToPixel(), axis rects and hit tests describing the widget once the export returns.
 void QCustomPlot::restoreViewportAfterExport(const QRect& screenViewport)
@@ -6472,24 +6482,22 @@ QPixmap QCustomPlot::toPixmap(int width, int height, double scale)
         qDebug() << Q_FUNC_INFO << "Couldn't activate painter on pixmap";
         return QPixmap();
     }
-    syncViewportToWidgetSize();
-    QRect oldViewport = viewport();
-    setViewport(QRect(0, 0, newWidth, newHeight));
-    painter.setMode(QCPPainter::pmNoCaching);
-    if (!qFuzzyCompare(scale, 1.0))
     {
-        if (scale > 1.0) // for scale < 1 we always want cosmetic pens where possible, because
-                         // else lines might disappear for very small scales
-            painter.setMode(QCPPainter::pmNonCosmetic);
-        painter.scale(scale, scale);
+        const ExportViewport exportViewport(this, newWidth, newHeight);
+        painter.setMode(QCPPainter::pmNoCaching);
+        if (!qFuzzyCompare(scale, 1.0))
+        {
+            if (scale > 1.0) // for scale < 1 we always want cosmetic pens where possible, because
+                             // else lines might disappear for very small scales
+                painter.setMode(QCPPainter::pmNonCosmetic);
+            painter.scale(scale, scale);
+        }
+        if (mBackgroundBrush.style() != Qt::SolidPattern
+            && mBackgroundBrush.style()
+                != Qt::NoBrush) // solid fills were done a few lines above with QPixmap::fill
+            painter.fillRect(mViewport, mBackgroundBrush);
+        draw(&painter);
     }
-    if (mBackgroundBrush.style() != Qt::SolidPattern
-        && mBackgroundBrush.style()
-            != Qt::NoBrush) // solid fills were done a few lines above with QPixmap::fill
-        painter.fillRect(mViewport, mBackgroundBrush);
-    draw(&painter);
-    if (alive)
-        restoreViewportAfterExport(oldViewport);
     painter.end();
     return result;
 }
@@ -6530,17 +6538,13 @@ void QCustomPlot::toPainter(QCPPainter* painter, int width, int height)
 
     if (painter->isActive())
     {
-        syncViewportToWidgetSize();
-        QRect oldViewport = viewport();
-        setViewport(QRect(0, 0, newWidth, newHeight));
+        const ExportViewport exportViewport(this, newWidth, newHeight);
         painter->setMode(QCPPainter::pmNoCaching);
         if (mBackgroundBrush.style()
             != Qt::NoBrush) // unlike in toPixmap, we can't do QPixmap::fill for Qt::SolidPattern
                             // brush style, so we also draw solid fills with fillRect here
             painter->fillRect(mViewport, mBackgroundBrush);
         draw(painter);
-        if (alive)
-            restoreViewportAfterExport(oldViewport);
     }
     else
         qDebug() << Q_FUNC_INFO << "Passed painter is not active";

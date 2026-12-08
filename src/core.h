@@ -1026,6 +1026,20 @@ protected:
     void settleAlignment(QCPLayoutGrid* layout);
     void notifyAlignmentGroups();
     void relayoutAlignmentGroups();
+    // Lays the plot out at an export size for as long as the guard lives. The widget's viewport
+    // comes back when the guard ends, unless the plot was deleted meanwhile.
+    class ExportViewport
+    {
+    public:
+        ExportViewport(QCustomPlot* plot, int width, int height);
+        ~ExportViewport();
+        ExportViewport(const ExportViewport&) = delete;
+        ExportViewport& operator=(const ExportViewport&) = delete;
+
+    private:
+        QPointer<QCustomPlot> mPlot;
+        QRect mScreenViewport;
+    };
     void restoreViewportAfterExport(const QRect& screenViewport);
     void adoptWidgetViewport();
     void syncViewportToWidgetSize();
