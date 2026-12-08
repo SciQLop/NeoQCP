@@ -178,9 +178,11 @@ def test_dropped_inset_frees_without_crashing_gc(qapp):
     """An inset's wrapper must not point back at its rect: the cycle crashed gc at teardown."""
     env = make_env()
     inset = env.rect.addInset(QRectF(0.5, 0.03, 0.47, 0.47))
+    inset_ref = weakref.ref(inset)
     del inset
     del env
     gc.collect()
+    assert inset_ref() is None
 
 
 # The accessor each part kind answers with: once its C++ object is gone, the call raises RuntimeError.

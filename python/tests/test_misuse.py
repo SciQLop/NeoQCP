@@ -13,7 +13,7 @@ import warnings
 
 import pytest
 import shiboken6
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QRectF, QTimer
 from PySide6.QtTest import QTest
 
 import NeoQCP
@@ -312,3 +312,10 @@ def test_line_on_an_axis_of_another_plot_is_misuse_and_adds_nothing(qapp):
     message = _catch(lambda: rect.line([0.0, 1.0], [0.0, 1.0], keyAxis=foreign, valueAxis=rect.yAxis()))
     assert message is not None
     assert first.plottableCount() == 0
+
+
+def test_rejected_inset_is_misuse_and_gives_none(qapp):
+    plot = NeoQCP.QCustomPlot()
+    rect = plot.axisRect()
+    assert _catch(lambda: rect.addInset(QRectF(0.5, 0.5, 0.0, 0.3))) is not None
+    assert rect.addInset(QRectF(0.5, 0.5, 0.0, 0.3)) is None
