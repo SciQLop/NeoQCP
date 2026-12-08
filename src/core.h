@@ -920,6 +920,15 @@ protected:
     bool mRhiInitialized = false;
     QMap<QCPLayer*, QCPPlottableRhiLayer*> mPlottableRhiLayers;
     QMap<QCPLayer*, QCPScatterRhiLayer*> mScatterRhiLayers;
+    // Calls fn(layer, rhiLayer) for every plottable RHI layer, then for every scatter RHI layer.
+    template <typename Fn>
+    void forEachRhiLayer(Fn&& fn)
+    {
+        for (auto it = mPlottableRhiLayers.begin(); it != mPlottableRhiLayers.end(); ++it)
+            fn(it.key(), it.value());
+        for (auto it = mScatterRhiLayers.begin(); it != mScatterRhiLayers.end(); ++it)
+            fn(it.key(), it.value());
+    }
     QCPGridRhiLayer* mGridRhiLayer = nullptr;
     // axisRectsRaw() as gridLayerDraws() last read it, and the frame it read it in: one layout walk
     // per frame instead of one per axis draw.

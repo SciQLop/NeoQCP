@@ -3855,43 +3855,26 @@ void QCustomPlot::replot(QCustomPlot::RefreshPriority refreshPriority)
         ensureAtLeastOneBufferDirty();
         // draw all layered objects (grid, axes, plottables, items, legend,...) into their buffers:
         setupPaintBuffers();
-        for (auto it = mPlottableRhiLayers.begin(); it != mPlottableRhiLayers.end(); ++it)
-        {
-            QCPLayer* layer = it.key();
-            auto pb = layer->mPaintBuffer.toStrongRef();
-            if (!pb || !pb->contentDirty())
-                continue;
-            if (layer->canSkipRepaintForTranslation())
+        forEachRhiLayer(
+            [](QCPLayer* layer, auto* rhiLayer)
             {
-                // Paint buffer skipped (compositor shifts old texture).
-                // PRL geometry is unchanged — update per-draw offsets
-                // to match the current pixel offset.
-                QPointF offset = layer->pixelOffset();
-                it.value()->setAllOffsets(static_cast<float>(offset.x()),
-                                          static_cast<float>(offset.y()));
-            }
-            else
-            {
-                it.value()->clear();
-            }
-        }
-        for (auto it = mScatterRhiLayers.begin(); it != mScatterRhiLayers.end(); ++it)
-        {
-            QCPLayer* layer = it.key();
-            auto pb = layer->mPaintBuffer.toStrongRef();
-            if (!pb || !pb->contentDirty())
-                continue;
-            if (layer->canSkipRepaintForTranslation())
-            {
-                QPointF offset = layer->pixelOffset();
-                it.value()->setAllOffsets(static_cast<float>(offset.x()),
-                                          static_cast<float>(offset.y()));
-            }
-            else
-            {
-                it.value()->clear();
-            }
-        }
+                auto pb = layer->mPaintBuffer.toStrongRef();
+                if (!pb || !pb->contentDirty())
+                    return;
+                if (layer->canSkipRepaintForTranslation())
+                {
+                    // Paint buffer skipped (compositor shifts old texture).
+                    // PRL geometry is unchanged — update per-draw offsets
+                    // to match the current pixel offset.
+                    QPointF offset = layer->pixelOffset();
+                    rhiLayer->setAllOffsets(static_cast<float>(offset.x()),
+                                            static_cast<float>(offset.y()));
+                }
+                else
+                {
+                    rhiLayer->clear();
+                }
+            });
         // One frame for the layer paints below: an everyFrame() recording is rebuilt once for it, and
         // the queries made while painting it read what it built.
         mFrameEpoch = qcp::nextFrameEpoch();
@@ -4486,24 +4469,16 @@ void QCustomPlot::ensureCompositePipeline()
 */
 void QCustomPlot::refreshLayerTranslationOffsets()
 {
-    for (auto it = mPlottableRhiLayers.begin(); it != mPlottableRhiLayers.end(); ++it)
-    {
-        if (it.key()->canSkipRepaintForTranslation())
+    forEachRhiLayer(
+        [](QCPLayer* layer, auto* rhiLayer)
         {
-            const QPointF offset = it.key()->pixelOffset();
-            it.value()->setAllOffsets(static_cast<float>(offset.x()),
-                                      static_cast<float>(offset.y()));
-        }
-    }
-    for (auto it = mScatterRhiLayers.begin(); it != mScatterRhiLayers.end(); ++it)
-    {
-        if (it.key()->canSkipRepaintForTranslation())
-        {
-            const QPointF offset = it.key()->pixelOffset();
-            it.value()->setAllOffsets(static_cast<float>(offset.x()),
-                                      static_cast<float>(offset.y()));
-        }
-    }
+            if (layer->canSkipRepaintForTranslation())
+            {
+                const QPointF offset = layer->pixelOffset();
+                rhiLayer->setAllOffsets(static_cast<float>(offset.x()),
+                                        static_cast<float>(offset.y()));
+            }
+        });
 }
 
 void QCustomPlot::uploadLayerTextures(QRhiResourceUpdateBatch* updates, const QSize& outputSize)
@@ -4525,21 +4500,14 @@ void QCustomPlot::uploadLayerTextures(QRhiResourceUpdateBatch* updates, const QS
         }
     }
 
-    for (auto* prl : mPlottableRhiLayers)
-    {
-        if (!prl->ensurePipeline(renderTarget()->renderPassDescriptor(), sampleCount()))
-            continue;
-        prl->uploadResources(updates, outputSize, mBufferDevicePixelRatio,
-                              mRhi->isYUpInNDC());
-    }
-
-    for (auto* srl : mScatterRhiLayers)
-    {
-        if (!srl->ensurePipeline(renderTarget()->renderPassDescriptor(), sampleCount()))
-            continue;
-        srl->uploadResources(updates, outputSize, mBufferDevicePixelRatio,
-                              mRhi->isYUpInNDC());
-    }
+    forEachRhiLayer(
+        [this, updates, outputSize](QCPLayer*, auto* rhiLayer)
+        {
+            if (!rhiLayer->ensurePipeline(renderTarget()->renderPassDescriptor(), sampleCount()))
+                return;
+            rhiLayer->uploadResources(updates, outputSize, mBufferDevicePixelRatio,
+                                      mRhi->isYUpInNDC());
+        });
 
     if (!mCompositeUbo)
     {
