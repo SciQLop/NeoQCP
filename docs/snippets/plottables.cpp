@@ -34,19 +34,17 @@ DOC_SNIPPET(plottables_bars_grouped, 600, 360)
     const QStringList names { "2023", "2024", "2025" };
     const QList<QColor> colors { QColor(31, 119, 180), QColor(255, 127, 14), QColor(44, 160, 44) };
     auto group = customPlot->add<QCPBarsGroup>();
+    auto ax = customPlot->axisRect();
     for (int s = 0; s < values.size(); ++s)
     {
-        customPlot->add<QCPBars>()
-            .setData(keys, values[s])
-            .setWidth(0.25)
-            .setBarsGroup(group)
-            .setPen(Qt::NoPen)
-            .setBrush(colors[s])
-            .setName(names[s]);
+        ax->bar(keys, values[s], { .brush = colors[s],
+                                   .pen = QPen(Qt::NoPen),
+                                   .width = 0.25,
+                                   .name = names[s] })
+            .setBarsGroup(group);
     }
     auto ticker = QSharedPointer<QCPAxisTickerText>::create();
     ticker->setTicks(keys, { "Mon", "Tue", "Wed", "Thu", "Fri" });
-    auto ax = customPlot->axisRect();
     ax->xAxis().setTicker(ticker).setRange(0.4, 5.6);
     ax->yAxis().setRange(0, 17);
     customPlot->legend->setVisible(true);
@@ -57,24 +55,21 @@ DOC_SNIPPET(plottables_bars_stacked, 600, 360)
 {
     // [plottables_bars_stacked]
     const QVector<double> years { 2019, 2020, 2021, 2022, 2023, 2024 };
-    auto fossil = customPlot->add<QCPBars>()
-        .setData(years, { 62, 58, 57, 54, 50, 46 })
-        .setBrush(QColor(127, 127, 127))
-        .setPen(Qt::NoPen)
-        .setName("fossil");
-    auto nuclear = customPlot->add<QCPBars>()
-        .setData(years, { 18, 19, 18, 17, 18, 18 })
-        .setBrush(QColor(255, 127, 14))
-        .setPen(Qt::NoPen)
-        .setName("nuclear")
-        .moveAbove(fossil);
-    auto renewable = customPlot->add<QCPBars>()
-        .setData(years, { 20, 23, 25, 29, 32, 36 })
-        .setBrush(QColor(44, 160, 44))
-        .setPen(Qt::NoPen)
-        .setName("renewable")
-        .moveAbove(nuclear);
+    const QVector<double> fossilShare { 62, 58, 57, 54, 50, 46 };
+    const QVector<double> nuclearShare { 18, 19, 18, 17, 18, 18 };
+    const QVector<double> renewableShare { 20, 23, 25, 29, 32, 36 };
     auto ax = customPlot->axisRect();
+    auto fossil = ax->bar(years, fossilShare, { .brush = QColor(127, 127, 127),
+                                                .pen = QPen(Qt::NoPen),
+                                                .name = "fossil" });
+    auto nuclear = ax->bar(years, nuclearShare, { .brush = QColor(255, 127, 14),
+                                                  .pen = QPen(Qt::NoPen),
+                                                  .name = "nuclear" })
+                       .moveAbove(fossil);
+    auto renewable = ax->bar(years, renewableShare, { .brush = QColor(44, 160, 44),
+                                                      .pen = QPen(Qt::NoPen),
+                                                      .name = "renewable" })
+                         .moveAbove(nuclear);
     ax->xAxis().setRange(2018.4, 2024.6);
     ax->yAxis().setLabel("share (%)").setRange(0, 135);   // headroom for the legend
     customPlot->legend->setVisible(true);

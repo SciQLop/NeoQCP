@@ -81,14 +81,11 @@ DOC_SNIPPET(items_tracer_bracket, 600, 360)
     ax->xAxis().setRange(0, 20);
     ax->yAxis().setRange(-1.3, 1.9);
 
-    auto tracer = customPlot->add<QCPItemTracer>();
-    tracer->setGraph(graph);
-    tracer->setGraphKey(12.5);
-    tracer->setInterpolating(true);
-    tracer->setStyle(QCPItemTracer::tsCircle);
-    tracer->setPen(QPen(QColor(214, 39, 40), 2));
-    tracer->setBrush(Qt::white);
-    tracer->setSize(8);
+    auto tracer = ax->tracer(graph, 12.5, { .style = QCPItemTracer::tsCircle,
+                                            .size = 8,
+                                            .pen = QPen(QColor(214, 39, 40), 2),
+                                            .brush = Qt::white })
+                      .setInterpolating(true);
     auto value = customPlot->add<QCPItemText>();
     value->position->setParentAnchor(tracer->position);
     value->position->setCoords(10, -6); // 10 px right, 6 px up
@@ -133,11 +130,8 @@ DOC_SNIPPET(items_shapes, 600, 360)
     outlier->bottomRight->setCoords(x[45] + 0.4, y[45] - 0.7);
     outlier->setPen(QPen(QColor(255, 127, 14), 2));
 
-    auto region = customPlot->add<QCPItemRect>();
-    region->topLeft->setCoords(1, 4);
-    region->bottomRight->setCoords(3, 0);
-    region->setPen(QPen(QColor(44, 160, 44)));
-    region->setBrush(QColor(44, 160, 44, 40));
+    ax->rect(QCP::Data { 1, 4 }, QCP::Data { 3, 0 },
+             { .pen = QPen(QColor(44, 160, 44)), .brush = QColor(44, 160, 44, 40) });
     // [/items_shapes]
 }
 
@@ -190,10 +184,7 @@ DOC_SNIPPET(items_positions, 600, 380)
     ax->xAxis().setLabel("time (s)").setRange(0, 10);
     ax->yAxis().setRange(-1.5, 1.5);
 
-    auto event = customPlot->add<QCPItemStraightLine>();
-    event->point1->setCoords(6, 0);
-    event->point2->setCoords(6, 1);
-    event->setPen(QPen(QColor(214, 39, 40), 1.5));
+    ax->axvline(6, { .pen = QPen(QColor(214, 39, 40), 1.5) });
     auto eventLabel = customPlot->add<QCPItemText>();
     eventLabel->position->setTypeX(QCPItemPosition::ptPlotCoords);
     eventLabel->position->setTypeY(QCPItemPosition::ptAxisRectRatio);
