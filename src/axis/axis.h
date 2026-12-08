@@ -717,6 +717,8 @@ protected:
                                      QSize* tickLabelsSize);
 
 private:
+    void invalidateLabelCacheIfStale();
+    [[nodiscard]] QPoint axisOrigin() const;
     [[nodiscard]] QPointF paintCorrection() const;
     QLineF drawBaseline(QCPPainter* painter, const QPoint& origin);
     void drawTicks(QCPPainter* painter, const QPoint& origin,

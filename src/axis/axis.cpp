@@ -2532,30 +2532,8 @@ QCPAxisPainterPrivate::~QCPAxisPainterPrivate() { }
 */
 void QCPAxisPainterPrivate::draw(QCPPainter* painter)
 {
-    QByteArray newHash = generateLabelParameterHash();
-    if (newHash != mLabelParameterHash)
-    {
-        mLabelCache.clear();
-        mLabelParameterHash = newHash;
-    }
-
-    QPoint origin;
-    switch (type)
-    {
-        case QCPAxis::atLeft:
-            origin = axisRect.bottomLeft() + QPoint(-offset, 0);
-            break;
-        case QCPAxis::atRight:
-            origin = axisRect.bottomRight() + QPoint(+offset, 0);
-            break;
-        case QCPAxis::atTop:
-            origin = axisRect.topLeft() + QPoint(0, -offset);
-            break;
-        case QCPAxis::atBottom:
-            origin = axisRect.bottomLeft() + QPoint(0, +offset);
-            break;
-    }
-
+    invalidateLabelCacheIfStale();
+    const QPoint origin = axisOrigin();
     int margin = 0;
     const QLineF baseLine = drawBaseline(painter, origin);
     if (!skipTickDrawing)
@@ -2570,6 +2548,40 @@ void QCPAxisPainterPrivate::draw(QCPPainter* painter)
     margin = drawTickLabels(painter, margin, tickLabelsSize);
     const QSize labelSize = drawAxisLabel(painter, origin, margin);
     updateSelectionBoxes(origin, tickLabelsSize, labelSize);
+}
+
+/*! \internal
+
+  Clears the label cache when the parameters it was built with have changed.
+*/
+void QCPAxisPainterPrivate::invalidateLabelCacheIfStale()
+{
+    QByteArray newHash = generateLabelParameterHash();
+    if (newHash != mLabelParameterHash)
+    {
+        mLabelCache.clear();
+        mLabelParameterHash = newHash;
+    }
+}
+
+/*! \internal
+
+  Returns the point the axis baseline starts from, on the axis rect edge plus the offset.
+*/
+QPoint QCPAxisPainterPrivate::axisOrigin() const
+{
+    switch (type)
+    {
+        case QCPAxis::atLeft:
+            return axisRect.bottomLeft() + QPoint(-offset, 0);
+        case QCPAxis::atRight:
+            return axisRect.bottomRight() + QPoint(+offset, 0);
+        case QCPAxis::atTop:
+            return axisRect.topLeft() + QPoint(0, -offset);
+        case QCPAxis::atBottom:
+            return axisRect.bottomLeft() + QPoint(0, +offset);
+    }
+    return {};
 }
 
 /*! \internal
