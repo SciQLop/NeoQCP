@@ -555,7 +555,6 @@ void TestItemPosition::nanCoordsGiveZeroPixel()
     mPlot->xAxis->setRange(0, 10);
     mPlot->yAxis->setRange(0, 10);
     QCPItemText* item = mPlot->add<QCPItemText>();
-    item->position->setType(QCPItemPosition::ptPlotCoords);
     if (path == 0 || path == 3)
     {
         item->position->setAxes(QCPHandle<QCPAxis>(mPlot->xAxis), QCPHandle<QCPAxis>(mPlot->yAxis));
@@ -576,6 +575,8 @@ void TestItemPosition::nanCoordsGiveZeroPixel()
         anchorItem->position->setCoords(100, 50);
         item->position->setParentAnchor(anchorItem->position);
     }
+    // Typed last: attaching a parent anchor can reset the type.
+    item->position->setType(QCPItemPosition::ptPlotCoords);
     if (path == 3)
         item->position->setTypeY(QCPItemPosition::ptAxisRectRatio);
     item->position->setCoords(qQNaN(), path == 3 ? 0.5 : qQNaN());
@@ -583,9 +584,10 @@ void TestItemPosition::nanCoordsGiveZeroPixel()
     const QPointF pixel = item->position->pixelPosition();
     if (path == 3)
     {
-        // Only the NaN key is clamped: the ratio value still lands on its axis-rect line.
+        // Only the NaN key is clamped: the ratio value still lands on the axis rect's centre line.
+        const QRectF areaRect(mPlot->axisRect()->rect());
         QCOMPARE(pixel.x(), 0.0);
-        QVERIFY(!qIsNaN(pixel.y()));
+        QCOMPARE(pixel.y(), areaRect.top() + 0.5 * areaRect.height());
         return;
     }
     QCOMPARE(pixel, QPointF(0, 0));
