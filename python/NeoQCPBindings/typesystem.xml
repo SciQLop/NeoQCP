@@ -37,6 +37,9 @@
                 installPartConverter&lt;QCPGraph&gt;("QCPGraph", Shiboken::SbkType&lt;QCPGraph&gt;());
                 installPartConverter&lt;QCPLine&gt;("QCPLine", Shiboken::SbkType&lt;QCPLine&gt;());
                 installPartConverter&lt;QCPColorMapped&gt;("QCPColorMapped", Shiboken::SbkType&lt;QCPColorMapped&gt;());
+                // The click signals name the enum QCPAxis::SelectablePart. Shiboken cannot declare an enum
+                // that QCPAxis inherits, so PySide finds the argument type only through this name.
+                Shiboken::Conversions::registerConverterName(Shiboken::Enum::getConverter(reinterpret_cast&lt;SbkEnumType *&gt;(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxisBase_SelectablePart_IDX]))), "QCPAxis::SelectablePart");
         </inject-code>
     </add-function>
     <!-- PySide6's own typesystems: their classes are known (parseable, castable) but

@@ -9,7 +9,8 @@ import textwrap
 
 import pytest
 import shiboken6
-from PySide6.QtCore import QCoreApplication, QEvent
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt
+from PySide6.QtTest import QTest
 
 import NeoQCP
 
@@ -144,18 +145,12 @@ CLICK_SCRIPT = textwrap.dedent("""
 """)
 
 
-# axisClick's QCPAxis::SelectablePart argument cannot be converted to Python, so the signal never
-# reaches the slot. Separate bug, see the findings file. Strict: flips to a failure once fixed.
-AXIS_SIGNAL_XFAIL = pytest.mark.xfail(
-    strict=True, reason="axisClick SelectablePart argument does not convert to Python (separate bug)")
-
-
 @pytest.mark.parametrize(
     "case, mode, expected",
     [
         ("plottable", "remove", "RAISED"),
         ("plottable", "delete", "RAISED"),
-        pytest.param("axis", "delete", "RAISED", marks=AXIS_SIGNAL_XFAIL),
+        ("axis", "delete", "RAISED"),
     ],
 )
 def test_a_part_from_a_cpp_click_follows_its_plot(case, mode, expected):
@@ -166,6 +161,23 @@ def test_a_part_from_a_cpp_click_follows_its_plot(case, mode, expected):
     )
     assert result.returncode == 0, (result.returncode, result.stdout, result.stderr[-500:])
     assert f"RESULT {expected}" in result.stdout, result.stdout
+
+
+def test_axis_click_hands_back_the_rects_own_axis(qapp):
+    plot = NeoQCP.QCustomPlot()
+    plot.resize(400, 300)
+    plot.show()
+    QTest.qWaitForWindowExposed(plot)
+    rect = plot.axisRect()
+    rect.xAxis().setRange(0, 10)
+    rect.yAxis().setRange(-1, 1)
+    rect.line([0.0, 10.0], [0.0, 0.0])
+    plot.replot()
+    clicked = []
+    plot.axisClick.connect(lambda axis, part, event: clicked.append(axis))
+    below_x_axis = QPoint(round(rect.xAxis().coordToPixel(5.0)), rect.bottom() + 4)
+    QTest.mouseClick(plot, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, below_x_axis)
+    assert clicked and clicked[0] is rect.xAxis()
 
 
 # A click part held by the caller, with the plot's only other reference dropped. Nothing else holds
