@@ -148,6 +148,9 @@
     <rejection class="QCustomPlot" function-name="axisRectsRaw"/>
     <rejection class="QCustomPlot" field-name="mViewport"/>
     <rejection class="QCustomPlot" function-name="axisRectAtRaw"/>
+    <rejection class="QCustomPlot" function-name="plotLayoutRaw"/>
+    <rejection class="QCustomPlot" function-name="areasRaw"/>
+    <rejection class="QCustomPlot" function-name="areaAtRaw"/>
     <rejection class="QCustomPlot" function-name="layoutElementAtRaw"/>
     <rejection class="QCustomPlot" field-name="mAlignmentUnsettled"/>
     <rejection class="QCustomPlot" field-name="mAntialiasedElements"/>

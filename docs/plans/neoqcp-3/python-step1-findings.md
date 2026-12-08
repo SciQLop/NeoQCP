@@ -518,7 +518,11 @@ Task 2 of the step-2 plan: the bound surface is the public API. Removals in `typ
 - Kept, not removed: `legendComponents` is bound (it returns `QVector<int>`; the `QList<int>` crash no longer
   reproduces, and the call returns `[0]`).
 - Not changed: the `layer` Q_PROPERTY WRITE `setLayerRaw` (`layer.h:329`). No public setter takes a `QCPLayer*`
-  (`setLayer` takes a handle or a name), so there is nothing to point it at. Its name is no longer visible from Python
-  (rejected), and `layer.visible` still works.
+  (`setLayer` takes a handle or a name), so there is nothing to point it at. Under true_property (test_surface.py,
+  observed): `graph.layer` reads a QCPLayer and has no setter (AttributeError); `plot.currentLayer` reads a
+  QCPLayer and has no setter; `plot.theme` and `plot.selectionRect` have no getter (AttributeError: their getters
+  return handles to unbound types), but writing None to either resets it and returns ok. No crash in any case.
+- Latent: `QCustomPlot::plotLayoutRaw`, `areasRaw` and `areaAtRaw` are rejected now, so binding QCPArea later
+  cannot expose them. Their names are not in any test yet, because they are not visible today.
 - Not removed by hand: shiboken has no option that drops protected members wholesale (`--avoid-protected-hack`
   only changes how wrappers reach them), so each member is listed.
