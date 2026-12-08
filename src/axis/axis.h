@@ -558,6 +558,17 @@ private:
     Q_DISABLE_COPY_MOVE(QCPAxis)
     double linkedCoordToPixel(double value) const;
     double linkedPixelToCoord(double value) const;
+    //! Where the value range sits on the axis: the pixel of its lower end and the step to its upper.
+    struct PixelSpan
+    {
+        double origin;
+        double extent;
+    };
+    [[nodiscard]] PixelSpan pixelSpan() const;
+    [[nodiscard]] double scaleFractionOf(double value) const;
+    [[nodiscard]] double valueAtScaleFraction(double fraction) const;
+    [[nodiscard]] bool isOffLogScale(double value) const;
+    [[nodiscard]] double offLogScalePixel() const;
 
     //! The rect this axis draws in raw, for the per-object and per-frame paths (K8). Defined in axis.cpp.
     [[nodiscard]] QCPAxisRect* axisRectRaw() const;

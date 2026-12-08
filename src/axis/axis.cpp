@@ -1714,6 +1714,15 @@ bool QCPAxis::ownDataRange(bool onlyVisiblePlottables, QCP::SignDomain signDomai
     return haveRange;
 }
 
+namespace
+{
+//! The fraction mirrored when the range is reversed: a fraction is its own inverse.
+double flipIf(bool flip, double fraction)
+{
+    return flip ? 1.0 - fraction : fraction;
+}
+} // namespace
+
 /*!
   Transforms \a value, in pixel coordinates of the QCustomPlot widget, to axis coordinates.
 */
@@ -1721,77 +1730,8 @@ double QCPAxis::pixelToCoord(double value) const
 {
     if (mLinked) [[unlikely]]
         return linkedPixelToCoord(value);
-    // Read straight from the base's area pointer, and take the rect apart inside the branch that
-    // needs it: this runs per point, and the accessors cost more than the arithmetic they feed.
-    const QRect area = static_cast<const QCPAxisRect*>(mArea)->rect();
-    if (orientation() == Qt::Horizontal)
-    {
-        const int left = area.left();
-        const int width = area.width();
-        if (mScaleKind == QCPScale::Kind::Linear)
-        {
-            if (!mRangeReversed)
-                return (value - left) / width * mRange.size()
-                    + mRange.lower;
-            else
-                return -(value - left) / width * mRange.size()
-                    + mRange.upper;
-        }
-        else if (mScaleKind == QCPScale::Kind::Log)
-        {
-            if (!mRangeReversed)
-                return qPow(mRange.upper / mRange.lower,
-                            (value - left) / width)
-                    * mRange.lower;
-            else
-                return qPow(mRange.upper / mRange.lower,
-                            (left - value) / width)
-                    * mRange.upper;
-        }
-        else // symlog: the band and both log halves are one straight line in scale space
-        {
-            const double lower = scaledEnds().lower;
-            const double upper = scaledEnds().upper;
-            if (!mRangeReversed)
-                return mScale.fromScale(lower + (value - left) / width * (upper - lower));
-            else
-                return mScale.fromScale(upper - (value - left) / width * (upper - lower));
-        }
-    }
-    else // orientation() == Qt::Vertical
-    {
-        const int bottom = area.bottom();
-        const int height = area.height();
-        if (mScaleKind == QCPScale::Kind::Linear)
-        {
-            if (!mRangeReversed)
-                return (bottom - value) / height * mRange.size()
-                    + mRange.lower;
-            else
-                return -(bottom - value) / height * mRange.size()
-                    + mRange.upper;
-        }
-        else if (mScaleKind == QCPScale::Kind::Log)
-        {
-            if (!mRangeReversed)
-                return qPow(mRange.upper / mRange.lower,
-                            (bottom - value) / height)
-                    * mRange.lower;
-            else
-                return qPow(mRange.upper / mRange.lower,
-                            (value - bottom) / height)
-                    * mRange.upper;
-        }
-        else // symlog: the band and both log halves are one straight line in scale space
-        {
-            const double lower = scaledEnds().lower;
-            const double upper = scaledEnds().upper;
-            if (!mRangeReversed)
-                return mScale.fromScale(lower + (bottom - value) / height * (upper - lower));
-            else
-                return mScale.fromScale(upper - (bottom - value) / height * (upper - lower));
-        }
-    }
+    const PixelSpan span = pixelSpan();
+    return valueAtScaleFraction(flipIf(mRangeReversed, (value - span.origin) / span.extent));
 }
 
 /*!
@@ -1801,95 +1741,70 @@ double QCPAxis::coordToPixel(double value) const
 {
     if (mLinked) [[unlikely]]
         return linkedCoordToPixel(value);
-    // Read straight from the base's area pointer, and take the rect apart inside the branch that
-    // needs it: this runs per point, and the accessors cost more than the arithmetic they feed.
+    if (isOffLogScale(value))
+        return offLogScalePixel();
+    const PixelSpan span = pixelSpan();
+    return span.origin + flipIf(mRangeReversed, scaleFractionOf(value)) * span.extent;
+}
+
+/*!
+  The pixel of the lower end of the axis, and the pixel step from there to the upper end. A
+  horizontal axis runs right, a vertical one runs up.
+*/
+QCPAxis::PixelSpan QCPAxis::pixelSpan() const
+{
+    // Read straight from the base's area pointer: this runs per point, and the accessors cost more
+    // than the arithmetic they feed.
     const QRect area = static_cast<const QCPAxisRect*>(mArea)->rect();
-    if (orientation() == Qt::Horizontal)
-    {
-        const int left = area.left();
-        const int width = area.width();
-        if (mScaleKind == QCPScale::Kind::Linear)
-        {
-            if (!mRangeReversed)
-                return (value - mRange.lower) / mRange.size() * width
-                    + left;
-            else
-                return (mRange.upper - value) / mRange.size() * width
-                    + left;
-        }
-        else if (mScaleKind == QCPScale::Kind::Log)
-        {
-            if (value >= 0.0 && mRange.upper < 0.0) // invalid value for logarithmic scale, just
-                                                    // draw it outside visible range
-                return !mRangeReversed ? area.right() + 200 : left - 200;
-            else if (value <= 0.0 && mRange.upper >= 0.0) // invalid value for logarithmic scale,
-                                                          // just draw it outside visible range
-                return !mRangeReversed ? left - 200 : area.right() + 200;
-            else
-            {
-                if (!mRangeReversed)
-                    return qLn(value / mRange.lower) / qLn(mRange.upper / mRange.lower)
-                        * width
-                        + left;
-                else
-                    return qLn(mRange.upper / value) / qLn(mRange.upper / mRange.lower)
-                        * width
-                        + left;
-            }
-        }
-        else // symlog: every value has a place, the band included
-        {
-            const double lower = scaledEnds().lower;
-            const double upper = scaledEnds().upper;
-            if (!mRangeReversed)
-                return left + (mScale.toScale(value) - lower) / (upper - lower) * width;
-            else
-                return left + (upper - mScale.toScale(value)) / (upper - lower) * width;
-        }
-    }
-    else // orientation() == Qt::Vertical
-    {
-        const int bottom = area.bottom();
-        const int height = area.height();
-        if (mScaleKind == QCPScale::Kind::Linear)
-        {
-            if (!mRangeReversed)
-                return bottom
-                    - (value - mRange.lower) / mRange.size() * height;
-            else
-                return bottom
-                    - (mRange.upper - value) / mRange.size() * height;
-        }
-        else if (mScaleKind == QCPScale::Kind::Log)
-        {
-            if (value >= 0.0 && mRange.upper < 0.0) // invalid value for logarithmic scale, just
-                                                    // draw it outside visible range
-                return !mRangeReversed ? area.top() - 200 : bottom + 200;
-            else if (value <= 0.0 && mRange.upper >= 0.0) // invalid value for logarithmic scale,
-                                                          // just draw it outside visible range
-                return !mRangeReversed ? bottom + 200 : area.top() - 200;
-            else
-            {
-                if (!mRangeReversed)
-                    return bottom
-                        - qLn(value / mRange.lower) / qLn(mRange.upper / mRange.lower)
-                        * height;
-                else
-                    return bottom
-                        - qLn(mRange.upper / value) / qLn(mRange.upper / mRange.lower)
-                        * height;
-            }
-        }
-        else // symlog: every value has a place, the band included
-        {
-            const double lower = scaledEnds().lower;
-            const double upper = scaledEnds().upper;
-            if (!mRangeReversed)
-                return bottom - (mScale.toScale(value) - lower) / (upper - lower) * height;
-            else
-                return bottom - (upper - mScale.toScale(value)) / (upper - lower) * height;
-        }
-    }
+    const double origin = orientation() == Qt::Horizontal ? area.left() : area.bottom();
+    const double extent = orientation() == Qt::Horizontal ? area.width() : -area.height();
+    return {origin, extent};
+}
+
+//! Where \a value sits in the range: 0 at the lower end, 1 at the upper, before any reversal.
+double QCPAxis::scaleFractionOf(double value) const
+{
+    if (mScaleKind == QCPScale::Kind::Linear)
+        return (value - mRange.lower) / mRange.size();
+    if (mScaleKind == QCPScale::Kind::Log)
+        return qLn(value / mRange.lower) / qLn(mRange.upper / mRange.lower);
+    const ScaledEnds& ends = scaledEnds();
+    return (mScale.toScale(value) - ends.lower) / (ends.upper - ends.lower);
+}
+
+//! The value at \a fraction of the range, the inverse of scaleFractionOf.
+double QCPAxis::valueAtScaleFraction(double fraction) const
+{
+    if (mScaleKind == QCPScale::Kind::Linear)
+        return mRange.lower + fraction * mRange.size();
+    if (mScaleKind == QCPScale::Kind::Log)
+        return qPow(mRange.upper / mRange.lower, fraction) * mRange.lower;
+    const ScaledEnds& ends = scaledEnds();
+    return mScale.fromScale(ends.lower + fraction * (ends.upper - ends.lower));
+}
+
+//! A log value on the far side of zero from its range has no place on the axis.
+bool QCPAxis::isOffLogScale(double value) const
+{
+    return mScaleKind == QCPScale::Kind::Log
+        && ((value >= 0.0 && mRange.upper < 0.0) || (value <= 0.0 && mRange.upper >= 0.0));
+}
+
+/*!
+  The pixel of an off-scale log value: 200 px past the rect edge on the value's side. A negative
+  range lies beyond its upper end, a positive range beyond its lower end, so zero is placed by the
+  range, not by its own sign.
+*/
+double QCPAxis::offLogScalePixel() const
+{
+    const QRect area = static_cast<const QCPAxisRect*>(mArea)->rect();
+    const bool horizontal = orientation() == Qt::Horizontal;
+    const bool beyondUpper = mRange.upper < 0.0;
+    const bool highPixels = beyondUpper != mRangeReversed; // right or top side of the rect
+    const double edge = horizontal ? (highPixels ? area.right() : area.left())
+                                   : (highPixels ? area.top() : area.bottom());
+    const double outward = (horizontal ? 1.0 : -1.0) * (highPixels ? 1.0 : -1.0);
+    return edge + 200.0 * outward;
 }
 
 /*!
