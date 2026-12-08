@@ -2,6 +2,10 @@
 deleted, raises RuntimeError from Python; a refused range warns and keeps the old range."""
 
 import gc
+import os
+import subprocess
+import sys
+import textwrap
 
 import pytest
 import shiboken6
@@ -80,3 +84,52 @@ def test_a_new_rect_at_a_freed_address_is_usable(qapp):
     del lower
     gc.collect()
     assert rect.xAxis() is not None
+
+
+# A plottable that reaches Python only as a plottableClick argument, fired by a real mouse click
+# from C++. The script runs in a subprocess: a use-after-free there crashes the child, not pytest.
+CLICKED_THEN_REMOVED = textwrap.dedent("""
+    import gc, sys
+    from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    import NeoQCP
+
+    app = QApplication([])
+    plot = NeoQCP.QCustomPlot()
+    plot.resize(400, 300)
+    plot.show()
+    QTest.qWaitForWindowExposed(plot)
+    rect = plot.axisRect()
+    x, y = rect.xAxis(), rect.yAxis()
+    x.setRange(0, 10)
+    y.setRange(-1, 1)
+    rect.line([0.0, 10.0], [0.0, 0.0])
+    plot.replot()
+    stored = []
+    plot.plottableClick.connect(lambda part, index, event: stored.append(part))
+    pixel = QPoint(round(x.coordToPixel(5.0)), round(y.coordToPixel(0.0)))
+    QTest.mouseClick(plot, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pixel)
+    if len(stored) != 1:
+        sys.exit("NO_CLICK")
+    gc.collect()
+    plot.removePlottable(0)
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    try:
+        stored[0].name()
+    except RuntimeError:
+        print("RAISED")
+        sys.exit(0)
+    print("NO_ERROR")
+    sys.exit(3)
+""")
+
+
+def test_a_part_from_a_cpp_click_is_invalidated_when_removed(qapp):
+    result = subprocess.run(
+        [sys.executable, "-c", CLICKED_THEN_REMOVED],
+        capture_output=True, text=True, timeout=120,
+        env={**os.environ, "QT_QPA_PLATFORM": "offscreen"},
+    )
+    assert result.returncode == 0, (result.returncode, result.stdout, result.stderr[-500:])
+    assert "RAISED" in result.stdout

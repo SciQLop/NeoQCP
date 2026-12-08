@@ -586,3 +586,47 @@ Deviations from the brief:
   regression check.
 
 Result: `pytest python/tests` on Coder, 83 passed (78 before, plus the 5 new tests).
+
+### Fix round 1 (review of the first pass)
+
+Contract: every bound method that returns a part, a handle of one, or a list of parts gives the
+owned Python object. The plot stays alive while the object is held. The object is invalid once its
+plot is freed. `python/tests/test_part_returns.py` walks the bound signatures to enforce this.
+
+What changed from the first pass:
+- The per-function rules for `firstAxisRect`, `createAxisRect` and `axisRectOf` are the same rule
+  as before, now all calling `neoqcpPartToPython`. The `addLayer` handle rule is unchanged.
+- `layerableAt` (single pointer) and `layerableListAt` (list, via `neoqcpPartListToPython`) now
+  have rules. Before this, neither was kept alive: a stored element raised no RuntimeError after
+  its plot was freed.
+- Removed from the binding, because no owned object can be shown for them:
+  `selectedAxes()` (empty unless an axis is selected; selection is not bound),
+  `linkSource()` (null unless linked; linking is not bound),
+  `doLinkSource()` and `doMoveTarget()` (protected link hooks, no Python use).
+- `selectTest` and `layerableAt` have signatures that `get_signature` cannot parse (bare `QVariant*`).
+  The inventory test lists them as unreadable. `layerableAt` is covered by a direct test.
+- Still not converted: the `axisRect`, `xAxis`, `yAxis`, `line`, `layer` and `parentPlot` add-functions.
+  They already own their object. A rule would only change the signature name.
+
+Known gap, not fixed:
+- A part that reaches Python only as a signal argument (for example `plottableClick`, emitted from
+  C++) gets a wrapper with no plot keep-alive. The destroyed hook is not attached either. PySide's
+  QObject tracking does invalidate it when the part is removed. A probe showed the stored wrapper
+  stays valid after its plot is dropped, so it is not kept alive.
+- A shiboken-side hook is the only fix. `setCppPointerToPythonFunction` would recurse through
+  `pointerToPython`, and shiboken 6.12 refuses conversion rules on `<object-type>`. So the hook
+  cannot be placed once per type in the typesystem.
+- The C++ click test (`test_a_part_from_a_cpp_click_is_invalidated_when_removed`) passes on the
+  first-pass code too. It pins the invalidation behaviour, so it is not a red test.
+
+Tests added or changed in this round:
+- `test_lifetime.py`: `test_a_part_from_a_cpp_click_is_invalidated_when_removed` runs a subprocess
+  that clicks a plot with `QTest.mouseClick`, stores the part from the `plottableClick` slot,
+  removes the part, runs deferred deletes, and expects RuntimeError.
+- `test_part_returns.py`: the inventory test and one parametrised test per covered method.
+  Each checks the owned object, that it is valid until its plot is freed, and RuntimeError after.
+- `test_handles.py`: removed `test_destroyed_hook_finds_every_wrapper_at_an_address`, which checked
+  nothing new (shiboken keeps one wrapper per address). Removed the stray blank line.
+- `glue.h`: a `simplify:` comment on the watched set (GUI-thread only; upgrade path is a mutex).
+
+Result: `pytest python/tests` on Coder, 109 passed, exit 0.

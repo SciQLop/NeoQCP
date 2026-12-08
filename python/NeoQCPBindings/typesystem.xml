@@ -309,6 +309,9 @@
     </object-type>
     <object-type name="QCPLayoutElement" parent-management="yes" force-abstract="yes"/>
     <object-type name="QCPAxisBase" parent-management="yes" force-abstract="yes">
+        <!-- Protected link hooks that return axis pointers: no Python use, so not bound. -->
+        <modify-function signature="doLinkSource()const" remove="all"/>
+        <modify-function signature="doMoveTarget()const" remove="all"/>
         <enum-type name="SelectablePart" flags="SelectableParts"/>
         <!-- draw/applyDefaultAntialiasingHint are pure virtuals inherited from QCPLayerable,
              re-declared as pure in axis-base.h (meaning-neutral) so the removals below match
@@ -382,6 +385,22 @@
                 </conversion-rule>
             </modify-argument>
         </modify-function>
+        <modify-function signature="layerableAt(const QPointF&amp;,bool,QVariant*)const">
+            <modify-argument index="return">
+                <conversion-rule>
+                    <native-to-target>return neoqcpPartToPython(Shiboken::SbkType&lt;QCPLayerable&gt;(), Shiboken::SbkType&lt;QCustomPlot&gt;(), %0);</native-to-target>
+                </conversion-rule>
+            </modify-argument>
+        </modify-function>
+        <modify-function signature="layerableListAt(const QPointF&amp;,bool,QList&lt;QVariant&gt;*)const">
+            <modify-argument index="return">
+                <conversion-rule>
+                    <native-to-target>return neoqcpPartListToPython(Shiboken::SbkType&lt;QCPLayerable&gt;(), Shiboken::SbkType&lt;QCustomPlot&gt;(), %0);</native-to-target>
+                </conversion-rule>
+            </modify-argument>
+        </modify-function>
+        <!-- Empty unless an axis is selected, and selection is not bound, so no owned object can be shown. -->
+        <modify-function signature="selectedAxes()const" remove="all"/>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
         <modify-function signature="drawBackground(QCPPainter*)" remove="all"/>
         <modify-function signature="toPainter(QCPPainter*,int,int)" remove="all"/>
@@ -517,6 +536,11 @@ static bool neoqcpNumbersFrom(PyObject *sequence, QList&lt;double&gt; &amp;out, 
     </object-type>
 
     <object-type name="QCPAxis" parent-management="yes">
+        <!-- Null unless the axis is linked, and linking is not bound, so no owned object can be shown. -->
+        <modify-function signature="linkSource()const" remove="all"/>
+        <!-- Protected link hooks that return axis pointers: no Python use, so not bound. -->
+        <modify-function signature="doLinkSource()const" remove="all"/>
+        <modify-function signature="doMoveTarget()const" remove="all"/>
         <enum-type name="AxisType" flags="AxisTypes"/>
         <modify-function signature="QCPAxis(QCPAxisRect*,QCPAxis::AxisType)" remove="all"/>
         <enum-type name="LabelSide"/>

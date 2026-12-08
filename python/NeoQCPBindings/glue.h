@@ -5,11 +5,14 @@
 #define NEOQCP_BINDINGS_GLUE_H
 
 #include <shiboken.h>
+#include <QList>
 #include <QObject>
 #include <unordered_set>
 
 // The objects whose destruction hook is connected, one entry each. Kept beside the object, not in
 // its properties, so the QObject's dynamic property list stays what the user put there.
+// simplify: a plain set, touched only on the GUI thread (parts are GUI-thread objects). If parts are ever
+// destroyed off the GUI thread, guard it with a mutex and take the lock in the destroyed hook too.
 inline std::unordered_set<const QObject *> &watchedObjects()
 {
     static std::unordered_set<const QObject *> watched;
@@ -71,6 +74,24 @@ PyObject *neoqcpPartToPython(PyTypeObject *partType, PyTypeObject *plotType, Par
     PyObject *wrapper = neoqcpOwnedToPython(partType, part, owner);
     Py_XDECREF(owner);
     return wrapper;
+}
+
+// A list of parts, element by element: each one is kept alive and hooked like a single return.
+template <typename Part>
+PyObject *neoqcpPartListToPython(PyTypeObject *partType, PyTypeObject *plotType, const QList<Part *> &parts)
+{
+    PyObject *list = PyList_New(parts.size());
+    if (!list)
+        return nullptr;
+    for (qsizetype i = 0; i < parts.size(); ++i) {
+        PyObject *item = neoqcpPartToPython(partType, plotType, parts[i]);
+        if (!item) {
+            Py_DECREF(list);
+            return nullptr;
+        }
+        PyList_SetItem(list, i, item);
+    }
+    return list;
 }
 
 // A part handle as its object (a handle names nothing once its part is gone: None).

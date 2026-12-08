@@ -99,22 +99,6 @@ def test_signal_part_argument_after_removal_raises(qapp):
         stored[0].name()
 
 
-def test_destroyed_hook_finds_every_wrapper_at_an_address(qapp):
-    # A wrapper kept by the user outlives its object's address, so a second wrapper can
-    # be made at the same address. The destruction hook must invalidate both.
-    old_plot = NeoQCP.QCustomPlot()
-    old_rect = old_plot.axisRect()
-    shiboken6.delete(old_plot)
-    new_plot = NeoQCP.QCustomPlot()
-    new_rect = new_plot.axisRect()
-    shiboken6.delete(new_plot)
-    with pytest.raises(RuntimeError):
-        new_rect.xAxis()
-    with pytest.raises(RuntimeError):
-        old_rect.xAxis()
-
-
-
 def test_raw_part_return_keeps_plot_alive_and_is_invalidated(qapp):
     plot = NeoQCP.QCustomPlot()
     rect = plot.firstAxisRect()
