@@ -596,4 +596,28 @@ inline QCPColorMap2* colorMapInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y
     return map.get();
 }
 
+
+// The value of a Python object as a position, when its type is \a typeName (a value type of the typesystem).
+template <typename Point>
+bool pointFromPython(const char* typeName, PyObject* object, QCP::Position& position)
+{
+    SbkConverter* converter = Shiboken::Conversions::getConverter(typeName);
+    if (!converter || !Shiboken::Conversions::isPythonToCppConvertible(converter, object))
+        return false;
+    Point point;
+    Shiboken::Conversions::pythonToCppCopy(converter, object, &point);
+    position = point;
+    return true;
+}
+
+// The position a QCP.Data or a QCP.AxisRatio names. Another object is a TypeError, and false is returned.
+inline bool positionFromPython(PyObject* object, QCP::Position& position)
+{
+    if (pointFromPython<QCP::Data>("QCP::Data", object, position)
+        || pointFromPython<QCP::AxisRatio>("QCP::AxisRatio", object, position))
+        return true;
+    PyErr_SetString(PyExc_TypeError, "a position must be a QCP.Data or a QCP.AxisRatio");
+    return false;
+}
+
 #endif

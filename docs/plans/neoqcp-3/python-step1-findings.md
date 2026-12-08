@@ -766,3 +766,27 @@ Task 10 (`inset-zoom` twin). Bound for the twin and its tests:
 - `colorMap` takes the 2-D `z` already (Task 9). The twin passes `image.T`, x-major.
 - `test_part_returns` covers `addInset`. `test_dropped_inset_frees_without_crashing_gc` is the reproducer for
   the teardown crash.
+
+Task 11 (`annotations` twin). Bound for the twin and its tests:
+- `QCP::Data`, `QCP::AxisRatio`: value types with no-argument and two-double constructors (aggregates, so the
+  constructors are added). Their copy constructors are removed: shiboken default-builds a local for them.
+- `QCPConnector`: value type. `arc(bend)` and `curve(start, end)` bound as they are. `elbow`, `arms` and `bracket`
+  take plain pixel numbers (add-functions, static). The `std::optional` angle of `bracket` is two overloads.
+- `QCPLineEnding`: value type with `EndingStyle` (IntEnum). Default and style constructors are native.
+- `QCPTextStyle`: value type. Constructors with keywords `pen`, `brush`, `padding`; the equality operator is removed
+  (its argument needs a default-built local).
+- `QCPAxisRect.text(at, text, style=)` and `annotation(target, at, text, connector=, pen=, head=, shrink=, textStyle=)`:
+  add-functions returning `QCPItemText*` and `QCPItemAnnotation*`. Both items are owned by the plot (as `addInset`).
+  `shrink` is a number of pixels.
+- `QCPAxisRect.setFrame(ticks=, grid=)`: add-function over `QCPFrameOptions`.
+- `QCPItemText`, `QCPItemAnnotation`: object types (`draw` removed). Their `glyphSize`, `setTextStyle` and
+  `recordConnector` are removed. `QCPAxisRect.setTitle(text, style)` is removed; the one-argument form stays.
+- Not bound, not needed by the picture: item positions and anchors (`target`, `position`, `AnchorOffset`), `setPadding`
+  and other item setters.
+- Positions: `glue-buffers.h` `positionFromPython` takes a QCP.Data or a QCP.AxisRatio and refuses anything else with
+  TypeError.
+- Protected members of the new classes are rejected (`mText`, `mConnector`, `mInverted`, ...), as the surface test requires.
+
+Tests: `annotations` in `TWINS`; `test_annotations.py` (each of the fourteen connector styles set and read back, text
+and head kept, position type refused, a dropped annotation with gc); `test_part_returns.py` covers `text` and
+`annotation`.

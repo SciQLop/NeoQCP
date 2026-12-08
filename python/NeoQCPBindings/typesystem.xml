@@ -128,6 +128,7 @@
     <rejection class="QCPAxisRect" field-name="mRangeZoomHorzAxis"/>
     <rejection class="QCPAxisRect" field-name="mRangeZoomVertAxis"/>
     <rejection class="QCPAxisRect" field-name="mWheelZoomRestoreTimer"/>
+    <rejection class="QCPAxisRect" field-name="mTitleStyle"/>
     <rejection class="QCPAxisRect" field-name="mWheelZooming"/>
     <rejection class="QCPColorMapped" field-name="mDataRange"/>
     <rejection class="QCPColorMapped" field-name="mDataRangeChosen"/>
@@ -156,6 +157,25 @@
     <rejection class="QCPGrid" field-name="mSubGridPen"/>
     <rejection class="QCPGrid" field-name="mSubGridVisible"/>
     <rejection class="QCPGrid" field-name="mZeroLinePen"/>
+    <rejection class="QCPItemAnnotation" field-name="mConnector"/>
+    <rejection class="QCPItemAnnotation" field-name="mHead"/>
+    <rejection class="QCPItemAnnotation" field-name="mPen"/>
+    <rejection class="QCPItemAnnotation" field-name="mSelectedPen"/>
+    <rejection class="QCPItemAnnotation" field-name="mShrink"/>
+    <rejection class="QCPItemAnnotation" field-name="mText"/>
+    <rejection class="QCPItemAnnotation" field-name="mTextStyle"/>
+    <rejection class="QCPItemText" field-name="mBrush"/>
+    <rejection class="QCPItemText" field-name="mFont"/>
+    <rejection class="QCPItemText" field-name="mMathText"/>
+    <rejection class="QCPItemText" field-name="mPadding"/>
+    <rejection class="QCPItemText" field-name="mPen"/>
+    <rejection class="QCPItemText" field-name="mPositionAlignment"/>
+    <rejection class="QCPItemText" field-name="mRotation"/>
+    <rejection class="QCPItemText" field-name="mSelectedBrush"/>
+    <rejection class="QCPItemText" field-name="mSelectedFont"/>
+    <rejection class="QCPItemText" field-name="mSelectedPen"/>
+    <rejection class="QCPItemText" field-name="mText"/>
+    <rejection class="QCPItemText" field-name="mTextAlignment"/>
     <rejection class="QCPLayer" field-name="mChildren"/>
     <rejection class="QCPLayer" field-name="mDirtyGeneration"/>
     <rejection class="QCPLayer" field-name="mDrawnGeneration"/>
@@ -182,6 +202,10 @@
     <rejection class="QCPLayoutElement" field-name="mMinimumSize"/>
     <rejection class="QCPLayoutElement" field-name="mOuterRect"/>
     <rejection class="QCPLayoutElement" field-name="mRect"/>
+    <rejection class="QCPLineEnding" field-name="mInverted"/>
+    <rejection class="QCPLineEnding" field-name="mLength"/>
+    <rejection class="QCPLineEnding" field-name="mStyle"/>
+    <rejection class="QCPLineEnding" field-name="mWidth"/>
     <rejection class="QCPLine" field-name="mScatterSkip"/>
     <rejection class="QCPPlottable" function-name="dependentLayersRaw"/>
     <rejection class="QCPPlottable" function-name="keyAxisRaw"/>
@@ -298,6 +322,53 @@
     <!-- QCPScale: the mapping an axis applies (linear, log, symlog). Its factories are static. -->
     <value-type name="QCPScale">
         <enum-type name="Kind" python-type="IntEnum"/>
+    </value-type>
+
+    <!-- QCPLineEnding: the head of an annotation's line. Its style is the enum. -->
+    <value-type name="QCPLineEnding">
+        <enum-type name="EndingStyle" python-type="IntEnum"/>
+    </value-type>
+
+    <!-- QCPConnector: the shape of an annotation's line. The factories are static. Those that take lengths take
+         plain pixel numbers: a PixelLength is an aggregate that Python cannot build. -->
+    <value-type name="QCPConnector">
+        <modify-function signature="elbow(double,double,QCP::PixelLength)" remove="all"/>
+        <modify-function signature="arms(double,QCP::PixelLength,double,QCP::PixelLength,QCP::PixelLength)" remove="all"/>
+        <modify-function signature="bracket(double,std::optional&lt;double&gt;)" remove="all"/>
+        <add-function signature="elbow(double@startAngle@, double@endAngle@, double@radius@ = 0)" static="yes" return-type="QCPConnector">
+            <inject-code class="target" position="beginning">QCPConnector connector = QCPConnector::elbow(%1, %2, QCP::PixelLength{%3});
+                %PYARG_0 = %CONVERTTOPYTHON[QCPConnector](connector);</inject-code>
+        </add-function>
+        <add-function signature="arms(double@startAngle@, double@startArm@, double@endAngle@, double@endArm@, double@radius@ = 0)" static="yes" return-type="QCPConnector">
+            <inject-code class="target" position="beginning">QCPConnector connector = QCPConnector::arms(%1, QCP::PixelLength{%2}, %3, QCP::PixelLength{%4}, QCP::PixelLength{%5});
+                %PYARG_0 = %CONVERTTOPYTHON[QCPConnector](connector);</inject-code>
+        </add-function>
+        <add-function signature="bracket(double@fraction@)" static="yes" return-type="QCPConnector">
+            <inject-code class="target" position="beginning">QCPConnector connector = QCPConnector::bracket(%1);
+                %PYARG_0 = %CONVERTTOPYTHON[QCPConnector](connector);</inject-code>
+        </add-function>
+        <add-function signature="bracket(double@fraction@, double@angle@)" static="yes" return-type="QCPConnector">
+            <inject-code class="target" position="beginning">QCPConnector connector = QCPConnector::bracket(%1, %2);
+                %PYARG_0 = %CONVERTTOPYTHON[QCPConnector](connector);</inject-code>
+        </add-function>
+    </value-type>
+
+    <!-- QCPTextStyle: the style of a text or an annotation's text. Its keywords are the fields a caller sets; the
+         rest keep the struct's defaults (no border, no background). -->
+    <value-type name="QCPTextStyle">
+        <modify-function signature="QCPTextStyle(const QCPTextStyle&amp;)" remove="all"/>
+        <modify-function signature="operator==(const QCPTextStyle&amp;)const" remove="all"/>
+        <add-function signature="QCPTextStyle()">
+            <inject-code class="target" position="beginning">cptr = new ::QCPTextStyle;</inject-code>
+        </add-function>
+        <add-function signature="QCPTextStyle(QPen@pen@ = QPen(Qt::NoPen), QBrush@brush@ = QBrush(Qt::NoBrush), QMarginsF@padding@ = QMarginsF())">
+            <inject-code class="target" position="beginning">
+                cptr = new ::QCPTextStyle;
+                cptr->pen = %1;
+                cptr->brush = %2;
+                cptr->padding = %3;
+            </inject-code>
+        </add-function>
     </value-type>
 
     <!-- QCPScatterStyle: line()'s scatterStyle keyword takes one (a pointer, so None keeps a plain line). -->
@@ -428,6 +499,18 @@
         <add-function signature="setColorScale(QCPColorScale*@colorScale@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF->setColorScale(QCPHandle&lt;QCPColorScale&gt;(%1));</inject-code>
         </add-function>
+    </object-type>
+    <!-- The text and annotation items, returned by QCPAxisRect.text() and annotation(). Their draw overrides take the
+         opaque painter types, so draw is removed, as QCPLine's is. -->
+    <object-type name="QCPItemText" parent-management="yes">
+        <modify-function signature="glyphSize(const QCPTextStyle&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+    </object-type>
+    <object-type name="QCPItemAnnotation" parent-management="yes">
+        <modify-function signature="glyphSize(const QCPTextStyle&amp;)const" remove="all"/>
+        <modify-function signature="setTextStyle(const QCPTextStyle&amp;)" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="recordConnector(QCPDrawContext&amp;,const QTransform&amp;,const QPainterPath&amp;,const QRectF&amp;,double,const QPen&amp;)const" remove="all"/>
     </object-type>
     <!-- The colour bar: QCPAxisRect.colorScale() hands it out. -->
     <object-type name="QCPColorScale" parent-management="yes"/>
@@ -644,6 +727,54 @@
                 Py_XDECREF(plot);
             </inject-code>
         </add-function>
+        <!-- setFrame's options become keyword arguments (ticks, grid). -->
+        <!-- The style overload of setTitle takes a QCPTextStyle the wrapper cannot default-build; the one-argument
+             setTitle stays. -->
+        <modify-function signature="setTitle(const QString&amp;,const QCPTextStyle&amp;)" remove="all"/>
+        <modify-function signature="setFrame(QCPFrameOptions)" remove="all"/>
+        <add-function signature="setFrame(bool@ticks@ = true, bool@grid@ = true)" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCPFrameOptions options;
+                options.ticks = %1;
+                options.grid = %2;
+                %CPPSELF->setFrame(options);
+            </inject-code>
+        </add-function>
+        <!-- text() and annotation() return items the plot owns. Their owner is the plot, not this rect, for the reason
+             addInset gives. A position is a QCP.Data or a QCP.AxisRatio. -->
+        <modify-function signature="text(QCP::Position,const QString&amp;,const QCPTextStyle&amp;)" remove="all"/>
+        <add-function signature="text(PyObject@at@, QString@text@, QCPTextStyle@style@ = QCPTextStyle())" return-type="QCPItemText*">
+            <inject-code class="target" position="beginning">
+                QCP::Position at;
+                if (!positionFromPython(%1, at))
+                    return nullptr;
+                QCPItemText* item = %CPPSELF->text(at, %2, %3).get();
+                PyObject* plot = partPointerToPython&lt;QCustomPlot&gt;(%CPPSELF->parentPlot());
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemText_IDX]), item, plot);
+                Py_XDECREF(plot);
+            </inject-code>
+        </add-function>
+        <!-- annotation()'s options become keyword arguments: pen is a pointer so None keeps the theme's pen, shrink is in
+             pixels at both ends. -->
+        <modify-function signature="annotation(QCP::Position,QCP::Position,const QString&amp;,const QCPAnnotationOptions&amp;)" remove="all"/>
+        <add-function signature="annotation(PyObject@target@, PyObject@at@, QString@text@ = QString(), QCPConnector@connector@ = QCPConnector(), QPen*@pen@ = nullptr, QCPLineEnding@head@ = QCPLineEnding(), double@shrink@ = 0, QCPTextStyle@textStyle@ = QCPTextStyle())" return-type="QCPItemAnnotation*">
+            <inject-code class="target" position="beginning">
+                QCP::Position target, at;
+                if (!positionFromPython(%1, target) || !positionFromPython(%2, at))
+                    return nullptr;
+                QCPAnnotationOptions options;
+                options.connector = %4;
+                if (%5)
+                    options.pen = *%5;
+                options.head = %6;
+                options.shrink = QCP::PixelLength{%7};
+                options.textStyle = %8;
+                QCPItemAnnotation* item = %CPPSELF->annotation(target, at, %3, options).get();
+                PyObject* plot = partPointerToPython&lt;QCustomPlot&gt;(%CPPSELF->parentPlot());
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemAnnotation_IDX]), item, plot);
+                Py_XDECREF(plot);
+            </inject-code>
+        </add-function>
         <!-- zoomIndicator()'s options become keyword arguments: pen is a pointer so None keeps the theme's pen. -->
         <add-function signature="zoomIndicator(QCPAxisRect*@inset@, QPen*@pen@ = nullptr, QBrush@brush@ = QBrush())" return-type="void">
             <inject-code class="target" position="beginning">
@@ -766,6 +897,25 @@
         <!-- QCP::PixelLength: a value with px (colorScaleGap, line's width). Nested:
              shiboken 6.12 rejects '::' in type names. -->
         <value-type name="PixelLength"/>
+        <!-- QCP::Data and QCP::AxisRatio: the positions texts and annotations take. Aggregates, so the constructors are added. -->
+        <value-type name="Data">
+            <modify-function signature="Data(const QCP::Data&amp;)" remove="all"/>
+            <add-function signature="Data()">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::Data{};</inject-code>
+            </add-function>
+            <add-function signature="Data(double@x@, double@y@)">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::Data{%1, %2};</inject-code>
+            </add-function>
+        </value-type>
+        <value-type name="AxisRatio">
+            <modify-function signature="AxisRatio(const QCP::AxisRatio&amp;)" remove="all"/>
+            <add-function signature="AxisRatio()">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::AxisRatio{};</inject-code>
+            </add-function>
+            <add-function signature="AxisRatio(double@x@, double@y@)">
+                <inject-code class="target" position="beginning">cptr = new ::QCP::AxisRatio{%1, %2};</inject-code>
+            </add-function>
+        </value-type>
         <enum-type name="ResolutionUnit" python-type="IntEnum"/>
         <enum-type name="ExportPen" python-type="IntEnum"/>
         <enum-type name="SignDomain" python-type="IntEnum"/>
