@@ -248,6 +248,25 @@ void TestMultiGraph::addDataOnAWaterfallIsAMisuse()
     QCOMPARE(graph->dataCount(), 2);
 }
 
+void TestMultiGraph::editedDataSourceIsThePendingOneWhileASwapWaits()
+{
+    auto* mg = mPlot->add<QCPGraph>().get();
+    mg->setData(std::vector<double>{0.0, 1.0}, std::vector<std::vector<double>>{{1.0, 2.0}});
+    mPlot->replot();
+
+    mPlot->setDataSwapDebounceMs(10'000);
+    mg->setDeferredDataSwap(true);
+    mg->setData(std::vector<double>{10.0, 20.0}, std::vector<std::vector<double>>{{100.0, 200.0}});
+    QVERIFY(mg->hasPendingData());
+    QVERIFY(mg->mPendingSource);
+    QCOMPARE(mg->editedDataSource().get(), mg->mPendingSource.get());
+    QCOMPARE(mg->dataSource()->valueAt(0, 0), 1.0); // the displayed data still waits
+
+    QVERIFY(mg->commitPendingData());
+    QCOMPARE(mg->editedDataSource().get(), mg->mDataSource.get());
+    QCOMPARE(mg->editedDataSource()->valueAt(0, 0), 100.0);
+}
+
 void TestMultiGraph::addDataWithAPendingSwapAppendsToTheStagedSource()
 {
     auto* mg = mPlot->add<QCPGraph>().get();

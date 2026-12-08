@@ -24,6 +24,7 @@ private slots:
     void addDataOnAWaterfallIsAMisuse();
     void addDataOnAFreshWaterfallIsAMisuse();
     void addDataWithAPendingSwapAppendsToTheStagedSource();
+    void editedDataSourceIsThePendingOneWhileASwapWaits();
     void aBusyAppendGoesThroughTheDeferredSwap();
     void removeDataBeforeKeepsTheRest();
     void removeDataAfterKeepsTheRest();
