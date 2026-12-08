@@ -1,5 +1,7 @@
 #include "misuse.h"
 #include <QDebug>
+#include <QObject>
+#include <QThread>
 #include <atomic>
 
 namespace qcp
@@ -43,5 +45,10 @@ MisuseHandler setMisuseHandler(MisuseHandler newHandler)
 void reportMisuse(const char* where, const char* what)
 {
     handler().load()(tSite ? tSite : where, what);
+}
+
+bool onObjectThread(const QObject& object)
+{
+    return object.thread() == QThread::currentThread();
 }
 } // namespace qcp

@@ -9,7 +9,7 @@ import textwrap
 
 import pytest
 import shiboken6
-from PySide6.QtCore import QCoreApplication, QEvent, QtMsgType, qInstallMessageHandler
+from PySide6.QtCore import QCoreApplication, QEvent
 
 import NeoQCP
 
@@ -35,22 +35,12 @@ def test_a_rect_of_a_deleted_plot_raises(qapp):
 
 
 def test_a_refused_range_warns_and_keeps_the_range(qapp):
-    # capfd misses Qt's default handler output under pytest's fd capture, so the warning is
-    # read through a message handler instead; it must be a warning, not an abort.
-    messages = []
-    previous = qInstallMessageHandler(lambda mode, context, message: messages.append((mode, message)))
-    try:
-        axis = NeoQCP.QCustomPlot().axisRect().xAxis()
-        axis.setRange(0, 5)
+    axis = NeoQCP.QCustomPlot().axisRect().xAxis()
+    axis.setRange(0, 5)
+    with pytest.warns(NeoQCP.MisuseWarning, match="outside the bounds the axis can show"):
         axis.setRange(1e300, 1e301)
-    finally:
-        qInstallMessageHandler(previous)
     r = axis.range()
     assert (r.lower, r.upper) == (0, 5)
-    assert any(
-        mode == QtMsgType.QtWarningMsg and "outside the bounds the axis can show" in message
-        for mode, message in messages
-    )
 
 
 def test_a_rect_collected_in_a_cycle_does_not_crash_the_next_plot(qapp):

@@ -2,6 +2,14 @@
 <typesystem package="NeoQCPBindings" exception-handling="auto-on">
     <!-- The module wrapper also converts parts (the handle rules below), so it gets the glue too. -->
     <inject-code class="native" position="beginning" file="glue.h"/>
+    <inject-code class="native" position="beginning" file="glue-misuse.h"/>
+    <!-- Every misuse report while the module is loaded is a warning of the class __init__.py passes in
+         (NeoQCP.MisuseWarning). Without it a debug build would abort on misuse. -->
+    <add-function signature="installMisuseHandler(PyObject@warningClass@)">
+        <inject-code class="target" position="beginning">
+            installMisuseHandler(%1);
+        </inject-code>
+    </add-function>
     <!-- Converts every part type through glue.h, so each part keeps its plot alive and is invalidated when
          destroyed, whatever conversion carries it (return, signal argument, list element). Run once on
          import: the module init has no per-type hook. -->

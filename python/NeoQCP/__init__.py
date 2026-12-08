@@ -31,10 +31,16 @@ def _no_pyside_features_while_importing():
                 table[name] = value
 
 
+class MisuseWarning(UserWarning):
+    """A call the library refused: a wrong argument, a wrong state or a call from the wrong thread. The
+    message names the call. Under a warnings filter that makes it an error, the call raises it."""
+
+
 with _no_pyside_features_while_importing():
     from . import NeoQCPBindings
     from .NeoQCPBindings import *
     NeoQCPBindings.installPartConverters()
+    NeoQCPBindings.installMisuseHandler(MisuseWarning)
 
 # `import NeoQCPBindings` works too, as with PySide6's own modules.
 sys.modules["NeoQCPBindings"] = NeoQCPBindings

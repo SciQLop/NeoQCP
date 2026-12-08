@@ -2,8 +2,10 @@
 #include "../misuse-recorder.h"
 #include "../retire-helper.h"
 
+#include <QThread>
 #include <cmath>
 #include <functional>
+#include <memory>
 
 namespace
 {
@@ -13,6 +15,14 @@ int guarded(bool ok)
 {
     QCP_CHECK_OR_RETURN(ok, "no", -1);
     return 1;
+}
+
+// Runs \a call on a thread of its own, so what it touches is used from another thread than its own.
+void fromAnotherThread(const std::function<void()>& call)
+{
+    std::unique_ptr<QThread> thread(QThread::create(call));
+    thread->start();
+    thread->wait();
 }
 } // namespace
 
@@ -637,4 +647,32 @@ void TestMisuse::removingARadialAxisMidDeletionKeepsQuiet()
     QVERIFY2(ran, "the deletion never reached the slot, so nothing was asked for twice");
     QCOMPARE(test_misuse::calls.size(), size_t(0));
     QCOMPARE(area->radialAxisCount(), 0);
+}
+
+void TestMisuse::replotFromAnotherThreadIsRefused()
+{
+    QCustomPlot plot;
+    fromAnotherThread([&] { plot.replot(); });
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QVERIFY(test_misuse::calls[0].what.find("thread") != std::string::npos);
+}
+
+void TestMisuse::dataSetterFromAnotherThreadIsRefused()
+{
+    QCustomPlot plot;
+    QCPGraph* graph = plot.addGraph();
+    fromAnotherThread([&] { graph->setData(QVector<double> { 0, 1 }, QVector<double> { 2, 3 }); });
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(graph->dataCount(), 0);
+}
+
+void TestMisuse::axisRectShortcutFromAnotherThreadIsRefused()
+{
+    QCustomPlot plot;
+    QCPAxisRect* rect = plot.axisRect();
+    qcp::HandleFor<QCPGraph> made;
+    fromAnotherThread([&] { made = rect->line(QVector<double> { 0, 1 }, QVector<double> { 2, 3 }); });
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QVERIFY(!made);
+    QCOMPARE(rect->plottables().size(), 0);
 }

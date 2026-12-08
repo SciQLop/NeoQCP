@@ -5,6 +5,8 @@
 #include <QtGlobal>
 #include <source_location>
 
+class QObject;
+
 namespace qcp
 {
 using MisuseHandler = void (*)(const char* where, const char* what);
@@ -12,6 +14,10 @@ using MisuseHandler = void (*)(const char* where, const char* what);
 // Returns the previous handler. nullptr restores the default (fatal in debug, warning in release).
 QCP_LIB_DECL MisuseHandler setMisuseHandler(MisuseHandler handler);
 QCP_LIB_DECL void reportMisuse(const char* where, const char* what);
+
+// True on the thread the object lives on. A plot and its parts are used from that thread only: a call
+// from another one is refused as a misuse.
+[[nodiscard]] QCP_LIB_DECL bool onObjectThread(const QObject& object);
 
 // While one lives, every report on this thread names \a where instead of the check that raised it. A
 // handle setter runs its change inside one, so a refusal deep in the change names the setter the

@@ -49,4 +49,8 @@ private slots:
     void removingARadialAxisMidDeletionKeepsQuiet();
 
     void addLayerHandsBackTheLayerItMade();
+
+    void replotFromAnotherThreadIsRefused();
+    void dataSetterFromAnotherThreadIsRefused();
+    void axisRectShortcutFromAnotherThreadIsRefused();
 };

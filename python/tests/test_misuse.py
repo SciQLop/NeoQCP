@@ -1,0 +1,182 @@
+"""Misuse reaches Python as NeoQCP.MisuseWarning: a warning, an error under a warnings filter that
+refuses the call, never an abort. Each test is one program of the user test's misuse set (r3_*), with
+the outcome it expects: a warning, a RuntimeError, or nothing."""
+
+import threading
+import warnings
+
+import pytest
+import shiboken6
+
+import NeoQCP
+
+MisuseWarning = NeoQCP.MisuseWarning
+
+
+def _catch(call):
+    """The MisuseWarning the call raised as a warning, or None when it raised none."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        call()
+    return next((w.message for w in caught if isinstance(w.message, MisuseWarning)), None)
+
+
+def test_misuse_is_a_user_warning():
+    assert issubclass(MisuseWarning, UserWarning)
+
+
+def test_misuse_as_error_raises_and_refuses(qapp):          # Review Focus 4
+    axis = NeoQCP.QCustomPlot().axisRect().xAxis()
+    before = axis.range()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(MisuseWarning):
+            axis.setRange(NeoQCP.QCPRange(5, float("nan")))
+    assert (axis.range().lower, axis.range().upper) == (before.lower, before.upper)
+
+
+def test_call_from_another_thread_warns_not_crashes(qapp):
+    rect = NeoQCP.QCustomPlot().axisRect()
+    errors = []
+    t = threading.Thread(target=lambda: errors.append(_catch(lambda: rect.line([0, 1], [0, 1]))))
+    t.start()
+    t.join()
+    assert isinstance(errors[0], MisuseWarning)   # recorded as a warning in that thread
+
+
+def test_non_finite_key_warns_in_a_debug_build(qapp):
+    # A debug build aborts on misuse unless a handler is installed: this call would end the test
+    # process without the module's handler, which turns the abort into the warning checked here.
+    graph = NeoQCP.QCustomPlot().axisRect().line([0.0], [1.0])
+    with pytest.warns(MisuseWarning, match="addData"):
+        graph.addData(float("inf"), 2.0)
+    assert graph.dataCount() == 1
+
+
+# r3_delete_from_slot: removal from a mouse slot does nothing wrong. The mouse signals are not bound.
+@pytest.mark.xfail(strict=True, reason="needs the mouse signals bound to Python, bound in a later task")
+def test_delete_from_slot_is_quiet(qapp):
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line([0.0, 1.0], [0.0, 1.0])
+    plot.mousePress.connect(lambda event: plot.removePlottable(graph))
+    assert _catch(lambda: plot.mousePress.emit(None)) is None
+    assert plot.plottableCount() == 0
+
+
+# r3_empty_data: an empty graph and a rescale with nothing to fit draw nothing and warn nothing.
+def test_empty_data_rescales_quietly(qapp):
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line([], [])
+    assert _catch(lambda: (plot.rescaleAxes(), plot.replot())) is None
+    assert graph.dataCount() == 0
+
+
+# r3_huge_tiny: a range the axis cannot show, zero span included, is refused with a warning.
+@pytest.mark.parametrize("lower, upper", [(1e300, 1e300 + 1e290), (1e-300, 2e-300), (1e-308, 1e308)])
+def test_range_past_the_bounds_warns_and_keeps_the_range(qapp, lower, upper):
+    axis = NeoQCP.QCustomPlot().axisRect().xAxis()
+    before = axis.range()
+    with pytest.warns(MisuseWarning, match="outside the bounds"):
+        axis.setRange(lower, upper)
+    assert (axis.range().lower, axis.range().upper) == (before.lower, before.upper)
+
+
+def test_zero_span_range_warns_and_keeps_the_range(qapp):
+    axis = NeoQCP.QCustomPlot().axisRect().xAxis()
+    before = axis.range()
+    with pytest.warns(MisuseWarning, match="outside the bounds"):
+        axis.setRange(0, 0)
+    assert (axis.range().lower, axis.range().upper) == (before.lower, before.upper)
+
+
+# r3_log_negative: values a log axis cannot show are kept, drawn outside the rect, and not reported.
+@pytest.mark.xfail(strict=True, reason="needs the log axis scale bound to Python, bound in a later task")
+def test_log_axis_with_negative_values_is_quiet(qapp):
+    plot = NeoQCP.QCustomPlot()
+    rect = plot.axisRect()
+    graph = rect.line([0.0, 1.0, 2.0, 3.0], [2.0, 1.0, 0.0, -1.0])
+    rect.yAxis().setScale(NeoQCP.QCPScale.log())
+    assert _catch(plot.replot) is None
+    assert graph.dataCount() == 4
+
+
+# r3_nan_inf: an infinite value is stored and the fit ignores it; a NaN value breaks the line.
+def test_non_finite_values_are_quiet_and_the_fit_ignores_them(qapp):
+    plot = NeoQCP.QCustomPlot()
+    rect = plot.axisRect()
+    keys = [float(x) for x in range(11)]
+    values = [1.0 / (x - 5) if x != 5 else float("inf") for x in range(11)]
+    graph = rect.line(keys, values)
+    assert _catch(lambda: (plot.rescaleAxes(), plot.replot())) is None
+    assert graph.dataCount() == 11
+    assert rect.yAxis().range().lower <= -1.0 and rect.yAxis().range().upper >= 1.0
+
+
+# r3_one_point: a single point rescales to a widened span around it, quietly.
+def test_one_point_rescales_quietly(qapp):
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line([3.0], [4.0])
+    assert _catch(lambda: graph.rescaleAxes()) is None
+    x = plot.axisRect().xAxis().range()
+    assert x.lower < 3.0 < x.upper
+
+
+# r3_remove_twice: a second removal of the same plottable does nothing.
+@pytest.mark.xfail(strict=True, reason="removePlottable(<plottable object>) raises NameError, a known open bug")
+def test_removing_a_plottable_twice_is_quiet(qapp):
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line([0.0, 1.0], [0.0, 1.0])
+    assert _catch(lambda: (plot.removePlottable(graph), plot.removePlottable(graph))) is None
+
+
+# r3_resize_0x0: a replot at 0x0 is quiet; an export at 0x0 is refused as a misuse.
+def test_resize_to_zero_replots_quietly_and_savepng_warns(qapp, tmp_path):
+    plot = NeoQCP.QCustomPlot()
+    plot.axisRect().line([0.0, 1.0], [0.0, 1.0])
+    plot.resize(0, 0)
+    assert _catch(plot.replot) is None
+    with pytest.warns(MisuseWarning):
+        assert plot.savePng(str(tmp_path / "empty.png")) is False
+    plot.resize(640, 480)
+    plot.replot()
+    assert plot.savePng(str(tmp_path / "back.png"))
+
+
+# r3_same_object_two_plots: an object moves between plots (take, then add); it is not shared.
+@pytest.mark.xfail(strict=True, reason="needs QCustomPlot.take and add, bound in a later task")
+def test_moving_a_graph_between_plots_is_quiet(qapp):
+    first = NeoQCP.QCustomPlot()
+    second = NeoQCP.QCustomPlot()
+    graph = first.axisRect().line([0.0, 1.0], [0.0, 1.0])
+    assert _catch(lambda: second.add(first.take(graph))) is None
+    assert (first.plottableCount(), second.plottableCount()) == (0, 1)
+
+
+# r3_same_object_two_plots: a colour scale of one plot attached to a colour map of another.
+@pytest.mark.xfail(strict=True, reason="needs the colour scale handle bound, bound in a later task")
+def test_sharing_a_colour_scale_across_plots_is_quiet(qapp):
+    first = NeoQCP.QCustomPlot()
+    second = NeoQCP.QCustomPlot()
+    scale = first.axisRect().colorScale()
+    color_map = second.axisRect().colorMap([0.0, 1.0], [0.0, 1.0], [10.0, 20.0, 30.0, 40.0])
+    assert _catch(lambda: color_map.setColorScale(scale)) is None
+
+
+# r3_thousand_plots: a thousand plots replot without a misuse.
+def test_a_thousand_plots_replot_quietly(qapp):
+    plots = []
+    for i in range(1000):
+        plot = NeoQCP.QCustomPlot()
+        plot.resize(200, 150)
+        plot.axisRect().line([float(j) for j in range(100)], [float((j + i) % 7) for j in range(100)])
+        plots.append(plot)
+    assert _catch(lambda: [plot.replot() for plot in plots]) is None
+
+
+# r3_use_after_plot_gone: a graph of a deleted plot raises from Python instead of reading freed memory.
+def test_graph_of_a_deleted_plot_raises(qapp):
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line([0.0, 1.0], [1.0, 2.0])
+    shiboken6.delete(plot)
+    with pytest.raises(RuntimeError):
+        graph.dataCount()
