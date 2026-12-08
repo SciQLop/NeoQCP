@@ -240,9 +240,10 @@ struct QCPUnlistedPlottable
     std::unique_ptr<QCPLayoutElement> legendRow;
 };
 
-// The bindings' hook for key events: called with each key event once its key signals have been delivered,
-// before the event is handed on. Null unless a binding sets it. Returns the previous hook.
-using KeyEventHandler = void (*)(QKeyEvent*);
+// The bindings' hook for key events, called before and after the key signals of each key event (afterDelivery
+// tells which). The bindings invalidate the Python wrapper after the key signals, because a copy would break
+// accept()/ignore(), which offerKey reads back. Null unless a binding sets it. Returns the previous hook.
+using KeyEventHandler = void (*)(QKeyEvent* event, bool afterDelivery);
 [[nodiscard]] QCP_LIB_DECL KeyEventHandler setKeyEventHandler(KeyEventHandler handler);
 
 class QCP_LIB_DECL QCustomPlot : public QRhiWidget

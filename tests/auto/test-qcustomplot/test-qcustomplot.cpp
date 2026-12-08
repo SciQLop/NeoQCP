@@ -437,12 +437,12 @@ void TestQCustomPlot::keysReachASlot()
 namespace
 {
 QStringList gKeyOrder;
-void recordHook(QKeyEvent*) { gKeyOrder << "hook"; }
+void recordHook(QKeyEvent*, bool afterDelivery) { gKeyOrder << (afterDelivery ? "hook after" : "hook before"); }
 }
 
-// The bindings' hook sees each key event after its key signals, so a binding can end the event's life
-// once no slot can reach it. The previous hook comes back, so the hook is one the binding owns.
-void TestQCustomPlot::keyEventHookRunsAfterTheKeySignals()
+// The bindings' hook sees each key event before and after its key signals, so a binding can end the event's
+// life once no slot can reach it. The previous hook comes back, so the hook is one the binding owns.
+void TestQCustomPlot::keyEventHookRunsAroundTheKeySignals()
 {
   layOut(mPlot, QCP::Interactions());
   gKeyOrder.clear();
@@ -454,7 +454,7 @@ void TestQCustomPlot::keyEventHookRunsAfterTheKeySignals()
   QKeyEvent release(QEvent::KeyRelease, Qt::Key_Left, Qt::NoModifier);
   QCoreApplication::sendEvent(mPlot, &release);
   QVERIFY(setKeyEventHandler(previous) == recordHook);
-  QCOMPARE(gKeyOrder, (QStringList{"press", "hook", "release", "hook"}));
+  QCOMPARE(gKeyOrder, (QStringList{"hook before", "press", "hook after", "hook before", "release", "hook after"}));
 }
 
 // A plot takes the keyboard without a click first, so its keys reach it in a window.

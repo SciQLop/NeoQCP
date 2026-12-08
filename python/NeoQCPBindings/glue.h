@@ -46,16 +46,32 @@ void invalidateOnDestroy(T *object)
 
 class QKeyEvent;
 
-// Invalidates the wrapper of a key event once its key signals are delivered, so a slot that kept the event
-// gets RuntimeError instead of reading freed memory. Qt owns the event. A wrapper the caller made in Python
-// owns its event and stays valid.
-inline void invalidateKeyEvent(QKeyEvent* event)
+// Events whose wrapper already existed when their key was offered: an outer Python frame (a subclass's
+// override) still holds them, so they stay valid after the key.
+inline std::unordered_set<const void*>& keyEventsWrappedBeforeTheKey()
+{
+    static std::unordered_set<const void*> events;
+    return events;
+}
+
+// Invalidates the wrapper of a key event the key signals made, once they have run, so a slot that kept the
+// event gets RuntimeError instead of reading freed memory. Qt owns the event. A wrapper the caller made in
+// Python, or one that existed before the key was offered, stays valid.
+inline void invalidateKeyEvent(QKeyEvent* event, bool afterDelivery)
 {
     if (!Py_IsInitialized())
         return;
     Shiboken::GilState gil;
-    SbkObject* wrapper = Shiboken::BindingManager::instance().retrieveWrapper(static_cast<const void*>(event));
-    if (wrapper && !Shiboken::Object::hasOwnership(wrapper))
+    const auto key = static_cast<const void*>(event);
+    auto& wrappedBefore = keyEventsWrappedBeforeTheKey();
+    SbkObject* wrapper = Shiboken::BindingManager::instance().retrieveWrapper(key);
+    if (!afterDelivery) {
+        if (wrapper)
+            wrappedBefore.insert(key);
+        return;
+    }
+    const bool heldBeforehand = wrappedBefore.erase(key) > 0;
+    if (wrapper && !heldBeforehand && !Shiboken::Object::hasOwnership(wrapper))
         invalidateAndUnregister(wrapper);
 }
 

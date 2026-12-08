@@ -5127,12 +5127,14 @@ bool QCustomPlot::offerKey(QKeyEvent* event, void (QCustomPlot::*signal)(QKeyEve
 {
     event->ignore(); // the plot hands the key to its parent, unless a slot takes it
     const QPointer<QCustomPlot> alive(this);
+    if (keyEventHandler)
+        keyEventHandler(event, false);
     {
         const QCPEmissionScope scope(QCPEmissionScope::Kind::Event);
         deliver(this, [this, event, signal] { (this->*signal)(event); });
     }
     if (keyEventHandler)
-        keyEventHandler(event);
+        keyEventHandler(event, true);
     return bool(alive);
 }
 

@@ -264,3 +264,33 @@ def test_a_key_accepted_in_a_slot_is_accepted_for_qt(qapp):
     event = QKeyEvent(QEvent.KeyPress, Qt.Key_A, Qt.NoModifier)
     QApplication.sendEvent(plot, event)
     assert event.isAccepted()
+
+
+def test_a_subclass_reads_its_key_press_after_super(qapp):
+    seen = []
+
+    class Plot(NeoQCP.QCustomPlot):
+        def keyPressEvent(self, event):
+            super().keyPressEvent(event)
+            seen.append((event.key(), event.isAccepted()))
+
+    plot = Plot()
+    plot.resize(200, 150)
+    plot.show()
+    QTest.keyClick(plot, Qt.Key_A)
+    assert seen == [(int(Qt.Key_A), False)]
+
+
+def test_a_subclass_reads_its_key_release_after_super(qapp):
+    seen = []
+
+    class Plot(NeoQCP.QCustomPlot):
+        def keyReleaseEvent(self, event):
+            super().keyReleaseEvent(event)
+            seen.append((event.key(), event.isAccepted()))
+
+    plot = Plot()
+    plot.resize(200, 150)
+    plot.show()
+    QTest.keyRelease(plot, Qt.Key_A)
+    assert seen == [(int(Qt.Key_A), False)]
