@@ -702,7 +702,7 @@ protected:
 
     [[nodiscard]] QSize axisLabelSize();
     [[nodiscard]] bool overlapsLastTickLabel(double from, double to);
-    void drawAxisLabel(QCPPainter* painter, const QRect& rect);
+    void drawLabelInRect(QCPPainter* painter, const QRect& rect);
     [[nodiscard]] virtual QByteArray generateLabelParameterHash() const;
     [[nodiscard]] const QFontMetrics& fontMetricsFor(const QFont& font);
 
@@ -715,6 +715,18 @@ protected:
     [[nodiscard]] virtual QPointF getTickLabelDrawOffset(const TickLabelData& labelData) const;
     virtual void getMaxTickLabelSize(const QFont& font, const QString& text,
                                      QSize* tickLabelsSize);
+
+private:
+    [[nodiscard]] QPointF paintCorrection() const;
+    QLineF drawBaseline(QCPPainter* painter, const QPoint& origin);
+    void drawTicks(QCPPainter* painter, const QPoint& origin,
+                   const QVector<double>& positions, int lengthIn, int lengthOut,
+                   const QPen& pen);
+    void drawEndings(QCPPainter* painter, const QLineF& baseLine);
+    int drawTickLabels(QCPPainter* painter, int margin, QSize& tickLabelsSize);
+    QSize drawAxisLabel(QCPPainter* painter, const QPoint& origin, int margin);
+    void updateSelectionBoxes(const QPoint& origin, const QSize& tickLabelsSize,
+                              const QSize& labelSize);
 };
 
 // The handle of an axis: the layerable setters and the axis' own.

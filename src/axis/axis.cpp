@@ -2556,89 +2556,96 @@ void QCPAxisPainterPrivate::draw(QCPPainter* painter)
             break;
     }
 
-    double xCor = 0, yCor = 0; // paint system correction, for pixel exact matches (affects
-                               // baselines and ticks of top/right axes)
+    int margin = 0;
+    const QLineF baseLine = drawBaseline(painter, origin);
+    if (!skipTickDrawing)
+    {
+        drawTicks(painter, origin, tickPositions, tickLengthIn, tickLengthOut, tickPen);
+        drawTicks(painter, origin, subTickPositions, subTickLengthIn, subTickLengthOut,
+                  subTickPen);
+    }
+    margin += qMax(0, qMax(tickLengthOut, subTickLengthOut));
+    drawEndings(painter, baseLine);
+    QSize tickLabelsSize(0, 0);
+    margin = drawTickLabels(painter, margin, tickLabelsSize);
+    const QSize labelSize = drawAxisLabel(painter, origin, margin);
+    updateSelectionBoxes(origin, tickLabelsSize, labelSize);
+}
+
+/*! \internal
+
+  Returns the offset the paint system needs for pixel exact matches. It affects the baselines and
+  ticks of the top and right axes.
+*/
+QPointF QCPAxisPainterPrivate::paintCorrection() const
+{
     switch (type)
     {
         case QCPAxis::atTop:
-            yCor = -1;
-            break;
+            return QPointF(0, -1);
         case QCPAxis::atRight:
-            xCor = 1;
-            break;
+            return QPointF(1, 0);
         default:
-            break;
+            return QPointF(0, 0);
     }
-    int margin = 0;
-    // draw baseline:
-    QLineF baseLine;
-    painter->setPen(basePen);
-    if (QCPAxis::orientation(type) == Qt::Horizontal)
-        baseLine.setPoints(origin + QPointF(xCor, yCor),
-                           origin + QPointF(axisRect.width() + xCor, yCor));
-    else
-        baseLine.setPoints(origin + QPointF(xCor, yCor),
-                           origin + QPointF(xCor, -axisRect.height() + yCor));
+}
+
+/*! \internal
+
+  Draws the baseline from \a origin and returns it. The returned line is reversed when the
+  endings are reversed.
+*/
+QLineF QCPAxisPainterPrivate::drawBaseline(QCPPainter* painter, const QPoint& origin)
+{
+    const QPointF start = QPointF(origin) + paintCorrection();
+    const QPointF end = QCPAxis::orientation(type) == Qt::Horizontal
+        ? start + QPointF(axisRect.width(), 0)
+        : start + QPointF(0, -axisRect.height());
+    QLineF baseLine(start, end);
+    // reversed for the endings only; the line itself is the same either way
     if (reversedEndings)
-        baseLine = QLineF(
-            baseLine.p2(),
-            baseLine.p1()); // won't make a difference for line itself, but for line endings later
+        baseLine = QLineF(baseLine.p2(), baseLine.p1());
+    painter->setPen(basePen);
     painter->drawLine(baseLine);
+    return baseLine;
+}
 
-    if (!skipTickDrawing)
+/*! \internal
+
+  Draws one tick per position, from \a lengthIn inside the axis to \a lengthOut outside of it.
+  Ticks and subticks share this body.
+*/
+void QCPAxisPainterPrivate::drawTicks(QCPPainter* painter, const QPoint& origin,
+                                      const QVector<double>& positions, int lengthIn,
+                                      int lengthOut, const QPen& pen)
+{
+    if (positions.isEmpty())
+        return;
+    painter->setPen(pen);
+    const QPointF correction = paintCorrection();
+    // "inward" is right for the left axis and left for the right axis
+    const int tickDir = (type == QCPAxis::atBottom || type == QCPAxis::atRight) ? -1 : 1;
+    const bool horizontal = QCPAxis::orientation(type) == Qt::Horizontal;
+    for (double pos : positions)
     {
-        // draw ticks:
-        if (!tickPositions.isEmpty())
-        {
-            painter->setPen(tickPen);
-            int tickDir = (type == QCPAxis::atBottom || type == QCPAxis::atRight)
-                ? -1
-                : 1; // direction of ticks ("inward" is right for left axis and left for right axis)
-            if (QCPAxis::orientation(type) == Qt::Horizontal)
-            {
-                for (double tickPos : tickPositions)
-                    painter->drawLine(
-                        QLineF(tickPos + xCor, origin.y() - tickLengthOut * tickDir + yCor,
-                               tickPos + xCor, origin.y() + tickLengthIn * tickDir + yCor));
-            }
-            else
-            {
-                for (double tickPos : tickPositions)
-                    painter->drawLine(
-                        QLineF(origin.x() - tickLengthOut * tickDir + xCor,
-                               tickPos + yCor, origin.x() + tickLengthIn * tickDir + xCor,
-                               tickPos + yCor));
-            }
-        }
-
-        // draw subticks:
-        if (!subTickPositions.isEmpty())
-        {
-            painter->setPen(subTickPen);
-            // direction of ticks ("inward" is right for left axis and left for right axis)
-            int tickDir = (type == QCPAxis::atBottom || type == QCPAxis::atRight) ? -1 : 1;
-            if (QCPAxis::orientation(type) == Qt::Horizontal)
-            {
-                for (double subTickPos : subTickPositions)
-                    painter->drawLine(
-                        QLineF(subTickPos + xCor, origin.y() - subTickLengthOut * tickDir + yCor,
-                               subTickPos + xCor, origin.y() + subTickLengthIn * tickDir + yCor));
-            }
-            else
-            {
-                for (double subTickPos : subTickPositions)
-                    painter->drawLine(
-                        QLineF(origin.x() - subTickLengthOut * tickDir + xCor, subTickPos + yCor,
-                               origin.x() + subTickLengthIn * tickDir + xCor, subTickPos + yCor));
-            }
-        }
+        const QLineF tick = horizontal
+            ? QLineF(pos + correction.x(), origin.y() - lengthOut * tickDir + correction.y(),
+                     pos + correction.x(), origin.y() + lengthIn * tickDir + correction.y())
+            : QLineF(origin.x() - lengthOut * tickDir + correction.x(), pos + correction.y(),
+                     origin.x() + lengthIn * tickDir + correction.x(), pos + correction.y());
+        painter->drawLine(tick);
     }
-    margin += qMax(0, qMax(tickLengthOut, subTickLengthOut));
+}
 
-    // draw axis base endings:
+/*! \internal
+
+  Draws the arrow-like endings at both ends of \a baseLine.
+*/
+void QCPAxisPainterPrivate::drawEndings(QCPPainter* painter, const QLineF& baseLine)
+{
     bool antialiasingBackup = painter->antialiasing();
-    painter->setAntialiasing(
-        true); // always want endings to be antialiased, even if base and ticks themselves aren't
+    // endings are always antialiased, even when the base and the ticks themselves are not
+    painter->setAntialiasing(true);
     painter->setBrush(QBrush(basePen.color()));
     QCPVector2D baseLineVector(baseLine.dx(), baseLine.dy());
     if (lowerEnding.style() != QCPLineEnding::esNone)
@@ -2654,15 +2661,21 @@ void QCPAxisPainterPrivate::draw(QCPPainter* painter)
                                  * (upperEnding.inverted() ? -1 : 1),
                          baseLineVector);
     painter->setAntialiasing(antialiasingBackup);
+}
 
-    // tick labels:
+/*! \internal
+
+  Draws the tick labels, starting at \a margin, and returns the margin grown by them.
+  \a tickLabelsSize receives the size of the largest label.
+*/
+int QCPAxisPainterPrivate::drawTickLabels(QCPPainter* painter, int margin, QSize& tickLabelsSize)
+{
     QRect oldClipRect;
-    if (tickLabelSide == QCPAxis::lsInside) // if using inside labels, clip them to the axis rect
+    if (tickLabelSide == QCPAxis::lsInside)
     {
         oldClipRect = painter->clipRegion().boundingRect();
         painter->setClipRect(axisRect);
     }
-    QSize tickLabelsSize(0, 0); // size of largest tick label, for offset calculation of axis label
     if (!tickLabels.isEmpty())
     {
         if (tickLabelSide == QCPAxis::lsOutside)
@@ -2683,42 +2696,57 @@ void QCPAxisPainterPrivate::draw(QCPPainter* painter)
     }
     if (tickLabelSide == QCPAxis::lsInside)
         painter->setClipRect(oldClipRect);
+    return margin;
+}
 
-    // axis label:
-    const auto drawLabel = [&](const QRect& rect) { drawAxisLabel(painter, rect); };
-    QRect labelBounds;
-    if (!label.isEmpty())
+/*! \internal
+
+  Draws the axis label outside the tick labels, starting at \a margin. Returns the size of the
+  label, or an empty size when the axis has no label.
+*/
+QSize QCPAxisPainterPrivate::drawAxisLabel(QCPPainter* painter, const QPoint& origin, int margin)
+{
+    if (label.isEmpty())
+        return QSize(0, 0);
+    const int labelMargin = margin + labelPadding;
+    painter->setFont(labelFont);
+    painter->setPen(QPen(labelColor));
+    const QSize size = axisLabelSize();
+    const int height = size.height();
+    if (type == QCPAxis::atLeft)
     {
-        margin += labelPadding;
-        painter->setFont(labelFont);
-        painter->setPen(QPen(labelColor));
-        labelBounds = QRect(QPoint(0, 0), axisLabelSize());
-        if (type == QCPAxis::atLeft)
-        {
-            QTransform oldTransform = painter->transform();
-            painter->translate((origin.x() - margin - labelBounds.height()), origin.y());
-            painter->rotate(-90);
-            drawLabel(QRect(0, 0, axisRect.height(), labelBounds.height()));
-            painter->setTransform(oldTransform);
-        }
-        else if (type == QCPAxis::atRight)
-        {
-            QTransform oldTransform = painter->transform();
-            painter->translate((origin.x() + margin + labelBounds.height()),
-                               origin.y() - axisRect.height());
-            painter->rotate(90);
-            drawLabel(QRect(0, 0, axisRect.height(), labelBounds.height()));
-            painter->setTransform(oldTransform);
-        }
-        else if (type == QCPAxis::atTop)
-            drawLabel(QRect(origin.x(), origin.y() - margin - labelBounds.height(),
-                            axisRect.width(), labelBounds.height()));
-        else if (type == QCPAxis::atBottom)
-            drawLabel(QRect(origin.x(), origin.y() + margin, axisRect.width(),
-                            labelBounds.height()));
+        QTransform oldTransform = painter->transform();
+        painter->translate((origin.x() - labelMargin - height), origin.y());
+        painter->rotate(-90);
+        drawLabelInRect(painter, QRect(0, 0, axisRect.height(), height));
+        painter->setTransform(oldTransform);
     }
+    else if (type == QCPAxis::atRight)
+    {
+        QTransform oldTransform = painter->transform();
+        painter->translate((origin.x() + labelMargin + height), origin.y() - axisRect.height());
+        painter->rotate(90);
+        drawLabelInRect(painter, QRect(0, 0, axisRect.height(), height));
+        painter->setTransform(oldTransform);
+    }
+    else if (type == QCPAxis::atTop)
+        drawLabelInRect(painter, QRect(origin.x(), origin.y() - labelMargin - height,
+                                       axisRect.width(), height));
+    else if (type == QCPAxis::atBottom)
+        drawLabelInRect(painter, QRect(origin.x(), origin.y() + labelMargin, axisRect.width(),
+                                       height));
+    return size;
+}
 
-    // set selection boxes:
+/*! \internal
+
+  Sets the selection boxes (mAxisSelectionBox, mTickLabelsSelectionBox, mLabelSelectionBox) from
+  the geometry drawn by \ref draw.
+*/
+void QCPAxisPainterPrivate::updateSelectionBoxes(const QPoint& origin,
+                                                 const QSize& tickLabelsSize,
+                                                 const QSize& labelSize)
+{
     int selectionTolerance = 0;
     if (mParentPlot)
         selectionTolerance = mParentPlot->selectionTolerance();
@@ -2740,7 +2768,7 @@ void QCPAxisPainterPrivate::draw(QCPPainter* painter)
                                                                           : tickLabelsSize.width());
         selTickLabelOffset = -(qMax(tickLengthIn, subTickLengthIn) + tickLabelPadding);
     }
-    int selLabelSize = labelBounds.height();
+    int selLabelSize = labelSize.height();
     int selLabelOffset = qMax(tickLengthOut, subTickLengthOut)
         + (!tickLabels.isEmpty() && tickLabelSide == QCPAxis::lsOutside
                ? tickLabelPadding + selTickLabelSize
@@ -2789,10 +2817,6 @@ void QCPAxisPainterPrivate::draw(QCPPainter* painter)
     mAxisSelectionBox = mAxisSelectionBox.normalized();
     mTickLabelsSelectionBox = mTickLabelsSelectionBox.normalized();
     mLabelSelectionBox = mLabelSelectionBox.normalized();
-    // draw hitboxes for debug purposes:
-    // painter->setBrush(Qt::NoBrush);
-    // painter->drawRects(QVector<QRect>() << mAxisSelectionBox << mTickLabelsSelectionBox <<
-    // mLabelSelectionBox);
 }
 
 /*! \internal
@@ -2857,7 +2881,7 @@ QSize QCPAxisPainterPrivate::axisLabelSize()
   label, the rect size or the device pixel ratio changed. Exports (\ref QCPPainter::pmNoCaching)
   draw the text itself so they stay vector.
 */
-void QCPAxisPainterPrivate::drawAxisLabel(QCPPainter* painter, const QRect& rect)
+void QCPAxisPainterPrivate::drawLabelInRect(QCPPainter* painter, const QRect& rect)
 {
     constexpr int flags = Qt::TextDontClip | Qt::AlignCenter;
     // A label longer than its axis ran into the neighbouring plots' labels: shorten it
