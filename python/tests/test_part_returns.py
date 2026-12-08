@@ -17,7 +17,7 @@ import NeoQCP
 from NeoQCP import NeoQCPBindings as B
 
 # Bound classes that are parts of a plot. Value types and handle wrappers are not.
-VALUE_CLASSES = {"QCP", "QCPHitAction", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTeardown"}
+VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPHitAction", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTeardown"}
 PART_CLASSES = {
     name: cls
     for name, cls in vars(B).items()
@@ -86,6 +86,9 @@ COVERED = {
     "firstAxisRect": (lambda e: e.plot.firstAxisRect(), B.QCPAxisRect),
     "createAxisRect": (lambda e: e.plot.createAxisRect(), B.QCPAxisRect),
     "line": (lambda e: e.rect.line([0.0, 1.0], [0.0, 1.0]), B.QCPGraph),
+    "colorMap": (lambda e: e.rect.colorMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0]), B.QCPColorMap2),
+    "colorScale": (lambda e: e.rect.colorScale(), B.QCPColorScale),
+    "namedColorScale": (lambda e: e.rect.colorMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0]).namedColorScale(), B.QCPColorScale),
     "layer": (lambda e: e.graph.layer(), B.QCPLayer),
     "currentLayer": (lambda e: e.plot.currentLayer(), B.QCPLayer),
     "addLayer": (lambda e: e.plot.addLayer("extra"), B.QCPLayer),

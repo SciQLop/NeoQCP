@@ -255,7 +255,6 @@ def test_moving_a_graph_between_plots_is_quiet(qapp):
 
 
 # r3_same_object_two_plots: a colour scale of one plot attached to a colour map of another.
-@pytest.mark.xfail(strict=True, reason="needs the colour scale handle bound, bound in a later task")
 def test_sharing_a_colour_scale_across_plots_is_quiet(qapp):
     first = NeoQCP.QCustomPlot()
     second = NeoQCP.QCustomPlot()

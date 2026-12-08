@@ -724,3 +724,35 @@ was tried first and was not enough.
 Tests: `test_fill_between.py` (two arrow keys, other keys, the line and fill keyword options, belowBrush);
 `test_pictures.py` adds `fill-between`; `test_lifetime.py` has the axis click case without xfail and a new
 test that the click hands back the rect's own axis object (`is`).
+
+Task 9 (`spectrogram` twin). Bound for the twin and its tests:
+- `QCPAxisRect.colorMap(x, y, z, gradient=, dataScale=, colorBar=, dataRange=, name=)`: add-function returning
+  `QCPColorMap2*`. The native call takes vectors (a copy of z), so the add-function builds the map from the arrays
+  through `colorMapInPlace` (glue-buffers.h), styled the way the native call styles it. `gradient` is a
+  `QCPColorGradient.GradientPreset` (`QCPColorGradient.gpViridis`), not a gradient object.
+- `z` layout: a 2-D array of shape (len(x), len(y)), C order, x-major as the source reads it (`z[i, j]` belongs to
+  `x[i]`, `y[j]`). A 2-D array in C order with native numbers is viewed in place (the guard holds the array).
+  Any other 2-D layout (F order, transposed, strided, big-endian, int8 and the like) is copied once by numpy's
+  `astype('float64', order='C')`. A flat sequence of len(x) * len(y) values is accepted, as the native call does.
+  Bool, datetime64, complex, bytes are refused with TypeError; wrong ndim or shape with ValueError.
+- `QCPColorMap2.setData(x, y, z)`: the same data rules. Empty input clears the map (no source, no error).
+- `QCPAxisRect.colorScale()`: add-function returning `QCPColorScale*`, created on first use, like `grid()`.
+- `QCPColorScale` (object type, parent-managed): `setLabel` and the inherited layout element methods.
+- `QCPColorMapped.setColorScale(QCPColorScale*)`: add-function forwarding to the handle overload. The handle overload
+  is dropped: `QCPHandle<QCPColorScale>` is not an instantiated smart pointer, and when it was instantiated the
+  call failed with NameError on the signature's `NeoQCPBindings.QCPHandle_QCPColorScale`. The Qt property writer
+  `setColorScaleRaw` is removed (a *Raw accessor, C++ only).
+- `QCPColorMap2` and `QCPColorScale` registered in `installPartConverters` (part returns).
+- Protected fields rejected: `QCPColorGradient` (mColorStops, mLevelCount, mNanColor, mPeriodic, mColorBuffer,
+  mColorBufferInvalidated), `QCPColorMapped.mGradient`, `QCPColorScale` (mType, mDataRange, mDataScale, mGradient,
+  mBarWidth, mColorAxis, mUsers).
+- `QCPAxis.setScale` returns None in Python (not chainable); the twin calls it and `setLabel` in two statements.
+
+Tests: `spectrogram` in `TWINS`; `test_numpy_data.py` has the 2-D cases (view without copy, F order and transposed
+layouts give the C-order picture, strided, big-endian, refused inputs, shape mismatch, empty clears, options as
+keywords, drop while resampling a 2e6-cell map). The strict xfail on the shared colour scale is gone and passes
+unchanged. `test_part_returns` covers `colorMap` and `colorScale`.
+
+The twin reproduces main.cpp's noise: the numbers `std::uniform_real_distribution` draws from `std::mt19937`
+(two 32-bit words per number, low word first) come from numpy's legacy `RandomState` raw words. The first
+word of `RandomState(5489)` is 3499211612, the first output of std::mt19937's default seed.

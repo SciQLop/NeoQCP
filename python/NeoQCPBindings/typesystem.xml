@@ -37,6 +37,8 @@
                 installPartConverter&lt;QCPGraph&gt;("QCPGraph", Shiboken::SbkType&lt;QCPGraph&gt;());
                 installPartConverter&lt;QCPLine&gt;("QCPLine", Shiboken::SbkType&lt;QCPLine&gt;());
                 installPartConverter&lt;QCPColorMapped&gt;("QCPColorMapped", Shiboken::SbkType&lt;QCPColorMapped&gt;());
+                installPartConverter&lt;QCPColorMap2&gt;("QCPColorMap2", Shiboken::SbkType&lt;QCPColorMap2&gt;());
+                installPartConverter&lt;QCPColorScale&gt;("QCPColorScale", Shiboken::SbkType&lt;QCPColorScale&gt;());
                 // The click signals name the enum QCPAxis::SelectablePart. Shiboken cannot declare an enum
                 // that QCPAxis inherits, so PySide finds the argument type only through this name.
                 Shiboken::Conversions::registerConverterName(Shiboken::Enum::getConverter(reinterpret_cast&lt;SbkEnumType *&gt;(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxisBase_SelectablePart_IDX]))), "QCPAxis::SelectablePart");
@@ -132,6 +134,7 @@
     <rejection class="QCPColorMapped" field-name="mDataScale"/>
     <rejection class="QCPColorMapped" field-name="mDataScaleChosen"/>
     <rejection class="QCPColorMapped" field-name="mGradientChosen"/>
+    <rejection class="QCPColorMapped" field-name="mGradient"/>
     <rejection class="QCPGraph" field-name="mAcceptedGeneration"/>
     <rejection class="QCPGraph" field-name="mAdaptiveSampling"/>
     <rejection class="QCPGraph" field-name="mAxisLinks"/>
@@ -271,6 +274,20 @@
     <rejection class="QCustomPlot" field-name="mWidgetEventDepth"/>
     <rejection class="QCustomPlot" function-name="plottablesRaw"/>
 
+    <rejection class="QCPColorScale" field-name="mBarWidth"/>
+    <rejection class="QCPColorScale" field-name="mColorAxis"/>
+    <rejection class="QCPColorScale" field-name="mDataRange"/>
+    <rejection class="QCPColorScale" field-name="mDataScale"/>
+    <rejection class="QCPColorScale" field-name="mGradient"/>
+    <rejection class="QCPColorScale" field-name="mType"/>
+    <rejection class="QCPColorScale" field-name="mUsers"/>
+    <rejection class="QCPColorGradient" field-name="mColorBuffer"/>
+    <rejection class="QCPColorGradient" field-name="mColorBufferInvalidated"/>
+    <rejection class="QCPColorGradient" field-name="mColorStops"/>
+    <rejection class="QCPColorGradient" field-name="mLevelCount"/>
+    <rejection class="QCPColorGradient" field-name="mNanColor"/>
+    <rejection class="QCPColorGradient" field-name="mPeriodic"/>
+
     <primitive-type name="std::string"/>
     <primitive-type name="std::size_t"/>
     <primitive-type name="long"/>
@@ -290,6 +307,11 @@
         <modify-function signature="applyTo(QCPPainter*,const QPen&amp;)const" remove="all"/>
         <modify-function signature="drawShape(QCPPainter*,const QPointF&amp;)const" remove="all"/>
         <modify-function signature="drawShape(QCPPainter*,double,double)const" remove="all"/>
+    </value-type>
+
+    <!-- QCPColorGradient: only its preset enum is bound. colorMap() takes a preset as its gradient keyword. -->
+    <value-type name="QCPColorGradient">
+        <enum-type name="GradientPreset" python-type="IntEnum"/>
     </value-type>
 
     <!-- Global enum class (QCustomPlot::hitsAt); no Q_ENUM, so the kind is explicit. -->
@@ -398,6 +420,27 @@
          shiboken emits a stub implementation in the wrapper, keeping it concrete. -->
     <object-type name="QCPColorMapped" parent-management="yes" force-abstract="yes">
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <!-- setColorScale takes a handle, and a handle's signature type does not resolve in Python. It takes the
+             colour scale as a pointer instead, and hands it to the handle overload. -->
+        <modify-function signature="setColorScale(const QCPHandle&lt;QCPColorScale&gt;&amp;)" remove="all"/>
+        <!-- The Qt property writer: it takes a raw colour scale, so it stays C++-only, like the other *Raw accessors. -->
+        <modify-function signature="setColorScaleRaw(QCPColorScale*)" remove="all"/>
+        <add-function signature="setColorScale(QCPColorScale*@colorScale@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->setColorScale(QCPHandle&lt;QCPColorScale&gt;(%1));</inject-code>
+        </add-function>
+    </object-type>
+    <!-- The colour bar: QCPAxisRect.colorScale() hands it out. -->
+    <object-type name="QCPColorScale" parent-management="yes"/>
+    <!-- The 2-D colour map: QCPAxisRect.colorMap() returns it. Its data is set from arrays (setData below). -->
+    <object-type name="QCPColorMap2" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <!-- The templated setData overloads are not bound; this one reads numpy arrays through glue-buffers.h. -->
+        <add-function signature="setData(PyObject@x@, PyObject@y@, PyObject@z@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setGridInPlace(*%CPPSELF, %1, %2, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
     </object-type>
     <object-type name="QCPLine" parent-management="yes" force-abstract="yes">
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
@@ -562,6 +605,32 @@
                 if (graph)
                     setDataInPlace(*graph, *keys, *columns);
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPGraph_IDX]), graph, self);
+            </inject-code>
+        </add-function>
+        <!-- The colour bar of the rect, created on first use. The native call returns a fluent handle: the add-function
+             hands out the bar, as QCPAxis.grid() does. -->
+        <modify-function signature="colorScale()" remove="all"/>
+        <add-function signature="colorScale()" return-type="QCPColorScale*">
+            <inject-code class="target" position="beginning">
+                QCPColorScale* result = %CPPSELF->colorScale().get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPColorScale_IDX]), result, self);
+            </inject-code>
+        </add-function>
+        <!-- colorMap() takes x, y and a 2-D z (or a flat z of x.size() * y.size() values), and the options of
+             QCPColorMapOptions as keywords. Empty input makes an empty map. The map is returned as a part. -->
+        <add-function signature="colorMap(PyObject@x@, PyObject@y@, PyObject@z@, QCPColorGradient::GradientPreset@gradient@ = QCPColorGradient::gpViridis, QCPScale@dataScale@ = QCPScale::linear(), bool@colorBar@ = true, QCPRange*@dataRange@ = nullptr, QString@name@ = QString())" return-type="QCPColorMap2*">
+            <inject-code class="target" position="beginning">
+                QCPColorMapOptions options;
+                options.gradient = QCPColorGradient(%4);
+                options.dataScale = %5;
+                options.colorBar = %6;
+                if (%7)
+                    options.dataRange = *%7;
+                options.name = %8;
+                QCPColorMap2* result = colorMapInPlace(*%CPPSELF, %1, %2, %3, options);
+                if (!result &amp;&amp; PyErr_Occurred())
+                    return nullptr;
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPColorMap2_IDX]), result, self);
             </inject-code>
         </add-function>
     </object-type>

@@ -212,3 +212,100 @@ def test_nan_key_is_refused_without_a_crash(qapp):
     plot = NeoQCP.QCustomPlot()
     graph = plot.axisRect().line(np.array([0.0, np.nan, 1.0]), np.array([1.0, 2.0, 3.0]))
     assert graph.dataCount() == 0
+
+
+def picture_of(tmp_path, x, y, z, **options):
+    """The PNG of a plot whose one colour map is colorMap(x, y, z, **options)."""
+    plot = NeoQCP.QCustomPlot()
+    plot.axisRect().colorMap(x, y, z, **options)
+    return render(plot, tmp_path)
+
+
+def render(plot, tmp_path):
+    plot.resize(300, 200)
+    plot.replot()
+    png = tmp_path / "grid.png"
+    assert plot.savePng(str(png), 300, 200)
+    return png.read_bytes()
+
+
+def test_2d_float64_grid_is_not_copied(qapp):
+    x, y = np.arange(4.0), np.arange(5.0)
+    z = np.arange(20.0).reshape(4, 5)
+    rc = sys.getrefcount(z)
+    plot = NeoQCP.QCustomPlot()
+    plot.axisRect().colorMap(x, y, z)
+    assert sys.getrefcount(z) == rc + 1                    # the guard holds it
+
+
+def test_fortran_order_grid_plots_the_c_order_picture(qapp, tmp_path):
+    x, y = np.arange(4.0), np.arange(3.0)
+    z = np.arange(12.0).reshape(4, 3)
+    assert picture_of(tmp_path, x, y, np.asfortranarray(z)) == picture_of(tmp_path, x, y, z)
+
+
+def test_transposed_grid_plots_its_logical_values(qapp, tmp_path):
+    x, y = np.arange(4.0), np.arange(3.0)
+    stored = np.arange(12.0).reshape(3, 4)                 # z = stored.T, so z[i, j] = stored[j, i]
+    assert picture_of(tmp_path, x, y, stored.T) == picture_of(tmp_path, x, y, np.ascontiguousarray(stored.T))
+
+
+def test_strided_grid_plots_the_right_numbers(qapp, tmp_path):
+    x, y = np.arange(4.0), np.arange(5.0)
+    big = np.arange(80.0).reshape(8, 10)
+    strided = big[::2, ::2]
+    assert picture_of(tmp_path, x, y, strided) == picture_of(tmp_path, x, y, np.ascontiguousarray(strided))
+
+
+def test_big_endian_grid_plots_its_values(qapp, tmp_path):
+    x, y = np.arange(4.0), np.arange(5.0)
+    z = np.arange(20).reshape(4, 5)
+    assert picture_of(tmp_path, x, y, z.astype(">i4")) == picture_of(tmp_path, x, y, z)
+
+
+@pytest.mark.parametrize("bad, error", [(np.arange(4.0), ValueError),
+                                        (np.ones((2, 2, 2)), ValueError),
+                                        (np.ones((4, 5), dtype=bool), TypeError),
+                                        (np.array([["2020-01-01"]] * 4, dtype="datetime64[s]"), TypeError),
+                                        (np.ones((4, 5), dtype=complex), TypeError),
+                                        (b"abcd", TypeError)])
+def test_refused_2d_inputs(qapp, bad, error):
+    plot = NeoQCP.QCustomPlot()
+    with pytest.raises(error):
+        plot.axisRect().colorMap(np.arange(4.0), np.arange(5.0), bad)
+
+
+def test_grid_shape_must_match_the_axes(qapp):
+    plot = NeoQCP.QCustomPlot()
+    with pytest.raises(ValueError):
+        plot.axisRect().colorMap(np.arange(3.0), np.arange(5.0), np.ones((4, 5)))
+
+
+def test_empty_grid_clears_the_map(qapp):
+    plot = NeoQCP.QCustomPlot()
+    color_map = plot.axisRect().colorMap(np.arange(4.0), np.arange(5.0), np.ones((4, 5)))
+    color_map.setData(np.array([]), np.array([]), np.empty((0, 0)))
+    plot.replot()
+
+
+def test_colour_map_takes_every_option_as_a_keyword(qapp):
+    plot = NeoQCP.QCustomPlot()
+    color_map = plot.axisRect().colorMap(np.arange(4.0), np.arange(5.0), np.ones((4, 5)),
+                                         gradient=NeoQCP.QCPColorGradient.gpJet, dataScale=NeoQCP.QCPScale.log(),
+                                         colorBar=False, dataRange=NeoQCP.QCPRange(1.0, 2.0), name="grid")
+    assert isinstance(color_map, NeoQCP.QCPColorMap2)
+    assert color_map.name() == "grid"
+
+
+def test_dropping_a_2d_grid_while_a_worker_reads_it(qapp, tmp_path):
+    x, y = np.linspace(0.0, 1.0, 2000), np.linspace(0.0, 1.0, 1000)
+    z = np.sin(np.multiply.outer(x, y) * 40.0)             # 2e6 cells
+    expected = picture_of(tmp_path, x.copy(), y.copy(), z.copy())
+    plot = NeoQCP.QCustomPlot()
+    plot.axisRect().colorMap(x, y, z)
+    del x, y, z
+    gc.collect()
+    for width in (800, 1200, 600, 1000):
+        plot.resize(width, 500)
+        plot.replot()
+    assert render(plot, tmp_path) == expected

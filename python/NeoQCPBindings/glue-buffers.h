@@ -77,7 +77,7 @@ template <typename T>
 NeoqcpColumn viewColumn(const std::shared_ptr<NeoqcpBuffer>& buffer)
 {
     const Py_buffer& view = buffer->view;
-    const auto count = static_cast<std::size_t>(view.shape[0]);
+    const auto count = static_cast<std::size_t>(view.len / view.itemsize);
     return { std::span<const T>(static_cast<const T*>(view.buf), count), buffer };
 }
 
@@ -104,11 +104,18 @@ NeoqcpColumn stridedColumn(const std::shared_ptr<NeoqcpBuffer>& buffer)
     return ownedColumn(std::move(values));
 }
 
+// True when the elements sit back to back in C order: a 1-D column with unit stride, or a 2-D array in C order.
+inline bool isContiguous(const Py_buffer& view)
+{
+    if (view.ndim == 1)
+        return view.strides[0] == view.itemsize;
+    return view.strides[1] == view.itemsize && view.strides[0] == view.shape[1] * view.itemsize;
+}
+
 template <typename T>
 NeoqcpColumn bufferColumn(const std::shared_ptr<NeoqcpBuffer>& buffer)
 {
-    const bool contiguous = buffer->view.strides[0] == buffer->view.itemsize;
-    return contiguous ? viewColumn<T>(buffer) : stridedColumn<T>(buffer);
+    return isContiguous(buffer->view) ? viewColumn<T>(buffer) : stridedColumn<T>(buffer);
 }
 
 inline std::optional<NeoqcpColumn> integerColumn(const std::shared_ptr<NeoqcpBuffer>& buffer, bool isSigned)
@@ -379,6 +386,167 @@ inline void ownDataForAppend(QCPGraph& graph)
             columns[c].push_back(graph.componentValueAt(static_cast<int>(c), i));
     }
     graph.setData(std::move(keys), std::move(columns));
+}
+
+// z of a colour map in C order, x-major: z[i * ny + j] belongs to x[i], y[j]. A 2-D array keeps its shape,
+// a flat sequence holds x.size() * y.size() values.
+struct NeoqcpShape2D {
+    std::size_t rows;
+    std::size_t cols;
+};
+
+struct NeoqcpGrid {
+    NeoqcpColumn values;
+    std::optional<NeoqcpShape2D> shape;
+};
+
+inline NeoqcpShape2D shapeOf(const Py_buffer& view)
+{
+    return { static_cast<std::size_t>(view.shape[0]), static_cast<std::size_t>(view.shape[1]) };
+}
+
+// A 2-D array viewed in place: C order, native, and of a format the bindings read. nullopt otherwise.
+inline std::optional<NeoqcpGrid> viewedGrid(const std::shared_ptr<NeoqcpBuffer>& buffer)
+{
+    if (!buffer || !isContiguous(buffer->view))
+        return std::nullopt;
+    auto column = formatColumn(buffer);
+    if (!column)
+        return std::nullopt;
+    return NeoqcpGrid { std::move(*column), shapeOf(buffer->view) };
+}
+
+// simplify: a strided, F-ordered, non-native or unsupported 2-D z is copied once, by numpy's astype into
+// C-order float64. The upgrade path is a strided span source, which reads those in place.
+inline PyObject* astypeFloat64C(PyObject* object)
+{
+    Shiboken::AutoDecRef method(PyObject_GetAttrString(object, "astype"));
+    if (method.isNull())
+        return nullptr;
+    Shiboken::AutoDecRef args(Py_BuildValue("(s)", "float64"));
+    Shiboken::AutoDecRef kwargs(Py_BuildValue("{s:s}", "order", "C"));
+    return PyObject_Call(method.object(), args.object(), kwargs.object());
+}
+
+inline std::optional<NeoqcpGrid> copiedGrid(PyObject* object, const char* name)
+{
+    if (!PyObject_HasAttrString(object, "astype")) {
+        PyErr_Format(PyExc_TypeError, "%s must be a numpy array of numbers", name);
+        return std::nullopt;
+    }
+    Shiboken::AutoDecRef converted(astypeFloat64C(object));
+    if (converted.isNull())
+        return std::nullopt;
+    auto grid = viewedGrid(acquireBuffer(converted.object()));
+    if (!grid)
+        PyErr_Format(PyExc_TypeError, "%s must be numbers", name);
+    return grid;
+}
+
+// z as a grid: a 2-D array (any dtype and layout, numbers only), or any 1-D sequence the 1-D reads take.
+inline std::optional<NeoqcpGrid> neoqcpGrid(PyObject* object, const char* name)
+{
+    if (dimensionsOf(object) != 2) {
+        auto flat = neoqcpColumn(object, name);
+        if (!flat)
+            return std::nullopt;
+        return NeoqcpGrid { std::move(*flat), std::nullopt };
+    }
+    if (refusesNonNumbers(object, name))
+        return std::nullopt;
+    const auto buffer = acquireBuffer(object);
+    if (buffer && formatCodeOf(buffer->view) == '?') {
+        PyErr_Format(PyExc_TypeError, "%s must be numbers, not bool", name);
+        return std::nullopt;
+    }
+    if (auto grid = viewedGrid(buffer))
+        return grid;
+    return copiedGrid(object, name);
+}
+
+// True when z holds one value per point of an nx-by-ny grid: a 2-D array of that shape, or a flat sequence
+// of that many values.
+inline bool gridFits(const NeoqcpGrid& grid, std::size_t nx, std::size_t ny)
+{
+    if (!grid.shape)
+        return sizeOf(grid.values) == nx * ny;
+    return grid.shape->rows == nx && grid.shape->cols == ny;
+}
+
+template <typename Z>
+std::shared_ptr<QCPDataSource2D> gridSourceOf(std::vector<double> x, std::vector<double> y, std::span<const Z> z,
+                                              std::shared_ptr<const void> guard)
+{
+    return std::make_shared<QCPSoADataSource2D<std::vector<double>, std::vector<double>, std::span<const Z>>>(
+        std::move(x), std::move(y), z, std::move(guard));
+}
+
+inline std::shared_ptr<QCPDataSource2D> gridSource(std::vector<double> x, std::vector<double> y, const NeoqcpGrid& grid)
+{
+    return std::visit([&](auto z) -> std::shared_ptr<QCPDataSource2D> {
+        return gridSourceOf(std::move(x), std::move(y), z, grid.values.guard);
+    }, grid.values.numbers);
+}
+
+// The source of a colour map over x and y: the axes are copied (they are short), z is viewed in place when
+// it allows it. Empty input gives no source and no error, which clears the map. nullptr with the error set
+// otherwise.
+inline std::shared_ptr<QCPDataSource2D> neoqcpSource2D(PyObject* x, PyObject* y, PyObject* z)
+{
+    const auto keys = neoqcpColumn(x, "x");
+    if (!keys)
+        return nullptr;
+    const auto axis = neoqcpColumn(y, "y");
+    if (!axis)
+        return nullptr;
+    const auto grid = neoqcpGrid(z, "z");
+    if (!grid)
+        return nullptr;
+    const std::size_t nx = sizeOf(*keys);
+    const std::size_t ny = sizeOf(*axis);
+    if (nx == 0 || ny == 0 || sizeOf(grid->values) == 0)
+        return nullptr;
+    if (!gridFits(*grid, nx, ny)) {
+        PyErr_SetString(PyExc_ValueError, "z needs one value per grid point: x.size() * y.size() values, or an array of shape (x.size(), y.size())");
+        return nullptr;
+    }
+    return gridSource(asDoubles(keys->numbers), asDoubles(axis->numbers), *grid);
+}
+
+// Gives \a map its data from x, y and z (see neoqcpSource2D). Errors set and false returned.
+inline bool setGridInPlace(QCPColorMap2& map, PyObject* x, PyObject* y, PyObject* z)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(map, false);
+    auto source = neoqcpSource2D(x, y, z);
+    if (!source && PyErr_Occurred())
+        return false;
+    map.setDataSource(std::move(source));
+    return true;
+}
+
+// A new colour map on \a rect over x, y and z, styled as QCPAxisRect::colorMap() styles it. Errors set and
+// nullptr returned.
+inline QCPColorMap2* colorMapInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyObject* z,
+                                     const QCPColorMapOptions& options)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(rect, nullptr);
+    auto source = neoqcpSource2D(x, y, z);
+    if (!source && PyErr_Occurred())
+        return nullptr;
+    const auto map = rect.add<QCPColorMap2>();
+    if (!map)
+        return nullptr;
+    map->setDataSource(std::move(source));
+    if (!options.colorBar)
+        map->setColorScale(nullptr);
+    map->setGradient(options.gradient);
+    map->setDataScale(options.dataScale);
+    map->setName(options.name);
+    if (options.dataRange)
+        map->setDataRange(*options.dataRange);
+    else
+        map->rescaleDataRange(true);
+    return map.get();
 }
 
 #endif
