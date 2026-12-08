@@ -546,6 +546,7 @@ void TestItemPosition::nanCoordsGiveZeroPixel_data()
     QTest::newRow("plain: plot coordinates on live axes") << 0;
     QTest::newRow("frame: plot coordinates on a system without axes") << 1;
     QTest::newRow("anchored frame: plot coordinates on a system with parent anchors") << 2;
+    QTest::newRow("data and ratio: plot key and axis-rect ratio value on live axes") << 3;
 }
 
 void TestItemPosition::nanCoordsGiveZeroPixel()
@@ -555,7 +556,7 @@ void TestItemPosition::nanCoordsGiveZeroPixel()
     mPlot->yAxis->setRange(0, 10);
     QCPItemText* item = mPlot->add<QCPItemText>();
     item->position->setType(QCPItemPosition::ptPlotCoords);
-    if (path == 0)
+    if (path == 0 || path == 3)
     {
         item->position->setAxes(QCPHandle<QCPAxis>(mPlot->xAxis), QCPHandle<QCPAxis>(mPlot->yAxis));
     }
@@ -575,9 +576,19 @@ void TestItemPosition::nanCoordsGiveZeroPixel()
         anchorItem->position->setCoords(100, 50);
         item->position->setParentAnchor(anchorItem->position);
     }
-    item->position->setCoords(qQNaN(), qQNaN());
+    if (path == 3)
+        item->position->setTypeY(QCPItemPosition::ptAxisRectRatio);
+    item->position->setCoords(qQNaN(), path == 3 ? 0.5 : qQNaN());
 
-    QCOMPARE(item->position->pixelPosition(), QPointF(0, 0));
+    const QPointF pixel = item->position->pixelPosition();
+    if (path == 3)
+    {
+        // Only the NaN key is clamped: the ratio value still lands on its axis-rect line.
+        QCOMPARE(pixel.x(), 0.0);
+        QVERIFY(!qIsNaN(pixel.y()));
+        return;
+    }
+    QCOMPARE(pixel, QPointF(0, 0));
 }
 
 void TestItemPosition::aFunctionAnchorFollowsData()
