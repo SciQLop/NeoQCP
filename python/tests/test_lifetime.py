@@ -228,3 +228,15 @@ def test_a_held_click_part_keeps_its_plot_alive():
     )
     assert result.returncode == 0, (result.returncode, result.stdout, result.stderr[-500:])
     assert "RESULT KEPT VALID" in result.stdout, result.stdout
+
+
+def test_key_event_kept_by_a_slot_raises_once_the_emit_returns(qapp):
+    plot = NeoQCP.QCustomPlot()
+    plot.resize(200, 150)
+    plot.show()
+    kept = []
+    plot.keyPress.connect(kept.append)
+    QTest.keyClick(plot, Qt.Key_A)
+    assert len(kept) == 1
+    with pytest.raises(RuntimeError):
+        kept[0].key()

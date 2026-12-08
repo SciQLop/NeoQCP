@@ -44,6 +44,12 @@
                 Shiboken::Conversions::registerConverterName(Shiboken::Enum::getConverter(reinterpret_cast&lt;SbkEnumType *&gt;(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxisBase_SelectablePart_IDX]))), "QCPAxis::SelectablePart");
         </inject-code>
     </add-function>
+    <!-- Invalidates the Python wrapper of each key event once its signals are delivered (glue.h). -->
+    <add-function signature="installKeyEventHandler()">
+        <inject-code class="target" position="beginning">
+                setKeyEventHandler(invalidateKeyEvent);
+        </inject-code>
+    </add-function>
     <!-- PySide6's own typesystems: their classes are known (parseable, castable) but
          not generated into this module. -->
     <load-typesystem name="typesystem_core.xml" generate="no"/>
@@ -312,6 +318,65 @@
     <rejection class="QCPColorGradient" field-name="mNanColor"/>
     <rejection class="QCPColorGradient" field-name="mPeriodic"/>
 
+    <rejection class="QCPBars" field-name="mBaseValue"/>
+    <rejection class="QCPBars" field-name="mStackingGap"/>
+    <rejection class="QCPBars" field-name="mWidth"/>
+    <rejection class="QCPFinancial" field-name="mBrushNegative"/>
+    <rejection class="QCPFinancial" field-name="mBrushPositive"/>
+    <rejection class="QCPFinancial" field-name="mChartStyle"/>
+    <rejection class="QCPFinancial" field-name="mPenNegative"/>
+    <rejection class="QCPFinancial" field-name="mPenPositive"/>
+    <rejection class="QCPFinancial" field-name="mTwoColored"/>
+    <rejection class="QCPFinancial" field-name="mWidth"/>
+    <rejection class="QCPGraph" field-name="mLineStyle"/>
+    <rejection class="QCPLine" field-name="mLineStyle"/>
+    <rejection class="QCPItemEllipse" field-name="mBrush"/>
+    <rejection class="QCPItemEllipse" field-name="mPen"/>
+    <rejection class="QCPItemEllipse" field-name="mSelectedBrush"/>
+    <rejection class="QCPItemEllipse" field-name="mSelectedPen"/>
+    <rejection class="QCPItemLine" field-name="mHead"/>
+    <rejection class="QCPItemLine" field-name="mPen"/>
+    <rejection class="QCPItemLine" field-name="mSelectedPen"/>
+    <rejection class="QCPItemLine" field-name="mTail"/>
+    <rejection class="QCPItemRect" field-name="mBrush"/>
+    <rejection class="QCPItemRect" field-name="mPen"/>
+    <rejection class="QCPItemRect" field-name="mSelectedBrush"/>
+    <rejection class="QCPItemRect" field-name="mSelectedPen"/>
+    <rejection class="QCPItemSpan" field-name="mDragPressPixels"/>
+    <rejection class="QCPItemSpan" field-name="mDragStartLower"/>
+    <rejection class="QCPItemSpan" field-name="mDragStartUpper"/>
+    <rejection class="QCPItemSpan" field-name="mOrientation"/>
+    <rejection class="QCPItemStraightLine" field-name="mPen"/>
+    <rejection class="QCPItemStraightLine" field-name="mSelectedPen"/>
+    <rejection class="QCPItemTracer" field-name="mBrush"/>
+    <rejection class="QCPItemTracer" field-name="mComponent"/>
+    <rejection class="QCPItemTracer" field-name="mFollowsGraph"/>
+    <rejection class="QCPItemTracer" field-name="mGraphKey"/>
+    <rejection class="QCPItemTracer" field-name="mInterpolating"/>
+    <rejection class="QCPItemTracer" field-name="mPen"/>
+    <rejection class="QCPItemTracer" field-name="mSelectedBrush"/>
+    <rejection class="QCPItemTracer" field-name="mSelectedPen"/>
+    <rejection class="QCPItemTracer" field-name="mSize"/>
+    <rejection class="QCPItemTracer" field-name="mStyle"/>
+    <rejection class="QCPLegend" field-name="mBorderPen"/>
+    <rejection class="QCPLegend" field-name="mBrush"/>
+    <rejection class="QCPLegend" field-name="mFont"/>
+    <rejection class="QCPLegend" field-name="mIconBorderPen"/>
+    <rejection class="QCPLegend" field-name="mIconSize"/>
+    <rejection class="QCPLegend" field-name="mIconTextPadding"/>
+    <rejection class="QCPLegend" field-name="mSelectedBorderPen"/>
+    <rejection class="QCPLegend" field-name="mSelectedBrush"/>
+    <rejection class="QCPLegend" field-name="mSelectedFont"/>
+    <rejection class="QCPLegend" field-name="mSelectedIconBorderPen"/>
+    <rejection class="QCPLegend" field-name="mSelectedTextColor"/>
+    <rejection class="QCPLegend" field-name="mTextColor"/>
+    <rejection class="QCPStatisticalBox" field-name="mMedianPen"/>
+    <rejection class="QCPStatisticalBox" field-name="mOutlierStyle"/>
+    <rejection class="QCPStatisticalBox" field-name="mWhiskerAntialiased"/>
+    <rejection class="QCPStatisticalBox" field-name="mWhiskerBarPen"/>
+    <rejection class="QCPStatisticalBox" field-name="mWhiskerPen"/>
+    <rejection class="QCPStatisticalBox" field-name="mWhiskerWidth"/>
+    <rejection class="QCPStatisticalBox" field-name="mWidth"/>
     <primitive-type name="std::string"/>
     <primitive-type name="std::size_t"/>
     <primitive-type name="long"/>
@@ -449,7 +514,7 @@
     <primitive-type name="QCPPainter" target-lang-api-name="PyObject"/>
     <primitive-type name="QCPDataSelection" target-lang-api-name="PyObject"/>
 
-    <!-- QCPHandle<T>: non-owning handle, the QObject parent owns the pointee. Explicit
+    <!-- QCPHandle&lt;T>: non-owning handle, the QObject parent owns the pointee. Explicit
          instantiations: each gets a wrapper file, which src_list.py predicts from this list. -->
     <smart-pointer-type name="QCPHandle" type="value-handle" getter="get"
         instantiations="QCPAxis,QCPLayer"/>
@@ -522,6 +587,10 @@
     </object-type>
     <object-type name="QCPPlottable" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="addToLegend(const QCPHandle&lt;QCPLegend&gt;&amp;)" remove="all"/>
+        <add-function signature="addToLegend(QCPLegend*@legend@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->addToLegend(QCPHandle&lt;QCPLegend&gt;(%1));</inject-code>
+        </add-function>
         <!-- draw is the pure virtual: the removal makes shiboken emit the wrapper stub. -->
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
         <!-- dependentLayers() returns a list of layer handles; a list has no owner link, so it is removed. -->
@@ -592,6 +661,7 @@
     </object-type>
     <object-type name="QCPLine" parent-management="yes" force-abstract="yes">
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <enum-type name="LineStyle" python-type="IntEnum"/>
     </object-type>
     <object-type name="QCPPlottableInterface1D" force-abstract="yes">
         <modify-function signature="selectTestRect(const QRectF&amp;, bool)const" remove="all"/>
@@ -602,6 +672,38 @@
 
     <object-type name="QCustomPlot" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <!-- The theme as a part: its getter and setter are the Q_PROPERTY accessors (true_property reads and writes
+             plot.theme through them). Writing None goes back to the plot's own theme, as setTheme(nullptr) does in C++. -->
+        <modify-function signature="theme()const" remove="all"/>
+        <modify-function signature="setTheme(const QCPHandle&lt;QCPTheme&gt;&amp;)" remove="all"/>
+        <modify-function signature="ownedTheme()" remove="all"/>
+        <add-function signature="ownedTheme()" return-type="QCPTheme*">
+            <inject-code class="target" position="beginning">
+                QCPTheme* theme = %CPPSELF->ownedTheme();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPTheme_IDX]), theme, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="theme()const" return-type="QCPTheme*">
+            <inject-code class="target" position="beginning">
+                QCPTheme* theme = %CPPSELF->theme().get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPTheme_IDX]), theme, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="setTheme(QCPTheme*@theme@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (%1)
+                    %CPPSELF->setTheme(QCPHandle&lt;QCPTheme&gt;(%1));
+                else
+                    %CPPSELF->setTheme(QCPHandle&lt;QCPTheme&gt;(nullptr));
+            </inject-code>
+        </add-function>
+        <!-- The plot's own legend, a public member in C++; the legend is owned by the plot. -->
+        <add-function signature="legend()const" return-type="QCPLegend*">
+            <inject-code class="target" position="beginning">
+                QCPLegend* result = %CPPSELF->legend.get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPLegend_IDX]), result, self);
+            </inject-code>
+        </add-function>
         <!-- Take a QCPPainter (opaque): removed, see the drawing-types note above. -->
         <modify-function signature="addLayer(const QString&amp;,const QCPHandle&lt;QCPLayer&gt;&amp;,QCustomPlot::LayerInsertMode)">
             <modify-argument index="return">
@@ -853,6 +955,315 @@
                 %CPPSELF->zoomIndicator(QCPHandle&lt;QCPAxisRect&gt;(%1), options);
             </inject-code>
         </add-function>
+        <!-- The matplotlib-named shortcuts (src/layoutelements/axisrect-shortcuts.h). Data is read in place or copied once
+             (doublesOf); each options struct is keyword arguments; the item is owned by the plot, through this rect. -->
+        <add-function signature="bar(PyObject@keys@, PyObject@values@, QBrush*@brush@ = nullptr, QPen*@pen@ = nullptr, PyObject@width@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPBars*">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto values = doublesOf(%2, "values");
+                std::optional&lt;double> width;
+                if (!keys || !values || !optionalNumber(%5, width) || !hasSameLength(*keys, *values))
+                    return nullptr;
+                QCPBarOptions options;
+                options.brush = optionalOf(%3);
+                options.pen = optionalOf(%4);
+                options.width = width;
+                options.name = %6;
+                options.keyAxis = axisHandle(%7);
+                options.valueAxis = axisHandle(%8);
+                QCPBars* bars = %CPPSELF->bar(*keys, *values, options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPBars_IDX]), bars, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="scatter(PyObject@keys@, PyObject@values@, QCPScatterStyle*@scatterStyle@ = nullptr, QPen*@pen@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPGraph*">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto values = doublesOf(%2, "values");
+                if (!keys || !values || !hasSameLength(*keys, *values))
+                    return nullptr;
+                QCPScatterOptions options;
+                if (%3)
+                    options.scatterStyle = *%3;
+                options.pen = optionalOf(%4);
+                options.name = %5;
+                options.keyAxis = axisHandle(%6);
+                options.valueAxis = axisHandle(%7);
+                QCPGraph* graph = %CPPSELF->scatter(*keys, *values, options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPGraph_IDX]), graph, self);
+            </inject-code>
+        </add-function>
+        <!-- errors are symmetric, or the lower errors when upper is given (the asymmetric bars). -->
+        <add-function signature="errorbar(PyObject@keys@, PyObject@values@, PyObject@errors@, PyObject@upper@ = nullptr, double@capWidth@ = 6, bool@line@ = true, QPen*@pen@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPGraph*">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto values = doublesOf(%2, "values");
+                const auto errors = doublesOf(%3, "errors");
+                std::optional&lt;std::vector&lt;double>> upper;
+                if (isGiven(%4)) {
+                    upper = doublesOf(%4, "upper");
+                    if (!upper)
+                        return nullptr;
+                }
+                if (!keys || !values || !errors || !hasSameLength(*keys, *values) || !hasSameLength(*keys, *errors))
+                    return nullptr;
+                QCPErrorbarOptions options;
+                options.pen = optionalOf(%7);
+                options.capWidth = %5;
+                options.line = %6;
+                options.name = %8;
+                options.keyAxis = axisHandle(%9);
+                options.valueAxis = axisHandle(%10);
+                QCPGraph* graph = upper
+                    ? %CPPSELF->errorbar(*keys, *values, *errors, *upper, options).get()
+                    : %CPPSELF->errorbar(*keys, *values, *errors, options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPGraph_IDX]), graph, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="hist(PyObject@samples@, int@bins@ = 10, QBrush*@brush@ = nullptr, QPen*@pen@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPHistogram*">
+            <inject-code class="target" position="beginning">
+                const auto samples = doublesOf(%1, "samples");
+                if (!samples)
+                    return nullptr;
+                QCPHistOptions options;
+                options.bins = %2;
+                options.brush = optionalOf(%3);
+                options.pen = optionalOf(%4);
+                options.name = %5;
+                options.keyAxis = axisHandle(%6);
+                options.valueAxis = axisHandle(%7);
+                QCPHistogram* histogram = %CPPSELF->hist(*samples, options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPHistogram_IDX]), histogram, self);
+            </inject-code>
+        </add-function>
+        <!-- samples holds one array per key: each key's box is drawn from its own samples. -->
+        <add-function signature="boxplot(PyObject@keys@, PyObject@samples@, PyObject@width@ = nullptr, QBrush*@brush@ = nullptr, QPen*@pen@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPStatisticalBox*">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto samples = samplesPerKeyOf(%2);
+                std::optional&lt;double> width;
+                if (!keys || !samples || !optionalNumber(%3, width))
+                    return nullptr;
+                QCPBoxOptions options;
+                options.width = width;
+                options.brush = optionalOf(%4);
+                options.pen = optionalOf(%5);
+                options.name = %6;
+                options.keyAxis = axisHandle(%7);
+                options.valueAxis = axisHandle(%8);
+                QCPStatisticalBox* box = %CPPSELF->boxplot(*keys, *samples, options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPStatisticalBox_IDX]), box, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="curve(PyObject@t@, PyObject@keys@, PyObject@values@, QPen*@pen@ = nullptr, PyObject@width@ = nullptr, QString@name@ = QString(), QCPScatterStyle*@scatterStyle@ = nullptr, QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPCurve*">
+            <inject-code class="target" position="beginning">
+                const auto t = doublesOf(%1, "t");
+                const auto keys = doublesOf(%2, "keys");
+                const auto values = doublesOf(%3, "values");
+                if (!t || !keys || !values || !hasSameLength(*t, *keys) || !hasSameLength(*keys, *values))
+                    return nullptr;
+                QCPLineOptions options;
+                if (!lineOptionsFrom(options, %4, %5, %6, %7, %8, %9))
+                    return nullptr;
+                QCPCurve* curve = %CPPSELF->curve(*t, *keys, *values, options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPCurve_IDX]), curve, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="candlestick(PyObject@keys@, PyObject@open@, PyObject@high@, PyObject@low@, PyObject@close@, QCPFinancial::ChartStyle@style@ = QCPFinancial::csCandlestick, PyObject@width@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPFinancial*">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto open = doublesOf(%2, "open");
+                const auto high = doublesOf(%3, "high");
+                const auto low = doublesOf(%4, "low");
+                const auto close = doublesOf(%5, "close");
+                std::optional&lt;double> width;
+                if (!keys || !open || !high || !low || !close || !optionalNumber(%7, width))
+                    return nullptr;
+                if (!hasSameLength(*keys, *open) || !hasSameLength(*keys, *high) || !hasSameLength(*keys, *low) || !hasSameLength(*keys, *close))
+                    return nullptr;
+                QCPCandlestickOptions options;
+                options.style = %6;
+                options.width = width;
+                options.name = %8;
+                options.keyAxis = axisHandle(%9);
+                options.valueAxis = axisHandle(%10);
+                QCPFinancial* candles = %CPPSELF->candlestick(*keys, *open, *high, *low, *close, options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPFinancial_IDX]), candles, self);
+            </inject-code>
+        </add-function>
+        <!-- The tracer sits on graph at key. -->
+        <add-function signature="tracer(QCPGraph*@graph@, double@key@, QCPItemTracer::TracerStyle@style@ = QCPItemTracer::tsCrosshair, double@size@ = 6, QPen*@pen@ = nullptr, QBrush*@brush@ = nullptr)" return-type="QCPItemTracer*">
+            <inject-code class="target" position="beginning">
+                QCPTracerOptions options;
+                options.style = %3;
+                options.size = %4;
+                options.pen = optionalOf(%5).value_or(QPen());
+                options.brush = optionalOf(%6).value_or(QBrush());
+                QCPItemTracer* item = %CPPSELF->tracer(QCPHandle&lt;QCPGraph>(%1), %2, options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemTracer_IDX]), item, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="ellipse(PyObject@a@, PyObject@b@, QPen*@pen@ = nullptr, QBrush*@brush@ = nullptr)" return-type="QCPItemEllipse*">
+            <inject-code class="target" position="beginning">
+                QCP::Position a, b;
+                if (!positionFromPython(%1, a) || !positionFromPython(%2, b))
+                    return nullptr;
+                QCPItemEllipse* item = %CPPSELF->ellipse(a, b, shapeOptionsFrom(%3, %4)).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemEllipse_IDX]), item, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="rect(PyObject@a@, PyObject@b@, QPen*@pen@ = nullptr, QBrush*@brush@ = nullptr)" return-type="QCPItemRect*">
+            <inject-code class="target" position="beginning">
+                QCP::Position a, b;
+                if (!positionFromPython(%1, a) || !positionFromPython(%2, b))
+                    return nullptr;
+                QCPItemRect* item = %CPPSELF->rect(a, b, shapeOptionsFrom(%3, %4)).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemRect_IDX]), item, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="arrow(PyObject@from@, PyObject@to@, QPen*@pen@ = nullptr, QCPLineEnding::EndingStyle@head@ = QCPLineEnding::esSpikeArrow)" return-type="QCPItemLine*">
+            <inject-code class="target" position="beginning">
+                QCP::Position from, to;
+                if (!positionFromPython(%1, from) || !positionFromPython(%2, to))
+                    return nullptr;
+                QCPArrowOptions options;
+                options.pen = optionalOf(%3).value_or(QPen());
+                options.head = QCPLineEnding(%4);
+                QCPItemLine* item = %CPPSELF->arrow(from, to, options).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemLine_IDX]), item, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="axvline(double@key@, QPen*@pen@ = nullptr)" return-type="QCPItemStraightLine*">
+            <inject-code class="target" position="beginning">
+                QCPItemStraightLine* item = %CPPSELF->axvline(%1, shapeOptionsFrom(%2, nullptr)).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemStraightLine_IDX]), item, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="axhline(double@value@, QPen*@pen@ = nullptr)" return-type="QCPItemStraightLine*">
+            <inject-code class="target" position="beginning">
+                QCPItemStraightLine* item = %CPPSELF->axhline(%1, shapeOptionsFrom(%2, nullptr)).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemStraightLine_IDX]), item, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="axvspan(double@lower@, double@upper@, QPen*@pen@ = nullptr, QBrush*@brush@ = nullptr)" return-type="QCPItemSpan*">
+            <inject-code class="target" position="beginning">
+                QCPItemSpan* item = %CPPSELF->axvspan(%1, %2, shapeOptionsFrom(%3, %4)).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemSpan_IDX]), item, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="axhspan(double@lower@, double@upper@, QPen*@pen@ = nullptr, QBrush*@brush@ = nullptr)" return-type="QCPItemSpan*">
+            <inject-code class="target" position="beginning">
+                QCPItemSpan* item = %CPPSELF->axhspan(%1, %2, shapeOptionsFrom(%3, %4)).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemSpan_IDX]), item, self);
+            </inject-code>
+        </add-function>
+    </object-type>
+
+    <!-- Parts the shortcuts hand out. Each is owned by the plot of the rect that made it. -->
+    <object-type name="QCPBars" parent-management="yes">
+        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
+        <add-function signature="dataCount()const" return-type="int">
+            <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
+        </add-function>
+        <modify-function signature="selectTestRect(const QRectF&amp;,bool)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="recordSegments(QCPDrawContext&amp;,const QList&lt;QCPDataRange&gt;&amp;,bool)const" remove="all"/>
+        <modify-function signature="recordBar(QCPDrawContext&amp;,double,double,const QPen&amp;,const QBrush&amp;)const" remove="all"/>
+    </object-type>
+    <object-type name="QCPHistogram" parent-management="yes">
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="recordRects(QCPDrawContext&amp;,int,const QPen&amp;,const QBrush&amp;)const" remove="all"/>
+        <modify-function signature="recordBars(QCPDrawContext&amp;,int,const ColumnLook&amp;)const" remove="all"/>
+        <modify-function signature="recordStep(QCPDrawContext&amp;,int,const ColumnLook&amp;)const" remove="all"/>
+        <modify-function signature="baseValue(QCPDrawContext&amp;)const" remove="all"/>
+    </object-type>
+    <object-type name="QCPStatisticalBox" parent-management="yes">
+        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
+        <add-function signature="dataCount()const" return-type="int">
+            <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
+        </add-function>
+        <modify-function signature="selectTestRect(const QRectF&amp;,bool)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="recordSegment(QCPDrawContext&amp;,const QCPDataRange&amp;,bool)const" remove="all"/>
+    </object-type>
+    <object-type name="QCPCurve" parent-management="yes">
+        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
+        <add-function signature="dataCount()const" return-type="int">
+            <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
+        </add-function>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="recordFill(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="recordSegments(QCPDrawContext&amp;,const QList&lt;QCPDataRange&gt;&amp;,bool,bool)const" remove="all"/>
+        <modify-function signature="recordLine(QCPDrawContext&amp;,const QCPDataRange&amp;,const QPen&amp;,bool)const" remove="all"/>
+        <modify-function signature="recordMarkers(QCPDrawContext&amp;,const QCPDataRange&amp;,const QCPScatterStyle&amp;,bool)const" remove="all"/>
+    </object-type>
+    <object-type name="QCPFinancial" parent-management="yes">
+        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
+        <add-function signature="dataCount()const" return-type="int">
+            <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
+        </add-function>
+        <modify-function signature="selectTestRect(const QRectF&amp;,bool)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="paintLegendIcon(QCPPainter*,const QRectF&amp;)const" remove="all"/>
+        <modify-function signature="recordSegment(QCPDrawContext&amp;,const QCPDataRange&amp;,bool)const" remove="all"/>
+        <enum-type name="ChartStyle" python-type="IntEnum"/>
+    </object-type>
+    <object-type name="QCPItemTracer" parent-management="yes">
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <enum-type name="TracerStyle" python-type="IntEnum"/>
+    </object-type>
+    <object-type name="QCPItemStraightLine" parent-management="yes">
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+    </object-type>
+    <object-type name="QCPItemSpan" parent-management="yes">
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+    </object-type>
+    <object-type name="QCPItemRect" parent-management="yes">
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+    </object-type>
+    <object-type name="QCPItemLine" parent-management="yes">
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+    </object-type>
+    <object-type name="QCPItemEllipse" parent-management="yes">
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+    </object-type>
+
+    <!-- The legend of a plot: rows for its plottables, shown or hidden. -->
+    <object-type name="QCPLegend" parent-management="yes">
+        <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
+        <modify-function signature="draw(QCPPainter*)" remove="all"/>
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="hasItemWithPlottable(const QCPHandle&lt;QCPPlottable&gt;&amp;)const" remove="all"/>
+        <add-function signature="hasItemWithPlottable(QCPPlottable*@plottable@)const" return-type="bool">
+            <inject-code class="target" position="beginning">%PYARG_0 = PyBool_FromLong(%CPPSELF->hasItemWithPlottable(QCPHandle&lt;QCPPlottable&gt;(%1)));</inject-code>
+        </add-function>
+    </object-type>
+
+    <!-- The colours of a plot: a theme is a QObject the plot applies. Light and dark are the two built in. -->
+    <object-type name="QCPTheme" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="light(QObject*)" remove="all"/>
+        <modify-function signature="dark(QObject*)" remove="all"/>
+        <add-function signature="light(QCustomPlot*@plot@)" return-type="QCPTheme*" static="yes">
+            <inject-code class="target" position="beginning">
+                QCPTheme* theme = QCPTheme::light(%1).get();
+                PyObject* owner = partPointerToPython&lt;QCustomPlot&gt;(%1);
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPTheme_IDX]), theme, owner);
+                Py_XDECREF(owner);
+            </inject-code>
+        </add-function>
+        <add-function signature="dark(QCustomPlot*@plot@)" return-type="QCPTheme*" static="yes">
+            <inject-code class="target" position="beginning">
+                QCPTheme* theme = QCPTheme::dark(%1).get();
+                PyObject* owner = partPointerToPython&lt;QCustomPlot&gt;(%1);
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPTheme_IDX]), theme, owner);
+                Py_XDECREF(owner);
+            </inject-code>
+        </add-function>
     </object-type>
 
     <!-- The grid of an axis: owned by the axis, handed out by QCPAxis.grid() (an add-function below). -->
@@ -892,7 +1303,26 @@
         </add-function>
     </object-type>
     <object-type name="QCPGraph" parent-management="yes">
+        <modify-function signature="setComponentSelection(int,QCPDataSelection)" remove="all"/>
+        <modify-function signature="selectTestRect(const QRectF&amp;,bool)const" remove="all"/>
+        <modify-function signature="drawComponentLegendIcon(QCPPainter*,int,const QLineF&amp;)const" remove="all"/>
+        <modify-function signature="drawEmptyLegendIcon(QCPPainter*,const QLineF&amp;)const" remove="all"/>
+        <modify-function signature="componentHits(const QVariant&amp;)const" remove="all"/>
+        <modify-function signature="selectComponentRows(const QVector&lt;QCPDataSelection&gt;&amp;,bool,bool*)" remove="all"/>
+        <modify-function signature="assignSelection(const QCPDataSelection&amp;)" remove="all"/>
+        <modify-function signature="drawLegendGlyph(QCPPainter*,const QCPGraphComponent&amp;,const std::optional&lt;QBrush&gt;&amp;,const QLineF&amp;)const" remove="all"/>
+        <modify-function signature="recordLegendSegment(QCPDrawContext&amp;,const QCPGraphComponent&amp;,const std::optional&lt;QBrush&gt;&amp;,double)const" remove="all"/>
+        <modify-function signature="shapeFillRows(QCPDrawContext&amp;,const Fill&amp;,std::vector&lt;qcp::fill::StripPoint&gt;)const" remove="all"/>
+        <modify-function signature="recordComponent(QCPDrawContext&amp;,int,std::vector&lt;QPointF&gt;,const std::vector&lt;int&gt;&amp;,const QCPMultiDataSource&amp;,bool,double,const QCPScale&amp;)const" remove="all"/>
+        <modify-function signature="recordLine(QCPDrawContext&amp;,QCPLine::LineStyle,std::vector&lt;QPointF&gt;,const QVector&lt;int&gt;&amp;,QPen,double,const QCPScale&amp;)const" remove="all"/>
+        <modify-function signature="recordMarkers(QCPDrawContext&amp;,const QCPGraphComponent&amp;,const std::vector&lt;QPointF&gt;&amp;,const std::vector&lt;int&gt;&amp;,bool,const std::vector&lt;char&gt;&amp;,bool)const" remove="all"/>
+        <modify-function signature="recordFills(QCPDrawContext&amp;,const QCPMultiDataSource&amp;,int,int)const" remove="all"/>
+        <modify-function signature="recordErrorBars(QCPDrawContext&amp;,const QCPMultiDataSource&amp;,bool,int,int)const" remove="all"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <add-function signature="componentLineStyle(int@index@)const" return-type="QCPLine::LineStyle">
+            <inject-code class="target" position="beginning">QCPLine::LineStyle style = %CPPSELF->component(%1).lineStyle;
+                %PYARG_0 = %CONVERTTOPYTHON[QCPLine::LineStyle](style);</inject-code>
+        </add-function>
         <modify-function signature="QCPGraph(QCP::Capabilities)" remove="all"/>
         <!-- The vector and QVector overloads are replaced by setData(keys, values), which reads the
              arrays in place. -->

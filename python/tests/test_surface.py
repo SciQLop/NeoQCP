@@ -83,13 +83,14 @@ plot.replot()
 print(json.dumps(outcomes))
 """
 
-# The Python-side outcome of each Q_PROPERTY access, as observed. Reads of theme and selectionRect fail
-# because their getters return handles to types the module does not bind. Writing None resets them.
+# The Python-side outcome of each Q_PROPERTY access, as observed. The theme is read-only as a property:
+# its setter takes a handle shiboken cannot convert, so writes go through setTheme(). selectionRect reads
+# fail because its getter returns a handle to a type the module does not bind; writing None resets it.
 TRUE_PROPERTY_OUTCOMES = {
     "graph.layer read": "QCPLayer",
     "graph.layer write": "AttributeError",
-    "plot.theme read": "AttributeError",
-    "plot.theme write None": "ok",
+    "plot.theme read": "QCPTheme",
+    "plot.theme write None": "AttributeError",
     "plot.selectionRect read": "AttributeError",
     "plot.selectionRect write None": "ok",
     "plot.currentLayer read": "QCPLayer",

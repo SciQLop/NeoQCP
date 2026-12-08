@@ -5112,6 +5112,17 @@ void QCustomPlot::keyReleaseEvent(QKeyEvent* event)
   so the slot runs before the caller goes on and its accept() is already known. Returns false when a
   slot deleted the plot: the event is accepted on the dead widget's behalf by the outer scope.
 */
+namespace
+{
+// Key events come from the GUI thread only, so a plain pointer is enough.
+KeyEventHandler keyEventHandler = nullptr;
+}
+
+KeyEventHandler setKeyEventHandler(KeyEventHandler handler)
+{
+    return std::exchange(keyEventHandler, handler);
+}
+
 bool QCustomPlot::offerKey(QKeyEvent* event, void (QCustomPlot::*signal)(QKeyEvent*))
 {
     event->ignore(); // the plot hands the key to its parent, unless a slot takes it
@@ -5120,6 +5131,8 @@ bool QCustomPlot::offerKey(QKeyEvent* event, void (QCustomPlot::*signal)(QKeyEve
         const QCPEmissionScope scope(QCPEmissionScope::Kind::Event);
         deliver(this, [this, event, signal] { (this->*signal)(event); });
     }
+    if (keyEventHandler)
+        keyEventHandler(event);
     return bool(alive);
 }
 

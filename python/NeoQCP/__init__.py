@@ -42,6 +42,7 @@ with _no_pyside_features_while_importing():
     from . import NeoQCPBindings
     from .NeoQCPBindings import *
     NeoQCPBindings.installPartConverters()
+    NeoQCPBindings.installKeyEventHandler()
     NeoQCPBindings.installMisuseHandler(MisuseWarning)
     atexit.register(NeoQCPBindings.stopMisuseWarnings)
 

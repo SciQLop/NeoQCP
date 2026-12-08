@@ -1,0 +1,114 @@
+"""The matplotlib-named shortcuts of an axis rect: each returns its item, and one of its options is seen on it."""
+
+import pytest
+from PySide6.QtCore import QRectF
+from PySide6.QtGui import QBrush, QColor, QPen
+
+from NeoQCP import (QCP, QCPBars, QCPCurve, QCPFinancial, QCPGraph, QCPHistogram, QCPItemEllipse,
+                    QCPItemLine, QCPItemRect, QCPItemSpan, QCPItemStraightLine, QCPItemTracer,
+                    QCPStatisticalBox, QCustomPlot)
+
+
+@pytest.fixture
+def rect(qapp):
+    plot = QCustomPlot()
+    axis_rect = plot.axisRect()
+    axis_rect.xAxis().setRange(0, 10)
+    axis_rect.yAxis().setRange(-1, 4)
+    return axis_rect
+
+
+def test_bar_makes_one_bar_per_key(rect):
+    bars = rect.bar([0.0, 1.0, 2.0], [1.0, 2.0, 3.0], width=0.5)
+    assert isinstance(bars, QCPBars)
+    assert bars.dataCount() == 3
+
+
+def test_scatter_draws_markers_without_a_line(rect):
+    graph = rect.scatter([0.0, 1.0], [1.0, 2.0])
+    assert isinstance(graph, QCPGraph)
+    assert graph.lineStyle() == QCPGraph.lsNone
+
+
+def test_errorbar_joins_the_values_unless_line_is_false(rect):
+    joined = rect.errorbar([0.0, 1.0], [1.0, 2.0], [0.5, 0.5])
+    bars_only = rect.errorbar([0.0, 1.0], [1.0, 2.0], [0.5, 0.5], line=False)
+    assert isinstance(joined, QCPGraph)
+    assert joined.componentLineStyle(0) == QCPGraph.lsLine
+    assert bars_only.componentLineStyle(0) == QCPGraph.lsNone
+
+
+def test_hist_bins_the_samples(rect):
+    hist = rect.hist([0.1, 0.5, 0.9, 1.5], bins=4)
+    assert isinstance(hist, QCPHistogram)
+    assert hist.bins() == 4
+
+
+def test_boxplot_has_one_box_per_key_with_samples(rect):
+    box = rect.boxplot([0.0, 1.0], [[1.0, 2.0, 3.0], [2.0, 4.0]])
+    assert isinstance(box, QCPStatisticalBox)
+    assert box.dataCount() == 2
+
+
+def test_curve_has_one_point_per_sample(rect):
+    curve = rect.curve([0.0, 1.0, 2.0], [0.0, 1.0, 2.0], [1.0, 0.0, 1.0])
+    assert isinstance(curve, QCPCurve)
+    assert curve.dataCount() == 3
+
+
+def test_candlestick_has_one_candle_per_key(rect):
+    candles = rect.candlestick([0.0, 1.0], [1.0, 2.0], [2.0, 3.0], [0.5, 1.5], [1.5, 2.5])
+    assert isinstance(candles, QCPFinancial)
+    assert candles.dataCount() == 2
+
+
+def test_tracer_takes_its_size_as_a_keyword(rect):
+    graph = rect.line([0.0, 1.0, 2.0], [0.0, 1.0, 2.0])
+    tracer = rect.tracer(graph, 1.0, size=9)
+    assert isinstance(tracer, QCPItemTracer)
+    assert tracer.size() == 9
+
+
+def test_tracer_takes_its_style_as_a_keyword(rect):
+    graph = rect.line([0.0, 1.0, 2.0], [0.0, 1.0, 2.0])
+    tracer = rect.tracer(graph, 1.0, style=QCPItemTracer.tsCircle)
+    assert tracer.style() == QCPItemTracer.tsCircle
+
+
+def test_rect_takes_its_pen_as_a_keyword(rect):
+    shape = rect.rect(QCP.AxisRatio(0.1, 0.1), QCP.AxisRatio(0.9, 0.9), pen=QPen(QColor("red")))
+    assert isinstance(shape, QCPItemRect)
+    assert shape.pen().color() == QColor("red")
+
+
+def test_ellipse_is_an_item_with_its_brush(rect):
+    shape = rect.ellipse(QCP.AxisRatio(0.1, 0.1), QCP.AxisRatio(0.9, 0.9), brush=QBrush(QColor("blue")))
+    assert isinstance(shape, QCPItemEllipse)
+    assert shape.brush().color() == QColor("blue")
+
+
+def test_arrow_is_a_line_item(rect):
+    arrow = rect.arrow(QCP.AxisRatio(0.1, 0.1), QCP.AxisRatio(0.9, 0.9), pen=QPen(QColor("green")))
+    assert isinstance(arrow, QCPItemLine)
+    assert arrow.pen().color() == QColor("green")
+
+
+def test_axvline_spans_the_rect_through_its_key(rect):
+    line = rect.axvline(3.0, pen=QPen(QColor("red")))
+    assert isinstance(line, QCPItemStraightLine)
+    assert line.pen().color() == QColor("red")
+
+
+def test_axhline_is_a_straight_line_item(rect):
+    assert isinstance(rect.axhline(1.0), QCPItemStraightLine)
+
+
+def test_axvspan_covers_the_keys_in_either_order(rect):
+    span = rect.axvspan(5.0, 2.0)
+    assert isinstance(span, QCPItemSpan)
+    assert span.range().lower == 2.0
+    assert span.range().upper == 5.0
+
+
+def test_axhspan_is_a_span_item(rect):
+    assert isinstance(rect.axhspan(0.0, 1.0, brush=QBrush(QColor("grey"))), QCPItemSpan)

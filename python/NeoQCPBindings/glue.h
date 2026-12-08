@@ -44,6 +44,19 @@ void invalidateOnDestroy(T *object)
     });
 }
 
+class QKeyEvent;
+
+// Invalidates the wrapper of a key event once its key signals have been delivered. Qt owns the event and
+// destroys it when the key is handled, so a slot that kept it must get RuntimeError, not freed memory.
+inline void invalidateKeyEvent(QKeyEvent* event)
+{
+    if (!Py_IsInitialized())
+        return;
+    Shiboken::GilState gil;
+    if (SbkObject* wrapper = Shiboken::BindingManager::instance().retrieveWrapper(static_cast<const void*>(event)))
+        invalidateAndUnregister(wrapper);
+}
+
 // Converts an object the plot owns to its Python wrapper; a null object becomes None.
 // The wrapper keeps \a owner alive (a null owner keeps nothing alive). The plot is the root:
 // nothing owns it, so parentPlot() passes no owner.

@@ -113,6 +113,28 @@ COVERED = {
     "rangeZoomAxis": (lambda e: e.rect.rangeZoomAxis(Qt.Orientation.Horizontal), B.QCPAxis),
     "rangeDragAxes": (lambda e: e.rect.rangeDragAxes(Qt.Orientation.Horizontal), B.QCPAxis),
     "rangeZoomAxes": (lambda e: e.rect.rangeZoomAxes(Qt.Orientation.Horizontal), B.QCPAxis),
+    "bar": (lambda e: e.rect.bar([0.0, 1.0], [1.0, 2.0]), B.QCPBars),
+    "scatter": (lambda e: e.rect.scatter([0.0, 1.0], [1.0, 2.0]), B.QCPGraph),
+    "errorbar": (lambda e: e.rect.errorbar([0.0, 1.0], [1.0, 2.0], [0.5, 0.5]), B.QCPGraph),
+    "hist": (lambda e: e.rect.hist([0.1, 0.5, 0.9], bins=2), B.QCPHistogram),
+    "boxplot": (lambda e: e.rect.boxplot([0.0, 1.0], [[1.0, 2.0, 3.0], [2.0, 4.0]]), B.QCPStatisticalBox),
+    "curve": (lambda e: e.rect.curve([0.0, 1.0], [0.0, 1.0], [1.0, 0.0]), B.QCPCurve),
+    "candlestick": (lambda e: e.rect.candlestick([0.0, 1.0], [1.0, 2.0], [2.0, 3.0], [0.5, 1.5], [1.5, 2.5]),
+                    B.QCPFinancial),
+    "tracer": (lambda e: e.rect.tracer(e.graph, 1.0), B.QCPItemTracer),
+    "rect": (lambda e: e.rect.rect(NeoQCP.QCP.AxisRatio(0.1, 0.1), NeoQCP.QCP.AxisRatio(0.9, 0.9)), B.QCPItemRect),
+    "ellipse": (lambda e: e.rect.ellipse(NeoQCP.QCP.AxisRatio(0.1, 0.1), NeoQCP.QCP.AxisRatio(0.9, 0.9)),
+                B.QCPItemEllipse),
+    "arrow": (lambda e: e.rect.arrow(NeoQCP.QCP.AxisRatio(0.1, 0.1), NeoQCP.QCP.AxisRatio(0.9, 0.9)), B.QCPItemLine),
+    "axvline": (lambda e: e.rect.axvline(3.0), B.QCPItemStraightLine),
+    "axhline": (lambda e: e.rect.axhline(1.0), B.QCPItemStraightLine),
+    "axvspan": (lambda e: e.rect.axvspan(2.0, 5.0), B.QCPItemSpan),
+    "axhspan": (lambda e: e.rect.axhspan(0.0, 1.0), B.QCPItemSpan),
+    "legend": (lambda e: e.plot.legend(), B.QCPLegend),
+    "theme": (lambda e: e.plot.theme(), B.QCPTheme),
+    "ownedTheme": (lambda e: e.plot.ownedTheme(), B.QCPTheme),
+    "light": (lambda e: B.QCPTheme.light(e.plot), B.QCPTheme),
+    "dark": (lambda e: B.QCPTheme.dark(e.plot), B.QCPTheme),
 }
 
 
@@ -157,16 +179,17 @@ def test_dropped_inset_frees_without_crashing_gc(qapp):
     gc.collect()
 
 
+# The accessor each part kind answers with: once its C++ object is gone, the call raises RuntimeError.
+TOUCH_ACCESSORS = [
+    (B.QCPAxisRect, "xAxis"), (B.QCPAxisBase, "range"), (B.QCustomPlot, "layerCount"), (B.QCPLayer, "name"),
+    ((B.QCPItemText, B.QCPItemAnnotation), "text"), (B.QCPItemSpan, "range"), (B.QCPLegend, "itemCount"),
+    ((B.QCPBars, B.QCPStatisticalBox, B.QCPFinancial, B.QCPCurve), "dataCount"), (B.QCPTheme, "background"),
+    ((B.QCPItemLine, B.QCPItemStraightLine, B.QCPItemRect, B.QCPItemEllipse, B.QCPItemTracer), "pen"),
+    ((B.QCPLayerable, B.QCPGrid), "visible"),
+]
+
+
 def touch(part):
     """A call through the wrapper: it raises RuntimeError once the C++ object is gone."""
-    if isinstance(part, B.QCPAxisRect):
-        return part.xAxis()
-    if isinstance(part, B.QCPAxisBase):
-        return part.range()
-    if isinstance(part, B.QCustomPlot):
-        return part.layerCount()
-    if isinstance(part, B.QCPLayer):
-        return part.name()
-    if isinstance(part, (B.QCPItemText, B.QCPItemAnnotation)):
-        return part.text()
-    return part.teardownPlot()
+    accessor = next(name for kinds, name in TOUCH_ACCESSORS if isinstance(part, kinds))
+    return getattr(part, accessor)()

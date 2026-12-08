@@ -142,15 +142,15 @@ inline std::optional<NeoqcpColumn> formatColumn(const std::shared_ptr<NeoqcpBuff
 }
 
 // The buffer of \a object with strides allowed, or null (the error cleared) when it exports none.
+// The view is filled in place: with PyBUF_STRIDES the exporter points view.strides at view.itemsize, so a
+// copy of the struct would keep a pointer into the local it was copied from.
 inline std::shared_ptr<NeoqcpBuffer> acquireBuffer(PyObject* object)
 {
-    Py_buffer view;
-    if (PyObject_GetBuffer(object, &view, PyBUF_STRIDES | PyBUF_FORMAT) != 0) {
+    auto buffer = std::make_shared<NeoqcpBuffer>();
+    if (PyObject_GetBuffer(object, &buffer->view, PyBUF_STRIDES | PyBUF_FORMAT) != 0) {
         PyErr_Clear();
         return nullptr;
     }
-    auto buffer = std::make_shared<NeoqcpBuffer>();
-    buffer->view = view;
     return buffer;
 }
 
@@ -655,6 +655,102 @@ inline PyObject* positionToPython(const QCP::Position& position)
             return Shiboken::Conversions::copyToPython(Shiboken::Conversions::getConverter(positionTypeName(form)), &form);
         },
         position);
+}
+
+// The numbers of a 1-D Python array-like as doubles, or nullopt with the error set.
+inline std::optional<std::vector<double>> doublesOf(PyObject* object, const char* name)
+{
+    const auto column = neoqcpColumn(object, name);
+    if (!column)
+        return std::nullopt;
+    return asDoubles(column->numbers);
+}
+
+// One 1-D array-like per key, as the doubles of each. Nullopt with the error set.
+inline std::optional<std::vector<std::vector<double>>> samplesPerKeyOf(PyObject* object)
+{
+    Shiboken::AutoDecRef iterator(PyObject_GetIter(object));
+    if (iterator.isNull())
+        return std::nullopt;
+    std::vector<std::vector<double>> samples;
+    while (PyObject* item = PyIter_Next(iterator.object())) {
+        Shiboken::AutoDecRef element(item);
+        const auto values = doublesOf(item, "samples");
+        if (!values)
+            return std::nullopt;
+        samples.push_back(*values);
+    }
+    if (PyErr_Occurred())
+        return std::nullopt;
+    return samples;
+}
+
+// Whether two arrays have the same length; otherwise a ValueError is set and false returned.
+inline bool hasSameLength(const std::vector<double>& first, const std::vector<double>& second)
+{
+    if (first.size() == second.size())
+        return true;
+    PyErr_SetString(PyExc_ValueError, "the arrays must have equal length");
+    return false;
+}
+
+// A keyword argument is given when it is neither absent nor None.
+inline bool isGiven(PyObject* object)
+{
+    return object && object != Py_None;
+}
+
+// A number a call names, when it is given. False with the error set when it is not a number.
+inline bool optionalNumber(PyObject* object, std::optional<double>& number)
+{
+    if (!isGiven(object))
+        return true;
+    const double value = PyFloat_AsDouble(object);
+    if (value == -1.0 && PyErr_Occurred())
+        return false;
+    number = value;
+    return true;
+}
+
+// The value a keyword pointer names, or nullopt (the item's own default) when it is null.
+template <typename T>
+std::optional<T> optionalOf(const T* value)
+{
+    return value ? std::optional<T>(*value) : std::nullopt;
+}
+
+inline QCPHandle<QCPAxis> axisHandle(QCPAxis* axis)
+{
+    return axis ? QCPHandle<QCPAxis>(axis) : QCPHandle<QCPAxis>();
+}
+
+// The options of a line call: a pen, a width (None keeps the pen's own), a name, a marker style and the axes.
+inline bool lineOptionsFrom(QCPLineOptions& options, QPen* pen, PyObject* width, const QString& name,
+                            QCPScatterStyle* scatterStyle, QCPAxis* keyAxis, QCPAxis* valueAxis)
+{
+    std::optional<double> number;
+    if (!optionalNumber(width, number))
+        return false;
+    options.pen = optionalOf(pen);
+    if (number)
+        options.width = QCP::PixelLength { *number };
+    options.name = name;
+    if (scatterStyle)
+        options.scatterStyle = *scatterStyle;
+    options.keyAxis = axisHandle(keyAxis);
+    options.valueAxis = axisHandle(valueAxis);
+    return true;
+}
+
+// The options of a shape call: its outline pen and its fill brush, each kept at the item's own when null.
+inline QCPShapeOptions shapeOptionsFrom(QPen* pen, QBrush* brush)
+{
+    QCPShapeOptions options;
+    if (pen)
+        options.pen = *pen;
+    if (brush)
+        options.brush = *brush;
+    return options;
 }
 
 #endif
