@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor, QPen
 from PySide6.QtTest import QTest
 
 import fill_between
+import NeoQCP
 from NeoQCP import QCPGraph, QCPScatterStyle, QCustomPlot
 
 
@@ -56,3 +57,9 @@ def test_fill_between_returns_the_fill_to_restyle_or_remove(qapp):
     count = plot.plottableCount()
     plot.removePlottable(fill)
     assert plot.plottableCount() == count - 1
+
+
+def test_fill_between_returns_the_fill_part_type(qapp):
+    plot = fill_between.make()
+    fill = plot.axisRect().fillBetween(plot.plottable(0), plot.plottable(1))
+    assert isinstance(fill, NeoQCP.QCPFillBetween)
