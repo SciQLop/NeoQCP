@@ -488,9 +488,52 @@ inline std::shared_ptr<QCPDataSource2D> gridSource(std::vector<double> x, std::v
     }, grid.values.numbers);
 }
 
-// The source of a colour map over x and y: the axes are copied (they are short), z is viewed in place when
-// it allows it. Empty input gives no source and no error, which clears the map. nullptr with the error set
-// otherwise.
+// True when every entry is finite and the entries never decrease: the 2-D source's contract on an axis.
+inline bool isSortedFinite(const std::vector<double>& axis)
+{
+    return std::ranges::is_sorted(axis) && std::ranges::all_of(axis, [](double value) { return std::isfinite(value); });
+}
+
+// The indexes of the finite entries of \a axis, in ascending order of value: the axis as the source needs it.
+inline std::vector<std::size_t> orderedIndexes(const std::vector<double>& axis)
+{
+    std::vector<std::size_t> order;
+    for (std::size_t i = 0; i < axis.size(); ++i) {
+        if (std::isfinite(axis[i]))
+            order.push_back(i);
+    }
+    std::ranges::stable_sort(order, std::ranges::less {}, [&axis](std::size_t i) { return axis[i]; });
+    return order;
+}
+
+// simplify: an axis the source cannot read as it is (unsorted, or with non-finite entries) is normalised by
+// copying z in the order the axes now have. The upgrade path is a source that sorts through an index map.
+inline std::shared_ptr<QCPDataSource2D> normalisedSource(const std::vector<double>& x, const std::vector<double>& y,
+                                                         const NeoqcpGrid& grid, std::size_t ny)
+{
+    const auto rows = orderedIndexes(x);
+    const auto cols = orderedIndexes(y);
+    if (rows.empty() || cols.empty())
+        return nullptr;
+    auto owner = std::make_shared<std::vector<double>>();
+    owner->reserve(rows.size() * cols.size());
+    std::visit([&](const auto& z) {
+        for (const std::size_t i : rows) {
+            for (const std::size_t j : cols)
+                owner->push_back(static_cast<double>(z[i * ny + j]));
+        }
+    }, grid.values.numbers);
+    std::vector<double> xs, ys;
+    for (const std::size_t i : rows)
+        xs.push_back(x[i]);
+    for (const std::size_t j : cols)
+        ys.push_back(y[j]);
+    return gridSourceOf(std::move(xs), std::move(ys), std::span<const double>(owner->data(), owner->size()), owner);
+}
+
+// The source of a colour map over x and y. A sorted, finite pair of axes keeps z as a view; any other axes are
+// normalised (normalisedSource). Empty input gives no source and no error, which clears the map. nullptr with
+// the error set otherwise.
 inline std::shared_ptr<QCPDataSource2D> neoqcpSource2D(PyObject* x, PyObject* y, PyObject* z)
 {
     const auto keys = neoqcpColumn(x, "x");
@@ -504,13 +547,17 @@ inline std::shared_ptr<QCPDataSource2D> neoqcpSource2D(PyObject* x, PyObject* y,
         return nullptr;
     const std::size_t nx = sizeOf(*keys);
     const std::size_t ny = sizeOf(*axis);
-    if (nx == 0 || ny == 0 || sizeOf(grid->values) == 0)
-        return nullptr;
     if (!gridFits(*grid, nx, ny)) {
         PyErr_SetString(PyExc_ValueError, "z needs one value per grid point: x.size() * y.size() values, or an array of shape (x.size(), y.size())");
         return nullptr;
     }
-    return gridSource(asDoubles(keys->numbers), asDoubles(axis->numbers), *grid);
+    if (sizeOf(grid->values) == 0)
+        return nullptr;
+    const auto xs = asDoubles(keys->numbers);
+    const auto ys = asDoubles(axis->numbers);
+    if (!isSortedFinite(xs) || !isSortedFinite(ys))
+        return normalisedSource(xs, ys, *grid, ny);
+    return gridSource(xs, ys, *grid);
 }
 
 // Gives \a map its data from x, y and z (see neoqcpSource2D). Errors set and false returned.

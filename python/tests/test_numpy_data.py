@@ -8,6 +8,8 @@ import numpy as np
 import pytest
 
 import NeoQCP
+import pictures
+from PySide6.QtGui import QImage
 
 
 def offscreen_env():
@@ -281,11 +283,19 @@ def test_grid_shape_must_match_the_axes(qapp):
         plot.axisRect().colorMap(np.arange(3.0), np.arange(5.0), np.ones((4, 5)))
 
 
-def test_empty_grid_clears_the_map(qapp):
-    plot = NeoQCP.QCustomPlot()
-    color_map = plot.axisRect().colorMap(np.arange(4.0), np.arange(5.0), np.ones((4, 5)))
+def test_empty_grid_clears_the_map(qapp, tmp_path):
+    cleared = NeoQCP.QCustomPlot()
+    color_map = cleared.axisRect().colorMap(np.arange(4.0), np.arange(5.0), np.ones((4, 5)), colorBar=False)
     color_map.setData(np.array([]), np.array([]), np.empty((0, 0)))
-    plot.replot()
+    never_had_data = NeoQCP.QCustomPlot()
+    never_had_data.axisRect().colorMap(np.array([]), np.array([]), np.empty((0, 0)), colorBar=False)
+    pictures.assert_same_picture(render_image(cleared, tmp_path), render_image(never_had_data, tmp_path), tmp_path)
+
+
+def test_empty_grid_with_axes_is_a_value_error(qapp):
+    plot = NeoQCP.QCustomPlot()
+    with pytest.raises(ValueError):
+        plot.axisRect().colorMap(np.arange(4.0), np.arange(5.0), np.empty((0, 0)))
 
 
 def test_colour_map_takes_every_option_as_a_keyword(qapp):
@@ -309,3 +319,45 @@ def test_dropping_a_2d_grid_while_a_worker_reads_it(qapp, tmp_path):
         plot.resize(width, 500)
         plot.replot()
     assert render(plot, tmp_path) == expected
+
+
+def render_image(plot, tmp_path):
+    """The picture of a plot as a QImage."""
+    plot.resize(300, 200)
+    plot.replot()
+    png = tmp_path / "axes.png"
+    assert plot.savePng(str(png), 300, 200)
+    return QImage(str(png))
+
+
+def picture_image(tmp_path, x, y, z):
+    """The picture of a plot whose one colour map is colorMap(x, y, z), as a QImage."""
+    plot = NeoQCP.QCustomPlot()
+    plot.axisRect().colorMap(x, y, z)
+    return render_image(plot, tmp_path)
+
+
+@pytest.mark.parametrize("axis", ["x", "y"])
+def test_shuffled_axis_gives_the_sorted_picture(qapp, tmp_path, axis):
+    x, y = np.arange(4.0) * 1.5, np.arange(5.0) * 0.5
+    z = np.arange(20.0).reshape(4, 5)
+    if axis == "x":
+        perm = np.array([2, 0, 3, 1])
+        shuffled = picture_image(tmp_path, x[perm], y, z[perm])
+    else:
+        perm = np.array([3, 0, 4, 1, 2])
+        shuffled = picture_image(tmp_path, x, y[perm], z[:, perm])
+    pictures.assert_same_picture(shuffled, picture_image(tmp_path, x, y, z), tmp_path)
+
+
+@pytest.mark.parametrize("axis, bad", [("x", np.nan), ("y", np.nan), ("y", np.inf)])
+def test_non_finite_axis_entry_drops_its_row_or_column(qapp, tmp_path, axis, bad):
+    x, y = np.arange(4.0), np.arange(5.0)
+    z = np.arange(20.0).reshape(4, 5)
+    if axis == "x":
+        dirty = picture_image(tmp_path, np.array([0.0, 1.0, bad, 3.0]), y, z)
+        clean = picture_image(tmp_path, np.array([0.0, 1.0, 3.0]), y, z[[0, 1, 3]])
+    else:
+        dirty = picture_image(tmp_path, x, np.array([0.0, 1.0, bad, 3.0, 4.0]), z)
+        clean = picture_image(tmp_path, x, np.array([0.0, 1.0, 3.0, 4.0]), z[:, [0, 1, 3, 4]])
+    pictures.assert_same_picture(dirty, clean, tmp_path)

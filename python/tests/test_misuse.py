@@ -281,3 +281,19 @@ def test_graph_of_a_deleted_plot_raises(qapp):
     shiboken6.delete(plot)
     with pytest.raises(RuntimeError):
         graph.dataCount()
+
+
+def test_setting_no_colour_scale_drops_the_map_scale(qapp):
+    plot = NeoQCP.QCustomPlot()
+    color_map = plot.axisRect().colorMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0])
+    assert _catch(lambda: color_map.setColorScale(None)) is None
+    assert color_map.namedColorScale() is None
+
+
+def test_deleted_colour_scale_is_refused_not_used(qapp):
+    plot = NeoQCP.QCustomPlot()
+    scale = plot.axisRect().colorScale()
+    color_map = plot.axisRect().colorMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0])
+    shiboken6.delete(scale)
+    with pytest.raises(RuntimeError):
+        color_map.setColorScale(scale)
