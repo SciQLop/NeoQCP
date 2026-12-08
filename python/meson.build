@@ -28,9 +28,14 @@ shiboken_gen = find_program('NeoQCPBindings/helper_scripts/shiboken-gen.py')
 pybin_dir = run_command(python3, '-c', 'import sysconfig; print(sysconfig.get_path("scripts"))').stdout().strip()
 shiboken = find_program(f'shiboken@pyside_version@', dirs: [pybin_dir])
 
+typesystem_xml = meson.current_source_dir() / 'NeoQCPBindings' / 'typesystem.xml'
 generated_srcs = run_command(python3, src_list,
     '--build-system', 'meson',
-    '--bindings', meson.current_source_dir() / 'NeoQCPBindings' / 'typesystem.xml').stdout().split(';')
+    '--bindings', typesystem_xml).stdout().split(';')
+# generated_srcs is computed from typesystem.xml at configure time, and meson only reruns configure
+# for files it knows about. A configure_file on the xml makes ninja reconfigure when it changes;
+# without it a newly bound type gets no wrapper until a manual reconfigure.
+configure_file(input: typesystem_xml, output: 'typesystem.xml', copy: true)
 
 modules_arg = '--modules=' + ','.join(qt_modules)
 shiboken_build_flags = run_command(python3, shiboken_helper,
