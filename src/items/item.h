@@ -702,12 +702,15 @@ public:
     [[nodiscard]] QCPItemAnchorOps parentAnchorY() const;
 
     //! Every position is also an anchor: the handle hands it out as one.
-    operator QCPItemAnchorOps() const { return QCPItemAnchorOps(*this); }
+    //! Built from the base handle: from *this, the copy would pick this very operator and call
+    //! itself without end, which clang takes as undefined and traps.
+    operator QCPItemAnchorOps() const { return QCPItemAnchorOps(static_cast<const Base&>(*this)); }
     //! The position as an anchor plus a pixel offset, the 2.x `position + offset` (see
     //! QCP::AnchorOffset).
     [[nodiscard]] QCP::AnchorOffset operator+(QCP::PixelOffset offset) const
     {
-        return QCP::AnchorOffset { std::make_shared<const QCP::AnchorHandle>(QCPItemAnchorOps(*this)), offset };
+        const auto anchor = std::make_shared<const QCP::AnchorHandle>(static_cast<QCPItemAnchorOps>(*this));
+        return QCP::AnchorOffset { anchor, offset };
     }
 
     // setters:

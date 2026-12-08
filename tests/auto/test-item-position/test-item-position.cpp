@@ -330,6 +330,16 @@ void TestItemPosition::setRefusedAnchorIsReported()
     QCOMPARE(parent->position->pixelPosition(), before);
 }
 
+// The conversion once called itself: clang proved the endless recursion undefined and trapped.
+void TestItemPosition::aPositionConvertsToItsAnchor()
+{
+    auto item = mPlot->add<QCPItemText>();
+    const QCPItemAnchorOps anchor = item->position;
+    QVERIFY(anchor.get() == item->position.get());
+    const QCP::AnchorOffset offset = item->position + QCP::PixelOffset { 5, 6 };
+    QVERIFY(offset.anchor && offset.anchor->get() == item->position.get());
+}
+
 void TestItemPosition::mixedPlotCoordinatePairsKeepTheKeyAndValueRole()
 {
     // A position with one plot-coordinate slot is a key and a value (milestone 3, round C): the X
