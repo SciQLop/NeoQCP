@@ -294,3 +294,37 @@ def test_a_subclass_reads_its_key_release_after_super(qapp):
     plot.show()
     QTest.keyRelease(plot, Qt.Key_A)
     assert seen == [(int(Qt.Key_A), False)]
+
+
+def test_a_subclass_slot_keeps_its_key_press_raises_once_the_override_returns(qapp):
+    kept = []
+
+    class Plot(NeoQCP.QCustomPlot):
+        def keyPressEvent(self, event):
+            super().keyPressEvent(event)
+
+    plot = Plot()
+    plot.resize(200, 150)
+    plot.show()
+    plot.keyPress.connect(kept.append)
+    QTest.keyClick(plot, Qt.Key_A)
+    assert len(kept) == 1
+    with pytest.raises(RuntimeError):
+        kept[0].key()
+
+
+def test_a_subclass_slot_keeps_its_key_release_raises_once_the_override_returns(qapp):
+    kept = []
+
+    class Plot(NeoQCP.QCustomPlot):
+        def keyReleaseEvent(self, event):
+            super().keyReleaseEvent(event)
+
+    plot = Plot()
+    plot.resize(200, 150)
+    plot.show()
+    plot.keyRelease.connect(kept.append)
+    QTest.keyRelease(plot, Qt.Key_A)
+    assert len(kept) == 1
+    with pytest.raises(RuntimeError):
+        kept[0].key()
