@@ -361,3 +361,16 @@ def test_non_finite_axis_entry_drops_its_row_or_column(qapp, tmp_path, axis, bad
         dirty = picture_image(tmp_path, x, np.array([0.0, 1.0, bad, 3.0, 4.0]), z)
         clean = picture_image(tmp_path, x, np.array([0.0, 1.0, 3.0, 4.0]), z[:, [0, 1, 3, 4]])
     pictures.assert_same_picture(dirty, clean, tmp_path)
+
+
+def test_append_after_a_pending_swap_extends_the_pending_data(qapp):
+    # A is on screen, B waits for the debounced swap: the append must extend B, not a copy of A
+    plot = NeoQCP.QCustomPlot()
+    plot.resize(200, 150)
+    graph = plot.axisRect().line(np.arange(3.0), np.arange(3.0))
+    graph.setDeferredDataSwap(True)
+    plot.replot()
+    graph.setData(np.arange(10.0, 14.0), np.arange(4.0))
+    graph.addData(20.0, 9.0)
+    assert graph.commitPendingData()
+    assert [graph.dataMainKey(i) for i in range(graph.dataCount())] == [10.0, 11.0, 12.0, 13.0, 20.0]

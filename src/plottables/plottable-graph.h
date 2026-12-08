@@ -83,6 +83,8 @@ public:
     //! The rows this line records from in the frame being drawn: its L2 bins when they are
     //! fresh for it, its own data otherwise. A fill between lines reads what they draw.
     [[nodiscard]] QCPMultiDataSourceOps<const QCPMultiDataSource> drawnDataSource() const;
+    //! The source an edit applies to: the staged one while a deferred swap waits, else the displayed one.
+    [[nodiscard]] QCPMultiDataSourceOps<const QCPMultiDataSource> editedDataSource() const;
     virtual void dataChanged();
     //! A content change: drops a fill whose partner lost its component, then marks the layer.
     void update() override;

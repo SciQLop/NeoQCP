@@ -797,6 +797,14 @@ QCPMultiDataSourceOps<const QCPMultiDataSource> QCPGraph::drawnDataSource() cons
         [](const QCPGraph& graph) -> const QCPMultiDataSource* { return graph.drawnDataSourceRaw(); });
 }
 
+QCPMultiDataSourceOps<const QCPMultiDataSource> QCPGraph::editedDataSource() const
+{
+    return QCPMultiDataSourceOps<const QCPMultiDataSource>(
+        const_cast<QCPGraph*>(this), [](const QCPGraph& graph) -> const QCPMultiDataSource* {
+            return graph.mPendingSource ? graph.mPendingSource.get() : graph.mDataSource.get();
+        });
+}
+
 const QCPMultiDataSource* QCPGraph::drawnDataSourceRaw() const
 {
     if (drawsInDataSpace() || !mNeedsResampling || !mL1Cache)

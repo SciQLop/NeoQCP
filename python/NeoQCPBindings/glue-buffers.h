@@ -373,17 +373,19 @@ inline void setDataInPlace(QCPGraph& graph, const NeoqcpColumn& keys, const std:
 
 // A graph whose data is a view of a caller's array cannot grow. Its first append or removal copies the rows
 // into the graph's own data, which the edit then changes. A graph that already owns its data is left as it
-// is. (A waterfall graph, the one source that refuses appends, is not bound, so Python never holds one.)
+// is. The copy is taken from the source the edit applies to: a staged swap's data, not the displayed one.
+// (A waterfall graph, the one source that refuses appends, is not bound, so Python never holds one.)
 inline void ownDataForAppend(QCPGraph& graph)
 {
-    if (dynamic_cast<QCPGrowableMultiDataSource*>(graph.dataSource().get()))
+    const auto edited = graph.editedDataSource();
+    if (!edited.get() || dynamic_cast<const QCPGrowableMultiDataSource*>(edited.get()))
         return;
     std::vector<double> keys;
-    std::vector<std::vector<double>> columns(static_cast<std::size_t>(graph.componentCount()));
-    for (int i = 0; i < graph.dataCount(); ++i) {
-        keys.push_back(graph.dataMainKey(i));
+    std::vector<std::vector<double>> columns(static_cast<std::size_t>(edited.columnCount()));
+    for (int i = 0; i < edited.size(); ++i) {
+        keys.push_back(edited.keyAt(i));
         for (std::size_t c = 0; c < columns.size(); ++c)
-            columns[c].push_back(graph.componentValueAt(static_cast<int>(c), i));
+            columns[c].push_back(edited.valueAt(static_cast<int>(c), i));
     }
     graph.setData(std::move(keys), std::move(columns));
 }
