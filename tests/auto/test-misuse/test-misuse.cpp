@@ -3,9 +3,11 @@
 #include "../retire-helper.h"
 
 #include <QThread>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <memory>
+#include <span>
 
 namespace
 {
@@ -649,30 +651,144 @@ void TestMisuse::removingARadialAxisMidDeletionKeepsQuiet()
     QCOMPARE(area->radialAxisCount(), 0);
 }
 
-void TestMisuse::replotFromAnotherThreadIsRefused()
+namespace
 {
-    QCustomPlot plot;
-    fromAnotherThread([&] { plot.replot(); });
-    QCOMPARE(test_misuse::calls.size(), size_t(1));
-    QVERIFY(test_misuse::calls[0].what.find("thread") != std::string::npos);
+using Entry = std::function<bool(QCustomPlot&, QCPAxisRect&, QCPGraph&)>;
+
+struct NamedEntry
+{
+    const char* name;
+    Entry call;
+};
+
+// Each entry makes one call that touches the plot. A call that returns a handle yields true when the
+// handle came back empty; a call with no result yields true once it has returned.
+const std::vector<NamedEntry>& entryPoints()
+{
+    using Points = std::vector<double>;
+    static const std::vector<NamedEntry> entries = {
+        { "replot", [](QCustomPlot& p, QCPAxisRect&, QCPGraph&) { p.replot(); return true; } },
+        { "graph setData(QVector)",
+          [](QCustomPlot&, QCPAxisRect&, QCPGraph& g) {
+              g.setData(QVector<double> { 0, 1 }, QVector<double> { 2, 3 });
+              return true;
+          } },
+        { "graph setData(std::vector)",
+          [](QCustomPlot&, QCPAxisRect&, QCPGraph& g) {
+              g.setData(Points { 0, 1 }, Points { 2, 3 });
+              return true;
+          } },
+        { "graph addData(QVector)",
+          [](QCustomPlot&, QCPAxisRect&, QCPGraph& g) {
+              g.addData(QVector<double> { 0, 1 }, QVector<double> { 2, 3 });
+              return true;
+          } },
+        { "graph addData(double)",
+          [](QCustomPlot&, QCPAxisRect&, QCPGraph& g) {
+              g.addData(0.0, 1.0);
+              return true;
+          } },
+        { "graph addData(columns)",
+          [](QCustomPlot&, QCPAxisRect&, QCPGraph& g) {
+              g.addData(QVector<double> { 0, 1 }, std::vector<QVector<double>> { { 2, 3 } });
+              return true;
+          } },
+        { "graph addData(double, span)",
+          [](QCustomPlot&, QCPAxisRect&, QCPGraph& g) {
+              const std::array<double, 1> values { 2.0 };
+              g.addData(0.0, std::span<const double>(values));
+              return true;
+          } },
+        { "line", [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.line(Points { 0, 1 }, Points { 2, 3 }, {}); } },
+        { "line(columns)",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) {
+              return !r.line(Points { 0, 1 }, std::vector<QVector<double>> { { 2, 3 } }, {});
+          } },
+        { "fillBetween",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph& g) {
+              return !r.fillBetween(QCPHandle<QCPGraph>(&g), QCPHandle<QCPGraph>(&g), {});
+          } },
+        { "colorMap", [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.colorMap(Points { 0, 1 }, Points { 0, 1 }, Points { 1, 2, 3, 4 }, {}); } },
+        { "colorMap(columns)",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) {
+              return !r.colorMap(Points { 0, 1 }, Points { 0, 1 }, std::vector<QVector<double>> { { 1, 2 }, { 3, 4 } }, {});
+          } },
+        { "text", [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.text(QCP::Data { 0.5, 0.5 }, "t", {}); } },
+        { "annotation",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) {
+              return !r.annotation(QCP::Data { 0.1, 0.1 }, QCP::Data { 0.5, 0.5 }, "t", {});
+          } },
+        { "ellipse", [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.ellipse(QCP::Data { 0, 0 }, QCP::Data { 1, 1 }, {}); } },
+        { "zoomIndicator",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.zoomIndicator(QCPHandle<QCPAxisRect>(&r), {}); } },
+        { "axvline", [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.axvline(0.5, {}); } },
+        { "axhline", [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.axhline(0.5, {}); } },
+        { "axvspan", [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.axvspan(0.2, 0.4, {}); } },
+        { "axhspan", [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.axhspan(0.2, 0.4, {}); } },
+        { "rect", [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.rect(QCP::Data { 1, 2 }, QCP::Data { 3, 4 }, {}); } },
+        { "arrow", [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.arrow(QCP::Data { 1, 1 }, QCP::Data { 2, 5 }, {}); } },
+        { "tracer(key)",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph& g) { return !r.tracer(QCPHandle<QCPGraph>(&g), 1.5); } },
+        { "tracer(key, options)",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph& g) { return !r.tracer(QCPHandle<QCPGraph>(&g), 1.5, {}); } },
+        { "bar", [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.bar(Points { 0, 1 }, Points { 1, 2 }, {}); } },
+        { "scatter", [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.scatter(Points { 0, 1 }, Points { 1, 2 }, {}); } },
+        { "errorbar(errors)",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.errorbar(Points { 0, 1 }, Points { 1, 2 }, Points { 1, 1 }, {}); } },
+        { "errorbar(lower, upper)",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) {
+              return !r.errorbar(Points { 0, 1 }, Points { 1, 2 }, Points { 1, 1 }, Points { 1, 1 }, {});
+          } },
+        { "hist", [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.hist(Points { 0, 1, 2 }, {}); } },
+        { "boxplot(samples)",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) {
+              return !r.boxplot(Points { 0 }, std::vector<Points> { { 1, 2, 3 } }, {});
+          } },
+        { "boxplot(quartiles)",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) {
+              return !r.boxplot(Points { 0 }, Points { 1 }, Points { 2 }, Points { 3 }, Points { 4 }, Points { 5 }, {});
+          } },
+        { "curve", [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.curve(Points { 0, 1 }, Points { 0, 1 }, Points { 2, 3 }, {}); } },
+        { "candlestick",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) {
+              return !r.candlestick(Points { 0, 1 }, Points { 1, 1 }, Points { 2, 2 }, Points { 0, 0 }, Points { 1, 1 });
+          } },
+        { "candlestick(options)",
+          [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) {
+              return !r.candlestick(Points { 0, 1 }, Points { 1, 1 }, Points { 2, 2 }, Points { 0, 0 }, Points { 1, 1 }, {});
+          } },
+    };
+    return entries;
+}
+} // namespace
+
+void TestMisuse::everyEntryPointRefusesAnotherThread_data()
+{
+    QTest::addColumn<int>("entry");
+    int index = 0;
+    for (const NamedEntry& named : entryPoints())
+        QTest::newRow(named.name) << index++;
 }
 
-void TestMisuse::dataSetterFromAnotherThreadIsRefused()
+// One row per entry point of the plot and its parts: a call from another thread is refused with one
+// misuse report, and changes no plottable, item or graph data. A new entry point gets a row here.
+void TestMisuse::everyEntryPointRefusesAnotherThread()
 {
-    QCustomPlot plot;
-    QCPGraph* graph = plot.addGraph();
-    fromAnotherThread([&] { graph->setData(QVector<double> { 0, 1 }, QVector<double> { 2, 3 }); });
-    QCOMPARE(test_misuse::calls.size(), size_t(1));
-    QCOMPARE(graph->dataCount(), 0);
-}
-
-void TestMisuse::axisRectShortcutFromAnotherThreadIsRefused()
-{
+    QFETCH(int, entry);
     QCustomPlot plot;
     QCPAxisRect* rect = plot.axisRect();
-    qcp::HandleFor<QCPGraph> made;
-    fromAnotherThread([&] { made = rect->line(QVector<double> { 0, 1 }, QVector<double> { 2, 3 }); });
+    QCPGraph* graph = plot.addGraph();
+    graph->setData(QVector<double> { 0, 1 }, QVector<double> { 2, 3 });
+    const int plottables = plot.plottableCount();
+    const int items = plot.itemCount();
+    const int points = graph->dataCount();
+
+    bool refused = false;
+    fromAnotherThread([&] { refused = entryPoints().at(entry).call(plot, *rect, *graph); });
+
+    QVERIFY(refused);
     QCOMPARE(test_misuse::calls.size(), size_t(1));
-    QVERIFY(!made);
-    QCOMPARE(rect->plottables().size(), 0);
+    QCOMPARE(plot.plottableCount(), plottables);
+    QCOMPARE(plot.itemCount(), items);
+    QCOMPARE(graph->dataCount(), points);
 }

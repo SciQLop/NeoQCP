@@ -48,6 +48,13 @@ template <class First, class... Rest>
             qcp::reportMisuse(Q_FUNC_INFO, what);                                                  \
     } while (false)
 
+// The thread guard every plot entry point starts with: a call from another thread than \a object's is
+// refused, returning the trailing arguments (nothing for void). One definition, so the refusal reads
+// the same at every entry point.
+#define QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(object, ...)                                          \
+    QCP_CHECK_OR_RETURN(qcp::onObjectThread(object),                                               \
+                        "called from a thread other than the one the plot lives on", __VA_ARGS__)
+
 // The release-build refusal: reports, then returns the trailing arguments (nothing for void).
 #define QCP_CHECK_OR_RETURN(cond, what, ...)                                                       \
     do                                                                                             \

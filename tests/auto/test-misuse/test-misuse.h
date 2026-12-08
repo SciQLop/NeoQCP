@@ -50,7 +50,6 @@ private slots:
 
     void addLayerHandsBackTheLayerItMade();
 
-    void replotFromAnotherThreadIsRefused();
-    void dataSetterFromAnotherThreadIsRefused();
-    void axisRectShortcutFromAnotherThreadIsRefused();
+    void everyEntryPointRefusesAnotherThread_data();
+    void everyEntryPointRefusesAnotherThread();
 };

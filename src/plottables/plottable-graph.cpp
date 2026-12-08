@@ -438,7 +438,7 @@ bool QCPGraph::editOwnedSource(
 void QCPGraph::setData(const QVector<double>& keys, const QVector<double>& values,
                             bool alreadySorted)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this), "graph data is changed from the thread the plot lives on", );
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, );
     QCP_CHECK_OR_RETURN(keys.size() == values.size(),
                         "keys and values have different sizes");
     auto source = std::make_shared<QCPGrowableMultiDataSource>(
@@ -453,7 +453,7 @@ void QCPGraph::setData(const QVector<double>& keys, const QVector<double>& value
 void QCPGraph::setData(std::vector<double> keys, std::vector<double> values,
                        bool alreadySorted)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this), "graph data is changed from the thread the plot lives on", );
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, );
     const auto keyCount = keys.size();
     QCP_CHECK_OR_RETURN(keyCount == values.size(), "keys and values have different sizes");
     std::vector<std::vector<double>> columns;
@@ -468,7 +468,7 @@ void QCPGraph::setData(std::vector<double> keys, std::vector<double> values,
 void QCPGraph::addData(const QVector<double>& keys, const QVector<double>& values,
                             bool alreadySorted)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this), "graph data is changed from the thread the plot lives on", );
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, );
     QCP_CHECK_OR_RETURN(acceptsAppend(), "addData needs a source the graph owns");
     auto owned = ownedSourceForAppend();
     if (!owned && (mDataSource || mPendingSource))
@@ -499,7 +499,7 @@ void QCPGraph::addData(const QVector<double>& keys, const QVector<double>& value
 
 void QCPGraph::addData(double key, double value)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this), "graph data is changed from the thread the plot lives on", );
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, );
     QCP_CHECK_OR_RETURN(acceptsAppend(), "addData needs a source the graph owns");
     auto owned = ownedSourceForAppend();
     if (!owned && (mDataSource || mPendingSource))
@@ -530,7 +530,7 @@ void QCPGraph::addData(double key, double value)
 void QCPGraph::addData(const QVector<double>& keys, std::vector<QVector<double>> columns,
                             bool alreadySorted)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this), "graph data is changed from the thread the plot lives on", );
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, );
     QCP_CHECK_OR_RETURN(acceptsAppend(), "addData needs a source the graph owns");
     auto owned = ownedSourceForAppend();
     if (!owned && (mDataSource || mPendingSource))
@@ -594,7 +594,7 @@ void QCPGraph::removeOwnedRows(const std::function<bool(QCPGrowableMultiDataSour
 
 void QCPGraph::addData(double key, std::span<const double> values)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this), "graph data is changed from the thread the plot lives on", );
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, );
     QCP_CHECK_OR_RETURN(acceptsAppend(), "addData needs a source the graph owns");
     auto owned = ownedSourceForAppend();
     if (!owned && (mDataSource || mPendingSource))

@@ -10,6 +10,16 @@
             installMisuseHandler(%1);
         </inject-code>
     </add-function>
+    <add-function signature="isDebugBuild()" return-type="bool">
+        <inject-code class="target" position="beginning">
+            %PYARG_0 = PyBool_FromLong(isDebugBuild());
+        </inject-code>
+    </add-function>
+    <add-function signature="stopMisuseWarnings()">
+        <inject-code class="target" position="beginning">
+            stopMisuseWarnings();
+        </inject-code>
+    </add-function>
     <!-- Converts every part type through glue.h, so each part keeps its plot alive and is invalidated when
          destroyed, whatever conversion carries it (return, signal argument, list element). Run once on
          import: the module init has no per-type hook. -->

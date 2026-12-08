@@ -1,3 +1,4 @@
+import atexit
 import contextlib
 import sys
 
@@ -41,6 +42,7 @@ with _no_pyside_features_while_importing():
     from .NeoQCPBindings import *
     NeoQCPBindings.installPartConverters()
     NeoQCPBindings.installMisuseHandler(MisuseWarning)
+    atexit.register(NeoQCPBindings.stopMisuseWarnings)
 
 # `import NeoQCPBindings` works too, as with PySide6's own modules.
 sys.modules["NeoQCPBindings"] = NeoQCPBindings

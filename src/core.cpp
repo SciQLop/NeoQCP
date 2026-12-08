@@ -3800,7 +3800,7 @@ void QCustomPlot::deliver(QObject* sender, std::function<void()> emission)
 
 void QCustomPlot::replot(QCustomPlot::RefreshPriority refreshPriority)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this), "a plot is drawn from the thread it lives on", );
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, );
     PROFILE_HERE;
     const QCPEmissionScope scope;
     if (isBeingDestroyed())

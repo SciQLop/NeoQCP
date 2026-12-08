@@ -210,8 +210,7 @@ template <QCPNumberRange K, QCPNumbersOnly V>
 qcp::HandleFor<QCPGraph> QCPAxisRect::line(const K& keys, const V& values,
                                           const QCPLineOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     return qcp::detail::styled(add<QCPGraph>(qcp::detail::keyAxisOf(*this, options),
                                              qcp::detail::valueAxisOf(*this, options), keys, values),
                                options);
@@ -225,8 +224,7 @@ template <QCPNumberRange K, QCPColumns C>
 qcp::HandleFor<QCPGraph> QCPAxisRect::line(const K& keys, const C& columns,
                                           const QCPLineOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     return qcp::detail::styled(add<QCPGraph>(qcp::detail::keyAxisOf(*this, options),
                                              qcp::detail::valueAxisOf(*this, options), keys, columns),
                                options);
@@ -291,8 +289,7 @@ inline qcp::HandleFor<QCPFillBetween> QCPAxisRect::fillBetween(const QCPHandle<Q
                                                                const QCPHandle<QCPGraph>& second,
                                                                const QCPFillOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     QCPGraph* const firstTarget
         = first.read("a fill needs two lines", "the first line handle is dead").live();
     if (!firstTarget)
@@ -361,8 +358,7 @@ template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly Z>
 qcp::HandleFor<QCPColorMap2> QCPAxisRect::colorMap(const X& x, const Y& y, const Z& z,
                                                    const QCPColorMapOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     std::vector<double> keys = qcp::toDoubles(x);
     std::vector<double> values = qcp::toDoubles(y);
     std::vector<double> numbers = qcp::toDoubles(z);
@@ -399,8 +395,7 @@ template <QCPNumberRange X, QCPNumberRange Y, QCPColumns Z>
 qcp::HandleFor<QCPColorMap2> QCPAxisRect::colorMap(const X& x, const Y& y, const Z& z,
                                                    const QCPColorMapOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     std::vector<double> keys = qcp::toDoubles(x);
     std::vector<double> values = qcp::toDoubles(y);
     std::vector<double> flat;
@@ -437,8 +432,7 @@ qcp::HandleFor<QCPColorMap2> QCPAxisRect::colorMap(const X& x, const Y& y, const
 inline qcp::HandleFor<QCPItemText> QCPAxisRect::text(QCP::Position at, const QString& text,
                                                 const QCPTextStyle& style)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     const qcp::HandleFor<QCPItemText> item = add<QCPItemText>();
     if (!item)
         return item;
@@ -471,8 +465,7 @@ inline qcp::HandleFor<QCPItemAnnotation>
 QCPAxisRect::annotation(QCP::Position target, QCP::Position at, const QString& text,
                         const QCPAnnotationOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     const qcp::HandleFor<QCPItemAnnotation> item = add<QCPItemAnnotation>();
     if (!item)
         return item;
@@ -495,8 +488,7 @@ QCPAxisRect::annotation(QCP::Position target, QCP::Position at, const QString& t
 inline qcp::HandleFor<QCPItemEllipse> QCPAxisRect::ellipse(QCP::Position a, QCP::Position b,
                                                       const QCPShapeOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     const qcp::HandleFor<QCPItemEllipse> item = add<QCPItemEllipse>();
     if (!item)
         return item;
@@ -518,8 +510,7 @@ inline qcp::HandleFor<QCPItemEllipse> QCPAxisRect::ellipse(QCP::Position a, QCP:
 inline qcp::HandleFor<QCPItemZoomIndicator>
 QCPAxisRect::zoomIndicator(const QCPHandle<QCPAxisRect>& inset, const QCPShapeOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     QCP_CHECK_OR_RETURN(inset, "a zoom indicator needs an inset", { });
     const qcp::HandleFor<QCPItemZoomIndicator> item = add<QCPItemZoomIndicator>();
     if (!item)
@@ -543,8 +534,7 @@ QCPAxisRect::zoomIndicator(const QCPHandle<QCPAxisRect>& inset, const QCPShapeOp
 inline qcp::HandleFor<QCPItemStraightLine> QCPAxisRect::axvline(double key,
                                                                const QCPShapeOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     const qcp::HandleFor<QCPItemStraightLine> item = add<QCPItemStraightLine>();
     if (!item)
         return item;
@@ -561,8 +551,7 @@ inline qcp::HandleFor<QCPItemStraightLine> QCPAxisRect::axvline(double key,
 inline qcp::HandleFor<QCPItemStraightLine> QCPAxisRect::axhline(double value,
                                                                const QCPShapeOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     const qcp::HandleFor<QCPItemStraightLine> item = add<QCPItemStraightLine>();
     if (!item)
         return item;
@@ -579,8 +568,7 @@ inline qcp::HandleFor<QCPItemStraightLine> QCPAxisRect::axhline(double value,
 inline qcp::HandleFor<QCPItemSpan> QCPAxisRect::axvspan(double lower, double upper,
                                                        const QCPShapeOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     const qcp::HandleFor<QCPItemSpan> item = add<QCPItemSpan>(Qt::Vertical);
     if (!item)
         return item;
@@ -596,8 +584,7 @@ inline qcp::HandleFor<QCPItemSpan> QCPAxisRect::axvspan(double lower, double upp
 inline qcp::HandleFor<QCPItemSpan> QCPAxisRect::axhspan(double lower, double upper,
                                                        const QCPShapeOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     const qcp::HandleFor<QCPItemSpan> item = add<QCPItemSpan>(Qt::Horizontal);
     if (!item)
         return item;
@@ -613,8 +600,7 @@ inline qcp::HandleFor<QCPItemSpan> QCPAxisRect::axhspan(double lower, double upp
 inline qcp::HandleFor<QCPItemRect> QCPAxisRect::rect(QCP::Position a, QCP::Position b,
                                                     const QCPShapeOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     const qcp::HandleFor<QCPItemRect> item = add<QCPItemRect>();
     if (!item)
         return item;
@@ -631,8 +617,7 @@ inline qcp::HandleFor<QCPItemRect> QCPAxisRect::rect(QCP::Position a, QCP::Posit
 inline qcp::HandleFor<QCPItemLine> QCPAxisRect::arrow(QCP::Position from, QCP::Position to,
                                                      const QCPArrowOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     const qcp::HandleFor<QCPItemLine> item = add<QCPItemLine>();
     if (!item)
         return item;
@@ -662,16 +647,14 @@ struct QCPTracerOptions
 inline qcp::HandleFor<QCPItemTracer> QCPAxisRect::tracer(const QCPHandle<QCPGraph>& graph,
                                                         double key)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     return tracer(graph, key, QCPTracerOptions {});
 }
 
 inline qcp::HandleFor<QCPItemTracer> QCPAxisRect::tracer(const QCPHandle<QCPGraph>& graph,
                                                         double key, const QCPTracerOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     QCPGraph* const target
         = graph.read("a tracer needs a graph", "the graph handle is dead").live();
     if (!target)
@@ -696,8 +679,7 @@ inline qcp::HandleFor<QCPItemTracer> QCPAxisRect::tracer(const QCPHandle<QCPGrap
 template <QCPNumberRange K, QCPNumbersOnly V>
 qcp::HandleFor<QCPBars> QCPAxisRect::bar(const K& keys, const V& values, const QCPBarOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     const qcp::HandleFor<QCPBars> bars = add<QCPBars>(qcp::detail::keyAxisOf(*this, options),
                                                       qcp::detail::valueAxisOf(*this, options),
                                                       keys, values);
@@ -714,8 +696,7 @@ template <QCPNumberRange K, QCPNumbersOnly V>
 qcp::HandleFor<QCPGraph> QCPAxisRect::scatter(const K& keys, const V& values,
                                              const QCPScatterOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     const qcp::HandleFor<QCPGraph> graph = add<QCPGraph>(qcp::detail::keyAxisOf(*this, options),
                                                          qcp::detail::valueAxisOf(*this, options),
                                                          keys, values);
@@ -734,8 +715,7 @@ template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly E>
 qcp::HandleFor<QCPGraph> QCPAxisRect::errorbar(const K& keys, const V& values, const E& errors,
                                               const QCPErrorbarOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     const std::vector<double> value = qcp::toDoubles(values);
     const std::vector<double> error = qcp::toDoubles(errors);
     QCP_CHECK_OR_RETURN(error.size() == value.size(),
@@ -756,8 +736,7 @@ template <QCPNumberRange K, QCPNumbersOnly V, QCPNumbersOnly L, QCPNumbersOnly U
 qcp::HandleFor<QCPGraph> QCPAxisRect::errorbar(const K& keys, const V& values, const L& lower,
                                               const U& upper, const QCPErrorbarOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     const std::vector<double> value = qcp::toDoubles(values);
     const std::vector<double> low = qcp::toDoubles(lower);
     const std::vector<double> high = qcp::toDoubles(upper);
@@ -780,8 +759,7 @@ qcp::HandleFor<QCPGraph> QCPAxisRect::errorbar(const K& keys, const V& values, c
 template <QCPNumbersOnly S>
 qcp::HandleFor<QCPHistogram> QCPAxisRect::hist(const S& samples, const QCPHistOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     const qcp::HandleFor<QCPHistogram> histogram
         = add<QCPHistogram>(qcp::detail::keyAxisOf(*this, options),
                             qcp::detail::valueAxisOf(*this, options));
@@ -805,8 +783,7 @@ template <QCPNumberRange K, std::ranges::forward_range S>
 qcp::HandleFor<QCPStatisticalBox> QCPAxisRect::boxplot(const K& keys, const S& samplesPerKey,
                                                       const QCPBoxOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     const std::vector<double> keyValues = qcp::toDoubles(keys);
     QCP_CHECK_OR_RETURN(std::ranges::distance(samplesPerKey) == std::ssize(keyValues),
                         "boxplot needs one list of samples per key",
@@ -832,8 +809,7 @@ qcp::HandleFor<QCPStatisticalBox> QCPAxisRect::boxplot(const K& keys, const MN& 
                                                       const UQ& upperQuartile, const MX& maximum,
                                                       const QCPBoxOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     const qcp::HandleFor<QCPStatisticalBox> box
         = add<QCPStatisticalBox>(qcp::detail::keyAxisOf(*this, options),
                                  qcp::detail::valueAxisOf(*this, options), keys, minimum,
@@ -850,8 +826,7 @@ template <QCPNumberRange T, QCPNumberRange K, QCPNumbersOnly V>
 qcp::HandleFor<QCPCurve> QCPAxisRect::curve(const T& t, const K& keys, const V& values,
                                            const QCPLineOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     const qcp::HandleFor<QCPCurve> curve
         = add<QCPCurve>(qcp::detail::keyAxisOf(*this, options),
                         qcp::detail::valueAxisOf(*this, options), t, keys, values);
@@ -868,8 +843,7 @@ template <QCPNumberRange K, QCPNumbersOnly O, QCPNumbersOnly H, QCPNumbersOnly L
 qcp::HandleFor<QCPFinancial> QCPAxisRect::candlestick(const K& keys, const O& open, const H& high,
                                                      const L& low, const C& close)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     return candlestick(keys, open, high, low, close, QCPCandlestickOptions {});
 }
 
@@ -882,8 +856,7 @@ qcp::HandleFor<QCPFinancial> QCPAxisRect::candlestick(const K& keys, const O& op
                                                      const L& low, const C& close,
                                                      const QCPCandlestickOptions& options)
 {
-    QCP_CHECK_OR_RETURN(qcp::onObjectThread(*this),
-                        "a shortcut builds parts of the plot from the thread the plot lives on", {});
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
     const qcp::HandleFor<QCPFinancial> candles
         = add<QCPFinancial>(qcp::detail::keyAxisOf(*this, options),
                             qcp::detail::valueAxisOf(*this, options), keys, open, high, low, close);

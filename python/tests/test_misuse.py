@@ -2,6 +2,10 @@
 refuses the call, never an abort. Each test is one program of the user test's misuse set (r3_*), with
 the outcome it expects: a warning, a RuntimeError, or nothing."""
 
+import os
+import subprocess
+import sys
+import textwrap
 import threading
 import warnings
 
@@ -44,13 +48,78 @@ def test_call_from_another_thread_warns_not_crashes(qapp):
     assert isinstance(errors[0], MisuseWarning)   # recorded as a warning in that thread
 
 
-def test_non_finite_key_warns_in_a_debug_build(qapp):
-    # A debug build aborts on misuse unless a handler is installed: this call would end the test
-    # process without the module's handler, which turns the abort into the warning checked here.
+def test_non_finite_key_is_a_warning_not_an_abort(qapp):
+    # A debug build aborts on this misuse unless the package's handler is installed, so this test
+    # passes on either build only because the handler turns the abort into the warning checked here.
     graph = NeoQCP.QCustomPlot().axisRect().line([0.0], [1.0])
     with pytest.warns(MisuseWarning, match="addData"):
         graph.addData(float("inf"), 2.0)
     assert graph.dataCount() == 1
+
+
+@pytest.mark.skipif(not NeoQCP.NeoQCPBindings.isDebugBuild(),
+                    reason="a release module does not abort on misuse, so there is nothing to prove")
+def test_debug_module_without_the_handler_aborts_on_misuse():
+    # The bare extension module skips the package's __init__, so no handler is installed: the default
+    # debug handler must abort the process. This is the abort the package's handler replaces.
+    package_dir = os.path.dirname(NeoQCP.__file__)
+    script = textwrap.dedent(f"""
+        import sys
+        sys.path.insert(0, {package_dir!r})
+        from PySide6.QtWidgets import QApplication
+        app = QApplication([])
+        import NeoQCPBindings
+        NeoQCPBindings.QCustomPlot().axisRect().line([0.0], [1.0]).addData(float("inf"), 2.0)
+        print("survived")
+        """)
+    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=120)
+    assert result.returncode != 0
+    assert "survived" not in result.stdout
+    assert "keys must be finite" in result.stderr
+
+
+def test_misuse_from_a_worker_under_an_error_filter_does_not_leak_into_the_next_call(qapp):
+    # The worker's bound call raises the error and returns it to the worker. Nothing is left set on
+    # the thread, so the main thread's next bound call returns normally, not with a SystemError.
+    rect = NeoQCP.QCustomPlot().axisRect()
+    raised = []
+
+    def worker():
+        try:
+            rect.line([0, 1], [0, 1])
+        except NeoQCP.MisuseWarning as error:
+            raised.append(error)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        thread = threading.Thread(target=worker)
+        thread.start()
+        thread.join()
+        graph = rect.line([0, 1], [0, 1])
+    assert len(raised) == 1
+    assert graph is not None
+
+
+def test_daemon_thread_misusing_during_exit_does_not_hang_the_interpreter():
+    # A daemon thread keeps misusing while the interpreter exits. Without the atexit stop it would take
+    # the GIL during finalization, which can hang or kill the process.
+    package_parent = os.path.dirname(os.path.dirname(NeoQCP.__file__))
+    script = textwrap.dedent(f"""
+        import sys, threading, time, warnings
+        sys.path.insert(0, {package_parent!r})
+        from PySide6.QtWidgets import QApplication
+        app = QApplication([])
+        import NeoQCP
+        warnings.simplefilter("ignore")
+        rect = NeoQCP.QCustomPlot().axisRect()
+        def spin():
+            while True:
+                rect.line([0, 1], [0, 1])
+        threading.Thread(target=spin, daemon=True).start()
+        time.sleep(0.2)
+        """)
+    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stderr
 
 
 # r3_delete_from_slot: removal from a mouse slot does nothing wrong. The mouse signals are not bound.
