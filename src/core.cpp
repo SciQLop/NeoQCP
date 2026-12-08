@@ -3849,38 +3849,9 @@ void QCustomPlot::replot(QCustomPlot::RefreshPriority refreshPriority)
         // (see qcp::detail::PassScope).
         const qcp::detail::PassScope pass(this);
         preparePaintPass();
-        // One frame for the layer paints below: an everyFrame() recording is rebuilt once for it, and
-        // the queries made while painting it read what it built.
-        mFrameEpoch = qcp::nextFrameEpoch();
-        bool translated = false;
-        // A snapshot: a draw override may remove a layer, and the one after it is the next to paint.
-        const QList<QCPLayer*> layers = mLayers;
-        for (QCPLayer* const layer : layers)
-        {
-            // A draw may delete the plot, which frees every layer: the snapshot keeps its own
-            // buffer alive, and this is the last turn that may run.
-            if (!alive)
-                return;
-            if (!mLayers.contains(layer))
-                continue; // removed by a draw of an earlier layer: it is retired, not painted again
-            // Drawn, translated or kept as it is: this replot has dealt with every mark made so far.
-            layer->mDrawnGeneration = mPaintGeneration;
-            if (QSharedPointer<QCPAbstractPaintBuffer> pb = layer->mPaintBuffer.toStrongRef();
-                pb && pb->contentDirty())
-            {
-                if (layer->canSkipRepaintForTranslation())
-                    translated = true;
-                else
-                    layer->drawToPaintBuffer();
-            }
-        }
-        if (translated)
-            mLastTranslation.start();
-        for (auto& buffer : mPaintBuffers)
-        {
-            buffer->setInvalidated(false);
-            buffer->setContentDirty(false);
-        }
+        if (!paintLayers(alive))
+            return;
+        resetPaintBuffers();
     }
     // A draw override may have deleted the plot: the paint's pass is closed, and nothing below
     // writes to a plot that went with it.
@@ -3890,15 +3861,7 @@ void QCustomPlot::replot(QCustomPlot::RefreshPriority refreshPriority)
     // repaint() would attempt a synchronous paint which is not compatible with QRhiWidget.
     update();
 
-    mReplotTime = replotTimer.nsecsElapsed() * 1e-6;
-
-    if (!qFuzzyIsNull(mReplotTimeAverage))
-        mReplotTimeAverage = mReplotTimeAverage * 0.9
-            + mReplotTime
-                * 0.1; // exponential moving average with a time constant of 10 last replots
-    else
-        mReplotTimeAverage
-            = mReplotTime; // no previous replots to average with, so initialize with replot time
+    recordReplotTime(replotTimer);
 
     const bool asked = std::exchange(mRepaintAskedDuringReplot, false);
     const bool dirtied = remarkLayersDirtiedAfterDraw();
@@ -3911,6 +3874,63 @@ void QCustomPlot::replot(QCustomPlot::RefreshPriority refreshPriority)
     mReplotting = false;
     if (asked || dirtied)
         scheduleRepaint();
+}
+
+// Paints the layers that need it, in stacking order. Returns false when a draw deleted the plot.
+bool QCustomPlot::paintLayers(const QPointer<QCustomPlot>& alive)
+{
+    // One frame for the layer paints below: an everyFrame() recording is rebuilt once for it, and
+    // the queries made while painting it read what it built.
+    mFrameEpoch = qcp::nextFrameEpoch();
+    bool translated = false;
+    // A snapshot: a draw override may remove a layer, and the one after it is the next to paint.
+    const QList<QCPLayer*> layers = mLayers;
+    for (QCPLayer* const layer : layers)
+    {
+        // A draw may delete the plot, which frees every layer: the snapshot keeps its own
+        // buffer alive, and this is the last turn that may run.
+        if (!alive)
+            return false;
+        if (!mLayers.contains(layer))
+            continue; // removed by a draw of an earlier layer: it is retired, not painted again
+        // Drawn, translated or kept as it is: this replot has dealt with every mark made so far.
+        layer->mDrawnGeneration = mPaintGeneration;
+        if (QSharedPointer<QCPAbstractPaintBuffer> pb = layer->mPaintBuffer.toStrongRef();
+            pb && pb->contentDirty())
+        {
+            if (layer->canSkipRepaintForTranslation())
+                translated = true;
+            else
+                layer->drawToPaintBuffer();
+        }
+    }
+    if (translated)
+        mLastTranslation.start();
+    return true;
+}
+
+// Every buffer is up to date after a paint: nothing invalidated, nothing dirty.
+void QCustomPlot::resetPaintBuffers()
+{
+    for (auto& buffer : mPaintBuffers)
+    {
+        buffer->setInvalidated(false);
+        buffer->setContentDirty(false);
+    }
+}
+
+// Keeps the replot time of this and the last replots, as an exponential moving average.
+void QCustomPlot::recordReplotTime(const QElapsedTimer& replotTimer)
+{
+    mReplotTime = replotTimer.nsecsElapsed() * 1e-6;
+
+    if (!qFuzzyIsNull(mReplotTimeAverage))
+        mReplotTimeAverage = mReplotTimeAverage * 0.9
+            + mReplotTime
+                * 0.1; // exponential moving average with a time constant of 10 last replots
+    else
+        mReplotTimeAverage
+            = mReplotTime; // no previous replots to average with, so initialize with replot time
 }
 
 // Marks the buffers for this frame, sizes and clears them, and resets the RHI layers whose buffer

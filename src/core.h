@@ -1131,6 +1131,9 @@ protected:
     void drawBackground(QCPPainter* painter);
     void connectThemeSignal();
     void preparePaintPass();
+    [[nodiscard]] bool paintLayers(const QPointer<QCustomPlot>& alive);
+    void resetPaintBuffers();
+    void recordReplotTime(const QElapsedTimer& replotTimer);
     void setupPaintBuffers();
     void assignLayerBuffers();
     [[nodiscard]] bool bufferNeedsClear(const QSharedPointer<QCPAbstractPaintBuffer>& buffer) const;
