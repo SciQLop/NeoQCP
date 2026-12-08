@@ -540,6 +540,46 @@ void TestItemPosition::setPixelPositionWithAVerticalKeyRoundTrips()
                             .arg(pixel.y())));
 }
 
+void TestItemPosition::nanCoordsGiveZeroPixel_data()
+{
+    QTest::addColumn<int>("path");
+    QTest::newRow("plain: plot coordinates on live axes") << 0;
+    QTest::newRow("frame: plot coordinates on a system without axes") << 1;
+    QTest::newRow("anchored frame: plot coordinates on a system with parent anchors") << 2;
+}
+
+void TestItemPosition::nanCoordsGiveZeroPixel()
+{
+    QFETCH(int, path);
+    mPlot->xAxis->setRange(0, 10);
+    mPlot->yAxis->setRange(0, 10);
+    QCPItemText* item = mPlot->add<QCPItemText>();
+    item->position->setType(QCPItemPosition::ptPlotCoords);
+    if (path == 0)
+    {
+        item->position->setAxes(QCPHandle<QCPAxis>(mPlot->xAxis), QCPHandle<QCPAxis>(mPlot->yAxis));
+    }
+    else
+    {
+        auto* polar = new QCPPolarArea(mPlot);
+        QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::unique_ptr<QCPPolarArea>(polar)));
+        polar->angularAxis()->setRange(0, 360);
+        polar->radialAxis()->setRange(0, 1);
+        mPlot->replot();
+        item->position->setSystem(polar->system(polar->angularAxis(), polar->radialAxis()));
+    }
+    if (path == 2)
+    {
+        QCPItemText* anchorItem = mPlot->add<QCPItemText>();
+        anchorItem->position->setType(QCPItemPosition::ptAbsolute);
+        anchorItem->position->setCoords(100, 50);
+        item->position->setParentAnchor(anchorItem->position);
+    }
+    item->position->setCoords(qQNaN(), qQNaN());
+
+    QCOMPARE(item->position->pixelPosition(), QPointF(0, 0));
+}
+
 void TestItemPosition::aFunctionAnchorFollowsData()
 {
     auto item = mPlot->add<AnchorItem>(QCP::Data { 2, 3 });

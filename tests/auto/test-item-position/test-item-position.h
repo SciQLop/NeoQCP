@@ -25,6 +25,8 @@ private slots:
     void setRefusedAnchorIsReported();
     void mixedPlotCoordinatePairsKeepTheKeyAndValueRole();
     void setPixelPositionWithAVerticalKeyRoundTrips();
+    void nanCoordsGiveZeroPixel_data();
+    void nanCoordsGiveZeroPixel();
     void positionMemberIsAHandle();
     void memberHandleReadsNoneAfterRemoval();
     void parentAnchorTakesAHandle();
