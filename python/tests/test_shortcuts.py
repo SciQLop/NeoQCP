@@ -1,5 +1,8 @@
 """The matplotlib-named shortcuts of an axis rect: each returns its item, and one of its options is seen on it."""
 
+import array
+
+import numpy as np
 import pytest
 from PySide6.QtCore import QRectF
 from PySide6.QtGui import QBrush, QColor, QPen
@@ -112,3 +115,22 @@ def test_axvspan_covers_the_keys_in_either_order(rect):
 
 def test_axhspan_is_a_span_item(rect):
     assert isinstance(rect.axhspan(0.0, 1.0, brush=QBrush(QColor("grey"))), QCPItemSpan)
+
+
+def column(kind, values):
+    """The same values as a list, a numpy float64 array, or an array.array of doubles."""
+    make = {"list": list, "numpy": lambda v: np.array(v, dtype=np.float64),
+            "array": lambda v: array.array("d", v)}[kind]
+    return make(values)
+
+
+@pytest.mark.parametrize("kind", ["list", "numpy", "array"])
+def test_shortcuts_take_every_kind_of_column(rect, kind):
+    keys, values = column(kind, [0.0, 1.0, 2.0]), column(kind, [1.0, 2.0, 3.0])
+    assert rect.bar(keys, values).dataCount() == 3
+    assert rect.scatter(keys, values).dataCount() == 3
+    assert rect.errorbar(keys, values, column(kind, [0.5, 0.5, 0.5])).dataCount() == 3
+    assert rect.hist(column(kind, [0.1, 0.5, 0.9]), bins=2).bins() == 2
+    assert rect.boxplot(keys[:2], [column(kind, [1.0, 2.0, 3.0]), column(kind, [2.0, 4.0])]).dataCount() == 2
+    assert rect.curve(keys, values, values).dataCount() == 3
+    assert rect.candlestick(keys, values, values, values, values).dataCount() == 3

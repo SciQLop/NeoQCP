@@ -241,10 +241,9 @@ struct QCPUnlistedPlottable
 };
 
 // The bindings' hook for key events: called with each key event once its key signals have been delivered,
-// before the event is handed on. A binding that keeps the event past that point uses it to stop reading it.
-// Null unless a binding sets it. Returns the previous hook.
+// before the event is handed on. Null unless a binding sets it. Returns the previous hook.
 using KeyEventHandler = void (*)(QKeyEvent*);
-QCP_LIB_DECL KeyEventHandler setKeyEventHandler(KeyEventHandler handler);
+[[nodiscard]] QCP_LIB_DECL KeyEventHandler setKeyEventHandler(KeyEventHandler handler);
 
 class QCP_LIB_DECL QCustomPlot : public QRhiWidget
 {

@@ -10,7 +10,9 @@ import textwrap
 import pytest
 import shiboken6
 from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt
+from PySide6.QtGui import QKeyEvent
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 import NeoQCP
 
@@ -240,3 +242,25 @@ def test_key_event_kept_by_a_slot_raises_once_the_emit_returns(qapp):
     assert len(kept) == 1
     with pytest.raises(RuntimeError):
         kept[0].key()
+
+
+def test_key_release_kept_by_a_slot_raises_once_the_emit_returns(qapp):
+    plot = NeoQCP.QCustomPlot()
+    plot.resize(200, 150)
+    plot.show()
+    kept = []
+    plot.keyRelease.connect(kept.append)
+    QTest.keyRelease(plot, Qt.Key_A)
+    assert len(kept) == 1
+    with pytest.raises(RuntimeError):
+        kept[0].key()
+
+
+def test_a_key_accepted_in_a_slot_is_accepted_for_qt(qapp):
+    plot = NeoQCP.QCustomPlot()
+    plot.resize(200, 150)
+    plot.show()
+    plot.keyPress.connect(lambda event: event.accept())
+    event = QKeyEvent(QEvent.KeyPress, Qt.Key_A, Qt.NoModifier)
+    QApplication.sendEvent(plot, event)
+    assert event.isAccepted()

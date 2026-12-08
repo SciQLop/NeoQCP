@@ -46,14 +46,16 @@ void invalidateOnDestroy(T *object)
 
 class QKeyEvent;
 
-// Invalidates the wrapper of a key event once its key signals have been delivered. Qt owns the event and
-// destroys it when the key is handled, so a slot that kept it must get RuntimeError, not freed memory.
+// Invalidates the wrapper of a key event once its key signals are delivered, so a slot that kept the event
+// gets RuntimeError instead of reading freed memory. Qt owns the event. A wrapper the caller made in Python
+// owns its event and stays valid.
 inline void invalidateKeyEvent(QKeyEvent* event)
 {
     if (!Py_IsInitialized())
         return;
     Shiboken::GilState gil;
-    if (SbkObject* wrapper = Shiboken::BindingManager::instance().retrieveWrapper(static_cast<const void*>(event)))
+    SbkObject* wrapper = Shiboken::BindingManager::instance().retrieveWrapper(static_cast<const void*>(event));
+    if (wrapper && !Shiboken::Object::hasOwnership(wrapper))
         invalidateAndUnregister(wrapper);
 }
 

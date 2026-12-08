@@ -47,7 +47,7 @@
     <!-- Invalidates the Python wrapper of each key event once its signals are delivered (glue.h). -->
     <add-function signature="installKeyEventHandler()">
         <inject-code class="target" position="beginning">
-                setKeyEventHandler(invalidateKeyEvent);
+                Q_UNUSED(setKeyEventHandler(invalidateKeyEvent));
         </inject-code>
     </add-function>
     <!-- PySide6's own typesystems: their classes are known (parseable, castable) but

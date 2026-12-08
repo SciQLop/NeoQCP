@@ -434,6 +434,29 @@ void TestQCustomPlot::keysReachASlot()
   QCOMPARE(releases.at(0), qMakePair(int(Qt::Key_Left), false));
 }
 
+namespace
+{
+QStringList gKeyOrder;
+void recordHook(QKeyEvent*) { gKeyOrder << "hook"; }
+}
+
+// The bindings' hook sees each key event after its key signals, so a binding can end the event's life
+// once no slot can reach it. The previous hook comes back, so the hook is one the binding owns.
+void TestQCustomPlot::keyEventHookRunsAfterTheKeySignals()
+{
+  layOut(mPlot, QCP::Interactions());
+  gKeyOrder.clear();
+  connect(mPlot, &QCustomPlot::keyPress, mPlot, [](QKeyEvent*) { gKeyOrder << "press"; });
+  connect(mPlot, &QCustomPlot::keyRelease, mPlot, [](QKeyEvent*) { gKeyOrder << "release"; });
+  const auto previous = setKeyEventHandler(recordHook);
+  QKeyEvent press(QEvent::KeyPress, Qt::Key_Left, Qt::NoModifier);
+  QCoreApplication::sendEvent(mPlot, &press);
+  QKeyEvent release(QEvent::KeyRelease, Qt::Key_Left, Qt::NoModifier);
+  QCoreApplication::sendEvent(mPlot, &release);
+  QVERIFY(setKeyEventHandler(previous) == recordHook);
+  QCOMPARE(gKeyOrder, (QStringList{"press", "hook", "release", "hook"}));
+}
+
 // A plot takes the keyboard without a click first, so its keys reach it in a window.
 void TestQCustomPlot::theFocusPolicyIsStrong()
 {

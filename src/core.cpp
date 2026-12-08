@@ -5106,12 +5106,6 @@ void QCustomPlot::keyReleaseEvent(QKeyEvent* event)
     QRhiWidget::keyReleaseEvent(event);
 }
 
-/*! \internal
-
-  Offers \a event to the slots of one of the key signals, \a signal. The scope flushes as it closes,
-  so the slot runs before the caller goes on and its accept() is already known. Returns false when a
-  slot deleted the plot: the event is accepted on the dead widget's behalf by the outer scope.
-*/
 namespace
 {
 // Key events come from the GUI thread only, so a plain pointer is enough.
@@ -5123,6 +5117,12 @@ KeyEventHandler setKeyEventHandler(KeyEventHandler handler)
     return std::exchange(keyEventHandler, handler);
 }
 
+/*! \internal
+
+  Offers \a event to the slots of one of the key signals, \a signal. The scope flushes as it closes,
+  so the slot runs before the caller goes on and its accept() is already known. Returns false when a
+  slot deleted the plot: the event is accepted on the dead widget's behalf by the outer scope.
+*/
 bool QCustomPlot::offerKey(QKeyEvent* event, void (QCustomPlot::*signal)(QKeyEvent*))
 {
     event->ignore(); // the plot hands the key to its parent, unless a slot takes it
