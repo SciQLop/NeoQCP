@@ -55,6 +55,7 @@
 
 class QCPPainter;
 class QCPLayer;
+class QCPPaintBufferRhi;
 class QCPItem;
 class QCPAxis;
 class QCPArea;
@@ -962,6 +963,8 @@ protected:
     void uploadLayerTextures(QRhiResourceUpdateBatch* updates, const QSize& outputSize);
     void executeRenderPass(QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* updates,
                            const QSize& outputSize);
+    void compositeBuffer(QRhiCommandBuffer* cb, QCPPaintBufferRhi* rhiBuffer, QCPLayer* layer,
+                         const QSize& outputSize);
     virtual void resizeEvent(QResizeEvent* event) override;
     virtual void moveEvent(QMoveEvent* event) override;
     [[nodiscard]] bool eventFilter(QObject* watched, QEvent* event) override;
@@ -1127,7 +1130,10 @@ protected:
     [[nodiscard]] QList<QCPHit> hitsAt(const QPointF& pos, QCPHitAction action) const;
     void drawBackground(QCPPainter* painter);
     void connectThemeSignal();
+    void preparePaintPass();
     void setupPaintBuffers();
+    void assignLayerBuffers();
+    [[nodiscard]] bool bufferNeedsClear(const QSharedPointer<QCPAbstractPaintBuffer>& buffer) const;
     [[nodiscard]] QCPAbstractPaintBuffer* createPaintBuffer(const QString& layerName);
     [[nodiscard]] bool hasInvalidatedPaintBuffers();
     void ensureAtLeastOneBufferDirty();

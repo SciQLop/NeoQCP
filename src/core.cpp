@@ -3852,29 +3852,7 @@ void QCustomPlot::replot(QCustomPlot::RefreshPriority refreshPriority)
         // leaves its lists at once and is reported, so every list this frame walks is a snapshot
         // (see qcp::detail::PassScope).
         const qcp::detail::PassScope pass(this);
-        ensureAtLeastOneBufferDirty();
-        // draw all layered objects (grid, axes, plottables, items, legend,...) into their buffers:
-        setupPaintBuffers();
-        forEachRhiLayer(
-            [](QCPLayer* layer, auto* rhiLayer)
-            {
-                auto pb = layer->mPaintBuffer.toStrongRef();
-                if (!pb || !pb->contentDirty())
-                    return;
-                if (layer->canSkipRepaintForTranslation())
-                {
-                    // Paint buffer skipped (compositor shifts old texture).
-                    // PRL geometry is unchanged — update per-draw offsets
-                    // to match the current pixel offset.
-                    QPointF offset = layer->pixelOffset();
-                    rhiLayer->setAllOffsets(static_cast<float>(offset.x()),
-                                            static_cast<float>(offset.y()));
-                }
-                else
-                {
-                    rhiLayer->clear();
-                }
-            });
+        preparePaintPass();
         // One frame for the layer paints below: an everyFrame() recording is rebuilt once for it, and
         // the queries made while painting it read what it built.
         mFrameEpoch = qcp::nextFrameEpoch();
@@ -3937,6 +3915,35 @@ void QCustomPlot::replot(QCustomPlot::RefreshPriority refreshPriority)
     mReplotting = false;
     if (asked || dirtied)
         scheduleRepaint();
+}
+
+// Marks the buffers for this frame, sizes and clears them, and resets the RHI layers whose buffer
+// is clean.
+void QCustomPlot::preparePaintPass()
+{
+    ensureAtLeastOneBufferDirty();
+    // draw all layered objects (grid, axes, plottables, items, legend,...) into their buffers:
+    setupPaintBuffers();
+    forEachRhiLayer(
+        [](QCPLayer* layer, auto* rhiLayer)
+        {
+            auto pb = layer->mPaintBuffer.toStrongRef();
+            if (!pb || !pb->contentDirty())
+                return;
+            if (layer->canSkipRepaintForTranslation())
+            {
+                // Paint buffer skipped (compositor shifts old texture).
+                // PRL geometry is unchanged — update per-draw offsets
+                // to match the current pixel offset.
+                QPointF offset = layer->pixelOffset();
+                rhiLayer->setAllOffsets(static_cast<float>(offset.x()),
+                                        static_cast<float>(offset.y()));
+            }
+            else
+            {
+                rhiLayer->clear();
+            }
+        });
 }
 
 // Returns false when a slot deleted the plot.
@@ -4538,6 +4545,77 @@ void QCustomPlot::uploadLayerTextures(QRhiResourceUpdateBatch* updates, const QS
     }
 }
 
+// Draws one paint buffer's texture over the output. The texture is shifted by the layer's
+// translation offset, and clipped to the layer's plottables when shifted.
+void QCustomPlot::compositeBuffer(QRhiCommandBuffer* cb, QCPPaintBufferRhi* rhiBuffer,
+                                  QCPLayer* layer, const QSize& outputSize)
+{
+    if (!rhiBuffer->texture())
+        return;
+    const QRhiCommandBuffer::VertexInput vbufBinding(mQuadVertexBuffer, 0);
+    if (!rhiBuffer->srb() || !rhiBuffer->srbMatchesTexture())
+    {
+        auto* srb = mRhi->newShaderResourceBindings();
+        srb->setBindings({
+            QRhiShaderResourceBinding::sampledTexture(
+                0, QRhiShaderResourceBinding::FragmentStage,
+                rhiBuffer->texture(), mSampler),
+            QRhiShaderResourceBinding::uniformBuffer(
+                1, QRhiShaderResourceBinding::VertexStage,
+                mCompositeUbo)
+        });
+        srb->create();
+        rhiBuffer->setSrb(srb, rhiBuffer->texture());
+    }
+    QPointF layerOffset = layer->canTranslateInsteadOfRepaint()
+        ? layer->pixelOffset() : QPointF();
+    struct {
+        float translateX, translateY, viewportW, viewportH, yFlip;
+    } compositeParams = {
+        float(layerOffset.x()),
+        float(layerOffset.y()),
+        float(outputSize.width()),
+        float(outputSize.height()),
+        mRhi->isYUpInNDC() ? -1.0f : 1.0f
+    };
+    QRhiResourceUpdateBatch* uboUpdates = mRhi->nextResourceUpdateBatch();
+    uboUpdates->updateDynamicBuffer(mCompositeUbo, 0, sizeof(compositeParams), &compositeParams);
+    cb->resourceUpdate(uboUpdates);
+
+    bool needsScissor = !layerOffset.isNull();
+    if (needsScissor)
+    {
+        QRect clipRect;
+        for (QCPPlottable* plottable : layer->plottableChildren())
+            clipRect = clipRect.isNull() ? plottable->clipRect()
+                                         : clipRect.united(plottable->clipRect());
+        if (!clipRect.isNull())
+        {
+            double dpr = bufferDevicePixelRatio();
+            int sx = static_cast<int>(clipRect.x() * dpr);
+            int sy = static_cast<int>(clipRect.y() * dpr);
+            int sw = static_cast<int>(clipRect.width() * dpr);
+            int sh = static_cast<int>(clipRect.height() * dpr);
+            if (mRhi->isYUpInFramebuffer())
+                sy = outputSize.height() - sy - sh;
+            cb->setScissor({sx, sy, sw, sh});
+        }
+        else
+        {
+            needsScissor = false;
+        }
+    }
+
+    cb->setGraphicsPipeline(mCompositePipeline);
+    cb->setViewport({0, 0, float(outputSize.width()), float(outputSize.height())});
+    if (!needsScissor)
+        cb->setScissor({0, 0, outputSize.width(), outputSize.height()});
+    cb->setShaderResources(rhiBuffer->srb());
+    cb->setVertexInput(0, 1, &vbufBinding, mQuadIndexBuffer, 0,
+                       QRhiCommandBuffer::IndexUInt16);
+    cb->drawIndexed(6);
+}
+
 void QCustomPlot::executeRenderPass(QRhiCommandBuffer* cb, QRhiResourceUpdateBatch* updates,
                                      const QSize& outputSize)
 {
@@ -4545,8 +4623,6 @@ void QCustomPlot::executeRenderPass(QRhiCommandBuffer* cb, QRhiResourceUpdateBat
         ? mBackgroundBrush.color() : Qt::white;
 
     cb->beginPass(renderTarget(), clearColor, { 1.0f, 0 }, updates);
-
-    const QRhiCommandBuffer::VertexInput vbufBinding(mQuadVertexBuffer, 0);
 
     // Iterate over layers (not paint buffers) — mPaintBuffers and mLayers are NOT 1:1.
     // Multiple logical layers share a single paint buffer. Track which buffers we've
@@ -4556,77 +4632,11 @@ void QCustomPlot::executeRenderPass(QRhiCommandBuffer* cb, QRhiResourceUpdateBat
     for (QCPLayer* layer : mLayers)
     {
         // Composite the layer's paint buffer texture (if not already done)
-        if (auto pb = layer->mPaintBuffer.toStrongRef())
+        if (auto pb = layer->mPaintBuffer.toStrongRef();
+            pb && !compositedBuffers.contains(pb.data()))
         {
-            if (!compositedBuffers.contains(pb.data()))
-            {
-                compositedBuffers.insert(pb.data());
-                auto* rhiBuffer = static_cast<QCPPaintBufferRhi*>(pb.data());
-                if (rhiBuffer->texture())
-                {
-                    if (!rhiBuffer->srb() || !rhiBuffer->srbMatchesTexture())
-                    {
-                        auto* srb = mRhi->newShaderResourceBindings();
-                        srb->setBindings({
-                            QRhiShaderResourceBinding::sampledTexture(
-                                0, QRhiShaderResourceBinding::FragmentStage,
-                                rhiBuffer->texture(), mSampler),
-                            QRhiShaderResourceBinding::uniformBuffer(
-                                1, QRhiShaderResourceBinding::VertexStage,
-                                mCompositeUbo)
-                        });
-                        srb->create();
-                        rhiBuffer->setSrb(srb, rhiBuffer->texture());
-                    }
-                    QPointF layerOffset = layer->canTranslateInsteadOfRepaint()
-                        ? layer->pixelOffset() : QPointF();
-                    struct {
-                        float translateX, translateY, viewportW, viewportH, yFlip;
-                    } compositeParams = {
-                        float(layerOffset.x()),
-                        float(layerOffset.y()),
-                        float(outputSize.width()),
-                        float(outputSize.height()),
-                        mRhi->isYUpInNDC() ? -1.0f : 1.0f
-                    };
-                    QRhiResourceUpdateBatch* uboUpdates = mRhi->nextResourceUpdateBatch();
-                    uboUpdates->updateDynamicBuffer(mCompositeUbo, 0, sizeof(compositeParams), &compositeParams);
-                    cb->resourceUpdate(uboUpdates);
-
-                    bool needsScissor = !layerOffset.isNull();
-                    if (needsScissor)
-                    {
-                        QRect clipRect;
-                        for (QCPPlottable* plottable : layer->plottableChildren())
-                            clipRect = clipRect.isNull() ? plottable->clipRect()
-                                                         : clipRect.united(plottable->clipRect());
-                        if (!clipRect.isNull())
-                        {
-                            double dpr = bufferDevicePixelRatio();
-                            int sx = static_cast<int>(clipRect.x() * dpr);
-                            int sy = static_cast<int>(clipRect.y() * dpr);
-                            int sw = static_cast<int>(clipRect.width() * dpr);
-                            int sh = static_cast<int>(clipRect.height() * dpr);
-                            if (mRhi->isYUpInFramebuffer())
-                                sy = outputSize.height() - sy - sh;
-                            cb->setScissor({sx, sy, sw, sh});
-                        }
-                        else
-                        {
-                            needsScissor = false;
-                        }
-                    }
-
-                    cb->setGraphicsPipeline(mCompositePipeline);
-                    cb->setViewport({0, 0, float(outputSize.width()), float(outputSize.height())});
-                    if (!needsScissor)
-                        cb->setScissor({0, 0, outputSize.width(), outputSize.height()});
-                    cb->setShaderResources(rhiBuffer->srb());
-                    cb->setVertexInput(0, 1, &vbufBinding, mQuadIndexBuffer, 0,
-                                       QRhiCommandBuffer::IndexUInt16);
-                    cb->drawIndexed(6);
-                }
-            }
+            compositedBuffers.insert(pb.data());
+            compositeBuffer(cb, static_cast<QCPPaintBufferRhi*>(pb.data()), layer, outputSize);
         }
 
         // Draw GPU plottable geometry for this layer (after its paint buffer)
@@ -5725,10 +5735,51 @@ void QCustomPlot::drawBackground(QCPPainter* painter)
 void QCustomPlot::setupPaintBuffers()
 {
     PROFILE_HERE;
-    int bufferIndex = 0;
+    assignLayerBuffers();
+    // resize buffers to viewport size and clear dirty ones:
+    for (auto& buffer : mPaintBuffers)
+    {
+        buffer->setSize(viewport().size()); // may set contentDirty if size changed
+        if (buffer->contentDirty())
+        {
+            // Check if all layers on this buffer can skip repaint via translation.
+            // If so, the old content is still valid — the compositor shifts it.
+            bool allCanTranslate = true;
+            for (auto* layer : std::as_const(mLayers))
+            {
+                if (layer->mPaintBuffer.toStrongRef() == buffer)
+                {
+                    if (!layer->canSkipRepaintForTranslation())
+                    {
+                        allCanTranslate = false;
+                        break;
+                    }
+                }
+            }
+            if (!allCanTranslate)
+            {
+                if (bufferNeedsClear(buffer))
+                {
+                    buffer->clear(Qt::transparent);
+                    buffer->setInvalidated();
+                }
+                else
+                {
+                    buffer->setContentDirty(false);
+                }
+            }
+        }
+    }
+}
+
+// Gives every layer the paint buffer it draws into, adding buffers the layers need and removing the
+// ones they no longer use.
+void QCustomPlot::assignLayerBuffers()
+{
     if (mPaintBuffers.isEmpty())
         mPaintBuffers.append(QSharedPointer<QCPAbstractPaintBuffer>(createPaintBuffer("default")));
 
+    int bufferIndex = 0;
     for (int layerIndex = 0; layerIndex < mLayers.size(); ++layerIndex)
     {
         QCPLayer* layer = mLayers.at(layerIndex);
@@ -5758,73 +5809,38 @@ void QCustomPlot::setupPaintBuffers()
     // remove unneeded buffers:
     while (mPaintBuffers.size() - 1 > bufferIndex)
         mPaintBuffers.removeLast();
-    // resize buffers to viewport size and clear dirty ones:
-    for (auto& buffer : mPaintBuffers)
+}
+
+// Whether a buffer whose layers cannot all shift must be cleared. Buffers with no plottables
+// (axes, legend) always clear. If the buffer has plottables but none can produce content right now
+// (async pipeline hasn't delivered data), the stale buffer is kept instead of cleared to
+// transparent, which avoids a blank-frame blink while the pipeline catches up.
+bool QCustomPlot::bufferNeedsClear(const QSharedPointer<QCPAbstractPaintBuffer>& buffer) const
+{
+    bool hasPlottables = false;
+    bool anyCanProduce = false;
+    bool hasAnyChildren = false;
+    for (auto* layer : std::as_const(mLayers))
     {
-        buffer->setSize(viewport().size()); // may set contentDirty if size changed
-        if (buffer->contentDirty())
+        if (layer->mPaintBuffer.toStrongRef() == buffer)
         {
-            // Check if all layers on this buffer can skip repaint via translation.
-            // If so, the old content is still valid — the compositor shifts it.
-            bool allCanTranslate = true;
-            for (auto* layer : std::as_const(mLayers))
+            hasAnyChildren |= !layer->mChildren.isEmpty();
+            for (QCPPlottable* p : layer->plottableChildren())
             {
-                if (layer->mPaintBuffer.toStrongRef() == buffer)
+                hasPlottables = true;
+                if (p->canProduceContent())
                 {
-                    if (!layer->canSkipRepaintForTranslation())
-                    {
-                        allCanTranslate = false;
-                        break;
-                    }
+                    anyCanProduce = true;
+                    break;
                 }
             }
-            if (!allCanTranslate)
-            {
-                // If the buffer has plottables but none can produce content
-                // right now (async pipeline hasn't delivered data), preserve
-                // the stale buffer instead of clearing to transparent — avoids
-                // a blank-frame blink while the pipeline catches up.
-                // Buffers with no plottables (axes, legend) always clear.
-                bool hasPlottables = false;
-                bool anyCanProduce = false;
-                bool hasAnyChildren = false;
-                for (auto* layer : std::as_const(mLayers))
-                {
-                    if (layer->mPaintBuffer.toStrongRef() == buffer)
-                    {
-                        hasAnyChildren |= !layer->mChildren.isEmpty();
-                        for (QCPPlottable* p : layer->plottableChildren())
-                        {
-                            hasPlottables = true;
-                            if (p->canProduceContent())
-                            {
-                                anyCanProduce = true;
-                                break;
-                            }
-                        }
-                        if (anyCanProduce)
-                            break;
-                    }
-                }
-                if (!hasAnyChildren && !buffer->invalidated())
-                {
-                    buffer->setContentDirty(false);
-                }
-                else if (!hasPlottables || anyCanProduce)
-                {
-                    buffer->clear(Qt::transparent);
-                    buffer->setInvalidated();
-                }
-                else
-                {
-                    // Plottables exist but none can produce content (async
-                    // pipeline busy). Skip both clearing and redrawing so
-                    // the stale frame stays on screen instead of blinking.
-                    buffer->setContentDirty(false);
-                }
-            }
+            if (anyCanProduce)
+                break;
         }
     }
+    // A buffer with no children and no invalidation has nothing to clear.
+    const bool hasWork = hasAnyChildren || buffer->invalidated();
+    return hasWork && (!hasPlottables || anyCanProduce);
 }
 
 /*! \internal
