@@ -103,6 +103,97 @@ std::optional<double> plotSlotAlongScreenAxis(const QCPAxis* slotAxis, const QCP
     return std::nullopt;
 }
 
+//! What a slot inversion reads from its position: the axes of the pair, and the area rect and the
+//! viewport that the non-plot slot types measure in.
+struct SlotFrame
+{
+    QCPAxis* keyAxis;
+    QCPAxis* valueAxis;
+    QRect area;
+    QRect viewport;
+};
+
+//! The coordinates after one slot is inverted, and whether the slot could be placed.
+struct SlotInversion
+{
+    QPointF coords;
+    bool resolved;
+};
+
+//! The number of a slot that is not ptPlotCoords, along \a horizontal or the vertical screen axis:
+//! the pixel less its anchor pixel, or less the origin of its viewport or area rect, in units of
+//! that rect's length. Empty when the type needs an area rect and none is set.
+std::optional<double> invertScreenSlot(QCPItemPosition::PositionType type, bool horizontal,
+                                       double pixel, const QCPItemAnchor* anchor,
+                                       const SlotFrame& frame)
+{
+    const bool needsArea = type == QCPItemPosition::ptAxisRectRatio
+        || type == QCPItemPosition::ptAxisRectAbsolute;
+    const QRect box = type == QCPItemPosition::ptViewportRatio ? frame.viewport : frame.area;
+    if (needsArea && box.isEmpty())
+        return std::nullopt;
+    const double origin = anchor ? (horizontal ? anchor->pixelPosition().x()
+                                               : anchor->pixelPosition().y())
+        : type == QCPItemPosition::ptAbsolute ? 0.0
+        : horizontal                          ? box.left()
+                                              : box.top();
+    const double offset = pixel - origin;
+    switch (type)
+    {
+        case QCPItemPosition::ptAbsolute:
+        case QCPItemPosition::ptAxisRectAbsolute:
+            return offset;
+        case QCPItemPosition::ptViewportRatio:
+        case QCPItemPosition::ptAxisRectRatio:
+            return offset / (horizontal ? box.width() : box.height());
+        case QCPItemPosition::ptPlotCoords:
+            break;
+    }
+    return std::nullopt;
+}
+
+//! A plot-coordinate slot, placed along \a horizontal or the vertical screen axis: the key axis when
+//! it runs along that axis, else the value axis. The key's number is the X coordinate and the
+//! value's the Y coordinate, whichever slot the pixel came from.
+SlotInversion invertPlotSlot(bool horizontal, const QPointF& pixel, const QPointF& coords,
+                             const SlotFrame& frame)
+{
+    const Qt::Orientation wanted = horizontal ? Qt::Horizontal : Qt::Vertical;
+    const double along = horizontal ? pixel.x() : pixel.y();
+    if (frame.keyAxis && frame.keyAxis->orientation() == wanted)
+        return { QPointF(frame.keyAxis->pixelToCoord(along), coords.y()), true };
+    if (frame.valueAxis && frame.valueAxis->orientation() == wanted)
+        return { QPointF(coords.x(), frame.valueAxis->pixelToCoord(along)), true };
+    return { coords, false };
+}
+
+//! Inverts one slot of a position. \a coords is the pair as the slot before it left it: a plot slot
+//! can write the other coordinate, and a non-plot slot reads its own from there.
+SlotInversion invertSlot(QCPItemPosition::PositionType type, bool horizontal, const QPointF& pixel,
+                         const QPointF& coords, const QCPItemAnchor* anchor,
+                         const SlotFrame& frame)
+{
+    if (type == QCPItemPosition::ptPlotCoords)
+        return invertPlotSlot(horizontal, pixel, coords, frame);
+    const std::optional<double> number = invertScreenSlot(
+        type, horizontal, horizontal ? coords.x() : coords.y(), anchor, frame);
+    if (!number)
+        return { coords, false };
+    return { horizontal ? QPointF(*number, coords.y()) : QPointF(coords.x(), *number), true };
+}
+
+//! coordToPixel can produce NaN (e.g. a log axis with a negative value), and NaN reaching
+//! QTransform or QPainter trips Qt assertions. Every resolved pixel is clamped here, once, after
+//! its offset: a slot that mapped nowhere lands at the origin on every path.
+QPointF clampNaN(QPointF pixel)
+{
+    if (qIsNaN(pixel.x()))
+        pixel.rx() = 0;
+    if (qIsNaN(pixel.y()))
+        pixel.ry() = 0;
+    return pixel;
+}
+
 } // namespace
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -935,6 +1026,11 @@ QPointF QCPItemPosition::pixelPosition() const
 {
     if (!mParentPlot) // an item taken out of its plot has no pixels to be at
         return QPointF();
+    return clampNaN(resolvePixel());
+}
+
+QPointF QCPItemPosition::resolvePixel() const
+{
     // A data/ratio pair is a key and a value, as in a recording: one function resolves both paths,
     // and the switches below would cross the slots on a vertical key axis.
     const bool dataAndRatio = (mPositionTypeX == ptPlotCoords && mPositionTypeY == ptAxisRectRatio)
@@ -959,12 +1055,7 @@ QPointF QCPItemPosition::pixelPosition() const
         const QCP::Data anchorData = mSystem->transform().inverse(anchorPixel);
         const QCP::Pixels mapped
             = mSystem->transform().map(QCP::Data { anchorData.x + mKey, anchorData.y + mValue });
-        QPointF result(mapped.x, mapped.y);
-        if (qIsNaN(result.x()))
-            result.rx() = 0;
-        if (qIsNaN(result.y()))
-            result.ry() = 0;
-        return result;
+        return QPointF(mapped.x, mapped.y);
     }
 
     // A position that is not the plain cartesian pair resolves as a whole through its frame: the
@@ -979,12 +1070,7 @@ QPointF QCPItemPosition::pixelPosition() const
         frame.ratio = mArea ? mArea->ratioTransform() : QCPRatioTransform();
         frame.clip = mArea ? QRectF(mArea->rect()) : QRectF();
         // A pixel read never reports: a type transition asks before the position has landed.
-        QPointF result = qcpResolvePosition(frame, asPosition(), false);
-        if (qIsNaN(result.x()))
-            result.rx() = 0;
-        if (qIsNaN(result.y()))
-            result.ry() = 0;
-        return result;
+        return qcpResolvePosition(frame, asPosition(), false);
     }
 
     // A position with one plot-coordinate slot is a key and a value: the X slot holds the key, the
@@ -1052,13 +1138,6 @@ QPointF QCPItemPosition::pixelPosition() const
     // The offset a QCP::DataOffset added rides on top of the data point the slots placed, whatever
     // the axes did to it.
     result += QPointF(mPixelOffset.dx, mPixelOffset.dy);
-    // coordToPixel can produce NaN (e.g. log axis with negative value); clamp to avoid
-    // Qt assertions in downstream QTransform/QPainter operations. The clamp comes after the
-    // offset, so a slot that mapped nowhere lands at the origin here as it does on the frame path.
-    if (qIsNaN(result.x()))
-        result.rx() = 0;
-    if (qIsNaN(result.y()))
-        result.ry() = 0;
     return result;
 }
 
@@ -1200,139 +1279,19 @@ void QCPItemPosition::setPixelPosition(const QPointF& pixelPosition)
     if (mSystem && !liveKeyAxis() && !liveValueAxis()
         && (mPositionTypeX == ptPlotCoords || mPositionTypeY == ptPlotCoords))
         return;
-    // The screen coordinates as asked: a slot's branch may translate the numbers it reads, and the
-    // other slot must still read the pixel that was passed in (a vertical key crosses the slots).
-    const double pixelX = pixelPosition.x();
-    const double pixelY = pixelPosition.y();
-    double x = pixelX;
-    double y = pixelY;
-    bool resolvedX = true;
-    bool resolvedY = true;
-    // The area rect is the 2.x axis rect for the ratios and pixels of a frame without an axis rect.
-    const QRect areaRect = mArea ? mArea->rect() : QRect();
-
-    switch (mPositionTypeX)
-    {
-        case ptAbsolute:
-        {
-            if (mParentAnchorX)
-                x -= mParentAnchorX->pixelPosition().x();
-            break;
-        }
-        case ptViewportRatio:
-        {
-            if (mParentAnchorX)
-                x -= mParentAnchorX->pixelPosition().x();
-            else
-                x -= mParentPlot->viewport().left();
-            x /= double(mParentPlot->viewport().width());
-            break;
-        }
-        case ptAxisRectRatio:
-        {
-            if (!areaRect.isEmpty())
-            {
-                if (mParentAnchorX)
-                    x -= mParentAnchorX->pixelPosition().x();
-                else
-                    x -= areaRect.left();
-                x /= double(areaRect.width());
-            }
-            else
-                resolvedX = false;
-            break;
-        }
-        case ptAxisRectAbsolute:
-        {
-            if (!areaRect.isEmpty())
-            {
-                if (mParentAnchorX)
-                    x -= mParentAnchorX->pixelPosition().x();
-                else
-                    x -= areaRect.left();
-            }
-            else
-                resolvedX = false;
-            break;
-        }
-        case ptPlotCoords:
-        {
-            if (QCPAxis* const axis = liveKeyAxis(); axis && axis->orientation() == Qt::Horizontal)
-                x = axis->pixelToCoord(x);
-            else if (QCPAxis* const axis = liveValueAxis();
-                     axis && axis->orientation() == Qt::Horizontal)
-                y = axis->pixelToCoord(pixelX);
-            else
-                resolvedX = false;
-            break;
-        }
-    }
-
-    switch (mPositionTypeY)
-    {
-        case ptAbsolute:
-        {
-            if (mParentAnchorY)
-                y -= mParentAnchorY->pixelPosition().y();
-            break;
-        }
-        case ptViewportRatio:
-        {
-            if (mParentAnchorY)
-                y -= mParentAnchorY->pixelPosition().y();
-            else
-                y -= mParentPlot->viewport().top();
-            y /= double(mParentPlot->viewport().height());
-            break;
-        }
-        case ptAxisRectRatio:
-        {
-            if (!areaRect.isEmpty())
-            {
-                if (mParentAnchorY)
-                    y -= mParentAnchorY->pixelPosition().y();
-                else
-                    y -= areaRect.top();
-                y /= double(areaRect.height());
-            }
-            else
-                resolvedY = false;
-            break;
-        }
-        case ptAxisRectAbsolute:
-        {
-            if (!areaRect.isEmpty())
-            {
-                if (mParentAnchorY)
-                    y -= mParentAnchorY->pixelPosition().y();
-                else
-                    y -= areaRect.top();
-            }
-            else
-                resolvedY = false;
-            break;
-        }
-        case ptPlotCoords:
-        {
-            if (QCPAxis* const axis = liveKeyAxis(); axis && axis->orientation() == Qt::Vertical)
-                x = axis->pixelToCoord(pixelY);
-            else if (QCPAxis* const axis = liveValueAxis();
-                     axis && axis->orientation() == Qt::Vertical)
-                y = axis->pixelToCoord(y);
-            else
-                resolvedY = false;
-            break;
-        }
-    }
-
-    if (!resolvedX || !resolvedY)
+    const SlotFrame frame { liveKeyAxis(), liveValueAxis(), mArea ? mArea->rect() : QRect(),
+                            mParentPlot->viewport() };
+    const SlotInversion x
+        = invertSlot(mPositionTypeX, true, pixelPosition, pixelPosition, mParentAnchorX, frame);
+    const SlotInversion y
+        = invertSlot(mPositionTypeY, false, pixelPosition, x.coords, mParentAnchorY, frame);
+    if (!x.resolved || !y.resolved)
     {
         qcp::reportMisuse(Q_FUNC_INFO,
                           "an item position cannot be placed: it needs its axes or its area");
         return; // the coordinates stay as they were
     }
-
-    setCoords(x, y);
+    setCoords(y.coords.x(), y.coords.y());
 }
 
 /*! \internal

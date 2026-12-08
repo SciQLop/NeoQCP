@@ -290,6 +290,8 @@ private:
     //! per-slot projections: a plot slot without both axes, or a ratio slot measured in an area
     //! whose ratio does not separate.
     [[nodiscard]] bool needsFrame() const;
+    //! The pixel pixelPosition reports, before its NaN clamp.
+    [[nodiscard]] QPointF resolvePixel() const;
 
     // Writes the pixels a QCP::DataOffset rides on, and repaints when they move: an offset-only
     // change still changes what the item draws.
