@@ -4,7 +4,9 @@ import os
 import subprocess
 import sys
 
+import pytest
 import NeoQCP
+from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QWidget
 
 
@@ -13,6 +15,11 @@ def test_import_without_pyside_first():
     r = subprocess.run([sys.executable, "-c", "import NeoQCP; print(NeoQCP.QCustomPlot)"],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+@pytest.mark.parametrize("name", ["QCustomPlot", "QCPAxisRect", "QCPAxis", "QCPGraph", "QCP"])
+def test_public_names_are_exported(name):
+    assert hasattr(NeoQCP, name)
 
 
 def test_a_plot_is_a_widget(qapp):
@@ -26,6 +33,16 @@ def test_a_plot_saves_a_picture(qapp, tmp_path):
     path = tmp_path / "plot.png"
     plot.savePng(str(path))          # the C++ return value, if any, is not asserted here
     assert path.stat().st_size > 0
+
+
+def test_saved_png_is_not_blank(qapp, tmp_path):
+    plot = NeoQCP.QCustomPlot()
+    plot.resize(200, 150)
+    plot.axisRect().line([0, 1, 2], [0, 1, 0])
+    path = tmp_path / "p.png"
+    assert plot.savePng(str(path), 200, 150)
+    image = QImage(str(path))
+    assert len({image.pixel(x, y) for x in range(0, 200, 7) for y in range(0, 150, 7)}) > 2
 
 
 def test_import_under_pyside_features_after_a_qapplication():

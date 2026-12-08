@@ -32,8 +32,7 @@ def include_flags(params):
 def target_params(build_dir, ref_build_target):
     with open(f"{build_dir}/meson-info/intro-targets.json", 'r') as targets_f:
         targets = json.load(targets_f)
-    # this is extra fragile!
-    ref_target = [t for t in targets if t['name'].startswith(ref_build_target)][0]
+    ref_target = next(t for t in targets if t['name'] == ref_build_target)
     return ref_target['target_sources'][0]['parameters']
 
 

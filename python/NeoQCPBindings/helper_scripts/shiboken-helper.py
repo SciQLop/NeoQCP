@@ -5,9 +5,7 @@ import platform
 import importlib
 import importlib.machinery
 import argparse
-from glob import glob, escape
 import re
-import platform
 
 parser = argparse.ArgumentParser(description='PySide/shiboken ')
 group = parser.add_mutually_exclusive_group()
