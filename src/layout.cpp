@@ -26,6 +26,7 @@
 #include "layout.h"
 
 #include <memory>
+#include <numeric>
 #include <string>
 
 #include "alignment-group.h"
@@ -1190,6 +1191,184 @@ int QCPLayout::indexOf(const QCPLayoutElement* element) const
     return -1;
 }
 
+namespace
+{
+// The sizes the section layout works from: the limits and the stretch of each section.
+struct SectionProblem
+{
+    QVector<int> maxSizes;
+    QVector<int> minSizes;
+    QVector<double> stretchFactors;
+    int totalSize;
+};
+
+// The layout as it is being worked out: the sizes so far, the sections still growing with the free
+// space, and the sections locked at their minimum.
+struct SectionFill
+{
+    QVector<double> sizes;
+    QList<int> unfinished;
+    QList<int> minimumLocked;
+    double freeSize;
+};
+
+struct NextMaximum
+{
+    int id;
+    double at; // the stretch at which section id hits its maximum
+};
+
+NextMaximum nextMaximum(const SectionProblem& problem, const SectionFill& fill)
+{
+    NextMaximum next { -1, 1e12 };
+    for (int secId : fill.unfinished)
+    {
+        const double hitsMaxAt = (problem.maxSizes.at(secId) - fill.sizes.at(secId))
+            / problem.stretchFactors.at(secId);
+        if (hitsMaxAt < next.at)
+            next = { secId, hitsMaxAt };
+    }
+    return next;
+}
+
+double unfinishedStretchSum(const SectionProblem& problem, const SectionFill& fill)
+{
+    double sum = 0;
+    for (int secId : fill.unfinished)
+        sum += problem.stretchFactors.at(secId);
+    return sum;
+}
+
+// Grows every unfinished section until the section with the next maximum hits it, then retires
+// that section.
+void growToMaximum(const SectionProblem& problem, SectionFill& fill, const NextMaximum& next)
+{
+    for (int secId : fill.unfinished)
+    {
+        const double growth = next.at * problem.stretchFactors.at(secId);
+        fill.sizes[secId] += growth;
+        fill.freeSize -= growth;
+    }
+    fill.unfinished.removeOne(next.id);
+}
+
+// No maximum is reached within the free space: the free space is shared by the unfinished sections.
+void shareFreeSpace(const SectionProblem& problem, SectionFill& fill, double stretchSum)
+{
+    const double perStretch = fill.freeSize / stretchSum;
+    for (int secId : fill.unfinished)
+        fill.sizes[secId] += perStretch * problem.stretchFactors.at(secId);
+    fill.unfinished.clear();
+}
+
+void growOnce(const SectionProblem& problem, SectionFill& fill)
+{
+    const NextMaximum next = nextMaximum(problem, fill);
+    const double stretchSum = unfinishedStretchSum(problem, fill);
+    if (next.at < fill.freeSize / stretchSum)
+        growToMaximum(problem, fill, next);
+    else
+        shareFreeSpace(problem, fill, stretchSum);
+}
+
+// Returns how many passes it took.
+int growUntilAllFinished(const SectionProblem& problem, SectionFill& fill)
+{
+    const int passLimit = problem.stretchFactors.size() * 2; // failsafe, see solveSections
+    int passes = 0;
+    while (!fill.unfinished.isEmpty() && passes < passLimit)
+    {
+        ++passes;
+        growOnce(problem, fill);
+    }
+    return passes;
+}
+
+// Locks every section that fell below its minimum at that minimum. Returns whether one did.
+bool lockMinimumViolations(const SectionProblem& problem, SectionFill& fill)
+{
+    bool foundViolation = false;
+    for (int i = 0; i < fill.sizes.size(); ++i)
+    {
+        if (fill.minimumLocked.contains(i))
+            continue;
+        if (fill.sizes.at(i) < problem.minSizes.at(i))
+        {
+            fill.sizes[i] = problem.minSizes.at(i);
+            foundViolation = true;
+            fill.minimumLocked.append(i);
+        }
+    }
+    return foundViolation;
+}
+
+// Puts the free space back in the pool of the sections that are not locked at their minimum.
+void restartWithoutLockedSections(const SectionProblem& problem, SectionFill& fill)
+{
+    fill.freeSize = problem.totalSize;
+    for (int i = 0; i < problem.stretchFactors.size(); ++i)
+    {
+        if (fill.minimumLocked.contains(i))
+            fill.freeSize -= fill.sizes.at(i);
+        else
+            fill.unfinished.append(i);
+    }
+    for (int secId : fill.unfinished)
+        fill.sizes[secId] = 0;
+}
+
+// simplify: the 2n outer and 2n inner passes are a failsafe, so the work is O(n^3) in the worst case
+// (n sections, each pass scans them all). Upgrade path: sort the sections once by the stretch at
+// which each hits its maximum, then fill them in a single pass, O(n log n).
+void solveSections(const SectionProblem& problem, SectionFill& fill)
+{
+    const int sectionCount = problem.stretchFactors.size();
+    int outerIterations = 0;
+    while (!fill.unfinished.isEmpty() && outerIterations < sectionCount * 2)
+    {
+        ++outerIterations;
+        const int innerIterations = growUntilAllFinished(problem, fill);
+        if (innerIterations == sectionCount * 2)
+            qDebug()
+                << Q_FUNC_INFO
+                << "Exceeded maximum expected inner iteration count, layouting aborted. Input was:"
+                << problem.maxSizes << problem.minSizes << problem.stretchFactors
+                << problem.totalSize;
+        if (lockMinimumViolations(problem, fill))
+            restartWithoutLockedSections(problem, fill);
+    }
+    if (outerIterations == sectionCount * 2)
+        qDebug() << Q_FUNC_INFO
+                 << "Exceeded maximum expected outer iteration count, layouting aborted. Input was:"
+                 << problem.maxSizes << problem.minSizes << problem.stretchFactors
+                 << problem.totalSize;
+}
+
+SectionFill freshFill(const SectionProblem& problem)
+{
+    SectionFill fill { QVector<double>(problem.stretchFactors.size()), {}, {},
+                       double(problem.totalSize) };
+    for (int i = 0; i < problem.stretchFactors.size(); ++i)
+        fill.unfinished.append(i);
+    return fill;
+}
+
+// If the total size is smaller than the minimum sizes add up to, the minimum sizes are dropped and
+// the sections are squeezed in proportion to them.
+void squeezeBelowMinimumSum(QVector<int>& minSizes, QVector<double>& stretchFactors, int totalSize)
+{
+    const int minSizeSum = std::accumulate(minSizes.cbegin(), minSizes.cend(), 0);
+    if (totalSize >= minSizeSum)
+        return;
+    for (int i = 0; i < minSizes.size(); ++i)
+    {
+        stretchFactors[i] = minSizes.at(i);
+        minSizes[i] = 0;
+    }
+}
+
+} // namespace
+
 /*! \internal
 
   This is a helper function for the implementation of \ref layoutChildren in subclasses.
@@ -1230,126 +1409,13 @@ QVector<int> QCPLayout::getSectionSizes(QVector<int> maxSizes, QVector<int> minS
     }
     if (stretchFactors.isEmpty())
         return QVector<int>();
-    int sectionCount = stretchFactors.size();
-    QVector<double> sectionSizes(sectionCount);
-    // if provided total size is forced smaller than total minimum size, ignore minimum sizes
-    // (squeeze sections):
-    int minSizeSum = 0;
-    for (int i = 0; i < sectionCount; ++i)
-        minSizeSum += minSizes.at(i);
-    if (totalSize < minSizeSum)
-    {
-        // new stretch factors are minimum sizes and minimum sizes are set to zero:
-        for (int i = 0; i < sectionCount; ++i)
-        {
-            stretchFactors[i] = minSizes.at(i);
-            minSizes[i] = 0;
-        }
-    }
-
-    QList<int> minimumLockedSections;
-    QList<int> unfinishedSections;
-    for (int i = 0; i < sectionCount; ++i)
-        unfinishedSections.append(i);
-    double freeSize = totalSize;
-
-    int outerIterations = 0;
-    while (!unfinishedSections.isEmpty()
-           && outerIterations < sectionCount * 2) // the iteration check ist just a failsafe in case
-                                                  // something really strange happens
-    {
-        ++outerIterations;
-        int innerIterations = 0;
-        while (!unfinishedSections.isEmpty()
-               && innerIterations < sectionCount * 2) // the iteration check ist just a failsafe in
-                                                      // case something really strange happens
-        {
-            ++innerIterations;
-            // find section that hits its maximum next:
-            int nextId = -1;
-            double nextMax = 1e12;
-            for (int secId : unfinishedSections)
-            {
-                double hitsMaxAt
-                    = (maxSizes.at(secId) - sectionSizes.at(secId)) / stretchFactors.at(secId);
-                if (hitsMaxAt < nextMax)
-                {
-                    nextMax = hitsMaxAt;
-                    nextId = secId;
-                }
-            }
-            // check if that maximum is actually within the bounds of the total size (i.e. can we
-            // stretch all remaining sections so far that the found section actually hits its
-            // maximum, without exceeding the total size when we add up all sections)
-            double stretchFactorSum = 0;
-            for (int secId : unfinishedSections)
-                stretchFactorSum += stretchFactors.at(secId);
-            double nextMaxLimit = freeSize / stretchFactorSum;
-            if (nextMax < nextMaxLimit) // next maximum is actually hit, move forward to that point
-                                        // and fix the size of that section
-            {
-                for (int secId : unfinishedSections)
-                {
-                    sectionSizes[secId]
-                        += nextMax * stretchFactors.at(secId); // increment all sections
-                    freeSize -= nextMax * stretchFactors.at(secId);
-                }
-                unfinishedSections.removeOne(
-                    nextId); // exclude the section that is now at maximum from further changes
-            }
-            else // next maximum isn't hit, just distribute rest of free space on remaining sections
-            {
-                for (int secId : unfinishedSections)
-                    sectionSizes[secId]
-                        += nextMaxLimit * stretchFactors.at(secId); // increment all sections
-                unfinishedSections.clear();
-            }
-        }
-        if (innerIterations == sectionCount * 2)
-            qDebug()
-                << Q_FUNC_INFO
-                << "Exceeded maximum expected inner iteration count, layouting aborted. Input was:"
-                << maxSizes << minSizes << stretchFactors << totalSize;
-
-        // now check whether the resulting section sizes violate minimum restrictions:
-        bool foundMinimumViolation = false;
-        for (int i = 0; i < sectionSizes.size(); ++i)
-        {
-            if (minimumLockedSections.contains(i))
-                continue;
-            if (sectionSizes.at(i) < minSizes.at(i)) // section violates minimum
-            {
-                sectionSizes[i] = minSizes.at(i); // set it to minimum
-                foundMinimumViolation = true; // make sure we repeat the whole optimization process
-                minimumLockedSections.append(i);
-            }
-        }
-        if (foundMinimumViolation)
-        {
-            freeSize = totalSize;
-            for (int i = 0; i < sectionCount; ++i)
-            {
-                if (!minimumLockedSections.contains(
-                        i)) // only put sections that haven't hit their minimum back into the pool
-                    unfinishedSections.append(i);
-                else
-                    freeSize -= sectionSizes.at(i); // remove size of minimum locked sections from
-                                                    // available space in next round
-            }
-            // reset all section sizes to zero that are in unfinished sections (all others have been
-            // set to their minimum):
-            for (int secId : unfinishedSections)
-                sectionSizes[secId] = 0;
-        }
-    }
-    if (outerIterations == sectionCount * 2)
-        qDebug() << Q_FUNC_INFO
-                 << "Exceeded maximum expected outer iteration count, layouting aborted. Input was:"
-                 << maxSizes << minSizes << stretchFactors << totalSize;
-
-    QVector<int> result(sectionCount);
-    for (int i = 0; i < sectionCount; ++i)
-        result[i] = qRound(sectionSizes.at(i));
+    squeezeBelowMinimumSum(minSizes, stretchFactors, totalSize);
+    const SectionProblem problem { maxSizes, minSizes, stretchFactors, totalSize };
+    SectionFill fill = freshFill(problem);
+    solveSections(problem, fill);
+    QVector<int> result(problem.stretchFactors.size());
+    for (int i = 0; i < result.size(); ++i)
+        result[i] = qRound(fill.sizes.at(i));
     return result;
 }
 
