@@ -47,6 +47,8 @@ def _load_bindings_as_top_level():
     spec = importlib.util.spec_from_file_location("NeoQCPBindings", origin)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
+    # the alias makes "from NeoQCP.NeoQCPBindings import X" reuse this module, not load the extension again
+    sys.modules[f"{__name__}.NeoQCPBindings"] = module
     spec.loader.exec_module(module)
     return module
 

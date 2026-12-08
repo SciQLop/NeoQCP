@@ -82,3 +82,16 @@ def test_import_under_pyside_features_after_a_qapplication():
     r = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True,
                        env={**os.environ, "QT_QPA_PLATFORM": "offscreen"}, timeout=120)
     assert (r.returncode, r.stdout.strip()) == (0, "ok"), r.stderr[-2000:]
+
+
+def test_package_path_to_the_bindings_is_the_same_module():
+    # importing the extension through its package name must reuse the module already loaded, not load it again
+    script = (
+        "import sys, NeoQCP\n"
+        "from NeoQCP.NeoQCPBindings import QCustomPlot\n"
+        "assert QCustomPlot is NeoQCP.QCustomPlot\n"
+        "assert sys.modules['NeoQCP.NeoQCPBindings'] is sys.modules['NeoQCPBindings']\n"
+        "print('ok')\n"
+    )
+    r = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+    assert (r.returncode, r.stdout.strip()) == (0, "ok"), r.stderr[-2000:]
