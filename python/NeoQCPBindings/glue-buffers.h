@@ -7,6 +7,7 @@
 
 #include <shiboken.h>
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -46,13 +47,28 @@ struct NeoqcpBuffer {
     }
 };
 
+// A byte-order prefix the host reads in place: native ('@', '='), or the host's own order. Any other
+// order would read byte-swapped numbers, so such a buffer is copied through its elements instead.
+inline bool isNativeOrderPrefix(char prefix)
+{
+    if (prefix == '@' || prefix == '=')
+        return true;
+    if (std::endian::native == std::endian::little)
+        return prefix == '<';
+    return prefix == '>' || prefix == '!';
+}
+
 // The format code of \a view as one character ('d' float64, 'l' int64 ...), or '\0' when the format is
-// a struct or otherwise not one letter. Byte-order and alignment prefixes are dropped.
+// a struct, names another byte order, or is otherwise not one letter.
 inline char formatCodeOf(const Py_buffer& view)
 {
     std::string_view format = view.format ? view.format : "B";
-    if (format.size() > 1 && std::string_view("@=<>!").find(format.front()) != std::string_view::npos)
+    const bool hasPrefix = format.size() > 1 && std::string_view("@=<>!").find(format.front()) != std::string_view::npos;
+    if (hasPrefix) {
+        if (!isNativeOrderPrefix(format.front()))
+            return '\0';
         format.remove_prefix(1);
+    }
     return format.size() == 1 ? format.front() : '\0';
 }
 
@@ -65,8 +81,9 @@ NeoqcpColumn viewColumn(const std::shared_ptr<NeoqcpBuffer>& buffer)
     return { std::span<const T>(static_cast<const T*>(view.buf), count), buffer };
 }
 
-// simplify: a column read with a stride is copied once into a vector the guard owns. A strided span type
-// in the data source would read it in place; add it when copying shows up in a profile.
+// simplify: a column read with a stride is copied once into a vector the guard owns. This covers lists,
+// strided views, and 2-D C-order (n,k) values, whose columns are all strided: the one copy per column is
+// the cost. The upgrade path is a strided span source, which reads those columns in place.
 inline NeoqcpColumn ownedColumn(std::vector<double> values)
 {
     auto owner = std::make_shared<std::vector<double>>(std::move(values));
@@ -151,7 +168,7 @@ inline char dtypeKindOf(PyObject* object)
 inline bool refusesNonNumbers(PyObject* object, const char* name)
 {
     const bool isText = PyBytes_Check(object) || PyUnicode_Check(object);
-    if (!isText && std::string_view("bMmSUV").find(dtypeKindOf(object)) == std::string_view::npos)
+    if (!isText && std::string_view("bMmSUVc").find(dtypeKindOf(object)) == std::string_view::npos)
         return false;
     PyErr_Format(PyExc_TypeError, "%s must be numbers, not %s", name, Py_TYPE(object)->tp_name);
     return true;
@@ -345,6 +362,23 @@ inline void setDataInPlace(QCPGraph& graph, const NeoqcpColumn& keys, const std:
     for (const NeoqcpColumn& column : columns)
         copied.push_back(asDoubles(column.numbers));
     graph.setData(asDoubles(keys.numbers), std::move(copied));
+}
+
+// A graph whose data is a view of a caller's array cannot grow. Its first append or removal copies the rows
+// into the graph's own data, which the edit then changes. A graph that already owns its data is left as it
+// is. (A waterfall graph, the one source that refuses appends, is not bound, so Python never holds one.)
+inline void ownDataForAppend(QCPGraph& graph)
+{
+    if (dynamic_cast<QCPGrowableMultiDataSource*>(graph.dataSource().get()))
+        return;
+    std::vector<double> keys;
+    std::vector<std::vector<double>> columns(static_cast<std::size_t>(graph.componentCount()));
+    for (int i = 0; i < graph.dataCount(); ++i) {
+        keys.push_back(graph.dataMainKey(i));
+        for (std::size_t c = 0; c < columns.size(); ++c)
+            columns[c].push_back(graph.componentValueAt(static_cast<int>(c), i));
+    }
+    graph.setData(std::move(keys), std::move(columns));
 }
 
 #endif

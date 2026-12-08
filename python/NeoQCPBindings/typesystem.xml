@@ -379,16 +379,7 @@
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPLine" parent-management="yes" force-abstract="yes">
-        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
-        <modify-function signature="setColorValues(std::shared_ptr&lt;const std::vector&lt;double&gt;&gt;)" remove="all"/>
-        <modify-function signature="setColorValues(std::vector&lt;double&gt;)" remove="all"/>
-        <add-function signature="setColorValues(PyObject@values@)" return-type="void">
-            <inject-code class="target" position="beginning">
-                if (const auto values = neoqcpColumn(%1, "values"))
-                    %CPPSELF->setColorValues(asDoubles(values->numbers));
-            </inject-code>
-        </add-function>
     </object-type>
     <object-type name="QCPPlottableInterface1D" force-abstract="yes">
         <modify-function signature="selectTestRect(const QRectF&amp;, bool)const" remove="all"/>
@@ -541,6 +532,36 @@
              arrays in place. -->
         <modify-function signature="setData(QVector&lt;double&gt;,QVector&lt;double&gt;,bool)" remove="all"/>
         <modify-function signature="setData(std::vector&lt;double&gt;,std::vector&lt;double&gt;,bool)" remove="all"/>
+        <!-- Appends and removals on a graph that shows a caller's array copy the data into the graph first. -->
+        <modify-function signature="addData(double,double)">
+            <inject-code class="target" position="beginning">ownDataForAppend(*%CPPSELF);</inject-code>
+        </modify-function>
+        <modify-function signature="addData(QVector&lt;double&gt;,QVector&lt;double&gt;,bool)">
+            <inject-code class="target" position="beginning">ownDataForAppend(*%CPPSELF);</inject-code>
+        </modify-function>
+        <modify-function signature="addData(QVector&lt;double&gt;,std::vector&lt;QVector&lt;double&gt;&gt;,bool)">
+            <inject-code class="target" position="beginning">ownDataForAppend(*%CPPSELF);</inject-code>
+        </modify-function>
+        <modify-function signature="removeData(double,double)">
+            <inject-code class="target" position="beginning">ownDataForAppend(*%CPPSELF);</inject-code>
+        </modify-function>
+        <modify-function signature="removeDataBefore(double)">
+            <inject-code class="target" position="beginning">ownDataForAppend(*%CPPSELF);</inject-code>
+        </modify-function>
+        <modify-function signature="removeDataAfter(double)">
+            <inject-code class="target" position="beginning">ownDataForAppend(*%CPPSELF);</inject-code>
+        </modify-function>
+        <!-- QCPGraph redeclares setColorValues, so the QCPLine one is unreachable from Python. -->
+        <modify-function signature="setColorValues(std::shared_ptr&lt;const std::vector&lt;double&gt;&gt;)" remove="all"/>
+        <modify-function signature="setColorValues(std::vector&lt;double&gt;)" remove="all"/>
+        <add-function signature="setColorValues(PyObject@values@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto values = neoqcpColumn(%1, "values");
+                if (!values)
+                    return nullptr;
+                %CPPSELF->setColorValues(asDoubles(values->numbers));
+            </inject-code>
+        </add-function>
         <add-function signature="setData(PyObject@keys@, PyObject@values@)" return-type="void">
             <inject-code class="target" position="beginning">
                 const auto keys = neoqcpColumn(%1, "keys");

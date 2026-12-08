@@ -100,3 +100,115 @@ def test_two_dimensional_values_make_one_component_per_column(qapp):
     graph = plot.axisRect().line(np.arange(10.0), values)
     assert [graph.componentValueAt(0, i) for i in range(10)] == list(values[:, 0])
     assert [graph.componentValueAt(1, i) for i in range(10)] == list(values[:, 1])
+
+
+@pytest.mark.parametrize("dtype", [">f8", ">i4"])
+def test_big_endian_arrays_plot_their_values(qapp, dtype):
+    values = np.arange(5).astype(dtype)
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line(np.arange(5.0), values)
+    assert np.array_equal(values_of(graph, 5), values.astype(float))
+
+
+@pytest.mark.parametrize("make_keys", [lambda: np.arange(5.0), lambda: [0.0, 1.0, 2.0, 3.0, 4.0],
+                                       lambda: np.array([4.0, 0.0, 2.0, 1.0, 3.0])])
+def test_append_after_plotting_shows_the_new_point(qapp, make_keys):
+    keys = make_keys()
+    values = np.asarray(keys, dtype=float) * 10.0
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line(keys, values)
+    graph.addData(5.0, 50.0)
+    assert graph.dataCount() == 6
+    assert graph.dataMainKey(5) == 5.0
+    assert graph.componentValueAt(0, 5) == 50.0
+
+
+def test_removing_rows_from_a_plotted_array_works(qapp):
+    keys = np.arange(5.0)
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line(keys, keys * 10)
+    graph.removeDataBefore(2.0)
+    assert graph.dataCount() == 3
+
+
+def test_fortran_order_2d_values_are_viewed(qapp):
+    values = np.asfortranarray(np.arange(20.0).reshape(10, 2))
+    rc = sys.getrefcount(values)
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line(np.arange(10.0), values)
+    assert sys.getrefcount(values) > rc
+    assert [graph.componentValueAt(1, i) for i in range(10)] == list(values[:, 1])
+
+
+def test_c_order_2d_values_are_copied_once(qapp):
+    values = np.arange(20.0).reshape(10, 2)
+    rc = sys.getrefcount(values)
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line(np.arange(10.0), values)
+    assert sys.getrefcount(values) == rc
+    assert [graph.componentValueAt(0, i) for i in range(10)] == list(values[:, 0])
+    assert [graph.componentValueAt(1, i) for i in range(10)] == list(values[:, 1])
+
+
+def test_plots_torn_down_while_replotted_do_not_hang(tmp_path):
+    script = textwrap.dedent("""\
+        import numpy as np, NeoQCP
+        from PySide6.QtWidgets import QApplication
+        app = QApplication([])
+        for _ in range(200):
+            keys = np.linspace(0.0, 1.0, 2_000_000)
+            values = np.sin(keys)
+            plot = NeoQCP.QCustomPlot()
+            plot.resize(800, 500)
+            plot.axisRect().line(keys, values)
+            plot.replot()
+            del plot, keys, values
+        print("done")
+        """)
+    result = subprocess.run([sys.executable, "-c", script], env=offscreen_env(),
+                            capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0 and "done" in result.stdout, result.stderr
+
+
+def test_color_values_take_numpy_and_refuse_bad_input(qapp):
+    graph = NeoQCP.QCustomPlot().axisRect().line(np.arange(3.0), np.arange(3.0))
+    graph.setColorValues(np.arange(3.0))
+    assert graph.hasColorValues()
+    with pytest.raises(TypeError):
+        graph.setColorValues(["a", "b", "c"])
+
+
+def test_color_values_length_mismatch_is_refused(qapp):
+    graph = NeoQCP.QCustomPlot().axisRect().line(np.arange(3.0), np.arange(3.0))
+    with pytest.warns(NeoQCP.MisuseWarning):
+        graph.setColorValues(np.arange(2.0))
+    assert not graph.hasColorValues()
+
+
+def test_complex_values_are_refused(qapp):
+    plot = NeoQCP.QCustomPlot()
+    with pytest.raises(TypeError):
+        plot.axisRect().line(np.arange(2.0), np.array([1 + 1j, 2j]))
+
+
+def test_empty_arrays_make_an_empty_graph(qapp):
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line(np.array([]), np.array([]))
+    assert graph.dataCount() == 0
+    graph.setData(np.array([]), np.array([]))
+    assert graph.dataCount() == 0
+
+
+def test_length_mismatch_is_a_value_error_for_line_and_set_data(qapp):
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line([0.0], [0.0])
+    with pytest.raises(ValueError):
+        plot.axisRect().line(np.arange(3.0), np.arange(2.0))
+    with pytest.raises(ValueError):
+        graph.setData(np.arange(3.0), np.arange(2.0))
+
+
+def test_nan_key_is_refused_without_a_crash(qapp):
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line(np.array([0.0, np.nan, 1.0]), np.array([1.0, 2.0, 3.0]))
+    assert graph.dataCount() == 0
