@@ -6,6 +6,214 @@
     <load-typesystem name="typesystem_gui.xml" generate="no"/>
     <load-typesystem name="typesystem_widgets.xml" generate="no"/>
 
+    <!-- Protected data members and the *Raw accessors hand out parts without the owner link, so
+         they stay C++-only. Names are exact: shiboken ignores regular expressions in these
+         attributes. One line per member, grouped by the class that declares it. -->
+    <rejection class="QCPAxis" field-name="mAADragBackup"/>
+    <rejection class="QCPAxis" field-name="mAxisType"/>
+    <rejection class="QCPAxis" field-name="mBasePen"/>
+    <rejection class="QCPAxis" field-name="mCachedMargin"/>
+    <rejection class="QCPAxis" field-name="mCachedMarginValid"/>
+    <rejection class="QCPAxis" field-name="mDragStartRange"/>
+    <rejection class="QCPAxis" field-name="mDragging"/>
+    <rejection class="QCPAxis" field-name="mLabel"/>
+    <rejection class="QCPAxis" field-name="mLabelColor"/>
+    <rejection class="QCPAxis" field-name="mLabelFont"/>
+    <rejection class="QCPAxis" field-name="mLabelFontFromPlot"/>
+    <rejection class="QCPAxis" field-name="mNotAADragBackup"/>
+    <rejection class="QCPAxis" field-name="mNumberBeautifulPowers"/>
+    <rejection class="QCPAxis" field-name="mNumberPrecision"/>
+    <rejection class="QCPAxis" field-name="mPadding"/>
+    <rejection class="QCPAxis" field-name="mSelectedBasePen"/>
+    <rejection class="QCPAxis" field-name="mSelectedLabelColor"/>
+    <rejection class="QCPAxis" field-name="mSelectedLabelFont"/>
+    <rejection class="QCPAxis" field-name="mSelectedLabelFontFromPlot"/>
+    <rejection class="QCPAxis" field-name="mSelectedSubTickPen"/>
+    <rejection class="QCPAxis" field-name="mSelectedTickLabelColor"/>
+    <rejection class="QCPAxis" field-name="mSelectedTickLabelFont"/>
+    <rejection class="QCPAxis" field-name="mSelectedTickLabelFontFromPlot"/>
+    <rejection class="QCPAxis" field-name="mSelectedTickPen"/>
+    <rejection class="QCPAxis" field-name="mSubTickPen"/>
+    <rejection class="QCPAxis" field-name="mSubTicks"/>
+    <rejection class="QCPAxis" field-name="mTickLabelColor"/>
+    <rejection class="QCPAxis" field-name="mTickLabelFont"/>
+    <rejection class="QCPAxis" field-name="mTickLabelFontFromPlot"/>
+    <rejection class="QCPAxis" field-name="mTickLabels"/>
+    <rejection class="QCPAxis" field-name="mTickPen"/>
+    <rejection class="QCPAxis" field-name="mTicks"/>
+    <rejection class="QCPAxisBase" field-name="mAutoscale"/>
+    <rejection class="QCPAxisBase" field-name="mFitCount"/>
+    <rejection class="QCPAxisBase" field-name="mFitRequested"/>
+    <rejection class="QCPAxisBase" field-name="mFitStamp"/>
+    <rejection class="QCPAxisBase" field-name="mFitted"/>
+    <rejection class="QCPAxisBase" field-name="mLinked"/>
+    <rejection class="QCPAxisBase" field-name="mOrientation"/>
+    <rejection class="QCPAxisBase" field-name="mRange"/>
+    <rejection class="QCPAxisBase" field-name="mRangeDraggable"/>
+    <rejection class="QCPAxisBase" field-name="mRangeListeners"/>
+    <rejection class="QCPAxisBase" field-name="mRangeReversed"/>
+    <rejection class="QCPAxisBase" field-name="mRangeZoomable"/>
+    <rejection class="QCPAxisBase" field-name="mRescaleMargin"/>
+    <rejection class="QCPAxisBase" field-name="mSelectableParts"/>
+    <rejection class="QCPAxisBase" field-name="mSelectedParts"/>
+    <rejection class="QCPAxisBase" field-name="mSubTickVector"/>
+    <rejection class="QCPAxisBase" field-name="mTickVector"/>
+    <rejection class="QCPAxisBase" field-name="mTickVectorLabels"/>
+    <rejection class="QCPAxisBase" function-name="plottablesRaw"/>
+    <rejection class="QCPAxisRect" function-name="allAxesRaw"/>
+    <rejection class="QCPAxisRect" field-name="mAADragBackup"/>
+    <rejection class="QCPAxisRect" field-name="mAAWheelBackup"/>
+    <rejection class="QCPAxisRect" field-name="mAxes"/>
+    <rejection class="QCPAxisRect" field-name="mColorScaleGap"/>
+    <rejection class="QCPAxisRect" field-name="mDragStartHorzRange"/>
+    <rejection class="QCPAxisRect" field-name="mDragStartVertRange"/>
+    <rejection class="QCPAxisRect" field-name="mDragging"/>
+    <rejection class="QCPAxisRect" field-name="mIsInset"/>
+    <rejection class="QCPAxisRect" field-name="mNotAADragBackup"/>
+    <rejection class="QCPAxisRect" field-name="mNotAAWheelBackup"/>
+    <rejection class="QCPAxisRect" field-name="mRangeDrag"/>
+    <rejection class="QCPAxisRect" field-name="mRangeDragAxesSet"/>
+    <rejection class="QCPAxisRect" field-name="mRangeDragHorzAxis"/>
+    <rejection class="QCPAxisRect" field-name="mRangeDragVertAxis"/>
+    <rejection class="QCPAxisRect" field-name="mRangeZoom"/>
+    <rejection class="QCPAxisRect" field-name="mRangeZoomAxesSet"/>
+    <rejection class="QCPAxisRect" field-name="mRangeZoomFactorHorz"/>
+    <rejection class="QCPAxisRect" field-name="mRangeZoomFactorVert"/>
+    <rejection class="QCPAxisRect" field-name="mRangeZoomHorzAxis"/>
+    <rejection class="QCPAxisRect" field-name="mRangeZoomVertAxis"/>
+    <rejection class="QCPAxisRect" field-name="mWheelZoomRestoreTimer"/>
+    <rejection class="QCPAxisRect" field-name="mWheelZooming"/>
+    <rejection class="QCPColorMapped" field-name="mDataRange"/>
+    <rejection class="QCPColorMapped" field-name="mDataRangeChosen"/>
+    <rejection class="QCPColorMapped" field-name="mDataScaleChosen"/>
+    <rejection class="QCPColorMapped" field-name="mGradientChosen"/>
+    <rejection class="QCPGraph" field-name="mAcceptedGeneration"/>
+    <rejection class="QCPGraph" field-name="mAdaptiveSampling"/>
+    <rejection class="QCPGraph" field-name="mAxisLinks"/>
+    <rejection class="QCPGraph" field-name="mDeferredDataSwap"/>
+    <rejection class="QCPGraph" field-name="mGapThreshold"/>
+    <rejection class="QCPGraph" field-name="mL2Dirty"/>
+    <rejection class="QCPGraph" field-name="mL2HasOrigin"/>
+    <rejection class="QCPGraph" field-name="mNeedsResampling"/>
+    <rejection class="QCPGraph" field-name="mPendingGeneration"/>
+    <rejection class="QCPGraph" field-name="mPendingReady"/>
+    <rejection class="QCPGraph" field-name="mPipelineBypassed"/>
+    <rejection class="QCPGraph" field-name="mRevision"/>
+    <rejection class="QCPGraph" field-name="mViewportDebounce"/>
+    <rejection class="QCPLayer" field-name="mChildren"/>
+    <rejection class="QCPLayer" field-name="mDirtyGeneration"/>
+    <rejection class="QCPLayer" field-name="mDrawnGeneration"/>
+    <rejection class="QCPLayer" field-name="mGpuContentSeen"/>
+    <rejection class="QCPLayer" field-name="mHiDpiScreenPass"/>
+    <rejection class="QCPLayer" field-name="mIndex"/>
+    <rejection class="QCPLayer" field-name="mName"/>
+    <rejection class="QCPLayer" field-name="mOpenSlice"/>
+    <rejection class="QCPLayer" field-name="mParentPlot"/>
+    <rejection class="QCPLayer" field-name="mScreenPass"/>
+    <rejection class="QCPLayer" field-name="mSliceCount"/>
+    <rejection class="QCPLayer" field-name="mSliceImages"/>
+    <rejection class="QCPLayer" field-name="mVisible"/>
+    <rejection class="QCPLayerable" field-name="mAntialiased"/>
+    <rejection class="QCPLayerable" field-name="mLayer"/>
+    <rejection class="QCPLayerable" field-name="mMouseTransparent"/>
+    <rejection class="QCPLayerable" field-name="mParentPlot"/>
+    <rejection class="QCPLayerable" field-name="mVisible"/>
+    <rejection class="QCPLayoutElement" function-name="elementsRaw"/>
+    <rejection class="QCPLayoutElement" field-name="mAutoMargins"/>
+    <rejection class="QCPLayoutElement" field-name="mMargins"/>
+    <rejection class="QCPLayoutElement" field-name="mMaximumSize"/>
+    <rejection class="QCPLayoutElement" field-name="mMinimumMargins"/>
+    <rejection class="QCPLayoutElement" field-name="mMinimumSize"/>
+    <rejection class="QCPLayoutElement" field-name="mOuterRect"/>
+    <rejection class="QCPLayoutElement" field-name="mRect"/>
+    <rejection class="QCPLine" field-name="mScatterSkip"/>
+    <rejection class="QCPPlottable" function-name="dependentLayersRaw"/>
+    <rejection class="QCPPlottable" function-name="keyAxisRaw"/>
+    <rejection class="QCPPlottable" field-name="mAntialiasedFill"/>
+    <rejection class="QCPPlottable" field-name="mAntialiasedScatters"/>
+    <rejection class="QCPPlottable" field-name="mBrush"/>
+    <rejection class="QCPPlottable" field-name="mBrushThemed"/>
+    <rejection class="QCPPlottable" field-name="mName"/>
+    <rejection class="QCPPlottable" field-name="mPen"/>
+    <rejection class="QCPPlottable" field-name="mPenThemed"/>
+    <rejection class="QCPPlottable" field-name="mRequiredCapabilities"/>
+    <rejection class="QCPPlottable" field-name="mSelectable"/>
+    <rejection class="QCPPlottable" function-name="valueAxisRaw"/>
+    <rejection class="QCPScatterStyle" field-name="mBrush"/>
+    <rejection class="QCPScatterStyle" field-name="mCustomPath"/>
+    <rejection class="QCPScatterStyle" field-name="mPen"/>
+    <rejection class="QCPScatterStyle" field-name="mPenDefined"/>
+    <rejection class="QCPScatterStyle" field-name="mPixmap"/>
+    <rejection class="QCPScatterStyle" field-name="mSize"/>
+    <rejection class="QCustomPlot" function-name="axisRectsRaw"/>
+    <rejection class="QCustomPlot" field-name="mViewport"/>
+    <rejection class="QCustomPlot" function-name="axisRectAtRaw"/>
+    <rejection class="QCustomPlot" function-name="layoutElementAtRaw"/>
+    <rejection class="QCustomPlot" field-name="mAlignmentUnsettled"/>
+    <rejection class="QCustomPlot" field-name="mAntialiasedElements"/>
+    <rejection class="QCustomPlot" field-name="mAutoAddPlottableToLegend"/>
+    <rejection class="QCustomPlot" field-name="mBackgroundBrush"/>
+    <rejection class="QCustomPlot" field-name="mBackgroundPixmap"/>
+    <rejection class="QCustomPlot" field-name="mBackgroundScaled"/>
+    <rejection class="QCustomPlot" field-name="mBackgroundScaledMode"/>
+    <rejection class="QCustomPlot" field-name="mBeingDestroyed"/>
+    <rejection class="QCustomPlot" field-name="mBufferDevicePixelRatio"/>
+    <rejection class="QCustomPlot" field-name="mCompositePipeline"/>
+    <rejection class="QCustomPlot" field-name="mCompositeUbo"/>
+    <rejection class="QCustomPlot" field-name="mCreationModeEnabled"/>
+    <rejection class="QCustomPlot" field-name="mCreationModifier"/>
+    <rejection class="QCustomPlot" field-name="mCurrentLayer"/>
+    <rejection class="QCustomPlot" field-name="mDataSwapDebounceMs"/>
+    <rejection class="QCustomPlot" field-name="mDataSwapMaxWaitMs"/>
+    <rejection class="QCustomPlot" field-name="mDataSwapRequested"/>
+    <rejection class="QCustomPlot" field-name="mDataSwapTimer"/>
+    <rejection class="QCustomPlot" field-name="mDeliveringReplotSignal"/>
+    <rejection class="QCustomPlot" field-name="mFrameEpoch"/>
+    <rejection class="QCustomPlot" field-name="mGraphs"/>
+    <rejection class="QCustomPlot" field-name="mGridLayerRects"/>
+    <rejection class="QCustomPlot" field-name="mGridLayerRectsEpoch"/>
+    <rejection class="QCustomPlot" field-name="mInsetLayerOrdinal"/>
+    <rejection class="QCustomPlot" field-name="mInteractions"/>
+    <rejection class="QCustomPlot" field-name="mItemIndexing"/>
+    <rejection class="QCustomPlot" field-name="mItemsEpoch"/>
+    <rejection class="QCustomPlot" field-name="mLastTranslation"/>
+    <rejection class="QCustomPlot" field-name="mLayers"/>
+    <rejection class="QCustomPlot" field-name="mLayoutSrb"/>
+    <rejection class="QCustomPlot" field-name="mMouseEventLayerableDetails"/>
+    <rejection class="QCustomPlot" field-name="mMouseHasMoved"/>
+    <rejection class="QCustomPlot" field-name="mMousePressPos"/>
+    <rejection class="QCustomPlot" field-name="mMouseSignalLayerableDetails"/>
+    <rejection class="QCustomPlot" field-name="mMultiSelectModifier"/>
+    <rejection class="QCustomPlot" field-name="mNoAntialiasingOnDrag"/>
+    <rejection class="QCustomPlot" field-name="mNotAntialiasedElements"/>
+    <rejection class="QCustomPlot" field-name="mPaintGeneration"/>
+    <rejection class="QCustomPlot" field-name="mPassDepth"/>
+    <rejection class="QCustomPlot" field-name="mPlottables"/>
+    <rejection class="QCustomPlot" field-name="mPlottingHints"/>
+    <rejection class="QCustomPlot" field-name="mQuadIndexBuffer"/>
+    <rejection class="QCustomPlot" field-name="mQuadVertexBuffer"/>
+    <rejection class="QCustomPlot" field-name="mRepaintAskedDuringReplot"/>
+    <rejection class="QCustomPlot" field-name="mRepaintTicket"/>
+    <rejection class="QCustomPlot" field-name="mReplotQueued"/>
+    <rejection class="QCustomPlot" field-name="mReplotSkippedWhileHidden"/>
+    <rejection class="QCustomPlot" field-name="mReplotTime"/>
+    <rejection class="QCustomPlot" field-name="mReplotTimeAverage"/>
+    <rejection class="QCustomPlot" field-name="mReplotting"/>
+    <rejection class="QCustomPlot" field-name="mRhi"/>
+    <rejection class="QCustomPlot" field-name="mRhiInitialized"/>
+    <rejection class="QCustomPlot" field-name="mSampler"/>
+    <rejection class="QCustomPlot" field-name="mScaledBackgroundPixmap"/>
+    <rejection class="QCustomPlot" field-name="mSelectionRectMode"/>
+    <rejection class="QCustomPlot" field-name="mSelectionTolerance"/>
+    <rejection class="QCustomPlot" field-name="mSkipReplotsWhenHidden"/>
+    <rejection class="QCustomPlot" field-name="mThemeDirty"/>
+    <rejection class="QCustomPlot" field-name="mUnsettledLayouts"/>
+    <rejection class="QCustomPlot" field-name="mViewEpoch"/>
+    <rejection class="QCustomPlot" field-name="mViewportWidgetSize"/>
+    <rejection class="QCustomPlot" field-name="mWasShown"/>
+    <rejection class="QCustomPlot" field-name="mWidgetEventDepth"/>
+    <rejection class="QCustomPlot" function-name="plottablesRaw"/>
+
     <primitive-type name="std::string"/>
     <primitive-type name="std::size_t"/>
     <primitive-type name="long"/>
@@ -38,7 +246,7 @@
     <!-- QCPHandle<T>: non-owning handle, the QObject parent owns the pointee. Explicit
          instantiations: each gets a wrapper file, which src_list.py predicts from this list. -->
     <smart-pointer-type name="QCPHandle" type="value-handle" getter="get"
-        instantiations="QCPAxis,QCPGraph,QCPLayer,QCustomPlot"/>
+        instantiations="QCPAxis,QCPLayer"/>
     <!-- Base-class handles (QCPAxisBase, QCPLayerable, QCPPlottable, QCPLayoutElement) are not
          instantiated: shiboken makes each derived handle look up its base handle's converter at
          import, and the base is created later, so the lookup returns null and the import segfaults. -->
@@ -50,6 +258,7 @@
          (see the findings file), and the derived classes bind without them. -->
     <object-type name="QCPTeardown"/>
     <object-type name="QCPLayer" parent-management="yes">
+        <modify-function signature="QCPLayer(QCustomPlot*,QString)" remove="all"/>
         <!-- Take a QCPPainter (opaque): removed, see the drawing-types note above. -->
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
         <modify-function signature="painterSlice(const QCPPainter&amp;)" remove="all"/>
@@ -117,9 +326,6 @@
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPLine" parent-management="yes" force-abstract="yes">
-        <!-- legendComponents() returns QList<int>: its opaque container type is created at import and
-             fails (SbkType_FromSpec returns null, segfault), so the method is removed. Not Task 2 scope. -->
-        <modify-function signature="legendComponents()const" remove="all"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPPlottableInterface1D" force-abstract="yes">
@@ -188,6 +394,7 @@
     </object-type>
 
     <object-type name="QCPAxisRect" parent-management="yes">
+        <modify-function signature="QCPAxisRect(QCustomPlot*,bool)" remove="all"/>
         <modify-function signature="xAxis()const" remove="all"/>
         <modify-function signature="yAxis()const" remove="all"/>
         <add-function signature="xAxis()const" return-type="QCPAxis*">
@@ -267,6 +474,7 @@ static bool neoqcpNumbersFrom(PyObject *sequence, QList&lt;double&gt; &amp;out, 
 
     <object-type name="QCPAxis" parent-management="yes">
         <enum-type name="AxisType" flags="AxisTypes"/>
+        <modify-function signature="QCPAxis(QCPAxisRect*,QCPAxis::AxisType)" remove="all"/>
         <enum-type name="LabelSide"/>
         <!-- Non-pure users of the opaque types: removed so they never generate
              PyObject-cast conversions. -->
@@ -276,6 +484,7 @@ static bool neoqcpNumbersFrom(PyObject *sequence, QList&lt;double&gt; &amp;out, 
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
     </object-type>
     <object-type name="QCPGraph" parent-management="yes">
+        <modify-function signature="QCPGraph(QCP::Capabilities)" remove="all"/>
         <!-- Take QCPDataSelection (opaque) or hold one: removed, see the drawing-types note above. -->
         <modify-function signature="selectComponentRows(QList&lt;QCPDataSelection&gt;,bool,bool*)" remove="all"/>
         <modify-field name="mLastRectSelections" remove="all"/>

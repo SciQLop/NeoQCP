@@ -491,3 +491,34 @@ Step 1's reviews deferred these. None breaks a user today.
 - No test checks that `QCPAxisRect`/`QCPAxis`/`QCPGraph`/`QCP` are exported, or that a saved PNG is not blank.
 - The garbage-cycle test can only fail by crashing; the refused-range test does not assert the warning text.
 - The `parentPlot` cycle and `findChildren` guard tests did not fail before their fixes.
+
+## Step 2: surface
+
+Task 2 of the step-2 plan: the bound surface is the public API. Removals in `typesystem.xml`:
+
+- Protected data members and `*Raw` accessors, per declaring class (`<rejection ... field-name|function-name>`;
+  shiboken ignores regular expressions in these attributes, so the names are exact):
+  - `QCPAxis` (32): `mAADragBackup`, `mAxisType`, `mBasePen`, `mCachedMargin`, `mCachedMarginValid`, `mDragStartRange`, `mDragging`, `mLabel`, `mLabelColor`, `mLabelFont`, `mLabelFontFromPlot`, `mNotAADragBackup`, `mNumberBeautifulPowers`, `mNumberPrecision`, `mPadding`, `mSelectedBasePen`, `mSelectedLabelColor`, `mSelectedLabelFont`, `mSelectedLabelFontFromPlot`, `mSelectedSubTickPen`, `mSelectedTickLabelColor`, `mSelectedTickLabelFont`, `mSelectedTickLabelFontFromPlot`, `mSelectedTickPen`, `mSubTickPen`, `mSubTicks`, `mTickLabelColor`, `mTickLabelFont`, `mTickLabelFontFromPlot`, `mTickLabels`, `mTickPen`, `mTicks`.
+  - `QCPAxisBase` (19): `mAutoscale`, `mFitCount`, `mFitRequested`, `mFitStamp`, `mFitted`, `mLinked`, `mOrientation`, `mRange`, `mRangeDraggable`, `mRangeListeners`, `mRangeReversed`, `mRangeZoomable`, `mRescaleMargin`, `mSelectableParts`, `mSelectedParts`, `mSubTickVector`, `mTickVector`, `mTickVectorLabels`, `plottablesRaw`.
+  - `QCPAxisRect` (23): `allAxesRaw`, `mAADragBackup`, `mAAWheelBackup`, `mAxes`, `mColorScaleGap`, `mDragStartHorzRange`, `mDragStartVertRange`, `mDragging`, `mIsInset`, `mNotAADragBackup`, `mNotAAWheelBackup`, `mRangeDrag`, `mRangeDragAxesSet`, `mRangeDragHorzAxis`, `mRangeDragVertAxis`, `mRangeZoom`, `mRangeZoomAxesSet`, `mRangeZoomFactorHorz`, `mRangeZoomFactorVert`, `mRangeZoomHorzAxis`, `mRangeZoomVertAxis`, `mWheelZoomRestoreTimer`, `mWheelZooming`.
+  - `QCPColorMapped` (4): `mDataRange`, `mDataRangeChosen`, `mDataScaleChosen`, `mGradientChosen`.
+  - `QCPGraph` (13): `mAcceptedGeneration`, `mAdaptiveSampling`, `mAxisLinks`, `mDeferredDataSwap`, `mGapThreshold`, `mL2Dirty`, `mL2HasOrigin`, `mNeedsResampling`, `mPendingGeneration`, `mPendingReady`, `mPipelineBypassed`, `mRevision`, `mViewportDebounce`.
+  - `QCPLayer` (13): `mChildren`, `mDirtyGeneration`, `mDrawnGeneration`, `mGpuContentSeen`, `mHiDpiScreenPass`, `mIndex`, `mName`, `mOpenSlice`, `mParentPlot`, `mScreenPass`, `mSliceCount`, `mSliceImages`, `mVisible`.
+  - `QCPLayerable` (5): `mAntialiased`, `mLayer`, `mMouseTransparent`, `mParentPlot`, `mVisible`.
+  - `QCPLayoutElement` (8): `elementsRaw`, `mAutoMargins`, `mMargins`, `mMaximumSize`, `mMinimumMargins`, `mMinimumSize`, `mOuterRect`, `mRect`.
+  - `QCPLine` (1): `mScatterSkip`.
+  - `QCPPlottable` (12): `dependentLayersRaw`, `keyAxisRaw`, `mAntialiasedFill`, `mAntialiasedScatters`, `mBrush`, `mBrushThemed`, `mName`, `mPen`, `mPenThemed`, `mRequiredCapabilities`, `mSelectable`, `valueAxisRaw`.
+  - `QCPScatterStyle` (6): `mBrush`, `mCustomPath`, `mPen`, `mPenDefined`, `mPixmap`, `mSize`.
+  - `QCustomPlot` (66): `axisRectAtRaw`, `layoutElementAtRaw`, `mAlignmentUnsettled`, `mAntialiasedElements`, `mAutoAddPlottableToLegend`, `mBackgroundBrush`, `mBackgroundPixmap`, `mBackgroundScaled`, `mBackgroundScaledMode`, `mBeingDestroyed`, `mBufferDevicePixelRatio`, `mCompositePipeline`, `mCompositeUbo`, `mCreationModeEnabled`, `mCreationModifier`, `mCurrentLayer`, `mDataSwapDebounceMs`, `mDataSwapMaxWaitMs`, `mDataSwapRequested`, `mDataSwapTimer`, `mDeliveringReplotSignal`, `mFrameEpoch`, `mGraphs`, `mGridLayerRects`, `mGridLayerRectsEpoch`, `mInsetLayerOrdinal`, `mInteractions`, `mItemIndexing`, `mItemsEpoch`, `mLastTranslation`, `mLayers`, `mLayoutSrb`, `mMouseEventLayerableDetails`, `mMouseHasMoved`, `mMousePressPos`, `mMouseSignalLayerableDetails`, `mMultiSelectModifier`, `mNoAntialiasingOnDrag`, `mNotAntialiasedElements`, `mPaintGeneration`, `mPassDepth`, `mPlottables`, `mPlottingHints`, `mQuadIndexBuffer`, `mQuadVertexBuffer`, `mRepaintAskedDuringReplot`, `mRepaintTicket`, `mReplotQueued`, `mReplotSkippedWhileHidden`, `mReplotTime`, `mReplotTimeAverage`, `mReplotting`, `mRhi`, `mRhiInitialized`, `mSampler`, `mScaledBackgroundPixmap`, `mSelectionRectMode`, `mSelectionTolerance`, `mSkipReplotsWhenHidden`, `mThemeDirty`, `mUnsettledLayouts`, `mViewEpoch`, `mViewportWidgetSize`, `mWasShown`, `mWidgetEventDepth`, `plottablesRaw`.
+- Part constructors, `remove="all"`: `QCPAxisRect(QCustomPlot*,bool)`, `QCPLayer(QCustomPlot*,QString)`,
+  `QCPAxis(QCPAxisRect*,QCPAxis::AxisType)`, `QCPGraph(QCP::Capabilities)`. Python gets `NotImplementedError`
+  ("cannot be instantiated"), not `TypeError`. This also removes the `QCPGraph(selection=...)` NameError.
+- `QCPHandle<QCPGraph>` and `QCPHandle<QCustomPlot>` instantiations dropped (no bound function takes them).
+  `QCPHandle<QCPAxis>` and `QCPHandle<QCPLayer>` stay: `setScaleRatio`/`setLayer` take them.
+- Kept, not removed: `legendComponents` is bound (it returns `QVector<int>`; the `QList<int>` crash no longer
+  reproduces, and the call returns `[0]`).
+- Not changed: the `layer` Q_PROPERTY WRITE `setLayerRaw` (`layer.h:329`). No public setter takes a `QCPLayer*`
+  (`setLayer` takes a handle or a name), so there is nothing to point it at. Its name is no longer visible from Python
+  (rejected), and `layer.visible` still works.
+- Not removed by hand: shiboken has no option that drops protected members wholesale (`--avoid-protected-hack`
+  only changes how wrappers reach them), so each member is listed.
