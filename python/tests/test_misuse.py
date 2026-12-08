@@ -193,7 +193,6 @@ def test_zero_span_range_warns_and_keeps_the_range(qapp):
 
 
 # r3_log_negative: values a log axis cannot show are kept, drawn outside the rect, and not reported.
-@pytest.mark.xfail(strict=True, reason="needs the log axis scale bound to Python, bound in a later task")
 def test_log_axis_with_negative_values_is_quiet(qapp):
     plot = NeoQCP.QCustomPlot()
     rect = plot.axisRect()

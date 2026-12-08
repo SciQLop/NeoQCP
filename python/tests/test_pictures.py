@@ -12,7 +12,7 @@ from PySide6.QtGui import QColor, QImage
 import pictures
 import shared_x
 
-TWINS = ["shared-x"]          # later tasks append their target
+TWINS = ["shared-x", "symlog"]          # later tasks append their target
 
 
 def solid(width: int, height: int, color=(255, 255, 255)) -> QImage:

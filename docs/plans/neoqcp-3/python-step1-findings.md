@@ -672,3 +672,24 @@ Concerns, not fixed here:
 2. `axisClick` argument conversion. Separate bug, the axis cases are xfail until it is fixed.
 3. Three add-functions remain: `parentPlot()` on QCPLayer, `parentPlot()` and `layer()` on QCPLayerable.
    They stay per function because the native signature is missing or changes.
+
+## Step 2 coverage
+
+Task 7 (`symlog` twin). Bound for the twin:
+- `QCPScale` (value type): static factories `linear()`, `log(base)`, `symlog(threshold, base, linearScale)`;
+  nested enum `Kind` (IntEnum). Already a part of `QCPAxisBase.setScale`.
+- `QCPAxis.grid()`: add-function returning `QCPGrid*` (the native call returns a fluent ops handle, removed).
+  Open: see the debug-build note below.
+- `QCPGrid` (object type, parent-managed): setters inherited from QCPLayerable (`setVisible`) and its own
+  `setSubGridVisible`. Protected members rejected: `mPen`, `mSubGridPen`, `mZeroLinePen`, `mSubGridVisible`,
+  `mAntialiasedSubGrid`, `mAntialiasedZeroLine`, `mParentAxis`.
+- Protected scale members rejected: `QCPAxisBase.mScale`, `mScaleKind`; `QCPColorMapped.mDataScale`;
+  `QCPGraph.mL1Scale`.
+- `QCPAxis` needs `glue.h` (for `neoqcpOwnedToPython`), like `QCPAxisRect`.
+
+Tests: `symlog` in `TWINS`; the strict xfail on `test_log_axis_with_negative_values_is_quiet` removed (it passes);
+`test_part_returns` classifies `QCPScale` as a value and covers `grid`.
+
+Debug-build segfault during Task 7: `QCustomPlot.currentLayer()` crashed in `build-py-dbg` after `QCPAxis.grid()`
+was bound. It came from stale generated wrappers left by repeated incremental builds, not from the code. Deleting the
+generated `NeoQCPBindings` sources and regenerating fixed it; the debug suite passes (175 passed, 6 xfailed).

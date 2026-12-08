@@ -92,6 +92,8 @@
     <rejection class="QCPAxisBase" field-name="mRangeReversed"/>
     <rejection class="QCPAxisBase" field-name="mRangeZoomable"/>
     <rejection class="QCPAxisBase" field-name="mRescaleMargin"/>
+    <rejection class="QCPAxisBase" field-name="mScale"/>
+    <rejection class="QCPAxisBase" field-name="mScaleKind"/>
     <rejection class="QCPAxisBase" field-name="mSelectableParts"/>
     <rejection class="QCPAxisBase" field-name="mSelectedParts"/>
     <rejection class="QCPAxisBase" field-name="mSubTickVector"/>
@@ -123,6 +125,7 @@
     <rejection class="QCPAxisRect" field-name="mWheelZooming"/>
     <rejection class="QCPColorMapped" field-name="mDataRange"/>
     <rejection class="QCPColorMapped" field-name="mDataRangeChosen"/>
+    <rejection class="QCPColorMapped" field-name="mDataScale"/>
     <rejection class="QCPColorMapped" field-name="mDataScaleChosen"/>
     <rejection class="QCPColorMapped" field-name="mGradientChosen"/>
     <rejection class="QCPGraph" field-name="mAcceptedGeneration"/>
@@ -130,6 +133,7 @@
     <rejection class="QCPGraph" field-name="mAxisLinks"/>
     <rejection class="QCPGraph" field-name="mDeferredDataSwap"/>
     <rejection class="QCPGraph" field-name="mGapThreshold"/>
+    <rejection class="QCPGraph" field-name="mL1Scale"/>
     <rejection class="QCPGraph" field-name="mL2Dirty"/>
     <rejection class="QCPGraph" field-name="mL2HasOrigin"/>
     <rejection class="QCPGraph" field-name="mNeedsResampling"/>
@@ -138,6 +142,13 @@
     <rejection class="QCPGraph" field-name="mPipelineBypassed"/>
     <rejection class="QCPGraph" field-name="mRevision"/>
     <rejection class="QCPGraph" field-name="mViewportDebounce"/>
+    <rejection class="QCPGrid" field-name="mAntialiasedSubGrid"/>
+    <rejection class="QCPGrid" field-name="mAntialiasedZeroLine"/>
+    <rejection class="QCPGrid" field-name="mParentAxis"/>
+    <rejection class="QCPGrid" field-name="mPen"/>
+    <rejection class="QCPGrid" field-name="mSubGridPen"/>
+    <rejection class="QCPGrid" field-name="mSubGridVisible"/>
+    <rejection class="QCPGrid" field-name="mZeroLinePen"/>
     <rejection class="QCPLayer" field-name="mChildren"/>
     <rejection class="QCPLayer" field-name="mDirtyGeneration"/>
     <rejection class="QCPLayer" field-name="mDrawnGeneration"/>
@@ -261,6 +272,11 @@
 
     <!-- QCPRange: a value with lower/upper (range(), setRange()). -->
     <value-type name="QCPRange"/>
+
+    <!-- QCPScale: the mapping an axis applies (linear, log, symlog). Its factories are static. -->
+    <value-type name="QCPScale">
+        <enum-type name="Kind" python-type="IntEnum"/>
+    </value-type>
 
     <!-- QCPScatterStyle: declared for completeness; line()'s scatterStyle keyword is
           not supported yet (a bare value type has no settable fields). -->
@@ -509,7 +525,18 @@
         </add-function>
     </object-type>
 
+    <!-- The grid of an axis: owned by the axis, handed out by QCPAxis.grid() (an add-function below). -->
+    <object-type name="QCPGrid" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPGrid(QCPAxis*)" remove="all"/>
+        <!-- Take a QCPPainter (opaque): removed, see the drawing-types note above. -->
+        <modify-function signature="draw(QCPPainter*)" remove="all"/>
+        <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
+        <modify-function signature="drawGridLines(QCPPainter*)const" remove="all"/>
+        <modify-function signature="drawSubGridLines(QCPPainter*)const" remove="all"/>
+    </object-type>
     <object-type name="QCPAxis" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <!-- Null unless the axis is linked, and linking is not bound, so no owned object can be shown. -->
         <modify-function signature="linkSource()const" remove="all"/>
         <!-- Protected link hooks that return axis pointers: no Python use, so not bound. -->
@@ -524,6 +551,15 @@
         <modify-function signature="drawSubGridLines(QCPPainter*)const" remove="all"/>
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
+        <!-- grid() returns a fluent handle type that is not bound: the add-function hands out the grid. -->
+        <modify-function signature="grid()const" remove="all"/>
+        <modify-function signature="gridIfExists()const" remove="all"/>
+        <add-function signature="grid()const" return-type="QCPGrid*">
+            <inject-code class="target" position="beginning">
+                QCPGrid* result = %CPPSELF->grid().get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPGrid_IDX]), result, self);
+            </inject-code>
+        </add-function>
     </object-type>
     <object-type name="QCPGraph" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
