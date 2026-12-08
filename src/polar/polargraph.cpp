@@ -58,6 +58,163 @@ constexpr double kClampFraction = 1.05;
 // degrees.
 constexpr double kBeyondStep = 15.0;
 
+// The frame a polar graph records in, with the constants the recording reads from it.
+struct PolarFrame
+{
+    QCPTransform transform;
+    QCPPolarAxisAngular* angular;
+    double span;
+    double rimValue;
+    double clampedValue;
+};
+
+// How the replay draws the runs and markers of one graph: its own look, or the decorator's when
+// a run or marker is selected.
+struct PolarStyle
+{
+    bool drawsLine;
+    bool drawsFill;
+    bool drawsMarkers;
+    QPen pen;
+    QBrush brush;
+    QCPScatterStyle scatter;
+    QCPSelectionDecorator* decorator; // null when the graph has no decorator
+};
+
+// The polyline being recorded, and where it stands relative to the rim.
+struct RecordedRun
+{
+    std::vector<QPointF> points;
+    bool beyond = false;    // does the last recorded point lie beyond the rim?
+    double beyondAngle = 0; // where the recording left the rim
+    bool selected = false;
+};
+
+struct MarkerClip
+{
+    double lower;
+    double upper;
+};
+
+double drawnFraction(const QCPTransform& frame, double value)
+{
+    return qMax(0.0, frame.polarFraction(value));
+}
+
+// Where a data point sits in the unit disc, as the replay draws it.
+QPointF unitPoint(const PolarFrame& polar, double angleCoord, double value)
+{
+    const double theta = polar.angular->coordToAngleRad(angleCoord);
+    const double fraction = drawnFraction(polar.transform, value);
+    return QPointF(std::cos(theta) * fraction, std::sin(theta) * fraction);
+}
+
+// A value the radial scale cannot take (zero or the other sign on a logarithmic axis) has no place
+// in the disc: it is a gap, exactly like a NaN value.
+bool isDrawn(const QCPTransform& frame, const QCPGraphData& data)
+{
+    return std::isfinite(data.key) && std::isfinite(data.value)
+        && std::isfinite(frame.polarFraction(data.value));
+}
+
+// Where the segment from a to b, drawn straight in the plot, crosses the rim. Only called for a
+// segment that straddles it. \a anchor is the key of its beyond end: the crossing belongs to the
+// branch of the angular range that end is on.
+double rimCrossing(const PolarFrame& polar, double angleA, double valueA, double angleB,
+                   double valueB, double anchor)
+{
+    const QPointF from = unitPoint(polar, angleA, valueA);
+    const QPointF delta = unitPoint(polar, angleB, valueB) - from;
+    const double a = QPointF::dotProduct(delta, delta);
+    const double b = 2.0 * QPointF::dotProduct(from, delta);
+    const double c = QPointF::dotProduct(from, from) - 1.0;
+    const double discriminant = b * b - 4.0 * a * c;
+    // The first of the two rim crossings the segment meets, on the segment itself.
+    double t = 0.0;
+    if (a > 0 && discriminant >= 0)
+    {
+        const double root = std::sqrt(discriminant);
+        const double entry = (-b - root) / (2.0 * a);
+        const double leave = (-b + root) / (2.0 * a);
+        if (entry >= 0.0 && entry <= 1.0)
+            t = entry;
+        else if (leave >= 0.0 && leave <= 1.0)
+            t = leave;
+    }
+    const QPointF crossing = from + t * delta;
+    // The angular coordinate of that point, on the branch of the beyond end: the frame repeats
+    // every angular range in coordinate units.
+    const double angle = polar.angular->angleRadToCoord(std::atan2(crossing.y(), crossing.x()));
+    return angle + polar.span * std::round((anchor - angle) / polar.span);
+}
+
+// Points along the rim-clamp circle from one angle to another, so a thick pen does not chord
+// through the disc.
+void appendBeyondArc(std::vector<QPointF>& line, const PolarFrame& polar, double from, double to)
+{
+    const double gap = std::abs(to - from);
+    const double step = polar.span * kBeyondStep / 360.0;
+    if (!(gap > step))
+        return;
+    const int count = static_cast<int>(std::ceil(gap / step));
+    for (int i = 1; i < count; ++i)
+        line.emplace_back(from + (to - from) * i / count, polar.clampedValue);
+}
+
+QCPScatterStyle markerStyle(const PolarStyle& style, bool selected)
+{
+    return selected ? style.decorator->getFinalScatterStyle(style.scatter)
+                    : withPen(style.scatter, style.pen);
+}
+
+void drawLineRun(QCPDrawContext& context, const std::vector<QPointF>& line, const QPen& pen,
+                 const QBrush& brush, bool drawsFill)
+{
+    context.polyline(std::make_shared<const std::vector<QPointF>>(line), pen);
+    if (drawsFill && brush.style() != Qt::NoBrush)
+    {
+        std::vector<QCP::Position> vertices;
+        vertices.reserve(line.size());
+        for (const QPointF& point : line)
+            vertices.emplace_back(QCP::Data { point.x(), point.y() });
+        context.polygon(vertices, QPen(Qt::NoPen), brush);
+    }
+}
+
+// Ends the run being recorded: it is drawn in the pen and brush of its selection state.
+void flushLine(QCPDrawContext& context, RecordedRun& run, const PolarStyle& style)
+{
+    if (run.points.empty())
+        return;
+    if (style.drawsLine)
+    {
+        const QPen pen = run.selected ? style.decorator->pen() : style.pen;
+        const QBrush brush = run.selected ? style.decorator->brush() : style.brush;
+        drawLineRun(context, run.points, pen, brush, style.drawsFill);
+    }
+    run.points.clear();
+    run.beyond = false;
+    run.selected = false;
+}
+
+void flushMarkers(QCPDrawContext& context, std::vector<QPointF>& markers,
+                  const QCPScatterStyle& scatter)
+{
+    if (!markers.empty())
+        context.markers(std::make_shared<const std::vector<QPointF>>(markers), scatter);
+    markers.clear();
+}
+
+// Markers of the points inside the radial range, as 2.1's clip kept them: a marker a little past
+// a range end still belongs to the graph that runs through it.
+MarkerClip markerClip(const QCPPolarAxisRadial& radial)
+{
+    const double clipMargin = radial.range().size() * 0.05;
+    const bool reversed = radial.rangeReversed();
+    return MarkerClip { radial.range().lower - (reversed ? clipMargin : 0.0),
+                        radial.range().upper + (reversed ? 0.0 : clipMargin) };
+}
+
 } // namespace
 
 /*! \fn void QCPPolarGraph::periodicChanged(bool periodic)
@@ -512,137 +669,28 @@ void QCPPolarGraph::draw(QCPDrawContext& context) const
     // The frame of the system the graph draws in: the recording is clamped, and the rim crossings
     // are computed, in that one frame.
     const QCPTransform frame = system()->transform();
-
-    // Where a data point sits in the unit disc, as the replay draws it: the frame's fraction,
-    // unclamped above and held at the centre below. The rim crossing is a property of the segment
-    // between the points themselves, not of the clamped ends the replay draws.
-    const auto drawnFraction = [&](double value) { return qMax(0.0, frame.polarFraction(value)); };
-    const auto unitPoint = [&](double angleCoord, double value)
-    {
-        const double theta = angular->coordToAngleRad(angleCoord);
-        const double fraction = drawnFraction(value);
-        return QPointF(std::cos(theta) * fraction, std::sin(theta) * fraction);
-    };
-
-    const double rimValue = frame.polarValue(1.0);
-    const double clampedValue = frame.polarValue(kClampFraction);
-
-    // A value the radial scale cannot take (zero or the other sign on a logarithmic axis) has no
-    // place in the disc: it is a gap, exactly like a NaN value. The frame's fraction says so without
-    // the trigonometry of a full map, which the replay pays once per point anyway.
-    const auto isDrawn = [&](const QCPGraphData& data)
-    {
-        return std::isfinite(data.key) && std::isfinite(data.value)
-            && std::isfinite(frame.polarFraction(data.value));
-    };
-
-    // Where the segment from a to b, drawn straight in the plot, crosses the rim. Only called for a
-    // segment that straddles it. \a anchor is the key of its beyond end: the crossing belongs to the
-    // branch of the angular range that end is on.
-    const auto rimCrossing = [&](double angleA, double valueA, double angleB, double valueB,
-                                 double anchor)
-    {
-        const QPointF from = unitPoint(angleA, valueA);
-        const QPointF delta = unitPoint(angleB, valueB) - from;
-        const double a = QPointF::dotProduct(delta, delta);
-        const double b = 2.0 * QPointF::dotProduct(from, delta);
-        const double c = QPointF::dotProduct(from, from) - 1.0;
-        const double discriminant = b * b - 4.0 * a * c;
-        // The first of the two rim crossings the segment meets, on the segment itself.
-        double t = 0.0;
-        if (a > 0 && discriminant >= 0)
-        {
-            const double root = std::sqrt(discriminant);
-            const double entry = (-b - root) / (2.0 * a);
-            const double leave = (-b + root) / (2.0 * a);
-            if (entry >= 0.0 && entry <= 1.0)
-                t = entry;
-            else if (leave >= 0.0 && leave <= 1.0)
-                t = leave;
-        }
-        const QPointF crossing = from + t * delta;
-        // The angular coordinate of that point, on the branch of the beyond end: the frame repeats
-        // every angular range in coordinate units.
-        const double angle = angular->angleRadToCoord(std::atan2(crossing.y(), crossing.x()));
-        return angle + span * std::round((anchor - angle) / span);
-    };
-
-    std::vector<QPointF> line; // the recorded polyline of the current run
-    bool beyond = false; // does the last recorded point lie beyond the rim?
-    double beyondAngle = 0; // where the recording left the rim
-
-    const auto appendBeyondArc = [&](double from, double to)
-    {
-        const double gap = std::abs(to - from);
-        const double step = span * kBeyondStep / 360.0;
-        if (!(gap > step))
-            return;
-        const int count = static_cast<int>(std::ceil(gap / step));
-        for (int i = 1; i < count; ++i)
-            line.emplace_back(from + (to - from) * i / count, clampedValue);
-    };
+    const PolarFrame polar { frame, angular, span, frame.polarValue(1.0),
+                             frame.polarValue(kClampFraction) };
+    const PolarStyle style { drawsLine, drawsFill, drawsMarkers, mPen,
+                             mBrush,    mScatterStyle, mSelectionDecorator };
+    const MarkerClip clip = markerClip(*radial);
 
     // The decorator styles a segment as a whole: 2.x takes its pen and brush when both of its ends
     // are selected. A marker is styled by the point it marks.
     const bool hasSelection = mSelectionDecorator && !mSelection.isEmpty();
-    bool lineSelected = false;
-
-    const auto scatterStyleFor = [&](bool selected)
-    {
-        return selected ? mSelectionDecorator->getFinalScatterStyle(mScatterStyle)
-                        : withPen(mScatterStyle, mPen);
-    };
-
-    const auto flushLine = [&]
-    {
-        if (line.empty())
-            return;
-        if (drawsLine)
-        {
-            const QPen pen = lineSelected ? mSelectionDecorator->pen() : mPen;
-            context.polyline(std::make_shared<const std::vector<QPointF>>(line), pen);
-            const QBrush brush = lineSelected ? mSelectionDecorator->brush() : mBrush;
-            if (drawsFill && brush.style() != Qt::NoBrush)
-            {
-                std::vector<QCP::Position> vertices;
-                vertices.reserve(line.size());
-                for (const QPointF& point : line)
-                    vertices.emplace_back(QCP::Data { point.x(), point.y() });
-                context.polygon(vertices, QPen(Qt::NoPen), brush);
-            }
-        }
-        line.clear();
-        beyond = false;
-        lineSelected = false;
-    };
-
-    // Markers of the points inside the radial range, as 2.1's clip kept them: a marker a little past
-    // a range end still belongs to the graph that runs through it.
-    const double clipMargin = radial->range().size() * 0.05;
-    const double upperClipValue
-        = radial->range().upper + (radial->rangeReversed() ? 0.0 : clipMargin);
-    const double lowerClipValue
-        = radial->range().lower - (radial->rangeReversed() ? clipMargin : 0.0);
+    RecordedRun run;
     std::vector<QPointF> markers;
     bool markersSelected = false;
-    const auto flushMarkers = [&]
-    {
-        if (drawsMarkers && !markers.empty())
-            context.markers(std::make_shared<const std::vector<QPointF>>(markers),
-                            scatterStyleFor(markersSelected));
-        markers.clear();
-    };
 
     const auto [begin, end] = window();
-
     QCPGraphData previous;
     bool previousSelected = false;
     for (auto it = begin; it != end; ++it)
     {
         const QCPGraphData& data = *it;
-        if (!isDrawn(data))
+        if (!isDrawn(frame, data))
         {
-            flushLine();
+            flushLine(context, run, style);
             previousSelected = false;
             continue;
         }
@@ -651,72 +699,72 @@ void QCPPolarGraph::draw(QCPDrawContext& context) const
         const int index = static_cast<int>(it - mDataContainer->constBegin());
         const bool selected
             = hasSelection && mSelection.contains(QCPDataSelection(QCPDataRange(index, index + 1)));
-        const bool isBeyond = drawnFraction(data.value) > 1.0;
+        const bool isBeyond = drawnFraction(frame, data.value) > 1.0;
 
-        if (!line.empty())
+        if (!run.points.empty())
         {
             const bool segmentSelected = previousSelected && selected;
-            if (segmentSelected != lineSelected)
+            if (segmentSelected != run.selected)
             {
                 // The joint belongs to both runs: the next one starts with the point they share.
-                flushLine();
-                line.emplace_back(previous.key, previous.value);
-                beyond = drawnFraction(previous.value) > 1.0;
-                beyondAngle = previous.key;
+                flushLine(context, run, style);
+                run.points.emplace_back(previous.key, previous.value);
+                run.beyond = drawnFraction(frame, previous.value) > 1.0;
+                run.beyondAngle = previous.key;
             }
-            lineSelected = segmentSelected;
+            run.selected = segmentSelected;
         }
 
-        if (drawsMarkers && data.value > lowerClipValue && data.value < upperClipValue)
+        if (style.drawsMarkers && data.value > clip.lower && data.value < clip.upper)
         {
             if (!markers.empty() && selected != markersSelected)
-                flushMarkers();
+                flushMarkers(context, markers, markerStyle(style, markersSelected));
             markersSelected = selected;
             markers.emplace_back(data.key, data.value);
         }
 
-        if (line.empty())
+        if (run.points.empty())
         {
-            line.emplace_back(data.key, data.value);
-            beyond = isBeyond;
-            beyondAngle = data.key;
+            run.points.emplace_back(data.key, data.value);
+            run.beyond = isBeyond;
+            run.beyondAngle = data.key;
             previous = data;
             previousSelected = selected;
             continue;
         }
         if (isBeyond)
         {
-            if (!beyond)
+            if (!run.beyond)
             {
-                beyondAngle
-                    = rimCrossing(previous.key, previous.value, data.key, data.value, data.key);
-                line.emplace_back(beyondAngle, rimValue);
+                run.beyondAngle = rimCrossing(polar, previous.key, previous.value, data.key,
+                                              data.value, data.key);
+                run.points.emplace_back(run.beyondAngle, polar.rimValue);
                 // The hidden side starts with a radial step: a thick pen takes its width from here,
                 // not from the rim, and leaves no sliver along it.
-                line.emplace_back(beyondAngle, clampedValue);
+                run.points.emplace_back(run.beyondAngle, polar.clampedValue);
             }
-            appendBeyondArc(beyondAngle, data.key);
-            line.emplace_back(data.key, data.value);
+            appendBeyondArc(run.points, polar, run.beyondAngle, data.key);
+            run.points.emplace_back(data.key, data.value);
         }
         else
         {
-            if (beyond)
+            if (run.beyond)
             {
-                const double crossing = rimCrossing(previous.key, previous.value, data.key,
+                const double crossing = rimCrossing(polar, previous.key, previous.value, data.key,
                                                     data.value, previous.key);
-                appendBeyondArc(beyondAngle, crossing);
-                line.emplace_back(crossing, clampedValue);
-                line.emplace_back(crossing, rimValue);
+                appendBeyondArc(run.points, polar, run.beyondAngle, crossing);
+                run.points.emplace_back(crossing, polar.clampedValue);
+                run.points.emplace_back(crossing, polar.rimValue);
             }
-            line.emplace_back(data.key, data.value);
+            run.points.emplace_back(data.key, data.value);
         }
-        beyond = isBeyond;
-        beyondAngle = data.key;
+        run.beyond = isBeyond;
+        run.beyondAngle = data.key;
         previous = data;
         previousSelected = selected;
     }
-    flushLine();
-    flushMarkers();
+    flushLine(context, run, style);
+    flushMarkers(context, markers, markerStyle(style, markersSelected));
 
     // A decorator subclass draws a decoration of its own: the base class's is empty, and recording a
     // painter callback for it would make every selection change a view change.
