@@ -379,7 +379,16 @@
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPLine" parent-management="yes" force-abstract="yes">
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="setColorValues(std::shared_ptr&lt;const std::vector&lt;double&gt;&gt;)" remove="all"/>
+        <modify-function signature="setColorValues(std::vector&lt;double&gt;)" remove="all"/>
+        <add-function signature="setColorValues(PyObject@values@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (const auto values = neoqcpColumn(%1, "values"))
+                    %CPPSELF->setColorValues(asDoubles(values->numbers));
+            </inject-code>
+        </add-function>
     </object-type>
     <object-type name="QCPPlottableInterface1D" force-abstract="yes">
         <modify-function signature="selectTestRect(const QRectF&amp;, bool)const" remove="all"/>
@@ -476,45 +485,17 @@
              add-function calls it. The template's definition lives in axisrect-shortcuts.h,
              which the wrapper must include itself. pen is a pointer so None means "no pen";
              width is a pixel count; None keeps the default width. -->
-        <inject-code class="native" position="beginning">#include &lt;qcustomplot.h&gt;
-
-// Reads a Python sequence of numbers into \a out. A buffer whose ndim is not 1 is a ValueError;
-// an element that is not a number is a TypeError. Raised here, not by shiboken's conversion,
-// so the message is ours rather than a signature-evaluation NameError.
-static bool neoqcpNumbersFrom(PyObject *sequence, QList&lt;double&gt; &amp;out, const char *name)
-{
-    if (PyObject *ndim = PyObject_GetAttrString(sequence, "ndim")) {
-        const long dimensions = PyLong_AsLong(ndim);
-        Py_DECREF(ndim);
-        if (dimensions != 1) {
-            PyErr_Format(PyExc_ValueError, "%s must be 1-dimensional", name);
-            return false;
-        }
-    } else {
-        PyErr_Clear();
-    }
-    Shiboken::AutoDecRef iterator(PyObject_GetIter(sequence));
-    if (iterator.isNull())
-        return false;
-    while (PyObject *item = PyIter_Next(iterator.object())) {
-        Shiboken::AutoDecRef element(item);
-        const double value = PyFloat_AsDouble(item);
-        if (value == -1.0 &amp;&amp; PyErr_Occurred()) {
-            PyErr_Format(PyExc_TypeError, "%s must contain numbers, got %s", name, Py_TYPE(item)-&gt;tp_name);
-            return false;
-        }
-        out.append(value);
-    }
-    return !PyErr_Occurred();
-}
-</inject-code>
+        <inject-code class="native" position="beginning">#include &lt;qcustomplot.h&gt;</inject-code>
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
         <add-function signature="line(PyObject@keys@, PyObject@values@, QPen*@pen@ = nullptr, PyObject@width@ = nullptr, QString@name@ = QString())" return-type="QCPGraph*">
             <inject-code class="target" position="beginning">
-                QList&lt;double&gt; keys;
-                QList&lt;double&gt; values;
-                if (!neoqcpNumbersFrom(%1, keys, "keys") || !neoqcpNumbersFrom(%2, values, "values"))
+                const auto keys = neoqcpColumn(%1, "keys");
+                if (!keys)
                     return nullptr;
-                if (keys.size() != values.size()) {
+                const auto columns = neoqcpColumns(%2, "values");
+                if (!columns)
+                    return nullptr;
+                if (!hasKeyLength(*keys, *columns)) {
                     PyErr_SetString(PyExc_ValueError, "keys and values must have equal length");
                     return nullptr;
                 }
@@ -528,7 +509,10 @@ static bool neoqcpNumbersFrom(PyObject *sequence, QList&lt;double&gt; &amp;out, 
                     options.width = QCP::PixelLength{width};
                 }
                 options.name = %5;
-                QCPGraph* graph = %CPPSELF->line(keys, values, options);
+                // line() makes the styled graph with no data; setDataInPlace then gives it the columns.
+                QCPGraph* graph = %CPPSELF->line(std::span&lt;const double&gt;(), std::span&lt;const double&gt;(), options);
+                if (graph)
+                    setDataInPlace(*graph, *keys, *columns);
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPGraph_IDX]), graph, self);
             </inject-code>
         </add-function>
@@ -551,7 +535,27 @@ static bool neoqcpNumbersFrom(PyObject *sequence, QList&lt;double&gt; &amp;out, 
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
     </object-type>
     <object-type name="QCPGraph" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
         <modify-function signature="QCPGraph(QCP::Capabilities)" remove="all"/>
+        <!-- The vector and QVector overloads are replaced by setData(keys, values), which reads the
+             arrays in place. -->
+        <modify-function signature="setData(QVector&lt;double&gt;,QVector&lt;double&gt;,bool)" remove="all"/>
+        <modify-function signature="setData(std::vector&lt;double&gt;,std::vector&lt;double&gt;,bool)" remove="all"/>
+        <add-function signature="setData(PyObject@keys@, PyObject@values@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto keys = neoqcpColumn(%1, "keys");
+                if (!keys)
+                    return nullptr;
+                const auto columns = neoqcpColumns(%2, "values");
+                if (!columns)
+                    return nullptr;
+                if (!hasKeyLength(*keys, *columns)) {
+                    PyErr_SetString(PyExc_ValueError, "keys and values must have equal length");
+                    return nullptr;
+                }
+                setDataInPlace(*%CPPSELF, *keys, *columns);
+            </inject-code>
+        </add-function>
         <!-- Take QCPDataSelection (opaque) or hold one: removed, see the drawing-types note above. -->
         <modify-function signature="selectComponentRows(QList&lt;QCPDataSelection&gt;,bool,bool*)" remove="all"/>
         <modify-field name="mLastRectSelections" remove="all"/>
