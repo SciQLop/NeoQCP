@@ -183,6 +183,10 @@
     <rejection class="QCPItemText" field-name="mText"/>
     <rejection class="QCPItemText" field-name="mTextAlignment"/>
     <rejection class="QCPLayer" field-name="mChildren"/>
+    <rejection class="QCPSelectionRect" field-name="mRect"/>
+    <rejection class="QCPSelectionRect" field-name="mPen"/>
+    <rejection class="QCPSelectionRect" field-name="mBrush"/>
+    <rejection class="QCPSelectionRect" field-name="mActive"/>
     <rejection class="QCPLayer" field-name="mDirtyGeneration"/>
     <rejection class="QCPLayer" field-name="mDrawnGeneration"/>
     <rejection class="QCPLayer" field-name="mGpuContentSeen"/>
@@ -694,6 +698,14 @@
                     %CPPSELF->setTheme(QCPHandle&lt;QCPTheme&gt;(%1));
                 else
                     %CPPSELF->setTheme(QCPHandle&lt;QCPTheme&gt;(nullptr));
+            </inject-code>
+        </add-function>
+        <!-- The rubber band, a member the plot owns: the handle getter is replaced by one that hands out the object. -->
+        <modify-function signature="selectionRect()const" remove="all"/>
+        <add-function signature="selectionRect()const" return-type="QCPSelectionRect*">
+            <inject-code class="target" position="beginning">
+                QCPSelectionRect* result = %CPPSELF->selectionRect().get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPSelectionRect_IDX]), result, self);
             </inject-code>
         </add-function>
         <!-- The plot's own legend, a public member in C++; the legend is owned by the plot. -->
@@ -1231,6 +1243,12 @@
     </object-type>
     <object-type name="QCPItemLine" parent-management="yes">
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+    </object-type>
+    <!-- The rubber band of a drag selection: the plot owns it, and QCustomPlot.selectionRect() hands it out. -->
+    <object-type name="QCPSelectionRect" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
+        <modify-function signature="draw(QCPPainter*)" remove="all"/>
     </object-type>
     <object-type name="QCPItemEllipse" parent-management="yes">
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>

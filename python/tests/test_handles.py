@@ -115,3 +115,8 @@ def test_added_layer_is_an_owned_object(qapp):
     shiboken6.delete(plot)
     with pytest.raises(RuntimeError):
         layer.name()
+
+
+def test_selection_rect_is_a_readable_part(qapp):
+    plot = NeoQCP.QCustomPlot()
+    assert isinstance(plot.selectionRect(), NeoQCP.QCPSelectionRect)

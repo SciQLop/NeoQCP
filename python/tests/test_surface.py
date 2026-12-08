@@ -85,14 +85,14 @@ print(json.dumps(outcomes))
 
 # The Python-side outcome of each Q_PROPERTY access, as observed. The theme is read-only as a property:
 # its setter takes a handle shiboken cannot convert, so writes go through setTheme(). selectionRect reads
-# fail because its getter returns a handle to a type the module does not bind; writing None resets it.
+# the rubber band; its write setter (setSelectionRectRaw) is private, so writing None is refused.
 TRUE_PROPERTY_OUTCOMES = {
     "graph.layer read": "QCPLayer",
     "graph.layer write": "AttributeError",
     "plot.theme read": "QCPTheme",
     "plot.theme write None": "AttributeError",
-    "plot.selectionRect read": "AttributeError",
-    "plot.selectionRect write None": "ok",
+    "plot.selectionRect read": "QCPSelectionRect",
+    "plot.selectionRect write None": "AttributeError",
     "plot.currentLayer read": "QCPLayer",
     "plot.currentLayer write": "AttributeError",
 }
