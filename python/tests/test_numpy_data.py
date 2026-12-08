@@ -374,3 +374,22 @@ def test_append_after_a_pending_swap_extends_the_pending_data(qapp):
     graph.addData(20.0, 9.0)
     assert graph.commitPendingData()
     assert [graph.dataMainKey(i) for i in range(graph.dataCount())] == [10.0, 11.0, 12.0, 13.0, 20.0]
+
+
+@pytest.mark.parametrize("x, y, z", [
+    (np.array([np.nan, np.nan]), np.arange(5.0), np.ones((2, 5))),
+    (np.arange(4.0), np.array([np.inf] * 5), np.ones((4, 5))),
+    (np.array([]), np.arange(5.0), np.array([])),
+    (np.arange(4.0), np.array([]), np.array([])),
+])
+def test_axis_without_finite_entries_or_empty_grid_is_a_value_error(qapp, x, y, z):
+    plot = NeoQCP.QCustomPlot()
+    with pytest.raises(ValueError):
+        plot.axisRect().colorMap(x, y, z)
+
+
+def test_unsorted_axis_with_a_non_finite_entry_gives_the_clean_picture(qapp, tmp_path):
+    y, z = np.arange(5.0), np.arange(20.0).reshape(4, 5)
+    dirty = picture_image(tmp_path, np.array([3.0, np.nan, 0.0, 2.0]), y, z)
+    clean = picture_image(tmp_path, np.array([0.0, 2.0, 3.0]), y, z[[2, 3, 0]])
+    pictures.assert_same_picture(dirty, clean, tmp_path)

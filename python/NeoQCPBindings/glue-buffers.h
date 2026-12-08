@@ -515,8 +515,6 @@ inline std::shared_ptr<QCPDataSource2D> normalisedSource(const std::vector<doubl
 {
     const auto rows = orderedIndexes(x);
     const auto cols = orderedIndexes(y);
-    if (rows.empty() || cols.empty())
-        return nullptr;
     auto owner = std::make_shared<std::vector<double>>();
     owner->reserve(rows.size() * cols.size());
     std::visit([&](const auto& z) {
@@ -534,8 +532,8 @@ inline std::shared_ptr<QCPDataSource2D> normalisedSource(const std::vector<doubl
 }
 
 // The source of a colour map over x and y. A sorted, finite pair of axes keeps z as a view; any other axes are
-// normalised (normalisedSource). Empty input gives no source and no error, which clears the map. nullptr with
-// the error set otherwise.
+// normalised (normalisedSource). Only all-empty input (x, y and z) gives no source and no error, which clears
+// the map. nullptr with the error set otherwise.
 inline std::shared_ptr<QCPDataSource2D> neoqcpSource2D(PyObject* x, PyObject* y, PyObject* z)
 {
     const auto keys = neoqcpColumn(x, "x");
@@ -553,13 +551,21 @@ inline std::shared_ptr<QCPDataSource2D> neoqcpSource2D(PyObject* x, PyObject* y,
         PyErr_SetString(PyExc_ValueError, "z needs one value per grid point: x.size() * y.size() values, or an array of shape (x.size(), y.size())");
         return nullptr;
     }
-    if (sizeOf(grid->values) == 0)
+    if (sizeOf(grid->values) == 0) {
+        if (nx == 0 && ny == 0)
+            return nullptr;
+        PyErr_SetString(PyExc_ValueError, "z is empty, so x and y must be empty too: only all-empty input clears the map");
         return nullptr;
+    }
     const auto xs = asDoubles(keys->numbers);
     const auto ys = asDoubles(axis->numbers);
-    if (!isSortedFinite(xs) || !isSortedFinite(ys))
-        return normalisedSource(xs, ys, *grid, ny);
-    return gridSource(xs, ys, *grid);
+    if (isSortedFinite(xs) && isSortedFinite(ys))
+        return gridSource(xs, ys, *grid);
+    if (orderedIndexes(xs).empty() || orderedIndexes(ys).empty()) {
+        PyErr_SetString(PyExc_ValueError, "an axis of a colour map needs at least one finite value");
+        return nullptr;
+    }
+    return normalisedSource(xs, ys, *grid, ny);
 }
 
 // Gives \a map its data from x, y and z (see neoqcpSource2D). Errors set and false returned.
