@@ -565,8 +565,8 @@ private:
         double extent;
     };
     [[nodiscard]] PixelSpan pixelSpan() const;
-    [[nodiscard]] double scaleFractionOf(double value) const;
-    [[nodiscard]] double valueAtScaleFraction(double fraction) const;
+    [[nodiscard]] double fractionOfValue(double value) const;
+    [[nodiscard]] double valueOfFraction(double fraction) const;
     [[nodiscard]] bool isOffLogScale(double value) const;
     [[nodiscard]] double offLogScalePixel() const;
 

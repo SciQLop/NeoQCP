@@ -3,6 +3,7 @@
 #include "polar/angularaxis.h"
 #include "polar/polar-area.h"
 #include "polar/radialaxis.h"
+#include <cmath>
 #include <memory>
 #include "misuse.h"
 
@@ -50,12 +51,30 @@ struct ScaleCase
     double knownFraction;
 };
 
+//! matplotlib's symlog with the QCPScale defaults (threshold 2, base 10, linear scale 1), as the
+//! formula in scale.h states it. Independent of QCPScale::toScale, so the expected fraction is not
+//! computed by the code under test.
+double symlogScaled(double value)
+{
+    const double linearSlope = 1.0 / (1.0 - 1.0 / 10.0);
+    if (qAbs(value) <= 2.0)
+        return value * linearSlope;
+    const double magnitude = 2.0 * (linearSlope + std::log10(qAbs(value) / 2.0));
+    return value < 0.0 ? -magnitude : magnitude;
+}
+
 ScaleCase scaleCase(const QString& name)
 {
     if (name == QLatin1String("log"))
         return {QCPScale::log(), QCPRange(1, 100), qSqrt(10.0), 0.25};
     if (name == QLatin1String("symlog"))
-        return {QCPScale::symlog(), QCPRange(-100, 100), 0.0, 0.5};
+    {
+        // Not the centre: a symmetric value maps to the same pixel reversed or not.
+        const QCPRange range(-100, 100);
+        const double fraction = (symlogScaled(10.0) - symlogScaled(range.lower))
+            / (symlogScaled(range.upper) - symlogScaled(range.lower));
+        return {QCPScale::symlog(), range, 10.0, fraction};
+    }
     return {QCPScale::linear(), QCPRange(-10, 30), 0.0, 0.25};
 }
 

@@ -1714,15 +1714,6 @@ bool QCPAxis::ownDataRange(bool onlyVisiblePlottables, QCP::SignDomain signDomai
     return haveRange;
 }
 
-namespace
-{
-//! The fraction mirrored when the range is reversed: a fraction is its own inverse.
-double flipIf(bool flip, double fraction)
-{
-    return flip ? 1.0 - fraction : fraction;
-}
-} // namespace
-
 /*!
   Transforms \a value, in pixel coordinates of the QCustomPlot widget, to axis coordinates.
 */
@@ -1731,7 +1722,7 @@ double QCPAxis::pixelToCoord(double value) const
     if (mLinked) [[unlikely]]
         return linkedPixelToCoord(value);
     const PixelSpan span = pixelSpan();
-    return valueAtScaleFraction(flipIf(mRangeReversed, (value - span.origin) / span.extent));
+    return valueOfFraction((value - span.origin) / span.extent);
 }
 
 /*!
@@ -1744,12 +1735,13 @@ double QCPAxis::coordToPixel(double value) const
     if (isOffLogScale(value))
         return offLogScalePixel();
     const PixelSpan span = pixelSpan();
-    return span.origin + flipIf(mRangeReversed, scaleFractionOf(value)) * span.extent;
+    return span.origin + fractionOfValue(value) * span.extent;
 }
 
 /*!
-  The pixel of the lower end of the axis, and the pixel step from there to the upper end. A
-  horizontal axis runs right, a vertical one runs up.
+  The pixel of the origin end of the axis, and the pixel step from there to the other end. The
+  origin end is the range's lower end, or its upper end when the range is reversed. A horizontal
+  axis runs right from its origin, a vertical one runs up from it.
 */
 QCPAxis::PixelSpan QCPAxis::pixelSpan() const
 {
@@ -1761,26 +1753,37 @@ QCPAxis::PixelSpan QCPAxis::pixelSpan() const
     return {origin, extent};
 }
 
-//! Where \a value sits in the range: 0 at the lower end, 1 at the upper, before any reversal.
-double QCPAxis::scaleFractionOf(double value) const
+//! How far \a value is from the origin end, as a fraction of the range.
+double QCPAxis::fractionOfValue(double value) const
 {
     if (mScaleKind == QCPScale::Kind::Linear)
-        return (value - mRange.lower) / mRange.size();
+        return (mRangeReversed ? mRange.upper - value : value - mRange.lower) / mRange.size();
     if (mScaleKind == QCPScale::Kind::Log)
-        return qLn(value / mRange.lower) / qLn(mRange.upper / mRange.lower);
+        return (mRangeReversed ? qLn(mRange.upper / value) : qLn(value / mRange.lower))
+            / qLn(mRange.upper / mRange.lower);
     const ScaledEnds& ends = scaledEnds();
-    return (mScale.toScale(value) - ends.lower) / (ends.upper - ends.lower);
+    const double scaled = mScale.toScale(value);
+    return (mRangeReversed ? ends.upper - scaled : scaled - ends.lower)
+        / (ends.upper - ends.lower);
 }
 
-//! The value at \a fraction of the range, the inverse of scaleFractionOf.
-double QCPAxis::valueAtScaleFraction(double fraction) const
+//! The value that lies \a fraction of the range from the origin end, the inverse of fractionOfValue.
+double QCPAxis::valueOfFraction(double fraction) const
 {
+    const double sign = mRangeReversed ? -1.0 : 1.0;
     if (mScaleKind == QCPScale::Kind::Linear)
-        return mRange.lower + fraction * mRange.size();
+    {
+        const double origin = mRangeReversed ? mRange.upper : mRange.lower;
+        return origin + sign * (fraction * mRange.size());
+    }
     if (mScaleKind == QCPScale::Kind::Log)
-        return qPow(mRange.upper / mRange.lower, fraction) * mRange.lower;
+    {
+        const double origin = mRangeReversed ? mRange.upper : mRange.lower;
+        return qPow(mRange.upper / mRange.lower, sign * fraction) * origin;
+    }
     const ScaledEnds& ends = scaledEnds();
-    return mScale.fromScale(ends.lower + fraction * (ends.upper - ends.lower));
+    const double origin = mRangeReversed ? ends.upper : ends.lower;
+    return mScale.fromScale(origin + sign * (fraction * (ends.upper - ends.lower)));
 }
 
 //! A log value on the far side of zero from its range has no place on the axis.
