@@ -302,3 +302,13 @@ def test_deleted_colour_scale_is_refused_not_used(qapp):
     shiboken6.delete(scale)
     with pytest.raises(RuntimeError):
         color_map.setColorScale(scale)
+
+
+def test_line_on_an_axis_of_another_plot_is_misuse_and_adds_nothing(qapp):
+    first = NeoQCP.QCustomPlot()
+    second = NeoQCP.QCustomPlot()
+    rect = first.axisRect()
+    foreign = second.axisRect().xAxis()
+    message = _catch(lambda: rect.line([0.0, 1.0], [0.0, 1.0], keyAxis=foreign, valueAxis=rect.yAxis()))
+    assert message is not None
+    assert first.plottableCount() == 0
