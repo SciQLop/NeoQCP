@@ -5142,39 +5142,39 @@ void QCustomPlot::emitClickSignal(QMouseEvent* event)
 {
     QCPLayerable* clicked = std::exchange(mMouseSignalLayerable, nullptr);
     const QVariant details = mMouseSignalLayerableDetails;
-    if (auto* ap = qobject_cast<QCPPlottable*>(clicked))
-        deliver(ap, [this, ap, i = clickedDataIndex(details), event] {
-            emit plottableClick(ap, i, event);
-        });
-    else if (auto* ax = qobject_cast<QCPAxis*>(clicked))
-        deliver(ax, [this, ax, part = details.value<QCPAxis::SelectablePart>(), event] {
-            emit axisClick(ax, part, event);
-        });
-    else if (auto* ai = qobject_cast<QCPItem*>(clicked))
-        deliver(ai, [this, ai, event] { emit itemClick(ai, event); });
-    else if (auto* lg = qobject_cast<QCPLegend*>(clicked))
-        deliver(lg, [this, lg, event] { emit legendClick(lg, nullptr, event); });
-    else if (auto* li = qobject_cast<QCPLegendItem*>(clicked))
-        deliver(li, [this, li, event] { emit legendClick(li->parentLegend(), li, event); });
+    dispatchClickSignal(clicked, details, event,
+                        {&QCustomPlot::plottableClick, &QCustomPlot::axisClick,
+                         &QCustomPlot::itemClick, &QCustomPlot::legendClick});
 }
 
 void QCustomPlot::emitDoubleClickSignal(QCPLayerable* clicked, const QVariant& details,
                                         QMouseEvent* event)
 {
+    dispatchClickSignal(clicked, details, event,
+                        {&QCustomPlot::plottableDoubleClick, &QCustomPlot::axisDoubleClick,
+                         &QCustomPlot::itemDoubleClick, &QCustomPlot::legendDoubleClick});
+}
+
+// Each signal is delivered only while the clicked object lives.
+void QCustomPlot::dispatchClickSignal(QCPLayerable* clicked, const QVariant& details,
+                                      QMouseEvent* event, const ClickSignals& clickSignals)
+{
     if (auto* ap = qobject_cast<QCPPlottable*>(clicked))
-        deliver(ap, [this, ap, i = clickedDataIndex(details), event] {
-            emit plottableDoubleClick(ap, i, event);
-        });
+        deliver(ap, [this, ap, i = clickedDataIndex(details), event,
+                     signal = clickSignals.plottable] { (this->*signal)(ap, i, event); });
     else if (auto* ax = qobject_cast<QCPAxis*>(clicked))
-        deliver(ax, [this, ax, part = details.value<QCPAxis::SelectablePart>(), event] {
-            emit axisDoubleClick(ax, part, event);
-        });
+        deliver(ax, [this, ax, part = details.value<QCPAxis::SelectablePart>(), event,
+                     signal = clickSignals.axis] { (this->*signal)(ax, part, event); });
     else if (auto* ai = qobject_cast<QCPItem*>(clicked))
-        deliver(ai, [this, ai, event] { emit itemDoubleClick(ai, event); });
+        deliver(ai, [this, ai, event, signal = clickSignals.item] { (this->*signal)(ai, event); });
     else if (auto* lg = qobject_cast<QCPLegend*>(clicked))
-        deliver(lg, [this, lg, event] { emit legendDoubleClick(lg, nullptr, event); });
+        deliver(lg, [this, lg, event, signal = clickSignals.legend] {
+            (this->*signal)(lg, nullptr, event);
+        });
     else if (auto* li = qobject_cast<QCPLegendItem*>(clicked))
-        deliver(li, [this, li, event] { emit legendDoubleClick(li->parentLegend(), li, event); });
+        deliver(li, [this, li, event, signal = clickSignals.legend] {
+            (this->*signal)(li->parentLegend(), li, event);
+        });
 }
 
 // Finishes the selection rect (the action runs from its accepted signal), or the captured drag.

@@ -990,8 +990,18 @@ protected:
     [[nodiscard]] bool touchEvent(QTouchEvent* event);
     void forwardTouchAsMouse(QEvent::Type type, const QEventPoint& point, const QTouchEvent* touch);
     void releaseAsClick(QMouseEvent* event);
+    // The signal each kind of clicked object reports, for a single click or for a double click.
+    struct ClickSignals
+    {
+        void (QCustomPlot::*plottable)(QCPPlottable*, int, QMouseEvent*);
+        void (QCustomPlot::*axis)(QCPAxis*, QCPAxis::SelectablePart, QMouseEvent*);
+        void (QCustomPlot::*item)(QCPItem*, QMouseEvent*);
+        void (QCustomPlot::*legend)(QCPLegend*, QCPLegendItem*, QMouseEvent*);
+    };
     void emitClickSignal(QMouseEvent* event);
     void emitDoubleClickSignal(QCPLayerable* clicked, const QVariant& details, QMouseEvent* event);
+    void dispatchClickSignal(QCPLayerable* clicked, const QVariant& details, QMouseEvent* event,
+                             const ClickSignals& clickSignals);
     [[nodiscard]] bool emitReplotSignal(void (QCustomPlot::*signal)());
     void releaseDrag(QMouseEvent* event);
     void clearGrabOf(const QCPLayerable* layerable);
