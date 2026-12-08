@@ -36,6 +36,11 @@ generated_srcs = run_command(python3, src_list,
 # for files it knows about. A configure_file on the xml makes ninja reconfigure when it changes;
 # without it a newly bound type gets no wrapper until a manual reconfigure.
 configure_file(input: typesystem_xml, output: 'typesystem.xml', copy: true)
+# The generated headers are outputs of the same target: the compiles include them, and without
+# an output edge ninja can compile a wrapper before shiboken rewrites the module header.
+generated_headers = run_command(python3, src_list,
+    '--build-system', 'meson', '--headers',
+    '--bindings', typesystem_xml).stdout().split(';')
 
 modules_arg = '--modules=' + ','.join(qt_modules)
 shiboken_build_flags = run_command(python3, shiboken_helper,

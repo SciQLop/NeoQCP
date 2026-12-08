@@ -11,7 +11,7 @@ neoqcp_src_headers = run_command(python3, '-c',
 
 shiboken_generator_out = custom_target('neoqcp_bindings',
     build_by_default: true,
-    output: generated_srcs,
+    output: generated_srcs + generated_headers,
     input: 'typesystem.xml',
     depend_files: ['bindings.h', 'glue.h', 'glue-buffers.h', 'glue-misuse.h'] + neoqcp_src_headers,
     command: [python3,

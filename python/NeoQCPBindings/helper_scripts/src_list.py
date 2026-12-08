@@ -12,6 +12,8 @@ only_xml = re.compile("( *<.*\n?.*>)")
 parser = argparse.ArgumentParser(description='PySide/shiboken generated file list predictor')
 parser.add_argument('--build-system', default='meson')
 parser.add_argument('--bindings')
+# --headers lists the .h files shiboken writes next to the .cpp files, so meson orders them before the compiles.
+parser.add_argument('--headers', action='store_true')
 args = parser.parse_args()
 
 bindings = args.bindings
@@ -67,8 +69,16 @@ def cmd_qmake():
     sys.stdout.write("\n".join(get_cpp_files_gen()) + "\n")
 
 
+def header_name(cpp_name):
+    if cpp_name.endswith('_module_wrapper.cpp'):
+        return cpp_name[:-len('_module_wrapper.cpp')] + '_python.h'
+    return cpp_name[:-len('.cpp')] + '.h'
+
+
 def cmd_meson():
-    sys.stdout.write(";".join(get_cpp_files_gen(include_package=False)))
+    cpp_files = get_cpp_files_gen(include_package=False)
+    names = [header_name(f) for f in cpp_files] if args.headers else cpp_files
+    sys.stdout.write(";".join(names))
 
 
 cmds = {"cmake": cmd_cmake, "qmake": cmd_qmake, "meson": cmd_meson}
