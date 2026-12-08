@@ -1,5 +1,7 @@
 import importlib.util
 import json
+
+import pytest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "NeoQCPBindings" / "helper_scripts" / "shiboken-gen.py"
@@ -20,11 +22,28 @@ def test_msvc_include_flags_reach_shiboken_in_its_own_spelling():
     assert sys_inc == ["/opt/qt/include"]
 
 
-def test_flags_found_by_exact_target_name(tmp_path):
-    (tmp_path / "meson-info").mkdir()
-    targets = [
-        {"name": "NeoQCPBindings.abi3-helper", "target_sources": [{"parameters": ["-IWRONG"]}]},
-        {"name": "NeoQCPBindings.abi3", "target_sources": [{"parameters": ["-IRIGHT"]}]},
-    ]
-    (tmp_path / "meson-info" / "intro-targets.json").write_text(json.dumps(targets))
-    assert load_shiboken_gen().target_params(str(tmp_path), "NeoQCPBindings.abi3") == ["-IRIGHT"]
+
+def write_targets(tmp_path, targets):
+    (tmp_path / "meson-info").mkdir(exist_ok=True)
+    (tmp_path / "meson-info" / "intro-targets.json").write_text(json.dumps(
+        [{"name": name, "target_sources": [{"parameters": [flag]}]} for name, flag in targets]))
+    return str(tmp_path)
+
+
+# meson names the extension '<name>' on Windows (.pyd) and '<name>.abi3' on Linux and macOS (.abi3.so)
+@pytest.mark.parametrize("target_name", ["NeoQCPBindings", "NeoQCPBindings.abi3"])
+def test_flags_found_for_the_extension_target_on_each_platform(tmp_path, target_name):
+    build_dir = write_targets(tmp_path, [("NeoQCP", "-ILIB"), (target_name, "-IRIGHT")])
+    assert load_shiboken_gen().target_params(build_dir, "NeoQCPBindings") == ["-IRIGHT"]
+
+
+def test_a_prefix_lookalike_target_is_not_taken(tmp_path):
+    build_dir = write_targets(tmp_path, [("NeoQCPBindings.abi3-helper", "-IWRONG"),
+                                         ("NeoQCPBindings.abi3", "-IRIGHT")])
+    assert load_shiboken_gen().target_params(build_dir, "NeoQCPBindings") == ["-IRIGHT"]
+
+
+def test_a_missing_extension_target_names_what_it_looked_for(tmp_path):
+    build_dir = write_targets(tmp_path, [("NeoQCP", "-ILIB"), ("NeoQCPBindings.abi3-helper", "-IWRONG")])
+    with pytest.raises(ValueError, match=r"NeoQCPBindings or NeoQCPBindings\.abi3"):
+        load_shiboken_gen().target_params(build_dir, "NeoQCPBindings")

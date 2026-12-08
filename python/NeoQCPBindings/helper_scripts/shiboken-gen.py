@@ -32,8 +32,12 @@ def include_flags(params):
 def target_params(build_dir, ref_build_target):
     with open(f"{build_dir}/meson-info/intro-targets.json", 'r') as targets_f:
         targets = json.load(targets_f)
-    ref_target = next(t for t in targets if t['name'] == ref_build_target)
-    return ref_target['target_sources'][0]['parameters']
+    # Linux and macOS name the limited-API module '<name>.abi3'; Windows names it '<name>' (.pyd).
+    names = {ref_build_target, f'{ref_build_target}.abi3'}
+    matches = [t for t in targets if t['name'] in names]
+    if not matches:
+        raise ValueError(f"no meson target named {' or '.join(sorted(names))} in intro-targets.json")
+    return matches[0]['target_sources'][0]['parameters']
 
 
 shiboken_constant_args = [

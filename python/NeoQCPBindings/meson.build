@@ -21,6 +21,5 @@ shiboken_generator_out = custom_target('neoqcp_bindings',
               '--shiboken', shiboken.full_path(),
               '--typesystem-paths', shiboken_typesystem,
               '--build-directory', meson.project_build_root(),
-              # meson names a limited-API extension module '<name>.abi3' in intro-targets.json
-              '--ref-build-target', 'NeoQCPBindings.abi3',
+              '--ref-build-target', 'NeoQCPBindings',
               '--output-directory', meson.current_build_dir() / '..'])
