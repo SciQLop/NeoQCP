@@ -160,8 +160,9 @@ void TestShortcutsMpl::histOfNoSamplesIsEmpty()
     {
         bool found = true;
         QVERIFY(!histogram->histogram());
-        histogram->getKeyRange(found);
+        const QCPRange range = histogram->getKeyRange(found);
         QVERIFY(!found);
+        QVERIFY(range == QCPRange());
     }
     QVERIFY(test_misuse::calls.empty());
 }
