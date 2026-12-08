@@ -494,3 +494,21 @@ void TestShortcutsMpl::tracerWithoutOptionsTakesTheItemDefaults()
     QCOMPARE(tracer->style(), QCPItemTracer::tsCrosshair);
     QCOMPARE(tracer->size(), 6.0);
 }
+
+void TestShortcutsMpl::aDeadAxisHandleIsRefusedWithOneReport()
+{
+    QCPAxisRect* rect = mPlot->axisRect();
+    const QCPHandle<QCPAxis> dead = rect->addAxis(QCPAxis::atRight);
+    rect->removeAxis(dead);
+    runDeferredDeletes();
+    const std::vector<double> xs { 0, 1 };
+    const std::vector<double> ys { 1, 2 };
+    test_misuse::Scoped misuse;
+
+    QVERIFY(!rect->line(xs, ys, { .valueAxis = dead }));
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+    test_misuse::calls.clear();
+
+    QVERIFY(!rect->hist(ys, { .valueAxis = dead }));
+    QCOMPARE(test_misuse::calls.size(), std::size_t(1));
+}

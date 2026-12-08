@@ -20,6 +20,7 @@ private slots:
     void errorbarRunsBetweenValueAndErrorBounds();
     void errorbarDrawsTheLineThroughTheValues();
     void errorbarBoundsFormKeepsBoundsAsGiven();
+    void aDeadAxisHandleIsRefusedWithOneReport();
     void errorbarWithMismatchedErrorsIsRefused();
     void histBinsItsSamples();
     void histLeavesNaNOut();

@@ -774,7 +774,7 @@ bool QCPItemPosition::parentChainReachesThis(QCPItemAnchor* parent) const
   during reparenting. If it's set to false, the coordinates are set to (0, 0), i.e. the position
   will be exactly on top of the parent anchor.
 
-  To remove this QCPItemPosition from any parent anchor, set \a parentAnchor to \c nullptr.
+  To remove this QCPItemPosition from any parent anchor, set \a parentAnchor to \c {}.
 
   If the QCPItemPosition previously had no parent and the type is \ref ptPlotCoords, the type is
   set to \ref ptAbsolute, to keep the position in a valid state.

@@ -5176,14 +5176,6 @@ void QCustomPlot::draw(QCPPainter* painter)
     */
 }
 
-/*! \internal
-
-  Performs the layout update steps defined by \ref QCPLayoutElement::UpdatePhase, by calling \ref
-  QCPLayoutElement::updateLayout on the main plot layout.
-
-  Here, the layout elements calculate their positions and margins, and prepare for the following
-  draw call.
-*/
 QCustomPlot::ExportViewport::ExportViewport(QCustomPlot* plot, int width, int height)
     : mPlot(plot)
 {
@@ -5206,6 +5198,14 @@ void QCustomPlot::restoreViewportAfterExport(const QRect& screenViewport)
     updateLayout();
 }
 
+/*! \internal
+
+  Performs the layout update steps defined by \ref QCPLayoutElement::UpdatePhase, by calling \ref
+  QCPLayoutElement::updateLayout on the main plot layout.
+
+  Here, the layout elements calculate their positions and margins, and prepare for the following
+  draw call.
+*/
 void QCustomPlot::updateLayout()
 {
     PROFILE_HERE_N("QCustomPlot::updateLayout");

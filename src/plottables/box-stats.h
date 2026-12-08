@@ -56,7 +56,7 @@ inline std::optional<BoxStats> boxStats(std::vector<double> samples)
     stats.lowerQuartile = lowerQuartile;
     stats.median = quantileOfSorted(samples, 0.5);
     stats.upperQuartile = upperQuartile;
-    // The fences are finite, so a whisker always exists; the fallbacks keep a broken fence from
+    // The fences can be infinite with extreme samples; the fallbacks keep a broken fence from
     // reading past the samples.
     const auto first = std::ranges::find_if(samples, [lowFence](double v) { return v >= lowFence; });
     const auto descending = std::views::reverse(samples);
