@@ -8,6 +8,7 @@ set(NEOQCP_SOURCES
     src/signal-delivery.cpp
     src/retire.cpp
     src/core.cpp
+    src/core-rhi.cpp
     src/layer.cpp
     src/spatial-index.cpp
     src/coords.cpp
