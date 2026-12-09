@@ -3,11 +3,16 @@ statistical box from explicit quartiles, the 2-D histogram, the polar area and i
 element of a layout."""
 
 import numpy as np
-from PySide6.QtCore import QPointF
+import pytest
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QColor, QPen
 
-from NeoQCP import (QCPHistogram2D, QCPItemBracket, QCPItemCurve, QCPItemLine, QCPItemPixmap, QCPItemRect,
+from NeoQCP import (QCPColorMap2, QCPColorScale, QCPHistogram2D, QCPItemBracket, QCPItemCurve, QCPItemLine, QCPItemPixmap, QCPItemRect,
                     QCPItemRichText, QCPItemRSpan, QCPItemText, QCPItemZoomIndicator, QCPLayoutGrid, QCPPolarArea,
                     QCPPolarGraph, QCPRange, QCPStatisticalBox, QCPTextElement, QCustomPlot)
+from NeoQCP import MisuseWarning
+
+RED = QColor(200, 0, 0)
 
 
 def test_add_line_returns_a_line_item_with_settable_ends(qapp):
@@ -31,21 +36,47 @@ def test_add_text_returns_a_text_item_that_holds_its_text(qapp):
     assert text.text() == "ax1"
 
 
-def test_add_curve_bracket_rich_text_and_rspan_return_their_items(qapp):
-    plot = QCustomPlot()
-    assert isinstance(plot.addCurve(), QCPItemCurve)
-    assert isinstance(plot.addBracket(), QCPItemBracket)
-    rich = plot.addRichText()
+def test_add_curve_takes_a_pen(qapp):
+    curve = QCustomPlot().addCurve()
+    assert isinstance(curve, QCPItemCurve)
+    curve.setPen(QPen(RED))
+    assert curve.pen().color() == RED
+
+
+def test_add_bracket_takes_a_length(qapp):
+    bracket = QCustomPlot().addBracket()
+    assert isinstance(bracket, QCPItemBracket)
+    bracket.setLength(33.0)
+    assert bracket.length() == 33.0
+
+
+def test_add_rich_text_holds_its_text(qapp):
+    rich = QCustomPlot().addRichText()
     assert isinstance(rich, QCPItemRichText)
     rich.setText("<b>bold</b>")
     assert rich.text() == "<b>bold</b>"
-    assert isinstance(plot.addRSpan(), QCPItemRSpan)
 
 
-def test_add_pixmap_and_zoom_indicator_return_their_items(qapp):
-    plot = QCustomPlot()
-    assert isinstance(plot.addPixmap(), QCPItemPixmap)
-    assert isinstance(plot.addZoomIndicator(), QCPItemZoomIndicator)
+def test_add_rspan_takes_a_value_range(qapp):
+    span = QCustomPlot().addRSpan()
+    assert isinstance(span, QCPItemRSpan)
+    span.setValueRange(QCPRange(2.0, 6.0))
+    assert (span.valueRange().lower, span.valueRange().upper) == (2.0, 6.0)
+
+
+def test_add_pixmap_takes_the_scaled_flag(qapp):
+    pixmap = QCustomPlot().addPixmap()
+    assert isinstance(pixmap, QCPItemPixmap)
+    assert pixmap.scaled() is False
+    pixmap.setScaled(True)
+    assert pixmap.scaled() is True
+
+
+def test_add_zoom_indicator_takes_a_pen(qapp):
+    indicator = QCustomPlot().addZoomIndicator()
+    assert isinstance(indicator, QCPItemZoomIndicator)
+    indicator.setPen(QPen(RED))
+    assert indicator.pen().color() == RED
 
 
 def test_statistical_box_takes_explicit_quartiles(qapp):
@@ -61,6 +92,7 @@ def test_histogram2d_bins_points_and_takes_a_data_range(qapp):
     x = np.linspace(0.0, 1.0, 100)
     hist = rect.histogram2D(x, x * 2.0, keyBins=10, valueBins=5)
     assert isinstance(hist, QCPHistogram2D)
+    assert (hist.keyBins(), hist.valueBins()) == (10, 5)
     hist.setDataRange(QCPRange(0.0, 7.0))
     assert hist.dataRange().upper == 7.0
 
@@ -91,21 +123,20 @@ def test_text_element_is_a_layout_row_with_its_text(qapp):
     assert isinstance(layout, QCPLayoutGrid)
 
 
-def test_statistical_box_and_polar_graph_take_a_pen_and_a_brush(qapp):
-    from PySide6.QtCore import Qt
-    from PySide6.QtGui import QColor
-
+def test_statistical_box_takes_a_pen_and_a_brush(qapp):
     box = QCustomPlot().axisRect().statisticalBox()
     box.setBrush(QColor(31, 119, 180, 70))
-    box.setPen(Qt.NoPen)
-    plot = QCustomPlot()
-    plot.plotLayout().clear()
-    area = QCPPolarArea(plot)
-    plot.plotLayout().addElement(0, 0, area)
-    graph = area.polarGraph([0.0, 90.0], [1.0, 2.0])
-    graph.setBrush(QColor(200, 0, 0))
+    box.setPen(QPen(RED))
+    assert box.brush().color() == QColor(31, 119, 180, 70)
+    assert box.pen().color() == RED
+
+
+def test_polar_graph_takes_a_pen_and_a_brush(qapp):
+    graph = polar_area_of(QCustomPlot()).polarGraph([0.0, 90.0], [1.0, 2.0])
+    graph.setBrush(RED)
     graph.setPen(Qt.NoPen)
-    assert graph.dataCount() == 2
+    assert graph.brush().color() == RED
+    assert graph.pen().style() == Qt.NoPen
 
 
 def test_item_position_takes_an_axis_rect_and_a_placement(qapp):
@@ -115,3 +146,131 @@ def test_item_position_takes_an_axis_rect_and_a_placement(qapp):
     line.start.setType(4)  # QCPItemPosition::ptAxisRectAbsolute
     line.start.setCoords(QPointF(3.0, 4.0))
     assert line.start.coords() == QPointF(3.0, 4.0)
+
+
+def polar_area_of(plot):
+    plot.plotLayout().clear()
+    area = QCPPolarArea(plot)
+    plot.plotLayout().addElement(0, 0, area)
+    return area
+
+
+def histogram_of(x, y, **bins):
+    return QCustomPlot().axisRect().histogram2D(x, y, **bins)
+
+
+def polar_graph_of(x, y):
+    return polar_area_of(QCustomPlot()).polarGraph(x, y)
+
+
+def box_outliers(outliers):
+    box = QCustomPlot().axisRect().statisticalBox()
+    box.addData(1.0, 0.0, 1.0, 2.0, 3.0, 4.0, outliers)
+    return box
+
+
+PAIR_CREATORS = [histogram_of, polar_graph_of]
+
+
+@pytest.mark.parametrize("make", PAIR_CREATORS)
+def test_unequal_lengths_are_a_value_error(qapp, make):
+    with pytest.raises(ValueError, match="equal length"):
+        make([0.0, 1.0], [0.0])
+
+
+@pytest.mark.parametrize("make", PAIR_CREATORS)
+@pytest.mark.parametrize("bad", [b"abc", "ab", ["a", "b"], np.array([True, False]), np.array([1 + 1j, 2j])])
+def test_non_numeric_arrays_are_a_type_error_whichever_argument_is_bad(qapp, make, bad):
+    good = [0.0, 1.0]
+    with pytest.raises(TypeError):
+        make(bad, good)
+    with pytest.raises(TypeError):
+        make(good, bad)
+
+
+@pytest.mark.parametrize("make", PAIR_CREATORS)
+def test_a_matrix_is_a_value_error(qapp, make):
+    with pytest.raises(ValueError, match="1-dimensional"):
+        make(np.ones((2, 2)), np.ones((2, 2)))
+
+
+def test_empty_arrays_make_an_empty_histogram_and_polar_graph(qapp):
+    assert isinstance(histogram_of([], []), QCPHistogram2D)
+    assert polar_graph_of([], []).dataCount() == 0
+
+
+def test_polar_graph_with_non_finite_numbers_draws_quietly(qapp, recwarn):
+    plot = QCustomPlot()
+    graph = polar_area_of(plot).polarGraph([0.0, np.nan, 90.0, np.inf], [1.0, 2.0, np.nan, 4.0])
+    assert graph.dataCount() == 4
+    plot.resize(200, 200)
+    plot.replot()
+    assert [w for w in recwarn if issubclass(w.category, MisuseWarning)] == []
+
+
+def test_histogram_with_non_finite_points_draws_quietly(qapp, recwarn):
+    plot = QCustomPlot()
+    plot.axisRect().histogram2D([0.0, np.nan, 1.0, np.inf], [0.0, 1.0, np.inf, 0.5])
+    plot.resize(200, 200)
+    plot.replot()
+    assert [w for w in recwarn if issubclass(w.category, MisuseWarning)] == []
+
+
+@pytest.mark.parametrize("bad, error", [(b"abc", TypeError), (["a"], TypeError), (np.array([True]), TypeError),
+                                        (np.ones((2, 2)), ValueError)])
+def test_box_outliers_refuse_what_is_not_a_list_of_numbers(qapp, bad, error):
+    with pytest.raises(error):
+        box_outliers(bad)
+
+
+def test_box_outliers_may_be_empty_or_non_finite(qapp):
+    assert box_outliers([]).dataCount() == 1
+    assert box_outliers(np.array([np.nan, 5.0])).dataCount() == 1
+
+
+@pytest.mark.parametrize("keyBins, valueBins", [(0, 4), (4, 0), (-3, 4)])
+def test_histogram_without_a_bin_is_a_misuse_warning_and_keeps_the_default_bins(qapp, keyBins, valueBins):
+    with pytest.warns(MisuseWarning, match="at least one bin"):
+        hist = histogram_of([0.0, 1.0], [0.0, 1.0], keyBins=keyBins, valueBins=valueBins)
+    assert (hist.keyBins(), hist.valueBins()) == (100, 100)
+
+
+def test_plot_polar_area_takes_the_cell_it_names(qapp):
+    plot = QCustomPlot()
+    plot.plotLayout().clear()
+    area = plot.polarArea()
+    assert isinstance(area, QCPPolarArea)
+    assert plot.plotLayout().element(0, 0) is area
+    area.angularAxis().setRange(0.0, 360.0)
+    assert area.polarGraph([0.0, 90.0], [1.0, 2.0]).dataCount() == 2
+
+
+def test_plot_polar_area_in_a_taken_cell_is_a_misuse_and_none(qapp):
+    plot = QCustomPlot()
+    with pytest.warns(MisuseWarning, match="taken"):
+        assert plot.polarArea() is None
+
+
+def test_plot_color_scale_takes_the_cell_it_names_and_a_map_joins_it(qapp):
+    plot = QCustomPlot()
+    scale = plot.colorScale(0, 1)
+    assert isinstance(scale, QCPColorScale)
+    assert plot.plotLayout().element(0, 1) is scale
+    colour_map = plot.axisRect().contourMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0])
+    colour_map.setColorScale(scale)
+    assert colour_map.namedColorScale() is scale
+
+
+def test_contour_map_has_no_colour_scale_and_takes_contour_levels(qapp):
+    colour_map = QCustomPlot().axisRect().contourMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0],
+                                                     dataRange=QCPRange(0.0, 5.0), name="z")
+    assert isinstance(colour_map, QCPColorMap2)
+    assert colour_map.namedColorScale() is None
+    assert colour_map.dataRange().upper == 5.0
+    colour_map.setContourLevels([1.5, 2.5])
+    assert list(colour_map.contourLevels()) == [1.5, 2.5]
+
+
+def test_contour_map_refuses_a_grid_that_does_not_match_its_axes(qapp):
+    with pytest.raises(ValueError):
+        QCustomPlot().axisRect().contourMap([0.0, 1.0, 2.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0])

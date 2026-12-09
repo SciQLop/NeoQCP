@@ -207,6 +207,9 @@ inline std::optional<NeoqcpColumn> copiedColumn(PyObject* object, const char* na
 // once otherwise. Errors are set and nullopt returned.
 inline std::optional<NeoqcpColumn> neoqcpColumn(PyObject* object, const char* name)
 {
+    // A creator reads all its arrays before it tests them: a later read must keep the first one's error.
+    if (PyErr_Occurred())
+        return std::nullopt;
     if (refusesNonNumbers(object, name))
         return std::nullopt;
     const auto buffer = acquireBuffer(object);

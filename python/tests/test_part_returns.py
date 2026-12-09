@@ -89,6 +89,7 @@ def legend_row(e):
     e.plot.legend().addItem(e.graph)
     return e.plot.legend().item(0)
 
+
 def polar_graph_then_layerables(e):
     area = polar_area(e)
     area.polarGraph([0.0, 1.0], [1.0, 2.0])
@@ -186,6 +187,14 @@ COVERED = {
     "radialAxis": (lambda e: polar_area(e).radialAxis(), B.QCPPolarAxisRadial),
     "polarArea": (lambda e: polar_area(e).angularAxis().polarArea(), B.QCPPolarArea),
     "ownedLayerables": (lambda e: polar_graph_then_layerables(e), B.QCPLayerable),
+    "contourMap": (lambda e: e.rect.contourMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0]), B.QCPColorMap2),
+}
+
+# Creators whose name another covered method shares (polarArea is also the angular axis's area, colorScale also the
+# rect's): the walk sees the name once, so the plot-level ones are called here.
+SAME_NAME_CREATORS = {
+    "QCustomPlot.polarArea": (lambda e: e.plot.polarArea(1, 0), B.QCPPolarArea),
+    "QCustomPlot.colorScale": (lambda e: e.plot.colorScale(1, 0), B.QCPColorScale),
 }
 
 
@@ -196,9 +205,9 @@ def test_every_part_returning_method_is_covered():
         sorted(found - set(COVERED)), sorted(set(COVERED) - found - {"layerableAt"}))
 
 
-@pytest.mark.parametrize("name", sorted(COVERED))
+@pytest.mark.parametrize("name", sorted(COVERED | SAME_NAME_CREATORS))
 def test_part_return_is_owned_and_invalid_once_its_plot_is_freed(qapp, name):
-    call, expected = COVERED[name]
+    call, expected = (COVERED | SAME_NAME_CREATORS)[name]
     env = make_env()
     plot_ref = weakref.ref(env.plot)
     value = call(env)

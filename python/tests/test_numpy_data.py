@@ -55,6 +55,13 @@ def test_refused_inputs(qapp, bad, error):
         plot.axisRect().line(np.arange(2.0), bad)
 
 
+@pytest.mark.parametrize("call", [lambda rect, bad: rect.curve(bad, [0.0], [0.0]),
+                                  lambda rect, bad: rect.errorbar(bad, [0.0], [0.0])])
+def test_a_bad_first_array_keeps_its_own_error(qapp, call):
+    with pytest.raises(TypeError, match="must be numbers"):
+        call(NeoQCP.QCustomPlot().axisRect(), b"abc")
+
+
 def test_unsorted_keys_are_sorted_as_before(qapp):
     plot = NeoQCP.QCustomPlot()
     graph = plot.axisRect().line(np.array([2.0, 0.0, 1.0]), np.array([20.0, 0.0, 10.0]))

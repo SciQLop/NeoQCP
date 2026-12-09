@@ -1087,6 +1087,20 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPBarsGroup_IDX]), group, self);
             </inject-code>
         </add-function>
+        <!-- The layout-part creators: add<T>(row, column) puts the new part in that cell of the plot layout. A taken
+             cell is one misuse and None. -->
+        <add-function signature="polarArea(int@row@ = 0, int@column@ = 0)" return-type="QCPPolarArea*">
+            <inject-code class="target" position="beginning">
+                QCPPolarArea* area = %CPPSELF->add&lt;QCPPolarArea&gt;(%1, %2).get();
+                %PYARG_0 = createdPartToPython(area, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="colorScale(int@row@ = 0, int@column@ = 0)" return-type="QCPColorScale*">
+            <inject-code class="target" position="beginning">
+                QCPColorScale* scale = %CPPSELF->add&lt;QCPColorScale&gt;(%1, %2).get();
+                %PYARG_0 = createdPartToPython(scale, self);
+            </inject-code>
+        </add-function>
         <modify-function signature="ownedTheme()" remove="all"/>
         <add-function signature="ownedTheme()" return-type="QCPTheme*">
             <inject-code class="target" position="beginning">
@@ -1360,6 +1374,25 @@
                 if (%7)
                     options.dataRange = *%7;
                 options.name = %8;
+                QCPColorMap2* result = colorMapInPlace(*%CPPSELF, %1, %2, %3, options);
+                if (!result &amp;&amp; PyErr_Occurred())
+                    return nullptr;
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPColorMap2_IDX]), result, self);
+            </inject-code>
+        </add-function>
+        <!-- contourMap(): a colour map that joins no colour scale, for contour lines alone (C++: add<QCPColorMap2>(), then
+             setColorScale(nullptr)). Its contours are set on the returned map. -->
+        <add-function signature="contourMap(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@gradient@ = nullptr, QCPRange*@dataRange@ = nullptr, QString@name@ = QString())" return-type="QCPColorMap2*">
+            <inject-code class="target" position="beginning">
+                QCPColorMapOptions options;
+                QCPColorGradient gradient(QCPColorGradient::gpViridis);
+                if (isGiven(%4) &amp;&amp; !gradientArgument(%4, gradient))
+                    return nullptr;
+                options.gradient = gradient;
+                options.colorBar = false;
+                if (%5)
+                    options.dataRange = *%5;
+                options.name = %6;
                 QCPColorMap2* result = colorMapInPlace(*%CPPSELF, %1, %2, %3, options);
                 if (!result &amp;&amp; PyErr_Occurred())
                     return nullptr;
@@ -1792,6 +1825,12 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
         <!-- The pen and brush of the whole graph: QCPPlottable1D's setters are not visible to shiboken. None keeps them. -->
+        <add-function signature="pen()const" return-type="QPen">
+            <inject-code class="target" position="beginning">const QPen pen = %CPPSELF->pen(); %PYARG_0 = %CONVERTTOPYTHON[QPen](pen);</inject-code>
+        </add-function>
+        <add-function signature="brush()const" return-type="QBrush">
+            <inject-code class="target" position="beginning">const QBrush brush = %CPPSELF->brush(); %PYARG_0 = %CONVERTTOPYTHON[QBrush](brush);</inject-code>
+        </add-function>
         <add-function signature="setPen(PyObject@pen@)" return-type="void">
             <inject-code class="target" position="beginning">
                 std::optional&lt;QPen&gt; pen;
@@ -1986,6 +2025,12 @@
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
         <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
         <!-- The pen and brush of the whole graph: QCPPlottable1D's setters are not visible to shiboken. None keeps them. -->
+        <add-function signature="pen()const" return-type="QPen">
+            <inject-code class="target" position="beginning">const QPen pen = %CPPSELF->pen(); %PYARG_0 = %CONVERTTOPYTHON[QPen](pen);</inject-code>
+        </add-function>
+        <add-function signature="brush()const" return-type="QBrush">
+            <inject-code class="target" position="beginning">const QBrush brush = %CPPSELF->brush(); %PYARG_0 = %CONVERTTOPYTHON[QBrush](brush);</inject-code>
+        </add-function>
         <add-function signature="setPen(PyObject@pen@)" return-type="void">
             <inject-code class="target" position="beginning">
                 std::optional&lt;QPen&gt; pen;
