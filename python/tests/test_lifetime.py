@@ -373,6 +373,31 @@ def test_a_slot_that_sends_the_same_key_event_again_leaves_the_override_its_even
     assert inside_override == [int(Qt.Key_A)] * 2
 
 
+def test_a_slot_that_sends_another_key_event_then_the_first_again_leaves_both_overrides_their_events(qapp):
+    seen = []
+
+    class Plot(NeoQCP.QCustomPlot):
+        def keyPressEvent(self, event):
+            super().keyPressEvent(event)
+            seen.append(event.key())
+
+    plot = Plot()
+    plot.resize(200, 150)
+    plot.show()
+    other = QKeyEvent(QEvent.KeyPress, Qt.Key_B, Qt.NoModifier)
+    sending = []
+
+    def send_b_then_a_again(kept):
+        if not sending:
+            sending.append(True)
+            QApplication.sendEvent(plot, other)
+            QApplication.sendEvent(plot, kept)
+
+    plot.keyPress.connect(send_b_then_a_again)
+    QTest.keyClick(plot, Qt.Key_A)
+    assert seen == [int(Qt.Key_B), int(Qt.Key_A), int(Qt.Key_A)]    # the slots run inside super(), so A reads its event last
+
+
 LEFT, NO_MODIFIER = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
 
 
@@ -472,47 +497,60 @@ def test_a_subclass_reads_its_mouse_press_after_super_and_a_kept_one_dies(qapp):
     assert_every_kept_event_is_dead(kept, 1)
 
 
-# The last holder of a numpy column may be a worker thread, while the main thread deletes the plot whose
-# graph viewed the column. The guard takes the GIL to release the buffer, so a deadlock between a spinning
-# worker and each delete path would show here as a timeout. The worker counts its turns: a delete that kept
-# the GIL for good would stop the count.
-_DELETE_WHILE_A_WORKER_HOLDS_THE_COLUMN = """
+# The last holder of a numpy column can be a pipeline job on a QThreadPool thread: it holds the data source, so
+# its buffer guard, and the guard takes the GIL to release the buffer. Each round shows a plot with a big
+# numpy-viewed line, starts its resampling by a replot, and deletes the plot while the job may still run. A
+# daemon thread spins in Python all the time, so the guard has to win the GIL from it. A deadlock shows as the
+# subprocess timeout, a crash as the return code. The spin count must keep advancing after each delete.
+_DELETE_WHILE_A_JOB_HOLDS_THE_COLUMN = """
 import sys, threading, time
 sys.path.insert(0, {package_parent!r})
 from PySide6.QtWidgets import QApplication
 app = QApplication([])
 import numpy as np, shiboken6, NeoQCP
-plot = NeoQCP.QCustomPlot()
-holder = [np.arange(100000, dtype=float), np.arange(100000, dtype=float)]
-plot.axisRect().line(holder[0], holder[1])
 turns = [0]
-stop = threading.Event()
-def worker():
-    columns = list(holder)
-    del holder[:]
-    while not stop.is_set():
+started = threading.Event()
+def spin():
+    started.set()
+    while True:
         turns[0] += 1
-    columns.clear()
-threading.Thread(target=worker).start()
-time.sleep(0.2)
+threading.Thread(target=spin, daemon=True).start()
+started.wait()
+def make_plot():
+    plot = NeoQCP.QCustomPlot()
+    plot.resize(300, 200)
+    plot.show()
+    x = np.arange(2_000_000, dtype=float)
+    plot.axisRect().line(x, np.sin(x * 1e-3))
+    plot.axisRect().xAxis().setRange(0, 2_000_000)
+    plot.replot()
+    return plot
+def advances(before):
+    deadline = time.monotonic() + 20
+    while turns[0] == before and time.monotonic() < deadline:
+        pass
+    assert turns[0] > before, "the spinning thread stopped after the delete"
 mode = {mode!r}
-if mode == "shiboken_delete":
-    shiboken6.delete(plot)
-elif mode == "del":
-    del plot
-before = turns[0]
-time.sleep(0.2)
-assert turns[0] > before, "the worker stopped turning after the delete"
-stop.set()
+for _ in range(12):
+    plot = make_plot()
+    before = turns[0]
+    if mode == "shiboken_delete":
+        shiboken6.delete(plot)
+    elif mode == "del":
+        del plot
+    else:
+        break
+    advances(before)
+    app.processEvents()
 print("ok")
 """
 
 
 @pytest.mark.parametrize("mode", ["shiboken_delete", "del", "interpreter_teardown"])
-def test_a_worker_holding_the_column_does_not_deadlock_the_plot_delete(mode):
+def test_a_pipeline_job_holding_the_column_does_not_deadlock_the_plot_delete(mode):
     package_parent = os.path.dirname(os.path.dirname(NeoQCP.__file__))
-    script = textwrap.dedent(_DELETE_WHILE_A_WORKER_HOLDS_THE_COLUMN).format(package_parent=package_parent, mode=mode)
-    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=60)
+    script = textwrap.dedent(_DELETE_WHILE_A_JOB_HOLDS_THE_COLUMN).format(package_parent=package_parent, mode=mode)
+    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=90)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "ok"
     assert "Fatal Python error" not in result.stderr

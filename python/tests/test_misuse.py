@@ -4,6 +4,7 @@ Each test is one program of the user test's misuse set (r3_*), with the outcome 
 a RuntimeError, or nothing."""
 
 import contextlib
+import ctypes
 import os
 import subprocess
 import sys
@@ -132,6 +133,25 @@ def test_misuse_in_an_event_loop_slot_is_unraisable_and_later_slots_run(qapp):
     assert [type(error) for error in reports] == [MisuseWarning, MisuseWarning]
     assert len(ran) == 1
     assert NeoQCP.QCustomPlot().axisRect().line([0, 1], [0, 1]) is not None
+
+
+def test_a_report_made_through_the_exported_function_is_a_warning(qapp):
+    # The C++ entry the library's checks call, reached through ctypes. It cannot be reached with another error
+    # set: ctypes raises a pending error as soon as a PyDLL call returns, so no ctypes program can keep one
+    # set across two calls. The pending-error path of warnMisuse (take the error, report, put it back) is
+    # therefore kept as defensive code and is covered only by this ordinary report and its re-raise below.
+    module = ctypes.PyDLL(os.path.join(os.path.dirname(NeoQCP.__file__), "NeoQCPBindings.abi3.so"))
+    report = module._ZN3qcp12reportMisuseEPKcS1_
+    report.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+    report.restype = None
+    message = _catch(lambda: report(b"here", b"something misused"))
+    assert isinstance(message, MisuseWarning)
+    assert "here: something misused" in str(message)
+    with pytest.raises(KeyError):
+        try:
+            raise KeyError("original")
+        finally:
+            _catch(lambda: report(b"here", b"while raising"))
 
 
 def test_daemon_thread_misusing_during_exit_does_not_hang_the_interpreter():
