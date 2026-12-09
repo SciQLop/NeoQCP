@@ -62,7 +62,8 @@ cannot, or a key is not finite or the keys are not sorted, the graph copies all 
 strided arrays, big-endian arrays and other formats are copied the same way.
 
 For `colorMap` and `QCPColorMap2.setData`, the `z` grid is read in place when it is a C-order 2-D array of those
-types, and copied once otherwise (Fortran order, transposed, strided, big-endian).
+types and `x` and `y` are finite and sorted. Otherwise it is copied once (Fortran order, transposed, strided,
+big-endian, or an axis that is unsorted or has a non-finite entry).
 
 A view keeps the array alive for as long as the plot's data source needs it, so you may drop your reference.
 
@@ -101,7 +102,8 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
   Python frame to raise into (a call from C++ with no Python code running), it goes to `sys.unraisablehook`
   instead, and the program goes on.
 - Calls from a thread other than the GUI thread are refused as misuse for `replot`, the shortcuts, `QCPGraph`'s
-  `setData` and `addData`, and the colour-map data setters.
+  `setData` and `addData`, `QCPColorMap2.setData` and `rect.colorMap()`. The classic `QCPColorMap`'s
+  `data().setCell` is not guarded.
   Use a Qt signal to hand the work to the GUI thread.
 - A part that was removed, or whose plot was deleted, raises `RuntimeError` when you use it. Hold the plot, not only
   its parts, when you need them later.
