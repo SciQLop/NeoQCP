@@ -554,3 +554,33 @@ def test_a_pipeline_job_holding_the_column_does_not_deadlock_the_plot_delete(mod
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "ok"
     assert "Fatal Python error" not in result.stderr
+
+
+def test_an_override_that_keeps_its_input_event_cannot_read_it_afterwards(qapp):
+    kept = []
+
+    class Plot(NeoQCP.QCustomPlot):
+        def mouseMoveEvent(self, event):
+            kept.append(event)
+            super().mouseMoveEvent(event)
+
+        def wheelEvent(self, event):
+            kept.append(event)
+            super().wheelEvent(event)
+
+        def keyPressEvent(self, event):
+            kept.append(event)
+            super().keyPressEvent(event)
+
+    plot, pixel = shown_plot_with_a_line(Plot)
+    QTest.mouseMove(plot, pixel)
+    QApplication.postEvent(plot, wheel_at(plot, pixel))
+    QApplication.processEvents()
+    QTest.keyClick(plot, Qt.Key_A)
+    assert len(kept) >= 3
+    for event in kept:
+        with pytest.raises(RuntimeError):
+            event.accept()
+            event.isAccepted()
+
+
