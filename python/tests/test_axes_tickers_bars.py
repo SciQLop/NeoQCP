@@ -14,6 +14,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtTest import QTest
 
 import NeoQCP
+from NeoQCP import NeoQCPBindings as B
 
 
 def graph_on(rect):
@@ -164,6 +165,8 @@ def test_linked_plot_survives_interpreter_exit(tmp_path):
         "follower = rect.axis(NeoQCP.QCPAxis.atRight)\n"
         "follower.linkTo(source, lambda c: 2.0 * c, lambda f: f / 2.0)\n"
         "source.setRange(NeoQCP.QCPRange(0, 10))\n"
+        "import numpy as np\n"
+        "graph = rect.line(np.linspace(0.0, 1.0, 5), np.linspace(0.0, 1.0, 5))\n"
     )
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
     result = subprocess.run([sys.executable, str(script)], env=env, timeout=60, capture_output=True)
@@ -177,6 +180,22 @@ def test_axis_of_another_plot_given_to_a_handle_setter_warns_and_does_not_crash(
     with pytest.warns(NeoQCP.MisuseWarning):
         graph.setValueAxis(other_axis)
     assert graph.valueAxis() is not other_axis
+
+
+def test_refused_relink_keeps_the_working_link(qapp):
+    plot = NeoQCP.QCustomPlot()
+    rect = plot.axisRect()
+    source = rect.axis(NeoQCP.QCPAxis.atLeft)
+    follower = rect.axis(NeoQCP.QCPAxis.atRight)
+    follower.linkTo(source, lambda c: 2.0 * c, lambda f: f / 2.0)
+    with pytest.warns(NeoQCP.MisuseWarning):
+        follower.linkTo(follower, lambda c: 100.0 * c, lambda f: f)
+    source.setRange(NeoQCP.QCPRange(0, 10))
+    assert follower.range().upper == pytest.approx(20.0)
+
+
+def test_interpreter_is_not_stopping_during_a_normal_run(qapp):
+    assert not B.interpreterIsStopping()
 
 
 def test_callable_that_raises_is_reported_not_fatal(qapp, monkeypatch):

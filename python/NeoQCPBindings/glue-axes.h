@@ -114,10 +114,10 @@ inline QCPAxisFunction axisFunctionOf(PyObject* callable, const std::weak_ptr<in
     if (!callable || callable == Py_None)
         return nullptr;
     return [callable, alive](double value) -> double {
+        Shiboken::GilState gil;
         const double nan = std::numeric_limits<double>::quiet_NaN();
         if (alive.expired())
             return nan;
-        Shiboken::GilState gil;
         PyObject* result = PyObject_CallFunction(callable, "d", value);
         if (!result) {
             PyErr_WriteUnraisable(callable);
@@ -133,9 +133,28 @@ inline QCPAxisFunction axisFunctionOf(PyObject* callable, const std::weak_ptr<in
     };
 }
 
-// Links \a follower to \a source through the two Python callables (None is the identity). The callables and
-// the token live on the plot's wrapper, which gc can traverse, so a callable that closes over its plot does
-// not keep the plot alive. False with the error set when a callable is not callable or the axis has no plot.
+// Keeps a link's token and callables on the plot's wrapper, which gc can traverse. The token goes in first: the
+// wrapper releases what it keeps in the order it was kept (a dict), so the token expires before any callable goes.
+// False with the error set when the capsule cannot be made.
+inline bool keepLinkOnPlot(PyObject* plot, const QCPAxisBase* follower, PyObject* forward, PyObject* inverse,
+                           const std::shared_ptr<int>& token)
+{
+    PyObject* capsule = PyCapsule_New(new std::shared_ptr<int>(token), kLinkTokenName, deleteLinkToken);
+    if (!capsule)
+        return false;
+    const std::string key = linkKey(follower);
+    auto* owner = reinterpret_cast<SbkObject*>(plot);
+    Shiboken::Object::keepReference(owner, (key + "token").c_str(), capsule);
+    Py_DECREF(capsule);
+    Shiboken::Object::keepReference(owner, (key + "forward").c_str(), forward);
+    Shiboken::Object::keepReference(owner, (key + "inverse").c_str(), inverse);
+    return true;
+}
+
+// Links \a follower to \a source through the two Python callables (None is the identity). The C++ link is
+// made first; the callables and the token are kept on the plot's wrapper only if C++ accepted the link. A refused
+// re-link leaves the working link and its callables untouched. False with the error set when a callable is not
+// callable or the axis has no plot.
 inline bool linkAxisTo(QCPAxisBase* follower, QCPAxis* source, PyObject* forward, PyObject* inverse)
 {
     if (!isLinkFunction(forward) || !isLinkFunction(inverse))
@@ -146,24 +165,16 @@ inline bool linkAxisTo(QCPAxisBase* follower, QCPAxis* source, PyObject* forward
         return false;
     }
     PyObject* plot = partPointerToPython<QCustomPlot>(parent);
-    auto* owned = new std::shared_ptr<int>(std::make_shared<int>(0));
-    PyObject* token = PyCapsule_New(owned, kLinkTokenName, deleteLinkToken);
-    if (!plot || !token) {
-        delete owned;
-        Py_XDECREF(token);
-        Py_XDECREF(plot);
+    if (!plot)
         return false;
-    }
-    const std::string key = linkKey(follower);
-    auto* owner = reinterpret_cast<SbkObject*>(plot);
-    Shiboken::Object::keepReference(owner, (key + "forward").c_str(), forward);
-    Shiboken::Object::keepReference(owner, (key + "inverse").c_str(), inverse);
-    Shiboken::Object::keepReference(owner, (key + "token").c_str(), token);
-    Py_DECREF(token);
-    Py_DECREF(plot);
-    const std::weak_ptr<int> alive = *owned;
+    const auto token = std::make_shared<int>(0);
+    const std::weak_ptr<int> alive = token;
+    const auto previous = follower->link();
     follower->linkTo(QCPHandle<QCPAxisBase>(source), axisFunctionOf(forward, alive), axisFunctionOf(inverse, alive));
-    return true;
+    const bool accepted = follower->link() != previous;
+    const bool kept = !accepted || keepLinkOnPlot(plot, follower, forward, inverse, token);
+    Py_DECREF(plot);
+    return kept;
 }
 
 #endif

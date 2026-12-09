@@ -6,19 +6,23 @@
 
 #include <shiboken.h>
 #include <QObject>
+#include <atomic>
 #include <unordered_set>
 
-// True once the interpreter is shutting down. Taking the GIL then can hang, so cleanup that would need it
-// is skipped: the objects are left for the process to end.
-// simplify: Py_IsFinalizing is declared only from the 3.13 limited API on, and this module builds against
-// 3.12, so the check is only the initialized test here. Add the finalizing test when the floor reaches 3.13.
+// Set by stopPythonWork, which the package registers with atexit. atexit runs before finalization starts,
+// so from then on no cleanup takes the GIL. Py_IsFinalizing is not in the 3.12 limited API this module builds
+// against, so this flag is the finalization test.
+inline std::atomic<bool>& interpreterStopping()
+{
+    static std::atomic<bool> stopping { false };
+    return stopping;
+}
+
+// True once the interpreter is shutting down. Taking the GIL then can hang, so cleanup that would need it is
+// skipped: the objects are left for the process to end.
 inline bool pythonIsGone()
 {
-#if !defined(Py_LIMITED_API) || Py_LIMITED_API >= 0x030D0000
-    if (Py_IsFinalizing())
-        return true;
-#endif
-    return !Py_IsInitialized();
+    return interpreterStopping().load() || !Py_IsInitialized();
 }
 
 // The objects whose destruction hook is connected, one entry each. Kept beside the object, not in

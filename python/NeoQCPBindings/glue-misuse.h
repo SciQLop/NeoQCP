@@ -15,15 +15,6 @@ inline PyObject *&misuseWarningClass()
     return warningClass;
 }
 
-// Set by stopMisuseWarnings, which the package registers with atexit. Py_IsFinalizing is not in the
-// limited API before 3.13 and the abi3 floor is 3.12, so the guard is this flag: atexit runs before
-// finalization starts, and from then on no report takes the GIL. A report dropped here is one the
-// interpreter is too far gone to show.
-inline std::atomic<bool> &misuseWarningsStopped()
-{
-    static std::atomic<bool> stopped { false };
-    return stopped;
-}
 
 // Runs on the thread that made the report, which may not hold the GIL. The warning is raised as a
 // Python exception only if a warnings filter makes it an error; that exception is reported through
@@ -31,7 +22,7 @@ inline std::atomic<bool> &misuseWarningsStopped()
 // while Python already holds an error is dropped: the warning cannot run with an error set.
 inline void warnMisuse(const char *where, const char *what)
 {
-    if (misuseWarningsStopped().load() || !Py_IsInitialized() || !misuseWarningClass())
+    if (pythonIsGone() || !misuseWarningClass())
         return;
     Shiboken::GilState gil;
     if (PyErr_Occurred())
@@ -47,9 +38,9 @@ inline void installMisuseHandler(PyObject *warningClass)
     qcp::setMisuseHandler(warnMisuse);
 }
 
-inline void stopMisuseWarnings()
+inline void stopPythonWork()
 {
-    misuseWarningsStopped() = true;
+    interpreterStopping() = true;
 }
 
 // A debug build (no QT_NO_DEBUG) aborts on misuse unless a handler is installed.

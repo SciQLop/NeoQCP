@@ -977,11 +977,8 @@ void QCPPlottable::setKeyAxis(const QCPHandle<QCPAxis>& axis)
     const auto read = axis.read(nullptr, "the key axis handle is dead");
     if (read.refused())
         return;
-    if (read.live() && read.live()->parentPlot() != mParentPlot)
-    {
-        qcp::reportMisuse(Q_FUNC_INFO, "the axis belongs to another plot");
-        return;
-    }
+    QCP_CHECK_OR_RETURN(!read.live() || read.live()->parentPlot() == mParentPlot,
+                        "the axis belongs to another plot", );
     resolveAxes(read.live(), valueAxisRaw());
 }
 
@@ -990,11 +987,8 @@ void QCPPlottable::setValueAxis(const QCPHandle<QCPAxis>& axis)
     const auto read = axis.read(nullptr, "the value axis handle is dead");
     if (read.refused())
         return;
-    if (read.live() && read.live()->parentPlot() != mParentPlot)
-    {
-        qcp::reportMisuse(Q_FUNC_INFO, "the axis belongs to another plot");
-        return;
-    }
+    QCP_CHECK_OR_RETURN(!read.live() || read.live()->parentPlot() == mParentPlot,
+                        "the axis belongs to another plot", );
     resolveAxes(keyAxisRaw(), read.live());
 }
 
