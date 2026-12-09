@@ -53,6 +53,13 @@ private slots:
     void anExistingLinkMayBeReplacedFromItsForwardFunction();
     void anExistingLinkMayBeReplacedFromItsInverseFunction();
     void aLinkMadeDuringTheFirstEvaluationLeavesNoStaleFollower();
+    void aForwardFunctionMayDeleteItsOwnAxisOnASourceScaleChange();
+    void aForwardFunctionMayDeleteItsOwnAxisOnItsOwnScaleChange();
+    void aForwardFunctionMayDeleteTheSourceDuringARefresh();
+    void aForwardFunctionMayDeleteTheSourceWhileLinking();
+    void anInverseFunctionMayDeleteItsOwnAxisDuringCoordToPixel();
+    void aForwardFunctionMayDeleteItsOwnAxisDuringPixelToCoord();
+    void aConversionWhoseFunctionUnlinksMapsLikeAPlainAxis();
     void plottableRescaleOnlyEnlargeDoesNotGrow();
     void aNegativeOrNanMarginIsRefused();
     void constantDataTakesNoMargin();

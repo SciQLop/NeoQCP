@@ -903,11 +903,20 @@ double QCPAxis::pixelOnMoveTarget(double pixel) const
   The pixel of \a value on a linked axis: the source's own position for inverse(value), taken as a
   fraction of the source's length and placed along this axis's length. A value the source draws
   200 pixels outside its rect therefore lands 200 * (ownLength / sourceLength) outside this one.
+
+  An inverse function that unlinks or re-links this axis leaves the plain mapping of its range; one
+  that deletes it, NaN.
 */
 double QCPAxis::linkedCoordToPixel(double value) const
 {
+    if (!mLink || !mLink->inverse)
+        return qQNaN();
+    const qcp::detail::LinkCall call(this, mLink);
+    const double sourceValue = call.inverse(value);
+    if (!call.current())
+        return call.axisAlive() ? plainCoordToPixel(value) : qQNaN();
     const auto* ownRect = static_cast<const QCPAxisRect*>(mArea);
-    if (!mLink || !mLink->inverse || !ownRect)
+    if (!ownRect)
         return qQNaN();
     // Only cartesian axes link, so a link source always is one.
     const auto* source = static_cast<const QCPAxis*>(mLink->source.data());
@@ -916,7 +925,7 @@ double QCPAxis::linkedCoordToPixel(double value) const
         return qQNaN();
     const QRectF sourceArea = sourceRect->rect();
     const QRectF ownArea = ownRect->rect();
-    const double sourcePixel = source->coordToPixel(mLink->inverse(value));
+    const double sourcePixel = source->coordToPixel(sourceValue);
     if (mOrientation == Qt::Horizontal)
     {
         const double fraction = (sourcePixel - sourceArea.left()) / sourceArea.width();
@@ -929,7 +938,8 @@ double QCPAxis::linkedCoordToPixel(double value) const
 /*! \internal
 
   The inverse of linkedCoordToPixel: this axis's pixel as a fraction of its length, placed on the
-  source, read back through the source's own mapping and forward().
+  source, read back through the source's own mapping and forward(). A forward function that
+  unlinks or re-links this axis leaves the plain mapping of its range; one that deletes it, NaN.
 */
 double QCPAxis::linkedPixelToCoord(double value) const
 {
@@ -954,7 +964,11 @@ double QCPAxis::linkedPixelToCoord(double value) const
         const double fraction = (ownArea.bottom() - value) / ownArea.height();
         sourcePixel = sourceArea.bottom() - fraction * sourceArea.height();
     }
-    return mLink->forward(source->pixelToCoord(sourcePixel));
+    const qcp::detail::LinkCall call(this, mLink);
+    const double coord = call.forward(source->pixelToCoord(sourcePixel));
+    if (!call.current())
+        return call.axisAlive() ? plainPixelToCoord(value) : qQNaN();
+    return coord;
 }
 
 /*!
@@ -1721,6 +1735,15 @@ double QCPAxis::pixelToCoord(double value) const
 {
     if (mLinked) [[unlikely]]
         return linkedPixelToCoord(value);
+    return plainPixelToCoord(value);
+}
+
+/*! \internal
+
+  pixelToCoord without a link: through this axis's own range and rect.
+*/
+double QCPAxis::plainPixelToCoord(double value) const
+{
     const PixelSpan span = pixelSpan();
     return valueOfFraction((value - span.origin) / span.extent);
 }
@@ -1732,6 +1755,15 @@ double QCPAxis::coordToPixel(double value) const
 {
     if (mLinked) [[unlikely]]
         return linkedCoordToPixel(value);
+    return plainCoordToPixel(value);
+}
+
+/*! \internal
+
+  coordToPixel without a link: through this axis's own range and rect.
+*/
+double QCPAxis::plainCoordToPixel(double value) const
+{
     if (isOffLogScale(value))
         return offLogScalePixel();
     const PixelSpan span = pixelSpan();

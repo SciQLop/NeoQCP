@@ -174,6 +174,8 @@ void QCPAxisBase::applyScale(const QCPScale& scale)
         return;
     mScale = scale;
     mScaleKind = scale.kind();
+    // Both steps run link functions (this axis' own, or its followers'), which may delete it.
+    const QPointer<QCPAxisBase> alive(this);
     if (scale.isLog())
     {
         if (mLink)
@@ -181,7 +183,11 @@ void QCPAxisBase::applyScale(const QCPScale& scale)
         else
             applyRange(mRange.sanitizedForLogScale()); // a scale change is not a range answer
     }
+    if (!alive)
+        return;
     scaleDidChange();
+    if (!alive)
+        return;
     // Taken before the signal: with no scope open a slot runs now and may delete this axis, so
     // nothing of it is read after the emit. (A source with followers always defers: they count in
     // defersEmissions, so its followers get the scale before any slot runs.)
@@ -226,8 +232,8 @@ void QCPAxisBase::scaleDidChange()
     for (const QPointer<QCPAxisBase>& user : users)
         if (user)
         {
-            user->refreshFromLink();
             user->markAppearanceDirty();
+            user->refreshFromLink(); // last: its link function may delete the follower
         }
 }
 
@@ -347,7 +353,8 @@ void QCPAxisBase::setRangeReversed(bool reversed)
     notifyMappingChanged();
     markAppearanceDirty();
     // No signal carries a reversal, so the linked axes are told here.
-    refreshLinkedAxes();
+    if (!refreshLinkedAxes())
+        return;
     qcpEmit(this, mParentPlot, &QCPAxisBase::rangeReversedChanged, rangeReversed());
 }
 
@@ -848,20 +855,21 @@ void QCPAxisBase::linkTo(const QCPHandle<QCPAxisBase>& sourceHandle, QCPAxisFunc
         unlink();
     auto link = std::make_shared<QCPAxisLink>();
     link->source = source;
-    const QPointer<QCPAxisBase> alive(this);
-    const double forwardLower = forward(source->mRange.lower);
-    const double forwardUpper = forward(source->mRange.upper);
+    link->identity = identity;
+    link->forward = std::move(forward);
+    link->inverse = std::move(inverse);
+    const QCPRange sourceRange = source->mRange;
+    const qcp::detail::LinkCall call(this, link);
+    const double forwardLower = call.forward(sourceRange.lower);
+    const double forwardUpper = call.forward(sourceRange.upper);
     if (!std::isfinite(forwardLower) || !std::isfinite(forwardUpper))
         qDebug() << Q_FUNC_INFO << "the forward function is not finite at the source's range";
-    if (!alive)
+    if (!call.axisAlive() || !call.sourceAlive())
         return;
     // The forward function above may have linked this axis itself: that link goes, this one stays.
     if (mLink)
         unlink();
     link->decreasing = forwardUpper < forwardLower;
-    link->identity = identity;
-    link->forward = std::move(forward);
-    link->inverse = std::move(inverse);
     mLink = link;
     source->mLinkedAxes.append(this);
     mLinked = true;
@@ -882,7 +890,7 @@ void QCPAxisBase::linkTo(const QCPHandle<QCPAxisBase>& sourceHandle, QCPAxisFunc
         applyAutoscale(source->mAutoscale); // the source owns the range the follower shows
     notifyMappingChanged();
     refreshFromLink();
-    if (alive)
+    if (call.axisAlive())
         markAppearanceDirty();
 }
 
@@ -902,18 +910,17 @@ void QCPAxisBase::refreshFromLink()
         markAppearanceDirty();
         return;
     }
-    // A link function may unlink, re-link or delete this axis: the link it runs from stays alive until the end.
-    const std::shared_ptr<const QCPAxisLink> link = mLink;
-    const QPointer<QCPAxisBase> alive(this);
-    QCPRange fresh(link->forward(source->mRange.lower), link->forward(source->mRange.upper));
-    if (!alive || mLink != link)
+    const QCPRange sourceRange = source->mRange;
+    const qcp::detail::LinkCall call(this, mLink);
+    QCPRange fresh(call.forward(sourceRange.lower), call.forward(sourceRange.upper));
+    if (!call.current())
         return;
     fresh.normalize();
     if (!QCPRange::validRange(fresh))
         return;
     // Compared once sanitized: a scale change that only sanitizes must still take effect.
     fresh = mScale.sanitized(fresh);
-    const bool reversed = source->mRangeReversed != link->decreasing;
+    const bool reversed = source->mRangeReversed != mLink->decreasing;
     if (fresh.lower == mRange.lower && fresh.upper == mRange.upper && reversed == mRangeReversed)
         return;
     const QCPRange oldRange = mRange;
@@ -933,16 +940,17 @@ void QCPAxisBase::refreshFromLink()
 
 /*! \internal
 
-  Tells every axis linked to this one that the range moved.
+  Tells every axis linked to this one that the range moved. Returns false when a follower's link
+  function deleted this axis: the caller must not touch it any more.
 */
-void QCPAxisBase::refreshLinkedAxes()
+bool QCPAxisBase::refreshLinkedAxes()
 {
-    if (mLinkedAxes.isEmpty())
-        return;
+    const QPointer<QCPAxisBase> alive(this);
     const QList<QPointer<QCPAxisBase>> users = mLinkedAxes;
     for (const QPointer<QCPAxisBase>& user : users)
         if (user)
             user->refreshFromLink();
+    return !alive.isNull();
 }
 
 /*! \internal
@@ -961,7 +969,8 @@ void QCPAxisBase::rangeDidChange(const QCPRange& oldRange)
         scope.emplace();
     notifyMappingChanged();
     // Before the signal: a slot that reads a linked axis sees the range it was told about.
-    refreshLinkedAxes();
+    if (!refreshLinkedAxes())
+        return;
     qcpEmitIf(
         this, mParentPlot, &QCPAxisBase::rangeChanged,
         [this, range = mRange] { return mRange == range; }, mRange, oldRange);
@@ -1030,11 +1039,10 @@ void QCPAxisBase::commitRange(const QCPRange& range, RangeOrigin origin)
     const QCPRange clean = mScale.sanitized(range);
     if (clean.lower == mRange.lower && clean.upper == mRange.upper)
         return;
-    const std::shared_ptr<const QCPAxisLink> link = mLink;
-    const QPointer<QCPAxisBase> linkAlive(this);
-    const double lower = link->inverse(clean.lower);
-    const double upper = link->inverse(clean.upper);
-    if (!linkAlive || mLink != link)
+    const qcp::detail::LinkCall call(this, mLink);
+    const double lower = call.inverse(clean.lower);
+    const double upper = call.inverse(clean.upper);
+    if (!call.current())
         return;
     QCPRange sourceRange(lower, upper);
     sourceRange.normalize();
@@ -1044,7 +1052,6 @@ void QCPAxisBase::commitRange(const QCPRange& range, RangeOrigin origin)
         return;
     }
     QCPAxisBase* source = mLink->source;
-    QCP_CHECK_OR_RETURN(source, "the source of the link is gone", );
     std::optional<QCPEmissionScope> scope;
     if (defersEmissions())
         scope.emplace();

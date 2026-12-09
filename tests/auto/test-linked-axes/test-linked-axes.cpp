@@ -24,6 +24,12 @@ const auto reciprocal = [](double x) { return 1.0 / x; };
 
 bool near(double a, double b) { return std::abs(a - b) <= 1e-9; }
 
+void deleteAxis(QCustomPlot& plot, QCPAxis* axis)
+{
+    plot.axisRect()->removeAxis(QCPHandle<QCPAxis>(axis));
+    delete axis;
+}
+
 void sendDrag(QCustomPlot& plot, const QPoint& from, const QPoint& to)
 {
     auto send = [&plot](QEvent::Type type, const QPoint& pos, Qt::MouseButtons buttons) {
@@ -1172,4 +1178,156 @@ void TestLinkedAxes::aLinkMadeDuringTheFirstEvaluationLeavesNoStaleFollower()
     other->linkTo(QCPHandle<QCPAxisBase>(third), twice, half);
     QCOMPARE(gMisuses, 0);
     QCOMPARE(other->linkSource(), third);
+}
+
+void TestLinkedAxes::aForwardFunctionMayDeleteItsOwnAxisOnASourceScaleChange()
+{
+    QCustomPlot plot;
+    plot.xAxis->setRange(1, 10);
+    QCPAxis* follower = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    const QPointer<QCPAxis> watched(follower);
+    bool armed = false;
+    follower->linkTo(plot.xAxis, [&](double x) {
+        if (std::exchange(armed, false))
+            deleteAxis(plot, follower);
+        return 2.0 * x;
+    }, half);
+    armed = true;
+    // (1, 10) is already a log range: only the follower refresh of the new mapping calls forward.
+    plot.xAxis->setScale(QCPScale::log());
+    QVERIFY(watched.isNull());
+    QVERIFY(plot.xAxis->scale().isLog());
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestLinkedAxes::aForwardFunctionMayDeleteItsOwnAxisOnItsOwnScaleChange()
+{
+    QCustomPlot plot;
+    plot.xAxis->setRange(1, 10);
+    QCPAxis* follower = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    const QPointer<QCPAxis> watched(follower);
+    bool armed = false;
+    follower->linkTo(plot.xAxis, [&](double x) {
+        if (std::exchange(armed, false))
+            deleteAxis(plot, follower);
+        return 2.0 * x;
+    }, half);
+    armed = true;
+    follower->setScale(QCPScale::log());
+    QVERIFY(watched.isNull());
+    plot.xAxis->setRange(3, 5);
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestLinkedAxes::aForwardFunctionMayDeleteTheSourceDuringARefresh()
+{
+    QCustomPlot plot;
+    QCPAxis* source = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    QCPAxis* follower = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    source->setRange(1, 10);
+    const QPointer<QCPAxis> watched(source);
+    bool armed = false;
+    follower->linkTo(QCPHandle<QCPAxisBase>(source), [&](double x) {
+        if (std::exchange(armed, false))
+            deleteAxis(plot, source);
+        return 2.0 * x;
+    }, half);
+    armed = true;
+    source->setRange(2, 4);
+    QVERIFY(watched.isNull());
+    QVERIFY(!follower->linkSource());
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestLinkedAxes::aForwardFunctionMayDeleteTheSourceWhileLinking()
+{
+    QCustomPlot plot;
+    QCPAxis* source = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    source->setRange(1, 10);
+    const QPointer<QCPAxis> watched(source);
+    plot.xAxis2->linkTo(QCPHandle<QCPAxisBase>(source), [&](double x) {
+        if (watched)
+            deleteAxis(plot, source);
+        return 2.0 * x;
+    }, half);
+    QVERIFY(watched.isNull());
+    QVERIFY(!plot.xAxis2->linkSource());
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestLinkedAxes::anInverseFunctionMayDeleteItsOwnAxisDuringCoordToPixel()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    plot.xAxis->setRange(1, 10);
+    QCPAxis* follower = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    const QPointer<QCPAxis> watched(follower);
+    bool armed = false;
+    const double factor = 2.0;
+    follower->linkTo(plot.xAxis, twice, [&armed, &plot, follower, factor](double y) {
+        if (std::exchange(armed, false))
+            deleteAxis(plot, follower);
+        return y / factor; // reads the closure after the axis that held it died
+    });
+    plot.replot();
+    armed = true;
+    const double pixel = follower->coordToPixel(4);
+    QVERIFY(watched.isNull());
+    QVERIFY2(std::isnan(pixel), "a conversion whose axis died has no pixel");
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestLinkedAxes::aForwardFunctionMayDeleteItsOwnAxisDuringPixelToCoord()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    plot.xAxis->setRange(1, 10);
+    QCPAxis* follower = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    const QPointer<QCPAxis> watched(follower);
+    bool armed = false;
+    const double factor = 2.0;
+    follower->linkTo(plot.xAxis, [&armed, &plot, follower, factor](double x) {
+        if (std::exchange(armed, false))
+            deleteAxis(plot, follower);
+        return x * factor; // reads the closure after the axis that held it died
+    }, half);
+    plot.replot();
+    armed = true;
+    const double value = follower->pixelToCoord(100);
+    QVERIFY(watched.isNull());
+    QVERIFY2(std::isnan(value), "a conversion whose axis died has no value");
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestLinkedAxes::aConversionWhoseFunctionUnlinksMapsLikeAPlainAxis()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    plot.xAxis->setRange(1, 10);
+    QCPAxis* follower = plot.xAxis2;
+    bool armed = false;
+    const double factor = 2.0;
+    const auto unlinkOnce = [&armed, follower, factor](double v) {
+        if (std::exchange(armed, false))
+            follower->unlink();
+        return v * factor;
+    };
+    follower->linkTo(plot.xAxis, unlinkOnce, half);
+    plot.replot();
+    armed = true;
+    const double value = follower->pixelToCoord(100);
+    QVERIFY(!follower->linkSource());
+    QCOMPARE(value, follower->pixelToCoord(100));
+
+    follower->linkTo(plot.xAxis, twice, [&armed, follower, factor](double y) {
+        if (std::exchange(armed, false))
+            follower->unlink();
+        return y / factor;
+    });
+    plot.replot();
+    armed = true;
+    const double pixel = follower->coordToPixel(4);
+    QVERIFY(!follower->linkSource());
+    QCOMPARE(pixel, follower->coordToPixel(4));
+    QCOMPARE(gMisuses, 0);
 }

@@ -556,8 +556,10 @@ protected:
 
 private:
     Q_DISABLE_COPY_MOVE(QCPAxis)
-    double linkedCoordToPixel(double value) const;
-    double linkedPixelToCoord(double value) const;
+    [[nodiscard]] double linkedCoordToPixel(double value) const;
+    [[nodiscard]] double linkedPixelToCoord(double value) const;
+    [[nodiscard]] double plainCoordToPixel(double value) const;
+    [[nodiscard]] double plainPixelToCoord(double value) const;
     //! Where the value range sits on the axis: the pixel of its lower end and the step to its upper.
     struct PixelSpan
     {

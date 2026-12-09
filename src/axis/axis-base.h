@@ -379,7 +379,7 @@ protected:
 
     // Takes the source's range, its direction included, through the link's forward function.
     void refreshFromLink();
-    void refreshLinkedAxes();
+    [[nodiscard]] bool refreshLinkedAxes();
 
 private:
     Q_DISABLE_COPY_MOVE(QCPAxisBase)
@@ -419,6 +419,37 @@ struct QCP_LIB_DECL QCPAxisLink
     // Made with no functions: the follower shows the source's range in the same units.
     bool identity = false;
 };
+
+namespace qcp::detail
+{
+/*! \internal
+
+  Every call of a link function goes through one. A link function may unlink, re-link or delete
+  its own axis or the source: the call keeps the running link alive, and tells the caller
+  afterwards what it may still touch.
+*/
+class LinkCall
+{
+public:
+    LinkCall(const QCPAxisBase* axis, std::shared_ptr<const QCPAxisLink> link)
+        : mAxis(axis), mLink(std::move(link))
+    {
+    }
+    [[nodiscard]] double forward(double value) const { return mLink->forward(value); }
+    [[nodiscard]] double inverse(double value) const { return mLink->inverse(value); }
+    [[nodiscard]] bool axisAlive() const { return !mAxis.isNull(); }
+    [[nodiscard]] bool sourceAlive() const { return !mLink->source.isNull(); }
+    // The axis and the source are alive, and the axis still runs this very link.
+    [[nodiscard]] bool current() const
+    {
+        return axisAlive() && sourceAlive() && mAxis->link() == mLink;
+    }
+
+private:
+    QPointer<const QCPAxisBase> mAxis;
+    std::shared_ptr<const QCPAxisLink> mLink;
+};
+} // namespace qcp::detail
 
 
 #endif // QCP_AXIS_AXISBASE_H
