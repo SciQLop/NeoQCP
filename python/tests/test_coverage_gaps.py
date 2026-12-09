@@ -235,3 +235,21 @@ def test_legend_title_takes_a_style_by_keyword_and_by_position(qapp):
     style = QCPTextStyle(font=QFont("", 20))
     legend.setTitle("keyword", style=style)
     legend.setTitle("position", style)
+
+
+def test_title_without_a_style_keeps_the_stored_one(qapp):
+    big = QCPTextStyle(font=QFont("", 20))
+    for owner in (QCustomPlot().axisRect(), QCustomPlot().legend()):
+        owner.setTitle("a", style=big)
+        owner.setTitle("b")
+        assert owner.title() == "b"
+        assert owner.titleStyle() == big
+
+
+def test_title_positional_without_a_style_keeps_the_stored_one(qapp):
+    big = QCPTextStyle(font=QFont("", 20))
+    for owner in (QCustomPlot().axisRect(), QCustomPlot().legend()):
+        owner.setTitle("a", big)
+        owner.setTitle("b")
+        assert owner.title() == "b"
+        assert owner.titleStyle() == big

@@ -1109,10 +1109,15 @@
             </inject-code>
         </add-function>
         <!-- setFrame's options become keyword arguments (ticks, grid). -->
-        <!-- setTitle's style is a keyword (style=), which needs a default: the plain QCPTextStyle. -->
+        <!-- setTitle's style is a keyword (style=), which needs a default. None means no style: the stored one stays. -->
         <modify-function signature="setTitle(const QString&amp;,const QCPTextStyle&amp;)" remove="all"/>
-        <add-function signature="setTitle(QString@title@, QCPTextStyle@style@ = QCPTextStyle())" return-type="void">
-            <inject-code class="target" position="beginning">%CPPSELF->setTitle(%1, %2);</inject-code>
+        <add-function signature="setTitle(QString@title@, QCPTextStyle*@style@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (%2)
+                    %CPPSELF->setTitle(%1, *%2);
+                else
+                    %CPPSELF->setTitle(%1);
+            </inject-code>
         </add-function>
         <modify-function signature="setFrame(QCPFrameOptions)" remove="all"/>
         <add-function signature="setFrame(bool@ticks@ = true, bool@grid@ = true)" return-type="void">
@@ -1473,10 +1478,15 @@
                     qcp::reportMisuse(Q_FUNC_INFO, "the plottable is empty");
             </inject-code>
         </add-function>
-        <!-- setTitle's style is a keyword (style=), which needs a default: the plain QCPTextStyle. -->
+        <!-- setTitle's style is a keyword (style=), which needs a default. None means no style: the stored one stays. -->
         <modify-function signature="setTitle(const QString&amp;,const QCPTextStyle&amp;)" remove="all"/>
-        <add-function signature="setTitle(QString@title@, QCPTextStyle@style@ = QCPTextStyle())" return-type="void">
-            <inject-code class="target" position="beginning">%CPPSELF->setTitle(%1, %2);</inject-code>
+        <add-function signature="setTitle(QString@title@, QCPTextStyle*@style@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (%2)
+                    %CPPSELF->setTitle(%1, *%2);
+                else
+                    %CPPSELF->setTitle(%1);
+            </inject-code>
         </add-function>
         <modify-function signature="removeItem(const QCPHandle&lt;QCPLegendItem&gt;&amp;)" remove="all"/>
         <add-function signature="removeItem(QCPLegendItem*@item@)" return-type="void">
