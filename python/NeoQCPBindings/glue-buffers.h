@@ -738,6 +738,25 @@ inline bool penArgument(PyObject* object, std::optional<QPen>& pen)
     return true;
 }
 
+// The gradient a colour map call names: a QCPColorGradient object, or a preset (QCPColorGradient.gp...). False
+// with the error set when it is neither.
+inline bool gradientArgument(PyObject* object, QCPColorGradient& gradient)
+{
+    if (Shiboken::Conversions::isPythonToCppValueConvertible(Shiboken::SbkType<QCPColorGradient>(), object)) {
+        Shiboken::Conversions::pythonToCppCopy(Shiboken::SbkType<QCPColorGradient>(), object, &gradient);
+        return true;
+    }
+    using Preset = QCPColorGradient::GradientPreset;
+    if (!Shiboken::Conversions::isPythonToCppValueConvertible(Shiboken::SbkType<Preset>(), object)) {
+        PyErr_SetString(PyExc_TypeError, "gradient must be a QCPColorGradient or a gradient preset");
+        return false;
+    }
+    Preset preset {};
+    Shiboken::Conversions::pythonToCppCopy(Shiboken::SbkType<Preset>(), object, &preset);
+    gradient = QCPColorGradient(preset);
+    return true;
+}
+
 // The value a keyword pointer names, or nullopt (the item's own default) when it is null.
 template <typename T>
 std::optional<T> optionalOf(const T* value)

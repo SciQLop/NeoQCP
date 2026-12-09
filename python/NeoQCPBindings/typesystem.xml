@@ -1122,11 +1122,15 @@
             </inject-code>
         </add-function>
         <!-- colorMap() takes x, y and a 2-D z (or a flat z of x.size() * y.size() values), and the options of
-             QCPColorMapOptions as keywords. Empty input makes an empty map. The map is returned as a part. -->
-        <add-function signature="colorMap(PyObject@x@, PyObject@y@, PyObject@z@, QCPColorGradient::GradientPreset@gradient@ = QCPColorGradient::gpViridis, QCPScale@dataScale@ = QCPScale::linear(), bool@colorBar@ = true, QCPRange*@dataRange@ = nullptr, QString@name@ = QString())" return-type="QCPColorMap2*">
+             QCPColorMapOptions as keywords. The gradient is a QCPColorGradient object or a preset (gradientArgument).
+             Empty input makes an empty map. The map is returned as a part. -->
+        <add-function signature="colorMap(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@gradient@ = nullptr, QCPScale@dataScale@ = QCPScale::linear(), bool@colorBar@ = true, QCPRange*@dataRange@ = nullptr, QString@name@ = QString())" return-type="QCPColorMap2*">
             <inject-code class="target" position="beginning">
                 QCPColorMapOptions options;
-                options.gradient = QCPColorGradient(%4);
+                QCPColorGradient gradient(QCPColorGradient::gpViridis);
+                if (isGiven(%4) &amp;&amp; !gradientArgument(%4, gradient))
+                    return nullptr;
+                options.gradient = gradient;
                 options.dataScale = %5;
                 options.colorBar = %6;
                 if (%7)

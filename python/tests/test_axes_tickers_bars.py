@@ -138,3 +138,27 @@ def test_callable_that_raises_is_reported_not_fatal(qapp, monkeypatch):
     follower.linkTo(source, broken, lambda f: f)
     source.setRange(NeoQCP.QCPRange(0, 10))
     assert any(isinstance(item.exc_value, ZeroDivisionError) for item in reported)
+
+
+# Colour gradients: a gradient object drives a colour map as well as a preset does.
+
+
+def test_gradient_object_has_stops_and_colours(qapp):
+    gradient = NeoQCP.QCPColorGradient(NeoQCP.QCPColorGradient.gpCold)
+    gradient.setColorStops({0.0: QColor(255, 255, 255), 1.0: QColor(0, 0, 0)})
+    assert isinstance(gradient.color(0.5, NeoQCP.QCPRange(0, 1)), int)
+
+
+def test_colour_map_takes_a_gradient_object(qapp):
+    rect = NeoQCP.QCustomPlot().axisRect()
+    gradient = NeoQCP.QCPColorGradient()
+    gradient.setColorStops({0.0: QColor(0, 0, 255), 1.0: QColor(255, 0, 0)})
+    x = np.arange(3.0)
+    colour_map = rect.colorMap(x, x, np.ones((3, 3)), gradient=gradient)
+    assert colour_map is not None
+
+
+def test_colour_map_takes_a_preset(qapp):
+    rect = NeoQCP.QCustomPlot().axisRect()
+    x = np.arange(3.0)
+    assert rect.colorMap(x, x, np.ones((3, 3)), gradient=NeoQCP.QCPColorGradient.gpInferno) is not None
