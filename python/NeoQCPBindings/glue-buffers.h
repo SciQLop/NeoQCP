@@ -16,8 +16,8 @@
 #include <numeric>
 #include <optional>
 #include <span>
-#include <tuple>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <variant>
 #include <vector>
@@ -695,7 +695,8 @@ inline bool positionFromPython(PyObject* object, QCP::Position& position)
 }
 
 // What \a make gives for the positions the Python objects name, one per object, in order. Nullopt with the error
-// set when an object is not a position. The creators of the position-taking items all go through it.
+// set when an object is not a position, or when \a make set an error (it parses the other arguments, so a bad
+// position is reported before a bad pen). The creators of the position-taking items all go through it.
 template <typename Make, typename... Objects>
 auto itemAtPositions(Make make, Objects... objects)
 {
@@ -703,8 +704,10 @@ auto itemAtPositions(Make make, Objects... objects)
     using Item = decltype(std::apply(make, std::declval<Positions>()));
     Positions positions;
     std::size_t next = 0;
-    const bool valid = (positionFromPython(objects, positions[next++]) && ...);
-    return valid ? std::optional<Item>(std::apply(make, positions)) : std::nullopt;
+    if (!(positionFromPython(objects, positions[next++]) && ...))
+        return std::optional<Item>();
+    const Item item = std::apply(make, positions);
+    return PyErr_Occurred() ? std::optional<Item>() : std::optional<Item>(item);
 }
 
 // The Python object of a position, in the form it is held.

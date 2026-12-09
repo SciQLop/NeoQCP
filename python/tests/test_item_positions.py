@@ -126,6 +126,13 @@ def test_dropped_text_frees_without_crashing_gc(qapp):
     assert text_ref() is None
 
 
+@pytest.mark.parametrize("creator", ["annotation", "ellipse", "rect", "arrow"])
+def test_a_bad_position_is_reported_before_a_bad_pen(qapp, creator):
+    rect = QCustomPlot().axisRect()
+    with pytest.raises(TypeError, match="position"):
+        getattr(rect, creator)(42, QCP.Data(0.8, 0.6), *(["x"] if creator == "annotation" else []), pen="not a pen")
+
+
 def test_a_negative_shrink_is_accepted(qapp):
     rect = QCustomPlot().axisRect()
     item = rect.annotation(QCP.Data(0.3, 0.2), QCP.Data(0.8, 0.6), "x", shrink=-1)

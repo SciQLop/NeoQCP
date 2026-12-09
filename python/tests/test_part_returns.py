@@ -354,6 +354,9 @@ def installed_converter_names():
     return set(re.findall(r"^\s+PART\((\w+)\),", typesystem.read_text(), re.M))
 
 
+# The converter rule above is about the type a pointer is converted as. The lifetime itself (plot kept alive,
+# wrapper invalid once the plot is gone) is checked per method by the walk at the top: a part-returning method
+# that reaches Python through a type without a hook fails test_part_return_is_owned_and_invalid_once_its_plot_is_freed.
 def without_converter(parts, installed):
     """The part types that neither have a converter entry nor inherit one from a bound base: a pointer to
     one of them would reach Python without the plot keeping it alive."""
