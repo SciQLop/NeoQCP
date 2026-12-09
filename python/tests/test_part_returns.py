@@ -89,6 +89,19 @@ def legend_row(e):
     e.plot.legend().addItem(e.graph)
     return e.plot.legend().item(0)
 
+def polar_graph_then_layerables(e):
+    area = polar_area(e)
+    area.polarGraph([0.0, 1.0], [1.0, 2.0])
+    return area.ownedLayerables()
+
+
+def polar_area(e):
+    e.plot.plotLayout().clear()
+    area = B.QCPPolarArea(e.plot)
+    e.plot.plotLayout().addElement(0, 0, area)
+    return area
+
+
 # method name -> (how to call it on the env, the type it must return, or the element type of a list)
 COVERED = {
     "barsGroup": (lambda e: e.plot.barsGroup(), B.QCPBarsGroup),
@@ -156,6 +169,23 @@ COVERED = {
     "addElement": (lambda e: e.plot.plotLayout().addElement(1, 0, B.QCPLayoutGrid()), B.QCPLayoutGrid),
     "item": (legend_row, B.QCPPlottableLegendItem),
     "insetLayout": (lambda e: e.rect.insetLayout(), B.QCPLayoutInset),
+    "addLine": (lambda e: e.plot.addLine(), B.QCPItemLine),
+    "addRect": (lambda e: e.plot.addRect(), B.QCPItemRect),
+    "addText": (lambda e: e.plot.addText(), B.QCPItemText),
+    "addEllipse": (lambda e: e.plot.addEllipse(), B.QCPItemEllipse),
+    "addCurve": (lambda e: e.plot.addCurve(), B.QCPItemCurve),
+    "addBracket": (lambda e: e.plot.addBracket(), B.QCPItemBracket),
+    "addRichText": (lambda e: e.plot.addRichText(), B.QCPItemRichText),
+    "addRSpan": (lambda e: e.plot.addRSpan(), B.QCPItemRSpan),
+    "addPixmap": (lambda e: e.plot.addPixmap(), B.QCPItemPixmap),
+    "addZoomIndicator": (lambda e: e.plot.addZoomIndicator(), B.QCPItemZoomIndicator),
+    "statisticalBox": (lambda e: e.rect.statisticalBox(), B.QCPStatisticalBox),
+    "histogram2D": (lambda e: e.rect.histogram2D([0.0, 1.0], [0.0, 1.0], keyBins=2, valueBins=2), B.QCPHistogram2D),
+    "polarGraph": (lambda e: polar_area(e).polarGraph([0.0, 1.0], [1.0, 2.0]), B.QCPPolarGraph),
+    "angularAxis": (lambda e: polar_area(e).angularAxis(), B.QCPPolarAxisAngular),
+    "radialAxis": (lambda e: polar_area(e).radialAxis(), B.QCPPolarAxisRadial),
+    "polarArea": (lambda e: polar_area(e).angularAxis().polarArea(), B.QCPPolarArea),
+    "ownedLayerables": (lambda e: polar_graph_then_layerables(e), B.QCPLayerable),
 }
 
 
@@ -210,6 +240,8 @@ TOUCH_ACCESSORS = [
     ((B.QCPItemLine, B.QCPItemStraightLine, B.QCPItemRect, B.QCPItemEllipse, B.QCPItemTracer), "pen"),
     ((B.QCPLayerable, B.QCPGrid), "visible"),
     (B.QCPLayoutElement, "rect"), (B.QCPBarsGroup, "spacing"),
+    ((B.QCPItemCurve, B.QCPItemBracket, B.QCPItemPixmap, B.QCPItemZoomIndicator, B.QCPItemRichText), "pen"),
+    (B.QCPItemRSpan, "valueRange"), (B.QCPPolarGraph, "dataCount"),
 ]
 
 
