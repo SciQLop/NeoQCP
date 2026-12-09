@@ -52,11 +52,19 @@ A fill between two lines, coloured by which is on top:
 offer the buffer protocol. Only numbers are accepted: strings, bytes, booleans, `datetime64` and complex values raise
 `TypeError`, a wrong shape raises `ValueError`.
 
-- A C-contiguous, native-endian 1-D array of `float64`, `float32`, `int8` to `int64` or `uint8` to `uint64` is read in
-  place, and so is a 2-D grid of those types. The graph keeps the array alive for as long as the plot's data source
-  needs it, so you may drop your reference.
-- Anything else is converted to `float64` once: lists, strided arrays, big-endian arrays, other formats, and 2-D
-  grids that are not C order.
+For `line` and `setData`, a column is read in place when it is a contiguous, native-endian 1-D array of `float64`,
+`float32`, `int8` to `int64` or `uint8` to `uint64`. A 2-D `values` array is cut into columns: a Fortran-order
+(column-major) array gives contiguous columns that are read in place, a C-order array gives strided columns that are
+copied once.
+
+The whole data is read in place only when every column can be, and the keys are finite and sorted. If one column
+cannot, or a key is not finite or the keys are not sorted, the graph copies all of it to `float64` once. Lists,
+strided arrays, big-endian arrays and other formats are copied the same way.
+
+For `colorMap` and `QCPColorMap2.setData`, the `z` grid is read in place when it is a C-order 2-D array of those
+types, and copied once otherwise (Fortran order, transposed, strided, big-endian).
+
+A view keeps the array alive for as long as the plot's data source needs it, so you may drop your reference.
 
 ### Appending
 
@@ -92,8 +100,8 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
 - Under `-W error` or such a filter, the error is raised in the caller. When the mistake happens where there is no
   Python frame to raise into (a call from C++ with no Python code running), it goes to `sys.unraisablehook`
   instead, and the program goes on.
-- Calls from a thread other than the GUI thread are refused as misuse for `replot`, the shortcuts and `QCPGraph`'s
-  `setData` and `addData`.
+- Calls from a thread other than the GUI thread are refused as misuse for `replot`, the shortcuts, `QCPGraph`'s
+  `setData` and `addData`, and the colour-map data setters.
   Use a Qt signal to hand the work to the GUI thread.
 - A part that was removed, or whose plot was deleted, raises `RuntimeError` when you use it. Hold the plot, not only
   its parts, when you need them later.
