@@ -905,19 +905,17 @@ double QCPAxis::pixelOnMoveTarget(double pixel) const
   200 pixels outside its rect therefore lands 200 * (ownLength / sourceLength) outside this one.
 
   An inverse function that unlinks or re-links this axis leaves the plain mapping of its range; one
-  that deletes it, NaN.
+  that deletes it or takes it out of its rect, NaN.
 */
 double QCPAxis::linkedCoordToPixel(double value) const
 {
-    if (!mLink || !mLink->inverse)
+    const auto* ownRect = static_cast<const QCPAxisRect*>(mArea);
+    if (!mLink || !mLink->inverse || !ownRect)
         return qQNaN();
     const qcp::detail::LinkCall call(this, mLink);
     const double sourceValue = call.inverse(value);
-    if (!call.current())
-        return call.axisAlive() ? plainCoordToPixel(value) : qQNaN();
-    const auto* ownRect = static_cast<const QCPAxisRect*>(mArea);
-    if (!ownRect)
-        return qQNaN();
+    if (!call.runsThisLink())
+        return call.axisAlive() && mArea ? plainCoordToPixel(value) : qQNaN();
     // Only cartesian axes link, so a link source always is one.
     const auto* source = static_cast<const QCPAxis*>(mLink->source.data());
     const auto* sourceRect = static_cast<const QCPAxisRect*>(source->mArea);
@@ -939,7 +937,8 @@ double QCPAxis::linkedCoordToPixel(double value) const
 
   The inverse of linkedCoordToPixel: this axis's pixel as a fraction of its length, placed on the
   source, read back through the source's own mapping and forward(). A forward function that
-  unlinks or re-links this axis leaves the plain mapping of its range; one that deletes it, NaN.
+  unlinks or re-links this axis leaves the plain mapping of its range; one that deletes it or takes
+  it out of its rect, NaN.
 */
 double QCPAxis::linkedPixelToCoord(double value) const
 {
@@ -966,8 +965,8 @@ double QCPAxis::linkedPixelToCoord(double value) const
     }
     const qcp::detail::LinkCall call(this, mLink);
     const double coord = call.forward(source->pixelToCoord(sourcePixel));
-    if (!call.current())
-        return call.axisAlive() ? plainPixelToCoord(value) : qQNaN();
+    if (!call.runsThisLink())
+        return call.axisAlive() && mArea ? plainPixelToCoord(value) : qQNaN();
     return coord;
 }
 

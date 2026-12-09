@@ -810,6 +810,10 @@ void QCPAxisBase::markFitCurrent()
   linking to an axis that itself follows one without functions links to that one's source, and an
   axis that drives followers without functions hands them to its new source. Through functions,
   the source must not be linked itself and this axis must not already drive a link.
+
+  A link function may unlink or re-link this axis. It must not \c delete this axis or the source.
+  The code that called it may still use them. Use QCPAxisRect::removeAxis instead: it frees the axis
+  later.
 */
 void QCPAxisBase::linkTo(const QCPHandle<QCPAxisBase>& sourceHandle, QCPAxisFunction forward,
                          QCPAxisFunction inverse)
@@ -861,11 +865,13 @@ void QCPAxisBase::linkTo(const QCPHandle<QCPAxisBase>& sourceHandle, QCPAxisFunc
     const QCPRange sourceRange = source->mRange;
     const qcp::detail::LinkCall call(this, link);
     const double forwardLower = call.forward(sourceRange.lower);
+    if (!call.survived())
+        return;
     const double forwardUpper = call.forward(sourceRange.upper);
+    if (!call.survived())
+        return;
     if (!std::isfinite(forwardLower) || !std::isfinite(forwardUpper))
         qDebug() << Q_FUNC_INFO << "the forward function is not finite at the source's range";
-    if (!call.axisAlive() || !call.sourceAlive())
-        return;
     // The forward function above may have linked this axis itself: that link goes, this one stays.
     if (mLink)
         unlink();
@@ -912,8 +918,11 @@ void QCPAxisBase::refreshFromLink()
     }
     const QCPRange sourceRange = source->mRange;
     const qcp::detail::LinkCall call(this, mLink);
-    QCPRange fresh(call.forward(sourceRange.lower), call.forward(sourceRange.upper));
-    if (!call.current())
+    const double lower = call.forward(sourceRange.lower);
+    if (!call.runsThisLink())
+        return;
+    QCPRange fresh(lower, call.forward(sourceRange.upper));
+    if (!call.runsThisLink())
         return;
     fresh.normalize();
     if (!QCPRange::validRange(fresh))
@@ -1041,8 +1050,10 @@ void QCPAxisBase::commitRange(const QCPRange& range, RangeOrigin origin)
         return;
     const qcp::detail::LinkCall call(this, mLink);
     const double lower = call.inverse(clean.lower);
+    if (!call.runsThisLink())
+        return;
     const double upper = call.inverse(clean.upper);
-    if (!call.current())
+    if (!call.runsThisLink())
         return;
     QCPRange sourceRange(lower, upper);
     sourceRange.normalize();

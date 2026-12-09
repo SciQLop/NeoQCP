@@ -424,9 +424,10 @@ namespace qcp::detail
 {
 /*! \internal
 
-  Every call of a link function goes through one. A link function may unlink, re-link or delete
-  its own axis or the source: the call keeps the running link alive, and tells the caller
-  afterwards what it may still touch.
+  Every axis-side call of a link function goes through one. A link function may unlink, re-link or
+  delete its own axis or the source: the call keeps the running link alive, and tells the caller
+  afterwards what it may still touch. (The snapshots of QCPTransform call the functions on their
+  own copy of the link and touch no axis.)
 */
 class LinkCall
 {
@@ -439,11 +440,8 @@ public:
     [[nodiscard]] double inverse(double value) const { return mLink->inverse(value); }
     [[nodiscard]] bool axisAlive() const { return !mAxis.isNull(); }
     [[nodiscard]] bool sourceAlive() const { return !mLink->source.isNull(); }
-    // The axis and the source are alive, and the axis still runs this very link.
-    [[nodiscard]] bool current() const
-    {
-        return axisAlive() && sourceAlive() && mAxis->link() == mLink;
-    }
+    [[nodiscard]] bool survived() const { return axisAlive() && sourceAlive(); }
+    [[nodiscard]] bool runsThisLink() const { return survived() && mAxis->link() == mLink; }
 
 private:
     QPointer<const QCPAxisBase> mAxis;

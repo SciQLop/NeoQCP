@@ -60,6 +60,11 @@ private slots:
     void anInverseFunctionMayDeleteItsOwnAxisDuringCoordToPixel();
     void aForwardFunctionMayDeleteItsOwnAxisDuringPixelToCoord();
     void aConversionWhoseFunctionUnlinksMapsLikeAPlainAxis();
+    void aConversionWhoseFunctionRemovesItsAxisHasNoPixel();
+    void aFunctionThatDeletesItsAxisRunsOnce();
+    void anInverseFunctionMayDeleteTheSource();
+    void aForwardFunctionMayDeleteTheSourceWhileItReverses();
+    void aForwardFunctionMayDeleteTheSourceDuringItsScaleChange();
     void plottableRescaleOnlyEnlargeDoesNotGrow();
     void aNegativeOrNanMarginIsRefused();
     void constantDataTakesNoMargin();

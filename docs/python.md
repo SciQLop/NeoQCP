@@ -122,6 +122,8 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
 - A part that was removed, or whose plot was deleted, raises `RuntimeError` when you use it. Hold the plot, not only
   its parts, when you need them later.
 - A wrong argument type raises `TypeError`, a wrong value `ValueError`, as in any Python library.
+- A link function (the callables given to `linkTo`) must not delete its axis or the source with `shiboken6.delete`.
+  The code that called it may still use them. Use `removeAxis()`: it frees the axis later.
 
 ## Not yet in Python
 

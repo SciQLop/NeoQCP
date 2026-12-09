@@ -1331,3 +1331,131 @@ void TestLinkedAxes::aConversionWhoseFunctionUnlinksMapsLikeAPlainAxis()
     QCOMPARE(pixel, follower->coordToPixel(4));
     QCOMPARE(gMisuses, 0);
 }
+
+void TestLinkedAxes::aConversionWhoseFunctionRemovesItsAxisHasNoPixel()
+{
+    QCustomPlot plot;
+    plot.resize(400, 300);
+    plot.xAxis->setRange(1, 10);
+    QCPAxis* follower = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    const QPointer<QCPAxis> watched(follower);
+    bool armed = false;
+    const auto removeOnce = [&armed, &plot, follower](double v) {
+        if (std::exchange(armed, false))
+            plot.axisRect()->removeAxis(QCPHandle<QCPAxis>(follower));
+        return v / 2.0;
+    };
+    follower->linkTo(plot.xAxis, twice, removeOnce);
+    plot.replot();
+    armed = true;
+    const double pixel = follower->coordToPixel(4);
+    QVERIFY2(std::isnan(pixel), "an axis out of its rect has no pixel");
+    runDeferredDeletes();
+    QVERIFY(watched.isNull());
+
+    QCPAxis* second = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    second->linkTo(plot.xAxis, [&armed, &plot, second](double x) {
+        if (std::exchange(armed, false))
+            plot.axisRect()->removeAxis(QCPHandle<QCPAxis>(second));
+        return 2.0 * x;
+    }, half);
+    plot.replot();
+    armed = true;
+    QVERIFY2(std::isnan(second->pixelToCoord(100)), "an axis out of its rect has no value");
+    runDeferredDeletes();
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestLinkedAxes::aFunctionThatDeletesItsAxisRunsOnce()
+{
+    QCustomPlot plot;
+    plot.xAxis->setRange(1, 10);
+    QCPAxis* follower = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    bool armed = false;
+    int calls = 0;
+    follower->linkTo(plot.xAxis, [&](double x) {
+        if (armed)
+        {
+            ++calls;
+            if (calls == 1)
+                deleteAxis(plot, follower);
+        }
+        return 2.0 * x;
+    }, half);
+    armed = true;
+    plot.xAxis->setRange(2, 4);
+    QCOMPARE(calls, 1);
+
+    QCPAxis* other = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    calls = 0;
+    other->linkTo(plot.xAxis, twice, [&](double y) {
+        if (armed)
+        {
+            ++calls;
+            if (calls == 1)
+                deleteAxis(plot, other);
+        }
+        return y / 2.0;
+    });
+    other->setRange(QCPRange(10, 20));
+    QCOMPARE(calls, 1);
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestLinkedAxes::anInverseFunctionMayDeleteTheSource()
+{
+    QCustomPlot plot;
+    QCPAxis* source = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    source->setRange(1, 10);
+    const QPointer<QCPAxis> watched(source);
+    bool armed = false;
+    plot.xAxis2->linkTo(QCPHandle<QCPAxisBase>(source), twice, [&](double y) {
+        if (std::exchange(armed, false))
+            deleteAxis(plot, source);
+        return y / 2.0;
+    });
+    armed = true;
+    plot.xAxis2->setRange(QCPRange(4, 8));
+    QVERIFY(watched.isNull());
+    QVERIFY(!plot.xAxis2->linkSource());
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestLinkedAxes::aForwardFunctionMayDeleteTheSourceWhileItReverses()
+{
+    QCustomPlot plot;
+    QCPAxis* source = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    source->setRange(1, 10);
+    const QPointer<QCPAxis> watched(source);
+    bool armed = false;
+    plot.xAxis2->linkTo(QCPHandle<QCPAxisBase>(source), [&](double x) {
+        if (std::exchange(armed, false))
+            deleteAxis(plot, source);
+        return 2.0 * x;
+    }, half);
+    armed = true;
+    source->setRangeReversed(true);
+    QVERIFY(watched.isNull());
+    QVERIFY(!plot.xAxis2->linkSource());
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestLinkedAxes::aForwardFunctionMayDeleteTheSourceDuringItsScaleChange()
+{
+    QCustomPlot plot;
+    QCPAxis* source = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    source->setRange(1, 10);
+    const QPointer<QCPAxis> watched(source);
+    bool armed = false;
+    plot.xAxis2->linkTo(QCPHandle<QCPAxisBase>(source), [&](double x) {
+        if (std::exchange(armed, false))
+            deleteAxis(plot, source);
+        return 2.0 * x;
+    }, half);
+    armed = true;
+    // (1, 10) is already a log range: only the follower refresh of the new mapping calls forward.
+    source->setScale(QCPScale::log());
+    QVERIFY(watched.isNull());
+    QVERIFY(!plot.xAxis2->linkSource());
+    QCOMPARE(gMisuses, 0);
+}
