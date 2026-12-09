@@ -848,10 +848,16 @@ void QCPAxisBase::linkTo(const QCPHandle<QCPAxisBase>& sourceHandle, QCPAxisFunc
         unlink();
     auto link = std::make_shared<QCPAxisLink>();
     link->source = source;
+    const QPointer<QCPAxisBase> alive(this);
     const double forwardLower = forward(source->mRange.lower);
     const double forwardUpper = forward(source->mRange.upper);
     if (!std::isfinite(forwardLower) || !std::isfinite(forwardUpper))
         qDebug() << Q_FUNC_INFO << "the forward function is not finite at the source's range";
+    if (!alive)
+        return;
+    // The forward function above may have linked this axis itself: that link goes, this one stays.
+    if (mLink)
+        unlink();
     link->decreasing = forwardUpper < forwardLower;
     link->identity = identity;
     link->forward = std::move(forward);
@@ -876,7 +882,8 @@ void QCPAxisBase::linkTo(const QCPHandle<QCPAxisBase>& sourceHandle, QCPAxisFunc
         applyAutoscale(source->mAutoscale); // the source owns the range the follower shows
     notifyMappingChanged();
     refreshFromLink();
-    markAppearanceDirty();
+    if (alive)
+        markAppearanceDirty();
 }
 
 /*! \internal
@@ -895,10 +902,11 @@ void QCPAxisBase::refreshFromLink()
         markAppearanceDirty();
         return;
     }
-    // A link function may unlink or re-link this axis: the link it runs from stays alive until the end.
+    // A link function may unlink, re-link or delete this axis: the link it runs from stays alive until the end.
     const std::shared_ptr<const QCPAxisLink> link = mLink;
+    const QPointer<QCPAxisBase> alive(this);
     QCPRange fresh(link->forward(source->mRange.lower), link->forward(source->mRange.upper));
-    if (mLink != link)
+    if (!alive || mLink != link)
         return;
     fresh.normalize();
     if (!QCPRange::validRange(fresh))
@@ -1023,9 +1031,10 @@ void QCPAxisBase::commitRange(const QCPRange& range, RangeOrigin origin)
     if (clean.lower == mRange.lower && clean.upper == mRange.upper)
         return;
     const std::shared_ptr<const QCPAxisLink> link = mLink;
+    const QPointer<QCPAxisBase> linkAlive(this);
     const double lower = link->inverse(clean.lower);
     const double upper = link->inverse(clean.upper);
-    if (mLink != link)
+    if (!linkAlive || mLink != link)
         return;
     QCPRange sourceRange(lower, upper);
     sourceRange.normalize();

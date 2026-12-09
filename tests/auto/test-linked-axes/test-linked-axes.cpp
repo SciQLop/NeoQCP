@@ -1078,3 +1078,98 @@ void TestLinkedAxes::anInverseFunctionMayLinkItsOwnAxisAgain()
     QVERIFY(follower->link());
     QCOMPARE(gMisuses, 0);
 }
+
+void TestLinkedAxes::aForwardFunctionMayDeleteItsOwnAxis()
+{
+    QCustomPlot plot;
+    plot.xAxis->setRange(1, 10);
+    QCPAxis* follower = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    const QPointer<QCPAxis> watched(follower);
+    bool armed = false;
+    follower->linkTo(plot.xAxis, [&](double x) {
+        if (std::exchange(armed, false)) {
+            plot.axisRect()->removeAxis(QCPHandle<QCPAxis>(follower));
+            delete follower;
+        }
+        return 2.0 * x;
+    }, half);
+    armed = true;
+    plot.xAxis->setRange(2, 4);
+    QVERIFY(watched.isNull());
+    plot.xAxis->setRange(3, 5);
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestLinkedAxes::anInverseFunctionMayDeleteItsOwnAxis()
+{
+    QCustomPlot plot;
+    plot.xAxis->setRange(1, 10);
+    QCPAxis* follower = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    const QPointer<QCPAxis> watched(follower);
+    bool armed = false;
+    follower->linkTo(plot.xAxis, twice, [&](double y) {
+        if (std::exchange(armed, false)) {
+            plot.axisRect()->removeAxis(QCPHandle<QCPAxis>(follower));
+            delete follower;
+        }
+        return y / 2.0;
+    });
+    armed = true;
+    follower->setRange(QCPRange(4, 8));
+    QVERIFY(watched.isNull());
+    plot.xAxis->setRange(3, 5);
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestLinkedAxes::anExistingLinkMayBeReplacedFromItsForwardFunction()
+{
+    QCustomPlot plot;
+    plot.xAxis->setRange(1, 10);
+    QCPAxis* follower = plot.xAxis2;
+    bool armed = false;
+    follower->linkTo(plot.xAxis, [&](double x) {
+        if (std::exchange(armed, false))
+            follower->linkTo(plot.xAxis, [](double v) { return 3.0 * v; }, [](double v) { return v / 3.0; });
+        return 2.0 * x;
+    }, half);
+    armed = true;
+    plot.xAxis->setRange(2, 4);
+    QCOMPARE(follower->range(), QCPRange(6, 12));
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestLinkedAxes::anExistingLinkMayBeReplacedFromItsInverseFunction()
+{
+    QCustomPlot plot;
+    plot.xAxis->setRange(1, 10);
+    QCPAxis* follower = plot.xAxis2;
+    bool armed = false;
+    follower->linkTo(plot.xAxis, twice, [&](double y) {
+        if (std::exchange(armed, false))
+            follower->linkTo(plot.xAxis, [](double v) { return 3.0 * v; }, [](double v) { return v / 3.0; });
+        return y / 2.0;
+    });
+    armed = true;
+    follower->setRange(QCPRange(4, 8));
+    QCOMPARE(plot.xAxis->range(), QCPRange(1, 10));
+    QCOMPARE(follower->range(), QCPRange(3, 30));
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestLinkedAxes::aLinkMadeDuringTheFirstEvaluationLeavesNoStaleFollower()
+{
+    QCustomPlot plot;
+    QCPAxis* other = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    QCPAxis* third = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    QCPAxis* follower = plot.xAxis2;
+    bool again = false;
+    follower->linkTo(plot.xAxis, [&](double x) {
+        if (!std::exchange(again, true))
+            follower->linkTo(QCPHandle<QCPAxisBase>(other), twice, half);
+        return 2.0 * x;
+    }, half);
+    QCOMPARE(follower->linkSource(), plot.xAxis);
+    other->linkTo(QCPHandle<QCPAxisBase>(third), twice, half);
+    QCOMPARE(gMisuses, 0);
+    QCOMPARE(other->linkSource(), third);
+}

@@ -488,6 +488,47 @@ def test_unlink_relink_then_follower_death_drops_the_state(qapp):
     assert ref() is None
 
 
+def delete_axis(plot, axis):
+    plot.axisRect().removeAxis(axis)
+    shiboken6.delete(axis)
+
+
+def test_a_forward_function_that_deletes_its_own_axis_is_safe(qapp):
+    plot = NeoQCP.QCustomPlot()
+    source, follower = axes_of(plot)
+    armed = []
+
+    def deleting(c):
+        if armed:
+            armed.clear()
+            delete_axis(plot, follower)
+        return 2.0 * c
+
+    follower.linkTo(source, deleting, lambda f: f / 2.0)
+    armed.append(True)
+    source.setRange(NeoQCP.QCPRange(0, 10))
+    assert not shiboken6.isValid(follower)
+    source.setRange(NeoQCP.QCPRange(0, 5))
+
+
+def test_an_inverse_function_that_deletes_its_own_axis_is_safe(qapp):
+    plot = NeoQCP.QCustomPlot()
+    source, follower = axes_of(plot)
+    armed = []
+
+    def deleting(f):
+        if armed:
+            armed.clear()
+            delete_axis(plot, follower)
+        return f / 2.0
+
+    follower.linkTo(source, lambda c: 2.0 * c, deleting)
+    armed.append(True)
+    follower.setRange(NeoQCP.QCPRange(0, 20))
+    assert not armed
+    source.setRange(NeoQCP.QCPRange(0, 5))
+
+
 # Colour gradients: a gradient object drives a colour map as well as a preset does.
 
 

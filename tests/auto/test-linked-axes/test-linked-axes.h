@@ -48,6 +48,11 @@ private slots:
     void aForwardFunctionMayLinkItsOwnAxisAgain();
     void anInverseFunctionMayUnlinkItsOwnAxis();
     void anInverseFunctionMayLinkItsOwnAxisAgain();
+    void aForwardFunctionMayDeleteItsOwnAxis();
+    void anInverseFunctionMayDeleteItsOwnAxis();
+    void anExistingLinkMayBeReplacedFromItsForwardFunction();
+    void anExistingLinkMayBeReplacedFromItsInverseFunction();
+    void aLinkMadeDuringTheFirstEvaluationLeavesNoStaleFollower();
     void plottableRescaleOnlyEnlargeDoesNotGrow();
     void aNegativeOrNanMarginIsRefused();
     void constantDataTakesNoMargin();
