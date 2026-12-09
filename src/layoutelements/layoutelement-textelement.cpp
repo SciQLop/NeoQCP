@@ -45,6 +45,10 @@
 
   A text element can be added as follows:
   \snippet documentation/doc-code-snippets/mainwindow.cpp qcptextelement-creation
+
+  A subclass that overrides connectNotify must call this class's connectNotify: it tells the plot
+  that a slot may keep an input event, so the Python bindings can end that event's wrapper after
+  its signals (see setInputEventHandler). The bindings do not let Python override it.
 */
 
 /*! \fn void QCPTextElement::textChanged(const QString& text)

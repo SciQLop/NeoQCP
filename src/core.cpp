@@ -29,6 +29,7 @@
 #include "construct.h"
 #include "core.h"
 #include <QScopedValueRollback>
+#include <QThread>
 #include <memory>
 #include <algorithm>
 #include <utility>
@@ -137,6 +138,10 @@ const SignalPointerTypes signalPointerTypes;
 
   For tutorials on how to use QCustomPlot, see the website\n
   https://www.qcustomplot.com/
+
+  A subclass that overrides connectNotify must call this class's connectNotify: it tells the plot
+  that a slot may keep an input event, so the Python bindings can end that event's wrapper after
+  its signals (see setInputEventHandler). The bindings do not let Python override it.
 */
 
 /* start of documentation of inline functions */
@@ -1498,6 +1503,10 @@ void QCustomPlot::setSelectionRectMode(QCP::SelectionRectMode mode)
   If the previous rect is being dragged, it is canceled before it is deleted. A slot connected to
   its \ref QCPSelectionRect::canceled signal that installs a rect of its own wins: the rect passed
   here is then deleted. Passing the current rect does nothing.
+
+  The rect must be made with this plot (QCPSelectionRect's constructor takes it): a rect made for
+  another plot, or for none, is refused with a misuse report, and the current rect stays. The rect
+  tells its own plot when a slot connects to its signals.
 
   \see setSelectionRectMode
 */
@@ -4540,45 +4549,66 @@ namespace qcp::detail
 // forwarded as a mouse event, a handler reached through another) call it once, at the outermost. A scope for
 // another event, nested inside, puts the event it interrupted back as the current one when it ends.
 // Only a plot with a slot on a signal that hands out an input event is hooked: without one, no wrapper of the event
-// can exist, so the hook has nothing to do and the binding's lock is never taken.
+// can exist, so the hook has nothing to do and the binding's lock is never taken. A slot of the event may connect
+// the first such slot: the plot then hooks its open scopes at once (startHooking), so the wrappers made until then,
+// an outer Python frame's included, are recorded as held and stay valid.
 class InputEventScope
 {
 public:
     InputEventScope(QInputEvent* event, QCustomPlot* plot)
         : mEvent(event), mOutermost(event && currentInputEvent != event), mOuter(currentInputEvent), mPlot(plot),
-          mHooked(mOutermost && inputEventHandler && listens())
+          mOuterScope(innermost)
     {
         if (!mOutermost)
             return;
         currentInputEvent = event;
-        if (mHooked)
-            inputEventHandler(event, false);
+        innermost = this;
+        if (listens())
+            hookBefore();
     }
-    // Asks again: a slot of this event may have connected the first input slot, which the later signals of the
-    // event reach. The hook's before-call was skipped then, so every wrapper of the event was made during it.
+    // The flag read again covers only a slot connected from another thread during the event: its before-call
+    // could not run, so an outer Python frame's wrapper of this event may be invalidated (a RuntimeError, not a
+    // freed read). Qt shows the connection to emits before connectNotify runs, so no flag can close that window.
     ~InputEventScope()
     {
         if (!mOutermost)
             return;
         currentInputEvent = mOuter;
+        innermost = mOuterScope;
         if (inputEventHandler && (mHooked || listens()))
             inputEventHandler(mEvent, true);
     }
     InputEventScope(const InputEventScope&) = delete;
     InputEventScope& operator=(const InputEventScope&) = delete;
 
-private:
-    // A plot a slot deleted cannot tell whether a slot connected before: the hook runs.
-    [[nodiscard]] bool listens() const
+    //! \a plot got its first input slot, on the GUI thread: hooks the scopes of its events still open.
+    static void startHooking(const QCustomPlot* plot)
     {
-        return !mPlot || mPlot->mInputSlotsConnected.load(std::memory_order_relaxed);
+        for (InputEventScope* scope = innermost; scope; scope = scope->mOuterScope)
+            if (scope->mPlot == plot && !scope->mHooked)
+                scope->hookBefore();
     }
 
+private:
+    [[nodiscard]] bool listens() const
+    {
+        return mPlot && mPlot->mInputSlotsConnected.load(std::memory_order_relaxed);
+    }
+    void hookBefore()
+    {
+        mHooked = inputEventHandler != nullptr;
+        if (mHooked)
+            inputEventHandler(mEvent, false);
+    }
+
+    // The open outermost scopes, innermost first; GUI thread only, as input events are.
+    static inline InputEventScope* innermost = nullptr;
     QInputEvent* mEvent;
     bool mOutermost;
     const QInputEvent* mOuter;
     QPointer<QCustomPlot> mPlot;
-    bool mHooked;
+    InputEventScope* mOuterScope;
+    bool mHooked = false;
 };
 } // namespace qcp::detail
 
@@ -4622,8 +4652,11 @@ void QCustomPlot::watchInputConnection(const QMetaMethod& signal)
         return;
     static const QList<QByteArray> eventTypes { "QMouseEvent*", "QWheelEvent*", "QKeyEvent*", "QInputEvent*" };
     const auto handsOutAnEvent = [](const QByteArray& type) { return eventTypes.contains(type); };
-    if (std::ranges::any_of(signal.parameterTypes(), handsOutAnEvent))
-        mInputSlotsConnected.store(true, std::memory_order_relaxed);
+    if (!std::ranges::any_of(signal.parameterTypes(), handsOutAnEvent))
+        return;
+    mInputSlotsConnected.store(true, std::memory_order_relaxed);
+    if (QThread::currentThread() == thread())
+        qcp::detail::InputEventScope::startHooking(this);
 }
 
 void QCustomPlot::connectNotify(const QMetaMethod& signal)

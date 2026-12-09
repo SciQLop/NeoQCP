@@ -1341,6 +1341,8 @@
 
     <object-type name="QCustomPlot" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <!-- connectNotify tells the plot that a slot may keep an input event: Python cannot override it here. -->
+        <modify-function signature="connectNotify(const QMetaMethod&amp;)" access="final"/>
         <!-- A Python override gets a wrapper of the input event that dies after it, as PySide does for QWidget's
              event handlers: one it keeps raises RuntimeError later instead of reading a freed event. -->
         <modify-function signature="processRectSelection(QRect,QMouseEvent*)">
@@ -2340,6 +2342,8 @@
     </object-type>
     <object-type name="QCPTextElement" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <!-- connectNotify tells the plot that a slot may keep an input event: Python cannot override it here. -->
+        <modify-function signature="connectNotify(const QMetaMethod&amp;)" access="final"/>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
     </object-type>
@@ -2662,6 +2666,8 @@
     <!-- The rubber band of a drag selection: the plot owns it, and QCustomPlot.selectionRect() hands it out. -->
     <object-type name="QCPSelectionRect" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <!-- connectNotify tells the plot that a slot may keep an input event: Python cannot override it here. -->
+        <modify-function signature="connectNotify(const QMetaMethod&amp;)" access="final"/>
         <!-- Made with a plot, it belongs to the plot (its QObject parent), as in C++, whichever way it is handed over:
              the wrapper gives it up at once. Made with none, it stays Python's. (A Python parent link would clash
              with the owner reference the plot's getters add, and crash the collector.) -->

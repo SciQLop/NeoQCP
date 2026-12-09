@@ -1022,8 +1022,8 @@ protected:
     virtual void moveEvent(QMoveEvent* event) override;
     [[nodiscard]] bool eventFilter(QObject* watched, QEvent* event) override;
     virtual void showEvent(QShowEvent* event) override;
-    // Final: an override that skipped this one would hide a slot that may keep an input event from the hook.
-    void connectNotify(const QMetaMethod& signal) final;
+    // An override must call this one: it tells the plot that a slot may keep an input event.
+    void connectNotify(const QMetaMethod& signal) override;
     void watchInputConnection(const QMetaMethod& signal);
     virtual void hideEvent(QHideEvent* event) override;
     virtual void mouseDoubleClickEvent(QMouseEvent* event) override;

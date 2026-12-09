@@ -565,23 +565,25 @@ void TestQCustomPlot::aSelectionRectOfAnotherPlotOrOfNoneIsRefused()
 }
 
 // A slot of the event connects the first slot on an input signal: the signals after it in the same event reach
-// that slot, so the hook still runs after the event (its before-call had been skipped).
-void TestQCustomPlot::aSlotConnectedDuringAnEventGetsTheHookAfterIt()
+// that slot. The hook's before-call runs at the connection, so the wrappers made until then (an outer Python
+// frame's) stay valid, and its after-call runs when the event ends.
+void TestQCustomPlot::aSlotConnectedDuringAnEventGetsTheHookFromThenOn()
 {
   layOut(mPlot, QCP::iSelectPlottables);
   flatGraph(mPlot);
   connect(mPlot, &QCustomPlot::selectionChangedByUser, mPlot, [this] {
+    gKeyOrder << "connect";
     connect(mPlot, &QCustomPlot::plottableClick, mPlot, [](QCPPlottable*, int, QMouseEvent*) {});
   }, Qt::SingleShotConnection);
   gKeyOrder.clear();
   const auto previous = setInputEventHandler(recordHook);
   clickAt(mPlot, pixelOf(mPlot, 5, 5));
   QVERIFY(setInputEventHandler(previous) == recordHook);
-  QCOMPARE(gKeyOrder, (QStringList{"hook after"}));
+  QCOMPARE(gKeyOrder, (QStringList{"connect", "hook before", "hook after"}));
 }
 
-// The plot a slot deleted can no longer say whether a slot connected meanwhile, so the hook runs after the event.
-void TestQCustomPlot::anEventWhoseSlotDeletesThePlotGetsTheHookAfterIt()
+// No input slot was connected before the plot died, so no wrapper of the event can exist: no hook.
+void TestQCustomPlot::anEventWhoseSlotDeletesThePlotRunsNoHook()
 {
   layOut(mPlot, QCP::iSelectPlottables);
   flatGraph(mPlot);
@@ -594,7 +596,26 @@ void TestQCustomPlot::anEventWhoseSlotDeletesThePlotGetsTheHookAfterIt()
   clickAt(mPlot, pixelOf(mPlot, 5, 5));
   QVERIFY(setInputEventHandler(previous) == recordHook);
   QVERIFY(!mPlot);
-  QCOMPARE(gKeyOrder, (QStringList{"hook after"}));
+  QCOMPARE(gKeyOrder, QStringList());
+}
+
+// A slot connects the first input slot, then deletes the plot: the event's scope was hooked at the connection, so
+// its after-call still runs.
+void TestQCustomPlot::anEventWhoseSlotConnectsThenDeletesThePlotGetsBothHooks()
+{
+  layOut(mPlot, QCP::iSelectPlottables);
+  flatGraph(mPlot);
+  connect(mPlot, &QCustomPlot::selectionChangedByUser, mPlot, [this] {
+    connect(mPlot, &QCustomPlot::mousePress, mPlot, [](QMouseEvent*) {});
+    delete mPlot;
+    mPlot = nullptr;
+  }, Qt::SingleShotConnection);
+  gKeyOrder.clear();
+  const auto previous = setInputEventHandler(recordHook);
+  clickAt(mPlot, pixelOf(mPlot, 5, 5));
+  QVERIFY(setInputEventHandler(previous) == recordHook);
+  QVERIFY(!mPlot);
+  QCOMPARE(gKeyOrder, (QStringList{"hook before", "hook after"}));
 }
 
 // A legend group and an intervals plottable connect C++ slots to the plot's input signals. Those slots keep no

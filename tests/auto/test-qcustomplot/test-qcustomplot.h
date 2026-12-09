@@ -31,8 +31,9 @@ private slots:
   void aSlotOnASignalOfTheSelectionRectOrATextElementTurnsTheInputHookOn();
   void aTextElementConnectedBeforeItJoinsThePlotTurnsTheInputHookOn();
   void aSelectionRectOfAnotherPlotOrOfNoneIsRefused();
-  void aSlotConnectedDuringAnEventGetsTheHookAfterIt();
-  void anEventWhoseSlotDeletesThePlotGetsTheHookAfterIt();
+  void aSlotConnectedDuringAnEventGetsTheHookFromThenOn();
+  void anEventWhoseSlotDeletesThePlotRunsNoHook();
+  void anEventWhoseSlotConnectsThenDeletesThePlotGetsBothHooks();
   void theLibrarysOwnInputConnectionsLeaveTheInputHookOff();
   void aSlotConnectedFromAnotherThreadTurnsTheInputHookOn();
   void inputEventHookRunsAroundTheMouseAndWheelSignals();

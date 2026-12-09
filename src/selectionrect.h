@@ -72,8 +72,8 @@ signals:
     void brushChanged(const QBrush& brush);
 
 protected:
-    // Final for the reason QCustomPlot::connectNotify is.
-    void connectNotify(const QMetaMethod& signal) final;
+    // An override must call this one, as QCustomPlot::connectNotify says.
+    void connectNotify(const QMetaMethod& signal) override;
     // property members:
     QRect mRect;
     QPen mPen;

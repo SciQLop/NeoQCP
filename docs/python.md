@@ -122,6 +122,14 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
 - A part that was removed, or whose plot was deleted, raises `RuntimeError` when you use it. Hold the plot, not only
   its parts, when you need them later.
 - A wrong argument type raises `TypeError`, a wrong value `ValueError`, as in any Python library.
+- An input event (mouse, wheel, key) given to a slot or to an override lives only while it is delivered. One that
+  is kept and used later raises `RuntimeError`.
+- `connectNotify` cannot be overridden from Python on `QCustomPlot`, `QCPSelectionRect` and `QCPTextElement`: a
+  `connectNotify` defined in a Python subclass is never called. The plot needs its own to know which slots may keep
+  an input event.
+- A selection rect, a theme or a bars group made with a plot (`QCPSelectionRect(plot)`) belongs to that plot, as
+  in C++: it stays when the Python name is dropped. Made with no plot, it stays Python's, and the plot refuses such
+  a selection rect.
 - A link function (the callables given to `linkTo`) must not delete its axis or the source with `shiboken6.delete`.
   The code that called it may still use them. Use `removeAxis()`: it frees the axis later.
 

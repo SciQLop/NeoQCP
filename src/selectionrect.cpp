@@ -45,6 +45,10 @@
   The QCustomPlot instance connects own slots to the current selection rect instance, in order to
   react to an accepted selection rect interaction accordingly.
 
+  A subclass that overrides connectNotify must call this class's connectNotify: it tells the plot
+  that a slot may keep an input event, so the Python bindings can end that event's wrapper after
+  its signals (see setInputEventHandler). The bindings do not let Python override it.
+
   \ref isActive can be used to check whether the selection rect is currently active. An ongoing
   selection interaction can be cancelled programmatically via calling \ref cancel at any time.
 
@@ -120,8 +124,8 @@
 
 /*!
   Creates a new QCPSelectionRect instance. To make QCustomPlot use the selection rect instance,
-  pass it to \ref QCustomPlot::setSelectionRect. \a parentPlot should be set to the same
-  QCustomPlot widget.
+  pass it to \ref QCustomPlot::setSelectionRect. \a parentPlot must be that QCustomPlot widget:
+  the plot refuses a rect made for another plot or for none.
 */
 QCPSelectionRect::QCPSelectionRect(QCustomPlot* parentPlot)
         : QCPLayerable(parentPlot)

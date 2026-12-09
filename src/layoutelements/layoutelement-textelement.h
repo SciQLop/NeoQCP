@@ -109,8 +109,8 @@ signals:
     void textFlagsChanged(int textFlags);
 
 protected:
-    // Final for the reason QCustomPlot::connectNotify is.
-    void connectNotify(const QMetaMethod& signal) final;
+    // An override must call this one, as QCustomPlot::connectNotify says.
+    void connectNotify(const QMetaMethod& signal) override;
     // property members:
     QString mText;
     int mTextFlags;

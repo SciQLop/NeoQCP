@@ -12,7 +12,7 @@ import shiboken6
 from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QKeyEvent, QMouseEvent, QWheelEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QWidget
 
 import NeoQCP
 
@@ -659,24 +659,34 @@ def test_a_text_element_connected_before_it_joins_the_plot_kills_a_kept_event(qa
     assert_every_kept_event_is_dead(kept, 2)
 
 
-# connectNotify is final in C++ on the three classes with input signals, so shiboken has no override to call:
-# a Python connectNotify that skips super() cannot hide a slot from the input hook.
+# The bindings do not let Python override connectNotify on the three classes with input signals: a Python
+# connectNotify is ignored (never called), so one that skips super() cannot hide a slot from the input hook.
+_PYTHON_CONNECT_NOTIFY_CALLS = []
+
+
 class _SilentPlot(NeoQCP.QCustomPlot):
     def connectNotify(self, signal):
-        pass
+        _PYTHON_CONNECT_NOTIFY_CALLS.append(signal)
 
 
 class _SilentTitle(NeoQCP.QCPTextElement):
     def connectNotify(self, signal):
-        pass
+        _PYTHON_CONNECT_NOTIFY_CALLS.append(signal)
 
 
 class _SilentRect(NeoQCP.QCPSelectionRect):
     def connectNotify(self, signal):
-        pass
+        _PYTHON_CONNECT_NOTIFY_CALLS.append(signal)
 
 
-def test_a_plot_connectNotify_without_super_still_kills_a_kept_event(qapp):
+@pytest.fixture
+def python_connect_notify_calls():
+    _PYTHON_CONNECT_NOTIFY_CALLS.clear()
+    yield _PYTHON_CONNECT_NOTIFY_CALLS
+    assert _PYTHON_CONNECT_NOTIFY_CALLS == []
+
+
+def test_a_plot_connectNotify_without_super_still_kills_a_kept_event(qapp, python_connect_notify_calls):
     plot, pixel = shown_plot_with_a_line(_SilentPlot)
     kept = []
     plot.mousePress.connect(kept.append)
@@ -684,7 +694,7 @@ def test_a_plot_connectNotify_without_super_still_kills_a_kept_event(qapp):
     assert_every_kept_event_is_dead(kept, 1)
 
 
-def test_a_text_element_connectNotify_without_super_still_kills_a_kept_event(qapp):
+def test_a_text_element_connectNotify_without_super_still_kills_a_kept_event(qapp, python_connect_notify_calls):
     plot, _ = shown_plot_with_a_line()
     title = _SilentTitle(plot, "Title")
     plot.plotLayout().insertRow(0)
@@ -696,7 +706,7 @@ def test_a_text_element_connectNotify_without_super_still_kills_a_kept_event(qap
     assert_every_kept_event_is_dead(kept, 1)
 
 
-def test_a_selection_rect_connectNotify_without_super_still_kills_a_kept_event(qapp):
+def test_a_selection_rect_connectNotify_without_super_still_kills_a_kept_event(qapp, python_connect_notify_calls):
     plot, pixel = shown_plot_with_a_line()
     plot.setSelectionRect(_SilentRect(plot))
     assert isinstance(plot.selectionRect(), _SilentRect)
@@ -744,3 +754,101 @@ def test_a_rect_zoom_override_that_keeps_its_input_event_cannot_read_it_afterwar
     assert hook_calls == []
     assert set(kept) == {"start", "move", "end", "zoom"}
     assert_every_kept_event_is_dead(list(kept.values()), 4)
+
+
+def test_selection_and_key_overrides_that_keep_their_input_event_cannot_read_it_afterwards(qapp, counted_input_hook):
+    kept = {}
+
+    class Rect(NeoQCP.QCPSelectionRect):
+        def keyPressEvent(self, event):
+            kept.setdefault("rect key", event)
+            super().keyPressEvent(event)
+
+    class Plot(NeoQCP.QCustomPlot):
+        def processRectSelection(self, rect, event):
+            kept.setdefault("rect selection", event)
+            super().processRectSelection(rect, event)
+
+        def processPointSelection(self, event):
+            kept.setdefault("point selection", event)
+            super().processPointSelection(event)
+
+    plot, pixel = shown_plot_with_a_line(Plot)
+    plot.setInteractions(NeoQCP.QCP.Interaction.iSelectPlottables)
+    plot.setSelectionRect(Rect(plot))
+    start, end = pixel + QPoint(0, -40), pixel + QPoint(30, 20)
+    with counted_input_hook() as hook_calls:
+        QTest.mouseClick(plot, LEFT, NO_MODIFIER, pixel)
+        plot.setSelectionRectMode(NeoQCP.QCP.SelectionRectMode.srmSelect)
+        QTest.mousePress(plot, LEFT, NO_MODIFIER, start)
+        QApplication.postEvent(plot, dragged_to(end))
+        QApplication.processEvents()
+        QTest.mouseRelease(plot, LEFT, NO_MODIFIER, end)
+        QTest.mousePress(plot, LEFT, NO_MODIFIER, start)
+        QApplication.postEvent(plot, dragged_to(end))
+        QApplication.processEvents()
+        QTest.keyClick(plot, Qt.Key_Escape)                 # an active rect takes the key
+        QTest.mouseRelease(plot, LEFT, NO_MODIFIER, end)
+    assert hook_calls == []
+    assert set(kept) == {"rect key", "rect selection", "point selection"}
+    for event in kept.values():
+        with pytest.raises(RuntimeError):
+            event.type()
+
+
+# QObject's own event virtuals: a Python override of the plot's event() or eventFilter() that keeps its event.
+def test_an_event_override_that_keeps_its_input_event_cannot_read_it_afterwards(qapp):
+    kept = []
+
+    class Plot(NeoQCP.QCustomPlot):
+        def event(self, event):
+            if event.type() in (QEvent.Type.MouseButtonPress, QEvent.Type.KeyPress):
+                kept.append(event)
+            return super().event(event)
+
+    plot, pixel = shown_plot_with_a_line(Plot)
+    QTest.mousePress(plot, LEFT, NO_MODIFIER, pixel)
+    QTest.keyClick(plot, Qt.Key_A)
+    assert len(kept) >= 2
+    for event in kept:
+        with pytest.raises(RuntimeError):
+            event.type()
+
+
+def test_an_event_filter_override_that_keeps_its_input_event_cannot_read_it_afterwards(qapp):
+    kept = []
+
+    class Plot(NeoQCP.QCustomPlot):
+        def eventFilter(self, watched, event):
+            if event.type() in (QEvent.Type.MouseButtonPress, QEvent.Type.KeyPress):
+                kept.append(event)
+            return super().eventFilter(watched, event)
+
+    plot = Plot()
+    other = QWidget()
+    other.installEventFilter(plot)
+    QTest.mousePress(other, LEFT, NO_MODIFIER, QPoint(5, 5))
+    QTest.keyClick(other, Qt.Key_A)
+    assert len(kept) >= 2
+    for event in kept:
+        with pytest.raises(RuntimeError):
+            event.type()
+
+
+# An event() override still holds its event after super().event(): a slot connecting the first input slot during
+# that event must not make the hook invalidate the override's wrapper while the override runs.
+def test_an_event_override_reads_its_event_after_a_slot_connected_during_it(qapp):
+    seen = []
+
+    class Plot(NeoQCP.QCustomPlot):
+        def event(self, event):
+            handled = super().event(event)
+            if event.type() == QEvent.Type.MouseButtonRelease:
+                seen.append(event.position().toPoint())
+            return handled
+
+    plot, pixel = shown_plot_with_a_line(Plot)
+    plot.setInteractions(NeoQCP.QCP.Interaction.iSelectPlottables)
+    plot.selectionChangedByUser.connect(lambda: plot.mousePress.connect(lambda event: None))
+    QTest.mouseClick(plot, LEFT, NO_MODIFIER, pixel)
+    assert seen == [pixel]

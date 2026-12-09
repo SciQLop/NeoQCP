@@ -24,6 +24,7 @@
 ****************************************************************************/
 
 #include <QScopeGuard>
+#include <array>
 #include <optional>
 #include "Profiling.hpp"
 
@@ -35,6 +36,7 @@
 #include "layout.h"
 #include "misuse.h"
 #include "layoutelements/area.h"
+#include "layoutelements/layoutelement-textelement.h"
 #include "layoutelements/layoutelement-axisrect.h"
 #include "layoutelements/layoutelement-legend.h"
 #include "painting/draw-commands.h"
@@ -1219,18 +1221,20 @@ void QCPLayerable::initializeParentPlot(QCustomPlot* parentPlot)
 
 /*! \internal
 
-  Tells the plot of the slots connected to this object's signals before it joined: connectNotify had no plot to
-  tell then (see QCustomPlot::watchInputConnection).
+  Tells the plot of the slots connected before this object joined to a signal that hands out an input
+  event: connectNotify had no plot to tell then (see QCustomPlot::watchInputConnection). The table
+  lists the library's layerables that have such signals and can join a plot after they were made; a
+  selection rect cannot (the plot refuses a rect made for another plot or for none).
 */
 void QCPLayerable::reportConnectionsToThePlot()
 {
-    const QMetaObject* meta = metaObject();
-    for (int i = 0; i < meta->methodCount(); ++i)
-    {
-        const QMetaMethod method = meta->method(i);
-        if (method.methodType() == QMetaMethod::Signal && isSignalConnected(method))
-            mParentPlot->watchInputConnection(method);
-    }
+    static const std::array joiningInputSignals {
+        std::pair { &QCPTextElement::staticMetaObject, QMetaMethod::fromSignal(&QCPTextElement::clicked) },
+        std::pair { &QCPTextElement::staticMetaObject, QMetaMethod::fromSignal(&QCPTextElement::doubleClicked) },
+    };
+    for (const auto& [emitter, signal] : joiningInputSignals)
+        if (metaObject()->inherits(emitter) && isSignalConnected(signal))
+            mParentPlot->watchInputConnection(signal);
 }
 
 /*! \internal
