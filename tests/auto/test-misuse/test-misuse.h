@@ -20,6 +20,8 @@ private slots:
     void setCurrentLayerRefusesAnUnknownName();
     void setCurrentLayerRefusesALayerOfAnotherPlot();
     void removePlottableRefusesAForeignPlottable();
+    void setKeyAxisRefusesAForeignAxis();
+    void setValueAxisRefusesAForeignAxis();
     void removePlottableByIndexRefusesOutOfRange();
     void removeGraphByIndexRefusesOutOfRange();
     void removeItemByIndexRefusesOutOfRange();

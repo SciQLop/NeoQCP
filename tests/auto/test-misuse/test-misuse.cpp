@@ -148,6 +148,34 @@ void TestMisuse::removePlottableRefusesAForeignPlottable()
     QCOMPARE(plot.plottableCount(), 0);
 }
 
+void TestMisuse::setKeyAxisRefusesAForeignAxis()
+{
+    QCustomPlot plot;
+    QCustomPlot other;
+    QCPGraph* graph = plot.addGraph();
+    QCPAxis* before = graph->keyAxis().get();
+    QCPAxis* foreign = other.axisRect()->axis(QCPAxis::atBottom);
+
+    graph->setKeyAxis(QCPHandle<QCPAxis>(foreign));
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(graph->keyAxis().get(), before);
+}
+
+void TestMisuse::setValueAxisRefusesAForeignAxis()
+{
+    QCustomPlot plot;
+    QCustomPlot other;
+    QCPGraph* graph = plot.addGraph();
+    QCPAxis* before = graph->valueAxis().get();
+    QCPAxis* foreign = other.axisRect()->axis(QCPAxis::atLeft);
+
+    graph->setValueAxis(QCPHandle<QCPAxis>(foreign));
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(graph->valueAxis().get(), before);
+}
+
 void TestMisuse::removePlottableByIndexRefusesOutOfRange()
 {
     QCustomPlot plot;
