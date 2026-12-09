@@ -720,6 +720,24 @@ inline bool optionalNumber(PyObject* object, std::optional<double>& number)
     return true;
 }
 
+// The brush a call names. None or nothing is no brush (the item's own). Anything else a QBrush converts from is
+// a brush: a QBrush, a QColor, a Qt.GlobalColor or a gradient. False with the error set when it is none of those.
+// As for pens, a pointer conversion would take only a QBrush.
+inline bool brushArgument(PyObject* object, std::optional<QBrush>& brush)
+{
+    brush.reset();
+    if (!isGiven(object))
+        return true;
+    if (!Shiboken::Conversions::isPythonToCppValueConvertible(Shiboken::SbkType<QBrush>(), object)) {
+        PyErr_SetString(PyExc_TypeError, "brush must be a QBrush or a QColor");
+        return false;
+    }
+    QBrush converted;
+    Shiboken::Conversions::pythonToCppCopy(Shiboken::SbkType<QBrush>(), object, &converted);
+    brush = converted;
+    return true;
+}
+
 // The pen a call names. None or nothing is no pen (the item's own). Anything else a QPen converts from is a
 // pen: a QPen, a Qt.PenStyle or a QColor. False with the error set when it is none of those. A pointer
 // conversion would take only a QPen, so the pen arrives as the object and converts here.
@@ -788,15 +806,16 @@ inline bool lineOptionsFrom(QCPLineOptions& options, PyObject* pen, PyObject* wi
 
 // The options of a shape call: its outline pen and its fill brush, each kept at the item's own when null.
 // False with the error set when the pen is not a pen.
-inline bool shapeOptionsFrom(QCPShapeOptions& options, PyObject* pen, QBrush* brush)
+inline bool shapeOptionsFrom(QCPShapeOptions& options, PyObject* pen, PyObject* brush)
 {
     std::optional<QPen> outline;
-    if (!penArgument(pen, outline))
+    std::optional<QBrush> fill;
+    if (!penArgument(pen, outline) || !brushArgument(brush, fill))
         return false;
     if (outline)
         options.pen = *outline;
-    if (brush)
-        options.brush = *brush;
+    if (fill)
+        options.brush = *fill;
     return true;
 }
 

@@ -1280,7 +1280,7 @@
         </add-function>
         <!-- The matplotlib-named shortcuts (src/layoutelements/axisrect-shortcuts.h). Data is read in place or copied once
              (doublesOf); each options struct is keyword arguments; the item is owned by the plot, through this rect. -->
-        <add-function signature="bar(PyObject@keys@, PyObject@values@, QBrush*@brush@ = nullptr, PyObject@pen@ = nullptr, PyObject@width@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPBars*">
+        <add-function signature="bar(PyObject@keys@, PyObject@values@, PyObject@brush@ = nullptr, PyObject@pen@ = nullptr, PyObject@width@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPBars*">
             <inject-code class="target" position="beginning">
                 const auto keys = doublesOf(%1, "keys");
                 const auto values = doublesOf(%2, "values");
@@ -1288,7 +1288,8 @@
                 if (!keys || !values || !optionalNumber(%5, width) || !hasSameLength(*keys, *values))
                     return nullptr;
                 QCPBarOptions options;
-                options.brush = optionalOf(%3);
+                if (!brushArgument(%3, options.brush))
+                    return nullptr;
                 if (!penArgument(%4, options.pen))
                     return nullptr;
                 options.width = width;
@@ -1345,14 +1346,15 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPGraph_IDX]), graph, self);
             </inject-code>
         </add-function>
-        <add-function signature="hist(PyObject@samples@, int@bins@ = 10, QBrush*@brush@ = nullptr, PyObject@pen@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPHistogram*">
+        <add-function signature="hist(PyObject@samples@, int@bins@ = 10, PyObject@brush@ = nullptr, PyObject@pen@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPHistogram*">
             <inject-code class="target" position="beginning">
                 const auto samples = doublesOf(%1, "samples");
                 if (!samples)
                     return nullptr;
                 QCPHistOptions options;
                 options.bins = %2;
-                options.brush = optionalOf(%3);
+                if (!brushArgument(%3, options.brush))
+                    return nullptr;
                 if (!penArgument(%4, options.pen))
                     return nullptr;
                 options.name = %5;
@@ -1363,7 +1365,7 @@
             </inject-code>
         </add-function>
         <!-- samples holds one array per key: each key's box is drawn from its own samples. -->
-        <add-function signature="boxplot(PyObject@keys@, PyObject@samples@, PyObject@width@ = nullptr, QBrush*@brush@ = nullptr, PyObject@pen@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPStatisticalBox*">
+        <add-function signature="boxplot(PyObject@keys@, PyObject@samples@, PyObject@width@ = nullptr, PyObject@brush@ = nullptr, PyObject@pen@ = nullptr, QString@name@ = QString(), QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPStatisticalBox*">
             <inject-code class="target" position="beginning">
                 const auto keys = doublesOf(%1, "keys");
                 const auto samples = samplesPerKeyOf(%2);
@@ -1372,7 +1374,8 @@
                     return nullptr;
                 QCPBoxOptions options;
                 options.width = width;
-                options.brush = optionalOf(%4);
+                if (!brushArgument(%4, options.brush))
+                    return nullptr;
                 if (!penArgument(%5, options.pen))
                     return nullptr;
                 options.name = %6;
@@ -1419,7 +1422,7 @@
             </inject-code>
         </add-function>
         <!-- The tracer sits on graph at key. -->
-        <add-function signature="tracer(QCPGraph*@graph@, double@key@, QCPItemTracer::TracerStyle@style@ = QCPItemTracer::tsCrosshair, double@size@ = 6, PyObject@pen@ = nullptr, QBrush*@brush@ = nullptr)" return-type="QCPItemTracer*">
+        <add-function signature="tracer(QCPGraph*@graph@, double@key@, QCPItemTracer::TracerStyle@style@ = QCPItemTracer::tsCrosshair, double@size@ = 6, PyObject@pen@ = nullptr, PyObject@brush@ = nullptr)" return-type="QCPItemTracer*">
             <inject-code class="target" position="beginning">
                 QCPTracerOptions options;
                 options.style = %3;
@@ -1428,12 +1431,15 @@
                 if (!penArgument(%5, pen))
                     return nullptr;
                 options.pen = pen.value_or(QPen());
-                options.brush = optionalOf(%6).value_or(QBrush());
+                std::optional&lt;QBrush&gt; brush;
+                if (!brushArgument(%6, brush))
+                    return nullptr;
+                options.brush = brush.value_or(QBrush());
                 QCPItemTracer* item = %CPPSELF->tracer(QCPHandle&lt;QCPGraph>(%1), %2, options).get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemTracer_IDX]), item, self);
             </inject-code>
         </add-function>
-        <add-function signature="ellipse(PyObject@a@, PyObject@b@, PyObject@pen@ = nullptr, QBrush*@brush@ = nullptr)" return-type="QCPItemEllipse*">
+        <add-function signature="ellipse(PyObject@a@, PyObject@b@, PyObject@pen@ = nullptr, PyObject@brush@ = nullptr)" return-type="QCPItemEllipse*">
             <inject-code class="target" position="beginning">
                 QCP::Position a, b;
                 if (!positionFromPython(%1, a) || !positionFromPython(%2, b))
@@ -1445,7 +1451,7 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemEllipse_IDX]), item, self);
             </inject-code>
         </add-function>
-        <add-function signature="rect(PyObject@a@, PyObject@b@, PyObject@pen@ = nullptr, QBrush*@brush@ = nullptr)" return-type="QCPItemRect*">
+        <add-function signature="rect(PyObject@a@, PyObject@b@, PyObject@pen@ = nullptr, PyObject@brush@ = nullptr)" return-type="QCPItemRect*">
             <inject-code class="target" position="beginning">
                 QCP::Position a, b;
                 if (!positionFromPython(%1, a) || !positionFromPython(%2, b))
@@ -1490,7 +1496,7 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemStraightLine_IDX]), item, self);
             </inject-code>
         </add-function>
-        <add-function signature="axvspan(double@lower@, double@upper@, PyObject@pen@ = nullptr, QBrush*@brush@ = nullptr)" return-type="QCPItemSpan*">
+        <add-function signature="axvspan(double@lower@, double@upper@, PyObject@pen@ = nullptr, PyObject@brush@ = nullptr)" return-type="QCPItemSpan*">
             <inject-code class="target" position="beginning">
                 QCPShapeOptions shape;
                 if (!shapeOptionsFrom(shape, %3, %4))
@@ -1499,7 +1505,7 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemSpan_IDX]), item, self);
             </inject-code>
         </add-function>
-        <add-function signature="axhspan(double@lower@, double@upper@, PyObject@pen@ = nullptr, QBrush*@brush@ = nullptr)" return-type="QCPItemSpan*">
+        <add-function signature="axhspan(double@lower@, double@upper@, PyObject@pen@ = nullptr, PyObject@brush@ = nullptr)" return-type="QCPItemSpan*">
             <inject-code class="target" position="beginning">
                 QCPShapeOptions shape;
                 if (!shapeOptionsFrom(shape, %3, %4))

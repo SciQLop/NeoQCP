@@ -49,6 +49,15 @@ def test_pen_argument_takes_a_style_a_colour_or_none(qapp, pen):
     rect.axhline(0.5, pen=pen)
 
 
+# Brushes: a brush argument takes a QBrush, a QColor or None, like a pen takes a QColor.
+
+
+@pytest.mark.parametrize("brush", [QColor(31, 119, 180), None])
+def test_brush_argument_takes_a_colour_or_none(qapp, brush):
+    rect = NeoQCP.QCustomPlot().axisRect()
+    rect.bar([0.0, 1.0], [2.0, 3.0], brush=brush)
+
+
 def test_pen_argument_refuses_a_string(qapp):
     rect = NeoQCP.QCustomPlot().axisRect()
     with pytest.raises(TypeError):
