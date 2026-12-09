@@ -154,6 +154,8 @@ def test_daemon_thread_misusing_during_exit_does_not_hang_the_interpreter():
         """)
     result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=120)
     assert result.returncode == 0, result.stderr
+    assert "Fatal Python error" not in result.stderr
+    assert "terminate called" not in result.stderr
 
 
 # r3_delete_from_slot: removal from a mouse slot does nothing wrong. The mouse signals are not bound.

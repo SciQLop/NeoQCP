@@ -4528,12 +4528,13 @@ InputEventHandler inputEventHandler = nullptr;
 const QInputEvent* currentInputEvent = nullptr;
 
 // Calls the hook before and after one input event's slots; a null event does nothing. Nested entries for the same event (a touch
-// forwarded as a mouse event, a handler reached through another) call it once, at the outermost.
+// forwarded as a mouse event, a handler reached through another) call it once, at the outermost. A scope for
+// another event, nested inside, puts the event it interrupted back as the current one when it ends.
 class InputEventScope
 {
 public:
     explicit InputEventScope(QInputEvent* event)
-        : mEvent(event), mOutermost(event && currentInputEvent != event)
+        : mEvent(event), mOutermost(event && currentInputEvent != event), mOuter(currentInputEvent)
     {
         if (!mOutermost)
             return;
@@ -4545,7 +4546,7 @@ public:
     {
         if (!mOutermost)
             return;
-        currentInputEvent = nullptr;
+        currentInputEvent = mOuter;
         if (inputEventHandler)
             inputEventHandler(mEvent, true);
     }
@@ -4555,6 +4556,7 @@ public:
 private:
     QInputEvent* mEvent;
     bool mOutermost;
+    const QInputEvent* mOuter;
 };
 
 // The events whose signals hand a pointer to the event to the slots.

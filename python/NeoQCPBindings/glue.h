@@ -24,6 +24,9 @@ inline std::atomic<bool>& interpreterStopping()
 
 // True once the interpreter is shutting down. Taking the GIL then can hang, so cleanup that would need it is
 // skipped: the objects are left for the process to end.
+// A thread can still pass this check just before finalization begins and then ask for the GIL. That window is
+// inherent to the limited API: it has no Py_IsFinalizing, and the atexit flag is set before finalization starts,
+// so only a thread already past the check can be caught in it.
 inline bool pythonIsGone()
 {
     return interpreterStopping().load() || !Py_IsInitialized();

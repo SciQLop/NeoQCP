@@ -457,6 +457,30 @@ void TestQCustomPlot::keyEventHookRunsAroundTheKeySignals()
   QCOMPARE(gKeyOrder, (QStringList{"hook before", "press", "hook after", "hook before", "release", "hook after"}));
 }
 
+// A slot that sends a second event, then the first one again, nests two scopes. The inner one for the second event
+// puts the first back as the current event when it ends, so the first event's re-entry runs no hook of its own.
+void TestQCustomPlot::aNestedInputEventLeavesTheOuterOneCurrent()
+{
+  layOut(mPlot, QCP::Interactions());
+  gKeyOrder.clear();
+  QKeyEvent outer(QEvent::KeyPress, Qt::Key_Left, Qt::NoModifier);
+  QKeyEvent inner(QEvent::KeyPress, Qt::Key_Right, Qt::NoModifier);
+  bool sending = false;
+  connect(mPlot, &QCustomPlot::keyPress, mPlot, [&](QKeyEvent*) {
+    gKeyOrder << "press";
+    if (sending)
+      return;
+    sending = true;
+    QCoreApplication::sendEvent(mPlot, &inner);
+    QCoreApplication::sendEvent(mPlot, &outer);
+    sending = false;
+  });
+  const auto previous = setInputEventHandler(recordHook);
+  QCoreApplication::sendEvent(mPlot, &outer);
+  QVERIFY(setInputEventHandler(previous) == recordHook);
+  QCOMPARE(gKeyOrder, (QStringList{"hook before", "press", "hook before", "press", "hook after", "press", "hook after"}));
+}
+
 // Mouse and wheel events get the same hook, once per event, around every slot of the handler (the click signals
 // of a release included).
 void TestQCustomPlot::inputEventHookRunsAroundTheMouseAndWheelSignals()

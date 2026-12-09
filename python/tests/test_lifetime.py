@@ -349,6 +349,30 @@ def test_a_subclass_slot_keeps_its_key_release_raises_once_the_override_returns(
         kept[0].key()
 
 
+def test_a_slot_that_sends_the_same_key_event_again_leaves_the_override_its_event(qapp):
+    inside_override = []
+
+    class Plot(NeoQCP.QCustomPlot):
+        def keyPressEvent(self, event):
+            super().keyPressEvent(event)
+            inside_override.append(event.key())
+
+    plot = Plot()
+    plot.resize(200, 150)
+    plot.show()
+    resent = []
+
+    def resend_once(kept):
+        if not resent:
+            resent.append(True)
+            QApplication.sendEvent(plot, kept)
+
+    plot.keyPress.connect(resend_once)
+    QTest.keyClick(plot, Qt.Key_A)
+    assert resent == [True]
+    assert inside_override == [int(Qt.Key_A)] * 2
+
+
 LEFT, NO_MODIFIER = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
 
 
@@ -446,3 +470,49 @@ def test_a_subclass_reads_its_mouse_press_after_super_and_a_kept_one_dies(qapp):
     QTest.mousePress(plot, LEFT, NO_MODIFIER, pixel)
     assert seen == [pixel]
     assert_every_kept_event_is_dead(kept, 1)
+
+
+# The last holder of a numpy column may be a worker thread, while the main thread deletes the plot whose
+# graph viewed the column. The guard takes the GIL to release the buffer, so a deadlock between a spinning
+# worker and each delete path would show here as a timeout. The worker counts its turns: a delete that kept
+# the GIL for good would stop the count.
+_DELETE_WHILE_A_WORKER_HOLDS_THE_COLUMN = """
+import sys, threading, time
+sys.path.insert(0, {package_parent!r})
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+import numpy as np, shiboken6, NeoQCP
+plot = NeoQCP.QCustomPlot()
+holder = [np.arange(100000, dtype=float), np.arange(100000, dtype=float)]
+plot.axisRect().line(holder[0], holder[1])
+turns = [0]
+stop = threading.Event()
+def worker():
+    columns = list(holder)
+    del holder[:]
+    while not stop.is_set():
+        turns[0] += 1
+    columns.clear()
+threading.Thread(target=worker).start()
+time.sleep(0.2)
+mode = {mode!r}
+if mode == "shiboken_delete":
+    shiboken6.delete(plot)
+elif mode == "del":
+    del plot
+before = turns[0]
+time.sleep(0.2)
+assert turns[0] > before, "the worker stopped turning after the delete"
+stop.set()
+print("ok")
+"""
+
+
+@pytest.mark.parametrize("mode", ["shiboken_delete", "del", "interpreter_teardown"])
+def test_a_worker_holding_the_column_does_not_deadlock_the_plot_delete(mode):
+    package_parent = os.path.dirname(os.path.dirname(NeoQCP.__file__))
+    script = textwrap.dedent(_DELETE_WHILE_A_WORKER_HOLDS_THE_COLUMN).format(package_parent=package_parent, mode=mode)
+    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "ok"
+    assert "Fatal Python error" not in result.stderr

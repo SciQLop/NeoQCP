@@ -19,16 +19,17 @@ inline PyObject *&misuseWarningClass()
 // Runs on the thread that made the report, which may not hold the GIL. The warning is raised as a
 // Python exception only if a warnings filter makes it an error; that exception is reported through
 // sys.unraisablehook at once and cleared, so no error is ever left set for later code. A report made
-// while Python already holds an error is dropped: the warning cannot run with an error set.
+// while Python already holds an error is made anyway: the warning cannot run with an error set, so that
+// error is taken away for the report and put back after it. Both reach the user.
 inline void warnMisuse(const char *where, const char *what)
 {
     if (pythonIsGone() || !misuseWarningClass())
         return;
     Shiboken::GilState gil;
-    if (PyErr_Occurred())
-        return;
+    PyObject *pending = PyErr_GetRaisedException();
     if (PyErr_WarnFormat(misuseWarningClass(), 1, "%s: %s", where, what) < 0)
         PyErr_WriteUnraisable(nullptr);
+    PyErr_SetRaisedException(pending);
 }
 
 inline void installMisuseHandler(PyObject *warningClass)
