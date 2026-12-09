@@ -20,7 +20,7 @@ seeds, so pictures are not compared.
 | 1 | boxplot_demo | fails | `QCPAxisRect.statisticalBox()`: no box from explicit quartiles; `boxplot()` only takes raw samples (no whisker length, no outlier style) |
 | 2 | broken_axis | fails | no plot-level item creators (`QCustomPlot` line / rect items); `QCPItemPosition` setters only reachable through items |
 | 3 | categorical_variables | fails | `QCPAxisTickerText` not exported (ticker classes unbound); `QCPBarsGroup` creator missing |
-| 4 | colorbar_placement | fails | `QCustomPlot.colorScale()` creator missing (`QCPColorScale` has no creator on the plot); then `QCPColorMap2.setInterpolate` (row 17). The layout calls pass since 13c |
+| 4 | colorbar_placement | fails | the plot-level `QCustomPlot.colorScale()` creator is missing (the axis rect's `colorScale()` is bound); then `QCPColorMap2.setInterpolate` (row 17). The layout calls pass since 13c |
 | 5 | colormap_normalizations | fails | `QCPAxisRect.colorMap()` takes a preset only; no `QCPColorGradient` argument (custom colour stops) |
 | 6 | connectionstyle_demo | RUNS | |
 | 7 | contour_label_demo | fails | `QCPAxisRect.contourMap()` creator missing |
@@ -70,5 +70,5 @@ seeds, so pictures are not compared.
 3. `colorMap()` returns `QCPColorMap2`, which lacks `setInterpolate`; the C++ `QCPColorMap` is unbound (rows 17, 24, 25, 29).
 4. FIXED in 13c: `QCPLegend` lacked layerable members because its base `QCPLayoutGrid` was unbound (rows 15, 21).
 5. `colorMap()` cannot take a `QCPColorGradient` object (row 5).
-6. Open (found by row 15 in 13c): `setTitle(text, style=...)` is refused with "takes no keyword arguments"; the positional form works.
-7. Open (13d): `QCPLegend`, `QCPLayoutGrid`, `QCPLayoutInset`: the `QCPLayoutGrid` creators the ports expected (`plot.layoutGrid()`) do not exist. The ports now build `QCPLayoutGrid()` directly.
+6. FIXED in 13c fix round 1: `setTitle(text, style=...)` takes the keyword (the style has a default); the positional form works too.
+7. By design: there is no `plot.layoutGrid()` creator. C++ has none either (only `createAxisRect` and `setAxisRectGrid`). The ports build `QCPLayoutGrid()` directly.

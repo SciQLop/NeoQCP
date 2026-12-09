@@ -7,6 +7,7 @@ import pytest
 import shiboken6
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtGui import QFont
+from PySide6.QtTest import QTest
 
 import NeoQCP
 from NeoQCP import QCPLayoutGrid, QCPLayoutInset, QCPPlottableLegendItem, QCPTextStyle, QCustomPlot
@@ -88,9 +89,14 @@ def test_legend_click_hands_the_row_to_the_slot(qapp):
     legend = plot.legend()
     legend.clearItems()
     legend.addItem(graph)
+    legend.setVisible(True)   # a plot's legend starts hidden; a hidden one takes no click
+    plot.resize(400, 300)
+    plot.show()
+    plot.replot()
     seen = []
     plot.legendClick.connect(lambda _legend, item, _event: seen.append(item))
-    plot.legendClick.emit(legend, legend.item(0), None)
+    QTest.mouseClick(plot, Qt.LeftButton, Qt.NoModifier, legend.item(0).outerRect().center())
+    assert seen, "the click reached no legend row"
     assert isinstance(seen[0], QCPPlottableLegendItem)
     assert seen[0].plottable() is graph
 
@@ -136,3 +142,96 @@ def test_layout_lifetime_refused_python_element_is_invalid(qapp):
         QCustomPlot().legend().addElement(0, 0, grid)   # a legend takes its own rows only
     with pytest.raises(RuntimeError):
         grid.rect()
+
+
+def test_layout_readding_an_adopted_element_to_its_cell_is_refused(qapp):
+    grid = QCPLayoutGrid()
+    element = QCPLayoutGrid()
+    grid.addElement(0, 0, element)
+    with pytest.warns(NeoQCP.MisuseWarning):
+        assert grid.addElement(0, 0, element) is None
+    gc.collect()
+    assert grid.element(0, 0) is element
+    element.rect()
+
+
+def test_layout_taking_an_element_another_plotless_layout_holds_is_refused(qapp):
+    first = QCPLayoutGrid()
+    element = QCPLayoutGrid()
+    first.addElement(0, 0, element)
+    second = QCPLayoutGrid()
+    with pytest.warns(NeoQCP.MisuseWarning):
+        assert second.addElement(0, 0, element) is None
+    del second
+    gc.collect()
+    assert first.element(0, 0) is element
+
+
+def test_layout_readd_element_to_a_second_layout_moves_it(qapp):
+    layout = QCustomPlot().plotLayout()
+    grid = layout.addElement(1, 0, QCPLayoutGrid())
+    inner = layout.addElement(2, 0, QCPLayoutGrid())
+    assert inner.addElement(0, 0, grid) is grid
+    assert layout.element(1, 0) is None
+    assert inner.element(0, 0) is grid
+
+
+def test_layout_adding_the_same_element_twice_keeps_it_in_its_cell(qapp):
+    layout = QCustomPlot().plotLayout()
+    grid = layout.addElement(1, 0, QCPLayoutGrid())
+    assert layout.addElement(1, 0, grid) is grid
+    assert layout.element(1, 0) is grid
+
+
+def test_layout_refuses_an_element_of_another_plot(qapp):
+    layout = QCustomPlot().plotLayout()
+    other_plot = QCustomPlot()
+    other = other_plot.axisRect()
+    with pytest.warns(NeoQCP.MisuseWarning):
+        assert layout.addElement(1, 0, other) is None
+    assert layout.element(1, 0) is None
+    assert other_plot.axisRect() is other
+
+
+def test_legend_add_item_none_is_a_misuse(qapp):
+    legend = QCustomPlot().legend()
+    legend.clearItems()
+    with pytest.warns(NeoQCP.MisuseWarning):
+        legend.addItem(None)
+    assert legend.itemCount() == 0
+
+
+def test_legend_add_item_of_another_plots_plottable_is_a_misuse(qapp):
+    _plot, graph = plot_with_graph(qapp)
+    other_legend = QCustomPlot().legend()
+    other_legend.clearItems()
+    with pytest.warns(NeoQCP.MisuseWarning):
+        other_legend.addItem(graph)
+    assert not other_legend.hasItemWithPlottable(graph)
+
+
+def test_legend_row_raises_after_its_plottable_is_removed(qapp):
+    plot, graph = plot_with_graph(qapp)
+    legend = plot.legend()
+    legend.clearItems()
+    legend.addItem(graph)
+    row = legend.item(0)
+    plot.removePlottable(graph)
+    run_deferred_deletes()
+    run_deferred_deletes()
+    with pytest.raises(RuntimeError):
+        row.plottable()
+
+
+def test_axis_rect_title_takes_a_style_by_keyword_and_by_position(qapp):
+    rect = QCustomPlot().axisRect()
+    style = QCPTextStyle(font=QFont("", 20))
+    rect.setTitle("keyword", style=style)
+    rect.setTitle("position", style)
+
+
+def test_legend_title_takes_a_style_by_keyword_and_by_position(qapp):
+    legend = QCustomPlot().legend()
+    style = QCPTextStyle(font=QFont("", 20))
+    legend.setTitle("keyword", style=style)
+    legend.setTitle("position", style)

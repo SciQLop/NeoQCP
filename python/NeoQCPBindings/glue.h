@@ -150,10 +150,11 @@ void installPartConverter(const char *name, PyTypeObject *type)
     Shiboken::Conversions::setCppPointerToPythonFunction(converter, &partPointerToPython<Part>);
 }
 
-// A layout element no plot owns yet was made in Python. A plot's element is moved between cells instead.
-inline bool isPythonMade(const QCPLayoutElement *element)
+// An element whose wrapper still owns it was made in Python and no layout has taken it yet. Ownership
+// decides, not the plot: a plotless layout takes an element too, and then the element is C++'s.
+inline bool isPythonMade(const QCPLayoutElement *element, PyObject *wrapper)
 {
-    return element && !element->parentPlot().get();
+    return element && Shiboken::Object::hasOwnership(reinterpret_cast<SbkObject *>(wrapper));
 }
 
 // The layout takes a Python-made element: its wrapper gives the element up, and the wrapper is invalidated

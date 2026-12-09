@@ -729,7 +729,7 @@
         </add-function>
         <add-function signature="addElement(int@row@, int@column@, QCPLayoutElement*@element@)" return-type="QCPLayoutElement*">
             <inject-code class="target" position="beginning">
-                QCPLayoutElement* placed = isPythonMade(%3)
+                QCPLayoutElement* placed = isPythonMade(%3, %PYARG_3)
                     ? %CPPSELF->addElement(%1, %2, adoptPythonElement(%3, %PYARG_3)).get()
                     : %CPPSELF->addElement(%1, %2, QCPHandle&lt;QCPLayoutElement&gt;(%3)).get();
                 %PYARG_0 = partPointerToPython&lt;QCPLayoutElement&gt;(placed);
@@ -737,7 +737,7 @@
         </add-function>
         <add-function signature="addElement(QCPLayoutElement*@element@)" return-type="QCPLayoutElement*">
             <inject-code class="target" position="beginning">
-                QCPLayoutElement* placed = isPythonMade(%1)
+                QCPLayoutElement* placed = isPythonMade(%1, %PYARG_1)
                     ? %CPPSELF->addElement(adoptPythonElement(%1, %PYARG_1)).get()
                     : %CPPSELF->addElement(QCPHandle&lt;QCPLayoutElement&gt;(%1)).get();
                 %PYARG_0 = partPointerToPython&lt;QCPLayoutElement&gt;(placed);
@@ -1109,10 +1109,9 @@
             </inject-code>
         </add-function>
         <!-- setFrame's options become keyword arguments (ticks, grid). -->
-        <!-- The style overload of setTitle takes a QCPTextStyle the wrapper cannot default-build; the one-argument
-             setTitle stays. -->
+        <!-- setTitle's style is a keyword (style=), which needs a default: the plain QCPTextStyle. -->
         <modify-function signature="setTitle(const QString&amp;,const QCPTextStyle&amp;)" remove="all"/>
-        <add-function signature="setTitle(QString@title@, QCPTextStyle@style@)" return-type="void">
+        <add-function signature="setTitle(QString@title@, QCPTextStyle@style@ = QCPTextStyle())" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF->setTitle(%1, %2);</inject-code>
         </add-function>
         <modify-function signature="setFrame(QCPFrameOptions)" remove="all"/>
@@ -1465,8 +1464,19 @@
             </inject-code>
         </add-function>
         <!-- A row for a plottable, as the legend does for each new plottable: the legend keeps it. -->
+        <!-- The plottable asks for its own row, as it does when it joins: a plot mismatch or an empty pointer is a misuse. -->
         <add-function signature="addItem(QCPPlottable*@plottable@)" return-type="void">
-            <inject-code class="target" position="beginning">%CPPSELF->addItem(std::make_unique&lt;QCPPlottableLegendItem&gt;(%CPPSELF, %1));</inject-code>
+            <inject-code class="target" position="beginning">
+                if (%1)
+                    %1->addToLegend(QCPHandle&lt;QCPLegend&gt;(%CPPSELF));
+                else
+                    qcp::reportMisuse(Q_FUNC_INFO, "the plottable is empty");
+            </inject-code>
+        </add-function>
+        <!-- setTitle's style is a keyword (style=), which needs a default: the plain QCPTextStyle. -->
+        <modify-function signature="setTitle(const QString&amp;,const QCPTextStyle&amp;)" remove="all"/>
+        <add-function signature="setTitle(QString@title@, QCPTextStyle@style@ = QCPTextStyle())" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->setTitle(%1, %2);</inject-code>
         </add-function>
         <modify-function signature="removeItem(const QCPHandle&lt;QCPLegendItem&gt;&amp;)" remove="all"/>
         <add-function signature="removeItem(QCPLegendItem*@item@)" return-type="void">
