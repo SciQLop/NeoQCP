@@ -44,6 +44,10 @@ private slots:
     void aFollowerTakesItsMarginToItsSource();
     void linkingTakesTheSourcesMargin();
     void plottableRescaleOnAnIdentityFollowerUsesTheSourceMargin();
+    void aForwardFunctionMayUnlinkItsOwnAxis();
+    void aForwardFunctionMayLinkItsOwnAxisAgain();
+    void anInverseFunctionMayUnlinkItsOwnAxis();
+    void anInverseFunctionMayLinkItsOwnAxisAgain();
     void plottableRescaleOnlyEnlargeDoesNotGrow();
     void aNegativeOrNanMarginIsRefused();
     void constantDataTakesNoMargin();

@@ -11,6 +11,7 @@
 #include <QSet>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 namespace
 {
@@ -1020,5 +1021,60 @@ void TestLinkedAxes::plottableRescaleOnAnIdentityFollowerUsesTheSourceMargin()
     const auto graph = s.top->line(ramp(0, 10), ramp(0, 1));
     graph->rescaleKeyAxis();
     QCOMPARE(s.bottom->xAxis()->range(), QCPRange(-1, 11));
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestLinkedAxes::aForwardFunctionMayUnlinkItsOwnAxis()
+{
+    QCustomPlot plot;
+    plot.xAxis->setRange(1, 10);
+    QCPAxis* follower = plot.xAxis2;
+    follower->linkTo(plot.xAxis, [follower](double x) { follower->unlink(); return 2.0 * x; }, half);
+    QVERIFY(!follower->link());
+    plot.xAxis->setRange(2, 4);
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestLinkedAxes::aForwardFunctionMayLinkItsOwnAxisAgain()
+{
+    QCustomPlot plot;
+    plot.xAxis->setRange(1, 10);
+    QCPAxis* follower = plot.xAxis2;
+    bool again = false;
+    follower->linkTo(plot.xAxis, [&](double x) {
+        if (!std::exchange(again, true))
+            follower->linkTo(plot.xAxis, [](double v) { return 3.0 * v; }, [](double v) { return v / 3.0; });
+        return 2.0 * x;
+    }, half);
+    // The call that made the link finishes after the nested one, so its link is the one that stays.
+    QVERIFY(follower->link());
+    QCOMPARE(follower->range(), QCPRange(2, 20));
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestLinkedAxes::anInverseFunctionMayUnlinkItsOwnAxis()
+{
+    QCustomPlot plot;
+    plot.xAxis->setRange(1, 10);
+    QCPAxis* follower = plot.xAxis2;
+    follower->linkTo(plot.xAxis, twice, [follower](double y) { follower->unlink(); return y / 2.0; });
+    follower->setRange(QCPRange(4, 8));
+    QVERIFY(!follower->link());
+    QCOMPARE(gMisuses, 0);
+}
+
+void TestLinkedAxes::anInverseFunctionMayLinkItsOwnAxisAgain()
+{
+    QCustomPlot plot;
+    plot.xAxis->setRange(1, 10);
+    QCPAxis* follower = plot.xAxis2;
+    bool again = false;
+    follower->linkTo(plot.xAxis, twice, [&](double y) {
+        if (!std::exchange(again, true))
+            follower->linkTo(plot.xAxis, [](double v) { return 3.0 * v; }, [](double v) { return v / 3.0; });
+        return y / 2.0;
+    });
+    follower->setRange(QCPRange(4, 8));
+    QVERIFY(follower->link());
     QCOMPARE(gMisuses, 0);
 }

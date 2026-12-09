@@ -372,8 +372,8 @@ def test_a_link_function_that_links_again_does_not_crash_or_leave_nan(qapp):
 
     follower.linkTo(source, relinking, lambda f: f / 2.0)
     source.setRange(NeoQCP.QCPRange(0, 10))
-    lower, upper = follower.range().lower, follower.range().upper
-    assert np.isfinite(lower) and np.isfinite(upper)
+    assert follower.range().lower == pytest.approx(0.0)
+    assert follower.range().upper == pytest.approx(20.0)
 
 
 def test_a_range_slot_that_links_again_does_not_crash_or_leave_nan(qapp):
