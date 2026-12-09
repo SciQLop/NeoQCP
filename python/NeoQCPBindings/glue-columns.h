@@ -190,7 +190,10 @@ inline void ownDataForAppend(QCPGraph& graph)
     if (!edited.get() || dynamic_cast<const QCPGrowableMultiDataSource*>(edited.get()))
         return;
     std::vector<double> keys;
+    keys.reserve(static_cast<std::size_t>(edited.size()));
     std::vector<std::vector<double>> columns(static_cast<std::size_t>(edited.columnCount()));
+    for (auto& column : columns)
+        column.reserve(static_cast<std::size_t>(edited.size()));
     for (int i = 0; i < edited.size(); ++i) {
         keys.push_back(edited.keyAt(i));
         for (std::size_t c = 0; c < columns.size(); ++c)

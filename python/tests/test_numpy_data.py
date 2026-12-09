@@ -486,3 +486,47 @@ def test_keys_broken_in_place_after_plotting_do_not_crash(qapp, damage):
     plot.replot()
     plot.rescaleAxes()
     plot.replot()
+
+
+def test_a_strided_1d_column_is_copied_once(qapp):
+    keys = np.arange(20.0)
+    rc = sys.getrefcount(keys)
+    graph = NeoQCP.QCustomPlot().axisRect().line(keys[::2], np.arange(10.0))
+    assert sys.getrefcount(keys) == rc
+    assert [graph.componentValueAt(0, i) for i in range(10)] == list(np.arange(10.0))
+    assert graph.dataCount() == 10
+
+
+def test_a_transposed_grid_is_copied_once(qapp):
+    x, y = np.arange(4.0), np.arange(5.0)
+    z = np.arange(20.0).reshape(5, 4).T
+    rc = sys.getrefcount(z)
+    plot = NeoQCP.QCustomPlot()
+    plot.axisRect().colorMap(x, y, z)
+    assert sys.getrefcount(z) == rc
+
+
+def test_an_f_order_grid_is_copied_once(qapp):
+    x, y = np.arange(4.0), np.arange(5.0)
+    z = np.asfortranarray(np.arange(20.0).reshape(4, 5))
+    rc = sys.getrefcount(z)
+    plot = NeoQCP.QCustomPlot()
+    plot.axisRect().colorMap(x, y, z)
+    assert sys.getrefcount(z) == rc
+
+
+@pytest.mark.parametrize("components, row", [(1, [1.0, 2.0]), (1, []), (2, [1.0]), (2, [1.0, 2.0, 3.0])])
+def test_a_row_of_the_wrong_length_is_refused_and_changes_nothing(qapp, components, row):
+    values = np.arange(3.0 * components).reshape(3, components) if components > 1 else np.arange(3.0)
+    graph = NeoQCP.QCustomPlot().axisRect().line(np.arange(3.0), values)
+    with pytest.warns(NeoQCP.MisuseWarning):
+        graph.addData(3.0, np.array(row))
+    assert graph.dataCount() == 3
+
+
+def test_numpy_scalars_and_python_numbers_in_a_list_are_read_as_numbers(qapp):
+    graph = NeoQCP.QCustomPlot().axisRect().line(
+        [np.float64(0.0), 1, np.float32(2.0), np.int64(3), 4], [1.0, 2.0, 3.0, 4.0, 5.0])
+    assert graph.dataCount() == 5
+    with pytest.raises(TypeError):
+        NeoQCP.QCustomPlot().axisRect().line([0.0, True], [1.0, 2.0])

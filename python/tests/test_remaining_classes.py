@@ -326,3 +326,23 @@ def test_a_colour_map_without_a_bar_has_no_colour_scale_and_takes_contour_levels
 def test_a_colour_map_refuses_a_grid_that_does_not_match_its_axes(qapp):
     with pytest.raises(ValueError):
         QCustomPlot().axisRect().colorMap([0.0, 1.0, 2.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0], colorBar=False)
+
+
+@pytest.mark.parametrize("quartiles", [(float("nan"),) * 3, (float("inf"),) * 3, (1.0, float("nan"), 3.0)])
+def test_a_box_with_non_finite_quartiles_is_stored_quietly(qapp, recwarn, quartiles):
+    plot = QCustomPlot()
+    box = plot.axisRect().statisticalBox()
+    box.addData(1.0, 0.0, *quartiles, 4.0)
+    plot.resize(300, 200)
+    plot.replot()
+    assert box.dataCount() == 1
+    assert len(recwarn) == 0
+
+
+def test_a_box_at_a_non_finite_key_is_stored_quietly(qapp, recwarn):
+    plot = QCustomPlot()
+    box = plot.axisRect().statisticalBox()
+    box.addData(float("nan"), 0.0, 1.0, 2.0, 3.0, 4.0)
+    plot.replot()
+    assert box.dataCount() == 1
+    assert len(recwarn) == 0

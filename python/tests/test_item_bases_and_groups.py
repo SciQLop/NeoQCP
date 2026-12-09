@@ -416,3 +416,23 @@ def test_a_multi_column_graph_has_an_expandable_group_row(qapp):
     assert rows[0].graph() is graph
     rows[0].setExpanded(True)
     assert rows[0].expanded() is True
+
+
+@pytest.mark.parametrize("ids", [[2**53 + 1], np.array([2**53 + 1], dtype=np.int64), np.array([2**53 + 1], dtype=np.uint64),
+                                 np.array([2**53 + 1, 0], dtype=np.int64)[::2], [np.int64(2**53 + 1)]])
+def test_interval_ids_above_2_pow_53_stay_exact(qapp, ids):
+    rows = QCustomPlot().axisRect().intervals([0.0], [1.0], ids=ids)
+    assert list(rows.rowsWithIds([2**53 + 1])) == [0]
+    assert list(rows.rowsWithIds([2**53])) == []
+
+
+@pytest.mark.parametrize("ids", [[2**63], [-2**63 - 1], np.array([2**63], dtype=np.uint64), [1.5], [float("nan")]])
+def test_interval_ids_out_of_range_or_not_whole_are_a_value_error(qapp, ids):
+    with pytest.raises(ValueError):
+        QCustomPlot().axisRect().intervals([0.0], [1.0], ids=ids)
+
+
+def test_the_largest_and_smallest_int64_ids_are_exact(qapp):
+    rows = QCustomPlot().axisRect().intervals([0.0, 1.0], [1.0, 2.0], ids=[2**63 - 1, -2**63])
+    assert list(rows.rowsWithIds([2**63 - 1])) == [0]
+    assert list(rows.rowsWithIds([-2**63])) == [1]

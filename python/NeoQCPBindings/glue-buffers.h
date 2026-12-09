@@ -184,6 +184,13 @@ inline bool refusesNonNumbers(PyObject* object, const char* name)
     return true;
 }
 
+// A Python float (numpy's float64 is one) or an int that is not a bool: read without the dtype lookup
+// refusesNonNumbers costs per item.
+inline bool isPlainNumber(PyObject* item)
+{
+    return PyFloat_Check(item) || (PyLong_Check(item) && !PyBool_Check(item));
+}
+
 // simplify: a list, a tuple, or an element type the buffer path does not read is copied once, here.
 // Reading those in place needs a strided span type in the data source; add it when copying shows up.
 inline std::optional<NeoqcpColumn> copiedColumn(PyObject* object, const char* name)
@@ -194,7 +201,7 @@ inline std::optional<NeoqcpColumn> copiedColumn(PyObject* object, const char* na
     std::vector<double> values;
     while (PyObject* item = PyIter_Next(iterator.object())) {
         Shiboken::AutoDecRef element(item);
-        if (!PyFloat_CheckExact(item) && !PyLong_CheckExact(item) && refusesNonNumbers(item, name))
+        if (!isPlainNumber(item) && refusesNonNumbers(item, name))
             return std::nullopt;
         const double value = PyFloat_AsDouble(item);
         if (value == -1.0 && PyErr_Occurred()) {
