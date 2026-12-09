@@ -135,23 +135,31 @@ def test_misuse_in_an_event_loop_slot_is_unraisable_and_later_slots_run(qapp):
     assert NeoQCP.QCustomPlot().axisRect().line([0, 1], [0, 1]) is not None
 
 
-def test_a_report_made_through_the_exported_function_is_a_warning(qapp):
+def _exported_report(library):
+    report = library._ZN3qcp12reportMisuseEPKcS1_
+    report.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+    report.restype = None
+    return report
+
+
+def test_a_report_made_through_the_exported_function_is_a_warning(qapp, bindings_library):
     # The C++ entry the library's checks call, reached through ctypes. It cannot be reached with another error
     # set: ctypes raises a pending error as soon as a PyDLL call returns, so no ctypes program can keep one
     # set across two calls. The pending-error path of warnMisuse (take the error, report, put it back) is
-    # therefore kept as defensive code and is covered only by this ordinary report and its re-raise below.
-    module = ctypes.PyDLL(os.path.join(os.path.dirname(NeoQCP.__file__), "NeoQCPBindings.abi3.so"))
-    report = module._ZN3qcp12reportMisuseEPKcS1_
-    report.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
-    report.restype = None
-    message = _catch(lambda: report(b"here", b"something misused"))
+    # therefore defensive code that no test covers.
+    message = _catch(lambda: _exported_report(bindings_library)(b"here", b"something misused"))
     assert isinstance(message, MisuseWarning)
     assert "here: something misused" in str(message)
-    with pytest.raises(KeyError):
-        try:
-            raise KeyError("original")
-        finally:
-            _catch(lambda: report(b"here", b"while raising"))
+
+
+def test_a_report_made_as_an_error_leaves_no_error_set(qapp, bindings_library):
+    # A PyDLL call raises whatever error the C function left set, so a report that left its warning set would
+    # raise here; it must go to sys.unraisablehook instead.
+    report = _exported_report(bindings_library)
+    with _unraisable_reports() as reports, warnings.catch_warnings():
+        warnings.simplefilter("error")
+        report(b"here", b"misused as an error")
+    assert [type(error) for error in reports] == [MisuseWarning]
 
 
 def test_daemon_thread_misusing_during_exit_does_not_hang_the_interpreter():
