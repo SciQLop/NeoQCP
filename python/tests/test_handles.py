@@ -7,8 +7,9 @@ import weakref
 import numpy as np
 import pytest
 import shiboken6
-from PySide6.QtCore import QCoreApplication, QEvent
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt
 from PySide6.QtGui import QColor
+from PySide6.QtTest import QTest
 
 import NeoQCP
 
@@ -132,6 +133,41 @@ def test_a_selection_rect_a_slot_kept_raises_once_its_plot_is_deleted(qapp):
     shiboken6.delete(plot)
     with pytest.raises(RuntimeError):
         kept[0].pen()
+
+
+def test_setting_a_second_selection_rect_deletes_the_first(qapp):
+    plot = NeoQCP.QCustomPlot()
+    first = NeoQCP.QCPSelectionRect(plot)
+    plot.setSelectionRect(first)
+    second = NeoQCP.QCPSelectionRect(plot)
+    plot.setSelectionRect(second)
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    gc.collect()
+    assert plot.selectionRect() is second
+    with pytest.raises(RuntimeError):
+        first.pen()
+
+
+def test_dropping_the_python_name_of_a_set_rect_then_drag_selecting_does_not_crash(qapp):
+    plot = NeoQCP.QCustomPlot()
+    plot.resize(400, 300)
+    plot.show()
+    rect = plot.axisRect()
+    rect.xAxis().setRange(0, 10)
+    rect.yAxis().setRange(-1, 1)
+    plot.replot()
+    r = NeoQCP.QCPSelectionRect(plot)
+    plot.setSelectionRect(r)
+    del r
+    gc.collect()
+    plot.setSelectionRectMode(NeoQCP.QCP.SelectionRectMode.srmSelect)
+    start = QPoint(50, 50)
+    left, none = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
+    QTest.mousePress(plot, left, none, start)
+    QTest.mouseMove(plot, start + QPoint(30, 20))
+    QTest.mouseRelease(plot, left, none, start + QPoint(30, 20))
+    assert plot.selectionRect() is not None
+    plot.selectionRect().pen()
 
 
 class _Rect(NeoQCP.QCPSelectionRect):

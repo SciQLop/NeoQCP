@@ -104,6 +104,16 @@ def test_the_rect_creator_takes_both_axes_or_neither(qapp):
     assert isinstance(rect.addColorMap(rect.xAxis(), rect.yAxis()), QCPColorMap)
     with pytest.raises(ValueError, match="both axes"):
         rect.addColorMap(rect.xAxis())
+    with pytest.raises(ValueError, match="both axes"):
+        rect.addColorMap(valueAxis=rect.yAxis())
+
+
+def test_qcpcolormap_setdata_stays_unbound(qapp):
+    # setData was removed from QCPColorMap (typesystem); a plain hasattr would be true if any base
+    # class kept one, so check every class of the MRO for its own entry instead.
+    assert all("setData" not in vars(cls) for cls in QCPColorMap.__mro__)
+    with pytest.raises(AttributeError):
+        QCPColorMap.setData
 
 
 def test_the_data_cannot_be_made_in_python(qapp):

@@ -174,6 +174,36 @@ def test_removing_a_plottable_group_invalidates_its_wrapper(qapp):
     assert not shiboken6.isValid(group)
 
 
+def test_a_removed_plottable_group_wrapper_before_the_deferred_delete(qapp):
+    plot = QCustomPlot()
+    group, graph = make_group(plot)
+    plot.removePlottableGroup(group)
+    # Right after removal (the delete is deferred): touching the wrapper must not crash; it is
+    # either still valid or already invalid (RuntimeError). After the deferred delete it is dead.
+    try:
+        group.name()
+    except RuntimeError:
+        pass
+    run_deferred_deletes()
+    assert not shiboken6.isValid(group)
+    with pytest.raises(RuntimeError):
+        group.name()
+
+
+def test_the_last_member_leaving_by_plot_removal_leaves_an_empty_group(qapp):
+    plot = QCustomPlot()
+    group, graph = make_group(plot)
+    assert group.members() == [graph]
+    plot.removePlottable(graph)
+    run_deferred_deletes()
+    gc.collect()
+    # Leaving the last member does not delete the group: memberLeft() only emits; the group stays,
+    # empty, owned by the plot (only removePlottableGroup or the plot's own deletion frees it).
+    assert shiboken6.isValid(group)
+    assert group.members() == []
+    assert plot.plottableGroups() == [group]
+
+
 # --- lanes and intervals --------------------------------------------------------------------------------------------
 
 def test_lane_layout_names_its_lanes(qapp):

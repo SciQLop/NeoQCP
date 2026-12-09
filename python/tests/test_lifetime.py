@@ -46,14 +46,35 @@ def test_a_refused_range_warns_and_keeps_the_range(qapp):
     assert (r.lower, r.upper) == (0, 5)
 
 
-def test_a_rect_collected_in_a_cycle_does_not_crash_the_next_plot(qapp):
-    # The cycle's garbage collection frees the rect's plot, whose C++ teardown invalidates the rect
-    # wrapper while the collector is still clearing it.
+# Runs in a subprocess: the cycle's collection frees a rect's plot, whose teardown invalidates the
+# rect wrapper while the collector is still clearing it. A crash here would take down pytest rather
+# than report as a failure, so the child's exit code is what is checked.
+_CYCLE_COLLECT_SCRIPT = textwrap.dedent("""
+    import gc, sys
+    sys.path.insert(0, {package_parent!r})
+    from PySide6.QtWidgets import QApplication
+    app = QApplication([])
+    import NeoQCP
     cycle = [NeoQCP.QCustomPlot().axisRect()]
     cycle.append(cycle)
     del cycle
     gc.collect()
     NeoQCP.QCustomPlot().axisRect().xAxis().range()
+    print("ok")
+""")
+
+
+def test_a_rect_collected_in_a_cycle_does_not_crash_the_next_plot():
+    package_parent = os.path.dirname(os.path.dirname(NeoQCP.__file__))
+    script = textwrap.dedent(_CYCLE_COLLECT_SCRIPT).format(package_parent=package_parent)
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True, text=True, timeout=120,
+        env={**os.environ, "QT_QPA_PLATFORM": "offscreen"},
+    )
+    assert result.returncode == 0, (result.returncode, result.stdout, result.stderr[-500:])
+    assert result.stdout.strip() == "ok"
+    assert "Fatal Python error" not in result.stderr
 
 
 def test_a_new_rect_at_a_freed_address_is_usable(qapp):
