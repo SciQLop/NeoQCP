@@ -53,3 +53,88 @@ def test_pen_argument_refuses_a_string(qapp):
     rect = NeoQCP.QCustomPlot().axisRect()
     with pytest.raises(TypeError):
         rect.line([0.0, 1.0], [0.0, 1.0], pen="red")
+
+
+# Tickers: an axis takes a ticker; the text and date ticker are classes of their own.
+
+
+def test_tickers_are_axis_tickers(qapp):
+    assert isinstance(NeoQCP.QCPAxisTickerText(), NeoQCP.QCPAxisTicker)
+    assert isinstance(NeoQCP.QCPAxisTickerDateTime(), NeoQCP.QCPAxisTicker)
+
+
+def test_axis_takes_a_text_ticker(qapp):
+    axis = NeoQCP.QCustomPlot().axisRect().xAxis()
+    ticker = NeoQCP.QCPAxisTickerText()
+    ticker.addTick(1.0, "Mon")
+    axis.setTicker(ticker)
+
+
+def test_text_ticker_from_ticks(qapp):
+    axis = NeoQCP.QCustomPlot().axisRect().xAxis()
+    axis.setTicker(NeoQCP.QCPAxisTickerText.fromTicks([1.0, 2.0], ["Mon", "Tue"]))
+
+
+def test_axis_takes_a_date_time_ticker(qapp):
+    axis = NeoQCP.QCustomPlot().axisRect().xAxis()
+    axis.setTicker(NeoQCP.QCPAxisTickerDateTime())
+
+
+def test_a_ticker_is_kept_alive_by_the_axis_that_takes_it(qapp):
+    plot = NeoQCP.QCustomPlot()
+    axis = plot.axisRect().xAxis()
+    ticker = NeoQCP.QCPAxisTickerText()
+    ticker.addTick(1.0, "one")
+    axis.setTicker(ticker)
+    ref = weakref.ref(ticker)
+    del ticker
+    gc.collect()
+    assert ref() is not None
+    axis.range()
+
+
+# Linked axes: the link functions are Python callables.
+
+
+def test_linked_axis_follows_through_python_callables(qapp):
+    plot = NeoQCP.QCustomPlot()
+    rect = plot.axisRect()
+    source = rect.axis(NeoQCP.QCPAxis.atLeft)
+    follower = rect.axis(NeoQCP.QCPAxis.atRight)
+    follower.linkTo(source, lambda c: 2.0 * c, lambda f: f / 2.0)
+    source.setRange(NeoQCP.QCPRange(0, 10))
+    assert follower.range().upper == pytest.approx(20.0)
+
+
+def test_callables_of_a_dead_plot_are_released(qapp):
+    class Token:
+        pass
+
+    token = Token()
+    ref = weakref.ref(token)
+    plot = NeoQCP.QCustomPlot()
+    rect = plot.axisRect()
+    source = rect.axis(NeoQCP.QCPAxis.atLeft)
+    follower = rect.axis(NeoQCP.QCPAxis.atRight)
+    follower.linkTo(source, lambda c, keep=token: c, lambda f: f)
+    del token
+    del source, follower, rect, plot
+    gc.collect()
+    QTest.qWait(0)
+    assert ref() is None
+
+
+def test_callable_that_raises_is_reported_not_fatal(qapp, monkeypatch):
+    reported = []
+    monkeypatch.setattr(sys, "unraisablehook", reported.append)
+    plot = NeoQCP.QCustomPlot()
+    rect = plot.axisRect()
+    source = rect.axis(NeoQCP.QCPAxis.atLeft)
+    follower = rect.axis(NeoQCP.QCPAxis.atRight)
+
+    def broken(_):
+        raise ZeroDivisionError("linked on purpose")
+
+    follower.linkTo(source, broken, lambda f: f)
+    source.setRange(NeoQCP.QCPRange(0, 10))
+    assert any(isinstance(item.exc_value, ZeroDivisionError) for item in reported)

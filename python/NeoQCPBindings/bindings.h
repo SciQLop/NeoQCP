@@ -11,6 +11,9 @@
 // The numeric column reads (glue-buffers.h) for the plot data calls; after qcustomplot.h, which they use.
 #include "glue-buffers.h"
 
+// The axis glue (glue-axes.h): tickers shared with Python and the callables of a linked axis.
+#include "glue-axes.h"
+
 // QCustomPlot overrides render/initialize/executeRenderPass with QRhiCommandBuffer
 // pointers, but core.h only forward-declares QRhiCommandBuffer. shiboken needs the
 // real class definition in the code model to bind those methods. Pulling the QRhi

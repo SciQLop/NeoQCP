@@ -756,10 +756,48 @@
             <inject-code class="target" position="beginning">%CPPSELF->setInsetAlignment(QCPHandle&lt;QCPLayoutElement&gt;(%1), %2);</inject-code>
         </add-function>
     </object-type>
+    <!-- Tickers: the tick generators of an axis. Plain C++ objects, not QObjects: an axis shares the Python
+         object it is given (setTicker, glue-axes.h). -->
+    <object-type name="QCPAxisTicker"/>
+    <object-type name="QCPAxisTickerText">
+        <inject-code class="native" position="beginning" file="glue-axes.h"/>
+        <!-- fromTicks(positions, labels): a text ticker with one label per position, owned by Python. -->
+        <add-function signature="fromTicks(PyObject@positions@, PyObject@labels@)" static="yes" return-type="QCPAxisTickerText*">
+            <inject-code class="target" position="beginning">%PYARG_0 = textTickerFrom(%1, %2);</inject-code>
+        </add-function>
+    </object-type>
+    <object-type name="QCPAxisTickerDateTime"/>
+    <object-type name="QCPAxisTickerFixed"/>
+    <object-type name="QCPAxisTickerLog"/>
+    <object-type name="QCPAxisTickerPi"/>
+    <object-type name="QCPAxisTickerSymlog"/>
+    <object-type name="QCPAxisTickerTime"/>
     <object-type name="QCPAxisBase" parent-management="yes" force-abstract="yes">
+        <inject-code class="native" position="beginning" file="glue-axes.h"/>
         <!-- Protected link hooks that return axis pointers: no Python use, so not bound. -->
         <modify-function signature="doLinkSource()const" remove="all"/>
         <modify-function signature="doMoveTarget()const" remove="all"/>
+        <!-- setTicker takes the Python ticker, shared with the axis (glue-axes.h). The QSharedPointer overload is not bound. -->
+        <modify-function signature="setTicker(QSharedPointer&lt;QCPAxisTicker&gt;)" remove="all"/>
+        <add-function signature="setTicker(PyObject@ticker@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                QSharedPointer&lt;QCPAxisTicker&gt; ticker;
+                if (!sharedTickerOf(%1, ticker))
+                    return nullptr;
+                %CPPSELF->setTicker(ticker);
+            </inject-code>
+        </add-function>
+        <!-- linkTo takes the source axis and the two link functions as Python callables (glue-axes.h): a callable
+             that raises reports its error and gives NaN. None is the identity. -->
+        <modify-function signature="linkTo(const QCPHandle&lt;QCPAxisBase&gt;&amp;,QCPAxisFunction,QCPAxisFunction)" remove="all"/>
+        <add-function signature="linkTo(QCPAxis*@source@, PyObject@forward@ = nullptr, PyObject@inverse@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCPAxisFunction forward, inverse;
+                if (!axisFunctionOf(%2, forward) || !axisFunctionOf(%3, inverse))
+                    return nullptr;
+                %CPPSELF->linkTo(QCPHandle&lt;QCPAxisBase&gt;(%1), forward, inverse);
+            </inject-code>
+        </add-function>
         <enum-type name="SelectablePart" flags="SelectableParts"/>
         <!-- draw/applyDefaultAntialiasingHint are pure virtuals inherited from QCPLayerable,
              re-declared as pure in axis-base.h (meaning-neutral) so the removals below match
