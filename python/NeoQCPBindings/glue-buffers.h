@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -377,9 +378,11 @@ inline void setDataInPlace(QCPGraph& graph, const NeoqcpColumn& keys, const std:
 // A graph whose data is a view of a caller's array cannot grow. Its first append or removal copies the rows
 // into the graph's own data, which the edit then changes. A graph that already owns its data is left as it
 // is. The copy is taken from the source the edit applies to: a staged swap's data, not the displayed one.
-// (A waterfall graph, the one source that refuses appends, is not bound, so Python never holds one.)
+// A waterfall graph refuses appends and has nothing to copy: its edit is left to that refusal.
 inline void ownDataForAppend(QCPGraph& graph)
 {
+    if (dynamic_cast<QCPWaterfallGraph*>(&graph))
+        return;
     const auto edited = graph.editedDataSource();
     if (!edited.get() || dynamic_cast<const QCPGrowableMultiDataSource*>(edited.get()))
         return;
@@ -820,6 +823,79 @@ inline bool shapeOptionsFrom(QCPShapeOptions& options, PyObject* pen, PyObject* 
     if (fill)
         options.brush = *fill;
     return true;
+}
+
+// An integer column of an interval call: the whole numbers of \a object, or \a count defaults (all 0, or 0..count-1
+// when \a ascending). False with the error set when it is not whole numbers.
+inline bool wholeNumbersOf(PyObject* object, const char* name, std::size_t count, bool ascending, std::vector<qint64>& out)
+{
+    if (!isGiven(object)) {
+        out.assign(count, 0);
+        if (ascending)
+            std::iota(out.begin(), out.end(), qint64 { 0 });
+        return true;
+    }
+    const auto numbers = doublesOf(object, name);
+    if (!numbers)
+        return false;
+    out.clear();
+    for (const double number : *numbers) {
+        if (!std::isfinite(number) || number != std::trunc(number)) {
+            PyErr_Format(PyExc_ValueError, "%s must be whole numbers", name);
+            return false;
+        }
+        out.push_back(static_cast<qint64>(number));
+    }
+    return true;
+}
+
+// The labels of an interval call: none, or one string per row. False with the error set otherwise.
+inline bool labelsOf(PyObject* object, QStringList& out)
+{
+    if (!isGiven(object))
+        return true;
+    Shiboken::AutoDecRef iterator(PyObject_GetIter(object));
+    if (iterator.isNull())
+        return false;
+    while (PyObject* item = PyIter_Next(iterator.object())) {
+        Shiboken::AutoDecRef label(item);
+        Py_ssize_t size = 0;
+        const char* utf8 = PyUnicode_Check(item) ? PyUnicode_AsUTF8AndSize(item, &size) : nullptr;
+        if (!utf8) {
+            if (!PyErr_Occurred())
+                PyErr_SetString(PyExc_TypeError, "labels must be strings");
+            return false;
+        }
+        out.append(QString::fromUtf8(utf8, static_cast<qsizetype>(size)));
+    }
+    return !PyErr_Occurred();
+}
+
+// The rows of an interval call as the column struct, checked as QCPIntervals::setData checks them (a ValueError
+// here, where the C++ call would throw). Nullopt with the error set.
+inline std::optional<qcp::intervals::Columns> intervalColumnsFrom(PyObject* start, PyObject* stop, PyObject* lane,
+                                                                  PyObject* category, PyObject* ids, PyObject* labels)
+{
+    const auto starts = doublesOf(start, "start");
+    const auto stops = doublesOf(stop, "stop");
+    if (!starts || !stops || !hasSameLength(*starts, *stops))
+        return std::nullopt;
+    const std::size_t count = starts->size();
+    std::vector<qint64> lanes, categories, rowIds;
+    qcp::intervals::Columns columns;
+    if (!wholeNumbersOf(lane, "lane", count, false, lanes) || !wholeNumbersOf(category, "category", count, false, categories)
+        || !wholeNumbersOf(ids, "ids", count, true, rowIds) || !labelsOf(labels, columns.labels))
+        return std::nullopt;
+    columns.start = *starts;
+    columns.stop = *stops;
+    columns.lane.assign(lanes.begin(), lanes.end());
+    columns.category.assign(categories.begin(), categories.end());
+    columns.ids = std::move(rowIds);
+    if (const auto error = qcp::intervals::invalidColumns(columns)) {
+        PyErr_SetString(PyExc_ValueError, error->c_str());
+        return std::nullopt;
+    }
+    return columns;
 }
 
 #endif

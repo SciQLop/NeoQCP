@@ -7,7 +7,7 @@ import pytest
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QPen
 
-from NeoQCP import (QCPColorMap2, QCPColorScale, QCPHistogram2D, QCPItemBracket, QCPItemCurve, QCPItemLine, QCPItemPixmap, QCPItemRect,
+from NeoQCP import (QCPItemPosition, QCPColorMap2, QCPColorScale, QCPHistogram2D, QCPItemBracket, QCPItemCurve, QCPItemLine, QCPItemPixmap, QCPItemRect,
                     QCPItemRichText, QCPItemRSpan, QCPItemText, QCPItemZoomIndicator, QCPLayoutGrid, QCPPolarArea,
                     QCPPolarGraph, QCPRange, QCPStatisticalBox, QCPTextElement, QCustomPlot)
 from NeoQCP import MisuseWarning
@@ -143,7 +143,7 @@ def test_item_position_takes_an_axis_rect_and_a_placement(qapp):
     plot = QCustomPlot()
     line = plot.addLine()
     line.start.setAxisRect(plot.axisRect())
-    line.start.setType(4)  # QCPItemPosition::ptAxisRectAbsolute
+    line.start.setType(QCPItemPosition.PositionType.ptAxisRectAbsolute)
     line.start.setCoords(QPointF(3.0, 4.0))
     assert line.start.coords() == QPointF(3.0, 4.0)
 

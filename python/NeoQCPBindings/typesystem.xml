@@ -289,7 +289,6 @@
     <rejection class="QCPLegendItem" function-name="representedRaw"/>
     <rejection class="QCPPlottableLegendItem" function-name="representedRaw"/>
     <rejection class="QCPLayoutElement" function-name="elements"/>
-    <rejection class="QCPLayoutElement" function-name="alignmentGroup"/>
     <rejection class="QCPLayout" function-name="elements"/>
     <rejection class="QCPLayout" function-name="elementsRaw"/>
     <rejection class="QCPLayout" function-name="elementAtRaw"/>
@@ -654,6 +653,96 @@
     <rejection class="QCPPolarAxisRadial" field-name="mTickLengthOut"/>
     <rejection class="QCPPolarAxisRadial" field-name="mTickPen"/>
     <rejection class="QCPPolarAxisRadial" field-name="mTicks"/>
+    <rejection class="QCPPolarArea" field-name="mGrid"/>
+    <rejection class="QCustomPlot" field-name="mItems"/>
+    <rejection class="QCustomPlot" field-name="mPlottableGroups"/>
+    <rejection class="QCPItem" field-name="mAnchoredPositions"/>
+    <rejection class="QCPItem" field-name="mAnchors"/>
+    <rejection class="QCPItem" field-name="mClipArea"/>
+    <rejection class="QCPItem" field-name="mClipToAxisRect"/>
+    <rejection class="QCPItem" field-name="mCore"/>
+    <rejection class="QCPItem" field-name="mIndexExtent"/>
+    <rejection class="QCPItem" field-name="mIndexExtentValid"/>
+    <rejection class="QCPItem" field-name="mItemSlot"/>
+    <rejection class="QCPItem" field-name="mMarking"/>
+    <rejection class="QCPItem" field-name="mMouseLastPixels"/>
+    <rejection class="QCPItem" field-name="mMousePressDetails"/>
+    <rejection class="QCPItem" field-name="mMousePressPart"/>
+    <rejection class="QCPItem" field-name="mPositions"/>
+    <rejection class="QCPItem" field-name="mPositionsSignal"/>
+    <rejection class="QCPItem" field-name="mSelectable"/>
+    <rejection class="QCPItem" field-name="mSelected"/>
+    <rejection class="QCPItem" function-name="anchorsRaw"/>
+    <rejection class="QCPItem" function-name="clipAreaRaw"/>
+    <rejection class="QCPItem" function-name="clipAxisRectRaw"/>
+    <rejection class="QCPItem" function-name="firstPositionRaw"/>
+    <rejection class="QCPItem" function-name="positionsRaw"/>
+    <rejection class="QCPItemAnchor" field-name="mChildrenX"/>
+    <rejection class="QCPItemAnchor" field-name="mChildrenY"/>
+    <rejection class="QCPItemAnchor" field-name="mLastPixel"/>
+    <rejection class="QCPItemAnchor" field-name="mName"/>
+    <rejection class="QCPItemAnchor" field-name="mParentItem"/>
+    <rejection class="QCPItemAnchor" field-name="mParentPlot"/>
+    <rejection class="QCPItemAnchor" field-name="mWhere"/>
+    <rejection class="QCPItemPosition" field-name="mArea"/>
+    <rejection class="QCPItemPosition" field-name="mKey"/>
+    <rejection class="QCPItemPosition" field-name="mParentAnchorX"/>
+    <rejection class="QCPItemPosition" field-name="mParentAnchorY"/>
+    <rejection class="QCPItemPosition" field-name="mPositionTypeX"/>
+    <rejection class="QCPItemPosition" field-name="mPositionTypeY"/>
+    <rejection class="QCPItemPosition" field-name="mSystem"/>
+    <rejection class="QCPItemPosition" field-name="mValue"/>
+    <rejection class="QCPSpanItem" field-name="mBorderPen"/>
+    <rejection class="QCPSpanItem" field-name="mBrush"/>
+    <rejection class="QCPSpanItem" field-name="mEdgesQuiet"/>
+    <rejection class="QCPSpanItem" field-name="mMovable"/>
+    <rejection class="QCPSpanItem" field-name="mRefusedAPixelOffset"/>
+    <rejection class="QCPSpanItem" field-name="mSelectedBorderPen"/>
+    <rejection class="QCPSpanItem" field-name="mSelectedBrush"/>
+    <rejection class="QCPPolarGrid" field-name="mAngularPen"/>
+    <rejection class="QCPPolarGrid" field-name="mAngularSubGridPen"/>
+    <rejection class="QCPPolarGrid" field-name="mAntialiasedSubGrid"/>
+    <rejection class="QCPPolarGrid" field-name="mAntialiasedZeroLine"/>
+    <rejection class="QCPPolarGrid" field-name="mArea"/>
+    <rejection class="QCPPolarGrid" field-name="mRadialAxis"/>
+    <rejection class="QCPPolarGrid" field-name="mRadialPen"/>
+    <rejection class="QCPPolarGrid" field-name="mRadialSubGridPen"/>
+    <rejection class="QCPPolarGrid" field-name="mRadialZeroLinePen"/>
+    <rejection class="QCPPolarGrid" field-name="mSubGridType"/>
+    <rejection class="QCPPolarGrid" field-name="mType"/>
+    <rejection class="QCPPlottableGroupLegendItem" function-name="representedRaw"/>
+    <rejection class="QCPIntervalsLegendItem" function-name="representedRaw"/>
+    <rejection class="QCPIntervals" field-name="mCallerLayout"/>
+    <rejection class="QCPIntervals" field-name="mCategoryColors"/>
+    <rejection class="QCPIntervals" field-name="mCategoryNames"/>
+    <rejection class="QCPIntervals" field-name="mCategoryOrder"/>
+    <rejection class="QCPIntervals" field-name="mColumns"/>
+    <rejection class="QCPIntervals" field-name="mEditModes"/>
+    <rejection class="QCPIntervals" field-name="mEditable"/>
+    <rejection class="QCPIntervals" field-name="mFollowedLayout"/>
+    <rejection class="QCPIntervals" field-name="mForbid"/>
+    <rejection class="QCPIntervals" field-name="mGesture"/>
+    <rejection class="QCPIntervals" field-name="mKeyPlot"/>
+    <rejection class="QCPIntervals" field-name="mLabelLayer"/>
+    <rejection class="QCPIntervals" field-name="mLabelRects"/>
+    <rejection class="QCPIntervals" field-name="mLanes"/>
+    <rejection class="QCPIntervals" field-name="mLayout"/>
+    <rejection class="QCPIntervals" field-name="mNotifiedRows"/>
+    <rejection class="QCPIntervals" field-name="mRecordedBars"/>
+    <rejection class="QCPIntervals" field-name="mRecordedBarsTransform"/>
+    <rejection class="QCPIntervals" field-name="mRecordedBarsValid"/>
+    <rejection class="QCPIntervals" field-name="mReportedNoLayout"/>
+    <rejection class="QCPIntervals" field-name="mRowCategories"/>
+    <rejection class="QCPIntervals" field-name="mRowNames"/>
+    <rejection class="QCPIntervals" field-name="mRubberBand"/>
+    <rejection class="QCPIntervals" field-name="mSnap"/>
+    <rejection class="QCPIntervals" field-name="mSnapStep"/>
+    <rejection class="QCPIntervals" field-name="mSnapTimes"/>
+    <rejection class="QCPIntervals" field-name="mStack"/>
+    <rejection class="QCPIntervals" field-name="mStyle"/>
+    <rejection class="QCPIntervals" field-name="mSubRow"/>
+    <rejection class="QCPIntervals" field-name="mSubRowGeneration"/>
+    <rejection class="QCPIntervals" function-name="dependentLayersRaw"/>
     <primitive-type name="std::string"/>
     <primitive-type name="std::size_t"/>
     <primitive-type name="long"/>
@@ -713,12 +802,6 @@
         <modify-function signature="setAxisRect(const QCPHandle&lt;QCPAxisRect&gt;&amp;)const" remove="all"/>
         <modify-function signature="setSystem(const QCPHandle&lt;QCPCoordinateSystem&gt;&amp;)const" remove="all"/>
         <modify-function signature="setArea(const QCPHandle&lt;QCPArea&gt;&amp;)const" remove="all"/>
-        <modify-function signature="type()const" remove="all"/>
-        <modify-function signature="typeX()const" remove="all"/>
-        <modify-function signature="typeY()const" remove="all"/>
-        <modify-function signature="setType(QCPItemPosition::PositionType)const" remove="all"/>
-        <modify-function signature="setTypeX(QCPItemPosition::PositionType)const" remove="all"/>
-        <modify-function signature="setTypeY(QCPItemPosition::PositionType)const" remove="all"/>
         <add-function signature="set(PyObject@position@)" return-type="void">
             <inject-code class="target" position="beginning">
                 QCP::Position position;
@@ -732,11 +815,6 @@
         </add-function>
         <add-function signature="setAxisRect(QCPAxisRect*@axisRect@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF->setAxisRect(QCPHandle&lt;QCPAxisRect&gt;(%1));</inject-code>
-        </add-function>
-        <!-- The placement, as a QCPItemPosition::PositionType value: the enum has no Python name, so the int is passed
-             (ptAxisRectAbsolute is 4). -->
-        <add-function signature="setType(int@type@)" return-type="void">
-            <inject-code class="target" position="beginning">%CPPSELF->setType(static_cast&lt;QCPItemPosition::PositionType&gt;(%1));</inject-code>
         </add-function>
         <add-function signature="asAnchor()const" return-type="QCPItemAnchorOps">
             <inject-code class="target" position="beginning">
@@ -877,6 +955,9 @@
         <enum-type name="SizeConstraintRect" python-type="IntEnum"/>
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
+        <add-function signature="alignmentGroup(QCP::MarginSide@side@)const" return-type="QCPAlignmentGroup*">
+            <inject-code class="target" position="beginning">%PYARG_0 = neoqcpOwnedToPython(Shiboken::SbkType&lt;QCPAlignmentGroup&gt;(), %CPPSELF->alignmentGroup(%1).data(), nullptr);</inject-code>
+        </add-function>
     </object-type>
     <!-- The layout base: its elements are plot parts. A removed element leaves the layout at once and is
          freed later (remove), and a Python-made element is handed to C++ when it is added (see addElement). -->
@@ -1020,6 +1101,38 @@
             <inject-code class="target" position="beginning">%CPPSELF->setColorScale(QCPHandle&lt;QCPColorScale&gt;(%1));</inject-code>
         </add-function>
     </object-type>
+    <!-- The item bases: abstract, so only the concrete items are made (the plot's add* creators). Their shared methods
+         and isinstance work through them. draw takes the opaque recording context, so it is removed; the
+         handle-taking accessors are replaced by object-returning ones. A Python draw() override is step 4. -->
+    <object-type name="QCPItemAnchor" copyable="no" force-abstract="yes">
+        <modify-function signature="QCPItemAnchor(QCPItem*,const QString&amp;,std::function&lt;QCP::Position()&gt;)" remove="all"/>
+    </object-type>
+    <object-type name="QCPItemPosition" copyable="no" force-abstract="yes">
+        <enum-type name="PositionType" python-type="IntEnum"/>
+        <modify-function signature="QCPItemPosition(QCPItem*,const QString&amp;)" remove="all"/>
+    </object-type>
+    <object-type name="QCPItem" parent-management="yes" force-abstract="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPItem()" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="drawnDataRange()const" remove="all"/>
+        <modify-function signature="hitTest(QCP::Pixels,QVariant*)const" remove="all"/>
+        <modify-function signature="indexExtent()const" remove="all"/>
+        <modify-function signature="clipAxisRect()const" remove="all"/>
+        <modify-function signature="clipArea()const" remove="all"/>
+        <modify-function signature="setClipAxisRect(const QCPHandle&lt;QCPAxisRect&gt;&amp;)" remove="all"/>
+        <modify-function signature="setClipArea(const QCPHandle&lt;QCPArea&gt;&amp;)" remove="all"/>
+        <add-function signature="setClipAxisRect(QCPAxisRect*@rect@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->setClipAxisRect(QCPHandle&lt;QCPAxisRect&gt;(%1));</inject-code>
+        </add-function>
+        <add-function signature="clipAxisRect()const" return-type="QCPAxisRect*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPAxisRect&gt;(%CPPSELF->clipAxisRect().get());</inject-code>
+        </add-function>
+    </object-type>
+    <object-type name="QCPSpanItem" parent-management="yes" force-abstract="yes">
+        <modify-function signature="QCPSpanItem()" remove="all"/>
+    </object-type>
     <!-- The text and annotation items, returned by QCPAxisRect.text() and annotation(). Their draw overrides take the
          opaque painter types, so draw is removed, as QCPLine's is. -->
     <object-type name="QCPItemText" parent-management="yes">
@@ -1099,6 +1212,34 @@
             <inject-code class="target" position="beginning">
                 QCPColorScale* scale = %CPPSELF->add&lt;QCPColorScale&gt;(%1, %2).get();
                 %PYARG_0 = createdPartToPython(scale, self);
+            </inject-code>
+        </add-function>
+        <!-- Plottable groups: the plot makes and owns them, one legend row each. -->
+        <modify-function signature="addPlottableGroup(const QString&amp;)" remove="all"/>
+        <modify-function signature="removePlottableGroup(const QCPHandle&lt;QCPPlottableGroup&gt;&amp;)" remove="all"/>
+        <modify-function signature="plottableGroups()const" remove="all"/>
+        <add-function signature="addPlottableGroup(QString@name@)" return-type="QCPPlottableGroup*">
+            <inject-code class="target" position="beginning">
+                QCPPlottableGroup* group = %CPPSELF->addPlottableGroup(%1).get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::SbkType&lt;QCPPlottableGroup&gt;(), group, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="removePlottableGroup(QCPPlottableGroup*@group@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->removePlottableGroup(QCPHandle&lt;QCPPlottableGroup&gt;(%1));</inject-code>
+        </add-function>
+        <add-function signature="plottableGroups()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = PyList_New(0);
+                for (const auto&amp; group : %CPPSELF->plottableGroups()) {
+                    Shiboken::AutoDecRef item(neoqcpOwnedToPython(Shiboken::SbkType&lt;QCPPlottableGroup&gt;(), group.get(), self));
+                    PyList_Append(%PYARG_0, item.object());
+                }
+            </inject-code>
+        </add-function>
+        <add-function signature="addLaneLayout()" return-type="QCPLaneLayout*">
+            <inject-code class="target" position="beginning">
+                QCPLaneLayout* layout = %CPPSELF->add&lt;QCPLaneLayout&gt;().get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::SbkType&lt;QCPLaneLayout&gt;(), layout, self);
             </inject-code>
         </add-function>
         <modify-function signature="ownedTheme()" remove="all"/>
@@ -1378,6 +1519,40 @@
                 if (!result &amp;&amp; PyErr_Occurred())
                     return nullptr;
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPColorMap2_IDX]), result, self);
+            </inject-code>
+        </add-function>
+        <!-- Interval rows: start and stop are numbers, lane, category and ids default to 0 and 0..n-1, labels to none.
+             A bad column set is a ValueError. -->
+        <add-function signature="intervals(PyObject@start@, PyObject@stop@, PyObject@lane@ = nullptr, PyObject@category@ = nullptr, PyObject@ids@ = nullptr, PyObject@labels@ = nullptr, QCPLaneLayout*@laneLayout@ = nullptr, QString@name@ = QString())" return-type="QCPIntervals*">
+            <inject-code class="target" position="beginning">
+                auto columns = intervalColumnsFrom(%1, %2, %3, %4, %5, %6);
+                if (!columns)
+                    return nullptr;
+                QCPIntervals* result = %CPPSELF->add&lt;QCPIntervals&gt;(std::move(*columns), QCPHandle&lt;QCPLaneLayout&gt;(%7)).get();
+                if (result)
+                    result->setName(%8);
+                %PYARG_0 = createdPartToPython(result, self);
+            </inject-code>
+        </add-function>
+        <!-- A waterfall: one graph whose value columns are stacked with an offset each. -->
+        <add-function signature="waterfall(PyObject@keys@, PyObject@values@, QString@name@ = QString())" return-type="QCPWaterfallGraph*">
+            <inject-code class="target" position="beginning">
+                const auto keys = neoqcpColumn(%1, "keys");
+                if (!keys)
+                    return nullptr;
+                const auto columns = neoqcpColumns(%2, "values");
+                if (!columns)
+                    return nullptr;
+                if (!hasKeyLength(*keys, *columns)) {
+                    PyErr_SetString(PyExc_ValueError, "keys and values must have equal length");
+                    return nullptr;
+                }
+                QCPWaterfallGraph* graph = %CPPSELF->add&lt;QCPWaterfallGraph&gt;().get();
+                if (graph) {
+                    setDataInPlace(*graph, *keys, *columns);
+                    graph->setName(%3);
+                }
+                %PYARG_0 = createdPartToPython(graph, self);
             </inject-code>
         </add-function>
         <!-- contourMap(): a colour map that joins no colour scale, for contour lines alone (C++: add<QCPColorMap2>(), then
@@ -1907,17 +2082,9 @@
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPItemRect" parent-management="yes">
-        <!-- QCPItem's own setter is not visible to shiboken (its base is not bound): named here. -->
-        <add-function signature="setClipToAxisRect(bool@clip@)" return-type="void">
-            <inject-code class="target" position="beginning">%CPPSELF->setClipToAxisRect(%1);</inject-code>
-        </add-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPItemLine" parent-management="yes">
-        <!-- QCPItem's own setter is not visible to shiboken (its base is not bound): named here. -->
-        <add-function signature="setClipToAxisRect(bool@clip@)" return-type="void">
-            <inject-code class="target" position="beginning">%CPPSELF->setClipToAxisRect(%1);</inject-code>
-        </add-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
     </object-type>
     <!-- The item kinds the plot creates with addLine() and friends: their drawing takes the opaque draw context, so draw
@@ -1995,6 +2162,9 @@
         <modify-function signature="graphs()const" remove="all"/>
         <modify-function signature="exactClipRegion()const" remove="all"/>
         <modify-function signature="grid()const" remove="all"/>
+        <add-function signature="grid()const" return-type="QCPPolarGrid*">
+            <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->grid().get(), self);</inject-code>
+        </add-function>
         <!-- polarGraph(keys, values): a polar graph of the area, its samples copied. -->
         <add-function signature="polarGraph(PyObject@keys@, PyObject@values@)" return-type="QCPPolarGraph*">
             <inject-code class="target" position="beginning">
@@ -2055,6 +2225,186 @@
         <modify-function signature="selectTestRect(const QRectF&amp;,bool)const" remove="all"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
         <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+    </object-type>
+    <!-- The polar area's grid: the area makes it, grid() hands it out. -->
+    <object-type name="QCPPolarGrid" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <enum-type name="GridType" flags="GridTypes"/>
+        <modify-function signature="draw(QCPPainter*)" remove="all"/>
+        <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
+        <modify-function signature="drawRadialGrid(QCPPainter*,const QPointF&amp;,const QVector&lt;double&gt;&amp;,const QPen&amp;,const QPen&amp;)" remove="all"/>
+        <modify-function signature="drawAngularGrid(QCPPainter*,const QPointF&amp;,double,const QVector&lt;QPointF&gt;&amp;,const QPen&amp;)" remove="all"/>
+        <modify-function signature="radialAxis()const" remove="all"/>
+        <modify-function signature="setRadialAxis(const QCPHandle&lt;QCPPolarAxisRadial&gt;&amp;)" remove="all"/>
+        <add-function signature="radialAxis()const" return-type="QCPPolarAxisRadial*">
+            <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->radialAxis().get(), self);</inject-code>
+        </add-function>
+        <add-function signature="setRadialAxis(QCPPolarAxisRadial*@axis@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->setRadialAxis(QCPHandle&lt;QCPPolarAxisRadial&gt;(%1));</inject-code>
+        </add-function>
+    </object-type>
+
+    <!-- Aligns layout element edges, inside one plot and across plots. The members own the group: it deletes itself
+         once the last of them leaves, and its wrapper is invalid from then on. -->
+    <object-type name="QCPAlignmentGroup" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="create(const QList&lt;QCPHandle&lt;QCPLayoutElement&gt;&gt;&amp;,QCP::MarginSides)" remove="all"/>
+        <modify-function signature="add(const QCPHandle&lt;QCPLayoutElement&gt;&amp;)" remove="all"/>
+        <modify-function signature="remove(const QCPHandle&lt;QCPLayoutElement&gt;&amp;)" remove="all"/>
+        <modify-function signature="elements()const" remove="all"/>
+        <add-function signature="create(PyObject@members@, QCP::MarginSides@sides@ = QCP::MarginSides(QCP::msLeft | QCP::msRight))" static="yes" return-type="QCPAlignmentGroup*">
+            <inject-code class="target" position="beginning">
+                const auto members = layoutElementsOf(%1);
+                if (!members)
+                    return nullptr;
+                QCPAlignmentGroup* group = QCPAlignmentGroup::create(*members, %2).data();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::SbkType&lt;QCPAlignmentGroup&gt;(), group, nullptr);
+            </inject-code>
+        </add-function>
+        <add-function signature="add(QCPLayoutElement*@element@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->add(QCPHandle&lt;QCPLayoutElement&gt;(%1));</inject-code>
+        </add-function>
+        <add-function signature="remove(QCPLayoutElement*@element@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->remove(QCPHandle&lt;QCPLayoutElement&gt;(%1));</inject-code>
+        </add-function>
+        <add-function signature="elements()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = PyList_New(0);
+                for (const auto&amp; element : %CPPSELF->elements()) {
+                    Shiboken::AutoDecRef item(partPointerToPython&lt;QCPLayoutElement&gt;(element.get()));
+                    PyList_Append(%PYARG_0, item.object());
+                }
+            </inject-code>
+        </add-function>
+    </object-type>
+
+    <!-- A set of plottables shown as one legend row. The plot makes it (addPlottableGroup) and owns it. -->
+    <object-type name="QCPPlottableGroup" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="parentPlot()const" remove="all"/>
+        <modify-function signature="members()const" remove="all"/>
+        <modify-function signature="addMember(const QCPHandle&lt;QCPPlottable&gt;&amp;)" remove="all"/>
+        <modify-function signature="removeMember(const QCPHandle&lt;QCPPlottable&gt;&amp;)" remove="all"/>
+        <add-function signature="members()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = PyList_New(0);
+                for (const auto&amp; member : %CPPSELF->members()) {
+                    Shiboken::AutoDecRef item(partPointerToPython&lt;QCPPlottable&gt;(member.get()));
+                    PyList_Append(%PYARG_0, item.object());
+                }
+            </inject-code>
+        </add-function>
+        <add-function signature="addMember(QCPPlottable*@plottable@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->addMember(QCPHandle&lt;QCPPlottable&gt;(%1));</inject-code>
+        </add-function>
+        <add-function signature="removeMember(QCPPlottable*@plottable@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->removeMember(QCPHandle&lt;QCPPlottable&gt;(%1));</inject-code>
+        </add-function>
+    </object-type>
+    <object-type name="QCPPlottableGroupLegendItem" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPPlottableGroupLegendItem(QCPLegend*,QCPPlottableGroup*)" remove="all"/>
+        <modify-function signature="group()const" remove="all"/>
+        <modify-function signature="draw(QCPPainter*)" remove="all"/>
+        <add-function signature="group()const" return-type="QCPPlottableGroup*">
+            <inject-code class="target" position="beginning">%PYARG_0 = neoqcpOwnedToPython(Shiboken::SbkType&lt;QCPPlottableGroup&gt;(), %CPPSELF->group().get(), self);</inject-code>
+        </add-function>
+    </object-type>
+    <object-type name="QCPGroupLegendItem" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPGroupLegendItem(QCPLegend*,QCPGraph*)" remove="all"/>
+        <modify-function signature="graph()const" remove="all"/>
+        <modify-function signature="draw(QCPPainter*)" remove="all"/>
+        <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const" remove="all"/>
+        <add-function signature="graph()const" return-type="QCPGraph*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPGraph&gt;(%CPPSELF->graph().get());</inject-code>
+        </add-function>
+    </object-type>
+    <object-type name="QCPIntervalsLegendItem" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPIntervalsLegendItem(QCPLegend*,QCPIntervals*)" remove="all"/>
+        <modify-function signature="intervals()const" remove="all"/>
+        <modify-function signature="draw(QCPPainter*)" remove="all"/>
+        <add-function signature="intervals()const" return-type="QCPIntervals*">
+            <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->intervals().get(), self);</inject-code>
+        </add-function>
+    </object-type>
+
+    <!-- The lanes of interval rows: the plot makes one (addLaneLayout), intervals that share it name it. -->
+    <object-type name="QCPLaneLayout" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <enum-type name="Placement" python-type="IntEnum"/>
+        <modify-function signature="QCPLaneLayout(QObject*)" remove="all"/>
+        <modify-function signature="laneBand(int,const QRect&amp;)const" remove="all"/>
+        <modify-function signature="setLaneRows(const QObject*,std::vector&lt;int&gt;)" remove="all"/>
+        <modify-function signature="removeLaneRows(const QObject*)" remove="all"/>
+        <modify-function signature="displayLanes()const" remove="all"/>
+        <modify-function signature="lanePixelHeight(const QRect&amp;)const" remove="all"/>
+        <modify-function signature="laneAt(double,const QRect&amp;)const" remove="all"/>
+    </object-type>
+    <!-- Interval rows (start, stop, lane, category). rect.intervals() makes it, data comes from arrays
+         (setData below); the column struct, the edit records and the std::vector setters are not bound. -->
+    <object-type name="QCPIntervals" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <enum-type name="HitPart" python-type="IntEnum"/>
+        <enum-type name="EditMode" flags="EditModes"/>
+        <enum-type name="SnapMode" python-type="IntEnum"/>
+        <enum-type name="Style" python-type="IntEnum"/>
+        <enum-type name="StackMode" python-type="IntEnum"/>
+        <modify-function signature="QCPIntervals(QCPHandle&lt;QCPLaneLayout&gt;,QCP::Capabilities)" remove="all"/>
+        <modify-function signature="QCPIntervals(qcp::intervals::Columns,QCPHandle&lt;QCPLaneLayout&gt;)" remove="all"/>
+        <modify-function signature="setData(qcp::intervals::Columns)" remove="all"/>
+        <modify-function signature="columns()const" remove="all"/>
+        <modify-function signature="laneLayout()const" remove="all"/>
+        <modify-function signature="legendEntries()const" remove="all"/>
+        <modify-function signature="labelLayer()const" remove="all"/>
+        <modify-function signature="dependentLayers()const" remove="all"/>
+        <modify-function signature="setCategoryOrder(std::vector&lt;int&gt;)" remove="all"/>
+        <modify-function signature="categoryOrder()const" remove="all"/>
+        <modify-function signature="rowNames()const" remove="all"/>
+        <modify-function signature="hitTest(const QPointF&amp;)const" remove="all"/>
+        <modify-function signature="cursorAt(const QPointF&amp;)const" remove="all"/>
+        <modify-function signature="setSnapTimes(std::vector&lt;double&gt;)" remove="all"/>
+        <modify-function signature="snapTimes()const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="appendLaneBackdrops(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="selectTestRect(const QRectF&amp;,bool)const" remove="all"/>
+        <add-function signature="setData(PyObject@start@, PyObject@stop@, PyObject@lane@ = nullptr, PyObject@category@ = nullptr, PyObject@ids@ = nullptr, PyObject@labels@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                auto columns = intervalColumnsFrom(%1, %2, %3, %4, %5, %6);
+                if (!columns)
+                    return nullptr;
+                %CPPSELF->setData(std::move(*columns));
+            </inject-code>
+        </add-function>
+        <add-function signature="laneLayout()const" return-type="QCPLaneLayout*">
+            <inject-code class="target" position="beginning">%PYARG_0 = neoqcpOwnedToPython(Shiboken::SbkType&lt;QCPLaneLayout&gt;(), %CPPSELF->laneLayout().get(), self);</inject-code>
+        </add-function>
+        <add-function signature="setCategoryOrder(PyObject@order@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto order = doublesOf(%1, "order");
+                if (!order)
+                    return nullptr;
+                %CPPSELF->setCategoryOrder(std::vector&lt;int&gt;(order->begin(), order->end()));
+            </inject-code>
+        </add-function>
+        <add-function signature="setSnapTimes(PyObject@times@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto times = doublesOf(%1, "times");
+                if (!times)
+                    return nullptr;
+                %CPPSELF->setSnapTimes(*times);
+            </inject-code>
+        </add-function>
+    </object-type>
+
+    <!-- A graph whose columns are offset from each other (rect.waterfall() makes it). -->
+    <object-type name="QCPWaterfallGraph" parent-management="yes">
+        <enum-type name="OffsetMode" python-type="IntEnum"/>
+        <modify-function signature="QCPWaterfallGraph()" remove="all"/>
+        <modify-function signature="setDataSource(std::shared_ptr&lt;QCPMultiDataSource&gt;)" remove="all"/>
     </object-type>
     <!-- The rubber band of a drag selection: the plot owns it, and QCustomPlot.selectionRect() hands it out. -->
     <object-type name="QCPSelectionRect" parent-management="yes">

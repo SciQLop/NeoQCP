@@ -7,6 +7,7 @@
 #include <shiboken.h>
 #include <QObject>
 #include <atomic>
+#include <optional>
 #include <unordered_set>
 
 // Set by stopPythonWork, which the package registers with atexit. atexit runs before finalization starts,
@@ -224,6 +225,28 @@ PyObject *neoqcpHandlePartToPython(PyTypeObject *type, const Handle &handle)
     if (!handle.get())
         Py_RETURN_NONE;
     return Shiboken::Conversions::pointerToPython(type, handle.get());
+}
+
+// The layout elements of a Python sequence, as handles. Nullopt with the error set when an item is not one.
+inline std::optional<QList<QCPHandle<QCPLayoutElement>>> layoutElementsOf(PyObject *object)
+{
+    Shiboken::AutoDecRef iterator(PyObject_GetIter(object));
+    if (iterator.isNull())
+        return std::nullopt;
+    QList<QCPHandle<QCPLayoutElement>> elements;
+    while (PyObject *item = PyIter_Next(iterator.object())) {
+        Shiboken::AutoDecRef element(item);
+        if (!Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<QCPLayoutElement>(), item)) {
+            PyErr_SetString(PyExc_TypeError, "members must be layout elements");
+            return std::nullopt;
+        }
+        QCPLayoutElement *pointer = nullptr;
+        Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<QCPLayoutElement>(), item, &pointer);
+        elements.append(QCPHandle<QCPLayoutElement>(pointer));
+    }
+    if (PyErr_Occurred())
+        return std::nullopt;
+    return elements;
 }
 
 #endif

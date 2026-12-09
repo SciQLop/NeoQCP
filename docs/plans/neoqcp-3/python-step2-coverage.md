@@ -19,16 +19,16 @@ seeds, so pictures are not compared.
 | # | Program | Status | First missing binding |
 |---|---------|--------|-----------------------|
 | 1 | boxplot_demo | runs | `statisticalBox()` bound with explicit quartiles (13e); whisker length and outlier style still unbound |
-| 2 | broken_axis | runs | `QCustomPlot.addLine()` / `addRect()` and `QCPItemPosition.setAxisRect` / `setType(int)` bound (13e); the port passes the enum value 4 |
+| 2 | broken_axis | RUNS | `addLine()` / `addRect()`, `setAxisRect` and `setType(QCPItemPosition.PositionType)` (13e); the port passes the enum |
 | 3 | categorical_variables | runs | binds `QCPAxisTickerText`, `QCPBarsGroup` creator and brush colours (13d) |
-| 4 | colorbar_placement | runs | builds `QCPColorScale(plot)` directly; the plot-level `QCustomPlot.colorScale()` creator is not bound. The layout calls pass since 13c |
+| 4 | colorbar_placement | RUNS | builds `QCPColorScale(plot)` into a sub-grid, as the C++ program does (`make_unique<QCPColorScale>`): `QCustomPlot.colorScale(row, column)` only fills a cell of the plot layout itself, so it does not apply here. Not a workaround |
 | 5 | colormap_normalizations | runs | `colorMap()` takes a `QCPColorGradient` object (13d) |
 | 6 | connectionstyle_demo | RUNS | |
-| 7 | contour_label_demo | runs | contours through `colorMap(..., colorBar=False)`; the `QCPAxisRect.contourMap()` creator is not bound |
+| 7 | contour_label_demo | RUNS | `QCPAxisRect.contourMap()` (13e-2): a colour map with no colour scale, contour levels, pen and labels set on it, as in C++ (`add<QCPColorMap2>()`, `setColorScale(nullptr)`). The C++ library has no creator of that name |
 | 8 | date_ticks | runs | `QCPAxisTickerDateTime` bound (13d) |
 | 9 | errorbar_features | runs | `QCPErrorBars` bound: attach and numpy setData (13d) |
 | 10 | fill_between_demo | RUNS | |
-| 11 | gridspec_multicolumn | runs | `QCustomPlot.addText()` bound (13e); the port passes the enum value 4 for the position type |
+| 11 | gridspec_multicolumn | RUNS | `addText()` and the `PositionType` enum (13e) |
 | 12 | hexbin_demo | runs | `QCPAxisRect.histogram2D()` bound (13e) |
 | 13 | legend_toggle | RUNS | 13c: legend rows and `legendClick` bound. The port used `QCustomPlot.iSelectLegend`; it is `QCP.iSelectLegend` |
 | 14 | live_update | RUNS | |
@@ -36,7 +36,7 @@ seeds, so pictures are not compared.
 | 16 | multiple_yaxis_with_spines | runs | `setValueAxis` / `setKeyAxis` take a `QCPAxis` (13d) |
 | 17 | pcolormesh_grids | runs | drops `setInterpolate`: `QCPColorMap2` lacks it (missing C++ feature, not added) |
 | 18 | peak_picker | RUNS | |
-| 19 | polar_bar | runs | `QCPPolarArea(plot)` and its polar graph bound (13e); the plot-level `polarArea()` creator is not bound |
+| 19 | polar_bar | RUNS | `QCustomPlot.polarArea(row, column)` (13e-2), the C++ `add<QCPPolarArea>(0, 0)`, and its polar graph |
 | 20 | quiver_demo | RUNS | |
 | 21 | scatter_with_legend | RUNS | 13c: `QCPLegend.addItem(plottable)` and `clearItems()` |
 | 22 | secondary_axis | runs | `QCPAxis.linkTo(axis, forward, inverse)` with callables (13d) |

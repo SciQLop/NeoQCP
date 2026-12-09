@@ -9,9 +9,10 @@ import typing
 import weakref
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 import shiboken6
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QPointF, QRectF, Qt
 from shibokensupport.signature import get_signature
 
 import NeoQCP
@@ -19,7 +20,7 @@ from NeoQCP import NeoQCPBindings as B
 
 # Bound classes that are parts of a plot. Value types and handle wrappers are not.
 # Tickers are plain objects that an axis shares (fromTicks makes one for Python), not parts of the plot.
-VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPConnector", "QCPHitAction", "QCPItemAnchorOps", "QCPItemPositionOps", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown",
+VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPConnector", "QCPHitAction", "QCPItemAnchor", "QCPItemAnchorOps", "QCPItemPosition", "QCPItemPositionOps", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown",
                  "QCPAxisTicker", "QCPAxisTickerDateTime", "QCPAxisTickerFixed", "QCPAxisTickerLog", "QCPAxisTickerPi", "QCPAxisTickerSymlog", "QCPAxisTickerText", "QCPAxisTickerTime"}
 PART_CLASSES = {
     name: cls
@@ -88,6 +89,34 @@ def legend_row(e):
     e.plot.legend().clearItems()
     e.plot.legend().addItem(e.graph)
     return e.plot.legend().item(0)
+
+
+def filled_group(e):
+    group = e.plot.addPlottableGroup("g")
+    group.addMember(e.graph)
+    return group
+
+
+def group_row(e):
+    filled_group(e)
+    legend = e.plot.legend()
+    return next(r for r in (legend.item(i) for i in range(legend.itemCount())) if isinstance(r, B.QCPPlottableGroupLegendItem))
+
+
+def intervals_row(e):
+    e.rect.intervals([0.0], [1.0], name="iv")
+    legend = e.plot.legend()
+    return next(r for r in (legend.item(i) for i in range(legend.itemCount())) if isinstance(r, B.QCPIntervalsLegendItem))
+
+
+def group_graph_row(e):
+    e.rect.line([0.0, 1.0], np.array([[0.0, 1.0], [1.0, 2.0]]), name="two")
+    legend = e.plot.legend()
+    return next(r for r in (legend.item(i) for i in range(legend.itemCount())) if isinstance(r, B.QCPGroupLegendItem))
+
+
+def aligned(e):
+    return B.QCPAlignmentGroup.create([e.rect, e.plot.createAxisRect()])
 
 
 def polar_graph_then_layerables(e):
@@ -187,22 +216,62 @@ COVERED = {
     "radialAxis": (lambda e: polar_area(e).radialAxis(), B.QCPPolarAxisRadial),
     "polarArea": (lambda e: polar_area(e).angularAxis().polarArea(), B.QCPPolarArea),
     "ownedLayerables": (lambda e: polar_graph_then_layerables(e), B.QCPLayerable),
+    "addPlottableGroup": (lambda e: e.plot.addPlottableGroup("g"), B.QCPPlottableGroup),
+    "addLaneLayout": (lambda e: e.plot.addLaneLayout(), B.QCPLaneLayout),
+    "intervals": (lambda e: e.rect.intervals([0.0, 1.0], [1.0, 2.0]), B.QCPIntervals),
+    "waterfall": (lambda e: e.rect.waterfall([0.0, 1.0], np.array([[1.0, 2.0], [3.0, 4.0]])), B.QCPWaterfallGraph),
+    "laneLayout": (lambda e: e.rect.intervals([0.0], [1.0]).laneLayout(), B.QCPLaneLayout),
+    "group": (lambda e: group_row(e).group(), B.QCPPlottableGroup),
+    "graph": (lambda e: group_graph_row(e).graph(), B.QCPGraph),
+    "clipAxisRect": (lambda e: e.plot.addLine().clipAxisRect(), B.QCPAxisRect),
     "contourMap": (lambda e: e.rect.contourMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0]), B.QCPColorMap2),
 }
 
 # Creators whose name another covered method shares (polarArea is also the angular axis's area, colorScale also the
 # rect's): the walk sees the name once, so the plot-level ones are called here.
 SAME_NAME_CREATORS = {
+    "QCPPolarArea.grid": (lambda e: polar_area(e).grid(), B.QCPPolarGrid),
+    "QCPPolarGrid.radialAxis": (lambda e: polar_area(e).grid().radialAxis(), B.QCPPolarAxisRadial),
+    "QCPIntervalsLegendItem.intervals": (lambda e: intervals_row(e).intervals(), B.QCPIntervals),
+    "QCPPlottableGroup.members": (lambda e: filled_group(e).members(), B.QCPPlottable),
+    "QCustomPlot.plottableGroups": (lambda e: (filled_group(e), e.plot.plottableGroups())[1], B.QCPPlottableGroup),
+    "QCPAlignmentGroup.elements": (lambda e: aligned(e).elements(), B.QCPLayoutElement),
     "QCustomPlot.polarArea": (lambda e: e.plot.polarArea(1, 0), B.QCPPolarArea),
     "QCustomPlot.colorScale": (lambda e: e.plot.colorScale(1, 0), B.QCPColorScale),
 }
 
 
+# Parts no plot keeps alive: an alignment group belongs to its members and deletes itself when the last one leaves.
+# Their wrappers hold nothing, and go invalid once the members are gone.
+UNOWNED = {
+    "create": lambda e: B.QCPAlignmentGroup.create([e.rect, e.plot.createAxisRect()]),
+    "alignmentGroup": lambda e: aligned_rect(e).alignmentGroup(NeoQCP.QCP.MarginSide.msLeft),
+}
+
+
+def aligned_rect(e):
+    B.QCPAlignmentGroup.create([e.rect, e.plot.createAxisRect()])
+    return e.rect
+
+
 def test_every_part_returning_method_is_covered():
     found, unreadable = part_returning_methods()
     assert unreadable == UNREADABLE, sorted(unreadable ^ UNREADABLE)
-    assert found | {"layerableAt"} == set(COVERED), (
-        sorted(found - set(COVERED)), sorted(set(COVERED) - found - {"layerableAt"}))
+    covered = set(COVERED) | set(UNOWNED)
+    assert found | {"layerableAt"} == covered, (
+        sorted(found - covered), sorted(covered - found - {"layerableAt"}))
+
+
+@pytest.mark.parametrize("name", sorted(UNOWNED))
+def test_unowned_part_return_is_a_group_and_invalid_once_its_members_are_gone(qapp, name):
+    env = make_env()
+    group = UNOWNED[name](env)
+    assert isinstance(group, B.QCPAlignmentGroup)
+    shiboken6.delete(env.plot)
+    del env
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    gc.collect()
+    assert not shiboken6.isValid(group)
 
 
 @pytest.mark.parametrize("name", sorted(COVERED | SAME_NAME_CREATORS))
@@ -251,6 +320,7 @@ TOUCH_ACCESSORS = [
     (B.QCPLayoutElement, "rect"), (B.QCPBarsGroup, "spacing"),
     ((B.QCPItemCurve, B.QCPItemBracket, B.QCPItemPixmap, B.QCPItemZoomIndicator, B.QCPItemRichText), "pen"),
     (B.QCPItemRSpan, "valueRange"), (B.QCPPolarGraph, "dataCount"),
+    (B.QCPPlottableGroup, "name"), (B.QCPLaneLayout, "laneNames"), (B.QCPAlignmentGroup, "sides"),
 ]
 
 
