@@ -5,10 +5,12 @@ import gc
 import os
 import subprocess
 import sys
+import warnings
 import weakref
 
 import numpy as np
 import pytest
+import shiboken6
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtTest import QTest
@@ -265,6 +267,157 @@ def test_callable_that_raises_is_reported_not_fatal(qapp, monkeypatch):
     follower.linkTo(source, broken, lambda f: f)
     source.setRange(NeoQCP.QCPRange(0, 10))
     assert any(isinstance(item.exc_value, ZeroDivisionError) for item in reported)
+
+
+def axes_of(plot):
+    rect = plot.axisRect()
+    return rect.axis(NeoQCP.QCPAxis.atLeft), rect.axis(NeoQCP.QCPAxis.atRight)
+
+
+class Weighty:
+    pass
+
+
+def test_ticker_none_is_a_type_error_and_the_ticker_stays(qapp):
+    axis = NeoQCP.QCustomPlot().axisRect().xAxis()
+    ticker = NeoQCP.QCPAxisTickerText()
+    axis.setTicker(ticker)
+    with pytest.raises(TypeError):
+        axis.setTicker(None)
+    ref = weakref.ref(ticker)
+    del ticker
+    gc.collect()
+    assert ref() is not None
+
+
+def test_replacing_a_ticker_frees_the_old_one(qapp):
+    axis = NeoQCP.QCustomPlot().axisRect().xAxis()
+    old = NeoQCP.QCPAxisTickerText()
+    axis.setTicker(old)
+    axis.setTicker(NeoQCP.QCPAxisTickerText())
+    ref = weakref.ref(old)
+    del old
+    gc.collect()
+    assert ref() is None
+
+
+def test_a_ticker_shared_by_two_axes_lives_until_both_let_go(qapp):
+    rect = NeoQCP.QCustomPlot().axisRect()
+    first, second = rect.xAxis(), rect.yAxis()
+    shared = NeoQCP.QCPAxisTickerText()
+    first.setTicker(shared)
+    second.setTicker(shared)
+    ref = weakref.ref(shared)
+    del shared
+    first.setTicker(NeoQCP.QCPAxisTickerText())
+    gc.collect()
+    assert ref() is not None
+    second.setTicker(NeoQCP.QCPAxisTickerText())
+    gc.collect()
+    assert ref() is None
+
+
+def test_set_key_axis_none_is_refused_without_a_crash(qapp):
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line([0.0, 1.0], [0.0, 1.0])
+    key = graph.keyAxis()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        graph.setKeyAxis(None)
+    plot.replot()
+    assert graph.keyAxis() in (key, None)
+
+
+def test_a_non_callable_link_function_is_a_type_error_and_links_nothing(qapp):
+    source, follower = axes_of(NeoQCP.QCustomPlot())
+    with pytest.raises(TypeError):
+        follower.linkTo(source, 5, lambda f: f)
+    with pytest.raises(TypeError):
+        follower.linkTo(source, lambda c: c, "inverse")
+    assert follower.linkSource() is None
+
+
+def test_none_link_functions_make_an_identity_link(qapp):
+    source, follower = axes_of(NeoQCP.QCustomPlot())
+    follower.linkTo(source, None, None)
+    source.setRange(NeoQCP.QCPRange(1, 3))
+    assert follower.range().lower == pytest.approx(1.0)
+    assert follower.range().upper == pytest.approx(3.0)
+
+
+def test_a_forward_function_without_its_inverse_is_refused_with_a_warning(qapp):
+    source, follower = axes_of(NeoQCP.QCustomPlot())
+    with pytest.warns(NeoQCP.MisuseWarning):
+        follower.linkTo(source, lambda c: 2.0 * c)
+    assert follower.linkSource() is None
+
+
+def test_a_link_function_returning_a_non_number_is_reported_not_fatal(qapp, monkeypatch):
+    reported = []
+    monkeypatch.setattr(sys, "unraisablehook", reported.append)
+    source, follower = axes_of(NeoQCP.QCustomPlot())
+    follower.linkTo(source, lambda c: "not a number", lambda f: f)
+    source.setRange(NeoQCP.QCPRange(0, 10))
+    assert any(isinstance(item.exc_value, TypeError) for item in reported)
+
+
+def test_a_link_function_that_links_again_does_not_crash_or_leave_nan(qapp):
+    source, follower = axes_of(NeoQCP.QCustomPlot())
+    calls = []
+
+    def relinking(c):
+        if not calls:
+            calls.append(c)
+            follower.linkTo(source, lambda x: 3.0 * x, lambda y: y / 3.0)
+        return 2.0 * c
+
+    follower.linkTo(source, relinking, lambda f: f / 2.0)
+    source.setRange(NeoQCP.QCPRange(0, 10))
+    lower, upper = follower.range().lower, follower.range().upper
+    assert np.isfinite(lower) and np.isfinite(upper)
+
+
+def test_a_range_slot_that_links_again_does_not_crash_or_leave_nan(qapp):
+    source, follower = axes_of(NeoQCP.QCustomPlot())
+    follower.linkTo(source, lambda c: 2.0 * c, lambda f: f / 2.0)
+    seen = []
+
+    def relink(_):
+        if not seen:
+            seen.append(True)
+            follower.linkTo(source, lambda c: 3.0 * c, lambda f: f / 3.0)
+
+    follower.rangeChanged.connect(relink)
+    source.setRange(NeoQCP.QCPRange(0, 10))
+    assert follower.range().upper == pytest.approx(30.0)
+
+
+def linked_pair_with_weighty_callable():
+    plot = NeoQCP.QCustomPlot()
+    source, follower = axes_of(plot)
+    weighty = Weighty()
+    follower.linkTo(source, lambda c, keep=weighty: c, lambda f: f)
+    return plot, source, follower, weakref.ref(weighty)
+
+
+def test_unlink_releases_the_link_callables(qapp):
+    plot, source, follower, ref = linked_pair_with_weighty_callable()
+    gc.collect()
+    assert ref() is not None
+    follower.unlink()
+    gc.collect()
+    assert ref() is None
+
+
+def test_a_removed_follower_releases_its_link_callables(qapp):
+    plot, source, follower, ref = linked_pair_with_weighty_callable()
+    plot.axisRect().removeAxis(follower)
+    shiboken6.delete(follower)
+    del follower
+    gc.collect()
+    QTest.qWait(0)
+    assert ref() is None
+    source.setRange(NeoQCP.QCPRange(0, 1))
 
 
 # Colour gradients: a gradient object drives a colour map as well as a preset does.

@@ -1108,6 +1108,10 @@
                     return nullptr;
             </inject-code>
         </add-function>
+        <!-- unlink also drops the link's Python callables from the plot's wrapper (glue-axes.h). -->
+        <modify-function signature="unlink()">
+            <inject-code class="target" position="end">dropLinkState(%CPPSELF);</inject-code>
+        </modify-function>
         <enum-type name="SelectablePart" flags="SelectableParts"/>
         <!-- draw/applyDefaultAntialiasingHint are pure virtuals inherited from QCPLayerable,
              re-declared as pure in axis-base.h (meaning-neutral) so the removals below match

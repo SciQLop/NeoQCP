@@ -10,6 +10,7 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <unordered_set>
 
 // Holds a Python object while a C++ value holds the holder. The last copy to go takes the GIL and drops the
 // reference. Once the interpreter is gone there is nothing left to drop, so the reference is leaked instead.
@@ -31,6 +32,10 @@ inline bool sharedTickerOf(PyObject* object, QSharedPointer<QCPAxisTicker>& tick
 {
     if (!Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<QCPAxisTicker>(), object)) {
         PyErr_SetString(PyExc_TypeError, "the ticker must be an axis ticker");
+        return false;
+    }
+    if (object == Py_None) {
+        PyErr_SetString(PyExc_TypeError, "the ticker must be an axis ticker, not None");
         return false;
     }
     QCPAxisTicker* raw = nullptr;
@@ -68,7 +73,9 @@ inline bool isLinkFunction(PyObject* object)
 
 // The layout of a link's state tuple: the inverse, then the forward callable, then the token. CPython releases a
 // tuple's items last to first, so the token (last) expires before either callable is freed. The token check in the
-// link then sees the expiry before any read of a freed callable.
+// link then sees the expiry before any read of a freed callable. That order is a CPython implementation detail
+// (tuple_dealloc), not a language guarantee: if it ever changes, the link can read a freed callable, so
+// test_callables_of_a_dead_plot_are_released and the stress tests are the tripwire.
 inline constexpr Py_ssize_t kInverseItem = 0;
 inline constexpr Py_ssize_t kForwardItem = 1;
 
@@ -107,6 +114,26 @@ inline PyObject* orNone(PyObject* object)
     return object ? object : Py_None;
 }
 
+// Makes the plot's wrapper drop \a follower's link state when the follower is destroyed, once per follower.
+// The plot's wrapper is found by address: the follower's own plot pointer is no longer reachable from its
+// destroyed signal.
+inline void dropLinkStateWhenDestroyed(QCPAxisBase* follower, QCustomPlot* parent)
+{
+    static std::unordered_set<const QObject*> watched;
+    if (!watched.insert(follower).second)
+        return;
+    QObject::connect(follower, &QObject::destroyed,
+                     [key = static_cast<const QObject*>(follower), plotKey = static_cast<const void*>(static_cast<const QObject*>(parent)),
+                      name = linkKey(follower)] {
+        watched.erase(key);
+        if (pythonIsGone())
+            return;
+        Shiboken::GilState gil;
+        if (SbkObject* plot = Shiboken::BindingManager::instance().retrieveWrapper(plotKey))
+            Shiboken::Object::keepReference(plot, name.c_str(), Py_None);
+    });
+}
+
 // Links \a follower to \a source through the two Python callables (None is the identity). The C++ link is
 // made first, and its state tuple is kept on the plot's wrapper only if C++ accepted the link: a refused re-link
 // leaves the working link and its state untouched. The plot keeps one tuple per linked axis, so re-linking
@@ -139,10 +166,27 @@ inline bool linkAxisTo(QCPAxisBase* follower, QCPAxis* source, PyObject* forward
     follower->linkTo(QCPHandle<QCPAxisBase>(source), axisFunctionOf(state, kForwardItem, alive),
                      axisFunctionOf(state, kInverseItem, alive));
     if (follower->link() != previous)
+    {
         Shiboken::Object::keepReference(reinterpret_cast<SbkObject*>(plot), linkKey(follower).c_str(), state);
+        dropLinkStateWhenDestroyed(follower, parent);
+    }
     Py_DECREF(state);
     Py_DECREF(plot);
     return true;
+}
+
+// Drops the Python callables of \a follower's link from its plot's wrapper (unlink). A follower that dies
+// without unlink drops it when it is destroyed (dropLinkStateWhenDestroyed).
+inline void dropLinkState(const QCPAxisBase* follower)
+{
+    QCustomPlot* parent = follower->parentPlot();
+    if (!parent)
+        return;
+    PyObject* plot = partPointerToPython<QCustomPlot>(parent);
+    if (!plot)
+        return;
+    Shiboken::Object::keepReference(reinterpret_cast<SbkObject*>(plot), linkKey(follower).c_str(), Py_None);
+    Py_DECREF(plot);
 }
 
 #endif
