@@ -778,6 +778,14 @@
     <!-- QCPScale: the mapping an axis applies (linear, log, symlog). Its factories are static. -->
     <value-type name="QCPScale">
         <enum-type name="Kind" python-type="IntEnum"/>
+        <modify-function signature="log(double)">
+            <modify-argument index="1"><replace-default-expression with="10.0"/></modify-argument>
+        </modify-function>
+        <modify-function signature="symlog(double,double,double)">
+            <modify-argument index="1"><replace-default-expression with="2.0"/></modify-argument>
+            <modify-argument index="2"><replace-default-expression with="10.0"/></modify-argument>
+            <modify-argument index="3"><replace-default-expression with="1.0"/></modify-argument>
+        </modify-function>
     </value-type>
 
     <!-- QCPLineEnding: the head of an annotation's line. Its style is the enum. -->
@@ -869,6 +877,7 @@
         </add-function>
         <!-- The font and the math flag come last, so the positional pen, brush and padding keep their order. -->
         <add-function signature="QCPTextStyle(QPen@pen@ = QPen(Qt::NoPen), QBrush@brush@ = QBrush(Qt::NoBrush), QMarginsF@padding@ = QMarginsF(), QFont@font@ = QFont(), bool@mathText@ = false)">
+            <modify-argument index="2"><replace-default-expression with="QBrush()"/></modify-argument>
             <inject-code class="target" position="beginning">
                 cptr = new ::QCPTextStyle;
                 cptr->pen = %1;
@@ -892,6 +901,9 @@
     <!-- QCPColorGradient: only its preset enum is bound. colorMap() takes a preset as its gradient keyword. -->
     <value-type name="QCPColorGradient">
         <enum-type name="GradientPreset" python-type="IntEnum"/>
+        <!-- colorize() takes raw buffers (pointers into the caller's arrays): removed, like the painter members. -->
+        <modify-function signature="colorize(const double*,const QCPRange&amp;,QRgb*,int,int,const QCPScale&amp;)" remove="all"/>
+        <modify-function signature="colorize(const double*,const unsigned char*,const QCPRange&amp;,QRgb*,int,int,const QCPScale&amp;)" remove="all"/>
     </value-type>
 
     <!-- Global enum class (QCustomPlot::hitsAt); no Q_ENUM, so the kind is explicit. -->
@@ -946,6 +958,9 @@
     </object-type>
     <object-type name="QCPLayerable" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
+            <modify-argument index="3"><remove-argument/></modify-argument>
+        </modify-function>
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
         <!-- standardLayer() is static and returns a handle; it has no owner to keep alive, so it is removed. -->
@@ -969,6 +984,10 @@
     <!-- The layout element that paints a background and holds an inset layout: an axis rect is one. Abstract:
          its axes and coordinate systems are handles, so only the concrete rect is bound with them. -->
     <object-type name="QCPArea" parent-management="yes" force-abstract="yes">
+        <!-- The background painters take a QCPPainter (opaque): removed, see the drawing-types note above. -->
+        <modify-function signature="drawBackground(QCPPainter*)" remove="all"/>
+        <modify-function signature="drawBackgroundBrush(QCPPainter*)" remove="all"/>
+        <modify-function signature="drawBackgroundPixmap(QCPPainter*)" remove="all"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="QCPArea(QCustomPlot*)" remove="all"/>
         <!-- The raw axis list of the area: the axis rect's Raw accessors stay C++-only. -->
@@ -1252,6 +1271,9 @@
 
     <object-type name="QCustomPlot" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="layerableAt(const QPointF&amp;,bool,QVariant*)const">
+            <modify-argument index="3"><remove-argument/></modify-argument>
+        </modify-function>
         <!-- The plot creators call add&lt;T&gt;() for items and plottables: the specialisations of qcp::Construct live in construct.h. -->
         <inject-code class="native" position="beginning">#include &lt;construct.h&gt;</inject-code>
         <!-- The theme as a part: its getter and setter are the Q_PROPERTY accessors (true_property reads and writes
@@ -1991,6 +2013,7 @@
     <object-type name="QCPErrorBars" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <modify-function signature="paintLegendIcon(QCPPainter*,const QRectF&amp;)const" remove="all"/>
         <!-- add&lt;QCPErrorBars&gt; (attachTo) is defined in construct.h, which the wrapper does not reach through qcustomplot.h. -->
         <inject-code class="native" position="beginning">#include &lt;construct.h&gt;</inject-code>
         <enum-type name="ErrorType" python-type="IntEnum"/>
@@ -2055,6 +2078,9 @@
         <modify-function signature="baseValue(QCPDrawContext&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPStatisticalBox" parent-management="yes">
+        <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
+            <modify-argument index="3"><remove-argument/></modify-argument>
+        </modify-function>
         <!-- The axis setters of QCPPlottable are not visible through the 1-D template base: they are named here. -->
         <add-function signature="setKeyAxis(QCPAxis*@axis@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF->setKeyAxis(QCPHandle&lt;QCPAxis&gt;(%1));</inject-code>
@@ -2113,6 +2139,9 @@
         <modify-function signature="recordSegment(QCPDrawContext&amp;,const QCPDataRange&amp;,bool)const" remove="all"/>
     </object-type>
     <object-type name="QCPCurve" parent-management="yes">
+        <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
+            <modify-argument index="3"><remove-argument/></modify-argument>
+        </modify-function>
         <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
         <add-function signature="dataCount()const" return-type="int">
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
@@ -2125,6 +2154,9 @@
         <modify-function signature="recordMarkers(QCPDrawContext&amp;,const QCPDataRange&amp;,const QCPScatterStyle&amp;,bool)const" remove="all"/>
     </object-type>
     <object-type name="QCPFinancial" parent-management="yes">
+        <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
+            <modify-argument index="3"><remove-argument/></modify-argument>
+        </modify-function>
         <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
         <add-function signature="dataCount()const" return-type="int">
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
@@ -2205,6 +2237,8 @@
     <!-- The polar area: a layout element of the plot. Its axes and graphs come out as objects, not as the Ops forms,
          and the lists of Ops are removed. -->
     <object-type name="QCPPolarArea" parent-management="yes">
+        <modify-function signature="drawBackgroundBrush(QCPPainter*)" remove="all"/>
+        <modify-function signature="drawBackgroundPixmap(QCPPainter*)" remove="all"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
         <inject-code class="native" position="beginning">#include &lt;construct.h&gt;</inject-code>
@@ -2256,6 +2290,9 @@
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
     </object-type>
     <object-type name="QCPPolarGraph" parent-management="yes">
+        <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
+            <modify-argument index="3"><remove-argument/></modify-argument>
+        </modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
         <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
@@ -2421,6 +2458,10 @@
     <object-type name="QCPIntervals" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <modify-function signature="drawLabels(QCPPainter*)" remove="all"/>
+        <modify-function signature="drawLaneNames(QCPPainter*)const" remove="all"/>
+        <modify-function signature="drawPreview(QCPPainter*)const" remove="all"/>
+        <modify-function signature="drawSelection(QCPPainter*)const" remove="all"/>
         <enum-type name="HitPart" python-type="IntEnum"/>
         <enum-type name="EditMode" flags="EditModes"/>
         <enum-type name="SnapMode" python-type="IntEnum"/>
@@ -2616,8 +2657,8 @@
         <modify-function signature="drawLegendGlyph(QCPPainter*,const QCPGraphComponent&amp;,const std::optional&lt;QBrush&gt;&amp;,const QLineF&amp;)const" remove="all"/>
         <modify-function signature="recordLegendSegment(QCPDrawContext&amp;,const QCPGraphComponent&amp;,const std::optional&lt;QBrush&gt;&amp;,double)const" remove="all"/>
         <modify-function signature="shapeFillRows(QCPDrawContext&amp;,const Fill&amp;,std::vector&lt;qcp::fill::StripPoint&gt;)const" remove="all"/>
-        <modify-function signature="recordComponent(QCPDrawContext&amp;,int,std::vector&lt;QPointF&gt;,const std::vector&lt;int&gt;&amp;,const QCPMultiDataSource&amp;,bool,double,const QCPScale&amp;)const" remove="all"/>
-        <modify-function signature="recordLine(QCPDrawContext&amp;,QCPLine::LineStyle,std::vector&lt;QPointF&gt;,const QVector&lt;int&gt;&amp;,QPen,double,const QCPScale&amp;)const" remove="all"/>
+        <modify-function signature="recordComponent(QCPDrawContext&amp;,int,std::vector&lt;QPointF&gt;,const std::vector&lt;int&gt;&amp;,const QCPMultiDataSource&amp;,bool,double,const QCPScale&amp;)" remove="all"/>
+        <modify-function signature="recordLine(QCPDrawContext&amp;,QCPLine::LineStyle,std::vector&lt;QPointF&gt;,const QVector&lt;int&gt;&amp;,QPen,double,const QCPScale&amp;)" remove="all"/>
         <modify-function signature="recordMarkers(QCPDrawContext&amp;,const QCPGraphComponent&amp;,const std::vector&lt;QPointF&gt;&amp;,const std::vector&lt;int&gt;&amp;,bool,const std::vector&lt;char&gt;&amp;,bool)const" remove="all"/>
         <modify-function signature="recordFills(QCPDrawContext&amp;,const QCPMultiDataSource&amp;,int,int)const" remove="all"/>
         <modify-function signature="recordErrorBars(QCPDrawContext&amp;,const QCPMultiDataSource&amp;,bool,int,int)const" remove="all"/>
