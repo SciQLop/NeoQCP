@@ -9,8 +9,8 @@ import textwrap
 
 import pytest
 import shiboken6
-from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt
-from PySide6.QtGui import QKeyEvent
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QKeyEvent, QMouseEvent, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -328,3 +328,102 @@ def test_a_subclass_slot_keeps_its_key_release_raises_once_the_override_returns(
     assert len(kept) == 1
     with pytest.raises(RuntimeError):
         kept[0].key()
+
+
+LEFT, NO_MODIFIER = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
+
+
+def shown_plot_with_a_line(cls=NeoQCP.QCustomPlot):
+    plot = cls()
+    plot.resize(400, 300)
+    plot.show()
+    QTest.qWaitForWindowExposed(plot)
+    rect = plot.axisRect()
+    rect.xAxis().setRange(0, 10)
+    rect.yAxis().setRange(-1, 1)
+    rect.line([0.0, 10.0], [0.0, 0.0])
+    plot.replot()
+    return plot, QPoint(round(rect.xAxis().coordToPixel(5.0)), round(rect.yAxis().coordToPixel(0.0)))
+
+
+def wheel_at(plot, pixel):
+    point = QPointF(pixel)
+    return QWheelEvent(point, point, QPoint(), QPoint(0, 120), Qt.MouseButton.NoButton, NO_MODIFIER,
+                       Qt.ScrollPhase.NoScrollPhase, False)
+
+
+def assert_every_kept_event_is_dead(kept, at_least):
+    assert len(kept) >= at_least
+    for event in kept:
+        with pytest.raises(RuntimeError):
+            event.position()
+
+
+def test_a_slot_keeps_a_mouse_event_raises_once_the_signal_is_done(qapp):
+    plot, pixel = shown_plot_with_a_line()
+    kept = []
+    for signal in (plot.mousePress, plot.mouseMove, plot.mouseRelease, plot.mouseDoubleClick):
+        signal.connect(kept.append)
+    QTest.mouseMove(plot, pixel)
+    QTest.mousePress(plot, LEFT, NO_MODIFIER, pixel)
+    QTest.mouseRelease(plot, LEFT, NO_MODIFIER, pixel)
+    QTest.mouseDClick(plot, LEFT, NO_MODIFIER, pixel)
+    assert_every_kept_event_is_dead(kept, 3)
+
+
+def test_a_slot_keeps_a_wheel_event_raises_once_the_signal_is_done(qapp):
+    plot, pixel = shown_plot_with_a_line()
+    kept = []
+    plot.mouseWheel.connect(kept.append)
+    QApplication.postEvent(plot, wheel_at(plot, pixel))     # a posted event is Qt's, as a real wheel is
+    QApplication.processEvents()
+    assert_every_kept_event_is_dead(kept, 1)
+
+
+def test_a_slot_keeps_a_click_signal_event_raises_once_the_signal_is_done(qapp):
+    plot, pixel = shown_plot_with_a_line()
+    kept = []
+    plot.plottableClick.connect(lambda plottable, index, event: kept.append(event))
+    plot.plottableDoubleClick.connect(lambda plottable, index, event: kept.append(event))
+    QTest.mouseClick(plot, LEFT, NO_MODIFIER, pixel)
+    QTest.mouseDClick(plot, LEFT, NO_MODIFIER, pixel)
+    assert_every_kept_event_is_dead(kept, 2)
+
+
+def test_a_slot_keeps_a_text_element_click_event_raises_once_the_signal_is_done(qapp):
+    plot, _ = shown_plot_with_a_line()
+    title = NeoQCP.QCPTextElement(plot, "Title")
+    plot.plotLayout().insertRow(0)
+    plot.plotLayout().addElement(0, 0, title)
+    plot.replot()
+    kept = []
+    title.clicked.connect(kept.append)
+    title.doubleClicked.connect(kept.append)
+    where = title.outerRect().center()
+    QTest.mouseClick(plot, LEFT, NO_MODIFIER, where)
+    QTest.mouseDClick(plot, LEFT, NO_MODIFIER, where)
+    assert_every_kept_event_is_dead(kept, 2)
+
+
+def test_a_mouse_event_made_in_python_stays_valid_after_its_signals(qapp):
+    plot, pixel = shown_plot_with_a_line()
+    plot.mousePress.connect(lambda event: None)
+    point = QPointF(pixel)
+    event = QMouseEvent(QEvent.Type.MouseButtonPress, point, point, LEFT, LEFT, NO_MODIFIER)
+    QApplication.sendEvent(plot, event)
+    assert event.position() == point
+
+
+def test_a_subclass_reads_its_mouse_press_after_super_and_a_kept_one_dies(qapp):
+    seen, kept = [], []
+
+    class Plot(NeoQCP.QCustomPlot):
+        def mousePressEvent(self, event):
+            super().mousePressEvent(event)
+            seen.append(event.position().toPoint())
+
+    plot, pixel = shown_plot_with_a_line(Plot)
+    plot.mousePress.connect(kept.append)
+    QTest.mousePress(plot, LEFT, NO_MODIFIER, pixel)
+    assert seen == [pixel]
+    assert_every_kept_event_is_dead(kept, 1)

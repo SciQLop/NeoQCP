@@ -62,10 +62,10 @@
                 Shiboken::Conversions::registerConverterName(Shiboken::Enum::getConverter(reinterpret_cast&lt;SbkEnumType *&gt;(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxisBase_SelectablePart_IDX]))), "QCPAxis::SelectablePart");
         </inject-code>
     </add-function>
-    <!-- Invalidates the Python wrapper of each key event once its signals are delivered (glue.h). -->
-    <add-function signature="installKeyEventHandler()">
+    <!-- Invalidates the Python wrapper of each key, mouse and wheel event once its signals are delivered (glue.h). -->
+    <add-function signature="installInputEventHandler()">
         <inject-code class="target" position="beginning">
-                Q_UNUSED(setKeyEventHandler(invalidateKeyEvent));
+                Q_UNUSED(setInputEventHandler(invalidateInputEvent));
         </inject-code>
     </add-function>
     <!-- PySide6's own typesystems: their classes are known (parseable, castable) but
@@ -1067,10 +1067,6 @@
     <object-type name="QCPAxisTickerText">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-axes.h"/>
-        <!-- fromTicks(positions, labels): a text ticker with one label per position, owned by Python. -->
-        <add-function signature="fromTicks(PyObject@positions@, PyObject@labels@)" static="yes" return-type="QCPAxisTickerText*">
-            <inject-code class="target" position="beginning">%PYARG_0 = textTickerFrom(%1, %2);</inject-code>
-        </add-function>
     </object-type>
     <object-type name="QCPAxisTickerDateTime"/>
     <object-type name="QCPAxisTickerFixed"/>
@@ -2682,11 +2678,11 @@
         </modify-function>
         <modify-function signature="addData(double,double)" remove="all"/>
         <!-- One point or one row at one key. A Python number is one point; any other sequence is one value
-             per component. Both paths own the data first. This replaces the (double, double) overload:
+             per component. A numpy number scalar counts as a number. Both paths own the data first. This replaces the (double, double) overload:
              shiboken picks that one even for a list, and then refuses it with a misuse. -->
         <add-function signature="addData(double@key@, PyObject@value@)" return-type="void">
             <inject-code class="target" position="beginning">
-                if (PyFloat_Check(%2) || PyLong_Check(%2)) {
+                if (isOneNumber(%2)) {
                     ownDataForAppend(*%CPPSELF);
                     %CPPSELF->addData(%1, PyFloat_AsDouble(%2));
                 } else {

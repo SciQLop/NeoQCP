@@ -4521,6 +4521,66 @@ void QCustomPlot::hideEvent(QHideEvent* event)
     QRhiWidget::hideEvent(event);
 }
 
+namespace
+{
+// Input events come from the GUI thread only, so plain statics are enough.
+InputEventHandler inputEventHandler = nullptr;
+const QInputEvent* currentInputEvent = nullptr;
+
+// Calls the hook before and after one input event's slots; a null event does nothing. Nested entries for the same event (a touch
+// forwarded as a mouse event, a handler reached through another) call it once, at the outermost.
+class InputEventScope
+{
+public:
+    explicit InputEventScope(QInputEvent* event)
+        : mEvent(event), mOutermost(event && currentInputEvent != event)
+    {
+        if (!mOutermost)
+            return;
+        currentInputEvent = event;
+        if (inputEventHandler)
+            inputEventHandler(event, false);
+    }
+    ~InputEventScope()
+    {
+        if (!mOutermost)
+            return;
+        currentInputEvent = nullptr;
+        if (inputEventHandler)
+            inputEventHandler(mEvent, true);
+    }
+    InputEventScope(const InputEventScope&) = delete;
+    InputEventScope& operator=(const InputEventScope&) = delete;
+
+private:
+    QInputEvent* mEvent;
+    bool mOutermost;
+};
+
+// The events whose signals hand a pointer to the event to the slots.
+bool deliversToSlots(const QEvent* event)
+{
+    switch (event->type())
+    {
+        case QEvent::KeyPress:
+        case QEvent::KeyRelease:
+        case QEvent::MouseButtonPress:
+        case QEvent::MouseButtonRelease:
+        case QEvent::MouseButtonDblClick:
+        case QEvent::MouseMove:
+        case QEvent::Wheel:
+            return true;
+        default:
+            return false;
+    }
+}
+}
+
+InputEventHandler setInputEventHandler(InputEventHandler handler)
+{
+    return std::exchange(inputEventHandler, handler);
+}
+
 /*! \internal
 
  Event handler for when a double click occurs. Emits the \ref mouseDoubleClick signal, then
@@ -4864,6 +4924,8 @@ bool QCustomPlot::event(QEvent* event)
 
 bool QCustomPlot::handleInScope(QEvent* event)
 {
+    // Outside the scope: the scope's closing flush delivers the slots, and the hook must come after them.
+    const InputEventScope hook(deliversToSlots(event) ? static_cast<QInputEvent*>(event) : nullptr);
     const QCPEmissionScope scope(scopeKindOf(event->type()), this);
     return handleEvent(event);
 }
@@ -4957,6 +5019,7 @@ void QCustomPlot::forwardTouchAsMouse(QEvent::Type type, const QEventPoint& poin
                       Qt::LeftButton, release ? Qt::NoButton : Qt::LeftButton, touch->modifiers(),
                       QPointingDevice::primaryPointingDevice());
     mTouch.mouseDown = !release; // first: the mouse handlers may delete the plot
+    const InputEventScope hook(&mouse); // outside the scope below: its flush delivers to slots
     // Delivers before the event on this stack dies.
     const QCPEmissionScope scope(QCPEmissionScope::Kind::Event);
     if (type == QEvent::MouseButtonPress)
@@ -5106,17 +5169,6 @@ void QCustomPlot::keyReleaseEvent(QKeyEvent* event)
     QRhiWidget::keyReleaseEvent(event);
 }
 
-namespace
-{
-// Key events come from the GUI thread only, so a plain pointer is enough.
-KeyEventHandler keyEventHandler = nullptr;
-}
-
-KeyEventHandler setKeyEventHandler(KeyEventHandler handler)
-{
-    return std::exchange(keyEventHandler, handler);
-}
-
 /*! \internal
 
   Offers \a event to the slots of one of the key signals, \a signal. The scope flushes as it closes,
@@ -5127,14 +5179,10 @@ bool QCustomPlot::offerKey(QKeyEvent* event, void (QCustomPlot::*signal)(QKeyEve
 {
     event->ignore(); // the plot hands the key to its parent, unless a slot takes it
     const QPointer<QCustomPlot> alive(this);
-    if (keyEventHandler)
-        keyEventHandler(event, false);
     {
         const QCPEmissionScope scope(QCPEmissionScope::Kind::Event);
         deliver(this, [this, event, signal] { (this->*signal)(event); });
     }
-    if (keyEventHandler)
-        keyEventHandler(event, true);
     return bool(alive);
 }
 

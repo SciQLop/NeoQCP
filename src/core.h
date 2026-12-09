@@ -57,6 +57,7 @@ class QCPPainter;
 class QCPLayer;
 class QCPPaintBufferRhi;
 class QKeyEvent;
+class QInputEvent;
 class QCPItem;
 class QCPAxis;
 class QCPArea;
@@ -240,11 +241,11 @@ struct QCPUnlistedPlottable
     std::unique_ptr<QCPLayoutElement> legendRow;
 };
 
-// The bindings' hook for key events, called before and after the key signals of each key event (afterDelivery
-// tells which). The bindings invalidate the Python wrapper after the key signals, because a copy would break
-// accept()/ignore(), which offerKey reads back. Null unless a binding sets it. Returns the previous hook.
-using KeyEventHandler = void (*)(QKeyEvent* event, bool afterDelivery);
-[[nodiscard]] QCP_LIB_DECL KeyEventHandler setKeyEventHandler(KeyEventHandler handler);
+// The bindings' hook for input events (key, mouse and wheel), called before and after the slots of each event
+// (afterDelivery tells which). The bindings invalidate the Python wrapper after the slots, because a copy would
+// break accept()/ignore(), which the plot reads back. Null unless a binding sets it. Returns the previous hook.
+using InputEventHandler = void (*)(QInputEvent* event, bool afterDelivery);
+[[nodiscard]] QCP_LIB_DECL InputEventHandler setInputEventHandler(InputEventHandler handler);
 
 class QCP_LIB_DECL QCustomPlot : public QRhiWidget
 {

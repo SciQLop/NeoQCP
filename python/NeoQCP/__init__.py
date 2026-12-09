@@ -57,6 +57,6 @@ with _no_pyside_features_while_importing():
     NeoQCPBindings = _load_bindings_as_top_level()
     from NeoQCPBindings import *
     NeoQCPBindings.installPartConverters()
-    NeoQCPBindings.installKeyEventHandler()
+    NeoQCPBindings.installInputEventHandler()
     NeoQCPBindings.installMisuseHandler(MisuseWarning)
     atexit.register(NeoQCPBindings.stopPythonWork)

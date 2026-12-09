@@ -26,6 +26,7 @@ private slots:
   void deleteKeySlotDeletingEveryItemIsSafe();
   void keysReachASlot();
   void keyEventHookRunsAroundTheKeySignals();
+  void inputEventHookRunsAroundTheMouseAndWheelSignals();
   void theFocusPolicyIsStrong();
   void anAcceptedKeyStopsTheDeleteRequest();
   void anIgnoredKeyReachesTheParentWidget();
