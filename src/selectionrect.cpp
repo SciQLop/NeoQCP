@@ -136,6 +136,13 @@ QCPSelectionRect::QCPSelectionRect(QCustomPlot* parentPlot)
 // beforeReplot slots from inside this destructor. The layer only marks itself stale; the plot
 // redraws it on the next turn. A null layer means the whole plot is being torn down: the layers
 // detach their children before they are deleted.
+void QCPSelectionRect::connectNotify(const QMetaMethod& signal)
+{
+    if (mParentPlot)
+        mParentPlot->watchInputConnection(signal);
+    QCPLayerable::connectNotify(signal);
+}
+
 QCPSelectionRect::~QCPSelectionRect()
 {
     beginTeardown(this);

@@ -72,6 +72,7 @@ signals:
     void brushChanged(const QBrush& brush);
 
 protected:
+    void connectNotify(const QMetaMethod& signal) override;
     // property members:
     QRect mRect;
     QPen mPen;

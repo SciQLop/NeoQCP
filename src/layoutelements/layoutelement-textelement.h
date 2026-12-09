@@ -109,6 +109,7 @@ signals:
     void textFlagsChanged(int textFlags);
 
 protected:
+    void connectNotify(const QMetaMethod& signal) override;
     // property members:
     QString mText;
     int mTextFlags;

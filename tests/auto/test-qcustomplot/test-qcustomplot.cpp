@@ -481,6 +481,45 @@ void TestQCustomPlot::aNestedInputEventLeavesTheOuterOneCurrent()
   QCOMPARE(gKeyOrder, (QStringList{"hook before", "press", "hook before", "press", "hook after", "press", "hook after"}));
 }
 
+// The hook exists for wrappers a slot may keep. With no slot on any signal that hands out an input event, no wrapper
+// can exist, so the hook is not called at all (the binding takes a lock per call). The plot's own connections
+// (the selection rect's accepted signal) are no slot of a user. A slot on any such signal turns the hook on.
+void TestQCustomPlot::theInputHookWaitsForASlotOnAnInputSignal()
+{
+  layOut(mPlot, QCP::Interactions());
+  mPlot->setSelectionRectMode(QCP::srmZoom);
+  gKeyOrder.clear();
+  const auto previous = setInputEventHandler(recordHook);
+  QKeyEvent first(QEvent::KeyPress, Qt::Key_Left, Qt::NoModifier);
+  QCoreApplication::sendEvent(mPlot, &first);
+  QVERIFY(gKeyOrder.isEmpty());
+  connect(mPlot, &QCustomPlot::plottableClick, mPlot, [](QCPPlottable*, int, QMouseEvent*) {});
+  QKeyEvent second(QEvent::KeyPress, Qt::Key_Left, Qt::NoModifier);
+  QCoreApplication::sendEvent(mPlot, &second);
+  QVERIFY(setInputEventHandler(previous) == recordHook);
+  QCOMPARE(gKeyOrder, (QStringList{"hook before", "hook after"}));
+}
+
+void TestQCustomPlot::aSlotOnASignalOfTheSelectionRectOrATextElementTurnsTheInputHookOn()
+{
+  layOut(mPlot, QCP::Interactions());
+  auto* title = new QCPTextElement(mPlot, "Title");
+  connect(title, &QCPTextElement::clicked, mPlot, [](QMouseEvent*) {});
+  gKeyOrder.clear();
+  const auto previous = setInputEventHandler(recordHook);
+  QKeyEvent press(QEvent::KeyPress, Qt::Key_Left, Qt::NoModifier);
+  QCoreApplication::sendEvent(mPlot, &press);
+  QCOMPARE(gKeyOrder, (QStringList{"hook before", "hook after"}));
+
+  QCustomPlot other;
+  layOut(&other, QCP::Interactions());
+  connect(other.selectionRect(), &QCPSelectionRect::started, &other, [](QMouseEvent*) {});
+  gKeyOrder.clear();
+  QCoreApplication::sendEvent(&other, &press);
+  QVERIFY(setInputEventHandler(previous) == recordHook);
+  QCOMPARE(gKeyOrder, (QStringList{"hook before", "hook after"}));
+}
+
 // Mouse and wheel events get the same hook, once per event, around every slot of the handler (the click signals
 // of a release included).
 void TestQCustomPlot::inputEventHookRunsAroundTheMouseAndWheelSignals()

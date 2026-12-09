@@ -991,6 +991,8 @@ protected:
     // The draw, hit test and layout passes open on this plot right now: removing a part inside one
     // is reported, and runs like any other removal (see qcp::detail::PassScope).
     int mPassDepth = 0;
+    bool mInputSlotsConnected = false; // a slot may hold an input event: the bindings' hook has work
+    bool mConnectingInternally = false; // the plot's own connections are no slot of a user
     bool mDeliveringReplotSignal = false; // a replot() from its slot is ignored, as in 2.x
     // reimplemented virtual methods:
     [[nodiscard]] virtual QSize minimumSizeHint() const override;
@@ -1009,6 +1011,8 @@ protected:
     virtual void moveEvent(QMoveEvent* event) override;
     [[nodiscard]] bool eventFilter(QObject* watched, QEvent* event) override;
     virtual void showEvent(QShowEvent* event) override;
+    void connectNotify(const QMetaMethod& signal) override;
+    void watchInputConnection(const QMetaMethod& signal);
     virtual void hideEvent(QHideEvent* event) override;
     virtual void mouseDoubleClickEvent(QMouseEvent* event) override;
     virtual void mousePressEvent(QMouseEvent* event) override;
@@ -1195,6 +1199,8 @@ protected:
     // A widget event can open under a method scope (processEvents() from a rangeChanged slot).
     [[nodiscard]] bool insideWidgetEvent() const { return mWidgetEventDepth > 0; }
     friend class QCPLegend;
+    friend class QCPSelectionRect; // tells the plot when a slot connects to its signals
+    friend class QCPTextElement;
     friend class QCPPlottableGroup;
     friend class QCPAxis;
     friend class QCPAxisBase; // its raw plottable list is the plot's, in the plot's order

@@ -27,6 +27,8 @@ private slots:
   void keysReachASlot();
   void keyEventHookRunsAroundTheKeySignals();
   void aNestedInputEventLeavesTheOuterOneCurrent();
+  void theInputHookWaitsForASlotOnAnInputSignal();
+  void aSlotOnASignalOfTheSelectionRectOrATextElementTurnsTheInputHookOn();
   void inputEventHookRunsAroundTheMouseAndWheelSignals();
   void theFocusPolicyIsStrong();
   void anAcceptedKeyStopsTheDeleteRequest();

@@ -424,6 +424,8 @@
     <rejection class="QCustomPlot" field-name="mNotAntialiasedElements"/>
     <rejection class="QCustomPlot" field-name="mPaintGeneration"/>
     <rejection class="QCustomPlot" field-name="mPassDepth"/>
+    <rejection class="QCustomPlot" field-name="mInputSlotsConnected"/>
+    <rejection class="QCustomPlot" field-name="mConnectingInternally"/>
     <rejection class="QCustomPlot" field-name="mPlottables"/>
     <rejection class="QCustomPlot" field-name="mPlottingHints"/>
     <rejection class="QCustomPlot" field-name="mQuadIndexBuffer"/>

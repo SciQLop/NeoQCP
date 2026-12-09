@@ -120,6 +120,13 @@
   Creates a new QCPTextElement instance and sets default values. The initial text is empty (\ref
   setText).
 */
+void QCPTextElement::connectNotify(const QMetaMethod& signal)
+{
+    if (mParentPlot)
+        mParentPlot->watchInputConnection(signal);
+    QCPLayoutElement::connectNotify(signal);
+}
+
 QCPTextElement::QCPTextElement(QCustomPlot* parentPlot)
         : QCPLayoutElement(parentPlot)
         , mText()
