@@ -203,8 +203,8 @@ def test_empty_data_rescales_quietly(qapp):
     assert graph.dataCount() == 0
 
 
-# r3_huge_tiny: a range the axis cannot show, zero span included, is refused with a warning.
-@pytest.mark.parametrize("lower, upper", [(1e300, 1e300 + 1e290), (1e-300, 2e-300), (1e-308, 1e308)])
+# r3_huge: a range the axis cannot show is refused with a warning.
+@pytest.mark.parametrize("lower, upper", [(1e300, 1e300 + 1e290), (1e-308, 1e308)])
 def test_range_past_the_bounds_warns_and_keeps_the_range(qapp, lower, upper):
     axis = NeoQCP.QCustomPlot().axisRect().xAxis()
     before = axis.range()
@@ -218,6 +218,14 @@ def test_zero_span_range_warns_and_keeps_the_range(qapp):
     before = axis.range()
     with pytest.warns(MisuseWarning, match="is empty"):
         axis.setRange(0, 0)
+    assert (axis.range().lower, axis.range().upper) == (before.lower, before.upper)
+
+
+def test_narrow_span_range_warns_and_keeps_the_range(qapp):
+    axis = NeoQCP.QCustomPlot().axisRect().xAxis()
+    before = axis.range()
+    with pytest.warns(MisuseWarning, match="narrower than the smallest span"):
+        axis.setRange(1e-300, 2e-300)
     assert (axis.range().lower, axis.range().upper) == (before.lower, before.upper)
 
 

@@ -56,6 +56,12 @@ QByteArray invalidRangeMessage(const QCPRange& range, const char* target)
         return QStringLiteral("the range (%1, %2) is empty (lower == upper)")
                    .arg(lower, upper)
                    .toUtf8();
+    // qAbs is NaN for a NaN bound, so a NaN range falls through to the bounds text.
+    if (qAbs(range.lower - range.upper) <= QCPRange::minRange)
+        return QStringLiteral("the range (%1, %2) is narrower than the smallest span %3 can show (%4)")
+                   .arg(lower, upper, QString::fromUtf8(target),
+                        QString::number(QCPRange::minRange, 'g', 10))
+                   .toUtf8();
     return QStringLiteral("the range (%1, %2) is outside the bounds %3 can show")
                .arg(lower, upper, QString::fromUtf8(target))
                .toUtf8();

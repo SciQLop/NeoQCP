@@ -315,6 +315,19 @@ void TestMisuse::anAxisRefusesAnEmptySpan()
              std::string("the range (1e+300, 1e+301) is outside the bounds the axis can show"));
 }
 
+void TestMisuse::anAxisRefusesANarrowSpan()
+{
+    test_misuse::Scoped scoped;
+    QCustomPlot plot;
+    QCPAxis* axis = plot.axisRect()->axis(QCPAxis::atBottom);
+
+    axis->setRange(1e-300, 2e-300);
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(axis->range(), QCPRange(0, 5));
+    QCOMPARE(test_misuse::calls[0].what, std::string(
+        "the range (1e-300, 2e-300) is narrower than the smallest span the axis can show (1e-280)"));
+}
+
 void TestMisuse::aColourScaleRefusesAnEmptySpan()
 {
     test_misuse::Scoped scoped;

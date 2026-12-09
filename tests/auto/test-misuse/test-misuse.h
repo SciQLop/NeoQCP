@@ -32,6 +32,7 @@ private slots:
     void setRangeRefusesTheRangeItCannotShow();
     void everyRangeSetterRefusesTheRangeItCannotShow();
     void anAxisRefusesAnEmptySpan();
+    void anAxisRefusesANarrowSpan();
     void aColourScaleRefusesAnEmptySpan();
     void aColourMapRefusesAnEmptySpan();
     void wheelZoomPastTheBoundIsSilent();
