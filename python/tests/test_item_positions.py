@@ -5,7 +5,7 @@ import gc
 import warnings
 
 import pytest
-from PySide6.QtCore import QPointF
+from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QBrush, QColor, QPen
 
 from NeoQCP import QCP, QCPItemAnnotation, QCPItemText, QCPTextStyle, QCustomPlot
@@ -136,6 +136,14 @@ def test_anchor_of_a_deleted_item_is_misuse_and_reads_the_default(qapp):
     assert anchor.pixelPosition() == QPointF(0, 0)
     assert _catch(lambda: anchor.name()) is not None
     assert anchor.name() == ""
+
+
+def test_text_style_without_a_pen_has_no_pen(qapp):
+    assert QCPTextStyle().pen.style() == Qt.NoPen
+    assert QCPTextStyle(pen=None).pen.style() == Qt.NoPen
+    assert QCPTextStyle(Qt.DashLine).pen.style() == Qt.DashLine
+    with pytest.raises(TypeError):
+        QCPTextStyle(pen="red")
 
 
 def test_positional_pen_is_the_pen_not_a_copied_style(qapp):

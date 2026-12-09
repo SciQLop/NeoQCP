@@ -53,9 +53,27 @@ def _load_bindings_as_top_level():
     return module
 
 
+def _register_signature_types(bindings):
+    """Shiboken prints a constructor keyword made from a Q_PROPERTY with the property's bare C++ type
+    ("range:QCPRange"). PySide's signature parser resolves a bare name only when its own init_* function
+    registered it, so every such name of ours is reported UNRECOGNIZED and the signature loses the type. The
+    parser checks its type_map first, so the names go there. type_map is private to PySide (pinned 6.12.0):
+    when it moves the registration is skipped and test_import.py fails, naming this function.
+    QCPDataSelection is an opaque type with no Python class: it prints as object."""
+    try:
+        from shibokensupport.signature.mapping import type_map
+    except (ImportError, AttributeError):
+        return
+    classes = {name: item for name, item in vars(bindings).items() if name.startswith("QCP") and isinstance(item, type)}
+    type_map.update(classes)
+    type_map["QCP.PixelLength"] = bindings.QCP.PixelLength
+    type_map["QCPDataSelection"] = object
+
+
 with _no_pyside_features_while_importing():
     NeoQCPBindings = _load_bindings_as_top_level()
     from NeoQCPBindings import *
+    _register_signature_types(NeoQCPBindings)
     NeoQCPBindings.installPartConverters()
     NeoQCPBindings.installInputEventHandler()
     NeoQCPBindings.installMisuseHandler(MisuseWarning)

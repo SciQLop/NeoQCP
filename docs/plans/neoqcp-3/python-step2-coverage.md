@@ -68,31 +68,42 @@ Fixed (105 to 48):
 - `QBrush(Qt.NoBrush)` to `QBrush()` (same brush, default style is NoBrush); `QCPScale.kDefault*` to the literal
   values 10.0, 2.0, 1.0 (valid C++, equal to scale.h).
 
-Named leftovers, each with what was tried:
+Signature residue after the minors pass: none. The count of the real output before it was 48 lines, not 47:
+12 (axis lists) + 31 (property keywords) + 4 (flag-OR defaults) + 1 (pen default). Each group, and what fixed it:
 
 - `QCPHandle` and `QCPHandle[NeoQCPBindings.QCPAxis]` (12 lines, the `QList<QCPHandle<QCPAxis>>` arguments of
-  setRangeDragAxes, setRangeZoomAxes, zoom and refuseRangeAxes). Tried: `replace-type` to
-  `typing.List[NeoQCPBindings.QCPAxis]`. Shiboken rejects it: "Unable to build meta type for
-  typing.List[NeoQCPBindings.QCPAxis]". The bare `QCPHandle` is the parser splitting the bracketed
-  name inside `QList[...]`. Not tried: a conversion rule on the smart-pointer type. Printed names come from the
-  C++ type, not the conversion, so I expect no change (unverified).
+  setRangeDragAxes, setRangeZoomAxes, zoom and refuseRangeAxes). `replace-type` is refused by shiboken
+  ("Unable to build meta type"), and a conversion rule does not change the printed name. Fixed by replacing the
+  list overloads with add-functions that take the sequence as an object (`axisHandlesOf`, glue.h), so the
+  signature says `PyObject`. The C++ API is unchanged. The C++ list was already accepted as a Python sequence by
+  shiboken's own conversion, so behaviour did not change: a non-axis is a TypeError, a deleted axis is refused
+  by the C++ call with a MisuseWarning (tests: test_axis_lists.py). `refuseRangeAxes` (protected static) is removed.
 - Q_PROPERTY types of constructor keyword arguments (`QCPRange`, `QCPScale`, `QCPScatterStyle`,
   `QCPLineEnding`, `QCPLayer`, `QCPColorGradient`, `QCPTheme`, `QCPTextStyle`, `QCPSelectionRect`,
   `QCPPlottable`, `QCPGraph`, `QCPDataSelection`, `QCPConnector`, `QCPColorScale`, `QCPBarsGroup`,
-  `QCPAxisRect`, `QCPAxis`, `QCP.PixelLength`; 30 lines). Verified: `QCPItemSpan.__init__` lists `range:QCPRange`
-  as a keyword, and its header declares `Q_PROPERTY(QCPRange range ...)` (src/items/item-span.h:23). The
-  keyword comes from the property, and its type text is the bare C++ name. `QCP.PixelLength` is the same
-  case: `Q_PROPERTY(QCP::PixelLength shrink ...)` in src/items/item-annotation.h:42. Not tried: a typesystem
-  `<property>` entry (untested), or a change to the Q_PROPERTY declaration (a C++ change, not allowed).
-- Default expressions with `|` (`QCP.capRectangular | QCP.capStraightKey [| QCP.capColourScale]`, 3 lines,
-  and `QCP.MarginSides(QCP.msLeft|QCP.msRight)`, 1 line). Tried: `replace-default-expression` with the C++
-  spelling `QCP::capRectangular|QCP::capStraightKey` (valid C++, same value). The docstring printed
-  `QCP.capRectangular|QCP.capStraightKey` and still did not resolve, so the parser cannot evaluate `|`, with or
-  without spaces. Reverted, so the C++ defaults are back.
-- `QPen(Qt.NoPen)` (1 line). Tried: `replace-default-expression` only. Python-evaluable and valid C++ at
-  once is not available for a `QPen` value. A None-able argument with NoPen as the default would avoid the
-  issue (the pen keywords in glue use that pattern). Not applied: it changes the signature shape, not just the
-  spelling.
+  `QCPAxisRect`, `QCPAxis`, `QCP.PixelLength`; 31 lines). The keyword comes from the property
+  (`Q_PROPERTY(QCPRange range ...)`, src/items/item-span.h:23) and shiboken prints its C++ type bare.
+  `QCP.PixelLength` is the same case (`Q_PROPERTY(QCP::PixelLength shrink ...)`, src/items/item-annotation.h:42),
+  dotted. Root cause: the PySide signature parser resolves a type text by `eval` in the namespace of
+  `shibokensupport/signature/mapping.py`. That namespace holds the module objects (so `NeoQCPBindings.QCPAxis`
+  resolves) and the bare names that PySide's own `init_PySide6_*` functions register, nothing of a third-party
+  module. Fixed by registering the bare names in `shibokensupport.signature.mapping.type_map`, which the parser
+  checks first, at the end of the package import (`_register_signature_types`, python/NeoQCP/__init__.py).
+  QCPDataSelection has no Python class (opaque primitive): it maps to `object`.
+  Ruling: adopted. It works from a fresh interpreter before any signature access (test_import.py runs one). It
+  touches a private PySide module (pinned 6.12.0): the registration is skipped if the module or table moves, and
+  `test_property_types_are_registered_with_pyside_signature_parser` and the leftovers check fail loudly then.
+  Not run on a debug build of PySide: only the release wheel is available on the build machine.
+- Default expressions with `|`. The three constructors of QCPPlottable, QCPLine and QCPColorMapped took
+  `required` (the capability set a subclass declares), default `QCP::capRectangular | QCP::capStraightKey ...`.
+  The argument is now removed with `<remove-argument/>`: the C++ default applies and Python never sees it.
+  `QCPAlignmentGroup.create` has two overloads (members, and members with sides) instead of a default of
+  `QCP::MarginSides(QCP::msLeft | QCP::msRight)`.
+- `QPen(Qt.NoPen)`, the `QCPTextStyle` constructor default. The `pen` argument is an object now, `None` (the
+  default) keeps no pen, any pen, `Qt.PenStyle` or colour sets it, as the pen keywords elsewhere do. The copy
+  constructor is typed `QCPTextStyle`, so it is not shadowed by the object `pen`.
+- Defaults pinned: `QCPScale.log/symlog` literals (10.0, 2.0, 1.0) are `static_assert`ed against
+  `QCPScale::kDefault*` in glue.h, and a test checks the factories' defaults.
 
 ## Binding bugs found by the ports (status after 13d)
 

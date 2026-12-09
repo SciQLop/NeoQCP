@@ -863,12 +863,6 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
         <modify-function signature="QCPTextStyle(const QCPTextStyle&amp;)" remove="all"/>
-            <add-function signature="QCPTextStyle(PyObject@other@)">
-                <inject-code class="target" position="beginning">QCPTextStyle value;
-                if (!copyValueFromPython("QCPTextStyle", %1, value))
-                    return -1;
-                cptr = new ::QCPTextStyle(value);</inject-code>
-            </add-function>
         <add-function signature="operator==(QCPTextStyle@other@) const" return-type="bool">
             <inject-code class="target" position="beginning">%PYARG_0 = PyBool_FromLong(%CPPSELF.operator==(%1));</inject-code>
         </add-function>
@@ -876,16 +870,24 @@
             <inject-code class="target" position="beginning">cptr = new ::QCPTextStyle;</inject-code>
         </add-function>
         <!-- The font and the math flag come last, so the positional pen, brush and padding keep their order. -->
-        <add-function signature="QCPTextStyle(QPen@pen@ = QPen(Qt::NoPen), QBrush@brush@ = QBrush(Qt::NoBrush), QMarginsF@padding@ = QMarginsF(), QFont@font@ = QFont(), bool@mathText@ = false)">
+        <add-function signature="QCPTextStyle(PyObject@pen@ = nullptr, QBrush@brush@ = QBrush(Qt::NoBrush), QMarginsF@padding@ = QMarginsF(), QFont@font@ = QFont(), bool@mathText@ = false)">
             <modify-argument index="2"><replace-default-expression with="QBrush()"/></modify-argument>
             <inject-code class="target" position="beginning">
+                std::optional&lt;QPen&gt; pen;
+                if (!penArgument(%1, pen))
+                    return -1;
                 cptr = new ::QCPTextStyle;
-                cptr->pen = %1;
+                cptr->pen = pen.value_or(QPen(Qt::NoPen));
                 cptr->brush = %2;
                 cptr->padding = %3;
                 cptr->font = %4;
                 cptr->mathText = %5;
             </inject-code>
+        </add-function>
+        <!-- Typed, not PyObject: the pen constructor takes an object as its first argument, and an object overload
+             would shadow a style given to the copy. -->
+        <add-function signature="QCPTextStyle(QCPTextStyle@other@)">
+            <inject-code class="target" position="beginning">cptr = new ::QCPTextStyle(%1);</inject-code>
         </add-function>
     </value-type>
 
@@ -1108,6 +1110,11 @@
     </object-type>
     <object-type name="QCPPlottable" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <!-- `required` is the capability set a subclass declares, not a keyword for the user. Its default is a
+             flag-OR the signature parser cannot evaluate, so the argument is hidden and the C++ default applies. -->
+        <modify-function signature="QCPPlottable(QCP::Capabilities)">
+            <modify-argument index="1"><remove-argument/></modify-argument>
+        </modify-function>
         <modify-function signature="addToLegend(const QCPHandle&lt;QCPLegend&gt;&amp;)" remove="all"/>
         <add-function signature="addToLegend(QCPLegend*@legend@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF->addToLegend(QCPHandle&lt;QCPLegend&gt;(%1));</inject-code>
@@ -1131,6 +1138,9 @@
          re-declared as pure in the headers (meaning-neutral) so the removal matches and
          shiboken emits a stub implementation in the wrapper, keeping it concrete. -->
     <object-type name="QCPColorMapped" parent-management="yes" force-abstract="yes">
+        <modify-function signature="QCPColorMapped(bool,QCP::Capabilities)">
+            <modify-argument index="2"><remove-argument/></modify-argument>
+        </modify-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
         <!-- setColorScale takes a handle, and a handle's signature type does not resolve in Python. It takes the
              colour scale as a pointer instead, and hands it to the handle overload. -->
@@ -1254,6 +1264,9 @@
         </add-function>
     </object-type>
     <object-type name="QCPLine" parent-management="yes" force-abstract="yes">
+        <modify-function signature="QCPLine(QCP::Capabilities)">
+            <modify-argument index="1"><remove-argument/></modify-argument>
+        </modify-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
         <enum-type name="LineStyle" python-type="IntEnum"/>
     </object-type>
@@ -1501,6 +1514,57 @@
             </inject-code>
         </add-function>
         <modify-function signature="QCPAxisRect(QCustomPlot*,bool)" remove="all"/>
+        <!-- The axis lists are Python sequences of axes. The C++ list overloads are replaced by add-functions that
+             take the sequence as an object, so the signature names no QCPHandle. A dead axis in the list is refused
+             by the C++ call (a MisuseWarning), a non-axis raises TypeError. -->
+        <modify-function signature="setRangeDragAxes(const QList&lt;QCPHandle&lt;QCPAxis&gt;&gt;&amp;)" remove="all"/>
+        <modify-function signature="setRangeDragAxes(const QList&lt;QCPHandle&lt;QCPAxis&gt;&gt;&amp;,const QList&lt;QCPHandle&lt;QCPAxis&gt;&gt;&amp;)" remove="all"/>
+        <modify-function signature="setRangeZoomAxes(const QList&lt;QCPHandle&lt;QCPAxis&gt;&gt;&amp;)" remove="all"/>
+        <modify-function signature="setRangeZoomAxes(const QList&lt;QCPHandle&lt;QCPAxis&gt;&gt;&amp;,const QList&lt;QCPHandle&lt;QCPAxis&gt;&gt;&amp;)" remove="all"/>
+        <modify-function signature="zoom(const QRectF&amp;,const QList&lt;QCPHandle&lt;QCPAxis&gt;&gt;&amp;)" remove="all"/>
+        <modify-function signature="refuseRangeAxes(const QList&lt;QCPHandle&lt;QCPAxis&gt;&gt;&amp;)" remove="all"/>
+        <add-function signature="setRangeDragAxes(PyObject@axes@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto axes = axisHandlesOf(%1);
+                if (!axes)
+                    return nullptr;
+                %CPPSELF->setRangeDragAxes(*axes);
+            </inject-code>
+        </add-function>
+        <add-function signature="setRangeDragAxes(PyObject@horizontal@, PyObject@vertical@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto horizontal = axisHandlesOf(%1);
+                const auto vertical = horizontal ? axisHandlesOf(%2) : std::nullopt;
+                if (!vertical)
+                    return nullptr;
+                %CPPSELF->setRangeDragAxes(*horizontal, *vertical);
+            </inject-code>
+        </add-function>
+        <add-function signature="setRangeZoomAxes(PyObject@axes@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto axes = axisHandlesOf(%1);
+                if (!axes)
+                    return nullptr;
+                %CPPSELF->setRangeZoomAxes(*axes);
+            </inject-code>
+        </add-function>
+        <add-function signature="setRangeZoomAxes(PyObject@horizontal@, PyObject@vertical@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto horizontal = axisHandlesOf(%1);
+                const auto vertical = horizontal ? axisHandlesOf(%2) : std::nullopt;
+                if (!vertical)
+                    return nullptr;
+                %CPPSELF->setRangeZoomAxes(*horizontal, *vertical);
+            </inject-code>
+        </add-function>
+        <add-function signature="zoom(QRectF@pixelRect@, PyObject@affectedAxes@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto axes = axisHandlesOf(%2);
+                if (!axes)
+                    return nullptr;
+                %CPPSELF->zoom(%1, *axes);
+            </inject-code>
+        </add-function>
         <modify-function signature="xAxis()const" remove="all"/>
         <modify-function signature="yAxis()const" remove="all"/>
         <add-function signature="xAxis()const" return-type="QCPAxis*">
@@ -2350,7 +2414,17 @@
         <modify-function signature="add(const QCPHandle&lt;QCPLayoutElement&gt;&amp;)" remove="all"/>
         <modify-function signature="remove(const QCPHandle&lt;QCPLayoutElement&gt;&amp;)" remove="all"/>
         <modify-function signature="elements()const" remove="all"/>
-        <add-function signature="create(PyObject@members@, QCP::MarginSides@sides@ = QCP::MarginSides(QCP::msLeft | QCP::msRight))" static="yes" return-type="QCPAlignmentGroup*">
+        <!-- Two overloads, not a default: the C++ default (left and right) is a flag-OR the signature parser cannot evaluate. -->
+        <add-function signature="create(PyObject@members@)" static="yes" return-type="QCPAlignmentGroup*">
+            <inject-code class="target" position="beginning">
+                const auto members = layoutElementsOf(%1);
+                if (!members)
+                    return nullptr;
+                QCPAlignmentGroup* group = QCPAlignmentGroup::create(*members, QCP::msLeft | QCP::msRight).data();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::SbkType&lt;QCPAlignmentGroup&gt;(), group, nullptr);
+            </inject-code>
+        </add-function>
+        <add-function signature="create(PyObject@members@, QCP::MarginSides@sides@)" static="yes" return-type="QCPAlignmentGroup*">
             <inject-code class="target" position="beginning">
                 const auto members = layoutElementsOf(%1);
                 if (!members)

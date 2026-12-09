@@ -253,26 +253,43 @@ PyObject *neoqcpHandlePartToPython(PyTypeObject *type, const Handle &handle)
     return Shiboken::Conversions::pointerToPython(type, handle.get());
 }
 
-// The layout elements of a Python sequence, as handles. Nullopt with the error set when an item is not one.
-inline std::optional<QList<QCPHandle<QCPLayoutElement>>> layoutElementsOf(PyObject *object)
+// The parts of a Python sequence, as handles. Nullopt with the error set when an item is not a \a T. An item whose
+// C++ object is gone becomes a dead handle: the call it goes to refuses it.
+template <typename T>
+std::optional<QList<QCPHandle<T>>> handlesOf(PyObject *object, const char *notAPart)
 {
     Shiboken::AutoDecRef iterator(PyObject_GetIter(object));
     if (iterator.isNull())
         return std::nullopt;
-    QList<QCPHandle<QCPLayoutElement>> elements;
+    QList<QCPHandle<T>> handles;
     while (PyObject *item = PyIter_Next(iterator.object())) {
-        Shiboken::AutoDecRef element(item);
-        if (!Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<QCPLayoutElement>(), item)) {
-            PyErr_SetString(PyExc_TypeError, "members must be layout elements");
+        Shiboken::AutoDecRef part(item);
+        if (!Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<T>(), item)) {
+            PyErr_SetString(PyExc_TypeError, notAPart);
             return std::nullopt;
         }
-        QCPLayoutElement *pointer = nullptr;
-        Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<QCPLayoutElement>(), item, &pointer);
-        elements.append(QCPHandle<QCPLayoutElement>(pointer));
+        T *pointer = nullptr;
+        Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<T>(), item, &pointer);
+        handles.append(QCPHandle<T>(pointer));
     }
     if (PyErr_Occurred())
         return std::nullopt;
-    return elements;
+    return handles;
 }
+
+inline std::optional<QList<QCPHandle<QCPLayoutElement>>> layoutElementsOf(PyObject *object)
+{
+    return handlesOf<QCPLayoutElement>(object, "members must be layout elements");
+}
+
+inline std::optional<QList<QCPHandle<QCPAxis>>> axisHandlesOf(PyObject *object)
+{
+    return handlesOf<QCPAxis>(object, "axes must be a sequence of QCPAxis");
+}
+
+// The typesystem spells these defaults as literals (QCPScale.log, QCPScale.symlog): the C++ spelling names a
+// static member the signature parser cannot evaluate. This keeps the two apart from drifting.
+static_assert(QCPScale::kDefaultBase == 10.0 && QCPScale::kDefaultThreshold == 2.0
+              && QCPScale::kDefaultLinearScale == 1.0);
 
 #endif

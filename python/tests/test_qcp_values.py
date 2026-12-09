@@ -31,3 +31,9 @@ def test_line_width_must_be_a_number(qapp):
     rect = NeoQCP.QCustomPlot().axisRect()
     with pytest.raises(TypeError):
         rect.line([0.0], [1.0], width="thick")
+
+
+def test_scale_factory_defaults_match_the_cpp_constants():
+    # the typesystem spells the defaults as literals; glue.h static_asserts they equal QCPScale::kDefault*
+    assert NeoQCP.QCPScale.symlog() == NeoQCP.QCPScale.symlog(2.0, 10.0, 1.0)
+    assert NeoQCP.QCPScale.log() == NeoQCP.QCPScale.log(10.0)

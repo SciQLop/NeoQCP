@@ -24,22 +24,25 @@ def test_import_prints_no_unrecognized_signature():
     assert (r.returncode, "UNRECOGNIZED" in r.stderr) == (0, False), r.stderr[-2000:]
 
 
-# The named leftovers: type names shiboken prints but the signature parser cannot resolve. The reasons are in
-# docs/plans/neoqcp-3/python-step2-coverage.md ("Signature residue"). The check is exact: a name that stops
-# appearing must leave this set too.
-UNRESOLVED_LEFTOVERS = {
-    # the QCPHandle<QCPAxis> lists of setRangeDragAxes, setRangeZoomAxes, zoom and refuseRangeAxes
-    "QCPHandle", "QCPHandle[NeoQCPBindings.QCPAxis]",
-    # Q_PROPERTY types of constructor keyword arguments: shiboken prints the property's C++ type bare
-    "QCPRange", "QCPScale", "QCPScatterStyle", "QCPLineEnding", "QCPLayer", "QCPColorGradient", "QCPTheme",
-    "QCPTextStyle", "QCPSelectionRect", "QCPPlottable", "QCPGraph", "QCPDataSelection", "QCPConnector",
-    "QCPColorScale", "QCPBarsGroup", "QCPAxisRect", "QCPAxis", "QCP.PixelLength",
-    # default expressions with the '|' operator: the parser cannot evaluate them, whatever the spelling
-    "QCP.capRectangular | QCP.capStraightKey | QCP.capColourScale", "QCP.capRectangular | QCP.capStraightKey",
-    "QCP.MarginSides(QCP.msLeft|QCP.msRight)",
-    # the pen default: its C++ spelling QPen(Qt::NoPen) cannot be a Python-evaluable docstring text
-    "QPen(Qt.NoPen)",
-}
+# The named leftovers: type names shiboken prints but the signature parser cannot resolve. None are left. The check
+# is exact: a name that shows up must be fixed in the typesystem or named here with its reason. History and the
+# root cause of the property-keyword group are in docs/plans/neoqcp-3/python-step2-coverage.md ("Signature residue").
+UNRESOLVED_LEFTOVERS = set()
+
+
+def test_property_types_are_registered_with_pyside_signature_parser():
+    # NeoQCP registers its bare class names in a private PySide table at import (NeoQCP/__init__.py). When a PySide
+    # bump moves that table, this test fails first, and the leftovers check below fails next. Fix the hook, not the test.
+    script = (
+        "import NeoQCP\n"
+        "from shibokensupport.signature.mapping import type_map\n"
+        "assert type_map['QCPRange'] is NeoQCP.QCPRange\n"
+        "assert type_map['QCPAxis'] is NeoQCP.QCPAxis\n"
+        "assert 'QCP.PixelLength' in type_map\n"
+        "assert 'QCPDataSelection' in type_map\n"
+    )
+    r = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-2000:]
 
 
 def test_every_signature_resolves_without_warnings():
