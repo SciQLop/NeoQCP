@@ -91,3 +91,60 @@ jobs:
         with:
           name: wheel-${{ matrix.os }}
           path: ./wheelhouse/*.whl
+
+  # The wheel job's tests skip the picture check: it needs the C++ examples to compare with. This job builds
+  # them next to the bindings (two meson trees, as in development) and runs python/tests with NEOQCP_CPP_BUILD set.
+  twins_and_pictures:
+    name: Python twins and pictures
+    runs-on: ubuntu-latest
+    env:
+      CC: gcc-14
+      CXX: g++-14
+      TWIN_TARGETS: user-code-shared-x user-code-symlog user-code-fill-between user-code-spectrogram user-code-inset-zoom user-code-annotations
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          # 3.14: aqt tries zipfile before py7zr, and older zipfile.is_zipfile() takes some Qt .7z
+          # archives for zips and then fails to open them.
+          python-version: '3.14'
+      - name: Install build tools and the bindings' Python packages
+        run: >
+          pip install "aqtinstall @ git+https://github.com/miurahr/aqtinstall.git@master" meson ninja
+          pyside6==6.12.0 shiboken6==6.12.0 shiboken6_generator==6.12.0 numpy pytest pytest-qt
+      - name: Cache Qt
+        id: cache-qt
+        uses: actions/cache@v6
+        with:
+          path: Qt
+          key: qt-${{ env.QT_VERSION }}-linux-gcc_64
+      - name: Install Qt
+        if: steps.cache-qt.outputs.cache-hit != 'true'
+        run: aqt install-qt -O Qt linux desktop ${{ env.QT_VERSION }} -m qtshadertools
+      - name: Install system dependencies
+        run: |
+          sudo apt update && sudo apt install -y ccache g++-14 libgl-dev libglx-dev libegl-dev libxkbcommon-x11-0 libxcb-cursor0 libglib2.0-bin llvm-dev libclang-dev clang
+      - uses: hendrikmuhs/ccache-action@v1
+        with:
+          key: twins-and-pictures
+      - name: Put Qt's tools on PATH
+        run: |
+          echo "$GITHUB_WORKSPACE/Qt/${{ env.QT_VERSION }}/gcc_64/bin" >> "$GITHUB_PATH"
+          echo "LLVM_INSTALL_DIR=$(llvm-config --prefix)" >> "$GITHUB_ENV"
+      - name: Build the C++ examples
+        run: |
+          meson setup --buildtype debugoptimized build -Dwith_examples=true -Dwith_tests=false
+          meson compile -C build $TWIN_TARGETS
+      - name: Build the Python bindings
+        run: |
+          meson setup --buildtype debugoptimized build-py -Dwith_python=true -Dwith_tests=false
+          meson compile -C build-py
+      # Run from outside the source tree so python/NeoQCP cannot shadow the built package. No LD_LIBRARY_PATH:
+      # PySide6 loads its own Qt, as in the wheel tests.
+      - name: Run the Python tests, twins and pictures included
+        working-directory: ${{ runner.temp }}
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONPATH: ${{ github.workspace }}/build-py/python
+          NEOQCP_CPP_BUILD: ${{ github.workspace }}/build
+        run: python -m pytest "$GITHUB_WORKSPACE/python/tests" -q -rs
