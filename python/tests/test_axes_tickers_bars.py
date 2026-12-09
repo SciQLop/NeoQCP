@@ -124,6 +124,15 @@ def test_linked_axis_follows_through_python_callables(qapp):
     assert follower.range().upper == pytest.approx(20.0)
 
 
+def test_link_source_is_none_before_linking_and_the_source_after(qapp):
+    rect = NeoQCP.QCustomPlot().axisRect()
+    source = rect.axis(NeoQCP.QCPAxis.atLeft)
+    follower = rect.axis(NeoQCP.QCPAxis.atRight)
+    assert follower.linkSource() is None
+    follower.linkTo(source, lambda c: 2.0 * c, lambda f: f / 2.0)
+    assert follower.linkSource() is source
+
+
 def test_callables_of_a_dead_plot_are_released(qapp):
     class Token:
         pass

@@ -182,6 +182,25 @@ def test_axis_click_hands_back_the_rects_own_axis(qapp):
     assert clicked and clicked[0] is rect.xAxis()
 
 
+def test_selected_axes_are_the_rects_own_axes_until_deselected(qapp):
+    plot = NeoQCP.QCustomPlot()
+    plot.setInteractions(NeoQCP.QCP.iSelectAxes)
+    plot.resize(400, 300)
+    plot.show()
+    QTest.qWaitForWindowExposed(plot)
+    rect = plot.axisRect()
+    rect.xAxis().setRange(0, 10)
+    rect.yAxis().setRange(-1, 1)
+    plot.replot()
+    assert plot.selectedAxes() == []
+    below_x_axis = QPoint(round(rect.xAxis().coordToPixel(5.0)), rect.bottom() + 4)
+    QTest.mouseClick(plot, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, below_x_axis)
+    selected = plot.selectedAxes()
+    assert len(selected) == 1 and selected[0] is rect.xAxis()
+    plot.deselectAll()
+    assert plot.selectedAxes() == []
+
+
 # A click part held by the caller, with the plot's only other reference dropped. Nothing else holds
 # the plot here: the stored part must keep it alive, or the part is left pointing at a freed plot.
 HELD_PART_SCRIPT = textwrap.dedent("""

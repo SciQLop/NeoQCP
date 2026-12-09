@@ -5,6 +5,8 @@ The walk finds those methods from the bound signatures. The table below must nam
 each entry must produce a real object, so a new part-returning method fails until it is covered."""
 
 import gc
+import pathlib
+import re
 import typing
 import weakref
 from types import SimpleNamespace
@@ -85,6 +87,17 @@ def make_env():
 AXIS = B.QCPAxis.AxisType
 
 
+def selected_axes(e):
+    e.x.setSelectedParts(B.QCPAxis.SelectablePart.spAxis)
+    return e.plot.selectedAxes()
+
+
+def linked_source(e):
+    follower = e.rect.addAxis(AXIS.atTop)
+    follower.linkTo(e.x, lambda c: c, lambda f: f)
+    return follower.linkSource()
+
+
 def legend_row(e):
     e.plot.legend().clearItems()
     e.plot.legend().addItem(e.graph)
@@ -148,6 +161,9 @@ COVERED = {
     "colorScale": (lambda e: e.rect.colorScale(), B.QCPColorScale),
     "addInset": (lambda e: e.rect.addInset(QRectF(0.5, 0.03, 0.47, 0.47)), B.QCPAxisRect),
     "text": (lambda e: e.rect.text(B.QCP.AxisRatio(0.5, 0.5), "label"), B.QCPItemText),
+    "zoomIndicator": (lambda e: e.rect.zoomIndicator(e.rect.addInset(QRectF(0.5, 0.03, 0.47, 0.47))), B.QCPItemZoomIndicator),
+    "selectedAxes": (selected_axes, B.QCPAxis),
+    "linkSource": (linked_source, B.QCPAxis),
     "annotation": (lambda e: e.rect.annotation(B.QCP.Data(0.0, 0.0), B.QCP.Data(1.0, 1.0), "label"), B.QCPItemAnnotation),
     "namedColorScale": (lambda e: e.rect.colorMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0]).namedColorScale(), B.QCPColorScale),
     "layer": (lambda e: e.graph.layer(), B.QCPLayer),
@@ -281,8 +297,8 @@ def test_part_return_is_owned_and_invalid_once_its_plot_is_freed(qapp, name):
     env = make_env()
     plot_ref = weakref.ref(env.plot)
     value = call(env)
-    part = value[0] if isinstance(value, list) else value
-    assert isinstance(part, expected)
+    parts = value if isinstance(value, list) else [value]
+    assert parts and all(isinstance(part, expected) for part in parts)
     del env, value
     gc.collect()
     plot = plot_ref()
@@ -290,9 +306,10 @@ def test_part_return_is_owned_and_invalid_once_its_plot_is_freed(qapp, name):
     shiboken6.delete(plot)
     del plot
     gc.collect()
-    assert not shiboken6.isValid(part)
-    with pytest.raises(RuntimeError):
-        touch(part)
+    assert not any(shiboken6.isValid(part) for part in parts)
+    for part in parts:
+        with pytest.raises(RuntimeError):
+            touch(part)
 
 
 def test_grid_is_the_same_object_on_each_access(qapp):
@@ -330,3 +347,52 @@ def touch(part):
     """A call through the wrapper: it raises RuntimeError once the C++ object is gone."""
     accessor = next(name for kinds, name in TOUCH_ACCESSORS if isinstance(part, kinds))
     return getattr(part, accessor)()
+
+
+# Part types without their own converter entry: their pointers convert through a base class that has one.
+# Each name here is a deliberate choice; a newly bound part type is in neither list and fails the test below.
+WITHOUT_OWN_CONVERTER = {
+    "QCPArea",
+    "QCPErrorBars",
+    "QCPFillBetween",
+    "QCPGroupLegendItem",
+    "QCPHistogram",
+    "QCPHistogram2D",
+    "QCPIntervals",
+    "QCPIntervalsLegendItem",
+    "QCPItem",
+    "QCPItemAnnotation",
+    "QCPItemBracket",
+    "QCPItemCurve",
+    "QCPItemEllipse",
+    "QCPItemLine",
+    "QCPItemPixmap",
+    "QCPItemRSpan",
+    "QCPItemRect",
+    "QCPItemRichText",
+    "QCPItemSpan",
+    "QCPItemStraightLine",
+    "QCPItemText",
+    "QCPItemTracer",
+    "QCPItemZoomIndicator",
+    "QCPLayout",
+    "QCPPlottableGroupLegendItem",
+    "QCPPolarAxisAngular",
+    "QCPPolarAxisRadial",
+    "QCPPolarGrid",
+    "QCPSpanItem",
+    "QCPWaterfallGraph",
+}
+
+
+def installed_converter_names():
+    typesystem = pathlib.Path(__file__).parents[1] / "NeoQCPBindings" / "typesystem.xml"
+    return set(re.findall(r'installPartConverter&lt;(\w+)&gt;\("\1"', typesystem.read_text()))
+
+
+def test_every_bound_part_type_has_a_converter_entry_or_a_named_exclusion():
+    parts = {name for name, cls in PART_CLASSES.items()
+             if issubclass(cls, (B.QCPLayerable, B.QCPLayoutElement, B.QCPPlottable))}
+    installed = installed_converter_names()
+    assert installed <= set(PART_CLASSES), sorted(installed - set(PART_CLASSES))
+    assert parts - installed == WITHOUT_OWN_CONVERTER, sorted((parts - installed) ^ WITHOUT_OWN_CONVERTER)

@@ -27,32 +27,55 @@
     </add-function>
     <!-- Converts every part type through glue.h, so each part keeps its plot alive and is invalidated when
          destroyed, whatever conversion carries it (return, signal argument, list element). Run once on
-         import: the module init has no per-type hook. -->
+         import: the module init has no per-type hook. A type that is not in the module is an ImportError. -->
     <add-function signature="installPartConverters()">
         <inject-code class="target" position="beginning">
-                installPartConverter&lt;QCustomPlot&gt;("QCustomPlot", Shiboken::SbkType&lt;QCustomPlot&gt;());
-                installPartConverter&lt;QCPLayer&gt;("QCPLayer", Shiboken::SbkType&lt;QCPLayer&gt;());
-                installPartConverter&lt;QCPLayerable&gt;("QCPLayerable", Shiboken::SbkType&lt;QCPLayerable&gt;());
-                installPartConverter&lt;QCPLayoutElement&gt;("QCPLayoutElement", Shiboken::SbkType&lt;QCPLayoutElement&gt;());
-                installPartConverter&lt;QCPAxisRect&gt;("QCPAxisRect", Shiboken::SbkType&lt;QCPAxisRect&gt;());
-                installPartConverter&lt;QCPSelectionRect&gt;("QCPSelectionRect", Shiboken::SbkType&lt;QCPSelectionRect&gt;());
-                installPartConverter&lt;QCPAxisBase&gt;("QCPAxisBase", Shiboken::SbkType&lt;QCPAxisBase&gt;());
-                installPartConverter&lt;QCPAxis&gt;("QCPAxis", Shiboken::SbkType&lt;QCPAxis&gt;());
-                installPartConverter&lt;QCPGrid&gt;("QCPGrid", Shiboken::SbkType&lt;QCPGrid&gt;());
-                installPartConverter&lt;QCPPlottable&gt;("QCPPlottable", Shiboken::SbkType&lt;QCPPlottable&gt;());
-                installPartConverter&lt;QCPGraph&gt;("QCPGraph", Shiboken::SbkType&lt;QCPGraph&gt;());
-                installPartConverter&lt;QCPLine&gt;("QCPLine", Shiboken::SbkType&lt;QCPLine&gt;());
-                installPartConverter&lt;QCPColorMapped&gt;("QCPColorMapped", Shiboken::SbkType&lt;QCPColorMapped&gt;());
-                installPartConverter&lt;QCPColorMap2&gt;("QCPColorMap2", Shiboken::SbkType&lt;QCPColorMap2&gt;());
-                installPartConverter&lt;QCPColorMap&gt;("QCPColorMap", Shiboken::SbkType&lt;QCPColorMap&gt;());
-                installPartConverter&lt;QCPColorScale&gt;("QCPColorScale", Shiboken::SbkType&lt;QCPColorScale&gt;());
-                installPartConverter&lt;QCPLayoutGrid&gt;("QCPLayoutGrid", Shiboken::SbkType&lt;QCPLayoutGrid&gt;());
-                installPartConverter&lt;QCPLayoutInset&gt;("QCPLayoutInset", Shiboken::SbkType&lt;QCPLayoutInset&gt;());
-                installPartConverter&lt;QCPLegend&gt;("QCPLegend", Shiboken::SbkType&lt;QCPLegend&gt;());
-                installPartConverter&lt;QCPLegendItem&gt;("QCPLegendItem", Shiboken::SbkType&lt;QCPLegendItem&gt;());
-                installPartConverter&lt;QCPPlottableLegendItem&gt;("QCPPlottableLegendItem", Shiboken::SbkType&lt;QCPPlottableLegendItem&gt;());
-                installPartConverter&lt;QCPTextElement&gt;("QCPTextElement", Shiboken::SbkType&lt;QCPTextElement&gt;());
-                installPartConverter&lt;QCPPolarArea&gt;("QCPPolarArea", Shiboken::SbkType&lt;QCPPolarArea&gt;());
+                if (!installPartConverter&lt;QCustomPlot&gt;("QCustomPlot", Shiboken::SbkType&lt;QCustomPlot&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPLayer&gt;("QCPLayer", Shiboken::SbkType&lt;QCPLayer&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPLayerable&gt;("QCPLayerable", Shiboken::SbkType&lt;QCPLayerable&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPLayoutElement&gt;("QCPLayoutElement", Shiboken::SbkType&lt;QCPLayoutElement&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPAxisRect&gt;("QCPAxisRect", Shiboken::SbkType&lt;QCPAxisRect&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPSelectionRect&gt;("QCPSelectionRect", Shiboken::SbkType&lt;QCPSelectionRect&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPAxisBase&gt;("QCPAxisBase", Shiboken::SbkType&lt;QCPAxisBase&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPAxis&gt;("QCPAxis", Shiboken::SbkType&lt;QCPAxis&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPGrid&gt;("QCPGrid", Shiboken::SbkType&lt;QCPGrid&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPPlottable&gt;("QCPPlottable", Shiboken::SbkType&lt;QCPPlottable&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPGraph&gt;("QCPGraph", Shiboken::SbkType&lt;QCPGraph&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPLine&gt;("QCPLine", Shiboken::SbkType&lt;QCPLine&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPColorMapped&gt;("QCPColorMapped", Shiboken::SbkType&lt;QCPColorMapped&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPColorMap2&gt;("QCPColorMap2", Shiboken::SbkType&lt;QCPColorMap2&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPColorMap&gt;("QCPColorMap", Shiboken::SbkType&lt;QCPColorMap&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPColorScale&gt;("QCPColorScale", Shiboken::SbkType&lt;QCPColorScale&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPLayoutGrid&gt;("QCPLayoutGrid", Shiboken::SbkType&lt;QCPLayoutGrid&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPLayoutInset&gt;("QCPLayoutInset", Shiboken::SbkType&lt;QCPLayoutInset&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPLegend&gt;("QCPLegend", Shiboken::SbkType&lt;QCPLegend&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPLegendItem&gt;("QCPLegendItem", Shiboken::SbkType&lt;QCPLegendItem&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPPlottableLegendItem&gt;("QCPPlottableLegendItem", Shiboken::SbkType&lt;QCPPlottableLegendItem&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPTextElement&gt;("QCPTextElement", Shiboken::SbkType&lt;QCPTextElement&gt;()))
+                    return nullptr;
+                if (!installPartConverter&lt;QCPPolarArea&gt;("QCPPolarArea", Shiboken::SbkType&lt;QCPPolarArea&gt;()))
+                    return nullptr;
                 // Handle parameters take their part too (glue.h): both handle types exist in this module.
                 installHandleConverter&lt;QCPAxis&gt;();
                 installHandleConverter&lt;QCPLayer&gt;();
@@ -1433,8 +1456,6 @@
                 </conversion-rule>
             </modify-argument>
         </modify-function>
-        <!-- Empty unless an axis is selected, and selection is not bound, so no owned object can be shown. -->
-        <modify-function signature="selectedAxes()const" remove="all"/>
         <!-- plottable(int) returns a handle: an add-function hands out the plottable, as QCPAxis.grid() does. -->
         <modify-function signature="plottable(int)" remove="all"/>
         <add-function signature="plottable(int@index@)" return-type="QCPPlottable*">
@@ -1744,9 +1765,7 @@
         <add-function signature="addInset(QRectF@axisRatio@)" return-type="QCPAxisRect*">
             <inject-code class="target" position="beginning">
                 QCPAxisRect* result = %CPPSELF->addInset(%1).get();
-                PyObject* plot = partPointerToPython&lt;QCustomPlot&gt;(%CPPSELF->parentPlot());
-                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxisRect_IDX]), result, plot);
-                Py_XDECREF(plot);
+                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxisRect_IDX]), result, %CPPSELF->parentPlot());
             </inject-code>
         </add-function>
         <!-- setFrame's options become keyword arguments (ticks, grid). -->
@@ -1778,9 +1797,7 @@
                 if (!positionFromPython(%1, at))
                     return nullptr;
                 QCPItemText* item = %CPPSELF->text(at, %2, %3).get();
-                PyObject* plot = partPointerToPython&lt;QCustomPlot&gt;(%CPPSELF->parentPlot());
-                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemText_IDX]), item, plot);
-                Py_XDECREF(plot);
+                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemText_IDX]), item, %CPPSELF->parentPlot());
             </inject-code>
         </add-function>
         <!-- annotation()'s options become keyword arguments: pen is a pointer so None keeps the theme's pen, shrink is in
@@ -1789,7 +1806,7 @@
         <add-function signature="annotation(PyObject@target@, PyObject@at@, QString@text@ = QString(), QCPConnector@connector@ = QCPConnector(), PyObject@pen@ = nullptr, QCPLineEnding@head@ = QCPLineEnding(), double@shrink@ = 0, QCPTextStyle@textStyle@ = QCPTextStyle())" return-type="QCPItemAnnotation*">
             <inject-code class="target" position="beginning">
                 QCP::Position target, at;
-                if (!positionFromPython(%1, target) || !positionFromPython(%2, at))
+                if (!positionsFromPython(%1, target, %2, at))
                     return nullptr;
                 QCPAnnotationOptions options;
                 options.connector = %4;
@@ -1802,13 +1819,12 @@
                 options.shrink = QCP::PixelLength{%7};
                 options.textStyle = %8;
                 QCPItemAnnotation* item = %CPPSELF->annotation(target, at, %3, options).get();
-                PyObject* plot = partPointerToPython&lt;QCustomPlot&gt;(%CPPSELF->parentPlot());
-                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemAnnotation_IDX]), item, plot);
-                Py_XDECREF(plot);
+                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemAnnotation_IDX]), item, %CPPSELF->parentPlot());
             </inject-code>
         </add-function>
-        <!-- zoomIndicator()'s options become keyword arguments: pen is a pointer so None keeps the theme's pen. -->
-        <add-function signature="zoomIndicator(QCPAxisRect*@inset@, PyObject@pen@ = nullptr, QBrush@brush@ = QBrush())" return-type="void">
+        <!-- zoomIndicator()'s options become keyword arguments: pen is a pointer so None keeps the theme's pen. The item is owned by the plot, None
+             when the rect is not an inset (a misuse warning). -->
+        <add-function signature="zoomIndicator(QCPAxisRect*@inset@, PyObject@pen@ = nullptr, QBrush@brush@ = QBrush())" return-type="QCPItemZoomIndicator*">
             <inject-code class="target" position="beginning">
                 QCPShapeOptions options;
                 std::optional&lt;QPen&gt; pen;
@@ -1817,7 +1833,8 @@
                 if (pen)
                     options.pen = *pen;
                 options.brush = %3;
-                %CPPSELF->zoomIndicator(QCPHandle&lt;QCPAxisRect&gt;(%1), options);
+                QCPItemZoomIndicator* item = %CPPSELF->zoomIndicator(QCPHandle&lt;QCPAxisRect&gt;(%1), options).get();
+                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemZoomIndicator_IDX]), item, %CPPSELF->parentPlot());
             </inject-code>
         </add-function>
         <!-- The matplotlib-named shortcuts (src/layoutelements/axisrect-shortcuts.h). Data is read in place or copied once
@@ -2006,7 +2023,7 @@
         <add-function signature="ellipse(PyObject@a@, PyObject@b@, PyObject@pen@ = nullptr, PyObject@brush@ = nullptr)" return-type="QCPItemEllipse*">
             <inject-code class="target" position="beginning">
                 QCP::Position a, b;
-                if (!positionFromPython(%1, a) || !positionFromPython(%2, b))
+                if (!positionsFromPython(%1, a, %2, b))
                     return nullptr;
                 QCPShapeOptions shape;
                 if (!shapeOptionsFrom(shape, %3, %4))
@@ -2018,7 +2035,7 @@
         <add-function signature="rect(PyObject@a@, PyObject@b@, PyObject@pen@ = nullptr, PyObject@brush@ = nullptr)" return-type="QCPItemRect*">
             <inject-code class="target" position="beginning">
                 QCP::Position a, b;
-                if (!positionFromPython(%1, a) || !positionFromPython(%2, b))
+                if (!positionsFromPython(%1, a, %2, b))
                     return nullptr;
                 QCPShapeOptions shape;
                 if (!shapeOptionsFrom(shape, %3, %4))
@@ -2030,7 +2047,7 @@
         <add-function signature="arrow(PyObject@from@, PyObject@to@, PyObject@pen@ = nullptr, QCPLineEnding::EndingStyle@head@ = QCPLineEnding::esSpikeArrow)" return-type="QCPItemLine*">
             <inject-code class="target" position="beginning">
                 QCP::Position from, to;
-                if (!positionFromPython(%1, from) || !positionFromPython(%2, to))
+                if (!positionsFromPython(%1, from, %2, to))
                     return nullptr;
                 QCPArrowOptions options;
                 std::optional&lt;QPen&gt; pen;
@@ -2111,9 +2128,7 @@
                 QCPErrorBars* bars = rect->add&lt;QCPErrorBars&gt;().get();
                 bars->setDataPlottable(QCPHandle&lt;QCPPlottable&gt;(plottable));
                 bars->setErrorType(%2);
-                PyObject* plot = partPointerToPython&lt;QCustomPlot&gt;(plottable->parentPlot());
-                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPErrorBars_IDX]), bars, plot);
-                Py_XDECREF(plot);
+                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPErrorBars_IDX]), bars, plottable->parentPlot());
             </inject-code>
         </add-function>
         <!-- setData takes one error per point, or minus and plus. A minus and plus of different lengths is misuse. -->
@@ -2682,17 +2697,13 @@
         <add-function signature="light(QCustomPlot*@plot@)" return-type="QCPTheme*" static="yes">
             <inject-code class="target" position="beginning">
                 QCPTheme* theme = QCPTheme::light(%1).get();
-                PyObject* owner = partPointerToPython&lt;QCustomPlot&gt;(%1);
-                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPTheme_IDX]), theme, owner);
-                Py_XDECREF(owner);
+                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPTheme_IDX]), theme, %1);
             </inject-code>
         </add-function>
         <add-function signature="dark(QCustomPlot*@plot@)" return-type="QCPTheme*" static="yes">
             <inject-code class="target" position="beginning">
                 QCPTheme* theme = QCPTheme::dark(%1).get();
-                PyObject* owner = partPointerToPython&lt;QCustomPlot&gt;(%1);
-                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPTheme_IDX]), theme, owner);
-                Py_XDECREF(owner);
+                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPTheme_IDX]), theme, %1);
             </inject-code>
         </add-function>
     </object-type>
@@ -2709,8 +2720,6 @@
     </object-type>
     <object-type name="QCPAxis" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
-        <!-- Null unless the axis is linked, and linking is not bound, so no owned object can be shown. -->
-        <modify-function signature="linkSource()const" remove="all"/>
         <!-- Protected link hooks that return axis pointers: no Python use, so not bound. -->
         <modify-function signature="doLinkSource()const" remove="all"/>
         <modify-function signature="doMoveTarget()const" remove="all"/>

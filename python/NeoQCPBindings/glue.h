@@ -182,16 +182,33 @@ PyObject *partPointerToPython(const void *cppIn)
     return wrapper;
 }
 
+// A part the plot owns, as its Python object: the plot's wrapper is its owner. Null with the error set when
+// the plot has no wrapper.
+template <typename T>
+PyObject *plotOwnedToPython(PyTypeObject *type, T *object, QCustomPlot *plot)
+{
+    PyObject *owner = partPointerToPython<QCustomPlot>(plot);
+    if (!owner)
+        return nullptr;
+    PyObject *result = neoqcpOwnedToPython(type, object, owner);
+    Py_DECREF(owner);
+    return result;
+}
+
 // Replaces the conversion of the type named \a name. Called once per part type, when the module is
-// imported (installPartConverters in the typesystem); a missing converter is skipped.
+// imported (installPartConverters in the typesystem). A name the module does not know is a typo or a type that
+// is not bound: ImportError, false.
 template <typename Part>
-void installPartConverter(const char *name, PyTypeObject *type)
+bool installPartConverter(const char *name, PyTypeObject *type)
 {
     SbkConverter *converter = Shiboken::Conversions::getConverter(name);
-    if (!converter)
-        return;
+    if (!converter) {
+        PyErr_Format(PyExc_ImportError, "no part converter to install: %s is not a bound type", name);
+        return false;
+    }
     partType<Part>() = type;
     Shiboken::Conversions::setCppPointerToPythonFunction(converter, &partPointerToPython<Part>);
+    return true;
 }
 
 // A handle parameter takes the part itself too. The part's own Python object converts to a handle of that

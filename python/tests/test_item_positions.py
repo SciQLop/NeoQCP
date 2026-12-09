@@ -2,7 +2,9 @@
 read and moved, and the style and title setters that were removed for shiboken come back."""
 
 import gc
+import math
 import warnings
+import weakref
 
 import pytest
 from PySide6.QtCore import QPointF, Qt
@@ -118,14 +120,28 @@ def test_data_copies(qapp):
 def test_dropped_text_frees_without_crashing_gc(qapp):
     rect = QCustomPlot().axisRect()
     text = rect.text(QCP.AxisRatio(0.5, 0.5), "x")
+    text_ref = weakref.ref(text)
     del text, rect
     gc.collect()
+    assert text_ref() is None
 
 
 def test_a_negative_shrink_is_accepted(qapp):
     rect = QCustomPlot().axisRect()
     item = rect.annotation(QCP.Data(0.3, 0.2), QCP.Data(0.8, 0.6), "x", shrink=-1)
     assert isinstance(item, QCPItemAnnotation)
+
+
+def test_a_nan_shrink_is_accepted_as_given(qapp):
+    rect = QCustomPlot().axisRect()
+    item = rect.annotation(QCP.Data(0.3, 0.2), QCP.Data(0.8, 0.6), "x", shrink=math.nan)
+    assert isinstance(item, QCPItemAnnotation)
+
+
+def test_text_style_takes_a_pen_then_a_brush_positionally(qapp):
+    assert QCPTextStyle(QPen(Qt.GlobalColor.red)).pen.color() == QColor(Qt.GlobalColor.red)
+    style = QCPTextStyle(QPen(Qt.GlobalColor.red), QBrush(Qt.GlobalColor.blue))
+    assert style.brush.color() == QColor(Qt.GlobalColor.blue)
 
 
 def test_anchor_of_a_deleted_item_is_misuse_and_reads_the_default(qapp):

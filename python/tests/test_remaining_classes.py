@@ -4,7 +4,7 @@ element of a layout."""
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPen
 
 from NeoQCP import (QCPItemPosition, QCPColorMap2, QCPColorScale, QCPHistogram2D, QCPItemBracket, QCPItemCurve, QCPItemLine, QCPItemPixmap, QCPItemRect,
@@ -13,6 +13,7 @@ from NeoQCP import (QCPItemPosition, QCPColorMap2, QCPColorScale, QCPHistogram2D
 from NeoQCP import MisuseWarning
 
 RED = QColor(200, 0, 0)
+BLUE = QColor(0, 0, 200)
 
 
 def test_add_line_returns_a_line_item_with_settable_ends(qapp):
@@ -77,6 +78,32 @@ def test_add_zoom_indicator_takes_a_pen(qapp):
     assert isinstance(indicator, QCPItemZoomIndicator)
     indicator.setPen(QPen(RED))
     assert indicator.pen().color() == RED
+
+
+def zoom_indicator_of_an_inset(plot):
+    rect = plot.axisRect()
+    return rect, rect.zoomIndicator(rect.addInset(QRectF(0.5, 0.03, 0.47, 0.47)), pen=QPen(RED))
+
+
+def test_zoom_indicator_returns_the_item_the_plot_owns(qapp):
+    plot = QCustomPlot()
+    _, item = zoom_indicator_of_an_inset(plot)
+    assert isinstance(item, QCPItemZoomIndicator)
+    assert item.pen().color() == RED
+    item.setPen(QPen(BLUE))
+    assert item.pen().color() == BLUE
+    count = plot.itemCount()
+    plot.removeItem(count - 1)  # the indicator is the last item added
+    assert plot.itemCount() == count - 1
+
+
+def test_zoom_indicator_of_a_rect_that_is_not_an_inset_warns_and_adds_nothing(qapp):
+    plot = QCustomPlot()
+    other = plot.createAxisRect()
+    count = plot.itemCount()
+    with pytest.warns(MisuseWarning):
+        assert plot.axisRect().zoomIndicator(other) is None
+    assert plot.itemCount() == count
 
 
 def test_statistical_box_takes_explicit_quartiles(qapp):

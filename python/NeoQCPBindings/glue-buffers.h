@@ -692,6 +692,13 @@ inline bool positionFromPython(PyObject* object, QCP::Position& position)
     return false;
 }
 
+// Two positions at once: false with the error set when either is not a position.
+inline bool positionsFromPython(PyObject* first, QCP::Position& firstPosition, PyObject* second,
+                                QCP::Position& secondPosition)
+{
+    return positionFromPython(first, firstPosition) && positionFromPython(second, secondPosition);
+}
+
 // The Python object of a position, in the form it is held.
 inline PyObject* positionToPython(const QCP::Position& position)
 {
