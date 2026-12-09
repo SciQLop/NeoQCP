@@ -52,32 +52,47 @@ seeds, so pictures are not compared.
 ## Signature residue (task 13a carry, item 2; batch 13f)
 
 The `inspect.signature` sweep over every bound class printed 105 UNRECOGNIZED lines before batch 13f
-(base db50ff9d). After it, 68 lines remain. `test_import.py::test_every_signature_resolves_without_warnings`
-is no longer xfail: it fails on any name outside the allow-list `UNRESOLVED_LEFTOVERS` in that file.
+(base db50ff9d). After fix round 1 it prints 48. `test_import.py::test_every_signature_resolves_without_warnings`
+is no longer xfail. It counts every UNRECOGNIZED line (a canary: a regex that stops matching fails it) and
+requires the set of names to equal `UNRESOLVED_LEFTOVERS` exactly, so a stale name fails too.
 
-Fixed in 13f (105 to 68 lines):
+Fixed (105 to 48):
 
 - `QVariant*` (20 to 0): the out-argument of `selectTest` (13 classes) and `layerableAt` is removed with
-  `<remove-argument/>`, so the 2-argument call still works. `test_part_returns.py` no longer treats them as unreadable.
-- Painter and raw-buffer members (`QCPPainter*` 10 lines, `double*`/`unsigned char*`/`unsigned int*`): removed,
-  as the opaque-type rule already does for the rest.
-- `QBrush(Qt.NoBrush)` to `QBrush()`: the same brush, since `QBrush()` has style `Qt::NoBrush`.
-- `QCPScale.kDefaultBase/Threshold/LinearScale`: replaced by the literal values 10.0, 2.0, 1.0.
+  `<remove-argument/>`, so the 2-argument call still works.
+- Painter and raw-buffer members (`QCPPainter*` 10 lines, `colorize` buffers): removed, as the opaque-type rule
+  already does for the rest. The members were protected, or took buffers Python cannot supply.
+- `QCPAxisOps<QCPAxis>` (20 lines): `target-lang-name="NeoQCPBindings.QCPAxis"` on its primitive-type. The ops
+  part is converted to the QCPAxis object itself (`neoqcpHandlePartToPython`, glue.h), so the signature now
+  names the class the user gets.
+- `QBrush(Qt.NoBrush)` to `QBrush()` (same brush, default style is NoBrush); `QCPScale.kDefault*` to the literal
+  values 10.0, 2.0, 1.0 (valid C++, equal to scale.h).
 
-Named leftovers (the allow-list, each with its reason):
+Named leftovers, each with what was tried:
 
-- Handle and ops types (`QCPAxisOps<QCPAxis>`, `typing.List[QCPAxisOps<QCPAxis>]`, `QCPHandle`,
-  `QCPHandle[NeoQCPBindings.QCPAxis]`, 32 lines): the handle and ops types have no Python name the parser can resolve.
-- Q_PROPERTY keyword arguments of constructors (`QCPRange`, `QCPScale`, `QCPScatterStyle`, `QCPLineEnding`,
-  `QCPLayer`, `QCPColorGradient`, `QCPTheme`, `QCPTextStyle`, `QCPSelectionRect`, `QCPPlottable`, `QCPGraph`,
-  `QCPDataSelection`, `QCPConnector`, `QCPColorScale`, `QCPBarsGroup`, `QCPAxisRect`, `QCPAxis`,
-  `QCP.PixelLength`, about 30 lines): shiboken prints the property's C++ type name bare, so the parser cannot
-  resolve it. The name comes from the Q_PROPERTY declaration, which a typesystem entry does not rename (my reading;
-  not verified against a shiboken patch).
-- Default expressions the C++ default is an OR of flags (`QCP.capRectangular | ...`, 3 lines) or
-  `QCP.MarginSides(...)` (1 line), and `QPen(Qt::NoPen)` (1 line). `replace-default-expression` text is
-  compiled into the generated C++ call as well as the signature. A spelling that is valid C++ and parses as Python
-  does not exist for these: `Qt::NoPen` has `::`, and `Qt.NoPen` is not valid C++. Keeping the C++ default is required.
+- `QCPHandle` and `QCPHandle[NeoQCPBindings.QCPAxis]` (12 lines, the `QList<QCPHandle<QCPAxis>>` arguments of
+  setRangeDragAxes, setRangeZoomAxes, zoom and refuseRangeAxes). Tried: `replace-type` to
+  `typing.List[NeoQCPBindings.QCPAxis]`. Shiboken rejects it: "Unable to build meta type for
+  typing.List[NeoQCPBindings.QCPAxis]". The bare `QCPHandle` is the parser splitting the bracketed
+  name inside `QList[...]`. Not tried: a conversion rule on the smart-pointer type. Printed names come from the
+  C++ type, not the conversion, so I expect no change (unverified).
+- Q_PROPERTY types of constructor keyword arguments (`QCPRange`, `QCPScale`, `QCPScatterStyle`,
+  `QCPLineEnding`, `QCPLayer`, `QCPColorGradient`, `QCPTheme`, `QCPTextStyle`, `QCPSelectionRect`,
+  `QCPPlottable`, `QCPGraph`, `QCPDataSelection`, `QCPConnector`, `QCPColorScale`, `QCPBarsGroup`,
+  `QCPAxisRect`, `QCPAxis`, `QCP.PixelLength`; 30 lines). Verified: `QCPItemSpan.__init__` lists `range:QCPRange`
+  as a keyword, and its header declares `Q_PROPERTY(QCPRange range ...)` (src/items/item-span.h:23). The
+  keyword comes from the property, and its type text is the bare C++ name. `QCP.PixelLength` is the same
+  case: `Q_PROPERTY(QCP::PixelLength shrink ...)` in src/items/item-annotation.h:42. Not tried: a typesystem
+  `<property>` entry (untested), or a change to the Q_PROPERTY declaration (a C++ change, not allowed).
+- Default expressions with `|` (`QCP.capRectangular | QCP.capStraightKey [| QCP.capColourScale]`, 3 lines,
+  and `QCP.MarginSides(QCP.msLeft|QCP.msRight)`, 1 line). Tried: `replace-default-expression` with the C++
+  spelling `QCP::capRectangular|QCP::capStraightKey` (valid C++, same value). The docstring printed
+  `QCP.capRectangular|QCP.capStraightKey` and still did not resolve, so the parser cannot evaluate `|`, with or
+  without spaces. Reverted, so the C++ defaults are back.
+- `QPen(Qt.NoPen)` (1 line). Tried: `replace-default-expression` only. Python-evaluable and valid C++ at
+  once is not available for a `QPen` value. A None-able argument with NoPen as the default would avoid the
+  issue (the pen keywords in glue use that pattern). Not applied: it changes the signature shape, not just the
+  spelling.
 
 ## Binding bugs found by the ports (status after 13d)
 
