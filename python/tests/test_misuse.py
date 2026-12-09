@@ -250,7 +250,7 @@ def test_resize_to_zero_replots_quietly_and_savepng_warns(qapp, tmp_path):
 
 
 # r3_same_object_two_plots: an object moves between plots (take, then add); it is not shared.
-@pytest.mark.xfail(strict=True, reason="needs QCustomPlot.take and add, bound in a later task")
+@pytest.mark.xfail(strict=True, reason="QCustomPlot.take and add(object) are not bound: handing a part's ownership to Python and back is not designed (docs/plans/neoqcp-3/python-step2-coverage.md)")
 def test_moving_a_graph_between_plots_is_quiet(qapp):
     first = NeoQCP.QCustomPlot()
     second = NeoQCP.QCustomPlot()

@@ -49,8 +49,8 @@ A fill between two lines, coloured by which is on top:
 ## Numpy data
 
 `rect.line(keys, values)`, `graph.setData(...)` and `rect.colorMap(x, y, z)` take numpy arrays, lists and objects that
-offer the buffer protocol. Only numbers are accepted: strings, bytes, booleans, `datetime64` and complex values raise
-`TypeError`, a wrong shape raises `ValueError`.
+offer the buffer protocol. Only numbers are accepted: strings, bytes, booleans (a `bool` array, or a `True` in a list), `datetime64` and complex
+values raise `TypeError`, a wrong shape raises `ValueError`.
 
 For `line` and `setData`, a column is read in place when it is a contiguous, native-endian 1-D array of `float64`,
 `float32`, `int8` to `int64` or `uint8` to `uint64`. A 2-D `values` array is cut into columns: a Fortran-order
@@ -66,6 +66,11 @@ types and `x` and `y` are finite and sorted. Otherwise it is copied once (Fortra
 big-endian, or an axis that is unsorted or has a non-finite entry).
 
 A view keeps the array alive for as long as the plot's data source needs it, so you may drop your reference.
+While the plot shows an `array.array` or a `bytearray`, it cannot grow: `append` raises `BufferError`.
+
+A graph shows your array, not a copy: change values in place and the next replot draws them. The keys were checked
+once, when the graph was made. Break them in place (unsorted, or a `nan`) and what is drawn is undefined, but the
+program does not crash. Pass a new array to `setData` instead.
 
 ### Appending
 
@@ -98,9 +103,18 @@ import warnings
 warnings.simplefilter("error", NeoQCP.MisuseWarning)
 ```
 
-- Under `-W error` or such a filter, the error is raised in the caller. When the mistake happens where there is no
-  Python frame to raise into (a call from C++ with no Python code running), it goes to `sys.unraisablehook`
-  instead, and the program goes on.
+- Under such a filter the call is still refused, and nothing is raised in the caller. The report goes to
+  `sys.unraisablehook`, so a `try/except MisuseWarning` around the call never runs. To collect the reports, install
+  a hook:
+
+  ```python
+  reports = []
+  sys.unraisablehook = lambda unraisable: reports.append(unraisable.exc_value)
+  ```
+
+  Under pytest, the report comes as a `PytestUnraisableExceptionWarning`.
+  When the mistake happens where there is no Python frame to raise into (a call from C++ with no Python code
+  running), the report takes the same way and the program goes on.
 - Calls from a thread other than the GUI thread are refused as misuse for `replot`, the shortcuts, `QCPGraph`'s
   `setData` and `addData`, `QCPColorMap2.setData` and `rect.colorMap()`. The classic `QCPColorMap`'s
   `data().setCell` is not guarded.
@@ -110,6 +124,9 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
 - A wrong argument type raises `TypeError`, a wrong value `ValueError`, as in any Python library.
 
 ## Not yet in Python
+
+`QCustomPlot.take()` and `add(object)` are not bound: handing the ownership of a part to Python and back is not
+designed yet, so a graph cannot move from one plot to another.
 
 Subclassing `QCPItem` or a plottable to override `draw()` needs Python overrides of C++ virtuals. They arrive in a
 later step, so the `callout`, `peak-fit`, `lollipop`, `brick-breaker` and `asteroids` programs have no Python twin yet.

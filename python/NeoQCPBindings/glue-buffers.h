@@ -172,10 +172,10 @@ inline char dtypeKindOf(PyObject* object)
     return static_cast<char>(letter);
 }
 
-// Strings, bytes, booleans, datetimes and timedeltas are not numbers: a TypeError, true when refused.
+// Strings, bytes, booleans (Python's and numpy's), datetimes and timedeltas are not numbers: a TypeError, true when refused.
 inline bool refusesNonNumbers(PyObject* object, const char* name)
 {
-    const bool isText = PyBytes_Check(object) || PyUnicode_Check(object);
+    const bool isText = PyBytes_Check(object) || PyUnicode_Check(object) || PyBool_Check(object);
     if (!isText && std::string_view("bMmSUVc").find(dtypeKindOf(object)) == std::string_view::npos)
         return false;
     PyErr_Format(PyExc_TypeError, "%s must be numbers, not %s", name, Py_TYPE(object)->tp_name);
@@ -192,6 +192,8 @@ inline std::optional<NeoqcpColumn> copiedColumn(PyObject* object, const char* na
     std::vector<double> values;
     while (PyObject* item = PyIter_Next(iterator.object())) {
         Shiboken::AutoDecRef element(item);
+        if (!PyFloat_CheckExact(item) && !PyLong_CheckExact(item) && refusesNonNumbers(item, name))
+            return std::nullopt;
         const double value = PyFloat_AsDouble(item);
         if (value == -1.0 && PyErr_Occurred()) {
             PyErr_Format(PyExc_TypeError, "%s must contain numbers, got %s", name, Py_TYPE(item)->tp_name);
@@ -258,6 +260,16 @@ inline Py_ssize_t dimensionsOf(PyObject* object)
         return -1;
     }
     return dimensions;
+}
+
+// One number: a Python float or int, or a numpy number scalar (a 0-d integer or float). Not a bool.
+inline bool isOneNumber(PyObject* object)
+{
+    if (PyBool_Check(object))
+        return false;
+    if (PyFloat_Check(object) || PyLong_Check(object))
+        return true;
+    return std::string_view("iuf").find(dtypeKindOf(object)) != std::string_view::npos && dimensionsOf(object) == 0;
 }
 
 // The value columns of \a values: one per column of a 2-D array, the array itself when it is 1-D.
@@ -381,7 +393,9 @@ inline void setDataInPlace(QCPGraph& graph, const NeoqcpColumn& keys, const std:
 // A waterfall graph refuses appends and has nothing to copy: its edit is left to that refusal.
 inline void ownDataForAppend(QCPGraph& graph)
 {
-    if (dynamic_cast<QCPWaterfallGraph*>(&graph))
+    // From another thread the data source belongs to the GUI thread's deferred swap: leave it alone, and the
+    // edit that follows reports the refusal.
+    if (!qcp::onObjectThread(graph) || dynamic_cast<QCPWaterfallGraph*>(&graph))
         return;
     const auto edited = graph.editedDataSource();
     if (!edited.get() || dynamic_cast<const QCPGrowableMultiDataSource*>(edited.get()))

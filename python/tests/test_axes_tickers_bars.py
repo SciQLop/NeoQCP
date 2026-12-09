@@ -82,9 +82,15 @@ def test_axis_takes_a_text_ticker(qapp):
     axis.setTicker(ticker)
 
 
-def test_text_ticker_from_ticks(qapp):
+def test_text_ticker_takes_positions_and_labels_as_in_cpp(qapp):
     axis = NeoQCP.QCustomPlot().axisRect().xAxis()
-    axis.setTicker(NeoQCP.QCPAxisTickerText.fromTicks([1.0, 2.0], ["Mon", "Tue"]))
+    ticker = NeoQCP.QCPAxisTickerText()
+    ticker.addTicks([1.0, 2.0], ["Mon", "Tue"])
+    axis.setTicker(ticker)
+
+
+def test_the_python_only_from_ticks_name_is_gone():
+    assert not hasattr(NeoQCP.QCPAxisTickerText, "fromTicks")
 
 
 def test_axis_takes_a_date_time_ticker(qapp):

@@ -19,7 +19,7 @@ import NeoQCP
 from NeoQCP import NeoQCPBindings as B
 
 # Bound classes that are parts of a plot. Value types and handle wrappers are not.
-# Tickers are plain objects that an axis shares (fromTicks makes one for Python), not parts of the plot.
+# Tickers are plain objects that an axis shares (Python builds one itself), not parts of the plot.
 VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPConnector", "QCPHitAction", "QCPItemAnchor", "QCPItemAnchorOps", "QCPItemPosition", "QCPItemPositionOps", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown",
                  "QCPAxisTicker", "QCPAxisTickerDateTime", "QCPAxisTickerFixed", "QCPAxisTickerLog", "QCPAxisTickerPi", "QCPAxisTickerSymlog", "QCPAxisTickerText", "QCPAxisTickerTime"}
 PART_CLASSES = {

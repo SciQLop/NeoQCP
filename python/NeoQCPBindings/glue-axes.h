@@ -40,46 +40,6 @@ inline bool sharedTickerOf(PyObject* object, QSharedPointer<QCPAxisTicker>& tick
     return true;
 }
 
-// The tick a position and its label give. False with the error set when the position is not a number or the
-// label is not a string.
-inline bool addTickFrom(QCPAxisTickerText& ticker, PyObject* position, PyObject* label)
-{
-    const double key = PyFloat_AsDouble(position);
-    if (key == -1.0 && PyErr_Occurred())
-        return false;
-    if (!Shiboken::String::check(label)) {
-        PyErr_SetString(PyExc_TypeError, "labels must be strings");
-        return false;
-    }
-    ticker.addTick(key, QString::fromUtf8(Shiboken::String::toCString(label)));
-    return true;
-}
-
-// A text ticker with one tick per position and label. The two sequences have the same length.
-inline PyObject* textTickerFrom(PyObject* positions, PyObject* labels)
-{
-    const Py_ssize_t count = PySequence_Size(positions);
-    if (count < 0)
-        return nullptr;
-    if (PySequence_Size(labels) != count) {
-        PyErr_SetString(PyExc_ValueError, "positions and labels must have equal length");
-        return nullptr;
-    }
-    auto* ticker = new QCPAxisTickerText();
-    for (Py_ssize_t i = 0; i < count; ++i) {
-        PyObject* position = PySequence_GetItem(positions, i);
-        PyObject* label = PySequence_GetItem(labels, i);
-        const bool added = position && label && addTickFrom(*ticker, position, label);
-        Py_XDECREF(position);
-        Py_XDECREF(label);
-        if (!added) {
-            delete ticker;
-            return nullptr;
-        }
-    }
-    return Shiboken::Object::newObject(Shiboken::SbkType<QCPAxisTickerText>(), ticker, true, true);
-}
-
 // The Python-side token of a link. Its capsule goes with the plot's wrapper; when it goes, the token expires,
 // and a link on a plot that outlives its wrapper (a parent-owned plot) answers NaN instead of calling a
 // callable that is gone.

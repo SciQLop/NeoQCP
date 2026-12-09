@@ -1,5 +1,6 @@
 import gc
 import os
+import threading
 import subprocess
 import sys
 import textwrap
@@ -420,3 +421,68 @@ def test_one_row_appends_at_one_key_across_components(qapp):
     assert graph.componentValueAt(0, 10) == 7.0
     assert graph.componentValueAt(1, 10) == 8.0
     assert graph.componentValueAt(1, 9) == values[9, 1]
+
+
+@pytest.mark.parametrize("dtype", [np.int64, np.int32, np.uint8, np.float32, np.float16])
+def test_a_numpy_scalar_is_one_value_at_one_key(qapp, dtype):
+    keys = np.arange(5.0)
+    values = (np.arange(5) * 3).astype(dtype)
+    graph = NeoQCP.QCustomPlot().axisRect().line([0.0], [0.0])
+    for t, v in zip(keys[1:], values[1:]):
+        graph.addData(t, v)
+    assert graph.dataCount() == 5
+    assert [graph.componentValueAt(0, i) for i in range(1, 5)] == [3.0, 6.0, 9.0, 12.0]
+
+
+def test_a_zero_dimensional_array_is_one_value(qapp):
+    graph = NeoQCP.QCustomPlot().axisRect().line([0.0], [0.0])
+    graph.addData(1.0, np.array(4.0))
+    assert graph.componentValueAt(0, 1) == 4.0
+
+
+@pytest.mark.parametrize("flag", [True, np.True_])
+def test_a_boolean_scalar_is_not_a_value(qapp, flag):
+    graph = NeoQCP.QCustomPlot().axisRect().line([0.0], [0.0])
+    with pytest.raises(TypeError):
+        graph.addData(1.0, flag)
+    assert graph.dataCount() == 1
+
+
+@pytest.mark.parametrize("values", [[True, False, True], [1.0, True, 2.0], [np.True_, 1.0, 2.0]])
+def test_a_list_with_booleans_is_refused_like_a_boolean_array(qapp, values):
+    with pytest.raises(TypeError):
+        NeoQCP.QCustomPlot().axisRect().line([0.0, 1.0, 2.0], values)
+
+
+def test_an_off_thread_append_is_refused_before_the_data_is_touched(qapp):
+    keys, values = np.arange(10.0), np.arange(10.0)
+    graph = NeoQCP.QCustomPlot().axisRect().line(keys, values)
+    held = sys.getrefcount(values)
+    worker = threading.Thread(target=lambda: graph.addData(10.0, 1.0))
+    worker.start()
+    worker.join()
+    assert sys.getrefcount(values) == held                  # still a view: no copy was taken
+    assert graph.dataCount() == 10
+
+
+def test_changing_a_viewed_array_in_place_shows_after_a_replot(qapp):
+    keys, values = np.arange(10.0), np.zeros(10)
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line(keys, values)
+    values[:] = np.arange(10.0) * 2
+    plot.replot()
+    assert values_of(graph, 10).tolist() == (np.arange(10.0) * 2).tolist()
+
+
+@pytest.mark.parametrize("damage", [lambda k: k.__setitem__(slice(None), k[::-1].copy()),
+                                    lambda k: k.__setitem__(3, np.nan),
+                                    lambda k: k.__setitem__(3, np.inf)])
+def test_keys_broken_in_place_after_plotting_do_not_crash(qapp, damage):
+    keys, values = np.arange(1000.0), np.sin(np.arange(1000.0))
+    plot = NeoQCP.QCustomPlot()
+    plot.resize(300, 200)
+    plot.axisRect().line(keys, values)
+    damage(keys)
+    plot.replot()
+    plot.rescaleAxes()
+    plot.replot()

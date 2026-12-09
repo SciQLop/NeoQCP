@@ -103,3 +103,23 @@ Named leftovers, each with what was tried:
 5. FIXED in 13d: `colorMap()` could not take a `QCPColorGradient` object (row 5).
 6. FIXED in 13c fix round 1: `setTitle(text, style=...)` takes the keyword (the style has a default); the positional form works too.
 7. By design: there is no `plot.layoutGrid()` creator. C++ has none either (only `createAxisRect` and `setAxisRectGrid`). The ports build `QCPLayoutGrid()` directly.
+
+## Names that C++ does not have
+
+The Python bindings keep the C++ names. These few are Python spellings of a C++ generic or conversion, because
+Python has no templates or implicit conversions. Each wraps exactly one C++ spelling:
+
+| Python | C++ it stands for |
+|--------|-------------------|
+| `rect.statisticalBox()` | `rect->add<QCPStatisticalBox>()` |
+| `rect.histogram2D(x, y, keyBins, valueBins)` | `rect->add<QCPHistogram2D>()`, then `setBins()` and `setData()` |
+| `area.polarGraph(keys, values)` | `area->add<QCPPolarGraph>(keys, values)` |
+| `QCPErrorBars.attachTo(plottable, errorType)` | `rect->add<QCPErrorBars>()`, then `setDataPlottable()` and `setErrorType()` |
+| `position.asAnchor()` | the implicit conversion `QCPItemPositionOps` to `QCPItemAnchorOps` |
+
+`QCPAxisTickerText.fromTicks` had no C++ counterpart and is gone: build the ticker and call `addTicks(positions, labels)`.
+
+## Gaps that are not bound
+
+- `QCustomPlot::take<T>()` and `add(std::unique_ptr<T>)`: handing the ownership of a part to Python and back is not
+  designed yet. A graph cannot move between plots (`test_moving_a_graph_between_plots_is_quiet`, strict xfail).
