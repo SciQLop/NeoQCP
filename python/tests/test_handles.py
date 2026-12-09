@@ -231,6 +231,8 @@ def test_setting_no_theme_releases_the_kept_theme(qapp):
     theme = NeoQCP.QCPTheme()
     plot.setTheme(theme)
     theme_ref = weakref.ref(theme)
+    gc.collect()
+    assert theme_ref() is not None
     plot.setTheme(None)
     assert plot.theme() is not None and plot.theme() is not theme
     del theme
@@ -264,6 +266,8 @@ def test_deleting_the_plot_releases_the_kept_theme(qapp):
     plot.setTheme(NeoQCP.QCPTheme())
     theme = plot.theme()
     theme_ref = weakref.ref(theme)
+    gc.collect()
+    assert theme_ref() is not None
     shiboken6.delete(plot)
     del theme
     gc.collect()
