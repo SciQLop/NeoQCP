@@ -3,10 +3,13 @@ rows until they are removed, and each export writes a picture that is not blank.
 
 from __feature__ import true_property  # the legend and the theme read as Q_PROPERTY attributes
 
+import gc
+import weakref
+
 import pytest
 from PySide6.QtGui import QColor, QImage
 
-from NeoQCP import QCPTheme, QCustomPlot
+from NeoQCP import QCPBarsGroup, QCPSelectionRect, QCPTheme, QCustomPlot
 
 
 @pytest.fixture
@@ -84,3 +87,22 @@ def test_to_pixmap_is_not_blank(plot):
 def colours_in(image) -> int:
     """How many colours a sample of the picture holds: a blank picture holds one."""
     return len({image.pixel(x, y) for x in range(0, image.width(), 5) for y in range(0, image.height(), 5)})
+
+
+# The writable Q_PROPERTYs that hand over a part: theme and selectionRect have no Python setter (only the
+# methods, which take ownership right), the bars group does. A group made with the plot is the plot's from birth,
+# so it outlives its Python name whichever way it was handed over.
+def test_parts_go_to_the_plot_only_through_paths_that_keep_them(plot):
+    with pytest.raises(AttributeError):
+        plot.theme = QCPTheme(plot)
+    with pytest.raises(AttributeError):
+        plot.selectionRect = QCPSelectionRect(plot)
+    bars = plot.axisRect().bar([0.0, 1.0], [1.0, 2.0])
+    group = QCPBarsGroup(plot)
+    group.spacing = 7
+    bars.barsGroup = group
+    group_ref = weakref.ref(group)
+    del group
+    gc.collect()
+    assert group_ref() is not None and group_ref().spacing == 7
+    plot.replot()

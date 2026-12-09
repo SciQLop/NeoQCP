@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 import shiboken6
 from PySide6.QtCore import QCoreApplication, QEvent
+from PySide6.QtGui import QColor
 
 import NeoQCP
 
@@ -143,3 +144,39 @@ def test_a_python_made_selection_rect_stays_with_the_plot_once_python_drops_it(q
     plot.setSelectionRect(make(plot))
     gc.collect()
     assert isinstance(plot.selectionRect(), make)
+
+
+def test_a_python_made_bars_group_stays_with_the_bars_once_python_drops_it(qapp):
+    plot = NeoQCP.QCustomPlot()
+    bars = plot.axisRect().bar([0.0, 1.0], [1.0, 2.0])
+    group = NeoQCP.QCPBarsGroup(plot)
+    group.setSpacing(7)
+    bars.setBarsGroup(group)
+    group_ref = weakref.ref(group)
+    del group
+    gc.collect()
+    assert group_ref() is not None and group_ref().spacing() == 7
+    plot.replot()
+
+
+def test_a_python_made_theme_stays_with_the_plot_once_python_drops_it(qapp):
+    plot = NeoQCP.QCustomPlot()
+    theme = NeoQCP.QCPTheme(plot)
+    theme.setBackground(QColor(1, 2, 3))
+    plot.setTheme(theme)
+    del theme
+    gc.collect()
+    assert plot.themeBackground() == QColor(1, 2, 3)
+    plot.replot()
+
+
+def test_a_python_made_part_with_no_plot_stays_python_s(qapp):
+    # Made with no parent, nothing in C++ owns it: the wrapper keeps it, and its plot sees it go.
+    plot = NeoQCP.QCustomPlot()
+    theme = NeoQCP.QCPTheme()
+    theme.setBackground(QColor(1, 2, 3))
+    plot.setTheme(theme)
+    assert shiboken6.ownedByPython(theme)
+    del theme
+    gc.collect()
+    plot.replot()

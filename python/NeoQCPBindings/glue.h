@@ -258,6 +258,17 @@ inline std::unique_ptr<QCPLayoutElement> adoptPythonElement(QCPLayoutElement *el
     return std::unique_ptr<QCPLayoutElement>(element);
 }
 
+// A part made in Python with a QObject parent (its plot) belongs to that parent, as in C++: the wrapper gives it up
+// in the constructor, so whichever way the part is handed over, the collector does not free it. Made with no parent,
+// it stays Python's.
+template <typename T>
+void giveToItsParent(PyObject *self)
+{
+    auto *object = static_cast<T *>(Shiboken::Object::cppPointer(reinterpret_cast<SbkObject *>(self), Shiboken::SbkType<T>()));
+    if (object && object->parent())
+        Shiboken::Object::releaseOwnership(self);
+}
+
 // A part a creator made for the Python caller: its wrapper keeps \a owner alive (the plot, or the rect the
 // creator belongs to). A null part, a refused creation, becomes None.
 template <typename T>

@@ -1446,15 +1446,10 @@
             </inject-code>
         </add-function>
         <!-- Replacing the rubber band: the plot takes ownership of the new one, as in C++. A Python-made rect is
-             handed over through a handle, the same way setTheme passes its theme. A rect made with a plot belongs to
-             that plot (its QObject parent), so its wrapper gives it up: a temporary is not freed by the collector.
-             A rect made with no plot stays Python's; the plot refuses it. -->
+             handed over through a handle, the same way setTheme passes its theme (its constructor gave it to the plot). -->
         <modify-function signature="setSelectionRect(const QCPHandle&lt;QCPSelectionRect&gt;&amp;)" remove="all"/>
         <add-function signature="setSelectionRect(QCPSelectionRect*@selectionRect@)" return-type="void">
             <inject-code class="target" position="beginning">
-                auto* rectWrapper = reinterpret_cast&lt;SbkObject*&gt;(%PYARG_1);
-                if (%1 &amp;&amp; %1->parent() &amp;&amp; Shiboken::Object::hasOwnership(rectWrapper))
-                    Shiboken::Object::releaseOwnership(rectWrapper);
                 %CPPSELF->setSelectionRect(QCPHandle&lt;QCPSelectionRect&gt;(%1));
             </inject-code>
         </add-function>
@@ -2132,6 +2127,15 @@
     <!-- Parts the shortcuts hand out. Each is owned by the plot of the rect that made it. -->
     <!-- A bars group: the plot makes it (barsGroup()) and the bars join it. -->
     <object-type name="QCPBarsGroup" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <!-- Made with a plot, it belongs to the plot (its QObject parent), as in C++, whichever way it is handed over:
+             the wrapper gives it up at once. Made with none, it stays Python's. (A Python parent link would clash
+             with the owner reference the plot's getters add, and crash the collector.) -->
+        <modify-function signature="QCPBarsGroup(QCustomPlot*)">
+            <inject-code class="target" position="end">
+                giveToItsParent&lt;QCPBarsGroup&gt;(%PYSELF);
+            </inject-code>
+        </modify-function>
         <enum-type name="SpacingType" python-type="IntEnum"/>
     </object-type>
     <!-- Error bars on a plottable (attachTo). The errors are numpy arrays read in place (glue-buffers.h), or
@@ -2658,6 +2662,14 @@
     <!-- The rubber band of a drag selection: the plot owns it, and QCustomPlot.selectionRect() hands it out. -->
     <object-type name="QCPSelectionRect" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <!-- Made with a plot, it belongs to the plot (its QObject parent), as in C++, whichever way it is handed over:
+             the wrapper gives it up at once. Made with none, it stays Python's. (A Python parent link would clash
+             with the owner reference the plot's getters add, and crash the collector.) -->
+        <modify-function signature="QCPSelectionRect(QCustomPlot*)">
+            <inject-code class="target" position="end">
+                giveToItsParent&lt;QCPSelectionRect&gt;(%PYSELF);
+            </inject-code>
+        </modify-function>
         <!-- A Python override gets a wrapper of the input event that dies after it, as PySide does for QWidget's
              event handlers: one it keeps raises RuntimeError later instead of reading a freed event. -->
         <modify-function signature="startSelection(QMouseEvent*)">
@@ -2738,6 +2750,14 @@
     <!-- The colours of a plot: a theme is a QObject the plot applies. Light and dark are the two built in. -->
     <object-type name="QCPTheme" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <!-- Made with a plot, it belongs to the plot (its QObject parent), as in C++, whichever way it is handed over:
+             the wrapper gives it up at once. Made with none, it stays Python's. (A Python parent link would clash
+             with the owner reference the plot's getters add, and crash the collector.) -->
+        <modify-function signature="QCPTheme(QObject*)">
+            <inject-code class="target" position="end">
+                giveToItsParent&lt;QCPTheme&gt;(%PYSELF);
+            </inject-code>
+        </modify-function>
         <modify-function signature="light(QObject*)" remove="all"/>
         <modify-function signature="dark(QObject*)" remove="all"/>
         <add-function signature="light(QCustomPlot*@plot@)" return-type="QCPTheme*" static="yes">
