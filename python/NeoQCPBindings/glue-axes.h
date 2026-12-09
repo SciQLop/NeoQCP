@@ -106,18 +106,27 @@ inline bool isLinkFunction(PyObject* object)
     return false;
 }
 
-// The function a linked axis calls for each value. It borrows the callable: the plot's wrapper owns it, and
-// the token says whether it is still there. A callable that raises reports the error as unraisable and
-// gives NaN, so the axis gets no crash and no value.
-inline QCPAxisFunction axisFunctionOf(PyObject* callable, const std::weak_ptr<int>& alive)
+// The layout of a link's state tuple: the inverse, then the forward callable, then the token. CPython releases a
+// tuple's items last to first, so the token (last) expires before either callable is freed. The token check in the
+// link then sees the expiry before any read of a freed callable.
+inline constexpr Py_ssize_t kInverseItem = 0;
+inline constexpr Py_ssize_t kForwardItem = 1;
+
+// The function a linked axis calls for each value. It reads its callable from the link's state tuple, which the
+// plot's wrapper keeps; the token says whether that tuple is still there. A callable that raises reports the
+// error as unraisable and gives NaN, so the axis gets no crash and no value.
+inline QCPAxisFunction axisFunctionOf(PyObject* state, Py_ssize_t item, const std::weak_ptr<int>& alive)
 {
-    if (!callable || callable == Py_None)
+    if (PyTuple_GetItem(state, item) == Py_None)
         return nullptr;
-    return [callable, alive](double value) -> double {
-        Shiboken::GilState gil;
+    return [state, item, alive](double value) -> double {
         const double nan = std::numeric_limits<double>::quiet_NaN();
+        if (pythonIsGone())
+            return nan;
+        Shiboken::GilState gil;
         if (alive.expired())
             return nan;
+        PyObject* callable = PyTuple_GetItem(state, item);
         PyObject* result = PyObject_CallFunction(callable, "d", value);
         if (!result) {
             PyErr_WriteUnraisable(callable);
@@ -133,28 +142,15 @@ inline QCPAxisFunction axisFunctionOf(PyObject* callable, const std::weak_ptr<in
     };
 }
 
-// Keeps a link's token and callables on the plot's wrapper, which gc can traverse. The token goes in first: the
-// wrapper releases what it keeps in the order it was kept (a dict), so the token expires before any callable goes.
-// False with the error set when the capsule cannot be made.
-inline bool keepLinkOnPlot(PyObject* plot, const QCPAxisBase* follower, PyObject* forward, PyObject* inverse,
-                           const std::shared_ptr<int>& token)
+inline PyObject* orNone(PyObject* object)
 {
-    PyObject* capsule = PyCapsule_New(new std::shared_ptr<int>(token), kLinkTokenName, deleteLinkToken);
-    if (!capsule)
-        return false;
-    const std::string key = linkKey(follower);
-    auto* owner = reinterpret_cast<SbkObject*>(plot);
-    Shiboken::Object::keepReference(owner, (key + "token").c_str(), capsule);
-    Py_DECREF(capsule);
-    Shiboken::Object::keepReference(owner, (key + "forward").c_str(), forward);
-    Shiboken::Object::keepReference(owner, (key + "inverse").c_str(), inverse);
-    return true;
+    return object ? object : Py_None;
 }
 
 // Links \a follower to \a source through the two Python callables (None is the identity). The C++ link is
-// made first; the callables and the token are kept on the plot's wrapper only if C++ accepted the link. A refused
-// re-link leaves the working link and its callables untouched. False with the error set when a callable is not
-// callable or the axis has no plot.
+// made first, and its state tuple is kept on the plot's wrapper only if C++ accepted the link: a refused re-link
+// leaves the working link and its state untouched. The plot keeps one tuple per linked axis, so re-linking
+// replaces it. False with the error set when a callable is not callable or the axis has no plot.
 inline bool linkAxisTo(QCPAxisBase* follower, QCPAxis* source, PyObject* forward, PyObject* inverse)
 {
     if (!isLinkFunction(forward) || !isLinkFunction(inverse))
@@ -168,13 +164,25 @@ inline bool linkAxisTo(QCPAxisBase* follower, QCPAxis* source, PyObject* forward
     if (!plot)
         return false;
     const auto token = std::make_shared<int>(0);
+    auto* owned = new std::shared_ptr<int>(token);
+    PyObject* capsule = PyCapsule_New(owned, kLinkTokenName, deleteLinkToken);
+    if (!capsule)
+        delete owned;
+    PyObject* state = capsule ? PyTuple_Pack(3, orNone(inverse), orNone(forward), capsule) : nullptr;
+    Py_XDECREF(capsule);
+    if (!state) {
+        Py_DECREF(plot);
+        return false;
+    }
     const std::weak_ptr<int> alive = token;
     const auto previous = follower->link();
-    follower->linkTo(QCPHandle<QCPAxisBase>(source), axisFunctionOf(forward, alive), axisFunctionOf(inverse, alive));
-    const bool accepted = follower->link() != previous;
-    const bool kept = !accepted || keepLinkOnPlot(plot, follower, forward, inverse, token);
+    follower->linkTo(QCPHandle<QCPAxisBase>(source), axisFunctionOf(state, kForwardItem, alive),
+                     axisFunctionOf(state, kInverseItem, alive));
+    if (follower->link() != previous)
+        Shiboken::Object::keepReference(reinterpret_cast<SbkObject*>(plot), linkKey(follower).c_str(), state);
+    Py_DECREF(state);
     Py_DECREF(plot);
-    return kept;
+    return true;
 }
 
 #endif

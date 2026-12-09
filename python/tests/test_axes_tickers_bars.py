@@ -198,6 +198,44 @@ def test_interpreter_is_not_stopping_during_a_normal_run(qapp):
     assert not B.interpreterIsStopping()
 
 
+def test_relinking_keeps_one_link_state_on_the_plot(qapp):
+    plot = NeoQCP.QCustomPlot()
+    rect = plot.axisRect()
+    source = rect.axis(NeoQCP.QCPAxis.atLeft)
+    follower = rect.axis(NeoQCP.QCPAxis.atRight)
+
+    def link_tuples():
+        return sum(1 for item in gc.get_referents(plot) if type(item) is tuple)
+
+    follower.linkTo(source, lambda c: c, lambda f: f)
+    assert link_tuples() == 1
+    follower.linkTo(source, lambda c: 2.0 * c, lambda f: f / 2.0)
+    follower.linkTo(source, lambda c: 3.0 * c, lambda f: f / 3.0)
+    assert link_tuples() == 1
+
+
+def test_link_after_the_stop_flag_answers_without_the_gil(tmp_path):
+    script = tmp_path / "linked_after_stop.py"
+    script.write_text(
+        "import NeoQCP\n"
+        "from NeoQCP import NeoQCPBindings as B\n"
+        "from PySide6.QtWidgets import QApplication\n"
+        "app = QApplication([])\n"
+        "plot = NeoQCP.QCustomPlot()\n"
+        "rect = plot.axisRect()\n"
+        "source = rect.axis(NeoQCP.QCPAxis.atLeft)\n"
+        "follower = rect.axis(NeoQCP.QCPAxis.atRight)\n"
+        "follower.linkTo(source, lambda c: 2.0 * c, lambda f: f / 2.0)\n"
+        "B.stopPythonWork()\n"
+        "source.setRange(NeoQCP.QCPRange(0, 10))\n"
+        "print('done')\n"
+    )
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
+    result = subprocess.run([sys.executable, str(script)], env=env, timeout=60, capture_output=True)
+    assert result.returncode == 0, result.stderr.decode(errors="replace")
+    assert b"done" in result.stdout
+
+
 def test_callable_that_raises_is_reported_not_fatal(qapp, monkeypatch):
     reported = []
     monkeypatch.setattr(sys, "unraisablehook", reported.append)
