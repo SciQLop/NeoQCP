@@ -171,7 +171,7 @@ def test_a_python_made_theme_stays_with_the_plot_once_python_drops_it(qapp):
 
 
 def test_a_python_made_part_with_no_plot_stays_python_s(qapp):
-    # Made with no parent, nothing in C++ owns it: the wrapper keeps it, and its plot sees it go.
+    # Made with no parent, nothing in C++ owns it: it stays Python's, and the setter keeps it alive while installed.
     plot = NeoQCP.QCustomPlot()
     theme = NeoQCP.QCPTheme()
     theme.setBackground(QColor(1, 2, 3))
@@ -179,4 +179,38 @@ def test_a_python_made_part_with_no_plot_stays_python_s(qapp):
     assert shiboken6.ownedByPython(theme)
     del theme
     gc.collect()
+    assert plot.themeBackground() == QColor(1, 2, 3)
+    plot.replot()
+
+
+def test_a_parentless_theme_is_kept_alive_while_installed(qapp):
+    plot = NeoQCP.QCustomPlot()
+    plot.setTheme(NeoQCP.QCPTheme())
+    gc.collect()
+    assert plot.theme() is not None
+    plot.replot()
+
+
+def test_a_parentless_bars_group_is_kept_alive_while_installed(qapp):
+    plot = NeoQCP.QCustomPlot()
+    bars = plot.axisRect().bar([0.0, 1.0], [1.0, 2.0])
+    group = NeoQCP.QCPBarsGroup(None)
+    bars.setBarsGroup(group)
+    group_ref = weakref.ref(group)
+    del group
+    gc.collect()
+    assert group_ref() is not None
+    plot.replot()
+
+
+def test_replacing_the_theme_releases_the_first_one(qapp):
+    plot = NeoQCP.QCustomPlot()
+    first = NeoQCP.QCPTheme()
+    plot.setTheme(first)
+    first_ref = weakref.ref(first)
+    plot.setTheme(NeoQCP.QCPTheme())
+    del first
+    gc.collect()
+    assert first_ref() is None
+    assert plot.theme() is not None
     plot.replot()

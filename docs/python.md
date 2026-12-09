@@ -129,7 +129,8 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
   an input event.
 - A selection rect, a theme or a bars group made with a plot (`QCPSelectionRect(plot)`) belongs to that plot, as
   in C++: it stays when the Python name is dropped. Made with no plot, it stays Python's, and the plot refuses such
-  a selection rect.
+  a selection rect. A theme or a bars group made with no plot is kept alive by the plot or bars it is installed on,
+  until a different one or `None` is set.
 - A link function (the callables given to `linkTo`) must not delete its axis or the source with `shiboken6.delete`.
   The code that called it may still use them. Use `removeAxis()`: it frees the axis later.
 

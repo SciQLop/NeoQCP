@@ -1432,6 +1432,7 @@
             </inject-code>
         </add-function>
         <add-function signature="setTheme(QCPTheme*@theme@)" return-type="void">
+            <modify-argument index="1"><reference-count action="set" variable-name="theme"/></modify-argument>
             <inject-code class="target" position="beginning">
                 if (%1)
                     %CPPSELF->setTheme(QCPHandle&lt;QCPTheme&gt;(%1));
@@ -2198,6 +2199,14 @@
         <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
         <modify-function signature="recordSegments(QCPDrawContext&amp;,const QList&lt;QCPDataRange&gt;&amp;,bool)const" remove="all"/>
         <modify-function signature="recordBar(QCPDrawContext&amp;,double,double,const QPen&amp;,const QBrush&amp;)const" remove="all"/>
+        <!-- A group handed to the bars with no plot parent is kept alive while installed: both the method and the
+             property writer store it under one key, so replacing (or writing None) releases the previous one. -->
+        <modify-function signature="setBarsGroup(const QCPHandle&lt;QCPBarsGroup&gt;&amp;)">
+            <modify-argument index="1"><reference-count action="set" variable-name="barsGroup"/></modify-argument>
+        </modify-function>
+        <modify-function signature="setBarsGroupRaw(QCPBarsGroup*)">
+            <modify-argument index="1"><reference-count action="set" variable-name="barsGroup"/></modify-argument>
+        </modify-function>
     </object-type>
     <object-type name="QCPHistogram" parent-management="yes">
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
