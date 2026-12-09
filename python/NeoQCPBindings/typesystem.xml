@@ -50,6 +50,8 @@
                 installPartConverter&lt;QCPLegend&gt;("QCPLegend", Shiboken::SbkType&lt;QCPLegend&gt;());
                 installPartConverter&lt;QCPLegendItem&gt;("QCPLegendItem", Shiboken::SbkType&lt;QCPLegendItem&gt;());
                 installPartConverter&lt;QCPPlottableLegendItem&gt;("QCPPlottableLegendItem", Shiboken::SbkType&lt;QCPPlottableLegendItem&gt;());
+                installPartConverter&lt;QCPTextElement&gt;("QCPTextElement", Shiboken::SbkType&lt;QCPTextElement&gt;());
+                installPartConverter&lt;QCPPolarArea&gt;("QCPPolarArea", Shiboken::SbkType&lt;QCPPolarArea&gt;());
                 // Handle parameters take their part too (glue.h): both handle types exist in this module.
                 installHandleConverter&lt;QCPAxis&gt;();
                 installHandleConverter&lt;QCPLayer&gt;();
@@ -538,6 +540,120 @@
     <rejection class="QCPStatisticalBox" field-name="mWhiskerPen"/>
     <rejection class="QCPStatisticalBox" field-name="mWhiskerWidth"/>
     <rejection class="QCPStatisticalBox" field-name="mWidth"/>
+    <!-- Protected fields of the 13e classes: the same rule as above, one line per member. -->
+    <rejection class="QCPItemBracket" field-name="mLength"/>
+    <rejection class="QCPItemBracket" field-name="mPen"/>
+    <rejection class="QCPItemBracket" field-name="mSelectedPen"/>
+    <rejection class="QCPItemPixmap" field-name="mAspectRatioMode"/>
+    <rejection class="QCPItemPixmap" field-name="mImage"/>
+    <rejection class="QCPItemPixmap" field-name="mPen"/>
+    <rejection class="QCPItemPixmap" field-name="mPixmap"/>
+    <rejection class="QCPItemPixmap" field-name="mScaled"/>
+    <rejection class="QCPItemPixmap" field-name="mScaledPixmap"/>
+    <rejection class="QCPItemPixmap" field-name="mScaledPixmapInvalidated"/>
+    <rejection class="QCPItemPixmap" field-name="mSelectedPen"/>
+    <rejection class="QCPItemPixmap" field-name="mTransformationMode"/>
+    <rejection class="QCPPolarArea" field-name="mAADragBackup"/>
+    <rejection class="QCPPolarArea" field-name="mAngularAxis"/>
+    <rejection class="QCPPolarArea" field-name="mCenter"/>
+    <rejection class="QCPPolarArea" field-name="mDragAngularStart"/>
+    <rejection class="QCPPolarArea" field-name="mDragging"/>
+    <rejection class="QCPPolarArea" field-name="mNotAADragBackup"/>
+    <rejection class="QCPPolarArea" field-name="mRadialAxes"/>
+    <rejection class="QCPPolarArea" field-name="mRadius"/>
+    <rejection class="QCPPolarArea" field-name="mRangeZoomFactor"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mAngle"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mAngleRad"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mBasePen"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mLabel"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mLabelColor"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mLabelFont"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mLabelFontFromPlot"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mLabelPadding"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mNumberBeautifulPowers"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mNumberMultiplyCross"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mNumberPrecision"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mSelectedBasePen"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mSelectedLabelColor"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mSelectedLabelFont"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mSelectedLabelFontFromPlot"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mSelectedSubTickPen"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mSelectedTickLabelColor"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mSelectedTickLabelFont"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mSelectedTickLabelFontFromPlot"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mSelectedTickPen"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mSubTickLengthIn"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mSubTickLengthOut"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mSubTickPen"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mSubTickVectorCosSin"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mSubTicks"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mTickLabelBoxes"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mTickLabelColor"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mTickLabelFont"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mTickLabelFontFromPlot"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mTickLabels"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mTickLengthIn"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mTickLengthOut"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mTickPen"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mTickVectorCosSin"/>
+    <rejection class="QCPPolarAxisAngular" field-name="mTicks"/>
+    <rejection class="QCPPolarGraph" field-name="mPeriodic"/>
+    <rejection class="QCPPolarGraph" field-name="mScatterStyle"/>
+    <rejection class="QCPTextElement" field-name="mFont"/>
+    <rejection class="QCPTextElement" field-name="mSelectable"/>
+    <rejection class="QCPTextElement" field-name="mSelected"/>
+    <rejection class="QCPTextElement" field-name="mSelectedFont"/>
+    <rejection class="QCPTextElement" field-name="mSelectedTextColor"/>
+    <rejection class="QCPTextElement" field-name="mText"/>
+    <rejection class="QCPTextElement" field-name="mTextBoundingRect"/>
+    <rejection class="QCPTextElement" field-name="mTextColor"/>
+    <rejection class="QCPTextElement" field-name="mTextFlags"/>
+    <rejection class="QCPItemZoomIndicator" field-name="mBrush"/>
+    <rejection class="QCPItemZoomIndicator" field-name="mInsetLinks"/>
+    <rejection class="QCPItemZoomIndicator" field-name="mPen"/>
+    <rejection class="QCPItemCurve" field-name="mHead"/>
+    <rejection class="QCPItemCurve" field-name="mPen"/>
+    <rejection class="QCPItemCurve" field-name="mSelectedPen"/>
+    <rejection class="QCPItemCurve" field-name="mTail"/>
+    <rejection class="QCPItemRSpan" field-name="mDragPressPixels"/>
+    <rejection class="QCPItemRSpan" field-name="mDragStartBottom"/>
+    <rejection class="QCPItemRSpan" field-name="mDragStartLeft"/>
+    <rejection class="QCPItemRSpan" field-name="mDragStartRight"/>
+    <rejection class="QCPItemRSpan" field-name="mDragStartTop"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mAngle"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mBasePen"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mCenter"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mLabel"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mLabelColor"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mLabelFont"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mLabelFontFromPlot"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mLabelPadding"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mNumberBeautifulPowers"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mNumberMultiplyCross"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mNumberPrecision"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mRadius"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mSelectedBasePen"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mSelectedLabelColor"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mSelectedLabelFont"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mSelectedLabelFontFromPlot"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mSelectedSubTickPen"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mSelectedTickLabelColor"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mSelectedTickLabelFont"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mSelectedTickLabelFontFromPlot"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mSelectedTickPen"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mSubTickLengthIn"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mSubTickLengthOut"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mSubTickPen"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mSubTicks"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mTickLabelBoxes"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mTickLabelColor"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mTickLabelFont"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mTickLabelFontFromPlot"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mTickLabels"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mTickLengthIn"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mTickLengthOut"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mTickPen"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mTicks"/>
     <primitive-type name="std::string"/>
     <primitive-type name="std::size_t"/>
     <primitive-type name="long"/>
@@ -613,6 +729,14 @@
         </add-function>
         <add-function signature="asPosition()const" return-type="PyObject*">
             <inject-code class="target" position="beginning">%PYARG_0 = positionToPython(%CPPSELF->asPosition());</inject-code>
+        </add-function>
+        <add-function signature="setAxisRect(QCPAxisRect*@axisRect@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->setAxisRect(QCPHandle&lt;QCPAxisRect&gt;(%1));</inject-code>
+        </add-function>
+        <!-- The placement, as a QCPItemPosition::PositionType value: the enum has no Python name, so the int is passed
+             (ptAxisRectAbsolute is 4). -->
+        <add-function signature="setType(int@type@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->setType(static_cast&lt;QCPItemPosition::PositionType&gt;(%1));</inject-code>
         </add-function>
         <add-function signature="asAnchor()const" return-type="QCPItemAnchorOps">
             <inject-code class="target" position="beginning">
@@ -744,6 +868,8 @@
     <object-type name="QCPArea" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="QCPArea(QCustomPlot*)" remove="all"/>
+        <!-- The raw axis list of the area: the axis rect's Raw accessors stay C++-only. -->
+        <modify-function signature="allAxesRaw()const" remove="all"/>
     </object-type>
     <object-type name="QCPLayoutElement" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
@@ -948,6 +1074,8 @@
 
     <object-type name="QCustomPlot" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <!-- The plot creators call add&lt;T&gt;() for items and plottables: the specialisations of qcp::Construct live in construct.h. -->
+        <inject-code class="native" position="beginning">#include &lt;construct.h&gt;</inject-code>
         <!-- The theme as a part: its getter and setter are the Q_PROPERTY accessors (true_property reads and writes
              plot.theme through them). Writing None goes back to the plot's own theme, as setTheme(nullptr) does in C++. -->
         <modify-function signature="theme()const" remove="all"/>
@@ -1085,6 +1213,38 @@
                 options.columnStretch = %6;
                 %CPPSELF->setAxisRectGrid(%1, %2, options);
             </inject-code>
+        </add-function>
+        <!-- Plot-level item creators: each item joins the plot's default axis rect, as add&lt;T&gt;() does. The plot
+             keeps the item's Python wrapper alive. -->
+        <add-function signature="addLine()" return-type="QCPItemLine*">
+            <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->add&lt;QCPItemLine&gt;().get(), self);</inject-code>
+        </add-function>
+        <add-function signature="addRect()" return-type="QCPItemRect*">
+            <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->add&lt;QCPItemRect&gt;().get(), self);</inject-code>
+        </add-function>
+        <add-function signature="addText()" return-type="QCPItemText*">
+            <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->add&lt;QCPItemText&gt;().get(), self);</inject-code>
+        </add-function>
+        <add-function signature="addEllipse()" return-type="QCPItemEllipse*">
+            <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->add&lt;QCPItemEllipse&gt;().get(), self);</inject-code>
+        </add-function>
+        <add-function signature="addCurve()" return-type="QCPItemCurve*">
+            <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->add&lt;QCPItemCurve&gt;().get(), self);</inject-code>
+        </add-function>
+        <add-function signature="addBracket()" return-type="QCPItemBracket*">
+            <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->add&lt;QCPItemBracket&gt;().get(), self);</inject-code>
+        </add-function>
+        <add-function signature="addRichText()" return-type="QCPItemRichText*">
+            <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->add&lt;QCPItemRichText&gt;().get(), self);</inject-code>
+        </add-function>
+        <add-function signature="addRSpan()" return-type="QCPItemRSpan*">
+            <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->add&lt;QCPItemRSpan&gt;().get(), self);</inject-code>
+        </add-function>
+        <add-function signature="addPixmap()" return-type="QCPItemPixmap*">
+            <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->add&lt;QCPItemPixmap&gt;().get(), self);</inject-code>
+        </add-function>
+        <add-function signature="addZoomIndicator()" return-type="QCPItemZoomIndicator*">
+            <inject-code class="target" position="beginning">%PYARG_0 = createdPartToPython(%CPPSELF->add&lt;QCPItemZoomIndicator&gt;().get(), self);</inject-code>
         </add-function>
     </object-type>
 
@@ -1395,6 +1555,28 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPStatisticalBox_IDX]), box, self);
             </inject-code>
         </add-function>
+        <!-- The statistical box with no data yet: addData() takes each box's quartiles (explicit values, not samples). -->
+        <add-function signature="statisticalBox()" return-type="QCPStatisticalBox*">
+            <inject-code class="target" position="beginning">
+                QCPStatisticalBox* box = %CPPSELF->add&lt;QCPStatisticalBox&gt;().get();
+                %PYARG_0 = createdPartToPython(box, self);
+            </inject-code>
+        </add-function>
+        <!-- A 2-D histogram of the points (x, y), keyBins by valueBins cells. The points are copied, as setData does. -->
+        <add-function signature="histogram2D(PyObject@x@, PyObject@y@, int@keyBins@ = 10, int@valueBins@ = 10)" return-type="QCPHistogram2D*">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "x");
+                const auto values = doublesOf(%2, "y");
+                if (!keys || !values || !hasSameLength(*keys, *values))
+                    return nullptr;
+                QCPHistogram2D* hist = %CPPSELF->add&lt;QCPHistogram2D&gt;().get();
+                if (hist) {
+                    hist->setBins(%3, %4);
+                    hist->setData(*keys, *values);
+                }
+                %PYARG_0 = createdPartToPython(hist, self);
+            </inject-code>
+        </add-function>
         <add-function signature="curve(PyObject@t@, PyObject@keys@, PyObject@values@, PyObject@pen@ = nullptr, PyObject@width@ = nullptr, QString@name@ = QString(), QCPScatterStyle*@scatterStyle@ = nullptr, QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPCurve*">
             <inject-code class="target" position="beginning">
                 const auto t = doublesOf(%1, "t");
@@ -1600,6 +1782,48 @@
         <modify-function signature="baseValue(QCPDrawContext&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPStatisticalBox" parent-management="yes">
+        <!-- The axis setters of QCPPlottable are not visible through the 1-D template base: they are named here. -->
+        <add-function signature="setKeyAxis(QCPAxis*@axis@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->setKeyAxis(QCPHandle&lt;QCPAxis&gt;(%1));</inject-code>
+        </add-function>
+        <add-function signature="setValueAxis(QCPAxis*@axis@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->setValueAxis(QCPHandle&lt;QCPAxis&gt;(%1));</inject-code>
+        </add-function>
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <!-- The pen and brush of the whole graph: QCPPlottable1D's setters are not visible to shiboken. None keeps them. -->
+        <add-function signature="setPen(PyObject@pen@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                std::optional&lt;QPen&gt; pen;
+                if (!penArgument(%1, pen))
+                    return nullptr;
+                if (pen)
+                    %CPPSELF->setPen(*pen);
+            </inject-code>
+        </add-function>
+        <add-function signature="setBrush(PyObject@brush@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                std::optional&lt;QBrush&gt; brush;
+                if (!brushArgument(%1, brush))
+                    return nullptr;
+                if (brush)
+                    %CPPSELF->setBrush(*brush);
+            </inject-code>
+        </add-function>
+        <!-- addData takes the quartiles as numbers; the outliers are an optional array (the vector overload is not bound). -->
+        <modify-function signature="addData(double,double,double,double,double,double,const QVector&lt;double&gt;&amp;)" remove="all"/>
+        <add-function signature="addData(double@key@, double@minimum@, double@lowerQuartile@, double@median@, double@upperQuartile@, double@maximum@, PyObject@outliers@ = nullptr)" return-type="void">
+            <inject-code class="target" position="beginning">
+                QVector&lt;double&gt; outliers;
+                if (isGiven(%7)) {
+                    const auto values = doublesOf(%7, "outliers");
+                    if (!values)
+                        return nullptr;
+                    outliers = QVector&lt;double&gt;(values->begin(), values->end());
+                }
+                %CPPSELF->addData(%1, %2, %3, %4, %5, %6, outliers);
+            </inject-code>
+        </add-function>
         <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
         <add-function signature="dataCount()const" return-type="int">
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
@@ -1644,10 +1868,150 @@
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPItemRect" parent-management="yes">
+        <!-- QCPItem's own setter is not visible to shiboken (its base is not bound): named here. -->
+        <add-function signature="setClipToAxisRect(bool@clip@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->setClipToAxisRect(%1);</inject-code>
+        </add-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPItemLine" parent-management="yes">
+        <!-- QCPItem's own setter is not visible to shiboken (its base is not bound): named here. -->
+        <add-function signature="setClipToAxisRect(bool@clip@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->setClipToAxisRect(%1);</inject-code>
+        </add-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+    </object-type>
+    <!-- The item kinds the plot creates with addLine() and friends: their drawing takes the opaque draw context, so draw
+         is removed, as for the items above. -->
+    <object-type name="QCPItemCurve" parent-management="yes">
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+    </object-type>
+    <object-type name="QCPItemBracket" parent-management="yes">
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+    </object-type>
+    <object-type name="QCPItemPixmap" parent-management="yes">
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+    </object-type>
+    <object-type name="QCPItemRichText" parent-management="yes">
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="hitTest(QCP::Pixels,QVariant*)const" remove="all"/>
+        <modify-function signature="drawHtml(QCPPainter&amp;)const" remove="all"/>
+    </object-type>
+    <object-type name="QCPItemRSpan" parent-management="yes">
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="hitTest(QCP::Pixels,QVariant*)const" remove="all"/>
+    </object-type>
+    <object-type name="QCPItemZoomIndicator" parent-management="yes">
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="inset()const" remove="all"/>
+        <modify-function signature="setInset(QCPHandle&lt;QCPAxisRect&gt;)" remove="all"/>
+        <modify-function signature="setInsetRaw(QCPAxisRect*)" remove="all"/>
+    </object-type>
+    <object-type name="QCPTextElement" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="draw(QCPPainter*)" remove="all"/>
+        <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
+    </object-type>
+    <!-- The histogram is a colour map whose cells count the points: its data is set from the arrays (setData below). -->
+    <object-type name="QCPHistogram2D" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="setDataSource(std::shared_ptr&lt;QCPDataSource&gt;)" remove="all"/>
+        <modify-function signature="setDataSource(std::unique_ptr&lt;QCPDataSource&gt;)" remove="all"/>
+        <modify-function signature="dataSource()const" remove="all"/>
+        <add-function signature="setData(PyObject@keys@, PyObject@values@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto values = doublesOf(%2, "values");
+                if (!keys || !values || !hasSameLength(*keys, *values))
+                    return nullptr;
+                %CPPSELF->setData(*keys, *values);
+            </inject-code>
+        </add-function>
+    </object-type>
+    <!-- The polar area: a layout element of the plot. Its axes and graphs come out as objects, not as the Ops forms,
+         and the lists of Ops are removed. -->
+    <object-type name="QCPPolarArea" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning">#include &lt;construct.h&gt;</inject-code>
+        <modify-function signature="angularAxis()const" remove="all"/>
+        <add-function signature="angularAxis()const" return-type="QCPPolarAxisAngular*">
+            <inject-code class="target" position="beginning">
+                QCPPolarAxisAngular* axis = %CPPSELF->angularAxis().get();
+                %PYARG_0 = createdPartToPython(axis, self);
+            </inject-code>
+        </add-function>
+        <modify-function signature="radialAxis(int)const" remove="all"/>
+        <add-function signature="radialAxis(int@index@ = 0)const" return-type="QCPPolarAxisRadial*">
+            <inject-code class="target" position="beginning">
+                QCPPolarAxisRadial* axis = %CPPSELF->radialAxis(%1).get();
+                %PYARG_0 = createdPartToPython(axis, self);
+            </inject-code>
+        </add-function>
+        <modify-function signature="radialAxes()const" remove="all"/>
+        <modify-function signature="addRadialAxis(const QCPHandle&lt;QCPPolarAxisRadial&gt;&amp;)" remove="all"/>
+        <modify-function signature="graphs()const" remove="all"/>
+        <modify-function signature="exactClipRegion()const" remove="all"/>
+        <modify-function signature="grid()const" remove="all"/>
+        <!-- polarGraph(keys, values): a polar graph of the area, its samples copied. -->
+        <add-function signature="polarGraph(PyObject@keys@, PyObject@values@)" return-type="QCPPolarGraph*">
+            <inject-code class="target" position="beginning">
+                const auto keys = doublesOf(%1, "keys");
+                const auto values = doublesOf(%2, "values");
+                if (!keys || !values || !hasSameLength(*keys, *values))
+                    return nullptr;
+                QCPPolarGraph* graph = %CPPSELF->add&lt;QCPPolarGraph&gt;(*keys, *values).get();
+                %PYARG_0 = createdPartToPython(graph, self);
+            </inject-code>
+        </add-function>
+    </object-type>
+    <object-type name="QCPPolarAxisAngular" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="area()const" remove="all"/>
+        <!-- Declared in angularaxis.h, defined nowhere: the library has no symbol for it, so it stays out. -->
+        <modify-function signature="setLabelPosition(Qt::AlignmentFlag)" remove="all"/>
+        <modify-function signature="draw(QCPPainter*)" remove="all"/>
+        <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
+    </object-type>
+    <object-type name="QCPPolarAxisRadial" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="area()const" remove="all"/>
+        <modify-function signature="angularAxis()const" remove="all"/>
+        <modify-function signature="draw(QCPPainter*)" remove="all"/>
+        <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
+    </object-type>
+    <object-type name="QCPPolarGraph" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
+        <!-- The pen and brush of the whole graph: QCPPlottable1D's setters are not visible to shiboken. None keeps them. -->
+        <add-function signature="setPen(PyObject@pen@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                std::optional&lt;QPen&gt; pen;
+                if (!penArgument(%1, pen))
+                    return nullptr;
+                if (pen)
+                    %CPPSELF->setPen(*pen);
+            </inject-code>
+        </add-function>
+        <add-function signature="setBrush(PyObject@brush@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                std::optional&lt;QBrush&gt; brush;
+                if (!brushArgument(%1, brush))
+                    return nullptr;
+                if (brush)
+                    %CPPSELF->setBrush(*brush);
+            </inject-code>
+        </add-function>
+        <add-function signature="dataCount()const" return-type="int">
+            <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
+        </add-function>
+        <modify-function signature="selectTestRect(const QRectF&amp;,bool)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
     </object-type>
     <!-- The rubber band of a drag selection: the plot owns it, and QCustomPlot.selectionRect() hands it out. -->
     <object-type name="QCPSelectionRect" parent-management="yes">

@@ -208,6 +208,14 @@ inline std::unique_ptr<QCPLayoutElement> adoptPythonElement(QCPLayoutElement *el
     return std::unique_ptr<QCPLayoutElement>(element);
 }
 
+// A part a creator made for the Python caller: its wrapper keeps \a owner alive (the plot, or the rect the
+// creator belongs to). A null part, a refused creation, becomes None.
+template <typename T>
+PyObject *createdPartToPython(T *object, PyObject *owner)
+{
+    return neoqcpOwnedToPython(Shiboken::SbkType<T>(), object, owner);
+}
+
 // A part handle as its object (a handle names nothing once its part is gone: None). The part's
 // converter does the keep-alive and the hook.
 template <typename Handle>
