@@ -1,5 +1,5 @@
 // Native glue for axes: tickers an axis shares with Python, and the Python callables of a linked axis.
-// Included by bindings.h after glue-buffers.h, so every wrapper sees it. Helpers are inline; the guard keeps
+// Included by bindings.h after glue-intervals.h, so every wrapper sees it. Helpers are inline; the guard keeps
 // a second include in one translation unit harmless.
 #ifndef NEOQCP_BINDINGS_GLUE_AXES_H
 #define NEOQCP_BINDINGS_GLUE_AXES_H

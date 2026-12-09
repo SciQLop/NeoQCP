@@ -831,6 +831,11 @@
     <value-type name="QCPItemPositionOps" default-constructor="QCPItemPositionOps()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
         <modify-function signature="set(const QCP::Position&amp;)const" remove="all"/>
         <modify-function signature="asPosition(bool*)const" remove="all"/>
         <modify-function signature="keyAxis()const" remove="all"/>
@@ -869,6 +874,11 @@
     <value-type name="QCPTextStyle" default-constructor="QCPTextStyle()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
         <modify-function signature="QCPTextStyle(const QCPTextStyle&amp;)" remove="all"/>
         <add-function signature="operator==(QCPTextStyle@other@) const" return-type="bool">
             <inject-code class="target" position="beginning">%PYARG_0 = PyBool_FromLong(%CPPSELF.operator==(%1));</inject-code>
@@ -1122,6 +1132,11 @@
     <object-type name="QCPPlottable" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
         <!-- `required` is the capability set a subclass declares. Its C++ default is a flag-OR the signature parser
              cannot evaluate, so it is an object here: None (the default) means the C++ default. -->
         <modify-function signature="QCPPlottable(QCP::Capabilities)">
@@ -1160,6 +1175,11 @@
     <object-type name="QCPColorMapped" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
         <modify-function signature="QCPColorMapped(bool,QCP::Capabilities)">
             <modify-argument index="2">
                 <replace-type modified-type="PyObject"/>
@@ -1218,6 +1238,11 @@
     <object-type name="QCPItemText" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
         <modify-function signature="setPosition(const QCP::Position&amp;)" remove="all"/>
         <add-function signature="setPosition(PyObject@at@)" return-type="void">
             <inject-code class="target" position="beginning">
@@ -1245,6 +1270,11 @@
     <object-type name="QCPColorMap2" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
         <!-- The templated setData overloads are not bound; this one reads numpy arrays through glue-buffers.h. -->
         <add-function signature="setData(PyObject@x@, PyObject@y@, PyObject@z@)" return-type="void">
             <inject-code class="target" position="beginning">
@@ -1296,6 +1326,11 @@
     <object-type name="QCPLine" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
         <modify-function signature="QCPLine(QCP::Capabilities)">
             <modify-argument index="1">
                 <replace-type modified-type="PyObject"/>
@@ -1639,6 +1674,11 @@
         <inject-code class="native" position="beginning">#include &lt;qcustomplot.h&gt;</inject-code>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
         <add-function signature="line(PyObject@keys@, PyObject@values@, PyObject@pen@ = nullptr, PyObject@width@ = nullptr, QString@name@ = QString(), QCPScatterStyle*@scatterStyle@ = nullptr, QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPGraph*">
             <inject-code class="target" position="beginning">
                 const auto keys = neoqcpColumn(%1, "keys");
@@ -2102,6 +2142,11 @@
     <object-type name="QCPErrorBars" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
         <modify-function signature="paintLegendIcon(QCPPainter*,const QRectF&amp;)const" remove="all"/>
         <!-- add&lt;QCPErrorBars&gt; (attachTo) is defined in construct.h, which the wrapper does not reach through qcustomplot.h. -->
         <inject-code class="native" position="beginning">#include &lt;construct.h&gt;</inject-code>
@@ -2177,6 +2222,11 @@
         </add-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
         <!-- The pen and brush of the whole graph: QCPPlottable1D's setters are not visible to shiboken. None keeps them. -->
         <add-function signature="pen()const" return-type="QPen">
             <inject-code class="target" position="beginning">const QPen pen = %CPPSELF->pen(); %PYARG_0 = %CONVERTTOPYTHON[QPen](pen);</inject-code>
@@ -2306,6 +2356,11 @@
     <object-type name="QCPHistogram2D" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
         <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
         <modify-function signature="setDataSource(std::shared_ptr&lt;QCPDataSource&gt;)" remove="all"/>
@@ -2328,6 +2383,11 @@
         <modify-function signature="drawBackgroundPixmap(QCPPainter*)" remove="all"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
         <inject-code class="native" position="beginning">#include &lt;construct.h&gt;</inject-code>
         <modify-function signature="angularAxis()const" remove="all"/>
         <add-function signature="angularAxis()const" return-type="QCPPolarAxisAngular*">
@@ -2382,6 +2442,11 @@
         </modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
         <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
         <!-- The pen and brush of the whole graph: QCPPlottable1D's setters are not visible to shiboken. None keeps them. -->
         <add-function signature="pen()const" return-type="QPen">
@@ -2555,6 +2620,11 @@
     <object-type name="QCPIntervals" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
         <modify-function signature="drawLabels(QCPPainter*)" remove="all"/>
         <modify-function signature="drawLaneNames(QCPPainter*)const" remove="all"/>
         <modify-function signature="drawPreview(QCPPainter*)const" remove="all"/>
@@ -2755,6 +2825,11 @@
         <modify-function signature="recordErrorBars(QCPDrawContext&amp;,const QCPMultiDataSource&amp;,bool,int,int)const" remove="all"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
         <add-function signature="componentLineStyle(int@index@)const" return-type="QCPLine::LineStyle">
             <inject-code class="target" position="beginning">QCPLine::LineStyle style = %CPPSELF->component(%1).lineStyle;
                 %PYARG_0 = %CONVERTTOPYTHON[QCPLine::LineStyle](style);</inject-code>
@@ -2851,6 +2926,11 @@
         <value-type name="Data" default-constructor="QCP::Data()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
             <modify-function signature="Data(const QCP::Data&amp;)" remove="all"/>
             <add-function signature="Data()">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::Data{};</inject-code>
@@ -2868,6 +2948,11 @@
         <value-type name="AxisRatio" default-constructor="QCP::AxisRatio()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
             <modify-function signature="AxisRatio(const QCP::AxisRatio&amp;)" remove="all"/>
             <add-function signature="AxisRatio()">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::AxisRatio{};</inject-code>
@@ -2885,6 +2970,11 @@
         <value-type name="Pixels" default-constructor="QCP::Pixels()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
             <modify-function signature="Pixels(const QCP::Pixels&amp;)" remove="all"/>
             <add-function signature="Pixels()">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::Pixels{};</inject-code>
@@ -2902,6 +2992,11 @@
         <value-type name="PixelOffset" default-constructor="QCP::PixelOffset()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
             <modify-function signature="PixelOffset(const QCP::PixelOffset&amp;)" remove="all"/>
             <add-function signature="PixelOffset()">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::PixelOffset{};</inject-code>
@@ -2919,6 +3014,11 @@
         <value-type name="DataXRatioY" default-constructor="QCP::DataXRatioY()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
             <modify-function signature="DataXRatioY(const QCP::DataXRatioY&amp;)" remove="all"/>
             <add-function signature="DataXRatioY()">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::DataXRatioY{};</inject-code>
@@ -2936,6 +3036,11 @@
         <value-type name="RatioXDataY" default-constructor="QCP::RatioXDataY()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
             <modify-function signature="RatioXDataY(const QCP::RatioXDataY&amp;)" remove="all"/>
             <add-function signature="RatioXDataY()">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::RatioXDataY{};</inject-code>
@@ -2953,6 +3058,11 @@
         <value-type name="DataOffset" default-constructor="QCP::DataOffset()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
             <modify-function signature="DataOffset(const QCP::DataOffset&amp;)" remove="all"/>
             <add-function signature="DataOffset(QCP::Data@at@, QCP::PixelOffset@offset@)">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::DataOffset{%1, %2};</inject-code>
@@ -2967,6 +3077,11 @@
         <value-type name="AnchorOffset" default-constructor="QCP::AnchorOffset()">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <inject-code class="native" position="beginning" file="glue-columns.h"/>
+        <inject-code class="native" position="beginning" file="glue-colormap.h"/>
+        <inject-code class="native" position="beginning" file="glue-positions.h"/>
+        <inject-code class="native" position="beginning" file="glue-arguments.h"/>
+        <inject-code class="native" position="beginning" file="glue-intervals.h"/>
             <modify-function signature="AnchorOffset(const QCP::AnchorOffset&amp;)" remove="all"/>
             <add-function signature="AnchorOffset(QCPItemAnchorOps@anchor@, QCP::PixelOffset@offset@)">
                 <inject-code class="target" position="beginning">cptr = new ::QCP::AnchorOffset{std::make_shared&lt;const ::QCP::AnchorHandle&gt;(%1), %2};</inject-code>

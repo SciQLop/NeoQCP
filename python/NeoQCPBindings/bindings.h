@@ -8,8 +8,14 @@
 // The owned-object conversions (glue.h) every wrapper uses: parts cross to Python through them.
 #include "glue.h"
 
-// The numeric column reads (glue-buffers.h) for the plot data calls; after qcustomplot.h, which they use.
+// The numeric column reads (glue-buffers.h, glue-columns.h, glue-colormap.h) and the argument readers
+// (glue-positions.h, glue-arguments.h, glue-intervals.h) for the plot data calls; after qcustomplot.h, which they use.
 #include "glue-buffers.h"
+#include "glue-columns.h"
+#include "glue-colormap.h"
+#include "glue-positions.h"
+#include "glue-arguments.h"
+#include "glue-intervals.h"
 
 // The axis glue (glue-axes.h): tickers shared with Python and the callables of a linked axis.
 #include "glue-axes.h"

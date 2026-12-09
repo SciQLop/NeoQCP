@@ -1,0 +1,177 @@
+// The keyword arguments of a call: numbers, pens, brushes, gradients and the options structs built from them.
+// Included by bindings.h, after glue-buffers.h, so every wrapper sees it.
+#ifndef NEOQCP_BINDINGS_GLUE_ARGUMENTS_H
+#define NEOQCP_BINDINGS_GLUE_ARGUMENTS_H
+
+#include <shiboken.h>
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <memory>
+#include <numeric>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <tuple>
+#include <type_traits>
+#include <variant>
+#include <vector>
+
+// The numbers of a 1-D Python array-like as doubles, or nullopt with the error set.
+inline std::optional<std::vector<double>> doublesOf(PyObject* object, const char* name)
+{
+    const auto column = neoqcpColumn(object, name);
+    if (!column)
+        return std::nullopt;
+    return asDoubles(column->numbers);
+}
+
+// One 1-D array-like per key, as the doubles of each. Nullopt with the error set.
+inline std::optional<std::vector<std::vector<double>>> samplesPerKeyOf(PyObject* object)
+{
+    Shiboken::AutoDecRef iterator(PyObject_GetIter(object));
+    if (iterator.isNull())
+        return std::nullopt;
+    std::vector<std::vector<double>> samples;
+    while (PyObject* item = PyIter_Next(iterator.object())) {
+        Shiboken::AutoDecRef element(item);
+        const auto values = doublesOf(item, "samples");
+        if (!values)
+            return std::nullopt;
+        samples.push_back(*values);
+    }
+    if (PyErr_Occurred())
+        return std::nullopt;
+    return samples;
+}
+
+// Whether two arrays have the same length; otherwise a ValueError is set and false returned.
+inline bool hasSameLength(const std::vector<double>& first, const std::vector<double>& second)
+{
+    if (first.size() == second.size())
+        return true;
+    PyErr_SetString(PyExc_ValueError, "the arrays must have equal length");
+    return false;
+}
+
+// A keyword argument is given when it is neither absent nor None.
+inline bool isGiven(PyObject* object)
+{
+    return object && object != Py_None;
+}
+
+// A number a call names, when it is given. False with the error set when it is not a number.
+inline bool optionalNumber(PyObject* object, std::optional<double>& number)
+{
+    if (!isGiven(object))
+        return true;
+    const double value = PyFloat_AsDouble(object);
+    if (value == -1.0 && PyErr_Occurred())
+        return false;
+    number = value;
+    return true;
+}
+
+// The brush a call names. None or nothing is no brush (the item's own). Anything else a QBrush converts from is
+// a brush: a QBrush, a QColor, a Qt.GlobalColor or a gradient. False with the error set when it is none of those.
+// As for pens, a pointer conversion would take only a QBrush.
+inline bool brushArgument(PyObject* object, std::optional<QBrush>& brush)
+{
+    brush.reset();
+    if (!isGiven(object))
+        return true;
+    if (!Shiboken::Conversions::isPythonToCppValueConvertible(Shiboken::SbkType<QBrush>(), object)) {
+        PyErr_SetString(PyExc_TypeError, "brush must be a QBrush or a QColor");
+        return false;
+    }
+    QBrush converted;
+    Shiboken::Conversions::pythonToCppCopy(Shiboken::SbkType<QBrush>(), object, &converted);
+    brush = converted;
+    return true;
+}
+
+// The pen a call names. None or nothing is no pen (the item's own). Anything else a QPen converts from is a
+// pen: a QPen, a Qt.PenStyle or a QColor. False with the error set when it is none of those. A pointer
+// conversion would take only a QPen, so the pen arrives as the object and converts here.
+inline bool penArgument(PyObject* object, std::optional<QPen>& pen)
+{
+    pen.reset();
+    if (!isGiven(object))
+        return true;
+    if (!Shiboken::Conversions::isPythonToCppValueConvertible(Shiboken::SbkType<QPen>(), object)) {
+        PyErr_SetString(PyExc_TypeError, "pen must be a QPen, a Qt.PenStyle or a QColor");
+        return false;
+    }
+    QPen converted;
+    Shiboken::Conversions::pythonToCppCopy(Shiboken::SbkType<QPen>(), object, &converted);
+    pen = converted;
+    return true;
+}
+
+// The gradient a colour map call names: a QCPColorGradient object, or a preset (QCPColorGradient.gp...). False
+// with the error set when it is neither.
+inline bool gradientArgument(PyObject* object, QCPColorGradient& gradient)
+{
+    if (Shiboken::Conversions::isPythonToCppValueConvertible(Shiboken::SbkType<QCPColorGradient>(), object)) {
+        Shiboken::Conversions::pythonToCppCopy(Shiboken::SbkType<QCPColorGradient>(), object, &gradient);
+        return true;
+    }
+    using Preset = QCPColorGradient::GradientPreset;
+    if (!Shiboken::Conversions::isPythonToCppValueConvertible(Shiboken::SbkType<Preset>(), object)) {
+        PyErr_SetString(PyExc_TypeError, "gradient must be a QCPColorGradient or a gradient preset");
+        return false;
+    }
+    Preset preset {};
+    Shiboken::Conversions::pythonToCppCopy(Shiboken::SbkType<Preset>(), object, &preset);
+    gradient = QCPColorGradient(preset);
+    return true;
+}
+
+// The value a keyword pointer names, or nullopt (the item's own default) when it is null.
+template <typename T>
+std::optional<T> optionalOf(const T* value)
+{
+    return value ? std::optional<T>(*value) : std::nullopt;
+}
+
+inline QCPHandle<QCPAxis> axisHandle(QCPAxis* axis)
+{
+    return axis ? QCPHandle<QCPAxis>(axis) : QCPHandle<QCPAxis>();
+}
+
+// The options of a line call: a pen, a width (None keeps the pen's own), a name, a marker style and the axes.
+inline bool lineOptionsFrom(QCPLineOptions& options, PyObject* pen, PyObject* width, const QString& name,
+                            QCPScatterStyle* scatterStyle, QCPAxis* keyAxis, QCPAxis* valueAxis)
+{
+    std::optional<double> number;
+    if (!optionalNumber(width, number) || !penArgument(pen, options.pen))
+        return false;
+    if (number)
+        options.width = QCP::PixelLength { *number };
+    options.name = name;
+    if (scatterStyle)
+        options.scatterStyle = *scatterStyle;
+    options.keyAxis = axisHandle(keyAxis);
+    options.valueAxis = axisHandle(valueAxis);
+    return true;
+}
+
+// The options of a shape call: its outline pen and its fill brush, each kept at the item's own when null.
+// False with the error set when the pen is not a pen.
+inline bool shapeOptionsFrom(QCPShapeOptions& options, PyObject* pen, PyObject* brush)
+{
+    std::optional<QPen> outline;
+    std::optional<QBrush> fill;
+    if (!penArgument(pen, outline) || !brushArgument(brush, fill))
+        return false;
+    if (outline)
+        options.pen = *outline;
+    if (fill)
+        options.brush = *fill;
+    return true;
+}
+
+#endif
