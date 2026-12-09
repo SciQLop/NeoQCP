@@ -150,6 +150,21 @@ void installPartConverter(const char *name, PyTypeObject *type)
     Shiboken::Conversions::setCppPointerToPythonFunction(converter, &partPointerToPython<Part>);
 }
 
+// A layout element no plot owns yet was made in Python. A plot's element is moved between cells instead.
+inline bool isPythonMade(const QCPLayoutElement *element)
+{
+    return element && !element->parentPlot().get();
+}
+
+// The layout takes a Python-made element: its wrapper gives the element up, and the wrapper is invalidated
+// when the element dies, whether the layout keeps it or refuses it.
+inline std::unique_ptr<QCPLayoutElement> adoptPythonElement(QCPLayoutElement *element, PyObject *wrapper)
+{
+    Shiboken::Object::releaseOwnership(reinterpret_cast<SbkObject *>(wrapper));
+    invalidateOnDestroy(element);
+    return std::unique_ptr<QCPLayoutElement>(element);
+}
+
 // A part handle as its object (a handle names nothing once its part is gone: None). The part's
 // converter does the keep-alive and the hook.
 template <typename Handle>

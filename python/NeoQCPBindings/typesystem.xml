@@ -40,6 +40,11 @@
                 installPartConverter&lt;QCPColorMapped&gt;("QCPColorMapped", Shiboken::SbkType&lt;QCPColorMapped&gt;());
                 installPartConverter&lt;QCPColorMap2&gt;("QCPColorMap2", Shiboken::SbkType&lt;QCPColorMap2&gt;());
                 installPartConverter&lt;QCPColorScale&gt;("QCPColorScale", Shiboken::SbkType&lt;QCPColorScale&gt;());
+                installPartConverter&lt;QCPLayoutGrid&gt;("QCPLayoutGrid", Shiboken::SbkType&lt;QCPLayoutGrid&gt;());
+                installPartConverter&lt;QCPLayoutInset&gt;("QCPLayoutInset", Shiboken::SbkType&lt;QCPLayoutInset&gt;());
+                installPartConverter&lt;QCPLegend&gt;("QCPLegend", Shiboken::SbkType&lt;QCPLegend&gt;());
+                installPartConverter&lt;QCPLegendItem&gt;("QCPLegendItem", Shiboken::SbkType&lt;QCPLegendItem&gt;());
+                installPartConverter&lt;QCPPlottableLegendItem&gt;("QCPPlottableLegendItem", Shiboken::SbkType&lt;QCPPlottableLegendItem&gt;());
                 // The click signals name the enum QCPAxis::SelectablePart. Shiboken cannot declare an enum
                 // that QCPAxis inherits, so PySide finds the argument type only through this name.
                 Shiboken::Conversions::registerConverterName(Shiboken::Enum::getConverter(reinterpret_cast&lt;SbkEnumType *&gt;(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxisBase_SelectablePart_IDX]))), "QCPAxis::SelectablePart");
@@ -206,6 +211,105 @@
     <rejection class="QCPLayerable" field-name="mParentPlot"/>
     <rejection class="QCPLayerable" field-name="mVisible"/>
     <rejection class="QCPLayoutElement" function-name="elementsRaw"/>
+    <rejection class="QCPLayoutElement" function-name="layout"/>
+    <rejection class="QCPLayoutElement" field-name="mParentLayout"/>
+    <rejection class="QCPArea" field-name="mBackgroundBrush"/>
+    <rejection class="QCPArea" field-name="mBackgroundPixmap"/>
+    <rejection class="QCPArea" field-name="mBackgroundScaled"/>
+    <rejection class="QCPArea" field-name="mBackgroundScaledMode"/>
+    <rejection class="QCPArea" field-name="mBackgroundSetByUser"/>
+    <rejection class="QCPArea" field-name="mInsetLayout"/>
+    <rejection class="QCPArea" field-name="mNextCycleIndex"/>
+    <rejection class="QCPArea" field-name="mScaledBackgroundPixmap"/>
+    <rejection class="QCPArea" field-name="mSizeConstraintRect"/>
+    <rejection class="QCPArea" field-name="mSystemsRect"/>
+    <rejection class="QCPAxis" field-name="mArea"/>
+    <rejection class="QCPAxisBase" field-name="mArea"/>
+    <rejection class="QCPAxisRect" field-name="mBackgroundBrush"/>
+    <rejection class="QCPAxisRect" field-name="mBackgroundPixmap"/>
+    <rejection class="QCPAxisRect" field-name="mBackgroundScaled"/>
+    <rejection class="QCPAxisRect" field-name="mBackgroundScaledMode"/>
+    <rejection class="QCPAxisRect" field-name="mBackgroundSetByUser"/>
+    <rejection class="QCPAxisRect" field-name="mInsetLayout"/>
+    <rejection class="QCPAxisRect" field-name="mNextCycleIndex"/>
+    <rejection class="QCPAxisRect" field-name="mScaledBackgroundPixmap"/>
+    <rejection class="QCPAxisRect" field-name="mSizeConstraintRect"/>
+    <rejection class="QCPAxisRect" field-name="mSystemsRect"/>
+    <rejection class="QCPColorScale" field-name="mSizeConstraintRect"/>
+    <rejection class="QCPLayout" field-name="mSizeConstraintRect"/>
+    <rejection class="QCPLayoutElement" field-name="mSizeConstraintRect"/>
+    <rejection class="QCPLayoutGrid" field-name="mColumnSpacing"/>
+    <rejection class="QCPLayoutGrid" field-name="mColumnStretchFactors"/>
+    <rejection class="QCPLayoutGrid" field-name="mElements"/>
+    <rejection class="QCPLayoutGrid" field-name="mFillOrder"/>
+    <rejection class="QCPLayoutGrid" field-name="mRowSpacing"/>
+    <rejection class="QCPLayoutGrid" field-name="mRowStretchFactors"/>
+    <rejection class="QCPLayoutGrid" field-name="mSizeConstraintRect"/>
+    <rejection class="QCPLayoutGrid" field-name="mWrap"/>
+    <rejection class="QCPLayoutInset" field-name="mElements"/>
+    <rejection class="QCPLayoutInset" field-name="mInsetAlignment"/>
+    <rejection class="QCPLayoutInset" field-name="mInsetPlacement"/>
+    <rejection class="QCPLayoutInset" field-name="mInsetRect"/>
+    <rejection class="QCPLayoutInset" field-name="mSizeConstraintRect"/>
+    <rejection class="QCPLegend" field-name="mColumnSpacing"/>
+    <rejection class="QCPLegend" field-name="mColumnStretchFactors"/>
+    <rejection class="QCPLegend" field-name="mElements"/>
+    <rejection class="QCPLegend" field-name="mFillOrder"/>
+    <rejection class="QCPLegend" field-name="mRowSpacing"/>
+    <rejection class="QCPLegend" field-name="mRowStretchFactors"/>
+    <rejection class="QCPLegend" field-name="mSelectableParts"/>
+    <rejection class="QCPLegend" field-name="mSelectedParts"/>
+    <rejection class="QCPLegend" field-name="mSizeConstraintRect"/>
+    <rejection class="QCPLegend" field-name="mWrap"/>
+    <rejection class="QCPLegendItem" field-name="mFont"/>
+    <rejection class="QCPLegendItem" field-name="mSelectable"/>
+    <rejection class="QCPLegendItem" field-name="mSelected"/>
+    <rejection class="QCPLegendItem" field-name="mSelectedFont"/>
+    <rejection class="QCPLegendItem" field-name="mSelectedTextColor"/>
+    <rejection class="QCPLegendItem" field-name="mSizeConstraintRect"/>
+    <rejection class="QCPLegendItem" field-name="mTextColor"/>
+    <rejection class="QCPPlottableLegendItem" field-name="mFont"/>
+    <rejection class="QCPPlottableLegendItem" field-name="mSelectable"/>
+    <rejection class="QCPPlottableLegendItem" field-name="mSelected"/>
+    <rejection class="QCPPlottableLegendItem" field-name="mSelectedFont"/>
+    <rejection class="QCPPlottableLegendItem" field-name="mSelectedTextColor"/>
+    <rejection class="QCPPlottableLegendItem" field-name="mSizeConstraintRect"/>
+    <rejection class="QCPPlottableLegendItem" field-name="mTextColor"/>
+    <rejection class="QCPLegendItem" function-name="representedRaw"/>
+    <rejection class="QCPPlottableLegendItem" function-name="representedRaw"/>
+    <rejection class="QCPLayoutElement" function-name="elements"/>
+    <rejection class="QCPLayoutElement" function-name="alignmentGroup"/>
+    <rejection class="QCPLayout" function-name="elements"/>
+    <rejection class="QCPLayout" function-name="elementsRaw"/>
+    <rejection class="QCPLayout" function-name="elementAtRaw"/>
+    <rejection class="QCPLayout" function-name="detachAt"/>
+    <rejection class="QCPLayoutGrid" function-name="elementAtRaw"/>
+    <rejection class="QCPLayoutGrid" function-name="detachAt"/>
+    <rejection class="QCPLayoutInset" function-name="elementAtRaw"/>
+    <rejection class="QCPLayoutInset" function-name="detachAt"/>
+    <rejection class="QCPArea" function-name="elements"/>
+    <rejection class="QCPArea" function-name="allAxesRaw"/>
+    <rejection class="QCPArea" function-name="allAxes"/>
+    <rejection class="QCPArea" function-name="system"/>
+    <rejection class="QCPArea" function-name="systems"/>
+    <rejection class="QCPArea" function-name="insetLayout"/>
+    <rejection class="QCPAxisRect" function-name="elements"/>
+    <rejection class="QCPAxisRect" function-name="allAxes"/>
+    <rejection class="QCPAxisRect" function-name="system"/>
+    <rejection class="QCPAxisRect" function-name="systems"/>
+    <rejection class="QCPLayout" function-name="takeAt"/>
+    <rejection class="QCPLayout" function-name="take"/>
+    <rejection class="QCPLayoutGrid" function-name="addElement"/>
+    <rejection class="QCPLayoutGrid" function-name="elementAt"/>
+    <rejection class="QCPLayoutGrid" function-name="indexToRowCol"/>
+    <rejection class="QCPLayoutInset" function-name="addElement"/>
+    <rejection class="QCPLayoutInset" function-name="elementAt"/>
+    <rejection class="QCPLegend" function-name="addItem"/>
+    <rejection class="QCPLegend" function-name="itemWithPlottable"/>
+    <rejection class="QCPLegend" function-name="hasItem"/>
+    <rejection class="QCPLegend" function-name="selectedItems"/>
+    <rejection class="QCPLegend" function-name="titleElement"/>
+    <rejection class="QCPLegendItem" function-name="parentLegend"/>
     <rejection class="QCPLayoutElement" field-name="mAutoMargins"/>
     <rejection class="QCPLayoutElement" field-name="mMargins"/>
     <rejection class="QCPLayoutElement" field-name="mMaximumSize"/>
@@ -482,12 +586,15 @@
         <add-function signature="QCPTextStyle()">
             <inject-code class="target" position="beginning">cptr = new ::QCPTextStyle;</inject-code>
         </add-function>
-        <add-function signature="QCPTextStyle(QPen@pen@ = QPen(Qt::NoPen), QBrush@brush@ = QBrush(Qt::NoBrush), QMarginsF@padding@ = QMarginsF())">
+        <!-- The font and the math flag come last, so the positional pen, brush and padding keep their order. -->
+        <add-function signature="QCPTextStyle(QPen@pen@ = QPen(Qt::NoPen), QBrush@brush@ = QBrush(Qt::NoBrush), QMarginsF@padding@ = QMarginsF(), QFont@font@ = QFont(), bool@mathText@ = false)">
             <inject-code class="target" position="beginning">
                 cptr = new ::QCPTextStyle;
                 cptr->pen = %1;
                 cptr->brush = %2;
                 cptr->padding = %3;
+                cptr->font = %4;
+                cptr->mathText = %5;
             </inject-code>
         </add-function>
     </value-type>
@@ -578,7 +685,74 @@
             </inject-code>
         </add-function>
     </object-type>
-    <object-type name="QCPLayoutElement" parent-management="yes" force-abstract="yes"/>
+    <!-- The layout element that paints a background and holds an inset layout: an axis rect is one. Abstract:
+         its axes and coordinate systems are handles, so only the concrete rect is bound with them. -->
+    <object-type name="QCPArea" parent-management="yes" force-abstract="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPArea(QCustomPlot*)" remove="all"/>
+    </object-type>
+    <object-type name="QCPLayoutElement" parent-management="yes" force-abstract="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <enum-type name="UpdatePhase" python-type="IntEnum"/>
+        <enum-type name="SizeConstraintRect" python-type="IntEnum"/>
+        <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
+        <modify-function signature="draw(QCPPainter*)" remove="all"/>
+    </object-type>
+    <!-- The layout base: its elements are plot parts. A removed element leaves the layout at once and is
+         freed later (remove), and a Python-made element is handed to C++ when it is added (see addElement). -->
+    <object-type name="QCPLayout" parent-management="yes" force-abstract="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <!-- An abstract base: no Python constructor. Its accessor returns a handle that no conversion covers, so
+             the wrapper cannot override it; the concrete layouts answer it. -->
+        <modify-function signature="QCPLayout()" remove="all"/>
+        <modify-function signature="elementAt(int)const" remove="all"/>
+        <add-function signature="elementAt(int@index@)const" return-type="QCPLayoutElement*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = partPointerToPython&lt;QCPLayoutElement&gt;(%CPPSELF->elementAt(%1).get());
+            </inject-code>
+        </add-function>
+        <modify-function signature="remove(const QCPHandle&lt;QCPLayoutElement&gt;&amp;)" remove="all"/>
+        <add-function signature="remove(QCPLayoutElement*@element@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->remove(QCPHandle&lt;QCPLayoutElement&gt;(%1));</inject-code>
+        </add-function>
+    </object-type>
+    <!-- A grid: addElement takes an element a Python caller made (it becomes the layout's) or moves one the plot
+         owns. The two C++ forms with unique_ptr and handle are rejected above. -->
+    <object-type name="QCPLayoutGrid" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <enum-type name="FillOrder" python-type="IntEnum"/>
+        <modify-function signature="element(int,int)const" remove="all"/>
+        <add-function signature="element(int@row@, int@column@)const" return-type="QCPLayoutElement*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = partPointerToPython&lt;QCPLayoutElement&gt;(%CPPSELF->element(%1, %2).get());
+            </inject-code>
+        </add-function>
+        <add-function signature="addElement(int@row@, int@column@, QCPLayoutElement*@element@)" return-type="QCPLayoutElement*">
+            <inject-code class="target" position="beginning">
+                QCPLayoutElement* placed = isPythonMade(%3)
+                    ? %CPPSELF->addElement(%1, %2, adoptPythonElement(%3, %PYARG_3)).get()
+                    : %CPPSELF->addElement(%1, %2, QCPHandle&lt;QCPLayoutElement&gt;(%3)).get();
+                %PYARG_0 = partPointerToPython&lt;QCPLayoutElement&gt;(placed);
+            </inject-code>
+        </add-function>
+        <add-function signature="addElement(QCPLayoutElement*@element@)" return-type="QCPLayoutElement*">
+            <inject-code class="target" position="beginning">
+                QCPLayoutElement* placed = isPythonMade(%1)
+                    ? %CPPSELF->addElement(adoptPythonElement(%1, %PYARG_1)).get()
+                    : %CPPSELF->addElement(QCPHandle&lt;QCPLayoutElement&gt;(%1)).get();
+                %PYARG_0 = partPointerToPython&lt;QCPLayoutElement&gt;(placed);
+            </inject-code>
+        </add-function>
+    </object-type>
+    <!-- An inset layout: the element's placement, alignment and rectangle. Elements join through AxisRect.addInset. -->
+    <object-type name="QCPLayoutInset" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <enum-type name="InsetPlacement" python-type="IntEnum"/>
+        <modify-function signature="setInsetAlignment(const QCPHandle&lt;QCPLayoutElement&gt;&amp;,Qt::Alignment)" remove="all"/>
+        <add-function signature="setInsetAlignment(QCPLayoutElement*@element@, Qt::Alignment@alignment@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->setInsetAlignment(QCPHandle&lt;QCPLayoutElement&gt;(%1), %2);</inject-code>
+        </add-function>
+    </object-type>
     <object-type name="QCPAxisBase" parent-management="yes" force-abstract="yes">
         <!-- Protected link hooks that return axis pointers: no Python use, so not bound. -->
         <modify-function signature="doLinkSource()const" remove="all"/>
@@ -718,6 +892,14 @@
                 %CPPSELF->setSelectionRect(QCPHandle&lt;QCPSelectionRect&gt;(%1));
             </inject-code>
         </add-function>
+        <!-- The plot's root layout grid: the plot owns it, and the wrapper keeps the plot alive. -->
+        <modify-function signature="plotLayout()const" remove="all"/>
+        <add-function signature="plotLayout()const" return-type="QCPLayoutGrid*">
+            <inject-code class="target" position="beginning">
+                QCPLayoutGrid* result = %CPPSELF->plotLayout().get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPLayoutGrid_IDX]), result, self);
+            </inject-code>
+        </add-function>
         <!-- The plot's own legend, a public member in C++; the legend is owned by the plot. -->
         <add-function signature="legend()const" return-type="QCPLegend*">
             <inject-code class="target" position="beginning">
@@ -804,6 +986,12 @@
 
     <object-type name="QCPAxisRect" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <add-function signature="insetLayout()const" return-type="QCPLayoutInset*">
+            <inject-code class="target" position="beginning">
+                QCPLayoutInset* result = %CPPSELF->insetLayout().get();
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPLayoutInset_IDX]), result, self);
+            </inject-code>
+        </add-function>
         <modify-function signature="QCPAxisRect(QCustomPlot*,bool)" remove="all"/>
         <modify-function signature="xAxis()const" remove="all"/>
         <modify-function signature="yAxis()const" remove="all"/>
@@ -1269,9 +1457,38 @@
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <enum-type name="SelectablePart" flags="SelectableParts"/>
+        <modify-function signature="item(int)const" remove="all"/>
+        <add-function signature="item(int@index@)const" return-type="QCPLegendItem*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = partPointerToPython&lt;QCPLegendItem&gt;(%CPPSELF->item(%1).get());
+            </inject-code>
+        </add-function>
+        <!-- A row for a plottable, as the legend does for each new plottable: the legend keeps it. -->
+        <add-function signature="addItem(QCPPlottable*@plottable@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->addItem(std::make_unique&lt;QCPPlottableLegendItem&gt;(%CPPSELF, %1));</inject-code>
+        </add-function>
+        <modify-function signature="removeItem(const QCPHandle&lt;QCPLegendItem&gt;&amp;)" remove="all"/>
+        <add-function signature="removeItem(QCPLegendItem*@item@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->removeItem(QCPHandle&lt;QCPLegendItem&gt;(%1));</inject-code>
+        </add-function>
         <modify-function signature="hasItemWithPlottable(const QCPHandle&lt;QCPPlottable&gt;&amp;)const" remove="all"/>
         <add-function signature="hasItemWithPlottable(QCPPlottable*@plottable@)const" return-type="bool">
             <inject-code class="target" position="beginning">%PYARG_0 = PyBool_FromLong(%CPPSELF->hasItemWithPlottable(QCPHandle&lt;QCPPlottable&gt;(%1)));</inject-code>
+        </add-function>
+    </object-type>
+
+    <!-- A legend row: a layout element that draws one entry. Made by the legend, never from Python. -->
+    <object-type name="QCPLegendItem" parent-management="yes" force-abstract="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+    </object-type>
+    <!-- The row of one plottable: clicking it reaches the plot's legendClick signal with this row. -->
+    <object-type name="QCPPlottableLegendItem" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPPlottableLegendItem(QCPLegend*,QCPPlottable*)" remove="all"/>
+        <modify-function signature="plottable()" remove="all"/>
+        <add-function signature="plottable()" return-type="QCPPlottable*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPPlottable&gt;(%CPPSELF->plottable().get());</inject-code>
         </add-function>
     </object-type>
 

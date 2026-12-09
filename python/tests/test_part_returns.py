@@ -81,6 +81,12 @@ def make_env():
 
 AXIS = B.QCPAxis.AxisType
 
+
+def legend_row(e):
+    e.plot.legend().clearItems()
+    e.plot.legend().addItem(e.graph)
+    return e.plot.legend().item(0)
+
 # method name -> (how to call it on the env, the type it must return, or the element type of a list)
 COVERED = {
     "xAxis": (lambda e: e.rect.xAxis(), B.QCPAxis),
@@ -140,6 +146,12 @@ COVERED = {
     "ownedTheme": (lambda e: e.plot.ownedTheme(), B.QCPTheme),
     "light": (lambda e: B.QCPTheme.light(e.plot), B.QCPTheme),
     "dark": (lambda e: B.QCPTheme.dark(e.plot), B.QCPTheme),
+    "plotLayout": (lambda e: e.plot.plotLayout(), B.QCPLayoutGrid),
+    "element": (lambda e: e.plot.plotLayout().element(0, 0), B.QCPAxisRect),
+    "elementAt": (lambda e: e.plot.plotLayout().elementAt(0), B.QCPAxisRect),
+    "addElement": (lambda e: e.plot.plotLayout().addElement(1, 0, B.QCPLayoutGrid()), B.QCPLayoutGrid),
+    "item": (legend_row, B.QCPPlottableLegendItem),
+    "insetLayout": (lambda e: e.rect.insetLayout(), B.QCPLayoutInset),
 }
 
 
@@ -193,6 +205,7 @@ TOUCH_ACCESSORS = [
     ((B.QCPBars, B.QCPStatisticalBox, B.QCPFinancial, B.QCPCurve), "dataCount"), (B.QCPTheme, "background"),
     ((B.QCPItemLine, B.QCPItemStraightLine, B.QCPItemRect, B.QCPItemEllipse, B.QCPItemTracer), "pen"),
     ((B.QCPLayerable, B.QCPGrid), "visible"),
+    (B.QCPLayoutElement, "rect"),
 ]
 
 
