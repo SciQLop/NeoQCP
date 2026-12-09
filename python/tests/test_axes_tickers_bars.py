@@ -317,15 +317,14 @@ def test_a_ticker_shared_by_two_axes_lives_until_both_let_go(qapp):
     assert ref() is None
 
 
-def test_set_key_axis_none_is_refused_without_a_crash(qapp):
+def test_set_key_axis_none_detaches_silently_and_the_graph_is_then_not_drawn(qapp, recwarn):
     plot = NeoQCP.QCustomPlot()
     graph = plot.axisRect().line([0.0, 1.0], [0.0, 1.0])
-    key = graph.keyAxis()
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        graph.setKeyAxis(None)
-    plot.replot()
-    assert graph.keyAxis() in (key, None)
+    graph.setKeyAxis(None)
+    assert not recwarn
+    assert graph.keyAxis() is None
+    with pytest.warns(NeoQCP.MisuseWarning, match="not drawn"):
+        plot.replot()
 
 
 def test_a_non_callable_link_function_is_a_type_error_and_links_nothing(qapp):
@@ -418,6 +417,75 @@ def test_a_removed_follower_releases_its_link_callables(qapp):
     QTest.qWait(0)
     assert ref() is None
     source.setRange(NeoQCP.QCPRange(0, 1))
+
+
+def test_a_link_function_that_unlinks_then_returns_is_safe(qapp):
+    source, follower = axes_of(NeoQCP.QCustomPlot())
+
+    def unlinking(c):
+        follower.unlink()
+        return c
+
+    follower.linkTo(source, unlinking, lambda f: f)
+    source.setRange(NeoQCP.QCPRange(0, 10))
+    gc.collect()
+
+
+def test_a_link_function_that_unlinks_then_raises_is_safe(qapp, monkeypatch):
+    monkeypatch.setattr(sys, "unraisablehook", lambda _: None)
+    source, follower = axes_of(NeoQCP.QCustomPlot())
+
+    def unlinking(c):
+        follower.unlink()
+        gc.collect()
+        raise ZeroDivisionError("after unlink")
+
+    follower.linkTo(source, unlinking, lambda f: f)
+    source.setRange(NeoQCP.QCPRange(0, 10))
+    gc.collect()
+
+
+def test_a_link_object_held_only_by_the_link_that_links_again_is_safe(qapp):
+    source, follower = axes_of(NeoQCP.QCustomPlot())
+
+    class Relinker:
+        def __call__(self, c):
+            follower.linkTo(source, lambda x: x, lambda y: y)
+            gc.collect()
+            return c
+
+    follower.linkTo(source, Relinker(), lambda f: f)
+    source.setRange(NeoQCP.QCPRange(0, 10))
+    gc.collect()
+    assert follower.range().upper == pytest.approx(10.0)
+
+
+def test_a_source_removed_while_linked_leaves_the_follower_finite(qapp):
+    plot = NeoQCP.QCustomPlot()
+    rect = plot.axisRect()
+    source = rect.axis(NeoQCP.QCPAxis.atLeft)
+    follower = rect.axis(NeoQCP.QCPAxis.atRight)
+    follower.linkTo(source, lambda c: 2.0 * c, lambda f: f / 2.0)
+    source.setRange(NeoQCP.QCPRange(0, 10))
+    rect.removeAxis(source)
+    shiboken6.delete(source)
+    del source
+    gc.collect()
+    QTest.qWait(0)
+    plot.replot()
+    assert np.isfinite(follower.range().lower) and np.isfinite(follower.range().upper)
+
+
+def test_unlink_relink_then_follower_death_drops_the_state(qapp):
+    plot, source, follower, ref = linked_pair_with_weighty_callable()
+    follower.unlink()
+    follower.linkTo(source, lambda c: c, lambda f: f)
+    plot.axisRect().removeAxis(follower)
+    shiboken6.delete(follower)
+    del follower
+    gc.collect()
+    QTest.qWait(0)
+    assert ref() is None
 
 
 # Colour gradients: a gradient object drives a colour map as well as a preset does.

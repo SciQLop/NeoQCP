@@ -10,6 +10,7 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 
 // Holds a Python object while a C++ value holds the holder. The last copy to go takes the GIL and drops the
@@ -82,6 +83,23 @@ inline constexpr Py_ssize_t kForwardItem = 1;
 // The function a linked axis calls for each value. It reads its callable from the link's state tuple, which the
 // plot's wrapper keeps; the token says whether that tuple is still there. A callable that raises reports the
 // error as unraisable and gives NaN, so the axis gets no crash and no value.
+inline double callResult(PyObject* callable, double value)
+{
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    PyObject* result = PyObject_CallFunction(callable, "d", value);
+    if (!result) {
+        PyErr_WriteUnraisable(callable);
+        return nan;
+    }
+    const double converted = PyFloat_AsDouble(result);
+    Py_DECREF(result);
+    if (converted == -1.0 && PyErr_Occurred()) {
+        PyErr_WriteUnraisable(callable);
+        return nan;
+    }
+    return converted;
+}
+
 inline QCPAxisFunction axisFunctionOf(PyObject* state, Py_ssize_t item, const std::weak_ptr<int>& alive)
 {
     if (PyTuple_GetItem(state, item) == Py_None)
@@ -93,18 +111,11 @@ inline QCPAxisFunction axisFunctionOf(PyObject* state, Py_ssize_t item, const st
         Shiboken::GilState gil;
         if (alive.expired())
             return nan;
+        // Strong reference: the callable may unlink or re-link its own axis, which frees the state tuple.
         PyObject* callable = PyTuple_GetItem(state, item);
-        PyObject* result = PyObject_CallFunction(callable, "d", value);
-        if (!result) {
-            PyErr_WriteUnraisable(callable);
-            return nan;
-        }
-        const double converted = PyFloat_AsDouble(result);
-        Py_DECREF(result);
-        if (converted == -1.0 && PyErr_Occurred()) {
-            PyErr_WriteUnraisable(callable);
-            return nan;
-        }
+        Py_INCREF(callable);
+        const double converted = callResult(callable, value);
+        Py_DECREF(callable);
         return converted;
     };
 }
@@ -112,6 +123,15 @@ inline QCPAxisFunction axisFunctionOf(PyObject* state, Py_ssize_t item, const st
 inline PyObject* orNone(PyObject* object)
 {
     return object ? object : Py_None;
+}
+
+// How many link states were kept for each follower. A link function may link its own axis again, and that
+// nested call keeps its state first: the outer call must then leave it alone, or it would replace the live
+// link's state by the dead one's and the live link would answer NaN.
+inline std::unordered_map<const QCPAxisBase*, unsigned>& keptLinkStates()
+{
+    static std::unordered_map<const QCPAxisBase*, unsigned> kept;
+    return kept;
 }
 
 // Makes the plot's wrapper drop \a follower's link state when the follower is destroyed, once per follower.
@@ -123,9 +143,10 @@ inline void dropLinkStateWhenDestroyed(QCPAxisBase* follower, QCustomPlot* paren
     if (!watched.insert(follower).second)
         return;
     QObject::connect(follower, &QObject::destroyed,
-                     [key = static_cast<const QObject*>(follower), plotKey = static_cast<const void*>(static_cast<const QObject*>(parent)),
+                     [self = static_cast<const QCPAxisBase*>(follower), key = static_cast<const QObject*>(follower), plotKey = static_cast<const void*>(static_cast<const QObject*>(parent)),
                       name = linkKey(follower)] {
         watched.erase(key);
+        keptLinkStates().erase(self);
         if (pythonIsGone())
             return;
         Shiboken::GilState gil;
@@ -163,10 +184,12 @@ inline bool linkAxisTo(QCPAxisBase* follower, QCPAxis* source, PyObject* forward
     }
     const std::weak_ptr<int> alive = token;
     const auto previous = follower->link();
+    const unsigned keptBefore = keptLinkStates()[follower];
     follower->linkTo(QCPHandle<QCPAxisBase>(source), axisFunctionOf(state, kForwardItem, alive),
                      axisFunctionOf(state, kInverseItem, alive));
-    if (follower->link() != previous)
+    if (follower->link() != previous && keptLinkStates()[follower] == keptBefore)
     {
+        ++keptLinkStates()[follower];
         Shiboken::Object::keepReference(reinterpret_cast<SbkObject*>(plot), linkKey(follower).c_str(), state);
         dropLinkStateWhenDestroyed(follower, parent);
     }

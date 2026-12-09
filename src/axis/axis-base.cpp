@@ -895,13 +895,17 @@ void QCPAxisBase::refreshFromLink()
         markAppearanceDirty();
         return;
     }
-    QCPRange fresh(mLink->forward(source->mRange.lower), mLink->forward(source->mRange.upper));
+    // A link function may unlink or re-link this axis: the link it runs from stays alive until the end.
+    const std::shared_ptr<const QCPAxisLink> link = mLink;
+    QCPRange fresh(link->forward(source->mRange.lower), link->forward(source->mRange.upper));
+    if (mLink != link)
+        return;
     fresh.normalize();
     if (!QCPRange::validRange(fresh))
         return;
     // Compared once sanitized: a scale change that only sanitizes must still take effect.
     fresh = mScale.sanitized(fresh);
-    const bool reversed = source->mRangeReversed != mLink->decreasing;
+    const bool reversed = source->mRangeReversed != link->decreasing;
     if (fresh.lower == mRange.lower && fresh.upper == mRange.upper && reversed == mRangeReversed)
         return;
     const QCPRange oldRange = mRange;
@@ -1018,8 +1022,11 @@ void QCPAxisBase::commitRange(const QCPRange& range, RangeOrigin origin)
     const QCPRange clean = mScale.sanitized(range);
     if (clean.lower == mRange.lower && clean.upper == mRange.upper)
         return;
-    const double lower = mLink->inverse(clean.lower);
-    const double upper = mLink->inverse(clean.upper);
+    const std::shared_ptr<const QCPAxisLink> link = mLink;
+    const double lower = link->inverse(clean.lower);
+    const double upper = link->inverse(clean.upper);
+    if (mLink != link)
+        return;
     QCPRange sourceRange(lower, upper);
     sourceRange.normalize();
     if (!(std::isfinite(lower) && std::isfinite(upper) && QCPRange::validRange(sourceRange)))
