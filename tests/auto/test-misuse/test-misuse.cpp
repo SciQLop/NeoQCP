@@ -297,6 +297,58 @@ void TestMisuse::everyRangeSetterRefusesTheRangeItCannotShow()
     refuse([](QCPAxis* a) { a->setRange(1e-300, 2e-300); });
 }
 
+void TestMisuse::anAxisRefusesAnEmptySpan()
+{
+    test_misuse::Scoped scoped;
+    QCustomPlot plot;
+    QCPAxis* axis = plot.axisRect()->axis(QCPAxis::atBottom);
+
+    axis->setRange(0, 0);
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(axis->range(), QCPRange(0, 5));
+    QCOMPARE(test_misuse::calls[0].what, std::string("the range (0, 0) is empty (lower == upper)"));
+
+    test_misuse::calls.clear();
+    axis->setRange(1e300, 1e301);
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(test_misuse::calls[0].what,
+             std::string("the range (1e+300, 1e+301) is outside the bounds the axis can show"));
+}
+
+void TestMisuse::aColourScaleRefusesAnEmptySpan()
+{
+    test_misuse::Scoped scoped;
+    QCustomPlot plot;
+    auto scale = plot.axisRect()->colorScale();
+
+    scale->setDataRange(QCPRange(0, 0));
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(test_misuse::calls[0].what, std::string("the range (0, 0) is empty (lower == upper)"));
+
+    test_misuse::calls.clear();
+    scale->setDataRange(QCPRange(1e300, 1e301));
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(test_misuse::calls[0].what,
+             std::string("the range (1e+300, 1e+301) is outside the bounds the colour scale can show"));
+}
+
+void TestMisuse::aColourMapRefusesAnEmptySpan()
+{
+    test_misuse::Scoped scoped;
+    QCustomPlot plot;
+    QCPColorMap* map = plot.add<QCPColorMap>().get();
+
+    map->setDataRange(QCPRange(0, 0));
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(test_misuse::calls[0].what, std::string("the range (0, 0) is empty (lower == upper)"));
+
+    test_misuse::calls.clear();
+    map->setDataRange(QCPRange(1e300, 1e301));
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(test_misuse::calls[0].what,
+             std::string("the range (1e+300, 1e+301) is outside the bounds the colour map can show"));
+}
+
 void TestMisuse::wheelZoomPastTheBoundIsSilent()
 {
     test_misuse::Scoped scoped;

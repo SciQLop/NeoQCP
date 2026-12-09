@@ -1,4 +1,5 @@
 #include "misuse.h"
+#include "axis/range.h"
 #include <QDebug>
 #include <QObject>
 #include <QThread>
@@ -45,6 +46,19 @@ MisuseHandler setMisuseHandler(MisuseHandler newHandler)
 void reportMisuse(const char* where, const char* what)
 {
     handler().load()(tSite ? tSite : where, what);
+}
+
+QByteArray invalidRangeMessage(const QCPRange& range, const char* target)
+{
+    const QString lower = QString::number(range.lower, 'g', 10);
+    const QString upper = QString::number(range.upper, 'g', 10);
+    if (range.lower == range.upper)
+        return QStringLiteral("the range (%1, %2) is empty (lower == upper)")
+                   .arg(lower, upper)
+                   .toUtf8();
+    return QStringLiteral("the range (%1, %2) is outside the bounds %3 can show")
+               .arg(lower, upper, QString::fromUtf8(target))
+               .toUtf8();
 }
 
 bool onObjectThread(const QObject& object)

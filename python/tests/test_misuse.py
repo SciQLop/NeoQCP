@@ -216,7 +216,7 @@ def test_range_past_the_bounds_warns_and_keeps_the_range(qapp, lower, upper):
 def test_zero_span_range_warns_and_keeps_the_range(qapp):
     axis = NeoQCP.QCustomPlot().axisRect().xAxis()
     before = axis.range()
-    with pytest.warns(MisuseWarning, match="outside the bounds"):
+    with pytest.warns(MisuseWarning, match="is empty"):
         axis.setRange(0, 0)
     assert (axis.range().lower, axis.range().upper) == (before.lower, before.upper)
 

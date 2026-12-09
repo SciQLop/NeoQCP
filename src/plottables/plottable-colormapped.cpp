@@ -28,12 +28,8 @@ void QCPColorMapped::setDataRange(const QCPRange& dataRange)
 {
     if (!QCPRange::validRange(dataRange))
     {
-        const QByteArray message = QStringLiteral("the range (%1, %2) is outside the bounds the "
-                                                   "colour map can show")
-                                      .arg(QString::number(dataRange.lower, 'g', 10),
-                                           QString::number(dataRange.upper, 'g', 10))
-                                      .toUtf8();
-        qcp::reportMisuse(Q_FUNC_INFO, message.constData());
+        qcp::reportMisuse(Q_FUNC_INFO,
+                          qcp::invalidRangeMessage(dataRange, "the colour map").constData());
         return;
     }
     mDataRangeChosen = true;

@@ -1019,16 +1019,10 @@ void QCPAxisBase::commitRange(const QCPRange& range, RangeOrigin origin)
 {
     if (!QCPRange::validRange(range))
     {
-        // A range past the bounds is the data's fault, not the program's: only a range the
+        // A range the axis cannot show is the data's fault, not the program's: only a range the
         // program asked for is reported, and the axis keeps the range it showed either way.
         if (origin == RangeOrigin::Asked)
-        {
-            const QByteArray message =
-                QStringLiteral("the range (%1, %2) is outside the bounds the axis can show")
-                    .arg(QString::number(range.lower, 'g', 10), QString::number(range.upper, 'g', 10))
-                    .toUtf8();
-            qcp::reportMisuse(Q_FUNC_INFO, message.constData());
-        }
+            qcp::reportMisuse(Q_FUNC_INFO, qcp::invalidRangeMessage(range, "the axis").constData());
         return;
     }
     // A range the code or the mouse asks for is an answer to "which range": from here on the axis

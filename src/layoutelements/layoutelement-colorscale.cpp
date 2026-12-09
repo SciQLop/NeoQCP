@@ -380,12 +380,8 @@ void QCPColorScale::setDataRange(const QCPRange& dataRange)
 {
     if (!QCPRange::validRange(dataRange))
     {
-        const QByteArray message = QStringLiteral("the range (%1, %2) is outside the bounds the "
-                                                   "colour scale can show")
-                                      .arg(QString::number(dataRange.lower, 'g', 10),
-                                           QString::number(dataRange.upper, 'g', 10))
-                                      .toUtf8();
-        qcp::reportMisuse(Q_FUNC_INFO, message.constData());
+        qcp::reportMisuse(Q_FUNC_INFO,
+                          qcp::invalidRangeMessage(dataRange, "the colour scale").constData());
         return;
     }
     if (mDataRange.lower != dataRange.lower || mDataRange.upper != dataRange.upper)

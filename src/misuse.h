@@ -6,6 +6,7 @@
 #include <source_location>
 
 class QObject;
+class QCPRange;
 
 namespace qcp
 {
@@ -14,6 +15,10 @@ using MisuseHandler = void (*)(const char* where, const char* what);
 // Returns the previous handler. nullptr restores the default (fatal in debug, warning in release).
 QCP_LIB_DECL MisuseHandler setMisuseHandler(MisuseHandler handler);
 QCP_LIB_DECL void reportMisuse(const char* where, const char* what);
+
+// The message for a range \a target refuses: an empty span (lower == upper), or one outside what the
+// target can show. \a target names the refusing part ("the axis", "the colour scale", "the colour map").
+[[nodiscard]] QCP_LIB_DECL QByteArray invalidRangeMessage(const QCPRange& range, const char* target);
 
 // True on the thread the object lives on. A plot and its parts are used from that thread only: a call
 // from another one is refused as a misuse.

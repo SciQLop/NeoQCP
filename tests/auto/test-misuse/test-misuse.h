@@ -31,6 +31,9 @@ private slots:
     void legendRemoveItemRefusesAForeignItem();
     void setRangeRefusesTheRangeItCannotShow();
     void everyRangeSetterRefusesTheRangeItCannotShow();
+    void anAxisRefusesAnEmptySpan();
+    void aColourScaleRefusesAnEmptySpan();
+    void aColourMapRefusesAnEmptySpan();
     void wheelZoomPastTheBoundIsSilent();
     void aFitPastTheBoundIsSilent();
     void setComponentFillRefusesAnUnknownColumn();
