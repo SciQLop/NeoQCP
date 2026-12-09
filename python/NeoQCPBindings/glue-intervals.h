@@ -1,25 +1,21 @@
 // The integer columns, labels and rows of an interval call.
-// Included by bindings.h, after glue-buffers.h, so every wrapper sees it.
+// Included through glue-data.h, so every wrapper sees it.
 #ifndef NEOQCP_BINDINGS_GLUE_INTERVALS_H
 #define NEOQCP_BINDINGS_GLUE_INTERVALS_H
 
-#include <shiboken.h>
+#include <qcustomplot.h>
 #include <algorithm>
-#include <array>
-#include <bit>
 #include <cmath>
 #include <cstdint>
-#include <cstring>
 #include <limits>
-#include <memory>
 #include <numeric>
 #include <optional>
 #include <span>
 #include <string_view>
-#include <tuple>
-#include <type_traits>
-#include <variant>
+#include <utility>
 #include <vector>
+#include "glue-arguments.h"
+#include "glue-buffers.h"
 
 // The whole numbers an integer type holds, both ends included.
 struct WholeRange
@@ -30,23 +26,33 @@ struct WholeRange
 inline constexpr WholeRange intRange { std::numeric_limits<qint32>::min(), std::numeric_limits<qint32>::max() };
 inline constexpr WholeRange int64Range { std::numeric_limits<qint64>::min(), std::numeric_limits<qint64>::max() };
 
+inline void setOutOfRange(const char* name)
+{
+    PyErr_Format(PyExc_ValueError, "%s out of range", name);
+}
+
 // One integer item (a Python int, a numpy integer: anything with __index__) read exactly: a double holds
-// 53 bits, so an id above 2^53 would round. False with the error set when it is out of range.
+// 53 bits, so an id above 2^53 would round. False with the error set: a failing __index__ keeps its own
+// error, a value outside \a range is a ValueError.
 inline bool exactWholeNumber(PyObject* item, const char* name, WholeRange range, qint64& out)
 {
     Shiboken::AutoDecRef index(PyNumber_Index(item));
+    if (index.isNull())
+        return false;
     int overflow = 0;
-    const long long number = index.isNull() ? -1 : PyLong_AsLongLongAndOverflow(index.object(), &overflow);
-    if (overflow || (number == -1 && PyErr_Occurred())) {
-        PyErr_Clear();
-        PyErr_Format(PyExc_ValueError, "%s out of range", name);
+    const long long number = PyLong_AsLongLongAndOverflow(index.object(), &overflow);
+    if (number == -1 && PyErr_Occurred())
+        return false;
+    if (overflow || number < range.lowest || number > range.highest) {
+        setOutOfRange(name);
         return false;
     }
     out = number;
-    return number >= range.lowest && number <= range.highest;
+    return true;
 }
 
 // One float item, which must be whole and inside \a range (a cast of such a double is undefined behaviour).
+// False with the error set.
 inline bool floatWholeNumber(PyObject* item, const char* name, WholeRange range, qint64& out)
 {
     const double number = PyFloat_AsDouble(item);
@@ -59,18 +65,60 @@ inline bool floatWholeNumber(PyObject* item, const char* name, WholeRange range,
         return false;
     }
     if (number < static_cast<double>(range.lowest) || number >= static_cast<double>(range.highest) + 1.0) {
-        PyErr_Format(PyExc_ValueError, "%s out of range", name);
+        setOutOfRange(name);
         return false;
     }
     out = static_cast<qint64>(number);
     return true;
 }
 
+// An item read as an integer: a Python int or another integer type (numpy's). A float is not one.
+inline bool isIntegerItem(PyObject* item)
+{
+    return PyLong_Check(item) || (!PyFloat_Check(item) && PyIndex_Check(item));
+}
+
+// The items of a contiguous integer buffer, checked against \a range without a Python object per item.
+template <typename T>
+bool wholeNumbersOfBuffer(const Py_buffer& view, const char* name, WholeRange range, std::vector<qint64>& out)
+{
+    const auto* items = static_cast<const T*>(view.buf);
+    out.assign(items, items + view.len / sizeof(T));
+    const bool inRange = std::ranges::all_of(
+        std::span<const T>(items, out.size()),
+        [&](T value) { return !std::cmp_less(value, range.lowest) && !std::cmp_greater(value, range.highest); });
+    if (!inRange)
+        setOutOfRange(name);
+    return inRange;
+}
+
+// A contiguous native 1-D integer buffer of 4 or 8 bytes read in place: whether it was in range. nullopt
+// when \a object is not such a buffer; the caller iterates it then.
+inline std::optional<bool> wholeNumbersFromBuffer(PyObject* object, const char* name, WholeRange range,
+                                                  std::vector<qint64>& out)
+{
+    const auto buffer = acquireBuffer(object);
+    if (!buffer || buffer->view.ndim != 1 || !isContiguous(buffer->view))
+        return std::nullopt;
+    const bool isSigned = std::string_view("bhilq").find(formatCodeOf(buffer->view)) != std::string_view::npos;
+    const bool isUnsigned = std::string_view("BHILQ").find(formatCodeOf(buffer->view)) != std::string_view::npos;
+    const auto size = buffer->view.itemsize;
+    if (!(isSigned || isUnsigned) || (size != 4 && size != 8))
+        return std::nullopt;
+    const auto read = size == 8 ? (isSigned ? wholeNumbersOfBuffer<qint64>
+                                            : wholeNumbersOfBuffer<quint64>)
+                                : (isSigned ? wholeNumbersOfBuffer<qint32>
+                                            : wholeNumbersOfBuffer<quint32>);
+    return read(buffer->view, name, range, out);
+}
+
 // The whole numbers of \a object inside \a range. False with the error set when one is not whole or out of range.
 inline bool wholeNumbersIn(PyObject* object, const char* name, WholeRange range, std::vector<qint64>& out)
 {
-    if (PyErr_Occurred() || refusesNonNumbers(object, name))
+    if (refusesNonNumbers(object, name))
         return false;
+    if (const auto fromBuffer = wholeNumbersFromBuffer(object, name, range, out))
+        return *fromBuffer;
     Shiboken::AutoDecRef iterator(PyObject_GetIter(object));
     if (iterator.isNull())
         return false;
@@ -78,14 +126,12 @@ inline bool wholeNumbersIn(PyObject* object, const char* name, WholeRange range,
     while (PyObject* next = PyIter_Next(iterator.object())) {
         Shiboken::AutoDecRef item(next);
         qint64 number = 0;
-        const bool isInteger = PyIndex_Check(next) && !refusesNonNumbers(next, name);
-        if (PyErr_Occurred() && !isInteger)
+        if (!isPlainNumber(next) && refusesNonNumbers(next, name))
             return false;
-        if (!(isInteger ? exactWholeNumber(next, name, range, number) : floatWholeNumber(next, name, range, number))) {
-            if (!PyErr_Occurred())
-                PyErr_Format(PyExc_ValueError, "%s out of range", name);
+        const bool read = isIntegerItem(next) ? exactWholeNumber(next, name, range, number)
+                                              : floatWholeNumber(next, name, range, number);
+        if (!read)
             return false;
-        }
         out.push_back(number);
     }
     return !PyErr_Occurred();

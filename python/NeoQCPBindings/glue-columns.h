@@ -1,17 +1,12 @@
 // The value columns of a plot call: the columns of an array, the keys they share, and the source a graph reads them through.
-// Included by bindings.h, after glue-buffers.h, so every wrapper sees it.
+// Included through glue-data.h, so every wrapper sees it.
 #ifndef NEOQCP_BINDINGS_GLUE_COLUMNS_H
 #define NEOQCP_BINDINGS_GLUE_COLUMNS_H
 
-#include <shiboken.h>
+#include <qcustomplot.h>
 #include <algorithm>
-#include <array>
-#include <bit>
 #include <cmath>
-#include <cstdint>
-#include <cstring>
 #include <memory>
-#include <numeric>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -19,6 +14,7 @@
 #include <type_traits>
 #include <variant>
 #include <vector>
+#include "glue-buffers.h"
 
 // values[:, j], a new reference (null with the error set).
 inline PyObject* columnAt(PyObject* values, Py_ssize_t j)

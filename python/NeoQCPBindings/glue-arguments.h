@@ -1,24 +1,13 @@
 // The keyword arguments of a call: numbers, pens, brushes, gradients and the options structs built from them.
-// Included by bindings.h, after glue-buffers.h, so every wrapper sees it.
+// Included through glue-data.h, so every wrapper sees it.
 #ifndef NEOQCP_BINDINGS_GLUE_ARGUMENTS_H
 #define NEOQCP_BINDINGS_GLUE_ARGUMENTS_H
 
-#include <shiboken.h>
-#include <algorithm>
-#include <array>
-#include <bit>
-#include <cmath>
-#include <cstdint>
-#include <cstring>
-#include <memory>
-#include <numeric>
+#include <qcustomplot.h>
 #include <optional>
-#include <span>
-#include <string_view>
-#include <tuple>
-#include <type_traits>
-#include <variant>
 #include <vector>
+#include "glue-buffers.h"
+#include "glue-columns.h"
 
 // The numbers of a 1-D Python array-like as doubles, or nullopt with the error set.
 inline std::optional<std::vector<double>> doublesOf(PyObject* object, const char* name)

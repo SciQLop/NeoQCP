@@ -6,21 +6,17 @@
 #define NEOQCP_BINDINGS_GLUE_BUFFERS_H
 
 #include <shiboken.h>
-#include <algorithm>
-#include <array>
+#include <sbkpep.h>
 #include <bit>
-#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <memory>
-#include <numeric>
 #include <optional>
 #include <span>
 #include <string_view>
-#include <tuple>
-#include <type_traits>
 #include <variant>
 #include <vector>
+#include "glue.h"
 
 using NeoqcpNumbers = std::variant<std::span<const double>, std::span<const float>,
                                    std::span<const std::int8_t>, std::span<const std::int16_t>,

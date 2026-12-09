@@ -1,24 +1,19 @@
 // The z grid of a colour map and the source a colour map reads it through.
-// Included by bindings.h, after glue-buffers.h, so every wrapper sees it.
+// Included through glue-data.h, so every wrapper sees it.
 #ifndef NEOQCP_BINDINGS_GLUE_COLORMAP_H
 #define NEOQCP_BINDINGS_GLUE_COLORMAP_H
 
-#include <shiboken.h>
+#include <qcustomplot.h>
 #include <algorithm>
-#include <array>
-#include <bit>
 #include <cmath>
-#include <cstdint>
-#include <cstring>
 #include <memory>
-#include <numeric>
 #include <optional>
 #include <span>
-#include <string_view>
-#include <tuple>
-#include <type_traits>
+#include <utility>
 #include <variant>
 #include <vector>
+#include "glue-buffers.h"
+#include "glue-columns.h"
 
 // z of a colour map in C order, x-major: z[i * ny + j] belongs to x[i], y[j]. A 2-D array keeps its shape,
 // a flat sequence holds x.size() * y.size() values.

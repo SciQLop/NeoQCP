@@ -497,22 +497,24 @@ def test_a_strided_1d_column_is_copied_once(qapp):
     assert graph.dataCount() == 10
 
 
-def test_a_transposed_grid_is_copied_once(qapp):
+def test_a_transposed_grid_is_copied_once(qapp, tmp_path):
     x, y = np.arange(4.0), np.arange(5.0)
     z = np.arange(20.0).reshape(5, 4).T
     rc = sys.getrefcount(z)
     plot = NeoQCP.QCustomPlot()
     plot.axisRect().colorMap(x, y, z)
     assert sys.getrefcount(z) == rc
+    assert render(plot, tmp_path) == picture_of(tmp_path, x, y, np.ascontiguousarray(z))
 
 
-def test_an_f_order_grid_is_copied_once(qapp):
+def test_an_f_order_grid_is_copied_once(qapp, tmp_path):
     x, y = np.arange(4.0), np.arange(5.0)
     z = np.asfortranarray(np.arange(20.0).reshape(4, 5))
     rc = sys.getrefcount(z)
     plot = NeoQCP.QCustomPlot()
     plot.axisRect().colorMap(x, y, z)
     assert sys.getrefcount(z) == rc
+    assert render(plot, tmp_path) == picture_of(tmp_path, x, y, np.ascontiguousarray(z))
 
 
 @pytest.mark.parametrize("components, row", [(1, [1.0, 2.0]), (1, []), (2, [1.0]), (2, [1.0, 2.0, 3.0])])

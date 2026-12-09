@@ -436,3 +436,66 @@ def test_the_largest_and_smallest_int64_ids_are_exact(qapp):
     rows = QCustomPlot().axisRect().intervals([0.0, 1.0], [1.0, 2.0], ids=[2**63 - 1, -2**63])
     assert list(rows.rowsWithIds([2**63 - 1])) == [0]
     assert list(rows.rowsWithIds([-2**63])) == [1]
+
+
+@pytest.mark.parametrize("ids", [[True], np.array([True]), [np.bool_(True)], ["1"], [None]])
+def test_interval_ids_that_are_not_numbers_are_a_type_error(qapp, ids):
+    with pytest.raises(TypeError):
+        QCustomPlot().axisRect().intervals([0.0], [1.0], ids=ids)
+
+
+def test_a_whole_float_id_is_accepted(qapp):
+    rows = QCustomPlot().axisRect().intervals([0.0], [1.0], ids=[3.0])
+    assert list(rows.rowsWithIds([3])) == [0]
+
+
+def test_a_float_id_at_2_pow_63_is_a_value_error(qapp):
+    with pytest.raises(ValueError, match="ids out of range"):
+        QCustomPlot().axisRect().intervals([0.0], [1.0], ids=[2.0**63])
+
+
+@pytest.mark.parametrize("message, ids", [("whole numbers", [1.5]), ("out of range", [2**64]), ("out of range", [-2**63 - 1])])
+def test_interval_id_errors_name_their_cause(qapp, message, ids):
+    with pytest.raises(ValueError, match=message):
+        QCustomPlot().axisRect().intervals([0.0], [1.0], ids=ids)
+
+
+class BrokenIndex:
+    def __index__(self):
+        return "not an int"
+
+
+def test_an_id_whose_index_fails_keeps_its_own_error(qapp):
+    with pytest.raises(TypeError, match="__index__"):
+        QCustomPlot().axisRect().intervals([0.0], [1.0], ids=[BrokenIndex()])
+
+
+@pytest.mark.parametrize("name", ["lane", "category"])
+@pytest.mark.parametrize("value, fits", [(2**31 - 1, True), (-2**31, True), (2**31, False), (-2**31 - 1, False)])
+def test_lane_and_category_hold_an_int32(qapp, name, value, fits):
+    make = lambda: QCustomPlot().axisRect().intervals([0.0], [1.0], **{name: [value]})
+    if fits:
+        make()
+    else:
+        with pytest.raises(ValueError, match=f"{name} out of range"):
+            make()
+
+
+class NoIteration(np.ndarray):
+    def __iter__(self):
+        raise AssertionError("read per item")
+
+
+@pytest.mark.parametrize("dtype", [np.int64, np.uint64, np.int32])
+def test_a_large_integer_array_of_ids_is_read_in_place(qapp, dtype):
+    count = 1_000_000
+    ids = np.arange(count, dtype=dtype).view(NoIteration)
+    rows = QCustomPlot().axisRect().intervals(np.arange(count, dtype=float), np.arange(count, dtype=float) + 1.0, ids=ids)
+    assert rows.rowCount() == count
+    assert list(rows.rowsWithIds([count - 1])) == [count - 1]
+
+
+def test_a_strided_integer_array_of_ids_is_still_read(qapp):
+    ids = np.array([2**53 + 1, 0, 2**53 + 3, 0], dtype=np.int64)[::2]
+    rows = QCustomPlot().axisRect().intervals([0.0, 1.0], [1.0, 2.0], ids=ids)
+    assert list(rows.rowsWithIds([2**53 + 3])) == [1]

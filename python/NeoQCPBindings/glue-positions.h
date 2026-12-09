@@ -1,24 +1,13 @@
 // The position forms of an item call, and the items that take positions.
-// Included by bindings.h, after glue-buffers.h, so every wrapper sees it.
+// Included through glue-data.h, so every wrapper sees it.
 #ifndef NEOQCP_BINDINGS_GLUE_POSITIONS_H
 #define NEOQCP_BINDINGS_GLUE_POSITIONS_H
 
+#include <qcustomplot.h>
 #include <shiboken.h>
-#include <algorithm>
 #include <array>
-#include <bit>
-#include <cmath>
-#include <cstdint>
-#include <cstring>
-#include <memory>
-#include <numeric>
 #include <optional>
-#include <span>
-#include <string_view>
-#include <tuple>
-#include <type_traits>
 #include <variant>
-#include <vector>
 
 // The C++ type name each position form converts under (its shiboken converter).
 inline const char* positionTypeName(const QCP::Data&) { return "QCP::Data"; }

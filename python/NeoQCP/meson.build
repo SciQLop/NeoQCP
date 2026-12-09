@@ -28,6 +28,8 @@ windows_no_minmax = host_machine.system() == 'windows' ? ['-DNOMINMAX'] : []
 neoqcp_bindings = python3.extension_module('NeoQCPBindings',
     shiboken_generator_out,
     dependencies: [python3_dep, shiboken_dep, qtdeps, NeoQCP_dep],
+    # The glue headers include each other; the injected copies in the wrappers find them here.
+    include_directories: include_directories('../NeoQCPBindings'),
     # Only PyInit_NeoQCPBindings may be exported; abi3audit fails a wheel on
     # shiboken's exported "Python*" converter functions.
     gnu_symbol_visibility: 'inlineshidden',

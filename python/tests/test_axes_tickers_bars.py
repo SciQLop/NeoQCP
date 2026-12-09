@@ -590,3 +590,28 @@ def test_bars_join_a_bars_group(qapp):
     assert isinstance(group, NeoQCP.QCPBarsGroup)
     a.setBarsGroup(group)
     b.setBarsGroup(group)
+
+
+def axis_on(scale, lower, upper):
+    plot = NeoQCP.QCustomPlot()
+    plot.resize(400, 300)
+    axis = plot.axisRect().xAxis()
+    axis.setScale(scale)
+    axis.setRange(lower, upper)
+    plot.replot()
+    return axis
+
+
+def test_a_log_axis_spaces_decades_equally(qapp):
+    axis = axis_on(NeoQCP.QCPScale.log(), 1.0, 100.0)
+    one, ten, hundred = (axis.coordToPixel(v) for v in (1.0, 10.0, 100.0))
+    assert ten - one == pytest.approx(hundred - ten)
+    assert one < ten < hundred
+
+
+def test_a_symlog_axis_is_odd_around_zero(qapp):
+    axis = axis_on(NeoQCP.QCPScale.symlog(), -100.0, 100.0)
+    zero = axis.coordToPixel(0.0)
+    for value in (1.0, 10.0, 100.0):
+        assert axis.coordToPixel(value) - zero == pytest.approx(zero - axis.coordToPixel(-value))
+    assert axis.coordToPixel(-100.0) < axis.coordToPixel(-10.0) < zero < axis.coordToPixel(10.0)
