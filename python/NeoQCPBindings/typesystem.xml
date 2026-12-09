@@ -924,7 +924,7 @@
     <smart-pointer-type name="QCPHandle" type="value-handle" getter="get"
         instantiations="QCPAxis,QCPLayer,QCPBarsGroup"/>
     <!-- A part handle returned by value: the conversion hands Python the part itself. -->
-    <primitive-type name="QCPAxisOps&lt;QCPAxis&gt;" target-lang-api-name="PyObject">
+    <primitive-type name="QCPAxisOps&lt;QCPAxis&gt;" target-lang-api-name="PyObject" target-lang-name="NeoQCPBindings.QCPAxis">
         <conversion-rule>
             <native-to-target>
                 return neoqcpHandlePartToPython(Shiboken::SbkType&lt;QCPAxis&gt;(), %in);
