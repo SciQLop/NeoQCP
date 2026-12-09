@@ -89,8 +89,8 @@ def colours_in(image) -> int:
     return len({image.pixel(x, y) for x in range(0, image.width(), 5) for y in range(0, image.height(), 5)})
 
 
-# The writable Q_PROPERTYs that hand over a part: theme and selectionRect have no Python setter (only the
-# methods, which take ownership right), the bars group does. A group made with the plot is the plot's from birth,
+# The Q_PROPERTYs that hand over a part have no Python setter (only the methods, which take ownership
+# right): theme, selectionRect and the bars group alike. A group made with the plot is the plot's from birth,
 # so it outlives its Python name whichever way it was handed over.
 def test_parts_go_to_the_plot_only_through_paths_that_keep_them(plot):
     with pytest.raises(AttributeError):
@@ -100,7 +100,9 @@ def test_parts_go_to_the_plot_only_through_paths_that_keep_them(plot):
     bars = plot.axisRect().bar([0.0, 1.0], [1.0, 2.0])
     group = QCPBarsGroup(plot)
     group.spacing = 7
-    bars.barsGroup = group
+    with pytest.raises(AttributeError):
+        bars.barsGroup = group
+    bars.setBarsGroup(group)
     group_ref = weakref.ref(group)
     del group
     gc.collect()

@@ -194,12 +194,21 @@ def test_a_parentless_theme_is_kept_alive_while_installed(qapp):
 def test_a_parentless_bars_group_is_kept_alive_while_installed(qapp):
     plot = NeoQCP.QCustomPlot()
     bars = plot.axisRect().bar([0.0, 1.0], [1.0, 2.0])
-    group = NeoQCP.QCPBarsGroup(None)
-    bars.setBarsGroup(group)
-    group_ref = weakref.ref(group)
-    del group
+    bars.setBarsGroup(NeoQCP.QCPBarsGroup(None))
     gc.collect()
-    assert group_ref() is not None
+    assert bars.barsGroup() is not None
+    plot.replot()
+
+
+def test_bars_group_reader_reports_the_installed_group(qapp):
+    plot = NeoQCP.QCustomPlot()
+    bars = plot.axisRect().bar([0.0, 1.0], [1.0, 2.0])
+    assert bars.barsGroup() is None
+    group = plot.barsGroup()
+    bars.setBarsGroup(group)
+    assert bars.barsGroup() is group
+    bars.setBarsGroup(None)
+    assert bars.barsGroup() is None
     plot.replot()
 
 

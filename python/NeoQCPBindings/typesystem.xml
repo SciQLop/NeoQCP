@@ -941,6 +941,15 @@
             </native-to-target>
         </conversion-rule>
     </primitive-type>
+    <!-- QCPBars::barsGroup() hands back the group handle by value: the conversion gives Python the group itself (or
+         None), so the Q_PROPERTY reader resolves and the writer stays with the property, not a public method. -->
+    <primitive-type name="QCPBarsGroupOps&lt;QCPBarsGroup&gt;" target-lang-api-name="PyObject" target-lang-name="NeoQCPBindings.QCPBarsGroup">
+        <conversion-rule>
+            <native-to-target>
+                return neoqcpHandlePartToPython(Shiboken::SbkType&lt;QCPBarsGroup&gt;(), %in);
+            </native-to-target>
+        </conversion-rule>
+    </primitive-type>
     <!-- Base-class handles (QCPAxisBase, QCPLayerable, QCPPlottable, QCPLayoutElement) are not
          instantiated: shiboken makes each derived handle look up its base handle's converter at
          import, and the base is created later, so the lookup returns null and the import segfaults. -->
