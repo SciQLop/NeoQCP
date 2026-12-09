@@ -1100,7 +1100,7 @@ multi-argument setters; the "noget" ones may still deserve a getter and a proper
 | `QCPWaterfallGraph` | `setDataSource` |
 | `QCPSelectionDecorator` | `setScatterStyle` |
 | `QCPAbstractPlottable` | `setPipelineScheduler`, `setBusyIndicatorSymbol`, `setBusyFadeAlpha`, `setBusyShowDelayMs`, `setBusyHideDelayMs` |
-| `QCPPolarAxisAngular` | `setTickLength`, `setSubTickLength`, `setLabelPosition` |
+| `QCPPolarAxisAngular` | `setTickLength`, `setSubTickLength` |
 | `QCPPolarGraph` | `setData`, `setSystem` |
 | `QCPPolarAxisRadial` | `setTickLength`, `setSubTickLength` |
 | `QCPScatterStyle` | `setFromOther` |

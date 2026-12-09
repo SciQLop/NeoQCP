@@ -184,7 +184,6 @@ public:
     void setLabelColor(const QColor& color);
     void setLabel(const QString& str);
     void setLabelPadding(int padding);
-    void setLabelPosition(Qt::AlignmentFlag position);
     void setSelectedTickLabelFont(const QFont& font);
     void setSelectedLabelFont(const QFont& font);
     void setSelectedTickLabelColor(const QColor& color);

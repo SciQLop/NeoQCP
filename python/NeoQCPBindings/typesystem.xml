@@ -1971,8 +1971,6 @@
     <object-type name="QCPPolarAxisAngular" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="area()const" remove="all"/>
-        <!-- Declared in angularaxis.h, defined nowhere: the library has no symbol for it, so it stays out. -->
-        <modify-function signature="setLabelPosition(Qt::AlignmentFlag)" remove="all"/>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
     </object-type>
