@@ -63,9 +63,9 @@ def part_returning_methods():
     return found, unreadable
 
 
-# Methods whose signature get_signature cannot parse: their argument is a bare QVariant*. selectTest
-# returns bool. layerableAt returns a part, and it is covered below under its name.
-UNREADABLE = {"selectTest", "layerableAt"}
+# Methods whose signature get_signature cannot parse. None now: the QVariant* out-argument of selectTest and
+# layerableAt is removed from the bindings, so both signatures read.
+UNREADABLE = set()
 
 
 def make_env():

@@ -1,6 +1,7 @@
 """Task 1: the package skeleton imports, and a plot exists."""
 
 import os
+import re
 import subprocess
 import sys
 
@@ -23,8 +24,22 @@ def test_import_prints_no_unrecognized_signature():
     assert (r.returncode, "UNRECOGNIZED" in r.stderr) == (0, False), r.stderr[-2000:]
 
 
-@pytest.mark.xfail(strict=True, reason="the signatures of the plot's own value types (QCPRange, QCPScale, handle lists,"
-                   " QVariant*) still name C++ types shiboken prints bare; see the task 13a report")
+# The named leftovers: type names shiboken prints but cannot resolve. Each has its reason in
+# docs/plans/neoqcp-3/python-step2-coverage.md ("Signature residue"). Anything else is a regression.
+UNRESOLVED_LEFTOVERS = {
+    # handle and ops types: a QCPHandle<T> list or an Ops value has no Python name yet
+    "QCPAxisOps<QCPAxis>", "typing.List[QCPAxisOps<QCPAxis>]", "QCPHandle", "QCPHandle[NeoQCPBindings.QCPAxis]",
+    # Q_PROPERTY keyword arguments of constructors: shiboken prints the property's C++ type bare
+    "QCPRange", "QCPScale", "QCPScatterStyle", "QCPLineEnding", "QCPLayer", "QCPColorGradient", "QCPTheme",
+    "QCPTextStyle", "QCPSelectionRect", "QCPPlottable", "QCPGraph", "QCPDataSelection", "QCPConnector",
+    "QCPColorScale", "QCPBarsGroup", "QCPAxisRect", "QCPAxis", "QCP.PixelLength",
+    # default expressions: the C++ default is an OR of flags or a QPen value, which no Python spelling of the same
+    # expression is valid C++ too (replace-default-expression text is compiled into the call)
+    "QCP.capRectangular | QCP.capStraightKey | QCP.capColourScale", "QCP.capRectangular | QCP.capStraightKey",
+    "QCP.MarginSides(QCP.msLeft|QCP.msRight)", "QPen(Qt.NoPen)",
+}
+
+
 def test_every_signature_resolves_without_warnings():
     script = (
         "import inspect, NeoQCP\n"
@@ -36,7 +51,9 @@ def test_every_signature_resolves_without_warnings():
         "            pass\n"
     )
     r = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
-    assert (r.returncode, "UNRECOGNIZED" in r.stderr) == (0, False), r.stderr[-2000:]
+    assert r.returncode == 0, r.stderr[-2000:]
+    unresolved = set(re.findall(r"UNRECOGNIZED:\s+'(.*)'", r.stderr))
+    assert unresolved <= UNRESOLVED_LEFTOVERS, sorted(unresolved - UNRESOLVED_LEFTOVERS)
 
 
 @pytest.mark.parametrize("name", ["QCustomPlot", "QCPAxisRect", "QCPAxis", "QCPGraph", "QCP"])
