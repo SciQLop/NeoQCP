@@ -52,10 +52,11 @@ A fill between two lines, coloured by which is on top:
 offer the buffer protocol. Only numbers are accepted: strings, bytes, booleans, `datetime64` and complex values raise
 `TypeError`, a wrong shape raises `ValueError`.
 
-- A 1-D native `float64` array is read in place. The graph keeps the array alive for as long as the plot's data
-  source needs it, so you may drop your reference.
-- Other number types (`float32`, integers) and anything that is not a plain contiguous column are converted to
-  `float64` once: lists, strided arrays, big-endian arrays, and 2-D arrays that are not C order.
+- A C-contiguous, native-endian 1-D array of `float64`, `float32`, `int8` to `int64` or `uint8` to `uint64` is read in
+  place, and so is a 2-D grid of those types. The graph keeps the array alive for as long as the plot's data source
+  needs it, so you may drop your reference.
+- Anything else is converted to `float64` once: lists, strided arrays, big-endian arrays, other formats, and 2-D
+  grids that are not C order.
 
 ### Appending
 
@@ -91,7 +92,8 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
 - Under `-W error` or such a filter, the error is raised in the caller. When the mistake happens where there is no
   Python frame to raise into (a call from C++ with no Python code running), it goes to `sys.unraisablehook`
   instead, and the program goes on.
-- Calls from a thread other than the GUI thread are refused as misuse for replot, the data setters and the shortcuts.
+- Calls from a thread other than the GUI thread are refused as misuse for `replot`, the shortcuts and `QCPGraph`'s
+  `setData` and `addData`.
   Use a Qt signal to hand the work to the GUI thread.
 - A part that was removed, or whose plot was deleted, raises `RuntimeError` when you use it. Hold the plot, not only
   its parts, when you need them later.

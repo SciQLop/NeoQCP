@@ -489,7 +489,7 @@ Step 1's reviews deferred these. None breaks a user today.
 
 **Tests**
 - No test checks that `QCPAxisRect`/`QCPAxis`/`QCPGraph`/`QCP` are exported, or that a saved PNG is not blank. **Done** (test_import.py `test_public_names_are_exported`, `test_saved_png_is_not_blank`).
-- The garbage-cycle test can only fail by crashing; the refused-range test does not assert the warning text. **Unclear**: no change found for either test (test_lifetime.py still has the cycle test; the refused-range test was not rechecked, nothing in the step 2 log names it).
+- The garbage-cycle test can only fail by crashing; the refused-range test does not assert the warning text. The refused-range text is **Done** (a438ac43; test_lifetime.py asserts it with `match=`). **Unclear** for the garbage-cycle test: it still can only fail by crashing.
 - The `parentPlot` cycle and `findChildren` guard tests did not fail before their fixes. **Unclear**: no step 2 commit touches them.
 
 ## Step 2: surface

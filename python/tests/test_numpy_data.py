@@ -29,6 +29,16 @@ def test_float64_is_not_copied(qapp):
     assert sys.getrefcount(values) == rc + 1               # the guard holds it
 
 
+@pytest.mark.parametrize("dtype", ["float32", "int8", "int32", "int64", "uint8", "uint64"])
+def test_contiguous_native_number_types_are_not_copied(qapp, dtype):
+    keys = np.arange(1000.0)
+    values = np.arange(1000).astype(dtype)
+    rc = sys.getrefcount(values)
+    plot = NeoQCP.QCustomPlot()
+    plot.axisRect().line(keys, values)
+    assert sys.getrefcount(values) == rc + 1               # the guard holds it: a view, not a copy
+
+
 @pytest.mark.parametrize("dtype", ["float32", "int64", "int32", "uint8"])
 def test_other_numeric_dtypes_plot_their_values(qapp, dtype):
     values = np.arange(50).astype(dtype)
