@@ -150,6 +150,31 @@ void installPartConverter(const char *name, PyTypeObject *type)
     Shiboken::Conversions::setCppPointerToPythonFunction(converter, &partPointerToPython<Part>);
 }
 
+// A handle parameter takes the part itself too. The part's own Python object converts to a handle of that
+// part, which holds the part for the call only (the plot keeps it alive). Installed once per handle type.
+template <typename Part>
+void partToHandle(PyObject *object, void *handle)
+{
+    Part *part = nullptr;
+    Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<Part>(), object, &part);
+    *static_cast<QCPHandle<Part> *>(handle) = QCPHandle<Part>(part);
+}
+
+template <typename Part>
+decltype(&partToHandle<Part>) partIsHandleSource(PyObject *object)
+{
+    return Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<Part>(), object)
+        ? &partToHandle<Part>
+        : nullptr;
+}
+
+template <typename Part>
+void installHandleConverter()
+{
+    Shiboken::Conversions::addPythonToCppValueConversion(Shiboken::SbkType<QCPHandle<Part>>(), &partToHandle<Part>,
+                                                         &partIsHandleSource<Part>);
+}
+
 // An element whose wrapper still owns it was made in Python and no layout has taken it yet. Ownership
 // decides, not the plot: a plotless layout takes an element too, and then the element is C++'s.
 inline bool isPythonMade(const QCPLayoutElement *element, PyObject *wrapper)

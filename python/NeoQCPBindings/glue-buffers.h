@@ -720,6 +720,24 @@ inline bool optionalNumber(PyObject* object, std::optional<double>& number)
     return true;
 }
 
+// The pen a call names. None or nothing is no pen (the item's own). Anything else a QPen converts from is a
+// pen: a QPen, a Qt.PenStyle or a QColor. False with the error set when it is none of those. A pointer
+// conversion would take only a QPen, so the pen arrives as the object and converts here.
+inline bool penArgument(PyObject* object, std::optional<QPen>& pen)
+{
+    pen.reset();
+    if (!isGiven(object))
+        return true;
+    if (!Shiboken::Conversions::isPythonToCppValueConvertible(Shiboken::SbkType<QPen>(), object)) {
+        PyErr_SetString(PyExc_TypeError, "pen must be a QPen, a Qt.PenStyle or a QColor");
+        return false;
+    }
+    QPen converted;
+    Shiboken::Conversions::pythonToCppCopy(Shiboken::SbkType<QPen>(), object, &converted);
+    pen = converted;
+    return true;
+}
+
 // The value a keyword pointer names, or nullopt (the item's own default) when it is null.
 template <typename T>
 std::optional<T> optionalOf(const T* value)
@@ -733,13 +751,12 @@ inline QCPHandle<QCPAxis> axisHandle(QCPAxis* axis)
 }
 
 // The options of a line call: a pen, a width (None keeps the pen's own), a name, a marker style and the axes.
-inline bool lineOptionsFrom(QCPLineOptions& options, QPen* pen, PyObject* width, const QString& name,
+inline bool lineOptionsFrom(QCPLineOptions& options, PyObject* pen, PyObject* width, const QString& name,
                             QCPScatterStyle* scatterStyle, QCPAxis* keyAxis, QCPAxis* valueAxis)
 {
     std::optional<double> number;
-    if (!optionalNumber(width, number))
+    if (!optionalNumber(width, number) || !penArgument(pen, options.pen))
         return false;
-    options.pen = optionalOf(pen);
     if (number)
         options.width = QCP::PixelLength { *number };
     options.name = name;
@@ -751,14 +768,17 @@ inline bool lineOptionsFrom(QCPLineOptions& options, QPen* pen, PyObject* width,
 }
 
 // The options of a shape call: its outline pen and its fill brush, each kept at the item's own when null.
-inline QCPShapeOptions shapeOptionsFrom(QPen* pen, QBrush* brush)
+// False with the error set when the pen is not a pen.
+inline bool shapeOptionsFrom(QCPShapeOptions& options, PyObject* pen, QBrush* brush)
 {
-    QCPShapeOptions options;
-    if (pen)
-        options.pen = *pen;
+    std::optional<QPen> outline;
+    if (!penArgument(pen, outline))
+        return false;
+    if (outline)
+        options.pen = *outline;
     if (brush)
         options.brush = *brush;
-    return options;
+    return true;
 }
 
 #endif
