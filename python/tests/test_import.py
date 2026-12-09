@@ -120,3 +120,43 @@ def test_package_path_to_the_bindings_is_the_same_module():
     )
     r = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
     assert (r.returncode, r.stdout.strip()) == (0, "ok"), r.stderr[-2000:]
+
+
+HOOK_PROBE = (
+    "import sys, warnings\n"
+    "{setup}"
+    "with warnings.catch_warnings(record=True) as caught:\n"
+    "    warnings.simplefilter('always')\n"
+    "    import NeoQCP\n"
+    "{report}"
+)
+
+
+def run_probe(setup, report):
+    script = HOOK_PROBE.format(setup=setup, report=report)
+    r = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-2000:]
+    return r.stdout
+
+
+def test_a_missing_pyside_hook_warns_once_and_names_it():
+    setup = "import PySide6.QtWidgets\nsys.modules['shibokensupport.signature.mapping'] = None\n"
+    report = "    print([str(w.message) for w in caught if w.category is RuntimeWarning])\n"
+    out = run_probe(setup, report)
+    messages = eval(out)
+    assert len(messages) == 1 and "shibokensupport.signature.mapping" in messages[0], out
+
+
+def test_a_clashing_bare_name_is_left_alone_and_warned():
+    setup = (
+        "import PySide6.QtWidgets\n"
+        "from shibokensupport.signature import mapping\n"
+        "mapping.type_map['QCPRange'] = 'someone else'\n"
+    )
+    report = (
+        "    print([str(w.message) for w in caught if w.category is RuntimeWarning])\n"
+        "    print(mapping.type_map['QCPRange'], mapping.type_map['QCPAxis'] is NeoQCP.QCPAxis)\n"
+    )
+    out = run_probe(setup, report)
+    assert "QCPRange" in out.splitlines()[0], out
+    assert out.splitlines()[1] == "someone else True", out

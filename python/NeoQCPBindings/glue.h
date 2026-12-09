@@ -287,6 +287,27 @@ inline std::optional<QList<QCPHandle<QCPAxis>>> axisHandlesOf(PyObject *object)
     return handlesOf<QCPAxis>(object, "axes must be a sequence of QCPAxis");
 }
 
+// Calls \a set with the axis handles of one or two Python sequences. False with the error set when one is no
+// sequence of axes; \a set is not called then.
+template <typename Set>
+bool applyAxisLists(Set set, PyObject *axes)
+{
+    const auto handles = axisHandlesOf(axes);
+    if (handles)
+        set(*handles);
+    return handles.has_value();
+}
+
+template <typename Set>
+bool applyAxisLists(Set set, PyObject *horizontal, PyObject *vertical)
+{
+    const auto horizontals = axisHandlesOf(horizontal);
+    const auto verticals = horizontals ? axisHandlesOf(vertical) : std::nullopt;
+    if (verticals)
+        set(*horizontals, *verticals);
+    return verticals.has_value();
+}
+
 // The typesystem spells these defaults as literals (QCPScale.log, QCPScale.symlog): the C++ spelling names a
 // static member the signature parser cannot evaluate. This keeps the two apart from drifting.
 static_assert(QCPScale::kDefaultBase == 10.0 && QCPScale::kDefaultThreshold == 2.0

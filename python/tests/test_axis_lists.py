@@ -110,3 +110,15 @@ def test_zoom_with_a_deleted_axis_is_refused_with_a_warning(rect):
 
 def test_zoom_by_rect_alone_still_works(rect):
     rect.zoom(QRectF(10, 10, 50, 50))
+
+
+@pytest.mark.parametrize("kind", SETTERS)
+def test_mixed_forms_with_none_name_one_orientation(rect, kind):
+    setter, getter = (getattr(rect, name) for name in SETTERS[kind])
+    x, y = rect.axis(NeoQCP.QCPAxis.atBottom), rect.axis(NeoQCP.QCPAxis.atLeft)
+    setter(None, y)
+    assert (getter(H), getter(V)) == ([], [y])
+    setter(x, None)
+    assert (getter(H), getter(V)) == ([x], [])
+    setter(None, None)
+    assert (getter(H), getter(V)) == ([], [])

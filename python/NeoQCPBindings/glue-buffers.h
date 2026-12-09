@@ -667,6 +667,17 @@ bool copyValueFromPython(const char* typeName, PyObject* object, Value& value)
     return false;
 }
 
+// The capabilities a constructor call names: None or nothing is \a fallback (the C++ default), a QCP.Capability or an
+// OR of them is itself. False with the error set when it is anything else.
+inline bool capabilitiesArgument(PyObject* object, QCP::Capabilities fallback, QCP::Capabilities& capabilities)
+{
+    if (!object || object == Py_None) {
+        capabilities = fallback;
+        return true;
+    }
+    return copyValueFromPython("QCP::Capabilities", object, capabilities);
+}
+
 // The position a Python object names: any of the seven QCP.Position forms. Another object is a TypeError, and
 // false is returned.
 inline bool positionFromPython(PyObject* object, QCP::Position& position)

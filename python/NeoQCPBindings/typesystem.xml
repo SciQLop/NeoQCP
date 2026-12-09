@@ -1110,10 +1110,19 @@
     </object-type>
     <object-type name="QCPPlottable" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
-        <!-- `required` is the capability set a subclass declares, not a keyword for the user. Its default is a
-             flag-OR the signature parser cannot evaluate, so the argument is hidden and the C++ default applies. -->
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <!-- `required` is the capability set a subclass declares. Its C++ default is a flag-OR the signature parser
+             cannot evaluate, so it is an object here: None (the default) means the C++ default. -->
         <modify-function signature="QCPPlottable(QCP::Capabilities)">
-            <modify-argument index="1"><remove-argument/></modify-argument>
+            <modify-argument index="1">
+                <replace-type modified-type="PyObject"/>
+                <replace-default-expression with="None"/>
+                <conversion-rule class="native">
+                    QCP::Capabilities %out;
+                    if (!capabilitiesArgument(%PYARG_1, QCP::capRectangular | QCP::capStraightKey, %out))
+                        return -1;
+                </conversion-rule>
+            </modify-argument>
         </modify-function>
         <modify-function signature="addToLegend(const QCPHandle&lt;QCPLegend&gt;&amp;)" remove="all"/>
         <add-function signature="addToLegend(QCPLegend*@legend@)" return-type="void">
@@ -1138,8 +1147,18 @@
          re-declared as pure in the headers (meaning-neutral) so the removal matches and
          shiboken emits a stub implementation in the wrapper, keeping it concrete. -->
     <object-type name="QCPColorMapped" parent-management="yes" force-abstract="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
         <modify-function signature="QCPColorMapped(bool,QCP::Capabilities)">
-            <modify-argument index="2"><remove-argument/></modify-argument>
+            <modify-argument index="2">
+                <replace-type modified-type="PyObject"/>
+                <replace-default-expression with="None"/>
+                <conversion-rule class="native">
+                    QCP::Capabilities %out;
+                    if (!capabilitiesArgument(%PYARG_2, QCP::capRectangular | QCP::capStraightKey | QCP::capColourScale, %out))
+                        return -1;
+                </conversion-rule>
+            </modify-argument>
         </modify-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
         <!-- setColorScale takes a handle, and a handle's signature type does not resolve in Python. It takes the
@@ -1264,8 +1283,18 @@
         </add-function>
     </object-type>
     <object-type name="QCPLine" parent-management="yes" force-abstract="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
         <modify-function signature="QCPLine(QCP::Capabilities)">
-            <modify-argument index="1"><remove-argument/></modify-argument>
+            <modify-argument index="1">
+                <replace-type modified-type="PyObject"/>
+                <replace-default-expression with="None"/>
+                <conversion-rule class="native">
+                    QCP::Capabilities %out;
+                    if (!capabilitiesArgument(%PYARG_1, QCP::capRectangular | QCP::capStraightKey | QCP::capColourScale, %out))
+                        return -1;
+                </conversion-rule>
+            </modify-argument>
         </modify-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
         <enum-type name="LineStyle" python-type="IntEnum"/>
@@ -1525,44 +1554,32 @@
         <modify-function signature="refuseRangeAxes(const QList&lt;QCPHandle&lt;QCPAxis&gt;&gt;&amp;)" remove="all"/>
         <add-function signature="setRangeDragAxes(PyObject@axes@)" return-type="void">
             <inject-code class="target" position="beginning">
-                const auto axes = axisHandlesOf(%1);
-                if (!axes)
+                if (!applyAxisLists([&amp;](const auto&amp; axes) { %CPPSELF->setRangeDragAxes(axes); }, %1))
                     return nullptr;
-                %CPPSELF->setRangeDragAxes(*axes);
             </inject-code>
         </add-function>
         <add-function signature="setRangeDragAxes(PyObject@horizontal@, PyObject@vertical@)" return-type="void">
             <inject-code class="target" position="beginning">
-                const auto horizontal = axisHandlesOf(%1);
-                const auto vertical = horizontal ? axisHandlesOf(%2) : std::nullopt;
-                if (!vertical)
+                if (!applyAxisLists([&amp;](const auto&amp; horizontal, const auto&amp; vertical) { %CPPSELF->setRangeDragAxes(horizontal, vertical); }, %1, %2))
                     return nullptr;
-                %CPPSELF->setRangeDragAxes(*horizontal, *vertical);
             </inject-code>
         </add-function>
         <add-function signature="setRangeZoomAxes(PyObject@axes@)" return-type="void">
             <inject-code class="target" position="beginning">
-                const auto axes = axisHandlesOf(%1);
-                if (!axes)
+                if (!applyAxisLists([&amp;](const auto&amp; axes) { %CPPSELF->setRangeZoomAxes(axes); }, %1))
                     return nullptr;
-                %CPPSELF->setRangeZoomAxes(*axes);
             </inject-code>
         </add-function>
         <add-function signature="setRangeZoomAxes(PyObject@horizontal@, PyObject@vertical@)" return-type="void">
             <inject-code class="target" position="beginning">
-                const auto horizontal = axisHandlesOf(%1);
-                const auto vertical = horizontal ? axisHandlesOf(%2) : std::nullopt;
-                if (!vertical)
+                if (!applyAxisLists([&amp;](const auto&amp; horizontal, const auto&amp; vertical) { %CPPSELF->setRangeZoomAxes(horizontal, vertical); }, %1, %2))
                     return nullptr;
-                %CPPSELF->setRangeZoomAxes(*horizontal, *vertical);
             </inject-code>
         </add-function>
         <add-function signature="zoom(QRectF@pixelRect@, PyObject@affectedAxes@)" return-type="void">
             <inject-code class="target" position="beginning">
-                const auto axes = axisHandlesOf(%2);
-                if (!axes)
+                if (!applyAxisLists([&amp;](const auto&amp; axes) { %CPPSELF->zoom(%1, axes); }, %2))
                     return nullptr;
-                %CPPSELF->zoom(%1, *axes);
             </inject-code>
         </add-function>
         <modify-function signature="xAxis()const" remove="all"/>

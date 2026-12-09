@@ -2,6 +2,7 @@ import atexit
 import contextlib
 import importlib.util
 import sys
+import warnings
 
 import PySide6.QtGui
 import PySide6.QtWidgets
@@ -58,16 +59,24 @@ def _register_signature_types(bindings):
     ("range:QCPRange"). PySide's signature parser resolves a bare name only when its own init_* function
     registered it, so every such name of ours is reported UNRECOGNIZED and the signature loses the type. The
     parser checks its type_map first, so the names go there. type_map is private to PySide (pinned 6.12.0):
-    when it moves the registration is skipped and test_import.py fails, naming this function.
+    when it moves the registration is skipped with a RuntimeWarning, and test_import.py fails. A name another
+    extension already put in type_map is left alone and named in a warning.
     QCPDataSelection is an opaque type with no Python class: it prints as object."""
     try:
         from shibokensupport.signature.mapping import type_map
-    except (ImportError, AttributeError):
+    except (ImportError, AttributeError) as error:
+        warnings.warn(f"NeoQCP could not register its types with PySide's signature parser "
+                      f"(shibokensupport.signature.mapping.type_map: {error}); help() shows bare type names",
+                      RuntimeWarning, stacklevel=3)
         return
-    classes = {name: item for name, item in vars(bindings).items() if name.startswith("QCP") and isinstance(item, type)}
-    type_map.update(classes)
-    type_map["QCP.PixelLength"] = bindings.QCP.PixelLength
-    type_map["QCPDataSelection"] = object
+    ours = {name: item for name, item in vars(bindings).items() if name.startswith("QCP") and isinstance(item, type)}
+    ours["QCP.PixelLength"] = bindings.QCP.PixelLength
+    ours["QCPDataSelection"] = object
+    taken = [name for name, item in ours.items() if type_map.get(name, item) is not item]
+    if taken:
+        warnings.warn(f"NeoQCP left these names alone in PySide's signature type_map, they map to something "
+                      f"else already: {sorted(taken)}", RuntimeWarning, stacklevel=3)
+    type_map.update({name: item for name, item in ours.items() if name not in taken})
 
 
 with _no_pyside_features_while_importing():

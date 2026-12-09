@@ -89,19 +89,24 @@ Signature residue after the minors pass: none. The count of the real output befo
   resolves) and the bare names that PySide's own `init_PySide6_*` functions register, nothing of a third-party
   module. Fixed by registering the bare names in `shibokensupport.signature.mapping.type_map`, which the parser
   checks first, at the end of the package import (`_register_signature_types`, python/NeoQCP/__init__.py).
-  QCPDataSelection has no Python class (opaque primitive): it maps to `object`.
+  QCPDataSelection has no Python class (opaque primitive): it maps to `object`. A missing hook is one
+  RuntimeWarning naming it; a bare name another extension already registered is left alone and named in a warning.
   Ruling: adopted. It works from a fresh interpreter before any signature access (test_import.py runs one). It
   touches a private PySide module (pinned 6.12.0): the registration is skipped if the module or table moves, and
   `test_property_types_are_registered_with_pyside_signature_parser` and the leftovers check fail loudly then.
   Not run on a debug build of PySide: only the release wheel is available on the build machine.
 - Default expressions with `|`. The three constructors of QCPPlottable, QCPLine and QCPColorMapped took
   `required` (the capability set a subclass declares), default `QCP::capRectangular | QCP::capStraightKey ...`.
-  The argument is now removed with `<remove-argument/>`: the C++ default applies and Python never sees it.
+  The argument stays, typed as an object: `None` (the default) or nothing means the C++ default, a
+  `QCP.Capability` or an OR of them is passed on, anything else is a TypeError (`capabilitiesArgument`,
+  glue-buffers.h, through a conversion rule). Python subclasses can still pass `required`
+  (test_subclass_capabilities.py).
   `QCPAlignmentGroup.create` has two overloads (members, and members with sides) instead of a default of
   `QCP::MarginSides(QCP::msLeft | QCP::msRight)`.
 - `QPen(Qt.NoPen)`, the `QCPTextStyle` constructor default. The `pen` argument is an object now, `None` (the
   default) keeps no pen, any pen, `Qt.PenStyle` or colour sets it, as the pen keywords elsewhere do. The copy
-  constructor is typed `QCPTextStyle`, so it is not shadowed by the object `pen`.
+  constructor is typed `QCPTextStyle`, so it is not shadowed by the object `pen`. This accepts what the old
+  object-typed copy accepted (only a `QCPTextStyle` converts); `copyValueFromPython` has other users, so it stays.
 - Defaults pinned: `QCPScale.log/symlog` literals (10.0, 2.0, 1.0) are `static_assert`ed against
   `QCPScale::kDefault*` in glue.h, and a test checks the factories' defaults.
 
