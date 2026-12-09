@@ -26,10 +26,17 @@ def test_required_is_kept_by_a_subclass(qapp, name):
     assert sub.requiredCapabilities() == QCP.Capability.capRectangular
 
 
+# An OR that differs from the class's own default, so ignoring the argument cannot pass.
+NON_DEFAULT_OR = {
+    "QCPPlottable": QCP.capRectangular | QCP.capColourScale,
+    "QCPLine": QCP.capRectangular | QCP.capStraightKey,
+    "QCPColorMapped": QCP.capRectangular | QCP.capStraightKey,
+}
+
+
 @pytest.mark.parametrize("name", BASES)
 def test_required_may_be_an_or_of_capabilities(qapp, name):
-    both = QCP.capRectangular | QCP.capStraightKey
-    assert make(BASES[name], required=both).requiredCapabilities() == both
+    assert make(BASES[name], required=NON_DEFAULT_OR[name]).requiredCapabilities() == NON_DEFAULT_OR[name]
 
 
 @pytest.mark.parametrize("name", BASES)
