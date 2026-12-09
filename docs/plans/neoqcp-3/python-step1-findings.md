@@ -457,40 +457,40 @@ Step 1's reviews deferred these. None breaks a user today.
 
 **Surface to decide**
 - Protected members are bound: `*Raw` getters (`keyAxisRaw`, `plottablesRaw`, `axisRectsRaw`, ...) return parts
-  without the owner link, and protected data members show as attributes (`QCPAxis.mTicks`). Remove them.
+  without the owner link, and protected data members show as attributes (`QCPAxis.mTicks`). Remove them. **Done** (beed3c95, Step 2: surface).
 - Public part constructors are bound (`QCPAxisRect(plot)`, `QCPLayer(plot, name)`, `QCPAxis(rect, type)`,
   `QCPGraph()`): a Python-built part is owned by Python, outside the plot's `add<T>` flow. Remove them or route
-  them to the plot's factory.
-- `QCPHandle<QCPAxis|QCPGraph|QCPLayer|QCustomPlot>` are bound, but no bound function returns one.
+  them to the plot's factory. **Done** (beed3c95): constructors removed.
+- `QCPHandle<QCPAxis|QCPGraph|QCPLayer|QCustomPlot>` are bound, but no bound function returns one. **Done** (beed3c95: the `QCPGraph` and `QCustomPlot` instantiations are dropped; the `QCPAxis` and `QCPLayer` ones stay, `setScaleRatio` and `setLayer` take them).
 - `legendComponents` was dropped undiagnosed (needs `QList<int>`); `drawnDataRange` keeps `QCPDrawable` from
-  binding; the functions dropped with the base handle instantiations are not listed.
-- `QCPGraph(selection=...)` still names `QCPDataSelection` in its signature and raises `NameError`.
-- `true_property` maps some `Q_PROPERTY` WRITEs to private `*Raw` setters (`layer.h:329`).
+  binding; the functions dropped with the base handle instantiations are not listed. **Done** for `legendComponents` (bound, Step 2: surface). **Unclear** for the rest: `drawnDataRange` is still removed (typesystem.xml) and the dropped-function list was never written.
+- `QCPGraph(selection=...)` still names `QCPDataSelection` in its signature and raises `NameError`. **Done** (beed3c95: the constructor is removed).
+- `true_property` maps some `Q_PROPERTY` WRITEs to private `*Raw` setters (`layer.h:329`). **Done** (beed3c95, decided: `setLayerRaw` stays, nothing to point it at; outcomes pinned in test_surface.py; `setColorScaleRaw` removed in Task 9).
 
 **Data path and misuse**
-- `line()` copies per element and accepts `bytes` as numbers: replace with the numpy path.
+- `line()` copies per element and accepts `bytes` as numbers: replace with the numpy path. **Done** (65b946b0, 3ea2b025: numpy columns read in place, bytes refused).
 - Calls from a worker thread, and how misuse reaches Python: dev builds (`debugoptimized`, no `QT_NO_DEBUG`) abort
-  on misuse; the wheel warns.
+  on misuse; the wheel warns. **Done** (6078c2a9, b4bedee1: `MisuseWarning`, wrong-thread calls refused).
 
 **Glue**
-- The destroyed hook looks up only the first wrapper at an address (`retrieveWrapper`).
-- It sets a dynamic property `neoqcpWatched`, visible in `dynamicPropertyNames()`.
+- The destroyed hook looks up only the first wrapper at an address (`retrieveWrapper`). **Done** (Step 2, Task 3: shiboken keeps one wrapper per address, so there is no second one to find; hook rewritten in 9082b9b6).
+- It sets a dynamic property `neoqcpWatched`, visible in `dynamicPropertyNames()`. **Done** (9082b9b6: a set in glue.h).
 - `__init__.py` aliases `sys.modules["NeoQCPBindings"]`; SciQLopPlots does the same. Check whether shiboken's
-  signature lookups need it, and fix the comment's reason.
+  signature lookups need it, and fix the comment's reason. **Done** (Step 2, Task 3: checked, signature lookup is unchanged without it; the alias stays and its comment names the real reason: `from NeoQCP.NeoQCPBindings import X` reuses the loaded module).
 
 **Build and CI**
 - The generator does not rerun when NeoQCP headers change (`NeoQCPBindings/meson.build` `depend_files` lists only
-  `bindings.h` and `glue.h`): dev builds go stale.
-- `shiboken-gen.py` finds its flags in `intro-targets.json` by target-name prefix (fragile).
-- Linux wheel tests run with aqt's Qt on `LD_LIBRARY_PATH`, not PySide6's Qt.
-- macOS deployment target 12.0; PySide6 6.12 needs 13 or later, as SciQLopPlots uses (13.3).
-- On macOS the allocator sometimes never reuses a freed rect's address; the address-reuse test then skips.
-- `shiboken-helper.py` has unused imports.
+  `bindings.h` and `glue.h`): dev builds go stale. **Done** (e24a9931, 3e831ff5: the generator depends on the NeoQCP headers and every glue header).
+- `shiboken-gen.py` finds its flags in `intro-targets.json` by target-name prefix (fragile). **Done** (e24a9931: exact target lookup; d9fa50cb on Windows).
+- Linux wheel tests run with aqt's Qt on `LD_LIBRARY_PATH`, not PySide6's Qt. **Done** (e24a9931: `test-environment` empties `LD_LIBRARY_PATH` on Linux).
+- macOS deployment target 12.0; PySide6 6.12 needs 13 or later, as SciQLopPlots uses (13.3). **Done** (e24a9931: 13.3 in `pyproject.toml`).
+- On macOS the allocator sometimes never reuses a freed rect's address; the address-reuse test then skips. **Not an action**: the skip is the intended behaviour and is still in test_lifetime.py.
+- `shiboken-helper.py` has unused imports. **Done** (every import of the file is used today; checked with pyflakes).
 
 **Tests**
-- No test checks that `QCPAxisRect`/`QCPAxis`/`QCPGraph`/`QCP` are exported, or that a saved PNG is not blank.
-- The garbage-cycle test can only fail by crashing; the refused-range test does not assert the warning text.
-- The `parentPlot` cycle and `findChildren` guard tests did not fail before their fixes.
+- No test checks that `QCPAxisRect`/`QCPAxis`/`QCPGraph`/`QCP` are exported, or that a saved PNG is not blank. **Done** (test_import.py `test_public_names_are_exported`, `test_saved_png_is_not_blank`).
+- The garbage-cycle test can only fail by crashing; the refused-range test does not assert the warning text. **Unclear**: no change found for either test (test_lifetime.py still has the cycle test; the refused-range test was not rechecked, nothing in the step 2 log names it).
+- The `parentPlot` cycle and `findChildren` guard tests did not fail before their fixes. **Unclear**: no step 2 commit touches them.
 
 ## Step 2: surface
 

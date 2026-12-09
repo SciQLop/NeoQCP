@@ -31,6 +31,7 @@ The <a href="api/index.html">API reference</a> documents every class.
 :caption: User guide
 
 getting-started
+python
 gallery
 concepts
 graphs

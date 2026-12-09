@@ -26,6 +26,16 @@ already keeps sorted (key, value) points, per-point selection and the legend row
 legend icon. `QCPBars` would bring a width, stacking, bar groups and a bar-rectangle hit test that a lollipop has to
 undo; `QCPGraph` brings a resampled multi-column line pipeline that a `draw()` override would bypass.
 
+## Python twins
+
+`shared-x`, `symlog`, `spectrogram`, `fill-between`, `inset-zoom` and `annotations` have a Python twin that runs
+(`<target>/<name>.py`, `python <file> [--png out.png]`). `python/tests/test_pictures.py` renders each twin and its C++
+program and compares the two pictures with the tolerance of `tests/auto/reference-image.h`. The `Python twins and
+pictures` job of `.github/workflows/python-wheels.yml` runs that comparison, and the wheel build runs the twins' other
+tests. `callout`, `peak-fit`, `lollipop`, `brick-breaker` and `asteroids` subclass `QCPItem` or a plottable and
+override `draw()`: their twins wait for Python overrides of C++ virtuals (step 4), and their Python folders stay
+sketches that do not run. `docs/python.md` shows two of the twins.
+
 ## Line counts against matplotlib
 
 Code lines: blank and comment-only lines left out, `#include` / `import` lines and the C++ `main` frame kept. The
