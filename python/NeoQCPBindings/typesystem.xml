@@ -163,6 +163,16 @@
     <rejection class="QCPColorMap" field-name="mLegendIcon"/>
     <rejection class="QCPColorMap" field-name="mMapImageInvalidated"/>
     <rejection class="QCPColorMap" field-name="mImageBuildCount"/>
+    <rejection class="QCPColorMapData" field-name="mKeySize"/>
+    <rejection class="QCPColorMapData" field-name="mValueSize"/>
+    <rejection class="QCPColorMapData" field-name="mKeyRange"/>
+    <rejection class="QCPColorMapData" field-name="mValueRange"/>
+    <rejection class="QCPColorMapData" field-name="mIsEmpty"/>
+    <rejection class="QCPColorMapData" field-name="mData"/>
+    <rejection class="QCPColorMapData" field-name="mAlpha"/>
+    <rejection class="QCPColorMapData" field-name="mDataBounds"/>
+    <rejection class="QCPColorMapData" field-name="mDataModified"/>
+    <rejection class="QCPColorMapData" field-name="mOwner"/>
     <rejection class="QCPColorMapped" field-name="mDataRange"/>
     <rejection class="QCPColorMapped" field-name="mDataRangeChosen"/>
     <rejection class="QCPColorMapped" field-name="mDataScale"/>
@@ -1188,24 +1198,43 @@
             </inject-code>
         </add-function>
     </object-type>
-    <!-- The classic colour map: a regular grid of cells, the only map with setInterpolate. QCPAxisRect.classicColorMap()
-         makes it. The cell store (QCPColorMapData) and its constructors are not bound: the data comes from arrays. -->
+    <!-- The classic colour map: a regular grid of cells, the only map with setInterpolate. QCustomPlot.addColorMap() and
+         QCPAxisRect.addColorMap() make it (add<QCPColorMap>()); its cells are set through data(), as in C++. -->
     <object-type name="QCPColorMap" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
-        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
         <modify-function signature="QCPColorMap()" remove="all"/>
         <modify-function signature="QCPColorMap(std::unique_ptr&lt;QCPColorMapData&gt;)" remove="all"/>
         <modify-function signature="QCPColorMap(const QCPColorMapData&amp;)" remove="all"/>
         <modify-function signature="setData(std::unique_ptr&lt;QCPColorMapData&gt;)" remove="all"/>
         <modify-function signature="setData(const QCPColorMapData&amp;)" remove="all"/>
         <modify-function signature="data()const" remove="all"/>
-        <add-function signature="setData(PyObject@x@, PyObject@y@, PyObject@z@)" return-type="void">
+        <!-- data() is the map's cell store: it stays valid as long as the map. -->
+        <add-function signature="data()" return-type="QCPColorMapData*">
+            <inject-code class="target" position="beginning">%PYARG_0 = colorMapDataToPython(%CPPSELF, self);</inject-code>
+        </add-function>
+    </object-type>
+    <!-- The cells of a classic colour map, reached with QCPColorMap.data(). The map makes and owns it, so it has no
+         constructor here; the raw pointer and the out-parameter forms are replaced below. -->
+    <object-type name="QCPColorMapData" copyable="no">
+        <modify-function signature="QCPColorMapData(int,int,const QCPRange&amp;,const QCPRange&amp;)" remove="all"/>
+        <modify-function signature="rawData()const" remove="all"/>
+        <modify-function signature="rawData()" remove="all"/>
+        <modify-function signature="coordToCell(double,double,int*,int*)const" remove="all"/>
+        <modify-function signature="cellToCoord(int,int,double*,double*)const" remove="all"/>
+        <modify-function signature="dataChanged()" remove="all"/>
+        <modify-function signature="createAlpha(bool)" remove="all"/>
+        <add-function signature="coordToCell(double@key@, double@value@)const" return-type="PyObject*">
             <inject-code class="target" position="beginning">
-                QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*%CPPSELF, nullptr);
-                auto cells = classicCellsOf(%1, %2, %3);
-                if (!cells)
-                    return nullptr;
-                %CPPSELF->setData(std::move(cells));
+                int keyIndex = 0, valueIndex = 0;
+                %CPPSELF->coordToCell(%1, %2, &amp;keyIndex, &amp;valueIndex);
+                %PYARG_0 = Py_BuildValue("(ii)", keyIndex, valueIndex);
+            </inject-code>
+        </add-function>
+        <add-function signature="cellToCoord(int@keyIndex@, int@valueIndex@)const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                double key = 0.0, value = 0.0;
+                %CPPSELF->cellToCoord(%1, %2, &amp;key, &amp;value);
+                %PYARG_0 = Py_BuildValue("(dd)", key, value);
             </inject-code>
         </add-function>
     </object-type>
@@ -1248,6 +1277,12 @@
             <inject-code class="target" position="beginning">
                 QCPColorScale* scale = %CPPSELF->add&lt;QCPColorScale&gt;(%1, %2).get();
                 %PYARG_0 = createdPartToPython(scale, self);
+            </inject-code>
+        </add-function>
+        <add-function signature="addColorMap()" return-type="QCPColorMap*">
+            <inject-code class="target" position="beginning">
+                QCPColorMap* result = %CPPSELF->add&lt;QCPColorMap&gt;().get();
+                %PYARG_0 = createdPartToPython(result, self);
             </inject-code>
         </add-function>
         <!-- Plottable groups: the plot makes and owns them, one legend row each. -->
@@ -1557,22 +1592,16 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPColorMap2_IDX]), result, self);
             </inject-code>
         </add-function>
-        <!-- classicColorMap(): add<QCPColorMap>() over a regular grid; the keywords are colorMap()'s, plus interpolate. -->
-        <add-function signature="classicColorMap(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@gradient@ = nullptr, QCPScale@dataScale@ = QCPScale::linear(), bool@colorBar@ = true, QCPRange*@dataRange@ = nullptr, QString@name@ = QString(), bool@interpolate@ = true)" return-type="QCPColorMap*">
+        <!-- addColorMap(): add<QCPColorMap>(), the classic map. Its cells are set through data(), as in C++. Both axes or
+             neither, as add<T>(key, value). -->
+        <add-function signature="addColorMap(QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPColorMap*">
             <inject-code class="target" position="beginning">
-                QCPColorMapOptions options;
-                QCPColorGradient gradient(QCPColorGradient::gpViridis);
-                if (isGiven(%4) &amp;&amp; !gradientArgument(%4, gradient))
+                if (bool(%1) != bool(%2)) {
+                    PyErr_SetString(PyExc_ValueError, "give both axes or neither");
                     return nullptr;
-                options.gradient = gradient;
-                options.dataScale = %5;
-                options.colorBar = %6;
-                if (%7)
-                    options.dataRange = *%7;
-                options.name = %8;
-                QCPColorMap* result = classicColorMapInPlace(*%CPPSELF, %1, %2, %3, options, %9);
-                if (!result &amp;&amp; PyErr_Occurred())
-                    return nullptr;
+                }
+                QCPColorMap* result = (%1 ? %CPPSELF->add&lt;QCPColorMap&gt;(QCPHandle&lt;QCPAxis&gt;(%1), QCPHandle&lt;QCPAxis&gt;(%2))
+                                          : %CPPSELF->add&lt;QCPColorMap&gt;()).get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPColorMap_IDX]), result, self);
             </inject-code>
         </add-function>

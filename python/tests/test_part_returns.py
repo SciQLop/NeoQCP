@@ -143,7 +143,8 @@ COVERED = {
     "createAxisRect": (lambda e: e.plot.createAxisRect(), B.QCPAxisRect),
     "line": (lambda e: e.rect.line([0.0, 1.0], [0.0, 1.0]), B.QCPGraph),
     "colorMap": (lambda e: e.rect.colorMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0]), B.QCPColorMap2),
-    "classicColorMap": (lambda e: e.rect.classicColorMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0]), B.QCPColorMap),
+    "addColorMap": (lambda e: e.rect.addColorMap(), B.QCPColorMap),
+    "data": (lambda e: e.rect.addColorMap().data(), B.QCPColorMapData),
     "colorScale": (lambda e: e.rect.colorScale(), B.QCPColorScale),
     "addInset": (lambda e: e.rect.addInset(QRectF(0.5, 0.03, 0.47, 0.47)), B.QCPAxisRect),
     "text": (lambda e: e.rect.text(B.QCP.AxisRatio(0.5, 0.5), "label"), B.QCPItemText),
@@ -321,6 +322,7 @@ TOUCH_ACCESSORS = [
     ((B.QCPItemCurve, B.QCPItemBracket, B.QCPItemPixmap, B.QCPItemZoomIndicator, B.QCPItemRichText), "pen"),
     (B.QCPItemRSpan, "valueRange"), (B.QCPPolarGraph, "dataCount"),
     (B.QCPPlottableGroup, "name"), (B.QCPLaneLayout, "laneNames"), (B.QCPAlignmentGroup, "sides"),
+    (B.QCPColorMapData, "keySize"),
 ]
 
 

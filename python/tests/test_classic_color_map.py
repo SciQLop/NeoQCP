@@ -1,73 +1,124 @@
-"""The classic colour map (QCPColorMap): a regular grid of cells, the only map with setInterpolate. It is made by
-QCPAxisRect.classicColorMap(), the Python form of add<QCPColorMap>(), and takes numpy arrays like colorMap()."""
+"""The classic colour map (QCPColorMap): add<QCPColorMap>() is addColorMap(), and its cells are set through data()
+(QCPColorMapData), exactly as docs/colormaps.md shows it for C++."""
 
-import numpy as np
+import math
+
 import pytest
+import shiboken6
+from PySide6.QtCore import QCoreApplication, QEvent
 
-from NeoQCP import QCPColorMap, QCPColorMapped, QCPColorScale, QCPRange, QCustomPlot
-
-X = np.array([0.0, 1.0, 2.0])
-Y = np.array([0.0, 1.0, 2.0])
-Z = np.array([[0.0, 1.0, 0.0], [1.0, 4.0, 1.0], [0.0, 1.0, 0.0]])
+from NeoQCP import QCPColorGradient, QCPColorMap, QCPColorMapData, QCPColorMapped, QCPColorScale, QCPRange, QCustomPlot
 
 
-def a_plot_with_the_map(**keywords):
+def run_deferred_deletes():
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def the_documented_example(plot):
+    """docs/snippets/colormaps.cpp, [colormaps_classic], line for line."""
+    map = plot.addColorMap()
+    map.data().setSize(200, 150)
+    map.data().setRange(QCPRange(-4, 4), QCPRange(-3, 3))
+    for x_index in range(200):
+        for y_index in range(150):
+            x, y = map.data().cellToCoord(x_index, y_index)
+            map.data().setCell(x_index, y_index, math.sin(2 * x) * math.cos(2 * y) * math.exp(-(x * x + y * y) / 8))
+    plot.axisRect().colorScale().setLabel("amplitude")
+    map.setGradient(QCPColorGradient.gpViridis)
+    map.rescaleDataRange()
+    plot.rescaleAxes()
+    return map
+
+
+def test_the_documented_classic_example_runs_and_draws_its_cells(qapp):
     plot = QCustomPlot()
-    plot.axisRect().xAxis().setRange(0.0, 2.0)
-    plot.axisRect().yAxis().setRange(0.0, 2.0)
-    return plot, plot.axisRect().classicColorMap(X, Y, Z, **keywords)
+    map = the_documented_example(plot)
+    assert isinstance(map, QCPColorMap) and isinstance(map, QCPColorMapped)
+    data = map.data()
+    assert isinstance(data, QCPColorMapData)
+    assert (data.keySize(), data.valueSize()) == (200, 150)
+    assert data.cell(100, 75) == pytest.approx(math.sin(2 * data.cellToCoord(100, 75)[0]) * math.cos(2 * data.cellToCoord(100, 75)[1])
+                                              * math.exp(-sum(c * c for c in data.cellToCoord(100, 75)) / 8))
+    assert map.dataRange().lower < 0.0 < map.dataRange().upper
+    image = plot.toPixmap(300, 200).toImage()
+    assert len({image.pixelColor(x, 100).rgb() for x in range(40, 260, 3)}) > 10
 
 
-def test_the_classic_map_is_a_colour_map_with_the_data_range_of_its_cells(qapp):
-    plot, colour_map = a_plot_with_the_map(name="classic")
-    assert isinstance(colour_map, QCPColorMap)
-    assert isinstance(colour_map, QCPColorMapped)
-    assert colour_map.name() == "classic"
-    assert isinstance(colour_map.namedColorScale(), QCPColorScale)
-    assert (colour_map.dataRange().lower, colour_map.dataRange().upper) == (0.0, 4.0)
+def test_cells_are_placed_where_the_range_puts_them(qapp):
+    data = QCustomPlot().addColorMap().data()
+    data.setSize(3, 2)
+    data.setRange(QCPRange(0.0, 10.0), QCPRange(0.0, 1.0))
+    assert data.cellToCoord(0, 0) == (0.0, 0.0)
+    assert data.cellToCoord(1, 0) == (5.0, 0.0)
+    assert data.cellToCoord(2, 1) == (10.0, 1.0)
+    assert data.coordToCell(5.2, 0.1) == (1, 0)
+    data.setCell(1, 1, 7.0)
+    assert data.cell(1, 1) == 7.0
+    assert data.data(5.0, 1.0) == 7.0
+    data.recalculateDataBounds()
+    assert (data.dataBounds().lower, data.dataBounds().upper) == (0.0, 7.0)
 
 
-def test_a_map_without_a_bar_or_with_a_given_range_follows_the_keywords(qapp):
-    _, colour_map = a_plot_with_the_map(colorBar=False, dataRange=QCPRange(-1.0, 9.0))
-    assert colour_map.namedColorScale() is None
-    assert colour_map.dataRange().upper == 9.0
+def test_the_data_setters_and_alpha_round_trip(qapp):
+    data = QCustomPlot().addColorMap().data()
+    data.setSize(2, 2)
+    data.setKeyRange(QCPRange(1.0, 2.0))
+    data.setValueRange(QCPRange(3.0, 4.0))
+    assert (data.keyRange().lower, data.valueRange().upper) == (1.0, 4.0)
+    data.setData(1.0, 3.0, 5.0)
+    assert data.cell(0, 0) == 5.0
+    data.fill(2.0)
+    assert data.cell(1, 1) == 2.0
+    data.setAlpha(0, 0, 10)
+    assert data.alpha(0, 0) == 10
+    data.clear()
+    assert data.cell(1, 1) == 0.0
 
 
 def test_interpolate_and_tight_boundary_round_trip(qapp):
-    _, colour_map = a_plot_with_the_map()
-    assert colour_map.interpolate() is True
-    colour_map.setInterpolate(False)
-    colour_map.setTightBoundary(True)
-    assert (colour_map.interpolate(), colour_map.tightBoundary()) == (False, True)
-
-
-def test_the_interpolate_keyword_starts_the_map_that_way(qapp):
-    _, colour_map = a_plot_with_the_map(interpolate=False)
-    assert colour_map.interpolate() is False
+    map = QCustomPlot().addColorMap()
+    assert map.interpolate() is True
+    map.setInterpolate(False)
+    map.setTightBoundary(True)
+    assert (map.interpolate(), map.tightBoundary()) == (False, True)
 
 
 def test_interpolation_changes_what_is_drawn(qapp):
-    plot, colour_map = a_plot_with_the_map(colorBar=False)
+    plot = QCustomPlot()
+    plot.axisRect().xAxis().setRange(0.0, 2.0)
+    plot.axisRect().yAxis().setRange(0.0, 2.0)
+    map = plot.addColorMap()
+    map.data().setSize(3, 3)
+    map.data().setRange(QCPRange(0.0, 2.0), QCPRange(0.0, 2.0))
+    map.data().setCell(1, 1, 4.0)
+    map.rescaleDataRange(True)
+    map.setColorScale(None)
     smooth = plot.toPixmap(60, 60).toImage()
-    colour_map.setInterpolate(False)
-    blocky = plot.toPixmap(60, 60).toImage()
-    assert smooth != blocky
+    map.setInterpolate(False)
+    assert plot.toPixmap(60, 60).toImage() != smooth
 
 
-def test_set_data_replaces_the_cells(qapp):
-    _, colour_map = a_plot_with_the_map()
-    colour_map.setData(X, Y, Z * 2.0)
-    colour_map.rescaleDataRange(True)
-    assert colour_map.dataRange().upper == 8.0
+def test_the_rect_creator_takes_both_axes_or_neither(qapp):
+    plot = QCustomPlot()
+    rect = plot.axisRect()
+    assert isinstance(rect.addColorMap(rect.xAxis(), rect.yAxis()), QCPColorMap)
+    with pytest.raises(ValueError, match="both axes"):
+        rect.addColorMap(rect.xAxis())
 
 
-@pytest.mark.parametrize("x, y, z, error", [
-    ([0.0, 1.0, 2.0], [0.0, 1.0], [1.0, 2.0, 3.0], ValueError),
-    ([0.0], [0.0, 1.0], [1.0, 2.0], ValueError),
-    ([], [], [], ValueError),
-    (b"abc", [0.0, 1.0], [1.0] * 6, TypeError),
-])
-def test_a_grid_that_is_no_regular_grid_of_cells_is_refused(qapp, x, y, z, error):
-    with pytest.raises(error):
-        QCustomPlot().axisRect().classicColorMap(x, y, z)
+def test_the_data_cannot_be_made_in_python(qapp):
+    with pytest.raises(TypeError):
+        QCPColorMapData(2, 2, QCPRange(0, 1), QCPRange(0, 1))
 
+
+def test_the_data_goes_with_its_map(qapp):
+    plot = QCustomPlot()
+    map = plot.addColorMap()
+    data = map.data()
+    assert map.data() is data
+    shiboken6.delete(plot)
+    run_deferred_deletes()
+    assert not shiboken6.isValid(map)
+    assert not shiboken6.isValid(data)
+    with pytest.raises(RuntimeError):
+        data.keySize()

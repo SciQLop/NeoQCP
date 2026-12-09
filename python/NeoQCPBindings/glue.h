@@ -110,6 +110,32 @@ PyObject *neoqcpOwnedToPython(PyTypeObject *type, T *object, PyObject *owner)
     return wrapper;
 }
 
+// The cell store of a classic colour map, as its Python object: the map owns the data, so the wrapper keeps the
+// map alive and is invalidated when the map dies. The store is never replaced (setData is not bound), so its
+// address holds for the map's lifetime.
+inline PyObject *colorMapDataToPython(QCPColorMap *map, PyObject *mapWrapper)
+{
+    QCPColorMapData *data = map->data().get();
+    if (!data)
+        Py_RETURN_NONE;
+    PyObject *wrapper = Shiboken::Conversions::pointerToPython(Shiboken::SbkType<QCPColorMapData>(), data);
+    if (!wrapper)
+        return nullptr;
+    Shiboken::Object::keepReference(reinterpret_cast<SbkObject *>(wrapper), "owner", mapWrapper);
+    static std::unordered_set<const void *> watched;
+    if (watched.insert(data).second) {
+        QObject::connect(map, &QObject::destroyed, [data] {
+            watched.erase(data);
+            if (pythonIsGone())
+                return;
+            Shiboken::GilState gil;
+            if (SbkObject *dead = Shiboken::BindingManager::instance().retrieveWrapper(data))
+                invalidateAndUnregister(dead);
+        });
+    }
+    return wrapper;
+}
+
 // The plot a part belongs to, which keeps the part's Python wrapper alive. The plot is the root.
 template <typename Part>
 QCustomPlot *plotOf(Part *part)

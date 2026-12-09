@@ -617,46 +617,6 @@ inline QCPColorMap2* colorMapInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y
     return map.get();
 }
 
-// The cells of a classic colour map from x, y and z: a regular grid from the first to the last x and y (the cells
-// are evenly spaced, as QCPColorMapData keeps them). Nullptr with the error set when z does not fit or there are
-// fewer than two values on an axis.
-inline std::unique_ptr<QCPColorMapData> classicCellsOf(PyObject* x, PyObject* y, PyObject* z)
-{
-    const auto source = neoqcpSource2D(x, y, z);
-    if (!source && PyErr_Occurred())
-        return nullptr;
-    const int nx = source ? source->xSize() : 0;
-    const int ny = source ? source->ySize() : 0;
-    if (nx < 2 || ny < 2) {
-        PyErr_SetString(PyExc_ValueError, "a classic colour map needs at least two x values and two y values");
-        return nullptr;
-    }
-    auto cells = std::make_unique<QCPColorMapData>(nx, ny, QCPRange(source->xAt(0), source->xAt(nx - 1)),
-                                                   QCPRange(source->yAt(0, 0), source->yAt(0, ny - 1)));
-    for (int i = 0; i < nx; ++i) {
-        for (int j = 0; j < ny; ++j)
-            cells->setCell(i, j, source->zAt(i, j));
-    }
-    return cells;
-}
-
-// A new classic colour map on \a rect, styled like colorMapInPlace's. Errors set and nullptr returned.
-inline QCPColorMap* classicColorMapInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyObject* z,
-                                           const QCPColorMapOptions& options, bool interpolate)
-{
-    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(rect, nullptr);
-    auto cells = classicCellsOf(x, y, z);
-    if (!cells)
-        return nullptr;
-    const auto map = rect.add<QCPColorMap>();
-    if (!map)
-        return nullptr;
-    map->setData(std::move(cells));
-    map->setInterpolate(interpolate);
-    styleColorMap(*map, options);
-    return map.get();
-}
-
 // The C++ type name each position form converts under (its shiboken converter).
 inline const char* positionTypeName(const QCP::Data&) { return "QCP::Data"; }
 inline const char* positionTypeName(const QCP::AxisRatio&) { return "QCP::AxisRatio"; }
