@@ -162,3 +162,42 @@ def test_colour_map_takes_a_preset(qapp):
     rect = NeoQCP.QCustomPlot().axisRect()
     x = np.arange(3.0)
     assert rect.colorMap(x, x, np.ones((3, 3)), gradient=NeoQCP.QCPColorGradient.gpInferno) is not None
+
+
+# Error bars: attached to a plottable, the errors are numpy arrays.
+
+
+def test_error_bars_attach_to_a_plottable(qapp):
+    rect = NeoQCP.QCustomPlot().axisRect()
+    graph = graph_on(rect)
+    bars = NeoQCP.QCPErrorBars.attachTo(graph, errorType=NeoQCP.QCPErrorBars.etKeyError)
+    assert isinstance(bars, NeoQCP.QCPErrorBars)
+
+
+def test_error_bars_take_one_or_two_numpy_error_arrays(qapp):
+    rect = NeoQCP.QCustomPlot().axisRect()
+    graph = graph_on(rect)
+    bars = NeoQCP.QCPErrorBars.attachTo(graph, errorType=NeoQCP.QCPErrorBars.etValueError)
+    bars.setData(np.array([0.1, 0.2, 0.3]))
+    bars.setData(np.array([0.1, 0.2, 0.3]), np.array([0.2, 0.2, 0.2]))
+
+
+def test_error_bars_refuse_minus_and_plus_of_different_lengths(qapp):
+    rect = NeoQCP.QCustomPlot().axisRect()
+    bars = NeoQCP.QCPErrorBars.attachTo(graph_on(rect))
+    with pytest.warns(NeoQCP.MisuseWarning):
+        bars.setData(np.array([0.1, 0.2]), np.array([0.1, 0.2, 0.3]))
+
+
+# Bar groups: a plot makes the group and the bars join it.
+
+
+def test_bars_join_a_bars_group(qapp):
+    plot = NeoQCP.QCustomPlot()
+    rect = plot.axisRect()
+    a = rect.bar([0.0, 1.0], [1.0, 2.0])
+    b = rect.bar([0.0, 1.0], [2.0, 1.0])
+    group = plot.barsGroup()
+    assert isinstance(group, NeoQCP.QCPBarsGroup)
+    a.setBarsGroup(group)
+    b.setBarsGroup(group)

@@ -48,6 +48,7 @@
                 // Handle parameters take their part too (glue.h): both handle types exist in this module.
                 installHandleConverter&lt;QCPAxis&gt;();
                 installHandleConverter&lt;QCPLayer&gt;();
+                installHandleConverter&lt;QCPBarsGroup&gt;();
                 // The click signals name the enum QCPAxis::SelectablePart. Shiboken cannot declare an enum
                 // that QCPAxis inherits, so PySide finds the argument type only through this name.
                 Shiboken::Conversions::registerConverterName(Shiboken::Enum::getConverter(reinterpret_cast&lt;SbkEnumType *&gt;(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxisBase_SelectablePart_IDX]))), "QCPAxis::SelectablePart");
@@ -430,6 +431,49 @@
     <rejection class="QCPColorGradient" field-name="mNanColor"/>
     <rejection class="QCPColorGradient" field-name="mPeriodic"/>
 
+    <rejection class="QCPAxisTicker" field-name="mTickCount"/>
+    <rejection class="QCPAxisTicker" field-name="mTickOrigin"/>
+    <rejection class="QCPAxisTickerDateTime" field-name="mDateTimeFormat"/>
+    <rejection class="QCPAxisTickerDateTime" field-name="mDateTimeSpec"/>
+    <rejection class="QCPAxisTickerDateTime" field-name="mTickCount"/>
+    <rejection class="QCPAxisTickerDateTime" field-name="mTickOrigin"/>
+    <rejection class="QCPAxisTickerDateTime" field-name="mTimeZone"/>
+    <rejection class="QCPAxisTickerFixed" field-name="mTickCount"/>
+    <rejection class="QCPAxisTickerFixed" field-name="mTickOrigin"/>
+    <rejection class="QCPAxisTickerFixed" field-name="mTickStep"/>
+    <rejection class="QCPAxisTickerLog" field-name="mLogBase"/>
+    <rejection class="QCPAxisTickerLog" field-name="mLogBaseLnInv"/>
+    <rejection class="QCPAxisTickerLog" field-name="mMantissaTicks"/>
+    <rejection class="QCPAxisTickerLog" field-name="mSubTickCount"/>
+    <rejection class="QCPAxisTickerLog" field-name="mTickCount"/>
+    <rejection class="QCPAxisTickerLog" field-name="mTickOrigin"/>
+    <rejection class="QCPAxisTickerPi" field-name="mPeriodicity"/>
+    <rejection class="QCPAxisTickerPi" field-name="mPiSymbol"/>
+    <rejection class="QCPAxisTickerPi" field-name="mPiTickStep"/>
+    <rejection class="QCPAxisTickerPi" field-name="mPiValue"/>
+    <rejection class="QCPAxisTickerPi" field-name="mTickCount"/>
+    <rejection class="QCPAxisTickerPi" field-name="mTickOrigin"/>
+    <rejection class="QCPAxisTickerSymlog" field-name="mLinearFallback"/>
+    <rejection class="QCPAxisTickerSymlog" field-name="mScale"/>
+    <rejection class="QCPAxisTickerSymlog" field-name="mTickCount"/>
+    <rejection class="QCPAxisTickerSymlog" field-name="mTickOrigin"/>
+    <rejection class="QCPAxisTickerText" field-name="mSubTickCount"/>
+    <rejection class="QCPAxisTickerText" field-name="mTickCount"/>
+    <rejection class="QCPAxisTickerText" field-name="mTickOrigin"/>
+    <rejection class="QCPAxisTickerText" field-name="mTicks"/>
+    <rejection class="QCPAxisTickerTime" field-name="mTickCount"/>
+    <rejection class="QCPAxisTickerTime" field-name="mTickOrigin"/>
+    <rejection class="QCPAxisTickerTime" field-name="mTimeFormat"/>
+    <rejection class="QCPBars" field-name="mBarsGroup"/>
+    <rejection class="QCPBarsGroup" field-name="mBars"/>
+    <rejection class="QCPBarsGroup" field-name="mParentPlot"/>
+    <rejection class="QCPBarsGroup" field-name="mRevision"/>
+    <rejection class="QCPBarsGroup" field-name="mSpacing"/>
+    <rejection class="QCPBarsGroup" field-name="mSpacingType"/>
+    <rejection class="QCPErrorBars" field-name="mDataAccess"/>
+    <rejection class="QCPErrorBars" field-name="mErrorType"/>
+    <rejection class="QCPErrorBars" field-name="mSymbolGap"/>
+    <rejection class="QCPErrorBars" field-name="mWhiskerWidth"/>
     <rejection class="QCPBars" field-name="mBaseValue"/>
     <rejection class="QCPBars" field-name="mStackingGap"/>
     <rejection class="QCPBars" field-name="mWidth"/>
@@ -632,7 +676,7 @@
     <!-- QCPHandle&lt;T>: non-owning handle, the QObject parent owns the pointee. Explicit
          instantiations: each gets a wrapper file, which src_list.py predicts from this list. -->
     <smart-pointer-type name="QCPHandle" type="value-handle" getter="get"
-        instantiations="QCPAxis,QCPLayer"/>
+        instantiations="QCPAxis,QCPLayer,QCPBarsGroup"/>
     <!-- A part handle returned by value: the conversion hands Python the part itself. -->
     <primitive-type name="QCPAxisOps&lt;QCPAxis&gt;" target-lang-api-name="PyObject">
         <conversion-rule>
@@ -758,7 +802,10 @@
     </object-type>
     <!-- Tickers: the tick generators of an axis. Plain C++ objects, not QObjects: an axis shares the Python
          object it is given (setTicker, glue-axes.h). -->
-    <object-type name="QCPAxisTicker"/>
+    <object-type name="QCPAxisTicker">
+        <!-- getMantissa has a raw out-pointer; the tick helper is not for Python. -->
+        <modify-function signature="getMantissa(double,double*)const" remove="all"/>
+    </object-type>
     <object-type name="QCPAxisTickerText">
         <inject-code class="native" position="beginning" file="glue-axes.h"/>
         <!-- fromTicks(positions, labels): a text ticker with one label per position, owned by Python. -->
@@ -896,6 +943,13 @@
              plot.theme through them). Writing None goes back to the plot's own theme, as setTheme(nullptr) does in C++. -->
         <modify-function signature="theme()const" remove="all"/>
         <modify-function signature="setTheme(const QCPHandle&lt;QCPTheme&gt;&amp;)" remove="all"/>
+        <!-- barsGroup() makes a bars group the plot owns: bars join it with setBarsGroup. -->
+        <add-function signature="barsGroup()" return-type="QCPBarsGroup*">
+            <inject-code class="target" position="beginning">
+                QCPBarsGroup* group = new QCPBarsGroup(%CPPSELF);
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPBarsGroup_IDX]), group, self);
+            </inject-code>
+        </add-function>
         <modify-function signature="ownedTheme()" remove="all"/>
         <add-function signature="ownedTheme()" return-type="QCPTheme*">
             <inject-code class="target" position="beginning">
@@ -1457,6 +1511,59 @@
     </object-type>
 
     <!-- Parts the shortcuts hand out. Each is owned by the plot of the rect that made it. -->
+    <!-- A bars group: the plot makes it (barsGroup()) and the bars join it. -->
+    <object-type name="QCPBarsGroup" parent-management="yes">
+        <enum-type name="SpacingType" python-type="IntEnum"/>
+    </object-type>
+    <!-- Error bars on a plottable (attachTo). The errors are numpy arrays read in place (glue-buffers.h), or
+         copied once; the templated and QVector setData overloads are not bound. -->
+    <object-type name="QCPErrorBars" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <!-- add&lt;QCPErrorBars&gt; (attachTo) is defined in construct.h, which the wrapper does not reach through qcustomplot.h. -->
+        <inject-code class="native" position="beginning">#include &lt;construct.h&gt;</inject-code>
+        <enum-type name="ErrorType" python-type="IntEnum"/>
+        <modify-function signature="setData(QSharedPointer&lt;QCPErrorBarsDataContainer&gt;)" remove="all"/>
+        <!-- The raw plottable setter: setDataPlottable takes the handle, and attachTo sets it. -->
+        <modify-function signature="setDataPlottableRaw(QCPPlottable*)" remove="all"/>
+        <modify-function signature="setData(const QVector&lt;double&gt;&amp;)" remove="all"/>
+        <modify-function signature="setData(const QVector&lt;double&gt;&amp;,const QVector&lt;double&gt;&amp;)" remove="all"/>
+        <!-- attachTo(plottable, errorType): error bars in the plottable's axis rect, for that plottable, owned by the plot. -->
+        <add-function signature="attachTo(QCPPlottable*@plottable@, QCPErrorBars::ErrorType@errorType@ = QCPErrorBars::etValueError)" static="yes" return-type="QCPErrorBars*">
+            <inject-code class="target" position="beginning">
+                QCPPlottable* plottable = %1;
+                QCPAxisRect* rect = qobject_cast&lt;QCPAxisRect*&gt;(plottable->area().get());
+                if (!rect) {
+                    PyErr_SetString(PyExc_TypeError, "the plottable is not in an axis rect");
+                    return nullptr;
+                }
+                QCPErrorBars* bars = rect->add&lt;QCPErrorBars&gt;().get();
+                bars->setDataPlottable(QCPHandle&lt;QCPPlottable&gt;(plottable));
+                bars->setErrorType(%2);
+                PyObject* plot = partPointerToPython&lt;QCustomPlot&gt;(plottable->parentPlot());
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPErrorBars_IDX]), bars, plot);
+                Py_XDECREF(plot);
+            </inject-code>
+        </add-function>
+        <!-- setData takes one error per point, or minus and plus. A minus and plus of different lengths is misuse. -->
+        <add-function signature="setData(PyObject@error@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto error = doublesOf(%1, "error");
+                if (!error)
+                    return nullptr;
+                %CPPSELF->setData(*error);
+            </inject-code>
+        </add-function>
+        <add-function signature="setData(PyObject@errorMinus@, PyObject@errorPlus@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                const auto minus = doublesOf(%1, "errorMinus");
+                const auto plus = doublesOf(%2, "errorPlus");
+                if (!minus || !plus)
+                    return nullptr;
+                %CPPSELF->setData(*minus, *plus);
+            </inject-code>
+        </add-function>
+    </object-type>
     <object-type name="QCPBars" parent-management="yes">
         <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
         <add-function signature="dataCount()const" return-type="int">

@@ -18,7 +18,9 @@ import NeoQCP
 from NeoQCP import NeoQCPBindings as B
 
 # Bound classes that are parts of a plot. Value types and handle wrappers are not.
-VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPConnector", "QCPHitAction", "QCPItemAnchorOps", "QCPItemPositionOps", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown"}
+# Tickers are plain objects that an axis shares (fromTicks makes one for Python), not parts of the plot.
+VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPConnector", "QCPHitAction", "QCPItemAnchorOps", "QCPItemPositionOps", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown",
+                 "QCPAxisTicker", "QCPAxisTickerDateTime", "QCPAxisTickerFixed", "QCPAxisTickerLog", "QCPAxisTickerPi", "QCPAxisTickerSymlog", "QCPAxisTickerText", "QCPAxisTickerTime"}
 PART_CLASSES = {
     name: cls
     for name, cls in vars(B).items()
@@ -89,6 +91,8 @@ def legend_row(e):
 
 # method name -> (how to call it on the env, the type it must return, or the element type of a list)
 COVERED = {
+    "barsGroup": (lambda e: e.plot.barsGroup(), B.QCPBarsGroup),
+    "attachTo": (lambda e: B.QCPErrorBars.attachTo(e.graph), B.QCPErrorBars),
     "xAxis": (lambda e: e.rect.xAxis(), B.QCPAxis),
     "yAxis": (lambda e: e.rect.yAxis(), B.QCPAxis),
     "axisRect": (lambda e: e.plot.axisRect(), B.QCPAxisRect),
@@ -205,7 +209,7 @@ TOUCH_ACCESSORS = [
     ((B.QCPBars, B.QCPStatisticalBox, B.QCPFinancial, B.QCPCurve), "dataCount"), (B.QCPTheme, "background"),
     ((B.QCPItemLine, B.QCPItemStraightLine, B.QCPItemRect, B.QCPItemEllipse, B.QCPItemTracer), "pen"),
     ((B.QCPLayerable, B.QCPGrid), "visible"),
-    (B.QCPLayoutElement, "rect"),
+    (B.QCPLayoutElement, "rect"), (B.QCPBarsGroup, "spacing"),
 ]
 
 
