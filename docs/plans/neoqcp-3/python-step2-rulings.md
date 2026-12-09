@@ -112,3 +112,4 @@ Branch `neoqcp-3.0-python-step2`, 8a7d95ef..HEAD. Each ruling: what was decided,
 - Key, mouse, wheel and click events handed to a Python slot become invalid when the event has been handled; keeping one and using it later raises RuntimeError. C++: QCustomPlot::setKeyEventHandler is now setInputEventHandler and covers mouse and wheel events too.
 - QCPAxisTickerText.fromTicks is gone from Python; use QCPAxisTickerText() then addTicks(...), as in C++.
 - QCPPolarAxisAngular::setLabelPosition is removed from the C++ header (it was declared, never defined).
+- In Python the QCPBars.barsGroup property is read-only: assigning `bars.barsGroup = g` raises AttributeError; use `bars.setBarsGroup(g)`.

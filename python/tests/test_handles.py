@@ -223,3 +223,48 @@ def test_replacing_the_theme_releases_the_first_one(qapp):
     assert first_ref() is None
     assert plot.theme() is not None
     plot.replot()
+
+
+def test_setting_no_theme_releases_the_kept_theme(qapp):
+    # A null theme falls back to the plot's own default theme: the plot never has no theme.
+    plot = NeoQCP.QCustomPlot()
+    theme = NeoQCP.QCPTheme()
+    plot.setTheme(theme)
+    theme_ref = weakref.ref(theme)
+    plot.setTheme(None)
+    assert plot.theme() is not None and plot.theme() is not theme
+    del theme
+    gc.collect()
+    assert theme_ref() is None
+
+
+def test_replacing_or_clearing_the_bars_group_releases_the_previous_one(qapp):
+    plot = NeoQCP.QCustomPlot()
+    bars = plot.axisRect().bar([0.0, 1.0], [1.0, 2.0])
+    first = NeoQCP.QCPBarsGroup(None)
+    bars.setBarsGroup(first)
+    first_ref = weakref.ref(first)
+    second = NeoQCP.QCPBarsGroup(None)
+    bars.setBarsGroup(second)
+    second_ref = weakref.ref(second)
+    del first
+    gc.collect()
+    assert first_ref() is None
+    assert bars.barsGroup() is second
+    bars.setBarsGroup(None)
+    del second
+    gc.collect()
+    assert second_ref() is None
+    assert bars.barsGroup() is None
+    plot.replot()
+
+
+def test_deleting_the_plot_releases_the_kept_theme(qapp):
+    plot = NeoQCP.QCustomPlot()
+    plot.setTheme(NeoQCP.QCPTheme())
+    theme = plot.theme()
+    theme_ref = weakref.ref(theme)
+    shiboken6.delete(plot)
+    del theme
+    gc.collect()
+    assert theme_ref() is None
