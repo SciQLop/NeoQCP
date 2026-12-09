@@ -7,6 +7,7 @@
 
 #include <shiboken.h>
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstdint>
@@ -15,6 +16,7 @@
 #include <numeric>
 #include <optional>
 #include <span>
+#include <tuple>
 #include <string_view>
 #include <type_traits>
 #include <variant>
@@ -692,11 +694,17 @@ inline bool positionFromPython(PyObject* object, QCP::Position& position)
     return false;
 }
 
-// Two positions at once: false with the error set when either is not a position.
-inline bool positionsFromPython(PyObject* first, QCP::Position& firstPosition, PyObject* second,
-                                QCP::Position& secondPosition)
+// What \a make gives for the positions the Python objects name, one per object, in order. Nullopt with the error
+// set when an object is not a position. The creators of the position-taking items all go through it.
+template <typename Make, typename... Objects>
+auto itemAtPositions(Make make, Objects... objects)
 {
-    return positionFromPython(first, firstPosition) && positionFromPython(second, secondPosition);
+    using Positions = std::array<QCP::Position, sizeof...(Objects)>;
+    using Item = decltype(std::apply(make, std::declval<Positions>()));
+    Positions positions;
+    std::size_t next = 0;
+    const bool valid = (positionFromPython(objects, positions[next++]) && ...);
+    return valid ? std::optional<Item>(std::apply(make, positions)) : std::nullopt;
 }
 
 // The Python object of a position, in the form it is held.

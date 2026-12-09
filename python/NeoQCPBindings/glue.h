@@ -6,9 +6,12 @@
 
 #include <shiboken.h>
 #include <QObject>
+#include <array>
 #include <atomic>
 #include <optional>
+#include <tuple>
 #include <unordered_set>
+#include <utility>
 
 // Set by stopPythonWork, which the package registers with atexit. atexit runs before finalization starts,
 // so from then on no cleanup takes the GIL. Py_IsFinalizing is not in the 3.12 limited API this module builds
@@ -199,14 +202,14 @@ PyObject *plotOwnedToPython(PyTypeObject *type, T *object, QCustomPlot *plot)
 // imported (installPartConverters in the typesystem). A name the module does not know is a typo or a type that
 // is not bound: ImportError, false.
 template <typename Part>
-bool installPartConverter(const char *name, PyTypeObject *type)
+bool installPartConverter(const char *name)
 {
     SbkConverter *converter = Shiboken::Conversions::getConverter(name);
     if (!converter) {
         PyErr_Format(PyExc_ImportError, "no part converter to install: %s is not a bound type", name);
         return false;
     }
-    partType<Part>() = type;
+    partType<Part>() = Shiboken::SbkType<Part>();
     Shiboken::Conversions::setCppPointerToPythonFunction(converter, &partPointerToPython<Part>);
     return true;
 }

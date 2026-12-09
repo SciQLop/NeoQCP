@@ -349,50 +349,29 @@ def touch(part):
     return getattr(part, accessor)()
 
 
-# Part types without their own converter entry: their pointers convert through a base class that has one.
-# Each name here is a deliberate choice; a newly bound part type is in neither list and fails the test below.
-WITHOUT_OWN_CONVERTER = {
-    "QCPArea",
-    "QCPErrorBars",
-    "QCPFillBetween",
-    "QCPGroupLegendItem",
-    "QCPHistogram",
-    "QCPHistogram2D",
-    "QCPIntervals",
-    "QCPIntervalsLegendItem",
-    "QCPItem",
-    "QCPItemAnnotation",
-    "QCPItemBracket",
-    "QCPItemCurve",
-    "QCPItemEllipse",
-    "QCPItemLine",
-    "QCPItemPixmap",
-    "QCPItemRSpan",
-    "QCPItemRect",
-    "QCPItemRichText",
-    "QCPItemSpan",
-    "QCPItemStraightLine",
-    "QCPItemText",
-    "QCPItemTracer",
-    "QCPItemZoomIndicator",
-    "QCPLayout",
-    "QCPPlottableGroupLegendItem",
-    "QCPPolarAxisAngular",
-    "QCPPolarAxisRadial",
-    "QCPPolarGrid",
-    "QCPSpanItem",
-    "QCPWaterfallGraph",
-}
-
-
 def installed_converter_names():
     typesystem = pathlib.Path(__file__).parents[1] / "NeoQCPBindings" / "typesystem.xml"
-    return set(re.findall(r'installPartConverter&lt;(\w+)&gt;\("\1"', typesystem.read_text()))
+    return set(re.findall(r"^\s+PART\((\w+)\),", typesystem.read_text(), re.M))
 
 
-def test_every_bound_part_type_has_a_converter_entry_or_a_named_exclusion():
-    parts = {name for name, cls in PART_CLASSES.items()
-             if issubclass(cls, (B.QCPLayerable, B.QCPLayoutElement, B.QCPPlottable))}
+def without_converter(parts, installed):
+    """The part types that neither have a converter entry nor inherit one from a bound base: a pointer to
+    one of them would reach Python without the plot keeping it alive."""
+    return {name for name, cls in parts.items()
+            if not any(base.__name__ in installed for base in cls.__mro__ if base in parts.values())}
+
+
+def bound_parts():
+    return {name: cls for name, cls in PART_CLASSES.items()
+            if issubclass(cls, (B.QCPLayerable, B.QCPLayoutElement, B.QCPPlottable))}
+
+
+def test_every_bound_part_type_has_a_converter_entry_or_inherits_one():
     installed = installed_converter_names()
     assert installed <= set(PART_CLASSES), sorted(installed - set(PART_CLASSES))
-    assert parts - installed == WITHOUT_OWN_CONVERTER, sorted((parts - installed) ^ WITHOUT_OWN_CONVERTER)
+    assert without_converter(bound_parts(), installed) == set()
+
+
+def test_the_converter_rule_fails_when_a_root_entry_is_missing():
+    installed = installed_converter_names() - {"QCPLayerable"}
+    assert "QCPLayerable" in without_converter(bound_parts(), installed)

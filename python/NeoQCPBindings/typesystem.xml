@@ -30,52 +30,36 @@
          import: the module init has no per-type hook. A type that is not in the module is an ImportError. -->
     <add-function signature="installPartConverters()">
         <inject-code class="target" position="beginning">
-                if (!installPartConverter&lt;QCustomPlot&gt;("QCustomPlot", Shiboken::SbkType&lt;QCustomPlot&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPLayer&gt;("QCPLayer", Shiboken::SbkType&lt;QCPLayer&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPLayerable&gt;("QCPLayerable", Shiboken::SbkType&lt;QCPLayerable&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPLayoutElement&gt;("QCPLayoutElement", Shiboken::SbkType&lt;QCPLayoutElement&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPAxisRect&gt;("QCPAxisRect", Shiboken::SbkType&lt;QCPAxisRect&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPSelectionRect&gt;("QCPSelectionRect", Shiboken::SbkType&lt;QCPSelectionRect&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPAxisBase&gt;("QCPAxisBase", Shiboken::SbkType&lt;QCPAxisBase&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPAxis&gt;("QCPAxis", Shiboken::SbkType&lt;QCPAxis&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPGrid&gt;("QCPGrid", Shiboken::SbkType&lt;QCPGrid&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPPlottable&gt;("QCPPlottable", Shiboken::SbkType&lt;QCPPlottable&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPGraph&gt;("QCPGraph", Shiboken::SbkType&lt;QCPGraph&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPLine&gt;("QCPLine", Shiboken::SbkType&lt;QCPLine&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPColorMapped&gt;("QCPColorMapped", Shiboken::SbkType&lt;QCPColorMapped&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPColorMap2&gt;("QCPColorMap2", Shiboken::SbkType&lt;QCPColorMap2&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPColorMap&gt;("QCPColorMap", Shiboken::SbkType&lt;QCPColorMap&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPColorScale&gt;("QCPColorScale", Shiboken::SbkType&lt;QCPColorScale&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPLayoutGrid&gt;("QCPLayoutGrid", Shiboken::SbkType&lt;QCPLayoutGrid&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPLayoutInset&gt;("QCPLayoutInset", Shiboken::SbkType&lt;QCPLayoutInset&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPLegend&gt;("QCPLegend", Shiboken::SbkType&lt;QCPLegend&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPLegendItem&gt;("QCPLegendItem", Shiboken::SbkType&lt;QCPLegendItem&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPPlottableLegendItem&gt;("QCPPlottableLegendItem", Shiboken::SbkType&lt;QCPPlottableLegendItem&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPTextElement&gt;("QCPTextElement", Shiboken::SbkType&lt;QCPTextElement&gt;()))
-                    return nullptr;
-                if (!installPartConverter&lt;QCPPolarArea&gt;("QCPPolarArea", Shiboken::SbkType&lt;QCPPolarArea&gt;()))
-                    return nullptr;
+                #define PART(Type) {#Type, &amp;installPartConverter&lt;Type&gt;}
+                const std::pair&lt;const char*, bool (*)(const char*)&gt; parts[] = {
+                    PART(QCustomPlot),
+                    PART(QCPLayer),
+                    PART(QCPLayerable),
+                    PART(QCPLayoutElement),
+                    PART(QCPAxisRect),
+                    PART(QCPSelectionRect),
+                    PART(QCPAxisBase),
+                    PART(QCPAxis),
+                    PART(QCPGrid),
+                    PART(QCPPlottable),
+                    PART(QCPGraph),
+                    PART(QCPLine),
+                    PART(QCPColorMapped),
+                    PART(QCPColorMap2),
+                    PART(QCPColorMap),
+                    PART(QCPColorScale),
+                    PART(QCPLayoutGrid),
+                    PART(QCPLayoutInset),
+                    PART(QCPLegend),
+                    PART(QCPLegendItem),
+                    PART(QCPPlottableLegendItem),
+                    PART(QCPTextElement),
+                    PART(QCPPolarArea),
+                };
+                #undef PART
+                for (const auto&amp; [name, install] : parts)
+                    if (!install(name))
+                        return nullptr;
                 // Handle parameters take their part too (glue.h): both handle types exist in this module.
                 installHandleConverter&lt;QCPAxis&gt;();
                 installHandleConverter&lt;QCPLayer&gt;();
@@ -1464,6 +1448,10 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPPlottable_IDX]), result, self);
             </inject-code>
         </add-function>
+        <!-- removeItem(const QCPHandle&lt;QCPItem&gt;&amp;) takes a handle that is not bound: the Python overload takes the item itself. -->
+        <add-function signature="removeItem(QCPItem*@item@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->removeItem(QCPHandle&lt;QCPItem&gt;(%1));</inject-code>
+        </add-function>
         <!-- removePlottable(const QCPHandle&lt;QCPPlottable&gt;&amp;) takes a handle that is not bound: the Python overload takes the plottable itself. -->
         <add-function signature="removePlottable(QCPPlottable*@plottable@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF->removePlottable(QCPHandle&lt;QCPPlottable&gt;(%1));</inject-code>
@@ -1793,11 +1781,10 @@
         <modify-function signature="text(QCP::Position,const QString&amp;,const QCPTextStyle&amp;)" remove="all"/>
         <add-function signature="text(PyObject@at@, QString@text@, QCPTextStyle@style@ = QCPTextStyle())" return-type="QCPItemText*">
             <inject-code class="target" position="beginning">
-                QCP::Position at;
-                if (!positionFromPython(%1, at))
+                const auto item = itemAtPositions([&amp;](const auto&amp; at) { return %CPPSELF->text(at, %2, %3).get(); }, %1);
+                if (!item)
                     return nullptr;
-                QCPItemText* item = %CPPSELF->text(at, %2, %3).get();
-                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemText_IDX]), item, %CPPSELF->parentPlot());
+                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemText_IDX]), *item, %CPPSELF->parentPlot());
             </inject-code>
         </add-function>
         <!-- annotation()'s options become keyword arguments: pen is a pointer so None keeps the theme's pen, shrink is in
@@ -1805,9 +1792,6 @@
         <modify-function signature="annotation(QCP::Position,QCP::Position,const QString&amp;,const QCPAnnotationOptions&amp;)" remove="all"/>
         <add-function signature="annotation(PyObject@target@, PyObject@at@, QString@text@ = QString(), QCPConnector@connector@ = QCPConnector(), PyObject@pen@ = nullptr, QCPLineEnding@head@ = QCPLineEnding(), double@shrink@ = 0, QCPTextStyle@textStyle@ = QCPTextStyle())" return-type="QCPItemAnnotation*">
             <inject-code class="target" position="beginning">
-                QCP::Position target, at;
-                if (!positionsFromPython(%1, target, %2, at))
-                    return nullptr;
                 QCPAnnotationOptions options;
                 options.connector = %4;
                 std::optional&lt;QPen&gt; pen;
@@ -1818,8 +1802,10 @@
                 options.head = %6;
                 options.shrink = QCP::PixelLength{%7};
                 options.textStyle = %8;
-                QCPItemAnnotation* item = %CPPSELF->annotation(target, at, %3, options).get();
-                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemAnnotation_IDX]), item, %CPPSELF->parentPlot());
+                const auto item = itemAtPositions([&amp;](const auto&amp; target, const auto&amp; at) { return %CPPSELF->annotation(target, at, %3, options).get(); }, %1, %2);
+                if (!item)
+                    return nullptr;
+                %PYARG_0 = plotOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemAnnotation_IDX]), *item, %CPPSELF->parentPlot());
             </inject-code>
         </add-function>
         <!-- zoomIndicator()'s options become keyword arguments: pen is a pointer so None keeps the theme's pen. The item is owned by the plot, None
@@ -2022,41 +2008,38 @@
         </add-function>
         <add-function signature="ellipse(PyObject@a@, PyObject@b@, PyObject@pen@ = nullptr, PyObject@brush@ = nullptr)" return-type="QCPItemEllipse*">
             <inject-code class="target" position="beginning">
-                QCP::Position a, b;
-                if (!positionsFromPython(%1, a, %2, b))
-                    return nullptr;
                 QCPShapeOptions shape;
                 if (!shapeOptionsFrom(shape, %3, %4))
                     return nullptr;
-                QCPItemEllipse* item = %CPPSELF->ellipse(a, b, shape).get();
-                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemEllipse_IDX]), item, self);
+                const auto item = itemAtPositions([&amp;](const auto&amp; a, const auto&amp; b) { return %CPPSELF->ellipse(a, b, shape).get(); }, %1, %2);
+                if (!item)
+                    return nullptr;
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemEllipse_IDX]), *item, self);
             </inject-code>
         </add-function>
         <add-function signature="rect(PyObject@a@, PyObject@b@, PyObject@pen@ = nullptr, PyObject@brush@ = nullptr)" return-type="QCPItemRect*">
             <inject-code class="target" position="beginning">
-                QCP::Position a, b;
-                if (!positionsFromPython(%1, a, %2, b))
-                    return nullptr;
                 QCPShapeOptions shape;
                 if (!shapeOptionsFrom(shape, %3, %4))
                     return nullptr;
-                QCPItemRect* item = %CPPSELF->rect(a, b, shape).get();
-                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemRect_IDX]), item, self);
+                const auto item = itemAtPositions([&amp;](const auto&amp; a, const auto&amp; b) { return %CPPSELF->rect(a, b, shape).get(); }, %1, %2);
+                if (!item)
+                    return nullptr;
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemRect_IDX]), *item, self);
             </inject-code>
         </add-function>
         <add-function signature="arrow(PyObject@from@, PyObject@to@, PyObject@pen@ = nullptr, QCPLineEnding::EndingStyle@head@ = QCPLineEnding::esSpikeArrow)" return-type="QCPItemLine*">
             <inject-code class="target" position="beginning">
-                QCP::Position from, to;
-                if (!positionsFromPython(%1, from, %2, to))
-                    return nullptr;
                 QCPArrowOptions options;
                 std::optional&lt;QPen&gt; pen;
                 if (!penArgument(%3, pen))
                     return nullptr;
                 options.pen = pen.value_or(QPen());
                 options.head = QCPLineEnding(%4);
-                QCPItemLine* item = %CPPSELF->arrow(from, to, options).get();
-                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemLine_IDX]), item, self);
+                const auto item = itemAtPositions([&amp;](const auto&amp; from, const auto&amp; to) { return %CPPSELF->arrow(from, to, options).get(); }, %1, %2);
+                if (!item)
+                    return nullptr;
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPItemLine_IDX]), *item, self);
             </inject-code>
         </add-function>
         <add-function signature="axvline(double@key@, PyObject@pen@ = nullptr)" return-type="QCPItemStraightLine*">

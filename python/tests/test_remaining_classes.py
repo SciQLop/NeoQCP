@@ -4,10 +4,11 @@ element of a layout."""
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QPointF, QRectF, Qt
+import shiboken6
+from PySide6.QtCore import QCoreApplication, QEvent, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPen
 
-from NeoQCP import (QCPItemPosition, QCPColorMap2, QCPColorScale, QCPHistogram2D, QCPItemBracket, QCPItemCurve, QCPItemLine, QCPItemPixmap, QCPItemRect,
+from NeoQCP import (QCP, QCPItemPosition, QCPColorMap2, QCPColorScale, QCPHistogram2D, QCPItemBracket, QCPItemCurve, QCPItemLine, QCPItemPixmap, QCPItemRect,
                     QCPItemRichText, QCPItemRSpan, QCPItemText, QCPItemZoomIndicator, QCPLayoutGrid, QCPPolarArea,
                     QCPPolarGraph, QCPRange, QCPStatisticalBox, QCPTextElement, QCustomPlot)
 from NeoQCP import MisuseWarning
@@ -93,8 +94,32 @@ def test_zoom_indicator_returns_the_item_the_plot_owns(qapp):
     item.setPen(QPen(BLUE))
     assert item.pen().color() == BLUE
     count = plot.itemCount()
-    plot.removeItem(count - 1)  # the indicator is the last item added
+    plot.removeItem(item)
     assert plot.itemCount() == count - 1
+
+
+def test_remove_item_by_object_invalidates_the_old_wrapper(qapp):
+    plot = QCustomPlot()
+    text = plot.axisRect().text(QCP.Data(0.3, 0.2), "t")
+    plot.removeItem(text)
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert plot.itemCount() == 0
+    assert not shiboken6.isValid(text)
+    with pytest.raises(RuntimeError):
+        text.text()
+
+
+def test_remove_item_takes_items_only(qapp):
+    with pytest.raises(TypeError):
+        QCustomPlot().removeItem(QCustomPlot().axisRect())
+
+
+def test_remove_item_of_another_plot_warns_and_removes_nothing(qapp):
+    plot, other = QCustomPlot(), QCustomPlot()
+    foreign = other.axisRect().text(QCP.Data(0.3, 0.2), "t")
+    with pytest.warns(MisuseWarning):
+        plot.removeItem(foreign)
+    assert other.itemCount() == 1
 
 
 def test_zoom_indicator_of_a_rect_that_is_not_an_inset_warns_and_adds_nothing(qapp):

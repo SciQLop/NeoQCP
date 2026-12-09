@@ -130,12 +130,14 @@ def test_a_negative_shrink_is_accepted(qapp):
     rect = QCustomPlot().axisRect()
     item = rect.annotation(QCP.Data(0.3, 0.2), QCP.Data(0.8, 0.6), "x", shrink=-1)
     assert isinstance(item, QCPItemAnnotation)
+    assert item.shrink().px == -1.0  # kept as given: a negative shrink counts as zero only when drawn
 
 
-def test_a_nan_shrink_is_accepted_as_given(qapp):
+def test_a_nan_shrink_is_kept_as_given(qapp):
     rect = QCustomPlot().axisRect()
     item = rect.annotation(QCP.Data(0.3, 0.2), QCP.Data(0.8, 0.6), "x", shrink=math.nan)
     assert isinstance(item, QCPItemAnnotation)
+    assert math.isnan(item.shrink().px)
 
 
 def test_text_style_takes_a_pen_then_a_brush_positionally(qapp):
