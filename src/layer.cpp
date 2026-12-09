@@ -1213,7 +1213,24 @@ void QCPLayerable::initializeParentPlot(QCustomPlot* parentPlot)
 
     mParentPlot = parentPlot;
     mPlotWatch = parentPlot;
+    reportConnectionsToThePlot();
     parentPlotInitialized(mParentPlot);
+}
+
+/*! \internal
+
+  Tells the plot of the slots connected to this object's signals before it joined: connectNotify had no plot to
+  tell then (see QCustomPlot::watchInputConnection).
+*/
+void QCPLayerable::reportConnectionsToThePlot()
+{
+    const QMetaObject* meta = metaObject();
+    for (int i = 0; i < meta->methodCount(); ++i)
+    {
+        const QMetaMethod method = meta->method(i);
+        if (method.methodType() == QMetaMethod::Signal && isSignalConnected(method))
+            mParentPlot->watchInputConnection(method);
+    }
 }
 
 /*! \internal

@@ -425,7 +425,6 @@
     <rejection class="QCustomPlot" field-name="mPaintGeneration"/>
     <rejection class="QCustomPlot" field-name="mPassDepth"/>
     <rejection class="QCustomPlot" field-name="mInputSlotsConnected"/>
-    <rejection class="QCustomPlot" field-name="mConnectingInternally"/>
     <rejection class="QCustomPlot" field-name="mPlottables"/>
     <rejection class="QCustomPlot" field-name="mPlottingHints"/>
     <rejection class="QCustomPlot" field-name="mQuadIndexBuffer"/>
@@ -969,6 +968,26 @@
     </object-type>
     <object-type name="QCPLayerable" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <!-- A Python override gets a wrapper of the input event that dies after it, as PySide does for QWidget's
+             event handlers: one it keeps raises RuntimeError later instead of reading a freed event. -->
+        <modify-function signature="selectEvent(QMouseEvent*,bool,const QVariant&amp;,bool*)">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+        </modify-function>
+        <modify-function signature="mousePressEvent(QMouseEvent*,const QVariant&amp;)">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+        </modify-function>
+        <modify-function signature="mouseMoveEvent(QMouseEvent*,const QPointF&amp;)">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+        </modify-function>
+        <modify-function signature="mouseReleaseEvent(QMouseEvent*,const QPointF&amp;)">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+        </modify-function>
+        <modify-function signature="mouseDoubleClickEvent(QMouseEvent*,const QVariant&amp;)">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+        </modify-function>
+        <modify-function signature="wheelEvent(QWheelEvent*)">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+        </modify-function>
         <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
         </modify-function>
@@ -1322,6 +1341,17 @@
 
     <object-type name="QCustomPlot" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <!-- A Python override gets a wrapper of the input event that dies after it, as PySide does for QWidget's
+             event handlers: one it keeps raises RuntimeError later instead of reading a freed event. -->
+        <modify-function signature="processRectSelection(QRect,QMouseEvent*)">
+            <modify-argument index="2" invalidate-after-use="yes"/>
+        </modify-function>
+        <modify-function signature="processRectZoom(QRect,QMouseEvent*)">
+            <modify-argument index="2" invalidate-after-use="yes"/>
+        </modify-function>
+        <modify-function signature="processPointSelection(QMouseEvent*)">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+        </modify-function>
         <modify-function signature="layerableAt(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
         </modify-function>
@@ -2628,6 +2658,20 @@
     <!-- The rubber band of a drag selection: the plot owns it, and QCustomPlot.selectionRect() hands it out. -->
     <object-type name="QCPSelectionRect" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <!-- A Python override gets a wrapper of the input event that dies after it, as PySide does for QWidget's
+             event handlers: one it keeps raises RuntimeError later instead of reading a freed event. -->
+        <modify-function signature="startSelection(QMouseEvent*)">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+        </modify-function>
+        <modify-function signature="moveSelection(QMouseEvent*)">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+        </modify-function>
+        <modify-function signature="endSelection(QMouseEvent*)">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+        </modify-function>
+        <modify-function signature="keyPressEvent(QKeyEvent*)">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+        </modify-function>
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
     </object-type>

@@ -420,6 +420,11 @@ def wheel_at(plot, pixel):
                        Qt.ScrollPhase.NoScrollPhase, False)
 
 
+def dragged_to(pixel):
+    point = QPointF(pixel)
+    return QMouseEvent(QEvent.Type.MouseMove, point, point, Qt.MouseButton.NoButton, LEFT, NO_MODIFIER)
+
+
 def assert_every_kept_event_is_dead(kept, at_least):
     assert len(kept) >= at_least
     for event in kept:
@@ -556,7 +561,9 @@ def test_a_pipeline_job_holding_the_column_does_not_deadlock_the_plot_delete(mod
     assert "Fatal Python error" not in result.stderr
 
 
-def test_an_override_that_keeps_its_input_event_cannot_read_it_afterwards(qapp):
+def test_an_override_that_keeps_its_input_event_cannot_read_it_afterwards(qapp, counted_input_hook):
+    # No slot is connected, so the plot never calls the input hook (a counter here, in place of the bindings'
+    # own): the RuntimeError comes from PySide, which invalidates the argument of a virtual call after it.
     kept = []
 
     class Plot(NeoQCP.QCustomPlot):
@@ -573,10 +580,12 @@ def test_an_override_that_keeps_its_input_event_cannot_read_it_afterwards(qapp):
             super().keyPressEvent(event)
 
     plot, pixel = shown_plot_with_a_line(Plot)
-    QTest.mouseMove(plot, pixel)
-    QApplication.postEvent(plot, wheel_at(plot, pixel))
-    QApplication.processEvents()
-    QTest.keyClick(plot, Qt.Key_A)
+    with counted_input_hook() as hook_calls:
+        QTest.mouseMove(plot, pixel)
+        QApplication.postEvent(plot, wheel_at(plot, pixel))
+        QApplication.processEvents()
+        QTest.keyClick(plot, Qt.Key_A)
+    assert hook_calls == []
     assert len(kept) >= 3
     for event in kept:
         with pytest.raises(RuntimeError):
@@ -584,3 +593,154 @@ def test_an_override_that_keeps_its_input_event_cannot_read_it_afterwards(qapp):
             event.isAccepted()
 
 
+def test_a_layerable_override_that_keeps_its_input_event_cannot_read_it_afterwards(qapp, counted_input_hook):
+    # The layerables' input virtuals (a text element here) take their event from the plot, not from a signal:
+    # PySide invalidates the argument after the override, with the plot's hook off (no slot connected).
+    kept = {}
+
+    class Title(NeoQCP.QCPTextElement):
+        def mousePressEvent(self, event, details):
+            kept.setdefault("press", event)
+            super().mousePressEvent(event, details)
+
+        def mouseMoveEvent(self, event, start):
+            kept.setdefault("move", event)
+            super().mouseMoveEvent(event, start)
+
+        def mouseReleaseEvent(self, event, start):
+            kept.setdefault("release", event)
+            super().mouseReleaseEvent(event, start)
+
+        def mouseDoubleClickEvent(self, event, details):
+            kept.setdefault("double click", event)
+            super().mouseDoubleClickEvent(event, details)
+
+        def wheelEvent(self, event):
+            kept.setdefault("wheel", event)
+            super().wheelEvent(event)
+
+        def selectEvent(self, event, additive, details, changed):
+            kept.setdefault("select", event)
+
+    plot, _ = shown_plot_with_a_line()
+    plot.setInteractions(NeoQCP.QCP.Interaction.iSelectOther)
+    title = Title(plot, "Title")
+    title.setSelectable(NeoQCP.QCP.SelectionType.stWhole)
+    plot.plotLayout().insertRow(0)
+    plot.plotLayout().addElement(0, 0, title)
+    plot.replot()
+    where = title.outerRect().center()
+    with counted_input_hook() as hook_calls:
+        QTest.mousePress(plot, LEFT, NO_MODIFIER, where)
+        QApplication.postEvent(plot, dragged_to(where + QPoint(20, 0)))    # posted: the event is Qt's; past the click threshold
+        QApplication.processEvents()
+        QTest.mouseRelease(plot, LEFT, NO_MODIFIER, where + QPoint(20, 0))
+        QTest.mouseClick(plot, LEFT, NO_MODIFIER, where)                     # a click that does not move selects
+        QTest.mouseDClick(plot, LEFT, NO_MODIFIER, where)
+        QApplication.postEvent(plot, wheel_at(plot, where))
+        QApplication.processEvents()
+    assert hook_calls == []
+    assert set(kept) == {"press", "move", "release", "double click", "wheel", "select"}
+    assert_every_kept_event_is_dead(list(kept.values()), 6)
+
+
+def test_a_text_element_connected_before_it_joins_the_plot_kills_a_kept_event(qapp):
+    plot, _ = shown_plot_with_a_line()
+    title = NeoQCP.QCPTextElement(None, "Title")
+    kept = []
+    title.clicked.connect(kept.append)
+    title.doubleClicked.connect(kept.append)
+    plot.plotLayout().insertRow(0)
+    plot.plotLayout().addElement(0, 0, title)
+    plot.replot()
+    where = title.outerRect().center()
+    QTest.mouseClick(plot, LEFT, NO_MODIFIER, where)
+    QTest.mouseDClick(plot, LEFT, NO_MODIFIER, where)
+    assert_every_kept_event_is_dead(kept, 2)
+
+
+# connectNotify is final in C++ on the three classes with input signals, so shiboken has no override to call:
+# a Python connectNotify that skips super() cannot hide a slot from the input hook.
+class _SilentPlot(NeoQCP.QCustomPlot):
+    def connectNotify(self, signal):
+        pass
+
+
+class _SilentTitle(NeoQCP.QCPTextElement):
+    def connectNotify(self, signal):
+        pass
+
+
+class _SilentRect(NeoQCP.QCPSelectionRect):
+    def connectNotify(self, signal):
+        pass
+
+
+def test_a_plot_connectNotify_without_super_still_kills_a_kept_event(qapp):
+    plot, pixel = shown_plot_with_a_line(_SilentPlot)
+    kept = []
+    plot.mousePress.connect(kept.append)
+    QTest.mousePress(plot, LEFT, NO_MODIFIER, pixel)
+    assert_every_kept_event_is_dead(kept, 1)
+
+
+def test_a_text_element_connectNotify_without_super_still_kills_a_kept_event(qapp):
+    plot, _ = shown_plot_with_a_line()
+    title = _SilentTitle(plot, "Title")
+    plot.plotLayout().insertRow(0)
+    plot.plotLayout().addElement(0, 0, title)
+    plot.replot()
+    kept = []
+    title.clicked.connect(kept.append)
+    QTest.mouseClick(plot, LEFT, NO_MODIFIER, title.outerRect().center())
+    assert_every_kept_event_is_dead(kept, 1)
+
+
+def test_a_selection_rect_connectNotify_without_super_still_kills_a_kept_event(qapp):
+    plot, pixel = shown_plot_with_a_line()
+    plot.setSelectionRect(_SilentRect(plot))
+    assert isinstance(plot.selectionRect(), _SilentRect)
+    plot.setSelectionRectMode(NeoQCP.QCP.SelectionRectMode.srmZoom)
+    kept = []
+    plot.selectionRect().started.connect(kept.append)
+    start = pixel + QPoint(0, -40)
+    QTest.mousePress(plot, LEFT, NO_MODIFIER, start)
+    QTest.mouseMove(plot, start + QPoint(30, 20))
+    QTest.mouseRelease(plot, LEFT, NO_MODIFIER, start + QPoint(30, 20))
+    assert_every_kept_event_is_dead(kept, 1)
+
+
+def test_a_rect_zoom_override_that_keeps_its_input_event_cannot_read_it_afterwards(qapp, counted_input_hook):
+    # The selection rect's steps and the plot's rect-zoom slot are virtuals that take the event too.
+    kept = {}
+
+    class Rect(NeoQCP.QCPSelectionRect):
+        def startSelection(self, event):
+            kept.setdefault("start", event)
+            super().startSelection(event)
+
+        def moveSelection(self, event):
+            kept.setdefault("move", event)
+            super().moveSelection(event)
+
+        def endSelection(self, event):
+            kept.setdefault("end", event)
+            super().endSelection(event)
+
+    class Plot(NeoQCP.QCustomPlot):
+        def processRectZoom(self, rect, event):
+            kept.setdefault("zoom", event)
+            super().processRectZoom(rect, event)
+
+    plot, pixel = shown_plot_with_a_line(Plot)
+    plot.setSelectionRect(Rect(plot))
+    plot.setSelectionRectMode(NeoQCP.QCP.SelectionRectMode.srmZoom)
+    start = pixel + QPoint(0, -40)
+    with counted_input_hook() as hook_calls:
+        QTest.mousePress(plot, LEFT, NO_MODIFIER, start)
+        QApplication.postEvent(plot, dragged_to(start + QPoint(30, 20)))
+        QApplication.processEvents()
+        QTest.mouseRelease(plot, LEFT, NO_MODIFIER, start + QPoint(30, 20))
+    assert hook_calls == []
+    assert set(kept) == {"start", "move", "end", "zoom"}
+    assert_every_kept_event_is_dead(list(kept.values()), 4)

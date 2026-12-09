@@ -6,6 +6,7 @@
 #include "../painting/painter.h"
 #include "../axis/labelrenderer.h"
 #include "../misuse.h"
+#include <QScopedValueRollback>
 #include <algorithm>
 
 namespace
@@ -66,6 +67,7 @@ void setShown(const QPointer<QCPPlottable>& plottable, bool shown)
 QCPPlottableGroup::QCPPlottableGroup(QCustomPlot* parentPlot, const QString& name)
         : QObject(parentPlot), mParentPlot(parentPlot), mName(name)
 {
+    const QScopedValueRollback internally(qcp::detail::connectingInternally(), true);
     connect(mParentPlot, &QCustomPlot::legendDoubleClick, this,
             [this](QCPLegend*, QCPLegendItem* item, QMouseEvent*)
             {

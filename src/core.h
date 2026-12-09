@@ -45,6 +45,7 @@
 #include <QPointer>
 #include <QRhiWidget>
 #include <QTimer>
+#include <atomic>
 #include <concepts>
 #include <functional>
 #include <memory>
@@ -246,6 +247,15 @@ struct QCPUnlistedPlottable
 // break accept()/ignore(), which the plot reads back. Null unless a binding sets it. Returns the previous hook.
 using InputEventHandler = void (*)(QInputEvent* event, bool afterDelivery);
 [[nodiscard]] QCP_LIB_DECL InputEventHandler setInputEventHandler(InputEventHandler handler);
+
+namespace qcp::detail
+{
+//! True on this thread while the library connects a slot of its own to a signal that hands out an input event.
+//! Such a slot keeps no event, so the connection does not turn the bindings' hook on. Set it with a
+//! QScopedValueRollback around the connect(): connectNotify runs on the connecting thread, inside that call.
+[[nodiscard]] QCP_LIB_DECL bool& connectingInternally();
+class InputEventScope;
+} // namespace qcp::detail
 
 class QCP_LIB_DECL QCustomPlot : public QRhiWidget
 {
@@ -991,8 +1001,9 @@ protected:
     // The draw, hit test and layout passes open on this plot right now: removing a part inside one
     // is reported, and runs like any other removal (see qcp::detail::PassScope).
     int mPassDepth = 0;
-    bool mInputSlotsConnected = false; // a slot may hold an input event: the bindings' hook has work
-    bool mConnectingInternally = false; // the plot's own connections are no slot of a user
+    // A slot may hold an input event: the bindings' hook has work. Atomic: a thread may connect while the GUI thread
+    // reads it. Relaxed: the flag only ever goes from false to true and guards no other data.
+    std::atomic<bool> mInputSlotsConnected = false;
     bool mDeliveringReplotSignal = false; // a replot() from its slot is ignored, as in 2.x
     // reimplemented virtual methods:
     [[nodiscard]] virtual QSize minimumSizeHint() const override;
@@ -1011,7 +1022,8 @@ protected:
     virtual void moveEvent(QMoveEvent* event) override;
     [[nodiscard]] bool eventFilter(QObject* watched, QEvent* event) override;
     virtual void showEvent(QShowEvent* event) override;
-    void connectNotify(const QMetaMethod& signal) override;
+    // Final: an override that skipped this one would hide a slot that may keep an input event from the hook.
+    void connectNotify(const QMetaMethod& signal) final;
     void watchInputConnection(const QMetaMethod& signal);
     virtual void hideEvent(QHideEvent* event) override;
     virtual void mouseDoubleClickEvent(QMouseEvent* event) override;
@@ -1201,6 +1213,8 @@ protected:
     friend class QCPLegend;
     friend class QCPSelectionRect; // tells the plot when a slot connects to its signals
     friend class QCPTextElement;
+    friend class QCPLayerable; // tells the plot of the connections it got before it joined the plot
+    friend class qcp::detail::InputEventScope; // reads mInputSlotsConnected
     friend class QCPPlottableGroup;
     friend class QCPAxis;
     friend class QCPAxisBase; // its raw plottable list is the plot's, in the plot's order

@@ -1,6 +1,10 @@
+import contextlib
+import ctypes
 import os
 import sys
 from pathlib import Path
+
+import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -8,3 +12,35 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 # (import shared_x); put every target folder on sys.path, relative to this file.
 examples = Path(__file__).resolve().parents[2] / "examples" / "user-code"
 sys.path[:0] = [str(folder) for folder in sorted(examples.iterdir()) if folder.is_dir()]
+
+
+@pytest.fixture
+def bindings_library():
+    """The bindings' extension module as a ctypes library, for the C++ entries it exports, looked up by their
+    Itanium-mangled names (GCC and Clang on Linux and macOS)."""
+    if sys.platform == "win32":
+        pytest.skip("the C++ entries are looked up by their Itanium mangling; MSVC mangles them differently")
+    import NeoQCP  # noqa: F401  (loads the module under the alias below)
+    return ctypes.PyDLL(sys.modules["NeoQCP.NeoQCPBindings"].__file__)
+
+
+@pytest.fixture
+def counted_input_hook(bindings_library):
+    """A context manager: while it runs, the plots' input hook is a counter in place of the bindings' own hook,
+    and it yields the list of calls (True for an after-delivery call)."""
+    install = bindings_library._Z20setInputEventHandlerPFvP11QInputEventbE
+    install.argtypes = [ctypes.c_void_p]
+    install.restype = ctypes.c_void_p
+    handler_type = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_bool)
+
+    @contextlib.contextmanager
+    def counting():
+        calls = []
+        counter = handler_type(lambda event, after_delivery: calls.append(after_delivery))
+        previous = install(ctypes.cast(counter, ctypes.c_void_p))
+        try:
+            yield calls
+        finally:
+            install(previous)
+
+    return counting

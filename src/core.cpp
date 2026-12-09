@@ -1476,7 +1476,7 @@ void QCustomPlot::setSelectionRectMode(QCP::SelectionRectMode mode)
             disconnect(mSelectionRect, &QCPSelectionRect::accepted, this, &QCustomPlot::processRectZoom);
 
         // establish new ones:
-        const QScopedValueRollback internally(mConnectingInternally, true);
+        const QScopedValueRollback internally(qcp::detail::connectingInternally(), true);
         if (mode == QCP::srmSelect)
             connect(mSelectionRect, &QCPSelectionRect::accepted, this, &QCustomPlot::processRectSelection);
         else if (mode == QCP::srmZoom)
@@ -1517,13 +1517,16 @@ void QCustomPlot::setSelectionRectRaw(QCPSelectionRect* selectionRect)
         return;
     if (selectionRect == mSelectionRect)
         return;
+    // The rect tells its own plot of the slots connected to it, so the rect must be this plot's.
+    QCP_CHECK_OR_RETURN(!selectionRect || selectionRect->mParentPlot == this,
+                        "the selection rect was made for another plot or for none: make it with this plot");
     const QPointer<QCPSelectionRect> previous(mSelectionRect.get());
     mSelectionRect = selectionRect;
 
     // Unique: a canceled slot below may reinstall a rect that is still connected.
     if (mSelectionRect)
     {
-        const QScopedValueRollback internally(mConnectingInternally, true);
+        const QScopedValueRollback internally(qcp::detail::connectingInternally(), true);
         if (mSelectionRectMode == QCP::srmSelect)
             connect(mSelectionRect, &QCPSelectionRect::accepted, this,
                     &QCustomPlot::processRectSelection, Qt::UniqueConnection);
@@ -4529,18 +4532,21 @@ namespace
 // Input events come from the GUI thread only, so plain statics are enough.
 InputEventHandler inputEventHandler = nullptr;
 const QInputEvent* currentInputEvent = nullptr;
+}
 
+namespace qcp::detail
+{
 // Calls the hook before and after one input event's slots; a null event does nothing. Nested entries for the same event (a touch
 // forwarded as a mouse event, a handler reached through another) call it once, at the outermost. A scope for
 // another event, nested inside, puts the event it interrupted back as the current one when it ends.
+// Only a plot with a slot on a signal that hands out an input event is hooked: without one, no wrapper of the event
+// can exist, so the hook has nothing to do and the binding's lock is never taken.
 class InputEventScope
 {
 public:
-    //! \a listening: whether a slot is connected to a signal that hands out an input event. Without one, no
-    //! wrapper of the event can exist, so the hook has nothing to do and the binding's lock is never taken.
-    InputEventScope(QInputEvent* event, bool listening)
-        : mEvent(event), mOutermost(event && currentInputEvent != event), mOuter(currentInputEvent),
-          mHooked(mOutermost && listening && inputEventHandler)
+    InputEventScope(QInputEvent* event, QCustomPlot* plot)
+        : mEvent(event), mOutermost(event && currentInputEvent != event), mOuter(currentInputEvent), mPlot(plot),
+          mHooked(mOutermost && inputEventHandler && listens())
     {
         if (!mOutermost)
             return;
@@ -4548,24 +4554,36 @@ public:
         if (mHooked)
             inputEventHandler(event, false);
     }
+    // Asks again: a slot of this event may have connected the first input slot, which the later signals of the
+    // event reach. The hook's before-call was skipped then, so every wrapper of the event was made during it.
     ~InputEventScope()
     {
         if (!mOutermost)
             return;
         currentInputEvent = mOuter;
-        if (mHooked && inputEventHandler)
+        if (inputEventHandler && (mHooked || listens()))
             inputEventHandler(mEvent, true);
     }
     InputEventScope(const InputEventScope&) = delete;
     InputEventScope& operator=(const InputEventScope&) = delete;
 
 private:
+    // A plot a slot deleted cannot tell whether a slot connected before: the hook runs.
+    [[nodiscard]] bool listens() const
+    {
+        return !mPlot || mPlot->mInputSlotsConnected.load(std::memory_order_relaxed);
+    }
+
     QInputEvent* mEvent;
     bool mOutermost;
     const QInputEvent* mOuter;
+    QPointer<QCustomPlot> mPlot;
     bool mHooked;
 };
+} // namespace qcp::detail
 
+namespace
+{
 // The events whose signals hand a pointer to the event to the slots.
 bool deliversToSlots(const QEvent* event)
 {
@@ -4590,16 +4608,22 @@ InputEventHandler setInputEventHandler(InputEventHandler handler)
     return std::exchange(inputEventHandler, handler);
 }
 
+bool& qcp::detail::connectingInternally()
+{
+    thread_local bool internally = false;
+    return internally;
+}
+
 // simplify: once a slot is connected to an input signal the plot stays listening, even after it is disconnected.
 // The cost is the hook's lock on every later event of that plot, which is what every plot paid before.
 void QCustomPlot::watchInputConnection(const QMetaMethod& signal)
 {
-    if (mConnectingInternally || mInputSlotsConnected)
+    if (qcp::detail::connectingInternally() || mInputSlotsConnected.load(std::memory_order_relaxed))
         return;
     static const QList<QByteArray> eventTypes { "QMouseEvent*", "QWheelEvent*", "QKeyEvent*", "QInputEvent*" };
-    for (const QByteArray& type : signal.parameterTypes())
-        if (eventTypes.contains(type))
-            mInputSlotsConnected = true;
+    const auto handsOutAnEvent = [](const QByteArray& type) { return eventTypes.contains(type); };
+    if (std::ranges::any_of(signal.parameterTypes(), handsOutAnEvent))
+        mInputSlotsConnected.store(true, std::memory_order_relaxed);
 }
 
 void QCustomPlot::connectNotify(const QMetaMethod& signal)
@@ -4952,8 +4976,8 @@ bool QCustomPlot::event(QEvent* event)
 bool QCustomPlot::handleInScope(QEvent* event)
 {
     // Outside the scope: the scope's closing flush delivers the slots, and the hook must come after them.
-    const InputEventScope hook(deliversToSlots(event) ? static_cast<QInputEvent*>(event) : nullptr,
-                               mInputSlotsConnected);
+    const qcp::detail::InputEventScope hook(deliversToSlots(event) ? static_cast<QInputEvent*>(event) : nullptr,
+                                            this);
     const QCPEmissionScope scope(scopeKindOf(event->type()), this);
     return handleEvent(event);
 }
@@ -5047,7 +5071,7 @@ void QCustomPlot::forwardTouchAsMouse(QEvent::Type type, const QEventPoint& poin
                       Qt::LeftButton, release ? Qt::NoButton : Qt::LeftButton, touch->modifiers(),
                       QPointingDevice::primaryPointingDevice());
     mTouch.mouseDown = !release; // first: the mouse handlers may delete the plot
-    const InputEventScope hook(&mouse, mInputSlotsConnected); // outside the scope below: its flush delivers to slots
+    const qcp::detail::InputEventScope hook(&mouse, this); // outside the scope below: its flush delivers to slots
     // Delivers before the event on this stack dies.
     const QCPEmissionScope scope(QCPEmissionScope::Kind::Event);
     if (type == QEvent::MouseButtonPress)

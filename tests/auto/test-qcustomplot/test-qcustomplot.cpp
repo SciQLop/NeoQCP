@@ -3,6 +3,9 @@
 #include <QTest>
 #include <QtDebug>
 #include <QtTest/qtestspontaneevent.h>
+#include <memory>
+#include <thread>
+#include <utility>
 #include "test-qcustomplot.h"
 #include "../misuse-recorder.h"
 #include "../retire-helper.h"
@@ -518,6 +521,103 @@ void TestQCustomPlot::aSlotOnASignalOfTheSelectionRectOrATextElementTurnsTheInpu
   QCoreApplication::sendEvent(&other, &press);
   QVERIFY(setInputEventHandler(previous) == recordHook);
   QCOMPARE(gKeyOrder, (QStringList{"hook before", "hook after"}));
+}
+
+namespace
+{
+// The hook entries one key press records on \a plot.
+QStringList hookEntriesOfAKeyPress(QCustomPlot* plot)
+{
+  gKeyOrder.clear();
+  const auto previous = setInputEventHandler(recordHook);
+  QKeyEvent press(QEvent::KeyPress, Qt::Key_Left, Qt::NoModifier);
+  QCoreApplication::sendEvent(plot, &press);
+  if (setInputEventHandler(previous) != recordHook)
+    gKeyOrder << "another hook was installed meanwhile";
+  return std::exchange(gKeyOrder, {});
+}
+}
+
+// An element made without a plot reports its connections when it joins one: its connectNotify had no plot to tell.
+void TestQCustomPlot::aTextElementConnectedBeforeItJoinsThePlotTurnsTheInputHookOn()
+{
+  layOut(mPlot, QCP::Interactions());
+  auto title = std::make_unique<QCPTextElement>(nullptr, QStringLiteral("Title"));
+  connect(title.get(), &QCPTextElement::clicked, mPlot, [](QMouseEvent*) {});
+  mPlot->plotLayout()->insertRow(0);
+  QVERIFY(mPlot->plotLayout()->addElement(0, 0, std::move(title)));
+  QCOMPARE(hookEntriesOfAKeyPress(mPlot), (QStringList{"hook before", "hook after"}));
+}
+
+// The rect's connections are reported to the rect's plot, so the plot only takes a rect made for it.
+void TestQCustomPlot::aSelectionRectOfAnotherPlotOrOfNoneIsRefused()
+{
+  test_misuse::Scoped scoped;
+  QCPSelectionRect* const own = mPlot->selectionRect();
+  QCustomPlot other;
+  mPlot->setSelectionRect(QCPHandle<QCPSelectionRect>(new QCPSelectionRect(&other)));
+  auto* const plotless = new QCPSelectionRect(nullptr);
+  mPlot->setSelectionRect(QCPHandle<QCPSelectionRect>(plotless));
+  if (mPlot->selectionRect() != plotless) // refused: nobody owns it
+    delete plotless;
+  QCOMPARE(mPlot->selectionRect(), own);
+  QCOMPARE(test_misuse::calls.size(), size_t(2));
+}
+
+// A slot of the event connects the first slot on an input signal: the signals after it in the same event reach
+// that slot, so the hook still runs after the event (its before-call had been skipped).
+void TestQCustomPlot::aSlotConnectedDuringAnEventGetsTheHookAfterIt()
+{
+  layOut(mPlot, QCP::iSelectPlottables);
+  flatGraph(mPlot);
+  connect(mPlot, &QCustomPlot::selectionChangedByUser, mPlot, [this] {
+    connect(mPlot, &QCustomPlot::plottableClick, mPlot, [](QCPPlottable*, int, QMouseEvent*) {});
+  }, Qt::SingleShotConnection);
+  gKeyOrder.clear();
+  const auto previous = setInputEventHandler(recordHook);
+  clickAt(mPlot, pixelOf(mPlot, 5, 5));
+  QVERIFY(setInputEventHandler(previous) == recordHook);
+  QCOMPARE(gKeyOrder, (QStringList{"hook after"}));
+}
+
+// The plot a slot deleted can no longer say whether a slot connected meanwhile, so the hook runs after the event.
+void TestQCustomPlot::anEventWhoseSlotDeletesThePlotGetsTheHookAfterIt()
+{
+  layOut(mPlot, QCP::iSelectPlottables);
+  flatGraph(mPlot);
+  connect(mPlot, &QCustomPlot::selectionChangedByUser, mPlot, [this] {
+    delete mPlot;
+    mPlot = nullptr;
+  }, Qt::SingleShotConnection);
+  gKeyOrder.clear();
+  const auto previous = setInputEventHandler(recordHook);
+  clickAt(mPlot, pixelOf(mPlot, 5, 5));
+  QVERIFY(setInputEventHandler(previous) == recordHook);
+  QVERIFY(!mPlot);
+  QCOMPARE(gKeyOrder, (QStringList{"hook after"}));
+}
+
+// A legend group and an intervals plottable connect C++ slots to the plot's input signals. Those slots keep no
+// event, so the hook stays off until a slot of a user connects.
+void TestQCustomPlot::theLibrarysOwnInputConnectionsLeaveTheInputHookOff()
+{
+  layOut(mPlot, QCP::Interactions());
+  QVERIFY(mPlot->addPlottableGroup(QStringLiteral("g")));
+  QVERIFY(mPlot->axisRect()->add<QCPIntervals>());
+  QCOMPARE(hookEntriesOfAKeyPress(mPlot), QStringList());
+  connect(mPlot, &QCustomPlot::legendDoubleClick, mPlot, [](QCPLegend*, QCPLegendItem*, QMouseEvent*) {});
+  QCOMPARE(hookEntriesOfAKeyPress(mPlot), (QStringList{"hook before", "hook after"}));
+}
+
+// connectNotify runs on the thread that connects: a slot connected from another thread turns the hook on too.
+void TestQCustomPlot::aSlotConnectedFromAnotherThreadTurnsTheInputHookOn()
+{
+  layOut(mPlot, QCP::Interactions());
+  QObject receiver;
+  std::thread([this, &receiver] {
+    QObject::connect(mPlot, &QCustomPlot::keyPress, &receiver, [](QKeyEvent*) {}, Qt::DirectConnection);
+  }).join();
+  QCOMPARE(hookEntriesOfAKeyPress(mPlot), (QStringList{"hook before", "hook after"}));
 }
 
 // Mouse and wheel events get the same hook, once per event, around every slot of the handler (the click signals

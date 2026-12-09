@@ -6,6 +6,7 @@
 #include "../layoutelements/layoutelement-axisrect.h"
 #include "../layoutelements/layoutelement-legend-intervals.h"
 #include "../misuse.h"
+#include <QScopedValueRollback>
 #include <QFontMetricsF>
 #include <QSet>
 #include <algorithm>
@@ -162,7 +163,10 @@ void QCPIntervals::parentPlotInitialized(QCustomPlot* parentPlot)
         disconnect(mKeyPlot, &QCustomPlot::keyPress, this, &QCPIntervals::handleKeyPress);
     mKeyPlot = parentPlot;
     if (mKeyPlot)
+    {
+        const QScopedValueRollback internally(qcp::detail::connectingInternally(), true);
         connect(mKeyPlot, &QCustomPlot::keyPress, this, &QCPIntervals::handleKeyPress);
+    }
 }
 
 //! The lane layout of the plot the plottable arrives in: the default one add<T>() has always made

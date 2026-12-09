@@ -452,6 +452,7 @@ protected:
                                QCP::AntialiasedElement overrideElement) const;
 
 private:
+    void reportConnectionsToThePlot();
     //! The identity of this object raw, for the per-object view builders (K8).
     [[nodiscard]] QCustomPlot* parentPlotRaw() const { return mParentPlot; }
     [[nodiscard]] QCPLayer* layerRaw() const { return mLayer; }
