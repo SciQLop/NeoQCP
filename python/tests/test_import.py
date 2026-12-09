@@ -1,5 +1,6 @@
 """Task 1: the package skeleton imports, and a plot exists."""
 
+import ast
 import os
 import re
 import subprocess
@@ -143,7 +144,7 @@ def test_a_missing_pyside_hook_warns_once_and_names_it():
     setup = "import PySide6.QtWidgets\nsys.modules['shibokensupport.signature.mapping'] = None\n"
     report = "    print([str(w.message) for w in caught if w.category is RuntimeWarning])\n"
     out = run_probe(setup, report)
-    messages = eval(out)
+    messages = ast.literal_eval(out)
     assert len(messages) == 1 and "shibokensupport.signature.mapping" in messages[0], out
 
 
@@ -160,3 +161,9 @@ def test_a_clashing_bare_name_is_left_alone_and_warned():
     out = run_probe(setup, report)
     assert "QCPRange" in out.splitlines()[0], out
     assert out.splitlines()[1] == "someone else True", out
+
+
+def test_the_hook_warning_points_at_the_users_import():
+    setup = "import PySide6.QtWidgets\nsys.modules['shibokensupport.signature.mapping'] = None\n"
+    report = "    print([w.filename for w in caught if w.category is RuntimeWarning])\n"
+    assert ast.literal_eval(run_probe(setup, report)) == ["<string>"]
