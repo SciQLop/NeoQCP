@@ -1416,10 +1416,15 @@
             </inject-code>
         </add-function>
         <!-- Replacing the rubber band: the plot takes ownership of the new one, as in C++. A Python-made rect is
-             handed over through a handle, the same way setTheme passes its theme. -->
+             handed over through a handle, the same way setTheme passes its theme. A rect made with a plot belongs to
+             that plot (its QObject parent), so its wrapper gives it up: a temporary is not freed by the collector.
+             A rect made with no plot stays Python's; the plot refuses it. -->
         <modify-function signature="setSelectionRect(const QCPHandle&lt;QCPSelectionRect&gt;&amp;)" remove="all"/>
         <add-function signature="setSelectionRect(QCPSelectionRect*@selectionRect@)" return-type="void">
             <inject-code class="target" position="beginning">
+                auto* rectWrapper = reinterpret_cast&lt;SbkObject*&gt;(%PYARG_1);
+                if (%1 &amp;&amp; %1->parent() &amp;&amp; Shiboken::Object::hasOwnership(rectWrapper))
+                    Shiboken::Object::releaseOwnership(rectWrapper);
                 %CPPSELF->setSelectionRect(QCPHandle&lt;QCPSelectionRect&gt;(%1));
             </inject-code>
         </add-function>

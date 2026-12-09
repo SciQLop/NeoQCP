@@ -131,3 +131,15 @@ def test_a_selection_rect_a_slot_kept_raises_once_its_plot_is_deleted(qapp):
     shiboken6.delete(plot)
     with pytest.raises(RuntimeError):
         kept[0].pen()
+
+
+class _Rect(NeoQCP.QCPSelectionRect):
+    pass
+
+
+@pytest.mark.parametrize("make", [NeoQCP.QCPSelectionRect, _Rect])
+def test_a_python_made_selection_rect_stays_with_the_plot_once_python_drops_it(qapp, make):
+    plot = NeoQCP.QCustomPlot()
+    plot.setSelectionRect(make(plot))
+    gc.collect()
+    assert isinstance(plot.selectionRect(), make)
