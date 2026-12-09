@@ -143,6 +143,7 @@ COVERED = {
     "createAxisRect": (lambda e: e.plot.createAxisRect(), B.QCPAxisRect),
     "line": (lambda e: e.rect.line([0.0, 1.0], [0.0, 1.0]), B.QCPGraph),
     "colorMap": (lambda e: e.rect.colorMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0]), B.QCPColorMap2),
+    "classicColorMap": (lambda e: e.rect.classicColorMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0]), B.QCPColorMap),
     "colorScale": (lambda e: e.rect.colorScale(), B.QCPColorScale),
     "addInset": (lambda e: e.rect.addInset(QRectF(0.5, 0.03, 0.47, 0.47)), B.QCPAxisRect),
     "text": (lambda e: e.rect.text(B.QCP.AxisRatio(0.5, 0.5), "label"), B.QCPItemText),
@@ -224,7 +225,6 @@ COVERED = {
     "group": (lambda e: group_row(e).group(), B.QCPPlottableGroup),
     "graph": (lambda e: group_graph_row(e).graph(), B.QCPGraph),
     "clipAxisRect": (lambda e: e.plot.addLine().clipAxisRect(), B.QCPAxisRect),
-    "contourMap": (lambda e: e.rect.contourMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0]), B.QCPColorMap2),
 }
 
 # Creators whose name another covered method shares (polarArea is also the angular axis's area, colorScale also the

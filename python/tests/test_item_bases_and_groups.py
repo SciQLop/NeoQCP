@@ -6,11 +6,12 @@ import gc
 import numpy as np
 import pytest
 import shiboken6
-from PySide6.QtCore import QCoreApplication, QEvent, QPointF
-from PySide6.QtGui import QBrush, QColor, QPen
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QBrush, QColor, QMouseEvent, QPen
+from PySide6.QtWidgets import QApplication
 
-from NeoQCP import (MisuseWarning, QCP, QCPAlignmentGroup, QCPGraph, QCPGroupLegendItem, QCPIntervals,
-                    QCPIntervalsLegendItem, QCPItem, QCPItemPosition, QCPLaneLayout, QCPPlottableGroup,
+from NeoQCP import (MisuseWarning, QCP, QCPAlignmentGroup, QCPGraph, QCPGroupLegendItem, QCPIntervalEdit,
+                    QCPIntervals, QCPIntervalsLegendItem, QCPLaneBand, QCPItem, QCPItemPosition, QCPLaneLayout, QCPPlottableGroup,
                     QCPPlottableGroupLegendItem, QCPPolarArea, QCPPolarGrid, QCPRange, QCPSpanItem,
                     QCPWaterfallGraph, QCustomPlot)
 
@@ -206,6 +207,65 @@ def test_intervals_take_rows_lanes_and_a_shared_layout(qapp):
     plot.replot()
 
 
+def send_mouse(plot, kind, position, button, buttons):
+    point = QPointF(position)
+    event = QMouseEvent(kind, point, plot.mapToGlobal(point), button, buttons, Qt.KeyboardModifier.NoModifier)
+    QApplication.sendEvent(plot, event)
+
+
+def drag_with_the_mouse(plot, start, stop):
+    left, none = Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton
+    send_mouse(plot, QEvent.Type.MouseButtonPress, start, left, left)
+    send_mouse(plot, QEvent.Type.MouseMove, stop, none, left)
+    send_mouse(plot, QEvent.Type.MouseButtonRelease, stop, left, none)
+
+
+def editable_bars_on_two_lanes(plot):
+    layout = plot.addLaneLayout()
+    first, second = layout.laneIndex("a"), layout.laneIndex("b")
+    rows = plot.axisRect().intervals([10.0, 60.0], [40.0, 90.0], lane=[first, second], ids=[100, 200],
+                                     laneLayout=layout)
+    rows.setEditable(True)
+    rows.setEditModes(QCPIntervals.EditMode.emMove)
+    plot.setInteractions(QCP.Interaction.iSelectPlottables | QCP.Interaction.iMultiSelect)
+    plot.axisRect().xAxis().setRange(0.0, 100.0)
+    plot.resize(400, 300)
+    plot.replot()
+    return layout, rows
+
+
+def point_on_lane(plot, layout, lane, key):
+    rect = plot.axisRect().rect()
+    band = layout.laneBand(lane, rect)
+    return QPointF(plot.axisRect().xAxis().coordToPixel(key), (band.top + band.bottom) / 2.0)
+
+
+def test_a_lane_band_says_where_a_lane_sits(qapp):
+    plot = QCustomPlot()
+    layout, _ = editable_bars_on_two_lanes(plot)
+    first = layout.laneBand(0, plot.axisRect().rect())
+    second = layout.laneBand(1, plot.axisRect().rect())
+    assert isinstance(first, QCPLaneBand)
+    assert first.top < first.bottom <= second.top
+    assert layout.laneBand(7, plot.axisRect().rect()) is None
+
+
+def test_a_mouse_edit_reaches_a_python_slot_with_the_edit_fields(qapp):
+    plot = QCustomPlot()
+    layout, rows = editable_bars_on_two_lanes(plot)
+    received = []
+    rows.intervalsEdited.connect(received.append)
+    start = point_on_lane(plot, layout, 0, 25.0)
+    stop = point_on_lane(plot, layout, 0, 35.0)
+    drag_with_the_mouse(plot, start, stop)
+    assert len(received) == 1
+    (edit,) = received[0]
+    assert isinstance(edit, QCPIntervalEdit)
+    assert (edit.id, edit.lane) == (100, 0)
+    assert edit.start == pytest.approx(20.0, abs=0.6)
+    assert edit.stop == pytest.approx(50.0, abs=0.6)
+
+
 def test_intervals_options_round_trip(qapp):
     rows = QCustomPlot().axisRect().intervals([0.0], [1.0])
     rows.setStackMode(QCPIntervals.StackMode.skTime)
@@ -242,6 +302,35 @@ def test_intervals_set_data_replaces_the_rows(qapp):
 def test_bad_interval_rows_are_refused(qapp, args, error, message):
     with pytest.raises(error, match=message):
         QCustomPlot().axisRect().intervals(*args)
+
+
+INT_TOP, ID_TOP = 2 ** 31, 2 ** 63
+
+
+@pytest.mark.parametrize("keyword, value", [
+    ("ids", float(ID_TOP)), ("ids", -float(ID_TOP) * 2), ("ids", float("inf")),
+    ("lane", float(INT_TOP)), ("lane", -float(INT_TOP) - 1), ("category", float(INT_TOP)),
+])
+def test_interval_whole_numbers_outside_their_integer_type_are_refused(qapp, keyword, value):
+    with pytest.raises(ValueError, match="range|whole"):
+        QCustomPlot().axisRect().intervals([0.0], [1.0], **{keyword: [value]})
+
+
+@pytest.mark.parametrize("keyword, value", [
+    ("ids", -float(ID_TOP)), ("ids", float(ID_TOP - 1024)), ("lane", float(INT_TOP - 1)), ("lane", 0.0),
+    ("category", -float(INT_TOP)),
+])
+def test_interval_whole_numbers_at_the_edge_of_their_type_are_accepted(qapp, keyword, value):
+    assert QCustomPlot().axisRect().intervals([0.0], [1.0], **{keyword: [value]}).dataCount() == 1
+
+
+def test_a_category_order_outside_the_integers_or_fractional_is_refused(qapp):
+    rows = QCustomPlot().axisRect().intervals([0.0], [1.0])
+    with pytest.raises(ValueError, match="range"):
+        rows.setCategoryOrder([float(INT_TOP)])
+    with pytest.raises(ValueError, match="whole"):
+        rows.setCategoryOrder([0.5])
+    rows.setCategoryOrder([float(INT_TOP - 1)])
 
 
 def test_intervals_have_a_legend_row_of_their_own(qapp):

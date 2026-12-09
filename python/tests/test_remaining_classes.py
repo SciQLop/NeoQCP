@@ -256,14 +256,14 @@ def test_plot_color_scale_takes_the_cell_it_names_and_a_map_joins_it(qapp):
     scale = plot.colorScale(0, 1)
     assert isinstance(scale, QCPColorScale)
     assert plot.plotLayout().element(0, 1) is scale
-    colour_map = plot.axisRect().contourMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0])
+    colour_map = plot.axisRect().colorMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0], colorBar=False)
     colour_map.setColorScale(scale)
     assert colour_map.namedColorScale() is scale
 
 
-def test_contour_map_has_no_colour_scale_and_takes_contour_levels(qapp):
-    colour_map = QCustomPlot().axisRect().contourMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0],
-                                                     dataRange=QCPRange(0.0, 5.0), name="z")
+def test_a_colour_map_without_a_bar_has_no_colour_scale_and_takes_contour_levels(qapp):
+    colour_map = QCustomPlot().axisRect().colorMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0],
+                                                     colorBar=False, dataRange=QCPRange(0.0, 5.0), name="z")
     assert isinstance(colour_map, QCPColorMap2)
     assert colour_map.namedColorScale() is None
     assert colour_map.dataRange().upper == 5.0
@@ -271,6 +271,6 @@ def test_contour_map_has_no_colour_scale_and_takes_contour_levels(qapp):
     assert list(colour_map.contourLevels()) == [1.5, 2.5]
 
 
-def test_contour_map_refuses_a_grid_that_does_not_match_its_axes(qapp):
+def test_a_colour_map_refuses_a_grid_that_does_not_match_its_axes(qapp):
     with pytest.raises(ValueError):
-        QCustomPlot().axisRect().contourMap([0.0, 1.0, 2.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0])
+        QCustomPlot().axisRect().colorMap([0.0, 1.0, 2.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0], colorBar=False)

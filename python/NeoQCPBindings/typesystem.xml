@@ -44,6 +44,7 @@
                 installPartConverter&lt;QCPLine&gt;("QCPLine", Shiboken::SbkType&lt;QCPLine&gt;());
                 installPartConverter&lt;QCPColorMapped&gt;("QCPColorMapped", Shiboken::SbkType&lt;QCPColorMapped&gt;());
                 installPartConverter&lt;QCPColorMap2&gt;("QCPColorMap2", Shiboken::SbkType&lt;QCPColorMap2&gt;());
+                installPartConverter&lt;QCPColorMap&gt;("QCPColorMap", Shiboken::SbkType&lt;QCPColorMap&gt;());
                 installPartConverter&lt;QCPColorScale&gt;("QCPColorScale", Shiboken::SbkType&lt;QCPColorScale&gt;());
                 installPartConverter&lt;QCPLayoutGrid&gt;("QCPLayoutGrid", Shiboken::SbkType&lt;QCPLayoutGrid&gt;());
                 installPartConverter&lt;QCPLayoutInset&gt;("QCPLayoutInset", Shiboken::SbkType&lt;QCPLayoutInset&gt;());
@@ -153,6 +154,15 @@
     <rejection class="QCPAxisRect" field-name="mWheelZoomRestoreTimer"/>
     <rejection class="QCPAxisRect" field-name="mTitleStyle"/>
     <rejection class="QCPAxisRect" field-name="mWheelZooming"/>
+    <rejection class="QCPColorMap" field-name="mMapData"/>
+    <rejection class="QCPColorMap" field-name="mInterpolate"/>
+    <rejection class="QCPColorMap" field-name="mTightBoundary"/>
+    <rejection class="QCPColorMap" field-name="mColorScale"/>
+    <rejection class="QCPColorMap" field-name="mMapImage"/>
+    <rejection class="QCPColorMap" field-name="mUndersampledMapImage"/>
+    <rejection class="QCPColorMap" field-name="mLegendIcon"/>
+    <rejection class="QCPColorMap" field-name="mMapImageInvalidated"/>
+    <rejection class="QCPColorMap" field-name="mImageBuildCount"/>
     <rejection class="QCPColorMapped" field-name="mDataRange"/>
     <rejection class="QCPColorMapped" field-name="mDataRangeChosen"/>
     <rejection class="QCPColorMapped" field-name="mDataScale"/>
@@ -750,6 +760,11 @@
     <!-- QCPRange: a value with lower/upper (range(), setRange()). -->
     <value-type name="QCPRange"/>
 
+    <!-- QCPIntervalEdit and QCPLaneBand: plain records with public fields. The first is what QCPIntervals.intervalsEdited
+         delivers (a list of them), the second what QCPLaneLayout.laneBand returns. -->
+    <value-type name="QCPIntervalEdit"/>
+    <value-type name="QCPLaneBand"/>
+
     <!-- QCPScale: the mapping an axis applies (linear, log, symlog). Its factories are static. -->
     <value-type name="QCPScale">
         <enum-type name="Kind" python-type="IntEnum"/>
@@ -1173,6 +1188,27 @@
             </inject-code>
         </add-function>
     </object-type>
+    <!-- The classic colour map: a regular grid of cells, the only map with setInterpolate. QCPAxisRect.classicColorMap()
+         makes it. The cell store (QCPColorMapData) and its constructors are not bound: the data comes from arrays. -->
+    <object-type name="QCPColorMap" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-buffers.h"/>
+        <modify-function signature="QCPColorMap()" remove="all"/>
+        <modify-function signature="QCPColorMap(std::unique_ptr&lt;QCPColorMapData&gt;)" remove="all"/>
+        <modify-function signature="QCPColorMap(const QCPColorMapData&amp;)" remove="all"/>
+        <modify-function signature="setData(std::unique_ptr&lt;QCPColorMapData&gt;)" remove="all"/>
+        <modify-function signature="setData(const QCPColorMapData&amp;)" remove="all"/>
+        <modify-function signature="data()const" remove="all"/>
+        <add-function signature="setData(PyObject@x@, PyObject@y@, PyObject@z@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*%CPPSELF, nullptr);
+                auto cells = classicCellsOf(%1, %2, %3);
+                if (!cells)
+                    return nullptr;
+                %CPPSELF->setData(std::move(cells));
+            </inject-code>
+        </add-function>
+    </object-type>
     <object-type name="QCPLine" parent-management="yes" force-abstract="yes">
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
         <enum-type name="LineStyle" python-type="IntEnum"/>
@@ -1521,6 +1557,25 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPColorMap2_IDX]), result, self);
             </inject-code>
         </add-function>
+        <!-- classicColorMap(): add<QCPColorMap>() over a regular grid; the keywords are colorMap()'s, plus interpolate. -->
+        <add-function signature="classicColorMap(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@gradient@ = nullptr, QCPScale@dataScale@ = QCPScale::linear(), bool@colorBar@ = true, QCPRange*@dataRange@ = nullptr, QString@name@ = QString(), bool@interpolate@ = true)" return-type="QCPColorMap*">
+            <inject-code class="target" position="beginning">
+                QCPColorMapOptions options;
+                QCPColorGradient gradient(QCPColorGradient::gpViridis);
+                if (isGiven(%4) &amp;&amp; !gradientArgument(%4, gradient))
+                    return nullptr;
+                options.gradient = gradient;
+                options.dataScale = %5;
+                options.colorBar = %6;
+                if (%7)
+                    options.dataRange = *%7;
+                options.name = %8;
+                QCPColorMap* result = classicColorMapInPlace(*%CPPSELF, %1, %2, %3, options, %9);
+                if (!result &amp;&amp; PyErr_Occurred())
+                    return nullptr;
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPColorMap_IDX]), result, self);
+            </inject-code>
+        </add-function>
         <!-- Interval rows: start and stop are numbers, lane, category and ids default to 0 and 0..n-1, labels to none.
              A bad column set is a ValueError. -->
         <add-function signature="intervals(PyObject@start@, PyObject@stop@, PyObject@lane@ = nullptr, PyObject@category@ = nullptr, PyObject@ids@ = nullptr, PyObject@labels@ = nullptr, QCPLaneLayout*@laneLayout@ = nullptr, QString@name@ = QString())" return-type="QCPIntervals*">
@@ -1553,25 +1608,6 @@
                     graph->setName(%3);
                 }
                 %PYARG_0 = createdPartToPython(graph, self);
-            </inject-code>
-        </add-function>
-        <!-- contourMap(): a colour map that joins no colour scale, for contour lines alone (C++: add<QCPColorMap2>(), then
-             setColorScale(nullptr)). Its contours are set on the returned map. -->
-        <add-function signature="contourMap(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@gradient@ = nullptr, QCPRange*@dataRange@ = nullptr, QString@name@ = QString())" return-type="QCPColorMap2*">
-            <inject-code class="target" position="beginning">
-                QCPColorMapOptions options;
-                QCPColorGradient gradient(QCPColorGradient::gpViridis);
-                if (isGiven(%4) &amp;&amp; !gradientArgument(%4, gradient))
-                    return nullptr;
-                options.gradient = gradient;
-                options.colorBar = false;
-                if (%5)
-                    options.dataRange = *%5;
-                options.name = %6;
-                QCPColorMap2* result = colorMapInPlace(*%CPPSELF, %1, %2, %3, options);
-                if (!result &amp;&amp; PyErr_Occurred())
-                    return nullptr;
-                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPColorMap2_IDX]), result, self);
             </inject-code>
         </add-function>
         <!-- addInset() returns a fluent handle. The inset's Python object is owned by the plot, not by this rect:
@@ -2336,6 +2372,15 @@
         <enum-type name="Placement" python-type="IntEnum"/>
         <modify-function signature="QCPLaneLayout(QObject*)" remove="all"/>
         <modify-function signature="laneBand(int,const QRect&amp;)const" remove="all"/>
+        <add-function signature="laneBand(int@lane@, QRect@axisRect@)const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                const auto band = %CPPSELF->laneBand(%1, %2);
+                if (band)
+                    %PYARG_0 = Shiboken::Conversions::copyToPython(Shiboken::SbkType&lt;QCPLaneBand&gt;(), &amp;*band);
+                else
+                    %PYARG_0 = Py_None, Py_INCREF(Py_None);
+            </inject-code>
+        </add-function>
         <modify-function signature="setLaneRows(const QObject*,std::vector&lt;int&gt;)" remove="all"/>
         <modify-function signature="removeLaneRows(const QObject*)" remove="all"/>
         <modify-function signature="displayLanes()const" remove="all"/>
@@ -2384,10 +2429,10 @@
         </add-function>
         <add-function signature="setCategoryOrder(PyObject@order@)" return-type="void">
             <inject-code class="target" position="beginning">
-                const auto order = doublesOf(%1, "order");
-                if (!order)
+                std::vector&lt;qint64&gt; order;
+                if (!wholeNumbersIn(%1, "order", intRange, order))
                     return nullptr;
-                %CPPSELF->setCategoryOrder(std::vector&lt;int&gt;(order->begin(), order->end()));
+                %CPPSELF->setCategoryOrder(std::vector&lt;int&gt;(order.begin(), order.end()));
             </inject-code>
         </add-function>
         <add-function signature="setSnapTimes(PyObject@times@)" return-type="void">

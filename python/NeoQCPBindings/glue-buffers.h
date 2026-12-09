@@ -585,6 +585,21 @@ inline bool setGridInPlace(QCPColorMap2& map, PyObject* x, PyObject* y, PyObject
     return true;
 }
 
+// The styling both colour maps take from QCPColorMapOptions.
+template <typename Map>
+void styleColorMap(Map& map, const QCPColorMapOptions& options)
+{
+    if (!options.colorBar)
+        map.setColorScale(nullptr);
+    map.setGradient(options.gradient);
+    map.setDataScale(options.dataScale);
+    map.setName(options.name);
+    if (options.dataRange)
+        map.setDataRange(*options.dataRange);
+    else
+        map.rescaleDataRange(true);
+}
+
 // A new colour map on \a rect over x, y and z, styled as QCPAxisRect::colorMap() styles it. Errors set and
 // nullptr returned.
 inline QCPColorMap2* colorMapInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyObject* z,
@@ -598,18 +613,49 @@ inline QCPColorMap2* colorMapInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y
     if (!map)
         return nullptr;
     map->setDataSource(std::move(source));
-    if (!options.colorBar)
-        map->setColorScale(nullptr);
-    map->setGradient(options.gradient);
-    map->setDataScale(options.dataScale);
-    map->setName(options.name);
-    if (options.dataRange)
-        map->setDataRange(*options.dataRange);
-    else
-        map->rescaleDataRange(true);
+    styleColorMap(*map, options);
     return map.get();
 }
 
+// The cells of a classic colour map from x, y and z: a regular grid from the first to the last x and y (the cells
+// are evenly spaced, as QCPColorMapData keeps them). Nullptr with the error set when z does not fit or there are
+// fewer than two values on an axis.
+inline std::unique_ptr<QCPColorMapData> classicCellsOf(PyObject* x, PyObject* y, PyObject* z)
+{
+    const auto source = neoqcpSource2D(x, y, z);
+    if (!source && PyErr_Occurred())
+        return nullptr;
+    const int nx = source ? source->xSize() : 0;
+    const int ny = source ? source->ySize() : 0;
+    if (nx < 2 || ny < 2) {
+        PyErr_SetString(PyExc_ValueError, "a classic colour map needs at least two x values and two y values");
+        return nullptr;
+    }
+    auto cells = std::make_unique<QCPColorMapData>(nx, ny, QCPRange(source->xAt(0), source->xAt(nx - 1)),
+                                                   QCPRange(source->yAt(0, 0), source->yAt(0, ny - 1)));
+    for (int i = 0; i < nx; ++i) {
+        for (int j = 0; j < ny; ++j)
+            cells->setCell(i, j, source->zAt(i, j));
+    }
+    return cells;
+}
+
+// A new classic colour map on \a rect, styled like colorMapInPlace's. Errors set and nullptr returned.
+inline QCPColorMap* classicColorMapInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyObject* z,
+                                           const QCPColorMapOptions& options, bool interpolate)
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(rect, nullptr);
+    auto cells = classicCellsOf(x, y, z);
+    if (!cells)
+        return nullptr;
+    const auto map = rect.add<QCPColorMap>();
+    if (!map)
+        return nullptr;
+    map->setData(std::move(cells));
+    map->setInterpolate(interpolate);
+    styleColorMap(*map, options);
+    return map.get();
+}
 
 // The C++ type name each position form converts under (its shiboken converter).
 inline const char* positionTypeName(const QCP::Data&) { return "QCP::Data"; }
@@ -825,16 +871,19 @@ inline bool shapeOptionsFrom(QCPShapeOptions& options, PyObject* pen, PyObject* 
     return true;
 }
 
-// An integer column of an interval call: the whole numbers of \a object, or \a count defaults (all 0, or 0..count-1
-// when \a ascending). False with the error set when it is not whole numbers.
-inline bool wholeNumbersOf(PyObject* object, const char* name, std::size_t count, bool ascending, std::vector<qint64>& out)
+// The whole numbers an integer type holds: [lowest, ceiling) as doubles, so the 64-bit ceiling (2^63) is exact.
+struct WholeRange
 {
-    if (!isGiven(object)) {
-        out.assign(count, 0);
-        if (ascending)
-            std::iota(out.begin(), out.end(), qint64 { 0 });
-        return true;
-    }
+    double lowest;
+    double ceiling;
+};
+inline constexpr WholeRange intRange { -2147483648.0, 2147483648.0 };
+inline constexpr WholeRange int64Range { -9223372036854775808.0, 9223372036854775808.0 };
+
+// The whole numbers of \a object inside \a range. False with the error set when one is not whole or out of range
+// (a cast of such a double is undefined behaviour).
+inline bool wholeNumbersIn(PyObject* object, const char* name, WholeRange range, std::vector<qint64>& out)
+{
     const auto numbers = doublesOf(object, name);
     if (!numbers)
         return false;
@@ -844,8 +893,25 @@ inline bool wholeNumbersOf(PyObject* object, const char* name, std::size_t count
             PyErr_Format(PyExc_ValueError, "%s must be whole numbers", name);
             return false;
         }
+        if (number < range.lowest || number >= range.ceiling) {
+            PyErr_Format(PyExc_ValueError, "%s out of range", name);
+            return false;
+        }
         out.push_back(static_cast<qint64>(number));
     }
+    return true;
+}
+
+// An integer column of an interval call: the whole numbers of \a object, or \a count defaults (all 0, or 0..count-1
+// when \a ascending).
+inline bool wholeNumbersOf(PyObject* object, const char* name, std::size_t count, bool ascending, WholeRange range,
+                           std::vector<qint64>& out)
+{
+    if (isGiven(object))
+        return wholeNumbersIn(object, name, range, out);
+    out.assign(count, 0);
+    if (ascending)
+        std::iota(out.begin(), out.end(), qint64 { 0 });
     return true;
 }
 
@@ -883,8 +949,9 @@ inline std::optional<qcp::intervals::Columns> intervalColumnsFrom(PyObject* star
     const std::size_t count = starts->size();
     std::vector<qint64> lanes, categories, rowIds;
     qcp::intervals::Columns columns;
-    if (!wholeNumbersOf(lane, "lane", count, false, lanes) || !wholeNumbersOf(category, "category", count, false, categories)
-        || !wholeNumbersOf(ids, "ids", count, true, rowIds) || !labelsOf(labels, columns.labels))
+    if (!wholeNumbersOf(lane, "lane", count, false, intRange, lanes)
+        || !wholeNumbersOf(category, "category", count, false, intRange, categories)
+        || !wholeNumbersOf(ids, "ids", count, true, int64Range, rowIds) || !labelsOf(labels, columns.labels))
         return std::nullopt;
     columns.start = *starts;
     columns.stop = *stops;
