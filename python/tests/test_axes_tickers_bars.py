@@ -2,6 +2,8 @@
 9, 16, 17, 22, 24, 25, 26, 29)."""
 
 import gc
+import os
+import subprocess
 import sys
 import weakref
 
@@ -131,6 +133,50 @@ def test_callables_of_a_dead_plot_are_released(qapp):
     gc.collect()
     QTest.qWait(0)
     assert ref() is None
+
+
+def link_with_callable_closing_over_its_plot():
+    """Returns only a weakref to the plot: `del plot` in the caller would empty the closure cell and hide the cycle."""
+    plot = NeoQCP.QCustomPlot()
+    rect = plot.axisRect()
+    source = rect.axis(NeoQCP.QCPAxis.atLeft)
+    follower = rect.axis(NeoQCP.QCPAxis.atRight)
+    follower.linkTo(source, lambda c: (plot, c)[1], lambda f: f)
+    source.setRange(NeoQCP.QCPRange(0, 10))
+    return weakref.ref(plot)
+
+
+def test_link_callable_closing_over_its_plot_does_not_keep_the_plot_alive(qapp):
+    plot_ref = link_with_callable_closing_over_its_plot()
+    gc.collect()
+    assert plot_ref() is None
+
+
+def test_linked_plot_survives_interpreter_exit(tmp_path):
+    script = tmp_path / "linked_at_exit.py"
+    script.write_text(
+        "import NeoQCP\n"
+        "from PySide6.QtWidgets import QApplication\n"
+        "app = QApplication([])\n"
+        "plot = NeoQCP.QCustomPlot()\n"
+        "rect = plot.axisRect()\n"
+        "source = rect.axis(NeoQCP.QCPAxis.atLeft)\n"
+        "follower = rect.axis(NeoQCP.QCPAxis.atRight)\n"
+        "follower.linkTo(source, lambda c: 2.0 * c, lambda f: f / 2.0)\n"
+        "source.setRange(NeoQCP.QCPRange(0, 10))\n"
+    )
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
+    result = subprocess.run([sys.executable, str(script)], env=env, timeout=60, capture_output=True)
+    assert result.returncode == 0, result.stderr.decode(errors="replace")
+
+
+def test_axis_of_another_plot_given_to_a_handle_setter_warns_and_does_not_crash(qapp):
+    plot = NeoQCP.QCustomPlot()
+    graph = plot.axisRect().line([0.0, 1.0], [0.0, 1.0])
+    other_axis = NeoQCP.QCustomPlot().axisRect().axis(NeoQCP.QCPAxis.atLeft)
+    with pytest.warns(NeoQCP.MisuseWarning):
+        graph.setValueAxis(other_axis)
+    assert graph.valueAxis() is not other_axis
 
 
 def test_callable_that_raises_is_reported_not_fatal(qapp, monkeypatch):

@@ -40,7 +40,7 @@ struct NeoqcpBuffer {
 
     ~NeoqcpBuffer()
     {
-        if (!Py_IsInitialized())
+        if (pythonIsGone())
             return;
         Shiboken::GilState gil;
         PyBuffer_Release(&view);

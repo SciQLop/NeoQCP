@@ -579,6 +579,7 @@
          take a Python object; positionFromPython names the forms it accepts. -->
     <value-type name="QCPItemAnchorOps" default-constructor="QCPItemAnchorOps()"/>
     <value-type name="QCPItemPositionOps" default-constructor="QCPItemPositionOps()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
         <modify-function signature="set(const QCP::Position&amp;)const" remove="all"/>
         <modify-function signature="asPosition(bool*)const" remove="all"/>
@@ -619,6 +620,7 @@
     <!-- QCPTextStyle: the style of a text or an annotation's text. Its keywords are the fields a caller sets; the
          rest keep the struct's defaults (no border, no background). -->
     <value-type name="QCPTextStyle" default-constructor="QCPTextStyle()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
         <modify-function signature="QCPTextStyle(const QCPTextStyle&amp;)" remove="all"/>
             <add-function signature="QCPTextStyle(PyObject@other@)">
@@ -807,6 +809,7 @@
         <modify-function signature="getMantissa(double,double*)const" remove="all"/>
     </object-type>
     <object-type name="QCPAxisTickerText">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-axes.h"/>
         <!-- fromTicks(positions, labels): a text ticker with one label per position, owned by Python. -->
         <add-function signature="fromTicks(PyObject@positions@, PyObject@labels@)" static="yes" return-type="QCPAxisTickerText*">
@@ -820,6 +823,7 @@
     <object-type name="QCPAxisTickerSymlog"/>
     <object-type name="QCPAxisTickerTime"/>
     <object-type name="QCPAxisBase" parent-management="yes" force-abstract="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-axes.h"/>
         <!-- Protected link hooks that return axis pointers: no Python use, so not bound. -->
         <modify-function signature="doLinkSource()const" remove="all"/>
@@ -839,10 +843,8 @@
         <modify-function signature="linkTo(const QCPHandle&lt;QCPAxisBase&gt;&amp;,QCPAxisFunction,QCPAxisFunction)" remove="all"/>
         <add-function signature="linkTo(QCPAxis*@source@, PyObject@forward@ = nullptr, PyObject@inverse@ = nullptr)" return-type="void">
             <inject-code class="target" position="beginning">
-                QCPAxisFunction forward, inverse;
-                if (!axisFunctionOf(%2, forward) || !axisFunctionOf(%3, inverse))
+                if (!linkAxisTo(%CPPSELF, %1, %2, %3))
                     return nullptr;
-                %CPPSELF->linkTo(QCPHandle&lt;QCPAxisBase&gt;(%1), forward, inverse);
             </inject-code>
         </add-function>
         <enum-type name="SelectablePart" flags="SelectableParts"/>
@@ -890,6 +892,7 @@
     <!-- The text and annotation items, returned by QCPAxisRect.text() and annotation(). Their draw overrides take the
          opaque painter types, so draw is removed, as QCPLine's is. -->
     <object-type name="QCPItemText" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
         <modify-function signature="setPosition(const QCP::Position&amp;)" remove="all"/>
         <add-function signature="setPosition(PyObject@at@)" return-type="void">
@@ -916,6 +919,7 @@
     <object-type name="QCPColorScale" parent-management="yes"/>
     <!-- The 2-D colour map: QCPAxisRect.colorMap() returns it. Its data is set from arrays (setData below). -->
     <object-type name="QCPColorMap2" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
         <!-- The templated setData overloads are not bound; this one reads numpy arrays through glue-buffers.h. -->
         <add-function signature="setData(PyObject@x@, PyObject@y@, PyObject@z@)" return-type="void">
@@ -1130,6 +1134,7 @@
              which the wrapper must include itself. pen is a pointer so None means "no pen";
              width is a pixel count; None keeps the default width. -->
         <inject-code class="native" position="beginning">#include &lt;qcustomplot.h&gt;</inject-code>
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
         <add-function signature="line(PyObject@keys@, PyObject@values@, PyObject@pen@ = nullptr, PyObject@width@ = nullptr, QString@name@ = QString(), QCPScatterStyle*@scatterStyle@ = nullptr, QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPGraph*">
             <inject-code class="target" position="beginning">
@@ -1780,6 +1785,7 @@
         <modify-function signature="recordMarkers(QCPDrawContext&amp;,const QCPGraphComponent&amp;,const std::vector&lt;QPointF&gt;&amp;,const std::vector&lt;int&gt;&amp;,bool,const std::vector&lt;char&gt;&amp;,bool)const" remove="all"/>
         <modify-function signature="recordFills(QCPDrawContext&amp;,const QCPMultiDataSource&amp;,int,int)const" remove="all"/>
         <modify-function signature="recordErrorBars(QCPDrawContext&amp;,const QCPMultiDataSource&amp;,bool,int,int)const" remove="all"/>
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
         <add-function signature="componentLineStyle(int@index@)const" return-type="QCPLine::LineStyle">
             <inject-code class="target" position="beginning">QCPLine::LineStyle style = %CPPSELF->component(%1).lineStyle;
@@ -1875,6 +1881,7 @@
         <!-- The seven QCP::Position forms and the pixel offset: each is constructible from Python. Aggregates, so the
              constructors are added; copies are by value (a const reference would need a default-built local). -->
         <value-type name="Data" default-constructor="QCP::Data()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
             <modify-function signature="Data(const QCP::Data&amp;)" remove="all"/>
             <add-function signature="Data()">
@@ -1891,6 +1898,7 @@
             </add-function>
         </value-type>
         <value-type name="AxisRatio" default-constructor="QCP::AxisRatio()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
             <modify-function signature="AxisRatio(const QCP::AxisRatio&amp;)" remove="all"/>
             <add-function signature="AxisRatio()">
@@ -1907,6 +1915,7 @@
             </add-function>
         </value-type>
         <value-type name="Pixels" default-constructor="QCP::Pixels()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
             <modify-function signature="Pixels(const QCP::Pixels&amp;)" remove="all"/>
             <add-function signature="Pixels()">
@@ -1923,6 +1932,7 @@
             </add-function>
         </value-type>
         <value-type name="PixelOffset" default-constructor="QCP::PixelOffset()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
             <modify-function signature="PixelOffset(const QCP::PixelOffset&amp;)" remove="all"/>
             <add-function signature="PixelOffset()">
@@ -1939,6 +1949,7 @@
             </add-function>
         </value-type>
         <value-type name="DataXRatioY" default-constructor="QCP::DataXRatioY()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
             <modify-function signature="DataXRatioY(const QCP::DataXRatioY&amp;)" remove="all"/>
             <add-function signature="DataXRatioY()">
@@ -1955,6 +1966,7 @@
             </add-function>
         </value-type>
         <value-type name="RatioXDataY" default-constructor="QCP::RatioXDataY()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
             <modify-function signature="RatioXDataY(const QCP::RatioXDataY&amp;)" remove="all"/>
             <add-function signature="RatioXDataY()">
@@ -1971,6 +1983,7 @@
             </add-function>
         </value-type>
         <value-type name="DataOffset" default-constructor="QCP::DataOffset()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
             <modify-function signature="DataOffset(const QCP::DataOffset&amp;)" remove="all"/>
             <add-function signature="DataOffset(QCP::Data@at@, QCP::PixelOffset@offset@)">
@@ -1984,6 +1997,7 @@
             </add-function>
         </value-type>
         <value-type name="AnchorOffset" default-constructor="QCP::AnchorOffset()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-buffers.h"/>
             <modify-function signature="AnchorOffset(const QCP::AnchorOffset&amp;)" remove="all"/>
             <add-function signature="AnchorOffset(QCPItemAnchorOps@anchor@, QCP::PixelOffset@offset@)">

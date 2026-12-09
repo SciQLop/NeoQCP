@@ -8,6 +8,19 @@
 #include <QObject>
 #include <unordered_set>
 
+// True once the interpreter is shutting down. Taking the GIL then can hang, so cleanup that would need it
+// is skipped: the objects are left for the process to end.
+// simplify: Py_IsFinalizing is declared only from the 3.13 limited API on, and this module builds against
+// 3.12, so the check is only the initialized test here. Add the finalizing test when the floor reaches 3.13.
+inline bool pythonIsGone()
+{
+#if !defined(Py_LIMITED_API) || Py_LIMITED_API >= 0x030D0000
+    if (Py_IsFinalizing())
+        return true;
+#endif
+    return !Py_IsInitialized();
+}
+
 // The objects whose destruction hook is connected, one entry each. Kept beside the object, not in
 // its properties, so the QObject's dynamic property list stays what the user put there.
 // simplify: a plain set, touched only on the GUI thread (parts are GUI-thread objects). If parts are ever
@@ -36,7 +49,7 @@ void invalidateOnDestroy(T *object)
         return;
     QObject::connect(object, &QObject::destroyed, [key = static_cast<const QObject *>(object)] {
         watchedObjects().erase(key);
-        if (!Py_IsInitialized())
+        if (pythonIsGone())
             return;
         Shiboken::GilState gil;
         if (SbkObject *wrapper = Shiboken::BindingManager::instance().retrieveWrapper(static_cast<const void *>(key)))
@@ -59,7 +72,7 @@ inline std::unordered_set<const void*>& keyEventsWrappedBeforeTheKey()
 // Python, or one that existed before the key was offered, stays valid.
 inline void invalidateKeyEvent(QKeyEvent* event, bool afterDelivery)
 {
-    if (!Py_IsInitialized())
+    if (pythonIsGone())
         return;
     Shiboken::GilState gil;
     const auto key = static_cast<const void*>(event);

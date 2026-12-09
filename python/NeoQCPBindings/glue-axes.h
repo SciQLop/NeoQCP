@@ -6,8 +6,10 @@
 
 #include <shiboken.h>
 #include <QSharedPointer>
+#include <cstdint>
 #include <limits>
 #include <memory>
+#include <string>
 
 // Holds a Python object while a C++ value holds the holder. The last copy to go takes the GIL and drops the
 // reference. Once the interpreter is gone there is nothing left to drop, so the reference is leaked instead.
@@ -15,7 +17,7 @@ inline std::shared_ptr<PyObject> holdPython(PyObject* object)
 {
     Py_INCREF(object);
     return std::shared_ptr<PyObject>(object, [](PyObject* held) {
-        if (!Py_IsInitialized())
+        if (pythonIsGone())
             return;
         Shiboken::GilState gil;
         Py_DECREF(held);
@@ -78,36 +80,89 @@ inline PyObject* textTickerFrom(PyObject* positions, PyObject* labels)
     return Shiboken::Object::newObject(Shiboken::SbkType<QCPAxisTickerText>(), ticker, true, true);
 }
 
-// The function a linked axis calls for each value: a Python callable, held while the axis holds the function.
-// A callable that raises reports the error as unraisable and gives NaN, so the axis gets no crash and no value.
-// False with the error set when the object is not callable.
-inline bool axisFunctionOf(PyObject* callable, QCPAxisFunction& function)
+// The Python-side token of a link. Its capsule goes with the plot's wrapper; when it goes, the token expires,
+// and a link on a plot that outlives its wrapper (a parent-owned plot) answers NaN instead of calling a
+// callable that is gone.
+inline constexpr const char* kLinkTokenName = "neoqcp.link_token";
+
+inline void deleteLinkToken(PyObject* capsule)
 {
-    if (!callable || callable == Py_None) {
-        function = nullptr;
+    delete static_cast<std::shared_ptr<int>*>(PyCapsule_GetPointer(capsule, kLinkTokenName));
+}
+
+// The keys under which a plot's wrapper keeps one axis's link. One link per linked axis: linking again
+// replaces the old one.
+inline std::string linkKey(const QCPAxisBase* follower)
+{
+    return "linkTo." + std::to_string(reinterpret_cast<std::uintptr_t>(follower)) + ".";
+}
+
+// A link function is None or a callable. False with the error set otherwise.
+inline bool isLinkFunction(PyObject* object)
+{
+    if (!object || object == Py_None || PyCallable_Check(object))
         return true;
-    }
-    if (!PyCallable_Check(callable)) {
-        PyErr_SetString(PyExc_TypeError, "a link function must be callable");
-        return false;
-    }
-    auto held = holdPython(callable);
-    function = [held](double value) -> double {
-        Shiboken::GilState gil;
+    PyErr_SetString(PyExc_TypeError, "a link function must be callable");
+    return false;
+}
+
+// The function a linked axis calls for each value. It borrows the callable: the plot's wrapper owns it, and
+// the token says whether it is still there. A callable that raises reports the error as unraisable and
+// gives NaN, so the axis gets no crash and no value.
+inline QCPAxisFunction axisFunctionOf(PyObject* callable, const std::weak_ptr<int>& alive)
+{
+    if (!callable || callable == Py_None)
+        return nullptr;
+    return [callable, alive](double value) -> double {
         const double nan = std::numeric_limits<double>::quiet_NaN();
-        PyObject* result = PyObject_CallFunction(held.get(), "d", value);
+        if (alive.expired())
+            return nan;
+        Shiboken::GilState gil;
+        PyObject* result = PyObject_CallFunction(callable, "d", value);
         if (!result) {
-            PyErr_WriteUnraisable(held.get());
+            PyErr_WriteUnraisable(callable);
             return nan;
         }
         const double converted = PyFloat_AsDouble(result);
         Py_DECREF(result);
         if (converted == -1.0 && PyErr_Occurred()) {
-            PyErr_WriteUnraisable(held.get());
+            PyErr_WriteUnraisable(callable);
             return nan;
         }
         return converted;
     };
+}
+
+// Links \a follower to \a source through the two Python callables (None is the identity). The callables and
+// the token live on the plot's wrapper, which gc can traverse, so a callable that closes over its plot does
+// not keep the plot alive. False with the error set when a callable is not callable or the axis has no plot.
+inline bool linkAxisTo(QCPAxisBase* follower, QCPAxis* source, PyObject* forward, PyObject* inverse)
+{
+    if (!isLinkFunction(forward) || !isLinkFunction(inverse))
+        return false;
+    QCustomPlot* parent = follower->parentPlot();
+    if (!parent) {
+        PyErr_SetString(PyExc_RuntimeError, "the axis has no plot to link through");
+        return false;
+    }
+    PyObject* plot = partPointerToPython<QCustomPlot>(parent);
+    auto* owned = new std::shared_ptr<int>(std::make_shared<int>(0));
+    PyObject* token = PyCapsule_New(owned, kLinkTokenName, deleteLinkToken);
+    if (!plot || !token) {
+        delete owned;
+        Py_XDECREF(token);
+        Py_XDECREF(plot);
+        return false;
+    }
+    const std::string key = linkKey(follower);
+    auto* owner = reinterpret_cast<SbkObject*>(plot);
+    Shiboken::Object::keepReference(owner, (key + "forward").c_str(), forward);
+    Shiboken::Object::keepReference(owner, (key + "inverse").c_str(), inverse);
+    Shiboken::Object::keepReference(owner, (key + "token").c_str(), token);
+    Py_DECREF(token);
+    Py_DECREF(plot);
+    const std::weak_ptr<int> alive = *owned;
+    follower->linkTo(QCPHandle<QCPAxisBase>(source), axisFunctionOf(forward, alive), axisFunctionOf(inverse, alive));
     return true;
 }
 
