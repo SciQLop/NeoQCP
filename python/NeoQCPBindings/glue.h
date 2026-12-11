@@ -174,9 +174,9 @@ inline PyObject *colorMapDataToPython(QCPColorMap *map, PyObject *mapWrapper)
 
 // The decorator each watched plottable has, by address, null when it has none. A decorator dies in two ways: its
 // plottable dies, or it is replaced, and the only replacement Python reaches is installSelectionDecorator, which
-// invalidates the replaced wrapper and updates this map on every path. The plottable's selectionDecoratorChanged
-// signal cannot drive this instead: it is dropped while a scope is open with no receiver or while the plot is being
-// destroyed, and deferred otherwise, so a freed address could be reused before it arrives. Plain statics: the thread rule keeps every caller on the GUI thread.
+// updates this map on every path. The plottable's selectionDecoratorChanged signal cannot drive this instead: it
+// carries only the new pointer (not the one going away) and is skipped during plot teardown. Plain statics: the
+// thread rule keeps every caller on the GUI thread.
 inline std::unordered_map<const void *, const void *> &watchedDecorators()
 {
     static std::unordered_map<const void *, const void *> decorators;
@@ -230,6 +230,8 @@ inline bool installSelectionDecorator(QCPPlottable *plottable, [[maybe_unused]] 
         }
         Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<QCPSelectionDecorator>(), argument, &decorator);
     }
+    if (argument != Py_None && !Shiboken::Object::isValid(argument, true))
+        return false;
     QCPSelectionDecorator *current = plottable->selectionDecorator().get();
     if (decorator == current)
         return true;

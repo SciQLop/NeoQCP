@@ -147,6 +147,15 @@ def test_a_nan_shrink_is_kept_as_given(qapp):
     assert math.isnan(item.shrink().px)
 
 
+def test_a_nan_shrink_draws_as_a_zero_shrink(qapp):
+    def picture(shrink):
+        plot = QCustomPlot()
+        plot.axisRect().annotation(QCP.Data(0.3, 0.2), QCP.Data(0.8, 0.6), "x", shrink=shrink)
+        return plot.toPixmap(200, 150).toImage()
+
+    assert picture(math.nan) == picture(0.0)
+
+
 def test_text_style_takes_a_pen_then_a_brush_positionally(qapp):
     assert QCPTextStyle(QPen(Qt.GlobalColor.red)).pen.color() == QColor(Qt.GlobalColor.red)
     style = QCPTextStyle(QPen(Qt.GlobalColor.red), QBrush(Qt.GlobalColor.blue))

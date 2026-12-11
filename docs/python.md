@@ -140,6 +140,12 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
   in C++: it stays when the Python name is dropped. Made with no plot, it stays Python's, and the plot refuses such
   a selection rect. A theme or a bars group made with no plot is kept alive by the plot or bars it is installed on,
   until a different one or `None` is set.
+- A selection decorator is installed with `plottable.setSelectionDecorator(decorator_or_None)`: the plottable owns it
+  from then on, and the Python wrapper of the decorator it replaces raises `RuntimeError` afterwards. A decorator that
+  is already on a plottable is refused with `ValueError`. `QCPSelectionDecorator` and `QCPSelectionDecoratorBracket`
+  are bound without their drawing functions. Calling Qt's `QObject.setProperty(obj, ...)` unbound, or
+  `QMetaProperty.write()`, bypasses the bindings: for `selectionDecorator` that can delete the decorator twice, so use
+  `setSelectionDecorator()` or `plottable.setProperty(...)`.
 - A link function (the callables given to `linkTo`) must not delete its axis or the source with `shiboken6.delete`.
   The code that called it may still use them. Use `removeAxis()`: it frees the axis later. When the link ends —
   `unlink()` or the follower dying — the plot drops the callables.
@@ -153,14 +159,6 @@ designed yet, so a graph cannot move from one plot to another.
 
 `QCPDrawable.drawnDataRange()` is not bound: it returns an optional `QCPDataBox`, which the bindings do not convert.
 The `QVariant*` out-argument of `layerableAt` and the members that take a painter or a raw buffer are not bound either.
-
-A selection decorator is installed with `plottable.setSelectionDecorator(decorator_or_None)`: the plottable owns it from
-then on, and the Python wrapper of the decorator it replaces raises `RuntimeError` afterwards. A decorator that is
-already on a plottable is refused with `ValueError`. `QCPSelectionDecorator` and `QCPSelectionDecoratorBracket` are
-bound without their drawing functions.
-
-Calling Qt's `QObject.setProperty(obj, ...)` unbound, or `QMetaProperty.write()`, bypasses the bindings. For
-`selectionDecorator` that can delete the decorator twice, so use `setSelectionDecorator()` or `plottable.setProperty(...)`.
 
 `QCPCoordinateSystem` is not bound, so `plottable.system()` and `position.system()` are not in Python. Its core is
 `transform()` and the key window, whose value types the bindings do not convert, and a system of your own is a Python

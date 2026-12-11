@@ -1148,3 +1148,16 @@ def test_a_python_made_bars_group_read_back_does_not_keep_the_plot_alive(qapp):
 
     assert plot_dies_after(build)
 
+
+def test_a_replaced_decorator_is_refused_as_dead_not_as_installed(qapp):
+    plot = NeoQCP.QCustomPlot()
+    line, other = a_line(plot), a_line(plot)
+    first = NeoQCP.QCPSelectionDecoratorBracket()
+    line.setSelectionDecorator(first)
+    line.setSelectionDecorator(NeoQCP.QCPSelectionDecoratorBracket())
+    with pytest.raises(RuntimeError):
+        other.setSelectionDecorator(first)
+    default = line.selectionDecorator()
+    line.setSelectionDecorator(NeoQCP.QCPSelectionDecoratorBracket())
+    with pytest.raises(RuntimeError):
+        other.setSelectionDecorator(default)
