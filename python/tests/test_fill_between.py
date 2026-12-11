@@ -103,5 +103,6 @@ def test_below_brush_none_keeps_the_main_brush_on_both_sides(qapp):
 
 def test_below_brush_no_brush_leaves_the_lower_side_open(qapp):
     plot, rect = crossing_plot(QBrush(Qt.BrushStyle.NoBrush))
+    background = pixel_at(plot, rect, 0.5, 0.95)   # above both lines: unfilled
     assert pixel_at(plot, rect, 0.75, 0.5) == RED
-    assert pixel_at(plot, rect, 0.25, 0.5) != RED   # no fill below: the background shows
+    assert pixel_at(plot, rect, 0.25, 0.5) == background   # no fill below: the background shows

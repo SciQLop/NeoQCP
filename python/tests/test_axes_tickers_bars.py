@@ -61,11 +61,21 @@ def test_grid_visibility_setters_change_the_picture(qapp):
         plot.replot()
         return pixels(plot.toPixmap(300, 200).toImage())
 
+    off_line = (int(rect.xAxis().coordToPixel(0.25)), int(rect.yAxis().coordToPixel(0.75)))
     grid.setVisible(True)
     shown = picture()
     grid.setVisible(False)
+    hidden = picture()
     assert grid.visible() is False
-    assert not np.array_equal(shown, picture())
+    background = hidden[off_line[1], off_line[0]]
+    # only the grid lines change: a changed pixel is background when hidden and drawn when shown,
+    # while an off-line pixel stays the background in both
+    changed = np.argwhere(np.any(shown != hidden, axis=2))
+    assert len(changed) > 0
+    row, col = changed[0]
+    assert np.array_equal(hidden[row, col], background)
+    assert not np.array_equal(shown[row, col], background)
+    assert np.array_equal(shown[off_line[1], off_line[0]], background)
     grid.setVisible(True)
 
     grid.setSubGridVisible(True)

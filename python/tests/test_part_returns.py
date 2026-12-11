@@ -318,13 +318,17 @@ def test_grid_is_the_same_object_on_each_access(qapp):
 
 
 def test_select_test_returns_only_the_distance(qapp):
-    # The C++ details out-argument is not bound: selectTest hands back a float, on a graph, an axis and an item.
+    # The C++ details out-argument is not bound: selectTest hands back a float. On the graph a point on the
+    # line is a small distance and a far point is -1; an axis or an empty item is -1; the dropped third
+    # argument is a TypeError.
     env = make_env()
-    item = env.plot.addLine()
-    for target in (env.graph, env.x, item):
-        distance = target.selectTest(env.pixel, False)
-        assert isinstance(distance, float)
-        assert distance == -1.0 or distance >= 0.0
+    far = QPointF(env.rect.xAxis().coordToPixel(5.0), env.rect.yAxis().coordToPixel(1.0))
+    assert env.graph.selectTest(env.pixel, False) < 5.0
+    assert env.graph.selectTest(far, False) == -1.0
+    for target in (env.x, env.plot.addLine()):
+        assert isinstance(target.selectTest(env.pixel, False), float)
+    with pytest.raises(TypeError):
+        env.graph.selectTest(env.pixel, False, 5)
 
 
 def test_dropped_inset_frees_without_crashing_gc(qapp):
