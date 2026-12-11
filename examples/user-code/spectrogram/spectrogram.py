@@ -65,8 +65,12 @@ if __name__ == "__main__":
     app = QApplication(sys.argv)
     plot = make()
     if "--png" in sys.argv:
+        index = sys.argv.index("--png")
+        if index + 1 >= len(sys.argv):
+            print("--png needs a file", file=sys.stderr)
+            sys.exit(2)
         plot.replot()
-        png = sys.argv[sys.argv.index("--png") + 1]
+        png = sys.argv[index + 1]
         sys.exit(0 if plot.savePng(png, plot.width(), plot.height()) else 1)
     plot.show()
     app.exec()

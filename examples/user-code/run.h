@@ -17,8 +17,14 @@ inline int run(QApplication& app, QCustomPlot& plot)
         plot.show();
         return app.exec();
     }
+    const int file = flag + 1;
+    if (file >= args.size())
+    {
+        qWarning().noquote() << "--png needs a file";
+        return 2;
+    }
     plot.replot();
-    return plot.savePng(args.value(flag + 1), plot.width(), plot.height()) ? 0 : 1;
+    return plot.savePng(args.at(file), plot.width(), plot.height()) ? 0 : 1;
 }
 
 #endif // NEOQCP_USER_CODE_RUN_H
