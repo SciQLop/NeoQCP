@@ -46,3 +46,9 @@ def test_a_missing_extension_target_names_what_it_looked_for(tmp_path):
     build_dir = write_targets(tmp_path, [("NeoQCP", "-ILIB"), ("NeoQCPBindings.abi3-helper", "-IWRONG")])
     with pytest.raises(ValueError, match=r"NeoQCPBindings or NeoQCPBindings\.abi3"):
         load_shiboken_gen().target_params(build_dir, "NeoQCPBindings")
+
+
+def test_the_generator_hides_the_deprecated_aliases_without_rewriting_its_output():
+    module = load_shiboken_gen()
+    assert "--clang-option=-DQCP_SHIBOKEN_GENERATOR" in module.shiboken_constant_args
+    assert not hasattr(module, "fix_deprecated_enum_switches")

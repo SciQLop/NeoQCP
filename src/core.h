@@ -342,12 +342,14 @@ public:
         rpImmediateRefresh ///< Replots immediately. Under QRhiWidget, the
                            ///< widget repaint is always queued via update().
         ,
+#ifndef QCP_SHIBOKEN_GENERATOR // the Python generator would emit duplicate case labels for these aliases
         rpQueuedRefresh [[deprecated("Use rpImmediateRefresh — identical under QRhiWidget")]]
         = rpImmediateRefresh ///< Deprecated. Identical to rpImmediateRefresh.
         ,
         rpRefreshHint [[deprecated("Use rpImmediateRefresh — identical under QRhiWidget")]]
         = rpImmediateRefresh ///< Deprecated. Identical to rpImmediateRefresh.
         ,
+#endif
         rpQueuedReplot
         = 3 ///< Queues the entire replot for the next event loop iteration. This way
             ///< multiple redundant replots can be avoided.

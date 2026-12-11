@@ -1384,11 +1384,7 @@
          installPartConverters). Handles are not pointers, so each handle type keeps a primitive-type entry. -->
 
     <object-type name="QCustomPlot" parent-management="yes">
-        <enum-type name="RefreshPriority" python-type="IntEnum">
-            <!-- The deprecated aliases share rpImmediateRefresh's value: the generated switch would get duplicate cases. -->
-            <reject-enum-value name="rpQueuedRefresh"/>
-            <reject-enum-value name="rpRefreshHint"/>
-        </enum-type>
+        <enum-type name="RefreshPriority" python-type="IntEnum"/>
         <enum-type name="LayerInsertMode" python-type="IntEnum"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <!-- connectNotify tells the plot that a slot may keep an input event: Python cannot override it here. -->

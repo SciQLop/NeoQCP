@@ -29,7 +29,7 @@ ENUMS = [
     ("QCPItemBracket", "BracketStyle", ["bsSquare", "bsRound", "bsCurly", "bsCalligraphic"]),
     ("QCPHistogram", "Style", ["sBars", "sStep"]),
     ("QCPScatterStyle", "ScatterProperty", ["spNone", "spPen", "spBrush", "spSize", "spShape", "spAll"]),
-    ("QCustomPlot", "RefreshPriority", ["rpImmediateRefresh", "rpQueuedReplot"]),  # the deprecated aliases are rejected (duplicate value)
+    ("QCustomPlot", "RefreshPriority", ["rpImmediateRefresh", "rpQueuedReplot"]),  # the deprecated aliases are hidden from the generator (src/core.h)
     ("QCustomPlot", "LayerInsertMode", ["limBelow", "limAbove"]),
     (None, "QCPDrawnSide", ["Key", "Value"]),
     (None, "TransformKind", ["ViewportIndependent", "ViewportDependent"]),
@@ -161,3 +161,8 @@ def test_sticky_values_takes_drawn_side(qapp):
     g = NeoQCP.QCustomPlot().axisRect().line([0.0, 1.0], [0.0, 1.0])
     for side in (NeoQCP.QCPDrawnSide.Key, NeoQCP.QCPDrawnSide.Value):
         assert isinstance(g.stickyValues(side), list)
+
+
+def test_refresh_priority_has_no_deprecated_aliases():
+    names = {n for n in dir(NeoQCP.QCustomPlot.RefreshPriority) if n.startswith("rp")}
+    assert names == {"rpImmediateRefresh", "rpQueuedReplot"}
