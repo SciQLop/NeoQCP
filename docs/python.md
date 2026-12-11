@@ -32,7 +32,8 @@ with `-Dwith_python=true`: `<build>/python` is then importable as it is, so `PYT
 ## Two programs
 
 Both programs are the Python twin of a C++ target in `examples/user-code`. The C++ program and the twin draw the same
-picture; CI compares the two.
+picture; CI compares the two. Each writes its picture with `--png <file>`; a bare `--png` prints `--png needs a file`
+to stderr and exits 2.
 
 Two signals on two panels that share the time axis:
 
@@ -50,7 +51,8 @@ A fill between two lines, coloured by which is on top:
 
 `rect.line(keys, values)`, `graph.setData(...)` and `rect.colorMap(x, y, z)` take numpy arrays, lists and objects that
 offer the buffer protocol. Only numbers are accepted: strings, bytes, booleans (a `bool` array, or a `True` in a list), `datetime64` and complex
-values raise `TypeError`, a wrong shape raises `ValueError`.
+values raise `TypeError`, a wrong shape raises `ValueError`. The `ids` column of `rect.intervals(...)` is read as
+integers: it stays exact above `2**53`, and an id that is not a whole number or outside the 64-bit range raises `ValueError`.
 
 For `line` and `setData`, a column is read in place when it is a contiguous, native-endian 1-D array of `float64`,
 `float32`, `int8` to `int64` or `uint8` to `uint64`. A 2-D `values` array is cut into columns: a Fortran-order
@@ -114,7 +116,8 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
 
   Under pytest, the report comes as a `PytestUnraisableExceptionWarning`.
   When the mistake happens where there is no Python frame to raise into (a call from C++ with no Python code
-  running), the report takes the same way and the program goes on.
+  running), the report takes the same way and the program goes on. A report delivered while another Python error is
+  pending is not lost: the pending error is restored after the report is delivered.
 - Calls from a thread other than the GUI thread are refused as misuse for `replot`, the shortcuts, `QCPGraph`'s
   `setData` and `addData`, `QCPColorMap2.setData` and `rect.colorMap()`. The classic `QCPColorMap`'s
   `data().setCell` is not guarded.
@@ -122,6 +125,12 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
 - A part that was removed, or whose plot was deleted, raises `RuntimeError` when you use it. Hold the plot, not only
   its parts, when you need them later.
 - A wrong argument type raises `TypeError`, a wrong value `ValueError`, as in any Python library.
+- The properties that hand over a part are read-only: assigning `plot.theme`, `plot.selectionRect` or `bars.barsGroup`
+  raises `AttributeError`. Use `setTheme()`, `setSelectionRect()` and `setBarsGroup()`.
+- `setTitle(text, style=...)` with a style that is neither a `QCPTextStyle` nor `None` raises `TypeError` naming the
+  parameter; `None`, or an omitted style, keeps the stored style.
+- `axis.setTicker(None)` raises `TypeError`; the ticker the axis showed stays.
+- An item's position arguments are checked before its other arguments, so a bad position is reported first.
 - An input event (mouse, wheel, key) given to a slot or to an override lives only while it is delivered. One that
   is kept and used later raises `RuntimeError`.
 - `connectNotify` cannot be overridden from Python on `QCustomPlot`, `QCPSelectionRect` and `QCPTextElement`: a
@@ -132,7 +141,8 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
   a selection rect. A theme or a bars group made with no plot is kept alive by the plot or bars it is installed on,
   until a different one or `None` is set.
 - A link function (the callables given to `linkTo`) must not delete its axis or the source with `shiboken6.delete`.
-  The code that called it may still use them. Use `removeAxis()`: it frees the axis later.
+  The code that called it may still use them. Use `removeAxis()`: it frees the axis later. When the link ends —
+  `unlink()` or the follower dying — the plot drops the callables.
 
 ## Not yet in Python
 
@@ -140,6 +150,9 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
 designed yet, so a graph cannot move from one plot to another.
 
 `selectTest(pos, onlySelectable)` returns only the distance: the C++ `details` out-argument is not bound.
+
+`QCPDrawable.drawnDataRange()` is not bound: it returns an optional `QCPDataBox`, which the bindings do not convert.
+The `QVariant*` out-argument of `layerableAt` and the members that take a painter or a raw buffer are not bound either.
 
 Subclassing `QCPItem` or a plottable to override `draw()` needs Python overrides of C++ virtuals. They arrive in a
 later step, so the `callout`, `peak-fit`, `lollipop`, `brick-breaker` and `asteroids` programs have no Python twin yet.
