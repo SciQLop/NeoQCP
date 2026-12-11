@@ -1028,3 +1028,57 @@ def test_set_property_on_the_other_pointer_properties_is_safe():
     result = subprocess.run([sys.executable, "-c", OTHER_POINTER_PROPERTIES], capture_output=True, text=True, timeout=300)
     assert result.returncode == 0, result.stderr[-600:]
     assert result.stdout.strip().endswith("DONE")
+
+
+def test_set_property_with_an_unknown_name_sets_a_dynamic_property_like_qobject(qapp):
+    from PySide6.QtCore import QObject
+
+    line = a_line(NeoQCP.QCustomPlot())
+    plain = QObject()
+    assert line.setProperty("nope", 5) is plain.setProperty("nope", 5) is False
+    assert line.property("nope") == plain.property("nope") == 5
+
+
+def test_set_property_with_an_unconvertible_value_returns_false_and_changes_nothing(qapp):
+    line = a_line(NeoQCP.QCustomPlot())
+    assert line.setProperty("visible", object()) is False
+    assert line.visible() is True
+
+
+SNAKE_CASE_PROBE = """
+import gc, os, sys
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+import shiboken6
+from PySide6.QtWidgets import QApplication
+import NeoQCP as P
+from __feature__ import snake_case
+if sys.argv[1] == "true_property":
+    from __feature__ import true_property
+
+app = QApplication([])
+plot = P.QCustomPlot()
+line = plot.axis_rect().line([1.0, 2.0], [3.0, 4.0])
+d = P.QCPSelectionDecorator()
+assert line.set_property("selectionDecorator", d) is True
+try:
+    line.set_property("selectionDecorator", "bracket")
+except TypeError:
+    pass
+else:
+    raise SystemExit("set_property skipped the glue: no TypeError")
+del d
+gc.collect()
+shiboken6.delete(plot)
+gc.collect()
+print("DONE")
+"""
+
+
+@pytest.mark.parametrize("features", ["snake_case", "true_property"])
+def test_the_snake_case_set_property_takes_the_same_route(features):
+    import subprocess
+    import sys
+
+    result = subprocess.run([sys.executable, "-c", SNAKE_CASE_PROBE, features], capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0, result.stderr[-600:]
+    assert result.stdout.strip().endswith("DONE")

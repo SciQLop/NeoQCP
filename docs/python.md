@@ -159,6 +159,9 @@ then on, and the Python wrapper of the decorator it replaces raises `RuntimeErro
 already on a plottable is refused with `ValueError`. `QCPSelectionDecorator` and `QCPSelectionDecoratorBracket` are
 bound without their drawing functions.
 
+Calling Qt's `QObject.setProperty(obj, ...)` unbound, or `QMetaProperty.write()`, bypasses the bindings. For
+`selectionDecorator` that can delete the decorator twice, so use `setSelectionDecorator()` or `plottable.setProperty(...)`.
+
 `QCPCoordinateSystem` is not bound, so `plottable.system()` and `position.system()` are not in Python. Its core is
 `transform()` and the key window, whose value types the bindings do not convert, and a system of your own is a Python
 override of C++ virtuals (a later step).
