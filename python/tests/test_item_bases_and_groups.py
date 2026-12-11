@@ -2,6 +2,10 @@
 and plottable groups with their legend rows, lanes and intervals, the waterfall, and the busy indicator."""
 
 import gc
+import os
+import subprocess
+import sys
+import textwrap
 
 import numpy as np
 import pytest
@@ -10,6 +14,7 @@ from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QBrush, QColor, QMouseEvent, QPen
 from PySide6.QtWidgets import QApplication
 
+import NeoQCP
 from NeoQCP import (MisuseWarning, QCP, QCPAlignmentGroup, QCPGraph, QCPGroupLegendItem, QCPIntervalEdit,
                     QCPIntervals, QCPIntervalsLegendItem, QCPLaneBand, QCPItem, QCPItemPosition, QCPLaneLayout, QCPPlottableGroup,
                     QCPPlottableGroupLegendItem, QCPPolarArea, QCPPolarGrid, QCPRange, QCPSpanItem,
@@ -178,12 +183,9 @@ def test_a_removed_plottable_group_wrapper_before_the_deferred_delete(qapp):
     plot = QCustomPlot()
     group, graph = make_group(plot)
     plot.removePlottableGroup(group)
-    # Right after removal (the delete is deferred): touching the wrapper must not crash; it is
-    # either still valid or already invalid (RuntimeError). After the deferred delete it is dead.
-    try:
-        group.name()
-    except RuntimeError:
-        pass
+    # The delete is deferred: the wrapper is still valid and answers until the delete runs.
+    assert shiboken6.isValid(group)
+    assert group.name() == "g"
     run_deferred_deletes()
     assert not shiboken6.isValid(group)
     with pytest.raises(RuntimeError):
@@ -202,6 +204,48 @@ def test_the_last_member_leaving_by_plot_removal_leaves_an_empty_group(qapp):
     assert shiboken6.isValid(group)
     assert group.members() == []
     assert plot.plottableGroups() == [group]
+
+
+# A membersChanged slot that deletes the group once it empties: the group is deleted from inside
+# its own emission, re-entering the plot's removal. A use-after-free or double delete would crash
+# the child rather than fail pytest, so the child's exit code is what is checked.
+_GROUP_SLOT_DELETE_SCRIPT = textwrap.dedent("""
+    import gc, sys
+    sys.path.insert(0, sys.argv[1])
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtWidgets import QApplication
+    app = QApplication([])
+    import shiboken6, NeoQCP
+
+    plot = NeoQCP.QCustomPlot()
+    group = plot.addPlottableGroup("g")
+    graph = plot.axisRect().line([0.0, 1.0], [0.0, 1.0])
+    group.addMember(graph)
+
+    def on_members_changed():
+        if group.members() == []:
+            plot.removePlottableGroup(group)
+
+    group.membersChanged.connect(on_members_changed)
+    plot.removePlottable(graph)    # the last member leaves; the slot deletes the emptied group
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    gc.collect()
+    assert not shiboken6.isValid(group)
+    assert plot.plottableGroups() == []
+    print("ok")
+""")
+
+
+def test_a_members_changed_slot_that_deletes_the_emptied_group_does_not_crash():
+    package_parent = os.path.dirname(os.path.dirname(NeoQCP.__file__))
+    result = subprocess.run(
+        [sys.executable, "-c", _GROUP_SLOT_DELETE_SCRIPT, package_parent],
+        capture_output=True, text=True, timeout=120,
+        env={**os.environ, "QT_QPA_PLATFORM": "offscreen"},
+    )
+    assert result.returncode == 0, (result.returncode, result.stdout, result.stderr[-500:])
+    assert result.stdout.strip() == "ok"
+    assert "Fatal Python error" not in result.stderr
 
 
 # --- lanes and intervals --------------------------------------------------------------------------------------------

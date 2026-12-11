@@ -51,7 +51,7 @@ def test_a_refused_range_warns_and_keeps_the_range(qapp):
 # than report as a failure, so the child's exit code is what is checked.
 _CYCLE_COLLECT_SCRIPT = textwrap.dedent("""
     import gc, sys
-    sys.path.insert(0, {package_parent!r})
+    sys.path.insert(0, sys.argv[1])
     from PySide6.QtWidgets import QApplication
     app = QApplication([])
     import NeoQCP
@@ -66,9 +66,8 @@ _CYCLE_COLLECT_SCRIPT = textwrap.dedent("""
 
 def test_a_rect_collected_in_a_cycle_does_not_crash_the_next_plot():
     package_parent = os.path.dirname(os.path.dirname(NeoQCP.__file__))
-    script = textwrap.dedent(_CYCLE_COLLECT_SCRIPT).format(package_parent=package_parent)
     result = subprocess.run(
-        [sys.executable, "-c", script],
+        [sys.executable, "-c", _CYCLE_COLLECT_SCRIPT, package_parent],
         capture_output=True, text=True, timeout=120,
         env={**os.environ, "QT_QPA_PLATFORM": "offscreen"},
     )

@@ -160,12 +160,15 @@ def test_dropping_the_python_name_of_a_set_rect_then_drag_selecting_does_not_cra
     plot.setSelectionRect(r)
     del r
     gc.collect()
+    accepted = []
+    plot.selectionRect().accepted.connect(lambda rect, event: accepted.append(rect))
     plot.setSelectionRectMode(NeoQCP.QCP.SelectionRectMode.srmSelect)
-    start = QPoint(50, 50)
+    start = plot.axisRect().rect().center()    # inside the axis rect
     left, none = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
     QTest.mousePress(plot, left, none, start)
     QTest.mouseMove(plot, start + QPoint(30, 20))
     QTest.mouseRelease(plot, left, none, start + QPoint(30, 20))
+    assert len(accepted) == 1 and not accepted[0].isNull()    # the drag really engaged
     assert plot.selectionRect() is not None
     plot.selectionRect().pen()
 
