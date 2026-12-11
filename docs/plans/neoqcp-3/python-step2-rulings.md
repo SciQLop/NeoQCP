@@ -120,11 +120,13 @@ Each line says what was decided and what it costs if wrong.
 - A foreign axis (an axis of another rect) in `setRangeDragAxes` is accepted, as in C++. C++ does no rect check, and
   QCustomPlot lets one rect drag another rect's axes. The triage line "a foreign axis warns" was wrong. Cost if wrong: a
   rect can drag an axis it does not own, which is what C++ users already get.
-- The part-to-plot "owner" link is skipped for the three parts Python makes, installs and reads back (selection rect,
-  bars group, selection decorator), when the wrapper is C++ owned and is a shiboken C++ wrapper class (a part made in
-  Python, then installed). The skip sits in the part converter, which is where the link was being added. Such a wrapper holds one extra reference until its C++ destructor runs. The owner
-  link would close a cycle the collector cannot see, and the plot would never die. Every other part keeps the link
-  (polar areas, axes, creator results), so holding one keeps the plot alive (test_part_returns expects it). Cost if wrong: a leaked plot, or a part that outlives its plot.
+- No part gets the part-to-plot "owner" link when its wrapper is C++ owned and is a shiboken C++ wrapper class (a part
+  made in Python, then adopted by the plot, a layout or a plottable: theme, title, polar area, selection rect, bars
+  group, decorator). The decision uses the wrapper's state alone, whatever the part's type or the type it is read back
+  as. Such a wrapper holds one extra reference until its C++ destructor runs, so the link would close a cycle the
+  collector cannot see and the plot would never die. The part is the plot's: it dies with it, and touching it
+  afterwards raises RuntimeError. Parts C++ made and creator results are plain wrappers and keep the link, so holding
+  one keeps the plot alive. Cost if wrong: a Python-made part that is held no longer keeps its plot alive.
 - The PySide signature hook writes bare type names into PySide's private `type_map` at import. PySide is pinned to 6.12.0
   and a test fails when the hook moves. A name another extension already registered is left alone and warned about.
   The table is process-wide, so two extensions that print the same bare name can show wrong type hints. Cost if wrong:
@@ -167,8 +169,10 @@ Each line says what was decided and what it costs if wrong.
   Python overrides of C++ virtuals in general are the same later step. Cost if wrong: Python users cannot make their own system or renderer.
 - A NaN `shrink` on an annotation is kept as given and draws as zero (`std::max(0.0, shrink)` in the connector).
   Cost if wrong: a NaN shrink looks like no shrink.
-- The address-reuse test of the decorator map skips where malloc does not reuse addresses at once. It may never run on
-  macOS or Windows CI. Cost if wrong: that case is only checked on Linux.
+- The address-reuse test of the decorator map skips where malloc does not reuse addresses at once. The Python suite runs
+  on macOS and Windows only in the `build_wheels` job (cibuildwheel runs `pytest {project}/python/tests`, set in
+  pyproject.toml); `twins_and_pictures` is ubuntu-latest only. On those two systems the case may skip. Cost if wrong:
+  that case is only certain on Linux.
 - Process rulings: tasks 6 to 10 went to the local Qwen through opencode; the delicate rounds (GIL, ownership, finalisation)
   stayed on Sonnet; the final review minors joined the fix wave because the no-deferred-item rule beats the skill's
   default. Cost if wrong: more Claude tokens, a bigger wave.
