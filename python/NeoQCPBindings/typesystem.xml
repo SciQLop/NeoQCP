@@ -384,6 +384,13 @@
     <rejection class="QCPPlottable" field-name="mRequiredCapabilities"/>
     <rejection class="QCPPlottable" field-name="mSelectable"/>
     <rejection class="QCPPlottable" function-name="valueAxisRaw"/>
+    <rejection class="QCPAxis" field-name="mLabelRenderer"/>
+    <rejection class="QCPPlottable" field-name="mSelectionDecorator"/>
+    <rejection class="QCPSelectionDecorator" field-name="mBrush"/>
+    <rejection class="QCPSelectionDecorator" field-name="mPen"/>
+    <rejection class="QCPSelectionDecorator" field-name="mPlottable"/>
+    <rejection class="QCPSelectionDecorator" field-name="mScatterStyle"/>
+    <rejection class="QCPSelectionDecorator" field-name="mUsedScatterProperties"/>
     <rejection class="QCPScatterStyle" field-name="mBrush"/>
     <rejection class="QCPScatterStyle" field-name="mCustomPath"/>
     <rejection class="QCPScatterStyle" field-name="mPen"/>
@@ -1148,6 +1155,21 @@
     <object-type name="QCPAxisTickerTime">
         <enum-type name="TimeUnit" python-type="IntEnum"/>
     </object-type>
+    <!-- Label renderers: typesetters an axis draws its label through. Python reads, measures and installs the
+         ones C++ made (the default, LaTeX); a renderer of its own is a Python override of the C++ virtuals,
+         which are not bound. Painting and the process-wide default are left out. -->
+    <object-type name="QCPLabelRenderer" force-abstract="yes">
+        <modify-function signature="draw(QCPPainter*,const QRect&amp;,const QFont&amp;,const QColor&amp;,const QString&amp;,int)const" remove="all"/>
+        <modify-function signature="drawWith(const QCPLabelRenderer*,QCPPainter*,const QRect&amp;,const QFont&amp;,const QColor&amp;,const QString&amp;,int)" remove="all"/>
+        <modify-function signature="setDefaultRenderer(QCPLabelRenderer*)" remove="all"/>
+        <modify-function signature="defaultRenderer()" remove="all"/>
+    </object-type>
+    <!-- The look of a selection. A plottable makes and owns its decorator: Python reads and changes the one it
+         has (QCPPlottable.selectionDecorator) and cannot make one. Drawing is not bound. -->
+    <object-type name="QCPSelectionDecorator" copyable="no">
+        <modify-function signature="QCPSelectionDecorator()" remove="all"/>
+        <modify-function signature="drawDecoration(QCPPainter*,QCPDataSelection)" remove="all"/>
+    </object-type>
     <object-type name="QCPAxisBase" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-axes.h"/>
@@ -1163,6 +1185,10 @@
                     return nullptr;
                 %CPPSELF->setTicker(ticker);
             </inject-code>
+        </add-function>
+        <modify-function signature="ticker()const" remove="all"/>
+        <add-function signature="ticker()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">%PYARG_0 = tickerToPython(%CPPSELF->ticker());</inject-code>
         </add-function>
         <!-- linkTo takes the source axis and the two link functions as Python callables (glue-axes.h): a callable
              that raises reports its error and gives NaN. None is the identity. -->
@@ -1187,6 +1213,12 @@
     <object-type name="QCPPlottable" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <!-- selectionDecorator() answers the decorator object itself, which the plottable owns. Installing a new one
+             hands a unique_ptr to C++: not bound (see docs/python.md). -->
+        <modify-function signature="selectionDecorator()const" remove="all"/>
+        <add-function signature="selectionDecorator()const" return-type="QCPSelectionDecorator*">
+            <inject-code class="target" position="beginning">%PYARG_0 = selectionDecoratorToPython(%CPPSELF, self);</inject-code>
+        </add-function>
         <!-- `required` is the capability set a subclass declares. Its C++ default is a flag-OR the signature parser
              cannot evaluate, so it is an object here: None (the default) means the C++ default. -->
         <modify-function signature="QCPPlottable(QCP::Capabilities)">
@@ -2880,11 +2912,23 @@
     </object-type>
     <object-type name="QCPAxis" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-axes.h"/>
         <!-- Protected link hooks that return axis pointers: no Python use, so not bound. -->
         <modify-function signature="doLinkSource()const" remove="all"/>
         <modify-function signature="doMoveTarget()const" remove="all"/>
         <enum-type name="AxisType" flags="AxisTypes"/>
         <modify-function signature="QCPAxis(QCPAxisRect*,QCPAxis::AxisType)" remove="all"/>
+        <!-- The axis uses the renderer it is given without owning it: the wrapper keeps it alive (glue-axes.h). -->
+        <modify-function signature="setLabelRenderer(QCPLabelRenderer*)" remove="all"/>
+        <add-function signature="setLabelRenderer(PyObject@renderer@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                QCPLabelRenderer* renderer = nullptr;
+                if (!labelRendererOf(%1, renderer))
+                    return nullptr;
+                Shiboken::Object::keepReference(reinterpret_cast&lt;SbkObject*&gt;(self), "labelRenderer", %1);
+                %CPPSELF->setLabelRenderer(renderer);
+            </inject-code>
+        </add-function>
         <enum-type name="LabelSide"/>
         <!-- Non-pure users of the opaque types: removed so they never generate
              PyObject-cast conversions. -->

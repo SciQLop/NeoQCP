@@ -663,3 +663,118 @@ def test_a_symlog_axis_is_odd_around_zero(qapp):
     for value in (1.0, 10.0, 100.0):
         assert axis.coordToPixel(value) - zero == pytest.approx(zero - axis.coordToPixel(-value))
     assert axis.coordToPixel(-100.0) < axis.coordToPixel(-10.0) < zero < axis.coordToPixel(10.0)
+
+
+# Reading an axis's ticker back.
+
+
+def test_a_new_axis_has_a_plain_ticker(qapp):
+    axis = NeoQCP.QCustomPlot().axisRect().xAxis()
+    assert type(axis.ticker()) is NeoQCP.QCPAxisTicker
+
+
+def test_the_ticker_read_back_is_the_one_that_was_set(qapp):
+    axis = NeoQCP.QCustomPlot().axisRect().xAxis()
+    ticker = NeoQCP.QCPAxisTickerDateTime()
+    axis.setTicker(ticker)
+    assert axis.ticker() is ticker
+
+
+def test_a_default_ticker_read_back_is_the_axis_own_ticker(qapp):
+    axis = NeoQCP.QCustomPlot().axisRect().xAxis()
+    axis.ticker().setTickStepStrategy(NeoQCP.QCPAxisTicker.TickStepStrategy.tssMeetTickCount)
+    assert axis.ticker().tickStepStrategy() == NeoQCP.QCPAxisTicker.TickStepStrategy.tssMeetTickCount
+
+
+def test_a_default_ticker_read_back_outlives_its_replacement(qapp):
+    axis = NeoQCP.QCustomPlot().axisRect().xAxis()
+    old = axis.ticker()
+    axis.setTicker(NeoQCP.QCPAxisTickerText())
+    gc.collect()
+    old.setTickStepStrategy(NeoQCP.QCPAxisTicker.TickStepStrategy.tssMeetTickCount)
+    assert old.tickStepStrategy() == NeoQCP.QCPAxisTicker.TickStepStrategy.tssMeetTickCount
+
+
+def test_a_default_ticker_read_back_outlives_its_plot(qapp):
+    plot = NeoQCP.QCustomPlot()
+    ticker = plot.axisRect().xAxis().ticker()
+    shiboken6.delete(plot)
+    gc.collect()
+    ticker.setTickStepStrategy(NeoQCP.QCPAxisTicker.TickStepStrategy.tssMeetTickCount)
+    assert ticker.tickStepStrategy() == NeoQCP.QCPAxisTicker.TickStepStrategy.tssMeetTickCount
+
+
+def test_a_ticker_read_back_can_be_given_to_another_axis(qapp):
+    rect = NeoQCP.QCustomPlot().axisRect()
+    first, second = rect.xAxis(), rect.yAxis()
+    second.setTicker(first.ticker())
+    assert second.ticker() is first.ticker()
+    second.setTicker(NeoQCP.QCPAxisTickerText())
+    gc.collect()
+    first.ticker().tickStepStrategy()
+
+
+# Selection look: the decorator handle a plottable hands out changes the pen and brush.
+
+
+def test_the_selection_decorator_handle_changes_pen_and_brush(qapp):
+    from PySide6.QtGui import QBrush, QColor, QPen
+
+    plot = NeoQCP.QCustomPlot()
+    line = plot.axisRect().line([1.0, 2.0], [3.0, 4.0])
+    line.selectionDecorator().setPen(QPen(QColor("red"), 3))
+    line.selectionDecorator().setBrush(QBrush(QColor("blue")))
+    assert line.selectionDecorator().pen().color() == QColor("red")
+    assert line.selectionDecorator().pen().width() == 3
+    assert line.selectionDecorator().brush().color() == QColor("blue")
+
+
+# Label renderers: an axis names the typesetter of its label; None draws plain text.
+
+
+def test_an_axis_label_renderer_is_never_none(qapp):
+    axis = NeoQCP.QCustomPlot().axisRect().xAxis()
+    assert isinstance(axis.labelRenderer(), NeoQCP.QCPLabelRenderer)
+    axis.setLabelRenderer(None)
+    assert isinstance(axis.labelRenderer(), NeoQCP.QCPLabelRenderer)
+
+
+def test_a_label_renderer_measures_text(qapp):
+    from PySide6.QtGui import QFont
+
+    renderer = NeoQCP.QCustomPlot().axisRect().xAxis().labelRenderer()
+    short, long = renderer.measure(QFont(), "a"), renderer.measure(QFont(), "a much longer label")
+    assert 0 < short.width() < long.width()
+
+
+def test_plain_measure_and_elide_take_none_for_the_renderer(qapp):
+    from PySide6.QtGui import QFont, QFontMetrics
+
+    font = QFont()
+    assert NeoQCP.QCPLabelRenderer.measureWith(None, font, "label").width() >= QFontMetrics(font).horizontalAdvance("label")
+    assert NeoQCP.QCPLabelRenderer.elideWith(None, font, "a long label", 5) != "a long label"
+
+
+def test_an_axis_takes_a_label_renderer_read_from_another_axis(qapp):
+    rect = NeoQCP.QCustomPlot().axisRect()
+    rect.yAxis().setLabelRenderer(rect.xAxis().labelRenderer())
+    rect.yAxis().setLabelRenderer(None)
+
+
+def test_a_label_renderer_must_be_a_label_renderer_or_none(qapp):
+    axis = NeoQCP.QCustomPlot().axisRect().xAxis()
+    with pytest.raises(TypeError):
+        axis.setLabelRenderer("plain")
+
+
+def test_a_selection_decorator_is_invalid_once_its_plot_is_gone(qapp):
+    plot = NeoQCP.QCustomPlot()
+    decorator = plot.axisRect().line([1.0, 2.0], [3.0, 4.0]).selectionDecorator()
+    shiboken6.delete(plot)
+    with pytest.raises(RuntimeError):
+        decorator.pen()
+
+
+def test_a_selection_decorator_has_no_python_constructor():
+    with pytest.raises(NotImplementedError):
+        NeoQCP.QCPSelectionDecorator()

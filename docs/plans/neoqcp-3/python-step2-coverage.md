@@ -147,3 +147,14 @@ Python has no templates or implicit conversions. Each wraps exactly one C++ spel
 
 - `QCustomPlot::take<T>()` and `add(std::unique_ptr<T>)`: handing the ownership of a part to Python and back is not
   designed yet. A graph cannot move between plots (`test_moving_a_graph_between_plots_is_quiet`, strict xfail).
+
+## Round 2: ticker, label renderer, selection decorator, system
+
+- `QCPAxisBase.ticker()` is bound: a ticker set from Python comes back as the same object; the default ticker comes
+  back as a wrapper that holds its own shared pointer, so it outlives the axis, its plot and a later `setTicker`.
+- `QCPLabelRenderer` is bound (read, `measure`, `elide`, the `measureWith`/`measureRectWith`/`elideWith` statics;
+  `QCPAxis.labelRenderer()` and `setLabelRenderer(renderer_or_None)`, which keeps the renderer alive with the axis).
+  Left out: the draw functions (they take a painter) and the process-wide `setDefaultRenderer`.
+- `QCPSelectionDecorator` is bound as a read-and-change object returned by `QCPPlottable.selectionDecorator()`. It cannot
+  be installed: that moves a `unique_ptr` into C++, so `QCPSelectionDecoratorBracket` stays unbound.
+- `QCPCoordinateSystem` is not bound (value types of its core are unconverted, own systems need Python overrides).

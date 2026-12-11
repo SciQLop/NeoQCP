@@ -154,5 +154,17 @@ designed yet, so a graph cannot move from one plot to another.
 `QCPDrawable.drawnDataRange()` is not bound: it returns an optional `QCPDataBox`, which the bindings do not convert.
 The `QVariant*` out-argument of `layerableAt` and the members that take a painter or a raw buffer are not bound either.
 
+A selection decorator cannot be installed from Python: `setSelectionDecorator` hands a `unique_ptr` to C++, the same
+ownership move as `take()` and `add()`. `plottable.selectionDecorator()` gives the plottable's own decorator, whose pen,
+brush and scatter style Python can change. `QCPSelectionDecoratorBracket` is not bound, since it can only be installed.
+
+`QCPCoordinateSystem` is not bound, so `plottable.system()` and `position.system()` are not in Python. Its core is
+`transform()` and the key window, whose value types the bindings do not convert, and a system of your own is a Python
+override of C++ virtuals (a later step).
+
+A label renderer of your own is also a Python override of C++ virtuals (a later step). `axis.labelRenderer()` reads the
+renderer of an axis, `axis.setLabelRenderer(renderer_or_None)` installs one that C++ made, and `None` draws plain text.
+`QCPLabelRenderer.setDefaultRenderer()` and the draw functions are not bound.
+
 Subclassing `QCPItem` or a plottable to override `draw()` needs Python overrides of C++ virtuals. They arrive in a
 later step, so the `callout`, `peak-fit`, `lollipop`, `brick-breaker` and `asteroids` programs have no Python twin yet.

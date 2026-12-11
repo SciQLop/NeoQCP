@@ -142,6 +142,32 @@ inline PyObject *colorMapDataToPython(QCPColorMap *map, PyObject *mapWrapper)
     return wrapper;
 }
 
+// The selection decorator of a plottable, as its Python object: the plottable owns it, so the wrapper keeps the
+// plottable alive and is invalidated when the plottable dies. Python never replaces the decorator (setting one
+// hands a unique_ptr to C++, which is not bound), so its address holds for the plottable's lifetime.
+inline PyObject *selectionDecoratorToPython(QCPPlottable *plottable, PyObject *plottableWrapper)
+{
+    QCPSelectionDecorator *decorator = plottable->selectionDecorator().get();
+    if (!decorator)
+        Py_RETURN_NONE;
+    PyObject *wrapper = Shiboken::Conversions::pointerToPython(Shiboken::SbkType<QCPSelectionDecorator>(), decorator);
+    if (!wrapper)
+        return nullptr;
+    Shiboken::Object::keepReference(reinterpret_cast<SbkObject *>(wrapper), "owner", plottableWrapper);
+    static std::unordered_set<const void *> watched;
+    if (watched.insert(decorator).second) {
+        QObject::connect(plottable, &QObject::destroyed, [decorator] {
+            watched.erase(decorator);
+            if (pythonIsGone())
+                return;
+            Shiboken::GilState gil;
+            if (SbkObject *dead = Shiboken::BindingManager::instance().retrieveWrapper(decorator))
+                invalidateAndUnregister(dead);
+        });
+    }
+    return wrapper;
+}
+
 // The plot a part belongs to, which keeps the part's Python wrapper alive. The plot is the root.
 template <typename Part>
 QCustomPlot *plotOf(Part *part)

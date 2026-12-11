@@ -22,7 +22,8 @@ from NeoQCP import NeoQCPBindings as B
 
 # Bound classes that are parts of a plot. Value types and handle wrappers are not.
 # Tickers are plain objects that an axis shares (Python builds one itself), not parts of the plot.
-VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPConnector", "QCPHitAction", "QCPItemAnchor", "QCPItemAnchorOps", "QCPItemPosition", "QCPItemPositionOps", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown",
+# Label renderers are typesetters of the process (the default, LaTeX), which no plot owns.
+VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPConnector", "QCPHitAction", "QCPItemAnchor", "QCPItemAnchorOps", "QCPItemPosition", "QCPItemPositionOps", "QCPLabelRenderer", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown",
                  "QCPAxisTicker", "QCPAxisTickerDateTime", "QCPAxisTickerFixed", "QCPAxisTickerLog", "QCPAxisTickerPi", "QCPAxisTickerSymlog", "QCPAxisTickerText", "QCPAxisTickerTime"}
 PART_CLASSES = {
     name: cls
@@ -158,6 +159,7 @@ COVERED = {
     "colorMap": (lambda e: e.rect.colorMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0]), B.QCPColorMap2),
     "addColorMap": (lambda e: e.rect.addColorMap(), B.QCPColorMap),
     "data": (lambda e: e.rect.addColorMap().data(), B.QCPColorMapData),
+    "selectionDecorator": (lambda e: e.graph.selectionDecorator(), B.QCPSelectionDecorator),
     "colorScale": (lambda e: e.rect.colorScale(), B.QCPColorScale),
     "addInset": (lambda e: e.rect.addInset(QRectF(0.5, 0.03, 0.47, 0.47)), B.QCPAxisRect),
     "text": (lambda e: e.rect.text(B.QCP.AxisRatio(0.5, 0.5), "label"), B.QCPItemText),
@@ -353,7 +355,7 @@ TOUCH_ACCESSORS = [
     ((B.QCPItemCurve, B.QCPItemBracket, B.QCPItemPixmap, B.QCPItemZoomIndicator, B.QCPItemRichText), "pen"),
     (B.QCPItemRSpan, "valueRange"), (B.QCPPolarGraph, "dataCount"),
     (B.QCPPlottableGroup, "name"), (B.QCPLaneLayout, "laneNames"), (B.QCPAlignmentGroup, "sides"),
-    (B.QCPColorMapData, "keySize"),
+    (B.QCPColorMapData, "keySize"), (B.QCPSelectionDecorator, "pen"),
 ]
 
 

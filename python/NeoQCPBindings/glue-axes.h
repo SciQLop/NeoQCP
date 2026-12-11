@@ -45,6 +45,48 @@ inline bool sharedTickerOf(PyObject* object, QSharedPointer<QCPAxisTicker>& tick
     return true;
 }
 
+// The label renderer a Python object names: None is plain text. False with the error set otherwise.
+inline bool labelRendererOf(PyObject* object, QCPLabelRenderer*& renderer)
+{
+    renderer = nullptr;
+    if (object == Py_None)
+        return true;
+    if (!Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<QCPLabelRenderer>(), object)) {
+        PyErr_SetString(PyExc_TypeError, "the label renderer must be a label renderer or None");
+        return false;
+    }
+    Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<QCPLabelRenderer>(), object, &renderer);
+    return true;
+}
+
+// The Python object for an axis's ticker. A ticker set from Python answers with its own object. One made by C++
+// (the default) gets a wrapper that does not own it; the wrapper holds a copy of the shared pointer in a capsule,
+// so the ticker outlives the axis, its plot and a later setTicker for as long as the wrapper lives.
+inline void deleteTickerHold(PyObject* capsule)
+{
+    delete static_cast<QSharedPointer<QCPAxisTicker>*>(PyCapsule_GetPointer(capsule, "neoqcp.ticker_hold"));
+}
+
+inline PyObject* tickerToPython(const QSharedPointer<QCPAxisTicker>& ticker)
+{
+    if (!ticker)
+        Py_RETURN_NONE;
+    const bool known = Shiboken::BindingManager::instance().retrieveWrapper(ticker.data()) != nullptr;
+    PyObject* wrapper = Shiboken::Conversions::pointerToPython(Shiboken::SbkType<QCPAxisTicker>(), ticker.data());
+    if (!wrapper || known)
+        return wrapper;
+    auto* copy = new QSharedPointer<QCPAxisTicker>(ticker);
+    PyObject* hold = PyCapsule_New(copy, "neoqcp.ticker_hold", deleteTickerHold);
+    if (!hold) {
+        delete copy;
+        Py_DECREF(wrapper);
+        return nullptr;
+    }
+    Shiboken::Object::keepReference(reinterpret_cast<SbkObject*>(wrapper), "tickerHold", hold);
+    Py_DECREF(hold);
+    return wrapper;
+}
+
 // The Python-side token of a link. Its capsule goes with the plot's wrapper; when it goes, the token expires,
 // and a link on a plot that outlives its wrapper (a parent-owned plot) answers NaN instead of calling a
 // callable that is gone.
