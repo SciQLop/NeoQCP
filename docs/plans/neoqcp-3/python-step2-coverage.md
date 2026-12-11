@@ -110,6 +110,14 @@ Signature residue after the minors pass: none. The count of the real output befo
 - Defaults pinned: `QCPScale.log/symlog` literals (10.0, 2.0, 1.0) are `static_assert`ed against
   `QCPScale::kDefault*` in glue.h, and a test checks the factories' defaults.
 
+## Enum binding (task 11 fix round 1, d1333f90)
+
+The 23 NeoQCP nested enums are now bound (triage T7.3). No row of the port table above names a method they
+gate — none of the 30 ports used one — so this note is the only change here: the methods that take or return
+them now exist in Python (`replot(priority)`, `addLayer`/`moveLayer` with `insertMode`, the tickers'
+strategies, the polar label modes, the width types, `stickyValues(side)`, ...), covered by
+`pt/test_enum_coverage.py` (69 tests, red before the binding).
+
 ## Binding bugs found by the ports (status after 13d)
 
 1. FIXED in 13d: a `pen` argument typed `Qt.PenStyle` raised ValueError (row 26).
