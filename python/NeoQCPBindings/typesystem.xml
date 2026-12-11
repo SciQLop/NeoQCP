@@ -1228,6 +1228,14 @@
         <!-- selectionDecorator() answers the decorator object itself, which the plottable owns. Installing one hands
              the wrapper's ownership to C++ and invalidates the wrapper of the decorator it replaces (glue.h). -->
         <modify-function signature="selectionDecorator()const" remove="all"/>
+        <!-- setProperty("selectionDecorator", ...) would reach the private ownership-taking writer through the meta-object. -->
+        <add-function signature="setProperty(const char*@name@, PyObject*@value@)" return-type="bool">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = plottableSetProperty(%CPPSELF, self, %1, %2);
+                if (!%PYARG_0)
+                    return nullptr;
+            </inject-code>
+        </add-function>
         <add-function signature="setSelectionDecorator(PyObject@decorator@)" return-type="void">
             <inject-code class="target" position="beginning">
                 if (!installSelectionDecorator(%CPPSELF, self, %1))

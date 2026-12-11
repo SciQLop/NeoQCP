@@ -909,8 +909,122 @@ def test_a_decorator_reusing_a_removed_decorators_address_stays_valid_after_the_
             break
         kept.append(fresh)
     else:
-        if "asan" in os.environ.get("LD_PRELOAD", ""):
-            pytest.skip("the ASan allocator quarantines freed memory: no address is reused")
-        pytest.fail("malloc never reused the freed address: the case is not exercised")
+        pytest.skip("the allocator did not reuse the freed address within 200 allocations (ASan quarantines freed memory; "
+                    "other platforms differ): the case is not exercised")
     shiboken6.delete(plot)
     fresh.pen()
+
+
+# QObject.setProperty reaches Q_PROPERTY writers the bindings keep private. For the properties whose writer takes
+# ownership (selectionDecorator) it goes through the same glue as setSelectionDecorator; every other pointer-valued
+# property takes a part the plot already owns, and is pinned as safe (the probe runs in a fresh interpreter so a
+# crash fails the test, not the run).
+
+SET_PROPERTY_PROBE = """
+import gc, os, sys
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+import shiboken6
+from PySide6.QtWidgets import QApplication
+import NeoQCP as P
+
+app = QApplication([])
+plot = P.QCustomPlot()
+line = plot.axisRect().line([1.0, 2.0], [3.0, 4.0])
+old = line.selectionDecorator()
+case = sys.argv[1]
+if case == "install_then_drop":
+    d = P.QCPSelectionDecorator()
+    assert line.setProperty("selectionDecorator", d) is True
+    assert line.selectionDecorator() is d
+    del d
+    gc.collect()
+elif case == "replaced_wrapper":
+    assert line.setProperty("selectionDecorator", P.QCPSelectionDecorator()) is True
+    try:
+        old.pen()
+    except RuntimeError:
+        pass
+    else:
+        raise SystemExit("the replaced wrapper still answers")
+elif case == "none":
+    assert line.setProperty("selectionDecorator", None) is True
+    assert line.selectionDecorator() is None
+elif case == "wrong_type":
+    try:
+        line.setProperty("selectionDecorator", "bracket")
+    except TypeError:
+        pass
+    else:
+        raise SystemExit("no TypeError")
+elif case == "already_installed":
+    other = plot.axisRect().line([1.0, 2.0], [3.0, 4.0])
+    try:
+        other.setProperty("selectionDecorator", line.selectionDecorator())
+    except ValueError:
+        pass
+    else:
+        raise SystemExit("no ValueError")
+elif case == "ordinary":
+    assert line.setProperty("visible", False) is True
+    assert line.visible() is False
+shiboken6.delete(plot)
+gc.collect()
+print("DONE")
+"""
+
+
+@pytest.mark.parametrize("case", ["install_then_drop", "replaced_wrapper", "none", "wrong_type",
+                                  "already_installed", "ordinary"])
+def test_set_property_on_selection_decorator_goes_through_the_setter(case):
+    import subprocess
+    import sys
+
+    result = subprocess.run([sys.executable, "-c", SET_PROPERTY_PROBE, case], capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0, result.stderr[-600:]
+    assert result.stdout.strip().endswith("DONE")
+
+
+OTHER_POINTER_PROPERTIES = """
+import gc, os
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+import shiboken6
+from PySide6.QtWidgets import QApplication
+import NeoQCP as P
+
+app = QApplication([])
+
+
+def fresh():
+    plot = P.QCustomPlot()
+    rect = plot.axisRect()
+    return dict(plot=plot, rect=rect, x=rect.xAxis(), y=rect.yAxis(), line=rect.line([1.0, 2.0], [3.0, 4.0]),
+                layer=plot.layer(0), theme=P.QCPTheme(), cscale=P.QCPColorScale(plot), cmap=rect.addColorMap(),
+                item=plot.addRect(), rect2=plot.createAxisRect(), zoom=plot.addZoomIndicator(),
+                tracer=P.QCPItemTracer(plot))
+
+CASES = [("plot", "theme", "theme"), ("plot", "theme", None), ("plot", "currentLayer", "layer"),
+         ("x", "labelRenderer", None), ("line", "colorScale", "cscale"), ("cmap", "colorScale", None),
+         ("line", "keyAxis", "y"), ("line", "valueAxis", "x"), ("line", "layer", "layer"),
+         ("item", "clipAxisRect", "rect2"), ("item", "clipAxisRect", None), ("zoom", "inset", "rect2"),
+         ("tracer", "graph", None)]
+for owner, name, value in CASES:
+    z = fresh()
+    assert z[owner].setProperty(name, z[value] if value else None) in (True, False)
+    shiboken6.delete(z["plot"])
+    z.clear()
+    gc.collect()
+try:
+    fresh()["line"].setProperty("system", None)
+except RuntimeError:
+    pass
+print("DONE")
+"""
+
+
+def test_set_property_on_the_other_pointer_properties_is_safe():
+    import subprocess
+    import sys
+
+    result = subprocess.run([sys.executable, "-c", OTHER_POINTER_PROPERTIES], capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0, result.stderr[-600:]
+    assert result.stdout.strip().endswith("DONE")

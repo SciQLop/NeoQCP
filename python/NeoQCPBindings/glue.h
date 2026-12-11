@@ -9,6 +9,7 @@
 #include <array>
 #include <atomic>
 #include <optional>
+#include <cstring>
 #include <memory>
 #include <tuple>
 #include <unordered_map>
@@ -220,6 +221,23 @@ inline bool installSelectionDecorator(QCPPlottable *plottable, PyObject *plottab
         watched->second = nullptr; // the freed address may be reused by a live object: the hook must not look it up
     }
     return true;
+}
+
+// QObject.setProperty on a plottable. Qt's meta-object reaches the private WRITE of the selectionDecorator property
+// (setSelectionDecoratorRaw, which takes ownership), bypassing the checks above. That name goes through the same glue
+// as setSelectionDecorator, so the outcome is identical; every other name is QObject.setProperty itself. The other
+// pointer-valued properties take parts the plot already owns and are safe (test_axes_tickers_bars.py pins them).
+inline PyObject *plottableSetProperty(QCPPlottable *plottable, PyObject *self, const char *name, PyObject *value)
+{
+    if (std::strcmp(name, "selectionDecorator") == 0) {
+        if (!installSelectionDecorator(plottable, self, value))
+            return nullptr;
+        Py_RETURN_TRUE;
+    }
+    Shiboken::AutoDecRef qtCore(PyImport_ImportModule("PySide6.QtCore"));
+    Shiboken::AutoDecRef qObject(PyObject_GetAttrString(qtCore, "QObject"));
+    Shiboken::AutoDecRef setProperty(PyObject_GetAttrString(qObject, "setProperty"));
+    return PyObject_CallFunction(setProperty, "OsO", self, name, value);
 }
 
 // The plot a part belongs to, which keeps the part's Python wrapper alive. The plot is the root.
