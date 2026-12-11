@@ -27,7 +27,8 @@ def test_import_prints_no_unrecognized_signature():
 
 # The named leftovers: type names shiboken prints but the signature parser cannot resolve. None are left. The check
 # is exact: a name that shows up must be fixed in the typesystem or named here with its reason. History and the
-# root cause of the property-keyword group are in docs/plans/neoqcp-3/python-step2-coverage.md ("Signature residue").
+# root cause of the property-keyword group (its dotted member is QCP.PixelLength) are in
+# docs/plans/neoqcp-3/python-step2-coverage.md ("Signature residue").
 UNRESOLVED_LEFTOVERS = set()
 
 

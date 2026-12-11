@@ -3,10 +3,10 @@
 Source: `NeoQCP-usertest/work/*.cpp`, minus `r3_*` and `scratch_*` (30 programs). The Python ports live
 outside the repo (not committed). Each port runs on the `build-py` tree with `savePng` to a file.
 
-Status after Task 13d (axes, tickers, pens, colour gradients, error bars, bar groups, `linkTo`; binding tree `build-py`):
+Status after the minors pass (binding tree `build-py`):
 
-- Running: 22 of 30 (was 11 at Task 13c): rows 3, 5, 6, 8, 9, 10, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29.
-- Failing: 7 of 30. Each row names the first missing binding.
+- Running: 29 of 30: rows 1-29.
+- Failing: 0 of 30.
 - Not ported: 1 of 30 (needs a Python `draw()` override: step 4).
 
 Task 13c: running 11 of 30, failing 18 of 30. Task 13b, first pass (commit 3e831ff5): running 8 of 30, failing 21 of 30.
@@ -18,7 +18,7 @@ seeds, so pictures are not compared.
 
 | # | Program | Status | First missing binding |
 |---|---------|--------|-----------------------|
-| 1 | boxplot_demo | runs | `statisticalBox()` bound with explicit quartiles (13e); whisker length and outlier style still unbound |
+| 1 | boxplot_demo | runs | `statisticalBox()` bound with explicit quartiles (13e); whisker width, whisker pen and outlier style are its public setters |
 | 2 | broken_axis | RUNS | `addLine()` / `addRect()`, `setAxisRect` and `setType(QCPItemPosition.PositionType)` (13e); the port passes the enum |
 | 3 | categorical_variables | runs | binds `QCPAxisTickerText`, `QCPBarsGroup` creator and brush colours (13d) |
 | 4 | colorbar_placement | RUNS | builds `QCPColorScale(plot)` into a sub-grid, as the C++ program does (`make_unique<QCPColorScale>`): `QCustomPlot.colorScale(row, column)` only fills a cell of the plot layout itself, so it does not apply here. Not a workaround |
