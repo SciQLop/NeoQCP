@@ -8,9 +8,10 @@ import shiboken6
 from PySide6.QtCore import QCoreApplication, QEvent, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPen
 
-from NeoQCP import (QCP, QCPItemPosition, QCPColorMap2, QCPColorScale, QCPHistogram2D, QCPItemBracket, QCPItemCurve, QCPItemLine, QCPItemPixmap, QCPItemRect,
-                    QCPItemRichText, QCPItemRSpan, QCPItemText, QCPItemZoomIndicator, QCPLayoutGrid, QCPPolarArea,
-                    QCPPolarGraph, QCPRange, QCPStatisticalBox, QCPTextElement, QCustomPlot)
+from NeoQCP import (QCP, QCPColorMap2, QCPColorScale, QCPHistogram2D, QCPItemBracket, QCPItemCurve,
+                    QCPItemLine, QCPItemPixmap, QCPItemPosition, QCPItemRect, QCPItemRichText, QCPItemRSpan,
+                    QCPItemText, QCPItemZoomIndicator, QCPLayoutGrid, QCPPolarArea, QCPPolarGraph,
+                    QCPRange, QCPStatisticalBox, QCPTextElement, QCustomPlot)
 from NeoQCP import MisuseWarning
 
 RED = QColor(200, 0, 0)

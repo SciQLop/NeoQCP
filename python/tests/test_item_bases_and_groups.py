@@ -15,10 +15,10 @@ from PySide6.QtGui import QBrush, QColor, QMouseEvent, QPen
 from PySide6.QtWidgets import QApplication
 
 import NeoQCP
-from NeoQCP import (MisuseWarning, QCP, QCPAlignmentGroup, QCPGraph, QCPGroupLegendItem, QCPIntervalEdit,
-                    QCPIntervals, QCPIntervalsLegendItem, QCPLaneBand, QCPItem, QCPItemPosition, QCPLaneLayout, QCPPlottableGroup,
-                    QCPPlottableGroupLegendItem, QCPPolarArea, QCPPolarGrid, QCPRange, QCPSpanItem,
-                    QCPWaterfallGraph, QCustomPlot)
+from NeoQCP import (MisuseWarning, QCP, QCPAlignmentGroup, QCPGraph, QCPGroupLegendItem,
+                    QCPIntervalEdit, QCPIntervals, QCPIntervalsLegendItem, QCPItem, QCPItemPosition,
+                    QCPLaneBand, QCPLaneLayout, QCPPlottableGroup, QCPPlottableGroupLegendItem,
+                    QCPPolarArea, QCPPolarGrid, QCPRange, QCPSpanItem, QCPWaterfallGraph, QCustomPlot)
 
 RED = QColor(200, 0, 0)
 PT = QCPItemPosition.PositionType

@@ -1,8 +1,8 @@
 import importlib.util
 import json
+from pathlib import Path
 
 import pytest
-from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "NeoQCPBindings" / "helper_scripts" / "shiboken-gen.py"
 
@@ -20,7 +20,6 @@ def test_msvc_include_flags_reach_shiboken_in_its_own_spelling():
     inc, sys_inc = load_shiboken_gen().include_flags(params)
     assert inc == [r"-ID:\Qt\include", "-I/usr/include/qt6", "-F/Library/Frameworks", "-isystem/opt/qt/include"]
     assert sys_inc == ["/opt/qt/include"]
-
 
 
 def write_targets(tmp_path, targets):
