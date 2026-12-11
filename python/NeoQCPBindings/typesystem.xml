@@ -161,6 +161,16 @@
     <rejection class="QCPAxisRect" field-name="mWheelZoomRestoreTimer"/>
     <rejection class="QCPAxisRect" field-name="mTitleStyle"/>
     <rejection class="QCPAxisRect" field-name="mWheelZooming"/>
+    <!-- The enum bindings made these property members convertible: shiboken then exposes the
+         protected fields themselves, which the surface test forbids. -->
+    <rejection class="QCPAxisTicker" field-name="mTickStepStrategy"/>
+    <rejection class="QCPAxisTickerDateTime" field-name="mDateStrategy"/>
+    <rejection class="QCPAxisTickerFixed" field-name="mScaleStrategy"/>
+    <rejection class="QCPAxisTickerPi" field-name="mFractionStyle"/>
+    <rejection class="QCPAxisTickerTime" field-name="mBiggestUnit"/>
+    <rejection class="QCPAxisTickerTime" field-name="mFieldWidth"/>
+    <rejection class="QCPAxisTickerTime" field-name="mFormatPattern"/>
+    <rejection class="QCPAxisTickerTime" field-name="mSmallestUnit"/>
     <rejection class="QCPColorMap" field-name="mMapData"/>
     <rejection class="QCPColorMap" field-name="mInterpolate"/>
     <rejection class="QCPColorMap" field-name="mTightBoundary"/>
@@ -186,6 +196,8 @@
     <rejection class="QCPColorMapped" field-name="mDataScaleChosen"/>
     <rejection class="QCPColorMapped" field-name="mGradientChosen"/>
     <rejection class="QCPColorMapped" field-name="mGradient"/>
+    <rejection class="QCPColorGradient" field-name="mColorInterpolation"/>
+    <rejection class="QCPColorGradient" field-name="mNanHandling"/>
     <rejection class="QCPGraph" field-name="mAcceptedGeneration"/>
     <rejection class="QCPGraph" field-name="mAdaptiveSampling"/>
     <rejection class="QCPGraph" field-name="mAxisLinks"/>
@@ -237,6 +249,7 @@
     <rejection class="QCPLayer" field-name="mHiDpiScreenPass"/>
     <rejection class="QCPLayer" field-name="mIndex"/>
     <rejection class="QCPLayer" field-name="mName"/>
+    <rejection class="QCPLayer" field-name="mMode"/>
     <rejection class="QCPLayer" field-name="mOpenSlice"/>
     <rejection class="QCPLayer" field-name="mParentPlot"/>
     <rejection class="QCPLayer" field-name="mScreenPass"/>
@@ -511,6 +524,7 @@
     <rejection class="QCPBars" field-name="mBaseValue"/>
     <rejection class="QCPBars" field-name="mStackingGap"/>
     <rejection class="QCPBars" field-name="mWidth"/>
+    <rejection class="QCPBars" field-name="mWidthType"/>
     <rejection class="QCPFinancial" field-name="mBrushNegative"/>
     <rejection class="QCPFinancial" field-name="mBrushPositive"/>
     <rejection class="QCPFinancial" field-name="mChartStyle"/>
@@ -518,6 +532,7 @@
     <rejection class="QCPFinancial" field-name="mPenPositive"/>
     <rejection class="QCPFinancial" field-name="mTwoColored"/>
     <rejection class="QCPFinancial" field-name="mWidth"/>
+    <rejection class="QCPFinancial" field-name="mWidthType"/>
     <rejection class="QCPGraph" field-name="mLineStyle"/>
     <rejection class="QCPLine" field-name="mLineStyle"/>
     <rejection class="QCPItemEllipse" field-name="mBrush"/>
@@ -532,10 +547,12 @@
     <rejection class="QCPItemRect" field-name="mPen"/>
     <rejection class="QCPItemRect" field-name="mSelectedBrush"/>
     <rejection class="QCPItemRect" field-name="mSelectedPen"/>
+    <rejection class="QCPItemSpan" field-name="mDragPart"/>
     <rejection class="QCPItemSpan" field-name="mDragPressPixels"/>
     <rejection class="QCPItemSpan" field-name="mDragStartLower"/>
     <rejection class="QCPItemSpan" field-name="mDragStartUpper"/>
     <rejection class="QCPItemSpan" field-name="mOrientation"/>
+    <rejection class="QCPItemRSpan" field-name="mDragPart"/>
     <rejection class="QCPItemStraightLine" field-name="mPen"/>
     <rejection class="QCPItemStraightLine" field-name="mSelectedPen"/>
     <rejection class="QCPItemTracer" field-name="mBrush"/>
@@ -571,6 +588,7 @@
     <rejection class="QCPItemBracket" field-name="mLength"/>
     <rejection class="QCPItemBracket" field-name="mPen"/>
     <rejection class="QCPItemBracket" field-name="mSelectedPen"/>
+    <rejection class="QCPItemBracket" field-name="mStyle"/>
     <rejection class="QCPItemPixmap" field-name="mAspectRatioMode"/>
     <rejection class="QCPItemPixmap" field-name="mImage"/>
     <rejection class="QCPItemPixmap" field-name="mPen"/>
@@ -624,6 +642,7 @@
     <rejection class="QCPPolarAxisAngular" field-name="mTickPen"/>
     <rejection class="QCPPolarAxisAngular" field-name="mTickVectorCosSin"/>
     <rejection class="QCPPolarAxisAngular" field-name="mTicks"/>
+    <rejection class="QCPPolarGraph" field-name="mLineStyle"/>
     <rejection class="QCPPolarGraph" field-name="mPeriodic"/>
     <rejection class="QCPPolarGraph" field-name="mScatterStyle"/>
     <rejection class="QCPTextElement" field-name="mFont"/>
@@ -648,6 +667,7 @@
     <rejection class="QCPItemRSpan" field-name="mDragStartRight"/>
     <rejection class="QCPItemRSpan" field-name="mDragStartTop"/>
     <rejection class="QCPPolarAxisRadial" field-name="mAngle"/>
+    <rejection class="QCPPolarAxisRadial" field-name="mAngleReference"/>
     <rejection class="QCPPolarAxisRadial" field-name="mBasePen"/>
     <rejection class="QCPPolarAxisRadial" field-name="mCenter"/>
     <rejection class="QCPPolarAxisRadial" field-name="mLabel"/>
@@ -902,22 +922,27 @@
     <!-- QCPScatterStyle: line()'s scatterStyle keyword takes one (a pointer, so None keeps a plain line). -->
     <value-type name="QCPScatterStyle">
         <enum-type name="ScatterShape" python-type="IntEnum"/>
+        <enum-type name="ScatterProperty" python-type="IntFlag" flags="ScatterProperties"/>
         <!-- Take a QCPPainter (opaque): removed, see the drawing-types note above. -->
         <modify-function signature="applyTo(QCPPainter*,const QPen&amp;)const" remove="all"/>
         <modify-function signature="drawShape(QCPPainter*,const QPointF&amp;)const" remove="all"/>
         <modify-function signature="drawShape(QCPPainter*,double,double)const" remove="all"/>
     </value-type>
 
-    <!-- QCPColorGradient: only its preset enum is bound. colorMap() takes a preset as its gradient keyword. -->
+    <!-- QCPColorGradient: its enums are bound. colorMap() takes a preset as its gradient keyword. -->
     <value-type name="QCPColorGradient">
         <enum-type name="GradientPreset" python-type="IntEnum"/>
+        <enum-type name="ColorInterpolation" python-type="IntEnum"/>
+        <enum-type name="NanHandling" python-type="IntEnum"/>
         <!-- colorize() takes raw buffers (pointers into the caller's arrays): removed, like the painter members. -->
         <modify-function signature="colorize(const double*,const QCPRange&amp;,QRgb*,int,int,const QCPScale&amp;)" remove="all"/>
         <modify-function signature="colorize(const double*,const unsigned char*,const QCPRange&amp;,QRgb*,int,int,const QCPScale&amp;)" remove="all"/>
     </value-type>
 
-    <!-- Global enum class (QCustomPlot::hitsAt); no Q_ENUM, so the kind is explicit. -->
+    <!-- Global enum classes; no Q_ENUM, so the kind is explicit. -->
     <enum-type name="QCPHitAction" python-type="IntEnum"/>
+    <enum-type name="QCPDrawnSide" python-type="IntEnum"/>
+    <enum-type name="TransformKind" python-type="IntEnum"/>
 
     <!-- Opaque drawing types, declared as primitives mapped to a raw PyObject (the SciQLop
          idiom). They exist so that the pure virtuals using them are translatable and
@@ -961,6 +986,7 @@
          (see the findings file), and the derived classes bind without them. -->
     <object-type name="QCPTeardown"/>
     <object-type name="QCPLayer" parent-management="yes">
+        <enum-type name="LayerMode" python-type="IntEnum"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="QCPLayer(QCustomPlot*,QString)" remove="all"/>
         <!-- Take a QCPPainter (opaque): removed, see the drawing-types note above. -->
@@ -1100,6 +1126,7 @@
     <!-- Tickers: the tick generators of an axis. Plain C++ objects, not QObjects: an axis shares the Python
          object it is given (setTicker, glue-axes.h). -->
     <object-type name="QCPAxisTicker">
+        <enum-type name="TickStepStrategy" python-type="IntEnum"/>
         <!-- getMantissa has a raw out-pointer; the tick helper is not for Python. -->
         <modify-function signature="getMantissa(double,double*)const" remove="all"/>
     </object-type>
@@ -1107,12 +1134,20 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-axes.h"/>
     </object-type>
-    <object-type name="QCPAxisTickerDateTime"/>
-    <object-type name="QCPAxisTickerFixed"/>
+    <object-type name="QCPAxisTickerDateTime">
+        <enum-type name="DateStrategy" python-type="IntEnum"/>
+    </object-type>
+    <object-type name="QCPAxisTickerFixed">
+        <enum-type name="ScaleStrategy" python-type="IntEnum"/>
+    </object-type>
     <object-type name="QCPAxisTickerLog"/>
-    <object-type name="QCPAxisTickerPi"/>
+    <object-type name="QCPAxisTickerPi">
+        <enum-type name="FractionStyle" python-type="IntEnum"/>
+    </object-type>
     <object-type name="QCPAxisTickerSymlog"/>
-    <object-type name="QCPAxisTickerTime"/>
+    <object-type name="QCPAxisTickerTime">
+        <enum-type name="TimeUnit" python-type="IntEnum"/>
+    </object-type>
     <object-type name="QCPAxisBase" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-axes.h"/>
@@ -1349,6 +1384,12 @@
          installPartConverters). Handles are not pointers, so each handle type keeps a primitive-type entry. -->
 
     <object-type name="QCustomPlot" parent-management="yes">
+        <enum-type name="RefreshPriority" python-type="IntEnum">
+            <!-- The deprecated aliases share rpImmediateRefresh's value: the generated switch would get duplicate cases. -->
+            <reject-enum-value name="rpQueuedRefresh"/>
+            <reject-enum-value name="rpRefreshHint"/>
+        </enum-type>
+        <enum-type name="LayerInsertMode" python-type="IntEnum"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <!-- connectNotify tells the plot that a slot may keep an input event: Python cannot override it here. -->
         <modify-function signature="connectNotify(const QMetaMethod&amp;)" access="final"/>
@@ -2212,6 +2253,7 @@
         </add-function>
     </object-type>
     <object-type name="QCPBars" parent-management="yes">
+        <enum-type name="WidthType" python-type="IntEnum"/>
         <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
         <add-function signature="dataCount()const" return-type="int">
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
@@ -2228,6 +2270,7 @@
         </modify-function>
     </object-type>
     <object-type name="QCPHistogram" parent-management="yes">
+        <enum-type name="Style" python-type="IntEnum"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
         <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
         <modify-function signature="recordRects(QCPDrawContext&amp;,int,const QPen&amp;,const QBrush&amp;)const" remove="all"/>
@@ -2325,6 +2368,7 @@
         <modify-function signature="paintLegendIcon(QCPPainter*,const QRectF&amp;)const" remove="all"/>
         <modify-function signature="recordSegment(QCPDrawContext&amp;,const QCPDataRange&amp;,bool)const" remove="all"/>
         <enum-type name="ChartStyle" python-type="IntEnum"/>
+        <enum-type name="WidthType" python-type="IntEnum"/>
     </object-type>
     <object-type name="QCPItemTracer" parent-management="yes">
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
@@ -2334,6 +2378,7 @@
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPItemSpan" parent-management="yes">
+        <enum-type name="HitPart" python-type="IntEnum"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPItemRect" parent-management="yes">
@@ -2348,6 +2393,7 @@
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPItemBracket" parent-management="yes">
+        <enum-type name="BracketStyle" python-type="IntEnum"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPItemPixmap" parent-management="yes">
@@ -2359,6 +2405,7 @@
         <modify-function signature="drawHtml(QCPPainter&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPItemRSpan" parent-management="yes">
+        <enum-type name="HitPart" python-type="IntEnum"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
         <modify-function signature="hitTest(QCP::Pixels,QVariant*)const" remove="all"/>
     </object-type>
@@ -2437,12 +2484,15 @@
         </add-function>
     </object-type>
     <object-type name="QCPPolarAxisAngular" parent-management="yes">
+        <enum-type name="LabelMode" python-type="IntEnum"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="area()const" remove="all"/>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
     </object-type>
     <object-type name="QCPPolarAxisRadial" parent-management="yes">
+        <enum-type name="AngleReference" python-type="IntEnum"/>
+        <enum-type name="LabelMode" python-type="IntEnum"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="area()const" remove="all"/>
         <modify-function signature="angularAxis()const" remove="all"/>
@@ -2450,6 +2500,7 @@
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
     </object-type>
     <object-type name="QCPPolarGraph" parent-management="yes">
+        <enum-type name="LineStyle" python-type="IntEnum"/>
         <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
         </modify-function>

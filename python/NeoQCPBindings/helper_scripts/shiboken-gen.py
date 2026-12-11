@@ -93,9 +93,43 @@ def main():
         print(e.stderr.decode())
         sys.exit(e.returncode)
 
+    fix_deprecated_enum_switches(args.output_directory)
+
     print(r.stdout.decode())
     print(r.stderr.decode())
     sys.exit(r.returncode)
+
+
+# shiboken emits one case per deprecated enum value in its Python-to-C++ conversion, ignoring
+# reject-enum-value: two aliases of one value (QCustomPlot::RefreshPriority) make duplicate
+# cases and the wrapper will not compile. An if chain warns identically (an alias value warns
+# under both names, as the switch would fall through).
+_DEPRECATED_SWITCH = re.compile(
+    r'switch \(value\) \{\n'
+    r'((?:    case [^\n]+:\n        Shiboken::Warnings::warnDeprecatedEnumValue\([^\n]+\);\n        break;\n)+)'
+    r'    default:\n        break;\n    \}'
+)
+
+
+def _to_if_chain(match):
+    cases = re.findall(
+        r'case ([^\n]+):\n        Shiboken::Warnings::warnDeprecatedEnumValue\(([^\n]+)\);',
+        match.group(1))
+    return '\n'.join(f'    if (value == {case}) {{ Shiboken::Warnings::warnDeprecatedEnumValue({args_}); }}'
+                     for case, args_ in cases)
+
+
+def fix_deprecated_enum_switches(output_directory):
+    import pathlib
+    for path in pathlib.Path(output_directory).rglob('*'):
+        if not path.suffix in ('.cpp', '.h'):
+            continue
+        text = path.read_text()
+        if 'warnDeprecatedEnumValue' not in text:
+            continue
+        fixed = _DEPRECATED_SWITCH.sub(_to_if_chain, text)
+        if fixed != text:
+            path.write_text(fixed)
 
 
 if __name__ == '__main__':
