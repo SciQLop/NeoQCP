@@ -4,6 +4,7 @@ import importlib
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -12,7 +13,7 @@ from PySide6.QtGui import QColor, QImage
 import pictures
 import shared_x
 
-TWINS = ["shared-x", "symlog", "fill-between", "spectrogram", "inset-zoom", "annotations"]          # later tasks append their target
+TWINS = ["shared-x", "symlog", "fill-between", "spectrogram", "inset-zoom", "annotations"]
 
 
 def solid(width: int, height: int, color=(255, 255, 255)) -> QImage:
@@ -52,6 +53,45 @@ def test_missing_cpp_example_names_the_target(monkeypatch, tmp_path):
         pictures.cpp_picture("bogus", tmp_path)
 
 
+def test_the_cpp_example_with_a_bare_png_refuses_and_exits_2():
+    build = pictures.require_cpp_build()
+    exe = build / "examples" / "user-code" / "user-code-shared-x"
+    run = subprocess.run([str(exe), "--png"], capture_output=True, text=True, timeout=30)
+    assert run.returncode == 2, run.stderr
+    assert "--png needs a file" in run.stderr
+
+
+def _fake_example(build_dir: Path, target: str, body: str) -> None:
+    exe = build_dir / "examples" / "user-code" / f"user-code-{target}"
+    exe.parent.mkdir(parents=True)
+    exe.write_text(f"#!/bin/sh\n{body}\n")
+    exe.chmod(0o755)
+
+
+def test_a_cpp_example_that_exits_nonzero_reports_its_code(monkeypatch, tmp_path):
+    monkeypatch.setenv("NEOQCP_CPP_BUILD", str(tmp_path))
+    _fake_example(tmp_path, "fails", "exit 3")
+    with pytest.raises(AssertionError, match="exited 3"):
+        pictures.cpp_picture("fails", tmp_path)
+
+
+def test_a_hanging_cpp_example_reports_decoded_output(monkeypatch, tmp_path):
+    monkeypatch.setenv("NEOQCP_CPP_BUILD", str(tmp_path))
+    monkeypatch.setattr(pictures, "TIMEOUT_S", 1)
+    _fake_example(tmp_path, "hangs", "echo still-hanging 1>&2; sleep 30")
+    with pytest.raises(AssertionError, match="timed out after 1 s") as excinfo:
+        pictures.cpp_picture("hangs", tmp_path)
+    assert "still-hanging" in str(excinfo.value)
+    assert "b'still-hanging" not in str(excinfo.value)
+
+
+def test_a_cpp_example_that_writes_no_picture_is_reported(monkeypatch, tmp_path):
+    monkeypatch.setenv("NEOQCP_CPP_BUILD", str(tmp_path))
+    _fake_example(tmp_path, "silent", "exit 0")
+    with pytest.raises(AssertionError, match="could not read the C\\+\\+ picture"):
+        pictures.cpp_picture("silent", tmp_path)
+
+
 def test_shared_x_main_saves_a_png(tmp_path):
     png = tmp_path / "twin.png"
     env = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
@@ -59,6 +99,16 @@ def test_shared_x_main_saves_a_png(tmp_path):
                          capture_output=True, text=True, timeout=30)
     assert run.returncode == 0, run.stderr
     assert png.stat().st_size > 0
+
+
+@pytest.mark.parametrize("target", TWINS)
+def test_a_twin_with_a_bare_png_refuses_and_exits_2(target):
+    module = importlib.import_module(target.replace("-", "_"))
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
+    run = subprocess.run([sys.executable, module.__file__, "--png"], env=env,
+                         capture_output=True, text=True, timeout=30)
+    assert run.returncode == 2, run.stderr
+    assert "--png needs a file" in run.stderr
 
 
 def test_twenty_pixels_off_by_32_pass(tmp_path):
