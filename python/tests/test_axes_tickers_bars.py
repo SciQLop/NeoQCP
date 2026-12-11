@@ -1082,3 +1082,69 @@ def test_the_snake_case_set_property_takes_the_same_route(features):
     result = subprocess.run([sys.executable, "-c", SNAKE_CASE_PROBE, features], capture_output=True, text=True, timeout=300)
     assert result.returncode == 0, result.stderr[-600:]
     assert result.stdout.strip().endswith("DONE")
+
+
+# Nothing a Python-made part installed on a plot may keep the plot alive once Python drops every name.
+
+
+def plot_dies_after(build):
+    import weakref
+
+    plot = NeoQCP.QCustomPlot()
+    build(plot)
+    ref = weakref.ref(plot)
+    del plot
+    gc.collect()
+    return ref() is None
+
+
+def test_an_installed_decorator_does_not_keep_the_plot_alive(qapp):
+    def build(plot):
+        a_line(plot).setSelectionDecorator(NeoQCP.QCPSelectionDecoratorBracket())
+
+    assert plot_dies_after(build)
+
+
+def test_a_read_back_installed_decorator_does_not_keep_the_plot_alive(qapp):
+    def build(plot):
+        line = a_line(plot)
+        line.setSelectionDecorator(NeoQCP.QCPSelectionDecoratorBracket())
+        line.selectionDecorator().pen()
+
+    assert plot_dies_after(build)
+
+
+def test_a_replaced_decorator_does_not_keep_the_plot_alive(qapp):
+    def build(plot):
+        line = a_line(plot)
+        line.setSelectionDecorator(NeoQCP.QCPSelectionDecoratorBracket())
+        line.setSelectionDecorator(NeoQCP.QCPSelectionDecoratorBracket())
+
+    assert plot_dies_after(build)
+
+
+def test_a_decorator_set_to_none_does_not_keep_the_plot_alive(qapp):
+    def build(plot):
+        line = a_line(plot)
+        line.setSelectionDecorator(NeoQCP.QCPSelectionDecoratorBracket())
+        line.setSelectionDecorator(None)
+
+    assert plot_dies_after(build)
+
+
+def test_a_python_made_selection_rect_read_back_does_not_keep_the_plot_alive(qapp):
+    def build(plot):
+        plot.setSelectionRect(NeoQCP.QCPSelectionRect(plot))
+        plot.selectionRect()
+
+    assert plot_dies_after(build)
+
+
+def test_a_python_made_bars_group_read_back_does_not_keep_the_plot_alive(qapp):
+    def build(plot):
+        bars = plot.axisRect().bar([0.0, 1.0], [1.0, 2.0])
+        bars.setBarsGroup(NeoQCP.QCPBarsGroup(plot))
+        bars.barsGroup()
+
+    assert plot_dies_after(build)
+
