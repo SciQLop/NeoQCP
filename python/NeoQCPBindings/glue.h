@@ -144,10 +144,11 @@ inline PyObject *colorMapDataToPython(QCPColorMap *map, PyObject *mapWrapper)
     return wrapper;
 }
 
-// The decorator each watched plottable had when it was last handed to Python, by address. A decorator dies in two
-// ways: its plottable dies, or it is replaced (installSelectionDecorator invalidates its wrapper before the
-// replacement). So the plottable's destroyed hook invalidates the wrapper at the recorded address, and an address a
-// replaced decorator left behind is never looked up. Plain statics: the thread rule keeps every caller on the GUI thread.
+// The decorator each watched plottable has, by address, null when it has none. A decorator dies in two ways: its
+// plottable dies, or it is replaced, and the only replacement Python reaches is installSelectionDecorator, which
+// invalidates the replaced wrapper and updates this map on every path. The plottable's selectionDecoratorChanged
+// signal cannot drive this instead: it is dropped while a scope is open with no receiver or while the plot is being
+// destroyed, and deferred otherwise, so a freed address could be reused before it arrives. Plain statics: the thread rule keeps every caller on the GUI thread.
 inline std::unordered_map<const void *, const void *> &watchedDecorators()
 {
     static std::unordered_map<const void *, const void *> decorators;
@@ -215,6 +216,8 @@ inline bool installSelectionDecorator(QCPPlottable *plottable, PyObject *plottab
     if (decorator) {
         Shiboken::Object::keepReference(wrapper, "owner", plottableWrapper);
         watchDecorator(plottable, decorator);
+    } else if (auto watched = watchedDecorators().find(plottable); watched != watchedDecorators().end()) {
+        watched->second = nullptr; // the freed address may be reused by a live object: the hook must not look it up
     }
     return true;
 }

@@ -892,3 +892,25 @@ def test_a_python_ticker_survives_the_deletion_of_its_plot(qapp):
     shiboken6.delete(plot)
     gc.collect()
     ticker.addTick(1.0, "one")
+
+
+def test_a_decorator_reusing_a_removed_decorators_address_stays_valid_after_the_plot_dies(qapp):
+    plot = NeoQCP.QCustomPlot()
+    line = a_line(plot)
+    first = NeoQCP.QCPSelectionDecorator()
+    line.setSelectionDecorator(first)
+    old_address = shiboken6.getCppPointer(first)[0]
+    line.setSelectionDecorator(None)
+    del first
+    kept = []
+    for _ in range(200):
+        fresh = NeoQCP.QCPSelectionDecorator()
+        if shiboken6.getCppPointer(fresh)[0] == old_address:
+            break
+        kept.append(fresh)
+    else:
+        if "asan" in os.environ.get("LD_PRELOAD", ""):
+            pytest.skip("the ASan allocator quarantines freed memory: no address is reused")
+        pytest.fail("malloc never reused the freed address: the case is not exercised")
+    shiboken6.delete(plot)
+    fresh.pen()
