@@ -386,6 +386,13 @@
     <rejection class="QCPPlottable" function-name="valueAxisRaw"/>
     <rejection class="QCPAxis" field-name="mLabelRenderer"/>
     <rejection class="QCPPlottable" field-name="mSelectionDecorator"/>
+    <rejection class="QCPSelectionDecoratorBracket" field-name="mBracketPen"/>
+    <rejection class="QCPSelectionDecoratorBracket" field-name="mBracketBrush"/>
+    <rejection class="QCPSelectionDecoratorBracket" field-name="mBracketWidth"/>
+    <rejection class="QCPSelectionDecoratorBracket" field-name="mBracketHeight"/>
+    <rejection class="QCPSelectionDecoratorBracket" field-name="mBracketStyle"/>
+    <rejection class="QCPSelectionDecoratorBracket" field-name="mTangentToData"/>
+    <rejection class="QCPSelectionDecoratorBracket" field-name="mTangentAverage"/>
     <rejection class="QCPSelectionDecorator" field-name="mBrush"/>
     <rejection class="QCPSelectionDecorator" field-name="mPen"/>
     <rejection class="QCPSelectionDecorator" field-name="mPlottable"/>
@@ -1164,11 +1171,16 @@
         <modify-function signature="setDefaultRenderer(QCPLabelRenderer*)" remove="all"/>
         <modify-function signature="defaultRenderer()" remove="all"/>
     </object-type>
-    <!-- The look of a selection. A plottable makes and owns its decorator: Python reads and changes the one it
-         has (QCPPlottable.selectionDecorator) and cannot make one. Drawing is not bound. -->
+    <!-- The look of a selection. Python makes one, installs it with QCPPlottable.setSelectionDecorator (the plottable
+         owns it from then on) and reads back the one a plottable has. Drawing is not bound. -->
     <object-type name="QCPSelectionDecorator" copyable="no">
-        <modify-function signature="QCPSelectionDecorator()" remove="all"/>
         <modify-function signature="drawDecoration(QCPPainter*,QCPDataSelection)" remove="all"/>
+    </object-type>
+    <object-type name="QCPSelectionDecoratorBracket" copyable="no">
+        <enum-type name="BracketStyle" python-type="IntEnum"/>
+        <modify-function signature="drawBracket(QCPPainter*,int)const" remove="all"/>
+        <modify-function signature="drawDecoration(QCPPainter*,QCPDataSelection)" remove="all"/>
+        <modify-function signature="recordDecoration(QCPDrawContext&amp;,QCPDataSelection)const" remove="all"/>
     </object-type>
     <object-type name="QCPAxisBase" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
@@ -1213,9 +1225,15 @@
     <object-type name="QCPPlottable" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
-        <!-- selectionDecorator() answers the decorator object itself, which the plottable owns. Installing a new one
-             hands a unique_ptr to C++: not bound (see docs/python.md). -->
+        <!-- selectionDecorator() answers the decorator object itself, which the plottable owns. Installing one hands
+             the wrapper's ownership to C++ and invalidates the wrapper of the decorator it replaces (glue.h). -->
         <modify-function signature="selectionDecorator()const" remove="all"/>
+        <add-function signature="setSelectionDecorator(PyObject@decorator@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!installSelectionDecorator(%CPPSELF, self, %1))
+                    return nullptr;
+            </inject-code>
+        </add-function>
         <add-function signature="selectionDecorator()const" return-type="QCPSelectionDecorator*">
             <inject-code class="target" position="beginning">%PYARG_0 = selectionDecoratorToPython(%CPPSELF, self);</inject-code>
         </add-function>

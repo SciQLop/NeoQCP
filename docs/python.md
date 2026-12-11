@@ -154,9 +154,10 @@ designed yet, so a graph cannot move from one plot to another.
 `QCPDrawable.drawnDataRange()` is not bound: it returns an optional `QCPDataBox`, which the bindings do not convert.
 The `QVariant*` out-argument of `layerableAt` and the members that take a painter or a raw buffer are not bound either.
 
-A selection decorator cannot be installed from Python: `setSelectionDecorator` hands a `unique_ptr` to C++, the same
-ownership move as `take()` and `add()`. `plottable.selectionDecorator()` gives the plottable's own decorator, whose pen,
-brush and scatter style Python can change. `QCPSelectionDecoratorBracket` is not bound, since it can only be installed.
+A selection decorator is installed with `plottable.setSelectionDecorator(decorator_or_None)`: the plottable owns it from
+then on, and the Python wrapper of the decorator it replaces raises `RuntimeError` afterwards. A decorator that is
+already on a plottable is refused with `ValueError`. `QCPSelectionDecorator` and `QCPSelectionDecoratorBracket` are
+bound without their drawing functions.
 
 `QCPCoordinateSystem` is not bound, so `plottable.system()` and `position.system()` are not in Python. Its core is
 `transform()` and the key window, whose value types the bindings do not convert, and a system of your own is a Python

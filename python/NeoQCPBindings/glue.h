@@ -9,7 +9,9 @@
 #include <array>
 #include <atomic>
 #include <optional>
+#include <memory>
 #include <tuple>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
@@ -142,9 +144,34 @@ inline PyObject *colorMapDataToPython(QCPColorMap *map, PyObject *mapWrapper)
     return wrapper;
 }
 
+// The decorator each watched plottable had when it was last handed to Python, by address. A decorator dies in two
+// ways: its plottable dies, or it is replaced (installSelectionDecorator invalidates its wrapper before the
+// replacement). So the plottable's destroyed hook invalidates the wrapper at the recorded address, and an address a
+// replaced decorator left behind is never looked up. Plain statics: the thread rule keeps every caller on the GUI thread.
+inline std::unordered_map<const void *, const void *> &watchedDecorators()
+{
+    static std::unordered_map<const void *, const void *> decorators;
+    return decorators;
+}
+
+inline void watchDecorator(QCPPlottable *plottable, QCPSelectionDecorator *decorator)
+{
+    const bool first = watchedDecorators().insert_or_assign(plottable, decorator).second;
+    if (!first)
+        return;
+    QObject::connect(plottable, &QObject::destroyed, [key = static_cast<const void *>(plottable)] {
+        const void *decorator = watchedDecorators()[key];
+        watchedDecorators().erase(key);
+        if (pythonIsGone() || !decorator)
+            return;
+        Shiboken::GilState gil;
+        if (SbkObject *dead = Shiboken::BindingManager::instance().retrieveWrapper(decorator))
+            invalidateAndUnregister(dead);
+    });
+}
+
 // The selection decorator of a plottable, as its Python object: the plottable owns it, so the wrapper keeps the
-// plottable alive and is invalidated when the plottable dies. Python never replaces the decorator (setting one
-// hands a unique_ptr to C++, which is not bound), so its address holds for the plottable's lifetime.
+// plottable alive and is invalidated when the plottable dies or replaces the decorator.
 inline PyObject *selectionDecoratorToPython(QCPPlottable *plottable, PyObject *plottableWrapper)
 {
     QCPSelectionDecorator *decorator = plottable->selectionDecorator().get();
@@ -154,18 +181,42 @@ inline PyObject *selectionDecoratorToPython(QCPPlottable *plottable, PyObject *p
     if (!wrapper)
         return nullptr;
     Shiboken::Object::keepReference(reinterpret_cast<SbkObject *>(wrapper), "owner", plottableWrapper);
-    static std::unordered_set<const void *> watched;
-    if (watched.insert(decorator).second) {
-        QObject::connect(plottable, &QObject::destroyed, [decorator] {
-            watched.erase(decorator);
-            if (pythonIsGone())
-                return;
-            Shiboken::GilState gil;
-            if (SbkObject *dead = Shiboken::BindingManager::instance().retrieveWrapper(decorator))
-                invalidateAndUnregister(dead);
-        });
-    }
+    watchDecorator(plottable, decorator);
     return wrapper;
+}
+
+// plottable.setSelectionDecorator(decorator_or_None). In order: the argument is a decorator or None (TypeError);
+// it is not installed on another plottable (ValueError); C++ takes its ownership; the wrapper of the decorator it
+// replaces is invalidated, so Python never touches the deleted one; then the C++ setter runs.
+inline bool installSelectionDecorator(QCPPlottable *plottable, PyObject *plottableWrapper, PyObject *argument)
+{
+    QCPSelectionDecorator *decorator = nullptr;
+    if (argument != Py_None) {
+        if (!Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<QCPSelectionDecorator>(), argument)) {
+            PyErr_SetString(PyExc_TypeError, "the selection decorator must be a selection decorator or None");
+            return false;
+        }
+        Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<QCPSelectionDecorator>(), argument, &decorator);
+    }
+    QCPSelectionDecorator *current = plottable->selectionDecorator().get();
+    if (decorator == current)
+        return true;
+    auto *wrapper = reinterpret_cast<SbkObject *>(argument);
+    if (decorator && !Shiboken::Object::hasOwnership(wrapper)) {
+        PyErr_SetString(PyExc_ValueError, "this selection decorator is already installed on a plottable");
+        return false;
+    }
+    if (decorator)
+        Shiboken::Object::releaseOwnership(wrapper);
+    if (current)
+        if (SbkObject *old = Shiboken::BindingManager::instance().retrieveWrapper(current))
+            invalidateAndUnregister(old);
+    plottable->setSelectionDecorator(std::unique_ptr<QCPSelectionDecorator>(decorator));
+    if (decorator) {
+        Shiboken::Object::keepReference(wrapper, "owner", plottableWrapper);
+        watchDecorator(plottable, decorator);
+    }
+    return true;
 }
 
 // The plot a part belongs to, which keeps the part's Python wrapper alive. The plot is the root.

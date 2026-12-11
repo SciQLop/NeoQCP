@@ -28,6 +28,7 @@ ENUMS = [
     ("QCPItemRSpan", "HitPart", ["hpNone", "hpFill", "hpLeft", "hpRight", "hpTop", "hpBottom"]),
     ("QCPItemBracket", "BracketStyle", ["bsSquare", "bsRound", "bsCurly", "bsCalligraphic"]),
     ("QCPHistogram", "Style", ["sBars", "sStep"]),
+    ("QCPSelectionDecoratorBracket", "BracketStyle", ["bsSquareBracket", "bsHalfEllipse", "bsEllipse", "bsPlus", "bsUserStyle"]),
     ("QCPScatterStyle", "ScatterProperty", ["spNone", "spPen", "spBrush", "spSize", "spShape", "spAll"]),
     ("QCustomPlot", "RefreshPriority", ["rpImmediateRefresh", "rpQueuedReplot"]),  # the deprecated aliases are hidden from the generator (src/core.h)
     ("QCustomPlot", "LayerInsertMode", ["limBelow", "limAbove"]),

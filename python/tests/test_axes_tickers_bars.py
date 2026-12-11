@@ -775,6 +775,120 @@ def test_a_selection_decorator_is_invalid_once_its_plot_is_gone(qapp):
         decorator.pen()
 
 
-def test_a_selection_decorator_has_no_python_constructor():
-    with pytest.raises(NotImplementedError):
-        NeoQCP.QCPSelectionDecorator()
+
+
+# Installing a selection decorator: the plottable owns it from then on.
+
+
+def a_line(plot):
+    return plot.axisRect().line([1.0, 2.0], [3.0, 4.0])
+
+
+def test_an_installed_bracket_is_read_back_as_the_same_object(qapp):
+    plot = NeoQCP.QCustomPlot()
+    line = a_line(plot)
+    bracket = NeoQCP.QCPSelectionDecoratorBracket()
+    bracket.setBracketStyle(NeoQCP.QCPSelectionDecoratorBracket.BracketStyle.bsPlus)
+    bracket.setBracketWidth(11)
+    line.setSelectionDecorator(bracket)
+    assert line.selectionDecorator() is bracket
+    assert bracket.bracketWidth() == 11
+    assert bracket.bracketStyle() == NeoQCP.QCPSelectionDecoratorBracket.BracketStyle.bsPlus
+
+
+def test_a_replaced_decorator_raises_instead_of_crashing(qapp):
+    plot = NeoQCP.QCustomPlot()
+    line = a_line(plot)
+    old = line.selectionDecorator()
+    line.setSelectionDecorator(NeoQCP.QCPSelectionDecoratorBracket())
+    with pytest.raises(RuntimeError):
+        old.pen()
+    first = NeoQCP.QCPSelectionDecoratorBracket()
+    line.setSelectionDecorator(first)
+    line.setSelectionDecorator(NeoQCP.QCPSelectionDecorator())
+    with pytest.raises(RuntimeError):
+        first.bracketWidth()
+
+
+def test_an_installed_decorator_raises_once_its_plot_is_deleted(qapp):
+    plot = NeoQCP.QCustomPlot()
+    bracket = NeoQCP.QCPSelectionDecoratorBracket()
+    a_line(plot).setSelectionDecorator(bracket)
+    shiboken6.delete(plot)
+    with pytest.raises(RuntimeError):
+        bracket.bracketWidth()
+
+
+def test_an_installed_decorator_raises_once_its_plottable_is_removed(qapp):
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    plot = NeoQCP.QCustomPlot()
+    line = a_line(plot)
+    bracket = NeoQCP.QCPSelectionDecoratorBracket()
+    line.setSelectionDecorator(bracket)
+    plot.removePlottable(line)
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    gc.collect()
+    with pytest.raises(RuntimeError):
+        bracket.bracketWidth()
+
+
+def test_the_default_decorator_raises_once_its_plottable_is_removed(qapp):
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    plot = NeoQCP.QCustomPlot()
+    line = a_line(plot)
+    decorator = line.selectionDecorator()
+    plot.removePlottable(line)
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    gc.collect()
+    with pytest.raises(RuntimeError):
+        decorator.pen()
+
+
+def test_setting_none_removes_the_decorator(qapp):
+    plot = NeoQCP.QCustomPlot()
+    line = a_line(plot)
+    old = line.selectionDecorator()
+    line.setSelectionDecorator(None)
+    assert line.selectionDecorator() is None
+    with pytest.raises(RuntimeError):
+        old.pen()
+
+
+def test_a_decorator_must_be_a_decorator(qapp):
+    line = a_line(NeoQCP.QCustomPlot())
+    with pytest.raises(TypeError):
+        line.setSelectionDecorator("bracket")
+    assert line.selectionDecorator() is not None
+
+
+def test_a_decorator_installed_on_one_plottable_is_refused_on_another(qapp):
+    plot = NeoQCP.QCustomPlot()
+    first, second = a_line(plot), a_line(plot)
+    bracket = NeoQCP.QCPSelectionDecoratorBracket()
+    first.setSelectionDecorator(bracket)
+    with pytest.raises(ValueError, match="already installed"):
+        second.setSelectionDecorator(bracket)
+    with pytest.raises(ValueError, match="already installed"):
+        second.setSelectionDecorator(first.selectionDecorator())
+    assert first.selectionDecorator() is bracket
+    bracket.bracketWidth()
+
+
+def test_installing_the_installed_decorator_again_changes_nothing(qapp):
+    line = a_line(NeoQCP.QCustomPlot())
+    bracket = NeoQCP.QCPSelectionDecoratorBracket()
+    line.setSelectionDecorator(bracket)
+    line.setSelectionDecorator(bracket)
+    assert line.selectionDecorator() is bracket
+    bracket.bracketWidth()
+
+
+def test_a_python_ticker_survives_the_deletion_of_its_plot(qapp):
+    plot = NeoQCP.QCustomPlot()
+    ticker = NeoQCP.QCPAxisTickerText()
+    plot.axisRect().xAxis().setTicker(ticker)
+    shiboken6.delete(plot)
+    gc.collect()
+    ticker.addTick(1.0, "one")
