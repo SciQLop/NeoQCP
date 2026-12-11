@@ -24,6 +24,10 @@ def require_cpp_build() -> Path:
     return Path(build)
 
 
+def _text(output: bytes | str | None) -> str:
+    return output.decode() if isinstance(output, bytes) else output or ""
+
+
 def cpp_picture(target: str, tmp_path: Path) -> QImage:
     exe = require_cpp_build() / "examples" / "user-code" / f"user-code-{target}"
     if not exe.exists():
@@ -32,7 +36,8 @@ def cpp_picture(target: str, tmp_path: Path) -> QImage:
     try:
         run = subprocess.run([str(exe), "--png", str(out)], capture_output=True, text=True, timeout=TIMEOUT_S)
     except subprocess.TimeoutExpired as hung:
-        raise AssertionError(f"{exe} timed out after {TIMEOUT_S} s\nstdout: {hung.stdout}\nstderr: {hung.stderr}") from None
+        # TimeoutExpired carries bytes even with text=True; decode so the message does not print b'...'.
+        raise AssertionError(f"{exe} timed out after {TIMEOUT_S} s\nstdout: {_text(hung.stdout)}\nstderr: {_text(hung.stderr)}") from None
     if run.returncode != 0:
         raise AssertionError(f"{exe} exited {run.returncode}\nstdout: {run.stdout}\nstderr: {run.stderr}")
     image = QImage(str(out))
@@ -55,7 +60,7 @@ def _write_failure(a: QImage, b: QImage, out_dir: Path, bad: np.ndarray | None) 
     b.save(str(out_dir / "b.png"))
     if bad is None:
         return f"{out_dir}/a.png and b.png"
-    diff = pixels(a).copy()
+    diff = pixels(a)
     diff[bad] = (255, 0, 0, 255)
     QImage(diff.tobytes(), diff.shape[1], diff.shape[0], diff.shape[1] * 4, RGBA).save(str(out_dir / "diff.png"))
     return f"{out_dir}/a.png, b.png and diff.png"
