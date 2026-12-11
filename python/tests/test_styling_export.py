@@ -78,6 +78,16 @@ def test_raster_export_is_not_blank(plot, tmp_path, save):
     assert colours_in(QImage(str(path))) > 1
 
 
+def test_pdf_starts_with_the_header_and_grows_with_content(plot, tmp_path):
+    path = tmp_path / "plot.pdf"
+    assert plot.savePdf(str(path))
+    assert path.read_bytes()[:4] == b"%PDF"
+    empty = QCustomPlot()
+    empty_path = tmp_path / "empty.pdf"
+    assert empty.savePdf(str(empty_path))
+    assert empty_path.stat().st_size < path.stat().st_size
+
+
 def test_to_pixmap_is_not_blank(plot):
     pixmap = plot.toPixmap(240, 160)
     assert (pixmap.width(), pixmap.height()) == (240, 160)

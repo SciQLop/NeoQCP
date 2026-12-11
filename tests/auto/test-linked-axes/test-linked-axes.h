@@ -62,6 +62,7 @@ private slots:
     void aConversionWhoseFunctionUnlinksMapsLikeAPlainAxis();
     void aConversionWhoseFunctionRemovesItsAxisHasNoPixel();
     void aFunctionThatDeletesItsAxisRunsOnce();
+    void linkToCallsTheForwardFunctionOnceWhenItDeletesTheAxis();
     void anInverseFunctionMayDeleteTheSource();
     void aForwardFunctionMayDeleteTheSourceWhileItReverses();
     void aForwardFunctionMayDeleteTheSourceDuringItsScaleChange();

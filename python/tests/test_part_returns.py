@@ -317,6 +317,16 @@ def test_grid_is_the_same_object_on_each_access(qapp):
     assert env.rect.xAxis().grid() is env.rect.xAxis().grid()
 
 
+def test_select_test_returns_only_the_distance(qapp):
+    # The C++ details out-argument is not bound: selectTest hands back a float, on a graph, an axis and an item.
+    env = make_env()
+    item = env.plot.addLine()
+    for target in (env.graph, env.x, item):
+        distance = target.selectTest(env.pixel, False)
+        assert isinstance(distance, float)
+        assert distance == -1.0 or distance >= 0.0
+
+
 def test_dropped_inset_frees_without_crashing_gc(qapp):
     """An inset's wrapper must not point back at its rect: the cycle crashed gc at teardown."""
     env = make_env()

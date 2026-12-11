@@ -1402,6 +1402,26 @@ void TestLinkedAxes::aFunctionThatDeletesItsAxisRunsOnce()
     QCOMPARE(gMisuses, 0);
 }
 
+void TestLinkedAxes::linkToCallsTheForwardFunctionOnceWhenItDeletesTheAxis()
+{
+    QCustomPlot plot;
+    plot.xAxis->setRange(1, 10);
+    QCPAxis* follower = plot.axisRect()->addAxis(QCPAxis::atBottom);
+    int forwardCalls = 0;
+    bool deleted = false;
+    follower->linkTo(plot.xAxis, [&](double x) {
+        ++forwardCalls;
+        if (!deleted)
+        {
+            deleted = true;
+            deleteAxis(plot, follower);
+        }
+        return 2.0 * x;
+    }, half);
+    QCOMPARE(forwardCalls, 1);
+    QCOMPARE(gMisuses, 0);
+}
+
 void TestLinkedAxes::anInverseFunctionMayDeleteTheSource()
 {
     QCustomPlot plot;

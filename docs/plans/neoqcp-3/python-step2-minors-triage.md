@@ -33,8 +33,8 @@ ALREADY-FIXED, OPEN-CODE, OPEN-TEST, OPEN-DOC, NEEDS-CI, NOT-A-DEFECT, FIXED (fi
 ## Task 2
 | id | item | status | evidence / proposed fix, files, test | size |
 |----|------|--------|--------------------------------------|------|
-| T2.1 | test_graph_signature_names_no_unknown_type never failed, asserts nothing new | OPEN-TEST | pt/test_surface.py:39-40 only calls `inspect.signature`; warnings go to stderr, nothing asserted. The exact sweep pt/test_import.py:36-62 now does the real check. Delete the test. Proof: the sweep fails if a new UNRECOGNIZED name appears. | S |
-| T2.2 | constructor test accepts TypeError too | OPEN-TEST | pt/test_surface.py:33-36 uses `pytest.raises((TypeError, NotImplementedError))`; the same tuple is in pt/test_item_bases_and_groups.py:39,92. Run once to learn the exact type and message, then pin `NotImplementedError, match="cannot be instantiated"` (or whatever shiboken says). Assert: the exception type and text. | S |
+| T2.1 | test_graph_signature_names_no_unknown_type never failed, asserts nothing new | FIXED | pt/test_surface.py:39-40 only calls `inspect.signature`; warnings go to stderr, nothing asserted. The exact sweep pt/test_import.py:36-62 now does the real check. Delete the test. Proof: the sweep fails if a new UNRECOGNIZED name appears. | S |
+| T2.2 | constructor test accepts TypeError too | FIXED | pt/test_surface.py:33-36 uses `pytest.raises((TypeError, NotImplementedError))`; the same tuple is in pt/test_item_bases_and_groups.py:39,92. Run once to learn the exact type and message, then pin `NotImplementedError, match="cannot be instantiated"` (or whatever shiboken says). Assert: the exception type and text. | S |
 | T2.3 | BOUND_CLASSES is every type in vars(NeoQCP), wider than NeoQCP classes | NOT-A-DEFECT | pt/test_surface.py:20. Enums and imported types have no `*Raw` or `mX` names, so the extra parametrized cases pass trivially and cost nothing. The point of the comment (line 18-19) is that no list needs updating. | S |
 | T2.4 | QCustomPlot *Raw rejections untested until QCPArea is bound | ALREADY-FIXED | QCPArea is bound (py/typesystem.xml:986) and `test_no_raw_getters_or_protected_fields` runs on every exported class, QCustomPlot and QCPArea included (pt/test_surface.py:23-28). | S |
 
@@ -91,7 +91,7 @@ ALREADY-FIXED, OPEN-CODE, OPEN-TEST, OPEN-DOC, NEEDS-CI, NOT-A-DEFECT, FIXED (fi
 ## Task 7
 | id | item | status | evidence / proposed fix, files, test | size |
 |----|------|--------|--------------------------------------|------|
-| T7.1 | grid visibility setters untested in Python | OPEN-TEST | No hit for a grid `setVisible` in pt/. Add a test on `rect.xAxis().grid()`: `setVisible(False)`, `visible()` false, and the same for the sub-grid and zero-line setters QCPGrid has. Assert the getter and that the picture changes. | S |
+| T7.1 | grid visibility setters untested in Python | FIXED | No hit for a grid `setVisible` in pt/. Add a test on `rect.xAxis().grid()`: `setVisible(False)`, `visible()` false, and the same for the sub-grid and zero-line setters QCPGrid has. Assert the getter and that the picture changes. | S |
 | T7.2 | TWINS line spacing and stale comment | OPEN-DOC | pt/test_pictures.py:15 has long spacing and "later tasks append their target" although all six are listed. | S |
 | T7.3 | release "Enum ... no type entry" warnings | NEEDS-CI | Visible only in the shiboken stderr of a build. Settle on Coder by reading one build log. | S |
 
@@ -99,7 +99,7 @@ ALREADY-FIXED, OPEN-CODE, OPEN-TEST, OPEN-DOC, NEEDS-CI, NOT-A-DEFECT, FIXED (fi
 | id | item | status | evidence / proposed fix, files, test | size |
 |----|------|--------|--------------------------------------|------|
 | T8.1 | line() keyAxis/valueAxis from another plot untested | ALREADY-FIXED | pt/test_misuse.py:305-314. | S |
-| T8.2 | belowBrush colour on the lower side / NoBrush untested | OPEN-TEST | pt/test_fill_between.py:44-49 only checks accept/refuse. Render two lines crossing with distinct `brush` and `belowBrush`, read pixels on each side (pattern of `picture_of` in pt/test_numpy_data.py:238-248). Cases: QColor, None (no fill below), NoBrush. | M |
+| T8.2 | belowBrush colour on the lower side / NoBrush untested | FIXED | pt/test_fill_between.py:44-49 only checks accept/refuse. Render two lines crossing with distinct `brush` and `belowBrush`, read pixels on each side (pattern of `picture_of` in pt/test_numpy_data.py:238-248). Cases: QColor, None (no fill below), NoBrush. | M |
 | T8.3 | keyword tests not red first | NOT-A-DEFECT | A past-process note; it cannot be repaired afterwards. The tests assert behaviour now. | S |
 | T8.4 | orange_values relies on creation order | NOT-A-DEFECT | Order is stated at pt/test_fill_between.py:15 and any change breaks the numeric assertion loudly. | S |
 | T8.5 | UNRECOGNIZED warnings unchecked | ALREADY-FIXED | pt/test_import.py:36-62. | S |
@@ -139,7 +139,7 @@ ALREADY-FIXED, OPEN-CODE, OPEN-TEST, OPEN-DOC, NEEDS-CI, NOT-A-DEFECT, FIXED (fi
 |----|------|--------|--------------------------------------|------|
 | T12.1 | offerKey doc comment displaced | ALREADY-FIXED | Hook replaced by setInputEventHandler; the comment sits above `offerKey` (src/core.cpp:5172-5178). | S |
 | T12.2 | plot.theme not writable as a property | NOT-A-DEFECT | The Q_PROPERTY WRITE is the private `setThemeRaw` (src/core.h:299,825). Pinned by pt/test_surface.py:86-93; write goes through `setTheme()` (pt/test_styling_export.py:29). | S |
-| T12.3 | savePdf only checks size > 0 | OPEN-TEST | pt/test_styling_export.py:64-68. For PDF assert the file starts with `%PDF`, and that a plot with a graph is larger than an empty plot. | S |
+| T12.3 | savePdf only checks size > 0 | FIXED | pt/test_styling_export.py:64-68. For PDF assert the file starts with `%PDF`, and that a plot with a graph is larger than an empty plot. | S |
 | T12.4 | setTheme(3) NameError strict xfail | ALREADY-FIXED | No xfail now; `TypeError` test at pt/test_styling_export.py:41-43. | S |
 | T12.5 | QCPTheme.light/dark take the plot in Python only | NOT-A-DEFECT | C++ also takes a parent: `static light(QObject* parent)` (src/theme.h:78-80). Documented at docs/python.md:29. | S |
 | T12.6 | re-sending the same event from a slot invalidates the outer wrapper | OPEN-CODE | py/glue.h:69-91 keeps a set; the inner scope erases the key, so the outer after-phase invalidates a wrapper a subclass override still holds. Use a counter map. Python glue only. Test: a QCustomPlot subclass whose `keyPressEvent` override holds the event while a slot re-sends it with `QApplication.sendEvent`; the override's event stays valid. | S |
@@ -155,8 +155,8 @@ ALREADY-FIXED, OPEN-CODE, OPEN-TEST, OPEN-DOC, NEEDS-CI, NOT-A-DEFECT, FIXED (fi
 | T13a.6 | a future type with no shiboken header fails loudly at build | NOT-A-DEFECT | By the review's own words: loud, at build. | S |
 | T13c.1 | no plot-level layout creator | NOT-A-DEFECT | C++ has none either (coverage.md:105). | S |
 | T13c.2 | coverage row 4 should name the plot-level colorScale creator | ALREADY-FIXED | Row 4 names `QCustomPlot.colorScale(row, column)` (coverage.md:30). | S |
-| T13c.3 | no test for a wrong-type or explicit-None setTitle style | OPEN-TEST | pt/test_coverage_gaps.py:226-255. Add `setTitle("a", style=3)` raises TypeError and `style=None` keeps the stored style (typesystem.xml:1672 says so). | S |
-| T13c.4 | temporary-plot pattern in setTitle tests is fragile | OPEN-TEST | Same lines use `QCustomPlot().axisRect()` with no plot variable. Hold the plot in a variable. Same edit as T13c.3. | S |
+| T13c.3 | no test for a wrong-type or explicit-None setTitle style | FIXED | pt/test_coverage_gaps.py:226-255. Add `setTitle("a", style=3)` raises TypeError and `style=None` keeps the stored style (typesystem.xml:1672 says so). | S |
+| T13c.4 | temporary-plot pattern in setTitle tests is fragile | FIXED | Same lines use `QCustomPlot().axisRect()` with no plot variable. Hold the plot in a variable. Same edit as T13c.3. | S |
 | T13d.1 | linkTo untested for: axis dies first, non-callable, None, forward without inverse, non-number return, re-entrant call | OPEN-TEST | Existing: pt/test_axes_tickers_bars.py:117-260. Add each (non-callable gives TypeError `isLinkFunction`, glue-axes.h:60-66; None is identity; non-number return reports unraisable and gives NaN). The re-entrant case is D5 and may expose a bug. | M |
 | T13d.2 | setTicker(None) is a silent no-op | OPEN-CODE | `sharedTickerOf` accepts None (null pointer converts) and C++ only `qDebug`s (src/axis/axis-base.cpp:430-434). Refuse None in `sharedTickerOf` (py/glue-axes.h:30-40) with the existing TypeError. No C++ change; an optional C++ `reportMisuse` instead of `qDebug` would be a genuine improvement but is not needed. Test: `setTicker(None)` raises TypeError and the ticker stays. | S |
 | T13d.3 | ticker replacement and two axes sharing a ticker untested | OPEN-TEST | pt/test_axes_tickers_bars.py:101 covers keep-alive only. Add: replacing the ticker frees the old one; one ticker on two axes. | S |
@@ -178,7 +178,7 @@ ALREADY-FIXED, OPEN-CODE, OPEN-TEST, OPEN-DOC, NEEDS-CI, NOT-A-DEFECT, FIXED (fi
 | T13f.1 | Q_PROPERTY-keyword reason unproven | OPEN-DOC | Cause found (see UNRECOGNIZED group B). Update docs/plans/neoqcp-3/python-step2-coverage.md:79-86 and the comment at pt/test_import.py:28-39. | S |
 | T13f.2 | QCP.PixelLength misfiled | OPEN-DOC | It is a property keyword type like the rest (src/items/item-annotation.h:42) but dotted; list it with group B in the comment (pt/test_import.py:34). | S |
 | T13f.3 | flag-OR and QPen leftovers untried with a None-able pointer or overloads | OPEN-CODE | See groups C and D below; typesystem-only. | M |
-| T13f.4 | selectTest never called, details unreachable | OPEN-TEST | Call `selectTest(pos, False)` on a graph, an axis and an item in pt/test_part_returns.py (no hit in pt/ for a call). The `details` out-argument is intentionally dropped (typesystem.xml:961,2077); say so in docs/python.md (see T14.2). | S |
+| T13f.4 | selectTest never called, details unreachable | FIXED | Call `selectTest(pos, False)` on a graph, an axis and an item in pt/test_part_returns.py (no hit in pt/ for a call). The `details` out-argument is intentionally dropped (typesystem.xml:961,2077); say so in docs/python.md (see T14.2). | S |
 | T13f.5 | literal defaults not pinned against kDefault* | OPEN-TEST | py/typesystem.xml:782-788 use 10.0, 2.0, 1.0. Add `static_assert(QCPScale::kDefaultBase == 10.0 && kDefaultThreshold == 2.0 && kDefaultLinearScale == 1.0)` to py/glue.h (compile-time, no C++ API change) and a Python test that `QCPScale.symlog()` equals `symlog(2.0, 10.0, 1.0)`. | S |
 | T13f.6 | QCPHandle lists (12 lines) untried with replace-type + conversion rule | OPEN-CODE | Do not use replace-type (already refused by shiboken). Replace the four functions with add-functions taking `PyObject` sequences of QCPAxis, with a glue helper like `layoutElementsOf` (py/glue.h:~250), and `remove` the protected `refuseRangeAxes`. No C++ change. Tests: `setRangeDragAxes([x])`, `setRangeDragAxes([x],[y])`, same for Zoom, `zoom(rect, [x, y])`, wrong item type raises TypeError, a foreign axis warns. These calls are untested today. | M |
 | T13f.7 | allow-list matches by name only | OPEN-TEST | pt/test_import.py:57-62 compares sets. Compare a `Counter` of names (the sum of group counts is 47 but the doc says 48: the Counter also settles that). | S |

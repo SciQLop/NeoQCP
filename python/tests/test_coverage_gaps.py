@@ -224,32 +224,40 @@ def test_legend_row_raises_after_its_plottable_is_removed(qapp):
 
 
 def test_axis_rect_title_takes_a_style_by_keyword_and_by_position(qapp):
-    rect = QCustomPlot().axisRect()
+    plot = QCustomPlot()
+    rect = plot.axisRect()
     style = QCPTextStyle(font=QFont("", 20))
     rect.setTitle("keyword", style=style)
     rect.setTitle("position", style)
+    assert rect.titleStyle() == style
 
 
 def test_legend_title_takes_a_style_by_keyword_and_by_position(qapp):
-    legend = QCustomPlot().legend()
+    plot = QCustomPlot()
+    legend = plot.legend()
     style = QCPTextStyle(font=QFont("", 20))
     legend.setTitle("keyword", style=style)
     legend.setTitle("position", style)
+    assert legend.titleStyle() == style
 
 
-def test_title_without_a_style_keeps_the_stored_one(qapp):
+def test_title_rejects_a_wrong_style_and_none_keeps_the_stored_one(qapp):
     big = QCPTextStyle(font=QFont("", 20))
-    for owner in (QCustomPlot().axisRect(), QCustomPlot().legend()):
-        owner.setTitle("a", style=big)
-        owner.setTitle("b")
-        assert owner.title() == "b"
-        assert owner.titleStyle() == big
+    for plot in (QCustomPlot(), QCustomPlot()):
+        for owner in (plot.axisRect(), plot.legend()):
+            with pytest.raises(ValueError, match="wrong argument values"):
+                owner.setTitle("a", style=3)
+            owner.setTitle("a", style=big)
+            owner.setTitle("b", style=None)
+            assert owner.title() == "b"
+            assert owner.titleStyle() == big
 
 
 def test_title_positional_without_a_style_keeps_the_stored_one(qapp):
     big = QCPTextStyle(font=QFont("", 20))
-    for owner in (QCustomPlot().axisRect(), QCustomPlot().legend()):
-        owner.setTitle("a", big)
-        owner.setTitle("b")
-        assert owner.title() == "b"
-        assert owner.titleStyle() == big
+    for plot in (QCustomPlot(), QCustomPlot()):
+        for owner in (plot.axisRect(), plot.legend()):
+            owner.setTitle("a", big)
+            owner.setTitle("b")
+            assert owner.title() == "b"
+            assert owner.titleStyle() == big

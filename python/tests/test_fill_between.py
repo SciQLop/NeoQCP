@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QPen
+from PySide6.QtGui import QBrush, QColor, QPen
 from PySide6.QtTest import QTest
 
 import fill_between
@@ -63,3 +63,45 @@ def test_fill_between_returns_the_fill_part_type(qapp):
     plot = fill_between.make()
     fill = plot.axisRect().fillBetween(plot.plottable(0), plot.plottable(1))
     assert isinstance(fill, NeoQCP.QCPFillBetween)
+
+
+# The fill's brush colours the side where the first line is on top, the below brush the side where it
+# is below: read the pixels of a crossing pair to pin which colour lands where.
+RED = QColor(200, 0, 0).rgb()
+BLUE = QColor(0, 0, 200).rgb()
+
+
+def crossing_plot(below):
+    plot = QCustomPlot()
+    plot.resize(300, 200)
+    rect = plot.axisRect()
+    rect.xAxis().setRange(0.0, 1.0)
+    rect.yAxis().setRange(0.0, 1.0)
+    first = rect.line([0.0, 1.0], [0.0, 1.0])
+    second = rect.line([0.0, 1.0], [1.0, 0.0])
+    rect.fillBetween(first, second, brush=QColor(200, 0, 0), belowBrush=below)
+    return plot, rect
+
+
+def pixel_at(plot, rect, x, y):
+    plot.replot()
+    image = plot.toPixmap(300, 200).toImage()
+    return image.pixel(int(rect.xAxis().coordToPixel(x)), int(rect.yAxis().coordToPixel(y)))
+
+
+def test_below_brush_colour_lands_on_the_lower_side(qapp):
+    plot, rect = crossing_plot(QColor(0, 0, 200))
+    assert pixel_at(plot, rect, 0.75, 0.5) == RED   # the first line is on top here
+    assert pixel_at(plot, rect, 0.25, 0.5) == BLUE  # the first line is below here
+
+
+def test_below_brush_none_keeps_the_main_brush_on_both_sides(qapp):
+    plot, rect = crossing_plot(None)
+    assert pixel_at(plot, rect, 0.75, 0.5) == RED
+    assert pixel_at(plot, rect, 0.25, 0.5) == RED   # no distinct fill below
+
+
+def test_below_brush_no_brush_leaves_the_lower_side_open(qapp):
+    plot, rect = crossing_plot(QBrush(Qt.BrushStyle.NoBrush))
+    assert pixel_at(plot, rect, 0.75, 0.5) == RED
+    assert pixel_at(plot, rect, 0.25, 0.5) != RED   # no fill below: the background shows

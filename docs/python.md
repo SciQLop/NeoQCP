@@ -139,5 +139,7 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
 `QCustomPlot.take()` and `add(object)` are not bound: handing the ownership of a part to Python and back is not
 designed yet, so a graph cannot move from one plot to another.
 
+`selectTest(pos, onlySelectable)` returns only the distance: the C++ `details` out-argument is not bound.
+
 Subclassing `QCPItem` or a plottable to override `draw()` needs Python overrides of C++ virtuals. They arrive in a
 later step, so the `callout`, `peak-fit`, `lollipop`, `brick-breaker` and `asteroids` programs have no Python twin yet.

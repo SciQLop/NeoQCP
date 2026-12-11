@@ -41,7 +41,7 @@ def test_every_item_is_a_qcp_item_and_the_bases_have_no_python_constructor(qapp)
     assert isinstance(plot.addRSpan(), QCPSpanItem)
     assert isinstance(plot.axisRect().axvspan(1.0, 2.0), QCPSpanItem)
     for base in (QCPItem, QCPSpanItem):
-        with pytest.raises((TypeError, NotImplementedError)):
+        with pytest.raises(NotImplementedError, match="cannot be instantiated"):
             base()
 
 
@@ -94,7 +94,7 @@ def test_polar_grid_is_the_areas_grid_with_its_types_and_pens(qapp):
     grid.setRadialPen(QPen(RED))
     assert grid.radialPen().color() == RED
     assert grid.radialAxis() is area.radialAxis()
-    with pytest.raises((TypeError, NotImplementedError)):
+    with pytest.raises(NotImplementedError, match="cannot be instantiated"):
         QCPPolarGrid()
 
 

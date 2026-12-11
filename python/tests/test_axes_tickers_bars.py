@@ -12,11 +12,12 @@ import numpy as np
 import pytest
 import shiboken6
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QPen
 from PySide6.QtTest import QTest
 
 import NeoQCP
 from NeoQCP import NeoQCPBindings as B
+from pictures import pixels
 
 
 def graph_on(rect):
@@ -42,6 +43,43 @@ def test_handle_setters_still_take_a_handle(qapp):
     right = rect.axis(NeoQCP.QCPAxis.atRight)
     graph.setValueAxis(right)
     assert graph.valueAxis() is right
+
+
+# Grid: the visibility setters flip their getter and change what is drawn.
+
+
+def test_grid_visibility_setters_change_the_picture(qapp):
+    plot = NeoQCP.QCustomPlot()
+    plot.resize(300, 200)
+    rect = plot.axisRect()
+    rect.xAxis().setRange(-1.0, 1.0)
+    rect.yAxis().setRange(-1.0, 1.0)
+    graph_on(rect)
+    grid = rect.xAxis().grid()
+
+    def picture():
+        plot.replot()
+        return pixels(plot.toPixmap(300, 200).toImage())
+
+    grid.setVisible(True)
+    shown = picture()
+    grid.setVisible(False)
+    assert grid.visible() is False
+    assert not np.array_equal(shown, picture())
+    grid.setVisible(True)
+
+    grid.setSubGridVisible(True)
+    with_sub = picture()
+    grid.setSubGridVisible(False)
+    assert grid.subGridVisible() is False
+    assert not np.array_equal(with_sub, picture())
+    grid.setSubGridVisible(True)
+
+    grid.setZeroLinePen(QPen(QColor(0, 0, 0)))
+    with_zero = picture()
+    grid.setZeroLinePen(QPen(Qt.NoPen))
+    assert grid.zeroLinePen().style() == Qt.PenStyle.NoPen
+    assert not np.array_equal(with_zero, picture())
 
 
 # Pens: a pen argument takes a QPen, a Qt.PenStyle, a QColor or None.
