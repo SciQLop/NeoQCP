@@ -242,22 +242,25 @@ def test_legend_title_takes_a_style_by_keyword_and_by_position(qapp):
 
 
 def test_title_rejects_a_wrong_style_and_none_keeps_the_stored_one(qapp):
+    plot = QCustomPlot()
     big = QCPTextStyle(font=QFont("", 20))
-    for plot in (QCustomPlot(), QCustomPlot()):
-        for owner in (plot.axisRect(), plot.legend()):
-            with pytest.raises(ValueError, match="wrong argument values"):
-                owner.setTitle("a", style=3)
-            owner.setTitle("a", style=big)
-            owner.setTitle("b", style=None)
-            assert owner.title() == "b"
-            assert owner.titleStyle() == big
+    for owner in (plot.axisRect(), plot.legend()):
+        before_title, before_style = owner.title(), owner.titleStyle()
+        with pytest.raises(TypeError, match="style"):
+            owner.setTitle("a", style=3)
+        assert owner.title() == before_title
+        assert owner.titleStyle() == before_style
+        owner.setTitle("a", style=big)
+        owner.setTitle("b", style=None)
+        assert owner.title() == "b"
+        assert owner.titleStyle() == big
 
 
 def test_title_positional_without_a_style_keeps_the_stored_one(qapp):
+    plot = QCustomPlot()
     big = QCPTextStyle(font=QFont("", 20))
-    for plot in (QCustomPlot(), QCustomPlot()):
-        for owner in (plot.axisRect(), plot.legend()):
-            owner.setTitle("a", big)
-            owner.setTitle("b")
-            assert owner.title() == "b"
-            assert owner.titleStyle() == big
+    for owner in (plot.axisRect(), plot.legend()):
+        owner.setTitle("a", big)
+        owner.setTitle("b")
+        assert owner.title() == "b"
+        assert owner.titleStyle() == big
