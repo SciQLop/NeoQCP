@@ -185,7 +185,8 @@ def test_statistical_box_takes_a_pen_and_a_brush(qapp):
 
 
 def test_polar_graph_takes_a_pen_and_a_brush(qapp):
-    graph = polar_area_of(QCustomPlot()).polarGraph([0.0, 90.0], [1.0, 2.0])
+    plot = QCustomPlot()
+    graph = polar_area_of(plot).polarGraph([0.0, 90.0], [1.0, 2.0])
     graph.setBrush(RED)
     graph.setPen(Qt.NoPen)
     assert graph.brush().color() == RED
@@ -213,7 +214,10 @@ def histogram_of(x, y, **bins):
 
 
 def polar_graph_of(x, y):
-    return polar_area_of(QCustomPlot()).polarGraph(x, y)
+    plot = QCustomPlot()
+    graph = polar_area_of(plot).polarGraph(x, y)
+    graph.plot_for_the_test = plot  # the Python-made polar area does not keep its plot alive
+    return graph
 
 
 def box_outliers(outliers):

@@ -104,29 +104,13 @@ inline void invalidateInputEvent(QInputEvent* event, bool afterDelivery)
 
 // A wrapper that C++ owns but that is a shiboken C++ wrapper class (a Python-made part, or a subclass) holds one
 // extra reference of its own until the C++ destructor runs, and that destructor invalidates it. An "owner" reference
-// from such a wrapper to its plot would close a cycle the collector cannot see (the plot would never die).
+// from such a wrapper to its plot would close a cycle the collector cannot see (the plot would never die). So no
+// part gets the link in that state, whatever its type: it is C++'s, and dies with its plot like any part. Parts
+// C++ made and creator results are plain wrappers and keep the link (holding one keeps the plot alive).
 inline bool ownerLinkWouldLeak(PyObject *wrapper)
 {
     auto *object = reinterpret_cast<SbkObject *>(wrapper);
     return Shiboken::Object::hasCppWrapper(object) && !Shiboken::Object::hasOwnership(object);
-}
-
-// The parts Python makes, installs on a plot and reads back (selection rect, bars group, decorator): their wrapper
-// gets no owner link when that would leak. Every other part keeps it, so holding a part (a polar area, an axis...)
-// keeps its plot alive.
-template <typename Part>
-inline constexpr bool installedFromPython = false;
-template <>
-inline constexpr bool installedFromPython<QCPSelectionRect> = true;
-template <>
-inline constexpr bool installedFromPython<QCPBarsGroup> = true;
-template <>
-inline constexpr bool installedFromPython<QCPSelectionDecorator> = true;
-
-template <typename Part>
-bool keepsOwnerLink(PyObject *wrapper)
-{
-    return !(installedFromPython<Part> && ownerLinkWouldLeak(wrapper));
 }
 
 // Converts an object the plot owns to its Python wrapper; a null object becomes None.
@@ -140,7 +124,7 @@ PyObject *neoqcpOwnedToPython(PyTypeObject *type, T *object, PyObject *owner)
     PyObject *wrapper = Shiboken::Conversions::pointerToPython(type, object);
     if (!wrapper)
         return nullptr;
-    if (owner && keepsOwnerLink<T>(wrapper))
+    if (owner && !ownerLinkWouldLeak(wrapper))
         Shiboken::Object::keepReference(reinterpret_cast<SbkObject *>(wrapper), "owner", owner);
     invalidateOnDestroy(object);
     return wrapper;
@@ -209,7 +193,7 @@ inline PyObject *selectionDecoratorToPython(QCPPlottable *plottable, PyObject *p
     PyObject *wrapper = Shiboken::Conversions::pointerToPython(Shiboken::SbkType<QCPSelectionDecorator>(), decorator);
     if (!wrapper)
         return nullptr;
-    if (keepsOwnerLink<QCPSelectionDecorator>(wrapper))
+    if (!ownerLinkWouldLeak(wrapper))
         Shiboken::Object::keepReference(reinterpret_cast<SbkObject *>(wrapper), "owner", plottableWrapper);
     watchDecorator(plottable, decorator);
     return wrapper;
@@ -310,7 +294,7 @@ PyObject *partPointerToPython(const void *cppIn)
     QCustomPlot *plot = plotOf(part);
     PyObject *owner = plot ? partPointerToPython<QCustomPlot>(plot) : nullptr;
     if (owner) {
-        if (keepsOwnerLink<Part>(wrapper))
+        if (!ownerLinkWouldLeak(wrapper))
             Shiboken::Object::keepReference(reinterpret_cast<SbkObject *>(wrapper), "owner", owner);
         Py_DECREF(owner);
     }
@@ -353,8 +337,9 @@ template <typename Part>
 void partToHandle(PyObject *object, void *handle)
 {
     Part *part = nullptr;
-    if (object == Py_None || Shiboken::Object::isValid(object, false))
-        Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<Part>(), object, &part);
+    if (object != Py_None && !Shiboken::Object::isValid(object, true))
+        return; // RuntimeError is set; the generated call code checks for it before calling C++
+    Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<Part>(), object, &part);
     *static_cast<QCPHandle<Part> *>(handle) = QCPHandle<Part>(part);
 }
 

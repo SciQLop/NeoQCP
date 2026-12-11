@@ -293,6 +293,12 @@ def test_unowned_part_return_is_a_group_and_invalid_once_its_members_are_gone(qa
     assert not shiboken6.isValid(group)
 
 
+# The polar area (and the layout grid addElement returns) is made in Python and adopted by the plot: it is the plot's,
+# and holding it or one of its parts keeps nothing alive (a link back to the plot would be a cycle the collector cannot see).
+OF_A_PYTHON_MADE_PART = {"QCPPolarArea.grid", "QCPPolarGrid.radialAxis", "addElement", "angularAxis", "polarArea",
+                         "polarGraph", "radialAxis"}
+
+
 @pytest.mark.parametrize("name", sorted(COVERED | SAME_NAME_CREATORS))
 def test_part_return_is_owned_and_invalid_once_its_plot_is_freed(qapp, name):
     call, expected = (COVERED | SAME_NAME_CREATORS)[name]
@@ -304,6 +310,13 @@ def test_part_return_is_owned_and_invalid_once_its_plot_is_freed(qapp, name):
     del env, value
     gc.collect()
     plot = plot_ref()
+    if name in OF_A_PYTHON_MADE_PART:
+        assert plot is None, "a Python-made part C++ adopted must not keep its plot alive"
+        assert not any(shiboken6.isValid(part) for part in parts)
+        for part in parts:
+            with pytest.raises(RuntimeError):
+                touch(part)
+        return
     assert plot is not None, "the plot was freed while one of its parts is held"
     shiboken6.delete(plot)
     del plot

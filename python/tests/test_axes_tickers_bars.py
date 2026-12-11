@@ -1161,3 +1161,68 @@ def test_a_replaced_decorator_is_refused_as_dead_not_as_installed(qapp):
     line.setSelectionDecorator(NeoQCP.QCPSelectionDecoratorBracket())
     with pytest.raises(RuntimeError):
         other.setSelectionDecorator(default)
+
+
+# The leak depends on the wrapper's state (a Python-made part C++ adopted), not on the part's type.
+
+
+def test_a_python_made_theme_read_back_does_not_keep_the_plot_alive(qapp):
+    def build(plot):
+        plot.setTheme(NeoQCP.QCPTheme(plot))
+        plot.theme()
+
+    assert plot_dies_after(build)
+
+
+def test_a_python_made_title_read_back_does_not_keep_the_plot_alive(qapp):
+    def build(plot):
+        plot.plotLayout().addElement(0, 0, NeoQCP.QCPTextElement(plot, "Title"))
+        plot.plotLayout().element(0, 0)
+
+    assert plot_dies_after(build)
+
+
+def test_a_python_made_polar_area_read_back_does_not_keep_the_plot_alive(qapp):
+    def build(plot):
+        plot.plotLayout().clear()
+        plot.plotLayout().addElement(0, 0, NeoQCP.QCPPolarArea(plot))
+        plot.plotLayout().element(0, 0)
+
+    assert plot_dies_after(build)
+
+
+def test_a_selection_rect_read_back_through_find_children_does_not_keep_the_plot_alive(qapp):
+    def build(plot):
+        plot.setSelectionRect(NeoQCP.QCPSelectionRect(plot))
+        plot.findChildren(NeoQCP.QCPSelectionRect)
+
+    assert plot_dies_after(build)
+
+
+def test_a_dead_python_made_part_raises_instead_of_crashing(qapp):
+    import weakref
+
+    plot = NeoQCP.QCustomPlot()
+    title = NeoQCP.QCPTextElement(plot, "Title")
+    plot.plotLayout().addElement(0, 0, title)
+    ref = weakref.ref(plot)
+    del plot
+    gc.collect()
+    assert ref() is None
+    with pytest.raises(RuntimeError):
+        title.text()
+
+
+def test_a_removed_axis_as_a_single_handle_argument_raises(qapp):
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    rect = NeoQCP.QCustomPlot().axisRect()
+    top = rect.axis(NeoQCP.QCPAxis.atTop)
+    rect.removeAxis(top)
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    before = rect.rangeDragAxes(Qt.Horizontal)
+    with pytest.raises(RuntimeError):
+        rect.setRangeDragAxes(top, rect.axis(NeoQCP.QCPAxis.atLeft))
+    assert rect.rangeDragAxes(Qt.Horizontal) == before
+    with pytest.raises(RuntimeError):
+        rect.removeAxis(top)
