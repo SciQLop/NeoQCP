@@ -321,7 +321,8 @@ template <typename Part>
 void partToHandle(PyObject *object, void *handle)
 {
     Part *part = nullptr;
-    Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<Part>(), object, &part);
+    if (object == Py_None || Shiboken::Object::isValid(object, false))
+        Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<Part>(), object, &part);
     *static_cast<QCPHandle<Part> *>(handle) = QCPHandle<Part>(part);
 }
 
@@ -385,8 +386,9 @@ PyObject *neoqcpHandlePartToPython(PyTypeObject *type, const Handle &handle)
     return Shiboken::Conversions::pointerToPython(type, handle.get());
 }
 
-// The parts of a Python sequence, as handles. Nullopt with the error set when an item is not a \a T. An item whose
-// C++ object is gone becomes a dead handle: the call it goes to refuses it.
+// The parts of a Python sequence, as handles. Nullopt with the error set when an item is not a \a T, or when its
+// wrapper is no longer valid: shiboken leaves the stored pointer of a part the event loop freed dangling, so the
+// pointer is read only from a valid wrapper (RuntimeError otherwise, as for every use of a dead part).
 template <typename T>
 std::optional<QList<QCPHandle<T>>> handlesOf(PyObject *object, const char *notAPart)
 {
@@ -400,6 +402,8 @@ std::optional<QList<QCPHandle<T>>> handlesOf(PyObject *object, const char *notAP
             PyErr_SetString(PyExc_TypeError, notAPart);
             return std::nullopt;
         }
+        if (item != Py_None && !Shiboken::Object::isValid(item, true))
+            return std::nullopt;
         T *pointer = nullptr;
         Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<T>(), item, &pointer);
         handles.append(QCPHandle<T>(pointer));
