@@ -104,6 +104,75 @@ Branch `neoqcp-3.0-python-step2`, 8a7d95ef..HEAD. Each ruling: what was decided,
 - Final: minor (deferred): interval ids above 2^53 silently rounded; narrow exit race on link callables (Minor 8), link-callable path untested; remaining minors in final-review.md
 - Final: minor (deferred): InputEventScope resets currentInputEvent to nullptr instead of restoring; hook takes the GIL twice per mouse move/wheel with no Python slot; copiedColumn per-item attribute lookup on numpy scalars in lists
 
+## Python step 2 minors pass (113338b1..HEAD)
+
+Rulings of the plan that worked through the deferred minors, from its ledger (the ledger is not committed).
+Each line says what was decided and what it costs if wrong.
+
+- Thread guards (D4 / T13e2.6): the user chose guards in NeoQCP C++; done in the next task. It is not deferred.
+  Today `replot`, the shortcuts and a few data setters are guarded; other mutators called from a Python thread can still
+  race. Cost if wrong: an off-thread call can crash until that task lands. (This replaces the first ledger ruling, which
+  called it not a defect.)
+- T6.4 was fixed although the triage called it not a defect. It was cheap and nothing may be deferred. Cost if wrong: one small diff.
+- A removed or deleted part in an axis list or a layout-element list raises `RuntimeError`, like every use of a dead part.
+  The first ruling kept the C++ `MisuseWarning`, but a part the event loop freed leaves a dangling pointer in its wrapper,
+  so reading it was a use-after-free. The helpers now check the wrapper first. Cost if wrong: one exception type.
+- A foreign axis (an axis of another rect) in `setRangeDragAxes` is accepted, as in C++. C++ does no rect check, and
+  QCustomPlot lets one rect drag another rect's axes. The triage line "a foreign axis warns" was wrong. Cost if wrong: a
+  rect can drag an axis it does not own, which is what C++ users already get.
+- The part-to-plot "owner" link is skipped for the three parts Python makes, installs and reads back (selection rect,
+  bars group, selection decorator), when the wrapper is C++ owned and is a shiboken C++ wrapper class (a part made in
+  Python, then installed). The skip sits in the part converter, which is where the link was being added. Such a wrapper holds one extra reference until its C++ destructor runs. The owner
+  link would close a cycle the collector cannot see, and the plot would never die. Every other part keeps the link
+  (polar areas, axes, creator results), so holding one keeps the plot alive (test_part_returns expects it). Cost if wrong: a leaked plot, or a part that outlives its plot.
+- The PySide signature hook writes bare type names into PySide's private `type_map` at import. PySide is pinned to 6.12.0
+  and a test fails when the hook moves. A name another extension already registered is left alone and warned about.
+  The table is process-wide, so two extensions that print the same bare name can show wrong type hints. Cost if wrong:
+  wrong hints in a signature, never a crash.
+- A link function that deletes its own axis with `shiboken6.delete` during a paint can crash. `removeAxis()` defers the
+  delete and is safe. This is documented in docs/python.md. Cost if wrong: a crash for a user who deletes inside a link function.
+- Releasing a link's state tuple inside QObject teardown can run a Python destructor, the same design as the part hooks.
+  The GIL is held and `pythonIsGone` is checked. Cost if wrong: a user `__del__` that touches the dying plot.
+- The token check in a link relies on CPython releasing a tuple last item first. That is an implementation detail, now
+  said in the comment. Cost if wrong: a read of a freed callable if CPython changes it.
+- The check-then-GIL window at interpreter exit cannot be closed: the limited API has no `Py_IsFinalizing`. The comment
+  in glue.h says so. Cost if wrong: a rare hang or crash at exit.
+- T4.4: the branch that reports misuse while another Python error is pending is kept as defensive code and has no test.
+  Python cannot reach it: the error indicator is per thread, shiboken never calls C++ after a failed conversion, and
+  ctypes raises at once. A Python override of a virtual that raises was not tried. Cost if wrong: three untested lines.
+- D3: the pipeline-job stress test runs 12 rounds per mode and is probabilistic. A deterministic one would need a test
+  hook in library code, and library code is not bent for tests. Cost if wrong: the last-guard-on-a-worker case may go
+  unexercised on some runs.
+- F10 (the input hook): measured from Python with the GIL held it cost +2.5% (0.6 us per event) and +4.8% contended. In a
+  real event loop with a busy thread it cost about 8 ms per event (two GIL waits). So C++ got a `connectNotify` flag and
+  the hook runs only on plots that have a slot on an input signal. After that: busy 9920 us against 9853 us before. The
+  9.8 ms floor is any PySide widget. Cost if wrong: a few percent per event on plots with an input slot.
+- A connection made from another thread may get one event before `connectNotify` sets the flag (Qt delivers first). The
+  plan covers Python calls from the GUI thread, and an exit re-read narrows it. Cost if wrong: one unhooked event for a cross-thread connect.
+- A selection rect made with a plot but never installed (or refused) stays a child of that plot until the plot dies,
+  as in C++. Cost if wrong: a little memory per stray rect.
+- `bars.barsGroup` is read-only in Python, like `theme` and `selectionRect`; `setBarsGroup()` is the write path. It is
+  in the behaviour-change notes. Cost if wrong: one setter to restore.
+- Commit bad8bb83 keeps its message. Rewriting history mid-branch for a prefix is not worth a rebase. Cost if wrong: one unprefixed commit.
+- `setTitle(text, style)` checks the style by hand, so its signature shows `object`, not `QCPTextStyle`. A clear
+  `TypeError` beats a typed hint with a wrong error. Cost if wrong: an IDE hint is lost.
+- The enum guard in the generator header is three lines; the regex patch over generated C++ was 34 and fragile. Both
+  fail loudly. Cost if wrong: one revert.
+- A selection decorator is installed from Python with `setSelectionDecorator()` (4ebf0cb1 and the fixes after it). C++ takes it, and
+  the wrapper of the decorator it replaces is invalidated. The unbound `QObject.setProperty(obj, ...)` and
+  `QMetaProperty.write()` reach the raw writer and can delete a decorator twice: no binding can intercept them. It is
+  documented. Cost if wrong: a crash for a user who writes raw meta-properties.
+- `QCPCoordinateSystem` and Python subclasses of label renderers are not bound. They need converters for
+  `QCPTransform` and the key window, and Python overrides of C++ virtuals. This is API scope for a later step, not a minor.
+  Python overrides of C++ virtuals in general are the same later step. Cost if wrong: Python users cannot make their own system or renderer.
+- A NaN `shrink` on an annotation is kept as given and draws as zero (`std::max(0.0, shrink)` in the connector).
+  Cost if wrong: a NaN shrink looks like no shrink.
+- The address-reuse test of the decorator map skips where malloc does not reuse addresses at once. It may never run on
+  macOS or Windows CI. Cost if wrong: that case is only checked on Linux.
+- Process rulings: tasks 6 to 10 went to the local Qwen through opencode; the delicate rounds (GIL, ownership, finalisation)
+  stayed on Sonnet; the final review minors joined the fix wave because the no-deferred-item rule beats the skill's
+  default. Cost if wrong: more Claude tokens, a bigger wave.
+
 ## Release notes
 
 - Task 4: release note: under -W error, misuse is reported via sys.unraisablehook, not raised in the caller
