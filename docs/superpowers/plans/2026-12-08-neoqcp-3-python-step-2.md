@@ -24,7 +24,7 @@ list in `docs/plans/neoqcp-3/python-step1-findings.md`.
 - Class and method names as in C++ (`QCustomPlot`, `setRange`); a C++ options struct becomes keyword arguments
   (step 1, ruling 6). No global "current figure".
 - Anti-goal: no Python program crashes the interpreter. A deleted part, a wrong argument, a refused range, a call
-  from the wrong thread: a Python exception or warning, never a segfault, never a `qFatal` abort.
+  from the wrong thread: a Python exception or warning, never a segfault, never a `qFatal` abort. Calls must come from the GUI thread; the listed entry points refuse other threads.
 - Do not bend the C++ API for the generator where a typesystem declaration or a converter would do. A C++ header
   change must be meaning-neutral, or be a real C++ fix with its own C++ test.
 - Threads: Python calls from the GUI thread. Anything that drops a Python reference on a worker thread takes the GIL.

@@ -49,7 +49,7 @@ The C++ API was shaped first ("NeoQCP API first", maintainer rule) and passed a 
 
 - **A Python program that crashes the interpreter.** Any misuse from Python (a deleted part, a wrong argument, a
   range the axis refuses, a call from the wrong thread) gives a Python exception or warning, never a segfault and
-  never a `qFatal` abort.
+  never a `qFatal` abort. Calls must come from the GUI thread; the listed entry points refuse other threads.
 - A Python API that drifts from the C++ one without a reason: two vocabularies to document and keep in step.
 - Bending the C++ API for the generator's convenience where a typesystem declaration or a converter would do.
 

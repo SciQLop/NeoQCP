@@ -122,6 +122,7 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
   `setData` and `addData`, `QCPColorMap2.setData` and `rect.colorMap()`. The classic `QCPColorMap`'s
   `data().setCell` is not guarded.
   Use a Qt signal to hand the work to the GUI thread.
+  Every other NeoQCP call must come from the GUI thread too, as with any Qt widget; nothing checks it.
 - A part that was removed, or whose plot was deleted, raises `RuntimeError` when you use it. Hold the plot, not only
   its parts, when you need them later.
 - A wrong argument type raises `TypeError`, a wrong value `ValueError`, as in any Python library.

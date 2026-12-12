@@ -15,7 +15,7 @@
 - PySide6, shiboken6 and shiboken6_generator pinned to exactly 6.12.0; the Qt version is PySide6's.
 - Class and method names as in C++. No Python-only API, except a faithful per-type exposure of `add<T>`.
 - Anti-goal: no Python program crashes the interpreter. A deleted part, a wrong argument, a refused range, a call
-  from the wrong thread: a Python exception or warning, never a segfault, never a `qFatal` abort.
+  from the wrong thread: a Python exception or warning, never a segfault, never a `qFatal` abort. Calls must come from the GUI thread; the listed entry points refuse other threads.
 - Do not bend the C++ API for the generator where a typesystem declaration or a converter would do. A C++ header
   change must be meaning-neutral, or be a real C++ fix with its own C++ test and a C++ suite run.
 - Threads: Python calls from the GUI thread. Anything that drops a Python reference on a worker thread takes the GIL.

@@ -109,10 +109,10 @@ Branch `neoqcp-3.0-python-step2`, 8a7d95ef..HEAD. Each ruling: what was decided,
 Rulings of the plan that worked through the deferred minors, from its ledger (the ledger is not committed).
 Each line says what was decided and what it costs if wrong.
 
-- Thread guards (D4 / T13e2.6): the user chose guards in NeoQCP C++; done in the next task. It is not deferred.
-  Today `replot`, the shortcuts and a few data setters are guarded; other mutators called from a Python thread can still
-  race. Cost if wrong: an off-thread call can crash until that task lands. (This replaces the first ledger ruling, which
-  called it not a defect.)
+- Thread guards (D4 / T13e2.6): settled by the user on 2026-12-12. NeoQCP is called from the GUI thread, as Qt and
+  PySide expect. They do not check threads on setters, and guarding the roughly 700 NeoQCP setters was judged not worth
+  it. Only the entry points guarded today stay guarded (the ones listed in docs/python.md: `replot`, the shortcuts, the
+  graph data setters). Cost if wrong: an off-thread call to an unguarded setter races the GUI thread and can crash.
 - T6.4 was fixed although the triage called it not a defect. It was cheap and nothing may be deferred. Cost if wrong: one small diff.
 - A removed or deleted part in an axis list or a layout-element list raises `RuntimeError`, like every use of a dead part.
   The first ruling kept the C++ `MisuseWarning`, but a part the event loop freed leaves a dangling pointer in its wrapper,
