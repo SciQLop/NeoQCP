@@ -79,12 +79,13 @@ def test_non_finite_key_is_a_warning_not_an_abort(qapp):
 def test_debug_module_without_the_handler_aborts_on_misuse():
     # The bare extension module skips the package's __init__, so no handler is installed: the default
     # debug handler must abort the process. This is the abort the package's handler replaces.
+    # The PySide6 imports mirror python/NeoQCP/__init__.py: the bindings link against those Qt libraries.
     package_dir = os.path.dirname(NeoQCP.__file__)
     script = textwrap.dedent(f"""
         import sys
         sys.path.insert(0, {package_dir!r})
-        from PySide6.QtWidgets import QApplication
-        app = QApplication([])
+        import PySide6.QtGui, PySide6.QtWidgets, PySide6.QtPrintSupport, PySide6.QtSvg
+        app = PySide6.QtWidgets.QApplication([])
         import NeoQCPBindings
         NeoQCPBindings.QCustomPlot().axisRect().line([0.0], [1.0]).addData(float("inf"), 2.0)
         print("survived")
