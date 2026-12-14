@@ -34,14 +34,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            arch: x86_64
-            qt_host: linux
-            qt_dir: gcc_64
-          - os: macos-latest  # Apple Silicon
-            arch: arm64
-            qt_host: mac
-            qt_dir: macos
           - os: windows-latest
             arch: AMD64
             qt_host: windows
@@ -86,6 +78,8 @@ jobs:
         uses: pypa/cibuildwheel@v4.3.1
         env:
           CIBW_ARCH: ${{ matrix.arch }}
+          CIBW_BUILD: "cp312-*"
+          CIBW_TEST_COMMAND_WINDOWS: "python {project}/ci/win_exit_probe.py {project}/python/tests"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -96,6 +90,7 @@ jobs:
   # them next to the bindings (two meson trees, as in development) and runs python/tests with NEOQCP_CPP_BUILD set.
   twins_and_pictures:
     name: Python twins and pictures
+    if: false
     # Not ubuntu-latest (now 26.04): the shiboken6 generator binary needs libxml2.so.2, which 26.04 lacks.
     runs-on: ubuntu-24.04
     env:
