@@ -8,13 +8,14 @@ base = [sys.executable, "-X", "faulthandler", "-m", "pytest", "-q", "-p", "no:fa
 
 def collect():
     r = subprocess.run(base + ["--collect-only", "-q"] + files, capture_output=True, text=True, errors="replace")
-    return [l.strip() for l in r.stdout.splitlines() if "::" in l]
+    root = tests.parent.parent
+    return [str(root / l.strip()) for l in r.stdout.splitlines() if "::" in l]
 
 runs = 0
 def crashes(ids):
     global runs
     runs += 1
-    r = subprocess.run(base + ids, capture_output=True, text=True, errors="replace", cwd=str(tests.parent.parent))
+    r = subprocess.run(base + ids, capture_output=True, text=True, errors="replace")
     c = r.returncode not in (0, 1, 5)
     print(f"PROBE run {runs}: {len(ids)} tests exit {r.returncode} crash={c}", flush=True)
     return c
