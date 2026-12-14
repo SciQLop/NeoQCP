@@ -7,7 +7,7 @@ files = [str(tests / "test_misuse.py"), str(tests / "test_numpy_data.py")]
 base = [sys.executable, "-X", "faulthandler", "-m", "pytest", "-q", "-p", "no:faulthandler", "-p", "no:cacheprovider"]
 
 def collect():
-    r = subprocess.run(base + ["--collect-only", "-q"] + files, capture_output=True, text=True, errors="replace")
+    r = subprocess.run(base + ["--collect-only"] + files, capture_output=True, text=True, errors="replace")
     ids = [l.strip() for l in r.stdout.splitlines() if "::" in l]
     if not ids:
         print("PROBE collect exit", r.returncode, "stdout:", r.stdout[-3000:], "stderr:", r.stderr[-3000:], flush=True)
