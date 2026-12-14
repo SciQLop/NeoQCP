@@ -61,6 +61,11 @@ def test_the_cpp_example_with_a_bare_png_refuses_and_exits_2():
     assert "--png needs a file" in run.stderr
 
 
+fake_example_is_a_shell_script = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="the fake example is a shell script, and the C++ pictures run on Linux CI only")
+
+
 def _fake_example(build_dir: Path, target: str, body: str) -> None:
     exe = build_dir / "examples" / "user-code" / f"user-code-{target}"
     exe.parent.mkdir(parents=True)
@@ -68,6 +73,7 @@ def _fake_example(build_dir: Path, target: str, body: str) -> None:
     exe.chmod(0o755)
 
 
+@fake_example_is_a_shell_script
 def test_a_cpp_example_that_exits_nonzero_reports_its_code(monkeypatch, tmp_path):
     monkeypatch.setenv("NEOQCP_CPP_BUILD", str(tmp_path))
     _fake_example(tmp_path, "fails", "exit 3")
@@ -75,6 +81,7 @@ def test_a_cpp_example_that_exits_nonzero_reports_its_code(monkeypatch, tmp_path
         pictures.cpp_picture("fails", tmp_path)
 
 
+@fake_example_is_a_shell_script
 def test_a_hanging_cpp_example_reports_decoded_output(monkeypatch, tmp_path):
     monkeypatch.setenv("NEOQCP_CPP_BUILD", str(tmp_path))
     monkeypatch.setattr(pictures, "TIMEOUT_S", 1)
@@ -85,6 +92,7 @@ def test_a_hanging_cpp_example_reports_decoded_output(monkeypatch, tmp_path):
     assert "b'still-hanging" not in str(excinfo.value)
 
 
+@fake_example_is_a_shell_script
 def test_a_cpp_example_that_writes_no_picture_is_reported(monkeypatch, tmp_path):
     monkeypatch.setenv("NEOQCP_CPP_BUILD", str(tmp_path))
     _fake_example(tmp_path, "silent", "exit 0")
