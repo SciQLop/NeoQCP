@@ -1,33 +1,50 @@
-"""Debug-branch only: find what leaves Windows crashing at interpreter exit (round 2)."""
+"""Debug-branch only (round 3): smallest set of tests from test_misuse + test_numpy_data that crashes at exit."""
 import os, subprocess, sys
 from pathlib import Path
 
 tests = Path(sys.argv[1])
-files = [str(f) for f in sorted(tests.glob("test_*.py"))]
-env = {**os.environ, "PYTHONPATH": str(Path(__file__).parent) + os.pathsep + os.environ.get("PYTHONPATH", "")}
+files = [str(tests / "test_misuse.py"), str(tests / "test_numpy_data.py")]
 base = [sys.executable, "-X", "faulthandler", "-m", "pytest", "-q", "-p", "no:faulthandler", "-p", "no:cacheprovider"]
 
-def run(label, args):
-    r = subprocess.run(base + args, capture_output=True, text=True, errors="replace", env=env)
-    crashed = r.returncode not in (0, 1, 5)
-    print(f"PROBE {label}: exit {r.returncode} crash={crashed}", flush=True)
-    if r.stderr.strip():
-        print(r.stderr[-3000:], flush=True)
-    return crashed
+def collect():
+    r = subprocess.run(base + ["--collect-only", "-q"] + files, capture_output=True, text=True, errors="replace")
+    return [l.strip() for l in r.stdout.splitlines() if "::" in l]
 
-def name(i):
-    return Path(files[i]).name
+runs = 0
+def crashes(ids):
+    global runs
+    runs += 1
+    r = subprocess.run(base + ids, capture_output=True, text=True, errors="replace", cwd=str(tests.parent.parent))
+    c = r.returncode not in (0, 1, 5)
+    print(f"PROBE run {runs}: {len(ids)} tests exit {r.returncode} crash={c}", flush=True)
+    return c
 
-run("full + os._exit at unconfigure", ["-p", "probe_exit_now", str(tests)])
-run("full + gc/deleteLater flush at unconfigure", ["-p", "probe_flush", str(tests)])
+def ddmin(ids):
+    n = 2
+    while len(ids) >= 2:
+        chunk = max(1, len(ids) // n)
+        parts = [ids[i:i + chunk] for i in range(0, len(ids), chunk)]
+        for i, part in enumerate(parts):
+            if crashes(part):
+                ids, n = part, 2
+                break
+            rest = [x for j, p in enumerate(parts) if j != i for x in p]
+            if n > 2 and crashes(rest):
+                ids, n = rest, max(n - 1, 2)
+                break
+        else:
+            if n >= len(ids):
+                break
+            n = min(len(ids), n * 2)
+    return ids
 
-first = next((k for k in range(1, len(files) + 1) if run(f"prefix 1..{k} ({name(k-1)})", files[:k])), None)
-print(f"PROBE first crashing prefix ends at: {first and name(first - 1)}", flush=True)
-if first:
-    end = first
-    start = next((j for j in range(end - 1, -1, -1) if run(f"window {name(j)}..{name(end-1)}", files[j:end])), None)
-    print(f"PROBE smallest window: {start is not None and [name(i) for i in range(start, end)]}", flush=True)
-    if start is not None and end - start > 2:
-        for i in range(start + 1, end - 1):
-            run(f"pair {name(start)} + {name(i)} + {name(end-1)}", [files[start], files[i], files[end - 1]])
-    run(f"pair {name(start)} + {name(end-1)}", [files[start], files[end - 1]])
+ids = collect()
+print(f"PROBE collected {len(ids)}", flush=True)
+if not crashes(ids):
+    print("PROBE the two files do not crash together this time", flush=True)
+    sys.exit(0)
+minimal = ddmin(ids)
+print("PROBE minimal crashing set:", flush=True)
+for t in minimal:
+    print(f"PROBE   {t}", flush=True)
+print("PROBE each alone:", [crashes([t]) for t in minimal], flush=True)
