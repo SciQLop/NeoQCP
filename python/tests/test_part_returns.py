@@ -210,7 +210,6 @@ COVERED = {
     "axhspan": (lambda e: e.rect.axhspan(0.0, 1.0), B.QCPItemSpan),
     "legend": (lambda e: e.plot.legend(), B.QCPLegend),
     "theme": (lambda e: e.plot.theme(), B.QCPTheme),
-    "ownedTheme": (lambda e: e.plot.ownedTheme(), B.QCPTheme),
     "light": (lambda e: B.QCPTheme.light(e.plot), B.QCPTheme),
     "dark": (lambda e: B.QCPTheme.dark(e.plot), B.QCPTheme),
     "plotLayout": (lambda e: e.plot.plotLayout(), B.QCPLayoutGrid),
@@ -325,6 +324,10 @@ def test_part_return_is_owned_and_invalid_once_its_plot_is_freed(qapp, name):
     for part in parts:
         with pytest.raises(RuntimeError):
             touch(part)
+
+
+def test_protected_internal_cpp_methods_are_not_bound():
+    assert not hasattr(B.QCustomPlot, "ownedTheme")
 
 
 def test_grid_is_the_same_object_on_each_access(qapp):

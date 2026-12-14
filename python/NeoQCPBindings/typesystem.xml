@@ -1523,12 +1523,6 @@
             </inject-code>
         </add-function>
         <modify-function signature="ownedTheme()" remove="all"/>
-        <add-function signature="ownedTheme()" return-type="QCPTheme*">
-            <inject-code class="target" position="beginning">
-                QCPTheme* theme = %CPPSELF->ownedTheme();
-                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPTheme_IDX]), theme, self);
-            </inject-code>
-        </add-function>
         <add-function signature="theme()const" return-type="QCPTheme*">
             <inject-code class="target" position="beginning">
                 QCPTheme* theme = %CPPSELF->theme().get();
