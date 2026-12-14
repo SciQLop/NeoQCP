@@ -133,8 +133,10 @@ jobs:
           echo "$GITHUB_WORKSPACE/Qt/${{ env.QT_VERSION }}/gcc_64/bin" >> "$GITHUB_PATH"
           echo "LLVM_INSTALL_DIR=$(llvm-config --prefix)" >> "$GITHUB_ENV"
       - name: Build the C++ examples
+        # rpath to the aqt Qt: the examples are run by the tests, which must not set LD_LIBRARY_PATH.
         run: |
-          meson setup --buildtype debugoptimized build -Dwith_examples=true -Dwith_tests=false
+          meson setup --buildtype debugoptimized build -Dwith_examples=true -Dwith_tests=false \
+            -Dcpp_link_args=-Wl,-rpath,$GITHUB_WORKSPACE/Qt/${{ env.QT_VERSION }}/gcc_64/lib
           meson compile -C build $TWIN_TARGETS
       - name: Build the Python bindings
         run: |
