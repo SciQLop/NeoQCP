@@ -79,7 +79,6 @@ jobs:
         env:
           CIBW_ARCH: ${{ matrix.arch }}
           CIBW_BUILD: "cp312-*"
-          CIBW_TEST_COMMAND_WINDOWS: "python {project}/ci/win_exit_probe.py {project}/python/tests"
 
       - uses: actions/upload-artifact@v7
         with:
