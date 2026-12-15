@@ -14,12 +14,24 @@ examples = Path(__file__).resolve().parents[2] / "examples" / "user-code"
 sys.path[:0] = [str(folder) for folder in sorted(examples.iterdir()) if folder.is_dir()]
 
 
+def pytest_collection_modifyitems(items):
+    # Skip at collection, not with pytest.skip inside the fixture: pytest-qt installs a Python Qt message
+    # handler before setup and removes it only after a test body ran, so a setup skip leaves it installed.
+    # A Qt warning at process exit then calls into a finalized Python and crashes (seen on Windows).
+    # https://github.com/pytest-dev/pytest-qt/issues/696; drop this once pytest-qt#697 ships.
+    if sys.platform != "win32":
+        return
+    itanium_only = pytest.mark.skip(
+        reason="the C++ entries are looked up by their Itanium mangling; MSVC mangles them differently")
+    for item in items:
+        if "bindings_library" in getattr(item, "fixturenames", ()):
+            item.add_marker(itanium_only)
+
+
 @pytest.fixture
 def bindings_library():
     """The bindings' extension module as a ctypes library, for the C++ entries it exports, looked up by their
-    Itanium-mangled names (GCC and Clang on Linux and macOS)."""
-    if sys.platform == "win32":
-        pytest.skip("the C++ entries are looked up by their Itanium mangling; MSVC mangles them differently")
+    Itanium-mangled names (GCC and Clang on Linux and macOS). Windows skips its users at collection."""
     import NeoQCP  # noqa: F401  (loads the module under the alias below)
     return ctypes.PyDLL(sys.modules["NeoQCP.NeoQCPBindings"].__file__)
 
