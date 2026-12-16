@@ -425,17 +425,6 @@ inline PyObject *addPythonObject(QCustomPlot *plot, PyObject *object)
     return nullptr;
 }
 
-// Replaces the plot's theme. Every wrapper of a QCPTheme is invalidated when that object is
-// destroyed (invalidateOnDestroy), not when it stops being the plot's theme: a theme kept alive
-// by Python (or parented elsewhere) stays usable after replacement.
-inline void setPlotTheme(QCustomPlot *plot, QCPTheme *theme)
-{
-    if (theme)
-        plot->setTheme(QCPHandle<QCPTheme>(theme));
-    else
-        plot->setTheme(QCPHandle<QCPTheme>(nullptr));
-}
-
 // A part made in Python with a QObject parent (its plot) belongs to that parent, as in C++: the wrapper gives it up
 // in the constructor, so whichever way the part is handed over, the collector does not free it. Made with no parent,
 // it stays Python's.

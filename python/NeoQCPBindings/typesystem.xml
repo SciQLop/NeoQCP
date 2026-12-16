@@ -1886,7 +1886,7 @@
         <add-function signature="setTheme(QCPTheme*@theme@)" return-type="void">
             <modify-argument index="1"><reference-count action="set" variable-name="theme"/></modify-argument>
             <inject-code class="target" position="beginning">
-                setPlotTheme(%CPPSELF, %1);
+                %CPPSELF->setTheme(QCPHandle&lt;QCPTheme&gt;(%1));
             </inject-code>
         </add-function>
         <!-- The rubber band, a member the plot owns: the handle getter is replaced by one that hands out the object. -->

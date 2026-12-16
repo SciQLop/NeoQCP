@@ -7,15 +7,10 @@
 #include <shiboken.h>
 
 #include <cmath>
-#include <cstdint>
-#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
-#include <string>
-#include <type_traits>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include <QColor>
@@ -603,23 +598,14 @@ inline std::shared_ptr<PyObject> drawHoldCallable(PyObject *callable)
 
 inline PyObject *drawPainterToPython(QPainter& painter)
 {
-    if (SbkConverter *converter = Shiboken::Conversions::getConverter("QPainter")) {
-        PyObject *wrapper = Shiboken::Conversions::pointerToPython(
-            converter, static_cast<QPainter*>(&painter));
-        if (!wrapper)
-            return nullptr;
-        Shiboken::Object::releaseOwnership(reinterpret_cast<SbkObject *>(wrapper));
-        return wrapper;
-    }
-    Shiboken::AutoDecRef qtGui(PyImport_ImportModule("PySide6.QtGui"));
-    if (qtGui.isNull())
+    SbkConverter *converter = Shiboken::Conversions::getConverter("QPainter");
+    if (!converter)
         return nullptr;
-    Shiboken::AutoDecRef painterType(PyObject_GetAttrString(qtGui.object(), "QPainter"));
-    if (painterType.isNull())
+    PyObject *wrapper = Shiboken::Conversions::pointerToPython(
+        converter, static_cast<QPainter*>(&painter));
+    if (!wrapper)
         return nullptr;
-    PyObject *wrapper = Shiboken::Object::newObject(
-        reinterpret_cast<PyTypeObject *>(painterType.object()), static_cast<QPainter*>(&painter),
-        false);
+    Shiboken::Object::releaseOwnership(reinterpret_cast<SbkObject *>(wrapper));
     return wrapper;
 }
 
