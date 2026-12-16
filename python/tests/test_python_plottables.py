@@ -2,11 +2,13 @@
 data in QCPGraphPlottable1D, the Python name of QCPPlottable1D<QCPGraphData>."""
 
 import contextlib
+import gc
 import sys
+import weakref
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QPoint, QRectF, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QPen
 from PySide6.QtTest import QTest
 
@@ -269,3 +271,114 @@ def test_a_kept_legend_icon_context_raises_after_the_replot(qapp):
     assert discs.legend_contexts
     with pytest.raises(RuntimeError):
         discs.legend_contexts[0].rect(QRectF(0.0, 0.0, 1.0, 1.0), QPen(), QBrush())
+
+
+class DirectPlottable(NeoQCP.QCPPlottable):
+    def __init__(self, color=RED):
+        super().__init__()
+        self.color = color
+        self.draws = 0
+        self.legend_calls = 0
+
+    def draw(self, context):
+        self.draws += 1
+        context.circle(QCP.Data(5.0, 0.0), QCP.PixelLength(10),
+                       QPen(Qt.PenStyle.NoPen), QBrush(self.color))
+
+    def drawLegendIcon(self, context):
+        self.legend_calls += 1
+        context.rect(QRectF(0.0, 0.0, 1.0, 1.0), QPen(Qt.PenStyle.NoPen), QBrush(self.color))
+
+
+def test_a_direct_plottable_subclass_draws_and_uses_its_draw_legend_icon(qapp):
+    plot, rect = _shown_plot()
+    plottable = DirectPlottable()
+    assert plot.add(plottable) is plottable
+    legend = plot.legend()
+    legend.clearItems()
+    legend.addItem(plottable)
+    legend.setVisible(True)
+    plot.replot()
+
+    image = _image(plot)
+    assert plottable.draws >= 1
+    assert plottable.legend_calls >= 1
+    assert _is_red(image, _pixel(rect, 5.0, 0.0))
+    assert _has_red_in(image, legend.item(0).outerRect())
+
+
+class RaisingDirectPlottable(DirectPlottable):
+    def draw(self, context):
+        raise ValueError("direct draw boom")
+
+
+def test_a_raising_direct_plottable_draw_is_unraisable(qapp):
+    plot, rect = _shown_plot()
+    good = DirectPlottable()
+    bad = RaisingDirectPlottable()
+    assert plot.add(good) is good
+    assert plot.add(bad) is bad
+
+    with _unraisable_reports() as reports:
+        plot.replot()
+        image = _image(plot)
+    assert any(isinstance(error, ValueError) for error in reports)
+    assert _is_red(image, _pixel(rect, 5.0, 0.0))
+
+
+def test_dropping_the_last_python_reference_keeps_the_plottable_drawn(qapp):
+    plot, rect = _shown_plot()
+    discs = Discs([5.0], [0.0])
+    assert plot.add(discs) is discs
+    del discs
+    gc.collect()
+    assert plot.plottableCount() == 1
+    plot.replot()
+    assert _is_red(_image(plot), _pixel(rect, 5.0, 0.0))
+
+
+def test_remove_plottable_invalidates_the_python_object(qapp):
+    plot, _ = _shown_plot()
+    discs = Discs([5.0], [0.0])
+    assert plot.add(discs) is discs
+    plot.removePlottable(discs)
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    gc.collect()
+    assert plot.plottableCount() == 0
+    with pytest.raises(RuntimeError):
+        discs.dataCount()
+
+
+def test_deleting_the_plot_invalidates_a_python_plottable(qapp):
+    plot = NeoQCP.QCustomPlot()
+    discs = Discs([5.0], [0.0])
+    assert plot.add(discs) is discs
+    reference = weakref.ref(plot)
+    del plot
+    gc.collect()
+    assert reference() is None
+    with pytest.raises(RuntimeError):
+        discs.dataCount()
+
+
+def test_plot_add_refuses_a_python_plottable_that_already_belongs_somewhere(qapp):
+    plot, rect = _shown_plot()
+    discs = Discs([5.0], [0.0])
+    assert plot.add(discs) is discs
+    with pytest.warns(NeoQCP.MisuseWarning):
+        assert plot.add(discs) is None
+    assert plot.plottableCount() == 1
+
+    other = NeoQCP.QCustomPlot()
+    with pytest.warns(NeoQCP.MisuseWarning):
+        assert other.add(discs) is None
+    assert other.plottableCount() == 0
+
+    graph = rect.line([0.0, 1.0], [0.0, 0.0])
+    with pytest.warns(NeoQCP.MisuseWarning):
+        assert plot.add(graph) is None
+    assert plot.plottableCount() == 2
+    assert isinstance(graph.pen(), QPen)
+
+    plot.replot()
+    assert _is_red(_image(plot), _pixel(rect, 5.0, 0.0))

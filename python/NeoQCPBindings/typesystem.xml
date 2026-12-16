@@ -1710,23 +1710,22 @@
     <object-type name="QCPPlottableInterface1D" force-abstract="yes">
         <modify-function signature="selectTestRect(const QRectF&amp;, bool)const" remove="all"/>
     </object-type>
-    <!-- QCPGraphPlottable1D is the binding-side subclass of QCPPlottable1D<QCPGraphData> (glue-plottables.h):
-         the datum is a key/value pair. Shiboken 6.12 refuses add-functions under a typedef-type, so this
-         subclass gives the Python constructors and accessors a class to attach to. -->
+    <!-- QCPGraphPlottable1D is the Python name of QCPPlottable1D<QCPGraphData> (glue-plottables.h):
+         the datum is a key/value pair. Shiboken cannot resolve the dependent template base, so the
+         header presents QCPPlottable to the generator and the template's 1D interface is forwarded
+         below (the C++ calls stay in the template; nothing is re-implemented here).
+
+         QCPGraphPlottable1D() is empty. QCPGraphPlottable1D(keys, values) takes numeric sequences or
+         1-D numpy arrays; keys and values must have equal length (ValueError "keys and values must
+         have equal length") and values must be 1-D (ValueError "values must be 1-dimensional"),
+         unlike rect.line(x, y), which accepts 2-D multi-component values: here one value belongs to
+         each key. Strings, bools and non-numeric entries are refused with TypeError, as in
+         rect.line. A length mismatch raises ValueError, as in rect.line. -->
     <object-type name="QCPGraphPlottable1D" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <inject-code class="native" position="beginning" file="glue-plottables-impl.h"/>
         <modify-function signature="setDataFromPython(PyObject*,PyObject*)" remove="all"/>
-        <modify-function signature="draw(QCPDrawContext&amp;)const">
-            <modify-argument index="1" invalidate-after-use="yes"/>
-            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
-            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
-        </modify-function>
-        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const">
-            <modify-argument index="1" invalidate-after-use="yes"/>
-            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
-        </modify-function>
         <add-function signature="QCPGraphPlottable1D(PyObject@keys@, PyObject@values@)">
             <inject-code class="target" position="beginning">
                 cptr = new %TYPE;
@@ -1736,6 +1735,45 @@
                     return -1;
                 }
             </inject-code>
+        </add-function>
+        <add-function signature="dataCount()const" return-type="int">
+            <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF-&gt;dataCount());</inject-code>
+        </add-function>
+        <add-function signature="at(int@index@)const" return-type="QCPGraphData">
+            <inject-code class="target" position="beginning">
+                const QCPGraphData data = %CPPSELF-&gt;at(%1);
+                %PYARG_0 = %CONVERTTOPYTHON[QCPGraphData](data);
+            </inject-code>
+        </add-function>
+        <add-function signature="dataMainKey(int@index@)const" return-type="double">
+            <inject-code class="target" position="beginning">%PYARG_0 = PyFloat_FromDouble(%CPPSELF-&gt;dataMainKey(%1));</inject-code>
+        </add-function>
+        <add-function signature="dataSortKey(int@index@)const" return-type="double">
+            <inject-code class="target" position="beginning">%PYARG_0 = PyFloat_FromDouble(%CPPSELF-&gt;dataSortKey(%1));</inject-code>
+        </add-function>
+        <add-function signature="dataMainValue(int@index@)const" return-type="double">
+            <inject-code class="target" position="beginning">%PYARG_0 = PyFloat_FromDouble(%CPPSELF-&gt;dataMainValue(%1));</inject-code>
+        </add-function>
+        <add-function signature="dataValueRange(int@index@)const" return-type="QCPRange">
+            <inject-code class="target" position="beginning">
+                const QCPRange range = %CPPSELF-&gt;dataValueRange(%1);
+                %PYARG_0 = %CONVERTTOPYTHON[QCPRange](range);
+            </inject-code>
+        </add-function>
+        <add-function signature="dataPixelPosition(int@index@)const" return-type="QPointF">
+            <inject-code class="target" position="beginning">
+                const QPointF point = %CPPSELF-&gt;dataPixelPosition(%1);
+                %PYARG_0 = %CONVERTTOPYTHON[QPointF](point);
+            </inject-code>
+        </add-function>
+        <add-function signature="sortKeyIsMainKey()const" return-type="bool">
+            <inject-code class="target" position="beginning">%PYARG_0 = PyBool_FromLong(%CPPSELF-&gt;sortKeyIsMainKey());</inject-code>
+        </add-function>
+        <add-function signature="findBegin(double@sortKey@, bool@expandedRange@ = true)const" return-type="int">
+            <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF-&gt;findBegin(%1, %2));</inject-code>
+        </add-function>
+        <add-function signature="findEnd(double@sortKey@, bool@expandedRange@ = true)const" return-type="int">
+            <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF-&gt;findEnd(%1, %2));</inject-code>
         </add-function>
     </object-type>
 

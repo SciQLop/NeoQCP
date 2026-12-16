@@ -325,7 +325,7 @@ def test_wrong_arguments_raise_and_recording_stays_usable(qapp, tmp_path):
 
 
 
-def test_replacing_a_theme_leaves_the_old_wrapper_usable_and_deleting_the_plot_invalidates_it(qapp):
+def test_replacing_a_theme_leaves_the_old_wrapper_usable(qapp):
     themes = []
 
     def draw(context):
@@ -350,17 +350,27 @@ def test_replacing_a_theme_leaves_the_old_wrapper_usable_and_deleting_the_plot_i
     assert isinstance(t1.background(), QColor)
     assert plot.setTheme(t1) is None
     assert plot.theme() is t1
+
+
+def test_deleting_the_plot_invalidates_kept_theme_wrappers(qapp):
+    themes = []
+
+    def draw(context):
+        themes.append(context.theme())
+        context.rect(QRectF(1.0, 1.0, 2.0, 2.0), _pen(RED), _brush(RED))
+
+    plot, rect = _shown_plot()
+    item = DrawItem(draw)
+    assert plot.add(item) is item
+    t1 = plot.theme()
+    plot.replot()
+    kept = themes[-1]
+    assert isinstance(kept.background(), QColor)
     shiboken6.delete(plot)
+    with pytest.raises(RuntimeError):
+        kept.background()
     with pytest.raises(RuntimeError):
         t1.background()
-
-    themes = []
-    plot, rect, item, image = _draw_and_image(draw)
-    theme = themes[-1]
-    assert isinstance(theme.background(), QColor)
-    shiboken6.delete(plot)
-    with pytest.raises(RuntimeError):
-        theme.background()
 
 
 
