@@ -5,12 +5,13 @@ import sys
 
 import numpy as np
 import pytest
+import shiboken6
 from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QImage, QPainterPath, QPen, QPolygonF
 from PySide6.QtTest import QTest
 
 import NeoQCP
-from NeoQCP import QCP, QCPItem, QCPKeyWindow, QCPTextStyle, QCPTransform, QCustomPlot
+from NeoQCP import QCP, QCPItem, QCPKeyWindow, QCPScatterStyle, QCPTextStyle, QCPTransform, QCustomPlot
 
 RED = QColor(214, 39, 40)
 GREEN = QColor(44, 160, 44)
@@ -112,14 +113,16 @@ def test_rect_qrect_and_positions(qapp, tmp_path):
 
 def test_line_circle_and_ellipse(qapp, tmp_path):
     def draw(context):
-        context.line(QCP.Data(2.0, 8.5), QCP.Data(8.0, 8.5), _pen(RED, 5))
+        context.line(QCP.Data(2.0, 8.5), QCP.Data(8.0, 8.5), _pen(RED))
         context.circle(QCP.Data(2.5, 2.5), 1.5, _pen(GREEN), _brush(GREEN))
-        context.circle(QCP.Data(7.0, 7.0), QCP.PixelLength(30.0), _pen(BLUE), _brush(BLUE))
+        context.circle(QCP.Data(7.0, 7.0), QCP.PixelLength(30), _pen(BLUE), _brush(BLUE))
         context.ellipse(QCP.Data(5.5, 2.0), QCP.Data(8.0, 4.5), _pen(GREEN), _brush(GREEN))
 
     plot, rect, item, image = _draw_and_image(draw)
+    assert item.calls >= 1
     assert _has_ink(image, rect, 5.0, 8.5, radius=2)
-    assert _has_ink(image, rect, 2.5, 2.5, radius=2)
+    assert _has_ink(image, rect, 4.0, 2.5, radius=1)
+    assert not _has_ink(image, rect, 5.0, 2.5, radius=1)
     assert _has_ink(image, rect, 7.0, 7.0, radius=2)
     assert _has_ink(image, rect, 6.75, 3.25, radius=2)
     _save(plot, tmp_path)
@@ -199,9 +202,10 @@ def test_text_three_forms(qapp, tmp_path):
         context.text(QCP.Data(2.0, 1.0), QCP.Data(9.0, 3.5), "BOX", style)
 
     plot, rect, item, image = _draw_and_image(draw)
-    assert _has_ink(image, rect, 4.0, 8.0, radius=45)
-    assert _has_ink(image, rect, 4.0, 5.5, radius=45)
-    assert _has_ink(image, rect, 5.5, 2.25, radius=70)
+    assert item.calls >= 1
+    assert _has_ink(image, rect, 2.1, 7.9, radius=12)
+    assert _has_ink(image, rect, 2.1, 5.4, radius=12)
+    assert _has_ink(image, rect, 2.1, 3.4, radius=12)
     _save(plot, tmp_path)
 
 
@@ -220,7 +224,7 @@ def test_path_image_and_queried_members(qapp, tmp_path):
         context.recordEveryFrame()
 
         path = QPainterPath()
-        path.addRect(0.0, 0.0, 60.0, 50.0)
+        path.addRect(QRectF(0.0, 0.0, 60.0, 50.0))
         context.path(QCP.Pixels(80.0, 80.0), path, _pen(RED), _brush(RED))
 
         image = QImage(8, 8, QImage.Format.Format_ARGB32)
@@ -230,12 +234,15 @@ def test_path_image_and_queried_members(qapp, tmp_path):
     plot, rect, item, image = _draw_and_image(draw)
     assert isinstance(record["transform"], QCPTransform)
     assert hasattr(record["transform"].map(QCP.Data(5.0, 5.0)), "x")
-    assert isinstance(record["clip"], QRectF) and not record["clip"].isEmpty()
+    assert isinstance(record["clip"], QRectF)
     assert record["theme"] is not None
     assert isinstance(record["key_window"], QCPKeyWindow)
     assert isinstance(record["exporting"], bool)
-    assert _has_ink(image, rect, 1.0, 1.0, radius=40)
+    assert image.pixelColor(110, 105).rgb() == RED.rgb()
+    assert _has_ink(image, rect, 6.3, 6.3, radius=1)
+    assert _has_ink(image, rect, 8.7, 8.7, radius=1)
     assert _has_ink(image, rect, 7.5, 7.5, radius=2)
+    assert not _has_ink(image, rect, 5.4, 6.3, radius=1)
     _save(plot, tmp_path)
 
 
@@ -297,9 +304,7 @@ def test_wrong_arguments_raise_and_recording_stays_usable(qapp, tmp_path):
             "fill": lambda: context.fillBetween([[1.0, 2.0]], [[1.0, 2.0], [3.0, 4.0]], _brush()),
             "errorbars": lambda: context.errorBars([[1.0, 2.0], [3.0, 4.0]], [[1.0, 1.0]], _pen()),
             "ends": lambda: context.errorBars([[1.0, 2.0]], [[1.0, 2.0]], True, 5.0, 0.0, _pen()),
-            "empty": lambda: context.polyline([], _pen()),
-            "nan": lambda: context.line(QCP.Data(float("nan"), 1.0), QCP.Data(1.0, 1.0), _pen()),
-            "nan_points": lambda: context.polyline([[1.0, float("nan")], [2.0, 3.0]], _pen()),
+            "text": lambda: context.text(QCP.Data(2.0, 8.0), 123, QCPTextStyle(), QSize(10, 10)),
         }
         for name, call in calls.items():
             try:
@@ -308,11 +313,109 @@ def test_wrong_arguments_raise_and_recording_stays_usable(qapp, tmp_path):
                 errors[name] = error
 
     plot, rect, item, image = _draw_and_image(draw)
-    assert set(errors) == {"position", "ragged", "shape", "colors", "fill",
-                           "errorbars", "ends", "empty", "nan", "nan_points"}
+    assert set(errors) == {"position", "ragged", "shape", "colors", "fill", "errorbars", "ends", "text"}
     assert isinstance(errors["position"], TypeError)
-    assert "a" in str(errors["position"]) or "position" in str(errors["position"]).lower()
-    for name in ("ragged", "shape", "colors", "fill", "errorbars", "ends", "empty", "nan", "nan_points"):
+    assert "position" in str(errors["position"]).lower() or "QCP.Data" in str(errors["position"])
+    assert isinstance(errors["text"], TypeError)
+    assert "text" in str(errors["text"]).lower() or "QString" in str(errors["text"])
+    for name in ("ragged", "shape", "colors", "fill", "errorbars", "ends"):
         assert isinstance(errors[name], ValueError), (name, errors[name])
     assert _has_ink(image, rect, 5.0, 5.0, radius=1)
+    _save(plot, tmp_path)
+
+
+
+def test_a_kept_theme_is_invalidated_when_replaced_and_when_plot_dies(qapp):
+    themes = []
+
+    def draw(context):
+        themes.append(context.theme())
+        context.rect(QRectF(1.0, 1.0, 2.0, 2.0), _pen(RED), _brush(RED))
+
+    plot, rect = _shown_plot()
+    plot.setTheme(NeoQCP.QCPTheme())
+    item = DrawItem(draw)
+    assert plot.add(item) is item
+    plot.replot()
+    theme = themes[-1]
+    assert isinstance(theme.background(), QColor)
+    plot.setTheme(NeoQCP.QCPTheme.dark(plot))
+    with pytest.raises(RuntimeError):
+        theme.background()
+
+    themes = []
+    plot, rect, item, image = _draw_and_image(draw)
+    theme = themes[-1]
+    assert isinstance(theme.background(), QColor)
+    shiboken6.delete(plot)
+    with pytest.raises(RuntimeError):
+        theme.background()
+
+
+
+def test_nan_points_are_a_gap_and_a_nan_position_does_not_crash(qapp, tmp_path):
+    def draw(context):
+        context.polyline([[1.5, 8.5], [3.5, 8.5], [float("nan"), float("nan")],
+                          [6.5, 8.5], [8.5, 8.5]], _pen(RED, 7))
+        style = QCPScatterStyle(QCPScatterStyle.ssDisc, RED, 14)
+        context.markers(np.array([[2.0, 5.5], [np.nan, np.nan], [8.0, 5.5]]), style)
+        context.line(QCP.Data(float("nan"), 2.0), QCP.Data(8.0, 2.0), _pen(GREEN, 3))
+        context.rect(QRectF(1.0, 0.5, 2.0, 1.5), _pen(BLUE), _brush(BLUE))
+
+    plot, rect, item, image = _draw_and_image(draw)
+    assert item.calls == 1
+    assert _has_ink(image, rect, 2.5, 8.5, radius=1)
+    assert not _has_ink(image, rect, 5.0, 8.5, radius=1)
+    assert _has_ink(image, rect, 7.5, 8.5, radius=1)
+    assert _has_ink(image, rect, 2.0, 5.5, radius=2)
+    assert not _has_ink(image, rect, 5.0, 5.5, radius=1)
+    assert _has_ink(image, rect, 8.0, 5.5, radius=2)
+    assert _has_ink(image, rect, 2.0, 1.25, radius=2)
+    _save(plot, tmp_path)
+
+
+def test_colors_none_means_no_colors(qapp, tmp_path):
+    def draw(context):
+        style = QCPScatterStyle(QCPScatterStyle.ssDisc, RED, 14)
+        context.polyline(np.array([[1.5, 8.0], [8.5, 8.0]]), None, _pen(GREEN, 5))
+        context.markers(np.array([[2.0, 4.5], [8.0, 4.5]]), None, style)
+        context.polyline([QCP.Data(1.5, 1.5), QCP.Data(8.5, 1.5)], None, _pen(BLUE, 5))
+
+    plot, rect, item, image = _draw_and_image(draw)
+    assert item.calls == 1
+    assert _has_ink(image, rect, 5.0, 8.0, radius=2)
+    assert _has_ink(image, rect, 2.0, 4.5, radius=3)
+    assert _has_ink(image, rect, 5.0, 1.5, radius=2)
+    _save(plot, tmp_path)
+
+
+def test_empty_point_arrays_and_position_lists_record_nothing(qapp, tmp_path):
+    def draw(context):
+        style = QCPScatterStyle(QCPScatterStyle.ssDisc, RED, 14)
+        context.polyline([], _pen(RED))
+        context.polyline(np.zeros((0, 2)), _pen(RED))
+        context.polyline([], None, _pen(RED))
+        context.polygon([], _pen(RED), _brush(RED))
+        context.fillBetween([], [], _brush(BLUE))
+        context.markers([], style)
+        context.markers(np.zeros((0, 2)), style)
+        context.errorBars([], [], _pen(RED))
+        context.errorBars([], [], True, 5.0, 0.0, _pen(RED))
+
+    plot, rect, item, image = _draw_and_image(draw)
+    assert item.calls == 1
+    assert image.pixelColor(_pixel(rect, 5.0, 5.0)).rgb() == _background(image, rect)
+    _save(plot, tmp_path)
+
+
+def test_translucent_marker_color_keeps_its_alpha(qapp, tmp_path):
+    def draw(context):
+        style = QCPScatterStyle(QCPScatterStyle.ssDisc, QColor(0, 0, 0), 24)
+        context.markers(np.array([[5.0, 5.0]]), [QColor(255, 0, 0, 80)], style)
+
+    plot, rect, item, image = _draw_and_image(draw)
+    pixel = image.pixelColor(_pixel(rect, 5.0, 5.0))
+    assert pixel.red() > 180
+    assert pixel.green() > 30
+    assert pixel.blue() > 30
     _save(plot, tmp_path)

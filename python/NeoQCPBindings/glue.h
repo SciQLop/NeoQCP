@@ -425,6 +425,23 @@ inline PyObject *addPythonObject(QCustomPlot *plot, PyObject *object)
     return nullptr;
 }
 
+// Replaces the plot's theme and invalidates the wrapper of the theme it replaced, so a kept wrapper
+// raises RuntimeError once the plot no longer uses it. The old C++ theme may outlive the replacement
+// (it can be parented to the plot, or owned by Python), so this is not tied to its destruction.
+inline void setPlotTheme(QCustomPlot *plot, QCPTheme *theme)
+{
+    QCPTheme *previous = plot->theme().get();
+    if (theme)
+        plot->setTheme(QCPHandle<QCPTheme>(theme));
+    else
+        plot->setTheme(QCPHandle<QCPTheme>(nullptr));
+    QCPTheme *current = plot->theme().get();
+    if (previous && previous != current) {
+        if (SbkObject *wrapper = Shiboken::BindingManager::instance().retrieveWrapper(previous))
+            invalidateAndUnregister(wrapper);
+    }
+}
+
 // A part made in Python with a QObject parent (its plot) belongs to that parent, as in C++: the wrapper gives it up
 // in the constructor, so whichever way the part is handed over, the collector does not free it. Made with no parent,
 // it stays Python's.

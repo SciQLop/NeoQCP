@@ -59,10 +59,6 @@ inline bool drawPosition(PyObject *object, const char *name, QCP::Position& posi
                      "QCP.DataOffset, QCP.DataXRatioY or QCP.RatioXDataY", name);
         return false;
     }
-    if (!drawPositionFinite(position)) {
-        PyErr_Format(PyExc_ValueError, "%s must have finite coordinates", name);
-        return false;
-    }
     return true;
 }
 
@@ -94,10 +90,6 @@ inline std::optional<std::vector<QCP::Position>> drawPositions(PyObject *object,
         return std::nullopt;
     }
     const Py_ssize_t count = PyList_Size(sequence.object());
-    if (count <= 0) {
-        PyErr_Format(PyExc_ValueError, "%s must not be empty", name);
-        return std::nullopt;
-    }
     std::vector<QCP::Position> positions;
     positions.reserve(static_cast<std::size_t>(count));
     for (Py_ssize_t i = 0; i < count; ++i) {
@@ -153,10 +145,6 @@ inline std::optional<std::shared_ptr<const std::vector<QPointF>>> drawPoints(PyO
             PyErr_Format(PyExc_ValueError, "%s must have shape (n, 2)", name);
             return std::nullopt;
         }
-        if (rows <= 0) {
-            PyErr_Format(PyExc_ValueError, "%s must not be empty", name);
-            return std::nullopt;
-        }
         auto columns = neoqcpColumns(object, name);
         if (!columns)
             return std::nullopt;
@@ -174,11 +162,6 @@ inline std::optional<std::shared_ptr<const std::vector<QPointF>>> drawPoints(PyO
         auto points = std::make_shared<std::vector<QPointF>>();
         points->reserve(static_cast<std::size_t>(rows));
         for (Py_ssize_t i = 0; i < rows; ++i) {
-            if (!drawFinite(keys[static_cast<std::size_t>(i)])
-                || !drawFinite(values[static_cast<std::size_t>(i)])) {
-                PyErr_Format(PyExc_ValueError, "%s must have finite coordinates", name);
-                return std::nullopt;
-            }
             points->emplace_back(keys[static_cast<std::size_t>(i)],
                                  values[static_cast<std::size_t>(i)]);
         }
@@ -196,10 +179,6 @@ inline std::optional<std::shared_ptr<const std::vector<QPointF>>> drawPoints(PyO
         return std::nullopt;
     }
     const Py_ssize_t count = PyList_Size(sequence.object());
-    if (count <= 0) {
-        PyErr_Format(PyExc_ValueError, "%s must not be empty", name);
-        return std::nullopt;
-    }
     auto points = std::make_shared<std::vector<QPointF>>();
     points->reserve(static_cast<std::size_t>(count));
     SbkConverter *pointConverter = Shiboken::Conversions::getConverter("QPointF");
@@ -236,10 +215,6 @@ inline std::optional<std::shared_ptr<const std::vector<QPointF>>> drawPoints(PyO
                 return std::nullopt;
             }
             point = QPointF(x, y);
-        }
-        if (!drawFinite(point.x()) || !drawFinite(point.y())) {
-            PyErr_Format(PyExc_ValueError, "%s must have finite coordinates", name);
-            return std::nullopt;
         }
         points->push_back(point);
     }
@@ -294,7 +269,7 @@ inline std::optional<std::shared_ptr<const std::vector<QRgb>>> drawColors(PyObje
         if (colorConverter && Shiboken::Conversions::isPythonToCppConvertible(colorConverter, item)) {
             QColor color;
             Shiboken::Conversions::pythonToCppCopy(colorConverter, item, &color);
-            colors->push_back(color.rgb());
+            colors->push_back(color.rgba());
         } else if (PyLong_Check(item) && !PyBool_Check(item)) {
             const unsigned long long value = PyLong_AsUnsignedLongLong(item);
             if ((value == 0 || value > 4294967295ULL) && PyErr_Occurred()) {
@@ -319,7 +294,7 @@ inline bool drawPolyline(QCPDrawContext *context, PyObject *points, PyObject *co
                          const QPen& pen)
 {
     if (drawStartsAsPositions(points)) {
-        if (colors) {
+        if (colors && colors != Py_None) {
             PyErr_SetString(PyExc_TypeError,
                             "a colored polyline takes data points, not QCP positions");
             return false;
@@ -327,20 +302,23 @@ inline bool drawPolyline(QCPDrawContext *context, PyObject *points, PyObject *co
         auto positions = drawPositions(points, "points");
         if (!positions)
             return false;
-        context->polyline(std::span<const QCP::Position>(positions->data(), positions->size()), pen);
+        if (!positions->empty())
+            context->polyline(std::span<const QCP::Position>(positions->data(), positions->size()), pen);
         return true;
     }
     auto parsed = drawPoints(points, "points");
     if (!parsed)
         return false;
-    if (!colors) {
-        context->polyline(*parsed, pen);
+    if (!colors || colors == Py_None) {
+        if (!(*parsed)->empty())
+            context->polyline(*parsed, pen);
         return true;
     }
     auto parsedColors = drawColors(colors, "colors", (*parsed)->size());
     if (!parsedColors)
         return false;
-    context->polyline(*parsed, *parsedColors, pen);
+    if (!(*parsed)->empty())
+        context->polyline(*parsed, *parsedColors, pen);
     return true;
 }
 
@@ -352,14 +330,16 @@ inline bool drawPolygon(QCPDrawContext *context, PyObject *points, const QPen& p
         && Shiboken::Conversions::isPythonToCppConvertible(polygonConverter, points)) {
         QPolygonF polygon;
         Shiboken::Conversions::pythonToCppCopy(polygonConverter, points, &polygon);
-        context->polygon(polygon, pen, brush);
+        if (!polygon.isEmpty())
+            context->polygon(polygon, pen, brush);
         return true;
     }
     auto positions = drawPositions(points, "points");
     if (!positions)
         return false;
-    context->polygon(std::span<const QCP::Position>(positions->data(), positions->size()), pen,
-                     brush);
+    if (!positions->empty())
+        context->polygon(std::span<const QCP::Position>(positions->data(), positions->size()), pen,
+                         brush);
     return true;
 }
 
@@ -459,7 +439,8 @@ inline bool drawFillBetween(QCPDrawContext *context, PyObject *upperObject,
         PyErr_SetString(PyExc_ValueError, "upper and lower must have the same length");
         return false;
     }
-    context->fillBetween(*upper, *lower, brush);
+    if (!(*upper)->empty())
+        context->fillBetween(*upper, *lower, brush);
     return true;
 }
 
@@ -469,14 +450,16 @@ inline bool drawMarkers(QCPDrawContext *context, PyObject *pointsObject, PyObjec
     auto points = drawPoints(pointsObject, "points");
     if (!points)
         return false;
-    if (!colorsObject) {
-        context->markers(*points, style);
+    if (!colorsObject || colorsObject == Py_None) {
+        if (!(*points)->empty())
+            context->markers(*points, style);
         return true;
     }
     auto colors = drawColors(colorsObject, "colors", (*points)->size());
     if (!colors)
         return false;
-    context->markers(*points, *colors, style);
+    if (!(*points)->empty())
+        context->markers(*points, *colors, style);
     return true;
 }
 
@@ -493,7 +476,8 @@ inline bool drawErrorBars(QCPDrawContext *context, PyObject *centresObject,
         PyErr_SetString(PyExc_ValueError, "centres and spans must have the same length");
         return false;
     }
-    context->errorBars(*centres, *spans, pen);
+    if (!(*centres)->empty())
+        context->errorBars(*centres, *spans, pen);
     return true;
 }
 
@@ -511,7 +495,8 @@ inline bool drawErrorBars(QCPDrawContext *context, PyObject *centresObject,
         PyErr_SetString(PyExc_ValueError, "ends must have two entries per centre");
         return false;
     }
-    context->errorBars(*centres, *ends, alongKeys, whiskerWidth, symbolGap, pen, inPixels);
+    if (!(*centres)->empty())
+        context->errorBars(*centres, *ends, alongKeys, whiskerWidth, symbolGap, pen, inPixels);
     return true;
 }
 
@@ -540,10 +525,6 @@ inline bool drawText(QCPDrawContext *context, PyObject *first, PyObject *second,
     QCP::Position b;
     bool secondIsPosition = positionFromPython(second, b);
     if (secondIsPosition) {
-        if (!drawPositionFinite(b)) {
-            PyErr_SetString(PyExc_ValueError, "b must have finite coordinates");
-            return false;
-        }
         QString text;
         if (!copyValueFromPython<QString>("QString", third, text))
             return false;
@@ -555,8 +536,12 @@ inline bool drawText(QCPDrawContext *context, PyObject *first, PyObject *second,
     }
     PyErr_Clear();
     QString text;
-    if (!copyValueFromPython<QString>("QString", second, text))
+    SbkConverter *textConverter = Shiboken::Conversions::getConverter("QString");
+    if (!textConverter || !Shiboken::Conversions::isPythonToCppConvertible(textConverter, second)) {
+        PyErr_SetString(PyExc_TypeError, "text must be a QString or a position");
         return false;
+    }
+    Shiboken::Conversions::pythonToCppCopy(textConverter, second, &text);
     QCPTextStyle style;
     if (!copyValueFromPython<QCPTextStyle>("QCPTextStyle", third, style))
         return false;
@@ -592,13 +577,8 @@ inline bool drawImage(QCPDrawContext *context, PyObject *a, PyObject *b, const Q
 
 inline PyObject *drawContextTheme(QCPDrawContext *context)
 {
-    const QCPTheme& theme = context->theme();
-    PyObject *wrapper = Shiboken::Conversions::pointerToPython(
-        Shiboken::SbkType<QCPTheme>(), const_cast<QCPTheme*>(&theme));
-    if (!wrapper)
-        return nullptr;
-    Shiboken::Object::releaseOwnership(reinterpret_cast<SbkObject *>(wrapper));
-    return wrapper;
+    return neoqcpOwnedToPython(Shiboken::SbkType<QCPTheme>(),
+                               const_cast<QCPTheme*>(&context->theme()), nullptr);
 }
 
 inline std::shared_ptr<PyObject> drawHoldCallable(PyObject *callable)
@@ -642,6 +622,8 @@ inline bool drawContextPainter(QCPDrawContext *context, PyObject *callback)
     }
     const std::shared_ptr<PyObject> held = drawHoldCallable(callback);
     context->painter([held](QCPPainter& painter, const QCPTransform& transform) {
+        if (pythonIsGone())
+            return;
         Shiboken::GilState gil;
         Shiboken::AutoDecRef painterObject(drawPainterToPython(painter));
         if (painterObject.isNull()) {
