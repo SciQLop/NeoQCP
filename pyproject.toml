@@ -41,7 +41,7 @@ build = ["cp312-*", "cp313-*", "cp314-*"]
 skip = ["*-win32", "*i686", "*musllinux*", "*314t*"]
 manylinux-x86_64-image = "manylinux_2_34"
 test-requires = ["pytest", "pytest-qt", "numpy"]
-test-command = "pytest {project}/python/tests"
+test-command = "pytest {project}/python/tests -rs"
 test-environment = "QT_QPA_PLATFORM=offscreen"
 
 [tool.cibuildwheel.linux]
