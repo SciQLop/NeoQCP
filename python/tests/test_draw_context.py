@@ -407,6 +407,32 @@ def test_replacing_a_theme_leaves_the_old_wrapper_usable(qapp):
     assert plot.theme() is t1
 
 
+def test_theme_of_a_themeless_extent_draw_is_a_fresh_default(qapp):
+    themes = []
+
+    class ThemeItem(QCPItem):
+        def __init__(self):
+            super().__init__()
+            self._anchor = self.createPosition("anchor")
+            self._anchor.setCoords(1.0, 2.0)
+
+        def draw(self, context):
+            theme = context.theme()
+            themes.append(theme)
+            if len(themes) == 1:
+                theme.setBackground(QColor(1, 2, 3))
+            context.rect(QRectF(1.0, 1.0, 2.0, 2.0), _pen(RED), _brush(RED))
+
+    first, second = ThemeItem(), ThemeItem()
+    first.dataRect()
+    second.dataRect()
+    assert len(themes) == 2
+    assert themes[0] is not themes[1]
+    assert themes[0].background() == QColor(1, 2, 3)
+    assert themes[1].background() != QColor(1, 2, 3)
+    assert themes[1].background() == NeoQCP.QCPTheme().background()
+
+
 def test_deleting_the_plot_invalidates_kept_theme_wrappers(qapp):
     themes = []
 

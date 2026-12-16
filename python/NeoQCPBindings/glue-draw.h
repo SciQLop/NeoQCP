@@ -579,10 +579,21 @@ inline bool drawImage(QCPDrawContext *context, PyObject *a, PyObject *b, const Q
     return true;
 }
 
+inline bool drawThemeIsContextFallback(const QCPTheme& theme)
+{
+    return theme.parent() == nullptr
+        && !Shiboken::BindingManager::instance().retrieveWrapper(
+            static_cast<const void*>(&theme));
+}
+
 inline PyObject *drawContextTheme(QCPDrawContext *context)
 {
-    return neoqcpOwnedToPython(Shiboken::SbkType<QCPTheme>(),
-                               const_cast<QCPTheme*>(&context->theme()), nullptr);
+    const QCPTheme& theme = context->theme();
+    if (drawThemeIsContextFallback(theme))
+        return PyObject_CallObject(reinterpret_cast<PyObject*>(Shiboken::SbkType<QCPTheme>()),
+                                   nullptr);
+    return neoqcpOwnedToPython(Shiboken::SbkType<QCPTheme>(), const_cast<QCPTheme*>(&theme),
+                               nullptr);
 }
 
 inline std::shared_ptr<PyObject> drawHoldCallable(PyObject *callable)
