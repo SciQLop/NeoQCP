@@ -332,12 +332,25 @@ inline bool drawPolygon(QCPDrawContext *context, PyObject *points, const QPen& p
             context->polygon(polygon, pen, brush);
         return true;
     }
-    auto positions = drawPositions(points, "points");
-    if (!positions)
+    if (drawStartsAsPositions(points)) {
+        auto positions = drawPositions(points, "points");
+        if (!positions)
+            return false;
+        if (!positions->empty())
+            context->polygon(std::span<const QCP::Position>(positions->data(), positions->size()),
+                             pen, brush);
+        return true;
+    }
+    auto parsed = drawPoints(points, "points");
+    if (!parsed)
         return false;
-    if (!positions->empty())
-        context->polygon(std::span<const QCP::Position>(positions->data(), positions->size()), pen,
-                         brush);
+    if (!(*parsed)->empty()) {
+        QPolygonF polygon;
+        polygon.reserve(static_cast<int>((*parsed)->size()));
+        for (const QPointF& point : **parsed)
+            polygon << point;
+        context->polygon(polygon, pen, brush);
+    }
     return true;
 }
 
