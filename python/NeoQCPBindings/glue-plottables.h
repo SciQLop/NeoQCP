@@ -9,6 +9,7 @@
 #define NEOQCP_BINDINGS_GLUE_PLOTTABLES_H
 
 #include <qcustomplot.h>
+#include <type_traits>
 
 #ifdef QCP_SHIBOKEN_GENERATOR
 class QCPGraphPlottable1D : public QCPPlottable
@@ -27,5 +28,9 @@ public:
     bool setDataFromPython(PyObject* keysObject, PyObject* valuesObject);
 };
 #endif
+
+// plottable1d.h declares QCPPlottable1D as `public Base, public QCPPlottableInterface1D` with
+// `Base = QCPPlottable` first, so QCPPlottable is the zero-offset base of this subclass.
+static_assert(std::is_base_of_v<QCPPlottable, QCPGraphPlottable1D>);
 
 #endif
