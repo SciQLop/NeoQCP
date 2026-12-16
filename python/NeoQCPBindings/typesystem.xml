@@ -3336,6 +3336,11 @@
         <modify-function signature="selectComponentRows(const QList&lt;QCPDataSelection&gt;&amp;,bool,bool*)" remove="all"/>
         <add-function signature="selectComponentRows(QList&lt;QCPDataSelection&gt;@hits@, bool@additive@)" return-type="bool">
             <inject-code class="target" position="beginning">
+                if (!Shiboken::Object::hasCppWrapper(reinterpret_cast&lt;SbkObject*&gt;(self))) {
+                    PyErr_SetString(PyExc_TypeError,
+                                    "selectComponentRows is protected: call it from a QCPGraph subclass");
+                    return nullptr;
+                }
                 bool changed = false;
                 %CPPSELF->selectComponentRows_protected(%1, %2, &amp;changed);
                 %PYARG_0 = PyBool_FromLong(changed);

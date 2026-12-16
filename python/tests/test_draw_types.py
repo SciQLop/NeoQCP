@@ -151,8 +151,9 @@ def test_graph_component_selection_members(qapp):
     assert graph.componentSelection(0) == QCPDataSelection(QCPDataRange(1, 3))
     graph.setComponentSelection(0, QCPDataSelection(QCPDataRange(0, 1)))
     assert graph.componentSelection(0) == QCPDataSelection(QCPDataRange(0, 1))
-    assert graph.selectComponentRows([QCPDataSelection(QCPDataRange(1, 2))], False) is True
-    assert graph.componentSelection(0) == QCPDataSelection(QCPDataRange(1, 2))
+    with pytest.raises(TypeError, match="selectComponentRows is protected: call it from a QCPGraph subclass"):
+        graph.selectComponentRows([QCPDataSelection(QCPDataRange(1, 2))], False)
+    assert graph.componentSelection(0) == QCPDataSelection(QCPDataRange(0, 1))
 
 
 def test_key_window_fields_roundtrip():
