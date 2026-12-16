@@ -114,6 +114,17 @@ class SelfUpdatingItem(BarItem):
         super().draw(context)
 
 
+class NoDrawItem(NeoQCP.QCPItem):
+    def __init__(self):
+        super().__init__()
+
+
+class LegendIconItem(BarItem):
+    def draw(self, context):
+        super().draw(context)
+        self.drawLegendIcon(context)
+
+
 class WrongArgsItem(BarItem):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -124,6 +135,8 @@ class WrongArgsItem(BarItem):
             context.rect("not a rect", QPen(), QBrush())
         except TypeError as error:
             self.error = error
+        context.rect(QRectF(float("nan"), 0.0, 1.0, 1.0), QPen(self.color), QBrush(self.color))
+        context.rect(QRectF(), QPen(self.color), QBrush(self.color))
         super().draw(context)
 
 
@@ -287,7 +300,7 @@ def test_a_raising_draw_is_unraisable_and_other_items_still_paint(qapp):
     assert _is_red(_image(plot), _pixel(rect, 7.0, 0.0))
 
 
-def test_update_inside_draw_is_misuse_and_not_called_on_a_cached_replot(qapp):
+def test_update_inside_draw_is_misuse_and_draw_runs_again_after_update(qapp):
     plot, rect = _shown_plot()
     good = BarItem(x=3.0)
     item = SelfUpdatingItem(x=7.0)
@@ -303,7 +316,8 @@ def test_update_inside_draw_is_misuse_and_not_called_on_a_cached_replot(qapp):
 
     calls = item.calls
     item.update()
-    plot.replot()
+    with pytest.warns(NeoQCP.MisuseWarning):
+        plot.replot()
     assert item.calls > calls
 
 
@@ -429,6 +443,29 @@ def test_wrong_context_arguments_raise_and_leave_the_recording_usable(qapp):
     plot.replot()
     assert isinstance(item.error, TypeError)
     assert _is_red(_image(plot), _pixel(rect, 5.0, 0.0))
+
+
+def test_a_missing_draw_reports_unraisable_and_other_items_still_paint(qapp):
+    plot, rect = _shown_plot()
+    good = BarItem(x=3.0)
+    bad = NoDrawItem()
+    assert plot.add(good) is good
+    assert plot.add(bad) is bad
+    with _unraisable_reports() as reports:
+        plot.replot()
+        image = _image(plot)
+    assert any(isinstance(error, NotImplementedError) for error in reports)
+    assert _is_red(image, _pixel(rect, 3.0, 0.0))
+
+
+def test_a_kept_draw_legend_icon_context_raises_after_draw(qapp):
+    plot, _ = _shown_plot()
+    item = LegendIconItem(x=5.0)
+    assert plot.add(item) is item
+    plot.replot()
+    assert item.legend_contexts
+    with pytest.raises(RuntimeError):
+        item.legend_contexts[0].rect(QRectF(0.0, 0.0, 1.0, 1.0), QPen(), QBrush())
 
 
 def test_draw_context_and_mouse_event_have_no_python_constructor():

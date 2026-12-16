@@ -15,8 +15,7 @@ Rows 17, 24, 25 and 29 use the classic `QCPColorMap` (`addColorMap()` and `data(
 Two running ports simplify the C++ program: `violinplot` (own KDE outline, not the gallery's helper
 items) and `peak_picker` (no click handling). `draggable_cursor` draws its bar with the
 `QCPDrawContext.rect` bound in step 4 instead of step 3's `setPart`/`line`, and reads the curves with
-numpy instead of `QCPDataLocator` (not bound). Random data comes from numpy, not the C++ `mt19937`
-seeds, so pictures are not compared.
+`QCPDataLocator`. Random data comes from numpy, not the C++ `mt19937` seeds, so pictures are not compared.
 
 | # | Program | Status | First missing binding |
 |---|---------|--------|-----------------------|
@@ -49,7 +48,7 @@ seeds, so pictures are not compared.
 | 27 | symlog_demo | RUNS | |
 | 28 | violinplot | RUNS | simplified port (see above) |
 | 29 | zoom_inset_axes | runs | `addColorMap()` + `data().setCell` + `setInterpolate(False)` and `setColorScale(None)` (no colour bar), as in the C++ program (as row 17) |
-| 30 | draggable_cursor | runs | Python `QCPItem` draw/mouse overrides and `QCustomPlot.add` (step 4); synthetic `QTest` drag keeps the x range at 0..10 and moves the cursor to x ≈ 3.99 |
+| 30 | draggable_cursor | runs | Python `QCPItem` draw/mouse overrides, `QCustomPlot.add` (step 4) and `QCPDataLocator`; synthetic `QTest` drag keeps the x range at 0..10 and moves the cursor to x ≈ 3.99 |
 
 ## Signature residue (task 13a carry, item 2; batch 13f)
 

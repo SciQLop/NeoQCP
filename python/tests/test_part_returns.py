@@ -146,6 +146,13 @@ def polar_area(e):
     return area
 
 
+def locator_hit(e):
+    locator = B.QCPDataLocator()
+    locator.setPlottable(e.graph)
+    locator.locate(e.pixel)
+    return locator.hitPlottable()
+
+
 # method name -> (how to call it on the env, the type it must return, or the element type of a list)
 COVERED = {
     "barsGroup": (lambda e: e.plot.barsGroup(), B.QCPBarsGroup),
@@ -180,6 +187,7 @@ COVERED = {
     "layerableListAt": (lambda e: e.plot.layerableListAt(e.pixel, False), B.QCPLayerable),
     "grid": (lambda e: e.rect.xAxis().grid(), B.QCPGrid),
     "plottable": (lambda e: e.plot.plottable(0), B.QCPPlottable),
+    "hitPlottable": (locator_hit, B.QCPPlottable),
     "selectionRect": (lambda e: e.plot.selectionRect(), B.QCPSelectionRect),
     "fillBetween": (lambda e: e.rect.fillBetween(e.graph, e.rect.line([0.0, 10.0], [1.0, 1.0])), B.QCPPlottable),
     "axes": (lambda e: e.rect.axes(), B.QCPAxis),

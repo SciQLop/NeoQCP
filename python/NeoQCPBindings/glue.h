@@ -16,6 +16,18 @@
 #include <unordered_set>
 #include <utility>
 
+// Shiboken stores an exception raised in a Python override until the enclosing Python call returns,
+// where it would be raised again. Reporting it through sys.unraisablehook lets one override fail
+// without aborting a replot or an event delivery.
+struct OverrideErrorReporter
+{
+    ~OverrideErrorReporter()
+    {
+        if (Shiboken::Errors::occurred() != nullptr)
+            PyErr_WriteUnraisable(nullptr);
+    }
+};
+
 // Set by stopPythonWork, which the package registers with atexit. atexit runs before finalization starts,
 // so from then on no cleanup takes the GIL. Py_IsFinalizing is not in the 3.12 limited API this module builds
 // against, so this flag is the finalization test.
@@ -378,49 +390,39 @@ inline std::unique_ptr<QCPLayoutElement> adoptPythonElement(QCPLayoutElement *el
 // refuses first: an object that Python does not own, or one that has a parent, already belongs somewhere else.
 // A refused C++ add destroys its unique_ptr, so that refusal must not reach C++ for an object the caller still
 // owns. On acceptance the wrapper gives up ownership and gets its owner link from the plot, not from Python.
-inline PyObject *addPythonObject(QCustomPlot *plot, PyObject *object)
+template <typename Part>
+PyObject *addOwnedPythonPart(QCustomPlot *plot, PyObject *object, SbkObject *wrapper)
 {
-    const bool isItem = Shiboken::Conversions::isPythonToCppPointerConvertible(
-        Shiboken::SbkType<QCPItem>(), object);
-    const bool isPlottable = !isItem && Shiboken::Conversions::isPythonToCppPointerConvertible(
-        Shiboken::SbkType<QCPPlottable>(), object);
-    if (!isItem && !isPlottable) {
-        PyErr_SetString(PyExc_TypeError, "add() takes a QCPItem or a QCPPlottable");
-        return nullptr;
+    Part *part = nullptr;
+    Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<Part>(), object, &part);
+    if (!Shiboken::Object::hasOwnership(wrapper) || part->parent() != nullptr) {
+        qcp::reportMisuse(Q_FUNC_INFO,
+                          "add() takes a Python-made object with no plot or parent: this one already has an owner");
+        Py_RETURN_NONE;
     }
-    if (!Shiboken::Object::isValid(object, true))
-        return nullptr;
-    auto *wrapper = reinterpret_cast<SbkObject *>(object);
-    const bool ownedByPython = Shiboken::Object::hasOwnership(wrapper);
-    if (isItem) {
-        QCPItem *item = nullptr;
-        Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<QCPItem>(), object, &item);
-        if (!ownedByPython || item->parent() != nullptr) {
-            qcp::reportMisuse(Q_FUNC_INFO,
-                              "add() takes a Python-made object with no plot or parent: this one already has an owner");
-            Py_RETURN_NONE;
-        }
-        Shiboken::Object::releaseOwnership(wrapper);
-        invalidateOnDestroy(item);
-        auto handle = plot->add(std::unique_ptr<QCPItem>(item));
-        if (!handle.get())
-            Py_RETURN_NONE;
-    } else {
-        QCPPlottable *plottable = nullptr;
-        Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<QCPPlottable>(), object, &plottable);
-        if (!ownedByPython || plottable->parent() != nullptr) {
-            qcp::reportMisuse(Q_FUNC_INFO,
-                              "add() takes a Python-made object with no plot or parent: this one already has an owner");
-            Py_RETURN_NONE;
-        }
-        Shiboken::Object::releaseOwnership(wrapper);
-        invalidateOnDestroy(plottable);
-        auto handle = plot->add(std::unique_ptr<QCPPlottable>(plottable));
-        if (!handle.get())
-            Py_RETURN_NONE;
-    }
+    Shiboken::Object::releaseOwnership(wrapper);
+    invalidateOnDestroy(part);
+    auto handle = plot->add(std::unique_ptr<Part>(part));
+    if (!handle.get())
+        Py_RETURN_NONE;
     Py_INCREF(object);
     return object;
+}
+
+inline PyObject *addPythonObject(QCustomPlot *plot, PyObject *object)
+{
+    if (Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<QCPItem>(), object)) {
+        if (!Shiboken::Object::isValid(object, true))
+            return nullptr;
+        return addOwnedPythonPart<QCPItem>(plot, object, reinterpret_cast<SbkObject *>(object));
+    }
+    if (Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<QCPPlottable>(), object)) {
+        if (!Shiboken::Object::isValid(object, true))
+            return nullptr;
+        return addOwnedPythonPart<QCPPlottable>(plot, object, reinterpret_cast<SbkObject *>(object));
+    }
+    PyErr_SetString(PyExc_TypeError, "add() takes a QCPItem or a QCPPlottable");
+    return nullptr;
 }
 
 // A part made in Python with a QObject parent (its plot) belongs to that parent, as in C++: the wrapper gives it up

@@ -862,6 +862,45 @@
     <!-- QCPItemAnchorOps and QCPItemPositionOps: the handles of an item's anchors and positions. They are values, not
          parts: a handle refuses (misuse report, default answer) once its item is gone. Setters that take a position
          take a Python object; positionFromPython names the forms it accepts. -->
+    <!-- QCPDataLocator: where a point on a curve or colour map lands. The locator holds its plottable as a
+         handle; Python passes the plottable itself and receives the Python object back. -->
+    <value-type name="QCPDataLocator" default-constructor="QCPDataLocator()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="setPlottable(const QCPHandle&lt;QCPPlottable&gt;&amp;)" remove="all"/>
+        <modify-function signature="locateAtKey(const QCPHandle&lt;QCPPlottable&gt;&amp;,double,double)" remove="all"/>
+        <modify-function signature="componentValues()const" remove="all"/>
+        <modify-function signature="plottable()const" remove="all"/>
+        <modify-function signature="hitPlottable()const" remove="all"/>
+        <add-function signature="setPlottable(QCPPlottable*@plottable@)" return-type="void">
+            <inject-code class="target" position="beginning">%CPPSELF->setPlottable(QCPHandle&lt;QCPPlottable&gt;(%1));</inject-code>
+        </add-function>
+        <add-function signature="locateAtKey(QCPPlottable*@plottable@, double@key@, double@value@ = std::numeric_limits&lt;double&gt;::quiet_NaN())" return-type="bool">
+            <inject-code class="target" position="beginning">%PYARG_0 = PyBool_FromLong(%CPPSELF->locateAtKey(QCPHandle&lt;QCPPlottable&gt;(%1), %2, %3));</inject-code>
+        </add-function>
+        <add-function signature="plottable()const" return-type="QCPPlottable*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPPlottable&gt;(%CPPSELF->plottable().get());</inject-code>
+        </add-function>
+        <add-function signature="hitPlottable()const" return-type="QCPPlottable*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPPlottable&gt;(%CPPSELF->hitPlottable().get());</inject-code>
+        </add-function>
+        <add-function signature="componentValues()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                const QVector&lt;double&gt;&amp; values = %CPPSELF->componentValues();
+                %PYARG_0 = PyList_New(values.size());
+                if (!%PYARG_0)
+                    return nullptr;
+                for (qsizetype i = 0; i &lt; values.size(); ++i) {
+                    PyObject* item = PyFloat_FromDouble(values.at(i));
+                    if (!item) {
+                        Py_DECREF(%PYARG_0);
+                        %PYARG_0 = nullptr;
+                        return nullptr;
+                    }
+                    if (PyList_SetItem(%PYARG_0, i, item) &lt; 0) { Py_DECREF(%PYARG_0); %PYARG_0 = nullptr; return nullptr; }
+                }
+            </inject-code>
+        </add-function>
+    </value-type>
     <value-type name="QCPItemAnchorOps" default-constructor="QCPItemAnchorOps()"/>
     <value-type name="QCPItemPositionOps" default-constructor="QCPItemPositionOps()">
         <inject-code class="native" position="beginning" file="glue.h"/>
@@ -1413,75 +1452,28 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const">
             <modify-argument index="1" invalidate-after-use="yes"/>
-            <inject-code class="native" position="beginning">
-                struct OverrideErrorReporter {
-                    ~OverrideErrorReporter()
-                    {
-                        if (Shiboken::Errors::occurred() != nullptr)
-                            PyErr_WriteUnraisable(nullptr);
-                    }
-                } overrideErrorReporter;
-            </inject-code>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const">
             <modify-argument index="1" invalidate-after-use="yes"/>
-            <inject-code class="native" position="beginning">
-                struct OverrideErrorReporter {
-                    ~OverrideErrorReporter()
-                    {
-                        if (Shiboken::Errors::occurred() != nullptr)
-                            PyErr_WriteUnraisable(nullptr);
-                    }
-                } overrideErrorReporter;
-            </inject-code>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="mousePressEvent(QCPMouseEvent*)">
             <modify-argument index="1" invalidate-after-use="yes"/>
-            <inject-code class="native" position="beginning">
-                struct OverrideErrorReporter {
-                    ~OverrideErrorReporter()
-                    {
-                        if (Shiboken::Errors::occurred() != nullptr)
-                            PyErr_WriteUnraisable(nullptr);
-                    }
-                } overrideErrorReporter;
-            </inject-code>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="mouseMoveEvent(QCPMouseEvent*)">
             <modify-argument index="1" invalidate-after-use="yes"/>
-            <inject-code class="native" position="beginning">
-                struct OverrideErrorReporter {
-                    ~OverrideErrorReporter()
-                    {
-                        if (Shiboken::Errors::occurred() != nullptr)
-                            PyErr_WriteUnraisable(nullptr);
-                    }
-                } overrideErrorReporter;
-            </inject-code>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="mouseReleaseEvent(QCPMouseEvent*)">
             <modify-argument index="1" invalidate-after-use="yes"/>
-            <inject-code class="native" position="beginning">
-                struct OverrideErrorReporter {
-                    ~OverrideErrorReporter()
-                    {
-                        if (Shiboken::Errors::occurred() != nullptr)
-                            PyErr_WriteUnraisable(nullptr);
-                    }
-                } overrideErrorReporter;
-            </inject-code>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="mouseDoubleClickEvent(QCPMouseEvent*)">
             <modify-argument index="1" invalidate-after-use="yes"/>
-            <inject-code class="native" position="beginning">
-                struct OverrideErrorReporter {
-                    ~OverrideErrorReporter()
-                    {
-                        if (Shiboken::Errors::occurred() != nullptr)
-                            PyErr_WriteUnraisable(nullptr);
-                    }
-                } overrideErrorReporter;
-            </inject-code>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="drawnDataRange()const" remove="all"/>
         <modify-function signature="hitTest(QCP::Pixels,QVariant*)const" remove="all"/>
@@ -1498,6 +1490,7 @@
         </add-function>
     </object-type>
     <object-type name="QCPSpanItem" parent-management="yes" force-abstract="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="QCPSpanItem()" remove="all"/>
     </object-type>
     <!-- The text and annotation items, returned by QCPAxisRect.text() and annotation(). Their draw overrides take the
