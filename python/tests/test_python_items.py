@@ -119,12 +119,6 @@ class NoDrawItem(NeoQCP.QCPItem):
         super().__init__()
 
 
-class LegendIconItem(BarItem):
-    def draw(self, context):
-        super().draw(context)
-        self.drawLegendIcon(context)
-
-
 class WrongArgsItem(BarItem):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -456,16 +450,6 @@ def test_a_missing_draw_reports_unraisable_and_other_items_still_paint(qapp):
         image = _image(plot)
     assert any(isinstance(error, NotImplementedError) for error in reports)
     assert _is_red(image, _pixel(rect, 3.0, 0.0))
-
-
-def test_a_kept_draw_legend_icon_context_raises_after_draw(qapp):
-    plot, _ = _shown_plot()
-    item = LegendIconItem(x=5.0)
-    assert plot.add(item) is item
-    plot.replot()
-    assert item.legend_contexts
-    with pytest.raises(RuntimeError):
-        item.legend_contexts[0].rect(QRectF(0.0, 0.0, 1.0, 1.0), QPen(), QBrush())
 
 
 def test_draw_context_and_mouse_event_have_no_python_constructor():

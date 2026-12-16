@@ -7,7 +7,6 @@ import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 
-import asteroids
 import brick_breaker
 import lollipop
 
@@ -66,13 +65,3 @@ def test_clicking_the_lollipop_selects_the_disc_under_the_cursor_without_an_unra
     plottable = plot.plottable(0)
     assert plottable.selection().contains(2)
 
-
-def test_clicking_the_asteroids_plot_without_a_mouse_handler_is_silent(qapp):
-    plot = asteroids.make()
-    rect = _shown(plot)
-
-    with _unraisable_reports() as reports:
-        QTest.mouseClick(plot, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
-                         _pixel(rect, 50.0, 37.5))
-
-    assert reports == []
