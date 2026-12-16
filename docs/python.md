@@ -120,6 +120,27 @@ cmap.data().setRange(QCPRange(-4, 4), QCPRange(-3, 3))
 cmap.data().setCell(10, 20, 0.5)
 ```
 
+## Your own items and plottables
+
+Subclass `QCPItem` or `QCPPlottable` and override `draw(self, context)` to draw with the `QCPDrawContext` your C++
+override would use. An item can also override `drawLegendIcon(self, context)` and the mouse handlers
+(`mousePressEvent`, `mouseMoveEvent`, ...), which receive the event. `plot.add(obj)` adopts an object made in Python
+with no plot or parent yet; `plot.removeItem(obj)` and `plot.removePlottable(obj)` hand it back to the plot's deferred
+delete, after which using the wrapper raises `RuntimeError`. The same is true when the plot is deleted.
+
+The context passed to `draw()` and the event passed to a mouse handler live only during that call. Keeping one and
+using it later raises `RuntimeError`. Keys come from the plot's signals (`plot.keyPress`, `plot.keyRelease`), connected
+as in C++, not from an overridden event. An exception raised in `draw()` is reported through `sys.unraisablehook`,
+like any other callback C++ makes into Python, and the other items and plottables still paint.
+
+`QCPGraphPlottable1D` stores key/value data in the C++ `QCPPlottable1D<QCPGraphData>`. Its constructors take no
+arguments or `(keys, values)`: both are 1-D numeric sequences or arrays, one value per key. It has `dataCount()`,
+`at(i)` returning a `QCPGraphData`, and the pen, brush and `selection()` of a plottable. Values are 1-D only (one value
+per key); unlike `rect.line`, a 2-D `values` array is refused with `ValueError`. Keys and values of different lengths
+raise `ValueError`, and strings, bytes, booleans and non-numbers raise `TypeError`, as for `rect.line`.
+`QCPGraphPlottable1D` is not an instance of `QCPPlottableInterface1D` in Python, and its data-interface methods
+(`dataCount`, `dataMainKey`, ...) are not Python-overridable: Shiboken cannot see a template base.
+
 ## Mistakes
 
 NeoQCP's C++ refuses a wrong call and goes on. In Python the refusal is a `NeoQCP.MisuseWarning`, and the call has no
@@ -178,8 +199,8 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
 
 ## Not yet in Python
 
-`QCustomPlot.take()` and `add(object)` are not bound: handing the ownership of a part to Python and back is not
-designed yet, so a graph cannot move from one plot to another.
+`QCustomPlot.take()` is not bound: a part cannot be moved from one plot to another. `plot.add(obj)` adds a
+Python-made item or plottable that has no plot or parent yet; one that already belongs somewhere is refused.
 
 `selectTest(pos, onlySelectable)` returns only the distance: the C++ `details` out-argument is not bound.
 
@@ -194,5 +215,5 @@ A label renderer of your own is also a Python override of C++ virtuals (a later 
 renderer of an axis, `axis.setLabelRenderer(renderer_or_None)` installs one that C++ made, and `None` draws plain text.
 `QCPLabelRenderer.setDefaultRenderer()` and the draw functions are not bound.
 
-Subclassing `QCPItem` or a plottable to override `draw()` needs Python overrides of C++ virtuals. They arrive in a
-later step, so the `callout`, `peak-fit`, `lollipop`, `brick-breaker` and `asteroids` programs have no Python twin yet.
+`QCPItem` and `QCPPlottable` subclasses can override their drawing and mouse handlers; see "Your own items and
+plottables" above. The `callout` and `peak-fit` programs have no Python twin yet.

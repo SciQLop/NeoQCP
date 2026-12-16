@@ -1,7 +1,7 @@
-# Target sketch (milestone 6): lollipop.cpp as PySide code would read. Informative only.
+"""lollipop: rainfall as lollipops, a plottable subclass that draws its data points (Python twin of main.cpp)."""
 import sys
 
-from PySide6.QtGui import QColor, QPen
+from PySide6.QtGui import QBrush, QColor, QPen
 from PySide6.QtWidgets import QApplication
 from NeoQCP import QCP, QCPGraphPlottable1D, QCustomPlot
 
@@ -25,22 +25,37 @@ class QCPLollipop(QCPGraphPlottable1D):
         icon.circle(QCP.AxisRatio(0.5, 0.35), px(3), self.pen(), self.brush())
 
 
-app = QApplication(sys.argv)
-plot = QCustomPlot()
-plot.resize(640, 400)
+def make() -> QCustomPlot:
+    plot = QCustomPlot()
+    plot.resize(640, 400)
 
-month = range(1, 13)
-rainfall = [78, 61, 55, 52, 63, 49, 62, 53, 47, 64, 79, 76]
+    month = list(range(1, 13))
+    rainfall = [78, 61, 55, 52, 63, 49, 62, 53, 47, 64, 79, 76]
+    blue = QColor(31, 119, 180)
 
-blue = QColor(31, 119, 180)
-ax = plot.axisRect()
-lollipops = (ax.add(QCPLollipop, month, rainfall)
-             .setName("rainfall (mm)").setPen(QPen(blue)).setBrush(blue))
-lollipops.setSelectable(QCP.stSingleData)
+    ax = plot.axisRect()
+    lollipops = plot.add(QCPLollipop(month, rainfall))
+    lollipops.setName("rainfall (mm)")
+    lollipops.setPen(QPen(blue))
+    lollipops.setBrush(QBrush(blue))
+    lollipops.setSelectable(QCP.SelectionType.stSingleData)
 
-plot.setInteraction(QCP.iSelectPlottables, True)  # keeps pan and zoom
-plot.legend.setVisible(True)
-ax.xAxis().setLabel("month")
-plot.rescaleAxes()
-plot.show()
-app.exec()
+    plot.setInteraction(QCP.Interaction.iSelectPlottables, True)  # keeps pan and zoom
+    plot.legend().setVisible(True)
+    ax.xAxis().setLabel("month")
+    return plot
+
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    plot = make()
+    if "--png" in sys.argv:
+        index = sys.argv.index("--png")
+        if index + 1 >= len(sys.argv):
+            print("--png needs a file", file=sys.stderr)
+            sys.exit(2)
+        plot.replot()
+        png = sys.argv[index + 1]
+        sys.exit(0 if plot.savePng(png, plot.width(), plot.height()) else 1)
+    plot.show()
+    app.exec()

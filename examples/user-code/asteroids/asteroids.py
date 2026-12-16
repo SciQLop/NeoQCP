@@ -1,14 +1,13 @@
-# Target sketch (milestone 6): asteroids.cpp as PySide code would read. Informative only.
+"""asteroids: rocks, bullets and a ship, each an item drawn from a Python override (Python twin of main.cpp)."""
 import math
 import random
 import sys
 from dataclasses import dataclass, field
 
 from PySide6.QtCore import QPointF, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QPen, QPolygonF, QTransform
+from PySide6.QtGui import QBrush, QColor, QFont, QPen, QPolygonF, QTransform
 from PySide6.QtWidgets import QApplication
 from NeoQCP import QCP, QCPItem, QCPTextStyle, QCustomPlot
-
 
 
 # The rules: plain data and arithmetic, no NeoQCP type.
@@ -46,10 +45,10 @@ class Game:
 
     def press(self, key):
         self.held.add(key)
-        if key == Qt.Key_Space and not self.over:
+        if key == Qt.Key.Key_Space and not self.over:
             s = self.ship
             self.bullets.append(Body(s.pos, s.vel + 60 * heading(s.angle), s.angle, 0.4, 1.2))
-        if key == Qt.Key_R and self.over:
+        if key == Qt.Key.Key_R and self.over:
             self.restart()
 
     def release(self, key):
@@ -59,11 +58,12 @@ class Game:
         if self.over:
             return
         s = self.ship
-        s.angle += 200 * dt * ((Qt.Key_Left in self.held) - (Qt.Key_Right in self.held))
-        if Qt.Key_Up in self.held:
+        s.angle += 200 * dt * ((Qt.Key.Key_Left in self.held) - (Qt.Key.Key_Right in self.held))
+        if Qt.Key.Key_Up in self.held:
             s.vel += 30 * dt * heading(s.angle)
         for b in [s, *self.rocks, *self.bullets]:
-            b.pos = QPointF((b.pos.x() + dt * b.vel.x()) % self.width, (b.pos.y() + dt * b.vel.y()) % self.height)
+            b.pos = QPointF((b.pos.x() + dt * b.vel.x()) % self.width,
+                            (b.pos.y() + dt * b.vel.y()) % self.height)
             b.life -= dt
         self.bullets = [b for b in self.bullets if b.life > 0]
         self.collide()
@@ -120,57 +120,74 @@ class Hud(QCPItem):
         self.update()
 
     def draw(self, context):
-        font = QFont("monospace", 16, QFont.Bold)
+        font = QFont("monospace", 16, QFont.Weight.Bold)
         context.text(QCP.AxisRatio(0.02, 0.02), f"SCORE {self._score}",
-                     QCPTextStyle(font=font, color=Qt.white))
+                     QCPTextStyle(font=font, color=QColor(255, 255, 255)))
         if not self._over:
             return
-        context.rect(QCP.AxisRatio(0.2, 0.4), QCP.AxisRatio(0.8, 0.6), QPen(Qt.white),
-                     QColor(40, 0, 0, 220))
+        context.rect(QCP.AxisRatio(0.2, 0.4), QCP.AxisRatio(0.8, 0.6), QPen(QColor(255, 255, 255)),
+                     QBrush(QColor(40, 0, 0, 220)))
         context.text(QCP.AxisRatio(0.5, 0.5), "GAME OVER - press R",
-                     QCPTextStyle(font=font, color=Qt.white, alignment=Qt.AlignCenter))
+                     QCPTextStyle(font=font, color=QColor(255, 255, 255),
+                                  alignment=Qt.AlignmentFlag.AlignCenter))
 
 
-app = QApplication(sys.argv)
-plot = QCustomPlot()
-plot.resize(800, 600)
-plot.setBackground(Qt.black)
+def _scene():
+    plot = QCustomPlot()
+    plot.resize(800, 600)
+    plot.setBackground(QColor(0, 0, 0))
 
-ship_outline = QPolygonF([QPointF(1, 0), QPointF(-0.7, 0.6), QPointF(-0.4, 0), QPointF(-0.7, -0.6)])
-rock_outline = QPolygonF([QPointF(x, y) for x, y in
-                          [(1, 0), (0.6, 0.7), (0, 0.9), (-0.7, 0.8),
-                           (-1, 0.1), (-0.6, -0.8), (0.1, -1), (0.8, -0.6)]])
-bullet_outline = QPolygonF([QPointF(1, 0), QPointF(0, 1), QPointF(-1, 0), QPointF(0, -1)])
+    ship_outline = QPolygonF([QPointF(1, 0), QPointF(-0.7, 0.6), QPointF(-0.4, 0), QPointF(-0.7, -0.6)])
+    rock_outline = QPolygonF([QPointF(x, y) for x, y in
+                              [(1, 0), (0.6, 0.7), (0, 0.9), (-0.7, 0.8),
+                               (-1, 0.1), (-0.6, -0.8), (0.1, -1), (0.8, -0.6)]])
+    bullet_outline = QPolygonF([QPointF(1, 0), QPointF(0, 1), QPointF(-1, 0), QPointF(0, -1)])
 
-ax = plot.axisRect()
-ax.xAxis().setRange(0, Game.width)
-ax.yAxis().setRange(0, Game.height)
-ax.xAxis().setVisible(False)
-ax.yAxis().setVisible(False)
-rocks = ax.add(Sprites, rock_outline, QColor(200, 200, 200))
-bullets = ax.add(Sprites, bullet_outline, QColor(255, 220, 90))
-ship = ax.add(Sprites, ship_outline, QColor(120, 220, 255))
-hud = ax.add(Hud)  # added last: drawn over every sprite, text included
-
-game = Game()
-plot.keyPress.connect(lambda e: None if e.isAutoRepeat() else game.press(e.key()))
-plot.keyRelease.connect(lambda e: None if e.isAutoRepeat() else game.release(e.key()))
+    ax = plot.axisRect()
+    ax.xAxis().setRange(0, Game.width)
+    ax.yAxis().setRange(0, Game.height)
+    ax.xAxis().setVisible(False)
+    ax.yAxis().setVisible(False)
+    rocks = plot.add(Sprites(rock_outline, QColor(200, 200, 200)))
+    bullets = plot.add(Sprites(bullet_outline, QColor(255, 220, 90)))
+    ship = plot.add(Sprites(ship_outline, QColor(120, 220, 255)))
+    hud = plot.add(Hud())  # added last: drawn over every sprite, text included
+    return plot, rocks, bullets, ship, hud
 
 
-def frame():
-    game.step(1 / 60)
-    rocks.setBodies(game.rocks)
-    bullets.setBodies(game.bullets)
-    ship.setBodies([game.ship])
-    hud.setScore(game.score)
-    hud.setGameOver(game.over)
+def make() -> QCustomPlot:
+    return _scene()[0]
 
 
-# A plain timer is the frame clock: the rules step at a fixed dt, and the setters coalesce into one
-# repaint per event-loop turn, so a vsync hook would add nothing here.
-tick = QTimer()
-tick.timeout.connect(frame)
-tick.start(16)
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    plot, rocks, bullets, ship, hud = _scene()
+    if "--png" in sys.argv:
+        index = sys.argv.index("--png")
+        if index + 1 >= len(sys.argv):
+            print("--png needs a file", file=sys.stderr)
+            sys.exit(2)
+        plot.replot()
+        png = sys.argv[index + 1]
+        sys.exit(0 if plot.savePng(png, plot.width(), plot.height()) else 1)
 
-plot.show()
-app.exec()
+    game = Game()
+    plot.keyPress.connect(lambda e: None if e.isAutoRepeat() else game.press(e.key()))
+    plot.keyRelease.connect(lambda e: None if e.isAutoRepeat() else game.release(e.key()))
+
+    def frame():
+        game.step(1 / 60)
+        rocks.setBodies(game.rocks)
+        bullets.setBodies(game.bullets)
+        ship.setBodies([game.ship])
+        hud.setScore(game.score)
+        hud.setGameOver(game.over)
+
+    # A plain timer is the frame clock: the rules step at a fixed dt, and the setters coalesce into one
+    # repaint per event-loop turn, so a vsync hook would add nothing here.
+    tick = QTimer()
+    tick.timeout.connect(frame)
+    tick.start(16)
+
+    plot.show()
+    app.exec()

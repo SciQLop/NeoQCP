@@ -101,7 +101,7 @@ jobs:
     env:
       CC: gcc-14
       CXX: g++-14
-      TWIN_TARGETS: user-code-shared-x user-code-symlog user-code-fill-between user-code-spectrogram user-code-inset-zoom user-code-annotations
+      TWIN_TARGETS: user-code-shared-x user-code-symlog user-code-fill-between user-code-spectrogram user-code-inset-zoom user-code-annotations user-code-brick-breaker user-code-asteroids user-code-lollipop
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
