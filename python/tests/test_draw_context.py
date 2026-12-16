@@ -163,6 +163,33 @@ def test_polygon_takes_numpy_and_pairs(qapp, tmp_path):
     _save(plot, tmp_path)
 
 
+def test_nan_radius_is_accepted_and_bool_pairs_refused(qapp, tmp_path):
+    errors = {}
+
+    def draw(context):
+        context.circle(QCP.Data(2.0, 2.0), float("nan"), _pen(RED), _brush(RED))
+        context.circle(QCP.Data(4.0, 2.0), QCP.PixelLength(float("nan")), _pen(RED),
+                       _brush(RED))
+        context.roundedRect(QCP.Data(1.0, 5.0), QCP.Data(3.0, 7.0),
+                            QCP.PixelLength(float("nan")), _pen(BLUE), _brush(BLUE))
+        context.rect(QRectF(6.0, 1.0, 2.0, 2.0), _pen(GREEN), _brush(GREEN))
+        calls = {
+            "polyline": lambda: context.polyline([(True, 1.0), (2.0, 3.0)], _pen(RED)),
+            "markers": lambda: context.markers(
+                [(1.0, False)], QCPScatterStyle(QCPScatterStyle.ssDisc, RED, 8)),
+        }
+        for name, call in calls.items():
+            try:
+                call()
+            except TypeError as error:
+                errors[name] = error
+
+    plot, rect, item, image = _draw_and_image(draw)
+    assert set(errors) == {"polyline", "markers"}
+    assert _has_ink(image, rect, 7.0, 2.0, radius=1)
+    _save(plot, tmp_path)
+
+
 def test_polyline_takes_one_shot_iterables(qapp, tmp_path):
     xs = [1.5, 5.0, 8.5]
 

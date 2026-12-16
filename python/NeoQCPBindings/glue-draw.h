@@ -56,10 +56,6 @@ inline bool drawPixelLength(PyObject *object, const char *name, QCP::PixelLength
         return false;
     }
     Shiboken::Conversions::pythonToCppCopy(converter, object, &length);
-    if (!drawFinite(length.px)) {
-        PyErr_Format(PyExc_ValueError, "%s must be finite", name);
-        return false;
-    }
     return true;
 }
 
@@ -188,13 +184,19 @@ inline std::optional<std::shared_ptr<const std::vector<QPointF>>> drawPoints(PyO
                 PyErr_Format(PyExc_ValueError, "%s entries must be (x, y) pairs", name);
                 return std::nullopt;
             }
-            const double x = PyFloat_AsDouble(PyList_GetItem(pair.object(), 0));
+            PyObject *xObject = PyList_GetItem(pair.object(), 0);
+            PyObject *yObject = PyList_GetItem(pair.object(), 1);
+            if (PyBool_Check(xObject) || PyBool_Check(yObject)) {
+                PyErr_Format(PyExc_TypeError, "%s must contain numbers", name);
+                return std::nullopt;
+            }
+            const double x = PyFloat_AsDouble(xObject);
             if (x == -1.0 && PyErr_Occurred()) {
                 PyErr_Clear();
                 PyErr_Format(PyExc_TypeError, "%s must contain numbers", name);
                 return std::nullopt;
             }
-            const double y = PyFloat_AsDouble(PyList_GetItem(pair.object(), 1));
+            const double y = PyFloat_AsDouble(yObject);
             if (y == -1.0 && PyErr_Occurred()) {
                 PyErr_Clear();
                 PyErr_Format(PyExc_TypeError, "%s must contain numbers", name);
@@ -385,10 +387,6 @@ inline bool drawCircle(QCPDrawContext *context, PyObject *centreObject, PyObject
     if (radius == -1.0 && PyErr_Occurred()) {
         PyErr_Clear();
         PyErr_SetString(PyExc_TypeError, "radius must be a number or a QCP.PixelLength");
-        return false;
-    }
-    if (!drawFinite(radius)) {
-        PyErr_SetString(PyExc_ValueError, "radius must be finite");
         return false;
     }
     context->circle(centre, radius, pen, brush);
