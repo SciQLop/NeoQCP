@@ -165,3 +165,31 @@ def test_a_failing_enable_gui_gives_a_warning(tmp_path):
         print([w.category.__name__ for w in caught], any("no qt" in str(w.message) for w in caught))
         print(type(QApplication.instance()).__name__)
     """, fake_ipython=tmp_path) == ["['RuntimeWarning'] True", "QApplication"]
+
+
+def test_an_ipython_qt6_loop_gives_no_warning(tmp_path):
+    assert run("""
+        import warnings
+        import IPython
+        IPython.shell = IPython.Shell("qt6")
+        from PySide6.QtWidgets import QApplication
+        from NeoQCP import QCustomPlot
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            plot = QCustomPlot()
+        print([str(w.message) for w in caught], IPython.shell.calls, type(QApplication.instance()).__name__)
+    """, fake_ipython=tmp_path) == ["[] [] QApplication"]
+
+
+def test_a_refused_plot_leaves_ipython_alone(tmp_path):
+    assert run("""
+        import IPython
+        IPython.shell = IPython.Shell(None)
+        from PySide6.QtCore import QCoreApplication
+        from NeoQCP import QCustomPlot
+        app = QCoreApplication([])
+        try:
+            QCustomPlot()
+        except RuntimeError:
+            print("refused", IPython.shell.calls)
+    """, fake_ipython=tmp_path) == ["refused []"]

@@ -60,7 +60,7 @@ def _start_ipython_qt_loop():
         except Exception as error:
             warnings.warn(f"NeoQCP could not start IPython's Qt loop ({error}): plot windows will not respond",
                           RuntimeWarning, stacklevel=3)
-    elif loop != "qt":
+    elif not loop.startswith("qt"):  # ipykernel names its one Qt loop "qt", "qt5" or "qt6", as the user typed it
         warnings.warn(f"IPython runs the {loop!r} GUI loop: plot windows will not respond until %gui qt",
                       RuntimeWarning, stacklevel=3)
 
@@ -71,12 +71,14 @@ def _ensure_application():
     global _application
     if threading.current_thread() is not threading.main_thread():
         raise RuntimeError("the first QCustomPlot must be made on the main thread: no QApplication exists yet")
-    _start_ipython_qt_loop()
     existing = PySide6.QtCore.QCoreApplication.instance()
     if isinstance(existing, PySide6.QtWidgets.QApplication):
         return
     if existing is not None:
         raise RuntimeError("QCustomPlot needs a QApplication, but a QCoreApplication exists")
+    _start_ipython_qt_loop()
+    if isinstance(PySide6.QtCore.QCoreApplication.instance(), PySide6.QtWidgets.QApplication):
+        return
     _application = PySide6.QtWidgets.QApplication(sys.argv[:1] or ["python"])
 
 
