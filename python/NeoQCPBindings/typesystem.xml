@@ -1002,53 +1002,158 @@
     <enum-type name="QCPDrawnSide" python-type="IntEnum"/>
     <enum-type name="TransformKind" python-type="IntEnum"/>
 
-    <!-- QCPPainter stays an opaque primitive mapped to a raw PyObject (the SciQLop idiom). Members that take
-         one are removed (python/tests/test_opaque_types.py lists them), so no PyObject-cast conversion is
-         generated. QCPDrawContext is an object type: a Python item's draw() receives the recording context.
-         Only rect(QRectF, pen, brush) is bound in step 4; the rest waits for the context task. -->
+    <!-- QCPPainter stays an opaque primitive mapped to a raw PyObject (used for QPainter outside
+         this package's bindings). QCPDrawContext is the object type a Python draw() override records into;
+         its Position, point-array and colour-array arguments cross through glue-draw.h. Only the recording
+         internals (drawList, takeDrawList, frame) stay unbound. -->
     <primitive-type name="QCPPainter" target-lang-api-name="PyObject"/>
     <object-type name="QCPDrawContext" copyable="no">
+        <inject-code class="native" position="beginning" file="glue-draw.h"/>
         <modify-function signature="rect(const QRectF&amp;,const QPen&amp;,const QBrush&amp;)">
             <modify-argument index="3"><replace-default-expression with="QBrush()"/></modify-argument>
         </modify-function>
-        <modify-function signature="transform()const" remove="all"/>
-        <modify-function signature="noteTransformDependency()const" remove="all"/>
-        <modify-function signature="clip()const" remove="all"/>
-        <modify-function signature="theme()const" remove="all"/>
-        <modify-function signature="keyWindow()const" remove="all"/>
-        <modify-function signature="exporting()const" remove="all"/>
-        <modify-function signature="setDataIndex(int)" remove="all"/>
-        <modify-function signature="setPart(int)" remove="all"/>
-        <modify-function signature="polyline(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,const QPen&amp;)" remove="all"/>
-        <modify-function signature="polyline(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,std::shared_ptr&lt;const std::vector&lt;QRgb&gt;&gt;,const QPen&amp;)" remove="all"/>
-        <modify-function signature="polyline(std::span&lt;const QCP::Position&gt;,const QPen&amp;)" remove="all"/>
-        <modify-function signature="polygon(std::span&lt;const QCP::Position&gt;,const QPen&amp;,const QBrush&amp;)" remove="all"/>
-        <modify-function signature="polygon(const QPolygonF&amp;,const QPen&amp;,const QBrush&amp;)" remove="all"/>
-        <modify-function signature="polygon(std::initializer_list&lt;QCP::Position&gt;,const QPen&amp;,const QBrush&amp;)" remove="all"/>
-        <modify-function signature="line(QCP::Position,QCP::Position,const QPen&amp;)" remove="all"/>
-        <modify-function signature="circle(QCP::Position,double,const QPen&amp;,const QBrush&amp;)" remove="all"/>
-        <modify-function signature="circle(QCP::Position,QCP::PixelLength,const QPen&amp;,const QBrush&amp;)" remove="all"/>
-        <modify-function signature="fillBetween(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,const QBrush&amp;)" remove="all"/>
-        <modify-function signature="rect(QCP::Position,QCP::Position,const QPen&amp;,const QBrush&amp;)" remove="all"/>
-        <modify-function signature="roundedRect(QCP::Position,QCP::Position,QCP::PixelLength,const QPen&amp;,const QBrush&amp;)" remove="all"/>
-        <modify-function signature="ellipse(QCP::Position,QCP::Position,const QPen&amp;,const QBrush&amp;)" remove="all"/>
-        <modify-function signature="markers(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,const QCPScatterStyle&amp;)" remove="all"/>
-        <modify-function signature="markers(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,std::shared_ptr&lt;const std::vector&lt;QRgb&gt;&gt;,const QCPScatterStyle&amp;)" remove="all"/>
-        <modify-function signature="errorBars(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,const QPen&amp;)" remove="all"/>
-        <modify-function signature="errorBars(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,bool,double,double,const QPen&amp;,bool)" remove="all"/>
-        <modify-function signature="text(QCP::Position,const QString&amp;,const QCPTextStyle&amp;)" remove="all"/>
-        <modify-function signature="text(QCP::Position,const QString&amp;,const QCPTextStyle&amp;,const QSize&amp;)" remove="all"/>
-        <modify-function signature="text(QCP::Position,QCP::Position,const QString&amp;,const QCPTextStyle&amp;)" remove="all"/>
-        <modify-function signature="recordEveryFrame()" remove="all"/>
-        <modify-function signature="path(QCP::Position,const QPainterPath&amp;,const QPen&amp;,const QBrush&amp;)" remove="all"/>
-        <modify-function signature="image(QCP::Position,QCP::Position,const QImage&amp;,const QRectF&amp;,bool)" remove="all"/>
-        <modify-function signature="painter(std::function&lt;void(QCPPainter&amp;,const QCPTransform&amp;)&gt;)" remove="all"/>
+        <!-- Internal replay state: not part of the Python drawing API. -->
         <modify-function signature="drawList()const" remove="all"/>
         <modify-function signature="takeDrawList()" remove="all"/>
         <modify-function signature="frame()const" remove="all"/>
+        <!-- Native overloads taking QCP::Position, spans or std::shared_ptr are replaced by add-functions
+             whose Python arguments cross through glue-draw.h. -->
+        <modify-function signature="theme()const" remove="all"/>
+        <add-function signature="theme()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">%PYARG_0 = drawContextTheme(%CPPSELF);</inject-code>
+        </add-function>
+        <modify-function signature="polyline(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,const QPen&amp;)" remove="all"/>
+        <modify-function signature="polyline(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,std::shared_ptr&lt;const std::vector&lt;QRgb&gt;&gt;,const QPen&amp;)" remove="all"/>
+        <modify-function signature="polyline(std::span&lt;const QCP::Position&gt;,const QPen&amp;)" remove="all"/>
+        <add-function signature="polyline(PyObject@points@, QPen@pen@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!drawPolyline(%CPPSELF, %1, nullptr, %2))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="polyline(PyObject@points@, PyObject@colors@, QPen@pen@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!drawPolyline(%CPPSELF, %1, %2, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <modify-function signature="polygon(std::span&lt;const QCP::Position&gt;,const QPen&amp;,const QBrush&amp;)" remove="all"/>
+        <modify-function signature="polygon(const QPolygonF&amp;,const QPen&amp;,const QBrush&amp;)" remove="all"/>
+        <modify-function signature="polygon(std::initializer_list&lt;QCP::Position&gt;,const QPen&amp;,const QBrush&amp;)" remove="all"/>
+        <add-function signature="polygon(PyObject@points@, QPen@pen@, QBrush@brush@ = QBrush())" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!drawPolygon(%CPPSELF, %1, %2, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <modify-function signature="line(QCP::Position,QCP::Position,const QPen&amp;)" remove="all"/>
+        <add-function signature="line(PyObject@a@, PyObject@b@, QPen@pen@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!drawLine(%CPPSELF, %1, %2, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <modify-function signature="circle(QCP::Position,double,const QPen&amp;,const QBrush&amp;)" remove="all"/>
+        <modify-function signature="circle(QCP::Position,QCP::PixelLength,const QPen&amp;,const QBrush&amp;)" remove="all"/>
+        <add-function signature="circle(PyObject@centre@, PyObject@radius@, QPen@pen@, QBrush@brush@ = QBrush())" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!drawCircle(%CPPSELF, %1, %2, %3, %4))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <modify-function signature="fillBetween(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,const QBrush&amp;)" remove="all"/>
+        <add-function signature="fillBetween(PyObject@upper@, PyObject@lower@, QBrush@brush@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!drawFillBetween(%CPPSELF, %1, %2, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <modify-function signature="rect(QCP::Position,QCP::Position,const QPen&amp;,const QBrush&amp;)" remove="all"/>
+        <add-function signature="rect(PyObject@a@, PyObject@b@, QPen@pen@, QBrush@brush@ = QBrush())" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!drawRect(%CPPSELF, %1, %2, %3, %4))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <modify-function signature="roundedRect(QCP::Position,QCP::Position,QCP::PixelLength,const QPen&amp;,const QBrush&amp;)" remove="all"/>
+        <add-function signature="roundedRect(PyObject@a@, PyObject@b@, PyObject@radius@, QPen@pen@, QBrush@brush@ = QBrush())" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!drawRoundedRect(%CPPSELF, %1, %2, %3, %4, %5))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <modify-function signature="ellipse(QCP::Position,QCP::Position,const QPen&amp;,const QBrush&amp;)" remove="all"/>
+        <add-function signature="ellipse(PyObject@a@, PyObject@b@, QPen@pen@, QBrush@brush@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!drawEllipse(%CPPSELF, %1, %2, %3, %4))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <modify-function signature="markers(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,const QCPScatterStyle&amp;)" remove="all"/>
+        <modify-function signature="markers(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,std::shared_ptr&lt;const std::vector&lt;QRgb&gt;&gt;,const QCPScatterStyle&amp;)" remove="all"/>
+        <add-function signature="markers(PyObject@points@, QCPScatterStyle@style@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!drawMarkers(%CPPSELF, %1, nullptr, %2))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="markers(PyObject@points@, PyObject@colors@, QCPScatterStyle@style@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!drawMarkers(%CPPSELF, %1, %2, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <modify-function signature="errorBars(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,const QPen&amp;)" remove="all"/>
+        <modify-function signature="errorBars(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,bool,double,double,const QPen&amp;,bool)" remove="all"/>
+        <add-function signature="errorBars(PyObject@centres@, PyObject@spans@, QPen@pen@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!drawErrorBars(%CPPSELF, %1, %2, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="errorBars(PyObject@centres@, PyObject@ends@, bool@alongKeys@, double@whiskerWidth@, double@symbolGap@, QPen@pen@, bool@inPixels@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!drawErrorBars(%CPPSELF, %1, %2, %3, %4, %5, %6, %7))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <modify-function signature="text(QCP::Position,const QString&amp;,const QCPTextStyle&amp;)" remove="all"/>
+        <modify-function signature="text(QCP::Position,const QString&amp;,const QCPTextStyle&amp;,const QSize&amp;)" remove="all"/>
+        <modify-function signature="text(QCP::Position,QCP::Position,const QString&amp;,const QCPTextStyle&amp;)" remove="all"/>
+        <add-function signature="text(PyObject@at@, PyObject@text@, PyObject@style@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!drawText(%CPPSELF, %1, %2, %3))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="text(PyObject@at@, PyObject@text@, PyObject@style@, PyObject@glyphSize@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!drawText(%CPPSELF, %1, %2, %3, %4))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <modify-function signature="path(QCP::Position,const QPainterPath&amp;,const QPen&amp;,const QBrush&amp;)" remove="all"/>
+        <add-function signature="path(PyObject@origin@, QPainterPath@path@, QPen@pen@, QBrush@brush@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!drawPath(%CPPSELF, %1, %2, %3, %4))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <modify-function signature="image(QCP::Position,QCP::Position,const QImage&amp;,const QRectF&amp;,bool)" remove="all"/>
+        <add-function signature="image(PyObject@a@, PyObject@b@, QImage@image@, QRectF@source@ = QRectF(), bool@smooth@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!drawImage(%CPPSELF, %1, %2, %3, %4, %5))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <modify-function signature="painter(std::function&lt;void(QCPPainter&amp;,const QCPTransform&amp;)&gt;)" remove="all"/>
+        <add-function signature="painter(PyObject@callback@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!drawContextPainter(%CPPSELF, %1))
+                    return nullptr;
+            </inject-code>
+        </add-function>
     </object-type>
-
-    <!-- QCPMouseEvent: what a Python item's mouse handlers receive. Built by QCPItem only, invalid after the call. -->
     <object-type name="QCPMouseEvent" copyable="no">
         <modify-function signature="QCPMouseEvent(const QCPItem*,const QMouseEvent*,QCP::Pixels,QCP::Pixels,int,const QVariant&amp;)" remove="all"/>
     </object-type>

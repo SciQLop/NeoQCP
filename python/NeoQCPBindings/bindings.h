@@ -10,6 +10,7 @@
 
 // The data glue (glue-data.h): column reads, sources, positions and keyword arguments; after qcustomplot.h, which they use.
 #include "glue-data.h"
+#include "glue-draw.h"
 
 // The axis glue (glue-axes.h): tickers shared with Python and the callables of a linked axis.
 #include "glue-axes.h"

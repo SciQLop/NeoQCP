@@ -12,10 +12,7 @@ Status after the minors pass (binding tree `build-py`):
 Task 13c: running 11 of 30, failing 18 of 30. Task 13b, first pass (commit 3e831ff5): running 8 of 30, failing 21 of 30.
 Rows 17, 24, 25 and 29 use the classic `QCPColorMap` (`addColorMap()` and `data()`, 13e-2 fix round 2), so `setInterpolate` is back and they match the C++ programs.
 
-Two running ports simplify the C++ program: `violinplot` (own KDE outline, not the gallery's helper
-items) and `peak_picker` (no click handling). `draggable_cursor` draws its bar with the
-`QCPDrawContext.rect` bound in step 4 instead of step 3's `setPart`/`line`, and reads the curves with
-`QCPDataLocator`. Random data comes from numpy, not the C++ `mt19937` seeds, so pictures are not compared.
+Two running ports simplify the C++ program: `violinplot` (own KDE outline, not the gallery's helper items) and `peak_picker` (no click handling). `draggable_cursor` uses the real `QCPDrawContext.setPart`/`line` calls and `QCPDataLocator` for its readouts. Random data comes from numpy, not the C++ `mt19937` seeds, so pictures are not compared.
 
 | # | Program | Status | First missing binding |
 |---|---------|--------|-----------------------|
@@ -48,7 +45,7 @@ items) and `peak_picker` (no click handling). `draggable_cursor` draws its bar w
 | 27 | symlog_demo | RUNS | |
 | 28 | violinplot | RUNS | simplified port (see above) |
 | 29 | zoom_inset_axes | runs | `addColorMap()` + `data().setCell` + `setInterpolate(False)` and `setColorScale(None)` (no colour bar), as in the C++ program (as row 17) |
-| 30 | draggable_cursor | runs | Python `QCPItem` draw/mouse overrides, `QCustomPlot.add` (step 4) and `QCPDataLocator`; synthetic `QTest` drag keeps the x range at 0..10 and moves the cursor to x ≈ 3.99 |
+| 30 | draggable_cursor | runs | Python `QCPItem` draw/mouse overrides, `QCustomPlot.add` (step 4), `QCPDataLocator` and `QCPDrawContext.setPart`/`line` (step 3 context); synthetic `QTest` drag keeps the x range at 0..10 and moves the cursor to x ≈ 3.99 |
 
 ## Signature residue (task 13a carry, item 2; batch 13f)
 
