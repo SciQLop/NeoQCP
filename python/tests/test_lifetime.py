@@ -872,3 +872,49 @@ def test_an_event_override_reads_its_event_after_a_slot_connected_during_it(qapp
     plot.selectionChangedByUser.connect(lambda: plot.mousePress.connect(lambda event: None))
     QTest.mouseClick(plot, LEFT, NO_MODIFIER, pixel)
     assert seen == [pixel]
+
+
+def test_add_refused_by_a_capability_mismatch_returns_none_and_invalidates(qapp):
+    class ImpossiblePlottable(NeoQCP.QCPPlottable):
+        def draw(self, context):
+            pass
+
+    plot = NeoQCP.QCustomPlot()
+    plottable = ImpossiblePlottable(required=NeoQCP.QCP.Capability(0x100))
+    with pytest.warns(NeoQCP.MisuseWarning, match="capability"):
+        assert plot.add(plottable) is None
+    with pytest.raises(RuntimeError):
+        plottable.requiredCapabilities()
+    plot.replot()
+
+
+def test_add_to_a_plot_without_default_axes_returns_none_and_invalidates(qapp):
+    class PositionedItem(NeoQCP.QCPItem):
+        def __init__(self):
+            super().__init__()
+            self._anchor = self.createPosition("anchor")
+            self._anchor.setCoords(1.0, 2.0)
+
+        def draw(self, context):
+            pass
+
+    class Plottable(NeoQCP.QCPPlottable):
+        def draw(self, context):
+            pass
+
+    plot = NeoQCP.QCustomPlot()
+    plot.axisRect().removeAxis(plot.axisRect().xAxis())
+
+    plottable = Plottable()
+    with pytest.warns(NeoQCP.MisuseWarning, match="no bottom or left axis"):
+        assert plot.add(plottable) is None
+    with pytest.raises(RuntimeError):
+        plottable.name()
+
+    item = PositionedItem()
+    with pytest.warns(NeoQCP.MisuseWarning, match="no bottom and left axis"):
+        assert plot.add(item) is None
+    with pytest.raises(RuntimeError):
+        item.dataRect()
+
+    plot.replot()
