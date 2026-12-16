@@ -47,6 +47,31 @@ A fill between two lines, coloured by which is on top:
 :language: python
 ```
 
+## In a notebook
+
+In Jupyter, or in the IPython terminal, two lines open a window:
+
+```python
+from NeoQCP import QCustomPlot
+
+plot = QCustomPlot()
+plot.show()
+```
+
+The window stays live between cells, and the kernel stays free. Here is what happens:
+
+1. The first plot starts IPython's Qt loop, the same one `%gui qt` starts.
+2. IPython creates the Qt application. If none exists after that, the plot creates one.
+
+The rules:
+
+- An application you create before the first plot is kept. Importing `NeoQCP` creates nothing.
+- In a plain Python script, you still create the application and call `app.exec()`, as in C++.
+- If IPython runs another GUI loop (`%gui tk`), you get a `RuntimeWarning`, and the window does not respond until
+  `%gui qt`.
+- The first plot must be made on the main thread. If a `QCoreApplication` exists instead of a `QApplication`, there is
+  no widget to make. Both raise `RuntimeError`.
+
 ## Numpy data
 
 `rect.line(keys, values)`, `graph.setData(...)` and `rect.colorMap(x, y, z)` take numpy arrays, lists and objects that
