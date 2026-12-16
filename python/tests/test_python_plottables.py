@@ -382,3 +382,22 @@ def test_plot_add_refuses_a_python_plottable_that_already_belongs_somewhere(qapp
 
     plot.replot()
     assert _is_red(_image(plot), _pixel(rect, 5.0, 0.0))
+
+
+@pytest.mark.parametrize("base", [NeoQCP.QCPLine, NeoQCP.QCPColorMapped])
+def test_a_line_or_colour_mapped_subclass_reports_a_missing_or_raising_draw(qapp, base):
+    class NoDraw(base):
+        pass
+
+    class Raising(base):
+        def draw(self, context):
+            raise ValueError("draw boom")
+
+    for plottable, error_type in ((NoDraw(), NotImplementedError), (Raising(), ValueError)):
+        plot = NeoQCP.QCustomPlot()
+        assert plot.add(plottable) is plottable
+        with _unraisable_reports() as reports:
+            plot.replot()
+        assert len(reports) == 1
+        assert isinstance(reports[0], error_type)
+        assert plot.plottableCount() == 1
