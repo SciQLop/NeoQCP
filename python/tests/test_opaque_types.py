@@ -14,7 +14,6 @@ import NeoQCP
     ("QCPLayer", "painterSlice"),
     ("QCPLayer", "closePainterSlice"),
     ("QCPLayerable", "applyAntialiasingHint"),
-    ("QCPPlottable", "drawLegendIcon"),
     ("QCPScatterStyle", "applyTo"),
     ("QCPScatterStyle", "drawShape"),
 ])

@@ -1504,8 +1504,12 @@
         <add-function signature="addToLegend(QCPLegend*@legend@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF->addToLegend(QCPHandle&lt;QCPLegend&gt;(%1));</inject-code>
         </add-function>
-        <!-- draw is the pure virtual: the removal makes shiboken emit the wrapper stub. -->
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <!-- draw is the pure virtual: Python subclasses override it through QCPDrawContext. -->
+        <modify-function signature="draw(QCPDrawContext&amp;)const">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
         <!-- dependentLayers() returns a list of layer handles; a list has no owner link, so it is removed. -->
         <modify-function signature="dependentLayers()const" remove="all"/>
         <!-- Protected backing field: stays unbound (the surface test allows no m[A-Z] attributes). -->
@@ -1513,12 +1517,14 @@
         <modify-function signature="drawLegendIcon(QCPPainter*,const QRectF&amp;)const" remove="all"/>
         <!-- Non-pure users of the opaque types: removed so they never generate
              PyObject-cast conversions. -->
-        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
         <modify-function signature="drawDecoration(QCPPainter*,QCPDataSelection)" remove="all"/>
     </object-type>
-    <!-- QCPColorMapped/QCPLine: draw is the pure virtual inherited from QCPPlottable,
-         re-declared as pure in the headers (meaning-neutral) so the removal matches and
-         shiboken emits a stub implementation in the wrapper, keeping it concrete. -->
+    <!-- QCPColorMapped/QCPLine keep the inherited draw override from QCPPlottable: both
+         re-declare draw pure, and a Python subclass overrides it normally. -->
     <object-type name="QCPColorMapped" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
@@ -1533,7 +1539,6 @@
                 </conversion-rule>
             </modify-argument>
         </modify-function>
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
         <!-- setColorScale takes a handle, and a handle's signature type does not resolve in Python. It takes the
              colour scale as a pointer instead, and hands it to the handle overload. -->
         <modify-function signature="setColorScale(const QCPHandle&lt;QCPColorScale&gt;&amp;)" remove="all"/>
@@ -1630,6 +1635,8 @@
     <object-type name="QCPColorMap2" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
         <!-- The templated setData overloads are not bound; this one reads numpy arrays through glue-buffers.h. -->
         <add-function signature="setData(PyObject@x@, PyObject@y@, PyObject@z@)" return-type="void">
             <inject-code class="target" position="beginning">
@@ -1642,6 +1649,8 @@
          QCPAxisRect.addColorMap() make it (add<QCPColorMap>()); its cells are set through data(), as in C++. -->
     <object-type name="QCPColorMap" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="QCPColorMap()" remove="all"/>
         <modify-function signature="QCPColorMap(std::unique_ptr&lt;QCPColorMapData&gt;)" remove="all"/>
         <modify-function signature="QCPColorMap(const QCPColorMapData&amp;)" remove="all"/>
@@ -1692,12 +1701,42 @@
                 </conversion-rule>
             </modify-argument>
         </modify-function>
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
         <enum-type name="LineStyle" python-type="IntEnum"/>
     </object-type>
-    <object-type name="QCPFillBetween" parent-management="yes"/>
+    <object-type name="QCPFillBetween" parent-management="yes">
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
+    </object-type>
     <object-type name="QCPPlottableInterface1D" force-abstract="yes">
         <modify-function signature="selectTestRect(const QRectF&amp;, bool)const" remove="all"/>
+    </object-type>
+    <!-- QCPGraphPlottable1D is the binding-side subclass of QCPPlottable1D<QCPGraphData> (glue-plottables.h):
+         the datum is a key/value pair. Shiboken 6.12 refuses add-functions under a typedef-type, so this
+         subclass gives the Python constructors and accessors a class to attach to. -->
+    <object-type name="QCPGraphPlottable1D" parent-management="yes" force-abstract="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <inject-code class="native" position="beginning" file="glue-plottables-impl.h"/>
+        <modify-function signature="setDataFromPython(PyObject*,PyObject*)" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <add-function signature="QCPGraphPlottable1D(PyObject@keys@, PyObject@values@)">
+            <inject-code class="target" position="beginning">
+                cptr = new %TYPE;
+                if (!cptr-&gt;setDataFromPython(%1, %2)) {
+                    delete cptr;
+                    cptr = nullptr;
+                    return -1;
+                }
+            </inject-code>
+        </add-function>
     </object-type>
 
     <!-- Part returns: raw pointers and lists convert through their part type's converter (installed by
@@ -2540,6 +2579,8 @@
     <object-type name="QCPErrorBars" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="paintLegendIcon(QCPPainter*,const QRectF&amp;)const" remove="all"/>
         <!-- add&lt;QCPErrorBars&gt; (attachTo) is defined in construct.h, which the wrapper does not reach through qcustomplot.h. -->
         <inject-code class="native" position="beginning">#include &lt;construct.h&gt;</inject-code>
@@ -2592,8 +2633,8 @@
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
         </add-function>
         <modify-function signature="selectTestRect(const QRectF&amp;,bool)const" remove="all"/>
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
-        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="recordSegments(QCPDrawContext&amp;,const QList&lt;QCPDataRange&gt;&amp;,bool)const" remove="all"/>
         <modify-function signature="recordBar(QCPDrawContext&amp;,double,double,const QPen&amp;,const QBrush&amp;)const" remove="all"/>
         <!-- A group handed to the bars with no plot parent is kept alive while installed: setBarsGroup stores it under
@@ -2604,8 +2645,8 @@
     </object-type>
     <object-type name="QCPHistogram" parent-management="yes">
         <enum-type name="Style" python-type="IntEnum"/>
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
-        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="recordRects(QCPDrawContext&amp;,int,const QPen&amp;,const QBrush&amp;)const" remove="all"/>
         <modify-function signature="recordBars(QCPDrawContext&amp;,int,const ColumnLook&amp;)const" remove="all"/>
         <modify-function signature="recordStep(QCPDrawContext&amp;,int,const ColumnLook&amp;)const" remove="all"/>
@@ -2668,8 +2709,8 @@
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
         </add-function>
         <modify-function signature="selectTestRect(const QRectF&amp;,bool)const" remove="all"/>
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
-        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="recordSegment(QCPDrawContext&amp;,const QCPDataRange&amp;,bool)const" remove="all"/>
     </object-type>
     <object-type name="QCPCurve" parent-management="yes">
@@ -2680,8 +2721,8 @@
         <add-function signature="dataCount()const" return-type="int">
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
         </add-function>
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
-        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="recordFill(QCPDrawContext&amp;)const" remove="all"/>
         <modify-function signature="recordSegments(QCPDrawContext&amp;,const QList&lt;QCPDataRange&gt;&amp;,bool,bool)const" remove="all"/>
         <modify-function signature="recordLine(QCPDrawContext&amp;,const QCPDataRange&amp;,const QPen&amp;,bool)const" remove="all"/>
@@ -2696,8 +2737,8 @@
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
         </add-function>
         <modify-function signature="selectTestRect(const QRectF&amp;,bool)const" remove="all"/>
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
-        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="paintLegendIcon(QCPPainter*,const QRectF&amp;)const" remove="all"/>
         <modify-function signature="recordSegment(QCPDrawContext&amp;,const QCPDataRange&amp;,bool)const" remove="all"/>
         <enum-type name="ChartStyle" python-type="IntEnum"/>
@@ -2759,8 +2800,8 @@
     <object-type name="QCPHistogram2D" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
-        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="setDataSource(std::shared_ptr&lt;QCPDataSource&gt;)" remove="all"/>
         <modify-function signature="setDataSource(std::unique_ptr&lt;QCPDataSource&gt;)" remove="all"/>
         <modify-function signature="dataSource()const" remove="all"/>
@@ -2869,8 +2910,8 @@
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
         </add-function>
         <modify-function signature="selectTestRect(const QRectF&amp;,bool)const" remove="all"/>
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
-        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
     <!-- The polar area's grid: the area makes it, grid() hands it out. -->
     <object-type name="QCPPolarGrid" parent-management="yes">
@@ -3036,8 +3077,8 @@
         <modify-function signature="cursorAt(const QPointF&amp;)const" remove="all"/>
         <modify-function signature="setSnapTimes(std::vector&lt;double&gt;)" remove="all"/>
         <modify-function signature="snapTimes()const" remove="all"/>
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
-        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="appendLaneBackdrops(QCPDrawContext&amp;)const" remove="all"/>
         <modify-function signature="selectTestRect(const QRectF&amp;,bool)const" remove="all"/>
         <add-function signature="setData(PyObject@start@, PyObject@stop@, PyObject@lane@ = nullptr, PyObject@category@ = nullptr, PyObject@ids@ = nullptr, PyObject@labels@ = nullptr)" return-type="void">
@@ -3351,8 +3392,8 @@
         <modify-function signature="selectTestRect(QRectF, bool)const" remove="all"/>
         <modify-function signature="drawComponentLegendIcon(QCPPainter*, int, QLineF)const" remove="all"/>
         <modify-function signature="drawEmptyLegendIcon(QCPPainter*, QLineF)const" remove="all"/>
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
-        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="drawInDataSpace(QCPDrawContext&amp;)const" remove="all"/>
         <modify-function signature="recordSelectionDecoration(QCPDrawContext&amp;)const" remove="all"/>
     </object-type>

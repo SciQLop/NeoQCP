@@ -36,20 +36,6 @@ inline bool drawFinite(double value)
     return std::isfinite(value);
 }
 
-inline bool drawPositionFinite(const QCP::Position& position)
-{
-    return std::visit([](const auto& point) {
-        using T = std::decay_t<decltype(point)>;
-        if constexpr (std::is_same_v<T, QCP::DataOffset>)
-            return drawFinite(point.at.x) && drawFinite(point.at.y)
-                && drawFinite(point.offset.dx) && drawFinite(point.offset.dy);
-        else if constexpr (std::is_same_v<T, QCP::AnchorOffset>)
-            return drawFinite(point.offset.dx) && drawFinite(point.offset.dy);
-        else
-            return drawFinite(point.x) && drawFinite(point.y);
-    }, position);
-}
-
 inline bool drawPosition(PyObject *object, const char *name, QCP::Position& position)
 {
     if (!positionFromPython(object, position)) {

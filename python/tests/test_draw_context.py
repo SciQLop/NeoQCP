@@ -325,7 +325,7 @@ def test_wrong_arguments_raise_and_recording_stays_usable(qapp, tmp_path):
 
 
 
-def test_a_kept_theme_is_invalidated_when_replaced_and_when_plot_dies(qapp):
+def test_replacing_a_theme_leaves_the_old_wrapper_usable_and_deleting_the_plot_invalidates_it(qapp):
     themes = []
 
     def draw(context):
@@ -333,15 +333,26 @@ def test_a_kept_theme_is_invalidated_when_replaced_and_when_plot_dies(qapp):
         context.rect(QRectF(1.0, 1.0, 2.0, 2.0), _pen(RED), _brush(RED))
 
     plot, rect = _shown_plot()
-    plot.setTheme(NeoQCP.QCPTheme())
+    first = NeoQCP.QCPTheme()
+    plot.setTheme(first)
     item = DrawItem(draw)
     assert plot.add(item) is item
     plot.replot()
-    theme = themes[-1]
-    assert isinstance(theme.background(), QColor)
-    plot.setTheme(NeoQCP.QCPTheme.dark(plot))
+    kept = themes[-1]
+    assert isinstance(kept.background(), QColor)
+
+    second = NeoQCP.QCPTheme.dark(plot)
+    plot.setTheme(second)
+    assert isinstance(kept.background(), QColor)
+
+    t1 = plot.theme()
+    assert plot.setTheme(first) is None
+    assert isinstance(t1.background(), QColor)
+    assert plot.setTheme(t1) is None
+    assert plot.theme() is t1
+    shiboken6.delete(plot)
     with pytest.raises(RuntimeError):
-        theme.background()
+        t1.background()
 
     themes = []
     plot, rect, item, image = _draw_and_image(draw)

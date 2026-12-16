@@ -10,6 +10,8 @@
 
 // The data glue (glue-data.h): column reads, sources, positions and keyword arguments; after qcustomplot.h, which they use.
 #include "glue-data.h"
+// The binding-side QCPGraphPlottable1D subclass (add-functions cannot attach to a typedef-type).
+#include "glue-plottables.h"
 #include "glue-draw.h"
 
 // The axis glue (glue-axes.h): tickers shared with Python and the callables of a linked axis.
