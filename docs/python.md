@@ -125,8 +125,11 @@ cmap.data().setCell(10, 20, 0.5)
 Subclass `QCPItem` or `QCPPlottable` and override `draw(self, context)` to draw with the `QCPDrawContext` your C++
 override would use. An item can also override `drawLegendIcon(self, context)` and the mouse handlers
 (`mousePressEvent`, `mouseMoveEvent`, ...), which receive the event. `plot.add(obj)` adopts an object made in Python
-with no plot or parent yet; `plot.removeItem(obj)` and `plot.removePlottable(obj)` hand it back to the plot's deferred
-delete, after which using the wrapper raises `RuntimeError`. The same is true when the plot is deleted.
+with no plot or parent yet and returns it, so `ball = plot.add(Ball(...))` works; `plot.removeItem(obj)` and
+`plot.removePlottable(obj)` hand it back to the plot's deferred delete, after which using the wrapper raises
+`RuntimeError`. The same is true when the plot is deleted. `plot.add` puts items in the plot's first axis rect and
+plottables on its default axes; to place them elsewhere, use their own setters (`setAxes` and the position
+axis-rect setters).
 
 The context passed to `draw()` and the event passed to a mouse handler live only during that call. Keeping one and
 using it later raises `RuntimeError`. Keys come from the plot's signals (`plot.keyPress`, `plot.keyRelease`), connected

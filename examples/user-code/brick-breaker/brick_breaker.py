@@ -89,7 +89,7 @@ class Paddle(QCPItem):
         event.accept()
 
     def mouseMoveEvent(self, event):
-        self._centre = min(max(event.data().x(), 7.0), 93.0)
+        self._centre = min(max(event.data().x, 7.0), 93.0)
         self.update()
 
 
