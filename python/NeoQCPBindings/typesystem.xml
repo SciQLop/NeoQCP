@@ -1263,24 +1263,55 @@
              event handlers: one it keeps raises RuntimeError later instead of reading a freed event. -->
         <modify-function signature="selectEvent(QMouseEvent*,bool,const QVariant&amp;,bool*)">
             <modify-argument index="1" invalidate-after-use="yes"/>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="mousePressEvent(QMouseEvent*,const QVariant&amp;)">
             <modify-argument index="1" invalidate-after-use="yes"/>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="mouseMoveEvent(QMouseEvent*,const QPointF&amp;)">
             <modify-argument index="1" invalidate-after-use="yes"/>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="mouseReleaseEvent(QMouseEvent*,const QPointF&amp;)">
             <modify-argument index="1" invalidate-after-use="yes"/>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="mouseDoubleClickEvent(QMouseEvent*,const QVariant&amp;)">
             <modify-argument index="1" invalidate-after-use="yes"/>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="wheelEvent(QWheelEvent*)">
             <modify-argument index="1" invalidate-after-use="yes"/>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="parentPlotInitialized(QCustomPlot*)">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="leaveThePlot()">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="decorationLeft(QCPLayerable*)">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="deselectEvent(bool*)">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="clipRect()const">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="selectionCategory()const">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="mayBeSelected()const">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="update()">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
@@ -1521,6 +1552,72 @@
             <modify-argument index="1" invalidate-after-use="yes"/>
             <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
+        <modify-function signature="isAPlotPart()const">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="cycleSlots()const">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="setPen(const QPen&amp;)">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="setBrush(const QBrush&amp;)">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="stallPixelOffset()const">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="canProduceContent()const">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="getKeyRange(bool&amp;,QCP::SignDomain)const">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="getValueRange(bool&amp;,QCP::SignDomain,const QCPRange&amp;)const">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="stickyValues(QCPDrawnSide)const">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="hasPendingData()const">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="commitPendingData()">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="retireParts()">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="doAddToLegend(QCPLegend*)">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="doRemoveFromLegend(QCPLegend*)const">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="doInterface1D()">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="systemDidChange()">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="didLeavePlot()">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="cycleJoined()">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="cycleColorsChanged()">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="assignSelection(const QCPDataSelection&amp;)">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="pipelineBusy()const">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="emitSelectionChanged()">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
         <modify-function signature="drawDecoration(QCPPainter*,QCPDataSelection)" remove="all"/>
     </object-type>
     <!-- QCPColorMapped/QCPLine keep the inherited draw override from QCPPlottable: both
@@ -1583,6 +1680,18 @@
         </modify-function>
         <modify-function signature="mouseDoubleClickEvent(QCPMouseEvent*)">
             <modify-argument index="1" invalidate-after-use="yes"/>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="isAPlotPart()const">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="dependencyRevision()const">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="didLeavePlot()">
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="positionMoved(const QCPItemPosition*,QPointF)">
             <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="drawnDataRange()const" remove="all"/>

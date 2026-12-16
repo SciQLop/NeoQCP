@@ -401,3 +401,27 @@ def test_a_line_or_colour_mapped_subclass_reports_a_missing_or_raising_draw(qapp
         assert len(reports) == 1
         assert isinstance(reports[0], error_type)
         assert plot.plottableCount() == 1
+
+
+def test_a_raising_get_key_range_reports_once_and_does_not_leak_to_draw(qapp):
+    draws = []
+
+    class RaisingRange(NeoQCP.QCPPlottable):
+        def draw(self, context):
+            draws.append(1)
+
+        def getKeyRange(self, foundRange, inSignDomain):
+            raise ValueError("getKeyRange boom")
+
+    plot = NeoQCP.QCustomPlot()
+    plottable = RaisingRange()
+    assert plot.add(plottable) is plottable
+    with _unraisable_reports() as reports:
+        plot.rescaleAxes()
+    assert len(reports) == 1
+    assert isinstance(reports[0], ValueError)
+    assert "getKeyRange" in str(reports[0])
+    with _unraisable_reports() as draw_reports:
+        plot.replot()
+    assert draw_reports == []
+    assert draws
