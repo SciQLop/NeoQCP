@@ -2,8 +2,10 @@ import atexit
 import contextlib
 import importlib.util
 import sys
+import threading
 import warnings
 
+import PySide6.QtCore
 import PySide6.QtGui
 import PySide6.QtWidgets
 import PySide6.QtPrintSupport
@@ -38,6 +40,44 @@ class MisuseWarning(UserWarning):
     """A call the library refused: a wrong argument, a wrong state or a call from the wrong thread. The
     message names the call. Under a warnings filter that makes it an error, the report goes to
     sys.unraisablehook instead, and the call is still refused."""
+
+
+_application = None
+
+
+def _start_ipython_qt_loop():
+    """IPython creates and owns the application when it starts its Qt loop (the one `%gui qt` starts), so the
+    loop goes first. IPython is never imported here: a script that did not load it is not running under it.
+    stacklevel 3 names the user's QCustomPlot() line: the constructor wrapper adds no Python frame."""
+    ipython = sys.modules.get("IPython")
+    shell = ipython.get_ipython() if ipython is not None else None
+    if shell is None:
+        return
+    loop = getattr(shell, "active_eventloop", None)
+    if loop is None:
+        try:
+            shell.enable_gui("qt")
+        except Exception as error:
+            warnings.warn(f"NeoQCP could not start IPython's Qt loop ({error}): plot windows will not respond",
+                          RuntimeWarning, stacklevel=3)
+    elif loop != "qt":
+        warnings.warn(f"IPython runs the {loop!r} GUI loop: plot windows will not respond until %gui qt",
+                      RuntimeWarning, stacklevel=3)
+
+
+def _ensure_application():
+    """Called by the QCustomPlot constructor when no QApplication exists, where Qt would abort the interpreter.
+    The application is kept here so Python does not destroy it."""
+    global _application
+    if threading.current_thread() is not threading.main_thread():
+        raise RuntimeError("the first QCustomPlot must be made on the main thread: no QApplication exists yet")
+    _start_ipython_qt_loop()
+    existing = PySide6.QtCore.QCoreApplication.instance()
+    if isinstance(existing, PySide6.QtWidgets.QApplication):
+        return
+    if existing is not None:
+        raise RuntimeError("QCustomPlot needs a QApplication, but a QCoreApplication exists")
+    _application = PySide6.QtWidgets.QApplication(sys.argv[:1] or ["python"])
 
 
 def _load_bindings_as_top_level():

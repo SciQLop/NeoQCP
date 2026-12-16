@@ -1445,6 +1445,21 @@
         <enum-type name="RefreshPriority" python-type="IntEnum"/>
         <enum-type name="LayerInsertMode" python-type="IntEnum"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <!-- With no QApplication, Qt aborts the interpreter in the QWidget constructor. NeoQCP._ensure_application
+             creates one (after IPython's Qt loop when IPython runs) or raises. The code runs inside tp_init, so
+             returning -1 with the error set makes __init__ raise it before the C++ constructor runs. -->
+        <modify-function signature="QCustomPlot(QWidget*)">
+            <inject-code class="target" position="beginning">
+                if (const QCoreApplication* app = QCoreApplication::instance(); app == nullptr || !app->inherits("QApplication")) {
+                    Shiboken::AutoDecRef package(PyImport_ImportModule("NeoQCP"));
+                    if (package.isNull())
+                        return -1;
+                    Shiboken::AutoDecRef done(PyObject_CallMethod(package.object(), "_ensure_application", nullptr));
+                    if (done.isNull())
+                        return -1;
+                }
+            </inject-code>
+        </modify-function>
         <!-- connectNotify tells the plot that a slot may keep an input event: Python cannot override it here. -->
         <modify-function signature="connectNotify(const QMetaMethod&amp;)" access="final"/>
         <!-- A Python override gets a wrapper of the input event that dies after it, as PySide does for QWidget's
