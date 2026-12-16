@@ -963,14 +963,56 @@
     <enum-type name="QCPDrawnSide" python-type="IntEnum"/>
     <enum-type name="TransformKind" python-type="IntEnum"/>
 
-    <!-- Opaque drawing types, declared as primitives mapped to a raw PyObject (the SciQLop
-         idiom). They exist so that the pure virtuals using them are translatable and
-         re-enter the code model; only then do the remove="all" entries below match and
-         shiboken emits a stub implementation in the wrapper, keeping the wrapper concrete
-         so the generated constructor compiles. Each member that takes or holds one is removed
-         (python/tests/test_opaque_types.py lists them), so no PyObject-cast conversion is generated. -->
-    <primitive-type name="QCPDrawContext" target-lang-api-name="PyObject"/>
+    <!-- QCPPainter stays an opaque primitive mapped to a raw PyObject (the SciQLop idiom). Members that take
+         one are removed (python/tests/test_opaque_types.py lists them), so no PyObject-cast conversion is
+         generated. QCPDrawContext is an object type: a Python item's draw() receives the recording context.
+         Only rect(QRectF, pen, brush) is bound in step 4; the rest waits for the context task. -->
     <primitive-type name="QCPPainter" target-lang-api-name="PyObject"/>
+    <object-type name="QCPDrawContext" copyable="no">
+        <modify-function signature="rect(const QRectF&amp;,const QPen&amp;,const QBrush&amp;)">
+            <modify-argument index="3"><replace-default-expression with="QBrush()"/></modify-argument>
+        </modify-function>
+        <modify-function signature="transform()const" remove="all"/>
+        <modify-function signature="noteTransformDependency()const" remove="all"/>
+        <modify-function signature="clip()const" remove="all"/>
+        <modify-function signature="theme()const" remove="all"/>
+        <modify-function signature="keyWindow()const" remove="all"/>
+        <modify-function signature="exporting()const" remove="all"/>
+        <modify-function signature="setDataIndex(int)" remove="all"/>
+        <modify-function signature="setPart(int)" remove="all"/>
+        <modify-function signature="polyline(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,const QPen&amp;)" remove="all"/>
+        <modify-function signature="polyline(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,std::shared_ptr&lt;const std::vector&lt;QRgb&gt;&gt;,const QPen&amp;)" remove="all"/>
+        <modify-function signature="polyline(std::span&lt;const QCP::Position&gt;,const QPen&amp;)" remove="all"/>
+        <modify-function signature="polygon(std::span&lt;const QCP::Position&gt;,const QPen&amp;,const QBrush&amp;)" remove="all"/>
+        <modify-function signature="polygon(const QPolygonF&amp;,const QPen&amp;,const QBrush&amp;)" remove="all"/>
+        <modify-function signature="polygon(std::initializer_list&lt;QCP::Position&gt;,const QPen&amp;,const QBrush&amp;)" remove="all"/>
+        <modify-function signature="line(QCP::Position,QCP::Position,const QPen&amp;)" remove="all"/>
+        <modify-function signature="circle(QCP::Position,double,const QPen&amp;,const QBrush&amp;)" remove="all"/>
+        <modify-function signature="circle(QCP::Position,QCP::PixelLength,const QPen&amp;,const QBrush&amp;)" remove="all"/>
+        <modify-function signature="fillBetween(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,const QBrush&amp;)" remove="all"/>
+        <modify-function signature="rect(QCP::Position,QCP::Position,const QPen&amp;,const QBrush&amp;)" remove="all"/>
+        <modify-function signature="roundedRect(QCP::Position,QCP::Position,QCP::PixelLength,const QPen&amp;,const QBrush&amp;)" remove="all"/>
+        <modify-function signature="ellipse(QCP::Position,QCP::Position,const QPen&amp;,const QBrush&amp;)" remove="all"/>
+        <modify-function signature="markers(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,const QCPScatterStyle&amp;)" remove="all"/>
+        <modify-function signature="markers(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,std::shared_ptr&lt;const std::vector&lt;QRgb&gt;&gt;,const QCPScatterStyle&amp;)" remove="all"/>
+        <modify-function signature="errorBars(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,const QPen&amp;)" remove="all"/>
+        <modify-function signature="errorBars(std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,std::shared_ptr&lt;const std::vector&lt;QPointF&gt;&gt;,bool,double,double,const QPen&amp;,bool)" remove="all"/>
+        <modify-function signature="text(QCP::Position,const QString&amp;,const QCPTextStyle&amp;)" remove="all"/>
+        <modify-function signature="text(QCP::Position,const QString&amp;,const QCPTextStyle&amp;,const QSize&amp;)" remove="all"/>
+        <modify-function signature="text(QCP::Position,QCP::Position,const QString&amp;,const QCPTextStyle&amp;)" remove="all"/>
+        <modify-function signature="recordEveryFrame()" remove="all"/>
+        <modify-function signature="path(QCP::Position,const QPainterPath&amp;,const QPen&amp;,const QBrush&amp;)" remove="all"/>
+        <modify-function signature="image(QCP::Position,QCP::Position,const QImage&amp;,const QRectF&amp;,bool)" remove="all"/>
+        <modify-function signature="painter(std::function&lt;void(QCPPainter&amp;,const QCPTransform&amp;)&gt;)" remove="all"/>
+        <modify-function signature="drawList()const" remove="all"/>
+        <modify-function signature="takeDrawList()" remove="all"/>
+        <modify-function signature="frame()const" remove="all"/>
+    </object-type>
+
+    <!-- QCPMouseEvent: what a Python item's mouse handlers receive. Built by QCPItem only, invalid after the call. -->
+    <object-type name="QCPMouseEvent" copyable="no">
+        <modify-function signature="QCPMouseEvent(const QCPItem*,const QMouseEvent*,QCP::Pixels,QCP::Pixels,int,const QVariant&amp;)" remove="all"/>
+    </object-type>
 
     <!-- QCPDataRange and QCPDataSelection: a plottable's selected index ranges. Their constructors and
          methods are parsed from selection.h. -->
@@ -1358,8 +1400,8 @@
         </add-function>
     </object-type>
     <!-- The item bases: abstract, so only the concrete items are made (the plot's add* creators). Their shared methods
-         and isinstance work through them. draw takes the opaque recording context, so it is removed; the
-         handle-taking accessors are replaced by object-returning ones. A Python draw() override is step 4. -->
+         and isinstance work through them. A Python subclass overrides draw() and the four QCPMouseEvent mouse
+         handlers; the QMouseEvent forms stay final in C++. draw/drawLegendIcon contexts are invalid after the call. -->
     <object-type name="QCPItemAnchor" copyable="no" force-abstract="yes">
         <modify-function signature="QCPItemAnchor(QCPItem*,const QString&amp;,std::function&lt;QCP::Position()&gt;)" remove="all"/>
     </object-type>
@@ -1369,9 +1411,78 @@
     </object-type>
     <object-type name="QCPItem" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
-        <modify-function signature="QCPItem()" remove="all"/>
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
-        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+            <inject-code class="native" position="beginning">
+                struct OverrideErrorReporter {
+                    ~OverrideErrorReporter()
+                    {
+                        if (Shiboken::Errors::occurred() != nullptr)
+                            PyErr_WriteUnraisable(nullptr);
+                    }
+                } overrideErrorReporter;
+            </inject-code>
+        </modify-function>
+        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+            <inject-code class="native" position="beginning">
+                struct OverrideErrorReporter {
+                    ~OverrideErrorReporter()
+                    {
+                        if (Shiboken::Errors::occurred() != nullptr)
+                            PyErr_WriteUnraisable(nullptr);
+                    }
+                } overrideErrorReporter;
+            </inject-code>
+        </modify-function>
+        <modify-function signature="mousePressEvent(QCPMouseEvent*)">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+            <inject-code class="native" position="beginning">
+                struct OverrideErrorReporter {
+                    ~OverrideErrorReporter()
+                    {
+                        if (Shiboken::Errors::occurred() != nullptr)
+                            PyErr_WriteUnraisable(nullptr);
+                    }
+                } overrideErrorReporter;
+            </inject-code>
+        </modify-function>
+        <modify-function signature="mouseMoveEvent(QCPMouseEvent*)">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+            <inject-code class="native" position="beginning">
+                struct OverrideErrorReporter {
+                    ~OverrideErrorReporter()
+                    {
+                        if (Shiboken::Errors::occurred() != nullptr)
+                            PyErr_WriteUnraisable(nullptr);
+                    }
+                } overrideErrorReporter;
+            </inject-code>
+        </modify-function>
+        <modify-function signature="mouseReleaseEvent(QCPMouseEvent*)">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+            <inject-code class="native" position="beginning">
+                struct OverrideErrorReporter {
+                    ~OverrideErrorReporter()
+                    {
+                        if (Shiboken::Errors::occurred() != nullptr)
+                            PyErr_WriteUnraisable(nullptr);
+                    }
+                } overrideErrorReporter;
+            </inject-code>
+        </modify-function>
+        <modify-function signature="mouseDoubleClickEvent(QCPMouseEvent*)">
+            <modify-argument index="1" invalidate-after-use="yes"/>
+            <inject-code class="native" position="beginning">
+                struct OverrideErrorReporter {
+                    ~OverrideErrorReporter()
+                    {
+                        if (Shiboken::Errors::occurred() != nullptr)
+                            PyErr_WriteUnraisable(nullptr);
+                    }
+                } overrideErrorReporter;
+            </inject-code>
+        </modify-function>
         <modify-function signature="drawnDataRange()const" remove="all"/>
         <modify-function signature="hitTest(QCP::Pixels,QVariant*)const" remove="all"/>
         <modify-function signature="indexExtent()const" remove="all"/>
@@ -1404,7 +1515,7 @@
             </inject-code>
         </add-function>
         <modify-function signature="glyphSize(const QCPTextStyle&amp;)const" remove="all"/>
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
     <object-type name="QCPItemAnnotation" parent-management="yes">
         <modify-function signature="setTextStyle(const QCPTextStyle&amp;)" remove="all"/>
@@ -1412,7 +1523,7 @@
             <inject-code class="target" position="beginning">%CPPSELF->setTextStyle(%1);</inject-code>
         </add-function>
         <modify-function signature="glyphSize(const QCPTextStyle&amp;)const" remove="all"/>
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="recordConnector(QCPDrawContext&amp;,const QTransform&amp;,const QPainterPath&amp;,const QRectF&amp;,double,const QPen&amp;)const" remove="all"/>
     </object-type>
     <!-- The colour bar: QCPAxisRect.colorScale() hands it out. -->
@@ -1651,6 +1762,15 @@
             <inject-code class="target" position="beginning">
                 QCPPlottable* result = %CPPSELF->plottable(%1).get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPPlottable_IDX]), result, self);
+            </inject-code>
+        </add-function>
+        <!-- add(std::unique_ptr<T>) for a Python-made item or plottable: glue.h checks Python still owns it
+             before taking ownership. -->
+        <add-function signature="add(PyObject@object@)" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = addPythonObject(%CPPSELF, %1);
+                if (!%PYARG_0)
+                    return nullptr;
             </inject-code>
         </add-function>
         <!-- removeItem(const QCPHandle&lt;QCPItem&gt;&amp;) takes a handle that is not bound: the Python overload takes the item itself. -->
@@ -2489,46 +2609,46 @@
         <enum-type name="WidthType" python-type="IntEnum"/>
     </object-type>
     <object-type name="QCPItemTracer" parent-management="yes">
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <enum-type name="TracerStyle" python-type="IntEnum"/>
     </object-type>
     <object-type name="QCPItemStraightLine" parent-management="yes">
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
     <object-type name="QCPItemSpan" parent-management="yes">
         <enum-type name="HitPart" python-type="IntEnum"/>
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
     <object-type name="QCPItemRect" parent-management="yes">
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
     <object-type name="QCPItemLine" parent-management="yes">
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
     <!-- The item kinds the plot creates with addLine() and friends: their drawing takes the opaque draw context, so draw
          is removed, as for the items above. -->
     <object-type name="QCPItemCurve" parent-management="yes">
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
     <object-type name="QCPItemBracket" parent-management="yes">
         <enum-type name="BracketStyle" python-type="IntEnum"/>
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
     <object-type name="QCPItemPixmap" parent-management="yes">
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
     <object-type name="QCPItemRichText" parent-management="yes">
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="hitTest(QCP::Pixels,QVariant*)const" remove="all"/>
         <modify-function signature="drawHtml(QCPPainter&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPItemRSpan" parent-management="yes">
         <enum-type name="HitPart" python-type="IntEnum"/>
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="hitTest(QCP::Pixels,QVariant*)const" remove="all"/>
     </object-type>
     <object-type name="QCPItemZoomIndicator" parent-management="yes">
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="inset()const" remove="all"/>
         <modify-function signature="setInset(QCPHandle&lt;QCPAxisRect&gt;)" remove="all"/>
         <modify-function signature="setInsetRaw(QCPAxisRect*)" remove="all"/>
@@ -2891,7 +3011,7 @@
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
     </object-type>
     <object-type name="QCPItemEllipse" parent-management="yes">
-        <modify-function signature="draw(QCPDrawContext&amp;)const" remove="all"/>
+        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
 
     <!-- The legend of a plot: rows for its plottables, shown or hidden. -->
