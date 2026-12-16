@@ -133,8 +133,11 @@ axis-rect setters).
 
 The context passed to `draw()` and the event passed to a mouse handler live only during that call. Keeping one and
 using it later raises `RuntimeError`. Keys come from the plot's signals (`plot.keyPress`, `plot.keyRelease`), connected
-as in C++, not from an overridden event. An exception raised in `draw()` is reported through `sys.unraisablehook`,
-like any other callback C++ makes into Python, and the other items and plottables still paint.
+as in C++, not from an overridden event. An exception raised in `draw()` is reported through `sys.unraisablehook`
+when the paint is driven from Python (`replot()`, `toPixmap()`, `savePng()`, a `QTest` click), like any other callback
+C++ makes into Python. During a blocking call such as `app.exec()` or `QEventLoop.exec()` Shiboken has no Python
+context, so the error goes to `sys.excepthook` (and stderr) instead, and `sys.unraisablehook` does not fire. Either
+way the other items and plottables still paint.
 
 `QCPGraphPlottable1D` stores key/value data in the C++ `QCPPlottable1D<QCPGraphData>`. Its constructors take no
 arguments or `(keys, values)`: both are 1-D numeric sequences or arrays, one value per key. It has `dataCount()`,

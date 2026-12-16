@@ -9,7 +9,8 @@ import weakref
 
 import pytest
 import shiboken6
-from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, QRectF, Qt
+from PySide6.QtCore import (QCoreApplication, QEvent, QEventLoop, QPoint, QPointF, QRectF, Qt,
+                            QTimer)
 from PySide6.QtGui import QBrush, QColor, QPen
 from PySide6.QtTest import QTest
 
@@ -304,6 +305,33 @@ def test_a_raising_draw_is_unraisable_and_other_items_still_paint(qapp):
     plot.replot()
     assert bad.calls > calls
     assert _is_red(_image(plot), _pixel(rect, 7.0, 0.0))
+
+
+def test_a_raising_draw_under_a_blocking_event_loop_goes_through_excepthook(qapp):
+    plot = NeoQCP.QCustomPlot()
+    plot.resize(400, 300)
+    plot.show()
+    QTest.qWaitForWindowExposed(plot)
+    item = RaisingItem(x=7.0)
+    item.raise_now = True
+    assert plot.add(item) is item
+
+    exceptions = []
+    previous_excepthook = sys.excepthook
+    sys.excepthook = lambda exc_type, exc, traceback: exceptions.append(exc)
+    try:
+        loop = QEventLoop()
+        QTimer.singleShot(0, plot.replot)
+        QTimer.singleShot(50, loop.quit)
+        with _unraisable_reports() as unraisable:
+            loop.exec()
+    finally:
+        sys.excepthook = previous_excepthook
+
+    assert len(exceptions) == 1
+    assert isinstance(exceptions[0], ValueError)
+    assert unraisable == []
+    assert item.calls >= 1
 
 
 def test_update_inside_draw_is_misuse_and_draw_runs_again_after_update(qapp):
