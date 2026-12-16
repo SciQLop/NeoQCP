@@ -184,6 +184,18 @@ class MouseItem(BarItem):
         self._record("double", event)
 
 
+class RaisingMouseItem(MouseItem):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.raise_press = True
+
+    def mousePressEvent(self, event):
+        if self.raise_press:
+            self.raise_press = False
+            raise ValueError("mouse press boom")
+        super().mousePressEvent(event)
+
+
 class KeptEventItem(MouseItem):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -416,6 +428,29 @@ def test_synthetic_press_move_release_reaches_the_item_overrides(qapp):
     release = releases[0]
     assert release["data"] == pytest.approx((6.5, 0.2), abs=0.08)
     assert release["lastData"] == pytest.approx((6.0, 0.5), abs=0.08)
+
+
+def test_a_raising_mouse_handler_is_unraisable_and_the_next_press_reaches_it(qapp):
+    plot, rect = _shown_plot()
+    item = RaisingMouseItem(x=5.0)
+    assert plot.add(item) is item
+    plot.replot()
+    press_pixel = _pixel(rect, 5.0, 0.0)
+    with _unraisable_reports() as reports:
+        QTest.mousePress(plot, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                         press_pixel)
+        QTest.mouseRelease(plot, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                           press_pixel)
+    assert len(reports) == 1
+    assert isinstance(reports[0], ValueError)
+    assert _events(item, "press") == []
+    with _unraisable_reports() as reports:
+        QTest.mousePress(plot, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                         press_pixel)
+        QTest.mouseRelease(plot, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                           press_pixel)
+    assert reports == []
+    assert len(_events(item, "press")) == 1
 
 
 def test_synthetic_double_click_reaches_the_item_override(qapp):
