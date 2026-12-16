@@ -16,12 +16,10 @@ from NeoQCP import (QCP, QCPDataBox, QCPDataRange, QCPDataSelection, QCPGraphDat
 def test_pixel_length_constructs_from_a_number():
     length = QCP.PixelLength(5)
     assert length.px == 5.0
-    assert length.value == 5.0
+    assert not hasattr(length, "value")
     assert length == QCP.PixelLength(5)
     assert length != QCP.PixelLength(6)
     assert QCP.PixelLength().px == 0.0
-    length.value = 7.0
-    assert length.px == 7.0
 
 
 def test_text_style_keywords_and_defaults():
@@ -210,15 +208,84 @@ def test_transform_maps_inverts_and_translates():
     assert delta.x() == pytest.approx(-10.0)
     assert delta.y() == pytest.approx(0.0)
     assert transform.isTranslationOf(transform)[0] is True
-    assert transform.isTranslationOf(QCPTransform.fitted(box, QRectF(100.0, 50.0, 400.0, 100.0)))[0] is False
+    rescaled, rescaled_delta = transform.isTranslationOf(
+        QCPTransform.fitted(box, QRectF(100.0, 50.0, 400.0, 100.0)))
+    assert rescaled is False
+    assert isinstance(rescaled_delta, QPointF)
+    assert rescaled_delta == QPointF(0.0, 0.0)
     assert math.isnan(transform.polarFraction(1.0))
     assert math.isnan(transform.polarValue(0.5))
 
 
-def test_transform_polar_factory(qapp):
+def test_transform_map_refuses_mismatched_lengths():
+    transform = QCPTransform.fitted(_box(), QRectF(100.0, 50.0, 200.0, 100.0))
+    with pytest.raises(ValueError, match="keys and values must have equal length"):
+        transform.map([0.0, 1.0], [0.0])
+    with pytest.raises(ValueError, match="keys and values must have equal length"):
+        transform.map(np.array([0.0]), np.array([0.0, 1.0]))
+
+
+def test_transform_map_of_empty_arrays_has_an_empty_two_column_shape():
+    transform = QCPTransform.fitted(_box(), QRectF(100.0, 50.0, 200.0, 100.0))
+    for keys, values in [([], []), (np.array([], dtype=float), np.array([], dtype=float))]:
+        pixels = transform.map(keys, values)
+        assert isinstance(pixels, np.ndarray)
+        assert pixels.shape == (0, 2)
+
+
+def test_transform_map_keeps_nan_coordinates_nan_without_crashing():
+    transform = QCPTransform.fitted(_box(), QRectF(100.0, 50.0, 200.0, 100.0))
+    pixels = transform.map(np.array([np.nan, 5.0, 5.0]), np.array([5.0, np.nan, 5.0]))
+    assert pixels.shape == (3, 2)
+    assert np.isnan(pixels[0, 0]) and np.isfinite(pixels[0, 1])
+    assert np.isfinite(pixels[1, 0]) and np.isnan(pixels[1, 1])
+    assert np.all(np.isfinite(pixels[2]))
+
+
+def test_transform_map_refuses_two_dimensional_and_non_numeric_inputs():
+    transform = QCPTransform.fitted(_box(), QRectF(100.0, 50.0, 200.0, 100.0))
+    for keys, values in [
+        (np.zeros((2, 2)), np.zeros(2)),
+        (np.zeros(2), np.zeros((2, 2))),
+        (["a", "b"], [1.0, 2.0]),
+        ([1.0, 2.0], [True, False]),
+    ]:
+        with pytest.raises((TypeError, ValueError)):
+            transform.map(keys, values)
+
+
+def test_transform_custom_is_not_bound():
+    assert not hasattr(QCPTransform, "custom")
+
+
+def test_transform_polar_maps_a_point_and_converts_fractions(qapp):
     plot = QCustomPlot()
+    plot.resize(400, 300)
+    plot.plotLayout().clear()
     area = QCPPolarArea(plot)
-    area.angularAxis().setRange(0.0, 360.0)
-    area.radialAxis().setRange(0.0, 10.0)
-    transform = QCPTransform.polar(area.angularAxis(), area.radialAxis())
+    plot.plotLayout().addElement(0, 0, area)
+    angular = area.angularAxis()
+    radial = area.radialAxis()
+    angular.setRange(0.0, 360.0)
+    angular.setAngle(0.0)
+    radial.setRange(0.0, 10.0)
+    plot.replot()
+    transform = QCPTransform.polar(angular, radial)
     assert transform.kind() == QCPTransform.Kind.Polar
+    assert transform.valid()
+    point = QCP.Data(90.0, 4.0)
+    pixel = transform.map(point)
+    assert np.isfinite(pixel.x) and np.isfinite(pixel.y)
+    back = transform.inverse(QPointF(pixel.x, pixel.y))
+    assert back.x == pytest.approx(point.x)
+    assert back.y == pytest.approx(point.y)
+    fraction = transform.polarFraction(point.y)
+    assert fraction == pytest.approx(0.4)
+    assert transform.polarValue(fraction) == pytest.approx(point.y)
+
+
+def _box():
+    box = QCPDataBox()
+    box.keyLower, box.keyUpper = 0.0, 10.0
+    box.valueLower, box.valueUpper = 0.0, 20.0
+    return box

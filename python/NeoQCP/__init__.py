@@ -96,13 +96,6 @@ def _load_bindings_as_top_level():
     return module
 
 
-def _add_pixel_length_value_alias(bindings):
-    """QCP::PixelLength's C++ field is px; the brief's value keyword reads and writes the same."""
-    pixel_length = bindings.QCP.PixelLength
-    pixel_length.value = property(lambda length: length.px,
-                                  lambda length, value: setattr(length, "px", value))
-
-
 def _register_signature_types(bindings):
     """Shiboken prints a constructor keyword made from a Q_PROPERTY with the property's bare C++ type
     ("range:QCPRange"). PySide's signature parser resolves a bare name only when its own init_* function
@@ -129,7 +122,6 @@ def _register_signature_types(bindings):
 with _no_pyside_features_while_importing():
     NeoQCPBindings = _load_bindings_as_top_level()
     from NeoQCPBindings import *
-    _add_pixel_length_value_alias(NeoQCPBindings)
     _register_signature_types(NeoQCPBindings)
     NeoQCPBindings.installPartConverters()
     NeoQCPBindings.installInputEventHandler()

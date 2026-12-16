@@ -5,7 +5,6 @@
 
 #include <qcustomplot.h>
 #include <shiboken.h>
-#include <algorithm>
 #include <array>
 #include <optional>
 #include <variant>
@@ -100,22 +99,32 @@ inline PyObject* positionToPython(const QCP::Position& position)
         position);
 }
 
+// numpy.empty looked up once: numpy keeps the function alive for the process.
+inline PyObject* numpyEmpty()
+{
+    static PyObject* empty = nullptr;
+    if (!empty) {
+        Shiboken::AutoDecRef numpy(PyImport_ImportModule("numpy"));
+        if (numpy.isNull())
+            return nullptr;
+        empty = PyObject_GetAttrString(numpy.object(), "empty");
+    }
+    return empty;
+}
+
 // Pixels as an (n, 2) float64 numpy array, x and y per row.
 inline PyObject* numpyPoints(std::span<const QPointF> points)
 {
-    Shiboken::AutoDecRef numpy(PyImport_ImportModule("numpy"));
-    if (numpy.isNull())
+    PyObject* empty = numpyEmpty();
+    if (!empty)
         return nullptr;
     Shiboken::AutoDecRef shape(Py_BuildValue("(nn)", static_cast<Py_ssize_t>(points.size()), Py_ssize_t{2}));
     if (shape.isNull())
         return nullptr;
-    Shiboken::AutoDecRef empty(PyObject_GetAttrString(numpy.object(), "empty"));
-    if (empty.isNull())
-        return nullptr;
     Shiboken::AutoDecRef args(PyTuple_Pack(1, shape.object()));
     if (args.isNull())
         return nullptr;
-    Shiboken::AutoDecRef result(PyObject_Call(empty.object(), args.object(), nullptr));
+    Shiboken::AutoDecRef result(PyObject_Call(empty, args.object(), nullptr));
     if (result.isNull())
         return nullptr;
     if (points.empty())
@@ -141,8 +150,8 @@ inline PyObject* numpyPoints(std::span<const QPointF> points)
     return result.release();
 }
 
-// A transform's span map through Python: keys and values are 1-D numeric array-likes; the result is an
-// (n, 2) float64 numpy array of pixels, for the shorter input as the C++ spans.
+// A transform's span map through Python: keys and values are 1-D numeric array-likes of equal length;
+// the result is an (n, 2) float64 numpy array of pixels.
 inline PyObject* transformMapToNumpy(const QCPTransform& transform, PyObject* keysObject, PyObject* valuesObject)
 {
     const auto keysColumn = neoqcpColumn(keysObject, "keys");
@@ -151,12 +160,15 @@ inline PyObject* transformMapToNumpy(const QCPTransform& transform, PyObject* ke
     const auto valuesColumn = neoqcpColumn(valuesObject, "values");
     if (!valuesColumn)
         return nullptr;
+    if (sizeOf(*keysColumn) != sizeOf(*valuesColumn)) {
+        PyErr_SetString(PyExc_ValueError, "keys and values must have equal length");
+        return nullptr;
+    }
     const std::vector<double> keys = asDoubles(keysColumn->numbers);
     const std::vector<double> values = asDoubles(valuesColumn->numbers);
-    const std::size_t count = std::min(keys.size(), values.size());
-    std::vector<QPointF> pixels(count);
-    transform.map(std::span<const double>(keys.data(), count), std::span<const double>(values.data(), count),
-                  std::span<QPointF>(pixels.data(), count));
+    std::vector<QPointF> pixels(keys.size());
+    transform.map(std::span<const double>(keys.data(), keys.size()), std::span<const double>(values.data(), values.size()),
+                  std::span<QPointF>(pixels.data(), pixels.size()));
     return numpyPoints(pixels);
 }
 
