@@ -96,14 +96,20 @@ def _load_bindings_as_top_level():
     return module
 
 
+def _add_pixel_length_value_alias(bindings):
+    """QCP::PixelLength's C++ field is px; the brief's value keyword reads and writes the same."""
+    pixel_length = bindings.QCP.PixelLength
+    pixel_length.value = property(lambda length: length.px,
+                                  lambda length, value: setattr(length, "px", value))
+
+
 def _register_signature_types(bindings):
     """Shiboken prints a constructor keyword made from a Q_PROPERTY with the property's bare C++ type
     ("range:QCPRange"). PySide's signature parser resolves a bare name only when its own init_* function
     registered it, so every such name of ours is reported UNRECOGNIZED and the signature loses the type. The
     parser checks its type_map first, so the names go there. type_map is private to PySide (pinned 6.12.0):
     when it moves the registration is skipped with a RuntimeWarning, and test_import.py fails. A name another
-    extension already put in type_map is left alone and named in a warning.
-    QCPDataSelection is an opaque type with no Python class: it prints as object."""
+    extension already put in type_map is left alone and named in a warning."""
     try:
         from shibokensupport.signature.mapping import type_map
     except (ImportError, AttributeError) as error:
@@ -113,7 +119,6 @@ def _register_signature_types(bindings):
         return
     ours = {name: item for name, item in vars(bindings).items() if name.startswith("QCP") and isinstance(item, type)}
     ours["QCP.PixelLength"] = bindings.QCP.PixelLength
-    ours["QCPDataSelection"] = object
     taken = [name for name, item in ours.items() if type_map.get(name, item) is not item]
     if taken:
         warnings.warn(f"NeoQCP left these names alone in PySide's signature type_map, they map to something "
@@ -124,6 +129,7 @@ def _register_signature_types(bindings):
 with _no_pyside_features_while_importing():
     NeoQCPBindings = _load_bindings_as_top_level()
     from NeoQCPBindings import *
+    _add_pixel_length_value_alias(NeoQCPBindings)
     _register_signature_types(NeoQCPBindings)
     NeoQCPBindings.installPartConverters()
     NeoQCPBindings.installInputEventHandler()

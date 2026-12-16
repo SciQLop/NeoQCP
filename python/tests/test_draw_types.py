@@ -1,0 +1,224 @@
+"""The small value types a draw needs: PixelLength, the text style keywords, graph data,
+data ranges and selections, the key window, the data box and the transform."""
+
+import math
+
+import numpy as np
+import pytest
+from PySide6.QtCore import QMarginsF, QPointF, QRectF, Qt
+from PySide6.QtGui import QBrush, QColor, QFont, QPen
+
+import NeoQCP
+from NeoQCP import (QCP, QCPDataBox, QCPDataRange, QCPDataSelection, QCPGraphData, QCPKeyWindow,
+                    QCPPolarArea, QCPRange, QCPScale, QCPTextStyle, QCPTransform, QCustomPlot)
+
+
+def test_pixel_length_constructs_from_a_number():
+    length = QCP.PixelLength(5)
+    assert length.px == 5.0
+    assert length.value == 5.0
+    assert length == QCP.PixelLength(5)
+    assert length != QCP.PixelLength(6)
+    assert QCP.PixelLength().px == 0.0
+    length.value = 7.0
+    assert length.px == 7.0
+
+
+def test_text_style_keywords_and_defaults():
+    font = QFont("serif", 14)
+    color = QColor(10, 20, 30)
+    pen = QPen(QColor(1, 2, 3), 2)
+    brush = QBrush(QColor(4, 5, 6))
+    alignment = Qt.AlignRight | Qt.AlignBottom
+    padding = QMarginsF(1.0, 2.0, 3.0, 4.0)
+    style = QCPTextStyle(font=font, color=color, pen=pen, brush=brush, alignment=alignment,
+                         textFlags=int(Qt.AlignHCenter), rotationDegrees=45.0, padding=padding,
+                         mathText=True)
+    assert style.font == font
+    assert style.color == color
+    assert style.pen == pen
+    assert style.brush == brush
+    assert style.alignment == alignment
+    assert style.textFlags == int(Qt.AlignHCenter)
+    assert style.rotationDegrees == 45.0
+    assert style.padding == padding
+    assert style.mathText is True
+    assert style == QCPTextStyle(font=font, color=color, pen=pen, brush=brush, alignment=alignment,
+                                 textFlags=int(Qt.AlignHCenter), rotationDegrees=45.0,
+                                 padding=padding, mathText=True)
+    assert style != QCPTextStyle()
+
+    plain = QCPTextStyle()
+    assert plain.font == QFont()
+    assert plain.color == QColor()
+    assert plain.pen.style() == Qt.NoPen
+    assert plain.brush.style() == Qt.NoBrush
+    assert plain.alignment == (Qt.AlignLeft | Qt.AlignTop)
+    assert plain.textFlags == int(Qt.AlignLeft)
+    assert plain.rotationDegrees == 0.0
+    assert plain.padding == QMarginsF()
+    assert plain.mathText is False
+    assert plain == QCPTextStyle()
+
+
+def test_text_style_fields_write_as_attributes():
+    style = QCPTextStyle()
+    font = QFont("monospace", 9)
+    color = QColor(30, 40, 50)
+    pen = QPen(Qt.DashLine)
+    brush = QBrush(QColor(60, 70, 80))
+    style.font = font
+    style.color = color
+    style.pen = pen
+    style.brush = brush
+    style.alignment = Qt.AlignLeft | Qt.AlignVCenter
+    style.textFlags = int(Qt.AlignRight)
+    style.rotationDegrees = 12.5
+    style.padding = QMarginsF(5.0, 6.0, 7.0, 8.0)
+    style.mathText = True
+    assert style.font == font
+    assert style.color == color
+    assert style.pen == pen
+    assert style.brush == brush
+    assert style.alignment == (Qt.AlignLeft | Qt.AlignVCenter)
+    assert style.textFlags == int(Qt.AlignRight)
+    assert style.rotationDegrees == 12.5
+    assert style.padding == QMarginsF(5.0, 6.0, 7.0, 8.0)
+    assert style.mathText is True
+
+
+def test_graph_data_holds_key_and_value():
+    point = QCPGraphData(1.5, -2.5)
+    assert point.key == 1.5
+    assert point.value == -2.5
+    empty = QCPGraphData()
+    assert (empty.key, empty.value) == (0.0, 0.0)
+    point.key = 7.0
+    point.value = 8.0
+    assert (point.key, point.value) == (7.0, 8.0)
+
+
+def test_data_range_methods_and_equality():
+    data_range = QCPDataRange(2, 5)
+    assert (data_range.begin(), data_range.end(), data_range.size(), data_range.length()) == (2, 5, 3, 3)
+    assert data_range.isValid() and not data_range.isEmpty()
+    assert data_range == QCPDataRange(2, 5)
+    assert data_range != QCPDataRange(2, 4)
+    data_range.setBegin(1)
+    data_range.setEnd(4)
+    assert (data_range.begin(), data_range.end()) == (1, 4)
+    assert QCPDataRange(3, 3).isEmpty()
+    assert QCPDataRange(1, 4).contains(QCPDataRange(2, 3))
+    assert QCPDataRange(1, 4).intersection(QCPDataRange(3, 6)) == QCPDataRange(3, 4)
+
+
+def test_data_selection_holds_ranges_and_contains_points():
+    empty = QCPDataSelection()
+    assert empty.isEmpty()
+    assert (empty.dataRangeCount(), empty.dataPointCount()) == (0, 0)
+    selection = QCPDataSelection(QCPDataRange(2, 5))
+    assert selection == QCPDataSelection(QCPDataRange(2, 5))
+    assert selection != empty
+    assert selection.contains(2)
+    assert selection.contains(4)
+    assert not selection.contains(5)
+    assert selection.contains(QCPDataSelection(QCPDataRange(2, 4)))
+    selection.addDataRange(QCPDataRange(5, 7))
+    assert selection.dataRangeCount() == 1
+    assert selection.dataPointCount() == 5
+    assert selection.dataRange(0) == QCPDataRange(2, 7)
+    selection.addDataRange(QCPDataRange(9, 10))
+    assert selection.dataRangeCount() == 2
+    assert selection.dataRange(1) == QCPDataRange(9, 10)
+    selection.clear()
+    assert selection.isEmpty()
+
+
+def test_graph_selection_roundtrips_through_set_selection(qapp):
+    graph = QCustomPlot().axisRect().line([0.0, 1.0, 2.0, 3.0], [0.0, 1.0, 0.0, 1.0])
+    graph.setSelection(QCPDataSelection(QCPDataRange(1, 3)))
+    selection = graph.selection()
+    assert isinstance(selection, QCPDataSelection)
+    assert selection.dataRangeCount() == 1
+    assert selection.dataPointCount() == 2
+    assert selection.contains(1)
+    assert selection.contains(2)
+    assert not selection.contains(0)
+    assert not selection.contains(3)
+
+
+def test_graph_component_selection_members(qapp):
+    graph = QCustomPlot().axisRect().line([0.0, 1.0, 2.0, 3.0], [0.0, 1.0, 0.0, 1.0])
+    graph.setSelection(QCPDataSelection(QCPDataRange(1, 3)))
+    assert graph.componentSelection(0) == QCPDataSelection(QCPDataRange(1, 3))
+    graph.setComponentSelection(0, QCPDataSelection(QCPDataRange(0, 1)))
+    assert graph.componentSelection(0) == QCPDataSelection(QCPDataRange(0, 1))
+    assert graph.selectComponentRows([QCPDataSelection(QCPDataRange(1, 2))], False) is True
+    assert graph.componentSelection(0) == QCPDataSelection(QCPDataRange(1, 2))
+
+
+def test_key_window_fields_roundtrip():
+    window = QCPKeyWindow()
+    assert (window.keys.lower, window.keys.upper) == (0.0, 0.0)
+    assert window.pixelsPerKey == 0.0
+    assert window.pixelsPerScale == 0.0
+    window.keys = QCPRange(1.0, 9.0)
+    window.pixelsPerKey = 2.5
+    window.scale = QCPScale.log(10.0)
+    window.pixelsPerScale = 3.5
+    assert (window.keys.lower, window.keys.upper) == (1.0, 9.0)
+    assert window.pixelsPerKey == 2.5
+    assert window.scale == QCPScale.log(10.0)
+    assert window.pixelsPerScale == 3.5
+
+
+def test_transform_maps_inverts_and_translates():
+    box = QCPDataBox()
+    box.keyLower, box.keyUpper = 0.0, 10.0
+    box.valueLower, box.valueUpper = 0.0, 20.0
+    assert (box.keyLower, box.keyUpper, box.valueLower, box.valueUpper) == (0.0, 10.0, 0.0, 20.0)
+    rect = QRectF(100.0, 50.0, 200.0, 100.0)
+    transform = QCPTransform.fitted(box, rect)
+    assert transform.valid()
+    assert transform.kind() == QCPTransform.Kind.Cartesian
+    assert transform.keyIsVertical() is False
+    assert transform == QCPTransform.fitted(box, rect)
+    assert transform != QCPTransform.fitted(box, QRectF(100.0, 50.0, 400.0, 100.0))
+
+    for point in (QCP.Data(0.0, 0.0), QCP.Data(2.5, 15.0), QCP.Data(10.0, 20.0)):
+        pixel = transform.map(point)
+        assert isinstance(pixel, QCP.Pixels)
+        back = transform.inverse(QPointF(pixel.x, pixel.y))
+        assert isinstance(back, QCP.Data)
+        assert back.x == pytest.approx(point.x)
+        assert back.y == pytest.approx(point.y)
+
+    keys = np.array([0.0, 2.5, 10.0])
+    values = np.array([0.0, 15.0, 20.0])
+    pixels = transform.map(keys, values)
+    assert isinstance(pixels, np.ndarray)
+    assert pixels.shape == (3, 2)
+    for index in range(3):
+        pixel = transform.map(QCP.Data(float(keys[index]), float(values[index])))
+        assert pixels[index, 0] == pytest.approx(pixel.x)
+        assert pixels[index, 1] == pytest.approx(pixel.y)
+
+    moved = QCPTransform.fitted(box, QRectF(110.0, 50.0, 200.0, 100.0))
+    translated, delta = transform.isTranslationOf(moved)
+    assert translated is True
+    assert isinstance(delta, QPointF)
+    assert delta.x() == pytest.approx(-10.0)
+    assert delta.y() == pytest.approx(0.0)
+    assert transform.isTranslationOf(transform)[0] is True
+    assert transform.isTranslationOf(QCPTransform.fitted(box, QRectF(100.0, 50.0, 400.0, 100.0)))[0] is False
+    assert math.isnan(transform.polarFraction(1.0))
+    assert math.isnan(transform.polarValue(0.5))
+
+
+def test_transform_polar_factory(qapp):
+    plot = QCustomPlot()
+    area = QCPPolarArea(plot)
+    area.angularAxis().setRange(0.0, 360.0)
+    area.radialAxis().setRange(0.0, 10.0)
+    transform = QCPTransform.polar(area.angularAxis(), area.radialAxis())
+    assert transform.kind() == QCPTransform.Kind.Polar

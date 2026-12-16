@@ -5,9 +5,13 @@
 
 #include <qcustomplot.h>
 #include <shiboken.h>
+#include <algorithm>
 #include <array>
 #include <optional>
 #include <variant>
+#include <vector>
+#include "glue-buffers.h"
+#include "glue-columns.h"
 
 // The C++ type name each position form converts under (its shiboken converter).
 inline const char* positionTypeName(const QCP::Data&) { return "QCP::Data"; }
@@ -94,6 +98,66 @@ inline PyObject* positionToPython(const QCP::Position& position)
             return Shiboken::Conversions::copyToPython(Shiboken::Conversions::getConverter(positionTypeName(form)), &form);
         },
         position);
+}
+
+// Pixels as an (n, 2) float64 numpy array, x and y per row.
+inline PyObject* numpyPoints(std::span<const QPointF> points)
+{
+    Shiboken::AutoDecRef numpy(PyImport_ImportModule("numpy"));
+    if (numpy.isNull())
+        return nullptr;
+    Shiboken::AutoDecRef shape(Py_BuildValue("(nn)", static_cast<Py_ssize_t>(points.size()), Py_ssize_t{2}));
+    if (shape.isNull())
+        return nullptr;
+    Shiboken::AutoDecRef empty(PyObject_GetAttrString(numpy.object(), "empty"));
+    if (empty.isNull())
+        return nullptr;
+    Shiboken::AutoDecRef args(PyTuple_Pack(1, shape.object()));
+    if (args.isNull())
+        return nullptr;
+    Shiboken::AutoDecRef result(PyObject_Call(empty.object(), args.object(), nullptr));
+    if (result.isNull())
+        return nullptr;
+    if (points.empty())
+        return result.release();
+    Py_buffer view {};
+    if (PyObject_GetBuffer(result.object(), &view, PyBUF_WRITABLE | PyBUF_STRIDES | PyBUF_FORMAT) != 0)
+        return nullptr;
+    const bool expected = view.ndim == 2 && view.itemsize == static_cast<Py_ssize_t>(sizeof(double))
+        && formatCodeOf(view) == 'd' && view.shape[0] == static_cast<Py_ssize_t>(points.size())
+        && view.shape[1] == 2 && view.strides[0] == static_cast<Py_ssize_t>(2 * sizeof(double))
+        && view.strides[1] == static_cast<Py_ssize_t>(sizeof(double));
+    if (!expected) {
+        PyBuffer_Release(&view);
+        PyErr_SetString(PyExc_RuntimeError, "numpy.empty gave an array of an unexpected layout");
+        return nullptr;
+    }
+    auto* data = static_cast<double*>(view.buf);
+    for (std::size_t i = 0; i < points.size(); ++i) {
+        data[2 * i] = points[i].x();
+        data[2 * i + 1] = points[i].y();
+    }
+    PyBuffer_Release(&view);
+    return result.release();
+}
+
+// A transform's span map through Python: keys and values are 1-D numeric array-likes; the result is an
+// (n, 2) float64 numpy array of pixels, for the shorter input as the C++ spans.
+inline PyObject* transformMapToNumpy(const QCPTransform& transform, PyObject* keysObject, PyObject* valuesObject)
+{
+    const auto keysColumn = neoqcpColumn(keysObject, "keys");
+    if (!keysColumn)
+        return nullptr;
+    const auto valuesColumn = neoqcpColumn(valuesObject, "values");
+    if (!valuesColumn)
+        return nullptr;
+    const std::vector<double> keys = asDoubles(keysColumn->numbers);
+    const std::vector<double> values = asDoubles(valuesColumn->numbers);
+    const std::size_t count = std::min(keys.size(), values.size());
+    std::vector<QPointF> pixels(count);
+    transform.map(std::span<const double>(keys.data(), count), std::span<const double>(values.data(), count),
+                  std::span<QPointF>(pixels.data(), count));
+    return numpyPoints(pixels);
 }
 
 #endif
