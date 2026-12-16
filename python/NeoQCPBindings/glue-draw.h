@@ -279,20 +279,32 @@ inline std::optional<std::shared_ptr<const std::vector<QRgb>>> drawColors(PyObje
 inline bool drawPolyline(QCPDrawContext *context, PyObject *points, PyObject *colors,
                          const QPen& pen)
 {
-    if (drawStartsAsPositions(points)) {
+    Shiboken::AutoDecRef materialised;
+    PyObject *pointsObject = points;
+    if (dimensionsOf(points) < 0 && !PyUnicode_Check(points) && !PyBytes_Check(points)) {
+        materialised.reset(PySequence_List(points));
+        if (materialised.isNull()) {
+            PyErr_Clear();
+            PyErr_SetString(PyExc_TypeError,
+                            "points must be an (n, 2) array or a sequence of QPointF");
+            return false;
+        }
+        pointsObject = materialised.object();
+    }
+    if (drawStartsAsPositions(pointsObject)) {
         if (colors && colors != Py_None) {
             PyErr_SetString(PyExc_TypeError,
                             "a colored polyline takes data points, not QCP positions");
             return false;
         }
-        auto positions = drawPositions(points, "points");
+        auto positions = drawPositions(pointsObject, "points");
         if (!positions)
             return false;
         if (!positions->empty())
             context->polyline(std::span<const QCP::Position>(positions->data(), positions->size()), pen);
         return true;
     }
-    auto parsed = drawPoints(points, "points");
+    auto parsed = drawPoints(pointsObject, "points");
     if (!parsed)
         return false;
     if (!colors || colors == Py_None) {

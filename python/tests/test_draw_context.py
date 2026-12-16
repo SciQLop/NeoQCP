@@ -150,6 +150,21 @@ def test_polygon_rounded_rect_and_three_polyline_forms(qapp, tmp_path):
     _save(plot, tmp_path)
 
 
+def test_polyline_takes_one_shot_iterables(qapp, tmp_path):
+    xs = [1.5, 5.0, 8.5]
+
+    def draw(context):
+        context.polyline(zip(xs, [1.5, 1.5, 1.5]), _pen(RED, 5))
+        context.polyline((QCP.Data(x, 4.0) for x in xs), _pen(GREEN, 5))
+
+    plot, rect, item, image = _draw_and_image(draw)
+    assert _has_ink(image, rect, 3.0, 1.5, radius=2)
+    assert _has_ink(image, rect, 6.5, 1.5, radius=2)
+    assert _has_ink(image, rect, 3.0, 4.0, radius=2)
+    assert _has_ink(image, rect, 6.5, 4.0, radius=2)
+    _save(plot, tmp_path)
+
+
 def test_polyline_colors_and_fill_between(qapp, tmp_path):
     def draw(context):
         points = np.array([[1.5, 7.5], [4.5, 7.5]])
