@@ -4,11 +4,12 @@ import importlib
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
 import pytest
-from PySide6.QtGui import QColor, QImage
+from PySide6.QtGui import QColor, QImage, QPen
 
 import pictures
 import shared_x
@@ -40,6 +41,17 @@ def test_twin_draws_the_cpp_picture(qapp, tmp_path, target):
     py = tmp_path / "py.png"
     assert plot.savePng(str(py), plot.width(), plot.height())
     pictures.assert_same_picture(QImage(str(py)), pictures.cpp_picture(target, tmp_path), tmp_path)
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="fonts differ; the twins still run elsewhere")
+def test_the_shear_doc_twin_draws_the_cpp_picture(qapp, tmp_path):
+    pictures.require_cpp_build()
+    twin = importlib.import_module("systems_shear")
+    plot = twin.make()
+    plot.replot()
+    py = tmp_path / "py.png"
+    assert plot.savePng(str(py), plot.width(), plot.height(), 2.0)
+    pictures.assert_same_picture(QImage(str(py)), pictures.doc_picture("systems_shear", tmp_path), tmp_path)
 
 
 def test_unset_build_dir_skips(monkeypatch):
@@ -110,7 +122,7 @@ def test_shared_x_main_saves_a_png(tmp_path):
     assert png.stat().st_size > 0
 
 
-@pytest.mark.parametrize("target", TWINS)
+@pytest.mark.parametrize("target", TWINS + ["systems_shear"])
 def test_a_twin_with_a_bare_png_refuses_and_exits_2(target):
     module = importlib.import_module(target.replace("-", "_"))
     env = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
@@ -146,3 +158,39 @@ def test_the_outer_rim_is_not_compared(tmp_path):
 def test_different_sizes_fail(tmp_path):
     with pytest.raises(AssertionError, match="sizes differ"):
         pictures.assert_same_picture(solid(30, 30), solid(31, 30), tmp_path)
+
+
+def test_the_shear_twin_maps_100k_points_a_few_times_per_cycle(qapp, monkeypatch):
+    import NeoQCP
+    import systems_shear
+
+    calls = 0
+    original = systems_shear.ShearMapping.map
+
+    def counted(self, keys, values, out):
+        nonlocal calls
+        calls += 1
+        original(self, keys, values, out)
+
+    monkeypatch.setattr(systems_shear.ShearMapping, "map", counted)
+    plot = NeoQCP.QCustomPlot()
+    plot.resize(640, 480)
+    plot.plotLayout().clear()
+    rect = systems_shear.ShearRect(plot)
+    plot.plotLayout().addElement(0, 0, rect)
+    rect.xAxis().setRange(0, 10)
+    rect.yAxis().setRange(-1.2, 1.2)
+    keys = np.linspace(0.0, 10.0, 100_000)
+    rect.line(keys, np.sin(keys), pen=QPen(QColor(31, 119, 180), 1))
+    plot.replot()
+
+    per_cycle = []
+    start = time.monotonic()
+    for i in range(10):
+        before = calls
+        rect.xAxis().setRange(0.1 * i, 10.0 + 0.1 * i)
+        plot.replot()
+        per_cycle.append(calls - before)
+    elapsed = time.monotonic() - start
+    assert all(0 < count <= 4 for count in per_cycle), per_cycle
+    assert elapsed < 5.0, elapsed

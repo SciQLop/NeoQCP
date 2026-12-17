@@ -46,6 +46,28 @@ def cpp_picture(target: str, tmp_path: Path) -> QImage:
     return image
 
 
+def doc_picture(name: str, tmp_path: Path) -> QImage:
+    """Runs docs/snippets/doc-shots for one DOC_SNIPPET and reads the 2x picture it writes."""
+    exe = require_cpp_build() / "docs" / "snippets" / "doc-shots"
+    if not exe.exists():
+        raise FileNotFoundError(f"no doc-shots program {exe}: build docs/snippets/doc-shots")
+    out_dir = tmp_path / f"doc-{name}"
+    out_dir.mkdir()
+    try:
+        run = subprocess.run([str(exe), str(out_dir), name], capture_output=True, text=True, timeout=TIMEOUT_S)
+    except subprocess.TimeoutExpired as hung:
+        raise AssertionError(
+            f"{exe} timed out after {TIMEOUT_S} s\nstdout: {_text(hung.stdout)}\nstderr: {_text(hung.stderr)}"
+        ) from None
+    if run.returncode != 0:
+        raise AssertionError(f"{exe} exited {run.returncode}\nstdout: {run.stdout}\nstderr: {run.stderr}")
+    image_path = out_dir / (name.replace("_", "-") + ".png")
+    image = QImage(str(image_path))
+    if image.isNull():
+        raise AssertionError(f"could not read the doc picture {image_path}")
+    return image
+
+
 def pixels(image: QImage) -> np.ndarray:
     image = image.convertToFormat(RGBA)
     return np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.width(), 4).copy()

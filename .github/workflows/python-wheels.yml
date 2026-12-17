@@ -135,9 +135,9 @@ jobs:
       - name: Build the C++ examples
         # rpath to the aqt Qt: the examples are run by the tests, which must not set LD_LIBRARY_PATH.
         run: |
-          meson setup --buildtype debugoptimized build -Dwith_examples=true -Dwith_tests=false \
+          meson setup --buildtype debugoptimized build -Dwith_examples=true -Dwith_tests=true \
             -Dcpp_link_args=-Wl,-rpath,$GITHUB_WORKSPACE/Qt/${{ env.QT_VERSION }}/gcc_64/lib
-          meson compile -C build $TWIN_TARGETS
+          meson compile -C build $TWIN_TARGETS doc-shots
       - name: Build the Python bindings
         run: |
           meson setup --buildtype debugoptimized build-py -Dwith_python=true -Dwith_tests=false

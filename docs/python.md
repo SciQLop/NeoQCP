@@ -147,6 +147,42 @@ raise `ValueError`, and strings, bytes, booleans and non-numbers raise `TypeErro
 `QCPGraphPlottable1D` is not an instance of `QCPPlottableInterface1D` in Python, and its data-interface methods
 (`dataCount`, `dataMainKey`, ...) are not Python-overridable: Shiboken cannot see a template base.
 
+## Your own geometry, axis titles and ticks
+
+Five C++ classes can be subclassed in Python to make your own coordinate geometry, axis titles and ticks. The
+methods have the same names and signatures as their C++ counterparts; protected methods are called through
+`super()` from the subclass.
+
+- `QCPCustomMapping` maps data points: override `map(self, keys, values, out)` and `inverse(self, pixel)`; the
+  interleaved `map(self, data, out)`, `mapPoint(self, data)` and `equivalentTo(self, other)` may also be overridden.
+  `keys` and `values` are read-only `float64` numpy arrays; `out` is a writable `(n, 2)` `float64` array filled with
+  NaN before the call and copied back into C++ when `map` returns. The arrays are owned copies: an array kept after
+  the call remains safe to use, but writes to it after the call are not seen by the plot. `QCPTransform.custom(mapping,
+  revision)` builds a transform from a Python mapping, and `QCPTransform(keyAxis, valueAxis)` is the ordinary
+  cartesian frame.
+- `QCPCoordinateSystem` gives an axis pair its transform and clip: override `transform`, `clipRect` and
+  `capabilities`, and optionally `clipPath`, `clipsToPath`, `contains`, `iconTransform`, `keyWindow` and `kind`.
+  `QCPAxisRect` subclasses override `createSystem(self, key, value)` to return their system; the returned system
+  must belong to this rect and the requested axis pair, otherwise it is refused with `MisuseWarning` and the base
+  system is used. The built-in `QCPCartesianSystem` and `QCPPolarSystem` have private C++ constructors; get one with
+  `super().createSystem(key, value)`. Add a Python axis rect to a plot with `plot.plotLayout().clear()` and
+  `plot.plotLayout().addElement(0, 0, rect)`; the rect keeps no owner link to the plot.
+- `QCPLabelRenderer` draws an axis title: override `measure(self, font, text)`, `draw(self, painter, rect, font,
+  color, text, flags)` and `elide(self, font, text, width)`. The `QPainter` passed to `draw` is valid only during
+  that call; using it later raises `RuntimeError`. Install a process default with
+  `QCPLabelRenderer.setDefaultRenderer(renderer)` and read it with `QCPLabelRenderer.defaultRenderer()`. A Python
+  default stays alive for the rest of the process, and the built-in default is restored before the interpreter
+  finalises.
+- `QCPAxisTicker` generates axis ticks: override `getTickStep`, `getSubTickCount`, `getTickLabel`,
+  `createTickVector`, `createSubTickVector` and `createLabelVector`. `generate` fills out-vectors and is not an
+  override point. If a hook raises or returns the wrong type, the error is reported and the axis draws no ticks for
+  that frame; the next frame calls the hook again.
+
+Exceptions raised in these overrides are reported through `sys.unraisablehook` rather than raised into the caller,
+and C++ receives a safe fallback (no ticks for a failed ticker hook, nothing drawn for a failed renderer, and an
+empty or NaN transform/system value). Python geometry is for prototyping; when speed matters, write the same class
+in C++.
+
 ## Mistakes
 
 NeoQCP's C++ refuses a wrong call and goes on. In Python the refusal is a `NeoQCP.MisuseWarning`, and the call has no
@@ -212,14 +248,6 @@ Python-made item or plottable that has no plot or parent yet; one that already b
 
 `QCPDrawable.drawnDataRange()` is not bound: it returns an optional `QCPDataBox`, which the bindings do not convert.
 The `QVariant*` out-argument of `layerableAt` and the members that take a painter or a raw buffer are not bound either.
-
-`QCPCoordinateSystem` is not bound, so `plottable.system()` and `position.system()` are not in Python. Its core is
-`transform()` and the key window, whose value types the bindings do not convert, and a system of your own is a Python
-override of C++ virtuals (a later step).
-
-A label renderer of your own is also a Python override of C++ virtuals (a later step). `axis.labelRenderer()` reads the
-renderer of an axis, `axis.setLabelRenderer(renderer_or_None)` installs one that C++ made, and `None` draws plain text.
-`QCPLabelRenderer.setDefaultRenderer()` and the draw functions are not bound.
 
 `QCPItem` and `QCPPlottable` subclasses can override their drawing and mouse handlers; see "Your own items and
 plottables" above. The `callout` and `peak-fit` programs have no Python twin yet.
