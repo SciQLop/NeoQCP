@@ -2,6 +2,9 @@
 
 import contextlib
 import gc
+import os
+import re
+import subprocess
 import sys
 import weakref
 
@@ -266,3 +269,47 @@ def test_repeated_renderer_draws_do_not_grow_qpainter_wrappers(qapp):
     after = _live_qpainter_wrappers()
     assert renderer.draw_calls - calls_before >= 200
     assert after <= before
+
+
+def test_a_not_keeping_renderer_draw_under_python_debug_allocator_does_not_crash(qapp):
+    script = """
+import sys
+from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QSize
+from PySide6.QtGui import QColor
+import NeoQCP
+
+app = QApplication([])
+
+
+class NoKeepRenderer(NeoQCP.QCPLabelRenderer):
+    calls = 0
+
+    def measure(self, font, text):
+        return QSize(80, 16)
+
+    def draw(self, painter, rect, font, color, text, flags):
+        type(self).calls += 1
+        painter.fillRect(rect, QColor(255, 0, 255))
+
+
+plot = NeoQCP.QCustomPlot()
+plot.resize(240, 160)
+plot.show()
+renderer = NoKeepRenderer()
+plot.axisRect().xAxis().setLabel("debug allocator")
+plot.axisRect().xAxis().setLabelRenderer(renderer)
+for _ in range(20):
+    plot.replot()
+    plot.toPixmap(240, 160)
+assert NoKeepRenderer.calls > 0, "draw was not reached"
+print("draw_calls", NoKeepRenderer.calls)
+"""
+    env = dict(os.environ)
+    env["PYTHONMALLOC"] = "debug"
+    env["QT_QPA_PLATFORM"] = "offscreen"
+    result = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True,
+                            text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    match = re.search(r"^draw_calls (\d+)$", result.stdout, re.MULTILINE)
+    assert match and int(match.group(1)) > 0, result.stdout
