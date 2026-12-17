@@ -4,6 +4,7 @@
 
 #include <qcustomplot.h>
 #include <shiboken.h>
+#include <algorithm>
 #include <memory>
 #include <utility>
 #include "glue.h"
@@ -14,6 +15,17 @@
 #define NEOQCP_CREATE_SYSTEM_NAME createSystem
 #define neoqcpBaseAxisRectCreateSystem(rect, key, value) \
     ((rect)->QCPAxisRect::NEOQCP_CREATE_SYSTEM_NAME((key), (value)))
+
+inline bool systemRegisteredWithArea(const QCPCoordinateSystem* system)
+{
+    if (!system || !system->area().get())
+        return false;
+    const QList<QCPHandle<QCPCoordinateSystem>> systems = system->area()->systems();
+    return std::any_of(systems.begin(), systems.end(),
+                       [system](const QCPHandle<QCPCoordinateSystem>& registered) {
+                           return registered.get() == system;
+                       });
+}
 
 // Calls a Python QCPAxisRect::createSystem override. A returned system is handed to C++ (the area owns
 // its children); None, a non-system, or a system made for another area/axis pair is misuse and falls
@@ -56,7 +68,7 @@ inline QCPCoordinateSystem* createSystemFromPython(PyObject* callable, QCPArea* 
     }
     if (!system || system->area().get() != area || system->keyAxis().get() != key
         || system->valueAxis().get() != value) {
-        if (system) {
+        if (system && !systemRegisteredWithArea(system)) {
             invalidateOnDestroy(system);
             delete system;
         }

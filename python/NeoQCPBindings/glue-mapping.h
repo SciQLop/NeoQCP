@@ -5,6 +5,7 @@
 
 #include <qcustomplot.h>
 #include <shiboken.h>
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -157,6 +158,36 @@ inline void mappingCopyOut(std::span<QPointF> out, PyObject* array)
     PyBuffer_Release(&view);
 }
 
+// Serves the batch virtual from a Python map that takes the interleaved (data, out) form: it packs
+// keys and values into an owned (n, 2) read-only array and calls it with a writable output array.
+inline void mappingCallInterleavedFromBatch(PyObject* callable,
+                                            std::span<const double> keys,
+                                            std::span<const double> values,
+                                            std::span<QPointF> out,
+                                            const char* ownerClassName, const char* funcName)
+{
+    OverrideErrorReporter overrideErrorReporter;
+    const std::size_t rows = std::min(keys.size(), values.size());
+    std::vector<QPointF> points(rows);
+    for (std::size_t i = 0; i < rows; ++i)
+        points[i] = QPointF(keys[i], values[i]);
+    Shiboken::AutoDecRef data(mappingPointsToNumpy(std::span<const QPointF>(points)));
+    if (data.isNull())
+        return;
+    Shiboken::AutoDecRef outArray(mappingOutToNumpy(out));
+    if (outArray.isNull())
+        return;
+    Shiboken::AutoDecRef pyArgs(PyTuple_Pack(2, data.object(), outArray.object()));
+    if (pyArgs.isNull())
+        return;
+    Shiboken::AutoDecRef pyResult(PyObject_Call(callable, pyArgs.object(), nullptr));
+    if (pyResult.isNull()) {
+        Shiboken::Errors::storePythonOverrideErrorOrPrint(ownerClassName, funcName);
+        return;
+    }
+    mappingCopyOut(out, outArray.object());
+}
+
 // Python array-likes to temporary spans, for direct Python calls of the bound virtuals.
 inline std::optional<std::vector<double>> mappingDoublesFromPython(PyObject* object, const char* what)
 {
@@ -185,17 +216,18 @@ inline std::optional<std::vector<QPointF>> mappingPointsFromPython(PyObject* obj
     return points;
 }
 
-inline void mappingCopyPointsToPython(PyObject* object, const std::vector<QPointF>& points)
+inline bool mappingCopyPointsToPython(PyObject* object, const std::vector<QPointF>& points)
 {
     Py_buffer view {};
     if (!mappingAcquireWritablePointsBuffer(object, points.size(), view))
-        return;
+        return false;
     auto* data = static_cast<double*>(view.buf);
     for (std::size_t i = 0; i < points.size(); ++i) {
         data[2 * i] = points[i].x();
         data[2 * i + 1] = points[i].y();
     }
     PyBuffer_Release(&view);
+    return true;
 }
 
 // Python attributes with the error cleared when absent.

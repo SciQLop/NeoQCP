@@ -12,13 +12,29 @@
 #include "glue-axes.h"
 #include "glue-draw.h"
 
-// A Python renderer installed as the process default stays alive for the rest of the process: axes
-// made while it is installed keep its raw pointer after the default is replaced. The list is leaked
-// deliberately; stopPythonWork resets the C++ default to the built-in before finalization.
-inline std::vector<std::shared_ptr<PyObject>>& defaultRendererHolds()
+// A Python renderer installed as the process default, or given to an axis, stays alive for the rest
+// of the process: an axis keeps its raw pointer after the default is replaced, and a Python axis
+// wrapper is transient. The list is leaked deliberately; stopPythonWork resets the C++ default to
+// the built-in before finalization when Python set it.
+struct HeldLabelRenderer
 {
-    static auto* holds = new std::vector<std::shared_ptr<PyObject>>();
+    std::shared_ptr<PyObject> object;
+    QCPLabelRenderer* renderer;
+};
+
+inline std::vector<HeldLabelRenderer>& rendererHolds()
+{
+    static auto* holds = new std::vector<HeldLabelRenderer>();
     return *holds;
+}
+
+inline void holdLabelRenderer(PyObject* object, QCPLabelRenderer* renderer)
+{
+    auto& holds = rendererHolds();
+    // simplify: a linear scan of the tiny process-lifetime list; use a set if many renderers are ever installed.
+    if (std::none_of(holds.begin(), holds.end(),
+                     [object](const auto& held) { return held.object.get() == object; }))
+        holds.push_back(HeldLabelRenderer { holdPython(object), renderer });
 }
 
 inline bool setDefaultLabelRenderer(PyObject* object)
@@ -40,12 +56,32 @@ inline bool setDefaultLabelRenderer(PyObject* object)
         PyErr_SetString(PyExc_TypeError, "the default renderer must be a label renderer or None");
         return false;
     }
-    auto& holds = defaultRendererHolds();
-    // simplify: a linear scan of the tiny process-lifetime list; use a set if many renderers are ever installed.
-    if (std::none_of(holds.begin(), holds.end(), [object](const auto& held) { return held.get() == object; }))
-        holds.push_back(holdPython(object));
+    holdLabelRenderer(object, renderer);
     QCPLabelRenderer::setDefaultRenderer(renderer);
     return true;
+}
+
+inline bool setAxisLabelRenderer(QCPAxis* axis, PyObject* object)
+{
+    QCPLabelRenderer* renderer = nullptr;
+    if (!labelRendererOf(object, renderer))
+        return false;
+    if (renderer) {
+        if (!Shiboken::Object::isValid(object, true))
+            return false;
+        holdLabelRenderer(object, renderer);
+    }
+    axis->setLabelRenderer(renderer);
+    return true;
+}
+
+inline void resetDefaultLabelRendererIfPythonHeld()
+{
+    const QCPLabelRenderer* current = &QCPLabelRenderer::defaultRenderer();
+    const auto& holds = rendererHolds();
+    if (std::any_of(holds.begin(), holds.end(),
+                    [current](const HeldLabelRenderer& held) { return held.renderer == current; }))
+        QCPLabelRenderer::setDefaultRenderer(nullptr);
 }
 
 inline PyObject* defaultLabelRendererToPython()

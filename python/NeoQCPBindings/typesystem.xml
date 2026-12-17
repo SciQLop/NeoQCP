@@ -1257,10 +1257,17 @@
             </modify-argument>
             <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
             <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+            <inject-code class="shell" position="override">
+                if (mappingOverrideAcceptsInterleaved(pyOverride.object())) {
+                    mappingCallInterleavedFromBatch(pyOverride.object(), keys, values, out,
+                                                    "QCPCustomMapping", "map");
+                    return;
+                }
+            </inject-code>
             <inject-code class="native" position="end">mappingCopyOut(out, out_out);</inject-code>
             <inject-code class="target" position="end">
-                OverrideErrorReporter overrideErrorReporter;
-                mappingCopyPointsToPython(outPython, *outStorage);
+                if (!mappingCopyPointsToPython(outPython, *outStorage))
+                    return nullptr;
             </inject-code>
         </modify-function>
         <modify-function signature="map(std::span&lt;const QPointF&gt;,std::span&lt;QPointF&gt;)const">
@@ -1294,8 +1301,8 @@
             </inject-code>
             <inject-code class="native" position="end">mappingCopyOut(out, out_out);</inject-code>
             <inject-code class="target" position="end">
-                OverrideErrorReporter overrideErrorReporter;
-                mappingCopyPointsToPython(outPython, *outStorage);
+                if (!mappingCopyPointsToPython(outPython, *outStorage))
+                    return nullptr;
             </inject-code>
         </modify-function>
         <modify-function signature="mapPoint(QCP::Data)const">
@@ -3834,20 +3841,19 @@
     <object-type name="QCPAxis" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-axes.h"/>
+        <inject-code class="native" position="beginning" file="glue-renderer.h"/>
         <!-- Protected link hooks that return axis pointers: no Python use, so not bound. -->
         <modify-function signature="doLinkSource()const" remove="all"/>
         <modify-function signature="doMoveTarget()const" remove="all"/>
         <enum-type name="AxisType" flags="AxisTypes"/>
         <modify-function signature="QCPAxis(QCPAxisRect*,QCPAxis::AxisType)" remove="all"/>
-        <!-- The axis uses the renderer it is given without owning it: the wrapper keeps it alive (glue-axes.h). -->
+        <!-- The axis uses the renderer it is given without owning it: C++ holds the Python renderer for the
+             life of the process (glue-renderer.h), never the transient axis wrapper. -->
         <modify-function signature="setLabelRenderer(QCPLabelRenderer*)" remove="all"/>
         <add-function signature="setLabelRenderer(PyObject@renderer@)" return-type="void">
             <inject-code class="target" position="beginning">
-                QCPLabelRenderer* renderer = nullptr;
-                if (!labelRendererOf(%1, renderer))
+                if (!setAxisLabelRenderer(%CPPSELF, %1))
                     return nullptr;
-                Shiboken::Object::keepReference(reinterpret_cast&lt;SbkObject*&gt;(self), "labelRenderer", %1);
-                %CPPSELF->setLabelRenderer(renderer);
             </inject-code>
         </add-function>
         <enum-type name="LabelSide"/>
