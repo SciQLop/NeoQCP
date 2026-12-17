@@ -8,21 +8,38 @@
 #include <QString>
 #include <QList>
 #include <climits>
+#include <cmath>
 #include "glue.h"
 
+// Tickers run on the GUI thread only (the hook is called by QCPAxis::setupTickVectors during
+// replot/layout), so a plain static flag is safe; it is also why it is not thread_local.
 inline bool& tickerFrameFailed()
 {
     static bool failed = false;
     return failed;
 }
 
-inline void tickerResetFrame() { tickerFrameFailed() = false; }
+// Reuse the 100000 ceiling qcp::minuteHourSubTickCount uses for tick steps
+// (src/axis/axisticker-utils.h). It also keeps tick/sub-tick vector allocation bounded.
+inline constexpr int kMaxTickerCount = 100000;
 
 inline void tickerSetTypeError(const char* hook, const char* expected)
 {
     tickerFrameFailed() = true;
     PyErr_Clear();
     PyErr_Format(PyExc_TypeError, "QCPAxisTicker.%s must return %s", hook, expected);
+}
+
+inline void tickerSetValueError(const char* hook, const char* what)
+{
+    tickerFrameFailed() = true;
+    PyErr_Clear();
+    PyErr_Format(PyExc_ValueError, "QCPAxisTicker.%s must be %s", hook, what);
+}
+
+inline bool tickerIsStringObject(PyObject* object)
+{
+    return PyUnicode_Check(object) || PyBytes_Check(object);
 }
 
 inline double tickerFallbackDouble()
@@ -55,9 +72,9 @@ inline QList<QString> tickerFallbackStrings()
     return {};
 }
 
-inline double tickerDoubleFromPython(PyObject* object)
+inline double tickerTickStepFromPython(PyObject* object, const QCPRange& range)
 {
-    if (!object) {
+    if (!object || tickerIsStringObject(object)) {
         tickerSetTypeError("getTickStep", "a number");
         return qQNaN();
     }
@@ -72,12 +89,24 @@ inline double tickerDoubleFromPython(PyObject* object)
         tickerSetTypeError("getTickStep", "a number");
         return qQNaN();
     }
+    if (!std::isfinite(value) || value <= 0.0 || value > QCPRange::maxRange) {
+        tickerSetValueError("getTickStep", "a finite positive number");
+        return qQNaN();
+    }
+    const double span = range.size();
+    if (std::isfinite(span) && span > 0.0) {
+        const double count = span / value;
+        if (!std::isfinite(count) || count > kMaxTickerCount) {
+            tickerSetValueError("getTickStep", "a step that does not produce too many ticks");
+            return qQNaN();
+        }
+    }
     return value;
 }
 
-inline int tickerIntFromPython(PyObject* object)
+inline int tickerSubTickCountFromPython(PyObject* object)
 {
-    if (!object) {
+    if (!object || tickerIsStringObject(object)) {
         tickerSetTypeError("getSubTickCount", "an integer");
         return 0;
     }
@@ -92,8 +121,8 @@ inline int tickerIntFromPython(PyObject* object)
         tickerSetTypeError("getSubTickCount", "an integer");
         return 0;
     }
-    if (value < INT_MIN || value > INT_MAX) {
-        tickerSetTypeError("getSubTickCount", "an integer");
+    if (value < 0 || value > kMaxTickerCount) {
+        tickerSetValueError("getSubTickCount", "between 0 and 100000");
         return 0;
     }
     return static_cast<int>(value);
@@ -116,7 +145,7 @@ inline QString tickerStringFromPython(PyObject* object, const char* hook)
 
 inline QList<double> tickerDoublesFromPython(PyObject* object, const char* hook)
 {
-    if (!object || PyUnicode_Check(object) || PyBytes_Check(object)) {
+    if (!object || tickerIsStringObject(object)) {
         tickerSetTypeError(hook, "a sequence of numbers");
         return {};
     }
@@ -129,7 +158,7 @@ inline QList<double> tickerDoublesFromPython(PyObject* object, const char* hook)
     result.reserve(static_cast<int>(count));
     for (Py_ssize_t i = 0; i < count; ++i) {
         Shiboken::AutoDecRef item(PySequence_GetItem(object, i));
-        if (item.isNull()) {
+        if (item.isNull() || tickerIsStringObject(item.object())) {
             tickerSetTypeError(hook, "a sequence of numbers");
             return {};
         }
@@ -151,7 +180,7 @@ inline QList<double> tickerDoublesFromPython(PyObject* object, const char* hook)
 
 inline QList<QString> tickerStringsFromPython(PyObject* object, const char* hook)
 {
-    if (!object || PyUnicode_Check(object) || PyBytes_Check(object)) {
+    if (!object || tickerIsStringObject(object)) {
         tickerSetTypeError(hook, "a sequence of strings");
         return {};
     }
@@ -221,16 +250,43 @@ inline PyObject* tickerStringsToPython(const QList<QString>& values)
     return list;
 }
 
-// Clears the major tick vector when a hook failed while generate() is producing labels.
-struct TickerTicksClearGuard
+// One generate() frame: saves the outer frame state (for a nested replot from a hook), resets the
+// failure flag, and clears every output vector the frame produced when any hook failed.
+struct TickerGenerateGuard
 {
-    explicit TickerTicksClearGuard(const QList<double>& ticks) : mTicks(ticks) { }
-    ~TickerTicksClearGuard()
+    TickerGenerateGuard(QList<double>& ticks, QList<double>* subTicks, QList<QString>* tickLabels)
+        : mTicks(ticks)
+        , mSubTicks(subTicks)
+        , mTickLabels(tickLabels)
+        , mPreviousFailed(tickerFrameFailed())
     {
-        if (tickerFrameFailed())
-            const_cast<QList<double>&>(mTicks).clear();
+        tickerFrameFailed() = false;
     }
-    const QList<double>& mTicks;
+    ~TickerGenerateGuard()
+    {
+        if (tickerFrameFailed()) {
+            mTicks.clear();
+            if (mSubTicks)
+                mSubTicks->clear();
+            if (mTickLabels)
+                mTickLabels->clear();
+        }
+        tickerFrameFailed() = mPreviousFailed;
+    }
+    QList<double>& mTicks;
+    QList<double>* mSubTicks;
+    QList<QString>* mTickLabels;
+    bool mPreviousFailed;
 };
+
+// The base generate call, wrapped by the C++ ticker wrapper. A Python subclass method named
+// generate is never called: generate is not a Python override point (out-parameters).
+inline void tickerGenerateBase(QCPAxisTicker* ticker, const QCPRange& range, const QLocale& locale,
+                               QChar formatChar, int precision, QList<double>& ticks,
+                               QList<double>* subTicks, QList<QString>* tickLabels)
+{
+    TickerGenerateGuard guard(ticks, subTicks, tickLabels);
+    ticker->QCPAxisTicker::generate(range, locale, formatChar, precision, ticks, subTicks, tickLabels);
+}
 
 #endif
