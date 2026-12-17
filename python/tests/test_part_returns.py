@@ -251,6 +251,9 @@ COVERED = {
     "group": (lambda e: group_row(e).group(), B.QCPPlottableGroup),
     "graph": (lambda e: group_graph_row(e).graph(), B.QCPGraph),
     "clipAxisRect": (lambda e: e.plot.addLine().clipAxisRect(), B.QCPAxisRect),
+    "area": (lambda e: e.rect.system(e.x, e.y).area(), B.QCPArea),
+    "createSystem": (lambda e: e.rect.system(e.x, e.y), B.QCPCoordinateSystem),
+    "system": (lambda e: e.rect.system(e.x, e.y), B.QCPCoordinateSystem),
 }
 
 # Creators whose name another covered method shares (polarArea is also the angular axis's area, colorScale also the
@@ -379,7 +382,7 @@ TOUCH_ACCESSORS = [
     ((B.QCPItemCurve, B.QCPItemBracket, B.QCPItemPixmap, B.QCPItemZoomIndicator, B.QCPItemRichText), "pen"),
     (B.QCPItemRSpan, "valueRange"), (B.QCPPolarGraph, "dataCount"),
     (B.QCPPlottableGroup, "name"), (B.QCPLaneLayout, "laneNames"), (B.QCPAlignmentGroup, "sides"),
-    (B.QCPColorMapData, "keySize"), (B.QCPSelectionDecorator, "pen"),
+    (B.QCPCoordinateSystem, "revision"), (B.QCPColorMapData, "keySize"), (B.QCPSelectionDecorator, "pen"),
 ]
 
 

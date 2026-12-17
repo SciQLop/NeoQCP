@@ -50,6 +50,8 @@
                     PART(QCPLayer),
                     PART(QCPLayerable),
                     PART(QCPLayoutElement),
+                    PART(QCPArea),
+                    PART(QCPCoordinateSystem),
                     PART(QCPAxisRect),
                     PART(QCPSelectionRect),
                     PART(QCPAxisBase),
@@ -278,6 +280,26 @@
     <rejection class="QCPLayoutElement" function-name="elementsRaw"/>
     <rejection class="QCPLayoutElement" function-name="layout"/>
     <rejection class="QCPLayoutElement" field-name="mParentLayout"/>
+    <rejection class="*" function-name="systemRaw"/>
+    <rejection class="*" function-name="setSystemRaw"/>
+    <rejection class="*" function-name="doSetSystemRaw"/>
+    <rejection class="*" function-name="systemToAddTo"/>
+    <rejection class="*" function-name="systemsRaw"/>
+    <rejection class="QCPCoordinateSystem" field-name="mArea"/>
+    <rejection class="QCPCoordinateSystem" field-name="mKeyAxis"/>
+    <rejection class="QCPCoordinateSystem" field-name="mValueAxis"/>
+    <rejection class="QCPCoordinateSystem" field-name="mRevision"/>
+    <rejection class="QCPCoordinateSystem" field-name="mChangedListeners"/>
+    <rejection class="QCPCoordinateSystem" function-name="areaRaw"/>
+    <rejection class="QCPCoordinateSystem" function-name="keyAxisRaw"/>
+    <rejection class="QCPCoordinateSystem" function-name="valueAxisRaw"/>
+    <rejection class="QCPCoordinateSystem" function-name="plottablesRaw"/>
+    <rejection class="QCPCoordinateSystem" function-name="plottables"/>
+    <rejection class="QCPCoordinateSystem" function-name="usesAxis"/>
+    <rejection class="QCPCoordinateSystem" function-name="listens"/>
+    <rejection class="QCPCoordinateSystem" function-name="bumpRevision"/>
+    <rejection class="QCPCoordinateSystem" function-name="connectNotify"/>
+    <rejection class="QCPCoordinateSystem" function-name="disconnectNotify"/>
     <rejection class="QCPArea" field-name="mBackgroundBrush"/>
     <rejection class="QCPArea" field-name="mBackgroundPixmap"/>
     <rejection class="QCPArea" field-name="mBackgroundScaled"/>
@@ -1469,6 +1491,75 @@
             </inject-code>
         </add-function>
     </object-type>
+    <!-- Coordinate systems: the frame an area maps through. Python subclasses make their own; the
+         error fallbacks are empty/default values and every Python override failure is reported once. -->
+    <object-type name="QCPCoordinateSystem" force-abstract="yes" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-systems.h"/>
+        <modify-function signature="QCPCoordinateSystem(QCPArea*,QCPAxisBase*,QCPAxisBase*)">
+            <inject-code class="target" position="end">giveCoordinateSystemToItsParent(%PYSELF);</inject-code>
+        </modify-function>
+        <modify-function signature="area()const" remove="all"/>
+        <add-function signature="area()const" return-type="QCPArea*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPArea&gt;(%CPPSELF->area().get());</inject-code>
+        </add-function>
+        <modify-function signature="keyAxis()const" remove="all"/>
+        <add-function signature="keyAxis()const" return-type="QCPAxisBase*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPAxisBase&gt;(%CPPSELF->keyAxis().get());</inject-code>
+        </add-function>
+        <modify-function signature="valueAxis()const" remove="all"/>
+        <add-function signature="valueAxis()const" return-type="QCPAxisBase*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPAxisBase&gt;(%CPPSELF->valueAxis().get());</inject-code>
+        </add-function>
+        <modify-function signature="transform()const">
+            <modify-argument index="return"><replace-default-expression with="QCPTransform()"/></modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="clipRect()const">
+            <modify-argument index="return"><replace-default-expression with="QRect()"/></modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="clipPath()const">
+            <modify-argument index="return"><replace-default-expression with="QPainterPath()"/></modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="clipsToPath()const">
+            <modify-argument index="return"><replace-default-expression with="false"/></modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="contains(QPointF)const">
+            <modify-argument index="return"><replace-default-expression with="false"/></modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="iconTransform(const QCPDataBox&amp;,const QRectF&amp;)const">
+            <modify-argument index="return"><replace-default-expression with="QCPTransform()"/></modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="keyWindow()const">
+            <modify-argument index="return"><replace-default-expression with="QCPKeyWindow()"/></modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="kind()const">
+            <modify-argument index="return"><replace-default-expression with="QCPTransform::Kind::Custom"/></modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="capabilities()const">
+            <modify-argument index="return"><replace-default-expression with="QCP::Capabilities()"/></modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+    </object-type>
+    <object-type name="QCPCartesianSystem" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-systems.h"/>
+    </object-type>
+    <object-type name="QCPPolarSystem" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-systems.h"/>
+    </object-type>
+
     <!-- The layout element that paints a background and holds an inset layout: an axis rect is one. Abstract:
          its axes and coordinate systems are handles, so only the concrete rect is bound with them. -->
     <object-type name="QCPArea" parent-management="yes" force-abstract="yes">
@@ -1478,6 +1569,27 @@
         <modify-function signature="drawBackgroundPixmap(QCPPainter*)" remove="all"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="QCPArea(QCustomPlot*)" remove="all"/>
+        <!-- The area's coordinate systems. A system is a part: the handle conversion keeps its
+             plot alive and the wrapper is invalidated when the area frees the system. -->
+        <add-function signature="system(QCPAxisBase*@key@, QCPAxisBase*@value@)" return-type="QCPCoordinateSystem*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = partPointerToPython&lt;QCPCoordinateSystem&gt;(%CPPSELF->system(QCPHandle&lt;QCPAxisBase&gt;(%1), QCPHandle&lt;QCPAxisBase&gt;(%2)).get());
+            </inject-code>
+        </add-function>
+        <add-function signature="systems()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = PyList_New(0);
+                for (const QCPHandle&lt;QCPCoordinateSystem&gt;&amp; system : %CPPSELF->systems()) {
+                    PyObject* item = partPointerToPython&lt;QCPCoordinateSystem&gt;(system.get());
+                    if (!item) {
+                        Py_DECREF(%PYARG_0);
+                        return nullptr;
+                    }
+                    PyList_Append(%PYARG_0, item);
+                    Py_DECREF(item);
+                }
+            </inject-code>
+        </add-function>
         <!-- The raw axis list of the area: the axis rect's Raw accessors stay C++-only. -->
         <modify-function signature="allAxesRaw()const" remove="all"/>
     </object-type>
@@ -2287,13 +2399,25 @@
 
     <object-type name="QCPAxisRect" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-systems.h"/>
         <add-function signature="insetLayout()const" return-type="QCPLayoutInset*">
             <inject-code class="target" position="beginning">
                 QCPLayoutInset* result = %CPPSELF->insetLayout().get();
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPLayoutInset_IDX]), result, self);
             </inject-code>
         </add-function>
-        <modify-function signature="QCPAxisRect(QCustomPlot*,bool)" remove="all"/>
+        <modify-function signature="createSystem(QCPAxisBase*,QCPAxisBase*)">
+            <inject-code class="shell" position="override">
+                {
+                    OverrideErrorReporter overrideErrorReporter;
+                    QCPCoordinateSystem* system = createSystemFromPython(pyOverride.object(), key, value,
+                                                                         "QCPAxisRect", "createSystem");
+                    if (system)
+                        return system;
+                }
+                return neoqcpBaseAxisRectCreateSystem(this, key, value);
+            </inject-code>
+        </modify-function>
         <!-- The axis lists are Python sequences of axes. The C++ list overloads are replaced by add-functions that
              take the sequence as an object, so the signature names no QCPHandle. A dead axis in the list is refused
              by the C++ call (a MisuseWarning), a non-axis raises TypeError. -->

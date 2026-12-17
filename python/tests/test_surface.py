@@ -26,7 +26,7 @@ def test_no_raw_getters_or_protected_fields(name):
     assert not {n for n in names if re.match(r"m[A-Z]", n)}
 
 
-@pytest.mark.parametrize("make", [lambda p: NeoQCP.QCPAxisRect(p), lambda p: NeoQCP.QCPLayer(p, "x"),
+@pytest.mark.parametrize("make", [lambda p: NeoQCP.QCPArea(p), lambda p: NeoQCP.QCPLayer(p, "x"),
                                   lambda p: NeoQCP.QCPAxis(p.axisRect(), NeoQCP.QCPAxis.atLeft),
                                   lambda p: NeoQCP.QCPGraph()])
 def test_parts_have_no_python_constructor(qapp, make):
