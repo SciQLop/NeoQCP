@@ -78,7 +78,7 @@ inline QCPCoordinateSystem* createSystemFromPython(PyObject* callable, QCPArea* 
     }
     auto* wrapper = reinterpret_cast<SbkObject*>(result.object());
     if (Shiboken::Object::hasOwnership(wrapper))
-        Shiboken::Object::releaseOwnership(wrapper);
+        giveToCpp(wrapper);
     invalidateOnDestroy(system);
     return system;
 }

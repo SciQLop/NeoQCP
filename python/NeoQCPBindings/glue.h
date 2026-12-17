@@ -57,6 +57,35 @@ inline std::unordered_set<const QObject *> &watchedObjects()
     return watched;
 }
 
+// PySide 6.12 leaks the class dict of a Python QObject subclass once its feature machinery (true_property,
+// snake_case) has touched the class: the dict's staticMetaObject wrapper outlives the class and the QMetaObject the
+// class freed, and stays registered at that freed address. A NeoQCP object made there later would go to Python as
+// that QMetaObject (PySide takes the first wrapper at an address, whatever its type), and shiboken's destroy() of a
+// Python-made object C++ owns, which releases the wrapper again when any wrapper is left at the address, would
+// release it after freeing it. A live QMetaObject never shares an address with a live part, so a QMetaObject wrapper
+// found at a part's address is that leftover: it is invalidated and unregistered.
+// simplify: drops QMetaObject leftovers only, the one leak seen. A leftover of another type would need a scan of every
+// wrapper at the address against the object's type.
+inline void dropLeftoverWrappers(const void *address)
+{
+    static PyTypeObject *metaObjectType = nullptr;
+    if (!metaObjectType)
+        metaObjectType = Shiboken::Conversions::getPythonTypeObject("QMetaObject");
+    if (!metaObjectType)
+        return; // the type was never loaded, so no QMetaObject wrapper exists
+    auto &bindings = Shiboken::BindingManager::instance();
+    while (SbkObject *leftover = bindings.retrieveWrapper(address, metaObjectType))
+        bindings.releaseWrapper(leftover);
+}
+
+// Hands a Python-made object to C++, which destroys it later: shiboken's destroy() must then find no leftover wrapper
+// at its address.
+inline void giveToCpp(SbkObject *wrapper)
+{
+    dropLeftoverWrappers(Shiboken::Object::cppPointer(wrapper, Py_TYPE(reinterpret_cast<PyObject *>(wrapper))));
+    Shiboken::Object::releaseOwnership(wrapper);
+}
+
 template <typename W>
 void invalidateAndUnregister(W *wrapper)
 {
@@ -133,6 +162,7 @@ PyObject *neoqcpOwnedToPython(PyTypeObject *type, T *object, PyObject *owner)
 {
     if (!object)
         Py_RETURN_NONE;
+    dropLeftoverWrappers(object);
     PyObject *wrapper = Shiboken::Conversions::pointerToPython(type, object);
     if (!wrapper)
         return nullptr;
@@ -237,7 +267,7 @@ inline bool installSelectionDecorator(QCPPlottable *plottable, [[maybe_unused]] 
         return false;
     }
     if (decorator)
-        Shiboken::Object::releaseOwnership(wrapper);
+        giveToCpp(wrapper);
     if (current)
         if (SbkObject *old = Shiboken::BindingManager::instance().retrieveWrapper(current); old && !ownerLinkWouldLeak(reinterpret_cast<PyObject *>(old)))
             invalidateAndUnregister(old);
@@ -300,6 +330,7 @@ PyObject *partPointerToPython(const void *cppIn)
     Part *part = static_cast<Part *>(const_cast<void *>(cppIn));
     if (!part)
         Py_RETURN_NONE;
+    dropLeftoverWrappers(static_cast<QObject *>(part));
     PyObject *wrapper = PySide::getWrapperForQObject(part, partType<Part>());
     if (!wrapper)
         return nullptr;
@@ -381,7 +412,7 @@ inline bool isPythonMade(const QCPLayoutElement *element, PyObject *wrapper)
 // when the element dies, whether the layout keeps it or refuses it.
 inline std::unique_ptr<QCPLayoutElement> adoptPythonElement(QCPLayoutElement *element, PyObject *wrapper)
 {
-    Shiboken::Object::releaseOwnership(reinterpret_cast<SbkObject *>(wrapper));
+    giveToCpp(reinterpret_cast<SbkObject *>(wrapper));
     invalidateOnDestroy(element);
     return std::unique_ptr<QCPLayoutElement>(element);
 }
@@ -400,7 +431,7 @@ PyObject *addOwnedPythonPart(QCustomPlot *plot, PyObject *object, SbkObject *wra
                           "add() takes a Python-made object with no plot or parent: this one already has an owner");
         Py_RETURN_NONE;
     }
-    Shiboken::Object::releaseOwnership(wrapper);
+    giveToCpp(wrapper);
     invalidateOnDestroy(part);
     auto handle = plot->add(std::unique_ptr<Part>(part));
     if (!handle.get())
@@ -433,7 +464,7 @@ void giveToItsParent(PyObject *self)
 {
     auto *object = static_cast<T *>(Shiboken::Object::cppPointer(reinterpret_cast<SbkObject *>(self), Shiboken::SbkType<T>()));
     if (object && object->parent())
-        Shiboken::Object::releaseOwnership(self);
+        giveToCpp(reinterpret_cast<SbkObject *>(self));
 }
 
 // A part a creator made for the Python caller: its wrapper keeps \a owner alive (the plot, or the rect the
@@ -451,6 +482,7 @@ PyObject *neoqcpHandlePartToPython(PyTypeObject *type, const Handle &handle)
 {
     if (!handle.get())
         Py_RETURN_NONE;
+    dropLeftoverWrappers(handle.get());
     return Shiboken::Conversions::pointerToPython(type, handle.get());
 }
 
