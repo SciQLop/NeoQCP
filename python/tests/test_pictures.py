@@ -79,11 +79,14 @@ fake_example_is_a_shell_script = pytest.mark.skipif(
     reason="the fake example is a shell script, and the C++ pictures run on Linux CI only")
 
 
-def _fake_example(build_dir: Path, target: str, body: str) -> None:
-    exe = build_dir / "examples" / "user-code" / f"user-code-{target}"
-    exe.parent.mkdir(parents=True)
+def _fake_program(exe: Path, body: str) -> None:
+    exe.parent.mkdir(parents=True, exist_ok=True)
     exe.write_text(f"#!/bin/sh\n{body}\n")
     exe.chmod(0o755)
+
+
+def _fake_example(build_dir: Path, target: str, body: str) -> None:
+    _fake_program(build_dir / "examples" / "user-code" / f"user-code-{target}", body)
 
 
 @fake_example_is_a_shell_script
@@ -111,6 +114,20 @@ def test_a_cpp_example_that_writes_no_picture_is_reported(monkeypatch, tmp_path)
     _fake_example(tmp_path, "silent", "exit 0")
     with pytest.raises(AssertionError, match="could not read the C\\+\\+ picture"):
         pictures.cpp_picture("silent", tmp_path)
+
+
+def test_a_missing_doc_shots_program_names_the_build(monkeypatch, tmp_path):
+    monkeypatch.setenv("NEOQCP_CPP_BUILD", str(tmp_path))
+    with pytest.raises(FileNotFoundError, match="no doc-shots program"):
+        pictures.doc_picture("systems_shear", tmp_path)
+
+
+@fake_example_is_a_shell_script
+def test_a_doc_shots_that_exits_nonzero_reports_its_code(monkeypatch, tmp_path):
+    monkeypatch.setenv("NEOQCP_CPP_BUILD", str(tmp_path))
+    _fake_program(tmp_path / "docs" / "snippets" / "doc-shots", "exit 3")
+    with pytest.raises(AssertionError, match="exited 3"):
+        pictures.doc_picture("systems_shear", tmp_path)
 
 
 def test_shared_x_main_saves_a_png(tmp_path):
@@ -160,6 +177,25 @@ def test_different_sizes_fail(tmp_path):
         pictures.assert_same_picture(solid(30, 30), solid(31, 30), tmp_path)
 
 
+def test_the_shear_mapping_clamps_to_the_shortest_input(qapp):
+    import NeoQCP
+    import systems_shear
+
+    plot = NeoQCP.QCustomPlot()
+    plot.resize(640, 480)
+    plot.replot()
+    rect = plot.axisRect()
+    rect.xAxis().setRange(0.0, 10.0)
+    rect.yAxis().setRange(-1.0, 1.0)
+    mapping = systems_shear.ShearMapping(rect.xAxis(), rect.yAxis(), 0.5, rect.rect().bottom())
+    keys = np.array([0.0, 1.0, 2.0, 3.0])
+    values = np.array([0.0, 1.0])
+    out = np.full((4, 2), np.nan)
+    mapping.map(keys, values, out)
+    assert np.isfinite(out[:2]).all()
+    assert np.isnan(out[2:]).all()
+
+
 def test_the_shear_twin_maps_100k_points_a_few_times_per_cycle(qapp, monkeypatch):
     import NeoQCP
     import systems_shear
@@ -184,6 +220,9 @@ def test_the_shear_twin_maps_100k_points_a_few_times_per_cycle(qapp, monkeypatch
     rect.line(keys, np.sin(keys), pen=QPen(QColor(31, 119, 180), 1))
     plot.replot()
 
+    # The 5 s bound is a coarse guard; the per-cycle map-call count is the real check.
+    # No sanitizer job runs this test today (the picture job is a release/optimized build with no
+    # sanitizer environment variable), so the wall-clock bound is not run under a sanitizer.
     per_cycle = []
     start = time.monotonic()
     for i in range(10):

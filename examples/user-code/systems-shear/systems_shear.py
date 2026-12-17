@@ -28,9 +28,9 @@ class ShearMapping(QCPCustomMapping):
 
     def map(self, keys, values, out):
         count = min(len(keys), len(values), len(out))
-        pixels = self._cartesian.map(keys, values)
-        out[:count, 0] = pixels[:count, 0] + self._shear * (self._bottom - pixels[:count, 1])
-        out[:count, 1] = pixels[:count, 1]
+        pixels = self._cartesian.map(keys[:count], values[:count])
+        out[:count, 0] = pixels[:, 0] + self._shear * (self._bottom - pixels[:, 1])
+        out[:count, 1] = pixels[:, 1]
 
     def inverse(self, pixel):
         shifted = QPointF(pixel.x() - self._shear * (self._bottom - pixel.y()), pixel.y())
@@ -70,9 +70,6 @@ class ShearSystem(QCPCoordinateSystem):
 
 
 class ShearRect(QCPAxisRect):
-    def __init__(self, plot):
-        super().__init__(plot)
-
     def createSystem(self, key, value):
         if key.orientation() == value.orientation():
             return super().createSystem(key, value)

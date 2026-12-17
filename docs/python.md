@@ -166,22 +166,31 @@ methods have the same names and signatures as their C++ counterparts; protected 
   must belong to this rect and the requested axis pair, otherwise it is refused with `MisuseWarning` and the base
   system is used. The built-in `QCPCartesianSystem` and `QCPPolarSystem` have private C++ constructors; get one with
   `super().createSystem(key, value)`. Add a Python axis rect to a plot with `plot.plotLayout().clear()` and
-  `plot.plotLayout().addElement(0, 0, rect)`; the rect keeps no owner link to the plot.
+  `plot.plotLayout().addElement(0, 0, rect)`; the rect keeps no owner link to the plot. A Python system may build
+  its mapping once per `revision()` and call `parametersChanged()` after changing one of its own parameters, as
+  `ShearSystem` does in `examples/user-code/systems-shear/systems_shear.py`.
 - `QCPLabelRenderer` draws an axis title: override `measure(self, font, text)`, `draw(self, painter, rect, font,
   color, text, flags)` and `elide(self, font, text, width)`. The `QPainter` passed to `draw` is valid only during
   that call; using it later raises `RuntimeError`. Install a process default with
   `QCPLabelRenderer.setDefaultRenderer(renderer)` and read it with `QCPLabelRenderer.defaultRenderer()`. A Python
   default stays alive for the rest of the process, and the built-in default is restored before the interpreter
-  finalises.
+  finalises. Attach a renderer to one axis with `axis.setLabelRenderer(renderer_or_None)` (`None` returns it to
+  the process default) and read the renderer in effect with `axis.labelRenderer()`, separately from the process
+  default.
 - `QCPAxisTicker` generates axis ticks: override `getTickStep`, `getSubTickCount`, `getTickLabel`,
   `createTickVector`, `createSubTickVector` and `createLabelVector`. `generate` fills out-vectors and is not an
   override point. If a hook raises or returns the wrong type, the error is reported and the axis draws no ticks for
   that frame; the next frame calls the hook again.
 
 Exceptions raised in these overrides are reported through `sys.unraisablehook` rather than raised into the caller,
-and C++ receives a safe fallback (no ticks for a failed ticker hook, nothing drawn for a failed renderer, and an
-empty or NaN transform/system value). Python geometry is for prototyping; when speed matters, write the same class
-in C++.
+and C++ receives a safe fallback. A failed mapping leaves `map`'s `out` array NaN, returns NaN `QCP.Data` from
+`inverse`, returns NaN pixels from `mapPoint` and false from `equivalentTo`. A failed system returns an invalid
+`QCPTransform()` from `transform` or `iconTransform`, an empty `QRect` from `clipRect`, an empty `QPainterPath`
+from `clipPath`, false from `clipsToPath` or `contains`, an empty `QCPKeyWindow` from `keyWindow`,
+`QCPTransform.Kind.Custom` from `kind`, and no capabilities. A failed renderer draws nothing, measures `QSize(0,0)`
+and elides to the input text unchanged. Any failed ticker hook produces no ticks for that frame (empty tick and
+label vectors, zero sub-tick count), and the next frame calls the hook again. Python geometry is for prototyping;
+when speed matters, write the same class in C++.
 
 ## Mistakes
 
@@ -248,6 +257,10 @@ Python-made item or plottable that has no plot or parent yet; one that already b
 
 `QCPDrawable.drawnDataRange()` is not bound: it returns an optional `QCPDataBox`, which the bindings do not convert.
 The `QVariant*` out-argument of `layerableAt` and the members that take a painter or a raw buffer are not bound either.
+
+The system accessors `QCPItemPosition.system()` and `QCPPlottable.system()` are not bound. The area-level
+accessors are: `QCPArea`/`QCPAxisRect` expose `system(key, value)` and `systems()`, and a coordinate system
+exposes `area()`, `keyAxis()` and `valueAxis()`.
 
 `QCPItem` and `QCPPlottable` subclasses can override their drawing and mouse handlers; see "Your own items and
 plottables" above. The `callout` and `peak-fit` programs have no Python twin yet.

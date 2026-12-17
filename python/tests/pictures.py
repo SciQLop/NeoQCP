@@ -28,22 +28,28 @@ def _text(output: bytes | str | None) -> str:
     return output.decode() if isinstance(output, bytes) else output or ""
 
 
+def _run_picture(exe: Path, args: list[str], image_path: Path, kind: str) -> QImage:
+    try:
+        run = subprocess.run([str(exe), *args], capture_output=True, text=True, timeout=TIMEOUT_S)
+    except subprocess.TimeoutExpired as hung:
+        # TimeoutExpired carries bytes even with text=True; decode so the message does not print b'...'.
+        raise AssertionError(
+            f"{exe} timed out after {TIMEOUT_S} s\nstdout: {_text(hung.stdout)}\nstderr: {_text(hung.stderr)}"
+        ) from None
+    if run.returncode != 0:
+        raise AssertionError(f"{exe} exited {run.returncode}\nstdout: {run.stdout}\nstderr: {run.stderr}")
+    image = QImage(str(image_path))
+    if image.isNull():
+        raise AssertionError(f"could not read the {kind} picture {image_path}")
+    return image
+
+
 def cpp_picture(target: str, tmp_path: Path) -> QImage:
     exe = require_cpp_build() / "examples" / "user-code" / f"user-code-{target}"
     if not exe.exists():
         raise FileNotFoundError(f"no C++ example {exe}: build examples/user-code")
-    out = tmp_path / f"cpp-{target}.png"
-    try:
-        run = subprocess.run([str(exe), "--png", str(out)], capture_output=True, text=True, timeout=TIMEOUT_S)
-    except subprocess.TimeoutExpired as hung:
-        # TimeoutExpired carries bytes even with text=True; decode so the message does not print b'...'.
-        raise AssertionError(f"{exe} timed out after {TIMEOUT_S} s\nstdout: {_text(hung.stdout)}\nstderr: {_text(hung.stderr)}") from None
-    if run.returncode != 0:
-        raise AssertionError(f"{exe} exited {run.returncode}\nstdout: {run.stdout}\nstderr: {run.stderr}")
-    image = QImage(str(out))
-    if image.isNull():
-        raise AssertionError(f"could not read the C++ picture {out}")
-    return image
+    return _run_picture(exe, ["--png", str(tmp_path / f"cpp-{target}.png")],
+                        tmp_path / f"cpp-{target}.png", "C++")
 
 
 def doc_picture(name: str, tmp_path: Path) -> QImage:
@@ -53,19 +59,8 @@ def doc_picture(name: str, tmp_path: Path) -> QImage:
         raise FileNotFoundError(f"no doc-shots program {exe}: build docs/snippets/doc-shots")
     out_dir = tmp_path / f"doc-{name}"
     out_dir.mkdir()
-    try:
-        run = subprocess.run([str(exe), str(out_dir), name], capture_output=True, text=True, timeout=TIMEOUT_S)
-    except subprocess.TimeoutExpired as hung:
-        raise AssertionError(
-            f"{exe} timed out after {TIMEOUT_S} s\nstdout: {_text(hung.stdout)}\nstderr: {_text(hung.stderr)}"
-        ) from None
-    if run.returncode != 0:
-        raise AssertionError(f"{exe} exited {run.returncode}\nstdout: {run.stdout}\nstderr: {run.stderr}")
     image_path = out_dir / (name.replace("_", "-") + ".png")
-    image = QImage(str(image_path))
-    if image.isNull():
-        raise AssertionError(f"could not read the doc picture {image_path}")
-    return image
+    return _run_picture(exe, [str(out_dir), name], image_path, "doc")
 
 
 def pixels(image: QImage) -> np.ndarray:
