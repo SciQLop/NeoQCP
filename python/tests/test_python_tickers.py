@@ -245,15 +245,13 @@ def _matrix_cases():
         for hook in HOOKS:
             for labels in (True, False):
                 for subticks in (True, False):
-                    called = True
                     if hook in ("getTickLabel", "createLabelVector") and not labels:
-                        called = False
+                        continue
                     if hook in ("getSubTickCount", "createSubTickVector") and not subticks:
-                        called = False
-                    suffix = "-hook-not-called" if not called else ""
+                        continue
                     cases.append(pytest.param(
-                        hook, mode, labels, subticks, called,
-                        id=f"{hook}-{mode}-labels-{int(labels)}-subticks-{int(subticks)}{suffix}"))
+                        hook, mode, labels, subticks,
+                        id=f"{hook}-{mode}-labels-{int(labels)}-subticks-{int(subticks)}"))
     return cases
 
 
@@ -275,10 +273,8 @@ def _matrix_ticker(hook, mode):
     return type(f"Matrix_{hook}_{mode}", (MatrixTicker,), {"__init__": init, hook: method})()
 
 
-@pytest.mark.parametrize("hook,mode,labels,subticks,called", _matrix_cases())
-def test_every_hook_failure_clears_all_three_vectors_and_recovers(qapp, hook, mode, labels, subticks, called):
-    if not called:
-        pytest.skip("hook is not called in this generate configuration")
+@pytest.mark.parametrize("hook,mode,labels,subticks", _matrix_cases())
+def test_every_hook_failure_clears_all_three_vectors_and_recovers(qapp, hook, mode, labels, subticks):
     plot = NeoQCP.QCustomPlot()
     axis = plot.axisRect().xAxis()
     axis.setRange(0.0, 10.0)
@@ -493,3 +489,40 @@ def test_nested_replot_from_a_hook_keeps_the_outer_frame_state(qapp):
     assert inner_axis.tickVector() == []
     assert outer_axis.tickVector() == pytest.approx([0.0, 5.0, 10.0])
     assert outer_axis.tickVectorLabels() == ["0", "5", "10"]
+
+
+def test_a_raising_get_tick_label_on_a_fixed_ticker_subclass_recovers_next_frame(qapp):
+    class RaisingFixedLabel(KmFixedTicker):
+        def __init__(self):
+            super().__init__()
+            self.calls = 0
+            self.fail = True
+
+        def getTickLabel(self, tick, locale, formatChar, precision):
+            self.calls += 1
+            if self.fail:
+                self.fail = False
+                raise RuntimeError("fixed label boom")
+            return super().getTickLabel(tick, locale, formatChar, precision)
+
+    ticker = RaisingFixedLabel()
+    ticker.setTickStep(2.0)
+    plot = NeoQCP.QCustomPlot()
+    axis = plot.axisRect().xAxis()
+    axis.setRange(0.0, 10.0)
+    axis.setTicker(ticker)
+    with _unraisable_reports() as reports:
+        plot.replot()
+    assert len(reports) == 1
+    assert isinstance(reports[0], RuntimeError)
+    assert "fixed label boom" in str(reports[0])
+    assert axis.tickVector() == []
+    assert axis.subTickVector() == []
+    assert axis.tickVectorLabels() == []
+
+    with _unraisable_reports() as reports:
+        plot.replot()
+    assert reports == []
+    assert ticker.calls >= 2
+    assert axis.tickVector() == pytest.approx([0.0, 2.0, 4.0, 6.0, 8.0, 10.0])
+    assert axis.tickVectorLabels() == ["0 km", "2 km", "4 km", "6 km", "8 km", "10 km"]

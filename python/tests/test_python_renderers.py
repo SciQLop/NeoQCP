@@ -313,3 +313,53 @@ print("draw_calls", NoKeepRenderer.calls)
     assert result.returncode == 0, result.stderr
     match = re.search(r"^draw_calls (\d+)$", result.stdout, re.MULTILINE)
     assert match and int(match.group(1)) > 0, result.stdout
+
+
+def test_an_axis_label_renderer_without_another_reference_stays_alive_while_the_axis_uses_it(qapp):
+    script = """
+import gc
+import weakref
+from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QSize
+from PySide6.QtGui import QColor
+import NeoQCP
+
+app = QApplication([])
+
+
+class NoKeepRenderer(NeoQCP.QCPLabelRenderer):
+    calls = 0
+
+    def measure(self, font, text):
+        return QSize(80, 16)
+
+    def draw(self, painter, rect, font, color, text, flags):
+        type(self).calls += 1
+        painter.fillRect(rect, QColor(255, 0, 255))
+
+
+plot = NeoQCP.QCustomPlot()
+plot.resize(240, 160)
+plot.show()
+renderer = NoKeepRenderer()
+ref = weakref.ref(renderer)
+plot.axisRect().xAxis().setLabel("debug allocator")
+plot.axisRect().xAxis().setLabelRenderer(renderer)
+del renderer
+gc.collect()
+alive = ref() is not None
+for _ in range(5):
+    plot.replot()
+    plot.toPixmap(240, 160)
+assert alive, "the renderer was freed while the axis still uses it"
+assert NoKeepRenderer.calls > 0, "draw was not reached"
+print("draw_calls", NoKeepRenderer.calls)
+"""
+    env = dict(os.environ)
+    env["PYTHONMALLOC"] = "debug"
+    env["QT_QPA_PLATFORM"] = "offscreen"
+    result = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True,
+                            text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    match = re.search(r"^draw_calls (\d+)$", result.stdout, re.MULTILINE)
+    assert match and int(match.group(1)) > 0, result.stdout

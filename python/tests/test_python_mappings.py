@@ -380,3 +380,17 @@ def test_default_interleaved_map_calls_the_batch_override():
     assert mapping.calls == 1
     assert np.allclose(out, _shear_expected(data[:, 0], data[:, 1]))
 
+
+def test_direct_base_interleaved_map_with_a_bad_out_raises_in_the_caller():
+    mapping = ShearMapping()
+    data = np.array([[1.0, 2.0], [3.0, 4.0]])
+    out = np.zeros((2, 2))
+    out.setflags(write=False)
+    with pytest.raises((TypeError, BufferError, RuntimeError, ValueError)):
+        NeoQCP.QCPCustomMapping.map(mapping, data, out)
+    assert mapping.calls == 1
+
+    wrong_shape = np.zeros((2, 3))
+    with pytest.raises(TypeError, match=r"expected an \(n, 2\) float64 array"):
+        NeoQCP.QCPCustomMapping.map(mapping, data, wrong_shape)
+    assert mapping.calls == 1

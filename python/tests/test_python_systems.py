@@ -4,6 +4,7 @@ through a custom mapping, report failing overrides, and free with their plot."""
 import contextlib
 import gc
 import sys
+import warnings
 import weakref
 
 import numpy as np
@@ -222,6 +223,46 @@ def test_interleaved_map_override_is_reached_by_drawing_replay(qapp):
     shift = system.shear * (rect.rect().bottom() - y_center)
     assert _has_red_near(image, x_center + shift, y_center)
     assert not _has_red_near(image, x_center, y_center, radius=2)
+
+
+@pytest.mark.parametrize("mapping_class", [ShearMapping, InterleavedShearMapping])
+def test_either_one_map_form_draws_marks_an_item_position_and_hits(qapp, mapping_class):
+    class EitherSystem(ShearSystem):
+        pass
+
+    EitherSystem.mapping_class = mapping_class
+
+    class EitherRect(ShearRect):
+        system_class = EitherSystem
+
+    plot = _shown_plot()
+    plot.plotLayout().clear()
+    rect = EitherRect(plot)
+    plot.plotLayout().addElement(0, 0, rect)
+    rect.xAxis().setRange(0.0, 10.0)
+    rect.yAxis().setRange(-1.0, 1.0)
+    graph = rect.line([4.8, 5.0, 5.2], [0.0, 0.0, 0.0], pen=QPen(RED, 3))
+    with _unraisable_reports() as reports:
+        plot.replot()
+    assert not reports
+
+    system = rect.created_systems[0]
+    mapping = system._mapping
+    assert isinstance(mapping, mapping_class)
+    x_center, y_center = _unsheared_center(rect, 5.0)
+    shift = system.shear * (rect.rect().bottom() - y_center)
+    image = _image(plot)
+    assert _has_red_near(image, x_center + shift, y_center)
+
+    tracer = rect.tracer(graph, 4.8)
+    position = tracer.position.pixelPosition()
+    assert position.x() == pytest.approx(rect.xAxis().coordToPixel(4.8) + shift)
+    assert position.y() == pytest.approx(y_center)
+
+    with _unraisable_reports() as reports:
+        hit = graph.selectTest(QPointF(x_center + shift, y_center), False)
+    assert not reports
+    assert 0.0 <= hit <= 5.0
 
 
 def test_parameters_changed_repaints_with_the_new_shear(qapp):
@@ -510,14 +551,29 @@ def test_raising_kind_reports_once_with_the_custom_fallback(qapp):
 
     plot, rect = _plot_with_system(RaisingKindSystem)
     with pytest.warns(NeoQCP.MisuseWarning,
-                      match="only a cartesian system hands out the axis pair") as warnings, \
+                      match="only a cartesian system hands out the axis pair") as warned, \
             _unraisable_reports() as reports:
         bars = rect.bar([4.8, 5.2], [0.0, 0.0])
     assert bars is None
     assert len(reports) == 1
     assert isinstance(reports[0], RuntimeError)
     assert "kind boom" in str(reports[0])
-    assert warnings
+    assert warned
+
+    class CartesianKindSystem(ShearSystem):
+        def kind(self):
+            return QCPTransform.Kind.Cartesian
+
+        def capabilities(self):
+            return (QCP.Capability.capRectangular | QCP.Capability.capStraightKey
+                    | QCP.Capability.capStraightSegments)
+
+    cartesian_plot, cartesian_rect = _plot_with_system(CartesianKindSystem)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        bars = cartesian_rect.bar([4.8, 5.2], [0.0, 0.0])
+    assert bars is not None
+    assert not any(isinstance(w.message, NeoQCP.MisuseWarning) for w in caught)
 
 
 def test_raising_icon_transform_reports_once_with_an_invalid_fallback(qapp):
@@ -558,6 +614,7 @@ def test_raising_icon_transform_reports_once_with_an_invalid_fallback(qapp):
     assert len(reports) == 1
     assert isinstance(reports[0], RuntimeError)
     assert "iconTransform boom" in str(reports[0])
+
 
 def test_raising_capabilities_reports_once_with_an_empty_fallback(qapp):
     class RaisingCapabilitiesSystem(ShearSystem):
@@ -674,3 +731,43 @@ def test_raising_clip_path_reports_once_with_an_empty_fallback(qapp):
     x_center, y_center = _unsheared_center(rect, 5.0)
     shift = system.shear * (rect.rect().bottom() - y_center)
     assert _has_red_near(_image(plot), x_center + shift, y_center)
+
+
+def test_create_system_returning_another_areas_registered_system_warns_and_keeps_it(qapp):
+    plot = _shown_plot()
+    plot.plotLayout().clear()
+    other = NeoQCP.QCPAxisRect(plot)
+    plot.plotLayout().addElement(0, 1, other)
+    other.xAxis().setRange(0.0, 10.0)
+    other.yAxis().setRange(-1.0, 1.0)
+    kept_system = other.system(other.xAxis(), other.yAxis())
+    assert isinstance(kept_system, NeoQCP.QCPCartesianSystem)
+    other.line([4.8, 5.2], [0.0, 0.0], pen=QPen(RED, 3))
+
+    class ReturningOtherSystemRect(NeoQCP.QCPAxisRect):
+        def __init__(self, plot, other):
+            super().__init__(plot)
+            self.other = other
+            self.calls = 0
+
+        def createSystem(self, key, value):
+            self.calls += 1
+            return self.other.system(self.other.xAxis(), self.other.yAxis())
+
+    rect = ReturningOtherSystemRect(plot, other)
+    plot.plotLayout().addElement(0, 0, rect)
+    rect.xAxis().setRange(4.0, 6.0)
+    rect.yAxis().setRange(-1.0, 1.0)
+    with pytest.warns(NeoQCP.MisuseWarning):
+        rect.line([4.3, 4.7], [0.0, 0.0], pen=QPen(RED, 3))
+        plot.replot()
+    assert rect.calls >= 1
+    systems = other.systems()
+    assert len(systems) == 1
+    assert systems[0] is kept_system
+    assert kept_system.kind() == QCPTransform.Kind.Cartesian
+    image = _image(plot)
+    x_center, y_center = _unsheared_center(other, 5.0)
+    assert _has_red_near(image, x_center, y_center)
+    del plot
+    gc.collect()
