@@ -150,6 +150,19 @@ def test_polygon_rounded_rect_and_three_polyline_forms(qapp, tmp_path):
     _save(plot, tmp_path)
 
 
+def test_polygon_takes_one_shot_iterables(qapp, tmp_path):
+    pairs = [(6.0, 1.0), (9.0, 1.0), (7.5, 4.0)]
+
+    def draw(context):
+        context.polygon(zip([1.0, 4.0, 2.5], [1.0, 1.0, 4.0]), _pen(RED), _brush(RED))
+        context.polygon((pair for pair in pairs), _pen(GREEN), _brush(GREEN))
+
+    plot, rect, item, image = _draw_and_image(draw)
+    assert _has_ink(image, rect, 2.5, 1.5, radius=2)
+    assert _has_ink(image, rect, 7.5, 1.5, radius=2)
+    _save(plot, tmp_path)
+
+
 def test_polygon_takes_numpy_and_pairs(qapp, tmp_path):
     def draw(context):
         context.polygon(np.array([[1.0, 1.0], [4.0, 1.0], [2.5, 4.0]]),

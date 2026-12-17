@@ -273,21 +273,34 @@ inline std::optional<std::shared_ptr<const std::vector<QRgb>>> drawColors(PyObje
     return std::shared_ptr<const std::vector<QRgb>>(std::move(colors));
 }
 
+// A one-shot iterable (zip, generator) can be read only once, so the point sniff and the parsing
+// step must share one list. Arrays and str/bytes stay as they are; \a pointsObject points at
+// \a points or at \a materialised.
+inline bool drawMaterialisePoints(PyObject *points, Shiboken::AutoDecRef& materialised,
+                                  PyObject *&pointsObject)
+{
+    materialised.reset(nullptr);
+    pointsObject = points;
+    if (dimensionsOf(points) >= 0 || PyUnicode_Check(points) || PyBytes_Check(points))
+        return true;
+    materialised.reset(PySequence_List(points));
+    if (materialised.isNull()) {
+        PyErr_Clear();
+        PyErr_SetString(PyExc_TypeError,
+                        "points must be an (n, 2) array or a sequence of QPointF");
+        return false;
+    }
+    pointsObject = materialised.object();
+    return true;
+}
+
 inline bool drawPolyline(QCPDrawContext *context, PyObject *points, PyObject *colors,
                          const QPen& pen)
 {
     Shiboken::AutoDecRef materialised;
     PyObject *pointsObject = points;
-    if (dimensionsOf(points) < 0 && !PyUnicode_Check(points) && !PyBytes_Check(points)) {
-        materialised.reset(PySequence_List(points));
-        if (materialised.isNull()) {
-            PyErr_Clear();
-            PyErr_SetString(PyExc_TypeError,
-                            "points must be an (n, 2) array or a sequence of QPointF");
-            return false;
-        }
-        pointsObject = materialised.object();
-    }
+    if (!drawMaterialisePoints(points, materialised, pointsObject))
+        return false;
     if (drawStartsAsPositions(pointsObject)) {
         if (colors && colors != Py_None) {
             PyErr_SetString(PyExc_TypeError,
@@ -329,8 +342,12 @@ inline bool drawPolygon(QCPDrawContext *context, PyObject *points, const QPen& p
             context->polygon(polygon, pen, brush);
         return true;
     }
-    if (drawStartsAsPositions(points)) {
-        auto positions = drawPositions(points, "points");
+    Shiboken::AutoDecRef materialised;
+    PyObject *pointsObject = points;
+    if (!drawMaterialisePoints(points, materialised, pointsObject))
+        return false;
+    if (drawStartsAsPositions(pointsObject)) {
+        auto positions = drawPositions(pointsObject, "points");
         if (!positions)
             return false;
         if (!positions->empty())
@@ -338,7 +355,7 @@ inline bool drawPolygon(QCPDrawContext *context, PyObject *points, const QPen& p
                              pen, brush);
         return true;
     }
-    auto parsed = drawPoints(points, "points");
+    auto parsed = drawPoints(pointsObject, "points");
     if (!parsed)
         return false;
     if (!(*parsed)->empty()) {
