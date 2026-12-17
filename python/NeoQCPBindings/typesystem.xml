@@ -1715,6 +1715,8 @@
             <modify-argument index="1">
                 <replace-type modified-type="PyObject"/>
                 <conversion-rule class="target">PyObject* %out = drawPainterArgument(%in);</conversion-rule>
+                <!-- draw() returns None and never reads its painter argument on this native parameter rule;
+                     the rule only supplies the unused C++ pointer for the Python-call wrapper. -->
                 <conversion-rule class="native">QCPPainter* %out = nullptr;</conversion-rule>
             </modify-argument>
             <inject-code class="native" position="beginning">

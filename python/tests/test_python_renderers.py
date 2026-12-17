@@ -5,6 +5,7 @@ import gc
 import sys
 import weakref
 
+import numpy as np
 import pytest
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
@@ -39,14 +40,25 @@ def _image(plot):
     return plot.toPixmap(plot.width(), plot.height()).toImage()
 
 
-def _count_color(image, color):
-    want = color.rgb()
-    count = 0
-    for x in range(image.width()):
-        for y in range(image.height()):
-            if image.pixelColor(x, y).rgb() == want:
-                count += 1
-    return count
+def _pixels(image):
+    raw = np.frombuffer(image.constBits(), dtype=np.uint8)
+    rows = raw.view(np.uint32).reshape(image.height(), image.bytesPerLine() // 4)
+    return rows[:, :image.width()]
+
+
+def _count_color(image, color, rect=None):
+    pixels = _pixels(image)
+    if rect is not None:
+        area = QRect(rect) & QRect(0, 0, image.width(), image.height())
+        if area.isEmpty():
+            return 0
+        pixels = pixels[area.y():area.y() + area.height(), area.x():area.x() + area.width()]
+    return int(np.count_nonzero(pixels == color.rgb()))
+
+
+def _live_qpainter_wrappers():
+    gc.collect()
+    return sum(1 for obj in gc.get_objects() if type(obj) is QPainter)
 
 
 class PaintRenderer(NeoQCP.QCPLabelRenderer):
@@ -86,8 +98,17 @@ def test_python_renderer_draw_fills_its_rect_and_measure_sizes_the_axis(qapp):
 
     assert small_renderer.measure_calls > 0
     assert small_renderer.draw_calls > 0
-    assert any(isinstance(rect, QRect) for rect in small_renderer.draw_rects)
-    assert _count_color(small_image, FILL) > 20
+    assert small_renderer.draw_rects
+    pixels = _pixels(small_image)
+    ink = pixels == FILL.rgb()
+    inside = np.zeros_like(ink)
+    for drawn_rect in small_renderer.draw_rects:
+        area = QRect(drawn_rect) & QRect(0, 0, small_image.width(), small_image.height())
+        if not area.isEmpty():
+            inside[area.y():area.y() + area.height(), area.x():area.x() + area.width()] = True
+    assert np.any(ink)
+    assert not np.any(ink & ~inside)
+    assert any(_count_color(small_image, FILL, rect) > 0 for rect in small_renderer.draw_rects)
 
     large_plot = _shown_plot()
     large_renderer = PaintRenderer(QSize(120, 80))
@@ -201,9 +222,13 @@ def test_a_python_default_renderer_stays_alive_for_axes_after_replacement(qapp):
     NeoQCP.QCPLabelRenderer.setDefaultRenderer(renderer)
     try:
         assert NeoQCP.QCPLabelRenderer.defaultRenderer() is renderer
+        refs_after_first = sys.getrefcount(renderer)
+        NeoQCP.QCPLabelRenderer.setDefaultRenderer(renderer)
+        assert sys.getrefcount(renderer) == refs_after_first
         plot = _shown_plot()
         plot.axisRect().xAxis().setLabel("default title")
         NeoQCP.QCPLabelRenderer.setDefaultRenderer(None)
+        assert NeoQCP.QCPLabelRenderer.defaultRenderer() is not renderer
         ref = weakref.ref(renderer)
         del renderer
         gc.collect()
@@ -221,3 +246,23 @@ def test_a_python_default_renderer_stays_alive_for_axes_after_replacement(qapp):
         assert len(draw_calls) == calls_before_new_plot
     finally:
         NeoQCP.QCPLabelRenderer.setDefaultRenderer(None)
+
+
+def test_set_default_renderer_refuses_a_non_renderer(qapp):
+    with pytest.raises(TypeError, match="label renderer"):
+        NeoQCP.QCPLabelRenderer.setDefaultRenderer(object())
+
+
+def test_repeated_renderer_draws_do_not_grow_qpainter_wrappers(qapp):
+    plot = _shown_plot(QSize(240, 160))
+    renderer = PaintRenderer(QSize(60, 14))
+    plot.axisRect().xAxis().setLabel("leak check")
+    plot.axisRect().xAxis().setLabelRenderer(renderer)
+    plot.replot()
+    calls_before = renderer.draw_calls
+    before = _live_qpainter_wrappers()
+    for _ in range(200):
+        _image(plot)
+    after = _live_qpainter_wrappers()
+    assert renderer.draw_calls - calls_before >= 200
+    assert after <= before

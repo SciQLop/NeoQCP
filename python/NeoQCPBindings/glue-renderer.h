@@ -4,6 +4,7 @@
 #define NEOQCP_BINDINGS_GLUE_RENDERER_H
 
 #include <qcustomplot.h>
+#include <algorithm>
 #include <shiboken.h>
 #include <memory>
 #include <vector>
@@ -39,7 +40,10 @@ inline bool setDefaultLabelRenderer(PyObject* object)
         PyErr_SetString(PyExc_TypeError, "the default renderer must be a label renderer or None");
         return false;
     }
-    defaultRendererHolds().push_back(holdPython(object));
+    auto& holds = defaultRendererHolds();
+    // simplify: a linear scan of the tiny process-lifetime list; use a set if many renderers are ever installed.
+    if (std::none_of(holds.begin(), holds.end(), [object](const auto& held) { return held.get() == object; }))
+        holds.push_back(holdPython(object));
     QCPLabelRenderer::setDefaultRenderer(renderer);
     return true;
 }
@@ -65,12 +69,20 @@ inline PyObject* drawPainterArgument(QCPPainter* painter)
 struct DrawPainterInvalidator
 {
     PyObject* wrapper;
+
+    explicit DrawPainterInvalidator(PyObject* object) : wrapper(object)
+    {
+        if (wrapper && wrapper != Py_None)
+            Py_INCREF(wrapper);
+    }
+
     ~DrawPainterInvalidator()
     {
         if (!wrapper || wrapper == Py_None || pythonIsGone())
             return;
         Shiboken::GilState gil;
         Shiboken::Object::invalidate(wrapper);
+        Py_DECREF(wrapper);
     }
 };
 
