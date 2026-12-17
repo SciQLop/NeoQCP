@@ -106,7 +106,10 @@ public:
         static const DataType none { };
         if (mDataContainer->isEmpty())
             return none;
-        return *(mDataContainer->constBegin() + qBound(0, index, mDataContainer->size() - 1));
+        // why: MSVC 19.52 /O2 miscompiles a reference-returning qBound here (wrong stack slot).
+        const int last = mDataContainer->size() - 1;
+        const int clamped = index < 0 ? 0 : (index > last ? last : index);
+        return *(mDataContainer->constBegin() + clamped);
     }
 
 protected:

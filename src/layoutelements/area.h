@@ -85,7 +85,11 @@ public:
 
     //! Moves the cycle past \a count colours: a plottable that leaves does not give its own
     //! back, so the ones added after it keep theirs.
-    void advanceCycleIndices(int count) { mNextCycleIndex += qMax(0, count); }
+    void advanceCycleIndices(int count)
+    {
+        // why: MSVC 19.52 /O2 miscompiles a reference-returning qMax here (wrong stack slot).
+        mNextCycleIndex += count > 0 ? count : 0;
+    }
 
     // setters:
     void setBackground(const QPixmap& pm);

@@ -99,7 +99,13 @@ public:
     [[nodiscard]] const_iterator findBegin(double sortKey, bool expandedRange = true) const;
     [[nodiscard]] const_iterator findEnd(double sortKey, bool expandedRange = true) const;
 
-    [[nodiscard]] const_iterator at(int index) const { return constBegin() + qBound(0, index, size()); }
+    [[nodiscard]] const_iterator at(int index) const
+    {
+        // why: MSVC 19.52 /O2 miscompiles a reference-returning qBound here (wrong stack slot).
+        const int last = size();
+        const int clamped = index < 0 ? 0 : (index > last ? last : index);
+        return constBegin() + clamped;
+    }
 
     [[nodiscard]] QCPRange keyRange(bool& foundRange, QCP::SignDomain signDomain = QCP::sdBoth);
     [[nodiscard]] QCPRange valueRange(bool& foundRange, QCP::SignDomain signDomain = QCP::sdBoth,
@@ -916,8 +922,11 @@ void QCPDataContainer<DataType>::preallocateGrow(int minimumPreallocSize)
         return;
 
     int newPreallocSize = minimumPreallocSize;
-    newPreallocSize += (1u << qBound(4, mPreallocIteration + 4, 15))
-        - 12; // do 4 up to 32768-12 preallocation, doubling in each intermediate iteration
+    // why: MSVC 19.52 /O2 miscompiles a reference-returning qBound here (wrong stack slot).
+    const int iteration = mPreallocIteration + 4;
+    const int shift = iteration < 4 ? 4 : (iteration > 15 ? 15 : iteration);
+    newPreallocSize += (1u << shift) - 12;
+    // do 4 up to 32768-12 preallocation, doubling in each intermediate iteration
     ++mPreallocIteration;
 
     int sizeDifference = newPreallocSize - mPreallocSize;
