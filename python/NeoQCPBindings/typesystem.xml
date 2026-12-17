@@ -1699,14 +1699,47 @@
     <object-type name="QCPAxisTickerTime">
         <enum-type name="TimeUnit" python-type="IntEnum"/>
     </object-type>
-    <!-- Label renderers: typesetters an axis draws its label through. Python reads, measures and installs the
-         ones C++ made (the default, LaTeX); a renderer of its own is a Python override of the C++ virtuals,
-         which are not bound. Painting and the process-wide default are left out. -->
+    <!-- Label renderers: typesetters an axis draws its label through. A Python subclass overrides
+         measure, draw and elide; draw receives a QPainter wrapper that is invalidated after the call,
+         and a Python default renderer stays alive for the process. Overrides report through
+         OverrideErrorReporter on both the native and shell paths. -->
     <object-type name="QCPLabelRenderer" force-abstract="yes">
-        <modify-function signature="draw(QCPPainter*,const QRect&amp;,const QFont&amp;,const QColor&amp;,const QString&amp;,int)const" remove="all"/>
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-renderer.h"/>
+        <modify-function signature="measure(const QFont&amp;,const QString&amp;)const">
+            <modify-argument index="return"><replace-default-expression with="QSize(0,0)"/></modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="draw(QCPPainter*,const QRect&amp;,const QFont&amp;,const QColor&amp;,const QString&amp;,int)const">
+            <modify-argument index="1">
+                <replace-type modified-type="PyObject"/>
+                <conversion-rule class="target">PyObject* %out = drawPainterArgument(%in);</conversion-rule>
+                <conversion-rule class="native">QCPPainter* %out = nullptr;</conversion-rule>
+            </modify-argument>
+            <inject-code class="native" position="beginning">
+                DrawPainterInvalidator painterInvalidator(painter_out);
+                OverrideErrorReporter overrideErrorReporter;
+            </inject-code>
+            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="elide(const QFont&amp;,const QString&amp;,int)const">
+            <modify-argument index="return"><replace-default-expression with="%2"/></modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
         <modify-function signature="drawWith(const QCPLabelRenderer*,QCPPainter*,const QRect&amp;,const QFont&amp;,const QColor&amp;,const QString&amp;,int)" remove="all"/>
         <modify-function signature="setDefaultRenderer(QCPLabelRenderer*)" remove="all"/>
         <modify-function signature="defaultRenderer()" remove="all"/>
+        <add-function signature="setDefaultRenderer(PyObject@renderer@)" static="yes" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!setDefaultLabelRenderer(%1))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="defaultRenderer()" static="yes" return-type="QCPLabelRenderer*">
+            <inject-code class="target" position="beginning">%PYARG_0 = defaultLabelRendererToPython();</inject-code>
+        </add-function>
     </object-type>
     <!-- The look of a selection. Python makes one, installs it with QCPPlottable.setSelectionDecorator (the plottable
          owns it from then on) and reads back the one a plottable has. Drawing is not bound. -->

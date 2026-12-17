@@ -5,6 +5,7 @@
 #define NEOQCP_BINDINGS_GLUE_MISUSE_H
 
 #include "misuse.h"
+#include <axis/labelrenderer.h>
 #include <shiboken.h>
 #include <atomic>
 
@@ -41,6 +42,7 @@ inline void installMisuseHandler(PyObject *warningClass)
 
 inline void stopPythonWork()
 {
+    QCPLabelRenderer::setDefaultRenderer(nullptr);
     interpreterStopping() = true;
 }
 
