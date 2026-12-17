@@ -1423,6 +1423,7 @@
         </add-function>
     </object-type>
     <object-type name="QCPLayerable" parent-management="yes" force-abstract="yes">
+        <modify-function signature="QCPLayerable(QCustomPlot*,QString,QCPLayerable*)"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <!-- A Python override gets a wrapper of the input event that dies after it, as PySide does for QWidget's
              event handlers: one it keeps raises RuntimeError later instead of reading a freed event. -->
@@ -1506,6 +1507,7 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-systems.h"/>
         <modify-function signature="QCPCoordinateSystem(QCPArea*,QCPAxisBase*,QCPAxisBase*)">
+            <inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code>
             <inject-code class="target" position="end">giveCoordinateSystemToItsParent(%PYSELF);</inject-code>
         </modify-function>
         <modify-function signature="area()const" remove="all"/>
@@ -1617,6 +1619,7 @@
         <modify-function signature="allAxesRaw()const" remove="all"/>
     </object-type>
     <object-type name="QCPLayoutElement" parent-management="yes" force-abstract="yes">
+        <modify-function signature="QCPLayoutElement(QCustomPlot*)"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <enum-type name="UpdatePhase" python-type="IntEnum"/>
         <enum-type name="SizeConstraintRect" python-type="IntEnum"/>
@@ -1647,6 +1650,7 @@
     <!-- A grid: addElement takes an element a Python caller made (it becomes the layout's) or moves one the plot
          owns. The two C++ forms with unique_ptr and handle are rejected above. -->
     <object-type name="QCPLayoutGrid" parent-management="yes">
+        <modify-function signature="QCPLayoutGrid()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <enum-type name="FillOrder" python-type="IntEnum"/>
         <modify-function signature="element(int,int)const" remove="all"/>
@@ -1674,6 +1678,7 @@
     </object-type>
     <!-- An inset layout: the element's placement, alignment and rectangle. Elements join through AxisRect.addInset. -->
     <object-type name="QCPLayoutInset" parent-management="yes">
+        <modify-function signature="QCPLayoutInset()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <enum-type name="InsetPlacement" python-type="IntEnum"/>
         <modify-function signature="setInsetAlignment(const QCPHandle&lt;QCPLayoutElement&gt;&amp;,Qt::Alignment)" remove="all"/>
@@ -1876,6 +1881,7 @@
         <modify-function signature="recordDecoration(QCPDrawContext&amp;,QCPDataSelection)const" remove="all"/>
     </object-type>
     <object-type name="QCPAxisBase" parent-management="yes" force-abstract="yes">
+        <modify-function signature="QCPAxisBase(QCPArea*,Qt::Orientation)"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-axes.h"/>
         <!-- Protected link hooks that return axis pointers: no Python use, so not bound. -->
@@ -1950,6 +1956,7 @@
                         return -1;
                 </conversion-rule>
             </modify-argument>
+            <inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code>
         </modify-function>
         <modify-function signature="addToLegend(const QCPHandle&lt;QCPLegend&gt;&amp;)" remove="all"/>
         <add-function signature="addToLegend(QCPLegend*@legend@)" return-type="void">
@@ -2055,6 +2062,7 @@
                         return -1;
                 </conversion-rule>
             </modify-argument>
+            <inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code>
         </modify-function>
         <!-- setColorScale takes a handle, and a handle's signature type does not resolve in Python. It takes the
              colour scale as a pointer instead, and hands it to the handle overload. -->
@@ -2076,6 +2084,7 @@
         <modify-function signature="QCPItemPosition(QCPItem*,const QString&amp;)" remove="all"/>
     </object-type>
     <object-type name="QCPItem" parent-management="yes" force-abstract="yes">
+        <modify-function signature="QCPItem()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const">
             <modify-argument index="1" invalidate-after-use="yes"/>
@@ -2135,6 +2144,7 @@
     <!-- The text and annotation items, returned by QCPAxisRect.text() and annotation(). Their draw overrides take the
          opaque painter types, so draw is removed, as QCPLine's is. -->
     <object-type name="QCPItemText" parent-management="yes">
+        <modify-function signature="QCPItemText()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <modify-function signature="setPosition(const QCP::Position&amp;)" remove="all"/>
@@ -2150,6 +2160,8 @@
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
     <object-type name="QCPItemAnnotation" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPItemAnnotation()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="setTextStyle(const QCPTextStyle&amp;)" remove="all"/>
         <add-function signature="setTextStyle(QCPTextStyle@textStyle@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF->setTextStyle(%1);</inject-code>
@@ -2159,9 +2171,13 @@
         <modify-function signature="recordConnector(QCPDrawContext&amp;,const QTransform&amp;,const QPainterPath&amp;,const QRectF&amp;,double,const QPen&amp;)const" remove="all"/>
     </object-type>
     <!-- The colour bar: QCPAxisRect.colorScale() hands it out. -->
-    <object-type name="QCPColorScale" parent-management="yes"/>
+    <object-type name="QCPColorScale" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPColorScale(QCustomPlot*)"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+    </object-type>
     <!-- The 2-D colour map: QCPAxisRect.colorMap() returns it. Its data is set from arrays (setData below). -->
     <object-type name="QCPColorMap2" parent-management="yes">
+        <modify-function signature="QCPColorMap2()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
@@ -2229,10 +2245,13 @@
                         return -1;
                 </conversion-rule>
             </modify-argument>
+            <inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code>
         </modify-function>
         <enum-type name="LineStyle" python-type="IntEnum"/>
     </object-type>
     <object-type name="QCPFillBetween" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPFillBetween()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
@@ -2251,6 +2270,7 @@
          each key. Strings, bools and non-numeric entries are refused with TypeError, as in
          rect.line. A length mismatch raises ValueError, as in rect.line. -->
     <object-type name="QCPGraphPlottable1D" parent-management="yes" force-abstract="yes">
+        <modify-function signature="QCPGraphPlottable1D()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <inject-code class="native" position="beginning" file="glue-plottables-impl.h"/>
@@ -2327,6 +2347,7 @@
                         return -1;
                 }
             </inject-code>
+            <inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code>
         </modify-function>
         <!-- connectNotify tells the plot that a slot may keep an input event: Python cannot override it here. -->
         <modify-function signature="connectNotify(const QMetaMethod&amp;)" access="final"/>
@@ -2570,6 +2591,7 @@
     </object-type>
 
     <object-type name="QCPAxisRect" parent-management="yes">
+        <modify-function signature="QCPAxisRect(QCustomPlot*,bool)"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-systems.h"/>
         <add-function signature="insetLayout()const" return-type="QCPLayoutInset*">
@@ -3150,6 +3172,7 @@
              the wrapper gives it up at once. Made with none, it stays Python's. (A Python parent link would clash
              with the owner reference the plot's getters add, and crash the collector.) -->
         <modify-function signature="QCPBarsGroup(QCustomPlot*)">
+            <inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code>
             <inject-code class="target" position="end">
                 giveToItsParent&lt;QCPBarsGroup&gt;(%PYSELF);
             </inject-code>
@@ -3159,6 +3182,7 @@
     <!-- Error bars on a plottable (attachTo). The errors are numpy arrays read in place (glue-buffers.h), or
          copied once; the templated and QVector setData overloads are not bound. -->
     <object-type name="QCPErrorBars" parent-management="yes">
+        <modify-function signature="QCPErrorBars()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
@@ -3226,6 +3250,8 @@
         </modify-function>
     </object-type>
     <object-type name="QCPHistogram" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPHistogram()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <enum-type name="Style" python-type="IntEnum"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
@@ -3327,51 +3353,78 @@
         <enum-type name="WidthType" python-type="IntEnum"/>
     </object-type>
     <object-type name="QCPItemTracer" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPItemTracer()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <enum-type name="TracerStyle" python-type="IntEnum"/>
     </object-type>
     <object-type name="QCPItemStraightLine" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPItemStraightLine()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
     <object-type name="QCPItemSpan" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPItemSpan(Qt::Orientation)"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <enum-type name="HitPart" python-type="IntEnum"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
     <object-type name="QCPItemRect" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPItemRect()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
     <object-type name="QCPItemLine" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPItemLine()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
     <!-- The item kinds the plot creates with addLine() and friends: their drawing takes the opaque draw context, so draw
          is removed, as for the items above. -->
     <object-type name="QCPItemCurve" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPItemCurve()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
     <object-type name="QCPItemBracket" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPItemBracket()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <enum-type name="BracketStyle" python-type="IntEnum"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
     <object-type name="QCPItemPixmap" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPItemPixmap()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
     <object-type name="QCPItemRichText" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPItemRichText()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="hitTest(QCP::Pixels,QVariant*)const" remove="all"/>
         <modify-function signature="drawHtml(QCPPainter&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPItemRSpan" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPItemRSpan()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <enum-type name="HitPart" python-type="IntEnum"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="hitTest(QCP::Pixels,QVariant*)const" remove="all"/>
     </object-type>
     <object-type name="QCPItemZoomIndicator" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPItemZoomIndicator()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
         <modify-function signature="inset()const" remove="all"/>
         <modify-function signature="setInset(QCPHandle&lt;QCPAxisRect&gt;)" remove="all"/>
         <modify-function signature="setInsetRaw(QCPAxisRect*)" remove="all"/>
     </object-type>
     <object-type name="QCPTextElement" parent-management="yes">
+        <modify-function signature="QCPTextElement(QCustomPlot*)"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+        <modify-function signature="QCPTextElement(QCustomPlot*,const QString&amp;)"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+        <modify-function signature="QCPTextElement(QCustomPlot*,const QString&amp;,double)"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+        <modify-function signature="QCPTextElement(QCustomPlot*,const QString&amp;,const QString&amp;,double)"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+        <modify-function signature="QCPTextElement(QCustomPlot*,const QString&amp;,const QFont&amp;)"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <!-- connectNotify tells the plot that a slot may keep an input event: Python cannot override it here. -->
         <modify-function signature="connectNotify(const QMetaMethod&amp;)" access="final"/>
@@ -3380,6 +3433,7 @@
     </object-type>
     <!-- The histogram is a colour map whose cells count the points: its data is set from the arrays (setData below). -->
     <object-type name="QCPHistogram2D" parent-management="yes">
+        <modify-function signature="QCPHistogram2D()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
@@ -3400,6 +3454,7 @@
     <!-- The polar area: a layout element of the plot. Its axes and graphs come out as objects, not as the Ops forms,
          and the lists of Ops are removed. -->
     <object-type name="QCPPolarArea" parent-management="yes">
+        <modify-function signature="QCPPolarArea(QCustomPlot*)"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="drawBackgroundBrush(QCPPainter*)" remove="all"/>
         <modify-function signature="drawBackgroundPixmap(QCPPainter*)" remove="all"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
@@ -3707,6 +3762,7 @@
              the wrapper gives it up at once. Made with none, it stays Python's. (A Python parent link would clash
              with the owner reference the plot's getters add, and crash the collector.) -->
         <modify-function signature="QCPSelectionRect(QCustomPlot*)">
+            <inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code>
             <inject-code class="target" position="end">
                 giveToItsParent&lt;QCPSelectionRect&gt;(%PYSELF);
             </inject-code>
@@ -3729,11 +3785,14 @@
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
     </object-type>
     <object-type name="QCPItemEllipse" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPItemEllipse()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
     </object-type>
 
     <!-- The legend of a plot: rows for its plottables, shown or hidden. -->
     <object-type name="QCPLegend" parent-management="yes">
+        <modify-function signature="QCPLegend()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
         <modify-function signature="draw(QCPPainter*)" remove="all"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
@@ -3789,6 +3848,7 @@
 
     <!-- A legend row: a layout element that draws one entry. Made by the legend, never from Python. -->
     <object-type name="QCPLegendItem" parent-management="yes" force-abstract="yes">
+        <modify-function signature="QCPLegendItem(QCPLegend*)"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
     </object-type>
     <!-- The row of one plottable: clicking it reaches the plot's legendClick signal with this row. -->
@@ -3808,6 +3868,7 @@
              the wrapper gives it up at once. Made with none, it stays Python's. (A Python parent link would clash
              with the owner reference the plot's getters add, and crash the collector.) -->
         <modify-function signature="QCPTheme(QObject*)">
+            <inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code>
             <inject-code class="target" position="end">
                 giveToItsParent&lt;QCPTheme&gt;(%PYSELF);
             </inject-code>

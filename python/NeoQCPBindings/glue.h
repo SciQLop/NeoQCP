@@ -59,11 +59,15 @@ inline std::unordered_set<const QObject *> &watchedObjects()
 
 // PySide 6.12 leaks the class dict of a Python QObject subclass once its feature machinery (true_property,
 // snake_case) has touched the class: the dict's staticMetaObject wrapper outlives the class and the QMetaObject the
-// class freed, and stays registered at that freed address. A NeoQCP object made there later would go to Python as
-// that QMetaObject (PySide takes the first wrapper at an address, whatever its type), and shiboken's destroy() of a
-// Python-made object C++ owns, which releases the wrapper again when any wrapper is left at the address, would
-// release it after freeing it. A live QMetaObject never shares an address with a live part, so a QMetaObject wrapper
-// found at a part's address is that leftover: it is invalidated and unregistered.
+// class freed, and stays registered at that freed address. Shiboken keeps every wrapper registered at an address, so a
+// NeoQCP object made there later sits next to the leftover. Every lookup that takes the first wrapper at the address,
+// whatever its type, can get the leftover: PySide's conversion of a QObject (the part came back as a QMetaObject), the
+// wrapper class's metaObject() and qt_metacast(), and the shiboken 6.12.0 destroy() of a Python-made object C++ owns,
+// which releases its wrapper again when any wrapper is left at the address (after its last reference was dropped).
+// Which wrapper comes first depends on the standard library's multimap. A live QMetaObject never shares an address with
+// a live NeoQCP object, so a QMetaObject wrapper found there is the leftover: it is invalidated and unregistered.
+// Called by the C++ wrapper's constructor of every NeoQCP QObject class Python can construct (typesystem), when an
+// object goes to Python, and when a Python-made object goes to C++.
 // simplify: drops QMetaObject leftovers only, the one leak seen. A leftover of another type would need a scan of every
 // wrapper at the address against the object's type.
 inline void dropLeftoverWrappers(const void *address)
@@ -74,15 +78,21 @@ inline void dropLeftoverWrappers(const void *address)
     if (!metaObjectType)
         return; // the type was never loaded, so no QMetaObject wrapper exists
     auto &bindings = Shiboken::BindingManager::instance();
-    while (SbkObject *leftover = bindings.retrieveWrapper(address, metaObjectType))
+    SbkObject *previous = nullptr;
+    while (SbkObject *leftover = bindings.retrieveWrapper(address, metaObjectType)) {
+        if (leftover == previous)
+            break; // a wrapper with no C++ pointer left cannot be unregistered: stop rather than spin
         bindings.releaseWrapper(leftover);
+        previous = leftover;
+    }
 }
 
 // Hands a Python-made object to C++, which destroys it later: shiboken's destroy() must then find no leftover wrapper
-// at its address.
-inline void giveToCpp(SbkObject *wrapper)
+// at its address. \a T is the static type the caller knows, so the pointer is read without a base-index search.
+template <typename T>
+void giveToCpp(SbkObject *wrapper)
 {
-    dropLeftoverWrappers(Shiboken::Object::cppPointer(wrapper, Py_TYPE(reinterpret_cast<PyObject *>(wrapper))));
+    dropLeftoverWrappers(Shiboken::Object::cppPointer(wrapper, Shiboken::SbkType<T>()));
     Shiboken::Object::releaseOwnership(wrapper);
 }
 
@@ -267,7 +277,7 @@ inline bool installSelectionDecorator(QCPPlottable *plottable, [[maybe_unused]] 
         return false;
     }
     if (decorator)
-        giveToCpp(wrapper);
+        giveToCpp<QCPSelectionDecorator>(wrapper);
     if (current)
         if (SbkObject *old = Shiboken::BindingManager::instance().retrieveWrapper(current); old && !ownerLinkWouldLeak(reinterpret_cast<PyObject *>(old)))
             invalidateAndUnregister(old);
@@ -412,7 +422,7 @@ inline bool isPythonMade(const QCPLayoutElement *element, PyObject *wrapper)
 // when the element dies, whether the layout keeps it or refuses it.
 inline std::unique_ptr<QCPLayoutElement> adoptPythonElement(QCPLayoutElement *element, PyObject *wrapper)
 {
-    giveToCpp(reinterpret_cast<SbkObject *>(wrapper));
+    giveToCpp<QCPLayoutElement>(reinterpret_cast<SbkObject *>(wrapper));
     invalidateOnDestroy(element);
     return std::unique_ptr<QCPLayoutElement>(element);
 }
@@ -431,7 +441,7 @@ PyObject *addOwnedPythonPart(QCustomPlot *plot, PyObject *object, SbkObject *wra
                           "add() takes a Python-made object with no plot or parent: this one already has an owner");
         Py_RETURN_NONE;
     }
-    giveToCpp(wrapper);
+    giveToCpp<Part>(wrapper);
     invalidateOnDestroy(part);
     auto handle = plot->add(std::unique_ptr<Part>(part));
     if (!handle.get())
@@ -464,7 +474,7 @@ void giveToItsParent(PyObject *self)
 {
     auto *object = static_cast<T *>(Shiboken::Object::cppPointer(reinterpret_cast<SbkObject *>(self), Shiboken::SbkType<T>()));
     if (object && object->parent())
-        giveToCpp(reinterpret_cast<SbkObject *>(self));
+        giveToCpp<T>(reinterpret_cast<SbkObject *>(self));
 }
 
 // A part a creator made for the Python caller: its wrapper keeps \a owner alive (the plot, or the rect the
