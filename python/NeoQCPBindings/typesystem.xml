@@ -1236,7 +1236,10 @@
             <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
             <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
             <inject-code class="native" position="end">mappingCopyOut(out, out_out);</inject-code>
-            <inject-code class="target" position="end">mappingCopyPointsToPython(outPython, *outStorage);</inject-code>
+            <inject-code class="target" position="end">
+                OverrideErrorReporter overrideErrorReporter;
+                mappingCopyPointsToPython(outPython, *outStorage);
+            </inject-code>
         </modify-function>
         <modify-function signature="map(std::span&lt;const QPointF&gt;,std::span&lt;QPointF&gt;)const">
             <modify-argument index="1">
@@ -1268,7 +1271,10 @@
                 }
             </inject-code>
             <inject-code class="native" position="end">mappingCopyOut(out, out_out);</inject-code>
-            <inject-code class="target" position="end">mappingCopyPointsToPython(outPython, *outStorage);</inject-code>
+            <inject-code class="target" position="end">
+                OverrideErrorReporter overrideErrorReporter;
+                mappingCopyPointsToPython(outPython, *outStorage);
+            </inject-code>
         </modify-function>
         <modify-function signature="mapPoint(QCP::Data)const">
             <modify-argument index="return"><replace-default-expression with="mappingNanPixels()"/></modify-argument>
@@ -3615,6 +3621,7 @@
             <inject-code class="target" position="beginning">ownDataForAppend(*%CPPSELF);</inject-code>
         </modify-function>
         <modify-function signature="addData(double,double)" remove="all"/>
+        <!-- Shiboken would expose this already-dropped overload once std::span is known. -->
         <modify-function signature="addData(double,std::span&lt;const double&gt;)" remove="all"/>
         <!-- One point or one row at one key. A Python number is one point; any other sequence is one value
              per component. A numpy number scalar counts as a number. Both paths own the data first. This replaces the (double, double) overload:

@@ -147,14 +147,53 @@ def test_rebinding_out_or_returning_an_array_does_not_escape_the_call():
     class RebindingMapping(ShearMapping):
         def map(self, keys, values, out):
             self.calls += 1
-            replacement = np.full_like(out, 99.0)
-            return replacement
+            out = np.zeros_like(out)
+            out[:] = 99.0
+            return np.full_like(out, 99.0)
 
     mapping = RebindingMapping()
     transform = QCPTransform.custom(mapping, 1)
     with _unraisable_reports() as reports:
         pixels = transform.map(np.array([1.0, 2.0]), np.array([3.0, 4.0]))
     assert not reports
+    assert mapping.calls == 1
+    assert np.all(np.isnan(pixels))
+
+
+def test_mismatched_shape_write_reports_once_and_leaves_nan_output():
+    class MismatchMapping(ShearMapping):
+        def map(self, keys, values, out):
+            out[:] = np.zeros((out.shape[0] + 1, out.shape[1]))
+
+    transform = QCPTransform.custom(MismatchMapping(), 1)
+    with _unraisable_reports() as reports:
+        pixels = transform.map(np.array([1.0, 2.0]), np.array([3.0, 4.0]))
+    assert len(reports) == 1
+    assert isinstance(reports[0], ValueError)
+    assert np.all(np.isnan(pixels))
+
+
+def test_read_only_out_reports_once_and_leaves_nan_output():
+    class ReadOnlyOutMapping(ShearMapping):
+        def map(self, keys, values, out):
+            out.setflags(write=False)
+
+    transform = QCPTransform.custom(ReadOnlyOutMapping(), 1)
+    with _unraisable_reports() as reports:
+        pixels = transform.map(np.array([1.0, 2.0]), np.array([3.0, 4.0]))
+    assert len(reports) == 1
+    assert np.all(np.isnan(pixels))
+
+
+def test_resized_out_reports_once_and_leaves_nan_output():
+    class ResizedOutMapping(ShearMapping):
+        def map(self, keys, values, out):
+            out.resize((out.shape[0] + 1, 2), refcheck=False)
+
+    transform = QCPTransform.custom(ResizedOutMapping(), 1)
+    with _unraisable_reports() as reports:
+        pixels = transform.map(np.array([1.0, 2.0]), np.array([3.0, 4.0]))
+    assert len(reports) == 1
     assert np.all(np.isnan(pixels))
 
 
@@ -202,12 +241,14 @@ def test_kept_input_and_output_views_stay_safe_after_the_call():
     assert np.allclose(kept_values, values)
     assert np.allclose(kept_out, expected)
 
+    kept_out[:] = -1.0
+    assert np.all(kept_out == -1.0)
+    assert np.allclose(transform.map(keys, values), expected)
+
     del transform
     gc.collect()
     assert np.allclose(kept_keys, keys)
     assert np.allclose(kept_values, values)
-    assert np.allclose(kept_out, expected)
-    kept_out[:] = -1.0
     assert np.all(kept_out == -1.0)
 
 
@@ -302,11 +343,33 @@ def test_default_equivalent_to_says_not_a_translation():
     assert delta == QPointF(0.0, 0.0)
 
 
+def test_false_equivalent_to_leaves_delta_untouched():
+    class NotTranslated(ShearMapping):
+        def equivalentTo(self, other):
+            return (False, QPointF(9.0, -9.0))
+
+    first = QCPTransform.custom(NotTranslated(), 1)
+    second = QCPTransform.custom(ShearMapping(), 1)
+    translated, delta = first.isTranslationOf(second)
+    assert translated is False
+    assert delta == QPointF(0.0, 0.0)
+
+
 def test_custom_refuses_a_non_mapping_and_none():
     with pytest.raises(TypeError):
         QCPTransform.custom(None, 1)
     with pytest.raises(TypeError):
         QCPTransform.custom(object(), 1)
+
+
+def test_custom_refuses_a_mapping_without_init():
+    class MissingInit(NeoQCP.QCPCustomMapping):
+        def __init__(self):
+            pass
+
+    mapping = MissingInit()
+    with pytest.raises(RuntimeError):
+        QCPTransform.custom(mapping, 0)
 
 
 def test_default_interleaved_map_calls_the_batch_override():

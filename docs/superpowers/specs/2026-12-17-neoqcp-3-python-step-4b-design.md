@@ -57,11 +57,13 @@ C++, usable, and the C++ class is the path when speed matters. The docs say so i
 
 ## Decided
 
-- **Mapping:** `QCPCustomMapping` is subclassable from Python. `map(keys, values, out)` receives numpy views: two
-  read-only `float64` arrays and an `(n, 2) float64` writable array over the `QPointF` output, no copy, valid only
-  during the call (as the draw context in step 4). The interleaved `map(data, out)` gets `(n, 2)` views the same
-  way. `mapPoint`, `inverse` and `equivalentTo` are overridable with the bound small types (`QCP.Data`,
-  `QCP.Pixels`, `QPointF`).
+- **Mapping:** `QCPCustomMapping` is subclassable from Python. `map(keys, values, out)` receives owned numpy
+  copies: two read-only `float64` arrays and an `(n, 2) float64` array that is writable and NaN-filled before the
+  call and copied back into the `QPointF` output after the call returns; a numpy buffer export cannot be revoked,
+  so aliased views over the C++ spans could not be made safe once kept past the call. A kept array stays safe, and
+  a write to it after the call is lost. The interleaved `map(data, out)` gets `(n, 2)` arrays the same way.
+  `mapPoint`, `inverse` and `equivalentTo` are overridable with the bound small types (`QCP.Data`, `QCP.Pixels`,
+  `QPointF`).
 - **`QCPTransform.custom(mapping, revision)` is restored.** The `shared_ptr` it builds keeps the Python object alive
   (a deleter that holds a reference and drops it under the GIL, as `setTicker` does), so a mapping outlives its
   system safely.

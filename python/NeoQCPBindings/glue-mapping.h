@@ -41,10 +41,32 @@ inline bool customTransformFromPython(PyObject* object, quint64 revision, QCPTra
     }
     QCPCustomMapping* raw = nullptr;
     Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<QCPCustomMapping>(), object, &raw);
+    if (!Shiboken::Object::isValid(object, true) || !raw) {
+        if (!PyErr_Occurred())
+            PyErr_SetString(PyExc_RuntimeError, "QCPCustomMapping.__init__ was not called");
+        return false;
+    }
     auto held = holdPython(object);
     std::shared_ptr<const QCPCustomMapping> mapping(raw, [held](const QCPCustomMapping*) {});
     transform = QCPTransform::custom(std::move(mapping), revision);
     return true;
+}
+
+// True when \a view is a C-contiguous 1-D float64 buffer with \a count elements.
+inline bool mappingHasValuesLayout(const Py_buffer& view, std::size_t count)
+{
+    return view.ndim == 1 && view.itemsize == static_cast<Py_ssize_t>(sizeof(double))
+        && formatCodeOf(view) == 'd' && view.shape[0] == static_cast<Py_ssize_t>(count)
+        && view.strides[0] == static_cast<Py_ssize_t>(sizeof(double));
+}
+
+// True when \a view is a C-contiguous (n, 2) float64 buffer with \a count rows (strides 16 and 8).
+inline bool mappingHasPointsLayout(const Py_buffer& view, std::size_t count)
+{
+    return view.ndim == 2 && view.itemsize == static_cast<Py_ssize_t>(sizeof(double))
+        && formatCodeOf(view) == 'd' && view.shape[0] == static_cast<Py_ssize_t>(count)
+        && view.shape[1] == 2 && view.strides[0] == static_cast<Py_ssize_t>(2 * sizeof(double))
+        && view.strides[1] == static_cast<Py_ssize_t>(sizeof(double));
 }
 
 // A 1-D float64 numpy array with a copy of \a values. The copy makes a view kept past the call safe.
@@ -66,10 +88,7 @@ inline PyObject* mappingValuesToNumpy(std::span<const double> values)
         Py_buffer view {};
         if (PyObject_GetBuffer(result.object(), &view, PyBUF_WRITABLE | PyBUF_STRIDES | PyBUF_FORMAT) != 0)
             return nullptr;
-        const bool expected = view.ndim == 1 && view.itemsize == static_cast<Py_ssize_t>(sizeof(double))
-            && formatCodeOf(view) == 'd' && view.shape[0] == static_cast<Py_ssize_t>(values.size())
-            && view.strides[0] == static_cast<Py_ssize_t>(sizeof(double));
-        if (!expected) {
+        if (!mappingHasValuesLayout(view, values.size())) {
             PyBuffer_Release(&view);
             PyErr_SetString(PyExc_RuntimeError, "numpy.empty gave an array of an unexpected layout");
             return nullptr;
@@ -103,32 +122,38 @@ inline PyObject* mappingOutToNumpy(std::span<QPointF> out)
 {
     constexpr double nan = std::numeric_limits<double>::quiet_NaN();
     const QPointF nanPoint(nan, nan);
-    std::vector<QPointF> points(out.size(), nanPoint);
     for (QPointF& point : out)
         point = nanPoint;
-    return numpyPoints(points);
+    return numpyPoints(out);
+}
+
+// A writable (rows, 2) float64 buffer, or false with the Python error set. The caller releases \a view.
+inline bool mappingAcquireWritablePointsBuffer(PyObject* array, std::size_t rows, Py_buffer& view)
+{
+    if (!array) {
+        PyErr_SetString(PyExc_TypeError, "the mapping output array is missing");
+        return false;
+    }
+    if (PyObject_GetBuffer(array, &view, PyBUF_WRITABLE | PyBUF_STRIDES | PyBUF_FORMAT) != 0)
+        return false;
+    if (!mappingHasPointsLayout(view, rows)) {
+        PyBuffer_Release(&view);
+        PyErr_SetString(PyExc_RuntimeError, "the mapping output array has an unexpected layout");
+        return false;
+    }
+    return true;
 }
 
 // Copies the array a Python override wrote back into the C++ output span. Called only when the override
-// returned normally; rows it left untouched stay NaN.
+// returned normally; rows it left untouched stay NaN. A bad buffer is reported by OverrideErrorReporter.
 inline void mappingCopyOut(std::span<QPointF> out, PyObject* array)
 {
-    if (!array)
-        return;
     Py_buffer view {};
-    if (PyObject_GetBuffer(array, &view, PyBUF_WRITABLE | PyBUF_STRIDES | PyBUF_FORMAT) != 0) {
-        PyErr_Clear();
+    if (!mappingAcquireWritablePointsBuffer(array, out.size(), view))
         return;
-    }
-    const bool expected = view.ndim == 2 && view.itemsize == static_cast<Py_ssize_t>(sizeof(double))
-        && formatCodeOf(view) == 'd' && view.shape[0] == static_cast<Py_ssize_t>(out.size())
-        && view.shape[1] == 2 && view.strides[0] == static_cast<Py_ssize_t>(2 * sizeof(double))
-        && view.strides[1] == static_cast<Py_ssize_t>(sizeof(double));
-    if (expected) {
-        const auto* data = static_cast<const double*>(view.buf);
-        for (std::size_t i = 0; i < out.size(); ++i)
-            out[i] = QPointF(data[2 * i], data[2 * i + 1]);
-    }
+    const auto* data = static_cast<const double*>(view.buf);
+    for (std::size_t i = 0; i < out.size(); ++i)
+        out[i] = QPointF(data[2 * i], data[2 * i + 1]);
     PyBuffer_Release(&view);
 }
 
@@ -146,16 +171,13 @@ inline std::optional<std::vector<QPointF>> mappingPointsFromPython(PyObject* obj
     Py_buffer view {};
     if (PyObject_GetBuffer(object, &view, PyBUF_STRIDES | PyBUF_FORMAT) != 0)
         return std::nullopt;
-    const bool expected = view.ndim == 2 && view.itemsize == static_cast<Py_ssize_t>(sizeof(double))
-        && formatCodeOf(view) == 'd' && view.shape[1] == 2
-        && view.strides[0] == static_cast<Py_ssize_t>(2 * sizeof(double))
-        && view.strides[1] == static_cast<Py_ssize_t>(sizeof(double));
-    if (!expected) {
+    const auto rows = view.shape ? static_cast<std::size_t>(view.shape[0]) : 0;
+    if (!mappingHasPointsLayout(view, rows)) {
         PyBuffer_Release(&view);
         PyErr_SetString(PyExc_TypeError, "expected an (n, 2) float64 array");
         return std::nullopt;
     }
-    std::vector<QPointF> points(static_cast<std::size_t>(view.shape[0]));
+    std::vector<QPointF> points(rows);
     const auto* data = static_cast<const double*>(view.buf);
     for (std::size_t i = 0; i < points.size(); ++i)
         points[i] = QPointF(data[2 * i], data[2 * i + 1]);
@@ -165,73 +187,43 @@ inline std::optional<std::vector<QPointF>> mappingPointsFromPython(PyObject* obj
 
 inline void mappingCopyPointsToPython(PyObject* object, const std::vector<QPointF>& points)
 {
-    if (!object)
-        return;
     Py_buffer view {};
-    if (PyObject_GetBuffer(object, &view, PyBUF_WRITABLE | PyBUF_STRIDES | PyBUF_FORMAT) != 0) {
-        PyErr_Clear();
+    if (!mappingAcquireWritablePointsBuffer(object, points.size(), view))
         return;
-    }
-    const bool expected = view.ndim == 2 && view.itemsize == static_cast<Py_ssize_t>(sizeof(double))
-        && formatCodeOf(view) == 'd' && view.shape[0] == static_cast<Py_ssize_t>(points.size())
-        && view.shape[1] == 2 && view.strides[0] == static_cast<Py_ssize_t>(2 * sizeof(double))
-        && view.strides[1] == static_cast<Py_ssize_t>(sizeof(double));
-    if (expected) {
-        auto* data = static_cast<double*>(view.buf);
-        for (std::size_t i = 0; i < points.size(); ++i) {
-            data[2 * i] = points[i].x();
-            data[2 * i + 1] = points[i].y();
-        }
+    auto* data = static_cast<double*>(view.buf);
+    for (std::size_t i = 0; i < points.size(); ++i) {
+        data[2 * i] = points[i].x();
+        data[2 * i + 1] = points[i].y();
     }
     PyBuffer_Release(&view);
 }
 
-// True when the Python override can take the interleaved map's two arguments (data, out).
-// The batch-only override takes three, so the C++ default interleaved map calls it through batch.
+// Python attributes with the error cleared when absent.
+inline PyObject* mappingOptionalAttr(PyObject* object, const char* name)
+{
+    PyObject* value = PyObject_GetAttrString(object, name);
+    if (!value)
+        PyErr_Clear();
+    return value;
+}
+
+// A Python override of the batch map takes three positional parameters after self (keys, values, out),
+// even when out has a default such as None; an interleaved override takes two (data, out). Anything
+// else (varargs, partials, C callables) falls back to the C++ default, which calls the batch override.
 inline bool mappingOverrideAcceptsInterleaved(PyObject* callable)
 {
     if (!callable)
         return false;
-    Shiboken::AutoDecRef function(PyObject_GetAttrString(callable, "__func__"));
-    const bool bound = !function.isNull();
-    if (function.isNull())
-        PyErr_Clear();
-    PyObject* target = bound ? function.object() : callable;
-    Shiboken::AutoDecRef code(PyObject_GetAttrString(target, "__code__"));
-    if (code.isNull()) {
-        PyErr_Clear();
-        return true;
-    }
-    Shiboken::AutoDecRef argCountObject(PyObject_GetAttrString(code.object(), "co_argcount"));
-    if (argCountObject.isNull()) {
-        PyErr_Clear();
-        return true;
-    }
-    const long argCount = PyLong_AsLong(argCountObject.object());
-    if (argCount < 0) {
-        PyErr_Clear();
-        return true;
-    }
-    Shiboken::AutoDecRef flagsObject(PyObject_GetAttrString(code.object(), "co_flags"));
-    if (flagsObject.isNull()) {
-        PyErr_Clear();
-        return true;
-    }
-    const long flags = PyLong_AsLong(flagsObject.object());
-    if (flags < 0) {
-        PyErr_Clear();
-        return true;
-    }
-    if ((flags & 0x04) != 0)
-        return true;
-    long defaults = 0;
-    Shiboken::AutoDecRef defaultsObject(PyObject_GetAttrString(target, "__defaults__"));
-    if (defaultsObject.isNull())
-        PyErr_Clear();
-    else if (PyTuple_Check(defaultsObject.object()))
-        defaults = PyTuple_Size(defaultsObject.object());
-    const long required = argCount - defaults - (bound ? 1 : 0);
-    return required <= 2;
+    Shiboken::AutoDecRef function(mappingOptionalAttr(callable, "__func__"));
+    PyObject* target = function.isNull() ? callable : function.object();
+    Shiboken::AutoDecRef code(mappingOptionalAttr(target, "__code__"));
+    if (code.isNull())
+        return false;
+    Shiboken::AutoDecRef argCountObject(mappingOptionalAttr(code.object(), "co_argcount"));
+    if (argCountObject.isNull() || !PyLong_Check(argCountObject.object()))
+        return false;
+    const long positional = PyLong_AsLong(argCountObject.object()) - (function.isNull() ? 0 : 1);
+    return positional == 2;
 }
 
 inline void mappingCallDefaultInterleaved(const QCPCustomMapping* mapping, std::span<const QPointF> data,
@@ -240,22 +232,22 @@ inline void mappingCallDefaultInterleaved(const QCPCustomMapping* mapping, std::
     mapping->QCPCustomMapping::map(data, out);
 }
 
-// The equivalentTo override result as (bool, QPointF); sets delta when the parse succeeds.
+// The equivalentTo override result as (bool, QPointF); sets delta only when the override says true.
 inline bool mappingEquivalentFromPython(PyObject* result, QPointF* delta)
 {
     if (!PyTuple_Check(result) || PyTuple_Size(result) != 2) {
         PyErr_SetString(PyExc_TypeError, "equivalentTo must return a (bool, QPointF) tuple");
         return false;
     }
-    const bool equivalent = PyObject_IsTrue(PyTuple_GetItem(result, 0)) == 1;
-    if (PyErr_Occurred())
+    const int truth = PyObject_IsTrue(PyTuple_GetItem(result, 0));
+    if (truth <= 0)
         return false;
     QPointF offset;
     if (!copyValueFromPython("QPointF", PyTuple_GetItem(result, 1), offset))
         return false;
     if (delta)
         *delta = offset;
-    return equivalent;
+    return true;
 }
 
 inline PyObject* mappingEquivalentToPython(bool equivalent, const QPointF& delta)
