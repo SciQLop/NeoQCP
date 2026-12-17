@@ -117,7 +117,7 @@ C++, usable, and the C++ class is the path when speed matters. The docs say so i
 
 ## Non-goals
 
-- New C++ API, and any change under `src/`.
+- New C++ API, and any change under `src/` except the MSVC 19.52 miscompile workaround in `QCPPlottable1D::at` (and the same clamp in `QCPDataContainer::at`, plus defensive rewrites in `preallocateGrow` and `advanceCycleIndices`; no API or behaviour change).
 - Python mappings at C++ speed. A user who needs speed writes the C++ class.
 - New built-in geometries (skew-T, map projections) shipped by the library.
 

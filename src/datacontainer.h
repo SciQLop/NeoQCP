@@ -922,11 +922,12 @@ void QCPDataContainer<DataType>::preallocateGrow(int minimumPreallocSize)
         return;
 
     int newPreallocSize = minimumPreallocSize;
-    // why: MSVC 19.52 /O2 miscompiles a reference-returning qBound here (wrong stack slot).
+    // why: same reference-returning qBound pattern as at(); changed defensively, no miscompile
+    // shown here.
     const int iteration = mPreallocIteration + 4;
     const int shift = iteration < 4 ? 4 : (iteration > 15 ? 15 : iteration);
-    newPreallocSize += (1u << shift) - 12;
     // do 4 up to 32768-12 preallocation, doubling in each intermediate iteration
+    newPreallocSize += (1u << shift) - 12;
     ++mPreallocIteration;
 
     int sizeDifference = newPreallocSize - mPreallocSize;
