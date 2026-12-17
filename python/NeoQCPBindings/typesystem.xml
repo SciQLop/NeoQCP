@@ -1677,26 +1677,134 @@
     <!-- Tickers: the tick generators of an axis. Plain C++ objects, not QObjects: an axis shares the Python
          object it is given (setTicker, glue-axes.h). -->
     <object-type name="QCPAxisTicker">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-tickers.h"/>
         <enum-type name="TickStepStrategy" python-type="IntEnum"/>
         <!-- getMantissa has a raw out-pointer; the tick helper is not for Python. -->
         <modify-function signature="getMantissa(double,double*)const" remove="all"/>
+        <!-- Python overrides of the tick hooks. Each hook validates its return through the
+             conversion rule, reports exceptions/wrong types via OverrideErrorReporter, and falls
+             back to a safe value. A per-generate failure flag suppresses later hooks and clears
+             the major ticks when createLabelVector runs, so a bad hook yields no ticks that frame. -->
+        <modify-function signature="getTickStep(const QCPRange&amp;)">
+            <modify-argument index="return">
+                <replace-type modified-type="PyObject"/>
+                <replace-default-expression with="tickerFallbackDouble()"/>
+                <conversion-rule>
+                    <target-to-native>
+                        <add-conversion>%RETURN_TYPE %out = tickerDoubleFromPython(%PYARG_0);</add-conversion>
+                    </target-to-native>
+                    <native-to-target>%PYARG_0 = tickerDoubleToPython(%0);</native-to-target>
+                </conversion-rule>
+            </modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter; tickerResetFrame();</inject-code>
+            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter; tickerResetFrame();</inject-code>
+        </modify-function>
+        <modify-function signature="getSubTickCount(double)">
+            <modify-argument index="return">
+                <replace-type modified-type="PyObject"/>
+                <replace-default-expression with="tickerFallbackInt()"/>
+                <conversion-rule>
+                    <target-to-native>
+                        <add-conversion>%RETURN_TYPE %out = tickerIntFromPython(%PYARG_0);</add-conversion>
+                    </target-to-native>
+                    <native-to-target>%PYARG_0 = tickerIntToPython(%0);</native-to-target>
+                </conversion-rule>
+            </modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter; if (tickerFrameFailed()) return tickerFallbackInt();</inject-code>
+            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter; if (tickerFrameFailed()) return tickerFallbackInt();</inject-code>
+        </modify-function>
+        <modify-function signature="getTickLabel(double,const QLocale&amp;,QChar,int)">
+            <modify-argument index="return">
+                <replace-type modified-type="PyObject"/>
+                <replace-default-expression with="tickerFallbackString()"/>
+                <conversion-rule>
+                    <target-to-native>
+                        <add-conversion>%RETURN_TYPE %out = tickerStringFromPython(%PYARG_0, "getTickLabel");</add-conversion>
+                    </target-to-native>
+                    <native-to-target>%PYARG_0 = tickerStringToPython(%0);</native-to-target>
+                </conversion-rule>
+            </modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter; if (tickerFrameFailed()) return tickerFallbackString();</inject-code>
+            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter; if (tickerFrameFailed()) return tickerFallbackString();</inject-code>
+        </modify-function>
+        <modify-function signature="createTickVector(double,const QCPRange&amp;)">
+            <modify-argument index="return">
+                <replace-type modified-type="PyObject"/>
+                <replace-default-expression with="tickerFallbackDoubles()"/>
+                <conversion-rule>
+                    <target-to-native>
+                        <add-conversion>%RETURN_TYPE %out = tickerDoublesFromPython(%PYARG_0, "createTickVector");</add-conversion>
+                    </target-to-native>
+                    <native-to-target>%PYARG_0 = tickerDoublesToPython(%0);</native-to-target>
+                </conversion-rule>
+            </modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter; if (tickerFrameFailed()) return tickerFallbackDoubles();</inject-code>
+            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter; if (tickerFrameFailed()) return tickerFallbackDoubles();</inject-code>
+        </modify-function>
+        <modify-function signature="createSubTickVector(int,const QList&lt;double&gt;&amp;)">
+            <modify-argument index="return">
+                <replace-type modified-type="PyObject"/>
+                <replace-default-expression with="tickerFallbackDoubles()"/>
+                <conversion-rule>
+                    <target-to-native>
+                        <add-conversion>%RETURN_TYPE %out = tickerDoublesFromPython(%PYARG_0, "createSubTickVector");</add-conversion>
+                    </target-to-native>
+                    <native-to-target>%PYARG_0 = tickerDoublesToPython(%0);</native-to-target>
+                </conversion-rule>
+            </modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter; if (tickerFrameFailed()) return tickerFallbackDoubles();</inject-code>
+            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter; if (tickerFrameFailed()) return tickerFallbackDoubles();</inject-code>
+        </modify-function>
+        <modify-function signature="createLabelVector(const QList&lt;double&gt;&amp;,const QLocale&amp;,QChar,int)">
+            <modify-argument index="return">
+                <replace-type modified-type="PyObject"/>
+                <replace-default-expression with="tickerFallbackStrings()"/>
+                <conversion-rule>
+                    <target-to-native>
+                        <add-conversion>%RETURN_TYPE %out = tickerStringsFromPython(%PYARG_0, "createLabelVector");</add-conversion>
+                    </target-to-native>
+                    <native-to-target>%PYARG_0 = tickerStringsToPython(%0);</native-to-target>
+                </conversion-rule>
+            </modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter; TickerTicksClearGuard tickerTicksGuard(ticks); if (tickerFrameFailed()) return tickerFallbackStrings();</inject-code>
+            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter; TickerTicksClearGuard tickerTicksGuard(ticks); if (tickerFrameFailed()) return tickerFallbackStrings();</inject-code>
+        </modify-function>
+        <!-- generate fills out-vectors; it is not a Python override point. A subclass method named
+             generate is just a Python attribute and C++ calls the base implementation. -->
+        <modify-function signature="generate(const QCPRange&amp;,const QLocale&amp;,QChar,int,QList&lt;double&gt;&amp;,QList&lt;double&gt;*,QList&lt;QString&gt;*)" access="final"/>
     </object-type>
     <object-type name="QCPAxisTickerText">
+        <inject-code class="native" position="beginning" file="glue-tickers.h"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-axes.h"/>
     </object-type>
     <object-type name="QCPAxisTickerDateTime">
+        <inject-code class="native" position="beginning" file="glue-tickers.h"/>
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <enum-type name="DateStrategy" python-type="IntEnum"/>
     </object-type>
     <object-type name="QCPAxisTickerFixed">
+        <inject-code class="native" position="beginning" file="glue-tickers.h"/>
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <enum-type name="ScaleStrategy" python-type="IntEnum"/>
     </object-type>
-    <object-type name="QCPAxisTickerLog"/>
+    <object-type name="QCPAxisTickerLog">
+        <inject-code class="native" position="beginning" file="glue-tickers.h"/>
+        <inject-code class="native" position="beginning" file="glue.h"/>
+    </object-type>
     <object-type name="QCPAxisTickerPi">
+        <inject-code class="native" position="beginning" file="glue-tickers.h"/>
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <enum-type name="FractionStyle" python-type="IntEnum"/>
     </object-type>
-    <object-type name="QCPAxisTickerSymlog"/>
+    <object-type name="QCPAxisTickerSymlog">
+        <inject-code class="native" position="beginning" file="glue-tickers.h"/>
+        <inject-code class="native" position="beginning" file="glue.h"/>
+    </object-type>
     <object-type name="QCPAxisTickerTime">
+        <inject-code class="native" position="beginning" file="glue-tickers.h"/>
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <enum-type name="TimeUnit" python-type="IntEnum"/>
     </object-type>
     <!-- Label renderers: typesetters an axis draws its label through. A Python subclass overrides

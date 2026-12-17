@@ -23,6 +23,9 @@
 // The coordinate-system glue (glue-systems.h): systems made in Python and rectangles that create them.
 #include "glue-systems.h"
 
+// The ticker glue (glue-tickers.h): validated Python ticker hook results and frame fallbacks.
+#include "glue-tickers.h"
+
 // The label-renderer glue (glue-renderer.h): painter lifetime and the Python default renderer.
 #include "glue-renderer.h"
 
