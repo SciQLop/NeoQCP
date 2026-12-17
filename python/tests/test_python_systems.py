@@ -13,6 +13,7 @@ from PySide6.QtGui import QColor, QPainterPath, QPen
 from PySide6.QtTest import QTest
 
 import NeoQCP
+from NeoQCP import NeoQCPBindings as _bindings
 from NeoQCP import QCP, QCPTransform
 
 
@@ -53,7 +54,7 @@ def _has_red_near(image, x, y, radius=4):
     return False
 
 
-def _sheared_center(rect, key):
+def _unsheared_center(rect, key):
     x_axis = rect.xAxis()
     y_axis = rect.yAxis()
     x = x_axis.coordToPixel(key)
@@ -174,7 +175,7 @@ def test_a_python_shear_rect_draws_a_graph_sheared(qapp):
     assert plot.plotLayout().addElement(0, 0, rect) is rect
     rect.xAxis().setRange(0.0, 10.0)
     rect.yAxis().setRange(-1.0, 1.0)
-    graph = rect.line([4.8, 5.2], [0.0, 0.0], pen=QPen(RED, 3))
+    rect.line([4.8, 5.2], [0.0, 0.0], pen=QPen(RED, 3))
     plot.replot()
 
     assert rect.create_calls == 1
@@ -189,7 +190,7 @@ def test_a_python_shear_rect_draws_a_graph_sheared(qapp):
     assert mapping.batch_calls >= 1
 
     image = _image(plot)
-    x_axis_center, y_center = _sheared_center(rect, 5.0)
+    x_axis_center, y_center = _unsheared_center(rect, 5.0)
     shift = system.shear * (rect.rect().bottom() - y_center)
     assert _has_red_near(image, x_axis_center + shift, y_center)
     assert not _has_red_near(image, x_axis_center, y_center, radius=2)
@@ -218,7 +219,7 @@ def test_interleaved_map_override_is_reached_by_drawing_replay(qapp):
     assert isinstance(mapping, InterleavedShearMapping)
     assert mapping.interleaved_calls >= 1
     image = _image(plot)
-    x_center, y_center = _sheared_center(rect, 5.0)
+    x_center, y_center = _unsheared_center(rect, 5.0)
     shift = system.shear * (rect.rect().bottom() - y_center)
     assert _has_red_near(image, x_center + shift, y_center)
     assert not _has_red_near(image, x_center, y_center, radius=2)
@@ -234,7 +235,7 @@ def test_parameters_changed_repaints_with_the_new_shear(qapp):
     rect.line([4.8, 5.2], [0.0, 0.0], pen=QPen(RED, 3))
     plot.replot()
     system = rect.created_systems[0]
-    x_center, y_center = _sheared_center(rect, 5.0)
+    x_center, y_center = _unsheared_center(rect, 5.0)
     old_shift = system.shear * (rect.rect().bottom() - y_center)
     assert _has_red_near(_image(plot), x_center + old_shift, y_center)
 
@@ -253,11 +254,15 @@ def test_a_raising_transform_is_reported_once_with_the_fallback(qapp):
         def __init__(self, area, key_axis, value_axis):
             super().__init__(area, key_axis, value_axis)
             self.raise_transform = True
+            self.fallback = False
 
         def transform(self):
             if self.raise_transform:
                 self.raise_transform = False
+                self.fallback = True
                 raise RuntimeError("transform boom")
+            if self.fallback:
+                return QCPTransform()
             return super().transform()
 
     class RaisingTransformRect(ShearRect):
@@ -275,10 +280,12 @@ def test_a_raising_transform_is_reported_once_with_the_fallback(qapp):
     assert len(reports) == 1
     assert isinstance(reports[0], RuntimeError)
     assert "transform boom" in str(reports[0])
-    plot.replot()
     system = rect.created_systems[0]
-    x_center, y_center = _sheared_center(rect, 5.0)
+    x_center, y_center = _unsheared_center(rect, 5.0)
     shift = system.shear * (rect.rect().bottom() - y_center)
+    assert not _has_red_near(_image(plot), x_center + shift, y_center)
+    system.fallback = False
+    plot.replot()
     assert _has_red_near(_image(plot), x_center + shift, y_center)
 
 
@@ -287,11 +294,15 @@ def test_a_raising_clip_rect_is_reported_once_with_the_fallback(qapp):
         def __init__(self, area, key_axis, value_axis):
             super().__init__(area, key_axis, value_axis)
             self.raise_clip = True
+            self.fallback = False
 
         def clipRect(self):
             if self.raise_clip:
                 self.raise_clip = False
+                self.fallback = True
                 raise RuntimeError("clipRect boom")
+            if self.fallback:
+                return QRectF().toRect()
             return super().clipRect()
 
     class RaisingClipRect(ShearRect):
@@ -309,10 +320,12 @@ def test_a_raising_clip_rect_is_reported_once_with_the_fallback(qapp):
     assert len(reports) == 1
     assert isinstance(reports[0], RuntimeError)
     assert "clipRect boom" in str(reports[0])
-    plot.replot()
     system = rect.created_systems[0]
-    x_center, y_center = _sheared_center(rect, 5.0)
+    x_center, y_center = _unsheared_center(rect, 5.0)
     shift = system.shear * (rect.rect().bottom() - y_center)
+    assert not _has_red_near(_image(plot), x_center + shift, y_center)
+    system.fallback = False
+    plot.replot()
     assert _has_red_near(_image(plot), x_center + shift, y_center)
 
 
@@ -339,7 +352,7 @@ def test_create_system_returning_a_non_system_warns_and_falls_back(qapp, returne
     assert rect.create_calls >= 1
     assert warnings
     image = _image(plot)
-    x_center, y_center = _sheared_center(rect, 5.0)
+    x_center, y_center = _unsheared_center(rect, 5.0)
     assert _has_red_near(image, x_center, y_center)
 
 
@@ -377,7 +390,7 @@ def test_a_super_create_system_returns_a_cartesian_system(qapp):
     assert system.clipRect() == rect.rect()
     assert system.contains(QPointF(x_axis.coordToPixel(5.0), y_axis.coordToPixel(0.0)))
     image = _image(plot)
-    x_center, y_center = _sheared_center(rect, 5.0)
+    x_center, y_center = _unsheared_center(rect, 5.0)
     assert _has_red_near(image, x_center, y_center)
 
 
@@ -407,3 +420,226 @@ def test_plot_deleted_with_python_rect_and_system_raises_and_mapping_stays_usabl
         system.revision()
     after = QCPTransform.custom(mapping, 77).map(keys, values)
     assert np.allclose(after, before)
+
+
+def _plot_with_system(system_class, rect_class=None, setup=None):
+    if rect_class is None:
+        class Rect(ShearRect):
+            pass
+        rect_class = Rect
+    rect_class.system_class = system_class
+    plot = _shown_plot()
+    plot.plotLayout().clear()
+    rect = rect_class(plot)
+    plot.plotLayout().addElement(0, 0, rect)
+    rect.xAxis().setRange(0.0, 10.0)
+    rect.yAxis().setRange(-1.0, 1.0)
+    if setup is not None:
+        setup(plot, rect)
+    return plot, rect
+
+
+def test_raising_contains_reports_once_and_falls_back_to_false(qapp):
+    class RaisingContainsSystem(ShearSystem):
+        def __init__(self, area, key_axis, value_axis):
+            super().__init__(area, key_axis, value_axis)
+            self.raise_contains = True
+
+        def contains(self, pixel):
+            if self.raise_contains:
+                self.raise_contains = False
+                raise RuntimeError("contains boom")
+            return super().contains(pixel)
+
+    plot, rect = _plot_with_system(RaisingContainsSystem)
+    graph = rect.line([4.8, 5.2], [0.0, 0.0], pen=QPen(RED, 3))
+    plot.replot()
+    x_center, y_center = _unsheared_center(rect, 5.0)
+    with _unraisable_reports() as reports:
+        hit = graph.selectTest(QPointF(x_center, y_center), False)
+    assert len(reports) == 1
+    assert isinstance(reports[0], RuntimeError)
+    assert "contains boom" in str(reports[0])
+    assert hit == -1
+
+
+def test_raising_key_window_reports_once_with_an_empty_fallback(qapp):
+    class RaisingKeyWindowSystem(ShearSystem):
+        def __init__(self, area, key_axis, value_axis):
+            super().__init__(area, key_axis, value_axis)
+            self.raise_key_window = True
+
+        def keyWindow(self):
+            if self.raise_key_window:
+                self.raise_key_window = False
+                raise RuntimeError("keyWindow boom")
+            return super().keyWindow()
+
+    plot, rect = _plot_with_system(RaisingKeyWindowSystem)
+    rect.line([4.8, 5.2], [0.0, 0.0], pen=QPen(RED, 3))
+    with _unraisable_reports() as reports:
+        plot.replot()
+    assert len(reports) == 1
+    assert isinstance(reports[0], RuntimeError)
+    assert "keyWindow boom" in str(reports[0])
+    system = rect.created_systems[0]
+    x_center, y_center = _unsheared_center(rect, 5.0)
+    shift = system.shear * (rect.rect().bottom() - y_center)
+    assert _has_red_near(_image(plot), x_center + shift, y_center)
+
+
+def test_raising_kind_reports_once_with_the_custom_fallback(qapp):
+    class RaisingKindSystem(ShearSystem):
+        def __init__(self, area, key_axis, value_axis):
+            super().__init__(area, key_axis, value_axis)
+            self.raise_kind = True
+
+        def kind(self):
+            if self.raise_kind:
+                self.raise_kind = False
+                raise RuntimeError("kind boom")
+            return super().kind()
+
+    plot, rect = _plot_with_system(RaisingKindSystem)
+    with _unraisable_reports() as reports:
+        rect.line([4.8, 5.2], [0.0, 0.0], pen=QPen(RED, 3))
+        plot.replot()
+    assert len(reports) == 1
+    assert isinstance(reports[0], RuntimeError)
+    assert "kind boom" in str(reports[0])
+    system = rect.created_systems[0]
+    x_center, y_center = _unsheared_center(rect, 5.0)
+    shift = system.shear * (rect.rect().bottom() - y_center)
+    assert _has_red_near(_image(plot), x_center + shift, y_center)
+
+
+def test_raising_icon_transform_reports_once_with_an_invalid_fallback(qapp):
+    class RaisingIconSystem(ShearSystem):
+        def __init__(self, area, key_axis, value_axis):
+            super().__init__(area, key_axis, value_axis)
+            self.raise_icon = True
+
+        def iconTransform(self, box, rect):
+            if self.raise_icon:
+                self.raise_icon = False
+                raise RuntimeError("iconTransform boom")
+            return super().iconTransform(box, rect)
+
+    plot, rect = _plot_with_system(RaisingIconSystem)
+    rect.line([4.8, 5.2], [0.0, 0.0], pen=QPen(RED, 3))
+    plot.replot()
+    system = rect.created_systems[0]
+    with _unraisable_reports() as reports:
+        transform = _bindings._probeIconTransform(system)
+    assert len(reports) == 1
+    assert isinstance(reports[0], RuntimeError)
+    assert "iconTransform boom" in str(reports[0])
+    assert not transform.valid()
+
+
+def test_raising_capabilities_reports_once_with_an_empty_fallback(qapp):
+    class RaisingCapabilitiesSystem(ShearSystem):
+        def __init__(self, area, key_axis, value_axis):
+            super().__init__(area, key_axis, value_axis)
+            self.raise_capabilities = True
+
+        def capabilities(self):
+            if self.raise_capabilities:
+                self.raise_capabilities = False
+                raise RuntimeError("capabilities boom")
+            return super().capabilities()
+
+    class RaisingCapabilitiesRect(ShearRect):
+        system_class = RaisingCapabilitiesSystem
+
+    plot = _shown_plot()
+    plot.plotLayout().clear()
+    rect = RaisingCapabilitiesRect(plot)
+    plot.plotLayout().addElement(0, 0, rect)
+    rect.xAxis().setRange(0.0, 10.0)
+    rect.yAxis().setRange(-1.0, 1.0)
+    with pytest.warns(NeoQCP.MisuseWarning), _unraisable_reports() as reports:
+        rect.line([4.8, 5.2], [0.0, 0.0], pen=QPen(RED, 3))
+        plot.replot()
+    assert len(reports) == 1
+    assert isinstance(reports[0], RuntimeError)
+    assert "capabilities boom" in str(reports[0])
+    system = rect.created_systems[0]
+    x_center, y_center = _unsheared_center(rect, 5.0)
+    shift = system.shear * (rect.rect().bottom() - y_center)
+    assert not _has_red_near(_image(plot), x_center + shift, y_center)
+
+
+@pytest.mark.parametrize("wrong", ["area", "axes"])
+def test_create_system_for_another_area_or_axes_warns_and_falls_back(qapp, wrong):
+    class WrongSystemRect(NeoQCP.QCPAxisRect):
+        def __init__(self, plot):
+            super().__init__(plot)
+            self.plot = plot
+            self.other = None
+            self.create_calls = 0
+
+        def createSystem(self, key, value):
+            self.create_calls += 1
+            if wrong == "axes":
+                return ShearSystem(self, value, key)
+            self.other = NeoQCP.QCPAxisRect(self.plot)
+            self.plot.plotLayout().addElement(0, 1, self.other)
+            return ShearSystem(self.other, self.other.xAxis(), self.other.yAxis())
+
+    plot = _shown_plot()
+    plot.plotLayout().clear()
+    rect = WrongSystemRect(plot)
+    plot.plotLayout().addElement(0, 0, rect)
+    rect.xAxis().setRange(4.0, 6.0)
+    rect.yAxis().setRange(-1.0, 1.0)
+    with pytest.warns(NeoQCP.MisuseWarning):
+        rect.line([4.3, 4.7], [0.0, 0.0], pen=QPen(RED, 3))
+        plot.replot()
+    assert rect.create_calls >= 1
+    system = rect.system(rect.xAxis(), rect.yAxis())
+    assert isinstance(system, NeoQCP.QCPCartesianSystem)
+    x_center, y_center = _unsheared_center(rect, 4.5)
+    assert _has_red_near(_image(plot), x_center, y_center)
+
+
+def test_cartesian_and_polar_systems_cannot_be_constructed_from_python():
+    for cls in (NeoQCP.QCPCartesianSystem, NeoQCP.QCPPolarSystem):
+        with pytest.raises(TypeError) as error:
+            cls()
+        assert str(error.value) == rf"cannot create 'NeoQCPBindings.{cls.__name__}' instances ¯\_(ツ)_/¯"
+
+
+def test_a_polar_area_system_comes_back_as_a_polar_system(qapp):
+    plot = _shown_plot()
+    plot.plotLayout().clear()
+    area = NeoQCP.QCPPolarArea(plot)
+    plot.plotLayout().addElement(0, 0, area)
+    system = area.system(area.angularAxis(), area.radialAxis())
+    assert isinstance(system, NeoQCP.QCPPolarSystem)
+    assert isinstance(system, NeoQCP.QCPCoordinateSystem)
+    assert system.area() is area
+
+
+def test_raising_clip_path_reports_once_with_an_empty_fallback(qapp):
+    class RaisingClipPathSystem(ShearSystem):
+        def __init__(self, area, key_axis, value_axis):
+            super().__init__(area, key_axis, value_axis)
+            self.raise_clip_path = True
+
+        def clipPath(self):
+            if self.raise_clip_path:
+                self.raise_clip_path = False
+                raise RuntimeError("clipPath boom")
+            return super().clipPath()
+
+    plot, rect = _plot_with_system(RaisingClipPathSystem)
+    rect.line([4.8, 5.2], [0.0, 0.0], pen=QPen(RED, 3))
+    plot.replot()
+    system = rect.created_systems[0]
+    with _unraisable_reports() as reports:
+        path = _bindings._probeClipPath(system)
+    assert len(reports) == 1
+    assert isinstance(reports[0], RuntimeError)
+    assert "clipPath boom" in str(reports[0])
+    assert path.isEmpty()

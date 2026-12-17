@@ -96,8 +96,10 @@ C++, usable, and the C++ class is the path when speed matters. The docs say so i
   - *Helpers return what step 2 already returns* for `keyAxis()`, `valueAxis()` and `area()` (the bound part types,
     not raw handles), and `QCPAxisRect.rect()` is reachable, so the shear twin reads like the C++ snippet.
   - *Protected methods* (`createSystem`, `revision`, `parametersChanged`, the system constructor) are callable from
-    a Python subclass (`super().createSystem(key, value)`, `QCPCartesianSystem(rect, key, value)`), as PySide does
-    for protected members; they are not made public.
+    a Python subclass (`super().createSystem(key, value)`), as PySide does for protected members; they are not made
+    public. `createSystem` is overridable on `QCPAxisRect` (QCPArea's stays pure and unbound). The Cartesian and
+    polar system classes have private C++ constructors (friends of their area), so Python gets one through
+    `super().createSystem(key, value)` rather than a constructor call.
   - *`plotLayout().clear()`* is reachable with the ownership rules of `addElement`, so a twin can drop the default
     rect; the Python rect keeps no owner link to the plot.
 - **Errors in any Python override** never crash and never leak: the step-4 `OverrideErrorReporter` reports them to

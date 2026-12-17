@@ -146,6 +146,17 @@ def polar_area(e):
     return area
 
 
+def python_created_system(e):
+    class CreateSystemRect(NeoQCP.QCPAxisRect):
+        def createSystem(self, key, value):
+            return super().createSystem(key, value)
+
+    e.plot.plotLayout().clear()
+    rect = CreateSystemRect(e.plot)
+    e.plot.plotLayout().addElement(0, 0, rect)
+    return rect.system(rect.xAxis(), rect.yAxis())
+
+
 def locator_hit(e):
     locator = B.QCPDataLocator()
     locator.setPlottable(e.graph)
@@ -252,7 +263,7 @@ COVERED = {
     "graph": (lambda e: group_graph_row(e).graph(), B.QCPGraph),
     "clipAxisRect": (lambda e: e.plot.addLine().clipAxisRect(), B.QCPAxisRect),
     "area": (lambda e: e.rect.system(e.x, e.y).area(), B.QCPArea),
-    "createSystem": (lambda e: e.rect.system(e.x, e.y), B.QCPCoordinateSystem),
+    "createSystem": (lambda e: python_created_system(e), B.QCPCoordinateSystem),
     "system": (lambda e: e.rect.system(e.x, e.y), B.QCPCoordinateSystem),
 }
 
@@ -316,7 +327,9 @@ def test_part_return_is_owned_and_invalid_once_its_plot_is_freed(qapp, name):
     plot_ref = weakref.ref(env.plot)
     value = call(env)
     parts = value if isinstance(value, list) else [value]
-    assert parts and all(isinstance(part, expected) for part in parts)
+    assert parts, name
+    for part in parts:
+        assert isinstance(part, expected), (name, type(part).__name__)
     del env, value
     gc.collect()
     plot = plot_ref()

@@ -16,8 +16,9 @@
     ((rect)->QCPAxisRect::NEOQCP_CREATE_SYSTEM_NAME((key), (value)))
 
 // Calls a Python QCPAxisRect::createSystem override. A returned system is handed to C++ (the area owns
-// its children); None or a non-system is misuse and falls back to the base class's system.
-inline QCPCoordinateSystem* createSystemFromPython(PyObject* callable, QCPAxisBase* key,
+// its children); None, a non-system, or a system made for another area/axis pair is misuse and falls
+// back to the base class's system.
+inline QCPCoordinateSystem* createSystemFromPython(PyObject* callable, QCPArea* area, QCPAxisBase* key,
                                                    QCPAxisBase* value, const char* owner,
                                                    const char* funcName)
 {
@@ -43,22 +44,24 @@ inline QCPCoordinateSystem* createSystemFromPython(PyObject* callable, QCPAxisBa
         Shiboken::Errors::storePythonOverrideErrorOrPrint(owner, funcName);
         return nullptr;
     }
-    if (result.object() == Py_None) {
-        qcp::reportMisuse(Q_FUNC_INFO, "createSystem must return a QCPCoordinateSystem");
-        return nullptr;
-    }
-    if (!Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<QCPCoordinateSystem>(),
-                                                                 result.object())) {
-        qcp::reportMisuse(Q_FUNC_INFO, "createSystem must return a QCPCoordinateSystem");
-        return nullptr;
-    }
-    if (!Shiboken::Object::isValid(result.object(), true))
-        return nullptr;
     QCPCoordinateSystem* system = nullptr;
-    Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<QCPCoordinateSystem>(), result.object(),
-                                              &system);
-    if (!system) {
-        qcp::reportMisuse(Q_FUNC_INFO, "createSystem must return a QCPCoordinateSystem");
+    bool valid = result.object() != Py_None
+        && Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<QCPCoordinateSystem>(),
+                                                                  result.object());
+    if (valid) {
+        if (!Shiboken::Object::isValid(result.object(), true))
+            return nullptr;
+        Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<QCPCoordinateSystem>(),
+                                                  result.object(), &system);
+    }
+    if (!system || system->area().get() != area || system->keyAxis().get() != key
+        || system->valueAxis().get() != value) {
+        if (system) {
+            invalidateOnDestroy(system);
+            delete system;
+        }
+        qcp::reportMisuse(Q_FUNC_INFO,
+                          "createSystem must return a QCPCoordinateSystem for this area and axis pair");
         return nullptr;
     }
     auto* wrapper = reinterpret_cast<SbkObject*>(result.object());

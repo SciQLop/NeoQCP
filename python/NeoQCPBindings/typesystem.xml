@@ -34,6 +34,22 @@
             %PYARG_0 = PyBool_FromLong(interpreterStopping().load());
         </inject-code>
     </add-function>
+    <!-- Test-only private probe: calls the virtual through C++ so a Python override's fallback and
+         report can be checked for clipPath, which no drawing path calls yet. Not exported by NeoQCP. -->
+    <add-function signature="_probeClipPath(QCPCoordinateSystem*@system@)" return-type="QPainterPath">
+        <inject-code class="target" position="beginning">
+            QPainterPath path = %1-&gt;clipPath();
+            %PYARG_0 = %CONVERTTOPYTHON[QPainterPath](path);
+        </inject-code>
+    </add-function>
+    <!-- Test-only private probe: calls iconTransform through C++ so a Python override's fallback
+         and report can be checked; no legend row reaches paintIcon for a graph in Task 2 tests. Not exported. -->
+    <add-function signature="_probeIconTransform(QCPCoordinateSystem*@system@)" return-type="QCPTransform">
+        <inject-code class="target" position="beginning">
+            QCPTransform transform = %1-&gt;iconTransform(QCPDataBox{0.0, 1.0, 0.0, 1.0}, QRectF(0.0, 0.0, 10.0, 10.0));
+            %PYARG_0 = %CONVERTTOPYTHON[QCPTransform](transform);
+        </inject-code>
+    </add-function>
     <!-- Converts every part type through glue.h, so each part keeps its plot alive and is invalidated when
          destroyed, whatever conversion carries it (return, signal argument, list element). Run once on
          import: the module init has no per-type hook. A type that is not in the module is an ImportError. -->
@@ -1492,7 +1508,9 @@
         </add-function>
     </object-type>
     <!-- Coordinate systems: the frame an area maps through. Python subclasses make their own; the
-         error fallbacks are empty/default values and every Python override failure is reported once. -->
+         error fallbacks are empty/default values and every Python override failure is reported once.
+         OverrideErrorReporter is injected both native (Python override result path) and shell
+         (missing-override base fallback path) on every virtual, so reporting is uniform. -->
     <object-type name="QCPCoordinateSystem" force-abstract="yes" parent-management="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-systems.h"/>
@@ -1524,26 +1542,32 @@
         <modify-function signature="clipPath()const">
             <modify-argument index="return"><replace-default-expression with="QPainterPath()"/></modify-argument>
             <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+                    <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="clipsToPath()const">
             <modify-argument index="return"><replace-default-expression with="false"/></modify-argument>
             <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+                    <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="contains(QPointF)const">
             <modify-argument index="return"><replace-default-expression with="false"/></modify-argument>
             <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+                    <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="iconTransform(const QCPDataBox&amp;,const QRectF&amp;)const">
             <modify-argument index="return"><replace-default-expression with="QCPTransform()"/></modify-argument>
             <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+                    <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="keyWindow()const">
             <modify-argument index="return"><replace-default-expression with="QCPKeyWindow()"/></modify-argument>
             <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+                    <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="kind()const">
             <modify-argument index="return"><replace-default-expression with="QCPTransform::Kind::Custom"/></modify-argument>
             <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+                    <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
         <modify-function signature="capabilities()const">
             <modify-argument index="return"><replace-default-expression with="QCP::Capabilities()"/></modify-argument>
@@ -2406,11 +2430,14 @@
                 %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPLayoutInset_IDX]), result, self);
             </inject-code>
         </add-function>
+        <!-- Shiboken's injectedCodeCallsCppFunction scan drops the generated direct call in a Python
+             wrapper when an injected snippet contains the literal createSystem(; the token-pasted
+             base call macro in glue-systems.h calls the protected base without that literal. -->
         <modify-function signature="createSystem(QCPAxisBase*,QCPAxisBase*)">
             <inject-code class="shell" position="override">
                 {
                     OverrideErrorReporter overrideErrorReporter;
-                    QCPCoordinateSystem* system = createSystemFromPython(pyOverride.object(), key, value,
+                    QCPCoordinateSystem* system = createSystemFromPython(pyOverride.object(), static_cast&lt;QCPArea*&gt;(this), key, value,
                                                                          "QCPAxisRect", "createSystem");
                     if (system)
                         return system;
