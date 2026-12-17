@@ -153,13 +153,14 @@ Five C++ classes can be subclassed in Python to make your own coordinate geometr
 methods have the same names and signatures as their C++ counterparts; protected methods are called through
 `super()` from the subclass.
 
-- `QCPCustomMapping` maps data points: override `map(self, keys, values, out)` and `inverse(self, pixel)`; the
-  interleaved `map(self, data, out)`, `mapPoint(self, data)` and `equivalentTo(self, other)` may also be overridden.
-  `keys` and `values` are read-only `float64` numpy arrays; `out` is a writable `(n, 2)` `float64` array filled with
-  NaN before the call and copied back into C++ when `map` returns. The arrays are owned copies: an array kept after
-  the call remains safe to use, but writes to it after the call are not seen by the plot. `QCPTransform.custom(mapping,
-  revision)` builds a transform from a Python mapping, and `QCPTransform(keyAxis, valueAxis)` is the ordinary
-  cartesian frame.
+- `QCPCustomMapping` maps data points: override `map(self, keys, values, out)` or `map(self, data, out)`, and
+  `inverse(self, pixel)`. Define one `map`: either form serves both C++ `map` calls. `mapPoint(self, data)` and
+  `equivalentTo(self, other)` may also be overridden. In the batch form, `keys` and `values` are read-only
+  `float64` numpy arrays and `out` is a writable `(n, 2)` `float64` array; in the interleaved form, `data` is a
+  read-only `(n, 2)` `float64` array and `out` is writable. `out` is filled with NaN before the call and copied
+  back into C++ when `map` returns. The arrays are owned copies: an array kept after the call remains safe to
+  use, but writes to it after the call are not seen by the plot. `QCPTransform.custom(mapping, revision)` builds
+  a transform from a Python mapping, and `QCPTransform(keyAxis, valueAxis)` is the ordinary cartesian frame.
 - `QCPCoordinateSystem` gives an axis pair its transform and clip: override `transform`, `clipRect` and
   `capabilities`, and optionally `clipPath`, `clipsToPath`, `contains`, `iconTransform`, `keyWindow` and `kind`.
   `QCPAxisRect` subclasses override `createSystem(self, key, value)` to return their system; the returned system
@@ -173,14 +174,60 @@ methods have the same names and signatures as their C++ counterparts; protected 
   color, text, flags)` and `elide(self, font, text, width)`. The `QPainter` passed to `draw` is valid only during
   that call; using it later raises `RuntimeError`. Install a process default with
   `QCPLabelRenderer.setDefaultRenderer(renderer)` and read it with `QCPLabelRenderer.defaultRenderer()`. A Python
-  default stays alive for the rest of the process, and the built-in default is restored before the interpreter
-  finalises. Attach a renderer to one axis with `axis.setLabelRenderer(renderer_or_None)` (`None` returns it to
-  the process default) and read the renderer in effect with `axis.labelRenderer()`, separately from the process
-  default.
+  default stays alive for the rest of the process; if Python set the default, the built-in default is restored
+  before the interpreter finalises. Attach a renderer to one axis with `axis.setLabelRenderer(renderer_or_None)`
+  (`None` returns it to the process default) and read the renderer in effect with `axis.labelRenderer()`,
+  separately from the process default. A Python renderer attached to an axis stays alive for as long as the axis
+  uses it.
 - `QCPAxisTicker` generates axis ticks: override `getTickStep`, `getSubTickCount`, `getTickLabel`,
   `createTickVector`, `createSubTickVector` and `createLabelVector`. `generate` fills out-vectors and is not an
   override point. If a hook raises or returns the wrong type, the error is reported and the axis draws no ticks for
   that frame; the next frame calls the hook again.
+
+The complete mapping, system and axis rect sample is the shear twin in
+`examples/user-code/systems-shear/systems_shear.py` (run it with `python systems_shear.py --png shear.png`).
+
+A renderer that paints each axis title as a filled block:
+
+```python
+from PySide6.QtCore import QSize
+from PySide6.QtWidgets import QApplication
+import NeoQCP
+
+class BlockTitle(NeoQCP.QCPLabelRenderer):
+    def measure(self, font, text):
+        return QSize(120, 24)
+
+    def draw(self, painter, rect, font, color, text, flags):
+        painter.fillRect(rect, color)
+
+app = QApplication([])
+plot = NeoQCP.QCustomPlot()
+plot.axisRect().xAxis().setLabel("title")
+plot.axisRect().xAxis().setLabelRenderer(BlockTitle())
+plot.show()
+```
+
+A fixed-step ticker that labels each tick in kilometres:
+
+```python
+from PySide6.QtWidgets import QApplication
+import NeoQCP
+
+class KilometreTicker(NeoQCP.QCPAxisTickerFixed):
+    def __init__(self):
+        super().__init__()
+        self.setTickStep(2.0)
+
+    def getTickLabel(self, tick, locale, formatChar, precision):
+        return f"{tick:g} km"
+
+app = QApplication([])
+plot = NeoQCP.QCustomPlot()
+plot.axisRect().xAxis().setRange(0.0, 10.0)
+plot.axisRect().xAxis().setTicker(KilometreTicker())
+plot.show()
+```
 
 Exceptions raised in these overrides are reported through `sys.unraisablehook` rather than raised into the caller,
 and C++ receives a safe fallback. A failed mapping leaves `map`'s `out` array NaN, returns NaN `QCP.Data` from
@@ -189,8 +236,9 @@ and C++ receives a safe fallback. A failed mapping leaves `map`'s `out` array Na
 from `clipPath`, false from `clipsToPath` or `contains`, an empty `QCPKeyWindow` from `keyWindow`,
 `QCPTransform.Kind.Custom` from `kind`, and no capabilities. A failed renderer draws nothing, measures `QSize(0,0)`
 and elides to the input text unchanged. Any failed ticker hook produces no ticks for that frame (empty tick and
-label vectors, zero sub-tick count), and the next frame calls the hook again. Python geometry is for prototyping;
-when speed matters, write the same class in C++.
+label vectors, zero sub-tick count), and the next frame calls the hook again.
+
+Python geometry is for prototyping. When speed matters, write the same class in C++.
 
 ## Mistakes
 
