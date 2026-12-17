@@ -9,7 +9,7 @@
 #define NEOQCP_BINDINGS_GLUE_PLOTTABLES_H
 
 #include <qcustomplot.h>
-#include <type_traits>
+#include <cstdint>
 
 #ifdef QCP_SHIBOKEN_GENERATOR
 class QCPGraphPlottable1D : public QCPPlottable
@@ -30,7 +30,17 @@ public:
 #endif
 
 // plottable1d.h declares QCPPlottable1D as `public Base, public QCPPlottableInterface1D` with
-// `Base = QCPPlottable` first, so QCPPlottable is the zero-offset base of this subclass.
-static_assert(std::is_base_of_v<QCPPlottable, QCPGraphPlottable1D>);
+// `Base = QCPPlottable` first, so QCPPlottable is the zero-offset base of this subclass and the
+// wrapper's static_cast between them is valid. A non-standard-layout class has no standard
+// compile-time offset test, so measure the derived-to-base pointer adjustment once at module init
+// (installPartConverters). The probe address is never dereferenced; no QObject is constructed.
+inline bool graphPlottableBaseIsAtZeroOffset()
+{
+    using Derived = QCPPlottable1D<QCPGraphData>;
+    const std::uintptr_t probeAddress = 0x1000;
+    const auto* derived = reinterpret_cast<const Derived*>(probeAddress);
+    const auto* base = static_cast<const QCPPlottable*>(derived);
+    return reinterpret_cast<std::uintptr_t>(base) == probeAddress;
+}
 
 #endif

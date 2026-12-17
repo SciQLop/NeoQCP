@@ -30,6 +30,11 @@
          import: the module init has no per-type hook. A type that is not in the module is an ImportError. -->
     <add-function signature="installPartConverters()">
         <inject-code class="target" position="beginning">
+                if (!graphPlottableBaseIsAtZeroOffset()) {
+                    PyErr_SetString(PyExc_ImportError,
+                                    "QCPPlottable is not at offset zero in QCPPlottable1D&lt;QCPGraphData&gt;");
+                    return nullptr;
+                }
                 #define PART(Type) {#Type, &amp;installPartConverter&lt;Type&gt;}
                 const std::pair&lt;const char*, bool (*)(const char*)&gt; parts[] = {
                     PART(QCustomPlot),
