@@ -255,8 +255,8 @@ def test_transform_map_refuses_two_dimensional_and_non_numeric_inputs():
             transform.map(keys, values)
 
 
-def test_transform_custom_is_not_bound():
-    assert not hasattr(QCPTransform, "custom")
+def test_transform_custom_is_bound():
+    assert hasattr(QCPTransform, "custom")
 
 
 def test_transform_polar_maps_a_point_and_converts_fractions(qapp):

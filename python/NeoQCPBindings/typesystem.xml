@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <typesystem package="NeoQCPBindings" exception-handling="auto-on">
+    <!-- The C++20 span aliases used by QCPCustomMapping's map overloads. -->
+    <container-type name="std::span" type="span">
+        <include file-name="span" location="global"/>
+        <conversion-rule>
+            <native-to-target>
+                <insert-template name="shiboken_conversion_cppsequence_to_pylist"/>
+            </native-to-target>
+        </conversion-rule>
+    </container-type>
     <!-- The module wrapper also converts parts (the handle rules below), so it gets the glue too. -->
     <inject-code class="native" position="beginning" file="glue.h"/>
     <inject-code class="native" position="beginning" file="glue-misuse.h"/>
@@ -1186,13 +1195,129 @@
         </add-function>
     </value-type>
 
+    <!-- QCPCustomMapping: a coordinate rule made in Python. Its span map views are numpy arrays
+         owned by the call (copies, not aliased spans), and every override failure falls back to NaN
+         or false through OverrideErrorReporter. -->
+    <object-type name="QCPCustomMapping" force-abstract="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-mapping.h"/>
+        <modify-function signature="map(std::span&lt;const double&gt;,std::span&lt;const double&gt;,std::span&lt;QPointF&gt;)const">
+            <modify-argument index="1">
+                <replace-type modified-type="PyObject"/>
+                <conversion-rule class="native">
+                    auto keysStorage = mappingDoublesFromPython(%PYARG_1, "keys");
+                    if (!keysStorage)
+                        return nullptr;
+                    std::span&lt;const double&gt; %out(keysStorage-&gt;data(), keysStorage-&gt;size());
+                </conversion-rule>
+                <conversion-rule class="target">PyObject* %out = mappingValuesToNumpy(%in);</conversion-rule>
+            </modify-argument>
+            <modify-argument index="2">
+                <replace-type modified-type="PyObject"/>
+                <conversion-rule class="native">
+                    auto valuesStorage = mappingDoublesFromPython(%PYARG_2, "values");
+                    if (!valuesStorage)
+                        return nullptr;
+                    std::span&lt;const double&gt; %out(valuesStorage-&gt;data(), valuesStorage-&gt;size());
+                </conversion-rule>
+                <conversion-rule class="target">PyObject* %out = mappingValuesToNumpy(%in);</conversion-rule>
+            </modify-argument>
+            <modify-argument index="3">
+                <replace-type modified-type="PyObject"/>
+                <conversion-rule class="native">
+                    PyObject* outPython = %PYARG_3;
+                    auto outStorage = mappingPointsFromPython(outPython);
+                    if (!outStorage)
+                        return nullptr;
+                    std::span&lt;QPointF&gt; %out(outStorage-&gt;data(), outStorage-&gt;size());
+                </conversion-rule>
+                <conversion-rule class="target">PyObject* %out = mappingOutToNumpy(%in);</conversion-rule>
+            </modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+            <inject-code class="native" position="end">mappingCopyOut(out, out_out);</inject-code>
+            <inject-code class="target" position="end">mappingCopyPointsToPython(outPython, *outStorage);</inject-code>
+        </modify-function>
+        <modify-function signature="map(std::span&lt;const QPointF&gt;,std::span&lt;QPointF&gt;)const">
+            <modify-argument index="1">
+                <replace-type modified-type="PyObject"/>
+                <conversion-rule class="native">
+                    auto dataStorage = mappingPointsFromPython(%PYARG_1);
+                    if (!dataStorage)
+                        return nullptr;
+                    std::span&lt;const QPointF&gt; %out(dataStorage-&gt;data(), dataStorage-&gt;size());
+                </conversion-rule>
+                <conversion-rule class="target">PyObject* %out = mappingPointsToNumpy(%in);</conversion-rule>
+            </modify-argument>
+            <modify-argument index="2">
+                <replace-type modified-type="PyObject"/>
+                <conversion-rule class="native">
+                    PyObject* outPython = %PYARG_2;
+                    auto outStorage = mappingPointsFromPython(outPython);
+                    if (!outStorage)
+                        return nullptr;
+                    std::span&lt;QPointF&gt; %out(outStorage-&gt;data(), outStorage-&gt;size());
+                </conversion-rule>
+                <conversion-rule class="target">PyObject* %out = mappingOutToNumpy(%in);</conversion-rule>
+            </modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+            <inject-code class="shell" position="override">
+                if (!mappingOverrideAcceptsInterleaved(pyOverride.object())) {
+                    mappingCallDefaultInterleaved(this, data, out);
+                    return;
+                }
+            </inject-code>
+            <inject-code class="native" position="end">mappingCopyOut(out, out_out);</inject-code>
+            <inject-code class="target" position="end">mappingCopyPointsToPython(outPython, *outStorage);</inject-code>
+        </modify-function>
+        <modify-function signature="mapPoint(QCP::Data)const">
+            <modify-argument index="return"><replace-default-expression with="mappingNanPixels()"/></modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="inverse(QPointF)const">
+            <modify-argument index="return"><replace-default-expression with="mappingNanData()"/></modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+        <modify-function signature="equivalentTo(const QCPCustomMapping&amp;,QPointF*)const">
+            <modify-argument index="2">
+                <remove-argument/>
+                <conversion-rule class="native">
+                    QPointF deltaValue;
+                    QPointF* %out = &amp;deltaValue;
+                </conversion-rule>
+            </modify-argument>
+            <modify-argument index="return">
+                <replace-type modified-type="PySequence"/>
+                <conversion-rule>
+                    <target-to-native>
+                        <add-conversion>%RETURN_TYPE %out = mappingEquivalentFromPython(%PYARG_0, delta);</add-conversion>
+                    </target-to-native>
+                    <native-to-target>%PYARG_0 = mappingEquivalentToPython(%0, deltaValue);</native-to-target>
+                </conversion-rule>
+            </modify-argument>
+            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+        </modify-function>
+    </object-type>
+
     <!-- QCPTransform: maps data points to pixels and back. The span map and the translation query
-         cross through glue-positions.h; custom() waits for step 4b, when QCPCustomMapping is bound. -->
+         cross through glue-positions.h; custom() shares a Python mapping through glue-mapping.h. -->
     <value-type name="QCPTransform">
         <enum-type name="Kind" python-type="IntEnum"/>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <inject-code class="native" position="beginning" file="glue-mapping.h"/>
         <modify-function signature="custom(std::shared_ptr&lt;const QCPCustomMapping&gt;,quint64)" remove="all"/>
+        <add-function signature="custom(PyObject@mapping@, quint64@revision@)" static="yes" return-type="QCPTransform">
+            <inject-code class="target" position="beginning">
+                QCPTransform transform;
+                if (!customTransformFromPython(%1, %2, transform))
+                    return nullptr;
+                %PYARG_0 = %CONVERTTOPYTHON[QCPTransform](transform);
+                if (!%PYARG_0)
+                    return nullptr;
+            </inject-code>
+        </add-function>
         <modify-function signature="map(std::span&lt;const double&gt;,std::span&lt;const double&gt;,std::span&lt;QPointF&gt;)" remove="all"/>
         <modify-function signature="map(std::span&lt;const QPointF&gt;,std::span&lt;QPointF&gt;)" remove="all"/>
         <modify-function signature="isTranslationOf(const QCPTransform&amp;,QPointF*)const" remove="all"/>
@@ -3490,6 +3615,7 @@
             <inject-code class="target" position="beginning">ownDataForAppend(*%CPPSELF);</inject-code>
         </modify-function>
         <modify-function signature="addData(double,double)" remove="all"/>
+        <modify-function signature="addData(double,std::span&lt;const double&gt;)" remove="all"/>
         <!-- One point or one row at one key. A Python number is one point; any other sequence is one value
              per component. A numpy number scalar counts as a number. Both paths own the data first. This replaces the (double, double) overload:
              shiboken picks that one even for a list, and then refuses it with a misuse. -->

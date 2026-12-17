@@ -17,6 +17,9 @@
 // The axis glue (glue-axes.h): tickers shared with Python and the callables of a linked axis.
 #include "glue-axes.h"
 
+// The custom mapping glue (glue-mapping.h): numpy views and shared Python mappings for transforms.
+#include "glue-mapping.h"
+
 // QCustomPlot overrides render/initialize/executeRenderPass with QRhiCommandBuffer
 // pointers, but core.h only forward-declares QRhiCommandBuffer. shiboken needs the
 // real class definition in the code model to bind those methods. Pulling the QRhi
