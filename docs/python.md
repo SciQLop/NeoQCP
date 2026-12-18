@@ -131,6 +131,11 @@ with no plot or parent yet and returns it, so `ball = plot.add(Ball(...))` works
 plottables on its default axes; to place them elsewhere, use their own setters (`setAxes` and the position
 axis-rect setters).
 
+`line.drawnDataRange()` returns the `QCPDataBox` a plottable drew, or `None`; `item.drawnDataRange()` does the same
+for an item.
+`line.system()` and `text.position.system()` return the coordinate system the plottable or position maps through,
+the same object as `axisRect.system(key, value)` returns, or `None`.
+
 The context passed to `draw()` and the event passed to a mouse handler live only during that call. Keeping one and
 using it later raises `RuntimeError`. Keys come from the plot's signals (`plot.keyPress`, `plot.keyRelease`), connected
 as in C++, not from an overridden event. An exception raised in `draw()` is reported through `sys.unraisablehook`
@@ -304,12 +309,7 @@ Python-made item or plottable that has no plot or parent yet; one that already b
 
 `selectTest(pos, onlySelectable)` returns only the distance: the C++ `details` out-argument is not bound.
 
-`QCPDrawable.drawnDataRange()` is not bound: it returns an optional `QCPDataBox`, which the bindings do not convert.
 The `QVariant*` out-argument of `layerableAt` and the members that take a painter or a raw buffer are not bound either.
-
-The system accessors `QCPItemPosition.system()` and `QCPPlottable.system()` are not bound. The area-level
-accessors are: `QCPArea`/`QCPAxisRect` expose `system(key, value)` and `systems()`, and a coordinate system
-exposes `area()`, `keyAxis()` and `valueAxis()`.
 
 `QCPItem` and `QCPPlottable` subclasses can override their drawing and mouse handlers; see "Your own items and
 plottables" above. The `callout` and `peak-fit` programs have no Python twin yet.

@@ -975,6 +975,9 @@
                 %PYARG_0 = %CONVERTTOPYTHON[QCPItemAnchorOps](anchor);
             </inject-code>
         </add-function>
+        <add-function signature="system()const" return-type="QCPCoordinateSystem*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPCoordinateSystem&gt;(%CPPSELF->system().get());</inject-code>
+        </add-function>
     </value-type>
 
     <!-- QCPTextStyle: the style of a text or an annotation's text. Its keywords are the fields a caller sets; the
@@ -1917,6 +1920,19 @@
     <object-type name="QCPPlottable" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <modify-function signature="system()const" remove="all"/>
+        <add-function signature="system()const" return-type="QCPCoordinateSystem*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPCoordinateSystem&gt;(%CPPSELF->system().get());</inject-code>
+        </add-function>
+        <add-function signature="drawnDataRange()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                const std::optional&lt;QCPDataBox&gt; box = %CPPSELF->drawnDataRange();
+                if (box)
+                    %PYARG_0 = %CONVERTTOPYTHON[QCPDataBox](*box);
+                else
+                    %PYARG_0 = Py_None, Py_INCREF(Py_None);
+            </inject-code>
+        </add-function>
         <!-- selectionDecorator() answers the decorator object itself, which the plottable owns. Installing one hands
              the wrapper's ownership to C++ and invalidates the wrapper of the decorator it replaces (glue.h). -->
         <modify-function signature="selectionDecorator()const" remove="all"/>
@@ -2073,8 +2089,13 @@
         <modify-function signature="QCPItemAnchor(QCPItem*,const QString&amp;,std::function&lt;QCP::Position()&gt;)" remove="all"/>
     </object-type>
     <object-type name="QCPItemPosition" copyable="no" force-abstract="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
         <enum-type name="PositionType" python-type="IntEnum"/>
         <modify-function signature="QCPItemPosition(QCPItem*,const QString&amp;)" remove="all"/>
+        <modify-function signature="system()const" remove="all"/>
+        <add-function signature="system()const" return-type="QCPCoordinateSystem*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPCoordinateSystem&gt;(%CPPSELF->system().get());</inject-code>
+        </add-function>
     </object-type>
     <object-type name="QCPItem" parent-management="yes" force-abstract="yes">
         <modify-function signature="QCPItem()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
@@ -2116,7 +2137,15 @@
         <modify-function signature="positionMoved(const QCPItemPosition*,QPointF)">
             <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
-        <modify-function signature="drawnDataRange()const" remove="all"/>
+        <add-function signature="drawnDataRange()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                const std::optional&lt;QCPDataBox&gt; box = %CPPSELF->drawnDataRange();
+                if (box)
+                    %PYARG_0 = %CONVERTTOPYTHON[QCPDataBox](*box);
+                else
+                    %PYARG_0 = Py_None, Py_INCREF(Py_None);
+            </inject-code>
+        </add-function>
         <modify-function signature="hitTest(QCP::Pixels,QVariant*)const" remove="all"/>
         <modify-function signature="indexExtent()const" remove="all"/>
         <modify-function signature="clipAxisRect()const" remove="all"/>
