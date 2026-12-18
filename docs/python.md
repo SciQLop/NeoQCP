@@ -162,7 +162,8 @@ methods have the same names and signatures as their C++ counterparts; protected 
   use, but writes to it after the call are not seen by the plot. `QCPTransform.custom(mapping, revision)` builds
   a transform from a Python mapping, and `QCPTransform(keyAxis, valueAxis)` is the ordinary cartesian frame.
 - `QCPCoordinateSystem` gives an axis pair its transform and clip: override `transform`, `clipRect` and
-  `capabilities`, and optionally `clipPath`, `clipsToPath`, `contains`, `iconTransform`, `keyWindow` and `kind`.
+  `capabilities`, and optionally `contains`, `iconTransform`, `keyWindow` and `kind`. A non-rectangular clip
+  belongs to the area: a `QCPAxisRect` subclass overrides `clipPath` and `clipsToPath`.
   `QCPAxisRect` subclasses override `createSystem(self, key, value)` to return their system; the returned system
   must belong to this rect and the requested axis pair, otherwise it is refused with `MisuseWarning` and the base
   system is used. The built-in `QCPCartesianSystem` and `QCPPolarSystem` have private C++ constructors; get one with
@@ -232,9 +233,9 @@ plot.show()
 Exceptions raised in these overrides are reported through `sys.unraisablehook` rather than raised into the caller,
 and C++ receives a safe fallback. A failed mapping leaves `map`'s `out` array NaN, returns NaN `QCP.Data` from
 `inverse`, returns NaN pixels from `mapPoint` and false from `equivalentTo`. A failed system returns an invalid
-`QCPTransform()` from `transform` or `iconTransform`, an empty `QRect` from `clipRect`, an empty `QPainterPath`
-from `clipPath`, false from `clipsToPath` or `contains`, an empty `QCPKeyWindow` from `keyWindow`,
-`QCPTransform.Kind.Custom` from `kind`, and no capabilities. A failed renderer draws nothing, measures `QSize(0,0)`
+`QCPTransform()` from `transform` or `iconTransform`, an empty `QRect` from `clipRect`, false from `contains`, an
+empty `QCPKeyWindow` from `keyWindow`, `QCPTransform.Kind.Custom` from `kind`, and no capabilities. A failed axis
+rect `clipPath` returns an empty `QPainterPath`, and a failed `clipsToPath` returns false. A failed renderer draws nothing, measures `QSize(0,0)`
 and elides to the input text unchanged. Any failed ticker hook produces no ticks for that frame (empty tick and
 label vectors, zero sub-tick count), and the next frame calls the hook again.
 

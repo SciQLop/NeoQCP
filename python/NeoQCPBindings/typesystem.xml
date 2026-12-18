@@ -1532,16 +1532,6 @@
             <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
             <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
         </modify-function>
-        <modify-function signature="clipPath()const">
-            <modify-argument index="return"><replace-default-expression with="QPainterPath()"/></modify-argument>
-            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
-            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
-        </modify-function>
-        <modify-function signature="clipsToPath()const">
-            <modify-argument index="return"><replace-default-expression with="false"/></modify-argument>
-            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
-            <inject-code class="shell" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
-        </modify-function>
         <modify-function signature="contains(QPointF)const">
             <modify-argument index="return"><replace-default-expression with="false"/></modify-argument>
             <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>

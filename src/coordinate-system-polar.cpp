@@ -67,14 +67,6 @@ QRect QCPPolarSystem::clipRect() const
         .toAlignedRect();
 }
 
-QPainterPath QCPPolarSystem::clipPath() const
-{
-    const QCPPolarArea* area = polarArea();
-    QPainterPath disc;
-    disc.addEllipse(area->center(), area->radius(), area->radius());
-    return disc;
-}
-
 bool QCPPolarSystem::contains(QPointF pixel) const
 {
     const QCPPolarArea* area = polarArea();

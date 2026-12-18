@@ -32,9 +32,6 @@ class QCP_LIB_DECL QCPPolarSystem : public QCPCoordinateSystem
 public:
     [[nodiscard]] QCPTransform transform() const override;
     [[nodiscard]] QRect clipRect() const override;
-    [[nodiscard]] QPainterPath clipPath() const override;
-    //! The disc is the painter's clip; the GPU scissor stays its bounding square.
-    [[nodiscard]] bool clipsToPath() const override { return true; }
     [[nodiscard]] bool contains(QPointF pixel) const override;
     [[nodiscard]] QCPKeyWindow keyWindow() const override;
     [[nodiscard]] QCPTransform::Kind kind() const override { return QCPTransform::Kind::Polar; }

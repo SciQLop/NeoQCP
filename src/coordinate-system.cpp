@@ -60,23 +60,6 @@ QCustomPlot* QCPCoordinateSystem::teardownPlot() const
 
 /*! \internal
 
-  The default clip is the system's rect: a system whose drawing is shaped says so by overriding
-  this.
-*/
-bool QCPCoordinateSystem::clipsToPath() const
-{
-    return false;
-}
-
-QPainterPath QCPCoordinateSystem::clipPath() const
-{
-    QPainterPath path;
-    path.addRect(clipRect());
-    return path;
-}
-
-/*! \internal
-
   The default hit area accepts every pixel: a system says what it draws, not what it does not.
 */
 bool QCPCoordinateSystem::contains([[maybe_unused]] QPointF pixel) const

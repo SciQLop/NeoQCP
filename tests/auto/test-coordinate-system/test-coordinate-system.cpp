@@ -294,8 +294,8 @@ void TestCoordinateSystem::polarSystemMapsLikeTheArea()
     QVERIFY(system->transform() == QCPTransform::polar(*area->angularAxis(), *area->radialAxis()));
     QCOMPARE(system->capabilities(), QCP::Capabilities());
 
-    // The disc is the clip, and a corner of the area is outside it.
-    QVERIFY(system->clipPath().contains(area->center()));
+    // The area clips to the disc, and a corner of the area is outside it.
+    QVERIFY(area->clipPath().contains(area->center()));
     QVERIFY(!system->contains(area->rect().topLeft()));
     QVERIFY(system->contains(area->center() + QPointF(area->radius() * 0.5, 0)));
     // The ring rotates: the angular range covers one turn, so a key is an arc at the outer radius.

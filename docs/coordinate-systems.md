@@ -117,10 +117,12 @@ A `QCPCoordinateSystem` subclass implements three functions:
 The defaults of the rest are often enough:
 
 - `contains(pixel)`: where a click may hit. The default says everywhere; return the rect test as above.
-- `clipPath()` and `clipsToPath()`: a non-rectangular clip, as the polar disc uses. Default: the rect.
 - `iconTransform()`: how a recorded legend icon is framed. Default: fitted to the icon rect.
 - `keyWindow()`: the key range a recording may cull to. Default: none, so nothing is culled.
 - `kind()`: leave it at `Custom`. Only the cartesian and polar systems answer otherwise.
+
+A non-rectangular clip, like the polar disc, belongs to the area, not the system: override
+`QCPArea::clipPath()` and `clipsToPath()` on your axis rect.
 
 ### When the mapping changes: the revision
 

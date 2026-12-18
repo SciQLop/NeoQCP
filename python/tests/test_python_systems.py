@@ -10,7 +10,7 @@ import weakref
 import numpy as np
 import pytest
 from PySide6.QtCore import QPointF, QRectF
-from PySide6.QtGui import QColor, QPainterPath, QPen
+from PySide6.QtGui import QColor, QPen
 from PySide6.QtTest import QTest
 
 import NeoQCP
@@ -128,14 +128,6 @@ class ShearSystem(NeoQCP.QCPCoordinateSystem):
 
     def clipRect(self):
         return self._rect()
-
-    def clipPath(self):
-        path = QPainterPath()
-        path.addRect(self._rect())
-        return path
-
-    def clipsToPath(self):
-        return False
 
     def contains(self, pixel):
         return self._rect().contains(pixel.toPoint())
@@ -698,6 +690,14 @@ def test_a_polar_area_system_comes_back_as_a_polar_system(qapp):
     assert isinstance(system, NeoQCP.QCPPolarSystem)
     assert isinstance(system, NeoQCP.QCPCoordinateSystem)
     assert system.area() is area
+
+
+def test_the_clip_shape_belongs_to_the_area_not_the_system():
+    for system_class in (NeoQCP.QCPCoordinateSystem, NeoQCP.QCPPolarSystem):
+        assert not hasattr(system_class, "clipPath")
+        assert not hasattr(system_class, "clipsToPath")
+    assert hasattr(NeoQCP.QCPAxisRect, "clipPath")
+    assert hasattr(NeoQCP.QCPAxisRect, "clipsToPath")
 
 
 def test_raising_clip_path_reports_once_with_an_empty_fallback(qapp):
