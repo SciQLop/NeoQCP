@@ -2139,7 +2139,8 @@
     </object-type>
     <object-type name="QCPSpanItem" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
-        <modify-function signature="QCPSpanItem()" remove="all"/>
+        <!-- Removed for Python callers, but a Python subclass still reaches the wrapper's constructor. -->
+        <modify-function signature="QCPSpanItem()" remove="all"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
     </object-type>
     <!-- The text and annotation items, returned by QCPAxisRect.text() and annotation(). Their draw overrides take the
          opaque painter types, so draw is removed, as QCPLine's is. -->
@@ -3233,6 +3234,8 @@
         </add-function>
     </object-type>
     <object-type name="QCPBars" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPBars()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <enum-type name="WidthType" python-type="IntEnum"/>
         <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
         <add-function signature="dataCount()const" return-type="int">
@@ -3261,6 +3264,7 @@
         <modify-function signature="baseValue(QCPDrawContext&amp;)const" remove="all"/>
     </object-type>
     <object-type name="QCPStatisticalBox" parent-management="yes">
+        <modify-function signature="QCPStatisticalBox()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
         </modify-function>
@@ -3322,6 +3326,8 @@
         <modify-function signature="recordSegment(QCPDrawContext&amp;,const QCPDataRange&amp;,bool)const" remove="all"/>
     </object-type>
     <object-type name="QCPCurve" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPCurve()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
         </modify-function>
@@ -3337,6 +3343,8 @@
         <modify-function signature="recordMarkers(QCPDrawContext&amp;,const QCPDataRange&amp;,const QCPScatterStyle&amp;,bool)const" remove="all"/>
     </object-type>
     <object-type name="QCPFinancial" parent-management="yes">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <modify-function signature="QCPFinancial()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
         </modify-function>
@@ -3511,6 +3519,7 @@
         <modify-function signature="applyDefaultAntialiasingHint(QCPPainter*)const" remove="all"/>
     </object-type>
     <object-type name="QCPPolarGraph" parent-management="yes">
+        <modify-function signature="QCPPolarGraph(QCP::Capabilities)"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <enum-type name="LineStyle" python-type="IntEnum"/>
         <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
