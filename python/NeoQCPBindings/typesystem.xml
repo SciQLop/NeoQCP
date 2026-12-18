@@ -2346,7 +2346,7 @@
         <!-- Python can drop the plot's last reference inside one of its events: the plot then dies after it (glue.h). -->
         <modify-function signature="event(QEvent*)">
             <inject-code class="shell" position="beginning">const EventScope eventScope(this);</inject-code>
-            <inject-code class="native" position="beginning">markInEventUntilTheLoop&lt;QCustomPlot&gt;(pyOverride.object());</inject-code>
+            <inject-code class="native" position="beginning">const OverriddenEventScope&lt;QCustomPlot&gt; eventScope(pyOverride.object());</inject-code>
             <!-- Restated: a local modification replaces PySide's QObject one. -->
             <modify-argument index="1" invalidate-after-use="yes"/>
         </modify-function>

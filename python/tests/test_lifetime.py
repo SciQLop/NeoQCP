@@ -76,22 +76,37 @@ def test_a_rect_collected_in_a_cycle_does_not_crash_the_next_plot():
     assert "Fatal Python error" not in result.stderr
 
 
-# Runs in a subprocess, as a crash. A shown plot is held by a cycle only. Its paint logs a Qt warning, and the
-# Python message handler runs the collector there, which drops the plot's last reference in the middle of its own
-# paint event. Qt goes on using the widget after the event, so the plot must be deleted later, by a DeferredDelete
-# event, which an event filter sees. A Python override of event() drops its last reference after the override.
+# Runs in a subprocess, as a crash. A shown plot is held by a cycle only, and its item's draw runs the collector,
+# which drops the plot's last reference in the middle of the plot's own paint event. Qt goes on using the widget
+# after the event, so the plot must be deleted later, by a DeferredDelete event, which an event filter sees. A Python
+# override of event() drops its last reference after the override; one that runs a nested event loop must not
+# end the plot's mark early.
 _COLLECTED_MID_EVENT_SCRIPT = textwrap.dedent("""
     import gc, sys
     sys.path.insert(0, sys.argv[1])
-    from PySide6.QtCore import QCoreApplication, QEvent, QObject, qInstallMessageHandler
+    from PySide6.QtCore import QCoreApplication, QEvent, QObject
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
     app = QApplication([])
     import NeoQCP
 
+    class CollectingItem(NeoQCP.QCPItem):
+        def __init__(self):
+            super().__init__()
+            self.at = self.createPosition("at")
+
+        def draw(self, context):
+            gc.collect()
+
     class Overriding(NeoQCP.QCustomPlot):
         def event(self, event):
             return super().event(event)
+
+    class NestingLoop(NeoQCP.QCustomPlot):
+        def event(self, event):
+            handled = super().event(event)
+            QCoreApplication.sendPostedEvents(app, QEvent.Type.MetaCall)
+            return handled
 
     class DeferredDeleteSeen(QObject):
         seen = False
@@ -111,27 +126,24 @@ _COLLECTED_MID_EVENT_SCRIPT = textwrap.dedent("""
         QTest.qWaitForWindowExposed(plot)
         plot.installEventFilter(deletion)
         plot.destroyed.connect(lambda: destroyed.append(DeferredDeleteSeen.seen))
+        plot.add(CollectingItem())
         cycle = [plot]
         cycle.append(cycle)
-        plot.update()
-
-    def collect_on_every_message(mode, context, message):
-        gc.collect()
+        plot.replot(NeoQCP.QCustomPlot.RefreshPriority.rpQueuedReplot)
 
     gc.disable()
-    show_a_plot_only_a_cycle_holds({"plain": NeoQCP.QCustomPlot, "overriding": Overriding}[sys.argv[2]])
-    qInstallMessageHandler(collect_on_every_message)
+    show_a_plot_only_a_cycle_holds(
+        {"plain": NeoQCP.QCustomPlot, "overriding": Overriding, "nesting a loop": NestingLoop}[sys.argv[2]])
     for _ in range(5):
         app.processEvents()
         QTest.qWait(20)
-    qInstallMessageHandler(None)
     gc.collect()
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     print("destroyed", destroyed)
 """)
 
 
-@pytest.mark.parametrize("kind", ["plain", "overriding"])
+@pytest.mark.parametrize("kind", ["plain", "overriding", "nesting a loop"])
 def test_a_plot_collected_during_its_own_event_is_deleted_after_it(kind):
     package_parent = os.path.dirname(os.path.dirname(NeoQCP.__file__))
     result = subprocess.run(

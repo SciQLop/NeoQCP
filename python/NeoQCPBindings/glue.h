@@ -85,21 +85,41 @@ private:
 };
 
 // A Python override of event() is a bound method holding the object: the wrapper's event() drops it after the
-// override returns, still inside the event. So the object stays marked until the event loop runs again.
+// override returns, still inside the event. So the mark ends only when the event loop runs after the override: a
+// nested loop inside the override (a dialog's exec(), processEvents) cannot end it early.
 template <typename T>
-void markInEventUntilTheLoop(PyObject *boundOverride)
+class OverriddenEventScope
 {
-    Shiboken::AutoDecRef self(PyObject_GetAttrString(boundOverride, "__self__"));
-    if (self.isNull() || !Shiboken::Object::checkType(self.object()))
+public:
+    explicit OverriddenEventScope(PyObject *boundOverride) : mObject(objectOf(boundOverride))
     {
-        PyErr_Clear();
-        return;
+        if (mObject)
+            markInEvent(mObject);
     }
-    const QObject *object = static_cast<const T *>(
-        Shiboken::Object::cppPointer(reinterpret_cast<SbkObject *>(self.object()), Shiboken::SbkType<T>()));
-    markInEvent(object);
-    QMetaObject::invokeMethod(QCoreApplication::instance(), [object] { unmarkInEvent(object); }, Qt::QueuedConnection);
-}
+    ~OverriddenEventScope()
+    {
+        if (mObject)
+            QMetaObject::invokeMethod(QCoreApplication::instance(), [object = mObject] { unmarkInEvent(object); },
+                                      Qt::QueuedConnection);
+    }
+    OverriddenEventScope(const OverriddenEventScope &) = delete;
+    OverriddenEventScope &operator=(const OverriddenEventScope &) = delete;
+
+private:
+    static const QObject *objectOf(PyObject *boundOverride)
+    {
+        Shiboken::AutoDecRef self(PyObject_GetAttrString(boundOverride, "__self__"));
+        if (self.isNull() || !Shiboken::Object::checkType(self.object()))
+        {
+            PyErr_Clear();
+            return nullptr;
+        }
+        return static_cast<const T *>(
+            Shiboken::Object::cppPointer(reinterpret_cast<SbkObject *>(self.object()), Shiboken::SbkType<T>()));
+    }
+
+    const QObject *mObject;
+};
 
 // The destructor shiboken calls when Python drops the last reference to an object it owns. An object handling an
 // event goes to deleteLater: Qt deletes it once the event and whatever Qt does after it are over.
