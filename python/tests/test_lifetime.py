@@ -76,6 +76,73 @@ def test_a_rect_collected_in_a_cycle_does_not_crash_the_next_plot():
     assert "Fatal Python error" not in result.stderr
 
 
+# Runs in a subprocess, as a crash. A shown plot is held by a cycle only. Its paint logs a Qt warning, and the
+# Python message handler runs the collector there, which drops the plot's last reference in the middle of its own
+# paint event. Qt goes on using the widget after the event, so the plot must be deleted later, by a DeferredDelete
+# event, which an event filter sees. A Python override of event() drops its last reference after the override.
+_COLLECTED_MID_EVENT_SCRIPT = textwrap.dedent("""
+    import gc, sys
+    sys.path.insert(0, sys.argv[1])
+    from PySide6.QtCore import QCoreApplication, QEvent, QObject, qInstallMessageHandler
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    app = QApplication([])
+    import NeoQCP
+
+    class Overriding(NeoQCP.QCustomPlot):
+        def event(self, event):
+            return super().event(event)
+
+    class DeferredDeleteSeen(QObject):
+        seen = False
+
+        def eventFilter(self, watched, event):
+            if event.type() == QEvent.Type.DeferredDelete:
+                DeferredDeleteSeen.seen = True
+            return False
+
+    deletion = DeferredDeleteSeen()
+    destroyed = []
+
+    def show_a_plot_only_a_cycle_holds(make):
+        plot = make()
+        plot.resize(300, 200)
+        plot.show()
+        QTest.qWaitForWindowExposed(plot)
+        plot.installEventFilter(deletion)
+        plot.destroyed.connect(lambda: destroyed.append(DeferredDeleteSeen.seen))
+        cycle = [plot]
+        cycle.append(cycle)
+        plot.update()
+
+    def collect_on_every_message(mode, context, message):
+        gc.collect()
+
+    gc.disable()
+    show_a_plot_only_a_cycle_holds({"plain": NeoQCP.QCustomPlot, "overriding": Overriding}[sys.argv[2]])
+    qInstallMessageHandler(collect_on_every_message)
+    for _ in range(5):
+        app.processEvents()
+        QTest.qWait(20)
+    qInstallMessageHandler(None)
+    gc.collect()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    print("destroyed", destroyed)
+""")
+
+
+@pytest.mark.parametrize("kind", ["plain", "overriding"])
+def test_a_plot_collected_during_its_own_event_is_deleted_after_it(kind):
+    package_parent = os.path.dirname(os.path.dirname(NeoQCP.__file__))
+    result = subprocess.run(
+        [sys.executable, "-X", "faulthandler", "-c", _COLLECTED_MID_EVENT_SCRIPT, package_parent, kind],
+        capture_output=True, text=True, timeout=120,
+        env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONMALLOC": "debug"},
+    )
+    assert result.returncode == 0, (result.returncode, result.stdout, result.stderr[-1500:])
+    assert result.stdout.strip() == "destroyed [True]"
+
+
 def test_a_new_rect_at_a_freed_address_is_usable(qapp):
     # A freed rect's address is reused by the next rect; the new rect must not get the dead wrapper.
     plot = NeoQCP.QCustomPlot()

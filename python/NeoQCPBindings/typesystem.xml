@@ -80,6 +80,9 @@
                 installHandleConverter&lt;QCPAxis&gt;();
                 installHandleConverter&lt;QCPLayer&gt;();
                 installHandleConverter&lt;QCPBarsGroup&gt;();
+                // A plot Python owns is not deleted inside its own event (glue.h).
+                Shiboken::ObjectType::setDestructorFunction(Shiboken::SbkType&lt;QCustomPlot&gt;(),
+                                                            &amp;deleteOutsideEvents&lt;QCustomPlot&gt;);
                 // The click signals name the enum QCPAxis::SelectablePart. Shiboken cannot declare an enum
                 // that QCPAxis inherits, so PySide finds the argument type only through this name.
                 Shiboken::Conversions::registerConverterName(Shiboken::Enum::getConverter(reinterpret_cast&lt;SbkEnumType *&gt;(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPAxisBase_SelectablePart_IDX]))), "QCPAxis::SelectablePart");
@@ -2339,6 +2342,13 @@
                 }
             </inject-code>
             <inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code>
+        </modify-function>
+        <!-- Python can drop the plot's last reference inside one of its events: the plot then dies after it (glue.h). -->
+        <modify-function signature="event(QEvent*)">
+            <inject-code class="shell" position="beginning">const EventScope eventScope(this);</inject-code>
+            <inject-code class="native" position="beginning">markInEventUntilTheLoop&lt;QCustomPlot&gt;(pyOverride.object());</inject-code>
+            <!-- Restated: a local modification replaces PySide's QObject one. -->
+            <modify-argument index="1" invalidate-after-use="yes"/>
         </modify-function>
         <!-- connectNotify tells the plot that a slot may keep an input event: Python cannot override it here. -->
         <modify-function signature="connectNotify(const QMetaMethod&amp;)" access="final"/>

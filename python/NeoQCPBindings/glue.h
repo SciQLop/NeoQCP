@@ -5,6 +5,7 @@
 #define NEOQCP_BINDINGS_GLUE_H
 
 #include <shiboken.h>
+#include <QCoreApplication>
 #include <QObject>
 #include <array>
 #include <atomic>
@@ -45,6 +46,71 @@ inline std::atomic<bool>& interpreterStopping()
 inline bool pythonIsGone()
 {
     return interpreterStopping().load() || !Py_IsInitialized();
+}
+
+// The objects handling an event now, each with its depth. C++ can call Python inside an event (a slot, an item's
+// draw, a Qt message handler), and the garbage collector may run there and drop the last reference to the very
+// widget Qt is delivering to. Qt goes on using that widget after the event returns, so it must not be deleted then.
+// simplify: a plain map, touched on the GUI thread only, like watchedObjects.
+inline std::unordered_map<const QObject *, int> &objectsInEvent()
+{
+    static std::unordered_map<const QObject *, int> depths;
+    return depths;
+}
+
+inline void markInEvent(const QObject *object)
+{
+    ++objectsInEvent()[object];
+}
+
+inline void unmarkInEvent(const QObject *object)
+{
+    const auto entry = objectsInEvent().find(object);
+    if (entry != objectsInEvent().end() && --entry->second == 0)
+        objectsInEvent().erase(entry);
+}
+
+// Marks \a object as handling an event for the scope's lifetime: the wrapper's event() holds one when Python does
+// not override it.
+class EventScope
+{
+public:
+    explicit EventScope(const QObject *object) : mObject(object) { markInEvent(object); }
+    ~EventScope() { unmarkInEvent(mObject); }
+    EventScope(const EventScope &) = delete;
+    EventScope &operator=(const EventScope &) = delete;
+
+private:
+    const QObject *mObject;
+};
+
+// A Python override of event() is a bound method holding the object: the wrapper's event() drops it after the
+// override returns, still inside the event. So the object stays marked until the event loop runs again.
+template <typename T>
+void markInEventUntilTheLoop(PyObject *boundOverride)
+{
+    Shiboken::AutoDecRef self(PyObject_GetAttrString(boundOverride, "__self__"));
+    if (self.isNull() || !Shiboken::Object::checkType(self.object()))
+    {
+        PyErr_Clear();
+        return;
+    }
+    const QObject *object = static_cast<const T *>(
+        Shiboken::Object::cppPointer(reinterpret_cast<SbkObject *>(self.object()), Shiboken::SbkType<T>()));
+    markInEvent(object);
+    QMetaObject::invokeMethod(QCoreApplication::instance(), [object] { unmarkInEvent(object); }, Qt::QueuedConnection);
+}
+
+// The destructor shiboken calls when Python drops the last reference to an object it owns. An object handling an
+// event goes to deleteLater: Qt deletes it once the event and whatever Qt does after it are over.
+template <typename T>
+void deleteOutsideEvents(void *cppObject)
+{
+    auto *object = static_cast<T *>(cppObject);
+    if (objectsInEvent().contains(object))
+        object->deleteLater();
+    else
+        delete object;
 }
 
 // The objects whose destruction hook is connected, one entry each. Kept beside the object, not in
