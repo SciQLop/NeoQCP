@@ -99,13 +99,16 @@ def _run_on_a_leftover(make, body):
     return r
 
 
-def _skip_unless_glibc_must_reuse():
-    """Plain glibc reuses the freed block every time: a skip there would hide a total loss of coverage. Another
-    allocator, a preloaded one or a sanitizer's may not, and the test is skipped there."""
+def _plain_glibc():
     with open("/proc/self/maps") if sys.platform == "linux" else open(os.devnull) as maps:
         sanitized = "libasan" in maps.read()
-    plain_glibc = platform.libc_ver()[0] == "glibc" and not os.environ.get("LD_PRELOAD") and not sanitized
-    assert not plain_glibc, "glibc did not reuse the freed block"
+    return platform.libc_ver()[0] == "glibc" and not os.environ.get("LD_PRELOAD") and not sanitized
+
+
+def _skip_unless_glibc_must_reuse():
+    """Plain glibc reuses a small freed block every time: a skip there would hide a total loss of coverage. Another
+    allocator, a preloaded one or a sanitizer's may not, and the test is skipped there."""
+    assert not _plain_glibc(), "glibc did not reuse the freed block"
     pytest.skip("this allocator did not reuse the freed block")
 
 
@@ -247,6 +250,16 @@ def outcomes():
 def test_every_python_made_object_drops_a_leftover_wrapper_at_its_address(outcomes, name):
     outcome = outcomes[name]
     if outcome == "not reused":
-        _skip_unless_glibc_must_reuse()
+        pytest.skip("the allocator did not reuse the freed block")
     assert outcome != "not constructed", f"{name} needs its arguments in MAKERS, or a place in NOT_QOBJECTS"
     assert outcome in ("no constructor", "dropped")
+
+
+def test_most_python_made_objects_land_on_the_freed_block_under_glibc(outcomes):
+    """A large freed object may merge with its freed members, so glibc does not hand its block back every time
+    (manylinux CI: QCPAxisRect, QCPItemPixmap, QCPItemRichText). One class skipped is fine; most skipped means the
+    check above has lost its coverage."""
+    if not _plain_glibc():
+        pytest.skip("only plain glibc is known to reuse freed blocks")
+    made = [outcome for outcome in outcomes.values() if outcome in ("dropped", "kept", "not reused")]
+    assert made.count("not reused") * 2 < len(made), outcomes
