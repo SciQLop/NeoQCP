@@ -111,3 +111,11 @@ def test_take_then_add_back_lists_the_object_once(qapp):
     assert plot.take(line) is line
     plot.add(line)
     assert plot.plottableCount() == 1
+
+
+def test_adding_none_raises(qapp):
+    plot = NeoQCP.QCustomPlot()
+    with pytest.raises(TypeError):
+        plot.add(None)
+    assert plot.plottableCount() == 0
+    assert plot.itemCount() == 0

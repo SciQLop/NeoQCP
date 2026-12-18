@@ -536,8 +536,20 @@ PyObject *addOwnedPythonPart(QCustomPlot *plot, PyObject *object, SbkObject *wra
     return object;
 }
 
+// None is a valid C++ null pointer for Shiboken's pointer check, but not an object argument: add and take
+// refuse it with TypeError instead of casting Py_None to a wrapper.
+inline bool rejectMissingPythonObject(PyObject *object, const char *message)
+{
+    if (object != nullptr && object != Py_None)
+        return false;
+    PyErr_SetString(PyExc_TypeError, message);
+    return true;
+}
+
 inline PyObject *addPythonObject(QCustomPlot *plot, PyObject *object)
 {
+    if (rejectMissingPythonObject(object, "add() takes a QCPItem or a QCPPlottable"))
+        return nullptr;
     if (Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<QCPItem>(), object)) {
         if (!Shiboken::Object::isValid(object, true))
             return nullptr;
@@ -571,10 +583,8 @@ PyObject *takeOwnedPythonPart(QCustomPlot *plot, PyObject *object, SbkObject *wr
 
 inline PyObject *takePythonObject(QCustomPlot *plot, PyObject *object)
 {
-    if (object == nullptr || object == Py_None) {
-        PyErr_SetString(PyExc_TypeError, "take() takes a QCPItem or a QCPPlottable");
+    if (rejectMissingPythonObject(object, "take() takes a QCPItem or a QCPPlottable"))
         return nullptr;
-    }
     if (Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<QCPItem>(), object)) {
         if (!Shiboken::Object::isValid(object, true))
             return nullptr;
