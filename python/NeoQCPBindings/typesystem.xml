@@ -2525,6 +2525,15 @@
                     return nullptr;
             </inject-code>
         </add-function>
+        <!-- take(QCPHandle<T>) for a plottable or item: the Python overload takes the object itself and
+             hands it back owned by Python, with no keep-alive link to this plot. -->
+        <add-function signature="take(PyObject@object@)" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = takePythonObject(%CPPSELF, %1);
+                if (!%PYARG_0)
+                    return nullptr;
+            </inject-code>
+        </add-function>
         <!-- removeItem(const QCPHandle&lt;QCPItem&gt;&amp;) takes a handle that is not bound: the Python overload takes the item itself. -->
         <add-function signature="removeItem(QCPItem*@item@)" return-type="void">
             <inject-code class="target" position="beginning">%CPPSELF->removeItem(QCPHandle&lt;QCPItem&gt;(%1));</inject-code>

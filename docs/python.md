@@ -129,7 +129,8 @@ with no plot or parent yet and returns it, so `ball = plot.add(Ball(...))` works
 `plot.removePlottable(obj)` hand it back to the plot's deferred delete, after which using the wrapper raises
 `RuntimeError`. The same is true when the plot is deleted. `plot.add` puts items in the plot's first axis rect and
 plottables on its default axes; to place them elsewhere, use their own setters (`setAxes` and the position
-axis-rect setters).
+axis-rect setters). `other.add(plot.take(line))` moves a plottable from one plot to another: `plot.take` removes
+it and gives it back to Python, or returns `None` when it belongs to another plot.
 
 `line.drawnDataRange()` returns the `QCPDataBox` a plottable drew, or `None`; `item.drawnDataRange()` does the same
 for an item.
@@ -303,9 +304,6 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
   `unlink()` or the follower dying — the plot drops the callables.
 
 ## Not yet in Python
-
-`QCustomPlot.take()` is not bound: a part cannot be moved from one plot to another. `plot.add(obj)` adds a
-Python-made item or plottable that has no plot or parent yet; one that already belongs somewhere is refused.
 
 `selectTest(pos, onlySelectable)` returns only the distance: the C++ `details` out-argument is not bound.
 

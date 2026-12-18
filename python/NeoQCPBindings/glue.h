@@ -552,6 +552,43 @@ inline PyObject *addPythonObject(QCustomPlot *plot, PyObject *object)
     return nullptr;
 }
 
+// QCustomPlot.take(obj), the inverse of addPythonObject: the object leaves the plot and python owns it
+// again. The wrapper gives up its keep-alive reference to the old plot so the taken object cannot keep it alive.
+template <typename Part>
+PyObject *takeOwnedPythonPart(QCustomPlot *plot, PyObject *object, SbkObject *wrapper)
+{
+    Part *part = nullptr;
+    Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<Part>(), object, &part);
+    std::unique_ptr<Part> taken = plot->take(QCPHandle<Part>(part));
+    if (!taken)
+        Py_RETURN_NONE;
+    Shiboken::Object::keepReference(wrapper, "owner", Py_None);
+    Shiboken::Object::getOwnership(wrapper);
+    taken.release();
+    Py_INCREF(object);
+    return object;
+}
+
+inline PyObject *takePythonObject(QCustomPlot *plot, PyObject *object)
+{
+    if (object == nullptr || object == Py_None) {
+        PyErr_SetString(PyExc_TypeError, "take() takes a QCPItem or a QCPPlottable");
+        return nullptr;
+    }
+    if (Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<QCPItem>(), object)) {
+        if (!Shiboken::Object::isValid(object, true))
+            return nullptr;
+        return takeOwnedPythonPart<QCPItem>(plot, object, reinterpret_cast<SbkObject *>(object));
+    }
+    if (Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<QCPPlottable>(), object)) {
+        if (!Shiboken::Object::isValid(object, true))
+            return nullptr;
+        return takeOwnedPythonPart<QCPPlottable>(plot, object, reinterpret_cast<SbkObject *>(object));
+    }
+    PyErr_SetString(PyExc_TypeError, "take() takes a QCPItem or a QCPPlottable");
+    return nullptr;
+}
+
 // A part made in Python with a QObject parent (its plot) belongs to that parent, as in C++: the wrapper gives it up
 // in the constructor, so whichever way the part is handed over, the collector does not free it. Made with no parent,
 // it stays Python's.
