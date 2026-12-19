@@ -1,5 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <typesystem package="NeoQCPBindings" exception-handling="auto-on">
+    <!-- Bodies shared by the selectTest and drawnDataRange wrappers below. -->
+    <template name="selectTest_target">
+        ::QVariant details;
+        const double distance = %CPPSELF.%FUNCTION_NAME(%1, %2, &amp;details);
+        %PYARG_0 = selectTestResultToPython(distance, details);
+        if (!%PYARG_0)
+            return nullptr;
+    </template>
+    <template name="selectTest_native">
+        return selectTestOverrideFromPython(%PYTHON_METHOD_OVERRIDE.object(), pos, onlySelectable, details, ownerClassName, funcName);
+    </template>
+    <template name="drawnDataRange_target">
+        const std::optional&lt;QCPDataBox&gt; box = %CPPSELF->drawnDataRange();
+        if (box)
+            %PYARG_0 = %CONVERTTOPYTHON[QCPDataBox](*box);
+        else
+            %PYARG_0 = Py_None, Py_INCREF(Py_None);
+    </template>
     <!-- The C++20 span aliases used by QCPCustomMapping's map overloads. -->
     <container-type name="std::span" type="span">
         <include file-name="span" location="global"/>
@@ -1460,14 +1478,10 @@
         <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
             <inject-code class="target" position="beginning">
-                ::QVariant details;
-                const double distance = %CPPSELF.%FUNCTION_NAME(%1, %2, &amp;details);
-                %PYARG_0 = selectTestResultToPython(distance, details);
-                if (!%PYARG_0)
-                    return nullptr;
+                <insert-template name="selectTest_target"/>
             </inject-code>
             <inject-code class="native" position="beginning">
-                return selectTestOverrideFromPython(%PYTHON_METHOD_OVERRIDE.object(), pos, onlySelectable, details, ownerClassName, funcName);
+                <insert-template name="selectTest_native"/>
             </inject-code>
         </modify-function>
         <modify-function signature="parentPlotInitialized(QCustomPlot*)">
@@ -1935,11 +1949,7 @@
         </add-function>
         <add-function signature="drawnDataRange()const" return-type="PyObject*">
             <inject-code class="target" position="beginning">
-                const std::optional&lt;QCPDataBox&gt; box = %CPPSELF->drawnDataRange();
-                if (box)
-                    %PYARG_0 = %CONVERTTOPYTHON[QCPDataBox](*box);
-                else
-                    %PYARG_0 = Py_None, Py_INCREF(Py_None);
+                <insert-template name="drawnDataRange_target"/>
             </inject-code>
         </add-function>
         <!-- selectionDecorator() answers the decorator object itself, which the plottable owns. Installing one hands
@@ -2148,11 +2158,7 @@
         </modify-function>
         <add-function signature="drawnDataRange()const" return-type="PyObject*">
             <inject-code class="target" position="beginning">
-                const std::optional&lt;QCPDataBox&gt; box = %CPPSELF->drawnDataRange();
-                if (box)
-                    %PYARG_0 = %CONVERTTOPYTHON[QCPDataBox](*box);
-                else
-                    %PYARG_0 = Py_None, Py_INCREF(Py_None);
+                <insert-template name="drawnDataRange_target"/>
             </inject-code>
         </add-function>
         <modify-function signature="hitTest(QCP::Pixels,QVariant*)const" remove="all"/>
@@ -3331,14 +3337,10 @@
         <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
             <inject-code class="target" position="beginning">
-                ::QVariant details;
-                const double distance = %CPPSELF.%FUNCTION_NAME(%1, %2, &amp;details);
-                %PYARG_0 = selectTestResultToPython(distance, details);
-                if (!%PYARG_0)
-                    return nullptr;
+                <insert-template name="selectTest_target"/>
             </inject-code>
             <inject-code class="native" position="beginning">
-                return selectTestOverrideFromPython(%PYTHON_METHOD_OVERRIDE.object(), pos, onlySelectable, details, ownerClassName, funcName);
+                <insert-template name="selectTest_native"/>
             </inject-code>
         </modify-function>
         <!-- The axis setters of QCPPlottable are not visible through the 1-D template base: they are named here. -->
@@ -3404,14 +3406,10 @@
         <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
             <inject-code class="target" position="beginning">
-                ::QVariant details;
-                const double distance = %CPPSELF.%FUNCTION_NAME(%1, %2, &amp;details);
-                %PYARG_0 = selectTestResultToPython(distance, details);
-                if (!%PYARG_0)
-                    return nullptr;
+                <insert-template name="selectTest_target"/>
             </inject-code>
             <inject-code class="native" position="beginning">
-                return selectTestOverrideFromPython(%PYTHON_METHOD_OVERRIDE.object(), pos, onlySelectable, details, ownerClassName, funcName);
+                <insert-template name="selectTest_native"/>
             </inject-code>
         </modify-function>
         <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
@@ -3431,14 +3429,10 @@
         <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
             <inject-code class="target" position="beginning">
-                ::QVariant details;
-                const double distance = %CPPSELF.%FUNCTION_NAME(%1, %2, &amp;details);
-                %PYARG_0 = selectTestResultToPython(distance, details);
-                if (!%PYARG_0)
-                    return nullptr;
+                <insert-template name="selectTest_target"/>
             </inject-code>
             <inject-code class="native" position="beginning">
-                return selectTestOverrideFromPython(%PYTHON_METHOD_OVERRIDE.object(), pos, onlySelectable, details, ownerClassName, funcName);
+                <insert-template name="selectTest_native"/>
             </inject-code>
         </modify-function>
         <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
@@ -3617,14 +3611,10 @@
         <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
             <inject-code class="target" position="beginning">
-                ::QVariant details;
-                const double distance = %CPPSELF.%FUNCTION_NAME(%1, %2, &amp;details);
-                %PYARG_0 = selectTestResultToPython(distance, details);
-                if (!%PYARG_0)
-                    return nullptr;
+                <insert-template name="selectTest_target"/>
             </inject-code>
             <inject-code class="native" position="beginning">
-                return selectTestOverrideFromPython(%PYTHON_METHOD_OVERRIDE.object(), pos, onlySelectable, details, ownerClassName, funcName);
+                <insert-template name="selectTest_native"/>
             </inject-code>
         </modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
