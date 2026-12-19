@@ -74,6 +74,33 @@ def test_a_system_read_after_its_axes_are_removed_raises(qapp):
         kept.kind()
 
 
+def test_a_position_system_after_its_item_dies(qapp):
+    plot = NeoQCP.QCustomPlot()
+    text = plot.axisRect().text(QCP.Data(0.3, 0.2), "x")
+    position = text.position
+    plot.removeItem(0)
+    with pytest.warns(NeoQCP.MisuseWarning):
+        assert position.system() is None
+
+
+def test_a_position_passed_to_position_moved_gives_its_system(qapp):
+    class RSpan(NeoQCP.QCPItemRSpan):
+        def __init__(self):
+            super().__init__()
+            self.systems = []
+
+        def positionMoved(self, position, before):
+            self.systems.append(position.system())
+
+    plot = NeoQCP.QCustomPlot()
+    area = plot.axisRect()
+    expected = area.system(area.xAxis(), area.yAxis())
+    span = plot.add(RSpan())
+    span.leftEdge.setCoords(3.0, 0.0)
+    assert len(span.systems) == 1
+    assert span.systems[0] is expected
+
+
 def test_a_taken_line_moves_to_another_plot(qapp):
     a, b = NeoQCP.QCustomPlot(), NeoQCP.QCustomPlot()
     line = a.axisRect().line([0.0, 1.0], [0.0, 1.0])
@@ -210,6 +237,22 @@ def test_a_moved_bars_keeps_its_bars_group_usable(qapp):
     assert not shiboken6.isValid(group)
     with pytest.raises(RuntimeError):
         group.spacing()
+
+
+def test_a_python_made_bars_moves_between_plots(qapp):
+    first, second = NeoQCP.QCustomPlot(), NeoQCP.QCustomPlot()
+    bars = NeoQCP.QCPBars()
+    assert first.add(bars) is bars
+    assert second.add(first.take(bars)) is bars
+    assert shiboken6.isValid(bars)
+    assert second.plottableCount() == 1
+    assert second.plottable(0) is bars
+    assert first.plottableCount() == 0
+    del first
+    gc.collect()
+    assert shiboken6.isValid(bars)
+    assert second.plottableCount() == 1
+    assert second.plottable(0) is bars
 
 
 def test_adding_none_raises(qapp):
@@ -563,3 +606,13 @@ def test_plottable_at_on_empty_space_gives_none_and_minus_one(qapp):
     plot, area, _ = _line_plot()
     empty = QPointF(area.xAxis().coordToPixel(3.0), area.yAxis().coordToPixel(0.5))
     assert plot.plottableAt(empty, False) == (None, -1)
+
+
+def test_plottable_at_only_selectable_skips_an_unselectable_graph(qapp):
+    plot, area, line = _line_plot()
+    line.setSelectable(QCP.SelectionType.stNone)
+    pixel = QPointF(area.xAxis().coordToPixel(2.0), area.yAxis().coordToPixel(0.0))
+    assert plot.plottableAt(pixel, True) == (None, -1)
+    hit, data_index = plot.plottableAt(pixel, False)
+    assert hit is line
+    assert data_index == 2
