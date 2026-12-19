@@ -7,7 +7,8 @@ import weakref
 
 import pytest
 import shiboken6
-from PySide6.QtCore import QPointF
+from PySide6.QtCore import QPointF, QRectF
+from PySide6.QtGui import QBrush, QColor, QPen
 
 import NeoQCP
 from NeoQCP import QCP, QCPDataRange, QCPDataSelection
@@ -271,12 +272,57 @@ def test_a_python_override_may_return_a_number_or_a_pair(qapp):
     number_plot = _shown_plot()
     number = number_plot.add(NumberItem())
     assert number_plot.itemAt(pos, False) is number
-    assert NeoQCP.QCPItem.selectTest(number, pos, False) == (2.0, None)
+    assert NeoQCP.QCPItem.selectTest(number, pos, False) == (-1.0, None)
 
     pair_plot = _shown_plot()
     pair = pair_plot.add(PairItem())
     assert pair_plot.itemAt(pos, False) is pair
-    assert NeoQCP.QCPItem.selectTest(pair, pos, False) == (2.0, 7)
+    assert NeoQCP.QCPItem.selectTest(pair, pos, False) == (-1.0, None)
+
+
+def test_a_python_override_can_call_super_select_test(qapp):
+    class SuperItem(NeoQCP.QCPItem):
+        def __init__(self):
+            super().__init__()
+
+        def draw(self, context):
+            context.rect(QRectF(4.8, -1.0, 0.4, 2.0), QPen(QColor(0, 0, 0), 2),
+                         QBrush(QColor(0, 0, 0)))
+
+        def selectTest(self, pos, onlySelectable):
+            return super().selectTest(pos, onlySelectable)
+
+    plot = _shown_plot()
+    area = plot.axisRect()
+    area.xAxis().setRange(0.0, 10.0)
+    area.yAxis().setRange(-1.0, 1.0)
+    item = plot.add(SuperItem())
+    plot.replot()
+    point = QPointF(area.xAxis().coordToPixel(5.2), area.yAxis().coordToPixel(0.0))
+    with _unraisable_reports() as reports:
+        distance, _ = item.selectTest(point, False)
+    assert reports == []
+    assert 0.0 <= distance < 5.0
+    with _unraisable_reports() as reports:
+        assert plot.itemAt(point, False) is item
+    assert reports == []
+
+
+def test_a_super_select_test_on_an_axis_rect_subclass_returns_the_base_answer(qapp):
+    class RectWithSelectTest(NeoQCP.QCPAxisRect):
+        def __init__(self, plot):
+            super().__init__(plot)
+
+        def selectTest(self, pos, onlySelectable):
+            return super().selectTest(pos, onlySelectable)
+
+    plot = _shown_plot()
+    plot.plotLayout().clear()
+    rect = RectWithSelectTest(plot)
+    plot.plotLayout().addElement(0, 0, rect)
+    with _unraisable_reports() as reports:
+        assert rect.selectTest(QPointF(5.0, 5.0), False) == (-1.0, None)
+    assert reports == []
 
 
 def test_a_python_override_details_dict_round_trips(qapp):
@@ -296,7 +342,7 @@ def test_a_python_override_details_dict_round_trips(qapp):
     with _unraisable_reports() as reports:
         assert plot.itemAt(pos, False) is item
     assert reports == []
-    assert NeoQCP.QCPItem.selectTest(item, pos, False) == (2.0, {"dataIndex": 3, "key": 1.5})
+    assert NeoQCP.QCPItem.selectTest(item, pos, False) == (-1.0, None)
 
 
 def test_a_python_override_details_enum_is_an_int(qapp):
@@ -316,7 +362,7 @@ def test_a_python_override_details_enum_is_an_int(qapp):
     with _unraisable_reports() as reports:
         assert plot.itemAt(pos, False) is item
     assert reports == []
-    assert NeoQCP.QCPItem.selectTest(item, pos, False) == (2.0, 1)
+    assert NeoQCP.QCPItem.selectTest(item, pos, False) == (-1.0, None)
 
 
 def test_a_wrong_select_test_return_is_reported_once(qapp):

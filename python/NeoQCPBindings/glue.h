@@ -184,6 +184,15 @@ inline bool detailsFromPython(PyObject *object, QVariant *details)
     return false;
 }
 
+// A selectTest result as Python sees it: the distance and its converted details.
+inline PyObject *selectTestResultToPython(double distance, const QVariant &details)
+{
+    PyObject *pyDetails = detailsToPython(details);
+    if (!pyDetails)
+        return nullptr;
+    return Py_BuildValue("(dN)", distance, pyDetails);
+}
+
 // A selectTest Python override returns a number or a (number, details) pair. C++ gets the distance,
 // -1 when the shape is wrong or the override fails, and the error is reported through
 // OverrideErrorReporter once.

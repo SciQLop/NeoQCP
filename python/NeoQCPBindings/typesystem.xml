@@ -1461,11 +1461,10 @@
             <modify-argument index="3"><remove-argument/></modify-argument>
             <inject-code class="target" position="beginning">
                 ::QVariant details;
-                const double distance = %CPPSELF->selectTest(%1, %2, &amp;details);
-                PyObject *pyDetails = detailsToPython(details);
-                if (!pyDetails)
+                const double distance = %CPPSELF.%FUNCTION_NAME(%1, %2, &amp;details);
+                %PYARG_0 = selectTestResultToPython(distance, details);
+                if (!%PYARG_0)
                     return nullptr;
-                %PYARG_0 = Py_BuildValue("(dN)", distance, pyDetails);
             </inject-code>
             <inject-code class="native" position="beginning">
                 return selectTestOverrideFromPython(%PYTHON_METHOD_OVERRIDE.object(), pos, onlySelectable, details, ownerClassName, funcName);
@@ -3333,11 +3332,10 @@
             <modify-argument index="3"><remove-argument/></modify-argument>
             <inject-code class="target" position="beginning">
                 ::QVariant details;
-                const double distance = %CPPSELF->selectTest(%1, %2, &amp;details);
-                PyObject *pyDetails = detailsToPython(details);
-                if (!pyDetails)
+                const double distance = %CPPSELF.%FUNCTION_NAME(%1, %2, &amp;details);
+                %PYARG_0 = selectTestResultToPython(distance, details);
+                if (!%PYARG_0)
                     return nullptr;
-                %PYARG_0 = Py_BuildValue("(dN)", distance, pyDetails);
             </inject-code>
             <inject-code class="native" position="beginning">
                 return selectTestOverrideFromPython(%PYTHON_METHOD_OVERRIDE.object(), pos, onlySelectable, details, ownerClassName, funcName);
@@ -3407,11 +3405,10 @@
             <modify-argument index="3"><remove-argument/></modify-argument>
             <inject-code class="target" position="beginning">
                 ::QVariant details;
-                const double distance = %CPPSELF->selectTest(%1, %2, &amp;details);
-                PyObject *pyDetails = detailsToPython(details);
-                if (!pyDetails)
+                const double distance = %CPPSELF.%FUNCTION_NAME(%1, %2, &amp;details);
+                %PYARG_0 = selectTestResultToPython(distance, details);
+                if (!%PYARG_0)
                     return nullptr;
-                %PYARG_0 = Py_BuildValue("(dN)", distance, pyDetails);
             </inject-code>
             <inject-code class="native" position="beginning">
                 return selectTestOverrideFromPython(%PYTHON_METHOD_OVERRIDE.object(), pos, onlySelectable, details, ownerClassName, funcName);
@@ -3435,11 +3432,10 @@
             <modify-argument index="3"><remove-argument/></modify-argument>
             <inject-code class="target" position="beginning">
                 ::QVariant details;
-                const double distance = %CPPSELF->selectTest(%1, %2, &amp;details);
-                PyObject *pyDetails = detailsToPython(details);
-                if (!pyDetails)
+                const double distance = %CPPSELF.%FUNCTION_NAME(%1, %2, &amp;details);
+                %PYARG_0 = selectTestResultToPython(distance, details);
+                if (!%PYARG_0)
                     return nullptr;
-                %PYARG_0 = Py_BuildValue("(dN)", distance, pyDetails);
             </inject-code>
             <inject-code class="native" position="beginning">
                 return selectTestOverrideFromPython(%PYTHON_METHOD_OVERRIDE.object(), pos, onlySelectable, details, ownerClassName, funcName);
@@ -3622,11 +3618,10 @@
             <modify-argument index="3"><remove-argument/></modify-argument>
             <inject-code class="target" position="beginning">
                 ::QVariant details;
-                const double distance = %CPPSELF->selectTest(%1, %2, &amp;details);
-                PyObject *pyDetails = detailsToPython(details);
-                if (!pyDetails)
+                const double distance = %CPPSELF.%FUNCTION_NAME(%1, %2, &amp;details);
+                %PYARG_0 = selectTestResultToPython(distance, details);
+                if (!%PYARG_0)
                     return nullptr;
-                %PYARG_0 = Py_BuildValue("(dN)", distance, pyDetails);
             </inject-code>
             <inject-code class="native" position="beginning">
                 return selectTestOverrideFromPython(%PYTHON_METHOD_OVERRIDE.object(), pos, onlySelectable, details, ownerClassName, funcName);
