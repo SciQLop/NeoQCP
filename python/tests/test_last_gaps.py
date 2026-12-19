@@ -135,6 +135,44 @@ def test_take_then_add_back_lists_the_object_once(qapp):
     assert plot.plottableCount() == 1
 
 
+def test_a_moved_plottable_and_item_stay_valid(qapp):
+    first, second = NeoQCP.QCustomPlot(), NeoQCP.QCustomPlot()
+    line = first.axisRect().line([0.0, 1.0], [0.0, 1.0])
+    moved = second.add(first.take(line))
+    assert moved is line
+    assert shiboken6.isValid(line)
+    line.setVisible(False)
+    assert not line.visible()
+    assert second.plottable(0) is line
+
+    item = first.axisRect().rect(QCP.Data(1.0, 2.0), QCP.Data(3.0, 4.0))
+    moved_item = second.add(first.take(item))
+    assert moved_item is item
+    assert shiboken6.isValid(item)
+    item.setVisible(False)
+    assert not item.visible()
+
+    back = first.axisRect().line([0.0, 2.0], [1.0, 3.0])
+    assert first.take(back) is back
+    assert first.add(back) is back
+    assert shiboken6.isValid(back)
+    back.setVisible(False)
+    assert not back.visible()
+
+
+def test_a_moved_plottable_does_not_keep_its_old_plot_alive(qapp):
+    first, second = NeoQCP.QCustomPlot(), NeoQCP.QCustomPlot()
+    line = first.axisRect().line([0.0, 1.0], [0.0, 1.0])
+    moved = second.add(first.take(line))
+    assert moved is line
+    old_ref = weakref.ref(first)
+    del first
+    gc.collect()
+    assert old_ref() is None
+    line.setVisible(False)
+    assert not line.visible()
+
+
 def test_adding_none_raises(qapp):
     plot = NeoQCP.QCustomPlot()
     with pytest.raises(TypeError):

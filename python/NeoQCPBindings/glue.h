@@ -745,7 +745,12 @@ PyObject *addOwnedPythonPart(QCustomPlot *plot, PyObject *object, SbkObject *wra
                           "add() takes a Python-made object with no plot or parent: this one already has an owner");
         Py_RETURN_NONE;
     }
+    const bool plainWrapper = !Shiboken::Object::hasCppWrapper(wrapper);
     giveToCpp<Part>(wrapper);
+    if (plainWrapper) {
+        Shiboken::Object::setValidCpp(wrapper, true);
+        Shiboken::BindingManager::instance().registerWrapper(wrapper, part);
+    }
     invalidateOnDestroy(part);
     auto handle = plot->add(std::unique_ptr<Part>(part));
     if (!handle.get())
