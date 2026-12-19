@@ -261,6 +261,9 @@ plottable, data_index = plot.plottableAt(QPointF(x, y))
 `plot.itemAt(pixel)` returns the item at the pixel, or `None`. A Python `selectTest` override may return a number or a
 `(number, details)` pair.
 
+`QCPBars` has no C++ `selectTest` of its own, so C++ hit testing (clicks, `plottableAt`) never calls a Python
+subclass's `selectTest` override; calling it from Python works.
+
 ## Mistakes
 
 NeoQCP's C++ refuses a wrong call and goes on. In Python the refusal is a `NeoQCP.MisuseWarning`, and the call has no

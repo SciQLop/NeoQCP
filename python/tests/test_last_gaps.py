@@ -707,6 +707,10 @@ def test_every_plottable_has_system_drawn_data_range_and_select_test():
         "QCPPolarGraph",
         "QCPGraphPlottable1D",
     ]
+    for name in dir(NeoQCP):
+        member = getattr(NeoQCP, name)
+        if isinstance(member, type) and issubclass(member, NeoQCP.QCPPlottable):
+            assert name in plottable_classes
     missing = {}
     for name in plottable_classes:
         plottable = getattr(NeoQCP, name)
@@ -784,7 +788,7 @@ def test_a_template_plottable_reports_its_system_data_box_and_hit(qapp, make_cas
     box = plottable.drawnDataRange()
     assert isinstance(box, NeoQCP.QCPDataBox)
     distance, details = plottable.selectTest(point, False)
-    assert distance >= 0.0
+    assert 0.0 <= distance < 8.0
     assert details is not None
 
 
