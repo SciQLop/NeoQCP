@@ -159,6 +159,8 @@ def test_select_test_on_a_line_gives_the_point_hit(qapp):
     distance, details = line.selectTest(pixel, False)
     assert distance < 5.0
     assert details["dataIndex"] == 1
+    assert details["key"] == 1.0
+    assert details["value"] == 0.0
     curve = area.curve([0.0, 1.0, 2.0], [0.0, 1.0, 2.0], [0.0, 0.0, 0.0])
     plot.replot()
     distance, details = curve.selectTest(pixel, False)
@@ -216,6 +218,26 @@ def test_a_python_override_may_return_a_number_or_a_pair(qapp):
     pair = pair_plot.add(PairItem())
     assert pair_plot.itemAt(pos, False) is pair
     assert NeoQCP.QCPItem.selectTest(pair, pos, False) == (2.0, 7)
+
+
+def test_a_python_override_details_dict_round_trips(qapp):
+    class DictItem(NeoQCP.QCPItem):
+        def __init__(self):
+            super().__init__()
+
+        def draw(self, context):
+            pass
+
+        def selectTest(self, pos, onlySelectable):
+            return (2.0, {"dataIndex": 3, "key": 1.5})
+
+    pos = QPointF(50.0, 50.0)
+    plot = _shown_plot()
+    item = plot.add(DictItem())
+    with _unraisable_reports() as reports:
+        assert plot.itemAt(pos, False) is item
+    assert reports == []
+    assert NeoQCP.QCPItem.selectTest(item, pos, False) == (2.0, {"dataIndex": 3, "key": 1.5})
 
 
 def test_a_wrong_select_test_return_is_reported_once(qapp):

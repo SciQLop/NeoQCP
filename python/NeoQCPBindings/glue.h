@@ -30,8 +30,8 @@ struct OverrideErrorReporter
     }
 };
 
-// The QVariant details a selectTest reports: invalid -> None, a QCPDataSelection copy, an int, or a
-// QVariantMap dict whose values convert the same way.
+// The QVariant details a selectTest reports: invalid -> None, a QCPDataSelection copy, an int, a
+// float, a bool, a str, or a QVariantMap dict whose values convert the same way.
 inline PyObject *detailsToPython(const QVariant& details)
 {
     if (!details.isValid())
@@ -45,30 +45,52 @@ inline PyObject *detailsToPython(const QVariant& details)
         QCPDataSelection selection = details.value<QCPDataSelection>();
         return Shiboken::Conversions::copyToPython(converter, &selection);
     }
-    if (details.typeId() == QMetaType::Int)
-        return PyLong_FromLong(details.toInt());
-    if (details.typeId() == QMetaType::QVariantMap) {
-        const QVariantMap map = details.toMap();
-        PyObject *dict = PyDict_New();
-        if (!dict)
-            return nullptr;
-        for (auto it = map.cbegin(); it != map.cend(); ++it) {
-            PyObject *value = detailsToPython(it.value());
-            const QByteArray key = it.key().toUtf8();
-            if (!value || PyDict_SetItemString(dict, key.constData(), value) < 0) {
-                Py_XDECREF(value);
-                Py_DECREF(dict);
-                return nullptr;
-            }
-            Py_DECREF(value);
+    switch (details.typeId())
+    {
+        case QMetaType::Int:
+            return PyLong_FromLong(details.toInt());
+        case QMetaType::UInt:
+            return PyLong_FromUnsignedLong(details.toUInt());
+        case QMetaType::LongLong:
+            return PyLong_FromLongLong(details.toLongLong());
+        case QMetaType::ULongLong:
+            return PyLong_FromUnsignedLongLong(details.toULongLong());
+        case QMetaType::Double:
+            return PyFloat_FromDouble(details.toDouble());
+        case QMetaType::Bool:
+            return PyBool_FromLong(details.toBool());
+        case QMetaType::QString: {
+            const QByteArray text = details.toString().toUtf8();
+            return PyUnicode_FromStringAndSize(text.constData(), text.size());
         }
-        return dict;
+        case QMetaType::QVariantMap: {
+            const QVariantMap map = details.toMap();
+            PyObject *dict = PyDict_New();
+            if (!dict)
+                return nullptr;
+            for (auto it = map.cbegin(); it != map.cend(); ++it) {
+                PyObject *value = detailsToPython(it.value());
+                const QByteArray key = it.key().toUtf8();
+                if (!value || PyDict_SetItemString(dict, key.constData(), value) < 0) {
+                    Py_XDECREF(value);
+                    Py_DECREF(dict);
+                    return nullptr;
+                }
+                Py_DECREF(value);
+            }
+            return dict;
+        }
+        default:
+            break;
     }
-    Py_RETURN_NONE;
+    const char *typeName = details.metaType().name();
+    PyErr_Format(PyExc_TypeError, "selectTest details cannot convert QVariant type %s",
+                 typeName ? typeName : "unknown");
+    return nullptr;
 }
 
-// The reverse of detailsToPython: None -> invalid, a QCPDataSelection copy, an int (not bool) or a
-// dict of these. Anything else is a TypeError and false.
+// The reverse of detailsToPython: None -> invalid, a QCPDataSelection copy, an int (not bool), a
+// float, a str or a dict of these. Anything else is a TypeError and false.
 inline bool detailsFromPython(PyObject *object, QVariant *details)
 {
     if (!object || object == Py_None) {
@@ -85,6 +107,21 @@ inline bool detailsFromPython(PyObject *object, QVariant *details)
             return false;
         }
         *details = QVariant(static_cast<int>(value));
+        return true;
+    }
+    if (PyFloat_Check(object)) {
+        const double value = PyFloat_AsDouble(object);
+        if (value == -1.0 && PyErr_Occurred())
+            return false;
+        *details = QVariant(value);
+        return true;
+    }
+    if (PyUnicode_Check(object)) {
+        Py_ssize_t length = 0;
+        const char *text = PyUnicode_AsUTF8AndSize(object, &length);
+        if (!text)
+            return false;
+        *details = QVariant(QString::fromUtf8(text, length));
         return true;
     }
     SbkConverter *selectionConverter = Shiboken::Conversions::getConverter("QCPDataSelection");
@@ -117,7 +154,7 @@ inline bool detailsFromPython(PyObject *object, QVariant *details)
         return true;
     }
     PyErr_Format(PyExc_TypeError,
-                 "selectTest details must be a QCPDataSelection, an int, a dict or None, not %s",
+                 "selectTest details must be a QCPDataSelection, an int, a float, a str, a dict or None, not %s",
                  Py_TYPE(object)->tp_name);
     return false;
 }
