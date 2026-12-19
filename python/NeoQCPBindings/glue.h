@@ -89,20 +89,26 @@ inline PyObject *detailsToPython(const QVariant& details)
             return PyUnicode_FromStringAndSize(text.constData(), text.size());
         }
         case QMetaType::QVariantMap: {
+            if (Py_EnterRecursiveCall(" in selectTest details"))
+                return nullptr;
             const QVariantMap map = details.toMap();
             PyObject *dict = PyDict_New();
-            if (!dict)
+            if (!dict) {
+                Py_LeaveRecursiveCall();
                 return nullptr;
+            }
             for (auto it = map.cbegin(); it != map.cend(); ++it) {
                 PyObject *value = detailsToPython(it.value());
                 const QByteArray key = it.key().toUtf8();
                 if (!value || PyDict_SetItemString(dict, key.constData(), value) < 0) {
                     Py_XDECREF(value);
                     Py_DECREF(dict);
+                    Py_LeaveRecursiveCall();
                     return nullptr;
                 }
                 Py_DECREF(value);
             }
+            Py_LeaveRecursiveCall();
             return dict;
         }
         default:
@@ -157,24 +163,35 @@ inline bool detailsFromPython(PyObject *object, QVariant *details)
         return true;
     }
     if (PyDict_Check(object)) {
+        if (Py_EnterRecursiveCall(" in selectTest details"))
+            return false;
         QVariantMap map;
         PyObject *key = nullptr;
         PyObject *value = nullptr;
         Py_ssize_t position = 0;
+        bool ok = true;
         while (PyDict_Next(object, &position, &key, &value)) {
             if (!PyUnicode_Check(key)) {
                 PyErr_SetString(PyExc_TypeError, "selectTest details dict keys must be strings");
-                return false;
+                ok = false;
+                break;
             }
             Py_ssize_t keyLength = 0;
             const char *keyText = PyUnicode_AsUTF8AndSize(key, &keyLength);
-            if (!keyText)
-                return false;
+            if (!keyText) {
+                ok = false;
+                break;
+            }
             QVariant converted;
-            if (!detailsFromPython(value, &converted))
-                return false;
+            if (!detailsFromPython(value, &converted)) {
+                ok = false;
+                break;
+            }
             map.insert(QString::fromUtf8(keyText, keyLength), converted);
         }
+        Py_LeaveRecursiveCall();
+        if (!ok)
+            return false;
         *details = QVariant::fromValue(map);
         return true;
     }

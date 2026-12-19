@@ -325,6 +325,28 @@ def test_a_super_select_test_on_an_axis_rect_subclass_returns_the_base_answer(qa
     assert reports == []
 
 
+def test_a_cyclic_details_dict_is_reported_once(qapp):
+    class CyclicItem(NeoQCP.QCPItem):
+        def __init__(self):
+            super().__init__()
+
+        def draw(self, context):
+            pass
+
+        def selectTest(self, pos, onlySelectable):
+            details = {}
+            details["self"] = details
+            return (1.0, details)
+
+    pos = QPointF(50.0, 50.0)
+    plot = _shown_plot()
+    plot.add(CyclicItem())
+    with _unraisable_reports() as reports:
+        assert plot.itemAt(pos, False) is None
+    assert len(reports) == 1
+    assert isinstance(reports[0], RecursionError)
+
+
 def test_a_python_override_details_dict_round_trips(qapp):
     class DictItem(NeoQCP.QCPItem):
         def __init__(self):
