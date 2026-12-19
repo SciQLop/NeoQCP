@@ -31,19 +31,14 @@ struct OverrideErrorReporter
     }
 };
 
-// The Shiboken converter of a bound C++ enum, looked up by its full Qt meta type name and then
-// by its bare enum name (the alias Shiboken registers). Null when the enum is not bound.
+// The Shiboken converter of a bound C++ enum, looked up by its full Qt meta type name. Null when
+// the enum is not bound.
 inline SbkConverter *enumDetailsConverter(const QMetaType &metaType)
 {
     const char *name = metaType.name();
     if (!name)
         return nullptr;
-    if (SbkConverter *converter = Shiboken::Conversions::getConverter(name))
-        return converter;
-    const char *scope = std::strrchr(name, ':');
-    if (scope && scope > name && scope[-1] == ':')
-        return Shiboken::Conversions::getConverter(scope + 1);
-    return nullptr;
+    return Shiboken::Conversions::getConverter(name);
 }
 
 // The QVariant details a selectTest reports: invalid -> None, a QCPDataSelection copy, an int, a

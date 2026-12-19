@@ -256,6 +256,7 @@ def test_select_test_on_an_axis_gives_its_part_enum(qapp):
     position = QPointF(area.xAxis().coordToPixel(1.0), area.rect().bottom())
     distance, part = area.xAxis().selectTest(position, False)
     assert distance >= 0.0
+    assert type(part) is NeoQCP.QCPAxis.SelectablePart
     assert part == NeoQCP.QCPAxis.SelectablePart.spAxis
 
 
@@ -269,6 +270,7 @@ def test_select_test_on_the_legend_box_gives_its_part_enum(qapp):
     center = legend.outerRect().center()
     distance, part = legend.selectTest(QPointF(center.x(), center.y()), False)
     assert distance >= 0.0
+    assert type(part) is NeoQCP.QCPLegend.SelectablePart
     assert part == NeoQCP.QCPLegend.SelectablePart.spLegendBox
 
 
