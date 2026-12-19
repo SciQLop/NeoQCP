@@ -261,6 +261,8 @@ inline double selectTestOverrideFromPython(PyObject *callable, const QPointF &po
     }
     double distance = 0.0;
     conversion(distanceObject, &distance);
+    if (PyErr_Occurred())
+        return -1;
     QVariant parsedDetails;
     if (!detailsFromPython(detailsObject, &parsedDetails))
         return -1;

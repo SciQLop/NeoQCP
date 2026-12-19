@@ -622,6 +622,46 @@ def test_a_wrong_select_test_return_is_reported_once(qapp):
         assert len(reports) == 1
 
 
+def test_a_select_test_distance_too_big_for_a_double_is_reported_once(qapp):
+    class BigDistanceItem(NeoQCP.QCPItem):
+        def __init__(self):
+            super().__init__()
+
+        def draw(self, context):
+            pass
+
+        def selectTest(self, pos, onlySelectable):
+            return (10**400, None)
+
+    pos = QPointF(50.0, 50.0)
+    plot = _shown_plot()
+    plot.add(BigDistanceItem())
+    with _unraisable_reports() as reports:
+        assert plot.itemAt(pos, False) is None
+    assert len(reports) == 1
+    assert isinstance(reports[0], OverflowError)
+
+
+def test_a_select_test_distance_too_big_keeps_its_overflow_error(qapp):
+    class BigDistanceBadDetailsItem(NeoQCP.QCPItem):
+        def __init__(self):
+            super().__init__()
+
+        def draw(self, context):
+            pass
+
+        def selectTest(self, pos, onlySelectable):
+            return (10**400, object())
+
+    pos = QPointF(50.0, 50.0)
+    plot = _shown_plot()
+    plot.add(BigDistanceBadDetailsItem())
+    with _unraisable_reports() as reports:
+        assert plot.itemAt(pos, False) is None
+    assert len(reports) == 1
+    assert isinstance(reports[0], OverflowError)
+
+
 def test_plottable_at_gives_the_plottable_and_its_data_index(qapp):
     plot, area, line = _line_plot()
     pixel = QPointF(area.xAxis().coordToPixel(2.0), area.yAxis().coordToPixel(0.0))
