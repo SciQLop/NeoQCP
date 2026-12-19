@@ -252,7 +252,7 @@ def test_either_one_map_form_draws_marks_an_item_position_and_hits(qapp, mapping
     assert position.y() == pytest.approx(y_center)
 
     with _unraisable_reports() as reports:
-        hit = graph.selectTest(QPointF(x_center + shift, y_center), False)
+        hit, _ = graph.selectTest(QPointF(x_center + shift, y_center), False)
     assert not reports
     assert 0.0 <= hit <= 5.0
 
@@ -488,7 +488,7 @@ def test_raising_contains_reports_once_and_falls_back_to_false(qapp):
     plot.replot()
     x_center, y_center = _unsheared_center(rect, 5.0)
     with _unraisable_reports() as reports:
-        hit = graph.selectTest(QPointF(x_center, y_center), False)
+        hit, _ = graph.selectTest(QPointF(x_center, y_center), False)
     assert len(reports) == 1
     assert isinstance(reports[0], RuntimeError)
     assert "contains boom" in str(reports[0])

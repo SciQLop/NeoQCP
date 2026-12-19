@@ -1459,7 +1459,17 @@
         </modify-function>
         <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
-            <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
+            <inject-code class="target" position="beginning">
+                ::QVariant details;
+                const double distance = %CPPSELF->selectTest(%1, %2, &amp;details);
+                PyObject *pyDetails = detailsToPython(details);
+                if (!pyDetails)
+                    return nullptr;
+                %PYARG_0 = Py_BuildValue("(dN)", distance, pyDetails);
+            </inject-code>
+            <inject-code class="native" position="beginning">
+                return selectTestOverrideFromPython(%PYTHON_METHOD_OVERRIDE.object(), pos, onlySelectable, details, ownerClassName, funcName);
+            </inject-code>
         </modify-function>
         <modify-function signature="parentPlotInitialized(QCustomPlot*)">
             <inject-code class="native" position="beginning">OverrideErrorReporter overrideErrorReporter;</inject-code>
@@ -2395,6 +2405,22 @@
         <modify-function signature="layerableAt(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
         </modify-function>
+        <!-- plottableAt/itemAt return (part or None, data index): the non-template overloads take a local
+             data-index out-argument through glue.h's converters. -->
+        <modify-function signature="plottableAt(const QPointF&amp;,bool,int*)const" remove="all"/>
+        <add-function signature="plottableAt(QPointF@pos@, bool@onlySelectable@ = false)" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                int dataIndex = -1;
+                const QCPPlottable *plottable = %CPPSELF->plottableAt(%1, %2, &amp;dataIndex).get();
+                %PYARG_0 = hitPartAndIndexToPython(partPointerToPython&lt;QCPPlottable&gt;(plottable), dataIndex);
+            </inject-code>
+        </add-function>
+        <modify-function signature="itemAt(const QPointF&amp;,bool)const" remove="all"/>
+        <add-function signature="itemAt(QPointF@pos@, bool@onlySelectable@ = false)" return-type="QCPItem*">
+            <inject-code class="target" position="beginning">
+                %PYARG_0 = partPointerToPython&lt;QCPItem&gt;(%CPPSELF->itemAt(%1, %2).get());
+            </inject-code>
+        </add-function>
         <!-- The plot creators call add&lt;T&gt;() for items and plottables: the specialisations of qcp::Construct live in construct.h. -->
         <inject-code class="native" position="beginning">#include &lt;construct.h&gt;</inject-code>
         <!-- The theme as a part: its getter and setter are the Q_PROPERTY accessors (true_property reads and writes
@@ -3305,6 +3331,17 @@
         <modify-function signature="QCPStatisticalBox()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
+            <inject-code class="target" position="beginning">
+                ::QVariant details;
+                const double distance = %CPPSELF->selectTest(%1, %2, &amp;details);
+                PyObject *pyDetails = detailsToPython(details);
+                if (!pyDetails)
+                    return nullptr;
+                %PYARG_0 = Py_BuildValue("(dN)", distance, pyDetails);
+            </inject-code>
+            <inject-code class="native" position="beginning">
+                return selectTestOverrideFromPython(%PYTHON_METHOD_OVERRIDE.object(), pos, onlySelectable, details, ownerClassName, funcName);
+            </inject-code>
         </modify-function>
         <!-- The axis setters of QCPPlottable are not visible through the 1-D template base: they are named here. -->
         <add-function signature="setKeyAxis(QCPAxis*@axis@)" return-type="void">
@@ -3368,6 +3405,17 @@
         <modify-function signature="QCPCurve()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
+            <inject-code class="target" position="beginning">
+                ::QVariant details;
+                const double distance = %CPPSELF->selectTest(%1, %2, &amp;details);
+                PyObject *pyDetails = detailsToPython(details);
+                if (!pyDetails)
+                    return nullptr;
+                %PYARG_0 = Py_BuildValue("(dN)", distance, pyDetails);
+            </inject-code>
+            <inject-code class="native" position="beginning">
+                return selectTestOverrideFromPython(%PYTHON_METHOD_OVERRIDE.object(), pos, onlySelectable, details, ownerClassName, funcName);
+            </inject-code>
         </modify-function>
         <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
         <add-function signature="dataCount()const" return-type="int">
@@ -3385,6 +3433,17 @@
         <modify-function signature="QCPFinancial()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
+            <inject-code class="target" position="beginning">
+                ::QVariant details;
+                const double distance = %CPPSELF->selectTest(%1, %2, &amp;details);
+                PyObject *pyDetails = detailsToPython(details);
+                if (!pyDetails)
+                    return nullptr;
+                %PYARG_0 = Py_BuildValue("(dN)", distance, pyDetails);
+            </inject-code>
+            <inject-code class="native" position="beginning">
+                return selectTestOverrideFromPython(%PYTHON_METHOD_OVERRIDE.object(), pos, onlySelectable, details, ownerClassName, funcName);
+            </inject-code>
         </modify-function>
         <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
         <add-function signature="dataCount()const" return-type="int">
@@ -3561,6 +3620,17 @@
         <enum-type name="LineStyle" python-type="IntEnum"/>
         <modify-function signature="selectTest(const QPointF&amp;,bool,QVariant*)const">
             <modify-argument index="3"><remove-argument/></modify-argument>
+            <inject-code class="target" position="beginning">
+                ::QVariant details;
+                const double distance = %CPPSELF->selectTest(%1, %2, &amp;details);
+                PyObject *pyDetails = detailsToPython(details);
+                if (!pyDetails)
+                    return nullptr;
+                %PYARG_0 = Py_BuildValue("(dN)", distance, pyDetails);
+            </inject-code>
+            <inject-code class="native" position="beginning">
+                return selectTestOverrideFromPython(%PYTHON_METHOD_OVERRIDE.object(), pos, onlySelectable, details, ownerClassName, funcName);
+            </inject-code>
         </modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>

@@ -11,6 +11,7 @@
 #include <atomic>
 #include <optional>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <tuple>
 #include <unordered_map>
@@ -28,6 +29,161 @@ struct OverrideErrorReporter
             PyErr_WriteUnraisable(nullptr);
     }
 };
+
+// The QVariant details a selectTest reports: invalid -> None, a QCPDataSelection copy, an int, or a
+// QVariantMap dict whose values convert the same way.
+inline PyObject *detailsToPython(const QVariant& details)
+{
+    if (!details.isValid())
+        Py_RETURN_NONE;
+    if (details.typeId() == qMetaTypeId<QCPDataSelection>()) {
+        SbkConverter *converter = Shiboken::Conversions::getConverter("QCPDataSelection");
+        if (!converter) {
+            PyErr_SetString(PyExc_RuntimeError, "no converter for QCPDataSelection");
+            return nullptr;
+        }
+        QCPDataSelection selection = details.value<QCPDataSelection>();
+        return Shiboken::Conversions::copyToPython(converter, &selection);
+    }
+    if (details.typeId() == QMetaType::Int)
+        return PyLong_FromLong(details.toInt());
+    if (details.typeId() == QMetaType::QVariantMap) {
+        const QVariantMap map = details.toMap();
+        PyObject *dict = PyDict_New();
+        if (!dict)
+            return nullptr;
+        for (auto it = map.cbegin(); it != map.cend(); ++it) {
+            PyObject *value = detailsToPython(it.value());
+            const QByteArray key = it.key().toUtf8();
+            if (!value || PyDict_SetItemString(dict, key.constData(), value) < 0) {
+                Py_XDECREF(value);
+                Py_DECREF(dict);
+                return nullptr;
+            }
+            Py_DECREF(value);
+        }
+        return dict;
+    }
+    Py_RETURN_NONE;
+}
+
+// The reverse of detailsToPython: None -> invalid, a QCPDataSelection copy, an int (not bool) or a
+// dict of these. Anything else is a TypeError and false.
+inline bool detailsFromPython(PyObject *object, QVariant *details)
+{
+    if (!object || object == Py_None) {
+        *details = QVariant();
+        return true;
+    }
+    if (!PyBool_Check(object) && PyLong_Check(object)) {
+        int overflow = 0;
+        const long value = PyLong_AsLongAndOverflow(object, &overflow);
+        if (value == -1 && PyErr_Occurred())
+            return false;
+        if (overflow || value < std::numeric_limits<int>::min() || value > std::numeric_limits<int>::max()) {
+            PyErr_SetString(PyExc_OverflowError, "selectTest details int does not fit in an int");
+            return false;
+        }
+        *details = QVariant(static_cast<int>(value));
+        return true;
+    }
+    SbkConverter *selectionConverter = Shiboken::Conversions::getConverter("QCPDataSelection");
+    if (selectionConverter && Shiboken::Conversions::isPythonToCppConvertible(selectionConverter, object)) {
+        QCPDataSelection selection;
+        Shiboken::Conversions::pythonToCppCopy(selectionConverter, object, &selection);
+        *details = QVariant::fromValue(selection);
+        return true;
+    }
+    if (PyDict_Check(object)) {
+        QVariantMap map;
+        PyObject *key = nullptr;
+        PyObject *value = nullptr;
+        Py_ssize_t position = 0;
+        while (PyDict_Next(object, &position, &key, &value)) {
+            if (!PyUnicode_Check(key)) {
+                PyErr_SetString(PyExc_TypeError, "selectTest details dict keys must be strings");
+                return false;
+            }
+            Py_ssize_t keyLength = 0;
+            const char *keyText = PyUnicode_AsUTF8AndSize(key, &keyLength);
+            if (!keyText)
+                return false;
+            QVariant converted;
+            if (!detailsFromPython(value, &converted))
+                return false;
+            map.insert(QString::fromUtf8(keyText, keyLength), converted);
+        }
+        *details = QVariant::fromValue(map);
+        return true;
+    }
+    PyErr_Format(PyExc_TypeError,
+                 "selectTest details must be a QCPDataSelection, an int, a dict or None, not %s",
+                 Py_TYPE(object)->tp_name);
+    return false;
+}
+
+// A selectTest Python override returns a number or a (number, details) pair. C++ gets the distance,
+// -1 when the shape is wrong or the override fails, and the error is reported through
+// OverrideErrorReporter once.
+inline double selectTestOverrideFromPython(PyObject *callable, const QPointF &pos, bool onlySelectable,
+                                           QVariant *details, const char *ownerClassName, const char *funcName)
+{
+    OverrideErrorReporter reporter;
+    Shiboken::AutoDecRef pyArgs(Py_BuildValue("(NN)",
+        Shiboken::Conversions::copyToPython(Shiboken::Conversions::getConverter("QPointF"), &pos),
+        Shiboken::Conversions::copyToPython(Shiboken::Conversions::PrimitiveTypeConverter<bool>(), &onlySelectable)));
+    if (pyArgs.isNull())
+        return -1;
+    Shiboken::AutoDecRef pyResult(PyObject_Call(callable, pyArgs.object(), nullptr));
+    if (pyResult.isNull()) {
+        Shiboken::Errors::storePythonOverrideErrorOrPrint(ownerClassName, funcName);
+        return -1;
+    }
+    PyObject *distanceObject = pyResult.object();
+    PyObject *detailsObject = Py_None;
+    if (PyTuple_Check(pyResult.object())) {
+        if (PyTuple_Size(pyResult.object()) != 2) {
+            PyErr_SetString(PyExc_TypeError, "selectTest must return a number or a (number, details) pair");
+            return -1;
+        }
+        distanceObject = PyTuple_GetItem(pyResult.object(), 0);
+        detailsObject = PyTuple_GetItem(pyResult.object(), 1);
+    }
+    Shiboken::Conversions::PythonToCppConversion conversion =
+        Shiboken::Conversions::pythonToCppConversion(Shiboken::Conversions::PrimitiveTypeConverter<double>(), distanceObject);
+    if (!conversion) {
+        PyErr_SetString(PyExc_TypeError, "selectTest must return a number or a (number, details) pair");
+        return -1;
+    }
+    double distance = 0.0;
+    conversion(distanceObject, &distance);
+    QVariant parsedDetails;
+    if (!detailsFromPython(detailsObject, &parsedDetails))
+        return -1;
+    if (details)
+        *details = parsedDetails;
+    return distance;
+}
+
+inline PyObject *hitPartAndIndexToPython(PyObject *part, int index)
+{
+    if (!part)
+        return nullptr;
+    PyObject *pyIndex = PyLong_FromLong(index);
+    if (!pyIndex) {
+        Py_DECREF(part);
+        return nullptr;
+    }
+    PyObject *result = PyTuple_New(2);
+    if (!result) {
+        Py_DECREF(part);
+        Py_DECREF(pyIndex);
+        return nullptr;
+    }
+    PyTuple_SetItem(result, 0, part);
+    PyTuple_SetItem(result, 1, pyIndex);
+    return result;
+}
 
 // Set by stopPythonWork, which the package registers with atexit. atexit runs before finalization starts,
 // so from then on no cleanup takes the GIL. Py_IsFinalizing is not in the 3.12 limited API this module builds

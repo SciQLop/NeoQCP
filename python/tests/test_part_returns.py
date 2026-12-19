@@ -236,6 +236,8 @@ COVERED = {
     "elementAt": (lambda e: e.plot.plotLayout().elementAt(0), B.QCPAxisRect),
     "addElement": (lambda e: e.plot.plotLayout().addElement(1, 0, B.QCPLayoutGrid()), B.QCPLayoutGrid),
     "item": (legend_row, B.QCPPlottableLegendItem),
+    "itemAt": (lambda e: (e.rect.rect(NeoQCP.QCP.Data(5.0, 0.0), NeoQCP.QCP.Data(5.5, 0.5)),
+                          e.plot.itemAt(e.pixel, False))[1], B.QCPItem),
     "insetLayout": (lambda e: e.rect.insetLayout(), B.QCPLayoutInset),
     "addLine": (lambda e: e.plot.addLine(), B.QCPItemLine),
     "addRect": (lambda e: e.plot.addRect(), B.QCPItemRect),
@@ -359,16 +361,20 @@ def test_grid_is_the_same_object_on_each_access(qapp):
     assert env.rect.xAxis().grid() is env.rect.xAxis().grid()
 
 
-def test_select_test_returns_only_the_distance(qapp):
-    # The C++ details out-argument is not bound: selectTest hands back a float. On the graph a point on the
-    # line is a small distance and a far point is -1; an axis or an empty item is -1; the dropped third
-    # argument is a TypeError.
+def test_select_test_returns_the_distance_and_details(qapp):
+    # selectTest hands back (distance, details). On the graph a point on the line is a small distance and
+    # a far point is -1 with no details; an axis or an empty item is -1; the dropped third argument is a
+    # TypeError.
     env = make_env()
     far = QPointF(env.rect.xAxis().coordToPixel(5.0), env.rect.yAxis().coordToPixel(1.0))
-    assert env.graph.selectTest(env.pixel, False) < 5.0
-    assert env.graph.selectTest(far, False) == -1.0
+    distance, details = env.graph.selectTest(env.pixel, False)
+    assert distance < 5.0
+    distance, details = env.graph.selectTest(far, False)
+    assert distance == -1.0
+    assert details is None
     for target in (env.x, env.plot.addLine()):
-        assert isinstance(target.selectTest(env.pixel, False), float)
+        distance, details = target.selectTest(env.pixel, False)
+        assert isinstance(distance, float)
     with pytest.raises(TypeError):
         env.graph.selectTest(env.pixel, False, 5)
 

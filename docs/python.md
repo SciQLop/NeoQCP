@@ -247,6 +247,20 @@ label vectors, zero sub-tick count), and the next frame calls the hook again.
 
 Python geometry is for prototyping. When speed matters, write the same class in C++.
 
+## Hit testing
+
+`line.selectTest(pixel, False)` returns `(distance, details)`. The details is a `QCPDataSelection`, an `int` part number,
+a `dict` such as a graph point's hit, or `None` on a miss. `plot.plottableAt(pixel)` returns `(plottable, data_index)`,
+with `None` and `-1` on a miss.
+
+```python
+distance, details = line.selectTest(QPointF(x, y), False)
+plottable, data_index = plot.plottableAt(QPointF(x, y))
+```
+
+`plot.itemAt(pixel)` returns the item at the pixel, or `None`. A Python `selectTest` override may return a number or a
+`(number, details)` pair.
+
 ## Mistakes
 
 NeoQCP's C++ refuses a wrong call and goes on. In Python the refusal is a `NeoQCP.MisuseWarning`, and the call has no
@@ -304,8 +318,6 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
   `unlink()` or the follower dying — the plot drops the callables.
 
 ## Not yet in Python
-
-`selectTest(pos, onlySelectable)` returns only the distance: the C++ `details` out-argument is not bound.
 
 The `QVariant*` out-argument of `layerableAt` and the members that take a painter or a raw buffer are not bound either.
 

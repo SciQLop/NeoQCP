@@ -1,13 +1,35 @@
 """The last NeoQCP 3.0 members the Python bindings were missing: drawn data boxes and system getters."""
 
+import contextlib
 import gc
+import sys
 import weakref
 
 import pytest
 import shiboken6
+from PySide6.QtCore import QPointF
 
 import NeoQCP
-from NeoQCP import QCP
+from NeoQCP import QCP, QCPDataRange, QCPDataSelection
+
+
+@contextlib.contextmanager
+def _unraisable_reports():
+    reports = []
+    previous = sys.unraisablehook
+    sys.unraisablehook = lambda unraisable: reports.append(unraisable.exc_value)
+    try:
+        yield reports
+    finally:
+        sys.unraisablehook = previous
+
+
+def _shown_plot():
+    plot = NeoQCP.QCustomPlot()
+    plot.resize(400, 300)
+    plot.show()
+    plot.replot()
+    return plot
 
 
 def test_a_line_reports_the_data_box_it_draws(qapp):
@@ -119,3 +141,113 @@ def test_adding_none_raises(qapp):
         plot.add(None)
     assert plot.plottableCount() == 0
     assert plot.itemCount() == 0
+
+
+def _line_plot():
+    plot = _shown_plot()
+    area = plot.axisRect()
+    area.xAxis().setRange(0.0, 4.0)
+    area.yAxis().setRange(-1.0, 1.0)
+    line = area.line([0.0, 1.0, 2.0], [0.0, 0.0, 0.0])
+    plot.replot()
+    return plot, area, line
+
+
+def test_select_test_on_a_line_gives_the_point_hit(qapp):
+    plot, area, line = _line_plot()
+    pixel = QPointF(area.xAxis().coordToPixel(1.0), area.yAxis().coordToPixel(0.0))
+    distance, details = line.selectTest(pixel, False)
+    assert distance < 5.0
+    assert details["dataIndex"] == 1
+    curve = area.curve([0.0, 1.0, 2.0], [0.0, 1.0, 2.0], [0.0, 0.0, 0.0])
+    plot.replot()
+    distance, details = curve.selectTest(pixel, False)
+    assert distance < 5.0
+    assert details == QCPDataSelection(QCPDataRange(1, 2))
+
+
+def test_select_test_far_away_gives_minus_one_and_none(qapp):
+    _, area, line = _line_plot()
+    far = QPointF(area.xAxis().coordToPixel(8.0), area.yAxis().coordToPixel(0.0))
+    assert line.selectTest(far, False) == (-1.0, None)
+
+
+def test_select_test_on_a_span_gives_the_part_number(qapp):
+    plot = _shown_plot()
+    area = plot.axisRect()
+    area.xAxis().setRange(0.0, 10.0)
+    area.yAxis().setRange(0.0, 10.0)
+    span = area.axvspan(2.0, 4.0)
+    plot.replot()
+    edge = QPointF(area.xAxis().coordToPixel(2.0), area.yAxis().coordToPixel(5.0))
+    distance, details = span.selectTest(edge, False)
+    assert distance <= 5.0
+    assert isinstance(details, int)
+
+
+def test_a_python_override_may_return_a_number_or_a_pair(qapp):
+    class NumberItem(NeoQCP.QCPItem):
+        def __init__(self):
+            super().__init__()
+
+        def draw(self, context):
+            pass
+
+        def selectTest(self, pos, onlySelectable):
+            return 2.0
+
+    class PairItem(NeoQCP.QCPItem):
+        def __init__(self):
+            super().__init__()
+
+        def draw(self, context):
+            pass
+
+        def selectTest(self, pos, onlySelectable):
+            return (2.0, 7)
+
+    pos = QPointF(50.0, 50.0)
+    number_plot = _shown_plot()
+    number = number_plot.add(NumberItem())
+    assert number_plot.itemAt(pos, False) is number
+    assert NeoQCP.QCPItem.selectTest(number, pos, False) == (2.0, None)
+
+    pair_plot = _shown_plot()
+    pair = pair_plot.add(PairItem())
+    assert pair_plot.itemAt(pos, False) is pair
+    assert NeoQCP.QCPItem.selectTest(pair, pos, False) == (2.0, 7)
+
+
+def test_a_wrong_select_test_return_is_reported_once(qapp):
+    class BadItem(NeoQCP.QCPItem):
+        def __init__(self, value):
+            super().__init__()
+            self.value = value
+
+        def draw(self, context):
+            pass
+
+        def selectTest(self, pos, onlySelectable):
+            return self.value
+
+    pos = QPointF(50.0, 50.0)
+    for value in ("x", (1.0, 2.0, 3.0), (1.0, object())):
+        plot = _shown_plot()
+        plot.add(BadItem(value))
+        with _unraisable_reports() as reports:
+            assert plot.itemAt(pos, False) is None
+        assert len(reports) == 1
+
+
+def test_plottable_at_gives_the_plottable_and_its_data_index(qapp):
+    plot, area, line = _line_plot()
+    pixel = QPointF(area.xAxis().coordToPixel(2.0), area.yAxis().coordToPixel(0.0))
+    hit, data_index = plot.plottableAt(pixel, False)
+    assert hit is line
+    assert data_index == 2
+
+
+def test_plottable_at_on_empty_space_gives_none_and_minus_one(qapp):
+    plot, area, _ = _line_plot()
+    empty = QPointF(area.xAxis().coordToPixel(3.0), area.yAxis().coordToPixel(0.5))
+    assert plot.plottableAt(empty, False) == (None, -1)
