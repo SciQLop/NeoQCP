@@ -174,6 +174,28 @@ def test_a_moved_plottable_does_not_keep_its_old_plot_alive(qapp):
     assert not line.visible()
 
 
+def test_a_moved_bars_keeps_its_bars_group_usable(qapp):
+    first, second = NeoQCP.QCustomPlot(), NeoQCP.QCustomPlot()
+    bars = first.axisRect().bar([0.0, 1.0], [1.0, 2.0])
+    group = second.barsGroup()
+    bars.setBarsGroup(group)
+    assert bars.barsGroup() is group
+    moved = second.add(first.take(bars))
+    assert moved is bars
+    assert shiboken6.isValid(bars)
+    assert bars.barsGroup() is None
+    assert shiboken6.isValid(group)
+    group.setSpacing(7.0)
+    assert group.spacing() == 7.0
+    bars.setBarsGroup(group)
+    assert bars.barsGroup() is group
+    shiboken6.delete(second)
+    assert not shiboken6.isValid(bars)
+    assert not shiboken6.isValid(group)
+    with pytest.raises(RuntimeError):
+        group.spacing()
+
+
 def test_adding_none_raises(qapp):
     plot = NeoQCP.QCustomPlot()
     with pytest.raises(TypeError):
