@@ -5,6 +5,7 @@
 #define NEOQCP_BINDINGS_GLUE_H
 
 #include <shiboken.h>
+// Private shiboken header: we clear wrapper->d->hasOwnership directly because releaseOwnership would invalidate wrappers it refers to; safe because shiboken is pinned at exactly 6.12.0.
 #include <basewrapper_p.h>
 #include <QCoreApplication>
 #include <QObject>
