@@ -7,8 +7,9 @@ import weakref
 
 import pytest
 import shiboken6
-from PySide6.QtCore import QPointF, QRectF
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QPen
+from PySide6.QtTest import QTest
 
 import NeoQCP
 from NeoQCP import QCP, QCPDataRange, QCPDataSelection
@@ -273,6 +274,7 @@ def test_a_python_override_may_return_a_number_or_a_pair(qapp):
     class NumberItem(NeoQCP.QCPItem):
         def __init__(self):
             super().__init__()
+            self.details = "unset"
 
         def draw(self, context):
             pass
@@ -280,26 +282,33 @@ def test_a_python_override_may_return_a_number_or_a_pair(qapp):
         def selectTest(self, pos, onlySelectable):
             return 2.0
 
-    class PairItem(NeoQCP.QCPItem):
-        def __init__(self):
-            super().__init__()
+        def mousePressEvent(self, event):
+            self.details = event.details()
+            event.accept()
 
-        def draw(self, context):
-            pass
-
+    class PairItem(NumberItem):
         def selectTest(self, pos, onlySelectable):
             return (2.0, 7)
 
     pos = QPointF(50.0, 50.0)
+    click = QPoint(50, 50)
     number_plot = _shown_plot()
     number = number_plot.add(NumberItem())
-    assert number_plot.itemAt(pos, False) is number
-    assert NeoQCP.QCPItem.selectTest(number, pos, False) == (-1.0, None)
+    with _unraisable_reports() as reports:
+        assert number_plot.itemAt(pos, False) is number
+        QTest.mouseClick(number_plot, Qt.MouseButton.LeftButton,
+                         Qt.KeyboardModifier.NoModifier, click)
+    assert reports == []
+    assert number.details is None
 
     pair_plot = _shown_plot()
     pair = pair_plot.add(PairItem())
-    assert pair_plot.itemAt(pos, False) is pair
-    assert NeoQCP.QCPItem.selectTest(pair, pos, False) == (-1.0, None)
+    with _unraisable_reports() as reports:
+        assert pair_plot.itemAt(pos, False) is pair
+        QTest.mouseClick(pair_plot, Qt.MouseButton.LeftButton,
+                         Qt.KeyboardModifier.NoModifier, click)
+    assert reports == []
+    assert pair.details == 7
 
 
 def test_a_python_override_can_call_super_select_test(qapp):
@@ -380,19 +389,26 @@ def test_a_python_override_details_dict_round_trips(qapp):
         def selectTest(self, pos, onlySelectable):
             return (2.0, {"dataIndex": 3, "key": 1.5})
 
+        def mousePressEvent(self, event):
+            self.details = event.details()
+            event.accept()
+
     pos = QPointF(50.0, 50.0)
     plot = _shown_plot()
     item = plot.add(DictItem())
     with _unraisable_reports() as reports:
         assert plot.itemAt(pos, False) is item
+        QTest.mouseClick(plot, Qt.MouseButton.LeftButton,
+                         Qt.KeyboardModifier.NoModifier, QPoint(50, 50))
     assert reports == []
-    assert NeoQCP.QCPItem.selectTest(item, pos, False) == (-1.0, None)
+    assert item.details == {"dataIndex": 3, "key": 1.5}
 
 
 def test_a_python_override_details_enum_is_an_int(qapp):
     class EnumItem(NeoQCP.QCPItem):
         def __init__(self):
             super().__init__()
+            self.details = "unset"
 
         def draw(self, context):
             pass
@@ -400,13 +416,19 @@ def test_a_python_override_details_enum_is_an_int(qapp):
         def selectTest(self, pos, onlySelectable):
             return (2.0, NeoQCP.QCPAxis.SelectablePart.spAxis)
 
+        def mousePressEvent(self, event):
+            self.details = event.details()
+            event.accept()
+
     pos = QPointF(50.0, 50.0)
     plot = _shown_plot()
     item = plot.add(EnumItem())
     with _unraisable_reports() as reports:
         assert plot.itemAt(pos, False) is item
+        QTest.mouseClick(plot, Qt.MouseButton.LeftButton,
+                         Qt.KeyboardModifier.NoModifier, QPoint(50, 50))
     assert reports == []
-    assert NeoQCP.QCPItem.selectTest(item, pos, False) == (-1.0, None)
+    assert item.details == 1
 
 
 def test_a_wrong_select_test_return_is_reported_once(qapp):
