@@ -746,3 +746,28 @@ def test_a_template_plottable_reports_its_system_data_box_and_hit(qapp, make_cas
     distance, details = plottable.selectTest(point, False)
     assert distance >= 0.0
     assert details is not None
+
+
+def test_a_taken_python_made_part_is_freed_when_dropped(qapp):
+    plot = NeoQCP.QCustomPlot()
+    bars = NeoQCP.QCPBars()
+    assert plot.add(bars) is bars
+    assert plot.take(bars) is bars
+    bars_ref = weakref.ref(bars)
+    del bars
+    gc.collect()
+    assert bars_ref() is None
+
+    class TextItem(NeoQCP.QCPItemText):
+        pass
+
+    item = TextItem()
+    destroyed = []
+    item.destroyed.connect(lambda *_: destroyed.append(True))
+    assert plot.add(item) is item
+    assert plot.take(item) is item
+    item_ref = weakref.ref(item)
+    del item
+    gc.collect()
+    assert item_ref() is None
+    assert destroyed == [True]
