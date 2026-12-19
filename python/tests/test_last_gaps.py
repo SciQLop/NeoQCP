@@ -644,3 +644,105 @@ def test_plottable_at_only_selectable_skips_an_unselectable_graph(qapp):
     hit, data_index = plot.plottableAt(pixel, False)
     assert hit is line
     assert data_index == 2
+
+
+def test_every_plottable_has_system_drawn_data_range_and_select_test():
+    plottable_classes = [
+        "QCPPlottable",
+        "QCPColorMapped",
+        "QCPColorMap",
+        "QCPColorMap2",
+        "QCPHistogram2D",
+        "QCPLine",
+        "QCPGraph",
+        "QCPWaterfallGraph",
+        "QCPFillBetween",
+        "QCPHistogram",
+        "QCPErrorBars",
+        "QCPIntervals",
+        "QCPBars",
+        "QCPCurve",
+        "QCPFinancial",
+        "QCPStatisticalBox",
+        "QCPPolarGraph",
+        "QCPGraphPlottable1D",
+    ]
+    missing = {}
+    for name in plottable_classes:
+        plottable = getattr(NeoQCP, name)
+        absent = [member for member in ("system", "drawnDataRange", "selectTest")
+                  if not hasattr(plottable, member)]
+        if absent:
+            missing[name] = absent
+    assert missing == {}
+
+
+def _bars_case(plot):
+    area = plot.axisRect()
+    area.xAxis().setRange(0.0, 4.0)
+    area.yAxis().setRange(0.0, 4.0)
+    bars = area.bar([0.0, 1.0, 2.0], [1.0, 2.0, 3.0], width=0.5)
+    point = QPointF(area.xAxis().coordToPixel(1.0), area.yAxis().coordToPixel(1.0))
+    return bars, area.system(area.xAxis(), area.yAxis()), point
+
+
+def _curve_case(plot):
+    area = plot.axisRect()
+    area.xAxis().setRange(0.0, 4.0)
+    area.yAxis().setRange(0.0, 4.0)
+    curve = area.curve([0.0, 1.0, 2.0], [0.0, 1.0, 2.0], [1.0, 2.0, 1.0])
+    point = QPointF(area.xAxis().coordToPixel(1.0), area.yAxis().coordToPixel(2.0))
+    return curve, area.system(area.xAxis(), area.yAxis()), point
+
+
+def _financial_case(plot):
+    area = plot.axisRect()
+    area.xAxis().setRange(0.0, 4.0)
+    area.yAxis().setRange(0.0, 4.0)
+    candles = area.candlestick([0.0, 1.0, 2.0], [1.0, 2.0, 1.0], [2.0, 3.0, 2.0],
+                               [0.0, 1.0, 0.0], [1.5, 2.5, 1.5])
+    point = QPointF(area.xAxis().coordToPixel(1.0), area.yAxis().coordToPixel(2.25))
+    return candles, area.system(area.xAxis(), area.yAxis()), point
+
+
+def _statistical_box_case(plot):
+    area = plot.axisRect()
+    area.xAxis().setRange(0.0, 4.0)
+    area.yAxis().setRange(0.0, 4.0)
+    box = area.statisticalBox()
+    box.addData(1.0, 0.0, 1.0, 2.0, 3.0, 4.0)
+    point = QPointF(area.xAxis().coordToPixel(1.0), area.yAxis().coordToPixel(2.0))
+    return box, area.system(area.xAxis(), area.yAxis()), point
+
+
+def _polar_graph_case(plot):
+    plot.plotLayout().clear()
+    area = NeoQCP.QCPPolarArea(plot)
+    plot.plotLayout().addElement(0, 0, area)
+    area.angularAxis().setRange(0.0, 360.0)
+    area.angularAxis().setAngle(0.0)
+    area.angularAxis().setRangeReversed(True)
+    area.radialAxis().setRange(0.0, 4.0)
+    graph = area.polarGraph([0.0, 90.0, 180.0], [1.0, 2.0, 3.0])
+    plot.replot()
+    point = area.angularAxis().coordToPixel(90.0, 2.0)
+    return graph, area.system(area.angularAxis(), area.radialAxis()), point
+
+
+@pytest.mark.parametrize("make_case", [
+    _bars_case,
+    _curve_case,
+    _financial_case,
+    _statistical_box_case,
+    _polar_graph_case,
+], ids=["QCPBars", "QCPCurve", "QCPFinancial", "QCPStatisticalBox", "QCPPolarGraph"])
+def test_a_template_plottable_reports_its_system_data_box_and_hit(qapp, make_case):
+    plot = _shown_plot()
+    plottable, system, point = make_case(plot)
+    plot.replot()
+    assert plottable.system() is system
+    box = plottable.drawnDataRange()
+    assert isinstance(box, NeoQCP.QCPDataBox)
+    distance, details = plottable.selectTest(point, False)
+    assert distance >= 0.0
+    assert details is not None

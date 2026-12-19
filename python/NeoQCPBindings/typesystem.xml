@@ -3306,7 +3306,21 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="QCPBars()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <enum-type name="WidthType" python-type="IntEnum"/>
-        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
+        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount and the
+             QCPPlottable members are named here. -->
+        <add-function signature="system()const" return-type="QCPCoordinateSystem*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPCoordinateSystem&gt;(%CPPSELF->system().get());</inject-code>
+        </add-function>
+        <add-function signature="drawnDataRange()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                <insert-template name="drawnDataRange_target"/>
+            </inject-code>
+        </add-function>
+        <add-function signature="selectTest(const QPointF&amp;,bool)" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                <insert-template name="selectTest_target"/>
+            </inject-code>
+        </add-function>
         <add-function signature="dataCount()const" return-type="int">
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
         </add-function>
@@ -3391,7 +3405,16 @@
                 %CPPSELF->addData(%1, %2, %3, %4, %5, %6, outliers);
             </inject-code>
         </add-function>
-        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
+        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount and the
+             QCPPlottable members are named here. -->
+        <add-function signature="system()const" return-type="QCPCoordinateSystem*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPCoordinateSystem&gt;(%CPPSELF->system().get());</inject-code>
+        </add-function>
+        <add-function signature="drawnDataRange()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                <insert-template name="drawnDataRange_target"/>
+            </inject-code>
+        </add-function>
         <add-function signature="dataCount()const" return-type="int">
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
         </add-function>
@@ -3412,7 +3435,16 @@
                 <insert-template name="selectTest_native"/>
             </inject-code>
         </modify-function>
-        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
+        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount and the
+             QCPPlottable members are named here. -->
+        <add-function signature="system()const" return-type="QCPCoordinateSystem*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPCoordinateSystem&gt;(%CPPSELF->system().get());</inject-code>
+        </add-function>
+        <add-function signature="drawnDataRange()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                <insert-template name="drawnDataRange_target"/>
+            </inject-code>
+        </add-function>
         <add-function signature="dataCount()const" return-type="int">
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
         </add-function>
@@ -3435,7 +3467,16 @@
                 <insert-template name="selectTest_native"/>
             </inject-code>
         </modify-function>
-        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
+        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount and the
+             QCPPlottable members are named here. -->
+        <add-function signature="system()const" return-type="QCPCoordinateSystem*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPCoordinateSystem&gt;(%CPPSELF->system().get());</inject-code>
+        </add-function>
+        <add-function signature="drawnDataRange()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                <insert-template name="drawnDataRange_target"/>
+            </inject-code>
+        </add-function>
         <add-function signature="dataCount()const" return-type="int">
             <inject-code class="target" position="beginning">%PYARG_0 = PyLong_FromLong(%CPPSELF->dataCount());</inject-code>
         </add-function>
@@ -3619,7 +3660,16 @@
         </modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
-        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount is named here. -->
+        <!-- These derive from QCPPlottable1D, a template shiboken cannot see: its dataCount and the
+             QCPPlottable members are named here. -->
+        <add-function signature="system()const" return-type="QCPCoordinateSystem*">
+            <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPCoordinateSystem&gt;(%CPPSELF->system().get());</inject-code>
+        </add-function>
+        <add-function signature="drawnDataRange()const" return-type="PyObject*">
+            <inject-code class="target" position="beginning">
+                <insert-template name="drawnDataRange_target"/>
+            </inject-code>
+        </add-function>
         <!-- The pen and brush of the whole graph: QCPPlottable1D's setters are not visible to shiboken. None keeps them. -->
         <add-function signature="pen()const" return-type="QPen">
             <inject-code class="target" position="beginning">const QPen pen = %CPPSELF->pen(); %PYARG_0 = %CONVERTTOPYTHON[QPen](pen);</inject-code>
