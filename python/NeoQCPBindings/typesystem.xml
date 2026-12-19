@@ -2545,7 +2545,7 @@
              before taking ownership. -->
         <add-function signature="add(PyObject@object@)" return-type="PyObject*">
             <inject-code class="target" position="beginning">
-                %PYARG_0 = addPythonObject(%CPPSELF, %1);
+                %PYARG_0 = addPythonObject(%CPPSELF, %PYSELF, %1);
                 if (!%PYARG_0)
                     return nullptr;
             </inject-code>

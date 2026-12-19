@@ -175,6 +175,21 @@ def test_a_moved_plottable_does_not_keep_its_old_plot_alive(qapp):
     assert not line.visible()
 
 
+def test_a_moved_graph_keeps_its_new_plot_alive(qapp):
+    first, second = NeoQCP.QCustomPlot(), NeoQCP.QCustomPlot()
+    graph = first.axisRect().line([0.0, 1.0], [0.0, 1.0])
+    assert second.add(first.take(graph)) is graph
+    new_ref = weakref.ref(second)
+    del second
+    gc.collect()
+    plot = new_ref()
+    assert plot is not None
+    assert graph.parentPlot() is plot
+    assert plot.plottableCount() == 1
+    assert plot.plottable(0) is graph
+    assert shiboken6.isValid(graph)
+
+
 def test_a_moved_bars_keeps_its_bars_group_usable(qapp):
     first, second = NeoQCP.QCustomPlot(), NeoQCP.QCustomPlot()
     bars = first.axisRect().bar([0.0, 1.0], [1.0, 2.0])

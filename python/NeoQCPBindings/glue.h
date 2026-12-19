@@ -775,14 +775,15 @@ inline std::unique_ptr<QCPLayoutElement> adoptPythonElement(QCPLayoutElement *el
 // A refused C++ add destroys its unique_ptr, so that refusal must not reach C++ for an object the caller still
 // owns. On acceptance the wrapper gives up ownership and gets its owner link from the plot, not from Python.
 template <typename Part>
-PyObject *addOwnedPythonPart(QCustomPlot *plot, PyObject *object, SbkObject *wrapper, Part *part)
+PyObject *addOwnedPythonPart(QCustomPlot *plot, PyObject *plotWrapper, PyObject *object, SbkObject *wrapper, Part *part)
 {
     if (!Shiboken::Object::hasOwnership(wrapper) || part->parent() != nullptr) {
         qcp::reportMisuse(Q_FUNC_INFO,
                           "add() takes a Python-made object with no plot or parent: this one already has an owner");
         Py_RETURN_NONE;
     }
-    if (Shiboken::Object::hasCppWrapper(wrapper)) {
+    const bool cppWrapper = Shiboken::Object::hasCppWrapper(wrapper);
+    if (cppWrapper) {
         giveToCpp<Part>(wrapper);
     } else {
         dropLeftoverWrappers(part);
@@ -792,20 +793,22 @@ PyObject *addOwnedPythonPart(QCustomPlot *plot, PyObject *object, SbkObject *wra
     auto handle = plot->add(std::unique_ptr<Part>(part));
     if (!handle.get())
         Py_RETURN_NONE;
+    if (!cppWrapper)
+        Shiboken::Object::keepReference(wrapper, "owner", plotWrapper);
     Py_INCREF(object);
     return object;
 }
 
 template <typename Part>
-PyObject *addOwnedPythonPart(QCustomPlot *plot, PyObject *object, SbkObject *wrapper)
+PyObject *addOwnedPythonPart(QCustomPlot *plot, PyObject *plotWrapper, PyObject *object, SbkObject *wrapper)
 {
     Part *part = nullptr;
     Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<Part>(), object, &part);
-    return addOwnedPythonPart(plot, object, wrapper, part);
+    return addOwnedPythonPart(plot, plotWrapper, object, wrapper, part);
 }
 
 template <typename Concrete>
-std::optional<PyObject *> addConcretePlottable(QCustomPlot *plot, PyObject *object)
+std::optional<PyObject *> addConcretePlottable(QCustomPlot *plot, PyObject *plotWrapper, PyObject *object)
 {
     if (!Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<Concrete>(), object))
         return std::nullopt;
@@ -813,7 +816,7 @@ std::optional<PyObject *> addConcretePlottable(QCustomPlot *plot, PyObject *obje
         return static_cast<PyObject *>(nullptr);
     Concrete *concrete = nullptr;
     Shiboken::Conversions::pythonToCppPointer(Shiboken::SbkType<Concrete>(), object, &concrete);
-    return addOwnedPythonPart(plot, object, reinterpret_cast<SbkObject *>(object),
+    return addOwnedPythonPart(plot, plotWrapper, object, reinterpret_cast<SbkObject *>(object),
                               static_cast<QCPPlottable *>(concrete));
 }
 
@@ -827,29 +830,29 @@ inline bool rejectMissingPythonObject(PyObject *object, const char *message)
     return true;
 }
 
-inline PyObject *addPythonObject(QCustomPlot *plot, PyObject *object)
+inline PyObject *addPythonObject(QCustomPlot *plot, PyObject *plotWrapper, PyObject *object)
 {
     if (rejectMissingPythonObject(object, "add() takes a QCPItem or a QCPPlottable"))
         return nullptr;
     if (Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<QCPItem>(), object)) {
         if (!Shiboken::Object::isValid(object, true))
             return nullptr;
-        return addOwnedPythonPart<QCPItem>(plot, object, reinterpret_cast<SbkObject *>(object));
+        return addOwnedPythonPart<QCPItem>(plot, plotWrapper, object, reinterpret_cast<SbkObject *>(object));
     }
     if (Shiboken::Conversions::isPythonToCppPointerConvertible(Shiboken::SbkType<QCPPlottable>(), object)) {
         if (!Shiboken::Object::isValid(object, true))
             return nullptr;
-        return addOwnedPythonPart<QCPPlottable>(plot, object, reinterpret_cast<SbkObject *>(object));
+        return addOwnedPythonPart<QCPPlottable>(plot, plotWrapper, object, reinterpret_cast<SbkObject *>(object));
     }
-    if (auto result = addConcretePlottable<QCPBars>(plot, object))
+    if (auto result = addConcretePlottable<QCPBars>(plot, plotWrapper, object))
         return *result;
-    if (auto result = addConcretePlottable<QCPCurve>(plot, object))
+    if (auto result = addConcretePlottable<QCPCurve>(plot, plotWrapper, object))
         return *result;
-    if (auto result = addConcretePlottable<QCPFinancial>(plot, object))
+    if (auto result = addConcretePlottable<QCPFinancial>(plot, plotWrapper, object))
         return *result;
-    if (auto result = addConcretePlottable<QCPStatisticalBox>(plot, object))
+    if (auto result = addConcretePlottable<QCPStatisticalBox>(plot, plotWrapper, object))
         return *result;
-    if (auto result = addConcretePlottable<QCPPolarGraph>(plot, object))
+    if (auto result = addConcretePlottable<QCPPolarGraph>(plot, plotWrapper, object))
         return *result;
     PyErr_SetString(PyExc_TypeError, "add() takes a QCPItem or a QCPPlottable");
     return nullptr;
