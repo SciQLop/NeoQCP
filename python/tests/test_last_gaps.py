@@ -174,6 +174,27 @@ def test_select_test_far_away_gives_minus_one_and_none(qapp):
     assert line.selectTest(far, False) == (-1.0, None)
 
 
+def test_select_test_on_an_axis_gives_its_part_enum(qapp):
+    _, area, _ = _line_plot()
+    position = QPointF(area.xAxis().coordToPixel(1.0), area.rect().bottom())
+    distance, part = area.xAxis().selectTest(position, False)
+    assert distance >= 0.0
+    assert part == NeoQCP.QCPAxis.SelectablePart.spAxis
+
+
+def test_select_test_on_the_legend_box_gives_its_part_enum(qapp):
+    plot, _, line = _line_plot()
+    legend = plot.legend()
+    legend.clearItems()
+    legend.addItem(line)
+    legend.setVisible(True)
+    plot.replot()
+    center = legend.outerRect().center()
+    distance, part = legend.selectTest(QPointF(center.x(), center.y()), False)
+    assert distance >= 0.0
+    assert part == NeoQCP.QCPLegend.SelectablePart.spLegendBox
+
+
 def test_select_test_on_a_span_gives_the_part_number(qapp):
     plot = _shown_plot()
     area = plot.axisRect()
@@ -238,6 +259,26 @@ def test_a_python_override_details_dict_round_trips(qapp):
         assert plot.itemAt(pos, False) is item
     assert reports == []
     assert NeoQCP.QCPItem.selectTest(item, pos, False) == (2.0, {"dataIndex": 3, "key": 1.5})
+
+
+def test_a_python_override_details_enum_is_an_int(qapp):
+    class EnumItem(NeoQCP.QCPItem):
+        def __init__(self):
+            super().__init__()
+
+        def draw(self, context):
+            pass
+
+        def selectTest(self, pos, onlySelectable):
+            return (2.0, NeoQCP.QCPAxis.SelectablePart.spAxis)
+
+    pos = QPointF(50.0, 50.0)
+    plot = _shown_plot()
+    item = plot.add(EnumItem())
+    with _unraisable_reports() as reports:
+        assert plot.itemAt(pos, False) is item
+    assert reports == []
+    assert NeoQCP.QCPItem.selectTest(item, pos, False) == (2.0, 1)
 
 
 def test_a_wrong_select_test_return_is_reported_once(qapp):

@@ -30,8 +30,24 @@ struct OverrideErrorReporter
     }
 };
 
+// The Shiboken converter of a bound C++ enum, looked up by its full Qt meta type name and then
+// by its bare enum name (the alias Shiboken registers). Null when the enum is not bound.
+inline SbkConverter *enumDetailsConverter(const QMetaType &metaType)
+{
+    const char *name = metaType.name();
+    if (!name)
+        return nullptr;
+    if (SbkConverter *converter = Shiboken::Conversions::getConverter(name))
+        return converter;
+    const char *scope = std::strrchr(name, ':');
+    if (scope && scope > name && scope[-1] == ':')
+        return Shiboken::Conversions::getConverter(scope + 1);
+    return nullptr;
+}
+
 // The QVariant details a selectTest reports: invalid -> None, a QCPDataSelection copy, an int, a
-// float, a bool, a str, or a QVariantMap dict whose values convert the same way.
+// float, a bool, a str, a bound enum as its Python enum value, or a QVariantMap dict whose values
+// convert the same way.
 inline PyObject *detailsToPython(const QVariant& details)
 {
     if (!details.isValid())
@@ -44,6 +60,15 @@ inline PyObject *detailsToPython(const QVariant& details)
         }
         QCPDataSelection selection = details.value<QCPDataSelection>();
         return Shiboken::Conversions::copyToPython(converter, &selection);
+    }
+    const QMetaType metaType = details.metaType();
+    if (metaType.flags().testFlag(QMetaType::IsEnumeration)) {
+        if (SbkConverter *converter = enumDetailsConverter(metaType))
+            return Shiboken::Conversions::copyToPython(converter, details.constData());
+        int value = 0;
+        if (!QMetaType::convert(metaType, details.constData(), QMetaType::fromType<int>(), &value))
+            value = details.toInt();
+        return PyLong_FromLong(value);
     }
     switch (details.typeId())
     {
