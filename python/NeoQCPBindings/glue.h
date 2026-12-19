@@ -48,8 +48,8 @@ inline SbkConverter *enumDetailsConverter(const QMetaType &metaType)
 
 // The QVariant details a selectTest reports: invalid -> None, a QCPDataSelection copy, an int, a
 // float, a bool, a str, a bound enum as its Python enum value, or a QVariantMap dict whose values
-// convert the same way.
-inline PyObject *detailsToPython(const QVariant& details)
+// convert the same way. Nested dicts stop at a fixed depth so cyclic or deep maps raise RecursionError.
+inline PyObject *detailsToPythonAt(const QVariant& details, int depth)
 {
     if (!details.isValid())
         Py_RETURN_NONE;
@@ -90,26 +90,25 @@ inline PyObject *detailsToPython(const QVariant& details)
             return PyUnicode_FromStringAndSize(text.constData(), text.size());
         }
         case QMetaType::QVariantMap: {
-            if (Py_EnterRecursiveCall(" in selectTest details"))
-                return nullptr;
-            const QVariantMap map = details.toMap();
-            PyObject *dict = PyDict_New();
-            if (!dict) {
-                Py_LeaveRecursiveCall();
+            constexpr int maxDetailsDepth = 32;
+            if (depth >= maxDetailsDepth) {
+                PyErr_SetString(PyExc_RecursionError, "selectTest details nested too deeply");
                 return nullptr;
             }
+            const QVariantMap map = details.toMap();
+            PyObject *dict = PyDict_New();
+            if (!dict)
+                return nullptr;
             for (auto it = map.cbegin(); it != map.cend(); ++it) {
-                PyObject *value = detailsToPython(it.value());
+                PyObject *value = detailsToPythonAt(it.value(), depth + 1);
                 const QByteArray key = it.key().toUtf8();
                 if (!value || PyDict_SetItemString(dict, key.constData(), value) < 0) {
                     Py_XDECREF(value);
                     Py_DECREF(dict);
-                    Py_LeaveRecursiveCall();
                     return nullptr;
                 }
                 Py_DECREF(value);
             }
-            Py_LeaveRecursiveCall();
             return dict;
         }
         default:
@@ -121,9 +120,15 @@ inline PyObject *detailsToPython(const QVariant& details)
     return nullptr;
 }
 
+inline PyObject *detailsToPython(const QVariant& details)
+{
+    return detailsToPythonAt(details, 0);
+}
+
 // The reverse of detailsToPython: None -> invalid, a QCPDataSelection copy, an int (not bool), a
-// float, a str or a dict of these. Anything else is a TypeError and false.
-inline bool detailsFromPython(PyObject *object, QVariant *details)
+// float, a str or a dict of these. Anything else is a TypeError and false. Nested dicts stop at a
+// fixed depth so cyclic or deep maps raise RecursionError.
+inline bool detailsFromPythonAt(PyObject *object, QVariant *details, int depth)
 {
     if (!object || object == Py_None) {
         *details = QVariant();
@@ -164,8 +169,11 @@ inline bool detailsFromPython(PyObject *object, QVariant *details)
         return true;
     }
     if (PyDict_Check(object)) {
-        if (Py_EnterRecursiveCall(" in selectTest details"))
+        constexpr int maxDetailsDepth = 32;
+        if (depth >= maxDetailsDepth) {
+            PyErr_SetString(PyExc_RecursionError, "selectTest details nested too deeply");
             return false;
+        }
         QVariantMap map;
         PyObject *key = nullptr;
         PyObject *value = nullptr;
@@ -184,13 +192,12 @@ inline bool detailsFromPython(PyObject *object, QVariant *details)
                 break;
             }
             QVariant converted;
-            if (!detailsFromPython(value, &converted)) {
+            if (!detailsFromPythonAt(value, &converted, depth + 1)) {
                 ok = false;
                 break;
             }
             map.insert(QString::fromUtf8(keyText, keyLength), converted);
         }
-        Py_LeaveRecursiveCall();
         if (!ok)
             return false;
         *details = QVariant::fromValue(map);
@@ -200,6 +207,11 @@ inline bool detailsFromPython(PyObject *object, QVariant *details)
                  "selectTest details must be a QCPDataSelection, an int, a float, a str, a dict or None, not %s",
                  Py_TYPE(object)->tp_name);
     return false;
+}
+
+inline bool detailsFromPython(PyObject *object, QVariant *details)
+{
+    return detailsFromPythonAt(object, details, 0);
 }
 
 // A selectTest result as Python sees it: the distance and its converted details.

@@ -378,10 +378,37 @@ def test_a_cyclic_details_dict_is_reported_once(qapp):
     assert isinstance(reports[0], RecursionError)
 
 
+def test_a_deep_details_dict_is_reported_once(qapp):
+    class DeepItem(NeoQCP.QCPItem):
+        def __init__(self):
+            super().__init__()
+
+        def draw(self, context):
+            pass
+
+        def selectTest(self, pos, onlySelectable):
+            details = {}
+            current = details
+            for _ in range(100):
+                child = {}
+                current["next"] = child
+                current = child
+            return (1.0, details)
+
+    pos = QPointF(50.0, 50.0)
+    plot = _shown_plot()
+    plot.add(DeepItem())
+    with _unraisable_reports() as reports:
+        assert plot.itemAt(pos, False) is None
+    assert len(reports) == 1
+    assert isinstance(reports[0], RecursionError)
+
+
 def test_a_python_override_details_dict_round_trips(qapp):
     class DictItem(NeoQCP.QCPItem):
         def __init__(self):
             super().__init__()
+            self.details = "unset"
 
         def draw(self, context):
             pass
