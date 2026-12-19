@@ -545,6 +545,34 @@ def test_a_python_override_details_float_round_trips(qapp):
     assert details == 1.5
 
 
+@pytest.mark.parametrize("value,round_trips", [
+    (-2**63, True),
+    (-2**31 - 1, True),
+    (2**63, False),
+])
+def test_a_python_override_details_int_boundaries(qapp, value, round_trips):
+    if round_trips:
+        details = _details_after_a_python_override(value)
+        assert type(details) is int
+        assert details == value
+        return
+
+    class OverflowItem(NeoQCP.QCPItem):
+        def draw(self, context):
+            pass
+
+        def selectTest(self, pos, onlySelectable):
+            return (2.0, value)
+
+    pos = QPointF(50.0, 50.0)
+    plot = _shown_plot()
+    plot.add(OverflowItem())
+    with _unraisable_reports() as reports:
+        assert plot.itemAt(pos, False) is None
+    assert len(reports) == 1
+    assert isinstance(reports[0], OverflowError)
+
+
 def test_a_python_override_details_enum_is_an_int(qapp):
     class EnumItem(NeoQCP.QCPItem):
         def __init__(self):
