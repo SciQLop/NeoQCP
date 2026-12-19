@@ -125,25 +125,32 @@ inline PyObject *detailsToPython(const QVariant& details)
     return detailsToPythonAt(details, 0);
 }
 
-// The reverse of detailsToPython: None -> invalid, a QCPDataSelection copy, an int (not bool), a
-// float, a str or a dict of these. Anything else is a TypeError and false. Nested dicts stop at a
-// fixed depth so cyclic or deep maps raise RecursionError.
+// The reverse of detailsToPython: None -> invalid, a QCPDataSelection copy, a bool, an int (int
+// when it fits, qlonglong otherwise), a float, a str or a dict of these. Anything else is a
+// TypeError and false. Nested dicts stop at a fixed depth so cyclic or deep maps raise RecursionError.
 inline bool detailsFromPythonAt(PyObject *object, QVariant *details, int depth)
 {
     if (!object || object == Py_None) {
         *details = QVariant();
         return true;
     }
-    if (!PyBool_Check(object) && PyLong_Check(object)) {
+    if (PyBool_Check(object)) {
+        *details = QVariant(object == Py_True);
+        return true;
+    }
+    if (PyLong_Check(object)) {
         int overflow = 0;
-        const long value = PyLong_AsLongAndOverflow(object, &overflow);
+        const long long value = PyLong_AsLongLongAndOverflow(object, &overflow);
         if (value == -1 && PyErr_Occurred())
             return false;
-        if (overflow || value < std::numeric_limits<int>::min() || value > std::numeric_limits<int>::max()) {
-            PyErr_SetString(PyExc_OverflowError, "selectTest details int does not fit in an int");
+        if (overflow) {
+            PyErr_SetString(PyExc_OverflowError, "selectTest details int does not fit in a long long");
             return false;
         }
-        *details = QVariant(static_cast<int>(value));
+        if (value < std::numeric_limits<int>::min() || value > std::numeric_limits<int>::max())
+            *details = QVariant(static_cast<qlonglong>(value));
+        else
+            *details = QVariant(static_cast<int>(value));
         return true;
     }
     if (PyFloat_Check(object)) {

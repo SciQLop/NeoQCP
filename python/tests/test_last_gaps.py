@@ -324,6 +324,7 @@ def test_a_python_override_may_return_a_number_or_a_pair(qapp):
                          Qt.KeyboardModifier.NoModifier, click)
     assert reports == []
     assert pair.details == 7
+    assert type(pair.details) is int
 
 
 def test_a_python_override_can_call_super_select_test(qapp):
@@ -444,6 +445,59 @@ def test_a_python_override_details_dict_round_trips(qapp):
                          Qt.KeyboardModifier.NoModifier, QPoint(50, 50))
     assert reports == []
     assert item.details == {"dataIndex": 3, "key": 1.5}
+    assert type(item.details["dataIndex"]) is int
+    assert type(item.details["key"]) is float
+
+
+def _details_after_a_python_override(value):
+    class DetailsItem(NeoQCP.QCPItem):
+        def __init__(self):
+            super().__init__()
+            self.details = "unset"
+
+        def draw(self, context):
+            pass
+
+        def selectTest(self, pos, onlySelectable):
+            return (2.0, value)
+
+        def mousePressEvent(self, event):
+            self.details = event.details()
+            event.accept()
+
+    pos = QPointF(50.0, 50.0)
+    plot = _shown_plot()
+    item = plot.add(DetailsItem())
+    with _unraisable_reports() as reports:
+        assert plot.itemAt(pos, False) is item
+        QTest.mouseClick(plot, Qt.MouseButton.LeftButton,
+                         Qt.KeyboardModifier.NoModifier, QPoint(50, 50))
+    assert reports == []
+    return item.details
+
+
+def test_a_python_override_details_bool_round_trips(qapp):
+    details = _details_after_a_python_override(True)
+    assert type(details) is bool
+    assert details is True
+
+
+def test_a_python_override_details_str_round_trips(qapp):
+    details = _details_after_a_python_override("hit")
+    assert type(details) is str
+    assert details == "hit"
+
+
+def test_a_python_override_details_big_int_round_trips(qapp):
+    details = _details_after_a_python_override(2**40)
+    assert type(details) is int
+    assert details == 2**40
+
+
+def test_a_python_override_details_float_round_trips(qapp):
+    details = _details_after_a_python_override(1.5)
+    assert type(details) is float
+    assert details == 1.5
 
 
 def test_a_python_override_details_enum_is_an_int(qapp):
@@ -471,6 +525,7 @@ def test_a_python_override_details_enum_is_an_int(qapp):
                          Qt.KeyboardModifier.NoModifier, QPoint(50, 50))
     assert reports == []
     assert item.details == 1
+    assert type(item.details) is int
 
 
 def test_a_wrong_select_test_return_is_reported_once(qapp):
