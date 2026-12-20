@@ -14,7 +14,7 @@ public:
 
     QCPSoAMultiDataSource(KeyContainer keys, std::vector<ValueContainer> valueColumns)
         requires qcp::OwnStorage<KeyContainer, ValueContainer>
-        : mKeys(std::move(keys)), mValues(std::move(valueColumns)), mKeeper(qcp::unowned)
+        : mKeeper(qcp::unowned), mKeys(std::move(keys)), mValues(std::move(valueColumns))
     {
         dropMismatchedColumns();
     }
@@ -22,7 +22,7 @@ public:
     QCPSoAMultiDataSource(KeyContainer keys, std::vector<ValueContainer> valueColumns,
                           qcp::Keeper keeper)
         requires (!qcp::OwnStorage<KeyContainer, ValueContainer>)
-        : mKeys(std::move(keys)), mValues(std::move(valueColumns)), mKeeper(std::move(keeper))
+        : mKeeper(std::move(keeper)), mKeys(std::move(keys)), mValues(std::move(valueColumns))
     {
         dropMismatchedColumns();
     }
@@ -138,8 +138,8 @@ private:
         mGapCache.update(mKeys, begin, end, gapThreshold(), keyScale);
     }
 
+    qcp::Keeper mKeeper;
     KeyContainer mKeys;
     std::vector<ValueContainer> mValues;
-    qcp::Keeper mKeeper;
     mutable qcp::algo::GapCache mGapCache;
 };

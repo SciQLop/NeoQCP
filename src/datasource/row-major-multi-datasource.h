@@ -95,8 +95,8 @@ public:
                                 qsizetype columns,
                                 qsizetype stride,
                                 qcp::Keeper keeper)
-        : mKeys(keys), mValues(values), mRows(rows), mColumns(0), mStride(stride),
-          mKeeper(std::move(keeper))
+        : mKeeper(std::move(keeper)), mKeys(keys), mValues(values), mRows(rows),
+          mColumns(0), mStride(stride)
     {
         if (rows < 0 || columns < 0 || stride < 0)
         {
@@ -230,11 +230,11 @@ private:
         mGapCache.update(mKeys, begin, end, gapThreshold(), keyScale);
     }
 
+    qcp::Keeper mKeeper;
     std::span<const K> mKeys;
     const V* mValues;
     qsizetype mRows;
     int mColumns;
     qsizetype mStride;
-    qcp::Keeper mKeeper;
     mutable qcp::algo::GapCache mGapCache;
 };

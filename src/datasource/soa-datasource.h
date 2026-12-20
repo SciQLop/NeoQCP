@@ -14,14 +14,14 @@ public:
 
     QCPSoADataSource(KeyContainer keys, ValueContainer values)
         requires qcp::OwnStorage<KeyContainer, ValueContainer>
-        : mKeys(std::move(keys)), mValues(std::move(values)), mKeeper(qcp::unowned)
+        : mKeeper(qcp::unowned), mKeys(std::move(keys)), mValues(std::move(values))
     {
         dropMismatchedShapes();
     }
 
     QCPSoADataSource(KeyContainer keys, ValueContainer values, qcp::Keeper keeper)
         requires (!qcp::OwnStorage<KeyContainer, ValueContainer>)
-        : mKeys(std::move(keys)), mValues(std::move(values)), mKeeper(std::move(keeper))
+        : mKeeper(std::move(keeper)), mKeys(std::move(keys)), mValues(std::move(values))
     {
         dropMismatchedShapes();
     }
@@ -112,7 +112,7 @@ private:
         }
     }
 
+    qcp::Keeper mKeeper;
     KeyContainer mKeys;
     ValueContainer mValues;
-    qcp::Keeper mKeeper;
 };

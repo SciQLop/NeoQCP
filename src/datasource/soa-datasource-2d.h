@@ -17,14 +17,14 @@ public:
 
     QCPSoADataSource2D(XC x, YC y, ZC z)
         requires qcp::OwnStorage<XC, YC, ZC>
-        : mX(std::move(x)), mY(std::move(y)), mZ(std::move(z)), mKeeper(qcp::unowned)
+        : mKeeper(qcp::unowned), mX(std::move(x)), mY(std::move(y)), mZ(std::move(z))
     {
         dropInconsistentShapes();
     }
 
     QCPSoADataSource2D(XC x, YC y, ZC z, qcp::Keeper keeper)
         requires (!qcp::OwnStorage<XC, YC, ZC>)
-        : mX(std::move(x)), mY(std::move(y)), mZ(std::move(z)), mKeeper(std::move(keeper))
+        : mKeeper(std::move(keeper)), mX(std::move(x)), mY(std::move(y)), mZ(std::move(z))
     {
         dropInconsistentShapes();
     }
@@ -132,10 +132,10 @@ private:
         }
     }
 
+    qcp::Keeper mKeeper;
     XC mX;
     YC mY;
     ZC mZ;
     qsizetype mYSize = 0;
     bool mYIs2D = false;
-    qcp::Keeper mKeeper;
 };
