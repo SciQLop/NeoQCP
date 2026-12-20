@@ -20,12 +20,6 @@ struct ColumnWindow {
     }
 };
 
-inline void shiftIndices(QVector<qsizetype>& indices, qsizetype begin)
-{
-    for (qsizetype& i : indices)
-        if (i >= 0) i += begin;
-}
-
 inline void shiftIndices(std::vector<qsizetype>& indices, qsizetype begin)
 {
     for (qsizetype& i : indices)
