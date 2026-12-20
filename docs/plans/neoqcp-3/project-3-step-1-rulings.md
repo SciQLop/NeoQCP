@@ -88,6 +88,22 @@ asks the controller to report slowdowns, not to hide them.
   count does not kick queued jobs (they start at the next completion); on wasm `maxPipelineThreads()` reports 3
   until pre-start finishes; the new test relies on `<future>` including `<thread>` (Task 5).
 
+## Final review (Opus) and its fix wave
+
+The final review found two real bugs and two weak tests. One fix wave (d680b30f..e1fb3843, six commits) fixed them.
+A scoped re-review found all nine items addressed. C++ 6083 passed, 0 failed, 169 skipped; Python 1324 passed.
+
+- A 2-D histogram exported while binning lost its `dataCommitted()`. The export now announces the data once.
+- Clicks and wheel steps on a graph over `INT_MAX` rows sent a misuse report each time (a debug build aborts).
+  Ruling R6: hit tests refuse such a graph silently. Explicit selection calls still report. `limits.md` says so.
+- The colour map clamps its image size in `qsizetype`, so a pan never reports misuse on a worker thread.
+- The histogram half of the "no signal for a pan" test could not fail. It now toggles a log scale and changes bins.
+- Cleanups: the unused `dataChanged()` of the colour map and 2-D histogram are gone; a finished job releases its
+  source and keeper at once; each source declares its keeper before the views it guards; two wasm warnings fixed.
+
+Left open: the test of a colour map wider than `INT_MAX` takes about 84 s and 268 MB. That is the cost of a view
+that really shows that many columns. Testing the size clamp as a small pure function would make it cheap.
+
 ## Not verified
 
 Not verified: the `Q_OS_WASM` branch of the shared pool was never compiled.
