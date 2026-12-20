@@ -3,6 +3,7 @@
 #include "plottable-colormapped.h"
 #include <axis/axis.h>
 #include <datasource/async-pipeline.h>
+#include <datasource/keeper.h>
 #include <datasource/soa-datasource-2d.h>
 #include <drawable.h>
 #include <painting/colormap-renderer.h>
@@ -64,19 +65,22 @@ public:
 
     // Non-owning views
     template <typename X, typename Y, typename Z>
-    void viewData(const X* x, int nx, const Y* y, int ny, const Z* z, int nz)
+    void viewData(const X* x, qsizetype nx, const Y* y, qsizetype ny, const Z* z, qsizetype nz,
+                  qcp::Keeper keeper)
     {
         setDataSource(std::make_shared<QCPSoADataSource2D<
             std::span<const X>, std::span<const Y>, std::span<const Z>>>(
             std::span<const X>{x, static_cast<size_t>(nx)},
             std::span<const Y>{y, static_cast<size_t>(ny)},
-            std::span<const Z>{z, static_cast<size_t>(nz)}));
+            std::span<const Z>{z, static_cast<size_t>(nz)}, std::move(keeper)));
     }
     template <typename X, typename Y, typename Z>
-    void viewData(std::span<const X> x, std::span<const Y> y, std::span<const Z> z)
+    void viewData(std::span<const X> x, std::span<const Y> y, std::span<const Z> z,
+                  qcp::Keeper keeper)
     {
         setDataSource(std::make_shared<QCPSoADataSource2D<
-            std::span<const X>, std::span<const Y>, std::span<const Z>>>(x, y, z));
+            std::span<const X>, std::span<const Y>, std::span<const Z>>>(
+            x, y, z, std::move(keeper)));
     }
 
     // Properties

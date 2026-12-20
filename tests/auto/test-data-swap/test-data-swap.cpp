@@ -396,7 +396,8 @@ void TestDataSwap::multiGraphPendingWiderSourceDrawsSafely()
         rowMajor[i * 2 + 0] = std::sin(i * 0.05);
         rowMajor[i * 2 + 1] = std::cos(i * 0.05);
     }
-    mg->viewRowMajorData<double, double>(std::span<const double>(keys), rowMajor.data(), 2, 2);
+    mg->viewRowMajorData<double, double>(std::span<const double>(keys), rowMajor.data(), 2, 2,
+                                         qcp::unowned);
     mPlot->xAxis->setRange(0, n);
     mPlot->yAxis->setRange(-1.5, 1.5);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);

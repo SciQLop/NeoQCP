@@ -102,16 +102,16 @@ inline bool gridFits(const NeoqcpGrid& grid, std::size_t nx, std::size_t ny)
 
 template <typename Z>
 std::shared_ptr<QCPDataSource2D> gridSourceOf(std::vector<double> x, std::vector<double> y, std::span<const Z> z,
-                                              std::shared_ptr<const void> guard)
+                                              qcp::Keeper keeper)
 {
     return std::make_shared<QCPSoADataSource2D<std::vector<double>, std::vector<double>, std::span<const Z>>>(
-        std::move(x), std::move(y), z, std::move(guard));
+        std::move(x), std::move(y), z, std::move(keeper));
 }
 
 inline std::shared_ptr<QCPDataSource2D> gridSource(std::vector<double> x, std::vector<double> y, const NeoqcpGrid& grid)
 {
     return std::visit([&](auto z) -> std::shared_ptr<QCPDataSource2D> {
-        return gridSourceOf(std::move(x), std::move(y), z, grid.values.guard);
+        return gridSourceOf(std::move(x), std::move(y), z, qcp::Keeper(grid.values.guard));
     }, grid.values.numbers);
 }
 
@@ -153,7 +153,8 @@ inline std::shared_ptr<QCPDataSource2D> normalisedSource(const std::vector<doubl
         xs.push_back(x[i]);
     for (const std::size_t j : cols)
         ys.push_back(y[j]);
-    return gridSourceOf(std::move(xs), std::move(ys), std::span<const double>(owner->data(), owner->size()), owner);
+    return gridSourceOf(std::move(xs), std::move(ys), std::span<const double>(owner->data(), owner->size()),
+                        qcp::Keeper(owner));
 }
 
 // The source of a colour map over x and y. A sorted, finite pair of axes keeps z as a view; any other axes are

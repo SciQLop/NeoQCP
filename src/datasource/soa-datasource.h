@@ -1,6 +1,7 @@
 #pragma once
 #include "datasource.h"
 #include "algorithms.h"
+#include "keeper.h"
 #include "../Profiling.hpp"
 #include <QtGlobal>
 #include <memory>
@@ -11,21 +12,18 @@ public:
     using K = std::ranges::range_value_t<KeyContainer>;
     using V = std::ranges::range_value_t<ValueContainer>;
 
-    QCPSoADataSource(KeyContainer keys, ValueContainer values,
-                      std::shared_ptr<const void> dataGuard = {})
-        : mKeys(std::move(keys)), mValues(std::move(values)),
-          mDataGuard(std::move(dataGuard))
+    QCPSoADataSource(KeyContainer keys, ValueContainer values)
+        requires qcp::OwnStorage<KeyContainer, ValueContainer>
+        : mKeys(std::move(keys)), mValues(std::move(values)), mKeeper(qcp::unowned)
     {
-        // Shape lies from callers must degrade to an empty source, not become
-        // OOB reads (release) or aborts (debug) — this is a public entry point.
-        if (std::ranges::size(mKeys) != std::ranges::size(mValues))
-        {
-            qWarning("QCPSoADataSource: keys/values length mismatch (%zu vs %zu) — dropping data",
-                     static_cast<std::size_t>(std::ranges::size(mKeys)),
-                     static_cast<std::size_t>(std::ranges::size(mValues)));
-            mKeys = {};
-            mValues = {};
-        }
+        dropMismatchedShapes();
+    }
+
+    QCPSoADataSource(KeyContainer keys, ValueContainer values, qcp::Keeper keeper)
+        requires (!qcp::OwnStorage<KeyContainer, ValueContainer>)
+        : mKeys(std::move(keys)), mValues(std::move(values)), mKeeper(std::move(keeper))
+    {
+        dropMismatchedShapes();
     }
 
     [[nodiscard]] const KeyContainer& keys() const { return mKeys; }
@@ -100,7 +98,21 @@ public:
     }
 
 private:
+    void dropMismatchedShapes()
+    {
+        // Shape lies from callers must degrade to an empty source, not become
+        // OOB reads (release) or aborts (debug) — this is a public entry point.
+        if (std::ranges::size(mKeys) != std::ranges::size(mValues))
+        {
+            qWarning("QCPSoADataSource: keys/values length mismatch (%zu vs %zu) — dropping data",
+                     static_cast<std::size_t>(std::ranges::size(mKeys)),
+                     static_cast<std::size_t>(std::ranges::size(mValues)));
+            mKeys = {};
+            mValues = {};
+        }
+    }
+
     KeyContainer mKeys;
     ValueContainer mValues;
-    std::shared_ptr<const void> mDataGuard;
+    qcp::Keeper mKeeper;
 };

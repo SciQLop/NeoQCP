@@ -58,7 +58,7 @@ The data layout is:
 There are two ways to hand the arrays over:
 
 - `setData(x, y, z)` takes ownership. Move your containers in and nothing is copied; pass them as plain variables and they are copied once. Any random-access container of numbers works, in its own numeric type: `std::vector<float>`, `QVector<double>`, `std::vector<int16_t>`...
-- `viewData(x, nx, y, ny, z, nz)`, or the `std::span` overload, only keeps pointers. Your buffers must outlive the map, and must not move. After changing their content in place, call `dataChanged()`. After a reallocation, call `viewData()` again.
+- `viewData(x, nx, y, ny, z, nz, keeper)`, or the `std::span` overload, only keeps pointers to your buffers and holds the keeper you pass. Pass the owner as the keeper, or `qcp::unowned` for a buffer that outlives the plot. Your buffers must not move. After changing their content in place, call `dataChanged()`. After a reallocation, call `viewData()` again.
 
 The map never draws your arrays directly.
 A worker thread resamples the visible part to the size of the plot, at one to four cells per pixel, and the map draws that.
@@ -166,7 +166,7 @@ On screen, the lines are traced on a grid of at most 300 by 300 cells, so they s
 
 ![A 2D histogram of correlated points](images/colormaps-histogram2d.png)
 
-- `setData(keys, values)` takes ownership, `viewData()` only keeps pointers, as for `QCPColorMap2`. The points need not be sorted. NaN and infinite points are skipped.
+- `setData(keys, values)` takes ownership, `viewData()` only keeps pointers and holds the keeper you pass, as for `QCPColorMap2`. Pass the owner as the keeper, or `qcp::unowned` for a buffer that outlives the plot. The points need not be sorted. NaN and infinite points are skipped.
 - `setBins(keyBins, valueBins)` sets the number of bins. The default is 100 by 100.
 - The bins cover the data, from its smallest to its largest value on each axis.
 - On a logarithmic axis the bins are evenly spaced in log, and points at or below zero are skipped. The histogram bins again when you change the axis scale type.

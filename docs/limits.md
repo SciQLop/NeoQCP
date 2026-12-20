@@ -5,6 +5,11 @@ None of them loses data. Most cost speed, or look slightly off in a rare case.
 Each entry says what you see, and what to do about it when there is something.
 They are grouped by the guide page they belong to.
 
+## Data lifetime
+
+- **A viewed buffer stays still while it is shown: worker threads read it at any time.**
+  The keeper holds the memory, but not its layout. After changing values in place, call `dataChanged()`. After a reallocation, give the view again with the new spans.
+
 ## Line and scatter graphs
 
 See {doc}`graphs`.

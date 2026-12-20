@@ -264,7 +264,7 @@ These patterns need a change:
 | Before | What to write |
 |---|---|
 | `QCPMultiGraph` (a 3.0 preview class) | `QCPGraph`. The helper classes follow: `QCPGraphOps`, `QCPGraphPipeline`, `QCPGraphComponent`. |
-| `QCPGraph2` | `QCPGraph`. `setData()`, `viewData()` and `setDataSource()` keep their calls; the source is a `QCPSoAMultiDataSource`. |
+| `QCPGraph2` | `QCPGraph`. `setData()` and `setDataSource()` keep their calls; `viewData()` takes a `qcp::Keeper` as its last argument; the source is a `QCPSoAMultiDataSource`. |
 | `graph->data()`, the shared `QSharedPointer<QCPGraphDataContainer>` | Nothing holds the container any more. Write with `setData()`, `addData()`, `removeDataBefore()`, `removeDataAfter()` and `removeData(from, to)`. Read with `dataSource()`. Share data between graphs with one source and `setDataSource()`. |
 | `graph->setChannelFillGraph(other)` | `graph->axisRect()->fillBetween(graph, other, { .brush = brush })`. The graphs must share the key axis; their value axes may differ. 2.x took the graph's brush, so pass it here. |
 | `tracer->setGraph(graph)` and `setLineGraph(graph, component)` | `tracer->setGraph(graph, component)`. `lineGraph()` is `graph()`. |
@@ -288,6 +288,14 @@ Behaviour that changed:
 - **Removing points.** `removeData(from, to)` removes nothing when `from >= to`, as 2.x.
 - **Equal values.** `setPen()` with the pen the graph already has does not repaint.
 - **New virtual.** `QCPPlottable::assignSelection(const QCPDataSelection&)` is a new protected virtual, called when the selection is set. A plottable of your own that has a method of that name must rename it.
+
+## Non-owning data takes a keeper
+
+Data sources that view buffers no longer take an optional `std::shared_ptr<const void>` as a guard.
+The guard parameter is gone.
+Every non-owning path now requires a `qcp::Keeper` as its last argument: `viewData()` and `viewRowMajorData()` on `QCPGraph`, `QCPColorMap2` and `QCPHistogram2D`, the `QCPRowMajorMultiDataSource` constructor, and the SoA source constructors when any of their containers views memory.
+Pass the owner as the keeper, or `qcp::unowned` for a buffer that outlives the plot. `qcp::keep(owner1, owner2)` holds several owners.
+A SoA source whose containers all own their storage takes no keeper.
 
 ## Properties, change signals and bindings
 
@@ -410,6 +418,7 @@ Plot-wide settings:
 | `QCPItem::dataExtent()` | `dataRect()`; a subclass overrides the protected `indexExtent()` |
 | `QCPAxisRect::setupFullAxesBox(bool)` | `setFrame()`: four visible axes, the top and right ones taking the bottom and left ones' range, scale, ticker and format, without tick labels, and linked to them. The ranges are linked whatever the call, where `setupFullAxesBox()` left them apart. `setFrame({ .ticks = false, .grid = false })` draws a bare frame: a frame around axes whose ticks you turned off is `setFrame({ .ticks = false })`. A `ticks` field left at `true` leaves the axes as they are; `false` calls `setTicks(false)` on all four, which stops the ticks and their labels being drawn (the `tickLabels()` property still reads true) |
 | Overriding `QCPItem::mousePressEvent(QMouseEvent*, ...)`, `mouseMoveEvent`, `mouseReleaseEvent`, `mouseDoubleClickEvent` | the same four taking a `QCPMouseEvent*`; the `QMouseEvent` ones are `final` |
+| The optional `std::shared_ptr<const void>` data guard of `QCPSoADataSource`, `QCPSoAMultiDataSource`, `QCPSoADataSource2D` and `QCPRowMajorMultiDataSource`, and `viewData()`/`viewRowMajorData()` without a keeper | the same calls with a `qcp::Keeper` as the last argument: the owner of the buffer, `qcp::keep(owners...)`, or `qcp::unowned` for a buffer that outlives the plot. A SoA source whose containers all own their storage takes no keeper |
 
 Everything else in the public API of QCustomPlot 2.1.1 is still there. The polar classes were a 2.1 tech preview; their changes are listed above.
 

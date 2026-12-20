@@ -33,6 +33,7 @@ public:
     [[nodiscard]] std::shared_ptr<const void> owner() const;
 
     template <class... T>
+        requires (sizeof...(T) >= 1)
     friend Keeper keep(std::shared_ptr<T>... owners);
 
 private:
@@ -40,6 +41,7 @@ private:
 };
 
 template <class... T>
+    requires (sizeof...(T) >= 1)
 [[nodiscard]] Keeper keep(std::shared_ptr<T>... owners)
 {
     std::vector<std::shared_ptr<const void>> held;

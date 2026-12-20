@@ -6,6 +6,7 @@
 #include "datasource/async-pipeline.h"
 #include "datasource/graph-resampler.h"
 #include "datasource/growable-multi-datasource.h"
+#include "datasource/keeper.h"
 #include "datasource/row-major-multi-datasource.h"
 #include "datasource/soa-multi-datasource.h"
 #include "graph-errorbars.h"
@@ -188,21 +189,23 @@ public:
 
     // Convenience: non-owning spans (column-major / Fortran-order)
     template <typename K, typename V>
-    void viewData(std::span<const K> keys, std::vector<std::span<const V>> valueColumns)
+    void viewData(std::span<const K> keys, std::vector<std::span<const V>> valueColumns,
+                  qcp::Keeper keeper)
     {
         setDataSource(std::make_shared<
             QCPSoAMultiDataSource<std::span<const K>, std::span<const V>>>(
-            keys, std::move(valueColumns)));
+            keys, std::move(valueColumns), std::move(keeper)));
     }
 
     // Convenience: non-owning row-major (C-order) 2D array.
     // stride is in elements (not bytes).
     template <typename K, typename V>
     void viewRowMajorData(std::span<const K> keys, const V* values,
-                           int columns, int stride)
+                           qsizetype columns, qsizetype stride, qcp::Keeper keeper)
     {
         setDataSource(std::make_shared<QCPRowMajorMultiDataSource<K, V>>(
-            keys, values, static_cast<int>(keys.size()), columns, stride));
+            keys, values, static_cast<qsizetype>(keys.size()), columns, stride,
+            std::move(keeper)));
     }
 
     struct Fill {

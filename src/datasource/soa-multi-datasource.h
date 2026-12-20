@@ -1,6 +1,7 @@
 #pragma once
 #include "multi-datasource.h"
 #include "algorithms.h"
+#include "keeper.h"
 #include <QtGlobal>
 #include <memory>
 #include <vector>
@@ -11,25 +12,19 @@ public:
     using K = std::ranges::range_value_t<KeyContainer>;
     using V = std::ranges::range_value_t<ValueContainer>;
 
-    QCPSoAMultiDataSource(KeyContainer keys, std::vector<ValueContainer> valueColumns,
-                           std::shared_ptr<const void> dataGuard = {})
-        : mKeys(std::move(keys)), mValues(std::move(valueColumns)),
-          mDataGuard(std::move(dataGuard))
+    QCPSoAMultiDataSource(KeyContainer keys, std::vector<ValueContainer> valueColumns)
+        requires qcp::OwnStorage<KeyContainer, ValueContainer>
+        : mKeys(std::move(keys)), mValues(std::move(valueColumns)), mKeeper(qcp::unowned)
     {
-        // Shape lies from callers must degrade to an empty source, not become
-        // OOB reads (release) or aborts (debug) — this is a public entry point.
-        for (const auto& col : mValues)
-        {
-            if (std::ranges::size(col) != std::ranges::size(mKeys))
-            {
-                qWarning("QCPSoAMultiDataSource: column length mismatch (%zu vs %zu keys) — dropping data",
-                         static_cast<std::size_t>(std::ranges::size(col)),
-                         static_cast<std::size_t>(std::ranges::size(mKeys)));
-                mKeys = {};
-                mValues.clear();
-                break;
-            }
-        }
+        dropMismatchedColumns();
+    }
+
+    QCPSoAMultiDataSource(KeyContainer keys, std::vector<ValueContainer> valueColumns,
+                          qcp::Keeper keeper)
+        requires (!qcp::OwnStorage<KeyContainer, ValueContainer>)
+        : mKeys(std::move(keys)), mValues(std::move(valueColumns)), mKeeper(std::move(keeper))
+    {
+        dropMismatchedColumns();
     }
 
     [[nodiscard]] int columnCount() const override { return static_cast<int>(mValues.size()); }
@@ -116,6 +111,24 @@ public:
     }
 
 private:
+    void dropMismatchedColumns()
+    {
+        // Shape lies from callers must degrade to an empty source, not become
+        // OOB reads (release) or aborts (debug) — this is a public entry point.
+        for (const auto& col : mValues)
+        {
+            if (std::ranges::size(col) != std::ranges::size(mKeys))
+            {
+                qWarning("QCPSoAMultiDataSource: column length mismatch (%zu vs %zu keys) — dropping data",
+                         static_cast<std::size_t>(std::ranges::size(col)),
+                         static_cast<std::size_t>(std::ranges::size(mKeys)));
+                mKeys = {};
+                mValues.clear();
+                break;
+            }
+        }
+    }
+
     void ensureGapCache(int begin, int end, const QCPScale& keyScale) const
     {
         mGapCache.update(mKeys, begin, end, gapThreshold(), keyScale);
@@ -123,6 +136,6 @@ private:
 
     KeyContainer mKeys;
     std::vector<ValueContainer> mValues;
-    std::shared_ptr<const void> mDataGuard;
+    qcp::Keeper mKeeper;
     mutable qcp::algo::GapCache mGapCache;
 };

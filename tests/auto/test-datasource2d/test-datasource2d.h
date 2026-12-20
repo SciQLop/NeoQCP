@@ -58,6 +58,8 @@ private slots:
     void colormap2Creation();
     void colormap2SetDataOwning();
     void colormap2ViewData();
+    void viewedBufferLivesWhileTheColorMapReadsIt();
+    void viewedBufferLivesWhileTheHistogramReadsIt();
     void colormap2Render();
     void colormap2AxisRescale();
     void colormap2ColorScaleSync();

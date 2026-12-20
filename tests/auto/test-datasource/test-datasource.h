@@ -35,12 +35,17 @@ private slots:
     void keeperNeedsAChoice();
     void keepHoldsEveryOwner();
     void nullOwnerIsRefused();
+    void keepNeedsAtLeastOneOwner();
+    void keepRefusesANullOwner();
     void ownsStorageKnowsTheOwningContainers();
+    void borrowedSourceNeedsAKeeper();
+    void owningSourceTakesNoKeeper();
 
     // one-column QCPGraph integration tests
     void multiGraphCreation();
     void multiGraphSetDataOwning();
     void multiGraphViewData();
+    void viewedBufferLivesWhileTheGraphReadsIt();
     void multiGraphSharedSource();
     void multiGraphAxisRanges();
     void multiGraphRender();

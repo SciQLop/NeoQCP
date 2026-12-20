@@ -3,6 +3,7 @@
 #include "plottable-colormapped.h"
 #include <axis/axis.h>
 #include <datasource/async-pipeline.h>
+#include <datasource/keeper.h>
 #include <datasource/soa-datasource.h>
 #include <drawable.h>
 #include <painting/colormap-renderer.h>
@@ -59,16 +60,17 @@ public:
             std::forward<KC>(keys), std::forward<VC>(values)));
     }
     template <typename K, typename V>
-    void viewData(const K* keys, const V* values, int count)
+    void viewData(const K* keys, const V* values, qsizetype count, qcp::Keeper keeper)
     {
         setDataSource(std::make_shared<QCPSoADataSource<std::span<const K>, std::span<const V>>>(
-            std::span<const K>(keys, count), std::span<const V>(values, count)));
+            std::span<const K>(keys, static_cast<size_t>(count)),
+            std::span<const V>(values, static_cast<size_t>(count)), std::move(keeper)));
     }
     template <typename K, typename V>
-    void viewData(std::span<const K> keys, std::span<const V> values)
+    void viewData(std::span<const K> keys, std::span<const V> values, qcp::Keeper keeper)
     {
         setDataSource(std::make_shared<QCPSoADataSource<std::span<const K>, std::span<const V>>>(
-            keys, values));
+            keys, values, std::move(keeper)));
     }
 
     void setDataSource(std::shared_ptr<QCPDataSource> source);

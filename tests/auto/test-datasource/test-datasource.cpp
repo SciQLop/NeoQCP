@@ -1,10 +1,12 @@
 #include "test-datasource.h"
 #include "../misuse-recorder.h"
+#include "../retire-helper.h"
 #include "qcustomplot.h"
 #include "datasource/algorithms.h"
 #include "datasource/keeper.h"
 #include "datasource/resampled-multi-datasource.h"
 #include "datasource/row-major-multi-datasource.h"
+#include "datasource/soa-datasource-2d.h"
 #include "datasource/soa-datasource.h"
 #include "datasource/soa-multi-datasource.h"
 #include "plottables/plottable-waterfall.h"
@@ -55,6 +57,9 @@ std::vector<std::vector<double>> oneColumn(std::vector<double> values)
 {
     return std::vector<std::vector<double>> { std::move(values) };
 }
+
+template <class... T>
+concept CanKeep = requires(T... owners) { qcp::keep(std::move(owners)...); };
 
 } // namespace
 
@@ -319,7 +324,7 @@ void TestDataSource::soaViewSpan()
     double keys[] = {1.0, 2.0, 3.0};
     float values[] = {10.0f, 20.0f, 30.0f};
     QCPSoADataSource<std::span<const double>, std::span<const float>> src(
-        std::span{keys}, std::span{values});
+        std::span{keys}, std::span{values}, qcp::unowned);
 
     QCOMPARE(src.size(), 3);
     QCOMPARE(src.keyAt(1), 2.0);
@@ -403,7 +408,8 @@ void TestDataSource::everySourceBreaksItsLinesAlike()
         for (int c = 0; c < 2; ++c)
             rowMajor[r * stride + c] = columns[c][r];
     QCPRowMajorMultiDataSource<double, double> rowMajorSource(std::span<const double>(keys),
-                                                              rowMajor.data(), rows, 2, stride);
+                                                              rowMajor.data(), rows, 2, stride,
+                                                              qcp::unowned);
 
     // Already-thinned (L2) bins: their lines must not be thinned again.
     qcp::algo::MultiColumnBinResult bins;
@@ -559,11 +565,38 @@ void TestDataSource::multiGraphViewData()
     double keys[] = {1.0, 2.0, 3.0};
     int values[] = {100, 200, 300};
     graph->viewData(std::span<const double>(keys),
-                    std::vector<std::span<const int>> { std::span<const int>(values) });
+                    std::vector<std::span<const int>> { std::span<const int>(values) },
+                    qcp::unowned);
 
     QVERIFY(graph->dataSource() != nullptr);
     QCOMPARE(graph->dataSource()->size(), 3);
     QCOMPARE(graph->dataSource()->valueAt(0, 1), 200.0);
+}
+
+void TestDataSource::viewedBufferLivesWhileTheGraphReadsIt()
+{
+    mPlot = new QCustomPlot();
+    mPlot->resize(400, 300);
+    auto keys = std::make_shared<std::vector<double>>(std::vector<double> { 1.0, 2.0, 3.0 });
+    auto values = std::make_shared<std::vector<double>>(std::vector<double> { 10.0, 20.0, 30.0 });
+    const std::weak_ptr<std::vector<double>> keysWeak = keys;
+    const std::weak_ptr<std::vector<double>> valuesWeak = values;
+    auto* graph = mPlot->add<QCPGraph>().get();
+
+    graph->viewData(std::span<const double>(*keys),
+                    std::vector<std::span<const double>> { std::span<const double>(*values) },
+                    qcp::keep(keys, values));
+    keys.reset();
+    values.reset();
+    QVERIFY(!keysWeak.expired());
+    QVERIFY(!valuesWeak.expired());
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+
+    mPlot->removeGraph(QCPHandle<QCPGraph>(graph));
+    QVERIFY(!keysWeak.expired()); // still waiting for its deferred free
+    runDeferredDeletes();
+    QVERIFY(keysWeak.expired());
+    QVERIFY(valuesWeak.expired());
 }
 
 void TestDataSource::multiGraphSharedSource()
@@ -622,7 +655,8 @@ void TestDataSource::multiGraphRender()
     double keys3[] = {0.0, 1.0, 2.0};
     int vals3[] = {0, 100, 50};
     graph->viewData(std::span<const double>(keys3),
-                    std::vector<std::span<const int>> { std::span<const int>(vals3) });
+                    std::vector<std::span<const int>> { std::span<const int>(vals3) },
+                    qcp::unowned);
     graph->rescaleAxes();
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(true);
@@ -760,4 +794,75 @@ void TestDataSource::ownsStorageKnowsTheOwningContainers()
     static_assert(qcp::owns_storage<std::array<int, 3>>);
     static_assert(!qcp::owns_storage<std::span<const double>>);
     static_assert(!qcp::owns_storage<decltype(std::views::iota(0, 3))>);
+}
+
+void TestDataSource::keepNeedsAtLeastOneOwner()
+{
+    static_assert(!CanKeep<>);
+    static_assert(CanKeep<std::shared_ptr<int>>);
+    static_assert(CanKeep<std::shared_ptr<int>, std::shared_ptr<double>>);
+}
+
+void TestDataSource::keepRefusesANullOwner()
+{
+    test_misuse::Scoped misuse;
+    auto a = std::make_shared<int>(7);
+    const std::weak_ptr<int> weakA = a;
+    {
+        qcp::Keeper keeper = qcp::keep(a, std::shared_ptr<int>{});
+        QCOMPARE(test_misuse::calls.size(), size_t(1));
+        QCOMPARE(test_misuse::calls[0].what.c_str(),
+                 "a keeper needs an owner: pass qcp::unowned for a buffer that outlives the plot");
+        a.reset();
+        QVERIFY(!weakA.expired());
+        QVERIFY(keeper.owner() != nullptr);
+    }
+    QVERIFY(weakA.expired());
+}
+
+void TestDataSource::borrowedSourceNeedsAKeeper()
+{
+    using Span = std::span<const double>;
+    using Multi = QCPSoAMultiDataSource<Span, Span>;
+    static_assert(!std::is_constructible_v<Multi, Span, std::vector<Span>>);
+    static_assert(std::is_constructible_v<Multi, Span, std::vector<Span>, qcp::Keeper>);
+
+    using One = QCPSoADataSource<Span, Span>;
+    static_assert(!std::is_constructible_v<One, Span, Span>);
+    static_assert(std::is_constructible_v<One, Span, Span, qcp::Keeper>);
+
+    using Two = QCPSoADataSource2D<Span, Span, Span>;
+    static_assert(!std::is_constructible_v<Two, Span, Span, Span>);
+    static_assert(std::is_constructible_v<Two, Span, Span, Span, qcp::Keeper>);
+
+    using Mixed = QCPSoADataSource2D<std::vector<double>, std::vector<double>, Span>;
+    static_assert(!std::is_constructible_v<Mixed, std::vector<double>, std::vector<double>, Span>);
+    static_assert(std::is_constructible_v<Mixed, std::vector<double>, std::vector<double>, Span,
+                                          qcp::Keeper>);
+
+    using RowMajor = QCPRowMajorMultiDataSource<double, double>;
+    static_assert(!std::is_constructible_v<RowMajor, Span, const double*, qsizetype, qsizetype,
+                                            qsizetype>);
+    static_assert(std::is_constructible_v<RowMajor, Span, const double*, qsizetype, qsizetype,
+                                          qsizetype, qcp::Keeper>);
+}
+
+void TestDataSource::owningSourceTakesNoKeeper()
+{
+    using Multi = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
+    static_assert(std::is_constructible_v<Multi, std::vector<double>,
+                                          std::vector<std::vector<double>>>);
+    static_assert(!std::is_constructible_v<Multi, std::vector<double>,
+                                           std::vector<std::vector<double>>, qcp::Keeper>);
+
+    using One = QCPSoADataSource<std::vector<double>, std::vector<double>>;
+    static_assert(std::is_constructible_v<One, std::vector<double>, std::vector<double>>);
+    static_assert(!std::is_constructible_v<One, std::vector<double>, std::vector<double>,
+                                           qcp::Keeper>);
+
+    using Two = QCPSoADataSource2D<std::vector<double>, std::vector<double>, std::vector<double>>;
+    static_assert(std::is_constructible_v<Two, std::vector<double>, std::vector<double>,
+                                          std::vector<double>>);
+    static_assert(!std::is_constructible_v<Two, std::vector<double>, std::vector<double>,
+                                           std::vector<double>, qcp::Keeper>);
 }

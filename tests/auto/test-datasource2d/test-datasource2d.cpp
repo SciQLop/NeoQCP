@@ -1,4 +1,5 @@
 #include "test-datasource2d.h"
+#include "../retire-helper.h"
 #include <qcustomplot.h>
 #include <datasource/algorithms-2d.h>
 #include <datasource/soa-datasource-2d.h>
@@ -122,7 +123,7 @@ void TestDataSource2D::soa2dSpanView()
     double z[] = {1.0, 2.0, 3.0, 4.0, 5.0, 6.0};
 
     QCPSoADataSource2D<std::span<const double>, std::span<const float>, std::span<const double>>
-        src(std::span{x}, std::span{y}, std::span{z});
+        src(std::span{x}, std::span{y}, std::span{z}, qcp::unowned);
 
     QCOMPARE(src.xSize(), 3);
     QCOMPARE(src.ySize(), 2);
@@ -987,7 +988,7 @@ void TestDataSource2D::colormap2ViewData()
     double x[] = {0.0, 1.0};
     float y[] = {0.0f, 1.0f, 2.0f};
     double z[] = {1.0, 2.0, 3.0, 4.0, 5.0, 6.0};
-    cm->viewData(x, 2, y, 3, z, 6);
+    cm->viewData(x, 2, y, 3, z, 6, qcp::unowned);
 
     QVERIFY(cm->dataSource() != nullptr);
     QCOMPARE(cm->dataSource()->xSize(), 2);
@@ -997,6 +998,56 @@ void TestDataSource2D::colormap2ViewData()
     // that reads them on the pool — drain the pipeline before this frame dies
     // (caught by ASan as stack-use-after-return).
     QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 5000);
+}
+
+void TestDataSource2D::viewedBufferLivesWhileTheColorMapReadsIt()
+{
+    auto x = std::make_shared<std::vector<double>>(std::vector<double> { 0.0, 1.0 });
+    auto y = std::make_shared<std::vector<double>>(std::vector<double> { 0.0, 1.0, 2.0 });
+    auto z = std::make_shared<std::vector<double>>(
+        std::vector<double> { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0 });
+    const std::weak_ptr<std::vector<double>> xWeak = x;
+    const std::weak_ptr<std::vector<double>> yWeak = y;
+    const std::weak_ptr<std::vector<double>> zWeak = z;
+    auto* cm = mPlot->add<QCPColorMap2>().get();
+
+    cm->viewData(x->data(), 2, y->data(), 3, z->data(), 6, qcp::keep(x, y, z));
+    x.reset();
+    y.reset();
+    z.reset();
+    QVERIFY(!xWeak.expired());
+    QVERIFY(!yWeak.expired());
+    QVERIFY(!zWeak.expired());
+    QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 5000);
+
+    mPlot->removePlottable(QCPHandle<QCPPlottable>(cm));
+    QVERIFY(!xWeak.expired()); // still waiting for its deferred free
+    runDeferredDeletes();
+    QVERIFY(xWeak.expired());
+    QVERIFY(yWeak.expired());
+    QVERIFY(zWeak.expired());
+}
+
+void TestDataSource2D::viewedBufferLivesWhileTheHistogramReadsIt()
+{
+    auto keys = std::make_shared<std::vector<double>>(std::vector<double> { 1.0, 2.0, 3.0 });
+    auto values = std::make_shared<std::vector<double>>(std::vector<double> { 10.0, 20.0, 30.0 });
+    const std::weak_ptr<std::vector<double>> keysWeak = keys;
+    const std::weak_ptr<std::vector<double>> valuesWeak = values;
+    auto* hist = mPlot->add<QCPHistogram2D>().get();
+
+    hist->viewData(keys->data(), values->data(), 3, qcp::keep(keys, values));
+    keys.reset();
+    values.reset();
+    QVERIFY(!keysWeak.expired());
+    QVERIFY(!valuesWeak.expired());
+    QTRY_VERIFY_WITH_TIMEOUT(!hist->pipeline().isBusy(), 5000);
+
+    mPlot->removePlottable(QCPHandle<QCPPlottable>(hist));
+    QVERIFY(!keysWeak.expired()); // still waiting for its deferred free
+    runDeferredDeletes();
+    QVERIFY(keysWeak.expired());
+    QVERIFY(valuesWeak.expired());
 }
 
 void TestDataSource2D::colormap2Render()

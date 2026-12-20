@@ -120,7 +120,8 @@ void TestWaterfall::invalidateNormalization()
     auto vals0 = std::make_shared<std::vector<double>>(std::vector<double>{2.0, -2.0});
 
     wf->viewData(std::span<const double>(*keys),
-                 std::vector<std::span<const double>>{std::span<const double>(*vals0)});
+                 std::vector<std::span<const double>>{std::span<const double>(*vals0)},
+                 qcp::keep(keys, vals0));
 
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QCOMPARE(wf->dataMainValue(0), 1.0);
@@ -170,7 +171,8 @@ void TestWaterfall::dataChangedWhileRenderedKeepsRebuiltAdapter()
     }
 
     wf->viewData(std::span<const double>(*keys),
-                 std::vector<std::span<const double>>{std::span<const double>(*vals0)});
+                 std::vector<std::span<const double>>{std::span<const double>(*vals0)},
+                 qcp::keep(keys, vals0));
 
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QCOMPARE(wf->dataMainValue(0), 1.0); // maxAbs 2.0 -> norm factor 0.5 -> 2.0*0.5

@@ -925,7 +925,8 @@ static QWidget* createRealtimeColorMapTab()
             ++(*step);
 
             cm->viewData<double, double, double>(
-                std::span<const double>{*x}, std::span<const double>{*y}, std::span<const double>{*z});
+                std::span<const double>{*x}, std::span<const double>{*y}, std::span<const double>{*z},
+                qcp::keep(x, y, z));
             cm->dataChanged();
 
             // Scroll the x axis to follow the data
@@ -974,10 +975,10 @@ static QWidget* createRealtimeGraphTab()
             ++(*step);
 
             g1->viewData<double, double>(
-                std::span<const double>{*x}, {std::span<const double>{*y1}});
+                std::span<const double>{*x}, {std::span<const double>{*y1}}, qcp::keep(x, y1));
             g1->dataChanged();
             g2->viewData<double, double>(
-                std::span<const double>{*x}, {std::span<const double>{*y2}});
+                std::span<const double>{*x}, {std::span<const double>{*y2}}, qcp::keep(x, y2));
             g2->dataChanged();
 
             if (t > 10.0)

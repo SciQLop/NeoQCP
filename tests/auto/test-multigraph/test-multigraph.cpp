@@ -152,7 +152,7 @@ void TestMultiGraph::viewDataConvenience()
     mg->viewData(std::span<const double>(keys),
                  std::vector<std::span<const double>>{
                      std::span<const double>(v0),
-                     std::span<const double>(v1)});
+                     std::span<const double>(v1)}, qcp::unowned);
     QCOMPARE(mg->componentCount(), 2);
     QCOMPARE(mg->dataCount(), 3);
 }
@@ -218,7 +218,8 @@ void TestMultiGraph::addDataOnAViewIsAMisuse()
     std::vector<double> keys = {0.0, 1.0};
     std::vector<double> values = {10.0, 20.0};
     mg->viewData(std::span<const double>(keys),
-                 std::vector<std::span<const double>>{std::span<const double>(values)});
+                 std::vector<std::span<const double>>{std::span<const double>(values)},
+                 qcp::unowned);
     mg->addData(QVector<double>{2.0}, QVector<double>{30.0});
     QCOMPARE(MisuseScope::count(), std::size_t(1));
     QCOMPARE(mg->dataCount(), 2);
@@ -742,7 +743,8 @@ void TestMultiGraph::removeOnAViewIsAMisuse()
     std::vector<double> keys = {0.0, 1.0, 2.0};
     std::vector<double> values = {10.0, 20.0, 30.0};
     mg->viewData(std::span<const double>(keys),
-                 std::vector<std::span<const double>>{std::span<const double>(values)});
+                 std::vector<std::span<const double>>{std::span<const double>(values)},
+                 qcp::unowned);
     mg->removeDataBefore(1.0);
     mg->removeDataAfter(1.0);
     mg->removeData(0.0, 1.0);
@@ -2228,7 +2230,7 @@ static bool commitEmptyWindow(QCustomPlot* plot, QCPGraph* mg)
     mg->setDeferredDataSwap(true);
     const std::vector<double> none;
     mg->setDataSource(std::make_shared<QCPRowMajorMultiDataSource<double, double>>(
-        std::span<const double>(none), none.data(), 0, 3, 3));
+        std::span<const double>(none), none.data(), 0, 3, 3, qcp::unowned));
     if (!mg->hasPendingData())
         return false;
     if (!QTest::qWaitFor([mg] { return !mg->hasPendingData(); }, 5000))

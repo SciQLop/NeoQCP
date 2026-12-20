@@ -172,7 +172,8 @@ DOC_SNIPPET(graphs_view, 600, 360)
     }
     auto graph = customPlot->add<QCPGraph>();
     graph->viewData(std::span<const double>(time),
-                    std::vector<std::span<const double>> { std::span<const double>(level) });
+                    std::vector<std::span<const double>> { std::span<const double>(level) },
+                    qcp::unowned);
     graph->setPen(QPen(QColor(44, 160, 44), 2));
 
     // Later, after writing into the buffers in place:

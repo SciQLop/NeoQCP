@@ -1,6 +1,7 @@
 #pragma once
 #include "multi-datasource.h"
 #include "algorithms.h"
+#include "keeper.h"
 #include <QtGlobal>
 #include <cstddef>
 #include <memory>
@@ -66,31 +67,32 @@ private:
 template <typename K, typename V>
 class QCPRowMajorMultiDataSource final : public QCPMultiDataSource {
 public:
-    // dataGuard: optional shared_ptr that keeps the backing buffer alive for the
-    // lifetime of this view. Pass the owner of keys/values so that async pipeline
-    // jobs (which hold a shared_ptr to this object) transitively prevent the
+    // keeper: holds the owner of keys/values for the lifetime of this view, so async
+    // pipeline jobs (which hold a shared_ptr to this object) transitively prevent the
     // underlying memory from being freed.
     QCPRowMajorMultiDataSource(std::span<const K> keys,
                                 const V* values,
-                                int rows,
-                                int columns,
-                                int stride,
-                                std::shared_ptr<const void> dataGuard = {})
-        : mKeys(keys), mValues(values), mRows(rows), mColumns(columns), mStride(stride),
-          mDataGuard(std::move(dataGuard))
+                                qsizetype rows,
+                                qsizetype columns,
+                                qsizetype stride,
+                                qcp::Keeper keeper)
+        : mKeys(keys), mValues(values), mRows(static_cast<int>(rows)),
+          mColumns(static_cast<int>(columns)), mStride(static_cast<int>(stride)),
+          mKeeper(std::move(keeper))
     {
         // Shape lies from callers must degrade to an empty source, not become
         // OOB reads (release) or aborts (debug) — this is a public entry point.
         const bool valid = rows > 0 && columns >= 0 && stride > 0 && stride >= columns
-            && static_cast<int>(keys.size()) == rows && values != nullptr;
+            && static_cast<qsizetype>(keys.size()) == rows && values != nullptr;
         if (!valid)
         {
             // Genuinely empty input (rows == 0, no keys) stays silent; any
             // other combination is a shape lie worth a diagnostic.
             if (rows != 0 || !keys.empty())
-                qWarning("QCPRowMajorMultiDataSource: invalid shape (rows=%d, columns=%d, "
-                         "stride=%d, keys=%zu, values=%p) — dropping data",
-                         rows, columns, stride, keys.size(),
+                qWarning("QCPRowMajorMultiDataSource: invalid shape (rows=%lld, columns=%lld, "
+                         "stride=%lld, keys=%zu, values=%p) — dropping data",
+                         static_cast<long long>(rows), static_cast<long long>(columns),
+                         static_cast<long long>(stride), keys.size(),
                          static_cast<const void*>(values));
             mKeys = {};
             mValues = nullptr;
@@ -193,6 +195,6 @@ private:
     int mRows;
     int mColumns;
     int mStride;
-    std::shared_ptr<const void> mDataGuard;
+    qcp::Keeper mKeeper;
     mutable qcp::algo::GapCache mGapCache;
 };

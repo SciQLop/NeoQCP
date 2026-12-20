@@ -45,7 +45,7 @@ void TestMultiDataSource::soaViewSpan()
 
     QCPSoAMultiDataSource<std::span<const double>, std::span<const double>> src(
         std::span<const double>(keys),
-        {std::span<const double>(v0), std::span<const double>(v1)});
+        {std::span<const double>(v0), std::span<const double>(v1)}, qcp::unowned);
     QCOMPARE(src.columnCount(), 2);
     QCOMPARE(src.size(), 3);
 }
@@ -432,7 +432,7 @@ void TestMultiDataSource::rowMajorValueAt()
     std::vector<double> keys = {1.0, 2.0, 3.0};
     std::vector<double> values = {10, 20, 30, 40, 50, 60};
     QCPRowMajorMultiDataSource<double, double> src(
-        std::span<const double>(keys), values.data(), 3, 2, 2);
+        std::span<const double>(keys), values.data(), 3, 2, 2, qcp::unowned);
 
     QCOMPARE(src.size(), 3);
     QCOMPARE(src.columnCount(), 2);
@@ -457,7 +457,7 @@ void TestMultiDataSource::rowMajorWithPadding()
                                    30, 40, 99, 99,
                                    50, 60, 99, 99};
     QCPRowMajorMultiDataSource<double, double> src(
-        std::span<const double>(keys), values.data(), 3, 2, 4);
+        std::span<const double>(keys), values.data(), 3, 2, 4, qcp::unowned);
 
     QCOMPARE(src.size(), 3);
     QCOMPARE(src.columnCount(), 2);
@@ -485,7 +485,7 @@ void TestMultiDataSource::rowMajorLinesInData()
                                    70, 80,
                                    90, 100};
     QCPRowMajorMultiDataSource<double, double> src(
-        std::span<const double>(keys), values.data(), 5, 2, 2);
+        std::span<const double>(keys), values.data(), 5, 2, 2, qcp::unowned);
 
     auto lines0 = src.linesInData(0, 0, 5, 0);
     auto lines1 = src.linesInData(1, 0, 5, 0);
@@ -525,20 +525,20 @@ void TestMultiDataSource::rowMajorInvalidShapeDegradesToEmpty()
     {
         // keys shorter than rows
         QCPRowMajorMultiDataSource<double, double> src(
-            std::span<const double>(keys.data(), 2), values.data(), 3, 2, 2);
+            std::span<const double>(keys.data(), 2), values.data(), 3, 2, 2, qcp::unowned);
         QCOMPARE(src.size(), 0);
         QCOMPARE(src.columnCount(), 0);
     }
     {
         // stride narrower than the column count
         QCPRowMajorMultiDataSource<double, double> src(
-            std::span<const double>(keys), values.data(), 3, 2, 1);
+            std::span<const double>(keys), values.data(), 3, 2, 1, qcp::unowned);
         QCOMPARE(src.size(), 0);
     }
     {
         // null values with rows > 0
         QCPRowMajorMultiDataSource<double, double> src(
-            std::span<const double>(keys), nullptr, 3, 2, 2);
+            std::span<const double>(keys), nullptr, 3, 2, 2, qcp::unowned);
         QCOMPARE(src.size(), 0);
     }
     {
@@ -547,7 +547,7 @@ void TestMultiDataSource::rowMajorInvalidShapeDegradesToEmpty()
         QTest::ignoreMessage(QtWarningMsg,
             QRegularExpression("QCPRowMajorMultiDataSource: invalid shape"));
         QCPRowMajorMultiDataSource<double, double> src(
-            std::span<const double>(keys), values.data(), 0, 2, 2);
+            std::span<const double>(keys), values.data(), 0, 2, 2, qcp::unowned);
         QCOMPARE(src.size(), 0);
     }
 }
@@ -710,7 +710,7 @@ void TestMultiDataSource::rowMajorExposesTypedRawColumns()
     std::vector<double> keys = {1.0, 2.0, 3.0};
     std::vector<float> values = {10, 20, 30, 40, 50, 60};
     QCPRowMajorMultiDataSource<double, float> src(
-        std::span<const double>(keys), values.data(), 3, 2, 2);
+        std::span<const double>(keys), values.data(), 3, 2, 2, qcp::unowned);
 
     QCOMPARE(src.rawKeyData(), keys.data());
     const QCPRawColumn col = src.rawColumn(1);
@@ -724,7 +724,7 @@ void TestMultiDataSource::soaFloatExposesTypedRawColumn()
     std::vector<double> keys = {1.0, 2.0, 3.0};
     std::vector<float> col0 = {1, 2, 3};
     QCPSoAMultiDataSource<std::span<const double>, std::span<const float>> src(
-        std::span<const double>(keys), {std::span<const float>(col0)});
+        std::span<const double>(keys), {std::span<const float>(col0)}, qcp::unowned);
 
     const QCPRawColumn col = src.rawColumn(0);
     QVERIFY(col.type == QCPRawColumn::Type::Float);
@@ -738,7 +738,7 @@ void TestMultiDataSource::integerColumnHasNoRawColumn()
     std::vector<double> keys = {1.0, 2.0};
     std::vector<int> values = {1, 2, 3, 4};
     QCPRowMajorMultiDataSource<double, int> src(
-        std::span<const double>(keys), values.data(), 2, 2, 2);
+        std::span<const double>(keys), values.data(), 2, 2, 2, qcp::unowned);
     QVERIFY(!src.rawColumn(0));
     QCOMPARE(src.valueAt(1, 1), 4.0);
 }
@@ -762,10 +762,10 @@ void TestMultiDataSource::rowMajorFloatBinsLikeSoaDouble()
         }
     }
     QCPRowMajorMultiDataSource<double, float> fast(
-        std::span<const double>(keys), rowMajor.data(), n, cols, cols);
+        std::span<const double>(keys), rowMajor.data(), n, cols, cols, qcp::unowned);
     std::vector<std::span<const double>> columns(soa.begin(), soa.end());
     QCPSoAMultiDataSource<std::span<const double>, std::span<const double>> reference(
-        std::span<const double>(keys), std::move(columns));
+        std::span<const double>(keys), std::move(columns), qcp::unowned);
 
     const QCPRange range(0, keys.back());
     for (bool parallel : {false, true})
@@ -974,7 +974,7 @@ void TestMultiDataSource::gapsBeforeEqualsTheLineBreaksOfEverySource()
     QCPSoAMultiDataSource<std::vector<double>, std::vector<double>> soa(
         std::vector<double>(keys), std::vector<std::vector<double>>{values});
     QCPRowMajorMultiDataSource<double, double> rowMajor(
-        std::span<const double>(keys), values.data(), 9, 1, 1);
+        std::span<const double>(keys), values.data(), 9, 1, 1, qcp::unowned);
     auto resampled = resampledWithGaps();
     const auto check = [&](QCPMultiDataSource& src, int begin, int end, const char* name) {
         src.setGapThreshold(2);
@@ -1005,7 +1005,7 @@ void TestMultiDataSource::gapsBeforeRowMajor()
     std::vector<double> keys = {0, 1, 2, 3, 10, 11, 12};
     std::vector<double> values = {0, 1, 2, 3, 4, 5, 6};
     QCPRowMajorMultiDataSource<double, double> src(
-        std::span<const double>(keys), values.data(), 7, 1, 1);
+        std::span<const double>(keys), values.data(), 7, 1, 1, qcp::unowned);
     src.setGapThreshold(1.5);
     const auto gaps = src.gapsBefore(0, 7);
     QVERIFY(gaps.hasAnyGap);

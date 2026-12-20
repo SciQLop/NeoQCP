@@ -152,11 +152,12 @@ The containers can be `std::vector`, `QVector`, or any other random-access conta
 
 ### Plot data you keep
 
-`viewData()` does not copy and does not take ownership.
-The graph keeps a pointer to your buffers and reads them at every replot.
-It takes a `std::span<const T>` of keys and a `std::vector` of spans, one per column.
+`viewData()` does not copy.
+The graph reads your buffers at every replot.
+It takes a `std::span<const T>` of keys, a `std::vector` of spans, one per column, and a `qcp::Keeper`.
 
-- Your buffers must stay alive, and keep their size, as long as the graph uses them.
+- Pass the owner as the keeper, or `qcp::unowned` for a buffer that outlives the plot.
+- Your buffers must keep their size as long as the graph uses them.
 - After you write into them, call `dataChanged()`. The graph then redraws from the new values.
 
 ```{literalinclude} snippets/graphs.cpp
@@ -168,10 +169,10 @@ It takes a `std::span<const T>` of keys and a `std::vector` of spans, one per co
 
 ![A signal viewed from a buffer, with a flattened part](images/graphs-view.png)
 
-If you cannot promise the lifetime, build the source yourself and give it a guard.
-The constructor of <a href="api/classQCPSoAMultiDataSource.html">QCPSoAMultiDataSource</a> takes an optional `std::shared_ptr<const void>` as third argument.
-The source holds it as long as it lives, so whatever the guard owns stays alive too.
+The keeper holds your buffers for as long as the graph lives.
 This matters because resampling runs on a worker thread and can still read the data after you replace it.
+When you build a source yourself, <a href="api/classQCPSoAMultiDataSource.html">QCPSoAMultiDataSource</a> takes the same `qcp::Keeper` as its last argument when it views your containers.
+A source whose containers own their storage takes no keeper.
 
 ### Your own data types
 
@@ -195,7 +196,7 @@ Every one of these calls refuses data of unequal lengths: it reports one misuse 
 A view is read where it is and a container passed as a plain variable is read as it is, and either way
 the numbers end up copied once, with no buffer of yours in between; only `viewData` keeps your storage.
 An `Eigen::VectorXd` and a 1D `xt::xtensor` already pass this way.
-A C-order 2D buffer does not even need a type: `viewRowMajorData(keys, values, columns, stride)` views it in place.
+A C-order 2D buffer does not even need a type: `viewRowMajorData(keys, values, columns, stride, keeper)` views it in place.
 
 Two hooks adapt a type that is not a range, or that must not be read as one.
 Both are plain free functions, found by argument-dependent lookup: write them in the namespace of the type you adapt, never as members, so a third-party type can be adapted without touching it.
@@ -325,8 +326,8 @@ A graph with one column has one row, which shows the graph's name.
 ![Three components of a magnetic field](images/graphs-columns.png)
 
 - `setData(keys, columns)` takes the keys and a `std::vector` of value columns, moved in. With `double` keys and `double` columns it sorts them unless `alreadySorted = true`; a length mismatch or a NaN key is a misuse.
-- `viewData(keys, columns)` views a `std::span` of keys and a `std::vector` of spans, one per column.
-- `viewRowMajorData(keys, values, columns, stride)` views a C-order 2D array, like a NumPy array. `stride` counts elements, not bytes.
+- `viewData(keys, columns, keeper)` views a `std::span` of keys and a `std::vector` of spans, one per column. Pass the owner as the keeper, or `qcp::unowned` for a buffer that outlives the plot.
+- `viewRowMajorData(keys, values, columns, stride, keeper)` views a C-order 2D array, like a NumPy array, and takes the same keeper. `stride` counts elements, not bytes.
 - The components exist once the data is set. Name and style them after `setData()`.
 - `setComponentNames()`, `setComponentColors()` and `setComponentPens()` take one entry per component.
 - `component(i)` reads one component. Change one with `setComponentName()`, `setComponentPen()`, `setComponentSelectedPen()`, `setComponentVisible()`, `setComponentInLegend()`, `setComponentLineStyle()` or `setComponentScatterStyle()`.

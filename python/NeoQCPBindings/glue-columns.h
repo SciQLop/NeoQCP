@@ -115,13 +115,13 @@ bool isViewable(std::span<const K> keys)
         && std::ranges::all_of(keys, [](K key) { return std::isfinite(static_cast<double>(key)); });
 }
 
-inline std::shared_ptr<const void> guardOf(const NeoqcpColumn& keys, const std::vector<NeoqcpColumn>& columns)
+inline qcp::Keeper keeperOf(const NeoqcpColumn& keys, const std::vector<NeoqcpColumn>& columns)
 {
     auto guards = std::make_shared<std::vector<std::shared_ptr<const void>>>();
     guards->push_back(keys.guard);
     for (const NeoqcpColumn& column : columns)
         guards->push_back(column.guard);
-    return guards;
+    return qcp::Keeper(std::move(guards));
 }
 
 template <typename K, typename V>
@@ -132,7 +132,7 @@ std::shared_ptr<QCPMultiDataSource> viewSource(const NeoqcpColumn& keys, const s
     for (const NeoqcpColumn& column : columns)
         values.push_back(std::get<std::span<const V>>(column.numbers));
     return std::make_shared<QCPSoAMultiDataSource<std::span<const K>, std::span<const V>>>(
-        std::get<std::span<const K>>(keys.numbers), std::move(values), guardOf(keys, columns));
+        std::get<std::span<const K>>(keys.numbers), std::move(values), keeperOf(keys, columns));
 }
 
 inline std::vector<double> asDoubles(const NeoqcpNumbers& numbers)

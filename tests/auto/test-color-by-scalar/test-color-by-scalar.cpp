@@ -221,7 +221,7 @@ void TestColorByScalar::rowMajorIndexedMatchesSoA()
         interleaved[2 * i + 1] = -values[i];
     }
     QCPRowMajorMultiDataSource<double, double> rowMajor(
-        std::span<const double>(keys), interleaved.data(), n, 2, 2);
+        std::span<const double>(keys), interleaved.data(), n, 2, 2, qcp::unowned);
     std::vector<double> negated(values.size());
     std::transform(values.begin(), values.end(), negated.begin(), [](double v) { return -v; });
     auto soa = makeSource(keys, {values, negated});

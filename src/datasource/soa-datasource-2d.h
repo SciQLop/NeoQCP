@@ -1,6 +1,7 @@
 #pragma once
 #include "datasource-2d.h"
 #include "algorithms-2d.h"
+#include "keeper.h"
 #include <QtGlobal>
 #include <memory>
 #include <ranges>
@@ -14,34 +15,18 @@ public:
     using Y = std::ranges::range_value_t<YC>;
     using Z = std::ranges::range_value_t<ZC>;
 
-    QCPSoADataSource2D(XC x, YC y, ZC z, std::shared_ptr<const void> dataGuard = {})
-        : mX(std::move(x)), mY(std::move(y)), mZ(std::move(z)),
-          mDataGuard(std::move(dataGuard))
+    QCPSoADataSource2D(XC x, YC y, ZC z)
+        requires qcp::OwnStorage<XC, YC, ZC>
+        : mX(std::move(x)), mY(std::move(y)), mZ(std::move(z)), mKeeper(qcp::unowned)
     {
-        const auto nx = std::ranges::size(mX);
-        const auto ny = std::ranges::size(mY);
-        const auto nz = std::ranges::size(mZ);
-        // Shape lies from callers must degrade to an empty source, not become
-        // OOB reads (release) or aborts (debug) — this is a public entry point.
-        const bool valid = nx > 0 && nz > 0 && nz % nx == 0
-            && (ny == nz || ny == nz / nx);
-        if (valid)
-        {
-            mYSize = static_cast<int>(nz / nx);
-            mYIs2D = (ny == nz);
-        }
-        else
-        {
-            if (nx != 0 || ny != 0 || nz != 0)
-                qWarning("QCPSoADataSource2D: inconsistent shapes (nx=%zu, ny=%zu, nz=%zu) — dropping data",
-                         static_cast<std::size_t>(nx), static_cast<std::size_t>(ny),
-                         static_cast<std::size_t>(nz));
-            mX = {};
-            mY = {};
-            mZ = {};
-            mYSize = 0;
-            mYIs2D = false;
-        }
+        dropInconsistentShapes();
+    }
+
+    QCPSoADataSource2D(XC x, YC y, ZC z, qcp::Keeper keeper)
+        requires (!qcp::OwnStorage<XC, YC, ZC>)
+        : mX(std::move(x)), mY(std::move(y)), mZ(std::move(z)), mKeeper(std::move(keeper))
+    {
+        dropInconsistentShapes();
     }
 
     [[nodiscard]] const XC& x() const { return mX; }
@@ -115,10 +100,38 @@ public:
     }
 
 private:
+    void dropInconsistentShapes()
+    {
+        const auto nx = std::ranges::size(mX);
+        const auto ny = std::ranges::size(mY);
+        const auto nz = std::ranges::size(mZ);
+        // Shape lies from callers must degrade to an empty source, not become
+        // OOB reads (release) or aborts (debug) — this is a public entry point.
+        const bool valid = nx > 0 && nz > 0 && nz % nx == 0
+            && (ny == nz || ny == nz / nx);
+        if (valid)
+        {
+            mYSize = static_cast<int>(nz / nx);
+            mYIs2D = (ny == nz);
+        }
+        else
+        {
+            if (nx != 0 || ny != 0 || nz != 0)
+                qWarning("QCPSoADataSource2D: inconsistent shapes (nx=%zu, ny=%zu, nz=%zu) — dropping data",
+                         static_cast<std::size_t>(nx), static_cast<std::size_t>(ny),
+                         static_cast<std::size_t>(nz));
+            mX = {};
+            mY = {};
+            mZ = {};
+            mYSize = 0;
+            mYIs2D = false;
+        }
+    }
+
     XC mX;
     YC mY;
     ZC mZ;
     int mYSize;
     bool mYIs2D;
-    std::shared_ptr<const void> mDataGuard;
+    qcp::Keeper mKeeper;
 };

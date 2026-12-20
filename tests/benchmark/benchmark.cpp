@@ -302,7 +302,8 @@ QCPColorMapData* benchmarkResample(int nx, int ys)
         z[i] = static_cast<ZT>(i % 997);
 
     QCPSoADataSource2D<std::span<const double>, std::span<const double>, std::span<const ZT>> src {
-        std::span<const double>(x), std::span<const double>(y), std::span<const ZT>(z)
+        std::span<const double>(x), std::span<const double>(y), std::span<const ZT>(z),
+        qcp::unowned
     };
 
     return qcp::algo2d::resample(src, 0, nx, QCPRange(0, nx - 1), QCPRange(0, ys - 1), 1500, 800,
@@ -364,7 +365,8 @@ void Benchmark::QCPColorMap2_ResampleWideSerial()
     for (std::size_t i = 0; i < z.size(); ++i)
         z[i] = static_cast<double>(i % 997);
     QCPSoADataSource2D<std::span<const double>, std::span<const double>, std::span<const double>>
-        src { std::span<const double>(x), std::span<const double>(y), std::span<const double>(z) };
+        src { std::span<const double>(x), std::span<const double>(y), std::span<const double>(z),
+              qcp::unowned };
 
     QBENCHMARK
     {
@@ -385,7 +387,8 @@ void Benchmark::QCPColorMap2_ResampleWideParallel()
     for (std::size_t i = 0; i < z.size(); ++i)
         z[i] = static_cast<double>(i % 997);
     QCPSoADataSource2D<std::span<const double>, std::span<const double>, std::span<const double>>
-        src { std::span<const double>(x), std::span<const double>(y), std::span<const double>(z) };
+        src { std::span<const double>(x), std::span<const double>(y), std::span<const double>(z),
+              qcp::unowned };
 
     QBENCHMARK
     {
@@ -435,7 +438,8 @@ void Benchmark::QCPColorMap2_ResamplePanSequence()
         z[i] = static_cast<double>(i % 997);
 
     QCPSoADataSource2D<std::span<const double>, std::span<const double>, std::span<const double>>
-        src { std::span<const double>(x), std::span<const double>(y), std::span<const double>(z) };
+        src { std::span<const double>(x), std::span<const double>(y), std::span<const double>(z),
+              qcp::unowned };
 
     QBENCHMARK
     {
@@ -467,7 +471,8 @@ void Benchmark::QCPColorMap2_ResamplePanSequenceSmall()
         z[i] = static_cast<double>(i % 997);
 
     QCPSoADataSource2D<std::span<const double>, std::span<const double>, std::span<const double>>
-        src { std::span<const double>(x), std::span<const double>(y), std::span<const double>(z) };
+        src { std::span<const double>(x), std::span<const double>(y), std::span<const double>(z),
+              qcp::unowned };
 
     QBENCHMARK
     {

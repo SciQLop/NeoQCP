@@ -121,7 +121,7 @@ static void scenarioL1Resampling(int iters)
 
     auto src = std::make_shared<QCPSoAMultiDataSource<
         std::span<const double>, std::span<const double>>>(
-        std::span<const double>(data.keys), std::move(spans));
+        std::span<const double>(data.keys), std::move(spans), qcp::unowned);
 
     QCPRange fullRange(data.keys.front(), data.keys.back());
     int numBins = qcp::algo::kLevel1TargetBins;
@@ -152,7 +152,7 @@ static void scenarioL2Resampling(int iters)
 
     auto src = std::make_shared<QCPSoAMultiDataSource<
         std::span<const double>, std::span<const double>>>(
-        std::span<const double>(data.keys), std::move(spans));
+        std::span<const double>(data.keys), std::move(spans), qcp::unowned);
 
     // Build L1 cache first
     QCPRange fullRange(data.keys.front(), data.keys.back());
@@ -196,7 +196,7 @@ static void scenarioAdaptive(int iters)
 
     auto src = std::make_shared<QCPSoAMultiDataSource<
         std::span<const double>, std::span<const double>>>(
-        std::span<const double>(data.keys), std::move(spans));
+        std::span<const double>(data.keys), std::move(spans), qcp::unowned);
 
     QCustomPlot plot;
     plot.resize(1920, 1080);
@@ -243,7 +243,7 @@ static void scenarioDataSetup(int iters)
 
         auto src = std::make_shared<QCPSoAMultiDataSource<
             std::span<const double>, std::span<const double>>>(
-            std::span<const double>(data.keys), std::move(spans));
+            std::span<const double>(data.keys), std::move(spans), qcp::unowned);
         if (!src) abort();
     }
     double ms = timer.nsecsElapsed() / 1e6;
