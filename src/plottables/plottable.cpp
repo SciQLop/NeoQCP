@@ -440,7 +440,23 @@ bool QCPSelectionDecorator::registerWithPlottable(QCPPlottable* plottable)
   signals.
 */
 
+/*! \fn void QCPPlottable::dataCommitted()
+
+  This signal is emitted when new data has reached the plottable's model: once per installed data
+  source, and once for a deferred swap when it commits. The new data is drawn at the next repaint;
+  \ref QCustomPlot::afterReplot says when the screen has caught up.
+
+  The getters read the displayed data. While a deferred swap is pending, \ref
+  QCPGraph::hasPendingData tells you it is staged and \ref QCPGraph::editedDataSource names the
+  staged source. A viewport pan or zoom does not emit this signal.
+*/
+
 /* end of documentation of signals */
+
+void QCPPlottable::emitDataCommitted()
+{
+    qcpEmit(this, mParentPlot, &QCPPlottable::dataCommitted);
+}
 
 /*!
   Constructs an abstract plottable with no axes and no area: a plottable is built from its own

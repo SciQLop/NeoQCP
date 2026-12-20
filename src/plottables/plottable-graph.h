@@ -86,7 +86,6 @@ public:
     [[nodiscard]] QCPMultiDataSourceOps<const QCPMultiDataSource> drawnDataSource() const;
     //! The source an edit applies to: the staged one while a deferred swap waits, else the displayed one.
     [[nodiscard]] QCPMultiDataSourceOps<const QCPMultiDataSource> editedDataSource() const;
-    virtual void dataChanged();
     //! A content change: drops a fill whose partner lost its component, then marks the layer.
     void update() override;
 
@@ -458,6 +457,7 @@ protected:
     [[nodiscard]] bool editOwnedSource(const std::function<bool(QCPGrowableMultiDataSource&)>& edit);
     //! removeDataBefore/After/removeData: addData()'s ownership rules, then the edit.
     void removeOwnedRows(const std::function<bool(QCPGrowableMultiDataSource&)>& remove);
+    virtual void dataChanged();
     void applySourceNow(std::shared_ptr<QCPMultiDataSource> source);
     void stagePendingSource(std::shared_ptr<QCPMultiDataSource> source);
     void markPendingReady();

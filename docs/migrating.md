@@ -287,6 +287,7 @@ Behaviour that changed:
 - **Fills between lines.** A fill between two lines or two components is a plottable of its own, made by `axisRect()->fillBetween()`. It stays when a line is deleted, drawing nothing until `setLines()` names live lines again. A fill is not tinted by its line's selection: 2.x drew the selected part of a channel fill with the owner's selection brush, and a `QCPFillBetween` keeps its own brush over the whole band.
 - **Removing points.** `removeData(from, to)` removes nothing when `from >= to`, as 2.x.
 - **Equal values.** `setPen()` with the pen the graph already has does not repaint.
+- **Data changes.** `dataChanged()` is no longer public on `QCPGraph`, `QCPWaterfallGraph`, `QCPColorMap2` and `QCPHistogram2D`. A viewed buffer stays still while it is shown: fill a second buffer and call `viewData()` on it. The new `dataCommitted()` signal announces new data reaching the model; `afterReplot()` says when the screen has drawn it.
 - **New virtual.** `QCPPlottable::assignSelection(const QCPDataSelection&)` is a new protected virtual, called when the selection is set. A plottable of your own that has a method of that name must rename it.
 
 ## Non-owning data takes a keeper

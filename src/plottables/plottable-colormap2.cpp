@@ -54,10 +54,16 @@ QCPColorMap2::QCPColorMap2()
     installResampleTransform();
 
     connect(&mPipeline, &QCPColormapPipeline::finished,
-            this, [this](uint64_t) {
+            this, [this](uint64_t generation) {
                 mContours.dataChanged();
                 mRenderer.invalidateMapImage();
                 update(); // marking schedules the repaint
+                if (generation >= mDataGeneration && !mDataAnnounced)
+                {
+                    mDataAnnounced = true;
+                    const QCPEmissionScope scope;
+                    emitDataCommitted();
+                }
             });
     connect(&mPipeline, &QCPColormapPipeline::busyChanged,
             this, [this](bool) { updateEffectiveBusy(); });
@@ -237,13 +243,23 @@ void QCPColorMap2::setDataSource(std::shared_ptr<QCPDataSource2D> source)
     // The pipeline's busyChanged slot may delete this colour map.
     const QPointer<QCPColorMap2> alive(this);
     onViewportChanged();
-    if (alive)
-        mPipeline.setSource(mDataSource);
+    if (!alive)
+        return;
+    mPipeline.setSource(mDataSource);
+    if (!alive)
+        return;
+    mDataGeneration = mPipeline.currentGeneration();
+    mDataAnnounced = false;
 }
 
 void QCPColorMap2::dataChanged()
 {
+    const QPointer<QCPColorMap2> alive(this);
     mPipeline.onDataChanged();
+    if (!alive)
+        return;
+    mDataGeneration = mPipeline.currentGeneration();
+    mDataAnnounced = false;
 }
 
 QCPRange QCPColorMap2::colorDataBounds(bool& found) const

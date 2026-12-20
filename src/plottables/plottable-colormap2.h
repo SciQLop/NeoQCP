@@ -53,7 +53,6 @@ public:
     void setDataSource(std::unique_ptr<QCPDataSource2D> source);
     void setDataSource(std::shared_ptr<QCPDataSource2D> source);
     [[nodiscard]] QCPDataSource2DOps dataSource() const;
-    void dataChanged();
 
     // Owning setData
     template <IndexableNumericRange XC, IndexableNumericRange YC, IndexableNumericRange ZC>
@@ -155,6 +154,7 @@ signals:
     void contourLabelEnabledChanged(bool contourLabelEnabled);
 
 protected:
+    void dataChanged();
     void draw(QCPDrawContext& context) const override;
     //! No colour of its own to take from the cycle: it draws its own palette or its own black.
     [[nodiscard]] int cycleSlots() const override { return 0; }
@@ -185,6 +185,8 @@ private:
     // so background jobs never reference this object's memory.
     double mGapThreshold = 1.5;
     QCPColormapPipeline mPipeline;
+    uint64_t mDataGeneration = 0;
+    bool mDataAnnounced = false;
     QCPColormapRenderer mRenderer;
 
     QCPContourOverlay mContours;

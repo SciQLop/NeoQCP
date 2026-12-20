@@ -644,6 +644,7 @@ void QCPGraph::setDeferredDataSwap(bool enabled)
 
 void QCPGraph::applySourceNow(std::shared_ptr<QCPMultiDataSource> source)
 {
+    const QPointer<QCPGraph> alive(this);
     mPendingSource.reset();
     mPendingL1.reset();
     mPendingColorValues.reset();
@@ -668,12 +669,14 @@ void QCPGraph::applySourceNow(std::shared_ptr<QCPMultiDataSource> source)
         mAcceptedGeneration = mPipeline.currentGeneration();
         update();
         updateEffectiveBusy();
+        if (!alive)
+            return;
+        emitDataCommitted();
         return;
     }
     mPipelineBypassed = false;
     bakeL1Transform(*mDataSource);
     // The pipeline's busyChanged slot may delete this graph.
-    const QPointer<QCPGraph> alive(this);
     mPipeline.setSource(mDataSource);
     if (!alive)
         return;
@@ -685,6 +688,9 @@ void QCPGraph::applySourceNow(std::shared_ptr<QCPMultiDataSource> source)
     if (!mPipeline.hasTransform())
         update();
     updateEffectiveBusy();
+    if (!alive)
+        return;
+    emitDataCommitted();
 }
 
 void QCPGraph::stagePendingSource(std::shared_ptr<QCPMultiDataSource> source)
@@ -734,6 +740,7 @@ bool QCPGraph::commitPendingData()
         return false;
     // A busyChanged or colorScaleChanged slot may delete this graph mid-commit.
     const QCPEmissionScope scope;
+    const QPointer<QCPGraph> alive(this);
     mDataSource = std::move(mPendingSource);
     mDataSource->setGapThreshold(mGapThreshold);
     mL1Cache = std::move(mPendingL1);
@@ -750,7 +757,6 @@ bool QCPGraph::commitPendingData()
         if (!wasColoured)
         {
             // The pipeline's busyChanged slot may delete this graph.
-            const QPointer<QCPGraph> alive(this);
             startColouring();
             if (!alive)
                 return true;
@@ -773,7 +779,6 @@ bool QCPGraph::commitPendingData()
         // cartesian source, start one; otherwise the frame has no L1 to draw until something
         // else invalidates the pipeline.
         bakeL1Transform(*mDataSource);
-        const QPointer<QCPGraph> alive(this);
         mPipeline.setSource(mDataSource);
         if (!alive)
             return true;
@@ -785,6 +790,9 @@ bool QCPGraph::commitPendingData()
         mAcceptedGeneration = mPendingGeneration;
     }
     updateEffectiveBusy();
+    if (!alive)
+        return true;
+    emitDataCommitted();
     return true;
 }
 
@@ -822,14 +830,6 @@ void QCPGraph::dataChanged()
 {
     // The colour size rule may drop the scale and signal: deliver once this graph is done.
     const QCPEmissionScope scope;
-    // A mutated displayed source supersedes whatever replacement was staged:
-    // stage it like any other new data so the on-screen geometry stays put.
-    if (mPendingSource)
-    {
-        stagePendingSource(mDataSource);
-        return;
-    }
-
     linesChanged();
     if (mDataSource)
     {
@@ -857,6 +857,7 @@ void QCPGraph::dataChanged()
     // no-bump hazard as applySourceNow()/stagePendingSource().
     mAcceptedGeneration = mPipeline.hasTransform() ? mPipeline.currentGeneration()
                                                     : mPipeline.currentGeneration() + 1;
+    emitDataCommitted();
 }
 
 void QCPGraph::onL1Ready(uint64_t generation)

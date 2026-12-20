@@ -164,22 +164,26 @@ DOC_SNIPPET(graphs_view, 600, 360)
     // [graphs_view]
     // The graph reads these buffers at every replot: they must outlive it.
     static std::vector<double> time(1000);
-    static std::vector<double> level(1000);
+    static std::vector<double> levelA(1000);
+    static std::vector<double> levelB(1000);
     for (int i = 0; i < 1000; ++i)
     {
         time[i] = i * 0.01;
-        level[i] = std::tanh(std::sin(time[i]) * 3);
+        levelA[i] = levelB[i] = std::tanh(std::sin(time[i]) * 3);
     }
     auto graph = customPlot->add<QCPGraph>();
     graph->viewData(std::span<const double>(time),
-                    std::vector<std::span<const double>> { std::span<const double>(level) },
+                    std::vector<std::span<const double>> { std::span<const double>(levelA) },
                     qcp::unowned);
     graph->setPen(QPen(QColor(44, 160, 44), 2));
 
-    // Later, after writing into the buffers in place:
+    // Later: fill the second buffer, then view it. The old buffer stays untouched while the graph
+    // reads it.
     for (int i = 600; i < 700; ++i)
-        level[i] = 0;
-    graph->dataChanged();
+        levelB[i] = 0;
+    graph->viewData(std::span<const double>(time),
+                    std::vector<std::span<const double>> { std::span<const double>(levelB) },
+                    qcp::unowned);
 
     // [/graphs_view]
 }

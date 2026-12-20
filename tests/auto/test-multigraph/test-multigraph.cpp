@@ -646,7 +646,14 @@ void TestMultiGraph::aBusyAppendGoesThroughTheDeferredSwap()
 
     mPlot->setDataSwapDebounceMs(10'000);
     mg->setDeferredDataSwap(true);
-    mg->dataChanged(); // a job over the displayed rows is now in flight
+    std::vector<double> keys2(n), values2(n);
+    for (int i = 0; i < n; ++i)
+    {
+        keys2[std::size_t(i)] = i;
+        values2[std::size_t(i)] = qSin(i * 0.001);
+    }
+    // A new source stages a job while the old rows stay displayed.
+    mg->setData(std::move(keys2), std::vector<std::vector<double>>{std::move(values2)});
     QVERIFY(mg->pipeline().isBusy());
 
     mg->addData(QVector<double>{double(n)}, QVector<double>{1.0});
@@ -796,7 +803,14 @@ void TestMultiGraph::aBusyRemoveGoesThroughTheDeferredSwap()
 
     mPlot->setDataSwapDebounceMs(10'000);
     mg->setDeferredDataSwap(true);
-    mg->dataChanged(); // a job over the displayed rows is now in flight
+    std::vector<double> keys2(n), values2(n);
+    for (int i = 0; i < n; ++i)
+    {
+        keys2[std::size_t(i)] = i;
+        values2[std::size_t(i)] = qSin(i * 0.001);
+    }
+    // A new source stages a job while the old rows stay displayed.
+    mg->setData(std::move(keys2), std::vector<std::vector<double>>{std::move(values2)});
     QVERIFY(mg->pipeline().isBusy());
     const auto* displayed = mg->dataSource().get();
 

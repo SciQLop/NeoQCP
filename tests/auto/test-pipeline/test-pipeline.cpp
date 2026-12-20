@@ -2008,6 +2008,37 @@ void TestPipeline::histogram2dSaysReady()
     QCOMPARE(ready.count(), 1); // one binning, one signal
 }
 
+void TestPipeline::dataCommittedNotForAPan()
+{
+    mPlot->xAxis->setRange(0, 2);
+    mPlot->yAxis->setRange(0, 1);
+    auto* cm = mPlot->add<QCPColorMap2>().get();
+    QSignalSpy committedCm(cm, &QCPPlottable::dataCommitted);
+    cm->setData(std::vector<double>{0, 1, 2}, std::vector<double>{0, 1},
+                std::vector<double>{1, 2, 3, 4, 5, 6});
+    QTRY_COMPARE_WITH_TIMEOUT(committedCm.count(), 1, 2000);
+
+    QSignalSpy finishedCm(&cm->pipeline(), &QCPColormapPipeline::finished);
+    mPlot->xAxis->setRange(0, 1);
+    QTRY_VERIFY_WITH_TIMEOUT(finishedCm.count() >= 1, 2000);
+    QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
+    QCOMPARE(committedCm.count(), 1);
+    mPlot->removePlottable(QCPHandle<QCPPlottable>(cm));
+
+    auto* hist = mPlot->add<QCPHistogram2D>().get();
+    hist->setBins(4, 4);
+    QSignalSpy committedHist(hist, &QCPPlottable::dataCommitted);
+    std::vector<double> keys = {0.5, 1.5, 2.5, 3.5};
+    std::vector<double> vals = {0.5, 1.5, 2.5, 3.5};
+    hist->setData(std::move(keys), std::move(vals));
+    QTRY_COMPARE_WITH_TIMEOUT(committedHist.count(), 1, 2000);
+
+    mPlot->xAxis->setRange(1, 3);
+    QTRY_VERIFY_WITH_TIMEOUT(!hist->pipeline().isBusy(), 2000);
+    QTest::qWait(100);
+    QCOMPARE(committedHist.count(), 1);
+}
+
 void TestPipeline::histogram2dBinsFollowALogKeyAxis()
 {
     auto* hist = mPlot->add<QCPHistogram2D>().get();
@@ -3046,8 +3077,8 @@ void TestPipeline::multiGraphDataChangedInvalidatesL1()
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(mg->mL1Cache);
 
-    // dataChanged should invalidate L1 and trigger rebuild
-    mg->dataChanged();
+    // A new source should invalidate L1 and trigger a rebuild
+    mg->setDataSource(std::make_shared<SyntheticLargeMultiSource>(N, 2));
     QVERIFY(!mg->mL1Cache);
 
     {
@@ -3088,7 +3119,7 @@ void TestPipeline::multiGraphDataChangedRejectsAStaleL1()
     mPlot->xAxis->setRange(0, N - 1);
     mPlot->yAxis->setRange(-1, 1);
     mg->setDataSource(std::make_shared<SyntheticLargeMultiSource>(N, 2));
-    mg->dataChanged();
+    mg->setDataSource(std::make_shared<SyntheticLargeMultiSource>(N, 2));
     QVERIFY(!keepsTheFirstL1ToLand(mg, [mg] { return bool(mg->mL1Cache); }));
 }
 
@@ -3729,8 +3760,8 @@ void TestPipeline::lineCacheCoversADecadeEachSideOnLogKeys()
     QCOMPARE(lin.upper, 19.0);
 }
 
-// Below the resampling threshold dataChanged replots at once, so beforeReplot slots run inside
-// it; one deleting the graph must end dataChanged.
+// Below the resampling threshold a data change replots at once, so beforeReplot slots run inside
+// it; one deleting the graph must end the data change.
 void TestPipeline::multiGraphDataChangedReplotSlotDeletingTheGraphIsSafe()
 {
     auto* g = mPlot->add<QCPGraph>().get();
@@ -3738,7 +3769,7 @@ void TestPipeline::multiGraphDataChangedReplotSlotDeletingTheGraphIsSafe()
     QVERIFY(!g->pipeline().hasTransform());
     connect(mPlot, &QCustomPlot::beforeReplot, mPlot,
             [this, g] { mPlot->removePlottable(QCPHandle<QCPPlottable>(g)); }, Qt::SingleShotConnection);
-    g->dataChanged();
+    g->addData(3.0, 3.0);
     QCOMPARE(mPlot->plottableCount(), 0);
 }
 

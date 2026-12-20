@@ -82,7 +82,6 @@ public:
     void setDataSource(std::shared_ptr<QCPDataSource> source);
     void setDataSource(std::unique_ptr<QCPDataSource> source);
     [[nodiscard]] QCPDataSourceOps dataSource() const;
-    void dataChanged();
 
     // Binning. Bins follow the axis scales: a logarithmic axis bins in log10 (dropping
     // non-positive samples), so the grid re-distributes when an axis scale is toggled.
@@ -157,6 +156,7 @@ signals:
     void contourLabelEnabledChanged(bool contourLabelEnabled);
 
 protected:
+    void dataChanged();
     void draw(QCPDrawContext& context) const override;
     //! No colour of its own to take from the cycle: it draws its own palette or its own black.
     [[nodiscard]] int cycleSlots() const override { return 0; }
@@ -192,6 +192,8 @@ private:
     QCP::HistogramNormalization mNormalization = QCP::HistogramNormalization::Count;
     bool mColumnNormalized = false;
     QCPHistogramPipeline mPipeline;
+    uint64_t mDataGeneration = 0;
+    bool mDataAnnounced = false;
     QCPColormapRenderer mRenderer;
     QCPContourOverlay mContours;
     //! The binned counts as shown, after the normalization, with the colour bounds of the

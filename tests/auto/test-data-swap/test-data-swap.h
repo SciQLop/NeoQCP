@@ -20,12 +20,15 @@ private slots:
     void rescaleAxesSeesNewDataAtOnce();
     void deferredSwapKeepsTheOldDataUntilCommit();
     void turningTheDeferredSwapOffAppliesThePendingData();
+    void viewDataTwiceWhilePendingShowsTheLatest();
+    void dataCommittedOncePerInstall();
+    void dataCommittedAtTheSwap();
+    void gettersReadTheDisplayedData();
 
     void multiGraphKeepsTranslationWhileDataPending();
     void multiGraphCommitsAfterWindow();
     void multiGraphFirstDataCommitsImmediately();
     void multiGraphLatestPendingWins();
-    void multiGraphDataChangedWhilePendingKeepsDisplayedGeometry();
     void multiGraphPendingWiderSourceDrawsSafely();
     void multiGraphSmallPendingIgnoresLateLargeJob();
     void multiGraphLateLargeJobDoesNotContaminateCommittedSmallSource();

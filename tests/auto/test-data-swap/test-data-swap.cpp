@@ -7,6 +7,11 @@
 #include <span>
 #include <vector>
 
+template <typename T>
+concept ExposesDataChanged = requires(T& graph) { graph.dataChanged(); };
+static_assert(!ExposesDataChanged<QCPGraph>,
+              "dataChanged() is internal: new data enters through the public setters");
+
 namespace {
 std::vector<double> ramp(int n, double x0 = 0.0)
 {
@@ -251,6 +256,87 @@ void TestDataSwap::turningTheDeferredSwapOffAppliesThePendingData()
     QCOMPARE(mg->dataSource()->keyAt(0), 1000.0);
 }
 
+void TestDataSwap::viewDataTwiceWhilePendingShowsTheLatest()
+{
+    auto* mg = mPlot->add<QCPGraph>().get();
+    mg->setDeferredDataSwap(true);
+    mg->setData(ramp(200), sines(200, 1));
+    mPlot->xAxis->setRange(0, 200);
+    mPlot->yAxis->setRange(-1.5, 1.5);
+    mPlot->replot();
+    QVERIFY(mg->hasRenderedRange());
+
+    mPlot->setDataSwapDebounceMs(60'000);
+    const std::vector<double> keysA = ramp(20, 1000.0);
+    const std::vector<double> keysB = ramp(20, 2000.0);
+    const std::vector<double> valuesA(20, 1.0);
+    const std::vector<double> valuesB(20, 2.0);
+    mg->viewData(std::span<const double>(keysA),
+                 std::vector<std::span<const double>>{std::span<const double>(valuesA)},
+                 qcp::unowned);
+    QVERIFY(mg->hasPendingData());
+    mg->viewData(std::span<const double>(keysB),
+                 std::vector<std::span<const double>>{std::span<const double>(valuesB)},
+                 qcp::unowned);
+    QVERIFY(mg->hasPendingData());
+
+    QVERIFY(mg->commitPendingData());
+    QVERIFY(!mg->hasPendingData());
+    QCOMPARE(mg->dataSource()->keyAt(0), 2000.0);
+}
+
+void TestDataSwap::dataCommittedOncePerInstall()
+{
+    auto* mg = mPlot->add<QCPGraph>().get();
+    QSignalSpy committed(mg, &QCPPlottable::dataCommitted);
+    mg->setData(ramp(10), sines(10, 1));
+    QCOMPARE(committed.count(), 1);
+    mg->addData(10.0, 0.5);
+    QCOMPARE(committed.count(), 2);
+}
+
+void TestDataSwap::dataCommittedAtTheSwap()
+{
+    auto* mg = mPlot->add<QCPGraph>().get();
+    mg->setDeferredDataSwap(true);
+    mg->setData(ramp(200), sines(200, 1));
+    mPlot->xAxis->setRange(0, 200);
+    mPlot->yAxis->setRange(-1.5, 1.5);
+    mPlot->replot();
+    QVERIFY(mg->hasRenderedRange());
+
+    QSignalSpy committed(mg, &QCPPlottable::dataCommitted);
+    mPlot->setDataSwapDebounceMs(60'000);
+    mg->setData(ramp(100, 1000.0), sines(100, 1));
+    QVERIFY(mg->hasPendingData());
+    QCOMPARE(committed.count(), 0);
+    QVERIFY(mg->commitPendingData());
+    QCOMPARE(committed.count(), 1);
+}
+
+void TestDataSwap::gettersReadTheDisplayedData()
+{
+    auto* mg = mPlot->add<QCPGraph>().get();
+    mg->setDeferredDataSwap(true);
+    mg->setData(ramp(10), sines(10, 1));
+    mPlot->xAxis->setRange(0, 10);
+    mPlot->yAxis->setRange(-1.5, 1.5);
+    mPlot->replot();
+    QVERIFY(mg->hasRenderedRange());
+
+    mPlot->setDataSwapDebounceMs(60'000);
+    mg->setData(ramp(20, 1000.0), sines(20, 1));
+    QVERIFY(mg->hasPendingData());
+    QCOMPARE(mg->dataCount(), 10);
+    QCOMPARE(mg->dataSource()->size(), 10);
+    QCOMPARE(mg->editedDataSource()->size(), 20);
+
+    QVERIFY(mg->commitPendingData());
+    QVERIFY(!mg->hasPendingData());
+    QCOMPARE(mg->dataCount(), 20);
+    QCOMPARE(mg->dataSource()->size(), 20);
+}
+
 void TestDataSwap::multiGraphKeepsTranslationWhileDataPending()
 {
     // Large data so the L1 cache is built asynchronously.
@@ -337,45 +423,6 @@ void TestDataSwap::multiGraphLatestPendingWins()
     QTRY_VERIFY_WITH_TIMEOUT(!mg->hasPendingData(), 5000);
     QCOMPARE(mg->dataSource()->keyAt(0), 2000.0);
     QCOMPARE(mg->dataSource()->columnCount(), 3);
-}
-
-void TestDataSwap::multiGraphDataChangedWhilePendingKeepsDisplayedGeometry()
-{
-    // A dataChanged() on the displayed source while an unrelated replacement
-    // is staged must re-stage the displayed source itself (superseding the
-    // stale pending one), not touch the displayed caches directly — the
-    // on-screen geometry (and GPU translation) must stay put throughout.
-    constexpr int n = 120'000;
-    auto* mg = mPlot->add<QCPGraph>().get();
-    mg->setDeferredDataSwap(true);
-    mg->setData(ramp(n), sines(n, 2));
-    mPlot->xAxis->setRange(0, n);
-    mPlot->yAxis->setRange(-1.5, 1.5);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 5000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(mg->hasRenderedRange());
-
-    auto* displayedSource = mg->dataSource().get();
-
-    mPlot->setDataSwapDebounceMs(200);
-    mg->setData(ramp(n, 1000.0), sines(n, 2));
-    QVERIFY(mg->hasPendingData());
-
-    mg->dataChanged();
-    QVERIFY(mg->hasPendingData());
-
-    // Displayed geometry untouched: a small pan still translates.
-    mPlot->xAxis->setRange(50, n + 50);
-    QVERIFY(!mg->stallPixelOffset().isNull());
-    QVERIFY(mPlot->layer("main")->canSkipRepaintForTranslation());
-
-    QTRY_VERIFY_WITH_TIMEOUT(!mg->hasPendingData(), 5000);
-    // The displayed source won — the unrelated staged replacement lost out.
-    QCOMPARE(mg->dataSource(), displayedSource);
-
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(mg->hasRenderedRange());
 }
 
 void TestDataSwap::multiGraphPendingWiderSourceDrawsSafely()

@@ -361,8 +361,12 @@ signals:
     void selectionDecoratorChanged(QCPSelectionDecorator* selectionDecorator);
     void systemChanged(QCPCoordinateSystem* system);
     void wantsLegendChanged(bool wantsLegend);
+    //! New data reached the model: one per source install or deferred swap.
+    void dataCommitted();
 
 protected:
+    //! Sends dataCommitted() through the plot's emission scope.
+    void emitDataCommitted();
     //! The frame the handle setter hands over: the system this plottable joins, or null to detach.
     void setSystemRaw(QCPCoordinateSystem* system);
     //! What a family does with the frame, once the base class answered for both ends going away.

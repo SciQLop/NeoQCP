@@ -147,14 +147,9 @@ void TestWaterfall::invalidateNormalization()
 
 void TestWaterfall::dataChangedWhileRenderedKeepsRebuiltAdapter()
 {
-    // Regression: QCPWaterfallGraph::dataChanged() used to call
-    // QCPGraph::dataChanged() right after rebuildAdapter(). Once the graph
-    // has rendered once, rebuildAdapter() stages the fresh adapter as pending (the
-    // deferred swap is on here);
-    // QCPGraph::dataChanged() then saw mPendingSource set and re-staged the
-    // OLD displayed adapter over it (its "a mutation superseded the pending
-    // replacement" branch), so the eventual commit showed the stale
-    // normalization factor instead of the one just rebuilt.
+    // Regression: rebuilding the adapter for a refreshed viewed source must
+    // stage the fresh adapter as pending when the graph has rendered once and
+    // the deferred swap is on (the old path re-staged the displayed adapter).
     auto* wf = mPlot->add<QCPWaterfallGraph>().get();
     wf->setOffsetMode(QCPWaterfallGraph::omCustom);
     wf->setOffsets({0.0});
@@ -179,7 +174,9 @@ void TestWaterfall::dataChangedWhileRenderedKeepsRebuiltAdapter()
 
     (*vals0)[0] = 10.0; // new max: norm factor should become 0.1
 
-    wf->dataChanged();
+    wf->viewData(std::span<const double>(*keys),
+                 std::vector<std::span<const double>>{std::span<const double>(*vals0)},
+                 qcp::keep(keys, vals0));
     QTRY_VERIFY_WITH_TIMEOUT(!wf->hasPendingData(), 5000);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 

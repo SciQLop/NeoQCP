@@ -1,6 +1,7 @@
 #include "plottable-histogram2d.h"
 #include "plottable-colormap.h" // for QCPColorMapData
 #include <core.h>
+#include <QPointer>
 #include <misuse.h>
 #include <limits>
 #include <painting/draw-context.h>
@@ -55,11 +56,16 @@ QCPHistogram2D::QCPHistogram2D()
     installTransform();
 
     connect(&mPipeline, &QCPHistogramPipeline::finished,
-            this, [this](uint64_t) {
+            this, [this](uint64_t generation) {
                 invalidateShown();
                 update(); // marking schedules the repaint
                 const QCPEmissionScope scope;
                 qcpEmit(this, mParentPlot, &QCPHistogram2D::histogramReady);
+                if (generation >= mDataGeneration && !mDataAnnounced)
+                {
+                    mDataAnnounced = true;
+                    emitDataCommitted();
+                }
             });
     connect(&mPipeline, &QCPHistogramPipeline::busyChanged,
             this, [this](bool) { updateEffectiveBusy(); });
@@ -125,7 +131,12 @@ void QCPHistogram2D::setDataSource(std::shared_ptr<QCPDataSource> source)
     update();
     mDataSource = std::move(source);
     invalidateBoundsCache();
+    const QPointer<QCPHistogram2D> alive(this);
     mPipeline.setSource(mDataSource);
+    if (!alive)
+        return;
+    mDataGeneration = mPipeline.currentGeneration();
+    mDataAnnounced = false;
 }
 
 void QCPHistogram2D::setDataSource(std::unique_ptr<QCPDataSource> source)
@@ -136,7 +147,12 @@ void QCPHistogram2D::setDataSource(std::unique_ptr<QCPDataSource> source)
 void QCPHistogram2D::dataChanged()
 {
     invalidateBoundsCache();
+    const QPointer<QCPHistogram2D> alive(this);
     mPipeline.onDataChanged();
+    if (!alive)
+        return;
+    mDataGeneration = mPipeline.currentGeneration();
+    mDataAnnounced = false;
 }
 
 void QCPHistogram2D::invalidateBoundsCache() const

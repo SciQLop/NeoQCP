@@ -153,6 +153,7 @@ private slots:
     void histogram2dBinsFollowALogKeyAxis();
     void histogram2dBinCountsDefaultAndSettable();
     void histogram2dSaysReady();
+    void dataCommittedNotForAPan();
     void bothHistogramsShareTheNormalization();
     void histogram2dAxisScaleTogglesRebinning();
     void histogram2dLogValueAxisFromTheStartIsNotStale();

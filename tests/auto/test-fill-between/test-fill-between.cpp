@@ -224,8 +224,8 @@ void TestFillBetween::aFillWhoseLineIsDeletedDrawsNothing()
     const QCPHandle<QCPFillBetween> fill = mPlot->axisRect()->fillBetween(
         QCPHandle<QCPGraph>(mFirst), QCPHandle<QCPGraph>(mSecond), greenAbove());
     QVERIFY(fill);
-    // QCPGraph::dataChanged() is a virtual hook, not a signal: a selection change is the signal a
-    // user's slot hangs from, and deleting the other line there is the same hazard.
+    // A selection change is a signal a user's slot hangs from; deleting the other line there is
+    // the same hazard as deleting it from a dataCommitted slot.
     QObject::connect(mFirst, &QCPPlottable::selectionChanged, mPlot,
                      [this]
                      {

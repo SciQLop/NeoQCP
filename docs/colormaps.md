@@ -58,7 +58,7 @@ The data layout is:
 There are two ways to hand the arrays over:
 
 - `setData(x, y, z)` takes ownership. Move your containers in and nothing is copied; pass them as plain variables and they are copied once. Any random-access container of numbers works, in its own numeric type: `std::vector<float>`, `QVector<double>`, `std::vector<int16_t>`...
-- `viewData(x, nx, y, ny, z, nz, keeper)`, or the `std::span` overload, only keeps pointers to your buffers and holds the keeper you pass. Pass the owner as the keeper, or `qcp::unowned` for a buffer that outlives the plot. Your buffers must not move. After changing their content in place, call `dataChanged()`. After a reallocation, call `viewData()` again.
+- `viewData(x, nx, y, ny, z, nz, keeper)`, or the `std::span` overload, only keeps pointers to your buffers and holds the keeper you pass. Pass the owner as the keeper, or `qcp::unowned` for a buffer that outlives the source. Your buffers must not move. To show new values without a copy, fill another buffer and call `viewData()` on it. The old source keeps its buffer alive while it reads it.
 
 The map never draws your arrays directly.
 A worker thread resamples the visible part to the size of the plot, at one to four cells per pixel, and the map draws that.

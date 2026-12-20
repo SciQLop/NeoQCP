@@ -94,7 +94,7 @@ class ForwardingSource final : public QCPMultiDataSource
 public:
     explicit ForwardingSource(std::shared_ptr<QCPMultiDataSource> inner)
         : mInner(std::move(inner)) {}
-    // Stands in for a source mutated in place (the graph is told via dataChanged()).
+    // Stands in for a source mutated in place (the graph is told via a fresh setDataSource()).
     void setInner(std::shared_ptr<QCPMultiDataSource> inner) { mInner = std::move(inner); }
     int columnCount() const override { return mInner->columnCount(); }
     qsizetype size() const override { return mInner->size(); }
@@ -437,12 +437,12 @@ void TestColorByScalar::inPlaceResizeAppliesTheColorSizeRule()
     mg->setColorValues(std::vector<double>{1, 2, 3, 4});
 
     src->setInner(makeSource({0, 1, 2, 3}, {{5, 6, 7, 8}}));
-    mg->dataChanged();
+    mg->setDataSource(src);
     QVERIFY(mg->hasColorValues());
     QVERIFY(mg->mWantOrigin->load());
 
     src->setInner(makeSource({0, 1, 2, 3, 4}, {{5, 6, 7, 8, 9}}));   // appended in place
-    mg->dataChanged();
+    mg->setDataSource(src);
     QVERIFY(!mg->hasColorValues());
     QVERIFY(!mg->mWantOrigin->load());
 }

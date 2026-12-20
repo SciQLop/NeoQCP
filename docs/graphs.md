@@ -156,9 +156,9 @@ The containers can be `std::vector`, `QVector`, or any other random-access conta
 The graph reads your buffers at every replot.
 It takes a `std::span<const T>` of keys, a `std::vector` of spans, one per column, and a `qcp::Keeper`.
 
-- Pass the owner as the keeper, or `qcp::unowned` for a buffer that outlives the plot.
-- Your buffers must keep their size as long as the graph uses them.
-- After you write into them, call `dataChanged()`. The graph then redraws from the new values.
+- Pass the owner as the keeper, or `qcp::unowned` for a buffer that outlives the source.
+- Your buffers must keep their size as long as the source uses them.
+- To show new values without a copy, fill a second buffer and view it. A viewed buffer stays untouched while the source reads it.
 
 ```{literalinclude} snippets/graphs.cpp
 :start-after: // [graphs_view]
@@ -169,8 +169,9 @@ It takes a `std::span<const T>` of keys, a `std::vector` of spans, one per colum
 
 ![A signal viewed from a buffer, with a flattened part](images/graphs-view.png)
 
-The keeper holds your buffers for as long as the graph lives.
+The keeper holds your buffers for as long as the source lives.
 This matters because resampling runs on a worker thread and can still read the data after you replace it.
+You learn when the plot let go of the old owner as your `std::weak_ptr` to it expires, or through a custom deleter.
 When you build a source yourself, <a href="api/classQCPSoAMultiDataSource.html">QCPSoAMultiDataSource</a> takes the same `qcp::Keeper` as its last argument when it views your containers.
 A source whose containers own their storage takes no keeper.
 
@@ -492,7 +493,7 @@ A run of NaN then breaks the line when it is wider than a pixel. A narrower one 
 | A few thousand points, built point by point | `setData()` with two `QVector<double>`, then `addData()` |
 | A rolling window | `addData()` and `removeDataBefore()` |
 | A large array you already hold, or data in `float` or integer types | `setData()` with moved containers |
-| Data that you update in place and want plotted without a copy | `viewData()` and `dataChanged()` |
+| Data you refresh without a copy | fill a second buffer and call `viewData()` on it |
 | The same points on two graphs | one source, `setDataSource()` on both |
 | Several series on the same keys: vector components, channels | `setData(keys, columns)` |
 | A fill, a band or error bars on large data | component fills and error bars, with the edges or bounds as extra columns |
