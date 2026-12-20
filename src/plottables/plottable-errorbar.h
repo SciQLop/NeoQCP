@@ -161,7 +161,7 @@ public:
     void addData(double errorMinus, double errorPlus);
 
     // virtual methods of 1d plottable interface:
-    [[nodiscard]] virtual int dataCount() const override;
+    [[nodiscard]] virtual qsizetype dataCount() const override;
     [[nodiscard]] virtual double dataMainKey(int index) const override;
     [[nodiscard]] virtual double dataSortKey(int index) const override;
     [[nodiscard]] virtual double dataMainValue(int index) const override;

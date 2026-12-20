@@ -13,10 +13,14 @@ struct GapVector {
     std::vector<uint8_t> data;
     bool hasAnyGap = false;
 
-    explicit GapVector(int count = 0) : data(count, 0) {}
-    uint8_t operator[](int i) const { return data[i]; }
-    void setGap(int i) { data[i] = 1; hasAnyGap = true; }
-    [[nodiscard]] int size() const { return static_cast<int>(data.size()); }
+    explicit GapVector(qsizetype count = 0) : data(static_cast<std::size_t>(count), 0) {}
+    uint8_t operator[](qsizetype i) const { return data[static_cast<std::size_t>(i)]; }
+    void setGap(qsizetype i)
+    {
+        data[static_cast<std::size_t>(i)] = 1;
+        hasAnyGap = true;
+    }
+    [[nodiscard]] qsizetype size() const { return static_cast<qsizetype>(data.size()); }
 };
 
 // A step is a gap only when it is wider than its neighbours both in key units and in the space the
@@ -25,24 +29,25 @@ struct GapVector {
 // in one space alone calls every band edge a hole. The two spaces are the same for a linear axis,
 // and a log axis keeps key units as it always has: it has no bounded band to compare against.
 template <IndexableNumericRange KC>
-GapVector detectKeyGaps(const KC& keys, int begin, int end,
+GapVector detectKeyGaps(const KC& keys, qsizetype begin, qsizetype end,
                                  double threshold = kDefaultGapThreshold,
                                  const QCPScale& keyScale = QCPScale())
 {
-    const int count = end - begin;
+    const qsizetype count = end - begin;
     GapVector gapBefore(count);
     if (count < 3 || threshold <= 0) return gapBefore;
 
     const bool scaled = keyScale.isSymlog();
-    const auto shown = [&](int i) {
+    const auto shown = [&](qsizetype i) {
         const double key = static_cast<double>(keys[i]);
         return scaled ? keyScale.toScale(key) : key;
     };
-    const auto keyUnits = [&](int i) { return static_cast<double>(keys[i]); };
+    const auto keyUnits = [&](qsizetype i) { return static_cast<double>(keys[i]); };
     constexpr double noReference = std::numeric_limits<double>::max();
-    const auto step = [&](const auto& measure, int i) { return measure(begin + i + 1) - measure(begin + i); };
+    const auto step = [&](const auto& measure, qsizetype i)
+    { return measure(begin + i + 1) - measure(begin + i); };
 
-    for (int i = 0; i < count - 1; ++i)
+    for (qsizetype i = 0; i < count - 1; ++i)
     {
         // The narrower of the neighbouring steps in each space. A repeated key (zero step) draws a
         // vertical edge and says nothing about the sampling, so it is no reference.
@@ -69,11 +74,12 @@ GapVector detectKeyGaps(const KC& keys, int begin, int end,
 // the two counts (see detectKeyGaps): the measure detectKeyGaps holds against its threshold. 0 when
 // there is nothing to compare it to.
 template <typename KeyAt>
-double keyStepRatio(KeyAt key, int begin, int end, int i, const QCPScale& keyScale = QCPScale())
+double keyStepRatio(KeyAt key, qsizetype begin, qsizetype end, qsizetype i,
+                    const QCPScale& keyScale = QCPScale())
 {
     if (i <= begin || i >= end) return 0;
     const bool scaled = keyScale.isSymlog();
-    const auto shown = [&](int j) {
+    const auto shown = [&](qsizetype j) {
         const double k = key(j);
         return scaled ? keyScale.toScale(k) : k;
     };
@@ -87,7 +93,7 @@ double keyStepRatio(KeyAt key, int begin, int end, int i, const QCPScale& keySca
             ref = std::min(ref, measure(i + 1) - measure(i));
         return step > 0 && ref < std::numeric_limits<double>::max() ? step / ref : 0.0;
     };
-    const auto keyUnits = [&](int j) { return static_cast<double>(key(j)); };
+    const auto keyUnits = [&](qsizetype j) { return static_cast<double>(key(j)); };
     const double keyRatio = ratio(keyUnits);
     // A linear or log axis shows the key units themselves, so asking it twice would repeat this
     // exactly - once per source row, on the L1 build path.
@@ -97,13 +103,14 @@ double keyStepRatio(KeyAt key, int begin, int end, int i, const QCPScale& keySca
 // Binned points say nothing about gaps through their keys: an empty bin is the binning, not a
 // hole in the data. Each carries the keyStepRatio of the raw rows it came from instead, +inf
 // where the rows were all NaN (a hole whatever the threshold).
-inline GapVector gapsFromStepRatios(const std::vector<float>& ratios, int begin, int end,
+inline GapVector gapsFromStepRatios(const std::vector<float>& ratios, qsizetype begin, qsizetype end,
                                     double threshold)
 {
     GapVector gaps(end - begin);
     if (ratios.empty()) return gaps;
-    for (int i = begin; i < end; ++i)
-        if (std::isinf(ratios[i]) || (threshold > 0 && ratios[i] > threshold))
+    for (qsizetype i = begin; i < end; ++i)
+        if (std::isinf(ratios[static_cast<std::size_t>(i)])
+            || (threshold > 0 && ratios[static_cast<std::size_t>(i)] > threshold))
             gaps.setGap(i - begin);
     return gaps;
 }
@@ -111,14 +118,14 @@ inline GapVector gapsFromStepRatios(const std::vector<float>& ratios, int begin,
 // The gaps of keys[begin, end), recomputed only when the range, the threshold or the key space
 // changes.
 struct GapCache {
-    int begin = -1;
-    int end = -1;
+    qsizetype begin = -1;
+    qsizetype end = -1;
     double threshold = -1;
     QCPScale keyScale;
     GapVector gaps;
 
     template <IndexableNumericRange KC>
-    void update(const KC& keys, int newBegin, int newEnd, double newThreshold,
+    void update(const KC& keys, qsizetype newBegin, qsizetype newEnd, double newThreshold,
                 const QCPScale& newKeyScale = QCPScale())
     {
         if (begin == newBegin && end == newEnd && threshold == newThreshold
@@ -131,7 +138,7 @@ struct GapCache {
         gaps = detectKeyGaps(keys, begin, end, threshold, keyScale);
     }
 
-    void updateFromRatios(const std::vector<float>& ratios, int newBegin, int newEnd,
+    void updateFromRatios(const std::vector<float>& ratios, qsizetype newBegin, qsizetype newEnd,
                           double newThreshold)
     {
         if (begin == newBegin && end == newEnd && threshold == newThreshold)
@@ -144,32 +151,32 @@ struct GapCache {
 };
 
 template <IndexableNumericRange KC>
-int findBegin(const KC& keys, double sortKey, bool expandedRange = true)
+qsizetype findBegin(const KC& keys, double sortKey, bool expandedRange = true)
 {
-    const int sz = static_cast<int>(std::ranges::size(keys));
+    const qsizetype sz = static_cast<qsizetype>(std::ranges::size(keys));
     if (sz == 0) return 0;
 
     auto it = std::lower_bound(std::ranges::begin(keys), std::ranges::end(keys),
                                 sortKey, [](const auto& elem, double sk) {
                                     return static_cast<double>(elem) < sk;
                                 });
-    int idx = static_cast<int>(it - std::ranges::begin(keys));
+    qsizetype idx = static_cast<qsizetype>(it - std::ranges::begin(keys));
     if (expandedRange && idx > 0)
         --idx;
     return idx;
 }
 
 template <IndexableNumericRange KC>
-int findEnd(const KC& keys, double sortKey, bool expandedRange = true)
+qsizetype findEnd(const KC& keys, double sortKey, bool expandedRange = true)
 {
-    const int sz = static_cast<int>(std::ranges::size(keys));
+    const qsizetype sz = static_cast<qsizetype>(std::ranges::size(keys));
     if (sz == 0) return 0;
 
     auto it = std::upper_bound(std::ranges::begin(keys), std::ranges::end(keys),
                                 sortKey, [](double sk, const auto& elem) {
                                     return sk < static_cast<double>(elem);
                                 });
-    int idx = static_cast<int>(it - std::ranges::begin(keys));
+    qsizetype idx = static_cast<qsizetype>(it - std::ranges::begin(keys));
     if (expandedRange && idx < sz)
         ++idx;
     return idx;
@@ -179,12 +186,12 @@ template <IndexableNumericRange KC>
 QCPRange keyRange(const KC& keys, bool& foundRange, QCP::SignDomain sd = QCP::sdBoth)
 {
     foundRange = false;
-    const int sz = static_cast<int>(std::ranges::size(keys));
+    const qsizetype sz = static_cast<qsizetype>(std::ranges::size(keys));
     if (sz == 0) return {};
 
     double lower = std::numeric_limits<double>::max();
     double upper = std::numeric_limits<double>::lowest();
-    for (int i = 0; i < sz; ++i)
+    for (qsizetype i = 0; i < sz; ++i)
     {
         double k = static_cast<double>(keys[i]);
         if (sd == QCP::sdPositive && k <= 0) continue;
@@ -201,7 +208,7 @@ template <IndexableNumericRange KC>
 QCPRange keyRangeSorted(const KC& keys, bool& foundRange, QCP::SignDomain sd = QCP::sdBoth)
 {
     foundRange = false;
-    const int sz = static_cast<int>(std::ranges::size(keys));
+    const qsizetype sz = static_cast<qsizetype>(std::ranges::size(keys));
     if (sz == 0) return {};
 
     if (sd == QCP::sdBoth)
@@ -243,7 +250,7 @@ QCPRange valueRange(const KC& keys, const VC& values, bool& foundRange,
                     const QCPRange& inKeyRange = QCPRange())
 {
     foundRange = false;
-    const int sz = static_cast<int>(std::ranges::size(values));
+    const qsizetype sz = static_cast<qsizetype>(std::ranges::size(values));
     if (sz == 0) return {};
 
     const bool hasKeyRestriction = inKeyRange.lower != inKeyRange.upper
@@ -252,8 +259,8 @@ QCPRange valueRange(const KC& keys, const VC& values, bool& foundRange,
     // Keys are sorted (data source contract): restrict the scan to the visible
     // window via binary search instead of testing every key. Callers with
     // unsorted keys (histogram scatter) must not pass a key restriction here.
-    int i0 = 0;
-    int i1 = sz;
+    qsizetype i0 = 0;
+    qsizetype i1 = sz;
     if (hasKeyRestriction)
     {
         i0 = findBegin(keys, inKeyRange.lower, false);
@@ -262,7 +269,7 @@ QCPRange valueRange(const KC& keys, const VC& values, bool& foundRange,
 
     double lower = std::numeric_limits<double>::max();
     double upper = std::numeric_limits<double>::lowest();
-    for (int i = i0; i < i1; ++i)
+    for (qsizetype i = i0; i < i1; ++i)
     {
         double v = static_cast<double>(values[i]);
         // A fit must not stretch to a non-finite value, the way it must not stretch to a NaN.
@@ -282,16 +289,17 @@ namespace detail {
 // every NaN value. mapPoint(k, v) maps a sample into the output space (pixels or data).
 template <typename Out, typename Idx, IndexableNumericRange KC, IndexableNumericRange VC,
           typename MapPoint>
-void linePointsInto(const KC& keys, const VC& values, int begin, int end, double gapThreshold,
-                    const GapVector* precomputedGaps, const QCPScale& keyScale, Out& result,
-                    Idx* indices, const MapPoint& mapPoint)
+void linePointsInto(const KC& keys, const VC& values, qsizetype begin, qsizetype end,
+                    double gapThreshold, const GapVector* precomputedGaps,
+                    const QCPScale& keyScale, Out& result, Idx* indices,
+                    const MapPoint& mapPoint)
 {
     using V = std::ranges::range_value_t<VC>;
-    Q_ASSERT(begin >= 0 && end <= static_cast<int>(std::ranges::size(keys)));
-    Q_ASSERT(begin >= 0 && end <= static_cast<int>(std::ranges::size(values)));
+    Q_ASSERT(begin >= 0 && end <= static_cast<qsizetype>(std::ranges::size(keys)));
+    Q_ASSERT(begin >= 0 && end <= static_cast<qsizetype>(std::ranges::size(values)));
     result.clear();
     if (indices) indices->clear();
-    const int count = end - begin;
+    const qsizetype count = end - begin;
     if (count <= 0) return;
 
     GapVector computedGaps;
@@ -299,13 +307,13 @@ void linePointsInto(const KC& keys, const VC& values, int begin, int end, double
         computedGaps = detectKeyGaps(keys, begin, end, gapThreshold, keyScale);
     const auto& gaps = precomputedGaps ? *precomputedGaps : computedGaps;
 
-    result.reserve(count + count / 10);
-    if (indices) indices->reserve(count + count / 10);
+    result.reserve(static_cast<std::size_t>(count + count / 10));
+    if (indices) indices->reserve(static_cast<std::size_t>(count + count / 10));
 
     const auto nanPt = QPointF(qQNaN(), qQNaN());
-    for (int i = begin; i < end; ++i)
+    for (qsizetype i = begin; i < end; ++i)
     {
-        int ri = i - begin;
+        qsizetype ri = i - begin;
         if (gaps.hasAnyGap && gaps[ri])
         {
             result.push_back(nanPt);
@@ -387,9 +395,10 @@ struct ScaleBucketGrid
 // max, last) so peaks survive when many samples land on one pixel.
 template <typename Out, typename Idx, IndexableNumericRange KC, IndexableNumericRange VC,
           typename Grid, typename MapPoint>
-void envelopeInto(const KC& keys, const VC& values, int begin, int end, int reserveHint,
-                  double gapThreshold, const GapVector* precomputedGaps, const QCPScale& keyScale,
-                  Out& result, Idx* indices, const Grid& grid, const MapPoint& mapPoint)
+void envelopeInto(const KC& keys, const VC& values, qsizetype begin, qsizetype end,
+                  qsizetype reserveHint, double gapThreshold, const GapVector* precomputedGaps,
+                  const QCPScale& keyScale, Out& result, Idx* indices, const Grid& grid,
+                  const MapPoint& mapPoint)
 {
     PROFILE_HERE_N("envelopeInto");
     GapVector computedGaps;
@@ -400,17 +409,18 @@ void envelopeInto(const KC& keys, const VC& values, int begin, int end, int rese
 
     result.clear();
     if (indices) indices->clear();
-    result.reserve(reserveHint);
-    if (indices) indices->reserve(reserveHint);
+    result.reserve(static_cast<std::size_t>(reserveHint));
+    if (indices) indices->reserve(static_cast<std::size_t>(reserveHint));
 
-    auto emitPoint = [&](const QPointF& p, int index) {
+    auto emitPoint = [&](const QPointF& p, qsizetype index) {
         result.push_back(p);
         if (indices) indices->push_back(index);
     };
 
-    auto flushInterval = [&](int intervalFirst, int intervalLast, int intervalCount,
-                             double intervalStartKey, double lastEndKey, double minVal,
-                             double maxVal, int minIdx, int maxIdx, double epsilon, double nextKey) {
+    auto flushInterval = [&](qsizetype intervalFirst, qsizetype intervalLast,
+                             qsizetype intervalCount, double intervalStartKey,
+                             double lastEndKey, double minVal, double maxVal, qsizetype minIdx,
+                             qsizetype maxIdx, double epsilon, double nextKey) {
         if (intervalCount >= 2)
         {
             double firstVal = static_cast<double>(values[intervalFirst]);
@@ -433,7 +443,7 @@ void envelopeInto(const KC& keys, const VC& values, int begin, int end, int rese
         }
     };
 
-    int i = begin;
+    qsizetype i = begin;
     using V = std::ranges::range_value_t<VC>;
     if constexpr (!std::is_integral_v<V>)
     {
@@ -444,23 +454,23 @@ void envelopeInto(const KC& keys, const VC& values, int begin, int end, int rese
 
     double minValue = static_cast<double>(values[i]);
     double maxValue = minValue;
-    int minIndex = i;
-    int maxIndex = i;
-    int currentIntervalFirst = i;
-    int currentIntervalLast = i;
+    qsizetype minIndex = i;
+    qsizetype maxIndex = i;
+    qsizetype currentIntervalFirst = i;
+    qsizetype currentIntervalLast = i;
 
     double currentIntervalStartKey = grid.startFor(static_cast<double>(keys[i]));
     double lastIntervalEndKey = currentIntervalStartKey;
     double keyEpsilon = grid.epsilonFor(currentIntervalStartKey);
     double nextBoundary = currentIntervalStartKey + keyEpsilon;
 
-    int intervalDataCount = 1;
+    qsizetype intervalDataCount = 1;
     ++i;
 
     const uint8_t* gapData = gaps.data.data();
     const bool hasAnyGap = gaps.hasAnyGap;
 
-    auto startInterval = [&](int index, double k, double v, double endOfPrevious) {
+    auto startInterval = [&](qsizetype index, double k, double v, double endOfPrevious) {
         lastIntervalEndKey = endOfPrevious;
         minValue = v;
         maxValue = v;
@@ -501,7 +511,7 @@ void envelopeInto(const KC& keys, const VC& values, int begin, int end, int rese
             && qAbs(k - static_cast<double>(keys[currentIntervalLast])) > keyEpsilon;
         inNaNRun = false;
 
-        if (visibleNaNHole || (hasAnyGap && gapData[i - begin]))
+        if (visibleNaNHole || (hasAnyGap && gapData[static_cast<std::size_t>(i - begin)]))
         {
             flushCurrent(k);
             emitPoint(nanPt, -1);
@@ -536,24 +546,24 @@ namespace detail {
 // when it is not linear. The points are written straight into the vector that goes back to the
 // caller.
 template <bool WithIndices, IndexableNumericRange KC, IndexableNumericRange VC>
-std::vector<QPointF> linesInDataImpl(const KC& keys, const VC& values, int begin, int end,
-                                     double pixelsPerKey, double gapThreshold,
+std::vector<QPointF> linesInDataImpl(const KC& keys, const VC& values, qsizetype begin,
+                                     qsizetype end, double pixelsPerKey, double gapThreshold,
                                      const GapVector* precomputedGaps,
-                                     [[maybe_unused]] std::vector<int>* sourceIndices,
+                                     [[maybe_unused]] std::vector<qsizetype>* sourceIndices,
                                      const QCPScale& keyScale)
 {
-    Q_ASSERT(begin >= 0 && end <= static_cast<int>(std::ranges::size(keys)));
-    Q_ASSERT(begin >= 0 && end <= static_cast<int>(std::ranges::size(values)));
+    Q_ASSERT(begin >= 0 && end <= static_cast<qsizetype>(std::ranges::size(keys)));
+    Q_ASSERT(begin >= 0 && end <= static_cast<qsizetype>(std::ranges::size(values)));
     std::vector<QPointF> pts;
-    std::vector<int> indices;
-    std::vector<int>* idx = nullptr;
+    std::vector<qsizetype> indices;
+    std::vector<qsizetype>* idx = nullptr;
     if constexpr (WithIndices)
     {
         sourceIndices->clear();
         idx = &indices;
     }
 
-    const int dataCount = end - begin;
+    const qsizetype dataCount = end - begin;
     if (dataCount <= 0) return pts;
 
     const double firstKey = static_cast<double>(keys[begin]);
@@ -574,7 +584,7 @@ std::vector<QPointF> linesInDataImpl(const KC& keys, const VC& values, int begin
     }
     else
     {
-        const int reserveHint = static_cast<int>(2 * keySpan + 2) + 4;
+        const qsizetype reserveHint = static_cast<qsizetype>(2 * keySpan + 2) + 4;
         if (decades)
             envelopeInto(keys, values, begin, end, reserveHint, gapThreshold, precomputedGaps,
                          keyScale, pts, idx,
@@ -604,8 +614,8 @@ std::vector<QPointF> linesInDataImpl(const KC& keys, const VC& values, int begin
 // pixel of key when \a keyScale is linear, per pixel of log10(key) when it is logarithmic
 // (pixelsPerKey then counts pixels per decade), per pixel of scale space otherwise.
 template <IndexableNumericRange KC, IndexableNumericRange VC>
-std::vector<QPointF> linesInData(const KC& keys, const VC& values, int begin, int end,
-                                 double pixelsPerKey, std::vector<int>* sourceIndices = nullptr,
+std::vector<QPointF> linesInData(const KC& keys, const VC& values, qsizetype begin, qsizetype end,
+                                 double pixelsPerKey, std::vector<qsizetype>* sourceIndices = nullptr,
                                  double gapThreshold = kDefaultGapThreshold,
                                  const GapVector* precomputedGaps = nullptr,
                                  const QCPScale& keyScale = QCPScale())

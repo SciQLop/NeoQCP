@@ -415,7 +415,7 @@ void QCPErrorBars::addData(double errorMinus, double errorPlus)
 }
 
 /* inherits documentation from base class */
-int QCPErrorBars::dataCount() const
+qsizetype QCPErrorBars::dataCount() const
 {
     return mDataContainer->size();
 }

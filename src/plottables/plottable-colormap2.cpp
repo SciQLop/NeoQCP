@@ -131,8 +131,8 @@ void QCPColorMap2::installResampleTransform()
             auto yRange = src.yRange(found);
             if (!found) return nullptr;
 
-            int xBegin = src.findXBegin(vp.keyRange.lower);
-            int xEnd = src.findXEnd(vp.keyRange.upper);
+            qsizetype xBegin = src.findXBegin(vp.keyRange.lower);
+            qsizetype xEnd = src.findXEnd(vp.keyRange.upper);
             if (xEnd <= xBegin) return nullptr;
 
             // Clamp output grid to intersection of viewport and data extent.
@@ -170,9 +170,19 @@ void QCPColorMap2::installResampleTransform()
             int pixW = std::clamp(static_cast<int>(vp.plotWidthPx * xFrac), 1, 32768);
             int pixH = std::clamp(static_cast<int>(vp.plotHeightPx * yFrac), 1, 32768);
 
-            int visibleSrcCols = xEnd - xBegin;
-            int w = std::clamp(visibleSrcCols, pixW, pixW * 4);
-            int h = std::clamp(src.ySize(), pixH, pixH * 4);
+            int w = 0;
+            int h = 0;
+            {
+                const auto visibleSrcCols
+                    = qcp::checkedInt(xEnd - xBegin, "QCPColorMap2");
+                if (!visibleSrcCols)
+                    return nullptr;
+                const auto srcRows = qcp::checkedInt(src.ySize(), "QCPColorMap2");
+                if (!srcRows)
+                    return nullptr;
+                w = std::clamp(*visibleSrcCols, pixW, pixW * 4);
+                h = std::clamp(*srcRows, pixH, pixH * 4);
+            }
             if (w <= 0 || h <= 0) return nullptr;
 
             if (!cache.has_value())

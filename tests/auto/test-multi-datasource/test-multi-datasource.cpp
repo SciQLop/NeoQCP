@@ -1,5 +1,6 @@
 #include "test-multi-datasource.h"
 #include "qcustomplot.h"
+#include "../misuse-recorder.h"
 #include "datasource/soa-multi-datasource.h"
 #include "datasource/growable-multi-datasource.h"
 #include "datasource/row-major-multi-datasource.h"
@@ -9,7 +10,9 @@
 #include <cmath>
 #include <vector>
 #include <limits>
+#include <ranges>
 #include <span>
+#include <type_traits>
 
 void TestMultiDataSource::init()
 {
@@ -552,6 +555,81 @@ void TestMultiDataSource::rowMajorInvalidShapeDegradesToEmpty()
     }
 }
 
+void TestMultiDataSource::rowMajorRefusesNegativeShape()
+{
+    const std::vector<double> keys = { 1.0, 2.0, 3.0 };
+    const std::vector<double> values = { 10, 20, 30, 40, 50, 60 };
+    {
+        test_misuse::Scoped scoped;
+        QCPRowMajorMultiDataSource<double, double> src(
+            std::span<const double>(keys), values.data(), -1, 2, 2, qcp::unowned);
+        QCOMPARE(src.size(), 0);
+        QCOMPARE(src.columnCount(), 0);
+        QCOMPARE(test_misuse::calls.size(), size_t(1));
+    }
+    {
+        test_misuse::Scoped scoped;
+        QCPRowMajorMultiDataSource<double, double> src(
+            std::span<const double>(keys), values.data(), 3, -1, 2, qcp::unowned);
+        QCOMPARE(src.size(), 0);
+        QCOMPARE(src.columnCount(), 0);
+        QCOMPARE(test_misuse::calls.size(), size_t(1));
+    }
+    {
+        test_misuse::Scoped scoped;
+        QCPRowMajorMultiDataSource<double, double> src(
+            std::span<const double>(keys), values.data(), 3, 2, -1, qcp::unowned);
+        QCOMPARE(src.size(), 0);
+        QCOMPARE(src.columnCount(), 0);
+        QCOMPARE(test_misuse::calls.size(), size_t(1));
+    }
+}
+
+void TestMultiDataSource::graphViewRowMajorDataRefusesNegativeShape()
+{
+    QCPGraph* graph = mPlot->addGraph();
+    graph->setData(std::vector<double> { 1.0, 2.0 }, std::vector<double> { 10.0, 20.0 });
+    const std::vector<double> keys = { 1.0, 2.0 };
+    const std::vector<double> values = { 10.0, 20.0 };
+    {
+        test_misuse::Scoped scoped;
+        graph->viewRowMajorData(std::span<const double>(keys), values.data(), -1, 2,
+                                qcp::unowned);
+        QCOMPARE(test_misuse::calls.size(), size_t(1));
+        QCOMPARE(graph->dataCount(), qsizetype{ 2 });
+        graph->viewRowMajorData(std::span<const double>(keys), values.data(), 2, -1,
+                                qcp::unowned);
+        QCOMPARE(test_misuse::calls.size(), size_t(2));
+        QCOMPARE(graph->dataCount(), qsizetype{ 2 });
+    }
+}
+
+void TestMultiDataSource::sizesAreQsizetype()
+{
+    static_assert(std::is_same_v<decltype(std::declval<const QCPMultiDataSource&>().size()),
+                                 qsizetype>);
+    static_assert(std::is_same_v<decltype(std::declval<const QCPDataSource&>().size()),
+                                 qsizetype>);
+    static_assert(std::is_same_v<decltype(std::declval<const QCPDataSource2D&>().xSize()),
+                                 qsizetype>);
+    static_assert(std::is_same_v<decltype(std::declval<const QCPGraph&>().dataCount()),
+                                 qsizetype>);
+    QVERIFY(true);
+}
+
+void TestMultiDataSource::aSourceLargerThanIntMax()
+{
+    using Iota = decltype(std::views::iota(qsizetype{ 0 }, qsizetype{ INT_MAX } + 10));
+    std::vector<Iota> columns;
+    columns.emplace_back(std::views::iota(qsizetype{ 0 }, qsizetype{ INT_MAX } + 10));
+    QCPSoAMultiDataSource<Iota, Iota> src(
+        std::views::iota(qsizetype{ 0 }, qsizetype{ INT_MAX } + 10), std::move(columns),
+        qcp::unowned);
+    QCOMPARE(src.size(), qsizetype{ INT_MAX } + 10);
+    QCOMPARE(src.keyAt(qsizetype{ INT_MAX } + 5), double(qsizetype{ INT_MAX } + 5));
+    QCOMPARE(src.valueAt(0, qsizetype{ INT_MAX } + 5), double(qsizetype{ INT_MAX } + 5));
+}
+
 // Helper: build an L1 cache with uniform keys and per-column values
 static qcp::algo::GraphResamplerCache makeL1Cache(
     const std::vector<double>& keys,
@@ -796,7 +874,7 @@ void TestMultiDataSource::genericLinesInDataHonoursGapThreshold()
     auto irregular = std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
         std::vector<double>{0, 1, 5, 6, 12}, std::vector<std::vector<double>>{{1, 0, 1, 0, 0}});
     QCPWaterfallDataAdapter adapter(irregular, {0.0}, {1.0}, 1.0);
-    std::vector<int> indices;
+    std::vector<qsizetype> indices;
     const auto hasBreak = [](const std::vector<QPointF>& pts) {
         return std::any_of(pts.begin(), pts.end(),
                            [](const QPointF& p) { return std::isnan(p.x()) || std::isnan(p.y()); });

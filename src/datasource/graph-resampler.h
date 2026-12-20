@@ -80,11 +80,11 @@ private:
 // This puts each pair in the direction the line travels; origin, if given, follows its values.
 // simplify: the direction comes from the neighbouring bins, not from the samples' true order.
 // It is exact on monotonic stretches; at a turning point the two orders differ inside one bin.
-inline void orderPairsByTrend(std::span<double> values, std::span<int> origin = {})
+inline void orderPairsByTrend(std::span<double> values, std::span<qsizetype> origin = {})
 {
-    const int pairs = static_cast<int>(values.size() / 2);
-    const auto level = [&](int p) { return 0.5 * (values[2 * p] + values[2 * p + 1]); };
-    for (int p = 0; p < pairs; ++p)
+    const qsizetype pairs = static_cast<qsizetype>(values.size() / 2);
+    const auto level = [&](qsizetype p) { return 0.5 * (values[2 * p] + values[2 * p + 1]); };
+    for (qsizetype p = 0; p < pairs; ++p)
     {
         const double here = level(p);
         const double before = p > 0 && std::isfinite(level(p - 1)) ? level(p - 1) : here;
@@ -99,21 +99,23 @@ inline void orderPairsByTrend(std::span<double> values, std::span<int> origin = 
 }
 
 struct L1ViewportBounds {
-    int begin;
-    int end;
+    qsizetype begin;
+    qsizetype end;
 };
 
 // Find the L1 index range covering the viewport, snapped to even bin-pair boundaries.
 inline L1ViewportBounds l1ViewportBounds(
-    const std::vector<double>& l1Keys, int l1Size, const QCPRange& keyRange)
+    const std::vector<double>& l1Keys, qsizetype l1Size, const QCPRange& keyRange)
 {
     auto beginIt = std::lower_bound(l1Keys.begin(), l1Keys.end(), keyRange.lower);
     auto endIt = std::upper_bound(l1Keys.begin(), l1Keys.end(), keyRange.upper);
-    int l1Begin = std::max(0, static_cast<int>(beginIt - l1Keys.begin()) - 1);
-    int l1End = std::min(l1Size, static_cast<int>(endIt - l1Keys.begin()) + 1);
+    qsizetype l1Begin
+        = std::max(qsizetype{0}, static_cast<qsizetype>(beginIt - l1Keys.begin()) - 1);
+    qsizetype l1End
+        = std::min(l1Size, static_cast<qsizetype>(endIt - l1Keys.begin()) + 1);
 
-    l1Begin = l1Begin & ~1;
-    l1End = (l1End + 1) & ~1;
+    l1Begin = l1Begin & ~qsizetype{1};
+    l1End = (l1End + 1) & ~qsizetype{1};
     l1End = std::min(l1End, l1Size);
     return {l1Begin, l1End};
 }
@@ -121,10 +123,13 @@ inline L1ViewportBounds l1ViewportBounds(
 struct MultiColumnBinResult {
     std::vector<double> keys;    // 2 * numBins (shared across columns)
     std::vector<double> values;  // N * 2 * numBins, column-major
-    std::vector<int> origin;     // empty, or same layout as values: source index, -1 for an empty slot
+    std::vector<qsizetype> origin; // empty, or same layout as values: source index, -1 for an empty slot
     std::vector<float> gapRatio; // same layout as keys, see gapsFromStepRatios (0 on max slots)
     int numColumns = 0;
-    [[nodiscard]] int stride() const { return static_cast<int>(keys.size()); }
+    [[nodiscard]] qsizetype stride() const
+    {
+        return static_cast<qsizetype>(keys.size());
+    }
 };
 
 struct GraphResamplerCache {
@@ -133,17 +138,22 @@ struct GraphResamplerCache {
     // The key scale the bins were built in: equal key widths only make sense in one space, and a
     // symlog axis that turns linear must not keep bins sized for the other.
     QCPScale keyScale;
-    int sourceSize = 0;
+    qsizetype sourceSize = 0;
     int columnCount = 0;
 };
 
 inline MultiColumnBinResult orderColumnsByTrend(MultiColumnBinResult bins)
 {
-    const int s = bins.stride();
+    const qsizetype s = bins.stride();
     for (int c = 0; c < bins.numColumns; ++c)
-        orderPairsByTrend(std::span(bins.values).subspan(c * s, s),
-                          bins.origin.empty() ? std::span<int>{}
-                                              : std::span(bins.origin).subspan(c * s, s));
+        orderPairsByTrend(
+            std::span(bins.values).subspan(static_cast<std::size_t>(c) * static_cast<std::size_t>(s),
+                                           static_cast<std::size_t>(s)),
+            bins.origin.empty()
+                ? std::span<qsizetype>{}
+                : std::span(bins.origin)
+                      .subspan(static_cast<std::size_t>(c) * static_cast<std::size_t>(s),
+                               static_cast<std::size_t>(s)));
     return bins;
 }
 
@@ -212,7 +222,7 @@ private:
 
 inline MultiColumnBinResult binMinMaxMulti(
     const QCPMultiDataSource& src,
-    int begin, int end,
+    qsizetype begin, qsizetype end,
     const QCPRange& keyRange,
     int numBins, bool withOrigin = false, const QCPScale& keyScale = QCPScale());
 
@@ -222,23 +232,23 @@ namespace detail {
 // source row of each into origin. bins[i] is the output bin of row first + i, -1 to skip it.
 // Rows outer, columns inner: a row-major (N, k) array is then read once instead of k times.
 template <bool WithOrigin>
-inline void binRowsMinMax(const QCPMultiDataSource& src, int first,
-                          const std::vector<int>& bins, double* out,
-                          [[maybe_unused]] int* origin, int stride)
+inline void binRowsMinMax(const QCPMultiDataSource& src, qsizetype first,
+                          const std::vector<qsizetype>& bins, double* out,
+                          [[maybe_unused]] qsizetype* origin, qsizetype stride)
 {
     const int N = src.columnCount();
     auto run = [&](auto valueAt) {
-        const int count = static_cast<int>(bins.size());
-        for (int i = 0; i < count; ++i)
+        const qsizetype count = static_cast<qsizetype>(bins.size());
+        for (qsizetype i = 0; i < count; ++i)
         {
-            const int bin = bins[i];
+            const qsizetype bin = bins[static_cast<std::size_t>(i)];
             if (bin < 0) continue;
             for (int c = 0; c < N; ++c)
             {
                 const double v = valueAt(c, first + i);
                 if (std::isnan(v)) continue;
 
-                const int slot = c * stride + bin * 2;
+                const qsizetype slot = c * stride + bin * 2;
                 double& mn = out[slot + 0];
                 double& mx = out[slot + 1];
                 if (std::isnan(mn) || v < mn) { mn = v; if constexpr (WithOrigin) origin[slot + 0] = first + i; }
@@ -256,26 +266,29 @@ inline void binRowsMinMax(const QCPMultiDataSource& src, int first,
         std::vector<decltype(raw0)> raw(N);
         for (int c = 0; c < N; ++c)
             raw[c] = {static_cast<decltype(raw0.data)>(cols[c].data), cols[c].stride};
-        run([&raw](int c, int i) { return raw[c][i]; });
+        run([&raw](int c, qsizetype i) { return raw[c][i]; });
     });
     if (!ranRaw)
-        run([&](int c, int i) { return src.valueAt(c, i); });
+        run([&](int c, qsizetype i) { return src.valueAt(c, i); });
 }
 
 // binRatio[b]: the largest keyStepRatio of the rows of bin b (see binRowsMinMax for bins),
 // left at -1 for a bin without rows.
-inline void foldRowStepRatios(const QCPMultiDataSource& src, int first,
-                              const std::vector<int>& bins, float* binRatio,
+inline void foldRowStepRatios(const QCPMultiDataSource& src, qsizetype first,
+                              const std::vector<qsizetype>& bins, float* binRatio,
                               const QCPScale& keyScale)
 {
     const double* rawKeys = src.rawKeyData();
-    const auto key = [&](int i) { return rawKeys ? rawKeys[i] : src.keyAt(i); };
-    const int size = src.size();
-    for (int i = 0; i < static_cast<int>(bins.size()); ++i)
-        if (bins[i] >= 0)
-            binRatio[bins[i]]
-                = std::max(binRatio[bins[i]],
+    const auto key = [&](qsizetype i) { return rawKeys ? rawKeys[i] : src.keyAt(i); };
+    const qsizetype size = src.size();
+    for (qsizetype i = 0; i < static_cast<qsizetype>(bins.size()); ++i)
+        if (bins[static_cast<std::size_t>(i)] >= 0)
+        {
+            const qsizetype bin = bins[static_cast<std::size_t>(i)];
+            binRatio[bin]
+                = std::max(binRatio[bin],
                            static_cast<float>(keyStepRatio(key, 0, size, first + i, keyScale)));
+        }
 }
 
 // A bin with rows but no value in any column holds NaN only: +inf, see DroppedBins. One column NaN
@@ -283,8 +296,8 @@ inline void foldRowStepRatios(const QCPMultiDataSource& src, int first,
 // that column's line on it when wider than a pixel; the unthinned line bridges the hole.
 inline void setGapRatios(MultiColumnBinResult& out, const std::vector<float>& binRatio)
 {
-    const int s = out.stride();
-    out.gapRatio.assign(s, 0.f);
+    const qsizetype s = out.stride();
+    out.gapRatio.assign(static_cast<std::size_t>(s), 0.f);
     for (int b = 0; b < static_cast<int>(binRatio.size()); ++b)
     {
         if (binRatio[b] < 0) continue;
@@ -298,7 +311,7 @@ inline void setGapRatios(MultiColumnBinResult& out, const std::vector<float>& bi
 template <bool WithOrigin>
 inline MultiColumnBinResult binMinMaxMultiImpl(
     const QCPMultiDataSource& src,
-    int begin, int end,
+    qsizetype begin, qsizetype end,
     const QCPRange& keyRange,
     int numBins, const QCPScale& keyScale)
 {
@@ -314,7 +327,7 @@ inline MultiColumnBinResult binMinMaxMultiImpl(
 
     const KeyBinning binning(keyRange, numBins, keyScale);
     if (!(binning.width() > 0)) return out;
-    const int s = numBins * 2;
+    const qsizetype s = static_cast<qsizetype>(numBins) * 2;
 
     for (int b = 0; b < numBins; ++b)
     {
@@ -324,13 +337,13 @@ inline MultiColumnBinResult binMinMaxMultiImpl(
 
     // Pre-compute bin indices for all source points (keys are shared across columns)
     const double* rawKeys = src.rawKeyData();
-    std::vector<int> bins(end - begin);
-    int validCount = 0;
-    for (int i = begin; i < end; ++i)
+    std::vector<qsizetype> bins(static_cast<std::size_t>(end - begin));
+    qsizetype validCount = 0;
+    for (qsizetype i = begin; i < end; ++i)
     {
         double k = rawKeys ? rawKeys[i] : src.keyAt(i);
-        if (!std::isfinite(k)) { bins[i - begin] = -1; continue; }
-        bins[i - begin] = binning.index(k);
+        if (!std::isfinite(k)) { bins[static_cast<std::size_t>(i - begin)] = -1; continue; }
+        bins[static_cast<std::size_t>(i - begin)] = binning.index(k);
         ++validCount;
     }
     if (validCount == 0) return out;
@@ -347,7 +360,7 @@ inline MultiColumnBinResult binMinMaxMultiImpl(
 template <bool WithOrigin>
 inline MultiColumnBinResult binMinMaxMultiParallelImpl(
     const QCPMultiDataSource& src,
-    int begin, int end,
+    qsizetype begin, qsizetype end,
     const QCPRange& keyRange,
     int numBins, const QCPScale& keyScale)
 {
@@ -368,7 +381,7 @@ inline MultiColumnBinResult binMinMaxMultiParallelImpl(
 
     const KeyBinning binning(keyRange, numBins, keyScale);
     if (!(binning.width() > 0)) return out;
-    const int s = numBins * 2;
+    const qsizetype s = static_cast<qsizetype>(numBins) * 2;
 
     for (int b = 0; b < numBins; ++b)
     {
@@ -381,15 +394,16 @@ inline MultiColumnBinResult binMinMaxMultiParallelImpl(
     const double* rawKeys = src.rawKeyData();
     std::vector<float> binRatio(numBins, -1.f);
 
-    auto worker = [&](int srcBegin, int srcEnd, int binBegin, int binEnd) {
+    auto worker = [&](qsizetype srcBegin, qsizetype srcEnd, int binBegin, int binEnd) {
         // Pre-compute bin indices for this chunk
-        int count = srcEnd - srcBegin;
-        std::vector<int> bins(count);
-        for (int i = 0; i < count; ++i)
+        const qsizetype count = srcEnd - srcBegin;
+        std::vector<qsizetype> bins(static_cast<std::size_t>(count));
+        for (qsizetype i = 0; i < count; ++i)
         {
             double k = rawKeys ? rawKeys[srcBegin + i] : src.keyAt(srcBegin + i);
-            if (!std::isfinite(k)) { bins[i] = -1; continue; }
-            bins[i] = std::clamp(binning.index(k), binBegin, binEnd - 1);
+            if (!std::isfinite(k)) { bins[static_cast<std::size_t>(i)] = -1; continue; }
+            bins[static_cast<std::size_t>(i)]
+                = std::clamp(binning.index(k), binBegin, binEnd - 1);
         }
 
         foldRowStepRatios(src, srcBegin, bins, binRatio.data(), keyScale);
@@ -407,8 +421,8 @@ inline MultiColumnBinResult binMinMaxMultiParallelImpl(
 
         const double chunkKeyLo = binning.lowerKey(binBegin);
         const double chunkKeyHi = binning.lowerKey(binEnd);
-        int srcBegin_ = (t == 0) ? begin : src.findBegin(chunkKeyLo, false);
-        int srcEnd_ = (t == threadCount - 1) ? end : src.findEnd(chunkKeyHi, false);
+        qsizetype srcBegin_ = (t == 0) ? begin : src.findBegin(chunkKeyLo, false);
+        qsizetype srcEnd_ = (t == threadCount - 1) ? end : src.findEnd(chunkKeyHi, false);
         srcBegin_ = std::clamp(srcBegin_, begin, end);
         srcEnd_ = std::clamp(srcEnd_, begin, end);
 
@@ -430,7 +444,7 @@ inline MultiColumnBinResult binMinMaxMultiParallelImpl(
 
 inline MultiColumnBinResult binMinMaxMulti(
     const QCPMultiDataSource& src,
-    int begin, int end,
+    qsizetype begin, qsizetype end,
     const QCPRange& keyRange,
     int numBins, bool withOrigin, const QCPScale& keyScale)
 {
@@ -441,7 +455,7 @@ inline MultiColumnBinResult binMinMaxMulti(
 
 inline MultiColumnBinResult binMinMaxMultiParallel(
     const QCPMultiDataSource& src,
-    int begin, int end,
+    qsizetype begin, qsizetype end,
     const QCPRange& keyRange,
     int numBins, bool withOrigin = false, const QCPScale& keyScale = QCPScale())
 {
@@ -521,19 +535,20 @@ inline bool fewEnoughToDrawRaw(const Source& raw, const ViewportParams& vp)
     // axis that widening leaves the data entirely (fromScale of minus a span is enormous): both
     // searches then answer the source's first and past-the-end rows, which is the whole source.
     const QCPRange scan = lineCacheKeyRange(vp.keyRange, vp.keyScale);
-    return raw.findEnd(scan.upper) - raw.findBegin(scan.lower) <= l2BinCount(vp);
+    return raw.findEnd(scan.upper) - raw.findBegin(scan.lower)
+        <= static_cast<qsizetype>(l2BinCount(vp));
 }
 
 // One L1 min/max pair per pixel is all a min/max envelope needs; coarser, L2 must bin raw rows.
-inline bool l1ResolvesViewport(int l1RowsInView, const ViewportParams& vp)
+inline bool l1ResolvesViewport(qsizetype l1RowsInView, const ViewportParams& vp)
 {
     const int pixels = l2BinCount(vp) / kLevel2PixelMultiplier;
-    return l1RowsInView >= 2 * pixels;
+    return l1RowsInView >= static_cast<qsizetype>(2 * pixels);
 }
 
 struct RowRange {
-    int begin;
-    int end;
+    qsizetype begin;
+    qsizetype end;
 };
 
 template <typename Source>
@@ -550,7 +565,7 @@ inline std::shared_ptr<QCPMultiDataSource> buildL1Cache(
     std::any& cache, bool withOrigin = false)
 {
     PROFILE_HERE_N("buildL1Cache");
-    const int srcSize = src.size();
+    const qsizetype srcSize = src.size();
     const int N = src.columnCount();
     if (srcSize == 0 || N == 0)
         return nullptr;
@@ -569,7 +584,8 @@ inline std::shared_ptr<QCPMultiDataSource> buildL1Cache(
         && c->cachedKeyRange == fullKeyRange && c->keyScale == vp.keyScale
         && (!withOrigin || !c->level1.origin.empty()))
         return nullptr;
-    int numBins = std::min(kLevel1TargetBins, srcSize / 10);
+    const int numBins
+        = static_cast<int>(std::min<qsizetype>(kLevel1TargetBins, srcSize / 10));
 
     GraphResamplerCache newCache;
     newCache.level1 = orderColumnsByTrend(

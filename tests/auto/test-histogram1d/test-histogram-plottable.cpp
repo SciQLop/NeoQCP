@@ -84,12 +84,12 @@ public:
     GatedSource(std::shared_ptr<Src> inner, std::shared_ptr<Gate> gate)
         : mInner(std::move(inner)), mGate(std::move(gate)) {}
     int columnCount() const override { return mInner->columnCount(); }
-    int size() const override { return mInner->size(); }
-    double keyAt(int i) const override { return mInner->keyAt(i); }
+    qsizetype size() const override { return mInner->size(); }
+    double keyAt(qsizetype i) const override { return mInner->keyAt(i); }
     QCPRange keyRange(bool& found, QCP::SignDomain sd) const override { return mInner->keyRange(found, sd); }
-    int findBegin(double k, bool e) const override { return mInner->findBegin(k, e); }
-    int findEnd(double k, bool e) const override { return mInner->findEnd(k, e); }
-    double valueAt(int column, int i) const override
+    qsizetype findBegin(double k, bool e) const override { return mInner->findBegin(k, e); }
+    qsizetype findEnd(double k, bool e) const override { return mInner->findEnd(k, e); }
+    double valueAt(int column, qsizetype i) const override
     {
         mGate->entered.store(true);
         while (!mGate->open.load()) QThread::msleep(1);

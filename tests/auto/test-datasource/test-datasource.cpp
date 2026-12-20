@@ -477,7 +477,7 @@ void TestDataSource::indicesFollowTheThinnedPoints()
     const int end = src.size();
     const double pixelsPerKey = fitKeyPixelsPerUnit(mPlot, src);
 
-    std::vector<int> indices;
+    std::vector<qsizetype> indices;
     const auto data = src.linesInData(0, 0, end, pixelsPerKey, &indices);
     QCOMPARE(static_cast<int>(indices.size()), static_cast<int>(data.size()));
     int realPoints = 0;
@@ -499,7 +499,7 @@ void TestDataSource::indicesFollowTheThinnedPoints()
     QVERIFY(realPoints > 0);
 
     // Unthinned: the index is the source row, and a NaN sample keeps its own break marker.
-    std::vector<int> rawIndices;
+    std::vector<qsizetype> rawIndices;
     const auto raw = src.linesInData(0, 495, 505, 0.0, &rawIndices);
     QCOMPARE(static_cast<int>(rawIndices.size()), static_cast<int>(raw.size()));
     for (int i = 0; i < static_cast<int>(raw.size()); ++i)

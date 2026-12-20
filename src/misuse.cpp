@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QThread>
 #include <atomic>
+#include <limits>
 
 namespace qcp
 {
@@ -46,6 +47,19 @@ MisuseHandler setMisuseHandler(MisuseHandler newHandler)
 void reportMisuse(const char* where, const char* what)
 {
     handler().load()(tSite ? tSite : where, what);
+}
+
+std::optional<int> checkedInt(qsizetype n, const char* where)
+{
+    if (n < static_cast<qsizetype>(std::numeric_limits<int>::min())
+        || n > static_cast<qsizetype>(std::numeric_limits<int>::max()))
+    {
+        const QByteArray message = "size " + QByteArray::number(static_cast<qlonglong>(n))
+            + " is larger than this part can draw (INT_MAX)";
+        reportMisuse(where, message.constData());
+        return std::nullopt;
+    }
+    return static_cast<int>(n);
 }
 
 QByteArray invalidRangeMessage(const QCPRange& range, const char* target)

@@ -120,8 +120,8 @@ public:
             auto source = std::make_shared<QCPGrowableMultiDataSource>(
                 std::forward<KC>(keys), std::forward<std::vector<VC>>(valueColumns),
                 alreadySorted);
-            if (std::size_t(source->size()) != keyCount
-                || std::size_t(source->columnCount()) != columnCount)
+            if (source->size() != static_cast<qsizetype>(keyCount)
+                || source->columnCount() != static_cast<qsizetype>(columnCount))
                 return;
             setOwnedSource(std::move(source));
         }
@@ -203,6 +203,12 @@ public:
     void viewRowMajorData(std::span<const K> keys, const V* values,
                            qsizetype columns, qsizetype stride, qcp::Keeper keeper)
     {
+        if (columns < 0 || stride < 0)
+        {
+            qcp::reportMisuse(Q_FUNC_INFO,
+                              "viewRowMajorData: columns and stride must not be negative");
+            return;
+        }
         setDataSource(std::make_shared<QCPRowMajorMultiDataSource<K, V>>(
             keys, values, static_cast<qsizetype>(keys.size()), columns, stride,
             std::move(keeper)));
@@ -265,7 +271,7 @@ public:
     void setComponentSelection(int index, QCPDataSelection sel);
 
     // QCPPlottableInterface1D
-    [[nodiscard]] int dataCount() const override;
+    [[nodiscard]] qsizetype dataCount() const override;
     [[nodiscard]] double dataMainKey(int index) const override;
     [[nodiscard]] double dataSortKey(int index) const override;
     [[nodiscard]] double dataMainValue(int index) const override;
@@ -471,21 +477,22 @@ protected:
     [[nodiscard]] bool fillDrawable(const Fill& fill, int columnCount) const;
     [[nodiscard]] std::vector<qcp::fill::StripPoint> fillRows(const Fill& fill,
                                                               const QCPMultiDataSource& ds,
-                                                              int begin, int end) const;
+                                                              qsizetype begin,
+                                                              qsizetype end) const;
     [[nodiscard]] std::vector<qcp::fill::StripPoint>
     shapeFillRows(QCPDrawContext& context, const Fill& fill,
                   std::vector<qcp::fill::StripPoint> rows) const;
     //! Whether \a row of \a ds is in \a column's selection; a resampled row by its key.
     [[nodiscard]] bool rowIsSelected(int column, const QCPMultiDataSource& ds,
-                                     int row) const;
+                                     qsizetype row) const;
     //! One flag per vertex: whether its row is selected. A break (row -1) follows the vertex before.
     [[nodiscard]] std::vector<char> selectedVertices(int column,
                                                      const QCPMultiDataSource& ds,
-                                                     const std::vector<int>& rows) const;
+                                                     const std::vector<qsizetype>& rows) const;
     //! Records one component: its line in runs of equally selected rows, then its markers.
     //! \a rows holds each vertex's row in \a ds when asked for, else nothing.
     void recordComponent(QCPDrawContext& context, int column, std::vector<QPointF> line,
-                         const std::vector<int>& rows, const QCPMultiDataSource& ds,
+                         const std::vector<qsizetype>& rows, const QCPMultiDataSource& ds,
                          bool coloured, double impulseBaseline, const QCPScale& keyScale) const;
     //! Records \a line in \a style with \a pen; \a dataIdx, when not empty, colours it.
     void recordLine(QCPDrawContext& context, LineStyle style, std::vector<QPointF> line,
@@ -494,7 +501,7 @@ protected:
     //! The markers of \a line, the selected ones (\a selected per vertex, or \a allSelected when
     //! empty) in the selected style.
     void recordMarkers(QCPDrawContext& context, const QCPGraphComponent& comp,
-                       const std::vector<QPointF>& line, const std::vector<int>& rows,
+                       const std::vector<QPointF>& line, const std::vector<qsizetype>& rows,
                        bool indexed, const std::vector<char>& selected, bool allSelected) const;
     //! Whether the user styled or replaced the selection decorator: then it draws the selection,
     //! not the components' selected pens.
@@ -503,20 +510,20 @@ protected:
     [[nodiscard]] QCPScatterStyle selectedMarkerStyle(const QCPGraphComponent& comp) const;
     //! A decorator subclass's own decoration (the bracket), after the lines.
     void recordSelectionDecoration(QCPDrawContext& context) const;
-    void recordFills(QCPDrawContext& context, const QCPMultiDataSource& ds, int begin,
-                     int end) const;
+    void recordFills(QCPDrawContext& context, const QCPMultiDataSource& ds, qsizetype begin,
+                     qsizetype end) const;
     [[nodiscard]] bool errorBarsDrawable(const ErrorBars& spec, int columnCount) const;
     [[nodiscard]] QPen errorBarPen(const ErrorBars& spec) const;
     [[nodiscard]] std::vector<qcp::errorbars::Bar>
-    errorBarRows(const ErrorBars& spec, const QCPMultiDataSource& ds, int begin,
-                 int end) const;
+    errorBarRows(const ErrorBars& spec, const QCPMultiDataSource& ds, qsizetype begin,
+                 qsizetype end) const;
     [[nodiscard]] bool errorBarsFitInView(std::span<const qcp::errorbars::Bar> bars,
                                           double minSpacingPx) const;
     [[nodiscard]] std::vector<qcp::fill::StripPoint>
-    errorBandRows(const ErrorBars& spec, const QCPMultiDataSource& ds, int begin,
-                  int end) const;
+    errorBandRows(const ErrorBars& spec, const QCPMultiDataSource& ds, qsizetype begin,
+                  qsizetype end) const;
     void recordErrorBars(QCPDrawContext& context, const QCPMultiDataSource& ds,
-                         bool rawRows, int begin, int end) const;
+                         bool rawRows, qsizetype begin, qsizetype end) const;
     void rebuildL2(const ViewportParams& vp) const;
     void onViewportChanged(const QCPRange& newRange, const QCPRange& oldRange);
     void onKeyScaleChanged();
@@ -742,9 +749,9 @@ public:
         return this->read(0, [](const Part& source) { return source.columnCount(); });
     }
 
-    [[nodiscard]] int size() const
+    [[nodiscard]] qsizetype size() const
     {
-        return this->read(0, [](const Part& source) { return source.size(); });
+        return this->read(qsizetype{0}, [](const Part& source) { return source.size(); });
     }
 
     [[nodiscard]] bool empty() const
@@ -752,7 +759,7 @@ public:
         return this->read(true, [](const Part& source) { return source.empty(); });
     }
 
-    [[nodiscard]] double keyAt(int i) const
+    [[nodiscard]] double keyAt(qsizetype i) const
     {
         return this->read(0.0, [&](const Part& source) { return source.keyAt(i); });
     }
@@ -764,7 +771,7 @@ public:
         return this->read(QCPRange(), [&](const Part& source) { return source.keyRange(found, sd); });
     }
 
-    [[nodiscard]] double valueAt(int column, int i) const
+    [[nodiscard]] double valueAt(int column, qsizetype i) const
     {
         return this->read(0.0, [&](const Part& source) { return source.valueAt(column, i); });
     }
@@ -778,14 +785,18 @@ public:
         });
     }
 
-    [[nodiscard]] int findBegin(double sortKey, bool expandedRange = true) const
+    [[nodiscard]] qsizetype findBegin(double sortKey, bool expandedRange = true) const
     {
-        return this->read(-1, [&](const Part& source) { return source.findBegin(sortKey, expandedRange); });
+        return this->read(qsizetype{ -1 }, [&](const Part& source) {
+            return source.findBegin(sortKey, expandedRange);
+        });
     }
 
-    [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const
+    [[nodiscard]] qsizetype findEnd(double sortKey, bool expandedRange = true) const
     {
-        return this->read(-1, [&](const Part& source) { return source.findEnd(sortKey, expandedRange); });
+        return this->read(qsizetype{ -1 }, [&](const Part& source) {
+            return source.findEnd(sortKey, expandedRange);
+        });
     }
 
     [[nodiscard]] double gapThreshold() const

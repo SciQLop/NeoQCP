@@ -4648,7 +4648,7 @@ void TestMultiGraph::manySelectedRangesMarkEachRow()
     mg->setSelection(every2nd);
     QCOMPARE(mg->componentSelection(0).dataRangeCount(), rows / 2);
 
-    std::vector<int> all(static_cast<std::size_t>(rows));
+    std::vector<qsizetype> all(static_cast<std::size_t>(rows));
     std::iota(all.begin(), all.end(), 0);
     const std::vector<char> raw = mg->selectedVertices(0, *mg->dataSource().get(), all);
     const std::vector<char> keyed = mg->selectedVertices(0, *twin->dataSource().get(), all);

@@ -1,5 +1,6 @@
 #pragma once
 #include "../handle-fwd.h"
+#include "../misuse.h"
 #include "plottable-colormapped.h"
 #include <axis/axis.h>
 #include <datasource/async-pipeline.h>
@@ -62,9 +63,14 @@ public:
     template <typename K, typename V>
     void viewData(const K* keys, const V* values, qsizetype count, qcp::Keeper keeper)
     {
+        if (count < 0)
+        {
+            qcp::reportMisuse(Q_FUNC_INFO, "viewData: size must not be negative");
+            return;
+        }
         setDataSource(std::make_shared<QCPSoADataSource<std::span<const K>, std::span<const V>>>(
-            std::span<const K>(keys, static_cast<size_t>(count)),
-            std::span<const V>(values, static_cast<size_t>(count)), std::move(keeper)));
+            std::span<const K>(keys, static_cast<std::size_t>(count)),
+            std::span<const V>(values, static_cast<std::size_t>(count)), std::move(keeper)));
     }
     template <typename K, typename V>
     void viewData(std::span<const K> keys, std::span<const V> values, qcp::Keeper keeper)
@@ -313,9 +319,9 @@ public:
     using Base = QCPPartHandle<QCPHistogram2D, const QCPDataSource>;
     using Base::Base;
 
-    [[nodiscard]] int size() const
+    [[nodiscard]] qsizetype size() const
     {
-        return this->read(0, [](const QCPDataSource& source) { return source.size(); });
+        return this->read(qsizetype{0}, [](const QCPDataSource& source) { return source.size(); });
     }
 
     [[nodiscard]] bool empty() const
@@ -323,12 +329,12 @@ public:
         return this->read(true, [](const QCPDataSource& source) { return source.empty(); });
     }
 
-    [[nodiscard]] double keyAt(int i) const
+    [[nodiscard]] double keyAt(qsizetype i) const
     {
         return this->read(0.0, [&](const QCPDataSource& source) { return source.keyAt(i); });
     }
 
-    [[nodiscard]] double valueAt(int i) const
+    [[nodiscard]] double valueAt(qsizetype i) const
     {
         return this->read(0.0, [&](const QCPDataSource& source) { return source.valueAt(i); });
     }
@@ -348,13 +354,17 @@ public:
         });
     }
 
-    [[nodiscard]] int findBegin(double sortKey, bool expandedRange = true) const
+    [[nodiscard]] qsizetype findBegin(double sortKey, bool expandedRange = true) const
     {
-        return this->read(-1, [&](const QCPDataSource& source) { return source.findBegin(sortKey, expandedRange); });
+        return this->read(qsizetype{ -1 }, [&](const QCPDataSource& source) {
+            return source.findBegin(sortKey, expandedRange);
+        });
     }
 
-    [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const
+    [[nodiscard]] qsizetype findEnd(double sortKey, bool expandedRange = true) const
     {
-        return this->read(-1, [&](const QCPDataSource& source) { return source.findEnd(sortKey, expandedRange); });
+        return this->read(qsizetype{ -1 }, [&](const QCPDataSource& source) {
+            return source.findEnd(sortKey, expandedRange);
+        });
     }
 };

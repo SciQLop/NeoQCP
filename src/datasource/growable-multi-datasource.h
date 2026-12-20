@@ -43,15 +43,18 @@ public:
     }
 
     [[nodiscard]] int columnCount() const override { return static_cast<int>(mColumns.size()); }
-    [[nodiscard]] int size() const override { return static_cast<int>(mKeys.size()); }
+    [[nodiscard]] qsizetype size() const override
+    {
+        return static_cast<qsizetype>(mKeys.size());
+    }
 
-    [[nodiscard]] double keyAt(int i) const override
+    [[nodiscard]] double keyAt(qsizetype i) const override
     {
         Q_ASSERT(i >= 0 && i < size());
         return mKeys[static_cast<std::size_t>(i)];
     }
 
-    [[nodiscard]] double valueAt(int column, int i) const override
+    [[nodiscard]] double valueAt(int column, qsizetype i) const override
     {
         Q_ASSERT(column >= 0 && column < columnCount());
         Q_ASSERT(i >= 0 && i < size());
@@ -71,18 +74,19 @@ public:
                                      inKeyRange);
     }
 
-    [[nodiscard]] int findBegin(double sortKey, bool expandedRange = true) const override
+    [[nodiscard]] qsizetype findBegin(double sortKey, bool expandedRange = true) const override
     {
         return qcp::algo::findBegin(mKeys, sortKey, expandedRange);
     }
 
-    [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const override
+    [[nodiscard]] qsizetype findEnd(double sortKey, bool expandedRange = true) const override
     {
         return qcp::algo::findEnd(mKeys, sortKey, expandedRange);
     }
 
-    [[nodiscard]] std::vector<QPointF> linesInData(int column, int begin, int end, double pixelsPerKey,
-                                     std::vector<int>* sourceIndices = nullptr,
+    [[nodiscard]] std::vector<QPointF> linesInData(int column, qsizetype begin, qsizetype end,
+                                     double pixelsPerKey,
+                                     std::vector<qsizetype>* sourceIndices = nullptr,
                                      const QCPScale& keyScale = QCPScale(),
                                      bool cacheGaps = true) const override
     {
@@ -101,7 +105,7 @@ public:
                                       pixelsPerKey, sourceIndices, gapThreshold(), &gaps, keyScale);
     }
 
-    [[nodiscard]] qcp::algo::GapVector gapsBefore(int begin, int end, bool cacheGaps = true,
+    [[nodiscard]] qcp::algo::GapVector gapsBefore(qsizetype begin, qsizetype end, bool cacheGaps = true,
                                     const QCPScale& keyScale = QCPScale()) const override
     {
         if (!cacheGaps)
@@ -398,7 +402,7 @@ private:
         mGapCache.gaps = qcp::algo::GapVector();
     }
 
-    void ensureGapCache(int begin, int end, const QCPScale& keyScale) const
+    void ensureGapCache(qsizetype begin, qsizetype end, const QCPScale& keyScale) const
     {
         mGapCache.update(mKeys, begin, end, gapThreshold(), keyScale);
     }

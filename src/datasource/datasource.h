@@ -83,7 +83,7 @@ class QCPDataSource {
 public:
     virtual ~QCPDataSource() = default;
 
-    [[nodiscard]] virtual int size() const = 0;
+    [[nodiscard]] virtual qsizetype size() const = 0;
     [[nodiscard]] virtual bool empty() const { return size() == 0; }
 
     // Range queries (for axis auto-scaling)
@@ -108,8 +108,8 @@ public:
         double kLo = std::numeric_limits<double>::infinity(), kHi = -kLo;
         double vLo = kLo, vHi = -kLo;
         bool any = false;
-        const int n = size();
-        for (int i = 0; i < n; ++i)
+        const qsizetype n = size();
+        for (qsizetype i = 0; i < n; ++i)
         {
             const double k = keyAt(i);
             const double v = valueAt(i);
@@ -131,10 +131,10 @@ public:
     // Binary search on sorted keys.
     // expandedRange=true includes one extra point beyond the boundary
     // (needed for correct line rendering at viewport edges).
-    [[nodiscard]] virtual int findBegin(double sortKey, bool expandedRange = true) const = 0;
-    [[nodiscard]] virtual int findEnd(double sortKey, bool expandedRange = true) const = 0;
+    [[nodiscard]] virtual qsizetype findBegin(double sortKey, bool expandedRange = true) const = 0;
+    [[nodiscard]] virtual qsizetype findEnd(double sortKey, bool expandedRange = true) const = 0;
 
     // Per-element access (slow path: selection, tooltips)
-    [[nodiscard]] virtual double keyAt(int i) const = 0;
-    [[nodiscard]] virtual double valueAt(int i) const = 0;
+    [[nodiscard]] virtual double keyAt(qsizetype i) const = 0;
+    [[nodiscard]] virtual double valueAt(qsizetype i) const = 0;
 };

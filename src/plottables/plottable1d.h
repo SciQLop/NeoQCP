@@ -45,7 +45,7 @@ class QCPPlottableInterface1D
 public:
     virtual ~QCPPlottableInterface1D() = default;
     // introduced pure virtual methods:
-    [[nodiscard]] virtual int dataCount() const = 0;
+    [[nodiscard]] virtual qsizetype dataCount() const = 0;
     [[nodiscard]] virtual double dataMainKey(int index) const = 0;
     [[nodiscard]] virtual double dataSortKey(int index) const = 0;
     [[nodiscard]] virtual double dataMainValue(int index) const = 0;
@@ -76,7 +76,7 @@ public:
     virtual ~QCPPlottable1D() override;
 
     // virtual methods of 1d plottable interface:
-    [[nodiscard]] virtual int dataCount() const override;
+    [[nodiscard]] virtual qsizetype dataCount() const override;
     [[nodiscard]] virtual double dataMainKey(int index) const override;
     [[nodiscard]] virtual double dataSortKey(int index) const override;
     [[nodiscard]] virtual double dataMainValue(int index) const override;
@@ -360,7 +360,7 @@ QCPPlottable1D<DataType, Base>::~QCPPlottable1D()
   \copydoc QCPPlottableInterface1D::dataCount
 */
 template <class DataType, class Base>
-int QCPPlottable1D<DataType, Base>::dataCount() const
+qsizetype QCPPlottable1D<DataType, Base>::dataCount() const
 {
     return mDataContainer->size();
 }
@@ -577,9 +577,9 @@ public:
     using Base = QCPPartHandle<QCPPlottable, QCPPlottableInterface1D>;
     using Base::Base;
 
-    [[nodiscard]] int dataCount() const
+    [[nodiscard]] qsizetype dataCount() const
     {
-        return this->read(-1, [](const QCPPlottableInterface1D& i) { return i.dataCount(); });
+        return this->read(qsizetype{ -1 }, [](const QCPPlottableInterface1D& i) { return i.dataCount(); });
     }
     [[nodiscard]] double dataMainKey(int index) const
     {

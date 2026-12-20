@@ -471,8 +471,8 @@ QCPRange QCPHistogram2D::getValueRange(bool& foundRange, QCP::SignDomain inSignD
     foundRange = false;
     double lo = std::numeric_limits<double>::max();
     double hi = std::numeric_limits<double>::lowest();
-    const int n = mDataSource->size();
-    for (int i = 0; i < n; ++i)
+    const qsizetype n = mDataSource->size();
+    for (qsizetype i = 0; i < n; ++i)
     {
         const double k = mDataSource->keyAt(i);
         if (k < inKeyRange.lower || k > inKeyRange.upper)

@@ -1,5 +1,6 @@
 #include "test-datasource2d.h"
 #include "../retire-helper.h"
+#include "../misuse-recorder.h"
 #include <qcustomplot.h>
 #include <datasource/algorithms-2d.h>
 #include <datasource/soa-datasource-2d.h>
@@ -998,6 +999,36 @@ void TestDataSource2D::colormap2ViewData()
     // that reads them on the pool — drain the pipeline before this frame dies
     // (caught by ASan as stack-use-after-return).
     QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 5000);
+}
+
+void TestDataSource2D::viewDataRefusesNegativeSizes()
+{
+    double x[] = { 0.0, 1.0 };
+    double y[] = { 0.0, 1.0 };
+    double z[] = { 1.0, 2.0, 3.0, 4.0 };
+    auto* cm = mPlot->add<QCPColorMap2>().get();
+    {
+        test_misuse::Scoped scoped;
+        cm->viewData(x, -1, y, 2, z, 4, qcp::unowned);
+        QCOMPARE(test_misuse::calls.size(), size_t(1));
+        QVERIFY(cm->dataSource() == nullptr);
+        cm->viewData(x, 2, y, -1, z, 4, qcp::unowned);
+        QCOMPARE(test_misuse::calls.size(), size_t(2));
+        QVERIFY(cm->dataSource() == nullptr);
+        cm->viewData(x, 2, y, 2, z, -1, qcp::unowned);
+        QCOMPARE(test_misuse::calls.size(), size_t(3));
+        QVERIFY(cm->dataSource() == nullptr);
+    }
+
+    double keys[] = { 1.0, 2.0, 3.0 };
+    double values[] = { 10.0, 20.0, 30.0 };
+    auto* hist = mPlot->add<QCPHistogram2D>().get();
+    {
+        test_misuse::Scoped scoped;
+        hist->viewData(keys, values, -1, qcp::unowned);
+        QCOMPARE(test_misuse::calls.size(), size_t(1));
+        QVERIFY(hist->dataSource() == nullptr);
+    }
 }
 
 void TestDataSource2D::viewedBufferLivesWhileTheColorMapReadsIt()

@@ -154,12 +154,12 @@ double geometricHalf(double previous, double value, double next, double* above)
     return std::min(lower, upper);
 }
 
-int lowerBoundRaw(const double* x, int begin, int end, double value)
+qsizetype lowerBoundRaw(const double* x, qsizetype begin, qsizetype end, double value)
 {
-    int lo = begin, hi = end;
+    qsizetype lo = begin, hi = end;
     while (lo < hi)
     {
-        int mid = lo + (hi - lo) / 2;
+        qsizetype mid = lo + (hi - lo) / 2;
         if (x[mid] < value)
             lo = mid + 1;
         else
@@ -168,12 +168,13 @@ int lowerBoundRaw(const double* x, int begin, int end, double value)
     return lo;
 }
 
-int lowerBoundVirtual(const QCPDataSource2D& src, int begin, int end, double value)
+qsizetype lowerBoundVirtual(const QCPDataSource2D& src, qsizetype begin, qsizetype end,
+                            double value)
 {
-    int lo = begin, hi = end;
+    qsizetype lo = begin, hi = end;
     while (lo < hi)
     {
-        int mid = lo + (hi - lo) / 2;
+        qsizetype mid = lo + (hi - lo) / 2;
         if (src.xAt(mid) < value)
             lo = mid + 1;
         else
@@ -211,17 +212,21 @@ struct RawAccessor
     const double* x;
     YValues y;
     ZValues z;
-    int ys;
+    qsizetype ys;
     bool yIs2D;
 
-    double xAt(int i) const { return x[i]; }
-    double yAt(int i, int j) const
+    double xAt(qsizetype i) const { return x[i]; }
+    double yAt(qsizetype i, qsizetype j) const
     {
-        return yIs2D ? y[static_cast<std::ptrdiff_t>(i) * ys + j] : y[j];
+        return yIs2D ? y[static_cast<std::ptrdiff_t>(i) * static_cast<std::ptrdiff_t>(ys) + j]
+                     : y[j];
     }
-    double zAt(int i, int j) const { return z[static_cast<std::ptrdiff_t>(i) * ys + j]; }
+    double zAt(qsizetype i, qsizetype j) const
+    {
+        return z[static_cast<std::ptrdiff_t>(i) * static_cast<std::ptrdiff_t>(ys) + j];
+    }
 
-    int lowerBound(int begin, int end, double value) const
+    qsizetype lowerBound(qsizetype begin, qsizetype end, double value) const
     {
         return lowerBoundRaw(x, begin, end, value);
     }
@@ -230,14 +235,14 @@ struct RawAccessor
 struct VirtualAccessor
 {
     const QCPDataSource2D& src;
-    int ys;
+    qsizetype ys;
     bool yIs2D;
 
-    double xAt(int i) const { return src.xAt(i); }
-    double yAt(int i, int j) const { return src.yAt(i, j); }
-    double zAt(int i, int j) const { return src.zAt(i, j); }
+    double xAt(qsizetype i) const { return src.xAt(i); }
+    double yAt(qsizetype i, qsizetype j) const { return src.yAt(i, j); }
+    double zAt(qsizetype i, qsizetype j) const { return src.zAt(i, j); }
 
-    int lowerBound(int begin, int end, double value) const
+    qsizetype lowerBound(qsizetype begin, qsizetype end, double value) const
     {
         return lowerBoundVirtual(src, begin, end, value);
     }
@@ -256,16 +261,16 @@ template <ValueSpace Space, typename Accessor>
 void resampleRange(
     const Accessor& acc,
     int xbBegin, int xbEnd,
-    int xBegin, int xEnd, int ctxBegin, int ctxCount,
+    qsizetype xBegin, qsizetype xEnd, qsizetype ctxBegin, qsizetype ctxCount,
     const std::vector<double>& xAxis, const std::vector<double>& xEdges,
     const std::vector<bool>& gapBetween,
     const std::vector<double>& yAxis,
-    int ny, int ys,
+    int ny, qsizetype ys,
     const QCPScale& xScale, const QCPScale& yScale, bool yLog, bool ySymlog, bool variableY,
     const QCPScale& zScale, double* accum, uint32_t* counts, uint8_t* nonPositive)
 {
-    auto computeYBinRanges = [&](int col, std::vector<BinRange>& ranges) {
-        for (int yj = 0; yj < ys; ++yj)
+    auto computeYBinRanges = [&](qsizetype col, std::vector<BinRange>& ranges) {
+        for (qsizetype yj = 0; yj < ys; ++yj)
         {
             double yVal = acc.yAt(col, yj);
             double yLo, yHi;
@@ -337,18 +342,19 @@ void resampleRange(
     // as the single-threaded scan); for any other chunk, a binary search at
     // the chunk's first bin edge (mirrors qcp::algo::binMinMaxMultiParallel's
     // per-chunk findBegin seeding).
-    int srcCursor = (xbBegin == 0) ? xBegin : acc.lowerBound(xBegin, xEnd, xEdges[xbBegin]);
+    qsizetype srcCursor
+        = (xbBegin == 0) ? xBegin : acc.lowerBound(xBegin, xEnd, xEdges[xbBegin]);
 
     for (int xb = xbBegin; xb < xbEnd; ++xb)
     {
         double binLo = xEdges[xb];
         double binHi = xEdges[xb + 1];
 
-        const int keyBegin = acc.lowerBound(srcCursor, xEnd, binLo);
-        int colBegin = keyBegin;
+        const qsizetype keyBegin = acc.lowerBound(srcCursor, xEnd, binLo);
+        qsizetype colBegin = keyBegin;
         if (colBegin > xBegin) --colBegin;
 
-        int colEnd = acc.lowerBound(colBegin, xEnd, binHi);
+        qsizetype colEnd = acc.lowerBound(colBegin, xEnd, binHi);
         if (colEnd < xEnd) ++colEnd;
         // A bin with no sample of its own (a grid coarser than the pixels) is filled by the
         // column whose span covers its centre, so a sparse key axis still paints its own band.
@@ -356,9 +362,9 @@ void resampleRange(
         const bool binHasKeys = keyBegin < xEnd && acc.xAt(keyBegin) < binHi;
         const double binCenter = (binLo + binHi) * 0.5;
 
-        for (int xi = colBegin; xi < colEnd; ++xi)
+        for (qsizetype xi = colBegin; xi < colEnd; ++xi)
         {
-            int ci = xi - ctxBegin;
+            qsizetype ci = xi - ctxBegin;
             double xVal = acc.xAt(xi);
 
             bool gapLeft = (ci > 0) && gapBetween[ci - 1];
@@ -471,17 +477,17 @@ void resampleRange(
 template <typename Accessor>
 void resampleImpl(
     const Accessor& acc,
-    int xBegin, int xEnd, int ctxBegin, int ctxEnd,
+    qsizetype xBegin, qsizetype xEnd, qsizetype ctxBegin, qsizetype ctxEnd,
     const std::vector<double>& xAxis, const std::vector<double>& yAxis,
     const std::vector<double>& xEdges,
-    int nx, int ny, int ys,
+    int nx, int ny, qsizetype ys,
     const QCPScale& yScale, bool variableY, const QCPScale& zScale, const QCPScale& xScale,
     double gapThreshold,
     double* outData,
     ResampleCache* cache,
     bool forceSerial)
 {
-    int ctxCount = ctxEnd - ctxBegin;
+    const qsizetype ctxCount = ctxEnd - ctxBegin;
 
     std::vector<bool> localGapBetween;
     std::vector<bool>& gapBetween = cache ? cache->gapBetween : localGapBetween;
@@ -490,7 +496,7 @@ void resampleImpl(
     // Gap detection
     if (gapThreshold > 0 && ctxCount > 2)
     {
-        for (int i = 0; i < ctxCount - 1; ++i)
+        for (qsizetype i = 0; i < ctxCount - 1; ++i)
         {
             double dx = acc.xAt(ctxBegin + i + 1) - acc.xAt(ctxBegin + i);
             double refDx = std::numeric_limits<double>::max();
@@ -537,7 +543,8 @@ void resampleImpl(
     // chunks to finish. Only worth it once there's enough work to amortize
     // the thread dispatch cost (cost is ~O(visible source cells) regardless
     // of target size, so gate on that, not on nx).
-    long long cellBudget = static_cast<long long>(xEnd - xBegin) * ys;
+    long long cellBudget
+        = static_cast<long long>(xEnd - xBegin) * static_cast<long long>(ys);
     int threadCount = forceSerial ? 1 : qcp::algo::innerThreadCount();
     threadCount = std::min(threadCount, nx);
     // Splits [0, count) into `threadCount` contiguous chunks and runs `body`
@@ -598,7 +605,7 @@ void resampleImpl(
 
 QCPColorMapData* resample(
     const QCPDataSource2D& src,
-    int xBegin, int xEnd,
+    qsizetype xBegin, qsizetype xEnd,
     const QCPRange& xRange, const QCPRange& yRange,
     int targetWidth, int targetHeight,
     const QCPScale& yScale,
@@ -609,7 +616,7 @@ QCPColorMapData* resample(
     const QCPScale& xScale)
 {
     PROFILE_HERE_N("resample");
-    int srcCount = xEnd - xBegin;
+    const qsizetype srcCount = xEnd - xBegin;
     if (srcCount < 2 || targetWidth < 1 || targetHeight < 1)
         return nullptr;
     if (xRange.lower >= xRange.upper || yRange.lower >= yRange.upper)
@@ -640,7 +647,7 @@ QCPColorMapData* resample(
         }
     }
 
-    int ys = src.ySize();
+    const qsizetype ys = src.ySize();
     bool variableY = src.yIs2D();
 
     auto* data = new QCPColorMapData(nx, ny, {xAxis.front(), xAxis.back()},
@@ -651,8 +658,8 @@ QCPColorMapData* resample(
         return nullptr;
     }
 
-    int ctxBegin = std::max(0, xBegin - 1);
-    int ctxEnd = std::min(src.xSize(), xEnd + 1);
+    const qsizetype ctxBegin = std::max(qsizetype{0}, xBegin - 1);
+    const qsizetype ctxEnd = std::min(src.xSize(), xEnd + 1);
 
     auto xEdges = generateBinEdges(xAxis, xScale);
 

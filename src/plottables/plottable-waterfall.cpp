@@ -14,15 +14,15 @@ QCPWaterfallDataAdapter::QCPWaterfallDataAdapter(
 }
 
 int QCPWaterfallDataAdapter::columnCount() const { return mSource ? mSource->columnCount() : 0; }
-int QCPWaterfallDataAdapter::size() const { return mSource ? mSource->size() : 0; }
-double QCPWaterfallDataAdapter::keyAt(int i) const { return mSource ? mSource->keyAt(i) : 0.0; }
+qsizetype QCPWaterfallDataAdapter::size() const { return mSource ? mSource->size() : 0; }
+double QCPWaterfallDataAdapter::keyAt(qsizetype i) const { return mSource ? mSource->keyAt(i) : 0.0; }
 QCPRange QCPWaterfallDataAdapter::keyRange(bool& found, QCP::SignDomain sd) const
 {
     if (!mSource) { found = false; return QCPRange(); }
     return mSource->keyRange(found, sd);
 }
-int QCPWaterfallDataAdapter::findBegin(double sortKey, bool expandedRange) const { return mSource ? mSource->findBegin(sortKey, expandedRange) : 0; }
-int QCPWaterfallDataAdapter::findEnd(double sortKey, bool expandedRange) const { return mSource ? mSource->findEnd(sortKey, expandedRange) : 0; }
+qsizetype QCPWaterfallDataAdapter::findBegin(double sortKey, bool expandedRange) const { return mSource ? mSource->findBegin(sortKey, expandedRange) : 0; }
+qsizetype QCPWaterfallDataAdapter::findEnd(double sortKey, bool expandedRange) const { return mSource ? mSource->findEnd(sortKey, expandedRange) : 0; }
 
 double QCPWaterfallDataAdapter::transform(int column, double rawValue) const
 {
@@ -31,7 +31,7 @@ double QCPWaterfallDataAdapter::transform(int column, double rawValue) const
     return offset + rawValue * norm * mGain;
 }
 
-double QCPWaterfallDataAdapter::valueAt(int column, int i) const
+double QCPWaterfallDataAdapter::valueAt(int column, qsizetype i) const
 {
     if (!mSource) return 0.0;
     return transform(column, mSource->valueAt(column, i));
@@ -53,21 +53,21 @@ QCPRange QCPWaterfallDataAdapter::valueRange(int column, bool& found, QCP::SignD
 }
 
 QCPWaterfallDataAdapter::TransformedWindow
-QCPWaterfallDataAdapter::transformedWindow(int column, int begin, int end) const
+QCPWaterfallDataAdapter::transformedWindow(int column, qsizetype begin, qsizetype end) const
 {
     TransformedWindow window;
-    window.keys.resize(end - begin);
-    window.values.resize(end - begin);
-    for (int i = begin; i < end; ++i) {
-        window.keys[i - begin] = mSource->keyAt(i);
-        window.values[i - begin] = transform(column, mSource->valueAt(column, i));
+    window.keys.resize(static_cast<std::size_t>(end - begin));
+    window.values.resize(static_cast<std::size_t>(end - begin));
+    for (qsizetype i = begin; i < end; ++i) {
+        window.keys[static_cast<std::size_t>(i - begin)] = mSource->keyAt(i);
+        window.values[static_cast<std::size_t>(i - begin)] = transform(column, mSource->valueAt(column, i));
     }
     return window;
 }
 
-std::vector<QPointF> QCPWaterfallDataAdapter::linesInData(int column, int begin, int end,
+std::vector<QPointF> QCPWaterfallDataAdapter::linesInData(int column, qsizetype begin, qsizetype end,
                                                            double pixelsPerKey,
-                                                           std::vector<int>* sourceIndices,
+                                                           std::vector<qsizetype>* sourceIndices,
                                                            const QCPScale& keyScale,
                                                            bool /*cacheGaps*/) const
 {
@@ -80,7 +80,7 @@ std::vector<QPointF> QCPWaterfallDataAdapter::linesInData(int column, int begin,
     auto pts = qcp::algo::linesInData(w.keys, w.values, 0, end - begin, pixelsPerKey,
                                       sourceIndices, gapThreshold(), &gaps, keyScale);
     if (sourceIndices)
-        for (int& i : *sourceIndices)
+        for (qsizetype& i : *sourceIndices)
             if (i >= 0) i += begin;
     return pts;
 }
@@ -209,7 +209,7 @@ void QCPWaterfallGraph::recomputeNormFactors()
         return;
     }
     int cols = mOriginalSource->columnCount();
-    int n = mOriginalSource->size();
+    qsizetype n = mOriginalSource->size();
     mCachedNormFactors.resize(cols);
     for (int c = 0; c < cols; ++c) {
         if (!mNormalize) {
@@ -217,7 +217,7 @@ void QCPWaterfallGraph::recomputeNormFactors()
             continue;
         }
         double maxAbs = 0.0;
-        for (int i = 0; i < n; ++i)
+        for (qsizetype i = 0; i < n; ++i)
             maxAbs = qMax(maxAbs, qAbs(mOriginalSource->valueAt(c, i)));
         mCachedNormFactors[c] = (maxAbs > 0.0) ? (1.0 / maxAbs) : 1.0;
     }

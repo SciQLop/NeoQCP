@@ -29,18 +29,18 @@ public:
     [[nodiscard]] const KeyContainer& keys() const { return mKeys; }
     [[nodiscard]] const ValueContainer& values() const { return mValues; }
 
-    [[nodiscard]] int size() const override
+    [[nodiscard]] qsizetype size() const override
     {
-        return static_cast<int>(std::ranges::size(mKeys));
+        return static_cast<qsizetype>(std::ranges::size(mKeys));
     }
 
-    [[nodiscard]] double keyAt(int i) const override
+    [[nodiscard]] double keyAt(qsizetype i) const override
     {
         Q_ASSERT(i >= 0 && i < size());
         return static_cast<double>(mKeys[i]);
     }
 
-    [[nodiscard]] double valueAt(int i) const override
+    [[nodiscard]] double valueAt(qsizetype i) const override
     {
         Q_ASSERT(i >= 0 && i < size());
         return static_cast<double>(mValues[i]);
@@ -64,11 +64,11 @@ public:
                               bool valuePositiveOnly = false) const override
     {
         PROFILE_HERE_N("SoA::finiteKeyValueBounds");
-        const int n = static_cast<int>(std::ranges::size(mKeys));
+        const qsizetype n = static_cast<qsizetype>(std::ranges::size(mKeys));
         double kLo = std::numeric_limits<double>::infinity(), kHi = -kLo;
         double vLo = kLo, vHi = -kLo;
         bool any = false;
-        for (int i = 0; i < n; ++i)
+        for (qsizetype i = 0; i < n; ++i)
         {
             const double k = static_cast<double>(mKeys[i]);
             const double v = static_cast<double>(mValues[i]);
@@ -87,12 +87,12 @@ public:
         return true;
     }
 
-    [[nodiscard]] int findBegin(double sortKey, bool expandedRange = true) const override
+    [[nodiscard]] qsizetype findBegin(double sortKey, bool expandedRange = true) const override
     {
         return qcp::algo::findBegin(mKeys, sortKey, expandedRange);
     }
 
-    [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const override
+    [[nodiscard]] qsizetype findEnd(double sortKey, bool expandedRange = true) const override
     {
         return qcp::algo::findEnd(mKeys, sortKey, expandedRange);
     }

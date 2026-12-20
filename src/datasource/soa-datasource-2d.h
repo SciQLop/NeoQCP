@@ -33,19 +33,22 @@ public:
     [[nodiscard]] const YC& y() const { return mY; }
     [[nodiscard]] const ZC& z() const { return mZ; }
 
-    [[nodiscard]] int xSize() const override { return static_cast<int>(std::ranges::size(mX)); }
-    [[nodiscard]] int ySize() const override { return mYSize; }
+    [[nodiscard]] qsizetype xSize() const override
+    {
+        return static_cast<qsizetype>(std::ranges::size(mX));
+    }
+    [[nodiscard]] qsizetype ySize() const override { return mYSize; }
     [[nodiscard]] bool yIs2D() const override { return mYIs2D; }
 
-    [[nodiscard]] double xAt(int i) const override { return static_cast<double>(mX[i]); }
+    [[nodiscard]] double xAt(qsizetype i) const override { return static_cast<double>(mX[i]); }
 
-    [[nodiscard]] double yAt(int i, int j) const override
+    [[nodiscard]] double yAt(qsizetype i, qsizetype j) const override
     {
         return mYIs2D ? static_cast<double>(mY[i * mYSize + j])
                       : static_cast<double>(mY[j]);
     }
 
-    [[nodiscard]] double zAt(int i, int j) const override
+    [[nodiscard]] double zAt(qsizetype i, qsizetype j) const override
     {
         return static_cast<double>(mZ[i * mYSize + j]);
     }
@@ -60,17 +63,18 @@ public:
         return qcp::algo2d::yRange(mY, found, sd);
     }
 
-    [[nodiscard]] QCPRange zRange(bool& found, int xBegin = 0, int xEnd = -1) const override
+    [[nodiscard]] QCPRange zRange(bool& found, qsizetype xBegin = 0,
+                                  qsizetype xEnd = -1) const override
     {
         return qcp::algo2d::zRange(mZ, mYSize, found, xBegin, xEnd);
     }
 
-    [[nodiscard]] int findXBegin(double sortKey) const override
+    [[nodiscard]] qsizetype findXBegin(double sortKey) const override
     {
         return qcp::algo2d::findXBegin(mX, sortKey);
     }
 
-    [[nodiscard]] int findXEnd(double sortKey) const override
+    [[nodiscard]] qsizetype findXEnd(double sortKey) const override
     {
         return qcp::algo2d::findXEnd(mX, sortKey);
     }
@@ -111,7 +115,7 @@ private:
             && (ny == nz || ny == nz / nx);
         if (valid)
         {
-            mYSize = static_cast<int>(nz / nx);
+            mYSize = static_cast<qsizetype>(nz / nx);
             mYIs2D = (ny == nz);
         }
         else
@@ -131,7 +135,7 @@ private:
     XC mX;
     YC mY;
     ZC mZ;
-    int mYSize;
-    bool mYIs2D;
+    qsizetype mYSize = 0;
+    bool mYIs2D = false;
     qcp::Keeper mKeeper;
 };

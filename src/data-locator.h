@@ -32,7 +32,7 @@ public:
 
     [[nodiscard]] double data() const { return mData; }
 
-    [[nodiscard]] int dataIndex() const { return mDataIndex; }
+    [[nodiscard]] qsizetype dataIndex() const { return mDataIndex; }
 
     [[nodiscard]] const QVector<double>& componentValues() const { return mComponentValues; }
 
@@ -47,7 +47,7 @@ private:
     double mKey = 0;
     double mValue = 0;
     double mData = std::numeric_limits<double>::quiet_NaN();
-    int mDataIndex = -1;
+    qsizetype mDataIndex = -1;
     QVector<double> mComponentValues;
 
     bool locateCurve(const QPointF& pixelPos);

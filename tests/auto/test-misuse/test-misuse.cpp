@@ -7,6 +7,7 @@
 #include <cmath>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 
 namespace
@@ -59,6 +60,21 @@ void TestMisuse::checkOrReturnRefuses()
     QCOMPARE(test_misuse::calls.size(), size_t(1));
     QCOMPARE(guarded(true), 1);
     QCOMPARE(test_misuse::calls.size(), size_t(1));
+}
+
+void TestMisuse::checkedIntRefusesTooLarge()
+{
+    const std::optional<int> largest = qcp::checkedInt(INT_MAX, "t");
+    QVERIFY(largest.has_value());
+    QCOMPARE(*largest, INT_MAX);
+    QVERIFY(test_misuse::calls.empty());
+
+    const std::optional<int> tooLarge = qcp::checkedInt(qsizetype{ INT_MAX } + 1, "t");
+    QVERIFY(!tooLarge.has_value());
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(test_misuse::calls[0].where, std::string("t"));
+    QCOMPARE(test_misuse::calls[0].what,
+             std::string("size 2147483648 is larger than this part can draw (INT_MAX)"));
 }
 
 void TestMisuse::setMisuseHandlerReturnsPrevious()

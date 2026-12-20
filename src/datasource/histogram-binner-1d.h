@@ -31,7 +31,7 @@ inline std::optional<QCPRange> finiteValueBounds(const QCPMultiDataSource& src,
 {
     std::optional<QCPRange> bounds;
     for (int c = 0; c < src.columnCount(); ++c)
-        for (int i = 0; i < src.size(); ++i)
+        for (qsizetype i = 0; i < src.size(); ++i)
         {
             const double v = src.valueAt(c, i);
             if (!detail::binnable(v, positiveOnly))
@@ -78,7 +78,7 @@ inline Histogram1D bin1d(const QCPMultiDataSource& src, QCPRange range, int bins
     Histogram1D h { binEdges(range, bins, scale), std::vector(columns, std::vector<double>(bins, 0.0)),
                     std::vector<int>(columns, 0), scale };
     for (int c = 0; c < columns; ++c)
-        for (int i = 0; i < src.size(); ++i)
+        for (qsizetype i = 0; i < src.size(); ++i)
         {
             const double v = src.valueAt(c, i);
             // The range check keeps BinAxis::index's clamp from piling outside values into edge bins.

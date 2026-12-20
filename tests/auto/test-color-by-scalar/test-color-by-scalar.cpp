@@ -97,12 +97,12 @@ public:
     // Stands in for a source mutated in place (the graph is told via dataChanged()).
     void setInner(std::shared_ptr<QCPMultiDataSource> inner) { mInner = std::move(inner); }
     int columnCount() const override { return mInner->columnCount(); }
-    int size() const override { return mInner->size(); }
-    double keyAt(int i) const override { return mInner->keyAt(i); }
+    qsizetype size() const override { return mInner->size(); }
+    double keyAt(qsizetype i) const override { return mInner->keyAt(i); }
     QCPRange keyRange(bool& f, QCP::SignDomain sd) const override { return mInner->keyRange(f, sd); }
-    int findBegin(double k, bool e) const override { return mInner->findBegin(k, e); }
-    int findEnd(double k, bool e) const override { return mInner->findEnd(k, e); }
-    double valueAt(int c, int i) const override { return mInner->valueAt(c, i); }
+    qsizetype findBegin(double k, bool e) const override { return mInner->findBegin(k, e); }
+    qsizetype findEnd(double k, bool e) const override { return mInner->findEnd(k, e); }
+    double valueAt(int c, qsizetype i) const override { return mInner->valueAt(c, i); }
     QCPRange valueRange(int c, bool& f, QCP::SignDomain sd, const QCPRange& r) const override
     { return mInner->valueRange(c, f, sd, r); }
 private:
@@ -125,7 +125,7 @@ void mixedData(std::vector<double>& keys, std::vector<double>& values)
     }
 }
 
-void checkValuesComeFromIndices(const std::vector<QPointF>& pts, const std::vector<int>& idx,
+void checkValuesComeFromIndices(const std::vector<QPointF>& pts, const std::vector<qsizetype>& idx,
                                 const std::vector<double>& values)
 {
     QCOMPARE(idx.size(), pts.size());
@@ -149,14 +149,14 @@ void TestColorByScalar::linesInDataIndexedMatchesPlainAndMarksGaps()
     std::vector<double> keys {0, 1, 2, 3, 4, 10, 11, 12};
     std::vector<double> values {0, 1, 2, std::nan(""), 4, 5, 6, 7};
 
-    std::vector<int> idx;
+    std::vector<qsizetype> idx;
     const auto indexed = qcp::algo::linesInData(keys, values, 0, 8, 0, &idx);
     const auto plain = qcp::algo::linesInData(keys, values, 0, 8, 0);
 
     QCOMPARE(indexed.size(), plain.size());
     for (std::size_t k = 0; k < plain.size(); ++k)
         QVERIFY(indexed[k] == plain[k] || (std::isnan(indexed[k].x()) && std::isnan(plain[k].x())));
-    QCOMPARE(idx, (std::vector<int>{0, 1, 2, -1, 4, -1, 5, 6, 7}));
+    QCOMPARE(idx, (std::vector<qsizetype>{0, 1, 2, -1, 4, -1, 5, 6, 7}));
 }
 
 void TestColorByScalar::thinnedLinesInDataValuesComeFromTheirIndex()
@@ -166,7 +166,7 @@ void TestColorByScalar::thinnedLinesInDataValuesComeFromTheirIndex()
     const int n = static_cast<int>(keys.size());
     const double pixelsPerKey = 4; // 400 pixels over keys 0..100
 
-    std::vector<int> idx;
+    std::vector<qsizetype> idx;
     const auto indexed = qcp::algo::linesInData(keys, values, 0, n, pixelsPerKey, &idx);
     const auto plain = qcp::algo::linesInData(keys, values, 0, n, pixelsPerKey);
     QCOMPARE(indexed.size(), plain.size());
@@ -182,13 +182,13 @@ void TestColorByScalar::defaultIndexedImplementationMatchesSoA()
     ForwardingSource generic(soa);
     const int n = static_cast<int>(keys.size());
 
-    std::vector<int> a, b;
+    std::vector<qsizetype> a, b;
     const auto gl = generic.linesInData(0, 0, n, 0, &a);
     const auto sl = soa->linesInData(0, 0, n, 0, &b);
     QCOMPARE(gl.size(), sl.size());
     QCOMPARE(a, b);
 
-    std::vector<int> c, d;
+    std::vector<qsizetype> c, d;
     const auto g = generic.linesInData(0, 100, 5000, 4, &c);
     const auto s = soa->linesInData(0, 100, 5000, 4, &d);
     QCOMPARE(g.size(), s.size());
@@ -201,7 +201,7 @@ void TestColorByScalar::defaultIndexedImplementationHandlesAnEmptyWindow()
     ForwardingSource generic(makeSource({0, 1, 2, 3}, {{0, 1, 0, 1}}));
     for (auto [begin, end] : {std::pair{3, 1}, std::pair{2, 2}})
     {
-        std::vector<int> a{7}, b{7};
+        std::vector<qsizetype> a{7}, b{7};
         QVERIFY(generic.linesInData(0, begin, end, 0, &a).empty());
         QVERIFY(generic.linesInData(0, begin, end, 100, &b).empty());
         QVERIFY(a.empty());
@@ -228,7 +228,7 @@ void TestColorByScalar::rowMajorIndexedMatchesSoA()
 
     for (int col = 0; col < 2; ++col)
     {
-        std::vector<int> a, b;
+        std::vector<qsizetype> a, b;
         QCOMPARE(rowMajor.linesInData(col, 0, n, 4, &a).size(), soa->linesInData(col, 0, n, 4, &b).size());
         QCOMPARE(a, b);
         QCOMPARE(rowMajor.linesInData(col, 0, n, 0, &a).size(), soa->linesInData(col, 0, n, 0, &b).size());
@@ -255,13 +255,14 @@ std::shared_ptr<QCPMultiDataSource> holeySource(int n)
 
 void checkOrigin(const qcp::algo::MultiColumnBinResult& bins, const QCPMultiDataSource& src)
 {
-    const int s = bins.stride();
-    QCOMPARE(static_cast<int>(bins.origin.size()), static_cast<int>(bins.values.size()));
+    const qsizetype s = bins.stride();
+    QCOMPARE(static_cast<qsizetype>(bins.origin.size()),
+             static_cast<qsizetype>(bins.values.size()));
     for (int c = 0; c < bins.numColumns; ++c)
-        for (int r = 0; r < s; ++r)
+        for (qsizetype r = 0; r < s; ++r)
         {
             const double v = bins.values[c * s + r];
-            const int o = bins.origin[c * s + r];
+            const qsizetype o = bins.origin[c * s + r];
             if (std::isnan(v)) { QCOMPARE(o, -1); continue; }
             QVERIFY(o >= 0);
             QCOMPARE(src.valueAt(c, o), v);
@@ -324,7 +325,7 @@ void TestColorByScalar::l2OriginComposesThroughL1AndCompacts()
 
     for (int c = 0; c < 2; ++c)
     {
-        std::vector<int> idx;
+        std::vector<qsizetype> idx;
         const auto pts = l2->linesInData(c, 0, l2->size(), 0, &idx);
         QCOMPARE(idx.size(), pts.size());
         int gapMarkers = 0;

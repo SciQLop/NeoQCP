@@ -2,6 +2,7 @@
 
 #include "../axis/scale.h"
 
+#include <QtGlobal>
 #include <cstdint>
 #include <vector>
 
@@ -50,7 +51,7 @@ struct ResampleCache
 // comparisons; production callers should leave it false.
 QCPColorMapData* resample(
     const QCPDataSource2D& src,
-    int xBegin, int xEnd,
+    qsizetype xBegin, qsizetype xEnd,
     const QCPRange& xRange, const QCPRange& yRange,
     int targetWidth, int targetHeight,
     const QCPScale& yScale,

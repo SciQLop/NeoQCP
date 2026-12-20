@@ -53,6 +53,10 @@ private slots:
     // Shape validation (degrade to empty, never UB/abort)
     void soaMismatchedColumnDegradesToEmpty();
     void rowMajorInvalidShapeDegradesToEmpty();
+    void rowMajorRefusesNegativeShape();
+    void graphViewRowMajorDataRefusesNegativeShape();
+    void sizesAreQsizetype();
+    void aSourceLargerThanIntMax();
 
     // resampleL2Multi correctness
     void l2MultiBasicMinMax();

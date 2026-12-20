@@ -460,7 +460,7 @@ void QCPGraph::setData(std::vector<double> keys, std::vector<double> values,
     columns.push_back(std::move(values)); // not {std::move(values)}: a braced list copies
     auto source = std::make_shared<QCPGrowableMultiDataSource>(std::move(keys),
                                                                std::move(columns), alreadySorted);
-    if (source->size() != keyCount || source->columnCount() != 1)
+    if (source->size() != static_cast<qsizetype>(keyCount) || source->columnCount() != 1)
         return; // the source refused the shape or a non-finite key: no change
     setOwnedSource(std::move(source));
 }
@@ -1344,7 +1344,7 @@ void QCPGraph::setComponentSelection(int index, QCPDataSelection sel)
 
 // --- QCPPlottableInterface1D ---
 
-int QCPGraph::dataCount() const
+qsizetype QCPGraph::dataCount() const
 {
     return mDataSource ? mDataSource->size() : 0;
 }
@@ -2029,8 +2029,8 @@ void QCPGraph::draw(QCPDrawContext& context) const
     const QCPKeyWindow window = context.keyWindow();
     const bool unbounded = !(window.keys.size() > 0.0);
 
-    const int begin = unbounded ? 0 : ds->findBegin(window.keys.lower);
-    const int end = unbounded ? ds->size() : ds->findEnd(window.keys.upper);
+    const qsizetype begin = unbounded ? 0 : ds->findBegin(window.keys.lower);
+    const qsizetype end = unbounded ? ds->size() : ds->findEnd(window.keys.upper);
     if (begin >= end)
         return;
 
@@ -2084,7 +2084,7 @@ void QCPGraph::draw(QCPDrawContext& context) const
 
         // The rows a vertex comes from are only asked for when a colour or a selection needs them.
         const bool wantsRows = coloured || !comp.selection.isEmpty();
-        std::vector<int> sourceIndices;
+        std::vector<qsizetype> sourceIndices;
         std::vector<QPointF> line
             = ds->linesInData(c, begin, end, pixelsPerKey, wantsRows ? &sourceIndices : nullptr,
                               keyScale);
@@ -2108,8 +2108,8 @@ void QCPGraph::drawInDataSpace(QCPDrawContext& context) const
     QCPMultiDataSource& ds = *mDataSource;
     const QCPKeyWindow window = context.keyWindow();
     const bool unbounded = !(window.keys.size() > 0.0);
-    const int begin = unbounded ? 0 : ds.findBegin(window.keys.lower);
-    const int end = unbounded ? ds.size() : ds.findEnd(window.keys.upper);
+    const qsizetype begin = unbounded ? 0 : ds.findBegin(window.keys.lower);
+    const qsizetype end = unbounded ? ds.size() : ds.findEnd(window.keys.upper);
     if (begin >= end)
         return;
 
@@ -2143,7 +2143,7 @@ void QCPGraph::drawInDataSpace(QCPDrawContext& context) const
         // simplify: no decimation on this branch; every row is recorded and mapped per frame.
         // Upgrade: the J-6 box query and data-space decimation by keyWindow().
         const bool wantsRows = coloured || !comp.selection.isEmpty();
-        std::vector<int> sourceIndices;
+        std::vector<qsizetype> sourceIndices;
         std::vector<QPointF> line
             = ds.linesInData(c, begin, end, /*pixelsPerKey=*/0.0,
                              wantsRows ? &sourceIndices : nullptr, /*keyScale=*/keyScale,
@@ -2188,7 +2188,7 @@ std::vector<SelectionRun> selectionRuns(const std::vector<char>& selected)
 } // namespace
 
 std::vector<char> QCPGraph::selectedVertices(int column, const QCPMultiDataSource& ds,
-                                                  const std::vector<int>& rows) const
+                                                  const std::vector<qsizetype>& rows) const
 {
     std::vector<char> selected(rows.size(), 0);
     char previous = 0;
@@ -2202,7 +2202,7 @@ std::vector<char> QCPGraph::selectedVertices(int column, const QCPMultiDataSourc
 }
 
 void QCPGraph::recordComponent(QCPDrawContext& context, int column, std::vector<QPointF> line,
-                                    const std::vector<int>& rows,
+                                    const std::vector<qsizetype>& rows,
                                     const QCPMultiDataSource& ds, bool coloured,
                                     double impulseBaseline, const QCPScale& keyScale) const
 {
@@ -2212,7 +2212,11 @@ void QCPGraph::recordComponent(QCPDrawContext& context, int column, std::vector<
     const bool indexed = coloured && aligned;
     QVector<int> dataIdx;
     if (indexed)
-        dataIdx = QVector<int>(rows.begin(), rows.end());
+    {
+        dataIdx.reserve(static_cast<qsizetype>(rows.size()));
+        for (const qsizetype row : rows)
+            dataIdx.append(static_cast<int>(row));
+    }
     const bool hasMarkers = !comp.scatterStyle.isNone();
 
     // Without the rows a selection cannot be placed: the whole line takes it, as a whole selection
@@ -2294,7 +2298,7 @@ void QCPGraph::recordLine(QCPDrawContext& context, LineStyle style, std::vector<
 
 // Markers sit at the data positions, not at the corners a step or an impulse adds.
 void QCPGraph::recordMarkers(QCPDrawContext& context, const QCPGraphComponent& comp,
-                                  const std::vector<QPointF>& line, const std::vector<int>& rows,
+                                  const std::vector<QPointF>& line, const std::vector<qsizetype>& rows,
                                   bool indexed, const std::vector<char>& selected,
                                   bool allSelected) const
 {
@@ -2312,7 +2316,7 @@ void QCPGraph::recordMarkers(QCPDrawContext& context, const QCPGraphComponent& c
         Markers& markers = (selected.empty() ? allSelected : selected[i] != 0) ? chosen : normal;
         markers.points->push_back(line[i]);
         if (indexed)
-            markers.colours->push_back(pointColour(mColor, rows[i]));
+            markers.colours->push_back(pointColour(mColor, static_cast<int>(rows[i])));
     }
     if (!normal.points->empty())
         context.markers(normal.points, indexed ? normal.colours : nullptr,
@@ -2389,7 +2393,8 @@ qcp::fill::Step QCPGraph::ownerStep(const QCPGraphComponent& owner)
 }
 
 std::vector<qcp::fill::StripPoint>
-QCPGraph::fillRows(const Fill& fill, const QCPMultiDataSource& ds, int begin, int end) const
+QCPGraph::fillRows(const Fill& fill, const QCPMultiDataSource& ds, qsizetype begin,
+                   qsizetype end) const
 {
     const QCPScale keyScale = shownKeyScale();
     const auto gaps = ds.gapsBefore(begin, end, /*cacheGaps=*/!drawsInDataSpace(), keyScale);
@@ -2398,13 +2403,14 @@ QCPGraph::fillRows(const Fill& fill, const QCPMultiDataSource& ds, int begin, in
         return drawsInDataSpace() ? dataSpaceFillValue(value)
                                   : qcp::fill::fillValue(*valueAxisRaw(), value);
     };
-    Q_ASSERT(gaps.size() == std::max(0, end - begin)); // gapsBefore() holds one entry per row
+    Q_ASSERT(gaps.size() == std::max<qsizetype>(0, end - begin)); // gapsBefore() holds one entry per row
     const double constant = edge(fill.target);
     std::vector<qcp::fill::StripPoint> rows;
-    rows.reserve(std::max(0, end - begin));
-    for (int i = begin; i < end; ++i)
+    rows.reserve(static_cast<std::size_t>(std::max<qsizetype>(0, end - begin)));
+    for (qsizetype i = begin; i < end; ++i)
         rows.push_back({ ds.keyAt(i), edge(ds.valueAt(fill.owner, i)), constant,
-                         gaps[i - begin] != 0, i });
+                         gaps[static_cast<std::size_t>(i - begin)] != 0,
+                         static_cast<int>(i) });
     return rows;
 }
 
@@ -2425,7 +2431,7 @@ std::vector<qcp::fill::StripPoint> QCPGraph::shapeFillRows(
 
 // The selection is simplified (sorted, disjoint): a binary search finds the one range that can
 // hold the row, so a selection of many ranges costs log(ranges) per vertex.
-bool QCPGraph::rowIsSelected(int column, const QCPMultiDataSource& ds, int row) const
+bool QCPGraph::rowIsSelected(int column, const QCPMultiDataSource& ds, qsizetype row) const
 {
     if (column < 0 || column >= mComponents.size())
         return false;
@@ -2457,16 +2463,17 @@ bool QCPGraph::rowIsSelected(int column, const QCPMultiDataSource& ds, int row) 
     // and last source rows span.
     if (!mDataSource || row < 0 || row >= ds.size() || mDataSource->empty())
         return false;
-    const int size = mDataSource->size();
+    const qsizetype size = mDataSource->size();
     const double key = ds.keyAt(row);
-    const auto keyAtRow = [&](int r) { return mDataSource->keyAt(std::clamp(r, 0, size - 1)); };
+    const auto keyAtRow = [&](qsizetype r)
+    { return mDataSource->keyAt(std::clamp(r, qsizetype{0}, size - 1)); };
     const int i = firstRangeReaching(
         [&](const QCPDataRange& r) { return r.end() > 0 && keyAtRow(r.end() - 1) >= key; });
     for (int k = i; k < selection.dataRangeCount(); ++k)
     {
         const QCPDataRange range = selection.dataRange(k);
-        const int begin = std::clamp(range.begin(), 0, size);
-        const int end = std::clamp(range.end(), begin, size);
+        const qsizetype begin = std::clamp<qsizetype>(range.begin(), 0, size);
+        const qsizetype end = std::clamp<qsizetype>(range.end(), begin, size);
         if (begin >= end)
             continue;
         return keyAtRow(begin) <= key && key <= keyAtRow(end - 1);
@@ -2478,7 +2485,7 @@ bool QCPGraph::rowIsSelected(int column, const QCPMultiDataSource& ds, int row) 
 // split is decided on the raw source rows, before binning or step expansion changes the indices. A
 // gap pinches both series together, so neither the polygon nor the ribbon spans it.
 void QCPGraph::recordFills(QCPDrawContext& context, const QCPMultiDataSource& ds,
-                                int begin, int end) const
+                                qsizetype begin, qsizetype end) const
 {
     for (const Fill& fill : mFills)
     {
@@ -2509,7 +2516,8 @@ void QCPGraph::recordFills(QCPDrawContext& context, const QCPMultiDataSource& ds
         };
         const auto selectedAt = [&](std::size_t index)
         {
-            const int row = raw[index].sourceRow >= 0 ? raw[index].sourceRow : int(index);
+            const qsizetype row
+                = raw[index].sourceRow >= 0 ? raw[index].sourceRow : static_cast<qsizetype>(index);
             return rowIsSelected(fill.owner, ds, row);
         };
 
@@ -2546,14 +2554,15 @@ QPen QCPGraph::errorBarPen(const ErrorBars& spec) const
 
 std::vector<qcp::errorbars::Bar> QCPGraph::errorBarRows(const ErrorBars& spec,
                                                              const QCPMultiDataSource& ds,
-                                                             int begin, int end) const
+                                                             qsizetype begin,
+                                                             qsizetype end) const
 {
     std::vector<qcp::errorbars::Bar> bars;
-    bars.reserve(std::max(0, end - begin));
+    bars.reserve(static_cast<std::size_t>(std::max<qsizetype>(0, end - begin)));
     const bool dataSpace = drawsInDataSpace();
     const auto edge = [this, dataSpace](double value)
     { return dataSpace ? value : qcp::fill::fillValue(*valueAxisRaw(), value); };
-    for (int i = begin; i < end; ++i)
+    for (qsizetype i = begin; i < end; ++i)
     {
         const double y = edge(ds.valueAt(spec.value, i));
         // std::min/max return their first argument when either is NaN, so a NaN bound stays NaN.
@@ -2590,19 +2599,19 @@ bool QCPGraph::errorBarsFitInView(std::span<const qcp::errorbars::Bar> bars,
 }
 
 std::vector<qcp::fill::StripPoint> QCPGraph::errorBandRows(
-    const ErrorBars& spec, const QCPMultiDataSource& ds, int begin, int end) const
+    const ErrorBars& spec, const QCPMultiDataSource& ds, qsizetype begin, qsizetype end) const
 {
     const auto bars = errorBarRows(spec, ds, begin, end);
     const QCPScale keyScale = shownKeyScale();
     const auto gaps = ds.gapsBefore(begin, end, /*cacheGaps=*/!drawsInDataSpace(), keyScale);
-    Q_ASSERT(gaps.size() == int(bars.size())); // gapsBefore() holds one entry per row
+    Q_ASSERT(gaps.size() == static_cast<qsizetype>(bars.size())); // gapsBefore() holds one entry per row
     std::vector<qcp::fill::StripPoint> rows;
     rows.reserve(bars.size());
-    for (int k = 0; k < int(bars.size()); ++k)
+    for (std::size_t k = 0; k < bars.size(); ++k)
     {
         qcp::errorbars::Bar bar = bars[k];
         qcp::errorbars::resolve(bar);
-        rows.push_back({bar.key, bar.lower, bar.upper, gaps[k] != 0});
+        rows.push_back({bar.key, bar.lower, bar.upper, gaps[static_cast<std::size_t>(k)] != 0});
     }
     return qcp::fill::binnedWhenDense(*keyAxisRaw(), std::move(rows));
 }
@@ -2632,7 +2641,7 @@ errorBarCentresAndEnds(const std::vector<qcp::errorbars::Bar>& bars)
 // Sparse bars are one command: the replay draws every stem and cap. Dense bars are the band they
 // were, a fillBetween at the bars' colour, alpha 64.
 void QCPGraph::recordErrorBars(QCPDrawContext& context, const QCPMultiDataSource& ds,
-                                    bool rawRows, int begin, int end) const
+                                    bool rawRows, qsizetype begin, qsizetype end) const
 {
     const bool dataSpace = drawsInDataSpace();
     for (const ErrorBars& spec : mErrorBars)

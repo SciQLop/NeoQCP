@@ -1,5 +1,6 @@
 #pragma once
 #include "../handle-fwd.h"
+#include "../misuse.h"
 #include "plottable-colormapped.h"
 #include <axis/axis.h>
 #include <datasource/async-pipeline.h>
@@ -68,11 +69,16 @@ public:
     void viewData(const X* x, qsizetype nx, const Y* y, qsizetype ny, const Z* z, qsizetype nz,
                   qcp::Keeper keeper)
     {
+        if (nx < 0 || ny < 0 || nz < 0)
+        {
+            qcp::reportMisuse(Q_FUNC_INFO, "viewData: sizes must not be negative");
+            return;
+        }
         setDataSource(std::make_shared<QCPSoADataSource2D<
             std::span<const X>, std::span<const Y>, std::span<const Z>>>(
-            std::span<const X>{x, static_cast<size_t>(nx)},
-            std::span<const Y>{y, static_cast<size_t>(ny)},
-            std::span<const Z>{z, static_cast<size_t>(nz)}, std::move(keeper)));
+            std::span<const X>{x, static_cast<std::size_t>(nx)},
+            std::span<const Y>{y, static_cast<std::size_t>(ny)},
+            std::span<const Z>{z, static_cast<std::size_t>(nz)}, std::move(keeper)));
     }
     template <typename X, typename Y, typename Z>
     void viewData(std::span<const X> x, std::span<const Y> y, std::span<const Z> z,
@@ -265,14 +271,14 @@ public:
     using Base = QCPPartHandle<QCPColorMap2, QCPDataSource2D>;
     using Base::Base;
 
-    [[nodiscard]] int xSize() const
+    [[nodiscard]] qsizetype xSize() const
     {
-        return this->read(0, [](const QCPDataSource2D& source) { return source.xSize(); });
+        return this->read(qsizetype{0}, [](const QCPDataSource2D& source) { return source.xSize(); });
     }
 
-    [[nodiscard]] int ySize() const
+    [[nodiscard]] qsizetype ySize() const
     {
-        return this->read(0, [](const QCPDataSource2D& source) { return source.ySize(); });
+        return this->read(qsizetype{0}, [](const QCPDataSource2D& source) { return source.ySize(); });
     }
 
     [[nodiscard]] bool yIs2D() const
@@ -280,17 +286,17 @@ public:
         return this->read(false, [](const QCPDataSource2D& source) { return source.yIs2D(); });
     }
 
-    [[nodiscard]] double xAt(int i) const
+    [[nodiscard]] double xAt(qsizetype i) const
     {
         return this->read(0.0, [&](const QCPDataSource2D& source) { return source.xAt(i); });
     }
 
-    [[nodiscard]] double yAt(int i, int j) const
+    [[nodiscard]] double yAt(qsizetype i, qsizetype j) const
     {
         return this->read(0.0, [&](const QCPDataSource2D& source) { return source.yAt(i, j); });
     }
 
-    [[nodiscard]] double zAt(int i, int j) const
+    [[nodiscard]] double zAt(qsizetype i, qsizetype j) const
     {
         return this->read(0.0, [&](const QCPDataSource2D& source) { return source.zAt(i, j); });
     }
@@ -307,19 +313,20 @@ public:
         return this->read(QCPRange(), [&](const QCPDataSource2D& source) { return source.yRange(found, sd); });
     }
 
-    [[nodiscard]] QCPRange zRange(bool& found, int xBegin = 0, int xEnd = -1) const
+    [[nodiscard]] QCPRange zRange(bool& found, qsizetype xBegin = 0,
+                                  qsizetype xEnd = -1) const
     {
         found = false;
         return this->read(QCPRange(), [&](const QCPDataSource2D& source) { return source.zRange(found, xBegin, xEnd); });
     }
 
-    [[nodiscard]] int findXBegin(double sortKey) const
+    [[nodiscard]] qsizetype findXBegin(double sortKey) const
     {
-        return this->read(-1, [&](const QCPDataSource2D& source) { return source.findXBegin(sortKey); });
+        return this->read(qsizetype{ -1 }, [&](const QCPDataSource2D& source) { return source.findXBegin(sortKey); });
     }
 
-    [[nodiscard]] int findXEnd(double sortKey) const
+    [[nodiscard]] qsizetype findXEnd(double sortKey) const
     {
-        return this->read(-1, [&](const QCPDataSource2D& source) { return source.findXEnd(sortKey); });
+        return this->read(qsizetype{ -1 }, [&](const QCPDataSource2D& source) { return source.findXEnd(sortKey); });
     }
 };

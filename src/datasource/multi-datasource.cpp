@@ -8,11 +8,11 @@ namespace {
 struct ColumnWindow {
     std::vector<double> keys;
     std::vector<double> values;
-    ColumnWindow(const QCPMultiDataSource& src, int column, int begin, int end)
+    ColumnWindow(const QCPMultiDataSource& src, int column, qsizetype begin, qsizetype end)
     {
-        keys.reserve(end - begin);
-        values.reserve(end - begin);
-        for (int i = begin; i < end; ++i)
+        keys.reserve(static_cast<std::size_t>(end - begin));
+        values.reserve(static_cast<std::size_t>(end - begin));
+        for (qsizetype i = begin; i < end; ++i)
         {
             keys.push_back(src.keyAt(i));
             values.push_back(src.valueAt(column, i));
@@ -20,23 +20,23 @@ struct ColumnWindow {
     }
 };
 
-inline void shiftIndices(QVector<int>& indices, int begin)
+inline void shiftIndices(QVector<qsizetype>& indices, qsizetype begin)
 {
-    for (int& i : indices)
+    for (qsizetype& i : indices)
         if (i >= 0) i += begin;
 }
 
-inline void shiftIndices(std::vector<int>& indices, int begin)
+inline void shiftIndices(std::vector<qsizetype>& indices, qsizetype begin)
 {
-    for (int& i : indices)
+    for (qsizetype& i : indices)
         if (i >= 0) i += begin;
 }
 
 } // namespace
 
 std::vector<QPointF> QCPMultiDataSource::linesInData(
-    int column, int begin, int end, double pixelsPerKey, std::vector<int>* sourceIndices,
-    const QCPScale& keyScale, bool /*cacheGaps*/) const
+    int column, qsizetype begin, qsizetype end, double pixelsPerKey,
+    std::vector<qsizetype>* sourceIndices, const QCPScale& keyScale, bool /*cacheGaps*/) const
 {
     if (end <= begin) { if (sourceIndices) sourceIndices->clear(); return {}; }
     ColumnWindow w(*this, column, begin, end);

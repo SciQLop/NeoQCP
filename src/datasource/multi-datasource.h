@@ -8,15 +8,15 @@ public:
     virtual ~QCPMultiDataSource() = default;
 
     [[nodiscard]] virtual int columnCount() const = 0;
-    [[nodiscard]] virtual int size() const = 0;
+    [[nodiscard]] virtual qsizetype size() const = 0;
     [[nodiscard]] virtual bool empty() const { return size() == 0; }
 
-    [[nodiscard]] virtual double keyAt(int i) const = 0;
+    [[nodiscard]] virtual double keyAt(qsizetype i) const = 0;
     [[nodiscard]] virtual QCPRange keyRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const = 0;
-    [[nodiscard]] virtual int findBegin(double sortKey, bool expandedRange = true) const = 0;
-    [[nodiscard]] virtual int findEnd(double sortKey, bool expandedRange = true) const = 0;
+    [[nodiscard]] virtual qsizetype findBegin(double sortKey, bool expandedRange = true) const = 0;
+    [[nodiscard]] virtual qsizetype findEnd(double sortKey, bool expandedRange = true) const = 0;
 
-    [[nodiscard]] virtual double valueAt(int column, int i) const = 0;
+    [[nodiscard]] virtual double valueAt(int column, qsizetype i) const = 0;
     [[nodiscard]] virtual QCPRange valueRange(int column, bool& found,
                                 QCP::SignDomain sd = QCP::sdBoth,
                                 const QCPRange& inKeyRange = QCPRange()) const = 0;
@@ -27,22 +27,22 @@ public:
     // sourceIndices, when given, receives each point's source row (-1 for a marker). The buckets
     // follow \a keyScale: equal key spans when linear, equal decades when logarithmic (pixelsPerKey
     // then counts pixels per decade), equal scale spans otherwise.
-    [[nodiscard]] virtual std::vector<QPointF> linesInData(int column, int begin, int end, double pixelsPerKey,
-                                            std::vector<int>* sourceIndices = nullptr,
+    [[nodiscard]] virtual std::vector<QPointF> linesInData(int column, qsizetype begin, qsizetype end, double pixelsPerKey,
+                                            std::vector<qsizetype>* sourceIndices = nullptr,
                                             const QCPScale& keyScale = QCPScale(),
                                             bool cacheGaps = true) const;
 
     // Element i is set when the step into row begin + i is a key gap under
     // gapThreshold(), exactly what linesInData breaks on. Generic and slow here. cacheGaps = false
     // computes the gaps for this call only: what a reader a worker may run beside uses.
-    [[nodiscard]] virtual qcp::algo::GapVector gapsBefore(int begin, int end, [[maybe_unused]] bool cacheGaps = true,
+    [[nodiscard]] virtual qcp::algo::GapVector gapsBefore(qsizetype begin, qsizetype end, [[maybe_unused]] bool cacheGaps = true,
                                             const QCPScale& keyScale = QCPScale()) const
     {
-        std::vector<double> keys(std::max(0, end - begin));
-        for (int i = begin; i < end; ++i)
-            keys[i - begin] = keyAt(i);
-        return qcp::algo::detectKeyGaps(keys, 0, static_cast<int>(keys.size()), gapThreshold(),
-                                        keyScale);
+        std::vector<double> keys(static_cast<std::size_t>(std::max(qsizetype{0}, end - begin)));
+        for (qsizetype i = begin; i < end; ++i)
+            keys[static_cast<std::size_t>(i - begin)] = keyAt(i);
+        return qcp::algo::detectKeyGaps(keys, 0, static_cast<qsizetype>(keys.size()),
+                                        gapThreshold(), keyScale);
     }
 
     [[nodiscard]] virtual const double* rawKeyData() const { return nullptr; }

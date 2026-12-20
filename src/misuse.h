@@ -3,6 +3,7 @@
 
 #include "global.h"
 #include <QtGlobal>
+#include <optional>
 #include <source_location>
 
 class QObject;
@@ -15,6 +16,10 @@ using MisuseHandler = void (*)(const char* where, const char* what);
 // Returns the previous handler. nullptr restores the default (fatal in debug, warning in release).
 QCP_LIB_DECL MisuseHandler setMisuseHandler(MisuseHandler handler);
 QCP_LIB_DECL void reportMisuse(const char* where, const char* what);
+
+// Converts a size or extent to the int a drawing part takes. A size larger than
+// INT_MAX cannot be drawn by that part: it is reported as a misuse (named \a where) and nullopt returned.
+[[nodiscard]] QCP_LIB_DECL std::optional<int> checkedInt(qsizetype n, const char* where);
 
 // The message for a range \a target refuses: an empty span (lower == upper), or one outside what the
 // target can show. \a target names the refusing part ("the axis", "the colour scale", "the colour map").

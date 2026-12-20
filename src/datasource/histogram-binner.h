@@ -109,7 +109,7 @@ inline QCPColorMapData* bin2d(const QCPDataSource& src, int keyBins, int valueBi
                               const QCPScale& keyScale = QCPScale(),
                               const QCPScale& valueScale = QCPScale())
 {
-    const int n = src.size();
+    const qsizetype n = src.size();
     if (n == 0 || keyBins <= 0 || valueBins <= 0)
         return nullptr;
 
@@ -134,7 +134,7 @@ inline QCPColorMapData* bin2d(const QCPDataSource& src, int keyBins, int valueBi
     const BinAxis kAxis = BinAxis::make(keyRange, keyBins, keyScale);
     const BinAxis vAxis = BinAxis::make(valRange, valueBins, valueScale);
 
-    for (int i = 0; i < n; ++i)
+    for (qsizetype i = 0; i < n; ++i)
     {
         double k = src.keyAt(i);
         double v = src.valueAt(i);

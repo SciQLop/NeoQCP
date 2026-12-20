@@ -11,6 +11,7 @@ private slots:
     void checkPassesSilently();
     void checkReportsWhereAndWhat();
     void checkOrReturnRefuses();
+    void checkedIntRefusesTooLarge();
     void setMisuseHandlerReturnsPrevious();
     void textTickerRefusesUnequalLengths();
     void ohlcBinningRefusesUnequalLengths();

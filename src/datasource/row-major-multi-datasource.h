@@ -2,6 +2,7 @@
 #include "multi-datasource.h"
 #include "algorithms.h"
 #include "keeper.h"
+#include "../misuse.h"
 #include <QtGlobal>
 #include <cstddef>
 #include <memory>
@@ -16,7 +17,7 @@ namespace qcp::detail {
 template <typename V>
 class StridedColumnView {
 public:
-    StridedColumnView(const V* base, int count, int stride)
+    StridedColumnView(const V* base, qsizetype count, qsizetype stride)
         : mBase(base), mCount(count), mStride(stride) { Q_ASSERT(stride > 0); }
 
     struct Iterator {
@@ -27,20 +28,35 @@ public:
         using reference = const V&;
 
         const V* base = nullptr;
-        int index = 0;
-        int stride = 0;
+        qsizetype index = 0;
+        qsizetype stride = 0;
 
-        const V& operator*() const { return base[static_cast<std::ptrdiff_t>(index) * stride]; }
+        const V& operator*() const
+        {
+            return base[static_cast<std::ptrdiff_t>(index) * stride];
+        }
         Iterator& operator++() { ++index; return *this; }
         Iterator operator++(int) { auto t = *this; ++index; return t; }
         Iterator& operator--() { --index; return *this; }
         Iterator operator--(int) { auto t = *this; --index; return t; }
-        Iterator& operator+=(difference_type n) { index += static_cast<int>(n); return *this; }
-        Iterator& operator-=(difference_type n) { index -= static_cast<int>(n); return *this; }
-        Iterator operator+(difference_type n) const { return {base, index + static_cast<int>(n), stride}; }
-        Iterator operator-(difference_type n) const { return {base, index - static_cast<int>(n), stride}; }
-        difference_type operator-(const Iterator& o) const { return index - o.index; }
-        const V& operator[](difference_type n) const { return base[static_cast<std::ptrdiff_t>(index + n) * stride]; }
+        Iterator& operator+=(difference_type n) { index += static_cast<qsizetype>(n); return *this; }
+        Iterator& operator-=(difference_type n) { index -= static_cast<qsizetype>(n); return *this; }
+        Iterator operator+(difference_type n) const
+        {
+            return {base, index + static_cast<qsizetype>(n), stride};
+        }
+        Iterator operator-(difference_type n) const
+        {
+            return {base, index - static_cast<qsizetype>(n), stride};
+        }
+        difference_type operator-(const Iterator& o) const
+        {
+            return static_cast<difference_type>(index - o.index);
+        }
+        const V& operator[](difference_type n) const
+        {
+            return base[static_cast<std::ptrdiff_t>(index + n) * stride];
+        }
         auto operator<=>(const Iterator& o) const { return index <=> o.index; }
         bool operator==(const Iterator& o) const { return index == o.index; }
     };
@@ -50,13 +66,16 @@ public:
 
     Iterator begin() const { return {mBase, 0, mStride}; }
     Iterator end() const { return {mBase, mCount, mStride}; }
-    [[nodiscard]] int size() const { return mCount; }
-    const V& operator[](int i) const { return mBase[static_cast<std::ptrdiff_t>(i) * mStride]; }
+    [[nodiscard]] qsizetype size() const { return mCount; }
+    const V& operator[](qsizetype i) const
+    {
+        return mBase[static_cast<std::ptrdiff_t>(i) * mStride];
+    }
 
 private:
     const V* mBase;
-    int mCount;
-    int mStride;
+    qsizetype mCount;
+    qsizetype mStride;
 };
 
 } // namespace qcp::detail
@@ -76,13 +95,33 @@ public:
                                 qsizetype columns,
                                 qsizetype stride,
                                 qcp::Keeper keeper)
-        : mKeys(keys), mValues(values), mRows(static_cast<int>(rows)),
-          mColumns(static_cast<int>(columns)), mStride(static_cast<int>(stride)),
+        : mKeys(keys), mValues(values), mRows(rows), mColumns(0), mStride(stride),
           mKeeper(std::move(keeper))
     {
+        if (rows < 0 || columns < 0 || stride < 0)
+        {
+            qcp::reportMisuse(Q_FUNC_INFO, "rows, columns and stride must not be negative");
+            mKeys = {};
+            mValues = nullptr;
+            mRows = 0;
+            mColumns = 0;
+            mStride = 1;
+            return;
+        }
+        const auto checkedColumns = qcp::checkedInt(columns, Q_FUNC_INFO);
+        if (!checkedColumns)
+        {
+            mKeys = {};
+            mValues = nullptr;
+            mRows = 0;
+            mColumns = 0;
+            mStride = 1;
+            return;
+        }
+        mColumns = *checkedColumns;
         // Shape lies from callers must degrade to an empty source, not become
         // OOB reads (release) or aborts (debug) — this is a public entry point.
-        const bool valid = rows > 0 && columns >= 0 && stride > 0 && stride >= columns
+        const bool valid = rows > 0 && stride > 0 && stride >= columns
             && static_cast<qsizetype>(keys.size()) == rows && values != nullptr;
         if (!valid)
         {
@@ -103,15 +142,15 @@ public:
     }
 
     [[nodiscard]] int columnCount() const override { return mColumns; }
-    [[nodiscard]] int size() const override { return mRows; }
+    [[nodiscard]] qsizetype size() const override { return mRows; }
 
-    [[nodiscard]] double keyAt(int i) const override
+    [[nodiscard]] double keyAt(qsizetype i) const override
     {
         Q_ASSERT(i >= 0 && i < mRows);
         return static_cast<double>(mKeys[i]);
     }
 
-    [[nodiscard]] double valueAt(int column, int i) const override
+    [[nodiscard]] double valueAt(int column, qsizetype i) const override
     {
         Q_ASSERT(column >= 0 && column < mColumns);
         Q_ASSERT(i >= 0 && i < mRows);
@@ -131,18 +170,19 @@ public:
         return qcp::algo::valueRange(mKeys, colView, found, sd, inKeyRange);
     }
 
-    [[nodiscard]] int findBegin(double sortKey, bool expandedRange = true) const override
+    [[nodiscard]] qsizetype findBegin(double sortKey, bool expandedRange = true) const override
     {
         return qcp::algo::findBegin(mKeys, sortKey, expandedRange);
     }
 
-    [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const override
+    [[nodiscard]] qsizetype findEnd(double sortKey, bool expandedRange = true) const override
     {
         return qcp::algo::findEnd(mKeys, sortKey, expandedRange);
     }
 
-    [[nodiscard]] std::vector<QPointF> linesInData(int column, int begin, int end, double pixelsPerKey,
-                                     std::vector<int>* sourceIndices = nullptr,
+    [[nodiscard]] std::vector<QPointF> linesInData(int column, qsizetype begin, qsizetype end,
+                                     double pixelsPerKey,
+                                     std::vector<qsizetype>* sourceIndices = nullptr,
                                      const QCPScale& keyScale = QCPScale(),
                                      bool cacheGaps = true) const override
     {
@@ -160,7 +200,7 @@ public:
                                       gapThreshold(), &gaps, keyScale);
     }
 
-    [[nodiscard]] qcp::algo::GapVector gapsBefore(int begin, int end, bool cacheGaps = true,
+    [[nodiscard]] qcp::algo::GapVector gapsBefore(qsizetype begin, qsizetype end, bool cacheGaps = true,
                                     const QCPScale& keyScale = QCPScale()) const override
     {
         if (!cacheGaps)
@@ -181,20 +221,20 @@ public:
     {
         if (column < 0 || column >= mColumns)
             return {};
-        return QCPRawColumn::of(mValues + column, mStride);
+        return QCPRawColumn::of(mValues + column, static_cast<std::ptrdiff_t>(mStride));
     }
 
 private:
-    void ensureGapCache(int begin, int end, const QCPScale& keyScale) const
+    void ensureGapCache(qsizetype begin, qsizetype end, const QCPScale& keyScale) const
     {
         mGapCache.update(mKeys, begin, end, gapThreshold(), keyScale);
     }
 
     std::span<const K> mKeys;
     const V* mValues;
-    int mRows;
+    qsizetype mRows;
     int mColumns;
-    int mStride;
+    qsizetype mStride;
     qcp::Keeper mKeeper;
     mutable qcp::algo::GapCache mGapCache;
 };

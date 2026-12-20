@@ -143,7 +143,7 @@ public:
                            const QCPRange& inKeyRange = QCPRange()) const override;
 
     // QCPPlottableInterface1D
-    [[nodiscard]] int dataCount() const override { return rowCount(); }
+    [[nodiscard]] qsizetype dataCount() const override { return rowCount(); }
     [[nodiscard]] double dataMainKey(int index) const override { return mColumns.start[index]; }
     [[nodiscard]] double dataSortKey(int index) const override { return mColumns.start[index]; }
     [[nodiscard]] double dataMainValue(int index) const override { return mColumns.lane[index]; }

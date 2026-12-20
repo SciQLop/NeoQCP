@@ -46,11 +46,11 @@ class SyntheticLargeMultiSource : public QCPMultiDataSource
 {
 public:
     explicit SyntheticLargeMultiSource(int n, int cols) : mN(n), mCols(cols) {}
-    int size() const override { return mN; }
+    qsizetype size() const override { return mN; }
     bool empty() const override { return mN == 0; }
     int columnCount() const override { return mCols; }
-    double keyAt(int i) const override { return static_cast<double>(i); }
-    double valueAt(int col, int i) const override { return std::sin(i * 0.0001 + col); }
+    double keyAt(qsizetype i) const override { return static_cast<double>(i); }
+    double valueAt(int col, qsizetype i) const override { return std::sin(i * 0.0001 + col); }
     QCPRange keyRange(bool& found, QCP::SignDomain) const override
     {
         found = mN > 0;
@@ -62,16 +62,17 @@ public:
         return QCPRange(-1, 1);
     }
     // Clamp before the cast: a key window widened to a symlog span is far outside int.
-    int findBegin(double sortKey, bool) const override
+    qsizetype findBegin(double sortKey, bool) const override
     {
-        return static_cast<int>(std::clamp(sortKey, 0.0, static_cast<double>(mN)));
+        return static_cast<qsizetype>(std::clamp(sortKey, 0.0, static_cast<double>(mN)));
     }
-    int findEnd(double sortKey, bool) const override
+    qsizetype findEnd(double sortKey, bool) const override
     {
-        return static_cast<int>(std::clamp(std::ceil(sortKey) + 1.0, 0.0, static_cast<double>(mN)));
+        return static_cast<qsizetype>(
+            std::clamp(std::ceil(sortKey) + 1.0, 0.0, static_cast<double>(mN)));
     }
 private:
-    int mN;
+    qsizetype mN;
     int mCols;
 };
 
@@ -81,11 +82,11 @@ class SymmetricLargeMultiSource : public QCPMultiDataSource
 {
 public:
     SymmetricLargeMultiSource(int n, double span) : mN(n), mSpan(span) {}
-    int size() const override { return mN; }
+    qsizetype size() const override { return mN; }
     bool empty() const override { return mN == 0; }
     int columnCount() const override { return 1; }
-    double keyAt(int i) const override { return keyOf(i); }
-    double valueAt(int, int i) const override { return keyOf(i); }
+    double keyAt(qsizetype i) const override { return keyOf(i); }
+    double valueAt(int, qsizetype i) const override { return keyOf(i); }
     QCPRange keyRange(bool& found, QCP::SignDomain) const override
     {
         found = mN > 0;
@@ -97,21 +98,25 @@ public:
         return QCPRange(-mSpan, mSpan);
     }
     // Clamp before the cast: a key window widened to a symlog span is far outside int.
-    int findBegin(double sortKey, bool) const override
+    qsizetype findBegin(double sortKey, bool) const override
     {
-        return static_cast<int>(std::clamp(std::ceil(tOf(sortKey)), 0.0, static_cast<double>(mN)));
+        return static_cast<qsizetype>(
+            std::clamp(std::ceil(tOf(sortKey)), 0.0, static_cast<double>(mN)));
     }
-    int findEnd(double sortKey, bool) const override
+    qsizetype findEnd(double sortKey, bool) const override
     {
-        return static_cast<int>(
+        return static_cast<qsizetype>(
             std::clamp(std::floor(tOf(sortKey)) + 1.0, 0.0, static_cast<double>(mN)));
     }
 
 private:
-    double keyOf(int i) const { return mN > 1 ? -mSpan + 2.0 * mSpan * i / (mN - 1) : 0.0; }
+    double keyOf(qsizetype i) const
+    {
+        return mN > 1 ? -mSpan + 2.0 * mSpan * static_cast<double>(i) / (mN - 1) : 0.0;
+    }
     double tOf(double key) const { return mN > 1 ? (key + mSpan) / (2.0 * mSpan) * (mN - 1) : 0.0; }
 
-    int mN;
+    qsizetype mN;
     double mSpan;
 };
 
@@ -1339,10 +1344,10 @@ void TestPipeline::multiGraphL2FollowsFallingData()
 void TestPipeline::orderPairsByTrendMovesOriginsWithValues()
 {
     std::vector<double> values = {5, 6, 3, 4, 1, 2};
-    std::vector<int> origin = {11, 10, 21, 20, 31, 30};
+    std::vector<qsizetype> origin = {11, 10, 21, 20, 31, 30};
     qcp::algo::orderPairsByTrend(values, origin);
     QCOMPARE(values, (std::vector<double>{6, 5, 4, 3, 2, 1}));
-    QCOMPARE(origin, (std::vector<int>{10, 11, 20, 21, 30, 31}));
+    QCOMPARE(origin, (std::vector<qsizetype>{10, 11, 20, 21, 30, 31}));
 }
 
 void TestPipeline::graphResamplerCacheReuse()
@@ -2270,22 +2275,22 @@ class GatedDecadeSource final : public QCPDataSource
 {
 public:
     explicit GatedDecadeSource(std::shared_ptr<std::atomic<bool>> open) : mOpen(std::move(open)) {}
-    int size() const override { return 4; }
-    double keyAt(int i) const override
+    qsizetype size() const override { return 4; }
+    double keyAt(qsizetype i) const override
     {
         if (QThread::currentThread() != qApp->thread())
             while (!mOpen->load()) QThread::msleep(1);
         return std::pow(10.0, i);
     }
-    double valueAt(int) const override { return 5.0; }
+    double valueAt(qsizetype) const override { return 5.0; }
     QCPRange keyRange(bool& found, QCP::SignDomain) const override { found = true; return {1, 1000}; }
     QCPRange valueRange(bool& found, QCP::SignDomain, const QCPRange&) const override
     {
         found = true;
         return {5, 5};
     }
-    int findBegin(double, bool) const override { return 0; }
-    int findEnd(double, bool) const override { return 4; }
+    qsizetype findBegin(double, bool) const override { return 0; }
+    qsizetype findEnd(double, bool) const override { return 4; }
 
 private:
     std::shared_ptr<std::atomic<bool>> mOpen;

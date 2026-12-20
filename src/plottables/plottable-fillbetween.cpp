@@ -50,17 +50,18 @@ std::vector<qcp::fill::SeriesRow> rowsOf(const QCPMultiDataSource& source, int c
                                          bool dataSpace, const QCPAxis* fromValue,
                                          const QCPAxis* toValue)
 {
-    const int begin = std::max(0, source.findBegin(window.lower) - 1);
-    const int end = std::min(source.size(), source.findEnd(window.upper) + 1);
+    const qsizetype begin = std::max<qsizetype>(0, source.findBegin(window.lower) - 1);
+    const qsizetype end = std::min(source.size(), source.findEnd(window.upper) + 1);
     const auto gaps = source.gapsBefore(begin, end, /*cacheGaps=*/!dataSpace, keyScale);
     std::vector<qcp::fill::SeriesRow> rows;
-    rows.reserve(std::size_t(std::max(0, end - begin)));
-    for (int i = begin; i < end; ++i)
+    rows.reserve(static_cast<std::size_t>(std::max<qsizetype>(0, end - begin)));
+    for (qsizetype i = begin; i < end; ++i)
     {
         double value = source.valueAt(component, i);
         if (fromValue && toValue)
             value = toValue->pixelToCoord(fromValue->coordToPixel(value));
-        rows.push_back({ source.keyAt(i), value, gaps[std::size_t(i - begin)] != 0, i });
+        rows.push_back({ source.keyAt(i), value,
+                         gaps[static_cast<std::size_t>(i - begin)] != 0, static_cast<int>(i) });
     }
     return rows;
 }

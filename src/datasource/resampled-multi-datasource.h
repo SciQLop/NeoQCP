@@ -13,11 +13,14 @@ public:
         : mBins(std::move(bins)) {}
 
     [[nodiscard]] int columnCount() const override { return mBins.numColumns; }
-    [[nodiscard]] int size() const override { return static_cast<int>(mBins.keys.size()); }
+    [[nodiscard]] qsizetype size() const override
+    {
+        return static_cast<qsizetype>(mBins.keys.size());
+    }
 
-    [[nodiscard]] double keyAt(int i) const override { return mBins.keys[i]; }
+    [[nodiscard]] double keyAt(qsizetype i) const override { return mBins.keys[i]; }
 
-    [[nodiscard]] double valueAt(int column, int i) const override
+    [[nodiscard]] double valueAt(int column, qsizetype i) const override
     {
         return mBins.values[column * mBins.stride() + i];
     }
@@ -32,11 +35,11 @@ public:
     {
         found = false;
         if (column < 0 || column >= mBins.numColumns) return {};
-        int s = mBins.stride();
+        const qsizetype s = mBins.stride();
         const bool filterByKey = (inKeyRange.lower != 0 || inKeyRange.upper != 0);
         double lo = std::numeric_limits<double>::max();
         double hi = std::numeric_limits<double>::lowest();
-        for (int i = 0; i < s; ++i)
+        for (qsizetype i = 0; i < s; ++i)
         {
             if (filterByKey && !inKeyRange.contains(mBins.keys[i])) continue;
             double v = mBins.values[column * s + i];
@@ -50,12 +53,12 @@ public:
         return found ? QCPRange(lo, hi) : QCPRange();
     }
 
-    [[nodiscard]] int findBegin(double sortKey, bool expandedRange = true) const override
+    [[nodiscard]] qsizetype findBegin(double sortKey, bool expandedRange = true) const override
     {
         return qcp::algo::findBegin(mBins.keys, sortKey, expandedRange);
     }
 
-    [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const override
+    [[nodiscard]] qsizetype findEnd(double sortKey, bool expandedRange = true) const override
     {
         return qcp::algo::findEnd(mBins.keys, sortKey, expandedRange);
     }
@@ -63,14 +66,15 @@ public:
     // Keys and values of an L2 level are one min/max pair per bin. pixelsPerKey only decides
     // which bins survive (the window holds ~4 of them per pixel); the origin of a survivor is
     // kept, so a colour lookup still finds the data row it came from.
-    [[nodiscard]] std::vector<QPointF> linesInData(int column, int begin, int end, double pixelsPerKey,
-                                     std::vector<int>* sourceIndices = nullptr,
+    [[nodiscard]] std::vector<QPointF> linesInData(int column, qsizetype begin, qsizetype end,
+                                     double pixelsPerKey,
+                                     std::vector<qsizetype>* sourceIndices = nullptr,
                                      const QCPScale& keyScale = QCPScale(),
                                      bool cacheGaps = true) const override
     {
         if (sourceIndices) sourceIndices->clear();
         if (column < 0 || column >= mBins.numColumns) return {};
-        const int s = mBins.stride();
+        const qsizetype s = mBins.stride();
         const bool hasOrigin = !mBins.origin.empty();
         if (cacheGaps)
             ensureGapCache(begin, end);
@@ -80,7 +84,10 @@ public:
                         : qcp::algo::gapsFromStepRatios(mBins.gapRatio, begin, end, gapThreshold());
         const qcp::algo::GapVector& gaps = cacheGaps ? mGapCache.gaps : localGaps;
         const auto originOf
-            = [&](int bin) { return bin < 0 || !hasOrigin ? -1 : mBins.origin[column * s + bin]; };
+            = [&](qsizetype bin)
+        {
+            return bin < 0 || !hasOrigin ? qsizetype{ -1 } : mBins.origin[column * s + bin];
+        };
         // A bin that holds no finite sample is a hole, not a break: the unthinned line joins
         // its neighbours.
         if (pixelsPerKey <= 0.0)
@@ -88,7 +95,7 @@ public:
             const auto nanPt = QPointF(qQNaN(), qQNaN());
             std::vector<QPointF> lines;
             lines.reserve(std::size_t(end - begin));
-            for (int i = begin; i < end; ++i)
+            for (qsizetype i = begin; i < end; ++i)
             {
                 if (gaps.hasAnyGap && gaps[i - begin])
                 {
@@ -105,22 +112,23 @@ public:
             }
             return lines;
         }
-        std::vector<int> bins;
+        std::vector<qsizetype> bins;
         std::vector<QPointF> lines
             = qcp::algo::linesInData(mBins.keys,
-                                     std::span<const double>(mBins.values.data() + column * s, s),
+                                     std::span<const double>(mBins.values.data() + column * s,
+                                                             static_cast<std::size_t>(s)),
                                      begin, end, pixelsPerKey,
                                      sourceIndices ? &bins : nullptr, gapThreshold(),
                                      &gaps, keyScale);
         if (sourceIndices)
-            for (const int bin : bins)
+            for (const qsizetype bin : bins)
                 sourceIndices->push_back(originOf(bin));
         return lines;
     }
 
     // The ratios were measured in the space the bins were built in, so the key scale adds nothing
     // here: it is named to keep the interface, and unused on purpose.
-    [[nodiscard]] qcp::algo::GapVector gapsBefore(int begin, int end, bool cacheGaps = true,
+    [[nodiscard]] qcp::algo::GapVector gapsBefore(qsizetype begin, qsizetype end, bool cacheGaps = true,
                                     const QCPScale& = QCPScale()) const override
     {
         if (!cacheGaps)
@@ -137,7 +145,7 @@ public:
     }
 
 private:
-    void ensureGapCache(int begin, int end) const
+    void ensureGapCache(qsizetype begin, qsizetype end) const
     {
         mGapCache.updateFromRatios(mBins.gapRatio, begin, end, gapThreshold());
     }
@@ -154,22 +162,26 @@ template <bool WithOrigin>
 inline std::shared_ptr<QCPResampledMultiDataSource> resampleL2MultiImpl(
     const GraphResamplerCache& l1Cache,
     const ViewportParams& vp,
-    int l1Begin, int l1End)
+    qsizetype l1Begin, qsizetype l1End)
 {
     const int l2Bins = l2BinCount(vp);
     const auto& l1 = l1Cache.level1;
     int N = l1.numColumns;
-    int l1Stride = l1.stride();
+    const qsizetype l1Stride = l1.stride();
 
     MultiColumnBinResult l2;
     l2.numColumns = N;
 
     const KeyBinning binning(vp.keyRange, l2Bins, vp.keyScale);
-    int l2Stride = l2Bins * 2;
+    const qsizetype l2Stride = static_cast<qsizetype>(l2Bins) * 2;
 
-    l2.values.resize(N * l2Stride);
-    [[maybe_unused]] std::vector<int> minRow, maxRow;
-    if constexpr (WithOrigin) { minRow.assign(N * l2Bins, -1); maxRow.assign(N * l2Bins, -1); }
+    l2.values.resize(static_cast<std::size_t>(N) * static_cast<std::size_t>(l2Stride));
+    [[maybe_unused]] std::vector<qsizetype> minRow, maxRow;
+    if constexpr (WithOrigin)
+    {
+        minRow.assign(static_cast<std::size_t>(N) * l2Bins, -1);
+        maxRow.assign(static_cast<std::size_t>(N) * l2Bins, -1);
+    }
 
     constexpr double posInf = std::numeric_limits<double>::infinity();
     constexpr double negInf = -std::numeric_limits<double>::infinity();
@@ -190,15 +202,15 @@ inline std::shared_ptr<QCPResampledMultiDataSource> resampleL2MultiImpl(
     const bool withGaps = !l1.gapRatio.empty();
 
     // Single pass over L1 points: compute bin index once, scatter into all columns
-    int l1Count = l1End - l1Begin;
-    for (int i = 0; i < l1Count; ++i)
+    qsizetype l1Count = l1End - l1Begin;
+    for (qsizetype i = 0; i < l1Count; ++i)
     {
         double k = l1.keys[l1Begin + i];
         int bin = binning.indexWithReciprocal(k);
         int slot = bin * 2;
 
         bool anyValid = false;
-        const int row = l1Begin + i;
+        const qsizetype row = l1Begin + i;
         for (int c = 0; c < N; ++c)
         {
             double v = l1.values[c * l1Stride + row];
@@ -217,10 +229,11 @@ inline std::shared_ptr<QCPResampledMultiDataSource> resampleL2MultiImpl(
             binRatio[bin] = std::max(binRatio[bin], l1.gapRatio[row]);
     }
 
-    if constexpr (WithOrigin) l2.origin.resize(N * l2Stride);
+    if constexpr (WithOrigin)
+        l2.origin.resize(static_cast<std::size_t>(N) * static_cast<std::size_t>(l2Stride));
 
     // Compact: emit only populated bins, guided by the bitset
-    int outSize = 0;
+    qsizetype outSize = 0;
     constexpr double NaN = std::numeric_limits<double>::quiet_NaN();
     // Allocate keys now — we know at most l2Stride entries
     l2.keys.resize(l2Stride);
@@ -249,8 +262,8 @@ inline std::shared_ptr<QCPResampledMultiDataSource> resampleL2MultiImpl(
             colOut[outSize + 1] = (mx == negInf) ? NaN : mx;
             if constexpr (WithOrigin)
             {
-                const int mnRow = minRow[c * l2Bins + b], mxRow = maxRow[c * l2Bins + b];
-                int* orgOut = l2.origin.data() + c * l2Stride;
+                const qsizetype mnRow = minRow[c * l2Bins + b], mxRow = maxRow[c * l2Bins + b];
+                qsizetype* orgOut = l2.origin.data() + c * l2Stride;
                 orgOut[outSize]     = mnRow < 0 ? -1 : l1.origin[c * l1Stride + mnRow];
                 orgOut[outSize + 1] = mxRow < 0 ? -1 : l1.origin[c * l1Stride + mxRow];
             }
@@ -258,32 +271,36 @@ inline std::shared_ptr<QCPResampledMultiDataSource> resampleL2MultiImpl(
         outSize += 2;
     }
 
-    l2.keys.resize(outSize);
-    l2.gapRatio.resize(outSize);
+    l2.keys.resize(static_cast<std::size_t>(outSize));
+    l2.gapRatio.resize(static_cast<std::size_t>(outSize));
     // Compact column data: shift each column's data to final stride.
     for (int c = 1; c < N; ++c)
-        for (int i = 0; i < outSize; ++i)
+        for (qsizetype i = 0; i < outSize; ++i)
         {
             l2.values[c * outSize + i] = l2.values[c * l2Stride + i];
             if constexpr (WithOrigin) l2.origin[c * outSize + i] = l2.origin[c * l2Stride + i];
         }
-    l2.values.resize(N * outSize);
-    if constexpr (WithOrigin) l2.origin.resize(N * outSize);
+    l2.values.resize(static_cast<std::size_t>(N) * static_cast<std::size_t>(outSize));
+    if constexpr (WithOrigin)
+        l2.origin.resize(static_cast<std::size_t>(N) * static_cast<std::size_t>(outSize));
 
     return std::make_shared<QCPResampledMultiDataSource>(orderColumnsByTrend(std::move(l2)));
 }
 
 // The gap ratio of each kept bin pair, given the bins dropped just before it (see DroppedBins).
-inline std::vector<float> keptGapRatios(const std::vector<float>& ratios, const std::vector<int>& kept)
+inline std::vector<float> keptGapRatios(const std::vector<float>& ratios,
+                                        const std::vector<qsizetype>& kept)
 {
     std::vector<float> out(kept.size() * 2, 0.f);
     DroppedBins dropped;
-    int next = 0;
-    for (size_t j = 0; j < kept.size(); ++j)
+    qsizetype next = 0;
+    for (qsizetype j = 0; j < static_cast<qsizetype>(kept.size()); ++j)
     {
-        for (; next < kept[j]; next += 2)
-            dropped.drop(ratios[next], std::isinf(ratios[next]));
-        out[j * 2] = dropped.keep(ratios[next]);
+        for (; next < kept[static_cast<std::size_t>(j)]; next += 2)
+            dropped.drop(ratios[static_cast<std::size_t>(next)],
+                         std::isinf(ratios[static_cast<std::size_t>(next)]));
+        out[static_cast<std::size_t>(j) * 2]
+            = dropped.keep(ratios[static_cast<std::size_t>(next)]);
         next += 2;
     }
     return out;
@@ -292,35 +309,38 @@ inline std::vector<float> keptGapRatios(const std::vector<float>& ratios, const 
 // Keeps the bins some column has data in; keys, values, origin and gap ratios stay aligned.
 inline MultiColumnBinResult dropEmptyBins(const MultiColumnBinResult& in)
 {
-    const int s = in.stride();
+    const qsizetype s = in.stride();
     const int N = in.numColumns;
-    auto populated = [&](int slot) {
+    auto populated = [&](qsizetype slot) {
         for (int c = 0; c < N; ++c)
-            if (!std::isnan(in.values[c * s + slot]) || !std::isnan(in.values[c * s + slot + 1]))
+            if (!std::isnan(in.values[c * s + slot])
+                || !std::isnan(in.values[c * s + slot + 1]))
                 return true;
         return false;
     };
-    std::vector<int> kept;
-    for (int slot = 0; slot < s; slot += 2)
+    std::vector<qsizetype> kept;
+    for (qsizetype slot = 0; slot < s; slot += 2)
         if (populated(slot))
             kept.push_back(slot);
 
     MultiColumnBinResult out;
     out.numColumns = N;
-    const int k = static_cast<int>(kept.size()) * 2;
-    out.keys.resize(k);
+    const qsizetype k = static_cast<qsizetype>(kept.size()) * 2;
+    out.keys.resize(static_cast<std::size_t>(k));
     if (!in.gapRatio.empty())
         out.gapRatio = keptGapRatios(in.gapRatio, kept);
-    out.values.resize(N * k);
-    if (!in.origin.empty()) out.origin.resize(N * k);
-    for (int j = 0; j < k; ++j)
+    out.values.resize(static_cast<std::size_t>(N) * static_cast<std::size_t>(k));
+    if (!in.origin.empty())
+        out.origin.resize(static_cast<std::size_t>(N) * static_cast<std::size_t>(k));
+    for (qsizetype j = 0; j < k; ++j)
     {
-        const int from = kept[j / 2] + j % 2;
+        const qsizetype from = kept[static_cast<std::size_t>(j / 2)] + j % 2;
         out.keys[j] = in.keys[from];
         for (int c = 0; c < N; ++c)
         {
             out.values[c * k + j] = in.values[c * s + from];
-            if (!in.origin.empty()) out.origin[c * k + j] = in.origin[c * s + from];
+            if (!in.origin.empty())
+                out.origin[c * k + j] = in.origin[c * s + from];
         }
     }
     return out;

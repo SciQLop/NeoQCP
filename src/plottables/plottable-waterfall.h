@@ -16,17 +16,18 @@ public:
     [[nodiscard]] QCPMultiDataSource* source() const { return mSource.get(); }
 
     [[nodiscard]] int columnCount() const override;
-    [[nodiscard]] int size() const override;
-    [[nodiscard]] double keyAt(int i) const override;
+    [[nodiscard]] qsizetype size() const override;
+    [[nodiscard]] double keyAt(qsizetype i) const override;
     [[nodiscard]] QCPRange keyRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const override;
-    [[nodiscard]] int findBegin(double sortKey, bool expandedRange = true) const override;
-    [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const override;
+    [[nodiscard]] qsizetype findBegin(double sortKey, bool expandedRange = true) const override;
+    [[nodiscard]] qsizetype findEnd(double sortKey, bool expandedRange = true) const override;
 
-    [[nodiscard]] double valueAt(int column, int i) const override;
+    [[nodiscard]] double valueAt(int column, qsizetype i) const override;
     [[nodiscard]] QCPRange valueRange(int column, bool& found, QCP::SignDomain sd = QCP::sdBoth,
                         const QCPRange& inKeyRange = QCPRange()) const override;
-    [[nodiscard]] std::vector<QPointF> linesInData(int column, int begin, int end, double pixelsPerKey,
-                                     std::vector<int>* sourceIndices = nullptr,
+    [[nodiscard]] std::vector<QPointF> linesInData(int column, qsizetype begin, qsizetype end,
+                                     double pixelsPerKey,
+                                     std::vector<qsizetype>* sourceIndices = nullptr,
                                      const QCPScale& keyScale = QCPScale(),
                                      bool cacheGaps = true) const override;
 
@@ -39,7 +40,8 @@ private:
 
     // Keys and transformed values of one column, so every line algorithm sees the same
     // shifted/scaled data.
-    [[nodiscard]] TransformedWindow transformedWindow(int column, int begin, int end) const;
+    [[nodiscard]] TransformedWindow transformedWindow(int column, qsizetype begin,
+                                                      qsizetype end) const;
 
     const std::shared_ptr<QCPMultiDataSource> mSource;
     const QVector<double> mOffsets;

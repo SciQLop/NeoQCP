@@ -114,13 +114,13 @@ bool QCPDataLocator::locateColorMap2(const QPointF& pixelPos)
 
     // findXBegin uses expandedRange (for viewport rendering), so it may be one
     // index before the actual nearest. Compare with neighbor to find true nearest.
-    int xi = std::clamp(src->findXBegin(key), 0, src->xSize() - 1);
+    qsizetype xi = std::clamp(src->findXBegin(key), qsizetype{0}, src->xSize() - 1);
     if (xi + 1 < src->xSize()
         && std::abs(src->xAt(xi + 1) - key) < std::abs(src->xAt(xi) - key))
         ++xi;
-    int yj = 0;
+    qsizetype yj = 0;
     double bestDy = std::numeric_limits<double>::max();
-    for (int j = 0; j < src->ySize(); ++j)
+    for (qsizetype j = 0; j < src->ySize(); ++j)
     {
         double dy = std::abs(src->yAt(xi, j) - value);
         if (dy < bestDy) { bestDy = dy; yj = j; }
@@ -224,11 +224,11 @@ bool QCPDataLocator::locateGraphAtKey(double key)
     if (!src || src->size() == 0 || src->columnCount() == 0)
         return false;
 
-    int idx = src->findEnd(key, false);
-    int lo = std::max(0, idx - 1);
-    int hi = std::min(idx, src->size() - 1);
+    qsizetype idx = src->findEnd(key, false);
+    qsizetype lo = std::max(qsizetype{0}, idx - 1);
+    qsizetype hi = std::min(idx, src->size() - 1);
 
-    int nearest = lo;
+    qsizetype nearest = lo;
     if (lo != hi && std::abs(src->keyAt(hi) - key) < std::abs(src->keyAt(lo) - key))
         nearest = hi;
 
@@ -261,14 +261,14 @@ bool QCPDataLocator::locateColorMap2AtKey(double key, double value)
     if (foundY && (value < yr.lower || value > yr.upper))
         return false;
 
-    int xi = std::clamp(src->findXBegin(key), 0, src->xSize() - 1);
+    qsizetype xi = std::clamp(src->findXBegin(key), qsizetype{0}, src->xSize() - 1);
     if (xi + 1 < src->xSize()
         && std::abs(src->xAt(xi + 1) - key) < std::abs(src->xAt(xi) - key))
         ++xi;
 
-    int yj = 0;
+    qsizetype yj = 0;
     double bestDy = std::numeric_limits<double>::max();
-    for (int j = 0; j < src->ySize(); ++j)
+    for (qsizetype j = 0; j < src->ySize(); ++j)
     {
         double dy = std::abs(src->yAt(xi, j) - value);
         if (dy < bestDy) { bestDy = dy; yj = j; }
