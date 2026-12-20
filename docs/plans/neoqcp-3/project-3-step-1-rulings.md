@@ -101,9 +101,11 @@ A scoped re-review found all nine items addressed. C++ 6083 passed, 0 failed, 16
 - Cleanups: the unused `dataChanged()` of the colour map and 2-D histogram are gone; a finished job releases its
   source and keeper at once; each source declares its keeper before the views it guards; two wasm warnings fixed.
 
-Left open: the test of a colour map wider than `INT_MAX` takes about 84 s and 268 MB. That is the cost of a view
-that really shows that many columns. Testing the size clamp as a small pure function would make it cheap.
+The test of a colour map wider than `INT_MAX` took about 84 s and 268 MB. That is the cost of a view that
+really shows that many columns. The size clamp is now `qcp::algo2d::resampleExtent`, tested directly.
 
 ## Not verified
 
-Not verified: the `Q_OS_WASM` branch of the shared pool was never compiled.
+Verified later: the library, `Q_OS_WASM` branch of the shared pool included, compiles for
+WebAssembly (Qt 6.12.0 wasm_multithread, Emscripten, a one-off tree on Coder). Clang flagged one
+unused overload, `shiftIndices` for `QVector`; it is gone. It was not run in a browser.
