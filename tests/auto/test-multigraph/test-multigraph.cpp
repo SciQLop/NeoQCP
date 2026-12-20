@@ -1103,8 +1103,10 @@ void TestMultiGraph::aSourceLargerThanIntMaxRefusesSelectionAndSelectTest()
         test_misuse::Scoped scoped;
         QVariant details;
         QCOMPARE(graph.selectTest(QPointF(0, 0), false, &details), -1.0);
-        QCOMPARE(test_misuse::calls.size(), size_t(1));
+        QCOMPARE(test_misuse::calls.size(), size_t(0));
         QVERIFY(!details.isValid());
+        QVERIFY(!graph.hitTest(QCP::Pixels{0.0, 0.0}, nullptr).has_value());
+        QCOMPARE(test_misuse::calls.size(), size_t(0));
     }
 }
 

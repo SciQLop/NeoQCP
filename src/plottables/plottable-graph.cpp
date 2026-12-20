@@ -19,6 +19,7 @@
 #include "plottable-linestyle.h"
 #include <QPointer>
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <concepts>
 #include <typeinfo>
@@ -1474,7 +1475,7 @@ double QCPGraph::selectTest(const QPointF& pos, bool onlySelectable, QVariant* d
 {
     if ((onlySelectable && mSelectable == QCP::stNone) || !mDataSource || mDataSource->empty())
         return -1;
-    if (!qcp::checkedInt(mDataSource->size(), Q_FUNC_INFO))
+    if (mDataSource->size() > INT_MAX)
         return -1;
     const bool beyond = mParentPlot
         && mParentPlot->interactions().testFlag(QCP::iSelectPlottablesBeyondAxisRect);
@@ -1744,7 +1745,7 @@ std::optional<double> QCPGraph::hitTest(QCP::Pixels at, QVariant* details) const
 {
     if (!mDataSource || mDataSource->empty())
         return std::nullopt;
-    if (!qcp::checkedInt(mDataSource->size(), Q_FUNC_INFO))
+    if (mDataSource->size() > INT_MAX)
         return std::nullopt;
     if (!drawsInDataSpace() && (!keyAxisRaw() || !valueAxisRaw()))
         return std::nullopt;
