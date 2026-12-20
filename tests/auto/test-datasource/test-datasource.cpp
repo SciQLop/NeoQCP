@@ -1,15 +1,20 @@
 #include "test-datasource.h"
+#include "../misuse-recorder.h"
 #include "qcustomplot.h"
 #include "datasource/algorithms.h"
+#include "datasource/keeper.h"
 #include "datasource/resampled-multi-datasource.h"
 #include "datasource/row-major-multi-datasource.h"
 #include "datasource/soa-datasource.h"
 #include "datasource/soa-multi-datasource.h"
 #include "plottables/plottable-waterfall.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <ranges>
+#include <span>
 #include <vector>
 
 namespace
@@ -702,4 +707,57 @@ void TestDataSource::multiGraphLineStyleNoneWithScatter()
 
     graph->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssPlus, 8));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
+}
+
+void TestDataSource::keeperNeedsAChoice()
+{
+    static_assert(!std::is_default_constructible_v<qcp::Keeper>,
+                  "a keeper must name an owner or qcp::unowned");
+    static_assert(!std::is_convertible_v<std::nullptr_t, qcp::Keeper>);
+
+    const qcp::Keeper unowned(qcp::unowned);
+    QVERIFY(!unowned.owner());
+
+    auto owner = std::make_shared<int>(7);
+    qcp::Keeper implicit = owner;
+    QVERIFY(implicit.owner() != nullptr);
+}
+
+void TestDataSource::keepHoldsEveryOwner()
+{
+    std::weak_ptr<double> weakA;
+    std::weak_ptr<std::vector<int>> weakB;
+    {
+        auto a = std::make_shared<double>(1.5);
+        auto b = std::make_shared<std::vector<int>>(3, 7);
+        weakA = a;
+        weakB = b;
+        qcp::Keeper held = qcp::keep(a, b);
+        a.reset();
+        b.reset();
+        QVERIFY(!weakA.expired());
+        QVERIFY(!weakB.expired());
+        QVERIFY(held.owner() != nullptr);
+    }
+    QVERIFY(weakA.expired());
+    QVERIFY(weakB.expired());
+}
+
+void TestDataSource::nullOwnerIsRefused()
+{
+    test_misuse::Scoped misuse;
+    qcp::Keeper keeper(std::shared_ptr<int>{});
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(test_misuse::calls[0].what.c_str(),
+             "a keeper needs an owner: pass qcp::unowned for a buffer that outlives the plot");
+    QVERIFY(!keeper.owner());
+}
+
+void TestDataSource::ownsStorageKnowsTheOwningContainers()
+{
+    static_assert(qcp::owns_storage<std::vector<double>>);
+    static_assert(qcp::owns_storage<QVector<float>>);
+    static_assert(qcp::owns_storage<std::array<int, 3>>);
+    static_assert(!qcp::owns_storage<std::span<const double>>);
+    static_assert(!qcp::owns_storage<decltype(std::views::iota(0, 3))>);
 }

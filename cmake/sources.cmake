@@ -100,6 +100,7 @@ set(NEOQCP_SOURCES
     src/datasource/pipeline-scheduler.cpp
     src/datasource/async-pipeline.cpp
     src/datasource/multi-datasource.cpp
+    src/datasource/keeper.cpp
     src/plottables/plottable-colormap2.cpp
     src/plottables/plottable-colormapped.cpp
     src/plottables/plottable-histogram2d.cpp

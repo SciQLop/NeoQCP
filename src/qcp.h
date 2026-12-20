@@ -105,6 +105,7 @@
 #include "plottables/plottable-statisticalbox.h"
 #include "datasource/datasource-2d.h"
 #include "datasource/soa-datasource-2d.h"
+#include "datasource/keeper.h"
 #include "datasource/multi-datasource.h"
 #include "datasource/growable-multi-datasource.h"
 #include "datasource/soa-multi-datasource.h"

@@ -31,6 +31,12 @@ private slots:
     void thinnedLinesInDataKeepFourPointsPerPixel();
     void indicesFollowTheThinnedPoints();
 
+    // Keeper tests
+    void keeperNeedsAChoice();
+    void keepHoldsEveryOwner();
+    void nullOwnerIsRefused();
+    void ownsStorageKnowsTheOwningContainers();
+
     // one-column QCPGraph integration tests
     void multiGraphCreation();
     void multiGraphSetDataOwning();
