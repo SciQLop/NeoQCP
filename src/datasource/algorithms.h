@@ -150,16 +150,17 @@ struct GapCache {
     }
 };
 
+// std::ranges searches, not the classic ones: a view's iterator need not be a classic iterator
+// (GCC 14's views::iota over 64-bit integers is not one, and std::upper_bound refuses it).
+inline constexpr auto asDouble = [](const auto& key) { return static_cast<double>(key); };
+
 template <IndexableNumericRange KC>
 qsizetype findBegin(const KC& keys, double sortKey, bool expandedRange = true)
 {
     const qsizetype sz = static_cast<qsizetype>(std::ranges::size(keys));
     if (sz == 0) return 0;
 
-    auto it = std::lower_bound(std::ranges::begin(keys), std::ranges::end(keys),
-                                sortKey, [](const auto& elem, double sk) {
-                                    return static_cast<double>(elem) < sk;
-                                });
+    auto it = std::ranges::lower_bound(keys, sortKey, {}, asDouble);
     qsizetype idx = static_cast<qsizetype>(it - std::ranges::begin(keys));
     if (expandedRange && idx > 0)
         --idx;
@@ -172,10 +173,7 @@ qsizetype findEnd(const KC& keys, double sortKey, bool expandedRange = true)
     const qsizetype sz = static_cast<qsizetype>(std::ranges::size(keys));
     if (sz == 0) return 0;
 
-    auto it = std::upper_bound(std::ranges::begin(keys), std::ranges::end(keys),
-                                sortKey, [](double sk, const auto& elem) {
-                                    return sk < static_cast<double>(elem);
-                                });
+    auto it = std::ranges::upper_bound(keys, sortKey, {}, asDouble);
     qsizetype idx = static_cast<qsizetype>(it - std::ranges::begin(keys));
     if (expandedRange && idx < sz)
         ++idx;
@@ -221,10 +219,7 @@ QCPRange keyRangeSorted(const KC& keys, bool& foundRange, QCP::SignDomain sd = Q
     // For sdPositive/sdNegative, binary search for the boundary
     if (sd == QCP::sdPositive)
     {
-        auto it = std::upper_bound(std::ranges::begin(keys), std::ranges::end(keys),
-                                    0.0, [](double val, const auto& elem) {
-                                        return val < static_cast<double>(elem);
-                                    });
+        auto it = std::ranges::upper_bound(keys, 0.0, {}, asDouble);
         if (it == std::ranges::end(keys)) return {};
         foundRange = true;
         return QCPRange(static_cast<double>(*it),
@@ -232,10 +227,7 @@ QCPRange keyRangeSorted(const KC& keys, bool& foundRange, QCP::SignDomain sd = Q
     }
     else // sdNegative
     {
-        auto it = std::lower_bound(std::ranges::begin(keys), std::ranges::end(keys),
-                                    0.0, [](const auto& elem, double val) {
-                                        return static_cast<double>(elem) < val;
-                                    });
+        auto it = std::ranges::lower_bound(keys, 0.0, {}, asDouble);
         if (it == std::ranges::begin(keys)) return {};
         --it;
         foundRange = true;
