@@ -8,7 +8,7 @@ They are grouped by the guide page they belong to.
 ## Data lifetime
 
 - **A viewed buffer stays still while it is shown: worker threads read it at any time.**
-  The keeper holds the memory, but not its layout. After changing values in place, call `dataChanged()`. After a reallocation, give the view again with the new spans.
+  The keeper holds the memory, but not its layout. To show new values without a copy, fill another buffer and view it; its keeper tells you when the plot let go of the old one.
 
 ## Line and scatter graphs
 
