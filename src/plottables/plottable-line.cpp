@@ -347,14 +347,14 @@ void QCPLine::setColorValues(std::shared_ptr<const std::vector<double>> values)
         return clearColorValues();
     // A pending source (staged but not yet committed) is what the values will apply to
     // once the swap lands -- validate against its size, not the still-displayed source's.
-    const std::optional<int> expected = colorValueCount();
+    const std::optional<qsizetype> expected = colorValueCount();
     if (!expected)
     {
         // Before any data there is nothing to compare against: nothing to colour, not misuse.
         clearColorValues();
         return;
     }
-    if (static_cast<int>(values->size()) != *expected)
+    if (static_cast<qsizetype>(values->size()) != *expected)
     {
         clearColorValues(); // refused: the line is drawn uncoloured, not left stale
         QCP_CHECK_OR_RETURN(false, "setColorValues() needs one value per key", );

@@ -20,6 +20,7 @@
 #include <limits>
 #include <numeric>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <vector>
 
@@ -1064,6 +1065,33 @@ void TestMultiGraph::selectTestRectPerComponent()
     QVERIFY(changed);
     QCOMPARE(mg->componentSelection(0).dataRangeCount(), 1);
     QVERIFY(mg->componentSelection(1).isEmpty());
+}
+
+void TestMultiGraph::aSourceLargerThanIntMaxRefusesSelectionAndSelectTest()
+{
+    using Iota = decltype(std::views::iota(qsizetype{ 0 }, qsizetype{ INT_MAX } + 10));
+    std::vector<Iota> columns;
+    columns.emplace_back(std::views::iota(qsizetype{ 0 }, qsizetype{ INT_MAX } + 10));
+    auto source = std::make_shared<QCPSoAMultiDataSource<Iota, Iota>>(
+        std::views::iota(qsizetype{ 0 }, qsizetype{ INT_MAX } + 10), std::move(columns),
+        qcp::unowned);
+    QCPGraph graph;
+    graph.setDataSource(source);
+    QCOMPARE(graph.dataCount(), qsizetype{ INT_MAX } + 10);
+
+    {
+        test_misuse::Scoped scoped;
+        const QCPDataSelection all = graph.selectTestRect(QRectF(-10, -10, 20, 20), false);
+        QVERIFY(all.isEmpty());
+        QCOMPARE(test_misuse::calls.size(), size_t(1));
+    }
+    {
+        test_misuse::Scoped scoped;
+        QVariant details;
+        QCOMPARE(graph.selectTest(QPointF(0, 0), false, &details), -1.0);
+        QCOMPARE(test_misuse::calls.size(), size_t(1));
+        QVERIFY(!details.isValid());
+    }
 }
 
 void TestMultiGraph::selectEventRectSelection()

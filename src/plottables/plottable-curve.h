@@ -163,7 +163,7 @@ public:
 protected:
     // reimplemented virtual methods:
     //! One value per data point, in container order: the curve has no key window to colour.
-    [[nodiscard]] std::optional<int> colorValueCount() const override;
+    [[nodiscard]] std::optional<qsizetype> colorValueCount() const override;
     //! A plain line or none: a step or an impulse needs vertices the curve does not have.
     [[nodiscard]] bool acceptsLineStyle(LineStyle style) const override;
     virtual void draw(QCPDrawContext& context) const override;

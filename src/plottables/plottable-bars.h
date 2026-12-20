@@ -276,7 +276,7 @@ public:
     {
         return side == QCPDrawnSide::Value ? QVector<double>{mBaseValue} : QVector<double>{};
     }
-    [[nodiscard]] virtual QPointF dataPixelPosition(int index) const override;
+    [[nodiscard]] virtual QPointF dataPixelPosition(qsizetype index) const override;
 
     //! The recording's key: this bar's data, the bar it is stacked on, and its group.
     [[nodiscard]] quint64 dependencyRevision() const override;

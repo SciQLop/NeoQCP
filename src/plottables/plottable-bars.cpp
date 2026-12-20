@@ -1105,9 +1105,9 @@ QCPRange QCPBars::getValueRange(bool& foundRange, QCP::SignDomain inSignDomain,
 }
 
 /* inherits documentation from base class */
-QPointF QCPBars::dataPixelPosition(int index) const
+QPointF QCPBars::dataPixelPosition(qsizetype index) const
 {
-    if (index >= 0 && index < mDataContainer->size())
+    if (index >= 0 && index < static_cast<qsizetype>(mDataContainer->size()))
     {
         QCPAxis* keyAxis = keyAxisRaw();
         QCPAxis* valueAxis = valueAxisRaw();

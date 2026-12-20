@@ -24,8 +24,8 @@
 #include <typeinfo>
 #include <utility>
 
-static void ensureL1Transform(QCPGraphPipeline& pipeline, int sourceSize, int colCount,
-                              std::shared_ptr<std::atomic<bool>> wantOrigin,
+static void ensureL1Transform(QCPGraphPipeline& pipeline, qsizetype sourceSize,
+                              int colCount, std::shared_ptr<std::atomic<bool>> wantOrigin,
                               const QCPScale& keyScale);
 static bool isAboveResampleThreshold(const QCPMultiDataSource& src);
 
@@ -319,8 +319,8 @@ void QCPGraph::setDataSource(std::unique_ptr<QCPMultiDataSource> source)
     setDataSource(std::shared_ptr<QCPMultiDataSource>(std::move(source)));
 }
 
-static void ensureL1Transform(QCPGraphPipeline& pipeline, int sourceSize, int colCount,
-                              std::shared_ptr<std::atomic<bool>> wantOrigin,
+static void ensureL1Transform(QCPGraphPipeline& pipeline, qsizetype sourceSize,
+                              int colCount, std::shared_ptr<std::atomic<bool>> wantOrigin,
                               const QCPScale& keyScale)
 {
     const bool needsResampling = colCount > 0
@@ -742,7 +742,8 @@ bool QCPGraph::commitPendingData()
     mL2Dirty = mL1Cache != nullptr;
     mNeedsResampling = !drawsInDataSpace() && isAboveResampleThreshold(*mDataSource);
 
-    if (mPendingColorValues && static_cast<int>(mPendingColorValues->size()) == mDataSource->size())
+    if (mPendingColorValues
+        && static_cast<qsizetype>(mPendingColorValues->size()) == mDataSource->size())
     {
         const bool wasColoured = mColor.hasValues();
         mColor.setValues(std::move(mPendingColorValues));
@@ -1260,10 +1261,10 @@ void QCPGraph::applyBrushToComponent(int index, const QBrush& brush)
 }
 
 // A staged source is what the values will colour once the swap lands.
-std::optional<int> QCPGraph::colorValueCount() const
+std::optional<qsizetype> QCPGraph::colorValueCount() const
 {
     const QCPMultiDataSource* target = mPendingSource ? mPendingSource.get() : mDataSource.get();
-    return target ? std::optional<int>(target->size()) : std::nullopt;
+    return target ? std::optional<qsizetype>(target->size()) : std::nullopt;
 }
 
 bool QCPGraph::hasPendingDataSource() const { return mPendingSource != nullptr; }
@@ -1281,7 +1282,7 @@ void QCPGraph::colorValuesStarted()
     requestOrigin();
 }
 
-QVector<int> QCPGraph::lineIndices(LineStyle style, const QVector<int>& dataIdx)
+QVector<qsizetype> QCPGraph::lineIndices(LineStyle style, const QVector<qsizetype>& dataIdx)
 {
     switch (style)
     {
@@ -1304,7 +1305,7 @@ void QCPGraph::requestOrigin()
 // Same-size-keeps/other-size-clears colour rule, applied whenever a new mDataSource is
 // installed without new colour values to go with it (applySourceNow, commitPendingData
 // when nothing was stashed for the committed source, and dataChanged on an in-place mutation).
-void QCPGraph::applyColorSizeRule(int newSize)
+void QCPGraph::applyColorSizeRule(qsizetype newSize)
 {
     // Only a resize that clears the values leaves the rect's scale; a scale the user picked stays.
     const bool clearedValues = mColor.hasValues() && mColor.size() != newSize;
@@ -1317,7 +1318,7 @@ void QCPGraph::applyColorSizeRule(int newSize)
         leaveRectScale();
 }
 
-double QCPGraph::componentValueAt(int column, int index) const
+double QCPGraph::componentValueAt(int column, qsizetype index) const
 {
     // column comes from componentCount(), which may already reflect a wider
     // pending source than the one currently displayed.
@@ -1351,28 +1352,28 @@ qsizetype QCPGraph::dataCount() const
 
 // 2.x's 1D accessors answered 0 for a row outside the data: a selection is not clamped when rows
 // go, and the decorators read its ends.
-bool QCPGraph::isDataRow(int index) const
+bool QCPGraph::isDataRow(qsizetype index) const
 {
     return mDataSource && mDataSource->columnCount() > 0 && index >= 0
         && index < mDataSource->size();
 }
 
-double QCPGraph::dataMainKey(int index) const
+double QCPGraph::dataMainKey(qsizetype index) const
 {
     return isDataRow(index) ? mDataSource->keyAt(index) : 0.0;
 }
 
-double QCPGraph::dataSortKey(int index) const
+double QCPGraph::dataSortKey(qsizetype index) const
 {
     return dataMainKey(index);
 }
 
-double QCPGraph::dataMainValue(int index) const
+double QCPGraph::dataMainValue(qsizetype index) const
 {
     return isDataRow(index) ? mDataSource->valueAt(0, index) : 0.0;
 }
 
-QCPRange QCPGraph::dataValueRange(int index) const
+QCPRange QCPGraph::dataValueRange(qsizetype index) const
 {
     if (!isDataRow(index))
         return QCPRange(0, 0);
@@ -1387,7 +1388,7 @@ QCPRange QCPGraph::dataValueRange(int index) const
     return QCPRange(vmin, vmax);
 }
 
-QPointF QCPGraph::dataPixelPosition(int index) const
+QPointF QCPGraph::dataPixelPosition(qsizetype index) const
 {
     if (!isDataRow(index))
         return {};
@@ -1405,12 +1406,12 @@ QPointF QCPGraph::dataPixelPosition(int index) const
     return coordsToPixels(key, value);
 }
 
-int QCPGraph::findBegin(double sortKey, bool expandedRange) const
+qsizetype QCPGraph::findBegin(double sortKey, bool expandedRange) const
 {
     return mDataSource ? mDataSource->findBegin(sortKey, expandedRange) : 0;
 }
 
-int QCPGraph::findEnd(double sortKey, bool expandedRange) const
+qsizetype QCPGraph::findEnd(double sortKey, bool expandedRange) const
 {
     return mDataSource ? mDataSource->findEnd(sortKey, expandedRange) : 0;
 }
@@ -1472,6 +1473,8 @@ double QCPGraph::selectTest(const QPointF& pos, bool onlySelectable, QVariant* d
 {
     if ((onlySelectable && mSelectable == QCP::stNone) || !mDataSource || mDataSource->empty())
         return -1;
+    if (!qcp::checkedInt(mDataSource->size(), Q_FUNC_INFO))
+        return -1;
     const bool beyond = mParentPlot
         && mParentPlot->interactions().testFlag(QCP::iSelectPlottablesBeyondAxisRect);
     if (drawsInDataSpace())
@@ -1527,12 +1530,15 @@ QCPDataSelection QCPGraph::selectTestRect(const QRectF& rect, bool onlySelectabl
     mLastRectSelections.clear();
     if ((onlySelectable && mSelectable == QCP::stNone) || !mDataSource || mDataSource->empty())
         return unionResult;
+    const auto rows = qcp::checkedInt(mDataSource->size(), Q_FUNC_INFO);
+    if (!rows)
+        return unionResult;
+    const int count = *rows;
 
     if (drawsInDataSpace())
     {
         // B3: every candidate row is mapped once, in one batch, and kept when its pixel is in the
         // band. The key window reads a cartesian key axis, so there is none here.
-        const int count = mDataSource->size();
         const int columns = qMin(mComponents.size(), mDataSource->columnCount());
         std::vector<int> shown;
         for (int c = 0; c < columns; ++c)
@@ -1582,8 +1588,12 @@ QCPDataSelection QCPGraph::selectTestRect(const QRectF& rect, bool onlySelectabl
     QCPRange keyRange(key1, key2);
     QCPRange valueRange(value1, value2);
 
-    int begin = mDataSource->findBegin(keyRange.lower, false);
-    int end = mDataSource->findEnd(keyRange.upper, false);
+    const qsizetype beginRaw = mDataSource->findBegin(keyRange.lower, false);
+    const qsizetype endRaw = mDataSource->findEnd(keyRange.upper, false);
+    const auto begin = qcp::checkedInt(beginRaw, Q_FUNC_INFO);
+    const auto end = qcp::checkedInt(endRaw, Q_FUNC_INFO);
+    if (!begin || !end)
+        return unionResult;
 
     mLastRectSelections.resize(mComponents.size());
     // mComponents may be sized for a wider pending source than the one
@@ -1591,7 +1601,7 @@ QCPDataSelection QCPGraph::selectTestRect(const QRectF& rect, bool onlySelectabl
     const int nc = qMin(mComponents.size(), mDataSource->columnCount());
     for (int c = 0; c < nc; ++c) {
         if (!mComponents[c].visible) continue;
-        const QCPDataSelection colSel = collectRuns(begin, end, [&](int i) {
+        const QCPDataSelection colSel = collectRuns(*begin, *end, [&](int i) {
             return keyRange.contains(mDataSource->keyAt(i))
                 && valueRange.contains(mDataSource->valueAt(c, i));
         });
@@ -1619,9 +1629,12 @@ QVector<QCPDataSelection> QCPGraph::componentHits(const QVariant& details) const
     }
     const QVariantMap map = details.toMap();
     const int component = map.value(QStringLiteral("componentIndex"), -1).toInt();
-    const int row = map.value(QStringLiteral("dataIndex"), -1).toInt();
-    if (component >= 0 && component < hits.size() && row >= 0)
-        hits[component] = QCPDataSelection(QCPDataRange(row, row + 1));
+    const auto row
+        = qcp::checkedInt(map.value(QStringLiteral("dataIndex"), -1).toLongLong(), Q_FUNC_INFO);
+    const auto rowEnd = row ? qcp::checkedInt(static_cast<qsizetype>(*row) + 1, Q_FUNC_INFO)
+                            : std::nullopt;
+    if (component >= 0 && component < hits.size() && row && rowEnd && *row >= 0)
+        hits[component] = QCPDataSelection(QCPDataRange(*row, *rowEnd));
     else // a part-only hit names no row: it selects the whole plottable, as selectTest said
         hits.fill(qcp::hitSelection(details));
     return hits;
@@ -1730,6 +1743,8 @@ std::optional<double> QCPGraph::hitTest(QCP::Pixels at, QVariant* details) const
 {
     if (!mDataSource || mDataSource->empty())
         return std::nullopt;
+    if (!qcp::checkedInt(mDataSource->size(), Q_FUNC_INFO))
+        return std::nullopt;
     if (!drawsInDataSpace() && (!keyAxisRaw() || !valueAxisRaw()))
         return std::nullopt;
     return nearestDataPoint(QPointF(at.x, at.y), details);
@@ -1741,12 +1756,12 @@ namespace
 struct NearestHit
 {
     double distSqr = (std::numeric_limits<double>::max)();
-    int index = -1;
+    qsizetype index = -1;
     int component = -1;
 };
 
 //! Keeps the candidate when it is nearer than the best so far.
-void updateNearest(NearestHit& best, double distSqr, int index, int component)
+void updateNearest(NearestHit& best, double distSqr, qsizetype index, int component)
 {
     if (distSqr < best.distSqr)
         best = {distSqr, index, component};
@@ -1771,7 +1786,7 @@ void setHitDetails(QVariant* details, const NearestHit& hit, const QCPMultiDataS
 // window: the click's x is not the key under a shear.
 std::optional<double> QCPGraph::nearestMappedPoint(const QPointF& pos, QVariant* details) const
 {
-    const int count = mDataSource ? mDataSource->size() : 0;
+    const qsizetype count = mDataSource ? mDataSource->size() : 0;
     const int columns = mDataSource ? qMin(mComponents.size(), mDataSource->columnCount()) : 0;
     if (count <= 0 || columns <= 0 || !mSystem)
         return std::nullopt;
@@ -1790,7 +1805,7 @@ std::optional<double> QCPGraph::nearestMappedPoint(const QPointF& pos, QVariant*
     keys.reserve(total);
     values.reserve(total);
     for (int c : shown)
-        for (int i = 0; i < count; ++i)
+        for (qsizetype i = 0; i < count; ++i)
         {
             keys.push_back(mDataSource->keyAt(i));
             values.push_back(mDataSource->valueAt(c, i));
@@ -1805,7 +1820,7 @@ std::optional<double> QCPGraph::nearestMappedPoint(const QPointF& pos, QVariant*
         const int c = shown[k];
         const std::size_t offset = k * std::size_t(count);
         const bool segments = mComponents[c].lineStyle != lsNone;
-        for (int i = 0; i < count; ++i)
+        for (qsizetype i = 0; i < count; ++i)
         {
             const QPointF& pixel = pixels[offset + std::size_t(i)];
             if (!std::isfinite(pixel.x()) || !std::isfinite(pixel.y()))
@@ -1841,20 +1856,20 @@ std::optional<double> QCPGraph::nearestDataPoint(const QPointF& pos, QVariant* d
     // Keys are sorted — binary search for the nearest key, then check
     // each component at that index.  O(log N + C) instead of O(C × M).
     const QCPMultiDataSource* ds = mDataSource.get();
-    const int n = ds->size();
+    const qsizetype n = ds->size();
 
     double posKey, dummy;
     pixelsToCoords(pos, posKey, dummy);
 
     // findEnd gives the first index > posKey; the nearest key is either
     // that index or the one before it.
-    int idx = ds->findEnd(posKey, /*expandedRange=*/false);
-    int lo = qMax(0, idx - 1);
-    int hi = qMin(idx, n - 1);
+    const qsizetype idx = ds->findEnd(posKey, /*expandedRange=*/false);
+    const qsizetype lo = qMax(qsizetype{ 0 }, idx - 1);
+    const qsizetype hi = qMin(idx, n - 1);
 
     NearestHit best;
     const int nComponents = qMin(mComponents.size(), ds->columnCount());
-    for (int i = lo; i <= hi; ++i) {
+    for (qsizetype i = lo; i <= hi; ++i) {
         double k = ds->keyAt(i);
         for (int c = 0; c < nComponents; ++c) {
             if (!mComponents[c].visible) continue;
@@ -1888,7 +1903,7 @@ namespace
 {
 
 //! The colour of the data point \a dataIndex, transparent where it has none (a gap).
-QRgb pointColour(const qcp::ColorScalarMapper& mapper, int dataIndex)
+QRgb pointColour(const qcp::ColorScalarMapper& mapper, qsizetype dataIndex)
 {
     const int bucket = mapper.bucket(dataIndex);
     return bucket == qcp::ColorScalarMapper::kGap ? qRgba(0, 0, 0, 0)
@@ -1898,23 +1913,23 @@ QRgb pointColour(const qcp::ColorScalarMapper& mapper, int dataIndex)
 //! One colour per vertex of a shaped line. The index tables are built for a k+1 lookup, so a
 //! segment takes the colour of the point it ends on and the last vertex repeats the one before it.
 std::shared_ptr<const std::vector<QRgb>> segmentColours(const qcp::ColorScalarMapper& mapper,
-                                                       const QVector<int>& vertexIndices)
+                                                       const QVector<qsizetype>& vertexIndices)
 {
-    const int count = static_cast<int>(vertexIndices.size());
+    const qsizetype count = vertexIndices.size();
     auto colours
         = std::make_shared<std::vector<QRgb>>(static_cast<std::size_t>(count), qRgba(0, 0, 0, 0));
-    for (int k = 0; k < count; ++k)
+    for (qsizetype k = 0; k < count; ++k)
         (*colours)[static_cast<std::size_t>(k)]
             = pointColour(mapper, vertexIndices[std::min(k + 1, count - 1)]);
     return colours;
 }
 
 //! The same indices with a transparent vertex between each pair, aligned with separatedPairs().
-QVector<int> separatedPairIndices(const QVector<int>& pairIndices)
+QVector<qsizetype> separatedPairIndices(const QVector<qsizetype>& pairIndices)
 {
-    QVector<int> separated;
+    QVector<qsizetype> separated;
     separated.reserve(pairIndices.size() * 3 / 2);
-    for (int i = 0; i + 1 < pairIndices.size(); i += 2)
+    for (qsizetype i = 0; i + 1 < pairIndices.size(); i += 2)
     {
         if (i > 0)
             separated.append(-1);
@@ -2210,12 +2225,12 @@ void QCPGraph::recordComponent(QCPDrawContext& context, int column, std::vector<
     // Defensive: indices that do not match the points are never used.
     const bool aligned = rows.size() == line.size();
     const bool indexed = coloured && aligned;
-    QVector<int> dataIdx;
+    QVector<qsizetype> dataIdx;
     if (indexed)
     {
         dataIdx.reserve(static_cast<qsizetype>(rows.size()));
         for (const qsizetype row : rows)
-            dataIdx.append(static_cast<int>(row));
+            dataIdx.append(row);
     }
     const bool hasMarkers = !comp.scatterStyle.isNone();
 
@@ -2240,7 +2255,7 @@ void QCPGraph::recordComponent(QCPDrawContext& context, int column, std::vector<
         const auto last = std::ptrdiff_t(run.last);
         recordLine(context, comp.lineStyle,
                    std::vector<QPointF>(line.begin() + first, line.begin() + last),
-                   indexed ? dataIdx.mid(first, last - first) : QVector<int>(),
+                   indexed ? dataIdx.mid(first, last - first) : QVector<qsizetype>(),
                    run.selected ? selectedLinePen(comp) : comp.pen, impulseBaseline, keyScale);
     }
     if (hasMarkers)
@@ -2248,8 +2263,8 @@ void QCPGraph::recordComponent(QCPDrawContext& context, int column, std::vector<
 }
 
 void QCPGraph::recordLine(QCPDrawContext& context, LineStyle style, std::vector<QPointF> line,
-                               const QVector<int>& dataIdx, QPen pen, double impulseBaseline,
-                               const QCPScale& keyScale) const
+                               const QVector<qsizetype>& dataIdx, QPen pen,
+                               double impulseBaseline, const QCPScale& keyScale) const
 {
     const bool indexed = !dataIdx.isEmpty();
     if (style == lsNone)
@@ -2288,7 +2303,7 @@ void QCPGraph::recordLine(QCPDrawContext& context, LineStyle style, std::vector<
     std::shared_ptr<const std::vector<QRgb>> colours;
     if (indexed)
     {
-        QVector<int> vertexIdx = lineIndices(style, dataIdx);
+        QVector<qsizetype> vertexIdx = lineIndices(style, dataIdx);
         if (style == lsImpulse)
             vertexIdx = separatedPairIndices(vertexIdx);
         colours = segmentColours(mColor, vertexIdx);
@@ -2316,7 +2331,7 @@ void QCPGraph::recordMarkers(QCPDrawContext& context, const QCPGraphComponent& c
         Markers& markers = (selected.empty() ? allSelected : selected[i] != 0) ? chosen : normal;
         markers.points->push_back(line[i]);
         if (indexed)
-            markers.colours->push_back(pointColour(mColor, static_cast<int>(rows[i])));
+            markers.colours->push_back(pointColour(mColor, rows[i]));
     }
     if (!normal.points->empty())
         context.markers(normal.points, indexed ? normal.colours : nullptr,
@@ -2409,8 +2424,7 @@ QCPGraph::fillRows(const Fill& fill, const QCPMultiDataSource& ds, qsizetype beg
     rows.reserve(static_cast<std::size_t>(std::max<qsizetype>(0, end - begin)));
     for (qsizetype i = begin; i < end; ++i)
         rows.push_back({ ds.keyAt(i), edge(ds.valueAt(fill.owner, i)), constant,
-                         gaps[static_cast<std::size_t>(i - begin)] != 0,
-                         static_cast<int>(i) });
+                         gaps[static_cast<std::size_t>(i - begin)] != 0, i });
     return rows;
 }
 

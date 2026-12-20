@@ -139,13 +139,13 @@ namespace qcp {
 }
 
 // Index maps: the data index behind each point the matching to…Lines transform emits.
-[[nodiscard]] inline QVector<int> stepLeftIndices(const QVector<int>& d)
+[[nodiscard]] inline QVector<qsizetype> stepLeftIndices(const QVector<qsizetype>& d)
 {
     if (d.size() < 2)
         return d;
-    QVector<int> r(d.size() * 2);
-    int last = d.first();
-    for (int i = 0; i < d.size(); ++i)
+    QVector<qsizetype> r(d.size() * 2);
+    qsizetype last = d.first();
+    for (qsizetype i = 0; i < d.size(); ++i)
     {
         r[i * 2 + 0] = last;
         last = d[i];
@@ -154,23 +154,23 @@ namespace qcp {
     return r;
 }
 
-[[nodiscard]] inline QVector<int> stepRightIndices(const QVector<int>& d)
+[[nodiscard]] inline QVector<qsizetype> stepRightIndices(const QVector<qsizetype>& d)
 {
     if (d.size() < 2)
         return d;
-    QVector<int> r(d.size() * 2);
-    for (int i = 0; i < d.size(); ++i)
+    QVector<qsizetype> r(d.size() * 2);
+    for (qsizetype i = 0; i < d.size(); ++i)
         r[i * 2 + 0] = r[i * 2 + 1] = d[i];
     return r;
 }
 
-[[nodiscard]] inline QVector<int> stepCenterIndices(const QVector<int>& d)
+[[nodiscard]] inline QVector<qsizetype> stepCenterIndices(const QVector<qsizetype>& d)
 {
     if (d.size() < 2)
         return d;
-    QVector<int> r(d.size() * 2);
+    QVector<qsizetype> r(d.size() * 2);
     r[0] = d[0];
-    for (int i = 1; i < d.size(); ++i)
+    for (qsizetype i = 1; i < d.size(); ++i)
     {
         r[i * 2 - 1] = d[i - 1];
         r[i * 2 + 0] = d[i];
@@ -179,10 +179,10 @@ namespace qcp {
     return r;
 }
 
-[[nodiscard]] inline QVector<int> impulseIndices(const QVector<int>& d)
+[[nodiscard]] inline QVector<qsizetype> impulseIndices(const QVector<qsizetype>& d)
 {
-    QVector<int> r(d.size() * 2);
-    for (int i = 0; i < d.size(); ++i)
+    QVector<qsizetype> r(d.size() * 2);
+    for (qsizetype i = 0; i < d.size(); ++i)
         r[i * 2 + 0] = r[i * 2 + 1] = d[i];
     return r;
 }

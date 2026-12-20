@@ -340,16 +340,16 @@ void TestColorByScalar::l2OriginComposesThroughL1AndCompacts()
 
 void TestColorByScalar::stepIndexMapsFollowTheTransforms()
 {
-    const QVector<int> d {10, 20, 30};
-    QCOMPARE(qcp::stepLeftIndices(d),   (QVector<int>{10, 10, 10, 20, 20, 30}));
-    QCOMPARE(qcp::stepRightIndices(d),  (QVector<int>{10, 10, 20, 20, 30, 30}));
-    QCOMPARE(qcp::stepCenterIndices(d), (QVector<int>{10, 10, 20, 20, 30, 30}));
-    QCOMPARE(qcp::impulseIndices(d),    (QVector<int>{10, 10, 20, 20, 30, 30}));
-    QCOMPARE(qcp::stepLeftIndices({7}), (QVector<int>{7}));   // < 2 points: returned as is
+    const QVector<qsizetype> d {10, 20, 30};
+    QCOMPARE(qcp::stepLeftIndices(d),   (QVector<qsizetype>{10, 10, 10, 20, 20, 30}));
+    QCOMPARE(qcp::stepRightIndices(d),  (QVector<qsizetype>{10, 10, 20, 20, 30, 30}));
+    QCOMPARE(qcp::stepCenterIndices(d), (QVector<qsizetype>{10, 10, 20, 20, 30, 30}));
+    QCOMPARE(qcp::impulseIndices(d),    (QVector<qsizetype>{10, 10, 20, 20, 30, 30}));
+    QCOMPARE(qcp::stepLeftIndices({7}), (QVector<qsizetype>{7}));   // < 2 points: returned as is
 
     // Sizes match the point transforms, gaps (-1) travel with their positions.
     QVector<QPointF> pts {{0, 0}, {1, 5}, {2, 2}, {3, 7}};
-    const QVector<int> di {0, -1, 2, 3};
+    const QVector<qsizetype> di {0, -1, 2, 3};
     QCOMPARE(qcp::stepLeftIndices(di).size(),   qcp::toStepLeftLines(pts, false).size());
     QCOMPARE(qcp::stepRightIndices(di).size(),  qcp::toStepRightLines(pts, false).size());
     QCOMPARE(qcp::stepCenterIndices(di).size(), qcp::toStepCenterLines(pts, false).size());

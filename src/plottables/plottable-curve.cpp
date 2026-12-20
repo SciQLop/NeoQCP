@@ -467,10 +467,10 @@ QCPRange QCPCurve::getValueRange(bool& foundRange, QCP::SignDomain inSignDomain,
     return mDataContainer->valueRange(foundRange, inSignDomain, inKeyRange);
 }
 
-std::optional<int> QCPCurve::colorValueCount() const
+std::optional<qsizetype> QCPCurve::colorValueCount() const
 {
     return mDataContainer->isEmpty() ? std::nullopt
-                                     : std::optional<int>(mDataContainer->size());
+                                     : std::optional<qsizetype>(mDataContainer->size());
 }
 
 bool QCPCurve::showsColorScale() const

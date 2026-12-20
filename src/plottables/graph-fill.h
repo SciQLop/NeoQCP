@@ -23,7 +23,7 @@ struct StripPoint
     double a;
     double b;
     bool breakBefore = false;
-    int sourceRow = -1;
+    qsizetype sourceRow = -1;
 };
 
 //! One row of a series in data space, for unionRows: the key, its value, whether a key gap starts
@@ -33,7 +33,7 @@ struct SeriesRow
     double key;
     double value;
     bool breakBefore = false;
-    int row = -1;
+    qsizetype row = -1;
 };
 
 //! Whether a fill may reach \a partner: the same coordinate system, or, on a cartesian frame,

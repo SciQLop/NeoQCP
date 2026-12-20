@@ -61,7 +61,7 @@ std::vector<qcp::fill::SeriesRow> rowsOf(const QCPMultiDataSource& source, int c
         if (fromValue && toValue)
             value = toValue->pixelToCoord(fromValue->coordToPixel(value));
         rows.push_back({ source.keyAt(i), value,
-                         gaps[static_cast<std::size_t>(i - begin)] != 0, static_cast<int>(i) });
+                         gaps[static_cast<std::size_t>(i - begin)] != 0, i });
     }
     return rows;
 }

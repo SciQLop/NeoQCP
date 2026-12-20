@@ -604,11 +604,13 @@ double QCPPlottable::selectTest(const QPointF& pos, bool onlySelectable,
     if (hit < 0 || !details)
         return hit;
     // The whole-plottable selection the details fall back on when the hit names no datum.
-    const auto wholeSelection = [this]()
+    const auto wholeSelection = [this]() -> std::optional<QVariant>
     {
         const QCPPlottableInterface1D* iface = const_cast<QCPPlottable*>(this)->doInterface1D();
-        return QVariant::fromValue(
-            QCPDataSelection(QCPDataRange(0, iface ? iface->dataCount() : 1)));
+        const auto count = qcp::checkedInt(iface ? iface->dataCount() : 1, Q_FUNC_INFO);
+        if (!count)
+            return std::nullopt;
+        return QVariant::fromValue(QCPDataSelection(QCPDataRange(0, *count)));
     };
     if (details->isValid() && !qcp::hitSelection(*details).isEmpty())
         return hit;
@@ -616,20 +618,26 @@ double QCPPlottable::selectTest(const QPointF& pos, bool onlySelectable,
     // click selects the row it landed on rather than everything the plottable holds.
     if (const auto index = qcp::hitDataIndex(*details); index && *index >= 0)
     {
-        *details = QVariant::fromValue(QCPDataSelection(QCPDataRange(*index, *index + 1)));
+        const auto end = qcp::checkedInt(static_cast<qsizetype>(*index) + 1, Q_FUNC_INFO);
+        if (!end)
+            return -1;
+        *details = QVariant::fromValue(QCPDataSelection(QCPDataRange(*index, *end)));
         return hit;
     }
     // A hit that names only a part keeps its map, where the caller reads the part with qcpHitPart,
     // and carries the whole-plottable selection beside it: an empty selection would make the click
     // deselect the plottable it just hit.
+    const auto whole = wholeSelection();
+    if (!whole)
+        return -1;
     if (qcpHitPart(*details) >= 0)
     {
         QVariantMap map = details->toMap();
-        map.insert(QStringLiteral("selection"), wholeSelection());
+        map.insert(QStringLiteral("selection"), *whole);
         *details = map;
         return hit;
     }
-    *details = wholeSelection();
+    *details = *whole;
     return hit;
 }
 

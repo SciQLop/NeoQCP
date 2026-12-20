@@ -144,21 +144,21 @@ public:
 
     // QCPPlottableInterface1D
     [[nodiscard]] qsizetype dataCount() const override { return rowCount(); }
-    [[nodiscard]] double dataMainKey(int index) const override { return mColumns.start[index]; }
-    [[nodiscard]] double dataSortKey(int index) const override { return mColumns.start[index]; }
-    [[nodiscard]] double dataMainValue(int index) const override { return mColumns.lane[index]; }
-    [[nodiscard]] QCPRange dataValueRange(int index) const override
+    [[nodiscard]] virtual double dataMainKey(qsizetype index) const override { return mColumns.start[index]; }
+    [[nodiscard]] virtual double dataSortKey(qsizetype index) const override { return mColumns.start[index]; }
+    [[nodiscard]] virtual double dataMainValue(qsizetype index) const override { return mColumns.lane[index]; }
+    [[nodiscard]] virtual QCPRange dataValueRange(qsizetype index) const override
     {
         return QCPRange(mColumns.lane[index], mColumns.lane[index]);
     }
-    [[nodiscard]] QPointF dataPixelPosition(int index) const override
+    [[nodiscard]] QPointF dataPixelPosition(qsizetype index) const override
     {
         return pixelOf(mColumns.start[index], mColumns.lane[index]);
     }
     [[nodiscard]] bool sortKeyIsMainKey() const override { return false; }
     [[nodiscard]] QCPDataSelection selectTestRect(const QRectF& rect, bool onlySelectable) const override;
-    [[nodiscard]] int findBegin(double sortKey, bool expandedRange = true) const override;
-    [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const override;
+    [[nodiscard]] qsizetype findBegin(double sortKey, bool expandedRange = true) const override;
+    [[nodiscard]] qsizetype findEnd(double sortKey, bool expandedRange = true) const override;
 
 Q_SIGNALS:
     void intervalsEdited(const QVector<QCPIntervalEdit>& edits);

@@ -421,7 +421,7 @@ qsizetype QCPErrorBars::dataCount() const
 }
 
 /* inherits documentation from base class */
-double QCPErrorBars::dataMainKey(int index) const
+double QCPErrorBars::dataMainKey(qsizetype index) const
 {
     if (mDataPlottable)
         return mDataPlottable->doInterface1D()->dataMainKey(index);
@@ -431,7 +431,7 @@ double QCPErrorBars::dataMainKey(int index) const
 }
 
 /* inherits documentation from base class */
-double QCPErrorBars::dataSortKey(int index) const
+double QCPErrorBars::dataSortKey(qsizetype index) const
 {
     if (mDataPlottable)
         return mDataPlottable->doInterface1D()->dataSortKey(index);
@@ -441,7 +441,7 @@ double QCPErrorBars::dataSortKey(int index) const
 }
 
 /* inherits documentation from base class */
-double QCPErrorBars::dataMainValue(int index) const
+double QCPErrorBars::dataMainValue(qsizetype index) const
 {
     if (mDataPlottable)
         return mDataPlottable->doInterface1D()->dataMainValue(index);
@@ -451,12 +451,13 @@ double QCPErrorBars::dataMainValue(int index) const
 }
 
 /* inherits documentation from base class */
-QCPRange QCPErrorBars::dataValueRange(int index) const
+QCPRange QCPErrorBars::dataValueRange(qsizetype index) const
 {
     if (mDataPlottable)
     {
         const double value = mDataPlottable->doInterface1D()->dataMainValue(index);
-        if (index >= 0 && index < mDataContainer->size() && mErrorType == etValueError)
+        if (index >= 0 && index < static_cast<qsizetype>(mDataContainer->size())
+            && mErrorType == etValueError)
             return { value - mDataContainer->at(index).errorMinus,
                      value + mDataContainer->at(index).errorPlus };
         else
@@ -470,7 +471,7 @@ QCPRange QCPErrorBars::dataValueRange(int index) const
 }
 
 /* inherits documentation from base class */
-QPointF QCPErrorBars::dataPixelPosition(int index) const
+QPointF QCPErrorBars::dataPixelPosition(qsizetype index) const
 {
     if (mDataPlottable)
         return mDataPlottable->doInterface1D()->dataPixelPosition(index);
@@ -507,7 +508,10 @@ QCPDataSelection QCPErrorBars::selectTestRect(const QRectF& rect, bool onlySelec
         return result;
 
     QCPErrorBarsDataContainer::const_iterator visibleBegin, visibleEnd;
-    getVisibleDataBounds(visibleBegin, visibleEnd, QCPDataRange(0, dataCount()));
+    const auto count = qcp::checkedInt(dataCount(), Q_FUNC_INFO);
+    if (!count)
+        return result;
+    getVisibleDataBounds(visibleBegin, visibleEnd, QCPDataRange(0, *count));
 
     QVector<QLineF> backbones, whiskers;
     for (QCPErrorBarsDataContainer::const_iterator it = visibleBegin; it != visibleEnd; ++it)
@@ -531,13 +535,13 @@ QCPDataSelection QCPErrorBars::selectTestRect(const QRectF& rect, bool onlySelec
 }
 
 /* inherits documentation from base class */
-int QCPErrorBars::findBegin(double sortKey, bool expandedRange) const
+qsizetype QCPErrorBars::findBegin(double sortKey, bool expandedRange) const
 {
     if (mDataPlottable)
     {
         if (mDataContainer->isEmpty())
             return 0;
-        int beginIndex = mDataPlottable->doInterface1D()->findBegin(sortKey, expandedRange);
+        qsizetype beginIndex = mDataPlottable->doInterface1D()->findBegin(sortKey, expandedRange);
         if (beginIndex >= mDataContainer->size())
             beginIndex = mDataContainer->size() - 1;
         return beginIndex;
@@ -548,13 +552,13 @@ int QCPErrorBars::findBegin(double sortKey, bool expandedRange) const
 }
 
 /* inherits documentation from base class */
-int QCPErrorBars::findEnd(double sortKey, bool expandedRange) const
+qsizetype QCPErrorBars::findEnd(double sortKey, bool expandedRange) const
 {
     if (mDataPlottable)
     {
         if (mDataContainer->isEmpty())
             return 0;
-        int endIndex = mDataPlottable->doInterface1D()->findEnd(sortKey, expandedRange);
+        qsizetype endIndex = mDataPlottable->doInterface1D()->findEnd(sortKey, expandedRange);
         if (endIndex > mDataContainer->size())
             endIndex = mDataContainer->size();
         return endIndex;
@@ -693,7 +697,7 @@ QCPRange QCPErrorBars::getKeyRange(bool& foundRange, QCP::SignDomain inSignDomai
             // error bar doesn't extend in key dimension (except whisker but we ignore that here),
             // so only use data point center
             const double current = mDataPlottable->doInterface1D()->dataMainKey(
-                int(it - mDataContainer->constBegin()));
+                static_cast<qsizetype>(it - mDataContainer->constBegin()));
             if (qIsNaN(current))
                 continue;
             if (inSignDomain == QCP::sdBoth || (inSignDomain == QCP::sdNegative && current < 0)
@@ -714,7 +718,7 @@ QCPRange QCPErrorBars::getKeyRange(bool& foundRange, QCP::SignDomain inSignDomai
         else // mErrorType == etKeyError
         {
             const double dataKey = mDataPlottable->doInterface1D()->dataMainKey(
-                int(it - mDataContainer->constBegin()));
+                static_cast<qsizetype>(it - mDataContainer->constBegin()));
             if (qIsNaN(dataKey))
                 continue;
             // plus error:
@@ -783,14 +787,14 @@ QCPRange QCPErrorBars::getValueRange(bool& foundRange, QCP::SignDomain inSignDom
         if (restrictKeyRange)
         {
             const double dataKey = mDataPlottable->doInterface1D()->dataMainKey(
-                int(it - mDataContainer->constBegin()));
+                static_cast<qsizetype>(it - mDataContainer->constBegin()));
             if (dataKey < inKeyRange.lower || dataKey > inKeyRange.upper)
                 continue;
         }
         if (mErrorType == etValueError)
         {
             const double dataValue = mDataPlottable->doInterface1D()->dataMainValue(
-                int(it - mDataContainer->constBegin()));
+                static_cast<qsizetype>(it - mDataContainer->constBegin()));
             if (qIsNaN(dataValue))
                 continue;
             // plus error:
@@ -821,7 +825,7 @@ QCPRange QCPErrorBars::getValueRange(bool& foundRange, QCP::SignDomain inSignDom
             // error bar doesn't extend in value dimension (except whisker but we ignore that here),
             // so only use data point center
             const double current = mDataPlottable->doInterface1D()->dataMainValue(
-                int(it - mDataContainer->constBegin()));
+                static_cast<qsizetype>(it - mDataContainer->constBegin()));
             if (qIsNaN(current))
                 continue;
             if (inSignDomain == QCP::sdBoth || (inSignDomain == QCP::sdNegative && current < 0)
@@ -873,7 +877,7 @@ void QCPErrorBars::getErrorBarLines(QCPErrorBarsDataContainer::const_iterator it
     if (!mDataPlottable)
         return;
 
-    int index = int(it - mDataContainer->constBegin());
+    const qsizetype index = static_cast<qsizetype>(it - mDataContainer->constBegin());
     QPointF centerPixel = mDataPlottable->doInterface1D()->dataPixelPosition(index);
     if (qIsNaN(centerPixel.x()) || qIsNaN(centerPixel.y()))
         return;
@@ -985,10 +989,12 @@ void QCPErrorBars::getVisibleDataBounds(QCPErrorBarsDataContainer::const_iterato
 
     // get visible data range via interface from data plottable, and then restrict to available
     // error data points:
-    const int n = qMin(mDataContainer->size(), mDataPlottable->doInterface1D()->dataCount());
-    int beginIndex = mDataPlottable->doInterface1D()->findBegin(keyAxis->range().lower);
-    int endIndex = mDataPlottable->doInterface1D()->findEnd(keyAxis->range().upper);
-    int i = beginIndex;
+    const qsizetype n
+        = qMin(static_cast<qsizetype>(mDataContainer->size()),
+               mDataPlottable->doInterface1D()->dataCount());
+    qsizetype beginIndex = mDataPlottable->doInterface1D()->findBegin(keyAxis->range().lower);
+    qsizetype endIndex = mDataPlottable->doInterface1D()->findEnd(keyAxis->range().upper);
+    qsizetype i = beginIndex;
     while (i > 0 && i < n && i > rangeRestriction.begin())
     {
         if (errorBarVisible(i))
@@ -1002,7 +1008,15 @@ void QCPErrorBars::getVisibleDataBounds(QCPErrorBarsDataContainer::const_iterato
             endIndex = i + 1;
         ++i;
     }
-    QCPDataRange dataRange(beginIndex, endIndex);
+    const auto rangeBegin = qcp::checkedInt(beginIndex, Q_FUNC_INFO);
+    const auto rangeEnd = qcp::checkedInt(endIndex, Q_FUNC_INFO);
+    if (!rangeBegin || !rangeEnd)
+    {
+        end = mDataContainer->constEnd();
+        begin = end;
+        return;
+    }
+    QCPDataRange dataRange(*rangeBegin, *rangeEnd);
     dataRange
         = dataRange.bounded(rangeRestriction.bounded(QCPDataRange(0, mDataContainer->size())));
     begin = mDataContainer->constBegin() + dataRange.begin();
@@ -1027,7 +1041,10 @@ double QCPErrorBars::pointDistance(const QPointF& pixelPoint,
     }
 
     QCPErrorBarsDataContainer::const_iterator begin, end;
-    getVisibleDataBounds(begin, end, QCPDataRange(0, dataCount()));
+    const auto count = qcp::checkedInt(dataCount(), Q_FUNC_INFO);
+    if (!count)
+        return -1.0;
+    getVisibleDataBounds(begin, end, QCPDataRange(0, *count));
 
     // The whiskers count: they are drawn, so a click on one must select the bar.
     double minDistSqr = (std::numeric_limits<double>::max)();
@@ -1062,20 +1079,23 @@ void QCPErrorBars::getDataSegments(QList<QCPDataRange>& selectedSegments,
 {
     selectedSegments.clear();
     unselectedSegments.clear();
+    const auto count = qcp::checkedInt(dataCount(), Q_FUNC_INFO);
+    if (!count)
+        return;
     if (mSelectable == QCP::stWhole) // stWhole selection type draws the entire plottable with
                                      // selected style if mSelection isn't empty
     {
         if (selected())
-            selectedSegments << QCPDataRange(0, dataCount());
+            selectedSegments << QCPDataRange(0, *count);
         else
-            unselectedSegments << QCPDataRange(0, dataCount());
+            unselectedSegments << QCPDataRange(0, *count);
     }
     else
     {
         QCPDataSelection sel(selection());
         sel.simplify();
         selectedSegments = sel.dataRanges();
-        unselectedSegments = sel.inverse(QCPDataRange(0, dataCount())).dataRanges();
+        unselectedSegments = sel.inverse(QCPDataRange(0, *count)).dataRanges();
     }
 }
 
@@ -1088,7 +1108,7 @@ void QCPErrorBars::getDataSegments(QList<QCPDataRange>& selectedSegments,
   and the data plottable (\ref setDataPlottable) are not \c nullptr and that \a index is within
   valid bounds of this \ref QCPErrorBars instance and the bounds of the data plottable.
 */
-bool QCPErrorBars::errorBarVisible(int index) const
+bool QCPErrorBars::errorBarVisible(qsizetype index) const
 {
     QPointF centerPixel = mDataPlottable->doInterface1D()->dataPixelPosition(index);
     const double centerKeyPixel
@@ -1187,9 +1207,10 @@ void QCPErrorBars::recordSegment(QCPDrawContext& context, const QCPDataRange& se
                                  const QPen& pen) const
 {
     const QCPPlottableInterface1D* source = mDataPlottable->doInterface1D();
-    const int count = qMin(mDataContainer->size(), source->dataCount());
-    int begin = qBound(0, segment.begin(), count);
-    int end = qBound(begin, segment.end(), count);
+    const qsizetype count
+        = qMin(static_cast<qsizetype>(mDataContainer->size()), source->dataCount());
+    qsizetype begin = qBound(qsizetype{ 0 }, static_cast<qsizetype>(segment.begin()), count);
+    qsizetype end = qBound(begin, static_cast<qsizetype>(segment.end()), count);
     // Only the bars around the visible keys are recorded: the window reaches one view width past
     // each side, so a pan inside it shifts them, and the recording is remade once it leaves. A curve
     // sorts by t, not by key, so a key window would cull it by the wrong quantity: such a source
@@ -1197,8 +1218,14 @@ void QCPErrorBars::recordSegment(QCPDrawContext& context, const QCPDataRange& se
     if (source->sortKeyIsMainKey())
     {
         const QCPKeyWindow window = context.keyWindow();
-        begin = qBound(0, qMax(segment.begin(), source->findBegin(window.keys.lower)), count);
-        end = qBound(begin, qMin(segment.end(), source->findEnd(window.keys.upper)), count);
+        begin = qBound(qsizetype{ 0 },
+                       qMax(static_cast<qsizetype>(segment.begin()),
+                            source->findBegin(window.keys.lower)),
+                       count);
+        end = qBound(begin,
+                     qMin(static_cast<qsizetype>(segment.end()),
+                          source->findEnd(window.keys.upper)),
+                     count);
     }
     std::vector<QPointF> centres;
     std::vector<QPointF> ends;
@@ -1220,7 +1247,7 @@ void QCPErrorBars::recordSegment(QCPDrawContext& context, const QCPDataRange& se
         (errorAxis->orientation() == Qt::Horizontal ? end.rx() : end.ry()) = pixel;
         return end;
     };
-    for (int index = begin; index < end; ++index)
+    for (qsizetype index = begin; index < end; ++index)
     {
         const double key = source->dataMainKey(index);
         const double value = source->dataMainValue(index);

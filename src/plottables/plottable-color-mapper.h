@@ -23,7 +23,10 @@ public:
     }
 
     [[nodiscard]] bool hasValues() const { return mValues && !mValues->empty(); }
-    [[nodiscard]] int size() const { return mValues ? static_cast<int>(mValues->size()) : 0; }
+    [[nodiscard]] qsizetype size() const
+    {
+        return mValues ? static_cast<qsizetype>(mValues->size()) : 0;
+    }
 
     void setValues(std::shared_ptr<const std::vector<double>> values)
     {
@@ -54,11 +57,11 @@ public:
     }
     [[nodiscard]] quint64 generation() const { return mGeneration; }
 
-    [[nodiscard]] int bucket(int dataIndex) const
+    [[nodiscard]] int bucket(qsizetype dataIndex) const
     {
         if (dataIndex < 0 || dataIndex >= size())
             return kGap;
-        const double v = (*mValues)[dataIndex];
+        const double v = (*mValues)[static_cast<std::size_t>(dataIndex)];
         if (!std::isfinite(v))
             return kGap;
         switch (mMapping)

@@ -525,7 +525,7 @@ void QCPItemTracer::updatePosition()
         QCPPlottableInterface1D* data = graph->interface1D().get();
         if (!data || mComponent < 0 || mComponent >= graph->componentCount())
             return;
-        const int count = data->dataCount();
+        const qsizetype count = data->dataCount();
         if (count > 1)
         {
             const double firstKey = data->dataSortKey(0);
@@ -537,10 +537,10 @@ void QCPItemTracer::updatePosition()
                                        graph->componentValueAt(mComponent, count - 1));
             else
             {
-                int previous = data->findBegin(mGraphKey);
+                qsizetype previous = data->findBegin(mGraphKey);
                 if (previous < 0)
                     previous = 0;
-                const int next = previous + 1;
+                const qsizetype next = previous + 1;
                 if (next >= count)
                     raw(position)->assignCoords(lastKey,
                                            graph->componentValueAt(mComponent, count - 1));

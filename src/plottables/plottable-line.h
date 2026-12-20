@@ -121,7 +121,7 @@ protected:
     [[nodiscard]] bool hasComponent(
         int index, std::source_location where = std::source_location::current()) const;
     //! How many colour values the data takes: one per point, none before any data.
-    [[nodiscard]] virtual std::optional<int> colorValueCount() const { return std::nullopt; }
+    [[nodiscard]] virtual std::optional<qsizetype> colorValueCount() const { return std::nullopt; }
     //! Whether this line can draw \a style; a subclass refuses the others as misuse.
     [[nodiscard]] virtual bool acceptsLineStyle(LineStyle) const { return true; }
     //! Whether a source is staged, so colour values are stashed instead of applied.

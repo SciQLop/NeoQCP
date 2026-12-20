@@ -250,7 +250,7 @@ public:
     [[nodiscard]] std::optional<ErrorBars> componentErrorBars(int value) const;
 
     // Per-component value access (for tracers/tooltips)
-    [[nodiscard]] double componentValueAt(int column, int index) const;
+    [[nodiscard]] double componentValueAt(int column, qsizetype index) const;
 
     //! The name a component carries until it is named: "Component <index>". A one-component
     //! graph's legend row shows the graph's name while its component still has it.
@@ -272,15 +272,15 @@ public:
 
     // QCPPlottableInterface1D
     [[nodiscard]] qsizetype dataCount() const override;
-    [[nodiscard]] double dataMainKey(int index) const override;
-    [[nodiscard]] double dataSortKey(int index) const override;
-    [[nodiscard]] double dataMainValue(int index) const override;
-    [[nodiscard]] QCPRange dataValueRange(int index) const override;
-    [[nodiscard]] QPointF dataPixelPosition(int index) const override;
+    [[nodiscard]] double dataMainKey(qsizetype index) const override;
+    [[nodiscard]] double dataSortKey(qsizetype index) const override;
+    [[nodiscard]] double dataMainValue(qsizetype index) const override;
+    [[nodiscard]] QCPRange dataValueRange(qsizetype index) const override;
+    [[nodiscard]] QPointF dataPixelPosition(qsizetype index) const override;
     [[nodiscard]] bool sortKeyIsMainKey() const override { return true; }
     [[nodiscard]] QCPDataSelection selectTestRect(const QRectF& rect, bool onlySelectable) const override;
-    [[nodiscard]] int findBegin(double sortKey, bool expandedRange = true) const override;
-    [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const override;
+    [[nodiscard]] qsizetype findBegin(double sortKey, bool expandedRange = true) const override;
+    [[nodiscard]] qsizetype findEnd(double sortKey, bool expandedRange = true) const override;
 
     // QCPPlottable
     [[nodiscard]] double selectTest(const QPointF& pos, bool onlySelectable,
@@ -409,18 +409,19 @@ protected:
     void lineChanged() override;
     void componentVisibilityToggled() override;
     void applyBrushToComponent(int index, const QBrush& brush) override;
-    [[nodiscard]] std::optional<int> colorValueCount() const override;
+    [[nodiscard]] std::optional<qsizetype> colorValueCount() const override;
     [[nodiscard]] bool hasPendingDataSource() const override;
     void colorValuesStarted() override;
     // Source indices aligned with the line-style-transformed points of a component.
-    [[nodiscard]] static QVector<int> lineIndices(LineStyle style, const QVector<int>& dataIdx);
+    [[nodiscard]] static QVector<qsizetype> lineIndices(LineStyle style,
+                                                        const QVector<qsizetype>& dataIdx);
     // The nearest data point of any visible component: what selectTest and hitTest both answer.
     [[nodiscard]] std::optional<double> nearestDataPoint(const QPointF& pos, QVariant* details) const;
     void requestOrigin();
     // Same-size-keeps/other-size-clears colour rule, shared by applySourceNow(),
     // commitPendingData() and dataChanged(): each installs or mutates mDataSource and
     // must apply it identically. Resets mWantOrigin when the graph ends up uncoloured.
-    void applyColorSizeRule(int newSize);
+    void applyColorSizeRule(qsizetype newSize);
 
     // Replacement data staged while the displayed source keeps rendering; the
     // plot commits it through commitPendingData() (see QCustomPlot::requestDataSwap).
@@ -496,7 +497,7 @@ protected:
                          bool coloured, double impulseBaseline, const QCPScale& keyScale) const;
     //! Records \a line in \a style with \a pen; \a dataIdx, when not empty, colours it.
     void recordLine(QCPDrawContext& context, LineStyle style, std::vector<QPointF> line,
-                    const QVector<int>& dataIdx, QPen pen, double impulseBaseline,
+                    const QVector<qsizetype>& dataIdx, QPen pen, double impulseBaseline,
                     const QCPScale& keyScale) const;
     //! The markers of \a line, the selected ones (\a selected per vertex, or \a allSelected when
     //! empty) in the selected style.
@@ -541,7 +542,7 @@ protected:
     }
 
     void updateBaseSelection();
-    [[nodiscard]] bool isDataRow(int index) const;
+    [[nodiscard]] bool isDataRow(qsizetype index) const;
 
 };
 

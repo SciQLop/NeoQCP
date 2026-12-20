@@ -188,7 +188,7 @@ namespace
             return { before.value + t * (after.value - before.value), false };
         }
 
-        int rowAt(double key) const
+        qsizetype rowAt(double key) const
         {
             const auto it = seek(key);
             return it != rows.end() && it->key == key ? it->row : -1;

@@ -112,9 +112,10 @@ protected:
 
     // non-virtual methods:
     [[nodiscard]] QList<QPolygonF> bracketOutline(int direction) const;
-    [[nodiscard]] double getTangentAngle(const QCPPlottableInterface1D* interface1d, int dataIndex,
-                           int direction) const;
-    [[nodiscard]] QPointF getPixelCoordinates(const QCPPlottableInterface1D* interface1d, int dataIndex) const;
+    [[nodiscard]] double getTangentAngle(const QCPPlottableInterface1D* interface1d,
+                                         qsizetype dataIndex, int direction) const;
+    [[nodiscard]] QPointF getPixelCoordinates(const QCPPlottableInterface1D* interface1d,
+                                              qsizetype dataIndex) const;
     [[nodiscard]] int openDirection() const;
 };
 

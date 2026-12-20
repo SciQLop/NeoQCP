@@ -611,9 +611,9 @@ QCPDataSelection QCPIntervals::selectTestRect(const QRectF& rect, bool onlySelec
     return sel;
 }
 
-int QCPIntervals::findBegin(double, bool) const { return 0; }
+qsizetype QCPIntervals::findBegin(double, bool) const { return 0; }
 
-int QCPIntervals::findEnd(double, bool) const { return rowCount(); }
+qsizetype QCPIntervals::findEnd(double, bool) const { return rowCount(); }
 
 void QCPIntervals::mousePressEvent(QMouseEvent* event, const QVariant&)
 {

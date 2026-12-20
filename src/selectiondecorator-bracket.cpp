@@ -321,7 +321,7 @@ bool QCPSelectionDecoratorBracket::recordDecoration(QCPDrawContext& context,
   \a interface1d is the interface to the plottable's data which is used to query data coordinates.
 */
 double QCPSelectionDecoratorBracket::getTangentAngle(const QCPPlottableInterface1D* interface1d,
-                                                     int dataIndex, int direction) const
+                                                     qsizetype dataIndex, int direction) const
 {
     if (!interface1d || dataIndex < 0 || dataIndex >= interface1d->dataCount())
         return 0;
@@ -329,16 +329,17 @@ double QCPSelectionDecoratorBracket::getTangentAngle(const QCPPlottableInterface
 
     // how many steps we can actually go from index in the given direction without exceeding data
     // bounds:
-    int averageCount;
+    qsizetype averageCount;
     if (direction < 0)
-        averageCount = qMin(mTangentAverage, dataIndex);
+        averageCount = qMin(static_cast<qsizetype>(mTangentAverage), dataIndex);
     else
-        averageCount = qMin(mTangentAverage, interface1d->dataCount() - 1 - dataIndex);
+        averageCount
+            = qMin(static_cast<qsizetype>(mTangentAverage), interface1d->dataCount() - 1 - dataIndex);
     // calculate point average of averageCount points:
     QVector<QPointF> points(averageCount);
     QPointF pointsAverage;
-    int currentIndex = dataIndex;
-    for (int i = 0; i < averageCount; ++i)
+    qsizetype currentIndex = dataIndex;
+    for (qsizetype i = 0; i < averageCount; ++i)
     {
         points[i] = getPixelCoordinates(interface1d, currentIndex);
         pointsAverage += points[i];
@@ -349,7 +350,7 @@ double QCPSelectionDecoratorBracket::getTangentAngle(const QCPPlottableInterface
     // calculate slope of linear regression through points:
     double numSum = 0;
     double denomSum = 0;
-    for (int i = 0; i < averageCount; ++i)
+    for (qsizetype i = 0; i < averageCount; ++i)
     {
         const double dx = points.at(i).x() - pointsAverage.x();
         const double dy = points.at(i).y() - pointsAverage.y();
@@ -371,7 +372,7 @@ double QCPSelectionDecoratorBracket::getTangentAngle(const QCPPlottableInterface
 */
 QPointF
 QCPSelectionDecoratorBracket::getPixelCoordinates(const QCPPlottableInterface1D* interface1d,
-                                                  int dataIndex) const
+                                                  qsizetype dataIndex) const
 {
     // Through the plottable's system, so a user system places the bracket on its own mapping.
     return mPlottable->coordsToPixels(interface1d->dataMainKey(dataIndex),

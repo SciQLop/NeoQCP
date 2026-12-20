@@ -46,15 +46,15 @@ public:
     virtual ~QCPPlottableInterface1D() = default;
     // introduced pure virtual methods:
     [[nodiscard]] virtual qsizetype dataCount() const = 0;
-    [[nodiscard]] virtual double dataMainKey(int index) const = 0;
-    [[nodiscard]] virtual double dataSortKey(int index) const = 0;
-    [[nodiscard]] virtual double dataMainValue(int index) const = 0;
-    [[nodiscard]] virtual QCPRange dataValueRange(int index) const = 0;
-    [[nodiscard]] virtual QPointF dataPixelPosition(int index) const = 0;
+    [[nodiscard]] virtual double dataMainKey(qsizetype index) const = 0;
+    [[nodiscard]] virtual double dataSortKey(qsizetype index) const = 0;
+    [[nodiscard]] virtual double dataMainValue(qsizetype index) const = 0;
+    [[nodiscard]] virtual QCPRange dataValueRange(qsizetype index) const = 0;
+    [[nodiscard]] virtual QPointF dataPixelPosition(qsizetype index) const = 0;
     [[nodiscard]] virtual bool sortKeyIsMainKey() const = 0;
     [[nodiscard]] virtual QCPDataSelection selectTestRect(const QRectF& rect, bool onlySelectable) const = 0;
-    [[nodiscard]] virtual int findBegin(double sortKey, bool expandedRange = true) const = 0;
-    [[nodiscard]] virtual int findEnd(double sortKey, bool expandedRange = true) const = 0;
+    [[nodiscard]] virtual qsizetype findBegin(double sortKey, bool expandedRange = true) const = 0;
+    [[nodiscard]] virtual qsizetype findEnd(double sortKey, bool expandedRange = true) const = 0;
 };
 
 template <class DataType, class Base = QCPPlottable>
@@ -77,16 +77,16 @@ public:
 
     // virtual methods of 1d plottable interface:
     [[nodiscard]] virtual qsizetype dataCount() const override;
-    [[nodiscard]] virtual double dataMainKey(int index) const override;
-    [[nodiscard]] virtual double dataSortKey(int index) const override;
-    [[nodiscard]] virtual double dataMainValue(int index) const override;
-    [[nodiscard]] virtual QCPRange dataValueRange(int index) const override;
-    [[nodiscard]] virtual QPointF dataPixelPosition(int index) const override;
+    [[nodiscard]] virtual double dataMainKey(qsizetype index) const override;
+    [[nodiscard]] virtual double dataSortKey(qsizetype index) const override;
+    [[nodiscard]] virtual double dataMainValue(qsizetype index) const override;
+    [[nodiscard]] virtual QCPRange dataValueRange(qsizetype index) const override;
+    [[nodiscard]] virtual QPointF dataPixelPosition(qsizetype index) const override;
     [[nodiscard]] virtual bool sortKeyIsMainKey() const override;
     [[nodiscard]] virtual QCPDataSelection selectTestRect(const QRectF& rect,
                                             bool onlySelectable) const override;
-    [[nodiscard]] virtual int findBegin(double sortKey, bool expandedRange = true) const override;
-    [[nodiscard]] virtual int findEnd(double sortKey, bool expandedRange = true) const override;
+    [[nodiscard]] virtual qsizetype findBegin(double sortKey, bool expandedRange = true) const override;
+    [[nodiscard]] virtual qsizetype findEnd(double sortKey, bool expandedRange = true) const override;
 
     //! The data container the recording was made from: a new pointer makes the recording stale.
     [[nodiscard]] const void* dataSourceIdentity() const override { return mDataContainer.get(); }
@@ -101,14 +101,14 @@ public:
       index the recording had, so neither happens on that path, and neither can read outside the
       container.
     */
-    [[nodiscard]] const DataType& at(int index) const
+    [[nodiscard]] const DataType& at(qsizetype index) const
     {
         static const DataType none { };
         if (mDataContainer->isEmpty())
             return none;
         // why: MSVC 19.52 /O2 miscompiles a reference-returning qBound here (wrong stack slot).
-        const int last = mDataContainer->size() - 1;
-        const int clamped = index < 0 ? 0 : (index > last ? last : index);
+        const qsizetype last = static_cast<qsizetype>(mDataContainer->size()) - 1;
+        const qsizetype clamped = index < 0 ? 0 : (index > last ? last : index);
         return *(mDataContainer->constBegin() + clamped);
     }
 
@@ -123,9 +123,9 @@ protected:
     void getDataSegments(QList<QCPDataRange>& selectedSegments,
                          QList<QCPDataRange>& unselectedSegments) const;
 
-    [[nodiscard]] const DataType* dataAt(int index) const
+    [[nodiscard]] const DataType* dataAt(qsizetype index) const
     {
-        if (index >= 0 && index < mDataContainer->size())
+        if (index >= 0 && index < static_cast<qsizetype>(mDataContainer->size()))
             return &*(mDataContainer->constBegin() + index);
         qDebug() << Q_FUNC_INFO << "Index out of bounds" << index;
         return nullptr;
@@ -369,7 +369,7 @@ qsizetype QCPPlottable1D<DataType, Base>::dataCount() const
   \copydoc QCPPlottableInterface1D::dataMainKey
 */
 template <class DataType, class Base>
-double QCPPlottable1D<DataType, Base>::dataMainKey(int index) const
+double QCPPlottable1D<DataType, Base>::dataMainKey(qsizetype index) const
 {
     if (auto* d = dataAt(index)) return d->mainKey();
     return 0;
@@ -379,7 +379,7 @@ double QCPPlottable1D<DataType, Base>::dataMainKey(int index) const
   \copydoc QCPPlottableInterface1D::dataSortKey
 */
 template <class DataType, class Base>
-double QCPPlottable1D<DataType, Base>::dataSortKey(int index) const
+double QCPPlottable1D<DataType, Base>::dataSortKey(qsizetype index) const
 {
     if (auto* d = dataAt(index)) return d->sortKey();
     return 0;
@@ -389,7 +389,7 @@ double QCPPlottable1D<DataType, Base>::dataSortKey(int index) const
   \copydoc QCPPlottableInterface1D::dataMainValue
 */
 template <class DataType, class Base>
-double QCPPlottable1D<DataType, Base>::dataMainValue(int index) const
+double QCPPlottable1D<DataType, Base>::dataMainValue(qsizetype index) const
 {
     if (auto* d = dataAt(index)) return d->mainValue();
     return 0;
@@ -399,7 +399,7 @@ double QCPPlottable1D<DataType, Base>::dataMainValue(int index) const
   \copydoc QCPPlottableInterface1D::dataValueRange
 */
 template <class DataType, class Base>
-QCPRange QCPPlottable1D<DataType, Base>::dataValueRange(int index) const
+QCPRange QCPPlottable1D<DataType, Base>::dataValueRange(qsizetype index) const
 {
     if (auto* d = dataAt(index)) return d->valueRange();
     return QCPRange(0, 0);
@@ -409,7 +409,7 @@ QCPRange QCPPlottable1D<DataType, Base>::dataValueRange(int index) const
   \copydoc QCPPlottableInterface1D::dataPixelPosition
 */
 template <class DataType, class Base>
-QPointF QCPPlottable1D<DataType, Base>::dataPixelPosition(int index) const
+QPointF QCPPlottable1D<DataType, Base>::dataPixelPosition(qsizetype index) const
 {
     if (auto* d = dataAt(index)) return this->coordsToPixels(d->mainKey(), d->mainValue());
     return QPointF();
@@ -518,18 +518,20 @@ QCPDataSelection QCPPlottable1D<DataType, Base>::selectTestRect(const QRectF& re
   \copydoc QCPPlottableInterface1D::findBegin
 */
 template <class DataType, class Base>
-int QCPPlottable1D<DataType, Base>::findBegin(double sortKey, bool expandedRange) const
+qsizetype QCPPlottable1D<DataType, Base>::findBegin(double sortKey, bool expandedRange) const
 {
-    return int(mDataContainer->findBegin(sortKey, expandedRange) - mDataContainer->constBegin());
+    return static_cast<qsizetype>(
+        mDataContainer->findBegin(sortKey, expandedRange) - mDataContainer->constBegin());
 }
 
 /*!
   \copydoc QCPPlottableInterface1D::findEnd
 */
 template <class DataType, class Base>
-int QCPPlottable1D<DataType, Base>::findEnd(double sortKey, bool expandedRange) const
+qsizetype QCPPlottable1D<DataType, Base>::findEnd(double sortKey, bool expandedRange) const
 {
-    return int(mDataContainer->findEnd(sortKey, expandedRange) - mDataContainer->constBegin());
+    return static_cast<qsizetype>(
+        mDataContainer->findEnd(sortKey, expandedRange) - mDataContainer->constBegin());
 }
 
 /*!
@@ -548,20 +550,23 @@ void QCPPlottable1D<DataType, Base>::getDataSegments(
 {
     selectedSegments.clear();
     unselectedSegments.clear();
+    const auto count = qcp::checkedInt(dataCount(), Q_FUNC_INFO);
+    if (!count)
+        return;
     if (this->mSelectable == QCP::stWhole) // stWhole selection type draws the entire plottable with
                                      // selected style if this->mSelection isn't empty
     {
         if (this->selected())
-            selectedSegments << QCPDataRange(0, dataCount());
+            selectedSegments << QCPDataRange(0, *count);
         else
-            unselectedSegments << QCPDataRange(0, dataCount());
+            unselectedSegments << QCPDataRange(0, *count);
     }
     else
     {
         QCPDataSelection sel(this->selection());
         sel.simplify();
         selectedSegments = sel.dataRanges();
-        unselectedSegments = sel.inverse(QCPDataRange(0, dataCount())).dataRanges();
+        unselectedSegments = sel.inverse(QCPDataRange(0, *count)).dataRanges();
     }
 }
 
@@ -581,25 +586,25 @@ public:
     {
         return this->read(qsizetype{ -1 }, [](const QCPPlottableInterface1D& i) { return i.dataCount(); });
     }
-    [[nodiscard]] double dataMainKey(int index) const
+    [[nodiscard]] double dataMainKey(qsizetype index) const
     {
         return this->read(0.0, [&](const QCPPlottableInterface1D& i) { return i.dataMainKey(index); });
     }
-    [[nodiscard]] double dataSortKey(int index) const
+    [[nodiscard]] double dataSortKey(qsizetype index) const
     {
         return this->read(0.0, [&](const QCPPlottableInterface1D& i) { return i.dataSortKey(index); });
     }
-    [[nodiscard]] double dataMainValue(int index) const
+    [[nodiscard]] double dataMainValue(qsizetype index) const
     {
         return this->read(0.0,
                           [&](const QCPPlottableInterface1D& i) { return i.dataMainValue(index); });
     }
-    [[nodiscard]] QCPRange dataValueRange(int index) const
+    [[nodiscard]] QCPRange dataValueRange(qsizetype index) const
     {
         return this->read(QCPRange(),
                           [&](const QCPPlottableInterface1D& i) { return i.dataValueRange(index); });
     }
-    [[nodiscard]] QPointF dataPixelPosition(int index) const
+    [[nodiscard]] QPointF dataPixelPosition(qsizetype index) const
     {
         return this->read(QPointF(), [&](const QCPPlottableInterface1D& i)
                           { return i.dataPixelPosition(index); });
@@ -613,14 +618,14 @@ public:
         return this->read(QCPDataSelection(), [&](const QCPPlottableInterface1D& i)
                           { return i.selectTestRect(rect, onlySelectable); });
     }
-    [[nodiscard]] int findBegin(double sortKey, bool expandedRange = true) const
+    [[nodiscard]] qsizetype findBegin(double sortKey, bool expandedRange = true) const
     {
-        return this->read(-1, [&](const QCPPlottableInterface1D& i)
+        return this->read(qsizetype{ -1 }, [&](const QCPPlottableInterface1D& i)
                           { return i.findBegin(sortKey, expandedRange); });
     }
-    [[nodiscard]] int findEnd(double sortKey, bool expandedRange = true) const
+    [[nodiscard]] qsizetype findEnd(double sortKey, bool expandedRange = true) const
     {
-        return this->read(-1, [&](const QCPPlottableInterface1D& i)
+        return this->read(qsizetype{ -1 }, [&](const QCPPlottableInterface1D& i)
                           { return i.findEnd(sortKey, expandedRange); });
     }
 };

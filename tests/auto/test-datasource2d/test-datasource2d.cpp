@@ -9,7 +9,9 @@
 #include <QTemporaryFile>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <memory>
+#include <ranges>
 #include <span>
 
 void TestDataSource2D::init()
@@ -1029,6 +1031,28 @@ void TestDataSource2D::viewDataRefusesNegativeSizes()
         QCOMPARE(test_misuse::calls.size(), size_t(1));
         QVERIFY(hist->dataSource() == nullptr);
     }
+}
+
+void TestDataSource2D::colormap2RefusesSourceLargerThanIntMaxWidth()
+{
+    using Iota = decltype(std::views::iota(qsizetype{ 0 }, qsizetype{ INT_MAX } + 1));
+    auto source = std::make_shared<QCPSoADataSource2D<Iota, Iota, Iota>>(
+        std::views::iota(qsizetype{ 0 }, qsizetype{ INT_MAX } + 1),
+        std::views::iota(qsizetype{ 0 }, qsizetype{ 1 }),
+        std::views::iota(qsizetype{ 0 }, qsizetype{ INT_MAX } + 1), qcp::unowned);
+    QCPColorMap2 cm;
+    cm.setDataSource(source);
+
+    ViewportParams vp;
+    vp.keyRange = QCPRange(0.0, static_cast<double>(INT_MAX));
+    vp.valueRange = QCPRange(0.0, 1.0);
+    vp.plotWidthPx = 400;
+    vp.plotHeightPx = 300;
+
+    test_misuse::Scoped scoped;
+    QVERIFY(!cm.pipeline().runSynchronously(vp));
+    QVERIFY(cm.pipeline().result() == nullptr);
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
 }
 
 void TestDataSource2D::viewedBufferLivesWhileTheColorMapReadsIt()
