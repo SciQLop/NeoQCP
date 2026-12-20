@@ -449,6 +449,10 @@ bool QCPSelectionDecorator::registerWithPlottable(QCPPlottable* plottable)
   The getters read the displayed data. While a deferred swap is pending, \ref
   QCPGraph::hasPendingData tells you it is staged and \ref QCPGraph::editedDataSource names the
   staged source. A viewport pan or zoom does not emit this signal.
+
+  Calling setDataSource(nullptr) on a colour map or 2D histogram sends no dataCommitted. On a
+  waterfall graph, the style setters (offset mode, uniform spacing, offsets, normalization, gain)
+  send dataCommitted because they rebuild the shown values.
 */
 
 /* end of documentation of signals */

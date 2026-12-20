@@ -251,13 +251,9 @@ void QCPWaterfallGraph::dataChanged()
 {
     // In-place mutation of the inner source: norm factors are stale, snapshot
     // a fresh adapter (which also invalidates line/L1/L2 caches). rebuildAdapter()
-    // already routes through QCPGraph::setDataSource(), which replaces the
-    // displayed data at once (the default) or, with the deferred swap on, stages
-    // the adapter. Do NOT also call QCPGraph::dataChanged() here: with the
-    // deferred swap on, that sees the fresh adapter we just staged in
-    // mPendingSource and — treating it as "a mutation superseded the pending
-    // replacement" — re-stages the OLD displayed adapter over it, discarding the
-    // rebuild (stale normalization on the eventual commit).
+    // goes through QCPGraph::setDataSource(), which replaces or stages the
+    // adapter and announces the new data. Calling QCPGraph::dataChanged() here
+    // as well would announce that same data a second time.
     mNormDirty = true;
     rebuildAdapter();
 }
