@@ -154,7 +154,6 @@ signals:
     void contourLabelEnabledChanged(bool contourLabelEnabled);
 
 protected:
-    void dataChanged();
     void draw(QCPDrawContext& context) const override;
     //! No colour of its own to take from the cycle: it draws its own palette or its own black.
     [[nodiscard]] int cycleSlots() const override { return 0; }

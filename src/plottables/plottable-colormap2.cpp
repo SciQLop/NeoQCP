@@ -140,13 +140,6 @@ void QCPColorMap2::installResampleTransform()
             qsizetype xBegin = src.findXBegin(vp.keyRange.lower);
             qsizetype xEnd = src.findXEnd(vp.keyRange.upper);
             if (xEnd <= xBegin) return nullptr;
-            const auto visibleSrcCols
-                = qcp::checkedInt(xEnd - xBegin, "QCPColorMap2");
-            if (!visibleSrcCols)
-                return nullptr;
-            const auto srcRows = qcp::checkedInt(src.ySize(), "QCPColorMap2");
-            if (!srcRows)
-                return nullptr;
 
             // Clamp output grid to intersection of viewport and data extent.
             // Without this, zooming out creates a grid spanning the full viewport
@@ -183,8 +176,10 @@ void QCPColorMap2::installResampleTransform()
             int pixW = std::clamp(static_cast<int>(vp.plotWidthPx * xFrac), 1, 32768);
             int pixH = std::clamp(static_cast<int>(vp.plotHeightPx * yFrac), 1, 32768);
 
-            const int w = std::clamp(*visibleSrcCols, pixW, pixW * 4);
-            const int h = std::clamp(*srcRows, pixH, pixH * 4);
+            const int w = static_cast<int>(
+                std::clamp<qsizetype>(xEnd - xBegin, pixW, qsizetype{pixW} * 4));
+            const int h = static_cast<int>(
+                std::clamp<qsizetype>(src.ySize(), pixH, qsizetype{pixH} * 4));
             if (w <= 0 || h <= 0) return nullptr;
 
             if (!cache.has_value())
@@ -246,16 +241,6 @@ void QCPColorMap2::setDataSource(std::shared_ptr<QCPDataSource2D> source)
     if (!alive)
         return;
     mPipeline.setSource(mDataSource);
-    if (!alive)
-        return;
-    mDataGeneration = mPipeline.currentGeneration();
-    mDataAnnounced = false;
-}
-
-void QCPColorMap2::dataChanged()
-{
-    const QPointer<QCPColorMap2> alive(this);
-    mPipeline.onDataChanged();
     if (!alive)
         return;
     mDataGeneration = mPipeline.currentGeneration();
