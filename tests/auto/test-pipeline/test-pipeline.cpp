@@ -2146,7 +2146,16 @@ void TestPipeline::dataCommittedNotForAPan()
     hist->setData(std::move(keys), std::move(vals));
     QTRY_COMPARE_WITH_TIMEOUT(committedHist.count(), 1, 2000);
 
-    mPlot->xAxis->setRange(1, 3);
+    QSignalSpy finishedHist(&hist->pipeline(), &QCPHistogramPipeline::finished);
+    mPlot->xAxis->setScale(QCPScale::log());
+    QTRY_VERIFY_WITH_TIMEOUT(finishedHist.count() >= 1, 2000);
+    QTRY_VERIFY_WITH_TIMEOUT(!hist->pipeline().isBusy(), 2000);
+    QTest::qWait(100);
+    QCOMPARE(committedHist.count(), 1);
+
+    QSignalSpy finishedBins(&hist->pipeline(), &QCPHistogramPipeline::finished);
+    hist->setBins(4, 2);
+    QTRY_VERIFY_WITH_TIMEOUT(finishedBins.count() >= 1, 2000);
     QTRY_VERIFY_WITH_TIMEOUT(!hist->pipeline().isBusy(), 2000);
     QTest::qWait(100);
     QCOMPARE(committedHist.count(), 1);
@@ -2457,6 +2466,41 @@ void TestPipeline::histogram2dExportResultIsNotReplacedByAnOlderJob()
     open->store(true);
     QTest::qWait(200);
     QVERIFY(spreadOverDecades(hist->pipeline().result(), true));
+}
+
+// An export while a bin job runs drops that job's result: it must announce the data itself,
+// exactly once, and later scale or bin changes must not announce it again.
+void TestPipeline::histogram2dExportAnnouncesDataOnce()
+{
+    auto* hist = mPlot->add<QCPHistogram2D>().get();
+    hist->setBins(3, 1);
+    auto open = std::make_shared<std::atomic<bool>>(false);
+    const auto release = qScopeGuard([&] { open->store(true); });
+    QSignalSpy committed(hist, &QCPPlottable::dataCommitted);
+    hist->setDataSource(std::make_shared<GatedDecadeSource>(open));
+    QTRY_VERIFY_WITH_TIMEOUT(hist->pipeline().isBusy(), 2000);
+
+    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QCOMPARE(committed.count(), 0);
+    QTRY_COMPARE_WITH_TIMEOUT(committed.count(), 1, 2000);
+
+    open->store(true);
+    QTest::qWait(200);
+    QCOMPARE(committed.count(), 1);
+
+    QSignalSpy finishedScale(&hist->pipeline(), &QCPHistogramPipeline::finished);
+    mPlot->xAxis->setScale(QCPScale::log());
+    QTRY_VERIFY_WITH_TIMEOUT(finishedScale.count() >= 1, 2000);
+    QTRY_VERIFY_WITH_TIMEOUT(!hist->pipeline().isBusy(), 2000);
+    QTest::qWait(100);
+    QCOMPARE(committed.count(), 1);
+
+    QSignalSpy finishedBins(&hist->pipeline(), &QCPHistogramPipeline::finished);
+    hist->setBins(4, 1);
+    QTRY_VERIFY_WITH_TIMEOUT(finishedBins.count() >= 1, 2000);
+    QTRY_VERIFY_WITH_TIMEOUT(!hist->pipeline().isBusy(), 2000);
+    QTest::qWait(100);
+    QCOMPARE(committed.count(), 1);
 }
 
 // Nothing finite bins to no cells: draw() must not take that for "not binned yet" and loop.

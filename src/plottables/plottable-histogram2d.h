@@ -156,7 +156,6 @@ signals:
     void contourLabelEnabledChanged(bool contourLabelEnabled);
 
 protected:
-    void dataChanged();
     void draw(QCPDrawContext& context) const override;
     //! No colour of its own to take from the cycle: it draws its own palette or its own black.
     [[nodiscard]] int cycleSlots() const override { return 0; }
@@ -217,7 +216,7 @@ private:
     // finiteKeyValueBounds is an O(N) scan over the raw scatter; selectTest
     // calls it per mouse event and getKeyRange per rescale. The bounds only
     // change with the data — memoize per (keyPositiveOnly, valuePositiveOnly),
-    // invalidated by setDataSource/dataChanged.
+    // invalidated by setDataSource.
     struct BoundsCache
     {
         bool valid = false;

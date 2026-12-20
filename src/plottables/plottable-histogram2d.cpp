@@ -144,17 +144,6 @@ void QCPHistogram2D::setDataSource(std::unique_ptr<QCPDataSource> source)
     setDataSource(std::shared_ptr<QCPDataSource>(std::move(source)));
 }
 
-void QCPHistogram2D::dataChanged()
-{
-    invalidateBoundsCache();
-    const QPointer<QCPHistogram2D> alive(this);
-    mPipeline.onDataChanged();
-    if (!alive)
-        return;
-    mDataGeneration = mPipeline.currentGeneration();
-    mDataAnnounced = false;
-}
-
 void QCPHistogram2D::invalidateBoundsCache() const
 {
     for (auto& row : mBoundsCache)
@@ -342,7 +331,8 @@ void QCPHistogram2D::queueRefreshBinning()
     }, Qt::QueuedConnection);
 }
 
-// Export does not pump the event loop, so a background result would never arrive. No signals.
+// Export does not pump the event loop, so a background result would never arrive. Announce the
+// data from the event loop: nothing may emit during a paint.
 void QCPHistogram2D::binForExport()
 {
     if (!mDataSource)
@@ -354,6 +344,17 @@ void QCPHistogram2D::binForExport()
     // A job still running may have the old scales: it must not replace these cells.
     mPipeline.supersedeEarlierJobs();
     invalidateShown();
+    if (mDataAnnounced)
+        return;
+    mDataAnnounced = true;
+    const uint64_t announcedGeneration = mDataGeneration;
+    QMetaObject::invokeMethod(this, [this, announcedGeneration] {
+        if (mDataAnnounced && mDataGeneration == announcedGeneration)
+        {
+            const QCPEmissionScope scope;
+            emitDataCommitted();
+        }
+    }, Qt::QueuedConnection);
 }
 
 void QCPHistogram2D::draw(QCPDrawContext& context) const
