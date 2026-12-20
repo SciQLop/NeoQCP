@@ -42,7 +42,7 @@ inline QThreadPool& innerPool()
     static QThreadPool pool;
     [[maybe_unused]] static bool init = [&] {
         pool.setMaxThreadCount(innerThreadCount());
-        pool.setExpiryTimeout(-1);
+        pool.setExpiryTimeout(30000);
         return true;
     }();
     return pool;

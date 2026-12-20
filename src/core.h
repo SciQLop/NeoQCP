@@ -586,7 +586,10 @@ public:
 
     // pipeline:
     [[nodiscard]] QCPHandle<QCPPipelineScheduler> pipelineScheduler() const;
-    void setMaxPipelineThreads(int count);
+    //! Sets the size of the process-wide pool every plot's pipeline runs on.
+    static void setMaxPipelineThreads(int count);
+    //! The size of the process-wide pool every plot's pipeline runs on.
+    [[nodiscard]] static int maxPipelineThreads();
 
     // non-property methods:
     // plottable interface:

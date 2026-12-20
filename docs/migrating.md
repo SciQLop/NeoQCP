@@ -372,7 +372,7 @@ Look and text:
 Plot-wide settings:
 
 - `setDataSwapDebounceMs()`, `setDataSwapMaxWaitMs()`: timing of the deferred data swap.
-- `setMaxPipelineThreads()`: worker threads per plot.
+- `QCustomPlot::setMaxPipelineThreads()` and `maxPipelineThreads()` (static): size of the process-wide worker pool shared by every plot's pipeline.
 - `setSkipReplotsWhenHidden()`: skip painting while the widget is hidden.
 - `QCPLayerable::setMouseTransparent()`: let clicks pass through a layerable.
 

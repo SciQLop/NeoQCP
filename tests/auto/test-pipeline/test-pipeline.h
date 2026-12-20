@@ -18,6 +18,11 @@ private slots:
     void schedulerFastPriority();
     void schedulerOnSharedPoolWaitsForItsOwnJob();
     void schedulerOnSharedPoolDoesNotWaitForOthers();
+    void everyPlotSharesOnePool();
+    void idleThreadsExpire();
+    void maxThreadsIsProcessWide();
+    void maxThreadsBelowOneIsRefused();
+    void removingAPlotWaitsOnlyForItsJobs();
 
     // Pipeline base tests
     void pipelinePassthrough();

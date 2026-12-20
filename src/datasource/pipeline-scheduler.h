@@ -18,25 +18,23 @@ public:
     enum Priority { Fast, Heavy };
     Q_ENUM(Priority)
 
-    explicit QCPPipelineScheduler(int maxThreads = 0, QObject* parent = nullptr);
+    explicit QCPPipelineScheduler(QObject* parent = nullptr);
     //! Runs jobs on \a pool, which other schedulers may share; it must outlive this one.
-    explicit QCPPipelineScheduler(QThreadPool* pool, int maxThreads = 0, QObject* parent = nullptr);
+    explicit QCPPipelineScheduler(QThreadPool* pool, QObject* parent = nullptr);
     ~QCPPipelineScheduler() override;
 
+    //! The process-wide pool every scheduler shares; built on first use and never deleted.
+    [[nodiscard]] static QThreadPool* sharedPool();
     //! The pool every plot shares in the browser, its threads started at once (see the .cpp).
     [[nodiscard]] static QThreadPool* browserPool();
 
     void submit(Priority priority, std::function<void()> work);
-    void setMaxThreads(int count);
-    [[nodiscard]] int maxThreads() const;
 
 private:
     void scheduleNext();
     void scheduleNextLocked();
 
-    QThreadPool mOwnPool;
     QThreadPool* mPool;
-    int mMaxThreads;
     QMutex mMutex;
     QWaitCondition mIdle;
     std::deque<std::function<void()>> mFastQueue;

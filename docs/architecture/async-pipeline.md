@@ -15,11 +15,11 @@ Three plottables use it:
 ```mermaid
 classDiagram
     class QCPPipelineScheduler {
-        -QThreadPool mPool
+        -QThreadPool* mPool
         -deque~fn~ mFastQueue
         -deque~fn~ mHeavyQueue
+        +sharedPool() QThreadPool*
         +submit(Priority, work)
-        +setMaxThreads(int)
     }
 
     class QCPAsyncPipelineBase {
@@ -68,9 +68,9 @@ using QCPHistogram1DPipeline = QCPAsyncPipeline<QCPMultiDataSource, qcp::algo::H
 
 When a thread frees up, the scheduler takes the next Fast job if there is one, and a Heavy job otherwise. Fast jobs do not cancel or displace Heavy jobs; they only go first.
 
-Each `QCustomPlot` widget owns one scheduler, shared by all its plottables. This prevents oversubscription when many plottables replot simultaneously. It uses half of `QThread::idealThreadCount()` threads (at least one); `QCustomPlot::setMaxPipelineThreads()` changes that. When the scheduler is destroyed, queued jobs are dropped and running ones are waited for.
+Each `QCustomPlot` widget owns one scheduler, shared by all its plottables. Every scheduler shares one process-wide pool, which uses half of `QThread::idealThreadCount()` threads (at least one) and lets idle threads exit after 30 seconds; `QCustomPlot::setMaxPipelineThreads()` changes the pool size for the whole process. When a scheduler is destroyed, its queued jobs are dropped and its running jobs are waited for.
 
-The level-1 binning inside a job is itself parallel. It uses a separate, process-wide pool, also sized to half the ideal thread count.
+The level-1 binning inside a job is itself parallel. It uses a separate, process-wide pool, also with a 30-second idle expiry.
 
 ## Request Lifecycle
 

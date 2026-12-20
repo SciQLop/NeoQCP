@@ -77,7 +77,7 @@ These plottables do their heavy work on worker threads:
 | `QCPHistogram2D` | Binning of the points | the data or the bins change |
 | `QCPHistogram` | Binning of the values | the data, the bins or the normalization change |
 
-Requests are coalesced. If a job is running, only the latest request waits behind it; the ones in between are dropped. Each plot owns one scheduler, shared by all its plottables. It uses half the machine's cores by default; `setMaxPipelineThreads()` changes that.
+Requests are coalesced. If a job is running, only the latest request waits behind it; the ones in between are dropped. Each plot owns one scheduler, shared by all its plottables, and every scheduler shares one process-wide pool. The pool uses half the machine's cores by default and lets idle threads exit after 30 seconds; `QCustomPlot::setMaxPipelineThreads()` changes its size for the whole process. The level-1 binning inside a job uses a separate pool, also with a 30-second idle timeout.
 
 The classic plottables (`QCPCurve`, `QCPColorMap`, ...) do all their work on the GUI thread, during `replot()`.
 

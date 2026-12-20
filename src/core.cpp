@@ -724,11 +724,7 @@ QCustomPlot::QCustomPlot(QWidget* parent)
     mTheme = ownedTheme();
     connectThemeSignal();
 
-#ifdef Q_OS_WASM
-    mPipelineScheduler = new QCPPipelineScheduler(QCPPipelineScheduler::browserPool(), 0, this);
-#else
-    mPipelineScheduler = new QCPPipelineScheduler(0, this);
-#endif
+    mPipelineScheduler = new QCPPipelineScheduler(this);
 
     mDataSwapTimer.setSingleShot(true);
     connect(&mDataSwapTimer, &QTimer::timeout, this, &QCustomPlot::commitPendingData);
@@ -1043,11 +1039,6 @@ void QCustomPlot::setThemeLegendBackground(const QColor& c) { if (mTheme) mTheme
 
 QColor QCustomPlot::themeLegendBorder() const { return mTheme ? mTheme->legendBorder() : QColor(); }
 void QCustomPlot::setThemeLegendBorder(const QColor& c) { if (mTheme) mTheme->setLegendBorder(c); }
-
-void QCustomPlot::setMaxPipelineThreads(int count)
-{
-    mPipelineScheduler->setMaxThreads(count);
-}
 
 QCPHandle<QCPPipelineScheduler> QCustomPlot::pipelineScheduler() const
 {

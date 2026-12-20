@@ -1,26 +1,47 @@
 #include "pipeline-scheduler.h"
 #include "thread-naming.h"
+#include "../core.h"
+#include "../misuse.h"
 #include <QThread>
 #include <algorithm>
+#include <atomic>
 #include <latch>
 #include <memory>
+#include <mutex>
 
 namespace {
-int defaultThreadCount(int maxThreads)
+constexpr int kSharedPoolExpiryTimeoutMs = 30000;
+constexpr int kBrowserPoolThreads = 3;
+constexpr int kFastPoolPriority = 1;
+constexpr int kHeavyPoolPriority = 0;
+
+int defaultThreadCount()
 {
-    return maxThreads > 0 ? maxThreads : std::max(1, QThread::idealThreadCount() / 2);
+    return std::max(1, QThread::idealThreadCount() / 2);
+}
+
+struct SharedPoolState
+{
+    std::mutex mutex;
+    int configuredThreads = 0;
+    QThreadPool* pool = nullptr;
+    bool browserPrestarted = false;
+};
+
+SharedPoolState& sharedPoolState()
+{
+    static auto* state = new SharedPoolState; // never deleted: the pool outlives its schedulers
+    return *state;
 }
 }
 
-QCPPipelineScheduler::QCPPipelineScheduler(int maxThreads, QObject* parent)
-    : QCPPipelineScheduler(&mOwnPool, maxThreads, parent)
+QCPPipelineScheduler::QCPPipelineScheduler(QObject* parent)
+    : QCPPipelineScheduler(sharedPool(), parent)
 {
-    mOwnPool.setMaxThreadCount(mMaxThreads);
-    mOwnPool.setExpiryTimeout(-1);
 }
 
-QCPPipelineScheduler::QCPPipelineScheduler(QThreadPool* pool, int maxThreads, QObject* parent)
-    : QObject(parent), mPool(pool), mMaxThreads(defaultThreadCount(maxThreads))
+QCPPipelineScheduler::QCPPipelineScheduler(QThreadPool* pool, QObject* parent)
+    : QObject(parent), mPool(pool)
 {
 }
 
@@ -32,18 +53,87 @@ QCPPipelineScheduler::QCPPipelineScheduler(QThreadPool* pool, int maxThreads, QO
 // simplify: 3 threads for every plot of the page; more needs a larger PTHREAD_POOL_SIZE.
 QThreadPool* QCPPipelineScheduler::browserPool()
 {
-    static constexpr int threads = 3;
     static QThreadPool* pool = [] {
         auto* p = new QThreadPool; // never deleted: its threads live as long as the page
-        p->setMaxThreadCount(threads);
+        p->setMaxThreadCount(kBrowserPoolThreads);
         p->setExpiryTimeout(-1);
         // Each task waits for the others, so each one gets a thread of its own.
-        auto started = std::make_shared<std::latch>(threads);
-        for (int i = 0; i < threads; ++i)
-            p->start([started] { started->arrive_and_wait(); });
+        auto started = std::make_shared<std::latch>(kBrowserPoolThreads);
+        auto remaining = std::make_shared<std::atomic<int>>(kBrowserPoolThreads);
+        for (int i = 0; i < kBrowserPoolThreads; ++i)
+            p->start([started, remaining] {
+                started->arrive_and_wait();
+                if (remaining->fetch_sub(1) == 1)
+                {
+                    auto& state = sharedPoolState();
+                    std::lock_guard lock(state.mutex);
+                    state.browserPrestarted = true;
+                    if (state.pool && state.configuredThreads > 0)
+                        state.pool->setMaxThreadCount(state.configuredThreads);
+                }
+            });
         return p;
     }();
     return pool;
+}
+
+QThreadPool* QCPPipelineScheduler::sharedPool()
+{
+#ifdef Q_OS_WASM
+    QThreadPool* pool = browserPool();
+    auto& state = sharedPoolState();
+    std::lock_guard lock(state.mutex);
+    if (state.pool != pool)
+    {
+        state.pool = pool;
+        if (state.browserPrestarted && state.configuredThreads > 0)
+            pool->setMaxThreadCount(state.configuredThreads);
+    }
+    return pool;
+#else
+    auto& state = sharedPoolState();
+    std::lock_guard lock(state.mutex);
+    if (!state.pool)
+    {
+        auto* pool = new QThreadPool; // never deleted: it outlives every scheduler
+        pool->setExpiryTimeout(kSharedPoolExpiryTimeoutMs);
+        pool->setMaxThreadCount(
+            state.configuredThreads > 0 ? state.configuredThreads : defaultThreadCount());
+        state.pool = pool;
+    }
+    return state.pool;
+#endif
+}
+
+void QCustomPlot::setMaxPipelineThreads(int count)
+{
+    if (count < 1)
+    {
+        qcp::reportMisuse(Q_FUNC_INFO, "the pipeline pool needs at least one thread");
+        return;
+    }
+#ifdef Q_OS_WASM
+    if (count > kBrowserPoolThreads)
+    {
+        qcp::reportMisuse(Q_FUNC_INFO, "the browser pipeline pool cannot exceed 3 threads");
+        return;
+    }
+#endif
+    auto& state = sharedPoolState();
+    std::lock_guard lock(state.mutex);
+    state.configuredThreads = count;
+#ifdef Q_OS_WASM
+    if (state.pool && state.browserPrestarted)
+        state.pool->setMaxThreadCount(count);
+#else
+    if (state.pool)
+        state.pool->setMaxThreadCount(count);
+#endif
+}
+
+int QCustomPlot::maxPipelineThreads()
+{
+    return QCPPipelineScheduler::sharedPool()->maxThreadCount();
 }
 
 QCPPipelineScheduler::~QCPPipelineScheduler()
@@ -85,13 +175,15 @@ void QCPPipelineScheduler::scheduleNextLocked()
 {
     if (isBeingDestroyed())
         return;
-    while (mRunning < mMaxThreads)
+    while (mRunning < mPool->maxThreadCount())
     {
         std::function<void()> work;
+        int poolPriority = kHeavyPoolPriority;
         if (!mFastQueue.empty())
         {
             work = std::move(mFastQueue.front());
             mFastQueue.pop_front();
+            poolPriority = kFastPoolPriority;
         }
         else if (!mHeavyQueue.empty())
         {
@@ -103,30 +195,16 @@ void QCPPipelineScheduler::scheduleNextLocked()
 
         ++mRunning;
         auto* self = this;
-        mPool->start([self, work = std::move(work)]() mutable {
-            qcp::nameThisPoolThreadOnce("pipeSched");
-            try { work(); } catch (...) { }
-            // The last touch of self, under its mutex: the destructor waits for it.
-            QMutexLocker lock(&self->mMutex);
-            --self->mRunning;
-            self->scheduleNextLocked();
-            self->mIdle.wakeAll();
-        });
+        mPool->start(
+            [self, work = std::move(work)]() mutable {
+                qcp::nameThisPoolThreadOnce("pipeSched");
+                try { work(); } catch (...) { }
+                // The last touch of self, under its mutex: the destructor waits for it.
+                QMutexLocker lock(&self->mMutex);
+                --self->mRunning;
+                self->scheduleNextLocked();
+                self->mIdle.wakeAll();
+            },
+            poolPriority);
     }
-}
-
-void QCPPipelineScheduler::setMaxThreads(int count)
-{
-    {
-        QMutexLocker lock(&mMutex);
-        mMaxThreads = std::max(1, count);
-        if (mPool == &mOwnPool)
-            mOwnPool.setMaxThreadCount(mMaxThreads);
-    }
-    scheduleNext();
-}
-
-int QCPPipelineScheduler::maxThreads() const
-{
-    return mMaxThreads;
 }

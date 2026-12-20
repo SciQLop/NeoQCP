@@ -1,8 +1,14 @@
 #include "test-pipeline.h"
+#include "../misuse-recorder.h"
+#include <QElapsedTimer>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QThread>
 #include <QtWidgets/qtestsupport_widgets.h> // QTest::qWaitForWindowExposed
 #include <cmath>
+#include <condition_variable>
+#include <latch>
+#include <mutex>
 #include <datasource/async-pipeline.h>
 #include <datasource/graph-resampler.h>
 #include <datasource/histogram-binner.h>
@@ -188,7 +194,9 @@ void TestPipeline::schedulerSubmitFast()
 
 void TestPipeline::schedulerFastPriority()
 {
-    QCPPipelineScheduler scheduler(1); // 1 thread
+    QThreadPool pool;
+    pool.setMaxThreadCount(1);
+    QCPPipelineScheduler scheduler(&pool); // 1 thread
     std::atomic<bool> gate{false};
     std::vector<int> order;
     QMutex orderMutex;
@@ -253,6 +261,101 @@ void TestPipeline::schedulerOnSharedPoolDoesNotWaitForOthers()
     const bool returned = destroyed.wait_for(std::chrono::seconds(2)) == std::future_status::ready;
     gate.store(true);
     QVERIFY(returned);
+}
+
+void TestPipeline::everyPlotSharesOnePool()
+{
+    const int previous = QCustomPlot::maxPipelineThreads();
+    const auto restore = qScopeGuard([previous] { QCustomPlot::setMaxPipelineThreads(previous); });
+    QCustomPlot::setMaxPipelineThreads(2);
+
+    QCustomPlot plotA;
+    QCustomPlot plotB;
+    std::latch bothInside(2);
+    std::latch release(1);
+    std::atomic<int> observedA{-1};
+    std::atomic<int> observedB{-1};
+    std::atomic<int> finished{0};
+    const auto job = [&](std::atomic<int>& observed) {
+        bothInside.arrive_and_wait();
+        observed.store(QCPPipelineScheduler::sharedPool()->activeThreadCount());
+        release.wait();
+        finished.fetch_add(1);
+    };
+
+    plotA.pipelineScheduler()->submit(QCPPipelineScheduler::Heavy, [&] { job(observedA); });
+    plotB.pipelineScheduler()->submit(QCPPipelineScheduler::Heavy, [&] { job(observedB); });
+
+    QTRY_COMPARE_WITH_TIMEOUT(observedA.load(), 2, 2000);
+    QTRY_COMPARE_WITH_TIMEOUT(observedB.load(), 2, 2000);
+    QCOMPARE(QCPPipelineScheduler::sharedPool()->activeThreadCount(), 2);
+    release.count_down();
+    QTRY_COMPARE_WITH_TIMEOUT(finished.load(), 2, 2000);
+}
+
+void TestPipeline::idleThreadsExpire()
+{
+    QCOMPARE(QCPPipelineScheduler::sharedPool()->expiryTimeout(), 30000);
+    QCOMPARE(qcp::algo::innerPool().expiryTimeout(), 30000);
+}
+
+void TestPipeline::maxThreadsIsProcessWide()
+{
+    const int defaultThreads = std::max(1, QThread::idealThreadCount() / 2);
+    const auto restore = qScopeGuard([defaultThreads] {
+        QCustomPlot::setMaxPipelineThreads(defaultThreads);
+    });
+    QCustomPlot::setMaxPipelineThreads(2);
+    QCOMPARE(QCPPipelineScheduler::sharedPool()->maxThreadCount(), 2);
+    QCOMPARE(QCustomPlot::maxPipelineThreads(), 2);
+    QCustomPlot::setMaxPipelineThreads(defaultThreads);
+    QCOMPARE(QCustomPlot::maxPipelineThreads(), defaultThreads);
+}
+
+void TestPipeline::maxThreadsBelowOneIsRefused()
+{
+    test_misuse::Scoped misuse;
+    const int before = QCustomPlot::maxPipelineThreads();
+    QCustomPlot::setMaxPipelineThreads(0);
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(QCPPipelineScheduler::sharedPool()->maxThreadCount(), before);
+    QCOMPARE(QCustomPlot::maxPipelineThreads(), before);
+}
+
+void TestPipeline::removingAPlotWaitsOnlyForItsJobs()
+{
+    auto plotA = std::make_unique<QCustomPlot>();
+    auto plotB = std::make_unique<QCustomPlot>();
+    std::atomic<bool> gate{false}, started{false}, finished{false};
+    plotA->pipelineScheduler()->submit(QCPPipelineScheduler::Heavy, [&] {
+        started.store(true);
+        while (!gate.load()) QThread::msleep(5);
+        finished.store(true);
+    });
+    while (!started.load()) QThread::msleep(1);
+
+    std::mutex waitMutex;
+    std::condition_variable waitCv;
+    bool deleted = false;
+    std::thread releaseOnTimeout([&] {
+        std::unique_lock lock(waitMutex);
+        if (!waitCv.wait_for(lock, std::chrono::seconds(2), [&] { return deleted; }))
+            gate.store(true);
+    });
+    QElapsedTimer timer;
+    timer.start();
+    plotB.reset();
+    const bool returnedAtOnce = timer.elapsed() < 1000;
+    {
+        std::lock_guard lock(waitMutex);
+        deleted = true;
+    }
+    waitCv.notify_all();
+    releaseOnTimeout.join();
+    gate.store(true);
+    QTRY_VERIFY_WITH_TIMEOUT(finished.load(), 2000);
+    plotA.reset();
+    QVERIFY(returnedAtOnce);
 }
 
 void TestPipeline::pipelinePassthrough()
@@ -425,7 +528,9 @@ void TestPipeline::theLatestResultIsNotBusyWhenItLands()
 
 void TestPipeline::pipelineCoalescing()
 {
-    QCPPipelineScheduler scheduler(1);
+    QThreadPool pool;
+    pool.setMaxThreadCount(1);
+    QCPPipelineScheduler scheduler(&pool);
     std::atomic<int> runCount{0};
 
     auto source = std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
@@ -574,7 +679,9 @@ void TestPipeline::pipelineCacheClearedOnDataChange()
 
 void TestPipeline::pipelineInterimResult()
 {
-    QCPPipelineScheduler scheduler(1);
+    QThreadPool pool;
+    pool.setMaxThreadCount(1);
+    QCPPipelineScheduler scheduler(&pool);
 
     auto source = std::make_shared<QCPSoADataSource<std::vector<double>, std::vector<double>>>(
         std::vector<double>{1}, std::vector<double>{1});
@@ -1027,7 +1134,9 @@ void TestPipeline::colormap2OnOneAxisForBothDirectionsListensOnce()
 
 void TestPipeline::pipelineSourceReplacedDuringJob()
 {
-    QCPPipelineScheduler scheduler(1);
+    QThreadPool pool;
+    pool.setMaxThreadCount(1);
+    QCPPipelineScheduler scheduler(&pool);
     std::atomic<bool> gate{false};
     std::atomic<bool> started{false};
 
@@ -1065,7 +1174,9 @@ void TestPipeline::pipelineSourceReplacedDuringJob()
 
 void TestPipeline::pipelineRapidFireDeliverResult()
 {
-    QCPPipelineScheduler scheduler(1);
+    QThreadPool pool;
+    pool.setMaxThreadCount(1);
+    QCPPipelineScheduler scheduler(&pool);
     GenericPipeline pipeline(&scheduler);
     QSignalSpy spy(&pipeline, &GenericPipeline::finished);
 
@@ -1135,8 +1246,10 @@ void TestPipeline::schedulerDtorDropsQueuedJobs()
     std::atomic<bool> started{false};
     std::atomic<bool> queuedRan{false};
     std::thread releaser;
+    QThreadPool pool;
+    pool.setMaxThreadCount(1);
     {
-        QCPPipelineScheduler scheduler(1);
+        QCPPipelineScheduler scheduler(&pool);
         scheduler.submit(QCPPipelineScheduler::Heavy, [&] {
             started.store(true);
             while (!gate.load()) QThread::msleep(2);
@@ -1158,8 +1271,8 @@ void TestPipeline::colormap2QueuedJobAfterDeleteDoesNotTouchFreedMemory()
     // The colormap resample transform used to capture the member mGapThreshold
     // by reference; a job dequeued after removePlottable() then read freed
     // memory. Fails under ASan before the fix (silent in a plain build).
-    QCPPipelineScheduler* scheduler = mPlot->pipelineScheduler();
-    const int threads = scheduler->maxThreads();
+    QCPPipelineScheduler* scheduler = mPlot->pipelineScheduler().get();
+    const int threads = QCPPipelineScheduler::sharedPool()->maxThreadCount();
     std::atomic<bool> gate{false};
     std::atomic<int> started{0};
     for (int i = 0; i < threads; ++i)
