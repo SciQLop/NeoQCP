@@ -176,10 +176,8 @@ void QCPColorMap2::installResampleTransform()
             int pixW = std::clamp(static_cast<int>(vp.plotWidthPx * xFrac), 1, 32768);
             int pixH = std::clamp(static_cast<int>(vp.plotHeightPx * yFrac), 1, 32768);
 
-            const int w = static_cast<int>(
-                std::clamp<qsizetype>(xEnd - xBegin, pixW, qsizetype{pixW} * 4));
-            const int h = static_cast<int>(
-                std::clamp<qsizetype>(src.ySize(), pixH, qsizetype{pixH} * 4));
+            const int w = qcp::algo2d::resampleExtent(xEnd - xBegin, pixW);
+            const int h = qcp::algo2d::resampleExtent(src.ySize(), pixH);
             if (w <= 0 || h <= 0) return nullptr;
 
             if (!cache.has_value())

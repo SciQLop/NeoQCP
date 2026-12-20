@@ -3,6 +3,7 @@
 #include "../axis/scale.h"
 
 #include <QtGlobal>
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -49,6 +50,13 @@ struct ResampleCache
 // in disjoint output slices, so no locking is needed. forceSerial is a
 // test-only knob to get a single-threaded reference for correctness
 // comparisons; production callers should leave it false.
+// Columns (or rows) of the resampled grid: the visible source count, kept between one and four
+// times the pixels it covers. Counted in qsizetype so a source wider than INT_MAX still fits.
+[[nodiscard]] constexpr int resampleExtent(qsizetype visible, int pixels)
+{
+    return static_cast<int>(std::clamp<qsizetype>(visible, pixels, qsizetype{ pixels } * 4));
+}
+
 QCPColorMapData* resample(
     const QCPDataSource2D& src,
     qsizetype xBegin, qsizetype xEnd,

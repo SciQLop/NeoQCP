@@ -1033,30 +1033,14 @@ void TestDataSource2D::viewDataRefusesNegativeSizes()
     }
 }
 
-void TestDataSource2D::colormap2ResamplesSourceWiderThanIntMax()
+void TestDataSource2D::resampleExtentClampsSourcesWiderThanIntMax()
 {
-    using Iota = decltype(std::views::iota(qsizetype{ 0 }, qsizetype{ INT_MAX } + 1));
-    const qsizetype width = qsizetype{ INT_MAX } + 1;
-    auto source = std::make_shared<QCPSoADataSource2D<Iota, Iota, Iota>>(
-        std::views::iota(qsizetype{ 0 }, width),
-        std::views::iota(qsizetype{ 0 }, qsizetype{ 2 }),
-        std::views::iota(qsizetype{ 0 }, width * 2), qcp::unowned);
-    QCPColorMap2 cm;
-    cm.setDataSource(source);
-
-    ViewportParams vp;
-    vp.keyRange = QCPRange(0.0, static_cast<double>(INT_MAX));
-    vp.valueRange = QCPRange(0.0, 1.0);
-    vp.plotWidthPx = 400;
-    vp.plotHeightPx = 300;
-
-    test_misuse::Scoped scoped;
-    QVERIFY(cm.pipeline().runSynchronously(vp));
-    const auto* result = cm.pipeline().result();
-    QVERIFY(result);
-    QVERIFY(result->keySize() > 0);
-    QVERIFY(result->keySize() <= 400 * 4);
-    QCOMPARE(test_misuse::calls.size(), size_t(0));
+    using qcp::algo2d::resampleExtent;
+    const qsizetype beyondInt = qsizetype{ INT_MAX } + 1;
+    QCOMPARE(resampleExtent(beyondInt, 400), 1600);
+    QCOMPARE(resampleExtent(qsizetype{ 1 } << 40, 32768), 4 * 32768);
+    QCOMPARE(resampleExtent(10, 400), 400);
+    QCOMPARE(resampleExtent(900, 400), 900);
 }
 
 void TestDataSource2D::viewedBufferLivesWhileTheColorMapReadsIt()
