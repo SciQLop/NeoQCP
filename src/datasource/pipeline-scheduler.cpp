@@ -10,15 +10,18 @@
 #include <mutex>
 
 namespace {
-constexpr int kSharedPoolExpiryTimeoutMs = 30000;
 constexpr int kBrowserPoolThreads = 3;
 constexpr int kFastPoolPriority = 1;
 constexpr int kHeavyPoolPriority = 0;
+
+#ifndef Q_OS_WASM
+constexpr int kSharedPoolExpiryTimeoutMs = 30000;
 
 int defaultThreadCount()
 {
     return std::max(1, QThread::idealThreadCount() / 2);
 }
+#endif
 
 struct SharedPoolState
 {
@@ -199,6 +202,7 @@ void QCPPipelineScheduler::scheduleNextLocked()
             [self, work = std::move(work)]() mutable {
                 qcp::nameThisPoolThreadOnce("pipeSched");
                 try { work(); } catch (...) { }
+                work = nullptr;
                 // The last touch of self, under its mutex: the destructor waits for it.
                 QMutexLocker lock(&self->mMutex);
                 --self->mRunning;
