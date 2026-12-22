@@ -363,7 +363,8 @@ protected:
 
     // What the drawing reads: a fill between lines asks this every frame, so it stays raw.
     [[nodiscard]] const QCPMultiDataSource* dataSourceRaw() const { return mDataSource.get(); }
-    [[nodiscard]] const QCPMultiDataSource* drawnDataSourceRaw() const;
+    // An export draws the edited rows where the screen still shows the bins from before the edit.
+    [[nodiscard]] const QCPMultiDataSource* drawnDataSourceRaw(bool exporting = false) const;
 
     friend class QCPFillBetween;
     friend class TestMultiGraph;
@@ -439,8 +440,11 @@ protected:
 
     //! Installs the source setData() built and records that the graph owns it.
     virtual void setOwnedSource(std::shared_ptr<QCPGrowableMultiDataSource> source);
+    //! What the screen shows of the source before while a job resamples the new one: nothing, or,
+    //! when the new one is an edited copy, still its bins.
+    enum class OldBins { Drop, KeepUntilTheJobLands };
     //! The one path a new source takes: applied now or staged for the deferred swap.
-    void installSource(std::shared_ptr<QCPMultiDataSource> source);
+    void installSource(std::shared_ptr<QCPMultiDataSource> source, OldBins oldBins = OldBins::Drop);
     //! The growable source addData() or a removal may write, or null when the graph has no data
     //! yet (a new source starts) or a misuse has already been reported.
     [[nodiscard]] std::shared_ptr<QCPGrowableMultiDataSource> ownedSourceForAppend() const;
@@ -457,7 +461,7 @@ protected:
     //! removeDataBefore/After/removeData: addData()'s ownership rules, then the edit.
     void removeOwnedRows(const std::function<bool(QCPGrowableMultiDataSource&)>& remove);
     virtual void dataChanged();
-    void applySourceNow(std::shared_ptr<QCPMultiDataSource> source);
+    void applySourceNow(std::shared_ptr<QCPMultiDataSource> source, OldBins oldBins = OldBins::Drop);
     void stagePendingSource(std::shared_ptr<QCPMultiDataSource> source);
     void markPendingReady();
     void onL1Ready(uint64_t generation);

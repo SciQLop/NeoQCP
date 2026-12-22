@@ -42,6 +42,13 @@ private slots:
     void aRetiredGraphStillProtectsItsRunningJob();
     void columnsAppendedToAnEmptySourceAreDrawn_data();
     void columnsAppendedToAnEmptySourceAreDrawn();
+    void theOldBinsAreShownUntilTheJobLands_data();
+    void theOldBinsAreShownUntilTheJobLands();
+    void anExportWhileAJobRunsDrawsTheEditedRows();
+    void theOldBinsTakeNoColourFromTheEditedRows();
+    void aReplacedSourceTakesItsBinsAway();
+    void aFillFollowsTheOldBinsItsLineDraws();
+    void theOldBinsSurviveAViewChange();
     void aRemovalBelowTheThresholdDropsTheOldBins();
     void aRemovalOutsideAPlotDropsTheOldBins();
     void appendsWhileRealJobsRunKeepEveryRow();
@@ -284,6 +291,7 @@ private slots:
     void setComponentPenToItsThemedPenSticks();
 
 private:
+    static bool shownInRed(QCPGraph* graph, double key, double value);
     // The staged source stays staged, as while its pipeline prepares it: exports commit ready ones.
     static void stillPreparing(QCPGraph* mg);
     QCustomPlot* mPlot = nullptr;

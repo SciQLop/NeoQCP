@@ -27,6 +27,7 @@
 #include <optional>
 #include <ranges>
 #include <span>
+#include <thread>
 #include <vector>
 
 void TestMultiGraph::init()
@@ -43,6 +44,7 @@ void TestMultiGraph::cleanup()
 
 static QImage renderOf(QCustomPlot* plot);
 static QPoint pixelOf(QCustomPlot* plot, double key, double value);
+static QColor colourAt(const QImage& img, QPoint p);
 
 namespace
 {
@@ -1081,6 +1083,211 @@ void show(QCustomPlot* plot, double lastKey)
     plot->replot(QCustomPlot::rpImmediateRefresh);
 }
 } // namespace
+
+namespace {
+//! A red graph of kResampledRows rows, its bins on screen. The busy fade is off: it would dim the
+//! red of a graph whose job is unfinished.
+QCPGraph* shownRamp(QCustomPlot* plot)
+{
+    auto* graph = rampGraph(plot, kResampledRows);
+    graph->setComponentPens({ QPen(Qt::red, 3) });
+    graph->setBusyFadeAlpha(1.0);
+    plot->show();
+    if (!QTest::qWaitForWindowExposed(plot))
+        return nullptr;
+    if (!QTest::qWaitFor([&] { return !graph->pipeline().isBusy(); }, 10'000))
+        return nullptr;
+    show(plot, 2 * kResampledRows);
+    return graph;
+}
+
+using Edit = std::function<void(QCPGraph*)>;
+
+void appendRow(QCPGraph* graph)
+{
+    const double key = double(graph->editedDataSource().size());
+    graph->addData(key, 10.0 * key);
+}
+} // namespace
+
+Q_DECLARE_METATYPE(Edit)
+
+// Whether the last frame drew the graph, in red next to the data point (key, value). An export
+// resamples on the spot, so only the screen tells what is drawn while a job is unfinished. Without
+// a QRhi there is no framebuffer to read: the recording the frame was made from answers alone.
+bool TestMultiGraph::shownInRed(QCPGraph* graph, double key, double value)
+{
+    if (graph->mCore.recordedPolylinePointCount() == 0)
+        return false;
+    QCustomPlot* plot = graph->parentPlot();
+    const QImage frame = plot->grabFramebuffer();
+    if (frame.isNull())
+        return true;
+    const QPoint centre(qRound(plot->xAxis->coordToPixel(key)),
+                        qRound(plot->yAxis->coordToPixel(value)));
+    for (int dy = -3; dy <= 3; ++dy)
+        for (int dx = -3; dx <= 3; ++dx)
+            if (const QPoint at = centre + QPoint(dx, dy);
+                plot->rect().contains(at) && isRed(colourAt(frame, at)))
+                return true;
+    return false;
+}
+
+void TestMultiGraph::theOldBinsAreShownUntilTheJobLands_data()
+{
+    QTest::addColumn<bool>("swap");
+    QTest::addColumn<Edit>("edit");
+    const Edit once = [](QCPGraph* graph) { appendRow(graph); };
+    const Edit thrice = [](QCPGraph* graph)
+    {
+        for (int i = 0; i < 3; ++i)
+            appendRow(graph);
+    };
+    const Edit fed = [](QCPGraph* graph)
+    {
+        const double key = kResampledRows;
+        std::thread([feed = graph->feed(), key] { feed.addData(key, 10.0 * key); }).join();
+        QCoreApplication::processEvents();
+    };
+    const Edit removal = [](QCPGraph* graph) { graph->removeDataBefore(100); };
+    for (const bool swap : { false, true })
+    {
+        const char* mode = swap ? "swap on" : "swap off";
+        QTest::addRow("one append, %s", mode) << swap << once;
+        QTest::addRow("three appends, %s", mode) << swap << thrice;
+        QTest::addRow("a feed, %s", mode) << swap << fed;
+        QTest::addRow("a removal, %s", mode) << swap << removal;
+    }
+}
+
+void TestMultiGraph::theOldBinsAreShownUntilTheJobLands()
+{
+    QFETCH(bool, swap);
+    QFETCH(Edit, edit);
+    constexpr double middle = kResampledRows / 2;
+    const OnePipelineThread oneThread;
+    rampGraph(mPlot, 2); // a graph that can always draw: its layer never keeps an old picture
+    auto* mg = shownRamp(mPlot);
+    QVERIFY(mg);
+    mg->setDeferredDataSwap(swap);
+    QVERIFY(shownInRed(mg, middle, 10.0 * middle));
+
+    PipelineGate gate(mPlot);
+    edit(mg);
+    QVERIFY(mg->pipeline().isBusy());
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(!mg->mL1Cache);
+    QVERIFY2(shownInRed(mg, middle, 10.0 * middle), "the line left the screen");
+
+    gate.open();
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy() && !mg->hasPendingData(), 10'000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(mg->mL1Cache);
+    QVERIFY(shownInRed(mg, middle, 10.0 * middle));
+}
+
+void TestMultiGraph::anExportWhileAJobRunsDrawsTheEditedRows()
+{
+    constexpr double removed = kResampledRows / 4;
+    constexpr double kept = 3 * kResampledRows / 4;
+    const OnePipelineThread oneThread;
+    auto* mg = rampGraph(mPlot, 2 * kResampledRows);
+    mg->setComponentPens({ QPen(Qt::red, 3) });
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    show(mPlot, 2 * kResampledRows);
+    QVERIFY(mg->mL2Result);
+
+    PipelineGate gate(mPlot);
+    mg->removeDataBefore(kResampledRows / 2);
+    QVERIFY(mg->mL2Result);
+    QVERIFY(drawnInRed(mPlot, kept, 10.0 * kept));
+    QVERIFY(!drawnInRed(mPlot, removed, 10.0 * removed));
+    show(mPlot, 2 * kResampledRows);
+    QVERIFY(shownInRed(mg, kept, 10.0 * kept)); // the export took nothing from the screen
+}
+
+// The old bins say which rows they came from, and the rows have moved since.
+void TestMultiGraph::theOldBinsTakeNoColourFromTheEditedRows()
+{
+    const OnePipelineThread oneThread;
+    auto* mg = shownRamp(mPlot);
+    QVERIFY(mg);
+    mg->setColorValues(std::vector<double>(kResampledRows, 1.0));
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(mg->mL2HasOrigin);
+    mg->setComponentSelection(0, QCPDataSelection(QCPDataRange(kResampledRows - 10, kResampledRows)));
+
+    PipelineGate gate(mPlot);
+    mg->removeDataBefore(kResampledRows / 10);
+    mg->setColorValues(std::vector<double>(std::size_t(mg->dataCount()), 1.0));
+    QVERIFY(mg->hasColorValues());
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(mg->mL2Result);
+    QVERIFY(!mg->mL2HasOrigin);
+    QVERIFY(mg->mCore.recordedPolylinePointCount() > 0);
+
+    gate.open();
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(mg->mL2HasOrigin);
+}
+
+void TestMultiGraph::aReplacedSourceTakesItsBinsAway()
+{
+    const OnePipelineThread oneThread;
+    auto* mg = shownRamp(mPlot);
+    QVERIFY(mg);
+    PipelineGate gate(mPlot);
+    appendRow(mg);
+    QVERIFY(mg->mL2Result);
+
+    std::vector<double> keys(kResampledRows);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    mg->setData(std::move(keys), std::vector<double>(kResampledRows, 1.0));
+    QVERIFY(!mg->mL2Result);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(!mg->canProduceContent());
+}
+
+void TestMultiGraph::aFillFollowsTheOldBinsItsLineDraws()
+{
+    const OnePipelineThread oneThread;
+    auto* mg = shownRamp(mPlot);
+    QVERIFY(mg);
+    PipelineGate gate(mPlot);
+    appendRow(mg);
+    QVERIFY(mg->mL2Result);
+    QCOMPARE(mg->drawnDataSource().get(), mg->mL2Result.get());
+    QCOMPARE(mg->drawnDataSourceRaw(/*exporting=*/true), mg->mDataSource.get());
+}
+
+// The old bins cover the old view: another view or scale draws what they hold of it.
+void TestMultiGraph::theOldBinsSurviveAViewChange()
+{
+    constexpr double middle = kResampledRows / 2;
+    const OnePipelineThread oneThread;
+    auto* mg = shownRamp(mPlot);
+    QVERIFY(mg);
+    PipelineGate gate(mPlot);
+    appendRow(mg);
+    for (const QCPRange& keys : { QCPRange(middle / 2, 1.5 * middle),
+                                  QCPRange(-kResampledRows, 3.0 * kResampledRows) })
+    {
+        mPlot->xAxis->setRange(keys);
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        QVERIFY(shownInRed(mg, middle, 10.0 * middle));
+    }
+    mPlot->xAxis->setRange(1000, 2 * kResampledRows);
+    mPlot->yAxis->setRange(1000, 20 * kResampledRows);
+    mPlot->yAxis->setScale(QCPScale::log());
+    mPlot->xAxis->setScale(QCPScale::log());
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(shownInRed(mg, middle, 10.0 * middle));
+    mPlot->xAxis->setScale(QCPScale::symlog(10.0)); // these bins mean nothing in another space
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(!mg->mL2Result);
+}
 
 void TestMultiGraph::aRemovalBelowTheThresholdDropsTheOldBins()
 {

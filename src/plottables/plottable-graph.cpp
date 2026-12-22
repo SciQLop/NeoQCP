@@ -368,7 +368,7 @@ void QCPGraph::setOwnedSource(std::shared_ptr<QCPGrowableMultiDataSource> source
     installSource(std::move(source));
 }
 
-void QCPGraph::installSource(std::shared_ptr<QCPMultiDataSource> source)
+void QCPGraph::installSource(std::shared_ptr<QCPMultiDataSource> source, OldBins oldBins)
 {
     // Dropping the colour scale signals colorScaleChanged: deliver it once this graph is done,
     // so a slot may delete it.
@@ -380,7 +380,7 @@ void QCPGraph::installSource(std::shared_ptr<QCPMultiDataSource> source)
     if (canDefer)
         stagePendingSource(std::move(source));
     else
-        applySourceNow(std::move(source));
+        applySourceNow(std::move(source), oldBins);
 }
 
 std::shared_ptr<QCPGrowableMultiDataSource> QCPGraph::ownedSourceForAppend() const
@@ -433,7 +433,7 @@ bool QCPGraph::editOwnedSource(
     if (mPendingSource)
         stagePendingSource(std::move(edited));
     else
-        installSource(std::move(edited)); // deferred swap on: keep the displayed geometry
+        installSource(std::move(edited), OldBins::KeepUntilTheJobLands);
     return true;
 }
 
@@ -650,7 +650,7 @@ void QCPGraph::setDeferredDataSwap(bool enabled)
         qcpEmit(this, mParentPlot, &QCPGraph::deferredDataSwapChanged, mDeferredDataSwap);
 }
 
-void QCPGraph::applySourceNow(std::shared_ptr<QCPMultiDataSource> source)
+void QCPGraph::applySourceNow(std::shared_ptr<QCPMultiDataSource> source, OldBins oldBins)
 {
     const QPointer<QCPGraph> alive(this);
     mPendingSource.reset();
@@ -665,9 +665,10 @@ void QCPGraph::applySourceNow(std::shared_ptr<QCPMultiDataSource> source)
     mL2HasOrigin = false;
     syncComponentCount(mDataSource.get());
     mL1Cache.reset();
-    mL2Result.reset();
     mL2Dirty = false;
     mNeedsResampling = mDataSource && !drawsInDataSpace() && isAboveResampleThreshold(*mDataSource);
+    if (oldBins == OldBins::Drop || !mNeedsResampling)
+        mL2Result.reset();
     if (drawsInDataSpace() || !mDataSource)
     {
         // B2: the displayed source is drawn directly; no job is started or consulted.
@@ -822,11 +823,11 @@ QCPMultiDataSourceOps<const QCPMultiDataSource> QCPGraph::editedDataSource() con
         });
 }
 
-const QCPMultiDataSource* QCPGraph::drawnDataSourceRaw() const
+const QCPMultiDataSource* QCPGraph::drawnDataSourceRaw(bool exporting) const
 {
-    if (drawsInDataSpace() || !mNeedsResampling || !mL1Cache)
+    if (drawsInDataSpace() || !mNeedsResampling || (exporting && !mL1Cache))
         return mDataSource.get();
-    if (mL2Dirty)
+    if (mL1Cache && mL2Dirty)
     {
         rebuildL2(ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw()));
         mL2Dirty = false;
@@ -851,12 +852,10 @@ void QCPGraph::dataChanged()
     mL1Cache.reset();
     mL2Dirty = false;
     // The old bins stay on screen until a job replaces them. With no job to come, the raw rows are
-    // what is drawn.
+    // what is drawn. The rows the old bins came from may have moved: they give no colour any more.
+    mL2HasOrigin = false;
     if (!mPipeline.hasTransform())
-    {
         mL2Result.reset();
-        mL2HasOrigin = false;
-    }
 
     const QPointer<QCPGraph> alive(this);
     if (mPipeline.hasTransform())
@@ -2020,10 +2019,8 @@ void QCPGraph::draw(QCPDrawContext& context) const
         return;
 
     // An export cannot wait for the scheduler: it resamples what it draws, now.
-    if (!mL1Cache && mNeedsResampling)
+    if (!mL1Cache && mNeedsResampling && context.exporting())
     {
-        if (!context.exporting())
-            return;
         // A pipeline that cannot run leaves the export on the raw data below.
         if (mPipeline.runSynchronously(ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw())))
         {
@@ -2041,13 +2038,14 @@ void QCPGraph::draw(QCPDrawContext& context) const
         mL2Dirty = false;
     }
 
-    // Data source priority: L2 (viewport-optimized) > raw. A recording is only made from what is
-    // there: with no L1 yet and resampling needed, the frame it would record does not exist.
+    // Data source priority: L2 (viewport-optimized) > raw. An L2 without its L1 holds the rows from
+    // before an edit: the screen keeps it until the job lands, an export draws the edited rows. With
+    // neither, the frame a screen would record does not exist yet.
+    const bool oldBins = mNeedsResampling && !mL1Cache;
     QCPMultiDataSource* ds = nullptr;
-    if (mL2Result)
+    if (mL2Result && !(oldBins && context.exporting()))
         ds = mL2Result.get();
-    else if (!mNeedsResampling || mL1Cache || context.exporting()
-             || keyAxisRaw()->scale().isLog())
+    else if (!oldBins || context.exporting())
         ds = mDataSource.get();
     else
         return;
@@ -2097,7 +2095,7 @@ void QCPGraph::draw(QCPDrawContext& context) const
     // polygons or strokes. They record before the lines so both replays keep fills under bars
     // under lines.
     recordFills(context, *ds, begin, end);
-    recordErrorBars(context, *ds, mL2Result == nullptr, begin, end);
+    recordErrorBars(context, *ds, ds == mDataSource.get(), begin, end);
 
     // In data space the impulse baseline is a value: zero, or on a log value axis the range bound
     // nearer zero, as 2.x closed it.

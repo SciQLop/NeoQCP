@@ -228,8 +228,8 @@ void QCPFillBetween::draw(QCPDrawContext& context) const
     // What the lines themselves draw from, and only the window the view reads: one row outside
     // each side is where the band reaches the edge. A pan inside a binned range then costs the
     // window, not the whole data set.
-    const QCPMultiDataSource* firstSource = first->drawnDataSourceRaw();
-    const QCPMultiDataSource* secondSource = second->drawnDataSourceRaw();
+    const QCPMultiDataSource* firstSource = first->drawnDataSourceRaw(context.exporting());
+    const QCPMultiDataSource* secondSource = second->drawnDataSourceRaw(context.exporting());
     if (!firstSource || !secondSource)
         return;
     const std::optional<Interval> shared = sharedKeys(*firstSource, *secondSource);
