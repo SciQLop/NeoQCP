@@ -6,6 +6,7 @@
 #include <QMutex>
 #include <QWaitCondition>
 #include <QRunnable>
+#include <atomic>
 #include <functional>
 #include <deque>
 
@@ -30,10 +31,16 @@ public:
 
     void submit(Priority priority, std::function<void()> work);
 
+    //! A number no other scheduler of this process gets. A new scheduler may take a dead one's
+    //! address, never its number.
+    [[nodiscard]] quint64 serial() const { return mSerial; }
+
 private:
     void scheduleNext();
     void scheduleNextLocked();
 
+    static inline std::atomic<quint64> sLastSerial { 0 };
+    const quint64 mSerial = ++sLastSerial;
     QThreadPool* mPool;
     QMutex mMutex;
     QWaitCondition mIdle;

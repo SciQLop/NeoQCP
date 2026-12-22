@@ -112,6 +112,8 @@ protected:
 
     QCPPipelineScheduler* mScheduler;
     TransformKind mKind = TransformKind::ViewportIndependent;
+    //! Of the scheduler last given: it tells a dead one from a new one at the same address.
+    quint64 mSchedulerSerial = 0;
     std::atomic<uint64_t> mGeneration{0};
     uint64_t mDisplayedGeneration = 0;
 
@@ -137,8 +139,8 @@ protected:
     void submit(QCPPipelineScheduler::Priority priority, Job job);
     //! Hands the job to the scheduler, or runs it here when there is none.
     void launch(QCPPipelineScheduler* scheduler, QCPPipelineScheduler::Priority priority, Job job);
-    //! The scheduler died with the job still in its queue: the newest request starts again.
-    void restartDroppedJob();
+    //! A scheduler died with the job still in its queue: the newest request starts again.
+    void restartDroppedJob(quint64 schedulerSerial);
     [[nodiscard]] bool claimDisplayedGeneration(uint64_t generation);
     //! The new busy state if it differs from the last one emitted; call without the lock held.
     [[nodiscard]] std::optional<bool> claimBusyEdge();

@@ -26,8 +26,9 @@ ViewportParams ViewportParams::fromAxes(const QCPAxis* keyAxis, const QCPAxis* v
 class QCPAsyncPipelineBase::DropNotice
 {
 public:
-    DropNotice(QCPAsyncPipelineBase* pipeline, std::shared_ptr<DestroyGuard> guard)
-        : mPipeline(pipeline), mGuard(std::move(guard)) {}
+    DropNotice(QCPAsyncPipelineBase* pipeline, std::shared_ptr<DestroyGuard> guard,
+               quint64 schedulerSerial)
+        : mPipeline(pipeline), mGuard(std::move(guard)), mSchedulerSerial(schedulerSerial) {}
     Q_DISABLE_COPY_MOVE(DropNotice)
 
     ~DropNotice()
@@ -36,7 +37,8 @@ public:
             return;
         QMutexLocker lock(&mGuard->mutex); // as a job does to deliver, see makeJob()
         if (!mGuard->destroyed)
-            QMetaObject::invokeMethod(mPipeline, [pipeline = mPipeline] { pipeline->restartDroppedJob(); },
+            QMetaObject::invokeMethod(mPipeline, [pipeline = mPipeline, serial = mSchedulerSerial]
+                                      { pipeline->restartDroppedJob(serial); },
                                       Qt::QueuedConnection);
     }
 
@@ -45,6 +47,7 @@ public:
 private:
     QCPAsyncPipelineBase* mPipeline;
     std::shared_ptr<DestroyGuard> mGuard;
+    quint64 mSchedulerSerial; // of the scheduler the job was submitted to
     bool mStarted = false;
 };
 
@@ -52,6 +55,7 @@ QCPAsyncPipelineBase::QCPAsyncPipelineBase(QCPPipelineScheduler* scheduler,
                                              QObject* parent)
     : QObject(parent)
     , mScheduler(scheduler)
+    , mSchedulerSerial(scheduler ? scheduler->serial() : 0)
     , mDeferJobs(scheduler == nullptr)
     , mDestroyGuard(std::make_shared<DestroyGuard>())
 {
@@ -99,6 +103,7 @@ void QCPAsyncPipelineBase::setScheduler(QCPPipelineScheduler* scheduler)
         QMutexLocker lock(&mMutex);
         if (mRetired)
             return;
+        mSchedulerSerial = scheduler ? scheduler->serial() : 0;
         if (mScheduler == scheduler && !mDeferJobs)
             return;
         mScheduler = scheduler;
@@ -144,19 +149,26 @@ void QCPAsyncPipelineBase::launch(QCPPipelineScheduler* scheduler,
         job.run();
         return;
     }
-    scheduler->submit(priority, [notice = std::make_shared<DropNotice>(this, mDestroyGuard),
+    scheduler->submit(priority, [notice = std::make_shared<DropNotice>(this, mDestroyGuard, scheduler->serial()),
                                  run = std::move(job.run)] {
         notice->jobStarts();
         run();
     });
 }
 
-void QCPAsyncPipelineBase::restartDroppedJob()
+void QCPAsyncPipelineBase::restartDroppedJob(quint64 schedulerSerial)
 {
     QMutexLocker lock(&mMutex);
     mReadSource = nullptr;
     if (mRetired)
         return;
+    // Only a dying scheduler drops a job that has not started. Still bound to it: the request
+    // waits for the next setScheduler().
+    if (schedulerSerial == mSchedulerSerial)
+    {
+        mScheduler = nullptr;
+        mDeferJobs = true;
+    }
     // The dropped job took the cache with it, and the newest request covers the ones waiting.
     mPending = {};
     mPendingViewport = false;

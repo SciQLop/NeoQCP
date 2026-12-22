@@ -1247,6 +1247,24 @@ std::shared_ptr<QCPDataSource> onePoint()
         std::vector<double>{1}, std::vector<double>{1});
 }
 
+//! Destroys the scheduler \a owner holds while the pipeline's job still waits in its queue.
+void dieWithAQueuedJob(auto& owner, QThreadPool& pool, GenericPipeline& pipeline)
+{
+    QSemaphore gate;
+    owner->submit(QCPPipelineScheduler::Heavy, [&gate] { gate.acquire(); });
+    pipeline.setScheduler(&*owner);
+    pipeline.setTransform(TransformKind::ViewportIndependent,
+        [](const QCPDataSource&, const ViewportParams&, std::any&) { return onePoint(); });
+    pipeline.setSource(onePoint()); // queued behind the blocker, the pool has one thread
+    std::thread releaser([&gate] {
+        QThread::msleep(50);
+        gate.release();
+    });
+    owner.reset();
+    releaser.join();
+    pool.waitForDone();
+}
+
 //! A pipeline whose jobs each wait for one land(); a synchronous run on this thread does not wait.
 class HeldJobs
 {
@@ -1359,6 +1377,38 @@ void TestPipeline::aJobThatThrowsIsNotRestarted()
     QTRY_COMPARE_WITH_TIMEOUT(runs.load(), 1, 5000);
     QTest::qWait(50);
     QCOMPARE(runs.load(), 1);
+}
+
+void TestPipeline::aJobDroppedByItsDeadSchedulerWaitsForTheNext()
+{
+    // A scheduler the caller owns can die while a pipeline bound to it has a job in its queue.
+    QThreadPool pool;
+    pool.setMaxThreadCount(1);
+    auto scheduler = std::make_unique<QCPPipelineScheduler>(&pool);
+    GenericPipeline pipeline(nullptr);
+    dieWithAQueuedJob(scheduler, pool, pipeline);
+
+    QCoreApplication::processEvents();
+    QVERIFY(pipeline.waitsForScheduler());
+
+    scheduler = std::make_unique<QCPPipelineScheduler>(&pool);
+    pipeline.setScheduler(scheduler.get());
+    QTRY_VERIFY_WITH_TIMEOUT(pipeline.result() != nullptr, 3000);
+    QVERIFY(!pipeline.isBusy());
+}
+
+void TestPipeline::aNewSchedulerAtADeadOnesAddressGetsTheDroppedJob()
+{
+    QThreadPool pool;
+    pool.setMaxThreadCount(1);
+    std::optional<QCPPipelineScheduler> scheduler(std::in_place, &pool);
+    GenericPipeline pipeline(nullptr);
+    dieWithAQueuedJob(scheduler, pool, pipeline);
+
+    scheduler.emplace(&pool); // before the event loop has turned
+    pipeline.setScheduler(&*scheduler);
+    QTRY_VERIFY_WITH_TIMEOUT(pipeline.result() != nullptr, 3000);
+    QVERIFY(!pipeline.isBusy());
 }
 
 void TestPipeline::isReadingFollowsTheJobs()

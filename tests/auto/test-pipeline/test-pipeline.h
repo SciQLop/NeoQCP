@@ -71,6 +71,8 @@ private slots:
     void aTakenGraphResamplesAfterItsOldPlotDroppedTheJob_data();
     void aTakenGraphResamplesAfterItsOldPlotDroppedTheJob();
     void aJobThatThrowsIsNotRestarted();
+    void aJobDroppedByItsDeadSchedulerWaitsForTheNext();
+    void aNewSchedulerAtADeadOnesAddressGetsTheDroppedJob();
     void isReadingFollowsTheJobs();
     void isReadingOutlivesTheInterestInTheResult_data();
     void isReadingOutlivesTheInterestInTheResult();
