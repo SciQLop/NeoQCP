@@ -1216,7 +1216,8 @@ void TestMultiGraph::theOldBinsTakeNoColourFromTheEditedRows()
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(mg->mL2HasOrigin);
-    mg->setComponentSelection(0, QCPDataSelection(QCPDataRange(kResampledRows - 10, kResampledRows)));
+    mg->setSelectable(QCP::stDataRange);
+    mg->setComponentSelection(0, QCPDataSelection(QCPDataRange(kResampledRows / 2, kResampledRows)));
 
     PipelineGate gate(mPlot);
     mg->removeDataBefore(kResampledRows / 10);
@@ -1250,16 +1251,123 @@ void TestMultiGraph::aReplacedSourceTakesItsBinsAway()
     QVERIFY(!mg->canProduceContent());
 }
 
-void TestMultiGraph::aFillFollowsTheOldBinsItsLineDraws()
+void TestMultiGraph::aFillFollowsItsLinesOnScreenAndInAnExport_data()
 {
+    QTest::addColumn<bool>("exportFirst");
+    QTest::newRow("a frame, then an export") << false;
+    QTest::newRow("an export, then a frame") << true;
+}
+
+// The band records what its lines draw: the old bins on screen, the edited rows in an export.
+void TestMultiGraph::aFillFollowsItsLinesOnScreenAndInAnExport()
+{
+    QFETCH(bool, exportFirst);
+    constexpr int rows = 2 * kResampledRows; // half of them still needs a summary
+    constexpr double removed = rows / 4;
+    constexpr double kept = 3 * rows / 4;
     const OnePipelineThread oneThread;
+    auto* upper = rampGraph(mPlot, rows);
+    auto* lower = rampGraph(mPlot, rows);
+    for (QCPGraph* line : { upper, lower })
+    {
+        line->setComponentPens({ QPen(Qt::blue, 1) });
+        line->setBusyFadeAlpha(1.0);
+    }
+    std::vector<double> keys(rows);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    lower->setData(std::move(keys), std::vector<double>(rows, 0.0));
+    const QCPHandle<QCPFillBetween> band = mPlot->axisRect()->fillBetween(
+        QCPHandle<QCPGraph>(upper), QCPHandle<QCPGraph>(lower), { .brush = QBrush(Qt::red) });
+    QVERIFY(band);
+    mPlot->show();
+    QVERIFY(QTest::qWaitForWindowExposed(mPlot));
+    QTRY_VERIFY_WITH_TIMEOUT(!upper->pipeline().isBusy() && !lower->pipeline().isBusy(), 10'000);
+    show(mPlot, rows);
+
+    const auto bandStart = [&]
+    {
+        for (const qcp::QCPDrawCommand& command : band->mCore.recordedList().commands)
+            if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
+                return fill->upper->front().x();
+        return std::numeric_limits<double>::infinity();
+    };
+    const auto onScreen = [&](double key)
+    {
+        const QImage frame = mPlot->grabFramebuffer();
+        return frame.isNull() ? bandStart() <= key : isRed(colourAt(frame, pixelOf(mPlot, key, 5.0 * key)));
+    };
+    QVERIFY(onScreen(removed));
+    QVERIFY(onScreen(kept));
+
+    PipelineGate gate(mPlot);
+    upper->removeDataBefore(rows / 2);
+    if (!exportFirst)
+    {
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        QVERIFY(onScreen(removed));
+    }
+    QVERIFY(!upper->mL1Cache);
+
+    QCOMPARE(mPlot->size(), QSize(400, 300)); // renderOf() exports at the widget's size
+    const QImage exported = renderOf(mPlot);
+    QVERIFY2(!isRed(colourAt(exported, pixelOf(mPlot, removed, 5.0 * removed))),
+             "the export filled rows that are gone");
+    QVERIFY(isRed(colourAt(exported, pixelOf(mPlot, kept, 5.0 * kept))));
+
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY2(onScreen(removed), "the export left its band on the screen");
+    QVERIFY(onScreen(kept));
+}
+
+void TestMultiGraph::rowsAtOneKeyAreDrawnRaw_data()
+{
+    QTest::addColumn<bool>("swap");
+    QTest::addColumn<bool>("removal");
+    QTest::newRow("removal, swap off") << false << true;
+    QTest::newRow("removal, swap on") << true << true;
+    QTest::newRow("setData, swap off") << false << false;
+    QTest::newRow("setData, swap on") << true << false;
+}
+
+// Rows that all share one key span no range to bin: no summary will ever replace the old bins.
+void TestMultiGraph::rowsAtOneKeyAreDrawnRaw()
+{
+    QFETCH(bool, swap);
+    QFETCH(bool, removal);
+    constexpr double old = kResampledRows / 2;
+    constexpr double wall = kResampledRows;
+    std::vector<double> wallKeys(kResampledRows, wall);
+    std::vector<double> wallValues(kResampledRows);
+    for (int i = 0; i < kResampledRows; ++i)
+        wallValues[std::size_t(i)] = 20.0 * i;
+
     auto* mg = shownRamp(mPlot);
     QVERIFY(mg);
-    PipelineGate gate(mPlot);
-    appendRow(mg);
-    QVERIFY(mg->mL2Result);
-    QCOMPARE(mg->drawnDataSource().get(), mg->mL2Result.get());
-    QCOMPARE(mg->drawnDataSourceRaw(/*exporting=*/true), mg->mDataSource.get());
+    if (removal)
+    {
+        mg->addData(QVector<double>(wallKeys.begin(), wallKeys.end()),
+                    QVector<double>(wallValues.begin(), wallValues.end()), true);
+        QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+    mg->setDeferredDataSwap(swap);
+    if (removal)
+        mg->removeDataBefore(wall);
+    else
+        mg->setData(std::move(wallKeys), std::move(wallValues));
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy() && !mg->hasPendingData(), 10'000);
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+
+    QCOMPARE(mg->dataCount(), kResampledRows);
+    QVERIFY(!mg->mL2Result);
+    QVERIFY(shownInRed(mg, wall, 5.0 * wall));
+    if (!mPlot->grabFramebuffer().isNull())
+        QVERIFY(!shownInRed(mg, old, 10.0 * old));
+
+    mg->addData(2.0 * wall, 0.0); // a second key: a range to bin again
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy() && !mg->hasPendingData(), 10'000);
+    QVERIFY(mg->mL1Cache);
 }
 
 // The old bins cover the old view: another view or scale draws what they hold of it.

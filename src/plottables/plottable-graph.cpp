@@ -894,6 +894,13 @@ void QCPGraph::onL1Ready(uint64_t generation)
     if (generation < mAcceptedGeneration)
         return; // result of a source that was superseded before this job finished
     qcp::extractL1Cache<qcp::algo::GraphResamplerCache>(mPipeline.cache(), mL1Cache, mL2Dirty);
+    // Rows that all share one key span no range to bin. No later job will do better: the raw rows
+    // are what there is to draw.
+    if (!mL1Cache && generation == mPipeline.currentGeneration())
+    {
+        mNeedsResampling = false;
+        mL2Result.reset();
+    }
     linesChanged();
 }
 

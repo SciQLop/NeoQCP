@@ -47,7 +47,10 @@ private slots:
     void anExportWhileAJobRunsDrawsTheEditedRows();
     void theOldBinsTakeNoColourFromTheEditedRows();
     void aReplacedSourceTakesItsBinsAway();
-    void aFillFollowsTheOldBinsItsLineDraws();
+    void aFillFollowsItsLinesOnScreenAndInAnExport_data();
+    void aFillFollowsItsLinesOnScreenAndInAnExport();
+    void rowsAtOneKeyAreDrawnRaw_data();
+    void rowsAtOneKeyAreDrawnRaw();
     void theOldBinsSurviveAViewChange();
     void aRemovalBelowTheThresholdDropsTheOldBins();
     void aRemovalOutsideAPlotDropsTheOldBins();

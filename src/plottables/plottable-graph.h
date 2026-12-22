@@ -82,8 +82,8 @@ public:
     void setDataSource(std::unique_ptr<QCPMultiDataSource> source);
     virtual void setDataSource(std::shared_ptr<QCPMultiDataSource> source);
     [[nodiscard]] QCPMultiDataSourceOps<QCPMultiDataSource> dataSource() const;
-    //! The rows this line records from in the frame being drawn: its L2 bins when they are
-    //! fresh for it, its own data otherwise. A fill between lines reads what they draw.
+    //! The rows this line draws on screen: its L2 bins when it has some, its own data otherwise.
+    //! After an edit those are the bins from before it, until the new ones are ready.
     [[nodiscard]] QCPMultiDataSourceOps<const QCPMultiDataSource> drawnDataSource() const;
     //! The source an edit applies to: the staged one while a deferred swap waits, else the displayed one.
     [[nodiscard]] QCPMultiDataSourceOps<const QCPMultiDataSource> editedDataSource() const;

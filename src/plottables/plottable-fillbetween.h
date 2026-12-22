@@ -67,6 +67,8 @@ protected:
 
     //! The recording reads both lines' data and axes: a change to either makes it stale.
     [[nodiscard]] quint64 dependencyRevision() const override;
+    //! It reads what its lines draw, and theirs differ too (see QCPGraph::resolvesForTheExport).
+    [[nodiscard]] bool resolvesForTheExport() const override { return true; }
     //! The lines belong to the plot it is leaving.
     void didLeavePlot() override { setLines({ }, mFirstComponent, { }, mSecondComponent); }
 
