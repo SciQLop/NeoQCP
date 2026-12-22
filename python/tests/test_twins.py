@@ -1,14 +1,18 @@
-"""Mouse smoke tests for the interactive twins: every handler the twins override runs at least once."""
+"""Smoke tests for the interactive twins: every handler the twins override runs at least once, and the
+streaming twin's worker fills its graph and ends."""
 
 import contextlib
 import sys
+import threading
 
 import pytest
+import shiboken6
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 
 import brick_breaker
 import lollipop
+import streaming
 
 
 @contextlib.contextmanager
@@ -65,3 +69,13 @@ def test_clicking_the_lollipop_selects_the_disc_under_the_cursor_without_an_unra
     plottable = plot.plottable(0)
     assert plottable.selection().contains(2)
 
+
+
+def test_the_streaming_worker_fills_the_graph_and_ends_with_the_plot(qapp, qtbot):
+    plot, graph = streaming.make()
+    worker = threading.Thread(target=streaming.stream, args=(graph.feed(),), daemon=True)
+    worker.start()
+    qtbot.waitUntil(lambda: graph.dataCount() > 0)
+    shiboken6.delete(plot)
+    worker.join(timeout=10)
+    assert not worker.is_alive()

@@ -1,5 +1,7 @@
 #include "snippets.h"
 
+#include <QThread>
+
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -365,6 +367,29 @@ DOC_CODE(graphs_add_data)
         // One row, one value per component.
         .addData(4.0, std::span<const double>(row, 2));
     // [/graphs_add_data]
+}
+
+DOC_CODE(graphs_feed)
+{
+    // [graphs_feed]
+    auto graph = customPlot->add<QCPGraph>();
+    const QCPGraphFeed feed = graph->feed();   // on the GUI thread
+
+    std::unique_ptr<QThread> worker(QThread::create(
+        [feed]   // the worker has its own copy
+        {
+            QVector<double> keys(100), values(100);
+            for (int i = 0; i < 100; ++i)
+            {
+                keys[i] = i * 0.01;
+                values[i] = std::sin(keys[i]);
+            }
+            feed.addData(keys, values);   // queued: it runs later, on the GUI thread
+        }));
+    worker->start();
+    worker->wait();
+    // The rows reach the graph at the next turns of the event loop.
+    // [/graphs_feed]
 }
 
 DOC_CODE(graphs_range_set_data)

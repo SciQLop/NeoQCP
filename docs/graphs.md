@@ -486,12 +486,69 @@ Turn it off for keys that are not regularly spaced, such as random sample times.
 When there are more than about two points per pixel, the graph reduces the line to a min and a max per pixel.
 A run of NaN then breaks the line when it is wider than a pixel. A narrower one is skipped: data with every other sample NaN still draws a line when zoomed out.
 
+## Feed data from another thread
+
+Only the GUI thread may touch a plot. A worker thread sends its data through a *feed*.
+
+1. On the GUI thread, call `graph->feed()`. It returns a `QCPGraphFeed`.
+2. Give the worker a copy. A feed is a small value, and it may be used from any thread.
+3. The worker calls `setData()`, `addData()`, `removeDataBefore()`, `removeDataAfter()` or `removeData()` on the feed.
+
+```{literalinclude} snippets/graphs.cpp
+:start-after: // [graphs_feed]
+:end-before: // [/graphs_feed]
+:language: cpp
+:dedent:
+```
+
+### What a feed call does
+
+- A call does not change the graph. It is queued, and runs later on the GUI thread. Even a call made on the GUI thread waits for the event loop.
+- Calls run in the order they were made.
+- `setData()` and `addData()` take their data with them before they return. A `std::vector` you `std::move` into `setData()` is not copied.
+- `viewData()` and `viewRowMajorData()` do not copy. The buffer must stay still from the call on, until its keeper is let go. To show new values, view another buffer.
+- A queued call follows the rules of the graph's own call. A graph that views a buffer, for example, takes no `addData()`.
+- The worker gets no answer. Data the graph refuses is reported on the GUI thread, later.
+
+### When the plot goes away
+
+`feed.connected()` is false once the graph is removed or deleted, also when its whole plot is.
+Sending to such a graph does nothing.
+Another thread may remove the graph right after `connected()` answered true. That is safe.
+
+So a worker can run `while (feed.connected())`.
+Destroy the plot, or remove the graph, *before* you wait for the worker. Closing a window usually only hides the plot, and then such a loop goes on.
+
+### Send batches, and pause
+
+The queue has no limit.
+
+- Send rows in batches. Each call has a fixed cost. 1000 queued one-row appends to a graph of 1 000 000 rows take about 42 ms in all: the rows are copied once per resampling job, not once per append.
+- Pause between batches. A worker that sends without a pause outruns the plot, and memory then grows without end.
+- The GUI thread works through a long queue in turns of about 10 ms, so the window stays usable. A long burst may repaint more than once.
+
+### A complete program
+
+This worker sends 100 rows every 20 ms and keeps the last 10 seconds.
+The graph does not move its axes by itself: the program fits the key axis each time new data is in.
+
+```{literalinclude} ../examples/user-code/streaming/main.cpp
+:language: cpp
+```
+
+`QCPHistogram2D::feed()` works the same way, with `setData()`, `viewData()` and `setDataSource()`.
+`QCPGraphFeed` has `setDataSource()` too.
+
+A feed is the only part of a plot you may use from another thread.
+Make every other call from the GUI thread. Most of them do not check it.
+
 ## Which data call should I use?
 
 | You have | Use |
 |---|---|
 | A few thousand points, built point by point | `setData()` with two `QVector<double>`, then `addData()` |
 | A rolling window | `addData()` and `removeDataBefore()` |
+| Data that arrives on a worker thread | `graph->feed()`, see above |
 | A large array you already hold, or data in `float` or integer types | `setData()` with moved containers |
 | Data you refresh without a copy | fill a second buffer and call `viewData()` on it |
 | The same points on two graphs | one source, `setDataSource()` on both |

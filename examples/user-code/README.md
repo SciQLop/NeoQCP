@@ -36,6 +36,12 @@ tests. `callout`, `peak-fit`, `lollipop`, `brick-breaker` and `asteroids` subcla
 override `draw()`: their twins wait for Python overrides of C++ virtuals (step 4), and their Python folders stay
 sketches that do not run. `docs/python.md` shows two of the twins.
 
+## Streaming
+
+`streaming/` is not a milestone-6 target. A worker thread sends 100 rows of a noisy sine to a graph every 20 ms through
+`graph->feed()`, and keeps the last 10 seconds. Closing the window destroys the plot, which ends the worker. It has a
+Python twin, `streaming/streaming.py`. The data depends on time, so no picture is compared and there is no `--png`.
+
 ## Line counts against matplotlib
 
 Code lines: blank and comment-only lines left out, `#include` / `import` lines and the C++ `main` frame kept. The

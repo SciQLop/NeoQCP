@@ -112,6 +112,16 @@ A one-shot version disconnects itself in the lambda. For `QCPColorMap2`, `pipeli
 
 Exports do not wait. When `savePng()` or `toPixmap()` meets a plottable whose worker result is missing, it computes it synchronously, so the picture is complete. Staged data that is not swapped in yet is not exported.
 
+### Data from a worker thread
+
+`graph->feed()` and `histogram->feed()` let a worker thread send data ({doc}`graphs`). Each call is queued and runs on
+the GUI thread.
+
+- Send rows in batches: each call has a fixed cost. 1000 queued one-row appends to a graph of 1 000 000 rows take about
+  42 ms in all, because the rows are copied once per resampling job and not once per append.
+- The queue has no limit. Pause between batches, or memory grows without end.
+- The GUI thread runs a long queue in turns of about 10 ms, with other events in between.
+
 ## Large line data
 
 <a href="api/classQCPGraph.html">QCPGraph</a> never draws more than a few points per pixel column. It works in two levels.

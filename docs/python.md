@@ -99,11 +99,40 @@ A graph shows your array, not a copy: change values in place and the next replot
 once, when the graph was made. Break them in place (unsorted, or a `nan`) and what is drawn is undefined, but the
 program does not crash. Pass a new array to `setData` instead.
 
+None of this holds for an array you handed to a feed: never write to it again. See
+[Data from a worker thread](#data-from-a-worker-thread).
+
 ### Appending
 
 A graph built from a numpy array shows your array, so it cannot grow. Its first `addData` or `removeData` copies the
 rows into the graph's own storage, and the edit applies to the copy. Your array is not changed, and later edits do not
 copy again.
+
+`addData(keys, values)` appends a block: numpy arrays or lists, with one column of values per component.
+`addData(key, value)` appends one row. A block follows the rules of `setData`: booleans raise `TypeError`, and keys and
+values of different lengths raise `ValueError`. A number too large for a double raises `OverflowError`.
+
+## Data from a worker thread
+
+Only the GUI thread may touch a plot. Call `graph.feed()` on the GUI thread, and give the feed to your worker.
+The worker calls `setData`, `addData`, `removeDataBefore`, `removeDataAfter` or `removeData` on it.
+`histogram.feed()` works the same way for `QCPHistogram2D`, with `setData`.
+{doc}`graphs` explains what a feed call does.
+
+This program is a complete worker:
+
+```{literalinclude} ../examples/user-code/streaming/streaming.py
+:language: python
+```
+
+- **Never write to an array again once you handed it to a feed.** The feed may read it in place, while your worker goes
+  on. Writing to it is a data race. Send a new array, or a copy.
+- A wrong type raises `TypeError` in the worker, and keys and values of different lengths raise `ValueError` there.
+  Data the graph refuses, a non-finite key in `addData` for example, is reported on the GUI thread, later.
+- Send rows in batches, and pause between them. The queue has no limit, and a worker that sends without a pause outruns
+  the plot. In Python this happens sooner: the plot frees the arrays `setData` viewed, and each one waits for the GIL
+  while a busy thread holds it.
+- Delete the plot before you wait for a worker that runs `while feed.connected()`.
 
 ## Colour maps
 
@@ -290,7 +319,8 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
 - Calls from a thread other than the GUI thread are refused as misuse for `replot`, the shortcuts, `QCPGraph`'s
   `setData` and `addData`, `QCPColorMap2.setData` and `rect.colorMap()`. The classic `QCPColorMap`'s
   `data().setCell` is not guarded.
-  Use a Qt signal to hand the work to the GUI thread.
+  To send data from a thread, use `graph.feed()` or `histogram.feed()`. For everything else, use a Qt signal to hand
+  the work to the GUI thread.
   Every other NeoQCP call must come from the GUI thread too, as with any Qt widget; nothing checks it.
 - A part that was removed, or whose plot was deleted, raises `RuntimeError` when you use it. Hold the plot, not only
   its parts, when you need them later.

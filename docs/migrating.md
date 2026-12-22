@@ -290,6 +290,12 @@ Behaviour that changed:
 - **Data changes.** `dataChanged()` is no longer public on `QCPGraph`, `QCPWaterfallGraph`, `QCPColorMap2` and `QCPHistogram2D`. A viewed buffer stays still while it is shown: fill a second buffer and call `viewData()` on it. The new `dataCommitted()` signal announces new data reaching the model; `afterReplot()` says when the screen has drawn it.
 - **New virtual.** `QCPPlottable::assignSelection(const QCPDataSelection&)` is a new protected virtual, called when the selection is set. A plottable of your own that has a method of that name must rename it.
 
+## Data from a worker thread
+
+Only the GUI thread may touch a plot. `setData()` and `addData()` on a graph refuse a call from another thread.
+A worker sends its data through `graph->feed()` or `histogram->feed()` instead: each call is queued and runs on the
+GUI thread. {doc}`graphs` explains it.
+
 ## Non-owning data takes a keeper
 
 Data sources that view buffers no longer take an optional `std::shared_ptr<const void>` as a guard.

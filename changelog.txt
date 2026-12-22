@@ -1181,6 +1181,15 @@ Colour bar gap.
         margin grows by the gap. setColorScaleGap(0_px) restores the 2.x flush look. A QCPColorScale
         placed in the layout yourself is not moved.
 
+Data from worker threads.
+  - QCPGraph::feed() and QCPHistogram2D::feed() return a QCPGraphFeed or a QCPHistogram2DFeed, taken on
+        the GUI thread and usable from any thread. Its data calls are queued and run on the GUI thread, in
+        order. After the plottable is removed or deleted, connected() is false and calls do nothing.
+        The queue has no limit: send batches. examples/user-code/streaming shows a worker.
+  - Python: the feeds are bound. An array handed to a feed may be read in place: do not write to it again.
+  - Python: graph.addData takes numpy blocks, as the feed does. Keys and values of different lengths
+        raise ValueError (it was a MisuseWarning), and booleans raise TypeError.
+
 #### NeoQCP, unreleased ####
 
 Behaviour changes (slots that delete their sender are now safe):

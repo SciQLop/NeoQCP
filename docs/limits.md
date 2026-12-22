@@ -10,6 +10,15 @@ They are grouped by the guide page they belong to.
 - **A viewed buffer stays still while it is shown: worker threads read it at any time.**
   The keeper holds the memory, but not its layout. To show new values without a copy, fill another buffer and view it. You learn when the plot let go of the old owner as your `std::weak_ptr` to it expires, or through a custom deleter.
 
+## Worker threads
+
+See {doc}`graphs`.
+
+- **The queue of a feed has no limit.**
+  A worker that sends without a pause outruns the plot, and memory grows without end. Send batches, and pause between them.
+- **A feed is the only part of a plot that another thread may use.**
+  Make every other call from the GUI thread. Most of them do not check it.
+
 ## Line and scatter graphs
 
 See {doc}`graphs`.
