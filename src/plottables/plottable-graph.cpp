@@ -2228,14 +2228,18 @@ std::vector<SelectionRun> selectionRuns(const std::vector<char>& selected)
 } // namespace
 
 std::vector<char> QCPGraph::selectedVertices(int column, const QCPMultiDataSource& ds,
+                                                  const std::vector<QPointF>& line,
                                                   const std::vector<qsizetype>& rows) const
 {
-    std::vector<char> selected(rows.size(), 0);
+    const bool byRow = &ds == mDataSource.get();
+    std::vector<char> selected(line.size(), 0);
     char previous = 0;
-    for (std::size_t i = 0; i < rows.size(); ++i)
+    for (std::size_t i = 0; i < line.size(); ++i)
     {
-        if (rows[i] >= 0)
+        if (byRow && rows[i] >= 0)
             previous = rowIsSelected(column, ds, rows[i]) ? 1 : 0;
+        else if (!byRow && std::isfinite(line[i].x()))
+            previous = keyIsSelected(column, line[i].x()) ? 1 : 0;
         selected[i] = previous;
     }
     return selected;
@@ -2273,7 +2277,7 @@ void QCPGraph::recordComponent(QCPDrawContext& context, int column, std::vector<
         return;
     }
 
-    const std::vector<char> selected = selectedVertices(column, ds, rows);
+    const std::vector<char> selected = selectedVertices(column, ds, line, rows);
     for (const SelectionRun& run : selectionRuns(selected))
     {
         const auto first = std::ptrdiff_t(run.first);
@@ -2468,8 +2472,26 @@ std::vector<qcp::fill::StripPoint> QCPGraph::shapeFillRows(
                                       keyScale);
 }
 
+namespace
+{
 // The selection is simplified (sorted, disjoint): a binary search finds the one range that can
-// hold the row, so a selection of many ranges costs log(ranges) per vertex.
+// hold a row or a key, so a selection of many ranges costs log(ranges) per vertex.
+template <typename Reaches>
+int firstRangeReaching(const QCPDataSelection& selection, const Reaches& reaches)
+{
+    int lo = 0, hi = selection.dataRangeCount();
+    while (lo < hi)
+    {
+        const int mid = lo + (hi - lo) / 2;
+        if (reaches(selection.dataRange(mid)))
+            hi = mid;
+        else
+            lo = mid + 1;
+    }
+    return lo;
+}
+} // namespace
+
 bool QCPGraph::rowIsSelected(int column, const QCPMultiDataSource& ds, qsizetype row) const
 {
     if (column < 0 || column >= mComponents.size())
@@ -2479,35 +2501,27 @@ bool QCPGraph::rowIsSelected(int column, const QCPMultiDataSource& ds, qsizetype
         return false;
     if (mSelectable == QCP::stWhole) // 2.x: any selection draws the whole plottable selected
         return true;
-    const auto firstRangeReaching = [&](auto reaches)
-    {
-        int lo = 0, hi = selection.dataRangeCount();
-        while (lo < hi)
-        {
-            const int mid = lo + (hi - lo) / 2;
-            if (reaches(selection.dataRange(mid)))
-                hi = mid;
-            else
-                lo = mid + 1;
-        }
-        return lo;
-    };
     if (mDataSource && &ds == mDataSource.get())
     {
-        const int i = firstRangeReaching([row](const QCPDataRange& r) { return r.end() > row; });
+        const int i = firstRangeReaching(selection,
+                                         [row](const QCPDataRange& r) { return r.end() > row; });
         return i < selection.dataRangeCount() && selection.dataRange(i).begin() <= row;
     }
+    return row >= 0 && row < ds.size() && keyIsSelected(column, ds.keyAt(row));
+}
 
-    // A resampled row is not a source row: a selection range becomes the key interval its first
-    // and last source rows span.
-    if (!mDataSource || row < 0 || row >= ds.size() || mDataSource->empty())
+// A resampled row is not a source row: a selection range becomes the key interval its first and
+// last source rows span.
+bool QCPGraph::keyIsSelected(int column, double key) const
+{
+    if (!mDataSource || mDataSource->empty())
         return false;
+    const QCPDataSelection& selection = mComponents[column].selection;
     const qsizetype size = mDataSource->size();
-    const double key = ds.keyAt(row);
     const auto keyAtRow = [&](qsizetype r)
     { return mDataSource->keyAt(std::clamp(r, qsizetype{0}, size - 1)); };
     const int i = firstRangeReaching(
-        [&](const QCPDataRange& r) { return r.end() > 0 && keyAtRow(r.end() - 1) >= key; });
+        selection, [&](const QCPDataRange& r) { return r.end() > 0 && keyAtRow(r.end() - 1) >= key; });
     for (int k = i; k < selection.dataRangeCount(); ++k)
     {
         const QCPDataRange range = selection.dataRange(k);

@@ -52,6 +52,8 @@ private slots:
     void rowsAtOneKeyAreDrawnRaw_data();
     void rowsAtOneKeyAreDrawnRaw();
     void theOldBinsSurviveAViewChange();
+    void aSelectedRangeIsDrawnAtItsKeys_data();
+    void aSelectedRangeIsDrawnAtItsKeys();
     void aRemovalBelowTheThresholdDropsTheOldBins();
     void aRemovalOutsideAPlotDropsTheOldBins();
     void appendsWhileRealJobsRunKeepEveryRow();

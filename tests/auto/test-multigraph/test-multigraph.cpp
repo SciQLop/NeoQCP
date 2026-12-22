@@ -1397,6 +1397,74 @@ void TestMultiGraph::theOldBinsSurviveAViewChange()
     QVERIFY(!mg->mL2Result);
 }
 
+void TestMultiGraph::aSelectedRangeIsDrawnAtItsKeys_data()
+{
+    QTest::addColumn<int>("rows");
+    QTest::addColumn<bool>("coloured");
+    QTest::addColumn<QCPGraph::LineStyle>("style");
+    for (const int rows : { 1200, kResampledRows })
+        for (const bool coloured : { false, true })
+            for (const auto& [name, style] : { std::pair("line", QCPGraph::lsLine),
+                                               std::pair("impulses", QCPGraph::lsImpulse),
+                                               std::pair("steps", QCPGraph::lsStepLeft) })
+                QTest::addRow("%d rows, %s, %s", rows, coloured ? "coloured" : "plain", name)
+                    << rows << coloured << style;
+}
+
+// A selection names rows of the data. The bins of a big graph are not those rows, and their
+// vertices are selected by their keys.
+void TestMultiGraph::aSelectedRangeIsDrawnAtItsKeys()
+{
+    QFETCH(int, rows);
+    QFETCH(bool, coloured);
+    QFETCH(QCPGraph::LineStyle, style);
+    const int first = rows / 2;
+    const int last = 7 * rows / 12;
+    auto* mg = rampGraph(mPlot, rows);
+    mg->setSelectable(QCP::stDataRange);
+    mg->setLineStyle(style);
+    mg->setComponentPens({ QPen(Qt::red, 3) });
+    mg->setComponentSelectedPen(0, QPen(Qt::blue, 3));
+    mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 4));
+    if (coloured)
+        mg->setColorValues(std::vector<double>(std::size_t(rows), 1.0));
+    mg->setComponentSelection(0, QCPDataSelection(QCPDataRange(first, last)));
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    show(mPlot, rows);
+    QCOMPARE(bool(mg->mL2Result), rows >= kResampledRows);
+
+    std::vector<double> lineKeys, markerKeys; // of the selected pen
+    const auto append = [](std::vector<double>& keys, const std::vector<QPointF>& points)
+    {
+        for (const QPointF& point : points)
+            if (qIsFinite(point.x()))
+                keys.push_back(point.x());
+    };
+    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+    {
+        const auto* line = std::get_if<qcp::PolylineDataCmd>(&command);
+        const auto* markers = std::get_if<qcp::MarkersCmd>(&command);
+        if (line && line->pen.color() == QColor(Qt::blue))
+            append(lineKeys, *line->points);
+        if (markers && markers->style->pen().color() == QColor(Qt::blue))
+            append(markerKeys, *markers->points);
+    }
+    const double pixel = double(rows) / mPlot->axisRect()->width();
+    for (const std::vector<double>* keys : { &lineKeys, &markerKeys })
+    {
+        QVERIFY2(!keys->empty(), "nothing is drawn selected");
+        const auto [lower, upper] = std::ranges::minmax(*keys);
+        QVERIFY2(qAbs(lower - first) <= 2.0 * pixel, qPrintable(QString::number(lower)));
+        QVERIFY2(qAbs(upper - (last - 1)) <= 2.0 * pixel, qPrintable(QString::number(upper)));
+    }
+    if (!coloured && style != QCPGraph::lsStepLeft)
+    {
+        const QImage image = renderOf(mPlot);
+        QVERIFY(isBlue(image.pixelColor(pixelOf(mPlot, (first + last) / 2, 5.0 * (first + last)))));
+        QVERIFY(isRed(image.pixelColor(pixelOf(mPlot, rows / 4, 2.5 * rows))));
+    }
+}
+
 void TestMultiGraph::aRemovalBelowTheThresholdDropsTheOldBins()
 {
     auto* mg = rampGraph(mPlot, kResampledRows);
@@ -5320,8 +5388,9 @@ void TestMultiGraph::manySelectedRangesMarkEachRow()
 
     std::vector<qsizetype> all(static_cast<std::size_t>(rows));
     std::iota(all.begin(), all.end(), 0);
-    const std::vector<char> raw = mg->selectedVertices(0, *mg->dataSource().get(), all);
-    const std::vector<char> keyed = mg->selectedVertices(0, *twin->dataSource().get(), all);
+    const std::vector<QPointF> line = mg->mDataSource->linesInData(0, 0, rows, 0.0);
+    const std::vector<char> raw = mg->selectedVertices(0, *mg->dataSource().get(), line, all);
+    const std::vector<char> keyed = mg->selectedVertices(0, *twin->dataSource().get(), line, all);
     for (int i = 0; i < rows; ++i)
     {
         QCOMPARE(bool(raw[std::size_t(i)]), i % 2 == 0);

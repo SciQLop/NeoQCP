@@ -489,12 +489,17 @@ protected:
     //! Whether \a row of \a ds is in \a column's selection; a resampled row by its key.
     [[nodiscard]] bool rowIsSelected(int column, const QCPMultiDataSource& ds,
                                      qsizetype row) const;
-    //! One flag per vertex: whether its row is selected. A break (row -1) follows the vertex before.
+    //! Whether \a key lies between the first and last keys of a range of \a column's selection.
+    [[nodiscard]] bool keyIsSelected(int column, double key) const;
+    //! One flag per vertex of \a line: by its row in the data (\a rows), or by its key when \a ds is
+    //! resampled. A break follows the vertex before.
     [[nodiscard]] std::vector<char> selectedVertices(int column,
                                                      const QCPMultiDataSource& ds,
+                                                     const std::vector<QPointF>& line,
                                                      const std::vector<qsizetype>& rows) const;
     //! Records one component: its line in runs of equally selected rows, then its markers.
-    //! \a rows holds each vertex's row in \a ds when asked for, else nothing.
+    //! \a rows holds the row of the graph's data each vertex came from when asked for, else
+    //! nothing; -1 for a break, or when resampled bins kept no origins. Never a row of the bins.
     void recordComponent(QCPDrawContext& context, int column, std::vector<QPointF> line,
                          const std::vector<qsizetype>& rows, const QCPMultiDataSource& ds,
                          bool coloured, double impulseBaseline, const QCPScale& keyScale) const;
