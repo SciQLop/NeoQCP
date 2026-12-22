@@ -612,6 +612,28 @@ void TestColorByScalar::wrongLengthOnColouredGraphLeavesItUncoloured()
     QVERIFY(!mg->hasColorValues());
 }
 
+void TestColorByScalar::aNewerStagedSourceDropsTheStagedColours()
+{
+    auto* mg = mPlot->add<QCPGraph>().get();
+    mg->setDeferredDataSwap(true);
+    mg->setDataSource(makeSource({0, 1, 2, 3}, {{0, 1, 0, 1}}));
+    mPlot->xAxis->setRange(0, 3);
+    mPlot->yAxis->setRange(-1, 2);
+    mPlot->replot();
+    QVERIFY(mg->hasRenderedRange());
+
+    mg->setDataSource(makeSource({0, 1, 2}, {{0, 1, 0}}));
+    QVERIFY(mg->hasPendingData());
+    mg->setColorValues(std::vector<double>{1, 2, 3});
+    QVERIFY(mg->mPendingColorValues);
+
+    mg->setDataSource(makeSource({5, 6, 7}, {{0, 1, 0}})); // the same size: only the staging drops them
+    QVERIFY(!mg->mPendingColorValues);
+    QVERIFY(mg->commitPendingData());
+    QCOMPARE(mg->dataSource().keyAt(0), 5.0);
+    QVERIFY(!mg->hasColorValues());
+}
+
 void TestColorByScalar::uncolourRoutesDiscardAPendingStash()
 {
     // Wrong length while pending: the stash from the earlier, valid call must not

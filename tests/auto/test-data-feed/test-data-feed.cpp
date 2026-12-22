@@ -1289,7 +1289,8 @@ void TestDataFeed::aDeletedHistogramClosesItsFeedBeforeItsData()
     QVERIFY(!connectedWhileTheDataDied);
 }
 
-// At most a repaint per turn of the queue, and one per binning that lands after the burst.
+// At most a repaint per turn of the queue and one per binning that lands, during the burst or after
+// it, plus a few for the busy state.
 void TestDataFeed::aBurstOnAHistogramRepaintsAFewTimes()
 {
     constexpr int count = 1000;
@@ -1302,6 +1303,8 @@ void TestDataFeed::aBurstOnAHistogramRepaintsAFewTimes()
     QTRY_VERIFY(!plot.isRepaintQueued()); // the repaints of the show itself are over
     int replots = 0;
     connect(&plot, &QCustomPlot::afterReplot, this, [&replots] { ++replots; });
+    int binnings = 0;
+    connect(&histogram->pipeline(), &QCPHistogramPipeline::finished, this, [&binnings] { ++binnings; });
 
     QVERIFY(onAWorker(
         [feed = histogram->feed()]
@@ -1316,7 +1319,7 @@ void TestDataFeed::aBurstOnAHistogramRepaintsAFewTimes()
     QTRY_VERIFY(!histogram->pipeline().isBusy());
     QTRY_VERIFY(replots >= 1);
     QTest::qWait(50);
-    const int mostReplots = std::min(turns + 3, count / 10);
+    const int mostReplots = std::min(turns + binnings + 3, count / 10);
     QVERIFY2(replots <= mostReplots, qPrintable(QString::number(replots)));
 }
 

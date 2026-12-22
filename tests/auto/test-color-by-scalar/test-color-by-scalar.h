@@ -41,6 +41,7 @@ private slots:
     void deferredCommitJoinsTheRectScale();
     void toBucketClampsHugeAndInfinitePositions();
     void wrongLengthOnColouredGraphLeavesItUncoloured();
+    void aNewerStagedSourceDropsTheStagedColours();
     void uncolourRoutesDiscardAPendingStash();
     void coloredLineRendersTheGradient();
     void coloredRunsMeetWithButtEndsOnExport();
