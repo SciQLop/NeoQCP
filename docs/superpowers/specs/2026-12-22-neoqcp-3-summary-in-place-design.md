@@ -36,7 +36,7 @@ A few new rows change a few slots. The work should follow the number of new rows
 
 - A slower append on a small graph, or a slower `setData()`.
 - Wrong values or gaps in the picture because of how the rows arrived. The slot edges may differ from the ones a
-  `setData()` of the same rows would give, by less than a pixel: that is accepted.
+  `setData()` of the same rows would give. The line may then differ by less than a pixel: that is accepted.
 
 ## Approaches
 
@@ -57,143 +57,173 @@ removal at the front, 134 to 148 ms for the copy made while a job reads. Two way
 | Edits wait while a worker copies the rows | no pause; `dataSource()` lacks rows for up to 0.2 s, for direct calls too | a list of waiting edits |
 | **Rows in a shared buffer, readers hold a snapshot (picked)** | no copy because of a reader; room is made before it runs out | the owned source is rewritten inside |
 
+And three kinds of summary slots:
+
+| | Result | Cost |
+|---|---|---|
+| Equal key widths (today) | too coarse for bursts, and for the low decades of a log axis: that view reads most raw rows | a grid to keep, extend and merge; a rebuild when it is too coarse |
+| Equal widths in the space the axis shows | right for one axis type; every change of type rebuilds; close views near the end of a long log axis read many raw rows | the same, once per space |
+| **Equal numbers of rows (picked)** | one summary for every axis and every spacing of the rows; a view reads a bounded number of raw rows | the code that builds and reads the slots changes |
+
 ## Design
 
 ### The rows
 
-`QCPGrowableMultiDataSource` keeps its rows in one buffer per column, with room at the end. The source is a view of the
-buffer: a first row and a count. Its public interface stays, and the rows stay contiguous.
+`QCPGrowableMultiDataSource` keeps its rows in one buffer, shared by pointer. A source is a view of it: a first row and a
+count. The rows stay contiguous, and the public interface stays.
 
-- **A snapshot shares the buffer.** `clone()` costs nothing: it copies the view. A job always gets a snapshot, never the
-  source the graph edits. So no edit has to ask whether a job is reading.
-- **An append writes behind the last row,** where no snapshot looks, when the source is the one that wrote the buffer's
-  last row and there is room. **A removal at the front moves the first row.** Neither touches a row a snapshot can see.
-- **Any other edit** makes a new buffer when a snapshot shares it, and works in place otherwise.
-- **Room is made ahead.** When less than an eighth of a big buffer is free, a worker copies the live rows into a new one
-  with a quarter more room. The graph goes on appending to the old one. When the copy is ready, the rows added meanwhile
-  are copied behind it, the source changes buffers, and the old one is freed on a worker. The same step gives back the
-  memory of rows that left the front. Below 1 000 000 values the copy is made on the spot.
-- **No room at all** happens on the first append after `setData()`, which takes the caller's vectors as they are, or when a
-  stream outruns the copy. A feed's calls then wait for the copy: the queue is held, the order stays, and the rows show
-  up to 0.2 s late, once. A direct `addData()` promises the rows are there when it returns, so it copies at once: about
-  0.13 s for 10 000 000 rows. `docs/limits.md` says so and points to the feed.
-- The copy belongs to the buffer it was made from. It is dropped when the graph is deleted, when its data is replaced,
-  and when another edit has made a new buffer.
+- **The buffer is a fixed block of memory** that never moves or resizes. Readers use a pointer and a count of their own.
+  They never ask the buffer for its size. A vector moved in by `setData()` becomes a buffer with no room, uncopied.
+- **A snapshot is a view that may not write.** `clone()` makes one, for free. A job gets a snapshot, taken on the GUI
+  thread when the job is made. So no edit has to ask whether a job is reading, and the copy an edit makes today when one
+  is reading goes away.
+- **The buffer knows its last written row.** Only the source the graph edits may append, only when its own end is that row,
+  and only when there is room. It then writes where no snapshot looks.
+- **A removal at the front moves the first row.** Nothing else is touched.
+- **Any other edit,** `removeDataAfter()` included, makes a new buffer when anyone shares this one (a snapshot, or a
+  copy being made), and works in place otherwise. Cutting the tail in place under a snapshot would let the next append
+  overwrite rows that snapshot sees.
+- The gap cache of a source is cleared by every edit, as today. A raw pointer from `rawKeyData()` or `rawColumn()` is good
+  until the next edit.
+
+**Room is made ahead.** When less than an eighth of a big buffer is free, a worker copies the live rows to a new one. The
+graph goes on appending to the old one.
+
+- The new buffer has room for the live rows, a quarter more, and as many rows as the old one could still take. So the rows
+  added during the copy always fit. They are copied behind the others when the copy is ready, and the source changes
+  buffers. This also gives back the memory of rows that left at the front.
+- One copy at a time per source. It knows its source and its buffer. When it is ready, on the GUI thread, it is used only if
+  both are still the ones in use. It holds the buffer, never the graph: the graph may be deleted, or get new data, or be
+  swapped to a staged source, at any time.
+- The old buffer is freed on a worker. At its highest, memory holds both buffers, and a job still reading keeps the old one.
+- Below 250 000 values the copy is made on the spot, with doubled room, as a vector grows.
+
+**No room at all** happens on the first append after `setData()`, or if a stream outruns the copy.
+
+- *Through a feed*, the call waits. The append changes nothing and says so, the call goes back to the head of the queue, and
+  the queue is held: nothing runs or is posted until the copy is ready. The order stays. Removing or deleting the graph
+  drops the queue, the call at its head too. New data, or a direct edit that makes room, ends the wait; the queued calls then
+  apply to the data they find, as they do today. The rows show up to 0.2 s late, once.
+- *A direct `addData()`* promises the rows are there when it returns, so it copies at once: about 0.13 s for 10 000 000 rows.
+  `docs/limits.md` says so and points to the feed.
+
+### The summary
+
+A slot holds a fixed number of consecutive rows, a power of two, and what is needed to draw them:
+
+- its first and last key;
+- the lowest and highest value of each column, and the row each came from when colours need it;
+- the largest finite gap ratio of its rows, and whether any row has a value. "Only NaN rows" is worked out when the slot
+  is read. Today it is stored as an infinite ratio, which a value that arrives later could not undo.
+
+The size of a slot is the smallest power of two, from 8 up, that gives at most 100 000 slots. Rows are counted from the first
+row the graph ever had, so a slot's rows, and the row numbers kept for colours, stay the same when rows leave the front.
+
+The pairs are not put in the direction of the line here any more: only the bins of the view are drawn, and they are ordered
+there.
+
+### The bins of a view
+
+As today, the view is cut into four bins per pixel, equal in the space the axis shows (linear, log of either sign, symlog).
+
+- A slot narrower than a pixel in that space goes whole into the bin that holds its middle.
+- A wider slot is read row by row, each row into its own bin. There are at most about as many such slots as pixels, so this
+  reads at most (pixels x slot size) rows: 128 000 for 1 000 pixels at 10 000 000 rows, whatever the spacing of the rows.
+- Each row is thus counted once. The gap ratio of a row read this way looks at its neighbours in the whole source.
+- Rows whose key the axis cannot show are outside the view. When few enough rows are in the view they are drawn raw, as today.
+- The thinning of the bins into a line uses the same pixels per key as the bins, for a negative log range too, where today's
+  code gives zero.
+
+This replaces the choice made today for a whole view between slots and raw rows, and its cost with bursts.
 
 ### The update
 
-A pure function next to `buildL1Cache()`: it takes the summary, the source after the edit and what the edit did
-(rows removed at the front, rows added at the end), and brings the summary up to date.
+A pure function: it takes the summary, the source after the edit, and what the edit did.
 
-- **The grid is part of the summary** and never moves: the key of its first edge, the slot width, the key space, and the
-  number of the first slot kept. Slots are found from it, never from the present key range. The first summary's last key
-  sits on the last edge: that key and its slot are stored, and repeats of it stay there. A key past it opens new slots.
-- **Too many slots** (over twice the target of 100 000): neighbours are merged two by two, paired by their number in the
-  grid, whose width doubles. The number of merges is worked out from the distance in slots, as a double, before any
-  array grows: a very far key neither overflows nor allocates much.
-- **Several columns:** each column has room for more slots, so that adding one moves nothing.
-- **Gaps are stored as facts:** per slot, the largest finite gap ratio, and whether any row has a value. "Only NaN rows"
-  is worked out from the two when the slot is read. Today it is stored as an infinite ratio, and a value that arrives
-  later, or a merge, could not undo that.
-- **Gaps on an append:** a row's ratio reads the two rows before it and the one after. An append can change only the
-  ratio of the old last row, and only upwards. That row and the new ones are measured; the largest stays right.
-- **Removed rows:** the slots before the first row left are dropped. The first row left has no ratio any more, and the
-  second one's can go down. So the slots that hold these two rows are computed again from their rows. Row numbers kept
-  for colours move down by the number of rows removed. A window that empties drops the summary.
-- **Direction of each pair:** the pairs are stored in the direction the line travels, which depends on both neighbours.
-  The changed slots and one on each side are ordered again; after a merge, all of them.
-- The bins of a symlog key axis are equal in scale space; the same steps apply there.
+- **Rows added at the end** fill the last slot and open new ones. An append can change the gap ratio of one older row, the old
+  last one, and only upwards. That row and the new ones are measured.
+- **Too many slots** (over 200 000): they are merged two by two, by their number, until it fits. Everything in a merged slot is
+  exact.
+- **Rows removed at the front:** whole slots go. The first row left has no gap ratio any more, and the second one's can go
+  down, so the slots that hold these two are computed again from their rows. A window that empties drops the summary.
+- Room is kept for more slots in every column, so adding one moves nothing.
+
+The gap ratio on a symlog axis also depends on the shown space, as today. So only a change to or from symlog, or a change of its
+settings, builds the summary again. Changing between linear and log does not.
 
 ### When it runs
 
-- **A summary exists and the edit is one of the two kinds:** the rows are edited, the summary is updated on the GUI
-  thread, and no job starts. The graph is not busy. The repaint is queued, so many appends in a row repaint once.
-- **The graph has just passed the threshold:** its summary is built the same way, from nothing. 100 000 values are
-  cheap to bin (4 to 10 ms). So a growing graph needs no job and never has a frame without a summary.
-- **More than 250 000 values to bin in one edit** (rows times columns, a first slot computed again included): the job
-  path, as today. 250 000 values take about
-  10 ms; 1 000 000 took 41 ms in the trial.
-- **A job is reading** (the first summary after `setData()`, or after an edit of another kind): the edit is made at once, the
-  job keeps its snapshot, and no new job starts. The graph counts what was removed at the front and added at the end
-  since the snapshot was taken. When the job lands, its summary is updated with that, then used. An edit of another kind
-  in the meantime makes the result useless, as today.
-- **A staged source (deferred swap on)** follows the same rules: edits no longer restart its job, so it becomes ready.
-  With no source staged, an append updates the displayed source and stages nothing.
+The source reports what an edit did: rows removed at the front, rows added at the end, or something else. An empty append is no
+edit.
 
-The source reports what an edit did: rows removed at the front, rows added at the end, or something else. An empty
-append is no edit.
+- **A summary exists and the edit is one of the first two kinds:** the summary is updated on the GUI thread and no job starts.
+  The repaint is queued, so many appends in a row repaint once.
+- **The graph has just passed the threshold:** its summary is built at once (4 ms for 100 000 values). So a growing graph never
+  has a frame without one.
+- **More than 250 000 values to read in one edit** (rows times columns, about 10 ms): a job builds a new summary. The present
+  one stays in use, and what it shows is late by that one batch.
+- **A job is running:** the graph counts the rows removed and added since the job's snapshot. When the job lands, its summary is
+  updated with that, then used. If that is itself too much, one more job runs. An edit of another kind makes the result useless,
+  as today.
+- **A staged source (deferred swap on)** follows the same rules: edits no longer restart its job, so it becomes ready. With
+  nothing staged, an append updates the displayed source and stages nothing.
+- **After a long removal** the slots can be over eight times larger than a new summary would have. A job then builds a new one,
+  while the present one stays in use and up to date.
 
-The count of what a job has missed belongs to that job. It is dropped with it, when: the data is replaced, an edit of
-another kind comes, the key space or the coordinate system changes, or the swap is turned off with a source staged. A
-swap moves the summary and its grid together with the rows they describe.
-
-### Keeping the slots fine enough
-
-A rolling window or a stretch of dense rows can leave far fewer slots than a rebuild would make. When there are fewer
-than half of min(100 000, rows / 10), a job rebuilds the summary while the present one stays in use and goes on being updated. The new
-one takes its place through the same catch-up. At most one such job runs at a time. It copies no rows.
-
-### The log key axis
-
-Today a log key axis draws every raw row on every frame: 19 ms at 1 000 000 rows, 188 ms at 10 000 000. The summary's
-slots are equal in key units, so they are too coarse for the low decades and more than fine enough for the high ones.
-The bins of the view are therefore made from both, on the GUI thread as for a linear axis:
-
-- The view and its margins are cut into the usual number of bins, equal in the space the axis shows.
-- A bin that covers at least four slots takes its values from the slots; one that covers fewer reads its raw rows. A slot
-  goes to the bin that holds its centre, as on a linear axis.
-- Where slots are coarser than bins the rows are few, unless they are very unevenly spread. That case costs what it costs
-  on a linear axis today, where such a view bins its raw rows too.
-- Rows whose key the axis cannot show are outside the view. Few enough rows are still drawn raw.
-
-The summary itself does not depend on this, so turning an axis from linear to log starts no job.
+The count of what a job has missed belongs to that job. It goes with it when the data is replaced, an edit of another kind comes,
+a new summary is asked for because of symlog, or the graph enters or leaves a user coordinate system. A swap moves the summary
+together with the rows it describes. A summary that keeps row numbers goes on keeping them, so new colour values need no job.
 
 ### What stays
 
-`dataCommitted()` once per edit. A graph is busy only while a job runs for it. A graph outside a plot is updated the same way and repaints nothing. Colour values still go when the row count changes; a summary that
-keeps row numbers goes on keeping them, and a job started for them catches up with them too. Exports use the summary that is
-there. Only GUI-thread code touches a summary in use; a job only builds a new one.
+`dataCommitted()` once per edit. A graph is busy only while a job runs for it. A graph outside a plot is updated the same way and
+repaints nothing. Colour values still go when the row count changes. Exports use the summary that is there. Only GUI-thread code
+touches a summary in use; a job only builds a new one.
 
 ## Tests
 
-- Update against rebuild: random streams of appends and front removals (several columns, NaN values and runs, repeated
-  keys, gaps, symlog, with and without row numbers for colours). The expected slots come from a plain loop in the
-  test, with its own grid: count, centres, edges, minima, maxima, row numbers, gaps and direction.
-- Merging (odd counts too), a far key, a repeat of the last key, a window that empties and fills again, a removal inside
-  the first slot, one row at a time, a slot of NaN rows that then gets a value or is merged with one that has some.
-- An edit of every kind while a job reads, swap on and off; each event that drops the count; a job that lands late.
-- The graph on screen in every frame of a stream: log axis, zoomed in, and growing from empty past the threshold.
-- No job starts during a stream.
-- The rows: a snapshot stays the same, value for value, through every kind of edit made after it, under ThreadSanitizer
-  with a reader on another thread; growing while a copy is made; a graph deleted, or its data replaced, during a copy; a
-  feed held by a copy keeps its order and loses nothing; memory given back after a long rolling window.
-- The log view against a plain loop over the raw rows, uneven rows included; its pixels against today's for a big graph.
-- The full suites, ASan and the reference pictures. A plain `setData()` gives the same pixels as before.
+- **Rows:** a snapshot stays the same, value for value, through every kind of edit made after it, also under ThreadSanitizer with
+  a reader on another thread. A tail cut and an append under a snapshot. Two snapshots of one source. Growing while a copy is made,
+  also with a small window at the end of a big buffer. A graph deleted, emptied, given new data or swapped during a copy. One
+  copy at a time. Memory given back after a long rolling window.
+- **Feed:** a held queue keeps its order and loses nothing, with a nested event loop, a direct edit, new data, a removal and a
+  deletion during the wait.
+- **Summary:** random streams of appends and front removals against a plain loop written in the test: several columns, NaN values and
+  runs, repeated keys, gaps, symlog, with and without row numbers. Merging. A window that empties and fills again. One row at a
+  time. A slot of NaN rows that then gets a value.
+- **View:** the bins against a plain loop over the raw rows, on linear, log (both signs) and symlog axes, with even, log-spaced and
+  bursty rows, and the number of raw rows read.
+- **Graph:** an edit of every kind while a job reads, swap on and off; each event that drops the count; a job that lands late; no job
+  during a stream. The graph in every frame of a stream: log axis, zoomed in, growing from empty past the threshold.
+- The full suites, ASan and the reference pictures. Pictures of big graphs may move by less than a pixel; each change is looked at.
 
 ## Success, measured
 
-The stream of step 2 (1 000 rows every 20 ms for 5 s, fixed view) through a feed, at 100 000, 1 000 000 and 10 000 000
-rows, swap on and off, with and without a rolling window, on a linear and a log key axis, and long enough at one size for
-the room to run out twice. Next to each, a graph of 2 000 rows in the same window as a control. It holds when:
+The stream of step 2 (1 000 rows every 20 ms for 5 s, fixed view) through a feed, at 100 000, 1 000 000 and 10 000 000 rows, swap on
+and off, with and without a rolling window, on a linear and a log key axis, and long enough at one size for the room to run out
+twice. Next to each, a graph of 2 000 rows in the same window as a control. It holds when:
 
 - the line is in every look once the first summary exists;
 - every batch is on screen within 100 ms, and within 250 ms for the one a held feed delays;
 - no pause of the GUI thread is more than 25 ms longer than the control's longest.
 
-The benchmarks of `setData()`, small appends and pans stay within 5 % of the present ones.
-`docs/limits.md` then loses its entries on late rows and vanishing lines.
+The benchmarks of `setData()`, small appends, pans and zooms stay within 5 % of the present ones. `docs/limits.md` then loses its
+entries on late rows and vanishing lines.
 
 ## Order of work
 
-1. The rows: shared buffer, snapshots, first row, room made ahead. Useful alone: it ends the copies made for a reader.
-2. The grid and the gap facts in the summary, with the same pixels as before.
+Each step leaves the library correct, with its suites green.
+
+1. The rows: shared buffer, snapshots at job creation, first row, room made ahead. A direct call and a feed both copy at once when
+   there is no room.
+2. The summary with equal numbers of rows, built by the job, and the bins of a view for every axis.
 3. The update function, with its tests against a plain loop.
-4. The append and removal paths, the catch-up after a job, the threshold.
-5. The feed held by a copy, the deferred swap, and the rebuild when the slots are too coarse.
-6. The bins of a log view.
-7. Measurements and docs. The trial's branch and trees are deleted.
+4. The append and removal paths, the catch-up after a job, the threshold, the deferred swap, the slots that got too large.
+5. The held feed.
+6. Measurements and docs. The trial's branch and trees are deleted.
 
 ## Left to the builder
 
-Names, the class of the buffer, how the source reports what an edit did, where the state of the catch-up lives. The
-trial's code (branch `trial/summary-in-place`) may be read, not copied: it leaves out most corner cases.
+Names, the class of the buffer, how a job's snapshot is asked for, how the source reports what an edit did, where the count of a job
+lives. The trial's code (branch `trial/summary-in-place`) may be read, not copied: its slots are of equal width, and it leaves out
+most corner cases.
