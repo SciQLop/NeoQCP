@@ -75,8 +75,8 @@ The rules:
 ## Numpy data
 
 `rect.line(keys, values)`, `graph.setData(...)` and `rect.colorMap(x, y, z)` take numpy arrays, lists and objects that
-offer the buffer protocol. Only numbers are accepted: strings, bytes, booleans (a `bool` array, or a `True` in a list), `datetime64` and complex
-values raise `TypeError`, a wrong shape raises `ValueError`. The `ids` column of `rect.intervals(...)` is read as
+offer the buffer protocol. Only numbers are accepted: strings, bytes, booleans (a `bool` array, or a `True` in a list), dicts, sets, `datetime64` and
+complex values raise `TypeError`, a wrong shape raises `ValueError`. The `ids` column of `rect.intervals(...)` is read as
 integers: it stays exact above `2**53`, and an id that is not a whole number or outside the 64-bit range raises `ValueError`.
 
 For `line` and `setData`, a column is read in place when it is a contiguous, native-endian 1-D array of `float64`,

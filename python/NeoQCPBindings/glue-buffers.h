@@ -171,10 +171,12 @@ inline char dtypeKindOf(PyObject* object)
 }
 
 // Strings, bytes, booleans (Python's and numpy's), datetimes and timedeltas are not numbers: a TypeError, true when refused.
+// Nor are dicts and sets: iterating one would read a dict's keys, or a set's numbers in any order.
 inline bool refusesNonNumbers(PyObject* object, const char* name)
 {
-    const bool isText = PyBytes_Check(object) || PyUnicode_Check(object) || PyBool_Check(object);
-    if (!isText && std::string_view("bMmSUVc").find(dtypeKindOf(object)) == std::string_view::npos)
+    const bool isRefusedType = PyBytes_Check(object) || PyUnicode_Check(object) || PyBool_Check(object)
+        || PyDict_Check(object) || PyAnySet_Check(object);
+    if (!isRefusedType && std::string_view("bMmSUVc").find(dtypeKindOf(object)) == std::string_view::npos)
         return false;
     PyErr_Format(PyExc_TypeError, "%s must be numbers, not %s", name, Py_TYPE(object)->tp_name);
     return true;

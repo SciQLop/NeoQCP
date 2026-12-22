@@ -188,6 +188,30 @@ def test_a_bad_append_raises_and_changes_nothing(graph, add_data, keys, values, 
     assert rows_of(graph) == [[0.0]]
 
 
+UNORDERED = [{0.0: 5.0, 1.0: 6.0}, {5.0, 6.0}, frozenset({5.0, 6.0})]
+
+
+@pytest.mark.parametrize("name", ["setData", "addData"])
+@pytest.mark.parametrize("through_the_feed", [False, True])
+@pytest.mark.parametrize("bad", UNORDERED, ids=["dict", "set", "frozenset"])
+@pytest.mark.parametrize("arguments", [lambda bad: (bad, [1.0, 2.0]), lambda bad: ([1.0, 2.0], bad)],
+                         ids=["keys", "values"])
+def test_a_dict_or_a_set_is_no_column(qapp, graph, name, through_the_feed, bad, arguments):
+    call = getattr(graph.feed() if through_the_feed else graph, name)
+    with pytest.raises(TypeError, match=f"must be numbers, not {type(bad).__name__}"):
+        call(*arguments(bad))
+    run_queued_calls(qapp)
+    assert rows_of(graph) == [[0.0]]
+
+
+@pytest.mark.parametrize("bad", UNORDERED, ids=["dict", "set", "frozenset"])
+def test_a_dict_or_a_set_is_no_row_and_no_inner_column(graph, add_data, bad):
+    for keys, values in [(1.0, bad), ([1.0, 2.0], [[1.0, 2.0], bad])]:
+        with pytest.raises(TypeError, match="must be numbers"):
+            add_data(graph, keys, values)
+    assert rows_of(graph) == [[0.0]]
+
+
 def test_an_append_the_graph_refuses_is_reported_on_the_plots_thread(qapp, graph, recwarn):
     feed = graph.feed()
     assert in_a_thread(lambda: feed.addData(float("inf"), 1.0)) is None
@@ -225,6 +249,12 @@ def test_a_removed_graph_disconnects(qapp, plot, graph, recwarn):
     assert not recwarn
 
 
+@pytest.mark.parametrize("name", ["feedChannel", "closeFeed", "isBeingFed", "runFeedCall"])
+@pytest.mark.parametrize("part", ["graph", "histogram"])
+def test_the_inner_side_of_a_feed_is_not_public(request, part, name):
+    assert not hasattr(request.getfixturevalue(part), name)
+
+
 def test_a_thread_feeds_a_histogram(qapp, plot, histogram):
     feed = histogram.feed()
     assert in_a_thread(lambda: feed.setData(np.array([5.0, 9.0, 7.0]), np.array([1, 2, 3]))) is None
@@ -236,7 +266,8 @@ def test_a_thread_feeds_a_histogram(qapp, plot, histogram):
     assert in_a_thread(lambda: feed.setData(np.arange(2.0), np.arange(2.0))) is None
 
 
-@pytest.mark.parametrize("keys, values, error", [("ab", "cd", TypeError), (np.arange(3.0), np.arange(2.0), ValueError)])
+@pytest.mark.parametrize("keys, values, error", [("ab", "cd", TypeError), (np.arange(3.0), np.arange(2.0), ValueError),
+                                                 ([0.0, 1.0], {0.0: 5.0, 1.0: 6.0}, TypeError)])
 def test_bad_samples_raise_in_the_worker(qapp, histogram, keys, values, error):
     feed = histogram.feed()
     assert isinstance(in_a_thread(lambda: feed.setData(keys, values)), error)

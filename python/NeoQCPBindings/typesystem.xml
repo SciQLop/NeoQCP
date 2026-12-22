@@ -1945,6 +1945,8 @@
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <!-- Disconnects every feed for good: only the plottable's own teardown calls it. -->
         <modify-function signature="closeFeed()" remove="all"/>
+        <!-- Only the plottable's own data changes ask: whether to queue the repaint. -->
+        <modify-function signature="isBeingFed()const" remove="all"/>
         <modify-function signature="system()const" remove="all"/>
         <add-function signature="system()const" return-type="QCPCoordinateSystem*">
             <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPCoordinateSystem&gt;(%CPPSELF->system().get());</inject-code>
