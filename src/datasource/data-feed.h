@@ -91,9 +91,10 @@ private:
 };
 
 /*!
-  The data calls of a \ref QCPGraph, from any thread (see \ref QCPGraph::feed). Each takes the
-  arguments of the graph's own method and does the same, later, on the plot's thread. Data the graph
-  refuses is reported there too.
+  The data calls of a \ref QCPGraph, from any thread (see \ref QCPGraph::feed). Each does what the
+  graph's own method does, later, on the plot's thread. Data the graph refuses is reported there too.
+  setData() copies borrowed ranges (spans, views) before it returns, so it also takes borrowed
+  columns of other types than double, which QCPGraph::setData() does not compile.
 */
 class QCP_LIB_DECL QCPGraphFeed : public QCPDataFeed
 {

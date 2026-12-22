@@ -767,7 +767,7 @@ void TestDataFeed::aBurstRepaintsOnce()
     QCPGraph* graph = plot.addGraph().get();
     plot.show();
     QVERIFY(QTest::qWaitForWindowExposed(&plot));
-    QTest::qWait(50); // the repaints of the show itself
+    QTRY_VERIFY(!plot.isRepaintQueued()); // the repaints of the show itself are over
     int replots = 0;
     connect(&plot, &QCustomPlot::afterReplot, this, [&replots] { ++replots; });
 
@@ -817,7 +817,7 @@ void TestDataFeed::aSlotsOwnEditDuringAFeedCallReachesTheScreen()
         graph, &QCPGraph::dataCommitted, this,
         [&]
         {
-            QTest::qWait(50);
+            QTRY_COMPARE(rowsShown, qsizetype(3)); // the repaint of the feed call is over
             replotsBeforeTheEdit = replots;
             graph->addData(3, 0);
             replotsRightAfterTheEdit = replots;
