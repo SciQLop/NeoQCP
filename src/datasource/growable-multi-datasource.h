@@ -306,13 +306,10 @@ private:
 
         if (keys.front() >= mKeys.back())
         {
-            mKeys.reserve(mKeys.size() + keys.size());
+            // No reserve(): it grows to the exact size, so every block would move all the rows.
             mKeys.insert(mKeys.end(), keys.begin(), keys.end());
             for (std::size_t c = 0; c < mColumns.size(); ++c)
-            {
-                mColumns[c].reserve(mColumns[c].size() + columns[c].size());
                 mColumns[c].insert(mColumns[c].end(), columns[c].begin(), columns[c].end());
-            }
             changed();
             return;
         }

@@ -8,6 +8,7 @@
 #include "plottables/plottable-waterfall.h"
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <vector>
 #include <limits>
 #include <ranges>
@@ -900,6 +901,29 @@ void TestMultiDataSource::growableCloneKeepsTheGapThreshold()
     QCOMPARE(copy->gapThreshold(), 0.0);
     QCOMPARE(copy->columnCount(), 1);
     QCOMPARE(copy->size(), 3);
+}
+
+void TestMultiDataSource::growableBlockAppendsDoNotMoveTheRowsEachTime()
+{
+    constexpr int rows = 10'000;
+    std::vector<double> keys(rows);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    QCPGrowableMultiDataSource source(std::move(keys),
+                                      std::vector<std::vector<double>>{std::vector<double>(rows)});
+    int keyMoves = 0;
+    int valueMoves = 0;
+    for (int i = 0; i < 1'000; ++i)
+    {
+        const auto* keysBefore = source.rawKeyData();
+        const auto* valuesBefore = source.rawColumn(0).data;
+        const double next = rows + 2.0 * i;
+        QVERIFY(source.append(QVector<double>{next, next + 1}, {QVector<double>{1.0, 2.0}}));
+        keyMoves += source.rawKeyData() != keysBefore;
+        valueMoves += source.rawColumn(0).data != valuesBefore;
+    }
+    QCOMPARE(source.size(), rows + 2'000);
+    QVERIFY2(keyMoves <= 2, qPrintable(QString::number(keyMoves)));
+    QVERIFY2(valueMoves <= 2, qPrintable(QString::number(valueMoves)));
 }
 
 namespace {

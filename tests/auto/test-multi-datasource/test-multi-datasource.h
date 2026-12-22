@@ -66,6 +66,7 @@ private slots:
     void l2MultiEmptyInput();
     void genericLinesInDataHonoursGapThreshold();
     void growableCloneKeepsTheGapThreshold();
+    void growableBlockAppendsDoNotMoveTheRowsEachTime();
 
     // L2 decides from raw points, not L1 bins (bursty data)
     void l2MultiBinsRawPointsInsideBurst();
