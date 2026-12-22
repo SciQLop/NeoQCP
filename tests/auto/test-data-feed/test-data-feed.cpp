@@ -267,6 +267,51 @@ const std::vector<NamedHistogramFeedCall>& histogramFeedCalls()
     return calls;
 }
 
+struct NamedQVectorCall
+{
+    const char* name;
+    std::function<void(const QCPGraphFeed&, const QVector<double>&, const QVector<double>&)> call;
+};
+
+// Each sends the rows once, to an empty graph.
+const std::vector<NamedQVectorCall>& qVectorCalls()
+{
+    using Column = QVector<double>;
+    static const std::vector<NamedQVectorCall> calls = {
+        { "addData(one column)", [](const QCPGraphFeed& f, const Column& keys, const Column& values)
+          { f.addData(keys, values); } },
+        { "addData(several columns)",
+          [](const QCPGraphFeed& f, const Column& keys, const Column& values)
+          { f.addData(keys, std::vector<Column> { values, values }); } },
+        { "setData(one column)", [](const QCPGraphFeed& f, const Column& keys, const Column& values)
+          { f.setData(keys, values); } },
+        { "setData(several columns)",
+          [](const QCPGraphFeed& f, const Column& keys, const Column& values)
+          { f.setData(keys, std::vector<Column> { values, values }); } },
+    };
+    return calls;
+}
+
+// Hands \a send the rows (0, 2) and (1, 3) in QVectors over a buffer the caller goes on writing to.
+void sendThenReuseTheBuffer(
+    bool rawData, const std::function<void(const QVector<double>&, const QVector<double>&)>& send)
+{
+    Points keyBuffer { 0, 1 };
+    Points valueBuffer { 2, 3 };
+    QVector<double> keys(keyBuffer.begin(), keyBuffer.end());
+    QVector<double> values(valueBuffer.begin(), valueBuffer.end());
+    double* k = rawData ? keyBuffer.data() : keys.data();
+    double* v = rawData ? valueBuffer.data() : values.data();
+    if (rawData)
+    {
+        keys = QVector<double>(QArrayDataPointer<double>::fromRawData(k, 2));
+        values = QVector<double>(QArrayDataPointer<double>::fromRawData(v, 2));
+    }
+    send(keys, values);
+    std::fill_n(k, 2, -1.0);
+    std::fill_n(v, 2, -1.0);
+}
+
 double countedSamples(const QCPHistogram2D& histogram)
 {
     const QCPColorMapData* bins = histogram.pipeline().result();
@@ -659,6 +704,40 @@ void TestDataFeed::setDataCopiesARangeOnTheCallingThread()
     QCOMPARE(graph->dataCount(), qsizetype(2));
     QCOMPARE(graph->dataMainKey(1), 1.0);
     QCOMPARE(graph->dataMainValue(1), 3.0);
+}
+
+void TestDataFeed::aQueuedQVectorIsNotTheWorkersBuffer_data()
+{
+    QTest::addColumn<int>("index");
+    QTest::addColumn<bool>("rawData");
+    int index = 0;
+    for (const NamedQVectorCall& named : qVectorCalls())
+    {
+        QTest::addRow("%s, pointer taken before", named.name) << index << false;
+        QTest::addRow("%s, borrowed buffer", named.name) << index << true;
+        ++index;
+    }
+}
+
+void TestDataFeed::aQueuedQVectorIsNotTheWorkersBuffer()
+{
+    QFETCH(int, index);
+    QFETCH(bool, rawData);
+    const NamedQVectorCall& named = qVectorCalls().at(index);
+    QCustomPlot plot;
+    QCPGraph* graph = plot.addGraph().get();
+    QVERIFY(onAWorker(
+        [feed = graph->feed(), &named, rawData]
+        {
+            sendThenReuseTheBuffer(rawData,
+                                   [&](const QVector<double>& keys, const QVector<double>& values)
+                                   { named.call(feed, keys, values); });
+        }));
+    QCoreApplication::processEvents();
+    QCOMPARE(graph->dataCount(), qsizetype(2));
+    QCOMPARE(graph->dataMainKey(1), 1.0);
+    for (int column = 0; column < graph->dataSource().columnCount(); ++column)
+        QCOMPARE(graph->dataSource().valueAt(column, 1), 3.0);
 }
 
 void TestDataFeed::setDataMovesAnRvalueContainer()
@@ -1077,6 +1156,30 @@ void TestDataFeed::aHistogramFeedCopiesARangeOnTheCallingThread()
             feed.setData(std::span<double>(keys), std::span<double>(values));
             std::fill(keys.begin(), keys.end(), -1.0);
             std::fill(values.begin(), values.end(), -1.0);
+        }));
+    QCoreApplication::processEvents();
+    QCOMPARE(histogram->dataSource().keyAt(1), 1.0);
+    QCOMPARE(histogram->dataSource().valueAt(1), 3.0);
+}
+
+void TestDataFeed::aQVectorQueuedForAHistogramIsNotTheWorkersBuffer_data()
+{
+    QTest::addColumn<bool>("rawData");
+    QTest::newRow("pointer taken before") << false;
+    QTest::newRow("borrowed buffer") << true;
+}
+
+void TestDataFeed::aQVectorQueuedForAHistogramIsNotTheWorkersBuffer()
+{
+    QFETCH(bool, rawData);
+    QCustomPlot plot;
+    QCPHistogram2D* histogram = plot.add<QCPHistogram2D>().get();
+    QVERIFY(onAWorker(
+        [feed = histogram->feed(), rawData]
+        {
+            sendThenReuseTheBuffer(rawData,
+                                   [&](const QVector<double>& keys, const QVector<double>& values)
+                                   { feed.setData(keys, values); });
         }));
     QCoreApplication::processEvents();
     QCOMPARE(histogram->dataSource().keyAt(1), 1.0);

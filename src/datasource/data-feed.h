@@ -30,6 +30,15 @@ void post(const Feed& feed, std::function<void(Plottable&)> call, std::source_lo
         where);
 }
 
+//! A QVector copy shares the buffer of the original, or borrows a raw one, and the caller may go on
+//! writing there: \a numbers gets a buffer of its own, on the calling thread.
+template <class T>
+[[nodiscard]] QVector<T> owned(QVector<T> numbers)
+{
+    numbers.detach();
+    return numbers;
+}
+
 //! \a range as a container a queued call can hold: moved or copied when it owns its numbers, read
 //! into a vector when it only views them.
 template <IndexableNumericRange Range>
@@ -45,6 +54,14 @@ template <IndexableNumericRange Range>
         std::ranges::copy(range, std::back_inserter(copy));
         return copy;
     }
+}
+
+template <class T>
+[[nodiscard]] std::vector<QVector<T>> ownedColumns(std::vector<QVector<T>>&& columns)
+{
+    for (QVector<T>& column : columns)
+        column = owned(std::move(column));
+    return std::move(columns);
 }
 
 template <IndexableNumericRange Column>

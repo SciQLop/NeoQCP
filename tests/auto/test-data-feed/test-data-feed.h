@@ -26,6 +26,8 @@ private slots:
     void everyGraphFeedMethodReachesTheGraph_data();
     void everyGraphFeedMethodReachesTheGraph();
     void setDataCopiesARangeOnTheCallingThread();
+    void aQueuedQVectorIsNotTheWorkersBuffer_data();
+    void aQueuedQVectorIsNotTheWorkersBuffer();
     void setDataMovesAnRvalueContainer();
     void aViewKeepsItsBufferThroughTheQueue();
     void removalDeletionAndPlotDeletionDisconnect_data();
@@ -50,6 +52,8 @@ private slots:
     void everyHistogramFeedMethodReachesIt_data();
     void everyHistogramFeedMethodReachesIt();
     void aHistogramFeedCopiesARangeOnTheCallingThread();
+    void aQVectorQueuedForAHistogramIsNotTheWorkersBuffer_data();
+    void aQVectorQueuedForAHistogramIsNotTheWorkersBuffer();
     void aHistogramFeedMovesAnRvalueContainer();
     void aHistogramViewKeepsItsBufferThroughTheQueue_data();
     void aHistogramViewKeepsItsBufferThroughTheQueue();
