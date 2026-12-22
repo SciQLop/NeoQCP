@@ -32,7 +32,8 @@ A few new rows change a few slots. The work should follow the number of new rows
 ## Anti-goals
 
 - A slower append on a small graph, or a slower `setData()`.
-- A picture that depends on how the rows arrived in a way a user can see.
+- Wrong values or gaps in the picture because of how the rows arrived. The slot edges may differ from the ones a
+  `setData()` of the same rows would give, by less than a pixel: that is accepted.
 
 ## Approaches
 
@@ -51,16 +52,23 @@ Picked by the user on 2026-12-22. B removes the cause: neither the rebuild nor t
 A pure function next to `buildL1Cache()`: it takes the summary, the source after the edit and what the edit did
 (rows removed at the front, rows added at the end), and brings the summary up to date.
 
-- **Added rows** go into slots of the same width. Slots are added at the end when the keys go past the last one.
-- **Too many slots** (over twice the target of 100 000): neighbours are merged two by two until it fits. The minimum of
-  two minima is exact, and so are the maximum and the largest gap ratio. A key very far away merges many times, and the
-  number of merges is worked out first, so no huge array is ever made.
-- **Gaps:** a row's gap ratio reads the two rows before it and the one after. An append can therefore change only the
-  ratio of the old last row, and only upwards. That row and the new ones are measured, and the largest stays right.
-- **Direction of each pair:** the pairs are stored in the direction the line travels. The touched slots and the one
-  before them are ordered again.
-- **Removed rows:** the slots before the first row left are dropped. The slot that holds it is computed again from its
-  rows. Row numbers kept for colours move down by the number of rows removed.
+- **The grid is part of the summary:** the key of the first edge, the slot width, the number of slots and the key space.
+  Slots are found from it, never from the present key range. A key on the last edge, or a repeat of the last key, stays
+  in the last slot. A key past it opens slots of the same width.
+- **Too many slots** (over twice the target of 100 000): neighbours are merged two by two until it fits. An odd count
+  gets one empty slot at the end first. The new centres and edges come from the grid, whose width doubles. The number of
+  merges is worked out from the distance in slots, as a double, before any array grows: a very far key neither
+  overflows nor allocates much.
+- **Gaps are stored as facts:** per slot, the largest finite gap ratio, and whether any row has a value. "Only NaN rows"
+  is worked out from the two when the slot is read. Today it is stored as an infinite ratio, and a value that arrives
+  later, or a merge, could not undo that.
+- **Gaps on an append:** a row's ratio reads the two rows before it and the one after. An append can change only the
+  ratio of the old last row, and only upwards. That row and the new ones are measured; the largest stays right.
+- **Removed rows:** the slots before the first row left are dropped. The first row left has no ratio any more, and the
+  second one's can go down. So the slots that hold these two rows are computed again from their rows. Row numbers kept
+  for colours move down by the number of rows removed. A window that empties drops the summary.
+- **Direction of each pair:** the pairs are stored in the direction the line travels, which depends on both neighbours.
+  The changed slots and one on each side are ordered again; after a merge, all of them.
 - The bins of a symlog key axis are equal in scale space; the same steps apply there.
 
 ### When it runs
@@ -69,13 +77,22 @@ A pure function next to `buildL1Cache()`: it takes the summary, the source after
   thread, and no job starts. The graph is not busy. The repaint is queued, so many appends in a row repaint once.
 - **The graph has just passed the threshold:** its summary is built the same way, from nothing. 100 000 values are
   cheap to bin. So a growing graph needs no job and never has a frame without a summary.
-- **More than 1 000 000 values to bin in one edit:** the job path, as today. The limit is a constant, checked by the trial.
+- **More than 1 000 000 values to bin in one edit** (rows times columns, a first slot computed again included): the job
+  path, as today. The limit is a constant, checked by the trial.
 - **A job is reading the rows** (the first summary after `setData()`, or after an edit of another kind): the edit goes
   to a copy, once. No new job starts. The graph counts what was removed at the front and added at the end since the job
   began. When the job lands, its summary is updated with that, then used. An edit of another kind in the meantime
   makes the result useless, as today.
 - **A staged source (deferred swap on)** follows the same rules: edits no longer restart its job, so it becomes ready.
-  With no source staged, an append updates the displayed source and stages nothing.
+  With no source staged, an append updates the displayed source and stages nothing. When a job reads the staged rows, the
+  copy becomes both the staged and the owned source, and the job keeps the old one.
+
+The source reports what an edit did: rows removed at the front, rows added at the end, or something else. An empty
+append is no edit.
+
+The count of what a job has missed belongs to that job. It is dropped with it, when: the data is replaced, an edit of
+another kind comes, the key space or the coordinate system changes, or the swap is turned off with a source staged. A
+swap moves the summary and its grid together with the rows they describe.
 
 ### Keeping the slots fine enough
 
@@ -85,15 +102,18 @@ one takes its place through the same catch-up. At most one such job runs at a ti
 
 ### What stays
 
-`dataCommitted()` once per edit. Colour values still go when the row count changes. Exports use the summary that is
+`dataCommitted()` once per edit. A graph is busy only while a job runs for it. A graph outside a plot is updated the same way and repaints nothing. Colour values still go when the row count changes; a summary that
+keeps row numbers goes on keeping them, and a job started for them catches up with them too. Exports use the summary that is
 there. Only GUI-thread code touches a summary in use; a job only builds a new one.
 
 ## Tests
 
 - Update against rebuild: random streams of appends and front removals (several columns, NaN values and runs, repeated
-  keys, gaps, symlog, with and without row numbers for colours). Each slot is compared with a full pass over its own rows.
-- Merging, a far key, a window that empties, a removal inside the first slot, one row at a time.
-- An edit of every kind while a job reads, swap on and off, and a job of the older kind landing late.
+  keys, gaps, symlog, with and without row numbers for colours). The expected slots come from a plain loop in the
+  test, with its own grid: count, centres, edges, minima, maxima, row numbers, gaps and direction.
+- Merging (odd counts too), a far key, a repeat of the last key, a window that empties and fills again, a removal inside
+  the first slot, one row at a time, a slot of NaN rows that then gets a value or is merged with one that has some.
+- An edit of every kind while a job reads, swap on and off; each event that drops the count; a job that lands late.
 - The graph on screen in every frame of a stream: log axis, zoomed in, and growing from empty past the threshold.
 - No job starts during a stream. The rows are copied at most once.
 - The full suites, ASan and the reference pictures. A plain `setData()` gives the same pixels as before.
