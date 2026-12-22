@@ -18,4 +18,24 @@ private slots:
     void aNestedLoopRunsTheCallsAlreadyQueued();
     void aBusyWorkerDoesNotStarveTheEventLoop();
     void closingWhileAWorkerPushes();
+
+    void aWorkerSetsAndAppends();
+    void everyGraphFeedMethodReachesTheGraph_data();
+    void everyGraphFeedMethodReachesTheGraph();
+    void setDataCopiesARangeOnTheCallingThread();
+    void setDataMovesAnRvalueContainer();
+    void aViewKeepsItsBufferThroughTheQueue();
+    void removalDeletionAndPlotDeletionDisconnect_data();
+    void removalDeletionAndPlotDeletionDisconnect();
+    void aRemovedGraphGivesAClosedFeed_data();
+    void aRemovedGraphGivesAClosedFeed();
+    void aTakenGraphKeepsItsFeed();
+    void aSlotRemovingTheGraphStopsTheDrain_data();
+    void aSlotRemovingTheGraphStopsTheDrain();
+    void refusedDataIsReportedOnThePlotThread();
+    void aDefaultFeedReportsMisuse();
+    void aBurstRepaintsOnce();
+    void aDirectAppendStillRepaintsAtOnce();
+    void aWaterfallTakesAFeed();
+    void aGraphRemovedWhileItIsFed();
 };

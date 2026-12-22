@@ -1,12 +1,22 @@
 #include "test-data-feed.h"
+#include "../misuse-recorder.h"
+#include "../retire-helper.h"
+#include "datasource/data-feed.h"
 #include "datasource/feed-channel.h"
+#include "qcustomplot.h"
+#include <QPointer>
 #include <QSemaphore>
 #include <QThread>
 #include <QTimer>
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <functional>
 #include <memory>
 #include <numeric>
+#include <span>
+#include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -56,6 +66,150 @@ std::shared_ptr<void> asksWhetherOpenWhenFreed(FeedChannel* channel, std::atomic
                                      [[maybe_unused]] const bool open = channel->isOpen();
                                      ++freed;
                                  });
+}
+
+using Points = std::vector<double>;
+using FloatPoints = std::vector<float>;
+
+bool onAWorker(std::function<void()> work)
+{
+    return started(std::move(work))->wait(5000);
+}
+
+QCPGraph* graphWithRows(QCustomPlot& plot, const Points& keys)
+{
+    QCPGraph* graph = plot.addGraph().get();
+    graph->setData(keys, Points(keys.size(), 0.0));
+    return graph;
+}
+
+struct NamedFeedCall
+{
+    const char* name;
+    std::function<void(const QCPGraphFeed&)> call;
+    int rows; // of a graph that had the keys 0, 1 and 2
+};
+
+const std::vector<NamedFeedCall>& graphFeedCalls()
+{
+    static const Points keys { 0, 1 };
+    static const Points values { 2, 3 };
+    static const std::vector<NamedFeedCall> calls = {
+        { "setData(rvalue columns)",
+          [](const QCPGraphFeed& f)
+          { f.setData(Points { 0, 1 }, std::vector<Points> { { 2, 3 }, { 4, 5 } }); }, 2 },
+        { "setData(rvalue float columns)",
+          [](const QCPGraphFeed& f)
+          { f.setData(FloatPoints { 0, 1 }, std::vector<FloatPoints> { { 2, 3 } }); }, 2 },
+        { "setData(columns)",
+          [](const QCPGraphFeed& f)
+          {
+              const std::vector<Points> columns { { 2, 3 }, { 4, 5 } };
+              f.setData(keys, columns);
+          },
+          2 },
+        { "setData(ranges)",
+          [](const QCPGraphFeed& f)
+          { f.setData(std::span<const double>(keys), std::span<const double>(values)); }, 2 },
+        { "setData(QVector)",
+          [](const QCPGraphFeed& f)
+          { f.setData(QVector<double> { 0, 1 }, QVector<double> { 2, 3 }); }, 2 },
+        { "setData(std::vector)",
+          [](const QCPGraphFeed& f) { f.setData(Points { 0, 1 }, Points { 2, 3 }); }, 2 },
+        { "setData(braced lists)",
+          [](const QCPGraphFeed& f) { f.setData({ 0, 1 }, { 2, 3 }); }, 2 },
+        { "addData(QVector)",
+          [](const QCPGraphFeed& f)
+          { f.addData(QVector<double> { 3, 4 }, QVector<double> { 2, 3 }); }, 5 },
+        { "addData(double)", [](const QCPGraphFeed& f) { f.addData(3, 4); }, 4 },
+        { "addData(columns)",
+          [](const QCPGraphFeed& f)
+          { f.addData(QVector<double> { 3, 4 }, std::vector<QVector<double>> { { 2, 3 } }); }, 5 },
+        { "addData(double, span)",
+          [](const QCPGraphFeed& f)
+          {
+              const std::array<double, 1> row { 4 };
+              f.addData(3, std::span<const double>(row));
+          },
+          4 },
+        { "removeDataBefore", [](const QCPGraphFeed& f) { f.removeDataBefore(1); }, 2 },
+        { "removeDataAfter", [](const QCPGraphFeed& f) { f.removeDataAfter(0); }, 1 },
+        { "removeData", [](const QCPGraphFeed& f) { f.removeData(0, 2); }, 0 },
+        { "viewData",
+          [](const QCPGraphFeed& f)
+          {
+              f.viewData(std::span<const double>(keys),
+                         std::vector<std::span<const double>> { values }, qcp::unowned);
+          },
+          2 },
+        { "viewRowMajorData",
+          [](const QCPGraphFeed& f)
+          { f.viewRowMajorData(std::span<const double>(keys), values.data(), 1, 1, qcp::unowned); },
+          2 },
+        { "setDataSource(shared)",
+          [](const QCPGraphFeed& f)
+          {
+              f.setDataSource(std::shared_ptr<QCPMultiDataSource>(
+                  std::make_shared<QCPGrowableMultiDataSource>(Points { 0, 1 },
+                                                               std::vector<Points> { { 2, 3 } })));
+          },
+          2 },
+        { "setDataSource(unique)",
+          [](const QCPGraphFeed& f)
+          {
+              f.setDataSource(std::unique_ptr<QCPMultiDataSource>(
+                  std::make_unique<QCPGrowableMultiDataSource>(Points { 0, 1 },
+                                                               std::vector<Points> { { 2, 3 } })));
+          },
+          2 },
+    };
+    return calls;
+}
+
+std::atomic<int> sampleAllocations = 0;
+
+template <class T>
+struct CountingAllocator
+{
+    using value_type = T;
+    CountingAllocator() = default;
+    template <class U>
+    CountingAllocator(const CountingAllocator<U>&) noexcept
+    {
+    }
+    T* allocate(std::size_t n)
+    {
+        if constexpr (std::is_same_v<T, float>)
+            ++sampleAllocations;
+        return std::allocator<T>().allocate(n);
+    }
+    void deallocate(T* p, std::size_t n) { std::allocator<T>().deallocate(p, n); }
+    friend bool operator==(const CountingAllocator&, const CountingAllocator&) { return true; }
+};
+
+struct Leaving
+{
+    const char* name;
+    std::function<void(std::unique_ptr<QCustomPlot>&, QCPGraph*)> leave;
+};
+
+const std::vector<Leaving>& waysToLeave()
+{
+    static const std::vector<Leaving> ways = {
+        { "removed from the plot", [](std::unique_ptr<QCustomPlot>& plot, QCPGraph* graph)
+          { plot->removePlottable(QCPHandle<QCPPlottable>(graph)); } },
+        { "deleted", [](std::unique_ptr<QCustomPlot>&, QCPGraph* graph) { delete graph; } },
+        { "plot deleted", [](std::unique_ptr<QCustomPlot>& plot, QCPGraph*) { plot.reset(); } },
+    };
+    return ways;
+}
+
+QThread* misuseThread = nullptr;
+
+void recordWithThread(const char* where, const char* what)
+{
+    misuseThread = QThread::currentThread();
+    test_misuse::record(where, what);
 }
 } // namespace
 
@@ -302,4 +456,317 @@ void TestDataFeed::closingWhileAWorkerPushes()
         QCoreApplication::processEvents();
         QCOMPARE(ran, 0);
     }
+}
+
+void TestDataFeed::aWorkerSetsAndAppends()
+{
+    QCustomPlot plot;
+    QCPGraph* graph = plot.addGraph().get();
+    std::vector<QThread*> commits;
+    connect(graph, &QCPGraph::dataCommitted, this,
+            [&commits] { commits.push_back(QThread::currentThread()); }, Qt::DirectConnection);
+    const QCPGraphFeed feed = graph->feed();
+    QVERIFY(onAWorker(
+        [feed]
+        {
+            feed.setData({ 0, 1 }, { 2, 3 });
+            feed.addData(2, 4);
+            feed.removeDataBefore(1);
+        }));
+    QCOMPARE(graph->dataCount(), qsizetype(0));
+    QCoreApplication::processEvents();
+
+    QCOMPARE(graph->dataCount(), qsizetype(2));
+    QCOMPARE(graph->dataMainKey(0), 1.0);
+    QCOMPARE(graph->dataMainKey(1), 2.0);
+    QCOMPARE(commits, std::vector<QThread*>(3, QThread::currentThread()));
+}
+
+void TestDataFeed::everyGraphFeedMethodReachesTheGraph_data()
+{
+    QTest::addColumn<int>("index");
+    int index = 0;
+    for (const NamedFeedCall& named : graphFeedCalls())
+        QTest::newRow(named.name) << index++;
+}
+
+void TestDataFeed::everyGraphFeedMethodReachesTheGraph()
+{
+    QFETCH(int, index);
+    const NamedFeedCall& named = graphFeedCalls().at(index);
+    QCustomPlot plot;
+    QCPGraph* graph = graphWithRows(plot, { 0, 1, 2 });
+    QVERIFY(onAWorker([feed = graph->feed(), &named] { named.call(feed); }));
+    QCOMPARE(graph->dataCount(), qsizetype(3));
+    QCoreApplication::processEvents();
+    QCOMPARE(graph->dataCount(), qsizetype(named.rows));
+}
+
+void TestDataFeed::setDataCopiesARangeOnTheCallingThread()
+{
+    QCustomPlot plot;
+    QCPGraph* graph = plot.addGraph().get();
+    QVERIFY(onAWorker(
+        [feed = graph->feed()]
+        {
+            Points keys { 0, 1 };
+            Points values { 2, 3 };
+            feed.setData(std::span<double>(keys), std::vector<std::span<double>> { values });
+            std::fill(keys.begin(), keys.end(), -1.0);
+            std::fill(values.begin(), values.end(), -1.0);
+        }));
+    QCoreApplication::processEvents();
+    QCOMPARE(graph->dataCount(), qsizetype(2));
+    QCOMPARE(graph->dataMainKey(1), 1.0);
+    QCOMPARE(graph->dataMainValue(1), 3.0);
+}
+
+void TestDataFeed::setDataMovesAnRvalueContainer()
+{
+    using Samples = std::vector<float, CountingAllocator<float>>;
+    QCustomPlot plot;
+    QCPGraph* graph = plot.addGraph().get();
+    Samples keys { 0, 1 };
+    std::vector<Samples> columns(1, Samples { 2, 3 });
+    const int before = sampleAllocations;
+    graph->feed().setData(std::move(keys), std::move(columns));
+    QCoreApplication::processEvents();
+    QCOMPARE(sampleAllocations.load(), before);
+    QCOMPARE(graph->dataCount(), qsizetype(2));
+    QCOMPARE(graph->dataMainValue(1), 3.0);
+}
+
+void TestDataFeed::aViewKeepsItsBufferThroughTheQueue()
+{
+    struct Buffer
+    {
+        Points keys { 0, 1 };
+        Points values { 2, 3 };
+    };
+    QCustomPlot plot;
+    QCPGraph* graph = plot.addGraph().get();
+    std::weak_ptr<Buffer> buffer;
+    QVERIFY(onAWorker(
+        [feed = graph->feed(), &buffer]
+        {
+            const auto owner = std::make_shared<Buffer>();
+            buffer = owner;
+            feed.viewData(std::span<const double>(owner->keys),
+                          std::vector<std::span<const double>> { owner->values }, owner);
+        }));
+    QVERIFY(!buffer.expired());
+    QCoreApplication::processEvents();
+    QCOMPARE(graph->dataCount(), qsizetype(2));
+    QVERIFY(!buffer.expired());
+
+    plot.removePlottable(QCPHandle<QCPPlottable>(graph));
+    runDeferredDeletes();
+    QVERIFY(buffer.expired());
+}
+
+void TestDataFeed::removalDeletionAndPlotDeletionDisconnect_data()
+{
+    QTest::addColumn<int>("way");
+    int index = 0;
+    for (const Leaving& way : waysToLeave())
+        QTest::newRow(way.name) << index++;
+}
+
+void TestDataFeed::removalDeletionAndPlotDeletionDisconnect()
+{
+    QFETCH(int, way);
+    const test_misuse::Scoped misuses;
+    auto plot = std::make_unique<QCustomPlot>();
+    QCPGraph* graph = plot->addGraph().get();
+    const QCPGraphFeed feed = graph->feed();
+    QVERIFY(feed.connected());
+    feed.addData(0, 0); // still queued when the graph goes
+
+    waysToLeave().at(way).leave(plot, graph);
+
+    QVERIFY(!feed.connected());
+    QVERIFY(onAWorker([feed] { feed.addData(1, 1); }));
+    QCoreApplication::processEvents();
+    runDeferredDeletes();
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+}
+
+void TestDataFeed::aRemovedGraphGivesAClosedFeed_data()
+{
+    QTest::addColumn<bool>("fedBefore");
+    QTest::newRow("first feed") << false;
+    QTest::newRow("fed before") << true;
+}
+
+void TestDataFeed::aRemovedGraphGivesAClosedFeed()
+{
+    QFETCH(bool, fedBefore);
+    const test_misuse::Scoped misuses;
+    QCustomPlot plot;
+    QCPGraph* graph = plot.addGraph().get();
+    if (fedBefore)
+        QVERIFY(graph->feed().connected());
+    // A slot of the removal finds the graph already gone from the plot.
+    bool connectedDuringTheRemoval = true;
+    connect(&plot, &QCustomPlot::plottableRemoved, this,
+            [&] { connectedDuringTheRemoval = graph->feed().connected(); });
+    plot.removePlottable(QCPHandle<QCPPlottable>(graph));
+    QVERIFY(!connectedDuringTheRemoval);
+
+    const QCPGraphFeed feed = graph->feed();
+    QVERIFY(!feed.connected());
+    feed.addData(0, 0);
+    QCoreApplication::processEvents();
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+}
+
+void TestDataFeed::aTakenGraphKeepsItsFeed()
+{
+    QCustomPlot plot;
+    QCPHandle<QCPGraph> graph(graphWithRows(plot, { 0, 1 }));
+    const QCPGraphFeed feed = graph->feed();
+    const std::unique_ptr<QCPGraph> taken = plot.take(graph);
+    QVERIFY(feed.connected());
+    QVERIFY(onAWorker([feed] { feed.addData(2, 2); }));
+    QCoreApplication::processEvents();
+    QCOMPARE(taken->dataCount(), qsizetype(3));
+}
+
+void TestDataFeed::aSlotRemovingTheGraphStopsTheDrain_data()
+{
+    removalDeletionAndPlotDeletionDisconnect_data();
+}
+
+void TestDataFeed::aSlotRemovingTheGraphStopsTheDrain()
+{
+    QFETCH(int, way);
+    auto plot = std::make_unique<QCustomPlot>();
+    QCPGraph* graph = graphWithRows(*plot, { 0, 1 });
+    int commits = 0;
+    connect(graph, &QCPGraph::dataCommitted, this,
+            [&]
+            {
+                ++commits;
+                waysToLeave().at(way).leave(plot, graph);
+            });
+    const QCPGraphFeed feed = graph->feed();
+    for (int i = 2; i < 7; ++i)
+        feed.addData(i, 0);
+    QCoreApplication::processEvents();
+    runDeferredDeletes();
+    QCOMPARE(commits, 1);
+    QVERIFY(!feed.connected());
+}
+
+void TestDataFeed::refusedDataIsReportedOnThePlotThread()
+{
+    const test_misuse::Scoped misuses;
+    qcp::setMisuseHandler(recordWithThread);
+    misuseThread = nullptr;
+    QCustomPlot plot;
+    QCPGraph* graph = graphWithRows(plot, { 0, 1, 2 });
+    QVERIFY(onAWorker([feed = graph->feed()]
+                      { feed.setData(Points { 0, 1 }, Points { 1, 2, 3 }); }));
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+    QCoreApplication::processEvents();
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(misuseThread, QThread::currentThread());
+    QVERIFY2(test_misuse::calls[0].where.find("QCPGraphFeed::setData") != std::string::npos,
+             test_misuse::calls[0].where.c_str());
+    QCOMPARE(graph->dataCount(), qsizetype(3));
+}
+
+void TestDataFeed::aDefaultFeedReportsMisuse()
+{
+    const test_misuse::Scoped misuses;
+    const QCPGraphFeed feed;
+    QVERIFY(!feed.connected());
+    feed.addData(0, 0);
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QCOMPARE(test_misuse::calls[0].what, std::string("the feed names no plottable"));
+    QVERIFY(test_misuse::calls[0].where.find("QCPGraphFeed::addData") != std::string::npos);
+}
+
+void TestDataFeed::aBurstRepaintsOnce()
+{
+    QCustomPlot plot;
+    plot.resize(300, 200);
+    QCPGraph* graph = plot.addGraph().get();
+    plot.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&plot));
+    QTest::qWait(50); // the repaints of the show itself
+    int replots = 0;
+    connect(&plot, &QCustomPlot::afterReplot, this, [&replots] { ++replots; });
+
+    QVERIFY(onAWorker(
+        [feed = graph->feed()]
+        {
+            for (int i = 0; i < 1000; ++i)
+                feed.addData(i, i);
+        }));
+    QTRY_COMPARE(graph->dataCount(), qsizetype(1000));
+    QTRY_VERIFY(replots >= 1);
+    QTest::qWait(50);
+    QVERIFY2(replots <= 2, qPrintable(QString::number(replots)));
+}
+
+void TestDataFeed::aDirectAppendStillRepaintsAtOnce()
+{
+    QCustomPlot plot;
+    QCPGraph* graph = graphWithRows(plot, { 0, 1 });
+    graph->feed().addData(2, 0);
+    QCoreApplication::processEvents();
+    QCOMPARE(graph->dataCount(), qsizetype(3));
+
+    int replots = 0;
+    connect(&plot, &QCustomPlot::afterReplot, this, [&replots] { ++replots; });
+    graph->addData(3, 0);
+    QCOMPARE(replots, 1);
+}
+
+void TestDataFeed::aWaterfallTakesAFeed()
+{
+    const test_misuse::Scoped misuses;
+    QCustomPlot plot;
+    QCPWaterfallGraph* graph = plot.add<QCPWaterfallGraph>().get();
+    const QCPGraphFeed feed = graph->feed();
+    QVERIFY(onAWorker([feed] { feed.setData({ 0, 1 }, { 2, 3 }); }));
+    QCoreApplication::processEvents();
+    QCOMPARE(graph->dataCount(), qsizetype(2));
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+
+    graph->addData(2, 4);
+    feed.addData(2, 4);
+    QCoreApplication::processEvents();
+    QCOMPARE(test_misuse::calls.size(), size_t(2));
+    QCOMPARE(test_misuse::calls[1].what, test_misuse::calls[0].what);
+    QCOMPARE(graph->dataCount(), qsizetype(2));
+}
+
+void TestDataFeed::aGraphRemovedWhileItIsFed()
+{
+    QCustomPlot plot;
+    for (int round = 0; round < 100; ++round)
+    {
+        QCPGraph* graph = plot.addGraph().get();
+        QSemaphore pushed;
+        auto worker = started(
+            [feed = graph->feed(), &pushed]
+            {
+                feed.addData(0, 0);
+                pushed.release();
+                for (int i = 1; feed.connected(); ++i)
+                    feed.addData(i, i);
+            });
+        const bool workerIsFeeding = pushed.tryAcquire(1, 5000);
+        if (round % 2 == 0)
+            QCoreApplication::processEvents();
+        plot.removePlottable(QCPHandle<QCPPlottable>(graph));
+        runDeferredDeletes(); // the graph is freed while the worker may still feed it
+        QVERIFY(worker->wait(5000));
+        QVERIFY(workerIsFeeding);
+        QCoreApplication::processEvents();
+    }
+    QCOMPARE(plot.plottableCount(), 0);
 }

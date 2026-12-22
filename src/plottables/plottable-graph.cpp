@@ -1,6 +1,7 @@
 #include "plottable-graph.h"
 #include "../axis/axis.h"
 #include "../core.h"
+#include "../datasource/data-feed.h"
 #include "../datasource/graph-resampler.h"
 #include "../datasource/resampled-multi-datasource.h"
 #include "../layoutelements/layoutelement-axisrect.h"
@@ -61,6 +62,7 @@ QCPGraph::QCPGraph(QCP::Capabilities required)
 QCPGraph::~QCPGraph()
 {
     beginTeardown(this);
+    closeFeed(); // an event loop a slot opens below must not feed a half-destroyed graph
     // Every part this level hands out is a member, freed right after this body - before the base
     // class reports the graph's destruction and before the pipeline member, whose destroyed() a slot
     // may read them from. Declare them gone first: the data source, the L1 cache and the L2 bins.
@@ -624,6 +626,12 @@ void QCPGraph::addData(double key, std::span<const double> values)
         return;
 }
 
+QCPGraphFeed QCPGraph::feed()
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, QCPGraphFeed());
+    return QCPGraphFeed(feedChannel(), this);
+}
+
 void QCPGraph::setDeferredDataSwap(bool enabled)
 {
     if (enabled == mDeferredDataSwap)
@@ -847,7 +855,10 @@ void QCPGraph::dataChanged()
     if (mPipeline.hasTransform())
         mPipeline.onDataChanged();
     else if (mParentPlot)
-        mParentPlot->replot(); // data, not appearance: a mutation is shown at once (2.x behaviour)
+        // Data, not appearance: a mutation is shown at once (2.x behaviour). A worker's burst runs
+        // in one turn of the event loop and is shown once.
+        mParentPlot->replot(isBeingFed() ? QCustomPlot::rpQueuedReplot
+                                         : QCustomPlot::rpImmediateRefresh);
     if (!alive)
         return; // a busyChanged slot deleted this graph
 

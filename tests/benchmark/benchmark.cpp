@@ -101,6 +101,8 @@ private slots:
     void QCPGraph_AddDataSingleAtEnd();
     void QCPGraph_AddDataSingleAtBegin();
     void QCPGraph_AddDataSingleRandom();
+    void QCPGraph_FeedAppend1000_data();
+    void QCPGraph_FeedAppend1000();
     void QCPGraph_RemoveDataBetween();
     void QCPGraph_RemoveDataAfter();
     void QCPGraph_RemoveDataBefore();
@@ -1528,6 +1530,34 @@ void Benchmark::QCPGraph_AddDataSingleAtBegin()
     }
     QTest::setBenchmarkResult(elapsed / 1e3 / (double)iteration,
                               QTest::WalltimeMilliseconds);
+}
+
+void Benchmark::QCPGraph_FeedAppend1000_data()
+{
+    QTest::addColumn<int>("rows");
+    QTest::newRow("1k rows") << 1000;
+    QTest::newRow("1M rows") << 1000000;
+}
+
+// 1000 one-row appends that wait in the queue and run in one drain. The big graph resamples: it is
+// busy, so each append copies its rows.
+void Benchmark::QCPGraph_FeedAppend1000()
+{
+    QFETCH(int, rows);
+    auto* graph = mPlot->add<QCPGraph>().get();
+    std::vector<double> keys(rows);
+    for (int i = 0; i < rows; ++i)
+        keys[i] = i;
+    graph->setData(keys, std::vector<double>(rows, 0.0));
+    QTRY_VERIFY(!graph->busy());
+    const QCPGraphFeed feed = graph->feed();
+    for (int i = 0; i < 1000; ++i)
+        feed.addData(rows + i, 0.0);
+    QBENCHMARK_ONCE
+    {
+        QCoreApplication::sendPostedEvents(qApp);
+    }
+    QCOMPARE(graph->dataCount(), qsizetype(rows + 1000));
 }
 
 void Benchmark::QCPGraph_AddDataSingleRandom()

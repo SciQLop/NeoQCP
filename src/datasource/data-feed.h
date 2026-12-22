@@ -1,0 +1,172 @@
+#pragma once
+#include "../plottables/plottable-graph.h"
+#include "feed-channel.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <functional>
+#include <initializer_list>
+#include <iterator>
+#include <memory>
+#include <ranges>
+#include <source_location>
+#include <span>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+namespace qcp::detail
+{
+//! The one way every feed method queues its call. \a where is the feed method the user called: it
+//! names the misuse of a call the plottable refuses, reported on the plot's thread.
+template <class Plottable, class Feed>
+void post(const Feed& feed, std::function<void(Plottable&)> call, std::source_location where)
+{
+    postToPlottable(
+        feed,
+        [call = std::move(call)](QCPPlottable& plottable)
+        { call(static_cast<Plottable&>(plottable)); },
+        where);
+}
+
+//! \a range as a container a queued call can hold: moved or copied when it owns its numbers, read
+//! into a vector when it only views them.
+template <IndexableNumericRange Range>
+[[nodiscard]] auto owned(Range&& range)
+{
+    using Container = std::remove_cvref_t<Range>;
+    if constexpr (OwnStorage<Container>)
+        return Container(std::forward<Range>(range));
+    else
+    {
+        std::vector<std::ranges::range_value_t<Container>> copy;
+        copy.reserve(static_cast<std::size_t>(std::ranges::distance(range)));
+        std::ranges::copy(range, std::back_inserter(copy));
+        return copy;
+    }
+}
+
+template <IndexableNumericRange Column>
+[[nodiscard]] auto ownedColumns(std::vector<Column>&& columns)
+{
+    if constexpr (OwnStorage<Column>)
+        return std::move(columns);
+    else
+    {
+        std::vector<decltype(owned(std::declval<Column&>()))> copies;
+        copies.reserve(columns.size());
+        for (Column& column : columns)
+            copies.push_back(owned(column));
+        return copies;
+    }
+}
+} // namespace qcp::detail
+
+/*!
+  What a worker thread holds to send data to a plottable: a small value, free to copy and to use from
+  any thread. The plottable's \c feed() makes one, on the plot's thread.
+
+  Each call is queued and runs on the plot's thread, in the order the calls were made. Once the
+  plottable is removed or deleted, \ref connected is false and further calls are dropped quietly.
+  A default-constructed feed names no plottable: calling it is a misuse.
+*/
+class QCP_LIB_DECL QCPDataFeed
+{
+public:
+    QCPDataFeed() = default;
+
+    //! Whether calls still reach the plottable. Another thread may remove it right after the answer.
+    [[nodiscard]] bool connected() const;
+
+protected:
+    QCPDataFeed(std::shared_ptr<qcp::detail::FeedChannel> channel, QCPPlottable* plottable);
+
+private:
+    friend void qcp::detail::postToPlottable(const QCPDataFeed& feed,
+                                             std::function<void(QCPPlottable&)> call,
+                                             const std::source_location& where);
+
+    std::shared_ptr<qcp::detail::FeedChannel> mChannel; // null: a plottable that was gone already
+    QCPPlottable* mPlottable = nullptr; // only a call the channel runs may dereference it
+};
+
+/*!
+  The data calls of a \ref QCPGraph, from any thread (see \ref QCPGraph::feed). Each takes the
+  arguments of the graph's own method and does the same, later, on the plot's thread. Data the graph
+  refuses is reported there too.
+*/
+class QCP_LIB_DECL QCPGraphFeed : public QCPDataFeed
+{
+public:
+    QCPGraphFeed() = default;
+
+    // The ranges are read before the call returns; a container handed over as an rvalue is moved.
+    template <IndexableNumericRange KC, IndexableNumericRange VC>
+    void setData(KC&& keys, std::vector<VC>&& valueColumns, bool alreadySorted = false) const
+    {
+        qcp::detail::post<QCPGraph>(
+            *this,
+            [keys = qcp::detail::owned(std::forward<KC>(keys)),
+             columns = qcp::detail::ownedColumns(std::move(valueColumns)),
+             alreadySorted](QCPGraph& graph) mutable
+            { graph.setData(std::move(keys), std::move(columns), alreadySorted); },
+            std::source_location::current());
+    }
+    template <QCPNumberRange K, QCPColumns C>
+    void setData(const K& keys, const C& columns, bool alreadySorted = false) const
+    {
+        setData(qcp::toDoubles(keys), qcp::detail::toColumnsOfDoubles(columns), alreadySorted);
+    }
+    template <QCPNumberRange K, QCPNumbersOnly V>
+    void setData(const K& keys, const V& values, bool alreadySorted = false) const
+    {
+        setData(qcp::toDoubles(keys), qcp::toDoubles(values), alreadySorted);
+    }
+    void setData(const QVector<double>& keys, const QVector<double>& values,
+                 bool alreadySorted = false) const;
+    void setData(std::vector<double> keys, std::vector<double> values,
+                 bool alreadySorted = false) const;
+    void setData(std::initializer_list<double> keys, std::initializer_list<double> values,
+                 bool alreadySorted = false) const;
+
+    void addData(const QVector<double>& keys, const QVector<double>& values,
+                 bool alreadySorted = false) const;
+    void addData(double key, double value) const;
+    void addData(const QVector<double>& keys, std::vector<QVector<double>> columns,
+                 bool alreadySorted = false) const;
+    //! \a values is copied before the call returns.
+    void addData(double key, std::span<const double> values) const;
+    void removeDataBefore(double key) const;
+    void removeDataAfter(double key) const;
+    void removeData(double fromKey, double toKey) const;
+
+    //! The viewed buffer must stay still from this call on, until \a keeper is let go.
+    template <typename K, typename V>
+    void viewData(std::span<const K> keys, std::vector<std::span<const V>> valueColumns,
+                  qcp::Keeper keeper) const
+    {
+        qcp::detail::post<QCPGraph>(
+            *this,
+            [keys, columns = std::move(valueColumns), keeper = std::move(keeper)](
+                QCPGraph& graph) mutable
+            { graph.viewData(keys, std::move(columns), std::move(keeper)); },
+            std::source_location::current());
+    }
+    template <typename K, typename V>
+    void viewRowMajorData(std::span<const K> keys, const V* values, qsizetype columns,
+                          qsizetype stride, qcp::Keeper keeper) const
+    {
+        qcp::detail::post<QCPGraph>(
+            *this,
+            [keys, values, columns, stride, keeper = std::move(keeper)](QCPGraph& graph) mutable
+            { graph.viewRowMajorData(keys, values, columns, stride, std::move(keeper)); },
+            std::source_location::current());
+    }
+
+    void setDataSource(std::unique_ptr<QCPMultiDataSource> source) const;
+    void setDataSource(std::shared_ptr<QCPMultiDataSource> source) const;
+
+private:
+    friend class QCPGraph;
+    using QCPDataFeed::QCPDataFeed;
+};

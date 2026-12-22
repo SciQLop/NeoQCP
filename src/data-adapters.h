@@ -269,6 +269,22 @@ template <QCPNumberRange R>
 {
     return detail::toContainer<std::vector<double>>(r);
 }
+
+namespace detail
+{
+//! One std::vector<double> per value column, each column read once.
+template <QCPColumns C>
+[[nodiscard]] auto toColumnsOfDoubles(const C& columns) -> std::vector<std::vector<double>>
+{
+    auto adapted = qcp::columns(columns);
+    std::vector<std::vector<double>> copied;
+    if constexpr (std::ranges::sized_range<decltype(adapted)>)
+        copied.reserve(static_cast<std::size_t>(std::ranges::size(adapted)));
+    for (auto&& column : adapted)
+        copied.push_back(toDoubles(column));
+    return copied;
+}
+} // namespace detail
 } // namespace qcp
 
 #endif // QCP_DATA_ADAPTERS_H

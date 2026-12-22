@@ -1,0 +1,122 @@
+#include "data-feed.h"
+#include "../misuse.h"
+
+void qcp::detail::postToPlottable(const QCPDataFeed& feed, std::function<void(QCPPlottable&)> call,
+                                  const std::source_location& where)
+{
+    if (!feed.mPlottable)
+        return qcp::reportMisuse(where.function_name(), "the feed names no plottable");
+    if (!feed.mChannel)
+        return;
+    feed.mChannel->push(
+        [plottable = feed.mPlottable, call = std::move(call), where]
+        {
+            if (goingAway(plottable))
+                return;
+            const qcp::MisuseSite site(where); // thread-local, so opened here and not by the caller
+            plottable->runFeedCall(call);
+        });
+}
+
+QCPDataFeed::QCPDataFeed(std::shared_ptr<qcp::detail::FeedChannel> channel, QCPPlottable* plottable)
+        : mChannel(std::move(channel)), mPlottable(plottable)
+{
+}
+
+bool QCPDataFeed::connected() const
+{
+    return mChannel && mChannel->isOpen();
+}
+
+void QCPGraphFeed::setData(const QVector<double>& keys, const QVector<double>& values,
+                           bool alreadySorted) const
+{
+    setData(std::vector<double>(keys.begin(), keys.end()),
+            std::vector<double>(values.begin(), values.end()), alreadySorted);
+}
+
+void QCPGraphFeed::setData(std::vector<double> keys, std::vector<double> values,
+                           bool alreadySorted) const
+{
+    qcp::detail::post<QCPGraph>(
+        *this,
+        [keys = std::move(keys), values = std::move(values), alreadySorted](QCPGraph& graph) mutable
+        { graph.setData(std::move(keys), std::move(values), alreadySorted); },
+        std::source_location::current());
+}
+
+void QCPGraphFeed::setData(std::initializer_list<double> keys, std::initializer_list<double> values,
+                           bool alreadySorted) const
+{
+    setData(std::vector<double>(keys), std::vector<double>(values), alreadySorted);
+}
+
+void QCPGraphFeed::addData(const QVector<double>& keys, const QVector<double>& values,
+                           bool alreadySorted) const
+{
+    qcp::detail::post<QCPGraph>(
+        *this,
+        [keys, values, alreadySorted](QCPGraph& graph) { graph.addData(keys, values, alreadySorted); },
+        std::source_location::current());
+}
+
+void QCPGraphFeed::addData(double key, double value) const
+{
+    qcp::detail::post<QCPGraph>(
+        *this, [key, value](QCPGraph& graph) { graph.addData(key, value); },
+        std::source_location::current());
+}
+
+void QCPGraphFeed::addData(const QVector<double>& keys, std::vector<QVector<double>> columns,
+                           bool alreadySorted) const
+{
+    qcp::detail::post<QCPGraph>(
+        *this,
+        [keys, columns = std::move(columns), alreadySorted](QCPGraph& graph) mutable
+        { graph.addData(keys, std::move(columns), alreadySorted); },
+        std::source_location::current());
+}
+
+void QCPGraphFeed::addData(double key, std::span<const double> values) const
+{
+    qcp::detail::post<QCPGraph>(
+        *this,
+        [key, row = std::vector<double>(values.begin(), values.end())](QCPGraph& graph)
+        { graph.addData(key, std::span<const double>(row)); },
+        std::source_location::current());
+}
+
+void QCPGraphFeed::removeDataBefore(double key) const
+{
+    qcp::detail::post<QCPGraph>(
+        *this, [key](QCPGraph& graph) { graph.removeDataBefore(key); },
+        std::source_location::current());
+}
+
+void QCPGraphFeed::removeDataAfter(double key) const
+{
+    qcp::detail::post<QCPGraph>(
+        *this, [key](QCPGraph& graph) { graph.removeDataAfter(key); },
+        std::source_location::current());
+}
+
+void QCPGraphFeed::removeData(double fromKey, double toKey) const
+{
+    qcp::detail::post<QCPGraph>(
+        *this, [fromKey, toKey](QCPGraph& graph) { graph.removeData(fromKey, toKey); },
+        std::source_location::current());
+}
+
+void QCPGraphFeed::setDataSource(std::unique_ptr<QCPMultiDataSource> source) const
+{
+    setDataSource(std::shared_ptr<QCPMultiDataSource>(std::move(source)));
+}
+
+void QCPGraphFeed::setDataSource(std::shared_ptr<QCPMultiDataSource> source) const
+{
+    qcp::detail::post<QCPGraph>(
+        *this,
+        [source = std::move(source)](QCPGraph& graph) mutable
+        { graph.setDataSource(std::move(source)); },
+        std::source_location::current());
+}

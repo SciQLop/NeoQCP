@@ -28,9 +28,12 @@
 #include "../layoutelements/area.h"
 
 #include "axis/axis.h"
+#include <QScopeGuard>
 #include <QSet>
+#include <utility>
 #include "core.h"
 #include "layoutelements/layoutelement-axisrect.h"
+#include "datasource/feed-channel.h"
 #include "datasource/pipeline-scheduler.h"
 #include "layoutelements/layoutelement-legend.h"
 #include "plottable1d.h"
@@ -564,6 +567,7 @@ QCPHandle<QCPArea> QCPPlottable::area() const
 QCPPlottable::~QCPPlottable()
 {
     beginTeardown(this);
+    closeFeed(); // before the slots below: one may open an event loop
     // The group's membersChanged and the plot's plottableDestroyed reach user slots while this
     // object is on its way out: asking to remove it again is not a mistake.
     if (mRegisteredPlot)
@@ -578,6 +582,39 @@ QCPPlottable::~QCPPlottable()
         delete mSelectionDecorator;
         mSelectionDecorator = nullptr;
     }
+}
+
+void QCPPlottable::retireParts()
+{
+    mBusyDebounceTimer.stop();
+    closeFeed();
+}
+
+std::shared_ptr<qcp::detail::FeedChannel> QCPPlottable::feedChannel()
+{
+    if (qcp::detail::goingAway(this))
+        closeFeed();
+    else if (!mFeedChannel)
+        mFeedChannel = std::make_shared<qcp::detail::FeedChannel>();
+    return mFeedChannel;
+}
+
+void QCPPlottable::closeFeed()
+{
+    if (mFeedChannel)
+        mFeedChannel->close();
+}
+
+void QCPPlottable::runFeedCall(const std::function<void(QCPPlottable&)>& call)
+{
+    const bool outer = std::exchange(mBeingFed, true);
+    const auto restore = qScopeGuard(
+        [alive = QPointer<QCPPlottable>(this), outer]
+        {
+            if (alive) // a slot of the call may delete the plottable
+                alive->mBeingFed = outer;
+        });
+    call(*this);
 }
 
 /*!

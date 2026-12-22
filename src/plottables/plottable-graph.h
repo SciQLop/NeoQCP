@@ -33,6 +33,7 @@
 #include <vector>
 
 class QCPFillBetween;
+class QCPGraphFeed;
 class QCPPlottableRhiLayer;
 
 template <typename Part>
@@ -136,13 +137,7 @@ public:
     template <QCPNumberRange K, QCPColumns C>
     void setData(const K& keys, const C& columns, bool alreadySorted = false)
     {
-        auto adapted = qcp::columns(columns);
-        std::vector<std::vector<double>> copied;
-        if constexpr (std::ranges::sized_range<decltype(adapted)>)
-            copied.reserve(static_cast<std::size_t>(std::ranges::size(adapted)));
-        for (auto&& column : adapted)
-            copied.push_back(qcp::toDoubles(column));
-        setData(qcp::toDoubles(keys), std::move(copied), alreadySorted);
+        setData(qcp::toDoubles(keys), qcp::detail::toColumnsOfDoubles(columns), alreadySorted);
     }
 
     //! One-column data from any QCPNumberRange, a span or a view say: read once into the graph's
@@ -212,6 +207,10 @@ public:
             keys, values, static_cast<qsizetype>(keys.size()), columns, stride,
             std::move(keeper)));
     }
+
+    //! What a worker thread sends this graph's data through (see QCPGraphFeed). Called on the
+    //! plot's thread. It is not connected when the graph is already removed.
+    [[nodiscard]] QCPGraphFeed feed();
 
     struct Fill {
         int owner = -1;

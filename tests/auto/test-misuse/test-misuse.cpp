@@ -808,6 +808,8 @@ const std::vector<NamedEntry>& entryPoints()
               g.addData(0.0, std::span<const double>(values));
               return true;
           } },
+        { "graph feed()",
+          [](QCustomPlot&, QCPAxisRect&, QCPGraph& g) { return !g.feed().connected(); } },
         { "line", [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) { return !r.line(Points { 0, 1 }, Points { 2, 3 }, {}); } },
         { "line(columns)",
           [](QCustomPlot&, QCPAxisRect& r, QCPGraph&) {

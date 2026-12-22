@@ -28,7 +28,10 @@
 
 #include "../handle-fwd.h"
 #include <QTimer>
+#include <functional>
+#include <memory>
 #include <optional>
+#include <source_location>
 
 #include "../coordinate-system.h"
 #include "../drawable.h"
@@ -52,6 +55,16 @@ class QCPLegend;
 class QCPAxisRect;
 class QCPCoordinateSystem;
 class QCPPipelineScheduler;
+class QCPDataFeed;
+
+namespace qcp::detail
+{
+class FeedChannel;
+//! Queues \a call for the plottable \a feed names (see post() in data-feed.h). The calling thread
+//! never reads that plottable: it may be gone already.
+QCP_LIB_DECL void postToPlottable(const QCPDataFeed& feed, std::function<void(QCPPlottable&)> call,
+                                  const std::source_location& where);
+} // namespace qcp::detail
 
 class QCP_LIB_DECL QCPSelectionDecorator
 {
@@ -376,7 +389,15 @@ protected:
     //! Stops the busy debounce, which would otherwise fire on a retired plottable and ask for a
     //! repaint of one that has left the plot (QCPTeardown::retireParts). A family with a pipeline
     //! or a timer of its own overrides this and calls it.
-    void retireParts() override { mBusyDebounceTimer.stop(); }
+    void retireParts() override;
+
+    //! The channel every feed of this plottable shares, made on first use. Once the plottable is
+    //! going away it is closed, and null when no feed was ever made.
+    [[nodiscard]] std::shared_ptr<qcp::detail::FeedChannel> feedChannel();
+    //! Disconnects every feed of this plottable, for good.
+    void closeFeed();
+    //! Whether the change being made came through a feed: a burst of them repaints once.
+    [[nodiscard]] bool isBeingFed() const { return mBeingFed; }
     //! The legend row, per family: a graph adds a group row, intervals their own.
     virtual void doAddToLegend(QCPLegend* legend);
     virtual void doRemoveFromLegend(QCPLegend* legend) const;
@@ -531,6 +552,8 @@ private:
     bool mEffectiveBusy = false;
     mutable bool mReportedLostAxis = false; // one misuse per loss, not one per replot
     QTimer mBusyDebounceTimer;
+    std::shared_ptr<qcp::detail::FeedChannel> mFeedChannel;
+    bool mBeingFed = false;
     QList<QPointer<QCPLayerable>> mDependents;
 
     std::optional<QString> mBusyIndicatorSymbol;
@@ -539,6 +562,7 @@ private:
     std::optional<int> mBusyHideDelayMs;
 
     void onDebounceTimeout();
+    void runFeedCall(const std::function<void(QCPPlottable&)>& call);
     //! Puts the cycle's colour on mPen and on the components (through cycleColorsChanged()), then
     //! repaints.
     void applyCycleColors();
@@ -555,6 +579,9 @@ private:
     //! Marks the legend rows that show \a plottable, raw: a setter marks what a name change moved.
     static void markLegendRows(QCPLayoutElement* element, QCPPlottable* plottable);
 
+    friend void qcp::detail::postToPlottable(const QCPDataFeed& feed,
+                                             std::function<void(QCPPlottable&)> call,
+                                             const std::source_location& where);
     friend class QCustomPlot;
     friend class QCPSelectionDecorator;
     friend class QCPArea; // its pen and brush are part of what a plottable draws
