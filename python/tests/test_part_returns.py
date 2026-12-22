@@ -23,7 +23,7 @@ from NeoQCP import NeoQCPBindings as B
 # Bound classes that are parts of a plot. Value types and handle wrappers are not.
 # Tickers are plain objects that an axis shares (Python builds one itself), not parts of the plot.
 # Label renderers are typesetters of the process (the default, LaTeX), which no plot owns.
-VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPConnector", "QCPDataBox", "QCPDataRange", "QCPDataSelection", "QCPGraphData", "QCPHitAction", "QCPItemAnchor", "QCPItemAnchorOps", "QCPItemPosition", "QCPItemPositionOps", "QCPKeyWindow", "QCPLabelRenderer", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown", "QCPTransform",
+VALUE_CLASSES = {"QCP", "QCPColorGradient", "QCPConnector", "QCPDataBox", "QCPDataFeed", "QCPDataRange", "QCPDataSelection", "QCPGraphData", "QCPGraphFeed", "QCPHistogram2DFeed", "QCPHitAction", "QCPItemAnchor", "QCPItemAnchorOps", "QCPItemPosition", "QCPItemPositionOps", "QCPKeyWindow", "QCPLabelRenderer", "QCPLineEnding", "QCPPlottableInterface1D", "QCPRange", "QCPScale", "QCPScatterStyle", "QCPTextStyle", "QCPTeardown", "QCPTransform",
                  "QCPAxisTicker", "QCPAxisTickerDateTime", "QCPAxisTickerFixed", "QCPAxisTickerLog", "QCPAxisTickerPi", "QCPAxisTickerSymlog", "QCPAxisTickerText", "QCPAxisTickerTime"}
 PART_CLASSES = {
     name: cls

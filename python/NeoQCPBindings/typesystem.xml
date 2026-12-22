@@ -1943,6 +1943,8 @@
     <object-type name="QCPPlottable" parent-management="yes" force-abstract="yes">
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <!-- Disconnects every feed for good: only the plottable's own teardown calls it. -->
+        <modify-function signature="closeFeed()" remove="all"/>
         <modify-function signature="system()const" remove="all"/>
         <add-function signature="system()const" return-type="QCPCoordinateSystem*">
             <inject-code class="target" position="beginning">%PYARG_0 = partPointerToPython&lt;QCPCoordinateSystem&gt;(%CPPSELF->system().get());</inject-code>
@@ -4086,6 +4088,59 @@
             </inject-code>
         </add-function>
     </object-type>
+    <!-- The feeds: what graph.feed() and histogram.feed() return, for a worker thread to send data through. The
+         worker's thread reads the arrays and raises on bad ones; the plot's thread applies the call. -->
+    <value-type name="QCPDataFeed" default-constructor="QCPDataFeed()"/>
+    <value-type name="QCPGraphFeed" default-constructor="QCPGraphFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <modify-function signature="^setData\(.*$" remove="all"/>
+        <modify-function signature="^addData\(.*$" remove="all"/>
+        <modify-function signature="^removeData.*$" remove="all"/>
+        <add-function signature="setData(PyObject@keys@, PyObject@values@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!feedData(*%CPPSELF, %1, %2))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <!-- One block of rows, or one row at one key. A single function reads both: a numpy array passes shiboken's
+             test for a double, so an overload on the key's type would take it for one. -->
+        <add-function signature="addData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
+            <inject-code class="target" position="beginning">
+                if (!feedAppend(*%CPPSELF, %1, %2, %3, std::source_location::current()))
+                    return nullptr;
+            </inject-code>
+        </add-function>
+        <add-function signature="removeDataBefore(double@key@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                feedEdit(*%CPPSELF, [key = %1](QCPGraph&amp; graph) { graph.removeDataBefore(key); }, std::source_location::current());
+            </inject-code>
+        </add-function>
+        <add-function signature="removeDataAfter(double@key@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                feedEdit(*%CPPSELF, [key = %1](QCPGraph&amp; graph) { graph.removeDataAfter(key); }, std::source_location::current());
+            </inject-code>
+        </add-function>
+        <add-function signature="removeData(double@fromKey@, double@toKey@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                feedEdit(*%CPPSELF, [from = %1, to = %2](QCPGraph&amp; graph) { graph.removeData(from, to); }, std::source_location::current());
+            </inject-code>
+        </add-function>
+    </value-type>
+    <value-type name="QCPHistogram2DFeed" default-constructor="QCPHistogram2DFeed()">
+        <inject-code class="native" position="beginning" file="glue.h"/>
+        <inject-code class="native" position="beginning" file="glue-data.h"/>
+        <add-function signature="setData(PyObject@keys@, PyObject@values@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                auto keys = doublesOf(%1, "keys");
+                auto values = doublesOf(%2, "values");
+                if (!keys || !values || !hasSameLength(*keys, *values))
+                    return nullptr;
+                %CPPSELF->setData(std::move(*keys), std::move(*values));
+            </inject-code>
+        </add-function>
+    </value-type>
+
     <object-type name="QCPGraph" parent-management="yes">
         <!-- The bool* out-argument cannot cross as a Python pointer: the hit rows are the arguments and the
              changed flag is the result. -->

@@ -1,4 +1,5 @@
-// The value columns of a plot call: the columns of an array, the keys they share, and the source a graph reads them through.
+// The value columns of a plot call: the columns of an array, the keys they share, the source a graph reads them through,
+// and the calls a graph's feed queues with them.
 // Included through glue-data.h, so every wrapper sees it.
 #ifndef NEOQCP_BINDINGS_GLUE_COLUMNS_H
 #define NEOQCP_BINDINGS_GLUE_COLUMNS_H
@@ -6,8 +7,10 @@
 #include <qcustomplot.h>
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <memory>
 #include <optional>
+#include <source_location>
 #include <span>
 #include <string_view>
 #include <tuple>
@@ -104,6 +107,29 @@ inline bool hasKeyLength(const NeoqcpColumn& keys, const std::vector<NeoqcpColum
     });
 }
 
+struct NeoqcpRows {
+    NeoqcpColumn keys;
+    std::vector<NeoqcpColumn> columns;
+};
+
+// The rows of a data call: \a readColumns reads the values. Nullopt with the error set when an input is not
+// numbers or the lengths differ.
+template <typename ReadColumns>
+std::optional<NeoqcpRows> neoqcpRows(PyObject* keys, PyObject* values, ReadColumns readColumns)
+{
+    auto keyColumn = neoqcpColumn(keys, "keys");
+    if (!keyColumn)
+        return std::nullopt;
+    auto columns = readColumns(values, "values");
+    if (!columns)
+        return std::nullopt;
+    if (!hasKeyLength(*keyColumn, *columns)) {
+        PyErr_SetString(PyExc_ValueError, "keys and values must have equal length");
+        return std::nullopt;
+    }
+    return NeoqcpRows { std::move(*keyColumn), std::move(*columns) };
+}
+
 template <typename Span>
 using SpanValue = std::remove_const_t<typename Span::element_type>;
 
@@ -140,6 +166,15 @@ inline std::vector<double> asDoubles(const NeoqcpNumbers& numbers)
     return std::visit([](const auto& span) { return std::vector<double>(span.begin(), span.end()); }, numbers);
 }
 
+inline std::vector<std::vector<double>> copiesOf(const std::vector<NeoqcpColumn>& columns)
+{
+    std::vector<std::vector<double>> copies;
+    copies.reserve(columns.size());
+    for (const NeoqcpColumn& column : columns)
+        copies.push_back(asDoubles(column.numbers));
+    return copies;
+}
+
 // The view over the arrays when every input is a buffer and the keys are finite and sorted; nullptr
 // otherwise.
 inline std::shared_ptr<QCPMultiDataSource> viewSourceOf(const NeoqcpColumn& keys, const std::vector<NeoqcpColumn>& columns)
@@ -165,11 +200,7 @@ inline void setDataInPlace(QCPGraph& graph, const NeoqcpColumn& keys, const std:
         graph.setDataSource(std::move(view));
         return;
     }
-    std::vector<std::vector<double>> copied;
-    copied.reserve(columns.size());
-    for (const NeoqcpColumn& column : columns)
-        copied.push_back(asDoubles(column.numbers));
-    graph.setData(asDoubles(keys.numbers), std::move(copied));
+    graph.setData(asDoubles(keys.numbers), copiesOf(columns));
 }
 
 // A graph whose data is a view of a caller's array cannot grow. Its first append or removal copies the rows
@@ -196,6 +227,126 @@ inline void ownDataForAppend(QCPGraph& graph)
             columns[c].push_back(edited.valueAt(static_cast<int>(c), i));
     }
     graph.setData(std::move(keys), std::move(columns));
+}
+
+// A list or a tuple of columns, [[...], [...]]: its first entry is a sequence, not a number.
+inline bool isListOfColumns(PyObject* values)
+{
+    if (!PyList_Check(values) && !PyTuple_Check(values))
+        return false;
+    Shiboken::AutoDecRef first(PySequence_GetItem(values, 0));
+    if (first.isNull()) {
+        PyErr_Clear();
+        return false;
+    }
+    return !isOneNumber(first.object()) && PySequence_Check(first.object());
+}
+
+// The columns of an append: what neoqcpColumns reads, or a list of columns, as QCPGraph.addData takes it.
+inline std::optional<std::vector<NeoqcpColumn>> appendedColumns(PyObject* values, const char* name)
+{
+    if (!isListOfColumns(values))
+        return neoqcpColumns(values, name);
+    Shiboken::AutoDecRef iterator(PyObject_GetIter(values));
+    if (iterator.isNull())
+        return std::nullopt;
+    std::vector<NeoqcpColumn> columns;
+    while (PyObject* item = PyIter_Next(iterator.object())) {
+        Shiboken::AutoDecRef held(item);
+        auto column = neoqcpColumn(item, name);
+        if (!column)
+            return std::nullopt;
+        columns.push_back(std::move(*column));
+    }
+    if (PyErr_Occurred())
+        return std::nullopt;
+    return columns;
+}
+
+inline QVector<double> asQVector(const NeoqcpColumn& column)
+{
+    return std::visit([](const auto& span) { return QVector<double>(span.begin(), span.end()); }, column.numbers);
+}
+
+// The feed calls below read and check their arguments on the calling thread, which holds the GIL. What they
+// queue runs on the plot's thread, or is freed on either one, without it: so it holds C++ numbers, or a view
+// whose guard (NeoqcpBuffer) takes the GIL itself.
+
+inline bool feedData(const QCPGraphFeed& feed, PyObject* keys, PyObject* values)
+{
+    const auto rows = neoqcpRows(keys, values, neoqcpColumns);
+    if (!rows)
+        return false;
+    if (auto view = viewSourceOf(rows->keys, rows->columns))
+        feed.setDataSource(std::move(view));
+    else
+        feed.setData(asDoubles(rows->keys.numbers), copiesOf(rows->columns));
+    return true;
+}
+
+// Queues \a edit, an append or a removal, after the copy of a viewed array it needs. The scope holds the
+// signals of that copy back until the edit is done: a slot may delete the graph.
+template <typename Edit>
+void feedEdit(const QCPGraphFeed& feed, Edit edit, std::source_location where)
+{
+    qcp::detail::post<QCPGraph>(
+        feed,
+        [edit = std::move(edit)](QCPGraph& graph) {
+            const QCPEmissionScope scope;
+            ownDataForAppend(graph);
+            edit(graph);
+        },
+        where);
+}
+
+// The double of one number (see isOneNumber). Nullopt with the error set when it is too large.
+inline std::optional<double> doubleOf(PyObject* number)
+{
+    const double value = PyFloat_AsDouble(number);
+    if (value == -1.0 && PyErr_Occurred())
+        return std::nullopt;
+    return value;
+}
+
+inline bool feedRow(const QCPGraphFeed& feed, PyObject* key, PyObject* value, std::source_location where)
+{
+    const auto newKey = doubleOf(key);
+    if (!newKey)
+        return false;
+    if (isOneNumber(value)) {
+        const auto number = doubleOf(value);
+        if (!number)
+            return false;
+        feedEdit(feed, [k = *newKey, v = *number](QCPGraph& graph) { graph.addData(k, v); }, where);
+        return true;
+    }
+    const auto row = neoqcpColumn(value, "value");
+    if (!row)
+        return false;
+    feedEdit(feed,
+             [k = *newKey, numbers = asDoubles(row->numbers)](QCPGraph& graph) {
+                 graph.addData(k, std::span<const double>(numbers));
+             },
+             where);
+    return true;
+}
+
+inline bool feedAppend(const QCPGraphFeed& feed, PyObject* keys, PyObject* values, bool alreadySorted,
+                       std::source_location where)
+{
+    if (isOneNumber(keys))
+        return feedRow(feed, keys, values, where);
+    const auto rows = neoqcpRows(keys, values, appendedColumns);
+    if (!rows)
+        return false;
+    std::vector<QVector<double>> columns;
+    std::ranges::transform(rows->columns, std::back_inserter(columns), asQVector);
+    feedEdit(feed,
+             [newKeys = asQVector(rows->keys), columns = std::move(columns), alreadySorted](QCPGraph& graph) {
+                 graph.addData(newKeys, columns, alreadySorted);
+             },
+             where);
+    return true;
 }
 
 #endif
