@@ -54,7 +54,7 @@ and for SciQLopPlots, which will be rebuilt on 3.0:
 3. **New data is announced.** One signal on `QCPPlottable` when the plottable has taken new data.
 4. **Threads come back.** All plots share one outer pool whose idle threads exit.
 5. **Data from any thread, safely.** A worker feeds data through a handle made for it; plottable methods stay
-   GUI-thread only and every mutator checks its thread.
+   GUI-thread only.
 6. **One colour map.** `QCPColorMap` is the async, source-based colour map; the cell-grid use case survives on
    top of it.
 
@@ -70,7 +70,7 @@ and for SciQLopPlots, which will be rebuilt on 3.0:
 ## Anti-goals (a failure even if it works)
 
 - A C++ or Python program that reads freed memory because a buffer died first.
-- A worker-thread call that races silently instead of being queued or refused.
+- A feed call from a worker thread that races silently instead of being queued or dropped.
 - A keeper rule so heavy that the examples grow boilerplate (maintainer API style: examples drive the API).
 
 ## Approaches considered
@@ -137,9 +137,10 @@ and for SciQLopPlots, which will be rebuilt on 3.0:
 
 ### Thread checks
 
-- Every plottable, axis, item and plot mutator checks its thread through the existing check and refuses with a
-  misuse report. Mutators on `Ops` handles (`QCPColorMapDataOps`, `QCPMultiDataSourceOps`, ...) check their
-  owner's thread too: they edit a part without being its methods. Getters stay unchecked and documented GUI-thread only. Handles are not cross-thread tokens.
+- Corrected 2026-12-22: existing setters get no new check. The maintainer settled it on 2026-12-12
+  (`docs/plans/neoqcp-3/python-step2-rulings.md`): the entry points guarded today stay guarded, the other ~700 setters
+  do not. The first version of this section contradicted that ruling. `feed()` is new and checks its thread.
+- Every call but a feed's is documented GUI-thread only. Handles are not cross-thread tokens.
 
 ### Pools
 
@@ -181,8 +182,7 @@ Each step ends with something that runs and is tested, and gets its own plan, in
    source constructor; `dataCommitted()` and the `dataChanged()` re-stage fix; getters read the displayed data;
    the shared expiring pool. Python glue, tests, docs (`graphs.md`, `performance.md`, `limits.md`) and the one
    snippet that views data follow. (Examples have no `viewData` call.)
-2. **Threads.** `QCPDataFeed` for `QCPGraph` and `QCPHistogram2D`; the thread check on every mutator and `Ops`
-   handle; `docs/python.md` thread section rewritten; a
+2. **Threads.** `QCPDataFeed` for `QCPGraph` and `QCPHistogram2D`; `docs/python.md` thread section rewritten; a
    streaming example fed from a `QThread`, with its Python twin.
 3. **One colour map.** Inventory, then the merge above; every example, snippet, picture and Python twin ported;
    pictures A/B'd.
