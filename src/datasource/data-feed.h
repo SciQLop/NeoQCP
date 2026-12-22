@@ -168,5 +168,5 @@ public:
 
 private:
     friend class QCPGraph;
-    using QCPDataFeed::QCPDataFeed;
+    QCPGraphFeed(std::shared_ptr<qcp::detail::FeedChannel> channel, QCPGraph* graph);
 };

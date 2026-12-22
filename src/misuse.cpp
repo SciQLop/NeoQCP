@@ -34,6 +34,11 @@ MisuseSite::MisuseSite(const std::source_location& where) : mOuter(tSite)
         tSite = where.function_name();
 }
 
+MisuseSite::MisuseSite(const std::source_location& where, SeparateCall) : mOuter(tSite)
+{
+    tSite = where.function_name();
+}
+
 MisuseSite::~MisuseSite()
 {
     tSite = mOuter;

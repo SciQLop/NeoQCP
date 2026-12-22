@@ -396,7 +396,8 @@ protected:
     [[nodiscard]] std::shared_ptr<qcp::detail::FeedChannel> feedChannel();
     //! Disconnects every feed of this plottable, for good.
     void closeFeed();
-    //! Whether the change being made came through a feed: a burst of them repaints once.
+    //! Whether a feed call is running on this plottable: its change asks for a queued repaint, so a
+    //! burst of calls repaints once. An edit a slot makes directly while the call runs counts too.
     [[nodiscard]] bool isBeingFed() const { return mBeingFed; }
     //! The legend row, per family: a graph adds a group row, intervals their own.
     virtual void doAddToLegend(QCPLegend* legend);

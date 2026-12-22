@@ -32,10 +32,14 @@ private slots:
     void aTakenGraphKeepsItsFeed();
     void aSlotRemovingTheGraphStopsTheDrain_data();
     void aSlotRemovingTheGraphStopsTheDrain();
+    void aGraphLeavingInANestedLoopStopsTheDrain_data();
+    void aGraphLeavingInANestedLoopStopsTheDrain();
     void refusedDataIsReportedOnThePlotThread();
+    void aCallRunInANestedLoopIsNamedItself();
     void aDefaultFeedReportsMisuse();
     void aBurstRepaintsOnce();
     void aDirectAppendStillRepaintsAtOnce();
+    void aSlotsOwnEditDuringAFeedCallReachesTheScreen();
     void aWaterfallTakesAFeed();
     void aGraphRemovedWhileItIsFed();
 };

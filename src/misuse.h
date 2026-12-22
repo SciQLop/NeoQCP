@@ -29,13 +29,22 @@ QCP_LIB_DECL void reportMisuse(const char* where, const char* what);
 // from another one is refused as a misuse.
 [[nodiscard]] QCP_LIB_DECL bool onObjectThread(const QObject& object);
 
+// Marks a call that starts on its own (see MisuseSite): nothing below it on the stack asked for it.
+struct SeparateCall
+{
+    explicit constexpr SeparateCall() = default;
+};
+
 // While one lives, every report on this thread names \a where instead of the check that raised it. A
 // handle setter runs its change inside one, so a refusal deep in the change names the setter the
 // user chained. The outermost wins: a setter that chains another still names the user's call.
+// A queued call may run in an event loop opened inside another call: with SeparateCall its own name
+// replaces that call's while it runs.
 class QCP_LIB_DECL MisuseSite
 {
 public:
     explicit MisuseSite(const std::source_location& where);
+    MisuseSite(const std::source_location& where, SeparateCall);
     ~MisuseSite();
     MisuseSite(const MisuseSite&) = delete;
     MisuseSite& operator=(const MisuseSite&) = delete;

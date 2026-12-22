@@ -13,7 +13,8 @@ void qcp::detail::postToPlottable(const QCPDataFeed& feed, std::function<void(QC
         {
             if (goingAway(plottable))
                 return;
-            const qcp::MisuseSite site(where); // thread-local, so opened here and not by the caller
+            // Thread-local, so opened here and not by the caller.
+            const qcp::MisuseSite site(where, qcp::SeparateCall());
             plottable->runFeedCall(call);
         });
 }
@@ -26,6 +27,11 @@ QCPDataFeed::QCPDataFeed(std::shared_ptr<qcp::detail::FeedChannel> channel, QCPP
 bool QCPDataFeed::connected() const
 {
     return mChannel && mChannel->isOpen();
+}
+
+QCPGraphFeed::QCPGraphFeed(std::shared_ptr<qcp::detail::FeedChannel> channel, QCPGraph* graph)
+        : QCPDataFeed(std::move(channel), graph)
+{
 }
 
 void QCPGraphFeed::setData(const QVector<double>& keys, const QVector<double>& values,

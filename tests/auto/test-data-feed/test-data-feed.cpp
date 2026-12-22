@@ -634,12 +634,21 @@ void TestDataFeed::aTakenGraphKeepsItsFeed()
 
 void TestDataFeed::aSlotRemovingTheGraphStopsTheDrain_data()
 {
-    removalDeletionAndPlotDeletionDisconnect_data();
+    QTest::addColumn<int>("way");
+    QTest::addColumn<bool>("bySetData");
+    int index = 0;
+    for (const Leaving& way : waysToLeave())
+    {
+        QTest::addRow("addData, %s", way.name) << index << false;
+        QTest::addRow("setData, %s", way.name) << index << true;
+        ++index;
+    }
 }
 
 void TestDataFeed::aSlotRemovingTheGraphStopsTheDrain()
 {
     QFETCH(int, way);
+    QFETCH(bool, bySetData);
     auto plot = std::make_unique<QCustomPlot>();
     QCPGraph* graph = graphWithRows(*plot, { 0, 1 });
     int commits = 0;
@@ -651,10 +660,50 @@ void TestDataFeed::aSlotRemovingTheGraphStopsTheDrain()
             });
     const QCPGraphFeed feed = graph->feed();
     for (int i = 2; i < 7; ++i)
-        feed.addData(i, 0);
+    {
+        if (bySetData)
+            feed.setData({ 0, 1 }, { 2, 3 });
+        else
+            feed.addData(i, 0);
+    }
     QCoreApplication::processEvents();
     runDeferredDeletes();
     QCOMPARE(commits, 1);
+    QVERIFY(!feed.connected());
+}
+
+void TestDataFeed::aGraphLeavingInANestedLoopStopsTheDrain_data()
+{
+    removalDeletionAndPlotDeletionDisconnect_data();
+}
+
+// The first call's slot opens an event loop, as a dialog would. The second call runs in that loop
+// and its slot makes the graph leave, while the first call is still on the stack.
+void TestDataFeed::aGraphLeavingInANestedLoopStopsTheDrain()
+{
+    QFETCH(int, way);
+    auto plot = std::make_unique<QCustomPlot>();
+    QCPGraph* graph = graphWithRows(*plot, { 0, 1 });
+    int commits = 0;
+    bool leftInTheNestedLoop = false;
+    const QCPGraphFeed feed = graph->feed();
+    connect(graph, &QCPGraph::dataCommitted, this,
+            [&]
+            {
+                if (++commits == 1)
+                {
+                    QCoreApplication::processEvents();
+                    leftInTheNestedLoop = !feed.connected();
+                }
+                else
+                    waysToLeave().at(way).leave(plot, graph);
+            });
+    for (int i = 2; i < 7; ++i)
+        feed.addData(i, 0);
+    QCoreApplication::processEvents();
+    runDeferredDeletes();
+    QCOMPARE(commits, 2);
+    QVERIFY(leftInTheNestedLoop);
     QVERIFY(!feed.connected());
 }
 
@@ -675,6 +724,29 @@ void TestDataFeed::refusedDataIsReportedOnThePlotThread()
     QVERIFY2(test_misuse::calls[0].where.find("QCPGraphFeed::setData") != std::string::npos,
              test_misuse::calls[0].where.c_str());
     QCOMPARE(graph->dataCount(), qsizetype(3));
+}
+
+void TestDataFeed::aCallRunInANestedLoopIsNamedItself()
+{
+    const test_misuse::Scoped misuses;
+    QCustomPlot plot;
+    QCPGraph* graph = graphWithRows(plot, { 0, 1 });
+    connect(graph, &QCPGraph::dataCommitted, this,
+            [graph]
+            {
+                QCoreApplication::processEvents(); // refuses the queued setData
+                graph->addData(qQNaN(), 0); // refused within the outer call
+            });
+    const QCPGraphFeed feed = graph->feed();
+    feed.addData(2, 0);
+    feed.setData(Points { 0, 1 }, Points { 1, 2, 3 });
+    QCoreApplication::processEvents();
+
+    QCOMPARE(test_misuse::calls.size(), size_t(2));
+    QVERIFY2(test_misuse::calls[0].where.find("QCPGraphFeed::setData") != std::string::npos,
+             test_misuse::calls[0].where.c_str());
+    QVERIFY2(test_misuse::calls[1].where.find("QCPGraphFeed::addData") != std::string::npos,
+             test_misuse::calls[1].where.c_str());
 }
 
 void TestDataFeed::aDefaultFeedReportsMisuse()
@@ -723,6 +795,39 @@ void TestDataFeed::aDirectAppendStillRepaintsAtOnce()
     connect(&plot, &QCustomPlot::afterReplot, this, [&replots] { ++replots; });
     graph->addData(3, 0);
     QCOMPARE(replots, 1);
+}
+
+// A slot's own edit of the graph being fed counts as part of the feed call: it repaints through the
+// queue too. The first repaint is over when the slot edits, so the last one is the edit's own.
+void TestDataFeed::aSlotsOwnEditDuringAFeedCallReachesTheScreen()
+{
+    QCustomPlot plot;
+    QCPGraph* graph = graphWithRows(plot, { 0, 1 });
+    int replots = 0;
+    qsizetype rowsShown = 0;
+    connect(&plot, &QCustomPlot::afterReplot, this,
+            [&]
+            {
+                ++replots;
+                rowsShown = graph->dataCount();
+            });
+    int replotsBeforeTheEdit = -1;
+    int replotsRightAfterTheEdit = -1;
+    connect(
+        graph, &QCPGraph::dataCommitted, this,
+        [&]
+        {
+            QTest::qWait(50);
+            replotsBeforeTheEdit = replots;
+            graph->addData(3, 0);
+            replotsRightAfterTheEdit = replots;
+        },
+        Qt::SingleShotConnection);
+    graph->feed().addData(2, 0);
+    QTRY_COMPARE(rowsShown, qsizetype(4));
+    QVERIFY(replotsBeforeTheEdit >= 1);
+    QCOMPARE(replotsRightAfterTheEdit, replotsBeforeTheEdit);
+    QCOMPARE(replots, replotsBeforeTheEdit + 1);
 }
 
 void TestDataFeed::aWaterfallTakesAFeed()
