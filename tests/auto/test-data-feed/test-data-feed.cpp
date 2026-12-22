@@ -3,6 +3,7 @@
 #include "../retire-helper.h"
 #include "datasource/data-feed.h"
 #include "datasource/feed-channel.h"
+#include "datasource/pipeline-scheduler.h"
 #include "qcustomplot.h"
 #include <QDeadlineTimer>
 #include <QElapsedTimer>
@@ -1280,9 +1281,76 @@ void TestDataFeed::aDeletedHistogramClosesItsFeedBeforeItsData()
                                                   freed = true;
                                               }));
     QTRY_VERIFY(!histogram->pipeline().isBusy());
+    // The result lands before the job that made it lets go of the data.
+    QVERIFY(QCPPipelineScheduler::sharedPool()->waitForDone(5000));
+    QVERIFY(!freed);
     delete histogram;
-    QTRY_VERIFY(freed);
+    QVERIFY(freed);
     QVERIFY(!connectedWhileTheDataDied);
+}
+
+// At most a repaint per turn of the queue, and one per binning that lands after the burst.
+void TestDataFeed::aBurstOnAHistogramRepaintsAFewTimes()
+{
+    constexpr int count = 1000;
+    QCustomPlot plot;
+    plot.resize(300, 200);
+    QCPHistogram2D* histogram = histogramWithSamples(plot, { 0, 1 });
+    plot.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&plot));
+    QTRY_VERIFY(!histogram->pipeline().isBusy());
+    QTRY_VERIFY(!plot.isRepaintQueued()); // the repaints of the show itself are over
+    int replots = 0;
+    connect(&plot, &QCustomPlot::afterReplot, this, [&replots] { ++replots; });
+
+    QVERIFY(onAWorker(
+        [feed = histogram->feed()]
+        {
+            for (int i = 1; i <= count; ++i)
+                feed.setData(Points { 0, double(i) }, Points { 0, 1 });
+        }));
+    QElapsedTimer burst;
+    burst.start();
+    QTRY_COMPARE(histogram->dataSource().keyAt(1), double(count));
+    const int turns = 1 + static_cast<int>(burst.elapsed() / 10);
+    QTRY_VERIFY(!histogram->pipeline().isBusy());
+    QTRY_VERIFY(replots >= 1);
+    QTest::qWait(50);
+    const int mostReplots = std::min(turns + 3, count / 10);
+    QVERIFY2(replots <= mostReplots, qPrintable(QString::number(replots)));
+}
+
+void TestDataFeed::aBusySlotMayMakeTheHistogramLeave_data()
+{
+    removalDeletionAndPlotDeletionDisconnect_data();
+}
+
+void TestDataFeed::aBusySlotMayMakeTheHistogramLeave()
+{
+    QFETCH(int, way);
+    const test_misuse::Scoped misuses;
+    auto plot = std::make_unique<QCustomPlot>();
+    QCPHistogram2D* histogram = plot->add<QCPHistogram2D>().get();
+    const QCPHistogram2DFeed feed = histogram->feed();
+    int busyStarts = 0;
+    connect(histogram, &QCPPlottable::busyChanged, this,
+            [&]
+            {
+                ++busyStarts;
+                waysToLeave().at(way).leave(plot, histogram);
+            });
+    QVERIFY(onAWorker(
+        [feed]
+        {
+            for (int i = 0; i < 5; ++i)
+                feed.setData(Points { 0, 1 }, Points { 0, 1 });
+        }));
+    QCOMPARE(busyStarts, 0);
+    QCoreApplication::processEvents();
+    runDeferredDeletes();
+    QCOMPARE(busyStarts, 1);
+    QVERIFY(!feed.connected());
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
 }
 
 void TestDataFeed::aTakenHistogramKeepsItsFeed()

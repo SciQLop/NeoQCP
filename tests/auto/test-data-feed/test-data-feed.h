@@ -60,6 +60,9 @@ private slots:
     void aRemovedHistogramDisconnects_data();
     void aRemovedHistogramDisconnects();
     void aDeletedHistogramClosesItsFeedBeforeItsData();
+    void aBurstOnAHistogramRepaintsAFewTimes();
+    void aBusySlotMayMakeTheHistogramLeave_data();
+    void aBusySlotMayMakeTheHistogramLeave();
     void aTakenHistogramKeepsItsFeed();
     void aRefusedHistogramViewIsNamedAfterTheFeed();
     void aHistogramFeedIsTakenOnThePlotThread();

@@ -44,7 +44,9 @@
 QCPHistogram2D::~QCPHistogram2D()
 {
     beginTeardown(this);
-    closeFeed(); // the data source freed below may run code that asks a feed
+    // Before this level's members go: the pipeline is the last to hold the data source, and freeing
+    // that source may run code that asks a feed.
+    closeFeed();
     // The data source is the part this level hands out, freed inside this body - before its own
     // members (the pipeline and the renderer) and before the base class's report: declare it gone
     // first.
