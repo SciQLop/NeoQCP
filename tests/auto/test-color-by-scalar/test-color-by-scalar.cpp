@@ -503,6 +503,32 @@ void TestColorByScalar::deferredSetColorValuesUsesThePendingSourceSize()
     QCOMPARE(mg->mColor.size(), 5);
 }
 
+void TestColorByScalar::dataChangedWhilePendingKeepsTheColorValues()
+{
+    auto* mg = new QCPMultiGraph(mPlot->xAxis, mPlot->yAxis);
+    mg->setDataSource(makeSource({0, 1, 2, 3}, {{0, 1, 0, 1}}));
+    mPlot->xAxis->setRange(0, 3);
+    mPlot->yAxis->setRange(-1, 2);
+    mPlot->replot();
+    mg->setDataSource(makeSource({0, 1, 2, 3, 4}, {{0, 1, 0, 1, 0}}));
+    QVERIFY(mg->hasPendingData());
+    mg->setColorValues(std::vector<double>{1, 2, 3, 4, 5});
+
+    mg->dataChanged();
+
+    QVERIFY(mg->commitPendingData());
+    QCOMPARE(mg->dataSource()->size(), 5);
+    QVERIFY(mg->hasColorValues());
+    QCOMPARE(mg->mColor.size(), 5);
+
+    // A new source still drops the values meant for the one it replaces.
+    mg->setDataSource(makeSource({0, 1, 2}, {{0, 1, 0}}));
+    QVERIFY(mg->hasPendingData());
+    mg->setColorValues(std::vector<double>{1, 2, 3});
+    mg->setDataSource(makeSource({5, 6, 7}, {{0, 1, 0}}));
+    QVERIFY(!mg->mPendingColorValues);
+}
+
 void TestColorByScalar::deferredCommitAppliesTheColorSizeRule()
 {
     auto* mg = new QCPMultiGraph(mPlot->xAxis, mPlot->yAxis);

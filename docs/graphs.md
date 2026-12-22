@@ -115,6 +115,7 @@ The graph keeps a pointer to your buffers and reads them at every replot.
 It takes two pointers and a count, or two `std::span<const T>`.
 
 - Your buffers must stay alive, and keep their size, as long as the graph uses them.
+- To add points, call `setData()` with a copy. A growing `std::vector` may move its buffer, and a graph on screen keeps reading the previous one until the swap.
 - After you write into them, call `dataChanged()`. The graph then redraws from the new values.
 
 ```{literalinclude} snippets/graphs.cpp

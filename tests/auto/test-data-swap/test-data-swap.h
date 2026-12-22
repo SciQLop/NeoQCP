@@ -31,6 +31,8 @@ private slots:
     void graph2KeepsTranslationWhileDataPending();
     void graph2CommitsAfterWindow();
     void graph2DataChangedWhilePendingKeepsDisplayedGeometry();
+    void graph2StreamingWithDataChangedShowsEveryPoint();
+    void multiGraphStreamingWithDataChangedShowsEveryPoint();
     void graph2LateLargeJobDoesNotContaminateCommittedSmallSource();
 
 private:

@@ -926,9 +926,8 @@ static QWidget* createRealtimeColorMapTab()
             }
             ++(*step);
 
-            cm->viewData<double, double, double>(
-                std::span<const double>{*x}, std::span<const double>{*y}, std::span<const double>{*z});
-            cm->dataChanged();
+            // Copies: push_back() may move the buffers while a view of them is still in use.
+            cm->setData(*x, *y, *z);
 
             // Scroll the x axis to follow the data
             if (t > 10.0)
@@ -975,12 +974,9 @@ static QWidget* createRealtimeGraphTab()
             y2->push_back(envelope);
             ++(*step);
 
-            g1->viewData<double, double>(
-                std::span<const double>{*x}, std::span<const double>{*y1});
-            g1->dataChanged();
-            g2->viewData<double, double>(
-                std::span<const double>{*x}, std::span<const double>{*y2});
-            g2->dataChanged();
+            // Copies: push_back() may move the buffers while a view of them is still in use.
+            g1->setData(*x, *y1);
+            g2->setData(*x, *y2);
 
             if (t > 10.0)
                 plot->xAxis->setRange(t - 10.0, t);
