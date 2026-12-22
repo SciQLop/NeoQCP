@@ -505,9 +505,9 @@ Only the GUI thread may touch a plot. A worker thread sends its data through a *
 
 - A call does not change the graph. It is queued, and runs later on the GUI thread. Even a call made on the GUI thread waits for the event loop.
 - Calls run in the order they were made.
-- `setData()` and `addData()` take their data with them before they return. A `std::vector` you `std::move` into `setData()` is not copied.
+- In C++, `setData()` and `addData()` take their data with them before they return. A `std::vector` you `std::move` into `setData()` is not copied.
 - `viewData()` and `viewRowMajorData()` do not copy. The buffer must stay still from the call on, until its keeper is let go. To show new values, view another buffer.
-- A queued call follows the rules of the graph's own call. A graph that views a buffer, for example, takes no `addData()`.
+- A queued call follows the rules of the graph's own call. In C++, a graph that views a buffer, for example, takes no `addData()`. {doc}`python` gives the Python rules.
 - The worker gets no answer. Data the graph refuses is reported on the GUI thread, later.
 
 ### When the plot goes away
@@ -525,6 +525,7 @@ The queue has no limit.
 
 - Send rows in batches. Each call has a fixed cost. 1000 queued one-row appends to a graph of 1 000 000 rows take about 49 ms in all: the rows are copied once per resampling job, not once per append.
 - Pause between batches. A worker that sends without a pause outruns the plot, and memory then grows without end.
+- Pausing bounds the queue only while the event loop runs. When the GUI thread is blocked, or its loop is not running, the queue keeps growing.
 - The GUI thread works through a long queue in turns of about 10 ms, so the window stays usable. A long burst may repaint more than once.
 
 ### A complete program

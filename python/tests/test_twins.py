@@ -70,7 +70,6 @@ def test_clicking_the_lollipop_selects_the_disc_under_the_cursor_without_an_unra
     assert plottable.selection().contains(2)
 
 
-
 def test_the_streaming_worker_fills_the_graph_and_ends_with_the_plot(qapp, qtbot):
     plot, graph = streaming.make()
     worker = threading.Thread(target=streaming.stream, args=(graph.feed(),), daemon=True)

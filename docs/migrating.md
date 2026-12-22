@@ -292,7 +292,8 @@ Behaviour that changed:
 
 ## Data from a worker thread
 
-Only the GUI thread may touch a plot. `setData()` and `addData()` on a graph refuse a call from another thread.
+Only the GUI thread may touch a plot. Make `setData()`, `addData()` and every other call on a graph from the GUI
+thread. Only some overloads refuse a wrong thread: the others do not check it.
 A worker sends its data through `graph->feed()` or `histogram->feed()` instead: each call is queued and runs on the
 GUI thread. {doc}`graphs` explains it.
 

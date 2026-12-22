@@ -99,8 +99,7 @@ A graph shows your array, not a copy: change values in place and the next replot
 once, when the graph was made. Break them in place (unsorted, or a `nan`) and what is drawn is undefined, but the
 program does not crash. Pass a new array to `setData` instead.
 
-None of this holds for an array you handed to a feed: never write to it again. See
-[Data from a worker thread](#data-from-a-worker-thread).
+Do not change in place an array you handed to a feed: see [Data from a worker thread](#data-from-a-worker-thread).
 
 ### Appending
 
@@ -110,7 +109,8 @@ copy again.
 
 `addData(keys, values)` appends a block: numpy arrays or lists, with one column of values per component.
 `addData(key, value)` appends one row. A block follows the rules of `setData`: booleans raise `TypeError`, and keys and
-values of different lengths raise `ValueError`. A number too large for a double raises `OverflowError`.
+values of different lengths raise `ValueError`. A number too large for a double raises `OverflowError` when it is the
+one key or the one value of a row, and `TypeError` when it is inside a list.
 
 ## Data from a worker thread
 
@@ -118,6 +118,14 @@ Only the GUI thread may touch a plot. Call `graph.feed()` on the GUI thread, and
 The worker calls `setData`, `addData`, `removeDataBefore`, `removeDataAfter` or `removeData` on it.
 `histogram.feed()` works the same way for `QCPHistogram2D`, with `setData`.
 {doc}`graphs` explains what a feed call does.
+
+What happens to your data differs from C++:
+
+- `addData` copies its data before it returns.
+- `setData` reads a numpy array in place when it can, as described in [Numpy data](#numpy-data), and copies it
+  otherwise.
+- `addData`, `removeDataBefore`, `removeDataAfter` and `removeData` work after such a `setData` too: the graph copies
+  the rows into its own storage first.
 
 This program is a complete worker:
 
@@ -319,8 +327,8 @@ warnings.simplefilter("error", NeoQCP.MisuseWarning)
 - Calls from a thread other than the GUI thread are refused as misuse for `replot`, the shortcuts, `QCPGraph`'s
   `setData` and `addData`, `QCPColorMap2.setData` and `rect.colorMap()`. The classic `QCPColorMap`'s
   `data().setCell` is not guarded.
-  To send data from a thread, use `graph.feed()` or `histogram.feed()`. For everything else, use a Qt signal to hand
-  the work to the GUI thread.
+  To send data from a thread to a graph or a 2-D histogram, use `graph.feed()` or `histogram.feed()`. Other plottables
+  have no feed. For everything else, use a Qt signal to hand the work to the GUI thread.
   Every other NeoQCP call must come from the GUI thread too, as with any Qt widget; nothing checks it.
 - A part that was removed, or whose plot was deleted, raises `RuntimeError` when you use it. Hold the plot, not only
   its parts, when you need them later.
