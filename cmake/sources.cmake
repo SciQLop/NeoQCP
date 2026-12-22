@@ -101,6 +101,7 @@ set(NEOQCP_SOURCES
     src/datasource/async-pipeline.cpp
     src/datasource/multi-datasource.cpp
     src/datasource/keeper.cpp
+    src/datasource/feed-channel.cpp
     src/plottables/plottable-colormap2.cpp
     src/plottables/plottable-colormapped.cpp
     src/plottables/plottable-histogram2d.cpp

@@ -16,6 +16,7 @@
 #include "test-coords/test-coords.h"
 #include "test-creation-mode/test-creation-mode.h"
 #include "test-data-adapters/test-data-adapters.h"
+#include "test-data-feed/test-data-feed.h"
 #include "test-data-locator/test-data-locator.h"
 #include "test-data-swap/test-data-swap.h"
 #include "test-datacontainer/test-datacontainer.h"
@@ -199,6 +200,7 @@ int main(int argc, char** argv)
     QCPTEST(TestErrorBarGeometry);
     QCPTEST(TestDataAdapters);
     QCPTEST(TestDataLocator);
+    QCPTEST(TestDataFeed);
     QCPTEST(TestRSpan);
     QCPTEST(TestScale);
     QCPTEST(TestSpan);
