@@ -1,5 +1,6 @@
 #pragma once
 #include "../plottables/plottable-graph.h"
+#include "../plottables/plottable-histogram2d.h"
 #include "feed-channel.h"
 
 #include <algorithm>
@@ -170,4 +171,56 @@ public:
 private:
     friend class QCPGraph;
     QCPGraphFeed(std::shared_ptr<qcp::detail::FeedChannel> channel, QCPGraph* graph);
+};
+
+/*!
+  The data calls of a \ref QCPHistogram2D, from any thread (see \ref QCPHistogram2D::feed). Each
+  does what the histogram's own method does, later, on the plot's thread. setData() also takes
+  borrowed ranges (spans, views): it copies them before it returns.
+*/
+class QCP_LIB_DECL QCPHistogram2DFeed : public QCPDataFeed
+{
+public:
+    QCPHistogram2DFeed() = default;
+
+    //! The ranges are read before the call returns; a container handed over as an rvalue is moved.
+    template <IndexableNumericRange KC, IndexableNumericRange VC>
+    void setData(KC&& keys, VC&& values) const
+    {
+        qcp::detail::post<QCPHistogram2D>(
+            *this,
+            [keys = qcp::detail::owned(std::forward<KC>(keys)),
+             values = qcp::detail::owned(std::forward<VC>(values))](
+                QCPHistogram2D& histogram) mutable
+            { histogram.setData(std::move(keys), std::move(values)); },
+            std::source_location::current());
+    }
+
+    //! The viewed buffers must stay still from this call on, until \a keeper is let go.
+    template <typename K, typename V>
+    void viewData(const K* keys, const V* values, qsizetype count, qcp::Keeper keeper) const
+    {
+        qcp::detail::post<QCPHistogram2D>(
+            *this,
+            [keys, values, count, keeper = std::move(keeper)](QCPHistogram2D& histogram) mutable
+            { histogram.viewData(keys, values, count, std::move(keeper)); },
+            std::source_location::current());
+    }
+    template <typename K, typename V>
+    void viewData(std::span<const K> keys, std::span<const V> values, qcp::Keeper keeper) const
+    {
+        qcp::detail::post<QCPHistogram2D>(
+            *this,
+            [keys, values, keeper = std::move(keeper)](QCPHistogram2D& histogram) mutable
+            { histogram.viewData(keys, values, std::move(keeper)); },
+            std::source_location::current());
+    }
+
+    void setDataSource(std::shared_ptr<QCPDataSource> source) const;
+    void setDataSource(std::unique_ptr<QCPDataSource> source) const;
+
+private:
+    friend class QCPHistogram2D;
+    QCPHistogram2DFeed(std::shared_ptr<qcp::detail::FeedChannel> channel,
+                       QCPHistogram2D* histogram);
 };

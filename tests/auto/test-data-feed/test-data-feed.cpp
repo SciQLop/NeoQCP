@@ -190,18 +190,79 @@ struct CountingAllocator
 struct Leaving
 {
     const char* name;
-    std::function<void(std::unique_ptr<QCustomPlot>&, QCPGraph*)> leave;
+    std::function<void(std::unique_ptr<QCustomPlot>&, QCPPlottable*)> leave;
 };
 
 const std::vector<Leaving>& waysToLeave()
 {
     static const std::vector<Leaving> ways = {
-        { "removed from the plot", [](std::unique_ptr<QCustomPlot>& plot, QCPGraph* graph)
-          { plot->removePlottable(QCPHandle<QCPPlottable>(graph)); } },
-        { "deleted", [](std::unique_ptr<QCustomPlot>&, QCPGraph* graph) { delete graph; } },
-        { "plot deleted", [](std::unique_ptr<QCustomPlot>& plot, QCPGraph*) { plot.reset(); } },
+        { "removed from the plot", [](std::unique_ptr<QCustomPlot>& plot, QCPPlottable* plottable)
+          { plot->removePlottable(QCPHandle<QCPPlottable>(plottable)); } },
+        { "deleted",
+          [](std::unique_ptr<QCustomPlot>&, QCPPlottable* plottable) { delete plottable; } },
+        { "plot deleted",
+          [](std::unique_ptr<QCustomPlot>& plot, QCPPlottable*) { plot.reset(); } },
     };
     return ways;
+}
+
+QCPHistogram2D* histogramWithSamples(QCustomPlot& plot, const Points& keys)
+{
+    QCPHistogram2D* histogram = plot.add<QCPHistogram2D>().get();
+    histogram->setData(Points(keys), Points(keys.size(), 0.0));
+    return histogram;
+}
+
+struct NamedHistogramFeedCall
+{
+    const char* name;
+    std::function<void(const QCPHistogram2DFeed&)> call;
+};
+
+// Each leaves the two samples (0, 2) and (1, 3).
+const std::vector<NamedHistogramFeedCall>& histogramFeedCalls()
+{
+    static const Points keys { 0, 1 };
+    static const Points values { 2, 3 };
+    static const auto source = []
+    { return std::make_unique<QCPSoADataSource<Points, Points>>(keys, values); };
+    static const std::vector<NamedHistogramFeedCall> calls = {
+        { "setData(rvalues)",
+          [](const QCPHistogram2DFeed& f) { f.setData(Points { 0, 1 }, FloatPoints { 2, 3 }); } },
+        { "setData(lvalues)", [](const QCPHistogram2DFeed& f) { f.setData(keys, values); } },
+        { "setData(borrowed)",
+          [](const QCPHistogram2DFeed& f)
+          { f.setData(std::span<const double>(keys), std::span<const double>(values)); } },
+        { "setData(QVector)",
+          [](const QCPHistogram2DFeed& f)
+          { f.setData(QVector<double> { 0, 1 }, QVector<double> { 2, 3 }); } },
+        { "viewData(pointers)",
+          [](const QCPHistogram2DFeed& f)
+          { f.viewData(keys.data(), values.data(), 2, qcp::unowned); } },
+        { "viewData(spans)",
+          [](const QCPHistogram2DFeed& f)
+          {
+              f.viewData(std::span<const double>(keys), std::span<const double>(values),
+                         qcp::unowned);
+          } },
+        { "setDataSource(shared)",
+          [](const QCPHistogram2DFeed& f)
+          { f.setDataSource(std::shared_ptr<QCPDataSource>(source())); } },
+        { "setDataSource(unique)",
+          [](const QCPHistogram2DFeed& f)
+          { f.setDataSource(std::unique_ptr<QCPDataSource>(source())); } },
+    };
+    return calls;
+}
+
+double countedSamples(const QCPHistogram2D& histogram)
+{
+    const QCPColorMapData* bins = histogram.pipeline().result();
+    double total = 0;
+    for (int key = 0; bins && key < bins->keySize(); ++key)
+        for (int value = 0; value < bins->valueSize(); ++value)
+            total += bins->cell(key, value);
+    return total;
 }
 
 QThread* misuseThread = nullptr;
@@ -874,4 +935,205 @@ void TestDataFeed::aGraphRemovedWhileItIsFed()
         QCoreApplication::processEvents();
     }
     QCOMPARE(plot.plottableCount(), 0);
+}
+
+void TestDataFeed::aWorkerFeedsAHistogram()
+{
+    QCustomPlot plot;
+    QCPHistogram2D* histogram = plot.add<QCPHistogram2D>().get();
+    int commits = 0;
+    connect(histogram, &QCPHistogram2D::dataCommitted, this, [&commits] { ++commits; });
+    QVERIFY(onAWorker(
+        [feed = histogram->feed()]
+        {
+            Points samples(1000);
+            std::iota(samples.begin(), samples.end(), 0.0);
+            feed.setData(samples, samples);
+        }));
+    QVERIFY(!histogram->pipeline().isBusy()); // nothing before the event loop turns
+
+    QTRY_COMPARE(commits, 1);
+    QCOMPARE(countedSamples(*histogram), 1000.0);
+    QTest::qWait(50);
+    QCOMPARE(commits, 1);
+}
+
+void TestDataFeed::everyHistogramFeedMethodReachesIt_data()
+{
+    QTest::addColumn<int>("index");
+    int index = 0;
+    for (const NamedHistogramFeedCall& named : histogramFeedCalls())
+        QTest::newRow(named.name) << index++;
+}
+
+void TestDataFeed::everyHistogramFeedMethodReachesIt()
+{
+    QFETCH(int, index);
+    const NamedHistogramFeedCall& named = histogramFeedCalls().at(index);
+    QCustomPlot plot;
+    QCPHistogram2D* histogram = histogramWithSamples(plot, { 5, 6, 7 });
+    QVERIFY(onAWorker([feed = histogram->feed(), &named] { named.call(feed); }));
+    QCOMPARE(histogram->dataSource().size(), qsizetype(3));
+    QCoreApplication::processEvents();
+
+    QCOMPARE(histogram->dataSource().size(), qsizetype(2));
+    QCOMPARE(histogram->dataSource().keyAt(1), 1.0);
+    QCOMPARE(histogram->dataSource().valueAt(1), 3.0);
+}
+
+void TestDataFeed::aHistogramFeedCopiesARangeOnTheCallingThread()
+{
+    QCustomPlot plot;
+    QCPHistogram2D* histogram = plot.add<QCPHistogram2D>().get();
+    QVERIFY(onAWorker(
+        [feed = histogram->feed()]
+        {
+            Points keys { 0, 1 };
+            Points values { 2, 3 };
+            feed.setData(std::span<double>(keys), std::span<double>(values));
+            std::fill(keys.begin(), keys.end(), -1.0);
+            std::fill(values.begin(), values.end(), -1.0);
+        }));
+    QCoreApplication::processEvents();
+    QCOMPARE(histogram->dataSource().keyAt(1), 1.0);
+    QCOMPARE(histogram->dataSource().valueAt(1), 3.0);
+}
+
+void TestDataFeed::aHistogramFeedMovesAnRvalueContainer()
+{
+    using Samples = std::vector<float, CountingAllocator<float>>;
+    QCustomPlot plot;
+    QCPHistogram2D* histogram = plot.add<QCPHistogram2D>().get();
+    Samples keys { 0, 1 };
+    Samples values { 2, 3 };
+    const int before = sampleAllocations;
+    histogram->feed().setData(std::move(keys), std::move(values));
+    QCoreApplication::processEvents();
+    QCOMPARE(sampleAllocations.load(), before);
+    QCOMPARE(histogram->dataSource().valueAt(1), 3.0);
+}
+
+void TestDataFeed::aHistogramViewKeepsItsBufferThroughTheQueue_data()
+{
+    QTest::addColumn<bool>("bySpans");
+    QTest::newRow("pointers") << false;
+    QTest::newRow("spans") << true;
+}
+
+void TestDataFeed::aHistogramViewKeepsItsBufferThroughTheQueue()
+{
+    QFETCH(bool, bySpans);
+    struct Buffer
+    {
+        Points keys { 0, 1 };
+        Points values { 2, 3 };
+    };
+    QCustomPlot plot;
+    QCPHistogram2D* histogram = plot.add<QCPHistogram2D>().get();
+    std::weak_ptr<Buffer> buffer;
+    QVERIFY(onAWorker(
+        [feed = histogram->feed(), &buffer, bySpans]
+        {
+            const auto owner = std::make_shared<Buffer>();
+            buffer = owner;
+            if (bySpans)
+                feed.viewData(std::span<const double>(owner->keys),
+                              std::span<const double>(owner->values), owner);
+            else
+                feed.viewData(owner->keys.data(), owner->values.data(), 2, owner);
+        }));
+    QVERIFY(!buffer.expired());
+    QCoreApplication::processEvents();
+    QCOMPARE(histogram->dataSource().size(), qsizetype(2));
+    QVERIFY(!buffer.expired());
+
+    plot.removePlottable(QCPHandle<QCPPlottable>(histogram));
+    runDeferredDeletes();
+    QTRY_VERIFY(buffer.expired()); // a binning job may still read it
+}
+
+void TestDataFeed::aRemovedHistogramDisconnects_data()
+{
+    removalDeletionAndPlotDeletionDisconnect_data();
+}
+
+void TestDataFeed::aRemovedHistogramDisconnects()
+{
+    QFETCH(int, way);
+    const test_misuse::Scoped misuses;
+    auto plot = std::make_unique<QCustomPlot>();
+    QCPHistogram2D* histogram = plot->add<QCPHistogram2D>().get();
+    const QCPHistogram2DFeed feed = histogram->feed();
+    QVERIFY(feed.connected());
+    feed.setData(Points { 0 }, Points { 0 }); // still queued when the histogram goes
+
+    waysToLeave().at(way).leave(plot, histogram);
+
+    QVERIFY(!feed.connected());
+    QVERIFY(onAWorker([feed] { feed.setData(Points { 1 }, Points { 1 }); }));
+    QCoreApplication::processEvents();
+    runDeferredDeletes();
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+}
+
+// A data source may run code of its own when it is freed, inside the histogram's destructor.
+void TestDataFeed::aDeletedHistogramClosesItsFeedBeforeItsData()
+{
+    QCustomPlot plot;
+    QCPHistogram2D* histogram = plot.add<QCPHistogram2D>().get();
+    const QCPHistogram2DFeed feed = histogram->feed();
+    bool connectedWhileTheDataDied = true;
+    bool freed = false;
+    const Points keys { 0 };
+    histogram->viewData(std::span<const double>(keys), std::span<const double>(keys),
+                        std::shared_ptr<const Points>(&keys,
+                                                      [&](const Points*)
+                                              {
+                                                  connectedWhileTheDataDied = feed.connected();
+                                                  freed = true;
+                                              }));
+    QTRY_VERIFY(!histogram->pipeline().isBusy());
+    delete histogram;
+    QTRY_VERIFY(freed);
+    QVERIFY(!connectedWhileTheDataDied);
+}
+
+void TestDataFeed::aTakenHistogramKeepsItsFeed()
+{
+    QCustomPlot first;
+    QCustomPlot second;
+    QCPHandle<QCPHistogram2D> histogram(histogramWithSamples(first, { 0, 1 }));
+    const QCPHistogram2DFeed feed = histogram->feed();
+    std::unique_ptr<QCPHistogram2D> taken = first.take(histogram);
+    QVERIFY(feed.connected());
+    QCPHistogram2D* moved = second.add(std::move(taken)).get();
+    QVERIFY(onAWorker([feed] { feed.setData(Points { 0, 1, 2 }, Points { 0, 0, 0 }); }));
+    QCoreApplication::processEvents();
+    QCOMPARE(moved->dataSource().size(), qsizetype(3));
+}
+
+void TestDataFeed::aRefusedHistogramViewIsNamedAfterTheFeed()
+{
+    const test_misuse::Scoped misuses;
+    QCustomPlot plot;
+    QCPHistogram2D* histogram = histogramWithSamples(plot, { 0, 1 });
+    const Points buffer { 0, 1 };
+    histogram->feed().viewData(buffer.data(), buffer.data(), -1, qcp::unowned);
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+    QCoreApplication::processEvents();
+
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QVERIFY2(test_misuse::calls[0].where.find("QCPHistogram2DFeed::viewData") != std::string::npos,
+             test_misuse::calls[0].where.c_str());
+}
+
+void TestDataFeed::aHistogramFeedIsTakenOnThePlotThread()
+{
+    const test_misuse::Scoped misuses;
+    QCustomPlot plot;
+    QCPHistogram2D* histogram = plot.add<QCPHistogram2D>().get();
+    QCPHistogram2DFeed feed;
+    QVERIFY(onAWorker([&] { feed = histogram->feed(); }));
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QVERIFY(!feed.connected());
 }

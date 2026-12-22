@@ -15,6 +15,7 @@
 class QCPColorScale;
 class QCPColorMapData;
 class QCPDataSourceOps;
+class QCPHistogram2DFeed;
 class TestColorMap;
 class TestPipeline;
 
@@ -82,6 +83,10 @@ public:
     void setDataSource(std::shared_ptr<QCPDataSource> source);
     void setDataSource(std::unique_ptr<QCPDataSource> source);
     [[nodiscard]] QCPDataSourceOps dataSource() const;
+
+    //! What a worker thread sends this histogram's data through (see QCPHistogram2DFeed). Called
+    //! on the plot's thread. It is not connected when the histogram is already removed.
+    [[nodiscard]] QCPHistogram2DFeed feed();
 
     // Binning. Bins follow the axis scales: a logarithmic axis bins in log10 (dropping
     // non-positive samples), so the grid re-distributes when an axis scale is toggled.

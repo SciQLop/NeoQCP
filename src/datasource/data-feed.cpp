@@ -126,3 +126,23 @@ void QCPGraphFeed::setDataSource(std::shared_ptr<QCPMultiDataSource> source) con
         { graph.setDataSource(std::move(source)); },
         std::source_location::current());
 }
+
+QCPHistogram2DFeed::QCPHistogram2DFeed(std::shared_ptr<qcp::detail::FeedChannel> channel,
+                                       QCPHistogram2D* histogram)
+        : QCPDataFeed(std::move(channel), histogram)
+{
+}
+
+void QCPHistogram2DFeed::setDataSource(std::shared_ptr<QCPDataSource> source) const
+{
+    qcp::detail::post<QCPHistogram2D>(
+        *this,
+        [source = std::move(source)](QCPHistogram2D& histogram) mutable
+        { histogram.setDataSource(std::move(source)); },
+        std::source_location::current());
+}
+
+void QCPHistogram2DFeed::setDataSource(std::unique_ptr<QCPDataSource> source) const
+{
+    setDataSource(std::shared_ptr<QCPDataSource>(std::move(source)));
+}

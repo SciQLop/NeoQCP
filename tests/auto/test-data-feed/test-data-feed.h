@@ -42,4 +42,18 @@ private slots:
     void aSlotsOwnEditDuringAFeedCallReachesTheScreen();
     void aWaterfallTakesAFeed();
     void aGraphRemovedWhileItIsFed();
+
+    void aWorkerFeedsAHistogram();
+    void everyHistogramFeedMethodReachesIt_data();
+    void everyHistogramFeedMethodReachesIt();
+    void aHistogramFeedCopiesARangeOnTheCallingThread();
+    void aHistogramFeedMovesAnRvalueContainer();
+    void aHistogramViewKeepsItsBufferThroughTheQueue_data();
+    void aHistogramViewKeepsItsBufferThroughTheQueue();
+    void aRemovedHistogramDisconnects_data();
+    void aRemovedHistogramDisconnects();
+    void aDeletedHistogramClosesItsFeedBeforeItsData();
+    void aTakenHistogramKeepsItsFeed();
+    void aRefusedHistogramViewIsNamedAfterTheFeed();
+    void aHistogramFeedIsTakenOnThePlotThread();
 };

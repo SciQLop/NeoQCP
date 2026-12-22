@@ -1,6 +1,7 @@
 #include "plottable-histogram2d.h"
 #include "plottable-colormap.h" // for QCPColorMapData
 #include <core.h>
+#include <datasource/data-feed.h>
 #include <QPointer>
 #include <misuse.h>
 #include <limits>
@@ -43,6 +44,7 @@
 QCPHistogram2D::~QCPHistogram2D()
 {
     beginTeardown(this);
+    closeFeed(); // the data source freed below may run code that asks a feed
     // The data source is the part this level hands out, freed inside this body - before its own
     // members (the pipeline and the renderer) and before the base class's report: declare it gone
     // first.
@@ -124,6 +126,12 @@ QCPDataSourceOps QCPHistogram2D::dataSource() const
                             [](const QCPHistogram2D& histogram) -> const QCPDataSource* {
                                 return histogram.mDataSource.get();
                             });
+}
+
+QCPHistogram2DFeed QCPHistogram2D::feed()
+{
+    QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, QCPHistogram2DFeed());
+    return QCPHistogram2DFeed(feedChannel(), this);
 }
 
 void QCPHistogram2D::setDataSource(std::shared_ptr<QCPDataSource> source)
