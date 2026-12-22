@@ -125,7 +125,11 @@ void QCPMultiGraph::setDataSource(std::shared_ptr<QCPAbstractMultiDataSource> so
     // replacement is prepared; the plot commits it in one debounced swap.
     const bool canDefer = source && mDataSource && mHasRenderedRange && mParentPlot;
     if (canDefer)
+    {
+        // Colour values staged for an earlier replacement are not meant for this one.
+        mPendingColorValues.reset();
         stagePendingSource(std::move(source));
+    }
     else
         applySourceNow(std::move(source));
 }
@@ -166,9 +170,6 @@ void QCPMultiGraph::stagePendingSource(std::shared_ptr<QCPAbstractMultiDataSourc
 {
     mPendingSource = std::move(source);
     mPendingL1.reset();
-    // A newly-staged source supersedes whatever replacement (and colour values meant
-    // for it) was staged before; setColorValues() re-stashes if called again.
-    mPendingColorValues.reset();
     mPendingReady = false;
     syncComponentCount(mPendingSource.get());
     ensureL1TransformMulti(mPipeline, mPendingSource->size(), mPendingSource->columnCount(), mWantOrigin);
@@ -235,11 +236,11 @@ bool QCPMultiGraph::commitPendingData()
 
 void QCPMultiGraph::dataChanged()
 {
-    // A mutated displayed source supersedes whatever replacement was staged:
-    // stage it like any other new data so the on-screen geometry stays put.
+    // The staged replacement is the current data: summarise it again. The displayed source
+    // is about to go, and touching its caches would blank the plot until the swap.
     if (mPendingSource)
     {
-        stagePendingSource(mDataSource);
+        stagePendingSource(mPendingSource);
         return;
     }
 

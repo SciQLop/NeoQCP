@@ -197,11 +197,11 @@ bool QCPGraph2::commitPendingData()
 
 void QCPGraph2::dataChanged()
 {
-    // A mutated displayed source supersedes whatever replacement was staged:
-    // stage it like any other new data so the on-screen geometry stays put.
+    // The staged replacement is the current data: summarise it again. The displayed source
+    // is about to go, and touching its caches would blank the plot until the swap.
     if (mPendingSource)
     {
-        stagePendingSource(mDataSource);
+        stagePendingSource(mPendingSource);
         return;
     }
 

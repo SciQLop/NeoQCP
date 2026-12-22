@@ -249,10 +249,9 @@ void TestDataSwap::multiGraphLatestPendingWins()
 
 void TestDataSwap::multiGraphDataChangedWhilePendingKeepsDisplayedGeometry()
 {
-    // A dataChanged() on the displayed source while an unrelated replacement
-    // is staged must re-stage the displayed source itself (superseding the
-    // stale pending one), not touch the displayed caches directly — the
-    // on-screen geometry (and GPU translation) must stay put throughout.
+    // A dataChanged() while a replacement is staged refreshes the replacement: it must not
+    // bring the displayed source back, nor touch the displayed caches — the on-screen
+    // geometry (and GPU translation) must stay put throughout.
     constexpr int n = 120'000;
     auto* mg = new QCPMultiGraph(mPlot->xAxis, mPlot->yAxis);
     mg->setData(ramp(n), sines(n, 2));
@@ -269,8 +268,10 @@ void TestDataSwap::multiGraphDataChangedWhilePendingKeepsDisplayedGeometry()
     mg->setData(ramp(n, 1000.0), sines(n, 2));
     QVERIFY(mg->hasPendingData());
 
+    const auto stagedGeneration = mg->pipeline().currentGeneration();
     mg->dataChanged();
     QVERIFY(mg->hasPendingData());
+    QVERIFY(mg->pipeline().currentGeneration() > stagedGeneration); // summary rebuilt from the edited rows
 
     // Displayed geometry untouched: a small pan still translates.
     mPlot->xAxis->setRange(50, n + 50);
@@ -278,8 +279,8 @@ void TestDataSwap::multiGraphDataChangedWhilePendingKeepsDisplayedGeometry()
     QVERIFY(mPlot->layer("main")->canSkipRepaintForTranslation());
 
     QTRY_VERIFY_WITH_TIMEOUT(!mg->hasPendingData(), 5000);
-    // The displayed source won — the unrelated staged replacement lost out.
-    QCOMPARE(mg->dataSource(), displayedSource);
+    QVERIFY(mg->dataSource() != displayedSource);
+    QCOMPARE(mg->dataSource()->keyAt(0), 1000.0);
 
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(mg->hasRenderedRange());
@@ -469,10 +470,9 @@ void TestDataSwap::graph2CommitsAfterWindow()
 
 void TestDataSwap::graph2DataChangedWhilePendingKeepsDisplayedGeometry()
 {
-    // A dataChanged() on the displayed source while an unrelated replacement
-    // is staged must re-stage the displayed source itself (superseding the
-    // stale pending one), not touch the displayed caches directly — the
-    // on-screen geometry (and GPU translation) must stay put throughout.
+    // A dataChanged() while a replacement is staged refreshes the replacement: it must not
+    // bring the displayed source back, nor touch the displayed caches — the on-screen
+    // geometry (and GPU translation) must stay put throughout.
     constexpr int n = 120'000;
     auto* g = new QCPGraph2(mPlot->xAxis, mPlot->yAxis);
     g->setData(ramp(n), sines(n, 1)[0]);
@@ -489,8 +489,10 @@ void TestDataSwap::graph2DataChangedWhilePendingKeepsDisplayedGeometry()
     g->setData(ramp(n, 1000.0), sines(n, 1)[0]);
     QVERIFY(g->hasPendingData());
 
+    const auto stagedGeneration = g->pipeline().currentGeneration();
     g->dataChanged();
     QVERIFY(g->hasPendingData());
+    QVERIFY(g->pipeline().currentGeneration() > stagedGeneration); // summary rebuilt from the edited rows
 
     // Displayed geometry untouched: a small pan still translates.
     mPlot->xAxis->setRange(50, n + 50);
@@ -498,8 +500,8 @@ void TestDataSwap::graph2DataChangedWhilePendingKeepsDisplayedGeometry()
     QVERIFY(mPlot->layer("main")->canSkipRepaintForTranslation());
 
     QTRY_VERIFY_WITH_TIMEOUT(!g->hasPendingData(), 5000);
-    // The displayed source won — the unrelated staged replacement lost out.
-    QCOMPARE(g->dataSource(), displayedSource);
+    QVERIFY(g->dataSource() != displayedSource);
+    QCOMPARE(g->dataSource()->keyAt(0), 1000.0);
 
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(g->hasRenderedRange());
@@ -562,4 +564,48 @@ void TestDataSwap::commitRemovingAPlottableStillCommitsTheOthers()
     QCOMPARE(c->commits, 1);
     QCOMPARE(d->commits, 1);
     QCOMPARE(mPlot->plottableCount(), 3);
+}
+
+namespace {
+void view(QCPGraph2* g, const std::vector<double>& x, const std::vector<double>& y)
+{
+    g->viewData<double, double>(std::span<const double>{x}, std::span<const double>{y});
+}
+void view(QCPMultiGraph* g, const std::vector<double>& x, const std::vector<double>& y)
+{
+    g->viewData<double, double>(std::span<const double>{x}, {std::span<const double>{y}});
+}
+
+template <typename Graph>
+int pointsShownAfterStreaming(QCustomPlot* plot)
+{
+    constexpr int n = 40;
+    std::vector<double> x, y;
+    x.reserve(n); // the graph views these buffers: they must not move
+    y.reserve(n);
+    auto* g = new Graph(plot->xAxis, plot->yAxis);
+    plot->setDataSwapDebounceMs(20);
+    for (int i = 0; i < n; ++i)
+    {
+        x.push_back(i);
+        y.push_back(std::sin(i * 0.1));
+        view(g, x, y);
+        g->dataChanged();
+        plot->replot(QCustomPlot::rpImmediateRefresh);
+    }
+    const bool committed = QTest::qWaitFor([g] { return !g->hasPendingData(); }, 5000);
+    const int shown = committed ? g->dataSource()->size() : -1;
+    plot->removePlottable(g); // before the viewed buffers go
+    return shown;
+}
+} // namespace
+
+void TestDataSwap::graph2StreamingWithDataChangedShowsEveryPoint()
+{
+    QCOMPARE(pointsShownAfterStreaming<QCPGraph2>(mPlot), 40);
+}
+
+void TestDataSwap::multiGraphStreamingWithDataChangedShowsEveryPoint()
+{
+    QCOMPARE(pointsShownAfterStreaming<QCPMultiGraph>(mPlot), 40);
 }
