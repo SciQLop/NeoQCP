@@ -119,6 +119,9 @@ A slot holds a fixed number of consecutive rows, a power of two, and what is nee
 The size of a slot is the smallest power of two, from 8 up, that gives at most 100 000 slots. Rows are counted from the first
 row the graph ever had, so a slot's rows, and the row numbers kept for colours, stay the same when rows leave the front.
 
+Colours and selections get the present row index, worked out when the view is made. A slot's keys are its first and last finite ones; rows with a
+non-finite key are skipped, as today.
+
 The pairs are not put in the direction of the line here any more: only the bins of the view are drawn, and they are ordered
 there.
 
@@ -142,7 +145,8 @@ A pure function: it takes the summary, the source after the edit, and what the e
 
 - **Rows added at the end** fill the last slot and open new ones. An append can change the gap ratio of one older row, the old
   last one, and only upwards. That row and the new ones are measured.
-- **Too many slots** (over 200 000): they are merged two by two, by their number, until it fits. Everything in a merged slot is
+- **Too many slots** (over 200 000): they are merged two by two until it fits. Pairs follow the row numbers, not
+  the place in the array, so after a removal the first slot may stay alone. Everything in a merged slot is
   exact.
 - **Rows removed at the front:** whole slots go. The first row left has no gap ratio any more, and the second one's can go
   down, so the slots that hold these two are computed again from their rows. A window that empties drops the summary.

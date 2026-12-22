@@ -20,6 +20,10 @@ feed's call that finds no room holds its queue until a worker has made some.
 - **`isReading()` goes** once nothing asks it: an edit no longer needs to know.
 - **The count of what a job missed is kept per job made,** the running one and the one that waits behind it.
 - **A slot's rows are numbered from the first row the graph ever had** (a 64-bit number that only grows with front removals).
+- **Numbers from the first row ever stay inside the summary.** What the view's bins hand to the graph (`origin`, `sourceIndices`, for
+  colours and selections) is the row's present index: its number less `firstRowNumber()`.
+- **Slots are paired by their number in the doubled size,** `rowNumber / newSize`, never by their place in the array: after a front removal
+  the first stored slot can be the second half of a pair and is then carried alone.
 - **The held feed is a state of the channel,** not a list in the graph: the call that found no room goes back to the head.
 - **The names of the spec's constants:** slots at most 100 000 when built, 200 000 when updated; slot size from 8 rows, powers of
   two; 250 000 values per edit on the GUI thread; room ahead at one eighth free.
@@ -63,6 +67,8 @@ feed's call that finds no room holds its queue until a worker has made some.
   - `struct RowsEdit { qsizetype removedFront = 0; qsizetype added = 0; bool other = false; };` and `const RowsEdit& lastEdit() const`,
     set by every successful edit. An empty append leaves the source alone and reports a default `RowsEdit`.
   - `qsizetype firstRowNumber() const` — rows removed at the front since the source was made.
+  - on the graph, one protected function that starts the copy on a worker unless one runs, and one that is called on the GUI thread when a copy landed or was
+    dropped. Task 5 starts the first and hangs the release on the second.
   - what a worker needs to make room: a copy job that reads a snapshot and yields a new buffer, and
     `bool adopt(...)`, which copies the rows added meanwhile and changes buffers, or returns false when the source no longer uses the
     buffer the copy was made from.
@@ -79,7 +85,8 @@ feed's call that finds no room holds its queue until a worker has made some.
   - `twoSnapshotsOfOneSource`: a snapshot before and one after an append, then another append: sizes n, n+1, source n+2.
   - `aFrontRemovalMovesNoRow`: `rawKeyData()` after removing 10 rows equals the old pointer + 10; `firstRowNumber() == 10`.
   - `editsReportWhatTheyDid`: append of 5 → {0,5,false}; `removeBefore` of 3 → {3,0,false}; middle insert, `removeAfter`,
-    `removeBetween` → `other`; empty append → nothing.
+    `removeBetween` → `other`; keys {0,2} and an unsorted block {1,3}
+    → `other` (one row lands in the middle); a block {2,3} → {0,2,false}; empty append → nothing.
   - `setDataKeepsTheCallersVector`: a moved-in `std::vector<double>` keeps its address (`setDataMovesAnRvalueContainer` must stay green too).
   - `gapsFollowEveryEdit`: ask `gapsBefore(0, 100)`, remove 10 rows at the front and append 10 with a hole, ask again: the hole shows.
 - [ ] **Step 2: Run them, watch them fail** — `QCP_TEST_CLASS=TestMultiDataSource`, expected: does not compile, then value failures.
@@ -90,9 +97,12 @@ feed's call that finds no room holds its queue until a worker has made some.
 - [ ] **Step 5: Write the failing graph and pipeline tests**
   - In `TestMultiGraph`, replace the four tests that count copies (`appendsWhileAJobRunsCloneOnce`, `removalsWhileAJobRunsCloneOnce`,
     `aRunningJobNeverSeesAnEdit`, `appendsAfterThePendingJobStartedCloneAgain`) with: 100 appends, and 100 front removals, behind a closed
-    `PipelineGate` leave `dataSource()` the same object with the same `rawColumn(0)` base; the job's result has the rows of its snapshot.
-  - `roomIsMadeAheadOnAWorker`: 300 000 rows, append blocks of 1 000 until the room ran out twice; the longest `addData()` moves no row
-    (the buffer changes only between calls); every key and value is right at the end.
+    `PipelineGate` leave `dataSource()` the same object. The first append makes room once; after it no edit changes buffers: the base stays for an
+    append and moves by the rows removed for a front removal. The job's result has the rows of its snapshot.
+  - Tests that ask for the old contract, rewritten here: `growableCloneKeepsTheGapThreshold` (now for a snapshot), `aRetiredGraphStillProtectsItsRunningJob`
+    (reads the job's snapshot), `appendsWhileAStagedJobRunsKeepTheDisplayedSource` (no copy counted any more).
+  - `roomIsMadeAheadOnAWorker`: 300 000 rows, append blocks of 1 000 until the room ran out twice; the first direct call
+    copies at once, which is its rule; no later call changes the buffer, only the event loop does; every key and value is right at the end.
   - `aSmallWindowAtTheEndOfABigBuffer`: 1 000 000 rows, `removeDataBefore()` down to 1 000, keep appending 1 000 at a time with
     a front removal each: rows right, and the big buffer is let go (watch it through a `std::weak_ptr`).
   - `aCopyLandsOnlyOnItsOwnRows_data`: during the copy, `setData()`, a middle insert, `removeDataAfter()`, a swap to a staged source, remove
@@ -113,7 +123,7 @@ feed's call that finds no room holds its queue until a worker has made some.
 - Modify: `src/datasource/graph-resampler.h`, `src/datasource/resampled-multi-datasource.h`, `src/datasource/algorithms.h`,
   `src/plottables/plottable-l1-cache.h`, `src/plottables/plottable-graph.{h,cpp}`, `docs/architecture/adaptive-sampling.md`,
   `docs/architecture/gap-detection.md`
-- Test: `tests/auto/test-multi-datasource/`, `tests/auto/test-pipeline/`, `tests/auto/test-multigraph/`, `tests/benchmark/benchmark.cpp`
+- Test: `tests/auto/test-multi-datasource/`, `tests/auto/test-pipeline/`, `tests/auto/test-multigraph/`, the tests named in Step 4, `tests/benchmark/benchmark.cpp`
 
 **Interfaces:**
 - Consumes: Task 1's `firstRowNumber()`.
@@ -132,15 +142,22 @@ feed's call that finds no room holds its queue until a worker has made some.
   the plain loop gives the minimum and maximum of the raw rows; the result must agree within one pixel of key: every extreme of the view
   is present, no value comes from a row more than a pixel outside its bin, and every hole wider than a pixel breaks the line.
   `aViewReadsFewRawRows_data`: the same cases with a source that counts `keyAt()`/`valueAt()` calls and offers no raw columns: at most
-  `2 * (pixels + 2) * slotSize * (columns + 1)` calls, plus the binary searches.
+  `2 * (pixels + 2) * slotSize * (columns + 1)` calls, plus 200 for the binary searches. The count starts after
+  the summary is built.
 - [ ] **Step 4: Watch them fail, then build the view's bins** as the spec says. A slot narrower than a pixel goes whole to the bin of its middle key; a
   wider one row by row, its gap ratios measured with the neighbours of the whole source. `binRawViewport()` and `l1ResolvesViewport()` go, and
   the equal-width code of L1 with them; `KeyBinning` stays for the view's bins and gets log and negative log.
+  A bin where one column has values and another none is kept, with NaN for the empty one, so that column's line still breaks. Add a view row for it: one
+  column all NaN over several slots, the other finite.
+  The tests that read the old bins are rewritten in this task to ask for the same behaviour: `test-pipeline.cpp:1760`, `test-color-by-scalar.cpp:291,460,1186`,
+  `test-data-swap.cpp`, `test-datasource.cpp`, `test-user-system.cpp`, `tests/perf/multigraph-perf.cpp`. The per-column break test
+  (`test-pipeline.cpp:3982`) stays unchanged and green.
 - [ ] **Step 5: The thinning of a negative log range.** Test: a line on `setRange(-100, -1)` log, 100 000 rows, gives at most 4 points per pixel
   and keeps the extremes (today `pixelsPerKey` is 0 and every row stays). Fix `draw()` and `LogKeyBucketGrid`/`linesInData()` with the
   magnitude of the keys; the positive arithmetic must not change by one bit (compare pictures).
 - [ ] **Step 6: Non-finite keys.** Test: a viewed source of 200 000 rows with NaN keys at the front, in the middle and at the end: drawn as
-  today, no slot has a NaN edge.
+  today. The rule: a slot's edges are its first and last finite keys; rows with a non-finite key are skipped but keep their row numbers; a slot with no
+  finite key has no edge and gives the view nothing. The plain loop follows the same rule, with NaN keys on slot edges and a slot of NaN keys only.
 - [ ] **Step 7: A graph on a log axis is drawn from its summary.** Test in `TestMultiGraph`: 1 000 000 rows, log axis, after the job `drawnDataSource()`
   is smaller than the data; turning linear to log and back starts no job (`pipeline().currentGeneration()` unchanged); turning symlog on
   starts one.
@@ -166,6 +183,7 @@ feed's call that finds no room holds its queue until a worker has made some.
   removals of 0 to 5 000, with the data kinds of Task 2 Step 1; after each edit every field of every slot equals the plain loop's.
   Named cases: `mergesWhenThereAreTooManySlots` (a summary at 200 000 slots of 8, one more row → 100 001 slots of 16),
   `aRemovalInsideTheFirstSlot`, `aWindowThatEmptiesAndFillsAgain`, `oneRowAtATime` (3 000 rows), `aNaNSlotThatGetsAValue`,
+  `aMergeAfterAnOddNumberOfSlotsLeft` (the first row number is 8, slots of 8 merged to 16; odd and even slot counts),
   `rowNumbersStayWhenRowsLeave`, `aGapRatioThatGoesDownAfterARemoval` (keys 0, 1, 2, 10: remove the first two; the step to 10 has no
   reference any more, ratio 0).
 - [ ] **Step 2: Watch them fail.** **Step 3: Implement.** **Step 4: Watch them pass,** then break on purpose the ratio of the old last row and the
@@ -201,8 +219,9 @@ feed's call that finds no room holds its queue until a worker has made some.
 - [ ] **Step 2: Write the failing swap and colour tests**
   - `TestDataSwap::aStagedSourceBecomesReadyInAStream`: swap on, `setData()` then appends every turn while its job runs: the swap happens, every row shows.
   - `TestDataSwap::anAppendWithNothingStagedStagesNothing`.
-  - `TestColorByScalar::newColoursNeedNoJobWhenTheRowNumbersAreThere`: coloured graph, append (colours go), new colour values: no job, right colours after
-    front removals too.
+  - `TestColorByScalar::newColoursNeedNoJobWhenTheRowNumbersAreThere`: coloured graph, append (colours go), new colour values: no job. After
+    `removeDataBefore()` of ten rows and new colours, the first and last rows have their own colours, not those of rows ten places on; a selected
+    range is drawn at its rows too.
 - [ ] **Step 3: Watch them fail, then implement.** One function decides from `lastEdit()`: update, build at once, count for the job, or start a job. The
   repaint of an updated graph is queued. The part of `drawnDataSourceRaw()` and `draw()` that keeps old bins stays, for edits of another kind.
 - [ ] **Step 4: Watch them pass; suites; the Python suite; commit** `feat(graph): a stream updates the summary, no job`
@@ -225,7 +244,8 @@ feed's call that finds no room holds its queue until a worker has made some.
   (no buffer change inside a call), the rows end in order, none lost or doubled. During the wait: a direct `addData()` (its rows come
   before the held ones), `setData()` (the held rows go to the new data), removal, deletion of the graph, of the plot. A refused call
   (wrong column count) is reported once, not twice.
-- [ ] **Step 3: Watch them fail, then implement.** The append checks the room before it takes its rows, so the call can run again. A direct call never
+- [ ] **Step 3: Watch them fail, then implement.** The append checks the room before it takes its rows. With none, it starts the copy (Task 1), then
+  holds, and the call runs again later. A direct call never
   holds. Everything that ends the wait goes through one function.
 - [ ] **Step 4: Python:** the same stream with numpy arrays: all rows arrive, arrays freed once. **Suites, commit**
   `feat(feed): a feed waits for room instead of stopping the window`
