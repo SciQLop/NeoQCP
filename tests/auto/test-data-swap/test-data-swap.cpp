@@ -3,7 +3,11 @@
 #include "qcustomplot.h"
 #include "plottables/plottable-graph.h"
 #include "layoutelements/layoutelement-axisrect.h"
+#include "datasource/data-feed.h"
+#include <QThread>
 #include <cmath>
+#include <functional>
+#include <memory>
 #include <span>
 #include <vector>
 
@@ -27,6 +31,64 @@ std::vector<std::vector<double>> sines(int n, int cols)
         for (int i = 0; i < n; ++i)
             out[c][i] = std::sin(i * 0.01 * (c + 1));
     return out;
+}
+
+// A graph above the resampling threshold with its bins on screen, that swaps new data in later.
+QCPGraph* drawnLargeGraph(QCustomPlot* plot, int rows)
+{
+    QCPGraph* graph = plot->addGraph().get();
+    graph->setDeferredDataSwap(true);
+    graph->setData(ramp(rows), sines(rows, 2));
+    plot->xAxis->setRange(0, rows);
+    plot->yAxis->setRange(-1.5, 1.5);
+    plot->replot(QCustomPlot::rpImmediateRefresh);
+    [[maybe_unused]] const bool resampled
+        = QTest::qWaitFor([graph] { return !graph->pipeline().isBusy(); }, 5000);
+    plot->replot(QCustomPlot::rpImmediateRefresh);
+    return graph;
+}
+
+// The rows a stream has so far. The buffers never move: a view of the first ones stays good.
+struct Stream
+{
+    static constexpr int capacity = 40;
+    std::shared_ptr<std::vector<double>> keys = std::make_shared<std::vector<double>>();
+    std::shared_ptr<std::vector<double>> values = std::make_shared<std::vector<double>>();
+
+    Stream()
+    {
+        keys->reserve(capacity);
+        values->reserve(capacity);
+    }
+    void grow()
+    {
+        keys->push_back(double(keys->size()));
+        values->push_back(std::sin(keys->back() * 0.1));
+    }
+};
+
+struct NamedStreaming
+{
+    const char* name;
+    std::function<void(QCPGraph&, const Stream&)> showNewRow;
+};
+
+const std::vector<NamedStreaming>& waysToStream()
+{
+    static const std::vector<NamedStreaming> ways = {
+        { "viewData",
+          [](QCPGraph& graph, const Stream& rows)
+          {
+              graph.viewData(std::span<const double>(*rows.keys),
+                             std::vector<std::span<const double>> { *rows.values },
+                             qcp::keep(rows.keys, rows.values));
+          } },
+        { "setData", [](QCPGraph& graph, const Stream& rows)
+          { graph.setData(*rows.keys, *rows.values); } },
+        { "addData", [](QCPGraph& graph, const Stream& rows)
+          { graph.addData(rows.keys->back(), rows.values->back()); } },
+    };
+    return ways;
 }
 
 // Minimal plottable that always has pending data and counts commits.
@@ -558,6 +620,104 @@ void TestDataSwap::multiGraphLateLargeJobDoesNotContaminateCommittedSmallSource(
     QVERIFY2(!mg->mL1Cache,
              "A's late resample result leaked into B's cache after B had already committed");
     QCOMPARE(mg->dataSource()->size(), nSmall);
+}
+
+// An edit while a replacement is staged belongs to the replacement: it neither brings the displayed
+// data back nor touches what is on screen.
+void TestDataSwap::anEditWhilePendingKeepsTheDisplayedGeometry()
+{
+    constexpr int n = 120'000;
+    QCPGraph* graph = drawnLargeGraph(mPlot, n);
+    QVERIFY(graph->hasRenderedRange());
+    const auto* displayed = graph->dataSource().get();
+
+    mPlot->setDataSwapDebounceMs(200);
+    graph->setData(ramp(n, 1000.0), sines(n, 2));
+    QVERIFY(graph->hasPendingData());
+    const auto stagedGeneration = graph->pipeline().currentGeneration();
+    graph->removeDataBefore(1500.0);
+    QVERIFY(graph->hasPendingData());
+    QVERIFY(graph->pipeline().currentGeneration() > stagedGeneration); // resampled from the edited rows
+
+    mPlot->xAxis->setRange(50, n + 50);
+    QVERIFY(!graph->stallPixelOffset().isNull());
+    QVERIFY(mPlot->layer("main")->canSkipRepaintForTranslation());
+    QCOMPARE(graph->dataSource().get(), displayed);
+
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->hasPendingData(), 5000);
+    QCOMPARE(graph->dataSource()->keyAt(0), 1500.0);
+    QCOMPARE(graph->dataCount(), n - 500);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(graph->hasRenderedRange());
+}
+
+void TestDataSwap::streamingShowsEveryRow_data()
+{
+    QTest::addColumn<int>("way");
+    int index = 0;
+    for (const NamedStreaming& way : waysToStream())
+        QTest::newRow(way.name) << index++;
+}
+
+// New data on every tick, faster than the swap: the plot must not stay on its first rows.
+void TestDataSwap::streamingShowsEveryRow()
+{
+    QFETCH(int, way);
+    QCPGraph* graph = mPlot->addGraph().get();
+    graph->setDeferredDataSwap(true);
+    mPlot->setDataSwapDebounceMs(20);
+    Stream rows;
+    bool staged = false;
+    for (int i = 0; i < Stream::capacity; ++i)
+    {
+        rows.grow();
+        waysToStream().at(way).showNewRow(*graph, rows);
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        staged = staged || graph->hasPendingData();
+    }
+    QCOMPARE(staged, qstrcmp(waysToStream().at(way).name, "addData") != 0); // appends do not swap
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->hasPendingData(), 5000);
+    QCOMPARE(graph->dataCount(), Stream::capacity);
+    QCOMPARE(graph->dataMainKey(Stream::capacity - 1), double(Stream::capacity - 1));
+}
+
+void TestDataSwap::aFeedOnAStagedSourceShowsEveryRow()
+{
+    constexpr int n = 120'000;
+    constexpr int batches = 50;
+    constexpr int batchRows = 100;
+    QCPGraph* graph = drawnLargeGraph(mPlot, n);
+    QVERIFY(graph->hasRenderedRange());
+    mPlot->setDataSwapDebounceMs(20);
+    bool stagedWhileFed = false;
+    connect(&graph->pipeline(), &QCPGraphPipeline::busyChanged, this,
+            [&] { stagedWhileFed = stagedWhileFed || graph->hasPendingData(); });
+
+    const std::unique_ptr<QThread> worker(QThread::create(
+        [feed = graph->feed()]
+        {
+            feed.setData(ramp(n, 1000.0), sines(n, 2));
+            for (int batch = 0; batch < batches; ++batch)
+            {
+                QVector<double> keys(batchRows);
+                for (int i = 0; i < batchRows; ++i)
+                    keys[i] = 1000.0 + n + batch * batchRows + i;
+                feed.addData(keys, std::vector<QVector<double>> { keys, keys }, true);
+                QThread::msleep(1);
+            }
+        }));
+    worker->start();
+    const bool finished = QTest::qWaitFor([&] { return worker->isFinished(); }, 5000);
+    QVERIFY(worker->wait(5000));
+    QVERIFY(finished);
+
+    constexpr int rows = n + batches * batchRows;
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->hasPendingData() && graph->dataCount() == rows, 5000);
+    QVERIFY(stagedWhileFed);
+    QCOMPARE(graph->dataMainKey(0), 1000.0);
+    QCOMPARE(graph->dataMainKey(rows - 1), 1000.0 + rows - 1);
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
+    QCOMPARE(graph->mL1Cache->sourceSize, rows); // the bins on screen hold them too
 }
 
 void TestDataSwap::noCommitNoReplot()

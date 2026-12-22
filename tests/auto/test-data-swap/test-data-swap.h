@@ -32,6 +32,10 @@ private slots:
     void multiGraphPendingWiderSourceDrawsSafely();
     void multiGraphSmallPendingIgnoresLateLargeJob();
     void multiGraphLateLargeJobDoesNotContaminateCommittedSmallSource();
+    void anEditWhilePendingKeepsTheDisplayedGeometry();
+    void streamingShowsEveryRow_data();
+    void streamingShowsEveryRow();
+    void aFeedOnAStagedSourceShowsEveryRow();
 
     void noCommitNoReplot();
     void commitRemovingAPlottableStillCommitsTheOthers();
