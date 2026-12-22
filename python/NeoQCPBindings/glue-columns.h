@@ -242,7 +242,7 @@ inline bool isListOfColumns(PyObject* values)
     return !isOneNumber(first.object()) && PySequence_Check(first.object());
 }
 
-// The columns of an append: what neoqcpColumns reads, or a list of columns, as QCPGraph.addData takes it.
+// The columns of an append: what neoqcpColumns reads, or a list of columns.
 inline std::optional<std::vector<NeoqcpColumn>> appendedColumns(PyObject* values, const char* name)
 {
     if (!isListOfColumns(values))
@@ -284,22 +284,24 @@ inline bool feedData(const QCPGraphFeed& feed, PyObject* keys, PyObject* values)
     return true;
 }
 
-// Queues \a edit, an append or a removal, after the copy of a viewed array it needs. The scope holds the
+// Applies \a edit, an append or a removal, after the copy of a viewed array it needs. The scope holds the
 // signals of that copy back until the edit is done: a slot may delete the graph.
+template <typename Edit>
+void editOwnData(QCPGraph& graph, const Edit& edit)
+{
+    const QCPEmissionScope scope;
+    ownDataForAppend(graph);
+    edit(graph);
+}
+
 template <typename Edit>
 void feedEdit(const QCPGraphFeed& feed, Edit edit, std::source_location where)
 {
     qcp::detail::post<QCPGraph>(
-        feed,
-        [edit = std::move(edit)](QCPGraph& graph) {
-            const QCPEmissionScope scope;
-            ownDataForAppend(graph);
-            edit(graph);
-        },
-        where);
+        feed, [edit = std::move(edit)](QCPGraph& graph) { editOwnData(graph, edit); }, where);
 }
 
-// The double of one number (see isOneNumber). Nullopt with the error set when it is too large.
+// The double of one number. Nullopt with the error set when it is too large, or not a number after all.
 inline std::optional<double> doubleOf(PyObject* number)
 {
     const double value = PyFloat_AsDouble(number);
@@ -308,7 +310,21 @@ inline std::optional<double> doubleOf(PyObject* number)
     return value;
 }
 
-inline bool feedRow(const QCPGraphFeed& feed, PyObject* key, PyObject* value, std::source_location where)
+// A key that asks for one row: a number, or another object Python turns into one (a Decimal, say). Not a
+// bool, and not an array: numpy arrays pass PyNumber_Check too.
+inline bool isOneKey(PyObject* key)
+{
+    if (isOneNumber(key))
+        return true;
+    return PyNumber_Check(key) && !PySequence_Check(key) && !PyBool_Check(key) && dtypeKindOf(key) == '\0';
+}
+
+// The two readers of addData, shared by the graph and its feed. They hand \a apply the edit to make, a
+// copyable call on the graph that holds no Python object. False with the error set, and nothing applied,
+// when an argument is bad.
+
+template <typename Apply>
+bool appendRow(PyObject* key, PyObject* value, const Apply& apply)
 {
     const auto newKey = doubleOf(key);
     if (!newKey)
@@ -317,35 +333,31 @@ inline bool feedRow(const QCPGraphFeed& feed, PyObject* key, PyObject* value, st
         const auto number = doubleOf(value);
         if (!number)
             return false;
-        feedEdit(feed, [k = *newKey, v = *number](QCPGraph& graph) { graph.addData(k, v); }, where);
+        apply([k = *newKey, v = *number](QCPGraph& graph) { graph.addData(k, v); });
         return true;
     }
     const auto row = neoqcpColumn(value, "value");
     if (!row)
         return false;
-    feedEdit(feed,
-             [k = *newKey, numbers = asDoubles(row->numbers)](QCPGraph& graph) {
-                 graph.addData(k, std::span<const double>(numbers));
-             },
-             where);
+    apply([k = *newKey, numbers = asDoubles(row->numbers)](QCPGraph& graph) {
+        graph.addData(k, std::span<const double>(numbers));
+    });
     return true;
 }
 
-inline bool feedAppend(const QCPGraphFeed& feed, PyObject* keys, PyObject* values, bool alreadySorted,
-                       std::source_location where)
+template <typename Apply>
+bool appendRows(PyObject* keys, PyObject* values, bool alreadySorted, const Apply& apply)
 {
-    if (isOneNumber(keys))
-        return feedRow(feed, keys, values, where);
+    if (isOneKey(keys))
+        return appendRow(keys, values, apply);
     const auto rows = neoqcpRows(keys, values, appendedColumns);
     if (!rows)
         return false;
     std::vector<QVector<double>> columns;
     std::ranges::transform(rows->columns, std::back_inserter(columns), asQVector);
-    feedEdit(feed,
-             [newKeys = asQVector(rows->keys), columns = std::move(columns), alreadySorted](QCPGraph& graph) {
-                 graph.addData(newKeys, columns, alreadySorted);
-             },
-             where);
+    apply([newKeys = asQVector(rows->keys), columns = std::move(columns), alreadySorted](QCPGraph& graph) {
+        graph.addData(newKeys, columns, alreadySorted);
+    });
     return true;
 }
 

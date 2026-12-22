@@ -4107,7 +4107,10 @@
              test for a double, so an overload on the key's type would take it for one. -->
         <add-function signature="addData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
             <inject-code class="target" position="beginning">
-                if (!feedAppend(*%CPPSELF, %1, %2, %3, std::source_location::current()))
+                const auto queue = [feed = *%CPPSELF, where = std::source_location::current()](auto edit) {
+                    feedEdit(feed, std::move(edit), where);
+                };
+                if (!appendRows(%1, %2, %3, queue))
                     return nullptr;
             </inject-code>
         </add-function>
@@ -4180,41 +4183,33 @@
         <modify-function signature="setData(QVector&lt;double&gt;,QVector&lt;double&gt;,bool)" remove="all"/>
         <modify-function signature="setData(std::vector&lt;double&gt;,std::vector&lt;double&gt;,bool)" remove="all"/>
         <!-- Appends and removals on a graph that shows a caller's array copy the data into the graph first. -->
-        <modify-function signature="addData(QVector&lt;double&gt;,QVector&lt;double&gt;,bool)">
-            <inject-code class="target" position="beginning">ownDataForAppend(*%CPPSELF);</inject-code>
-        </modify-function>
-        <modify-function signature="addData(QVector&lt;double&gt;,std::vector&lt;QVector&lt;double&gt;&gt;,bool)">
-            <inject-code class="target" position="beginning">ownDataForAppend(*%CPPSELF);</inject-code>
-        </modify-function>
-        <modify-function signature="addData(double,double)" remove="all"/>
-        <!-- Shiboken would expose this already-dropped overload once std::span is known. -->
-        <modify-function signature="addData(double,std::span&lt;const double&gt;)" remove="all"/>
-        <!-- One point or one row at one key. A Python number is one point; any other sequence is one value
-             per component. A numpy number scalar counts as a number. Both paths own the data first. This replaces the (double, double) overload:
-             shiboken picks that one even for a list, and then refuses it with a misuse. -->
-        <add-function signature="addData(double@key@, PyObject@value@)" return-type="void">
+        <modify-function signature="^addData\(.*$" remove="all"/>
+        <!-- The same arguments as QCPGraphFeed's addData, read by the same glue. -->
+        <add-function signature="addData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
             <inject-code class="target" position="beginning">
-                if (isOneNumber(%2)) {
-                    ownDataForAppend(*%CPPSELF);
-                    %CPPSELF->addData(%1, PyFloat_AsDouble(%2));
-                } else {
-                    const auto row = doublesOf(%2, "value");
-                    if (!row)
-                        return nullptr;
-                    ownDataForAppend(*%CPPSELF);
-                    %CPPSELF->addData(%1, std::span&lt;const double&gt;(*row));
-                }
+                const auto apply = [%CPPSELF](const auto&amp; edit) { editOwnData(*%CPPSELF, edit); };
+                if (!appendRows(%1, %2, %3, apply))
+                    return nullptr;
             </inject-code>
         </add-function>
-        <modify-function signature="removeData(double,double)">
-            <inject-code class="target" position="beginning">ownDataForAppend(*%CPPSELF);</inject-code>
-        </modify-function>
-        <modify-function signature="removeDataBefore(double)">
-            <inject-code class="target" position="beginning">ownDataForAppend(*%CPPSELF);</inject-code>
-        </modify-function>
-        <modify-function signature="removeDataAfter(double)">
-            <inject-code class="target" position="beginning">ownDataForAppend(*%CPPSELF);</inject-code>
-        </modify-function>
+        <modify-function signature="removeData(double,double)" remove="all"/>
+        <add-function signature="removeData(double@fromKey@, double@toKey@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                editOwnData(*%CPPSELF, [&amp;](QCPGraph&amp; graph) { graph.removeData(%1, %2); });
+            </inject-code>
+        </add-function>
+        <modify-function signature="removeDataBefore(double)" remove="all"/>
+        <add-function signature="removeDataBefore(double@key@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                editOwnData(*%CPPSELF, [&amp;](QCPGraph&amp; graph) { graph.removeDataBefore(%1); });
+            </inject-code>
+        </add-function>
+        <modify-function signature="removeDataAfter(double)" remove="all"/>
+        <add-function signature="removeDataAfter(double@key@)" return-type="void">
+            <inject-code class="target" position="beginning">
+                editOwnData(*%CPPSELF, [&amp;](QCPGraph&amp; graph) { graph.removeDataAfter(%1); });
+            </inject-code>
+        </add-function>
         <!-- QCPGraph redeclares setColorValues, so the QCPLine one is unreachable from Python. -->
         <modify-function signature="setColorValues(std::shared_ptr&lt;const std::vector&lt;double&gt;&gt;)" remove="all"/>
         <modify-function signature="setColorValues(std::vector&lt;double&gt;)" remove="all"/>

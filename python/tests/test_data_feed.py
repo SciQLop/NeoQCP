@@ -1,4 +1,5 @@
-"""graph.feed() and histogram.feed(): a worker thread sends data, the plot's thread shows it."""
+"""graph.feed() and histogram.feed(): a worker thread sends data, the plot's thread shows it. QCPGraph.addData reads
+its arguments as the graph's feed does, so its cases are here too."""
 
 import os
 import subprocess
@@ -6,6 +7,7 @@ import sys
 import textwrap
 import threading
 import weakref
+from decimal import Decimal
 
 import numpy as np
 import pytest
@@ -33,6 +35,28 @@ def in_a_thread(work):
 
 def rows_of(graph):
     return [[graph.componentValueAt(c, i) for c in range(graph.componentCount())] for i in range(graph.dataCount())]
+
+
+def run_queued_calls(qapp):
+    """A slow machine may need several turns of the event loop for a few calls."""
+    for _ in range(20):
+        qapp.processEvents()
+
+
+@pytest.fixture(params=["graph", "feed"])
+def add_data(request, qapp):
+    """addData on a graph, directly or through its feed on another thread, with the queued call run."""
+    def on_the_graph(graph, *args, **kwargs):
+        graph.addData(*args, **kwargs)
+
+    def through_the_feed(graph, *args, **kwargs):
+        feed = graph.feed()
+        error = in_a_thread(lambda: feed.addData(*args, **kwargs))
+        run_queued_calls(qapp)
+        if error:
+            raise error
+
+    return {"graph": on_the_graph, "feed": through_the_feed}[request.param]
 
 
 @pytest.fixture
@@ -66,7 +90,7 @@ def test_a_thread_feeds_a_graph(qapp, graph):
 
     assert in_a_thread(work) is None
     assert graph.dataCount() == 1                           # nothing changed before the event loop ran
-    qapp.processEvents()
+    run_queued_calls(qapp)
     assert rows_of(graph) == [[1.0], [2.0], [3.0], [4.0], [5.0], [6.0]]
 
 
@@ -75,31 +99,54 @@ def test_a_fed_array_is_read_in_place(qapp, graph):
     values = np.array([1.0, 2.0, 3.0])
     alive = weakref.ref(values)
     assert in_a_thread(lambda: feed.setData(np.arange(3.0), values)) is None
-    qapp.processEvents()
+    run_queued_calls(qapp)
     del values
     assert alive() is not None                              # the graph's source holds it: a view, not a copy
     assert in_a_thread(lambda: feed.addData(np.array([3.0]), np.array([4.0]))) is None
-    qapp.processEvents()
+    run_queued_calls(qapp)
     assert rows_of(graph) == [[1.0], [2.0], [3.0], [4.0]]
 
 
 def test_unsorted_keys_are_copied_and_sorted(qapp, graph):
     feed = graph.feed()
     assert in_a_thread(lambda: feed.setData(np.array([2.0, 0.0, 1.0]), np.array([20.0, 0.0, 10.0]))) is None
-    qapp.processEvents()
+    run_queued_calls(qapp)
     assert rows_of(graph) == [[0.0], [10.0], [20.0]]
 
 
 @pytest.mark.parametrize("columns", [np.array([[3.0, 30.0], [4.0, 40.0]]),           # one component per column
                                      [np.array([3.0, 4.0]), np.array([30.0, 40.0])],
                                      ([3, 4], [30, 40])])
-def test_a_block_of_several_components_is_appended(qapp, plot, columns):
+def test_a_block_of_several_components_is_appended(plot, add_data, columns):
     graph = plot.axisRect().line(np.arange(1.0), np.array([[2.0, 20.0]]))
-    feed = graph.feed()
-    assert in_a_thread(lambda: feed.addData(np.array([1.0, 2.0]), columns)) is None
-    assert in_a_thread(lambda: feed.addData(3.0, [5.0, 50.0])) is None
-    qapp.processEvents()
+    add_data(graph, np.array([1.0, 2.0]), columns)
+    add_data(graph, 3.0, [5.0, 50.0])
     assert rows_of(graph) == [[2.0, 20.0], [3.0, 30.0], [4.0, 40.0], [5.0, 50.0]]
+
+
+@pytest.mark.parametrize("make_arguments, added", [
+    (lambda: (np.array([1.0, 2.0]), np.array([3, 4])), [3.0, 4.0]),
+    (lambda: (np.array([1.0]), np.array([3.0])), [3.0]),
+    (lambda: ([1, 2], [3, 4]), [3.0, 4.0]),
+    (lambda: ((k for k in (1.0, 2.0)), (v for v in (3.0, 4.0))), [3.0, 4.0]),
+    (lambda: ([], []), []),
+    (lambda: (np.array([]), np.array([])), []),
+    (lambda: (np.float32(1.0), 3.0), [3.0]),
+    (lambda: (np.array(1.0), np.array(3.0)), [3.0]),
+    (lambda: (np.int64(1), [3.0]), [3.0]),
+    (lambda: (Decimal(1), 3.0), [3.0])],
+    ids=["arrays", "arrays of one", "lists", "generators", "empty lists", "empty arrays", "numpy scalar key", "0-d key",
+         "integer key", "decimal key"])
+def test_the_forms_an_append_takes(graph, add_data, recwarn, make_arguments, added):
+    add_data(graph, *make_arguments())
+    assert [row[0] for row in rows_of(graph)] == [0.0, *added]
+    assert not recwarn
+
+
+@pytest.mark.parametrize("args, kwargs", [((True,), {}), ((), {"alreadySorted": True})])
+def test_an_append_takes_already_sorted_by_position_and_by_name(graph, add_data, args, kwargs):
+    add_data(graph, np.array([1.0, 2.0]), np.array([3.0, 4.0]), *args, **kwargs)
+    assert rows_of(graph) == [[0.0], [3.0], [4.0]]
 
 
 @pytest.mark.parametrize("remove, left", [(lambda feed: feed.removeDataBefore(2.0), [2.0, 3.0, 4.0]),
@@ -110,31 +157,32 @@ def test_rows_are_removed_from_a_viewed_array(qapp, plot, remove, left):
     graph = plot.axisRect().line(numbers, numbers)
     feed = graph.feed()
     assert in_a_thread(lambda: remove(feed)) is None
-    qapp.processEvents()
+    run_queued_calls(qapp)
     assert [row[0] for row in rows_of(graph)] == left
     assert numbers.tolist() == [0.0, 1.0, 2.0, 3.0, 4.0]
 
 
-@pytest.mark.parametrize("call", ["setData", "addData"])
-@pytest.mark.parametrize("keys, values, error", [("ab", "cd", TypeError), (["a"], ["b"], TypeError),
-                                                 (np.arange(2.0), ["a", "b"], TypeError),
-                                                 (np.arange(3.0), np.arange(2.0), ValueError),
-                                                 (np.arange(3.0), np.ones((2, 2)), ValueError)])
-def test_bad_input_raises_in_the_worker(qapp, graph, call, keys, values, error):
+BAD_BLOCKS = [("ab", "cd", TypeError), (["a"], ["b"], TypeError), (np.arange(2.0), ["a", "b"], TypeError),
+              (None, None, TypeError), (np.arange(2.0), None, TypeError),
+              (np.arange(3.0), np.arange(2.0), ValueError), (np.arange(3.0), np.ones((2, 2)), ValueError)]
+
+
+@pytest.mark.parametrize("keys, values, error", BAD_BLOCKS)
+def test_a_bad_set_data_raises_in_the_worker(qapp, graph, keys, values, error):
     feed = graph.feed()
-    assert isinstance(in_a_thread(lambda: getattr(feed, call)(keys, values)), error)
-    qapp.processEvents()
+    assert isinstance(in_a_thread(lambda: feed.setData(keys, values)), error)
+    run_queued_calls(qapp)
     assert rows_of(graph) == [[0.0]]
 
 
-@pytest.mark.parametrize("keys, values, error", [(np.arange(2.0), [[1.0, 2.0], ["a", "b"]], TypeError),
-                                                 (np.arange(2.0), [[1.0, 2.0], [1.0]], ValueError),
-                                                 (1.0, "a", TypeError), (1.0, True, TypeError),
-                                                 (1.0, 10**400, OverflowError), (10**400, 1.0, OverflowError)])
-def test_a_bad_append_raises_in_the_worker(qapp, graph, keys, values, error):
-    feed = graph.feed()
-    assert isinstance(in_a_thread(lambda: feed.addData(keys, values)), error)
-    qapp.processEvents()
+@pytest.mark.parametrize("keys, values, error", BAD_BLOCKS + [
+    (np.arange(2.0), [[1.0, 2.0], ["a", "b"]], TypeError), (np.arange(2.0), [[1.0, 2.0], [1.0]], ValueError),
+    (None, 1.0, TypeError), (1.0, None, TypeError), (1.0, "a", TypeError), (1.0, True, TypeError),
+    (True, 1.0, TypeError), (np.True_, 1.0, TypeError), (np.array([1.0]), 1.0, TypeError),
+    (1.0, 10**400, OverflowError), (10**400, 1.0, OverflowError)])
+def test_a_bad_append_raises_and_changes_nothing(graph, add_data, keys, values, error):
+    with pytest.raises(error):
+        add_data(graph, keys, values)
     assert rows_of(graph) == [[0.0]]
 
 
@@ -143,20 +191,24 @@ def test_an_append_the_graph_refuses_is_reported_on_the_plots_thread(qapp, graph
     assert in_a_thread(lambda: feed.addData(float("inf"), 1.0)) is None
     assert not recwarn
     with pytest.warns(MisuseWarning, match="QCPGraphFeed.*addData.*keys must be finite"):
-        qapp.processEvents()
+        run_queued_calls(qapp)
     assert rows_of(graph) == [[0.0]]
 
 
-def test_a_slot_may_delete_the_plot_during_an_append_to_a_viewed_array(qapp, plot, recwarn):
+@pytest.mark.parametrize("edit", [lambda target: target.addData(5.0, 5.0), lambda target: target.removeData(1.0, 2.0),
+                                  lambda target: target.removeDataBefore(1.0),
+                                  lambda target: target.removeDataAfter(1.0)])
+@pytest.mark.parametrize("through_the_feed", [False, True])
+def test_a_slot_may_delete_the_plot_during_an_edit_of_a_viewed_array(qapp, plot, recwarn, edit, through_the_feed):
     numbers = np.arange(5.0)
     graph = plot.axisRect().line(numbers, numbers)
     feed = graph.feed()
     graph.dataCommitted.connect(lambda: shiboken6.isValid(plot) and shiboken6.delete(plot))
-    feed.addData(5.0, 5.0)
-    qapp.processEvents()
+    edit(feed if through_the_feed else graph)
+    run_queued_calls(qapp)
     assert not shiboken6.isValid(plot)
     assert not feed.connected()
-    assert not recwarn                                      # the append did not go on with a deleted graph
+    assert not recwarn                                      # the edit did not go on with a deleted graph
 
 
 def test_a_removed_graph_disconnects(qapp, plot, graph, recwarn):
@@ -165,7 +217,7 @@ def test_a_removed_graph_disconnects(qapp, plot, graph, recwarn):
     plot.removePlottable(graph)
     assert not feed.connected()
     assert in_a_thread(lambda: feed.addData(np.arange(2.0), np.arange(2.0))) is None
-    qapp.processEvents()
+    run_queued_calls(qapp)
     assert not recwarn
 
 
@@ -173,7 +225,7 @@ def test_a_thread_feeds_a_histogram(qapp, plot, histogram):
     feed = histogram.feed()
     assert in_a_thread(lambda: feed.setData(np.array([5.0, 9.0, 7.0]), np.array([1, 2, 3]))) is None
     assert key_span(histogram) == (0.0, 1.0)
-    qapp.processEvents()
+    run_queued_calls(qapp)
     assert key_span(histogram) == (5.0, 9.0)
     plot.removePlottable(histogram)
     assert not feed.connected()
@@ -184,7 +236,7 @@ def test_a_thread_feeds_a_histogram(qapp, plot, histogram):
 def test_bad_samples_raise_in_the_worker(qapp, histogram, keys, values, error):
     feed = histogram.feed()
     assert isinstance(in_a_thread(lambda: feed.setData(keys, values)), error)
-    qapp.processEvents()
+    run_queued_calls(qapp)
     assert key_span(histogram) == (0.0, 1.0)
 
 
@@ -214,26 +266,25 @@ def test_a_copied_feed_reaches_the_same_plottable_and_may_die_on_a_worker(qapp, 
     assert all(copy.connected() for copy in copies)
     assert in_a_thread(lambda: [copy.setData(np.arange(2.0), np.arange(2.0)) for copy in copies]) is None
     assert in_a_thread(copies.clear) is None                # the calls are still queued
-    qapp.processEvents()
+    run_queued_calls(qapp)
 
 
-def run_script(script, timeout):
+def run_script(script, timeout, *args):
     package_parent = os.path.dirname(os.path.dirname(NeoQCP.__file__))
-    return subprocess.run([sys.executable, "-X", "faulthandler", "-c", textwrap.dedent(script), package_parent],
+    return subprocess.run([sys.executable, "-X", "faulthandler", "-c", textwrap.dedent(script), package_parent, *args],
                           capture_output=True, text=True, timeout=timeout,
                           env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
 
 
-# The plot dies inside the Qt loop, which runs without the GIL: closing the feed frees the queued arrays, each
-# taking the GIL, while the worker holds the GIL and asks for the queue's lock. Freed under that lock, the two
-# threads wait for each other for good. shiboken6.delete would hold the GIL and prove nothing, and a plain
-# processEvents() leaves a deferred delete alone, so an event loop runs until the plot is gone. The worker rests
-# between calls until then: at full speed it queues calls faster than the plot's thread, which waits for the GIL
-# at each array it frees, can run them.
+# The plot is deleted without the GIL: by an event loop, or by Shiboken, which releases it around a C++ destructor.
+# Closing the feed frees the queued arrays, each taking the GIL, while the worker holds the GIL and asks for the
+# queue's lock. Freed under that lock, the two threads wait for each other for good. A plain processEvents() leaves a
+# deferred delete alone, hence the loop. The worker runs at full speed at the end only, to fill the queue.
 DELETED_WHILE_FED = """
     import sys, threading, time
     sys.path.insert(0, sys.argv[1])
     import numpy as np
+    import shiboken6
     from PySide6.QtCore import QEventLoop
     from PySide6.QtWidgets import QApplication
     app = QApplication([])
@@ -251,24 +302,33 @@ DELETED_WHILE_FED = """
         plot = NeoQCP.QCustomPlot()
         sent, at_full_speed = threading.Event(), threading.Event()
         graph = plot.axisRect().line([0.0], [0.0])
-        worker = threading.Thread(target=feed_until_disconnected, args=(graph.feed(), sent, at_full_speed))
+        feed = graph.feed()
+        worker = threading.Thread(target=feed_until_disconnected, args=(feed, sent, at_full_speed), daemon=True)
         worker.start()
         sent.wait()
         for _ in range(5):
             app.processEvents()
         assert graph.dataCount() > 1
-        gone = QEventLoop()
-        plot.destroyed.connect(gone.quit)
         at_full_speed.set()
-        plot.deleteLater()
-        gone.exec()
+        time.sleep(0.005)
+        if sys.argv[2] == "deleteLater":
+            gone = QEventLoop()
+            plot.destroyed.connect(gone.quit)
+            plot.deleteLater()
+            gone.exec()
+        elif sys.argv[2] == "shiboken6.delete":
+            shiboken6.delete(plot)
+        else:
+            del graph, plot
+        assert not feed.connected()
         worker.join()
     print("done")
 """
 
 
-def test_feeding_while_the_plot_is_deleted():
-    result = run_script(DELETED_WHILE_FED, timeout=90)
+@pytest.mark.parametrize("way", ["deleteLater", "shiboken6.delete", "del"])
+def test_feeding_while_the_plot_is_deleted(way):
+    result = run_script(DELETED_WHILE_FED, 90, way)
     assert result.returncode == 0, (result.returncode, result.stdout, result.stderr[-1500:])
     assert result.stdout.strip() == "done"
     assert "Warning" not in result.stderr
