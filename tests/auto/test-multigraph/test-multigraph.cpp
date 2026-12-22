@@ -13,9 +13,12 @@
 #include <concepts>
 #include <type_traits>
 #include <utility>
+#include <QDeadlineTimer>
 #include <QSemaphore>
+#include <QThread>
 #include <QtWidgets/qtestsupport_widgets.h> // QTest::qWaitForWindowExposed
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <functional>
 #include <limits>
@@ -1056,31 +1059,101 @@ void TestMultiGraph::columnsAppendedToAnEmptySourceAreDrawn()
     QCOMPARE(mg->componentCount(), 3);
 }
 
+namespace {
+//! Whether a red pixel is drawn next to the data point (key, value).
+bool drawnInRed(QCustomPlot* plot, double key, double value)
+{
+    const QImage image = renderOf(plot);
+    const QPoint centre(qRound(plot->xAxis->coordToPixel(key)),
+                        qRound(plot->yAxis->coordToPixel(value)));
+    for (int dy = -3; dy <= 3; ++dy)
+        for (int dx = -3; dx <= 3; ++dx)
+            if (const QPoint at = centre + QPoint(dx, dy);
+                image.rect().contains(at) && isRed(QColor::fromRgb(image.pixel(at))))
+                return true;
+    return false;
+}
+
+void show(QCustomPlot* plot, double lastKey)
+{
+    plot->xAxis->setRange(0, lastKey);
+    plot->yAxis->setRange(0, 10.0 * lastKey); // the slope of rampGraph()
+    plot->replot(QCustomPlot::rpImmediateRefresh);
+}
+} // namespace
+
+void TestMultiGraph::aRemovalBelowTheThresholdDropsTheOldBins()
+{
+    auto* mg = rampGraph(mPlot, kResampledRows);
+    mg->setComponentPens({QPen(Qt::red, 3)});
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    show(mPlot, kResampledRows);
+    QVERIFY(mg->mL2Result);
+    QVERIFY(drawnInRed(mPlot, kResampledRows / 2, 5.0 * kResampledRows));
+
+    mg->removeDataAfter(10);
+    QCOMPARE(mg->dataCount(), 11);
+    QVERIFY(!drawnInRed(mPlot, kResampledRows / 2, 5.0 * kResampledRows));
+    show(mPlot, 20);
+    QVERIFY(drawnInRed(mPlot, 5, 50));
+    QVERIFY(!drawnInRed(mPlot, 15, 150));
+}
+
+void TestMultiGraph::aRemovalOutsideAPlotDropsTheOldBins()
+{
+    auto* mg = rampGraph(mPlot, kResampledRows);
+    mg->setComponentPens({QPen(Qt::red, 3)});
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    show(mPlot, kResampledRows);
+    QVERIFY(mg->mL2Result);
+
+    auto taken = mPlot->take(QCPHandle<QCPGraph>(mg));
+    QVERIFY(taken);
+    taken->addData(kResampledRows, 10.0 * kResampledRows);
+    QVERIFY(taken->pipeline().waitsForScheduler());
+    taken->removeDataAfter(10);
+    mPlot->add(std::move(taken));
+    QCOMPARE(mg->dataCount(), 11);
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000); // the job kept from the append
+
+    show(mPlot, kResampledRows);
+    QVERIFY(!drawnInRed(mPlot, kResampledRows / 2, 5.0 * kResampledRows));
+    show(mPlot, 20);
+    QVERIFY(drawnInRed(mPlot, 5, 50));
+    QVERIFY(!drawnInRed(mPlot, 15, 150));
+}
+
 void TestMultiGraph::appendsWhileRealJobsRunKeepEveryRow()
 {
-    // Jobs start and land at any moment here: under ASan, a job reading rows that an append
-    // reallocates is a use after free.
-    auto* mg = rampGraph(mPlot, kResampledRows);
-    int rows = kResampledRows;
+    // The vectors setData() installs are full, so the append that follows reallocates them if it
+    // writes in place: under ASan, a job still reading them is a use after free. The wait lets the
+    // job get to a different point of its pass in each round.
+    std::vector<double> keys(kResampledRows);
+    std::vector<double> values(kResampledRows);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    std::iota(values.begin(), values.end(), 0.5);
+    auto* mg = mPlot->add<QCPGraph>().get();
     for (int round = 0; round < 200; ++round)
     {
-        for (int i = 0; i <= round % 7; ++i, ++rows)
-            mg->addData(double(rows), 10.0 * rows);
-        if (round % 3 == 0)
-            QTest::qWait(round % 4);
-        else
-            QCoreApplication::processEvents();
+        mg->setData(std::vector<double>(keys), std::vector<double>(values));
+        const QDeadlineTimer wait(std::chrono::microseconds(20 * (round % 50)), Qt::PreciseTimer);
+        while (!wait.hasExpired())
+            QThread::yieldCurrentThread();
+        for (int i = 0; i < 3; ++i)
+            mg->addData(double(kResampledRows + i), kResampledRows + i + 0.5);
+        const QDeadlineTimer landing(20'000);
+        while (mg->pipeline().isBusy() && !landing.hasExpired())
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
+        QVERIFY(!mg->pipeline().isBusy());
+        QCOMPARE(mg->mL1Cache->sourceSize, kResampledRows + 3);
     }
-    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 20'000);
 
-    QCOMPARE(mg->dataCount(), rows);
-    for (int i = 0; i < rows; ++i)
+    QCOMPARE(mg->dataCount(), kResampledRows + 3);
+    for (int i = 0; i < kResampledRows + 3; ++i)
     {
         QCOMPARE(mg->dataMainKey(i), double(i));
-        QCOMPARE(mg->componentValueAt(0, i), 10.0 * i);
+        QCOMPARE(mg->componentValueAt(0, i), i + 0.5);
     }
-    QVERIFY(mg->mL1Cache);
-    QCOMPARE(mg->mL1Cache->sourceSize, rows);
 }
 
 void TestMultiGraph::aSwapStagedBeforeASystemSwitchShowsOnTheUserSystem()

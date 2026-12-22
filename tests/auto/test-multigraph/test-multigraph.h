@@ -42,6 +42,8 @@ private slots:
     void aRetiredGraphStillProtectsItsRunningJob();
     void columnsAppendedToAnEmptySourceAreDrawn_data();
     void columnsAppendedToAnEmptySourceAreDrawn();
+    void aRemovalBelowTheThresholdDropsTheOldBins();
+    void aRemovalOutsideAPlotDropsTheOldBins();
     void appendsWhileRealJobsRunKeepEveryRow();
     void aSwapStagedBeforeASystemSwitchShowsOnTheUserSystem();
     void theGapThresholdIsSetOnTheInstalledSource();

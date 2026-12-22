@@ -850,6 +850,13 @@ void QCPGraph::dataChanged()
 
     mL1Cache.reset();
     mL2Dirty = false;
+    // The old bins stay on screen until a job replaces them. With no job to come, the raw rows are
+    // what is drawn.
+    if (!mPipeline.hasTransform())
+    {
+        mL2Result.reset();
+        mL2HasOrigin = false;
+    }
 
     const QPointer<QCPGraph> alive(this);
     if (mPipeline.hasTransform())
