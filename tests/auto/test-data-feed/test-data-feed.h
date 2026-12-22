@@ -17,6 +17,9 @@ private slots:
     void callsPushedAfterANestedLoopWaitForTheNextTurn();
     void aNestedLoopRunsTheCallsAlreadyQueued();
     void aBusyWorkerDoesNotStarveTheEventLoop();
+    void aLongQueueLetsTimersRun_data();
+    void aLongQueueLetsTimersRun();
+    void aSlowCallEndsTheTurn();
     void closingWhileAWorkerPushes();
 
     void aWorkerSetsAndAppends();

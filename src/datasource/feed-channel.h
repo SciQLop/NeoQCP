@@ -12,6 +12,7 @@ namespace qcp::detail
 // Runs calls on the plot's thread, in the order they were pushed. A call's payload may take a lock
 // of its own when copied or freed (Python's GIL), so no call runs, moves or dies while the mutex is
 // held. Hence a list: splicing hands a call over without touching it.
+// A long queue is run in turns of about 10 ms, with other events in between. The queue has no limit.
 class QCP_LIB_DECL FeedChannel : public std::enable_shared_from_this<FeedChannel>
 {
 public:
@@ -24,6 +25,7 @@ public:
 private:
     void drain();
     [[nodiscard]] std::size_t startDrain();
+    [[nodiscard]] bool runNext(std::size_t end); // false: no call left before end
     [[nodiscard]] std::list<Call> takeNext(std::size_t end);
     void postDrainIfNeededLocked();
 

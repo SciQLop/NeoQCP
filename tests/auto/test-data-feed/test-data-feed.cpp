@@ -4,6 +4,8 @@
 #include "datasource/data-feed.h"
 #include "datasource/feed-channel.h"
 #include "qcustomplot.h"
+#include <QElapsedTimer>
+#include <QEventLoop>
 #include <QPointer>
 #include <QSemaphore>
 #include <QThread>
@@ -291,7 +293,7 @@ void TestDataFeed::callsRunInOrderOnTheGuiThread()
                     });
         });
     QVERIFY(worker->wait(5000));
-    QCoreApplication::processEvents();
+    QTRY_COMPARE(order.size(), size_t(1000)); // may take more than one turn
 
     std::vector<int> expected(1000);
     std::iota(expected.begin(), expected.end(), 0);
@@ -495,6 +497,74 @@ void TestDataFeed::aBusyWorkerDoesNotStarveTheEventLoop()
     QVERIFY(firedBeforeTheTenthRun);
 }
 
+void TestDataFeed::aLongQueueLetsTimersRun_data()
+{
+    QTest::addColumn<bool>("byExec");
+    QTest::newRow("exec") << true;
+    QTest::newRow("processEvents") << false;
+}
+
+// 200 ms of queued calls. How often the timer fires meanwhile grows with the time the calls take, so a
+// slow machine does not fail this.
+void TestDataFeed::aLongQueueLetsTimersRun()
+{
+    QFETCH(bool, byExec);
+    constexpr int count = 200;
+    auto channel = std::make_shared<FeedChannel>();
+    std::vector<int> order;
+    int ticks = 0;
+    int ticksDuringTheCalls = 0;
+    QEventLoop loop;
+    QTimer timer;
+    connect(&timer, &QTimer::timeout, this,
+            [&]
+            {
+                if (!order.empty())
+                    ++ticks;
+            });
+    timer.start(1);
+    for (int i = 0; i < count; ++i)
+        channel->push(
+            [&, i]
+            {
+                QThread::msleep(1);
+                order.push_back(i);
+                if (i == count - 1)
+                {
+                    ticksDuringTheCalls = ticks;
+                    loop.quit();
+                }
+            });
+    if (byExec)
+        loop.exec();
+    else
+        while (order.size() < count)
+            QCoreApplication::processEvents();
+
+    std::vector<int> expected(count);
+    std::iota(expected.begin(), expected.end(), 0);
+    QCOMPARE(order, expected);
+    QVERIFY2(ticksDuringTheCalls >= 5, qPrintable(QString::number(ticksDuringTheCalls)));
+}
+
+void TestDataFeed::aSlowCallEndsTheTurn()
+{
+    auto channel = std::make_shared<FeedChannel>();
+    int ran = 0;
+    for (int i = 0; i < 3; ++i)
+        channel->push(
+            [&ran]
+            {
+                QThread::msleep(50); // far over what one turn may take
+                ++ran;
+            });
+    for (int turn = 1; turn <= 3; ++turn)
+    {
+        QCoreApplication::processEvents();
+        QCOMPARE(ran, turn);
+    }
+}
+
 void TestDataFeed::closingWhileAWorkerPushes()
 {
     for (int round = 0; round < 200; ++round)
@@ -535,7 +605,7 @@ void TestDataFeed::aWorkerSetsAndAppends()
             feed.removeDataBefore(1);
         }));
     QCOMPARE(graph->dataCount(), qsizetype(0));
-    QCoreApplication::processEvents();
+    QTRY_COMPARE(commits.size(), size_t(3));
 
     QCOMPARE(graph->dataCount(), qsizetype(2));
     QCOMPARE(graph->dataMainKey(0), 1.0);
@@ -821,6 +891,7 @@ void TestDataFeed::aDefaultFeedReportsMisuse()
     QVERIFY(test_misuse::calls[0].where.find("QCPGraphFeed::addData") != std::string::npos);
 }
 
+// A burst that fits in one turn of the queue repaints once, a longer one at most once per turn.
 void TestDataFeed::aBurstRepaintsOnce()
 {
     QCustomPlot plot;
@@ -838,10 +909,13 @@ void TestDataFeed::aBurstRepaintsOnce()
             for (int i = 0; i < 1000; ++i)
                 feed.addData(i, i);
         }));
+    QElapsedTimer burst;
+    burst.start();
     QTRY_COMPARE(graph->dataCount(), qsizetype(1000));
+    const int turns = 1 + static_cast<int>(burst.elapsed() / 10);
     QTRY_VERIFY(replots >= 1);
     QTest::qWait(50);
-    QVERIFY2(replots <= 2, qPrintable(QString::number(replots)));
+    QVERIFY2(replots <= turns + 1, qPrintable(QString::number(replots)));
 }
 
 void TestDataFeed::aDirectAppendStillRepaintsAtOnce()

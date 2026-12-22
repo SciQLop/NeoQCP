@@ -1,11 +1,18 @@
 #include "feed-channel.h"
 
 #include <QCoreApplication>
+#include <QDeadlineTimer>
 #include <QMutexLocker>
+#include <chrono>
 #include <utility>
 
 namespace qcp::detail
 {
+namespace
+{
+constexpr std::chrono::milliseconds longestTurn(10); // under one frame at 60 Hz
+}
+
 void FeedChannel::push(Call call)
 {
     if (!call)
@@ -33,19 +40,25 @@ bool FeedChannel::isOpen() const
     return mOpen;
 }
 
-// Stops at the last call queued when it starts, even if a nested drain got there first: a fast
-// worker cannot starve the event loop.
+// Stops at the last call queued when it starts, even if a nested drain got there first, and earlier once
+// its time is up: neither a fast worker nor a long queue starves the event loop. takeNext() has then
+// posted the drain that goes on. Qt runs an event posted during a pass over its posted events in a
+// later pass, so timers, input and paint events get their turn in between.
 void FeedChannel::drain()
 {
     const auto self = shared_from_this(); // a call may drop the last outside reference
     const std::size_t end = startDrain();
-    while (true)
-    {
-        const std::list<Call> next = takeNext(end); // dies here, unlocked
-        if (next.empty())
-            break;
-        next.front()();
-    }
+    const QDeadlineTimer turnEnd(longestTurn);
+    while (runNext(end) && !turnEnd.hasExpired()) { }
+}
+
+bool FeedChannel::runNext(std::size_t end)
+{
+    const std::list<Call> next = takeNext(end); // dies here, unlocked
+    if (next.empty())
+        return false;
+    next.front()();
+    return true;
 }
 
 std::size_t FeedChannel::startDrain()
