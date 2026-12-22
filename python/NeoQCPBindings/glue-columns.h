@@ -229,10 +229,10 @@ inline void ownDataForAppend(QCPGraph& graph)
     graph.setData(std::move(keys), std::move(columns));
 }
 
-// A list or a tuple of columns, [[...], [...]]: its first entry is a sequence, not a number.
-inline bool isListOfColumns(PyObject* values)
+// A sequence of columns, [[...], [...]]: neither an array nor a string, and its first entry is a sequence.
+inline bool isSequenceOfColumns(PyObject* values)
 {
-    if (!PyList_Check(values) && !PyTuple_Check(values))
+    if (!PySequence_Check(values) || PyUnicode_Check(values) || PyBytes_Check(values) || dimensionsOf(values) >= 0)
         return false;
     Shiboken::AutoDecRef first(PySequence_GetItem(values, 0));
     if (first.isNull()) {
@@ -242,10 +242,10 @@ inline bool isListOfColumns(PyObject* values)
     return !isOneNumber(first.object()) && PySequence_Check(first.object());
 }
 
-// The columns of an append: what neoqcpColumns reads, or a list of columns.
+// The columns of an append: what neoqcpColumns reads, or a sequence of columns.
 inline std::optional<std::vector<NeoqcpColumn>> appendedColumns(PyObject* values, const char* name)
 {
-    if (!isListOfColumns(values))
+    if (!isSequenceOfColumns(values))
         return neoqcpColumns(values, name);
     Shiboken::AutoDecRef iterator(PyObject_GetIter(values));
     if (iterator.isNull())

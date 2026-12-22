@@ -7,6 +7,7 @@ import sys
 import textwrap
 import threading
 import weakref
+from collections import deque
 from decimal import Decimal
 
 import numpy as np
@@ -116,7 +117,8 @@ def test_unsorted_keys_are_copied_and_sorted(qapp, graph):
 
 @pytest.mark.parametrize("columns", [np.array([[3.0, 30.0], [4.0, 40.0]]),           # one component per column
                                      [np.array([3.0, 4.0]), np.array([30.0, 40.0])],
-                                     ([3, 4], [30, 40])])
+                                     ([3, 4], [30, 40]),
+                                     deque([np.array([3.0, 4.0]), deque([30.0, 40.0])])])
 def test_a_block_of_several_components_is_appended(plot, add_data, columns):
     graph = plot.axisRect().line(np.arange(1.0), np.array([[2.0, 20.0]]))
     add_data(graph, np.array([1.0, 2.0]), columns)
@@ -163,7 +165,7 @@ def test_rows_are_removed_from_a_viewed_array(qapp, plot, remove, left):
 
 
 BAD_BLOCKS = [("ab", "cd", TypeError), (["a"], ["b"], TypeError), (np.arange(2.0), ["a", "b"], TypeError),
-              (None, None, TypeError), (np.arange(2.0), None, TypeError),
+              (np.arange(2.0), "ab", TypeError), (None, None, TypeError), (np.arange(2.0), None, TypeError),
               (np.arange(3.0), np.arange(2.0), ValueError), (np.arange(3.0), np.ones((2, 2)), ValueError)]
 
 
@@ -195,7 +197,9 @@ def test_an_append_the_graph_refuses_is_reported_on_the_plots_thread(qapp, graph
     assert rows_of(graph) == [[0.0]]
 
 
-@pytest.mark.parametrize("edit", [lambda target: target.addData(5.0, 5.0), lambda target: target.removeData(1.0, 2.0),
+@pytest.mark.parametrize("edit", [lambda target: target.addData(5.0, 5.0),
+                                  lambda target: target.addData(np.array([5.0, 6.0]), np.array([5.0, 6.0])),
+                                  lambda target: target.removeData(1.0, 2.0),
                                   lambda target: target.removeDataBefore(1.0),
                                   lambda target: target.removeDataAfter(1.0)])
 @pytest.mark.parametrize("through_the_feed", [False, True])

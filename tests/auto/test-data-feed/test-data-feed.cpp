@@ -4,6 +4,7 @@
 #include "datasource/data-feed.h"
 #include "datasource/feed-channel.h"
 #include "qcustomplot.h"
+#include <QDeadlineTimer>
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QPointer>
@@ -31,6 +32,15 @@ std::unique_ptr<QThread> started(std::function<void()> work)
     std::unique_ptr<QThread> thread(QThread::create(std::move(work)));
     thread->start();
     return thread;
+}
+
+// Not QTRY_*: that also sends the deferred deletes, which makes an outer pass of Qt's event loop go on
+// to the drains posted meanwhile.
+void processEventsUntil(const std::function<bool()>& done)
+{
+    const QDeadlineTimer limit(5000);
+    while (!done() && !limit.hasExpired())
+        QCoreApplication::processEvents();
 }
 
 // For work that would deadlock if the channel ran or freed a call under its mutex.
@@ -425,8 +435,7 @@ void TestDataFeed::aNestedLoopKeepsTheOrder()
         });
     for (int i = 1; i <= 9; ++i)
         channel->push(record(i));
-    QCoreApplication::processEvents();
-    QCoreApplication::processEvents();
+    QTRY_COMPARE(ran.size(), size_t(10));
 
     std::vector<int> expected(10);
     std::iota(expected.begin(), expected.end(), 1);
@@ -442,7 +451,7 @@ void TestDataFeed::callsPushedAfterANestedLoopWaitForTheNextTurn()
         [&]
         {
             channel->push(record(10));
-            QCoreApplication::processEvents(); // runs 1..10
+            processEventsUntil([&ran] { return ran.size() >= 10; }); // runs 1..10
             for (int i = 11; i <= 19; ++i)
                 channel->push(record(i));
         });
@@ -456,7 +465,7 @@ void TestDataFeed::callsPushedAfterANestedLoopWaitForTheNextTurn()
 
     expected.resize(19);
     std::iota(expected.begin(), expected.end(), 1);
-    QCoreApplication::processEvents();
+    QTRY_COMPARE(ran.size(), size_t(19));
     QCOMPARE(ran, expected);
 }
 
@@ -468,7 +477,7 @@ void TestDataFeed::aNestedLoopRunsTheCallsAlreadyQueued()
     channel->push(
         [&]
         {
-            QCoreApplication::processEvents(); // as a dialog would, with nobody pushing
+            QTRY_COMPARE(ran.size(), size_t(4)); // an event loop, as a dialog's, with nobody pushing
             ranInTheNestedLoop = ran;
         });
     for (int i = 1; i <= 4; ++i)
@@ -913,9 +922,10 @@ void TestDataFeed::aBurstRepaintsOnce()
     burst.start();
     QTRY_COMPARE(graph->dataCount(), qsizetype(1000));
     const int turns = 1 + static_cast<int>(burst.elapsed() / 10);
+    const int mostReplots = std::min(turns + 1, 100); // a repaint per call would make 1000
     QTRY_VERIFY(replots >= 1);
     QTest::qWait(50);
-    QVERIFY2(replots <= turns + 1, qPrintable(QString::number(replots)));
+    QVERIFY2(replots <= mostReplots, qPrintable(QString::number(replots)));
 }
 
 void TestDataFeed::aDirectAppendStillRepaintsAtOnce()
