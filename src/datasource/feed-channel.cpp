@@ -8,17 +8,20 @@ namespace qcp::detail
 {
 void FeedChannel::push(Call call)
 {
-    // A refused call stays in the parameter, which dies after the locker.
+    if (!call)
+        return;
+    std::list<Call> node; // declared before the locker: a refused call dies after the unlock
+    node.push_back(std::move(call));
     const QMutexLocker lock(&mMutex);
     if (!mOpen)
         return;
-    mQueue.push_back(std::move(call));
+    mQueue.splice(mQueue.end(), node);
     postDrainIfNeededLocked();
 }
 
 void FeedChannel::close()
 {
-    std::deque<Call> dropped; // declared before the locker, so it dies after the unlock
+    std::list<Call> dropped; // declared before the locker, so it dies after the unlock
     const QMutexLocker lock(&mMutex);
     mOpen = false;
     mQueue.swap(dropped);
@@ -30,36 +33,38 @@ bool FeedChannel::isOpen() const
     return mOpen;
 }
 
-// Runs only the calls queued when it starts, so a fast worker cannot starve the event loop.
+// Stops at the last call queued when it starts, even if a nested drain got there first: a fast
+// worker cannot starve the event loop.
 void FeedChannel::drain()
 {
     const auto self = shared_from_this(); // a call may drop the last outside reference
-    for (std::size_t left = startDrain(); left > 0; --left)
+    const std::size_t end = startDrain();
+    while (true)
     {
-        const Call call = takeNext();
-        if (!call)
+        const std::list<Call> next = takeNext(end); // dies here, unlocked
+        if (next.empty())
             break;
-        call();
+        next.front()();
     }
-    const QMutexLocker lock(&mMutex);
-    postDrainIfNeededLocked();
 }
 
 std::size_t FeedChannel::startDrain()
 {
     const QMutexLocker lock(&mMutex);
     mPosted = false; // a call that opens an event loop needs a drain of its own
-    return mQueue.size();
+    return mTaken + mQueue.size();
 }
 
-FeedChannel::Call FeedChannel::takeNext()
+// Posts for the calls behind this one before it runs: it may open an event loop.
+std::list<FeedChannel::Call> FeedChannel::takeNext(std::size_t end)
 {
-    Call next;
+    std::list<Call> next;
     const QMutexLocker lock(&mMutex);
-    if (!mQueue.empty())
+    if (mTaken < end && !mQueue.empty())
     {
-        next = std::move(mQueue.front());
-        mQueue.pop_front();
+        next.splice(next.end(), mQueue, mQueue.begin());
+        ++mTaken;
+        postDrainIfNeededLocked();
     }
     return next;
 }

@@ -11,7 +11,11 @@ private slots:
     void closingFromInsideADrain_data();
     void closingFromInsideADrain();
     void payloadsDieOutsideTheLock();
+    void smallCallsAreNotCopiedUnderTheLock();
+    void anEmptyCallIsDropped();
     void aNestedLoopKeepsTheOrder();
+    void callsPushedAfterANestedLoopWaitForTheNextTurn();
+    void aNestedLoopRunsTheCallsAlreadyQueued();
     void aBusyWorkerDoesNotStarveTheEventLoop();
     void closingWhileAWorkerPushes();
 };
