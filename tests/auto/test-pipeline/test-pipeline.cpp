@@ -2,6 +2,7 @@
 #include "../misuse-recorder.h"
 #include <QElapsedTimer>
 #include <QScopeGuard>
+#include <QSemaphore>
 #include <QSignalSpy>
 #include <QThread>
 #include <QtWidgets/qtestsupport_widgets.h> // QTest::qWaitForWindowExposed
@@ -19,8 +20,10 @@
 #include <datasource/soa-multi-datasource.h>
 #include <future>
 #include <limits>
+#include <numeric>
 #include <optional>
 #include <set>
+#include <stdexcept>
 #include <painting/draw-commands.h>
 #include <plottables/plottable-colormap.h>
 #include <plottables/plottable-colormap2.h>
@@ -1284,6 +1287,78 @@ public:
     QCPPipelineScheduler scheduler { &mPool };
     GenericPipeline pipeline { nullptr };
 };
+}
+
+void TestPipeline::aTakenGraphResamplesAfterItsOldPlotDroppedTheJob_data()
+{
+    QTest::addColumn<bool>("joinsBeforeTheDrop");
+    QTest::addColumn<bool>("edited");
+    QTest::newRow("dropped outside a plot") << false << false;
+    QTest::newRow("dropped outside a plot, then edited") << false << true;
+    QTest::newRow("dropped once in the new plot") << true << false;
+    QTest::newRow("dropped once in the new plot, then edited") << true << true;
+}
+
+void TestPipeline::aTakenGraphResamplesAfterItsOldPlotDroppedTheJob()
+{
+    QFETCH(bool, joinsBeforeTheDrop);
+    QFETCH(bool, edited);
+    constexpr int rows = 120'000;
+    const int previous = QCustomPlot::maxPipelineThreads();
+    const auto restore = qScopeGuard([previous] { QCustomPlot::setMaxPipelineThreads(previous); });
+    QCustomPlot::setMaxPipelineThreads(1);
+
+    auto oldPlot = std::make_unique<QCustomPlot>();
+    QSemaphore gate;
+    std::atomic<bool> blocking { false };
+    oldPlot->pipelineScheduler()->submit(QCPPipelineScheduler::Heavy, [&] {
+        blocking.store(true);
+        gate.acquire();
+    });
+    QTRY_VERIFY_WITH_TIMEOUT(blocking.load(), 5000);
+    auto* graph = oldPlot->add<QCPGraph>().get();
+    std::vector<double> keys(rows);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    graph->setData(std::move(keys), std::vector<double>(rows, 1.0)); // queued behind the blocker
+
+    auto taken = oldPlot->take(QCPHandle<QCPGraph>(graph));
+    const auto joinNewPlot = [&] { mPlot->add(std::move(taken)); };
+    if (joinsBeforeTheDrop)
+        joinNewPlot();
+    // The old plot drops its queue, then waits for the blocker.
+    std::thread releaser([&] {
+        QThread::msleep(50);
+        gate.release();
+    });
+    oldPlot.reset();
+    releaser.join();
+    if (edited)
+        graph->addData(double(rows), 1.0);
+    if (!joinsBeforeTheDrop)
+        joinNewPlot();
+
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 3000);
+    QVERIFY(graph->mL1Cache);
+    QCOMPARE(graph->mL1Cache->sourceSize, rows + (edited ? 1 : 0));
+}
+
+void TestPipeline::aJobThatThrowsIsNotRestarted()
+{
+    // Only a job that never started is started again: this one would throw for ever.
+    std::atomic<int> runs { 0 };
+    QThreadPool pool;
+    QCPPipelineScheduler scheduler(&pool);
+    GenericPipeline pipeline(&scheduler);
+    pipeline.setTransform(TransformKind::ViewportIndependent,
+        [&runs](const QCPDataSource&, const ViewportParams&, std::any&)
+            -> std::shared_ptr<QCPDataSource> {
+            runs.fetch_add(1);
+            throw std::runtime_error("no result");
+        });
+    pipeline.setSource(onePoint());
+    QTRY_COMPARE_WITH_TIMEOUT(runs.load(), 1, 5000);
+    QTest::qWait(50);
+    QCOMPARE(runs.load(), 1);
 }
 
 void TestPipeline::isReadingFollowsTheJobs()

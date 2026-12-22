@@ -135,6 +135,10 @@ protected:
 
     [[nodiscard]] bool isReadingSource(const void* source) const;
     void submit(QCPPipelineScheduler::Priority priority, Job job);
+    //! Hands the job to the scheduler, or runs it here when there is none.
+    void launch(QCPPipelineScheduler* scheduler, QCPPipelineScheduler::Priority priority, Job job);
+    //! The scheduler died with the job still in its queue: the newest request starts again.
+    void restartDroppedJob();
     [[nodiscard]] bool claimDisplayedGeneration(uint64_t generation);
     //! The new busy state if it differs from the last one emitted; call without the lock held.
     [[nodiscard]] std::optional<bool> claimBusyEdge();
@@ -154,6 +158,7 @@ protected:
         bool destroyed = false;
     };
     std::shared_ptr<DestroyGuard> mDestroyGuard;
+    class DropNotice;
 
 public:
     // Only safe to call from the pipeline's thread when no job is running

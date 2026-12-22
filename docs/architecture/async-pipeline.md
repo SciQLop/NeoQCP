@@ -69,7 +69,7 @@ using QCPHistogram1DPipeline = QCPAsyncPipeline<QCPMultiDataSource, qcp::algo::H
 
 When a thread frees up, the scheduler takes the next Fast job if there is one, and a Heavy job otherwise. Fast jobs do not cancel or displace Heavy jobs; they only go first.
 
-Each `QCustomPlot` widget owns one scheduler, shared by all its plottables. Every scheduler shares one process-wide pool, which uses half of `QThread::idealThreadCount()` threads (at least one) and lets idle threads exit after 30 seconds; `QCustomPlot::setMaxPipelineThreads()` changes the pool size for the whole process. When a scheduler is destroyed, its queued jobs are dropped and its running jobs are waited for.
+Each `QCustomPlot` widget owns one scheduler, shared by all its plottables. Every scheduler shares one process-wide pool, which uses half of `QThread::idealThreadCount()` threads (at least one) and lets idle threads exit after 30 seconds; `QCustomPlot::setMaxPipelineThreads()` changes the pool size for the whole process. When a scheduler is destroyed, its queued jobs are dropped and its running jobs are waited for. If a plottable taken from the plot was waiting for a dropped job, its pipeline starts the newest request again.
 
 The level-1 binning inside a job is itself parallel. It uses a separate, process-wide pool, also with a 30-second idle expiry.
 

@@ -68,6 +68,9 @@ private slots:
     void pipelineSourceReplacedDuringJob();
     void pipelineRapidFireDeliverResult();
     void pipelineNullSourceWhileJobRunningResyncsGeneration();
+    void aTakenGraphResamplesAfterItsOldPlotDroppedTheJob_data();
+    void aTakenGraphResamplesAfterItsOldPlotDroppedTheJob();
+    void aJobThatThrowsIsNotRestarted();
     void isReadingFollowsTheJobs();
     void isReadingOutlivesTheInterestInTheResult_data();
     void isReadingOutlivesTheInterestInTheResult();

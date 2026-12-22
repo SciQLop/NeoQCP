@@ -19,17 +19,34 @@ ViewportParams ViewportParams::fromAxes(const QCPAxis* keyAxis, const QCPAxis* v
     return vp;
 }
 
-namespace {
-// With no scheduler the job runs here, in step with the caller.
-void runJob(QCPPipelineScheduler* scheduler, QCPPipelineScheduler::Priority priority,
-            std::function<void()> run)
+// Travels with a submitted job and tells the pipeline when the job is destroyed without having
+// started. That happens to a graph taken from its plot: the plot's scheduler drops its queue when
+// it dies, and the graph would wait for that job forever. A job that started and threw is not
+// restarted, it would throw again.
+class QCPAsyncPipelineBase::DropNotice
 {
-    if (scheduler)
-        scheduler->submit(priority, std::move(run));
-    else
-        run();
-}
-}
+public:
+    DropNotice(QCPAsyncPipelineBase* pipeline, std::shared_ptr<DestroyGuard> guard)
+        : mPipeline(pipeline), mGuard(std::move(guard)) {}
+    Q_DISABLE_COPY_MOVE(DropNotice)
+
+    ~DropNotice()
+    {
+        if (mStarted)
+            return;
+        QMutexLocker lock(&mGuard->mutex); // as a job does to deliver, see makeJob()
+        if (!mGuard->destroyed)
+            QMetaObject::invokeMethod(mPipeline, [pipeline = mPipeline] { pipeline->restartDroppedJob(); },
+                                      Qt::QueuedConnection);
+    }
+
+    void jobStarts() { mStarted = true; }
+
+private:
+    QCPAsyncPipelineBase* mPipeline;
+    std::shared_ptr<DestroyGuard> mGuard;
+    bool mStarted = false;
+};
 
 QCPAsyncPipelineBase::QCPAsyncPipelineBase(QCPPipelineScheduler* scheduler,
                                              QObject* parent)
@@ -92,7 +109,7 @@ void QCPAsyncPipelineBase::setScheduler(QCPPipelineScheduler* scheduler)
         priority = mDeferredPriority;
         mReadSource = job.source;
     }
-    runJob(scheduler, priority, std::move(job.run));
+    launch(scheduler, priority, std::move(job));
 }
 
 void QCPAsyncPipelineBase::deferJobs()
@@ -119,6 +136,42 @@ bool QCPAsyncPipelineBase::waitsForScheduler() const
     return bool(mDeferredJob);
 }
 
+void QCPAsyncPipelineBase::launch(QCPPipelineScheduler* scheduler,
+                                  QCPPipelineScheduler::Priority priority, Job job)
+{
+    if (!scheduler)
+    {
+        job.run();
+        return;
+    }
+    scheduler->submit(priority, [notice = std::make_shared<DropNotice>(this, mDestroyGuard),
+                                 run = std::move(job.run)] {
+        notice->jobStarts();
+        run();
+    });
+}
+
+void QCPAsyncPipelineBase::restartDroppedJob()
+{
+    QMutexLocker lock(&mMutex);
+    mReadSource = nullptr;
+    if (mRetired)
+        return;
+    // The dropped job took the cache with it, and the newest request covers the ones waiting.
+    mPending = {};
+    mPendingViewport = false;
+    const uint64_t latest = mGeneration.load();
+    Job job = latest > mDisplayedGeneration ? makeJob(mLastViewport, std::any{}, latest) : Job{};
+    if (!job)
+    {
+        mJobRunning = false;
+        settleIdle(lock, latest);
+        return;
+    }
+    lock.unlock();
+    submit(QCPPipelineScheduler::Heavy, std::move(job));
+}
+
 // A busyChanged slot may delete the plottable that owns this pipeline, so the job is handed to
 // the scheduler first and the signal comes last.
 void QCPAsyncPipelineBase::submit(QCPPipelineScheduler::Priority priority, Job job)
@@ -141,7 +194,7 @@ void QCPAsyncPipelineBase::submit(QCPPipelineScheduler::Priority priority, Job j
         }
         mReadSource = job.source;
     }
-    runJob(scheduler, priority, std::move(job.run));
+    launch(scheduler, priority, std::move(job));
 }
 
 void QCPAsyncPipelineBase::startJob(QMutexLocker<QMutex>& lock,
