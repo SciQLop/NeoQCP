@@ -68,6 +68,12 @@ private slots:
     void pipelineSourceReplacedDuringJob();
     void pipelineRapidFireDeliverResult();
     void pipelineNullSourceWhileJobRunningResyncsGeneration();
+    void isReadingFollowsTheJobs();
+    void isReadingOutlivesTheInterestInTheResult_data();
+    void isReadingOutlivesTheInterestInTheResult();
+    void isReadingStartsWithTheSchedulerForADeferredJob();
+    void isReadingFollowsAViewportJob();
+    void isReadingIgnoresASynchronousRun();
     void schedulerDtorDropsQueuedJobs();
     void colormap2QueuedJobAfterDeleteDoesNotTouchFreedMemory();
     void colormap2GapThresholdBeforeDataDoesNotStickBusy();

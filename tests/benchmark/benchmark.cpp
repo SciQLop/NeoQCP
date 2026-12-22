@@ -1539,8 +1539,8 @@ void Benchmark::QCPGraph_FeedAppend1000_data()
     QTest::newRow("1M rows") << 1000000;
 }
 
-// 1000 one-row appends that wait in the queue and run in one drain. The big graph resamples: it is
-// busy, so each append copies its rows.
+// 1000 one-row appends that wait in the queue and run in one drain. The big graph resamples:
+// its rows are copied once, when the second append finds the job of the first one reading them.
 void Benchmark::QCPGraph_FeedAppend1000()
 {
     QFETCH(int, rows);

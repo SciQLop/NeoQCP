@@ -451,8 +451,8 @@ protected:
     //! re-run) or refresh the displayed one.
     void ownedSourceChanged();
     //! Applies an append or a removal to the owned source (the pending one when a swap is staged).
-    //! A running pipeline job reads the source it was started for, so the edit clones it first
-    //! when busy. False, and nothing changes, when \a edit changed nothing.
+    //! A pipeline job reads the source it was started for, so the edit clones that one first and
+    //! writes to any other in place. False, and nothing changes, when \a edit changed nothing.
     [[nodiscard]] bool editOwnedSource(const std::function<bool(QCPGrowableMultiDataSource&)>& edit);
     //! removeDataBefore/After/removeData: addData()'s ownership rules, then the edit.
     void removeOwnedRows(const std::function<bool(QCPGrowableMultiDataSource&)>& remove);

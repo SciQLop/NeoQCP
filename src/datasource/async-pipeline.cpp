@@ -19,6 +19,18 @@ ViewportParams ViewportParams::fromAxes(const QCPAxis* keyAxis, const QCPAxis* v
     return vp;
 }
 
+namespace {
+// With no scheduler the job runs here, in step with the caller.
+void runJob(QCPPipelineScheduler* scheduler, QCPPipelineScheduler::Priority priority,
+            std::function<void()> run)
+{
+    if (scheduler)
+        scheduler->submit(priority, std::move(run));
+    else
+        run();
+}
+}
+
 QCPAsyncPipelineBase::QCPAsyncPipelineBase(QCPPipelineScheduler* scheduler,
                                              QObject* parent)
     : QObject(parent)
@@ -42,6 +54,12 @@ bool QCPAsyncPipelineBase::isBusy() const
     return mGeneration.load() > mDisplayedGeneration;
 }
 
+bool QCPAsyncPipelineBase::isReadingSource(const void* source) const
+{
+    QMutexLocker lock(&mMutex);
+    return source && source == mReadSource;
+}
+
 void QCPAsyncPipelineBase::emitBusyIfNeeded(QMutexLocker<QMutex>& lock)
 {
     const bool shouldEmitBusy = !mWasBusy;
@@ -58,7 +76,7 @@ void QCPAsyncPipelineBase::setScheduler(QCPPipelineScheduler* scheduler)
 {
     // The transform the plottable asked for while it was outside a plot: it starts now, on the pool
     // when there is one, on this thread when the caller explicitly runs without one.
-    std::function<void()> job;
+    Job job;
     QCPPipelineScheduler::Priority priority = QCPPipelineScheduler::Heavy;
     {
         QMutexLocker lock(&mMutex);
@@ -68,16 +86,13 @@ void QCPAsyncPipelineBase::setScheduler(QCPPipelineScheduler* scheduler)
             return;
         mScheduler = scheduler;
         mDeferJobs = false;
-        job = std::move(mDeferredJob);
-        mDeferredJob = nullptr;
+        job = std::exchange(mDeferredJob, {});
+        if (!job)
+            return;
         priority = mDeferredPriority;
+        mReadSource = job.source;
     }
-    if (!job)
-        return;
-    if (scheduler)
-        scheduler->submit(priority, std::move(job));
-    else
-        job();
+    runJob(scheduler, priority, std::move(job.run));
 }
 
 void QCPAsyncPipelineBase::deferJobs()
@@ -91,8 +106,8 @@ void QCPAsyncPipelineBase::retire()
 {
     QMutexLocker lock(&mMutex);
     mRetired = true;
-    mDeferredJob = nullptr;
-    mPending = nullptr;
+    mDeferredJob = {};
+    mPending = {};
     mPendingViewport = false;
     // No result is coming for the newest generation, so isBusy() must not wait for one.
     mDisplayedGeneration = mGeneration.load();
@@ -101,26 +116,20 @@ void QCPAsyncPipelineBase::retire()
 bool QCPAsyncPipelineBase::waitsForScheduler() const
 {
     QMutexLocker lock(&mMutex);
-    return mDeferredJob != nullptr;
+    return bool(mDeferredJob);
 }
 
 // A busyChanged slot may delete the plottable that owns this pipeline, so the job is handed to
 // the scheduler first and the signal comes last.
-void QCPAsyncPipelineBase::submit(QCPPipelineScheduler::Priority priority,
-                                  std::function<void()> job)
+void QCPAsyncPipelineBase::submit(QCPPipelineScheduler::Priority priority, Job job)
 {
+    QCPPipelineScheduler* scheduler = nullptr;
     {
         QMutexLocker lock(&mMutex);
         if (mRetired)
             return;
-        if (mScheduler)
-        {
-            QCPPipelineScheduler* scheduler = mScheduler;
-            lock.unlock();
-            scheduler->submit(priority, std::move(job));
-            return;
-        }
-        if (mDeferJobs)
+        scheduler = mScheduler;
+        if (!scheduler && mDeferJobs)
         {
             // Outside a plot (built, not placed yet, or taken): running the job here would make
             // a data constructor block the caller for a whole L1 pass over a large source.
@@ -130,13 +139,13 @@ void QCPAsyncPipelineBase::submit(QCPPipelineScheduler::Priority priority,
             mDeferredPriority = priority;
             return;
         }
+        mReadSource = job.source;
     }
-    job(); // no pool and no deferral: in step with the caller
+    runJob(scheduler, priority, std::move(job.run));
 }
 
 void QCPAsyncPipelineBase::startJob(QMutexLocker<QMutex>& lock,
-                                    QCPPipelineScheduler::Priority priority,
-                                    std::function<void()> job)
+                                    QCPPipelineScheduler::Priority priority, Job job)
 {
     mJobRunning = true;
     const bool becameBusy = !std::exchange(mWasBusy, true);
@@ -164,7 +173,7 @@ void QCPAsyncPipelineBase::onDataChanged()
         // queued behind it, so arrival runs one transform, not one per change.
         mDeferredJob = makeJob(mLastViewport, std::any{}, gen);
         mDeferredPriority = QCPPipelineScheduler::Heavy;
-        mPending = nullptr;
+        mPending = {};
         mPendingViewport = false;
         if (!mDeferredJob)
         {
@@ -259,7 +268,7 @@ void QCPAsyncPipelineBase::onViewportChanged(const ViewportParams& vp)
         // it left untouched.
         mDeferredJob = makeJob(vp, std::move(mCache), gen);
         mDeferredPriority = QCPPipelineScheduler::Fast;
-        mPending = nullptr;
+        mPending = {};
         mPendingViewport = false;
         if (!mDeferredJob)
         {
@@ -295,6 +304,8 @@ void QCPAsyncPipelineBase::deliverResult(uint64_t generation, std::any cache, st
     // No destroyed-check needed: this only runs as a queued metacall on a live
     // object (Qt purges pending metacalls when the receiver is deleted).
     QMutexLocker lock(&mMutex);
+    // The job that made this result is done with its source, whoever still wants the result.
+    mReadSource = nullptr;
     // The shared landing point of every pipeline: a retired owner's job changes nothing, emits
     // nothing and asks for no repaint (QCPTeardown::retireParts).
     if (mRetired)
@@ -308,12 +319,11 @@ void QCPAsyncPipelineBase::deliverResult(uint64_t generation, std::any cache, st
         auto priority = mPendingPriority;
         mRunningGeneration = mGeneration.load();
 
-        std::function<void()> job;
+        Job job;
         if (mPending)
         {
             // Data change: pre-baked job (cache was cleared)
-            job = std::move(mPending);
-            mPending = nullptr;
+            job = std::exchange(mPending, {});
         }
         else
         {

@@ -416,25 +416,24 @@ bool QCPGraph::editOwnedSource(
 {
     if (!mOwnedSource)
         return false;
-    const bool pending = mPendingSource != nullptr;
-    if (mPipeline.isBusy())
+    if (!mPipeline.isReading(mOwnedSource.get()))
     {
-        // A job is reading the rows of the source it was started for. Edit a copy and install
-        // it; the old object stays alive in the job.
-        auto edited = mOwnedSource->clone();
-        if (!edit(*edited))
+        if (!edit(*mOwnedSource))
             return false;
-        mOwnedSource = edited;
-        if (pending)
-            stagePendingSource(std::move(edited));
-        else
-            installSource(std::move(edited)); // deferred swap on: keep the displayed geometry
+        ownedSourceChanged();
         return true;
     }
 
-    if (!edit(*mOwnedSource))
+    // Edit a copy and install it; the old object stays alive in the job. No job has the copy yet, so
+    // the edits that follow are made in place until one starts for it.
+    auto edited = mOwnedSource->clone();
+    if (!edit(*edited))
         return false;
-    ownedSourceChanged();
+    mOwnedSource = edited;
+    if (mPendingSource)
+        stagePendingSource(std::move(edited));
+    else
+        installSource(std::move(edited)); // deferred swap on: keep the displayed geometry
     return true;
 }
 
@@ -843,6 +842,7 @@ void QCPGraph::dataChanged()
     if (mDataSource)
     {
         applyColorSizeRule(mDataSource->size());
+        syncComponentCount(mDataSource.get()); // the first rows of an empty source show its columns
         mNeedsResampling = !drawsInDataSpace() && isAboveResampleThreshold(*mDataSource);
         if (!drawsInDataSpace())
             bakeL1Transform(*mDataSource);

@@ -97,8 +97,16 @@ Q_SIGNALS:
     void busyChanged(bool busy);
 
 protected:
-    virtual std::function<void()> makeJob(
-        const ViewportParams& vp, std::any cache, uint64_t generation) = 0;
+    //! A transform ready to run, with the source it reads.
+    struct Job
+    {
+        std::function<void()> run;
+        const void* source = nullptr;
+
+        explicit operator bool() const { return bool(run); }
+    };
+
+    virtual Job makeJob(const ViewportParams& vp, std::any cache, uint64_t generation) = 0;
     virtual void applyResult(uint64_t generation, std::any result) = 0;
     void deliverResult(uint64_t generation, std::any cache, std::any result);
 
@@ -109,26 +117,29 @@ protected:
 
     mutable QMutex mMutex;
     std::any mCache;
-    std::function<void()> mPending;  // pre-baked job for data changes
+    Job mPending;  // pre-baked job for data changes
     // Whether the jobs wait for a scheduler instead of running in step with the caller.
     bool mDeferJobs;
     //! Set by retire(): no new job is submitted, and a result that lands is a no-op.
     bool mRetired = false;
     // Submitted while they wait: kept until one arrives (setScheduler).
-    std::function<void()> mDeferredJob;
+    Job mDeferredJob;
     QCPPipelineScheduler::Priority mDeferredPriority = QCPPipelineScheduler::Heavy;
     bool mPendingViewport = false;   // deferred viewport job: created at dispatch with restored cache
     QCPPipelineScheduler::Priority mPendingPriority = QCPPipelineScheduler::Heavy;
     uint64_t mRunningGeneration = 0;
     bool mJobRunning = false;
+    //! The source of the job handed to the scheduler, from just before it may start until its
+    //! result lands. At most one job is out at a time. Only compared, never read through.
+    const void* mReadSource = nullptr;
 
-    void submit(QCPPipelineScheduler::Priority priority, std::function<void()> job);
+    [[nodiscard]] bool isReadingSource(const void* source) const;
+    void submit(QCPPipelineScheduler::Priority priority, Job job);
     [[nodiscard]] bool claimDisplayedGeneration(uint64_t generation);
     //! The new busy state if it differs from the last one emitted; call without the lock held.
     [[nodiscard]] std::optional<bool> claimBusyEdge();
     void emitBusyIfNeeded(QMutexLocker<QMutex>& lock);
-    void startJob(QMutexLocker<QMutex>& lock, QCPPipelineScheduler::Priority priority,
-                  std::function<void()> job);
+    void startJob(QMutexLocker<QMutex>& lock, QCPPipelineScheduler::Priority priority, Job job);
     void settleIdle(QMutexLocker<QMutex>& lock, uint64_t gen);
 
     ViewportParams mLastViewport;
@@ -187,6 +198,12 @@ public:
         if (mTransform)
             onDataChanged();
     }
+
+    //! Whether a job that has started, or can start at any moment on another thread, reads \a source:
+    //! its rows must not be edited. A job that waits behind the running one, or for a scheduler,
+    //! starts on this pipeline's thread, so it does not count. Not the same as isBusy(): a job whose
+    //! result nobody wants any more (see retire()) still reads.
+    [[nodiscard]] bool isReading(const In* source) const { return isReadingSource(source); }
 
     //! The viewport \ref result was made for. The latest job asked for (\ref lastViewport) may
     //! still be running: until it lands, the result is the one of an earlier viewport.
@@ -256,8 +273,7 @@ public:
     }
 
 protected:
-    std::function<void()> makeJob(
-        const ViewportParams& vp, std::any cache, uint64_t generation) override
+    Job makeJob(const ViewportParams& vp, std::any cache, uint64_t generation) override
     {
         if (!mSource || !mTransform) return {};
 
@@ -266,8 +282,8 @@ protected:
         auto guard = mDestroyGuard;
         auto* self = this;
 
-        return [source, transform, vp, cache = std::move(cache),
-                generation, guard, self]() mutable {
+        auto run = [source, transform, vp, cache = std::move(cache),
+                    generation, guard, self]() mutable {
             auto result = transform(*source, vp, cache);
 
             // Held across check + invoke: the destructor takes the same mutex
@@ -283,6 +299,7 @@ protected:
                                     std::any(Delivery {std::move(result), vp}));
             }, Qt::QueuedConnection);
         };
+        return {std::move(run), mSource.get()};
     }
 
     void applyResult(uint64_t, std::any result) override

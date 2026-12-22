@@ -34,6 +34,15 @@ private slots:
     void aRollingWindowStaysBounded();
     void aBusyRemoveGoesThroughTheDeferredSwap();
     void removeWithAPendingSwapEditsTheStagedSource();
+    void appendsWhileAJobRunsCloneOnce();
+    void removalsWhileAJobRunsCloneOnce();
+    void aRunningJobNeverSeesAnEdit();
+    void appendsAfterThePendingJobStartedCloneAgain();
+    void appendsWhileAStagedJobRunsKeepTheDisplayedSource();
+    void aRetiredGraphStillProtectsItsRunningJob();
+    void columnsAppendedToAnEmptySourceAreDrawn_data();
+    void columnsAppendedToAnEmptySourceAreDrawn();
+    void appendsWhileRealJobsRunKeepEveryRow();
     void aSwapStagedBeforeASystemSwitchShowsOnTheUserSystem();
     void theGapThresholdIsSetOnTheInstalledSource();
     void setDataWithAShortValueColumnIsAMisuse();

@@ -31,7 +31,7 @@ classDiagram
         +onViewportChanged(ViewportParams)
         +isBusy() bool
         +currentGeneration() uint64_t
-        #makeJob(vp, cache, generation)* fn
+        #makeJob(vp, cache, generation)* Job
         #applyResult(generation, result)*
         #deliverResult(generation, cache, result)
     }
@@ -43,6 +43,7 @@ classDiagram
         +setTransform(kind, fn)
         +setSource(source)
         +result() Out*
+        +isReading(source) bool
         +runSynchronously(vp) bool
     }
 
@@ -105,6 +106,8 @@ sequenceDiagram
 ```
 
 A pipeline runs at most one job at a time. When that job delivers, the pending request (if any) is submitted right away.
+
+A job reads its source on a worker thread, so the rows of that source must not change. `isReading(source)` says whether a submitted job reads it. The pending request does not count: it starts on the GUI thread, when the running job delivers. `QCPGraph` asks this before each append or removal: it copies the rows when a job reads them, and edits them in place otherwise. A burst of appends therefore copies the rows once per job, not once per append.
 
 ## Generation Tracking
 

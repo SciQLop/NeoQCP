@@ -43,9 +43,9 @@ public:
     [[nodiscard]] int runs() const { return mRuns.load(); }
 
 protected:
-    std::function<void()> makeJob(const ViewportParams&, std::any, uint64_t generation) override
+    Job makeJob(const ViewportParams&, std::any, uint64_t generation) override
     {
-        return [this, generation]
+        return { [this, generation]
         {
             QMetaObject::invokeMethod(
                     this,
@@ -55,7 +55,7 @@ protected:
                         deliverResult(generation, std::any { }, std::any { });
                     },
                     Qt::QueuedConnection);
-        };
+        } };
     }
 
     void applyResult(uint64_t, std::any) override { }

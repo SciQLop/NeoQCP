@@ -13,11 +13,13 @@
 #include <concepts>
 #include <type_traits>
 #include <utility>
+#include <QSemaphore>
 #include <QtWidgets/qtestsupport_widgets.h> // QTest::qWaitForWindowExposed
 #include <algorithm>
 #include <cmath>
 #include <functional>
 #include <limits>
+#include <memory>
 #include <numeric>
 #include <optional>
 #include <ranges>
@@ -843,6 +845,242 @@ void TestMultiGraph::removeWithAPendingSwapEditsTheStagedSource()
 
     QVERIFY(mg->commitPendingData());
     QCOMPARE(keysOf(mg), (QVector<double>{10}));
+}
+
+namespace {
+constexpr int kResampledRows = 120'000;
+
+//! Blocks the pipeline thread (see OnePipelineThread) until open(): the jobs submitted after the
+//! gate wait in the queue, which runs jobs and gates in the order they came.
+class PipelineGate
+{
+public:
+    explicit PipelineGate(QCustomPlot* plot)
+    {
+        plot->pipelineScheduler()->submit(QCPPipelineScheduler::Heavy,
+                                          [gate = mGate] { gate->acquire(); });
+    }
+    ~PipelineGate() { open(); }
+    Q_DISABLE_COPY_MOVE(PipelineGate)
+
+    void open()
+    {
+        if (std::exchange(mClosed, false))
+            mGate->release();
+    }
+
+private:
+    std::shared_ptr<QSemaphore> mGate = std::make_shared<QSemaphore>();
+    bool mClosed = true;
+};
+
+class OnePipelineThread
+{
+public:
+    OnePipelineThread() { QCustomPlot::setMaxPipelineThreads(1); }
+    ~OnePipelineThread() { QCustomPlot::setMaxPipelineThreads(mPrevious); }
+    Q_DISABLE_COPY_MOVE(OnePipelineThread)
+
+private:
+    const int mPrevious = QCustomPlot::maxPipelineThreads();
+};
+
+//! How many times \a edit(i), run \a count times, left the graph with another source object.
+int sourceChanges(const QCPGraph* graph, int count, const std::function<void(int)>& edit)
+{
+    int changes = 0;
+    const auto* source = graph->editedDataSource().get();
+    for (int i = 0; i < count; ++i)
+    {
+        edit(i);
+        const auto* edited = graph->editedDataSource().get();
+        changes += edited != source;
+        source = edited;
+    }
+    return changes;
+}
+} // namespace
+
+void TestMultiGraph::appendsWhileAJobRunsCloneOnce()
+{
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    auto* mg = rampGraph(mPlot, kResampledRows);
+    QVERIFY(mg->pipeline().isBusy());
+    QSignalSpy committed(mg, &QCPGraph::dataCommitted);
+
+    const int clones = sourceChanges(mg, 100, [&](int i) { mg->addData(kResampledRows + i, double(i)); });
+
+    QCOMPARE(clones, 1);
+    QCOMPARE(committed.count(), 100);
+    QCOMPARE(mg->dataCount(), kResampledRows + 100);
+    for (int i = 0; i < 100; ++i)
+        QCOMPARE(mg->componentValueAt(0, kResampledRows + i), double(i));
+
+    gate.open();
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    QVERIFY(mg->mL1Cache);
+    QCOMPARE(mg->mL1Cache->sourceSize, kResampledRows + 100);
+}
+
+void TestMultiGraph::removalsWhileAJobRunsCloneOnce()
+{
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    auto* mg = rampGraph(mPlot, kResampledRows);
+
+    const int clones = sourceChanges(mg, 100, [&](int i) { mg->removeDataBefore(i + 1.0); });
+
+    QCOMPARE(clones, 1);
+    QCOMPARE(mg->dataCount(), kResampledRows - 100);
+    QCOMPARE(mg->dataMainKey(0), 100.0);
+}
+
+void TestMultiGraph::aRunningJobNeverSeesAnEdit()
+{
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    auto* mg = rampGraph(mPlot, kResampledRows);
+    const std::shared_ptr<const QCPGrowableMultiDataSource> read = mg->mOwnedSource;
+    const auto* rows = read->rawKeyData();
+
+    for (int i = 0; i < 100; ++i)
+    {
+        mg->addData(kResampledRows + i, 1.0);
+        mg->addData(i + 0.5, -1.0); // in the middle of the rows
+        mg->removeDataBefore(i + 1.0);
+    }
+
+    QCOMPARE(read->rawKeyData(), rows);
+    QCOMPARE(read->size(), kResampledRows);
+    for (int i = 0; i < kResampledRows; ++i)
+    {
+        QCOMPARE(read->keyAt(i), double(i));
+        QCOMPARE(read->valueAt(0, i), 10.0 * i);
+    }
+}
+
+void TestMultiGraph::appendsAfterThePendingJobStartedCloneAgain()
+{
+    const OnePipelineThread oneThread;
+    PipelineGate first(mPlot);
+    auto* mg = rampGraph(mPlot, kResampledRows);
+    const auto append = [&](int i) { mg->addData(kResampledRows + mg->dataCount(), double(i)); };
+    QCOMPARE(sourceChanges(mg, 10, append), 1);
+    const std::shared_ptr<const QCPGrowableMultiDataSource> pending = mg->mOwnedSource;
+
+    // The first job lands and launches the pending one, which waits behind the second gate.
+    PipelineGate second(mPlot);
+    QSignalSpy landed(&mg->pipeline(), &QCPGraphPipeline::finished);
+    first.open();
+    QTRY_COMPARE_WITH_TIMEOUT(landed.count(), 1, 10'000);
+
+    QCOMPARE(sourceChanges(mg, 10, append), 1);
+    QCOMPARE(pending->size(), kResampledRows + 10);
+    QCOMPARE(mg->dataCount(), kResampledRows + 20);
+
+    second.open();
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    QCOMPARE(mg->mL1Cache->sourceSize, kResampledRows + 20);
+    QCOMPARE(sourceChanges(mg, 1, append), 0); // idle again: in place
+}
+
+void TestMultiGraph::appendsWhileAStagedJobRunsKeepTheDisplayedSource()
+{
+    auto* mg = rampGraph(mPlot, kResampledRows);
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    mPlot->replot();
+    QVERIFY(mg->hasRenderedRange());
+    mPlot->setDataSwapDebounceMs(10'000);
+    mg->setDeferredDataSwap(true);
+    const auto* displayed = mg->dataSource().get();
+    const auto bins = mg->mL1Cache;
+    QVERIFY(bins);
+    QSignalSpy committed(mg, &QCPGraph::dataCommitted);
+
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    std::vector<double> keys(kResampledRows), values(kResampledRows, 1.0);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    mg->setData(std::move(keys), std::move(values));
+    QVERIFY(mg->hasPendingData());
+
+    QCOMPARE(sourceChanges(mg, 100, [&](int i) { mg->addData(kResampledRows + i, double(i)); }), 1);
+    QCOMPARE(mg->dataSource().get(), displayed);
+    QCOMPARE(mg->dataCount(), kResampledRows);
+    QCOMPARE(mg->mL1Cache, bins);
+    QCOMPARE(committed.count(), 0);
+
+    gate.open();
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    QCOMPARE(mg->dataSource().get(), displayed);
+    QVERIFY(mg->commitPendingData());
+    QCOMPARE(committed.count(), 1);
+    QCOMPARE(mg->dataCount(), kResampledRows + 100);
+    QCOMPARE(mg->componentValueAt(0, kResampledRows + 99), 99.0);
+    QCOMPARE(mg->mL1Cache->sourceSize, kResampledRows + 100);
+}
+
+void TestMultiGraph::aRetiredGraphStillProtectsItsRunningJob()
+{
+    // A retired pipeline is not busy: nothing it runs will be shown. Its job still reads the rows.
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    auto* mg = rampGraph(mPlot, kResampledRows);
+    const std::shared_ptr<const QCPGrowableMultiDataSource> read = mg->mOwnedSource;
+    mg->pipeline().retire();
+    QVERIFY(!mg->pipeline().isBusy());
+
+    mg->addData(kResampledRows, 1.0);
+    QCOMPARE(read->size(), kResampledRows);
+    QCOMPARE(mg->dataCount(), kResampledRows + 1);
+}
+
+void TestMultiGraph::columnsAppendedToAnEmptySourceAreDrawn_data()
+{
+    QTest::addColumn<bool>("whileAJobRuns");
+    QTest::newRow("idle") << false;
+    QTest::newRow("while a job runs") << true;
+}
+
+void TestMultiGraph::columnsAppendedToAnEmptySourceAreDrawn()
+{
+    QFETCH(bool, whileAJobRuns);
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    auto* mg = whileAJobRuns ? rampGraph(mPlot, kResampledRows) : mPlot->add<QCPGraph>().get();
+    mg->setData(std::vector<double>{}, std::vector<std::vector<double>>(3));
+
+    const double row[] = { 1.0, 2.0, 3.0 };
+    mg->addData(0.0, std::span<const double>(row));
+    QCOMPARE(mg->componentCount(), 3);
+}
+
+void TestMultiGraph::appendsWhileRealJobsRunKeepEveryRow()
+{
+    // Jobs start and land at any moment here: under ASan, a job reading rows that an append
+    // reallocates is a use after free.
+    auto* mg = rampGraph(mPlot, kResampledRows);
+    int rows = kResampledRows;
+    for (int round = 0; round < 200; ++round)
+    {
+        for (int i = 0; i <= round % 7; ++i, ++rows)
+            mg->addData(double(rows), 10.0 * rows);
+        if (round % 3 == 0)
+            QTest::qWait(round % 4);
+        else
+            QCoreApplication::processEvents();
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 20'000);
+
+    QCOMPARE(mg->dataCount(), rows);
+    for (int i = 0; i < rows; ++i)
+    {
+        QCOMPARE(mg->dataMainKey(i), double(i));
+        QCOMPARE(mg->componentValueAt(0, i), 10.0 * i);
+    }
+    QVERIFY(mg->mL1Cache);
+    QCOMPARE(mg->mL1Cache->sourceSize, rows);
 }
 
 void TestMultiGraph::aSwapStagedBeforeASystemSwitchShowsOnTheUserSystem()
