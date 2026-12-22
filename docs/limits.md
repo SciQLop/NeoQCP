@@ -37,6 +37,21 @@ See {doc}`graphs`.
 - **Markers draw over everything else on their layer**, including a text or a painter callback recorded after them.
   They are one pass above the layer's other content, the buffer and the painter slices alike.
 
+- **A big graph can disappear while rows are appended to it in a fast, steady stream.**
+  It takes a graph of 100 000 points or more, and appends that come faster than the graph is summarised.
+  Each append makes the running summary useless, and a graph without a summary draws nothing.
+  Direct appends and appends through a feed behave the same. The graph is complete again within a second of the last append.
+  Measured with 1 000 rows every 20 ms for 5 s, looking at the screen every 50 ms:
+
+  | Rows at the start | `setDeferredDataSwap(true)` | Default |
+  |---|---|---|
+  | 100 000 | no line in 9 or 10 looks out of 10; new rows 0 to 6 times | no line in 7 or 8 looks out of 10; new rows 16 to 33 times |
+  | 1 000 000 | no line in 8 to 10 looks out of 10; new rows 0 to 17 times | no line in 4 or 5 looks out of 10; new rows about 45 times |
+  | 10 000 000 | no line, no new rows | the old line, no new rows |
+
+  At 10 000 000 rows the GUI thread also stops for up to 0.6 s at a time, because an append copies all the rows.
+  Workaround: send bigger batches, less often. With 5 000 rows every 100 ms, every batch showed up to 1 000 000 rows. 10 000 000 rows need longer pauses.
+
 ## Other plottables
 
 See {doc}`plottables`.
