@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <any>
+#include <chrono>
 #include <cmath>
 #include <coords.h>
 #include <datasource/graph-resampler.h>
@@ -1539,8 +1540,9 @@ void Benchmark::QCPGraph_FeedAppend1000_data()
     QTest::newRow("1M rows") << 1000000;
 }
 
-// 1000 one-row appends that wait in the queue and run in one drain. The big graph resamples:
-// its rows are copied once, when the second append finds the job of the first one reading them.
+// 1000 one-row appends that wait in the queue. They run in turns of about 10 ms, and the time covers what
+// the event loop does between the turns: repaints, and new resampling jobs of the big graph. The big
+// graph's rows are copied when an append finds a running job reading them, once per job.
 void Benchmark::QCPGraph_FeedAppend1000()
 {
     QFETCH(int, rows);
@@ -1553,9 +1555,11 @@ void Benchmark::QCPGraph_FeedAppend1000()
     const QCPGraphFeed feed = graph->feed();
     for (int i = 0; i < 1000; ++i)
         feed.addData(rows + i, 0.0);
+    const QDeadlineTimer limit(std::chrono::seconds(60));
     QBENCHMARK_ONCE
     {
-        QCoreApplication::sendPostedEvents(qApp);
+        while (graph->dataCount() < rows + 1000 && !limit.hasExpired())
+            QCoreApplication::processEvents();
     }
     QCOMPARE(graph->dataCount(), qsizetype(rows + 1000));
 }
