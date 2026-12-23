@@ -42,6 +42,7 @@ See {doc}`graphs`.
   A block of more than 250 000 values (rows × columns) is summarised on a worker thread first, once the graph has 100 000 values or more.
   Until that is done, the line is drawn without the block, and without the rows appended after it.
   When the graph has no other row, nothing new is drawn until then, as after `setData()`.
+  A graph that is drawn from its raw rows, because they gave no summary, goes on like that until then.
 - **After an insert or a removal in the middle, a big graph draws its old line until the new summary is ready.**
   That line covers only the view it was made for: after a pan or a zoom, it is coarse or missing outside that view.
   It also loses its colours by value until then.

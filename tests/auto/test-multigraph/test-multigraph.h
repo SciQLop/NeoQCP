@@ -75,6 +75,10 @@ private slots:
     void aJobWithoutASummaryGivesWayToNewerRows_data();
     void aJobWithoutASummaryGivesWayToNewerRows();
     void failingJobsAreTriedAgainForNewerRowsOnly();
+    void failingJobsDoNotHoldUpTheSwap_data();
+    void failingJobsDoNotHoldUpTheSwap();
+    void aGraphDrawnRawStaysUntilItsJobLands_data();
+    void aGraphDrawnRawStaysUntilItsJobLands();
     void aJobBehindTheSummaryTakesNoRowAway();
     void whatDropsTheCount_data();
     void whatDropsTheCount();

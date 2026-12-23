@@ -194,7 +194,7 @@ bool QCPGraph::measuresGapsLikeTheL1() const
 // moves, as dataChanged() moves it.
 void QCPGraph::restartL1Cache()
 {
-    setSummary(nullptr);
+    waitForSummary();
     mL2Result.reset();
     if (drawsInDataSpace() || !mDataSource)
     {
@@ -439,12 +439,13 @@ void QCPGraph::stagedRowsStreamed()
 void QCPGraph::followShownRows(std::shared_ptr<qcp::algo::RowSummary> summary)
 {
     auto followed = qcp::followStream(std::move(summary), *mOwnedSource, mWantOrigin->load());
-    // With nothing to draw from yet, the frame on screen stays until the job lands. The rows of its
-    // bins may have moved: they give no colour any more.
+    // The rows of the bins on screen may have moved: they give no colour any more.
     if (!followed.summary)
         mL2HasOrigin = false;
-    if (followed.summary || followed.wantsJob)
+    if (followed.summary)
         setSummary(std::move(followed.summary));
+    else if (followed.wantsJob)
+        waitForSummary();
     else
         useNoSummary();
     if (followed.wantsJob)
@@ -454,8 +455,10 @@ void QCPGraph::followShownRows(std::shared_ptr<qcp::algo::RowSummary> summary)
 void QCPGraph::followStagedRows(std::shared_ptr<qcp::algo::RowSummary> summary)
 {
     auto followed = qcp::followStream(std::move(summary), *mOwnedSource, mWantOrigin->load());
-    // With nothing to draw from yet, the swap waits for the job.
-    mPendingReady = followed.summary || !followed.wantsJob;
+    // With nothing to draw from yet, the swap waits for the job. After a job without a summary it
+    // does not: the raw rows are drawn until a later one has it.
+    const bool drawsRawRows = mPendingL1 && !*mPendingL1;
+    mPendingReady = followed.summary || !followed.wantsJob || drawsRawRows;
     mPendingL1.reset();
     if (mPendingReady)
     {
@@ -974,7 +977,7 @@ void QCPGraph::dataChanged()
     // The colour size rule may drop the scale and signal: deliver once this graph is done.
     const QCPEmissionScope scope;
     shownRowsChanged();
-    setSummary(nullptr);
+    waitForSummary();
     // The old bins stay on screen until a job replaces them. With no job to come, the raw rows are
     // what is drawn. The rows the old bins came from may have moved: they give no colour any more.
     mL2HasOrigin = false;
@@ -1026,7 +1029,10 @@ void QCPGraph::shownJobEnded(std::shared_ptr<qcp::algo::RowSummary> made, bool i
     else if (made)
         setSummary(std::move(made));
     else if (rowsCameSinceTheLandingJob())
+    {
+        mHasNoSummary = true; // until one follows the rows, now or with the next job
         followShownRows(mL1Cache ? mL1Cache : summaryToFill());
+    }
     // Rows that all share one key span no range to bin, or the job failed: the raw rows are what
     // there is to draw, unless a later job (for the colours) does better, or the summary that the
     // job was to replace is still good.
@@ -1045,6 +1051,7 @@ void QCPGraph::stagedJobEnded(std::shared_ptr<qcp::algo::RowSummary> made)
     }
     if (!made && rowsCameSinceTheLandingJob())
     {
+        mPendingL1 = nullptr; // the raw rows, if no summary follows them
         followStagedRows(present ? present : summaryToFill());
         return;
     }
@@ -1056,6 +1063,15 @@ void QCPGraph::stagedJobEnded(std::shared_ptr<qcp::algo::RowSummary> made)
 bool QCPGraph::rowsCameSinceTheLandingJob() const
 {
     return mOwnedSource && mPipeline.rowsRead() != qcp::detail::rowsHeldBy(mOwnedSource.get());
+}
+
+// The frame on screen stays until the job lands: the old bins, or the raw rows if they are drawn.
+void QCPGraph::waitForSummary()
+{
+    if (mHasNoSummary)
+        useNoSummary();
+    else
+        setSummary(nullptr);
 }
 
 void QCPGraph::useNoSummary()

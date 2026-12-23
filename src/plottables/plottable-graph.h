@@ -392,7 +392,7 @@ protected:
     //! Null when there is none to make.
     mutable std::optional<std::shared_ptr<qcp::algo::RowSummary>> mExportSummary;
     bool mNeedsResampling = false; // there are more rows than a line should draw
-    bool mHasNoSummary = false; // there is none to wait for: the raw rows are drawn
+    bool mHasNoSummary = false; // the raw rows are drawn: there is none to come, or not yet
     [[nodiscard]] bool drawsBins() const { return mNeedsResampling && !mHasNoSummary; }
     //! Whether the cartesian pipeline is bypassed (the data-space branch): a system change clears
     //! the bins only when the branch itself changes, not on an axis change within cartesian.
@@ -601,6 +601,7 @@ private:
     [[nodiscard]] bool jobIsOnItsWay(uint64_t acceptedGeneration) const;
     //! Whether the summary has every displayed row, with its number when the colours need it.
     [[nodiscard]] bool summaryIsComplete() const;
+    void waitForSummary();
     void useNoSummary();
     void shownRowsChanged();
 };

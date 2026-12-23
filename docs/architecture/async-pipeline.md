@@ -205,7 +205,7 @@ A transform may throw: `std::bad_alloc`, or an error of a user's data source. Th
 - The cache of the job is dropped, it may be half made.
 - An earlier result stays when it was made from the same data. After a data change it goes, and so does its picture: old bins must not pass for the new data. The old picture stays only while a job is on its way.
 - `QCPColorMap2::draw()` does not ask again for a viewport whose job ended without an image.
-- `QCPGraph` keeps the summary it has when that one knows every row. Without one, it draws its raw rows.
+- `QCPGraph` keeps the summary it has when that one knows every row. Without one, it draws its raw rows, also while a later job runs. A staged source without a summary is swapped in like one that has it.
 
 A job that shares its work between threads (`QCPPoolJoin`) waits for all of them, then throws the first error. `runOnPool()` warns too, and still calls `done`.
 

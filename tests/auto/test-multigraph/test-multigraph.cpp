@@ -2052,44 +2052,160 @@ void TestMultiGraph::aJobWithoutASummaryGivesWayToNewerRows()
     QCOMPARE(highestDrawn(mg), newestValue(mg));
 }
 
+namespace {
+//! Until the next edit, which sets the transform again.
+void letJobsFail(QCPGraph* graph, const std::shared_ptr<std::atomic<int>>& jobs)
+{
+    graph->pipeline().setTransform(TransformKind::ViewportIndependent,
+                                   [jobs](const QCPMultiDataSource&, const ViewportParams&,
+                                          std::any&) -> std::shared_ptr<QCPMultiDataSource>
+                                   {
+                                       ++*jobs;
+                                       throw std::bad_alloc();
+                                   });
+}
+
+using JobLanded = std::function<void()>;
+
+//! Appends 10 rows before each of \a landings failing jobs lands, and calls \a jobLanded while the
+//! job after it is held back. The last job is let go too.
+bool streamsWhileJobsFail(QCPGraph* graph, int landings,
+                          const std::shared_ptr<std::atomic<int>>& jobs, const JobLanded& jobLanded)
+{
+    QCustomPlot* plot = graph->parentPlot();
+    QSignalSpy landed(&graph->pipeline(), &QCPGraphPipeline::finished);
+    auto gate = std::make_unique<PipelineGate>(plot);
+    letJobsFail(graph, jobs);
+    graph->pipeline().onDataChanged();
+    for (int i = 1; i <= landings; ++i)
+    {
+        auto nextGate = std::make_unique<PipelineGate>(plot);
+        appendRamp(graph, 10);
+        letJobsFail(graph, jobs);
+        gate->open();
+        if (!QTest::qWaitFor([&] { return landed.count() == i; }, 10'000)
+            || !graph->pipeline().isBusy())
+            return false;
+        gate = std::move(nextGate);
+        jobLanded();
+    }
+    return true;
+}
+} // namespace
+
 void TestMultiGraph::failingJobsAreTriedAgainForNewerRowsOnly()
 {
     constexpr int edits = 5;
     const OnePipelineThread oneThread;
+    rampGraph(mPlot, 2); // the layer cannot keep its old frame for one graph
     auto* mg = summarisedRamp(mPlot, 300'000);
     QVERIFY(mg);
-    std::atomic<int> jobs { 0 };
-    const auto letJobsFail = [&]
-    {
-        mg->pipeline().setTransform(
-            TransformKind::ViewportIndependent,
-            [&jobs](const QCPMultiDataSource&, const ViewportParams&, std::any&)
-                -> std::shared_ptr<QCPMultiDataSource>
-            {
-                ++jobs;
-                throw std::bad_alloc();
-            });
-    };
     mg->setSummary(nullptr);
-    QSignalSpy landed(&mg->pipeline(), &QCPGraphPipeline::finished);
-    auto gate = std::make_unique<PipelineGate>(mPlot);
-    letJobsFail();
-    mg->pipeline().onDataChanged();
-    for (int i = 1; i <= edits; ++i)
+    const auto jobs = std::make_shared<std::atomic<int>>(0);
+    std::vector<double> drawn;
+    std::vector<double> newest;
+    const auto look = [&]
     {
-        auto nextGate = std::make_unique<PipelineGate>(mPlot);
-        appendRamp(mg, 10);
-        letJobsFail(); // the edit has set the transform again
-        gate->open();
-        QTRY_COMPARE_WITH_TIMEOUT(landed.count(), i, 10'000);
-        gate = std::move(nextGate);
-        QVERIFY(mg->pipeline().isBusy());
-    }
-    gate->open();
+        drawn.push_back(highestInANewFrame(mg));
+        newest.push_back(newestValue(mg));
+    };
+    QVERIFY(streamsWhileJobsFail(mg, edits, jobs, look));
     QVERIFY(settles(mg));
     QTest::qWait(50);
-    QCOMPARE(jobs.load(), 1 + edits);
-    QCOMPARE(highestInANewFrame(mg), newestValue(mg)); // from the raw rows
+    look();
+    QCOMPARE(jobs->load(), 1 + edits);
+    QCOMPARE(drawn, newest); // from the raw rows
+
+    appendRamp(mg, 10); // its job works
+    QCOMPARE(highestInANewFrame(mg), newestValue(mg));
+    QVERIFY(settles(mg));
+    QCOMPARE(highestInANewFrame(mg), newestValue(mg));
+    QCOMPARE(staleness(mg), QString());
+}
+
+void TestMultiGraph::failingJobsDoNotHoldUpTheSwap_data()
+{
+    QTest::addColumn<bool>("swapsFirst");
+    QTest::newRow("a good summary before the swap") << false;
+    QTest::newRow("a good summary after the swap") << true;
+}
+
+void TestMultiGraph::failingJobsDoNotHoldUpTheSwap()
+{
+    QFETCH(bool, swapsFirst);
+    constexpr int edits = 4;
+    constexpr int rows = 300'000;
+    const OnePipelineThread oneThread;
+    rampGraph(mPlot, 2);
+    auto* mg = summarisedRamp(mPlot, rows);
+    QVERIFY(mg);
+    mPlot->setDataSwapDebounceMs(100'000);
+    mg->setDeferredDataSwap(true);
+    std::vector<double> keys(rows, 0.0);
+    mg->setData(keys, keys); // on one key: no summary
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    QVERIFY(mg->hasPendingData());
+
+    const auto jobs = std::make_shared<std::atomic<int>>(0);
+    std::vector<bool> ready;
+    QVERIFY(streamsWhileJobsFail(mg, edits, jobs, [&] { ready.push_back(mg->mPendingReady); }));
+    QCOMPARE(ready, std::vector<bool>(edits, true));
+    PipelineGate gate(mPlot);
+    QTRY_COMPARE_WITH_TIMEOUT(jobs->load(), 1 + edits, 10'000);
+    appendRamp(mg, 10); // the next job works
+    QVERIFY(mg->mPendingReady);
+    if (swapsFirst)
+    {
+        QVERIFY(mg->commitPendingData());
+        QCOMPARE(highestInANewFrame(mg), newestValue(mg));
+    }
+    gate.open();
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    QVERIFY(swapsFirst || mg->commitPendingData());
+    QVERIFY(!mg->pipeline().isBusy());
+    QCOMPARE(highestInANewFrame(mg), newestValue(mg));
+    QCOMPARE(staleness(mg), QString());
+}
+
+void TestMultiGraph::aGraphDrawnRawStaysUntilItsJobLands_data()
+{
+    QTest::addColumn<Edit>("edit");
+    QTest::newRow("a row at a new key") << Edit([](QCPGraph* graph) { graph->addData(6.0, 0.0); });
+    QTest::newRow("a row before the others") << Edit([](QCPGraph* graph) { graph->addData(4.0, 0.0); });
+    QTest::newRow("an axis of another scale")
+        << Edit([](QCPGraph* graph) { graph->keyAxis()->setScale(QCPScale::symlog(1)); });
+}
+
+void TestMultiGraph::aGraphDrawnRawStaysUntilItsJobLands()
+{
+    QFETCH(Edit, edit);
+    constexpr int rows = 300'000;
+    const OnePipelineThread oneThread;
+    rampGraph(mPlot, 2); // the layer cannot keep its old frame for one graph
+    auto* mg = mPlot->add<QCPGraph>().get();
+    std::vector<double> values(rows);
+    std::iota(values.begin(), values.end(), 1.0);
+    mg->setData(std::vector<double>(rows, 5.0), values);
+    QVERIFY(settles(mg));
+    mPlot->xAxis->setRange(0, 10);
+    mPlot->yAxis->setRange(0, rows);
+    QCOMPARE(highestInANewFrame(mg), double(rows));
+    const auto generation = mg->pipeline().currentGeneration();
+    std::vector<double> drawn;
+    connect(mPlot, &QCustomPlot::afterReplot, mg, [&] { drawn.push_back(highestDrawn(mg)); });
+
+    PipelineGate gate(mPlot);
+    edit(mg);
+    QVERIFY(mg->pipeline().isBusy());
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    gate.open();
+    QVERIFY(settles(mg));
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+
+    QCOMPARE(mg->pipeline().currentGeneration(), generation + 1);
+    QVERIFY(drawn.size() >= 2);
+    QCOMPARE(drawn, std::vector<double>(drawn.size(), double(rows)));
+    disconnect(mPlot, nullptr, mg, nullptr);
 }
 
 // A job that missed a big block needs one more job. The rows it lacks and the summary has stay.
