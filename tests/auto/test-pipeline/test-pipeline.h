@@ -251,6 +251,7 @@ private slots:
     void aGraphRestartsAnL1BuildWhenItsAxisMoves();
     void graphThinningFollowsTheScaleWindow();
     void stepCentreOnASymlogAxis();
+    void stepCentreOnANegativeLogAxis();
     void aPanDrawsTheNewPartOnceItSettles_data();
     void aPanDrawsTheNewPartOnceItSettles();
     void aLineCrossesAViewWithoutRows();

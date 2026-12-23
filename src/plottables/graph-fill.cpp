@@ -379,24 +379,35 @@ double fillValue(const QCPAxis& valueAxis, double value)
     return value > 0 ? value : range.lower;
 }
 
-std::vector<StripPoint> steppedOnScreen(std::vector<StripPoint> rows, Step step,
-                                        const QCPScale& keyScale)
+StepSpace::StepSpace(const QCPAxisBase* keyAxis)
+        : mScale(keyAxis ? keyAxis->scale() : QCPScale())
+        , mSign(keyAxis && keyAxis->range().upper < 0 ? -1.0 : 1.0)
 {
-    if (keyScale.isLinear() || step != Step::Center)
+}
+
+double StepSpace::position(double key) const
+{
+    // Log10 for a log axis: its pictures must not move for one ulp of toScale.
+    if (mScale.isLog())
+        return mSign * key > 0.0 ? std::log10(mSign * key) : qQNaN();
+    return mScale.toScale(key);
+}
+
+double StepSpace::keyAt(double position) const
+{
+    return mScale.isLog() ? mSign * std::pow(10.0, position) : mScale.fromScale(position);
+}
+
+std::vector<StripPoint> steppedOnScreen(std::vector<StripPoint> rows, Step step,
+                                        const StepSpace& space)
+{
+    if (space.isLinear() || step != Step::Center)
         return stepped(rows, step);
-    const auto position = [&](double key)
-    {
-        if (keyScale.isLog())
-            return key > 0.0 ? std::log10(key) : qQNaN();
-        return keyScale.toScale(key);
-    };
-    const auto back = [&](double mapped)
-    { return keyScale.isLog() ? std::pow(10.0, mapped) : keyScale.fromScale(mapped); };
     for (StripPoint& row : rows)
-        row.key = position(row.key);
+        row.key = space.position(row.key);
     std::vector<StripPoint> shaped = stepped(rows, step);
     for (StripPoint& row : shaped)
-        row.key = back(row.key);
+        row.key = space.keyAt(row.key);
     return shaped;
 }
 

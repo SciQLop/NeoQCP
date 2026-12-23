@@ -506,11 +506,11 @@ protected:
     //! nothing; -1 for a break, or when resampled bins kept no origins. Never a row of the bins.
     void recordComponent(QCPDrawContext& context, int column, std::vector<QPointF> line,
                          const std::vector<qsizetype>& rows, const QCPMultiDataSource& ds,
-                         bool coloured, double impulseBaseline, const QCPScale& keyScale) const;
+                         bool coloured, double impulseBaseline) const;
     //! Records \a line in \a style with \a pen; \a dataIdx, when not empty, colours it.
     void recordLine(QCPDrawContext& context, LineStyle style, std::vector<QPointF> line,
-                    const QVector<qsizetype>& dataIdx, QPen pen, double impulseBaseline,
-                    const QCPScale& keyScale) const;
+                    const QVector<qsizetype>& dataIdx, QPen pen,
+                    double impulseBaseline) const;
     //! The markers of \a line, the selected ones (\a selected per vertex, or \a allSelected when
     //! empty) in the selected style.
     void recordMarkers(QCPDrawContext& context, const QCPGraphComponent& comp,

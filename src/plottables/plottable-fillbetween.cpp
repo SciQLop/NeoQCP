@@ -273,7 +273,7 @@ void QCPFillBetween::draw(QCPDrawContext& context) const
     // The lines are shaped first, so the colours swap on the riser of a stepped line, where the
     // drawn edges swap, not at the crossing of the straight segments the data would draw.
     const std::vector<qcp::fill::StripPoint> shaped
-        = qcp::fill::steppedOnScreen(std::move(rows), step, keyScale);
+        = qcp::fill::steppedOnScreen(std::move(rows), step, qcp::fill::StepSpace(keyBase));
     // One command per brush: crossings change nothing a shared brush would draw, and two brushes are
     // two bands, each joined across its own runs. Binning comes after the joining, so a band that
     // crosses a thousand times still bins once.

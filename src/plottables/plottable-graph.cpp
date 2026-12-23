@@ -1988,23 +1988,15 @@ QVector<QPointF> separatedPairs(const QVector<QPointF>& vertices)
 // A centre step sits halfway between two points on screen: on a log key axis that is halfway in
 // log10(key), on a symlog one halfway in its scale space, so the steps are built there and mapped
 // back.
-QVector<QPointF> stepCentreLines(QVector<QPointF> points, const QCPScale& keyScale)
+QVector<QPointF> stepCentreLines(QVector<QPointF> points, const qcp::fill::StepSpace& space)
 {
-    if (keyScale.isLinear())
+    if (space.isLinear())
         return qcp::toStepCenterLines(points, /*keyIsVertical=*/false);
-    const auto position = [&](double key)
-    {
-        // Log10 for a log axis: its pictures must not move for one ulp of toScale.
-        if (keyScale.isLog()) return key > 0.0 ? std::log10(key) : qQNaN();
-        return keyScale.toScale(key);
-    };
-    const auto back = [&](double mapped)
-    { return keyScale.isLog() ? std::pow(10.0, mapped) : keyScale.fromScale(mapped); };
     for (QPointF& point : points)
-        point.setX(position(point.x()));
+        point.setX(space.position(point.x()));
     QVector<QPointF> vertices = qcp::toStepCenterLines(points, /*keyIsVertical=*/false);
     for (QPointF& vertex : vertices)
-        vertex.setX(back(vertex.x()));
+        vertex.setX(space.keyAt(vertex.x()));
     return vertices;
 }
 
@@ -2131,8 +2123,7 @@ void QCPGraph::draw(QCPDrawContext& context) const
                               keyScale);
         if (line.empty())
             continue;
-        recordComponent(context, c, std::move(line), sourceIndices, *ds, coloured, impulseBaseline,
-                        keyScale);
+        recordComponent(context, c, std::move(line), sourceIndices, *ds, coloured, impulseBaseline);
     }
     recordSelectionDecoration(context);
 }
@@ -2191,8 +2182,7 @@ void QCPGraph::drawInDataSpace(QCPDrawContext& context) const
                              /*cacheGaps=*/false);
         if (line.empty())
             continue;
-        recordComponent(context, c, std::move(line), sourceIndices, ds, coloured, baseline,
-                        keyScale);
+        recordComponent(context, c, std::move(line), sourceIndices, ds, coloured, baseline);
     }
     recordSelectionDecoration(context);
 }
@@ -2249,7 +2239,7 @@ std::vector<char> QCPGraph::selectedVertices(int column, const QCPMultiDataSourc
 void QCPGraph::recordComponent(QCPDrawContext& context, int column, std::vector<QPointF> line,
                                     const std::vector<qsizetype>& rows,
                                     const QCPMultiDataSource& ds, bool coloured,
-                                    double impulseBaseline, const QCPScale& keyScale) const
+                                    double impulseBaseline) const
 {
     const QCPGraphComponent& comp = component(column);
     // Defensive: indices that do not match the points are never used.
@@ -2272,7 +2262,7 @@ void QCPGraph::recordComponent(QCPDrawContext& context, int column, std::vector<
         // A plain line without markers is the recorded line: it is handed over, not copied.
         std::vector<QPointF> markerLine = hasMarkers ? line : std::vector<QPointF>();
         recordLine(context, comp.lineStyle, std::move(line), dataIdx,
-                   selected ? selectedLinePen(comp) : comp.pen, impulseBaseline, keyScale);
+                   selected ? selectedLinePen(comp) : comp.pen, impulseBaseline);
         if (hasMarkers)
             recordMarkers(context, comp, markerLine, rows, indexed, {}, selected);
         return;
@@ -2286,7 +2276,7 @@ void QCPGraph::recordComponent(QCPDrawContext& context, int column, std::vector<
         recordLine(context, comp.lineStyle,
                    std::vector<QPointF>(line.begin() + first, line.begin() + last),
                    indexed ? dataIdx.mid(first, last - first) : QVector<qsizetype>(),
-                   run.selected ? selectedLinePen(comp) : comp.pen, impulseBaseline, keyScale);
+                   run.selected ? selectedLinePen(comp) : comp.pen, impulseBaseline);
     }
     if (hasMarkers)
         recordMarkers(context, comp, line, rows, indexed, selected, false);
@@ -2294,7 +2284,7 @@ void QCPGraph::recordComponent(QCPDrawContext& context, int column, std::vector<
 
 void QCPGraph::recordLine(QCPDrawContext& context, LineStyle style, std::vector<QPointF> line,
                                const QVector<qsizetype>& dataIdx, QPen pen,
-                               double impulseBaseline, const QCPScale& keyScale) const
+                               double impulseBaseline) const
 {
     const bool indexed = !dataIdx.isEmpty();
     if (style == lsNone)
@@ -2317,7 +2307,7 @@ void QCPGraph::recordLine(QCPDrawContext& context, LineStyle style, std::vector<
             vertices = qcp::toStepRightLines(points, /*keyIsVertical=*/false);
             break;
         case lsStepCenter:
-            vertices = stepCentreLines(points, keyScale);
+            vertices = stepCentreLines(points, qcp::fill::StepSpace(keyAxisBase()));
             break;
         case lsImpulse:
             vertices = separatedPairs(
@@ -2468,9 +2458,8 @@ std::vector<qcp::fill::StripPoint> QCPGraph::shapeFillRows(
     // drawInDataSpace names the ceiling).
     if (!drawsInDataSpace())
         rows = qcp::fill::binnedForAxis(context, *keyAxisRaw(), std::move(rows));
-    const QCPScale keyScale = shownKeyScale();
     return qcp::fill::steppedOnScreen(std::move(rows), ownerStep(mComponents[fill.owner]),
-                                      keyScale);
+                                      qcp::fill::StepSpace(keyAxisBase()));
 }
 
 namespace

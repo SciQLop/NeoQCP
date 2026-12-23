@@ -9,6 +9,7 @@
 #include <vector>
 
 class QCPAxis;
+class QCPAxisBase;
 class QCPDrawContext;
 class QCPGraph;
 
@@ -93,10 +94,26 @@ double baselinePixel(const QCPAxis& valueAxis, double value);
 //! getFillBasePoint closed it. NaN stays NaN.
 double fillValue(const QCPAxis& valueAxis, double value);
 
+//! The space a centre step is halved in, the one the reader of the key axis sees.
+class StepSpace
+{
+public:
+    explicit StepSpace(const QCPAxisBase* keyAxis);
+
+    [[nodiscard]] bool isLinear() const { return mScale.isLinear(); }
+    //! Where the axis shows \a key, NaN for one a log axis cannot show.
+    [[nodiscard]] double position(double key) const;
+    [[nodiscard]] double keyAt(double position) const;
+
+private:
+    QCPScale mScale;
+    double mSign = 1.0; // of the keys a log axis shows
+};
+
 //! stepped(), in the space the axis' reader sees: on a log or symlog key axis a centre step cuts
 //! its corners at equal screen spacing, not equal key spacing.
 std::vector<StripPoint> steppedOnScreen(std::vector<StripPoint> rows, Step step,
-                                        const QCPScale& keyScale);
+                                        const StepSpace& space);
 
 //! Whether \a rowCount rows outnumber four per pixel of \a keyAxis' axis rect (the lines' own L2
 //! density), i.e. whether binning narrows them at all.

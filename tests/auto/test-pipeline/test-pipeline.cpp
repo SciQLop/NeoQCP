@@ -4732,6 +4732,35 @@ void TestPipeline::stepCentreOnASymlogAxis()
     QVERIFY2(std::abs(centre - 500.5) > 1e-6, "not the linear midpoint");
 }
 
+void TestPipeline::stepCentreOnANegativeLogAxis()
+{
+    auto* g = mPlot->add<QCPGraph>().get();
+    g->setLineStyle(QCPGraph::lsStepCenter);
+    mPlot->xAxis->setScale(QCPScale::log());
+    mPlot->xAxis->setRange(-2000, -0.5);
+    mPlot->yAxis->setRange(-1, 1);
+    g->setData(std::vector<double> { -1000.0, -10.0 }, std::vector<double> { 0.0, 0.5 });
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+
+    std::vector<QPointF> line;
+    for (const auto& command : g->mCore.recordedList().commands)
+        if (const auto* polyline = std::get_if<qcp::PolylineDataCmd>(&command))
+            line = *polyline->points;
+    const std::vector<QPointF> want { { -1000, 0 }, { -100, 0 }, { -100, 0.5 }, { -10, 0.5 } };
+    QCOMPARE(line, want);
+
+    // The fill under the line has the same corners.
+    const auto fill = qcp::fill::steppedOnScreen(
+        { { -1000, 0, 1, false, 0 }, { -10, 0.5, 1, false, 1 } }, qcp::fill::Step::Center,
+        qcp::fill::StepSpace(mPlot->xAxis));
+    QCOMPARE(fill.size(), want.size());
+    for (std::size_t i = 0; i < want.size(); ++i)
+    {
+        QCOMPARE(fill[i].key, want[i].x());
+        QCOMPARE(fill[i].a, want[i].y());
+    }
+}
+
 namespace
 {
 // How many of the pixel columns of the plot a recorded line has a point in.
