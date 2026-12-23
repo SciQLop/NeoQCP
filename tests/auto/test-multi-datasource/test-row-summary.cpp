@@ -71,6 +71,7 @@ public:
     [[nodiscard]] double valueAt(int column, qsizetype i) const override
     {
         ++reads;
+        ++valueReads;
         return at(mRows.columns[std::size_t(column)], i);
     }
     [[nodiscard]] QCPRange keyRange(bool& found, QCP::SignDomain) const override
@@ -94,6 +95,7 @@ public:
     }
 
     mutable std::atomic<qsizetype> reads = 0;
+    mutable std::atomic<qsizetype> valueReads = 0;
     mutable std::atomic<qsizetype> readsPastTheEnd = 0;
 
 private:
@@ -289,6 +291,66 @@ void breakKeys(Rows& rows)
     rows.keys[std::size_t(n / 5)] = -kInf;
     rows.keys[std::size_t(n / 6)] = kInf;
     nan(n - 2, 2);
+}
+
+Rows window(const Rows& pool, qsizetype begin, qsizetype end)
+{
+    const auto part = [&](const Doubles& numbers)
+    { return Doubles(numbers.begin() + begin, numbers.begin() + end); };
+    Rows rows { part(pool.keys), { } };
+    for (const Doubles& column : pool.columns)
+        rows.columns.push_back(part(column));
+    return rows;
+}
+
+// Steps of every width, so that the gap ratios differ from row to row.
+void jitter(Rows& rows)
+{
+    std::mt19937_64 random(11);
+    std::uniform_real_distribution<double> step(0.01, 1.0);
+    double key = rows.keys.front();
+    for (double& k : rows.keys)
+        k = key += step(random);
+}
+
+// The first field in which an updated summary differs from a plain loop over the rows it now has,
+// in slots of its own size; an empty string when there is none.
+QString staleness(const RowSummary& got, const Rows& now, qsizetype firstRowNumber,
+                  const QCPScale& scale = QCPScale())
+{
+    if (got.rowCount != now.size() || got.firstRow != firstRowNumber)
+        return QString("%1 rows from number %2, not %3 from %4")
+            .arg(got.rowCount).arg(got.firstRow).arg(now.size()).arg(firstRowNumber);
+    if (got.slotCount() > qcp::algo::kMostSlots)
+        return QString("%1 slots").arg(got.slotCount());
+    return difference(got, plainSlots(now, firstRowNumber, got.slotSize, scale));
+}
+
+// The rows of a stream that a summary covers: a window on a pool of rows made in advance.
+struct Window
+{
+    const Rows& pool;
+    qsizetype begin = 0, end = 0;
+
+    [[nodiscard]] Rows rows() const { return window(pool, begin, end); }
+};
+
+// Moves the window, brings the summary up to date and says how it differs from a plain loop.
+QString edit(Window& shown, RowSummary& summary, qsizetype removedFront, qsizetype added)
+{
+    shown.end += added;
+    shown.begin += removedFront;
+    const Rows now = shown.rows();
+    qcp::algo::updateSummary(summary, SoA(now.keys, now.columns), removedFront, added);
+    return staleness(summary, now, shown.begin, summary.gapSpace);
+}
+
+RowSummary emptySummary(bool withRowNumbers, const QCPScale& gapSpace = QCPScale())
+{
+    RowSummary summary;
+    summary.hasRowNumbers = withRowNumbers;
+    summary.gapSpace = gapSpace;
+    return summary;
 }
 } // namespace
 
@@ -1060,4 +1122,271 @@ void TestRowSummary::theFirstOfEqualRowsIsShown()
     QVERIFY(!shown->linesInData(0, 0, shown->size(), 0, &rowsShown).empty());
     const std::set<qsizetype> distinct(rowsShown.begin(), rowsShown.end());
     QCOMPARE(qsizetype(distinct.size()), shown->size() / 2);
+}
+
+#define VERIFY_NOTHING_DIFFERS(comparison)        \
+    do                                            \
+    {                                             \
+        const QString found = (comparison);       \
+        QVERIFY2(found.isEmpty(), qPrintable(found)); \
+    } while (false)
+
+void TestRowSummary::updatesMatchAPlainLoop_data()
+{
+    QTest::addColumn<int>("columns");
+    QTest::addColumn<bool>("withRowNumbers");
+    QTest::addColumn<QCPScale>("scale");
+    QTest::addColumn<Change>("change");
+    const std::pair<const char*, Change> kinds[] = { { "plain", [](Rows&) { } },
+                                                     { "rough", roughen },
+                                                     { "non-finite keys", breakKeys },
+                                                     { "uneven steps", jitter } };
+    for (const auto& [name, change] : kinds)
+    {
+        QTest::addRow("%s", name) << 1 << false << QCPScale() << change;
+        QTest::addRow("%s, row numbers, symlog", name)
+            << 3 << true << QCPScale::symlog(50.0) << change;
+    }
+}
+
+void TestRowSummary::updatesMatchAPlainLoop()
+{
+    QFETCH(int, columns);
+    QFETCH(bool, withRowNumbers);
+    QFETCH(QCPScale, scale);
+    QFETCH(Change, change);
+    constexpr int streams = 200, edits = 6, mostRows = 5'000;
+    Rows pool = evenRows(edits * mostRows, columns, -100.0, 0.01);
+    change(pool);
+    for (int seed = 0; seed < streams; ++seed)
+    {
+        std::mt19937 random(seed);
+        const auto upTo = [&](qsizetype least, qsizetype most)
+        { return std::uniform_int_distribution<qsizetype>(least, most)(random); };
+        // Small counts too: they move an edge of the window inside a slot.
+        const auto count = [&](qsizetype least)
+        { return upTo(least, upTo(0, 1) ? mostRows : 20); };
+        Window shown { pool };
+        RowSummary summary = emptySummary(withRowNumbers, scale);
+        for (int i = 0; i < edits; ++i)
+        {
+            const qsizetype added = count(1);
+            // The first edit is the full build.
+            const qsizetype removed
+                = i == 0 ? 0 : std::min(count(0), shown.end + added - shown.begin);
+            const QString found = edit(shown, summary, removed, added);
+            QVERIFY2(found.isEmpty(),
+                     qPrintable(QString("stream %1, edit %2, -%3 +%4: %5")
+                                    .arg(seed).arg(i).arg(removed).arg(added).arg(found)));
+        }
+    }
+}
+
+void TestRowSummary::mergesWhenThereAreTooManySlots_data()
+{
+    QTest::addColumn<qsizetype>("removed");
+    QTest::addColumn<qsizetype>("added");
+    QTest::addColumn<qsizetype>("slotSize");
+    QTest::addColumn<qsizetype>("slotsAfter");
+    const auto row = [](const char* name, qsizetype removed, qsizetype added, qsizetype slotSize,
+                        qsizetype slotsAfter)
+    { QTest::newRow(name) << removed << added << slotSize << slotsAfter; };
+    row("one more row", 0, 1, 16, 100'001);
+    row("rows removed too", 3, 20, 16, 100'002);
+    row("four in one", 0, 1'600'001, 32, 100'001);
+}
+
+void TestRowSummary::mergesWhenThereAreTooManySlots()
+{
+    QFETCH(qsizetype, removed);
+    QFETCH(qsizetype, added);
+    QFETCH(qsizetype, slotSize);
+    QFETCH(qsizetype, slotsAfter);
+    constexpr qsizetype full = 1'600'000;
+    Rows pool = evenRows(full + added, 2);
+    roughen(pool);
+    Window shown { pool };
+    RowSummary summary = emptySummary(true);
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, 0, full));
+    QCOMPARE(summary.slotCount(), qcp::algo::kMostSlots);
+    QCOMPARE(summary.slotSize, 8);
+
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, removed, added));
+    QCOMPARE(summary.slotCount(), slotsAfter);
+    QCOMPARE(summary.slotSize, slotSize);
+}
+
+void TestRowSummary::aMergeAfterAnOddNumberOfSlotsLeft_data()
+{
+    QTest::addColumn<qsizetype>("slotsBefore");
+    QTest::newRow("odd") << qsizetype(199'999);
+    QTest::newRow("even") << qsizetype(200'000);
+}
+
+void TestRowSummary::aMergeAfterAnOddNumberOfSlotsLeft()
+{
+    QFETCH(qsizetype, slotsBefore);
+    Rows pool = evenRows(8 + 8 * slotsBefore + 16, 2);
+    roughen(pool);
+    Window shown { pool };
+    RowSummary summary = emptySummary(true);
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, 0, 8 + 8 * slotsBefore - 8));
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, 8, 8));
+    QCOMPARE(summary.firstRow, 8);
+    QCOMPARE(summary.slotCount(), slotsBefore);
+    QCOMPARE(summary.slotSize, 8);
+
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, 0, 16));
+    QCOMPARE(summary.slotSize, 16);
+    // The first slot, numbers 8 to 15, has no partner and stays alone.
+    QCOMPARE(summary.rowsOf(0).end, 8);
+}
+
+void TestRowSummary::aRemovalInsideTheFirstSlot_data()
+{
+    QTest::addColumn<qsizetype>("removed");
+    QTest::newRow("one row") << qsizetype(1);
+    QTest::newRow("a few") << qsizetype(3);
+    QTest::newRow("all but two") << qsizetype(6);
+    // The first row left is in the first slot, the second one in the next.
+    QTest::newRow("all but one") << qsizetype(7);
+    QTest::newRow("the whole slot") << qsizetype(8);
+}
+
+void TestRowSummary::aRemovalInsideTheFirstSlot()
+{
+    QFETCH(qsizetype, removed);
+    Rows pool = evenRows(64, 2);
+    // A narrow step into the first row left, so that the ratio of the second one goes down.
+    pool.keys[std::size_t(removed)] -= 0.75;
+    Window shown { pool };
+    RowSummary summary = emptySummary(true);
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, 0, 64));
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, removed, 0));
+}
+
+void TestRowSummary::anAppendRaisesTheRatioOfTheOldLastRow()
+{
+    Rows pool = evenRows(20, 1);
+    pool.keys = { 0, 1, 2,  3,  4,  5,    6,    7,    8,    9,
+                  10, 11, 12, 13, 14, 24, 24.1, 24.2, 24.3, 24.4 };
+    Window shown { pool };
+    RowSummary summary = emptySummary(false);
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, 0, 16));
+    QCOMPARE(summary.gapRatios[1], 10.f);
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, 0, 4));
+    QVERIFY(summary.gapRatios[1] > 99.f);
+}
+
+void TestRowSummary::aGapRatioThatGoesDownAfterARemoval()
+{
+    Rows pool { { 0, 1, 2, 10 }, { { 1, 2, 3, 4 } } };
+    Window shown { pool };
+    RowSummary summary = emptySummary(false);
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, 0, 4));
+    QCOMPARE(summary.gapRatios[0], 8.f);
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, 2, 0));
+    QCOMPARE(summary.gapRatios[0], 0.f);
+}
+
+void TestRowSummary::aWindowThatEmptiesAndFillsAgain()
+{
+    const Rows pool = evenRows(300, 2);
+    Window shown { pool };
+    RowSummary summary = emptySummary(true);
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, 0, 100));
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, 100, 0));
+    QCOMPARE(summary.slotCount(), 0);
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, 0, 0));
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, 0, 100));
+    QCOMPARE(summary.firstRow, 100);
+}
+
+void TestRowSummary::rowsAddedAndRemovedSinceTheSummary()
+{
+    const Rows pool = evenRows(300, 2);
+    Window shown { pool };
+    RowSummary summary = emptySummary(true);
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, 0, 50));
+    // All 50 rows the summary knew, and 71 of those added since.
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, 121, 200));
+    QCOMPARE(summary.firstRow, 121);
+}
+
+void TestRowSummary::oneRowAtATime()
+{
+    Rows pool = evenRows(3'000, 1);
+    jitter(pool);
+    Window shown { pool };
+    RowSummary summary = emptySummary(true);
+    for (int i = 0; i < 3'000; ++i)
+        VERIFY_NOTHING_DIFFERS(edit(shown, summary, 0, 1));
+    QCOMPARE(summary.slotCount(), 375);
+}
+
+void TestRowSummary::aNaNSlotThatGetsAValue()
+{
+    Rows pool = evenRows(32, 2);
+    setColumns(pool, 16, 4, kNaN);
+    Window shown { pool };
+    RowSummary summary = emptySummary(true);
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, 0, 20));
+    QVERIFY(!summary.hasValue(2));
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, 0, 1));
+    QVERIFY(summary.hasValue(2));
+}
+
+void TestRowSummary::rowNumbersStayWhenRowsLeave()
+{
+    Rows data = evenRows(1'000, 1);
+    QCPGrowableMultiDataSource source(Doubles(data.keys), std::vector<Doubles>(data.columns), true);
+    RowSummary summary = summaryOf(source, QCPScale(), true);
+    const std::vector<qsizetype> rowsOfMaxima = summary.columns[0].maxRows;
+
+    QVERIFY(source.removeBefore(data.keys[100]));
+    qcp::algo::updateSummary(summary, source, source.lastEdit().removedFront,
+                             source.lastEdit().added);
+    VERIFY_NOTHING_DIFFERS(staleness(summary, window(data, 100, 1'000), 100));
+    // Slot 0 holds the numbers 96 to 103: only that one is computed again.
+    QVERIFY(std::ranges::equal(std::span(summary.columns[0].maxRows).subspan(1),
+                               std::span(rowsOfMaxima).subspan(13)));
+}
+
+void TestRowSummary::valuesToReadIsWhatAnUpdateReads_data()
+{
+    QTest::addColumn<qsizetype>("rows");
+    QTest::addColumn<qsizetype>("removed");
+    QTest::addColumn<qsizetype>("added");
+    QTest::addColumn<qsizetype>("rowsRead");
+    const auto row = [](const char* name, qsizetype rows, qsizetype removed, qsizetype added,
+                        qsizetype rowsRead)
+    { QTest::newRow(name) << rows << removed << added << rowsRead; };
+    row("nothing", 1'000, 0, 0, 0);
+    row("a full build", 0, 0, 1'000, 1'000);
+    // The slot of the old last row is read again, with the new ones.
+    row("rows added", 1'001, 0, 100, 101);
+    row("rows removed", 1'000, 100, 0, 4);
+    row("rows removed up to a slot's last", 1'000, 103, 0, 9);
+    row("both", 1'001, 100, 100, 4 + 101);
+    row("both in the same slot", 12, 1, 1, 12);
+    row("all the old rows", 100, 150, 200, 150);
+    row("a merge", 1'600'000, 0, 1, 16 + 1);
+}
+
+void TestRowSummary::valuesToReadIsWhatAnUpdateReads()
+{
+    QFETCH(qsizetype, rows);
+    QFETCH(qsizetype, removed);
+    QFETCH(qsizetype, added);
+    QFETCH(qsizetype, rowsRead);
+    constexpr int columns = 3;
+    const Rows pool = evenRows(rows + added, columns);
+    Window shown { pool };
+    RowSummary summary = emptySummary(false);
+    VERIFY_NOTHING_DIFFERS(edit(shown, summary, 0, rows));
+    const CountingSource after(window(pool, removed, rows + added));
+    QCOMPARE(qcp::algo::valuesToRead(summary, after, removed, added), rowsRead * columns);
+    qcp::algo::updateSummary(summary, after, removed, added);
+    QCOMPARE(after.valueReads.load(), rowsRead * columns);
+    QCOMPARE(after.readsPastTheEnd.load(), 0);
 }

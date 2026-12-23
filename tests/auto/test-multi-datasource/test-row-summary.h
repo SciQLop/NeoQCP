@@ -14,6 +14,24 @@ private slots:
     void floatRowsGiveTheSummaryOfDoubleOnes();
     void anUnchangedSourceKeepsItsSummary();
 
+    void updatesMatchAPlainLoop_data();
+    void updatesMatchAPlainLoop();
+    void mergesWhenThereAreTooManySlots_data();
+    void mergesWhenThereAreTooManySlots();
+    void aMergeAfterAnOddNumberOfSlotsLeft_data();
+    void aMergeAfterAnOddNumberOfSlotsLeft();
+    void aRemovalInsideTheFirstSlot_data();
+    void aRemovalInsideTheFirstSlot();
+    void anAppendRaisesTheRatioOfTheOldLastRow();
+    void aGapRatioThatGoesDownAfterARemoval();
+    void aWindowThatEmptiesAndFillsAgain();
+    void rowsAddedAndRemovedSinceTheSummary();
+    void oneRowAtATime();
+    void aNaNSlotThatGetsAValue();
+    void rowNumbersStayWhenRowsLeave();
+    void valuesToReadIsWhatAnUpdateReads_data();
+    void valuesToReadIsWhatAnUpdateReads();
+
     void viewMatchesAPlainLoop_data();
     void viewMatchesAPlainLoop();
     void aViewReadsFewRawRows_data();

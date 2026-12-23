@@ -6,11 +6,13 @@
 #include <cmath>
 #include <coords.h>
 #include <datasource/graph-resampler.h>
+#include <datasource/growable-multi-datasource.h>
 #include <datasource/resample.h>
 #include <datasource/soa-datasource-2d.h>
 #include <drawable.h>
 #include <functional>
 #include <memory>
+#include <numeric>
 #include <painting/draw-commands.h>
 #include <painting/draw-context.h>
 #include <qcustomplot.h>
@@ -128,6 +130,7 @@ private slots:
     void QCPGraph_BuildL1Cache1M();
     void QCPGraph_View1M_data();
     void QCPGraph_View1M();
+    void QCPGraph_UpdateSummary10M();
     void QCPTransform_Map1M();
     void QCPDrawContext_ReplayData1M();
     void QCPDrawContext_ReplayMarkers100k();
@@ -2538,6 +2541,41 @@ void Benchmark::QCPGraph_View1M()
         mPlot->xAxis->setRange(1, upper);
         mPlot->replot();
     }
+}
+
+void Benchmark::QCPGraph_UpdateSummary10M()
+{
+    // A stream that keeps a window of 10M rows: 1000 come in and 1000 leave at each step. The source
+    // edits are timed too; they are a few microseconds.
+    constexpr int rows = 10'000'000, batch = 1'000;
+    std::vector<double> keys(rows), values(rows);
+    for (int i = 0; i < rows; ++i)
+    {
+        keys[i] = i;
+        values[i] = std::sin(i * 1e-5);
+    }
+    QCPGrowableMultiDataSource source(std::move(keys),
+                                      std::vector<std::vector<double>> { std::move(values) }, true);
+    qcp::algo::RowSummary summary = qcp::algo::unfilledSummary(source, QCPScale(), false);
+    qcp::algo::summarizeSlots(summary, source, { 0, summary.slotCount() });
+    double next = rows;
+    const QVector<double> batchValues(batch, 0.5);
+    QVector<double> batchKeys(batch);
+    const auto step = [&]
+    {
+        std::iota(batchKeys.begin(), batchKeys.end(), next);
+        next += batch;
+        const bool appended = source.append(batchKeys, { batchValues }, true);
+        const bool removed = source.removeBefore(next - rows);
+        qcp::algo::updateSummary(summary, source, batch, batch);
+        return appended && removed;
+    };
+    QVERIFY(step()); // the first one moves the rows and the slots to arrays with room
+    QBENCHMARK
+    {
+        QVERIFY(step());
+    }
+    QCOMPARE(summary.rowCount, qsizetype(rows));
 }
 
 void Benchmark::QCPTransform_Map1M()

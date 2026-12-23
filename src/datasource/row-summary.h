@@ -9,6 +9,47 @@
 
 namespace qcp::algo {
 
+//! The lowest and the highest of the values added, and the rows they came from: the first of equal
+//! ones. NaN values are left out.
+struct Extremes
+{
+    double min = std::numeric_limits<double>::quiet_NaN();
+    double max = std::numeric_limits<double>::quiet_NaN();
+    qsizetype minRow = -1;
+    qsizetype maxRow = -1;
+
+    void add(double value, qsizetype row)
+    {
+        if (std::isnan(value))
+            return;
+        if (!(min <= value)) // the first value too: nothing compares to NaN
+        {
+            min = value;
+            minRow = row;
+        }
+        if (!(max >= value))
+        {
+            max = value;
+            maxRow = row;
+        }
+    }
+
+    //! Adds the extremes of other rows; NaN when these have no value.
+    void add(const Extremes& others)
+    {
+        if (others.min < min || std::isnan(min))
+        {
+            min = others.min;
+            minRow = others.minRow;
+        }
+        if (others.max > max || std::isnan(max))
+        {
+            max = others.max;
+            maxRow = others.maxRow;
+        }
+    }
+};
+
 //! What a big graph is drawn from: slots of slotSize consecutive rows, each with its edges, its
 //! extremes and its widest gap. A slot knows nothing of the axis, so one summary serves a linear and
 //! a log one, whatever the spacing of the rows.
@@ -22,6 +63,23 @@ struct RowSummary
     {
         std::vector<double> minima, maxima;
         std::vector<qsizetype> minRows, maxRows; //!< row numbers; empty unless hasRowNumbers
+
+        [[nodiscard]] Extremes at(std::size_t slot) const
+        {
+            const bool numbered = !minRows.empty();
+            return { minima[slot], maxima[slot], numbered ? minRows[slot] : -1,
+                     numbered ? maxRows[slot] : -1 };
+        }
+
+        void set(std::size_t slot, const Extremes& extremes)
+        {
+            minima[slot] = extremes.min;
+            maxima[slot] = extremes.max;
+            if (minRows.empty())
+                return;
+            minRows[slot] = extremes.minRow;
+            maxRows[slot] = extremes.maxRow;
+        }
     };
 
     qsizetype slotSize = 0;
@@ -71,45 +129,48 @@ struct RowSummary
             column.maxRows.resize(hasRowNumbers ? size : 0);
         }
     }
-};
 
-//! The lowest and the highest of the values added, and the rows they came from: the first of equal
-//! ones. NaN values are left out.
-struct Extremes
-{
-    double min = std::numeric_limits<double>::quiet_NaN();
-    double max = std::numeric_limits<double>::quiet_NaN();
-    qsizetype minRow = -1;
-    qsizetype maxRow = -1;
-
-    void add(double value, qsizetype row)
+    void eraseFrontSlots(qsizetype count)
     {
-        if (std::isnan(value))
-            return;
-        if (!(min <= value)) // the first value too: nothing compares to NaN
+        const auto erase = [count](auto& entries)
         {
-            min = value;
-            minRow = row;
-        }
-        if (!(max >= value))
+            if (!entries.empty())
+                entries.erase(entries.begin(), entries.begin() + count);
+        };
+        erase(firstKeys);
+        erase(lastKeys);
+        erase(gapRatios);
+        for (Column& column : columns)
         {
-            max = value;
-            maxRow = row;
+            erase(column.minima);
+            erase(column.maxima);
+            erase(column.minRows);
+            erase(column.maxRows);
         }
     }
 
-    //! Adds the extremes of other rows; NaN when these have no value.
-    void add(const Extremes& others)
+    void moveSlot(std::size_t from, std::size_t to)
     {
-        if (others.min < min || std::isnan(min))
+        firstKeys[to] = firstKeys[from];
+        lastKeys[to] = lastKeys[from];
+        gapRatios[to] = gapRatios[from];
+        for (Column& column : columns)
+            column.set(to, column.at(from));
+    }
+
+    //! Adds the rows of the slot \a from, which follow those of the slot \a to.
+    void addSlot(std::size_t from, std::size_t to)
+    {
+        if (std::isnan(firstKeys[to]))
+            firstKeys[to] = firstKeys[from];
+        if (!std::isnan(lastKeys[from]))
+            lastKeys[to] = lastKeys[from];
+        gapRatios[to] = std::max(gapRatios[to], gapRatios[from]);
+        for (Column& column : columns)
         {
-            min = others.min;
-            minRow = others.minRow;
-        }
-        if (others.max > max || std::isnan(max))
-        {
-            max = others.max;
-            maxRow = others.maxRow;
+            Extremes extremes = column.at(to);
+            extremes.add(column.at(from));
+            column.set(to, extremes);
         }
     }
 };
@@ -137,11 +198,12 @@ inline qsizetype slotCountFor(qsizetype firstRow, qsizetype rows, qsizetype slot
 //! The most slots a summary has. More of them would make the bins of a view slower to fill.
 constexpr qsizetype kMostSlots = 200'000;
 
-//! The size of the slots of a new summary: the smallest power of two that gives few enough of them.
-inline qsizetype slotSizeFor(qsizetype firstRow, qsizetype rows)
+//! The size of the slots of a summary: the smallest power of two that gives few enough of them,
+//! and that is not below \a atLeast, the size they have.
+inline qsizetype slotSizeFor(qsizetype firstRow, qsizetype rows, qsizetype atLeast = 0)
 {
     constexpr qsizetype smallestSlot = 8;
-    qsizetype size = smallestSlot;
+    qsizetype size = std::max(atLeast, smallestSlot);
     while (slotCountFor(firstRow, rows, size) > kMostSlots)
         size *= 2;
     return size;
@@ -237,14 +299,7 @@ void summarizeValues(RowSummary& summary, RowSummary::Column& column, qsizetype 
     for (qsizetype row = rows.begin; row < rows.end; ++row)
         if (counts(row))
             extremes.add(values[row], summary.firstRow + row);
-    const auto at = static_cast<std::size_t>(slot);
-    column.minima[at] = extremes.min;
-    column.maxima[at] = extremes.max;
-    if (summary.hasRowNumbers)
-    {
-        column.minRows[at] = extremes.minRow;
-        column.maxRows[at] = extremes.maxRow;
-    }
+    column.set(static_cast<std::size_t>(slot), extremes);
 }
 
 } // namespace detail
@@ -289,6 +344,118 @@ inline RowSummary unfilledSummary(const QCPMultiDataSource& source, const QCPSca
     summary.columns.resize(static_cast<std::size_t>(source.columnCount()));
     summary.resizeSlots(slotCountFor(summary.firstRow, summary.rowCount, summary.slotSize));
     return summary;
+}
+
+namespace detail {
+
+//! What bringing a summary up to date takes.
+struct SummaryUpdate
+{
+    RowSummary shape; //!< the rows and the slot size afterwards; holds no slot
+    IndexRange head, tail; //!< the slots to compute from their rows
+    bool rowsStay = false; //!< whether any row the summary has is still there
+};
+
+inline SummaryUpdate planUpdate(const RowSummary& summary, const QCPMultiDataSource& edited,
+                                qsizetype removedFront, qsizetype added)
+{
+    const qsizetype rows = edited.size();
+    const qsizetype kept = std::max<qsizetype>(rows - added, 0); // of the rows the summary has
+    SummaryUpdate update;
+    RowSummary& shape = update.shape;
+    // A summary that was never filled has slots of no size, and no row to count from.
+    shape.firstRow = summary.slotSize > 0 ? summary.firstRow + removedFront
+                                          : firstRowNumberOf(edited);
+    shape.rowCount = rows;
+    shape.slotSize = slotSizeFor(shape.firstRow, rows, summary.slotSize);
+    update.rowsStay = kept > 0;
+    const auto slotOf = [&shape](qsizetype row)
+    { return slotCountFor(shape.firstRow, row + 1, shape.slotSize) - 1; };
+    // The first two rows left have lost rows their gap ratios looked at.
+    if (removedFront > 0 && update.rowsStay)
+        update.head = { 0, slotOf(std::min<qsizetype>(rows, 2) - 1) + 1 };
+    // The ratio of the old last row looks at the first new one.
+    if (added > 0 && rows > 0)
+        update.tail = { std::max(slotOf(std::max<qsizetype>(kept - 1, 0)), update.head.end),
+                        slotCountFor(shape.firstRow, rows, shape.slotSize) };
+    return update;
+}
+
+//! Merges the slots into those of \a shape, a power of two times as long. They start at multiples
+//! of their size in row numbers, so the first one may take fewer slots than the others.
+inline void mergeSlots(RowSummary& summary, const RowSummary& shape)
+{
+    const qsizetype factor = shape.slotSize / summary.slotSize;
+    if (factor == 1)
+        return;
+    const qsizetype first = shape.firstRow / summary.slotSize;
+    qsizetype last = -1;
+    for (qsizetype slot = 0; slot < summary.slotCount(); ++slot)
+    {
+        const qsizetype into = (first + slot) / factor - first / factor;
+        const auto from = static_cast<std::size_t>(slot);
+        const auto to = static_cast<std::size_t>(into);
+        if (into != last)
+            summary.moveSlot(from, to);
+        else
+            summary.addSlot(from, to);
+        last = into;
+    }
+}
+
+//! Gives \a summary its slots after the update, with what they keep of the rows that stay.
+inline void reshape(RowSummary& summary, const SummaryUpdate& update)
+{
+    const RowSummary& shape = update.shape;
+    if (!update.rowsStay)
+        summary.resizeSlots(0);
+    else
+    {
+        summary.eraseFrontSlots(shape.firstRow / summary.slotSize
+                                - summary.firstRow / summary.slotSize);
+        mergeSlots(summary, shape);
+    }
+    summary.slotSize = shape.slotSize;
+    summary.firstRow = shape.firstRow;
+    summary.rowCount = shape.rowCount;
+    summary.resizeSlots(slotCountFor(shape.firstRow, shape.rowCount, shape.slotSize));
+}
+
+inline qsizetype rowsIn(const RowSummary& shape, IndexRange span)
+{
+    return span.begin < span.end
+        ? shape.rowsOf(span.end - 1).end - shape.rowsOf(span.begin).begin
+        : 0;
+}
+
+} // namespace detail
+
+//! Brings \a summary up to date with \a edited, the source as it is now. Since the summary was made,
+//! \a added rows came at the end and then \a removedFront rows left the front, which may include
+//! rows the summary never saw. The slots never get smaller. A summary that was never filled is built
+//! in full: all the rows are then \a added, and none is removed.
+inline void updateSummary(RowSummary& summary, const QCPMultiDataSource& edited,
+                          qsizetype removedFront, qsizetype added)
+{
+    Q_ASSERT(edited.size() == summary.rowCount + added - removedFront);
+    const detail::SummaryUpdate update
+        = detail::planUpdate(summary, edited, removedFront, added);
+    summary.columns.resize(static_cast<std::size_t>(edited.columnCount()));
+    detail::reshape(summary, update);
+    summarizeSlots(summary, edited, update.head);
+    summarizeSlots(summary, edited, update.tail);
+}
+
+//! How many values updateSummary() would read: rows times columns. It leaves out the keys, and
+//! counts the values of rows without a finite key, which are not read.
+[[nodiscard]] inline qsizetype valuesToRead(const RowSummary& summary,
+                                            const QCPMultiDataSource& edited,
+                                            qsizetype removedFront, qsizetype added)
+{
+    const detail::SummaryUpdate update
+        = detail::planUpdate(summary, edited, removedFront, added);
+    return (detail::rowsIn(update.shape, update.head) + detail::rowsIn(update.shape, update.tail))
+        * edited.columnCount();
 }
 
 } // namespace qcp::algo
