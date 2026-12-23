@@ -207,6 +207,7 @@ set(NEOQCP_MOC_HEADERS
     src/datasource/async-pipeline.h
     src/datasource/growable-multi-datasource.h
     src/datasource/row-buffer.h
+    src/datasource/row-summary.h
     src/plottables/plottable-colormap2.h
     src/plottables/plottable-colormapped.h
     src/plottables/plottable-histogram2d.h

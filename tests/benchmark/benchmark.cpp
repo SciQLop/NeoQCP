@@ -126,6 +126,8 @@ private slots:
     void QCPCoords_CoordToPixel1M();
     void QCPCoords_SymlogCoordToPixel1M();
     void QCPGraph_BuildL1Cache1M();
+    void QCPGraph_View1M_data();
+    void QCPGraph_View1M();
     void QCPTransform_Map1M();
     void QCPDrawContext_ReplayData1M();
     void QCPDrawContext_ReplayMarkers100k();
@@ -2496,14 +2498,46 @@ void Benchmark::QCPGraph_BuildL1Cache1M()
     vp.valueRange = QCPRange(-1, 1);
     vp.plotWidthPx = 800;
     vp.plotHeightPx = 600;
-    int bins = 0;
+    qsizetype slotsBuilt = 0;
     QBENCHMARK
     {
         std::any cache;
         qcp::algo::buildL1Cache(*src, vp, cache, false);
-        bins = std::any_cast<qcp::algo::GraphResamplerCache>(&cache)->level1.stride();
+        slotsBuilt = std::any_cast<qcp::algo::RowSummary>(&cache)->slotCount();
     }
-    QVERIFY(bins > 0);
+    QVERIFY(slotsBuilt > 0);
+}
+
+void Benchmark::QCPGraph_View1M_data()
+{
+    QTest::addColumn<bool>("log");
+    QTest::newRow("linear") << false;
+    QTest::newRow("log") << true;
+}
+
+void Benchmark::QCPGraph_View1M()
+{
+    // A frame at another range of a million rows, once their summary is there. No GPU needed.
+    QFETCH(bool, log);
+    std::vector<double> keys, values;
+    millionPoints(keys, values);
+    std::ranges::transform(keys, keys.begin(), [](double key) { return key + 1.0; });
+    auto* graph = mPlot->add<QCPGraph>().get();
+    if (log)
+        mPlot->xAxis->setScale(QCPScale::log());
+    mPlot->xAxis->setRange(1, 1001);
+    mPlot->yAxis->setRange(-1, 1);
+    QSignalSpy built(&graph->pipeline(), &QCPGraphPipeline::finished);
+    graph->setData(std::move(keys), std::move(values));
+    QVERIFY(built.wait(30000));
+    mPlot->replot();
+    double upper = 1001;
+    QBENCHMARK
+    {
+        upper = upper > 900 ? upper - 1 : 1001;
+        mPlot->xAxis->setRange(1, upper);
+        mPlot->replot();
+    }
 }
 
 void Benchmark::QCPTransform_Map1M()

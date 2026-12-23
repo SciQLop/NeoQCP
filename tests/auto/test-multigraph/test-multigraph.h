@@ -58,6 +58,11 @@ private slots:
     void rowsAtOneKeyAreDrawnRaw_data();
     void rowsAtOneKeyAreDrawnRaw();
     void theOldBinsSurviveAViewChange();
+    void aLogKeyAxisIsDrawnFromTheSummary();
+    void aNegativeLogRangeIsThinned_data();
+    void aNegativeLogRangeIsThinned();
+    void rowsWithoutAKeyAreSkipped_data();
+    void rowsWithoutAKeyAreSkipped();
     void aSelectedRangeIsDrawnAtItsKeys_data();
     void aSelectedRangeIsDrawnAtItsKeys();
     void aRemovalBelowTheThresholdDropsTheOldBins();

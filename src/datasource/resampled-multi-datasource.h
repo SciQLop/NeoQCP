@@ -5,7 +5,12 @@
 #include "graph-resampler.h"
 #include <algorithm>
 #include <cmath>
+#include <limits>
+#include <ranges>
 #include <span>
+#include <tuple>
+#include <utility>
+#include <vector>
 
 class QCPResampledMultiDataSource final : public QCPMultiDataSource {
 public:
@@ -158,225 +163,348 @@ namespace qcp::algo {
 
 namespace detail {
 
-template <bool WithOrigin>
-inline std::shared_ptr<QCPResampledMultiDataSource> resampleL2MultiImpl(
-    const GraphResamplerCache& l1Cache,
-    const ViewportParams& vp,
-    qsizetype l1Begin, qsizetype l1End)
+constexpr int kNoBin = -1;
+
+// The bin of the keys of a view, asked for in rising order. A key in the same bin as the last one
+// costs two comparisons, not a logarithm.
+class RisingKeyBins
 {
-    const int l2Bins = l2BinCount(vp);
-    const auto& l1 = l1Cache.level1;
-    int N = l1.numColumns;
-    const qsizetype l1Stride = l1.stride();
+public:
+    RisingKeyBins(const KeyBinning& binning, const QCPRange& keyRange)
+        : mBinning(binning), mKeyRange(keyRange)
+    {}
 
-    MultiColumnBinResult l2;
-    l2.numColumns = N;
-
-    const KeyBinning binning(vp.keyRange, l2Bins, vp.keyScale);
-    const qsizetype l2Stride = static_cast<qsizetype>(l2Bins) * 2;
-
-    l2.values.resize(static_cast<std::size_t>(N) * static_cast<std::size_t>(l2Stride));
-    [[maybe_unused]] std::vector<qsizetype> minRow, maxRow;
-    if constexpr (WithOrigin)
+    //! kNoBin for a key out of the view, or NaN.
+    [[nodiscard]] int operator()(double key)
     {
-        minRow.assign(static_cast<std::size_t>(N) * l2Bins, -1);
-        maxRow.assign(static_cast<std::size_t>(N) * l2Bins, -1);
+        if (holds(key))
+            return mBin;
+        mLower = mUpper = std::numeric_limits<double>::quiet_NaN();
+        if (!mKeyRange.contains(key))
+            return kNoBin;
+        mBin = mBinning.index(key);
+        mLower = mBinning.lowerKey(mBin);
+        mUpper = mBinning.upperKey(mBin);
+        return mBin;
     }
 
-    constexpr double posInf = std::numeric_limits<double>::infinity();
-    constexpr double negInf = -std::numeric_limits<double>::infinity();
-    for (int c = 0; c < N; ++c)
+    //! Whether \a key is in the bin of the last key asked for.
+    [[nodiscard]] bool holds(double key) const { return key >= mLower && key < mUpper; }
+
+private:
+    const KeyBinning& mBinning;
+    QCPRange mKeyRange;
+    int mBin = kNoBin;
+    double mLower = std::numeric_limits<double>::quiet_NaN();
+    double mUpper = mLower;
+};
+
+// What the bins of a view hold. Two more hold a single row each: the one before the view and the
+// one after it, which the line needs when no row is near that edge.
+class ViewBins
+{
+public:
+    ViewBins(int columns, int viewBins)
+        : mColumns(columns)
+        , mViewBins(viewBins)
+        , mExtremes(static_cast<std::size_t>(columns) * static_cast<std::size_t>(viewBins + 2))
+        , mRatios(static_cast<std::size_t>(viewBins + 2), kNoRows)
+    {}
+
+    [[nodiscard]] int columnCount() const { return mColumns; }
+    [[nodiscard]] int before() const { return mViewBins; }
+    [[nodiscard]] int after() const { return mViewBins + 1; }
+
+    [[nodiscard]] Extremes& extremes(int column, int bin)
     {
-        double* col = l2.values.data() + c * l2Stride;
-        for (int b = 0; b < l2Bins; ++b)
-        {
-            col[b * 2 + 0] = posInf;   // min slot
-            col[b * 2 + 1] = negInf;   // max slot
-        }
+        return mExtremes[static_cast<std::size_t>(column) * static_cast<std::size_t>(mViewBins + 2)
+                         + static_cast<std::size_t>(bin)];
     }
 
-    // Bitset to track which bins received data — avoids scanning all bins during compaction
-    std::vector<bool> binHasData(l2Bins, false);
-    std::vector<float> binRatio(l2Bins, 0.f);
-    std::vector<bool> binNaNRows(l2Bins, false);
-    const bool withGaps = !l1.gapRatio.empty();
-
-    // Single pass over L1 points: compute bin index once, scatter into all columns
-    qsizetype l1Count = l1End - l1Begin;
-    for (qsizetype i = 0; i < l1Count; ++i)
+    //! Counts rows into \a bin, with the largest of their gap ratios.
+    void addRatio(int bin, float ratio)
     {
-        double k = l1.keys[l1Begin + i];
-        int bin = binning.indexWithReciprocal(k);
-        int slot = bin * 2;
-
-        bool anyValid = false;
-        const qsizetype row = l1Begin + i;
-        for (int c = 0; c < N; ++c)
-        {
-            double v = l1.values[c * l1Stride + row];
-            if (v != v) continue;  // NaN
-
-            double* colOut = l2.values.data() + c * l2Stride;
-            if (v < colOut[slot])     { colOut[slot] = v;     if constexpr (WithOrigin) minRow[c * l2Bins + bin] = row; }
-            if (v > colOut[slot + 1]) { colOut[slot + 1] = v; if constexpr (WithOrigin) maxRow[c * l2Bins + bin] = row; }
-            anyValid = true;
-        }
-        if (anyValid)
-            binHasData[bin] = true;
-        if (withGaps && std::isinf(l1.gapRatio[row]))
-            binNaNRows[bin] = true;
-        else if (withGaps)
-            binRatio[bin] = std::max(binRatio[bin], l1.gapRatio[row]);
+        float& largest = mRatios[static_cast<std::size_t>(bin)];
+        largest = std::max(largest, ratio);
     }
 
-    if constexpr (WithOrigin)
-        l2.origin.resize(static_cast<std::size_t>(N) * static_cast<std::size_t>(l2Stride));
-
-    // Compact: emit only populated bins, guided by the bitset
-    qsizetype outSize = 0;
-    constexpr double NaN = std::numeric_limits<double>::quiet_NaN();
-    // Allocate keys now — we know at most l2Stride entries
-    l2.keys.resize(l2Stride);
-    l2.gapRatio.resize(l2Stride);
-    DroppedBins dropped;
-    for (int b = 0; b < l2Bins; ++b)
+    [[nodiscard]] bool hasRows(int firstBin, int bins) const
     {
-        if (!binHasData[b])
-        {
-            dropped.drop(binRatio[b], binNaNRows[b]);
-            continue;
-        }
-        l2.gapRatio[outSize] = dropped.keep(binRatio[b]);
-        l2.gapRatio[outSize + 1] = 0.f;
+        const auto first = mRatios.begin() + firstBin;
+        return std::any_of(first, first + bins, [](float ratio) { return ratio != kNoRows; });
+    }
 
-        int srcSlot = b * 2;
-        l2.keys[outSize] = binning.centreKey(b);
-        l2.keys[outSize + 1] = binning.upperKey(b);
-        for (int c = 0; c < N; ++c)
-        {
-            double* colOut = l2.values.data() + c * l2Stride;
-            double mn = colOut[srcSlot];
-            double mx = colOut[srcSlot + 1];
-            // Convert remaining sentinels to NaN for columns with no data in this bin
-            colOut[outSize] = (mn == posInf) ? NaN : mn;
-            colOut[outSize + 1] = (mx == negInf) ? NaN : mx;
-            if constexpr (WithOrigin)
+    //! The bins with a value in some column, in the order of their keys, one (min, max) pair each.
+    //! \a keysOf gives the two keys of a bin.
+    template <typename KeysOf>
+    [[nodiscard]] MultiColumnBinResult kept(bool withOrigin, const KeysOf& keysOf)
+    {
+        MultiColumnBinResult out;
+        out.numColumns = mColumns;
+        const std::vector<int> bins = keepFilled(out.gapRatio);
+        out.keys.resize(2 * bins.size());
+        for (std::size_t pair = 0; pair < bins.size(); ++pair)
+            std::tie(out.keys[2 * pair], out.keys[2 * pair + 1]) = keysOf(bins[pair]);
+        out.values.resize(static_cast<std::size_t>(mColumns) * out.keys.size());
+        out.origin.resize(withOrigin ? out.values.size() : 0);
+        std::size_t at = 0;
+        for (int c = 0; c < mColumns; ++c)
+            for (const int bin : bins)
             {
-                const qsizetype mnRow = minRow[c * l2Bins + b], mxRow = maxRow[c * l2Bins + b];
-                qsizetype* orgOut = l2.origin.data() + c * l2Stride;
-                orgOut[outSize]     = mnRow < 0 ? -1 : l1.origin[c * l1Stride + mnRow];
-                orgOut[outSize + 1] = mxRow < 0 ? -1 : l1.origin[c * l1Stride + mxRow];
+                const Extremes& found = extremes(c, bin);
+                out.values[at] = found.min;
+                out.values[at + 1] = found.max;
+                if (withOrigin)
+                {
+                    out.origin[at] = found.minRow;
+                    out.origin[at + 1] = found.maxRow;
+                }
+                at += 2;
             }
-        }
-        outSize += 2;
+        return out;
     }
 
-    l2.keys.resize(static_cast<std::size_t>(outSize));
-    l2.gapRatio.resize(static_cast<std::size_t>(outSize));
-    // Compact column data: shift each column's data to final stride.
-    for (int c = 1; c < N; ++c)
-        for (qsizetype i = 0; i < outSize; ++i)
-        {
-            l2.values[c * outSize + i] = l2.values[c * l2Stride + i];
-            if constexpr (WithOrigin) l2.origin[c * outSize + i] = l2.origin[c * l2Stride + i];
-        }
-    l2.values.resize(static_cast<std::size_t>(N) * static_cast<std::size_t>(outSize));
-    if constexpr (WithOrigin)
-        l2.origin.resize(static_cast<std::size_t>(N) * static_cast<std::size_t>(outSize));
+private:
+    static constexpr float kNoRows = -1.f;
 
-    return std::make_shared<QCPResampledMultiDataSource>(orderColumnsByTrend(std::move(l2)));
-}
-
-// The gap ratio of each kept bin pair, given the bins dropped just before it (see DroppedBins).
-inline std::vector<float> keptGapRatios(const std::vector<float>& ratios,
-                                        const std::vector<qsizetype>& kept)
-{
-    std::vector<float> out(kept.size() * 2, 0.f);
-    DroppedBins dropped;
-    qsizetype next = 0;
-    for (qsizetype j = 0; j < static_cast<qsizetype>(kept.size()); ++j)
+    [[nodiscard]] bool hasValue(int bin)
     {
-        for (; next < kept[static_cast<std::size_t>(j)]; next += 2)
-            dropped.drop(ratios[static_cast<std::size_t>(next)],
-                         std::isinf(ratios[static_cast<std::size_t>(next)]));
-        out[static_cast<std::size_t>(j) * 2]
-            = dropped.keep(ratios[static_cast<std::size_t>(next)]);
-        next += 2;
-    }
-    return out;
-}
-
-// Keeps the bins some column has data in; keys, values, origin and gap ratios stay aligned.
-inline MultiColumnBinResult dropEmptyBins(const MultiColumnBinResult& in)
-{
-    const qsizetype s = in.stride();
-    const int N = in.numColumns;
-    auto populated = [&](qsizetype slot) {
-        for (int c = 0; c < N; ++c)
-            if (!std::isnan(in.values[c * s + slot])
-                || !std::isnan(in.values[c * s + slot + 1]))
+        for (int c = 0; c < mColumns; ++c)
+            if (!std::isnan(extremes(c, bin).min))
                 return true;
         return false;
-    };
-    std::vector<qsizetype> kept;
-    for (qsizetype slot = 0; slot < s; slot += 2)
-        if (populated(slot))
-            kept.push_back(slot);
-
-    MultiColumnBinResult out;
-    out.numColumns = N;
-    const qsizetype k = static_cast<qsizetype>(kept.size()) * 2;
-    out.keys.resize(static_cast<std::size_t>(k));
-    if (!in.gapRatio.empty())
-        out.gapRatio = keptGapRatios(in.gapRatio, kept);
-    out.values.resize(static_cast<std::size_t>(N) * static_cast<std::size_t>(k));
-    if (!in.origin.empty())
-        out.origin.resize(static_cast<std::size_t>(N) * static_cast<std::size_t>(k));
-    for (qsizetype j = 0; j < k; ++j)
-    {
-        const qsizetype from = kept[static_cast<std::size_t>(j / 2)] + j % 2;
-        out.keys[j] = in.keys[from];
-        for (int c = 0; c < N; ++c)
-        {
-            out.values[c * k + j] = in.values[c * s + from];
-            if (!in.origin.empty())
-                out.origin[c * k + j] = in.origin[c * s + from];
-        }
     }
-    return out;
+
+    // One column NaN while others have data stays NaN in the bin's values: adaptive sampling (the
+    // default) breaks that column's line on it when wider than a pixel; the unthinned line bridges
+    // the hole.
+    [[nodiscard]] std::vector<int> keepFilled(std::vector<float>& gapRatios)
+    {
+        std::vector<int> kept;
+        kept.reserve(mRatios.size());
+        gapRatios.reserve(2 * mRatios.size());
+        DroppedBins dropped;
+        const auto visit = [&](int bin) {
+            const float ratio = mRatios[static_cast<std::size_t>(bin)];
+            if (!hasValue(bin))
+            {
+                dropped.drop(ratio, ratio != kNoRows);
+                return;
+            }
+            kept.push_back(bin);
+            gapRatios.push_back(dropped.keep(ratio));
+            gapRatios.push_back(0.f);
+        };
+        visit(before());
+        for (int bin = 0; bin < mViewBins; ++bin)
+            visit(bin);
+        visit(after());
+        return kept;
+    }
+
+    int mColumns;
+    int mViewBins;
+    std::vector<Extremes> mExtremes; // column by column
+    std::vector<float> mRatios; // the largest gap ratio of the rows of each bin
+};
+
+//! The slots with a row in \a keyRange, and maybe slots without any key among them. A slot without
+//! a key counts as standing where the one before it ends, so that the search finds sorted keys.
+inline IndexRange slotsInView(const RowSummary& summary, const QCPRange& keyRange)
+{
+    const auto lastOf = [](const std::vector<double>& keys, qsizetype slot) {
+        while (slot >= 0 && std::isnan(keys[static_cast<std::size_t>(slot)]))
+            --slot;
+        return slot < 0 ? -std::numeric_limits<double>::infinity()
+                        : keys[static_cast<std::size_t>(slot)];
+    };
+    const auto all = std::views::iota(qsizetype{0}, summary.slotCount());
+    const auto first = std::ranges::partition_point(
+        all, [&](qsizetype slot) { return lastOf(summary.lastKeys, slot) < keyRange.lower; });
+    const auto last = std::ranges::partition_point(
+        all, [&](qsizetype slot) { return lastOf(summary.firstKeys, slot) <= keyRange.upper; });
+    return { static_cast<qsizetype>(first - all.begin()),
+             static_cast<qsizetype>(last - all.begin()) };
 }
 
-inline std::shared_ptr<QCPResampledMultiDataSource> binRawViewport(
-    const QCPMultiDataSource& raw, const ViewportParams& vp, bool withOrigin)
+//! The bin a slot goes to whole, the one that holds its middle; kNoBin when it is wider than a
+//! pixel, or partly on keys the axis cannot show.
+inline int binOfSlot(const KeyBinning& binning, RisingKeyBins& binOf, double firstKey,
+                     double lastKey)
 {
-    const auto rows = rawRowsInView(raw, vp.keyRange);
-    return std::make_shared<QCPResampledMultiDataSource>(orderColumnsByTrend(dropEmptyBins(
-        binMinMaxMultiParallel(raw, rows.begin, rows.end, vp.keyRange, l2BinCount(vp), withOrigin,
-                               vp.keyScale))));
+    if (const int bin = binOf(firstKey); binOf.holds(firstKey) && binOf.holds(lastKey))
+        return bin;
+    const double first = binning.position(firstKey);
+    const double last = binning.position(lastKey);
+    return last - first <= kLevel2PixelMultiplier * binning.width()
+        ? binning.indexAt(0.5 * (first + last))
+        : kNoBin;
+}
+
+inline void addSlot(ViewBins& bins, int bin, const RowSummary& summary, qsizetype slot)
+{
+    const auto at = static_cast<std::size_t>(slot);
+    bins.addRatio(bin, summary.gapRatios[at]);
+    for (int c = 0; c < static_cast<int>(summary.columns.size()); ++c)
+    {
+        const RowSummary::Column& column = summary.columns[static_cast<std::size_t>(c)];
+        const auto rowOf = [&](const std::vector<qsizetype>& rowNumbers) {
+            return summary.hasRowNumbers ? rowNumbers[at] - summary.firstRow : -1;
+        };
+        Extremes& extremes = bins.extremes(c, bin);
+        extremes.add(column.minima[at], rowOf(column.minRows));
+        extremes.add(column.maxima[at], rowOf(column.maxRows));
+    }
+}
+
+//! Adds the values of rows that all go to \a bin.
+template <typename Values>
+void addValues(ViewBins& bins, int bin, IndexRange rows, const Values& values)
+{
+    for (int c = 0; c < bins.columnCount(); ++c)
+    {
+        const auto column = values(c);
+        Extremes extremes = bins.extremes(c, bin);
+        for (qsizetype row = rows.begin; row < rows.end; ++row)
+            extremes.add(column[row], row);
+        bins.extremes(c, bin) = extremes;
+    }
+}
+
+//! Adds the rows of \a rows that are in the view, each with the gap ratio it has among all the rows
+//! of the source. Rows of one bin follow each other, and are added together.
+template <typename Keys, typename Values>
+void addRows(ViewBins& bins, const RowSummary& summary, IndexRange rows, const Keys& keys,
+             const Values& values, RisingKeyBins& binOf)
+{
+    StepRatioWalk walk(keys, summary.rowCount, rows.begin, summary.gapSpace);
+    for (qsizetype row = rows.begin; row < rows.end;)
+    {
+        const int bin = binOf(walk.key());
+        const qsizetype firstOfBin = row;
+        double ratio = 0.0;
+        do
+        {
+            ratio = std::max(ratio, walk.ratio());
+            walk.next();
+            ++row;
+        } while (row < rows.end && binOf.holds(walk.key()));
+        if (bin == kNoBin)
+            continue;
+        bins.addRatio(bin, storedRatio(ratio));
+        addValues(bins, bin, { firstOfBin, row }, values);
+    }
+}
+
+//! The last row before \a key; \a slot is the first one that reaches it. -1 when there is none.
+template <typename Keys>
+qsizetype lastRowBefore(const RowSummary& summary, const Keys& keys, qsizetype slot, double key)
+{
+    for (; slot >= 0; --slot)
+        if (summary.firstKeys[static_cast<std::size_t>(slot)] < key)
+        {
+            const IndexRange rows = summary.rowsOf(slot);
+            for (qsizetype row = rows.end - 1; row >= rows.begin; --row)
+                if (keys[row] < key)
+                    return row;
+        }
+    return -1;
+}
+
+//! The first row after \a key; \a slot is the last one that starts before it. -1 when there is none.
+template <typename Keys>
+qsizetype firstRowAfter(const RowSummary& summary, const Keys& keys, qsizetype slot, double key)
+{
+    for (; slot < summary.slotCount(); ++slot)
+        if (summary.lastKeys[static_cast<std::size_t>(slot)] > key)
+        {
+            const IndexRange rows = summary.rowsOf(slot);
+            for (qsizetype row = rows.begin; row < rows.end; ++row)
+                if (keys[row] > key)
+                    return row;
+        }
+    return -1;
+}
+
+//! The nearest row before the view and the nearest one after it, for an edge without a row within a
+//! pixel: the line comes from there. A log axis has such an edge at its low end, where the rows of
+//! an even sampling are many pixels apart. Returns the keys of the two rows, 0 for none.
+template <typename Keys, typename Values>
+std::pair<double, double> addRowsAround(ViewBins& bins, const RowSummary& summary,
+                                        const KeyBinning& binning, const QCPRange& keyRange,
+                                        IndexRange span, const Keys& keys, const Values& values)
+{
+    const int all = binning.binCount();
+    const int pixel = std::min(kLevel2PixelMultiplier, all);
+    const auto add = [&](int bin, qsizetype row) {
+        if (row < 0 || !std::isfinite(binning.position(keys[row])))
+            return 0.0;
+        const StepRatioWalk walk(keys, summary.rowCount, row, summary.gapSpace);
+        bins.addRatio(bin, storedRatio(walk.ratio()));
+        addValues(bins, bin, { row, row + 1 }, values);
+        return static_cast<double>(keys[row]);
+    };
+    std::pair<double, double> added { 0.0, 0.0 };
+    if (!bins.hasRows(0, all))
+        return added;
+    if (!bins.hasRows(0, pixel))
+        added.first = add(bins.before(), lastRowBefore(summary, keys, span.begin, keyRange.lower));
+    if (!bins.hasRows(all - pixel, pixel))
+        added.second = add(bins.after(), firstRowAfter(summary, keys, span.end - 1, keyRange.upper));
+    return added;
+}
+
+inline MultiColumnBinResult binView(const RowSummary& summary, const KeyBinning& binning,
+                                    const QCPRange& keyRange, const QCPMultiDataSource& raw)
+{
+    ViewBins bins(static_cast<int>(summary.columns.size()), binning.binCount());
+    std::pair<double, double> keysAround;
+    visitRows(raw, [&](const auto& keys, const auto& values) {
+        RisingKeyBins binOf(binning, keyRange);
+        const IndexRange span = slotsInView(summary, keyRange);
+        for (qsizetype slot = span.begin; slot < span.end; ++slot)
+        {
+            if (!summary.hasKeys(slot))
+                continue;
+            const auto at = static_cast<std::size_t>(slot);
+            const int bin = binOfSlot(binning, binOf, summary.firstKeys[at], summary.lastKeys[at]);
+            if (bin != kNoBin)
+                addSlot(bins, bin, summary, slot);
+            else
+                addRows(bins, summary, summary.rowsOf(slot), keys, values, binOf);
+        }
+        keysAround = addRowsAround(bins, summary, binning, keyRange, span, keys, values);
+    });
+    return bins.kept(summary.hasRowNumbers, [&](int bin) {
+        if (bin == bins.before())
+            return std::pair(keysAround.first, keysAround.first);
+        if (bin == bins.after())
+            return std::pair(keysAround.second, keysAround.second);
+        return std::pair(binning.centreKey(bin), binning.upperKey(bin));
+    });
 }
 
 } // namespace detail
 
-// Returns nullptr when the raw rows are few enough to draw directly, and an empty source (not
-// nullptr, which would make the graph draw raw rows) when nothing is in view.
-// simplify: when L1 is too coarse for the view, the raw rows in view are binned here on the GUI
-// thread, O(rows in plotWidthPx L1 bins). Upgrade path: build that L2 in the async pipeline.
+// The four bins per pixel a view is drawn from. nullptr when the raw rows are few enough to draw
+// directly, or the axis cannot show the view, and an empty source (not nullptr, which would make the
+// graph draw raw rows) when nothing is in view.
+//
+// A slot narrower than a pixel goes whole to one bin, a wider one is read row by row. There are at
+// most about as many wider slots as pixels, so a view reads few raw rows, whatever their spacing.
 inline std::shared_ptr<QCPResampledMultiDataSource> resampleL2Multi(
-    const GraphResamplerCache& l1Cache,
+    const RowSummary& summary,
     const ViewportParams& vp,
     const QCPMultiDataSource& raw)
 {
     PROFILE_HERE_N("resampleL2Multi");
-    const auto& l1 = l1Cache.level1;
-    if (vp.keyScale.isLog() || l1.keys.empty() || l1.numColumns == 0 || fewEnoughToDrawRaw(raw, vp))
+    if (summary.slotCount() == 0 || summary.columns.empty() || fewEnoughToDrawRaw(raw, vp))
         return nullptr;
-
-    const bool withOrigin = !l1.origin.empty();
-    const auto [l1Begin, l1End] = l1ViewportBounds(l1.keys, l1.stride(), vp.keyRange);
-    if (!l1ResolvesViewport(l1End - l1Begin, vp))
-        return detail::binRawViewport(raw, vp, withOrigin);
-    return withOrigin ? detail::resampleL2MultiImpl<true>(l1Cache, vp, l1Begin, l1End)
-                      : detail::resampleL2MultiImpl<false>(l1Cache, vp, l1Begin, l1End);
+    const KeyBinning binning(vp.keyRange, l2BinCount(vp), vp.keyScale);
+    if (!(binning.width() > 0))
+        return nullptr;
+    return std::make_shared<QCPResampledMultiDataSource>(
+        orderColumnsByTrend(detail::binView(summary, binning, vp.keyRange, raw)));
 }
 
 } // namespace qcp::algo

@@ -69,39 +69,86 @@ GapVector detectKeyGaps(const KC& keys, qsizetype begin, qsizetype end,
     return gapBefore;
 }
 
-// How many times wider the step into key i is than the narrower of its neighbouring steps in
-// [begin, end), counted in key units and in the space \a keyScale shows and keeping the smaller of
-// the two counts (see detectKeyGaps): the measure detectKeyGaps holds against its threshold. 0 when
-// there is nothing to compare it to.
-template <typename KeyAt>
-double keyStepRatio(KeyAt key, qsizetype begin, qsizetype end, qsizetype i,
-                    const QCPScale& keyScale = QCPScale())
+// How many times wider a step from key to key is than the narrower of the steps beside it: the
+// measure detectKeyGaps holds against its threshold. 0 for a step to or from a non-finite key, and
+// when there is nothing to compare it to: a step of zero is no reference, nor is a NaN one, which
+// stands for the step to a row that does not exist.
+inline double stepRatio(double before, double step, double after)
 {
-    if (i <= begin || i >= end) return 0;
-    const bool scaled = keyScale.isSymlog();
-    const auto shown = [&](qsizetype j) {
-        const double k = key(j);
-        return scaled ? keyScale.toScale(k) : k;
-    };
-    const auto ratio = [&](const auto& measure)
-    {
-        const double step = measure(i) - measure(i - 1);
-        double ref = std::numeric_limits<double>::max();
-        if (i - 1 > begin && measure(i - 1) - measure(i - 2) > 0)
-            ref = std::min(ref, measure(i - 1) - measure(i - 2));
-        if (i + 1 < end && measure(i + 1) - measure(i) > 0)
-            ref = std::min(ref, measure(i + 1) - measure(i));
-        return step > 0 && ref < std::numeric_limits<double>::max() ? step / ref : 0.0;
-    };
-    const auto keyUnits = [&](qsizetype j) { return static_cast<double>(key(j)); };
-    const double keyRatio = ratio(keyUnits);
-    // A linear or log axis shows the key units themselves, so asking it twice would repeat this
-    // exactly - once per source row, on the L1 build path.
-    return scaled ? std::min(keyRatio, ratio(shown)) : keyRatio;
+    constexpr double noReference = std::numeric_limits<double>::max();
+    double narrower = noReference;
+    if (before > 0)
+        narrower = std::min(narrower, before);
+    if (after > 0)
+        narrower = std::min(narrower, after);
+    return step > 0 && step <= noReference && narrower < noReference ? step / narrower : 0.0;
 }
 
+// Goes from row to row and gives the stepRatio of the step into each, looking at its neighbours in
+// the whole source. On a symlog axis it is the smaller of the ratios in key units and in the shown
+// space (see detectKeyGaps). Every key is read, and mapped to that space, once.
+template <typename Keys>
+class StepRatioWalk
+{
+public:
+    StepRatioWalk(const Keys& keys, qsizetype rows, qsizetype first, const QCPScale& gapSpace)
+            : mKeys(keys), mRows(rows), mNextRow(first - 2), mGapSpace(gapSpace),
+              mScaled(gapSpace.isSymlog())
+    {
+        for (int i = 0; i < 4; ++i)
+            next();
+    }
+
+    [[nodiscard]] double key() const { return mKey; }
+
+    [[nodiscard]] double ratio() const
+    {
+        return mScaled ? std::min(mInKeys.ratio(), mShown.ratio()) : mInKeys.ratio();
+    }
+
+    void next()
+    {
+        const double nextKey = mNextRow >= 0 && mNextRow < mRows
+            ? static_cast<double>(mKeys[mNextRow])
+            : std::numeric_limits<double>::quiet_NaN();
+        ++mNextRow;
+        mKey = mInKeys.last;
+        mInKeys.reach(nextKey);
+        if (mScaled)
+            mShown.reach(mGapSpace.toScale(nextKey));
+    }
+
+private:
+    // The step into the present row, and those beside it.
+    struct Steps
+    {
+        double last = std::numeric_limits<double>::quiet_NaN(); // the key after the present row
+        double before = last;
+        double step = last;
+        double after = last;
+
+        void reach(double key)
+        {
+            before = step;
+            step = after;
+            after = key - last;
+            last = key;
+        }
+        [[nodiscard]] double ratio() const { return stepRatio(before, step, after); }
+    };
+
+    const Keys& mKeys;
+    qsizetype mRows;
+    qsizetype mNextRow; // the first one not read yet
+    QCPScale mGapSpace;
+    bool mScaled;
+    double mKey = 0.0;
+    Steps mInKeys;
+    Steps mShown;
+};
+
 // Binned points say nothing about gaps through their keys: an empty bin is the binning, not a
-// hole in the data. Each carries the keyStepRatio of the raw rows it came from instead, +inf
+// hole in the data. Each carries the stepRatio of the raw rows it came from instead, +inf
 // where the rows were all NaN (a hole whatever the threshold).
 inline GapVector gapsFromStepRatios(const std::vector<float>& ratios, qsizetype begin, qsizetype end,
                                     double threshold)
@@ -346,20 +393,27 @@ struct KeyBucketGrid
 
 // The same buckets on a log key axis, where a bucket must hold an equal span of log10(key):
 // equal key widths would thin a decade into one pixel and keep a thousand at the low end.
-// \a width and \a anchor are in decades, the keys it returns are in key units.
+// \a width and \a anchor are in decades, the keys it returns are in key units. Negative keys rise
+// towards zero, so their place is the negated logarithm of their magnitude: \a sign is -1 there.
 struct LogKeyBucketGrid
 {
     double anchor;
     double width;
+    double sign = 1.0;
 
+    [[nodiscard]] static double placeOf(double k, double sign)
+    {
+        return sign * std::log10(sign * k);
+    }
     [[nodiscard]] double startFor(double k) const
     {
-        if (!(k > 0)) return k;
-        return std::pow(10.0, anchor + std::floor((std::log10(k) - anchor) / width) * width);
+        if (!(sign * k > 0)) return k;
+        const double place = anchor + std::floor((placeOf(k, sign) - anchor) / width) * width;
+        return sign * std::pow(10.0, sign * place);
     }
     [[nodiscard]] double epsilonFor(double start) const
     {
-        return start > 0 ? start * (std::pow(10.0, width) - 1.0) : width;
+        return sign * start > 0 ? start * (std::pow(10.0, sign * width) - 1.0) : width;
     }
 };
 
@@ -560,13 +614,14 @@ std::vector<QPointF> linesInDataImpl(const KC& keys, const VC& values, qsizetype
 
     const double firstKey = static_cast<double>(keys[begin]);
     const double lastKey = static_cast<double>(keys[end - 1]);
-    const bool decades = keyScale.isLog() && firstKey > 0 && lastKey > 0;
+    const double sign = lastKey < 0 ? -1.0 : 1.0; // of the keys, on a log axis
+    const bool decades = keyScale.isLog() && sign * firstKey > 0 && sign * lastKey > 0;
     // Log10 rather than QCPScale::toScale: a log axis must keep the exact decade arithmetic it
     // has always had (toScale computes log/ln(base), one ulp off, which moves log pictures).
     const double scaleSpan = keyScale.isSymlog()
         ? qAbs(keyScale.toScale(lastKey) - keyScale.toScale(firstKey))
         : qAbs(lastKey - firstKey);
-    const double keySpan = pixelsPerKey * (decades ? qAbs(std::log10(lastKey) - std::log10(firstKey))
+    const double keySpan = pixelsPerKey * (decades ? qAbs(std::log10(sign * lastKey) - std::log10(sign * firstKey))
                                                    : scaleSpan);
     // A NaN end key makes the span NaN: the envelope's reserve size would overflow, draw raw.
     if (pixelsPerKey <= 0 || !std::isfinite(keySpan) || static_cast<double>(dataCount) < 2 * keySpan + 2)
@@ -580,7 +635,8 @@ std::vector<QPointF> linesInDataImpl(const KC& keys, const VC& values, qsizetype
         if (decades)
             envelopeInto(keys, values, begin, end, reserveHint, gapThreshold, precomputedGaps,
                          keyScale, pts, idx,
-                         LogKeyBucketGrid { std::log10(firstKey), 1.0 / pixelsPerKey },
+                         LogKeyBucketGrid { LogKeyBucketGrid::placeOf(firstKey, sign),
+                                            1.0 / pixelsPerKey, sign },
                          DataPointMap {});
         else if (keyScale.isSymlog())
             envelopeInto(keys, values, begin, end, reserveHint, gapThreshold, precomputedGaps,

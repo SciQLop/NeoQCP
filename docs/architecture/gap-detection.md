@@ -165,9 +165,9 @@ NaN values in the data break the line too, when you could see the hole. While ev
 
 For large data, lines are drawn from the min/max bins built by [adaptive sampling](adaptive-sampling.md). The bin keys say nothing about gaps. A bin narrower than the sampling step can hold no sample, and empty bins are dropped. On perfectly uniform data that leaves key steps of 3 to 5 times the normal one. Run on the bin keys, the detector broke such lines into dots.
 
-So each bin carries the step ratio of the raw rows it came from: the same `dx / refDx` measure, from `keyStepRatio()`. The ratio follows the data from L1 to L2 (`gapRatio` in `BinResult` and `MultiColumnBinResult`). A dropped bin passes its ratio on to the next bin that is drawn. The line breaks before a bin whose ratio passes the threshold, whatever the bin layout.
+So each bin carries the step ratio of the raw rows it came from: the same `dx / refDx` measure, from `StepRatioWalk`. Each slot of the summary keeps the largest one of its rows (`gapRatios` in `RowSummary`), and each bin of the view the largest one of its slots and rows (`gapRatio` in `MultiColumnBinResult`). The neighbours of a row are looked up in the whole source, so the edge of a slot or of a bin changes nothing. A dropped bin passes its ratio on to the next bin that is drawn. The line breaks before a bin whose ratio passes the threshold, whatever the bin layout.
 
-A dropped bin that held only NaN rows is marked `+inf`. A run of them breaks the line when it is at least a pixel wide (`DroppedBins`, 4 L2 bins), the NaN rule of `linesInData()`. With the threshold at 0 that NaN rule still applies.
+A run of dropped bins with NaN rows in it breaks the line when it is at least a pixel wide (`DroppedBins`, 4 bins), the NaN rule of `linesInData()`: the next bin is then marked `+inf`. With the threshold at 0 that NaN rule still applies.
 
 ## Threshold
 
@@ -210,7 +210,8 @@ Source data with gap (threshold = 1.5):
 | File | Role |
 |---|---|
 | `src/datasource/resample.cpp` | Gap detection in `resample()` function |
-| `src/datasource/algorithms.h` | `detectKeyGaps()`, `keyStepRatio()`, `gapsFromStepRatios()`, `GapCache`, and their use in `linesInData()` |
-| `src/datasource/graph-resampler.h`, `resampled-multi-datasource.h` | The gap ratio of each bin, through L1 and L2; `DroppedBins` |
+| `src/datasource/algorithms.h` | `detectKeyGaps()`, `StepRatioWalk`, `gapsFromStepRatios()`, `GapCache`, and their use in `linesInData()` |
+| `src/datasource/row-summary.h` | The gap ratio of each slot |
+| `src/datasource/graph-resampler.h`, `resampled-multi-datasource.h` | The gap ratio of each bin of a view; `DroppedBins` |
 | `src/plottables/plottable-colormap2.h` | `setGapThreshold()` / `gapThreshold()` API |
 | `src/plottables/plottable-graph.h` | `setGapThreshold()` / `gapThreshold()` API for lines |

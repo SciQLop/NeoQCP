@@ -87,7 +87,7 @@ private:
 };
 
 // Keys spanning [-span, span] with value = key: a symlog key axis has a real linear band to thin,
-// and a bin's value spread says which space its L1 bins were built in.
+// and a bin's value spread says how far from it its rows were.
 class SymmetricLargeMultiSource : public QCPMultiDataSource
 {
 public:
@@ -130,14 +130,36 @@ private:
     double mSpan;
 };
 
-// Level 1 of one value column: the data bins the multi-column resampler builds.
-qcp::algo::MultiColumnBinResult binOneColumn(const std::vector<double>& keys,
-                                             const std::vector<double>& values, int begin, int end,
-                                             const QCPRange& range, int numBins)
+// What a view of \a src is drawn from: four bins per pixel, one (min, max) pair of rows each.
+std::shared_ptr<QCPResampledMultiDataSource> viewOf(const QCPMultiDataSource& src,
+                                                    const QCPRange& range, int pixels)
 {
-    const auto src = oneColumnSource(keys, values);
-    return qcp::algo::binMinMaxMulti(*src, begin, end, range, numBins);
+    ViewportParams vp;
+    vp.keyRange = range;
+    vp.plotWidthPx = pixels;
+    std::any cache;
+    qcp::algo::buildL1Cache(src, vp, cache);
+    return qcp::algo::resampleL2Multi(std::any_cast<const qcp::algo::RowSummary&>(cache), vp, src);
 }
+
+// The bins the rows of one pair can come from: slots up to a pixel wide, with their middle in the bin.
+constexpr double kMostBinsOfAPair = qcp::algo::kLevel2PixelMultiplier + 1;
+
+using Pairs = std::vector<std::pair<double, double>>;
+
+// The lowest and highest value of each bin of \a view, whatever their order in the line.
+Pairs extremesOf(const QCPMultiDataSource& view, int column)
+{
+    Pairs pairs;
+    for (qsizetype i = 0; i + 1 < view.size(); i += 2)
+        pairs.push_back(std::minmax({ view.valueAt(column, i), view.valueAt(column, i + 1) }));
+    return pairs;
+}
+
+// Ten rows, at 0 to 9. In a view of two pixels on [0, 9] the eight bins are 1.125 wide: rows 0 and 1
+// share the first one, rows 8 and 9 the last one, and each other row has its own.
+const std::vector<double> kTenKeys = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+const QCPRange kTenKeysRange(0, 9);
 } // namespace
 
 void TestPipeline::init()
@@ -763,8 +785,6 @@ void TestPipeline::keyBinningKeepsAFarKeyInItsEndBin()
     const qcp::algo::KeyBinning binning(QCPRange(0.0, 1.0), 100, QCPScale());
     QCOMPARE(binning.index(-1e30), 0);
     QCOMPARE(binning.index(1e30), 99);
-    QCOMPARE(binning.indexWithReciprocal(-1e30), 0);
-    QCOMPARE(binning.indexWithReciprocal(1e30), 99);
     const qcp::algo::KeyBinning scaled(QCPRange(-1.0, 1.0), 100, QCPScale::symlog(2));
     QCOMPARE(scaled.index(1e30), 99);
     QCOMPARE(scaled.index(-1e30), 0);
@@ -1317,7 +1337,7 @@ void TestPipeline::aTakenGraphResamplesAfterItsOldPlotDroppedTheJob()
 
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 3000);
     QVERIFY(graph->mL1Cache);
-    QCOMPARE(graph->mL1Cache->sourceSize, rows + (edited ? 1 : 0));
+    QCOMPARE(graph->mL1Cache->rowCount, rows + (edited ? 1 : 0));
 }
 
 void TestPipeline::aJobThatThrowsIsNotRestarted()
@@ -1630,26 +1650,11 @@ void TestPipeline::colormap2SetNullSourceAfterDataDoesNotStickBusy()
 
 void TestPipeline::graphResamplerBinMinMax()
 {
-    std::vector<double> keys = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
-    std::vector<double> vals = {5, 3, 8, 1, 7, 2, 9, 4, 6, 0};
-    QCPRange keyRange(0, 9);
-
-    const auto out = binOneColumn(keys, vals, 0, 10, keyRange, 3);
-
-    QCOMPARE(out.keys.size(), 6u);
-    QCOMPARE(out.values.size(), 6u);
-
-    // Bin 0: keys [0,3) → vals {5,3,8} → min=3, max=8
-    QCOMPARE(out.values[0], 3.0);
-    QCOMPARE(out.values[1], 8.0);
-
-    // Bin 1: keys [3,6) → vals {1,7,2} → min=1, max=7
-    QCOMPARE(out.values[2], 1.0);
-    QCOMPARE(out.values[3], 7.0);
-
-    // Bin 2: keys [6,9] → vals {9,4,6,0} → min=0, max=9
-    QCOMPARE(out.values[4], 0.0);
-    QCOMPARE(out.values[5], 9.0);
+    const auto src = oneColumnSource(kTenKeys, { 5, 3, 8, 1, 7, 2, 9, 4, 6, 0 });
+    const auto view = viewOf(*src, kTenKeysRange, 2);
+    QVERIFY(view);
+    QCOMPARE(extremesOf(*view, 0),
+             (Pairs { { 3, 5 }, { 8, 8 }, { 1, 1 }, { 7, 7 }, { 2, 2 }, { 9, 9 }, { 4, 4 }, { 0, 6 } }));
 }
 
 void TestPipeline::graphResamplerLevel1AndLevel2()
@@ -1661,32 +1666,24 @@ void TestPipeline::graphResamplerLevel1AndLevel2()
         keys[i] = i;
         vals[i] = std::sin(i * 0.01);
     }
+    // Zoom into [5000, 10000]: 12.5 rows per pixel, so a slot of 8 is narrower than one.
+    const QCPRange viewport(5000, 10000);
+    const auto l2 = viewOf(*oneColumnSource(keys, vals), viewport, 400);
+    QVERIFY(l2);
+    QVERIFY(l2->size() >= 2 * 400); // a pair per pixel
+    QVERIFY(l2->size() <= 2 * 400 * qcp::algo::kLevel2PixelMultiplier);
 
-    QCPRange fullRange(0, N - 1);
-    int l1Bins = std::max(N / 2, 1);
-    auto l1 = binOneColumn(keys, vals, 0, N, fullRange, l1Bins);
-
-    QCOMPARE(static_cast<int>(l1.keys.size()), l1Bins * 2);
-
-    // Level 2: zoom into [5000, 10000]
-    QCPRange viewport(5000, 10000);
-    int l2Bins = 400 * 4;
-    const std::vector<double> l1Values(l1.values.begin(), l1.values.begin() + l1.stride());
-    auto l2 = binOneColumn(l1.keys, l1Values, 0, static_cast<int>(l1.keys.size()), viewport, l2Bins);
-
-    QCOMPARE(static_cast<int>(l2.keys.size()), l2Bins * 2);
-
-    for (size_t i = 0; i < l2.keys.size(); ++i)
+    for (qsizetype i = 0; i < l2->size(); ++i)
     {
-        QVERIFY2(l2.keys[i] >= viewport.lower - 1 && l2.keys[i] <= viewport.upper + 1,
-            qPrintable(QString("L2 key[%1]=%2 outside viewport").arg(i).arg(l2.keys[i])));
+        QVERIFY2(l2->keyAt(i) >= viewport.lower - 1 && l2->keyAt(i) <= viewport.upper + 1,
+            qPrintable(QString("L2 key[%1]=%2 outside viewport").arg(i).arg(l2->keyAt(i))));
     }
 }
 
 void TestPipeline::graphResamplerL2BinsRawPointsInsideBurst()
 {
     // A sample every 10 s over 48 h plus a 20 s burst of 25 samples per ms: the burst holds
-    // 500k raw points but only ~6 L1 bins, which used to make the graph draw them all raw.
+    // 500k raw points, which a summary too coarse there made the graph draw all raw.
     std::vector<double> keys;
     for (double t = 0; t < 48 * 3600.0; t += 10.0)
         keys.push_back(t);
@@ -1704,11 +1701,11 @@ void TestPipeline::graphResamplerL2BinsRawPointsInsideBurst()
     vp.plotWidthPx = 1000;
     std::any cache;
     qcp::algo::buildL1Cache(*src, vp, cache);
-    const auto* l1 = std::any_cast<qcp::algo::GraphResamplerCache>(&cache);
+    const auto* l1 = std::any_cast<qcp::algo::RowSummary>(&cache);
     QVERIFY(l1 != nullptr);
     const auto l2 = qcp::algo::resampleL2Multi(*l1, vp, *src);
     QVERIFY(l2 != nullptr);
-    QVERIFY2(l2->size() > 1000, "L2 resolution must come from the raw points, not ~6 L1 bins");
+    QVERIFY2(l2->size() > 1000, "L2 must be as fine as the view");
     bool found = false;
     const auto range = l2->valueRange(0, found);
     QVERIFY(found);
@@ -1743,7 +1740,7 @@ void TestPipeline::multiGraphL2FollowsFallingData()
     {
         std::any cache;
         qcp::algo::buildL1Cache(src, ViewportParams{}, cache, withOrigin);
-        auto* c = std::any_cast<qcp::algo::GraphResamplerCache>(&cache);
+        auto* c = std::any_cast<qcp::algo::RowSummary>(&cache);
         QVERIFY(c != nullptr);
         ViewportParams vp;
         vp.plotWidthPx = 200;
@@ -1784,10 +1781,10 @@ void TestPipeline::graphResamplerCacheReuse()
     vp.plotWidthPx = 100;
 
     qcp::algo::buildL1Cache(*src, vp, cache);
-    const auto* l1 = std::any_cast<qcp::algo::GraphResamplerCache>(&cache);
+    const auto* l1 = std::any_cast<qcp::algo::RowSummary>(&cache);
     QVERIFY(l1 != nullptr);
-    QCOMPARE(l1->sourceSize, N);
-    const double* l1Keys = l1->level1.keys.data();
+    QCOMPARE(l1->rowCount, N);
+    const double* l1Keys = l1->firstKeys.data();
 
     // Level 2 from the cache, then a pan: another viewport, same cache.
     vp.keyRange = QCPRange(1000, 5000);
@@ -1797,39 +1794,35 @@ void TestPipeline::graphResamplerCacheReuse()
 
     // The same data again keeps the cache it has.
     qcp::algo::buildL1Cache(*src, vp, cache);
-    const auto* again = std::any_cast<qcp::algo::GraphResamplerCache>(&cache);
+    const auto* again = std::any_cast<qcp::algo::RowSummary>(&cache);
     QVERIFY(again != nullptr);
-    QCOMPARE(again->level1.keys.data(), l1Keys);
+    QCOMPARE(again->firstKeys.data(), l1Keys);
 }
 
 void TestPipeline::graphResamplerNaNSkipped()
 {
-    std::vector<double> keys = {0, 1, 2, 3, 4};
-    double nan = std::numeric_limits<double>::quiet_NaN();
-    std::vector<double> vals = {5, nan, 3, nan, 7};
-
-    const auto out = binOneColumn(keys, vals, 0, 5, QCPRange(0, 4), 1);
-
-    QCOMPARE(out.values[0], 3.0);
-    QCOMPARE(out.values[1], 7.0);
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const auto src = oneColumnSource(kTenKeys, { nan, 3, 8, nan, 7, 2, 9, 4, 6, nan });
+    const auto view = viewOf(*src, kTenKeysRange, 2);
+    QVERIFY(view);
+    // The bin of row 3 has no value at all.
+    QCOMPARE(extremesOf(*view, 0),
+             (Pairs { { 3, 3 }, { 8, 8 }, { 7, 7 }, { 2, 2 }, { 9, 9 }, { 4, 4 }, { 6, 6 } }));
 }
 
-void TestPipeline::graphResamplerEmptyBinsProduceNaN()
+void TestPipeline::graphResamplerEmptyBinsAreLeftOut()
 {
-    std::vector<double> keys = {0, 0.5, 1};
-    std::vector<double> vals = {10, 20, 30};
-
-    const auto out = binOneColumn(keys, vals, 0, 3, QCPRange(0, 9), 3);
-
-    // Bin 0: has data
-    QVERIFY(!std::isnan(out.values[0]));
-    QVERIFY(!std::isnan(out.values[1]));
-
-    // Bins 1 and 2: empty → NaN
-    QVERIFY(std::isnan(out.values[2]));
-    QVERIFY(std::isnan(out.values[3]));
-    QVERIFY(std::isnan(out.values[4]));
-    QVERIFY(std::isnan(out.values[5]));
+    // The same rows twice as wide a view: nothing past 9.
+    const auto src = oneColumnSource(kTenKeys, { 5, 3, 8, 1, 7, 2, 9, 4, 6, 0 });
+    const auto view = viewOf(*src, QCPRange(0, 18), 2); // bins 2.25 wide
+    QVERIFY(view);
+    QVERIFY(view->size() > 0);
+    QVERIFY(view->size() <= 2 * 5);
+    for (qsizetype i = 0; i < view->size(); ++i)
+    {
+        QVERIFY(view->keyAt(i) <= 5 * 2.25);
+        QVERIFY(!std::isnan(view->valueAt(0, i)));
+    }
 }
 
 void TestPipeline::multiGraphLineCacheRebuiltOnQueuedZoomWithBigData()
@@ -1919,110 +1912,73 @@ void TestPipeline::multiGraphLargeToSmallDataFallback()
 
 void TestPipeline::graphResamplerBinMinMaxKeyPositions()
 {
-    // Bug: comment says output is (binCenter, min), (binCenter+halfWidth, max)
-    // but code writes binCenter + halfWidth * 0.5 (quarter-width offset)
-    std::vector<double> keys = {0, 1, 2, 3};
-    std::vector<double> vals = {10, 20, 30, 40};
-
-    const auto out = binOneColumn(keys, vals, 0, 4, QCPRange(0, 4), 1);
-
-    // Single bin: binWidth=4, halfWidth=2, binCenter=2
-    // Expected: (binCenter, min) = (2, 10), (binCenter+halfWidth, max) = (4, 40)
-    QCOMPARE(out.keys[0], 2.0);
-    QCOMPARE(out.keys[1], 4.0);
+    // A pair stands at the centre and at the upper edge of its bin.
+    const auto view = viewOf(*oneColumnSource(kTenKeys, kTenKeys), kTenKeysRange, 2);
+    QVERIFY(view);
+    QCOMPARE(view->size(), qsizetype(16));
+    for (int bin = 0; bin < 8; ++bin)
+    {
+        QCOMPARE(view->keyAt(2 * bin), (bin + 0.5) * 1.125);
+        QCOMPARE(view->keyAt(2 * bin + 1), (bin + 1) * 1.125);
+    }
 }
 
-void TestPipeline::graphResamplerBinMinMaxZeroBins()
+void TestPipeline::graphResamplerZeroWidthView()
 {
-    // Bug: numBins=0 causes division by zero in binWidth = keyRange.size() / numBins
-    std::vector<double> keys = {1, 2, 3};
-    std::vector<double> vals = {4, 5, 6};
-
-    const auto result = binOneColumn(keys, vals, 0, 3, QCPRange(1, 3), 0);
-    QCOMPARE(result.keys.size(), 0u);
-    QCOMPARE(result.values.size(), 0u);
+    // A plot without a width divided by zero.
+    std::vector<double> keys(5000);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    const auto view = viewOf(*oneColumnSource(keys, keys), QCPRange(0, 4999), 0);
+    QVERIFY(view);
+    QVERIFY(view->size() > 0);
+    for (qsizetype i = 0; i < view->size(); ++i)
+        QVERIFY(std::isfinite(view->keyAt(i)));
 }
 
 void TestPipeline::graphResamplerNonFiniteKeysSkipped()
 {
-    // Bug: non-finite keys (NaN/Inf) produce UB in static_cast<int>((k - keyLo) / binWidth)
-    double nan = std::numeric_limits<double>::quiet_NaN();
-    double inf = std::numeric_limits<double>::infinity();
-    std::vector<double> keys = {0, nan, 2, inf, 4};
-    std::vector<double> vals = {10, 20, 30, 40, 50};
-
-    const auto out = binOneColumn(keys, vals, 0, 5, QCPRange(0, 4), 1);
-
-    // Only finite keys (0, 2, 4) should contribute → min=10, max=50
-    QCOMPARE(out.values[0], 10.0);
-    QCOMPARE(out.values[1], 50.0);
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    const auto src = oneColumnSource({ 0, 1, nan, 3, 4, 5, inf, 7, 8, 9 },
+                                     { 5, 3, 80, 1, 7, 2, 90, 4, 6, 0 });
+    const auto view = viewOf(*src, kTenKeysRange, 2);
+    QVERIFY(view);
+    QCOMPARE(extremesOf(*view, 0),
+             (Pairs { { 3, 5 }, { 1, 1 }, { 7, 7 }, { 2, 2 }, { 4, 4 }, { 0, 6 } }));
 }
 
 // --- Multi-column resampler tests ---
 
 void TestPipeline::multiGraphBinMinMaxMulti()
 {
-    // 3 columns, 6 data points, 3 bins
-    // Keys: 0,1,2,3,4,5  →  bin0=[0,1], bin1=[2,3], bin2=[4,5]
-    std::vector<double> keys = {0, 1, 2, 3, 4, 5};
-    std::vector<std::vector<double>> cols = {
-        {10, 20, 30, 40, 50, 60},  // col 0
-        {60, 50, 40, 30, 20, 10},  // col 1
-        {1, 1, 1, 1, 1, 1}         // col 2 (constant)
-    };
-
-    auto src = std::make_shared<QCPSoAMultiDataSource<
-        std::vector<double>, std::vector<double>>>(keys, cols);
-
-    QCPRange keyRange(0, 6);
-    auto result = qcp::algo::binMinMaxMulti(*src, 0, 6, keyRange, 3);
-
-    QCOMPARE(result.numColumns, 3);
-    QCOMPARE(static_cast<int>(result.keys.size()), 6); // 3 bins * 2
-
-    int s = result.stride();
-    QCOMPARE(s, 6);
-
-    // Col 0, bin 0: min=10, max=20
-    QCOMPARE(result.values[0 * s + 0], 10.0);
-    QCOMPARE(result.values[0 * s + 1], 20.0);
-    // Col 0, bin 1: min=30, max=40
-    QCOMPARE(result.values[0 * s + 2], 30.0);
-    QCOMPARE(result.values[0 * s + 3], 40.0);
-
-    // Col 1, bin 0: min=50, max=60
-    QCOMPARE(result.values[1 * s + 0], 50.0);
-    QCOMPARE(result.values[1 * s + 1], 60.0);
-    // Col 1, bin 2: min=10, max=20
-    QCOMPARE(result.values[1 * s + 4], 10.0);
-    QCOMPARE(result.values[1 * s + 5], 20.0);
-
-    // Col 2: all bins should be (1,1)
-    for (int b = 0; b < 3; ++b) {
-        QCOMPARE(result.values[2 * s + b * 2], 1.0);
-        QCOMPARE(result.values[2 * s + b * 2 + 1], 1.0);
-    }
+    const QCPSoAMultiDataSource<std::vector<double>, std::vector<double>> src(
+        kTenKeys, { { 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 },
+                    { 100, 90, 80, 70, 60, 50, 40, 30, 20, 10 },
+                    { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 } });
+    const auto view = viewOf(src, kTenKeysRange, 2);
+    QVERIFY(view);
+    QCOMPARE(view->columnCount(), 3);
+    QCOMPARE(view->size(), qsizetype(16));
+    QCOMPARE(extremesOf(*view, 0), (Pairs { { 10, 20 }, { 30, 30 }, { 40, 40 }, { 50, 50 },
+                                            { 60, 60 }, { 70, 70 }, { 80, 80 }, { 90, 100 } }));
+    QCOMPARE(extremesOf(*view, 1), (Pairs { { 90, 100 }, { 80, 80 }, { 70, 70 }, { 60, 60 },
+                                            { 50, 50 }, { 40, 40 }, { 30, 30 }, { 10, 20 } }));
+    QCOMPARE(extremesOf(*view, 2), Pairs(8, { 1, 1 }));
 }
 
 void TestPipeline::multiGraphBinMinMaxMultiNaN()
 {
-    std::vector<double> keys = {0, 1, 2, 3};
-    std::vector<std::vector<double>> cols = {
-        {10, std::numeric_limits<double>::quiet_NaN(), 30, 40},
-        {1, 2, 3, 4}
-    };
-    auto src = std::make_shared<QCPSoAMultiDataSource<
-        std::vector<double>, std::vector<double>>>(keys, cols);
-
-    auto result = qcp::algo::binMinMaxMulti(*src, 0, 4, QCPRange(0, 4), 2);
-    int s = result.stride();
-
-    // Col 0, bin 0: NaN at index 1 should be skipped → min=max=10
-    QCOMPARE(result.values[0 * s + 0], 10.0);
-    QCOMPARE(result.values[0 * s + 1], 10.0);
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const QCPSoAMultiDataSource<std::vector<double>, std::vector<double>> src(
+        kTenKeys, { { 10, nan, 30, 40, 50, 60, 70, 80, 90, 100 }, kTenKeys });
+    const auto view = viewOf(src, kTenKeysRange, 2);
+    QVERIFY(view);
+    // The NaN of row 1 is skipped in column 0 and touches no other column.
+    QCOMPARE(extremesOf(*view, 0).front(), std::pair(10.0, 10.0));
+    QCOMPARE(extremesOf(*view, 1).front(), std::pair(0.0, 1.0));
 }
 
-void TestPipeline::multiGraphBinMinMaxMultiParallelMatchesSingleThreaded()
+void TestPipeline::multiGraphParallelSummaryMatchesSingleThreaded()
 {
     const int N = 1'100'000;
     const int cols = 3;
@@ -2033,25 +1989,19 @@ void TestPipeline::multiGraphBinMinMaxMultiParallelMatchesSingleThreaded()
         for (int c = 0; c < cols; ++c)
             valueCols[c][i] = std::sin(i * 0.01 + c);
     }
-    auto src = std::make_shared<QCPSoAMultiDataSource<
-        std::vector<double>, std::vector<double>>>(keys, valueCols);
+    const QCPSoAMultiDataSource<std::vector<double>, std::vector<double>> src(keys, valueCols);
 
-    QCPRange range(0, N);
-    int numBins = 1000;
+    const auto parallel = qcp::algo::summarize(src, QCPScale(), false);
+    auto single = qcp::algo::unfilledSummary(src, QCPScale(), false);
+    qcp::algo::summarizeSlots(single, src, { 0, single.slotCount() });
 
-    auto single = qcp::algo::binMinMaxMulti(*src, 0, N, range, numBins);
-    auto parallel = qcp::algo::binMinMaxMultiParallel(*src, 0, N, range, numBins);
-
-    QCOMPARE(parallel.numColumns, single.numColumns);
-    QCOMPARE(parallel.keys.size(), single.keys.size());
-    QCOMPARE(parallel.values.size(), single.values.size());
-
-    for (size_t i = 0; i < single.values.size(); ++i)
+    QCOMPARE(parallel.firstKeys, single.firstKeys);
+    QCOMPARE(parallel.lastKeys, single.lastKeys);
+    QCOMPARE(parallel.gapRatios, single.gapRatios);
+    for (std::size_t c = 0; c < std::size_t(cols); ++c)
     {
-        if (std::isnan(single.values[i]))
-            QVERIFY(std::isnan(parallel.values[i]));
-        else
-            QCOMPARE(parallel.values[i], single.values[i]);
+        QCOMPARE(parallel.columns[c].minima, single.columns[c].minima);
+        QCOMPARE(parallel.columns[c].maxima, single.columns[c].maxima);
     }
 }
 
@@ -3207,10 +3157,10 @@ void TestPipeline::multiGraphL1AndL2()
 
     std::any cache;
     qcp::algo::buildL1Cache(*src, ViewportParams{}, cache);
-    auto* c = std::any_cast<qcp::algo::GraphResamplerCache>(&cache);
+    auto* c = std::any_cast<qcp::algo::RowSummary>(&cache);
     QVERIFY(c != nullptr);
-    QCOMPARE(c->columnCount, 2);
-    QVERIFY(c->level1.keys.size() > 0);
+    QCOMPARE(c->columns.size(), std::size_t(2));
+    QVERIFY(c->slotCount() > 0);
 
     ViewportParams vp;
     vp.keyRange = QCPRange(0, N - 1); // ~5000 visible points
@@ -3623,7 +3573,7 @@ void TestPipeline::multiGraphHiddenComponentsStillResampled()
     loop.exec();
 
     QVERIFY(mg->mL1Cache);
-    QCOMPARE(mg->mL1Cache->columnCount, 3);
+    QCOMPARE(mg->mL1Cache->columns.size(), std::size_t(3));
 
     // Draw with one hidden component — should not crash
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -3938,7 +3888,8 @@ std::vector<double> uniformValues()
     return values;
 }
 
-// From raw rows (< 1.3 samples per pixel) through L2 binned from raw rows, to L2 binned from L1.
+// From raw rows (< 1.3 samples per pixel) through slots wider than a pixel, read row by row, to
+// slots narrower than one.
 const std::vector<double> kSamplesPerPixel = {0.5, 1.0, 1.5, 2.0, 3.4, 5.0, 8.0, 12.0, 20.0, 40.0};
 
 // The zooms at which the graph breaks a line drawn from gap-free data.
@@ -4489,9 +4440,9 @@ void TestPipeline::l2OnSymlog()
     vp.keyScale = symlog;
     std::any cache;
     qcp::algo::buildL1Cache(*src, vp, cache);
-    const auto* l1 = std::any_cast<qcp::algo::GraphResamplerCache>(&cache);
+    const auto* l1 = std::any_cast<qcp::algo::RowSummary>(&cache);
     QVERIFY(l1 != nullptr);
-    QVERIFY(!l1->level1.keys.empty());
+    QVERIFY(l1->slotCount() > 0);
 
     const auto l2 = qcp::algo::resampleL2Multi(*l1, vp, *src);
     QVERIFY2(l2 != nullptr, "a symlog key axis is resampled to L2, not drawn raw");
@@ -4511,7 +4462,7 @@ void TestPipeline::l2OnSymlog()
         QVERIFY(std::isfinite(l2->valueAt(0, 2 * b + 1)));
     }
 
-    // The log case is unchanged: an L2 level is still refused there.
+    // A log axis cannot show a range that holds zero: the rows are drawn as they are.
     vp.keyScale = QCPScale::log();
     QVERIFY(qcp::algo::resampleL2Multi(*l1, vp, *src) == nullptr);
 }
@@ -4616,11 +4567,10 @@ void TestPipeline::graphBinsASymlogKeyAxisInScaleSpace()
         QVERIFY2(std::abs((symlog.toScale(upperEdge) - symlog.toScale(centre)) - 0.5 * binWidth)
                      <= 1e-9 * span,
                  qPrintable(QString("bin %1: its keys are not L2 scale-space steps").arg(b)));
-        // value == key, so a bin's pair spans its own L2 width only when L1 was built in the same
-        // space: linear L1 bins are 100 key units wide here, the band's L2 bins a thousandth of one.
-        QVERIFY2(std::abs(symlog.toScale(max) - symlog.toScale(min)) <= 1.5 * binWidth,
-                 qPrintable(QString("bin %1: its values span %2 scale units, over its width %3 (L1 "
-                                    "was built for another key scale)")
+        // value == key, so the spread of a bin's pair is that of its rows. The slots that go to it
+        // whole are up to a pixel wide and have their middle in it: a pixel and a bin in all.
+        QVERIFY2(std::abs(symlog.toScale(max) - symlog.toScale(min)) <= kMostBinsOfAPair * binWidth,
+                 qPrintable(QString("bin %1: its values span %2 scale units, over its width %3")
                                 .arg(b)
                                 .arg(symlog.toScale(max) - symlog.toScale(min))
                                 .arg(binWidth)));
@@ -4657,14 +4607,13 @@ void TestPipeline::aGraphRebinsWhenTheKeyScaleChanges()
             QVERIFY2(std::abs((scale.toScale(upper) - scale.toScale(centre)) - 0.5 * binWidth)
                          <= 1e-9 * span,
                      "the L2 keys are not even in the axis' current scale");
-            // value == key: a bin's pair spans its own width only if its L1 bins were built in
-            // this same space, so a stale-scale L1 fails here too.
+            // value == key, so the spread of a bin's pair is that of its rows.
             const double min = g->mL2Result->valueAt(0, 2 * b);
             const double max = g->mL2Result->valueAt(0, 2 * b + 1);
             if (std::isnan(min) || std::isnan(max))
                 continue;
-            QVERIFY2(std::abs(scale.toScale(max) - scale.toScale(min)) <= 1.5 * binWidth,
-                     "the L1 bins are of another scale");
+            QVERIFY2(std::abs(scale.toScale(max) - scale.toScale(min)) <= kMostBinsOfAPair * binWidth,
+                     "rows more than a pixel away in the current scale");
         }
     };
     keysAreEvenIn(QCPScale());
@@ -4868,8 +4817,8 @@ void TestPipeline::histogramsRebinOnASymlogScaleChange()
 
 void TestPipeline::aLogToLinearScaleChangeKeepsTheL1Bins()
 {
-    // Only a symlog axis bins in another space: a log axis and a linear one both bin in key units,
-    // so turning one into the other keeps the bins that were already built there.
+    // Only a symlog axis measures gaps in another space than key units: turning a log axis into a
+    // linear one keeps the summary.
     auto* g = mPlot->add<QCPGraph>().get();
     std::vector<double> keys(200'000);
     std::vector<double> values(keys.size());
@@ -4913,7 +4862,7 @@ void TestPipeline::aGraphFollowsANewKeyAxisScale()
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(g->mL1Cache);
-    QCOMPARE(g->mL1Cache->keyScale, QCPScale());
+    QCOMPARE(g->mL1Cache->gapSpace, QCPScale());
 
     const QCPScale symlog = QCPScale::symlog(2);
     mPlot->xAxis2->setScale(symlog);
@@ -4923,7 +4872,7 @@ void TestPipeline::aGraphFollowsANewKeyAxisScale()
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() > finishedBefore, 10000);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(g->mL1Cache);
-    QVERIFY2(g->mL1Cache->keyScale == symlog, "the L1 bins followed the new key axis' scale");
+    QVERIFY2(g->mL1Cache->gapSpace == symlog, "the summary measures gaps in the new key axis' scale");
 
     const ViewportParams vp = ViewportParams::fromAxes(mPlot->xAxis2, mPlot->yAxis);
     const int bins = qcp::algo::l2BinCount(vp);
@@ -4936,8 +4885,8 @@ void TestPipeline::aGraphFollowsANewKeyAxisScale()
         const double max = g->mL2Result->valueAt(0, 2 * b + 1);
         if (std::isnan(min) || std::isnan(max))
             continue;
-        QVERIFY2(std::abs(symlog.toScale(max) - symlog.toScale(min)) <= 1.5 * binWidth,
-                 "an L2 bin spans more than its own width: its L1 bins are of another scale");
+        QVERIFY2(std::abs(symlog.toScale(max) - symlog.toScale(min)) <= kMostBinsOfAPair * binWidth,
+                 "rows more than a pixel away in the new axis' scale");
     }
 }
 
@@ -4956,7 +4905,7 @@ void TestPipeline::aGraphRejectsAnOldScaleBinLandingLate()
     // The graph's own slot runs first (it is connected in the constructor), so this one sees what
     // the graph just installed.
     QObject::connect(&g->pipeline(), &QCPGraphPipeline::finished, g, [&](uint64_t) {
-        if (scaleChanged && g->mL1Cache && !g->mL1Cache->keyScale.isSymlog())
+        if (scaleChanged && g->mL1Cache && !g->mL1Cache->gapSpace.isSymlog())
             sawOldScale = true;
     });
     g->setDataSource(source); // starts an L1 build in the linear space
@@ -4965,7 +4914,7 @@ void TestPipeline::aGraphRejectsAnOldScaleBinLandingLate()
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 60000);
     QVERIFY2(!sawOldScale, "the linear bins of the superseded job were installed");
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QTRY_VERIFY_WITH_TIMEOUT(g->mL1Cache && g->mL1Cache->keyScale.isSymlog(), 60000);
+    QTRY_VERIFY_WITH_TIMEOUT(g->mL1Cache && g->mL1Cache->gapSpace.isSymlog(), 60000);
 }
 
 void TestPipeline::aGraphRestartsAnL1BuildWhenItsAxisMoves()
@@ -4986,7 +4935,7 @@ void TestPipeline::aGraphRestartsAnL1BuildWhenItsAxisMoves()
     g->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2)); // and moves before it lands
 
     QTRY_VERIFY_WITH_TIMEOUT(g->mL1Cache != nullptr, 60000);
-    QVERIFY2(g->mL1Cache->keyScale == symlog,
+    QVERIFY2(g->mL1Cache->gapSpace == symlog,
              "the bins of the job started on the old axis were installed");
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(g->mL2Result);

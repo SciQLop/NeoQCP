@@ -382,7 +382,7 @@ protected:
     double mGapThreshold = qcp::algo::kDefaultGapThreshold;
     // draw() is const: what it resolves for this frame is mutable state, not cached pixels.
     mutable QCPGraphPipeline mPipeline;
-    mutable std::shared_ptr<qcp::algo::GraphResamplerCache> mL1Cache;
+    mutable std::shared_ptr<qcp::algo::RowSummary> mL1Cache;
     mutable std::shared_ptr<QCPMultiDataSource> mL2Result;
     mutable bool mL2Dirty = false;
     bool mNeedsResampling = false;
@@ -397,10 +397,9 @@ protected:
     // Read by the L1 transform on the pipeline thread: build origin tables only for coloured
     // graphs.
     std::shared_ptr<std::atomic<bool>> mWantOrigin = std::make_shared<std::atomic<bool>>(false);
-    // The binning space the L1 transform closure was baked with (see qcp::algo::binningSpace): a
-    // new axis or a new space needs a new closure, and bins built for another space are meaningless
-    // rather than stale.
-    QCPScale mL1Scale;
+    // The space the L1 transform closure measures gaps in (see qcp::algo::gapSpaceOf). An axis with
+    // another one needs a new closure and a new summary.
+    QCPScale mL1GapSpace;
     mutable bool mL2HasOrigin = false;
     // The lines this object draws from changed: bump the revision, paint the layer again.
     void linesChanged();
@@ -429,7 +428,7 @@ protected:
     //! The source the graph owns: the growable one setData()/addData() built. Null after every
     //! other source setter (a view, a shared/unique source, a waterfall adapter).
     std::shared_ptr<QCPGrowableMultiDataSource> mOwnedSource;
-    std::shared_ptr<qcp::algo::GraphResamplerCache> mPendingL1;
+    std::shared_ptr<qcp::algo::RowSummary> mPendingL1;
     bool mPendingReady = false;
     uint64_t mPendingGeneration = 0;
     // Generation floor below which a pipeline result is from a source that's
@@ -542,6 +541,7 @@ protected:
     void onKeyScaleChanged();
     void restartL1Cache();
     void bakeL1Transform(const QCPMultiDataSource& src);
+    [[nodiscard]] bool measuresGapsLikeTheL1() const;
     void followAxes();
     QList<QMetaObject::Connection> mAxisLinks;
     bool pipelineBusy() const override { return mPipeline.isBusy(); }

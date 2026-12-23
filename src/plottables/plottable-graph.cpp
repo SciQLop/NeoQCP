@@ -28,7 +28,7 @@
 
 static void ensureL1Transform(QCPGraphPipeline& pipeline, qsizetype sourceSize,
                               int colCount, std::shared_ptr<std::atomic<bool>> wantOrigin,
-                              const QCPScale& keyScale);
+                              const QCPScale& gapSpace);
 static bool isAboveResampleThreshold(const QCPMultiDataSource& src);
 
 /*! \fn void QCPGraph::deferredDataSwapChanged(bool deferredDataSwap)
@@ -170,26 +170,29 @@ void QCPGraph::followAxes()
                               [this] { linesChanged(); });
     linesChanged(); // pixels computed for the old axes mean nothing on the new ones
     mL2Dirty = mL1Cache != nullptr; // nor do the bins resampled for the old key range
-    // An axis change inside the cartesian branch keeps the L1 only while the binning space is the
-    // same one: a new axis binning elsewhere needs its bins built there. A job already in flight
-    // matters as much as a cache -- it was made from a closure baked in the old space.
-    const QCPScale keyScale = qcp::algo::binningSpace(keyAxisRaw() ? keyAxisRaw()->scale()
-                                                                 : QCPScale());
-    if ((mL1Cache || mPipeline.hasTransform()) && !(keyScale == mL1Scale))
+    // An axis change inside the cartesian branch keeps the L1 only while gaps are measured in the
+    // same space. A job already in flight matters as much as a cache -- it was made from a closure
+    // baked in the old space.
+    if ((mL1Cache || mPipeline.hasTransform()) && !measuresGapsLikeTheL1())
         restartL1Cache();
 }
 
-// The L1 job is viewport independent: the key scale it bins in is captured here, so a new axis or
-// a new scale needs a new closure.
+// The L1 job is viewport independent: the space it measures gaps in is captured here, so an axis
+// with another one needs a new closure.
 void QCPGraph::bakeL1Transform(const QCPMultiDataSource& src)
 {
-    mL1Scale = qcp::algo::binningSpace(keyAxisRaw() ? keyAxisRaw()->scale() : QCPScale());
-    ensureL1Transform(mPipeline, src.size(), src.columnCount(), mWantOrigin, mL1Scale);
+    mL1GapSpace = qcp::algo::gapSpaceOf(keyAxisRaw() ? keyAxisRaw()->scale() : QCPScale());
+    ensureL1Transform(mPipeline, src.size(), src.columnCount(), mWantOrigin, mL1GapSpace);
 }
 
-// Bins are equal in one space: a linear bin 100 wide around zero holds the whole symlog band. A new
-// key space makes them meaningless, not stale, so they go and a job of the old space must never be
-// installed -- the accepted generation moves, as dataChanged() moves it.
+bool QCPGraph::measuresGapsLikeTheL1() const
+{
+    return qcp::algo::gapSpaceOf(keyAxisRaw() ? keyAxisRaw()->scale() : QCPScale()) == mL1GapSpace;
+}
+
+// The gap ratios of a summary hold in one space only. In another one they are wrong, not stale, so
+// the summary goes and a job of the old space must never be installed -- the accepted generation
+// moves, as dataChanged() moves it.
 void QCPGraph::restartL1Cache()
 {
     mL1Cache.reset();
@@ -324,21 +327,21 @@ void QCPGraph::setDataSource(std::unique_ptr<QCPMultiDataSource> source)
 
 static void ensureL1Transform(QCPGraphPipeline& pipeline, qsizetype sourceSize,
                               int colCount, std::shared_ptr<std::atomic<bool>> wantOrigin,
-                              const QCPScale& keyScale)
+                              const QCPScale& gapSpace)
 {
     const bool needsResampling = colCount > 0
         && static_cast<int64_t>(sourceSize) * colCount >= qcp::algo::kResampleThreshold;
     if (needsResampling)
     {
-        // The L1 job is viewport independent, so the axis' key scale reaches it through the
+        // The L1 job is viewport independent, so the space of the gaps reaches it through the
         // transform, not through the job's viewport (which is the default one). Re-baked on every
-        // call: the scale may have changed since the last one.
+        // call: the axis' scale may have changed since the last one.
         pipeline.setTransform(TransformKind::ViewportIndependent,
-            [wantOrigin, keyScale](const QCPMultiDataSource& src,
+            [wantOrigin, gapSpace](const QCPMultiDataSource& src,
                                    const ViewportParams& vp,
                                    std::any& cache) -> std::shared_ptr<QCPMultiDataSource> {
                 ViewportParams scaled = vp;
-                scaled.keyScale = qcp::algo::binningSpace(keyScale);
+                scaled.keyScale = gapSpace;
                 return qcp::algo::buildL1Cache(src, scaled, cache, wantOrigin->load());
             });
     }
@@ -889,13 +892,13 @@ void QCPGraph::onL1Ready(uint64_t generation)
         if (generation < mPendingGeneration)
             return; // result of a superseded pending source
         [[maybe_unused]] bool l2Dirty = false; // recomputed from mL1Cache by commitPendingData()
-        qcp::extractL1Cache<qcp::algo::GraphResamplerCache>(mPipeline.cache(), mPendingL1, l2Dirty);
+        qcp::extractL1Cache<qcp::algo::RowSummary>(mPipeline.cache(), mPendingL1, l2Dirty);
         markPendingReady();
         return;
     }
     if (generation < mAcceptedGeneration)
         return; // result of a source that was superseded before this job finished
-    qcp::extractL1Cache<qcp::algo::GraphResamplerCache>(mPipeline.cache(), mL1Cache, mL2Dirty);
+    qcp::extractL1Cache<qcp::algo::RowSummary>(mPipeline.cache(), mL1Cache, mL2Dirty);
     // Rows that all share one key span no range to bin. No later job will do better: the raw rows
     // are what there is to draw.
     if (!mL1Cache && generation == mPipeline.currentGeneration())
@@ -912,16 +915,14 @@ void QCPGraph::rebuildL2(const ViewportParams& vp) const
     mL2Result = qcp::algo::resampleL2Multi(*mL1Cache, vp, *mDataSource);
     if (mL2Result)
         mL2Result->setGapThreshold(mGapThreshold);
-    mL2HasOrigin = mL2Result && !mL1Cache->level1.origin.empty();
+    mL2HasOrigin = mL2Result && mL1Cache->hasRowNumbers;
 }
 
-// The key scale is what the L1 bins are equal in, but only symlog changes that space: bins built
-// for another one are not stale, they are meaningless (a linear bin 100 wide around zero holds the
-// whole symlog band), so those go and are built again. A log axis turning linear keeps its bins --
-// only the pixels moved, and the L2 spans, which do read the axis' scale, are rebuilt from them.
+// Only a symlog axis measures gaps in its own space. A log axis that turns linear keeps its
+// summary: the pixels moved, and the L2 bins, which follow the axis' scale, are made from it again.
 void QCPGraph::onKeyScaleChanged()
 {
-    if (qcp::algo::binningSpace(keyAxisRaw() ? keyAxisRaw()->scale() : QCPScale()) == mL1Scale)
+    if (measuresGapsLikeTheL1())
     {
         mL2Dirty = mL1Cache != nullptr;
         linesChanged();
@@ -2034,8 +2035,7 @@ void QCPGraph::draw(QCPDrawContext& context) const
         if (mPipeline.runSynchronously(ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw())))
         {
             bool level2Dirty = false;
-            qcp::extractL1Cache<qcp::algo::GraphResamplerCache>(mPipeline.cache(), mL1Cache,
-                                                                     level2Dirty);
+            qcp::extractL1Cache<qcp::algo::RowSummary>(mPipeline.cache(), mL1Cache, level2Dirty);
         }
     }
 
@@ -2090,7 +2090,7 @@ void QCPGraph::draw(QCPDrawContext& context) const
     if (logKeyAxis)
     {
         const QCPRange keyRange = keyAxisRaw()->range();
-        const double decades = std::log10(keyRange.upper / keyRange.lower);
+        const double decades = qAbs(std::log10(keyRange.upper / keyRange.lower));
         pixelsPerKey = decades > 0.0 ? axisPixels / decades : 0.0;
     }
     else if (keyScale.isSymlog())

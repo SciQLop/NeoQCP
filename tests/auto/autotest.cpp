@@ -49,6 +49,7 @@
 #include "test-meta-surface/test-meta-surface.h"
 #include "test-misuse/test-misuse.h"
 #include "test-multi-datasource/test-multi-datasource.h"
+#include "test-multi-datasource/test-row-summary.h"
 #include "test-multigraph/test-multigraph.h"
 #include "test-overlay/test-overlay.h"
 #include "test-ownership/test-ownership.h"
@@ -192,6 +193,7 @@ int main(int argc, char** argv)
     QCPTEST(TestTheme);
     QCPTEST(TestPaintBuffer);
     QCPTEST(TestMultiDataSource);
+    QCPTEST(TestRowSummary);
     QCPTEST(TestMultiGraph);
     QCPTEST(TestFillGeometry);
     QCPTEST(TestFillBetween);

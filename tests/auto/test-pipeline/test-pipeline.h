@@ -93,17 +93,17 @@ private slots:
     void orderPairsByTrendMovesOriginsWithValues();
     void graphResamplerCacheReuse();
     void graphResamplerNaNSkipped();
-    void graphResamplerEmptyBinsProduceNaN();
+    void graphResamplerEmptyBinsAreLeftOut();
     void multiGraphLineCacheRebuiltOnQueuedZoomWithBigData();
     void multiGraphLargeToSmallDataFallback();
     void graphResamplerBinMinMaxKeyPositions();
-    void graphResamplerBinMinMaxZeroBins();
+    void graphResamplerZeroWidthView();
     void graphResamplerNonFiniteKeysSkipped();
 
     // Multi-column resampler
     void multiGraphBinMinMaxMulti();
     void multiGraphBinMinMaxMultiNaN();
-    void multiGraphBinMinMaxMultiParallelMatchesSingleThreaded();
+    void multiGraphParallelSummaryMatchesSingleThreaded();
     void resampledMultiDataSourceInterface();
     void multiGraphL1AndL2();
 

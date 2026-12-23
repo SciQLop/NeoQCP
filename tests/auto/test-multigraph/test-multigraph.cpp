@@ -348,7 +348,7 @@ void TestMultiGraph::aPipelineSeesTheAppend()
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY2(mg->mL1Cache, "the pipeline did not resample the appended source");
-    QCOMPARE(mg->mL1Cache->sourceSize, n + 1'001);
+    QCOMPARE(mg->mL1Cache->rowCount, n + 1'001);
 
     // The appended range is drawn: a red segment that was not there before the append.
     mPlot->xAxis->setRange(n - 1'000, n + 2'000);
@@ -576,7 +576,7 @@ void TestMultiGraph::aSourceStagedInDataSpaceGetsAPipelineJobAfterReturningToCar
     QVERIFY(mg->commitPendingData());
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
     QVERIFY2(mg->mL1Cache, "the source staged in data space never got a pipeline job");
-    QCOMPARE(mg->mL1Cache->sourceSize, n + 1);
+    QCOMPARE(mg->mL1Cache->rowCount, n + 1);
 }
 
 void TestMultiGraph::addDataOnAFreshWaterfallIsAMisuse()
@@ -913,8 +913,8 @@ std::shared_ptr<std::vector<qsizetype>> TestMultiGraph::rowsReadByJobs(QCPGraph*
     connect(&graph->pipeline(), &QCPGraphPipeline::finished, graph, [graph, counts]
             {
                 // The graph takes only the result of the newest rows.
-                const auto* left = std::any_cast<qcp::algo::GraphResamplerCache>(&graph->pipeline().cache());
-                counts->push_back(left ? left->sourceSize : graph->mL1Cache->sourceSize);
+                const auto* left = std::any_cast<qcp::algo::RowSummary>(&graph->pipeline().cache());
+                counts->push_back(left ? left->rowCount : graph->mL1Cache->rowCount);
             });
     return counts;
 }
@@ -1284,7 +1284,7 @@ void TestMultiGraph::appendsWhileAStagedJobRunsKeepTheDisplayedSource()
     QCOMPARE(committed.count(), 1);
     QCOMPARE(mg->dataCount(), kResampledRows + 100);
     QCOMPARE(mg->componentValueAt(0, kResampledRows + 99), 99.0);
-    QCOMPARE(mg->mL1Cache->sourceSize, kResampledRows + 100);
+    QCOMPARE(mg->mL1Cache->rowCount, kResampledRows + 100);
 }
 
 void TestMultiGraph::theJobOfARetiredGraphReadsItsSnapshot()
@@ -1676,6 +1676,122 @@ void TestMultiGraph::theOldBinsSurviveAViewChange()
     QVERIFY(!mg->mL2Result);
 }
 
+void TestMultiGraph::aLogKeyAxisIsDrawnFromTheSummary()
+{
+    constexpr int rows = 1'000'000;
+    auto* mg = rampGraph(mPlot, rows);
+    mPlot->xAxis->setScale(QCPScale::log());
+    mPlot->xAxis->setRange(1, rows);
+    mPlot->yAxis->setRange(0, 10.0 * rows);
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(mg->drawnDataSource().size() > 0);
+    QVERIFY(mg->drawnDataSource().size() < 10 * mPlot->axisRect()->width());
+
+    const auto generation = mg->pipeline().currentGeneration();
+    for (const QCPScale& scale : { QCPScale::linear(), QCPScale::log() })
+    {
+        mPlot->xAxis->setScale(scale);
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        QCOMPARE(mg->pipeline().currentGeneration(), generation);
+        QVERIFY(mg->drawnDataSource().size() < 10 * mPlot->axisRect()->width());
+    }
+    mPlot->xAxis->setScale(QCPScale::symlog(10.0));
+    QVERIFY(mg->pipeline().currentGeneration() > generation);
+}
+
+void TestMultiGraph::aNegativeLogRangeIsThinned_data()
+{
+    QTest::addColumn<int>("rows");
+    QTest::newRow("raw rows") << qcp::algo::kResampleThreshold - 1;
+    QTest::newRow("a summary") << qcp::algo::kResampleThreshold;
+}
+
+void TestMultiGraph::aNegativeLogRangeIsThinned()
+{
+    QFETCH(int, rows);
+    std::vector<double> keys(static_cast<std::size_t>(rows)), values(keys.size());
+    for (std::size_t i = 0; i < keys.size(); ++i)
+    {
+        keys[i] = -100.0 + 99.0 * double(i) / double(rows - 1);
+        values[i] = std::sin(0.37 * double(i));
+    }
+    // One row far from the others in a crowded pixel, and one in a sparser one.
+    const std::size_t low = keys.size() / 7, high = 9 * keys.size() / 10;
+    values[low] = -5.0;
+    values[high] = 5.0;
+    const std::vector<double> spikes { keys[low], keys[high] };
+    auto* mg = mPlot->add<QCPGraph>().get();
+    mg->setData(std::move(keys), std::move(values));
+    mPlot->xAxis->setScale(QCPScale::log());
+    mPlot->xAxis->setRange(-100, -1);
+    mPlot->yAxis->setRange(-6, 6);
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+
+    const int width = mPlot->axisRect()->width();
+    const int points = mg->mCore.recordedPolylinePointCount();
+    QVERIFY(points > width);
+    QVERIFY2(points <= 4 * width, qPrintable(QString("%1 points, %2 pixels").arg(points).arg(width)));
+    std::vector<QPointF> found;
+    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+        if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
+            std::ranges::copy_if(*line->points, std::back_inserter(found),
+                                 [](const QPointF& point) { return qAbs(point.y()) == 5.0; });
+    QCOMPARE(found.size(), std::size_t(2));
+    for (std::size_t i = 0; i < 2; ++i)
+    {
+        QCOMPARE(found[i].y(), i == 0 ? -5.0 : 5.0);
+        QVERIFY(qAbs(mPlot->xAxis->coordToPixel(found[i].x())
+                     - mPlot->xAxis->coordToPixel(spikes[i])) <= 1.5);
+    }
+}
+
+void TestMultiGraph::rowsWithoutAKeyAreSkipped_data()
+{
+    constexpr int rows = 2 * kResampledRows;
+    QTest::addColumn<QList<int>>("without");
+    QTest::newRow("in the middle") << QList { rows / 3, rows / 2 + 8 };
+    QTest::newRow("at the front") << QList { 0, 1, 2 };
+    QTest::newRow("at the end") << QList { rows - 2, rows - 1 };
+    QTest::newRow("everywhere") << QList { 0, 1, 2, rows / 3, rows / 2 + 8, rows - 2, rows - 1 };
+}
+
+// A viewed source may hold rows without a key: they are left out, and the others are all drawn.
+void TestMultiGraph::rowsWithoutAKeyAreSkipped()
+{
+    QFETCH(QList<int>, without);
+    constexpr int rows = 2 * kResampledRows;
+    std::vector<double> keys(rows), values(rows);
+    for (int i = 0; i < rows; ++i)
+    {
+        keys[std::size_t(i)] = i;
+        values[std::size_t(i)] = 10.0 * i;
+    }
+    for (const int at : without)
+        keys[std::size_t(at)] = qQNaN();
+    auto* mg = mPlot->add<QCPGraph>().get();
+    mg->viewData(std::span<const double>(keys), std::vector { std::span<const double>(values) },
+                 qcp::unowned);
+    mPlot->xAxis->setRange(0, rows);
+    mPlot->yAxis->setRange(0, 10.0 * rows);
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+
+    QCOMPARE(mg->mCore.recordedPolylineNaNs(), 0);
+    double before = 0.0;
+    const double pixel = double(rows) / mPlot->axisRect()->width();
+    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+        if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
+            for (const QPointF& point : *line->points)
+            {
+                QVERIFY(qAbs(point.y() - 10.0 * point.x()) <= 20.0 * pixel);
+                QVERIFY2(point.x() - before <= 2.0 * pixel, qPrintable(QString::number(before)));
+                before = point.x();
+            }
+    QVERIFY2(before >= rows - 2.0 * pixel, qPrintable(QString::number(before)));
+}
+
 void TestMultiGraph::aSelectedRangeIsDrawnAtItsKeys_data()
 {
     QTest::addColumn<int>("rows");
@@ -1807,7 +1923,7 @@ void TestMultiGraph::appendsWhileRealJobsRunKeepEveryRow()
         while (mg->pipeline().isBusy() && !landing.hasExpired())
             QCoreApplication::processEvents(QEventLoop::AllEvents, 1);
         QVERIFY(!mg->pipeline().isBusy());
-        QCOMPARE(mg->mL1Cache->sourceSize, kResampledRows + 3);
+        QCOMPARE(mg->mL1Cache->rowCount, kResampledRows + 3);
     }
 
     QCOMPARE(mg->dataCount(), kResampledRows + 3);

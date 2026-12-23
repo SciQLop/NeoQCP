@@ -53,7 +53,7 @@ See {doc}`graphs`.
   Workaround: send bigger batches, less often. With 5 000 rows every 100 ms, every batch showed up to 1 000 000 rows. 10 000 000 rows need longer pauses.
 - **While its new rows are late, a big graph draws the old summary, which covers only the view it was made for.**
   After a pan or a zoom, the line is coarse or missing outside that view until the new summary is ready. It also loses its colours by value until then.
-- **Some big graphs have no summary to keep:** one on a log key axis, one zoomed in to a few thousand rows, and one that grows past 100 000 values during the stream.
+- **Some big graphs have no summary to keep:** one zoomed in to a few thousand rows, and one that grows past 100 000 values during the stream.
   If another plottable shares its layer, the line can still disappear while rows are appended in a fast stream.
   Workaround: give the graph a layer of its own in mode `QCPLayer::lmBuffered`.
 

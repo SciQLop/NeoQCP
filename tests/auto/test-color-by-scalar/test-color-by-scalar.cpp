@@ -253,62 +253,70 @@ std::shared_ptr<QCPMultiDataSource> holeySource(int n)
                                  std::vector<std::vector<double>>{std::move(a), std::move(b)});
 }
 
-void checkOrigin(const qcp::algo::MultiColumnBinResult& bins, const QCPMultiDataSource& src)
+// A summary of source whose slots name the rows their extremes came from.
+void checkRowNumbers(const qcp::algo::RowSummary& summary, const QCPMultiDataSource& src)
 {
-    const qsizetype s = bins.stride();
-    QCOMPARE(static_cast<qsizetype>(bins.origin.size()),
-             static_cast<qsizetype>(bins.values.size()));
-    for (int c = 0; c < bins.numColumns; ++c)
-        for (qsizetype r = 0; r < s; ++r)
+    QVERIFY(summary.hasRowNumbers);
+    QCOMPARE(static_cast<int>(summary.columns.size()), src.columnCount());
+    for (int c = 0; c < src.columnCount(); ++c)
+    {
+        const auto& column = summary.columns[std::size_t(c)];
+        const auto check = [&](const std::vector<double>& values, const std::vector<qsizetype>& rows)
         {
-            const double v = bins.values[c * s + r];
-            const qsizetype o = bins.origin[c * s + r];
-            if (std::isnan(v)) { QCOMPARE(o, -1); continue; }
-            QVERIFY(o >= 0);
-            QCOMPARE(src.valueAt(c, o), v);
-        }
+            QCOMPARE(rows.size(), values.size());
+            for (std::size_t slot = 0; slot < values.size(); ++slot)
+            {
+                if (std::isnan(values[slot])) { QCOMPARE(rows[slot], -1); continue; }
+                QVERIFY(rows[slot] >= 0);
+                QCOMPARE(src.valueAt(c, rows[slot]), values[slot]);
+            }
+        };
+        check(column.minima, column.minRows);
+        check(column.maxima, column.maxRows);
+    }
+}
+
+qcp::algo::RowSummary summaryOf(const QCPMultiDataSource& src, bool withRowNumbers)
+{
+    std::any cache;
+    qcp::algo::buildL1Cache(src, ViewportParams{}, cache, withRowNumbers);
+    return std::any_cast<qcp::algo::RowSummary>(cache);
 }
 
 } // namespace
 
 void TestColorByScalar::l1OriginPointsAtEachBinsExtremes()
 {
-    auto src = holeySource(50'000);
-    bool found = false;
-    const auto range = src->keyRange(found);
-    const auto bins = qcp::algo::binMinMaxMulti(*src, 0, src->size(), range, 1000, true);
-    checkOrigin(bins, *src);
+    const auto src = holeySource(50'000);
+    checkRowNumbers(summaryOf(*src, true), *src);
 }
 
 void TestColorByScalar::l1WithoutOriginBuildsNone()
 {
-    auto src = holeySource(50'000);
-    bool found = false;
-    const auto bins = qcp::algo::binMinMaxMulti(*src, 0, src->size(), src->keyRange(found), 1000);
-    QVERIFY(bins.origin.empty());
-    std::any cache;
-    qcp::algo::buildL1Cache(*src, ViewportParams{}, cache);
-    QVERIFY(std::any_cast<qcp::algo::GraphResamplerCache>(&cache)->level1.origin.empty());
+    const auto summary = summaryOf(*holeySource(50'000), false);
+    QVERIFY(!summary.hasRowNumbers);
+    for (const auto& column : summary.columns)
+        QVERIFY(column.minRows.empty() && column.maxRows.empty());
 }
 
 void TestColorByScalar::l1ParallelOriginEqualsSerial()
 {
-    auto src = holeySource(1'300'000);   // above the 1M parallel threshold
-    bool found = false;
-    const auto range = src->keyRange(found);
-    const auto serial = qcp::algo::binMinMaxMulti(*src, 0, src->size(), range, 20'000, true);
-    const auto parallel = qcp::algo::binMinMaxMultiParallel(*src, 0, src->size(), range, 20'000, true);
-    QCOMPARE(parallel.origin, serial.origin);
-    checkOrigin(parallel, *src);
+    const auto src = holeySource(1'300'000);   // above the 1M parallel threshold
+    const auto parallel = summaryOf(*src, true);
+    auto serial = qcp::algo::unfilledSummary(*src, QCPScale(), true);
+    qcp::algo::summarizeSlots(serial, *src, { 0, serial.slotCount() });
+    for (std::size_t c = 0; c < serial.columns.size(); ++c)
+    {
+        QCOMPARE(parallel.columns[c].minRows, serial.columns[c].minRows);
+        QCOMPARE(parallel.columns[c].maxRows, serial.columns[c].maxRows);
+    }
+    checkRowNumbers(parallel, *src);
 }
 
 void TestColorByScalar::l2OriginComposesThroughL1AndCompacts()
 {
     auto src = holeySource(200'000);
-    std::any cache;
-    qcp::algo::buildL1Cache(*src, ViewportParams{}, cache, true);
-    const auto* l1 = std::any_cast<qcp::algo::GraphResamplerCache>(&cache);
-    QVERIFY(l1 && !l1->level1.origin.empty());
+    const auto l1 = summaryOf(*src, true);
 
     mPlot->xAxis->setRange(0, 200'000);
     mPlot->yAxis->setRange(-2, 2);
@@ -316,11 +324,11 @@ void TestColorByScalar::l2OriginComposesThroughL1AndCompacts()
     ViewportParams vp;
     vp.keyRange = mPlot->xAxis->range();
     vp.valueRange = mPlot->yAxis->range();
-    vp.plotWidthPx = 100;   // 400 L2 bins, far fewer than the visible L1 rows
-    const auto l2 = qcp::algo::resampleL2Multi(*l1, vp, *src);
+    vp.plotWidthPx = 100;   // 400 L2 bins, far fewer than the visible slots
+    const auto l2 = qcp::algo::resampleL2Multi(l1, vp, *src);
     QVERIFY(l2);
-    // The hole leaves L1 bins whose values are NaN; L2 skips NaN rows, so the ~40 L2 bins
-    // covering only the hole receive no data and are compacted away (720 rows, not 800).
+    // The hole has no rows, so the ~40 L2 bins covering only the hole receive no data and are
+    // compacted away (720 rows, not 800).
     QVERIFY(l2->size() < 800);
 
     for (int c = 0; c < 2; ++c)
@@ -457,13 +465,13 @@ void TestColorByScalar::firstColoringRebuildsL1OnceWithOrigin()
     mPlot->xAxis->setRange(0, n);
     mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(mg->mL1Cache != nullptr, 5000);
-    QVERIFY(mg->mL1Cache->level1.origin.empty());     // uncoloured: no origin built
+    QVERIFY(!mg->mL1Cache->hasRowNumbers);     // uncoloured: no origin built
 
     const auto uncolouredL1 = mg->mL1Cache;
     mg->setColorValues(scalar);
     mPlot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(mg->mL1Cache != uncolouredL1, 5000);
-    QVERIFY(!mg->mL1Cache->level1.origin.empty());
+    QVERIFY(mg->mL1Cache->hasRowNumbers);
 
     const auto colouredL1 = mg->mL1Cache;
     mg->setGradient(QCPColorGradient(QCPColorGradient::gpHot));
@@ -1183,7 +1191,7 @@ void TestColorByScalar::coloredGraphDrawnFromL2KeepsIndicesConsistent()
     mPlot->xAxis->setRange(0, n);
     mPlot->yAxis->setRange(-1.5, 1.5);
     mPlot->replot();
-    QTRY_VERIFY_WITH_TIMEOUT(mg->mL1Cache && !mg->mL1Cache->level1.origin.empty(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(mg->mL1Cache && mg->mL1Cache->hasRowNumbers, 5000);
 
     // The flat column is drawn last, so this pixel is its own colour.
     auto colourAtKey = [&](const QImage& img, double key)

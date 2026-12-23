@@ -123,20 +123,16 @@ static void scenarioL1Resampling(int iters)
         std::span<const double>, std::span<const double>>>(
         std::span<const double>(data.keys), std::move(spans), qcp::unowned);
 
-    QCPRange fullRange(data.keys.front(), data.keys.back());
-    int numBins = qcp::algo::kLevel1TargetBins;
-
-    fprintf(stderr, "l1_resampling: %d pts × %d cols, %d bins, %d iters\n",
-            kDefaultPoints, kDefaultCols, numBins, iters);
+    fprintf(stderr, "l1_resampling: %d pts × %d cols, %d iters\n",
+            kDefaultPoints, kDefaultCols, iters);
     waitForProfiler();
 
     QElapsedTimer timer;
     timer.start();
     for (int i = 0; i < iters; ++i) {
-        auto result = qcp::algo::binMinMaxMultiParallel(
-            *src, 0, src->size(), fullRange, numBins);
+        const auto summary = qcp::algo::summarize(*src, QCPScale(), false);
         // Prevent optimizer from eliding
-        if (result.keys.empty()) abort();
+        if (summary.slotCount() == 0) abort();
     }
     double ms = timer.nsecsElapsed() / 1e6;
     fprintf(stderr, "  total: %.1f ms, per-iter: %.1f ms\n", ms, ms / iters);
@@ -158,8 +154,8 @@ static void scenarioL2Resampling(int iters)
     QCPRange fullRange(data.keys.front(), data.keys.back());
     std::any cache;
     auto l1result = qcp::algo::buildL1Cache(*src, ViewportParams{}, cache);
-    auto* l1Cache = std::any_cast<qcp::algo::GraphResamplerCache>(&cache);
-    if (!l1Cache || l1Cache->level1.keys.empty()) {
+    auto* l1Cache = std::any_cast<qcp::algo::RowSummary>(&cache);
+    if (!l1Cache || l1Cache->slotCount() == 0) {
         fprintf(stderr, "l2_resampling: L1 cache build failed\n");
         return;
     }
@@ -172,8 +168,8 @@ static void scenarioL2Resampling(int iters)
     vp.plotWidthPx = 1920;
     vp.valueScale = QCPScale::linear();
 
-    fprintf(stderr, "l2_resampling: L1=%d bins, viewport 50%%, %d px, %d iters\n",
-            qcp::algo::kLevel1TargetBins, vp.plotWidthPx, iters);
+    fprintf(stderr, "l2_resampling: L1=%lld slots, viewport 50%%, %d px, %d iters\n",
+            static_cast<long long>(l1Cache->slotCount()), vp.plotWidthPx, iters);
     waitForProfiler();
 
     QElapsedTimer timer;

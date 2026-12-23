@@ -48,7 +48,6 @@ private slots:
     void rowMajorExposesTypedRawColumns();
     void soaFloatExposesTypedRawColumn();
     void integerColumnHasNoRawColumn();
-    void rowMajorFloatBinsLikeSoaDouble();
 
     // Shape validation (degrade to empty, never UB/abort)
     void soaMismatchedColumnDegradesToEmpty();
@@ -87,7 +86,7 @@ private slots:
     void aRoomCopyOfAnotherSourceIsRefused();
     void growableBlockAppendsDoNotMoveTheRowsEachTime();
 
-    // L2 decides from raw points, not L1 bins (bursty data)
+    // L2 of bursty data
     void l2MultiBinsRawPointsInsideBurst();
     void l2MultiCountsBurstInLineCacheMargin();
     void l2MultiFewRawPointsReturnNull();

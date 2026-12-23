@@ -717,7 +717,7 @@ void TestDataSwap::aFeedOnAStagedSourceShowsEveryRow()
     QCOMPARE(graph->dataMainKey(0), 1000.0);
     QCOMPARE(graph->dataMainKey(rows - 1), 1000.0 + rows - 1);
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
-    QCOMPARE(graph->mL1Cache->sourceSize, rows); // the bins on screen hold them too
+    QCOMPARE(graph->mL1Cache->rowCount, rows); // the bins on screen hold them too
 }
 
 void TestDataSwap::noCommitNoReplot()

@@ -5,7 +5,7 @@
 
 namespace qcp {
 
-/// Extract an L1 resampler cache from a pipeline's std::any cache slot.
+/// Extract the summary of the rows (L1) from a pipeline's std::any cache slot.
 /// Moves the cache into \a dest, clears the pipeline slot, and sets \a l2Dirty.
 template<typename CacheType>
 void extractL1Cache(std::any& pipelineCache,
@@ -13,7 +13,7 @@ void extractL1Cache(std::any& pipelineCache,
                     bool& l2Dirty)
 {
     auto* c = std::any_cast<CacheType>(&pipelineCache);
-    if (c && c->sourceSize > 0)
+    if (c && c->rowCount > 0)
     {
         dest = std::make_shared<CacheType>(std::move(*c));
         pipelineCache = std::any{};

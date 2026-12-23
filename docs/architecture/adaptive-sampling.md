@@ -16,7 +16,7 @@ maxCount = 2 × keySpan + 2
 - If `dataCount < maxCount` → **every point** is kept.
 - If `dataCount >= maxCount` → the **min/max envelope** kicks in.
 
-On a logarithmic key axis the span is measured in decades, and `pixelsPerKey` counts pixels per decade.
+On a logarithmic key axis the span is measured in decades, and `pixelsPerKey` counts pixels per decade. This holds for negative keys too: their magnitude counts.
 `pixelsPerKey = 0` keeps every point: `setAdaptiveSampling(false)` does that, and so does a graph on a system that is not cartesian.
 
 Typical trigger: a 1000-pixel-wide plot showing 100K+ data points.
@@ -88,23 +88,41 @@ The points sit at fixed fractions of the bucket's key span, so the line keeps it
 
 ## Two-Level Resampling
 
-The per-pixel pass is linear in the number of points it reads. To keep that small for millions of points, `QCPGraph` feeds it pre-binned data once the source is large: from 100 000 rows × columns.
+The per-pixel pass is linear in the number of points it reads. To keep that small for millions of points, `QCPGraph` feeds it a summary once the source is large: from 100 000 rows × columns.
 
 ```mermaid
 flowchart LR
-    A["Raw source<br/>(N points)"] -->|"worker thread,<br/>once per data set"| B["Level 1<br/>min/max per bin,<br/>min(100 000, N/10) bins"]
+    A["Raw source<br/>(N points)"] -->|"worker thread,<br/>once per data set"| B["Level 1, the summary<br/>min/max per slot of<br/>8, 16, 32... rows"]
     B -->|"GUI thread,<br/>per view"| C["Level 2<br/>4 bins per pixel column"]
+    A -.->|"rows of slots<br/>wider than a pixel"| C
     A -.->|"few rows in view"| D["linesInData()"]
     C --> D
     D --> E["(key, value) polyline"]
 ```
 
-1. **Level 1** bins the full key range into equal-width bins and keeps each bin's minimum and maximum, ordered by trend. It runs on the plot's [async pipeline](async-pipeline.md), and the binning itself is split across a shared pool of `binWorker` threads. It is rebuilt only when the data changes. Until the first level 1 arrives, a large graph draws nothing and the layer keeps its previous content.
-2. **Level 2** is built in `draw()` when the view has changed. It covers the visible range with 4 bins per pixel column:
-   - If the raw rows in the line cache range (one view width on each side of the visible range) are at most 4 per pixel column, there is no level 2: the raw rows are drawn.
-   - Else, if level 1 has at least 2 bins per pixel in view, level 2 is binned from level 1.
-   - Else (zoomed in deep), level 2 is binned from the raw rows in view.
+1. **Level 1** is a summary of the rows (`RowSummary`). It cuts them into slots of equal numbers of consecutive rows, and keeps the first and last key, the minimum and maximum of each column, and the widest gap of each slot. It runs on the plot's [async pipeline](async-pipeline.md), and from 1 000 000 rows the work is split across a shared pool of `binWorker` threads. It is rebuilt only when the data changes. Until the first level 1 arrives, a large graph draws nothing and the layer keeps its previous content.
+2. **Level 2** is built in `draw()` when the view has changed. It covers the visible range with 4 bins per pixel column. If the raw rows in the line cache range (one view width on each side of the visible range) are at most 4 per pixel column, there is no level 2: the raw rows are drawn. Otherwise each slot in view gives its rows to the bins:
+   - A slot narrower than a pixel goes whole to one bin, the one that holds its middle.
+   - A wider slot is read row by row, from the raw data.
 3. The per-pixel pass above then runs on level 2, or on the raw rows.
+
+### Why slots of rows
+
+A slot knows nothing of the key axis. So one summary serves a linear, a logarithmic and a symlog axis, and keys spaced in any way: crowded keys get many slots, sparse ones few. The bins of level 2 are the ones that follow the axis: equal widths, equal parts of a decade, or equal symlog units.
+
+A slot holds 8 rows, or the smallest power of two that gives at most 100 000 slots: 16 rows for 1 000 000, 128 for 10 000 000.
+
+Few raw rows are read for a view, whatever the zoom. The slots do not overlap, so about as many of them as there are pixels can be wider than a pixel.
+
+Only the gap ratios depend on the axis, and only on a symlog one (see [Gap Detection](gap-detection.md)). Turning a linear axis into a logarithmic one keeps the summary. Turning symlog on or off, or changing its parameters, builds a new one.
+
+Rows are numbered from the first one the source ever had, and a slot starts at a multiple of the slot size. So rows that leave the front of a feed do not move the other slots.
+
+Some rows and edges need care:
+
+- **A key that is NaN or infinite:** the row is skipped, but keeps its number. A slot without any finite key gives the view nothing.
+- **A column with no value in a bin** gets NaN there when another column has one, so that its own line breaks.
+- **No row within a pixel of the view's edge:** the nearest row outside the view is added, so the line still comes from the edge. This is common at the low end of a logarithmic axis.
 
 During a pan, the graph does not record again: the recorded line covers one view width on each side of the visible range, and a pan only moves the transform it is replayed through. 150 ms after the last pure pan, level 2 and the lines are rebuilt; a pan further than one view width rebuilds them at once, and so does a zoom.
 
@@ -127,8 +145,9 @@ With several columns, `QCPGraph` calls `linesInData()` once per column over the 
 
 ## Limitations
 
-- **Level 2 runs on the GUI thread.** When level 1 is too coarse for the view, level 2 bins the raw rows in view during `draw()`, in O(rows in view). It is parallelised, but still blocks the GUI thread for very deep zooms into very dense data.
-- **Logarithmic key axes skip level 2.** The visible raw rows go straight to the per-pixel pass, on the GUI thread.
+- **Level 2 runs on the GUI thread.** For 10 000 000 rows it takes up to about 5 ms, on any axis.
+- **Level 2 places a row to within a pixel.** The rows of a slot narrower than a pixel share one bin.
+- **A log axis whose range is not all of one sign has no level 2.** The visible raw rows go straight to the per-pixel pass.
 - **Keys must be sorted.** Range lookups are binary searches, and level 1 assumes a sorted key column.
 
 ## Key Files
@@ -136,7 +155,9 @@ With several columns, `QCPGraph` calls `linesInData()` once per column over the 
 | File | Role |
 |---|---|
 | `src/datasource/algorithms.h` | `qcp::algo::linesInData()` — the per-pixel algorithm, in data space (`envelopeInto()`, `KeyBucketGrid`, `LogKeyBucketGrid`); gap detection |
-| `src/datasource/graph-resampler.h` | `buildL1Cache()`, `resampleL2()` and their multi-column versions — the two resampling levels |
+| `src/datasource/row-summary.h` | `RowSummary`, `summarizeSlots()` — the slots of level 1, and how a range of them is computed |
+| `src/datasource/graph-resampler.h` | `buildL1Cache()` — the level 1 job; `KeyBinning` — the bins of a view |
+| `src/datasource/resampled-multi-datasource.h` | `resampleL2Multi()` — level 2, and the source the graph draws it from |
 | `src/plottables/plottable-graph.h/.cpp` | QCPGraph — drives the levels and the line cache in `draw()` |
 | `src/datasource/multi-datasource.h` | QCPMultiDataSource — the graph's data source interface, `linesInData(column, ...)` |
 | `src/datasource/soa-multi-datasource.h` | QCPSoAMultiDataSource — keys plus one value array per column |

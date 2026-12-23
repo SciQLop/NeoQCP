@@ -636,32 +636,17 @@ void TestMultiDataSource::aSourceLargerThanIntMax()
     QCOMPARE(src.valueAt(0, qsizetype{ INT_MAX } + 5), double(qsizetype{ INT_MAX } + 5));
 }
 
-// Helper: build an L1 cache with uniform keys and per-column values
-static qcp::algo::GraphResamplerCache makeL1Cache(
-    const std::vector<double>& keys,
-    const std::vector<std::vector<double>>& columns)
-{
-    int N = static_cast<int>(columns.size());
-    int sz = static_cast<int>(keys.size());
-    qcp::algo::GraphResamplerCache cache;
-    cache.level1.numColumns = N;
-    cache.level1.keys = keys;
-    // L1 is column-major: each column has `sz` entries (stride = sz)
-    cache.level1.values.resize(N * sz);
-    for (int c = 0; c < N; ++c)
-        for (int i = 0; i < sz; ++i)
-            cache.level1.values[c * sz + i] = columns[c][i];
-    cache.sourceSize = sz;
-    cache.columnCount = N;
-    cache.cachedKeyRange = QCPRange(keys.front(), keys.back());
-    return cache;
-}
-
-// The raw source behind a hand-built L1 cache: same rows, so L1 and raw agree.
 static QCPSoAMultiDataSource<std::vector<double>, std::vector<double>> sourceOf(
     const std::vector<double>& keys, const std::vector<std::vector<double>>& columns)
 {
     return {keys, columns};
+}
+
+static qcp::algo::RowSummary l1Of(const QCPMultiDataSource& src)
+{
+    std::any cache;
+    qcp::algo::buildL1Cache(src, ViewportParams{}, cache);
+    return std::any_cast<qcp::algo::RowSummary>(cache);
 }
 
 void TestMultiDataSource::l2MultiBasicMinMax()
@@ -679,12 +664,12 @@ void TestMultiDataSource::l2MultiBasicMinMax()
         keys[i] = i * 0.01; // 0.00 .. 99.99
         vals[i] = keys[i] * 2.0;
     }
-    auto cache = makeL1Cache(keys, {vals});
+    const auto source = sourceOf(keys, {vals});
 
     ViewportParams vp;
     vp.keyRange = QCPRange(0, 100);
     vp.plotWidthPx = 10; // l2Bins = 40
-    auto result = qcp::algo::resampleL2Multi(cache, vp, sourceOf(keys, {vals}));
+    auto result = qcp::algo::resampleL2Multi(l1Of(source), vp, source);
     QVERIFY(result != nullptr);
     QCOMPARE(result->columnCount(), 1);
     QVERIFY(result->size() > 0);
@@ -714,12 +699,12 @@ void TestMultiDataSource::l2MultiNanSkipped()
         keys[i] = i * 0.01;
         vals[i] = (i % 10 == 0) ? NaN : 5.0; // every 10th is NaN, rest = 5
     }
-    auto cache = makeL1Cache(keys, {vals});
+    const auto source = sourceOf(keys, {vals});
 
     ViewportParams vp;
     vp.keyRange = QCPRange(0, 100);
     vp.plotWidthPx = 10;
-    auto result = qcp::algo::resampleL2Multi(cache, vp, sourceOf(keys, {vals}));
+    auto result = qcp::algo::resampleL2Multi(l1Of(source), vp, source);
     QVERIFY(result != nullptr);
 
     // All output values should be exactly 5.0 (min and max of non-NaN data)
@@ -743,12 +728,12 @@ void TestMultiDataSource::l2MultiMultiColumnConsistency()
         col0[i] = 1.0;    // constant 1
         col1[i] = 1000.0; // constant 1000
     }
-    auto cache = makeL1Cache(keys, {col0, col1});
+    const auto source = sourceOf(keys, {col0, col1});
 
     ViewportParams vp;
     vp.keyRange = QCPRange(0, 100);
     vp.plotWidthPx = 10;
-    auto result = qcp::algo::resampleL2Multi(cache, vp, sourceOf(keys, {col0, col1}));
+    auto result = qcp::algo::resampleL2Multi(l1Of(source), vp, source);
     QVERIFY(result != nullptr);
     QCOMPARE(result->columnCount(), 2);
 
@@ -767,23 +752,21 @@ void TestMultiDataSource::l2MultiSparseReturnNull()
     // (the caller uses raw data instead).
     std::vector<double> keys = {1.0, 2.0, 3.0};
     std::vector<double> vals = {10.0, 20.0, 30.0};
-    auto cache = makeL1Cache(keys, {vals});
+    const auto source = sourceOf(keys, {vals});
 
     ViewportParams vp;
     vp.keyRange = QCPRange(0, 4);
     vp.plotWidthPx = 100; // l2Bins = 400 >> 3 points
-    auto result = qcp::algo::resampleL2Multi(cache, vp, sourceOf(keys, {vals}));
+    auto result = qcp::algo::resampleL2Multi(l1Of(source), vp, source);
     QVERIFY(result == nullptr);
 }
 
 void TestMultiDataSource::l2MultiEmptyInput()
 {
-    qcp::algo::GraphResamplerCache cache;
-    cache.level1.numColumns = 0;
     ViewportParams vp;
     vp.keyRange = QCPRange(0, 100);
     vp.plotWidthPx = 100;
-    auto result = qcp::algo::resampleL2Multi(cache, vp, sourceOf({}, {}));
+    auto result = qcp::algo::resampleL2Multi(qcp::algo::RowSummary(), vp, sourceOf({}, {}));
     QVERIFY(result == nullptr);
 }
 
@@ -825,52 +808,6 @@ void TestMultiDataSource::integerColumnHasNoRawColumn()
         std::span<const double>(keys), values.data(), 2, 2, 2, qcp::unowned);
     QVERIFY(!src.rawColumn(0));
     QCOMPARE(src.valueAt(1, 1), 4.0);
-}
-
-void TestMultiDataSource::rowMajorFloatBinsLikeSoaDouble()
-{
-    // Above the 1M-row threshold so binMinMaxMultiParallel really splits the work.
-    const int n = 1'200'000, cols = 3;
-    std::vector<double> keys(n);
-    std::vector<float> rowMajor(static_cast<std::size_t>(n) * cols);
-    std::vector<std::vector<double>> soa(cols, std::vector<double>(n));
-    for (int i = 0; i < n; ++i)
-    {
-        keys[i] = i * 0.5;
-        for (int c = 0; c < cols; ++c)
-        {
-            float v = (i % 997 == c) ? std::numeric_limits<float>::quiet_NaN()
-                                     : static_cast<float>(std::sin(i * 0.001 + c) * 100.0);
-            rowMajor[static_cast<std::size_t>(i) * cols + c] = v;
-            soa[c][i] = v;
-        }
-    }
-    QCPRowMajorMultiDataSource<double, float> fast(
-        std::span<const double>(keys), rowMajor.data(), n, cols, cols, qcp::unowned);
-    std::vector<std::span<const double>> columns(soa.begin(), soa.end());
-    QCPSoAMultiDataSource<std::span<const double>, std::span<const double>> reference(
-        std::span<const double>(keys), std::move(columns), qcp::unowned);
-
-    const QCPRange range(0, keys.back());
-    for (bool parallel : {false, true})
-    {
-        auto bin = [&](const QCPMultiDataSource& src) {
-            return parallel ? qcp::algo::binMinMaxMultiParallel(src, 0, n, range, 5000, true)
-                            : qcp::algo::binMinMaxMulti(src, 0, n, range, 5000, true);
-        };
-        const auto got = bin(fast);
-        const auto want = bin(reference);
-        QCOMPARE(got.keys, want.keys);
-        QCOMPARE(got.origin, want.origin);
-        QCOMPARE(got.values.size(), want.values.size());
-        for (std::size_t i = 0; i < want.values.size(); ++i)
-        {
-            if (std::isnan(want.values[i]))
-                QVERIFY(std::isnan(got.values[i]));
-            else
-                QCOMPARE(got.values[i], want.values[i]);
-        }
-    }
 }
 
 void TestMultiDataSource::genericLinesInDataHonoursGapThreshold()
@@ -1386,7 +1323,7 @@ constexpr double kBurstStart = 10 * 3600.0;
 constexpr double kBurstSeconds = 20.0;
 
 // A sample every 10 s over 48 h, plus a 20 s burst of 25 samples per ms sharing each
-// timestamp: the L1 bins (48 h / ~52k bins = 3.3 s each) hide ~80k raw points apiece there.
+// timestamp: most of the rows are in 20 s of the 48 h.
 std::shared_ptr<BurstySource> burstySource()
 {
     std::vector<double> keys;
@@ -1401,13 +1338,6 @@ std::shared_ptr<BurstySource> burstySource()
     return std::make_shared<BurstySource>(std::move(keys), std::vector<std::vector<double>>{std::move(values)});
 }
 
-qcp::algo::GraphResamplerCache l1Of(const QCPMultiDataSource& src)
-{
-    std::any cache;
-    qcp::algo::buildL1Cache(src, ViewportParams{}, cache);
-    return std::any_cast<qcp::algo::GraphResamplerCache>(cache);
-}
-
 ViewportParams viewport(double lo, double hi)
 {
     ViewportParams vp;
@@ -1420,15 +1350,15 @@ ViewportParams viewport(double lo, double hi)
 
 void TestMultiDataSource::l2MultiBinsRawPointsInsideBurst()
 {
-    // 500k raw points in view but only ~6 L1 bins: judging sparsity from L1 made the
-    // graph draw every raw point on the GUI thread, each frame.
+    // 500k raw points in a 1/8640th of the key range: a summary too coarse there made the graph
+    // draw every raw point on the GUI thread, each frame.
     const auto src = burstySource();
     const auto l1 = l1Of(*src);
     const auto vp = viewport(kBurstStart, kBurstStart + kBurstSeconds);
 
     const auto l2 = qcp::algo::resampleL2Multi(l1, vp, *src);
     QVERIFY(l2 != nullptr);
-    QVERIFY2(l2->size() > 1000, "L2 resolution must come from the raw points, not ~6 L1 bins");
+    QVERIFY2(l2->size() > 1000, "L2 must be as fine as the view");
     QVERIFY(l2->size() <= 2 * 4000);
     bool found = false;
     const auto range = l2->valueRange(0, found);
@@ -1450,8 +1380,8 @@ void TestMultiDataSource::l2MultiCountsBurstInLineCacheMargin()
 
 void TestMultiDataSource::l2MultiFewRawPointsReturnNull()
 {
-    // 2 h of baseline: ~2200 L1 bins in view (more than l2Bins entries), yet only ~2200 raw
-    // points in the line-cache range, so the raw data is cheaper and exact.
+    // 2 h of baseline: only ~2200 raw points in the line-cache range, fewer than the bins, so the
+    // raw data is cheaper and exact.
     const auto src = burstySource();
     const auto l1 = l1Of(*src);
     const auto vp = viewport(30 * 3600.0, 32 * 3600.0);

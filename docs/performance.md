@@ -126,8 +126,8 @@ the GUI thread.
 
 <a href="api/classQCPGraph.html">QCPGraph</a> never draws more than a few points per pixel column. It works in two levels.
 
-1. **Level 1, once per data set, on a worker thread.** From 100 000 points, the whole key range is cut into equal bins (up to 100 000), and each bin keeps its minimum and maximum.
-2. **Level 2, per view, on the GUI thread.** The visible part is binned again, into 4 bins per pixel column. It reads level 1 when level 1 is fine enough, and the raw points otherwise. When only a few raw points are visible, they are drawn directly.
+1. **Level 1, once per data set, on a worker thread.** From 100 000 points, the rows are cut into slots of equal numbers of rows (up to 100 000 slots), and each slot keeps its minimum and maximum.
+2. **Level 2, per view, on the GUI thread.** The visible part is binned again, into 4 bins per pixel column. It reads level 1, and the raw points only where a slot is wider than a pixel. When only a few raw points are visible, they are drawn directly.
 
 Finally the points of each pixel column are reduced to the first, minimum, maximum and last value, the way upstream QCustomPlot does it. Peaks and single-sample spikes stay visible:
 
@@ -143,7 +143,7 @@ Finally the points of each pixel column are reduced to the first, minimum, maxim
 - `setData()` moves the vectors into the graph. Keys are `double`, values are `float`: each column keeps its own type, and nothing is converted until the pixel step.
 - Keys must be sorted. Lookups are binary searches.
 - `setAdaptiveSampling(false)` turns the per-pixel reduction off. Only do it for small data.
-- On a logarithmic key axis, level 2 is skipped and the visible raw points are reduced directly.
+- It works the same on linear, logarithmic and symlog key axes, and changing a linear axis to a logarithmic one costs no new level 1.
 - With many value columns that share one key column, the graph does the same in one pass over the keys:
 
 ```{literalinclude} snippets/performance.cpp
