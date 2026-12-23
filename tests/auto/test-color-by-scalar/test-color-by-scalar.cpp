@@ -15,6 +15,8 @@
 #include "plottables/plottable-linestyle.h"
 #include "qcustomplot.h"
 #include "scatterstyle.h"
+#include <QScopeGuard>
+#include <QSemaphore>
 #include <any>
 #include <cmath>
 #include <numeric>
@@ -1331,6 +1333,60 @@ void TestColorByScalar::newColoursNeedNoJobWhenTheRowNumbersAreThere()
     QVERIFY(highColours != lowColours);
     QCOMPARE(firstDrawn, 10.0);
     QCOMPARE(lastDrawn, double(n));
+}
+
+// A late summary with row numbers comes from a swap, and an export makes its own without them, as
+// there are no colours then. The next export must not use that one for the new colours.
+void TestColorByScalar::anExportHasTheColoursSetWhileTheSummaryIsLate()
+{
+    constexpr int n = 120'000;
+    constexpr int block = 300'000;
+    const auto ramp = [](int first, int count)
+    {
+        std::vector<double> keys(count);
+        std::iota(keys.begin(), keys.end(), double(first));
+        return keys;
+    };
+    auto* mg = mPlot->add<QCPGraph>().get();
+    mg->setDeferredDataSwap(true);
+    mg->setData(ramp(0, n), ramp(0, n));
+    mg->setColorValues(ramp(0, n));
+    mPlot->xAxis->setRange(0, n + block);
+    mPlot->yAxis->setRange(0, n + block);
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 5000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(mg->hasRenderedRange());
+    mPlot->setDataSwapDebounceMs(100'000);
+    mg->setData(ramp(0, n), ramp(0, n));
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 5000);
+
+    const int threads = QCustomPlot::maxPipelineThreads();
+    const auto restoreThreads = qScopeGuard([threads] { QCustomPlot::setMaxPipelineThreads(threads); });
+    QCustomPlot::setMaxPipelineThreads(1);
+    const auto gate = std::make_shared<QSemaphore>();
+    mPlot->pipelineScheduler()->submit(QCPPipelineScheduler::Heavy, [gate] { gate->acquire(); });
+    const auto openGate = qScopeGuard([gate] { gate->release(); });
+    const std::vector<double> late = ramp(n, block);
+    const QVector<double> lateRows(late.begin(), late.end());
+    mg->addData(lateRows, lateRows, true);
+    QVERIFY(mg->commitPendingData());
+    QVERIFY(!mg->hasColorValues());
+    QVERIFY(mg->mL1Cache && mg->mL1Cache->hasRowNumbers && mg->mL1Cache->rowCount == n);
+
+    const auto drawnColours = [&]
+    {
+        std::set<QRgb> colours;
+        const QImage image = mPlot->toPixmap(400, 300).toImage();
+        for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+            if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command); line && line->colours)
+                colours.insert(line->colours->begin(), line->colours->end());
+        return colours;
+    };
+    QCOMPARE(drawnColours().size(), std::size_t(0));
+    mg->setColorValues(ramp(0, n + block));
+    QVERIFY(mg->pipeline().isBusy());
+    mg->colorScale()->setDataRange(QCPRange(0, n + block));
+    QVERIFY2(drawnColours().size() > 1, "the export has no colours");
 }
 
 // An uncoloured line stops asking the pipeline for the colour origin at its next data.

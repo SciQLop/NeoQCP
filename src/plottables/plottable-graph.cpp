@@ -1506,9 +1506,11 @@ QVector<qsizetype> QCPGraph::lineIndices(LineStyle style, const QVector<qsizetyp
 // L1/L2, and a summary that follows a stream keeps its row numbers.
 void QCPGraph::requestOrigin()
 {
-    if (mWantOrigin->exchange(true) || (mL1Cache && mL1Cache->hasRowNumbers))
+    if (mWantOrigin->exchange(true))
         return;
-    mExportSummary.reset();
+    mExportSummary.reset(); // it was made without the row numbers
+    if (mL1Cache && mL1Cache->hasRowNumbers)
+        return;
     if (mPipeline.hasTransform())
         mPipeline.onDataChanged();
 }

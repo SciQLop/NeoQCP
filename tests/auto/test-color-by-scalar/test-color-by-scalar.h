@@ -77,6 +77,7 @@ private slots:
     void aTakenColouredLineJoinsItsNewPlotsScale();
     void newDataKeepsAnUncolouredLinesChosenScale();
     void newColoursNeedNoJobWhenTheRowNumbersAreThere();
+    void anExportHasTheColoursSetWhileTheSummaryIsLate();
     void newDataAfterUncolouringStopsTheOriginRequest();
     void aCurveGivenDataOfAnotherSizeDropsItsColours();
     void aCurveEditedThroughItsContainerHidesTheBar();
