@@ -1461,6 +1461,37 @@ void TestPipeline::aJobReadsTheRowsItStartsWith()
     QCOMPARE(keysRead, expected);
 }
 
+// The source of a waterfall stays the user's, who may edit it while a job of the graph runs.
+void TestPipeline::aWaterfallsJobReadsTheRowsItWasMadeFor()
+{
+    const int previous = QCustomPlot::maxPipelineThreads();
+    const auto restore = qScopeGuard([previous] { QCustomPlot::setMaxPipelineThreads(previous); });
+    QCustomPlot::setMaxPipelineThreads(1);
+    const auto gate = std::make_shared<QSemaphore>();
+    const auto open = qScopeGuard([gate] { gate->release(2); });
+    mPlot->pipelineScheduler()->submit(QCPPipelineScheduler::Heavy, [gate] { gate->acquire(); });
+
+    constexpr int rows = 300'000;
+    std::vector<double> keys(rows);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    const auto source = std::make_shared<QCPGrowableMultiDataSource>(std::move(keys), oneColumn(std::vector<double>(rows, 1.0)));
+    auto* graph = mPlot->add<QCPWaterfallGraph>().get();
+    graph->setDataSource(source); // its job waits behind the gate
+    const double value[] = { 1.0 };
+    QVERIFY(source->removeAfter(rows / 2 - 1));
+    QVERIFY(source->append(1e6, value));
+    gate->release();
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
+    QVERIFY(graph->mL1Cache);
+    QCOMPARE(graph->mL1Cache->rowCount, rows);
+    QCOMPARE(graph->mL1Cache->lastKeys.back(), rows - 1.0);
+
+    graph->invalidateNormalization(); // the rows have changed
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
+    QCOMPARE(graph->mL1Cache->rowCount, rows / 2 + 1);
+    QCOMPARE(graph->mL1Cache->lastKeys.back(), 1e6);
+}
+
 void TestPipeline::pendingDataRunsBeforeAPendingViewport()
 {
     struct Run

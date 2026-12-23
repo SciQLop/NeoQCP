@@ -32,6 +32,8 @@ private slots:
     void parameterChangesApplyWithoutDraw();
     void concurrentParameterAndDataChangesAreSafe();
     void clearingSourceEmptiesTheGraph();
+    void anEditOfTheSourceShowsWhenAnnounced();
+    void anAppendToTheSourceMovesNoRows();
 
 private:
     QCustomPlot* mPlot = nullptr;

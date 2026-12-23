@@ -6,14 +6,15 @@
 // Immutable snapshot: built whole, never mutated. Async resample jobs hold a
 // shared_ptr to one generation while the graph swaps in the next — like the
 // SoA sources, the adapter co-owns its inner source so an in-flight job can
-// never observe a parameter change, a source swap, or a freed source.
+// never observe a parameter change, a source swap, or a freed source. The graph
+// gives it a snapshot of a source that is edited in place, so nor an edit.
 class QCPWaterfallDataAdapter : public QCPMultiDataSource {
 public:
-    QCPWaterfallDataAdapter(std::shared_ptr<QCPMultiDataSource> source,
+    QCPWaterfallDataAdapter(std::shared_ptr<const QCPMultiDataSource> source,
                             QVector<double> offsets, QVector<double> normFactors,
                             double gain);
 
-    [[nodiscard]] QCPMultiDataSource* source() const { return mSource.get(); }
+    [[nodiscard]] const QCPMultiDataSource* source() const { return mSource.get(); }
 
     [[nodiscard]] int columnCount() const override;
     [[nodiscard]] qsizetype size() const override;
@@ -43,7 +44,7 @@ private:
     [[nodiscard]] TransformedWindow transformedWindow(int column, qsizetype begin,
                                                       qsizetype end) const;
 
-    const std::shared_ptr<QCPMultiDataSource> mSource;
+    const std::shared_ptr<const QCPMultiDataSource> mSource;
     const QVector<double> mOffsets;
     const QVector<double> mNormFactors;
     const double mGain;

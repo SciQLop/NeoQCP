@@ -78,6 +78,7 @@ private slots:
     void aNewSchedulerAtADeadOnesAddressGetsTheDroppedJob();
     void aJobReadsTheRowsItStartsWith_data();
     void aJobReadsTheRowsItStartsWith();
+    void aWaterfallsJobReadsTheRowsItWasMadeFor();
     void pendingDataRunsBeforeAPendingViewport();
     void aDeferredRequestSettlesWhenTheTransformIsGone();
     void aJobReadsAUsersSourceItself();

@@ -381,3 +381,35 @@ void TestWaterfall::clearingSourceEmptiesTheGraph()
     QVERIFY(!found);
     QCOMPARE(keyRange, QCPRange());
 }
+
+void TestWaterfall::anEditOfTheSourceShowsWhenAnnounced()
+{
+    const auto source = std::make_shared<QCPGrowableMultiDataSource>();
+    auto* wf = mPlot->add<QCPWaterfallGraph>().get();
+    wf->setDataSource(source);
+    QVERIFY(source->append(0.0, std::vector { 1.0, 2.0 }));
+    QVERIFY(source->append(1.0, std::vector { 3.0, 4.0 }));
+    bool found = true;
+    QCOMPARE(wf->getValueRange(found, QCP::sdBoth, QCPRange(0, 1)), QCPRange());
+    QVERIFY(!found);
+    QCOMPARE(wf->dataCount(), 0);
+
+    wf->invalidateNormalization();
+    QCOMPARE(wf->dataCount(), 2);
+    QVERIFY(wf->getValueRange(found, QCP::sdBoth, QCPRange(0, 1)).size() > 0);
+    QVERIFY(found);
+}
+
+void TestWaterfall::anAppendToTheSourceMovesNoRows()
+{
+    const auto source = std::make_shared<QCPGrowableMultiDataSource>();
+    const double values[] = { 1.0 };
+    for (int key = 0; key < 100; ++key)
+        QVERIFY(source->append(key, values));
+    QVERIFY(source->room() > 0);
+    auto* wf = mPlot->add<QCPWaterfallGraph>().get();
+    wf->setDataSource(source);
+    const double* const rows = source->rawKeyData();
+    QVERIFY(source->append(100, values));
+    QCOMPARE(source->rawKeyData(), rows);
+}

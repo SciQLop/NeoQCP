@@ -4,7 +4,7 @@
 // --- QCPWaterfallDataAdapter ---
 
 QCPWaterfallDataAdapter::QCPWaterfallDataAdapter(
-    std::shared_ptr<QCPMultiDataSource> source,
+    std::shared_ptr<const QCPMultiDataSource> source,
     QVector<double> offsets, QVector<double> normFactors, double gain)
     : mSource(std::move(source))
     , mOffsets(std::move(offsets))
@@ -243,7 +243,7 @@ void QCPWaterfallGraph::rebuildAdapter()
         offsets[c] = effectiveOffset(c);
 
     mAdapter = std::make_shared<QCPWaterfallDataAdapter>(
-        mOriginalSource, std::move(offsets), mCachedNormFactors, mGain);
+        qcp::detail::sourceForJob(mOriginalSource), std::move(offsets), mCachedNormFactors, mGain);
     QCPGraph::setDataSource(mAdapter);
 }
 
@@ -263,13 +263,14 @@ QCPRange QCPWaterfallGraph::getValueRange(bool& foundRange,
                                            const QCPRange& inKeyRange) const
 {
     foundRange = false;
-    if (!mOriginalSource || mOriginalSource->columnCount() == 0)
+    const QCPMultiDataSource* const rows = mAdapter ? mAdapter->source() : nullptr;
+    if (!rows || rows->columnCount() == 0)
         return QCPRange();
 
     if (inKeyRange != QCPRange()) {
         QCPRange merged;
         bool first = true;
-        for (int c = 0; c < mOriginalSource->columnCount(); ++c) {
+        for (int c = 0; c < rows->columnCount(); ++c) {
             bool f = false;
             QCPRange r = mAdapter->valueRange(c, f, inSignDomain, inKeyRange);
             if (f) {
@@ -281,7 +282,7 @@ QCPRange QCPWaterfallGraph::getValueRange(bool& foundRange,
         return merged;
     }
 
-    int cols = mOriginalSource->columnCount();
+    int cols = rows->columnCount();
     double lo = effectiveOffset(0), hi = lo;
     for (int c = 1; c < cols; ++c) {
         double o = effectiveOffset(c);
@@ -296,7 +297,7 @@ QCPRange QCPWaterfallGraph::getValueRange(bool& foundRange,
         double maxAmp = 0.0;
         for (int c = 0; c < cols; ++c) {
             bool f = false;
-            QCPRange r = mOriginalSource->valueRange(c, f, QCP::sdBoth);
+            QCPRange r = rows->valueRange(c, f, QCP::sdBoth);
             if (f) maxAmp = qMax(maxAmp, qMax(qAbs(r.lower), qAbs(r.upper)));
         }
         margin = maxAmp * mGain;
