@@ -6295,12 +6295,35 @@ void TestPipeline::aBandInAnExportFollowsTheNewBins()
         std::vector<double> keys(100'000);
         for (std::size_t i = 0; i < keys.size(); ++i)
             keys[i] = 0.01 * double(i);
-        (*line)->setData(std::move(keys), std::vector<double>(100'000, line == &shown.first ? 0.0 : 1.0));
+        std::vector<double> values(keys.size());
+        const double base = line == &shown.first ? 0 : 10;
+        std::ranges::transform(keys, values.begin(), [&](double key) { return base + std::sin(1000 * key); });
+        (*line)->setAdaptiveSampling(false);
+        (*line)->setData(std::move(keys), std::move(values));
     }
     shown.band = shown.addBand();
     QVERIFY(!shown.plot->toPixmap(500, 300).isNull());
-    const auto points = shown.band->outline().size();
-    QVERIFY2(points > 1000 && points < 20'000, qPrintable(QString::number(points))); // all rows: 200 000
+
+    // Not thinned again for the pixels, a line draws the bins one by one. The band is thinned: it has
+    // values of theirs from the same pixel, and nothing else.
+    std::vector<QPointF> ofTheLines;
+    for (const QCPGraph* line : { shown.first, shown.second })
+    {
+        const auto* bins = recordedLine(line->mCore.recordedList());
+        QVERIFY(bins && bins->points->size() > 500 && bins->points->size() < 10'000); // all rows: 100 000
+        ofTheLines.insert(ofTheLines.end(), bins->points->begin(), bins->points->end());
+    }
+    const auto band = shown.band->outline();
+    QVERIFY(band.size() > 1000);
+    const double pixel = 1000.0 / shown.plot->axisRect()->width();
+    const auto isABin = [&](const QPointF& point)
+    {
+        return std::ranges::any_of(ofTheLines, [&](const QPointF& bin)
+                                   { return std::abs(bin.x() - point.x()) < pixel && std::abs(bin.y() - point.y()) < 1e-9; });
+    };
+    const auto elsewhere = std::ranges::count_if(band, [&](const QPointF& point)
+                                                 { return point.x() <= 1000 && !isABin(point); });
+    QCOMPARE(elsewhere, 0);
 }
 
 void TestPipeline::anExportDrawsTheShownRowsNotTheStagedOnes()

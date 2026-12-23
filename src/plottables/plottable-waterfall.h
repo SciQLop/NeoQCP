@@ -7,7 +7,8 @@
 // shared_ptr to one generation while the graph swaps in the next — like the
 // SoA sources, the adapter co-owns its inner source so an in-flight job can
 // never observe a parameter change, a source swap, or a freed source. The graph
-// gives it a snapshot of a source that is edited in place, so nor an edit.
+// gives it a snapshot of a source that is edited in place, so an edit never
+// reaches it either.
 class QCPWaterfallDataAdapter : public QCPMultiDataSource {
 public:
     QCPWaterfallDataAdapter(std::shared_ptr<const QCPMultiDataSource> source,
