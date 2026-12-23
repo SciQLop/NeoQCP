@@ -6051,7 +6051,7 @@ void TestPipeline::aLoneRowBesideAHoleLeavesTheRawRowsThinned()
 
 namespace {
 // Rows of value 1 that the source itself draws at 2, every one of them: a resampled level of the user.
-class SelfDrawnSource final : public QCPMultiDataSource
+class SelfDrawnSource : public QCPMultiDataSource
 {
 public:
     explicit SelfDrawnSource(std::vector<double> keys) : mKeys(std::move(keys)) { }
@@ -6200,6 +6200,63 @@ void TestPipeline::aGapStaysAGapWhereverTheWindowEnds()
     }
     QCOMPARE(wrong, 0);
     QCOMPARE(wrongAfterAPan, 0);
+}
+
+namespace {
+// Draws the rows it is asked for as if there were no others.
+class SourceThatSeesOnlyTheRowsAskedFor final : public SelfDrawnSource
+{
+public:
+    using SelfDrawnSource::SelfDrawnSource;
+    std::vector<QPointF> linesInData(int column, qsizetype begin, qsizetype end, double pixelsPerKey,
+                                     std::vector<qsizetype>*, const QCPScale& scale, bool) const override
+    {
+        std::vector<double> keys, values;
+        for (qsizetype i = begin; i < end; ++i)
+        {
+            keys.push_back(keyAt(i));
+            values.push_back(valueAt(column, i));
+        }
+        return qcp::algo::linesInData(keys, values, 0, end - begin, pixelsPerKey, nullptr, gapThreshold(), nullptr, scale);
+    }
+};
+}
+
+void TestPipeline::aFarRowStaysApartForASourceThatSeesOnlyTheRowsAskedFor_data()
+{
+    QTest::addColumn<bool>("mirrored");
+    QTest::newRow("far row at the right") << false;
+    QTest::newRow("far row at the left") << true;
+}
+
+void TestPipeline::aFarRowStaysApartForASourceThatSeesOnlyTheRowsAskedFor()
+{
+    QFETCH(bool, mirrored);
+    std::vector<double> keys;
+    for (int i = 0; i < 30'000; ++i)
+        keys.push_back(0.05 * i);
+    keys.push_back(1e7);
+    if (mirrored)
+    {
+        std::ranges::reverse(keys);
+        std::ranges::transform(keys, keys.begin(), std::negate());
+    }
+    mPlot->resize(1000, 300);
+    auto* graph = mPlot->add<QCPGraph>().get();
+    graph->setDataSource(std::make_shared<SourceThatSeesOnlyTheRowsAskedFor>(std::move(keys)));
+    int wrong = 0;
+    for (int lower = 0; lower < 140; ++lower)
+    {
+        mPlot->xAxis->setRange(mirrored ? QCPRange(-lower - 1000, -lower) : QCPRange(lower, lower + 1000));
+        graph->update(); // each view is recorded anew
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        const auto* line = recordedLine(graph->mCore.recordedList());
+        QVERIFY(line);
+        QVERIFY(line->points->size() < 15'000); // thinned
+        wrong += std::ranges::adjacent_find(*line->points, [](const QPointF& a, const QPointF& b)
+                                            { return std::abs(b.x() - a.x()) > 1e6; }) != line->points->end();
+    }
+    QCOMPARE(wrong, 0);
 }
 
 void TestPipeline::theRowsOutsideJoinTheThinnedLine_data()

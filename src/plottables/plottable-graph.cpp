@@ -2153,21 +2153,23 @@ void insertPoints(ColumnLine& line, std::ptrdiff_t at, const ColumnLine& edge, s
 }
 
 // The line of the rows \a inside, thinned as they alone decide, and joined to the rows of \a taken
-// beside them. The source draws each part itself: how it does so is its own affair.
+// beside them. The source draws each part itself: how it does so is its own affair. It is asked for
+// three rows at each edge, not the two that make the segment: a source that looks for gaps only
+// among the rows it is given needs a second distance to compare with.
 ColumnLine lineDecidedInside(const LineRequest& request, qcp::algo::IndexRange taken,
                              qcp::algo::IndexRange inside)
 {
     ColumnLine line = request.over(inside);
     if (taken.begin < inside.begin)
     {
-        const ColumnLine edge = request.every({ taken.begin, inside.begin + 1 });
+        const ColumnLine edge = request.every({ taken.begin, std::min(taken.begin + 3, taken.end) });
         const double firstKey = request.source.keyAt(inside.begin);
         const auto next = std::ranges::find_if(edge.points, [&](const QPointF& p) { return p.x() >= firstKey; });
         insertPoints(line, 0, edge, 0, next - edge.points.begin());
     }
     if (inside.end < taken.end)
     {
-        const ColumnLine edge = request.every({ inside.end - 1, taken.end });
+        const ColumnLine edge = request.every({ std::max(taken.end - 3, taken.begin), taken.end });
         const double lastKey = request.source.keyAt(inside.end - 1);
         const auto previous = std::find_if(edge.points.rbegin(), edge.points.rend(),
                                            [&](const QPointF& p) { return p.x() <= lastKey; });
