@@ -298,7 +298,8 @@ public:
 
     // Returns false when draw() would bail out early (e.g. async pipeline
     // hasn't delivered data yet).  Used by setupPaintBuffers to preserve
-    // stale buffer content instead of clearing to transparent.
+    // stale buffer content instead of clearing to transparent, while the
+    // plottable is busy.
     [[nodiscard]] virtual bool canProduceContent() const { return true; }
 
     [[nodiscard]] virtual QCPRange getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain = QCP::sdBoth) const;
@@ -549,6 +550,8 @@ private:
     int mCycleIndex = -1; // set by joinCycle
     int mCycleSlots = 1; // how many colours it took: the area's counter moved that far
     bool mRowOnLeave = false; // while grouped: get a legend row back on leaving
+    //! Something new to draw is on its way.
+    [[nodiscard]] bool awaitsContent() const { return mExternalBusy || pipelineBusy() || hasPendingData(); }
     bool mExternalBusy = false;
     bool mVisuallyBusy = false;
     bool mEffectiveBusy = false;

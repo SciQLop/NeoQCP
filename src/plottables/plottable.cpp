@@ -1812,7 +1812,7 @@ void QCPPlottable::setBusy(bool busy)
 
 void QCPPlottable::updateEffectiveBusy()
 {
-    const bool newBusy = mExternalBusy || pipelineBusy() || hasPendingData();
+    const bool newBusy = awaitsContent();
     if (newBusy == mEffectiveBusy)
         return;
 

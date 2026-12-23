@@ -249,14 +249,16 @@ public:
         {
             QMutexLocker lock(&mMutex);
             mSource = std::move(source);
+            if (!mSource)
+                mResult.reset();
         }
         if (mTransform)
             onDataChanged();
     }
 
-    //! The viewport \ref result was made for. The latest job asked for (\ref lastViewport) may
-    //! still be running: until it lands, the result is the one of an earlier viewport. After a job
-    //! that gave no result, it is the viewport of that job: asking for it again gives nothing.
+    //! The viewport of the latest job that ended, or of a later synchronous run that worked:
+    //! asking for it again gives nothing new. \ref result was made for it, unless that job gave
+    //! none. A job for \ref lastViewport may still be running.
     [[nodiscard]] ViewportParams resultViewport() const
     {
         QMutexLocker lock(&mMutex);
@@ -339,8 +341,7 @@ protected:
         return [source, transform, vp, cache = std::move(cache),
                     generation, guard, self]() mutable {
             Delivery delivery { nullptr, vp };
-            delivery.failed = !qcp::detail::succeeds([&] { delivery.result = transform(*source, vp, cache); });
-            if (delivery.failed)
+            if (!qcp::detail::succeeds([&] { delivery.result = transform(*source, vp, cache); }))
                 cache.reset(); // it may be half made
 
             // Held across check + invoke: the destructor takes the same mutex
@@ -364,13 +365,15 @@ protected:
             return;
         QMutexLocker lock(&mMutex);
         mResultViewport = delivery->viewport;
+        if (!mSource)
+            return; // removed meanwhile
         if (delivery->result)
         {
             mResult = std::move(delivery->result);
             mResultGeneration = generation;
         }
-        // A job that failed for a new viewport leaves the earlier result, one for new data must not.
-        else if (delivery->failed && mResultGeneration < mDataGeneration && mDataGeneration <= generation)
+        // Without a result for a new viewport the earlier one stays, without one for new data it goes.
+        else if (mResultGeneration < mDataGeneration && mDataGeneration <= generation)
             mResult.reset();
     }
 
@@ -379,7 +382,6 @@ private:
     {
         std::shared_ptr<Out> result;
         ViewportParams viewport;
-        bool failed = false;
     };
 
     std::shared_ptr<const In> mSource;

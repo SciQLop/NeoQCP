@@ -195,10 +195,13 @@ A transform may throw: `std::bad_alloc`, or an error of a user's data source. Th
 
 - The pipeline is no longer busy, and a waiting request starts. The failed request is not made again; the next data or viewport change makes a new one.
 - The cache of the job is dropped, it may be half made.
-- An earlier result stays when it was made from the same data. After a data change it goes: old bins must not pass for the new data.
+- An earlier result stays when it was made from the same data. After a data change it goes, and so does its picture: old bins must not pass for the new data. The old picture stays only while a job is on its way.
+- `QCPColorMap2::draw()` does not ask again for a viewport whose job ended without an image.
 - `QCPGraph` draws its raw rows.
 
 A job that shares its work between threads (`QCPPoolJoin`) waits for all of them, then throws the first error. `runSynchronously()` returns false, and `runOnPool()` still calls `done`.
+
+A job may also end without a result and without an error, when the data lies outside the view. The same rules hold, without the warning.
 
 ## Synchronous Fallback
 

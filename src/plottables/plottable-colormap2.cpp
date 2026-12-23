@@ -87,7 +87,7 @@ void QCPColorMap2::systemDidChange()
     {
         mListensToLayout = connect(mParentPlot, &QCustomPlot::afterLayout, this, [this]
         {
-            if (needsAnImageOfTheNewSize())
+            if (needsAnotherImage())
                 queueViewportChange();
         });
     }
@@ -221,6 +221,8 @@ void QCPColorMap2::setDataSource(std::unique_ptr<QCPDataSource2D> source)
 
 void QCPColorMap2::setDataSource(std::shared_ptr<QCPDataSource2D> source)
 {
+    if (!source)
+        update(); // no job will land and repaint
     mDataSource = std::move(source);
     // onViewportChanged() early-returns while mDataSource is null, so it never
     // updates the pipeline's cached viewport (mLastViewport) for any axis
@@ -284,14 +286,31 @@ void QCPColorMap2::colorMappingChanged()
 }
 
 // A job already running lands with finished(), which repaints and asks again if it was made for
-// another size; asking while it runs would only supersede it.
-bool QCPColorMap2::needsAnImageOfTheNewSize() const
+// another size; asking while it runs would only supersede it. With no image, the last job gave none
+// for its viewport, and would give none again.
+bool QCPColorMap2::needsAnotherImage() const
 {
-    if (!mPipeline.result() || mPipeline.isBusy())
+    if (!mDataSource || !keyAxisRaw() || !valueAxisRaw() || mPipeline.isBusy())
         return false;
     const auto now = ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw());
     const auto made = mPipeline.resultViewport();
+    if (!mPipeline.result())
+        return now != made;
     return now.plotWidthPx != made.plotWidthPx || now.plotHeightPx != made.plotHeightPx;
+}
+
+// An export draws an image made for its own viewport: the job asked for it may still run.
+const QCPColorMapData* QCPColorMap2::imageForExport()
+{
+    const auto now = ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw());
+    const bool upToDate = mPipeline.result() && mPipeline.resultViewport() == now;
+    if (!upToDate && mPipeline.runSynchronously(now))
+    {
+        // finished() only fires for async results
+        mRenderer.invalidateMapImage();
+        mContours.dataChanged();
+    }
+    return mPipeline.result();
 }
 
 void QCPColorMap2::onViewportChanged()
@@ -329,41 +348,13 @@ void QCPColorMap2::draw(QCPDrawContext& context) const
         return;
 
     auto* self = const_cast<QCPColorMap2*>(this);
-    const QCPColorMapData* resampledData = mPipeline.result();
-    const auto now = ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw());
-    // An export draws an image made for its own viewport: the job asked for it may still run.
-    if (resampledData && context.exporting() && mPipeline.resultViewport() != now)
-    {
-        if (self->mPipeline.runSynchronously(now))
-        {
-            // finished() only fires for async results
-            self->mRenderer.invalidateMapImage();
-            self->mContours.dataChanged();
-        }
-        resampledData = self->mPipeline.result();
-    }
     // A colormap made before its plot was laid out was resampled for a tiny axis rect, and a
     // resize changes no axis range: nothing else would ask for a sharper image.
-    else if (self->needsAnImageOfTheNewSize())
+    if (!context.exporting() && needsAnotherImage())
         self->queueViewportChange();
+    const QCPColorMapData* resampledData = context.exporting() ? self->imageForExport() : mPipeline.result();
     if (!resampledData)
-    {
-        if (!mDataSource) return;
-        if (context.exporting())
-        {
-            // Export path: run transform synchronously since the event loop is not pumped
-            if (!self->mPipeline.runSynchronously(ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw())))
-                return;
-            self->mContours.dataChanged();
-            resampledData = self->mPipeline.result();
-            if (!resampledData) return;
-        }
-        else
-        {
-            self->queueViewportChange();
-            return;
-        }
-    }
+        return;
 
     const bool keyIsVertical = keyAxisRaw()->orientation() == Qt::Vertical;
     if (self->mRenderer.mapImageInvalidated() || self->mRenderer.keyIsVertical() != keyIsVertical)

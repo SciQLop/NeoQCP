@@ -370,7 +370,7 @@ void QCPHistogram2D::binForExport()
 void QCPHistogram2D::draw(QCPDrawContext& context) const
 {
     PROFILE_HERE_N("QCPHistogram2D::draw");
-    if (!keyAxisRaw() || !valueAxisRaw())
+    if (!keyAxisRaw() || !valueAxisRaw() || !mDataSource)
         return;
     auto* self = const_cast<QCPHistogram2D*>(this);
     const bool staleScales = !binnedForTheAxisScales();
@@ -379,8 +379,8 @@ void QCPHistogram2D::draw(QCPDrawContext& context) const
 
     if (context.exporting() && (staleScales || !mPipeline.result() || mPipeline.isBusy()))
         self->binForExport();
-    // Not re-binned from here when there is nothing: no result with an idle pipeline means the
-    // data bins to nothing, and a re-bin would loop through finished() -> replot -> draw.
+    // Not re-binned from here when there is nothing: the last job failed, and a re-bin would loop
+    // through finished() -> replot -> draw.
     const auto* cells = shown();
     if (!cells)
         return;

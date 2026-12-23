@@ -1385,13 +1385,14 @@ void TestPipeline::aJobThatThrowsIsNotRestarted()
 }
 
 namespace {
-// Throws in a job only: what the GUI thread reads is fine.
+// Throws in a job only, unless told otherwise: what the GUI thread reads is fine.
 struct FailsInJobs
 {
     std::atomic<bool> failing { true };
+    std::atomic<bool> everywhere { false }; // on the GUI thread too
     void check() const
     {
-        if (failing.load() && QThread::currentThread() != qApp->thread())
+        if (failing.load() && (everywhere.load() || QThread::currentThread() != qApp->thread()))
             throw std::runtime_error("bad row");
     }
 };
@@ -1759,6 +1760,304 @@ void TestPipeline::binsOfAJobThatThrowsAreNotTheOldOnes()
 
     setSource(false);
     QTRY_VERIFY_WITH_TIMEOUT(hasResult() && !plottable->busy(), 5000);
+}
+
+// What the layer holds. Without a QRhi there is no framebuffer to read.
+QImage TestPipeline::pictureOf(const QCPPlottable& plottable)
+{
+    QImage layer(plottable.parentPlot()->size(), QImage::Format_ARGB32_Premultiplied);
+    layer.fill(Qt::white);
+    QCPPainter painter(&layer);
+    plottable.layer()->mPaintBuffer.toStrongRef()->draw(&painter);
+    painter.end();
+    return layer;
+}
+
+namespace {
+// Keeps the jobs of a plot from starting, on the one thread they have, until open().
+class JobsHeldBack
+{
+public:
+    explicit JobsHeldBack(QCustomPlot& plot)
+    {
+        QCustomPlot::setMaxPipelineThreads(1);
+        plot.pipelineScheduler()->submit(QCPPipelineScheduler::Heavy, [gate = mGate] { gate->acquire(); });
+    }
+    ~JobsHeldBack()
+    {
+        open();
+        QCustomPlot::setMaxPipelineThreads(mPrevious);
+    }
+    Q_DISABLE_COPY_MOVE(JobsHeldBack)
+    void open() { mGate->release(); }
+
+private:
+    std::shared_ptr<QSemaphore> mGate = std::make_shared<QSemaphore>();
+    const int mPrevious = QCustomPlot::maxPipelineThreads();
+};
+
+// A plottable that draws what a job made, alone on its layer or beside a line. A level is a colour
+// of the map, the height of the bars or the count of every cell.
+class PicturedJob
+{
+public:
+    PicturedJob(QCustomPlot* plot, const QString& kind, bool besideALine) : mPlot(plot)
+    {
+        plot->resize(400, 300);
+        if (besideALine)
+            plot->add<QCPGraph>()->setData(std::vector<double> { 0, 0.01 }, std::vector<double> { 0, 0.01 });
+        const auto count = [this] { ++mJobs; };
+        if (kind == "colour map")
+        {
+            mMap = plot->add<QCPColorMap2>().get();
+            follow(mMap, mMap->pipeline(), &QCPColormapPipeline::finished, count);
+        }
+        else if (kind == "2D histogram")
+        {
+            mCells = plot->add<QCPHistogram2D>().get();
+            follow(mCells, mCells->pipeline(), &QCPHistogramPipeline::finished, count);
+            mCells->setBins(2, 2);
+        }
+        else
+        {
+            mBars = plot->add<QCPHistogram>().get();
+            follow(mBars, mBars->pipeline(), &QCPHistogram1DPipeline::finished, count);
+            mBars->setBins(2);
+            mBars->setBrush(Qt::red);
+        }
+        for (QCPColorMapped* coloured : { static_cast<QCPColorMapped*>(mMap), static_cast<QCPColorMapped*>(mCells) })
+            if (coloured)
+                coloured->setDataRange(QCPRange(0, 100));
+        plot->xAxis->setRange(0, 1);
+        plot->yAxis->setRange(0, mBars ? 100 : 1);
+    }
+
+    void setLevel(int level)
+    {
+        std::vector<double> keys, values;
+        for (int i = 0; i < 4 * level; ++i)
+        {
+            keys.push_back(i % 2);
+            values.push_back(i / 2 % 2);
+        }
+        if (mMap)
+            mMap->setData(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 }, std::vector<double>(4, level));
+        else if (mCells)
+            mCells->setData(std::move(keys), std::move(values));
+        else
+        {
+            keys.resize(std::size_t(2 * level));
+            values = keys;
+            mBars->setDataSource(oneColumnSource(std::move(values), std::move(keys)));
+        }
+    }
+    void setFailingSource(bool everywhere = false)
+    {
+        if (mMap)
+            mMap->setDataSource(failing<FailingCells>(everywhere));
+        else if (mCells)
+            mCells->setDataSource(failing<FailingSamples>(everywhere));
+        else
+            mBars->setDataSource(failing<FailingRows>(everywhere, 1000, 1, false));
+    }
+    void removeSource()
+    {
+        if (mMap)
+            mMap->setDataSource(std::shared_ptr<QCPDataSource2D>());
+        else if (mCells)
+            mCells->setDataSource(std::shared_ptr<QCPDataSource>());
+        else
+            mBars->setDataSource(nullptr);
+    }
+
+    [[nodiscard]] bool settle() const
+    {
+        const auto done = [this] { return !mPlottable->busy() && !mPlot->isRepaintQueued(); };
+        return QTest::qWaitFor([&] { QCoreApplication::processEvents(); return done(); }, 5000);
+    }
+    // A bar of level 80 covers the point looked at, one of level 10 does not.
+    [[nodiscard]] QRgb onScreen() const
+    {
+        if (const QImage frame = mPlot->grabFramebuffer(); !frame.isNull())
+            return colourIn(frame);
+        return colourIn(TestPipeline::pictureOf(*mPlottable));
+    }
+    [[nodiscard]] QRgb exported() const { return colourIn(mPlot->toPixmap(400, 300).toImage()); }
+    [[nodiscard]] int jobs() const { return mJobs; }
+
+private:
+    template <typename Pipeline, typename Count>
+    void follow(QCPPlottable* plottable, Pipeline& pipeline, void (QCPAsyncPipelineBase::*finished)(uint64_t), Count count)
+    {
+        mPlottable = plottable;
+        QObject::connect(&pipeline, finished, plottable, count);
+    }
+    template <typename Source, typename... Args>
+    static std::shared_ptr<Source> failing(bool everywhere, Args... args)
+    {
+        auto source = std::make_shared<Source>(args...);
+        source->everywhere = everywhere;
+        return source;
+    }
+    QRgb colourIn(const QImage& image) const
+    {
+        const QRect area = mPlot->axisRect()->rect();
+        const QPointF at(area.left() + 0.3 * area.width(), area.top() + 0.6 * area.height());
+        return image.pixel((at * image.devicePixelRatio()).toPoint());
+    }
+
+    QCustomPlot* mPlot;
+    QCPPlottable* mPlottable = nullptr;
+    QCPColorMap2* mMap = nullptr;
+    QCPHistogram2D* mCells = nullptr;
+    QCPHistogram* mBars = nullptr;
+    int mJobs = 0;
+};
+
+void addPicturedKinds()
+{
+    QTest::addColumn<QString>("kind");
+    QTest::addColumn<bool>("besideALine");
+    for (const char* kind : { "colour map", "2D histogram", "histogram" })
+        for (const bool besideALine : { false, true })
+            QTest::addRow("%s, %s", kind, besideALine ? "beside a line" : "alone") << QString(kind) << besideALine;
+}
+}
+
+void TestPipeline::aFailedJobIsNotAskedForAgain_data()
+{
+    addPicturedKinds();
+}
+
+void TestPipeline::aFailedJobIsNotAskedForAgain()
+{
+    QFETCH(QString, kind);
+    QFETCH(bool, besideALine);
+    const ErrorWarnings warnings;
+    PicturedJob shown(mPlot, kind, besideALine);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(shown.settle());
+
+    shown.setFailingSource();
+    QTRY_COMPARE_GE_WITH_TIMEOUT(ErrorWarnings::seen(), 1, 5000);
+    QTest::qWait(300);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTest::qWait(100);
+    QVERIFY(shown.settle());
+    QCOMPARE(ErrorWarnings::seen(), 1);
+
+    if (kind != "colour map")
+        return; // the bins do not depend on the view
+    mPlot->xAxis->setRange(0, 2);
+    QTRY_COMPARE_WITH_TIMEOUT(ErrorWarnings::seen(), 2, 5000);
+    QTest::qWait(200);
+    mPlot->resize(500, 300);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTRY_COMPARE_WITH_TIMEOUT(ErrorWarnings::seen(), 3, 5000);
+    QTest::qWait(200);
+    QVERIFY(shown.settle());
+    QCOMPARE(ErrorWarnings::seen(), 3);
+}
+
+void TestPipeline::aMapOutsideTheViewIsNotAskedForAgain()
+{
+    PicturedJob shown(mPlot, "colour map", true);
+    mPlot->xAxis->setRange(5, 6);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    shown.setLevel(80);
+    QTest::qWait(300);
+    QVERIFY(shown.settle());
+    QVERIFY2(shown.jobs() <= 2, qPrintable(QString::number(shown.jobs())));
+    mPlot->xAxis->setRange(0, 1);
+    QVERIFY(shown.settle());
+    QVERIFY(shown.onScreen() != QColor(Qt::white).rgb());
+}
+
+void TestPipeline::theOldPictureGoesWithAFailedJob_data()
+{
+    addPicturedKinds();
+}
+
+void TestPipeline::theOldPictureGoesWithAFailedJob()
+{
+    QFETCH(QString, kind);
+    QFETCH(bool, besideALine);
+    const ErrorWarnings warnings;
+    PicturedJob shown(mPlot, kind, besideALine);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(shown.settle());
+    const QRgb nothing = shown.onScreen();
+    shown.setLevel(80);
+    QVERIFY(shown.settle());
+    const QRgb old = shown.onScreen();
+    QVERIFY(old != nothing);
+    {
+        JobsHeldBack jobs(*mPlot);
+        shown.setFailingSource();
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        QCOMPARE(shown.onScreen(), old); // the job is on its way
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(ErrorWarnings::seen(), 1, 5000);
+    QVERIFY(shown.settle());
+    QCOMPARE(shown.onScreen(), nothing);
+
+    shown.setLevel(80);
+    QVERIFY(shown.settle());
+    QCOMPARE(shown.onScreen(), old);
+}
+
+void TestPipeline::newDataTakesOneFrame_data()
+{
+    addPicturedKinds();
+}
+
+// The old picture stays until the job lands, and the frame after it shows the new one.
+void TestPipeline::newDataTakesOneFrame()
+{
+    QFETCH(QString, kind);
+    QFETCH(bool, besideALine);
+    PicturedJob shown(mPlot, kind, besideALine);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    shown.setLevel(80);
+    QVERIFY(shown.settle());
+    QTest::qWait(50);
+    const QRgb old = shown.onScreen();
+
+    int framesOfTheOld = 0, framesOfTheNew = 0;
+    connect(mPlot, &QCustomPlot::afterReplot, this, [&] { ++(shown.onScreen() == old ? framesOfTheOld : framesOfTheNew); });
+    shown.setLevel(10);
+    QVERIFY(shown.settle());
+    QTest::qWait(50);
+    mPlot->disconnect(this);
+    QCOMPARE(framesOfTheNew, 1);
+    QVERIFY(framesOfTheOld <= 1); // setDataSource() may repaint at once
+}
+
+void TestPipeline::thePictureGoesWithTheSource_data()
+{
+    addPicturedKinds();
+}
+
+void TestPipeline::thePictureGoesWithTheSource()
+{
+    QFETCH(QString, kind);
+    QFETCH(bool, besideALine);
+    PicturedJob shown(mPlot, kind, besideALine);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(shown.settle());
+    const QRgb nothing = shown.onScreen();
+    shown.setLevel(80);
+    QVERIFY(shown.settle());
+    QVERIFY(shown.onScreen() != nothing);
+
+    shown.removeSource();
+    QVERIFY(shown.settle());
+    QCOMPARE(shown.onScreen(), nothing);
+
+    JobsHeldBack jobs(*mPlot);
+    shown.setLevel(80);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QCOMPARE(shown.onScreen(), nothing); // not the picture from before the removal
 }
 
 void TestPipeline::workOnThePoolThatThrowsWarnsOnce()
@@ -5779,28 +6078,6 @@ public:
 
 private:
     mutable std::atomic<qint64> mRead { 0 };
-};
-
-// Keeps the jobs of a plot from starting, on the one thread they have, until open().
-class JobsHeldBack
-{
-public:
-    explicit JobsHeldBack(QCustomPlot& plot)
-    {
-        QCustomPlot::setMaxPipelineThreads(1);
-        plot.pipelineScheduler()->submit(QCPPipelineScheduler::Heavy, [gate = mGate] { gate->acquire(); });
-    }
-    ~JobsHeldBack()
-    {
-        open();
-        QCustomPlot::setMaxPipelineThreads(mPrevious);
-    }
-    Q_DISABLE_COPY_MOVE(JobsHeldBack)
-    void open() { mGate->release(); }
-
-private:
-    std::shared_ptr<QSemaphore> mGate = std::make_shared<QSemaphore>();
-    const int mPrevious = QCustomPlot::maxPipelineThreads();
 };
 }
 

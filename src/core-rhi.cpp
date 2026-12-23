@@ -548,13 +548,14 @@ void QCustomPlot::assignLayerBuffers()
 }
 
 // Whether a buffer whose layers cannot all shift must be cleared. Buffers with no plottables
-// (axes, legend) always clear. If the buffer has plottables but none can produce content right now
-// (async pipeline hasn't delivered data), the stale buffer is kept instead of cleared to
-// transparent, which avoids a blank-frame blink while the pipeline catches up.
+// (axes, legend) always clear. If the buffer has plottables but none can produce content right now,
+// and one of them awaits some (async pipeline hasn't delivered data), the stale buffer is kept
+// instead of cleared to transparent, which avoids a blank-frame blink while the pipeline catches up.
 bool QCustomPlot::bufferNeedsClear(const QSharedPointer<QCPAbstractPaintBuffer>& buffer) const
 {
     bool hasPlottables = false;
     bool anyCanProduce = false;
+    bool anyAwaits = false;
     bool hasAnyChildren = false;
     for (auto* layer : std::as_const(mLayers))
     {
@@ -564,6 +565,7 @@ bool QCustomPlot::bufferNeedsClear(const QSharedPointer<QCPAbstractPaintBuffer>&
             for (QCPPlottable* p : layer->plottableChildren())
             {
                 hasPlottables = true;
+                anyAwaits |= p->awaitsContent();
                 if (p->canProduceContent())
                 {
                     anyCanProduce = true;
@@ -576,7 +578,7 @@ bool QCustomPlot::bufferNeedsClear(const QSharedPointer<QCPAbstractPaintBuffer>&
     }
     // A buffer with no children and no invalidation has nothing to clear.
     const bool hasWork = hasAnyChildren || buffer->invalidated();
-    return hasWork && (!hasPlottables || anyCanProduce);
+    return hasWork && (!hasPlottables || anyCanProduce || !anyAwaits);
 }
 
 /*! \internal

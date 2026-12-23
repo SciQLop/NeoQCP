@@ -5,12 +5,16 @@
 class QCustomPlot;
 class QCPGraph;
 class QCPHistogram2D;
+class QCPPlottable;
 class QCPRange;
 class QCPScale;
 
 class TestPipeline : public QObject
 {
     Q_OBJECT
+public:
+    static QImage pictureOf(const QCPPlottable& plottable);
+
 private slots:
     void init();
     void cleanup();
@@ -85,6 +89,15 @@ private slots:
     void aMapWhoseJobThrowsKeepsItsImage();
     void binsOfAJobThatThrowsAreNotTheOldOnes_data();
     void binsOfAJobThatThrowsAreNotTheOldOnes();
+    void aFailedJobIsNotAskedForAgain_data();
+    void aFailedJobIsNotAskedForAgain();
+    void aMapOutsideTheViewIsNotAskedForAgain();
+    void theOldPictureGoesWithAFailedJob_data();
+    void theOldPictureGoesWithAFailedJob();
+    void newDataTakesOneFrame_data();
+    void newDataTakesOneFrame();
+    void thePictureGoesWithTheSource_data();
+    void thePictureGoesWithTheSource();
     void workOnThePoolThatThrowsWarnsOnce();
     void aJobDroppedByItsDeadSchedulerWaitsForTheNext();
     void aNewSchedulerAtADeadOnesAddressGetsTheDroppedJob();

@@ -176,7 +176,9 @@ protected:
     void didLeavePlot() override;
 
 private:
-    [[nodiscard]] bool needsAnImageOfTheNewSize() const;
+    [[nodiscard]] bool needsAnotherImage() const;
+    //! Made now, for the export's own viewport. Null when the data gives none.
+    [[nodiscard]] const QCPColorMapData* imageForExport();
     void installResampleTransform();
 
     std::shared_ptr<QCPDataSource2D> mDataSource;

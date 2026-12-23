@@ -55,7 +55,7 @@ Only layers whose content changed are repainted. Range changes mark the layers t
 
 A layer **translates** instead of repainting when it is a pure pan: every visible plottable on it reports the same pixel offset (`QCPLayer::pixelOffset()`, which asks each plottable's `stallPixelOffset()`, answered by its `QCPDrawnCore` from a data-only recording), and the layer holds no item, no layout element that paints, and no painter slice. The old texture and the cached GPU geometry are then shifted by that offset.
 
-A plottable whose async pipeline has not delivered yet (`canProduceContent()` false) does not clear its buffer: the stale frame stays on screen instead of blinking.
+A plottable whose async pipeline has not delivered yet (`canProduceContent()` false) does not clear its buffer while it is busy: the stale frame stays on screen instead of blinking. When it has nothing to draw and nothing is on its way, the buffer is cleared.
 
 Each paint buffer is a `QCPPaintBufferRhi` which wraps:
 - A `QImage` staging buffer (ARGB32 premultiplied — QPainter's native format, BGRA byte order on little-endian machines)
