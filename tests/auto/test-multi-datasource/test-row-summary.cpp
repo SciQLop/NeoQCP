@@ -1372,7 +1372,7 @@ void TestRowSummary::rowNumbersStayWhenRowsLeave()
     Rows data = evenRows(1'000, 1);
     QCPGrowableMultiDataSource source(Doubles(data.keys), std::vector<Doubles>(data.columns), true);
     RowSummary summary = summaryOf(source, QCPScale(), true);
-    const std::vector<qsizetype> rowsOfMaxima = summary.columns[0].maxRows;
+    const auto rowsOfMaxima = summary.columns[0].maxRows;
 
     QVERIFY(source.removeBefore(data.keys[100]));
     qcp::algo::updateSummary(summary, source, source.lastEdit().removedFront,
