@@ -101,6 +101,7 @@ private slots:
     void anExportRightAfterNewDataDrawsIt_data();
     void anExportRightAfterNewDataDrawsIt();
     void aFailedSynchronousRunKeepsTheResultOnlyWhileAJobIsDue();
+    void aRescaleAtEachBinningEndsWithAFailedJob();
     void aSummaryAfterAFailedJobIsUsed_data();
     void aSummaryAfterAFailedJobIsUsed();
     void workOnThePoolThatThrowsWarnsOnce();

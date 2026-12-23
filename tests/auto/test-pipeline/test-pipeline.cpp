@@ -2110,6 +2110,17 @@ void TestPipeline::aFailedSynchronousRunKeepsTheResultOnlyWhileAJobIsDue()
     QVERIFY(!pipeline.result());
 }
 
+void TestPipeline::aRescaleAtEachBinningEndsWithAFailedJob()
+{
+    const ErrorWarnings warnings;
+    auto* histogram = mPlot->add<QCPHistogram2D>().get();
+    connect(histogram, &QCPHistogram2D::histogramReady, histogram, [histogram] { histogram->rescaleDataRange(true); });
+    histogram->setDataSource(std::make_shared<FailingSamples>());
+    QTRY_COMPARE_GE_WITH_TIMEOUT(ErrorWarnings::seen(), 1, 5000);
+    QTest::qWait(200);
+    QCOMPARE(ErrorWarnings::seen(), 1);
+}
+
 void TestPipeline::aSummaryAfterAFailedJobIsUsed_data()
 {
     QTest::addColumn<bool>("staged");
