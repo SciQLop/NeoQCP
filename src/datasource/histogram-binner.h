@@ -3,6 +3,7 @@
 #include <plottables/plottable-colormap.h>
 #include <cmath>
 #include <algorithm>
+#include <memory>
 #include <vector>
 
 namespace qcp::algo {
@@ -125,7 +126,7 @@ inline QCPColorMapData* bin2d(const QCPDataSource& src, int keyBins, int valueBi
     expandIfFlat(keyRange, keyScale);
     expandIfFlat(valRange, valueScale);
 
-    auto* data = new QCPColorMapData(keyBins, valueBins, keyRange, valRange);
+    auto data = std::make_unique<QCPColorMapData>(keyBins, valueBins, keyRange, valRange);
     data->fill(0);
 
     // Bins are evenly spaced in log space when requested, so the grid's linear
@@ -149,7 +150,7 @@ inline QCPColorMapData* bin2d(const QCPDataSource& src, int keyBins, int valueBi
     }
 
     data->recalculateDataBounds();
-    return data;
+    return data.release();
 }
 
 } // namespace qcp::algo

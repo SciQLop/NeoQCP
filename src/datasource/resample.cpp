@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <memory>
 #include <vector>
 #include <QThread>
 
@@ -649,13 +650,10 @@ QCPColorMapData* resample(
     const qsizetype ys = src.ySize();
     bool variableY = src.yIs2D();
 
-    auto* data = new QCPColorMapData(nx, ny, {xAxis.front(), xAxis.back()},
-                                              {yAxis.front(), yAxis.back()});
+    auto data = std::make_unique<QCPColorMapData>(nx, ny, QCPRange(xAxis.front(), xAxis.back()),
+                                                  QCPRange(yAxis.front(), yAxis.back()));
     if (!data->rawData())
-    {
-        delete data;
         return nullptr;
-    }
 
     const qsizetype ctxBegin = std::max(qsizetype{0}, xBegin - 1);
     const qsizetype ctxEnd = std::min(src.xSize(), xEnd + 1);
@@ -679,7 +677,7 @@ QCPColorMapData* resample(
         run(VirtualAccessor{src, ys, variableY});
 
     data->recalculateDataBounds();
-    return data;
+    return data.release();
 }
 
 } // namespace qcp::algo2d

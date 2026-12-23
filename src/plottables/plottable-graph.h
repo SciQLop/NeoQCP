@@ -429,7 +429,8 @@ protected:
     //! The source the graph owns: the growable one setData()/addData() built. Null after every
     //! other source setter (a view, a shared/unique source, a waterfall adapter).
     std::shared_ptr<QCPGrowableMultiDataSource> mOwnedSource;
-    std::shared_ptr<qcp::algo::RowSummary> mPendingL1;
+    //! Set once the job of the staged source has landed, null when it gave no summary.
+    std::optional<std::shared_ptr<qcp::algo::RowSummary>> mPendingL1;
     bool mPendingReady = false;
     uint64_t mPendingGeneration = 0;
     // Generation floor below which a pipeline result is from a source that's

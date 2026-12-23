@@ -752,10 +752,11 @@ bool QCPGraph::commitPendingData()
     const QPointer<QCPGraph> alive(this);
     mDataSource = std::move(mPendingSource);
     mDataSource->setGapThreshold(mGapThreshold);
-    setSummary(std::move(mPendingL1));
+    const bool noSummaryToHave = mPendingL1 && !*mPendingL1; // see onL1Ready()
+    setSummary(std::exchange(mPendingL1, std::nullopt).value_or(nullptr));
     mPendingReady = false;
     mL2Result.reset();
-    mNeedsResampling = !drawsInDataSpace() && isAboveResampleThreshold(*mDataSource);
+    mNeedsResampling = !noSummaryToHave && !drawsInDataSpace() && isAboveResampleThreshold(*mDataSource);
 
     if (mPendingColorValues
         && static_cast<qsizetype>(mPendingColorValues->size()) == mDataSource->size())
@@ -888,11 +889,12 @@ void QCPGraph::onL1Ready(uint64_t generation)
         return; // result of a source that was superseded before this job finished
     if (auto summary = qcp::takeSummary(mPipeline.cache()))
         setSummary(std::move(summary));
-    // Rows that all share one key span no range to bin. No later job will do better: the raw rows
-    // are what there is to draw.
-    if (!mL1Cache && generation == mPipeline.currentGeneration())
+    // Rows that all share one key span no range to bin, or the job failed. No later job will do
+    // better: the raw rows are what there is to draw.
+    else if (generation == mPipeline.currentGeneration())
     {
         mNeedsResampling = false;
+        setSummary(nullptr);
         mL2Result.reset();
     }
     linesChanged();

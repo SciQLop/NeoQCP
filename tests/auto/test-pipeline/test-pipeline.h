@@ -74,6 +74,18 @@ private slots:
     void aTakenGraphResamplesAfterItsOldPlotDroppedTheJob_data();
     void aTakenGraphResamplesAfterItsOldPlotDroppedTheJob();
     void aJobThatThrowsIsNotRestarted();
+    void aRequestBehindAJobThatThrowsStarts_data();
+    void aRequestBehindAJobThatThrowsStarts();
+    void aFailedJobKeepsNoResultOfOlderData();
+    void aSynchronousRunThatThrowsGivesNoResult();
+    void aJobThatThrowsMayOutliveItsPipeline();
+    void aGraphWhoseJobThrowsDrawsItsRows_data();
+    void aGraphWhoseJobThrowsDrawsItsRows();
+    void aGraphWhoseColouredJobThrowsDrawsItsRows();
+    void aMapWhoseJobThrowsKeepsItsImage();
+    void binsOfAJobThatThrowsAreNotTheOldOnes_data();
+    void binsOfAJobThatThrowsAreNotTheOldOnes();
+    void workOnThePoolThatThrowsWarnsOnce();
     void aJobDroppedByItsDeadSchedulerWaitsForTheNext();
     void aNewSchedulerAtADeadOnesAddressGetsTheDroppedJob();
     void aJobReadsTheRowsItStartsWith_data();

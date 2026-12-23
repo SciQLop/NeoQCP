@@ -28,6 +28,11 @@ qcp::detail::sourceForJob(const std::shared_ptr<const QCPMultiDataSource>& sourc
     return source;
 }
 
+void qcp::detail::warnOfFailedWork(const char* error)
+{
+    qWarning("NeoQCP: work in the background failed and gives no result: %s", error);
+}
+
 // Travels with a submitted job and tells the pipeline when the job is destroyed without having
 // started. That happens to a graph taken from its plot: the plot's scheduler drops its queue when
 // it dies, and the graph would wait for that job forever. A job that started and threw is not
@@ -171,7 +176,7 @@ void QCPAsyncPipelineBase::runOnPool(std::function<void()> work, std::function<v
     QCPPipelineScheduler::sharedPool()->start(
         [this, guard = mDestroyGuard, work = std::move(work), done = std::move(done)]() mutable
         {
-            try { work(); } catch (...) { } // as the scheduler does with a job
+            [[maybe_unused]] const bool worked = qcp::detail::succeeds(work);
             QMutexLocker lock(&guard->mutex); // as a job does to deliver, see makeJob()
             if (!guard->destroyed)
                 QMetaObject::invokeMethod(this, std::move(done), Qt::QueuedConnection);
@@ -260,6 +265,7 @@ void QCPAsyncPipelineBase::onDataChanged()
     if (mRetired)
         return;
     uint64_t gen = ++mGeneration;
+    mDataGeneration = gen;
     mCache = std::any{};
     const Request request { mLastViewport, gen, QCPPipelineScheduler::Heavy, true };
 

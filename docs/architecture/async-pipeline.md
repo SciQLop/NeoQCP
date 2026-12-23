@@ -189,6 +189,17 @@ The cache is moved into the job and handed back with the result, so it is never 
 
 This enables multi-level strategies where an expensive first pass is cached. `QCPGraph` works this way: their transform returns no result, it only fills the cache with the level-1 summary. On `finished()`, the plottable moves the summary out of the cache, and builds the cheap level 2 itself for each view (see [Adaptive Sampling](adaptive-sampling.md)). `QCPColorMap2` uses the cache to keep its scratch buffers and its Y-axis grid between resamples.
 
+## Errors
+
+A transform may throw: `std::bad_alloc`, or an error of a user's data source. The job then ends without a result, and one warning is logged with `qWarning`:
+
+- The pipeline is no longer busy, and a waiting request starts. The failed request is not made again; the next data or viewport change makes a new one.
+- The cache of the job is dropped, it may be half made.
+- An earlier result stays when it was made from the same data. After a data change it goes: old bins must not pass for the new data.
+- `QCPGraph` draws its raw rows.
+
+A job that shares its work between threads (`QCPPoolJoin`) waits for all of them, then throws the first error. `runSynchronously()` returns false, and `runOnPool()` still calls `done`.
+
 ## Synchronous Fallback
 
 `runSynchronously(vp)` runs the transform on the calling thread and stores the result. Exports use it (`toPixmap()`, `savePng()`, `savePdf()`, ...): they draw without the event loop, so a queued result would never arrive in time.

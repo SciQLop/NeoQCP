@@ -11,9 +11,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <exception>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace qcp::algo {
@@ -52,27 +55,56 @@ inline QThreadPool& innerPool()
 // Waits for the tasks one parallel pass started on innerPool(). Each task holds the semaphore
 // through a shared_ptr, so a task still inside release() never releases a semaphore the caller has
 // already destroyed: the caller waits for exactly the tasks it started, however late they finish.
+// The tasks work on what the caller owns, so it also waits when it leaves with an error of its own.
 class QCPPoolJoin
 {
 public:
+    QCPPoolJoin() = default;
+    ~QCPPoolJoin() { waitForAll(); }
+    Q_DISABLE_COPY_MOVE(QCPPoolJoin)
+
     template <typename F>
     void start(F&& task)
     {
-        ++mStarted;
-        innerPool().start([task = std::forward<F>(task), done = mDone]() mutable {
-            task();
-            done->release();
+        innerPool().start([task = std::forward<F>(task), shared = mShared]() mutable {
+            try
+            {
+                task();
+            }
+            catch (...)
+            {
+                const std::lock_guard lock(shared->mutex);
+                if (!shared->error)
+                    shared->error = std::current_exception();
+            }
+            shared->done.release();
         });
+        ++mStarted;
     }
 
+    //! Throws the first error of a task, once all have ended.
     void wait()
     {
-        if (mStarted > 0)
-            mDone->acquire(mStarted);
+        waitForAll();
+        if (mShared->error)
+            std::rethrow_exception(std::exchange(mShared->error, nullptr));
     }
 
 private:
-    std::shared_ptr<QSemaphore> mDone = std::make_shared<QSemaphore>();
+    struct Shared
+    {
+        QSemaphore done;
+        std::mutex mutex;
+        std::exception_ptr error;
+    };
+
+    void waitForAll()
+    {
+        if (mStarted > 0)
+            mShared->done.acquire(std::exchange(mStarted, 0));
+    }
+
+    std::shared_ptr<Shared> mShared = std::make_shared<Shared>();
     int mStarted = 0;
 };
 

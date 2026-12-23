@@ -51,6 +51,14 @@ oneColumnSource(std::vector<double> keys, std::vector<double> values)
         std::move(keys), oneColumn(std::move(values)));
 }
 
+const qcp::PolylineDataCmd* recordedLine(const QCPDrawList& recorded)
+{
+    for (const auto& command : recorded.commands)
+        if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
+            return line;
+    return nullptr;
+}
+
 // Synthetic multi-column source that computes data on-the-fly without allocating N arrays.
 class SyntheticLargeMultiSource : public QCPMultiDataSource
 {
@@ -1374,6 +1382,393 @@ void TestPipeline::aJobThatThrowsIsNotRestarted()
     QTRY_COMPARE_WITH_TIMEOUT(runs.load(), 1, 5000);
     QTest::qWait(50);
     QCOMPARE(runs.load(), 1);
+}
+
+namespace {
+// Throws in a job only: what the GUI thread reads is fine.
+struct FailsInJobs
+{
+    std::atomic<bool> failing { true };
+    void check() const
+    {
+        if (failing.load() && QThread::currentThread() != qApp->thread())
+            throw std::runtime_error("bad row");
+    }
+};
+
+class FailingRows final : public SyntheticLargeMultiSource, public FailsInJobs
+{
+public:
+    FailingRows(int rows, qsizetype badRow, bool badKey, int columns = 1)
+            : SyntheticLargeMultiSource(rows, columns), mBadRow(badRow), mBadKey(badKey) { }
+    double keyAt(qsizetype i) const override
+    {
+        if (mBadKey && i == mBadRow)
+            check();
+        return SyntheticLargeMultiSource::keyAt(i);
+    }
+    double valueAt(int column, qsizetype i) const override
+    {
+        if (!mBadKey && i == mBadRow)
+            check();
+        return SyntheticLargeMultiSource::valueAt(column, i);
+    }
+
+private:
+    qsizetype mBadRow;
+    bool mBadKey;
+};
+
+class FailingSamples final : public QCPDataSource, public FailsInJobs
+{
+public:
+    qsizetype size() const override { return 1000; }
+    double keyAt(qsizetype i) const override { return double(i); }
+    double valueAt(qsizetype i) const override
+    {
+        check();
+        return double(i % 10);
+    }
+    QCPRange keyRange(bool& found, QCP::SignDomain) const override
+    {
+        found = true;
+        return QCPRange(0, 999);
+    }
+    QCPRange valueRange(bool& found, QCP::SignDomain, const QCPRange&) const override
+    {
+        found = true;
+        return QCPRange(0, 9);
+    }
+    qsizetype findBegin(double, bool) const override { return 0; }
+    qsizetype findEnd(double, bool) const override { return size(); }
+};
+
+class FailingCells final : public QCPDataSource2D, public FailsInJobs
+{
+public:
+    qsizetype xSize() const override { return 100; }
+    qsizetype ySize() const override { return 100; }
+    bool yIs2D() const override { return false; }
+    double xAt(qsizetype i) const override { return double(i); }
+    double yAt(qsizetype, qsizetype j) const override { return double(j); }
+    double zAt(qsizetype i, qsizetype j) const override
+    {
+        check();
+        return double(i + j);
+    }
+    QCPRange xRange(bool& found, QCP::SignDomain) const override { return allOf(found, 99); }
+    QCPRange yRange(bool& found, QCP::SignDomain) const override { return allOf(found, 99); }
+    QCPRange zRange(bool& found, qsizetype, qsizetype) const override { return allOf(found, 198); }
+    qsizetype findXBegin(double) const override { return 0; }
+    qsizetype findXEnd(double) const override { return xSize(); }
+
+private:
+    static QCPRange allOf(bool& found, double last)
+    {
+        found = true;
+        return QCPRange(0, last);
+    }
+};
+
+// Counts the warnings about an error the tests throw, and keeps them out of the log.
+class ErrorWarnings
+{
+public:
+    ErrorWarnings() : mPrevious(qInstallMessageHandler(count)) { sCount = 0; }
+    ~ErrorWarnings() { qInstallMessageHandler(mPrevious); }
+    Q_DISABLE_COPY_MOVE(ErrorWarnings)
+    static int seen() { return sCount.load(); }
+
+private:
+    static void count(QtMsgType type, const QMessageLogContext&, const QString& message)
+    {
+        if (type == QtWarningMsg && message.contains("bad row"))
+            sCount.fetch_add(1);
+    }
+    static inline std::atomic<int> sCount { 0 };
+    QtMessageHandler mPrevious;
+};
+
+std::shared_ptr<QCPDataSource> throwBadRow() { throw std::runtime_error("bad row"); }
+}
+
+void TestPipeline::aRequestBehindAJobThatThrowsStarts_data()
+{
+    QTest::addColumn<bool>("newData"); // else a new viewport
+    QTest::newRow("new data") << true;
+    QTest::newRow("new viewport") << false;
+}
+
+void TestPipeline::aRequestBehindAJobThatThrowsStarts()
+{
+    QFETCH(bool, newData);
+    const ErrorWarnings warnings;
+    QSemaphore gate;
+    std::atomic<int> runs { 0 };
+    std::atomic<bool> cacheKept { false };
+    QThreadPool pool;
+    QCPPipelineScheduler scheduler(&pool);
+    GenericPipeline pipeline(&scheduler);
+    QList<bool> states;
+    connect(&pipeline, &GenericPipeline::busyChanged, this, [&](bool busy) { states << busy; });
+    pipeline.setTransform(TransformKind::ViewportDependent, [&](const QCPDataSource&, const ViewportParams&, std::any& cache)
+    {
+        gate.acquire();
+        cacheKept = cache.has_value();
+        cache = 1; // half made
+        return runs.fetch_add(1) == 0 ? throwBadRow() : onePoint();
+    });
+    pipeline.setSource(onePoint());
+    if (newData)
+        pipeline.setSource(onePoint());
+    else
+        pipeline.onViewportChanged({ { 0, 1 }, { 0, 1 }, 10, 10 });
+    gate.release(2);
+    QTRY_VERIFY_WITH_TIMEOUT(!pipeline.isBusy(), 5000);
+    QCOMPARE(runs.load(), 2);
+    QVERIFY(!cacheKept.load());
+    QVERIFY(pipeline.result());
+    QCOMPARE(states, (QList<bool> { true, false }));
+    QCOMPARE(ErrorWarnings::seen(), 1);
+}
+
+void TestPipeline::aFailedJobKeepsNoResultOfOlderData()
+{
+    const ErrorWarnings warnings;
+    std::atomic<bool> fails { false };
+    QCPPipelineScheduler scheduler;
+    GenericPipeline pipeline(&scheduler);
+    pipeline.setTransform(TransformKind::ViewportDependent, [&](const QCPDataSource&, const ViewportParams&, std::any&)
+                          { return fails.load() ? throwBadRow() : onePoint(); });
+    pipeline.setSource(onePoint());
+    QTRY_VERIFY_WITH_TIMEOUT(!pipeline.isBusy(), 5000);
+    QVERIFY(pipeline.result());
+
+    fails = true;
+    pipeline.onViewportChanged({ { 0, 1 }, { 0, 1 }, 10, 10 });
+    QTRY_VERIFY_WITH_TIMEOUT(!pipeline.isBusy(), 5000);
+    QVERIFY(pipeline.result()); // of the same data
+
+    pipeline.setSource(onePoint());
+    QTRY_VERIFY_WITH_TIMEOUT(!pipeline.isBusy(), 5000);
+    QVERIFY(!pipeline.result());
+
+    fails = false;
+    pipeline.onViewportChanged({ { 0, 2 }, { 0, 1 }, 10, 10 });
+    QTRY_VERIFY_WITH_TIMEOUT(!pipeline.isBusy(), 5000);
+    QVERIFY(pipeline.result());
+    QCOMPARE(ErrorWarnings::seen(), 2);
+}
+
+void TestPipeline::aSynchronousRunThatThrowsGivesNoResult()
+{
+    const ErrorWarnings warnings;
+    GenericPipeline pipeline(nullptr);
+    pipeline.setTransform(TransformKind::ViewportIndependent,
+                          [](const QCPDataSource&, const ViewportParams&, std::any&) { return throwBadRow(); });
+    pipeline.setSource(onePoint());
+    QVERIFY(!pipeline.runSynchronously({}));
+    QCOMPARE(ErrorWarnings::seen(), 1);
+}
+
+void TestPipeline::aJobThatThrowsMayOutliveItsPipeline()
+{
+    const ErrorWarnings warnings;
+    QSemaphore gate;
+    std::atomic<bool> started { false };
+    QThreadPool pool;
+    QCPPipelineScheduler scheduler(&pool);
+    auto pipeline = std::make_unique<GenericPipeline>(&scheduler);
+    pipeline->setTransform(TransformKind::ViewportIndependent, [&](const QCPDataSource&, const ViewportParams&, std::any&)
+    {
+        started = true;
+        gate.acquire();
+        return throwBadRow();
+    });
+    pipeline->setSource(onePoint());
+    QTRY_VERIFY_WITH_TIMEOUT(started.load(), 5000);
+    pipeline.reset();
+    gate.release();
+    pool.waitForDone();
+    QCoreApplication::processEvents();
+    QCOMPARE(ErrorWarnings::seen(), 1);
+}
+
+void TestPipeline::aGraphWhoseJobThrowsDrawsItsRows_data()
+{
+    QTest::addColumn<int>("rows"); // from 1 000 000 on, several threads share them
+    QTest::addColumn<bool>("atTheEnd"); // the bad row: in the part of another thread than the job's
+    QTest::addColumn<bool>("badKey"); // else a bad value
+    QTest::addColumn<bool>("staged"); // the source replaces another one with the next swap
+    for (const int rows : { 120'000, 1'200'000 })
+        for (const bool atTheEnd : { false, true })
+            for (const bool badKey : { false, true })
+                for (const bool staged : { false, true })
+                    QTest::addRow("%d rows, bad %s at the %s%s", rows, badKey ? "key" : "value", atTheEnd ? "end" : "start",
+                                  staged ? ", staged" : "") << rows << atTheEnd << badKey << staged;
+}
+
+void TestPipeline::aGraphWhoseJobThrowsDrawsItsRows()
+{
+    QFETCH(int, rows);
+    QFETCH(bool, atTheEnd);
+    QFETCH(bool, badKey);
+    QFETCH(bool, staged);
+    const ErrorWarnings warnings;
+    mPlot->resize(500, 300);
+    mPlot->xAxis->setRange(0, rows);
+    auto* graph = mPlot->add<QCPGraph>().get();
+    if (staged)
+    {
+        graph->setDataSource(oneColumnSource({ 0, 1 }, { 0, 1 }));
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        graph->setDeferredDataSwap(true);
+    }
+    QSignalSpy jobs(&graph->pipeline(), &QCPGraphPipeline::finished);
+    const auto source = std::make_shared<FailingRows>(rows, atTheEnd ? rows - 2 : 1, badKey);
+    graph->setDataSource(source);
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->busy() && !graph->hasPendingData(), 5000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(graph->mCore.recordedPolylinePointCount() > 500);
+    QVERIFY(!graph->mL2Result);
+
+    mPlot->xAxis->setRange(0, rows / 2); // nothing asks for the same job again
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTest::qWait(200);
+    QVERIFY(!graph->busy());
+    QCOMPARE(jobs.count(), 1);
+    QCOMPARE(ErrorWarnings::seen(), 1);
+
+    source->failing = false;
+    graph->setDeferredDataSwap(false);
+    graph->setDataSource(source); // as after an edit of the rows
+    QTRY_VERIFY_WITH_TIMEOUT(graph->mL1Cache, 5000);
+}
+
+void TestPipeline::aGraphWhoseColouredJobThrowsDrawsItsRows()
+{
+    const ErrorWarnings warnings;
+    constexpr int rows = 120'000;
+    mPlot->resize(500, 300);
+    mPlot->xAxis->setRange(0, rows);
+    auto* graph = mPlot->add<QCPGraph>().get();
+    const auto source = std::make_shared<FailingRows>(rows, 1, false);
+    source->failing = false;
+    graph->setDataSource(source);
+    QTRY_VERIFY_WITH_TIMEOUT(graph->mL1Cache, 5000);
+    source->failing = true;
+    graph->setColorValues(std::vector<double>(rows, 1.0)); // asks for a summary with row numbers
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->busy(), 5000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    const auto* line = recordedLine(graph->mCore.recordedList());
+    QVERIFY(line && line->points->size() > 500);
+    QVERIFY(line->colours);
+    QCOMPARE(ErrorWarnings::seen(), 1);
+}
+
+void TestPipeline::aMapWhoseJobThrowsKeepsItsImage()
+{
+    const ErrorWarnings warnings;
+    mPlot->resize(300, 300);
+    mPlot->xAxis->setRange(0, 99);
+    mPlot->yAxis->setRange(0, 99);
+    auto* map = mPlot->add<QCPColorMap2>().get();
+    const auto cells = std::make_shared<FailingCells>();
+    cells->failing = false;
+    map->setDataSource(cells);
+    QTRY_VERIFY_WITH_TIMEOUT(map->pipeline().result() && !map->busy(), 5000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTest::qWait(100);
+    QVERIFY(!map->busy());
+
+    cells->failing = true;
+    QSignalSpy jobs(&map->pipeline(), &QCPColormapPipeline::finished);
+    mPlot->resize(400, 300);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTRY_VERIFY_WITH_TIMEOUT(jobs.count() >= 1, 5000);
+    QTest::qWait(300);
+    QVERIFY(!map->busy());
+    QCOMPARE(jobs.count(), 1);
+    QCOMPARE(ErrorWarnings::seen(), 1);
+    QVERIFY(map->pipeline().result());
+}
+
+void TestPipeline::binsOfAJobThatThrowsAreNotTheOldOnes_data()
+{
+    QTest::addColumn<QString>("kind");
+    for (const char* kind : { "colour map", "2D histogram", "histogram" })
+        QTest::newRow(kind) << kind;
+}
+
+void TestPipeline::binsOfAJobThatThrowsAreNotTheOldOnes()
+{
+    QFETCH(QString, kind);
+    const ErrorWarnings warnings;
+    mPlot->xAxis->setRange(0, 99);
+    mPlot->yAxis->setRange(0, 99);
+    int jobs = 0;
+    const auto count = [&jobs](uint64_t) { ++jobs; };
+    std::function<void(bool)> setSource;
+    std::function<bool()> hasResult;
+    QCPPlottable* plottable = nullptr;
+    const auto failing = [](auto source, bool fails)
+    {
+        source->failing = fails;
+        return source;
+    };
+    if (kind == "colour map")
+    {
+        auto* map = mPlot->add<QCPColorMap2>().get();
+        connect(&map->pipeline(), &QCPColormapPipeline::finished, this, count);
+        setSource = [=](bool fails) { map->setDataSource(failing(std::make_shared<FailingCells>(), fails)); };
+        hasResult = [=] { return map->pipeline().result() != nullptr; };
+        plottable = map;
+    }
+    else if (kind == "2D histogram")
+    {
+        auto* histogram = mPlot->add<QCPHistogram2D>().get();
+        connect(&histogram->pipeline(), &QCPHistogramPipeline::finished, this, count);
+        setSource = [=](bool fails) { histogram->setDataSource(failing(std::make_shared<FailingSamples>(), fails)); };
+        hasResult = [=] { return histogram->pipeline().result() != nullptr; };
+        plottable = histogram;
+    }
+    else
+    {
+        auto* histogram = mPlot->add<QCPHistogram>().get();
+        connect(&histogram->pipeline(), &QCPHistogram1DPipeline::finished, this, count);
+        setSource = [=](bool fails) { histogram->setDataSource(failing(std::make_shared<FailingRows>(1000, 1, false), fails)); };
+        hasResult = [=] { return histogram->histogram() != nullptr; };
+        plottable = histogram;
+    }
+    setSource(false);
+    QTRY_VERIFY_WITH_TIMEOUT(hasResult() && !plottable->busy(), 5000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTest::qWait(100);
+    jobs = 0;
+
+    setSource(true);
+    QTRY_VERIFY_WITH_TIMEOUT(jobs > 0, 5000);
+    for (int i = 0; i < 5; ++i)
+    {
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        QTest::qWait(30);
+    }
+    QVERIFY(!plottable->busy());
+    QVERIFY(!hasResult());
+    QCOMPARE(ErrorWarnings::seen(), 1); // and no job after it
+
+    setSource(false);
+    QTRY_VERIFY_WITH_TIMEOUT(hasResult() && !plottable->busy(), 5000);
+}
+
+void TestPipeline::workOnThePoolThatThrowsWarnsOnce()
+{
+    const ErrorWarnings warnings;
+    GenericPipeline pipeline(nullptr);
+    bool ended = false;
+    pipeline.runOnPool([] { throw std::runtime_error("bad row"); }, [&] { ended = true; });
+    QTRY_VERIFY_WITH_TIMEOUT(ended, 5000);
+    QCOMPARE(ErrorWarnings::seen(), 1);
 }
 
 void TestPipeline::aJobDroppedByItsDeadSchedulerWaitsForTheNext()
@@ -4792,14 +5187,6 @@ void TestPipeline::stepCentreOnANegativeLogAxis()
 
 namespace
 {
-const qcp::PolylineDataCmd* recordedLine(const QCPDrawList& recorded)
-{
-    for (const auto& command : recorded.commands)
-        if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
-            return line;
-    return nullptr;
-}
-
 // How many of the pixel columns of the plot a recorded line has a point in.
 int columnsDrawn(const QCPDrawList& recorded, const QCPAxis& keyAxis)
 {

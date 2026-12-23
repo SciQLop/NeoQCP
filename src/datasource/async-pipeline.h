@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <any>
 #include <atomic>
+#include <exception>
 #include <optional>
 #include <type_traits>
 #include "pipeline-scheduler.h"
@@ -42,6 +43,28 @@ template <typename In>
 }
 [[nodiscard]] QCP_LIB_DECL std::shared_ptr<const QCPMultiDataSource>
 sourceForJob(const std::shared_ptr<const QCPMultiDataSource>& source);
+
+QCP_LIB_DECL void warnOfFailedWork(const char* error);
+
+//! Runs \a work; false, with one warning, when it throws.
+template <typename Work>
+[[nodiscard]] bool succeeds(Work&& work)
+{
+    try
+    {
+        work();
+        return true;
+    }
+    catch (const std::exception& error)
+    {
+        warnOfFailedWork(error.what());
+    }
+    catch (...)
+    {
+        warnOfFailedWork("unknown error");
+    }
+    return false;
+}
 } // namespace qcp::detail
 
 enum class TransformKind { ViewportIndependent, ViewportDependent };
@@ -82,7 +105,7 @@ public:
     [[nodiscard]] bool waitsForScheduler() const;
 
     //! Runs \a work on the shared pool, whatever the scheduler and beside the jobs, then \a done on
-    //! this pipeline's thread, also when \a work threw. A pipeline deleted meanwhile runs no \a done.
+    //! this pipeline's thread, also when \a work threw (one warning). A pipeline deleted meanwhile runs no \a done.
     void runOnPool(std::function<void()> work, std::function<void()> done);
 
     // Generation bumped by every data/viewport change; finished(gen) reports
@@ -140,6 +163,7 @@ protected:
     quint64 mSchedulerSerial = 0;
     std::atomic<uint64_t> mGeneration{0};
     uint64_t mDisplayedGeneration = 0;
+    uint64_t mDataGeneration = 0; // of the latest data change, under mMutex
 
     mutable QMutex mMutex;
     std::any mCache;
@@ -231,7 +255,8 @@ public:
     }
 
     //! The viewport \ref result was made for. The latest job asked for (\ref lastViewport) may
-    //! still be running: until it lands, the result is the one of an earlier viewport.
+    //! still be running: until it lands, the result is the one of an earlier viewport. After a job
+    //! that gave no result, it is the viewport of that job: asking for it again gives nothing.
     [[nodiscard]] ViewportParams resultViewport() const
     {
         QMutexLocker lock(&mMutex);
@@ -260,6 +285,7 @@ public:
     // Run the transform synchronously (blocking) and store the result.
     // Use this during export (savePdf/toPixmap) where the event loop is not running.
     // Results of jobs started for older requests are dropped when they land (no finished()).
+    // False when there is no new result: nothing to transform, or the transform gave none or threw.
     [[nodiscard]] bool runSynchronously(const ViewportParams& vp)
     {
         QMutexLocker lock(&mMutex);
@@ -270,7 +296,9 @@ public:
         mLastViewport = vp;
         lock.unlock();
 
-        auto out = transform(*source, vp, cache);
+        std::shared_ptr<Out> out;
+        if (!qcp::detail::succeeds([&] { out = transform(*source, vp, cache); }))
+            cache.reset();
 
         lock.relock();
         mCache = std::move(cache);
@@ -284,6 +312,7 @@ public:
         // replace it when it lands. A job of the latest request still may: it is the one made
         // for the screen, when this run was for an export of another size.
         const uint64_t latest = mGeneration.load();
+        mResultGeneration = latest;
         if (latest > 0)
             mDisplayedGeneration = std::max(mDisplayedGeneration, latest - 1);
         return true;
@@ -309,7 +338,10 @@ protected:
 
         return [source, transform, vp, cache = std::move(cache),
                     generation, guard, self]() mutable {
-            auto result = transform(*source, vp, cache);
+            Delivery delivery { nullptr, vp };
+            delivery.failed = !qcp::detail::succeeds([&] { delivery.result = transform(*source, vp, cache); });
+            if (delivery.failed)
+                cache.reset(); // it may be half made
 
             // Held across check + invoke: the destructor takes the same mutex
             // before flipping `destroyed`, so `self` cannot die in between.
@@ -318,23 +350,28 @@ protected:
             QMutexLocker lock(&guard->mutex);
             if (guard->destroyed) return;
 
-            QMetaObject::invokeMethod(self, [self, result = std::move(result),
-                                              cache = std::move(cache), generation, vp]() mutable {
-                self->deliverResult(generation, std::move(cache),
-                                    std::any(Delivery {std::move(result), vp}));
+            QMetaObject::invokeMethod(self, [self, delivery = std::move(delivery),
+                                              cache = std::move(cache), generation]() mutable {
+                self->deliverResult(generation, std::move(cache), std::any(std::move(delivery)));
             }, Qt::QueuedConnection);
         };
     }
 
-    void applyResult(uint64_t, std::any result) override
+    void applyResult(uint64_t generation, std::any result) override
     {
-        if (auto* delivery = std::any_cast<Delivery>(&result))
-            if (delivery->result)
-            {
-                QMutexLocker lock(&mMutex);
-                mResult = std::move(delivery->result);
-                mResultViewport = delivery->viewport;
-            }
+        auto* delivery = std::any_cast<Delivery>(&result);
+        if (!delivery)
+            return;
+        QMutexLocker lock(&mMutex);
+        mResultViewport = delivery->viewport;
+        if (delivery->result)
+        {
+            mResult = std::move(delivery->result);
+            mResultGeneration = generation;
+        }
+        // A job that failed for a new viewport leaves the earlier result, one for new data must not.
+        else if (delivery->failed && mResultGeneration < mDataGeneration && mDataGeneration <= generation)
+            mResult.reset();
     }
 
 private:
@@ -342,12 +379,14 @@ private:
     {
         std::shared_ptr<Out> result;
         ViewportParams viewport;
+        bool failed = false;
     };
 
     std::shared_ptr<const In> mSource;
     TransformFn mTransform;
     std::shared_ptr<Out> mResult;
     ViewportParams mResultViewport;
+    uint64_t mResultGeneration = 0;
 };
 
 using QCPColormapPipeline = QCPAsyncPipeline<QCPDataSource2D, QCPColorMapData>;
