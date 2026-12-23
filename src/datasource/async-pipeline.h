@@ -355,8 +355,9 @@ protected:
             QMutexLocker lock(&guard->mutex);
             if (guard->destroyed) return;
 
-            QMetaObject::invokeMethod(self, [self, delivery = std::move(delivery),
+            QMetaObject::invokeMethod(self, [self, source, delivery = std::move(delivery),
                                               cache = std::move(cache), generation]() mutable {
+                self->mLandingSource = source;
                 self->deliverResult(generation, std::move(cache), std::any(std::move(delivery)));
             }, Qt::QueuedConnection);
         };
@@ -386,11 +387,15 @@ private:
     friend class QCPColorMap2;
     friend class QCPHistogram;
     friend class QCPHistogram2D;
+    friend class QCPGraph; // it tells which rows a job without a result has read
     [[nodiscard]] bool resultIsOfOlderData() const
     {
         QMutexLocker lock(&mMutex);
         return mResultGeneration < mDataGeneration;
     }
+
+    //! What the job that lands has read. For a finished() slot: a snapshot goes right after it.
+    [[nodiscard]] std::shared_ptr<const In> landingSource() const { return mLandingSource.lock(); }
 
     struct Delivery
     {
@@ -399,6 +404,7 @@ private:
     };
 
     std::shared_ptr<const In> mSource;
+    std::weak_ptr<const In> mLandingSource;
     TransformFn mTransform;
     std::shared_ptr<Out> mResult;
     ViewportParams mResultViewport;

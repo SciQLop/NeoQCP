@@ -439,7 +439,11 @@ void QCPGraph::stagedRowsStreamed()
 void QCPGraph::followShownRows(std::shared_ptr<qcp::algo::RowSummary> summary)
 {
     auto followed = qcp::followStream(std::move(summary), *mOwnedSource, mWantOrigin->load());
-    if (followed.summary)
+    // With nothing to draw from yet, the frame on screen stays until the job lands. The rows of its
+    // bins may have moved: they give no colour any more.
+    if (!followed.summary)
+        mL2HasOrigin = false;
+    if (followed.summary || followed.wantsJob)
         setSummary(std::move(followed.summary));
     else
         useNoSummary();
@@ -1021,6 +1025,8 @@ void QCPGraph::shownJobEnded(std::shared_ptr<qcp::algo::RowSummary> made, bool i
     }
     else if (made)
         setSummary(std::move(made));
+    else if (rowsCameSinceTheLandingJob())
+        followShownRows(mL1Cache ? mL1Cache : summaryToFill());
     // Rows that all share one key span no range to bin, or the job failed: the raw rows are what
     // there is to draw, unless a later job (for the colours) does better, or the summary that the
     // job was to replace is still good.
@@ -1037,9 +1043,23 @@ void QCPGraph::stagedJobEnded(std::shared_ptr<qcp::algo::RowSummary> made)
         followStagedRows(qcp::newerSummary(std::move(made), present));
         return;
     }
+    if (!made && rowsCameSinceTheLandingJob())
+    {
+        followStagedRows(present ? present : summaryToFill());
+        return;
+    }
     const bool presentIsGood = present && present->rowCount == mPendingSource->size();
     mPendingL1 = made || !presentIsGood ? made : present;
     markPendingReady();
+}
+
+bool QCPGraph::rowsCameSinceTheLandingJob() const
+{
+    const auto source = mPipeline.landingSource();
+    const auto* read = dynamic_cast<const QCPGrowableMultiDataSource*>(source.get());
+    return read && mOwnedSource
+        && (read->firstRowNumber() != mOwnedSource->firstRowNumber()
+            || read->size() != mOwnedSource->size());
 }
 
 void QCPGraph::useNoSummary()

@@ -69,7 +69,12 @@ private slots:
     void anotherKindOfEditWhileAJobRuns();
     void aBigBlockGoesToAJob_data();
     void aBigBlockGoesToAJob();
-    void aBigBlockAloneIsDrawn();
+    void aBigBlockAloneWaitsForItsJob_data();
+    void aBigBlockAloneWaitsForItsJob();
+    void aBigBlockOnOneKeyIsDrawnRaw();
+    void aJobWithoutASummaryGivesWayToNewerRows_data();
+    void aJobWithoutASummaryGivesWayToNewerRows();
+    void failingJobsAreTriedAgainForNewerRowsOnly();
     void aJobBehindTheSummaryTakesNoRowAway();
     void whatDropsTheCount_data();
     void whatDropsTheCount();

@@ -830,6 +830,27 @@ void TestDataSwap::aReadyStagedSourceTakesAStream()
     QCOMPARE(graph->pipeline().currentGeneration(), generation + (needsAJob ? 1 : 0));
 }
 
+void TestDataSwap::aStagedJobWithoutASummaryGivesWayToNewerRows()
+{
+    constexpr int n = 120'000;
+    constexpr int block = 50'000;
+    QCPGraph* graph = drawnLargeGraph(mPlot, n);
+    QVERIFY(graph->hasRenderedRange());
+    mPlot->setDataSwapDebounceMs(1);
+    const JobsHeldBack jobs(*mPlot);
+    graph->setData(std::vector<double>(n, 0.0), sines(n, 2)); // one key: no summary
+    const auto generation = graph->pipeline().currentGeneration();
+    for (int i = 0; i < 4; ++i)
+        appendTo(*graph, 1 + i * block, block);
+    jobs.open();
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->hasPendingData() && !graph->pipeline().isBusy(), 10'000);
+
+    QCOMPARE(graph->pipeline().currentGeneration(), generation + 1);
+    QVERIFY(graph->mL1Cache);
+    QCOMPARE(graph->mL1Cache->rowCount, n + 4 * block);
+    QCOMPARE(graph->mL1Cache->lastKeys.back(), 4.0 * block);
+}
+
 void TestDataSwap::aSlotOfAStagedEditMayDeleteTheGraph_data()
 {
     QTest::addColumn<int>("rows");

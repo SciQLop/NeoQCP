@@ -134,6 +134,9 @@ Rows appended to a graph's own data, or removed at the front, need no job: the g
 
 - A block of more than 250 000 values to read. The summary goes on without it until the job lands.
 - Slots 8 times larger, or more, than those of a new summary, after many rows left the front.
+- Colours by value on a summary without row numbers.
+- A job that landed with too many missed rows to read on the GUI thread. One more job reads them.
+- A job that ended without a summary, when rows came since it started and there are too many to read at once. For the same rows it is not tried again.
 
 ## Busy State
 

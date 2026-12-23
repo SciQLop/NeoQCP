@@ -84,8 +84,9 @@ public:
     virtual void setDataSource(std::shared_ptr<QCPMultiDataSource> source);
     [[nodiscard]] QCPMultiDataSourceOps<QCPMultiDataSource> dataSource() const;
     //! The rows this line draws on screen: its L2 bins when it has some, its own data otherwise.
-    //! Rows appended, or removed at the front, are in the bins at once. After any other edit those are
-    //! the bins from before it, until the new ones are ready.
+    //! Rows appended, or removed at the front, are in the bins at once, except for a very big block:
+    //! that one, and the rows after it, wait for a job. After any other edit those are the bins from
+    //! before it, until the new ones are ready.
     [[nodiscard]] QCPMultiDataSourceOps<const QCPMultiDataSource> drawnDataSource() const;
     //! The source an edit applies to: the staged one while a deferred swap waits, else the displayed one.
     [[nodiscard]] QCPMultiDataSourceOps<const QCPMultiDataSource> editedDataSource() const;
@@ -387,8 +388,8 @@ protected:
     // draw() is const: what it resolves for this frame is mutable state, not cached pixels.
     mutable std::shared_ptr<QCPMultiDataSource> mL2Result;
     mutable std::optional<ViewportParams> mBinnedView; // what mL2Result was made for from mL1Cache
-    //! Made by an export when mL1Cache is missing, or lacks the row numbers the colours need. Null
-    //! when there is none to make.
+    //! Made by an export when mL1Cache is missing, or lacks rows or the row numbers the colours need.
+    //! Null when there is none to make.
     mutable std::optional<std::shared_ptr<qcp::algo::RowSummary>> mExportSummary;
     bool mNeedsResampling = false; // there are more rows than a line should draw
     bool mHasNoSummary = false; // there is none to wait for: the raw rows are drawn
@@ -592,6 +593,8 @@ private:
     void followStagedRows(std::shared_ptr<qcp::algo::RowSummary> summary);
     void shownJobEnded(std::shared_ptr<qcp::algo::RowSummary> made, bool isTheNewest);
     void stagedJobEnded(std::shared_ptr<qcp::algo::RowSummary> made);
+    //! A job without a summary is worth another try then, and only then.
+    [[nodiscard]] bool rowsCameSinceTheLandingJob() const;
     //! A summary that knows no row yet, for the source an edit applies to.
     [[nodiscard]] std::shared_ptr<qcp::algo::RowSummary> summaryToFill() const;
     void requestSummary(uint64_t acceptedGeneration);

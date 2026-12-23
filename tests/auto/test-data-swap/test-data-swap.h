@@ -39,6 +39,7 @@ private slots:
     void aStagedSourceBecomesReadyInAStream();
     void aReadyStagedSourceTakesAStream_data();
     void aReadyStagedSourceTakesAStream();
+    void aStagedJobWithoutASummaryGivesWayToNewerRows();
     void aSlotOfAStagedEditMayDeleteTheGraph_data();
     void aSlotOfAStagedEditMayDeleteTheGraph();
     void anAppendWithNothingStagedStagesNothing();
