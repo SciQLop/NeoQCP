@@ -1542,7 +1542,7 @@ void Benchmark::QCPGraph_FeedAppend1000_data()
 
 // 1000 one-row appends that wait in the queue. They run in turns of about 10 ms, and the time covers what
 // the event loop does between the turns: repaints, and new resampling jobs of the big graph. The big
-// graph's rows are copied when an append finds a running job reading them, once per job.
+// graph's rows are copied once, by the first append: setData() leaves no room behind them.
 void Benchmark::QCPGraph_FeedAppend1000()
 {
     QFETCH(int, rows);

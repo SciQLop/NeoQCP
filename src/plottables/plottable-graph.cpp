@@ -368,7 +368,7 @@ void QCPGraph::setOwnedSource(std::shared_ptr<QCPGrowableMultiDataSource> source
     installSource(std::move(source));
 }
 
-void QCPGraph::installSource(std::shared_ptr<QCPMultiDataSource> source, OldBins oldBins)
+void QCPGraph::installSource(std::shared_ptr<QCPMultiDataSource> source)
 {
     // Dropping the colour scale signals colorScaleChanged: deliver it once this graph is done,
     // so a slot may delete it.
@@ -380,7 +380,7 @@ void QCPGraph::installSource(std::shared_ptr<QCPMultiDataSource> source, OldBins
     if (canDefer)
         stagePendingSource(std::move(source));
     else
-        applySourceNow(std::move(source), oldBins);
+        applySourceNow(std::move(source));
 }
 
 std::shared_ptr<QCPGrowableMultiDataSource> QCPGraph::ownedSourceForAppend() const
@@ -414,27 +414,30 @@ void QCPGraph::ownedSourceChanged()
 bool QCPGraph::editOwnedSource(
     const std::function<bool(QCPGrowableMultiDataSource&)>& edit)
 {
-    if (!mOwnedSource)
+    if (!mOwnedSource || !edit(*mOwnedSource))
         return false;
-    if (!mPipeline.isReading(mOwnedSource.get()))
-    {
-        if (!edit(*mOwnedSource))
-            return false;
-        ownedSourceChanged();
-        return true;
-    }
-
-    // Edit a copy and install it; the old object stays alive in the job. No job has the copy yet, so
-    // the edits that follow are made in place until one starts for it.
-    auto edited = mOwnedSource->clone();
-    if (!edit(*edited))
-        return false;
-    mOwnedSource = edited;
-    if (mPendingSource)
-        stagePendingSource(std::move(edited));
-    else
-        installSource(std::move(edited), OldBins::KeepUntilTheJobLands);
+    if (mOwnedSource->lastEdit().added > 0 && mOwnedSource->needsRoomAhead())
+        startRoomCopy();
+    ownedSourceChanged(); // last: a slot may delete this graph
     return true;
+}
+
+void QCPGraph::startRoomCopy()
+{
+    if (!mOwnedSource || std::exchange(mRoomCopyRuns, true))
+        return;
+    auto copy = std::make_shared<QCPGrowableMultiDataSource::RoomCopy>(mOwnedSource->roomCopy());
+    mPipeline.runOnPool([copy] { copy->make(); },
+                        [this, copy]() mutable { roomCopyEnded(std::move(copy)); });
+}
+
+void QCPGraph::roomCopyEnded(std::shared_ptr<QCPGrowableMultiDataSource::RoomCopy> copy)
+{
+    mRoomCopyRuns = false;
+    // Refused when the graph has other rows by now: they are not in the buffer that was copied.
+    [[maybe_unused]] const bool adopted = mOwnedSource && mOwnedSource->adopt(*copy);
+    // Whichever buffer is not used any more dies with the copy, and freeing a big one takes time.
+    QCPPipelineScheduler::sharedPool()->start([copy = std::move(copy)] { });
 }
 
 void QCPGraph::setData(const QVector<double>& keys, const QVector<double>& values,
@@ -650,7 +653,7 @@ void QCPGraph::setDeferredDataSwap(bool enabled)
         qcpEmit(this, mParentPlot, &QCPGraph::deferredDataSwapChanged, mDeferredDataSwap);
 }
 
-void QCPGraph::applySourceNow(std::shared_ptr<QCPMultiDataSource> source, OldBins oldBins)
+void QCPGraph::applySourceNow(std::shared_ptr<QCPMultiDataSource> source)
 {
     const QPointer<QCPGraph> alive(this);
     mPendingSource.reset();
@@ -665,10 +668,9 @@ void QCPGraph::applySourceNow(std::shared_ptr<QCPMultiDataSource> source, OldBin
     mL2HasOrigin = false;
     syncComponentCount(mDataSource.get());
     mL1Cache.reset();
+    mL2Result.reset();
     mL2Dirty = false;
     mNeedsResampling = mDataSource && !drawsInDataSpace() && isAboveResampleThreshold(*mDataSource);
-    if (oldBins == OldBins::Drop || !mNeedsResampling)
-        mL2Result.reset();
     if (drawsInDataSpace() || !mDataSource)
     {
         // B2: the displayed source is drawn directly; no job is started or consulted.

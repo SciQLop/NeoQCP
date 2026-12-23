@@ -1,4 +1,5 @@
 #include "async-pipeline.h"
+#include "growable-multi-datasource.h"
 #include "pipeline-scheduler.h"
 #include "../Profiling.hpp"
 #include "../axis/axis.h"
@@ -17,6 +18,14 @@ ViewportParams ViewportParams::fromAxes(const QCPAxis* keyAxis, const QCPAxis* v
     vp.keyScale = keyAxis->scale();
     vp.valueScale = valueAxis->scale();
     return vp;
+}
+
+std::shared_ptr<const QCPMultiDataSource>
+qcp::detail::sourceForJob(const std::shared_ptr<const QCPMultiDataSource>& source)
+{
+    if (const auto* growable = dynamic_cast<const QCPGrowableMultiDataSource*>(source.get()))
+        return growable->snapshot();
+    return source;
 }
 
 // Travels with a submitted job and tells the pipeline when the job is destroyed without having
@@ -75,12 +84,6 @@ bool QCPAsyncPipelineBase::isBusy() const
     return mGeneration.load() > mDisplayedGeneration;
 }
 
-bool QCPAsyncPipelineBase::isReadingSource(const void* source) const
-{
-    QMutexLocker lock(&mMutex);
-    return source && source == mReadSource;
-}
-
 void QCPAsyncPipelineBase::emitBusyIfNeeded(QMutexLocker<QMutex>& lock)
 {
     const bool shouldEmitBusy = !mWasBusy;
@@ -112,7 +115,6 @@ void QCPAsyncPipelineBase::setScheduler(QCPPipelineScheduler* scheduler)
         if (!job)
             return;
         priority = mDeferredPriority;
-        mReadSource = job.source;
     }
     launch(scheduler, priority, std::move(job));
 }
@@ -146,20 +148,31 @@ void QCPAsyncPipelineBase::launch(QCPPipelineScheduler* scheduler,
 {
     if (!scheduler)
     {
-        job.run();
+        job();
         return;
     }
     scheduler->submit(priority, [notice = std::make_shared<DropNotice>(this, mDestroyGuard, scheduler->serial()),
-                                 run = std::move(job.run)] {
+                                 run = std::move(job)] {
         notice->jobStarts();
         run();
     });
 }
 
+void QCPAsyncPipelineBase::runOnPool(std::function<void()> work, std::function<void()> done)
+{
+    QCPPipelineScheduler::sharedPool()->start(
+        [this, guard = mDestroyGuard, work = std::move(work), done = std::move(done)]() mutable
+        {
+            try { work(); } catch (...) { } // as the scheduler does with a job
+            QMutexLocker lock(&guard->mutex); // as a job does to deliver, see makeJob()
+            if (!guard->destroyed)
+                QMetaObject::invokeMethod(this, std::move(done), Qt::QueuedConnection);
+        });
+}
+
 void QCPAsyncPipelineBase::restartDroppedJob(quint64 schedulerSerial)
 {
     QMutexLocker lock(&mMutex);
-    mReadSource = nullptr;
     if (mRetired)
         return;
     // Only a dying scheduler drops a job that has not started. Still bound to it: the request
@@ -204,7 +217,6 @@ void QCPAsyncPipelineBase::submit(QCPPipelineScheduler::Priority priority, Job j
             mDeferredPriority = priority;
             return;
         }
-        mReadSource = job.source;
     }
     launch(scheduler, priority, std::move(job));
 }
@@ -369,8 +381,6 @@ void QCPAsyncPipelineBase::deliverResult(uint64_t generation, std::any cache, st
     // No destroyed-check needed: this only runs as a queued metacall on a live
     // object (Qt purges pending metacalls when the receiver is deleted).
     QMutexLocker lock(&mMutex);
-    // The job that made this result is done with its source, whoever still wants the result.
-    mReadSource = nullptr;
     // The shared landing point of every pipeline: a retired owner's job changes nothing, emits
     // nothing and asks for no repaint (QCPTeardown::retireParts).
     if (mRetired)

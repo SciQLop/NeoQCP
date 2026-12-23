@@ -12,6 +12,7 @@
 #include <mutex>
 #include <datasource/async-pipeline.h>
 #include <datasource/graph-resampler.h>
+#include <datasource/growable-multi-datasource.h>
 #include <datasource/histogram-binner.h>
 #include <datasource/pipeline-scheduler.h>
 #include <datasource/resampled-multi-datasource.h>
@@ -1264,47 +1265,6 @@ void dieWithAQueuedJob(auto& owner, QThreadPool& pool, GenericPipeline& pipeline
     releaser.join();
     pool.waitForDone();
 }
-
-//! A pipeline whose jobs each wait for one land(); a synchronous run on this thread does not wait.
-class HeldJobs
-{
-public:
-    explicit HeldJobs(TransformKind kind = TransformKind::ViewportIndependent)
-    {
-        pipeline.setTransform(kind, [this, gui = QThread::currentThread()](
-                                        const QCPDataSource&, const ViewportParams&, std::any&) {
-            if (QThread::currentThread() != gui)
-                mGate.acquire();
-            return onePoint();
-        });
-    }
-    ~HeldJobs() { mGate.release(100); }
-    Q_DISABLE_COPY_MOVE(HeldJobs)
-
-    //! Lets the running job end and delivers its result.
-    [[nodiscard]] bool land()
-    {
-        QSignalSpy landed(&pipeline, &GenericPipeline::finished);
-        mGate.release();
-        return landed.wait(5000);
-    }
-
-    //! The same for a job whose result is dropped without a signal.
-    void landQuietly()
-    {
-        mGate.release();
-        mPool.waitForDone();
-        QCoreApplication::processEvents();
-    }
-
-private:
-    QSemaphore mGate;
-    QThreadPool mPool;
-
-public:
-    QCPPipelineScheduler scheduler { &mPool };
-    GenericPipeline pipeline { nullptr };
-};
 }
 
 void TestPipeline::aTakenGraphResamplesAfterItsOldPlotDroppedTheJob_data()
@@ -1411,107 +1371,105 @@ void TestPipeline::aNewSchedulerAtADeadOnesAddressGetsTheDroppedJob()
     QVERIFY(!pipeline.isBusy());
 }
 
-void TestPipeline::isReadingFollowsTheJobs()
+void TestPipeline::aJobReadsTheRowsItWasMadeFor_data()
 {
-    HeldJobs held;
-    held.pipeline.setScheduler(&held.scheduler);
-    const auto a = onePoint();
-    const auto b = onePoint();
-    QVERIFY(!held.pipeline.isReading(a.get()));
-    QVERIFY(!held.pipeline.isReading(nullptr));
-
-    held.pipeline.setSource(a);
-    QVERIFY(held.pipeline.isReading(a.get()));
-    held.pipeline.setSource(b); // waits behind the running job
-    QVERIFY(held.pipeline.isReading(a.get()));
-    QVERIFY(!held.pipeline.isReading(b.get()));
-
-    QVERIFY(held.land()); // the pending job starts
-    QVERIFY(!held.pipeline.isReading(a.get()));
-    QVERIFY(held.pipeline.isReading(b.get()));
-
-    QVERIFY(held.land());
-    QVERIFY(!held.pipeline.isReading(b.get()));
-    QVERIFY(!held.pipeline.isReading(nullptr));
+    QTest::addColumn<bool>("waitsForAScheduler");
+    QTest::newRow("running") << false;
+    QTest::newRow("deferred") << true;
 }
 
-void TestPipeline::isReadingOutlivesTheInterestInTheResult_data()
+// The source a graph owns is edited while its jobs run or wait: each reads a snapshot.
+void TestPipeline::aJobReadsTheRowsItWasMadeFor()
 {
-    QTest::addColumn<std::function<void(GenericPipeline&)>>("loseInterest");
-    const auto row = [](const char* name, std::function<void(GenericPipeline&)> act)
-    { QTest::newRow(name) << std::move(act); };
-    row("source cleared", [](GenericPipeline& p) { p.setSource(nullptr); });
-    row("transform cleared", [](GenericPipeline& p) { p.clearTransform(); });
-    row("superseded", [](GenericPipeline& p) { p.supersedeEarlierJobs(); });
-    row("retired", [](GenericPipeline& p) { p.retire(); });
-    row("taken from its plot", [](GenericPipeline& p) { p.deferJobs(); });
+    QFETCH(bool, waitsForAScheduler);
+    QSemaphore gate;
+    std::vector<std::vector<double>> keysRead; // by each job, one at a time
+    QThreadPool pool;
+    QCPPipelineScheduler scheduler(&pool);
+    QCPGraphPipeline pipeline(waitsForAScheduler ? nullptr : &scheduler);
+    pipeline.setTransform(
+        TransformKind::ViewportIndependent,
+        [&](const QCPMultiDataSource& source, const ViewportParams&, std::any&)
+            -> std::shared_ptr<QCPMultiDataSource>
+        {
+            gate.acquire();
+            keysRead.emplace_back(source.rawKeyData(), source.rawKeyData() + source.size());
+            return {};
+        });
+    const auto source = std::make_shared<QCPGrowableMultiDataSource>(std::vector<double> { 0, 1, 2 },
+                                                                     oneColumn({ 0, 1, 2 }));
+    const double value[] = { 9 };
+    pipeline.setSource(source);
+    QVERIFY(source->append(3, value));
+    QVERIFY(source->removeBefore(1));
+    if (!waitsForAScheduler)
+        pipeline.onDataChanged(); // waits behind the running job
+    QVERIFY(source->append(1.5, value));
+    QVERIFY(source->removeAfter(2));
+
+    gate.release(2);
+    if (waitsForAScheduler)
+        pipeline.setScheduler(&scheduler);
+    QTRY_VERIFY_WITH_TIMEOUT(!pipeline.isBusy(), 5000);
+    std::vector<std::vector<double>> expected { { 0, 1, 2 } };
+    if (!waitsForAScheduler)
+        expected.push_back({ 1, 2, 3 });
+    QCOMPARE(keysRead, expected);
 }
 
-void TestPipeline::isReadingOutlivesTheInterestInTheResult()
+void TestPipeline::aJobReadsAUsersSourceItself()
 {
-    QFETCH(std::function<void(GenericPipeline&)>, loseInterest);
-    HeldJobs held;
-    held.pipeline.setScheduler(&held.scheduler);
-    const auto source = onePoint();
-    held.pipeline.setSource(source);
-
-    loseInterest(held.pipeline);
-    QVERIFY(held.pipeline.isReading(source.get()));
-    held.landQuietly();
-    QVERIFY(!held.pipeline.isReading(source.get()));
+    std::atomic<const QCPMultiDataSource*> read { nullptr };
+    QThreadPool pool;
+    QCPPipelineScheduler scheduler(&pool);
+    QCPGraphPipeline pipeline(&scheduler);
+    pipeline.setTransform(TransformKind::ViewportIndependent,
+                          [&](const QCPMultiDataSource& source, const ViewportParams&, std::any&)
+                              -> std::shared_ptr<QCPMultiDataSource>
+                          {
+                              read = &source;
+                              return {};
+                          });
+    const auto source = oneColumnSource({ 0, 1 }, { 0, 1 });
+    pipeline.setSource(source);
+    QTRY_VERIFY_WITH_TIMEOUT(!pipeline.isBusy(), 5000);
+    QCOMPARE(read.load(), static_cast<const QCPMultiDataSource*>(source.get()));
 }
 
-void TestPipeline::isReadingStartsWithTheSchedulerForADeferredJob()
+void TestPipeline::workOnThePoolEndsOnThePipelinesThread()
 {
-    HeldJobs held;
-    const auto source = onePoint();
-    held.pipeline.setSource(source);
-    QVERIFY(held.pipeline.waitsForScheduler());
-    QVERIFY(!held.pipeline.isReading(source.get()));
-
-    held.pipeline.setScheduler(&held.scheduler);
-    QVERIFY(held.pipeline.isReading(source.get()));
-    QVERIFY(held.land());
-    QVERIFY(!held.pipeline.isReading(source.get()));
+    GenericPipeline pipeline(nullptr);
+    std::atomic<QThread*> worker { nullptr };
+    QThread* endedOn = nullptr;
+    for (const bool fails : { false, true })
+    {
+        endedOn = nullptr;
+        pipeline.runOnPool(
+            [&]
+            {
+                worker = QThread::currentThread();
+                if (fails)
+                    throw std::bad_alloc();
+            },
+            [&] { endedOn = QThread::currentThread(); });
+        QTRY_VERIFY_WITH_TIMEOUT(endedOn, 5000);
+        QCOMPARE(endedOn, QThread::currentThread());
+        QVERIFY(worker.load() != endedOn);
+        QVERIFY(!pipeline.isBusy());
+    }
 }
 
-void TestPipeline::isReadingFollowsAViewportJob()
+void TestPipeline::workOnThePoolOfADeadPipelineEndsNowhere()
 {
-    HeldJobs held(TransformKind::ViewportDependent);
-    held.pipeline.setScheduler(&held.scheduler);
-    const auto a = onePoint();
-    const auto b = onePoint();
-    held.pipeline.setSource(a);
-    QVERIFY(held.land());
-    QVERIFY(!held.pipeline.isReading(a.get()));
-
-    held.pipeline.onViewportChanged(ViewportParams());
-    QVERIFY(held.pipeline.isReading(a.get()));
-    held.pipeline.setSource(b);
-    held.pipeline.onViewportChanged(ViewportParams());
-    QVERIFY(!held.pipeline.isReading(b.get()));
-
-    QVERIFY(held.land()); // starts the data job
-    QVERIFY(!held.pipeline.isReading(a.get()));
-    QVERIFY(held.pipeline.isReading(b.get()));
-    QVERIFY(held.land()); // starts the viewport job, of the same source
-    QVERIFY(held.pipeline.isReading(b.get()));
-    QVERIFY(held.land());
-    QVERIFY(!held.pipeline.isReading(b.get()));
-}
-
-void TestPipeline::isReadingIgnoresASynchronousRun()
-{
-    HeldJobs held;
-    held.pipeline.setScheduler(&held.scheduler);
-    const auto a = onePoint();
-    const auto b = onePoint();
-    held.pipeline.setSource(a);
-    held.pipeline.setSource(b);
-
-    QVERIFY(held.pipeline.runSynchronously(ViewportParams())); // done with b when it returns
-    QVERIFY(held.pipeline.isReading(a.get()));
-    QVERIFY(!held.pipeline.isReading(b.get()));
+    QSemaphore gate;
+    bool ended = false;
+    auto pipeline = std::make_unique<GenericPipeline>(nullptr);
+    pipeline->runOnPool([&] { gate.acquire(); }, [&] { ended = true; });
+    pipeline.reset();
+    gate.release();
+    QCPPipelineScheduler::sharedPool()->waitForDone();
+    QCoreApplication::processEvents();
+    QVERIFY(!ended);
 }
 
 void TestPipeline::schedulerDtorDropsQueuedJobs()

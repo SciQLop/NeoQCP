@@ -43,7 +43,6 @@ classDiagram
         +setTransform(kind, fn)
         +setSource(source)
         +result() Out*
-        +isReading(source) bool
         +runSynchronously(vp) bool
     }
 
@@ -107,7 +106,16 @@ sequenceDiagram
 
 A pipeline runs at most one job at a time. When that job delivers, the pending request (if any) is submitted right away.
 
-A job reads its source on a worker thread, so the rows of that source must not change. `isReading(source)` says whether a submitted job reads it. The pending request does not count: it starts on the GUI thread, when the running job delivers. `QCPGraph` asks this before each append or removal: it copies the rows when a job reads them, and edits them in place otherwise. A burst of appends therefore copies the rows once per job, not once per append.
+A job reads its source on a worker thread, so the rows of that source must not change. When the job is made, on the GUI thread, the pipeline asks the source of a `QCPGraph` for a snapshot, and the job reads that. A snapshot is free: it is another view of the same rows.
+
+The rows a graph owns are in blocks of memory that never move, one per column:
+
+- An append writes behind the last row, where no snapshot looks.
+- `removeDataBefore()` only moves the first row of the graph.
+- Any other edit writes to new blocks when a snapshot, or a copy being made, uses the present ones.
+- When less than an eighth of a big graph's block is free, a worker copies the rows to a larger one. The graph moves to it when the copy is ready.
+
+The source of a user, or a view of a caller's array, has no snapshot. The job reads the source itself.
 
 ## Generation Tracking
 

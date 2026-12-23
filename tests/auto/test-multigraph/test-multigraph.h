@@ -34,12 +34,16 @@ private slots:
     void aRollingWindowStaysBounded();
     void aBusyRemoveGoesThroughTheDeferredSwap();
     void removeWithAPendingSwapEditsTheStagedSource();
-    void appendsWhileAJobRunsCloneOnce();
-    void removalsWhileAJobRunsCloneOnce();
-    void aRunningJobNeverSeesAnEdit();
-    void appendsAfterThePendingJobStartedCloneAgain();
+    void appendsWhileAJobRunsMakeRoomOnce();
+    void frontRemovalsWhileAJobRunsMoveNoRow();
+    void editsInTheMiddleWhileAJobRuns();
+    void roomIsMadeAheadOnAWorker();
+    void aSmallWindowAtTheEndOfABigBuffer();
+    void aCopyLandsOnlyOnItsOwnRows_data();
+    void aCopyLandsOnlyOnItsOwnRows();
+    void oneRoomCopyAtATime();
     void appendsWhileAStagedJobRunsKeepTheDisplayedSource();
-    void aRetiredGraphStillProtectsItsRunningJob();
+    void theJobOfARetiredGraphReadsItsSnapshot();
     void columnsAppendedToAnEmptySourceAreDrawn_data();
     void columnsAppendedToAnEmptySourceAreDrawn();
     void theOldBinsAreShownUntilTheJobLands_data();
@@ -296,6 +300,7 @@ private slots:
     void setComponentPenToItsThemedPenSticks();
 
 private:
+    static std::shared_ptr<std::vector<qsizetype>> rowsReadByJobs(QCPGraph* graph);
     static bool shownInRed(QCPGraph* graph, double key, double value);
     // The staged source stays staged, as while its pipeline prepares it: exports commit ready ones.
     static void stillPreparing(QCPGraph* mg);

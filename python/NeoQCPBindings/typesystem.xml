@@ -248,6 +248,8 @@
     <rejection class="QCPGraph" field-name="mPendingReady"/>
     <rejection class="QCPGraph" field-name="mPipelineBypassed"/>
     <rejection class="QCPGraph" field-name="mRevision"/>
+    <rejection class="QCPGraph" field-name="mRoomCopyRuns"/>
+    <rejection class="QCPGraph" function-name="startRoomCopy"/>
     <rejection class="QCPGraph" field-name="mViewportDebounce"/>
     <rejection class="QCPGrid" field-name="mAntialiasedSubGrid"/>
     <rejection class="QCPGrid" field-name="mAntialiasedZeroLine"/>

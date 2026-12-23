@@ -8,12 +8,17 @@
 #include "plottables/plottable-waterfall.h"
 #include <algorithm>
 #include <cmath>
+#include <functional>
+#include <iterator>
 #include <numeric>
+#include <random>
 #include <vector>
 #include <limits>
 #include <ranges>
 #include <span>
+#include <tuple>
 #include <type_traits>
+#include <utility>
 
 void TestMultiDataSource::init()
 {
@@ -889,18 +894,432 @@ void TestMultiDataSource::genericLinesInDataHonoursGapThreshold()
     QVERIFY(!hasBreak(optimized()));
 }
 
-void TestMultiDataSource::growableCloneKeepsTheGapThreshold()
+void TestMultiDataSource::aSnapshotKeepsTheGapThreshold()
 {
-    // I2/M2: the clone a busy append grows is handed to the pipeline before the next draw sets the
-    // graph's threshold, so it must carry the source's own.
+    // A job reads the snapshot before the next draw sets the graph's threshold on anything.
     QCPGrowableMultiDataSource source(std::vector<double>{0, 1, 2},
                                       std::vector<std::vector<double>>{{1, 2, 3}});
     source.setGapThreshold(0.0);
-    auto copy = source.clone();
-    QVERIFY(copy);
-    QCOMPARE(copy->gapThreshold(), 0.0);
-    QCOMPARE(copy->columnCount(), 1);
-    QCOMPARE(copy->size(), 3);
+    const auto snapshot = source.snapshot();
+    QVERIFY(snapshot);
+    QCOMPARE(snapshot->gapThreshold(), 0.0);
+    QCOMPARE(snapshot->columnCount(), 1);
+    QCOMPARE(snapshot->size(), 3);
+}
+
+namespace {
+using Growable = QCPGrowableMultiDataSource;
+
+//! Rows a test keeps for itself: keys and two columns.
+struct PlainRows
+{
+    std::vector<double> keys;
+    std::vector<double> first;
+    std::vector<double> second;
+
+    void insert(std::size_t at, double key, double a, double b)
+    {
+        const auto offset = static_cast<std::ptrdiff_t>(at);
+        keys.insert(keys.begin() + offset, key);
+        first.insert(first.begin() + offset, a);
+        second.insert(second.begin() + offset, b);
+    }
+    void erase(std::ptrdiff_t from, std::ptrdiff_t to)
+    {
+        for (auto* column : { &keys, &first, &second })
+            column->erase(column->begin() + from, column->begin() + to);
+    }
+};
+
+//! Keys 0, 10, 20...
+PlainRows plainRows(int count)
+{
+    PlainRows rows;
+    for (int i = 0; i < count; ++i)
+        rows.insert(rows.keys.size(), 10.0 * i, i + 0.25, -i);
+    return rows;
+}
+
+Growable sourceWith(const PlainRows& rows) { return Growable(rows.keys, std::vector { rows.first, rows.second }); }
+
+bool holds(const QCPMultiDataSource& source, const PlainRows& rows)
+{
+    if (source.size() != static_cast<qsizetype>(rows.keys.size()) || source.columnCount() != 2)
+        return false;
+    for (std::size_t i = 0; i < rows.keys.size(); ++i)
+    {
+        const auto row = static_cast<qsizetype>(i);
+        if (source.keyAt(row) != rows.keys[i] || source.valueAt(0, row) != rows.first[i]
+            || source.valueAt(1, row) != rows.second[i])
+            return false;
+    }
+    return true;
+}
+
+using SourceEdit = std::function<bool(Growable&)>;
+using PlainEdit = std::function<void(PlainRows&)>;
+} // namespace
+
+Q_DECLARE_METATYPE(SourceEdit)
+Q_DECLARE_METATYPE(PlainEdit)
+
+void TestMultiDataSource::aSnapshotIsFree()
+{
+    constexpr int rows = 1'000'000;
+    std::vector<double> keys(rows);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    const Growable source(std::move(keys), std::vector<std::vector<double>> { std::vector<double>(rows, 1.0) });
+    const auto snapshot = source.snapshot();
+    QCOMPARE(snapshot->rawKeyData(), source.rawKeyData());
+    QCOMPARE(snapshot->rawColumn(0).data, source.rawColumn(0).data);
+    QCOMPARE(snapshot->size(), rows);
+}
+
+void TestMultiDataSource::aSnapshotNeverChanges_data()
+{
+    QTest::addColumn<bool>("withRoom");
+    QTest::addColumn<SourceEdit>("edit");
+    QTest::addColumn<PlainEdit>("plainEdit");
+
+    const auto block = [](double firstKey)
+    {
+        return SourceEdit([firstKey](Growable& source)
+                          { return source.append({ firstKey, firstKey + 1 }, { { 1, 2 }, { 3, 4 } }); });
+    };
+    const auto plainBlock = [](std::size_t at, double firstKey)
+    {
+        return PlainEdit(
+            [at, firstKey](PlainRows& rows)
+            {
+                rows.insert(at, firstKey, 1, 3);
+                rows.insert(at + 1, firstKey + 1, 2, 4);
+            });
+    };
+    const SourceEdit oneRow = [](Growable& source)
+    {
+        const double values[] = { 7, 8 };
+        return source.append(1e6, values);
+    };
+    const SourceEdit oneRowInTheMiddle = [](Growable& source)
+    {
+        const double values[] = { 7, 8 };
+        return source.append(5005, values);
+    };
+    for (const bool withRoom : { false, true })
+    {
+        const auto row = [withRoom](const char* name, const SourceEdit& edit, const PlainEdit& plainEdit)
+        { QTest::addRow("%s, %s", name, withRoom ? "room" : "no room") << withRoom << edit << plainEdit; };
+        row("append", block(1e6), plainBlock(1000, 1e6));
+        row("one row", oneRow, [](PlainRows& rows) { rows.insert(1000, 1e6, 7, 8); });
+        row("middle insert", block(5001), plainBlock(501, 5001));
+        row("one row in the middle", oneRowInTheMiddle, [](PlainRows& rows) { rows.insert(501, 5005, 7, 8); });
+        row("before the first row", block(-10), plainBlock(0, -10));
+        row("removeBefore", [](Growable& source) { return source.removeBefore(100); },
+            [](PlainRows& rows) { rows.erase(0, 10); });
+        row("removeAfter", [](Growable& source) { return source.removeAfter(100); },
+            [](PlainRows& rows) { rows.erase(11, 1000); });
+        row("removeBetween", [](Growable& source) { return source.removeBetween(100, 200); },
+            [](PlainRows& rows) { rows.erase(10, 21); });
+    }
+}
+
+void TestMultiDataSource::aSnapshotNeverChanges()
+{
+    QFETCH(bool, withRoom);
+    QFETCH(SourceEdit, edit);
+    QFETCH(PlainEdit, plainEdit);
+    const PlainRows original = plainRows(1000);
+    PlainRows expected = original;
+    Growable source = sourceWith(plainRows(withRoom ? 999 : 1000));
+    if (withRoom)
+        QVERIFY(source.append({ 9990 }, { { 999.25 }, { -999 } }));
+    QCOMPARE(source.room() > 2, withRoom);
+
+    auto snapshot = source.snapshot();
+    QVERIFY(edit(source));
+    plainEdit(expected);
+    QVERIFY(holds(*snapshot, original));
+    QVERIFY(holds(source, expected));
+
+    snapshot.reset(); // nobody shares the rows any more: the same edit in place
+    Growable alone = sourceWith(original);
+    QVERIFY(edit(alone));
+    QVERIFY(holds(alone, expected));
+}
+
+void TestMultiDataSource::aTailCutThenAnAppendLeavesTheSnapshotAlone()
+{
+    Growable source(std::vector<double> { 0.0, 1.0 }, std::vector<std::vector<double>> { { 5.0, 6.0 } });
+    const double values[] = { 7, 8 };
+    QVERIFY(source.append(2.0, std::span(values, 1))); // leaves room behind the last row
+    QVERIFY(source.room() > 0);
+    const auto snapshot = source.snapshot();
+    QVERIFY(source.removeAfter(1.0));
+    QVERIFY(source.append(3.0, std::span(values + 1, 1)));
+
+    const auto keysOf = [](const Growable& rows)
+    { return std::vector<double>(rows.rawKeyData(), rows.rawKeyData() + rows.size()); };
+    QCOMPARE(keysOf(*snapshot), (std::vector<double> { 0, 1, 2 }));
+    QCOMPARE(snapshot->valueAt(0, 2), 7.0);
+    QCOMPARE(keysOf(source), (std::vector<double> { 0, 1, 3 }));
+}
+
+void TestMultiDataSource::twoSnapshotsOfOneSource()
+{
+    Growable source = sourceWith(plainRows(100));
+    PlainRows expected = plainRows(100);
+    const auto append = [&](double key)
+    {
+        expected.insert(expected.keys.size(), key, 1, 2);
+        const double values[] = { 1, 2 };
+        return source.append(key, values);
+    };
+    const auto before = source.snapshot();
+    QVERIFY(append(2000));
+    const PlainRows after = expected;
+    const auto between = source.snapshot();
+    QVERIFY(append(2001));
+    QVERIFY(holds(*before, plainRows(100)));
+    QVERIFY(holds(*between, after));
+    QVERIFY(holds(source, expected));
+    QCOMPARE(source.size(), 102);
+}
+
+void TestMultiDataSource::aFrontRemovalMovesNoRow()
+{
+    Growable source = sourceWith(plainRows(100));
+    const double* rows = source.rawKeyData();
+    QCOMPARE(source.firstRowNumber(), 0);
+    QVERIFY(source.removeBefore(100));
+    QCOMPARE(source.rawKeyData(), rows + 10);
+    QCOMPARE(source.firstRowNumber(), 10);
+    QCOMPARE(source.snapshot()->firstRowNumber(), 10);
+}
+
+void TestMultiDataSource::editsReportWhatTheyDid()
+{
+    using Edit = std::tuple<qsizetype, qsizetype, bool>;
+    const auto lastEdit = [](const Growable& source)
+    {
+        const auto& edit = source.lastEdit();
+        return Edit { edit.removedFront, edit.added, edit.other };
+    };
+    const QVector<double> five { 1000, 1001, 1002, 1003, 1004 };
+    Growable source = sourceWith(plainRows(100));
+    QCOMPARE(lastEdit(source), Edit(0, 0, false));
+    QVERIFY(source.append(five, { five, five }));
+    QCOMPARE(lastEdit(source), Edit(0, 5, false));
+    QVERIFY(source.removeBefore(30));
+    QCOMPARE(lastEdit(source), Edit(3, 0, false));
+    QVERIFY(!source.removeBefore(30)); // nothing left to remove: no edit
+    QCOMPARE(lastEdit(source), Edit(3, 0, false));
+    QVERIFY(source.append({ 55 }, { { 1 }, { 1 } }));
+    QVERIFY(std::get<2>(lastEdit(source)));
+    const double row[] = { 1, 1 };
+    QVERIFY(source.append(2000, row));
+    QCOMPARE(lastEdit(source), Edit(0, 1, false));
+    QVERIFY(source.append(56, row));
+    QVERIFY(std::get<2>(lastEdit(source)));
+    QVERIFY(source.append({}, { {}, {} }));
+    QCOMPARE(lastEdit(source), Edit(0, 0, false));
+    QVERIFY(source.removeAfter(900));
+    QVERIFY(std::get<2>(lastEdit(source)));
+    QVERIFY(source.append({ 1000 }, { { 1 }, { 1 } }));
+    QVERIFY(source.removeBetween(100, 200));
+    QVERIFY(std::get<2>(lastEdit(source)));
+
+    Growable crossed(std::vector<double> { 0.0, 2.0 }, std::vector<std::vector<double>> { { 0.0, 0.0 } });
+    QVERIFY(crossed.append({ 3, 1 }, { { 3, 1 } })); // sorted first: 1 lands in the middle
+    QVERIFY(std::get<2>(lastEdit(crossed)));
+    Growable touching(std::vector<double> { 0.0, 2.0 }, std::vector<std::vector<double>> { { 0.0, 0.0 } });
+    QVERIFY(touching.append({ 2, 3 }, { { 2, 3 } }));
+    QCOMPARE(lastEdit(touching), Edit(0, 2, false));
+}
+
+void TestMultiDataSource::setDataKeepsTheCallersVector()
+{
+    std::vector<double> keys { 0, 1, 2 };
+    std::vector<double> values { 5, 6, 7 };
+    const double* keyRows = keys.data();
+    const double* valueRows = values.data();
+    std::vector<std::vector<double>> columns;
+    columns.push_back(std::move(values));
+    const Growable source(std::move(keys), std::move(columns));
+    QCOMPARE(source.rawKeyData(), keyRows);
+    QCOMPARE(source.rawColumn(0).data, static_cast<const void*>(valueRows));
+    QCOMPARE(source.room(), 0);
+}
+
+void TestMultiDataSource::gapsFollowEveryEdit()
+{
+    Growable source = sourceWith(plainRows(100));
+    QVERIFY(!source.gapsBefore(0, 100).hasAnyGap);
+    QVERIFY(source.removeBefore(100));
+    QVector<double> keys;
+    for (int i = 0; i < 10; ++i)
+        keys.push_back(1000 + 10 * i + (i >= 5 ? 500 : 0)); // a hole before the sixth
+    QVERIFY(source.append(keys, { keys, keys }));
+    const auto gaps = source.gapsBefore(0, 100);
+    for (qsizetype i = 0; i < 100; ++i)
+        QCOMPARE(bool(gaps[i]), i == 95);
+}
+
+void TestMultiDataSource::equalKeysKeepTheirOrder()
+{
+    // A block goes behind the rows of its key, a single row before them.
+    Growable source(std::vector<double> { 0.0, 1.0, 1.0, 2.0 }, std::vector<std::vector<double>> { { 0.0, 1.0, 2.0, 3.0 } });
+    QVERIFY(source.append({ 1, 1.5 }, { { 10, 11 } }));
+    const double value[] = { 20 };
+    QVERIFY(source.append(1.0, value));
+    QVERIFY(source.append({ -1, 0 }, { { 30, 31 } })); // wholly before the first row
+    const auto* values = static_cast<const double*>(source.rawColumn(0).data);
+    QCOMPARE(std::vector<double>(values, values + source.size()),
+             (std::vector<double> { 30, 31, 0, 20, 1, 2, 10, 11, 3 }));
+}
+
+void TestMultiDataSource::blocksMergeLikeAPlainMerge_data()
+{
+    QTest::addColumn<bool>("shared");
+    QTest::newRow("in place") << false;
+    QTest::newRow("beside a snapshot") << true;
+}
+
+// Blocks of every density, with many equal keys. The values are unique, so they tell the order.
+void TestMultiDataSource::blocksMergeLikeAPlainMerge()
+{
+    QFETCH(bool, shared);
+    using Row = std::pair<double, double>;
+    const auto keysFirst = [](const Row& a, const Row& b) { return a.first < b.first; };
+    std::mt19937 random(7);
+    double nextValue = 0;
+    const auto block = [&](int count, int keyCount)
+    {
+        std::vector<Row> rows;
+        for (int i = 0; i < count; ++i)
+            rows.emplace_back(double(random() % unsigned(keyCount)), nextValue++);
+        std::ranges::stable_sort(rows, keysFirst);
+        return rows;
+    };
+    for (const int added : { 2, 10, 300, 3000 })
+    {
+        const std::vector<Row> old = block(1000, 400);
+        std::vector<Row> fresh = block(added, 400);
+        fresh.front().first = 100.5; // among the old rows, never wholly before or behind them
+        std::ranges::stable_sort(fresh, keysFirst);
+        std::vector<Row> expected;
+        std::ranges::merge(old, fresh, std::back_inserter(expected), keysFirst); // old first when equal
+
+        QVector<double> keys, values;
+        for (const auto& [key, value] : old)
+        {
+            keys.push_back(key);
+            values.push_back(value);
+        }
+        Growable source;
+        QVERIFY(source.append(keys, { values }));
+        QVERIFY(source.append(1e9, std::span<const double>(&nextValue, 1)));
+        QVERIFY(source.removeAfter(1e8)); // some room is left now
+        keys.clear();
+        values.clear();
+        for (const auto& [key, value] : fresh)
+        {
+            keys.push_back(key);
+            values.push_back(value);
+        }
+        const auto snapshot = shared ? source.snapshot() : nullptr;
+        const bool inPlace = !shared && source.room() >= added;
+        const double* rowsBefore = source.rawKeyData();
+        QVERIFY(source.append(keys, { values }));
+        QCOMPARE(source.rawKeyData() == rowsBefore, inPlace);
+        QCOMPARE(source.size(), static_cast<qsizetype>(expected.size()));
+        for (std::size_t i = 0; i < expected.size(); ++i)
+            QCOMPARE(Row(source.keyAt(qsizetype(i)), source.valueAt(0, qsizetype(i))), expected[i]);
+    }
+}
+
+void TestMultiDataSource::aBlockWronglySaidToBeSortedLosesNoRow()
+{
+    for (const bool shared : { false, true })
+    {
+        Growable source;
+        QVERIFY(source.append({ 0, 10, 20, 30 }, { QVector<double> { 0, 1, 2, 3 } }));
+        QVERIFY(source.append({ 40, 50 }, { QVector<double> { 4, 5 } }));
+        const auto snapshot = shared ? source.snapshot() : nullptr;
+        QVERIFY(source.append({ 25, 5, 35 }, { QVector<double> { 6, 7, 8 } }, true));
+        const auto* values = static_cast<const double*>(source.rawColumn(0).data);
+        std::vector<double> held(values, values + source.size());
+        std::ranges::sort(held);
+        QCOMPARE(held, (std::vector<double> { 0, 1, 2, 3, 4, 5, 6, 7, 8 }));
+    }
+}
+
+namespace {
+//! Enough values for the copy to be a worker's work: 150 000 rows of two columns.
+constexpr int kBigRows = 150'000;
+} // namespace
+
+void TestMultiDataSource::aRoomCopyTakesTheRowsAddedMeanwhile()
+{
+    Growable source = sourceWith(plainRows(kBigRows));
+    PlainRows expected = plainRows(kBigRows);
+    const double values[] = { 1, 2 };
+    const auto append = [&]
+    {
+        const double key = expected.keys.back() + 1;
+        expected.insert(expected.keys.size(), key, 1, 2);
+        return source.append(key, values);
+    };
+    QVERIFY(append()); // no room at all: copied at once
+    QVERIFY(!source.needsRoomAhead());
+    QVERIFY(source.removeBefore(50));
+    expected.erase(0, 5);
+
+    auto copy = source.roomCopy();
+    const qsizetype roomBefore = source.room();
+    for (int i = 0; i < 10; ++i)
+        QVERIFY(append());
+    QVERIFY(source.removeBefore(100));
+    expected.erase(0, 5);
+    copy.make();
+    const double* oldRows = source.rawKeyData();
+    QVERIFY(source.adopt(copy));
+    QVERIFY(source.rawKeyData() != oldRows);
+    QVERIFY(source.room() > roomBefore);
+    QCOMPARE(source.firstRowNumber(), 10);
+    QVERIFY(holds(source, expected));
+    QVERIFY(append());
+    QVERIFY(holds(source, expected));
+    QVERIFY(!source.adopt(copy)); // already used
+}
+
+void TestMultiDataSource::aRoomCopyOfOtherRowsIsRefused_data()
+{
+    QTest::addColumn<SourceEdit>("edit");
+    QTest::newRow("tail cut") << SourceEdit([](Growable& source) { return source.removeAfter(1000); });
+    QTest::newRow("middle insert")
+        << SourceEdit([](Growable& source) { return source.append({ 5 }, { { 1 }, { 1 } }); });
+    QTest::newRow("removal in the middle")
+        << SourceEdit([](Growable& source) { return source.removeBetween(100, 200); });
+    QTest::newRow("another source") << SourceEdit(
+        [](Growable& source)
+        {
+            Growable other = sourceWith(plainRows(10));
+            return !other.adopt(source.roomCopy()); // never made either
+        });
+}
+
+void TestMultiDataSource::aRoomCopyOfOtherRowsIsRefused()
+{
+    QFETCH(SourceEdit, edit);
+    Growable source = sourceWith(plainRows(kBigRows));
+    auto copy = source.roomCopy();
+    QVERIFY(edit(source));
+    if (source.size() == kBigRows)
+        return; // the row about another source
+    copy.make();
+    const double* rows = source.rawKeyData();
+    QVERIFY(!source.adopt(copy));
+    QCOMPARE(source.rawKeyData(), rows);
 }
 
 void TestMultiDataSource::growableBlockAppendsDoNotMoveTheRowsEachTime()

@@ -440,11 +440,8 @@ protected:
 
     //! Installs the source setData() built and records that the graph owns it.
     virtual void setOwnedSource(std::shared_ptr<QCPGrowableMultiDataSource> source);
-    //! What the screen shows of the source before while a job resamples the new one: nothing, or,
-    //! when the new one is an edited copy, still its bins.
-    enum class OldBins { Drop, KeepUntilTheJobLands };
     //! The one path a new source takes: applied now or staged for the deferred swap.
-    void installSource(std::shared_ptr<QCPMultiDataSource> source, OldBins oldBins = OldBins::Drop);
+    void installSource(std::shared_ptr<QCPMultiDataSource> source);
     //! The growable source addData() or a removal may write, or null when the graph has no data
     //! yet (a new source starts) or a misuse has already been reported.
     [[nodiscard]] std::shared_ptr<QCPGrowableMultiDataSource> ownedSourceForAppend() const;
@@ -454,14 +451,21 @@ protected:
     //! After an append or a removal: re-stage the pending source (a new generation, a pipeline
     //! re-run) or refresh the displayed one.
     void ownedSourceChanged();
-    //! Applies an append or a removal to the owned source (the pending one when a swap is staged).
-    //! A pipeline job reads the source it was started for, so the edit clones that one first and
-    //! writes to any other in place. False, and nothing changes, when \a edit changed nothing.
+    //! Applies an append or a removal to the owned source (the pending one when a swap is staged),
+    //! in place: a pipeline job reads a snapshot. False, and nothing changes, when \a edit changed
+    //! nothing.
     [[nodiscard]] bool editOwnedSource(const std::function<bool(QCPGrowableMultiDataSource&)>& edit);
+    //! Starts to copy the owned rows on a worker, to a buffer with more room, unless such a copy
+    //! runs already. The graph goes on with the rows it has.
+    void startRoomCopy();
+    //! The copy is ready, or it failed: the owned source moves to it if it still has the rows that
+    //! were copied.
+    void roomCopyEnded(std::shared_ptr<QCPGrowableMultiDataSource::RoomCopy> copy);
+    bool mRoomCopyRuns = false;
     //! removeDataBefore/After/removeData: addData()'s ownership rules, then the edit.
     void removeOwnedRows(const std::function<bool(QCPGrowableMultiDataSource&)>& remove);
     virtual void dataChanged();
-    void applySourceNow(std::shared_ptr<QCPMultiDataSource> source, OldBins oldBins = OldBins::Drop);
+    void applySourceNow(std::shared_ptr<QCPMultiDataSource> source);
     void stagePendingSource(std::shared_ptr<QCPMultiDataSource> source);
     void markPendingReady();
     void onL1Ready(uint64_t generation);

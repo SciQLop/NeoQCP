@@ -65,7 +65,23 @@ private slots:
     void l2MultiSparseReturnNull();
     void l2MultiEmptyInput();
     void genericLinesInDataHonoursGapThreshold();
-    void growableCloneKeepsTheGapThreshold();
+    void aSnapshotKeepsTheGapThreshold();
+    void aSnapshotIsFree();
+    void aSnapshotNeverChanges_data();
+    void aSnapshotNeverChanges();
+    void aTailCutThenAnAppendLeavesTheSnapshotAlone();
+    void twoSnapshotsOfOneSource();
+    void aFrontRemovalMovesNoRow();
+    void editsReportWhatTheyDid();
+    void setDataKeepsTheCallersVector();
+    void gapsFollowEveryEdit();
+    void equalKeysKeepTheirOrder();
+    void blocksMergeLikeAPlainMerge_data();
+    void blocksMergeLikeAPlainMerge();
+    void aBlockWronglySaidToBeSortedLosesNoRow();
+    void aRoomCopyTakesTheRowsAddedMeanwhile();
+    void aRoomCopyOfOtherRowsIsRefused_data();
+    void aRoomCopyOfOtherRowsIsRefused();
     void growableBlockAppendsDoNotMoveTheRowsEachTime();
 
     // L2 decides from raw points, not L1 bins (bursty data)

@@ -73,12 +73,11 @@ private slots:
     void aJobThatThrowsIsNotRestarted();
     void aJobDroppedByItsDeadSchedulerWaitsForTheNext();
     void aNewSchedulerAtADeadOnesAddressGetsTheDroppedJob();
-    void isReadingFollowsTheJobs();
-    void isReadingOutlivesTheInterestInTheResult_data();
-    void isReadingOutlivesTheInterestInTheResult();
-    void isReadingStartsWithTheSchedulerForADeferredJob();
-    void isReadingFollowsAViewportJob();
-    void isReadingIgnoresASynchronousRun();
+    void aJobReadsTheRowsItWasMadeFor_data();
+    void aJobReadsTheRowsItWasMadeFor();
+    void aJobReadsAUsersSourceItself();
+    void workOnThePoolEndsOnThePipelinesThread();
+    void workOnThePoolOfADeadPipelineEndsNowhere();
     void schedulerDtorDropsQueuedJobs();
     void colormap2QueuedJobAfterDeleteDoesNotTouchFreedMemory();
     void colormap2GapThresholdBeforeDataDoesNotStickBusy();

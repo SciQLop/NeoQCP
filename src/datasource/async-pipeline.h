@@ -17,6 +17,7 @@
 
 class QCPAxis;
 class QCPAxisRect;
+class QCPMultiDataSource;
 
 struct ViewportParams {
     QCPRange keyRange;
@@ -29,6 +30,19 @@ struct ViewportParams {
     bool operator==(const ViewportParams&) const = default;
     [[nodiscard]] static ViewportParams fromAxes(const QCPAxis* keyAxis, const QCPAxis* valueAxis);
 };
+
+namespace qcp::detail
+{
+//! What a job reads of \a source: a snapshot when the source can give one, else the source itself.
+//! Called where the job is made, so an edit made there later never reaches the job.
+template <typename In>
+[[nodiscard]] std::shared_ptr<const In> sourceForJob(const std::shared_ptr<const In>& source)
+{
+    return source;
+}
+[[nodiscard]] QCP_LIB_DECL std::shared_ptr<const QCPMultiDataSource>
+sourceForJob(const std::shared_ptr<const QCPMultiDataSource>& source);
+} // namespace qcp::detail
 
 enum class TransformKind { ViewportIndependent, ViewportDependent };
 
@@ -67,6 +81,10 @@ public:
     //! Whether a transform waits for a scheduler: the plottable is outside a plot.
     [[nodiscard]] bool waitsForScheduler() const;
 
+    //! Runs \a work on the shared pool, whatever the scheduler and beside the jobs, then \a done on
+    //! this pipeline's thread, also when \a work threw. A pipeline deleted meanwhile runs no \a done.
+    void runOnPool(std::function<void()> work, std::function<void()> done);
+
     // Generation bumped by every data/viewport change; finished(gen) reports
     // the generation a delivered result belongs to.
     [[nodiscard]] uint64_t currentGeneration() const { return mGeneration.load(); }
@@ -97,14 +115,8 @@ Q_SIGNALS:
     void busyChanged(bool busy);
 
 protected:
-    //! A transform ready to run, with the source it reads.
-    struct Job
-    {
-        std::function<void()> run;
-        const void* source = nullptr;
-
-        explicit operator bool() const { return bool(run); }
-    };
+    //! A transform ready to run.
+    using Job = std::function<void()>;
 
     virtual Job makeJob(const ViewportParams& vp, std::any cache, uint64_t generation) = 0;
     virtual void applyResult(uint64_t generation, std::any result) = 0;
@@ -131,11 +143,7 @@ protected:
     QCPPipelineScheduler::Priority mPendingPriority = QCPPipelineScheduler::Heavy;
     uint64_t mRunningGeneration = 0;
     bool mJobRunning = false;
-    //! The source of the job handed to the scheduler, from just before it may start until its
-    //! result lands. At most one job is out at a time. Only compared, never read through.
-    const void* mReadSource = nullptr;
 
-    [[nodiscard]] bool isReadingSource(const void* source) const;
     void submit(QCPPipelineScheduler::Priority priority, Job job);
     //! Hands the job to the scheduler, or runs it here when there is none.
     void launch(QCPPipelineScheduler* scheduler, QCPPipelineScheduler::Priority priority, Job job);
@@ -205,12 +213,6 @@ public:
         if (mTransform)
             onDataChanged();
     }
-
-    //! Whether a job that has started, or can start at any moment on another thread, reads \a source:
-    //! its rows must not be edited. A job that waits behind the running one, or for a scheduler,
-    //! starts on this pipeline's thread, so it does not count. Not the same as isBusy(): a job whose
-    //! result nobody wants any more (see retire()) still reads.
-    [[nodiscard]] bool isReading(const In* source) const { return isReadingSource(source); }
 
     //! The viewport \ref result was made for. The latest job asked for (\ref lastViewport) may
     //! still be running: until it lands, the result is the one of an earlier viewport.
@@ -284,12 +286,12 @@ protected:
     {
         if (!mSource || !mTransform) return {};
 
-        auto source = mSource; // shared_ptr copy — keeps source alive for the job
+        auto source = qcp::detail::sourceForJob(mSource);
         auto transform = mTransform;
         auto guard = mDestroyGuard;
         auto* self = this;
 
-        auto run = [source, transform, vp, cache = std::move(cache),
+        return [source, transform, vp, cache = std::move(cache),
                     generation, guard, self]() mutable {
             auto result = transform(*source, vp, cache);
 
@@ -306,7 +308,6 @@ protected:
                                     std::any(Delivery {std::move(result), vp}));
             }, Qt::QueuedConnection);
         };
-        return {std::move(run), mSource.get()};
     }
 
     void applyResult(uint64_t, std::any result) override
@@ -336,7 +337,6 @@ private:
 using QCPColormapPipeline = QCPAsyncPipeline<QCPDataSource2D, QCPColorMapData>;
 using QCPHistogramPipeline = QCPAsyncPipeline<QCPDataSource, QCPColorMapData>;
 
-class QCPMultiDataSource;
 using QCPGraphPipeline = QCPAsyncPipeline<QCPMultiDataSource, QCPMultiDataSource>;
 
 namespace qcp::algo { struct Histogram1D; }
