@@ -218,7 +218,10 @@ public:
 
 class QCPDataSource;
 class QCPDataSource2D;
+class QCPColorMap2;
 class QCPColorMapData;
+class QCPHistogram;
+class QCPHistogram2D;
 
 template<typename In, typename Out>
 class QCPAsyncPipeline : public QCPAsyncPipelineBase
@@ -288,6 +291,7 @@ public:
     // Use this during export (savePdf/toPixmap) where the event loop is not running.
     // Results of jobs started for older requests are dropped when they land (no finished()).
     // False when there is no new result: nothing to transform, or the transform gave none or threw.
+    // The earlier result then stays, for the screen: when it is of older data, a job is on its way.
     [[nodiscard]] bool runSynchronously(const ViewportParams& vp)
     {
         QMutexLocker lock(&mMutex);
@@ -378,6 +382,16 @@ protected:
     }
 
 private:
+    // They tell an export from the screen, which goes on with the old picture until the job lands.
+    friend class QCPColorMap2;
+    friend class QCPHistogram;
+    friend class QCPHistogram2D;
+    [[nodiscard]] bool resultIsOfOlderData() const
+    {
+        QMutexLocker lock(&mMutex);
+        return mResultGeneration < mDataGeneration;
+    }
+
     struct Delivery
     {
         std::shared_ptr<Out> result;

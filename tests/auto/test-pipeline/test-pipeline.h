@@ -98,6 +98,9 @@ private slots:
     void newDataTakesOneFrame();
     void thePictureGoesWithTheSource_data();
     void thePictureGoesWithTheSource();
+    void anExportRightAfterNewDataDrawsIt_data();
+    void anExportRightAfterNewDataDrawsIt();
+    void aFailedSynchronousRunKeepsTheResultOnlyWhileAJobIsDue();
     void aSummaryAfterAFailedJobIsUsed_data();
     void aSummaryAfterAFailedJobIsUsed();
     void workOnThePoolThatThrowsWarnsOnce();

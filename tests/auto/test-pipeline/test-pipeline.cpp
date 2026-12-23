@@ -2060,6 +2060,56 @@ void TestPipeline::thePictureGoesWithTheSource()
     QCOMPARE(shown.onScreen(), nothing); // not the picture from before the removal
 }
 
+void TestPipeline::anExportRightAfterNewDataDrawsIt_data()
+{
+    addPicturedKinds();
+}
+
+void TestPipeline::anExportRightAfterNewDataDrawsIt()
+{
+    QFETCH(QString, kind);
+    QFETCH(bool, besideALine);
+    const ErrorWarnings warnings;
+    PicturedJob shown(mPlot, kind, besideALine);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    const QRgb nothing = shown.exported();
+    shown.setLevel(10);
+    QVERIFY(shown.settle());
+    const QRgb low = shown.exported();
+    shown.setLevel(80);
+    QVERIFY(shown.settle());
+    const QRgb high = shown.exported();
+    QVERIFY(high != low);
+
+    JobsHeldBack jobs(*mPlot);
+    shown.setLevel(10);
+    QCOMPARE(shown.exported(), low);
+    shown.setLevel(80);
+    QCOMPARE(shown.exported(), high);
+    // Data that cannot be read shows nothing: neither picture is of it.
+    shown.setFailingSource(true);
+    QCOMPARE(shown.exported(), nothing);
+    QVERIFY(ErrorWarnings::seen() >= 1);
+}
+
+void TestPipeline::aFailedSynchronousRunKeepsTheResultOnlyWhileAJobIsDue()
+{
+    const ErrorWarnings warnings;
+    std::atomic<bool> fails { false };
+    QCPPipelineScheduler scheduler;
+    GenericPipeline pipeline(&scheduler);
+    pipeline.setTransform(TransformKind::ViewportDependent, [&](const QCPDataSource&, const ViewportParams&, std::any&)
+                          { return fails.load() ? throwBadRow() : onePoint(); });
+    pipeline.setSource(onePoint());
+    QTRY_VERIFY_WITH_TIMEOUT(!pipeline.isBusy(), 5000);
+    fails = true;
+    pipeline.setSource(onePoint());
+    QVERIFY(!pipeline.runSynchronously({}));
+    QVERIFY(pipeline.result() && pipeline.isBusy());
+    QTRY_VERIFY_WITH_TIMEOUT(!pipeline.isBusy(), 5000);
+    QVERIFY(!pipeline.result());
+}
+
 void TestPipeline::aSummaryAfterAFailedJobIsUsed_data()
 {
     QTest::addColumn<bool>("staged");

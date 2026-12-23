@@ -158,8 +158,8 @@ void QCPHistogram::installTransform()
                                                      const ViewportParams&,
                                                      std::any&) -> std::shared_ptr<Histogram1D> {
             const auto range = binningRange(src, fixed, autoRange, scale);
-            // An empty histogram, not nullptr: the pipeline keeps its previous result on
-            // nullptr, so "nothing to bin" would be indistinguishable from the old bars.
+            // An empty histogram, not nullptr: to runSynchronously() that is a run without a
+            // result, and an export would go on with the bars of the old settings.
             if (!range)
                 return std::make_shared<Histogram1D>();
             auto h = std::make_shared<Histogram1D>(bin1d(src, *range, bins, scale));
@@ -368,10 +368,10 @@ void QCPHistogram::requestReplot()
     update(); // marking schedules the repaint
 }
 
-void QCPHistogram::binForExport()
+bool QCPHistogram::binForExport()
 {
     if (!mDataSource || !keyAxisRaw() || !valueAxisRaw())
-        return;
+        return true;
     if (scaleIsStale())
     {
         mAutoRange.reset();
@@ -380,6 +380,7 @@ void QCPHistogram::binForExport()
     // No signals: their receivers (auto-scale) must not run in the middle of a paint.
     if (mPipeline.runSynchronously(ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw())))
         storeResult(pipelineResult());
+    return !mPipeline.resultIsOfOlderData();
 }
 
 // resetEdges() emits busyChanged at once, and nothing may emit during a paint. The scale may be
@@ -420,8 +421,8 @@ void QCPHistogram::draw(QCPDrawContext& context) const
     if (staleScale)
         self->queueResetEdges();
     // Export does not pump the event loop, so a background result would never arrive.
-    if (context.exporting() && (staleScale || !mResult || mPipeline.isBusy()))
-        self->binForExport();
+    if (context.exporting() && (staleScale || !mResult || mPipeline.isBusy()) && !self->binForExport())
+        return;
     if (!mResult || !keyAxisRaw() || !valueAxisRaw())
         return;
     for (int c = 0; c < int(mResult->heights.size()); ++c)

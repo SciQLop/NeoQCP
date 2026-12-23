@@ -114,8 +114,8 @@ void QCPHistogram2D::installTransform()
             std::any& /*cache*/) -> std::shared_ptr<QCPColorMapData> {
             auto* raw = qcp::algo::bin2d(src, capturedKeyBins, capturedValueBins,
                                          keyScale, valueScale);
-            // Empty, not nullptr: the pipeline keeps its previous result on nullptr, so
-            // "nothing to bin" would leave the old cells.
+            // Empty, not nullptr: to runSynchronously() that is a run without a result, and an
+            // export would go on with the cells of the old settings.
             if (!raw)
                 return std::make_shared<QCPColorMapData>(0, 0, QCPRange(), QCPRange());
             return std::shared_ptr<QCPColorMapData>(raw);
@@ -343,19 +343,17 @@ void QCPHistogram2D::queueRefreshBinning()
 
 // Export does not pump the event loop, so a background result would never arrive. Announce the
 // data from the event loop: nothing may emit during a paint.
-void QCPHistogram2D::binForExport()
+bool QCPHistogram2D::binForExport()
 {
-    if (!mDataSource)
-        return;
     if (!binnedForTheAxisScales())
         installTransform();
     if (!mPipeline.runSynchronously(ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw())))
-        return;
+        return !mPipeline.resultIsOfOlderData();
     // A job still running may have the old scales: it must not replace these cells.
     mPipeline.supersedeEarlierJobs();
     invalidateShown();
     if (mDataAnnounced)
-        return;
+        return true;
     mDataAnnounced = true;
     const uint64_t announcedGeneration = mDataGeneration;
     QMetaObject::invokeMethod(this, [this, announcedGeneration] {
@@ -365,6 +363,7 @@ void QCPHistogram2D::binForExport()
             emitDataCommitted();
         }
     }, Qt::QueuedConnection);
+    return true;
 }
 
 void QCPHistogram2D::draw(QCPDrawContext& context) const
@@ -377,8 +376,9 @@ void QCPHistogram2D::draw(QCPDrawContext& context) const
     if (staleScales)
         self->queueRefreshBinning();
 
-    if (context.exporting() && (staleScales || !mPipeline.result() || mPipeline.isBusy()))
-        self->binForExport();
+    if (context.exporting() && (staleScales || !mPipeline.result() || mPipeline.isBusy())
+        && !self->binForExport())
+        return;
     // Not re-binned from here when there is nothing: the last job failed, and a re-bin would loop
     // through finished() -> replot -> draw.
     const auto* cells = shown();

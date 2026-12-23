@@ -243,7 +243,8 @@ private:
     void invalidateShown();
     void contoursChanged();
     void queueRefreshBinning();
-    void binForExport();
+    //! False when the data gives no cells to draw.
+    [[nodiscard]] bool binForExport();
 };
 
 // The fluent handle of a 2D histogram; see QCPPlottableOps for the subclass contract.

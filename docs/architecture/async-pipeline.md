@@ -199,7 +199,9 @@ A transform may throw: `std::bad_alloc`, or an error of a user's data source. Th
 - `QCPColorMap2::draw()` does not ask again for a viewport whose job ended without an image.
 - `QCPGraph` draws its raw rows.
 
-A job that shares its work between threads (`QCPPoolJoin`) waits for all of them, then throws the first error. `runSynchronously()` returns false, and `runOnPool()` still calls `done`.
+A job that shares its work between threads (`QCPPoolJoin`) waits for all of them, then throws the first error. `runOnPool()` warns too, and still calls `done`.
+
+`runSynchronously()` returns false and leaves the earlier result alone, even one of older data: that data's own job is still on its way, and the screen shows the earlier result until it lands. The export that made the call draws nothing instead. If the job fails as well, the result goes with it.
 
 A job may also end without a result and without an error, when the data lies outside the view. The same rules hold, without the warning.
 

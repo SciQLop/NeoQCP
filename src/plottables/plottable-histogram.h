@@ -133,7 +133,8 @@ private:
     [[nodiscard]] bool scaleIsStale() const;
     [[nodiscard]] std::shared_ptr<qcp::algo::Histogram1D> pipelineResult() const;
     void installTransform();
-    void binForExport();
+    //! False when the data gives no bars to draw.
+    [[nodiscard]] bool binForExport();
     void queueResetEdges();
     void resetForTheStaleScale();
     [[nodiscard]] bool coversAutoEdges(const qcp::algo::Histogram1D& h) const;

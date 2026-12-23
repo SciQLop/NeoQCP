@@ -299,18 +299,18 @@ bool QCPColorMap2::needsAnotherImage() const
     return now.plotWidthPx != made.plotWidthPx || now.plotHeightPx != made.plotHeightPx;
 }
 
-// An export draws an image made for its own viewport: the job asked for it may still run.
+// An export cannot wait for a job that is on its way, for a new viewport or for new data.
 const QCPColorMapData* QCPColorMap2::imageForExport()
 {
     const auto now = ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw());
-    const bool upToDate = mPipeline.result() && mPipeline.resultViewport() == now;
+    const bool upToDate = mPipeline.result() && !mPipeline.isBusy() && mPipeline.resultViewport() == now;
     if (!upToDate && mPipeline.runSynchronously(now))
     {
         // finished() only fires for async results
         mRenderer.invalidateMapImage();
         mContours.dataChanged();
     }
-    return mPipeline.result();
+    return mPipeline.resultIsOfOlderData() ? nullptr : mPipeline.result();
 }
 
 void QCPColorMap2::onViewportChanged()
