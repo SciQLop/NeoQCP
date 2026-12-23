@@ -5048,6 +5048,70 @@ void TestPipeline::aLineCrossesAViewWithoutRows()
     QCOMPARE(graph->mCore.recordedPolylineNaNs(), 1);
 }
 
+void TestPipeline::aLoneRowBesideAHoleLeavesTheRawRowsThinned_data()
+{
+    QTest::addColumn<QCPScale>("scale");
+    QTest::addColumn<QCPRange>("rows"); // of the 50 000 rows beside the lone one
+    QTest::addColumn<double>("loneKey");
+    QTest::addColumn<QCPRange>("view");
+    QTest::addColumn<bool>("coloured");
+    const QCPRange rows(0, 5000), left(0, 1000), right(4000, 5000);
+    for (const bool coloured : { false, true })
+        for (const double hole : { 5000.0, 9000.0, 1e9 })
+        {
+            const char* lines = coloured ? "coloured" : "plain";
+            QTest::addRow("hole of %g at the left, %s", hole, lines)
+                << QCPScale() << rows << -hole << left << coloured;
+            QTest::addRow("hole of %g at the right, %s", hole, lines)
+                << QCPScale() << rows << 5000 + hole << right << coloured;
+        }
+    QTest::newRow("a key of zero on a log axis")
+        << QCPScale::log() << QCPRange(1, 1000) << 0.0 << QCPRange(1, 100) << false;
+    QTest::newRow("a small span below zero on a log axis")
+        << QCPScale::log() << QCPRange(1e-4, 1e-1) << -1e-3 << QCPRange(1e-4, 1e-2) << false;
+}
+
+void TestPipeline::aLoneRowBesideAHoleLeavesTheRawRowsThinned()
+{
+    // The draw takes one row outside the key window: it must not make the rows look too few to thin.
+    QFETCH(QCPScale, scale);
+    QFETCH(QCPRange, rows);
+    QFETCH(double, loneKey);
+    QFETCH(QCPRange, view);
+    QFETCH(bool, coloured);
+    constexpr int count = 50'000;
+    std::vector<double> keys(count), values(count);
+    const double from = scale.toScale(rows.lower), to = scale.toScale(rows.upper);
+    for (int i = 0; i < count; ++i)
+    {
+        keys[std::size_t(i)] = scale.fromScale(from + (to - from) * i / (count - 1));
+        values[std::size_t(i)] = i % 101 == 50 ? qQNaN() : std::sin(i * 0.01);
+    }
+    mPlot->resize(1000, 300);
+    mPlot->xAxis->setScale(scale);
+    mPlot->xAxis->setRange(view);
+    const auto drawn = [&](const std::vector<double>& k, const std::vector<double>& v)
+    {
+        auto* graph = mPlot->add<QCPGraph>().get();
+        graph->setDataSource(oneColumnSource(std::vector(k), std::vector(v)));
+        if (coloured)
+            graph->setColorValues(std::vector<double>(k.size(), 1.0));
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        return std::pair(graph->mCore.recordedPolylinePointCount(), graph->mCore.recordedPolylineNaNs());
+    };
+    const auto [pointsAlone, breaksAlone] = drawn(keys, values);
+    QVERIFY(pointsAlone > 1000 && pointsAlone < 8000);
+    QCOMPARE(breaksAlone, 0);
+
+    const bool atTheLeft = loneKey < keys.front();
+    keys.insert(atTheLeft ? keys.begin() : keys.end(), loneKey);
+    values.insert(atTheLeft ? values.begin() : values.end(), 0.0);
+    const auto [points, breaks] = drawn(keys, values);
+    QVERIFY2(std::abs(points - pointsAlone) <= 8,
+             qPrintable(QString("%1 points, %2 without the lone row").arg(points).arg(pointsAlone)));
+    QVERIFY(breaks <= 1); // the hole itself
+}
+
 void TestPipeline::fillThinningOnSymlog()
 {
     // Fill rows are binned by pixel; on a symlog axis the bins are equal spans of scale space.

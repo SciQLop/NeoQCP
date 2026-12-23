@@ -2019,6 +2019,35 @@ std::shared_ptr<const std::vector<QPointF>> sharedPoints(const QVector<QPointF>&
 
 } // namespace
 
+namespace
+{
+// [begin, end) holds the rows of \a keys and at most one more on each side, wherever that one lies.
+qcp::algo::IndexRange rowsInside(const QCPMultiDataSource& ds, qsizetype begin, qsizetype end,
+                                 const QCPRange& keys)
+{
+    const qsizetype first = ds.keyAt(begin) < keys.lower ? begin + 1 : begin;
+    const qsizetype last = end > first && ds.keyAt(end - 1) > keys.upper ? end - 1 : end;
+    return { first, last };
+}
+
+// One row far outside the window makes dense rows look too few to thin, and one a log axis cannot
+// place has no decade to count in.
+bool rowsOutsideChangeTheThinning(const QCPMultiDataSource& ds, qcp::algo::IndexRange taken,
+                                  qcp::algo::IndexRange inside, double pixelsPerKey,
+                                  const QCPScale& keyScale)
+{
+    if (!(pixelsPerKey > 0.0) || inside.begin >= inside.end
+        || (inside.begin == taken.begin && inside.end == taken.end))
+        return false;
+    const auto spanOf = [&](qcp::algo::IndexRange rows)
+    {
+        return qcp::algo::detail::keySpanOf(ds.keyAt(rows.begin), ds.keyAt(rows.end - 1),
+                                            rows.end - rows.begin, pixelsPerKey, keyScale);
+    };
+    return !spanOf(inside).thinsLike(spanOf(taken));
+}
+} // namespace
+
 void QCPGraph::draw(QCPDrawContext& context) const
 {
     PROFILE_HERE_N("QCPGraph::draw");
@@ -2118,6 +2147,12 @@ void QCPGraph::draw(QCPDrawContext& context) const
     if (logValueAxis && impulses)
         context.noteTransformDependency(); // the baseline follows the axis' range bound
 
+    const qcp::algo::IndexRange inside
+        = unbounded ? qcp::algo::IndexRange { begin, end } : rowsInside(*ds, begin, end, window.keys);
+    // The bins know the rows they added around the view: they are asked as they are.
+    const bool insideDecides = ds == mDataSource.get()
+        && rowsOutsideChangeTheThinning(*ds, { begin, end }, inside, pixelsPerKey, keyScale);
+
     const int columns = std::min(componentCount(), ds->columnCount());
     for (int c = 0; c < columns; ++c)
     {
@@ -2131,7 +2166,10 @@ void QCPGraph::draw(QCPDrawContext& context) const
         const bool wantsRows = coloured || !comp.selection.isEmpty();
         std::vector<qsizetype> sourceIndices;
         std::vector<QPointF> line
-            = ds->linesInData(c, begin, end, pixelsPerKey, wantsRows ? &sourceIndices : nullptr,
+            = insideDecides
+            ? ds->linesDecidedBy(inside, c, begin, end, pixelsPerKey,
+                                 wantsRows ? &sourceIndices : nullptr, keyScale)
+            : ds->linesInData(c, begin, end, pixelsPerKey, wantsRows ? &sourceIndices : nullptr,
                               keyScale);
         if (line.empty())
             continue;

@@ -265,6 +265,8 @@ private slots:
     void anExportDoesNotSettleAPanOnTheScreen();
     void aBandBetweenLinesOfAHiddenLayerSettles();
     void aLineCrossesAViewWithoutRows();
+    void aLoneRowBesideAHoleLeavesTheRawRowsThinned_data();
+    void aLoneRowBesideAHoleLeavesTheRawRowsThinned();
     void fillThinningOnSymlog();
     void histogramsRebinOnASymlogScaleChange();
 

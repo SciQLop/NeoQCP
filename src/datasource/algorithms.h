@@ -594,6 +594,41 @@ void envelopeInto(const KC& keys, const VC& values, qsizetype begin, qsizetype e
 
 namespace detail {
 
+// The key pixels a run of rows spans, and how its keys are placed on the axis.
+struct KeySpan
+{
+    double firstKey;
+    double sign; // of the keys, on a log axis
+    bool decades; // else a log axis cannot place both ends
+    double pixels;
+    qsizetype rows;
+
+    // A NaN end key makes the span NaN: the envelope's reserve size would overflow, draw raw.
+    [[nodiscard]] bool thins() const
+    {
+        return std::isfinite(pixels) && static_cast<double>(rows) >= 2 * pixels + 2;
+    }
+    [[nodiscard]] bool thinsLike(const KeySpan& other) const
+    {
+        return thins() == other.thins() && (!thins() || decades == other.decades);
+    }
+};
+
+[[nodiscard]] inline KeySpan keySpanOf(double firstKey, double lastKey, qsizetype rows,
+                                       double pixelsPerKey, const QCPScale& keyScale)
+{
+    const double sign = lastKey < 0 ? -1.0 : 1.0;
+    const bool decades = keyScale.isLog() && sign * firstKey > 0 && sign * lastKey > 0;
+    // Log10 rather than QCPScale::toScale: a log axis must keep the exact decade arithmetic it
+    // has always had (toScale computes log/ln(base), one ulp off, which moves log pictures).
+    const double scaleSpan = keyScale.isSymlog()
+        ? qAbs(keyScale.toScale(lastKey) - keyScale.toScale(firstKey))
+        : qAbs(lastKey - firstKey);
+    const double pixels = pixelsPerKey * (decades ? qAbs(std::log10(sign * lastKey) - std::log10(sign * firstKey))
+                                                  : scaleSpan);
+    return { firstKey, sign, decades, pixels, rows };
+}
+
 // Data-space counterpart: the same envelope, one bucket per 1 / pixelsPerKey key units, per
 // 1 / pixelsPerKey decades when the key axis is logarithmic, or per 1 / pixelsPerKey scale units
 // when it is not linear. The points are written straight into the vector that goes back to the
@@ -622,41 +657,32 @@ std::vector<QPointF> linesInDataImpl(const KC& keys, const VC& values, qsizetype
     if (dataCount <= 0)
         thinned = { begin, end }; // only rows outside the view: too few to thin
 
-    const double firstKey = static_cast<double>(keys[thinned.begin]);
-    const double lastKey = static_cast<double>(keys[thinned.end - 1]);
-    const double sign = lastKey < 0 ? -1.0 : 1.0; // of the keys, on a log axis
-    const bool decades = keyScale.isLog() && sign * firstKey > 0 && sign * lastKey > 0;
-    // Log10 rather than QCPScale::toScale: a log axis must keep the exact decade arithmetic it
-    // has always had (toScale computes log/ln(base), one ulp off, which moves log pictures).
-    const double scaleSpan = keyScale.isSymlog()
-        ? qAbs(keyScale.toScale(lastKey) - keyScale.toScale(firstKey))
-        : qAbs(lastKey - firstKey);
-    const double keySpan = pixelsPerKey * (decades ? qAbs(std::log10(sign * lastKey) - std::log10(sign * firstKey))
-                                                   : scaleSpan);
-    // A NaN end key makes the span NaN: the envelope's reserve size would overflow, draw raw.
-    if (pixelsPerKey <= 0 || !std::isfinite(keySpan) || static_cast<double>(dataCount) < 2 * keySpan + 2)
+    const KeySpan span = keySpanOf(static_cast<double>(keys[thinned.begin]),
+                                   static_cast<double>(keys[thinned.end - 1]), dataCount,
+                                   pixelsPerKey, keyScale);
+    if (pixelsPerKey <= 0 || !span.thins())
     {
         linePointsInto(keys, values, begin, end, gapThreshold, precomputedGaps, keyScale, pts,
                        idx, DataPointMap {});
     }
     else
     {
-        const qsizetype reserveHint = static_cast<qsizetype>(2 * keySpan + 2) + 4;
-        if (decades)
+        const qsizetype reserveHint = static_cast<qsizetype>(2 * span.pixels + 2) + 4;
+        if (span.decades)
             envelopeInto(keys, values, begin, end, reserveHint, gapThreshold, precomputedGaps,
                          keyScale, pts, idx,
-                         LogKeyBucketGrid { LogKeyBucketGrid::placeOf(firstKey, sign),
-                                            1.0 / pixelsPerKey, sign },
+                         LogKeyBucketGrid { LogKeyBucketGrid::placeOf(span.firstKey, span.sign),
+                                            1.0 / pixelsPerKey, span.sign },
                          DataPointMap {});
         else if (keyScale.isSymlog())
             envelopeInto(keys, values, begin, end, reserveHint, gapThreshold, precomputedGaps,
                          keyScale, pts, idx,
-                         ScaleBucketGrid { keyScale, keyScale.toScale(firstKey),
+                         ScaleBucketGrid { keyScale, keyScale.toScale(span.firstKey),
                                            1.0 / pixelsPerKey },
                          DataPointMap {});
         else
             envelopeInto(keys, values, begin, end, reserveHint, gapThreshold, precomputedGaps,
-                         keyScale, pts, idx, KeyBucketGrid { firstKey, 1.0 / pixelsPerKey },
+                         keyScale, pts, idx, KeyBucketGrid { span.firstKey, 1.0 / pixelsPerKey },
                          DataPointMap {});
     }
 
