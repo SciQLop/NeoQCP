@@ -208,7 +208,10 @@ public:
     //! shows, so both are asked.
     [[nodiscard]] bool drawnForAnotherRange(const QCPDrawnView& view) const;
 
-    //! Whether a recording exists: the object has drawn at least once.
+    //! The next frame that shows the object draws it anew. Unlike an update, it asks for no frame.
+    void dropRecording();
+
+    //! Whether a recording exists: the object has drawn at least once, and it was not dropped since.
     [[nodiscard]] bool hasRecording() const;
 
     //! Test hook: how many commands the recording holds.

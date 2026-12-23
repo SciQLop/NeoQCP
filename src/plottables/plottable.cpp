@@ -785,16 +785,20 @@ void QCPPlottable::markDependentsDirty()
     }
 }
 
-// Those that drew this plottable's data for another key range, and only moved on the screen since.
+// Those that drew this plottable's data for another key range, and only moved since. One that is
+// hidden may be shown again without any other change: it loses its recording too, and asks for no frame.
 void QCPPlottable::updateMovedDependents()
 {
     const QList<QPointer<QCPLayerable>> dependents = mDependents;
     for (const QPointer<QCPLayerable>& dependent : dependents)
     {
         auto* plottable = qobject_cast<QCPPlottable*>(dependent.data());
-        if (plottable && plottable->realVisibility()
-            && plottable->mCore.drawnForAnotherRange(plottable->view()))
+        if (!plottable || !plottable->mCore.drawnForAnotherRange(plottable->view()))
+            continue;
+        if (plottable->realVisibility())
             plottable->update();
+        else
+            plottable->mCore.dropRecording();
     }
 }
 

@@ -126,6 +126,8 @@ Some rows and edges need care:
 
 During a pan, the graph does not record again: the recorded line covers one view width on each side of the visible range, and a pan only moves the transform it is replayed through. 150 ms after the last range change, on any axis scale, level 2 and the lines are rebuilt if the frames since then only moved the line. A pan further than one view width rebuilds them at once, and so does a zoom: then nothing is left to do after the 150 ms.
 
+The objects that draw a graph's bins, such as a band between two graphs, follow the same rule, each for itself: 150 ms after the last range change, one that was drawn for another range is drawn again. The lines may be hidden, or never drawn. A hidden object is drawn again when it is shown, and asks for no frame before that.
+
 For exports, a missing level 1 is built synchronously, so the picture is complete.
 
 ## Data Flow

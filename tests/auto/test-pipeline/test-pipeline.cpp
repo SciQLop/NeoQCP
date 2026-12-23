@@ -5086,6 +5086,202 @@ void TestPipeline::aBandBetweenLinesOfAHiddenLayerSettles()
     QCOMPARE(replots.count(), framesAtTheSettle);
 }
 
+namespace {
+class OutlinedBand : public QCPFillBetween
+{
+public:
+    std::vector<QPointF> outline() const
+    {
+        std::vector<QPointF> points;
+        for (const auto& command : mCore.recordedList().commands)
+            if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
+                for (const auto& side : { fill->upper, fill->lower })
+                    points.insert(points.end(), side->begin(), side->end());
+        return points;
+    }
+};
+
+// Two lines, the band between them and their plot, which has shown the view 0..200.
+struct BandedPlot
+{
+    std::unique_ptr<QCustomPlot> plot = std::make_unique<QCustomPlot>();
+    QCPGraph* first = nullptr;
+    QCPGraph* second = nullptr;
+    OutlinedBand* band = nullptr;
+    QString bandIs; // how the band is hidden, or "shown"
+
+    QCPGraph* addLine(double firstKey, double value)
+    {
+        constexpr std::size_t rows = 100'000;
+        std::vector<double> keys(rows), values(rows, value);
+        for (std::size_t i = 0; i < rows; ++i)
+            keys[i] = firstKey + 0.01 * double(i);
+        auto* line = plot->add<QCPGraph>().get();
+        line->setLayer("lines");
+        QSignalSpy spy(&line->pipeline(), &QCPGraphPipeline::finished);
+        line->setDataSource(oneColumnSource(std::move(keys), std::move(values)));
+        return QTest::qWaitFor([&] { return spy.count() >= 1; }, 30000) ? line : nullptr;
+    }
+    OutlinedBand* addBand()
+    {
+        auto* added = plot->add<OutlinedBand>().get();
+        added->setLines(QCPHandle<QCPGraph>(first), 0, QCPHandle<QCPGraph>(second), 0);
+        return added;
+    }
+    void hideLines(const QString& how)
+    {
+        if (how == "hidden by themselves")
+            for (QCPGraph* line : { first, second })
+                line->setVisible(false);
+        else if (how != "shown")
+            plot->layer("lines")->setVisible(false);
+    }
+    void hideBand()
+    {
+        if (bandIs == "hidden by its layer")
+            plot->layer("band")->setVisible(false);
+        else if (bandIs != "shown")
+            band->setVisible(false);
+    }
+    void showEverything()
+    {
+        for (const char* layer : { "lines", "band" })
+            plot->layer(layer)->setVisible(true);
+        for (QCPLayerable* one : std::initializer_list<QCPLayerable*> { first, second, band })
+            one->setVisible(true);
+    }
+    void frame() { plot->replot(QCustomPlot::rpImmediateRefresh); }
+};
+
+void changeTheView(QCustomPlot& plot, const QString& event)
+{
+    QCPAxis& axis = *plot.xAxis;
+    const auto frame = [&] { plot.replot(QCustomPlot::rpImmediateRefresh); };
+    const int oldWidth = plot.axisRect()->rect().width();
+    if (event.contains("resize"))
+        plot.resize(plot.width() + 200, plot.height());
+    if (event == "zoom")
+        axis.setRange(0, 600);
+    else if (event == "resize that keeps the pixels per key")
+        axis.setRange(0, 200.0 * (oldWidth + 200) / oldWidth);
+    else if (event == "other axis scale")
+    {
+        axis.setRange(10, 400);
+        axis.setScale(QCPScale::log());
+    }
+    else
+        axis.setRange(200, 400);
+    if (event == "pan without a replot() call")
+        return;
+    frame();
+    if (event == "pan and back")
+    {
+        axis.setRange(0, 200);
+        frame();
+    }
+    if (event == "pan, then an export")
+        QVERIFY(!plot.toPixmap(150, 100).isNull());
+}
+}
+
+void TestPipeline::aBandIsDrawnForThePresentRange_data()
+{
+    QTest::addColumn<QString>("lines");
+    QTest::addColumn<QString>("event");
+    QTest::addColumn<bool>("onlyMoves"); // the frames move the recordings, until the settle
+    QTest::addColumn<bool>("emptyAtFirst"); // the lines share no key in the first view
+    const std::pair<const char*, bool> events[] = {
+        { "pan", true }, { "pan without a replot() call", true }, { "pan, then an export", true },
+        { "pan and back", false }, { "zoom", false }, { "resize that keeps the pixels per key", true },
+        { "resize, then pan", false }, { "other axis scale", false } };
+    for (const char* lines : { "shown", "hidden after a frame", "never drawn", "hidden by themselves" })
+        for (const auto& [event, onlyMoves] : events)
+            for (const bool empty : { false, true })
+            {
+                // A line without a row in the view is drawn again by the pan, and moved by the way back.
+                const bool movedBack = empty && lines == std::string_view("shown") && event == std::string_view("pan and back");
+                QTest::addRow("lines %s, %s, %s band", lines, event, empty ? "empty" : "filled")
+                    << QString(lines) << QString(event) << (onlyMoves || movedBack) << empty;
+            }
+}
+
+void TestPipeline::aBandIsDrawnForThePresentRange()
+{
+    QFETCH(QString, lines);
+    QFETCH(QString, event);
+    QFETCH(bool, onlyMoves);
+    QFETCH(bool, emptyAtFirst);
+    std::vector<BandedPlot> plots;
+    for (const QString& bandIs : { "shown", "hidden by itself", "hidden by its layer", "never drawn" })
+    {
+        BandedPlot& shown = plots.emplace_back();
+        shown.bandIs = bandIs;
+        shown.plot->resize(500, 300);
+        shown.plot->xAxis->setRange(0, 200);
+        QVERIFY(shown.plot->addLayer("lines") && shown.plot->addLayer("band"));
+        shown.plot->layer("lines")->setVisible(lines != "never drawn");
+        shown.plot->axisRect()->setAutoMargins(QCP::msNone); // the bins stay those of one size
+        // Rows in a quarter of the view: too few for the band to bin them, so a pan keeps its recording.
+        shown.first = shown.addLine(150, 0);
+        shown.second = shown.addLine(emptyAtFirst ? 250 : 150, 1);
+        QVERIFY(shown.first && shown.second);
+        shown.band = shown.addBand();
+        shown.band->setLayer("band");
+        if (bandIs == "never drawn")
+            shown.hideBand();
+        shown.frame();
+        QCOMPARE(shown.first->mCore.hasRecording(), lines != "never drawn");
+        QCOMPARE(shown.band->outline().empty(), emptyAtFirst || bandIs == "never drawn");
+        shown.hideLines(lines);
+        shown.hideBand();
+        shown.frame();
+    }
+    QTest::qWait(200); // whatever the first frames started is over
+
+    for (const BandedPlot& shown : plots)
+        changeTheView(*shown.plot, event);
+    QTest::qWait(10); // the frame the range change asks for by itself
+    std::vector<std::unique_ptr<QSignalSpy>> frames;
+    for (const BandedPlot& shown : plots)
+        frames.push_back(std::make_unique<QSignalSpy>(shown.plot.get(), &QCustomPlot::afterReplot));
+    QTest::qWait(250); // past the 150 ms settle
+
+    for (std::size_t i = 0; i < plots.size(); ++i)
+    {
+        BandedPlot& shown = plots[i];
+        // A line hidden by itself hides its band.
+        const bool onTheScreen = lines == "shown" || (shown.bandIs == "shown" && lines != "hidden by themselves");
+        QVERIFY2(frames[i]->count() == (onlyMoves && onTheScreen ? 1 : 0),
+                 qPrintable(QString("band %1: %2 frames at the settle").arg(shown.bandIs).arg(frames[i]->count())));
+    }
+    for (BandedPlot& shown : plots)
+    {
+        shown.showEverything();
+        const OutlinedBand* madeNow = shown.addBand();
+        shown.frame();
+        const std::vector<QPointF> want = madeNow->outline();
+        QCOMPARE(want.empty(), emptyAtFirst && event == "pan and back");
+        QVERIFY2(shown.band->outline() == want, qPrintable("band " + shown.bandIs + ": not that of the present range"));
+    }
+}
+
+void TestPipeline::aBandOfARemovedLineIsEmptyAfterAPan()
+{
+    BandedPlot shown;
+    shown.plot->xAxis->setRange(0, 200);
+    QVERIFY(shown.plot->addLayer("lines"));
+    shown.first = shown.addLine(100, 0);
+    shown.second = shown.addLine(100, 1);
+    QVERIFY(shown.first && shown.second);
+    shown.band = shown.addBand();
+    shown.frame();
+    QVERIFY(!shown.band->outline().empty());
+    changeTheView(*shown.plot, "pan");
+    shown.plot->removeGraph(QCPHandle<QCPGraph>(shown.second));
+    QTest::qWait(250); // past the 150 ms settle
+    QVERIFY(shown.band->outline().empty());
+}
+
 void TestPipeline::aLineCrossesAViewWithoutRows()
 {
     // 100 000 rows on 0..100, as many on 200..300, and a view between them.

@@ -770,6 +770,12 @@ bool QCPDrawnCore::drawnForAnotherRange(const QCPDrawnView& view) const
         || (recorded && !(recorded->keys == now));
 }
 
+void QCPDrawnCore::dropRecording()
+{
+    if (mState)
+        mState->recorded = false;
+}
+
 bool QCPDrawnCore::hasRecording() const
 {
     return mState && mState->recorded;

@@ -180,7 +180,8 @@ public:
       valid, and is translated rather than remade, while the view pans inside that window; it is
       remade once the view leaves the window or \a pixelsPerKey changes (a zoom or a resize).
       Reading this does not count as reading the transform: the recording still moves with the
-      data.
+      data. A drawing that finds nothing to draw in this range asks for the window too, before it
+      returns: an empty recording without one stays empty in every other range.
 
       The frame's coordinate system answers this when it has one, and only a cartesian frame still
       computes it from the key axis. An empty window means unbounded, never the range [0, 0]: a

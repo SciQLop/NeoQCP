@@ -266,6 +266,9 @@ private slots:
     void anExportDoesNotSettleAPanOnTheScreen();
     void aBandBetweenLinesOfAHiddenLayerSettles_data();
     void aBandBetweenLinesOfAHiddenLayerSettles();
+    void aBandIsDrawnForThePresentRange_data();
+    void aBandIsDrawnForThePresentRange();
+    void aBandOfARemovedLineIsEmptyAfterAPan();
     void aLineCrossesAViewWithoutRows();
     void aLoneRowBesideAHoleLeavesTheRawRowsThinned_data();
     void aLoneRowBesideAHoleLeavesTheRawRowsThinned();

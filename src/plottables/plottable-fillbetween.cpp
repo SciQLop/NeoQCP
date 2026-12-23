@@ -225,6 +225,9 @@ void QCPFillBetween::draw(QCPDrawContext& context) const
     if (!componentDraws(*first, mFirstComponent) || !componentDraws(*second, mSecondComponent))
         return;
 
+    // Asked before the lines' bins are: those are made for the present range, so a band that finds
+    // nothing in them is empty for that range only.
+    const QCPKeyWindow window = context.keyWindow();
     // What the lines themselves draw from, and only the window the view reads: one row outside
     // each side is where the band reaches the edge. A pan inside a binned range then costs the
     // window, not the whole data set.
@@ -235,7 +238,6 @@ void QCPFillBetween::draw(QCPDrawContext& context) const
     const std::optional<Interval> shared = sharedKeys(*firstSource, *secondSource);
     if (!shared || !(shared->upper > shared->lower))
         return;
-    const QCPKeyWindow window = context.keyWindow();
     const Interval crop = window.keys.size() > 0.0
         ? Interval { std::max(shared->lower, window.keys.lower),
                      std::min(shared->upper, window.keys.upper) }
