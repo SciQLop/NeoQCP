@@ -2076,6 +2076,7 @@ void TestMultiGraph::whatDropsTheCount()
 
     gate.open();
     QTRY_COMPARE_WITH_TIMEOUT(landed.count(), 1, 10'000);
+    QVERIFY2(!mg->mL1Cache, "a result from before the change was used");
     stream();
     secondGate.open();
     QVERIFY(settles(mg));
