@@ -354,6 +354,8 @@ def test_part_return_is_owned_and_invalid_once_its_plot_is_freed(qapp, name):
 
 def test_protected_internal_cpp_methods_are_not_bound():
     assert not hasattr(B.QCustomPlot, "ownedTheme")
+    for name in ("startRoomCopy", "binsFitTheView", "fitBinsToTheView"):
+        assert not hasattr(B.QCPGraph, name), name
 
 
 def test_grid_is_the_same_object_on_each_access(qapp):
