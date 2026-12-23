@@ -269,6 +269,10 @@ private slots:
     void aLineCrossesAViewWithoutRows();
     void aLoneRowBesideAHoleLeavesTheRawRowsThinned_data();
     void aLoneRowBesideAHoleLeavesTheRawRowsThinned();
+    void theSourcesOwnLinesAreAskedInEveryView_data();
+    void theSourcesOwnLinesAreAskedInEveryView();
+    void theRowsOutsideJoinTheThinnedLine_data();
+    void theRowsOutsideJoinTheThinnedLine();
     void fillThinningOnSymlog();
     void histogramsRebinOnASymlogScaleChange();
 

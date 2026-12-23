@@ -5187,6 +5187,199 @@ void TestPipeline::aLoneRowBesideAHoleLeavesTheRawRowsThinned()
     QVERIFY(breaks <= 1); // the hole itself
 }
 
+namespace {
+// Rows of value 1 that the source itself draws at 2, every one of them: a resampled level of the user.
+class SelfDrawnSource final : public QCPMultiDataSource
+{
+public:
+    explicit SelfDrawnSource(std::vector<double> keys) : mKeys(std::move(keys)) { }
+    int columnCount() const override { return 1; }
+    qsizetype size() const override { return qsizetype(mKeys.size()); }
+    double keyAt(qsizetype i) const override { return mKeys[std::size_t(i)]; }
+    double valueAt(int, qsizetype) const override { return 1.0; }
+    qsizetype findBegin(double key, bool expanded) const override { return qcp::algo::findBegin(mKeys, key, expanded); }
+    qsizetype findEnd(double key, bool expanded) const override { return qcp::algo::findEnd(mKeys, key, expanded); }
+    QCPRange keyRange(bool& found, QCP::SignDomain) const override
+    {
+        found = true;
+        return QCPRange(mKeys.front(), mKeys.back());
+    }
+    QCPRange valueRange(int, bool& found, QCP::SignDomain, const QCPRange&) const override
+    {
+        found = true;
+        return QCPRange(1, 2);
+    }
+    std::vector<QPointF> linesInData(int, qsizetype begin, qsizetype end, double, std::vector<qsizetype>* rows,
+                                     const QCPScale&, bool) const override
+    {
+        std::vector<QPointF> line;
+        if (rows)
+            rows->clear();
+        for (qsizetype i = begin; i < end; ++i)
+        {
+            line.emplace_back(keyAt(i), 2.0);
+            if (rows)
+                rows->push_back(i);
+        }
+        return line;
+    }
+
+private:
+    std::vector<double> mKeys;
+};
+
+const qcp::PolylineDataCmd* recordedLine(const QCPDrawList& recorded)
+{
+    for (const auto& command : recorded.commands)
+        if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
+            return line;
+    return nullptr;
+}
+}
+
+void TestPipeline::theSourcesOwnLinesAreAskedInEveryView_data()
+{
+    QTest::addColumn<QCPScale>("scale");
+    QTest::addColumn<double>("loneKey"); // before the 50 000 others
+    QTest::addColumn<double>("step"); // of those, from 1 on
+    QTest::addColumn<QCPRange>("view");
+    for (const double lower : { 1.0, 10.0, 100.0, 1000.0, 10000.0 })
+        QTest::addRow("log axis with a key of 0, view from %g", lower) << QCPScale::log() << 0.0 << 1.0 << QCPRange(lower, 50'000);
+    for (const double hole : { 7000.0, 9000.0, 1e6 })
+        QTest::addRow("linear axis, hole of %g", hole) << QCPScale() << 1.0 - hole << 0.1 << QCPRange(1, 1001);
+    QTest::addRow("symlog axis") << QCPScale::symlog(1) << -1e300 << 1.0 << QCPRange(1, 100);
+}
+
+void TestPipeline::theSourcesOwnLinesAreAskedInEveryView()
+{
+    QFETCH(QCPScale, scale);
+    QFETCH(double, loneKey);
+    QFETCH(QCPRange, view);
+    QFETCH(double, step);
+    std::vector<double> keys { loneKey };
+    for (int i = 0; i < 50'000; ++i)
+        keys.push_back(1.0 + i * step);
+    mPlot->resize(1000, 300);
+    mPlot->xAxis->setScale(scale);
+    mPlot->xAxis->setRange(view);
+    auto* graph = mPlot->add<QCPGraph>().get();
+    auto source = std::make_shared<SelfDrawnSource>(keys);
+    graph->setDataSource(source);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+
+    const auto* line = recordedLine(graph->mCore.recordedList());
+    QVERIFY(line);
+    const QCPRange window = qcp::algo::lineCacheKeyRange(view, scale);
+    // Every row the draw takes, once, as the source draws it.
+    const std::vector<QPointF> expected
+        = source->linesInData(0, source->findBegin(window.lower, true), source->findEnd(window.upper, true), 0.0, nullptr, scale, false);
+    QCOMPARE(line->points->size(), expected.size());
+    QVERIFY(*line->points == expected);
+}
+
+void TestPipeline::theRowsOutsideJoinTheThinnedLine_data()
+{
+    QTest::addColumn<QCPScale>("scale");
+    QTest::addColumn<bool>("viewed"); // a row major view, else columns
+    QTest::addColumn<bool>("atTheRight");
+    QTest::addColumn<int>("rowsInside");
+    QTest::addColumn<int>("nanRow"); // counted from the lone row, which is 0; -1: none
+    for (const auto& [name, scale] : { std::pair("linear", QCPScale()), std::pair("log", QCPScale::log()),
+                                       std::pair("symlog", QCPScale::symlog(1)) })
+        for (const bool right : { false, true })
+            for (const int nan : { -1, 0, 1, 2 })
+                for (const int rows : { 1, 2, 20'000 })
+                    for (const bool viewed : { false, true })
+                        QTest::addRow("%s, %s, %d rows inside, NaN %d, %s", name, right ? "right" : "left", rows, nan,
+                                      viewed ? "viewed" : "owned")
+                            << scale << viewed << right << rows << nan;
+}
+
+void TestPipeline::theRowsOutsideJoinTheThinnedLine()
+{
+    QFETCH(QCPScale, scale);
+    QFETCH(bool, viewed);
+    QFETCH(bool, atTheRight);
+    QFETCH(int, rowsInside);
+    QFETCH(int, nanRow);
+    // Mirrored for the right side: on a log axis the keys are then negative, up to a key of 0.
+    std::vector<double> keys { scale.isLog() ? 0.0 : -1e7 }, values(std::size_t(rowsInside) + 1, 1.0);
+    for (int i = 0; i < rowsInside; ++i)
+        keys.push_back(100.0 + i * 0.01);
+    if (nanRow >= 0 && nanRow <= rowsInside)
+        values[std::size_t(nanRow)] = qQNaN();
+    std::vector<double> colours(keys.size(), 0.0);
+    colours.front() = 1.0;
+    QCPRange view(100, 300);
+    if (atTheRight)
+    {
+        for (auto* column : { &keys, &values, &colours })
+            std::reverse(column->begin(), column->end());
+        for (double& key : keys)
+            key = -key;
+        view = QCPRange(-300, -100);
+    }
+    std::vector<double> matrix;
+    for (std::size_t i = 0; i < keys.size(); ++i)
+        matrix.insert(matrix.end(), { values[i], 0.0 });
+    mPlot->resize(1000, 300);
+    mPlot->xAxis->setScale(scale);
+    mPlot->xAxis->setRange(view);
+    auto* graph = mPlot->add<QCPGraph>().get();
+    if (viewed)
+        graph->setDataSource(std::make_shared<QCPRowMajorMultiDataSource<double, double>>(
+            std::span<const double>(keys), matrix.data(), int(keys.size()), 1, 2, qcp::unowned));
+    else
+        graph->setDataSource(oneColumnSource(std::vector(keys), std::vector(values)));
+    graph->setColorValues(std::vector(colours));
+
+    // The far point of the line, whether a break follows it, and how many points are in its colour.
+    struct Edge
+    {
+        double key = qQNaN();
+        bool breaks = false;
+        qsizetype inItsColour = 0, points = 0;
+    };
+    const auto edgeDrawn = [&]
+    {
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        const auto* line = recordedLine(graph->mCore.recordedList());
+        if (!line)
+            return Edge {};
+        std::vector<QPointF> points = *line->points;
+        std::vector<QRgb> shown = line->colours ? *line->colours : std::vector<QRgb>(points.size());
+        if (atTheRight)
+        {
+            std::ranges::reverse(points);
+            std::ranges::reverse(shown);
+        }
+        const auto far = std::ranges::find_if(points, [](const QPointF& p) { return std::isfinite(p.x()); });
+        if (far == points.end())
+            return Edge {};
+        const QRgb itsColour = shown[std::size_t(far - points.begin())];
+        qsizetype coloured = 0;
+        for (std::size_t i = 0; i < points.size(); ++i)
+            coloured += std::isfinite(points[i].x()) && shown[i] == itsColour;
+        return Edge { far->x(), far + 1 != points.end() && std::isnan((far + 1)->x()),
+                      coloured, qsizetype(points.size()) };
+    };
+    const Edge thinned = edgeDrawn();
+    graph->setAdaptiveSampling(false);
+    const Edge everyRow = edgeDrawn();
+
+    if (rowsInside > 2)
+        QVERIFY(thinned.points < everyRow.points / 2);
+    if (std::isnan(everyRow.key))
+    {
+        QVERIFY(std::isnan(thinned.key));
+        return;
+    }
+    QVERIFY2(std::abs(thinned.key - everyRow.key) < 0.3, qPrintable(QString("%1, not %2").arg(thinned.key).arg(everyRow.key)));
+    QCOMPARE(thinned.breaks, everyRow.breaks);
+    if (nanRow != 0)
+        QCOMPARE(thinned.inItsColour, rowsInside > 2 ? 1 : everyRow.inItsColour);
+}
+
 void TestPipeline::fillThinningOnSymlog()
 {
     // Fill rows are binned by pixel; on a symlog axis the bins are equal spans of scale space.

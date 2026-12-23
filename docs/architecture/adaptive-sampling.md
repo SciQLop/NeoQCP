@@ -2,7 +2,7 @@
 
 When a <a href="../api/classQCPGraph.html">QCPGraph</a> has far more data points than pixels, NeoQCP consolidates the points of each pixel column into a min/max cluster. This preserves the visual envelope (peaks and valleys are never hidden) while drawing only 2 to 4 points per pixel.
 
-For large data this per-pixel step is preceded by two coarser resampling levels, described in [Two-Level Resampling](#two-level-resampling). The per-pixel step is `linesInData()`, one function in data space: below 2 points per pixel it keeps every point, above it thins to the min/max envelope. The draw takes one row more on each side of the key window, so the line reaches its edges. Such a row may lie anywhere, so it does not count: the rows inside the window decide.
+For large data this per-pixel step is preceded by two coarser resampling levels, described in [Two-Level Resampling](#two-level-resampling). The per-pixel step is `linesInData()`, one function in data space: below 2 points per pixel it keeps every point, above it thins to the min/max envelope. The draw takes one row more on each side of the key window, so the line reaches its edges. Such a row may lie anywhere, so it does not count: the rows inside the window decide. When it would change the decision, the source draws the rows inside on their own, and the row outside is joined to that line.
 
 ## When It Activates
 

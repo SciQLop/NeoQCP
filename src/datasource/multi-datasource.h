@@ -58,15 +58,5 @@ public:
     }
 
 private:
-    friend class QCPGraph;
-
-    // linesInData() on any source, from a copy of the rows: \a deciding, a part of [begin, end),
-    // says whether to thin and where the buckets start.
-    [[nodiscard]] std::vector<QPointF> linesDecidedBy(qcp::algo::IndexRange deciding, int column,
-                                                      qsizetype begin, qsizetype end,
-                                                      double pixelsPerKey,
-                                                      std::vector<qsizetype>* sourceIndices,
-                                                      const QCPScale& keyScale) const;
-
     std::atomic<double> mGapThreshold { qcp::algo::kDefaultGapThreshold };
 };

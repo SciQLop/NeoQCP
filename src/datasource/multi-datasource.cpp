@@ -32,19 +32,11 @@ std::vector<QPointF> QCPMultiDataSource::linesInData(
     int column, qsizetype begin, qsizetype end, double pixelsPerKey,
     std::vector<qsizetype>* sourceIndices, const QCPScale& keyScale, bool /*cacheGaps*/) const
 {
-    return linesDecidedBy({ begin, end }, column, begin, end, pixelsPerKey, sourceIndices, keyScale);
-}
-
-std::vector<QPointF> QCPMultiDataSource::linesDecidedBy(
-    qcp::algo::IndexRange deciding, int column, qsizetype begin, qsizetype end,
-    double pixelsPerKey, std::vector<qsizetype>* sourceIndices, const QCPScale& keyScale) const
-{
     if (end <= begin) { if (sourceIndices) sourceIndices->clear(); return {}; }
     ColumnWindow w(*this, column, begin, end);
     const auto gaps = qcp::algo::detectKeyGaps(w.keys, 0, end - begin, gapThreshold(), keyScale);
     auto pts = qcp::algo::linesInData(w.keys, w.values, 0, end - begin, pixelsPerKey,
-                                      sourceIndices, gapThreshold(), &gaps, keyScale,
-                                      qcp::algo::IndexRange { deciding.begin - begin, deciding.end - begin });
+                                      sourceIndices, gapThreshold(), &gaps, keyScale);
     if (sourceIndices) shiftIndices(*sourceIndices, begin);
     return pts;
 }

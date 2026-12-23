@@ -2045,6 +2045,79 @@ bool rowsOutsideChangeTheThinning(const QCPMultiDataSource& ds, qcp::algo::Index
     };
     return !spanOf(inside).thinsLike(spanOf(taken));
 }
+
+// One column's line, and the row each point comes from when they were asked for.
+struct ColumnLine
+{
+    std::vector<QPointF> points;
+    std::vector<qsizetype> rows;
+};
+
+// How a graph asks a source for the lines of one column.
+struct LineRequest
+{
+    const QCPMultiDataSource& source;
+    int column;
+    double pixelsPerKey;
+    bool wantsRows;
+    const QCPScale& keyScale;
+
+    [[nodiscard]] ColumnLine over(qcp::algo::IndexRange rows) const { return ask(rows, pixelsPerKey, true); }
+    // Every row, and no trace in the source's gap cache, which holds the marks of the whole line.
+    [[nodiscard]] ColumnLine every(qcp::algo::IndexRange rows) const { return ask(rows, 0.0, false); }
+
+private:
+    [[nodiscard]] ColumnLine ask(qcp::algo::IndexRange rows, double pixels, bool cacheGaps) const
+    {
+        ColumnLine line;
+        line.points = source.linesInData(column, rows.begin, rows.end, pixels,
+                                         wantsRows ? &line.rows : nullptr, keyScale, cacheGaps);
+        return line;
+    }
+};
+
+// Puts the points [first, last) of \a edge into \a line at \a at. A line that lost track of its
+// rows has none, and is drawn without them.
+void insertPoints(ColumnLine& line, std::ptrdiff_t at, const ColumnLine& edge, std::ptrdiff_t first,
+                  std::ptrdiff_t last)
+{
+    const auto drawn = [](const QPointF& point) { return !std::isnan(point.x()); };
+    if (std::none_of(edge.points.begin() + first, edge.points.begin() + last, drawn))
+        return; // a row without a value: there is nothing to go to
+    const bool rowsKnown = line.rows.size() == line.points.size()
+        && edge.rows.size() == edge.points.size();
+    line.points.insert(line.points.begin() + at, edge.points.begin() + first, edge.points.begin() + last);
+    if (rowsKnown)
+        line.rows.insert(line.rows.begin() + at, edge.rows.begin() + first, edge.rows.begin() + last);
+    else
+        line.rows.clear();
+}
+
+// The line of the rows \a inside, thinned as they alone decide, and joined to the rows of \a taken
+// beside them. The source draws each part itself: how it does so is its own affair. Three rows are
+// what tells a gap from the step beside it.
+ColumnLine lineDecidedInside(const LineRequest& request, qcp::algo::IndexRange taken,
+                             qcp::algo::IndexRange inside)
+{
+    ColumnLine line = request.over(inside);
+    if (taken.begin < inside.begin)
+    {
+        const ColumnLine edge = request.every({ taken.begin, std::min(taken.begin + 3, taken.end) });
+        const double firstKey = request.source.keyAt(inside.begin);
+        const auto next = std::ranges::find_if(edge.points, [&](const QPointF& p) { return p.x() >= firstKey; });
+        insertPoints(line, 0, edge, 0, next - edge.points.begin());
+    }
+    if (inside.end < taken.end)
+    {
+        const ColumnLine edge = request.every({ std::max(taken.end - 3, taken.begin), taken.end });
+        const double lastKey = request.source.keyAt(inside.end - 1);
+        const auto previous = std::find_if(edge.points.rbegin(), edge.points.rend(),
+                                           [&](const QPointF& p) { return p.x() <= lastKey; });
+        insertPoints(line, std::ssize(line.points), edge, previous.base() - edge.points.begin(),
+                     std::ssize(edge.points));
+    }
+    return line;
+}
 } // namespace
 
 void QCPGraph::draw(QCPDrawContext& context) const
@@ -2146,11 +2219,11 @@ void QCPGraph::draw(QCPDrawContext& context) const
     if (logValueAxis && impulses)
         context.noteTransformDependency(); // the baseline follows the axis' range bound
 
-    const qcp::algo::IndexRange inside
-        = unbounded ? qcp::algo::IndexRange { begin, end } : rowsInside(*ds, begin, end, window.keys);
+    const qcp::algo::IndexRange taken { begin, end };
+    const qcp::algo::IndexRange inside = unbounded ? taken : rowsInside(*ds, begin, end, window.keys);
     // The bins know the rows they added around the view: they are asked as they are.
     const bool insideDecides = ds == mDataSource.get()
-        && rowsOutsideChangeTheThinning(*ds, { begin, end }, inside, pixelsPerKey, keyScale);
+        && rowsOutsideChangeTheThinning(*ds, taken, inside, pixelsPerKey, keyScale);
 
     const int columns = std::min(componentCount(), ds->columnCount());
     for (int c = 0; c < columns; ++c)
@@ -2163,16 +2236,11 @@ void QCPGraph::draw(QCPDrawContext& context) const
 
         // The rows a vertex comes from are only asked for when a colour or a selection needs them.
         const bool wantsRows = coloured || !comp.selection.isEmpty();
-        std::vector<qsizetype> sourceIndices;
-        std::vector<QPointF> line
-            = insideDecides
-            ? ds->linesDecidedBy(inside, c, begin, end, pixelsPerKey,
-                                 wantsRows ? &sourceIndices : nullptr, keyScale)
-            : ds->linesInData(c, begin, end, pixelsPerKey, wantsRows ? &sourceIndices : nullptr,
-                              keyScale);
-        if (line.empty())
+        const LineRequest request { *ds, c, pixelsPerKey, wantsRows, keyScale };
+        ColumnLine line = insideDecides ? lineDecidedInside(request, taken, inside) : request.over(taken);
+        if (line.points.empty())
             continue;
-        recordComponent(context, c, std::move(line), sourceIndices, *ds, coloured, impulseBaseline);
+        recordComponent(context, c, std::move(line.points), line.rows, *ds, coloured, impulseBaseline);
     }
     recordSelectionDecoration(context);
 }
