@@ -27,7 +27,7 @@ feed's call that finds no room holds its queue until a worker has made some.
 - **Slots are paired by their number in the doubled size,** `rowNumber / newSize`, never by their place in the array: after a front removal
   the first stored slot can be the second half of a pair and is then carried alone.
 - **The held feed is a state of the channel,** not a list in the graph: the call that found no room goes back to the head.
-- **The names of the spec's constants:** slots at most 100 000 when built, 200 000 when updated; slot size from 8 rows, powers of
+- **The names of the spec's constants:** slots at most 200 000, when built and when updated; slot size from 8 rows, powers of
   two; 250 000 values per edit on the GUI thread; room ahead at one eighth free.
 
 ## Global Constraints
@@ -137,7 +137,7 @@ feed's call that finds no room holds its queue until a worker has made some.
 - [ ] **Step 1: Write the failing summary tests.** The expected slots come from a plain loop written in the test (one row at a time, `slot =
   rowNumber / size`), never from library helpers. `summaryMatchesAPlainLoop_data`: 100 000, 100 001 and 1 200 000 rows; 1 and 3 columns; with and
   without row numbers; NaN values, whole NaN runs, repeated keys, holes; linear and symlog gaps. Compare every field of every slot.
-  Slot size: 8 for 100 000 rows, 16 for 1 000 000, 128 for 10 000 000 (the size only: no 10 M data in the suite).
+  Slot size: 8 for 100 000, 1 000 000 and 1 600 000 rows, 16 for 1 600 001, 64 for 10 000 000 (the size only: no 10 M data in the suite).
 - [ ] **Step 2: Watch them fail, then build it,** in parallel chunks of whole slots above 1 000 000 rows, as today. Watch them pass.
 - [ ] **Step 3: Write the failing view tests.** `viewMatchesAPlainLoop_data`: 1 000 000 rows spaced evenly, log-spaced over 1..1e6, in bursts, and
   negative log-spaced; axes linear, log, negative log, symlog; full view, a tenth, the last 5 000 rows. For each of the four bins per pixel
@@ -215,8 +215,8 @@ feed's call that finds no room holds its queue until a worker has made some.
   - `aBigBlockGoesToAJob`: one append of 300 000 rows: a job starts, the line stays, then every row shows.
   - `whatDropsTheCount_data`: `setData()`, symlog on, entering and leaving a user system, swap off with a source staged, each with counted edits
     outstanding: the summary is right in the end.
-  - `slotsTooLargeAreMadeAgain`: 7 000 000 rows (slots of 128) cut from the front to 200 000 (a new summary would have slots of 8, 16 times
-    smaller), then streamed: one job, the line in every replot, slots of 8 at the end. 3 000 000 rows (slots of 32) cut the same way: no job.
+  - `slotsTooLargeAreMadeAgain`: 7 000 000 rows (slots of 64) cut from the front to 200 000 (a new summary would have slots of 8, 8 times
+    smaller), then streamed: one job, the line in every replot, slots of 8 at the end. 3 000 000 rows (slots of 16) cut the same way: no job.
   - `oldBinsAreForOtherEditsOnly`: the tests of 0e987523 for middle inserts and removals stay green unchanged.
 - [ ] **Step 2: Write the failing swap and colour tests**
   - `TestDataSwap::aStagedSourceBecomesReadyInAStream`: swap on, `setData()` then appends every turn while its job runs: the swap happens, every row shows.

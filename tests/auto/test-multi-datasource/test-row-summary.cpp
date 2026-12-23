@@ -13,6 +13,7 @@
 #include <memory>
 #include <numeric>
 #include <random>
+#include <set>
 #include <span>
 #include <vector>
 
@@ -290,12 +291,12 @@ void TestRowSummary::slotSizeFollowsTheRowCount_data()
     QTest::addColumn<qsizetype>("slotSize");
     QTest::newRow("a few") << qsizetype(0) << qsizetype(10) << qsizetype(8);
     QTest::newRow("100 000") << qsizetype(0) << qsizetype(100'000) << qsizetype(8);
-    QTest::newRow("800 000") << qsizetype(0) << qsizetype(800'000) << qsizetype(8);
-    QTest::newRow("800 000, across 100 001 slots")
-        << qsizetype(1) << qsizetype(800'000) << qsizetype(16);
-    QTest::newRow("800 001") << qsizetype(0) << qsizetype(800'001) << qsizetype(16);
-    QTest::newRow("1 000 000") << qsizetype(0) << qsizetype(1'000'000) << qsizetype(16);
-    QTest::newRow("10 000 000") << qsizetype(0) << qsizetype(10'000'000) << qsizetype(128);
+    QTest::newRow("1 000 000") << qsizetype(0) << qsizetype(1'000'000) << qsizetype(8);
+    QTest::newRow("1 600 000") << qsizetype(0) << qsizetype(1'600'000) << qsizetype(8);
+    QTest::newRow("1 600 000, across 200 001 slots")
+        << qsizetype(1) << qsizetype(1'600'000) << qsizetype(16);
+    QTest::newRow("1 600 001") << qsizetype(0) << qsizetype(1'600'001) << qsizetype(16);
+    QTest::newRow("10 000 000") << qsizetype(0) << qsizetype(10'000'000) << qsizetype(64);
 }
 
 void TestRowSummary::slotSizeFollowsTheRowCount()
@@ -330,6 +331,8 @@ void TestRowSummary::summaryMatchesAPlainLoop_data()
         << qsizetype(100'000) << 1 << true << QCPScale() << Change(roughen) << 0;
     QTest::newRow("three columns, no row numbers")
         << qsizetype(1'200'000) << 3 << false << QCPScale() << Change(roughen) << 0;
+    QTest::newRow("slots of 16 rows")
+        << qsizetype(1'600'001) << 1 << true << QCPScale() << Change(roughen) << 0;
     QTest::newRow("rows removed at the front")
         << qsizetype(100'000) << 3 << true << QCPScale() << Change([](Rows&) { }) << 1'005;
     QTest::newRow("many rows removed at the front")
@@ -369,7 +372,7 @@ void TestRowSummary::summaryMatchesAPlainLoop()
         const RowSummary summary = summaryOf(*source, scale, withRowNumbers);
         QCOMPARE(summary.rowCount, rows);
         QCOMPARE(summary.firstRow, qsizetype(removedFront));
-        QCOMPARE(summary.slotSize, rows > 800'000 ? 16 : 8);
+        QCOMPARE(summary.slotSize, rows > 1'600'000 ? 16 : 8);
         QCOMPARE(summary.hasRowNumbers, withRowNumbers);
         QCOMPARE(summary.columns.size(), std::size_t(columns));
         QCOMPARE(summary.columns[0].minRows.empty(), !withRowNumbers);
@@ -397,7 +400,7 @@ void TestRowSummary::floatRowsGiveTheSummaryOfDoubleOnes()
     const QCPRowMajorMultiDataSource<double, float> source(
         std::span<const double>(data.keys), rowMajor.data(), rows, columns, columns, qcp::unowned);
     const RowSummary summary = summaryOf(source, QCPScale(), true);
-    const QString found = difference(summary, plainSlots(data, 0, 16, QCPScale()));
+    const QString found = difference(summary, plainSlots(data, 0, summary.slotSize, QCPScale()));
     QVERIFY2(found.isEmpty(), qPrintable(found));
 }
 
@@ -791,7 +794,8 @@ void TestRowSummary::viewRowsAreCountedFromTheFirstPresentRow()
 {
     // Colours and selections name present rows; the summary counts from the first row ever.
     constexpr qsizetype removed = 10'005;
-    Rows rows = evenRows(200'000, 1);
+    Rows rows = evenRows(200'000, 2);
+    std::fill_n(rows.columns[1].begin() + 21'000, 50'000, kNaN);
     QCPGrowableMultiDataSource source(Doubles(rows.keys), std::vector<Doubles>(rows.columns), true);
     QVERIFY(source.removeBefore(double(removed)));
     const RowSummary summary = summaryOf(source, QCPScale(), true);
@@ -803,10 +807,58 @@ void TestRowSummary::viewRowsAreCountedFromTheFirstPresentRow()
         vp.plotWidthPx = kPixels;
         const auto shown = qcp::algo::resampleL2Multi(summary, vp, source);
         QVERIFY(shown);
-        std::vector<qsizetype> rowsShown;
-        const auto line = shown->linesInData(0, 0, shown->size(), 0, &rowsShown);
-        QVERIFY(!line.empty());
-        for (std::size_t p = 0; p < line.size(); ++p)
-            QCOMPARE(source.valueAt(0, rowsShown[p]), line[p].y());
+        for (int c = 0; c < 2; ++c)
+        {
+            std::vector<qsizetype> rowsShown;
+            const auto line = shown->linesInData(c, 0, shown->size(), 0, &rowsShown);
+            QVERIFY(!line.empty());
+            for (std::size_t p = 0; p < line.size(); ++p)
+                if (std::isnan(line[p].y()))
+                    QCOMPARE(rowsShown[p], qsizetype(-1));
+                else
+                    QCOMPARE(source.valueAt(c, rowsShown[p]), line[p].y());
+        }
     }
+}
+
+void TestRowSummary::aBinCountsEverySlotInIt()
+{
+    // A bin is 100 rows, 12 or 13 slots. A hole of 30 rows is seen before any of them.
+    constexpr qsizetype firstRow = 100'000;
+    for (qsizetype slot = 0; slot < 26; ++slot)
+    {
+        Rows rows = evenRows(200'000, 1);
+        std::iota(rows.keys.begin(), rows.keys.end(), 0.0);
+        for (auto key = rows.keys.begin() + firstRow + 8 * slot; key != rows.keys.end(); ++key)
+            *key += 30.0;
+        const SoA source(rows.keys, rows.columns);
+        ViewportParams vp;
+        vp.keyRange = QCPRange(0, 200'000);
+        vp.plotWidthPx = kPixels;
+        const auto shown = qcp::algo::resampleL2Multi(summaryOf(source), vp, source);
+        QVERIFY(shown);
+        const auto gaps = shown->gapsBefore(0, shown->size());
+        qsizetype breaks = 0;
+        for (qsizetype i = 0; i < shown->size(); ++i)
+            breaks += gaps[i] ? 1 : 0;
+        QVERIFY2(breaks == 1, qPrintable(QString("%1 breaks, hole before slot %2").arg(breaks).arg(slot)));
+    }
+}
+
+void TestRowSummary::theFirstOfEqualRowsIsShown()
+{
+    // A bin is 100 rows: its lowest and its highest value are both the one of its first row.
+    Rows rows = evenRows(200'000, 1);
+    std::iota(rows.keys.begin(), rows.keys.end(), 0.0);
+    setColumns(rows, 0, rows.size(), 3.0);
+    const SoA source(rows.keys, rows.columns);
+    ViewportParams vp;
+    vp.keyRange = QCPRange(0, 200'000);
+    vp.plotWidthPx = kPixels;
+    const auto shown = qcp::algo::resampleL2Multi(summaryOf(source, QCPScale(), true), vp, source);
+    QVERIFY(shown);
+    std::vector<qsizetype> rowsShown;
+    QVERIFY(!shown->linesInData(0, 0, shown->size(), 0, &rowsShown).empty());
+    const std::set<qsizetype> distinct(rowsShown.begin(), rowsShown.end());
+    QCOMPARE(qsizetype(distinct.size()), shown->size() / 2);
 }

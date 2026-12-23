@@ -24,4 +24,6 @@ private slots:
     void aLineReachesTheEdgesOfTheView();
     void aViewWithoutRowsIsEmpty();
     void viewRowsAreCountedFromTheFirstPresentRow();
+    void aBinCountsEverySlotInIt();
+    void theFirstOfEqualRowsIsShown();
 };

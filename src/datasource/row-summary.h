@@ -103,6 +103,21 @@ struct Extremes
             maxRow = row;
         }
     }
+
+    //! Adds the extremes of other rows; NaN when these have no value.
+    void add(const Extremes& others)
+    {
+        if (others.min < min || std::isnan(min))
+        {
+            min = others.min;
+            minRow = others.minRow;
+        }
+        if (others.max > max || std::isnan(max))
+        {
+            max = others.max;
+            maxRow = others.maxRow;
+        }
+    }
 };
 
 //! A ratio as a slot or a bin keeps it. One too large for a float is still a gap, and a finite one:
@@ -125,13 +140,15 @@ inline qsizetype slotCountFor(qsizetype firstRow, qsizetype rows, qsizetype slot
     return rows > 0 ? (firstRow + rows - 1) / slotSize - firstRow / slotSize + 1 : 0;
 }
 
+//! The most slots a summary has. More of them would make the bins of a view slower to fill.
+constexpr qsizetype kMostSlots = 200'000;
+
 //! The size of the slots of a new summary: the smallest power of two that gives few enough of them.
 inline qsizetype slotSizeFor(qsizetype firstRow, qsizetype rows)
 {
     constexpr qsizetype smallestSlot = 8;
-    constexpr qsizetype mostSlots = 100'000;
     qsizetype size = smallestSlot;
-    while (slotCountFor(firstRow, rows, size) > mostSlots)
+    while (slotCountFor(firstRow, rows, size) > kMostSlots)
         size *= 2;
     return size;
 }

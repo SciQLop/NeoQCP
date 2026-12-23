@@ -110,7 +110,7 @@ flowchart LR
 
 A slot knows nothing of the key axis. So one summary serves a linear, a logarithmic and a symlog axis, and keys spaced in any way: crowded keys get many slots, sparse ones few. The bins of level 2 are the ones that follow the axis: equal widths, equal parts of a decade, or equal symlog units.
 
-A slot holds 8 rows, or the smallest power of two that gives at most 100 000 slots: 16 rows for 1 000 000, 128 for 10 000 000.
+A slot holds 8 rows, or the smallest power of two that gives at most 200 000 slots: 8 rows up to 1 600 000, 64 for 10 000 000.
 
 Few raw rows are read for a view, whatever the zoom. The slots do not overlap, so about as many of them as there are pixels can be wider than a pixel.
 

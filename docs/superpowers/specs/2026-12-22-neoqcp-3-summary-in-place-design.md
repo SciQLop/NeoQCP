@@ -116,7 +116,8 @@ A slot holds a fixed number of consecutive rows, a power of two, and what is nee
 - the largest finite gap ratio of its rows, and whether any row has a value. "Only NaN rows" is worked out when the slot
   is read. Today it is stored as an infinite ratio, which a value that arrives later could not undo.
 
-The size of a slot is the smallest power of two, from 8 up, that gives at most 100 000 slots. Rows are counted from the first
+A summary has at most 200 000 slots, a new one and an updated one alike. The size of a slot is the smallest power of two, from 8 up,
+that keeps to it: 8 rows up to 1 600 000 rows, 64 at 10 000 000. Rows are counted from the first
 row the graph ever had, so a slot's rows, and the row numbers kept for colours, stay the same when rows leave the front.
 
 Colours and selections get the present row index, worked out when the view is made. A slot's keys are its first and last finite ones; rows with a
@@ -131,8 +132,10 @@ As today, the view is cut into four bins per pixel, equal in the space the axis 
 
 - A slot narrower than a pixel in that space goes whole into the bin that holds its middle.
 - A wider slot is read row by row, each row into its own bin. There are at most about as many such slots as pixels, so this
-  reads at most (pixels x slot size) rows: 128 000 for 1 000 pixels at 10 000 000 rows, whatever the spacing of the rows.
+  reads at most (pixels x slot size) rows: 64 000 for 1 000 pixels at 10 000 000 rows, whatever the spacing of the rows.
 - Each row is thus counted once. The gap ratio of a row read this way looks at its neighbours in the whole source.
+- When the first or the last pixel of the view holds no row, the nearest row outside the view on that side is added, at its own key, so the
+  line still reaches the edge. A log axis often has such a pixel at its low end.
 - Rows whose key the axis cannot show are outside the view. When few enough rows are in the view they are drawn raw, as today.
 - The thinning of the bins into a line uses the same pixels per key as the bins, for a negative log range too, where today's
   code gives zero.
@@ -145,7 +148,7 @@ A pure function: it takes the summary, the source after the edit, and what the e
 
 - **Rows added at the end** fill the last slot and open new ones. An append can change the gap ratio of one older row, the old
   last one, and only upwards. That row and the new ones are measured.
-- **Too many slots** (over 200 000): they are merged two by two until it fits. Pairs follow the row numbers, not
+- **Too many slots** (over the same 200 000): they are merged two by two until it fits. Pairs follow the row numbers, not
   the place in the array, so after a removal the first slot may stay alone. Everything in a merged slot is
   exact.
 - **Rows removed at the front:** whole slots go. The first row left has no gap ratio any more, and the second one's can go
@@ -171,7 +174,7 @@ edit.
   as today.
 - **A staged source (deferred swap on)** follows the same rules: edits no longer restart its job, so it becomes ready. With
   nothing staged, an append updates the displayed source and stages nothing.
-- **After a long removal** the slots can be over eight times larger than a new summary would have. A job then builds a new one,
+- **After a long removal** the slots can be at least eight times larger than a new summary would have. A job then builds a new one,
   while the present one stays in use and up to date.
 
 The count of what a job has missed belongs to that job. It goes with it when the data is replaced, an edit of another kind comes,

@@ -341,19 +341,34 @@ inline int binOfSlot(const KeyBinning& binning, RisingKeyBins& binOf, double fir
         : kNoBin;
 }
 
-inline void addSlot(ViewBins& bins, int bin, const RowSummary& summary, qsizetype slot)
+//! The first slot of \a span, and those after it that end in the bin \a binOf holds, the one its
+//! first key is in. So a slot that ends in another bin stays alone.
+inline IndexRange slotsOfBin(const RowSummary& summary, IndexRange span, const RisingKeyBins& binOf)
 {
-    const auto at = static_cast<std::size_t>(slot);
-    bins.addRatio(bin, summary.gapRatios[at]);
-    for (int c = 0; c < static_cast<int>(summary.columns.size()); ++c)
+    qsizetype end = span.begin + 1;
+    while (end < span.end && binOf.holds(summary.lastKeys[static_cast<std::size_t>(end)]))
+        ++end;
+    return { span.begin, end };
+}
+
+//! Adds slots that go whole to \a bin.
+inline void addSlots(ViewBins& bins, int bin, const RowSummary& summary, IndexRange span)
+{
+    const auto first = static_cast<std::size_t>(span.begin);
+    const auto end = static_cast<std::size_t>(span.end);
+    bins.addRatio(bin, *std::max_element(summary.gapRatios.begin() + span.begin,
+                                         summary.gapRatios.begin() + span.end));
+    for (int c = 0; c < bins.columnCount(); ++c)
     {
         const RowSummary::Column& column = summary.columns[static_cast<std::size_t>(c)];
-        const auto rowOf = [&](const std::vector<qsizetype>& rowNumbers) {
-            return summary.hasRowNumbers ? rowNumbers[at] - summary.firstRow : -1;
+        const auto rowOf = [&](const std::vector<qsizetype>& rowNumbers, std::size_t slot) {
+            return summary.hasRowNumbers ? rowNumbers[slot] - summary.firstRow : -1;
         };
-        Extremes& extremes = bins.extremes(c, bin);
-        extremes.add(column.minima[at], rowOf(column.minRows));
-        extremes.add(column.maxima[at], rowOf(column.maxRows));
+        Extremes extremes = bins.extremes(c, bin);
+        for (std::size_t slot = first; slot < end; ++slot)
+            extremes.add({ column.minima[slot], column.maxima[slot], rowOf(column.minRows, slot),
+                           rowOf(column.maxRows, slot) });
+        bins.extremes(c, bin) = extremes;
     }
 }
 
@@ -462,16 +477,20 @@ inline MultiColumnBinResult binView(const RowSummary& summary, const KeyBinning&
     visitRows(raw, [&](const auto& keys, const auto& values) {
         RisingKeyBins binOf(binning, keyRange);
         const IndexRange span = slotsInView(summary, keyRange);
-        for (qsizetype slot = span.begin; slot < span.end; ++slot)
+        for (qsizetype slot = span.begin; slot < span.end;)
         {
-            if (!summary.hasKeys(slot))
-                continue;
             const auto at = static_cast<std::size_t>(slot);
-            const int bin = binOfSlot(binning, binOf, summary.firstKeys[at], summary.lastKeys[at]);
+            const int bin = summary.hasKeys(slot)
+                ? binOfSlot(binning, binOf, summary.firstKeys[at], summary.lastKeys[at])
+                : kNoBin;
+            const IndexRange together = bin != kNoBin
+                ? slotsOfBin(summary, { slot, span.end }, binOf)
+                : IndexRange { slot, slot + 1 };
             if (bin != kNoBin)
-                addSlot(bins, bin, summary, slot);
-            else
+                addSlots(bins, bin, summary, together);
+            else if (summary.hasKeys(slot))
                 addRows(bins, summary, summary.rowsOf(slot), keys, values, binOf);
+            slot = together.end;
         }
         keysAround = addRowsAround(bins, summary, binning, keyRange, span, keys, values);
     });

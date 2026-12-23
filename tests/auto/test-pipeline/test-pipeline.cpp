@@ -142,10 +142,27 @@ std::shared_ptr<QCPResampledMultiDataSource> viewOf(const QCPMultiDataSource& sr
     return qcp::algo::resampleL2Multi(std::any_cast<const qcp::algo::RowSummary&>(cache), vp, src);
 }
 
-// The bins the rows of one pair can come from: slots up to a pixel wide, with their middle in the bin.
-constexpr double kMostBinsOfAPair = qcp::algo::kLevel2PixelMultiplier + 1;
-
 using Pairs = std::vector<std::pair<double, double>>;
+
+// Whether the pair of a bin comes from rows that belong there, when value == key: then the spread of
+// the pair is that of its rows. Rows read one by one are in the bin. A slot that goes there whole has
+// its middle in it and is at most a pixel wide, so half of the first and of the last slot stick out.
+bool comesFromItsOwnRows(double min, double max, const QCPScale& scale, double binWidth,
+                         const qcp::algo::RowSummary& summary)
+{
+    const double rowStep = (summary.lastKeys.back() - summary.firstKeys.front())
+        / double(summary.rowCount - 1);
+    const double slotKeys = rowStep * double(summary.slotSize);
+    const auto shownWidth = [&](double from, double to)
+    {
+        return std::min(scale.toScale(to) - scale.toScale(from),
+                        qcp::algo::kLevel2PixelMultiplier * binWidth);
+    };
+    const auto [low, high] = std::minmax(min, max);
+    return scale.toScale(high) - scale.toScale(low)
+        <= 1.001 * binWidth
+            + 0.5 * (shownWidth(low, low + slotKeys) + shownWidth(high - slotKeys, high));
+}
 
 // The lowest and highest value of each bin of \a view, whatever their order in the line.
 Pairs extremesOf(const QCPMultiDataSource& view, int column)
@@ -1659,25 +1676,35 @@ void TestPipeline::graphResamplerBinMinMax()
 
 void TestPipeline::graphResamplerLevel1AndLevel2()
 {
-    const int N = 20000;
+    const int N = 200'000;
     std::vector<double> keys(N), vals(N);
     for (int i = 0; i < N; ++i)
     {
         keys[i] = i;
         vals[i] = std::sin(i * 0.01);
     }
-    // Zoom into [5000, 10000]: 12.5 rows per pixel, so a slot of 8 is narrower than one.
-    const QCPRange viewport(5000, 10000);
-    const auto l2 = viewOf(*oneColumnSource(keys, vals), viewport, 400);
-    QVERIFY(l2);
-    QVERIFY(l2->size() >= 2 * 400); // a pair per pixel
-    QVERIFY(l2->size() <= 2 * 400 * qcp::algo::kLevel2PixelMultiplier);
-
-    for (qsizetype i = 0; i < l2->size(); ++i)
+    const auto src = oneColumnSource(keys, vals);
+    const auto keysAreIn = [](const QCPMultiDataSource& view, const QCPRange& range)
     {
-        QVERIFY2(l2->keyAt(i) >= viewport.lower - 1 && l2->keyAt(i) <= viewport.upper + 1,
-            qPrintable(QString("L2 key[%1]=%2 outside viewport").arg(i).arg(l2->keyAt(i))));
-    }
+        for (qsizetype i = 0; i < view.size(); ++i)
+            if (view.keyAt(i) < range.lower - 1 || view.keyAt(i) > range.upper + 1)
+                return false;
+        return true;
+    };
+
+    // 31 rows per bin: each of the 1600 bins holds several slots.
+    const QCPRange wide(50'000, 100'000);
+    const auto wideView = viewOf(*src, wide, 400);
+    QVERIFY(wideView);
+    QCOMPARE(wideView->size(), qsizetype(400 * 4 * 2));
+    QVERIFY(keysAreIn(*wideView, wide));
+
+    // 3 rows per bin, 12.5 per pixel: a pair for each slot of 8 rows from row 5000 to row 10000.
+    const QCPRange narrow(5'000, 10'000);
+    const auto narrowView = viewOf(*src, narrow, 400);
+    QVERIFY(narrowView);
+    QCOMPARE(narrowView->size(), qsizetype(626 * 2));
+    QVERIFY(keysAreIn(*narrowView, narrow));
 }
 
 void TestPipeline::graphResamplerL2BinsRawPointsInsideBurst()
@@ -4567,9 +4594,7 @@ void TestPipeline::graphBinsASymlogKeyAxisInScaleSpace()
         QVERIFY2(std::abs((symlog.toScale(upperEdge) - symlog.toScale(centre)) - 0.5 * binWidth)
                      <= 1e-9 * span,
                  qPrintable(QString("bin %1: its keys are not L2 scale-space steps").arg(b)));
-        // value == key, so the spread of a bin's pair is that of its rows. The slots that go to it
-        // whole are up to a pixel wide and have their middle in it: a pixel and a bin in all.
-        QVERIFY2(std::abs(symlog.toScale(max) - symlog.toScale(min)) <= kMostBinsOfAPair * binWidth,
+        QVERIFY2(comesFromItsOwnRows(min, max, symlog, binWidth, *g->mL1Cache),
                  qPrintable(QString("bin %1: its values span %2 scale units, over its width %3")
                                 .arg(b)
                                 .arg(symlog.toScale(max) - symlog.toScale(min))
@@ -4607,13 +4632,12 @@ void TestPipeline::aGraphRebinsWhenTheKeyScaleChanges()
             QVERIFY2(std::abs((scale.toScale(upper) - scale.toScale(centre)) - 0.5 * binWidth)
                          <= 1e-9 * span,
                      "the L2 keys are not even in the axis' current scale");
-            // value == key, so the spread of a bin's pair is that of its rows.
             const double min = g->mL2Result->valueAt(0, 2 * b);
             const double max = g->mL2Result->valueAt(0, 2 * b + 1);
             if (std::isnan(min) || std::isnan(max))
                 continue;
-            QVERIFY2(std::abs(scale.toScale(max) - scale.toScale(min)) <= kMostBinsOfAPair * binWidth,
-                     "rows more than a pixel away in the current scale");
+            QVERIFY2(comesFromItsOwnRows(min, max, scale, binWidth, *g->mL1Cache),
+                     "rows of other bins in the current scale");
         }
     };
     keysAreEvenIn(QCPScale());
@@ -4885,8 +4909,8 @@ void TestPipeline::aGraphFollowsANewKeyAxisScale()
         const double max = g->mL2Result->valueAt(0, 2 * b + 1);
         if (std::isnan(min) || std::isnan(max))
             continue;
-        QVERIFY2(std::abs(symlog.toScale(max) - symlog.toScale(min)) <= kMostBinsOfAPair * binWidth,
-                 "rows more than a pixel away in the new axis' scale");
+        QVERIFY2(comesFromItsOwnRows(min, max, symlog, binWidth, *g->mL1Cache),
+                 "rows of other bins in the new axis' scale");
     }
 }
 

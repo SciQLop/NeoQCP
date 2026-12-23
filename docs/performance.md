@@ -126,7 +126,7 @@ the GUI thread.
 
 <a href="api/classQCPGraph.html">QCPGraph</a> never draws more than a few points per pixel column. It works in two levels.
 
-1. **Level 1, once per data set, on a worker thread.** From 100 000 points, the rows are cut into slots of equal numbers of rows (up to 100 000 slots), and each slot keeps its minimum and maximum.
+1. **Level 1, once per data set, on a worker thread.** From 100 000 points, the rows are cut into slots of equal numbers of rows (up to 200 000 slots), and each slot keeps its minimum and maximum.
 2. **Level 2, per view, on the GUI thread.** The visible part is binned again, into 4 bins per pixel column. It reads level 1, and the raw points only where a slot is wider than a pixel. When only a few raw points are visible, they are drawn directly.
 
 Finally the points of each pixel column are reduced to the first, minimum, maximum and last value, the way upstream QCustomPlot does it. Peaks and single-sample spikes stay visible:
