@@ -401,6 +401,7 @@ protected:
     // another one needs a new closure and a new summary.
     QCPScale mL1GapSpace;
     mutable bool mL2HasOrigin = false;
+    mutable bool mL2HasRowsInView = false; // else mL2Result holds the rows around the view at most
     // The lines this object draws from changed: bump the revision, paint the layer again.
     void linesChanged();
     // The shared line base's hooks: every drawing change also drops the cached lines.
@@ -537,7 +538,7 @@ protected:
     void recordErrorBars(QCPDrawContext& context, const QCPMultiDataSource& ds,
                          bool rawRows, qsizetype begin, qsizetype end) const;
     void rebuildL2(const ViewportParams& vp) const;
-    void onViewportChanged(const QCPRange& newRange, const QCPRange& oldRange);
+    void onViewportChanged();
     void onKeyScaleChanged();
     void restartL1Cache();
     void bakeL1Transform(const QCPMultiDataSource& src);

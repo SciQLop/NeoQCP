@@ -4,7 +4,7 @@
 // Usage: multigraph_perf <scenario> [iterations]
 //
 // Scenarios:
-//   l1_resampling   — L1 bin-min-max (the heavy async stage)
+//   l1_resampling   — the summary of all rows (the heavy async stage)
 //   l2_resampling   — L2 viewport rebinning (sync, per-zoom)
 //   full_replot     — full replot cycle (data→pixel→extrusion→composite)
 //   pan_replot      — cached-line pan replot (GPU translate path)

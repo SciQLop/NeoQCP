@@ -66,12 +66,12 @@ public:
     [[nodiscard]] double keyAt(qsizetype i) const override
     {
         ++reads;
-        return mRows.keys[std::size_t(i)];
+        return at(mRows.keys, i);
     }
     [[nodiscard]] double valueAt(int column, qsizetype i) const override
     {
         ++reads;
-        return mRows.columns[std::size_t(column)][std::size_t(i)];
+        return at(mRows.columns[std::size_t(column)], i);
     }
     [[nodiscard]] QCPRange keyRange(bool& found, QCP::SignDomain) const override
     {
@@ -94,8 +94,16 @@ public:
     }
 
     mutable std::atomic<qsizetype> reads = 0;
+    mutable std::atomic<qsizetype> readsPastTheEnd = 0;
 
 private:
+    [[nodiscard]] double at(const Doubles& numbers, qsizetype i) const
+    {
+        if (i < qsizetype(numbers.size()))
+            return numbers[std::size_t(i)];
+        ++readsPastTheEnd;
+        return kNaN;
+    }
     template <typename Matches>
     [[nodiscard]] qsizetype firstRow(const Matches& matches) const
     {
@@ -626,6 +634,48 @@ void TestRowSummary::viewMatchesAPlainLoop()
         }
     }
 
+    // A bin that no whole slot can reach has exactly the extremes of its own rows.
+    const auto positionInBins = [&](qsizetype row) { return 4 * pixelOf(rows.keys[std::size_t(row)]); };
+    constexpr int bins = 4 * kPixels;
+    std::vector<char> exact(bins, 1);
+    const RowSummary summary = summaryOf(source, view.axis.scale, true);
+    for (qsizetype slot = 0; slot < summary.slotCount(); ++slot)
+    {
+        const auto [begin, end] = summary.rowsOf(slot);
+        const double first = positionInBins(begin), last = positionInBins(end - 1);
+        if (last - first <= 4 * (1 + 1e-6) && last >= 0 && first <= bins)
+            for (int b = std::max(int(first) - 1, 0); b <= std::min(int(last) + 1, bins - 1); ++b)
+                exact[std::size_t(b)] = 0;
+    }
+    for (int c = 0; c < 2; ++c)
+    {
+        Doubles lowest(bins, kInf), highest(bins, -kInf), shownLow(bins, kInf), shownHigh(bins, -kInf);
+        const auto fold = [&](double position, double value, Doubles& low, Doubles& high)
+        {
+            const auto bin = std::size_t(std::clamp(int(position), 0, bins - 1));
+            if (std::abs(position - std::round(position)) < 1e-6)
+                exact[bin] = exact[std::size_t(std::max(int(bin) - 1, 0))] = 0; // on an edge: either one
+            low[bin] = std::fmin(low[bin], value);
+            high[bin] = std::fmax(high[bin], value);
+        };
+        for (qsizetype i = 0; i < kViewRows; ++i)
+            if (vp.keyRange.contains(rows.keys[std::size_t(i)]))
+                fold(positionInBins(i), rows.columns[std::size_t(c)][std::size_t(i)], lowest, highest);
+        for (qsizetype i = 0; i < shown->size(); i += 2) // the first key of a pair is the centre of its bin
+            if (vp.keyRange.contains(shown->keyAt(i)))
+                for (const qsizetype at : { i, i + 1 })
+                    fold(4 * pixelOf(shown->keyAt(i)), shown->valueAt(c, at), shownLow, shownHigh);
+        for (int b = 0; b < bins; ++b)
+            if (exact[std::size_t(b)])
+                QVERIFY2(shownLow[std::size_t(b)] == lowest[std::size_t(b)]
+                             && shownHigh[std::size_t(b)] == highest[std::size_t(b)],
+                         qPrintable(QString("column %1, bin %2: %3..%4, not %5..%6").arg(c).arg(b)
+                                        .arg(shownLow[std::size_t(b)]).arg(shownHigh[std::size_t(b)])
+                                        .arg(lowest[std::size_t(b)]).arg(highest[std::size_t(b)])));
+    }
+    if (view.axis.scale.isLog() && view.part == ViewCase::Part::Full && rows.keys[1] - rows.keys[0] == 1.0)
+        QVERIFY2(std::ranges::count(exact, 1) > bins / 4, "few bins are read row by row");
+
     // A hole wider than a pixel breaks the line, and nothing else does.
     const auto gaps = shown->gapsBefore(0, shown->size());
     Doubles breaks;
@@ -778,16 +828,165 @@ void TestRowSummary::aLineReachesTheEdgesOfTheView()
     check(shown->size() - 1, rowAfter, shown->keyAt(shown->size() - 1) > range.upper * (1 + 1e-9));
 }
 
-void TestRowSummary::aViewWithoutRowsIsEmpty()
+namespace
 {
-    const Rows rows = evenRows(200'000, 1);
+// A key every 0.4 units, and a hole after 40 000 or before it. Two time grids are merged: column 0
+// has a value on every other row.
+Rows mergedGridsWithAHole(double hole, bool holeEndsAt40000)
+{
+    Rows rows { Doubles(200'000), noisyColumns(200'000, 2) };
+    for (std::size_t i = 0; i < rows.keys.size(); ++i)
+    {
+        const double key = 0.4 * (double(i) + 1.0);
+        const bool moved = holeEndsAt40000 ? key < 40'000.0 - 1e-6 : key > 40'000.0 + 1e-6;
+        rows.keys[i] = moved ? key + (holeEndsAt40000 ? -hole : hole) : key;
+        if (i % 2 == 0)
+            rows.columns[0][i] = kNaN;
+    }
+    return rows;
+}
+
+// The line of column 0, and how often it breaks.
+struct ThinnedLine
+{
+    std::vector<QPointF> pointsInView;
+    qsizetype breaks = 0;
+};
+
+ThinnedLine thinnedLine(const Rows& rows, const ViewportParams& vp)
+{
+    const SoA source(rows.keys, rows.columns);
+    const auto shown = qcp::algo::resampleL2Multi(summaryOf(source, vp.keyScale), vp, source);
+    if (!shown)
+        return { };
+    shown->setGapThreshold(0);
+    const double span = vp.keyScale.toScale(vp.keyRange.upper) - vp.keyScale.toScale(vp.keyRange.lower);
+    ThinnedLine line;
+    for (const QPointF& point :
+         shown->linesInData(0, 0, shown->size(), vp.plotWidthPx / span, nullptr, vp.keyScale))
+    {
+        line.breaks += std::isnan(point.x());
+        if (vp.keyRange.contains(point.x()))
+            line.pointsInView.push_back(point);
+    }
+    return line;
+}
+} // namespace
+
+void TestRowSummary::aRowOutsideTheViewLeavesTheThinningAlone_data()
+{
+    QTest::addColumn<bool>("holeAtTheLeft");
+    QTest::addColumn<QCPScale>("scale");
+    for (const bool left : { true, false })
+        for (const auto& [name, scale] : { std::pair("linear", QCPScale()), std::pair("log", QCPScale::log()) })
+            QTest::addRow("%s, hole at the %s", name, left ? "left" : "right") << left << scale;
+}
+
+void TestRowSummary::aRowOutsideTheViewLeavesTheThinningAlone()
+{
+    QFETCH(bool, holeAtTheLeft);
+    QFETCH(QCPScale, scale);
+    ViewportParams vp;
+    vp.keyScale = scale;
+    vp.plotWidthPx = 1000;
+    vp.keyRange = holeAtTheLeft ? QCPRange(39'700, 40'700) : QCPRange(39'300, 40'300);
+
+    for (const double hole : { 1000.0, 1500.0, 20'000.0 })
+    {
+        Rows rows = mergedGridsWithAHole(hole, holeAtTheLeft);
+        const ThinnedLine line = thinnedLine(rows, vp);
+        // The rows across the hole get keys no axis shows: then there is no row to add.
+        const auto hidden = [&](double key) { return holeAtTheLeft ? key < 39'999.0 : key > 40'001.0; };
+        std::ranges::replace_if(rows.keys, hidden, kNaN);
+        const ThinnedLine alone = thinnedLine(rows, vp);
+
+        QVERIFY(alone.pointsInView.size() > 1000);
+        QCOMPARE(alone.breaks, 0);
+        QCOMPARE(line.breaks, 0);
+        // A bucket next to a far point may show one more point of its own.
+        QVERIFY2(std::abs(qsizetype(line.pointsInView.size()) - qsizetype(alone.pointsInView.size())) <= 1,
+                 qPrintable(QString("%1 points, %2 without the row outside")
+                                .arg(line.pointsInView.size()).arg(alone.pointsInView.size())));
+    }
+}
+
+void TestRowSummary::aViewWithoutRowsShowsTheRowsAroundIt_data()
+{
+    QTest::addColumn<QCPScale>("scale");
+    QTest::addColumn<QCPRange>("range");
+    QTest::addColumn<bool>("negative");
+    QTest::addColumn<qsizetype>("rowBefore"); // -1: none
+    QTest::addColumn<qsizetype>("rowAfter");
+    const qsizetype last = 99'999, next = 100'000;
+    const QCPRange inTheHole(110, 190), pastTheEnd(301, 400), beforeTheStart(-50, -10);
+    QTest::newRow("linear") << QCPScale() << inTheHole << false << last << next;
+    QTest::newRow("log") << QCPScale::log() << inTheHole << false << last << next;
+    QTest::newRow("symlog") << QCPScale::symlog(2) << inTheHole << false << last << next;
+    QTest::newRow("negative log") << QCPScale::log() << QCPRange(-190, -110) << true << last << next;
+    QTest::newRow("past the last row") << QCPScale() << pastTheEnd << false << qsizetype(199'999) << qsizetype(-1);
+    QTest::newRow("before the first row") << QCPScale() << beforeTheStart << false << qsizetype(-1) << qsizetype(0);
+}
+
+void TestRowSummary::aViewWithoutRowsShowsTheRowsAroundIt()
+{
+    QFETCH(QCPScale, scale);
+    QFETCH(QCPRange, range);
+    QFETCH(bool, negative);
+    QFETCH(qsizetype, rowBefore);
+    QFETCH(qsizetype, rowAfter);
+    // 100 000 rows on 0.001..100, as many on 200..300.
+    Rows rows { Doubles(200'000), noisyColumns(200'000, 1) };
+    for (std::size_t i = 0; i < rows.keys.size(); ++i)
+        rows.keys[i] = (i < 100'000 ? 0.001 : 100.001) + 0.001 * double(i);
+    if (negative)
+    {
+        std::ranges::reverse(rows.keys);
+        std::ranges::transform(rows.keys, rows.keys.begin(), std::negate());
+    }
     const SoA source(rows.keys, rows.columns);
     ViewportParams vp;
-    vp.keyRange = { 200'010.0, 300'010.0 }; // the margin of a pan holds rows
+    vp.keyRange = range;
     vp.plotWidthPx = kPixels;
-    const auto shown = qcp::algo::resampleL2Multi(summaryOf(source), vp, source);
+    vp.keyScale = scale;
+    const auto shown = qcp::algo::resampleL2Multi(summaryOf(source, scale), vp, source);
     QVERIFY(shown);
-    QVERIFY(shown->empty());
+
+    std::vector<QPointF> around;
+    for (const qsizetype row : { rowBefore, rowAfter })
+        if (row >= 0)
+            around.emplace_back(rows.keys[std::size_t(row)], rows.columns[0][std::size_t(row)]);
+    const auto drawn = [&]
+    {
+        const double pixelsPerUnit = kPixels / std::abs(scale.toScale(range.upper) - scale.toScale(range.lower));
+        auto line = shown->linesInData(0, 0, shown->size(), pixelsPerUnit, nullptr, scale);
+        line.erase(std::unique(line.begin(), line.end()), line.end());
+        return line;
+    };
+    shown->setGapThreshold(0);
+    QCOMPARE(drawn(), around);
+
+    // With gap detection the hole is a hole.
+    shown->setGapThreshold(qcp::algo::kDefaultGapThreshold);
+    const auto line = drawn();
+    QCOMPARE(std::ranges::count_if(line, [](const QPointF& p) { return std::isnan(p.x()); }),
+             qsizetype(around.size()) - 1);
+}
+
+void TestRowSummary::aSourceThatShrankIsNotReadPastItsEnd()
+{
+    // A user source may lose rows and be painted before anyone calls dataChanged().
+    Rows rows = evenRows(200'000, 1);
+    std::iota(rows.keys.begin(), rows.keys.end(), 0.0);
+    const RowSummary summary = summaryOf(CountingSource(rows));
+    rows.keys.resize(150'000);
+    rows.columns[0].resize(150'000);
+    const CountingSource shrunk(rows);
+    ViewportParams vp;
+    vp.keyRange = { 148'000, 151'000 }; // 6 rows per pixel: read one by one
+    vp.plotWidthPx = kPixels;
+    const auto shown = qcp::algo::resampleL2Multi(summary, vp, shrunk);
+    QCOMPARE(shrunk.readsPastTheEnd.load(), 0);
+    QVERIFY2(!shown, "the rows left are drawn as they are");
 }
 
 void TestRowSummary::viewRowsAreCountedFromTheFirstPresentRow()

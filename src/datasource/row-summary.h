@@ -9,12 +9,6 @@
 
 namespace qcp::algo {
 
-struct IndexRange
-{
-    qsizetype begin = 0;
-    qsizetype end = 0;
-};
-
 //! What a big graph is drawn from: slots of slotSize consecutive rows, each with its edges, its
 //! extremes and its widest gap. A slot knows nothing of the axis, so one summary serves a linear and
 //! a log one, whatever the spacing of the rows.

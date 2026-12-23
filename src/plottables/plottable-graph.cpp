@@ -912,10 +912,12 @@ void QCPGraph::onL1Ready(uint64_t generation)
 void QCPGraph::rebuildL2(const ViewportParams& vp) const
 {
     if (!mL1Cache) return;
-    mL2Result = qcp::algo::resampleL2Multi(*mL1Cache, vp, *mDataSource);
-    if (mL2Result)
-        mL2Result->setGapThreshold(mGapThreshold);
-    mL2HasOrigin = mL2Result && mL1Cache->hasRowNumbers;
+    const auto bins = qcp::algo::resampleL2Multi(*mL1Cache, vp, *mDataSource);
+    if (bins)
+        bins->setGapThreshold(mGapThreshold);
+    mL2HasOrigin = bins && mL1Cache->hasRowNumbers;
+    mL2HasRowsInView = bins && bins->hasRowsInView();
+    mL2Result = bins;
 }
 
 // Only a symlog axis measures gaps in its own space. A log axis that turns linear keeps its
@@ -931,17 +933,15 @@ void QCPGraph::onKeyScaleChanged()
     restartL1Cache();
 }
 
-void QCPGraph::onViewportChanged(const QCPRange& newRange, const QCPRange& oldRange)
+void QCPGraph::onViewportChanged()
 {
     if (!mL1Cache)
         return;
-    // The bins are only stale; nothing recorded reads them until the recording is remade. A pan
-    // inside the key window is served by a translation, so the fresh bins wait for the settle.
     mL2Dirty = true;
-    // A zoom records on its own frame: only a pan, served by a translation, waits for the settle.
-    const bool pan = oldRange.size() > 0
-        && qAbs(newRange.size() / oldRange.size() - 1.0) < 1e-4;
-    if (pan && hasRenderedRange())
+    // A recording that is remade is drawn from fresh bins. One that is kept only moves, and holds bins
+    // of the old view: the new ones wait for the settle. The recording is asked, not the sizes of the
+    // old and the new range: two changes, one per edge, can make one pan.
+    if (!mCore.recordingIsStale(*this, view()))
         mViewportDebounce.start();
 }
 
@@ -2059,13 +2059,12 @@ void QCPGraph::draw(QCPDrawContext& context) const
     else
         return;
 
-    // The bins cover the view, not the key window: an empty view says nothing about the window
+    // The bins cover the view, not the key window: a view without rows says nothing about the window
     // around it, so its recording is remade on the next frame (it costs nothing).
-    if (!ds || ds->empty())
-    {
+    if (!ds || ds->empty() || (ds == mL2Result.get() && !mL2HasRowsInView))
         context.noteTransformDependency();
+    if (!ds || ds->empty())
         return;
-    }
 
     // An empty window is unbounded, not the range [0, 0]: the whole source is drawn.
     const QCPKeyWindow window = context.keyWindow();

@@ -135,7 +135,9 @@ As today, the view is cut into four bins per pixel, equal in the space the axis 
   reads at most (pixels x slot size) rows: 64 000 for 1 000 pixels at 10 000 000 rows, whatever the spacing of the rows.
 - Each row is thus counted once. The gap ratio of a row read this way looks at its neighbours in the whole source.
 - When the first or the last pixel of the view holds no row, the nearest row outside the view on that side is added, at its own key, so the
-  line still reaches the edge. A log axis often has such a pixel at its low end.
+  line still reaches the edge. A log axis often has such a pixel at its low end. A view without any row gets the nearest row on each
+  side where there is one, on every axis: the line crosses the view when the gap rule allows it. These rows do not change how the line
+  is thinned.
 - Rows whose key the axis cannot show are outside the view. When few enough rows are in the view they are drawn raw, as today.
 - The thinning of the bins into a line uses the same pixels per key as the bins, for a negative log range too, where today's
   code gives zero.

@@ -22,7 +22,11 @@ private slots:
     void aColumnWithoutValuesBreaksItsOwnLine();
     void aLineReachesTheEdgesOfTheView_data();
     void aLineReachesTheEdgesOfTheView();
-    void aViewWithoutRowsIsEmpty();
+    void aRowOutsideTheViewLeavesTheThinningAlone_data();
+    void aRowOutsideTheViewLeavesTheThinningAlone();
+    void aViewWithoutRowsShowsTheRowsAroundIt_data();
+    void aViewWithoutRowsShowsTheRowsAroundIt();
+    void aSourceThatShrankIsNotReadPastItsEnd();
     void viewRowsAreCountedFromTheFirstPresentRow();
     void aBinCountsEverySlotInIt();
     void theFirstOfEqualRowsIsShown();

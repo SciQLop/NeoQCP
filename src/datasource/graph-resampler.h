@@ -105,9 +105,16 @@ struct MultiColumnBinResult {
     std::vector<qsizetype> origin; // empty, or same layout as values: source index, -1 for an empty bin
     std::vector<float> gapRatio; // same layout as keys, see gapsFromStepRatios (0 on max entries)
     int numColumns = 0;
+    bool rowBefore = false; // the first pair is a row before the view
+    bool rowAfter = false; // the last pair is a row after it
     [[nodiscard]] qsizetype stride() const
     {
         return static_cast<qsizetype>(keys.size());
+    }
+    //! The entries without the rows outside the view.
+    [[nodiscard]] IndexRange inView() const
+    {
+        return { rowBefore ? 2 : 0, stride() - (rowAfter ? 2 : 0) };
     }
 };
 

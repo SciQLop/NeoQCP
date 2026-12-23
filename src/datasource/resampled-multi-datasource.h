@@ -23,6 +23,9 @@ public:
         return static_cast<qsizetype>(mBins.keys.size());
     }
 
+    //! False when all there is are the rows around the view.
+    [[nodiscard]] bool hasRowsInView() const { return mBins.inView().begin < mBins.inView().end; }
+
     [[nodiscard]] double keyAt(qsizetype i) const override { return mBins.keys[i]; }
 
     [[nodiscard]] double valueAt(int column, qsizetype i) const override
@@ -117,6 +120,7 @@ public:
             }
             return lines;
         }
+        const qcp::algo::IndexRange inView = mBins.inView();
         std::vector<qsizetype> bins;
         std::vector<QPointF> lines
             = qcp::algo::linesInData(mBins.keys,
@@ -124,7 +128,9 @@ public:
                                                              static_cast<std::size_t>(s)),
                                      begin, end, pixelsPerKey,
                                      sourceIndices ? &bins : nullptr, gapThreshold(),
-                                     &gaps, keyScale);
+                                     &gaps, keyScale,
+                                     qcp::algo::IndexRange { std::max(begin, inView.begin),
+                                                             std::min(end, inView.end) });
         if (sourceIndices)
             for (const qsizetype bin : bins)
                 sourceIndices->push_back(originOf(bin));
@@ -242,6 +248,8 @@ public:
         MultiColumnBinResult out;
         out.numColumns = mColumns;
         const std::vector<int> bins = keepFilled(out.gapRatio);
+        out.rowBefore = !bins.empty() && bins.front() == before();
+        out.rowAfter = !bins.empty() && bins.back() == after();
         out.keys.resize(2 * bins.size());
         for (std::size_t pair = 0; pair < bins.size(); ++pair)
             std::tie(out.keys[2 * pair], out.keys[2 * pair + 1]) = keysOf(bins[pair]);
@@ -275,9 +283,9 @@ private:
         return false;
     }
 
-    // One column NaN while others have data stays NaN in the bin's values: adaptive sampling (the
-    // default) breaks that column's line on it when wider than a pixel; the unthinned line bridges
-    // the hole.
+    // One column NaN while others have data stays NaN in the bin's values. A thinned line breaks
+    // there when the hole is wider than a pixel. A view with too few bins to thin breaks on each NaN,
+    // and with adaptive sampling off the line bridges them all.
     [[nodiscard]] std::vector<int> keepFilled(std::vector<float>& gapRatios)
     {
         std::vector<int> kept;
@@ -442,8 +450,9 @@ qsizetype firstRowAfter(const RowSummary& summary, const Keys& keys, qsizetype s
 }
 
 //! The nearest row before the view and the nearest one after it, for an edge without a row within a
-//! pixel: the line comes from there. A log axis has such an edge at its low end, where the rows of
-//! an even sampling are many pixels apart. Returns the keys of the two rows, 0 for none.
+//! pixel: the line comes from there, also across a view without any row. A log axis has such an edge
+//! at its low end, where the rows of an even sampling are many pixels apart. Returns the keys of the
+//! two rows, 0 for none.
 template <typename Keys, typename Values>
 std::pair<double, double> addRowsAround(ViewBins& bins, const RowSummary& summary,
                                         const KeyBinning& binning, const QCPRange& keyRange,
@@ -460,12 +469,13 @@ std::pair<double, double> addRowsAround(ViewBins& bins, const RowSummary& summar
         return static_cast<double>(keys[row]);
     };
     std::pair<double, double> added { 0.0, 0.0 };
-    if (!bins.hasRows(0, all))
-        return added;
+    const qsizetype lastSlot = summary.slotCount() - 1; // the view may lie past either end
     if (!bins.hasRows(0, pixel))
-        added.first = add(bins.before(), lastRowBefore(summary, keys, span.begin, keyRange.lower));
+        added.first = add(bins.before(), lastRowBefore(summary, keys, std::min(span.begin, lastSlot),
+                                                       keyRange.lower));
     if (!bins.hasRows(all - pixel, pixel))
-        added.second = add(bins.after(), firstRowAfter(summary, keys, span.end - 1, keyRange.upper));
+        added.second = add(bins.after(), firstRowAfter(summary, keys, std::max<qsizetype>(span.end - 1, 0),
+                                                       keyRange.upper));
     return added;
 }
 
@@ -505,9 +515,9 @@ inline MultiColumnBinResult binView(const RowSummary& summary, const KeyBinning&
 
 } // namespace detail
 
-// The four bins per pixel a view is drawn from. nullptr when the raw rows are few enough to draw
-// directly, or the axis cannot show the view, and an empty source (not nullptr, which would make the
-// graph draw raw rows) when nothing is in view.
+// The four bins per pixel a view is drawn from, and the nearest rows outside it when an edge has none.
+// nullptr when the raw rows are few enough to draw directly, or the axis cannot show the view, or the
+// source lost rows since the summary was made: its owner has not said so yet.
 //
 // A slot narrower than a pixel goes whole to one bin, a wider one is read row by row. There are at
 // most about as many wider slots as pixels, so a view reads few raw rows, whatever their spacing.
@@ -517,7 +527,8 @@ inline std::shared_ptr<QCPResampledMultiDataSource> resampleL2Multi(
     const QCPMultiDataSource& raw)
 {
     PROFILE_HERE_N("resampleL2Multi");
-    if (summary.slotCount() == 0 || summary.columns.empty() || fewEnoughToDrawRaw(raw, vp))
+    if (summary.slotCount() == 0 || summary.columns.empty() || raw.size() < summary.rowCount
+        || fewEnoughToDrawRaw(raw, vp))
         return nullptr;
     const KeyBinning binning(vp.keyRange, l2BinCount(vp), vp.keyScale);
     if (!(binning.width() > 0))

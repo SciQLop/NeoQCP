@@ -238,6 +238,11 @@ public:
     */
     [[nodiscard]] QPointF stallOffset(const QCPDrawable& object, const QCPDrawnView& view) const;
 
+    //! True when the recording would be remade for \a view: the test ensureRecording() takes. \a known
+    //! is the frame the caller built, when it has one, so the paint path builds no second transform.
+    [[nodiscard]] bool recordingIsStale(const QCPDrawable& object, const QCPDrawnView& view,
+                                       const QCPDrawFrame* known = nullptr) const;
+
 private:
     //! Replays \a list as runs of painter-only and of GPU commands, each in the order it was
     //! recorded: a GPU run submits to the layer and closes the slice open below it, and a
@@ -252,11 +257,6 @@ private:
     //! frame it replays with here, so an object that records nothing new builds no transform.
     bool ensureRecording(const QCPDrawable& object, const QCPDrawnView& view,
                          const QCPDrawFrame* known = nullptr);
-
-    //! True when the recording would be remade for \a view: the test ensureRecording() takes. \a known
-    //! is the frame the caller built, when it has one, so the paint path builds no second transform.
-    [[nodiscard]] bool recordingIsStale(const QCPDrawable& object, const QCPDrawnView& view,
-                                       const QCPDrawFrame* known = nullptr) const;
 
     //! The facts one of an object's recordings read when it was made: the generation it was made in,
     //! the data behind it, and the view and item epochs it followed.

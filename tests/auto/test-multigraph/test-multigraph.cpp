@@ -3144,7 +3144,7 @@ void TestMultiGraph::logKeyCentreStepFillSitsHalfwayOnScreen()
     QVERIFY2(found, "the fill does not step at the geometric mean of 1 and 10");
 }
 
-// A view with no data records an empty frame; a zoom or pan back onto the data must not replay it.
+// A view with no data records no line in it; a zoom or pan back onto the data must not replay it.
 void TestMultiGraph::anEmptyViewDoesNotOutliveAZoomOut()
 {
     if (!showWithRhi(mPlot))
@@ -3153,7 +3153,7 @@ void TestMultiGraph::anEmptyViewDoesNotOutliveAZoomOut()
     // Just past the last row: the window around the view holds rows, the view itself none.
     mPlot->xAxis->setRange(400'010, 500'010);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(mg->mL2Result && mg->mL2Result->empty());
+    QVERIFY(mg->mL2Result && !mg->mL2HasRowsInView); // the last row, beside the view, at most
     const int empty = mg->mCore.recordingCount();
 
     mPlot->xAxis->setRange(300'010, 400'010); // a pan back onto the data

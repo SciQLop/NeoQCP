@@ -498,7 +498,8 @@ double qcpKeyPixelsPerScaleUnit(const QCPAxis* keyAxis)
         return qcpKeyPixelsPerUnit(keyAxis); // a linear axis' scale unit is its data unit
     const QCPRange range = keyAxis->range();
     const QCPScale& scale = keyAxis->scale();
-    const double span = scale.toScale(range.upper) - scale.toScale(range.lower);
+    // Negative keys of a log axis fall in scale space while they rise: only the size counts.
+    const double span = std::abs(scale.toScale(range.upper) - scale.toScale(range.lower));
     if (!(span > 0.0))
         return 0.0;
     return std::abs(keyAxis->coordToPixel(range.upper) - keyAxis->coordToPixel(range.lower)) / span;

@@ -4641,17 +4641,20 @@ void TestPipeline::aGraphRebinsWhenTheKeyScaleChanges()
         }
     };
     keysAreEvenIn(QCPScale());
+    QCOMPARE(g->mL1Cache->gapSpace, QCPScale());
 
     mPlot->xAxis->setScale(QCPScale::symlog(2));
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 2, 5000);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(g->mL2Result);
     keysAreEvenIn(QCPScale::symlog(2));
+    QCOMPARE(g->mL1Cache->gapSpace, QCPScale::symlog(2));
 
     mPlot->xAxis->setScale(QCPScale::symlog(3));
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 3, 5000);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     keysAreEvenIn(QCPScale::symlog(3));
+    QCOMPARE(g->mL1Cache->gapSpace, QCPScale::symlog(3));
 }
 
 void TestPipeline::graphThinningFollowsTheScaleWindow()
@@ -4727,6 +4730,126 @@ void TestPipeline::stepCentreOnASymlogAxis()
                             .arg(want)));
     QVERIFY2(std::abs(centre - std::sqrt(1000.0)) > 1e-6, "not the log midpoint");
     QVERIFY2(std::abs(centre - 500.5) > 1e-6, "not the linear midpoint");
+}
+
+namespace
+{
+// How many of the pixel columns of the plot a recorded line has a point in.
+int columnsDrawn(const QCPDrawList& recorded, const QCPAxis& keyAxis)
+{
+    std::set<int> columns;
+    for (const auto& command : recorded.commands)
+        if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
+            for (const QPointF& p : *line->points)
+                if (std::isfinite(p.x()) && keyAxis.range().contains(p.x()))
+                    columns.insert(int(std::floor(keyAxis.coordToPixel(p.x()))));
+    return int(columns.size());
+}
+}
+
+void TestPipeline::aPanDrawsTheNewPartOnceItSettles_data()
+{
+    QTest::addColumn<QCPScale>("scale");
+    QTest::addColumn<QCPRange>("data"); // the rows are even in the shown space
+    QTest::addColumn<QCPRange>("before");
+    QTest::addColumn<QCPRange>("after");
+    QTest::addColumn<bool>("oneEdgeAtATime");
+    const QCPScale log = QCPScale::log(), symlog = QCPScale::symlog(10);
+    const auto symlogRange = [&](double lower, double upper)
+    { return QCPRange(symlog.fromScale(lower), symlog.fromScale(upper)); };
+    for (const bool edges : { false, true })
+    {
+        const char* how = edges ? "one edge at a time" : "at once";
+        QTest::addRow("linear, %s", how)
+            << QCPScale() << QCPRange(0, 1000) << QCPRange(200, 400) << QCPRange(300, 500) << edges;
+        QTest::addRow("log, %s", how)
+            << log << QCPRange(1, 1e6) << QCPRange(1e2, 1e3) << QCPRange(3e2, 3e3) << edges;
+        QTest::addRow("negative log, %s", how)
+            << log << QCPRange(-1e6, -1) << QCPRange(-1e4, -1e3) << QCPRange(-3e3, -3e2) << edges;
+        QTest::addRow("symlog, %s", how) << symlog << QCPRange(-1e6, 1e6) << symlogRange(0, 20)
+                                         << symlogRange(10, 30) << edges;
+    }
+}
+
+void TestPipeline::aPanDrawsTheNewPartOnceItSettles()
+{
+    QFETCH(QCPScale, scale);
+    QFETCH(QCPRange, data);
+    QFETCH(QCPRange, before);
+    QFETCH(QCPRange, after);
+    QFETCH(bool, oneEdgeAtATime);
+    constexpr int rows = 1'000'000;
+    std::vector<double> keys(rows), values(rows, 0.0);
+    const double from = scale.toScale(data.lower), to = scale.toScale(data.upper);
+    for (int i = 0; i < rows; ++i)
+    {
+        const double place = from + (to - from) * i / (rows - 1);
+        keys[std::size_t(i)] = scale.isLog() && data.upper < 0 ? -scale.fromScale(place) : scale.fromScale(place);
+    }
+    mPlot->resize(500, 300);
+    mPlot->xAxis->setScale(scale);
+    mPlot->xAxis->setRange(before);
+    auto* graph = mPlot->add<QCPGraph>().get();
+    QSignalSpy spy(&graph->pipeline(), &QCPGraphPipeline::finished);
+    graph->setDataSource(oneColumnSource(std::move(keys), std::move(values)));
+    QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(graph->mL2Result);
+    const int width = mPlot->axisRect()->rect().width();
+    QVERIFY(columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis) > width * 9 / 10);
+    QTest::qWait(300); // whatever the first frames started is over
+    const int recordings = graph->mCore.recordingCount();
+
+    if (oneEdgeAtATime)
+    {
+        mPlot->xAxis->setRangeUpper(after.upper);
+        mPlot->xAxis->setRangeLower(after.lower);
+    }
+    else
+        mPlot->xAxis->setRange(after);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QCOMPARE(graph->mCore.recordingCount(), recordings); // the pan itself moves what is there
+
+    QTRY_VERIFY2_WITH_TIMEOUT(columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis) > width * 9 / 10,
+                              "the part that came into view stays blank", 1500);
+    QCOMPARE(graph->mCore.recordingCount(), recordings + 1);
+}
+
+void TestPipeline::aLineCrossesAViewWithoutRows()
+{
+    // 100 000 rows on 0..100, as many on 200..300, and a view between them.
+    std::vector<double> keys(200'000), values(200'000);
+    for (std::size_t i = 0; i < keys.size(); ++i)
+    {
+        keys[i] = (i < 100'000 ? 0.001 : 100.001) + 0.001 * double(i);
+        values[i] = i < 100'000 ? -0.5 : 0.5;
+    }
+    auto* graph = mPlot->add<QCPGraph>().get();
+    QSignalSpy spy(&graph->pipeline(), &QCPGraphPipeline::finished);
+    mPlot->xAxis->setRange(110, 190);
+    mPlot->yAxis->setRange(-1, 1);
+    graph->setGapThreshold(0);
+    graph->setDataSource(oneColumnSource(std::move(keys), std::move(values)));
+    QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
+
+    for (const QCPScale& scale : { QCPScale(), QCPScale::log() })
+    {
+        mPlot->xAxis->setScale(scale);
+        mPlot->xAxis->setRange(110, 190);
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        QVERIFY(graph->mL2Result);
+        QVERIFY(graph->mCore.recordedPolylinePointCount() >= 2);
+        QCOMPARE(graph->mCore.recordedPolylineNaNs(), 0);
+
+        // The bins say nothing of the rows beside the view: a pan is drawn at once, not when it settles.
+        mPlot->xAxis->setRange(150, 230);
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        QVERIFY(columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis) > mPlot->axisRect()->rect().width() / 4);
+    }
+    graph->setGapThreshold(qcp::algo::kDefaultGapThreshold);
+    mPlot->xAxis->setRange(110, 190);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QCOMPARE(graph->mCore.recordedPolylineNaNs(), 1);
 }
 
 void TestPipeline::fillThinningOnSymlog()

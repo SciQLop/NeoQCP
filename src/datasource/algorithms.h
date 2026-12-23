@@ -5,9 +5,16 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <QtGlobal>
 
 namespace qcp::algo {
+
+struct IndexRange
+{
+    qsizetype begin = 0;
+    qsizetype end = 0;
+};
 
 struct GapVector {
     std::vector<uint8_t> data;
@@ -590,13 +597,14 @@ namespace detail {
 // Data-space counterpart: the same envelope, one bucket per 1 / pixelsPerKey key units, per
 // 1 / pixelsPerKey decades when the key axis is logarithmic, or per 1 / pixelsPerKey scale units
 // when it is not linear. The points are written straight into the vector that goes back to the
-// caller.
+// caller. The rows of \a thinned decide whether to thin, and where the buckets start: one row far
+// outside the view would else make the line look too sparse to thin.
 template <bool WithIndices, IndexableNumericRange KC, IndexableNumericRange VC>
 std::vector<QPointF> linesInDataImpl(const KC& keys, const VC& values, qsizetype begin,
                                      qsizetype end, double pixelsPerKey, double gapThreshold,
                                      const GapVector* precomputedGaps,
                                      [[maybe_unused]] std::vector<qsizetype>* sourceIndices,
-                                     const QCPScale& keyScale)
+                                     const QCPScale& keyScale, IndexRange thinned)
 {
     Q_ASSERT(begin >= 0 && end <= static_cast<qsizetype>(std::ranges::size(keys)));
     Q_ASSERT(begin >= 0 && end <= static_cast<qsizetype>(std::ranges::size(values)));
@@ -609,11 +617,13 @@ std::vector<QPointF> linesInDataImpl(const KC& keys, const VC& values, qsizetype
         idx = &indices;
     }
 
-    const qsizetype dataCount = end - begin;
-    if (dataCount <= 0) return pts;
+    if (end <= begin) return pts;
+    const qsizetype dataCount = thinned.end - thinned.begin;
+    if (dataCount <= 0)
+        thinned = { begin, end }; // only rows outside the view: too few to thin
 
-    const double firstKey = static_cast<double>(keys[begin]);
-    const double lastKey = static_cast<double>(keys[end - 1]);
+    const double firstKey = static_cast<double>(keys[thinned.begin]);
+    const double lastKey = static_cast<double>(keys[thinned.end - 1]);
     const double sign = lastKey < 0 ? -1.0 : 1.0; // of the keys, on a log axis
     const bool decades = keyScale.isLog() && sign * firstKey > 0 && sign * lastKey > 0;
     // Log10 rather than QCPScale::toScale: a log axis must keep the exact decade arithmetic it
@@ -660,19 +670,22 @@ std::vector<QPointF> linesInDataImpl(const KC& keys, const VC& values, qsizetype
 // NaN hole breaks the line. pixelsPerKey <= 0 keeps every
 // point; otherwise the line is thinned to the min/max envelope, one bucket per key pixel: per
 // pixel of key when \a keyScale is linear, per pixel of log10(key) when it is logarithmic
-// (pixelsPerKey then counts pixels per decade), per pixel of scale space otherwise.
+// (pixelsPerKey then counts pixels per decade), per pixel of scale space otherwise. \a thinned are
+// the rows that decide whether to thin, all of them by default.
 template <IndexableNumericRange KC, IndexableNumericRange VC>
 std::vector<QPointF> linesInData(const KC& keys, const VC& values, qsizetype begin, qsizetype end,
                                  double pixelsPerKey, std::vector<qsizetype>* sourceIndices = nullptr,
                                  double gapThreshold = kDefaultGapThreshold,
                                  const GapVector* precomputedGaps = nullptr,
-                                 const QCPScale& keyScale = QCPScale())
+                                 const QCPScale& keyScale = QCPScale(),
+                                 std::optional<IndexRange> thinned = std::nullopt)
 {
+    const IndexRange deciding = thinned.value_or(IndexRange { begin, end });
     if (!sourceIndices)
         return detail::linesInDataImpl<false>(keys, values, begin, end, pixelsPerKey, gapThreshold,
-                                             precomputedGaps, nullptr, keyScale);
+                                             precomputedGaps, nullptr, keyScale, deciding);
     return detail::linesInDataImpl<true>(keys, values, begin, end, pixelsPerKey, gapThreshold,
-                                         precomputedGaps, sourceIndices, keyScale);
+                                         precomputedGaps, sourceIndices, keyScale, deciding);
 }
 
 } // namespace qcp::algo

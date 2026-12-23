@@ -265,7 +265,7 @@ What you will see:
 - One frame per `QCustomPlot::render()` call.
 - The replot: `QCustomPlot::replot`, the layout pass, each `QCPLayer::drawToPaintBuffer`, and the paint buffer work.
 - The `draw()` of `QCPGraph`, `QCPColorMap2`, `QCPHistogram2D` and `QCPHistogram`. The `QCPGraph` zone carries the size of the data it drew from.
-- The data work: `buildL1Cache`, `resampleL2`, `optimizedLineData`, the parallel binning, the colormap `resample`, line extrusion and fill tessellation.
+- The data work: `buildL1Cache`, `resampleL2Multi`, `envelopeInto`, `summarize`, the colormap `resample`, line extrusion and fill tessellation.
 - The async pipeline: `Pipeline::onDataChanged`, `Pipeline::onViewportChanged`, `Pipeline::deliverResult`.
 - The GPU side: resource uploads and render calls of the plottable, scatter, colormap, span and grid layers.
 - Range changes from the mouse wheel and `QCPAxis::scaleRange`.
