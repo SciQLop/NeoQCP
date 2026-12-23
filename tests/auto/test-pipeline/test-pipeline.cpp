@@ -5236,7 +5236,7 @@ void TestPipeline::aBandIsDrawnForThePresentRange()
         shown.hideBand();
         shown.frame();
     }
-    QTest::qWait(200); // whatever the first frames started is over
+    QTest::qWait(10); // whatever the first frames asked for is drawn
 
     for (const BandedPlot& shown : plots)
         changeTheView(*shown.plot, event);
@@ -5244,7 +5244,7 @@ void TestPipeline::aBandIsDrawnForThePresentRange()
     std::vector<std::unique_ptr<QSignalSpy>> frames;
     for (const BandedPlot& shown : plots)
         frames.push_back(std::make_unique<QSignalSpy>(shown.plot.get(), &QCustomPlot::afterReplot));
-    QTest::qWait(250); // past the 150 ms settle
+    QTest::qWait(200); // past the 150 ms settle
 
     for (std::size_t i = 0; i < plots.size(); ++i)
     {
