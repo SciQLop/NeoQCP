@@ -1804,6 +1804,7 @@ public:
     PicturedJob(QCustomPlot* plot, const QString& kind, bool besideALine) : mPlot(plot)
     {
         plot->resize(400, 300);
+        mHasRhi = showAndHasRhi(plot);
         if (besideALine)
             plot->add<QCPGraph>()->setData(std::vector<double> { 0, 0.01 }, std::vector<double> { 0, 0.01 });
         const auto count = [this] { ++mJobs; };
@@ -1878,9 +1879,7 @@ public:
     // A bar of level 80 covers the point looked at, one of level 10 does not.
     [[nodiscard]] QRgb onScreen() const
     {
-        if (const QImage frame = mPlot->grabFramebuffer(); !frame.isNull())
-            return colourIn(frame);
-        return colourIn(TestPipeline::pictureOf(*mPlottable));
+        return colourIn(mHasRhi ? mPlot->grabFramebuffer() : TestPipeline::pictureOf(*mPlottable));
     }
     [[nodiscard]] QRgb exported() const { return colourIn(mPlot->toPixmap(400, 300).toImage()); }
     [[nodiscard]] int jobs() const { return mJobs; }
@@ -1907,6 +1906,7 @@ private:
     }
 
     QCustomPlot* mPlot;
+    bool mHasRhi = false;
     QCPPlottable* mPlottable = nullptr;
     QCPColorMap2* mMap = nullptr;
     QCPHistogram2D* mCells = nullptr;
