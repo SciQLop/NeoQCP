@@ -202,7 +202,7 @@ A job that shares its work between threads (`QCPPoolJoin`) waits for all of them
 
 ## Synchronous Fallback
 
-`runSynchronously(vp)` runs the transform on the calling thread and stores the result. Exports use it (`toPixmap()`, `savePng()`, `savePdf()`, ...): they draw without the event loop, so a queued result would never arrive in time.
+`runSynchronously(vp)` runs the transform on the calling thread and stores the result. Exports of colour maps and histograms use it (`toPixmap()`, `savePng()`, `savePdf()`, ...): they draw without the event loop, so a queued result would never arrive in time. `QCPGraph` builds the summary for an export itself: its pipeline may hold a staged source, not the shown one.
 
 ## Destruction Safety
 

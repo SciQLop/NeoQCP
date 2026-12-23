@@ -128,7 +128,7 @@ During a pan, the graph does not record again: the recorded line covers one view
 
 The objects that draw a graph's bins, such as a band between two graphs, follow the same rule, each for itself: 150 ms after the last range change, one that was drawn for another range is drawn again. The lines may be hidden, or never drawn. A hidden object is drawn again when it is shown, and asks for no frame before that.
 
-For exports, a missing level 1 is built synchronously, so the picture is complete.
+An export does not wait for a missing level 1: it builds one for itself, from the rows as they are now, and keeps it for the next export. The screen does not use it. It goes on with what it shows until the job lands.
 
 ## Data Flow
 

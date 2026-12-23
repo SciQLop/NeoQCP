@@ -5764,6 +5764,173 @@ void TestPipeline::aBandIsDrawnForThePresentRange()
     }
 }
 
+namespace {
+// Counts the values read.
+class CountingRows final : public SyntheticLargeMultiSource
+{
+public:
+    using SyntheticLargeMultiSource::SyntheticLargeMultiSource;
+    double valueAt(int column, qsizetype i) const override
+    {
+        mRead.fetch_add(1, std::memory_order_relaxed);
+        return SyntheticLargeMultiSource::valueAt(column, i);
+    }
+    qint64 takeCount() const { return mRead.exchange(0); }
+
+private:
+    mutable std::atomic<qint64> mRead { 0 };
+};
+
+// Keeps the jobs of a plot from starting, on the one thread they have, until open().
+class JobsHeldBack
+{
+public:
+    explicit JobsHeldBack(QCustomPlot& plot)
+    {
+        QCustomPlot::setMaxPipelineThreads(1);
+        plot.pipelineScheduler()->submit(QCPPipelineScheduler::Heavy, [gate = mGate] { gate->acquire(); });
+    }
+    ~JobsHeldBack()
+    {
+        open();
+        QCustomPlot::setMaxPipelineThreads(mPrevious);
+    }
+    Q_DISABLE_COPY_MOVE(JobsHeldBack)
+    void open() { mGate->release(); }
+
+private:
+    std::shared_ptr<QSemaphore> mGate = std::make_shared<QSemaphore>();
+    const int mPrevious = QCustomPlot::maxPipelineThreads();
+};
+}
+
+void TestPipeline::anExportBeforeTheSummaryMakesOne()
+{
+    constexpr int rows = 500'000;
+    mPlot->resize(500, 300);
+    mPlot->xAxis->setRange(0, rows);
+    JobsHeldBack jobs(*mPlot);
+    auto* graph = mPlot->add<QCPGraph>().get();
+    const auto source = std::make_shared<CountingRows>(rows, 1);
+    graph->setDataSource(source);
+
+    QVERIFY(!mPlot->toPixmap(500, 300).isNull());
+    const auto first = source->takeCount();
+    QVERIFY2(first < 1.5 * rows, qPrintable(QString::number(first))); // each row once, and those of a few slots
+    const auto* line = recordedLine(graph->mCore.recordedList());
+    QVERIFY(line && line->points->size() > 500);
+    QVERIFY(!mPlot->toPixmap(800, 300).isNull());
+    QVERIFY(source->takeCount() < rows / 10);
+
+    // The screen still waits for its job, and that one lands.
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(!graph->mL1Cache && !graph->mL2Result);
+    jobs.open();
+    QTRY_VERIFY_WITH_TIMEOUT(graph->mL1Cache, 5000);
+    QVERIFY(!graph->busy());
+}
+
+void TestPipeline::anExportOfEditedRowsLeavesTheScreenAlone_data()
+{
+    QTest::addColumn<bool>("coloured");
+    QTest::newRow("plain") << false;
+    QTest::newRow("coloured") << true;
+}
+
+void TestPipeline::anExportOfEditedRowsLeavesTheScreenAlone()
+{
+    QFETCH(bool, coloured);
+    constexpr int rows = 200'000;
+    std::vector<double> keys(rows), values(rows);
+    for (int i = 0; i < rows; ++i)
+    {
+        keys[std::size_t(i)] = i;
+        values[std::size_t(i)] = i % 2;
+    }
+    mPlot->resize(500, 300);
+    mPlot->xAxis->setRange(0, rows + 10);
+    auto* graph = mPlot->add<QCPGraph>().get();
+    graph->setData(std::move(keys), std::move(values));
+    QTRY_VERIFY_WITH_TIMEOUT(graph->mL1Cache, 5000);
+    JobsHeldBack jobs(*mPlot);
+    for (int i = 0; i < 3; ++i)
+        graph->addData(rows + i, 5.0);
+    if (coloured)
+        graph->setColorValues(std::vector<double>(rows + 3, 1.0));
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(!graph->mL1Cache && graph->mL2Result);
+    const auto oldBins = graph->mL2Result;
+    const auto points = [&] { return std::vector<QPointF>(*recordedLine(graph->mCore.recordedList())->points); };
+    const auto onScreen = points();
+    QSignalSpy frames(mPlot, &QCustomPlot::afterReplot);
+
+    QVERIFY(!mPlot->toPixmap(900, 300).isNull());
+    const auto framesOfTheExport = frames.count();
+    const auto* exported = recordedLine(graph->mCore.recordedList());
+    QCOMPARE(std::ranges::max(*exported->points, {}, &QPointF::y).y(), 5.0); // the new rows
+    QVERIFY(exported->points->size() > 1.8 * 800);
+    QCOMPARE(bool(exported->colours), coloured);
+    QTest::qWait(300);
+    QCOMPARE(frames.count(), framesOfTheExport);
+
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(!graph->mL1Cache);
+    QCOMPARE(graph->mL2Result, oldBins);
+    QVERIFY(points().size() == onScreen.size());
+    QVERIFY(std::ranges::max(points(), {}, &QPointF::y).y() < 5.0);
+
+    jobs.open();
+    QTRY_VERIFY_WITH_TIMEOUT(graph->mL1Cache, 5000);
+    QCOMPARE(graph->mL1Cache->rowCount, rows + 3);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QCOMPARE(std::ranges::max(points(), {}, &QPointF::y).y(), 5.0);
+}
+
+void TestPipeline::aBandInAnExportFollowsTheNewBins()
+{
+    BandedPlot shown;
+    shown.plot->resize(500, 300);
+    shown.plot->xAxis->setRange(0, 1000);
+    QVERIFY(shown.plot->addLayer("lines"));
+    JobsHeldBack jobs(*shown.plot);
+    for (QCPGraph** line : { &shown.first, &shown.second })
+    {
+        *line = shown.plot->add<QCPGraph>().get();
+        std::vector<double> keys(100'000);
+        for (std::size_t i = 0; i < keys.size(); ++i)
+            keys[i] = 0.01 * double(i);
+        (*line)->setData(std::move(keys), std::vector<double>(100'000, line == &shown.first ? 0.0 : 1.0));
+    }
+    shown.band = shown.addBand();
+    QVERIFY(!shown.plot->toPixmap(500, 300).isNull());
+    const auto points = shown.band->outline().size();
+    QVERIFY2(points > 1000 && points < 20'000, qPrintable(QString::number(points))); // all rows: 200 000
+}
+
+void TestPipeline::anExportDrawsTheShownRowsNotTheStagedOnes()
+{
+    constexpr int rows = 120'000;
+    std::vector<double> keys(rows);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    mPlot->resize(500, 300);
+    mPlot->xAxis->setRange(0, rows);
+    auto* graph = mPlot->add<QCPGraph>().get();
+    graph->setData(keys, std::vector<double>(rows, 1.0));
+    QTRY_VERIFY_WITH_TIMEOUT(graph->mL1Cache, 5000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    JobsHeldBack jobs(*mPlot);
+    graph->addData(rows, 1.0);
+    graph->setDeferredDataSwap(true);
+    graph->setData(keys, std::vector<double>(rows, 2.0));
+    QVERIFY(graph->hasPendingData());
+
+    QVERIFY(!mPlot->toPixmap(500, 300).isNull());
+    const auto* line = recordedLine(graph->mCore.recordedList());
+    QVERIFY(line);
+    for (const QPointF& p : *line->points)
+        QCOMPARE(p.y(), 1.0);
+}
+
 void TestPipeline::aBandOfARemovedLineIsEmptyAfterAPan()
 {
     BandedPlot shown;

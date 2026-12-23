@@ -35,6 +35,7 @@
 class QCPFillBetween;
 class QCPGraphFeed;
 class QCPPlottableRhiLayer;
+class QCPResampledMultiDataSource;
 
 template <typename Part>
 class QCPMultiDataSourceOps;
@@ -364,7 +365,7 @@ protected:
     // What the drawing reads: a fill between lines asks this every frame, so it stays raw.
     [[nodiscard]] const QCPMultiDataSource* dataSourceRaw() const { return mDataSource.get(); }
     // An export draws the edited rows where the screen still shows the bins from before the edit.
-    [[nodiscard]] const QCPMultiDataSource* drawnDataSourceRaw(bool exporting = false) const;
+    [[nodiscard]] std::shared_ptr<const QCPMultiDataSource> drawnSource(bool exporting) const;
 
     friend class QCPFillBetween;
     friend class TestMultiGraph;
@@ -380,11 +381,13 @@ protected:
     mutable QVector<QCPDataSelection> mLastRectSelections; // per-component selections from selectTestRect
     bool mAdaptiveSampling = true;
     double mGapThreshold = qcp::algo::kDefaultGapThreshold;
+    QCPGraphPipeline mPipeline;
+    std::shared_ptr<qcp::algo::RowSummary> mL1Cache;
     // draw() is const: what it resolves for this frame is mutable state, not cached pixels.
-    mutable QCPGraphPipeline mPipeline;
-    mutable std::shared_ptr<qcp::algo::RowSummary> mL1Cache;
     mutable std::shared_ptr<QCPMultiDataSource> mL2Result;
     mutable std::optional<ViewportParams> mBinnedView; // what mL2Result was made for from mL1Cache
+    //! Made by an export when mL1Cache is missing, null when there is none to make.
+    mutable std::optional<std::shared_ptr<qcp::algo::RowSummary>> mExportSummary;
     bool mNeedsResampling = false;
     //! Whether the cartesian pipeline is bypassed (the data-space branch): a system change clears
     //! the bins only when the branch itself changes, not on an axis change within cartesian.
@@ -538,7 +541,19 @@ protected:
                   qsizetype end) const;
     void recordErrorBars(QCPDrawContext& context, const QCPMultiDataSource& ds,
                          bool rawRows, qsizetype begin, qsizetype end) const;
-    void setSummary(std::shared_ptr<qcp::algo::RowSummary> summary) const;
+    //! What a frame draws: the rows, or bins of them made for the view.
+    struct DrawnRows
+    {
+        std::shared_ptr<QCPMultiDataSource> source; //!< null when there is nothing to draw yet
+        bool numbered = true; //!< it knows the row of each of its values
+        bool someInView = true; //!< else bins of the rows around the view at most
+    };
+    [[nodiscard]] DrawnRows drawnRows(bool exporting) const;
+    [[nodiscard]] DrawnRows exportedRows() const;
+    [[nodiscard]] std::shared_ptr<qcp::algo::RowSummary> summaryOfTheShownRows() const;
+    [[nodiscard]] std::shared_ptr<QCPResampledMultiDataSource>
+    binsOf(const qcp::algo::RowSummary& summary, const ViewportParams& view) const;
+    void setSummary(std::shared_ptr<qcp::algo::RowSummary> summary);
     //! What the bins depend on: the shown keys, the key scale and the length of the key axis.
     [[nodiscard]] ViewportParams viewToBin() const;
     [[nodiscard]] bool binsFitTheView() const;

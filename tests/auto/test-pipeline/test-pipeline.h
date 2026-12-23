@@ -285,6 +285,11 @@ private slots:
     void aBandIsDrawnForThePresentRange_data();
     void aBandIsDrawnForThePresentRange();
     void aBandOfARemovedLineIsEmptyAfterAPan();
+    void anExportBeforeTheSummaryMakesOne();
+    void anExportOfEditedRowsLeavesTheScreenAlone_data();
+    void anExportOfEditedRowsLeavesTheScreenAlone();
+    void aBandInAnExportFollowsTheNewBins();
+    void anExportDrawsTheShownRowsNotTheStagedOnes();
     void aLineCrossesAViewWithoutRows();
     void aLoneRowBesideAHoleLeavesTheRawRowsThinned_data();
     void aLoneRowBesideAHoleLeavesTheRawRowsThinned();

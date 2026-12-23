@@ -812,7 +812,7 @@ QCPMultiDataSourceOps<const QCPMultiDataSource> QCPGraph::drawnDataSource() cons
 {
     return QCPMultiDataSourceOps<const QCPMultiDataSource>(
         const_cast<QCPGraph*>(this),
-        [](const QCPGraph& graph) -> const QCPMultiDataSource* { return graph.drawnDataSourceRaw(); });
+        [](const QCPGraph& graph) -> const QCPMultiDataSource* { return graph.drawnSource(false).get(); });
 }
 
 QCPMultiDataSourceOps<const QCPMultiDataSource> QCPGraph::editedDataSource() const
@@ -823,12 +823,50 @@ QCPMultiDataSourceOps<const QCPMultiDataSource> QCPGraph::editedDataSource() con
         });
 }
 
-const QCPMultiDataSource* QCPGraph::drawnDataSourceRaw(bool exporting) const
+std::shared_ptr<const QCPMultiDataSource> QCPGraph::drawnSource(bool exporting) const
 {
-    if (drawsInDataSpace() || !mNeedsResampling || (exporting && !mL1Cache))
-        return mDataSource.get();
+    if (drawsInDataSpace())
+        return mDataSource;
+    const DrawnRows rows = drawnRows(exporting);
+    return rows.source ? rows.source : mDataSource;
+}
+
+// Bins without a summary hold the rows from before an edit: the screen keeps them until the job
+// lands. With neither, the frame a screen would record does not exist yet.
+QCPGraph::DrawnRows QCPGraph::drawnRows(bool exporting) const
+{
+    if (!mNeedsResampling)
+        return { mDataSource };
+    if (exporting && !mL1Cache)
+        return exportedRows();
     fitBinsToTheView();
-    return mL2Result ? mL2Result.get() : mDataSource.get();
+    if (mL2Result)
+        return { mL2Result, mL2HasOrigin, mL2HasRowsInView };
+    return { mL1Cache ? mDataSource : nullptr };
+}
+
+// An export cannot wait for the job that is on its way. It draws the rows as they are now, from a
+// summary of its own: the screen goes on with what it shows.
+QCPGraph::DrawnRows QCPGraph::exportedRows() const
+{
+    if (!mExportSummary)
+        mExportSummary = summaryOfTheShownRows();
+    const auto& summary = *mExportSummary;
+    const auto bins = summary && keyAxisRaw() ? binsOf(*summary, viewToBin()) : nullptr;
+    if (!bins)
+        return { mDataSource };
+    return { bins, summary->hasRowNumbers, bins->hasRowsInView() };
+}
+
+// Not through the pipeline: its source may be a staged one.
+std::shared_ptr<qcp::algo::RowSummary> QCPGraph::summaryOfTheShownRows() const
+{
+    ViewportParams space;
+    space.keyScale = mL1GapSpace;
+    std::any made;
+    const bool worked = qcp::detail::succeeds(
+        [&] { qcp::algo::buildL1Cache(*mDataSource, space, made, mWantOrigin->load()); });
+    return worked ? qcp::takeSummary(made) : nullptr;
 }
 
 void QCPGraph::dataChanged()
@@ -900,9 +938,10 @@ void QCPGraph::onL1Ready(uint64_t generation)
     linesChanged();
 }
 
-void QCPGraph::setSummary(std::shared_ptr<qcp::algo::RowSummary> summary) const
+void QCPGraph::setSummary(std::shared_ptr<qcp::algo::RowSummary> summary)
 {
     mL1Cache = std::move(summary);
+    mExportSummary.reset();
     mBinnedView.reset(); // the bins there are come from other rows
 }
 
@@ -922,14 +961,21 @@ bool QCPGraph::binsFitTheView() const
     return mBinnedView == viewToBin();
 }
 
+std::shared_ptr<QCPResampledMultiDataSource>
+QCPGraph::binsOf(const qcp::algo::RowSummary& summary, const ViewportParams& view) const
+{
+    auto bins = qcp::algo::resampleL2Multi(summary, view, *mDataSource);
+    if (bins)
+        bins->setGapThreshold(mGapThreshold);
+    return bins;
+}
+
 void QCPGraph::fitBinsToTheView() const
 {
     if (!mL1Cache || !keyAxisRaw() || binsFitTheView())
         return;
     mBinnedView = viewToBin();
-    const auto bins = qcp::algo::resampleL2Multi(*mL1Cache, *mBinnedView, *mDataSource);
-    if (bins)
-        bins->setGapThreshold(mGapThreshold);
+    const auto bins = binsOf(*mL1Cache, *mBinnedView);
     mL2HasOrigin = bins && mL1Cache->hasRowNumbers;
     mL2HasRowsInView = bins && bins->hasRowsInView();
     mL2Result = bins;
@@ -1348,7 +1394,10 @@ QVector<qsizetype> QCPGraph::lineIndices(LineStyle style, const QVector<qsizetyp
 // L1/L2.
 void QCPGraph::requestOrigin()
 {
-    if (!mWantOrigin->exchange(true) && mPipeline.hasTransform())
+    if (mWantOrigin->exchange(true))
+        return;
+    mExportSummary.reset();
+    if (mPipeline.hasTransform())
         mPipeline.onDataChanged();
 }
 
@@ -2142,35 +2191,18 @@ void QCPGraph::draw(QCPDrawContext& context) const
     if (keyAxisRaw()->range().size() <= 0)
         return;
 
-    // An export cannot wait for the scheduler: it resamples what it draws, now.
-    if (!mL1Cache && mNeedsResampling && context.exporting())
-    {
-        // A pipeline that cannot run leaves the export on the raw data below.
-        if (mPipeline.runSynchronously(ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw())))
-            setSummary(qcp::takeSummary(mPipeline.cache()));
-    }
-
-    // The L2 bins are this frame's fresh lines: rebuilt here, and the revision does not move,
-    // since the recording being made right now is made from them.
-    fitBinsToTheView();
-
-    // Data source priority: L2 (viewport-optimized) > raw. An L2 without its L1 holds the rows from
-    // before an edit: the screen keeps it until the job lands, an export draws the edited rows. With
-    // neither, the frame a screen would record does not exist yet.
-    const bool oldBins = mNeedsResampling && !mL1Cache;
-    QCPMultiDataSource* ds = nullptr;
-    if (mL2Result && !(oldBins && context.exporting()))
-        ds = mL2Result.get();
-    else if (!oldBins || context.exporting())
-        ds = mDataSource.get();
-    else
+    // The bins are made here for this frame, and the revision does not move, since the recording
+    // being made right now is made from them.
+    const DrawnRows rows = drawnRows(context.exporting());
+    const auto& ds = rows.source;
+    if (!ds)
         return;
 
     // The bins cover the view, not the key window: a view without rows says nothing about the window
     // around it, so its recording is remade on the next frame (it costs nothing).
-    if (!ds || ds->empty() || (ds == mL2Result.get() && !mL2HasRowsInView))
+    if (ds->empty() || !rows.someInView)
         context.noteTransformDependency();
-    if (!ds || ds->empty())
+    if (ds->empty())
         return;
 
     // An empty window is unbounded, not the range [0, 0]: the whole source is drawn.
@@ -2204,13 +2236,13 @@ void QCPGraph::draw(QCPDrawContext& context) const
                                                    : qcpKeyPixelsPerScaleUnit(keyAxisRaw());
     if (!mAdaptiveSampling)
         pixelsPerKey = 0.0; // every row
-    const bool coloured = mColor.hasValues() && (ds == mDataSource.get() || mL2HasOrigin);
+    const bool coloured = mColor.hasValues() && rows.numbered;
 
     // Fills and error bars are commands built in data space: the replays turn them into ribbons,
     // polygons or strokes. They record before the lines so both replays keep fills under bars
     // under lines.
     recordFills(context, *ds, begin, end);
-    recordErrorBars(context, *ds, ds == mDataSource.get(), begin, end);
+    recordErrorBars(context, *ds, ds == mDataSource, begin, end);
 
     // In data space the impulse baseline is a value: zero, or on a log value axis the range bound
     // nearer zero, as 2.x closed it.
@@ -2224,7 +2256,7 @@ void QCPGraph::draw(QCPDrawContext& context) const
     const qcp::algo::IndexRange taken { begin, end };
     const qcp::algo::IndexRange inside = unbounded ? taken : rowsInside(*ds, begin, end, window.keys);
     // The bins know the rows they added around the view: they are asked as they are.
-    const bool insideDecides = ds == mDataSource.get()
+    const bool insideDecides = ds == mDataSource
         && rowsOutsideChangeTheThinning(*ds, taken, inside, pixelsPerKey, keyScale);
 
     const int columns = std::min(componentCount(), ds->columnCount());
