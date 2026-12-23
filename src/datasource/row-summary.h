@@ -15,10 +15,10 @@ struct Extremes
 {
     double min = std::numeric_limits<double>::quiet_NaN();
     double max = std::numeric_limits<double>::quiet_NaN();
-    qsizetype minRow = -1;
-    qsizetype maxRow = -1;
+    qint64 minRow = -1;
+    qint64 maxRow = -1;
 
-    void add(double value, qsizetype row)
+    void add(double value, qint64 row)
     {
         if (std::isnan(value))
             return;
@@ -56,13 +56,14 @@ struct Extremes
 //!
 //! Rows are numbered from the first one the source ever had, and slot k holds the numbers from
 //! k * slotSize on. So a slot, and the row numbers in it, stay the same when rows leave the front.
+//! A row number is a qint64: a stream outgrows the qsizetype of a 32-bit target.
 struct RowSummary
 {
     //! One entry per slot; NaN and -1 where the slot has no value.
     struct Column
     {
         std::vector<double> minima, maxima;
-        std::vector<qsizetype> minRows, maxRows; //!< row numbers; empty unless hasRowNumbers
+        std::vector<qint64> minRows, maxRows; //!< row numbers; empty unless hasRowNumbers
 
         [[nodiscard]] Extremes at(std::size_t slot) const
         {
@@ -83,7 +84,7 @@ struct RowSummary
     };
 
     qsizetype slotSize = 0;
-    qsizetype firstRow = 0; //!< the number of the first row
+    qint64 firstRow = 0; //!< the number of the first row
     qsizetype rowCount = 0;
     QCPScale gapSpace; //!< see gapSpaceOf()
     bool hasRowNumbers = false;
@@ -99,7 +100,8 @@ struct RowSummary
     //! The rows of a slot, as indices into the source.
     [[nodiscard]] IndexRange rowsOf(qsizetype slot) const
     {
-        const qsizetype begin = (firstRow / slotSize + slot) * slotSize - firstRow;
+        const auto begin
+            = static_cast<qsizetype>((firstRow / slotSize + slot) * slotSize - firstRow);
         return { std::max<qsizetype>(begin, 0), std::min(begin + slotSize, rowCount) };
     }
 
@@ -203,9 +205,11 @@ inline QCPScale gapSpaceOf(const QCPScale& keyScale)
     return keyScale.isSymlog() ? keyScale : QCPScale::linear();
 }
 
-inline qsizetype slotCountFor(qsizetype firstRow, qsizetype rows, qsizetype slotSize)
+inline qsizetype slotCountFor(qint64 firstRow, qsizetype rows, qsizetype slotSize)
 {
-    return rows > 0 ? (firstRow + rows - 1) / slotSize - firstRow / slotSize + 1 : 0;
+    return rows > 0 ? static_cast<qsizetype>((firstRow + rows - 1) / slotSize
+                                             - firstRow / slotSize + 1)
+                    : 0;
 }
 
 //! The most slots a summary has. More of them would make the bins of a view slower to fill.
@@ -213,7 +217,7 @@ constexpr qsizetype kMostSlots = 200'000;
 
 //! The size of the slots of a summary: the smallest power of two that gives few enough of them,
 //! and that is not below \a atLeast, the size they have.
-inline qsizetype slotSizeFor(qsizetype firstRow, qsizetype rows, qsizetype atLeast = 0)
+inline qsizetype slotSizeFor(qint64 firstRow, qsizetype rows, qsizetype atLeast = 0)
 {
     constexpr qsizetype smallestSlot = 8;
     qsizetype size = std::max(atLeast, smallestSlot);
@@ -223,10 +227,10 @@ inline qsizetype slotSizeFor(qsizetype firstRow, qsizetype rows, qsizetype atLea
 }
 
 //! The number of the first row of \a source. Only a source that is edited in place has lost rows.
-inline qsizetype firstRowNumberOf(const QCPMultiDataSource& source)
+inline qint64 firstRowNumberOf(const QCPMultiDataSource& source)
 {
     const auto* growable = dynamic_cast<const QCPGrowableMultiDataSource*>(&source);
-    return growable ? growable->firstRowNumber() : 0;
+    return growable ? growable->firstRowNumber() : qint64 { 0 };
 }
 
 namespace detail {
@@ -406,11 +410,11 @@ inline void mergeSlots(RowSummary& summary, const RowSummary& shape)
     const qsizetype factor = shape.slotSize / summary.slotSize;
     if (factor == 1)
         return;
-    const qsizetype first = shape.firstRow / summary.slotSize;
+    const qint64 first = shape.firstRow / summary.slotSize;
     qsizetype last = -1;
     for (qsizetype slot = 0; slot < summary.slotCount(); ++slot)
     {
-        const qsizetype into = (first + slot) / factor - first / factor;
+        const auto into = static_cast<qsizetype>((first + slot) / factor - first / factor);
         const auto from = static_cast<std::size_t>(slot);
         const auto to = static_cast<std::size_t>(into);
         if (into != last)
@@ -429,8 +433,8 @@ inline void reshape(RowSummary& summary, const SummaryUpdate& update)
         summary.resizeSlots(0);
     else
     {
-        summary.eraseFrontSlots(shape.firstRow / summary.slotSize
-                                - summary.firstRow / summary.slotSize);
+        summary.eraseFrontSlots(static_cast<qsizetype>(shape.firstRow / summary.slotSize
+                                                       - summary.firstRow / summary.slotSize));
         mergeSlots(summary, shape);
     }
     summary.slotSize = shape.slotSize;

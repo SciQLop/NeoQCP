@@ -254,7 +254,7 @@ public:
 
     //! How many rows removeBefore() has removed since the source was made: the number, counted from
     //! its first row ever, of the row that is now the first.
-    [[nodiscard]] qsizetype firstRowNumber() const { return mFirstRowNumber; }
+    [[nodiscard]] qint64 firstRowNumber() const { return mFirstRowNumber; }
 
     //! The rows as they are now, for a job on another thread: no edit of this source changes them.
     //! Free. It carries the gap threshold: the job may run before the graph sets it again.
@@ -584,7 +584,7 @@ private:
     std::shared_ptr<qcp::RowBuffer> mBuffer = std::make_shared<qcp::RowBuffer>(1, 0);
     qsizetype mFirst = 0; // the row of the buffer where this view starts
     qsizetype mCount = 0;
-    qsizetype mFirstRowNumber = 0;
+    qint64 mFirstRowNumber = 0;
     RowsEdit mLastEdit;
     mutable qcp::algo::GapCache mGapCache;
 };

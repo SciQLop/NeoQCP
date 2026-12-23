@@ -264,8 +264,9 @@ public:
                 out.values[at + 1] = found.max;
                 if (withOrigin)
                 {
-                    out.origin[at] = found.minRow;
-                    out.origin[at + 1] = found.maxRow;
+                    // The bins hold indices of present rows, not row numbers.
+                    out.origin[at] = static_cast<qsizetype>(found.minRow);
+                    out.origin[at + 1] = static_cast<qsizetype>(found.maxRow);
                 }
                 at += 2;
             }
@@ -369,7 +370,7 @@ inline void addSlots(ViewBins& bins, int bin, const RowSummary& summary, IndexRa
     for (int c = 0; c < bins.columnCount(); ++c)
     {
         const RowSummary::Column& column = summary.columns[static_cast<std::size_t>(c)];
-        const auto rowOf = [&](const std::vector<qsizetype>& rowNumbers, std::size_t slot) {
+        const auto rowOf = [&](const std::vector<qint64>& rowNumbers, std::size_t slot) {
             return summary.hasRowNumbers ? rowNumbers[slot] - summary.firstRow : -1;
         };
         Extremes extremes = bins.extremes(c, bin);
