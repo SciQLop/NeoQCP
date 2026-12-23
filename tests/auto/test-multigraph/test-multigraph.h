@@ -80,6 +80,8 @@ private slots:
     void aGraphDrawnRawStaysUntilItsJobLands_data();
     void aGraphDrawnRawStaysUntilItsJobLands();
     void aRawGraphThatEmptiesWaitsAgain();
+    void anInsertKeepsTheRawRowsOnScreen_data();
+    void anInsertKeepsTheRawRowsOnScreen();
     void aJobBehindTheSummaryTakesNoRowAway();
     void whatDropsTheCount_data();
     void whatDropsTheCount();

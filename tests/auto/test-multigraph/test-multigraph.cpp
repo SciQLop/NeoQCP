@@ -2228,6 +2228,96 @@ void TestMultiGraph::aRawGraphThatEmptiesWaitsAgain()
     QCOMPARE(highestDrawn(mg), newestValue(mg));
 }
 
+namespace {
+//! Inserts rows of rampGraph()'s line, 4 between two of its rows, after its first one.
+void insertRows(QCPGraph* graph, int count, bool shuffled = false)
+{
+    QVector<double> keys(count);
+    for (int i = 0; i < count; ++i)
+        keys[i] = 0.1 + 0.2 * i;
+    if (shuffled)
+        std::ranges::reverse(keys);
+    QVector<double> values(count);
+    std::ranges::transform(keys, values.begin(), [](double key) { return 10.0 * key; });
+    const auto columns = std::size_t(ownedRows(graph).columnCount());
+    graph->addData(keys, std::vector<QVector<double>>(columns, values));
+}
+} // namespace
+
+void TestMultiGraph::anInsertKeepsTheRawRowsOnScreen_data()
+{
+    QTest::addColumn<int>("rows");
+    QTest::addColumn<int>("columns");
+    QTest::addColumn<double>("shownTo");
+    QTest::addColumn<bool>("staged");
+    QTest::addColumn<Edit>("edit");
+    QTest::addColumn<int>("jobs");
+    constexpr int small = 90'000;
+    const auto inserts = [](int count) { return Edit([=](QCPGraph* graph) { insertRows(graph, count); }); };
+    QTest::newRow("past the threshold") << small << 1 << 90'000.0 << false << inserts(20'000) << 0;
+    QTest::newRow("a big block") << small << 1 << 90'000.0 << false << inserts(300'000) << 1;
+    QTest::newRow("rows out of order") << small << 1 << 90'000.0 << false
+        << Edit([](QCPGraph* graph) { insertRows(graph, 20'000, true); }) << 0;
+    QTest::newRow("two columns") << small / 2 << 2 << 45'000.0 << false << inserts(20'000) << 0;
+    QTest::newRow("two inserts in a turn") << small << 1 << 90'000.0 << false
+        << Edit([](QCPGraph* graph) { insertRows(graph, 20'000); insertRow(graph); }) << 0;
+    QTest::newRow("a removal in the same turn") << small << 1 << 90'000.0 << false
+        << Edit([](QCPGraph* graph) { insertRows(graph, 20'000); graph->removeData(10, 20); }) << 0;
+    QTest::newRow("zoomed in") << 300'000 << 1 << 500.0 << false
+        << Edit([](QCPGraph* graph) { graph->addData(200'000.5, 2'000'005.0); }) << 1;
+    QTest::newRow("staged, past the threshold") << small << 1 << 90'000.0 << true << inserts(20'000) << 1;
+    QTest::newRow("staged, a removal") << 130'000 << 1 << 130'000.0 << true
+        << Edit([](QCPGraph* graph) { graph->removeData(10, 20); }) << 1;
+}
+
+// Next to another plottable: the layer cannot keep its old frame for one graph.
+void TestMultiGraph::anInsertKeepsTheRawRowsOnScreen()
+{
+    QFETCH(int, rows);
+    QFETCH(int, columns);
+    QFETCH(double, shownTo);
+    QFETCH(bool, staged);
+    QFETCH(Edit, edit);
+    QFETCH(int, jobs);
+    const OnePipelineThread oneThread;
+    rampGraph(mPlot, 2);
+    auto* mg = rampGraph(mPlot, rows, columns);
+    QVERIFY(settles(mg));
+    show(mPlot, shownTo);
+    QVERIFY(!mg->mL2Result || staged);
+    const double highest = highestDrawn(mg);
+    QVERIFY(highest >= 10.0 * (shownTo - 1));
+    if (staged)
+    {
+        mPlot->setDataSwapDebounceMs(1);
+        mg->setDeferredDataSwap(true);
+        std::vector<double> keys(static_cast<std::size_t>(rows));
+        std::iota(keys.begin(), keys.end(), 0.0);
+        std::vector<double> values(keys.size());
+        std::ranges::transform(keys, values.begin(), [](double key) { return 10.0 * key; });
+        mg->setData(std::move(keys), std::move(values));
+        QVERIFY(mg->hasPendingData());
+    }
+    const auto generation = mg->pipeline().currentGeneration();
+    std::vector<double> drawn;
+    connect(mPlot, &QCustomPlot::afterReplot, mg, [&] { drawn.push_back(highestDrawn(mg)); });
+
+    PipelineGate gate(mPlot);
+    edit(mg);
+    QCOMPARE(mg->pipeline().isBusy(), jobs > 0);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTest::qWait(20);
+    gate.open();
+    QVERIFY(settles(mg));
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+
+    QCOMPARE(mg->pipeline().currentGeneration(), generation + jobs);
+    QVERIFY(drawn.size() >= 2);
+    QCOMPARE(drawn, std::vector<double>(drawn.size(), highest));
+    QCOMPARE(staleness(mg), QString());
+    disconnect(mPlot, nullptr, mg, nullptr);
+}
+
 // A job that missed a big block needs one more job. The rows it lacks and the summary has stay.
 void TestMultiGraph::aJobBehindTheSummaryTakesNoRowAway()
 {

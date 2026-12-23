@@ -976,8 +976,14 @@ void QCPGraph::dataChanged()
 {
     // The colour size rule may drop the scale and signal: deliver once this graph is done.
     const QCPEmissionScope scope;
+    const bool rawRowsWereShown = drawsRawRows();
     shownRowsChanged();
-    mHasNoSummary = mHasNoSummary && mNeedsResampling;
+    mHasNoSummary = mNeedsResampling && rawRowsWereShown;
+    if (mHasNoSummary && mOwnedSource)
+    {
+        summariseTheRawRows();
+        return;
+    }
     waitForSummary();
     // The old bins stay on screen until a job replaces them. With no job to come, the raw rows are
     // what is drawn. The rows the old bins came from may have moved: they give no colour any more.
@@ -1004,6 +1010,16 @@ void QCPGraph::dataChanged()
     mAcceptedGeneration = mPipeline.hasTransform() ? mPipeline.currentGeneration()
                                                     : mPipeline.currentGeneration() + 1;
     emitDataCommitted();
+}
+
+// The rows are read here when they are few enough, else they are drawn raw until a job has read them.
+void QCPGraph::summariseTheRawRows()
+{
+    mAcceptedGeneration = mPipeline.currentGeneration() + 1; // a job on its way has read other rows
+    const QPointer<QCPGraph> alive(this);
+    followShownRows(summaryToFill());
+    if (alive) // a busyChanged slot may have deleted this graph
+        emitDataCommitted();
 }
 
 void QCPGraph::onL1Ready(uint64_t generation)
@@ -1066,7 +1082,14 @@ bool QCPGraph::rowsCameSinceTheLandingJob() const
     return mOwnedSource && mPipeline.rowsRead() != qcp::detail::rowsHeldBy(mOwnedSource.get());
 }
 
-// The frame on screen stays until the job lands: the old bins, or the raw rows if they are drawn.
+// A summary without bins: the view holds few rows, or there was no frame since the last edit.
+bool QCPGraph::drawsRawRows() const
+{
+    return !drawsBins() || (mL1Cache && !mL2Result);
+}
+
+// What is drawn until the job lands is decided here: the raw rows when they are on screen, else the
+// old bins, else nothing.
 void QCPGraph::waitForSummary()
 {
     if (mHasNoSummary)

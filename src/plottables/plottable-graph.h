@@ -86,7 +86,7 @@ public:
     //! The rows this line draws on screen: its L2 bins when it has some, its own data otherwise.
     //! Rows appended, or removed at the front, are in the bins at once, except for a very big block:
     //! that one, and the rows after it, wait for a job. After any other edit those are the bins from
-    //! before it, until the new ones are ready.
+    //! before it, until the new ones are ready; without such bins, the raw rows.
     [[nodiscard]] QCPMultiDataSourceOps<const QCPMultiDataSource> drawnDataSource() const;
     //! The source an edit applies to: the staged one while a deferred swap waits, else the displayed one.
     [[nodiscard]] QCPMultiDataSourceOps<const QCPMultiDataSource> editedDataSource() const;
@@ -601,6 +601,8 @@ private:
     [[nodiscard]] bool jobIsOnItsWay(uint64_t acceptedGeneration) const;
     //! Whether the summary has every displayed row, with its number when the colours need it.
     [[nodiscard]] bool summaryIsComplete() const;
+    [[nodiscard]] bool drawsRawRows() const;
+    void summariseTheRawRows();
     void waitForSummary();
     void useNoSummary();
     void shownRowsChanged();
