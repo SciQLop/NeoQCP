@@ -1474,6 +1474,74 @@ void TestMultiDataSource::gapsBeforeEqualsTheLineBreaksOfEverySource()
     check(resampled, 3, 8, "resampled, from row 3");
 }
 
+namespace
+{
+// Only what a source of the user must have: its lines and gaps are those of the base class.
+class PlainSource final : public QCPMultiDataSource
+{
+public:
+    PlainSource(std::vector<double> keys, std::vector<double> values)
+            : mRows(std::move(keys), std::vector<std::vector<double>> { std::move(values) }) { }
+    int columnCount() const override { return 1; }
+    qsizetype size() const override { return mRows.size(); }
+    double keyAt(qsizetype i) const override { return mRows.keyAt(i); }
+    double valueAt(int column, qsizetype i) const override { return mRows.valueAt(column, i); }
+    QCPRange keyRange(bool& found, QCP::SignDomain sd) const override { return mRows.keyRange(found, sd); }
+    QCPRange valueRange(int column, bool& found, QCP::SignDomain sd, const QCPRange& keys) const override
+    { return mRows.valueRange(column, found, sd, keys); }
+    qsizetype findBegin(double key, bool expanded) const override { return mRows.findBegin(key, expanded); }
+    qsizetype findEnd(double key, bool expanded) const override { return mRows.findEnd(key, expanded); }
+
+private:
+    QCPSoAMultiDataSource<std::vector<double>, std::vector<double>> mRows;
+};
+}
+
+void TestMultiDataSource::aGapDoesNotDependOnTheRowsAskedFor_data()
+{
+    QTest::addColumn<std::shared_ptr<QCPMultiDataSource>>("source");
+    QTest::addColumn<QCPScale>("scale");
+    // Steps of 10, one of 600, one of 700, then steps of 1, a repeated key and a lone far row.
+    static const std::vector<double> keys { -20, -10, 0, 600, 1300, 1301, 1302, 1302, 1303, 1e7 };
+    static const std::vector<double> values(keys.size(), 1.0);
+    const int rows = int(keys.size());
+    for (const auto& [name, scale] : { std::pair("linear", QCPScale()), std::pair("symlog", QCPScale::symlog(10)) })
+    {
+        const auto add = [&](const char* kind, std::shared_ptr<QCPMultiDataSource> source)
+        { QTest::addRow("%s, %s", kind, name) << std::move(source) << scale; };
+        const auto columns = std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+            std::vector(keys), std::vector<std::vector<double>> { values });
+        add("columns", columns);
+        add("row major", std::make_shared<QCPRowMajorMultiDataSource<double, double>>(
+                             std::span<const double>(keys), values.data(), rows, 1, 1, qcp::unowned));
+        add("growable", std::make_shared<QCPGrowableMultiDataSource>(
+                            std::vector(keys), std::vector<std::vector<double>> { values }));
+        add("waterfall", std::make_shared<QCPWaterfallDataAdapter>(columns, QVector<double> { 0.0 },
+                                                                   QVector<double> { 1.0 }, 1.0));
+        add("the user's", std::make_shared<PlainSource>(std::vector(keys), std::vector(values)));
+    }
+}
+
+void TestMultiDataSource::aGapDoesNotDependOnTheRowsAskedFor()
+{
+    QFETCH(std::shared_ptr<QCPMultiDataSource>, source);
+    QFETCH(QCPScale, scale);
+    const int rows = int(source->size());
+    const std::vector<int> all = gapFlags(source->gapsBefore(0, rows, false, scale), rows);
+    QVERIFY(std::ranges::count(all, 1) >= 2);
+    for (int begin = 0; begin < rows; ++begin)
+        for (int end = begin + 1; end <= rows; ++end)
+            for (const bool cache : { false, true })
+            {
+                std::vector<int> want(all.begin() + begin, all.begin() + end);
+                want.front() = 0; // that step starts outside
+                const int count = end - begin;
+                const QByteArray asked = QByteArray("rows ") + QByteArray::number(begin) + " to " + QByteArray::number(end);
+                QVERIFY2(gapFlags(source->gapsBefore(begin, end, cache, scale), count) == want, asked);
+                QVERIFY2(lineBreaks(source->linesInData(0, begin, end, 0, nullptr, scale, cache), count) == want, asked);
+            }
+}
+
 void TestMultiDataSource::gapsBeforeOffByZeroThreshold()
 {
     QCPSoAMultiDataSource<std::vector<double>, std::vector<double>> src(

@@ -33,16 +33,21 @@ public:
                                             bool cacheGaps = true) const;
 
     // Element i is set when the step into row begin + i is a key gap under
-    // gapThreshold(), exactly what linesInData breaks on. Generic and slow here. cacheGaps = false
+    // gapThreshold(), exactly what linesInData breaks on. A step is compared with the ones beside it
+    // in the whole source: the range asked for does not matter. Generic and slow here. cacheGaps = false
     // computes the gaps for this call only: what a reader a worker may run beside uses.
     [[nodiscard]] virtual qcp::algo::GapVector gapsBefore(qsizetype begin, qsizetype end, [[maybe_unused]] bool cacheGaps = true,
                                             const QCPScale& keyScale = QCPScale()) const
     {
-        std::vector<double> keys(static_cast<std::size_t>(std::max(qsizetype{0}, end - begin)));
-        for (qsizetype i = begin; i < end; ++i)
-            keys[static_cast<std::size_t>(i - begin)] = keyAt(i);
-        return qcp::algo::detectKeyGaps(keys, 0, static_cast<qsizetype>(keys.size()),
-                                        gapThreshold(), keyScale);
+        if (end <= begin)
+            return qcp::algo::GapVector();
+        // With the row on each side: the steps to them are what the first and last steps compare to.
+        const qsizetype first = std::max(begin - 1, qsizetype{0});
+        const qsizetype last = std::min(end + 1, size());
+        std::vector<double> keys(static_cast<std::size_t>(last - first));
+        for (qsizetype i = first; i < last; ++i)
+            keys[static_cast<std::size_t>(i - first)] = keyAt(i);
+        return qcp::algo::detectKeyGaps(keys, begin - first, end - first, gapThreshold(), keyScale);
     }
 
     [[nodiscard]] virtual const double* rawKeyData() const { return nullptr; }

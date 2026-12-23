@@ -137,11 +137,11 @@ At a gap boundary:
 
 ### 1D Graph Gap Detection
 
-Line graphs use the same local-reference rule, in `qcp::algo::detectKeyGaps()`. It runs over the key range being drawn and marks each point that starts a new segment:
+Line graphs use the same local-reference rule, in `qcp::algo::detectKeyGaps()`. It runs over the rows being drawn and marks each point that starts a new segment:
 
 ```
 For each consecutive pair (i, i+1) in [begin, end):
-    refDx = min(step(i-1), step(i+1))      // only the neighbours that exist
+    refDx = min(step(i-1), step(i+1))      // only the neighbours that exist in the source
     if refDx exists and step(i) > threshold × refDx:
         gapBefore[i+1] = true
 ```
@@ -149,7 +149,8 @@ For each consecutive pair (i, i+1) in [begin, end):
 A few details differ from the colormap version:
 
 - A repeated key (a zero step) draws a vertical edge. It says nothing about the sampling, so it is never used as a reference.
-- Fewer than 3 points in range: no gap is detected.
+- The neighbours are looked up in the whole source, not only in the rows being drawn. So a step is a gap or not wherever the drawn rows end.
+- A step without any neighbour, in a source of 2 rows, is no gap.
 - The result is kept in a small cache on the data source, keyed by the range and the threshold, so a redraw of the same range does not scan again.
 
 `linesInData()` honours the marks. It works in data space and returns `(key, value)` points:

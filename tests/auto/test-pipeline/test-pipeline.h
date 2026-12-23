@@ -274,6 +274,8 @@ private slots:
     void aLoneRowBesideAHoleLeavesTheRawRowsThinned();
     void theSourcesOwnLinesAreAskedInEveryView_data();
     void theSourcesOwnLinesAreAskedInEveryView();
+    void aGapStaysAGapWhereverTheWindowEnds_data();
+    void aGapStaysAGapWhereverTheWindowEnds();
     void theRowsOutsideJoinTheThinnedLine_data();
     void theRowsOutsideJoinTheThinnedLine();
     void fillThinningOnSymlog();

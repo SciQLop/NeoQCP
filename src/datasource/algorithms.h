@@ -30,6 +30,10 @@ struct GapVector {
     [[nodiscard]] qsizetype size() const { return static_cast<qsizetype>(data.size()); }
 };
 
+// The gaps before the rows [begin, end); the step into the first of them starts outside, and is no
+// gap here. The rows a step is compared with are those of all the keys: whether it is a gap does not
+// depend on the rows asked for.
+//
 // A step is a gap only when it is wider than its neighbours both in key units and in the space the
 // axis shows: a symlog axis spreads keys evenly to a very different degree along its linear band and
 // its logarithmic ones, so a sampling even in one space is uneven in the other, and a step measured
@@ -40,10 +44,10 @@ GapVector detectKeyGaps(const KC& keys, qsizetype begin, qsizetype end,
                                  double threshold = kDefaultGapThreshold,
                                  const QCPScale& keyScale = QCPScale())
 {
-    const qsizetype count = end - begin;
-    GapVector gapBefore(count);
-    if (count < 3 || threshold <= 0) return gapBefore;
+    GapVector gapBefore(end - begin);
+    if (threshold <= 0) return gapBefore;
 
+    const qsizetype rows = static_cast<qsizetype>(std::ranges::size(keys));
     const bool scaled = keyScale.isSymlog();
     const auto shown = [&](qsizetype i) {
         const double key = static_cast<double>(keys[i]);
@@ -51,27 +55,27 @@ GapVector detectKeyGaps(const KC& keys, qsizetype begin, qsizetype end,
     };
     const auto keyUnits = [&](qsizetype i) { return static_cast<double>(keys[i]); };
     constexpr double noReference = std::numeric_limits<double>::max();
-    const auto step = [&](const auto& measure, qsizetype i)
-    { return measure(begin + i + 1) - measure(begin + i); };
+    const auto stepInto = [&](const auto& measure, qsizetype row)
+    { return measure(row) - measure(row - 1); };
 
-    for (qsizetype i = 0; i < count - 1; ++i)
+    for (qsizetype row = begin + 1; row < end; ++row)
     {
         // The narrower of the neighbouring steps in each space. A repeated key (zero step) draws a
         // vertical edge and says nothing about the sampling, so it is no reference.
         const auto narrower = [&](const auto& measure)
         {
             double ref = noReference;
-            if (i > 0 && step(measure, i - 1) > 0.0)
-                ref = std::min(ref, step(measure, i - 1));
-            if (i + 2 < count && step(measure, i + 1) > 0.0)
-                ref = std::min(ref, step(measure, i + 1));
+            if (row > 1 && stepInto(measure, row - 1) > 0.0)
+                ref = std::min(ref, stepInto(measure, row - 1));
+            if (row + 1 < rows && stepInto(measure, row + 1) > 0.0)
+                ref = std::min(ref, stepInto(measure, row + 1));
             return ref;
         };
         const double refDx = narrower(keyUnits);
         const double refShown = scaled ? narrower(shown) : refDx;
-        if (refDx < noReference && step(keyUnits, i) > threshold * refDx
-            && step(shown, i) > threshold * refShown)
-            gapBefore.setGap(i + 1);
+        if (refDx < noReference && stepInto(keyUnits, row) > threshold * refDx
+            && stepInto(shown, row) > threshold * refShown)
+            gapBefore.setGap(row - begin);
     }
     return gapBefore;
 }

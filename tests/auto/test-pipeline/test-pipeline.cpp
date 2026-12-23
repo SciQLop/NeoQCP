@@ -5473,6 +5473,76 @@ void TestPipeline::theSourcesOwnLinesAreAskedInEveryView()
     QVERIFY(*line->points == expected);
 }
 
+void TestPipeline::aGapStaysAGapWhereverTheWindowEnds_data()
+{
+    QTest::addColumn<bool>("mirrored");
+    QTest::addColumn<bool>("thinned");
+    QTest::addColumn<double>("firstView"); // where the first one starts, all are 1000 long
+    QTest::addColumn<double>("viewStep");
+    QTest::addColumn<int>("views");
+    for (const bool mirrored : { false, true })
+        for (const bool thinned : { false, true })
+        {
+            const char* line = thinned ? "thinned" : "every row";
+            const char* side = mirrored ? "right" : "left";
+            QTest::addRow("window ends beside the gap, %s, %s", side, line) << mirrored << thinned << 960.0 << 1.0 << 40;
+            QTest::addRow("window ends in the gap, %s, %s", side, line) << mirrored << thinned << 1000.0 << 1.0 << 100;
+        }
+}
+
+void TestPipeline::aGapStaysAGapWhereverTheWindowEnds()
+{
+    // The step from 0 to 600 is a gap only next to the steps of 10 before it: the one after it is 700.
+    QFETCH(bool, mirrored);
+    QFETCH(bool, thinned);
+    QFETCH(double, firstView);
+    QFETCH(double, viewStep);
+    QFETCH(int, views);
+    std::vector<double> keys;
+    for (int key = -1000; key <= 0; key += 10)
+        keys.push_back(key);
+    keys.push_back(600);
+    for (int i = 0; i < 30'000; ++i)
+        keys.push_back(1300 + 0.05 * i);
+    keys.push_back(1e7);
+    const auto placed = [&](double lower, double upper) { return mirrored ? QCPRange(-upper, -lower) : QCPRange(lower, upper); };
+    if (mirrored)
+    {
+        std::ranges::reverse(keys);
+        std::ranges::transform(keys, keys.begin(), std::negate());
+    }
+    mPlot->resize(1000, 300);
+    mPlot->xAxis->setRange(placed(firstView, firstView + 1000));
+    auto* graph = mPlot->add<QCPGraph>().get();
+    graph->setAdaptiveSampling(thinned);
+    const std::size_t rows = keys.size();
+    graph->setDataSource(oneColumnSource(std::move(keys), std::vector<double>(rows, 1.0)));
+    const auto crossesTheGap = [&]
+    {
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        const auto* line = recordedLine(graph->mCore.recordedList());
+        const auto isBefore = [&](const QPointF& p) { return (mirrored ? -p.x() : p.x()) < 300; };
+        return !line || std::ranges::adjacent_find(*line->points, [&](const QPointF& a, const QPointF& b)
+                                                   { return std::isfinite(a.x()) && std::isfinite(b.x())
+                                                         && isBefore(a) != isBefore(b); }) != line->points->end();
+    };
+    int wrong = 0, wrongAfterAPan = 0;
+    for (int i = 0; i < views; ++i)
+    {
+        const double lower = firstView + i * viewStep;
+        mPlot->xAxis->setRange(placed(lower - 5000, lower + 5000)); // a zoom: the next view is recorded anew
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        mPlot->xAxis->setRange(placed(lower, lower + 1000));
+        wrong += crossesTheGap();
+        const int recordings = graph->mCore.recordingCount();
+        mPlot->xAxis->setRange(placed(0, 1000));
+        wrongAfterAPan += crossesTheGap();
+        QCOMPARE(graph->mCore.recordingCount(), recordings + (lower > 1000 ? 1 : 0));
+    }
+    QCOMPARE(wrong, 0);
+    QCOMPARE(wrongAfterAPan, 0);
+}
+
 void TestPipeline::theRowsOutsideJoinTheThinnedLine_data()
 {
     QTest::addColumn<QCPScale>("scale");

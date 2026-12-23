@@ -40,6 +40,8 @@ private slots:
     void gapsBeforeRowMajor();
     void resampledGapsBeforeBreaksAtNaNBinsAndThresholdGaps();
     void gapsBeforeEqualsTheLineBreaksOfEverySource();
+    void aGapDoesNotDependOnTheRowsAskedFor_data();
+    void aGapDoesNotDependOnTheRowsAskedFor();
 
     // Row-major data source
     void rowMajorValueAt();
