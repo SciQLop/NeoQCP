@@ -6231,7 +6231,7 @@ void TestPipeline::anExportOfEditedRowsLeavesTheScreenAlone()
     QTRY_VERIFY_WITH_TIMEOUT(graph->mL1Cache, 5000);
     JobsHeldBack jobs(*mPlot);
     for (int i = 0; i < 3; ++i)
-        graph->addData(rows + i, 5.0);
+        graph->addData(rows - 3 + i + 0.5, 5.0); // between two rows: a job makes the next summary
     if (coloured)
         graph->setColorValues(std::vector<double>(rows + 3, 1.0));
     mPlot->replot(QCustomPlot::rpImmediateRefresh);

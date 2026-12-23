@@ -381,7 +381,7 @@ struct SummaryUpdate
 inline SummaryUpdate planUpdate(const RowSummary& summary, const QCPMultiDataSource& edited,
                                 qsizetype removedFront, qsizetype added)
 {
-    const qsizetype rows = edited.size();
+    const qsizetype rows = std::max<qsizetype>(summary.rowCount + added - removedFront, 0);
     const qsizetype kept = std::max<qsizetype>(rows - added, 0); // of the rows the summary has
     SummaryUpdate update;
     RowSummary& shape = update.shape;
@@ -456,11 +456,12 @@ inline qsizetype rowsIn(const RowSummary& shape, IndexRange span)
 //! \a added rows came at the end and then \a removedFront rows left the front, which may include
 //! rows the summary never saw. The slots never get smaller. A summary that was never filled is built
 //! in full: all the rows are then \a added, and none is removed. A summary that has rows keeps its
-//! columns: \a edited must have as many.
+//! columns: \a edited must have as many. It may have more rows at the end than \a added says: the
+//! summary is then the one of the rows before them.
 inline void updateSummary(RowSummary& summary, const QCPMultiDataSource& edited,
                           qsizetype removedFront, qsizetype added)
 {
-    Q_ASSERT(edited.size() == summary.rowCount + added - removedFront);
+    Q_ASSERT(edited.size() >= summary.rowCount + added - removedFront);
     Q_ASSERT(summary.rowCount == 0
              || static_cast<int>(summary.columns.size()) == edited.columnCount());
     const detail::SummaryUpdate update

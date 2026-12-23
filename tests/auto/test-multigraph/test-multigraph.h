@@ -58,6 +58,26 @@ private slots:
     void rowsAtOneKeyAreDrawnRaw_data();
     void rowsAtOneKeyAreDrawnRaw();
     void theOldBinsSurviveAViewChange();
+    void aStreamStartsNoJob();
+    void aStreamOutsideAPlotStartsNoJob();
+    void aSelectedRangeIsDrawnAtItsRowsInAStream();
+    void anEmptyAppendIsNoEdit();
+    void aGrowingGraphIsNeverBlank_data();
+    void aGrowingGraphIsNeverBlank();
+    void editsWhileAJobRuns_data();
+    void editsWhileAJobRuns();
+    void anotherKindOfEditWhileAJobRuns();
+    void aBigBlockGoesToAJob_data();
+    void aBigBlockGoesToAJob();
+    void aBigBlockAloneIsDrawn();
+    void aJobBehindTheSummaryTakesNoRowAway();
+    void whatDropsTheCount_data();
+    void whatDropsTheCount();
+    void slotsTooLargeAreMadeAgain_data();
+    void slotsTooLargeAreMadeAgain();
+    void aFailedJobKeepsAnUpToDateSummary();
+    void oldBinsAreForOtherEditsOnly();
+    void aBandFollowsAStream();
     void aLogKeyAxisIsDrawnFromTheSummary();
     void aNegativeLogRangeIsThinned_data();
     void aNegativeLogRangeIsThinned();
@@ -73,7 +93,7 @@ private slots:
     void setDataWithAShortValueColumnIsAMisuse();
     void setDataWithANonFiniteKeyIsAMisuse();
     void addDataColumnCountMismatchIsAMisuse();
-    void aPipelineSeesTheAppend();
+    void theSummarySeesTheAppend();
     void oneColumnSetDataTakesQVectors();
     void bracedListsSetOneColumn();
     void addDataSinglePointOnAMultiColumnGraphIsAMisuse();
@@ -307,7 +327,10 @@ private slots:
     void setComponentPenToItsThemedPenSticks();
 
 private:
-    static std::shared_ptr<std::vector<qsizetype>> rowsReadByJobs(QCPGraph* graph);
+    static std::shared_ptr<std::vector<qsizetype>> rowsOfLandedJobs(QCPGraph* graph);
+    static QString staleness(const QCPGraph* graph);
+    static double highestDrawn(const QCPGraph* graph);
+    static double highestInANewFrame(QCPGraph* graph);
     static bool shownInRed(QCPGraph* graph, double key, double value);
     // The staged source stays staged, as while its pipeline prepares it: exports commit ready ones.
     static void stillPreparing(QCPGraph* mg);

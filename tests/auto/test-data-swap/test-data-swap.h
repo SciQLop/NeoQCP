@@ -36,6 +36,10 @@ private slots:
     void streamingShowsEveryRow_data();
     void streamingShowsEveryRow();
     void aFeedOnAStagedSourceShowsEveryRow();
+    void aStagedSourceBecomesReadyInAStream();
+    void aReadyStagedSourceTakesAStream_data();
+    void aReadyStagedSourceTakesAStream();
+    void anAppendWithNothingStagedStagesNothing();
 
     void noCommitNoReplot();
     void commitRemovingAPlottableStillCommitsTheOthers();

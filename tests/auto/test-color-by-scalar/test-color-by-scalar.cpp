@@ -5,6 +5,7 @@
 #include "datasource/row-major-multi-datasource.h"
 #include "datasource/soa-multi-datasource.h"
 #include "misuse.h"
+#include "painting/draw-commands.h"
 #include "painting/line-extruder.h"
 #include "painting/scatter-rhi-layer.h"
 #include "painting/viewport-offset.h"
@@ -17,6 +18,7 @@
 #include <any>
 #include <cmath>
 #include <numeric>
+#include <set>
 
 using SoA = QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>;
 
@@ -1272,6 +1274,63 @@ void TestColorByScalar::newDataKeepsAnUncolouredLinesChosenScale()
     mg->setDataSource(makeSource({ 0, 1, 2 }, { { 0, 1, 0 } }));
     QVERIFY(!mg->hasColorValues());
     QCOMPARE(mg->colorScale(), scale);
+}
+
+// A stream takes the colours away with each edit, and new ones come: the row numbers stay.
+void TestColorByScalar::newColoursNeedNoJobWhenTheRowNumbersAreThere()
+{
+    constexpr int n = 200'000;
+    // The value of a row tells its number, and its colour is one of two that follow no pattern.
+    const auto isHigh = [](double value) { return std::sin(value * value) > 0; };
+    const auto coloursOf = [&](const QCPGraph* graph)
+    {
+        std::vector<double> colours;
+        for (qsizetype i = 0; i < graph->dataCount(); ++i)
+            colours.push_back(isHigh(graph->componentValueAt(0, i)));
+        return colours;
+    };
+    std::vector<double> rows(n);
+    std::iota(rows.begin(), rows.end(), 0.0);
+    auto* mg = mPlot->add<QCPGraph>().get();
+    mg->setData(std::vector<double>(rows), std::vector<double>(rows));
+    mg->setColorValues(coloursOf(mg));
+    mPlot->xAxis->setRange(0, n);
+    mPlot->yAxis->setRange(0, n);
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 5000);
+    QVERIFY(mg->mL1Cache->hasRowNumbers);
+    const auto generation = mg->pipeline().currentGeneration();
+
+    mg->addData(n, n);
+    QVERIFY(!mg->hasColorValues());
+    mg->setColorValues(coloursOf(mg));
+    mg->removeDataBefore(10);
+    QVERIFY(!mg->hasColorValues());
+    mg->setColorValues(coloursOf(mg));
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QCOMPARE(mg->pipeline().currentGeneration(), generation);
+    QVERIFY(mg->mL2Result && mg->mL2HasOrigin);
+
+    std::set<QRgb> highColours, lowColours;
+    double firstDrawn = n, lastDrawn = 0;
+    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+    {
+        const auto* line = std::get_if<qcp::PolylineDataCmd>(&command);
+        if (!line)
+            continue;
+        QVERIFY(line->colours);
+        for (std::size_t i = 0; i + 1 < line->points->size(); ++i)
+        {
+            const double value = (*line->points)[i + 1].y(); // a segment has the colour of its end
+            (isHigh(value) ? highColours : lowColours).insert((*line->colours)[i]);
+            firstDrawn = std::min(firstDrawn, (*line->points)[i].y());
+            lastDrawn = std::max(lastDrawn, value);
+        }
+    }
+    QCOMPARE(highColours.size(), std::size_t(1));
+    QCOMPARE(lowColours.size(), std::size_t(1));
+    QVERIFY(highColours != lowColours);
+    QCOMPARE(firstDrawn, 10.0);
+    QCOMPARE(lastDrawn, double(n));
 }
 
 // An uncoloured line stops asking the pipeline for the colour origin at its next data.

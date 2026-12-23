@@ -72,7 +72,7 @@ These plottables do their heavy work on worker threads:
 
 | Plottable | Work done off the GUI thread | Runs again when |
 |---|---|---|
-| `QCPGraph` | Coarse min/max summary of the data, for all columns at once (from 100 000 rows × columns) | the data changes |
+| `QCPGraph` | Coarse min/max summary of the data, for all columns at once (from 100 000 rows × columns) | the data changes, except for rows appended or removed at the front |
 | `QCPColorMap2` | Resampling onto a grid at screen resolution | the data or the visible range changes |
 | `QCPHistogram2D` | Binning of the points | the data or the bins change |
 | `QCPHistogram` | Binning of the values | the data, the bins or the normalization change |
@@ -126,7 +126,7 @@ the GUI thread.
 
 <a href="api/classQCPGraph.html">QCPGraph</a> never draws more than a few points per pixel column. It works in two levels.
 
-1. **Level 1, once per data set, on a worker thread.** From 100 000 points, the rows are cut into slots of equal numbers of rows (up to 200 000 slots), and each slot keeps its minimum and maximum.
+1. **Level 1, on a worker thread.** From 100 000 points, the rows are cut into slots of equal numbers of rows (up to 200 000 slots), and each slot keeps its minimum and maximum. Rows appended, or removed at the front, update it at once, without the worker thread.
 2. **Level 2, per view, on the GUI thread.** The visible part is binned again, into 4 bins per pixel column. It reads level 1, and the raw points only where a slot is wider than a pixel. When only a few raw points are visible, they are drawn directly.
 
 Finally the points of each pixel column are reduced to the first, minimum, maximum and last value, the way upstream QCustomPlot does it. Peaks and single-sample spikes stay visible:

@@ -399,15 +399,86 @@ std::shared_ptr<QCPGrowableMultiDataSource> QCPGraph::ownedSourceForAppend() con
 
 void QCPGraph::ownedSourceChanged()
 {
-    if (mPendingSource)
+    const bool summaryFollows = !mOwnedSource->lastEdit().other && !drawsInDataSpace()
+        && isAboveResampleThreshold(*mOwnedSource);
+    if (mPendingSource && summaryFollows)
+        stagedRowsStreamed();
+    else if (mPendingSource)
+        stagePendingSource(std::shared_ptr<QCPMultiDataSource>(mPendingSource)); // a new generation
+    else if (summaryFollows)
+        shownRowsStreamed();
+    else
+        dataChanged();
+}
+
+void QCPGraph::shownRowsStreamed()
+{
+    // The colour size rule may drop the scale and signal: deliver once this graph is done.
+    const QCPEmissionScope scope;
+    shownRowsChanged();
+    if (mL1Cache && mL1Cache->hasRowNumbers)
+        mWantOrigin->store(true); // a job keeps them too: new colour values will need them
+    const QPointer<QCPGraph> alive(this);
+    if (mL1Cache || !jobIsOnItsWay(mAcceptedGeneration))
+        followShownRows(mL1Cache ? mL1Cache : summaryToFill());
+    if (alive) // a busyChanged slot may have deleted this graph
+        emitDataCommitted();
+}
+
+void QCPGraph::stagedRowsStreamed()
+{
+    mPendingColorValues.reset(); // they were for another number of rows
+    syncComponentCount(mPendingSource.get());
+    bakeL1Transform(*mPendingSource);
+    const auto present = mPendingL1.value_or(nullptr);
+    if (present || !jobIsOnItsWay(mPendingGeneration))
+        followStagedRows(present ? present : summaryToFill());
+}
+
+void QCPGraph::followShownRows(std::shared_ptr<qcp::algo::RowSummary> summary)
+{
+    auto followed = qcp::followStream(std::move(summary), *mOwnedSource, mWantOrigin->load());
+    if (followed.summary)
+        setSummary(std::move(followed.summary));
+    else
+        useNoSummary();
+    if (followed.wantsJob)
+        requestSummary(mAcceptedGeneration); // last: a slot may delete this graph
+}
+
+void QCPGraph::followStagedRows(std::shared_ptr<qcp::algo::RowSummary> summary)
+{
+    auto followed = qcp::followStream(std::move(summary), *mOwnedSource, mWantOrigin->load());
+    // With nothing to draw from yet, the swap waits for the job.
+    mPendingReady = followed.summary || !followed.wantsJob;
+    mPendingL1.reset();
+    if (mPendingReady)
     {
-        // The staged source is the one that grew: re-stage it for a new generation, so the
-        // pipeline resamples the appended rows. dataChanged() would re-stage the displayed source.
-        auto pending = mPendingSource;
-        stagePendingSource(std::move(pending));
-        return;
+        mPendingL1 = std::move(followed.summary);
+        markPendingReady();
     }
-    dataChanged();
+    if (followed.wantsJob)
+        requestSummary(mPendingGeneration); // last: a slot may delete this graph
+}
+
+std::shared_ptr<qcp::algo::RowSummary> QCPGraph::summaryToFill() const
+{
+    auto summary = std::make_shared<qcp::algo::RowSummary>();
+    summary->firstRow = mOwnedSource->firstRowNumber();
+    summary->gapSpace = mL1GapSpace;
+    summary->hasRowNumbers = mWantOrigin->load();
+    return summary;
+}
+
+void QCPGraph::requestSummary(uint64_t acceptedGeneration)
+{
+    if (!jobIsOnItsWay(acceptedGeneration))
+        mPipeline.onDataChanged();
+}
+
+bool QCPGraph::jobIsOnItsWay(uint64_t acceptedGeneration) const
+{
+    return mPipeline.isBusy() && mPipeline.currentGeneration() >= acceptedGeneration;
 }
 
 bool QCPGraph::editOwnedSource(
@@ -415,7 +486,10 @@ bool QCPGraph::editOwnedSource(
 {
     if (!mOwnedSource || !edit(*mOwnedSource))
         return false;
-    if (mOwnedSource->lastEdit().added > 0 && mOwnedSource->needsRoomAhead())
+    const auto& done = mOwnedSource->lastEdit();
+    if (!done.other && done.added == 0 && done.removedFront == 0)
+        return false; // an empty block
+    if (done.added > 0 && mOwnedSource->needsRoomAhead())
         startRoomCopy();
     ownedSourceChanged(); // last: a slot may delete this graph
     return true;
@@ -832,14 +906,14 @@ std::shared_ptr<const QCPMultiDataSource> QCPGraph::drawnSource(bool exporting) 
     return rows.source ? rows.source : mDataSource;
 }
 
-// Bins without a summary hold the rows from before an edit: the screen keeps them until the job
-// lands. With neither, the frame a screen would record does not exist yet.
+// Bins without a summary hold the rows from before an insert or a removal elsewhere than at the
+// front: the screen keeps them until the job lands. With neither, the frame a screen would record
+// does not exist yet.
 QCPGraph::DrawnRows QCPGraph::drawnRows(bool exporting) const
 {
     if (!drawsBins())
         return { mDataSource };
-    const bool summaryIsReady = mL1Cache && (mL1Cache->hasRowNumbers || !mWantOrigin->load());
-    if (exporting && !summaryIsReady)
+    if (exporting && !summaryIsComplete())
         return exportedRows();
     fitBinsToTheView();
     if (mL2Result)
@@ -871,20 +945,30 @@ std::shared_ptr<qcp::algo::RowSummary> QCPGraph::summaryOfTheShownRows() const
     return worked ? qcp::takeSummary(made) : nullptr;
 }
 
+bool QCPGraph::summaryIsComplete() const
+{
+    return mL1Cache && mL1Cache->rowCount == mDataSource->size()
+        && (mL1Cache->hasRowNumbers || !mWantOrigin->load());
+}
+
+void QCPGraph::shownRowsChanged()
+{
+    linesChanged();
+    mExportSummary.reset();
+    if (!mDataSource)
+        return;
+    applyColorSizeRule(mDataSource->size());
+    syncComponentCount(mDataSource.get()); // the first rows of an empty source show its columns
+    mNeedsResampling = !drawsInDataSpace() && isAboveResampleThreshold(*mDataSource);
+    if (!drawsInDataSpace())
+        bakeL1Transform(*mDataSource);
+}
+
 void QCPGraph::dataChanged()
 {
     // The colour size rule may drop the scale and signal: deliver once this graph is done.
     const QCPEmissionScope scope;
-    linesChanged();
-    if (mDataSource)
-    {
-        applyColorSizeRule(mDataSource->size());
-        syncComponentCount(mDataSource.get()); // the first rows of an empty source show its columns
-        mNeedsResampling = !drawsInDataSpace() && isAboveResampleThreshold(*mDataSource);
-        if (!drawsInDataSpace())
-            bakeL1Transform(*mDataSource);
-    }
-
+    shownRowsChanged();
     setSummary(nullptr);
     // The old bins stay on screen until a job replaces them. With no job to come, the raw rows are
     // what is drawn. The rows the old bins came from may have moved: they give no colour any more.
@@ -917,27 +1001,51 @@ void QCPGraph::onL1Ready(uint64_t generation)
 {
     if (drawsInDataSpace())
         return; // a stale job of the cartesian branch: this branch never consults the pipeline
+    if (generation < (mPendingSource ? mPendingGeneration : mAcceptedGeneration))
+        return; // result of a source that was superseded before this job finished
+    auto made = qcp::takeSummary(mPipeline.cache());
     if (mPendingSource)
+        stagedJobEnded(std::move(made));
+    else
+        shownJobEnded(std::move(made), generation == mPipeline.currentGeneration());
+}
+
+void QCPGraph::shownJobEnded(std::shared_ptr<qcp::algo::RowSummary> made, bool isTheNewest)
+{
+    linesChanged();
+    if (made && mOwnedSource)
     {
-        if (generation < mPendingGeneration)
-            return; // result of a superseded pending source
-        mPendingL1 = qcp::takeSummary(mPipeline.cache());
-        markPendingReady();
+        qcp::catchUp(*made, *mOwnedSource);
+        followShownRows(qcp::newerSummary(std::move(made), mL1Cache));
+    }
+    else if (made)
+        setSummary(std::move(made));
+    // Rows that all share one key span no range to bin, or the job failed: the raw rows are what
+    // there is to draw, unless a later job (for the colours) does better, or the summary that the
+    // job was to replace is still good.
+    else if (isTheNewest && !summaryIsComplete())
+        useNoSummary();
+}
+
+void QCPGraph::stagedJobEnded(std::shared_ptr<qcp::algo::RowSummary> made)
+{
+    const auto present = mPendingL1.value_or(nullptr);
+    if (made && mOwnedSource)
+    {
+        qcp::catchUp(*made, *mOwnedSource);
+        followStagedRows(qcp::newerSummary(std::move(made), present));
         return;
     }
-    if (generation < mAcceptedGeneration)
-        return; // result of a source that was superseded before this job finished
-    if (auto summary = qcp::takeSummary(mPipeline.cache()))
-        setSummary(std::move(summary));
-    // Rows that all share one key span no range to bin, or the job failed: the raw rows are what
-    // there is to draw, unless a later job (for the colours) does better.
-    else if (generation == mPipeline.currentGeneration())
-    {
-        setSummary(nullptr);
-        mHasNoSummary = true;
-        mL2Result.reset();
-    }
-    linesChanged();
+    const bool presentIsGood = present && present->rowCount == mPendingSource->size();
+    mPendingL1 = made || !presentIsGood ? made : present;
+    markPendingReady();
+}
+
+void QCPGraph::useNoSummary()
+{
+    setSummary(nullptr);
+    mHasNoSummary = true;
+    mL2Result.reset();
 }
 
 void QCPGraph::setSummary(std::shared_ptr<qcp::algo::RowSummary> summary)
@@ -1394,10 +1502,10 @@ QVector<qsizetype> QCPGraph::lineIndices(LineStyle style, const QVector<qsizetyp
 }
 
 // One async L1 rebuild, the first time the graph is coloured; later colour changes never touch
-// L1/L2.
+// L1/L2, and a summary that follows a stream keeps its row numbers.
 void QCPGraph::requestOrigin()
 {
-    if (mWantOrigin->exchange(true))
+    if (mWantOrigin->exchange(true) || (mL1Cache && mL1Cache->hasRowNumbers))
         return;
     mExportSummary.reset();
     if (mPipeline.hasTransform())

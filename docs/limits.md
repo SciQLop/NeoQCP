@@ -37,24 +37,15 @@ See {doc}`graphs`.
 - **Markers draw over everything else on their layer**, including a text or a painter callback recorded after them.
   They are one pass above the layer's other content, the buffer and the painter slices alike.
 
-- **New rows can appear late while they are appended to a big graph in a fast, steady stream.**
-  It takes a graph of 100 000 points or more, and appends that come faster than the graph is summarised.
-  Each append makes the running summary useless. Until one is finished in time, the screen keeps the line from before.
-  Direct appends and appends through a feed behave the same. The graph is complete within half a second of the last append.
-  Measured with 1 000 rows every 20 ms for 5 s, looking at the screen every 50 ms, three times. The line was there in every look:
-
-  | Rows at the start | `setDeferredDataSwap(true)` | Default |
-  |---|---|---|
-  | 100 000 | new rows 7 to 25 times; up to 3.8 s without any | new rows 46 to 67 times; up to 1 s without any |
-  | 1 000 000 | new rows 0 to 75 times; up to the whole 5 s without any | new rows 60 to 86 times; up to 2 s without any |
-  | 10 000 000 | no new rows before the end | no new rows before the end |
-
-  At 10 000 000 rows the GUI thread also stops for up to 0.6 s at a time, because an append copies all the rows.
-  Workaround: send bigger batches, less often. With 5 000 rows every 100 ms, every batch showed up to 1 000 000 rows. 10 000 000 rows need longer pauses.
-- **While its new rows are late, a big graph draws the old summary, which covers only the view it was made for.**
-  After a pan or a zoom, the line is coarse or missing outside that view until the new summary is ready. It also loses its colours by value until then.
-- **Some big graphs have no summary to keep:** one zoomed in to a few thousand rows, and one that grows past 100 000 values during the stream.
-  If another plottable shares its layer, the line can still disappear while rows are appended in a fast stream.
+- **A very big block of new rows can appear late.**
+  Appended rows, and rows removed at the front, are drawn in the next frame.
+  A block of more than 250 000 values (rows × columns) is summarised on a worker thread first, once the graph has 100 000 values or more.
+  Until that is done, the line is drawn without the block, and without the rows appended after it.
+- **After an insert or a removal in the middle, a big graph draws its old line until the new summary is ready.**
+  That line covers only the view it was made for: after a pan or a zoom, it is coarse or missing outside that view.
+  It also loses its colours by value until then.
+- **A big graph zoomed in to a few thousand rows has no old line to keep** after such an edit.
+  If another plottable shares its layer, the line can disappear until the new summary is ready.
   Workaround: give the graph a layer of its own in mode `QCPLayer::lmBuffered`.
 
 ## Other plottables

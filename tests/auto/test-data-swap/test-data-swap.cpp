@@ -4,6 +4,8 @@
 #include "plottables/plottable-graph.h"
 #include "layoutelements/layoutelement-axisrect.h"
 #include "datasource/data-feed.h"
+#include <QDeadlineTimer>
+#include <QSemaphore>
 #include <QThread>
 #include <cmath>
 #include <functional>
@@ -47,6 +49,36 @@ QCPGraph* drawnLargeGraph(QCustomPlot* plot, int rows)
     plot->replot(QCustomPlot::rpImmediateRefresh);
     return graph;
 }
+
+void appendTo(QCPGraph& graph, double firstKey, int count)
+{
+    const std::vector<double> keys = ramp(count, firstKey);
+    const QVector<double> column(keys.begin(), keys.end());
+    graph.addData(column, std::vector<QVector<double>> { column, column }, true);
+}
+
+//! Holds back the jobs of a plot, on one pipeline thread, until open().
+class JobsHeldBack
+{
+public:
+    explicit JobsHeldBack(QCustomPlot& plot)
+    {
+        QCustomPlot::setMaxPipelineThreads(1);
+        plot.pipelineScheduler()->submit(QCPPipelineScheduler::Heavy,
+                                         [gate = mGate] { gate->acquire(); });
+    }
+    ~JobsHeldBack()
+    {
+        open();
+        QCustomPlot::setMaxPipelineThreads(mPrevious);
+    }
+    Q_DISABLE_COPY_MOVE(JobsHeldBack)
+    void open() const { mGate->release(); }
+
+private:
+    std::shared_ptr<QSemaphore> mGate = std::make_shared<QSemaphore>();
+    const int mPrevious = QCustomPlot::maxPipelineThreads();
+};
 
 // The rows a stream has so far. The buffers never move: a view of the first ones stays good.
 struct Stream
@@ -637,7 +669,7 @@ void TestDataSwap::anEditWhilePendingKeepsTheDisplayedGeometry()
     const auto stagedGeneration = graph->pipeline().currentGeneration();
     graph->removeDataBefore(1500.0);
     QVERIFY(graph->hasPendingData());
-    QVERIFY(graph->pipeline().currentGeneration() > stagedGeneration); // resampled from the edited rows
+    QCOMPARE(graph->pipeline().currentGeneration(), stagedGeneration); // its job goes on
 
     mPlot->xAxis->setRange(50, n + 50);
     QVERIFY(!graph->stallPixelOffset().isNull());
@@ -718,6 +750,99 @@ void TestDataSwap::aFeedOnAStagedSourceShowsEveryRow()
     QCOMPARE(graph->dataMainKey(rows - 1), 1000.0 + rows - 1);
     QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
     QCOMPARE(graph->mL1Cache->rowCount, rows); // the bins on screen hold them too
+}
+
+void TestDataSwap::aStagedSourceBecomesReadyInAStream()
+{
+    constexpr int n = 120'000;
+    QCPGraph* graph = drawnLargeGraph(mPlot, n);
+    QVERIFY(graph->hasRenderedRange());
+    mPlot->setDataSwapDebounceMs(1);
+    const JobsHeldBack jobs(*mPlot);
+    graph->setData(ramp(n, 1000.0), sines(n, 2));
+    const auto generation = graph->pipeline().currentGeneration();
+
+    int rows = n;
+    const auto appendEveryTurn = [&]
+    {
+        appendTo(*graph, 1000.0 + rows, 100);
+        rows += 100;
+        QCoreApplication::processEvents();
+    };
+    for (int i = 0; i < 20; ++i)
+        appendEveryTurn();
+    QVERIFY(graph->hasPendingData());
+    QCOMPARE(graph->pipeline().currentGeneration(), generation);
+    jobs.open();
+    for (const QDeadlineTimer limit(10'000); graph->hasPendingData() && !limit.hasExpired();)
+        appendEveryTurn();
+    QVERIFY(!graph->hasPendingData());
+    appendEveryTurn();
+    QVERIFY(!graph->hasPendingData());
+
+    QCOMPARE(graph->pipeline().currentGeneration(), generation);
+    QCOMPARE(graph->dataCount(), rows);
+    QVERIFY(graph->mL1Cache);
+    QCOMPARE(graph->mL1Cache->rowCount, rows);
+    QCOMPARE(graph->mL1Cache->lastKeys.back(), 1000.0 + rows - 1);
+}
+
+void TestDataSwap::aReadyStagedSourceTakesAStream_data()
+{
+    QTest::addColumn<int>("stagedRows");
+    QTest::addColumn<int>("block");
+    QTest::addColumn<bool>("needsAJob");
+    QTest::newRow("a summary follows") << 120'000 << 1000 << false;
+    QTest::newRow("past the threshold") << 45'000 << 10'000 << false; // two columns
+    QTest::newRow("a big block") << 120'000 << 300'000 << true;
+    QTest::newRow("a big block, no row before") << 0 << 300'000 << true;
+}
+
+// Edits between the end of the staged source's job and the swap.
+void TestDataSwap::aReadyStagedSourceTakesAStream()
+{
+    QFETCH(int, stagedRows);
+    QFETCH(int, block);
+    QFETCH(bool, needsAJob);
+    QCPGraph* graph = drawnLargeGraph(mPlot, 120'000);
+    QVERIFY(graph->hasRenderedRange());
+    mPlot->setDataSwapDebounceMs(100'000);
+    graph->setData(ramp(stagedRows), sines(stagedRows, 2));
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
+    const auto generation = graph->pipeline().currentGeneration();
+
+    appendTo(*graph, stagedRows, block);
+    if (stagedRows > 0)
+        graph->removeDataBefore(10);
+    QVERIFY(graph->hasPendingData());
+    QCOMPARE(graph->pipeline().currentGeneration(), generation + (needsAJob ? 1 : 0));
+    if (stagedRows > 0)
+        QVERIFY(graph->commitPendingData()); // the rows of the block may still be on their way
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), 5000);
+    QVERIFY(stagedRows > 0 || graph->commitPendingData());
+
+    const int rows = stagedRows + block - (stagedRows > 0 ? 10 : 0);
+    QCOMPARE(graph->dataCount(), rows);
+    QVERIFY(graph->mL1Cache);
+    QCOMPARE(graph->mL1Cache->rowCount, rows);
+    QCOMPARE(graph->mL1Cache->lastKeys.back(), stagedRows + block - 1.0);
+    QCOMPARE(graph->pipeline().currentGeneration(), generation + (needsAJob ? 1 : 0));
+}
+
+void TestDataSwap::anAppendWithNothingStagedStagesNothing()
+{
+    constexpr int n = 120'000;
+    QCPGraph* graph = drawnLargeGraph(mPlot, n);
+    QVERIFY(graph->hasRenderedRange());
+    const auto generation = graph->pipeline().currentGeneration();
+    QSignalSpy committed(graph, &QCPGraph::dataCommitted);
+    appendTo(*graph, n, 100);
+    QVERIFY(!graph->hasPendingData());
+    QCOMPARE(committed.count(), 1);
+    QCOMPARE(graph->dataCount(), n + 100);
+    QVERIFY(graph->mL1Cache);
+    QCOMPARE(graph->mL1Cache->rowCount, n + 100);
+    QCOMPARE(graph->pipeline().currentGeneration(), generation);
 }
 
 void TestDataSwap::noCommitNoReplot()

@@ -130,6 +130,11 @@ When nothing is left running or pending, `mDisplayedGeneration` catches up with 
 
 `QCPGraph` keeps a second guard of its own. A result is applied only if its generation is at least the one recorded when its current (or staged) data source was set, so a late result for replaced data is never shown.
 
+Rows appended to a graph's own data, or removed at the front, need no job: the graph updates its summary on the GUI thread, and the generation stays. When a job lands after such edits, the graph reads the rows it missed. The row numbers of the summary say which ones. Only these cases request a job:
+
+- A block of more than 250 000 values to read. The summary goes on without it until the job lands.
+- Slots 8 times larger, or more, than those of a new summary, after many rows left the front.
+
 ## Busy State
 
 `isBusy()` is true while `mGeneration > mDisplayedGeneration`, that is, while a requested result has not arrived. The pipeline emits `busyChanged(bool)` on each transition.
@@ -197,7 +202,7 @@ A transform may throw: `std::bad_alloc`, or an error of a user's data source. Th
 - The cache of the job is dropped, it may be half made.
 - An earlier result stays when it was made from the same data. After a data change it goes, and so does its picture: old bins must not pass for the new data. The old picture stays only while a job is on its way.
 - `QCPColorMap2::draw()` does not ask again for a viewport whose job ended without an image.
-- `QCPGraph` draws its raw rows.
+- `QCPGraph` keeps the summary it has when that one knows every row. Without one, it draws its raw rows.
 
 A job that shares its work between threads (`QCPPoolJoin`) waits for all of them, then throws the first error. `runOnPool()` warns too, and still calls `done`.
 

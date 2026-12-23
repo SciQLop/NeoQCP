@@ -84,7 +84,8 @@ public:
     virtual void setDataSource(std::shared_ptr<QCPMultiDataSource> source);
     [[nodiscard]] QCPMultiDataSourceOps<QCPMultiDataSource> dataSource() const;
     //! The rows this line draws on screen: its L2 bins when it has some, its own data otherwise.
-    //! After an edit those are the bins from before it, until the new ones are ready.
+    //! Rows appended, or removed at the front, are in the bins at once. After any other edit those are
+    //! the bins from before it, until the new ones are ready.
     [[nodiscard]] QCPMultiDataSourceOps<const QCPMultiDataSource> drawnDataSource() const;
     //! The source an edit applies to: the staged one while a deferred swap waits, else the displayed one.
     [[nodiscard]] QCPMultiDataSourceOps<const QCPMultiDataSource> editedDataSource() const;
@@ -390,7 +391,7 @@ protected:
     //! when there is none to make.
     mutable std::optional<std::shared_ptr<qcp::algo::RowSummary>> mExportSummary;
     bool mNeedsResampling = false; // there are more rows than a line should draw
-    bool mHasNoSummary = false; // the last job for these rows ended without one
+    bool mHasNoSummary = false; // there is none to wait for: the raw rows are drawn
     [[nodiscard]] bool drawsBins() const { return mNeedsResampling && !mHasNoSummary; }
     //! Whether the cartesian pipeline is bypassed (the data-space branch): a system change clears
     //! the bins only when the branch itself changes, not on an axis change within cartesian.
@@ -455,8 +456,8 @@ protected:
     //! Whether addData() may write to a source this graph owns. A waterfall's source is its
     //! adapter, never owned: it refuses every addData, including the first.
     [[nodiscard]] virtual bool acceptsAppend() const { return true; }
-    //! After an append or a removal: re-stage the pending source (a new generation, a pipeline
-    //! re-run) or refresh the displayed one.
+    //! After an edit, of the staged source when there is one, else of the displayed one: the
+    //! summary follows an append or a removal at the front, any other edit needs a new one.
     void ownedSourceChanged();
     //! Applies an append or a removal to the owned source (the pending one when a swap is staged),
     //! in place: a pipeline job reads a snapshot. False, and nothing changes, when \a edit changed
@@ -581,6 +582,24 @@ protected:
     void updateBaseSelection();
     [[nodiscard]] bool isDataRow(qsizetype index) const;
 
+private:
+    // A stream: rows appended to the owned source, or removed at its front. The summary is brought up
+    // to date with the source, whatever a job has missed: its row numbers say which rows it knows.
+    // Jobs asked for the same rows, streamed since or not, have at least the accepted generation.
+    void shownRowsStreamed();
+    void stagedRowsStreamed();
+    void followShownRows(std::shared_ptr<qcp::algo::RowSummary> summary);
+    void followStagedRows(std::shared_ptr<qcp::algo::RowSummary> summary);
+    void shownJobEnded(std::shared_ptr<qcp::algo::RowSummary> made, bool isTheNewest);
+    void stagedJobEnded(std::shared_ptr<qcp::algo::RowSummary> made);
+    //! A summary that knows no row yet, for the source an edit applies to.
+    [[nodiscard]] std::shared_ptr<qcp::algo::RowSummary> summaryToFill() const;
+    void requestSummary(uint64_t acceptedGeneration);
+    [[nodiscard]] bool jobIsOnItsWay(uint64_t acceptedGeneration) const;
+    //! Whether the summary has every displayed row, with its number when the colours need it.
+    [[nodiscard]] bool summaryIsComplete() const;
+    void useNoSummary();
+    void shownRowsChanged();
 };
 
 // The fluent handle of a QCPGraph; see QCPPlottableOps for the subclass contract.

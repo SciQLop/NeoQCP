@@ -23,6 +23,7 @@ private slots:
     void closingWhileAWorkerPushes();
 
     void aWorkerSetsAndAppends();
+    void aStreamOfABigGraphStartsNoJob();
     void everyGraphFeedMethodReachesTheGraph_data();
     void everyGraphFeedMethodReachesTheGraph();
     void setDataCopiesARangeOnTheCallingThread();

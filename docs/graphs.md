@@ -523,7 +523,7 @@ Destroy the plot, or remove the graph, *before* you wait for the worker. Closing
 
 The queue has no limit.
 
-- Send rows in batches. Each call has a fixed cost. 1000 queued one-row appends to a graph of 1 000 000 rows take about 49 ms in all: the rows are copied once per resampling job, not once per append.
+- Send rows in batches. Each call has a fixed cost. 1000 queued one-row appends to a graph of 1 000 000 rows take about 25 ms in all: the rows are copied once to make room, not once per append.
 - Pause between batches. A worker that sends without a pause outruns the plot, and memory then grows without end.
 - Pausing bounds the queue only while the event loop runs. When the GUI thread is blocked, or its loop is not running, the queue keeps growing.
 - The GUI thread works through a long queue in turns of about 10 ms, so the window stays usable. A long burst may repaint more than once.

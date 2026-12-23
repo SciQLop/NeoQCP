@@ -1,5 +1,6 @@
 #include "test-multigraph.h"
 #include "../misuse-recorder.h"
+#include "../plain-row-summary.h"
 #include "../test-user-system/skew-system.h"
 #include "datasource/growable-multi-datasource.h"
 #include "datasource/row-major-multi-datasource.h"
@@ -23,6 +24,7 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <new>
 #include <numeric>
 #include <optional>
 #include <ranges>
@@ -318,7 +320,7 @@ void TestMultiGraph::addDataColumnCountMismatchIsAMisuse()
     QCOMPARE(mg->componentCount(), 2);
 }
 
-void TestMultiGraph::aPipelineSeesTheAppend()
+void TestMultiGraph::theSummarySeesTheAppend()
 {
     constexpr int n = 120'000;
     auto* mg = mPlot->add<QCPGraph>().get();
@@ -344,10 +346,8 @@ void TestMultiGraph::aPipelineSeesTheAppend()
         appendedValues.append(10.0);
     }
     mg->addData(appendedKeys, appendedValues);
-    QVERIFY(mg->pipeline().currentGeneration() > generation || mg->pipeline().isBusy());
-    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
-    mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY2(mg->mL1Cache, "the pipeline did not resample the appended source");
+    QCOMPARE(mg->pipeline().currentGeneration(), generation);
+    QVERIFY(mg->mL1Cache);
     QCOMPARE(mg->mL1Cache->rowCount, n + 1'001);
 
     // The appended range is drawn: a red segment that was not there before the append.
@@ -906,13 +906,13 @@ bool movesRows(const QCPGraph* graph, const std::function<void()>& edit)
 
 } // namespace
 
-// The number of rows each job of the graph read, in the order the jobs landed.
-std::shared_ptr<std::vector<qsizetype>> TestMultiGraph::rowsReadByJobs(QCPGraph* graph)
+// The number of rows of each job's summary once it has landed: those it read, when the graph refused
+// it, or those the graph has brought it to.
+std::shared_ptr<std::vector<qsizetype>> TestMultiGraph::rowsOfLandedJobs(QCPGraph* graph)
 {
     auto counts = std::make_shared<std::vector<qsizetype>>();
     connect(&graph->pipeline(), &QCPGraphPipeline::finished, graph, [graph, counts]
             {
-                // The graph takes only the result of the newest rows.
                 const auto* left = std::any_cast<qcp::algo::RowSummary>(&graph->pipeline().cache());
                 counts->push_back(left ? left->rowCount : graph->mL1Cache->rowCount);
             });
@@ -925,7 +925,7 @@ void TestMultiGraph::appendsWhileAJobRunsMakeRoomOnce()
     PipelineGate gate(mPlot);
     auto* mg = rampGraph(mPlot, kResampledRows);
     QVERIFY(mg->pipeline().isBusy());
-    const auto rowsRead = rowsReadByJobs(mg);
+    const auto rowsLanded = rowsOfLandedJobs(mg);
     const auto* source = mg->dataSource().get();
     QSignalSpy committed(mg, &QCPGraph::dataCommitted);
 
@@ -940,7 +940,7 @@ void TestMultiGraph::appendsWhileAJobRunsMakeRoomOnce()
 
     gate.open();
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
-    QCOMPARE(*rowsRead, (std::vector<qsizetype> { kResampledRows, kResampledRows + 100 }));
+    QCOMPARE(*rowsLanded, (std::vector<qsizetype> { kResampledRows + 100 }));
 }
 
 void TestMultiGraph::frontRemovalsWhileAJobRunsMoveNoRow()
@@ -948,7 +948,7 @@ void TestMultiGraph::frontRemovalsWhileAJobRunsMoveNoRow()
     const OnePipelineThread oneThread;
     PipelineGate gate(mPlot);
     auto* mg = rampGraph(mPlot, kResampledRows);
-    const auto rowsRead = rowsReadByJobs(mg);
+    const auto rowsLanded = rowsOfLandedJobs(mg);
     const auto* source = mg->dataSource().get();
 
     for (int i = 0; i < 100; ++i)
@@ -960,7 +960,7 @@ void TestMultiGraph::frontRemovalsWhileAJobRunsMoveNoRow()
 
     gate.open();
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
-    QCOMPARE(*rowsRead, (std::vector<qsizetype> { kResampledRows, kResampledRows - 100 }));
+    QCOMPARE(*rowsLanded, (std::vector<qsizetype> { kResampledRows - 100 }));
 }
 
 void TestMultiGraph::editsInTheMiddleWhileAJobRuns()
@@ -968,7 +968,7 @@ void TestMultiGraph::editsInTheMiddleWhileAJobRuns()
     const OnePipelineThread oneThread;
     PipelineGate gate(mPlot);
     auto* mg = rampGraph(mPlot, kResampledRows);
-    const auto rowsRead = rowsReadByJobs(mg);
+    const auto rowsLanded = rowsOfLandedJobs(mg);
     const auto* source = mg->dataSource().get();
 
     mg->addData(0.5, -1.0);
@@ -982,7 +982,7 @@ void TestMultiGraph::editsInTheMiddleWhileAJobRuns()
 
     gate.open();
     QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
-    QCOMPARE(*rowsRead, (std::vector<qsizetype> { kResampledRows, kResampledRows - 1099 }));
+    QCOMPARE(*rowsLanded, (std::vector<qsizetype> { kResampledRows, kResampledRows - 1099 }));
 }
 
 using GraphEdit = std::function<void(QCPGraph*, int)>;
@@ -1382,9 +1382,10 @@ QCPGraph* shownRamp(QCustomPlot* plot)
 
 using Edit = std::function<void(QCPGraph*)>;
 
-void appendRow(QCPGraph* graph)
+//! An edit the summary cannot follow: a row of rampGraph()'s line between two others.
+void insertRow(QCPGraph* graph, int after = 0)
 {
-    const double key = double(graph->editedDataSource().size());
+    const double key = after + 0.5;
     graph->addData(key, 10.0 * key);
 }
 } // namespace
@@ -1416,24 +1417,23 @@ void TestMultiGraph::theOldBinsAreShownUntilTheJobLands_data()
 {
     QTest::addColumn<bool>("swap");
     QTest::addColumn<Edit>("edit");
-    const Edit once = [](QCPGraph* graph) { appendRow(graph); };
+    const Edit once = [](QCPGraph* graph) { insertRow(graph); };
     const Edit thrice = [](QCPGraph* graph)
     {
         for (int i = 0; i < 3; ++i)
-            appendRow(graph);
+            insertRow(graph, i);
     };
     const Edit fed = [](QCPGraph* graph)
     {
-        const double key = kResampledRows;
-        std::thread([feed = graph->feed(), key] { feed.addData(key, 10.0 * key); }).join();
+        std::thread([feed = graph->feed()] { feed.addData(0.5, 5.0); }).join();
         QCoreApplication::processEvents();
     };
-    const Edit removal = [](QCPGraph* graph) { graph->removeDataBefore(100); };
+    const Edit removal = [](QCPGraph* graph) { graph->removeData(100, 200); };
     for (const bool swap : { false, true })
     {
         const char* mode = swap ? "swap on" : "swap off";
-        QTest::addRow("one append, %s", mode) << swap << once;
-        QTest::addRow("three appends, %s", mode) << swap << thrice;
+        QTest::addRow("one insert, %s", mode) << swap << once;
+        QTest::addRow("three inserts, %s", mode) << swap << thrice;
         QTest::addRow("a feed, %s", mode) << swap << fed;
         QTest::addRow("a removal, %s", mode) << swap << removal;
     }
@@ -1477,7 +1477,7 @@ void TestMultiGraph::anExportWhileAJobRunsDrawsTheEditedRows()
     QVERIFY(mg->mL2Result);
 
     PipelineGate gate(mPlot);
-    mg->removeDataBefore(kResampledRows / 2);
+    mg->removeData(-1, kResampledRows / 2);
     QVERIFY(mg->mL2Result);
     QVERIFY(drawnInRed(mPlot, kept, 10.0 * kept));
     QVERIFY(!drawnInRed(mPlot, removed, 10.0 * removed));
@@ -1499,7 +1499,7 @@ void TestMultiGraph::theOldBinsTakeNoColourFromTheEditedRows()
     mg->setComponentSelection(0, QCPDataSelection(QCPDataRange(kResampledRows / 2, kResampledRows)));
 
     PipelineGate gate(mPlot);
-    mg->removeDataBefore(kResampledRows / 10);
+    mg->removeData(-1, kResampledRows / 10);
     mg->setColorValues(std::vector<double>(std::size_t(mg->dataCount()), 1.0));
     QVERIFY(mg->hasColorValues());
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -1519,7 +1519,7 @@ void TestMultiGraph::aReplacedSourceTakesItsBinsAway()
     auto* mg = shownRamp(mPlot);
     QVERIFY(mg);
     PipelineGate gate(mPlot);
-    appendRow(mg);
+    insertRow(mg);
     QVERIFY(mg->mL2Result);
 
     std::vector<double> keys(kResampledRows);
@@ -1579,7 +1579,7 @@ void TestMultiGraph::aFillFollowsItsLinesOnScreenAndInAnExport()
     QVERIFY(onScreen(kept));
 
     PipelineGate gate(mPlot);
-    upper->removeDataBefore(rows / 2);
+    upper->removeData(-1, rows / 2);
     if (!exportFirst)
     {
         mPlot->replot(QCustomPlot::rpImmediateRefresh);
@@ -1657,7 +1657,7 @@ void TestMultiGraph::theOldBinsSurviveAViewChange()
     auto* mg = shownRamp(mPlot);
     QVERIFY(mg);
     PipelineGate gate(mPlot);
-    appendRow(mg);
+    insertRow(mg);
     for (const QCPRange& keys : { QCPRange(middle / 2, 1.5 * middle),
                                   QCPRange(-kResampledRows, 3.0 * kResampledRows) })
     {
@@ -1674,6 +1674,515 @@ void TestMultiGraph::theOldBinsSurviveAViewChange()
     mPlot->xAxis->setScale(QCPScale::symlog(10.0)); // these bins mean nothing in another space
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QVERIFY(!mg->mL2Result);
+}
+
+// --- A stream: rows appended, and removed at the front ---
+
+namespace {
+plain_summary::Rows presentRows(const QCPMultiDataSource& source)
+{
+    plain_summary::Rows rows { {}, std::vector<plain_summary::Doubles>(std::size_t(source.columnCount())) };
+    for (qsizetype i = 0; i < source.size(); ++i)
+    {
+        rows.keys.push_back(source.keyAt(i));
+        for (int c = 0; c < source.columnCount(); ++c)
+            rows.columns[std::size_t(c)].push_back(source.valueAt(c, i));
+    }
+    return rows;
+}
+
+double newestValue(const QCPGraph* graph)
+{
+    const QCPMultiDataSource& rows = ownedRows(graph);
+    return rows.valueAt(0, rows.size() - 1);
+}
+
+//! New data of the same kind, with other values.
+void setNewRamp(QCPGraph* graph)
+{
+    std::vector<double> keys(kResampledRows + 50);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    std::vector<double> values(keys.size());
+    std::ranges::transform(keys, values.begin(), [](double key) { return 10.0 * key + 3; });
+    graph->setData(std::move(keys), std::move(values));
+}
+
+//! Removes the first \a count rows of rampGraph()'s line.
+void removeFront(QCPGraph* graph, int count)
+{
+    graph->removeDataBefore(ownedRows(graph).keyAt(count));
+}
+
+bool settles(const QCPGraph* graph)
+{
+    return QTest::qWaitFor([&] { return !graph->pipeline().isBusy() && !graph->hasPendingData(); }, 20'000);
+}
+
+//! A graph of rampGraph()'s line with its summary ready, on screen with room for as many rows again.
+QCPGraph* summarisedRamp(QCustomPlot* plot, int rows)
+{
+    auto* graph = rampGraph(plot, rows);
+    if (!settles(graph))
+        return nullptr;
+    show(plot, 2.0 * rows);
+    return graph;
+}
+} // namespace
+
+// What the summary on screen gets wrong about the rows the graph has now, or nothing.
+QString TestMultiGraph::staleness(const QCPGraph* graph)
+{
+    if (!graph->mL1Cache)
+        return "no summary";
+    const QCPGrowableMultiDataSource& rows = ownedRows(graph);
+    const QCPScale scale = qcp::algo::gapSpaceOf(graph->keyAxis()->scale());
+    return plain_summary::staleness(*graph->mL1Cache, presentRows(rows), qsizetype(rows.firstRowNumber()), scale);
+}
+
+// The highest value of the line the last frame recorded, NaN without a line.
+double TestMultiGraph::highestDrawn(const QCPGraph* graph)
+{
+    double highest = qQNaN();
+    for (const qcp::QCPDrawCommand& command : graph->mCore.recordedList().commands)
+        if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
+            for (const QPointF& point : *line->points)
+                highest = std::fmax(highest, point.y());
+    return highest;
+}
+
+double TestMultiGraph::highestInANewFrame(QCPGraph* graph)
+{
+    graph->parentPlot()->replot(QCustomPlot::rpImmediateRefresh);
+    return highestDrawn(graph);
+}
+
+void TestMultiGraph::aStreamStartsNoJob()
+{
+    constexpr int batch = 1000;
+    constexpr int batches = 200;
+    auto* mg = summarisedRamp(mPlot, 1'000'000);
+    QVERIFY(mg);
+    const auto generation = mg->pipeline().currentGeneration();
+    QSignalSpy committed(mg, &QCPGraph::dataCommitted);
+    QSignalSpy busy(mg, &QCPGraph::busyChanged);
+    QSignalSpy frames(mPlot, &QCustomPlot::afterReplot);
+
+    for (int i = 0; i < batches; ++i)
+        appendRamp(mg, batch);
+    QCOMPARE(committed.count(), batches);
+    QTRY_COMPARE(highestDrawn(mg), newestValue(mg));
+    QVERIFY2(frames.count() <= 2, qPrintable(QString::number(frames.count())));
+
+    for (int i = 0; i < batches; ++i)
+    {
+        removeFront(mg, batch);
+        appendRamp(mg, batch);
+        QVERIFY(!mg->pipeline().isBusy());
+        QCOMPARE(highestInANewFrame(mg), newestValue(mg));
+    }
+    QCOMPARE(committed.count(), 3 * batches);
+    QCOMPARE(busy.count(), 0);
+    QCOMPARE(mg->pipeline().currentGeneration(), generation);
+    QCOMPARE(staleness(mg), QString());
+}
+
+void TestMultiGraph::aStreamOutsideAPlotStartsNoJob()
+{
+    auto* mg = summarisedRamp(mPlot, kResampledRows);
+    QVERIFY(mg);
+    auto taken = mPlot->take(QCPHandle<QCPGraph>(mg));
+    QVERIFY(taken);
+    const auto generation = taken->pipeline().currentGeneration();
+    appendRamp(taken.get(), 1000);
+    removeFront(taken.get(), 500);
+    QVERIFY(!taken->pipeline().waitsForScheduler());
+
+    mPlot->add(std::move(taken));
+    QCOMPARE(mg->pipeline().currentGeneration(), generation);
+    QCOMPARE(staleness(mg), QString());
+    QCOMPARE(highestInANewFrame(mg), newestValue(mg));
+}
+
+// The selection says rows, and the front that left moved them all.
+void TestMultiGraph::aSelectedRangeIsDrawnAtItsRowsInAStream()
+{
+    constexpr int removed = 10'000;
+    const QCPDataRange selected(50'000, 80'000);
+    auto* mg = summarisedRamp(mPlot, kResampledRows);
+    QVERIFY(mg);
+    mg->setSelectable(QCP::stDataRange);
+    mg->setComponentSelectedPen(0, QPen(Qt::blue, 3));
+    appendRamp(mg, 1000);
+    removeFront(mg, removed);
+    mg->setComponentSelection(0, QCPDataSelection(selected));
+    show(mPlot, kResampledRows);
+    QVERIFY(mg->mL1Cache && mg->mL2Result);
+
+    std::vector<double> keys;
+    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+        if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command);
+            line && line->pen.color() == QColor(Qt::blue))
+            for (const QPointF& point : *line->points)
+                keys.push_back(point.x());
+    QVERIFY(!keys.empty());
+    const auto [lower, upper] = std::ranges::minmax(keys);
+    const double pixel = double(kResampledRows) / mPlot->axisRect()->width();
+    QVERIFY(qAbs(lower - (selected.begin() + removed)) <= pixel);
+    QVERIFY(qAbs(upper - (selected.end() + removed)) <= pixel);
+}
+
+void TestMultiGraph::anEmptyAppendIsNoEdit()
+{
+    auto* mg = summarisedRamp(mPlot, kResampledRows);
+    QVERIFY(mg);
+    const quint64 revision = mg->dependencyRevision();
+    QSignalSpy committed(mg, &QCPGraph::dataCommitted);
+    mg->addData(QVector<double>(), QVector<double>());
+    QCOMPARE(committed.count(), 0);
+    QCOMPARE(mg->dependencyRevision(), revision);
+    QVERIFY(!mg->pipeline().isBusy());
+}
+
+void TestMultiGraph::aGrowingGraphIsNeverBlank_data()
+{
+    QTest::addColumn<bool>("logKeys");
+    QTest::newRow("linear") << false;
+    QTest::newRow("log") << true;
+}
+
+void TestMultiGraph::aGrowingGraphIsNeverBlank()
+{
+    QFETCH(bool, logKeys);
+    constexpr int batch = 1000;
+    constexpr int rows = 150'000;
+    rampGraph(mPlot, 2); // a graph that can always draw: its layer never keeps an old picture
+    if (logKeys)
+        mPlot->xAxis->setScale(QCPScale::log());
+    mPlot->xAxis->setRange(1, 1.1 * rows);
+    mPlot->yAxis->setRange(0, 11.0 * rows);
+    auto* mg = mPlot->add<QCPGraph>().get();
+    mg->addData(1.0, 10.0);
+    while (mg->dataCount() < rows)
+    {
+        appendRamp(mg, batch);
+        QCOMPARE(highestInANewFrame(mg), newestValue(mg));
+    }
+    QVERIFY(!mg->pipeline().isBusy());
+    QCOMPARE(staleness(mg), QString());
+}
+
+void TestMultiGraph::editsWhileAJobRuns_data()
+{
+    QTest::addColumn<Edit>("edit");
+    QTest::addColumn<bool>("anotherWaits");
+    const Edit append = [](QCPGraph* graph) { appendRamp(graph, 77); };
+    const Edit removal = [](QCPGraph* graph) { removeFront(graph, 33); };
+    const Edit both = [=](QCPGraph* graph)
+    {
+        append(graph);
+        removal(graph);
+    };
+    for (const bool waits : { false, true })
+    {
+        const char* jobs = waits ? "one more waiting" : "one job";
+        QTest::addRow("appends, %s", jobs) << append << waits;
+        QTest::addRow("front removals, %s", jobs) << removal << waits;
+        QTest::addRow("both, %s", jobs) << both << waits;
+    }
+}
+
+void TestMultiGraph::editsWhileAJobRuns()
+{
+    QFETCH(Edit, edit);
+    QFETCH(bool, anotherWaits);
+    const auto editTenTimes = [&](QCPGraph* graph)
+    {
+        for (int i = 0; i < 10; ++i)
+            edit(graph);
+    };
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    auto* mg = rampGraph(mPlot, kResampledRows);
+    PipelineGate secondGate(mPlot);
+    editTenTimes(mg);
+    if (anotherWaits)
+    {
+        setNewRamp(mg);
+        editTenTimes(mg);
+    }
+    const auto generation = mg->pipeline().currentGeneration();
+    QSignalSpy landed(&mg->pipeline(), &QCPGraphPipeline::finished);
+
+    gate.open();
+    QTRY_COMPARE_WITH_TIMEOUT(landed.count(), 1, 10'000);
+    QCOMPARE(bool(mg->mL1Cache), !anotherWaits);
+    editTenTimes(mg); // the waiting job has started by now
+    secondGate.open();
+    QVERIFY(settles(mg));
+    QCOMPARE(mg->pipeline().currentGeneration(), generation);
+    QCOMPARE(staleness(mg), QString());
+}
+
+void TestMultiGraph::anotherKindOfEditWhileAJobRuns()
+{
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    auto* mg = rampGraph(mPlot, kResampledRows);
+    PipelineGate secondGate(mPlot);
+    for (int i = 0; i < 10; ++i)
+        appendRamp(mg, 77);
+    insertRow(mg);
+    QSignalSpy landed(&mg->pipeline(), &QCPGraphPipeline::finished);
+
+    gate.open();
+    QTRY_COMPARE_WITH_TIMEOUT(landed.count(), 1, 10'000);
+    QVERIFY2(!mg->mL1Cache, "a result from before the insert was used");
+    secondGate.open();
+    QVERIFY(settles(mg));
+    QCOMPARE(staleness(mg), QString());
+}
+
+void TestMultiGraph::aBigBlockGoesToAJob_data()
+{
+    QTest::addColumn<int>("rows");
+    QTest::newRow("a graph with a summary") << kResampledRows;
+    QTest::newRow("a graph below the threshold") << qcp::algo::kResampleThreshold / 2;
+}
+
+void TestMultiGraph::aBigBlockGoesToAJob()
+{
+    QFETCH(int, rows);
+    const OnePipelineThread oneThread;
+    rampGraph(mPlot, 2);
+    auto* mg = summarisedRamp(mPlot, rows);
+    QVERIFY(mg);
+    show(mPlot, 500'000);
+    const auto generation = mg->pipeline().currentGeneration();
+    const double lastBefore = newestValue(mg);
+
+    PipelineGate gate(mPlot);
+    appendRamp(mg, 300'000);
+    QVERIFY(mg->pipeline().isBusy());
+    QCOMPARE(highestInANewFrame(mg), lastBefore);
+    appendRamp(mg, 10);
+    removeFront(mg, 1000);
+    QCOMPARE(highestInANewFrame(mg), lastBefore);
+    QVERIFY(!mPlot->toPixmap(400, 300).isNull());
+    QCOMPARE(highestDrawn(mg), newestValue(mg)); // an export has every row
+    QCOMPARE(highestInANewFrame(mg), lastBefore);
+
+    gate.open();
+    QVERIFY(settles(mg));
+    QCOMPARE(mg->pipeline().currentGeneration(), generation + 1);
+    QCOMPARE(highestInANewFrame(mg), newestValue(mg));
+    QCOMPARE(staleness(mg), QString());
+}
+
+// All the rows the summary knew leave while the job for the others runs.
+void TestMultiGraph::aBigBlockAloneIsDrawn()
+{
+    const OnePipelineThread oneThread;
+    rampGraph(mPlot, 2);
+    auto* mg = summarisedRamp(mPlot, kResampledRows);
+    QVERIFY(mg);
+    show(mPlot, 500'000);
+    PipelineGate gate(mPlot);
+    appendRamp(mg, 300'000);
+    removeFront(mg, kResampledRows + 5);
+    QCOMPARE(highestInANewFrame(mg), newestValue(mg));
+    gate.open();
+    QVERIFY(settles(mg));
+    QCOMPARE(highestInANewFrame(mg), newestValue(mg));
+    QCOMPARE(staleness(mg), QString());
+}
+
+// A job that missed a big block needs one more job. The rows it lacks and the summary has stay.
+void TestMultiGraph::aJobBehindTheSummaryTakesNoRowAway()
+{
+    const OnePipelineThread oneThread;
+    auto* mg = summarisedRamp(mPlot, kResampledRows);
+    QVERIFY(mg);
+    PipelineGate gate(mPlot);
+    mg->setColorValues(std::vector<double>(kResampledRows, 1.0)); // a job, for the row numbers
+    QVERIFY(mg->pipeline().isBusy());
+    PipelineGate secondGate(mPlot);
+    appendRamp(mg, 100);
+    const double lastKnown = newestValue(mg);
+    appendRamp(mg, 300'000);
+    appendRamp(mg, 100);
+    const auto generation = mg->pipeline().currentGeneration();
+    QSignalSpy landed(&mg->pipeline(), &QCPGraphPipeline::finished);
+
+    gate.open();
+    QTRY_COMPARE_WITH_TIMEOUT(landed.count(), 1, 10'000);
+    QVERIFY(mg->pipeline().isBusy());
+    show(mPlot, 500'000);
+    QCOMPARE(highestDrawn(mg), lastKnown);
+    secondGate.open();
+    QVERIFY(settles(mg));
+    QCOMPARE(mg->pipeline().currentGeneration(), generation + 1);
+    QCOMPARE(staleness(mg), QString());
+}
+
+void TestMultiGraph::whatDropsTheCount_data()
+{
+    QTest::addColumn<Edit>("act");
+    QTest::newRow("setData") << Edit([](QCPGraph* graph)
+    {
+        setNewRamp(graph);
+    });
+    QTest::newRow("symlog") << Edit(
+        [](QCPGraph* graph) { graph->keyAxis()->setScale(QCPScale::symlog(10.0)); });
+    QTest::newRow("a user system and back") << Edit([](QCPGraph* graph)
+    {
+        auto* skew = dynamic_cast<SkewRect*>(graph->parentPlot()->plotLayout()->element(1, 0).get());
+        QVERIFY(skew);
+        const QCPHandle<QCPCoordinateSystem> cartesian = graph->system();
+        graph->setSystem(QCPHandle<QCPCoordinateSystem>(skew->skew()));
+        appendRamp(graph, 10);
+        removeFront(graph, 10);
+        graph->setSystem(cartesian);
+    });
+    QTest::newRow("swap off with a staged source") << Edit([](QCPGraph* graph)
+    {
+        graph->setDeferredDataSwap(true);
+        setNewRamp(graph);
+        QVERIFY(graph->hasPendingData());
+        appendRamp(graph, 10);
+        removeFront(graph, 10);
+        graph->setDeferredDataSwap(false);
+    });
+}
+
+void TestMultiGraph::whatDropsTheCount()
+{
+    QFETCH(Edit, act);
+    QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::make_unique<SkewRect>(mPlot)));
+    auto* mg = summarisedRamp(mPlot, kResampledRows);
+    QVERIFY(mg);
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    insertRow(mg);
+    PipelineGate secondGate(mPlot);
+    const auto stream = [mg]
+    {
+        appendRamp(mg, 100);
+        removeFront(mg, 60);
+    };
+    stream();
+    act(mg);
+    stream();
+    QSignalSpy landed(&mg->pipeline(), &QCPGraphPipeline::finished);
+
+    gate.open();
+    QTRY_COMPARE_WITH_TIMEOUT(landed.count(), 1, 10'000);
+    stream();
+    secondGate.open();
+    QVERIFY(settles(mg));
+    QCOMPARE(staleness(mg), QString());
+}
+
+void TestMultiGraph::slotsTooLargeAreMadeAgain_data()
+{
+    QTest::addColumn<int>("rows");
+    QTest::addColumn<int>("slotSize");
+    QTest::addColumn<bool>("madeAgain");
+    QTest::newRow("8 times larger") << 7'000'000 << 64 << true;
+    QTest::newRow("twice larger") << 3'000'000 << 16 << false;
+}
+
+void TestMultiGraph::slotsTooLargeAreMadeAgain()
+{
+    QFETCH(int, rows);
+    QFETCH(int, slotSize);
+    QFETCH(bool, madeAgain);
+    const OnePipelineThread oneThread;
+    auto* mg = summarisedRamp(mPlot, rows);
+    QVERIFY(mg);
+    QCOMPARE(mg->mL1Cache->slotSize, slotSize);
+    const auto generation = mg->pipeline().currentGeneration();
+
+    PipelineGate gate(mPlot);
+    removeFront(mg, rows - 200'000);
+    QCOMPARE(mg->pipeline().isBusy(), madeAgain);
+    const auto stream = [&]
+    {
+        for (int i = 0; i < 10; ++i)
+        {
+            appendRamp(mg, 1000);
+            removeFront(mg, 1000);
+            QCOMPARE(highestInANewFrame(mg), newestValue(mg));
+        }
+    };
+    stream();
+    QVERIFY(mg->mL1Cache);
+    QCOMPARE(mg->mL1Cache->slotSize, slotSize);
+    gate.open();
+    QVERIFY(settles(mg));
+    stream();
+    QCOMPARE(mg->mL1Cache->slotSize, madeAgain ? 8 : slotSize);
+    QCOMPARE(mg->pipeline().currentGeneration(), generation + (madeAgain ? 1 : 0));
+    QCOMPARE(staleness(mg), QString());
+}
+
+void TestMultiGraph::aFailedJobKeepsAnUpToDateSummary()
+{
+    auto* mg = summarisedRamp(mPlot, kResampledRows);
+    QVERIFY(mg);
+    mg->pipeline().setTransform(
+        TransformKind::ViewportIndependent,
+        [](const QCPMultiDataSource&, const ViewportParams&, std::any&)
+            -> std::shared_ptr<QCPMultiDataSource> { throw std::bad_alloc(); });
+    mg->pipeline().onDataChanged();
+    QVERIFY(settles(mg));
+    QCOMPARE(staleness(mg), QString());
+}
+
+void TestMultiGraph::oldBinsAreForOtherEditsOnly()
+{
+    const OnePipelineThread oneThread;
+    auto* mg = summarisedRamp(mPlot, kResampledRows);
+    QVERIFY(mg);
+    PipelineGate gate(mPlot);
+    appendRamp(mg, 100);
+    QVERIFY(mg->mL1Cache);
+    QCOMPARE(highestInANewFrame(mg), newestValue(mg));
+
+    const auto bins = mg->mL2Result;
+    mg->addData(0.5, 1e9);
+    QVERIFY(!mg->mL1Cache);
+    QCOMPARE(highestInANewFrame(mg), newestValue(mg));
+    QCOMPARE(mg->mL2Result, bins);
+
+    gate.open();
+    QVERIFY(settles(mg));
+    QCOMPARE(highestInANewFrame(mg), 1e9);
+}
+
+void TestMultiGraph::aBandFollowsAStream()
+{
+    auto* upper = rampGraph(mPlot, kResampledRows);
+    auto* lower = summarisedRamp(mPlot, kResampledRows);
+    QVERIFY(lower && settles(upper));
+    QVERIFY(mPlot->addLayer("band"));
+    const QCPHandle<QCPFillBetween> band = mPlot->axisRect()->fillBetween(
+        QCPHandle<QCPGraph>(upper), QCPHandle<QCPGraph>(lower), { .brush = QBrush(Qt::red) });
+    QVERIFY(band);
+    band->setLayer("band");
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    const auto bandEnd = [&]
+    {
+        for (const qcp::QCPDrawCommand& command : band->mCore.recordedList().commands)
+            if (const auto* fill = std::get_if<qcp::FillBetweenCmd>(&command))
+                return fill->upper->back().y();
+        return qQNaN();
+    };
+    for (int i = 0; i < 3; ++i)
+    {
+        appendRamp(upper, 5000);
+        appendRamp(lower, 5000);
+        QTRY_COMPARE(bandEnd(), newestValue(upper)); // no replot is asked for here
+    }
 }
 
 void TestMultiGraph::aLogKeyAxisIsDrawnFromTheSummary()
@@ -1887,12 +2396,12 @@ void TestMultiGraph::aRemovalOutsideAPlotDropsTheOldBins()
 
     auto taken = mPlot->take(QCPHandle<QCPGraph>(mg));
     QVERIFY(taken);
-    taken->addData(kResampledRows, 10.0 * kResampledRows);
+    insertRow(taken.get(), 100);
     QVERIFY(taken->pipeline().waitsForScheduler());
     taken->removeDataAfter(10);
     mPlot->add(std::move(taken));
     QCOMPARE(mg->dataCount(), 11);
-    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000); // the job kept from the append
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000); // the job kept from the insert
 
     show(mPlot, kResampledRows);
     QVERIFY(!drawnInRed(mPlot, kResampledRows / 2, 5.0 * kResampledRows));

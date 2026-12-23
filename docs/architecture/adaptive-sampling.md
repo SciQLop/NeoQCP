@@ -92,7 +92,7 @@ The per-pixel pass is linear in the number of points it reads. To keep that smal
 
 ```mermaid
 flowchart LR
-    A["Raw source<br/>(N points)"] -->|"worker thread,<br/>once per data set"| B["Level 1, the summary<br/>min/max per slot of<br/>8, 16, 32... rows"]
+    A["Raw source<br/>(N points)"] -->|"worker thread;<br/>GUI thread for<br/>streamed rows"| B["Level 1, the summary<br/>min/max per slot of<br/>8, 16, 32... rows"]
     B -->|"GUI thread,<br/>per view"| C["Level 2<br/>4 bins per pixel column"]
     A -.->|"rows of slots<br/>wider than a pixel"| C
     A -.->|"few rows in view"| D["linesInData()"]
@@ -100,7 +100,7 @@ flowchart LR
     D --> E["(key, value) polyline"]
 ```
 
-1. **Level 1** is a summary of the rows (`RowSummary`). It cuts them into slots of equal numbers of consecutive rows, and keeps the first and last key, the minimum and maximum of each column, and the widest gap of each slot. It runs on the plot's [async pipeline](async-pipeline.md), and from 1 000 000 rows the work is split across a shared pool of `binWorker` threads. It is rebuilt only when the data changes. Until the first level 1 arrives, a large graph draws nothing and the layer keeps its previous content.
+1. **Level 1** is a summary of the rows (`RowSummary`). It cuts them into slots of equal numbers of consecutive rows, and keeps the first and last key, the minimum and maximum of each column, and the widest gap of each slot. It runs on the plot's [async pipeline](async-pipeline.md), and from 1 000 000 rows the work is split across a shared pool of `binWorker` threads. Rows appended, or removed at the front, update it in place on the GUI thread; any other change of the data builds a new one. Until the first level 1 of new data arrives, a large graph draws nothing and the layer keeps its previous content.
 2. **Level 2** is built in `draw()` when it was made for another view: another range, another scale or another size of the plot. So an export gets bins of its own size, and the next frame gets those of the screen back. It covers the visible range with 4 bins per pixel along the key axis. If the raw rows in the line cache range (one view width on each side of the visible range) are at most 4 per pixel column, there is no level 2: the raw rows are drawn. Otherwise each slot in view gives its rows to the bins:
    - A slot narrower than a pixel goes whole to one bin, the one that holds its middle.
    - A wider slot is read row by row, from the raw data.

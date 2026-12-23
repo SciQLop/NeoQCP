@@ -668,6 +668,32 @@ void TestDataFeed::aWorkerSetsAndAppends()
     QCOMPARE(commits, std::vector<QThread*>(3, QThread::currentThread()));
 }
 
+void TestDataFeed::aStreamOfABigGraphStartsNoJob()
+{
+    constexpr int rows = 120'000;
+    constexpr int batches = 50;
+    QCustomPlot plot;
+    std::vector<double> keys(rows);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    QCPGraph* graph = plot.addGraph().get();
+    graph->setData(keys, keys);
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->busy(), 5000);
+    const auto generation = graph->pipeline().currentGeneration();
+    QSignalSpy committed(graph, &QCPGraph::dataCommitted);
+    QVERIFY(onAWorker(
+        [feed = graph->feed()]
+        {
+            for (int key = rows; key < rows + batches; ++key)
+            {
+                feed.addData(key, key);
+                feed.removeDataBefore(key - rows + 1);
+            }
+        }));
+    QTRY_COMPARE(committed.count(), 2 * batches);
+    QCOMPARE(graph->dataCount(), qsizetype(rows));
+    QCOMPARE(graph->pipeline().currentGeneration(), generation);
+}
+
 void TestDataFeed::everyGraphFeedMethodReachesTheGraph_data()
 {
     QTest::addColumn<int>("index");
