@@ -130,23 +130,17 @@ struct RowSummary
         }
     }
 
+    //! Room for \a count slots in every array: adding slots within it moves none of them.
+    void reserveSlots(qsizetype count)
+    {
+        forEachSlotArray([count](auto& entries)
+                         { entries.reserve(static_cast<std::size_t>(count)); });
+    }
+
     void eraseFrontSlots(qsizetype count)
     {
-        const auto erase = [count](auto& entries)
-        {
-            if (!entries.empty())
-                entries.erase(entries.begin(), entries.begin() + count);
-        };
-        erase(firstKeys);
-        erase(lastKeys);
-        erase(gapRatios);
-        for (Column& column : columns)
-        {
-            erase(column.minima);
-            erase(column.maxima);
-            erase(column.minRows);
-            erase(column.maxRows);
-        }
+        forEachSlotArray([count](auto& entries)
+                         { entries.erase(entries.begin(), entries.begin() + count); });
     }
 
     void moveSlot(std::size_t from, std::size_t to)
@@ -171,6 +165,25 @@ struct RowSummary
             Extremes extremes = column.at(to);
             extremes.add(column.at(from));
             column.set(to, extremes);
+        }
+    }
+
+private:
+    //! Every array with one entry per slot.
+    template <typename F>
+    void forEachSlotArray(const F& f)
+    {
+        f(firstKeys);
+        f(lastKeys);
+        f(gapRatios);
+        for (Column& column : columns)
+        {
+            f(column.minima);
+            f(column.maxima);
+            if (!hasRowNumbers)
+                continue;
+            f(column.minRows);
+            f(column.maxRows);
         }
     }
 };
@@ -342,7 +355,12 @@ inline RowSummary unfilledSummary(const QCPMultiDataSource& source, const QCPSca
     summary.gapSpace = gapSpaceOf(keyScale);
     summary.hasRowNumbers = withRowNumbers;
     summary.columns.resize(static_cast<std::size_t>(source.columnCount()));
-    summary.resizeSlots(slotCountFor(summary.firstRow, summary.rowCount, summary.slotSize));
+    const qsizetype slotCount
+        = slotCountFor(summary.firstRow, summary.rowCount, summary.slotSize);
+    // Appends add slots on the GUI thread. The room for them is allocated here, where a job builds
+    // the summary, and costs next to nothing until it is written.
+    summary.reserveSlots(std::min(2 * slotCount, kMostSlots));
+    summary.resizeSlots(slotCount);
     return summary;
 }
 
@@ -433,11 +451,14 @@ inline qsizetype rowsIn(const RowSummary& shape, IndexRange span)
 //! Brings \a summary up to date with \a edited, the source as it is now. Since the summary was made,
 //! \a added rows came at the end and then \a removedFront rows left the front, which may include
 //! rows the summary never saw. The slots never get smaller. A summary that was never filled is built
-//! in full: all the rows are then \a added, and none is removed.
+//! in full: all the rows are then \a added, and none is removed. A summary that has rows keeps its
+//! columns: \a edited must have as many.
 inline void updateSummary(RowSummary& summary, const QCPMultiDataSource& edited,
                           qsizetype removedFront, qsizetype added)
 {
     Q_ASSERT(edited.size() == summary.rowCount + added - removedFront);
+    Q_ASSERT(summary.rowCount == 0
+             || static_cast<int>(summary.columns.size()) == edited.columnCount());
     const detail::SummaryUpdate update
         = detail::planUpdate(summary, edited, removedFront, added);
     summary.columns.resize(static_cast<std::size_t>(edited.columnCount()));

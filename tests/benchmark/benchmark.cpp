@@ -2556,24 +2556,25 @@ void Benchmark::QCPGraph_UpdateSummary10M()
     }
     QCPGrowableMultiDataSource source(std::move(keys),
                                       std::vector<std::vector<double>> { std::move(values) }, true);
-    qcp::algo::RowSummary summary = qcp::algo::unfilledSummary(source, QCPScale(), false);
-    qcp::algo::summarizeSlots(summary, source, { 0, summary.slotCount() });
     double next = rows;
     const QVector<double> batchValues(batch, 0.5);
     QVector<double> batchKeys(batch);
-    const auto step = [&]
+    const auto editSource = [&]
     {
         std::iota(batchKeys.begin(), batchKeys.end(), next);
         next += batch;
         const bool appended = source.append(batchKeys, { batchValues }, true);
         const bool removed = source.removeBefore(next - rows);
-        qcp::algo::updateSummary(summary, source, batch, batch);
         return appended && removed;
     };
-    QVERIFY(step()); // the first one moves the rows and the slots to arrays with room
+    // The source has no room yet: its first append copies all the rows.
+    QVERIFY(editSource());
+    qcp::algo::RowSummary summary = qcp::algo::unfilledSummary(source, QCPScale(), false);
+    qcp::algo::summarizeSlots(summary, source, { 0, summary.slotCount() });
     QBENCHMARK
     {
-        QVERIFY(step());
+        QVERIFY(editSource());
+        qcp::algo::updateSummary(summary, source, batch, batch);
     }
     QCOMPARE(summary.rowCount, qsizetype(rows));
 }

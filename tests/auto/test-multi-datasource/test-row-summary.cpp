@@ -4,6 +4,7 @@
 #include "datasource/row-major-multi-datasource.h"
 #include "datasource/row-summary.h"
 #include "datasource/soa-multi-datasource.h"
+#include "plottables/plottable-l1-cache.h"
 #include <algorithm>
 #include <any>
 #include <atomic>
@@ -288,6 +289,8 @@ void breakKeys(Rows& rows)
     nan(n / 2 / 128 * 128, 1); // the first row of a slot
     nan(n / 3 / 128 * 128 - 1, 1); // the last row of one
     nan(n / 4 / 128 * 128, 256); // slots of NaN keys only
+    nan(n / 7 / 128 * 128 + 8, 8); // one such slot, the second of a pair that merges
+    nan(n / 7 / 128 * 128 + 32, 8); // and one, the first of its pair
     rows.keys[std::size_t(n / 5)] = -kInf;
     rows.keys[std::size_t(n / 6)] = kInf;
     nan(n - 2, 2);
@@ -344,6 +347,31 @@ QString edit(Window& shown, RowSummary& summary, qsizetype removedFront, qsizety
     qcp::algo::updateSummary(summary, SoA(now.keys, now.columns), removedFront, added);
     return staleness(summary, now, shown.begin, summary.gapSpace);
 }
+
+// The summary as the graph gets it from a job: moved out of the pipeline's cache, never copied.
+std::shared_ptr<RowSummary> summaryOfAJob(const QCPMultiDataSource& source, bool withRowNumbers)
+{
+    std::any cache;
+    qcp::algo::buildL1Cache(source, ViewportParams(), cache, withRowNumbers);
+    return qcp::takeSummary(cache);
+}
+
+std::vector<const void*> arraysOf(const RowSummary& summary)
+{
+    std::vector<const void*> arrays { summary.firstKeys.data(), summary.lastKeys.data(),
+                                      summary.gapRatios.data() };
+    for (const RowSummary::Column& column : summary.columns)
+        arrays.insert(arrays.end(), { column.minima.data(), column.maxima.data(),
+                                      column.minRows.data(), column.maxRows.data() });
+    return arrays;
+}
+
+struct Edit
+{
+    qsizetype removedFront, added;
+    qsizetype slotsAfter;
+};
+using Edits = std::vector<Edit>;
 
 RowSummary emptySummary(bool withRowNumbers, const QCPScale& gapSpace = QCPScale())
 {
@@ -1188,12 +1216,14 @@ void TestRowSummary::mergesWhenThereAreTooManySlots_data()
     QTest::addColumn<qsizetype>("added");
     QTest::addColumn<qsizetype>("slotSize");
     QTest::addColumn<qsizetype>("slotsAfter");
+    QTest::addColumn<Change>("change");
     const auto row = [](const char* name, qsizetype removed, qsizetype added, qsizetype slotSize,
-                        qsizetype slotsAfter)
-    { QTest::newRow(name) << removed << added << slotSize << slotsAfter; };
+                        qsizetype slotsAfter, const Change& change = roughen)
+    { QTest::newRow(name) << removed << added << slotSize << slotsAfter << change; };
     row("one more row", 0, 1, 16, 100'001);
     row("rows removed too", 3, 20, 16, 100'002);
     row("four in one", 0, 1'600'001, 32, 100'001);
+    row("non-finite keys", 0, 1, 16, 100'001, breakKeys);
 }
 
 void TestRowSummary::mergesWhenThereAreTooManySlots()
@@ -1202,9 +1232,10 @@ void TestRowSummary::mergesWhenThereAreTooManySlots()
     QFETCH(qsizetype, added);
     QFETCH(qsizetype, slotSize);
     QFETCH(qsizetype, slotsAfter);
+    QFETCH(Change, change);
     constexpr qsizetype full = 1'600'000;
     Rows pool = evenRows(full + added, 2);
-    roughen(pool);
+    change(pool);
     Window shown { pool };
     RowSummary summary = emptySummary(true);
     VERIFY_NOTHING_DIFFERS(edit(shown, summary, 0, full));
@@ -1347,9 +1378,49 @@ void TestRowSummary::rowNumbersStayWhenRowsLeave()
     qcp::algo::updateSummary(summary, source, source.lastEdit().removedFront,
                              source.lastEdit().added);
     VERIFY_NOTHING_DIFFERS(staleness(summary, window(data, 100, 1'000), 100));
-    // Slot 0 holds the numbers 96 to 103: only that one is computed again.
+    // Slot 0 holds the numbers 96 to 103. The others keep the row numbers they had.
     QVERIFY(std::ranges::equal(std::span(summary.columns[0].maxRows).subspan(1),
                                std::span(rowsOfMaxima).subspan(13)));
+}
+
+void TestRowSummary::anUpdateMovesNoArray_data()
+{
+    QTest::addColumn<qsizetype>("rows");
+    QTest::addColumn<int>("columns");
+    QTest::addColumn<bool>("withRowNumbers");
+    QTest::addColumn<Edits>("edits");
+    const Edits stream { { 0, 8'000, 13'500 }, { 4'000, 0, 13'000 }, { 4'000, 8'000, 13'500 } };
+    QTest::newRow("one column") << qsizetype(100'000) << 1 << false << stream;
+    QTest::newRow("three columns, row numbers") << qsizetype(100'000) << 3 << true << stream;
+    // 199 990 slots: ten more fill the summary, one more merges them.
+    QTest::newRow("close to the most slots")
+        << qsizetype(8 * 199'990) << 3 << true
+        << Edits { { 0, 80, 200'000 }, { 0, 8, 100'001 }, { 8'000, 8'000, 100'001 },
+                   { 0, 800'000, 150'001 } };
+}
+
+void TestRowSummary::anUpdateMovesNoArray()
+{
+    QFETCH(qsizetype, rows);
+    QFETCH(int, columns);
+    QFETCH(bool, withRowNumbers);
+    QFETCH(Edits, edits);
+    qsizetype total = rows;
+    for (const Edit& step : edits)
+        total += step.added;
+    const Rows pool = evenRows(total, columns);
+    Window shown { pool, 0, rows };
+    const Rows first = shown.rows();
+    const auto summary = summaryOfAJob(SoA(first.keys, first.columns), withRowNumbers);
+    QVERIFY(summary);
+    const std::vector<const void*> arrays = arraysOf(*summary);
+    for (const Edit& step : edits)
+    {
+        VERIFY_NOTHING_DIFFERS(edit(shown, *summary, step.removedFront, step.added));
+        QCOMPARE(summary->slotCount(), step.slotsAfter);
+        QVERIFY2(arraysOf(*summary) == arrays,
+                 qPrintable(QString("moved by -%1 +%2").arg(step.removedFront).arg(step.added)));
+    }
 }
 
 void TestRowSummary::valuesToReadIsWhatAnUpdateReads_data()

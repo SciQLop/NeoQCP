@@ -29,6 +29,8 @@ private slots:
     void oneRowAtATime();
     void aNaNSlotThatGetsAValue();
     void rowNumbersStayWhenRowsLeave();
+    void anUpdateMovesNoArray_data();
+    void anUpdateMovesNoArray();
     void valuesToReadIsWhatAnUpdateReads_data();
     void valuesToReadIsWhatAnUpdateReads();
 
