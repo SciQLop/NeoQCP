@@ -977,9 +977,11 @@ void QCPGraph::dataChanged()
     // The colour size rule may drop the scale and signal: deliver once this graph is done.
     const QCPEmissionScope scope;
     const bool rawRowsWereShown = drawsRawRows();
+    // Once per frame: each of many inserts in a turn would read all the rows again.
+    const bool mayReadTheRows = mOwnedSource && (!mNeedsResampling || mBinnedView);
     shownRowsChanged();
     mHasNoSummary = mNeedsResampling && rawRowsWereShown;
-    if (mHasNoSummary && mOwnedSource)
+    if (mHasNoSummary && mayReadTheRows)
     {
         summariseTheRawRows();
         return;

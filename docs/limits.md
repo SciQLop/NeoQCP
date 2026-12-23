@@ -49,7 +49,7 @@ See {doc}`graphs`.
   It also loses its colours by value until then.
   A graph that was drawn from its raw rows (a small one, or a big one zoomed in to a few thousand rows) has no old line.
   Up to 250 000 values, its new line is there at once.
-  With more, the raw rows are drawn until the summary is ready, and a frame of many millions of them is slow.
+  With more, or after several such edits in one turn of the event loop, the raw rows are drawn until the summary is ready, and a frame of many millions of them is slow.
 
 ## Other plottables
 

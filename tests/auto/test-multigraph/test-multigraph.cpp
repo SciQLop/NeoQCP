@@ -2260,9 +2260,17 @@ void TestMultiGraph::anInsertKeepsTheRawRowsOnScreen_data()
         << Edit([](QCPGraph* graph) { insertRows(graph, 20'000, true); }) << 0;
     QTest::newRow("two columns") << small / 2 << 2 << 45'000.0 << false << inserts(20'000) << 0;
     QTest::newRow("two inserts in a turn") << small << 1 << 90'000.0 << false
-        << Edit([](QCPGraph* graph) { insertRows(graph, 20'000); insertRow(graph); }) << 0;
+        << Edit([](QCPGraph* graph) { insertRows(graph, 20'000); insertRow(graph); }) << 1;
+    // Read at once, each of them would take as long as all the rows.
+    QTest::newRow("many inserts in a turn") << small << 1 << 90'000.0 << false
+        << Edit([](QCPGraph* graph)
+                {
+                    insertRows(graph, 20'000);
+                    for (int i = 0; i < 50; ++i)
+                        insertRow(graph, i);
+                }) << 50;
     QTest::newRow("a removal in the same turn") << small << 1 << 90'000.0 << false
-        << Edit([](QCPGraph* graph) { insertRows(graph, 20'000); graph->removeData(10, 20); }) << 0;
+        << Edit([](QCPGraph* graph) { insertRows(graph, 20'000); graph->removeData(10, 20); }) << 1;
     QTest::newRow("zoomed in") << 300'000 << 1 << 500.0 << false
         << Edit([](QCPGraph* graph) { graph->addData(200'000.5, 2'000'005.0); }) << 1;
     QTest::newRow("staged, past the threshold") << small << 1 << 90'000.0 << true << inserts(20'000) << 1;
