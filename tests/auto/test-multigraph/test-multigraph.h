@@ -79,6 +79,7 @@ private slots:
     void failingJobsDoNotHoldUpTheSwap();
     void aGraphDrawnRawStaysUntilItsJobLands_data();
     void aGraphDrawnRawStaysUntilItsJobLands();
+    void aRawGraphThatEmptiesWaitsAgain();
     void aJobBehindTheSummaryTakesNoRowAway();
     void whatDropsTheCount_data();
     void whatDropsTheCount();

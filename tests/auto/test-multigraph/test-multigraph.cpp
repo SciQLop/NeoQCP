@@ -2208,6 +2208,26 @@ void TestMultiGraph::aGraphDrawnRawStaysUntilItsJobLands()
     disconnect(mPlot, nullptr, mg, nullptr);
 }
 
+void TestMultiGraph::aRawGraphThatEmptiesWaitsAgain()
+{
+    const OnePipelineThread oneThread;
+    auto* mg = mPlot->add<QCPGraph>().get();
+    mg->setData(std::vector<double>(kResampledRows, 0.0), std::vector<double>(kResampledRows, 0.0));
+    QVERIFY(settles(mg));
+    QVERIFY(!mg->drawsBins());
+    mg->removeDataBefore(1);
+    QCOMPARE(mg->dataCount(), 0);
+
+    PipelineGate gate(mPlot);
+    appendRamp(mg, 300'000);
+    QVERIFY(mg->pipeline().isBusy());
+    QVERIFY2(mg->drawsBins(), "the raw rows are drawn");
+    gate.open();
+    QVERIFY(settles(mg));
+    show(mPlot, 300'000);
+    QCOMPARE(highestDrawn(mg), newestValue(mg));
+}
+
 // A job that missed a big block needs one more job. The rows it lacks and the summary has stay.
 void TestMultiGraph::aJobBehindTheSummaryTakesNoRowAway()
 {

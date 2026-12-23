@@ -977,6 +977,7 @@ void QCPGraph::dataChanged()
     // The colour size rule may drop the scale and signal: deliver once this graph is done.
     const QCPEmissionScope scope;
     shownRowsChanged();
+    mHasNoSummary = mHasNoSummary && mNeedsResampling;
     waitForSummary();
     // The old bins stay on screen until a job replaces them. With no job to come, the raw rows are
     // what is drawn. The rows the old bins came from may have moved: they give no colour any more.
