@@ -742,6 +742,7 @@ void QCPGraph::applySourceNow(std::shared_ptr<QCPMultiDataSource> source)
     mPendingColorValues.reset();
     mPendingReady = false;
     mDataSource = std::move(source);
+    mRawRowsOnScreen = false; // they were those of the old source
     if (mDataSource)
         mDataSource->setGapThreshold(mGapThreshold);
     applyColorSizeRule(mDataSource ? mDataSource->size() : 0);
@@ -834,6 +835,7 @@ bool QCPGraph::commitPendingData()
     const QPointer<QCPGraph> alive(this);
     mDataSource = std::move(mPendingSource);
     mDataSource->setGapThreshold(mGapThreshold);
+    mRawRowsOnScreen = false; // they were those of the old source
     const bool jobHasEnded = mPendingL1.has_value();
     setSummary(std::exchange(mPendingL1, std::nullopt).value_or(nullptr));
     mHasNoSummary = jobHasEnded && !mL1Cache;
@@ -919,11 +921,14 @@ std::shared_ptr<const QCPMultiDataSource> QCPGraph::drawnSource(bool exporting) 
 // does not exist yet.
 QCPGraph::DrawnRows QCPGraph::drawnRows(bool exporting) const
 {
+    if (exporting && drawsBins() && !summaryIsComplete())
+        return exportedRows();
+    if (drawsBins())
+        fitBinsToTheView();
+    if (!exporting)
+        mRawRowsOnScreen = !drawsBins() || (mL1Cache && !mL2Result);
     if (!drawsBins())
         return { mDataSource };
-    if (exporting && !summaryIsComplete())
-        return exportedRows();
-    fitBinsToTheView();
     if (mL2Result)
         return { mL2Result, mL2HasOrigin, mL2HasRowsInView };
     return { mL1Cache ? mDataSource : nullptr };
@@ -1084,10 +1089,15 @@ bool QCPGraph::rowsCameSinceTheLandingJob() const
     return mOwnedSource && mPipeline.rowsRead() != qcp::detail::rowsHeldBy(mOwnedSource.get());
 }
 
-// A summary without bins: the view holds few rows, or there was no frame since the last edit.
+// A summary without bins says that the raw rows are drawn if the last frame did so: the view holds
+// few of them. Before the first frame it says so of a small graph only, whose raw frame is quick.
 bool QCPGraph::drawsRawRows() const
 {
-    return !drawsBins() || (mL1Cache && !mL2Result);
+    if (!drawsBins())
+        return true;
+    const bool isSmall = static_cast<int64_t>(mDataSource->size()) * mDataSource->columnCount()
+        <= qcp::kMostValuesToRead;
+    return mL1Cache && !mL2Result && (mRawRowsOnScreen || isSmall);
 }
 
 // What is drawn until the job lands is decided here: the raw rows when they are on screen, else the

@@ -601,6 +601,7 @@ private:
     [[nodiscard]] bool jobIsOnItsWay(uint64_t acceptedGeneration) const;
     //! Whether the summary has every displayed row, with its number when the colours need it.
     [[nodiscard]] bool summaryIsComplete() const;
+    mutable bool mRawRowsOnScreen = false; //!< what the last frame drew
     [[nodiscard]] bool drawsRawRows() const;
     void summariseTheRawRows();
     void waitForSummary();

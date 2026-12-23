@@ -2273,6 +2273,10 @@ void TestMultiGraph::anInsertKeepsTheRawRowsOnScreen_data()
         << Edit([](QCPGraph* graph) { insertRows(graph, 20'000); graph->removeData(10, 20); }) << 1;
     QTest::newRow("zoomed in") << 300'000 << 1 << 500.0 << false
         << Edit([](QCPGraph* graph) { graph->addData(200'000.5, 2'000'005.0); }) << 1;
+    QTest::newRow("zoomed in, an append in the same turn") << 300'000 << 1 << 500.0 << false
+        << Edit([](QCPGraph* graph) { appendRamp(graph, 10); insertRow(graph, 200'000); }) << 1;
+    QTest::newRow("a big append in the same turn") << small << 1 << 90'000.0 << false
+        << Edit([](QCPGraph* graph) { appendRamp(graph, 300'000); insertRow(graph); }) << 2;
     QTest::newRow("staged, past the threshold") << small << 1 << 90'000.0 << true << inserts(20'000) << 1;
     QTest::newRow("staged, a removal") << 130'000 << 1 << 130'000.0 << true
         << Edit([](QCPGraph* graph) { graph->removeData(10, 20); }) << 1;
@@ -2293,8 +2297,8 @@ void TestMultiGraph::anInsertKeepsTheRawRowsOnScreen()
     QVERIFY(settles(mg));
     show(mPlot, shownTo);
     QVERIFY(!mg->mL2Result || staged);
-    const double highest = highestDrawn(mg);
-    QVERIFY(highest >= 10.0 * (shownTo - 1));
+    const double visible = 10.0 * (shownTo - 1);
+    QVERIFY(highestDrawn(mg) >= visible);
     if (staged)
     {
         mPlot->setDataSwapDebounceMs(1);
@@ -2308,11 +2312,12 @@ void TestMultiGraph::anInsertKeepsTheRawRowsOnScreen()
     }
     const auto generation = mg->pipeline().currentGeneration();
     std::vector<double> drawn;
-    connect(mPlot, &QCustomPlot::afterReplot, mg, [&] { drawn.push_back(highestDrawn(mg)); });
+    connect(mPlot, &QCustomPlot::afterReplot, mg, [&] { drawn.push_back(std::min(highestDrawn(mg), visible)); });
 
     PipelineGate gate(mPlot);
     edit(mg);
     QCOMPARE(mg->pipeline().isBusy(), jobs > 0);
+    QVERIFY(mg->mNeedsResampling || !mg->mHasNoSummary);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QTest::qWait(20);
     gate.open();
@@ -2321,9 +2326,35 @@ void TestMultiGraph::anInsertKeepsTheRawRowsOnScreen()
 
     QCOMPARE(mg->pipeline().currentGeneration(), generation + jobs);
     QVERIFY(drawn.size() >= 2);
-    QCOMPARE(drawn, std::vector<double>(drawn.size(), highest));
-    QCOMPARE(staleness(mg), QString());
+    QCOMPARE(drawn, std::vector<double>(drawn.size(), visible));
+    if (mg->mNeedsResampling)
+        QCOMPARE(staleness(mg), QString());
     disconnect(mPlot, nullptr, mg, nullptr);
+}
+
+void TestMultiGraph::anInsertBeforeTheFirstFrameDrawsNoRawRows()
+{
+    const OnePipelineThread oneThread;
+    rampGraph(mPlot, 2);
+    auto* mg = summarisedRamp(mPlot, kResampledRows);
+    QVERIFY(mg);
+    mPlot->setDataSwapDebounceMs(100'000);
+    mg->setDeferredDataSwap(true);
+    std::vector<double> keys(300'000);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    mg->setData(keys, keys);
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    QVERIFY(mg->commitPendingData());
+
+    PipelineGate gate(mPlot);
+    insertRow(mg);
+    QVERIFY(mg->pipeline().isBusy());
+    QVERIFY2(mg->drawsBins(), "the raw rows are drawn");
+    gate.open();
+    QVERIFY(settles(mg));
+    show(mPlot, 300'000);
+    QCOMPARE(highestDrawn(mg), newestValue(mg));
+    QCOMPARE(staleness(mg), QString());
 }
 
 // A job that missed a big block needs one more job. The rows it lacks and the summary has stay.

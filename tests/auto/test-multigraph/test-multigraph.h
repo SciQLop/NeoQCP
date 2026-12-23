@@ -82,6 +82,7 @@ private slots:
     void aRawGraphThatEmptiesWaitsAgain();
     void anInsertKeepsTheRawRowsOnScreen_data();
     void anInsertKeepsTheRawRowsOnScreen();
+    void anInsertBeforeTheFirstFrameDrawsNoRawRows();
     void aJobBehindTheSummaryTakesNoRowAway();
     void whatDropsTheCount_data();
     void whatDropsTheCount();

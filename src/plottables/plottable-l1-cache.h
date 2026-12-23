@@ -27,17 +27,19 @@ struct StreamedSummary
     bool wantsJob = false; //!< a new one would have more rows, smaller slots or the row numbers
 };
 
+//! More values than this are not read on the GUI thread: a job reads them.
+constexpr qsizetype kMostValuesToRead = 250'000; // about 10 ms
+
 //! Reads the rows \a source got since \a summary was made or updated, and takes out the ones that
 //! left. A block with too many values to read on the GUI thread is left out, with the rows after it.
 //! Only appends and removals at the front may have edited the source since.
 inline void catchUp(algo::RowSummary& summary, const QCPGrowableMultiDataSource& source)
 {
-    constexpr qsizetype mostValues = 250'000; // about 10 ms
     const auto removed = static_cast<qsizetype>(source.firstRowNumber() - summary.firstRow);
     const qsizetype missed = source.size() - summary.rowCount + removed;
     const qsizetype missedBefore = std::max<qsizetype>(missed - source.lastEdit().added, 0);
     const auto canRead = [&](qsizetype added)
-    { return algo::valuesToRead(summary, source, removed, added) <= mostValues; };
+    { return algo::valuesToRead(summary, source, removed, added) <= kMostValuesToRead; };
     algo::updateSummary(summary, source, removed,
                         canRead(missed) ? missed : canRead(missedBefore) ? missedBefore : 0);
 }
