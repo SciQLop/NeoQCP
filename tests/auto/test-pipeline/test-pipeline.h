@@ -45,6 +45,8 @@ private slots:
     void pipelineCacheClearedOnDataChange();
     void pipelineInterimResult();
     void pipelineDestructionWhileRunning();
+    void whatAJobReadIsFreedOnItsWorker();
+    void noSnapshotIsLeftWhenAJobLands();
 
     // QCPGraph pipeline integration
     void multiGraphPipelinePassthrough();

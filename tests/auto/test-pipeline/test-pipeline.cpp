@@ -791,6 +791,75 @@ void TestPipeline::pipelineDestructionWhileRunning()
     QThread::msleep(100);
 }
 
+namespace {
+//! Tells the thread it is destroyed on.
+class WatchedSource final : public SyntheticLargeMultiSource
+{
+public:
+    explicit WatchedSource(std::shared_ptr<std::atomic<QThread*>> destroyedOn)
+            : SyntheticLargeMultiSource(10, 1), mDestroyedOn(std::move(destroyedOn))
+    {
+    }
+    ~WatchedSource() override { *mDestroyedOn = QThread::currentThread(); }
+
+private:
+    std::shared_ptr<std::atomic<QThread*>> mDestroyedOn;
+};
+} // namespace
+
+// Freeing the rows of a big source takes milliseconds: not on the GUI thread.
+void TestPipeline::whatAJobReadIsFreedOnItsWorker()
+{
+    QCPPipelineScheduler scheduler;
+    QCPGraphPipeline pipeline(&scheduler);
+    const auto started = std::make_shared<QSemaphore>();
+    const auto gate = std::make_shared<QSemaphore>();
+    pipeline.setTransform(TransformKind::ViewportIndependent,
+                          [started, gate](const QCPMultiDataSource&, const ViewportParams&,
+                                          std::any&) -> std::shared_ptr<QCPMultiDataSource>
+                          {
+                              started->release();
+                              gate->acquire();
+                              return nullptr;
+                          });
+    const auto destroyedOn = std::make_shared<std::atomic<QThread*>>(nullptr);
+    std::vector<QThread*> seen;
+    connect(&pipeline, &QCPGraphPipeline::finished, this,
+            [&] { seen.push_back(destroyedOn->load()); });
+
+    pipeline.setSource(std::make_shared<WatchedSource>(destroyedOn));
+    started->acquire();
+    pipeline.setSource(std::make_shared<SyntheticLargeMultiSource>(10, 1)); // the job is the last owner
+    gate->release(2);
+    QTRY_COMPARE_WITH_TIMEOUT(seen.size(), std::size_t(2), 10'000);
+    QVERIFY2(seen.front(), "the source outlives its job");
+    QVERIFY(seen.front() != QThread::currentThread());
+}
+
+// An edit in the middle copies all the rows as long as a snapshot sees them.
+void TestPipeline::noSnapshotIsLeftWhenAJobLands()
+{
+    constexpr int rows = 1000;
+    std::vector<double> keys(rows);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    const auto source = std::make_shared<QCPGrowableMultiDataSource>(keys, oneColumn(keys), true);
+    QCPPipelineScheduler scheduler;
+    QCPGraphPipeline pipeline(&scheduler);
+    pipeline.setTransform(TransformKind::ViewportIndependent,
+                          [](const QCPMultiDataSource&, const ViewportParams&, std::any&)
+                              -> std::shared_ptr<QCPMultiDataSource> { return nullptr; });
+    std::vector<bool> editedInPlace;
+    connect(&pipeline, &QCPGraphPipeline::finished, this,
+            [&]
+            {
+                const double* before = source->rawKeyData();
+                const bool removed = source->removeBetween(500, 510);
+                editedInPlace.push_back(removed && source->rawKeyData() == before);
+            });
+    pipeline.setSource(source);
+    QTRY_COMPARE_WITH_TIMEOUT(editedInPlace, std::vector<bool> { true }, 10'000);
+}
+
 void TestPipeline::multiGraphPipelinePassthrough()
 {
     auto* graph = mPlot->add<QCPGraph>().get();

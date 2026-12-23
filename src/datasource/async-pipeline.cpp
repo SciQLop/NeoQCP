@@ -28,6 +28,13 @@ qcp::detail::sourceForJob(const std::shared_ptr<const QCPMultiDataSource>& sourc
     return source;
 }
 
+qcp::detail::RowsHeld qcp::detail::rowsHeldBy(const QCPMultiDataSource* source)
+{
+    if (const auto* growable = dynamic_cast<const QCPGrowableMultiDataSource*>(source))
+        return { growable->firstRowNumber(), growable->size() };
+    return {};
+}
+
 void qcp::detail::warnOfFailedWork(const char* error)
 {
     qWarning("NeoQCP: work in the background failed and gives no result: %s", error);

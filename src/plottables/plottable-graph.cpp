@@ -1055,11 +1055,7 @@ void QCPGraph::stagedJobEnded(std::shared_ptr<qcp::algo::RowSummary> made)
 
 bool QCPGraph::rowsCameSinceTheLandingJob() const
 {
-    const auto source = mPipeline.landingSource();
-    const auto* read = dynamic_cast<const QCPGrowableMultiDataSource*>(source.get());
-    return read && mOwnedSource
-        && (read->firstRowNumber() != mOwnedSource->firstRowNumber()
-            || read->size() != mOwnedSource->size());
+    return mOwnedSource && mPipeline.rowsRead() != qcp::detail::rowsHeldBy(mOwnedSource.get());
 }
 
 void QCPGraph::useNoSummary()

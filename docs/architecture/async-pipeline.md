@@ -106,7 +106,7 @@ sequenceDiagram
 
 A pipeline runs at most one job at a time. When that job delivers, the pending request (if any) is submitted right away.
 
-A job reads its source on a worker thread, so the rows of that source must not change. When the job starts, the pipeline asks the source of a `QCPGraph` for a snapshot, on the GUI thread, and the job reads that. A snapshot is free: it is another view of the same rows. A request that waits holds none, so it makes no edit copy the rows.
+A job reads its source on a worker thread, so the rows of that source must not change. When the job starts, the pipeline asks the source of a `QCPGraph` for a snapshot, on the GUI thread, and the job reads that. A snapshot is free: it is another view of the same rows. A request that waits holds none, so it makes no edit copy the rows. The job lets its snapshot go on the worker, before its result is posted: freeing the rows of a big graph takes milliseconds. Only two numbers travel with the result, the first row read and how many.
 
 The rows a graph owns are in blocks of memory that never move, one per column:
 

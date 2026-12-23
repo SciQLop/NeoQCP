@@ -44,6 +44,20 @@ template <typename In>
 [[nodiscard]] QCP_LIB_DECL std::shared_ptr<const QCPMultiDataSource>
 sourceForJob(const std::shared_ptr<const QCPMultiDataSource>& source);
 
+//! Which rows of a stream a source holds: the number of the first one, and how many there are.
+struct RowsHeld
+{
+    qint64 firstRowNumber = 0;
+    qsizetype count = 0;
+
+    bool operator==(const RowsHeld&) const = default;
+};
+
+//! None for a source that does not number its rows. Pointers, not a template: a template would take
+//! a class derived from QCPMultiDataSource for itself.
+[[nodiscard]] inline RowsHeld rowsHeldBy(const void*) { return {}; }
+[[nodiscard]] QCP_LIB_DECL RowsHeld rowsHeldBy(const QCPMultiDataSource* source);
+
 QCP_LIB_DECL void warnOfFailedWork(const char* error);
 
 //! Runs \a work; false, with one warning, when it throws.
@@ -342,11 +356,12 @@ protected:
         auto guard = mDestroyGuard;
         auto* self = this;
 
-        return [source, transform, vp, cache = std::move(cache),
-                    generation, guard, self]() mutable {
+        return [source, read = qcp::detail::rowsHeldBy(source.get()), transform, vp,
+                    cache = std::move(cache), generation, guard, self]() mutable {
             Delivery delivery { nullptr, vp };
             if (!qcp::detail::succeeds([&] { delivery.result = transform(*source, vp, cache); }))
                 cache.reset(); // it may be half made
+            source.reset(); // here: freeing its rows can take longer than the GUI thread has
 
             // Held across check + invoke: the destructor takes the same mutex
             // before flipping `destroyed`, so `self` cannot die in between.
@@ -355,9 +370,9 @@ protected:
             QMutexLocker lock(&guard->mutex);
             if (guard->destroyed) return;
 
-            QMetaObject::invokeMethod(self, [self, source, delivery = std::move(delivery),
+            QMetaObject::invokeMethod(self, [self, read, delivery = std::move(delivery),
                                               cache = std::move(cache), generation]() mutable {
-                self->mLandingSource = source;
+                self->mRowsRead = read;
                 self->deliverResult(generation, std::move(cache), std::any(std::move(delivery)));
             }, Qt::QueuedConnection);
         };
@@ -394,8 +409,8 @@ private:
         return mResultGeneration < mDataGeneration;
     }
 
-    //! What the job that lands has read. For a finished() slot: a snapshot goes right after it.
-    [[nodiscard]] std::shared_ptr<const In> landingSource() const { return mLandingSource.lock(); }
+    //! What the job that lands has read. For a finished() slot.
+    [[nodiscard]] qcp::detail::RowsHeld rowsRead() const { return mRowsRead; }
 
     struct Delivery
     {
@@ -404,7 +419,7 @@ private:
     };
 
     std::shared_ptr<const In> mSource;
-    std::weak_ptr<const In> mLandingSource;
+    qcp::detail::RowsHeld mRowsRead;
     TransformFn mTransform;
     std::shared_ptr<Out> mResult;
     ViewportParams mResultViewport;
