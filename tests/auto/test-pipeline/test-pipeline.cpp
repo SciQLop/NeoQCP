@@ -4965,50 +4965,125 @@ void TestPipeline::aGraphHiddenDuringAPanIsRightWhenShown()
     QVERIFY(columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis) > mPlot->axisRect()->rect().width() * 9 / 10);
 }
 
+void TestPipeline::aGraphOnlyMeasuredBeforeAPanIsRightWhenShown()
+{
+    // The range query makes a recording that no frame ever painted.
+    auto* measured = drawnMillionRows(QCPScale(), QCPRange(0, 1000), QCPRange(200, 400));
+    QVERIFY(measured && measured->mL2Result);
+    measured->setVisible(false);
+    mPlot->xAxis->setRange(600, 800);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTest::qWait(400);
+    const int recordings = measured->mCore.recordingCount();
+    QVERIFY(measured->drawnDataRange());
+    QCOMPARE(measured->mCore.recordingCount(), recordings + 1);
+    mPlot->xAxis->setRange(700, 900);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTest::qWait(400);
+
+    measured->setVisible(true);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(columnsDrawn(measured->mCore.recordedList(), *mPlot->xAxis) > mPlot->axisRect()->rect().width() * 9 / 10);
+}
+
 void TestPipeline::anExportDoesNotSettleAPanOnTheScreen()
 {
     auto* graph = drawnMillionRows(QCPScale(), QCPRange(0, 1000), QCPRange(200, 400));
     QVERIFY(graph && graph->mL2Result);
     mPlot->xAxis->setRange(300, 500);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    const int painted = graph->mCore.paintedRecording();
+    QVERIFY(graph->mCore.drawnForAnotherRange(graph->view()));
+    const int recordings = graph->mCore.recordingCount();
 
     // Both draw the lines anew, and neither on the screen.
     QVERIFY(!mPlot->toPixmap(500, 300).isNull());
-    bool found = false;
-    QVERIFY(graph->getKeyRange(found).size() > 0 && found);
-    QVERIFY(graph->mCore.recordingCount() > painted);
-    QCOMPARE(graph->mCore.paintedRecording(), painted);
+    QVERIFY(graph->drawnDataRange());
+    QCOMPARE(graph->mCore.recordingCount(), recordings + 2);
+    QVERIFY(graph->mCore.drawnForAnotherRange(graph->view()));
 
-    QTRY_VERIFY_WITH_TIMEOUT(graph->mCore.paintedRecording() > painted, 1500);
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->mCore.drawnForAnotherRange(graph->view()), 1500);
+}
+
+namespace {
+// Notes the key range of the last recording made for the screen.
+class NotingBand : public QCPFillBetween
+{
+public:
+    mutable QCPRange screenRange;
+
+protected:
+    void draw(QCPDrawContext& context) const override
+    {
+        if (!context.exporting())
+            screenRange = keyAxis()->range();
+        QCPFillBetween::draw(context);
+    }
+};
+}
+
+void TestPipeline::aBandBetweenLinesOfAHiddenLayerSettles_data()
+{
+    QTest::addColumn<QCPRange>("range");
+    QTest::addColumn<QSize>("exportBefore"); // the frame; empty: none
+    QTest::addColumn<QSize>("exportAfter");
+    QTest::addColumn<bool>("otherBandDrawnAgain");
+    QTest::addColumn<int>("framesAtTheSettle");
+    const QCPRange pan(-50, 150), zoom(-20, 80);
+    const QSize none, same(500, 300), small(150, 100);
+    QTest::newRow("pan") << pan << none << none << false << 1;
+    QTest::newRow("pan, then an export") << pan << none << same << false << 1;
+    QTest::newRow("pan, then a small export") << pan << none << small << false << 1;
+    QTest::newRow("an export before the frame") << pan << same << none << false << 0;
+    QTest::newRow("a small export before the frame") << pan << small << none << false << 0;
+    QTest::newRow("a small export on each side of the frame") << pan << small << small << false << 0;
+    QTest::newRow("the other band drawn again") << pan << none << none << true << 1;
+    QTest::newRow("zoom") << zoom << none << none << false << 0;
+    QTest::newRow("zoom, then an export") << zoom << none << same << false << 0;
 }
 
 void TestPipeline::aBandBetweenLinesOfAHiddenLayerSettles()
 {
+    QFETCH(QCPRange, range);
+    QFETCH(QSize, exportBefore);
+    QFETCH(QSize, exportAfter);
+    QFETCH(bool, otherBandDrawnAgain);
+    QFETCH(int, framesAtTheSettle);
     // Rows in one half of the view: too few for the band to bin them, so a pan keeps its recording.
     auto* first = drawnMillionRows(QCPScale(), QCPRange(0, 1000), QCPRange(-100, 100));
     auto* second = drawnMillionRows(QCPScale(), QCPRange(0, 1000), QCPRange(-100, 100));
     QVERIFY(first && second);
-    auto* band = mPlot->add<QCPFillBetween>().get();
-    band->setBrush(Qt::red);
-    band->setLines(QCPHandle<QCPGraph>(first), 0, QCPHandle<QCPGraph>(second), 0);
+    const auto addBand = [&]
+    {
+        auto* band = mPlot->add<NotingBand>().get();
+        band->setLines(QCPHandle<QCPGraph>(first), 0, QCPHandle<QCPGraph>(second), 0);
+        return band;
+    };
+    const NotingBand* band = addBand();
+    NotingBand* other = addBand();
     QVERIFY(mPlot->addLayer("lines"));
     first->setLayer("lines");
     second->setLayer("lines");
     mPlot->layer("lines")->setVisible(false);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
     QTest::qWait(300);
-    QSignalSpy replots(mPlot, &QCustomPlot::afterReplot);
-    const auto framesAfterTheSettle = [&](const QCPRange& range)
+    const auto exportAt = [&](QSize size) { return size.isEmpty() || !mPlot->toPixmap(size.width(), size.height()).isNull(); };
+
+    mPlot->xAxis->setRange(range);
+    QVERIFY(exportAt(exportBefore));
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    if (otherBandDrawnAgain)
     {
-        mPlot->xAxis->setRange(range);
+        other->setBrush(Qt::blue);
         mPlot->replot(QCustomPlot::rpImmediateRefresh);
-        replots.clear();
-        QTest::qWait(400);
-        return replots.count();
-    };
-    QCOMPARE(framesAfterTheSettle(QCPRange(-50, 150)), 1); // a pan: the band drew the bins of the old view
-    QCOMPARE(framesAfterTheSettle(QCPRange(-20, 80)), 0); // a zoom: it is fresh already
+        QCOMPARE(other->screenRange, range);
+        QVERIFY(band->screenRange != range);
+    }
+    QVERIFY(exportAt(exportAfter));
+    QSignalSpy replots(mPlot, &QCustomPlot::afterReplot);
+    QTest::qWait(400); // past the 150 ms settle
+    QCOMPARE(band->screenRange, range);
+    QCOMPARE(other->screenRange, range);
+    QCOMPARE(replots.count(), framesAtTheSettle);
 }
 
 void TestPipeline::aLineCrossesAViewWithoutRows()

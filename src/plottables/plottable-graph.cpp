@@ -938,23 +938,22 @@ void QCPGraph::onViewportChanged()
     if (!mL1Cache)
         return;
     mL2Dirty = true;
-    mRecordingBeforeMove = mCore.recordingCount();
     mViewportDebounce.start();
 }
 
 // A frame that keeps the recording only moves lines that hold the bins of an older view. What the
-// frames did is asked here, not at the range signal: the next frame lays the plot out first, and the
+// frames showed is asked here, not at the range signal: the next frame lays the plot out first, and the
 // pixels per key may change once more.
 void QCPGraph::redrawMovedLines()
 {
-    if (mCore.paintedRecording() > mRecordingBeforeMove)
-        return; // the screen shows lines drawn since
-    if (realVisibility())
-        return linesChanged();
-    ++mRevision; // drawn again when it is shown
-    // A band between lines on a hidden layer is still drawn, from bins of its own reading.
-    if (visible() && mL2Dirty)
-        markDependentsDirty();
+    if (mCore.drawnForAnotherRange(view()))
+    {
+        if (realVisibility())
+            return linesChanged();
+        ++mRevision; // drawn again when it is shown
+    }
+    // A band between lines of a hidden layer is still on the screen.
+    updateMovedDependents();
 }
 
 QString QCPGraph::defaultComponentName(int index)

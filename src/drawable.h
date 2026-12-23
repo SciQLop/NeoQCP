@@ -203,9 +203,10 @@ public:
 
     //! How many times the object was asked to record.
     [[nodiscard]] int recordingCount() const;
-    //! The recording the screen shows, as recordingCount() counted it: 0 before the first frame. An
-    //! export or a hit test may have made a later one.
-    [[nodiscard]] int paintedRecording() const;
+    //! Whether the screen shows, or the next frame would, a recording made for another key range,
+    //! which only moved since. An export or a hit test may have made a newer one than the screen
+    //! shows, so both are asked.
+    [[nodiscard]] bool drawnForAnotherRange(const QCPDrawnView& view) const;
 
     //! Whether a recording exists: the object has drawn at least once.
     [[nodiscard]] bool hasRecording() const;

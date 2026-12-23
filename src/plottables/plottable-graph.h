@@ -393,7 +393,6 @@ protected:
     mutable quint64 mRevision = 0;
     // Runs out when the range stops changing: a pan moves the lines, and draws them again then.
     QTimer mViewportDebounce;
-    int mRecordingBeforeMove = 0; // the last one made when the range changed
 
     // Read by the L1 transform on the pipeline thread: build origin tables only for coloured
     // graphs.

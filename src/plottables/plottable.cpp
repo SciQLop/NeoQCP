@@ -785,6 +785,19 @@ void QCPPlottable::markDependentsDirty()
     }
 }
 
+// Those that drew this plottable's data for another key range, and only moved on the screen since.
+void QCPPlottable::updateMovedDependents()
+{
+    const QList<QPointer<QCPLayerable>> dependents = mDependents;
+    for (const QPointer<QCPLayerable>& dependent : dependents)
+    {
+        auto* plottable = qobject_cast<QCPPlottable*>(dependent.data());
+        if (plottable && plottable->realVisibility()
+            && plottable->mCore.drawnForAnotherRange(plottable->view()))
+            plottable->update();
+    }
+}
+
 QCPRange QCPPlottable::getKeyRange(bool& foundRange, QCP::SignDomain inSignDomain) const
 {
     return qcpDrawnRange(mCore.dataRange(*this, view(), false), QCPDrawnSide::Key, foundRange,

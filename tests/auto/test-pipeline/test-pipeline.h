@@ -262,7 +262,9 @@ private slots:
     void aFreshFrameNeedsNoSettle_data();
     void aFreshFrameNeedsNoSettle();
     void aGraphHiddenDuringAPanIsRightWhenShown();
+    void aGraphOnlyMeasuredBeforeAPanIsRightWhenShown();
     void anExportDoesNotSettleAPanOnTheScreen();
+    void aBandBetweenLinesOfAHiddenLayerSettles_data();
     void aBandBetweenLinesOfAHiddenLayerSettles();
     void aLineCrossesAViewWithoutRows();
     void aLoneRowBesideAHoleLeavesTheRawRowsThinned_data();

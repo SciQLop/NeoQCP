@@ -497,6 +497,7 @@ protected:
 
     //! Marks every live dependent dirty, and forgets the ones that died without unregistering.
     void markDependentsDirty();
+    void updateMovedDependents();
 
     // busy indicator
     virtual bool pipelineBusy() const { return false; }

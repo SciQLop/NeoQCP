@@ -2,6 +2,7 @@
 
 #include "coordinate-system.h"
 #include "core.h"
+#include "datasource/graph-resampler.h"
 #include "items/item.h"
 #include "layer.h"
 #include "layoutelements/layoutelement-axisrect.h"
@@ -375,7 +376,9 @@ struct QCPDrawnCore::State
     //! The ranges the recording was last painted at: the layer shifts from here on a pan.
     QCPRange paintedKey;
     QCPRange paintedValue;
-    int paintedRecording = 0; //!< which one, counted by \a recordings; 0: none yet
+    //! The key window the painted recording was made for, when it was made for one.
+    std::optional<QCPRange> paintedWindow;
+    bool painted = false;
     bool movesWithTheData = false;
     quint64 iconGeneration = 0;
     quint64 iconEpoch = 0;
@@ -707,7 +710,7 @@ bool QCPDrawnCore::factsAreStale(const RecordedFacts& recorded, quint64 generati
 
 QPointF QCPDrawnCore::stallOffset(const QCPDrawable& object, const QCPDrawnView& view) const
 {
-    if (!mState || mState->paintedRecording == 0 || mState->recording.everyFrame || mState->transformDependent
+    if (!mState || !mState->painted || mState->recording.everyFrame || mState->transformDependent
         || !mState->movesWithTheData || !view.keyAxis || !view.valueAxis)
         return { };
     if (recordingIsStale(object, view))
@@ -728,7 +731,10 @@ void QCPDrawnCore::notePainted(const QCPDrawnView& view)
         return;
     mState->paintedKey = view.keyAxis->range();
     mState->paintedValue = view.valueAxis->range();
-    mState->paintedRecording = mState->recordings;
+    mState->paintedWindow = mState->recording.keyWindow
+        ? std::optional(mState->recording.keyWindow->keys)
+        : std::nullopt;
+    mState->painted = true;
 }
 
 bool QCPDrawnCore::newGeneration()
@@ -754,9 +760,14 @@ int QCPDrawnCore::recordingCount() const
     return mState ? mState->recordings : 0;
 }
 
-int QCPDrawnCore::paintedRecording() const
+bool QCPDrawnCore::drawnForAnotherRange(const QCPDrawnView& view) const
 {
-    return mState ? mState->paintedRecording : 0;
+    if (!mState || !view.keyAxis)
+        return false;
+    const QCPRange now = qcp::algo::lineCacheKeyRange(view.keyAxis->range(), view.keyAxis->scale());
+    const std::optional<QCPKeyWindow>& recorded = mState->recording.keyWindow;
+    return (mState->paintedWindow && !(*mState->paintedWindow == now))
+        || (recorded && !(recorded->keys == now));
 }
 
 bool QCPDrawnCore::hasRecording() const
