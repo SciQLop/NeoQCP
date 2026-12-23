@@ -74,7 +74,7 @@ count. The rows stay contiguous, and the public interface stays.
 
 - **The buffer is a fixed block of memory** that never moves or resizes. Readers use a pointer and a count of their own.
   They never ask the buffer for its size. A vector moved in by `setData()` becomes a buffer with no room, uncopied.
-- **A snapshot is a view that may not write.** `clone()` makes one, for free. A job gets a snapshot, taken on the GUI
+- **A snapshot is a view that may not write.** `clone()` makes one, for free. A job gets a snapshot when it starts, not while it waits, taken on the GUI
   thread when the job is made. So no edit has to ask whether a job is reading, and the copy an edit makes today when one
   is reading goes away.
 - **The buffer knows its last written row.** Only the source the graph edits may append, only when its own end is that row,
@@ -218,7 +218,7 @@ entries on late rows and vanishing lines.
 
 Each step leaves the library correct, with its suites green.
 
-1. The rows: shared buffer, snapshots at job creation, first row, room made ahead. A direct call and a feed both copy at once when
+1. The rows: shared buffer, snapshots when a job starts, first row, room made ahead. A direct call and a feed both copy at once when
    there is no room.
 2. The summary with equal numbers of rows, built by the job, and the bins of a view for every axis.
 3. The update function, with its tests against a plain loop.

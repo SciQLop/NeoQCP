@@ -18,7 +18,9 @@ feed's call that finds no room holds its queue until a worker has made some.
 - **The pipeline takes the snapshot.** `QCPAsyncPipeline::makeJob()` asks the source for one when its type offers it, on the
   thread that makes the job (the GUI thread for a graph). User sources offer none and are read as today.
 - **`isReading()` goes** once nothing asks it: an edit no longer needs to know.
-- **The count of what a job missed is kept per job made,** the running one and the one that waits behind it.
+- **A job takes its snapshot when it starts,** never while it waits: a waiting job that held one would make every edit in the middle copy
+  all the rows (found by the review of Task 1). So the count of what a job missed belongs to the running job alone, and starts at zero
+  when a job starts.
 - **A slot's rows are numbered from the first row the graph ever had** (a 64-bit number that only grows with front removals).
 - **Numbers from the first row ever stay inside the summary.** What the view's bins hand to the graph (`origin`, `sourceIndices`, for
   colours and selections) is the row's present index: its number less `firstRowNumber()`.
