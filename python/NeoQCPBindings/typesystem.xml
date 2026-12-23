@@ -241,6 +241,7 @@
     <rejection class="QCPGraph" field-name="mBinnedView"/>
     <rejection class="QCPGraph" field-name="mDeferredDataSwap"/>
     <rejection class="QCPGraph" field-name="mGapThreshold"/>
+    <rejection class="QCPGraph" field-name="mHasNoSummary"/>
     <rejection class="QCPGraph" field-name="mL1GapSpace"/>
     <rejection class="QCPGraph" field-name="mL2HasOrigin"/>
     <rejection class="QCPGraph" field-name="mL2HasRowsInView"/>
@@ -252,6 +253,7 @@
     <rejection class="QCPGraph" field-name="mRoomCopyRuns"/>
     <rejection class="QCPGraph" function-name="startRoomCopy"/>
     <rejection class="QCPGraph" function-name="binsFitTheView"/>
+    <rejection class="QCPGraph" function-name="drawsBins"/>
     <rejection class="QCPGraph" function-name="fitBinsToTheView"/>
     <rejection class="QCPGraph" field-name="mViewportDebounce"/>
     <rejection class="QCPGrid" field-name="mAntialiasedSubGrid"/>

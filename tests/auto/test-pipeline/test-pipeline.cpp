@@ -2060,6 +2060,45 @@ void TestPipeline::thePictureGoesWithTheSource()
     QCOMPARE(shown.onScreen(), nothing); // not the picture from before the removal
 }
 
+void TestPipeline::aSummaryAfterAFailedJobIsUsed_data()
+{
+    QTest::addColumn<bool>("staged");
+    QTest::newRow("shown rows") << false;
+    QTest::newRow("staged rows") << true;
+}
+
+// Colours ask for a second job, with row numbers. It works, the first one did not.
+void TestPipeline::aSummaryAfterAFailedJobIsUsed()
+{
+    QFETCH(bool, staged);
+    const ErrorWarnings warnings;
+    constexpr int rows = 200'000;
+    mPlot->resize(500, 300);
+    mPlot->xAxis->setRange(0, rows);
+    auto* graph = mPlot->add<QCPGraph>().get();
+    if (staged)
+    {
+        graph->setDataSource(oneColumnSource({ 0, 1 }, { 0, 1 }));
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        graph->setDeferredDataSwap(true);
+    }
+    const auto source = std::make_shared<FailingRows>(rows, 1, false);
+    connect(&graph->pipeline(), &QCPGraphPipeline::finished, this, [&] { source->failing = false; });
+    graph->setDataSource(source);
+    if (staged)
+        graph->setColorValues(std::vector<double>(rows, 1.0));
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->busy() && !graph->hasPendingData(), 5000);
+    if (!staged)
+        graph->setColorValues(std::vector<double>(rows, 1.0));
+    QTRY_VERIFY_WITH_TIMEOUT(graph->mL1Cache && !graph->busy(), 5000);
+    QCOMPARE(ErrorWarnings::seen(), 1);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(graph->mL2Result);
+    const auto* line = recordedLine(graph->mCore.recordedList());
+    QVERIFY(line && line->colours);
+    QVERIFY(line->points->size() < 10'000);
+}
+
 void TestPipeline::workOnThePoolThatThrowsWarnsOnce()
 {
     const ErrorWarnings warnings;

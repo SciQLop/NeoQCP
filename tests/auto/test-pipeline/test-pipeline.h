@@ -98,6 +98,8 @@ private slots:
     void newDataTakesOneFrame();
     void thePictureGoesWithTheSource_data();
     void thePictureGoesWithTheSource();
+    void aSummaryAfterAFailedJobIsUsed_data();
+    void aSummaryAfterAFailedJobIsUsed();
     void workOnThePoolThatThrowsWarnsOnce();
     void aJobDroppedByItsDeadSchedulerWaitsForTheNext();
     void aNewSchedulerAtADeadOnesAddressGetsTheDroppedJob();

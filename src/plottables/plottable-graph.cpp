@@ -752,11 +752,12 @@ bool QCPGraph::commitPendingData()
     const QPointer<QCPGraph> alive(this);
     mDataSource = std::move(mPendingSource);
     mDataSource->setGapThreshold(mGapThreshold);
-    const bool noSummaryToHave = mPendingL1 && !*mPendingL1; // see onL1Ready()
+    const bool jobHasEnded = mPendingL1.has_value();
     setSummary(std::exchange(mPendingL1, std::nullopt).value_or(nullptr));
+    mHasNoSummary = jobHasEnded && !mL1Cache;
     mPendingReady = false;
     mL2Result.reset();
-    mNeedsResampling = !noSummaryToHave && !drawsInDataSpace() && isAboveResampleThreshold(*mDataSource);
+    mNeedsResampling = !drawsInDataSpace() && isAboveResampleThreshold(*mDataSource);
 
     if (mPendingColorValues
         && static_cast<qsizetype>(mPendingColorValues->size()) == mDataSource->size())
@@ -782,7 +783,7 @@ bool QCPGraph::commitPendingData()
     // Carry the barrier established while staging forward past the commit:
     // a job dispatched for the source this replaced must not be able to land
     // in mL1Cache/mL2Result once this source is the one being displayed.
-    if (mNeedsResampling && !mL1Cache && mDataSource)
+    if (drawsBins() && !mL1Cache)
     {
         // A source staged on the data-space branch had no job. Now that it is the displayed
         // cartesian source, start one; otherwise the frame has no L1 to draw until something
@@ -835,7 +836,7 @@ std::shared_ptr<const QCPMultiDataSource> QCPGraph::drawnSource(bool exporting) 
 // lands. With neither, the frame a screen would record does not exist yet.
 QCPGraph::DrawnRows QCPGraph::drawnRows(bool exporting) const
 {
-    if (!mNeedsResampling)
+    if (!drawsBins())
         return { mDataSource };
     const bool summaryIsReady = mL1Cache && (mL1Cache->hasRowNumbers || !mWantOrigin->load());
     if (exporting && !summaryIsReady)
@@ -928,12 +929,12 @@ void QCPGraph::onL1Ready(uint64_t generation)
         return; // result of a source that was superseded before this job finished
     if (auto summary = qcp::takeSummary(mPipeline.cache()))
         setSummary(std::move(summary));
-    // Rows that all share one key span no range to bin, or the job failed. No later job will do
-    // better: the raw rows are what there is to draw.
+    // Rows that all share one key span no range to bin, or the job failed: the raw rows are what
+    // there is to draw, unless a later job (for the colours) does better.
     else if (generation == mPipeline.currentGeneration())
     {
-        mNeedsResampling = false;
         setSummary(nullptr);
+        mHasNoSummary = true;
         mL2Result.reset();
     }
     linesChanged();
@@ -942,6 +943,7 @@ void QCPGraph::onL1Ready(uint64_t generation)
 void QCPGraph::setSummary(std::shared_ptr<qcp::algo::RowSummary> summary)
 {
     mL1Cache = std::move(summary);
+    mHasNoSummary = false;
     mExportSummary.reset();
     mBinnedView.reset(); // the bins there are come from other rows
 }
@@ -1834,7 +1836,7 @@ bool QCPGraph::canProduceContent() const
     if (!keyAxisRaw() || !valueAxisRaw())
         return false;
     // Pipeline active but L1 not ready — draw() will bail out
-    if (mNeedsResampling && !mL1Cache && !mL2Result)
+    if (drawsBins() && !mL1Cache && !mL2Result)
         return false;
     return true;
 }

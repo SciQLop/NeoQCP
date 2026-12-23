@@ -389,7 +389,9 @@ protected:
     //! Made by an export when mL1Cache is missing, or lacks the row numbers the colours need. Null
     //! when there is none to make.
     mutable std::optional<std::shared_ptr<qcp::algo::RowSummary>> mExportSummary;
-    bool mNeedsResampling = false;
+    bool mNeedsResampling = false; // there are more rows than a line should draw
+    bool mHasNoSummary = false; // the last job for these rows ended without one
+    [[nodiscard]] bool drawsBins() const { return mNeedsResampling && !mHasNoSummary; }
     //! Whether the cartesian pipeline is bypassed (the data-space branch): a system change clears
     //! the bins only when the branch itself changes, not on an axis change within cartesian.
     bool mPipelineBypassed = false;
