@@ -3,7 +3,10 @@
 #include <functional>
 
 class QCustomPlot;
+class QCPGraph;
 class QCPHistogram2D;
+class QCPRange;
+class QCPScale;
 
 class TestPipeline : public QObject
 {
@@ -254,11 +257,20 @@ private slots:
     void stepCentreOnANegativeLogAxis();
     void aPanDrawsTheNewPartOnceItSettles_data();
     void aPanDrawsTheNewPartOnceItSettles();
+    void aResizeWithANewRangeDrawsTheWholeView_data();
+    void aResizeWithANewRangeDrawsTheWholeView();
+    void aFreshFrameNeedsNoSettle_data();
+    void aFreshFrameNeedsNoSettle();
+    void aGraphHiddenDuringAPanIsRightWhenShown();
+    void anExportDoesNotSettleAPanOnTheScreen();
+    void aBandBetweenLinesOfAHiddenLayerSettles();
     void aLineCrossesAViewWithoutRows();
     void fillThinningOnSymlog();
     void histogramsRebinOnASymlogScaleChange();
 
 private:
+    // 1 000 000 rows, even on \a scale over \a data, drawn on \a view; no timer is left running.
+    QCPGraph* drawnMillionRows(const QCPScale& scale, const QCPRange& data, const QCPRange& view);
     bool repaintFollows(QCPHistogram2D* hist, const std::function<void()>& change);
     QCustomPlot* mPlot = nullptr;
 };

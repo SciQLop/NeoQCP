@@ -4844,6 +4844,173 @@ void TestPipeline::aPanDrawsTheNewPartOnceItSettles()
     QCOMPARE(graph->mCore.recordingCount(), recordings + 1);
 }
 
+QCPGraph* TestPipeline::drawnMillionRows(const QCPScale& scale, const QCPRange& data, const QCPRange& view)
+{
+    constexpr int rows = 1'000'000;
+    std::vector<double> keys(rows), values(rows, 0.0);
+    const double from = scale.toScale(data.lower), to = scale.toScale(data.upper);
+    for (int i = 0; i < rows; ++i)
+        keys[std::size_t(i)] = scale.fromScale(from + (to - from) * i / (rows - 1));
+    mPlot->resize(500, 300);
+    mPlot->xAxis->setScale(scale);
+    mPlot->xAxis->setRange(view);
+    auto* graph = mPlot->add<QCPGraph>().get();
+    QSignalSpy spy(&graph->pipeline(), &QCPGraphPipeline::finished);
+    graph->setDataSource(oneColumnSource(std::move(keys), std::move(values)));
+    if (!QTest::qWaitFor([&] { return spy.count() >= 1; }, 30000))
+        return nullptr;
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTest::qWait(300);
+    return graph;
+}
+
+void TestPipeline::aResizeWithANewRangeDrawsTheWholeView_data()
+{
+    QTest::addColumn<QCPScale>("scale");
+    QTest::addColumn<QString>("order");
+    QTest::addColumn<bool>("shown");
+    for (const QString& order : { "range first", "resize first", "range at the replot" })
+        for (const bool shown : { false, true })
+            for (const auto& [name, scale] : { std::pair("linear", QCPScale()), std::pair("log", QCPScale::log()) })
+                QTest::addRow("%s, %s, %s", name, qPrintable(order), shown ? "shown" : "not shown")
+                    << scale << order << shown;
+}
+
+void TestPipeline::aResizeWithANewRangeDrawsTheWholeView()
+{
+    // The range grows as much as the axis: the pixels per key stay, and the recording is kept.
+    QFETCH(QCPScale, scale);
+    QFETCH(QString, order);
+    QFETCH(bool, shown);
+    if (shown)
+    {
+        mPlot->show();
+        QVERIFY(QTest::qWaitForWindowExposed(mPlot));
+    }
+    auto* graph = drawnMillionRows(scale, QCPRange(1, 1e6), QCPRange(1e2, 1e3));
+    QVERIFY(graph && graph->mL2Result);
+    const auto width = [&] { return mPlot->axisRect()->rect().width(); };
+    const double growth = double(width() + 200) / width();
+    const double from = scale.toScale(1e2), to = scale.toScale(1e3);
+    const QCPRange wider(1e2, scale.fromScale(from + (to - from) * growth));
+    const int oldWidth = width();
+    const auto setWider = [&] { mPlot->xAxis->setRange(wider); };
+
+    if (order == "range first")
+        setWider();
+    if (order == "range at the replot")
+        connect(mPlot, &QCustomPlot::beforeReplot, mPlot, setWider);
+    mPlot->resize(mPlot->width() + 200, mPlot->height());
+    if (order == "resize first")
+        setWider();
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QCOMPARE(width(), oldWidth + 200);
+
+    QTest::qWait(400); // past the 150 ms settle
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    const int columns = columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis);
+    QVERIFY2(columns > width() * 9 / 10, qPrintable(QString("%1 of %2 columns").arg(columns).arg(width())));
+}
+
+void TestPipeline::aFreshFrameNeedsNoSettle_data()
+{
+    QTest::addColumn<bool>("resizeAndPan"); // else a zoom
+    QTest::addColumn<bool>("askForTheFrame"); // else the range change alone brings it
+    QTest::addColumn<bool>("visible");
+    QTest::newRow("zoom") << false << true << true;
+    QTest::newRow("zoom without a replot() call") << false << false << true;
+    QTest::newRow("zoom of a hidden graph") << false << true << false;
+    QTest::newRow("resize, then pan") << true << true << true;
+}
+
+void TestPipeline::aFreshFrameNeedsNoSettle()
+{
+    QFETCH(bool, resizeAndPan);
+    QFETCH(bool, askForTheFrame);
+    QFETCH(bool, visible);
+    auto* graph = drawnMillionRows(QCPScale(), QCPRange(0, 1000), QCPRange(200, 400));
+    QVERIFY(graph && graph->mL2Result);
+    graph->setVisible(visible);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTest::qWait(50);
+    const int recordings = graph->mCore.recordingCount();
+    QSignalSpy replots(mPlot, &QCustomPlot::afterReplot);
+
+    if (resizeAndPan)
+        mPlot->resize(mPlot->width() + 200, mPlot->height());
+    mPlot->xAxis->setRange(resizeAndPan ? QCPRange(300, 500) : QCPRange(250, 350));
+    if (askForTheFrame)
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTest::qWait(50); // the frame the range change asks for by itself
+    const auto frames = replots.count();
+    QVERIFY(frames >= 1);
+
+    QTest::qWait(400); // past the 150 ms settle
+    QCOMPARE(replots.count(), frames);
+    QCOMPARE(graph->mCore.recordingCount(), recordings + (visible ? 1 : 0));
+}
+
+void TestPipeline::aGraphHiddenDuringAPanIsRightWhenShown()
+{
+    auto* graph = drawnMillionRows(QCPScale(), QCPRange(0, 1000), QCPRange(200, 400));
+    QVERIFY(graph && graph->mL2Result);
+    graph->setVisible(false);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    mPlot->xAxis->setRange(300, 500);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTest::qWait(400); // past the 150 ms settle
+
+    graph->setVisible(true);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(columnsDrawn(graph->mCore.recordedList(), *mPlot->xAxis) > mPlot->axisRect()->rect().width() * 9 / 10);
+}
+
+void TestPipeline::anExportDoesNotSettleAPanOnTheScreen()
+{
+    auto* graph = drawnMillionRows(QCPScale(), QCPRange(0, 1000), QCPRange(200, 400));
+    QVERIFY(graph && graph->mL2Result);
+    mPlot->xAxis->setRange(300, 500);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    const int painted = graph->mCore.paintedRecording();
+
+    // Both draw the lines anew, and neither on the screen.
+    QVERIFY(!mPlot->toPixmap(500, 300).isNull());
+    bool found = false;
+    QVERIFY(graph->getKeyRange(found).size() > 0 && found);
+    QVERIFY(graph->mCore.recordingCount() > painted);
+    QCOMPARE(graph->mCore.paintedRecording(), painted);
+
+    QTRY_VERIFY_WITH_TIMEOUT(graph->mCore.paintedRecording() > painted, 1500);
+}
+
+void TestPipeline::aBandBetweenLinesOfAHiddenLayerSettles()
+{
+    // Rows in one half of the view: too few for the band to bin them, so a pan keeps its recording.
+    auto* first = drawnMillionRows(QCPScale(), QCPRange(0, 1000), QCPRange(-100, 100));
+    auto* second = drawnMillionRows(QCPScale(), QCPRange(0, 1000), QCPRange(-100, 100));
+    QVERIFY(first && second);
+    auto* band = mPlot->add<QCPFillBetween>().get();
+    band->setBrush(Qt::red);
+    band->setLines(QCPHandle<QCPGraph>(first), 0, QCPHandle<QCPGraph>(second), 0);
+    QVERIFY(mPlot->addLayer("lines"));
+    first->setLayer("lines");
+    second->setLayer("lines");
+    mPlot->layer("lines")->setVisible(false);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTest::qWait(300);
+    QSignalSpy replots(mPlot, &QCustomPlot::afterReplot);
+    const auto framesAfterTheSettle = [&](const QCPRange& range)
+    {
+        mPlot->xAxis->setRange(range);
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        replots.clear();
+        QTest::qWait(400);
+        return replots.count();
+    };
+    QCOMPARE(framesAfterTheSettle(QCPRange(-50, 150)), 1); // a pan: the band drew the bins of the old view
+    QCOMPARE(framesAfterTheSettle(QCPRange(-20, 80)), 0); // a zoom: it is fresh already
+}
+
 void TestPipeline::aLineCrossesAViewWithoutRows()
 {
     // 100 000 rows on 0..100, as many on 200..300, and a view between them.

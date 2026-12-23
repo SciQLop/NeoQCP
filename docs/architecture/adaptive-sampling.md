@@ -124,7 +124,7 @@ Some rows and edges need care:
 - **A column with no value in a bin** gets NaN there when another column has one, so that its own line breaks.
 - **No row within a pixel of the view's edge:** the nearest row outside the view is added, so the line still comes from the edge. This is common at the low end of a logarithmic axis. A view without any row gets the nearest row on each side, on every axis: the line crosses the view, unless the gap detection breaks it there. These rows do not count when the per-pixel pass decides whether to thin.
 
-During a pan, the graph does not record again: the recorded line covers one view width on each side of the visible range, and a pan only moves the transform it is replayed through. 150 ms after the last pan, on any axis scale, level 2 and the lines are rebuilt; a pan further than one view width rebuilds them at once, and so does a zoom.
+During a pan, the graph does not record again: the recorded line covers one view width on each side of the visible range, and a pan only moves the transform it is replayed through. 150 ms after the last range change, on any axis scale, level 2 and the lines are rebuilt if the frames since then only moved the line. A pan further than one view width rebuilds them at once, and so does a zoom: then nothing is left to do after the 150 ms.
 
 For exports, a missing level 1 is built synchronously, so the picture is complete.
 

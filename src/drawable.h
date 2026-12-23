@@ -201,8 +201,11 @@ public:
     //! The object's content generation: a setter bumped it this many times.
     [[nodiscard]] quint64 generation() const;
 
-    //! Test hook: how many times the object was asked to record.
+    //! How many times the object was asked to record.
     [[nodiscard]] int recordingCount() const;
+    //! The recording the screen shows, as recordingCount() counted it: 0 before the first frame. An
+    //! export or a hit test may have made a later one.
+    [[nodiscard]] int paintedRecording() const;
 
     //! Whether a recording exists: the object has drawn at least once.
     [[nodiscard]] bool hasRecording() const;
@@ -238,12 +241,12 @@ public:
     */
     [[nodiscard]] QPointF stallOffset(const QCPDrawable& object, const QCPDrawnView& view) const;
 
+private:
     //! True when the recording would be remade for \a view: the test ensureRecording() takes. \a known
     //! is the frame the caller built, when it has one, so the paint path builds no second transform.
     [[nodiscard]] bool recordingIsStale(const QCPDrawable& object, const QCPDrawnView& view,
                                        const QCPDrawFrame* known = nullptr) const;
 
-private:
     //! Replays \a list as runs of painter-only and of GPU commands, each in the order it was
     //! recorded: a GPU run submits to the layer and closes the slice open below it, and a
     //! painter-only run paints above the GPU content before it (see QCPDrawnCore::paint).

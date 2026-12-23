@@ -375,7 +375,7 @@ struct QCPDrawnCore::State
     //! The ranges the recording was last painted at: the layer shifts from here on a pan.
     QCPRange paintedKey;
     QCPRange paintedValue;
-    bool painted = false;
+    int paintedRecording = 0; //!< which one, counted by \a recordings; 0: none yet
     bool movesWithTheData = false;
     quint64 iconGeneration = 0;
     quint64 iconEpoch = 0;
@@ -707,7 +707,7 @@ bool QCPDrawnCore::factsAreStale(const RecordedFacts& recorded, quint64 generati
 
 QPointF QCPDrawnCore::stallOffset(const QCPDrawable& object, const QCPDrawnView& view) const
 {
-    if (!mState || !mState->painted || mState->recording.everyFrame || mState->transformDependent
+    if (!mState || mState->paintedRecording == 0 || mState->recording.everyFrame || mState->transformDependent
         || !mState->movesWithTheData || !view.keyAxis || !view.valueAxis)
         return { };
     if (recordingIsStale(object, view))
@@ -728,7 +728,7 @@ void QCPDrawnCore::notePainted(const QCPDrawnView& view)
         return;
     mState->paintedKey = view.keyAxis->range();
     mState->paintedValue = view.valueAxis->range();
-    mState->painted = true;
+    mState->paintedRecording = mState->recordings;
 }
 
 bool QCPDrawnCore::newGeneration()
@@ -752,6 +752,11 @@ quint64 QCPDrawnCore::generation() const
 int QCPDrawnCore::recordingCount() const
 {
     return mState ? mState->recordings : 0;
+}
+
+int QCPDrawnCore::paintedRecording() const
+{
+    return mState ? mState->paintedRecording : 0;
 }
 
 bool QCPDrawnCore::hasRecording() const

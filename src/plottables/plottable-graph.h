@@ -391,8 +391,9 @@ protected:
     bool mPipelineBypassed = false;
     //! The data the recording was made from changed: the adapter records it again.
     mutable quint64 mRevision = 0;
-    // Debounce timer: defers expensive L2 rebuild until panning stops
+    // Runs out when the range stops changing: a pan moves the lines, and draws them again then.
     QTimer mViewportDebounce;
+    int mRecordingBeforeMove = 0; // the last one made when the range changed
 
     // Read by the L1 transform on the pipeline thread: build origin tables only for coloured
     // graphs.
@@ -539,6 +540,7 @@ protected:
                          bool rawRows, qsizetype begin, qsizetype end) const;
     void rebuildL2(const ViewportParams& vp) const;
     void onViewportChanged();
+    void redrawMovedLines();
     void onKeyScaleChanged();
     void restartL1Cache();
     void bakeL1Transform(const QCPMultiDataSource& src);

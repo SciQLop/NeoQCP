@@ -56,7 +56,7 @@ QCPGraph::QCPGraph(QCP::Capabilities required)
 
     mViewportDebounce.setSingleShot(true);
     mViewportDebounce.setInterval(150);
-    connect(&mViewportDebounce, &QTimer::timeout, this, [this] { linesChanged(); });
+    connect(&mViewportDebounce, &QTimer::timeout, this, &QCPGraph::redrawMovedLines);
 }
 
 QCPGraph::~QCPGraph()
@@ -938,11 +938,23 @@ void QCPGraph::onViewportChanged()
     if (!mL1Cache)
         return;
     mL2Dirty = true;
-    // A recording that is remade is drawn from fresh bins. One that is kept only moves, and holds bins
-    // of the old view: the new ones wait for the settle. The recording is asked, not the sizes of the
-    // old and the new range: two changes, one per edge, can make one pan.
-    if (!mCore.recordingIsStale(*this, view()))
-        mViewportDebounce.start();
+    mRecordingBeforeMove = mCore.recordingCount();
+    mViewportDebounce.start();
+}
+
+// A frame that keeps the recording only moves lines that hold the bins of an older view. What the
+// frames did is asked here, not at the range signal: the next frame lays the plot out first, and the
+// pixels per key may change once more.
+void QCPGraph::redrawMovedLines()
+{
+    if (mCore.paintedRecording() > mRecordingBeforeMove)
+        return; // the screen shows lines drawn since
+    if (realVisibility())
+        return linesChanged();
+    ++mRevision; // drawn again when it is shown
+    // A band between lines on a hidden layer is still drawn, from bins of its own reading.
+    if (visible() && mL2Dirty)
+        markDependentsDirty();
 }
 
 QString QCPGraph::defaultComponentName(int index)
