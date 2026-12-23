@@ -73,8 +73,10 @@ private slots:
     void aJobThatThrowsIsNotRestarted();
     void aJobDroppedByItsDeadSchedulerWaitsForTheNext();
     void aNewSchedulerAtADeadOnesAddressGetsTheDroppedJob();
-    void aJobReadsTheRowsItWasMadeFor_data();
-    void aJobReadsTheRowsItWasMadeFor();
+    void aJobReadsTheRowsItStartsWith_data();
+    void aJobReadsTheRowsItStartsWith();
+    void pendingDataRunsBeforeAPendingViewport();
+    void aDeferredRequestSettlesWhenTheTransformIsGone();
     void aJobReadsAUsersSourceItself();
     void workOnThePoolEndsOnThePipelinesThread();
     void workOnThePoolOfADeadPipelineEndsNowhere();

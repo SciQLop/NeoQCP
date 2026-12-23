@@ -37,6 +37,8 @@ private slots:
     void appendsWhileAJobRunsMakeRoomOnce();
     void frontRemovalsWhileAJobRunsMoveNoRow();
     void editsInTheMiddleWhileAJobRuns();
+    void waitingJobsHoldNoRows_data();
+    void waitingJobsHoldNoRows();
     void roomIsMadeAheadOnAWorker();
     void aSmallWindowAtTheEndOfABigBuffer();
     void aCopyLandsOnlyOnItsOwnRows_data();

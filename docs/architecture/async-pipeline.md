@@ -106,7 +106,7 @@ sequenceDiagram
 
 A pipeline runs at most one job at a time. When that job delivers, the pending request (if any) is submitted right away.
 
-A job reads its source on a worker thread, so the rows of that source must not change. When the job is made, on the GUI thread, the pipeline asks the source of a `QCPGraph` for a snapshot, and the job reads that. A snapshot is free: it is another view of the same rows.
+A job reads its source on a worker thread, so the rows of that source must not change. When the job starts, the pipeline asks the source of a `QCPGraph` for a snapshot, on the GUI thread, and the job reads that. A snapshot is free: it is another view of the same rows. A request that waits holds none, so it makes no edit copy the rows.
 
 The rows a graph owns are in blocks of memory that never move, one per column:
 
@@ -158,12 +158,12 @@ Time ─────────────────────────
     Request B was never executed — coalesced away.
 ```
 
-The two kinds of pending request are kept differently:
+A pending request is only noted. Its job is built when it is dispatched, and reads the source as it is then:
 
-- A **data change** is baked into a job at once, with an empty cache, and submitted at **Heavy** priority.
-- A **viewport change** is only flagged. Its job is built when it is dispatched, with the latest viewport and the cache the running job returns, and submitted at **Fast** priority.
+- A **data change** keeps the viewport known when the data changed. Its job starts with an empty cache, at **Heavy** priority.
+- A **viewport change** takes the latest viewport and the cache the running job returns. Its job is submitted at **Fast** priority.
 
-When both are pending, the data job runs first, with the viewport known when the data changed. The viewport job follows it.
+When both are pending, the data job runs first. The viewport job follows it.
 
 ## Transform Kinds
 

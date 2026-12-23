@@ -9,7 +9,6 @@
 #include <cmath>
 #include <cstddef>
 #include <memory>
-#include <numeric>
 #include <span>
 #include <type_traits>
 #include <vector>
@@ -436,9 +435,15 @@ private:
         const auto added = static_cast<qsizetype>(newKeys.size());
         if (room() >= added && !rowsAreShared())
         {
+            // Copied first: the new rows may be some of those that are about to move.
+            std::vector<double> newRows;
+            newRows.reserve(newKeys.size() * static_cast<std::size_t>(mBuffer->columnCount()));
+            for (int c = 0; c < mBuffer->columnCount(); ++c)
+                newRows.insert(newRows.end(), rowsFor(c), rowsFor(c) + added);
             mBuffer->resize(mFirst + mCount + added);
             for (int c = 0; c < mBuffer->columnCount(); ++c)
-                interleaveInPlace(mBuffer->column(c) + mFirst, mCount, rowsFor(c), oldRowsBefore);
+                interleaveInPlace(mBuffer->column(c) + mFirst, mCount, newRows.data() + c * added,
+                                  oldRowsBefore);
             return;
         }
         auto merged = std::make_shared<qcp::RowBuffer>(mBuffer->columnCount(),
@@ -478,8 +483,8 @@ private:
         std::size_t reach = 1;
         while (reach < sortedKeys.size() && condition(sortedKeys[reach - 1]))
             reach *= 2;
-        const auto near = sortedKeys.first(std::min(reach, sortedKeys.size()));
-        return std::ranges::partition_point(near, condition) - near.begin();
+        const auto front = sortedKeys.first(std::min(reach, sortedKeys.size()));
+        return std::ranges::partition_point(front, condition) - front.begin();
     }
 
     //! From the last row down, so that no old row is overwritten before it has moved.
@@ -531,22 +536,27 @@ private:
     {
         if (keys.size() < 2 || std::is_sorted(keys.begin(), keys.end()))
             return;
-        std::vector<int> order(keys.size());
-        std::iota(order.begin(), order.end(), 0);
-        std::sort(order.begin(), order.end(),
-                  [&keys](int a, int b) { return keys[a] < keys[b]; });
-        std::vector<double> sortedKeys;
-        sortedKeys.reserve(keys.size());
-        std::vector<std::vector<double>> sortedColumns(
-            columns.size(), std::vector<double>(keys.size()));
-        for (std::size_t i = 0; i < order.size(); ++i)
+        // The keys lie beside their row numbers: looked up through the numbers, they sort slower.
+        struct KeyedRow
         {
-            sortedKeys.push_back(keys[static_cast<std::size_t>(order[i])]);
-            for (std::size_t c = 0; c < columns.size(); ++c)
-                sortedColumns[c][i] = columns[c][static_cast<std::size_t>(order[i])];
+            double key;
+            std::size_t row;
+        };
+        std::vector<KeyedRow> order;
+        order.reserve(keys.size());
+        for (const double key : keys)
+            order.push_back({ key, order.size() });
+        std::sort(order.begin(), order.end(),
+                  [](const KeyedRow& a, const KeyedRow& b) { return a.key < b.key; });
+        std::ranges::transform(order, keys.begin(), &KeyedRow::key);
+        for (auto& column : columns)
+        {
+            std::vector<double> sorted;
+            sorted.reserve(column.size());
+            for (const KeyedRow& from : order)
+                sorted.push_back(column[from.row]);
+            column = std::move(sorted);
         }
-        keys = std::move(sortedKeys);
-        columns = std::move(sortedColumns);
     }
 
     //! Whether the keys and columns form one row per key, with keys a sort can order.

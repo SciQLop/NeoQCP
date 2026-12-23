@@ -1047,6 +1047,11 @@ void TestMultiDataSource::aSnapshotNeverChanges()
     QVERIFY(holds(alone, expected));
 }
 
+static std::vector<double> keysOf(const Growable& rows)
+{
+    return { rows.rawKeyData(), rows.rawKeyData() + rows.size() };
+}
+
 void TestMultiDataSource::aTailCutThenAnAppendLeavesTheSnapshotAlone()
 {
     Growable source(std::vector<double> { 0.0, 1.0 }, std::vector<std::vector<double>> { { 5.0, 6.0 } });
@@ -1057,8 +1062,6 @@ void TestMultiDataSource::aTailCutThenAnAppendLeavesTheSnapshotAlone()
     QVERIFY(source.removeAfter(1.0));
     QVERIFY(source.append(3.0, std::span(values + 1, 1)));
 
-    const auto keysOf = [](const Growable& rows)
-    { return std::vector<double>(rows.rawKeyData(), rows.rawKeyData() + rows.size()); };
     QCOMPARE(keysOf(*snapshot), (std::vector<double> { 0, 1, 2 }));
     QCOMPARE(snapshot->valueAt(0, 2), 7.0);
     QCOMPARE(keysOf(source), (std::vector<double> { 0, 1, 3 }));
@@ -1083,6 +1086,34 @@ void TestMultiDataSource::twoSnapshotsOfOneSource()
     QVERIFY(holds(*between, after));
     QVERIFY(holds(source, expected));
     QCOMPARE(source.size(), 102);
+}
+
+void TestMultiDataSource::anAppendAfterARemovalOfAllRowsLeavesTheSnapshotAlone()
+{
+    const double value[] = { 9 };
+    Growable source;
+    QVERIFY(source.append({ 0, 1, 2 }, { { 0, 1, 2 } }));
+    const auto snapshot = source.snapshot();
+    QVERIFY(source.removeBefore(10));
+    QVERIFY(source.append(5, value));
+    QCOMPARE(keysOf(*snapshot), (std::vector<double> { 0, 1, 2 }));
+    QCOMPARE(keysOf(source), (std::vector<double> { 5 }));
+}
+
+// The new row is read before the present ones move over it.
+void TestMultiDataSource::aRowOfTheSourceItselfIsInserted()
+{
+    Growable source;
+    QVERIFY(source.append({ 0, 1, 2, 3, 4 }, { { 10, 11, 12, 13, 14 } }));
+    QVERIFY(source.room() > 0);
+    const double* rows = source.rawKeyData();
+    const auto* values = static_cast<const double*>(source.rawColumn(0).data);
+    QVERIFY(source.append(0.5, { values + 3, 1 }));
+    QCOMPARE(source.rawKeyData(), rows);
+    std::vector<double> held;
+    for (qsizetype i = 0; i < source.size(); ++i)
+        held.push_back(source.valueAt(0, i));
+    QCOMPARE(held, (std::vector<double> { 10, 13, 11, 12, 13, 14 }));
 }
 
 void TestMultiDataSource::aFrontRemovalMovesNoRow()
@@ -1300,12 +1331,6 @@ void TestMultiDataSource::aRoomCopyOfOtherRowsIsRefused_data()
         << SourceEdit([](Growable& source) { return source.append({ 5 }, { { 1 }, { 1 } }); });
     QTest::newRow("removal in the middle")
         << SourceEdit([](Growable& source) { return source.removeBetween(100, 200); });
-    QTest::newRow("another source") << SourceEdit(
-        [](Growable& source)
-        {
-            Growable other = sourceWith(plainRows(10));
-            return !other.adopt(source.roomCopy()); // never made either
-        });
 }
 
 void TestMultiDataSource::aRoomCopyOfOtherRowsIsRefused()
@@ -1313,13 +1338,20 @@ void TestMultiDataSource::aRoomCopyOfOtherRowsIsRefused()
     QFETCH(SourceEdit, edit);
     Growable source = sourceWith(plainRows(kBigRows));
     auto copy = source.roomCopy();
-    QVERIFY(edit(source));
-    if (source.size() == kBigRows)
-        return; // the row about another source
     copy.make();
+    QVERIFY(edit(source));
     const double* rows = source.rawKeyData();
     QVERIFY(!source.adopt(copy));
     QCOMPARE(source.rawKeyData(), rows);
+}
+
+void TestMultiDataSource::aRoomCopyOfAnotherSourceIsRefused()
+{
+    const Growable source = sourceWith(plainRows(10));
+    Growable other = sourceWith(plainRows(10));
+    auto copy = source.roomCopy();
+    copy.make();
+    QVERIFY(!other.adopt(copy));
 }
 
 void TestMultiDataSource::growableBlockAppendsDoNotMoveTheRowsEachTime()

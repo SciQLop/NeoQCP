@@ -985,6 +985,50 @@ void TestMultiGraph::editsInTheMiddleWhileAJobRuns()
     QCOMPARE(*rowsRead, (std::vector<qsizetype> { kResampledRows, kResampledRows - 1099 }));
 }
 
+using GraphEdit = std::function<void(QCPGraph*, int)>;
+Q_DECLARE_METATYPE(GraphEdit)
+
+void TestMultiGraph::waitingJobsHoldNoRows_data()
+{
+    QTest::addColumn<bool>("inAPlot");
+    QTest::addColumn<GraphEdit>("edit");
+    QTest::addColumn<int>("expectedMoves");
+    const GraphEdit lateRow = [](QCPGraph* graph, int i) { graph->addData(i + 0.5, -1.0); };
+    const GraphEdit tailCut = [](QCPGraph* graph, int i)
+    { graph->removeDataAfter(kResampledRows - 2.0 - i); };
+    const GraphEdit removal = [](QCPGraph* graph, int i) { graph->removeData(2.0 * i + 1, 2.0 * i + 2); };
+    QTest::newRow("late rows, behind a job") << true << lateRow << 1;
+    QTest::newRow("tail cuts, behind a job") << true << tailCut << 1;
+    QTest::newRow("removals, behind a job") << true << removal << 1;
+    QTest::newRow("late rows, outside a plot") << false << lateRow << 1; // no room behind the rows of setData()
+    QTest::newRow("tail cuts, outside a plot") << false << tailCut << 0;
+    QTest::newRow("removals, outside a plot") << false << removal << 0;
+}
+
+// Only a job that has started reads the rows: an edit moves them once for it, whatever waits.
+void TestMultiGraph::waitingJobsHoldNoRows()
+{
+    QFETCH(bool, inAPlot);
+    QFETCH(GraphEdit, edit);
+    QFETCH(int, expectedMoves);
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    std::vector<double> rows(kResampledRows);
+    std::iota(rows.begin(), rows.end(), 0.0);
+    auto built = std::make_unique<QCPGraph>();
+    auto* mg = built.get();
+    if (inAPlot)
+        mg = mPlot->add(std::move(built)).get();
+    mg->setData(rows, rows);
+    QVERIFY(mg->pipeline().isBusy());
+    QCOMPARE(mg->pipeline().waitsForScheduler(), !inAPlot);
+
+    int moves = 0;
+    for (int i = 0; i < 100; ++i)
+        moves += movesRows(mg, [&] { edit(mg, i); });
+    QCOMPARE(moves, expectedMoves);
+}
+
 namespace {
 constexpr int kBigRows = 300'000; // enough for a worker to make the room
 
@@ -1144,6 +1188,11 @@ void TestMultiGraph::aCopyLandsOnlyOnItsOwnRows_data()
             graph->setDeferredDataSwap(true);
             newData(graph);
             QVERIFY(graph->hasPendingData()); // the displayed rows stay, but no edit reaches them
+        });
+    row("moved to another plot", true, { 0, 10 }, rows, [](QCustomPlot*& plot, QCPGraph* graph, PipelineGate&)
+        {
+            auto* other = new QCustomPlot(plot);
+            QVERIFY(other->add(plot->take(QCPHandle<QCPGraph>(graph))));
         });
     row("removed", false, {}, 0, [](QCustomPlot*&, QCPGraph* graph, PipelineGate&)
         { QCPHandle<QCPGraph>(graph).remove(); });

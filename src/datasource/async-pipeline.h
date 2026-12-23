@@ -34,7 +34,7 @@ struct ViewportParams {
 namespace qcp::detail
 {
 //! What a job reads of \a source: a snapshot when the source can give one, else the source itself.
-//! Called where the job is made, so an edit made there later never reaches the job.
+//! Called when the job starts, on the thread that edits the source: a later edit never reaches the job.
 template <typename In>
 [[nodiscard]] std::shared_ptr<const In> sourceForJob(const std::shared_ptr<const In>& source)
 {
@@ -115,9 +115,21 @@ Q_SIGNALS:
     void busyChanged(bool busy);
 
 protected:
-    //! A transform ready to run.
+    //! A transform ready to run. It holds the rows it reads, so it is made only when it can start.
     using Job = std::function<void()>;
 
+    //! What a job that cannot start yet will be made for.
+    struct Request
+    {
+        ViewportParams viewport;
+        uint64_t generation;
+        QCPPipelineScheduler::Priority priority;
+        bool newData; //!< the cache is of no use to it
+    };
+
+    //! Whether there is something to transform. Without it makeJob() has no job to give.
+    [[nodiscard]] virtual bool hasInput() const { return true; }
+    //! Called with input only.
     virtual Job makeJob(const ViewportParams& vp, std::any cache, uint64_t generation) = 0;
     virtual void applyResult(uint64_t generation, std::any result) = 0;
     void deliverResult(uint64_t generation, std::any cache, std::any result);
@@ -131,20 +143,22 @@ protected:
 
     mutable QMutex mMutex;
     std::any mCache;
-    Job mPending;  // pre-baked job for data changes
+    std::optional<Request> mPendingData; // waits behind the running job
     // Whether the jobs wait for a scheduler instead of running in step with the caller.
     bool mDeferJobs;
     //! Set by retire(): no new job is submitted, and a result that lands is a no-op.
     bool mRetired = false;
     // Submitted while they wait: kept until one arrives (setScheduler).
-    Job mDeferredJob;
-    QCPPipelineScheduler::Priority mDeferredPriority = QCPPipelineScheduler::Heavy;
-    bool mPendingViewport = false;   // deferred viewport job: created at dispatch with restored cache
+    std::optional<Request> mDeferred;
+    bool mPendingViewport = false; // waits behind the running job, and behind mPendingData
     QCPPipelineScheduler::Priority mPendingPriority = QCPPipelineScheduler::Heavy;
-    uint64_t mRunningGeneration = 0;
     bool mJobRunning = false;
 
-    void submit(QCPPipelineScheduler::Priority priority, Job job);
+    //! The request to serve when the running job lands.
+    [[nodiscard]] std::optional<Request> takePending();
+    //! Makes the job and launches it, or keeps the request until a scheduler arrives. Needs input.
+    void submit(QMutexLocker<QMutex>& lock, const Request& request);
+    [[nodiscard]] Job makeJobFor(const Request& request);
     //! Hands the job to the scheduler, or runs it here when there is none.
     void launch(QCPPipelineScheduler* scheduler, QCPPipelineScheduler::Priority priority, Job job);
     //! A scheduler died with the job still in its queue: the newest request starts again.
@@ -153,7 +167,9 @@ protected:
     //! The new busy state if it differs from the last one emitted; call without the lock held.
     [[nodiscard]] std::optional<bool> claimBusyEdge();
     void emitBusyIfNeeded(QMutexLocker<QMutex>& lock);
-    void startJob(QMutexLocker<QMutex>& lock, QCPPipelineScheduler::Priority priority, Job job);
+    void startJob(QMutexLocker<QMutex>& lock, const Request& request);
+    //! Starts a job, or replaces the request that waits for a scheduler: no job runs.
+    void requestNow(QMutexLocker<QMutex>& lock, const Request& request);
     void settleIdle(QMutexLocker<QMutex>& lock, uint64_t gen);
 
     ViewportParams mLastViewport;
@@ -197,7 +213,7 @@ public:
     // Calling it again after setSource() is fine — e.g. to re-bake a captured
     // parameter (QCPColorMap2::setGapThreshold does this) — since makeJob()
     // reads mTransform to build each job's closure, and that closure keeps
-    // its own copy; already-dispatched jobs are unaffected by a later call.
+    // its own copy; jobs that have started are unaffected by a later call.
     void setTransform(TransformKind kind, TransformFn fn)
     {
         mKind = kind;
@@ -282,10 +298,10 @@ public:
     }
 
 protected:
+    [[nodiscard]] bool hasInput() const override { return mSource && mTransform; }
+
     Job makeJob(const ViewportParams& vp, std::any cache, uint64_t generation) override
     {
-        if (!mSource || !mTransform) return {};
-
         auto source = qcp::detail::sourceForJob(mSource);
         auto transform = mTransform;
         auto guard = mDestroyGuard;

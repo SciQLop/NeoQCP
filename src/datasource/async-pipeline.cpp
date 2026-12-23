@@ -98,25 +98,33 @@ void QCPAsyncPipelineBase::emitBusyIfNeeded(QMutexLocker<QMutex>& lock)
 
 void QCPAsyncPipelineBase::setScheduler(QCPPipelineScheduler* scheduler)
 {
+    QMutexLocker lock(&mMutex);
+    if (mRetired)
+        return;
+    mSchedulerSerial = scheduler ? scheduler->serial() : 0;
+    if (mScheduler == scheduler && !mDeferJobs)
+        return;
+    mScheduler = scheduler;
+    mDeferJobs = false;
     // The transform the plottable asked for while it was outside a plot: it starts now, on the pool
     // when there is one, on this thread when the caller explicitly runs without one.
-    Job job;
-    QCPPipelineScheduler::Priority priority = QCPPipelineScheduler::Heavy;
+    const auto deferred = std::exchange(mDeferred, std::nullopt);
+    if (!deferred)
+        return;
+    if (hasInput())
     {
-        QMutexLocker lock(&mMutex);
-        if (mRetired)
-            return;
-        mSchedulerSerial = scheduler ? scheduler->serial() : 0;
-        if (mScheduler == scheduler && !mDeferJobs)
-            return;
-        mScheduler = scheduler;
-        mDeferJobs = false;
-        job = std::exchange(mDeferredJob, {});
-        if (!job)
-            return;
-        priority = mDeferredPriority;
+        submit(lock, *deferred);
+        return;
     }
-    launch(scheduler, priority, std::move(job));
+    // The transform went away meanwhile. Queued, as the end of a job is: a busyChanged slot may
+    // delete the plottable, which is being added to its plot now.
+    mJobRunning = false;
+    QMetaObject::invokeMethod(this, [this]
+    {
+        QMutexLocker relock(&mMutex);
+        if (!mRetired && !mJobRunning)
+            settleIdle(relock, mGeneration.load());
+    }, Qt::QueuedConnection);
 }
 
 void QCPAsyncPipelineBase::deferJobs()
@@ -130,8 +138,8 @@ void QCPAsyncPipelineBase::retire()
 {
     QMutexLocker lock(&mMutex);
     mRetired = true;
-    mDeferredJob = {};
-    mPending = {};
+    mDeferred.reset();
+    mPendingData.reset();
     mPendingViewport = false;
     // No result is coming for the newest generation, so isBusy() must not wait for one.
     mDisplayedGeneration = mGeneration.load();
@@ -140,7 +148,7 @@ void QCPAsyncPipelineBase::retire()
 bool QCPAsyncPipelineBase::waitsForScheduler() const
 {
     QMutexLocker lock(&mMutex);
-    return bool(mDeferredJob);
+    return mDeferred.has_value();
 }
 
 void QCPAsyncPipelineBase::launch(QCPPipelineScheduler* scheduler,
@@ -183,51 +191,61 @@ void QCPAsyncPipelineBase::restartDroppedJob(quint64 schedulerSerial)
         mDeferJobs = true;
     }
     // The dropped job took the cache with it, and the newest request covers the ones waiting.
-    mPending = {};
+    mPendingData.reset();
     mPendingViewport = false;
     const uint64_t latest = mGeneration.load();
-    Job job = latest > mDisplayedGeneration ? makeJob(mLastViewport, std::any{}, latest) : Job{};
-    if (!job)
+    if (latest <= mDisplayedGeneration || !hasInput())
     {
         mJobRunning = false;
         settleIdle(lock, latest);
         return;
     }
-    lock.unlock();
-    submit(QCPPipelineScheduler::Heavy, std::move(job));
+    submit(lock, { mLastViewport, latest, QCPPipelineScheduler::Heavy, true });
+}
+
+QCPAsyncPipelineBase::Job QCPAsyncPipelineBase::makeJobFor(const Request& request)
+{
+    return makeJob(request.viewport, request.newData ? std::any {} : std::move(mCache),
+                   request.generation);
+}
+
+std::optional<QCPAsyncPipelineBase::Request> QCPAsyncPipelineBase::takePending()
+{
+    if (mPendingData)
+    {
+        mPendingData->priority = mPendingPriority;
+        return std::exchange(mPendingData, std::nullopt);
+    }
+    if (std::exchange(mPendingViewport, false))
+        return Request { mLastViewport, mGeneration.load(), mPendingPriority, false };
+    return std::nullopt;
 }
 
 // A busyChanged slot may delete the plottable that owns this pipeline, so the job is handed to
 // the scheduler first and the signal comes last.
-void QCPAsyncPipelineBase::submit(QCPPipelineScheduler::Priority priority, Job job)
+void QCPAsyncPipelineBase::submit(QMutexLocker<QMutex>& lock, const Request& request)
 {
-    QCPPipelineScheduler* scheduler = nullptr;
+    QCPPipelineScheduler* const scheduler = mScheduler;
+    if (!scheduler && mDeferJobs)
     {
-        QMutexLocker lock(&mMutex);
-        if (mRetired)
-            return;
-        scheduler = mScheduler;
-        if (!scheduler && mDeferJobs)
-        {
-            // Outside a plot (built, not placed yet, or taken): running the job here would make
-            // a data constructor block the caller for a whole L1 pass over a large source.
-            // mJobRunning stays true, and a change that comes meanwhile replaces this job (see
-            // onDataChanged), so only the newest transform runs when the plottable joins a plot.
-            mDeferredJob = std::move(job);
-            mDeferredPriority = priority;
-            return;
-        }
+        // Outside a plot (built, not placed yet, or taken): running the job here would make
+        // a data constructor block the caller for a whole L1 pass over a large source.
+        // mJobRunning stays true, and a change that comes meanwhile replaces this request (see
+        // onDataChanged), so only the newest transform runs when the plottable joins a plot.
+        mDeferred = request;
+        lock.unlock();
+        return;
     }
-    launch(scheduler, priority, std::move(job));
+    Job job = makeJobFor(request);
+    lock.unlock();
+    launch(scheduler, request.priority, std::move(job));
 }
 
-void QCPAsyncPipelineBase::startJob(QMutexLocker<QMutex>& lock,
-                                    QCPPipelineScheduler::Priority priority, Job job)
+void QCPAsyncPipelineBase::startJob(QMutexLocker<QMutex>& lock, const Request& request)
 {
     mJobRunning = true;
     const bool becameBusy = !std::exchange(mWasBusy, true);
-    lock.unlock();
-    submit(priority, std::move(job));
+    submit(lock, request);
     // Last, and callers return at once: a slot may delete the owner and this pipeline. No plot to
     // deliver through, and a worker thread can reach this.
     if (becameBusy)
@@ -243,41 +261,42 @@ void QCPAsyncPipelineBase::onDataChanged()
         return;
     uint64_t gen = ++mGeneration;
     mCache = std::any{};
+    const Request request { mLastViewport, gen, QCPPipelineScheduler::Heavy, true };
 
-    if (mJobRunning && mDeferredJob)
+    if (mJobRunning && !mDeferred)
     {
-        // Nothing runs yet: the job waits for a plot. The newest data replaces it, and anything
-        // queued behind it, so arrival runs one transform, not one per change.
-        mDeferredJob = makeJob(mLastViewport, std::any{}, gen);
-        mDeferredPriority = QCPPipelineScheduler::Heavy;
-        mPending = {};
-        mPendingViewport = false;
-        if (!mDeferredJob)
-        {
-            mJobRunning = false;
-            settleIdle(lock, gen);
-            return;
-        }
-    }
-    else if (mJobRunning)
-    {
-        mPending = makeJob(mLastViewport, std::any{}, gen);
+        // Without input nothing waits, and the running job settles the pipeline when it lands.
+        mPendingData = hasInput() ? std::optional(request) : std::nullopt;
         mPendingViewport = false;
         mPendingPriority = QCPPipelineScheduler::Heavy;
-    }
-    else
-    {
-        auto job = makeJob(mLastViewport, std::any{}, gen);
-        if (!job)
-        {
-            settleIdle(lock, gen);
-            return;
-        }
-        startJob(lock, QCPPipelineScheduler::Heavy, std::move(job));
+        emitBusyIfNeeded(lock);
         return;
     }
+    requestNow(lock, request);
+}
 
-    emitBusyIfNeeded(lock);
+void QCPAsyncPipelineBase::requestNow(QMutexLocker<QMutex>& lock, const Request& request)
+{
+    if (!hasInput())
+    {
+        mDeferred.reset();
+        mJobRunning = false;
+        settleIdle(lock, request.generation);
+        return;
+    }
+    if (mDeferred)
+    {
+        // Nothing runs yet: a request waits for a plot. The newest one replaces it, and anything
+        // queued behind it, so arrival runs one transform, not one per change.
+        const bool newData = request.newData || mDeferred->newData;
+        mDeferred = request;
+        mDeferred->newData = newData;
+        mPendingData.reset();
+        mPendingViewport = false;
+        emitBusyIfNeeded(lock);
+        return;
+    }
+    startJob(lock, request);
 }
 
 bool QCPAsyncPipelineBase::claimDisplayedGeneration(uint64_t generation)
@@ -339,40 +358,14 @@ void QCPAsyncPipelineBase::onViewportChanged(const ViewportParams& vp)
     uint64_t gen = ++mGeneration;
     mLastViewport = vp;
 
-    if (mJobRunning && mDeferredJob)
-    {
-        // The waiting job has not started either: the newest viewport replaces it, with the cache
-        // it left untouched.
-        mDeferredJob = makeJob(vp, std::move(mCache), gen);
-        mDeferredPriority = QCPPipelineScheduler::Fast;
-        mPending = {};
-        mPendingViewport = false;
-        if (!mDeferredJob)
-        {
-            mJobRunning = false;
-            settleIdle(lock, gen);
-            return;
-        }
-    }
-    else if (mJobRunning)
+    if (mJobRunning && !mDeferred)
     {
         mPendingViewport = true;
         mPendingPriority = QCPPipelineScheduler::Fast;
-    }
-    else
-    {
-        auto cache = std::move(mCache);
-        auto job = makeJob(vp, std::move(cache), gen);
-        if (!job)
-        {
-            settleIdle(lock, gen);
-            return;
-        }
-        startJob(lock, QCPPipelineScheduler::Fast, std::move(job));
+        emitBusyIfNeeded(lock);
         return;
     }
-
-    emitBusyIfNeeded(lock);
+    requestNow(lock, { vp, gen, QCPPipelineScheduler::Fast, false });
 }
 
 void QCPAsyncPipelineBase::deliverResult(uint64_t generation, std::any cache, std::any result)
@@ -387,46 +380,16 @@ void QCPAsyncPipelineBase::deliverResult(uint64_t generation, std::any cache, st
         return;
     mCache = std::move(cache);
 
-    bool idle = false;
-
-    if (mPending || mPendingViewport)
-    {
-        auto priority = mPendingPriority;
-        mRunningGeneration = mGeneration.load();
-
-        Job job;
-        if (mPending)
-        {
-            // Data change: pre-baked job (cache was cleared)
-            job = std::exchange(mPending, {});
-        }
-        else
-        {
-            // Viewport change: create job now with the restored cache
-            mPendingViewport = false;
-            auto jobCache = std::move(mCache);
-            job = makeJob(mLastViewport, std::move(jobCache), mRunningGeneration);
-        }
-
-        if (!job)
-        {
-            mJobRunning = false;
-            mPendingViewport = false;
-            idle = true;
-            lock.unlock();
-        }
-        else
-        {
-            lock.unlock();
-            submit(priority, std::move(job));
-        }
-    }
-    else
+    const auto next = takePending();
+    const bool idle = !next || !hasInput();
+    if (idle)
     {
         mJobRunning = false;
-        idle = true;
+        mPendingViewport = false;
         lock.unlock();
     }
+    else
+        submit(lock, *next);
 
     if (claimDisplayedGeneration(generation))
     {
@@ -443,7 +406,7 @@ void QCPAsyncPipelineBase::deliverResult(uint64_t generation, std::any cache, st
     {
         // Nothing is running or pending: catch mDisplayedGeneration up to the
         // latest bumped generation. Without this, a data/viewport change that
-        // built an empty pending job (e.g. source cleared while this job was
+        // had nothing to build a job for (e.g. source cleared while this job was
         // in flight) leaves its newer generation stranded — isBusy() would
         // report true forever since no further result will ever arrive for it.
         // A finished() receiver may have started a job meanwhile (QCPHistogram

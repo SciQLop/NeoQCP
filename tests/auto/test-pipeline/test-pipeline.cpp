@@ -1371,15 +1371,16 @@ void TestPipeline::aNewSchedulerAtADeadOnesAddressGetsTheDroppedJob()
     QVERIFY(!pipeline.isBusy());
 }
 
-void TestPipeline::aJobReadsTheRowsItWasMadeFor_data()
+void TestPipeline::aJobReadsTheRowsItStartsWith_data()
 {
     QTest::addColumn<bool>("waitsForAScheduler");
     QTest::newRow("running") << false;
     QTest::newRow("deferred") << true;
 }
 
-// The source a graph owns is edited while its jobs run or wait: each reads a snapshot.
-void TestPipeline::aJobReadsTheRowsItWasMadeFor()
+// The source a graph owns is edited while its jobs run or wait: each reads a snapshot taken when it
+// starts.
+void TestPipeline::aJobReadsTheRowsItStartsWith()
 {
     QFETCH(bool, waitsForAScheduler);
     QSemaphore gate;
@@ -1399,22 +1400,90 @@ void TestPipeline::aJobReadsTheRowsItWasMadeFor()
     const auto source = std::make_shared<QCPGrowableMultiDataSource>(std::vector<double> { 0, 1, 2 },
                                                                      oneColumn({ 0, 1, 2 }));
     const double value[] = { 9 };
+    QSignalSpy finished(&pipeline, &QCPGraphPipeline::finished);
     pipeline.setSource(source);
     QVERIFY(source->append(3, value));
     QVERIFY(source->removeBefore(1));
-    if (!waitsForAScheduler)
-        pipeline.onDataChanged(); // waits behind the running job
+    pipeline.onDataChanged(); // its job waits behind the running one, or for the scheduler
     QVERIFY(source->append(1.5, value));
     QVERIFY(source->removeAfter(2));
 
-    gate.release(2);
     if (waitsForAScheduler)
         pipeline.setScheduler(&scheduler);
+    else
+    {
+        gate.release();
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 5000);
+    }
+    QVERIFY(source->removeAfter(1.2)); // the job has started
+    gate.release();
     QTRY_VERIFY_WITH_TIMEOUT(!pipeline.isBusy(), 5000);
-    std::vector<std::vector<double>> expected { { 0, 1, 2 } };
+    std::vector<std::vector<double>> expected { { 1, 1.5, 2 } };
     if (!waitsForAScheduler)
-        expected.push_back({ 1, 2, 3 });
+        expected.insert(expected.begin(), { 0, 1, 2 });
     QCOMPARE(keysRead, expected);
+}
+
+void TestPipeline::pendingDataRunsBeforeAPendingViewport()
+{
+    struct Run
+    {
+        double keyEnd;
+        bool hadCache;
+        bool operator==(const Run&) const = default;
+    };
+    QSemaphore gate;
+    std::vector<Run> runs; // one at a time
+    QThreadPool pool;
+    QCPPipelineScheduler scheduler(&pool);
+    QCPGraphPipeline pipeline(&scheduler);
+    pipeline.setTransform(TransformKind::ViewportDependent,
+                          [&](const QCPMultiDataSource&, const ViewportParams& viewport, std::any& cache)
+                              -> std::shared_ptr<QCPMultiDataSource>
+                          {
+                              gate.acquire();
+                              runs.push_back({ viewport.keyRange.upper, cache.has_value() });
+                              cache = 1;
+                              return {};
+                          });
+    const auto show = [&](double keyEnd)
+    {
+        ViewportParams viewport;
+        viewport.keyRange = QCPRange(0, keyEnd);
+        pipeline.onViewportChanged(viewport);
+    };
+    QSignalSpy finished(&pipeline, &QCPGraphPipeline::finished);
+    pipeline.setSource(oneColumnSource({ 0, 1 }, { 0, 1 }));
+    show(1);
+    pipeline.onDataChanged();
+    show(2);
+    show(3);
+    gate.release(3);
+    QTRY_VERIFY_WITH_TIMEOUT(!pipeline.isBusy(), 5000);
+    QCOMPARE(runs.size(), std::size_t(3));
+    QVERIFY((runs[1] == Run { 1, false }));
+    QVERIFY((runs[2] == Run { 3, true }));
+    QCOMPARE(finished.count(), 3);
+    QCOMPARE(finished.last().first().toULongLong(), pipeline.currentGeneration());
+}
+
+void TestPipeline::aDeferredRequestSettlesWhenTheTransformIsGone()
+{
+    QCPPipelineScheduler scheduler;
+    QCPGraphPipeline pipeline(nullptr);
+    pipeline.setTransform(TransformKind::ViewportIndependent,
+                          [](const QCPMultiDataSource&, const ViewportParams&, std::any&)
+                              -> std::shared_ptr<QCPMultiDataSource> { return {}; });
+    pipeline.setSource(oneColumnSource({ 0, 1 }, { 0, 1 }));
+    QVERIFY(pipeline.isBusy());
+    pipeline.clearTransform();
+
+    QSignalSpy busyChanged(&pipeline, &QCPGraphPipeline::busyChanged);
+    pipeline.setScheduler(&scheduler);
+    QVERIFY(!pipeline.waitsForScheduler());
+    QCOMPARE(busyChanged.count(), 0); // a slot may delete the plottable, not from in here
+    QTRY_VERIFY_WITH_TIMEOUT(!pipeline.isBusy(), 5000);
+    QCOMPARE(busyChanged.count(), 1);
 }
 
 void TestPipeline::aJobReadsAUsersSourceItself()
