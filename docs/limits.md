@@ -50,6 +50,10 @@ See {doc}`graphs`.
   A graph that was drawn from its raw rows (a small one, or a big one zoomed in to a few thousand rows) has no old line.
   Up to 250 000 values, its new line is there at once.
   With more, or after several such edits in one turn of the event loop, the raw rows are drawn until the summary is ready, and a frame of many millions of them is slow.
+  New data with more values that is edited like this before its first frame is not drawn until the summary is ready.
+- **A big graph can disappear for a moment when its key axis turns to or from symlog.**
+  Its old line does not hold in the new space, so another plottable on the same layer is drawn without it until the new summary is ready.
+  A graph that was drawn from its raw rows stays on screen.
 
 ## Other plottables
 

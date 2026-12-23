@@ -194,7 +194,7 @@ bool QCPGraph::measuresGapsLikeTheL1() const
 // moves, as dataChanged() moves it.
 void QCPGraph::restartL1Cache()
 {
-    waitForSummary();
+    dropSummary(drawsRawRows());
     mL2Result.reset();
     if (drawsInDataSpace() || !mDataSource)
     {
@@ -985,13 +985,12 @@ void QCPGraph::dataChanged()
     // Once per frame: each of many inserts in a turn would read all the rows again.
     const bool mayReadTheRows = mOwnedSource && (!mNeedsResampling || mBinnedView);
     shownRowsChanged();
-    mHasNoSummary = mNeedsResampling && rawRowsWereShown;
+    dropSummary(rawRowsWereShown);
     if (mHasNoSummary && mayReadTheRows)
     {
         summariseTheRawRows();
         return;
     }
-    waitForSummary();
     // The old bins stay on screen until a job replaces them. With no job to come, the raw rows are
     // what is drawn. The rows the old bins came from may have moved: they give no colour any more.
     mL2HasOrigin = false;
@@ -1098,6 +1097,13 @@ bool QCPGraph::drawsRawRows() const
     const bool isSmall = static_cast<int64_t>(mDataSource->size()) * mDataSource->columnCount()
         <= qcp::kMostValuesToRead;
     return mL1Cache && !mL2Result && (mRawRowsOnScreen || isSmall);
+}
+
+// The summary is of no use any more. A graph below the threshold needs none.
+void QCPGraph::dropSummary(bool rawRowsWereShown)
+{
+    mHasNoSummary = mNeedsResampling && rawRowsWereShown;
+    waitForSummary();
 }
 
 // What is drawn until the job lands is decided here: the raw rows when they are on screen, else the

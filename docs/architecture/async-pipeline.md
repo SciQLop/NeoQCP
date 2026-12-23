@@ -138,7 +138,7 @@ Rows appended to a graph's own data, or removed at the front, need no job: the g
 - A job that landed with too many missed rows to read on the GUI thread. One more job reads them.
 - A job that ended without a summary, when rows came since it started and there are too many to read at once. For the same rows it is not tried again.
 
-Any other edit, such as an insert in the middle, requests a job for a graph above the threshold. There is one exception: when the raw rows are on screen and the graph has at most 250 000 values, the GUI thread makes the new summary at once. It does so for one edit per frame; a second one requests a job. `QCPGraph::waitForSummary()` decides what is drawn until a job lands: the raw rows if they are on screen, else the old bins.
+Any other edit, such as an insert in the middle, requests a job for a graph above the threshold. There is one exception: when the raw rows are on screen and the graph has at most 250 000 values, the GUI thread makes the new summary at once. It does so for one edit per frame; a second one requests a job. `QCPGraph::waitForSummary()` decides what is drawn until a job lands: the raw rows if they are on screen, else the old bins. A key axis that turns to or from symlog asks for a job too. It keeps the raw rows in the same way, but not the old bins: they do not hold in the new space. With neither, as for new data that no frame has drawn, nothing is drawn until the job lands. A graph of at most 250 000 values that no frame has drawn is the exception: its raw rows are drawn.
 
 ## Busy State
 

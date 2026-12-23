@@ -604,6 +604,7 @@ private:
     mutable bool mRawRowsOnScreen = false; //!< what the last frame drew
     [[nodiscard]] bool drawsRawRows() const;
     void summariseTheRawRows();
+    void dropSummary(bool rawRowsWereShown);
     void waitForSummary();
     void useNoSummary();
     void shownRowsChanged();

@@ -2277,6 +2277,12 @@ void TestMultiGraph::anInsertKeepsTheRawRowsOnScreen_data()
         << Edit([](QCPGraph* graph) { appendRamp(graph, 10); insertRow(graph, 200'000); }) << 1;
     QTest::newRow("a big append in the same turn") << small << 1 << 90'000.0 << false
         << Edit([](QCPGraph* graph) { appendRamp(graph, 300'000); insertRow(graph); }) << 2;
+    const Edit symlog = [](QCPGraph* graph) { graph->keyAxis()->setScale(QCPScale::symlog(10)); };
+    QTest::newRow("zoomed in, to a symlog axis") << 300'000 << 1 << 500.0 << false << symlog << 1;
+    QTest::newRow("zoomed in, to a symlog axis and back") << 300'000 << 1 << 500.0 << false
+        << Edit([=](QCPGraph* graph) { symlog(graph); graph->keyAxis()->setScale(QCPScale::linear()); }) << 2;
+    QTest::newRow("below the threshold, to a symlog axis") << small << 1 << 500.0 << false << symlog << 0;
+    QTest::newRow("staged, zoomed in, to a symlog axis") << 300'000 << 1 << 500.0 << true << symlog << 1;
     QTest::newRow("staged, past the threshold") << small << 1 << 90'000.0 << true << inserts(20'000) << 1;
     QTest::newRow("staged, a removal") << 130'000 << 1 << 130'000.0 << true
         << Edit([](QCPGraph* graph) { graph->removeData(10, 20); }) << 1;
