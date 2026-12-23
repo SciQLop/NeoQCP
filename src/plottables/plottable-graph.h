@@ -384,7 +384,7 @@ protected:
     mutable QCPGraphPipeline mPipeline;
     mutable std::shared_ptr<qcp::algo::RowSummary> mL1Cache;
     mutable std::shared_ptr<QCPMultiDataSource> mL2Result;
-    mutable bool mL2Dirty = false;
+    mutable std::optional<ViewportParams> mBinnedView; // what mL2Result was made for from mL1Cache
     bool mNeedsResampling = false;
     //! Whether the cartesian pipeline is bypassed (the data-space branch): a system change clears
     //! the bins only when the branch itself changes, not on an axis change within cartesian.
@@ -537,7 +537,11 @@ protected:
                   qsizetype end) const;
     void recordErrorBars(QCPDrawContext& context, const QCPMultiDataSource& ds,
                          bool rawRows, qsizetype begin, qsizetype end) const;
-    void rebuildL2(const ViewportParams& vp) const;
+    void setSummary(std::shared_ptr<qcp::algo::RowSummary> summary) const;
+    //! What the bins depend on: the shown keys, the key scale and the length of the key axis.
+    [[nodiscard]] ViewportParams viewToBin() const;
+    [[nodiscard]] bool binsFitTheView() const;
+    void fitBinsToTheView() const;
     void onViewportChanged();
     void redrawMovedLines();
     void onKeyScaleChanged();

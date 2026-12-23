@@ -327,7 +327,7 @@ inline std::shared_ptr<QCPMultiDataSource> buildL1Cache(
     if (!foundRange || keyRange.size() <= 0)
         return nullptr;
 
-    // The request itself is not stored in the summary: extractL1Cache moves the summary out of the
+    // The request itself is not stored in the summary: takeSummary moves the summary out of the
     // pipeline slot after every build, so a flag stored there would be lost. The graph owns that
     // state instead; this check only keeps a summary without row numbers from being reused when
     // they are wanted.

@@ -2056,14 +2056,14 @@ void TestPipeline::multiGraphL2RebuildDeferredToDraw()
 
     auto oldL2 = g->mL2Result;
 
-    // Change viewport — L2 should NOT be rebuilt yet (just flagged dirty)
+    // Change viewport — L2 should NOT be rebuilt yet
     mPlot->xAxis->setRange(0, N / 2);
-    QVERIFY(g->mL2Dirty);
+    QVERIFY(!g->binsFitTheView());
     QCOMPARE(g->mL2Result, oldL2); // still the old L2
 
     // Now replot — draw() should rebuild L2
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(!g->mL2Dirty);
+    QVERIFY(g->binsFitTheView());
     QVERIFY(g->mL2Result);
     QVERIFY(g->mL2Result != oldL2); // rebuilt with new viewport
 }
@@ -2095,19 +2095,19 @@ void TestPipeline::multiGraphL2CoalescesMultipleViewportChanges()
         mPlot->xAxis->setRange(offset, offset + N / 2);
     }
 
-    // L2 should still be the old one — dirty flag set but not yet rebuilt
-    QVERIFY(g->mL2Dirty);
+    // L2 should still be the old one — not yet rebuilt
+    QVERIFY(!g->binsFitTheView());
     QCOMPARE(g->mL2Result, oldL2);
 
     // Single replot rebuilds L2 once with the final viewport
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
-    QVERIFY(!g->mL2Dirty);
+    QVERIFY(g->binsFitTheView());
     QVERIFY(g->mL2Result != oldL2);
 }
 
 void TestPipeline::multiGraphL2DirtyAfterL1Ready()
 {
-    // When L1 finishes, L2 should be marked dirty (not built inline).
+    // When L1 finishes, L2 is not built inline: the next frame does it.
     auto* g = mPlot->add<QCPGraph>().get();
     const int N = 10'000'001;
     auto source = std::make_shared<SyntheticLargeMultiSource>(N, 1);
@@ -2118,21 +2118,19 @@ void TestPipeline::multiGraphL2DirtyAfterL1Ready()
     QSignalSpy spy(&g->pipeline(), &QCPGraphPipeline::finished);
     g->setDataSource(source);
 
-    // Before L1 finishes: no L1 cache, no L2, not dirty
+    // Before L1 finishes: no L1 cache, no L2
     QVERIFY(!g->mL1Cache);
     QVERIFY(!g->mL2Result);
-    QVERIFY(!g->mL2Dirty);
 
     // Wait for L1
     QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
     // Process the queued replot from onL1Ready
     QCoreApplication::processEvents();
 
-    // After L1 delivery: L1 cache exists, L2 dirty flag was set,
-    // and the queued replot should have rebuilt L2
+    // After L1 delivery: L1 cache exists, and the queued replot should have built L2
     QVERIFY(g->mL1Cache);
     QVERIFY(g->mL2Result);
-    QVERIFY(!g->mL2Dirty); // cleared by draw()
+    QVERIFY(g->binsFitTheView());
 }
 
 // --- Histogram binner tests ---
@@ -4763,6 +4761,14 @@ void TestPipeline::stepCentreOnANegativeLogAxis()
 
 namespace
 {
+const qcp::PolylineDataCmd* recordedLine(const QCPDrawList& recorded)
+{
+    for (const auto& command : recorded.commands)
+        if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
+            return line;
+    return nullptr;
+}
+
 // How many of the pixel columns of the plot a recorded line has a point in.
 int columnsDrawn(const QCPDrawList& recorded, const QCPAxis& keyAxis)
 {
@@ -5004,6 +5010,82 @@ void TestPipeline::anExportDoesNotSettleAPanOnTheScreen()
     QTRY_VERIFY_WITH_TIMEOUT(!graph->mCore.drawnForAnotherRange(graph->view()), 1500);
 }
 
+void TestPipeline::theBinsFitTheSizeTheyAreDrawnAt_data()
+{
+    QTest::addColumn<bool>("keysGoUp");
+    QTest::addColumn<QSize>("exportBefore"); // empty: none
+    QTest::addColumn<QSize>("window"); // of the last frame on the screen; empty: the export is what counts
+    const QSize none;
+    for (const bool up : { false, true })
+    {
+        const auto along = [up](int length) { return up ? QSize(300, length) : QSize(length, 300); };
+        const char* keys = up ? "keys go up" : "keys go right";
+        QTest::addRow("%s, the first frame", keys) << up << none << along(500);
+        QTest::addRow("%s, the window grows", keys) << up << none << along(3000);
+        QTest::addRow("%s, the window shrinks", keys) << up << none << along(400);
+        QTest::addRow("%s, a small export, then a frame", keys) << up << along(150) << along(500);
+        QTest::addRow("%s, a large export", keys) << up << along(3000) << none;
+    }
+}
+
+void TestPipeline::theBinsFitTheSizeTheyAreDrawnAt()
+{
+    QFETCH(bool, keysGoUp);
+    QFETCH(QSize, exportBefore);
+    QFETCH(QSize, window);
+    constexpr std::size_t rows = 1'000'000;
+    std::vector<double> keys(rows), values(rows);
+    for (std::size_t i = 0; i < rows; ++i)
+    {
+        keys[i] = 0.001 * double(i);
+        values[i] = double(i % 2);
+    }
+    const auto keyAxis = keysGoUp ? mPlot->yAxis : mPlot->xAxis;
+    mPlot->resize(keysGoUp ? QSize(300, 500) : QSize(500, 300));
+    keyAxis->setRange(200, 400);
+    auto* graph = mPlot->axisRect()->add<QCPGraph>(keyAxis, keysGoUp ? mPlot->xAxis : mPlot->yAxis).get();
+    QSignalSpy spy(&graph->pipeline(), &QCPGraphPipeline::finished);
+    graph->setDataSource(oneColumnSource(std::move(keys), std::move(values)));
+    QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 30000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(graph->mL2Result);
+    QTest::qWait(300); // whatever the first frames started is over
+
+    const auto keyPixels = [&] { return keysGoUp ? mPlot->axisRect()->height() : mPlot->axisRect()->width(); };
+    int pixels = 0;
+    if (!exportBefore.isEmpty())
+    {
+        if (!window.isEmpty())
+            keyAxis->setRange(200, 401); // the export is the first to draw this view
+        const auto noted = connect(mPlot, &QCustomPlot::afterLayout, mPlot, [&] { pixels = std::max(pixels, keyPixels()); });
+        QVERIFY(!mPlot->toPixmap(exportBefore.width(), exportBefore.height()).isNull());
+        disconnect(noted);
+    }
+    if (!window.isEmpty())
+    {
+        mPlot->resize(window);
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        pixels = keyPixels();
+    }
+
+    const auto* line = recordedLine(graph->mCore.recordedList());
+    QVERIFY(line);
+    // A lowest and a highest value for each pixel of the view.
+    const auto inView = std::ranges::count_if(*line->points, [&](const QPointF& p) { return keyAxis->range().contains(p.x()); });
+    QVERIFY2(inView > 1.9 * pixels, qPrintable(QString("%1 points for %2 pixels").arg(inView).arg(pixels)));
+}
+
+void TestPipeline::anExportOfAnotherSizeAsksForNoFrame()
+{
+    auto* graph = drawnMillionRows(QCPScale(), QCPRange(0, 1000), QCPRange(200, 400));
+    QVERIFY(graph && graph->mL2Result);
+    QSignalSpy frames(mPlot, &QCustomPlot::afterReplot);
+    QVERIFY(!mPlot->toPixmap(3000, 300).isNull());
+    const auto duringTheExport = frames.count();
+    QTest::qWait(300);
+    QCOMPARE(frames.count(), duringTheExport);
+}
+
 namespace {
 // Notes the key range of the last recording made for the screen.
 class NotingBand : public QCPFillBetween
@@ -5220,7 +5302,6 @@ void TestPipeline::aBandIsDrawnForThePresentRange()
         shown.plot->xAxis->setRange(0, 200);
         QVERIFY(shown.plot->addLayer("lines") && shown.plot->addLayer("band"));
         shown.plot->layer("lines")->setVisible(lines != "never drawn");
-        shown.plot->axisRect()->setAutoMargins(QCP::msNone); // the bins stay those of one size
         // Rows in a quarter of the view: too few for the band to bin them, so a pan keeps its recording.
         shown.first = shown.addLine(150, 0);
         shown.second = shown.addLine(emptyAtFirst ? 250 : 150, 1);
@@ -5424,13 +5505,6 @@ private:
     std::vector<double> mKeys;
 };
 
-const qcp::PolylineDataCmd* recordedLine(const QCPDrawList& recorded)
-{
-    for (const auto& command : recorded.commands)
-        if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command))
-            return line;
-    return nullptr;
-}
 }
 
 void TestPipeline::theSourcesOwnLinesAreAskedInEveryView_data()

@@ -169,7 +169,6 @@ void QCPGraph::followAxes()
         mAxisLinks << connect(valueAxisRaw(), &QCPAxis::scaleChanged, this,
                               [this] { linesChanged(); });
     linesChanged(); // pixels computed for the old axes mean nothing on the new ones
-    mL2Dirty = mL1Cache != nullptr; // nor do the bins resampled for the old key range
     // An axis change inside the cartesian branch keeps the L1 only while gaps are measured in the
     // same space. A job already in flight matters as much as a cache -- it was made from a closure
     // baked in the old space.
@@ -195,9 +194,8 @@ bool QCPGraph::measuresGapsLikeTheL1() const
 // moves, as dataChanged() moves it.
 void QCPGraph::restartL1Cache()
 {
-    mL1Cache.reset();
+    setSummary(nullptr);
     mL2Result.reset();
-    mL2Dirty = false;
     if (drawsInDataSpace() || !mDataSource)
     {
         linesChanged();
@@ -244,9 +242,8 @@ void QCPGraph::systemDidChange()
     {
         if (!mPipelineBypassed)
         {
-            mL1Cache.reset();
+            setSummary(nullptr);
             mL2Result.reset();
-            mL2Dirty = false;
         }
         mPipelineBypassed = true;
         mNeedsResampling = false;
@@ -265,9 +262,8 @@ void QCPGraph::systemDidChange()
     }
     if (!std::exchange(mPipelineBypassed, false))
         return; // a change within the cartesian branch
-    mL1Cache.reset();
+    setSummary(nullptr);
     mL2Result.reset();
-    mL2Dirty = false;
     mNeedsResampling = mDataSource && isAboveResampleThreshold(*mDataSource);
     // I2: returning to cartesian with a staged source re-stages that source, so its job carries
     // its own generation and its L1 can never be the displayed source's. Colour values stashed for
@@ -670,9 +666,8 @@ void QCPGraph::applySourceNow(std::shared_ptr<QCPMultiDataSource> source)
     linesChanged();
     mL2HasOrigin = false;
     syncComponentCount(mDataSource.get());
-    mL1Cache.reset();
+    setSummary(nullptr);
     mL2Result.reset();
-    mL2Dirty = false;
     mNeedsResampling = mDataSource && !drawsInDataSpace() && isAboveResampleThreshold(*mDataSource);
     if (drawsInDataSpace() || !mDataSource)
     {
@@ -757,10 +752,9 @@ bool QCPGraph::commitPendingData()
     const QPointer<QCPGraph> alive(this);
     mDataSource = std::move(mPendingSource);
     mDataSource->setGapThreshold(mGapThreshold);
-    mL1Cache = std::move(mPendingL1);
+    setSummary(std::move(mPendingL1));
     mPendingReady = false;
     mL2Result.reset();
-    mL2Dirty = mL1Cache != nullptr;
     mNeedsResampling = !drawsInDataSpace() && isAboveResampleThreshold(*mDataSource);
 
     if (mPendingColorValues
@@ -832,11 +826,7 @@ const QCPMultiDataSource* QCPGraph::drawnDataSourceRaw(bool exporting) const
 {
     if (drawsInDataSpace() || !mNeedsResampling || (exporting && !mL1Cache))
         return mDataSource.get();
-    if (mL1Cache && mL2Dirty)
-    {
-        rebuildL2(ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw()));
-        mL2Dirty = false;
-    }
+    fitBinsToTheView();
     return mL2Result ? mL2Result.get() : mDataSource.get();
 }
 
@@ -854,8 +844,7 @@ void QCPGraph::dataChanged()
             bakeL1Transform(*mDataSource);
     }
 
-    mL1Cache.reset();
-    mL2Dirty = false;
+    setSummary(nullptr);
     // The old bins stay on screen until a job replaces them. With no job to come, the raw rows are
     // what is drawn. The rows the old bins came from may have moved: they give no colour any more.
     mL2HasOrigin = false;
@@ -891,14 +880,14 @@ void QCPGraph::onL1Ready(uint64_t generation)
     {
         if (generation < mPendingGeneration)
             return; // result of a superseded pending source
-        [[maybe_unused]] bool l2Dirty = false; // recomputed from mL1Cache by commitPendingData()
-        qcp::extractL1Cache<qcp::algo::RowSummary>(mPipeline.cache(), mPendingL1, l2Dirty);
+        mPendingL1 = qcp::takeSummary(mPipeline.cache());
         markPendingReady();
         return;
     }
     if (generation < mAcceptedGeneration)
         return; // result of a source that was superseded before this job finished
-    qcp::extractL1Cache<qcp::algo::RowSummary>(mPipeline.cache(), mL1Cache, mL2Dirty);
+    if (auto summary = qcp::takeSummary(mPipeline.cache()))
+        setSummary(std::move(summary));
     // Rows that all share one key span no range to bin. No later job will do better: the raw rows
     // are what there is to draw.
     if (!mL1Cache && generation == mPipeline.currentGeneration())
@@ -909,10 +898,34 @@ void QCPGraph::onL1Ready(uint64_t generation)
     linesChanged();
 }
 
-void QCPGraph::rebuildL2(const ViewportParams& vp) const
+void QCPGraph::setSummary(std::shared_ptr<qcp::algo::RowSummary> summary) const
 {
-    if (!mL1Cache) return;
-    const auto bins = qcp::algo::resampleL2Multi(*mL1Cache, vp, *mDataSource);
+    mL1Cache = std::move(summary);
+    mBinnedView.reset(); // the bins there are come from other rows
+}
+
+ViewportParams QCPGraph::viewToBin() const
+{
+    const QCPAxis& keyAxis = *keyAxisRaw();
+    ViewportParams view;
+    view.keyRange = keyAxis.range();
+    view.keyScale = keyAxis.scale();
+    if (const QCPAxisRect* rect = keyAxis.axisRect())
+        view.plotWidthPx = keyAxis.orientation() == Qt::Horizontal ? rect->width() : rect->height();
+    return view;
+}
+
+bool QCPGraph::binsFitTheView() const
+{
+    return mBinnedView == viewToBin();
+}
+
+void QCPGraph::fitBinsToTheView() const
+{
+    if (!mL1Cache || !keyAxisRaw() || binsFitTheView())
+        return;
+    mBinnedView = viewToBin();
+    const auto bins = qcp::algo::resampleL2Multi(*mL1Cache, *mBinnedView, *mDataSource);
     if (bins)
         bins->setGapThreshold(mGapThreshold);
     mL2HasOrigin = bins && mL1Cache->hasRowNumbers;
@@ -921,24 +934,19 @@ void QCPGraph::rebuildL2(const ViewportParams& vp) const
 }
 
 // Only a symlog axis measures gaps in its own space. A log axis that turns linear keeps its
-// summary: the pixels moved, and the L2 bins, which follow the axis' scale, are made from it again.
+// summary: the pixels moved, and the next frame makes the L2 bins, which follow the axis' scale, from it.
 void QCPGraph::onKeyScaleChanged()
 {
     if (measuresGapsLikeTheL1())
-    {
-        mL2Dirty = mL1Cache != nullptr;
         linesChanged();
-        return;
-    }
-    restartL1Cache();
+    else
+        restartL1Cache();
 }
 
 void QCPGraph::onViewportChanged()
 {
-    if (!mL1Cache)
-        return;
-    mL2Dirty = true;
-    mViewportDebounce.start();
+    if (mL1Cache)
+        mViewportDebounce.start();
 }
 
 // A frame that keeps the recording only moves lines that hold the bins of an older view. What the
@@ -2137,19 +2145,12 @@ void QCPGraph::draw(QCPDrawContext& context) const
     {
         // A pipeline that cannot run leaves the export on the raw data below.
         if (mPipeline.runSynchronously(ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw())))
-        {
-            bool level2Dirty = false;
-            qcp::extractL1Cache<qcp::algo::RowSummary>(mPipeline.cache(), mL1Cache, level2Dirty);
-        }
+            setSummary(qcp::takeSummary(mPipeline.cache()));
     }
 
     // The L2 bins are this frame's fresh lines: rebuilt here, and the revision does not move,
     // since the recording being made right now is made from them.
-    if (mL1Cache && mL2Dirty)
-    {
-        rebuildL2(ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw()));
-        mL2Dirty = false;
-    }
+    fitBinsToTheView();
 
     // Data source priority: L2 (viewport-optimized) > raw. An L2 without its L1 holds the rows from
     // before an edit: the screen keeps it until the job lands, an export draws the edited rows. With

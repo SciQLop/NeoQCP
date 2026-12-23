@@ -238,10 +238,10 @@
     <rejection class="QCPGraph" field-name="mAcceptedGeneration"/>
     <rejection class="QCPGraph" field-name="mAdaptiveSampling"/>
     <rejection class="QCPGraph" field-name="mAxisLinks"/>
+    <rejection class="QCPGraph" field-name="mBinnedView"/>
     <rejection class="QCPGraph" field-name="mDeferredDataSwap"/>
     <rejection class="QCPGraph" field-name="mGapThreshold"/>
     <rejection class="QCPGraph" field-name="mL1GapSpace"/>
-    <rejection class="QCPGraph" field-name="mL2Dirty"/>
     <rejection class="QCPGraph" field-name="mL2HasOrigin"/>
     <rejection class="QCPGraph" field-name="mL2HasRowsInView"/>
     <rejection class="QCPGraph" field-name="mNeedsResampling"/>

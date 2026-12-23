@@ -264,6 +264,9 @@ private slots:
     void aGraphHiddenDuringAPanIsRightWhenShown();
     void aGraphOnlyMeasuredBeforeAPanIsRightWhenShown();
     void anExportDoesNotSettleAPanOnTheScreen();
+    void theBinsFitTheSizeTheyAreDrawnAt_data();
+    void theBinsFitTheSizeTheyAreDrawnAt();
+    void anExportOfAnotherSizeAsksForNoFrame();
     void aBandBetweenLinesOfAHiddenLayerSettles_data();
     void aBandBetweenLinesOfAHiddenLayerSettles();
     void aBandIsDrawnForThePresentRange_data();

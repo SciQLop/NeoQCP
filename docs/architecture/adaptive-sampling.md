@@ -101,7 +101,7 @@ flowchart LR
 ```
 
 1. **Level 1** is a summary of the rows (`RowSummary`). It cuts them into slots of equal numbers of consecutive rows, and keeps the first and last key, the minimum and maximum of each column, and the widest gap of each slot. It runs on the plot's [async pipeline](async-pipeline.md), and from 1 000 000 rows the work is split across a shared pool of `binWorker` threads. It is rebuilt only when the data changes. Until the first level 1 arrives, a large graph draws nothing and the layer keeps its previous content.
-2. **Level 2** is built in `draw()` when the view has changed. It covers the visible range with 4 bins per pixel column. If the raw rows in the line cache range (one view width on each side of the visible range) are at most 4 per pixel column, there is no level 2: the raw rows are drawn. Otherwise each slot in view gives its rows to the bins:
+2. **Level 2** is built in `draw()` when it was made for another view: another range, another scale or another size of the plot. So an export gets bins of its own size, and the next frame gets those of the screen back. It covers the visible range with 4 bins per pixel along the key axis. If the raw rows in the line cache range (one view width on each side of the visible range) are at most 4 per pixel column, there is no level 2: the raw rows are drawn. Otherwise each slot in view gives its rows to the bins:
    - A slot narrower than a pixel goes whole to one bin, the one that holds its middle.
    - A wider slot is read row by row, from the raw data.
 3. The per-pixel pass above then runs on level 2, or on the raw rows.
