@@ -5886,6 +5886,25 @@ void TestPipeline::anExportOfEditedRowsLeavesTheScreenAlone()
     QCOMPARE(std::ranges::max(points(), {}, &QPointF::y).y(), 5.0);
 }
 
+void TestPipeline::anExportRightAfterColouringIsColoured()
+{
+    constexpr int rows = 200'000;
+    std::vector<double> keys(rows);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    mPlot->resize(500, 300);
+    mPlot->xAxis->setRange(0, rows);
+    auto* graph = mPlot->add<QCPGraph>().get();
+    graph->setData(std::move(keys), std::vector<double>(rows, 1.0));
+    QTRY_VERIFY_WITH_TIMEOUT(graph->mL1Cache, 5000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    JobsHeldBack jobs(*mPlot);
+    graph->setColorValues(std::vector<double>(rows, 1.0)); // the bins there are know no row numbers
+    QVERIFY(!mPlot->toPixmap(500, 300).isNull());
+    const auto* line = recordedLine(graph->mCore.recordedList());
+    QVERIFY(line && line->colours);
+    QVERIFY(line->points->size() < 10'000); // thinned
+}
+
 void TestPipeline::aBandInAnExportFollowsTheNewBins()
 {
     BandedPlot shown;

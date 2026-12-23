@@ -837,7 +837,8 @@ QCPGraph::DrawnRows QCPGraph::drawnRows(bool exporting) const
 {
     if (!mNeedsResampling)
         return { mDataSource };
-    if (exporting && !mL1Cache)
+    const bool summaryIsReady = mL1Cache && (mL1Cache->hasRowNumbers || !mWantOrigin->load());
+    if (exporting && !summaryIsReady)
         return exportedRows();
     fitBinsToTheView();
     if (mL2Result)

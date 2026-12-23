@@ -386,7 +386,8 @@ protected:
     // draw() is const: what it resolves for this frame is mutable state, not cached pixels.
     mutable std::shared_ptr<QCPMultiDataSource> mL2Result;
     mutable std::optional<ViewportParams> mBinnedView; // what mL2Result was made for from mL1Cache
-    //! Made by an export when mL1Cache is missing, null when there is none to make.
+    //! Made by an export when mL1Cache is missing, or lacks the row numbers the colours need. Null
+    //! when there is none to make.
     mutable std::optional<std::shared_ptr<qcp::algo::RowSummary>> mExportSummary;
     bool mNeedsResampling = false;
     //! Whether the cartesian pipeline is bypassed (the data-space branch): a system change clears

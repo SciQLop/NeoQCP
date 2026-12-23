@@ -288,6 +288,7 @@ private slots:
     void anExportBeforeTheSummaryMakesOne();
     void anExportOfEditedRowsLeavesTheScreenAlone_data();
     void anExportOfEditedRowsLeavesTheScreenAlone();
+    void anExportRightAfterColouringIsColoured();
     void aBandInAnExportFollowsTheNewBins();
     void anExportDrawsTheShownRowsNotTheStagedOnes();
     void aLineCrossesAViewWithoutRows();
