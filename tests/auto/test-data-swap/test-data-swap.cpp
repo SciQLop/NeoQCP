@@ -5,6 +5,7 @@
 #include "layoutelements/layoutelement-axisrect.h"
 #include "datasource/data-feed.h"
 #include <QDeadlineTimer>
+#include <QPointer>
 #include <QSemaphore>
 #include <QThread>
 #include <cmath>
@@ -827,6 +828,38 @@ void TestDataSwap::aReadyStagedSourceTakesAStream()
     QCOMPARE(graph->mL1Cache->rowCount, rows);
     QCOMPARE(graph->mL1Cache->lastKeys.back(), stagedRows + block - 1.0);
     QCOMPARE(graph->pipeline().currentGeneration(), generation + (needsAJob ? 1 : 0));
+}
+
+void TestDataSwap::aSlotOfAStagedEditMayDeleteTheGraph_data()
+{
+    QTest::addColumn<int>("rows");
+    QTest::newRow("below the threshold") << 100;
+    QTest::newRow("summarised at once") << 60'000;
+    QTest::newRow("a big block") << 200'000;
+}
+
+// The first rows of the staged source have a column less: its error bars go, and their other bound
+// comes back to the legend.
+void TestDataSwap::aSlotOfAStagedEditMayDeleteTheGraph()
+{
+    QFETCH(int, rows);
+    QPointer<QCPGraph> graph = mPlot->addGraph().get();
+    graph->setDeferredDataSwap(true);
+    graph->setData(ramp(100), sines(100, 3));
+    graph->setComponentErrorBars(0, 1, 2);
+    mPlot->xAxis->setRange(0, 100);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(graph->hasRenderedRange());
+    mPlot->setDataSwapDebounceMs(100'000);
+    graph->setData(ramp(0), sines(0, 2));
+    QVERIFY(graph->hasPendingData());
+    QCOMPARE(graph->legendComponents(), QVector<int> { 0 });
+
+    connect(graph, &QCPLine::componentVisibilityChanged, mPlot, [&graph] { delete graph.data(); },
+            Qt::DirectConnection);
+    appendTo(*graph, 0, rows);
+    QVERIFY(!graph);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
 }
 
 void TestDataSwap::anAppendWithNothingStagedStagesNothing()

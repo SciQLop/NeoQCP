@@ -399,6 +399,9 @@ std::shared_ptr<QCPGrowableMultiDataSource> QCPGraph::ownedSourceForAppend() con
 
 void QCPGraph::ownedSourceChanged()
 {
+    // The size rule may drop the colour scale, and columns that go give their error bounds back to the
+    // legend: deliver once this graph is done, so a slot may delete it.
+    const QCPEmissionScope scope;
     const bool summaryFollows = !mOwnedSource->lastEdit().other && !drawsInDataSpace()
         && isAboveResampleThreshold(*mOwnedSource);
     if (mPendingSource && summaryFollows)
@@ -413,8 +416,6 @@ void QCPGraph::ownedSourceChanged()
 
 void QCPGraph::shownRowsStreamed()
 {
-    // The colour size rule may drop the scale and signal: deliver once this graph is done.
-    const QCPEmissionScope scope;
     shownRowsChanged();
     if (mL1Cache && mL1Cache->hasRowNumbers)
         mWantOrigin->store(true); // a job keeps them too: new colour values will need them
