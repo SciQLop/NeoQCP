@@ -1214,6 +1214,51 @@ void TestMultiGraph::aFailedCopyOfReplacedRowsIsNotHeldAgainstTheNewOnes()
     QTRY_COMPARE_WITH_TIMEOUT(mg->dataCount(), kBigRows + 1, 10'000);
 }
 
+// When the copy could not be started, the graph would else not know the rows it has.
+void TestMultiGraph::theGraphFollowsItsRowsBeforeItMakesRoom()
+{
+    auto* mg = drawnBigRamp(mPlot);
+    QVERIFY(mg);
+    std::vector<bool> copyRuns;
+    connect(mg, &QCPGraph::dataCommitted, mPlot, [&] { copyRuns.push_back(mg->mRoomCopyRuns); });
+    appendRamp(mg, kRowsThatNeedRoom);
+    QCOMPARE(copyRuns, std::vector<bool> { false });
+    QVERIFY(mg->mRoomCopyRuns);
+}
+
+using GraphSlot = std::function<void(QCustomPlot*, QCPGraph*)>;
+Q_DECLARE_METATYPE(GraphSlot)
+
+void TestMultiGraph::aSlotActsBeforeTheRoomIsMade_data()
+{
+    QTest::addColumn<GraphSlot>("act");
+    QTest::addColumn<qsizetype>("rows"); // -1: the graph is gone
+    QTest::newRow("deletes the graph")
+        << GraphSlot([](QCustomPlot* plot, QCPGraph* graph) { plot->take(QCPHandle<QCPGraph>(graph)).reset(); })
+        << qsizetype(-1);
+    QTest::newRow("replaces the data") << GraphSlot([](QCustomPlot*, QCPGraph* graph)
+        {
+            std::vector<double> rows(kBigRows);
+            std::iota(rows.begin(), rows.end(), 0.0);
+            graph->setData(rows, rows);
+        }) << qsizetype(kBigRows);
+    QTest::newRow("removes the data") << GraphSlot([](QCustomPlot*, QCPGraph* graph)
+        { graph->setDataSource(std::shared_ptr<QCPMultiDataSource>()); }) << qsizetype(0);
+}
+
+void TestMultiGraph::aSlotActsBeforeTheRoomIsMade()
+{
+    QFETCH(GraphSlot, act);
+    QFETCH(qsizetype, rows);
+    const QPointer<QCPGraph> mg = drawnBigRamp(mPlot);
+    QVERIFY(mg);
+    connect(mg, &QCPGraph::dataCommitted, mPlot, [&] { act(mPlot, mg); }, Qt::SingleShotConnection);
+    appendRamp(mg, kRowsThatNeedRoom);
+    QCOMPARE(mg ? mg->dataCount() : -1, rows);
+    QVERIFY2(!mg || !mg->mRoomCopyRuns, "room is made for rows that nothing was appended to");
+}
+
+
 using DuringACopy = std::function<void(QCustomPlot*&, QCPGraph*, PipelineGate&)>;
 Q_DECLARE_METATYPE(DuringACopy)
 

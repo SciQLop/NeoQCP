@@ -47,6 +47,9 @@ private slots:
     void aFeedThatWaitsForACopyTooSmallAsksAgain();
     void aFeedDoesNotWaitAgainAfterAFailedCopy();
     void aFailedCopyOfReplacedRowsIsNotHeldAgainstTheNewOnes();
+    void theGraphFollowsItsRowsBeforeItMakesRoom();
+    void aSlotActsBeforeTheRoomIsMade_data();
+    void aSlotActsBeforeTheRoomIsMade();
     void appendsWhileAStagedJobRunsKeepTheDisplayedSource();
     void theJobOfARetiredGraphReadsItsSnapshot();
     void columnsAppendedToAnEmptySourceAreDrawn_data();

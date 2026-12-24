@@ -502,9 +502,13 @@ bool QCPGraph::editOwnedSource(
     if (!done.other && done.added == 0 && done.removedFront == 0)
         return false; // an empty block
     endWaitForRoom();
-    if (done.added > 0 && mOwnedSource->needsRoomAhead())
+    const bool hasAppended = done.added > 0;
+    const auto edited = mOwnedSource;
+    const QPointer<QCPGraph> alive(this);
+    ownedSourceChanged(); // first: when the copy cannot be started, the graph shows its rows all the same
+    // A slot may have deleted this graph, or given it other data.
+    if (alive && hasAppended && mOwnedSource == edited && edited->needsRoomAhead())
         startRoomCopy();
-    ownedSourceChanged(); // last: a slot may delete this graph
     return true;
 }
 
