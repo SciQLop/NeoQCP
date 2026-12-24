@@ -20,7 +20,7 @@ See {doc}`graphs`.
 - **A feed can pause while a big graph makes room.**
   Right after `setData()`, a big graph has no room for more rows. The next `addData()` of a feed then waits for a worker to copy the rows, and the calls behind it wait too.
   It waits again after each big `setData()`, and when the rows come faster than the worker makes room.
-  The window stays responsive. With 10 000 000 rows, the ones that wait show about 0.2 s late. With 1 000 000, the wait is hardly seen.
+  The window stays responsive. With 10 000 000 rows of one column, the ones that wait show about 0.2 s late; with 16 columns, up to 1.5 s. With 1 000 000 rows of one column, the wait is hardly seen.
   In Python, `setData()` with sorted numpy arrays views them. The first append or removal after it still copies them into the graph on the GUI thread, and the window stops for that time: about 0.5 s for 10 000 000 rows of one column, 0.05 s for 1 000 000.
 - **A feed is the only part of a plot that another thread may use.**
   Make every other call from the GUI thread. Most of them do not check it.
