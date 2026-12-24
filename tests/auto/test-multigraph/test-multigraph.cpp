@@ -1258,6 +1258,22 @@ void TestMultiGraph::aSlotActsBeforeTheRoomIsMade()
     QVERIFY2(!mg || !mg->mRoomCopyRuns, "room is made for rows that nothing was appended to");
 }
 
+void TestMultiGraph::aUsersSourceNeverMakesItsCopy()
+{
+    const MisuseScope misuse;
+    std::vector<double> rows(kBigRows);
+    std::iota(rows.begin(), rows.end(), 0.0);
+    auto* mg = mPlot->add<QCPGraph>().get();
+    const auto source = std::make_shared<QCPGrowableMultiDataSource>(rows, std::vector<std::vector<double>> { rows }, true);
+    mg->setDataSource(source);
+    mg->addData(kBigRows, 0.0);
+    QCOMPARE(MisuseScope::count(), std::size_t(1));
+    mg->feed().addData(kBigRows, 0.0);
+    QTRY_COMPARE(MisuseScope::count(), std::size_t(2)); // refused, it does not wait for room
+    QVERIFY(!mg->mRoomCopyRuns);
+    QCOMPARE(source->size(), kBigRows);
+    QCOMPARE(source->room(), 0);
+}
 
 using DuringACopy = std::function<void(QCustomPlot*&, QCPGraph*, PipelineGate&)>;
 Q_DECLARE_METATYPE(DuringACopy)
@@ -2632,6 +2648,28 @@ void TestMultiGraph::rawRowsThatLeftAreNotDrawnAgain()
     QCOMPARE(staleness(mg), QString());
 }
 
+void TestMultiGraph::anInsertThatIsReadAtOnceOutrunsAJob()
+{
+    const OnePipelineThread oneThread;
+    auto* mg = summarisedRamp(mPlot, kResampledRows);
+    QVERIFY(mg);
+    show(mPlot, 100);
+    QVERIFY(mg->mRawRowsOnScreen);
+    PipelineGate gate(mPlot);
+    mg->setColorValues(std::vector<double>(kResampledRows, 1.0)); // a job, for the row numbers
+    QVERIFY(mg->pipeline().isBusy());
+    QSignalSpy landed(&mg->pipeline(), &QCPGraphPipeline::finished);
+    insertRow(mg);
+    QCOMPARE(staleness(mg), QString()); // no other job is needed
+
+    gate.open();
+    QTRY_COMPARE_WITH_TIMEOUT(landed.count(), 1, 10'000);
+    QVERIFY(settles(mg));
+    QCOMPARE(staleness(mg), QString()); // the job has not read the new row
+    QCOMPARE(mg->mL1Cache->rowCount, kResampledRows + 1);
+}
+
+namespace {
 //! Its source says itself when it has changed.
 class SelfFedGraph final : public QCPGraph
 {

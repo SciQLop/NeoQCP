@@ -50,6 +50,7 @@ private slots:
     void theGraphFollowsItsRowsBeforeItMakesRoom();
     void aSlotActsBeforeTheRoomIsMade_data();
     void aSlotActsBeforeTheRoomIsMade();
+    void aUsersSourceNeverMakesItsCopy();
     void appendsWhileAStagedJobRunsKeepTheDisplayedSource();
     void theJobOfARetiredGraphReadsItsSnapshot();
     void columnsAppendedToAnEmptySourceAreDrawn_data();
@@ -96,6 +97,7 @@ private slots:
     void anInsertBeforeTheFirstFrameDrawsNoRawRows();
     void rawRowsThatLeftAreNotDrawnAgain_data();
     void rawRowsThatLeftAreNotDrawnAgain();
+    void anInsertThatIsReadAtOnceOutrunsAJob();
     void aChangedUserSourceIsNotSummarisedFromTheStagedRows();
     void aJobOfARemovedSourceLeavesNoSummary_data();
     void aJobOfARemovedSourceLeavesNoSummary();
