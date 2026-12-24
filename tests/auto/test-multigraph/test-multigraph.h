@@ -97,6 +97,8 @@ private slots:
     void rawRowsThatLeftAreNotDrawnAgain_data();
     void rawRowsThatLeftAreNotDrawnAgain();
     void aChangedUserSourceIsNotSummarisedFromTheStagedRows();
+    void aJobOfARemovedSourceLeavesNoSummary_data();
+    void aJobOfARemovedSourceLeavesNoSummary();
     void aJobBehindTheSummaryTakesNoRowAway();
     void whatDropsTheCount_data();
     void whatDropsTheCount();

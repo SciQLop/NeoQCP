@@ -220,7 +220,7 @@ void QCPGraph::restartL1Cache()
         // Below the resample threshold there is nothing to bin again: the pixels of the old scale
         // are stale, not the data. Replotting here ran once per graph on a shared axis, inside the
         // setScale() that changed it; a scale change only dirties what it draws.
-        mAcceptedGeneration = mPipeline.currentGeneration() + 1;
+        mAcceptedGeneration = firstGenerationToAccept();
         linesChanged();
         return;
     }
@@ -250,7 +250,7 @@ void QCPGraph::systemDidChange()
         mNeedsResampling = false;
         mPipeline.clearTransform();
         mPipeline.setSource(nullptr);
-        mAcceptedGeneration = mPipeline.currentGeneration();
+        mAcceptedGeneration = firstGenerationToAccept();
         // I1: the job a pending source started on the cartesian branch has nothing to deliver to
         // this branch, and the staged source needs no L1 here. It is shown by the next swap.
         if (mPendingSource)
@@ -286,14 +286,13 @@ void QCPGraph::systemDidChange()
         mPipeline.setSource(mDataSource);
         if (!alive)
             return;
-        mAcceptedGeneration = mPipeline.hasTransform() ? mPipeline.currentGeneration()
-                                                        : mPipeline.currentGeneration() + 1;
+        mAcceptedGeneration = firstGenerationToAccept();
     }
     else
     {
         mPipeline.clearTransform();
         mPipeline.setSource(nullptr);
-        mAcceptedGeneration = mPipeline.currentGeneration();
+        mAcceptedGeneration = firstGenerationToAccept();
     }
     linesChanged();
 }
@@ -793,7 +792,7 @@ void QCPGraph::applySourceNow(std::shared_ptr<QCPMultiDataSource> source)
         mPipeline.clearTransform();
         mPipeline.setSource(nullptr);
         mPipelineBypassed = drawsInDataSpace();
-        mAcceptedGeneration = mPipeline.currentGeneration();
+        mAcceptedGeneration = firstGenerationToAccept();
         update();
         updateEffectiveBusy();
         if (!alive)
@@ -807,11 +806,7 @@ void QCPGraph::applySourceNow(std::shared_ptr<QCPMultiDataSource> source)
     mPipeline.setSource(mDataSource);
     if (!alive)
         return;
-    // Without a transform setSource() does not bump the generation, so a job
-    // still running for the previous source would otherwise pass onL1Ready's
-    // staleness check below.
-    mAcceptedGeneration = mPipeline.hasTransform() ? mPipeline.currentGeneration()
-                                                    : mPipeline.currentGeneration() + 1;
+    mAcceptedGeneration = firstGenerationToAccept();
     if (!mPipeline.hasTransform())
         update();
     updateEffectiveBusy();
@@ -845,10 +840,7 @@ void QCPGraph::stagePendingSource(std::shared_ptr<QCPMultiDataSource> source)
     mPipeline.setSource(mPendingSource);
     if (!alive)
         return;
-    // Without a transform setSource() does not bump the generation, so a job
-    // still running for the previous source would pass the guard below.
-    mPendingGeneration = mPipeline.hasTransform() ? mPipeline.currentGeneration()
-                                                  : mPipeline.currentGeneration() + 1;
+    mPendingGeneration = firstGenerationToAccept();
     if (!mPipeline.hasTransform())
         markPendingReady();
     updateEffectiveBusy();
@@ -911,8 +903,7 @@ bool QCPGraph::commitPendingData()
         mPipeline.setSource(mDataSource);
         if (!alive)
             return true;
-        mAcceptedGeneration = mPipeline.hasTransform() ? mPipeline.currentGeneration()
-                                                        : mPipeline.currentGeneration() + 1;
+        mAcceptedGeneration = firstGenerationToAccept();
     }
     else
     {
@@ -1056,13 +1047,7 @@ void QCPGraph::dataChanged()
     if (!alive)
         return; // a busyChanged slot deleted this graph
 
-    // A mutation can leave a job in flight for pre-mutation data: if the
-    // transform stayed on, the job just queued behind it supersedes it; if
-    // the transform was just cleared, no further job is coming at all and a
-    // late result would otherwise land in mL1Cache permanently. Same +1
-    // no-bump hazard as applySourceNow()/stagePendingSource().
-    mAcceptedGeneration = mPipeline.hasTransform() ? mPipeline.currentGeneration()
-                                                    : mPipeline.currentGeneration() + 1;
+    mAcceptedGeneration = firstGenerationToAccept();
     emitDataCommitted();
 }
 

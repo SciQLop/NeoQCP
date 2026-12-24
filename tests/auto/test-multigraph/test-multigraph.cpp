@@ -2666,6 +2666,37 @@ void TestMultiGraph::aChangedUserSourceIsNotSummarisedFromTheStagedRows()
     QCOMPARE(staleness(mg), QString());
 }
 
+void TestMultiGraph::aJobOfARemovedSourceLeavesNoSummary_data()
+{
+    QTest::addColumn<Edit>("removeTheSource");
+    const auto remove = [](QCPGraph* graph) { graph->setDataSource(std::shared_ptr<QCPMultiDataSource>()); };
+    QTest::newRow("on its axes") << Edit(remove);
+    QTest::newRow("on a user system, then back") << Edit([=](QCPGraph* graph)
+        {
+            auto* skew = dynamic_cast<SkewRect*>(graph->parentPlot()->plotLayout()->element(1, 0).get());
+            QVERIFY(skew);
+            const QCPHandle<QCPCoordinateSystem> cartesian = graph->system();
+            graph->setSystem(QCPHandle<QCPCoordinateSystem>(skew->skew()));
+            remove(graph);
+            graph->setSystem(cartesian);
+        });
+}
+
+void TestMultiGraph::aJobOfARemovedSourceLeavesNoSummary()
+{
+    QFETCH(Edit, removeTheSource);
+    QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::make_unique<SkewRect>(mPlot)));
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    auto* mg = rampGraph(mPlot, kResampledRows);
+    QVERIFY(mg->pipeline().isBusy());
+    removeTheSource(mg);
+    gate.open();
+    QCPPipelineScheduler::sharedPool()->waitForDone();
+    QCoreApplication::processEvents();
+    QVERIFY(!mg->pipeline().isBusy());
+    QVERIFY2(!mg->mL1Cache, "a summary of the rows that are gone");
+}
 
 // A job that missed a big block needs one more job. The rows it lacks and the summary has stay.
 void TestMultiGraph::aJobBehindTheSummaryTakesNoRowAway()

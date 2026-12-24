@@ -259,6 +259,7 @@
     <rejection class="QCPGraph" function-name="binsFitTheView"/>
     <rejection class="QCPGraph" function-name="drawsBins"/>
     <rejection class="QCPGraph" function-name="fitBinsToTheView"/>
+    <rejection class="QCPGraph" function-name="firstGenerationToAccept"/>
     <rejection class="QCPGraph" field-name="mViewportDebounce"/>
     <rejection class="QCPGrid" field-name="mAntialiasedSubGrid"/>
     <rejection class="QCPGrid" field-name="mAntialiasedZeroLine"/>

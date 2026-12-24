@@ -470,6 +470,12 @@ protected:
     // whenever a source is installed, so a late result can't repopulate
     // mL1Cache/mL2Result for a source it was never computed for.
     uint64_t mAcceptedGeneration = 0;
+    //! That floor, once the pipeline has its new source. Without a transform the source starts no job and
+    //! bumps no generation: a job that still runs for the earlier one has the current generation.
+    [[nodiscard]] uint64_t firstGenerationToAccept() const
+    {
+        return mPipeline.currentGeneration() + (mPipeline.hasTransform() ? 0 : 1);
+    }
 
     //! Installs the source setData() built and records that the graph owns it.
     virtual void setOwnedSource(std::shared_ptr<QCPGrowableMultiDataSource> source);
