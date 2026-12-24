@@ -1,4 +1,5 @@
 #include "test-multigraph.h"
+#include "../expect-debug.h"
 #include "../misuse-recorder.h"
 #include "../plain-row-summary.h"
 #include "../test-user-system/skew-system.h"
@@ -1156,12 +1157,17 @@ void TestMultiGraph::aFeedThatWaitsForACopyTooSmallAsksAgain()
     QVERIFY(mg->mOwnedSource->room() > kBigRows / 5); // a worker's copy: it has room for more behind the block
 }
 
+namespace {
+constexpr qsizetype kMoreRowsThanMemoryHolds = std::numeric_limits<qsizetype>::max() / 8;
+}
+
 void TestMultiGraph::aFeedDoesNotWaitAgainAfterAFailedCopy()
 {
     auto* mg = rampGraph(mPlot, kBigRows);
     const OnePipelineThread oneThread;
     PipelineGate gate(mPlot);
-    mg->startRoomCopy(qsizetype(1) << 60); // more than any memory holds
+    expectFailedWork();
+    mg->startRoomCopy(kMoreRowsThanMemoryHolds);
     const PipelineGate gateAfterTheCopy(mPlot); // another copy would not be made
     const QCPGraphFeed feed = mg->feed();
     feed.addData(kBigRows, 10.0 * kBigRows);
@@ -2144,6 +2150,7 @@ void TestMultiGraph::failingJobsAreTriedAgainForNewerRowsOnly()
         drawn.push_back(highestInANewFrame(mg));
         newest.push_back(newestValue(mg));
     };
+    expectFailedWork(1 + edits);
     QVERIFY(streamsWhileJobsFail(mg, edits, jobs, look));
     QVERIFY(settles(mg));
     QTest::qWait(50);
@@ -2183,6 +2190,7 @@ void TestMultiGraph::failingJobsDoNotHoldUpTheSwap()
 
     const auto jobs = std::make_shared<std::atomic<int>>(0);
     std::vector<bool> ready;
+    expectFailedWork(1 + edits);
     QVERIFY(streamsWhileJobsFail(mg, edits, jobs, [&] { ready.push_back(mg->mPendingReady); }));
     QCOMPARE(ready, std::vector<bool>(edits, true));
     PipelineGate gate(mPlot);
@@ -2536,6 +2544,7 @@ void TestMultiGraph::aFailedJobKeepsAnUpToDateSummary()
         TransformKind::ViewportIndependent,
         [](const QCPMultiDataSource&, const ViewportParams&, std::any&)
             -> std::shared_ptr<QCPMultiDataSource> { throw std::bad_alloc(); });
+    expectFailedWork();
     mg->pipeline().onDataChanged();
     QVERIFY(settles(mg));
     QCOMPARE(staleness(mg), QString());

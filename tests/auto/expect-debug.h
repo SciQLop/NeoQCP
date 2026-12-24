@@ -22,3 +22,11 @@ inline void expectMissingAxis()
                          QRegularExpression(QStringLiteral(
                              "a drawn object has no key or value axis; it is not drawn")));
 }
+
+// Work on a worker thread that throws is reported once each time, and gives no result.
+inline void expectFailedWork(int times = 1)
+{
+    for (int i = 0; i < times; ++i)
+        QTest::ignoreMessage(QtWarningMsg,
+                             QRegularExpression(QStringLiteral("work in the background failed")));
+}

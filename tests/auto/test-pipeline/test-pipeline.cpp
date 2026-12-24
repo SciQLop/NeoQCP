@@ -1,4 +1,5 @@
 #include "test-pipeline.h"
+#include "../expect-debug.h"
 #include "../misuse-recorder.h"
 #include <QElapsedTimer>
 #include <QScopeGuard>
@@ -1437,6 +1438,7 @@ void TestPipeline::aTakenGraphResamplesAfterItsOldPlotDroppedTheJob()
 void TestPipeline::aJobThatThrowsIsNotRestarted()
 {
     // Only a job that never started is started again: this one would throw for ever.
+    expectFailedWork();
     std::atomic<int> runs { 0 };
     QThreadPool pool;
     QCPPipelineScheduler scheduler(&pool);
@@ -2441,6 +2443,7 @@ void TestPipeline::workOnThePoolEndsOnThePipelinesThread()
     GenericPipeline pipeline(nullptr);
     std::atomic<QThread*> worker { nullptr };
     QThread* endedOn = nullptr;
+    expectFailedWork();
     for (const bool fails : { false, true })
     {
         endedOn = nullptr;
