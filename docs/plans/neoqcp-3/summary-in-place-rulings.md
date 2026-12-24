@@ -105,6 +105,14 @@ The numbers are those of the work's ledger. A ruling that a later one replaced i
 - R-30: in Python, `feed.setData()` with sorted arrays views them, and the first append after it copies them on the GUI
   thread. Left alone: viewed data is a non-goal of the design.
   Measured: 43 to 47 ms at 1 000 000 rows, 454 to 484 ms at 10 000 000. **The user decided: fixed in the next step.**
+- R-31, with R-32: the wrong figures in the docs, every finding of the last review and the missing tests went into one final round.
+  Cost: a longer round.
+- R-33: four rare cases on screen stay as they are: the bins that a turn to or from symlog drops, `setDeferredDataSwap(false)`
+  in the middle of a stream, and the two tasks of their own below. Cost: four known cases, none of them new.
+- R-34: `QCPDrawnCore::drawnForAnotherRange()` and `dropRecording()` stay public. The class is internal, and no handle gives them.
+  Cost: two names to hide before 3.0.
+- R-35: when every row that the summary knows leaves at the front, right after a block of more than 250 000 values, the old line stays until
+  the job lands, as after an edit in the middle. Cost: rows that are gone show for the length of one job.
 
 ## Deferred
 
