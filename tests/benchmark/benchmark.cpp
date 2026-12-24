@@ -1240,7 +1240,7 @@ void Benchmark::QCPGpu_LineSolid100k()
     graph->setData(keys, values);
     plot->xAxis->setRange(0, 1);
     plot->yAxis->setRange(-1.2, 1.2);
-    settleGpuPlot(plot);
+    QVERIFY2(settleMultiGraph(plot, graph), "the first resample did not land");
     int step = 0;
     QBENCHMARK
     {
@@ -1261,7 +1261,7 @@ void Benchmark::QCPGpu_LineDashed100k()
     graph->setData(keys, values);
     plot->xAxis->setRange(0, 1);
     plot->yAxis->setRange(-1.2, 1.2);
-    settleGpuPlot(plot);
+    QVERIFY2(settleMultiGraph(plot, graph), "the first resample did not land");
     int step = 0;
     QBENCHMARK
     {
@@ -1282,7 +1282,7 @@ void Benchmark::QCPGpu_Pan100k()
     graph->setData(keys, values);
     plot->xAxis->setRange(50, 51);
     plot->yAxis->setRange(-1.2, 1.2);
-    settleGpuPlot(plot);
+    QVERIFY2(settleMultiGraph(plot, graph), "the first resample did not land");
     double left = 50;
     QBENCHMARK
     {
