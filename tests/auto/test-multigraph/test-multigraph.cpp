@@ -2440,6 +2440,112 @@ void TestMultiGraph::anInsertBeforeTheFirstFrameDrawsNoRawRows()
     QCOMPARE(staleness(mg), QString());
 }
 
+void TestMultiGraph::anExportBeforeAnEditLeavesTheLineOnScreen_data()
+{
+    QTest::addColumn<double>("shownTo");
+    QTest::addColumn<QSize>("picture");
+    QTest::addColumn<Edit>("edit");
+    // So wide that the few rows of the view are drawn raw.
+    QTest::newRow("a wide picture, then an insert")
+        << 1500.0 << QSize(3000, 300) << Edit([](QCPGraph* graph) { insertRow(graph, 200'000); });
+    QTest::newRow("a thumbnail, then a removal")
+        << 300'000.0 << QSize(150, 100) << Edit([](QCPGraph* graph) { graph->removeData(1000, 2000); });
+}
+
+// Next to another plottable: the layer cannot keep its old frame for one graph.
+void TestMultiGraph::anExportBeforeAnEditLeavesTheLineOnScreen()
+{
+    QFETCH(double, shownTo);
+    QFETCH(QSize, picture);
+    QFETCH(Edit, edit);
+    const OnePipelineThread oneThread;
+    rampGraph(mPlot, 2);
+    auto* mg = summarisedRamp(mPlot, 300'000);
+    QVERIFY(mg);
+    show(mPlot, shownTo);
+    QVERIFY(mg->mL2Result);
+    const double highest = highestDrawn(mg);
+    const int points = mg->mCore.recordedPolylinePointCount();
+    QVERIFY(!mPlot->toPixmap(picture.width(), picture.height()).isNull());
+
+    PipelineGate gate(mPlot);
+    edit(mg);
+    QVERIFY(mg->pipeline().isBusy());
+    QCOMPARE(highestInANewFrame(mg), highest);
+    QCOMPARE(mg->mCore.recordedPolylinePointCount(), points);
+    gate.open();
+    QVERIFY(settles(mg));
+    QCOMPARE(staleness(mg), QString());
+}
+
+void TestMultiGraph::anExportOfAnotherSizeKeepsTheBinsOnScreen()
+{
+    auto* mg = summarisedRamp(mPlot, 300'000);
+    QVERIFY(mg);
+    for (const double shownTo : { 1500.0, 300'000.0, 100.0 })
+    {
+        show(mPlot, shownTo);
+        const auto bins = mg->mL2Result;
+        const auto view = mg->mBinnedView;
+        const bool hasOrigin = mg->mL2HasOrigin;
+        const bool hasRowsInView = mg->mL2HasRowsInView;
+        const bool rawRows = mg->mRawRowsOnScreen;
+        QCOMPARE(rawRows, shownTo == 100);
+        for (const QSize& size : { QSize(3000, 300), QSize(150, 100) })
+        {
+            QVERIFY(!mPlot->toPixmap(size.width(), size.height()).isNull());
+            QCOMPARE(mg->mL2Result, bins);
+            QVERIFY(mg->mBinnedView == view);
+            QCOMPARE(mg->mL2HasOrigin, hasOrigin);
+            QCOMPARE(mg->mL2HasRowsInView, hasRowsInView);
+            QCOMPARE(mg->mRawRowsOnScreen, rawRows);
+        }
+    }
+}
+
+void TestMultiGraph::anExportMakesItsBinsOnce_data()
+{
+    QTest::addColumn<bool>("waitsForAJob");
+    QTest::newRow("from the graph's summary") << false;
+    QTest::newRow("from a summary of its own") << true;
+}
+
+// A fill and the line ask for them, in one frame.
+void TestMultiGraph::anExportMakesItsBinsOnce()
+{
+    QFETCH(bool, waitsForAJob);
+    const OnePipelineThread oneThread;
+    auto* mg = summarisedRamp(mPlot, kResampledRows);
+    QVERIFY(mg);
+    PipelineGate gate(mPlot);
+    if (waitsForAJob)
+        insertRow(mg);
+    QCOMPARE(mg->summaryIsComplete(), !waitsForAJob);
+
+    auto bins = mg->drawnSource(true);
+    QVERIFY(bins->size() < kResampledRows / 10);
+    QCOMPARE(mg->drawnSource(true), bins);
+
+    const auto areNew = [&]
+    {
+        const auto before = std::exchange(bins, mg->drawnSource(true));
+        return bins != before && bins->size() < kResampledRows / 10;
+    };
+    mPlot->xAxis->setRange(0, 3 * kResampledRows);
+    QVERIFY(areNew());
+    appendRamp(mg, 10);
+    QVERIFY(areNew());
+    bool found = false;
+    QCOMPARE(bins->valueRange(0, found).upper, newestValue(mg));
+    insertRow(mg, 1);
+    QVERIFY(areNew());
+    mg->setColorValues(std::vector<double>(std::size_t(mg->dataCount()), 1.0));
+    QVERIFY(areNew());
+    mg->setGapThreshold(7);
+    QCOMPARE(mg->drawnSource(true)->gapThreshold(), 7.0);
+}
+
+
 // A job that missed a big block needs one more job. The rows it lacks and the summary has stay.
 void TestMultiGraph::aJobBehindTheSummaryTakesNoRowAway()
 {

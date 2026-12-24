@@ -398,9 +398,23 @@ protected:
     // draw() is const: what it resolves for this frame is mutable state, not cached pixels.
     mutable std::shared_ptr<QCPMultiDataSource> mL2Result;
     mutable std::optional<ViewportParams> mBinnedView; // what mL2Result was made for from mL1Cache
-    //! Made by an export when mL1Cache is missing, or lacks rows or the row numbers the colours need.
-    //! Null when there is none to make.
-    mutable std::optional<std::shared_ptr<qcp::algo::RowSummary>> mExportSummary;
+    //! What a frame draws: the rows, or bins of them made for the view.
+    struct DrawnRows
+    {
+        std::shared_ptr<QCPMultiDataSource> source; //!< null when there is nothing to draw yet
+        bool numbered = true; //!< it knows the row of each of its values
+        bool someInView = true; //!< else bins of the rows around the view at most
+    };
+    //! What exports draw from, kept for the next one until the rows or mL1Cache change.
+    struct ExportedRows
+    {
+        //! Made when mL1Cache is missing, or lacks rows or the row numbers the colours need. Null when
+        //! there is none to make.
+        std::optional<std::shared_ptr<qcp::algo::RowSummary>> summary;
+        std::optional<ViewportParams> view; //!< what bins was made for
+        DrawnRows bins; //!< without a source when the view holds few rows
+    };
+    mutable ExportedRows mExport;
     bool mNeedsResampling = false; // there are more rows than a line should draw
     bool mHasNoSummary = false; // the raw rows are drawn: there is none to come, or not yet
     [[nodiscard]] bool drawsBins() const { return mNeedsResampling && !mHasNoSummary; }
@@ -565,18 +579,12 @@ protected:
                   qsizetype end) const;
     void recordErrorBars(QCPDrawContext& context, const QCPMultiDataSource& ds,
                          bool rawRows, qsizetype begin, qsizetype end) const;
-    //! What a frame draws: the rows, or bins of them made for the view.
-    struct DrawnRows
-    {
-        std::shared_ptr<QCPMultiDataSource> source; //!< null when there is nothing to draw yet
-        bool numbered = true; //!< it knows the row of each of its values
-        bool someInView = true; //!< else bins of the rows around the view at most
-    };
     [[nodiscard]] DrawnRows drawnRows(bool exporting) const;
     [[nodiscard]] DrawnRows exportedRows() const;
     [[nodiscard]] std::shared_ptr<qcp::algo::RowSummary> summaryOfTheShownRows() const;
-    [[nodiscard]] std::shared_ptr<QCPResampledMultiDataSource>
-    binsOf(const qcp::algo::RowSummary& summary, const ViewportParams& view) const;
+    [[nodiscard]] std::shared_ptr<qcp::algo::RowSummary> summaryForExport() const;
+    //! Without a source when the view holds so few rows that they are drawn themselves.
+    [[nodiscard]] DrawnRows binsOf(const qcp::algo::RowSummary& summary, const ViewportParams& view) const;
     void setSummary(std::shared_ptr<qcp::algo::RowSummary> summary);
     //! What the bins depend on: the shown keys, the key scale and the length of the key axis.
     [[nodiscard]] ViewportParams viewToBin() const;

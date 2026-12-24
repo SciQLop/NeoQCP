@@ -55,6 +55,11 @@ private slots:
     void theOldBinsAreShownUntilTheJobLands();
     void anExportWhileAJobRunsDrawsTheEditedRows();
     void theOldBinsTakeNoColourFromTheEditedRows();
+    void anExportBeforeAnEditLeavesTheLineOnScreen_data();
+    void anExportBeforeAnEditLeavesTheLineOnScreen();
+    void anExportOfAnotherSizeKeepsTheBinsOnScreen();
+    void anExportMakesItsBinsOnce_data();
+    void anExportMakesItsBinsOnce();
     void aReplacedSourceTakesItsBinsAway();
     void aFillFollowsItsLinesOnScreenAndInAnExport_data();
     void aFillFollowsItsLinesOnScreenAndInAnExport();

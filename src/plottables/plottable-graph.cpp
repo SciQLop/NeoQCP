@@ -951,12 +951,11 @@ std::shared_ptr<const QCPMultiDataSource> QCPGraph::drawnSource(bool exporting) 
 // does not exist yet.
 QCPGraph::DrawnRows QCPGraph::drawnRows(bool exporting) const
 {
-    if (exporting && drawsBins() && !summaryIsComplete())
-        return exportedRows();
+    if (exporting)
+        return drawsBins() ? exportedRows() : DrawnRows { mDataSource };
     if (drawsBins())
         fitBinsToTheView();
-    if (!exporting)
-        mRawRowsOnScreen = !drawsBins() || (mL1Cache && !mL2Result);
+    mRawRowsOnScreen = !drawsBins() || (mL1Cache && !mL2Result);
     if (!drawsBins())
         return { mDataSource };
     if (mL2Result)
@@ -964,17 +963,30 @@ QCPGraph::DrawnRows QCPGraph::drawnRows(bool exporting) const
     return { mL1Cache ? mDataSource : nullptr };
 }
 
-// An export cannot wait for the job that is on its way. It draws the rows as they are now, from a
-// summary of its own: the screen goes on with what it shows.
+// An export has another size, and draws the rows as they are now. The screen goes on with what it
+// shows, so the export's bins are its own. A fill and the lines ask for them in the same frame.
 QCPGraph::DrawnRows QCPGraph::exportedRows() const
 {
-    if (!mExportSummary)
-        mExportSummary = summaryOfTheShownRows();
-    const auto& summary = *mExportSummary;
-    const auto bins = summary && keyAxisRaw() ? binsOf(*summary, viewToBin()) : nullptr;
-    if (!bins)
+    if (!keyAxisRaw())
         return { mDataSource };
-    return { bins, summary->hasRowNumbers, bins->hasRowsInView() };
+    const ViewportParams view = viewToBin();
+    if (mExport.view != view)
+    {
+        const auto summary = summaryForExport();
+        mExport.bins = summary ? binsOf(*summary, view) : DrawnRows();
+        mExport.view = view;
+    }
+    return mExport.bins.source ? mExport.bins : DrawnRows { mDataSource };
+}
+
+// An export cannot wait for the job that is on its way.
+std::shared_ptr<qcp::algo::RowSummary> QCPGraph::summaryForExport() const
+{
+    if (summaryIsComplete())
+        return mL1Cache;
+    if (!mExport.summary)
+        mExport.summary = summaryOfTheShownRows();
+    return *mExport.summary;
 }
 
 // Not through the pipeline: its source may be a staged one.
@@ -997,7 +1009,7 @@ bool QCPGraph::summaryIsComplete() const
 void QCPGraph::shownRowsChanged()
 {
     linesChanged();
-    mExportSummary.reset();
+    mExport = {};
     if (!mDataSource)
         return;
     applyColorSizeRule(mDataSource->size());
@@ -1157,7 +1169,7 @@ void QCPGraph::setSummary(std::shared_ptr<qcp::algo::RowSummary> summary)
 {
     mL1Cache = std::move(summary);
     mHasNoSummary = false;
-    mExportSummary.reset();
+    mExport = {};
     mBinnedView.reset(); // the bins there are come from other rows
 }
 
@@ -1177,13 +1189,14 @@ bool QCPGraph::binsFitTheView() const
     return mBinnedView == viewToBin();
 }
 
-std::shared_ptr<QCPResampledMultiDataSource>
-QCPGraph::binsOf(const qcp::algo::RowSummary& summary, const ViewportParams& view) const
+QCPGraph::DrawnRows QCPGraph::binsOf(const qcp::algo::RowSummary& summary,
+                                     const ViewportParams& view) const
 {
-    auto bins = qcp::algo::resampleL2Multi(summary, view, *mDataSource);
-    if (bins)
-        bins->setGapThreshold(mGapThreshold);
-    return bins;
+    const auto bins = qcp::algo::resampleL2Multi(summary, view, *mDataSource);
+    if (!bins)
+        return {};
+    bins->setGapThreshold(mGapThreshold);
+    return { bins, summary.hasRowNumbers, bins->hasRowsInView() };
 }
 
 void QCPGraph::fitBinsToTheView() const
@@ -1191,10 +1204,10 @@ void QCPGraph::fitBinsToTheView() const
     if (!mL1Cache || !keyAxisRaw() || binsFitTheView())
         return;
     mBinnedView = viewToBin();
-    const auto bins = binsOf(*mL1Cache, *mBinnedView);
-    mL2HasOrigin = bins && mL1Cache->hasRowNumbers;
-    mL2HasRowsInView = bins && bins->hasRowsInView();
-    mL2Result = bins;
+    const DrawnRows bins = binsOf(*mL1Cache, *mBinnedView);
+    mL2HasOrigin = bins.source && bins.numbered;
+    mL2HasRowsInView = bins.source && bins.someInView;
+    mL2Result = bins.source;
 }
 
 // Only a symlog axis measures gaps in its own space. A log axis that turns linear keeps its
@@ -1542,6 +1555,8 @@ void QCPGraph::setGapThreshold(double threshold)
         mPendingSource->setGapThreshold(threshold);
     if (mL2Result)
         mL2Result->setGapThreshold(threshold);
+    if (mExport.bins.source)
+        mExport.bins.source->setGapThreshold(threshold);
     linesChanged();
     qcpEmit(this, mParentPlot, &QCPGraph::gapThresholdChanged, mGapThreshold);
 }
@@ -1612,7 +1627,7 @@ void QCPGraph::requestOrigin()
 {
     if (mWantOrigin->exchange(true))
         return;
-    mExportSummary.reset(); // it was made without the row numbers
+    mExport = {}; // it was made without the row numbers
     if (mL1Cache && mL1Cache->hasRowNumbers)
         return;
     if (mPipeline.hasTransform())
