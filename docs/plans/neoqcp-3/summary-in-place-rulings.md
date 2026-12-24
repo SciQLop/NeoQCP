@@ -31,11 +31,11 @@ window, linear and log, with and without the deferred swap, 3 runs each, 72 runs
 |---|---|
 | The line is never missing | Met: 0 of about 62 000 looks |
 | Every batch on screen within 100 ms | Met in these 72 runs: worst 98.8 ms, median 40 to 56. **Missed in longer ones**, see below |
-| 250 ms for "the one a held feed delays" | The held one: worst 220 ms. But 3 to 6 batches queue behind it at 10 000 000 rows, and are over 100 ms too |
+| 250 ms for the batch a held feed delays, and those queued behind it | Met: worst 220 ms. 3 to 6 batches queue behind it at 10 000 000 rows. The design said "the one"; the user accepted the new wording with these figures |
 | No pause over 25 ms longer than the control's | Met: worst +13.5 ms |
 
 - **The 100 ms were missed by 3 of 6000 batches in streams of 10 s** at 1 000 000 rows: 103.3, 104.8 and 105.6 ms, in 3 of 12
-  runs. Two software frames in a row took that time; NeoQCP's own part was 6 to 9 ms a frame. Not checked with a GPU.
+  runs. Two software frames in a row took that time; NeoQCP's own part was 6 to 9 ms a frame. Not checked with a GPU. The user accepted it.
 - A staged `setData()` with rows right behind it: the first rows took up to 254 ms. That includes the 200 ms of the swap.
 - 16 columns, not a case of the design: 0.16 to 0.19 s median for appends, pauses up to 175 ms, most of it drawing. See R-18.
 - The version before (`4c601e26`), one column: 1.3 to 2.6 s median at 1 000 000 rows, 2.7 to 3.0 s at 10 000 000, pauses up to 622 ms.
@@ -76,7 +76,7 @@ The numbers are those of the work's ledger. A ruling that a later one replaced i
   would pay for it. Cost: a graph with many columns loses a few milliseconds per edit.
   Measured with 16 columns at 10 000 000 rows: 7 ms per removal, 11.5 at worst; 5 and 9 at 1 000 000. In a window fed every 20 ms, with
   frames of 90 ms, the feed then falls behind: rows showed 2 s late and later. Without the window, 0.18 s. The version
-  before was slower still, with pauses of 2.7 s. **Worth another look if many columns in a window matter.**
+  before was slower still, with pauses of 2.7 s. **The user decided: looked at again in the next step.**
 - R-19: a new summary keeps room for twice its slots, at most 200 000. The job pays, and memory that is not touched is free.
   Cost: real memory in WebAssembly, up to about 6 MB per column with row numbers.
 - R-20: an export made while a big block waits for its job makes a complete summary of its own. A printed picture without
@@ -94,7 +94,7 @@ The numbers are those of the work's ledger. A ruling that a later one replaced i
 - R-29: all six minor findings on the held feed were fixed at once. One of them could stop a feed for ever. Cost: one round.
 - R-30: in Python, `feed.setData()` with sorted arrays views them, and the first append after it copies them on the GUI
   thread. Left alone: viewed data is a non-goal of the design.
-  Measured: 43 to 47 ms at 1 000 000 rows, 454 to 484 ms at 10 000 000. **Open: the user decides with these figures.**
+  Measured: 43 to 47 ms at 1 000 000 rows, 454 to 484 ms at 10 000 000. **The user decided: fixed in the next step.**
 
 ## Deferred
 

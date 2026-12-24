@@ -214,7 +214,8 @@ and off, with and without a rolling window, on a linear and a log key axis, and 
 twice. Next to each, a graph of 2 000 rows in the same window as a control. It holds when:
 
 - the line is in every look once the first summary exists;
-- every batch is on screen within 100 ms, and within 250 ms for the one a held feed delays;
+- every batch is on screen within 100 ms, and within 250 ms for the one a held feed delays and those queued behind it
+  (changed after the measurements: rows stay in order, so the batches that arrive during the wait are late too);
 - no pause of the GUI thread is more than 25 ms longer than the control's longest.
 
 The benchmarks of `setData()`, small appends, pans and zooms stay within 5 % of the present ones. `docs/limits.md` then loses its
