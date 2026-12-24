@@ -505,6 +505,7 @@ Only the GUI thread may touch a plot. A worker thread sends its data through a *
 
 - A call does not change the graph. It is queued, and runs later on the GUI thread. Even a call made on the GUI thread waits for the event loop.
 - Calls run in the order they were made.
+- An `addData()` to a big graph that has no room for the rows waits until a worker has made room, and the calls behind it wait too. {doc}`limits` says when.
 - In C++, `setData()` and `addData()` take their data with them before they return. A `std::vector` you `std::move` into `setData()` is not copied.
 - `viewData()` and `viewRowMajorData()` do not copy. The buffer must stay still from the call on, until its keeper is let go. To show new values, view another buffer.
 - A queued call follows the rules of the graph's own call. In C++, a graph that views a buffer, for example, takes no `addData()`. {doc}`python` gives the Python rules.
