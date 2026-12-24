@@ -350,6 +350,7 @@ Pass `alreadySorted = true` when a block is already sorted to skip that sort.
 :dedent:
 ```
 
+- Appending does not get slower as the graph grows: a block of 1000 rows takes about 0.2 ms at 1 000 000 rows and at 10 000 000. The first one after a big `setData()` is the exception, see {doc}`limits`.
 - `addData(keys, values)` appends one column. `addData(keys, columns)` appends one value per component. `addData(key, value)` and `addData(key, values)` append a single row.
 - The graph appends only to the source its own `setData()` built from `double` values. `addData()` and the `removeData...()` calls are refused on a source given to `setDataSource()`, on a view from `viewData()` or `viewRowMajorData()`, on a non-double source (a `QCPSoAMultiDataSource` built from `float` columns, for example) and on a `QCPWaterfallGraph`. The call reports one misuse and changes nothing.
 - Removing the points of a NaN key removes nothing.
@@ -528,6 +529,7 @@ The queue has no limit.
 - Pause between batches. A worker that sends without a pause outruns the plot, and memory then grows without end.
 - Pausing bounds the queue only while the event loop runs. When the GUI thread is blocked, or its loop is not running, the queue keeps growing.
 - The GUI thread works through a long queue in turns of about 10 ms, so the window stays usable. A long burst may repaint more than once.
+- New rows are drawn in the next frame, whatever the size of the graph. {doc}`performance` gives the measured delays.
 
 ### A complete program
 

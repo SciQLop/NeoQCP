@@ -122,6 +122,25 @@ the GUI thread.
 - The queue has no limit. Pause between batches, or memory grows without end.
 - The GUI thread runs a long queue in turns of about 10 ms, with other events in between.
 
+### What a stream costs
+
+Rows appended, or removed at the front, cost about the same on a graph of 100 000 rows and on one of 10 000 000.
+The summary is updated, not made again, and the line never leaves the screen.
+
+Measured with 1000 rows sent every 20 ms through a feed, for 5 s, with and without a rolling window, on a linear and a logarithmic key axis:
+
+| Rows in the graph | From the call to the screen, median | Longest |
+|---|---|---|
+| 100 000 | 0.05 s | 0.10 s |
+| 1 000 000 | 0.05 s | 0.09 s |
+| 10 000 000 | 0.05 s | 0.10 s; 0.22 s for the first rows |
+
+- The first rows after a big `setData()` wait until a worker has made room for them ({doc}`limits`).
+- Over 10 s at 1 000 000 rows, a few rows took up to 0.11 s. Most of that is the time to draw a frame: these runs drew without a GPU. A graph of 2000 rows, in the same window and fed the same way, had a median of 0.04 s.
+- On the GUI thread, `addData()` of 1000 rows takes about 0.2 ms. `removeDataBefore()` takes about 1 ms with one column and 7 ms with 16, at 10 000 000 rows: it moves the whole summary.
+
+The numbers are from a release build on a 2.7 GHz Xeon E5-2697 v2. `tests/perf/graph-stream.cpp` is the program.
+
 ## Large line data
 
 <a href="api/classQCPGraph.html">QCPGraph</a> never draws more than a few points per pixel column. It works in two levels.

@@ -20,8 +20,8 @@ See {doc}`graphs`.
 - **A feed can pause while a big graph makes room.**
   Right after `setData()`, a big graph has no room for more rows. The next `addData()` of a feed then waits for a worker to copy the rows, and the calls behind it wait too.
   It waits again after each big `setData()`, and when the rows come faster than the worker makes room.
-  The window stays responsive. With 10 000 000 rows they show up to about 0.2 s late.
-  In Python, `setData()` with sorted numpy arrays views them. The first append or removal after it still copies them into the graph on the GUI thread, and the window stops for that time.
+  The window stays responsive. With 10 000 000 rows, the ones that wait show about 0.2 s late. With 1 000 000, the wait is hardly seen.
+  In Python, `setData()` with sorted numpy arrays views them. The first append or removal after it still copies them into the graph on the GUI thread, and the window stops for that time: about 0.5 s for 10 000 000 rows of one column, 0.05 s for 1 000 000.
 - **A feed is the only part of a plot that another thread may use.**
   Make every other call from the GUI thread. Most of them do not check it.
 
@@ -42,10 +42,14 @@ See {doc}`graphs`.
 - **Markers draw over everything else on their layer**, including a text or a painter callback recorded after them.
   They are one pass above the layer's other content, the buffer and the painter slices alike.
 
+- **The first `addData()` after a big `setData()` stops the window for a moment.**
+  The rows are in the graph when the call returns, so it copies them at once to make room: about 0.15 s for 10 000 000 rows of one column.
+  Later calls find room that a worker made ahead. Send the rows through a feed to avoid the stop: it waits for the worker instead.
 - **A very big block of new rows can appear late.**
   Appended rows, and rows removed at the front, are drawn in the next frame.
   A block of more than 250 000 values (rows × columns) is summarised on a worker thread first, once the graph has 100 000 values or more.
   Until that is done, the line is drawn without the block, and without the rows appended after it.
+  A view that holds only rows of that block is empty until then.
   When the graph has no other row, nothing new is drawn until then, as after `setData()`.
   A graph that is drawn from its raw rows, because they gave no summary, goes on like that until then.
   With many millions of rows, such a frame is slow.
@@ -56,6 +60,10 @@ See {doc}`graphs`.
   Up to 250 000 values, its new line is there at once.
   With more, or after several such edits in one turn of the event loop, the raw rows are drawn until the summary is ready, and a frame of many millions of them is slow.
   New data with more values that is edited like this before its first frame is not drawn until the summary is ready.
+- **A big graph keeps room for rows to come.**
+  Once rows were appended, a quarter of the rows' memory is kept free behind them, and while a worker makes more room, both copies are there.
+  The memory of the summary is reserved ahead too: up to about 6 MB in all per column when the graph has colours by value, half of that without.
+  On a desktop, memory that is not written yet costs next to nothing. In WebAssembly it counts in full.
 - **A big graph can disappear for a moment when its key axis turns to or from symlog.**
   Its old line does not hold in the new space, so another plottable on the same layer is drawn without it until the new summary is ready.
   A graph that was drawn from its raw rows stays on screen.
