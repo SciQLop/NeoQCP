@@ -106,6 +106,8 @@ private slots:
     void QCPGraph_AddDataSingleRandom();
     void QCPGraph_FeedAppend1000_data();
     void QCPGraph_FeedAppend1000();
+    void QCPGraph_AddDataWithoutRoom10M();
+    void QCPGraph_InsertOnRawRows250k();
     void QCPGraph_RemoveDataBetween();
     void QCPGraph_RemoveDataAfter();
     void QCPGraph_RemoveDataBefore();
@@ -131,6 +133,7 @@ private slots:
     void QCPGraph_View1M_data();
     void QCPGraph_View1M();
     void QCPGraph_UpdateSummary10M();
+    void QCPGraph_UpdateSummary16Columns();
     void QCPTransform_Map1M();
     void QCPDrawContext_ReplayData1M();
     void QCPDrawContext_ReplayMarkers100k();
@@ -1569,6 +1572,47 @@ void Benchmark::QCPGraph_FeedAppend1000()
     QCOMPARE(graph->dataCount(), qsizetype(rows + 1000));
 }
 
+// The one append of a stream that copies all the rows, when it does not go through a feed.
+void Benchmark::QCPGraph_AddDataWithoutRoom10M()
+{
+    constexpr int rows = 10'000'000, batch = 1'000;
+    auto* graph = mPlot->add<QCPGraph>().get();
+    std::vector<double> keys(rows);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    graph->setData(std::move(keys), std::vector<double>(rows, 0.5), true);
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->busy(), 60'000);
+    QVector<double> batchKeys(batch);
+    std::iota(batchKeys.begin(), batchKeys.end(), double(rows));
+    const QVector<double> batchValues(batch, 0.5);
+    QBENCHMARK_ONCE
+    {
+        graph->addData(batchKeys, batchValues, true);
+    }
+    QCOMPARE(graph->dataCount(), qsizetype(rows + batch));
+}
+
+// A row in the middle of a graph zoomed in to its raw rows: the summary is made again on the spot, for at
+// most 250 000 values.
+void Benchmark::QCPGraph_InsertOnRawRows250k()
+{
+    constexpr int rows = 249'990;
+    auto* graph = mPlot->add<QCPGraph>().get();
+    std::vector<double> keys(rows), values(rows);
+    std::iota(keys.begin(), keys.end(), 0.0);
+    std::ranges::transform(keys, values.begin(), [](double key) { return std::sin(key * 0.01); });
+    graph->setData(std::move(keys), std::move(values), true);
+    QTRY_VERIFY(!graph->busy());
+    mPlot->xAxis->setRange(1000, 1500);
+    mPlot->yAxis->setRange(-1, 1);
+    mPlot->replot();
+    QCOMPARE(graph->drawnDataSource()->size(), qsizetype(rows));
+    QBENCHMARK_ONCE
+    {
+        graph->addData(rows / 2 + 0.5, 0.0);
+    }
+    QVERIFY(!graph->busy());
+}
+
 void Benchmark::QCPGraph_AddDataSingleRandom()
 {
     auto* graph = mPlot->add<QCPGraph>().get();
@@ -2543,27 +2587,27 @@ void Benchmark::QCPGraph_View1M()
     }
 }
 
-void Benchmark::QCPGraph_UpdateSummary10M()
+// A stream that keeps a window of \a rows: 1000 come in and 1000 leave at each step. The source edits are timed
+// too; they are a few microseconds.
+static void updateSummaryOfAWindow(int rows, int columns)
 {
-    // A stream that keeps a window of 10M rows: 1000 come in and 1000 leave at each step. The source
-    // edits are timed too; they are a few microseconds.
-    constexpr int rows = 10'000'000, batch = 1'000;
+    constexpr int batch = 1'000;
     std::vector<double> keys(rows), values(rows);
     for (int i = 0; i < rows; ++i)
     {
         keys[i] = i;
         values[i] = std::sin(i * 1e-5);
     }
-    QCPGrowableMultiDataSource source(std::move(keys),
-                                      std::vector<std::vector<double>> { std::move(values) }, true);
+    QCPGrowableMultiDataSource source(std::move(keys), std::vector<std::vector<double>>(columns, values),
+                                      true);
     double next = rows;
-    const QVector<double> batchValues(batch, 0.5);
+    const std::vector<QVector<double>> batchValues(columns, QVector<double>(batch, 0.5));
     QVector<double> batchKeys(batch);
     const auto editSource = [&]
     {
         std::iota(batchKeys.begin(), batchKeys.end(), next);
         next += batch;
-        const bool appended = source.append(batchKeys, { batchValues }, true);
+        const bool appended = source.append(batchKeys, batchValues, true);
         const bool removed = source.removeBefore(next - rows);
         return appended && removed;
     };
@@ -2577,6 +2621,16 @@ void Benchmark::QCPGraph_UpdateSummary10M()
         qcp::algo::updateSummary(summary, source, batch, batch);
     }
     QCOMPARE(summary.rowCount, qsizetype(rows));
+}
+
+void Benchmark::QCPGraph_UpdateSummary10M()
+{
+    updateSummaryOfAWindow(10'000'000, 1);
+}
+
+void Benchmark::QCPGraph_UpdateSummary16Columns()
+{
+    updateSummaryOfAWindow(1'000'000, 16);
 }
 
 void Benchmark::QCPTransform_Map1M()
