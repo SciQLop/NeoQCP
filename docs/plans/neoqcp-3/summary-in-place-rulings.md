@@ -36,14 +36,24 @@ window, linear and log, with and without the deferred swap, 3 runs each, 72 runs
 
 - **The 100 ms were missed by 3 of 6000 batches in streams of 10 s** at 1 000 000 rows: 103.3, 104.8 and 105.6 ms, in 3 of 12
   runs. Two software frames in a row took that time; NeoQCP's own part was 6 to 9 ms a frame. Not checked with a GPU. The user accepted it.
+- The line was never narrower than its full width, in all these runs. On a linear axis that is a check of every look. On a log axis
+  the full width changes during a stream and only the smallest one per run was kept, so a small loss could have been missed there.
+- The room ran out again, after the first copy, at 100 000 rows with a window (twice) and at 1 000 000 (twice in 10 s).
+  In the final round it did so at 10 000 000 rows too, at batches 950 and 3345 or so. Eight streams of 28 or 70 s: the
+  batches around those moments showed within 59 to 75 ms, the worst of all those measured took 93 ms, no look was without a line, and
+  no pause was over 13 ms longer than the control's. The delays were read for 500 batches around the first moment, and 400 around the second.
 - A staged `setData()` with rows right behind it: the first rows took up to 254 ms. That includes the 200 ms of the swap.
-- 16 columns, not a case of the design: 0.16 to 0.19 s median for appends, pauses up to 175 ms, most of it drawing. See R-18.
+- 16 columns, not a case of the design: 0.16 to 0.19 s median for appends, pauses up to 175 ms. A frame with 16 lines took about 90 ms to draw. See R-18.
 - The version before (`4c601e26`), one column: 1.3 to 2.6 s median at 1 000 000 rows, 2.7 to 3.0 s at 10 000 000, pauses up to 622 ms.
 - Benchmarks against `4c601e26`: no row is more than 5 % slower. Rows over 5 % at first were run again, 14 to 23 rounds; the largest left is
   `QCPItems_DragOne10k`, +3.9 %. Two rows first showed +120 %: the benchmark did not wait for the summary, and timed frames
-  without a line. It waits now.
-- Suites: C++ 6978 passed, ASan 6966, Python 1491, local with a GPU surface 7130, none failed. No reference picture changed.
-- Four guide pictures were made again (big graphs, ink moved by at most one plot pixel). The other 90 are equal to the byte.
+  without a line. It waits now. The final round, against `f3c76c5e`: no row over 5 % slower.
+- Suites, after the final round: C++ 6996 passed, ASan 6984, Python 1491, local with a GPU surface 7148, none failed. No reference picture changed.
+- ThreadSanitizer, after the final round: no race in the library. Qt's own code is not
+  instrumented, so its hand-offs between threads were declared to the tool by a small preloaded library. The reports left are inside Qt.
+  A build with a race put in on purpose was caught.
+- Four guide pictures were made again (big graphs, ink moved by at most one plot pixel). The other 90 are equal to the byte. The final
+  round changed none of the 94.
 
 ## Rulings (what, why, cost if wrong)
 
@@ -75,10 +85,10 @@ The numbers are those of the work's ledger. A ruling that a later one replaced i
 - R-18: a rolling window moves every array of the summary at each edit. No offset into the arrays was added: every reader
   would pay for it. Cost: a graph with many columns loses a few milliseconds per edit.
   Measured with 16 columns at 10 000 000 rows: 7 ms per removal, 11.5 at worst; 5 and 9 at 1 000 000. In a window fed every 20 ms, with
-  frames of 90 ms, the feed then falls behind: rows showed 2 s late and later. Without the window, 0.18 s. The version
+  frames of 90 ms, the feed then falls behind: rows showed 2 s late and later. At 1 000 000 rows the median was 0.21, 0.32 and 1.7 s. Without the window, 0.18 s. The version
   before was slower still, with pauses of 2.7 s. **The user decided: looked at again in the next step.**
 - R-19: a new summary keeps room for twice its slots, at most 200 000. The job pays, and memory that is not touched is free.
-  Cost: real memory in WebAssembly, up to about 6 MB per column with row numbers.
+  Cost: real memory in WebAssembly, up to about 4 MB per graph and 3.2 MB per column, 6.4 MB with row numbers.
 - R-20: an export made while a big block waits for its job makes a complete summary of its own. A printed picture without
   the last block would be wrong. Cost: tens to hundreds of milliseconds more for that export.
 - R-21: rows appended after a big block wait for its job too: a summary describes consecutive rows. Cost: they are late by
@@ -89,7 +99,7 @@ The numbers are those of the work's ledger. A ruling that a later one replaced i
   until the next job lands. This also holds for an insert, and for a key axis that turns to or from symlog. A graph with
   nothing on screen that is still valid waits, blank, as after `setData()`. So 10 000 000 raw rows are not drawn by accident.
   Cost: slow raw frames in the first case, a blank for the length of one job in the second.
-- R-28: two rare cases of the same state wait for the final round: they do not touch the feed. See "Deferred". Cost: two
+- R-28: two rare cases of the same state waited for the final round: they do not touch the feed. Cost: two
   known bugs lived some hours longer on an unpushed branch.
 - R-29: all six minor findings on the held feed were fixed at once. One of them could stop a feed for ever. Cost: one round.
 - R-30: in Python, `feed.setData()` with sorted arrays views them, and the first append after it copies them on the GUI
@@ -98,13 +108,13 @@ The numbers are those of the work's ledger. A ruling that a later one replaced i
 
 ## Deferred
 
-For the final round of this branch:
+The final round fixed the three known bugs that waited for it, and the faults that the last review found.
+Two of the three tests called missing here existed already. The third, a source of the user that never makes its copy, was added.
 
-- An export with a larger size makes the bins again that the screen shares. An insert, or a turn to symlog, before the next
-  frame then blanks a graph of more than 250 000 values, when another plottable shares its layer.
-- The note that raw rows are on screen can outlive them. That costs one slow raw frame.
-- An edit starts the copy that makes room before the graph follows its rows. If that start throws, for lack of memory, the
-  graph does not follow them.
+Tasks of their own, both older than this branch:
+
+- One clicked row between the bins of a big graph draws nothing.
+- An export of a `QCPColorMap2` replaces the image on screen until the next job lands.
 
 Later, or never:
 
@@ -112,11 +122,7 @@ Later, or never:
   old bins do not hold in the new space (`docs/limits.md`).
 - An append that the graph refuses waits for room first, and is reported once, after the wait.
 
-- `Request::priority` says the same as `mPendingPriority`.
-- Tests that are missing: a source of the user that never makes its copy; a removal down to no row, then an append, under a
-  snapshot; a graph moved to another plot during a copy.
-
 ## Not checked
 
-A machine with a GPU for the streams, MSVC, GCC 14, macOS, WebAssembly beyond a syntax check, leaks under ASan (the
-workspace cannot), and ThreadSanitizer since the first task. The CI has not seen the branch.
+A machine with a GPU for the streams, MSVC, GCC 14, macOS, WebAssembly beyond a syntax check, and leaks under ASan
+(the workspace cannot). ThreadSanitizer does not check atomic fences, and does not see inside Qt. The CI has not seen the branch.

@@ -84,7 +84,7 @@ count. The rows stay contiguous, and the public interface stays.
   copy being made), and works in place otherwise. Cutting the tail in place under a snapshot would let the next append
   overwrite rows that snapshot sees.
 - The gap cache of a source is cleared by every edit, as today. A raw pointer from `rawKeyData()` or `rawColumn()` is good
-  until the next edit.
+  until the next edit, or until the event loop runs: a copy that is ready changes the buffer.
 
 **Room is made ahead.** When less than an eighth of a big buffer is free, a worker copies the live rows to a new one. The
 graph goes on appending to the old one.
@@ -155,7 +155,8 @@ A pure function: it takes the summary, the source after the edit, and what the e
   exact.
 - **Rows removed at the front:** whole slots go. The first row left has no gap ratio any more, and the second one's can go
   down, so the slots that hold these two are computed again from their rows. A window that empties drops the summary.
-- Room is kept for more slots in every column, so adding one moves nothing.
+- Room is kept for twice the slots a new summary has, in every column, so adding one moves nothing. Past that, the arrays grow and
+  are copied, a few times in a long stream.
 
 The gap ratio on a symlog axis also depends on the shown space, as today. So only a change to or from symlog, or a change of its
 settings, builds the summary again. Changing between linear and log does not.
