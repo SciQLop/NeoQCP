@@ -50,6 +50,8 @@ public:
         return qcp::algo::detectKeyGaps(keys, begin - first, end - first, gapThreshold(), keyScale);
     }
 
+    // The rows in memory, or null. Good until the next edit, or until the event loop runs: a graph may
+    // then move its rows to a buffer with more room.
     [[nodiscard]] virtual const double* rawKeyData() const { return nullptr; }
     [[nodiscard]] virtual QCPRawColumn rawColumn(int /*column*/) const { return {}; }
 

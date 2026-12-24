@@ -373,7 +373,7 @@ protected:
     //! 2.x's rows are shared by the columns: the graph's selection selects them on each component.
     [[nodiscard]] bool assignSelection(const QCPDataSelection& selection) override;
 
-    // What the drawing reads: a fill between lines asks this every frame, so it stays raw.
+    // The displayed rows. A subclass may ask for them every frame, so the pointer stays raw.
     [[nodiscard]] const QCPMultiDataSource* dataSourceRaw() const { return mDataSource.get(); }
     // An export draws the edited rows where the screen still shows the bins from before the edit.
     [[nodiscard]] std::shared_ptr<const QCPMultiDataSource> drawnSource(bool exporting) const;

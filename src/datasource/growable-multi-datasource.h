@@ -152,6 +152,7 @@ public:
     //! Good until the next edit, and until the event loop runs: a graph may then give the rows room.
     [[nodiscard]] const double* rawKeyData() const override { return rowsOf(0); }
 
+    //! Good as long as rawKeyData().
     [[nodiscard]] QCPRawColumn rawColumn(int column) const override
     {
         if (column >= 0 && column < columnCount())
