@@ -128,6 +128,7 @@ void QCPAsyncPipelineBase::setScheduler(QCPPipelineScheduler* scheduler)
         submit(lock, *deferred);
         return;
     }
+    dropPending();
     // The transform went away meanwhile. Queued, as the end of a job is: a busyChanged slot may
     // delete the plottable, which is being added to its plot now.
     mJobRunning = false;
@@ -151,8 +152,7 @@ void QCPAsyncPipelineBase::retire()
     QMutexLocker lock(&mMutex);
     mRetired = true;
     mDeferred.reset();
-    mPendingData.reset();
-    mPendingViewport = false;
+    dropPending();
     // No result is coming for the newest generation, so isBusy() must not wait for one.
     mDisplayedGeneration = mGeneration.load();
 }
@@ -203,8 +203,7 @@ void QCPAsyncPipelineBase::restartDroppedJob(quint64 schedulerSerial)
         mDeferJobs = true;
     }
     // The dropped job took the cache with it, and the newest request covers the ones waiting.
-    mPendingData.reset();
-    mPendingViewport = false;
+    dropPending();
     const uint64_t latest = mGeneration.load();
     if (latest <= mDisplayedGeneration || !hasInput())
     {
@@ -221,15 +220,18 @@ QCPAsyncPipelineBase::Job QCPAsyncPipelineBase::makeJobFor(const Request& reques
                    request.generation);
 }
 
+void QCPAsyncPipelineBase::dropPending()
+{
+    mPendingData.reset();
+    mPendingViewport = false;
+}
+
 std::optional<QCPAsyncPipelineBase::Request> QCPAsyncPipelineBase::takePending()
 {
     if (mPendingData)
-    {
-        mPendingData->priority = mPendingPriority;
         return std::exchange(mPendingData, std::nullopt);
-    }
     if (std::exchange(mPendingViewport, false))
-        return Request { mLastViewport, mGeneration.load(), mPendingPriority, false };
+        return Request { mLastViewport, mGeneration.load(), QCPPipelineScheduler::Fast, false };
     return std::nullopt;
 }
 
@@ -281,7 +283,6 @@ void QCPAsyncPipelineBase::onDataChanged()
         // Without input nothing waits, and the running job settles the pipeline when it lands.
         mPendingData = hasInput() ? std::optional(request) : std::nullopt;
         mPendingViewport = false;
-        mPendingPriority = QCPPipelineScheduler::Heavy;
         emitBusyIfNeeded(lock);
         return;
     }
@@ -293,6 +294,7 @@ void QCPAsyncPipelineBase::requestNow(QMutexLocker<QMutex>& lock, const Request&
     if (!hasInput())
     {
         mDeferred.reset();
+        dropPending();
         mJobRunning = false;
         settleIdle(lock, request.generation);
         return;
@@ -304,8 +306,7 @@ void QCPAsyncPipelineBase::requestNow(QMutexLocker<QMutex>& lock, const Request&
         const bool newData = request.newData || mDeferred->newData;
         mDeferred = request;
         mDeferred->newData = newData;
-        mPendingData.reset();
-        mPendingViewport = false;
+        dropPending();
         emitBusyIfNeeded(lock);
         return;
     }
@@ -374,7 +375,8 @@ void QCPAsyncPipelineBase::onViewportChanged(const ViewportParams& vp)
     if (mJobRunning && !mDeferred)
     {
         mPendingViewport = true;
-        mPendingPriority = QCPPipelineScheduler::Fast;
+        if (mPendingData)
+            mPendingData->priority = QCPPipelineScheduler::Fast; // the view waits for it
         emitBusyIfNeeded(lock);
         return;
     }

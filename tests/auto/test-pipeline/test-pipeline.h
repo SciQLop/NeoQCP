@@ -114,6 +114,8 @@ private slots:
     void aWaterfallsJobReadsTheRowsItWasMadeFor();
     void pendingDataRunsBeforeAPendingViewport();
     void aDeferredRequestSettlesWhenTheTransformIsGone();
+    void aViewRequestDiesWithTheInput_data();
+    void aViewRequestDiesWithTheInput();
     void aJobReadsAUsersSourceItself();
     void workOnThePoolEndsOnThePipelinesThread();
     void workOnThePoolOfADeadPipelineEndsNowhere();

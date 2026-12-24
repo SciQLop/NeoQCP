@@ -189,9 +189,9 @@ protected:
     // Submitted while they wait: kept until one arrives (setScheduler).
     std::optional<Request> mDeferred;
     bool mPendingViewport = false; // waits behind the running job, and behind mPendingData
-    QCPPipelineScheduler::Priority mPendingPriority = QCPPipelineScheduler::Heavy;
     bool mJobRunning = false;
 
+    void dropPending();
     //! The request to serve when the running job lands.
     [[nodiscard]] std::optional<Request> takePending();
     //! Makes the job and launches it, or keeps the request until a scheduler arrives. Needs input.

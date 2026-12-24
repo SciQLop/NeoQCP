@@ -2419,6 +2419,64 @@ void TestPipeline::aDeferredRequestSettlesWhenTheTransformIsGone()
     QCOMPARE(busyChanged.count(), 1);
 }
 
+void TestPipeline::aViewRequestDiesWithTheInput_data()
+{
+    QTest::addColumn<bool>("arrivesWithoutInput");
+    QTest::newRow("the source goes outside a plot") << false;
+    QTest::newRow("the transform is gone when a scheduler comes") << true;
+}
+
+void TestPipeline::aViewRequestDiesWithTheInput()
+{
+    QFETCH(bool, arrivesWithoutInput);
+    QSemaphore started, gate;
+    std::atomic<int> jobs { 0 };
+    QThreadPool pool;
+    QCPPipelineScheduler scheduler(&pool);
+    QCPGraphPipeline pipeline(&scheduler);
+    const auto setTransform = [&]
+    {
+        pipeline.setTransform(TransformKind::ViewportDependent,
+                              [&](const QCPMultiDataSource&, const ViewportParams&, std::any&)
+                                  -> std::shared_ptr<QCPMultiDataSource>
+                              {
+                                  ++jobs;
+                                  started.release();
+                                  gate.acquire();
+                                  return {};
+                              });
+    };
+    setTransform();
+    QSignalSpy finished(&pipeline, &QCPGraphPipeline::finished);
+    pipeline.setSource(oneColumnSource({ 0, 1 }, { 0, 1 }));
+    QVERIFY(started.tryAcquire(1, 5000));
+    pipeline.onDataChanged();
+    ViewportParams view;
+    view.keyRange = QCPRange(0, 1);
+    pipeline.onViewportChanged(view); // waits behind the new data
+    pipeline.deferJobs();
+    gate.release();
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 5000);
+    QVERIFY(pipeline.waitsForScheduler());
+
+    if (arrivesWithoutInput)
+    {
+        pipeline.clearTransform();
+        pipeline.setScheduler(&scheduler);
+        setTransform();
+    }
+    else
+        pipeline.setSource(nullptr);
+    pipeline.setSource(oneColumnSource({ 0, 2 }, { 0, 2 }));
+    gate.release(10);
+    pipeline.setScheduler(&scheduler);
+    QTRY_VERIFY_WITH_TIMEOUT(!pipeline.isBusy(), 5000);
+    pool.waitForDone();
+    QCoreApplication::processEvents();
+    pool.waitForDone();
+    QCOMPARE(jobs.load(), 2); // the first one, and one for the new source
+}
+
 void TestPipeline::aJobReadsAUsersSourceItself()
 {
     std::atomic<const QCPMultiDataSource*> read { nullptr };
