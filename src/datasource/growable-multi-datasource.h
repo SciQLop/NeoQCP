@@ -433,8 +433,11 @@ private:
             mBuffer = copyRows(0, mCount, capacityFor(mCount + added, columnCount()));
             mFirst = 0;
         }
+        // Not RowBuffer::append(): a vector must not insert rows of its own.
+        const qsizetype end = mBuffer->written();
+        mBuffer->resize(end + added);
         for (int c = 0; c < mBuffer->columnCount(); ++c)
-            mBuffer->append(c, { rowsFor(c), static_cast<std::size_t>(added) });
+            std::copy_n(rowsFor(c), added, mBuffer->column(c) + end);
     }
 
     template <typename RowsFor>

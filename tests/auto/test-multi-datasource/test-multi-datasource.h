@@ -74,6 +74,7 @@ private slots:
     void twoSnapshotsOfOneSource();
     void anAppendAfterARemovalOfAllRowsLeavesTheSnapshotAlone();
     void aRowOfTheSourceItselfIsInserted();
+    void rowsOfTheSourceItselfAreAppended();
     void aFrontRemovalMovesNoRow();
     void editsReportWhatTheyDid();
     void setDataKeepsTheCallersVector();

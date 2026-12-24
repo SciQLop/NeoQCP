@@ -1053,6 +1053,28 @@ void TestMultiDataSource::aRowOfTheSourceItselfIsInserted()
     QCOMPARE(held, (std::vector<double> { 10, 13, 11, 12, 13, 14 }));
 }
 
+// Both columns of the new row are read from the first column of the source.
+void TestMultiDataSource::rowsOfTheSourceItselfAreAppended()
+{
+    Growable source(std::vector<double> { 0, 1, 2 }, std::vector<std::vector<double>> { { 10, 11, 12 }, { 20, 21, 22 } });
+    std::vector<double> firstColumn { 10, 11, 12 }, secondColumn { 20, 21, 22 };
+    std::vector<bool> hadRoom;
+    for (int i = 0; i < 6; ++i)
+    {
+        hadRoom.push_back(source.room() > 0);
+        const auto* values = static_cast<const double*>(source.rawColumn(0).data);
+        QVERIFY(source.append(3 + i, { values + i, 2 }));
+        firstColumn.push_back(firstColumn[std::size_t(i)]);
+        secondColumn.push_back(firstColumn[std::size_t(i + 1)]);
+    }
+    QCOMPARE(hadRoom, (std::vector<bool> { false, true, true, true, true, false }));
+    for (qsizetype i = 0; i < source.size(); ++i)
+    {
+        QCOMPARE(source.valueAt(0, i), firstColumn[std::size_t(i)]);
+        QCOMPARE(source.valueAt(1, i), secondColumn[std::size_t(i)]);
+    }
+}
+
 void TestMultiDataSource::aFrontRemovalMovesNoRow()
 {
     Growable source = sourceWith(plainRows(100));

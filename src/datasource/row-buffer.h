@@ -43,7 +43,8 @@ public:
     }
     [[nodiscard]] qsizetype room() const { return mCapacity - written(); }
 
-    //! Writes \a rows behind the last one of a column. They must fit, and every column takes as many.
+    //! Writes \a rows, none of them of this buffer, behind the last one of a column. They must fit, and
+    //! every column takes as many.
     void append(int column, std::span<const double> rows)
     {
         auto& block = mColumns[static_cast<std::size_t>(column)];
