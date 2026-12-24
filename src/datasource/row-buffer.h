@@ -1,6 +1,8 @@
 #pragma once
 #include <QtGlobal>
+#include <algorithm>
 #include <cstddef>
+#include <functional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -43,13 +45,20 @@ public:
     }
     [[nodiscard]] qsizetype room() const { return mCapacity - written(); }
 
-    //! Writes \a rows, none of them of this buffer, behind the last one of a column. They must fit, and
-    //! every column takes as many.
+    //! Writes \a rows behind the last one of a column. They must fit, and every column takes as many.
     void append(int column, std::span<const double> rows)
     {
         auto& block = mColumns[static_cast<std::size_t>(column)];
         Q_ASSERT(static_cast<qsizetype>(block.size() + rows.size()) <= mCapacity);
-        block.insert(block.end(), rows.begin(), rows.end());
+        if (!arePartOf(block, rows))
+        {
+            block.insert(block.end(), rows.begin(), rows.end());
+            return;
+        }
+        // A vector must not insert rows of its own.
+        const std::size_t end = block.size();
+        block.resize(end + rows.size());
+        std::ranges::copy(rows, block.data() + end);
     }
 
     void erase(qsizetype begin, qsizetype end)
@@ -67,6 +76,12 @@ public:
     }
 
 private:
+    [[nodiscard]] static bool arePartOf(const std::vector<double>& block, std::span<const double> rows)
+    {
+        return std::less_equal<>()(block.data(), rows.data())
+            && std::less<>()(rows.data(), block.data() + block.size());
+    }
+
     void findStarts()
     {
         mStarts.reserve(mColumns.size());
