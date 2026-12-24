@@ -26,6 +26,8 @@ private slots:
     void aCallReleasedBeforeItReturnsStaysFirst();
     void aCallThatGoesBackDoesNotEndTheDrainEarly();
     void aCallHeldInANestedLoopGoesBackAlone();
+    void aCallThatHoldsAndThrowsGoesBackToo_data();
+    void aCallThatHoldsAndThrowsGoesBackToo();
     void closingWhileACallIsHeld_data();
     void closingWhileACallIsHeld();
     void aReleaseWithoutAHoldDoesNothing();

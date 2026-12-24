@@ -22,8 +22,8 @@ public:
     void push(Call call); // any thread; a closed channel or an empty call: dropped
     void close(); // the plot's thread only
     [[nodiscard]] bool isOpen() const; // any thread
-    //! For the call that runs now: it goes back to the head of the queue when it returns, and no call
-    //! runs until release().
+    //! For the call that runs now, before it changed anything: it goes back to the head of the queue when
+    //! it returns or throws, and no call runs until release().
     void hold();
     void release(); // the plot's thread only; nothing when not held
 

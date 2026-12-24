@@ -20,6 +20,7 @@
 #include <numeric>
 #include <source_location>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -877,6 +878,41 @@ void TestDataFeed::aCallHeldInANestedLoopGoesBackAlone()
     processEventsUntil([&ran] { return ran.size() >= 5; });
     processSomeEvents();
     QCOMPARE(ran, (std::vector<int> { 1, 2, 2, 3, 4 }));
+}
+
+void TestDataFeed::aCallThatHoldsAndThrowsGoesBackToo_data()
+{
+    QTest::addColumn<bool>("releasedFirst");
+    QTest::newRow("released later") << false;
+    QTest::newRow("released before it throws") << true;
+}
+
+// It held the channel because it had changed nothing yet, so it is not lost.
+void TestDataFeed::aCallThatHoldsAndThrowsGoesBackToo()
+{
+    QFETCH(bool, releasedFirst);
+    auto channel = std::make_shared<FeedChannel>();
+    std::vector<int> ran;
+    channel->push(
+        [&]
+        {
+            ran.push_back(1);
+            if (ran.size() > 1)
+                return;
+            channel->hold();
+            if (releasedFirst)
+                channel->release();
+            throw std::runtime_error("no memory");
+        });
+    channel->push([&ran] { ran.push_back(2); });
+    // Not through the event loop, which need not let an exception pass.
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
+                             QCoreApplication::sendPostedEvents(qApp, QEvent::MetaCall));
+    QCOMPARE(ran, (std::vector<int> { 1 }));
+    channel->release();
+    processEventsUntil([&ran] { return ran.size() >= 3; });
+    processSomeEvents();
+    QCOMPARE(ran, (std::vector<int> { 1, 1, 2 }));
 }
 
 void TestDataFeed::closingWhileACallIsHeld_data()

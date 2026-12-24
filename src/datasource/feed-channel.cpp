@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QDeadlineTimer>
 #include <QMutexLocker>
+#include <QScopeGuard>
 #include <chrono>
 #include <utility>
 
@@ -71,8 +72,8 @@ bool FeedChannel::runNext(std::size_t end)
     std::list<Call> next = takeNext(end); // dies here, unlocked, unless it goes back
     if (next.empty())
         return false;
+    const auto afterTheCall = qScopeGuard([&] { putBackIfHeld(next); }); // also when it throws
     next.front()();
-    putBackIfHeld(next);
     return true;
 }
 
