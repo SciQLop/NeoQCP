@@ -165,6 +165,61 @@ def test_only_an_append_of_a_feed_waits_for_room(qapp, plot, direct, viewed):
     assert graph.componentValueAt(0, rows) == 7.0
 
 
+# The first append copies the viewed array into the graph, waits, and only then lets dataCommitted out.
+@pytest.mark.parametrize("edit, count, first_values, last_values", [
+    (lambda graph: shiboken6.delete(graph), None, None, None),
+    (lambda graph: graph.addData(300_000.0, -3.0), 300_004,
+     [0.0, 1.0], [299_999.0, -3.0, -1.0, -1.5, -2.0]),
+    (lambda graph: graph.setData(np.array([0.0, 1.0]), np.array([5.0, 6.0])), 5,
+     [5.0, 6.0], [5.0, 6.0, -1.0, -1.5, -2.0])],
+    ids=["deletes the graph", "appends", "sets new data"])
+def test_a_slot_acts_while_the_first_append_waits(qapp, plot, recwarn, edit, count, first_values,
+                                                       last_values):
+    freed = []
+
+    def tracked(array, name):
+        weakref.finalize(array, freed.append, name)
+        return array
+
+    numbers = tracked(np.arange(300_000.0), "viewed")
+    graph = plot.axisRect().line(numbers, numbers)
+    del numbers
+    deadline = time.monotonic() + 30
+    while graph.busy() and time.monotonic() < deadline:
+        qapp.processEvents()
+    feed = graph.feed()
+    rows_seen = []
+
+    def act():
+        if not rows_seen:
+            rows_seen.append(graph.dataCount())
+            edit(graph)
+
+    graph.dataCommitted.connect(act)
+
+    def work():
+        feed.addData(np.array([300_000.0, 300_000.0]), tracked(np.array([-1.0, -1.5]), "first"))
+        feed.addData(np.array([300_000.0]), tracked(np.array([-2.0]), "second"))
+
+    assert in_a_thread(work) is None
+    while (not rows_seen or len(freed) < 3) and time.monotonic() < deadline:
+        qapp.processEvents()
+    run_queued_calls(qapp)
+    assert rows_seen == [300_000]                           # copied, and nothing appended yet
+    assert sorted(freed) == ["first", "second", "viewed"]
+    assert not recwarn
+    if count is None:
+        assert not shiboken6.isValid(graph)
+        assert not feed.connected()
+        return
+    while graph.dataCount() < count and time.monotonic() < deadline:
+        qapp.processEvents()
+    run_queued_calls(qapp)
+    assert graph.dataCount() == count
+    assert [graph.componentValueAt(0, i) for i in range(2)] == first_values
+    assert [graph.componentValueAt(0, i) for i in range(count - 5, count)] == last_values
+
+
 def test_unsorted_keys_are_copied_and_sorted(qapp, graph):
     feed = graph.feed()
     assert in_a_thread(lambda: feed.setData(np.array([2.0, 0.0, 1.0]), np.array([20.0, 0.0, 10.0]))) is None
