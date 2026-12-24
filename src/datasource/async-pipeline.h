@@ -398,11 +398,14 @@ protected:
     }
 
 private:
-    // They tell an export from the screen, which goes on with the old picture until the job lands.
+    // Friends, to keep the two questions below out of the public API. The first three ask before an
+    // export whether result() shows older data: an export must not draw it, while the screen keeps it
+    // until the job lands. The graph asks what a job without a result has read: only for other rows is
+    // it worth another try.
     friend class QCPColorMap2;
     friend class QCPHistogram;
     friend class QCPHistogram2D;
-    friend class QCPGraph; // it tells which rows a job without a result has read
+    friend class QCPGraph;
     [[nodiscard]] bool resultIsOfOlderData() const
     {
         QMutexLocker lock(&mMutex);
