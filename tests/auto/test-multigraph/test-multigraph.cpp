@@ -2632,6 +2632,40 @@ void TestMultiGraph::rawRowsThatLeftAreNotDrawnAgain()
     QCOMPARE(staleness(mg), QString());
 }
 
+//! Its source says itself when it has changed.
+class SelfFedGraph final : public QCPGraph
+{
+public:
+    void sourceHasChanged() { dataChanged(); }
+};
+} // namespace
+
+void TestMultiGraph::aChangedUserSourceIsNotSummarisedFromTheStagedRows()
+{
+    const OnePipelineThread oneThread;
+    auto* mg = mPlot->add(std::make_unique<SelfFedGraph>()).get();
+    std::vector<double> rows(kResampledRows);
+    std::iota(rows.begin(), rows.end(), 0.0);
+    mg->setDataSource(std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+        rows, std::vector<std::vector<double>> { rows }));
+    QVERIFY(settles(mg));
+    show(mPlot, 100);
+    QVERIFY(mg->mRawRowsOnScreen);
+    mPlot->setDataSwapDebounceMs(100'000);
+    mg->setDeferredDataSwap(true);
+    PipelineGate gate(mPlot);
+    mg->setData(rows, std::vector { rows, rows }); // more columns than the displayed source has
+    QVERIFY(mg->hasPendingData());
+
+    mg->sourceHasChanged();
+    QVERIFY2(!mg->mL1Cache, "a summary of the staged rows");
+    QVERIFY(highestInANewFrame(mg) >= 99);
+    gate.open();
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    QVERIFY(mg->commitPendingData());
+    QCOMPARE(staleness(mg), QString());
+}
+
 
 // A job that missed a big block needs one more job. The rows it lacks and the summary has stay.
 void TestMultiGraph::aJobBehindTheSummaryTakesNoRowAway()

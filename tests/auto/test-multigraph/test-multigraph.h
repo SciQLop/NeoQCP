@@ -96,6 +96,7 @@ private slots:
     void anInsertBeforeTheFirstFrameDrawsNoRawRows();
     void rawRowsThatLeftAreNotDrawnAgain_data();
     void rawRowsThatLeftAreNotDrawnAgain();
+    void aChangedUserSourceIsNotSummarisedFromTheStagedRows();
     void aJobBehindTheSummaryTakesNoRowAway();
     void whatDropsTheCount_data();
     void whatDropsTheCount();

@@ -1030,7 +1030,8 @@ void QCPGraph::dataChanged()
     const QCPEmissionScope scope;
     const bool rawRowsWereShown = drawsRawRows();
     // Once per frame: each of many inserts in a turn would read all the rows again.
-    const bool mayReadTheRows = mOwnedSource && (!mNeedsResampling || mBinnedView);
+    const bool ownsTheShownRows = mOwnedSource && mOwnedSource == mDataSource; // else they may be staged
+    const bool mayReadTheRows = ownsTheShownRows && (!mNeedsResampling || mBinnedView);
     shownRowsChanged();
     dropSummary(rawRowsWereShown);
     if (mHasNoSummary && mayReadTheRows)
