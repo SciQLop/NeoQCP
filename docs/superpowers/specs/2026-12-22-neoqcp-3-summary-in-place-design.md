@@ -74,8 +74,8 @@ count. The rows stay contiguous, and the public interface stays.
 
 - **The buffer is a fixed block of memory** that never moves or resizes. Readers use a pointer and a count of their own.
   They never ask the buffer for its size. A vector moved in by `setData()` becomes a buffer with no room, uncopied.
-- **A snapshot is a view that may not write.** `clone()` makes one, for free. A job gets a snapshot when it starts, not while it waits, taken on the GUI
-  thread when the job is made. So no edit has to ask whether a job is reading, and the copy an edit makes today when one
+- **A snapshot is a view that may not write.** `snapshot()` makes one, for free. A job gets one when it can start, on the GUI
+  thread. A request that waits holds none. So no edit has to ask whether a job is reading, and the copy an edit makes today when one
   is reading goes away.
 - **The buffer knows its last written row.** Only the source the graph edits may append, only when its own end is that row,
   and only when there is room. It then writes where no snapshot looks.
@@ -171,22 +171,23 @@ edit.
   has a frame without one.
 - **More than 250 000 values to read in one edit** (rows times columns, about 10 ms): a job builds a new summary. The present
   one stays in use, and what it shows is late by that one batch.
-- **A job is running:** the graph counts the rows removed and added since the job's snapshot. When the job lands, its summary is
-  updated with that, then used. If that is itself too much, one more job runs. An edit of another kind makes the result useless,
+- **A job is running:** nothing is counted. When the job lands, the row numbers of its summary say which rows left and which came
+  since its snapshot. It is updated with those, then used. If that is itself too much, one more job runs. An edit of another kind makes the result useless,
   as today.
 - **A staged source (deferred swap on)** follows the same rules: edits no longer restart its job, so it becomes ready. With
   nothing staged, an append updates the displayed source and stages nothing.
 - **After a long removal** the slots can be at least eight times larger than a new summary would have. A job then builds a new one,
   while the present one stays in use and up to date.
 
-The count of what a job has missed belongs to that job. It goes with it when the data is replaced, an edit of another kind comes,
-a new summary is asked for because of symlog, or the graph enters or leaves a user coordinate system. A swap moves the summary
+The result of a running job is useless when the data is replaced, an edit of another kind comes, a new summary is asked for
+because of symlog, or the graph enters or leaves a user coordinate system. A swap moves the summary
 together with the rows it describes. A summary that keeps row numbers goes on keeping them, so new colour values need no job.
 
 ### What stays
 
 `dataCommitted()` once per edit. A graph is busy only while a job runs for it. A graph outside a plot is updated the same way and
-repaints nothing. Colour values still go when the row count changes. Exports use the summary that is there. Only GUI-thread code
+repaints nothing. Colour values still go when the row count changes. An export uses the summary that is there when it knows every row. Else it
+makes one of its own, on the GUI thread. Only GUI-thread code
 touches a summary in use; a job only builds a new one.
 
 ## Tests
