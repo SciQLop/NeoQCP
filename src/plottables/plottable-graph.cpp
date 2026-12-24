@@ -265,6 +265,7 @@ void QCPGraph::systemDidChange()
         return; // a change within the cartesian branch
     setSummary(nullptr);
     mL2Result.reset();
+    mRawRowsOnScreen = false; // no frame of this branch has drawn them yet
     mNeedsResampling = mDataSource && isAboveResampleThreshold(*mDataSource);
     // I2: returning to cartesian with a staged source re-stages that source, so its job carries
     // its own generation and its L1 can never be the displayed source's. Colour values stashed for
@@ -1153,9 +1154,13 @@ void QCPGraph::dropSummary(bool rawRowsWereShown)
 void QCPGraph::waitForSummary()
 {
     if (mHasNoSummary)
+    {
         useNoSummary();
-    else
-        setSummary(nullptr);
+        return;
+    }
+    setSummary(nullptr);
+    if (drawsBins())
+        mRawRowsOnScreen = false;
 }
 
 void QCPGraph::useNoSummary()

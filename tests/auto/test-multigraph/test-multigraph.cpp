@@ -2545,6 +2545,48 @@ void TestMultiGraph::anExportMakesItsBinsOnce()
     QCOMPARE(mg->drawnSource(true)->gapThreshold(), 7.0);
 }
 
+void TestMultiGraph::rawRowsThatLeftAreNotDrawnAgain_data()
+{
+    QTest::addColumn<int>("rows");
+    QTest::addColumn<Edit>("act");
+    QTest::newRow("a big block, and all the others go") << 100 << Edit([](QCPGraph* graph)
+        {
+            appendRamp(graph, 300'000);
+            removeFront(graph, 105);
+        });
+    QTest::newRow("to a user system and back") << 300'000 << Edit([](QCPGraph* graph)
+        {
+            auto* skew = dynamic_cast<SkewRect*>(graph->parentPlot()->plotLayout()->element(1, 0).get());
+            QVERIFY(skew);
+            const QCPHandle<QCPCoordinateSystem> cartesian = graph->system();
+            graph->setSystem(QCPHandle<QCPCoordinateSystem>(skew->skew()));
+            graph->setSystem(cartesian);
+        });
+}
+
+// An insert as soon as the job has landed, before a frame.
+void TestMultiGraph::rawRowsThatLeftAreNotDrawnAgain()
+{
+    QFETCH(int, rows);
+    QFETCH(Edit, act);
+    QVERIFY(mPlot->plotLayout()->addElement(1, 0, std::make_unique<SkewRect>(mPlot)));
+    auto* mg = rampGraph(mPlot, rows);
+    QVERIFY(settles(mg));
+    show(mPlot, 100);
+    QVERIFY(mg->mRawRowsOnScreen);
+    act(mg);
+    QVERIFY(mg->pipeline().isBusy() && !mg->mL1Cache);
+    std::optional<bool> waits;
+    connect(&mg->pipeline(), &QCPGraphPipeline::finished, mPlot, [&]
+            {
+                insertRow(mg, 1000);
+                waits = mg->drawsBins();
+            }, Qt::SingleShotConnection);
+    QVERIFY(settles(mg));
+    QCOMPARE(waits, std::optional(true)); // else 300 000 raw rows are drawn
+    QCOMPARE(staleness(mg), QString());
+}
+
 
 // A job that missed a big block needs one more job. The rows it lacks and the summary has stay.
 void TestMultiGraph::aJobBehindTheSummaryTakesNoRowAway()

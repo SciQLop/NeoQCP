@@ -628,7 +628,9 @@ private:
     [[nodiscard]] bool jobIsOnItsWay(uint64_t acceptedGeneration) const;
     //! Whether the summary has every displayed row, with its number when the colours need it.
     [[nodiscard]] bool summaryIsComplete() const;
-    mutable bool mRawRowsOnScreen = false; //!< what the last frame drew
+    //! Whether the last frame, or the last read of drawnDataSource(), took the raw rows. False once
+    //! something else is drawn, before a frame has done so.
+    mutable bool mRawRowsOnScreen = false;
     [[nodiscard]] bool drawsRawRows() const;
     void summariseTheRawRows();
     void dropSummary(bool rawRowsWereShown);

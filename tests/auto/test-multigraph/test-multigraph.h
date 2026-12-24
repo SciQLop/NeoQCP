@@ -91,6 +91,8 @@ private slots:
     void anInsertKeepsTheRawRowsOnScreen_data();
     void anInsertKeepsTheRawRowsOnScreen();
     void anInsertBeforeTheFirstFrameDrawsNoRawRows();
+    void rawRowsThatLeftAreNotDrawnAgain_data();
+    void rawRowsThatLeftAreNotDrawnAgain();
     void aJobBehindTheSummaryTakesNoRowAway();
     void whatDropsTheCount_data();
     void whatDropsTheCount();
