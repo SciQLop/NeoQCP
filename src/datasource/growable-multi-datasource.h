@@ -149,7 +149,7 @@ public:
         return mGapCache.gaps;
     }
 
-    //! Good until the next edit, and until the event loop runs: a graph may then give the rows room.
+    //! Good until the next edit, or until the event loop runs: a graph may then give the rows room.
     [[nodiscard]] const double* rawKeyData() const override { return rowsOf(0); }
 
     //! Good as long as rawKeyData().
