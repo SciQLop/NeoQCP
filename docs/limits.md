@@ -17,6 +17,9 @@ See {doc}`graphs`.
 - **The queue of a feed has no limit.**
   A worker that sends without a pause outruns the plot, and memory grows without end. Send batches, and pause between them.
   Pausing helps only while the event loop runs: when the GUI thread is blocked or its loop is not running, the queue keeps growing.
+- **A feed can pause once while a big graph makes room.**
+  Right after `setData()`, a big graph has no room for more rows. The first `addData()` of a feed then waits for a worker to copy the rows, and the calls behind it wait too.
+  The window stays responsive. With 10 000 000 rows they show up to about 0.2 s late.
 - **A feed is the only part of a plot that another thread may use.**
   Make every other call from the GUI thread. Most of them do not check it.
 

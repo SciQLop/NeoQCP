@@ -18,6 +18,7 @@
 #include <functional>
 #include <memory>
 #include <numeric>
+#include <source_location>
 #include <span>
 #include <string>
 #include <type_traits>
@@ -323,6 +324,127 @@ double countedSamples(const QCPHistogram2D& histogram)
     return total;
 }
 
+void processSomeEvents()
+{
+    for (int i = 0; i < 10; ++i)
+        QCoreApplication::processEvents();
+}
+
+constexpr int kFullRows = 300'000; // too many to be moved by the append that finds no room
+constexpr int kWaitLimitMs = 20'000;
+
+// The rows (i, i) from setData(), which leaves no room behind them.
+Points rampRows(int count)
+{
+    Points rows(static_cast<std::size_t>(count));
+    std::iota(rows.begin(), rows.end(), 0.0);
+    return rows;
+}
+
+QCPGraph* fullGraph(QCustomPlot& plot, int rows = kFullRows, int columns = 1)
+{
+    QCPGraph* graph = plot.addGraph().get();
+    graph->setData(rampRows(rows), std::vector<Points>(static_cast<std::size_t>(columns), rampRows(rows)));
+    const bool drawn = QTest::qWaitFor([graph] { return !graph->busy(); }, kWaitLimitMs);
+    return drawn ? graph : nullptr;
+}
+
+const QCPMultiDataSource& editedRows(const QCPGraph* graph)
+{
+    return *graph->editedDataSource().get();
+}
+
+// Keeps the one pipeline thread busy until open(), so that no copy is made meanwhile. Not through the
+// plot's scheduler: a plot that is deleted would wait for it.
+class ClosedPool
+{
+public:
+    ClosedPool()
+    {
+        QCustomPlot::setMaxPipelineThreads(1);
+        QCPPipelineScheduler::sharedPool()->start([gate = mGate] { gate->acquire(); });
+    }
+    ~ClosedPool()
+    {
+        open();
+        QCustomPlot::setMaxPipelineThreads(mThreadsBefore);
+    }
+    Q_DISABLE_COPY_MOVE(ClosedPool)
+
+    void open()
+    {
+        if (std::exchange(mClosed, false))
+            mGate->release();
+    }
+
+private:
+    const int mThreadsBefore = QCustomPlot::maxPipelineThreads();
+    std::shared_ptr<QSemaphore> mGate = std::make_shared<QSemaphore>();
+    bool mClosed = true;
+};
+
+// The events of the feeds go to the application object. The rows of the graph may move between two of
+// them, when a worker's copy is ready, but not during one.
+class RowsSeenByEachDrain : public QObject
+{
+public:
+    explicit RowsSeenByEachDrain(QCPGraph* graph) : mGraph(graph)
+    {
+        qApp->installEventFilter(this);
+        connect(graph, &QCPGraph::dataCommitted, this,
+                [this]
+                {
+                    if (rows() != mRowsBefore)
+                        ++moves;
+                    mRowsBefore = rows();
+                });
+    }
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (watched == qApp && event->type() == QEvent::MetaCall)
+            mRowsBefore = rows();
+        return false;
+    }
+
+    int moves = 0;
+
+private:
+    [[nodiscard]] const double* rows() const { return editedRows(mGraph).rawKeyData(); }
+
+    QCPGraph* mGraph;
+    const double* mRowsBefore = nullptr;
+};
+
+struct NamedAppend
+{
+    const char* name;
+    int columns;
+    int rows;
+    std::function<void(const QCPGraphFeed&)> call;
+};
+
+// Each appends rows whose key and values are all kFullRows, or kFullRows + 1 for a second row.
+const std::vector<NamedAppend>& appends()
+{
+    static const QVector<double> block { kFullRows, kFullRows + 1 };
+    static const std::vector<NamedAppend> calls = {
+        { "addData(QVector)", 1, 2, [](const QCPGraphFeed& f) { f.addData(block, block); } },
+        { "addData(double)", 1, 1, [](const QCPGraphFeed& f) { f.addData(kFullRows, kFullRows); } },
+        { "addData(columns)", 2, 2,
+          [](const QCPGraphFeed& f)
+          { f.addData(block, std::vector<QVector<double>> { block, block }); } },
+        { "addData(double, span)", 2, 1,
+          [](const QCPGraphFeed& f)
+          {
+              const std::array<double, 2> row { kFullRows, kFullRows };
+              f.addData(kFullRows, std::span<const double>(row));
+          } },
+    };
+    return calls;
+}
+
+using EditOfAGraph = std::function<void(QCPGraph*)>;
+
 QThread* misuseThread = nullptr;
 
 void recordWithThread(const char* where, const char* what)
@@ -331,6 +453,9 @@ void recordWithThread(const char* where, const char* what)
     test_misuse::record(where, what);
 }
 } // namespace
+
+Q_DECLARE_METATYPE(EditOfAGraph)
+Q_DECLARE_METATYPE(Points)
 
 void TestDataFeed::callsRunInOrderOnTheGuiThread()
 {
@@ -642,6 +767,167 @@ void TestDataFeed::closingWhileAWorkerPushes()
         QCoreApplication::processEvents();
         QCOMPARE(ran, 0);
     }
+}
+
+void TestDataFeed::aHeldCallRunsAgainFirst_data()
+{
+    QTest::addColumn<bool>("opensALoop");
+    QTest::newRow("returns at once") << false;
+    QTest::newRow("opens an event loop") << true;
+}
+
+void TestDataFeed::aHeldCallRunsAgainFirst()
+{
+    QFETCH(bool, opensALoop);
+    auto channel = std::make_shared<FeedChannel>();
+    std::vector<std::string> ran;
+    const auto record = [&ran](const char* name) { return [&ran, name] { ran.emplace_back(name); }; };
+    channel->push(
+        [&, lock = AsksWhetherOpenWhenCopiedOrFreed(channel.get())]
+        {
+            ran.emplace_back("held");
+            if (ran.size() > 1)
+                return;
+            channel->hold();
+            if (opensALoop)
+                processSomeEvents();
+        });
+    channel->push(record("second"));
+    channel->push(record("third"));
+    processSomeEvents();
+    QVERIFY(onAWorker([&] { channel->push(record("pushed while held")); }));
+    processSomeEvents();
+    QCOMPARE(ran, (std::vector<std::string> { "held" }));
+
+    channel->release();
+    QCOMPARE(ran.size(), size_t(1)); // it posts a drain, and runs nothing itself
+    processEventsUntil([&ran] { return ran.size() >= 5; });
+    processSomeEvents();
+    QCOMPARE(ran, (std::vector<std::string> { "held", "held", "second", "third", "pushed while held" }));
+}
+
+// The wait may end while the call that asked for it is still on the stack.
+void TestDataFeed::aCallReleasedBeforeItReturnsStaysFirst()
+{
+    auto channel = std::make_shared<FeedChannel>();
+    std::vector<int> ran;
+    channel->push(
+        [&]
+        {
+            ran.push_back(1);
+            if (ran.size() > 1)
+                return;
+            channel->hold();
+            channel->release();
+            processSomeEvents(); // the calls behind it may not overtake it here
+        });
+    for (int i = 2; i <= 4; ++i)
+        channel->push([&ran, i] { ran.push_back(i); });
+    processEventsUntil([&ran] { return ran.size() >= 5; });
+    processSomeEvents();
+    QCOMPARE(ran, (std::vector<int> { 1, 1, 2, 3, 4 }));
+}
+
+void TestDataFeed::aCallThatGoesBackDoesNotEndTheDrainEarly()
+{
+    auto channel = std::make_shared<FeedChannel>();
+    std::vector<int> ran;
+    channel->push(
+        [&]
+        {
+            ran.push_back(1);
+            if (ran.size() > 1)
+                return;
+            channel->hold();
+            channel->release();
+        });
+    channel->push([&ran] { ran.push_back(2); });
+    QCoreApplication::processEvents(); // one drain
+    QCOMPARE(ran, (std::vector<int> { 1, 1, 2 }));
+}
+
+// Call 1 is on the stack while call 2 is held, released and run again in the loop that call 1 opened.
+// Only call 2 goes back. The drain that runs call 1 still ends at the last call queued when it started.
+void TestDataFeed::aCallHeldInANestedLoopGoesBackAlone()
+{
+    auto channel = std::make_shared<FeedChannel>();
+    std::vector<int> ran;
+    std::vector<int> ranWhileHeld;
+    channel->push(
+        [&]
+        {
+            ran.push_back(1);
+            processSomeEvents();
+            ranWhileHeld = ran;
+            channel->release();
+            processEventsUntil([&ran] { return ran.size() >= 4; });
+            channel->push([&ran] { ran.push_back(4); });
+        });
+    channel->push(
+        [&, again = false]() mutable
+        {
+            ran.push_back(2);
+            if (!std::exchange(again, true))
+                channel->hold();
+        });
+    channel->push([&ran] { ran.push_back(3); });
+    QCoreApplication::processEvents();
+    QCOMPARE(ranWhileHeld, (std::vector<int> { 1, 2 }));
+    QCOMPARE(ran, (std::vector<int> { 1, 2, 2, 3 }));
+    processEventsUntil([&ran] { return ran.size() >= 5; });
+    processSomeEvents();
+    QCOMPARE(ran, (std::vector<int> { 1, 2, 2, 3, 4 }));
+}
+
+void TestDataFeed::closingWhileACallIsHeld_data()
+{
+    QTest::addColumn<bool>("byTheCall");
+    QTest::newRow("later") << false;
+    QTest::newRow("by the held call, before it returns") << true;
+}
+
+void TestDataFeed::closingWhileACallIsHeld()
+{
+    QFETCH(bool, byTheCall);
+    auto channel = std::make_shared<FeedChannel>();
+    std::atomic<int> freed = 0;
+    int ran = 0;
+    channel->push(
+        [&, payload = asksWhetherOpenWhenFreed(channel.get(), freed)]
+        {
+            ++ran;
+            channel->hold();
+            if (byTheCall)
+                channel->close();
+        });
+    channel->push([&ran, payload = asksWhetherOpenWhenFreed(channel.get(), freed)] { ++ran; });
+    processSomeEvents();
+    QCOMPARE(freed.load(), byTheCall ? 2 : 0);
+
+    QVERIFY(finishesOnAThread([&] { channel->close(); }));
+    QCOMPARE(freed.load(), 2);
+    channel->release();
+    processSomeEvents();
+    QCOMPARE(ran, 1);
+    QCOMPARE(freed.load(), 2);
+}
+
+void TestDataFeed::aReleaseWithoutAHoldDoesNothing()
+{
+    auto channel = std::make_shared<FeedChannel>();
+    std::vector<int> ran;
+    channel->release();
+    for (int i = 1; i <= 3; ++i)
+        channel->push(
+            [&, i]
+            {
+                ran.push_back(i);
+                channel->release();
+            });
+    channel->release();
+    QVERIFY(ran.empty());
+    processSomeEvents();
+    QCOMPARE(ran, (std::vector<int> { 1, 2, 3 }));
 }
 
 void TestDataFeed::aWorkerSetsAndAppends()
@@ -1125,6 +1411,274 @@ void TestDataFeed::aGraphRemovedWhileItIsFed()
         QCoreApplication::processEvents();
     }
     QCOMPARE(plot.plottableCount(), 0);
+}
+
+void TestDataFeed::aFastStreamMovesNoRowsInACall()
+{
+    constexpr int rows = 1'500'000;
+    constexpr int batches = 50;
+    constexpr int batchRows = 1000;
+    QCustomPlot plot;
+    QCPGraph* graph = fullGraph(plot, rows);
+    QVERIFY(graph);
+    const RowsSeenByEachDrain seen(graph);
+    QVERIFY(onAWorker(
+        [feed = graph->feed()]
+        {
+            for (int batch = 0; batch < batches; ++batch)
+            {
+                QVector<double> block(batchRows);
+                std::iota(block.begin(), block.end(), double(rows + batch * batchRows));
+                feed.addData(block, block);
+            }
+        }));
+    constexpr qsizetype allRows = rows + batches * batchRows;
+    QTRY_VERIFY_WITH_TIMEOUT(graph->dataCount() >= allRows, kWaitLimitMs);
+    QCOMPARE(seen.moves, 0);
+    QCOMPARE(graph->dataCount(), allRows);
+    const QCPMultiDataSource& all = editedRows(graph);
+    qsizetype wrongRows = 0;
+    for (qsizetype i = 0; i < all.size(); ++i)
+        if (all.keyAt(i) != double(i) || all.valueAt(0, i) != double(i))
+            ++wrongRows;
+    QCOMPARE(wrongRows, qsizetype(0));
+}
+
+void TestDataFeed::everyAppendWaitsForRoomWithItsRows_data()
+{
+    QTest::addColumn<int>("index");
+    int index = 0;
+    for (const NamedAppend& named : appends())
+        QTest::newRow(named.name) << index++;
+}
+
+void TestDataFeed::everyAppendWaitsForRoomWithItsRows()
+{
+    QFETCH(int, index);
+    const NamedAppend& named = appends().at(index);
+    QCustomPlot plot;
+    QCPGraph* graph = fullGraph(plot, kFullRows, named.columns);
+    QVERIFY(graph);
+    ClosedPool pool;
+    named.call(graph->feed());
+    processSomeEvents();
+    QCOMPARE(graph->dataCount(), qsizetype(kFullRows));
+
+    pool.open();
+    QTRY_COMPARE_WITH_TIMEOUT(graph->dataCount(), qsizetype(kFullRows + named.rows), kWaitLimitMs);
+    for (int row = kFullRows; row < kFullRows + named.rows; ++row)
+    {
+        QCOMPARE(graph->dataMainKey(row), double(row));
+        for (int column = 0; column < named.columns; ++column)
+            QCOMPARE(graph->componentValueAt(column, row), double(row));
+    }
+}
+
+void TestDataFeed::anEditThatMakesRoomEndsTheWait_data()
+{
+    QTest::addColumn<EditOfAGraph>("edit");
+    QTest::addColumn<int>("rowsAfterTheEdit");
+    QTest::addColumn<Points>("lastValues"); // once the held calls have run
+    QTest::addColumn<int>("refused");
+    QTest::newRow("a direct append")
+        << EditOfAGraph([](QCPGraph* graph) { graph->addData(kFullRows, -3); }) << kFullRows + 1
+        << Points { -3, -1, -2 } << 0;
+    QTest::newRow("new data")
+        << EditOfAGraph([](QCPGraph* graph) { graph->setData({ 0, 1 }, { 5, 6 }); }) << 2
+        << Points { 5, 6, -1, -2 } << 0;
+    QTest::newRow("a tail cut")
+        << EditOfAGraph([](QCPGraph* graph) { graph->removeDataAfter(kFullRows - 11); })
+        << kFullRows - 10 << Points { kFullRows - 11, -1, -2 } << 0;
+    QTest::newRow("a small window")
+        << EditOfAGraph([](QCPGraph* graph) { graph->removeDataBefore(kFullRows - 1); }) << 1
+        << Points { kFullRows - 1, -1, -2 } << 0;
+    QTest::newRow("a source that takes no rows")
+        << EditOfAGraph(
+               [](QCPGraph* graph)
+               {
+                   graph->setDataSource(std::make_shared<QCPSoAMultiDataSource<Points, Points>>(
+                       Points { 0, 1 }, std::vector<Points> { { 5, 6 } }));
+               })
+        << 2 << Points { 5, 6 } << 2;
+}
+
+// Two calls wait. The rows of a direct append show at once, before theirs.
+void TestDataFeed::anEditThatMakesRoomEndsTheWait()
+{
+    QFETCH(EditOfAGraph, edit);
+    QFETCH(int, rowsAfterTheEdit);
+    QFETCH(Points, lastValues);
+    QFETCH(int, refused);
+    const test_misuse::Scoped misuses;
+    QCustomPlot plot;
+    QCPGraph* graph = fullGraph(plot);
+    QVERIFY(graph);
+    const ClosedPool pool; // closed to the end: no copy ends the wait
+    const QCPGraphFeed feed = graph->feed();
+    feed.addData(kFullRows, -1);
+    feed.addData(kFullRows, -2);
+    processSomeEvents();
+    QCOMPARE(graph->dataCount(), qsizetype(kFullRows));
+
+    edit(graph);
+    QCOMPARE(graph->dataCount(), qsizetype(rowsAfterTheEdit));
+    processSomeEvents();
+    QCOMPARE(graph->dataCount(), qsizetype(rowsAfterTheEdit + 2 - refused));
+    const auto shown = static_cast<int>(lastValues.size());
+    for (int i = 0; i < shown; ++i)
+        QCOMPARE(graph->dataMainValue(static_cast<int>(graph->dataCount()) - shown + i), lastValues[i]);
+    QCOMPARE(test_misuse::calls.size(), size_t(refused));
+}
+
+void TestDataFeed::aWaitGoesOnUntilThereIsRoom_data()
+{
+    QTest::addColumn<EditOfAGraph>("edit");
+    QTest::addColumn<int>("rowsAfterTheEdit");
+    QTest::newRow("nothing") << EditOfAGraph([](QCPGraph*) {}) << kFullRows;
+    QTest::newRow("a removal at the front")
+        << EditOfAGraph([](QCPGraph* graph) { graph->removeDataBefore(10); }) << kFullRows - 10;
+    QTest::newRow("new data without room")
+        << EditOfAGraph([](QCPGraph* graph)
+                        { graph->setData(rampRows(kFullRows - 20), rampRows(kFullRows - 20)); })
+        << kFullRows - 20;
+}
+
+// With new data, the copy on its way is of the old rows. Its end must not strand the queue.
+void TestDataFeed::aWaitGoesOnUntilThereIsRoom()
+{
+    QFETCH(EditOfAGraph, edit);
+    QFETCH(int, rowsAfterTheEdit);
+    QCustomPlot plot;
+    QCPGraph* graph = fullGraph(plot);
+    QVERIFY(graph);
+    ClosedPool pool;
+    const QCPGraphFeed feed = graph->feed();
+    feed.addData(kFullRows, -1);
+    feed.addData(kFullRows, -2);
+    processSomeEvents();
+    edit(graph);
+    processSomeEvents();
+    QCOMPARE(graph->dataCount(), qsizetype(rowsAfterTheEdit));
+
+    const RowsSeenByEachDrain seen(graph);
+    pool.open();
+    QTRY_COMPARE_WITH_TIMEOUT(graph->dataCount(), qsizetype(rowsAfterTheEdit + 2), kWaitLimitMs);
+    QCOMPARE(seen.moves, 0);
+    QCOMPARE(graph->dataMainValue(rowsAfterTheEdit), -1.0);
+    QCOMPARE(graph->dataMainValue(rowsAfterTheEdit + 1), -2.0);
+}
+
+void TestDataFeed::aStagedGraphWaitsForRoomThroughTheSwap()
+{
+    QCustomPlot plot;
+    plot.setDataSwapDebounceMs(10'000);
+    QCPGraph* graph = graphWithRows(plot, { 0, 1 });
+    plot.replot(QCustomPlot::rpImmediateRefresh);
+    graph->setDeferredDataSwap(true);
+    graph->setData(rampRows(kFullRows), rampRows(kFullRows));
+    QVERIFY(graph->hasPendingData());
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->pipeline().isBusy(), kWaitLimitMs);
+
+    ClosedPool pool;
+    graph->feed().addData(kFullRows, -1);
+    processSomeEvents();
+    QCOMPARE(editedRows(graph).size(), qsizetype(kFullRows));
+    QCOMPARE(graph->dataCount(), qsizetype(2));
+    QVERIFY(graph->commitPendingData());
+    processSomeEvents();
+    QCOMPARE(graph->dataCount(), qsizetype(kFullRows));
+
+    pool.open();
+    QTRY_COMPARE_WITH_TIMEOUT(graph->dataCount(), qsizetype(kFullRows + 1), kWaitLimitMs);
+    QCOMPARE(graph->dataMainValue(kFullRows), -1.0);
+}
+
+void TestDataFeed::aBlockLargerThanTheGraphEndsItsWait()
+{
+    constexpr int blockRows = 2 * kFullRows;
+    QCustomPlot plot;
+    QCPGraph* graph = fullGraph(plot);
+    QVERIFY(graph);
+    const RowsSeenByEachDrain seen(graph);
+    QVector<double> block(blockRows);
+    std::iota(block.begin(), block.end(), double(kFullRows));
+    graph->feed().addData(block, block);
+    QTRY_COMPARE_WITH_TIMEOUT(graph->dataCount(), qsizetype(kFullRows + blockRows), kWaitLimitMs);
+    QCOMPARE(seen.moves, 0);
+    QCOMPARE(graph->dataMainKey(kFullRows + blockRows - 1), double(kFullRows + blockRows - 1));
+}
+
+void TestDataFeed::leavingWhileACallWaits_data()
+{
+    removalDeletionAndPlotDeletionDisconnect_data();
+}
+
+// The copy ends after the graph has left.
+void TestDataFeed::leavingWhileACallWaits()
+{
+    QFETCH(int, way);
+    const test_misuse::Scoped misuses;
+    auto plot = std::make_unique<QCustomPlot>();
+    QCPGraph* graph = fullGraph(*plot);
+    QVERIFY(graph);
+    const QCPGraphFeed feed = graph->feed();
+    int freed = 0;
+    int applied = 0;
+    const auto payload = [&freed] { return std::shared_ptr<void>(nullptr, [&freed](void*) { ++freed; }); };
+    ClosedPool pool;
+    qcp::detail::postAppend(feed, 1, [&applied, held = payload()](QCPGraph&) { ++applied; },
+                            std::source_location::current());
+    qcp::detail::post<QCPGraph>(feed, [&applied, held = payload()](QCPGraph&) { ++applied; },
+                                std::source_location::current());
+    processSomeEvents();
+    QCOMPARE(freed, 0);
+
+    waysToLeave().at(way).leave(plot, graph);
+    QCOMPARE(freed, 2);
+    QVERIFY(!feed.connected());
+    pool.open();
+    QCPPipelineScheduler::sharedPool()->waitForDone();
+    processSomeEvents();
+    runDeferredDeletes();
+    QCOMPARE(freed, 2);
+    QCOMPARE(applied, 0);
+    QCOMPARE(test_misuse::calls.size(), size_t(0));
+}
+
+void TestDataFeed::aCallRefusedAfterAWaitIsReportedOnce()
+{
+    const test_misuse::Scoped misuses;
+    QCustomPlot plot;
+    QCPGraph* graph = fullGraph(plot);
+    QVERIFY(graph);
+    const QVector<double> row { kFullRows };
+    const QCPGraphFeed feed = graph->feed();
+    feed.addData(row, std::vector<QVector<double>> { row, row });
+    feed.addData(kFullRows, -1);
+    QTRY_COMPARE_WITH_TIMEOUT(graph->dataCount(), qsizetype(kFullRows + 1), kWaitLimitMs);
+    QCOMPARE(test_misuse::calls.size(), size_t(1));
+    QVERIFY2(test_misuse::calls[0].where.find("QCPGraphFeed::addData") != std::string::npos,
+             test_misuse::calls[0].where.c_str());
+}
+
+// A slot of a feed call calls addData() itself: its rows are there when it returns, as always.
+void TestDataFeed::aDirectAppendInAFeedCallDoesNotWait()
+{
+    QCustomPlot plot;
+    QCPGraph* graph = graphWithRows(plot, { 0, 1 });
+    const ClosedPool pool;
+    qsizetype rowsAfterTheAppend = 0;
+    connect(
+        graph, &QCPGraph::dataCommitted, this,
+        [&]
+        {
+            graph->addData(kFullRows, -1);
+            rowsAfterTheAppend = graph->dataCount();
+        },
+        Qt::SingleShotConnection);
+    graph->feed().setData(rampRows(kFullRows), rampRows(kFullRows));
+    processSomeEvents();
+    QCOMPARE(rowsAfterTheAppend, qsizetype(kFullRows + 1));
 }
 
 void TestDataFeed::aWorkerFeedsAHistogram()

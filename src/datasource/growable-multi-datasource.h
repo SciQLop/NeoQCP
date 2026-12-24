@@ -42,6 +42,8 @@ public:
     public:
         //! Copies the rows; on any thread.
         void make() { mBuffer = mRows->copyRows(0, mRows->size(), mCapacity); }
+        //! False when make() threw: there is no memory for the copy.
+        [[nodiscard]] bool isMade() const { return mBuffer != nullptr; }
 
     private:
         friend class QCPGrowableMultiDataSource;
@@ -281,11 +283,18 @@ public:
         return !movesOnTheSpot(mCount, columnCount()) && room() < mBuffer->capacity() / 8;
     }
 
-    //! The copy that makes room for more rows: make() it on a worker, then adopt() it. The rows that
-    //! this source can still take meanwhile fit in it.
-    [[nodiscard]] RoomCopy roomCopy() const
+    //! Whether an append of \a added rows would move the present ones, and they are too many for that.
+    [[nodiscard]] bool needsRoomFirst(qsizetype added) const
     {
-        return RoomCopy(snapshot(), mCount + mCount / 4 + room());
+        return !movesOnTheSpot(mCount, columnCount()) && room() < added;
+    }
+
+    //! The copy that makes room for more rows: make() it on a worker, then adopt() it. The rows that
+    //! this source can still take meanwhile fit in it, and \a waiting rows behind them.
+    [[nodiscard]] RoomCopy roomCopy(qsizetype waiting = 0) const
+    {
+        const qsizetype rows = mCount + waiting;
+        return RoomCopy(snapshot(), rows + rows / 4 + room());
     }
 
     //! Moves to the buffer of \a copy, with the rows added since behind the copied ones. False, and

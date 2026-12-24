@@ -250,8 +250,12 @@
     <rejection class="QCPGraph" field-name="mPendingReady"/>
     <rejection class="QCPGraph" field-name="mPipelineBypassed"/>
     <rejection class="QCPGraph" field-name="mRevision"/>
+    <rejection class="QCPGraph" field-name="mFeedWaitsForRoom"/>
+    <rejection class="QCPGraph" field-name="mRoomCopyFailed"/>
     <rejection class="QCPGraph" field-name="mRoomCopyRuns"/>
     <rejection class="QCPGraph" function-name="startRoomCopy"/>
+    <rejection class="QCPGraph" function-name="waitForRoom"/>
+    <rejection class="QCPGraph" function-name="endWaitForRoom"/>
     <rejection class="QCPGraph" function-name="binsFitTheView"/>
     <rejection class="QCPGraph" function-name="drawsBins"/>
     <rejection class="QCPGraph" function-name="fitBinsToTheView"/>
@@ -4116,8 +4120,8 @@
              test for a double, so an overload on the key's type would take it for one. -->
         <add-function signature="addData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
             <inject-code class="target" position="beginning">
-                const auto queue = [feed = *%CPPSELF, where = std::source_location::current()](auto edit) {
-                    feedEdit(feed, std::move(edit), where);
+                const auto queue = [feed = *%CPPSELF, where = std::source_location::current()](qsizetype rows, auto edit) {
+                    feedAppend(feed, rows, std::move(edit), where);
                 };
                 if (!appendRows(%1, %2, %3, queue))
                     return nullptr;
@@ -4196,7 +4200,7 @@
         <!-- The same arguments as QCPGraphFeed's addData, read by the same glue. -->
         <add-function signature="addData(PyObject@keys@, PyObject@values@, bool@alreadySorted@ = false)" return-type="void">
             <inject-code class="target" position="beginning">
-                const auto apply = [%CPPSELF](const auto&amp; edit) { editOwnData(*%CPPSELF, edit); };
+                const auto apply = [%CPPSELF](qsizetype, const auto&amp; edit) { editOwnData(*%CPPSELF, edit); };
                 if (!appendRows(%1, %2, %3, apply))
                     return nullptr;
             </inject-code>

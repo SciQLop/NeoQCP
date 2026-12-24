@@ -34,6 +34,20 @@ void FeedChannel::close()
     mQueue.swap(dropped);
 }
 
+void FeedChannel::hold()
+{
+    const QMutexLocker lock(&mMutex);
+    mHeld = true;
+    mGoesBack = true;
+}
+
+void FeedChannel::release()
+{
+    const QMutexLocker lock(&mMutex);
+    if (std::exchange(mHeld, false))
+        postDrainIfNeededLocked();
+}
+
 bool FeedChannel::isOpen() const
 {
     const QMutexLocker lock(&mMutex);
@@ -54,10 +68,11 @@ void FeedChannel::drain()
 
 bool FeedChannel::runNext(std::size_t end)
 {
-    const std::list<Call> next = takeNext(end); // dies here, unlocked
+    std::list<Call> next = takeNext(end); // dies here, unlocked, unless it goes back
     if (next.empty())
         return false;
     next.front()();
+    putBackIfHeld(next);
     return true;
 }
 
@@ -73,7 +88,7 @@ std::list<FeedChannel::Call> FeedChannel::takeNext(std::size_t end)
 {
     std::list<Call> next;
     const QMutexLocker lock(&mMutex);
-    if (mTaken < end && !mQueue.empty())
+    if (mayRunLocked() && mTaken < end && !mQueue.empty())
     {
         next.splice(next.end(), mQueue, mQueue.begin());
         ++mTaken;
@@ -82,11 +97,23 @@ std::list<FeedChannel::Call> FeedChannel::takeNext(std::size_t end)
     return next;
 }
 
+// No call starts between hold() and the return of the call that asked for it, even when the release comes
+// first. So the call that returns here with mGoesBack set is that one, however deep the event loops are.
+void FeedChannel::putBackIfHeld(std::list<Call>& ran)
+{
+    const QMutexLocker lock(&mMutex);
+    if (!std::exchange(mGoesBack, false) || !mOpen)
+        return;
+    mQueue.splice(mQueue.begin(), ran);
+    --mTaken;
+    postDrainIfNeededLocked();
+}
+
 // Posts to the application object: it outlives every plot, and the event holds only a weak pointer.
 void FeedChannel::postDrainIfNeededLocked()
 {
     QCoreApplication* app = QCoreApplication::instance();
-    if (mPosted || mQueue.empty() || !app)
+    if (mPosted || !mayRunLocked() || mQueue.empty() || !app)
         return;
     mPosted = QMetaObject::invokeMethod(
         app,

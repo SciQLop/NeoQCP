@@ -21,6 +21,14 @@ private slots:
     void aLongQueueLetsTimersRun();
     void aSlowCallEndsTheTurn();
     void closingWhileAWorkerPushes();
+    void aHeldCallRunsAgainFirst_data();
+    void aHeldCallRunsAgainFirst();
+    void aCallReleasedBeforeItReturnsStaysFirst();
+    void aCallThatGoesBackDoesNotEndTheDrainEarly();
+    void aCallHeldInANestedLoopGoesBackAlone();
+    void closingWhileACallIsHeld_data();
+    void closingWhileACallIsHeld();
+    void aReleaseWithoutAHoldDoesNothing();
 
     void aWorkerSetsAndAppends();
     void aStreamOfABigGraphStartsNoJob();
@@ -48,6 +56,20 @@ private slots:
     void aSlotsOwnEditDuringAFeedCallReachesTheScreen();
     void aWaterfallTakesAFeed();
     void aGraphRemovedWhileItIsFed();
+
+    void aFastStreamMovesNoRowsInACall();
+    void everyAppendWaitsForRoomWithItsRows_data();
+    void everyAppendWaitsForRoomWithItsRows();
+    void anEditThatMakesRoomEndsTheWait_data();
+    void anEditThatMakesRoomEndsTheWait();
+    void aWaitGoesOnUntilThereIsRoom_data();
+    void aWaitGoesOnUntilThereIsRoom();
+    void aStagedGraphWaitsForRoomThroughTheSwap();
+    void aBlockLargerThanTheGraphEndsItsWait();
+    void leavingWhileACallWaits_data();
+    void leavingWhileACallWaits();
+    void aCallRefusedAfterAWaitIsReportedOnce();
+    void aDirectAppendInAFeedCallDoesNotWait();
 
     void aWorkerFeedsAHistogram();
     void everyHistogramFeedMethodReachesIt_data();

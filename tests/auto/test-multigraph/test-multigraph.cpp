@@ -1139,6 +1139,41 @@ void TestMultiGraph::oneRoomCopyAtATime()
     QTRY_VERIFY_WITH_TIMEOUT(copied.expired(), 10'000);
 }
 
+// The copy was started ahead, with room for a quarter more.
+void TestMultiGraph::aFeedThatWaitsForACopyTooSmallAsksAgain()
+{
+    auto* mg = rampGraph(mPlot, kBigRows);
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    mg->startRoomCopy();
+    const QVector<double> block(kBigRows, kBigRows);
+    mg->feed().addData(block, block);
+    QCoreApplication::processEvents();
+    QCOMPARE(mg->dataCount(), kBigRows);
+
+    gate.open();
+    QTRY_COMPARE_WITH_TIMEOUT(mg->dataCount(), 2 * kBigRows, 10'000);
+    QVERIFY(mg->mOwnedSource->room() > kBigRows / 5); // a worker's copy: it has room for more behind the block
+}
+
+void TestMultiGraph::aFeedDoesNotWaitAgainAfterAFailedCopy()
+{
+    auto* mg = rampGraph(mPlot, kBigRows);
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    mg->startRoomCopy(qsizetype(1) << 60); // more than any memory holds
+    const PipelineGate gateAfterTheCopy(mPlot); // another copy would not be made
+    const QCPGraphFeed feed = mg->feed();
+    feed.addData(kBigRows, 10.0 * kBigRows);
+    feed.addData(kBigRows + 1, 10.0 * (kBigRows + 1));
+    QCoreApplication::processEvents();
+    QCOMPARE(mg->dataCount(), kBigRows);
+
+    gate.open();
+    QTRY_COMPARE_WITH_TIMEOUT(mg->dataCount(), kBigRows + 2, 10'000);
+    QVERIFY(holdsRamp(mg, 0, kBigRows + 1)); // the first append copied the rows itself
+}
+
 using DuringACopy = std::function<void(QCustomPlot*&, QCPGraph*, PipelineGate&)>;
 Q_DECLARE_METATYPE(DuringACopy)
 

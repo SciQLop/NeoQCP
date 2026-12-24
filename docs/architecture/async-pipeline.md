@@ -114,6 +114,7 @@ The rows a graph owns are in blocks of memory that never move, one per column:
 - `removeDataBefore()` only moves the first row of the graph.
 - Any other edit writes to new blocks when a snapshot, or a copy being made, uses the present ones.
 - When less than an eighth of a big graph's block is free, a worker copies the rows to a larger one. The graph moves to it when the copy is ready.
+- When a big graph has no room at all, as right after `setData()`, a direct `addData()` copies the rows at once, on the GUI thread. An append from a feed waits for the worker's copy instead. It goes back to the head of the feed's queue, and nothing in that queue runs until the copy is ready, or until new data or another edit may have made room. Then the append looks again. If the copy failed for lack of memory, it copies the rows at once.
 
 The source of a user, or a view of a caller's array, has no snapshot. The job reads the source itself.
 

@@ -30,6 +30,21 @@ void post(const Feed& feed, std::function<void(Plottable&)> call, std::source_lo
         where);
 }
 
+//! Queues an append of \a rows, which waits while a big graph has no room for them (see waitForRoom()).
+//! \a append runs once, when the wait is over: it may move its rows away.
+template <class Append>
+void postAppend(const QCPGraphFeed& feed, qsizetype rows, Append append, std::source_location where)
+{
+    post<QCPGraph>(
+        feed,
+        [rows, append = std::move(append)](QCPGraph& graph) mutable
+        {
+            if (!waitForRoom(graph, rows))
+                append(graph);
+        },
+        where);
+}
+
 //! A QVector copy shares the buffer of the original, or borrows a raw one, and the caller may go on
 //! writing there: \a numbers gets a buffer of its own, on the calling thread.
 template <class T>
@@ -111,6 +126,8 @@ private:
 /*!
   The data calls of a \ref QCPGraph, from any thread (see \ref QCPGraph::feed). Each does what the
   graph's own method does, later, on the plot's thread. Data the graph refuses is reported there too.
+  When a big graph has no room for appended rows, addData() waits while a worker copies the rows to a
+  larger block of memory, and the calls behind it wait too.
   setData() copies borrowed ranges (spans, views) before it returns, so it also takes borrowed
   columns of other types than double, which QCPGraph::setData() does not compile.
 */

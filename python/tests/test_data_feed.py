@@ -6,6 +6,7 @@ import subprocess
 import sys
 import textwrap
 import threading
+import time
 import weakref
 from collections import deque
 from decimal import Decimal
@@ -106,6 +107,62 @@ def test_a_fed_array_is_read_in_place(qapp, graph):
     assert in_a_thread(lambda: feed.addData(np.array([3.0]), np.array([4.0]))) is None
     run_queued_calls(qapp)
     assert rows_of(graph) == [[1.0], [2.0], [3.0], [4.0]]
+
+
+# Too many rows to be moved by the append that finds no room: the first append waits for a worker's copy.
+@pytest.mark.parametrize("shuffled", [False, True], ids=["a viewed array", "the graph's own data"])
+def test_a_stream_into_a_big_graph_arrives_whole(qapp, graph, shuffled):
+    rows, batches, batch_rows = 300_000, 20, 1000
+    feed = graph.feed()
+    freed = []
+
+    def tracked(array, name):
+        weakref.finalize(array, freed.append, name)
+        return array
+
+    def work():
+        keys = np.arange(float(rows))
+        if shuffled:
+            keys[[0, 1]] = keys[[1, 0]]
+        feed.setData(keys, tracked(keys.copy(), "first"))
+        for batch in range(batches):
+            block = np.arange(rows + batch * batch_rows, rows + (batch + 1) * batch_rows, dtype=float)
+            feed.addData(block, tracked(block.copy(), batch))
+
+    assert in_a_thread(work) is None
+    everything = rows + batches * batch_rows
+    deadline = time.monotonic() + 30
+    while graph.dataCount() < everything and time.monotonic() < deadline:
+        qapp.processEvents()
+    run_queued_calls(qapp)
+    assert graph.dataCount() == everything
+    around_the_blocks = [0, rows - 1, *range(rows, everything, batch_rows // 2), everything - 1]
+    assert [graph.componentValueAt(0, i) for i in around_the_blocks] == around_the_blocks
+    while len(freed) < batches + 1 and time.monotonic() < deadline:     # a worker's job may still view the first
+        qapp.processEvents()
+    assert sorted(freed, key=str) == sorted(["first", *range(batches)], key=str)
+
+
+# The copy of so many rows takes far longer than one pass over the events.
+@pytest.mark.parametrize("direct", [False, True], ids=["feed", "graph"])
+@pytest.mark.parametrize("viewed", [False, True], ids=["the graph's own data", "a viewed array"])
+def test_only_an_append_of_a_feed_waits_for_room(qapp, plot, direct, viewed):
+    rows = 3_000_000
+    keys = np.arange(float(rows))
+    if not viewed:
+        keys[[0, 1]] = keys[[1, 0]]
+    graph = plot.axisRect().line(keys, keys)
+    deadline = time.monotonic() + 30
+    while graph.busy() and time.monotonic() < deadline:
+        qapp.processEvents()
+    (graph if direct else graph.feed()).addData(np.array([float(rows)]), np.array([7.0]))
+    if not direct:
+        qapp.processEvents()
+    assert graph.dataCount() == rows + direct
+    while graph.dataCount() == rows and time.monotonic() < deadline:
+        qapp.processEvents()
+    assert graph.dataCount() == rows + 1
+    assert graph.componentValueAt(0, rows) == 7.0
 
 
 def test_unsorted_keys_are_copied_and_sorted(qapp, graph):

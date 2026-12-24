@@ -2,6 +2,7 @@
 #include "../axis/axis.h"
 #include "../core.h"
 #include "../datasource/data-feed.h"
+#include "../datasource/feed-channel.h"
 #include "../datasource/graph-resampler.h"
 #include "../datasource/resampled-multi-datasource.h"
 #include "../layoutelements/layoutelement-axisrect.h"
@@ -372,6 +373,8 @@ void QCPGraph::installSource(std::shared_ptr<QCPMultiDataSource> source)
     // Dropping the colour scale signals colorScaleChanged: deliver it once this graph is done,
     // so a slot may delete it.
     const QCPEmissionScope scope;
+    mRoomCopyFailed = false;
+    endWaitForRoom();
     // Keep the displayed geometry (and its GPU translation) alive while the
     // replacement is prepared; the plot commits it in one debounced swap.
     const bool canDefer = mDeferredDataSwap && source && mDataSource && hasRenderedRange()
@@ -497,17 +500,18 @@ bool QCPGraph::editOwnedSource(
     const auto& done = mOwnedSource->lastEdit();
     if (!done.other && done.added == 0 && done.removedFront == 0)
         return false; // an empty block
+    endWaitForRoom();
     if (done.added > 0 && mOwnedSource->needsRoomAhead())
         startRoomCopy();
     ownedSourceChanged(); // last: a slot may delete this graph
     return true;
 }
 
-void QCPGraph::startRoomCopy()
+void QCPGraph::startRoomCopy(qsizetype waiting)
 {
     if (!mOwnedSource || std::exchange(mRoomCopyRuns, true))
         return;
-    auto copy = std::make_shared<QCPGrowableMultiDataSource::RoomCopy>(mOwnedSource->roomCopy());
+    auto copy = std::make_shared<QCPGrowableMultiDataSource::RoomCopy>(mOwnedSource->roomCopy(waiting));
     mPipeline.runOnPool([copy] { copy->make(); },
                         [this, copy]() mutable { roomCopyEnded(std::move(copy)); });
 }
@@ -515,10 +519,35 @@ void QCPGraph::startRoomCopy()
 void QCPGraph::roomCopyEnded(std::shared_ptr<QCPGrowableMultiDataSource::RoomCopy> copy)
 {
     mRoomCopyRuns = false;
+    mRoomCopyFailed = !copy->isMade();
     // Refused when the graph has other rows by now: they are not in the buffer that was copied.
     [[maybe_unused]] const bool adopted = mOwnedSource && mOwnedSource->adopt(*copy);
     // Whichever buffer is not used any more dies with the copy, and freeing a big one takes time.
     QCPPipelineScheduler::sharedPool()->start([copy = std::move(copy)] { });
+    endWaitForRoom();
+}
+
+bool QCPGraph::waitForRoom(qsizetype rows)
+{
+    const auto& edited = mPendingSource ? mPendingSource : mDataSource;
+    const bool appendsToOwnRows = mOwnedSource && edited == mOwnedSource;
+    if (!appendsToOwnRows || !mOwnedSource->needsRoomFirst(rows) || mRoomCopyFailed)
+        return false;
+    mFeedWaitsForRoom = true;
+    feedChannel()->hold();
+    startRoomCopy(rows);
+    return true;
+}
+
+bool qcp::detail::waitForRoom(QCPGraph& graph, qsizetype rows)
+{
+    return graph.waitForRoom(rows);
+}
+
+void QCPGraph::endWaitForRoom()
+{
+    if (std::exchange(mFeedWaitsForRoom, false))
+        feedChannel()->release();
 }
 
 void QCPGraph::setData(const QVector<double>& keys, const QVector<double>& values,

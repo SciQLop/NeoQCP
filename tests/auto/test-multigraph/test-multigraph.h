@@ -44,6 +44,8 @@ private slots:
     void aCopyLandsOnlyOnItsOwnRows_data();
     void aCopyLandsOnlyOnItsOwnRows();
     void oneRoomCopyAtATime();
+    void aFeedThatWaitsForACopyTooSmallAsksAgain();
+    void aFeedDoesNotWaitAgainAfterAFailedCopy();
     void appendsWhileAStagedJobRunsKeepTheDisplayedSource();
     void theJobOfARetiredGraphReadsItsSnapshot();
     void columnsAppendedToAnEmptySourceAreDrawn_data();

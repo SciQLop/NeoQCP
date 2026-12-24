@@ -33,12 +33,20 @@
 #include <vector>
 
 class QCPFillBetween;
+class QCPGraph;
 class QCPGraphFeed;
 class QCPPlottableRhiLayer;
 class QCPResampledMultiDataSource;
 
 template <typename Part>
 class QCPMultiDataSourceOps;
+
+namespace qcp::detail
+{
+//! For an append of \a rows that a feed's channel runs: whether it must wait for a worker's copy, because
+//! \a graph would have to move too many rows. Then the channel is held, and the call runs again later.
+[[nodiscard]] QCP_LIB_DECL bool waitForRoom(QCPGraph& graph, qsizetype rows);
+} // namespace qcp::detail
 
 class QCP_LIB_DECL QCPGraph : public QCPLine, public QCPPlottableInterface1D
 {
@@ -165,7 +173,8 @@ public:
     }
 
     //! Appends rows to the source this graph owns. A view, a shared source, a waterfall adapter
-    //! or a source the graph does not own is a misuse and nothing changes.
+    //! or a source the graph does not own is a misuse and nothing changes. The rows are there when it
+    //! returns: a big graph without room for them copies its rows at once. A feed waits instead.
     void addData(const QVector<double>& keys, const QVector<double>& values,
                  bool alreadySorted = false);
     //! Appends one point to a one-column graph; a multi-column graph refuses it.
@@ -370,6 +379,7 @@ protected:
     [[nodiscard]] std::shared_ptr<const QCPMultiDataSource> drawnSource(bool exporting) const;
 
     friend class QCPFillBetween;
+    friend bool qcp::detail::waitForRoom(QCPGraph& graph, qsizetype rows);
     friend class TestMultiGraph;
     friend class TestPipeline;
     friend class TestDataSwap;
@@ -465,12 +475,21 @@ protected:
     //! nothing.
     [[nodiscard]] bool editOwnedSource(const std::function<bool(QCPGrowableMultiDataSource&)>& edit);
     //! Starts to copy the owned rows on a worker, to a buffer with more room, unless such a copy
-    //! runs already. The graph goes on with the rows it has.
-    void startRoomCopy();
+    //! runs already. The graph goes on with the rows it has. \a waiting rows wait for the room.
+    void startRoomCopy(qsizetype waiting = 0);
     //! The copy is ready, or it failed: the owned source moves to it if it still has the rows that
     //! were copied.
     void roomCopyEnded(std::shared_ptr<QCPGrowableMultiDataSource::RoomCopy> copy);
     bool mRoomCopyRuns = false;
+    //! No memory for the last copy. A feed's append then copies the rows itself, as a direct one: a wait
+    //! for another copy might never end.
+    bool mRoomCopyFailed = false;
+    //! See qcp::detail::waitForRoom().
+    [[nodiscard]] bool waitForRoom(qsizetype rows);
+    //! The rows, their room or the source changed: the feed call that waits runs again, and sees whether
+    //! it still has to wait.
+    void endWaitForRoom();
+    bool mFeedWaitsForRoom = false;
     //! removeDataBefore/After/removeData: addData()'s ownership rules, then the edit.
     void removeOwnedRows(const std::function<bool(QCPGrowableMultiDataSource&)>& remove);
     virtual void dataChanged();
