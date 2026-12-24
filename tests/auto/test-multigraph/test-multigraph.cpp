@@ -1180,6 +1180,40 @@ void TestMultiGraph::aFeedDoesNotWaitAgainAfterAFailedCopy()
     QVERIFY(holdsRamp(mg, 0, kBigRows + 1)); // the first append copied the rows itself
 }
 
+// The copy of the replaced rows fails when the graph has new ones already: theirs has not been tried.
+void TestMultiGraph::aFailedCopyOfReplacedRowsIsNotHeldAgainstTheNewOnes()
+{
+    auto* mg = rampGraph(mPlot, kBigRows);
+    QVERIFY(QTest::qWaitFor([&] { return !mg->pipeline().isBusy(); }, 10'000));
+    const OnePipelineThread oneThread;
+    PipelineGate gate(mPlot);
+    expectFailedWork();
+    mg->startRoomCopy(kMoreRowsThanMemoryHolds);
+    const auto copyHasFailed = std::make_shared<QSemaphore>();
+    const auto nextGate = std::make_shared<QSemaphore>();
+    QCPPipelineScheduler::sharedPool()->start(
+        [copyHasFailed, nextGate]
+        {
+            copyHasFailed->release();
+            nextGate->acquire();
+        });
+    const auto openNextGate = qScopeGuard([nextGate] { nextGate->release(); });
+
+    std::vector<double> rows(kBigRows);
+    std::iota(rows.begin(), rows.end(), 0.0);
+    mg->setData(rows, rows);
+    mg->feed().addData(kBigRows, kBigRows);
+    QCoreApplication::processEvents();
+    gate.open();
+    QVERIFY(copyHasFailed->tryAcquire(1, 10'000));
+    for (int i = 0; i < 10; ++i)
+        QCoreApplication::processEvents();
+    QCOMPARE(mg->dataCount(), kBigRows); // it waits for a copy of the new rows
+
+    nextGate->release();
+    QTRY_COMPARE_WITH_TIMEOUT(mg->dataCount(), kBigRows + 1, 10'000);
+}
+
 using DuringACopy = std::function<void(QCustomPlot*&, QCPGraph*, PipelineGate&)>;
 Q_DECLARE_METATYPE(DuringACopy)
 

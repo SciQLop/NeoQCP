@@ -42,8 +42,6 @@ public:
     public:
         //! Copies the rows; on any thread.
         void make() { mBuffer = mRows->copyRows(0, mRows->size(), mCapacity); }
-        //! False when make() threw: there is no memory for the copy.
-        [[nodiscard]] bool isMade() const { return mBuffer != nullptr; }
 
     private:
         friend class QCPGrowableMultiDataSource;
@@ -297,13 +295,16 @@ public:
         return RoomCopy(snapshot(), rows + rows / 4 + room());
     }
 
+    //! Whether \a copy is of the buffer the rows are in now.
+    [[nodiscard]] bool isCopiedBy(const RoomCopy& copy) const { return copy.mRows->mBuffer == mBuffer; }
+
     //! Moves to the buffer of \a copy, with the rows added since behind the copied ones. False, and
     //! nothing changes, when the rows are not in the buffer that was copied any more, or when the
     //! copy was not made.
     [[nodiscard]] bool adopt(const RoomCopy& copy)
     {
         const auto& copied = *copy.mRows;
-        if (!copy.mBuffer || copied.mBuffer != mBuffer)
+        if (!copy.mBuffer || !isCopiedBy(copy))
             return false;
         const qsizetype copiedEnd = copied.mFirst + copied.mCount;
         const qsizetype addedSince = mFirst + mCount - copiedEnd;

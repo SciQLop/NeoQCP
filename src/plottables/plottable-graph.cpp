@@ -509,22 +509,23 @@ bool QCPGraph::editOwnedSource(
 
 void QCPGraph::startRoomCopy(qsizetype waiting)
 {
-    if (!mOwnedSource || std::exchange(mRoomCopyRuns, true))
+    if (!mOwnedSource || mRoomCopyRuns)
         return;
     auto copy = std::make_shared<QCPGrowableMultiDataSource::RoomCopy>(mOwnedSource->roomCopy(waiting));
     mPipeline.runOnPool([copy] { copy->make(); },
                         [this, copy]() mutable { roomCopyEnded(std::move(copy)); });
+    mRoomCopyRuns = true; // not before: an append would wait for a copy that could not be started
 }
 
 void QCPGraph::roomCopyEnded(std::shared_ptr<QCPGrowableMultiDataSource::RoomCopy> copy)
 {
     mRoomCopyRuns = false;
-    mRoomCopyFailed = !copy->isMade();
-    // Refused when the graph has other rows by now: they are not in the buffer that was copied.
-    [[maybe_unused]] const bool adopted = mOwnedSource && mOwnedSource->adopt(*copy);
+    // Else the graph has other rows by now: the copy, or its failure, says nothing about them.
+    if (mOwnedSource && mOwnedSource->isCopiedBy(*copy))
+        mRoomCopyFailed = !mOwnedSource->adopt(*copy);
+    endWaitForRoom();
     // Whichever buffer is not used any more dies with the copy, and freeing a big one takes time.
     QCPPipelineScheduler::sharedPool()->start([copy = std::move(copy)] { });
-    endWaitForRoom();
 }
 
 bool QCPGraph::waitForRoom(qsizetype rows)
@@ -533,9 +534,9 @@ bool QCPGraph::waitForRoom(qsizetype rows)
     const bool appendsToOwnRows = mOwnedSource && edited == mOwnedSource;
     if (!appendsToOwnRows || !mOwnedSource->needsRoomFirst(rows) || mRoomCopyFailed)
         return false;
-    mFeedWaitsForRoom = true;
+    startRoomCopy(rows); // first: when it throws, nothing waits
     feedChannel()->hold();
-    startRoomCopy(rows);
+    mFeedWaitsForRoom = true;
     return true;
 }
 
