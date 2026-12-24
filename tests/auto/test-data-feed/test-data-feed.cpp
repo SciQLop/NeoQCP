@@ -890,6 +890,9 @@ void TestDataFeed::aCallThatHoldsAndThrowsGoesBackToo_data()
 // It held the channel because it had changed nothing yet, so it is not lost.
 void TestDataFeed::aCallThatHoldsAndThrowsGoesBackToo()
 {
+#ifdef Q_OS_MACOS
+    QSKIP("no exception passes through Qt's event delivery on macOS: the program ends there");
+#endif
     QFETCH(bool, releasedFirst);
     auto channel = std::make_shared<FeedChannel>();
     std::vector<int> ran;
