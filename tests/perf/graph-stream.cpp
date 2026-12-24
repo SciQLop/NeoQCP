@@ -11,6 +11,8 @@
 //
 // The same stream first goes to a control: a graph that keeps 2000 rows, in the same window. It then
 // stays there, still, while the big graph gets its stream. One line of results for each.
+// The looks before the first one that shows the line do not count: with `now`, the graph has none yet.
+// Each batch needs a pixel row of its own: with more than about 900 batches the delays mean nothing.
 // Run it alone on the machine, under Xvfb:
 //   QT_QPA_PLATFORM=xcb xvfb-run -s "-screen 0 1280x1024x24" graph_stream 1000000
 

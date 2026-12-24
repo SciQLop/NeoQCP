@@ -20,7 +20,7 @@ See {doc}`graphs`.
 - **A feed can pause while a big graph makes room.**
   Right after `setData()`, a big graph has no room for more rows. The next `addData()` of a feed then waits for a worker to copy the rows, and the calls behind it wait too.
   It waits again after each big `setData()`, and when the rows come faster than the worker makes room.
-  The window stays responsive. With 10 000 000 rows of one column, the ones that wait show about 0.2 s late; with 16 columns, up to 1.5 s. With 1 000 000 rows of one column, the wait is hardly seen.
+  The window stays responsive. With 10 000 000 rows of one column, the ones that wait show about 0.2 s late. With 16 columns they showed up to 1.5 s late, and 1.8 to 2.1 s in a rolling window. With 1 000 000 rows of one column, the wait is hardly seen.
   In Python, `setData()` with sorted numpy arrays views them. The first append or removal after it still copies them into the graph on the GUI thread, and the window stops for that time: about 0.5 s for 10 000 000 rows of one column, 0.05 s for 1 000 000.
 - **A feed is the only part of a plot that another thread may use.**
   Make every other call from the GUI thread. Most of them do not check it.
@@ -51,6 +51,7 @@ See {doc}`graphs`.
   Until that is done, the line is drawn without the block, and without the rows appended after it.
   A view that holds only rows of that block is empty until then.
   When the graph has no other row, nothing new is drawn until then, as after `setData()`.
+  When every older row is removed after the block, the old line stays on screen until then.
   A graph that is drawn from its raw rows, because they gave no summary, goes on like that until then.
   With many millions of rows, such a frame is slow.
 - **After an insert or a removal in the middle, a big graph draws its old line until the new summary is ready.**
@@ -62,7 +63,8 @@ See {doc}`graphs`.
   New data with more values that is edited like this before its first frame is not drawn until the summary is ready.
 - **A big graph keeps room for rows to come.**
   Once rows were appended, a quarter of the rows' memory is kept free behind them, and while a worker makes more room, both copies are there.
-  The memory of the summary is reserved ahead too: up to about 6 MB in all per column when the graph has colours by value, half of that without.
+  The memory of the summary is reserved ahead too: up to about 4 MB per graph and 3.2 MB per column.
+  When the graph has colours by value, it is 4 MB per graph and 6.4 MB per column.
   On a desktop, memory that is not written yet costs next to nothing. In WebAssembly it counts in full.
 - **A big graph can disappear for a moment when its key axis turns to or from symlog.**
   Its old line does not hold in the new space, so another plottable on the same layer is drawn without it until the new summary is ready.

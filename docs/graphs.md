@@ -530,6 +530,7 @@ The queue has no limit.
 - Pausing bounds the queue only while the event loop runs. When the GUI thread is blocked, or its loop is not running, the queue keeps growing.
 - The GUI thread works through a long queue in turns of about 10 ms, so the window stays usable. A long burst may repaint more than once.
 - New rows are drawn in the next frame, whatever the size of the graph. {doc}`performance` gives the measured delays.
+  There are two exceptions: a feed can wait for room right after a big `setData()`, and a very big block shows late. See {doc}`limits`.
 
 ### A complete program
 
