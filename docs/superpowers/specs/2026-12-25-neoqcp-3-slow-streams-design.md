@@ -64,7 +64,7 @@ window does not allocate on the GUI thread. The figures for the memory in `docs/
 
 `RoomCopy` can read any `QCPMultiDataSource`, not only a growable one. It copies raw columns directly when the source gives them, and through `valueAt()`
 otherwise. The columns are shared out over the inner pool (`innerPool()`, `QCPPoolJoin`; both move to a header of their own so that the row
-code can use them). One thread in WebAssembly, as for the resampler. A failed column fails the copy, as today.
+code can use them). One thread in WebAssembly, as for the resampler. A failed column fails the copy, as today: a copy has a buffer only once every column is in it.
 A copy of viewed rows also checks that the keys are finite and sorted. If they are not, it fails.
 
 ### The graph takes over the rows it views
@@ -74,16 +74,22 @@ Internal functions of `QCPGraph`, reached from the bindings through `qcp::detail
 - `waitForOwnRows(rows)` for a feed: when the source an edit applies to (the staged one, else the displayed one) is not the graph's own, a worker makes the copy with
   room for `rows`, and the feed is held. When the copy is there, the graph takes it over and releases the feed. Few values (the limit of
   `movesOnTheSpot()`) are copied at once instead. Then `waitForRoom(rows)` as today.
-- `ownRowsNow()` for a direct edit: the same copy on the calling thread, then the same take-over.
+- `ownRowsNow(rows)` for a direct edit: the same copy on the calling thread, with room for `rows`, then the same take-over. False when the copy failed.
+
+Only the Python bindings call them: every append and removal of a Python feed asks the first, every append and removal of a Python graph the second. In C++, an
+edit of viewed data stays refused, through a feed too.
 
 Taking over replaces the source and nothing else. The rows are the same, so these stay: the summary, the bins, the colour values, the selection, the
-generation, and a job that runs on the viewed rows, whose result is still good. The pipeline gets the new source without a new
+generation, and a job that runs on the viewed rows, whose result is still good, also when it gives no summary: what a job says it has read is the
+number of rows for every source, not only for a growable one. The new source gets the gap threshold that the graph has at that moment. The pipeline gets the new source without a new
 request. `dataCommitted` is emitted, once, as for every source that is installed, before the edit that waited for it.
 
-The copy is dropped when the source is not the copied one any more. If it failed, the next edit goes the old way: `setData()` with the rows, on the GUI
+The graph takes the copy over where the copied source is at that moment, staged or displayed: a staged one may have been shown meanwhile. When it is
+neither any more, the copy is dropped. The feed is released in every case. If the copy failed, that source is not copied by a worker again, and the edit goes the old way: `setData()` with the rows, on the GUI
 thread, which sorts them or refuses them.
 
-The viewed arrays are let go as soon as no job reads them. Freeing them, and the Python lock that takes, happens on a worker where it can.
+The viewed arrays are let go as soon as no job reads them. The graph's last hold on them ends on a worker, in the direct case too: letting go of a numpy
+array takes the Python lock.
 
 A graph that refuses appends (`QCPWaterfallGraph`) copies nothing, as today.
 
