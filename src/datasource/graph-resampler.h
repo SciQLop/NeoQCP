@@ -330,19 +330,6 @@ inline RowSummary summarize(const QCPMultiDataSource& src, const QCPScale& keySc
     return summary;
 }
 
-// Whether \a summary is the one summarize() would make again. The rows between the first and the
-// last are taken to be the same.
-inline bool isSummaryOf(const RowSummary& summary, const QCPMultiDataSource& src,
-                        const QCPRange& keyRange, const QCPScale& keyScale, bool withRowNumbers)
-{
-    return summary.rowCount == src.size()
-        && summary.firstRow == firstRowNumberOf(src)
-        && static_cast<int>(summary.columns.size()) == src.columnCount()
-        && summary.firstKeys.front() == keyRange.lower && summary.lastKeys.back() == keyRange.upper
-        && summary.gapSpace == gapSpaceOf(keyScale)
-        && (!withRowNumbers || summary.hasRowNumbers);
-}
-
 // L1 build for multi-column sources — heavy, meant for async pipeline.
 // Stores the RowSummary in the std::any; returns nullptr (L2 is done synchronously).
 inline std::shared_ptr<QCPMultiDataSource> buildL1Cache(
@@ -359,13 +346,7 @@ inline std::shared_ptr<QCPMultiDataSource> buildL1Cache(
     if (!foundRange || keyRange.size() <= 0)
         return nullptr;
 
-    // The request itself is not stored in the summary: takeSummary moves the summary out of the
-    // pipeline slot after every build, so a flag stored there would be lost. The graph owns that
-    // state instead; this check only keeps a summary without row numbers from being reused when
-    // they are wanted.
-    const auto* summary = std::any_cast<RowSummary>(&cache);
-    if (!summary || !isSummaryOf(*summary, src, keyRange, vp.keyScale, withOrigin))
-        cache = summarize(src, vp.keyScale, withOrigin);
+    cache = summarize(src, vp.keyScale, withOrigin);
     return nullptr;
 }
 

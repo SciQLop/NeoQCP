@@ -2708,19 +2708,12 @@ void TestPipeline::graphResamplerCacheReuse()
     const auto* l1 = std::any_cast<qcp::algo::RowSummary>(&cache);
     QVERIFY(l1 != nullptr);
     QCOMPARE(l1->rowCount, N);
-    const double* l1Keys = l1->firstKeys.data();
 
     // Level 2 from the cache, then a pan: another viewport, same cache.
     vp.keyRange = QCPRange(1000, 5000);
     QVERIFY(qcp::algo::resampleL2Multi(*l1, vp, *src) != nullptr);
     vp.keyRange = QCPRange(2000, 3000);
     QVERIFY(qcp::algo::resampleL2Multi(*l1, vp, *src) != nullptr);
-
-    // The same data again keeps the cache it has.
-    qcp::algo::buildL1Cache(*src, vp, cache);
-    const auto* again = std::any_cast<qcp::algo::RowSummary>(&cache);
-    QVERIFY(again != nullptr);
-    QCOMPARE(again->firstKeys.data(), l1Keys);
 }
 
 void TestPipeline::graphResamplerNaNSkipped()

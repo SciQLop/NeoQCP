@@ -12,7 +12,6 @@ private slots:
     void summaryMatchesAPlainLoop_data();
     void summaryMatchesAPlainLoop();
     void floatRowsGiveTheSummaryOfDoubleOnes();
-    void anUnchangedSourceKeepsItsSummary();
 
     void updatesMatchAPlainLoop_data();
     void updatesMatchAPlainLoop();

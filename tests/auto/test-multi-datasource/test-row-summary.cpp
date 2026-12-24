@@ -360,28 +360,6 @@ void TestRowSummary::floatRowsGiveTheSummaryOfDoubleOnes()
     QVERIFY2(found.isEmpty(), qPrintable(found));
 }
 
-void TestRowSummary::anUnchangedSourceKeepsItsSummary()
-{
-    const Rows data = evenRows(100'000, 1);
-    const SoA source(data.keys, data.columns);
-    std::any cache;
-    ViewportParams vp;
-    const auto keysAfterABuild = [&](bool withRowNumbers)
-    {
-        qcp::algo::buildL1Cache(source, vp, cache, withRowNumbers);
-        return std::any_cast<RowSummary>(&cache)->firstKeys.data();
-    };
-    const double* keys = keysAfterABuild(false);
-    QCOMPARE(keysAfterABuild(false), keys);
-    vp.keyScale = QCPScale::log(); // measures its gaps in key units too
-    QCOMPARE(keysAfterABuild(false), keys);
-    const double* withNumbers = keysAfterABuild(true);
-    QVERIFY(withNumbers != keys);
-    QCOMPARE(keysAfterABuild(false), withNumbers);
-    vp.keyScale = QCPScale::symlog(2.0);
-    QVERIFY(keysAfterABuild(false) != withNumbers);
-}
-
 namespace
 {
 constexpr qsizetype kViewRows = 1'000'000;
