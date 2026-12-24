@@ -275,6 +275,7 @@ void TestPipeline::schedulerFastPriority()
     QTimer::singleShot(200, &loop, &QEventLoop::quit);
     loop.exec();
 
+    const QMutexLocker lock(&orderMutex);
     QVERIFY(order.size() == 2);
     QCOMPARE(order[0], 2); // fast ran first
     QCOMPARE(order[1], 1);
