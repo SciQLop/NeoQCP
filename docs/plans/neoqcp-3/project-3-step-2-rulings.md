@@ -94,7 +94,6 @@ would cover both. It needs a design: at 10 000 000 rows the copy of the rows mad
 
 - An export made before the summary is ready computes it and drops it. The picture is right, but slower to make.
 - `setDeferredDataSwap(false)` in the middle of a stream can blank the line for a moment.
-- A selected range that falls between two vertices of the summary draws nothing, for example one clicked row.
 - `addData()` refuses numpy blocks on `QCPBars`, `QCPCurve`, `QCPErrorBars`, `QCPFinancial`, `QCPStatisticalBox` and
   `QCPPolarGraph`.
 - A job that throws leaves its pipeline busy. Its rows are also copied once more than needed at the next append.

@@ -122,9 +122,8 @@ The numbers are those of the work's ledger. A ruling that a later one replaced i
 The final round fixed the three known bugs that waited for it, and the faults that the last review found.
 Two of the three tests called missing here existed already. The third, a source of the user that never makes its copy, was added.
 
-Tasks of their own, both older than this branch:
+A task of its own, older than this branch (one clicked row between the bins of a big graph, listed here before, is done):
 
-- One clicked row between the bins of a big graph draws nothing.
 - An export of a `QCPColorMap2` replaces the image on screen until the next job lands.
 
 Later, or never:

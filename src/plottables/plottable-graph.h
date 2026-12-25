@@ -568,6 +568,16 @@ protected:
     void recordComponent(QCPDrawContext& context, int column, std::vector<QPointF> line,
                          const std::vector<qsizetype>& rows, const QCPMultiDataSource& ds,
                          bool coloured, double impulseBaseline) const;
+    //! The pixels of one unit of the key's scale space, or 0 when every row has a vertex of its own.
+    [[nodiscard]] double thinnedPixelsPerScale(const QCPDrawContext& context, const QCPMultiDataSource& ds) const;
+    //! The selected rows in view that the line does not show as selected: one row has no segment, and some
+    //! have no vertex.
+    [[nodiscard]] std::vector<qcp::algo::IndexRange> loneSelectedRows(
+        const QCPDrawContext& context, int column, const QCPMultiDataSource& ds,
+        const std::vector<QPointF>& line, const std::vector<qsizetype>& rows,
+        const std::vector<char>& selected) const;
+    void recordLoneRows(QCPDrawContext& context, int column, const std::vector<qcp::algo::IndexRange>& lone,
+                        bool coloured, double impulseBaseline, double pixelsPerScale) const;
     //! Records \a line in \a style with \a pen; \a dataIdx, when not empty, colours it.
     void recordLine(QCPDrawContext& context, LineStyle style, std::vector<QPointF> line,
                     const QVector<qsizetype>& dataIdx, QPen pen,

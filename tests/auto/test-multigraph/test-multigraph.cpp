@@ -7583,6 +7583,245 @@ void TestMultiGraph::theBracketDecoratorDraws()
     QVERIFY2(magentaNear(img, close, 2), "no closing bracket");
 }
 
+namespace
+{
+constexpr int kThinnedRows = 50'000; // raw rows, far more than the pixels
+
+double noise(int row) { return double((quint64(row) * 2654435761u) % 900 + 100) / 1000.0; } // never near 0
+
+//! \a rows of noise between 0 and 1, all in view, their bins on screen when there are that many. Selected
+//! rows are blue.
+QCPGraph* noisyGraph(QCustomPlot* plot, int rows)
+{
+    std::vector<double> keys(static_cast<std::size_t>(rows)), values(static_cast<std::size_t>(rows));
+    for (int i = 0; i < rows; ++i)
+    {
+        keys[std::size_t(i)] = i;
+        values[std::size_t(i)] = noise(i);
+    }
+    auto* mg = plot->add<QCPGraph>().get();
+    mg->setData(std::move(keys), std::move(values));
+    mg->setSelectable(QCP::stMultipleDataRanges);
+    mg->setComponentPens({ QPen(Qt::red, 1) });
+    mg->setComponentSelectedPen(0, QPen(Qt::blue, 3));
+    plot->xAxis->setRange(-0.02 * rows, 1.02 * rows);
+    plot->yAxis->setRange(-0.1, 1.1);
+    plot->replot(QCustomPlot::rpImmediateRefresh);
+    return mg;
+}
+
+//! The points drawn in blue, lines and markers.
+std::vector<QPointF> selectedPoints(const std::vector<qcp::QCPDrawCommand>& commands)
+{
+    std::vector<QPointF> points;
+    const auto append = [&points](const std::vector<QPointF>& drawn)
+    { std::ranges::copy_if(drawn, std::back_inserter(points), [](const QPointF& p) { return qIsFinite(p.x()); }); };
+    for (const qcp::QCPDrawCommand& command : commands)
+    {
+        if (const auto* line = std::get_if<qcp::PolylineDataCmd>(&command);
+            line && line->pen.color() == QColor(Qt::blue))
+            append(*line->points);
+        if (const auto* markers = std::get_if<qcp::MarkersCmd>(&command);
+            markers && markers->style->pen().color() == QColor(Qt::blue))
+            append(*markers->points);
+    }
+    return points;
+}
+
+bool isAmong(const std::vector<QPointF>& points, QPointF wanted)
+{
+    return std::ranges::find(points, wanted) != points.end();
+}
+} // namespace
+
+void TestMultiGraph::aClickedRowIsDrawnSelected_data()
+{
+    QTest::addColumn<int>("rows");
+    QTest::addColumn<QCPGraph::LineStyle>("style");
+    QTest::addColumn<bool>("hasMarkers");
+    for (const int rows : { 6, kThinnedRows, kResampledRows })
+        for (const bool hasMarkers : { false, true })
+            for (const auto& [name, style] : { std::pair("line", QCPGraph::lsLine),
+                                               std::pair("steps", QCPGraph::lsStepLeft),
+                                               std::pair("impulses", QCPGraph::lsImpulse) })
+                QTest::addRow("%d rows, %s%s", rows, name, hasMarkers ? ", markers" : "")
+                    << rows << style << hasMarkers;
+}
+
+// A row is drawn where it is, also when the line on screen has no vertex there, and one row has no segment.
+void TestMultiGraph::aClickedRowIsDrawnSelected()
+{
+    QFETCH(int, rows);
+    QFETCH(QCPGraph::LineStyle, style);
+    QFETCH(bool, hasMarkers);
+    auto* mg = noisyGraph(mPlot, rows);
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    mg->setLineStyle(style);
+    if (hasMarkers)
+        mg->setScatterStyle(QCPScatterStyle(QCPScatterStyle::ssDisc, 5));
+    const double pixel = rows > 6 ? mPlot->xAxis->range().size() / mPlot->axisRect()->width() : 0.0;
+    QList<int> clicks { 0, 3, 2 * rows / 3, rows - 1 };
+    for (int row = rows / 2; row < std::min(rows, rows / 2 + 60); ++row) // every place in a bin
+        clicks.append(row);
+    for (const int row : clicks)
+    {
+        mg->setSelection(QCPDataSelection(QCPDataRange(row, row + 1)));
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        QCOMPARE(bool(mg->mL2Result), rows >= kResampledRows);
+        const QPointF clicked(row, noise(row));
+        const std::vector<QPointF> drawn = selectedPoints(mg->mCore.recordedList().commands);
+        // A thinned line draws a row up to a pixel beside its key.
+        QVERIFY2(std::ranges::any_of(drawn, [&](const QPointF& p)
+                                     { return p.y() == clicked.y() && qAbs(p.x() - clicked.x()) <= pixel; }),
+                 qPrintable(QString::number(row)));
+        const bool atItsValue = std::ranges::all_of(drawn, [&](const QPointF& p)
+                                                    { return p.y() == clicked.y() || p.y() == 0.0; });
+        QVERIFY2(atItsValue, qPrintable(QString::number(row))); // 0: the foot of an impulse
+        const QPoint underTheTip(0, style == QCPGraph::lsImpulse ? 3 : 0);
+        QVERIFY2(blueNear(renderOf(mPlot), pixelOf(mPlot, clicked.x(), clicked.y()) + underTheTip),
+                 qPrintable(QString::number(row)));
+    }
+}
+
+void TestMultiGraph::aFewRowsInsideOnePixelAreDrawnSelected()
+{
+    auto* mg = noisyGraph(mPlot, kResampledRows);
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    const int first = kResampledRows / 2;
+    mg->setSelection(QCPDataSelection(QCPDataRange(first, first + 10)));
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+
+    const auto rows = std::views::iota(first, first + 10);
+    const int lowest = std::ranges::min(rows, {}, noise);
+    const int highest = std::ranges::max(rows, {}, noise);
+    const std::vector<QPointF> drawn = selectedPoints(mg->mCore.recordedList().commands);
+    QVERIFY(isAmong(drawn, QPointF(lowest, noise(lowest))));
+    QVERIFY(isAmong(drawn, QPointF(highest, noise(highest))));
+    for (const QPointF& point : drawn)
+        QVERIFY(point.x() >= first && point.x() < first + 10);
+}
+
+void TestMultiGraph::theSelectedRowsOfANoisyLineAreDrawn_data()
+{
+    QTest::addColumn<int>("rows");
+    QTest::newRow("thinned") << kThinnedRows;
+    QTest::newRow("summarised") << kResampledRows;
+}
+
+// A rect over a noisy line selects many ranges of a row or two. Each pixel shows the ones it holds.
+void TestMultiGraph::theSelectedRowsOfANoisyLineAreDrawn()
+{
+    QFETCH(int, rows);
+    auto* mg = noisyGraph(mPlot, rows);
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    QCPDataSelection band;
+    const auto isInBand = [](double value) { return value >= 0.4 && value <= 0.6; };
+    for (int i = 0; i < rows; ++i)
+        if (isInBand(noise(i)))
+            band.addDataRange(QCPDataRange(i, i + 1), false);
+    band.simplify();
+    mg->setSelection(band);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+
+    const std::vector<QPointF> drawn = selectedPoints(mg->mCore.recordedList().commands);
+    const double width = mPlot->axisRect()->width();
+    QVERIFY2(drawn.size() <= 8.0 * width, qPrintable(QString::number(drawn.size())));
+    for (const QPointF& point : drawn)
+        QVERIFY2(isInBand(point.y()), qPrintable(QString::number(point.y())));
+    const QImage image = renderOf(mPlot);
+    for (int part = 1; part < 20; ++part)
+        for (const double value : { 0.42, 0.5, 0.58 })
+            QVERIFY2(blueNear(image, pixelOf(mPlot, part * rows / 20.0, value)),
+                     qPrintable(QStringLiteral("%1 %2").arg(part).arg(value)));
+    QVERIFY(!blueNear(image, pixelOf(mPlot, rows / 2.0, 0.8)));
+}
+
+void TestMultiGraph::aClickedRowOnALogAxisIsDrawnSelected()
+{
+    auto* mg = noisyGraph(mPlot, kResampledRows);
+    QCPScale base2 = QCPScale::log(2.0);
+    mPlot->xAxis->setScale(base2);
+    mPlot->xAxis->setRange(1, kResampledRows);
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    for (const int row : { 1, 2, 500, 50'001, 100'003 })
+    {
+        mg->setSelection(QCPDataSelection(QCPDataRange(row, row + 1)));
+        mPlot->replot(QCustomPlot::rpImmediateRefresh);
+        QVERIFY(mg->mL2Result);
+        const std::vector<QPointF> drawn = selectedPoints(mg->mCore.recordedList().commands);
+        QVERIFY2(isAmong(drawn, QPointF(row, noise(row))), qPrintable(QString::number(row)));
+        QVERIFY2(blueNear(renderOf(mPlot), pixelOf(mPlot, row, noise(row))), qPrintable(QString::number(row)));
+    }
+    mg->setSelection(QCPDataSelection(QCPDataRange(0, 1))); // key 0 has no place on a log axis
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(selectedPoints(mg->mCore.recordedList().commands).empty());
+}
+
+// Two selected rows far apart hold only the edges of their bins: both are drawn.
+void TestMultiGraph::selectedRowsOnBothSidesOfAGapAreDrawn()
+{
+    std::vector<double> keys(std::size_t(kResampledRows), 0.0), values(std::size_t(kResampledRows), 0.5);
+    const int left = kResampledRows / 2;
+    for (int i = 0; i < kResampledRows; ++i)
+        keys[std::size_t(i)] = i <= left ? i : i + 20'000;
+    auto* mg = mPlot->add<QCPGraph>().get();
+    mg->setData(std::move(keys), std::move(values));
+    mg->setSelectable(QCP::stMultipleDataRanges);
+    mg->setComponentSelectedPen(0, QPen(Qt::blue, 3));
+    mPlot->xAxis->setRange(0, kResampledRows + 20'000);
+    mPlot->yAxis->setRange(0, 1);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    mg->setSelection(QCPDataSelection(QCPDataRange(left, left + 2)));
+    const QImage image = renderOf(mPlot);
+    QVERIFY(blueNear(image, pixelOf(mPlot, left, 0.5)));
+    QVERIFY(blueNear(image, pixelOf(mPlot, left + 1 + 20'000, 0.5)));
+}
+
+void TestMultiGraph::aSelectedRowWithNothingToDrawAddsNothing()
+{
+    auto* mg = mPlot->add<QCPGraph>().get();
+    mg->setData(QVector<double> { 0, 1, 2, 3 }, QVector<double> { 1, 1, qQNaN(), 1 });
+    mg->setSelectable(QCP::stMultipleDataRanges);
+    mg->setComponentSelectedPen(0, QPen(Qt::blue, 1));
+    mPlot->xAxis->setRange(-1, 4);
+    mPlot->yAxis->setRange(0, 2);
+    mg->setSelection(QCPDataSelection(QCPDataRange(2, 3))); // no value
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(selectedPoints(mg->mCore.recordedList().commands).empty());
+
+    mg->setSelection(QCPDataSelection(QCPDataRange(8, 9))); // no such row
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(selectedPoints(mg->mCore.recordedList().commands).empty());
+
+    mg->setSelectable(QCP::stWhole); // the whole line is selected: it needs no point of its own
+    mg->setSelection(QCPDataSelection(QCPDataRange(1, 2)));
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    QVERIFY(std::ranges::none_of(mg->mCore.recordedList().commands,
+                                 [](const qcp::QCPDrawCommand& c) { return std::holds_alternative<qcp::MarkersCmd>(c); }));
+}
+
+// With colours by value, a selected line keeps its colours: so does a row on its own.
+void TestMultiGraph::aSelectedRowIsDrawnInItsColour()
+{
+    auto* mg = noisyGraph(mPlot, kResampledRows);
+    std::vector<double> colours(std::size_t(kResampledRows), 0.0);
+    const int row = kResampledRows / 2 + 1;
+    colours[std::size_t(row)] = 1.0;
+    mg->setColorValues(std::move(colours));
+    mg->setSelection(QCPDataSelection(QCPDataRange(row, row + 1)));
+    QTRY_VERIFY_WITH_TIMEOUT(!mg->pipeline().isBusy(), 10'000);
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+
+    const qcp::MarkersCmd* dot = nullptr;
+    for (const qcp::QCPDrawCommand& command : mg->mCore.recordedList().commands)
+        if (const auto* markers = std::get_if<qcp::MarkersCmd>(&command))
+            dot = markers;
+    QVERIFY(dot && dot->points->size() == 1 && dot->colours && dot->colours->size() == 1);
+    QCOMPARE(dot->points->front(), QPointF(row, noise(row)));
+    QCOMPARE(dot->colours->front(), qcp::runColor(mg->mColor, mg->mColor.bucket(row)).rgba());
+}
+
 // SciQLopPlots' Escape: setSelection(QCPDataSelection()) on every selected graph must clear what
 // each component had.
 void TestMultiGraph::clearingTheSelectionClearsEveryComponent()

@@ -366,6 +366,15 @@ private slots:
     void setSelectionDrawsTheSelectedSegments();
     void theDecoratorPenIsUsed();
     void theBracketDecoratorDraws();
+    void aClickedRowIsDrawnSelected_data();
+    void aClickedRowIsDrawnSelected();
+    void aFewRowsInsideOnePixelAreDrawnSelected();
+    void theSelectedRowsOfANoisyLineAreDrawn_data();
+    void theSelectedRowsOfANoisyLineAreDrawn();
+    void aClickedRowOnALogAxisIsDrawnSelected();
+    void selectedRowsOnBothSidesOfAGapAreDrawn();
+    void aSelectedRowWithNothingToDrawAddsNothing();
+    void aSelectedRowIsDrawnInItsColour();
     void clearingTheSelectionClearsEveryComponent();
     void aPartialSelectionKeepsTheRestNormal();
     // R2: the legend row is a plottable's row

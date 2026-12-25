@@ -285,6 +285,8 @@ When the graph is already on screen, new data does not blank it. The old data st
 
 A selected graph draws its selected segments with each column's selected pen. When you style the selection decorator, or set one of your own, the line takes the decorator's pen and the markers its marker style.
 The selection type works as for any plottable: with the default `QCP::stWhole` a click selects the whole graph; `stDataRange` and `stMultipleDataRanges` select rows.
+A selected row that has no selected neighbour is a dot in the selected pen's colour, because a line needs two points. With markers, it is a selected marker.
+A big graph draws a few points per pixel, not every row. Selected rows are still shown at their own values.
 A graph with several columns keeps one selection per column.
 A graph with one column has one legend row, which shows the graph's name, unless you named the column yourself.
 A graph without data yet shows its pen next to its name, so the row is not empty.
