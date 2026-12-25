@@ -85,11 +85,13 @@ number of rows for every source, not only for a growable one. The new source get
 request. `dataCommitted` is emitted, once, as for every source that is installed, before the edit that waited for it.
 
 The graph takes the copy over where the copied source is at that moment, staged or displayed: a staged one may have been shown meanwhile. When it is
-neither any more, the copy is dropped. The feed is released in every case. If the copy failed, that source is not copied by a worker again, and the edit goes the old way: `setData()` with the rows, on the GUI
+neither any more, the copy is dropped. A copy of the displayed rows is dropped too when another source is staged meanwhile, because edits go to the
+staged one then. The feed is released in every case. If the copy failed, that source is not copied by a worker again, and the edit goes the old way: `setData()` with the rows, on the GUI
 thread, which sorts them or refuses them.
 
 The viewed arrays are let go as soon as no job reads them. The graph's last hold on them ends on a worker, in the direct case too: letting go of a numpy
-array takes the Python lock.
+array takes the Python lock. After a failed copy it is otherwise: the old way's `setData()` lets go of the viewed arrays on the plot's thread, as
+`setData()` over a view always does.
 
 A graph that refuses appends (`QCPWaterfallGraph`) copies nothing, as today.
 
