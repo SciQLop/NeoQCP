@@ -43,6 +43,7 @@ classDiagram
         +setTransform(kind, fn)
         +setSource(source)
         +result() Out*
+        +makeFor(vp) shared_ptr~Out~
         +runSynchronously(vp) bool
     }
 
@@ -220,7 +221,12 @@ A job may also end without a result and without an error, when the data lies out
 
 ## Synchronous Fallback
 
-`runSynchronously(vp)` runs the transform on the calling thread and stores the result. Exports of colour maps and histograms use it (`toPixmap()`, `savePng()`, `savePdf()`, ...): they draw without the event loop, so a queued result would never arrive in time. `QCPGraph` builds the summary for an export itself: its pipeline may hold a staged source, not the shown one.
+An export (`toPixmap()`, `savePng()`, `savePdf()`, ...) draws without the event loop, so a queued result would never arrive in time. Two calls run the transform on the calling thread:
+
+- `makeFor(vp)` hands the result over and stores nothing. `QCPColorMap2` exports with it: its image is made for the export's size, and the screen keeps its own.
+- `runSynchronously(vp)` stores the result. The histograms export with it: their bins do not depend on the size, so they are right for the screen too.
+
+`QCPGraph` builds the summary for an export itself: its pipeline may hold a staged source, not the shown one.
 
 ## Destruction Safety
 

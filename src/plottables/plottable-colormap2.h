@@ -177,8 +177,10 @@ protected:
 
 private:
     [[nodiscard]] bool needsAnotherImage() const;
-    //! Made now, for the export's own viewport. Null when the data gives none.
-    [[nodiscard]] const QCPColorMapData* imageForExport();
+    void recordImage(QCPDrawContext& context, const QCPColorMapData& grid, QCPColormapRenderer& renderer,
+                     QCPContourOverlay& contours) const;
+    //! Made for the export's own size, beside what the screen shows.
+    void recordExport(QCPDrawContext& context);
     void installResampleTransform();
 
     std::shared_ptr<QCPDataSource2D> mDataSource;

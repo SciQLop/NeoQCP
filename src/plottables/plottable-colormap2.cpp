@@ -300,17 +300,20 @@ bool QCPColorMap2::needsAnotherImage() const
 }
 
 // An export cannot wait for a job that is on its way, for a new viewport or for new data.
-const QCPColorMapData* QCPColorMap2::imageForExport()
+void QCPColorMap2::recordExport(QCPDrawContext& context)
 {
     const auto now = ViewportParams::fromAxes(keyAxisRaw(), valueAxisRaw());
-    const bool upToDate = mPipeline.result() && !mPipeline.isBusy() && mPipeline.resultViewport() == now;
-    if (!upToDate && mPipeline.runSynchronously(now))
+    const bool isOnScreen = mPipeline.result() && !mPipeline.isBusy() && mPipeline.resultViewport() == now;
+    if (const auto grid = isOnScreen ? nullptr : mPipeline.makeFor(now))
     {
-        // finished() only fires for async results
-        mRenderer.invalidateMapImage();
-        mContours.dataChanged();
+        QCPColormapRenderer renderer = mRenderer;
+        renderer.updateMapImage(grid.get(), keyAxisRaw()->orientation() == Qt::Vertical);
+        QCPContourOverlay contours = mContours;
+        contours.dataChanged();
+        recordImage(context, *grid, renderer, contours);
     }
-    return mPipeline.resultIsOfOlderData() ? nullptr : mPipeline.result();
+    else if (mPipeline.result() && !mPipeline.resultIsOfOlderData())
+        recordImage(context, *mPipeline.result(), mRenderer, mContours);
 }
 
 void QCPColorMap2::onViewportChanged()
@@ -352,19 +355,24 @@ void QCPColorMap2::draw(QCPDrawContext& context) const
     // resize changes no axis range: nothing else would ask for a sharper image.
     if (!context.exporting() && needsAnotherImage())
         self->queueViewportChange();
-    const QCPColorMapData* resampledData = context.exporting() ? self->imageForExport() : mPipeline.result();
-    if (!resampledData)
-        return;
+    if (context.exporting())
+        self->recordExport(context);
+    else if (const QCPColorMapData* grid = mPipeline.result())
+        recordImage(context, *grid, self->mRenderer, self->mContours);
+}
 
+void QCPColorMap2::recordImage(QCPDrawContext& context, const QCPColorMapData& grid,
+                               QCPColormapRenderer& renderer, QCPContourOverlay& contours) const
+{
     const bool keyIsVertical = keyAxisRaw()->orientation() == Qt::Vertical;
-    if (self->mRenderer.mapImageInvalidated() || self->mRenderer.keyIsVertical() != keyIsVertical)
-        self->mRenderer.updateMapImage(resampledData, keyIsVertical);
-    const QImage& image = mRenderer.mapImage();
+    if (renderer.mapImageInvalidated() || renderer.keyIsVertical() != keyIsVertical)
+        renderer.updateMapImage(&grid, keyIsVertical);
+    const QImage& image = renderer.mapImage();
     if (image.isNull())
         return;
 
-    const QCPRange keyRange = resampledData->keyRange();
-    const QCPRange valRange = resampledData->valueRange();
+    const QCPRange keyRange = grid.keyRange();
+    const QCPRange valRange = grid.valueRange();
 
     // The grid carries its own data corners, so a pan moves the texture and a zoom stretches it:
     // the picture on a linear and on a log value axis alike. A vertical key axis puts the key
@@ -374,7 +382,7 @@ void QCPColorMap2::draw(QCPDrawContext& context) const
     const QCP::Data rightBottom = keyIsVertical ? QCP::Data { keyRange.lower, valRange.upper }
                                                 : QCP::Data { keyRange.upper, valRange.lower };
     context.image(leftTop, rightBottom, image, {}, false);
-    self->mContours.update(resampledData, context, dataScale(), keyAxisRaw(), valueAxisRaw());
+    contours.update(&grid, context, dataScale(), keyAxisRaw(), valueAxisRaw());
 }
 
 void QCPColorMap2::drawLegendIcon(QCPDrawContext& icon) const

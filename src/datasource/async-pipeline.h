@@ -310,19 +310,15 @@ public:
 
     [[nodiscard]] bool hasTransform() const { return !!mTransform; }
 
-    // Run the transform synchronously (blocking) and store the result.
-    // Use this during export (savePdf/toPixmap) where the event loop is not running.
-    // Results of jobs started for older requests are dropped when they land (no finished()).
-    // False when there is no new result: nothing to transform, or the transform gave none or threw.
-    // The earlier result then stays, for the screen: when it is of older data, a job is on its way.
-    [[nodiscard]] bool runSynchronously(const ViewportParams& vp)
+    // Run the transform synchronously (blocking) and hand the result over, without storing it: an
+    // export of another size draws it, and the screen keeps its own. Null as for runSynchronously().
+    [[nodiscard]] std::shared_ptr<Out> makeFor(const ViewportParams& vp)
     {
         QMutexLocker lock(&mMutex);
-        if (!mSource || !mTransform) return false;
+        if (!mSource || !mTransform) return nullptr;
         auto source = mSource;
         auto transform = mTransform;
         auto cache = std::move(mCache);
-        mLastViewport = vp;
         lock.unlock();
 
         std::shared_ptr<Out> out;
@@ -331,15 +327,29 @@ public:
 
         lock.relock();
         mCache = std::move(cache);
+        return out;
+    }
+
+    // Run the transform synchronously (blocking) and store the result.
+    // Use this during export (savePdf/toPixmap) where the event loop is not running, when the result
+    // is right for the screen too.
+    // Results of jobs started for older requests are dropped when they land (no finished()).
+    // False when there is no new result: nothing to transform, or the transform gave none or threw.
+    // The earlier result then stays, for the screen: when it is of older data, a job is on its way.
+    [[nodiscard]] bool runSynchronously(const ViewportParams& vp)
+    {
+        QMutexLocker lock(&mMutex);
+        if (!mSource || !mTransform) return false;
+        mLastViewport = vp;
         lock.unlock();
 
+        std::shared_ptr<Out> out = makeFor(vp);
         if (!out) return false;
         lock.relock();
         mResult = std::move(out);
         mResultViewport = vp;
         // Made from the latest source and request: a job started for an older request must not
-        // replace it when it lands. A job of the latest request still may: it is the one made
-        // for the screen, when this run was for an export of another size.
+        // replace it when it lands. A job of the latest request still may.
         const uint64_t latest = mGeneration.load();
         mResultGeneration = latest;
         if (latest > 0)

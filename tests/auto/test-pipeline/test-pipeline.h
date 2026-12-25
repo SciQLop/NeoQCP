@@ -64,6 +64,9 @@ private slots:
     void multiGraphDataFromExternalThread();
     void colormap2DataFromExternalThread();
     void colormap2ResamplesAgainAfterResize();
+    void anExportLeavesTheColourMapOnScreen_data();
+    void anExportLeavesTheColourMapOnScreen();
+    void aJobAfterAnExportIsForTheScreen();
     void colormap2ResamplesForTheLogScaleOfItsKeyAxis();
     void colormap2ResamplesForTheScaleOfANewKeyAxis();
     void colormap2ResamplesForTheScaleOfANewValueAxis();

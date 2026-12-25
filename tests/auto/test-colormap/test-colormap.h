@@ -47,7 +47,8 @@ private slots:
   void colourMap2JoinsItsNewPlotsScaleWhenAdded();
   void colourMap2HonoursAVerticalKeyAxis();
   void colourMap2ExportWaitsForNoJobOfItsSize();
-  void colourMap2KeepsTheExportsImageOverAnOlderJob();
+  void anOlderJobDoesNotReplaceASynchronousResult();
+  void colourMap2ExportWhileJobsRunDrawsTheLatestRange();
   void histogram2dHonoursAVerticalKeyAxis();
   void contourLabelsFollowAVerticalKeyAxis();
   void QCPColorMap2_forgetsADeletedColorScale();

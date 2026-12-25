@@ -1038,28 +1038,42 @@ void TestColorMap::colourMap2ExportWaitsForNoJobOfItsSize()
   QVERIFY2(grayAtKey(0.8) < 50 && grayAtKey(3.2) < 50, "the export drew a coarser image");
 }
 
-// An export resamples at once for the viewport it draws. A job asked for an older viewport, still
-// running, must not replace that image when it lands: it would show the old range until the next
-// job, or for good if none follows.
-void TestColorMap::colourMap2KeepsTheExportsImageOverAnOlderJob()
+namespace
+{
+//! Eight columns of rising level, resampled and shown. Jobs run at once; only their delivery waits.
+QCPColorMap2* shownRamp(QCustomPlot* plot)
+{
+  plot->resize(200, 200);
+  plot->xAxis->setRange(0, 7);
+  plot->yAxis->setRange(0, 1);
+  auto* map = plot->add<QCPColorMap2>().get();
+  map->pipeline().setScheduler(nullptr);
+  std::vector<double> keys, values = { 0.0, 1.0 }, z;
+  for (int k = 0; k < 8; ++k)
+  {
+    keys.push_back(k);
+    z.insert(z.end(), 2, k);
+  }
+  map->setData(std::move(keys), std::move(values), std::move(z));
+  map->setDataRange(QCPRange(0, 7));
+  plot->replot();
+  const bool isShown = QTest::qWaitFor([&] { return map->pipeline().result() && !map->pipeline().isBusy(); }, 5000);
+  return isShown ? map : nullptr;
+}
+} // namespace
+
+// A job asked for an older viewport, still running, must not replace a synchronous result when it
+// lands: it would show the old range until the next job, or for good if none follows.
+void TestColorMap::anOlderJobDoesNotReplaceASynchronousResult()
 {
   mPlot->removePlottable(QCPHandle<QCPPlottable>(mColorMap));
-  mPlot->resize(200, 200);
-  mPlot->xAxis->setRange(0, 7);
-  mPlot->yAxis->setRange(0, 1);
-  auto* map = mPlot->add<QCPColorMap2>().get();
-  map->pipeline().setScheduler(nullptr); // jobs run at once; only their delivery waits
-  std::vector<double> keys, values = { 0.0, 1.0 }, z(16, 0.0);
-  for (int k = 0; k < 8; ++k)
-    keys.push_back(k);
-  map->setData(std::move(keys), std::move(values), std::move(z));
-  mPlot->replot();
-  QTRY_VERIFY(map->pipeline().result() && !map->pipeline().isBusy());
+  auto* map = shownRamp(mPlot);
+  QVERIFY(map);
 
   mPlot->xAxis->setRange(1, 6); // a job for this range runs; its result waits to be delivered
   const QCPRange older = mPlot->xAxis->range();
   mPlot->xAxis->setRange(2, 5); // asked while that job runs: waits for it
-  QVERIFY(!mPlot->toPixmap(200, 200).isNull());
+  QVERIFY(map->pipeline().runSynchronously(ViewportParams::fromAxes(mPlot->xAxis.get(), mPlot->yAxis.get())));
   QCOMPARE(map->pipeline().resultViewport().keyRange, QCPRange(2, 5));
 
   QList<QCPRange> delivered;
@@ -1067,8 +1081,25 @@ void TestColorMap::colourMap2KeepsTheExportsImageOverAnOlderJob()
           [&] { delivered << map->pipeline().resultViewport().keyRange; });
   QTRY_VERIFY(!map->pipeline().isBusy());
   QCoreApplication::processEvents();
-  QVERIFY2(!delivered.contains(older), "an older job replaced the export's image");
+  QVERIFY2(!delivered.contains(older), "an older job replaced the newer result");
   QCOMPARE(map->pipeline().resultViewport().keyRange, QCPRange(2, 5));
+}
+
+// The jobs for the screen are still on their way: the export draws the range of now, by itself.
+void TestColorMap::colourMap2ExportWhileJobsRunDrawsTheLatestRange()
+{
+  mPlot->removePlottable(QCPHandle<QCPPlottable>(mColorMap));
+  auto* map = shownRamp(mPlot);
+  QVERIFY(map);
+  const QCPColorMapData* shown = map->pipeline().result();
+  mPlot->xAxis->setRange(1, 6);
+  mPlot->xAxis->setRange(2, 5);
+  const QImage exported = mPlot->toPixmap(200, 200).toImage();
+  QCOMPARE(map->pipeline().result(), shown);
+
+  QTRY_VERIFY(!map->pipeline().isBusy());
+  QCOMPARE(map->pipeline().resultViewport().keyRange, QCPRange(2, 5));
+  QCOMPARE(exported, mPlot->toPixmap(200, 200).toImage());
 }
 
 // Same picture for a histogram, whose cells are not resampled: key column upper, value row

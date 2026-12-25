@@ -1163,8 +1163,94 @@ void TestPipeline::colormap2ResamplesAgainAfterResize()
 
     mPlot->replot(QCustomPlot::rpImmediateRefresh); // the coarse image is on screen
     const QImage exported = mPlot->toPixmap(800, 400).toImage();
-    QVERIFY(cm->pipeline().result()->keySize() >= nx);
     QCOMPARE(exported, fresh.toPixmap(800, 400).toImage());
+    QTRY_VERIFY(cm->pipeline().result()->keySize() >= nx); // the screen gets its own
+}
+
+namespace
+{
+//! A map with far more columns than pixels, resampled for the screen and shown.
+QCPColorMap2* shownWideMap(QCustomPlot* plot)
+{
+    constexpr int nx = 5000, ny = 64;
+    std::vector<double> x(nx), y(ny), z(nx * ny);
+    std::iota(x.begin(), x.end(), 0.0);
+    std::iota(y.begin(), y.end(), 0.0);
+    for (int i = 0; i < nx; ++i)
+        for (int j = 0; j < ny; ++j)
+            z[std::size_t(i * ny + j)] = std::sin(i / 300.0) + j / 32.0;
+    plot->xAxis->setRange(0, nx - 1);
+    plot->yAxis->setRange(0, ny - 1);
+    auto* map = plot->add<QCPColorMap2>().get();
+    map->setDataSource(std::make_shared<QCPSoADataSource2D<
+        std::vector<double>, std::vector<double>, std::vector<double>>>(std::move(x), std::move(y), std::move(z)));
+    map->rescaleDataRange();
+    plot->replot(QCustomPlot::rpImmediateRefresh);
+    const auto isSettled = [&]
+    {
+        const auto view = ViewportParams::fromAxes(plot->xAxis.get(), plot->yAxis.get());
+        return map->pipeline().result() && !map->pipeline().isBusy() && !plot->isRepaintQueued()
+            && map->pipeline().resultViewport() == view;
+    };
+    return QTest::qWaitFor(isSettled, 5000) ? map : nullptr;
+}
+} // namespace
+
+void TestPipeline::anExportLeavesTheColourMapOnScreen_data()
+{
+    QTest::addColumn<bool>("hasContours");
+    QTest::newRow("image") << false;
+    QTest::newRow("contours") << true;
+}
+
+// An export has another size. What it draws is its own: the screen goes on with the image it has.
+void TestPipeline::anExportLeavesTheColourMapOnScreen()
+{
+    QFETCH(bool, hasContours);
+    auto* map = shownWideMap(mPlot);
+    QVERIFY(map);
+    if (hasContours)
+    {
+        map->setAutoContourLevels(4);
+        map->setContourLabelEnabled(true);
+    }
+    mPlot->replot(QCustomPlot::rpImmediateRefresh);
+    const QCPColorMapData* shown = map->pipeline().result();
+    const ViewportParams viewport = map->pipeline().resultViewport();
+    const QImage before = pictureOf(*map);
+
+    const QImage exported = mPlot->toPixmap(1600, 700).toImage();
+    QCOMPARE(map->pipeline().result(), shown);
+    QVERIFY(map->pipeline().resultViewport() == viewport);
+    QCOMPARE(pictureOf(*map), before);
+
+    QTRY_VERIFY(!map->pipeline().isBusy() && !mPlot->isRepaintQueued());
+    QVERIFY(map->pipeline().resultViewport() == viewport);
+    QCOMPARE(pictureOf(*map), before);
+
+    // The export has its own size, not the screen's image stretched.
+    QCustomPlot wide;
+    wide.resize(1600, 700);
+    auto* same = shownWideMap(&wide);
+    QVERIFY(same);
+    if (hasContours)
+    {
+        same->setAutoContourLevels(4);
+        same->setContourLabelEnabled(true);
+    }
+    QCOMPARE(exported, wide.toPixmap(1600, 700).toImage());
+}
+
+void TestPipeline::aJobAfterAnExportIsForTheScreen()
+{
+    auto* map = shownWideMap(mPlot);
+    QVERIFY(map);
+    const ViewportParams viewport = map->pipeline().resultViewport();
+    QVERIFY(!mPlot->toPixmap(1600, 700).isNull());
+    QSignalSpy finished(&map->pipeline(), &QCPColormapPipeline::finished);
+    map->setGapThreshold(3.0);
+    QTRY_VERIFY(finished.count() > 0);
+    QVERIFY(map->pipeline().resultViewport() == viewport);
 }
 
 static QCPColorMap2* gridOnTheSecondAxes(QCustomPlot* plot)
