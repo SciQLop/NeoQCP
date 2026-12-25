@@ -4,8 +4,12 @@
 #include "polar/polar-area.h"
 #include "polar/polargraph.h"
 #include "polar/radialaxis.h"
+#include <QElapsedTimer>
+#include <QRandomGenerator>
 #include <QSignalSpy>
+#include <algorithm>
 #include <functional>
+#include <vector>
 
 namespace
 {
@@ -238,4 +242,105 @@ void TestSelectionModel::containsOneIndex()
     QVERIFY(twoRanges.contains(2));
     QVERIFY(twoRanges.contains(6));
     QVERIFY2(!twoRanges.contains(4), "the gap between the ranges is not in the selection");
+}
+
+namespace
+{
+constexpr int kRows = 60;
+
+std::vector<bool> rowsOf(const QCPDataSelection& selection)
+{
+    std::vector<bool> rows(kRows, false);
+    for (const QCPDataRange& range : selection.dataRanges())
+        for (int row = range.begin(); row < range.end(); ++row)
+            rows[std::size_t(row)] = true;
+    return rows;
+}
+
+//! Ranges in no order, some empty, some touching or overlapping.
+QCPDataSelection scatteredRanges(QRandomGenerator& random)
+{
+    QCPDataSelection selection;
+    for (int i = random.bounded(8); i > 0; --i)
+    {
+        const int begin = random.bounded(kRows - 10);
+        selection.addDataRange(QCPDataRange(begin, begin + random.bounded(10)), false);
+    }
+    return selection;
+}
+
+//! Sorted, with a hole between any two ranges and no empty one.
+bool isSimplified(const QCPDataSelection& selection)
+{
+    const QList<QCPDataRange> ranges = selection.dataRanges();
+    const bool noneEmpty = std::ranges::none_of(ranges, [](const QCPDataRange& r) { return r.isEmpty(); });
+    return noneEmpty
+        && std::ranges::adjacent_find(ranges, [](const QCPDataRange& a, const QCPDataRange& b)
+                                      { return a.end() >= b.begin(); }) == ranges.end();
+}
+
+template <typename Keep>
+std::vector<bool> combined(const std::vector<bool>& a, const std::vector<bool>& b, Keep keep)
+{
+    std::vector<bool> rows(a.size());
+    for (std::size_t i = 0; i < a.size(); ++i)
+        rows[i] = keep(a[i], b[i]);
+    return rows;
+}
+} // namespace
+
+void TestSelectionModel::selectionArithmeticKeepsTheRightRows()
+{
+    QRandomGenerator random(7);
+    for (int round = 0; round < 2000; ++round)
+    {
+        const QCPDataSelection a = scatteredRanges(random);
+        const QCPDataSelection b = scatteredRanges(random);
+        QCPDataSelection simplified = a;
+        simplified.simplify();
+        const QCPDataSelection sum = a + b;
+        const QCPDataSelection difference = a - b;
+        const QCPDataSelection common = a.intersection(b);
+
+        QVERIFY(rowsOf(simplified) == rowsOf(a));
+        QVERIFY(rowsOf(sum) == combined(rowsOf(a), rowsOf(b), std::logical_or<>()));
+        QVERIFY(rowsOf(difference)
+                == combined(rowsOf(a), rowsOf(b), [](bool x, bool y) { return x && !y; }));
+        QVERIFY(rowsOf(common) == combined(rowsOf(a), rowsOf(b), std::logical_and<>()));
+        QVERIFY(isSimplified(simplified) && isSimplified(sum));
+        QVERIFY(isSimplified(difference) && isSimplified(common));
+    }
+}
+
+void TestSelectionModel::subtractingASelectionFromItselfLeavesNothing()
+{
+    QCPDataSelection selection(QCPDataRange(0, 5));
+    selection += QCPDataRange(8, 10);
+    selection += QCPDataRange(20, 30);
+    QCPDataSelection& same = selection;
+    selection -= same;
+    QVERIFY(selection.isEmpty());
+}
+
+// A rect over a noisy line with many rows selects about as many ranges. Work that grows with their square
+// takes minutes here.
+void TestSelectionModel::aMillionRangesAreQuick()
+{
+    constexpr int count = 1'000'000;
+    QCPDataSelection oneRowEach, everyThird;
+    for (int i = 0; i < count; ++i)
+    {
+        if (i % 10 != 9)
+            oneRowEach.addDataRange(QCPDataRange(i, i + 1), false);
+        if (i % 3 == 0)
+            everyThird.addDataRange(QCPDataRange(i, i + 1), false);
+    }
+    QElapsedTimer timer;
+    timer.start();
+    oneRowEach.simplify();
+    QCOMPARE(oneRowEach.dataRangeCount(), count / 10);
+    const QCPDataSelection difference = oneRowEach - everyThird;
+    const QCPDataSelection common = oneRowEach.intersection(everyThird);
+    QCOMPARE(difference.dataPointCount() + common.dataPointCount(), oneRowEach.dataPointCount());
+    QVERIFY2(timer.elapsed() < 5'000, qPrintable(QString::number(timer.elapsed())));
 }

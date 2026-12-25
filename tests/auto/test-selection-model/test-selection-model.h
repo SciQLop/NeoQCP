@@ -15,6 +15,9 @@ private slots:
     void itemRefusesAPartialSelectionType();
     void userSelectionStillAnnounced();
     void containsOneIndex();
+    void selectionArithmeticKeepsTheRightRows();
+    void subtractingASelectionFromItselfLeavesNothing();
+    void aMillionRangesAreQuick();
 
 private:
     QCustomPlot* mPlot = nullptr;

@@ -325,9 +325,31 @@ QCPDataSelection& QCPDataSelection::operator+=(const QCPDataRange& other)
 */
 QCPDataSelection& QCPDataSelection::operator-=(const QCPDataSelection& other)
 {
-    for (int i = 0; i < other.dataRangeCount(); ++i)
-        *this -= other.dataRange(i);
+    QCPDataSelection removed = other;
+    removed.simplify();
+    simplify();
 
+    QList<QCPDataRange> left;
+    left.reserve(mDataRanges.size());
+    auto hole = removed.mDataRanges.cbegin();
+    const auto end = removed.mDataRanges.cend();
+    for (const QCPDataRange& range : std::as_const(mDataRanges))
+    {
+        while (hole != end && hole->end() <= range.begin())
+            ++hole;
+        int begin = range.begin();
+        // The last hole may reach into the next range: it is kept for it.
+        for (auto next = hole; next != end && next->begin() < range.end(); ++next)
+        {
+            hole = next;
+            if (next->begin() > begin)
+                left.append(QCPDataRange(begin, next->begin()));
+            begin = next->end();
+        }
+        if (begin < range.end())
+            left.append(QCPDataRange(begin, range.end()));
+    }
+    mDataRanges = std::move(left);
     return *this;
 }
 
@@ -336,52 +358,7 @@ QCPDataSelection& QCPDataSelection::operator-=(const QCPDataSelection& other)
 */
 QCPDataSelection& QCPDataSelection::operator-=(const QCPDataRange& other)
 {
-    if (other.isEmpty() || isEmpty())
-        return *this;
-
-    simplify();
-    int i = 0;
-    while (i < mDataRanges.size())
-    {
-        const int thisBegin = mDataRanges.at(i).begin();
-        const int thisEnd = mDataRanges.at(i).end();
-        if (thisBegin >= other.end())
-            break; // since data ranges are sorted after the simplify() call, no ranges which
-                   // contain other will come after this
-
-        if (thisEnd > other.begin()) // ranges which don't fulfill this are entirely before other
-                                     // and can be ignored
-        {
-            if (thisBegin >= other.begin()) // range leading segment is encompassed
-            {
-                if (thisEnd <= other.end()) // range fully encompassed, remove completely
-                {
-                    mDataRanges.removeAt(i);
-                    continue;
-                }
-                else // only leading segment is encompassed, trim accordingly
-                    mDataRanges[i].setBegin(other.end());
-            }
-            else // leading segment is not encompassed
-            {
-                if (thisEnd
-                    <= other.end()) // only trailing segment is encompassed, trim accordingly
-                {
-                    mDataRanges[i].setEnd(other.begin());
-                }
-                else // other lies inside this range, so split range
-                {
-                    mDataRanges[i].setEnd(other.begin());
-                    mDataRanges.insert(i + 1, QCPDataRange(other.end(), thisEnd));
-                    break; // since data ranges are sorted (and don't overlap) after simplify()
-                           // call, we're done here
-                }
-            }
-        }
-        ++i;
-    }
-
-    return *this;
+    return *this -= QCPDataSelection(other);
 }
 
 /*!
@@ -463,32 +440,22 @@ void QCPDataSelection::clear()
 */
 void QCPDataSelection::simplify()
 {
-    // remove any empty ranges:
-    for (int i = mDataRanges.size() - 1; i >= 0; --i)
-    {
-        if (mDataRanges.at(i).isEmpty())
-            mDataRanges.removeAt(i);
-    }
+    mDataRanges.removeIf([](const QCPDataRange& range) { return range.isEmpty(); });
     if (mDataRanges.isEmpty())
         return;
-
-    // sort ranges by starting value, ascending:
-    std::sort(mDataRanges.begin(), mDataRanges.end(), lessThanDataRangeBegin);
+    if (!std::is_sorted(mDataRanges.cbegin(), mDataRanges.cend(), lessThanDataRangeBegin))
+        std::sort(mDataRanges.begin(), mDataRanges.end(), lessThanDataRangeBegin);
 
     // join overlapping/contiguous ranges:
-    int i = 1;
-    while (i < mDataRanges.size())
+    auto joined = mDataRanges.begin();
+    for (auto range = joined + 1; range != mDataRanges.end(); ++range)
     {
-        if (mDataRanges.at(i - 1).end()
-            >= mDataRanges.at(i).begin()) // range i overlaps/joins with i-1, so expand range i-1
-                                          // appropriately and remove range i from list
-        {
-            mDataRanges[i - 1].setEnd(qMax(mDataRanges.at(i - 1).end(), mDataRanges.at(i).end()));
-            mDataRanges.removeAt(i);
-        }
+        if (joined->end() >= range->begin())
+            joined->setEnd(qMax(joined->end(), range->end()));
         else
-            ++i;
+            *++joined = *range;
     }
+    mDataRanges.erase(joined + 1, mDataRanges.end());
 }
 
 /*!
@@ -604,10 +571,23 @@ QCPDataSelection QCPDataSelection::intersection(const QCPDataRange& other) const
 */
 QCPDataSelection QCPDataSelection::intersection(const QCPDataSelection& other) const
 {
+    QCPDataSelection a = *this;
+    QCPDataSelection b = other;
+    a.simplify();
+    b.simplify();
+
     QCPDataSelection result;
-    for (int i = 0; i < other.dataRangeCount(); ++i)
-        result += intersection(other.dataRange(i));
-    result.simplify();
+    auto inA = a.mDataRanges.cbegin();
+    auto inB = b.mDataRanges.cbegin();
+    while (inA != a.mDataRanges.cend() && inB != b.mDataRanges.cend())
+    {
+        if (const QCPDataRange common = inA->intersection(*inB); !common.isEmpty())
+            result.mDataRanges.append(common);
+        if (inA->end() < inB->end())
+            ++inA;
+        else
+            ++inB;
+    }
     return result;
 }
 
