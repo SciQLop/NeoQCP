@@ -181,6 +181,7 @@ neoqcp_moc_headers = [
             'src/datasource/pipeline-scheduler.h',
             'src/datasource/async-pipeline.h',
             'src/datasource/growable-multi-datasource.h',
+            'src/datasource/inner-pool.h',
             'src/datasource/row-buffer.h',
             'src/datasource/row-summary.h',
             'src/datasource/slot-array.h',

@@ -2,111 +2,20 @@
 #include "datasource.h"
 #include "multi-datasource.h"
 #include "async-pipeline.h"
+#include "inner-pool.h"
 #include "row-summary.h"
 #include "thread-naming.h"
 #include "../Profiling.hpp"
-#include <QSemaphore>
-#include <QThread>
-#include <QThreadPool>
 
 #include <algorithm>
 #include <cmath>
-#include <exception>
 #include <limits>
 #include <memory>
-#include <mutex>
 #include <span>
 #include <utility>
 #include <vector>
 
 namespace qcp::algo {
-
-// innerPool() is a single process-wide shared pool (not one instance per
-// caller), so its size directly bounds total concurrent inner-parallel OS
-// threads regardless of how many outer resample jobs are in flight at once
-// -- callers just queue for the shared slots instead of each spawning their
-// own. Scales with hardware (matches the outer pipeline scheduler's own
-// default sizing in pipeline-scheduler.cpp) rather than a fixed ceiling, so
-// worst case is ~outer_pool_size + inner_pool_size concurrent threads, not a
-// product of the two.
-inline int innerThreadCount()
-{
-#ifdef Q_OS_WASM
-    // A wasm thread only starts once the main thread returns to the browser's event loop.
-    // A job waiting for inner threads, while the main thread waits for that job
-    // (~QCPPipelineScheduler's waitForDone), never wakes up: run the chunks serially.
-    return 1;
-#else
-    return std::max(1, QThread::idealThreadCount() / 2);
-#endif
-}
-
-inline QThreadPool& innerPool()
-{
-    static QThreadPool pool;
-    [[maybe_unused]] static bool init = [&] {
-        pool.setMaxThreadCount(innerThreadCount());
-        pool.setExpiryTimeout(30000);
-        return true;
-    }();
-    return pool;
-}
-
-// Waits for the tasks one parallel pass started on innerPool(). Each task holds the semaphore
-// through a shared_ptr, so a task still inside release() never releases a semaphore the caller has
-// already destroyed: the caller waits for exactly the tasks it started, however late they finish.
-// The tasks work on what the caller owns, so it also waits when it leaves with an error of its own.
-class QCPPoolJoin
-{
-public:
-    QCPPoolJoin() = default;
-    ~QCPPoolJoin() { waitForAll(); }
-    Q_DISABLE_COPY_MOVE(QCPPoolJoin)
-
-    template <typename F>
-    void start(F&& task)
-    {
-        innerPool().start([task = std::forward<F>(task), shared = mShared]() mutable {
-            try
-            {
-                task();
-            }
-            catch (...)
-            {
-                const std::lock_guard lock(shared->mutex);
-                if (!shared->error)
-                    shared->error = std::current_exception();
-            }
-            shared->done.release();
-        });
-        ++mStarted;
-    }
-
-    //! Throws the first error of a task, once all have ended.
-    void wait()
-    {
-        waitForAll();
-        if (mShared->error)
-            std::rethrow_exception(std::exchange(mShared->error, nullptr));
-    }
-
-private:
-    struct Shared
-    {
-        QSemaphore done;
-        std::mutex mutex;
-        std::exception_ptr error;
-    };
-
-    void waitForAll()
-    {
-        if (mStarted > 0)
-            mShared->done.acquire(std::exchange(mStarted, 0));
-    }
-
-    std::shared_ptr<Shared> mShared = std::make_shared<Shared>();
-    int mStarted = 0;
-};
 
 // Min/max bins hold (min, max) whatever order their samples came in. Drawn as a polyline, a
 // falling stretch then goes up and down inside every bin and looks thicker than a rising one.

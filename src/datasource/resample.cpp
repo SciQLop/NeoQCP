@@ -1,7 +1,7 @@
 #include "resample.h"
 #include "datasource-2d.h"
 #include "Profiling.hpp"
-#include "graph-resampler.h" // qcp::algo::innerPool(), innerThreadCount()
+#include "inner-pool.h"
 #include <axis/range.h>
 #include <plottables/plottable-colormap.h> // for QCPColorMapData
 #include <algorithm>
