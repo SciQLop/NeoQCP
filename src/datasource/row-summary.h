@@ -199,8 +199,9 @@ inline float storedRatio(double ratio)
         std::min(ratio, static_cast<double>(std::numeric_limits<float>::max())));
 }
 
-//! The space the gaps of a summary are measured in. A step is a gap in key units on a linear and on
-//! a log axis; on a symlog one it must be a gap in the shown space too (see detectKeyGaps).
+//! The space the gaps of a summary are measured in: key units, and on a symlog axis the shown space
+//! too (see detectKeyGaps). A log axis does without the second one. Keys whose steps grow by the
+//! threshold from one to the next run out of doubles long before a graph is large enough for a summary.
 inline QCPScale gapSpaceOf(const QCPScale& keyScale)
 {
     return keyScale.isSymlog() ? keyScale : QCPScale::linear();

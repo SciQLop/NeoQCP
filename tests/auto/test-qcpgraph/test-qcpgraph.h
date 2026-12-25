@@ -18,6 +18,7 @@ private slots:
   void aComponentDrawingImpulsesFitsItsBaseline();
   void aGraphWhoseVisibleComponentsDrawLinesTakesNoBaseline();
   void aShapeAtANonFinitePositionSaysNothing();
+  void aLineEvenOnALogAxisIsWhole();
   
 private:
   QCustomPlot *mPlot;

@@ -50,8 +50,8 @@ refDx = min(
 
 At the edges of the data (first or last pair), only the available neighbor is used.
 
-A color map on a log or symlog key axis repeats the test with the positions on the axis, and a gap needs both.
-So columns spaced evenly in the data or on the axis are never cut, while a real hole is long in both.
+On a log or symlog key axis the test is repeated with the positions on the axis, and a gap needs both.
+So samples spaced evenly in the data or on the axis are never cut, while a real hole is long in both.
 
 ### Why Local Reference?
 

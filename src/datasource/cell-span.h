@@ -87,8 +87,7 @@ struct ColumnStep
         return qcp::algo::stepRatio(from - position(step.before), to - from,
                                     position(step.after) - to) > threshold;
     };
-    const auto shown = [&](double key)
-    { return space == AxisSpace::Log && !(key > 0) ? kNoNeighbour : scale.toScale(key); };
+    const auto shown = [&](double key) { return qcp::algo::shownPosition(scale, key); };
     return threshold > 0 && isLongIn([](double key) { return key; })
         && (space == AxisSpace::Linear || isLongIn(shown));
 }

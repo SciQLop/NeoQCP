@@ -30,15 +30,20 @@ struct GapVector {
     [[nodiscard]] qsizetype size() const { return static_cast<qsizetype>(data.size()); }
 };
 
+// Where a key lies along its axis, growing with the key on the negative half of a log axis too.
+inline double shownPosition(const QCPScale& scale, double key)
+{
+    return scale.isLog() && key < 0.0 ? -scale.toScale(key) : scale.toScale(key);
+}
+
 // The gaps before the rows [begin, end); the step into the first of them starts outside, and is no
 // gap here. The rows a step is compared with are those of all the keys: whether it is a gap does not
 // depend on the rows asked for.
 //
 // A step is a gap only when it is wider than its neighbours both in key units and in the space the
-// axis shows: a symlog axis spreads keys evenly to a very different degree along its linear band and
-// its logarithmic ones, so a sampling even in one space is uneven in the other, and a step measured
-// in one space alone calls every band edge a hole. The two spaces are the same for a linear axis,
-// and a log axis keeps key units as it always has: it has no bounded band to compare against.
+// axis shows: a sampling even in one space is uneven in the other, so a step measured in key units
+// alone calls every decade of a log sweep a hole, and one measured on the axis alone does so with the
+// low end of an even sampling. A step from a key that has no place on the axis is measured in key units.
 template <IndexableNumericRange KC>
 GapVector detectKeyGaps(const KC& keys, qsizetype begin, qsizetype end,
                                  double threshold = kDefaultGapThreshold,
@@ -48,11 +53,8 @@ GapVector detectKeyGaps(const KC& keys, qsizetype begin, qsizetype end,
     if (threshold <= 0) return gapBefore;
 
     const qsizetype rows = static_cast<qsizetype>(std::ranges::size(keys));
-    const bool scaled = keyScale.isSymlog();
-    const auto shown = [&](qsizetype i) {
-        const double key = static_cast<double>(keys[i]);
-        return scaled ? keyScale.toScale(key) : key;
-    };
+    const auto shown = [&](qsizetype i)
+    { return shownPosition(keyScale, static_cast<double>(keys[i])); };
     const auto keyUnits = [&](qsizetype i) { return static_cast<double>(keys[i]); };
     constexpr double noReference = std::numeric_limits<double>::max();
     const auto stepInto = [&](const auto& measure, qsizetype row)
@@ -71,10 +73,13 @@ GapVector detectKeyGaps(const KC& keys, qsizetype begin, qsizetype end,
                 ref = std::min(ref, stepInto(measure, row + 1));
             return ref;
         };
-        const double refDx = narrower(keyUnits);
-        const double refShown = scaled ? narrower(shown) : refDx;
-        if (refDx < noReference && stepInto(keyUnits, row) > threshold * refDx
-            && stepInto(shown, row) > threshold * refShown)
+        const auto isLong = [&](const auto& measure)
+        {
+            const double reference = narrower(measure);
+            return reference < noReference && stepInto(measure, row) > threshold * reference;
+        };
+        if (isLong(keyUnits)
+            && (keyScale.isLinear() || !std::isfinite(stepInto(shown, row)) || isLong(shown)))
             gapBefore.setGap(row - begin);
     }
     return gapBefore;

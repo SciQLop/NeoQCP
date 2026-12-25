@@ -250,3 +250,20 @@ void TestQCPGraph::aGraphWhoseVisibleComponentsDrawLinesTakesNoBaseline()
   QCOMPARE(mPlot->yAxis->range().lower, 1.6);
   QCOMPARE(mPlot->yAxis->range().upper, 10.4);
 }
+
+void TestQCPGraph::aLineEvenOnALogAxisIsWhole()
+{
+  mPlot->resize(400, 300);
+  mGraph->setData(QVector<double> { 1, 10, 100, 1000 }, QVector<double> { 0, 0, 0, 0 });
+  mGraph->setPen(QPen(Qt::black, 3));
+  mPlot->xAxis->setScale(QCPScale::log());
+  mPlot->xAxis->setRange(1, 1000);
+  mPlot->yAxis->setRange(-1, 1);
+  mPlot->xAxis->grid()->setVisible(false);
+  mPlot->yAxis->grid()->setVisible(false);
+  const QImage image = mPlot->toPixmap(400, 300, 1).toImage();
+  const QRect area = mPlot->axisRect()->rect();
+  const int y = qRound(mPlot->yAxis->coordToPixel(0));
+  for (int x = area.left() + 4; x < area.right() - 4; ++x)
+    QVERIFY2(qGray(image.pixel(x, y)) < 128, qPrintable(QString::number(x)));
+}

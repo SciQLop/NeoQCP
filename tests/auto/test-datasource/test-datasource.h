@@ -18,6 +18,7 @@ private slots:
     void algoValueRangeRestrictionMatchesBruteForce();
     void algoGapsIgnoreRepeatedKeys();
     void algoGapsFollowTheSymlogSpace();
+    void algoGapsFollowTheLogSpace();
 
     // SoA data source tests
     void soaOwningVector();

@@ -305,6 +305,27 @@ void TestDataSource::algoGapsFollowTheSymlogSpace()
     QVERIFY(nanBreaks(source.linesInData(0, 0, 600, 0.0)) > 0);
 }
 
+void TestDataSource::algoGapsFollowTheLogSpace()
+{
+    const auto gapsOnALogAxis = [](const std::vector<double>& keys)
+    {
+        return gapIndices(qcp::algo::detectKeyGaps(keys, 0, qsizetype(keys.size()),
+                                                   qcp::algo::kDefaultGapThreshold, QCPScale::log()));
+    };
+    const std::vector<int> none;
+    QCOMPARE(gapsOnALogAxis({ 1, 10, 100, 1000 }), none);
+    QCOMPARE(gapsOnALogAxis({ 1, 2, 3, 4, 5 }), none);
+    QCOMPARE(gapsOnALogAxis({ -1000, -100, -10, -1 }), none);
+    QCOMPARE(gapsOnALogAxis({ 1, 2, 3, 100, 101, 102 }), std::vector<int> { 3 });
+    QCOMPARE(gapsOnALogAxis({ 1, 10, 100, 1e6, 1e7, 1e8 }), std::vector<int> { 3 });
+    // A key at zero is not on the axis: the steps beside it are measured in key units alone.
+    QCOMPARE(gapsOnALogAxis({ 0, 1, 10, 100 }), none);
+    QCOMPARE(gapsOnALogAxis({ 0, 100, 101, 102 }), std::vector<int> { 1 });
+    // The same keys on a linear axis are a sampling that thins out.
+    QCOMPARE(gapIndices(qcp::algo::detectKeyGaps(std::vector<double> { 1, 10, 100, 1000 }, 0, 4)),
+             (std::vector<int> { 2, 3 }));
+}
+
 void TestDataSource::soaOwningVector()
 {
     std::vector<double> keys = {1.0, 2.0, 3.0};
