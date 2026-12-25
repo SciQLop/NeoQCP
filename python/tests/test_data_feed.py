@@ -353,7 +353,8 @@ EDITS_AND_ENDS = """
 """
 
 
-# The worker is past the check that Python is there, and waits for the GIL.
+# The worker is past the check that Python is there, for the first of the two arrays, and waits for the GIL. It leaves
+# the second one alone.
 def test_the_end_of_python_waits_for_a_worker_that_frees_an_array():
     done = subprocess.run([sys.executable, "-c", textwrap.dedent("""
         import sys, time, weakref
@@ -361,18 +362,19 @@ def test_the_end_of_python_waits_for_a_worker_that_frees_an_array():
         import NeoQCP
         sys.setswitchinterval(100)                          # nobody takes the GIL from this thread
         plot = NeoQCP.QCustomPlot()
-        numbers = np.arange(1000.0)
+        keys, values = np.arange(1000.0), np.arange(1000.0)
         freed = []
-        weakref.finalize(numbers, freed.append, True)
-        graph = plot.axisRect().line(numbers, numbers)
-        del numbers
+        for array, name in ((keys, "keys"), (values, "values")):
+            weakref.finalize(array, freed.append, name)
+        graph = plot.axisRect().line(keys, values)
+        del keys, values, array
         graph.addData(1000.0, 7.0)
         end = time.perf_counter() + 0.2
         while time.perf_counter() < end:
             pass
         assert not freed
         NeoQCP.NeoQCPBindings.stopPythonWork()
-        assert freed
+        assert len(freed) == 1, freed
     """)], capture_output=True, text=True, timeout=60,
         env={**os.environ, "QT_QPA_PLATFORM": "offscreen",
              "PYTHONPATH": os.path.dirname(os.path.dirname(NeoQCP.__file__))})
