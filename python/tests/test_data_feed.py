@@ -413,6 +413,22 @@ def test_the_end_of_python_does_not_wait_for_ever():
     """)
 
 
+# A thread of C++, as those of the pipelines: it has no Python state, and makes a report.
+def test_the_end_of_python_waits_for_a_warning_of_a_worker(bindings_library):
+    run_until_the_end_of_python("""
+        shown = []
+        warnings.showwarning = lambda *report: shown.append(report)
+        warnings.simplefilter("always")
+        misuse = ctypes.PyDLL(NeoQCP.NeoQCPBindings.__file__)._ZN11QCustomPlot21setMaxPipelineThreadsEi
+        thread = ctypes.c_void_p()
+        assert ctypes.PyDLL(None).pthread_create(ctypes.byref(thread), None, misuse, None) == 0
+        spin()
+        assert not shown
+        NeoQCP.NeoQCPBindings.stopPythonWork()
+        assert len(shown) == 1, shown
+    """)
+
+
 def test_python_may_end_right_after_a_first_edit():
     package_parent = os.path.dirname(os.path.dirname(NeoQCP.__file__))
     environment = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}

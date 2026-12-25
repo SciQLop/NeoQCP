@@ -25,6 +25,7 @@ inline PyObject *&misuseWarningClass()
 // error is taken away for the report and put back after it. Both reach the user.
 inline void warnMisuse(const char *where, const char *what)
 {
+    const WorkerCall call;
     if (pythonIsGone() || !misuseWarningClass())
         return;
     Shiboken::GilState gil;
@@ -45,7 +46,7 @@ inline void stopPythonWork()
 {
     resetDefaultLabelRendererIfPythonHeld();
     interpreterStopping() = true;
-    waitForWorkerReleases();
+    waitForWorkerCalls();
 }
 
 // A debug build (no QT_NO_DEBUG) aborts on misuse unless a handler is installed.

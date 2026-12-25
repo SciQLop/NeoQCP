@@ -306,38 +306,38 @@ inline std::atomic<bool>& interpreterStopping()
 // skipped: the objects are left for the process to end.
 // A thread can still pass this check just before finalization begins and then ask for the GIL. That window is
 // inherent to the limited API: it has no Py_IsFinalizing, and the atexit flag is set before finalization starts,
-// so only a thread already past the check can be caught in it. What a worker does goes through WorkerRelease,
-// which closes the window.
+// so only a thread already past the check can be caught in it. What a worker may do makes a WorkerCall first, and
+// stopPythonWork() waits for those.
 inline bool pythonIsGone()
 {
     return interpreterStopping().load() || !Py_IsInitialized();
 }
 
-inline std::atomic<int>& workerReleases()
+inline std::atomic<int>& workerCalls()
 {
     static std::atomic<int> running { 0 };
     return running;
 }
 
-// Made before pythonIsGone() is asked, by cleanup that a worker thread may run: stopPythonWork() waits for the ones
-// that were told Python is there.
-struct WorkerRelease
+// Made before pythonIsGone() is asked, by what a worker thread may do with Python: stopPythonWork() waits for the
+// ones that were told Python is there.
+struct WorkerCall
 {
-    WorkerRelease() { ++workerReleases(); }
-    ~WorkerRelease() { --workerReleases(); }
-    WorkerRelease(const WorkerRelease&) = delete;
-    WorkerRelease& operator=(const WorkerRelease&) = delete;
+    WorkerCall() { ++workerCalls(); }
+    ~WorkerCall() { --workerCalls(); }
+    WorkerCall(const WorkerCall&) = delete;
+    WorkerCall& operator=(const WorkerCall&) = delete;
 };
 
 // Each of them needs the GIL, which the caller has. There is a limit because some never end: after a bare os.fork()
 // the worker is not in the child, and a weakref callback may wait for a lock that the exiting thread holds.
-inline void waitForWorkerReleases()
+inline void waitForWorkerCalls()
 {
-    if (workerReleases() == 0)
+    if (workerCalls() == 0)
         return;
     const auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     PyThreadState* const state = PyEval_SaveThread();
-    while (workerReleases() > 0 && std::chrono::steady_clock::now() < limit)
+    while (workerCalls() > 0 && std::chrono::steady_clock::now() < limit)
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     PyEval_RestoreThread(state);
 }
