@@ -5,7 +5,6 @@
 
 #include <algorithm>
 #include <exception>
-#include <functional>
 #include <memory>
 #include <mutex>
 #include <utility>
@@ -88,7 +87,7 @@ private:
     };
 
     template <typename F>
-    [[nodiscard]] std::function<void()> joined(F&& task) const
+    [[nodiscard]] auto joined(F&& task) const
     {
         return [task = std::forward<F>(task), shared = mShared]() mutable {
             try

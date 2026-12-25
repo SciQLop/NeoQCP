@@ -1,7 +1,7 @@
 #include "resample.h"
 #include "datasource-2d.h"
 #include "Profiling.hpp"
-#include "inner-pool.h"
+#include "graph-resampler.h" // for inner-pool.h; with that one alone, GCC 16 makes the loops here 5 to 15 % slower
 #include <axis/range.h>
 #include <plottables/plottable-colormap.h> // for QCPColorMapData
 #include <algorithm>
