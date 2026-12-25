@@ -311,7 +311,7 @@ If you used the 2.x `QCPColorMap`:
 - **Sharp cells.** `interpolate` is off by default. Call `setInterpolate(true)` to smooth the picture as before.
 - **An empty start.** A new map has no cells and draws nothing. It had 10 by 10 cells at zero.
 - **Log axes are right.** A cell is drawn at its own coordinate on a log axis. The 2.x picture stretched the whole grid evenly.
-- **NaN cells are transparent**, whatever the gradient. 2.x gave them any colour until you called `setNanHandling()`.
+- **NaN cells are transparent** by default. 2.x gave them any colour until you called `setNanHandling()`, which still works.
 - **One update per replot.** The picture follows the cells at the next replot, once its job is done. An export shows them at once.
 - **Clicks** select on the whole picture, with the outer half cells.
 
@@ -319,6 +319,7 @@ If you used `QCPColorMap2`:
 
 - **Whole outer cells.** The picture goes half a cell beyond the outer centres. `setTightBoundary(true)` ends it at the centres, as before. The axes still fit the centres.
 - **Log-spaced columns** on a log key axis are not taken for gaps any more.
+- **No stripes between uneven cells.** Rows or columns that are not evenly spaced meet halfway. On a linear axis they used to leave blank stripes.
 - **Averages on a log axis.** A pixel averages the cells that lie in it as the axis shows it. It used to take some of its neighbour's.
 - **`getValueRange()`** with a key range outside the data finds nothing.
 - **The data locator** finds nothing in a gap.

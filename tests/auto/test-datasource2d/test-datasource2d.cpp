@@ -1578,6 +1578,45 @@ void TestDataSource2D::resampleSymlogColumnBesideZeroIsFullWidth()
                                         .arg(grid->keySize())));
 }
 
+void TestDataSource2D::unevenCellsMeetHalfway_data()
+{
+    QTest::addColumn<double>("gapThreshold");
+    QTest::newRow("no step is a gap") << 1.5;
+    QTest::newRow("no gap detection") << 0.0;
+}
+
+// Neither the columns nor the rows are evenly spaced: channels often are not. The cells share their
+// borders, with no blank stripe between two of them.
+void TestDataSource2D::unevenCellsMeetHalfway()
+{
+    QFETCH(double, gapThreshold);
+    const std::vector<double> x { 0, 1, 2, 3.4 }, y { 0, 1, 3, 9 };
+    std::vector<double> z;
+    for (int i = 0; i < 4; ++i)
+        for (int j = 0; j < 4; ++j)
+            z.push_back(10 * i + j);
+    QCPSoADataSource2D src(x, y, z);
+
+    std::unique_ptr<QCPColorMapData> grid(qcp::algo2d::resample(src, 0, 4, QCPRange(0, 3.4),
+        QCPRange(0, 9), 35, 91, { .gapThreshold = gapThreshold, .forceSerial = true }));
+    QVERIFY(grid);
+    const auto nearest = [](const std::vector<double>& centres, double at)
+    {
+        return std::ranges::min_element(centres, {}, [at](double c) { return std::abs(c - at); })
+            - centres.begin();
+    };
+    for (int col = 0; col < 35; ++col)
+        for (int row = 0; row < 91; ++row)
+        {
+            const double key = col * 0.1, value = row * 0.1;
+            const bool isOnABorder = std::ranges::any_of(std::vector { 0.5, 1.5, 2.7 }, [&](double b) { return std::abs(key - b) < 0.06; })
+                || std::ranges::any_of(std::vector { 0.5, 2.0, 6.0 }, [&](double b) { return std::abs(value - b) < 0.06; });
+            QVERIFY2(!std::isnan(grid->cell(col, row)), qPrintable(QString("nothing at %1, %2").arg(key).arg(value)));
+            if (!isOnABorder)
+                QCOMPARE(grid->cell(col, row), double(10 * nearest(x, key) + nearest(y, value)));
+        }
+}
+
 // A log axis over a range that is not positive falls back to a linear grid (generateRange), and the
 // columns must be measured in that same space: geometric midpoints on a negative key make no sense,
 // and the NaN they produced sent every column to the first bin.
@@ -1595,11 +1634,10 @@ void TestDataSource2D::resampleLogKeyAxisFallsBackOnANonPositiveRange()
     std::unique_ptr<QCPColorMapData> grid(qcp::algo2d::resample(src, 0, 4, QCPRange(-1000, -1),
         QCPRange(0, 1), 4, 2, { .xScale = logScale, .gapThreshold = 0.0, .forceSerial = true }));
     QVERIFY(grid);
-    // The linear grid holds -1000, -666.7, -333.3 and -1; the linear column spans put -1000 in the
-    // first two bins, leave the third empty, and gather -100, -10 and -1 into the last one.
+    // The bins end at -833.5, -500.5 and -167.5, and the columns meet at -550, -55 and -5.5.
     QCOMPARE(grid->cell(0, 0), -1000.0);
-    QCOMPARE(grid->cell(1, 0), -1000.0);
-    QVERIFY2(std::isnan(grid->cell(2, 0)), "no sample covers the third bin");
+    QCOMPARE(grid->cell(1, 0), (-1000.0 - 100.0) / 2);
+    QCOMPARE(grid->cell(2, 0), -100.0);
     QVERIFY2(qAbs(grid->cell(3, 0) - (-111.0 / 3.0)) < 1e-9,
              qPrintable(QString("the last bin holds %1, not the mean of -100, -10 and -1")
                             .arg(grid->cell(3, 0))));

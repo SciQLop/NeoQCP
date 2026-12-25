@@ -55,19 +55,15 @@ constexpr double kNoNeighbour = std::numeric_limits<double>::quiet_NaN();
     const bool hasAbove = std::isfinite(next);
     if (!hasBelow && !hasAbove)
         return { value, value };
-    if (space == AxisSpace::Scale)
-    {
-        const double at = scale.toScale(value);
-        double below = hasBelow ? (scale.toScale(previous) + at) * 0.5 : 0.0;
-        double above = hasAbove ? (at + scale.toScale(next)) * 0.5 : 0.0;
-        if (!hasBelow) below = 2.0 * at - above;
-        if (!hasAbove) above = 2.0 * at - below;
-        return { scale.fromScale(std::min(below, above)), scale.fromScale(std::max(below, above)) };
-    }
-    const double below = hasBelow ? std::abs(value - previous) : std::numeric_limits<double>::infinity();
-    const double above = hasAbove ? std::abs(next - value) : std::numeric_limits<double>::infinity();
-    const double half = std::min(below, above) * 0.5;
-    return { value - half, value + half };
+    const bool isLinear = space == AxisSpace::Linear;
+    const auto position = [&](double coordinate) { return isLinear ? coordinate : scale.toScale(coordinate); };
+    const auto coordinate = [&](double position) { return isLinear ? position : scale.fromScale(position); };
+    const double at = position(value);
+    double below = hasBelow ? (position(previous) + at) * 0.5 : 0.0;
+    double above = hasAbove ? (at + position(next)) * 0.5 : 0.0;
+    if (!hasBelow) below = 2.0 * at - above;
+    if (!hasAbove) above = 2.0 * at - below;
+    return { coordinate(std::min(below, above)), coordinate(std::max(below, above)) };
 }
 
 //! Two neighbouring columns, with those before and after them where there are any.

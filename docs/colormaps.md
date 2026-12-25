@@ -76,7 +76,7 @@ So the picture goes half a cell beyond the outer centres. `setTightBoundary(true
 
 `rescaleAxes()` fits the axes to the centres. Zoom out a little to see the outer cells whole.
 
-A single column or row of cells fills the range you set for it. Arrays with one column or one row draw nothing, because the width of that column is unknown.
+A single column or row of cells fills the range you set for it. Arrays with one column or one row draw nothing, because the size of their cells is unknown.
 
 ## Gaps stay blank
 
@@ -85,7 +85,7 @@ Between 40 s and 60 s in the first example, nothing was recorded. The map leaves
 A column is cut from its neighbour when the step between them is larger than `gapThreshold` times the smaller of the steps next to it.
 On a log or symlog key axis the step also has to be that much larger on the axis, so columns spaced evenly on it are not cut.
 The default threshold is 1.5. `setGapThreshold()` changes it, and `setGapThreshold(0)` turns detection off.
-A column next to a gap is drawn half as wide as the step on its other side.
+Next to a gap, a column reaches as far as it does on its other side.
 
 Blank cells are transparent: the axis rect background shows through.
 This also covers NaN values in z, and pixels no column reaches.
@@ -101,7 +101,7 @@ This also covers NaN values in z, and pixels no column reaches.
 
 ![A log-y, log-z spectrogram](images/colormaps-log.png)
 
-- On a logarithmic or symlog **x** or **y** axis, each cell sits at its own coordinate and reaches halfway to its neighbours as the axis shows it. A row or a column centred at or below zero is not drawn on a logarithmic axis.
+- On a logarithmic or symlog **x** or **y** axis, each cell sits at its own coordinate and reaches halfway to its neighbours as the axis shows it. A row or a column centred at or below zero is not drawn on a logarithmic axis with a positive range.
 - For a logarithmic **z**, pass `QCPScale::log()` to `setDataScale()` on the map or on its colour scale. Cells that fall in one pixel are then averaged in log space (a geometric mean), so a few large values do not swamp the rest. Values at or below zero are left out of that mean.
 - For a symlog **z**, pass `QCPScale::symlog(threshold)`. Each value is colourised where the scale puts it, so a range that straddles zero keeps its two signs apart and the linear band readable. The colour bar takes the same data scale.
 

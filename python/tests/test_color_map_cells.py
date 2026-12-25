@@ -3,6 +3,7 @@
 
 import math
 
+import numpy as np
 import pytest
 import shiboken6
 from PySide6.QtCore import QCoreApplication, QEvent
@@ -114,7 +115,7 @@ def test_arrays_replace_the_cells_and_back(qapp):
     data = map.data()
     data.setSize(3, 3)
     data.fill(1.0)
-    map.setData([0.0, 1.0], [0.0, 1.0], [[1.0, 2.0], [3.0, 4.0]])
+    map.setData(np.array([0.0, 1.0]), np.array([0.0, 1.0]), np.array([[1.0, 2.0], [3.0, 4.0]]))
     assert map.data() is data and data.isEmpty()
     map.rescaleDataRange()
     assert (map.dataRange().lower, map.dataRange().upper) == (1.0, 4.0)

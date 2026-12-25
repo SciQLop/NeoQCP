@@ -18,6 +18,7 @@ docs/migrating.md.
         otherwise. Pictures of the former QCPColorMap2 whose axes go beyond the data change.
   - Cells are drawn, averaged, clicked and located in the space of the axis, on log and symlog axes too.
         Columns that are evenly spaced on a log axis are not cut as gaps, for graphs as well.
+  - Cells that are not evenly spaced meet halfway on a linear axis too: they left blank stripes.
   - One row or one column of cells is drawn over its range.
   - Removed: QCPColorMap2, setData(std::unique_ptr<QCPColorMapData>), the mutable rawData(),
         updateLegendIcon(). qcp::algo2d::resample() takes a ResampleOptions.

@@ -71,6 +71,8 @@ private slots:
     void colormapKeyAxisFollowsTheScale();
     void resampleLogAxisEndsAreFullWidth();
     void resampleSymlogColumnBesideZeroIsFullWidth();
+    void unevenCellsMeetHalfway_data();
+    void unevenCellsMeetHalfway();
     void resampleLogKeyAxisFallsBackOnANonPositiveRange();
     void resampleSkipsANonPositiveColumnOnALogKeyAxis();
     void resampleLogValueAxisFallsBackOnANonPositiveRange();
