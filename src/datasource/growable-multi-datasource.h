@@ -1,10 +1,12 @@
 #pragma once
 #include "multi-datasource.h"
 #include "algorithms.h"
+#include "inner-pool.h"
 #include "row-buffer.h"
 #include "../misuse.h"
 #include <QVector>
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
@@ -40,18 +42,31 @@ public:
     class RoomCopy
     {
     public:
-        //! Copies the rows; on any thread.
-        void make() { mBuffer = mRows->copyRows(0, mRows->size(), mCapacity); }
+        //! Copies the rows; on any thread. When it throws, or when viewed keys are not finite or not
+        //! sorted, there is no copy: takeSource() gives none, and adopt() refuses it.
+        void make();
+
+        //! A source of its own that starts with the copied rows. Null without a copy, or when it was
+        //! taken already: rows that two can see are copied again by the first removal.
+        [[nodiscard]] std::shared_ptr<QCPGrowableMultiDataSource> takeSource();
 
     private:
         friend class QCPGrowableMultiDataSource;
-        RoomCopy(std::shared_ptr<const QCPGrowableMultiDataSource> rows, qsizetype capacity)
-                : mRows(std::move(rows)), mCapacity(capacity)
+        RoomCopy(std::shared_ptr<const QCPMultiDataSource> rows, qsizetype capacity, bool areViewed)
+                : mRows(std::move(rows))
+                , mGrowable(dynamic_cast<const QCPGrowableMultiDataSource*>(mRows.get()))
+                , mCapacity(capacity)
+                , mAreViewed(areViewed)
         {
         }
 
-        std::shared_ptr<const QCPGrowableMultiDataSource> mRows;
+        void copyColumns(qcp::RowBuffer& buffer) const;
+        void copyColumn(qcp::RowBuffer& buffer, int bufferColumn) const;
+
+        std::shared_ptr<const QCPMultiDataSource> mRows;
+        const QCPGrowableMultiDataSource* mGrowable; // mRows, or null for another kind of source
         qsizetype mCapacity;
+        bool mAreViewed; // rows that were never checked, or that their owner may have changed since
         std::shared_ptr<qcp::RowBuffer> mBuffer;
     };
 
@@ -293,34 +308,41 @@ public:
     [[nodiscard]] RoomCopy roomCopy(qsizetype waiting = 0) const
     {
         const qsizetype rows = mCount + waiting;
-        return RoomCopy(snapshot(), rows + rows / 4 + room());
+        return RoomCopy(snapshot(), rows + rows / 4 + room(), false);
+    }
+
+    //! The copy that makes a source of its own of \a rows, which no edit may change meanwhile, with room for
+    //! \a waiting rows and more.
+    [[nodiscard]] static RoomCopy roomCopyOf(std::shared_ptr<const QCPMultiDataSource> rows,
+                                             qsizetype waiting)
+    {
+        const qsizetype capacity = capacityFor(rows->size() + waiting, rows->columnCount());
+        return RoomCopy(std::move(rows), capacity, true);
     }
 
     //! Whether \a copy is of the buffer the rows are in now.
-    [[nodiscard]] bool isCopiedBy(const RoomCopy& copy) const { return copy.mRows->mBuffer == mBuffer; }
+    [[nodiscard]] bool isCopiedBy(const RoomCopy& copy) const
+    {
+        return copy.mGrowable && copy.mGrowable->mBuffer == mBuffer;
+    }
 
     //! Moves to the buffer of \a copy, with the rows added since behind the copied ones. False, and
     //! nothing changes, when the rows are not in the buffer that was copied any more, or when the
     //! copy was not made.
-    [[nodiscard]] bool adopt(const RoomCopy& copy)
+    [[nodiscard]] bool adopt(RoomCopy& copy)
     {
-        const auto& copied = *copy.mRows;
         if (!copy.mBuffer || !isCopiedBy(copy))
             return false;
+        const auto& copied = *copy.mGrowable;
         const qsizetype copiedEnd = copied.mFirst + copied.mCount;
         const qsizetype addedSince = mFirst + mCount - copiedEnd;
         for (int c = 0; c < mBuffer->columnCount(); ++c)
             copy.mBuffer->append(c, { mBuffer->column(c) + copiedEnd,
                                       static_cast<std::size_t>(addedSince) });
-        mBuffer = copy.mBuffer;
+        mBuffer = std::move(copy.mBuffer);
         mFirst -= copied.mFirst;
         return true;
     }
-
-private:
-    friend class TestMultiGraph;
-
-    enum class OnEqualKeys { OldFirst, NewFirst };
 
     //! Whether so few values are moved by the edit that finds no room, not ahead by a worker.
     [[nodiscard]] static bool movesOnTheSpot(qsizetype rows, int columns)
@@ -328,6 +350,11 @@ private:
         constexpr qsizetype mostValues = 250'000; // about 10 ms
         return rows < mostValues / std::max(columns, 1);
     }
+
+private:
+    friend class TestMultiGraph;
+
+    enum class OnEqualKeys { OldFirst, NewFirst };
 
     //! A few rows get twice their number, so that a growing source moves them rarely.
     [[nodiscard]] static qsizetype capacityFor(qsizetype rows, int columns)
@@ -579,6 +606,15 @@ private:
                                    { return column.size() == keys.size(); });
     }
 
+    //! A NaN is on no side of another key: it is found wherever it is.
+    [[nodiscard]] static bool areFiniteAndSorted(std::span<const double> keys)
+    {
+        if (keys.empty())
+            return true;
+        return std::isfinite(keys.front()) && std::isfinite(keys.back())
+            && std::ranges::adjacent_find(keys, [](double a, double b) { return !(a <= b); }) == keys.end();
+    }
+
     static void rejectShape(const char* what) { qcp::reportMisuse(Q_FUNC_INFO, what); }
 
     void edited(const RowsEdit& edit)
@@ -599,3 +635,71 @@ private:
     RowsEdit mLastEdit;
     mutable qcp::algo::GapCache mGapCache;
 };
+
+inline void QCPGrowableMultiDataSource::RoomCopy::make()
+{
+    auto buffer = std::make_shared<qcp::RowBuffer>(mRows->columnCount() + 1, mCapacity);
+    copyColumns(*buffer);
+    const std::span<const double> keys(buffer->column(0), static_cast<std::size_t>(mRows->size()));
+    if (!mAreViewed || areFiniteAndSorted(keys))
+        mBuffer = std::move(buffer);
+}
+
+inline std::shared_ptr<QCPGrowableMultiDataSource> QCPGrowableMultiDataSource::RoomCopy::takeSource()
+{
+    if (!mBuffer)
+        return {};
+    auto own = std::make_shared<QCPGrowableMultiDataSource>();
+    own->mBuffer = std::move(mBuffer);
+    own->mCount = mRows->size();
+    own->mFirstRowNumber = mGrowable ? mGrowable->firstRowNumber() : 0;
+    own->setGapThreshold(mRows->gapThreshold());
+    return own;
+}
+
+//! One thread per column, each writes its own. A few rows do not wait for threads that others keep busy.
+inline void QCPGrowableMultiDataSource::RoomCopy::copyColumns(qcp::RowBuffer& buffer) const
+{
+    if (qcp::algo::innerThreadCount() == 1 || movesOnTheSpot(mRows->size(), mRows->columnCount()))
+    {
+        for (int c = 0; c < buffer.columnCount(); ++c)
+            copyColumn(buffer, c);
+        return;
+    }
+    qcp::algo::QCPPoolJoin join;
+    for (int c = 1; c < buffer.columnCount(); ++c)
+        join.start([this, &buffer, c] { copyColumn(buffer, c); });
+    copyColumn(buffer, 0);
+    join.wait();
+}
+
+//! Column 0 of the buffer holds the keys.
+inline void QCPGrowableMultiDataSource::RoomCopy::copyColumn(qcp::RowBuffer& buffer, int bufferColumn) const
+{
+    const QCPMultiDataSource& rows = *mRows;
+    const qsizetype count = rows.size();
+    const QCPRawColumn raw = bufferColumn == 0 ? QCPRawColumn::of(rows.rawKeyData())
+                                               : rows.rawColumn(bufferColumn - 1);
+    if (raw && raw.type == QCPRawColumn::Type::Double && raw.stride == 1)
+    {
+        buffer.append(bufferColumn, { static_cast<const double*>(raw.data), static_cast<std::size_t>(count) });
+        return;
+    }
+    const auto appendAll = [&](const auto& numberAt)
+    {
+        std::array<double, 4096> block;
+        for (qsizetype begin = 0; begin < count; begin += static_cast<qsizetype>(block.size()))
+        {
+            const qsizetype size = std::min(count - begin, static_cast<qsizetype>(block.size()));
+            for (qsizetype i = 0; i < size; ++i)
+                block[static_cast<std::size_t>(i)] = numberAt(begin + i);
+            buffer.append(bufferColumn, std::span(block).first(static_cast<std::size_t>(size)));
+        }
+    };
+    if (visitRawColumn(raw, [&](auto values) { appendAll([&](qsizetype i) { return values[i]; }); }))
+        return;
+    if (bufferColumn == 0)
+        appendAll([&](qsizetype i) { return rows.keyAt(i); });
+    else
+        appendAll([&](qsizetype i) { return rows.valueAt(bufferColumn - 1, i); });
+}

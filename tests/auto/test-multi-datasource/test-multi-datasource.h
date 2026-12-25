@@ -87,6 +87,13 @@ private slots:
     void aRoomCopyOfOtherRowsIsRefused_data();
     void aRoomCopyOfOtherRowsIsRefused();
     void aRoomCopyOfAnotherSourceIsRefused();
+    void aRoomCopyOfAnySourceHasItsRows_data();
+    void aRoomCopyOfAnySourceHasItsRows();
+    void aRoomCopyKeepsTheRowNumbersAndTheGapThreshold();
+    void aRoomCopyOfUnsortedKeysFails_data();
+    void aRoomCopyOfUnsortedKeysFails();
+    void aRoomCopyFailsWithItsColumn_data();
+    void aRoomCopyFailsWithItsColumn();
     void growableBlockAppendsDoNotMoveTheRowsEachTime();
 
     // L2 of bursty data

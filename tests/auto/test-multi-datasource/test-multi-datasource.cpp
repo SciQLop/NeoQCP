@@ -8,7 +8,9 @@
 #include "plottables/plottable-waterfall.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <functional>
+#include <memory>
 #include <iterator>
 #include <numeric>
 #include <random>
@@ -16,6 +18,7 @@
 #include <limits>
 #include <ranges>
 #include <span>
+#include <stdexcept>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -1280,6 +1283,9 @@ void TestMultiDataSource::aRoomCopyTakesTheRowsAddedMeanwhile()
     QVERIFY(append());
     QVERIFY(holds(source, expected));
     QVERIFY(!source.adopt(copy)); // already used
+    oldRows = source.rawKeyData();
+    QVERIFY(source.removeAfter(expected.keys.back() - 0.5));
+    QCOMPARE(source.rawKeyData(), oldRows); // the copy does not see the rows any more
 }
 
 void TestMultiDataSource::aRoomCopyOfOtherRowsIsRefused_data()
@@ -1311,6 +1317,182 @@ void TestMultiDataSource::aRoomCopyOfAnotherSourceIsRefused()
     auto copy = source.roomCopy();
     copy.make();
     QVERIFY(!other.adopt(copy));
+}
+
+namespace {
+using AnySource = std::shared_ptr<const QCPMultiDataSource>;
+
+//! Keys 0, 0, 1, 1, 2... of type \a K, and two columns of type \a V, a view of each as they are.
+template <typename K, typename V>
+AnySource columnsOf(qsizetype rows)
+{
+    std::vector<K> keys(static_cast<std::size_t>(rows));
+    std::vector<std::vector<V>> columns(2, std::vector<V>(keys.size()));
+    for (std::size_t i = 0; i < keys.size(); ++i)
+    {
+        keys[i] = static_cast<K>(i / 2);
+        columns[0][i] = static_cast<V>(i % 100);
+        columns[1][i] = static_cast<V>(3 * i);
+    }
+    return std::make_shared<QCPSoAMultiDataSource<std::vector<K>, std::vector<V>>>(std::move(keys), std::move(columns));
+}
+
+template <typename V>
+AnySource rowMajorOf(qsizetype rows)
+{
+    constexpr qsizetype stride = 3;
+    struct Grid
+    {
+        std::vector<double> keys;
+        std::vector<V> values;
+    };
+    const auto grid = std::make_shared<Grid>();
+    for (qsizetype i = 0; i < rows; ++i)
+        grid->keys.push_back(static_cast<double>(i));
+    for (qsizetype i = 0; i < rows * stride; ++i)
+        grid->values.push_back(static_cast<V>(i % 1000));
+    return std::make_shared<QCPRowMajorMultiDataSource<double, V>>(std::span<const double>(grid->keys),
+                                                                   grid->values.data(), rows, 2, stride, grid);
+}
+
+//! Gives its rows through the virtual functions only. Its second column can throw.
+class SlowSource final : public QCPMultiDataSource
+{
+public:
+    explicit SlowSource(AnySource rows, bool throws = false) : mRows(std::move(rows)), mThrows(throws) { }
+    int columnCount() const override { return mRows->columnCount(); }
+    qsizetype size() const override { return mRows->size(); }
+    double keyAt(qsizetype i) const override { return mRows->keyAt(i); }
+    double valueAt(int column, qsizetype i) const override
+    {
+        if (mThrows && column == 1)
+            throw std::runtime_error("no such value");
+        return mRows->valueAt(column, i);
+    }
+    QCPRange keyRange(bool& found, QCP::SignDomain sd) const override { return mRows->keyRange(found, sd); }
+    QCPRange valueRange(int column, bool& found, QCP::SignDomain sd, const QCPRange& keys) const override
+    { return mRows->valueRange(column, found, sd, keys); }
+    qsizetype findBegin(double key, bool expanded) const override { return mRows->findBegin(key, expanded); }
+    qsizetype findEnd(double key, bool expanded) const override { return mRows->findEnd(key, expanded); }
+
+private:
+    AnySource mRows;
+    bool mThrows;
+};
+
+//! The first row that differs, -1 without one.
+qsizetype firstDifference(const QCPMultiDataSource& a, const QCPMultiDataSource& b)
+{
+    for (qsizetype i = 0; i < a.size(); ++i)
+    {
+        if (a.keyAt(i) != b.keyAt(i))
+            return i;
+        for (int c = 0; c < a.columnCount(); ++c)
+            if (a.valueAt(c, i) != b.valueAt(c, i))
+                return i;
+    }
+    return -1;
+}
+} // namespace
+
+Q_DECLARE_METATYPE(AnySource)
+
+void TestMultiDataSource::aRoomCopyOfAnySourceHasItsRows_data()
+{
+    QTest::addColumn<AnySource>("rows");
+    QTest::addColumn<qsizetype>("waiting");
+    for (const qsizetype rows : { 0, 1, 2, 4095, 4096, 4097, 200'000 })
+    {
+        const auto row = [&](const char* kind, AnySource source)
+        {
+            for (const qsizetype waiting : { qsizetype(0), 2 * rows + 1 })
+                QTest::addRow("%s, %lld rows, %lld wait", kind, qlonglong(rows), qlonglong(waiting)) << source << waiting;
+        };
+        row("double", columnsOf<double, double>(rows));
+        row("float", columnsOf<float, float>(rows));
+        row("int64", columnsOf<std::int64_t, std::int64_t>(rows));
+        row("double keys, int64 values", columnsOf<double, std::int64_t>(rows));
+        row("strided double", rowMajorOf<double>(rows));
+        row("strided float", rowMajorOf<float>(rows));
+        row("strided int16", rowMajorOf<std::int16_t>(rows));
+        row("no raw columns", std::make_shared<SlowSource>(columnsOf<double, double>(rows)));
+    }
+    QTest::newRow("no columns") << AnySource(std::make_shared<Growable>()) << qsizetype(10);
+}
+
+void TestMultiDataSource::aRoomCopyOfAnySourceHasItsRows()
+{
+    QFETCH(AnySource, rows);
+    QFETCH(qsizetype, waiting);
+    auto copy = Growable::roomCopyOf(rows, waiting);
+    QVERIFY(!copy.takeSource()); // not made yet
+    copy.make();
+    const auto own = copy.takeSource();
+    QVERIFY(own);
+    QCOMPARE(own->size(), rows->size());
+    QCOMPARE(own->columnCount(), rows->columnCount());
+    QCOMPARE(firstDifference(*own, *rows), -1);
+    QVERIFY(own->room() >= waiting);
+    QCOMPARE(own->firstRowNumber(), 0);
+}
+
+void TestMultiDataSource::aRoomCopyKeepsTheRowNumbersAndTheGapThreshold()
+{
+    Growable source = sourceWith(plainRows(100));
+    source.setGapThreshold(7);
+    QVERIFY(source.removeBefore(50));
+    auto copy = Growable::roomCopyOf(source.snapshot(), 0);
+    copy.make();
+    const auto own = copy.takeSource();
+    QVERIFY(own);
+    PlainRows expected = plainRows(100);
+    expected.erase(0, 5);
+    QVERIFY(holds(*own, expected));
+    QCOMPARE(own->firstRowNumber(), 5);
+    QCOMPARE(own->gapThreshold(), 7.0);
+}
+
+void TestMultiDataSource::aRoomCopyOfUnsortedKeysFails_data()
+{
+    QTest::addColumn<std::vector<double>>("keys");
+    constexpr double nan = std::numeric_limits<double>::quiet_NaN();
+    constexpr double inf = std::numeric_limits<double>::infinity();
+    using Keys = std::vector<double>;
+    QTest::newRow("two rows swapped") << Keys { 0, 2, 1, 3 };
+    QTest::newRow("the last one") << Keys { 0, 1, 2, 1 };
+    QTest::newRow("NaN in front") << Keys { nan, 1, 2 };
+    QTest::newRow("NaN in the middle") << Keys { 0, nan, 2 };
+    QTest::newRow("NaN at the end") << Keys { 0, 1, nan };
+    QTest::newRow("only NaN") << Keys { nan };
+    QTest::newRow("infinite at the end") << Keys { 0, 1, inf };
+    QTest::newRow("infinite in front") << Keys { -inf, 1, 2 };
+}
+
+// setData() sorts such keys, or refuses them: the copy leaves it to that.
+void TestMultiDataSource::aRoomCopyOfUnsortedKeysFails()
+{
+    QFETCH(std::vector<double>, keys);
+    const std::vector<double> values(keys.size(), 1.0);
+    auto copy = Growable::roomCopyOf(
+        std::make_shared<QCPSoAMultiDataSource<std::vector<double>, std::vector<double>>>(
+            std::move(keys), std::vector<std::vector<double>> { values }), 0);
+    copy.make();
+    QVERIFY(!copy.takeSource());
+}
+
+void TestMultiDataSource::aRoomCopyFailsWithItsColumn_data()
+{
+    QTest::addColumn<int>("rows");
+    QTest::newRow("on the calling thread") << 10;
+    QTest::newRow("on several threads") << 200'000;
+}
+
+void TestMultiDataSource::aRoomCopyFailsWithItsColumn()
+{
+    QFETCH(int, rows);
+    auto copy = Growable::roomCopyOf(std::make_shared<SlowSource>(columnsOf<double, double>(rows), true), 0);
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, copy.make());
+    QVERIFY(!copy.takeSource());
 }
 
 void TestMultiDataSource::growableBlockAppendsDoNotMoveTheRowsEachTime()
