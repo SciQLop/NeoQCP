@@ -59,7 +59,7 @@ say otherwise.
 | a39 | 4c | Contour labels are a raster tile in PDF/SVG | limit → [limits.md#export](../../limits.md#export) | export.md |
 | a40 | 4c | Images in a recording never culled by the view | limit → [limits.md#performance](../../limits.md#performance) | performance.md |
 | a41 | 4c | A 2.x program shows a colour bar it never asked for | limit → [limits.md#migrating-from-qcustomplot](../../limits.md#migrating-from-qcustomplot) | migrating.md |
-| a42 | 4c | Colour-map legend icon stretches to the icon rect | limit → [limits.md#colormaps](../../limits.md#colormaps) | colormaps.md |
+| a42 | 4c | Colour-map legend icon stretches to the icon rect | gone: the icon is the gradient | colormaps.md |
 | a43 | 4c | Export reference compare skips outer row/column | dev note | - |
 | a44 | 4c | Zero-height histogram bin draws no base hairline | limit → [limits.md#other-plottables](../../limits.md#other-plottables) | plottables.md |
 | a45 | 4c | Step histogram legend icon is a box, not a line | limit → [limits.md#other-plottables](../../limits.md#other-plottables) | plottables.md |
