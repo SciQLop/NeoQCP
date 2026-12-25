@@ -321,7 +321,7 @@ private:
 //! a key counts as standing where the one before it ends, so that the search finds sorted keys.
 inline IndexRange slotsInView(const RowSummary& summary, const QCPRange& keyRange)
 {
-    const auto lastOf = [](const std::vector<double>& keys, qsizetype slot) {
+    const auto lastOf = [](const SlotArray<double>& keys, qsizetype slot) {
         while (slot >= 0 && std::isnan(keys[static_cast<std::size_t>(slot)]))
             --slot;
         return slot < 0 ? -std::numeric_limits<double>::infinity()
@@ -370,7 +370,7 @@ inline void addSlots(ViewBins& bins, int bin, const RowSummary& summary, IndexRa
     for (int c = 0; c < bins.columnCount(); ++c)
     {
         const RowSummary::Column& column = summary.columns[static_cast<std::size_t>(c)];
-        const auto rowOf = [&](const std::vector<qint64>& rowNumbers, std::size_t slot) {
+        const auto rowOf = [&](const SlotArray<qint64>& rowNumbers, std::size_t slot) {
             return summary.hasRowNumbers ? rowNumbers[slot] - summary.firstRow : -1;
         };
         Extremes extremes = bins.extremes(c, bin);

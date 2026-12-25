@@ -2,6 +2,7 @@
 #include "algorithms.h"
 #include "growable-multi-datasource.h"
 #include "multi-datasource.h"
+#include "slot-array.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -62,8 +63,8 @@ struct RowSummary
     //! One entry per slot; NaN and -1 where the slot has no value.
     struct Column
     {
-        std::vector<double> minima, maxima;
-        std::vector<qint64> minRows, maxRows; //!< row numbers; empty unless hasRowNumbers
+        SlotArray<double> minima, maxima;
+        SlotArray<qint64> minRows, maxRows; //!< row numbers; empty unless hasRowNumbers
 
         [[nodiscard]] Extremes at(std::size_t slot) const
         {
@@ -91,8 +92,8 @@ struct RowSummary
 
     //! The first and the last finite key of each slot, NaN when it has none. Rows without a finite
     //! key count for nothing else either.
-    std::vector<double> firstKeys, lastKeys;
-    std::vector<float> gapRatios; //!< the largest stepRatio of the rows of each slot
+    SlotArray<double> firstKeys, lastKeys;
+    SlotArray<float> gapRatios; //!< the largest stepRatio of the rows of each slot
     std::vector<Column> columns;
 
     [[nodiscard]] qsizetype slotCount() const { return static_cast<qsizetype>(firstKeys.size()); }
@@ -142,7 +143,7 @@ struct RowSummary
     void eraseFrontSlots(qsizetype count)
     {
         forEachSlotArray([count](auto& entries)
-                         { entries.erase(entries.begin(), entries.begin() + count); });
+                         { entries.eraseFront(static_cast<std::size_t>(count)); });
     }
 
     void moveSlot(std::size_t from, std::size_t to)
@@ -362,8 +363,9 @@ inline RowSummary unfilledSummary(const QCPMultiDataSource& source, const QCPSca
     const qsizetype slotCount
         = slotCountFor(summary.firstRow, summary.rowCount, summary.slotSize);
     // Appends add slots on the GUI thread. The room for them is allocated here, where a job builds
-    // the summary, and costs next to nothing until it is written.
-    summary.reserveSlots(std::min(2 * slotCount, kMostSlots));
+    // the summary, and costs next to nothing until it is written. With the most slots, a quarter of
+    // the room is still free: a window then moves its slots to the front instead of allocating.
+    summary.reserveSlots(std::min(2 * slotCount, kMostSlots + kMostSlots / 4));
     summary.resizeSlots(slotCount);
     return summary;
 }

@@ -265,7 +265,7 @@ void checkRowNumbers(const qcp::algo::RowSummary& summary, const QCPMultiDataSou
     for (int c = 0; c < src.columnCount(); ++c)
     {
         const auto& column = summary.columns[std::size_t(c)];
-        const auto check = [&](const std::vector<double>& values, const std::vector<qsizetype>& rows)
+        const auto check = [&](const auto& values, const auto& rows)
         {
             QCOMPARE(rows.size(), values.size());
             for (std::size_t slot = 0; slot < values.size(); ++slot)

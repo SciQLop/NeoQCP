@@ -4,6 +4,7 @@
 #include "datasource/resampled-multi-datasource.h"
 #include "datasource/row-major-multi-datasource.h"
 #include "datasource/row-summary.h"
+#include "datasource/slot-array.h"
 #include "datasource/soa-multi-datasource.h"
 #include "plottables/plottable-l1-cache.h"
 #include <algorithm>
@@ -20,6 +21,7 @@
 #include <vector>
 
 using namespace plain_summary;
+using qcp::algo::SlotArray;
 
 namespace
 {
@@ -214,14 +216,23 @@ std::shared_ptr<RowSummary> summaryOfAJob(const QCPMultiDataSource& source, bool
     return qcp::takeSummary(cache);
 }
 
-std::vector<const void*> arraysOf(const RowSummary& summary)
+// Where the entry of \a slot is in every array of \a summary; null for an array without entries.
+std::vector<const void*> addressesOf(const RowSummary& summary, qsizetype slot = 0)
 {
-    std::vector<const void*> arrays { summary.firstKeys.data(), summary.lastKeys.data(),
-                                      summary.gapRatios.data() };
+    std::vector<const void*> addresses;
+    const auto add = [&](const auto& entries)
+    { addresses.push_back(entries.empty() ? nullptr : entries.data() + slot); };
+    add(summary.firstKeys);
+    add(summary.lastKeys);
+    add(summary.gapRatios);
     for (const RowSummary::Column& column : summary.columns)
-        arrays.insert(arrays.end(), { column.minima.data(), column.maxima.data(),
-                                      column.minRows.data(), column.maxRows.data() });
-    return arrays;
+    {
+        add(column.minima);
+        add(column.maxima);
+        add(column.minRows);
+        add(column.maxRows);
+    }
+    return addresses;
 }
 
 struct Edit
@@ -1219,6 +1230,126 @@ void TestRowSummary::rowNumbersStayWhenRowsLeave()
                                std::span(rowsOfMaxima).subspan(13)));
 }
 
+void TestRowSummary::aFrontRemovalMovesNoSlot()
+{
+    const Rows data = evenRows(800'000, 16);
+    QCPGrowableMultiDataSource source(Doubles(data.keys), std::vector<Doubles>(data.columns), true);
+    RowSummary summary = summaryOf(source, QCPScale(), true);
+    QCOMPARE(summary.slotCount(), 100'000);
+    const std::vector<const void*> before = addressesOf(summary, 5'000);
+
+    QVERIFY(source.removeBefore(data.keys[8'000]));
+    qcp::algo::updateSummary(summary, source, source.lastEdit().removedFront,
+                             source.lastEdit().added);
+    QCOMPARE(summary.slotCount(), 99'000);
+    QVERIFY(addressesOf(summary, 4'000) == before);
+}
+
+void TestRowSummary::aWindowAllocatesNothing()
+{
+    constexpr qsizetype rows = 8 * qcp::algo::kMostSlots;
+    constexpr qsizetype batch = 8 * 6'000;
+    constexpr int batches = 10; // 60 000 slots: more than are ever free in a new summary
+    const Rows pool = evenRows(rows + batches * batch, 1);
+    Window shown { pool, 0, rows };
+    const Rows first = shown.rows();
+    const SoA source(first.keys, first.columns);
+    RowSummary summary = qcp::algo::unfilledSummary(source, QCPScale(), true);
+    qcp::algo::summarizeSlots(summary, source, { 0, summary.slotCount() });
+    QCOMPARE(summary.slotCount(), qcp::algo::kMostSlots);
+    const std::vector<const void*> blocks = addressesOf(summary);
+    const std::vector<const void*> ends = addressesOf(summary, qcp::algo::kMostSlots * 5 / 4);
+    for (int i = 0; i < batches; ++i)
+    {
+        VERIFY_NOTHING_DIFFERS(edit(shown, summary, batch, batch));
+        const std::vector<const void*> starts = addressesOf(summary);
+        const std::vector<const void*> lasts = addressesOf(summary, summary.slotCount());
+        for (std::size_t a = 0; a < starts.size(); ++a)
+            QVERIFY2(starts[a] >= blocks[a] && lasts[a] <= ends[a],
+                     qPrintable(QString("array %1 left its block at batch %2").arg(a).arg(i)));
+    }
+}
+
+void TestRowSummary::anAddedEntryIsZero_data()
+{
+    QTest::addColumn<int>("reserved");
+    QTest::addColumn<int>("erased");
+    QTest::addColumn<int>("resized");
+    QTest::addColumn<int>("startAfter"); // in the old block; -1 for another block
+    QTest::newRow("moved to the front") << 16 << 4 << 16 << 0;
+    QTest::newRow("larger block, too few free in front") << 16 << 2 << 16 << -1;
+    QTest::newRow("larger block, more than the old one holds") << 16 << 4 << 32 << -1;
+    QTest::newRow("in place") << 32 << 4 << 16 << 4;
+}
+
+void TestRowSummary::anAddedEntryIsZero()
+{
+    QFETCH(int, reserved);
+    QFETCH(int, erased);
+    QFETCH(int, resized);
+    QFETCH(int, startAfter);
+    SlotArray<int> entries;
+    entries.reserve(std::size_t(reserved));
+    entries.resize(16);
+    std::iota(entries.begin(), entries.end(), 1);
+    const int* const block = entries.data();
+
+    entries.eraseFront(std::size_t(erased));
+    entries.resize(std::size_t(resized));
+    std::vector<int> want(std::size_t(resized), 0);
+    std::iota(want.begin(), want.begin() + (16 - erased), erased + 1);
+    QVERIFY(std::ranges::equal(entries, want));
+    QCOMPARE(entries.data() == block + std::max(startAfter, 0), startAfter >= 0);
+}
+
+void TestRowSummary::aSlotArrayBehavesLikeAVector()
+{
+    std::mt19937 random(11);
+    const auto upTo = [&](std::size_t most)
+    { return std::uniform_int_distribution<std::size_t>(0, most)(random); };
+    SlotArray<int> entries;
+    std::vector<int> want;
+    for (int step = 1; step <= 10'000; ++step)
+    {
+        switch (upTo(3))
+        {
+        case 0:
+        {
+            const std::size_t erased = upTo(want.size());
+            entries.eraseFront(erased);
+            want.erase(want.begin(), want.begin() + std::ptrdiff_t(erased));
+            break;
+        }
+        case 1:
+        {
+            const std::size_t size = upTo(200);
+            entries.resize(size);
+            want.resize(size);
+            break;
+        }
+        case 2:
+            entries.reserve(upTo(300));
+            break;
+        default:
+            if (!want.empty())
+            {
+                const std::size_t at = upTo(want.size() - 1);
+                entries[at] = want[at] = step;
+            }
+        }
+        QVERIFY2(std::ranges::equal(entries, want), qPrintable(QString("step %1").arg(step)));
+        QCOMPARE(entries.size(), want.size());
+    }
+
+    const SlotArray<int> copy = entries;
+    QVERIFY(copy == entries);
+    entries.resize(10);
+    entries.eraseFront(5);
+    const SlotArray<int> moved = std::move(entries);
+    QCOMPARE(moved.size(), 5u);
+    QCOMPARE(entries.size(), 0u);
+}
+
 void TestRowSummary::anUpdateMovesNoArray_data()
 {
     QTest::addColumn<qsizetype>("rows");
@@ -1249,12 +1380,15 @@ void TestRowSummary::anUpdateMovesNoArray()
     const Rows first = shown.rows();
     const auto summary = summaryOfAJob(SoA(first.keys, first.columns), withRowNumbers);
     QVERIFY(summary);
-    const std::vector<const void*> arrays = arraysOf(*summary);
     for (const Edit& step : edits)
     {
+        // An array starts later by the slots that leave it, and moves nowhere else.
+        const qsizetype leaving = (shown.begin + step.removedFront) / summary->slotSize
+            - shown.begin / summary->slotSize;
+        const std::vector<const void*> kept = addressesOf(*summary, leaving);
         VERIFY_NOTHING_DIFFERS(edit(shown, *summary, step.removedFront, step.added));
         QCOMPARE(summary->slotCount(), step.slotsAfter);
-        QVERIFY2(arraysOf(*summary) == arrays,
+        QVERIFY2(addressesOf(*summary) == kept,
                  qPrintable(QString("moved by -%1 +%2").arg(step.removedFront).arg(step.added)));
     }
 }

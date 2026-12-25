@@ -134,6 +134,8 @@ private slots:
     void QCPGraph_View1M();
     void QCPGraph_UpdateSummary10M();
     void QCPGraph_UpdateSummary16Columns();
+    void QCPGraph_RemoveFront16Columns1M();
+    void QCPGraph_RemoveFront16Columns10M();
     void QCPTransform_Map1M();
     void QCPDrawContext_ReplayData1M();
     void QCPDrawContext_ReplayMarkers100k();
@@ -1349,6 +1351,42 @@ void Benchmark::QCPGraph_RemoveDataAfter()
 void Benchmark::QCPGraph_RemoveDataBefore()
 {
     timeRemoval(mPlot, [](QCPGraph* graph) { graph->removeDataBefore(1.0); }); // first 50% of total data
+}
+
+// The removal of 1000 rows from the front of a big graph of 16 columns whose summary is ready: the
+// median of 200 removals.
+static void removeFrontOfABigGraph(QCustomPlot* plot, int rows)
+{
+    auto* graph = plot->add<QCPGraph>().get();
+    std::vector<double> keys(rows), values(rows);
+    for (int i = 0; i < rows; ++i)
+    {
+        keys[i] = i;
+        values[i] = std::sin(i * 1e-5);
+    }
+    graph->setData(std::move(keys), std::vector<std::vector<double>>(16, values), true);
+    QTRY_VERIFY_WITH_TIMEOUT(!graph->busy(), 60'000);
+    std::vector<qint64> times(200);
+    QElapsedTimer timer;
+    for (std::size_t i = 0; i < times.size(); ++i)
+    {
+        timer.start();
+        graph->removeDataBefore(1'000.0 * double(i + 1));
+        times[i] = timer.nsecsElapsed();
+    }
+    QCOMPARE(graph->dataCount(), rows - 200'000);
+    std::ranges::sort(times);
+    QTest::setBenchmarkResult(times[times.size() / 2] / 1e6, QTest::WalltimeMilliseconds);
+}
+
+void Benchmark::QCPGraph_RemoveFront16Columns1M()
+{
+    removeFrontOfABigGraph(mPlot, 1'000'000);
+}
+
+void Benchmark::QCPGraph_RemoveFront16Columns10M()
+{
+    removeFrontOfABigGraph(mPlot, 10'000'000);
 }
 
 void Benchmark::QCPGraph_AddDataAtEndSorted()
