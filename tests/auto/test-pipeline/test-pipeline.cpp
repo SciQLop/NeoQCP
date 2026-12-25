@@ -6258,23 +6258,36 @@ void TestPipeline::aBandIsDrawnForThePresentRange()
         shown.hideBand();
         shown.frame();
     }
-    QTest::qWait(10); // whatever the first frames asked for is drawn
-
-    for (const BandedPlot& shown : plots)
-        changeTheView(*shown.plot, event);
-    QTest::qWait(10); // the frame the range change asks for by itself
-    std::vector<std::unique_ptr<QSignalSpy>> frames;
-    for (const BandedPlot& shown : plots)
-        frames.push_back(std::make_unique<QSignalSpy>(shown.plot.get(), &QCustomPlot::afterReplot));
-    QTest::qWait(200); // past the 150 ms settle
-
-    for (std::size_t i = 0; i < plots.size(); ++i)
+    // The settle is not waited for but made here: on a slow machine its 150 ms end before the frames
+    // of the change are drawn, or in another turn of the event loop for each line.
+    const auto drawWhatWasAskedFor = [](const BandedPlot& shown)
+    { return QTest::qWaitFor([&] { return !shown.plot->isRepaintQueued(); }); };
+    const auto linesThatWait = [](const BandedPlot& shown)
     {
-        BandedPlot& shown = plots[i];
+        std::vector<QCPGraph*> waiting;
+        for (QCPGraph* line : { shown.first, shown.second })
+            if (line->mViewportDebounce.isActive())
+                waiting.push_back(line);
+        return waiting;
+    };
+    for (const BandedPlot& shown : plots)
+    {
+        QVERIFY(drawWhatWasAskedFor(shown));
+        changeTheView(*shown.plot, event);
+        const std::vector<QCPGraph*> waiting = linesThatWait(shown);
+        QCOMPARE(waiting.size(), 2u);
+        for (QCPGraph* line : waiting)
+            line->mViewportDebounce.stop();
+        QVERIFY(drawWhatWasAskedFor(shown)); // the frame the range change asks for by itself
+
+        const QSignalSpy frames(shown.plot.get(), &QCustomPlot::afterReplot);
+        for (QCPGraph* line : waiting)
+            line->redrawMovedLines();
+        QVERIFY(drawWhatWasAskedFor(shown));
         // A line hidden by itself hides its band.
         const bool onTheScreen = lines == "shown" || (shown.bandIs == "shown" && lines != "hidden by themselves");
-        QVERIFY2(frames[i]->count() == (onlyMoves && onTheScreen ? 1 : 0),
-                 qPrintable(QString("band %1: %2 frames at the settle").arg(shown.bandIs).arg(frames[i]->count())));
+        QVERIFY2(frames.count() == (onlyMoves && onTheScreen ? 1 : 0),
+                 qPrintable(QString("band %1: %2 frames at the settle").arg(shown.bandIs).arg(frames.count())));
     }
     for (BandedPlot& shown : plots)
     {
