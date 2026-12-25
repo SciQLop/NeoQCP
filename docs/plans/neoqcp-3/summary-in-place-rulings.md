@@ -87,8 +87,10 @@ The numbers are those of the work's ledger. A ruling that a later one replaced i
   Measured with 16 columns at 10 000 000 rows: 7 ms per removal, 11.5 at worst; 5 and 9 at 1 000 000. In a window fed every 20 ms, with
   frames of 90 ms, the feed then falls behind: rows showed 2 s late and later. At 1 000 000 rows the median was 0.21, 0.32 and 1.7 s. Without the window, 0.18 s. The version
   before was slower still, with pauses of 2.7 s. **The user decided: looked at again in the next step.**
+  Done: see `slow-streams-rulings.md`.
 - R-19: a new summary keeps room for twice its slots, at most 200 000. The job pays, and memory that is not touched is free.
   Cost: real memory in WebAssembly, up to about 4 MB per graph and 3.2 MB per column, 6.4 MB with row numbers.
+  Since then the reserve is at most 250 000: see `slow-streams-rulings.md`.
 - R-20: an export made while a big block waits for its job makes a complete summary of its own. A printed picture without
   the last block would be wrong. Cost: tens to hundreds of milliseconds more for that export.
 - R-21: rows appended after a big block wait for its job too: a summary describes consecutive rows. Cost: they are late by
@@ -105,6 +107,7 @@ The numbers are those of the work's ledger. A ruling that a later one replaced i
 - R-30: in Python, `feed.setData()` with sorted arrays views them, and the first append after it copies them on the GUI
   thread. Left alone: viewed data is a non-goal of the design.
   Measured: 43 to 47 ms at 1 000 000 rows, 454 to 484 ms at 10 000 000. **The user decided: fixed in the next step.**
+  Done: see `slow-streams-rulings.md`.
 - R-31, with R-32: the wrong figures in the docs, every finding of the last review and the missing tests went into one final round.
   Cost: a longer round.
 - R-33: four rare cases on screen stay as they are: the bins that a turn to or from symlog drops, `setDeferredDataSwap(false)`

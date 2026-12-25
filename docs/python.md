@@ -112,7 +112,8 @@ Do not change in place an array you handed to a feed: see [Data from a worker th
 
 A graph built from a numpy array shows your array, so it cannot grow. Its first `addData` or `removeData` copies the
 rows into the graph's own storage, and the edit applies to the copy. Your array is not changed, and later edits do not
-copy again.
+copy again. A call on the graph copies before it returns. Through a feed, a worker makes the copy and the window goes
+on ({doc}`limits` has the figures).
 
 `addData(keys, values)` appends a block: numpy arrays or lists, with one column of values per component.
 `addData(key, value)` appends one row. A block follows the rules of `setData`: booleans raise `TypeError`, and keys and
@@ -131,8 +132,9 @@ What happens to your data differs from C++:
 - `addData` copies its data before it returns.
 - `setData` reads a numpy array in place when it can, as described in [Numpy data](#numpy-data), and copies it
   otherwise.
-- `addData`, `removeDataBefore`, `removeDataAfter` and `removeData` work after such a `setData` too: the graph copies
-  the rows into its own storage first.
+- The feed's `addData`, `removeDataBefore`, `removeDataAfter` and `removeData` work after such a `setData` too. For a
+  call through a feed, a worker copies the rows into the graph's own storage, and the call applies when the copy is
+  there. A direct call on the graph copies them itself (see [Appending](#appending)).
 
 This program is a complete worker:
 

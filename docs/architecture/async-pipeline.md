@@ -118,6 +118,8 @@ The rows a graph owns are in blocks of memory that never move, one per column:
 
 The source of a user, or a view of a caller's array, has no snapshot. The job reads the source itself.
 
+A graph that views numpy arrays takes its rows over when Python first edits them. A worker copies them into blocks of the graph's own, and a feed waits for it. A direct edit copies them at once. The graph then replaces its source and keeps the summary on screen. It asks for a new one, because the caller may have changed values in place.
+
 ## Generation Tracking
 
 Every call to `onDataChanged()` increments an atomic generation counter. `onViewportChanged()` increments it only for a viewport-dependent transform; for a viewport-independent one it just records the viewport for the next job. When a result arrives:

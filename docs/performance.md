@@ -133,13 +133,13 @@ Measured with 1000 rows sent every 20 ms through a feed, for 5 s, with and witho
 |---|---|---|
 | 100 000 | 0.05 s | 0.10 s |
 | 1 000 000 | 0.05 s | 0.09 s |
-| 10 000 000 | 0.05 s | 0.10 s; 0.22 s for the first rows |
+| 10 000 000 | 0.05 s | 0.10 s; 0.17 s for the first rows |
 
 - The first rows after a big `setData()` wait until a worker has made room for them ({doc}`limits`).
-- Over 10 s at 1 000 000 rows, a few rows took up to 0.11 s. Most of that is the time to draw a frame: these runs drew without a GPU. A graph of 2000 rows, in the same window and fed the same way, had a median of 0.04 s.
-- Many columns cost more. The same stream with 16 columns showed its rows after 0.2 s, and the window stopped for up to 0.17 s. A frame with 16 lines took about 0.09 s to draw.
-  With a rolling window and 16 columns, the rows can come faster than the graph takes them. At 1 000 000 rows the median was 0.2 to 1.7 s from run to run, at 10 000 000 rows 2 s and more. Send fewer, bigger batches there.
-- On the GUI thread, `addData()` of 1000 rows takes about 0.2 ms. `removeDataBefore()` takes about 1 ms with one column and 7 ms with 16, at 10 000 000 rows: it moves the whole summary.
+- Over 10 s at 1 000 000 rows, the longest was 0.10 s. Most of that is the time to draw a frame: these runs drew without a GPU. A graph of 2000 rows, in the same window and fed the same way, had a median of 0.04 s.
+- Many columns cost more. The same stream with 16 columns, at 1 000 000 and 10 000 000 rows, had a median of 0.14 to 0.18 s. A rolling window does not make it slower.
+  The longest rows took 0.35 s, and the window stopped for up to 0.21 s. A frame with 16 lines took about 0.09 s to draw.
+- On the GUI thread, `addData()` of 1000 rows takes about 0.15 ms with one column and 0.4 ms or less with 16. `removeDataBefore()` of 1000 rows takes about 0.02 ms or less.
 
 The numbers are from a release build on a 2.7 GHz Xeon E5-2697 v2. `tests/perf/graph-stream.cpp` is the program.
 
