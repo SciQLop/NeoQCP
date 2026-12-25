@@ -2760,6 +2760,8 @@ void TestMultiGraph::fewRowsThatGrowDuringAnOlderJobAreDrawn_data()
     const Edit removal = [](QCPGraph* graph) { graph->removeDataAfter(1000); };
     QTest::newRow("few viewed rows") << false << 1000 << append;
     QTest::newRow("few viewed rows, staged") << true << 1000 << append;
+    const Edit bigAppend = [](QCPGraph* graph) { appendRamp(graph, 150'000); };
+    QTest::newRow("few viewed rows, many added") << false << 1000 << bigAppend;
     QTest::newRow("few rows are left") << false << kBigRows << removal;
     QTest::newRow("few rows are left, staged") << true << kBigRows << removal;
 }
