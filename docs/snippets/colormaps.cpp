@@ -6,9 +6,9 @@
 #include <random>
 #include <vector>
 
-DOC_SNIPPET(colormaps_classic, 600, 360)
+DOC_SNIPPET(colormaps_cells, 600, 360)
 {
-    // [colormaps_classic]
+    // [colormaps_cells]
     auto map = customPlot->add<QCPColorMap>();
     map->data()->setSize(200, 150);                             // 200 x 150 cells
     map->data()->setRange(QCPRange(-4, 4), QCPRange(-3, 3));    // centres of the corner cells
@@ -26,12 +26,12 @@ DOC_SNIPPET(colormaps_classic, 600, 360)
     map->rescaleDataRange();
 
     customPlot->rescaleAxes();
-    // [/colormaps_classic]
+    // [/colormaps_cells]
 }
 
-DOC_SNIPPET(colormaps_colormap2, 600, 360)
+DOC_SNIPPET(colormaps_arrays, 600, 360)
 {
-    // [colormaps_colormap2]
+    // [colormaps_arrays]
     const int channels = 80;
     std::vector<double> time, frequency(channels), power;
     for (int j = 0; j < channels; ++j)
@@ -49,14 +49,14 @@ DOC_SNIPPET(colormaps_colormap2, 600, 360)
     addColumns(0, 80);      // 0 to 39.5 s
     addColumns(120, 200);   // 60 to 99.5 s: nothing was recorded in between
 
-    auto map = customPlot->add<QCPColorMap2>().setData(std::move(time), std::move(frequency), std::move(power));
+    auto map = customPlot->add<QCPColorMap>().setData(std::move(time), std::move(frequency), std::move(power));
     map->setGradient(QCPColorGradient::gpTurbo);
     map->rescaleDataRange(true);
 
     auto ax = customPlot->axisRect();
     ax->xAxis()->setLabel("time [s]");
     ax->yAxis()->setLabel("frequency [Hz]");
-    // [/colormaps_colormap2]
+    // [/colormaps_arrays]
 }
 
 DOC_SNIPPET(colormaps_log, 600, 360)
@@ -84,7 +84,7 @@ DOC_SNIPPET(colormaps_log, 600, 360)
     scaleAxis->setNumberFormat("eb");   // 10^n labels
     scaleAxis->setNumberPrecision(0);
 
-    auto map = customPlot->add<QCPColorMap2>();
+    auto map = customPlot->add<QCPColorMap>();
     map->setGradient(QCPColorGradient::gpInferno);
     map->setData(std::move(time), std::move(energy), std::move(flux));
     map->rescaleDataRange(true);
@@ -128,7 +128,7 @@ DOC_SNIPPET(colormaps_contours, 600, 360)
         for (double cy : y)
             z.push_back(std::exp(-(cx * cx + cy * cy)) - 0.6 * std::exp(-((cx - 1) * (cx - 1) + (cy + 1) * (cy + 1)) * 2));
 
-    auto map = customPlot->add<QCPColorMap2>();
+    auto map = customPlot->add<QCPColorMap>();
     map->setGradient(QCPColorGradient::gpCoolwarm);
     map->setData(std::move(x), std::move(y), std::move(z));
     map->setDataRange(QCPRange(-1, 1));

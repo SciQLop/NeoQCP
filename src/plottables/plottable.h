@@ -504,6 +504,10 @@ protected:
     virtual bool pipelineBusy() const { return false; }
     void updateEffectiveBusy();
 
+    //! Called before each replot, after the beforeReplot slots, and before each export: a plottable
+    //! whose data is edited piece by piece takes all the edits in at once here.
+    virtual void takeEdits() { }
+
     // non-virtual methods:
     bool legendAllowed() const { return mWantsLegend && !mGroup; }
 

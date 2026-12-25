@@ -562,8 +562,8 @@ PyObject *neoqcpOwnedToPython(PyTypeObject *type, T *object, PyObject *owner)
     return wrapper;
 }
 
-// The cell store of a classic colour map, as its Python object: the map owns the data, so the wrapper keeps the
-// map alive and is invalidated when the map dies. The store is never replaced (setData is not bound), so its
+// The cell store of a colour map, as its Python object: the map owns the data, so the wrapper keeps the
+// map alive and is invalidated when the map dies. The store is never replaced, so its
 // address holds for the map's lifetime.
 inline PyObject *colorMapDataToPython(QCPColorMap *map, PyObject *mapWrapper)
 {

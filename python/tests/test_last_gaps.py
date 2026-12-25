@@ -691,7 +691,7 @@ def test_every_plottable_has_system_drawn_data_range_and_select_test():
         "QCPPlottable",
         "QCPColorMapped",
         "QCPColorMap",
-        "QCPColorMap2",
+        "QCPColorMap",
         "QCPHistogram2D",
         "QCPLine",
         "QCPGraph",

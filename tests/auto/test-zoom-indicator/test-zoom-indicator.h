@@ -37,6 +37,6 @@ private:
     QCustomPlot* mPlot = nullptr;
     QCPAxisRect* mAx = nullptr;
     QCPAxisRect* mInset = nullptr;
-    QCPHandle<QCPColorMap2> mInsetMap;
+    QCPHandle<QCPColorMap> mInsetMap;
     QCPHandle<QCPItemZoomIndicator> mIndicator;
 };

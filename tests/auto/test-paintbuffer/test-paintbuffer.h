@@ -36,12 +36,12 @@ private slots:
     void axisDelete_dirtiesPlottableLayer();
     void axisDelete_dirtiesItemLayer();
 
-    void colormap2_panDirtiesLayerBuffer();
-    void colormap2_panDirtiesLayerBufferLogY();
-    void colormap2_stallOffsetOnPan();
-    void colormap2_stallOffsetOnLogYPan();
-    void colormap2_stallOffsetNullOnZoom();
-    void colormap2_drawSkipsNonOverlappingStaleResample();
+    void colormap_panDirtiesLayerBuffer();
+    void colormap_panDirtiesLayerBufferLogY();
+    void colormap_stallOffsetOnPan();
+    void colormap_stallOffsetOnLogYPan();
+    void colormap_stallOffsetNullOnZoom();
+    void colormap_drawSkipsNonOverlappingStaleResample();
     void alignedLinesFillTheSamePixelsAsTheStroker();
 
 private:

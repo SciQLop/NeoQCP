@@ -56,7 +56,7 @@ void TestPipeline::multiGraphTranslationOffsetWhenBusy()
 
 void TestPipeline::histogram2dTranslationOffsetWhenBusy()
 {
-    // Histogram2D uses coordToPixel()-based quad positioning (same as ColorMap2),
+    // Histogram2D uses coordToPixel()-based quad positioning (same as ColorMap),
     // so it naturally repositions on pan without GPU translation.
     // This test verifies panning during busy pipeline doesn't crash.
     auto* hist = mPlot->add<QCPHistogram2D>().get();
@@ -80,12 +80,12 @@ void TestPipeline::histogram2dTranslationOffsetWhenBusy()
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 }
 
-void TestPipeline::colormap2TranslationOffsetWhenBusy()
+void TestPipeline::colormapTranslationOffsetWhenBusy()
 {
-    // ColorMap2 uses coordToPixel()-based quad positioning, so the image
+    // ColorMap uses coordToPixel()-based quad positioning, so the image
     // naturally repositions on pan without needing a GPU translation offset.
     // This test verifies that panning during a busy pipeline doesn't crash.
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
 
     constexpr int NX = 500, NY = 500;
     std::vector<double> x(NX), y(NY), z(NX * NY);

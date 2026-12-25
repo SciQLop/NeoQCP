@@ -1056,7 +1056,7 @@ void TestOwnership::movePolarGraphKeepsOneLegendRow()
 void TestOwnership::colourMapFollowsLayoutOfItsNewPlot()
 {
     QCustomPlot other;
-    auto map = mPlot->add<QCPColorMap2>();
+    auto map = mPlot->add<QCPColorMap>();
     auto* raw = map.get();
     auto taken = mPlot->take(map);
     QVERIFY(other.add(std::move(taken)));
@@ -1067,7 +1067,7 @@ void TestOwnership::colourMapFollowsLayoutOfItsNewPlot()
 
 void TestOwnership::takenColourMapStopsListeningToTheOldPlot()
 {
-    auto map = mPlot->add<QCPColorMap2>();
+    auto map = mPlot->add<QCPColorMap>();
     auto* raw = map.get();
     auto taken = mPlot->take(map);
 
@@ -1135,7 +1135,7 @@ void checkTakenStopsListeningToTheOldAxes(QCustomPlot& plot, const char* what)
 void TestOwnership::takenPlottablesStopListeningToTheOldAxes()
 {
     checkTakenStopsListeningToTheOldAxes<QCPGraph>(*mPlot, "graph");
-    checkTakenStopsListeningToTheOldAxes<QCPColorMap2>(*mPlot, "colour map");
+    checkTakenStopsListeningToTheOldAxes<QCPColorMap>(*mPlot, "colour map");
     checkTakenStopsListeningToTheOldAxes<QCPHistogram>(*mPlot, "histogram");
     checkTakenStopsListeningToTheOldAxes<QCPHistogram2D>(*mPlot, "2D histogram");
 }

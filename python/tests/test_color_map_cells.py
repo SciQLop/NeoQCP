@@ -1,4 +1,4 @@
-"""The classic colour map (QCPColorMap): add<QCPColorMap>() is addColorMap(), and its cells are set through data()
+"""The cells of a colour map: add<QCPColorMap>() is addColorMap(), and its cells are set through data()
 (QCPColorMapData), exactly as docs/colormaps.md shows it for C++."""
 
 import math
@@ -15,7 +15,7 @@ def run_deferred_deletes():
 
 
 def the_documented_example(plot):
-    """docs/snippets/colormaps.cpp, [colormaps_classic], line for line."""
+    """docs/snippets/colormaps.cpp, [colormaps_cells], line for line."""
     map = plot.addColorMap()
     map.data().setSize(200, 150)
     map.data().setRange(QCPRange(-4, 4), QCPRange(-3, 3))
@@ -30,7 +30,7 @@ def the_documented_example(plot):
     return map
 
 
-def test_the_documented_classic_example_runs_and_draws_its_cells(qapp):
+def test_the_documented_example_runs_and_draws_its_cells(qapp):
     plot = QCustomPlot()
     map = the_documented_example(plot)
     assert isinstance(map, QCPColorMap) and isinstance(map, QCPColorMapped)
@@ -77,10 +77,10 @@ def test_the_data_setters_and_alpha_round_trip(qapp):
 
 def test_interpolate_and_tight_boundary_round_trip(qapp):
     map = QCustomPlot().addColorMap()
-    assert map.interpolate() is True
-    map.setInterpolate(False)
+    assert map.interpolate() is False
+    map.setInterpolate(True)
     map.setTightBoundary(True)
-    assert (map.interpolate(), map.tightBoundary()) == (False, True)
+    assert (map.interpolate(), map.tightBoundary()) == (True, True)
 
 
 def test_interpolation_changes_what_is_drawn(qapp):
@@ -93,9 +93,9 @@ def test_interpolation_changes_what_is_drawn(qapp):
     map.data().setCell(1, 1, 4.0)
     map.rescaleDataRange(True)
     map.setColorScale(None)
-    smooth = plot.toPixmap(60, 60).toImage()
-    map.setInterpolate(False)
-    assert plot.toPixmap(60, 60).toImage() != smooth
+    sharp = plot.toPixmap(60, 60).toImage()
+    map.setInterpolate(True)
+    assert plot.toPixmap(60, 60).toImage() != sharp
 
 
 def test_the_rect_creator_takes_both_axes_or_neither(qapp):
@@ -108,12 +108,31 @@ def test_the_rect_creator_takes_both_axes_or_neither(qapp):
         rect.addColorMap(valueAxis=rect.yAxis())
 
 
-def test_qcpcolormap_setdata_stays_unbound(qapp):
-    # setData was removed from QCPColorMap (typesystem); a plain hasattr would be true if any base
-    # class kept one, so check every class of the MRO for its own entry instead.
-    assert all("setData" not in vars(cls) for cls in QCPColorMap.__mro__)
-    with pytest.raises(AttributeError):
-        QCPColorMap.setData
+def test_arrays_replace_the_cells_and_back(qapp):
+    plot = QCustomPlot()
+    map = plot.addColorMap()
+    data = map.data()
+    data.setSize(3, 3)
+    data.fill(1.0)
+    map.setData([0.0, 1.0], [0.0, 1.0], [[1.0, 2.0], [3.0, 4.0]])
+    assert map.data() is data and data.isEmpty()
+    map.rescaleDataRange()
+    assert (map.dataRange().lower, map.dataRange().upper) == (1.0, 4.0)
+    data.setSize(2, 2)
+    data.setCell(1, 1, 9.0)
+    map.rescaleDataRange()
+    assert (map.dataRange().lower, map.dataRange().upper) == (0.0, 9.0)
+
+
+def test_an_edit_shows_in_the_export_that_follows(qapp):
+    plot = QCustomPlot()
+    map = plot.addColorMap()
+    map.data().setSize(3, 3)
+    map.setDataRange(QCPRange(0.0, 1.0))
+    plot.rescaleAxes()
+    before = plot.toPixmap(120, 120).toImage()
+    map.data().setCell(1, 1, 1.0)
+    assert plot.toPixmap(120, 120).toImage() != before
 
 
 def test_the_data_cannot_be_made_in_python(qapp):

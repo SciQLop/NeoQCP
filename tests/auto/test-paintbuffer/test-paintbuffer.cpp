@@ -442,13 +442,13 @@ void TestPaintBuffer::skipRepaint_bufferNotReuploadedOnPan()
     QVERIFY(!mainLayer->pixelOffset().isNull());
 }
 
-void TestPaintBuffer::colormap2_panDirtiesLayerBuffer()
+void TestPaintBuffer::colormap_panDirtiesLayerBuffer()
 {
     // A ViewportDependent colormap resamples asynchronously on pan. It must
     // still dirty its layer on every viewport change so the existing image
     // redraws repositioned to the current axes — otherwise the spectrogram
     // freezes in place while the axes scroll until the resample lands.
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     mPlot->xAxis->setRange(0, 10);
     mPlot->yAxis->setRange(0, 100);
     std::vector<double> x{0, 5, 10}, y{0, 50, 100};
@@ -463,15 +463,15 @@ void TestPaintBuffer::colormap2_panDirtiesLayerBuffer()
 
     mPlot->xAxis->setRange(2, 12);  // pure pan
     QVERIFY2(buf->contentDirty(),
-             "colormap2 pan did not dirty its layer — spectrogram frozen during drag");
+             "colormap pan did not dirty its layer — spectrogram frozen during drag");
 }
 
-void TestPaintBuffer::colormap2_panDirtiesLayerBufferLogY()
+void TestPaintBuffer::colormap_panDirtiesLayerBufferLogY()
 {
     // Same, with a logarithmic value axis (energy spectrogram): a pure pan in
     // log space must still dirty the layer (regression for the reported stuck
     // log-Y spectrogram).
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     mPlot->xAxis->setRange(0, 10);
     mPlot->yAxis->setScale(QCPScale::log());
     mPlot->yAxis->setRange(1, 1000);
@@ -487,14 +487,14 @@ void TestPaintBuffer::colormap2_panDirtiesLayerBufferLogY()
 
     mPlot->yAxis->setRange(2, 2000);  // pure pan in log space (×2)
     QVERIFY2(buf->contentDirty(),
-             "colormap2 log-Y pan did not dirty its layer — spectrogram frozen during drag");
+             "colormap log-Y pan did not dirty its layer — spectrogram frozen during drag");
 }
 
-void TestPaintBuffer::colormap2_stallOffsetOnPan()
+void TestPaintBuffer::colormap_stallOffsetOnPan()
 {
     // Skip-on-translate: after a pan the colormap reports a pixel offset so the
     // compositor shifts the existing texture instead of repainting+re-uploading.
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     mPlot->xAxis->setRange(0, 10);
     mPlot->yAxis->setRange(0, 100);
     std::vector<double> x{0, 5, 10}, y{0, 50, 100};
@@ -517,11 +517,11 @@ void TestPaintBuffer::colormap2_stallOffsetOnPan()
     QCOMPARE(mPlot->layer("main")->pixelOffset(), expected);  // layer aggregates it
 }
 
-void TestPaintBuffer::colormap2_stallOffsetOnLogYPan()
+void TestPaintBuffer::colormap_stallOffsetOnLogYPan()
 {
     // A pure pan on a log Y axis must still translate (regression for the stuck
     // log-Y energy spectrogram): the zoom check is scale-aware.
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     mPlot->xAxis->setRange(0, 10);
     mPlot->yAxis->setScale(QCPScale::log());
     mPlot->yAxis->setRange(1, 1000);
@@ -538,11 +538,11 @@ void TestPaintBuffer::colormap2_stallOffsetOnLogYPan()
              "log-Y pan misread as zoom — colormap would repaint+reupload every frame");
 }
 
-void TestPaintBuffer::colormap2_stallOffsetNullOnZoom()
+void TestPaintBuffer::colormap_stallOffsetNullOnZoom()
 {
     // A genuine zoom must NOT translate (texture would be wrongly scaled); fall
     // back to a real repaint.
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     mPlot->xAxis->setRange(0, 10);
     mPlot->yAxis->setRange(0, 100);
     std::vector<double> x{0, 5, 10}, y{0, 50, 100};
@@ -555,7 +555,7 @@ void TestPaintBuffer::colormap2_stallOffsetNullOnZoom()
     QVERIFY(cm->stallPixelOffset().isNull());
 }
 
-void TestPaintBuffer::colormap2_drawSkipsNonOverlappingStaleResample()
+void TestPaintBuffer::colormap_drawSkipsNonOverlappingStaleResample()
 {
     // If the resample pipeline hasn't caught up with a large pan (e.g. the
     // user panned an entire screen-width or more while a resample was still
@@ -563,7 +563,7 @@ void TestPaintBuffer::colormap2_drawSkipsNonOverlappingStaleResample()
     // key/value range no longer overlaps the current viewport at all.
     // Drawing that image would misposition it off-screen; the colormap
     // should instead keep showing its last relevant frame.
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     mPlot->xAxis->setRange(0, 10);
     mPlot->yAxis->setRange(0, 100);
     std::vector<double> x{0, 5, 10}, y{0, 50, 100};

@@ -160,7 +160,7 @@ void TestZoomIndicator::init()
 
 void TestZoomIndicator::cleanup()
 {
-    mInsetMap = QCPHandle<QCPColorMap2>();
+    mInsetMap = QCPHandle<QCPColorMap>();
     mIndicator = QCPHandle<QCPItemZoomIndicator>();
     delete mPlot;
     mPlot = nullptr;

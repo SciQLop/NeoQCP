@@ -321,7 +321,7 @@ def test_colour_map_takes_every_option_as_a_keyword(qapp):
     color_map = plot.axisRect().colorMap(np.arange(4.0), np.arange(5.0), np.ones((4, 5)),
                                          gradient=NeoQCP.QCPColorGradient.gpJet, dataScale=NeoQCP.QCPScale.log(),
                                          colorBar=False, dataRange=NeoQCP.QCPRange(1.0, 2.0), name="grid")
-    assert isinstance(color_map, NeoQCP.QCPColorMap2)
+    assert isinstance(color_map, NeoQCP.QCPColorMap)
     assert color_map.name() == "grid"
 
 

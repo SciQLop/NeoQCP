@@ -1,7 +1,6 @@
 #include "test-autoscale.h"
 
 #include "plottables/plottable-colormap.h"
-#include "plottables/plottable-colormap2.h"
 #include "plottables/plottable-curve.h"
 #include "plottables/plottable-histogram.h"
 #include "plottables/plottable-histogram2d.h"
@@ -470,11 +469,11 @@ void TestAutoscale::aColorMapRefitsOnNewData()
     verifyRange(plot.xAxis->range(), 0.0, 40.0);
 }
 
-void TestAutoscale::aColorMap2RefitsOnNewData()
+void TestAutoscale::anArrayMapRefitsOnNewData()
 {
     QCustomPlot plot;
     prepare(plot);
-    QCPColorMap2* map = plot.add<QCPColorMap2>().get();
+    QCPColorMap* map = plot.add<QCPColorMap>().get();
     const std::vector<double> small { 0, 1, 2, 3, 4 };
     const std::vector<double> large { 0, 10, 20, 30, 40 };
     const std::vector<double> values(25, 1.0);

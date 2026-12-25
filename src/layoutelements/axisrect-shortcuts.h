@@ -28,7 +28,7 @@
 #include "../plottables/plottable-graph.h"
 #include "../plottables/plottable-fillbetween.h"
 #include "../plottables/plottable-bars.h"
-#include "../plottables/plottable-colormap2.h"
+#include "../plottables/plottable-colormap.h"
 #include "../plottables/plottable-curve.h"
 #include "../plottables/plottable-financial.h"
 #include "../plottables/plottable-histogram.h"
@@ -339,14 +339,14 @@ inline qcp::HandleFor<QCPFillBetween> QCPAxisRect::fillBetween(const QCPHandle<Q
 
 /*!
   A colour map of \a z over the grid of \a x and \a y, styled by \a options. The ranges go through
-  qcp::toDoubles into vectors the map takes over, and flat \a z is x-major, as QCPColorMap2::setData
+  qcp::toDoubles into vectors the map takes over, and flat \a z is x-major, as QCPColorMap::setData
   reads it: z[i * y.size() + j] belongs to x[i], y[j].
 
   The shapes are checked here rather than in the map, which would drop a grid it cannot read with a
   bare warning and leave an empty map behind: \a x and \a y need a value each, and flat \a z needs
   x.size() * y.size() values. Anything else is misuse, reported once, and gives an empty handle.
 
-  An empty handle also comes from add<QCPColorMap2>() itself, when the rect has no axis pair to draw
+  An empty handle also comes from add<QCPColorMap>() itself, when the rect has no axis pair to draw
   on.
 
   The map joins the rect's colour scale at the add, which is what makes the bar appear; the options
@@ -355,7 +355,7 @@ inline qcp::HandleFor<QCPFillBetween> QCPAxisRect::fillBetween(const QCPHandle<Q
   scale first: it must not restyle a bar it does not show.
 */
 template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly Z>
-qcp::HandleFor<QCPColorMap2> QCPAxisRect::colorMap(const X& x, const Y& y, const Z& z,
+qcp::HandleFor<QCPColorMap> QCPAxisRect::colorMap(const X& x, const Y& y, const Z& z,
                                                    const QCPColorMapOptions& options)
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
@@ -364,12 +364,12 @@ qcp::HandleFor<QCPColorMap2> QCPAxisRect::colorMap(const X& x, const Y& y, const
     std::vector<double> numbers = qcp::toDoubles(z);
     QCP_CHECK_OR_RETURN(!keys.empty() && !values.empty(),
                         "x and y need at least one value each: a colour map is a grid",
-                        qcp::HandleFor<QCPColorMap2> { });
+                        qcp::HandleFor<QCPColorMap> { });
     QCP_CHECK_OR_RETURN(numbers.size() == keys.size() * values.size(),
                         "z needs one value per grid point: x.size() * y.size() values",
-                        qcp::HandleFor<QCPColorMap2> { });
-    const qcp::HandleFor<QCPColorMap2> map
-        = add<QCPColorMap2>(std::move(keys), std::move(values), std::move(numbers));
+                        qcp::HandleFor<QCPColorMap> { });
+    const qcp::HandleFor<QCPColorMap> map
+        = add<QCPColorMap>(std::move(keys), std::move(values), std::move(numbers));
     if (!map)
         return map;
     if (!options.colorBar)
@@ -392,7 +392,7 @@ qcp::HandleFor<QCPColorMap2> QCPAxisRect::colorMap(const X& x, const Y& y, const
   an empty handle.
 */
 template <QCPNumberRange X, QCPNumberRange Y, QCPColumns Z>
-qcp::HandleFor<QCPColorMap2> QCPAxisRect::colorMap(const X& x, const Y& y, const Z& z,
+qcp::HandleFor<QCPColorMap> QCPAxisRect::colorMap(const X& x, const Y& y, const Z& z,
                                                    const QCPColorMapOptions& options)
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(*this, {});
@@ -407,16 +407,16 @@ qcp::HandleFor<QCPColorMap2> QCPAxisRect::colorMap(const X& x, const Y& y, const
         QCP_CHECK_OR_RETURN(first || numbers.size() == rows,
                             "the columns of z are ragged: every one needs the same number of "
                             "values",
-                            qcp::HandleFor<QCPColorMap2> { });
+                            qcp::HandleFor<QCPColorMap> { });
         rows = first ? numbers.size() : rows;
         first = false;
         QCP_CHECK_OR_RETURN(numbers.size() == values.size(),
                             "each column of z needs one value per y value",
-                            qcp::HandleFor<QCPColorMap2> { });
+                            qcp::HandleFor<QCPColorMap> { });
         flat.insert(flat.end(), numbers.begin(), numbers.end());
     }
     QCP_CHECK_OR_RETURN(flat.size() == keys.size() * rows,
-                        "the columns of z are one per x value", qcp::HandleFor<QCPColorMap2> { });
+                        "the columns of z are one per x value", qcp::HandleFor<QCPColorMap> { });
     return colorMap(keys, values, flat, options);
 }
 

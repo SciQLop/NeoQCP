@@ -401,14 +401,14 @@ void TestBuilder::addEveryPlottable_data()
     row("colormap",
         [](QCustomPlot& p)
         {
-            auto data = std::make_unique<QCPColorMapData>(2, 2, QCPRange(0, 1), QCPRange(0, 1));
-            auto m = p.add<QCPColorMap>().setData(std::move(data)).setInterpolate(false);
-            return m->data() && m->data()->keySize() == 2 && !m->interpolate();
+            const QCPColorMapData cells(2, 2, QCPRange(0, 1), QCPRange(0, 1));
+            auto m = p.add<QCPColorMap>().setData(cells).setInterpolate(true);
+            return m->data() && m->data()->keySize() == 2 && m->interpolate();
         });
-    row("colormap2",
+    row("colormap over arrays",
         [](QCustomPlot& p)
         {
-            auto m = p.add<QCPColorMap2>(std::vector<double>{1, 2}, std::vector<double>{1, 2},
+            auto m = p.add<QCPColorMap>(std::vector<double>{1, 2}, std::vector<double>{1, 2},
                                          std::vector<double>{1, 2, 3, 4})
                          .setGapThreshold(0.5);
             return m->dataSource() && m->gapThreshold() == 0.5;
@@ -1088,8 +1088,8 @@ void TestBuilder::takenPipelinePlottablesOutliveTheirPlot()
             p.setDataSource(std::make_shared<Src>(x, std::vector<std::vector<double>>{y}));
         });
     roundTripThroughADeadPlot<QCPHistogram2D>([&](QCPHistogram2D& p) { p.setData(x, y); });
-    roundTripThroughADeadPlot<QCPColorMap2>(
-        [&](QCPColorMap2& p)
+    roundTripThroughADeadPlot<QCPColorMap>(
+        [&](QCPColorMap& p)
         { p.setData(std::vector<double>{0, 1}, std::vector<double>{0, 1}, std::vector<double>{1, 2, 3, 4}); });
     QCOMPARE(gMisuses, 0);
 }

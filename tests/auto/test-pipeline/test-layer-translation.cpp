@@ -267,7 +267,7 @@ void TestPipeline::colormapQuadFollowsPanWhileTranslating()
     // it with the axes: the recording is reused, not rebuilt, and nothing lags.
     if (!showAndHasRhiLT(mPlot)) QSKIP("No QRhi available — quad geometry needs draw()");
 
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     const int nx = 4000, ny = 64;
     std::vector<double> x(nx), y(ny), z(static_cast<size_t>(nx) * ny, 1.0);
     for (int i = 0; i < nx; ++i) x[i] = i;

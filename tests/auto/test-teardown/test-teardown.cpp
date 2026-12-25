@@ -652,13 +652,6 @@ const std::vector<Row>& teardownRows()
           [](QCustomPlot& plot, Scene& scene) { buildPlottable<QCPColorMap>(plot, scene); },
           0u,
           plotlessPlottable<QCPColorMap> },
-        { QStringLiteral("QCPColorMap2"),
-          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPPlottableGroup::removeMember",
-            "QCustomPlot::take", "QCustomPlot::clearPlottables" },
-          true,
-          [](QCustomPlot& plot, Scene& scene) { buildPlottable<QCPColorMap2>(plot, scene); },
-          0u,
-          plotlessPlottable<QCPColorMap2> },
         { QStringLiteral("QCPHistogram"),
           { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCPPlottableGroup::removeMember",
             "QCustomPlot::take", "QCustomPlot::clearPlottables" },
@@ -775,14 +768,6 @@ const std::vector<Row>& teardownRows()
           [](QCustomPlot& plot, Scene& scene) { buildColourMapped<QCPColorMap>(plot, scene); },
           0u,
           plotlessColourMapped<QCPColorMap>,
-          true },
-        { QStringLiteral("QCPColorMap2 (a colour scale user)"),
-          { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCustomPlot::take",
-            "QCustomPlot::clearPlottables" },
-          false,
-          [](QCustomPlot& plot, Scene& scene) { buildColourMapped<QCPColorMap2>(plot, scene); },
-          0u,
-          plotlessColourMapped<QCPColorMap2>,
           true },
         { QStringLiteral("QCPHistogram2D (a colour scale user)"),
           { "QCustomPlot::removePlottable", "QCPHandle::remove", "QCustomPlot::take",
@@ -3224,7 +3209,7 @@ private:
 };
 
 //! A colour map that reads its grid from its own destructor.
-class ProbeGridReader : public QCPColorMap2
+class ProbeGridReader : public QCPColorMap
 {
 public:
     explicit ProbeGridReader(int& columns) : mColumns(columns) { }
@@ -3322,7 +3307,7 @@ void TestTeardown::aDyingPlottablesPartsAnswerWhileTheyAreAlive()
     auto* const map
         = plot.add(std::unique_ptr<ProbeCellReader>(new ProbeCellReader(keySize, cell))).get();
     QVERIFY2(map, "the plot did not take the colour map probe");
-    map->setData(std::make_unique<QCPColorMapData>(2, 3, QCPRange(0, 1), QCPRange(0, 2)));
+    map->setData(QCPColorMapData(2, 3, QCPRange(0, 1), QCPRange(0, 2)));
     delete map;
     QCOMPARE(keySize, 2);
     QCOMPARE(cell, 7.5);

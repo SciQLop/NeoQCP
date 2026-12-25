@@ -714,7 +714,7 @@ void TestDataSource2D::resampleZoomedOutNotBlack()
     // Fix: pipeline clamps grid to intersection of viewport and data extent,
     // so the resampled result covers only the data and has bounded dimensions.
     mPlot->resize(400, 300);
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
 
     std::vector<double> x = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
     std::vector<double> y = {0.0, 1.0};
@@ -770,7 +770,7 @@ void TestDataSource2D::resampleLogYResolutionNotCoarse()
     // Fix: use log-space fraction for log-scaled axes.
     mPlot->resize(800, 600);
     mPlot->replot(QCustomPlot::rpImmediateRefresh); // force layout so axisRect has correct size
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
 
     const int nChannels = 32;
     std::vector<double> x, y(nChannels), z;
@@ -893,13 +893,13 @@ void TestDataSource2D::resampleLogZIgnoresNonPositive()
     QVERIFY2(std::abs(r->cell(1, 0) - 100.0) < 1e-9, qPrintable(QString::number(r->cell(1, 0))));
 }
 
-void TestDataSource2D::colormap2LogZResamplesInLogSpace()
+void TestDataSource2D::colormapLogZResamplesInLogSpace()
 {
     // Many more columns than pixels, alternating 1 and 1e4: every bin mixes
     // both. A log colour scale must re-resample with log averaging, so no bin
     // gets near the linear mean (>= 3333).
     mPlot->resize(400, 300);
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     const int nx = 20000;
     std::vector<double> x(nx), z(nx * 2);
     for (int i = 0; i < nx; ++i)
@@ -924,20 +924,20 @@ void TestDataSource2D::colormap2LogZResamplesInLogSpace()
     QTRY_VERIFY2_WITH_TIMEOUT(maxCell() < 1000.0, qPrintable(QString::number(maxCell())), 3000);
 }
 
-void TestDataSource2D::colormap2NanHandling()
+void TestDataSource2D::colormapNanHandling()
 {
     // Bug #2: Default NaN handling was nhNone, causing UB when colorizing
     // resampled data (which naturally contains NaN for empty bins).
-    // After fix, QCPColorMap2 sets nhTransparent by default.
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    // After fix, QCPColorMap sets nhTransparent by default.
+    auto* cm = mPlot->add<QCPColorMap>().get();
     QCOMPARE(cm->gradient().nanHandling(), QCPColorGradient::nhTransparent);
 }
 
-void TestDataSource2D::colormap2DataScaleTypeSync()
+void TestDataSource2D::colormapDataScaleTypeSync()
 {
     // Bug #3: colorize() was always called with logarithmic=false.
     // Verify that dataScaleType propagates from QCPColorScale.
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     auto* cs = new QCPColorScale(mPlot);
     QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(cs)));
 
@@ -962,17 +962,17 @@ void TestDataSource2D::colormap2DataScaleTypeSync()
     QCOMPARE(cs->dataScale(), QCPScale::log());
 }
 
-void TestDataSource2D::colormap2Creation()
+void TestDataSource2D::colormapCreation()
 {
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     QVERIFY(cm->dataSource() == nullptr);
     QCOMPARE(cm->gapThreshold(), 1.5);
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 }
 
-void TestDataSource2D::colormap2SetDataOwning()
+void TestDataSource2D::colormapSetDataOwning()
 {
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
 
     std::vector<double> x = {0.0, 1.0, 2.0};
     std::vector<double> y = {0.0, 1.0};
@@ -985,9 +985,9 @@ void TestDataSource2D::colormap2SetDataOwning()
     QVERIFY(!cm->dataSource()->yIs2D());
 }
 
-void TestDataSource2D::colormap2ViewData()
+void TestDataSource2D::colormapViewData()
 {
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
 
     double x[] = {0.0, 1.0};
     float y[] = {0.0f, 1.0f, 2.0f};
@@ -1009,7 +1009,7 @@ void TestDataSource2D::viewDataRefusesNegativeSizes()
     double x[] = { 0.0, 1.0 };
     double y[] = { 0.0, 1.0 };
     double z[] = { 1.0, 2.0, 3.0, 4.0 };
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     {
         test_misuse::Scoped scoped;
         cm->viewData(x, -1, y, 2, z, 4, qcp::unowned);
@@ -1053,7 +1053,7 @@ void TestDataSource2D::viewedBufferLivesWhileTheColorMapReadsIt()
     const std::weak_ptr<std::vector<double>> xWeak = x;
     const std::weak_ptr<std::vector<double>> yWeak = y;
     const std::weak_ptr<std::vector<double>> zWeak = z;
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
 
     cm->viewData(x->data(), 2, y->data(), 3, z->data(), 6, qcp::keep(x, y, z));
     x.reset();
@@ -1094,10 +1094,10 @@ void TestDataSource2D::viewedBufferLivesWhileTheHistogramReadsIt()
     QVERIFY(valuesWeak.expired());
 }
 
-void TestDataSource2D::colormap2Render()
+void TestDataSource2D::colormapRender()
 {
     mPlot->resize(400, 300);
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
 
     std::vector<double> x = {0.0, 1.0, 2.0, 3.0, 4.0};
     std::vector<double> y = {0.0, 1.0, 2.0};
@@ -1125,9 +1125,9 @@ void TestDataSource2D::colormap2Render()
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 }
 
-void TestDataSource2D::colormap2AxisRescale()
+void TestDataSource2D::colormapAxisRescale()
 {
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
 
     std::vector<double> x = {1.0, 2.0, 3.0};
     std::vector<double> y = {10.0, 20.0};
@@ -1147,9 +1147,9 @@ void TestDataSource2D::colormap2AxisRescale()
     QCOMPARE(vr.upper, 20.0);
 }
 
-void TestDataSource2D::colormap2ColorScaleSync()
+void TestDataSource2D::colormapColorScaleSync()
 {
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     auto* cs = new QCPColorScale(mPlot);
     QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(cs)));
 
@@ -1175,12 +1175,12 @@ void TestDataSource2D::colormap2ColorScaleSync()
     QCOMPARE(cs->dataRange().upper, 10.0);
 }
 
-void TestDataSource2D::colormap2ExportToPixmap()
+void TestDataSource2D::colormapExportToPixmap()
 {
-    // Regression test: toPixmap() must render QCPColorMap2 even when the async
+    // Regression test: toPixmap() must render QCPColorMap even when the async
     // pipeline hasn't delivered yet (synchronous fallback path).
     mPlot->resize(400, 300);
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
 
     std::vector<double> x = {0.0, 1.0, 2.0, 3.0, 4.0};
     std::vector<double> y = {0.0, 1.0, 2.0};
@@ -1204,11 +1204,11 @@ void TestDataSource2D::colormap2ExportToPixmap()
     QVERIFY(center != Qt::white);
 }
 
-void TestDataSource2D::colormap2ExportToPdf()
+void TestDataSource2D::colormapExportToPdf()
 {
-    // Regression test: savePdf() must render QCPColorMap2 via synchronous fallback.
+    // Regression test: savePdf() must render QCPColorMap via synchronous fallback.
     mPlot->resize(400, 300);
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
 
     std::vector<double> x = {0.0, 1.0, 2.0, 3.0, 4.0};
     std::vector<double> y = {0.0, 1.0, 2.0};
@@ -1307,7 +1307,7 @@ void TestDataSource2D::colorMapRowsOnASymlogAxis()
     for (int i = 0; i < 2; ++i)
         for (int j = 0; j < 4; ++j)
             z.push_back(y[j]);
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     cm->setData(std::vector<double> { 0.0, 1.0 }, y, std::move(z));
     mPlot->xAxis->setRange(0, 1);
     mPlot->yAxis->setScale(symlog);
@@ -1344,7 +1344,8 @@ void TestDataSource2D::colorMapRowsOnASymlogAxis()
                                 .arg(boundary).arg(firstAbove).arg(expectedRow).arg(boundaryValue)));
     }
 
-    // The log case is unchanged: four rows over a 1000-row log grid, recorded at BASE 8dff255.
+    // On a log axis: four rows over 1000 log-spaced ones. Each is the mean of those that lie between
+    // its borders, halfway to its neighbours as the axis draws them.
     const int ny = 1000;
     std::vector<double> logX { 0.0, 1.0 }, logY(ny), logZ(2 * ny);
     for (int j = 0; j < ny; ++j)
@@ -1357,17 +1358,27 @@ void TestDataSource2D::colorMapRowsOnASymlogAxis()
     std::unique_ptr<QCPColorMapData> cells(qcp::algo2d::resample(logSrc, 0, 2, QCPRange(0, 1),
         QCPRange(1, 10000), 2, 4, { .yScale = QCPScale::log(), .forceSerial = true }));
     QVERIFY(cells);
-    const std::array<double, 4> want { 4.2548329965672949, 75.767534375743594,
-                                       1632.3620443728516, 7371.9866965781903 };
     for (int j = 0; j < 4; ++j)
-        QVERIFY2(std::abs(cells->cell(0, j) - want[j]) <= 1e-12 * std::abs(want[j]),
-                 qPrintable(QString("row %1 is %2, not %3")
-                                .arg(j).arg(cells->cell(0, j), 0, 'g', 17).arg(want[j], 0, 'g', 17)));
+    {
+        const double centre = 4.0 * j / 3, half = 2.0 / 3;
+        double sum = 0;
+        int count = 0;
+        for (const double y : logY)
+            if (std::abs(std::log10(y) - centre) < half)
+            {
+                sum += y;
+                ++count;
+            }
+        const double want = sum / count;
+        // A source row on the border itself is in both rows.
+        QVERIFY2(std::abs(cells->cell(0, j) - want) <= 0.01 * want,
+                 qPrintable(QString("row %1 is %2, not %3").arg(j).arg(cells->cell(0, j)).arg(want)));
+    }
 }
 
 // A colour map's columns follow the key axis' scale space too: the source columns are placed
 // evenly in it, so each plateau boundary is where coordToPixel of the scale-space midpoint says.
-void TestDataSource2D::colormap2KeyAxisFollowsTheScale()
+void TestDataSource2D::colormapKeyAxisFollowsTheScale()
 {
     const auto plateausAreEvenIn = [](QCustomPlot& plot, const QCPScale& scale,
                                       const std::vector<double>& x)
@@ -1377,7 +1388,7 @@ void TestDataSource2D::colormap2KeyAxisFollowsTheScale()
         for (double xi : x)
             for (int j = 0; j < 2; ++j)
                 z.push_back(xi);
-        auto* cm = plot.add<QCPColorMap2>().get();
+        auto* cm = plot.add<QCPColorMap>().get();
         // Four columns far apart are not a gap in the data: the spacing test would break the
         // span between them.
         cm->setGapThreshold(0);
@@ -2086,4 +2097,21 @@ void TestDataSource2D::noAlphaNoAlphaPlane()
         QCPGridSource2D(cells), 0, 7, QCPRange(0, 1), QCPRange(0, 1), 20, 20, { .interpolate = true }));
     QVERIFY(out);
     QCOMPARE(out->rawAlpha(), nullptr);
+}
+
+// The borders of the cells and those of the output are the same up to rounding: no cell may leak
+// into its neighbour for it.
+void TestDataSource2D::aGridOnItsOwnCentresIsCopied()
+{
+    for (const int size : { 7, 100, 399, 1000 })
+    {
+        const QCPColorMapData cells = waves(size, size, QCPRange(0.1, 10.3), QCPRange(-3.7, 11.9));
+        const std::unique_ptr<QCPColorMapData> out(
+            qcp::algo2d::resample(QCPGridSource2D(cells), 0, size, cells.keyRange(), cells.valueRange(), size, size));
+        int changed = 0;
+        for (int i = 0; i < size; ++i)
+            for (int j = 0; j < size; ++j)
+                changed += !sameNumber(out->cell(i, j), cells.cell(i, j));
+        QCOMPARE(changed, 0);
+    }
 }

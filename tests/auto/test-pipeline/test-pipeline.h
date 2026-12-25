@@ -53,28 +53,28 @@ private slots:
     void aScaleChangeOnASmallGraphDoesNotReplotPerGraph();
     void keyBinningKeepsAFarKeyInItsEndBin();
 
-    // QCPColorMap2 pipeline integration
-    void colormap2PipelineDefault();
-    void colormap2PipelineResample();
-    void colormap2FirstDataAfterManyPansWithNoSourceResamplesCorrectly();
-    void colormap2DescendingYAxisResamplesNonEmpty();
-    void colormap2DescendingYAxisLogScaleResamplesNonEmpty();
+    // QCPColorMap pipeline integration
+    void colormapPipelineDefault();
+    void colormapPipelineResample();
+    void colormapFirstDataAfterManyPansWithNoSourceResamplesCorrectly();
+    void colormapDescendingYAxisResamplesNonEmpty();
+    void colormapDescendingYAxisLogScaleResamplesNonEmpty();
 
     // End-to-end
     void multiGraphDataFromExternalThread();
-    void colormap2DataFromExternalThread();
-    void colormap2ResamplesAgainAfterResize();
+    void colormapDataFromExternalThread();
+    void colormapResamplesAgainAfterResize();
     void anExportLeavesTheColourMapOnScreen_data();
     void anExportLeavesTheColourMapOnScreen();
     void aJobAfterAnExportIsForTheScreen();
-    void colormap2ResamplesForTheLogScaleOfItsKeyAxis();
-    void colormap2ResamplesForTheScaleOfANewKeyAxis();
-    void colormap2ResamplesForTheScaleOfANewValueAxis();
-    void colormap2ResamplesForTheRangeOfANewKeyAxis();
-    void colormap2ResamplesForTheRangeOfANewValueAxis();
-    void colormap2ResamplesWhenMovedToALogKeyAxis();
-    void colormap2ResamplesWhenMovedToALogValueAxis();
-    void colormap2OnOneAxisForBothDirectionsListensOnce();
+    void colormapResamplesForTheLogScaleOfItsKeyAxis();
+    void colormapResamplesForTheScaleOfANewKeyAxis();
+    void colormapResamplesForTheScaleOfANewValueAxis();
+    void colormapResamplesForTheRangeOfANewKeyAxis();
+    void colormapResamplesForTheRangeOfANewValueAxis();
+    void colormapResamplesWhenMovedToALogKeyAxis();
+    void colormapResamplesWhenMovedToALogValueAxis();
+    void colormapOnOneAxisForBothDirectionsListensOnce();
 
     // Race condition reproducers
     void pipelineSourceReplacedDuringJob();
@@ -123,9 +123,9 @@ private slots:
     void workOnThePoolEndsOnThePipelinesThread();
     void workOnThePoolOfADeadPipelineEndsNowhere();
     void schedulerDtorDropsQueuedJobs();
-    void colormap2QueuedJobAfterDeleteDoesNotTouchFreedMemory();
-    void colormap2GapThresholdBeforeDataDoesNotStickBusy();
-    void colormap2SetNullSourceAfterDataDoesNotStickBusy();
+    void colormapQueuedJobAfterDeleteDoesNotTouchFreedMemory();
+    void colormapGapThresholdBeforeDataDoesNotStickBusy();
+    void colormapSetNullSourceAfterDataDoesNotStickBusy();
 
     // Graph resampler
     void graphResamplerBinMinMax();
@@ -274,8 +274,8 @@ private slots:
     void additiveShiftOnLogAxisIsNotATranslation();
     void lineCacheCoversADecadeEachSideOnLogKeys();
     void multiGraphTranslationOffsetWhenBusy();
-    void colormap2TranslationOffsetWhenBusy();
-    void colormap2ResultSurvivesNullViewport();
+    void colormapTranslationOffsetWhenBusy();
+    void colormapResultSurvivesNullViewport();
     void histogram2dTranslationOffsetWhenBusy();
     void translatedGeometryClippedToAxisRect();
     void multipleMultiGraphsIndependentOffsets();

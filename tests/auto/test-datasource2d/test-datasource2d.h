@@ -50,25 +50,25 @@ private slots:
     void resampleVariableYPerColumn();
     void resampleLogZAveragesInLogSpace();
     void resampleLogZIgnoresNonPositive();
-    void colormap2LogZResamplesInLogSpace();
-    void colormap2NanHandling();
-    void colormap2DataScaleTypeSync();
+    void colormapLogZResamplesInLogSpace();
+    void colormapNanHandling();
+    void colormapDataScaleTypeSync();
 
-    // QCPColorMap2 integration tests
-    void colormap2Creation();
-    void colormap2SetDataOwning();
-    void colormap2ViewData();
+    // QCPColorMap integration tests
+    void colormapCreation();
+    void colormapSetDataOwning();
+    void colormapViewData();
     void viewDataRefusesNegativeSizes();
     void resampleExtentClampsSourcesWiderThanIntMax();
     void viewedBufferLivesWhileTheColorMapReadsIt();
     void viewedBufferLivesWhileTheHistogramReadsIt();
-    void colormap2Render();
-    void colormap2AxisRescale();
-    void colormap2ColorScaleSync();
-    void colormap2ExportToPixmap();
-    void colormap2ExportToPdf();
+    void colormapRender();
+    void colormapAxisRescale();
+    void colormapColorScaleSync();
+    void colormapExportToPixmap();
+    void colormapExportToPdf();
     void colorMapRowsOnASymlogAxis();
-    void colormap2KeyAxisFollowsTheScale();
+    void colormapKeyAxisFollowsTheScale();
     void resampleLogAxisEndsAreFullWidth();
     void resampleSymlogColumnBesideZeroIsFullWidth();
     void resampleLogKeyAxisFallsBackOnANonPositiveRange();
@@ -104,6 +104,7 @@ private slots:
     void alphaIsAveragedAndWeighsTheCells();
     void smoothingBlendsAlpha();
     void noAlphaNoAlphaPlane();
+    void aGridOnItsOwnCentresIsCopied();
 
 private:
     QCustomPlot* mPlot = nullptr;

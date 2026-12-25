@@ -248,7 +248,7 @@ static QWidget* createGraphTab()
     return wrapPlot(plot);
 }
 
-// ── Tab 3: ColorMap2 ─────────────────────────────────────────────────────────
+// ── Tab 3: ColorMap ─────────────────────────────────────────────────────────
 
 static QWidget* createColorMapTab()
 {
@@ -277,7 +277,7 @@ static QWidget* createColorMapTab()
         return qExp(-(xv - 45.0) * (xv - 45.0) / 20.0) * qSin(yv * 0.5);
     });
 
-    auto* cm = plot->add<QCPColorMap2>().get();
+    auto* cm = plot->add<QCPColorMap>().get();
     cm->setData(std::move(x), std::move(y), std::move(z));
     cm->setGapThreshold(3.0);
 
@@ -312,7 +312,7 @@ static QWidget* createContourTab()
         for (int j = 0; j < ny; ++j)
             z[i * ny + j] = qSin(x[i]) * qCos(y[j]) + 0.3 * qSin(2 * x[i] + y[j]);
 
-    auto* cm = plot->add<QCPColorMap2>().get();
+    auto* cm = plot->add<QCPColorMap>().get();
     cm->setData(std::vector(x), std::vector(y), std::vector(z));
 
     auto* scale = new QCPColorScale(plot);
@@ -330,7 +330,7 @@ static QWidget* createContourTab()
     return wrapPlot(plot);
 }
 
-// ── Tab 4: ColorMap2 Log-Y + Log-Z + NaN + Gaps ─────────────────────────
+// ── Tab 4: ColorMap Log-Y + Log-Z + NaN + Gaps ─────────────────────────
 
 static QWidget* createColorMapLogTab()
 {
@@ -367,7 +367,7 @@ static QWidget* createColorMapLogTab()
     // gap: 30 to 50
     addSegment(50.0, 100.0, 0.5);  // segment 2
 
-    auto* cm = plot->add<QCPColorMap2>().get();
+    auto* cm = plot->add<QCPColorMap>().get();
     cm->setData(std::move(x), std::move(y), std::move(z));
     cm->setGapThreshold(3.0);
 
@@ -394,7 +394,7 @@ static QWidget* createColorMapLogTab()
     return wrapPlot(plot);
 }
 
-// ── Tab 5: ColorMap2 Variable-Y ──────────────────────────────────────────────
+// ── Tab 5: ColorMap Variable-Y ──────────────────────────────────────────────
 
 static QWidget* createColorMapVariableYTab()
 {
@@ -429,7 +429,7 @@ static QWidget* createColorMapVariableYTab()
         }
     }
 
-    auto* cm = plot->add<QCPColorMap2>().get();
+    auto* cm = plot->add<QCPColorMap>().get();
     cm->setData(std::move(x), std::move(y), std::move(z));
 
     plot->yAxis->setScale(QCPScale::log());
@@ -873,7 +873,7 @@ static QWidget* createStatBoxTab()
     return wrapPlot(plot);
 }
 
-// ── Tab 12: Realtime ColorMap2 ───────────────────────────────────────────────
+// ── Tab 12: Realtime ColorMap ───────────────────────────────────────────────
 
 static QWidget* createRealtimeColorMapTab()
 {
@@ -886,7 +886,7 @@ static QWidget* createRealtimeColorMapTab()
     for (int j = 0; j < ny; ++j)
         (*y)[j] = j * (20.0 / ny); // frequency axis 0..20 Hz
 
-    auto* cm = plot->add<QCPColorMap2>().get();
+    auto* cm = plot->add<QCPColorMap>().get();
     cm->setGapThreshold(0);
 
     auto* scale = new QCPColorScale(plot);
@@ -1281,7 +1281,7 @@ static QWidget* createDualYAxisTab()
     g->setName("Time Series");
     plot->yAxis->setLabel("Amplitude");
 
-    // --- ColorMap2 on right Y axis (log scale) ---
+    // --- ColorMap on right Y axis (log scale) ---
     plot->yAxis2->setVisible(true);
     plot->yAxis2->setScale(QCPScale::log());
     plot->yAxis2->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
@@ -1304,7 +1304,7 @@ static QWidget* createDualYAxisTab()
         }
     }
 
-    auto* cm = plot->xAxis->axisRect()->add<QCPColorMap2>(plot->xAxis, plot->yAxis2).get();
+    auto* cm = plot->xAxis->axisRect()->add<QCPColorMap>(plot->xAxis, plot->yAxis2).get();
     cm->setData(std::move(x), std::move(y), std::move(z));
     cm->setName("Spectrogram");
 
@@ -1517,10 +1517,10 @@ int main(int argc, char* argv[])
     auto* tabs = new QTabWidget;
     tabs->addTab(createSpansTab(),       "Spans");
     tabs->addTab(createGraphTab(),       "Graph / Curve");
-    tabs->addTab(createColorMapTab(),    "ColorMap2");
+    tabs->addTab(createColorMapTab(),    "ColorMap");
     tabs->addTab(createContourTab(),    "Contour Overlay");
-    tabs->addTab(createColorMapLogTab(),       "ColorMap2 Log/NaN/Gap");
-    tabs->addTab(createColorMapVariableYTab(), "ColorMap2 Variable-Y");
+    tabs->addTab(createColorMapLogTab(),       "ColorMap Log/NaN/Gap");
+    tabs->addTab(createColorMapVariableYTab(), "ColorMap Variable-Y");
     tabs->addTab(createMultiGraphTab(),        "MultiGraph");
     tabs->addTab(createColoredMultiGraphTab(), "MultiGraph coloured");
     tabs->addTab(createWaterfallTab(),   "Waterfall");
@@ -1529,7 +1529,7 @@ int main(int argc, char* argv[])
     tabs->addTab(createScatterTab(),     "Scatter Styles");
     tabs->addTab(createFinancialTab(),   "Financial");
     tabs->addTab(createStatBoxTab(),     "Statistical Box");
-    tabs->addTab(createRealtimeColorMapTab(), "Realtime ColorMap2");
+    tabs->addTab(createRealtimeColorMapTab(), "Realtime ColorMap");
     tabs->addTab(createRealtimeGraphTab(),   "Realtime MultiGraph");
     tabs->addTab(createThemeTab(),       "Dark Theme");
     tabs->addTab(createMassiveGraphTab(), "MultiGraph 500M pts (~8GB)");

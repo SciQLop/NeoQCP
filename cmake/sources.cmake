@@ -106,7 +106,6 @@ set(NEOQCP_SOURCES
     src/datasource/keeper.cpp
     src/datasource/feed-channel.cpp
     src/datasource/data-feed.cpp
-    src/plottables/plottable-colormap2.cpp
     src/plottables/plottable-colormapped.cpp
     src/plottables/plottable-histogram2d.cpp
     src/plottables/plottable-histogram.cpp
@@ -213,7 +212,6 @@ set(NEOQCP_MOC_HEADERS
     src/datasource/row-buffer.h
     src/datasource/row-summary.h
     src/datasource/slot-array.h
-    src/plottables/plottable-colormap2.h
     src/plottables/plottable-colormapped.h
     src/plottables/plottable-histogram2d.h
     src/plottables/plottable-histogram.h

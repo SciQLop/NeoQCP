@@ -70,7 +70,7 @@ DOC_SNIPPET(gallery_space_weather, 800, 560)
     scaleAxis->setTicker(QSharedPointer<QCPAxisTickerLog>::create());
     scaleAxis->setNumberFormat("eb");
     scaleAxis->setNumberPrecision(0);
-    auto spectra = spectraRect->add<QCPColorMap2>(
+    auto spectra = spectraRect->add<QCPColorMap>(
             std::move(minutes), std::move(energy), std::move(flux));
     spectra->setGradient(QCPColorGradient::gpTurbo);
     spectra->rescaleDataRange(true);
@@ -341,7 +341,7 @@ DOC_SNIPPET(gallery_contours, 640, 500)
             potential.push_back(v);
         }
 
-    auto map = customPlot->add<QCPColorMap2>().setData(std::move(x), std::move(y), std::move(potential));
+    auto map = customPlot->add<QCPColorMap>().setData(std::move(x), std::move(y), std::move(potential));
     map->setAutoContourLevels(16);
     map->setContourPen(QPen(QColor(255, 255, 255, 170), 1));
 

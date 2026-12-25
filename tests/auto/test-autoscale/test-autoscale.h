@@ -13,7 +13,7 @@ private slots:
     void aSharedColumnFitsEveryRow();
     void aBurstOfAddDataFitsOnce();
     void aColorMapRefitsOnNewData();
-    void aColorMap2RefitsOnNewData();
+    void anArrayMapRefitsOnNewData();
     void aHistogramRefitsOnNewData();
     void aHistogram2DRefitsOnNewData();
     void aSwappedContainerRefits();

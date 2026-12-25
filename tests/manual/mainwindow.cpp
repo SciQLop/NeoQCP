@@ -40,7 +40,7 @@ MainWindow::MainWindow(QWidget *parent) :
   //setupMultiAxisRectInteractions(mCustomPlot);
   //setupAdaptiveSamplingTest(mCustomPlot);
   //setupOneColumnMultiGraphTest(mCustomPlot);
-  //setupColorMap2Test(mCustomPlot);
+  //setupArrayColorMapTest(mCustomPlot);
   //setupMultiGraphComparisonTest(mCustomPlot);
   setupWaterfallTest(mCustomPlot);
   //setupColorMapTest(mCustomPlot);
@@ -795,7 +795,6 @@ void MainWindow::setupColorMapTest(QCustomPlot *customPlot)
   colorMap->setGradient(gradient);
   colorMap->rescaleDataRange(true);
   
-  connect(customPlot, SIGNAL(beforeReplot()), colorMap, SLOT(updateLegendIcon()));
   customPlot->rescaleAxes();
   customPlot->replot();
 }
@@ -1485,7 +1484,7 @@ void MainWindow::setupOneColumnMultiGraphTest(QCustomPlot *customPlot)
   customPlot->yAxis->scaleRange(1.2, customPlot->yAxis->range().center());
 }
 
-void MainWindow::setupColorMap2Test(QCustomPlot *customPlot)
+void MainWindow::setupArrayColorMapTest(QCustomPlot *customPlot)
 {
   // Non-uniform x spacing with two gaps, 50 frequency bins
   // Simulates satellite data: 3 contiguous segments separated by gaps
@@ -1523,7 +1522,7 @@ void MainWindow::setupColorMap2Test(QCustomPlot *customPlot)
     return qExp(-(xv - 45.0) * (xv - 45.0) / 20.0) * qSin(yv * 0.5);
   });
 
-  auto *cm = customPlot->add<QCPColorMap2>().get();
+  auto *cm = customPlot->add<QCPColorMap>().get();
   cm->setData(std::move(x), std::move(y), std::move(z));
   cm->setGapThreshold(3.0);
   cm->rescaleDataRange(true);

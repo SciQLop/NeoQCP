@@ -171,26 +171,29 @@ qsizetype lowerBoundVirtual(const QCPDataSource2D& src, qsizetype begin, qsizety
     return lo;
 }
 
-int findBin(double value, const std::vector<double>& axis)
-{
-    auto it = std::lower_bound(axis.begin(), axis.end(), value);
-    if (it == axis.end())
-        return static_cast<int>(axis.size()) - 1;
-    int idx = static_cast<int>(std::distance(axis.begin(), it));
-    if (idx > 0 && (value - axis[idx - 1]) < (axis[idx] - value))
-        --idx;
-    return std::clamp(idx, 0, static_cast<int>(axis.size()) - 1);
-}
+struct BinRange { int lo, hi; };
 
-int findBinFloor(double value, const std::vector<double>& axis)
+//! A cell reaching less than this part of a bin's width into it is not in it: borders that are the
+//! same come out a rounding error apart.
+constexpr double kSliver = 1e-3;
+
+//! The bins a cell covers, both ends included.
+BinRange binsOf(const CellSpan& cell, const std::vector<double>& edges)
 {
-    auto it = std::lower_bound(axis.begin(), axis.end(), value);
-    if (it == axis.end())
-        return static_cast<int>(axis.size()) - 1;
-    int idx = static_cast<int>(std::distance(axis.begin(), it));
-    if (idx > 0 && (value - axis[idx - 1]) <= (axis[idx] - value))
-        --idx;
-    return std::clamp(idx, 0, static_cast<int>(axis.size()) - 1);
+    const int last = static_cast<int>(edges.size()) - 2;
+    const auto binHolding = [&](double value)
+    {
+        const auto above = std::upper_bound(edges.begin(), edges.end(), value);
+        return std::clamp(static_cast<int>(above - edges.begin()) - 1, 0, last);
+    };
+    const auto width = [&](int bin) { return edges[bin + 1] - edges[bin]; };
+    int lo = binHolding(cell.lower);
+    if (lo < last && edges[lo + 1] - cell.lower < kSliver * width(lo))
+        ++lo;
+    int hi = binHolding(cell.upper);
+    if (hi > 0 && cell.upper - edges[hi] < kSliver * width(hi))
+        --hi;
+    return { lo, std::max(lo, hi) };
 }
 
 // Accessors that use raw arrays when available, virtual calls otherwise.
@@ -255,8 +258,6 @@ struct VirtualAccessor
     }
 };
 
-struct BinRange { int lo, hi; };
-
 // Processes target bins [xbBegin, xbEnd) only, writing into the shared
 // accum/counts buffers (sized nx*ny) at indices xb*ny+yb for xb in that
 // range. Disjoint target-bin ranges write disjoint index ranges, so this is
@@ -271,9 +272,8 @@ void resampleRange(
     const Accessor& acc,
     int xbBegin, int xbEnd,
     qsizetype xBegin, qsizetype xEnd, qsizetype ctxBegin, qsizetype ctxCount,
-    const std::vector<double>& xAxis, const std::vector<double>& xEdges,
-    const std::vector<bool>& gapBetween,
-    const std::vector<double>& yAxis, const QCPRange& yRange,
+    const std::vector<double>& xEdges, const std::vector<bool>& gapBetween,
+    const std::vector<double>& yEdges, const QCPRange& yRange,
     int ny, qsizetype ys,
     const QCPScale& xScale, const QCPScale& yScale, AxisSpace xSpace, AxisSpace ySpace, bool variableY,
     const QCPScale& zScale, const QCPRange& loneColumn, const QCPRange& loneRow,
@@ -287,9 +287,8 @@ void resampleRange(
             if (loneRow.size() <= 0)
                 row = cellSpan(ySpace, yScale, yj > 0 ? acc.yAt(col, yj - 1) : kNoNeighbour,
                                acc.yAt(col, yj), yj < ys - 1 ? acc.yAt(col, yj + 1) : kNoNeighbour);
-            ranges[yj] = row.overlaps(yRange.lower, yRange.upper)
-                ? BinRange { findBin(row.lower, yAxis), findBinFloor(row.upper, yAxis) }
-                : BinRange { 0, -1 };
+            ranges[yj]
+                = row.overlaps(yRange.lower, yRange.upper) ? binsOf(row, yEdges) : BinRange { 0, -1 };
         }
     };
 
@@ -337,8 +336,7 @@ void resampleRange(
             if (!column.overlaps(binLo, binHi))
                 continue;
 
-            int xBinLo = findBin(fillLo, xAxis);
-            int xBinHi = findBinFloor(fillHi, xAxis);
+            const auto [xBinLo, xBinHi] = binsOf(column, xEdges);
 
             // A sample contributes to the bin that holds its key; with no sample in the bin, the
             // one whose span covers the bin's centre does. Where a bin holds samples, exactly
@@ -399,7 +397,7 @@ void resampleImpl(
     const Accessor& acc,
     qsizetype xBegin, qsizetype xEnd, qsizetype ctxBegin, qsizetype ctxEnd,
     const std::vector<double>& xAxis, const std::vector<double>& yAxis,
-    const std::vector<double>& xEdges, const QCPRange& yRange,
+    const std::vector<double>& xEdges, const std::vector<double>& yEdges, const QCPRange& yRange,
     int nx, int ny, qsizetype ys,
     bool variableY, const ResampleOptions& options,
     const QCPRange& loneColumn, const QCPRange& loneRow,
@@ -456,8 +454,8 @@ void resampleImpl(
             const auto run = [&](auto withAlpha)
             {
                 resampleRange<decltype(space)::value, decltype(withAlpha)::value>(
-                    acc, xbBegin, xbEnd, xBegin, xEnd, ctxBegin, ctxCount, xAxis, xEdges, gapBetween,
-                    yAxis, yRange, ny, ys, xScale, yScale, xSpace, ySpace, variableY, zScale,
+                    acc, xbBegin, xbEnd, xBegin, xEnd, ctxBegin, ctxCount, xEdges, gapBetween,
+                    yEdges, yRange, ny, ys, xScale, yScale, xSpace, ySpace, variableY, zScale,
                     loneColumn, loneRow, alpha, alphaColumns, accum.data(), counts.data(),
                     nonPositive.data(), weights.data());
             };
@@ -544,18 +542,21 @@ QCPColorMapData* resample(const QCPDataSource2D& src, qsizetype xBegin, qsizetyp
     auto xAxis = generateRange(xRange.lower, xRange.upper, nx, xScale);
 
     // Reuse cached Y axis when Y parameters haven't changed (avoids pow10 on X-only pans)
-    std::vector<double> yAxis;
+    std::vector<double> yAxis, yEdges;
     if (cache && cache->ny == ny && cache->yScale == yScale
         && cache->yLower == yRange.lower && cache->yUpper == yRange.upper)
     {
         yAxis = cache->yAxis;
+        yEdges = cache->yEdges;
     }
     else
     {
         yAxis = generateRange(yRange.lower, yRange.upper, ny, yScale);
+        yEdges = generateBinEdges(yAxis, yScale);
         if (cache)
         {
             cache->yAxis = yAxis;
+            cache->yEdges = yEdges;
             cache->yLower = yRange.lower;
             cache->yUpper = yRange.upper;
             cache->ny = ny;
@@ -580,7 +581,7 @@ QCPColorMapData* resample(const QCPDataSource2D& src, qsizetype xBegin, qsizetyp
 
     auto run = [&](const auto& acc) {
         resampleImpl(acc, xBegin, xEnd, ctxBegin, ctxEnd,
-                     xAxis, yAxis, xEdges, yRange, nx, ny, ys,
+                     xAxis, yAxis, xEdges, yEdges, yRange, nx, ny, ys,
                      variableY, options, loneColumn, loneRow, alpha, src.xSize(),
                      cells.data(), outAlpha, cache);
     };
@@ -600,7 +601,7 @@ QCPColorMapData* resample(const QCPDataSource2D& src, qsizetype xBegin, qsizetyp
     if (!ranRaw)
         run(VirtualAccessor{src, ys, variableY});
     if (options.interpolate)
-        smoothCells(src, xBegin, xEnd, { xAxis, xEdges }, { yAxis, generateBinEdges(yAxis, yScale) },
+        smoothCells(src, xBegin, xEnd, { xAxis, xEdges }, { yAxis, yEdges },
                     options, cells.data(), outAlpha);
 
     return new QCPColorMapData(nx, ny, QCPRange(xAxis.front(), xAxis.back()),

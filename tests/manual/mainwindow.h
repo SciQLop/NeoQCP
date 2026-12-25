@@ -46,7 +46,7 @@ public:
   void setupMultiAxisRectInteractions(QCustomPlot *customPlot);
   void setupAdaptiveSamplingTest(QCustomPlot *customPlot);
   void setupOneColumnMultiGraphTest(QCustomPlot *customPlot);
-  void setupColorMap2Test(QCustomPlot *customPlot);
+  void setupArrayColorMapTest(QCustomPlot *customPlot);
   void setupColorMapTest(QCustomPlot *customPlot);
   void setupBarsTest(QCustomPlot *customPlot);
   void setupBarsGroupTest(QCustomPlot *customPlot);

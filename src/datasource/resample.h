@@ -17,6 +17,7 @@ namespace qcp::algo2d {
 struct ResampleCache
 {
     std::vector<double> yAxis;
+    std::vector<double> yEdges;
     double yLower = 0, yUpper = 0;
     int ny = 0;
     QCPScale yScale;

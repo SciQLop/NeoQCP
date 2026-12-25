@@ -62,7 +62,7 @@ class QCPItemEllipse;
 class QCPItemText;
 class QCPColorScale;
 class QCPTextElement;
-class QCPColorMap2;
+class QCPColorMap;
 class QCPFillBetween;
 class QCPBars;
 class QCPFinancial;
@@ -412,17 +412,17 @@ public:
     // A colour map of \a z over the grid of \a x and \a y, in one call: the ranges go through
     // qcp::toDoubles into the map's own storage, and \a options feeds its gradient, data scale,
     // name, colour bar and data range. Flat \a z is x-major: z[i * y.size() + j] belongs to
-    // x[i], y[j] (x.size() * y.size() values), which is the layout QCPColorMap2::setData takes.
+    // x[i], y[j] (x.size() * y.size() values), which is the layout QCPColorMap::setData takes.
     // x and y need a value each and z exactly that many, or the call is misuse: one report and an
     // empty handle. Defined in axisrect-shortcuts.h, after the map exists.
     template <QCPNumberRange X, QCPNumberRange Y, QCPNumbersOnly Z>
-    QCPColorMap2Ops<QCPColorMap2, void> colorMap(const X& x, const Y& y, const Z& z,
+    QCPColorMapOps<QCPColorMap, void> colorMap(const X& x, const Y& y, const Z& z,
                                                  const QCPColorMapOptions& options = { });
     // The columns form of colorMap(): one column of \a z per \a x value, each of y.size() values,
     // flattened x-major. Ragged columns, a column length other than y.size(), or a count other than
     // x.size(), are misuse: one report and an empty handle.
     template <QCPNumberRange X, QCPNumberRange Y, QCPColumns Z>
-    QCPColorMap2Ops<QCPColorMap2, void> colorMap(const X& x, const Y& y, const Z& z,
+    QCPColorMapOps<QCPColorMap, void> colorMap(const X& x, const Y& y, const Z& z,
                                                  const QCPColorMapOptions& options = { });
 
     // Bars of \a values at \a keys, one bar per pair, on the axes \a options names. Defined in

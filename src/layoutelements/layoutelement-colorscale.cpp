@@ -31,7 +31,6 @@
 #include "../painting/painter.h"
 #include "../plottables/plottable.h"
 #include "../plottables/plottable-colormap.h"
-#include "../plottables/plottable-colormap2.h"
 #include "../plottables/plottable-histogram2d.h"
 #include "../plottables/plottable-colormapped.h"
 #include <QPointer>
@@ -625,10 +624,6 @@ void QCPColorScale::rescaleDataRange(bool onlyVisibleMaps)
             newRange.expand(mapRange);
         haveRange = true;
     };
-    // Every colormap attached to this scale: classic maps, and the zero-copy QCPColorMap2 and
-    // QCPHistogram2D, which this loop used to miss.
-    // Every plottable attached to this scale: classic maps, and the zero-copy QCPColorMap2 and
-    // QCPHistogram2D, which this loop used to miss.
     for (const auto& user : liveUsers(mUsers))
     {
         if (!user || (onlyVisibleMaps && !user->realVisibility()))

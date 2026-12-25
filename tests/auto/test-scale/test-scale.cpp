@@ -572,7 +572,7 @@ void TestScale::aSymlogColourScaleIsSymmetric()
 void TestScale::aDataScaleSetBeforeTheAddWins()
 {
     QCustomPlot plot;
-    auto map = std::make_unique<QCPColorMap2>();
+    auto map = std::make_unique<QCPColorMap>();
     map->setDataScale(QCPScale::log());
 
     auto added = plot.add(std::move(map));

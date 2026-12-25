@@ -219,7 +219,7 @@ void TestTheme::applyThemePropagatesColorScaleAxis()
 // applied: both must come out themed.
 void TestTheme::applyThemeReachesTheRectsOwnScale()
 {
-    auto* map = mPlot->add<QCPColorMap2>().get();
+    auto* map = mPlot->add<QCPColorMap>().get();
     Q_UNUSED(map);
     auto scale = mPlot->axisRect()->colorScale();
     QVERIFY(scale);
@@ -229,7 +229,7 @@ void TestTheme::applyThemeReachesTheRectsOwnScale()
 
     auto* other = new QCustomPlot;
     other->setTheme(theme);
-    auto* otherMap = other->add<QCPColorMap2>().get();
+    auto* otherMap = other->add<QCPColorMap>().get();
     Q_UNUSED(otherMap);
     auto otherScale = other->axisRect()->colorScale();
     QVERIFY(otherScale);

@@ -19,7 +19,7 @@ QCPColorMap* mapWithRange(QCPAxis* keyAxis, QCPAxis* valueAxis, double zMin, dou
     return map;
 }
 
-void settle(QCustomPlot* plot, QCPColorMap2* map)
+void settle(QCustomPlot* plot, QCPColorMap* map)
 {
     plot->replot();
     QTRY_VERIFY_WITH_TIMEOUT(!map->pipeline().isBusy(), 2000);
@@ -190,7 +190,7 @@ void TestColorScale::aSecondMapTakesTheRectsGradient()
 
     mPlot->xAxis->setRange(0, 1);
     mPlot->yAxis->setRange(0, 1);
-    auto* map = mPlot->add<QCPColorMap2>().get();
+    auto* map = mPlot->add<QCPColorMap>().get();
     QCOMPARE(map->gradient(), scale->gradient());
     QCOMPARE(map->dataRange(), scale->dataRange());
     map->setData(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 },
@@ -247,7 +247,7 @@ void TestColorScale::theColourBarFollowsTheDataScale()
         keys.push_back(double(keys.size()));
         zs.insert(zs.end(), { z, z });
     }
-    auto* map = mPlot->add<QCPColorMap2>().get();
+    auto* map = mPlot->add<QCPColorMap>().get();
     map->setData(keys, std::vector<double> { 0, 1 }, zs);
     map->setGradient(QCPColorGradient(QCPColorGradient::gpCoolwarm));
     map->setDataScale(QCPScale::symlog(1));

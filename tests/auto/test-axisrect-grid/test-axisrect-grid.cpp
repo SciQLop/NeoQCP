@@ -137,7 +137,7 @@ void TestAxisRectGrid::aSecondCallGrowsAndShrinks()
     const QCPHandle<QCPGraph> graph
         = rect->add<QCPGraph>(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.0, 1.0 });
     const QCPHandle<QCPItemText> item = rect->add<QCPItemText>();
-    const QCPHandle<QCPColorMap2> map
+    const QCPHandle<QCPColorMap> map
         = rect->colorMap(std::vector<double> { 0.0, 1.0 }, std::vector<double> { 0.0, 1.0 },
                          std::vector<double> { 0.0, 1.0, 2.0, 3.0 });
     const QCPHandle<QCPColorScale> scale = rect->colorScale();

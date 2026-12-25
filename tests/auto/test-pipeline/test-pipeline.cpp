@@ -28,7 +28,6 @@
 #include <stdexcept>
 #include <painting/draw-commands.h>
 #include <plottables/plottable-colormap.h>
-#include <plottables/plottable-colormap2.h>
 #include <plottables/plottable-histogram.h>
 #include <plottables/plottable-histogram2d.h>
 #include <plottables/plottable-graph.h>
@@ -197,7 +196,7 @@ void TestPipeline::init()
 namespace {
 // Show the plot, wait for window exposure to drive QRhiWidget::initialize(),
 // and report whether a usable QRhi instance was acquired. Tests that exercise
-// GPU-backed plottables (MultiGraph/ColorMap2 — whose draw() and
+// GPU-backed plottables (MultiGraph/ColorMap — whose draw() and
 // pipeline are gated on a live RHI context) call this and QSKIP on failure
 // in headless / unsupported-platform environments.
 bool showAndHasRhi(QCustomPlot* plot)
@@ -898,11 +897,11 @@ void TestPipeline::aScaleChangeOnASmallGraphDoesNotReplotPerGraph()
     QVERIFY2(replotted.count() <= 1, qPrintable(QString::number(replotted.count())));
 }
 
-void TestPipeline::colormap2PipelineDefault()
+void TestPipeline::colormapPipelineDefault()
 {
     if (!showAndHasRhi(mPlot)) QSKIP("No QRhi available — pipeline needs viewport from draw()");
 
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
 
     std::vector<double> x = {0, 1, 2};
     std::vector<double> y = {0, 1};
@@ -917,11 +916,11 @@ void TestPipeline::colormap2PipelineDefault()
     QVERIFY(cm->pipeline().result() != nullptr);
 }
 
-void TestPipeline::colormap2PipelineResample()
+void TestPipeline::colormapPipelineResample()
 {
     if (!showAndHasRhi(mPlot)) QSKIP("No QRhi available — pipeline needs viewport from draw()");
 
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(0, 1);
 
@@ -941,11 +940,11 @@ void TestPipeline::colormap2PipelineResample()
     mPlot->replot(QCustomPlot::rpImmediateRefresh);
 }
 
-void TestPipeline::colormap2FirstDataAfterManyPansWithNoSourceResamplesCorrectly()
+void TestPipeline::colormapFirstDataAfterManyPansWithNoSourceResamplesCorrectly()
 {
     // Reproducer for a slow out-of-process producer (e.g. a remote channel
     // with multi-second round trips): many axis pans can elapse before the
-    // very first data ever arrives. QCPColorMap2::onViewportChanged()
+    // very first data ever arrives. QCPColorMap::onViewportChanged()
     // early-returns while mDataSource is null, so none of those pans ever
     // update the pipeline's cached viewport (mLastViewport) -- it stays at
     // its zero-initialized default (plotWidthPx = plotHeightPx = 0). When
@@ -957,7 +956,7 @@ void TestPipeline::colormap2FirstDataAfterManyPansWithNoSourceResamplesCorrectly
     // ever corrected once the user stopped panning.
     if (!showAndHasRhi(mPlot)) QSKIP("No QRhi available — pipeline needs viewport from draw()");
 
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
 
     // Many pans with NO data source yet -- each is a wasted onViewportChanged().
     for (int i = 0; i < 8; ++i)
@@ -990,7 +989,7 @@ void TestPipeline::colormap2FirstDataAfterManyPansWithNoSourceResamplesCorrectly
              "resample must use the axes' real current height, not a degenerate ~1px fallback");
 }
 
-void TestPipeline::colormap2DescendingYAxisResamplesNonEmpty()
+void TestPipeline::colormapDescendingYAxisResamplesNonEmpty()
 {
     // Reproducer for e-Callisto (and any spectrogram whose frequency axis is
     // stored top-of-band-first): the source y is DESCENDING, e.g.
@@ -1005,7 +1004,7 @@ void TestPipeline::colormap2DescendingYAxisResamplesNonEmpty()
     // don't always show" symptom.
     if (!showAndHasRhi(mPlot)) QSKIP("No QRhi available — pipeline needs viewport from draw()");
 
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     mPlot->xAxis->setRange(0.0, 5.0);
     mPlot->yAxis->setRange(1.0, 5.0);
     QCoreApplication::processEvents();
@@ -1037,7 +1036,7 @@ void TestPipeline::colormap2DescendingYAxisResamplesNonEmpty()
              "a fully-populated descending-y spectrogram must fill more than a single sliver");
 }
 
-void TestPipeline::colormap2DescendingYAxisLogScaleResamplesNonEmpty()
+void TestPipeline::colormapDescendingYAxisLogScaleResamplesNonEmpty()
 {
     // Same descending-y bug as above but through the log-scale branch of
     // computeYBinRanges (a log frequency axis is the common way to view a
@@ -1047,7 +1046,7 @@ void TestPipeline::colormap2DescendingYAxisLogScaleResamplesNonEmpty()
     // min/max of the two geometric means.
     if (!showAndHasRhi(mPlot)) QSKIP("No QRhi available — pipeline needs viewport from draw()");
 
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     mPlot->yAxis->setScale(QCPScale::log());
     mPlot->xAxis->setRange(0.0, 5.0);
     mPlot->yAxis->setRange(1.0, 5.0);
@@ -1103,9 +1102,9 @@ void TestPipeline::multiGraphDataFromExternalThread()
     thread.wait();
 }
 
-void TestPipeline::colormap2DataFromExternalThread()
+void TestPipeline::colormapDataFromExternalThread()
 {
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(0, 1);
     cm->pipeline().onViewportChanged(ViewportParams{{0, 2}, {0, 1}, 400, 300});
@@ -1137,7 +1136,7 @@ void TestPipeline::colormap2DataFromExternalThread()
 
 // A colormap made before its plot was laid out is resampled for a tiny axis rect. A resize
 // changes no axis range, so the coarse image used to stay until the next pan.
-void TestPipeline::colormap2ResamplesAgainAfterResize()
+void TestPipeline::colormapResamplesAgainAfterResize()
 {
     const int nx = 400, ny = 64;
     std::vector<double> x(nx), y(ny), z(nx * ny);
@@ -1148,7 +1147,7 @@ void TestPipeline::colormap2ResamplesAgainAfterResize()
     auto colormapOn = [&](QCustomPlot* plot) {
         plot->xAxis->setRange(0, nx - 1);
         plot->yAxis->setRange(0, ny - 1);
-        auto* cm = plot->add<QCPColorMap2>().get();
+        auto* cm = plot->add<QCPColorMap>().get();
         cm->setDataSource(std::make_shared<QCPSoADataSource2D<
             std::vector<double>, std::vector<double>, std::vector<double>>>(x, y, z));
         return cm;
@@ -1170,7 +1169,7 @@ void TestPipeline::colormap2ResamplesAgainAfterResize()
 namespace
 {
 //! A map with far more columns than pixels, resampled for the screen and shown.
-QCPColorMap2* shownWideMap(QCustomPlot* plot)
+QCPColorMap* shownWideMap(QCustomPlot* plot)
 {
     constexpr int nx = 5000, ny = 64;
     std::vector<double> x(nx), y(ny), z(nx * ny);
@@ -1181,7 +1180,7 @@ QCPColorMap2* shownWideMap(QCustomPlot* plot)
             z[std::size_t(i * ny + j)] = std::sin(i / 300.0) + j / 32.0;
     plot->xAxis->setRange(0, nx - 1);
     plot->yAxis->setRange(0, ny - 1);
-    auto* map = plot->add<QCPColorMap2>().get();
+    auto* map = plot->add<QCPColorMap>().get();
     map->setDataSource(std::make_shared<QCPSoADataSource2D<
         std::vector<double>, std::vector<double>, std::vector<double>>>(std::move(x), std::move(y), std::move(z)));
     map->rescaleDataRange();
@@ -1253,19 +1252,19 @@ void TestPipeline::aJobAfterAnExportIsForTheScreen()
     QVERIFY(map->pipeline().resultViewport() == viewport);
 }
 
-static QCPColorMap2* gridOnTheSecondAxes(QCustomPlot* plot)
+static QCPColorMap* gridOnTheSecondAxes(QCustomPlot* plot)
 {
     std::vector<double> x(10), y(10), z(100, 1.0);
     for (int i = 0; i < 10; ++i)
         x[i] = y[i] = std::pow(10.0, i / 4.5);
-    auto* cm = plot->add<QCPColorMap2>().get();
+    auto* cm = plot->add<QCPColorMap>().get();
     cm->setDataSource(std::make_shared<QCPSoADataSource2D<
         std::vector<double>, std::vector<double>, std::vector<double>>>(x, y, z));
     return cm;
 }
 
 // None of these draws: the axis signal alone must request the new viewport.
-void TestPipeline::colormap2ResamplesForTheLogScaleOfItsKeyAxis()
+void TestPipeline::colormapResamplesForTheLogScaleOfItsKeyAxis()
 {
     auto* cm = gridOnTheSecondAxes(mPlot);
     mPlot->xAxis->setRange(1, 100); // a log toggle that leaves the range alone emits no rangeChanged
@@ -1273,7 +1272,7 @@ void TestPipeline::colormap2ResamplesForTheLogScaleOfItsKeyAxis()
     QVERIFY(cm->pipeline().lastViewport().keyScale.isLog());
 }
 
-void TestPipeline::colormap2ResamplesForTheScaleOfANewKeyAxis()
+void TestPipeline::colormapResamplesForTheScaleOfANewKeyAxis()
 {
     auto* cm = gridOnTheSecondAxes(mPlot);
     cm->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
@@ -1282,7 +1281,7 @@ void TestPipeline::colormap2ResamplesForTheScaleOfANewKeyAxis()
     QVERIFY(cm->pipeline().lastViewport().keyScale.isLog());
 }
 
-void TestPipeline::colormap2ResamplesForTheScaleOfANewValueAxis()
+void TestPipeline::colormapResamplesForTheScaleOfANewValueAxis()
 {
     auto* cm = gridOnTheSecondAxes(mPlot);
     cm->setValueAxis(QCPHandle<QCPAxis>(mPlot->yAxis2));
@@ -1291,7 +1290,7 @@ void TestPipeline::colormap2ResamplesForTheScaleOfANewValueAxis()
     QVERIFY(cm->pipeline().lastViewport().valueScale.isLog());
 }
 
-void TestPipeline::colormap2ResamplesForTheRangeOfANewKeyAxis()
+void TestPipeline::colormapResamplesForTheRangeOfANewKeyAxis()
 {
     auto* cm = gridOnTheSecondAxes(mPlot);
     cm->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
@@ -1299,7 +1298,7 @@ void TestPipeline::colormap2ResamplesForTheRangeOfANewKeyAxis()
     QCOMPARE(cm->pipeline().lastViewport().keyRange, QCPRange(2, 7));
 }
 
-void TestPipeline::colormap2ResamplesForTheRangeOfANewValueAxis()
+void TestPipeline::colormapResamplesForTheRangeOfANewValueAxis()
 {
     auto* cm = gridOnTheSecondAxes(mPlot);
     cm->setValueAxis(QCPHandle<QCPAxis>(mPlot->yAxis2));
@@ -1308,7 +1307,7 @@ void TestPipeline::colormap2ResamplesForTheRangeOfANewValueAxis()
 }
 
 // Ranges and scales are set before the swap: no signal fires at the swap itself.
-void TestPipeline::colormap2ResamplesWhenMovedToALogKeyAxis()
+void TestPipeline::colormapResamplesWhenMovedToALogKeyAxis()
 {
     auto* cm = gridOnTheSecondAxes(mPlot);
     mPlot->xAxis2->setRange(1, 100);
@@ -1317,7 +1316,7 @@ void TestPipeline::colormap2ResamplesWhenMovedToALogKeyAxis()
     QVERIFY(cm->pipeline().lastViewport().keyScale.isLog());
 }
 
-void TestPipeline::colormap2ResamplesWhenMovedToALogValueAxis()
+void TestPipeline::colormapResamplesWhenMovedToALogValueAxis()
 {
     auto* cm = gridOnTheSecondAxes(mPlot);
     mPlot->yAxis2->setRange(1, 100);
@@ -1327,7 +1326,7 @@ void TestPipeline::colormap2ResamplesWhenMovedToALogValueAxis()
 }
 
 // One axis in both roles must not connect twice: a range change would resample twice.
-void TestPipeline::colormap2OnOneAxisForBothDirectionsListensOnce()
+void TestPipeline::colormapOnOneAxisForBothDirectionsListensOnce()
 {
     auto* cm = gridOnTheSecondAxes(mPlot);
     cm->setKeyAxis(QCPHandle<QCPAxis>(mPlot->xAxis2));
@@ -1831,7 +1830,7 @@ void TestPipeline::aMapWhoseJobThrowsKeepsItsImage()
     mPlot->resize(300, 300);
     mPlot->xAxis->setRange(0, 99);
     mPlot->yAxis->setRange(0, 99);
-    auto* map = mPlot->add<QCPColorMap2>().get();
+    auto* map = mPlot->add<QCPColorMap>().get();
     const auto cells = std::make_shared<FailingCells>();
     cells->failing = false;
     map->setDataSource(cells);
@@ -1877,7 +1876,7 @@ void TestPipeline::binsOfAJobThatThrowsAreNotTheOldOnes()
     };
     if (kind == "colour map")
     {
-        auto* map = mPlot->add<QCPColorMap2>().get();
+        auto* map = mPlot->add<QCPColorMap>().get();
         connect(&map->pipeline(), &QCPColormapPipeline::finished, this, count);
         setSource = [=](bool fails) { map->setDataSource(failing(std::make_shared<FailingCells>(), fails)); };
         hasResult = [=] { return map->pipeline().result() != nullptr; };
@@ -1968,7 +1967,7 @@ public:
         const auto count = [this] { ++mJobs; };
         if (kind == "colour map")
         {
-            mMap = plot->add<QCPColorMap2>().get();
+            mMap = plot->add<QCPColorMap>().get();
             follow(mMap, mMap->pipeline(), &QCPColormapPipeline::finished, count);
         }
         else if (kind == "2D histogram")
@@ -2066,7 +2065,7 @@ private:
     QCustomPlot* mPlot;
     bool mHasRhi = false;
     QCPPlottable* mPlottable = nullptr;
-    QCPColorMap2* mMap = nullptr;
+    QCPColorMap* mMap = nullptr;
     QCPHistogram2D* mCells = nullptr;
     QCPHistogram* mBars = nullptr;
     int mJobs = 0;
@@ -2649,7 +2648,7 @@ void TestPipeline::schedulerDtorDropsQueuedJobs()
     QVERIFY(!queuedRan.load());
 }
 
-void TestPipeline::colormap2QueuedJobAfterDeleteDoesNotTouchFreedMemory()
+void TestPipeline::colormapQueuedJobAfterDeleteDoesNotTouchFreedMemory()
 {
     // The colormap resample transform used to capture the member mGapThreshold
     // by reference; a job dequeued after removePlottable() then read freed
@@ -2665,7 +2664,7 @@ void TestPipeline::colormap2QueuedJobAfterDeleteDoesNotTouchFreedMemory()
         });
     while (started.load() < threads) QThread::msleep(2);
 
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     std::vector<double> x = {0, 1, 2};
     std::vector<double> y = {0, 1};
     std::vector<double> z = {1, 2, 3, 4, 5, 6};
@@ -2676,24 +2675,24 @@ void TestPipeline::colormap2QueuedJobAfterDeleteDoesNotTouchFreedMemory()
     QThread::msleep(200); // let the orphaned job run (or be dropped, post-fix)
 }
 
-void TestPipeline::colormap2GapThresholdBeforeDataDoesNotStickBusy()
+void TestPipeline::colormapGapThresholdBeforeDataDoesNotStickBusy()
 {
     // setGapThreshold() triggers a re-resample, but before any data source is
     // set there is no job to run: onDataChanged() must not bump the pipeline
     // generation, or isBusy() reports true until some future job delivers.
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     cm->setGapThreshold(5.0);
     QVERIFY(!cm->pipeline().isBusy());
 }
 
-void TestPipeline::colormap2SetNullSourceAfterDataDoesNotStickBusy()
+void TestPipeline::colormapSetNullSourceAfterDataDoesNotStickBusy()
 {
     // SciQLopColorMap::set_data's empty-input path clears an existing source
     // via setDataSource({}) (Speasy sends a "well-formed empty" spectrogram
     // for windows with no samples). onDataChanged() bumps mGeneration before
     // makeJob() can tell there is no data to build a job for; nothing resynced
     // mDisplayedGeneration for that case, so isBusy() reported true forever.
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     std::vector<double> x = {0, 1, 2};
     std::vector<double> y = {0, 1};
     std::vector<double> z = {1, 2, 3, 4, 5, 6};
@@ -3439,7 +3438,7 @@ void TestPipeline::dataCommittedNotForAPan()
 {
     mPlot->xAxis->setRange(0, 2);
     mPlot->yAxis->setRange(0, 1);
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     QSignalSpy committedCm(cm, &QCPPlottable::dataCommitted);
     cm->setData(std::vector<double>{0, 1, 2}, std::vector<double>{0, 1},
                 std::vector<double>{1, 2, 3, 4, 5, 6});
@@ -4810,7 +4809,7 @@ void TestPipeline::multiGraphFastPanNeverBlank()
     }
 }
 
-void TestPipeline::colormap2ResultSurvivesNullViewport()
+void TestPipeline::colormapResultSurvivesNullViewport()
 {
     // Reproducer: when a viewport-dependent transform returns nullptr (no data
     // overlap), applyResult must not overwrite the previous valid result.
@@ -5103,7 +5102,7 @@ void TestPipeline::colormapNewDataShowsWhileAnotherLayerIsDirty()
 {
     if (!showAndHasRhi(mPlot))
         QSKIP("no QRhi available in this environment");
-    auto* cm = mPlot->add<QCPColorMap2>().get();
+    auto* cm = mPlot->add<QCPColorMap>().get();
     cm->setGradient(QCPColorGradient(QCPColorGradient::gpGrayscale));
     cm->setDataRange(QCPRange(0, 1));
     const auto fill = [](double value) {

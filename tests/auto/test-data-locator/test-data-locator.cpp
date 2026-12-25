@@ -174,7 +174,7 @@ void TestDataLocator::theLocatorNamesTheCellDrawnThere()
     mPlot->yAxis->setScale(QCPScale::log());
     mPlot->xAxis->setRange(0, 3);
     mPlot->yAxis->setRange(1, 10000);
-    auto* map = mPlot->add<QCPColorMap2>().get();
+    auto* map = mPlot->add<QCPColorMap>().get();
     map->setData(std::vector<double> { 1, 2 }, std::vector<double> { 10, 1000 },
                  std::vector<double> { 1, 2, 3, 4 });
     mPlot->replot();
@@ -196,7 +196,7 @@ void TestDataLocator::theLocatorFindsNothingWhereNothingIsDrawn()
 {
     mPlot->xAxis->setRange(-2, 12);
     mPlot->yAxis->setRange(-2, 4);
-    auto* map = mPlot->add<QCPColorMap2>().get();
+    auto* map = mPlot->add<QCPColorMap>().get();
     // Nothing was recorded between 2 and 8.
     map->setData(std::vector<double> { 0, 1, 2, 8, 9, 10 }, std::vector<double> { 0, 1 },
                  std::vector<double>(12, 1.0));

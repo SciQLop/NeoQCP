@@ -115,7 +115,7 @@ public:
     //! The range of the binned (normalized) counts; \a found is false before the first binning.
     [[nodiscard]] QCPRange colorDataBounds(bool& found) const override;
 
-    // Contours, as on QCPColorMap2, over the values shown: the normalized cells.
+    // Contours, as on QCPColorMap, over the values shown: the normalized cells.
     void setContourLevels(const QVector<double>& levels);
     [[nodiscard]] QVector<double> contourLevels() const { return mContours.levels(); }
     void setAutoContourLevels(int count);
@@ -124,7 +124,7 @@ public:
     [[nodiscard]] QPen contourPen() const { return mContours.pen(); }
     void setContourLabelEnabled(bool enabled);
     [[nodiscard]] bool contourLabelEnabled() const { return mContours.labelsEnabled(); }
-    // Exposed for tests: see QCPColorMap2.
+    // Exposed for tests: see QCPColorMap.
     [[nodiscard]] QVector<double> lastContourLevels() const { return mContours.lastLevels(); }
     [[nodiscard]] const QVector<QCPContourOverlay::Label>& lastContourLabels() const
     {

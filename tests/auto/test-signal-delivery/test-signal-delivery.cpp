@@ -981,6 +981,7 @@ void TestSignalDelivery::colorMapGradientSlotDeletingThePlot()
     const QPointer<QCustomPlot> alive(plot);
     int scaleGradients = 0;
     int mapGradients = 0;
+    map->setGradient(scale->gradient()); // so that joining the scale changes none
     // The deleting slot is the map's first one, and the colour scale is wired after it: the echo
     // on the scale, and every later slot of the map, must be dropped with the plot.
     connect(map, &QCPColorMap::gradientChanged, plot,

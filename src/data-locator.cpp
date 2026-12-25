@@ -3,7 +3,6 @@
 #include <cmath>
 #include "plottables/plottable-curve.h"
 #include "plottables/plottable-colormap.h"
-#include "plottables/plottable-colormap2.h"
 #include "plottables/plottable-histogram2d.h"
 #include "plottables/plottable-graph.h"
 #include "selection.h"
@@ -42,8 +41,6 @@ bool QCPDataLocator::locate(const QPointF& pixelPos)
     // Try specific types in order (derived before base where needed)
     if (qobject_cast<QCPCurve*>(mPlottable.get()))
         return locateCurve(pixelPos);
-    if (qobject_cast<QCPColorMap2*>(mPlottable.get()))
-        return locateColorMap2(pixelPos);
     if (qobject_cast<QCPColorMap*>(mPlottable.get()))
         return locateColorMap(pixelPos);
     if (qobject_cast<QCPHistogram2D*>(mPlottable.get()))
@@ -78,40 +75,14 @@ bool QCPDataLocator::locateCurve(const QPointF& pixelPos)
 
 bool QCPDataLocator::locateColorMap(const QPointF& pixelPos)
 {
-    auto* cm = qobject_cast<QCPColorMap*>(mPlottable.get());
+    auto* map = qobject_cast<QCPColorMap*>(mPlottable.get());
     double key, value;
-    cm->pixelsToCoords(pixelPos, key, value);
+    map->pixelsToCoords(pixelPos, key, value);
 
-    QCPColorMapData* mapData = cm->data().get();
-    if (!mapData || mapData->isEmpty())
-        return false;
-
-    int keyIndex, valueIndex;
-    mapData->coordToCell(key, value, &keyIndex, &valueIndex);
-
-    if (keyIndex < 0 || keyIndex >= mapData->keySize()
-        || valueIndex < 0 || valueIndex >= mapData->valueSize())
-        return false;
-
-    mKey = key;
-    mValue = value;
-    mData = mapData->cell(keyIndex, valueIndex);
-    mDataIndex = keyIndex * mapData->valueSize() + valueIndex;
-    mHitPlottable = mPlottable;
-    mValid = true;
-    return true;
-}
-
-bool QCPDataLocator::locateColorMap2(const QPointF& pixelPos)
-{
-    auto* cm2 = qobject_cast<QCPColorMap2*>(mPlottable.get());
-    double key, value;
-    cm2->pixelsToCoords(pixelPos, key, value);
-
-    const auto cell = cm2->cellAt(pixelPos);
+    const auto cell = map->cellAt(pixelPos);
     if (!cell)
         return false;
-    const QCPDataSource2D* src = cm2->dataSource().get();
+    const QCPDataSource2D* src = map->dataSource().get();
 
     mKey = key;
     mValue = value;
@@ -193,8 +164,6 @@ bool QCPDataLocator::locateAtKey(const QCPHandle<QCPPlottable>& plottableHandle,
         return locateGraphAtKey(key);
     if (!std::isnan(value))
     {
-        if (qobject_cast<QCPColorMap2*>(mPlottable.get()))
-            return locateColorMap2AtKey(key, value);
         if (qobject_cast<QCPColorMap*>(mPlottable.get()))
             return locateColorMapAtKey(key, value);
         if (qobject_cast<QCPHistogram2D*>(mPlottable.get()))
@@ -233,48 +202,18 @@ bool QCPDataLocator::locateGraphAtKey(double key)
     return true;
 }
 
-bool QCPDataLocator::locateColorMap2AtKey(double key, double value)
+bool QCPDataLocator::locateColorMapAtKey(double key, double value)
 {
-    auto* cm2 = qobject_cast<QCPColorMap2*>(mPlottable.get());
-    const auto cell = cm2->cellAt(cm2->coordsToPixels(key, value));
+    auto* map = qobject_cast<QCPColorMap*>(mPlottable.get());
+    const auto cell = map->cellAt(map->coordsToPixels(key, value));
     if (!cell)
         return false;
-    const QCPDataSource2D* src = cm2->dataSource().get();
+    const QCPDataSource2D* src = map->dataSource().get();
 
     mKey = src->xAt(cell->column);
     mValue = src->yAt(cell->column, cell->row);
     mData = src->zAt(cell->column, cell->row);
     mDataIndex = cell->column * src->ySize() + cell->row;
-    mHitPlottable = mPlottable;
-    mValid = true;
-    return true;
-}
-
-bool QCPDataLocator::locateColorMapAtKey(double key, double value)
-{
-    auto* cm = qobject_cast<QCPColorMap*>(mPlottable.get());
-    QCPColorMapData* mapData = cm->data().get();
-    if (!mapData || mapData->isEmpty())
-        return false;
-
-    const QCPRange kr = mapData->keyRange();
-    const QCPRange vr = mapData->valueRange();
-    if (key < kr.lower || key > kr.upper || value < vr.lower || value > vr.upper)
-        return false;
-
-    int keyIndex, valueIndex;
-    mapData->coordToCell(key, value, &keyIndex, &valueIndex);
-
-    if (keyIndex < 0 || keyIndex >= mapData->keySize()
-        || valueIndex < 0 || valueIndex >= mapData->valueSize())
-        return false;
-
-    double cellKey, cellValue;
-    mapData->cellToCoord(keyIndex, valueIndex, &cellKey, &cellValue);
-    mKey = cellKey;
-    mValue = cellValue;
-    mData = mapData->cell(keyIndex, valueIndex);
-    mDataIndex = keyIndex * mapData->valueSize() + valueIndex;
     mHitPlottable = mPlottable;
     mValid = true;
     return true;

@@ -1,3 +1,4 @@
+#include <optional>
 #include <QPainterPath>
 #include "test-colormap.h"
 #include <datasource/grid-source-2d.h>
@@ -178,9 +179,9 @@ static void checkGrayscaleLegendIcon(QCustomPlot* plot)
   QVERIFY(icon.pixelColor(1, 5).lightness() < icon.pixelColor(38, 5).lightness());
 }
 
-void TestColorMap::QCPColorMap2_legendIconShowsTheGradient()
+void TestColorMap::QCPColorMap_legendIconShowsTheGradient()
 {
-  checkGrayscaleLegendIcon<QCPColorMap2>(mPlot);
+  checkGrayscaleLegendIcon<QCPColorMap>(mPlot);
 }
 
 void TestColorMap::QCPHistogram2D_legendIconShowsTheGradient()
@@ -188,13 +189,13 @@ void TestColorMap::QCPHistogram2D_legendIconShowsTheGradient()
   checkGrayscaleLegendIcon<QCPHistogram2D>(mPlot);
 }
 
-void TestColorMap::QCPColorMap2_selectTestHitSetsDetails()
+void TestColorMap::QCPColorMap_selectTestHitSetsDetails()
 {
   mPlot->resize(400, 300);
   mPlot->xAxis->setRange(0, 4);
   mPlot->yAxis->setRange(0, 4);
 
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   std::vector<double> x = {0, 1, 2, 3, 4};
   std::vector<double> y = {0, 1, 2, 3, 4};
   std::vector<double> z(25, 1.0);
@@ -213,13 +214,13 @@ void TestColorMap::QCPColorMap2_selectTestHitSetsDetails()
   QCOMPARE(details.value<QCPDataSelection>(), QCPDataSelection(QCPDataRange(0, 1)));
 }
 
-void TestColorMap::QCPColorMap2_selectTestMissReturnsNegativeOne()
+void TestColorMap::QCPColorMap_selectTestMissReturnsNegativeOne()
 {
   mPlot->resize(400, 300);
   mPlot->xAxis->setRange(0, 4);
   mPlot->yAxis->setRange(0, 4);
 
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   std::vector<double> x = {0, 1, 2, 3, 4};
   std::vector<double> y = {0, 1, 2, 3, 4};
   std::vector<double> z(25, 1.0);
@@ -235,7 +236,7 @@ void TestColorMap::QCPColorMap2_selectTestMissReturnsNegativeOne()
   QCOMPARE(result, -1.0);
 }
 
-void TestColorMap::QCPColorMap2_contourSettersScheduleReplot()
+void TestColorMap::QCPColorMap_contourSettersScheduleReplot()
 {
   // One shared colormap for all three setters below: each spins up a real
   // background resample job (setData -> onDataChanged submits it regardless
@@ -246,7 +247,7 @@ void TestColorMap::QCPColorMap2_contourSettersScheduleReplot()
   mPlot->xAxis->setRange(0, 4);
   mPlot->yAxis->setRange(0, 4);
 
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   std::vector<double> x = {0, 1, 2, 3, 4};
   std::vector<double> y = {0, 1, 2, 3, 4};
   std::vector<double> z(25, 1.0);
@@ -278,7 +279,7 @@ void TestColorMap::QCPColorMap2_contourSettersScheduleReplot()
   }
 }
 
-void TestColorMap::QCPColorMap2_hidesStaleQuadWhenPannedPastData()
+void TestColorMap::QCPColorMap_hidesStaleQuadWhenPannedPastData()
 {
   // Regression: once panning moves the axes far enough that the last
   // resampled image no longer overlaps them at all, and no fresher result
@@ -297,7 +298,7 @@ void TestColorMap::QCPColorMap2_hidesStaleQuadWhenPannedPastData()
   mPlot->xAxis->setRange(0, 4);
   mPlot->yAxis->setRange(0, 4);
 
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   std::vector<double> x = {0, 1, 2, 3, 4};
   std::vector<double> y = {0, 1, 2, 3, 4};
   std::vector<double> z(25, 1.0);
@@ -396,7 +397,7 @@ bool fontDrawsGlyphs()
   return !probe.isEmpty();
 }
 
-void settleColorMap(QCustomPlot* plot, QCPColorMap2* cm)
+void settleColorMap(QCustomPlot* plot, QCPColorMap* cm)
 {
   plot->replot();
   QTRY_VERIFY_WITH_TIMEOUT(!cm->pipeline().isBusy(), 2000);
@@ -418,7 +419,7 @@ int countRedPixels(const QImage& img)
   return red;
 }
 
-QCPColorMap* classicColorMap(QCustomPlot* plot, int size = 10)
+QCPColorMap* mapOfCells(QCustomPlot* plot, int size = 10)
 {
   auto* map = plot->add<QCPColorMap>().get();
   map->data()->setSize(size, size);
@@ -431,9 +432,17 @@ QCPColorMap* classicColorMap(QCustomPlot* plot, int size = 10)
   return map;
 }
 
+//! Replots until the picture of the latest data and view is painted.
+void showMap(QCustomPlot* plot, const QCPColorMap* map)
+{
+  plot->replot();
+  QVERIFY(QTest::qWaitFor([&] { return map->pipeline().result() && !map->pipeline().isBusy(); }));
+  plot->replot();
+}
+
 } // namespace
 
-void TestColorMap::QCPColorMap2_contourMirrorsReversedAxis()
+void TestColorMap::QCPColorMap_contourMirrorsReversedAxis()
 {
   // z = x on a 5x5 grid, level at 1.0 -> a vertical line at x = 1. The lines live in data
   // space: reversing the key axis is the replay's business. The recording must be reused as
@@ -447,7 +456,7 @@ void TestColorMap::QCPColorMap2_contourMirrorsReversedAxis()
     for (int vi = 0; vi < 5; ++vi)
       z[ki * 5 + vi] = double(ki); // z = x -> vertical contours
 
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   cm->setData(x, y, z);
   settleColorMap(mPlot, cm);
   cm->setContourLevels({1.0});
@@ -490,12 +499,8 @@ void TestColorMap::QCPColorMap2_contourMirrorsReversedAxis()
   }
 }
 
-void TestColorMap::QCPColorMap2_contourExportDrawsFallback()
+void TestColorMap::QCPColorMap_contourExportDrawsFallback()
 {
-  // The classic map now paints as a GPU command: on export it stacks above
-  // painter-drawn plottables at the end of the layer's pass, as on screen. This
-  // test is about the color map 2, so keep the fixture's classic map out.
-  mColorMap->setVisible(false);
   // toPixmap() paints with pmNoCaching, where the RHI contour layer never
   // receives the lines. The QPainter fallback must draw them instead --
   // previously the export silently dropped every contour.
@@ -508,7 +513,7 @@ void TestColorMap::QCPColorMap2_contourExportDrawsFallback()
     for (int vi = 0; vi < 5; ++vi)
       z[ki * 5 + vi] = double(ki); // z = x -> vertical contours
 
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   cm->setData(x, y, z);
   settleColorMap(mPlot, cm);
   cm->setContourLevels({1.0, 2.0, 3.0});
@@ -525,7 +530,7 @@ void TestColorMap::QCPColorMap2_contourExportDrawsFallback()
 
 // On a log value axis the grid rows are log-spaced: an export line or a label placed as if they
 // were evenly spaced lands far from where the colour changes.
-void TestColorMap::QCPColorMap2_contourExportFollowsALogValueAxis()
+void TestColorMap::QCPColorMap_contourExportFollowsALogValueAxis()
 {
   mPlot->resize(400, 300);
   mPlot->xAxis->setRange(0, 4);
@@ -538,7 +543,7 @@ void TestColorMap::QCPColorMap2_contourExportFollowsALogValueAxis()
   for (int ki = 0; ki < 5; ++ki)
     for (int vi = 0; vi < ny; ++vi)
       z[ki * ny + vi] = std::log10(y[vi]); // horizontal contours at y = 10^level
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   cm->setData(x, y, z);
   settleColorMap(mPlot, cm);
   cm->setContourLevels({1.0, 2.0});
@@ -572,12 +577,8 @@ void TestColorMap::QCPColorMap2_contourExportFollowsALogValueAxis()
 // Auto levels change with the colour scale type; the labels must not keep the old ones.
 // A reversed axis flips the image; the export must show each value at its own coordinate,
 // exactly like the GPU quad does.
-void TestColorMap::QCPColorMap2_exportDrawsTheImageOnAReversedAxis()
+void TestColorMap::QCPColorMap_exportDrawsTheImageOnAReversedAxis()
 {
-  // The classic map now paints as a GPU command: on export it stacks above
-  // painter-drawn plottables at the end of the layer's pass, as on screen. This
-  // test is about the color map 2, so keep the fixture's classic map out.
-  mColorMap->setVisible(false);
   mPlot->resize(400, 300);
   mPlot->xAxis->setRange(0, 4);
   mPlot->xAxis->setRangeReversed(true);
@@ -586,7 +587,7 @@ void TestColorMap::QCPColorMap2_exportDrawsTheImageOnAReversedAxis()
   for (int ki = 0; ki < 5; ++ki)
     for (int vi = 0; vi < 5; ++vi)
       z[ki * 5 + vi] = ki; // dark at x = 0, bright at x = 4
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   cm->setData(x, y, z);
   cm->setGradient(QCPColorGradient(QCPColorGradient::gpGrayscale));
   cm->setDataRange(QCPRange(0, 4));
@@ -599,7 +600,7 @@ void TestColorMap::QCPColorMap2_exportDrawsTheImageOnAReversedAxis()
   QVERIFY2(low < high, qPrintable(QString("x=0.5 is %1, x=3.5 is %2: the image is mirrored").arg(low).arg(high)));
 }
 
-void TestColorMap::QCPColorMap2_contourLabelsFollowAColourScaleToggle()
+void TestColorMap::QCPColorMap_contourLabelsFollowAColourScaleToggle()
 {
   mPlot->resize(400, 300);
   mPlot->xAxis->setRange(0, 4);
@@ -611,7 +612,7 @@ void TestColorMap::QCPColorMap2_contourLabelsFollowAColourScaleToggle()
   for (int ki = 0; ki < n; ++ki)
     for (int vi = 0; vi < n; ++vi)
       z[ki * n + vi] = std::pow(10.0, 3.0 * ki / (n - 1)); // 1..1000 along x
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   cm->setData(x, y, z);
   settleColorMap(mPlot, cm);
   cm->setAutoContourLevels(3);
@@ -628,7 +629,7 @@ void TestColorMap::QCPColorMap2_contourLabelsFollowAColourScaleToggle()
              qPrintable(QString("label level %1 is not a current level").arg(label.level)));
 }
 
-void TestColorMap::QCPColorMap2_contourDegenerateDataClearsLines()
+void TestColorMap::QCPColorMap_contourDegenerateDataClearsLines()
 {
   mPlot->resize(400, 300);
   mPlot->xAxis->setRange(0, 4);
@@ -639,7 +640,7 @@ void TestColorMap::QCPColorMap2_contourDegenerateDataClearsLines()
     for (int vi = 0; vi < 5; ++vi)
       z[ki * 5 + vi] = double(ki); // z = x -> vertical contours
 
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   cm->setData(x, y, z);
   settleColorMap(mPlot, cm);
   cm->setContourLevels({1.0, 2.0, 3.0});
@@ -667,7 +668,7 @@ void TestColorMap::QCPColorMap2_contourDegenerateDataClearsLines()
   QVERIFY2(cm->lastContourLevels().isEmpty(), "degenerate data must clear resolved levels");
 }
 
-void TestColorMap::QCPColorMap2_autoContourLevelsGeometricInLogScale()
+void TestColorMap::QCPColorMap_autoContourLevelsGeometricInLogScale()
 {
   // z spans three decades (1..1000). Linear auto levels would bunch every
   // line at the top decade; under a log Z scale they must space geometrically.
@@ -679,7 +680,7 @@ void TestColorMap::QCPColorMap2_autoContourLevelsGeometricInLogScale()
     for (int ki = 0; ki < 5; ++ki)
       z[ki * 5 + vi] = std::pow(10.0, 3.0 * (ki * 5 + vi) / 24.0);
 
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   cm->setData(x, y, z);
   settleColorMap(mPlot, cm);
   cm->setDataScale(QCPScale::log());
@@ -703,12 +704,8 @@ void TestColorMap::QCPColorMap2_autoContourLevelsGeometricInLogScale()
            qPrintable(QString("first level=%1, expected ~5.6").arg(levels[0])));
 }
 
-void TestColorMap::QCPColorMap2_contourExportAfterRhiDraw()
+void TestColorMap::QCPColorMap_contourExportAfterRhiDraw()
 {
-  // The classic map now paints as a GPU command: it stacks over painter-drawn
-  // content of the same layer, on screen and on export. This test is about the
-  // color map 2, so keep the fixture's classic map out.
-  mColorMap->setVisible(false);
   // An on-screen RHI draw uploads contour lines to the GPU layer only. A
   // later export (pmNoCaching bypasses RHI) must still draw them via the
   // QPainter fallback -- previously they vanished because the fallback
@@ -729,7 +726,7 @@ void TestColorMap::QCPColorMap2_contourExportAfterRhiDraw()
     for (int vi = 0; vi < 5; ++vi)
       z[ki * 5 + vi] = double(ki); // z = x -> vertical contours
 
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   cm->setData(x, y, z);
   cm->setContourLevels({1.0, 2.0, 3.0});
   cm->setContourPen(QPen(Qt::red, 2));
@@ -747,12 +744,8 @@ void TestColorMap::QCPColorMap2_contourExportAfterRhiDraw()
            qPrintable(QString("export after RHI draw must draw contour lines, red pixels=%1").arg(red)));
 }
 
-void TestColorMap::QCPColorMap2_contourExportCachesFallback()
+void TestColorMap::QCPColorMap_contourExportCachesFallback()
 {
-  // The classic map now paints as a GPU command: on export it stacks above
-  // painter-drawn plottables at the end of the layer's pass, as on screen. This
-  // test is about the color map 2, so keep the fixture's classic map out.
-  mColorMap->setVisible(false);
   // Repeated exports of one frame must reuse the export recording, not re-march the full grid
   // on every paint pass. The first export makes it (the screen one is only 300 cells wide).
   mPlot->resize(400, 300);
@@ -764,7 +757,7 @@ void TestColorMap::QCPColorMap2_contourExportCachesFallback()
     for (int vi = 0; vi < 5; ++vi)
       z[ki * 5 + vi] = double(ki); // z = x -> vertical contours
 
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   cm->setData(x, y, z);
   cm->setContourLevels({1.0, 2.0, 3.0});
   cm->setContourPen(QPen(Qt::red, 2));
@@ -799,13 +792,11 @@ void TestColorMap::cleanup()
   delete mPlot;
 }
 
-// QCPColorScale::rescaleDataRange() only looked at classic QCPColorMaps: with a QCPColorMap2
-// (or a QCPHistogram2D) attached it did nothing.
-void TestColorMap::QCPColorScale_rescaleDataRangeIncludesColorMap2()
+void TestColorMap::QCPColorScale_rescaleDataRangeIncludesColorMap()
 {
   auto* scale = new QCPColorScale(mPlot);
   QVERIFY(mPlot->plotLayout()->addElement(0, 1,std::unique_ptr<QCPLayoutElement>(scale)));
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   cm->setColorScale(QCPHandle<QCPColorScale>(scale));
   std::vector<double> x = {0, 1, 2};
   std::vector<double> y = {0, 1};
@@ -817,7 +808,7 @@ void TestColorMap::QCPColorScale_rescaleDataRangeIncludesColorMap2()
   QCOMPARE(scale->dataRange().lower, 5.0);
   QCOMPARE(scale->dataRange().upper, 10.0);
 
-  // All the data, like a classic map: not the bounds of the resampled view, which averaging
+  // All the data: not the bounds of the resampled view, which averaging
   // narrows and which change with the zoom. A ramp over far more columns than pixels.
   std::vector<double> manyX(4000), twoY = {0, 1}, ramp(4000 * 2);
   for (int i = 0; i < 4000; ++i)
@@ -839,7 +830,7 @@ void TestColorMap::QCPColorScale_rescaleDataRangeIncludesColorMap2()
 
 // A resize changes no axis range, so draw() itself asks for a sharper resample. The request turns
 // the pipeline busy, and a busyChanged slot may delete the colour map: it must not run mid-paint.
-void TestColorMap::QCPColorMap2_drawEmitsNoBusyChange()
+void TestColorMap::QCPColorMap_drawEmitsNoBusyChange()
 {
   mPlot->show();
   if (!QTest::qWaitForWindowExposed(mPlot))
@@ -851,7 +842,7 @@ void TestColorMap::QCPColorMap2_drawEmitsNoBusyChange()
   mPlot->resize(400, 300);
   mPlot->xAxis->setRange(0, 4);
   mPlot->yAxis->setRange(0, 4);
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   std::vector<double> x = {0, 1, 2, 3, 4}, y = {0, 1, 2, 3, 4}, z(25, 1.0);
   cm->setData(x, y, z);
   settleColorMap(mPlot, cm);
@@ -907,20 +898,20 @@ void colourSettersSurviveADeletingSlot(QCustomPlot* plot)
 }
 } // namespace
 
-void TestColorMap::QCPColorMap2_colourSlotDeletingTheMapIsSafe()
+void TestColorMap::QCPColorMap_colourSlotDeletingTheMapIsSafe()
 {
   mPlot->removePlottable(QCPHandle<QCPPlottable>(mColorMap));
-  colourSettersSurviveADeletingSlot<QCPColorMap2>(mPlot);
+  colourSettersSurviveADeletingSlot<QCPColorMap>(mPlot);
 }
 
 // A state signal reports the state a listener finds when it runs, not the one the setter saw: two
 // scale changes in one emission scope both arrive as the last of them.
-void TestColorMap::QCPColorMap2_dataScaleSignalCarriesTheCurrentScale()
+void TestColorMap::QCPColorMap_dataScaleSignalCarriesTheCurrentScale()
 {
   mPlot->removePlottable(QCPHandle<QCPPlottable>(mColorMap));
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   QVector<QCPScale> heard;
-  connect(cm, &QCPColorMap2::dataScaleChanged, mPlot,
+  connect(cm, &QCPColorMap::dataScaleChanged, mPlot,
           [&heard](const QCPScale& scale) { heard.append(scale); });
   {
     const QCPEmissionScope scope;
@@ -939,7 +930,7 @@ void TestColorMap::QCPHistogram2D_colourSlotDeletingTheMapIsSafe()
   colourSettersSurviveADeletingSlot<QCPHistogram2D>(mPlot);
 }
 
-// The classic map sanitises its range for the log scale after it signals the scale type.
+// A map sanitises its range for the log scale after it signals the scale type.
 void TestColorMap::QCPColorMap_scaleTypeSlotDeletingTheMapIsSafe()
 {
   mColorMap->setDataRange(QCPRange(-1, 10));
@@ -966,7 +957,7 @@ void TestColorMap::QCPColorScale_rangeSlotDeletingTheScaleIsSafe()
 // A vertical key axis turns the picture: the grid's key runs down the screen. A hot block at
 // key upper, value lower is a wide strip at the top-left; a merely rotated image would put a
 // tall strip there instead.
-void TestColorMap::colourMap2HonoursAVerticalKeyAxis()
+void TestColorMap::colourMapHonoursAVerticalKeyAxis()
 {
   mPlot->removePlottable(QCPHandle<QCPPlottable>(mColorMap));
   mPlot->resize(200, 200);
@@ -975,7 +966,7 @@ void TestColorMap::colourMap2HonoursAVerticalKeyAxis()
   mPlot->yAxis->setRange(0, 7);
   mPlot->xAxis->setRange(0, 3);
 
-  auto* map = mPlot->axisRect()->add<QCPColorMap2>(mPlot->yAxis, mPlot->xAxis).get();
+  auto* map = mPlot->axisRect()->add<QCPColorMap>(mPlot->yAxis, mPlot->xAxis).get();
   std::vector<double> keys, values, z;
   for (int k = 0; k < 8; ++k)
     keys.push_back(k);
@@ -996,7 +987,7 @@ void TestColorMap::colourMap2HonoursAVerticalKeyAxis()
                           area.top() + qRound(fy * area.height()));
   };
   if (qGray(at(0.4, 0.15)) <= 200 || qGray(at(0.15, 0.4)) >= 50)
-    keepImagesForCi(QStringLiteral("colourMap2HonoursAVerticalKeyAxis"), exported, QImage());
+    keepImagesForCi(QStringLiteral("colourMapHonoursAVerticalKeyAxis"), exported, QImage());
   QVERIFY2(qGray(at(0.4, 0.15)) > 200, "the key-upper, value-lower block is not at the top-left");
   QVERIFY2(qGray(at(0.15, 0.4)) < 50, "the picture is rotated, not turned onto the vertical key axis");
 }
@@ -1004,7 +995,7 @@ void TestColorMap::colourMap2HonoursAVerticalKeyAxis()
 // A map made before its plot is laid out is resampled for a 0x0 axis rect: a 4x4 image. The
 // job for the real size may still be running when the plot is exported; the export must not
 // take that job for done and draw the 4x4 image (seen on macOS CI, where the job was slower).
-void TestColorMap::colourMap2ExportWaitsForNoJobOfItsSize()
+void TestColorMap::colourMapExportWaitsForNoJobOfItsSize()
 {
   mPlot->removePlottable(QCPHandle<QCPPlottable>(mColorMap));
   mPlot->resize(200, 200);
@@ -1013,7 +1004,7 @@ void TestColorMap::colourMap2ExportWaitsForNoJobOfItsSize()
   mPlot->xAxis->setRange(0, 7);
   mPlot->yAxis->setRange(0, 1);
 
-  auto* map = mPlot->add<QCPColorMap2>().get();
+  auto* map = mPlot->add<QCPColorMap>().get();
   map->pipeline().setScheduler(nullptr); // jobs run at once; only their delivery waits
   std::vector<double> keys, values, z;
   for (int k = 0; k < 8; ++k)
@@ -1043,12 +1034,12 @@ void TestColorMap::colourMap2ExportWaitsForNoJobOfItsSize()
 namespace
 {
 //! Eight columns of rising level, resampled and shown. Jobs run at once; only their delivery waits.
-QCPColorMap2* shownRamp(QCustomPlot* plot)
+QCPColorMap* shownRamp(QCustomPlot* plot)
 {
   plot->resize(200, 200);
   plot->xAxis->setRange(0, 7);
   plot->yAxis->setRange(0, 1);
-  auto* map = plot->add<QCPColorMap2>().get();
+  auto* map = plot->add<QCPColorMap>().get();
   map->pipeline().setScheduler(nullptr);
   std::vector<double> keys, values = { 0.0, 1.0 }, z;
   for (int k = 0; k < 8; ++k)
@@ -1088,7 +1079,7 @@ void TestColorMap::anOlderJobDoesNotReplaceASynchronousResult()
 }
 
 // The jobs for the screen are still on their way: the export draws the range of now, by itself.
-void TestColorMap::colourMap2ExportWhileJobsRunDrawsTheLatestRange()
+void TestColorMap::colourMapExportWhileJobsRunDrawsTheLatestRange()
 {
   mPlot->removePlottable(QCPHandle<QCPPlottable>(mColorMap));
   auto* map = shownRamp(mPlot);
@@ -1196,17 +1187,17 @@ void TestColorMap::contourLabelsFollowAVerticalKeyAxis()
 }
 
 // A taken colour map drops its plot's scale, and joins the scale of the rect it is added to.
-void TestColorMap::colourMap2JoinsItsNewPlotsScaleWhenAdded()
+void TestColorMap::colourMapJoinsItsNewPlotsScaleWhenAdded()
 {
   mPlot->removePlottable(QCPHandle<QCPPlottable>(mColorMap)); // the fixture's map shares the rect's scale
-  auto* map = mPlot->add<QCPColorMap2>().get();
+  auto* map = mPlot->add<QCPColorMap>().get();
   const auto oldScale = mPlot->axisRect()->colorScale();
   QVERIFY(oldScale);
   QVERIFY(qcp::pointers(oldScale->users()).contains(map));
 
   QCustomPlot other;
   other.resize(400, 300);
-  auto taken = mPlot->take(qcp::makeHandle<QCPHandle<QCPColorMap2>>(map));
+  auto taken = mPlot->take(qcp::makeHandle<QCPHandle<QCPColorMap>>(map));
   QVERIFY(taken);
   QVERIFY2(oldScale->users().isEmpty(), "the taken map still uses its old plot's scale");
 
@@ -1223,7 +1214,7 @@ void TestColorMap::QCPColorScale_gradientSlotDeletingTheScaleIsSafe()
 {
   auto* scale = new QCPColorScale(mPlot);
   scale->setGradient(QCPColorGradient(QCPColorGradient::gpHot));
-  auto* map = mPlot->add<QCPColorMap2>().get();
+  auto* map = mPlot->add<QCPColorMap>().get();
   map->setColorScale(QCPHandle<QCPColorScale>(scale));
   const QPointer<QCPColorScale> alive(scale);
   QCPColorGradient seen = map->gradient();
@@ -1261,9 +1252,9 @@ void forgetsADeletedColorScale(QCustomPlot* plot, Map* map)
 }
 } // namespace
 
-void TestColorMap::QCPColorMap2_forgetsADeletedColorScale()
+void TestColorMap::QCPColorMap_forgetsADeletedColorScale()
 {
-  forgetsADeletedColorScale(mPlot, mPlot->add<QCPColorMap2>().get());
+  forgetsADeletedColorScale(mPlot, mPlot->add<QCPColorMap>().get());
 }
 
 void TestColorMap::QCPHistogram2D_forgetsADeletedColorScale()
@@ -1271,12 +1262,12 @@ void TestColorMap::QCPHistogram2D_forgetsADeletedColorScale()
   forgetsADeletedColorScale(mPlot, mPlot->add<QCPHistogram2D>().get());
 }
 
-void TestColorMap::QCPColorMap_forgetsADeletedColorScale()
+void TestColorMap::aColorMappedForgetsADeletedColorScale()
 {
   forgetsADeletedColorScale(mPlot, mColorMap);
 }
 
-// The classic map applied the scale's gradient, range and type, then connected, unguarded.
+// A map applied the scale's gradient, range and type, then connected, unguarded.
 void TestColorMap::QCPColorMap_colorScaleSlotDeletingTheMapIsSafe()
 {
   auto* scale = new QCPColorScale(mPlot);
@@ -1300,7 +1291,7 @@ void TestColorMap::QCPColorScale_rescaleSeesEveryUser()
     map->data()->setCell(0, 0, 1.0);
     map->data()->recalculateDataBounds();
 
-    auto* map2 = mPlot->add<QCPColorMap2>().get();
+    auto* map2 = mPlot->add<QCPColorMap>().get();
     map2->setColorScale(QCPHandle<QCPColorScale>(scale));
     map2->setData(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 },
                   std::vector<double>(4, 5.0));
@@ -1325,7 +1316,7 @@ void TestColorMap::QCPColorScale_aSetterOnOneUserReachesTheOthers()
 {
     auto* scale = new QCPColorScale(mPlot);
     auto* map = mPlot->add<QCPColorMap>().get();
-    auto* map2 = mPlot->add<QCPColorMap2>().get();
+    auto* map2 = mPlot->add<QCPColorMap>().get();
     map->setColorScale(QCPHandle<QCPColorScale>(scale));
     map2->setColorScale(QCPHandle<QCPColorScale>(scale));
 
@@ -1363,7 +1354,7 @@ void TestColorMap::QCPColorScale_deletingTheScaleIsNoticed()
 {
     auto* scale = new QCPColorScale(mPlot);
     auto* map = mPlot->add<QCPColorMap>().get();
-    auto* map2 = mPlot->add<QCPColorMap2>().get();
+    auto* map2 = mPlot->add<QCPColorMap>().get();
     auto* hist = mPlot->add<QCPHistogram2D>().get();
     map->setColorScale(QCPHandle<QCPColorScale>(scale));
     map2->setColorScale(QCPHandle<QCPColorScale>(scale));
@@ -1373,7 +1364,7 @@ void TestColorMap::QCPColorScale_deletingTheScaleIsNoticed()
 
     int forgotten[3] = {};
     connect(map, &QCPColorMap::colorScaleChanged, map, [&] { ++forgotten[0]; });
-    connect(map2, &QCPColorMap2::colorScaleChanged, map2, [&] { ++forgotten[1]; });
+    connect(map2, &QCPColorMap::colorScaleChanged, map2, [&] { ++forgotten[1]; });
     connect(hist, &QCPHistogram2D::colorScaleChanged, hist, [&] { ++forgotten[2]; });
 
     delete scale;
@@ -1394,7 +1385,7 @@ void TestColorMap::QCPColorScale_deletingAUserLeavesTheScaleList()
 {
     auto* scale = new QCPColorScale(mPlot);
     auto* map = mPlot->add<QCPColorMap>().get();
-    auto* map2 = mPlot->add<QCPColorMap2>().get();
+    auto* map2 = mPlot->add<QCPColorMap>().get();
     map->setColorScale(QCPHandle<QCPColorScale>(scale));
     map2->setColorScale(QCPHandle<QCPColorScale>(scale));
     QCOMPARE(scale->users().size(), 2);
@@ -1406,12 +1397,8 @@ void TestColorMap::QCPColorScale_deletingAUserLeavesTheScaleList()
 
 // The colour-map image is a GPU quad composited after the layer's paint buffer: labels painted
 // into that buffer end up under the image.
-void TestColorMap::QCPColorMap2_contourLabelsShowOnTheGpuFrame()
+void TestColorMap::QCPColorMap_contourLabelsShowOnTheGpuFrame()
 {
-  // The classic map now paints as a GPU command: it stacks over painter-drawn
-  // content of the same layer, on screen and on export. This test is about the
-  // color map 2, so keep the fixture's classic map out.
-  mColorMap->setVisible(false);
   if (!fontDrawsGlyphs())
     QSKIP("no usable font: labels draw no pixels");
   mPlot->resize(400, 300);
@@ -1427,7 +1414,7 @@ void TestColorMap::QCPColorMap2_contourLabelsShowOnTheGpuFrame()
   for (int ki = 0; ki < n; ++ki)
     for (int vi = 0; vi < n; ++vi)
       z[ki * n + vi] = x[ki];
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   cm->setData(x, y, z);
   cm->setContourLevels({1.0, 2.0, 3.0});
   cm->setContourPen(QPen(Qt::red, 1));
@@ -1451,7 +1438,7 @@ void TestColorMap::QCPColorMap2_contourLabelsShowOnTheGpuFrame()
 namespace
 {
 //! A shown plot with a 41×41 colour map (z = x) and vertical contours at 1, 2, 3; null without QRhi.
-QCPColorMap2* contouredGpuMap(QCustomPlot* plot)
+QCPColorMap* contouredGpuMap(QCustomPlot* plot)
 {
   plot->resize(400, 300);
   plot->show();
@@ -1466,7 +1453,7 @@ QCPColorMap2* contouredGpuMap(QCustomPlot* plot)
   for (int ki = 0; ki < n; ++ki)
     for (int vi = 0; vi < n; ++vi)
       z[ki * n + vi] = x[ki];
-  auto* cm = plot->add<QCPColorMap2>().get();
+  auto* cm = plot->add<QCPColorMap>().get();
   cm->setData(x, y, z);
   // A grayscale image and a red pen: red pixels are the contour lines, nothing else.
   cm->setGradient(QCPColorGradient::gpGrayscale);
@@ -1480,7 +1467,7 @@ QCPColorMap2* contouredGpuMap(QCustomPlot* plot)
 
 // Panning past the data hides the GPU quad and its lines; panning back before a new resample
 // lands shows the image again, and the lines must come back with it.
-void TestColorMap::QCPColorMap2_contourLinesComeBackAfterAPanAwayAndBack()
+void TestColorMap::QCPColorMap_contourLinesComeBackAfterAPanAwayAndBack()
 {
   auto* cm = contouredGpuMap(mPlot);
   if (!cm)
@@ -1495,7 +1482,7 @@ void TestColorMap::QCPColorMap2_contourLinesComeBackAfterAPanAwayAndBack()
 }
 
 // The label overlay is a full axis-rect texture: a repaint that changes nothing must not upload it.
-void TestColorMap::QCPColorMap2_unchangedLabelsAreNotUploadedAgain()
+void TestColorMap::QCPColorMap_unchangedLabelsAreNotUploadedAgain()
 {
   auto* cm = contouredGpuMap(mPlot);
   if (!cm)
@@ -1511,12 +1498,8 @@ void TestColorMap::QCPColorMap2_unchangedLabelsAreNotUploadedAgain()
   QVERIFY(!cm->lastContourLabels().isEmpty());
 }
 
-void TestColorMap::QCPColorMap2_contourLabelsDrawSpacedInsideThePlot()
+void TestColorMap::QCPColorMap_contourLabelsDrawSpacedInsideThePlot()
 {
-  // The classic map now paints as a GPU command: on export it stacks above
-  // painter-drawn plottables at the end of the layer's pass, as on screen. This
-  // test is about the color map 2, so keep the fixture's classic map out.
-  mColorMap->setVisible(false);
   if (!fontDrawsGlyphs())
     QSKIP("no usable font: labels draw no pixels");
   mPlot->resize(400, 300);
@@ -1530,7 +1513,7 @@ void TestColorMap::QCPColorMap2_contourLabelsDrawSpacedInsideThePlot()
   for (int ki = 0; ki < n; ++ki)
     for (int vi = 0; vi < n; ++vi)
       z[ki * n + vi] = x[ki]; // z = x -> vertical contours
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   cm->setData(x, y, z);
   settleColorMap(mPlot, cm);
   cm->setContourLevels({1.0, 2.0, 3.0});
@@ -1560,17 +1543,17 @@ void TestColorMap::QCPColorMap2_contourLabelsDrawSpacedInsideThePlot()
     for (int j = i + 1; j < labels.size(); ++j)
     {
       const double d = QLineF(labels[i].position, labels[j].position).length();
-      QVERIFY2(d >= QCPColorMap2::kContourLabelClearance, "labels must not overlap");
+      QVERIFY2(d >= QCPColorMap::kContourLabelClearance, "labels must not overlap");
       if (labels[i].level == labels[j].level)
-        QVERIFY2(d >= QCPColorMap2::kContourLabelSpacing, "labels of one level must be spaced");
+        QVERIFY2(d >= QCPColorMap::kContourLabelSpacing, "labels of one level must be spaced");
     }
 }
 
 // rescaleDataRange() on a colour map 2 fits the resampled view; with true it fits all the data.
 // Called through the base, as generic code does.
-void TestColorMap::QCPColorMap2_rescaleKeepsItsViewMeaning()
+void TestColorMap::QCPColorMap_rescaleKeepsItsViewMeaning()
 {
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   std::vector<double> manyX(4000), twoY = {0, 1}, ramp(4000 * 2);
   for (int i = 0; i < 4000; ++i)
   {
@@ -1605,18 +1588,15 @@ void TestColorMap::QCPColorMap_rescaleThroughTheBaseRecalculates()
   QCOMPARE(map->dataRange().upper, 1.5);
 }
 
-// A classic colour map records one image and nothing else: the corners span the
-// data range grown by half a cell, so the picture covers the outer half cells.
-void TestColorMap::colourMapIsOneImageCommand()
+// Cells are recorded as one image and nothing else: its corners are half a cell out of the range.
+void TestColorMap::cellsAreOneImageWithWholeOuterCells()
 {
   mPlot->resize(400, 300);
-  mPlot->xAxis->setRange(0, 10);
-  mPlot->yAxis->setRange(0, 10);
-  auto* map = classicColorMap(mPlot, 10);
-  map->setInterpolate(false);
-  mPlot->replot();
+  mPlot->xAxis->setRange(-2, 12);
+  mPlot->yAxis->setRange(-2, 12);
+  auto* map = mapOfCells(mPlot, 10);
+  showMap(mPlot, map);
 
-  QCOMPARE(map->mCore.recordingCount(), 1);
   QCOMPARE(map->mCore.recordedCommandCount(), 1);
   const auto& commands = map->mCore.recordedList().commands;
   QCOMPARE(int(commands.size()), 1);
@@ -1628,27 +1608,23 @@ void TestColorMap::colourMapIsOneImageCommand()
   const auto* b = std::get_if<QCP::Data>(&image->b);
   QVERIFY(a && b);
   const double half = 0.5 * 10.0 / 9.0;
-  QVERIFY2(qAbs(a->x + half) < 1e-12,
-           "a is the top-left texel, half a cell left of the key range");
-  QVERIFY2(qAbs(a->y - (10.0 + half)) < 1e-12, "a is half a cell above the value range");
-  QVERIFY2(qAbs(b->x - (10.0 + half)) < 1e-12, "b is half a cell right of the key range");
-  QVERIFY2(qAbs(b->y + half) < 1e-12,
-           "b is the bottom-right texel, half a cell below the value range");
+  QVERIFY2(qAbs(a->x + half) < 1e-9, "a is the top-left corner, half a cell left of the key range");
+  QVERIFY2(qAbs(a->y - (10.0 + half)) < 1e-9, "a is half a cell above the value range");
+  QVERIFY2(qAbs(b->x - (10.0 + half)) < 1e-9, "b is half a cell right of the key range");
+  QVERIFY2(qAbs(b->y + half) < 1e-9, "b is half a cell below the value range");
 }
 
-// A symlog key axis spaces its cells evenly in the scale's own space, so the picture grows by half
-// a scale-space step at each edge. Half a data-space cell would be 0.5556 here and would squash
-// the outer bands; the scale-space rule gives 0.1056.
+// On a symlog axis half a cell is half the way to the next centre as the axis shows it: 0.44 below
+// the first centre here, where half a cell of the data would be 0.56.
 void TestColorMap::aSymlogKeyAxisGrowsTheCornersInScaleSpace()
 {
   mPlot->resize(400, 300);
   mPlot->xAxis->setScale(QCPScale::symlog(1));
   mPlot->xAxis->setRange(-1e4, 1e4);
-  auto* map = classicColorMap(mPlot, 10);
-  map->setInterpolate(false);
-  mPlot->replot();
+  mPlot->yAxis->setRange(-2, 12);
+  auto* map = mapOfCells(mPlot, 10);
+  showMap(mPlot, map);
 
-  QCOMPARE(map->mCore.recordingCount(), 1);
   const auto& commands = map->mCore.recordedList().commands;
   QCOMPARE(int(commands.size()), 1);
   const auto* image = std::get_if<qcp::ImageCmd>(&commands.front());
@@ -1658,17 +1634,14 @@ void TestColorMap::aSymlogKeyAxisGrowsTheCornersInScaleSpace()
   QVERIFY(a && b);
 
   const QCPScale& keyScale = mPlot->xAxis->scale();
-  const double half = 0.5 * qAbs(keyScale.toScale(10.0) - keyScale.toScale(0.0)) / 9.0;
-  const double left = keyScale.fromScale(keyScale.toScale(0.0) - half);
-  const double right = keyScale.fromScale(keyScale.toScale(10.0) + half);
-  QVERIFY2(qAbs(a->x - left) < 1e-12,
+  const auto shown = [&](int column) { return keyScale.toScale(column * 10.0 / 9.0); };
+  const double left = keyScale.fromScale(shown(0) - 0.5 * (shown(1) - shown(0)));
+  const double right = keyScale.fromScale(shown(9) + 0.5 * (shown(9) - shown(8)));
+  QVERIFY2(qAbs(a->x - left) < 1e-9,
            qPrintable(QStringLiteral("a->x is %1, the scale-space edge is %2").arg(a->x).arg(left)));
-  QVERIFY2(qAbs(b->x - right) < 1e-12,
+  QVERIFY2(qAbs(b->x - right) < 1e-9,
            qPrintable(QStringLiteral("b->x is %1, the scale-space edge is %2").arg(b->x).arg(right)));
-  QVERIFY2(a->x > -0.5, "the corner is half a scale step out, not half a data cell (-0.5556)");
-  // The value axis is linear and keeps the data-space rule.
-  QVERIFY2(qAbs(a->y - (10.0 + 0.5 * 10.0 / 9.0)) < 1e-12,
-           "a linear value axis is unchanged");
+  QVERIFY2(qAbs(a->y - (10.0 + 0.5 * 10.0 / 9.0)) < 1e-9, "a linear value axis is unchanged");
 }
 
 // With a vertical key axis the image is transposed; the GPU frame and the
@@ -1697,7 +1670,7 @@ void TestColorMap::verticalKeyAxisMapMatchesTheExport()
   map->rescaleDataRange();
   mPlot->yAxis->setRange(0, 10);
   mPlot->xAxis->setRange(0, 12);
-  mPlot->replot(QCustomPlot::rpImmediateRefresh);
+  showMap(mPlot, map);
 
   const QImage gpu = mPlot->grabFramebuffer();
   // The frame is in device pixels: export the same logical plot at the screen's ratio, not a
@@ -1728,79 +1701,25 @@ void TestColorMap::verticalKeyAxisMapMatchesTheExport()
     }
 }
 
-// The tight boundary keeps the corners on the data range and crops half a cell
-// of the oversampled image on each side instead.
-void TestColorMap::tightBoundaryCropsHalfACell()
+void TestColorMap::aTightBoundaryEndsAtTheCentresOfTheCells()
 {
-  auto* map = classicColorMap(mPlot, 10);
-  map->setInterpolate(false); // oversampling factor 11, image 110x110
-  map->setTightBoundary(true);
-  mPlot->replot();
-
-  const auto& tightCommands = map->mCore.recordedList().commands;
-  QCOMPARE(int(tightCommands.size()), 1);
-  const auto* tight = std::get_if<qcp::ImageCmd>(&tightCommands.front());
-  QVERIFY(tight);
-  const auto* a = std::get_if<QCP::Data>(&tight->a);
-  const auto* b = std::get_if<QCP::Data>(&tight->b);
-  QVERIFY(a && b);
-  QCOMPARE(a->x, 0.0);
-  QCOMPARE(a->y, 10.0);
-  QCOMPARE(b->x, 10.0);
-  QCOMPARE(b->y, 0.0);
-  QCOMPARE(tight->pixels->image.size(), QSize(110, 110));
-  QCOMPARE(tight->pixels->source, QRectF(5.5, 5.5, 99, 99));
-
-  // Without oversampling one texel is one cell, so half a cell is half a texel.
-  map->setInterpolate(true);
-  mPlot->replot();
-  const auto& smoothCommands = map->mCore.recordedList().commands;
-  QCOMPARE(int(smoothCommands.size()), 1);
-  const auto* smooth = std::get_if<qcp::ImageCmd>(&smoothCommands.front());
-  QVERIFY(smooth);
-  QCOMPARE(smooth->pixels->image.size(), QSize(10, 10));
-  QCOMPARE(smooth->pixels->source, QRectF(0.5, 0.5, 9, 9));
-  QVERIFY(smooth->pixels->smooth);
-
-  // A loose boundary draws the whole image and grows the corners by half a cell.
-  map->setInterpolate(false);
-  map->setTightBoundary(false);
-  mPlot->replot();
-  const auto& looseCommands = map->mCore.recordedList().commands;
-  QCOMPARE(int(looseCommands.size()), 1);
-  const auto* loose = std::get_if<qcp::ImageCmd>(&looseCommands.front());
-  QVERIFY(loose);
-  const auto* looseA = std::get_if<QCP::Data>(&loose->a);
-  const auto* looseB = std::get_if<QCP::Data>(&loose->b);
-  QVERIFY(looseA && looseB);
-  const double half = 0.5 * 10.0 / 9.0;
-  QVERIFY(qAbs(looseA->x + half) < 1e-12);
-  QVERIFY(qAbs(looseB->x - (10.0 + half)) < 1e-12);
-  QCOMPARE(loose->pixels->source, QRectF(0, 0, 110, 110));
-}
-
-// A pan moves the picture without rebuilding it and without a new recording;
-// new cells do both.
-void TestColorMap::aPanDoesNotRebuildTheImage()
-{
-  auto* map = classicColorMap(mPlot, 10);
-  mPlot->replot();
-  QCOMPARE(map->mImageBuildCount, 1);
-  QCOMPARE(map->mCore.recordingCount(), 1);
-
-  map->data()->setCell(0, 0, 1.0);
-  mPlot->replot();
-  QCOMPARE(map->mImageBuildCount, 2);
-  QCOMPARE(map->mCore.recordingCount(), 2);
-
-  for (int i = 0; i < 5; ++i)
+  mPlot->xAxis->setRange(-2, 12);
+  mPlot->yAxis->setRange(-2, 12);
+  auto* map = mapOfCells(mPlot, 10);
+  const auto corners = [&]
   {
-    mPlot->xAxis->setRange(1.0 + i, 11.0 + i);
-    mPlot->replot();
-  }
-  QCOMPARE(map->mImageBuildCount, 2);
-  QCOMPARE(map->mCore.recordingCount(), 2);
+    showMap(mPlot, map);
+    const auto* image = std::get_if<qcp::ImageCmd>(&map->mCore.recordedList().commands.front());
+    const auto* a = std::get_if<QCP::Data>(&image->a);
+    const auto* b = std::get_if<QCP::Data>(&image->b);
+    return QRectF(QPointF(a->x, a->y), QPointF(b->x, b->y));
+  };
+  const double half = 0.5 * 10.0 / 9.0;
+  QCOMPARE(corners(), QRectF(QPointF(-half, 10 + half), QPointF(10 + half, -half)));
+  map->setTightBoundary(true);
+  QCOMPARE(corners(), QRectF(QPointF(0, 10), QPointF(10, 0)));
 }
+
 
 // The exported picture of a plain map must stay the one the painter drew before
 // the map recorded an image. The reference was rendered by the previous code.
@@ -1895,13 +1814,13 @@ void TestColorMap::theHotCellLandsInItsCornerOnEveryAxisLayout()
   }
 }
 
-void TestColorMap::colourMap2IsOneImageCommand()
+void TestColorMap::colourMapIsOneImageCommand()
 {
   mColorMap->setVisible(false);
   mPlot->resize(400, 300);
   mPlot->xAxis->setRange(0, 4);
   mPlot->yAxis->setRange(0, 4);
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   std::vector<double> x = { 0, 1, 2, 3, 4 };
   std::vector<double> y = { 0, 1, 2, 3, 4 };
   std::vector<double> z(25);
@@ -1937,7 +1856,7 @@ void TestColorMap::aPanDoesNotRecolour()
   mPlot->xAxis->setRange(0, 4);
   mPlot->yAxis->setRange(0, 4);
 
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   std::vector<double> x(50), y(50);
   std::vector<double> z(2500);
   for (int i = 0; i < 50; ++i)
@@ -1995,7 +1914,7 @@ void TestColorMap::contoursAreDataPolylines()
   mPlot->resize(400, 300);
   mPlot->xAxis->setRange(0, 4);
   mPlot->yAxis->setRange(0, 4);
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   std::vector<double> x = { 0, 1, 2, 3, 4 };
   std::vector<double> y = { 0, 1, 2, 3, 4 };
   std::vector<double> z(25);
@@ -2047,7 +1966,7 @@ void TestColorMap::contoursDrawOverTheImageOnTheGpu()
   mPlot->xAxis->setRange(0, 4);
   mPlot->yAxis->setRange(0, 4);
 
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   std::vector<double> x(41), y(41);
   std::vector<double> z(41 * 41);
   for (int i = 0; i < 41; ++i)
@@ -2105,7 +2024,7 @@ void TestColorMap::noColourMapLayerIsCreated()
   mPlot->resize(400, 300);
   mPlot->xAxis->setRange(0, 4);
   mPlot->yAxis->setRange(0, 4);
-  auto* cm = mPlot->add<QCPColorMap2>().get();
+  auto* cm = mPlot->add<QCPColorMap>().get();
   std::vector<double> x = { 0, 1, 2, 3, 4 };
   std::vector<double> y = { 0, 1, 2, 3, 4 };
   std::vector<double> z(25, 1.0);
@@ -2123,26 +2042,26 @@ void TestColorMap::noColourMapLayerIsCreated()
 }
 
 // What a colour map chose before the add wins: the rect's scale fills only what was never set.
-void TestColorMap::QCPColorMap2_aChosenGradientSurvivesTheRectsScale()
+void TestColorMap::QCPColorMap_aChosenGradientSurvivesTheRectsScale()
 {
   const std::vector<double> x = { 0, 1, 2 };
   const std::vector<double> y = { 0, 1 };
   const std::vector<double> z = { 1, 2, 3, 4, 5, 6 };
 
-  const auto maker = mPlot->axisRect()->add<QCPColorMap2>(x, y, z);
+  const auto maker = mPlot->axisRect()->add<QCPColorMap>(x, y, z);
   QVERIFY(maker);
   const auto scale = mPlot->axisRect()->colorScale();
   QVERIFY(scale);
   scale->setGradient(QCPColorGradient(QCPColorGradient::gpGrayscale));
 
-  auto chosen = std::make_unique<QCPColorMap2>(x, y, z);
+  auto chosen = std::make_unique<QCPColorMap>(x, y, z);
   chosen->setGradient(QCPColorGradient(QCPColorGradient::gpJet));
   const auto kept = mPlot->add(std::move(chosen));
   QVERIFY(kept);
   QVERIFY(kept->gradient() == QCPColorGradient(QCPColorGradient::gpJet));
 
   // A map that chose nothing takes the scale's, as it always did.
-  const auto plain = mPlot->axisRect()->add<QCPColorMap2>(x, y, z);
+  const auto plain = mPlot->axisRect()->add<QCPColorMap>(x, y, z);
   QVERIFY(plain);
   QVERIFY(plain->gradient() == QCPColorGradient(QCPColorGradient::gpGrayscale));
 }
@@ -2193,7 +2112,7 @@ struct NineCells
     QCPScale scale;
     QCPAxis* keyAxis;
     QCPAxis* valueAxis;
-    QCPColorMap2* map;
+    QCPColorMap* map;
 
     explicit NineCells(const QCPScale& axisScale, bool vertical = false, bool reversed = false)
             : scale(axisScale)
@@ -2212,7 +2131,7 @@ struct NineCells
         }
         look(-1, 3, -1, 3);
         map = plot.axisRect()
-                  ->add<QCPColorMap2>(QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis))
+                  ->add<QCPColorMap>(QCPHandle<QCPAxis>(keyAxis), QCPHandle<QCPAxis>(valueAxis))
                   .get();
         const std::vector<double> centres { at(0), at(1), at(2) };
         map->setData(centres, centres, std::vector<double>(9, 1.0));
@@ -2385,7 +2304,7 @@ void TestColorMap::tightBoundaryIsAProperty()
 {
     NineCells cells(QCPScale::linear());
     QVERIFY(!cells.map->tightBoundary());
-    QSignalSpy changed(cells.map, &QCPColorMap2::tightBoundaryChanged);
+    QSignalSpy changed(cells.map, &QCPColorMap::tightBoundaryChanged);
     cells.map->setTightBoundary(true);
     cells.map->setTightBoundary(true);
     QVERIFY(cells.map->tightBoundary());
@@ -2438,9 +2357,304 @@ void TestColorMap::interpolateIsAProperty()
 {
     NineCells cells(QCPScale::linear());
     QVERIFY(!cells.map->interpolate());
-    QSignalSpy changed(cells.map, &QCPColorMap2::interpolateChanged);
+    QSignalSpy changed(cells.map, &QCPColorMap::interpolateChanged);
     cells.map->setInterpolate(true);
     cells.map->setInterpolate(true);
     QVERIFY(cells.map->interpolate());
     QCOMPARE(changed.count(), 1);
+}
+
+namespace
+{
+//! Three by three grey cells on a plot without visible axes, shown over the range 0 to 1.
+struct GreyCells
+{
+    NineCells nine { QCPScale::linear() };
+    QCPColorMap* map = nine.map;
+    QCustomPlot& plot = nine.plot;
+
+    GreyCells()
+    {
+        map->setDataRange(QCPRange(0, 1));
+        map->data()->setSize(3, 3);
+        map->data()->setRange(QCPRange(10, 30), QCPRange(10, 30));
+    }
+
+    [[nodiscard]] int grey(int keyIndex, int valueIndex) const
+    {
+        return qGray(plot.toPixmap(400, 400, 1).toImage().pixel(nine.pixel(keyIndex, valueIndex)));
+    }
+};
+
+std::optional<QCPRange> keyRangeOf(const QCPColorMap* map)
+{
+    bool found = false;
+    const QCPRange range = map->getKeyRange(found);
+    return found ? std::optional(range) : std::nullopt;
+}
+
+std::optional<QCPRange> valueRangeOf(const QCPColorMap* map, const QCPRange& inKeyRange = {})
+{
+    bool found = false;
+    const QCPRange range = map->getValueRange(found, QCP::sdBoth, inKeyRange);
+    return found ? std::optional(range) : std::nullopt;
+}
+
+bool isIdle(const QCPColorMap* map)
+{
+    return QTest::qWaitFor([map] { return !map->pipeline().isBusy(); });
+}
+}
+
+void TestColorMap::cellsAndArraysGiveTheSamePicture_data() { addAxisLayouts(); }
+
+void TestColorMap::cellsAndArraysGiveTheSamePicture()
+{
+    QFETCH(QCPScale, scale);
+    QFETCH(bool, vertical);
+    QFETCH(bool, reversed);
+    NineCells fromCells(scale, vertical, reversed), fromArrays(scale, vertical, reversed);
+    QCPColorMapData cells(7, 5, QCPRange(fromCells.at(0), fromCells.at(2)),
+                          QCPRange(fromCells.at(0), fromCells.at(2)));
+    std::vector<double> keys(7), values(5), z;
+    for (int k = 0; k < 7; ++k)
+        for (int v = 0; v < 5; ++v)
+        {
+            cells.setCell(k, v, 1 + ((k * 3 + v) % 8) / 8.0);
+            cells.cellToCoord(k, v, &keys[std::size_t(k)], &values[std::size_t(v)]);
+            z.push_back(cells.cell(k, v));
+        }
+    fromCells.map->setData(cells);
+    fromArrays.map->setData(keys, values, z);
+    for (const bool smooth : { false, true })
+        for (const bool tight : { false, true })
+        {
+            for (const NineCells* one : { &fromCells, &fromArrays })
+            {
+                one->map->setInterpolate(smooth);
+                one->map->setTightBoundary(tight);
+            }
+            const QImage expected = fromArrays.plot.toPixmap(400, 400, 1).toImage();
+            QCOMPARE(fromCells.plot.toPixmap(400, 400, 1).toImage(), expected);
+            QVERIFY(expected != QImage(expected.size(), expected.format()));
+        }
+}
+
+void TestColorMap::aNewMapIsEmpty()
+{
+    QVERIFY(mColorMap->data().isEmpty());
+    QVERIFY(!keyRangeOf(mColorMap));
+    QVERIFY(!valueRangeOf(mColorMap));
+    const QCPRange chosen = mColorMap->dataRange();
+    mColorMap->rescaleDataRange();
+    QCOMPARE(mColorMap->dataRange(), chosen);
+    mPlot->replot();
+    QCOMPARE(mColorMap->mCore.recordedCommandCount(), 0);
+    QVERIFY(!mColorMap->busy());
+}
+
+void TestColorMap::editedCellsShowInTheNextReplot()
+{
+    GreyCells cells;
+    showMap(&cells.plot, cells.map);
+    cells.map->data()->setCell(1, 2, 0.5);
+    QVERIFY(cells.plot.isRepaintQueued());
+    QVERIFY(QTest::qWaitFor([&] { return cells.map->pipeline().result()->dataBounds().upper == 0.5; }));
+}
+
+void TestColorMap::editedCellsShowWithoutAScheduler()
+{
+    GreyCells cells;
+    showMap(&cells.plot, cells.map);
+    cells.map->pipeline().setScheduler(nullptr);
+    cells.map->data()->setCell(1, 2, 0.5);
+    cells.plot.replot();
+    QCoreApplication::processEvents(); // the job ran in replot(), and its result is delivered here
+    QCOMPARE(cells.map->pipeline().result()->dataBounds().upper, 0.5);
+}
+
+void TestColorMap::anExportRightAfterAnEditShowsIt()
+{
+    GreyCells cells;
+    QCOMPARE(cells.grey(1, 1), 0);
+    cells.map->data()->setCell(1, 1, 1.0);
+    QCOMPARE(cells.grey(1, 1), 255);
+    QCOMPARE(cells.grey(0, 1), 0);
+    cells.map->data()->setAlpha(0, 1, 0);
+    QCOMPARE(cells.grey(0, 1), 255); // the white background
+}
+
+void TestColorMap::aThousandEditsStartOneJob()
+{
+    GreyCells cells;
+    showMap(&cells.plot, cells.map);
+    const auto before = cells.map->pipeline().currentGeneration();
+    QSignalSpy landed(&cells.map->pipeline(), &QCPColormapPipeline::finished);
+    for (int i = 0; i < 1000; ++i)
+        cells.map->data()->setCell(i % 3, i / 3 % 3, i / 1000.0);
+    QCOMPARE(cells.map->pipeline().currentGeneration(), before);
+    cells.plot.replot();
+    QCOMPARE(cells.map->pipeline().currentGeneration(), before + 1);
+    QVERIFY(isIdle(cells.map));
+    cells.plot.replot();
+    QCOMPARE(cells.map->pipeline().currentGeneration(), before + 1);
+    QCOMPARE(landed.count(), 1);
+}
+
+void TestColorMap::rescaleRightAfterAnEditFitsIt()
+{
+    GreyCells cells;
+    showMap(&cells.plot, cells.map);
+    cells.map->data()->setCell(0, 0, 9.0);
+    cells.map->rescaleDataRange();
+    QCOMPARE(cells.map->dataRange(), QCPRange(0, 9));
+
+    cells.map->data()->setRange(QCPRange(100, 200), QCPRange(-4, 4));
+    cells.plot.rescaleAxes();
+    QCOMPARE(cells.nine.keyAxis->range(), QCPRange(100, 200));
+    QCOMPARE(cells.nine.valueAxis->range(), QCPRange(-4, 4));
+}
+
+// The values on screen are of the data before: they are no fit for the new ones.
+void TestColorMap::rescaleRightAfterNewArraysFitsThem()
+{
+    NineCells cells(QCPScale::linear());
+    showMap(&cells.plot, cells.map);
+    const std::vector<double> centres { 10, 20, 30 };
+    cells.map->setData(centres, centres, std::vector<double> { 5, 6, 7, 5, 6, 7, 5, 6, 7 });
+    cells.map->rescaleDataRange();
+    QCOMPARE(cells.map->dataRange(), QCPRange(5, 7));
+}
+
+void TestColorMap::arraysReplaceCellsAndBack()
+{
+    GreyCells cells;
+    cells.map->data()->fill(1.0);
+    QCOMPARE(cells.grey(1, 1), 255);
+
+    const std::vector<double> centres { 10, 20, 30 };
+    cells.map->setData(centres, centres, std::vector<double>(9, 0.0));
+    QVERIFY(cells.map->data().isEmpty());
+    QCOMPARE(cells.grey(1, 1), 0);
+
+    cells.map->data()->setSize(3, 3);
+    cells.map->data()->setRange(QCPRange(10, 30), QCPRange(10, 30));
+    cells.map->data()->fill(1.0);
+    QCOMPARE(cells.grey(1, 1), 255);
+}
+
+void TestColorMap::arraysDropEditsNotHandedOver()
+{
+    GreyCells cells;
+    cells.map->data()->fill(1.0);
+    const std::vector<double> centres { 10, 20, 30 };
+    cells.map->setData(centres, centres, std::vector<double>(9, 0.0));
+    cells.plot.replot();
+    QCOMPARE(cells.grey(1, 1), 0);
+    QCOMPARE(cells.map->dataSource().zAt(1, 1), 0.0);
+}
+
+void TestColorMap::aRangeWithoutCellsKeepsTheArrays()
+{
+    NineCells cells(QCPScale::linear());
+    cells.map->data()->setRange(QCPRange(0, 1), QCPRange(0, 1));
+    QVERIFY(cells.isDrawn(1, 1));
+    QCOMPARE(keyRangeOf(cells.map), QCPRange(10, 30));
+}
+
+void TestColorMap::anEmptyGridClearsTheMap()
+{
+    const QCPColorMapData none(0, 0, QCPRange(), QCPRange());
+    NineCells arrays(QCPScale::linear());
+    arrays.map->setData(none);
+    QVERIFY(!arrays.isDrawn(1, 1));
+
+    GreyCells cells;
+    QCOMPARE(cells.grey(1, 1), 0);
+    cells.map->data()->setSize(0, 0);
+    QCOMPARE(cells.grey(1, 1), 255);
+    QVERIFY(!keyRangeOf(cells.map));
+    QTRY_VERIFY(!cells.map->busy());
+}
+
+void TestColorMap::aMapRemovedWithEditsPending()
+{
+    GreyCells cells;
+    showMap(&cells.plot, cells.map);
+    cells.map->data()->setCell(1, 1, 1.0);
+    cells.plot.removePlottable(QCPHandle<QCPPlottable>(cells.map));
+    cells.plot.replot();
+    QTest::qWait(1);
+    QCOMPARE(cells.plot.plottableCount(), 0);
+}
+
+void TestColorMap::aTakenMapKeepsItsEdits()
+{
+    GreyCells cells;
+    cells.map->data()->setCell(1, 1, 0.5);
+    auto taken = cells.plot.take(qcp::makeHandle<QCPHandle<QCPColorMap>>(cells.map));
+    taken->data()->setCell(1, 1, 0.75);
+    mPlot->resize(400, 400);
+    auto map = mPlot->add(std::move(taken));
+    QVERIFY(map);
+    showMap(mPlot, map.get());
+    QCOMPARE(map->pipeline().result()->dataBounds().upper, 0.75);
+}
+
+void TestColorMap::aHandOverAnnouncesItsDataOnce()
+{
+    GreyCells cells;
+    showMap(&cells.plot, cells.map);
+    QSignalSpy committed(cells.map, &QCPPlottable::dataCommitted);
+    cells.map->data()->setCell(1, 1, 1.0);
+    cells.map->data()->setCell(2, 1, 1.0);
+    showMap(&cells.plot, cells.map);
+    QCOMPARE(committed.count(), 1);
+    cells.nine.look(0, 2, 0, 2); // a zoom shows the same data
+    showMap(&cells.plot, cells.map);
+    QCOMPARE(committed.count(), 1);
+}
+
+void TestColorMap::editsDuringAJobAreShownToo()
+{
+    GreyCells cells;
+    cells.map->data()->setSize(400, 400);
+    for (int frame = 1; frame <= 20; ++frame)
+    {
+        // The job of the frame before may be reading the cells that this one writes.
+        for (int i = 0; i < 400; ++i)
+            cells.map->data()->setCell(i, i, frame);
+        cells.plot.replot();
+    }
+    QVERIFY(isIdle(cells.map));
+    QCOMPARE(cells.map->pipeline().result()->dataBounds().upper, 20.0);
+}
+
+void TestColorMap::aKeyRangeBesideTheDataHasNoValueRange()
+{
+    NineCells cells(QCPScale::linear());
+    QVERIFY(!valueRangeOf(cells.map, QCPRange(40, 50)));
+    QCOMPARE(valueRangeOf(cells.map, QCPRange(12, 13)), QCPRange(10, 30));
+    QVERIFY(valueRangeOf(cells.map, QCPRange(32, 50))); // the outer half cell is drawn there
+}
+
+void TestColorMap::aLoneCellFitsItsWholeRange()
+{
+    mColorMap->data()->setSize(1, 1);
+    mColorMap->data()->setRange(QCPRange(2, 6), QCPRange(-1, 1));
+    mColorMap->data()->setCell(0, 0, 3.0);
+    mPlot->rescaleAxes();
+    QCOMPARE(mPlot->xAxis->range(), QCPRange(2, 6));
+    QCOMPARE(mPlot->yAxis->range(), QCPRange(-1, 1));
+}
+
+void TestColorMap::everyColourMapIsListedByItsScale()
+{
+    auto cells = mPlot->add<QCPColorMap>();
+    auto arrays = mPlot->axisRect()->colorMap(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 },
+                                              std::vector<double>(4, 1.0));
+    const auto maps = mPlot->axisRect()->colorScale()->colorMaps();
+    QCOMPARE(maps.size(), 3); // with the one of init()
+    QCOMPARE(maps[1].get(), cells.get());
+    QCOMPARE(maps[2].get(), arrays.get());
 }

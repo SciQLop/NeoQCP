@@ -194,9 +194,9 @@ void TestPlottableWithoutAxes::everyBuiltInPlottableTakesItsData()
     QCOMPARE(colorMap->data()->keySize(), 4);
     QCOMPARE(colorMap->data()->valueSize(), 5);
 
-    const auto colorMap2 = rect->add<QCPColorMap2>(
+    const auto arrayMap = rect->add<QCPColorMap>(
         std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 }, std::vector<double> { 2, 3 });
-    QVERIFY(colorMap2);
+    QVERIFY(arrayMap);
 
     const auto histogram2D = rect->add<QCPHistogram2D>(keys, values);
     QVERIFY(histogram2D);
@@ -219,7 +219,7 @@ void TestPlottableWithoutAxes::everyBuiltInPlottableTakesItsData()
            static_cast<QCPPlottable*>(financial.get()),
            static_cast<QCPPlottable*>(statisticalBox.get()),
            static_cast<QCPPlottable*>(errorBars.get()), static_cast<QCPPlottable*>(colorMap.get()),
-           static_cast<QCPPlottable*>(colorMap2.get()),
+           static_cast<QCPPlottable*>(arrayMap.get()),
            static_cast<QCPPlottable*>(histogram2D.get()),
            static_cast<QCPPlottable*>(histogram.get()), static_cast<QCPPlottable*>(intervals.get()),
            static_cast<QCPPlottable*>(waterfall.get()) })
@@ -352,7 +352,7 @@ void TestPlottableWithoutAxes::aDeferredTransformWaitsForItsPlot()
     QCOMPARE(gMisuses, 0);
 
     // The two plottables whose whole picture comes out of a pipeline defer the same way.
-    auto map = std::make_unique<QCPColorMap2>(keys, values, heights);
+    auto map = std::make_unique<QCPColorMap>(keys, values, heights);
     QVERIFY(map->pipeline().waitsForScheduler());
     const auto placedMap = mPlot->add(std::move(map));
     QVERIFY(placedMap);

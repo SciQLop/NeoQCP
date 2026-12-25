@@ -58,7 +58,7 @@ private slots:
     void aPartHandleOfADeletedPlottableReportsOnce();
     void theGraphDataSourcesArePartHandles();
     void theColourMapDataIsAPartHandle();
-    void theColourMap2GridIsAPartHandle();
+    void theColourMapGridIsAPartHandle();
     void theHistogram2DSamplesAreAPartHandle();
     void theHistogram1DBinsAreAPartHandle();
     void partHandlesOfDeletedPlottablesReportOnce();
@@ -68,7 +68,7 @@ private slots:
     void aCrossItemAnchorHandleKeepsTheAnchorsOwnItem();
     void aSelectionDecoratorHandleFollowsItsReplacement();
     void aColourMapDataHandleFollowsItsReplacement();
-    void aColourMapTakesItsDataEitherWay();
+    void aColourMapTakesACopyOfItsCells();
     void aDeadAxisIsRefusedByTheCacheAndTheBuilder();
     void aLegendQueryAnswersNothingForADeadPlottable();
     void anEmptyTakeSaysWhatIsMissing();
@@ -79,7 +79,7 @@ private slots:
     void anEmptyLegendIsNotTheDefaultOne();
     void aPlotlessElementIsQuiet();
     void aGraphDataSourceHandleFollowsItsData();
-    void aColourMap2SourceHandleFollowsItsData();
+    void aColourMapSourceHandleFollowsItsData();
     void aHistogram2DSourceHandleFollowsItsData();
     void aHistogramBinsHandleFollowsTheNextPass();
     void aParentAnchorHandleThatIsDeadChangesNothing();

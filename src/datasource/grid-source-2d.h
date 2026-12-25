@@ -38,11 +38,11 @@ public:
 
     [[nodiscard]] QCPRange xRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const override
     {
-        return qcp::algo2d::xRange(mX, found, sd);
+        return qcp::algo2d::xRange(endsOf(mX, mCells.keyRange()), found, sd);
     }
     [[nodiscard]] QCPRange yRange(bool& found, QCP::SignDomain sd = QCP::sdBoth) const override
     {
-        return qcp::algo2d::yRange(mY, found, sd);
+        return qcp::algo2d::yRange(endsOf(mY, mCells.valueRange()), found, sd);
     }
     [[nodiscard]] QCPRange zRange(bool& found, qsizetype xBegin = 0,
                                   qsizetype xEnd = -1) const override
@@ -68,6 +68,12 @@ public:
     [[nodiscard]] QCPRange loneRow() const override { return mCells.valueRange(); }
 
 private:
+    //! A lone cell covers its whole range, so a fit takes the range and not the centre.
+    [[nodiscard]] static std::vector<double> endsOf(const std::vector<double>& centres, const QCPRange& range)
+    {
+        return centres.size() == 1 ? std::vector<double> { range.lower, range.upper } : centres;
+    }
+
     QCPColorMapData mCells;
     std::vector<double> mX;
     std::vector<double> mY;

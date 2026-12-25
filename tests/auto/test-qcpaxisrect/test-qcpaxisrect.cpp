@@ -2671,7 +2671,7 @@ void TestQCPAxisRect::colorMapInOneCall()
     const std::vector<double> y { 10, 20, 30, 40 };
     const std::vector<double> z = gridValues();
 
-    const QCPHandle<QCPColorMap2> map = ar->colorMap(
+    const QCPHandle<QCPColorMap> map = ar->colorMap(
         x, y, z, { .gradient = QCPColorGradient::gpJet, .dataScale = QCPScale::symlog(2) });
     QVERIFY(map);
 
@@ -2709,7 +2709,7 @@ void TestQCPAxisRect::colorMapFromColumns()
         for (int j = 0; j < 4; ++j)
             columns[i][j] = 10.0 * i + j;
 
-    const QCPHandle<QCPColorMap2> map = ar->colorMap(x, y, columns);
+    const QCPHandle<QCPColorMap> map = ar->colorMap(x, y, columns);
     QVERIFY(map);
 
     // The columns flatten x-major: the same source values as the flat form.
@@ -2728,7 +2728,7 @@ void TestQCPAxisRect::raggedColumnsAreRefused()
 
     gMisuses = 0;
     const auto previous = qcp::setMisuseHandler(recordMisuse);
-    const QCPHandle<QCPColorMap2> ragged =
+    const QCPHandle<QCPColorMap> ragged =
         ar->colorMap(std::vector<double> { 0, 1 }, y, std::vector<std::vector<double>> { { 1, 2 }, { 3 } });
     qcp::setMisuseHandler(previous);
     QVERIFY2(!ragged, "ragged columns make no map");
@@ -2738,7 +2738,7 @@ void TestQCPAxisRect::raggedColumnsAreRefused()
     // Two whole columns for three x values: the count is what is wrong, not a column.
     gMisuses = 0;
     const auto again = qcp::setMisuseHandler(recordMisuse);
-    const QCPHandle<QCPColorMap2> tooFew = ar->colorMap(
+    const QCPHandle<QCPColorMap> tooFew = ar->colorMap(
         std::vector<double> { 0, 1, 2 }, y, std::vector<std::vector<double>> { { 1, 2 }, { 3, 4 } });
     qcp::setMisuseHandler(again);
     QVERIFY2(!tooFew, "one column per x value, or no map");
@@ -2749,7 +2749,7 @@ void TestQCPAxisRect::raggedColumnsAreRefused()
 void TestQCPAxisRect::colorMapWithoutColorBar()
 {
     QCPAxisRect *ar = mPlot->axisRect();
-    const QCPHandle<QCPColorMap2> map =
+    const QCPHandle<QCPColorMap> map =
         ar->colorMap(std::vector<double> { 0, 1 }, std::vector<double> { 0, 1 },
                      std::vector<double> { 1, 2, 3, 4 }, { .colorBar = false });
     QVERIFY(map);
@@ -2770,7 +2770,7 @@ void TestQCPAxisRect::colorMapFromAView()
     QCPAxisRect *ar = mPlot->axisRect();
     // A view goes in like a container: one pass over it fills the map's x column.
     const auto keys = std::views::iota(0, 3);
-    const QCPHandle<QCPColorMap2> map = ar->colorMap(keys, std::vector<double> { 10, 20, 30, 40 },
+    const QCPHandle<QCPColorMap> map = ar->colorMap(keys, std::vector<double> { 10, 20, 30, 40 },
                                                      gridValues());
     QVERIFY(map);
     const QCPDataSource2D *source = map->dataSource().get();
@@ -2940,7 +2940,7 @@ void TestQCPAxisRect::flatDataOfTheWrongSizeIsRefused()
     // empty, so the shortcut refuses the shapes and says why.
     gMisuses = 0;
     const auto previous = qcp::setMisuseHandler(recordMisuse);
-    const QCPHandle<QCPColorMap2> mismatched
+    const QCPHandle<QCPColorMap> mismatched
         = ar->colorMap(x, y, std::vector<double> { 1, 2, 3, 4, 5 });
     qcp::setMisuseHandler(previous);
     QVERIFY2(!mismatched, "a z that is not one value per grid point makes no map");
@@ -2950,7 +2950,7 @@ void TestQCPAxisRect::flatDataOfTheWrongSizeIsRefused()
     // A grid needs both axes: no x value or no y value is refused the same way.
     gMisuses = 0;
     const auto noKeysHandler = qcp::setMisuseHandler(recordMisuse);
-    const QCPHandle<QCPColorMap2> noKeys
+    const QCPHandle<QCPColorMap> noKeys
         = ar->colorMap(std::vector<double> { }, y, std::vector<double> { });
     qcp::setMisuseHandler(noKeysHandler);
     QVERIFY2(!noKeys, "no x values, no grid, no map");
@@ -2959,7 +2959,7 @@ void TestQCPAxisRect::flatDataOfTheWrongSizeIsRefused()
 
     gMisuses = 0;
     const auto noValuesHandler = qcp::setMisuseHandler(recordMisuse);
-    const QCPHandle<QCPColorMap2> noValues
+    const QCPHandle<QCPColorMap> noValues
         = ar->colorMap(x, std::vector<double> { }, std::vector<double> { });
     qcp::setMisuseHandler(noValuesHandler);
     QVERIFY2(!noValues, "no y values, no grid, no map");
@@ -2975,7 +2975,7 @@ void TestQCPAxisRect::columnsOfTheWrongLengthAreRefused()
     const std::vector<std::vector<double>> columns(3, std::vector<double> { 1, 2, 3, 4, 5 });
     gMisuses = 0;
     const auto previous = qcp::setMisuseHandler(recordMisuse);
-    const QCPHandle<QCPColorMap2> map = ar->colorMap(std::vector<double> { 0, 1, 2 },
+    const QCPHandle<QCPColorMap> map = ar->colorMap(std::vector<double> { 0, 1, 2 },
                                                     std::vector<double> { 10, 20, 30, 40 }, columns);
     qcp::setMisuseHandler(previous);
     QVERIFY2(!map, "a column needs one value per y value");

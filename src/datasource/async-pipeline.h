@@ -232,7 +232,7 @@ public:
 
 class QCPDataSource;
 class QCPDataSource2D;
-class QCPColorMap2;
+class QCPColorMap;
 class QCPColorMapData;
 class QCPHistogram;
 class QCPHistogram2D;
@@ -252,7 +252,7 @@ public:
 
     // GUI-thread-only (not safe to call concurrently from another thread).
     // Calling it again after setSource() is fine — e.g. to re-bake a captured
-    // parameter (QCPColorMap2::setGapThreshold does this) — since makeJob()
+    // parameter (QCPColorMap::setGapThreshold does this) — since makeJob()
     // reads mTransform to build each job's closure, and that closure keeps
     // its own copy; jobs that have started are unaffected by a later call.
     void setTransform(TransformKind kind, TransformFn fn)
@@ -421,7 +421,7 @@ private:
     // export whether result() shows older data: an export must not draw it, while the screen keeps it
     // until the job lands. The graph asks what a job without a result has read: only for other rows is
     // it worth another try.
-    friend class QCPColorMap2;
+    friend class QCPColorMap;
     friend class QCPHistogram;
     friend class QCPHistogram2D;
     friend class QCPGraph;

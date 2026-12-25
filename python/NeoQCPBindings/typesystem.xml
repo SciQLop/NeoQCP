@@ -79,7 +79,6 @@
                     PART(QCPGraph),
                     PART(QCPLine),
                     PART(QCPColorMapped),
-                    PART(QCPColorMap2),
                     PART(QCPColorMap),
                     PART(QCPColorScale),
                     PART(QCPLayoutGrid),
@@ -208,15 +207,6 @@
     <rejection class="QCPAxisTickerTime" field-name="mFieldWidth"/>
     <rejection class="QCPAxisTickerTime" field-name="mFormatPattern"/>
     <rejection class="QCPAxisTickerTime" field-name="mSmallestUnit"/>
-    <rejection class="QCPColorMap" field-name="mMapData"/>
-    <rejection class="QCPColorMap" field-name="mInterpolate"/>
-    <rejection class="QCPColorMap" field-name="mTightBoundary"/>
-    <rejection class="QCPColorMap" field-name="mColorScale"/>
-    <rejection class="QCPColorMap" field-name="mMapImage"/>
-    <rejection class="QCPColorMap" field-name="mUndersampledMapImage"/>
-    <rejection class="QCPColorMap" field-name="mLegendIcon"/>
-    <rejection class="QCPColorMap" field-name="mMapImageInvalidated"/>
-    <rejection class="QCPColorMap" field-name="mImageBuildCount"/>
     <rejection class="QCPColorMapped" field-name="mDataRange"/>
     <rejection class="QCPColorMapped" field-name="mDataRangeChosen"/>
     <rejection class="QCPColorMapped" field-name="mDataScale"/>
@@ -2219,9 +2209,10 @@
         <inject-code class="native" position="beginning" file="glue.h"/>
         <modify-function signature="QCPColorScale(QCustomPlot*)"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
     </object-type>
-    <!-- The 2-D colour map: QCPAxisRect.colorMap() returns it. Its data is set from arrays (setData below). -->
-    <object-type name="QCPColorMap2" parent-management="yes">
-        <modify-function signature="QCPColorMap2()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
+    <!-- The 2-D colour map: QCPAxisRect.colorMap() and addColorMap() return it. It shows arrays (setData below) or the
+         cells of data(). -->
+    <object-type name="QCPColorMap" parent-management="yes">
+        <modify-function signature="QCPColorMap()"><inject-code class="native" position="beginning">dropLeftoverWrappers(this);</inject-code></modify-function>
         <inject-code class="native" position="beginning" file="glue.h"/>
         <inject-code class="native" position="beginning" file="glue-data.h"/>
         <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
@@ -2233,17 +2224,7 @@
                     return nullptr;
             </inject-code>
         </add-function>
-    </object-type>
-    <!-- The classic colour map: a regular grid of cells, the only map with setInterpolate. QCustomPlot.addColorMap() and
-         QCPAxisRect.addColorMap() make it (add<QCPColorMap>()); its cells are set through data(), as in C++. -->
-    <object-type name="QCPColorMap" parent-management="yes">
-        <inject-code class="native" position="beginning" file="glue.h"/>
-        <modify-function signature="draw(QCPDrawContext&amp;)const" access="final"/>
-        <modify-function signature="drawLegendIcon(QCPDrawContext&amp;)const" access="final"/>
-        <modify-function signature="QCPColorMap()" remove="all"/>
-        <modify-function signature="QCPColorMap(std::unique_ptr&lt;QCPColorMapData&gt;)" remove="all"/>
         <modify-function signature="QCPColorMap(const QCPColorMapData&amp;)" remove="all"/>
-        <modify-function signature="setData(std::unique_ptr&lt;QCPColorMapData&gt;)" remove="all"/>
         <modify-function signature="setData(const QCPColorMapData&amp;)" remove="all"/>
         <modify-function signature="data()const" remove="all"/>
         <!-- data() is the map's cell store: it stays valid as long as the map. -->
@@ -2251,11 +2232,11 @@
             <inject-code class="target" position="beginning">%PYARG_0 = colorMapDataToPython(%CPPSELF, self);</inject-code>
         </add-function>
     </object-type>
-    <!-- The cells of a classic colour map, reached with QCPColorMap.data(). The map makes and owns it, so it has no
+    <!-- The cells of a colour map, reached with QCPColorMap.data(). The map makes and owns it, so it has no
          constructor here; the raw pointer and the out-parameter forms are replaced below. -->
     <object-type name="QCPColorMapData" copyable="no">
         <modify-function signature="QCPColorMapData(int,int,const QCPRange&amp;,const QCPRange&amp;)" remove="all"/>
-        <modify-function signature="QCPColorMapData(int,int,const QCPRange&amp;,const QCPRange&amp;,QVector&lt;double&gt;)" remove="all"/>
+        <modify-function signature="QCPColorMapData(int,int,const QCPRange&amp;,const QCPRange&amp;,QVector&lt;double&gt;,QVector&lt;unsigned char&gt;)" remove="all"/>
         <modify-function signature="rawData()const" remove="all"/>
         <modify-function signature="rawAlpha()const" remove="all"/>
         <modify-function signature="coordToCell(double,double,int*,int*)const" remove="all"/>
@@ -2820,7 +2801,7 @@
         <!-- colorMap() takes x, y and a 2-D z (or a flat z of x.size() * y.size() values), and the options of
              QCPColorMapOptions as keywords. The gradient is a QCPColorGradient object or a preset (gradientArgument).
              Empty input makes an empty map. The map is returned as a part. -->
-        <add-function signature="colorMap(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@gradient@ = nullptr, QCPScale@dataScale@ = QCPScale::linear(), bool@colorBar@ = true, QCPRange*@dataRange@ = nullptr, QString@name@ = QString())" return-type="QCPColorMap2*">
+        <add-function signature="colorMap(PyObject@x@, PyObject@y@, PyObject@z@, PyObject@gradient@ = nullptr, QCPScale@dataScale@ = QCPScale::linear(), bool@colorBar@ = true, QCPRange*@dataRange@ = nullptr, QString@name@ = QString())" return-type="QCPColorMap*">
             <inject-code class="target" position="beginning">
                 QCPColorMapOptions options;
                 QCPColorGradient gradient(QCPColorGradient::gpViridis);
@@ -2832,13 +2813,13 @@
                 if (%7)
                     options.dataRange = *%7;
                 options.name = %8;
-                QCPColorMap2* result = colorMapInPlace(*%CPPSELF, %1, %2, %3, options);
+                QCPColorMap* result = colorMapInPlace(*%CPPSELF, %1, %2, %3, options);
                 if (!result &amp;&amp; PyErr_Occurred())
                     return nullptr;
-                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPColorMap2_IDX]), result, self);
+                %PYARG_0 = neoqcpOwnedToPython(Shiboken::Module::get(SbkNeoQCPBindingsTypeStructs[SBK_QCPColorMap_IDX]), result, self);
             </inject-code>
         </add-function>
-        <!-- addColorMap(): add<QCPColorMap>(), the classic map. Its cells are set through data(), as in C++. Both axes or
+        <!-- addColorMap(): add<QCPColorMap>(), an empty map. Its cells are set through data(), as in C++. Both axes or
              neither, as add<T>(key, value). -->
         <add-function signature="addColorMap(QCPAxis*@keyAxis@ = nullptr, QCPAxis*@valueAxis@ = nullptr)" return-type="QCPColorMap*">
             <inject-code class="target" position="beginning">
@@ -4091,7 +4072,7 @@
             </inject-code>
         </add-function>
     </object-type>
-    <!-- The feeds: what graph.feed() and histogram.feed() return, for a worker thread to send data through. The
+    <!-- The feeds: what the feed() of a graph, a 2-D histogram and a colour map return, for a worker thread to send data through. The
          worker's thread reads the arrays and raises on bad ones; the plot's thread applies the call. -->
     <value-type name="QCPDataFeed" default-constructor="QCPDataFeed()"/>
     <value-type name="QCPGraphFeed" default-constructor="QCPGraphFeed()">

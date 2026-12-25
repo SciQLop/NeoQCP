@@ -195,7 +195,7 @@ inline std::shared_ptr<QCPDataSource2D> neoqcpSource2D(PyObject* x, PyObject* y,
 }
 
 // Gives \a map its data from x, y and z (see neoqcpSource2D). Errors set and false returned.
-inline bool setGridInPlace(QCPColorMap2& map, PyObject* x, PyObject* y, PyObject* z)
+inline bool setGridInPlace(QCPColorMap& map, PyObject* x, PyObject* y, PyObject* z)
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(map, false);
     auto source = neoqcpSource2D(x, y, z);
@@ -205,9 +205,8 @@ inline bool setGridInPlace(QCPColorMap2& map, PyObject* x, PyObject* y, PyObject
     return true;
 }
 
-// The styling both colour maps take from QCPColorMapOptions.
-template <typename Map>
-void styleColorMap(Map& map, const QCPColorMapOptions& options)
+// The styling a colour map takes from QCPColorMapOptions.
+inline void styleColorMap(QCPColorMap& map, const QCPColorMapOptions& options)
 {
     if (!options.colorBar)
         map.setColorScale(nullptr);
@@ -222,14 +221,14 @@ void styleColorMap(Map& map, const QCPColorMapOptions& options)
 
 // A new colour map on \a rect over x, y and z, styled as QCPAxisRect::colorMap() styles it. Errors set and
 // nullptr returned.
-inline QCPColorMap2* colorMapInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyObject* z,
+inline QCPColorMap* colorMapInPlace(QCPAxisRect& rect, PyObject* x, PyObject* y, PyObject* z,
                                      const QCPColorMapOptions& options)
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(rect, nullptr);
     auto source = neoqcpSource2D(x, y, z);
     if (!source && PyErr_Occurred())
         return nullptr;
-    const auto map = rect.add<QCPColorMap2>();
+    const auto map = rect.add<QCPColorMap>();
     if (!map)
         return nullptr;
     map->setDataSource(std::move(source));

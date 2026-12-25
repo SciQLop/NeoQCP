@@ -65,7 +65,6 @@
 #include "plottables/plottable.h"
 #include "plottables/plottable-bars.h"
 #include "plottables/plottable-colormap.h"
-#include "plottables/plottable-colormap2.h"
 #include "plottables/plottable-errorbar.h"
 #include "plottables/plottable-graph.h"
 #include "plottables/plottable-histogram2d.h"
@@ -3712,6 +3711,15 @@ bool QCustomPlot::commitEveryPendingSource()
     return committed;
 }
 
+void QCustomPlot::takeEveryEdit()
+{
+    // A busyChanged slot may remove plottables: walk a snapshot, skip the gone ones.
+    const QList<QPointer<QCPPlottable>> plottables(mPlottables.cbegin(), mPlottables.cend());
+    for (const auto& plottable : plottables)
+        if (plottable)
+            plottable->takeEdits();
+}
+
 void QCustomPlot::requestRepaint()
 {
     if (isBeingDestroyed())
@@ -3840,11 +3848,14 @@ void QCustomPlot::replot(QCustomPlot::RefreshPriority refreshPriority)
     replotTimer.start();
 
     // After the beforeReplot slot, whose data and ranges win, and before the draw, which paints
-    // what the fit dirties: a range it moves is no reason for a second replot.
+    // what the two dirty: neither is a reason for a second replot.
+    const QPointer<QCustomPlot> alive(this);
+    takeEveryEdit();
+    if (!alive)
+        return;
     fitAutoscalingAxes();
     mRepaintAskedDuringReplot = false;
 
-    const QPointer<QCustomPlot> alive(this);
     updateLayout();
     if (!alive)
         return;
@@ -5281,6 +5292,9 @@ void QCustomPlot::draw(QCPPainter* painter)
     const QCPEmissionScope scope;
     const QPointer<QCustomPlot> alive(this); // an afterLayout slot may delete the plot
     mFrameEpoch = qcp::nextFrameEpoch(); // an export frame remakes everyFrame() recordings once
+    takeEveryEdit();
+    if (!alive)
+        return;
     // No pass around the fit: getKeyRange()/getValueRange() are range queries, not draw, hit test or
     // layout virtuals, so a removal from one is treated here as it is on screen (see replot()).
     fitAutoscalingAxes(); // an export draws the data the widgets would: fit it first

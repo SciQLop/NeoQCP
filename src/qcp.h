@@ -112,7 +112,6 @@
 #include "datasource/soa-multi-datasource.h"
 #include "datasource/algorithms-2d.h"
 #include "datasource/resample.h"
-#include "plottables/plottable-colormap2.h"
 #include "plottables/plottable-histogram2d.h"
 #include "plottables/plottable-histogram.h"
 #include "construct.h"

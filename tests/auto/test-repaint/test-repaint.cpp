@@ -24,7 +24,6 @@
 #include "painting/raster-fallback.h"
 #include "plottables/plottable-bars.h"
 #include "plottables/plottable-colormap.h"
-#include "plottables/plottable-colormap2.h"
 #include "plottables/plottable-curve.h"
 #include "plottables/plottable-errorbar.h"
 #include "plottables/plottable-financial.h"
@@ -174,6 +173,13 @@ void waitUntilSettled(QCustomPlot& plot)
 {
     QTRY_VERIFY(!plot.isRepaintQueued());
     QCoreApplication::processEvents();
+}
+
+void waitUntilDrawn(QCustomPlot& plot, const QCPColorMap& map)
+{
+    waitUntilSettled(plot);
+    QTRY_VERIFY(!map.pipeline().isBusy());
+    waitUntilSettled(plot);
 }
 
 int pixelsOfColor(const QImage& image, const QColor& color)
@@ -809,19 +815,19 @@ const QVector<PlottableAppearanceCase>& plottableAppearanceCases()
           { static_cast<QCPColorMap*>(p)->setGradient(QCPColorGradient::gpJet); } },
         { "colormap.setInterpolate", [](Plot plot) -> QCPPlottable*
           { return plot.add<QCPColorMap>().get(); },
-          [](QCPPlottable* p) { static_cast<QCPColorMap*>(p)->setInterpolate(false); } },
+          [](QCPPlottable* p) { static_cast<QCPColorMap*>(p)->setInterpolate(true); } },
         { "colormap.setTightBoundary", [](Plot plot) -> QCPPlottable*
           { return plot.add<QCPColorMap>().get(); },
           [](QCPPlottable* p) { static_cast<QCPColorMap*>(p)->setTightBoundary(true); } },
-        { "colormap2.setGapThreshold", [](Plot plot) -> QCPPlottable*
-          { return plot.add<QCPColorMap2>().get(); },
-          [](QCPPlottable* p) { static_cast<QCPColorMap2*>(p)->setGapThreshold(0.5); } },
-        { "colormap2.setContourPen", [](Plot plot) -> QCPPlottable*
-          { return plot.add<QCPColorMap2>().get(); }, [](QCPPlottable* p)
-          { static_cast<QCPColorMap2*>(p)->setContourPen(QPen(Qt::magenta, 2)); } },
-        { "colormap2.setAutoContourLevels", [](Plot plot) -> QCPPlottable*
-          { return plot.add<QCPColorMap2>().get(); },
-          [](QCPPlottable* p) { static_cast<QCPColorMap2*>(p)->setAutoContourLevels(8); } },
+        { "colormap.setGapThreshold", [](Plot plot) -> QCPPlottable*
+          { return plot.add<QCPColorMap>().get(); },
+          [](QCPPlottable* p) { static_cast<QCPColorMap*>(p)->setGapThreshold(0.5); } },
+        { "colormap.setContourPen", [](Plot plot) -> QCPPlottable*
+          { return plot.add<QCPColorMap>().get(); }, [](QCPPlottable* p)
+          { static_cast<QCPColorMap*>(p)->setContourPen(QPen(Qt::magenta, 2)); } },
+        { "colormap.setAutoContourLevels", [](Plot plot) -> QCPPlottable*
+          { return plot.add<QCPColorMap>().get(); },
+          [](QCPPlottable* p) { static_cast<QCPColorMap*>(p)->setAutoContourLevels(8); } },
         { "histogram.setBins", [](Plot plot) -> QCPPlottable*
           { return plot.add<QCPHistogram>().get(); },
           [](QCPPlottable* p) { static_cast<QCPHistogram*>(p)->setBins(12); } },
@@ -1878,7 +1884,7 @@ void TestRepaint::colorMapDataSettersRepaint()
     map->data()->setSize(10, 8);
     map->data()->setRange(QCPRange(0, 10), QCPRange(0, 10));
     map->setDataRange(QCPRange(0, 1));
-    waitUntilSettled(*plot);
+    waitUntilDrawn(*plot, *map);
     QVERIFY(!plot->isRepaintQueued());
 
     const auto found = std::find_if(colorMapDataCases().cbegin(), colorMapDataCases().cend(),
@@ -1899,11 +1905,11 @@ void TestRepaint::colorMapDataPixelFollowsSetCell()
     for (int key = 0; key < 10; ++key)
         for (int value = 0; value < 8; ++value)
             map->data()->setCell(key, value, 0.0);
-    waitUntilSettled(*plot);
+    waitUntilDrawn(*plot, *map);
     const QImage before = screenOf(plot.get());
 
     map->data()->setCell(5, 4, 1.0);
-    waitUntilSettled(*plot);
+    waitUntilDrawn(*plot, *map);
     QVERIFY(before != screenOf(plot.get()));
 }
 

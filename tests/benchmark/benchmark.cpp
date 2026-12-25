@@ -33,14 +33,14 @@ private slots:
     void QCPColorMap_Standard();
     void QCPColorMap_ColorizeMap();
 
-    void QCPColorMap2_ResampleDouble();
-    void QCPColorMap2_ResampleFloat();
+    void QCPColorMap_ResampleDouble();
+    void QCPColorMap_ResampleFloat();
     void QCPColorMapData_ConstructLarge();
     void QCPColorMap_SetCell1M();
-    void QCPColorMap2_ResamplePanSequence();
-    void QCPColorMap2_ResamplePanSequenceSmall();
-    void QCPColorMap2_ResampleWideSerial();
-    void QCPColorMap2_ResampleWideParallel();
+    void QCPColorMap_ResamplePanSequence();
+    void QCPColorMap_ResamplePanSequenceSmall();
+    void QCPColorMap_ResampleWideSerial();
+    void QCPColorMap_ResampleWideParallel();
     void QCPColorScale_Rescale8();
 
 
@@ -122,8 +122,8 @@ private slots:
     void QCPGpu_Text1k();
     void QCPGpu_MixedLayer();
     void QCPGpu_ColorMapPan();
-    void QCPGpu_ColorMap2Pan();
-    void QCPGpu_ColorMap2Zoom();
+    void QCPGpu_ArrayColorMapPan();
+    void QCPGpu_ArrayColorMapZoom();
     void QCPGpu_Histogram2DPan();
     void QCPGpu_HistogramPan();
 
@@ -270,8 +270,8 @@ void Benchmark::QCPColorMap_ColorizeMap()
 
 void Benchmark::QCPColorScale_Rescale8()
 {
-    // Offscreen row: one colour scale over 8 classic maps of 500x500. The rescale reads each
-    // map's cached bounds (no cell scan: dataBounds is kept by setCell) and sets the scale range.
+    // Offscreen row: one colour scale over 8 maps of 500x500 cells. The rescale reads every
+    // cell of each map and sets the scale range.
     auto* scale = new QCPColorScale(mPlot);
     QVERIFY(mPlot->plotLayout()->addElement(0, 1, std::unique_ptr<QCPColorScale>(scale)));
     const int n = 500;
@@ -324,7 +324,7 @@ QCPColorMapData* benchmarkResample(int nx, int ys)
 }
 }
 
-void Benchmark::QCPColorMap2_ResampleDouble()
+void Benchmark::QCPColorMap_ResampleDouble()
 {
     QBENCHMARK
     {
@@ -332,7 +332,7 @@ void Benchmark::QCPColorMap2_ResampleDouble()
     }
 }
 
-void Benchmark::QCPColorMap2_ResampleFloat()
+void Benchmark::QCPColorMap_ResampleFloat()
 {
     QBENCHMARK
     {
@@ -365,7 +365,7 @@ benchmarkResampleWide(const QCPSoADataSource2D<std::span<const double>, std::spa
 }
 }
 
-void Benchmark::QCPColorMap2_ResampleWideSerial()
+void Benchmark::QCPColorMap_ResampleWideSerial()
 {
     const int nx = 100000, ys = 3000;
     std::vector<double> x(nx);
@@ -387,7 +387,7 @@ void Benchmark::QCPColorMap2_ResampleWideSerial()
     }
 }
 
-void Benchmark::QCPColorMap2_ResampleWideParallel()
+void Benchmark::QCPColorMap_ResampleWideParallel()
 {
     const int nx = 100000, ys = 3000;
     std::vector<double> x(nx);
@@ -434,7 +434,7 @@ void Benchmark::QCPColorMap_SetCell1M()
     }
 }
 
-void Benchmark::QCPColorMap2_ResamplePanSequence()
+void Benchmark::QCPColorMap_ResamplePanSequence()
 {
     // Mirrors a pan: repeated resample() calls at the same target size, only
     // xBegin/xEnd (viewport) moves. Isolates the per-job scratch allocation
@@ -467,9 +467,9 @@ void Benchmark::QCPColorMap2_ResamplePanSequence()
     }
 }
 
-void Benchmark::QCPColorMap2_ResamplePanSequenceSmall()
+void Benchmark::QCPColorMap_ResamplePanSequenceSmall()
 {
-    // Same pattern as QCPColorMap2_ResamplePanSequence but with a small,
+    // Same pattern as QCPColorMap_ResamplePanSequence but with a small,
     // typical-widget-sized target and a modest windowed source column count —
     // the regime where per-job scratch-buffer allocation could plausibly be a
     // larger fraction of the total cost than in the multi-million-cell case.
@@ -2348,13 +2348,13 @@ void Benchmark::QCPGpu_ColorMapPan()
     }
 }
 
-void Benchmark::QCPGpu_ColorMap2Pan()
+void Benchmark::QCPGpu_ArrayColorMapPan()
 {
     QWidget host;
     QCustomPlot* plot = nullptr;
     if (!makeGpuPlot(host, plot))
         QSKIP("no QRhi on this platform (qoffscreen)");
-    auto* cm = plot->add<QCPColorMap2>().get();
+    auto* cm = plot->add<QCPColorMap>().get();
     std::vector<double> x, y, z;
     fillSpectrogram(4000, 1000, x, y, z);
     cm->setData(std::move(x), std::move(y), std::move(z));
@@ -2372,13 +2372,13 @@ void Benchmark::QCPGpu_ColorMap2Pan()
     }
 }
 
-void Benchmark::QCPGpu_ColorMap2Zoom()
+void Benchmark::QCPGpu_ArrayColorMapZoom()
 {
     QWidget host;
     QCustomPlot* plot = nullptr;
     if (!makeGpuPlot(host, plot))
         QSKIP("no QRhi on this platform (qoffscreen)");
-    auto* cm = plot->add<QCPColorMap2>().get();
+    auto* cm = plot->add<QCPColorMap>().get();
     std::vector<double> x, y, z;
     fillSpectrogram(4000, 1000, x, y, z);
     cm->setData(std::move(x), std::move(y), std::move(z));

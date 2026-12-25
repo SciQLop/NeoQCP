@@ -100,9 +100,9 @@ QCPWaterfallGraph* settledWaterfallOn(QCustomPlot& plot)
     return waterfall;
 }
 
-QCPColorMap2* settledColorMap2On(QCustomPlot& plot)
+QCPColorMap* settledColorMapOn(QCustomPlot& plot)
 {
-    auto* map = plot.add<QCPColorMap2>().get();
+    auto* map = plot.add<QCPColorMap>().get();
     map->setData(std::vector<double> { 0, 1, 2 }, std::vector<double> { 0, 1, 2 },
                  std::vector<double>(9, 1.0));
     QCP_CHECK(QTest::qWaitFor([map] { return !map->busy(); }, 5000),
@@ -692,8 +692,6 @@ const QVector<Fixture>& fixtures()
           [](QCustomPlot& plot) -> QObject* { return plot.add<QCPFinancial>().get(); } },
         { "QCPStatisticalBox", [](QCustomPlot& plot) -> QObject*
           { return plot.add<QCPStatisticalBox>().get(); } },
-        { "QCPColorMap2",
-          [](QCustomPlot& plot) -> QObject* { return plot.add<QCPColorMap2>().get(); } },
         { "QCPHistogram",
           [](QCustomPlot& plot) -> QObject* { return plot.add<QCPHistogram>().get(); } },
         { "QCPHistogram2D", [](QCustomPlot& plot) -> QObject*
@@ -1382,14 +1380,14 @@ const QVector<Writer>& writers()
           },
           { "visible" },
           { "name" } },
-        { "QCPColorMap2::setAutoContourLevels",
+        { "QCPColorMap::setAutoContourLevels",
           [](QCustomPlot& plot) -> QObject*
           {
-              auto* map = plot.add<QCPColorMap2>().get();
+              auto* map = plot.add<QCPColorMap>().get();
               map->setContourLevels({ 1, 2 });
               return map;
           },
-          [](QObject* o) { qobject_cast<QCPColorMap2*>(o)->setAutoContourLevels(3); },
+          [](QObject* o) { qobject_cast<QCPColorMap*>(o)->setAutoContourLevels(3); },
           { "contourLevels" },
           { "contourPen" } },
         { "QCPHistogram2D::setAutoContourLevels",
@@ -2138,9 +2136,9 @@ const QVector<Deleting>& deletingWriters()
               firstPlottable<QCPHistogram>(plot)->setNormalization(
                   QCP::HistogramNormalization::Density);
           } },
-        { "QCPColorMap2::setGapThreshold",
-          [](QCustomPlot& plot) { return armedOnBusy(settledColorMap2On(plot)); },
-          [](QCustomPlot& plot) { firstPlottable<QCPColorMap2>(plot)->setGapThreshold(4.5); } },
+        { "QCPColorMap::setGapThreshold",
+          [](QCustomPlot& plot) { return armedOnBusy(settledColorMapOn(plot)); },
+          [](QCustomPlot& plot) { firstPlottable<QCPColorMap>(plot)->setGapThreshold(4.5); } },
         { "QCPWaterfallGraph::setOffsetMode",
           [](QCustomPlot& plot) { return armedOnBusy(settledWaterfallOn(plot)); },
           [](QCustomPlot& plot)
@@ -2485,8 +2483,9 @@ const QVector<FormRow>& formRows()
                { &QCPAxisBase::staticMetaObject, "link", Form::Off } };
         r += plainRows(&QCPPlottable::staticMetaObject, { "system", "wantsLegend" });
         r += { { &QCPPlottable::staticMetaObject, "busy", Form::Off } };
-        r += plainRows(&QCPColorMap2::staticMetaObject,
-                       { "gapThreshold", "contourLevels", "contourPen", "contourLabelEnabled" });
+        r += plainRows(&QCPColorMap::staticMetaObject,
+                       { "gapThreshold", "tightBoundary", "interpolate", "contourLevels", "contourPen",
+                         "contourLabelEnabled" });
         r += plainRows(&QCPGraph::staticMetaObject, { "deferredDataSwap", "gapThreshold" });
         r += plainRows(&QCPPlottableGroup::staticMetaObject, { "name", "visible" });
         r += plainRows(&QCPHistogram::staticMetaObject,

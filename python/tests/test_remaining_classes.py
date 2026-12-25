@@ -8,7 +8,7 @@ import shiboken6
 from PySide6.QtCore import QCoreApplication, QEvent, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPen
 
-from NeoQCP import (QCP, QCPColorMap2, QCPColorScale, QCPHistogram2D, QCPItemBracket, QCPItemCurve,
+from NeoQCP import (QCP, QCPColorMap, QCPColorScale, QCPHistogram2D, QCPItemBracket, QCPItemCurve,
                     QCPItemLine, QCPItemPixmap, QCPItemPosition, QCPItemRect, QCPItemRichText, QCPItemRSpan,
                     QCPItemText, QCPItemZoomIndicator, QCPLayoutGrid, QCPPolarArea, QCPPolarGraph,
                     QCPRange, QCPStatisticalBox, QCPTextElement, QCustomPlot)
@@ -321,7 +321,7 @@ def test_plot_color_scale_takes_the_cell_it_names_and_a_map_joins_it(qapp):
 def test_a_colour_map_without_a_bar_has_no_colour_scale_and_takes_contour_levels(qapp):
     colour_map = QCustomPlot().axisRect().colorMap([0.0, 1.0], [0.0, 1.0], [1.0, 2.0, 3.0, 4.0],
                                                      colorBar=False, dataRange=QCPRange(0.0, 5.0), name="z")
-    assert isinstance(colour_map, QCPColorMap2)
+    assert isinstance(colour_map, QCPColorMap)
     assert colour_map.namedColorScale() is None
     assert colour_map.dataRange().upper == 5.0
     colour_map.setContourLevels([1.5, 2.5])
