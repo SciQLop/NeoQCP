@@ -89,6 +89,8 @@ private slots:
     void aRoomCopyOfAnotherSourceIsRefused();
     void aRoomCopyOfAnySourceHasItsRows_data();
     void aRoomCopyOfAnySourceHasItsRows();
+    void aRoomCopyDoesNotWaitForAPoolThatIsBusy_data();
+    void aRoomCopyDoesNotWaitForAPoolThatIsBusy();
     void aRoomCopyKeepsTheRowNumbersAndTheGapThreshold();
     void aRoomCopyOfUnsortedKeysFails_data();
     void aRoomCopyOfUnsortedKeysFails();

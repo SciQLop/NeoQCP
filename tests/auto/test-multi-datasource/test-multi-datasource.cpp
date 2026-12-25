@@ -3,6 +3,7 @@
 #include "../misuse-recorder.h"
 #include "datasource/soa-multi-datasource.h"
 #include "datasource/growable-multi-datasource.h"
+#include "datasource/inner-pool.h"
 #include "datasource/row-major-multi-datasource.h"
 #include "datasource/resampled-multi-datasource.h"
 #include "plottables/plottable-waterfall.h"
@@ -15,6 +16,8 @@
 #include <numeric>
 #include <random>
 #include <vector>
+#include <thread>
+#include <QSemaphore>
 #include <limits>
 #include <ranges>
 #include <span>
@@ -1434,6 +1437,56 @@ void TestMultiDataSource::aRoomCopyOfAnySourceHasItsRows()
     QCOMPARE(firstDifference(*own, *rows), -1);
     QVERIFY(own->room() >= waiting);
     QCOMPARE(own->firstRowNumber(), 0);
+}
+
+namespace {
+//! Keeps threads of the inner pool busy, as the copy of another graph does.
+class BusyInnerPool
+{
+public:
+    explicit BusyInnerPool(int threads) : mThreads(threads)
+    {
+        for (int i = 0; i < threads; ++i)
+            qcp::algo::innerPool().start([this] { mGate.acquire(); });
+    }
+    ~BusyInnerPool()
+    {
+        letGo();
+        qcp::algo::innerPool().waitForDone();
+    }
+    Q_DISABLE_COPY_MOVE(BusyInnerPool)
+
+    void letGo() { mGate.release(std::exchange(mThreads, 0)); }
+
+private:
+    QSemaphore mGate;
+    int mThreads;
+};
+} // namespace
+
+void TestMultiDataSource::aRoomCopyDoesNotWaitForAPoolThatIsBusy_data()
+{
+    QTest::addColumn<int>("freeThreads");
+    QTest::newRow("no thread is free") << 0;
+    QTest::newRow("one is") << 1;
+}
+
+void TestMultiDataSource::aRoomCopyDoesNotWaitForAPoolThatIsBusy()
+{
+    QFETCH(int, freeThreads);
+    const AnySource rows = rowMajorOf<double>(300'000);
+    qcp::algo::innerPool().waitForDone();
+    BusyInnerPool busy(qcp::algo::innerPool().maxThreadCount() - freeThreads);
+    auto copy = Growable::roomCopyOf(rows, 0);
+    QSemaphore made;
+    std::thread worker([&] { copy.make(); made.release(); });
+    const bool isMade = made.tryAcquire(1, 10'000);
+    busy.letGo(); // else a copy that waits for the pool never ends
+    worker.join();
+    QVERIFY(isMade);
+    const auto own = copy.takeSource();
+    QVERIFY(own);
+    QCOMPARE(firstDifference(*own, *rows), -1);
 }
 
 void TestMultiDataSource::aRoomCopyKeepsTheRowNumbersAndTheGapThreshold()

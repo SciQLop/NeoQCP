@@ -64,7 +64,8 @@ window does not allocate on the GUI thread. The figures for the memory in `docs/
 
 `RoomCopy` can read any `QCPMultiDataSource`, not only a growable one. It copies raw columns directly when the source gives them, and through `valueAt()`
 otherwise. The columns are shared out over the inner pool (`innerPool()`, `QCPPoolJoin`; both move to a header of their own so that the row
-code can use them). One thread in WebAssembly, as for the resampler. A failed column fails the copy, as today: a copy has a buffer only once every column is in it.
+code can use them). A column that finds no free thread there is copied by the calling thread: the copy of one graph never waits for the work of
+another. One thread in WebAssembly, as for the resampler. A failed column fails the copy, as today: a copy has a buffer only once every column is in it.
 A copy of viewed rows also checks that the keys are finite and sorted. If they are not, it fails.
 
 ### The graph takes over the rows it views

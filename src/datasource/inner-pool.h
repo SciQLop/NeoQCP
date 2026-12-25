@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <utility>
@@ -57,20 +58,17 @@ public:
     template <typename F>
     void start(F&& task)
     {
-        innerPool().start([task = std::forward<F>(task), shared = mShared]() mutable {
-            try
-            {
-                task();
-            }
-            catch (...)
-            {
-                const std::lock_guard lock(shared->mutex);
-                if (!shared->error)
-                    shared->error = std::current_exception();
-            }
-            shared->done.release();
-        });
+        innerPool().start(joined(std::forward<F>(task)));
         ++mStarted;
+    }
+
+    //! False, and nothing starts, when no thread of the pool is free now.
+    template <typename F>
+    [[nodiscard]] bool tryStart(F&& task)
+    {
+        const bool isStarted = innerPool().tryStart(joined(std::forward<F>(task)));
+        mStarted += isStarted ? 1 : 0;
+        return isStarted;
     }
 
     //! Throws the first error of a task, once all have ended.
@@ -88,6 +86,24 @@ private:
         std::mutex mutex;
         std::exception_ptr error;
     };
+
+    template <typename F>
+    [[nodiscard]] std::function<void()> joined(F&& task) const
+    {
+        return [task = std::forward<F>(task), shared = mShared]() mutable {
+            try
+            {
+                task();
+            }
+            catch (...)
+            {
+                const std::lock_guard lock(shared->mutex);
+                if (!shared->error)
+                    shared->error = std::current_exception();
+            }
+            shared->done.release();
+        };
+    }
 
     void waitForAll()
     {

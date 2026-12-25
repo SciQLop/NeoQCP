@@ -661,7 +661,8 @@ inline std::shared_ptr<QCPGrowableMultiDataSource> QCPGrowableMultiDataSource::R
     return own;
 }
 
-//! One thread per column, each writes its own. A few rows do not wait for threads that others keep busy.
+//! One thread per column, each writes its own. The plot's thread may wait for the copy, so the copy waits for
+//! nobody else's: a column that finds no free thread is copied here.
 inline void QCPGrowableMultiDataSource::RoomCopy::copyColumns(qcp::RowBuffer& buffer) const
 {
     if (qcp::algo::innerThreadCount() == 1 || movesOnTheSpot(mRows->size(), mRows->columnCount()))
@@ -672,7 +673,8 @@ inline void QCPGrowableMultiDataSource::RoomCopy::copyColumns(qcp::RowBuffer& bu
     }
     qcp::algo::QCPPoolJoin join;
     for (int c = 1; c < buffer.columnCount(); ++c)
-        join.start([this, &buffer, c] { copyColumn(buffer, c); });
+        if (!join.tryStart([this, &buffer, c] { copyColumn(buffer, c); }))
+            copyColumn(buffer, c);
     copyColumn(buffer, 0);
     join.wait();
 }
