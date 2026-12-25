@@ -191,8 +191,8 @@ inline std::shared_ptr<QCPMultiDataSource> viewSourceOf(const NeoqcpColumn& keys
 }
 
 // Gives the graph its data, through the thread guard every data call has. A view when the input allows
-// it; otherwise the graph's own copy, sorted and finite-checked by setData() as it always was. Only the
-// owned copy keeps addData() working.
+// it; otherwise the graph's own copy, sorted and finite-checked by setData() as it always was. A later edit
+// of a view copies it first: see ownDataForEdit().
 inline void setDataInPlace(QCPGraph& graph, const NeoqcpColumn& keys, const std::vector<NeoqcpColumn>& columns)
 {
     QCP_CHECK_ON_OBJECT_THREAD_OR_RETURN(graph, );
